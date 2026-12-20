@@ -187,7 +187,9 @@ def _data_dir():
     if " " in d:                                        # the Fortran path prefix cannot hold spaces: shared default
         _DATA_DIRS[pid] = _rc.ROCKETCEA_DATA_DIR
         return _DATA_DIRS[pid]
-    for name in os.listdir(base):
+    # Stale directories are found with os.kill(pid, 0), which only probes on POSIX: on Windows signal 0 is
+    # CTRL_C_EVENT and would interrupt the whole console, so Windows leaves them to the temp-folder cleanup.
+    for name in os.listdir(base) if os.name == "posix" else ():
         if name.startswith("bsep_rocketcea_") and name != os.path.basename(d):
             try:
                 os.kill(int(name.rsplit("_", 1)[1]), 0)
