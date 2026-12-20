@@ -1,0 +1,15 @@
+# source: Bartz 1957, Jet Propulsion 27(1):49-51, Fig. 1 (PDF p.2, printed p.50), doi 10.2514/8.12572
+# method: figure-digitised 2026-12-12 from a 500 dpi render with an overlaid 0.05-step reading grid; axes calibrated from the 0/0.5/1.0/1.5/2.0 (h_g x 1e3, Btu/in2 s F) and 0/0.25/0.50 (Tw/T0) ticks; x stations are the dash-dot section centrelines that the printed A/A* labels point to.
+# checked against image: yes. Reading resolution: about +-0.02 in h_g x 1e3 and +-0.01 in Tw/T0 (line width); position error matters most where the curve is steep (A/A* 1.07, 2.23, 4.35).
+# h_eq7 = dashed 'Equation 7' curve (where solid and dashed coincide the common line was read). A/A*_printed are the labels; branch from the side of the throat. Throat row: curve peak, x/xn ~0.495, A/A* = 1 by definition.
+# Conditions printed in the figure inset: pc g/c* = 1.92 lb/in2 s, T0 4500 R, gamma 1.2, cp 0.567 Btu/lb F, Pr 0.83, mu 3.48e-6 lb/in s (exponent sign not visible in the scan), D* 1.77 in, D*/rc ~1 (Bartz 1955 Fig 2: rc = 1.80 in).
+station,x_over_xn,A_over_Astar_printed,branch,h_eq7_e3_Btu_in2_s_F,Tw_over_T0
+V,0.065,7.40,subsonic,0.451,0.24
+VI,0.205,4.35,subsonic,0.670,0.310
+VII,0.338,2.23,subsonic,1.274,0.394
+VIII,0.462,1.07,subsonic,2.37,0.441
+throat,0.495,1.00,throat,2.45,0.445
+IX,0.587,1.24,supersonic,1.91,0.424
+X,0.700,1.92,supersonic,1.281,0.361
+XI,0.810,2.73,supersonic,0.997,0.295
+XII,0.935,3.78,supersonic,0.750,0.237

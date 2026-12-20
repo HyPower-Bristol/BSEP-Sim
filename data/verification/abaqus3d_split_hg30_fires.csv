@@ -1,0 +1,18 @@
+mesh,h_g_eff,fire,point,element,s_mm,n_mm,z_mm,D_used,PEEQ_accum,T_range_K,plastic_range_max,note
+coarse 0.08 mm,4445,1,nose_root_liner_hot_face,1611,3.36,-0.39,0.06,0.2163,0.0512,294-1158,0.0371,range at el1610
+coarse 0.08 mm,4445,2,nose_root_liner_hot_face,1611,3.36,-0.39,0.06,0.3345,0.0791,294-1158,0.0137,
+coarse 0.08 mm,4445,3,nose_root_liner_hot_face,1611,3.36,-0.39,0.06,0.4525,0.1071,294-1158,0.0137,
+coarse 0.08 mm,4445,1,nose_divider_nose_root,9049,3.09,-0.53,0.93,0.0755,0.0149,296-809,0.0116,
+coarse 0.08 mm,4445,2,nose_divider_nose_root,9049,3.09,-0.53,0.93,0.0994,0.0196,294-809,0.0023,
+coarse 0.08 mm,4445,3,nose_divider_nose_root,9049,3.09,-0.53,0.93,0.1218,0.0240,294-809,0.0021,
+coarse 0.08 mm,4445,1,single_channel_liner,71,-4.94,-0.86,0.06,0.1513,0.0319,296-1170,0.0233,range at el60
+coarse 0.08 mm,4445,2,single_channel_liner,71,-4.94,-0.86,0.06,0.2433,0.0523,296-1170,0.0103,
+coarse 0.08 mm,4445,3,single_channel_liner,71,-4.94,-0.86,0.06,0.3355,0.0727,296-1170,0.0103,
+coarse 0.08 mm,4445,1,transition_liner,725,9.51,-1.87,0.06,0.1721,0.0401,333-1179,0.0283,
+coarse 0.08 mm,4445,2,transition_liner,726,9.77,-1.92,0.06,0.2624,0.0621,333-1183,0.0111,
+coarse 0.08 mm,4445,3,transition_liner,726,9.77,-1.92,0.06,0.3523,0.0840,333-1185,0.0110,
+coarse 0.08 mm,4445,1,branch_channel_liner,438,18.77,0.84,0.06,0.1617,0.0360,331-1200,0.0256,
+coarse 0.08 mm,4445,2,branch_channel_liner,438,18.77,0.84,0.06,0.2567,0.0587,331-1200,0.0114,
+coarse 0.08 mm,4445,3,branch_channel_liner,438,18.77,0.84,0.06,0.3516,0.0814,331-1200,0.0114,
+coarse 0.08 mm,4445,1,closeout_near_nose,14479,3.03,-0.29,3.94,0.0086,0.0016,360-431,0.0016,
+coarse 0.08 mm,4445,3,closeout_near_nose,14479,3.03,-0.29,3.94,0.0087,0.0017,360-431,0.0000,

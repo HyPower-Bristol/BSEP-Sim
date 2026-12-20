@@ -1,0 +1,378 @@
+# Feature status
+
+Every feature has a validation rank from 1 to 5.
+
+| Rank | Name | Meaning |
+|---|---|---|
+| 5 | Validated | Compared against measured test data, with the held residual stated. |
+| 4 | Verified | Agrees with an independent code, an exact solution or a hand calculation that was run. |
+| 3 | Works, unchecked | Implemented and runs; no independent check yet. Results are UNVALIDATED. |
+| 2 | Partial | Partly built, or its check disagrees or was withdrawn. |
+| 1 | Not built | Listed so someone can pick it up. |
+
+The rank says how well a result has been checked, not how accurate it is. A rank-5 model can still be far off: the residual in the notes says by how much (the regen march over-predicts coolant temperature rise 1.3-3.1x).
+
+Ranks are kept in `docs/status/features.csv`; a rank of 4 or 5 must name its evidence there (a `bsep verify` registry check, a test, or a hand calculation), and CI checks that it does.
+
+## Summary
+
+| Area | 5 | 4 | 3 | 2 | 1 |
+|---|---|---|---|---|---|
+| CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
+| CFD and FEA | 0 | 2 | 0 | 3 | 2 |
+| Cooling and thermal | 2 | 6 | 7 | 5 | 1 |
+| Cross-cutting | 0 | 0 | 8 | 15 | 1 |
+| Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
+| Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
+| Engine designer: sizing, contour, performance | 0 | 8 | 5 | 4 | 8 |
+| Injector and stability | 1 | 4 | 4 | 3 | 1 |
+| Learning and basic performance | 0 | 4 | 6 | 3 | 5 |
+| Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
+| Reports, review, sponsor | 0 | 0 | 4 | 4 | 2 |
+| Structures and life | 0 | 4 | 3 | 8 | 2 |
+| Test day (fixed hardware) | 0 | 6 | 7 | 5 | 2 |
+| Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
+| Views of results | 0 | 0 | 26 | 5 | 7 |
+| tools/ scripts that should become features | 2 | 1 | 2 | 5 | 0 |
+| **All** | **5** | **47** | **93** | **77** | **39** |
+
+## Learning and basic performance
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| L01 | Ideal c*, Isp, Tc, gamma, molar mass for a propellant pair at given Pc, O/F, eps | 4 Verified | registry:rpa<br>handcalc:docs/verification/hand-calcs.md#Performance | thermochem within 0.07 % of RPA; Bartz h/q differs 36 % (see H01) |
+| L02 | O/F sweep with the optimum O/F marked for Isp and for c* | 4 Verified | test:tests/test_optimise.py::test_sweep_of_cstar_hand_check_and_speed | c* hand ratio 0.995-1.03 over the sweep |
+| L03 | Pc sweep (Isp, c*, Cf vs chamber pressure) | 3 Works, unchecked |  |  |
+| L04 | Area-ratio sweep with the optimum expansion (Pe = Pa) marked | 4 Verified | test:tests/test_optimise.py::test_case6_optimum_expansion_is_pe_equals_pa<br>test:tests/test_optimise.py::test_hand_eps_formula_perfect_gas |  |
+| L05 | Altitude sweep (hardware sized on the ground, flown higher) | 3 Works, unchecked |  |  |
+| L06 | Shifting versus frozen expansion side by side | 3 Works, unchecked |  |  |
+| L07 | Throat or thrust sweep (size of everything vs thrust target) | 3 Works, unchecked |  |  |
+| L08 | L* sweep (chamber length and volume; geometry only) | 4 Verified | handcalc:docs/verification/hand-calcs.md#Geometry<br>test:tests/test_geometry_contour.py::test_volume_analytic_sharp_corners<br>test:tests/test_geometry_contour.py::test_lstar_solver_roundtrip | geometry only |
+| L09 | Compare propellant pairs in one table (LOx/IPA, LOx/ethanol, N2O/IPA) | 1 Not built |  | Still no side-by-side pair table: change fuel/oxidiser and run each; app New engine and Pe |
+| L10 | More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others | 1 Not built |  | RP-1, methane, H2, H2O2, N2O/ethanol, kerosene absent; see also L18 |
+| L11 | Fuel blends (IPA or ethanol with 5-15 % water, any mass fraction) | 1 Not built |  | No fuel blend (IPA or ethanol with water); a blend needs a mixed card with its own enthalp |
+| L12 | Combustion product list (mole fractions chamber, throat, exit) | 1 Not built |  | Not in the CLI output, report or app |
+| L13 | A hand calculation beside every number | 3 Works, unchecked |  | view only; 105 of 138 hand checks line up, 5 do not |
+| L14 | Plain-language help, glossary, guided 'new engine' wizard | 2 Partial |  | No guided wizard |
+| L15 | Unit switch (bar/psi, N/lbf, mm/in, K/C) | 3 Works, unchecked |  |  |
+| L16 | Worked-example library with expected answers (textbook cases) | 2 Partial |  | No textbook example set with expected answers in one place |
+| L17 | 'What does this input do' one-at-a-time sensitivity | 2 Partial |  | No standalone sensitivity table or tornado on the current design |
+| L18 | User-defined propellant: import a thermo card or enter formula, enthalpy and density | 1 Not built |  | RPA species editor and CEA/PROPEP import |
+
+## Engine designer: sizing, contour, performance
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| E01 | New design: thrust, Pc, O/F, eps, L*, contraction -> throat, flows, contour, performance | 4 Verified | handcalc:docs/verification/hand-calcs.md#Performance<br>handcalc:docs/verification/hand-calcs.md#Geometry<br>test:tests/test_optimise.py::test_case1_new_design_sizes_the_throat<br>registry:rpa | sizing and ideal performance; not a hot-fire comparison |
+| E02 | Design from a throat radius instead of a thrust | 3 Works, unchecked |  |  |
+| E03 | Thrust AND throat both given (solve Pc, or O/F, or eta): 'same thrust but my throat tool is 16 mm' | 4 Verified | test:tests/test_optimise.py::test_case3_same_thrust_on_a_16_mm_throat_solves_pc | hand At = F/(Pc Cf) |
+| E04 | Contour: parabolic bell or cone, convergent arcs, L* | 4 Verified | handcalc:docs/verification/hand-calcs.md#Geometry<br>test:tests/test_geometry_contour.py::test_cone_length_eq_4_7_and_exit<br>test:tests/test_geometry_contour.py::test_parabola_endpoints_and_angles<br>test:tests/test_geometry_contour.py::test_volume_analytic_sharp_corners |  |
+| E05 | Bell angles from Rao tables (theta_n, theta_e auto from eps and bell fraction) | 1 Not built |  | Rao angle table from eps and bell fraction not built |
+| E06 | Method-of-characteristics / truncated ideal contour | 1 Not built |  | Method of characteristics / truncated ideal contour not built; euler2d checks a contour bu |
+| E07 | Delivered Isp: divergence, boundary-layer and kinetic losses | 3 Works, unchecked |  | components hand-checked in tests; delivered Isp total has no independent check |
+| E08 | Separation and overexpansion check at any ambient | 4 Verified | test:tests/test_nozzle_separation.py::test_criteria_hand_values<br>test:tests/test_nozzle_separation.py::test_stark_fig52_crosscheck_independent_computation | also scored on 124 hot-fire rows, aad 19-26 %; not a registry check |
+| E09 | Nozzle side-load screen | 2 Partial |  | UNVALIDATED for small engines |
+| E10 | Throttle map on fixed hardware (lower Pc) | 4 Verified | test:tests/test_engine_throttle.py::test_hand_scalings_without_cooling | scaling hand check; wall temperature not checked |
+| E11 | Altitude performance of a given engine (thrust and Isp vs altitude) | 3 Works, unchecked |  |  |
+| E12 | Throat and exit sizing against an owned tool or machining limit (min throat, max exit diameter, max length) | 2 Partial |  | No exit-diameter or length limit as a quantity |
+| E13 | Geometry trade: contraction, L*, convergent angle against wall temperature and pressure drop | 3 Works, unchecked |  |  |
+| E14 | Feed pressure budget: delivery - Pc(1+dp/Pc) - jacket - orifice - lines = margin | 4 Verified | handcalc:docs/verification/hand-calcs.md#Feed |  |
+| E15 | Highest Pc or thrust the feed supports | 4 Verified | test:tests/test_optimise.py::test_case23_feed_limited_pc | 70.99 bar vs hand 69.2 (jacket drop differs) |
+| E16 | Sizing checks against rules of thumb (dp/Pc, L*, contraction, velocities, Re) | 2 Partial |  | No single rules-of-thumb table (dp/Pc, L*, contraction, velocities, Re) with ranges |
+| E17 | Engine dry mass from contour, wall and channel volumes | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form |  |
+| E18 | Engine cycles (GG, staged, expander) | 1 Not built |  | Pressure-fed only |
+| E19 | Solid and hybrid motors | 1 Not built |  | Out |
+| E20 | Fast local sensitivity (dOutput/dInput table, tornado) | 2 Partial |  | No dOutput/dInput table for the current design |
+| E21 | Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number | 1 Not built |  | RPA offers finite-area; todo C13 lists it as open |
+| E22 | Freeze point: frozen from a chosen area ratio onward | 1 Not built |  | RPA feature; todo C13 open |
+| E23 | Throat area growth with wall temperature and pressure (hot throat is not the printed throat) | 3 Works, unchecked |  |  |
+| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 1 Not built |  | No chamber heat-sink or radiation-cooled run |
+| E25 | High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling | 1 Not built |  | No damping or coupling criterion |
+
+## Cooling and thermal
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| H01 | Steady regenerative march: wall temperatures, heat flux, coolant T and p along x | 5 Validated | registry:r2s26_steady<br>registry:bartz_jpl<br>registry:aerojet_bartz | coolant dT pred/meas 1.31-3.10 (R2S26); gas-side q pred/meas median 1.38-1.93 (JPL), +0.32 (Aerojet) |
+| H02 | Coolants: IPA, LOx, water, ethanol | 3 Works, unchecked |  | IPA and LOx property tables reproduce published tables in tests; water and ethanol unchecked |
+| H03 | Multi-circuit, up-and-back, multi-pass, split channels, helical | 4 Verified | handcalc:docs/verification/hand-calcs.md#Cooling<br>test:tests/test_heat_regen.py::test_helix_pressure_drop_and_bulk_temperature<br>test:tests/test_heat_regen.py::test_split_channels_match_doubled_count_and_conserve_energy<br>test:tests/test_heat_regen.py::test_interleaved_leg_strip_analytic |  |
+| H04 | Fuel film cooling | 3 Works, unchecked |  | tests reproduce source figures only; not used for E5 |
+| H05 | Gas radiation; PDMS deposit as series resistance | 4 Verified | test:tests/test_heat_radiation.py::test_hand_calculation_e5_barrel<br>test:tests/test_heat_regen.py::test_deposit_series_resistance |  |
+| H06 | Choose the gas-side heat-load basis (Bartz 1957/1965, scale, CFD ratio table) | 3 Works, unchecked |  | selector; bases validated separately (bartz_jpl) |
+| H07 | Printable channel shapes (teardrop roof, fillet, Ra roughness) | 3 Works, unchecked |  |  |
+| H08 | Ring-manifold flow distribution among channels | 4 Verified | registry:manifold_tests<br>registry:manifold_cfd | flow split agrees (CFD 0.984 vs 0.991); CFD port-to-outlet dp +13.5 to +14.9 % disagrees |
+| H09 | One channel blocked or partly blocked; uneven flow; one channel rougher | 2 Partial |  | Config and summary keys exist, no app field yet |
+| H10 | Start-up, firing and shutdown transient (ramp and measured AEL profiles) | 5 Validated | registry:ipsa_transient<br>registry:transient_model | T-rise pred/meas 1.15-1.91 (n=5); start-up stress not covered |
+| H11 | User-drawn Pc / flow time profile (table in, wall response out) | 3 Works, unchecked |  |  |
+| H12 | Boiling, CHF and pseudo-critical (region IV) screens | 3 Works, unchecked |  |  |
+| H13 | IPA decomposition exposure along the jacket | 2 Partial |  | Exposure number only |
+| H14 | Wall-temperature inverse: 'what gas-side ratio keeps T_wg at or below X' | 3 Works, unchecked |  |  |
+| H15 | Thermocouple placement: reading at a back-face depth vs wall T and q | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_1d_slab_hand_calc_band<br>test:tests/test_sim_extra.py::test_junction_lag_analytic |  |
+| H16 | Jacket volume, trapped coolant mass, purge time | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_purge_ideal_gas_and_validation |  |
+| H17 | Conjugate 2-D wall section (temperature and von Mises) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>registry:wall_fe_solver | dT within 0.22 K, Mises within 0.5 % |
+| H18 | Thermal-barrier coating on the hot face (any k, thickness, bond layer, spall limit) | 2 Partial |  | Bond-line and surface temperature check against the user's limits |
+| H19 | Axial (meridional) conduction in the wall at the throat | 2 Partial |  | Screen is 1-2 K at E5's throat |
+| H20 | Injector face and head-end heat flux and face-plate temperature | 1 Not built |  | Face-plate and dome temperature unchecked |
+| H21 | Heat soak-back and coolant boil after cut-off (trapped coolant) | 2 Partial |  | Transient solver has no boiling model (results invalid after bulk boiling) |
+
+## Injector and stability
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| I01 | Size ox-centred bi-swirl coax elements at the design point | 5 Validated | registry:swirl_cd<br>registry:swirl_angle<br>handcalc:docs/verification/hand-calcs.md#Injector | Cd over-predicted +6 to +27 % (friction model); cone angle +18 to +29 deg |
+| I02 | Element-count scan | 3 Works, unchecked |  |  |
+| I03 | Reuse an existing injector: given CdA (or geometry), what flow at this dP | 4 Verified | test:tests/test_offdesign.py::test_mode_a_flows_hand |  |
+| I04 | Change dP/Pc, see Cd, chug margin, feed margin together | 3 Works, unchecked |  |  |
+| I05 | Cold flow with water or other simulant: flow vs dP, Cd factor to propellant | 4 Verified | test:tests/test_offdesign.py::test_cold_flow_and_blowdown_hand |  |
+| I06 | Cold-flow data reduction: measured CdA vs design CdA, with tare | 2 Partial |  | Cold-flow tare and measured-versus-design CdA is a tool, not a feature |
+| I07 | Chug (low-frequency) stability screen and map over dP/Pc and lag | 4 Verified | handcalc:docs/verification/hand-calcs.md#Stability<br>test:tests/test_stability_chug.py::test_single_lag_closed_form_vs_nyquist |  |
+| I08 | Acoustic modes (1L, 1T, 2T, 1R) and quarter-wave | 4 Verified | handcalc:docs/verification/hand-calcs.md#Stability<br>test:tests/test_stability_acoustics.py::test_bessel_roots<br>test:tests/test_stability_acoustics.py::test_e4_design_modes_reproduce_team_table |  |
+| I09 | Other injector types: impinging, showerhead, pintle, single swirl, shear coax | 1 Not built |  | Impinging, showerhead, pintle, single swirl, shear coax |
+| I10 | Plain orifice sizing (any fluid, any dP, count, Cd) | 2 Partial |  | No orifice or venturi sizing entry point |
+| I11 | Fuel temperature effect on injector flow and O/F (fuel at 5 C) | 3 Works, unchecked |  |  |
+| I12 | Injector efficiency / eta_c* guidance from literature | 3 Works, unchecked |  |  |
+| I13 | Spray angle, momentum ratio, injection velocity, film thickness | 2 Partial |  | Velocities and momentum ratio not listed |
+
+## Structures and life
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| S01 | Wall stress and yield screen at every station (steady) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>handcalc:docs/verification/hand-calcs.md#Structures<br>test:tests/test_structures_wall.py::test_thin_cylinder_hoop_analytic |  |
+| S02 | Start-up stress at each transient snapshot | 3 Works, unchecked |  |  |
+| S03 | Low-cycle fatigue life of the ligament | 3 Works, unchecked |  | no independent cyclic reference; no IN718 LCF data above 760 C |
+| S04 | Three-fire cyclic elastic-plastic wall cell (limit load, creep screen, LCF, ratchet, melt) | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat<br>test:tests/test_cyclic_fea.py::test_uniaxial_kinematic_loop_matches_closed_form | no cyclic reference; 3-D vs 2-D throat Mises -15 % |
+| S05 | Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables | 2 Partial |  | Allowables, fatigue and creep for CuCrZr, GRCop, 625, AlSi10Mg, stainless missing (files under edit  |
+| S06 | Outer shell, closeout, flange and bolt sizing; burst and proof pressure | 2 Partial |  | Outer shell sizing |
+| S07 | Material browser (property curves with source and valid range) | 1 Not built |  | No material browser |
+| S08 | Export to Abaqus decks and 3-D sector inputs | 2 Partial |  | Abaqus blocked on the Windows host |
+| S09 | Primary versus secondary load split (burst vs thermal-strain) | 2 Partial |  | No formal primary-versus-secondary table |
+| S10 | Proof and burst pressure of chamber and jacket with allowables at temperature and a required factor | 4 Verified | test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values |  |
+| S11 | Liner and closeout buckling under coolant over-pressure (hot liner in compression) | 4 Verified | test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form<br>test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited |  |
+| S12 | Creep and stress-rupture screen for short hot fires (Larson-Miller, seconds at temperature) | 2 Partial |  | Held rupture data stop at 1173 K and 150 MPa, wrought |
+| S13 | Flange and bolt sizing, seal compression and joint separation (injector-chamber, chamber-nozzle) | 2 Partial |  | E5 has no flange geometry (not set) |
+| S14 | Injector face-plate and propellant dome stress under feed pressure | 2 Partial |  | E5 has no plate geometry (not set) |
+| S15 | Trapped-liquid pressure rise and relief after valve closure | 2 Partial |  | Bound only (adiabatic equalisation, rigid jacket) |
+| S16 | Printed (LPBF) IN718 knockdown: as-built against wrought, surface roughness, build direction, porosity | 3 Works, unchecked |  |  |
+| S17 | Defect and crack-growth margin (porosity, lack of fusion) for printed walls | 1 Not built |  |  |
+
+## CAD and manufacturing
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| C01 | Contour CSV and DXF | 3 Works, unchecked |  |  |
+| C02 | Channel path CSV and DXF layers | 3 Works, unchecked |  |  |
+| C03 | PicoGK parameter JSON for the printed build | 2 Partial |  | PicoGK JSON is a tool only |
+| C04 | STEP or STL of the hot-gas contour, liner, channels | 1 Not built |  | No STEP/STL of gas contour, liner or channels |
+| C05 | Printability checks (overhang angle, min wall, min channel, powder escape) | 2 Partial |  | Mesh checks (ray-cast overhang, thickness, powder escape) are `tools/printability_check.py` only |
+| C06 | Import a contour (DXF or CSV) and analyse it as the hardware | 2 Partial |  | No file input in the app Nozzle page or Designs |
+| C07 | Import as-built measurements (throat diameter, wall, channel section, Ra) | 2 Partial |  | Edited by hand in YAML |
+| C08 | Metal volume and mass, coolant volume | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form |  |
+| C09 | 3-D engine view with channels | 3 Works, unchecked |  | view only |
+| C10 | Dimensioned drawing sheet (PDF) with key dimensions | 1 Not built |  | No dimensioned drawing sheet |
+| C11 | Reconstruct geometry from CAD STL (E4 liner and ribs) | 2 Partial |  | Tool only |
+| C12 | Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature | 2 Partial |  | Not in CLI or app |
+
+## Test day (fixed hardware)
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| T01 | Fixed hardware: give flows, tank or delivery pressures, or Pc and O/F; get everything else | 4 Verified | test:tests/test_offdesign.py::test_mode_a_flows_hand<br>test:tests/test_offdesign.py::test_mode_c_pc_of_hand | hand cases; no hot-fire residual |
+| T02 | 'I have a printed chamber; what happens at O/F 1.8 and 45 bar' | 4 Verified | test:tests/test_offdesign.py::test_case13_14_printed_chamber_45_bar |  |
+| T03 | Pressures needed at the stand for a target Pc and O/F | 4 Verified | handcalc:docs/verification/hand-calcs.md#Feed |  |
+| T04 | Test envelope: map of allowed (Pc, O/F, ambient) under wall, feed, separation, chug limits | 3 Works, unchecked |  |  |
+| T05 | Test plan: sequence of cold flow, ignition, steps and shutdown with predicted traces | 3 Works, unchecked |  |  |
+| T06 | Compare a fire with the prediction (Pc, mdot, thrust, eta_c*, coolant dT, wall TC) | 3 Works, unchecked |  | tested against IPSA101 record; no residual check on the comparison itself |
+| T07 | Longest fire from tank volumes (20 L of fuel) | 3 Works, unchecked |  |  |
+| T08 | Tank blowdown or regulated pressurant: Pc and O/F drifting over the burn | 2 Partial |  | No CLI, task or app page |
+| T09 | Cold flow with water, before the real fire | 4 Verified | test:tests/test_offdesign.py::test_cold_flow_and_blowdown_hand |  |
+| T10 | Fuel or oxidiser temperature different from design (fuel at 5 C, warm LOx) | 3 Works, unchecked |  |  |
+| T11 | Different ambient pressure on the day (site elevation, weather) | 4 Verified | test:tests/test_offdesign.py::test_case16_and_30_ambient_pressure | thrust change vs (p0-pa)Ae hand number |
+| T12 | Different nozzle on the day (shorter nozzle, no nozzle) with the same chamber | 4 Verified | test:tests/test_extension.py::test_extension_thrust_changes_by_the_hand_formula<br>test:tests/test_extension.py::test_cut_back_geometry_hand<br>test:tests/test_extension.py::test_conical_extension_geometry_hand |  |
+| T13 | Red lines and abort criteria table for the stand crew | 3 Works, unchecked |  |  |
+| T14 | Stand library (AEL J1/J2 limits, channels, delivery pressures and flows) | 2 Partial |  | Stand values are per-config text |
+| T15 | Ignition and start-up pressure spike; hard-start screen | 1 Not built |  | No ignition spike or hard-start screen |
+| T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
+| T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 2 Partial |  | Not in the app |
+| T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 1 Not built |  | No live stream |
+| T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 2 Partial |  | No flow-meter or load-cell expectation sheet |
+| T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 2 Partial |  | Sequence is a script |
+
+## Data reduction and comparison with a fire
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| R01 | Open AEL HDF5, list channels, units, sample rates | 3 Works, unchecked |  |  |
+| R02 | Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty | 4 Verified | test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs | synthetic data with known inputs |
+| R03 | Site ambient pressure from METAR | 4 Verified | test:tests/test_reduce.py::test_qnh_to_site_and_metar | ICAO standard atmosphere value |
+| R04 | Generic CSV or other-DAQ import with a channel map | 2 Partial |  | No generic DAQ CSV with a user channel map |
+| R05 | Compare a reduced fire with the prediction and show residuals | 3 Works, unchecked |  |  |
+| R06 | Infer gas-side heat-load scale from coolant rise or back-face TC | 3 Works, unchecked |  |  |
+| R07 | Measured CdA from a fire or cold flow | 3 Works, unchecked |  |  |
+| R08 | Feed model calibration from a fire (line loss, orifice) as labelled inputs | 2 Partial |  | Feed-line calibration missing |
+| R09 | Calibrate eta_c*, CdA, roughness from a fire and carry as 'inferred' inputs | 2 Partial |  | Roughness not inferred |
+| R10 | Plot time series with event markers, zoom, steady-window selection | 2 Partial |  | No event markers |
+| R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 2 Partial |  | No export button in the app |
+| R12 | Thermal-camera clip timing and event markers | 2 Partial |  | Tool only |
+| R13 | Batch reduce a whole campaign | 3 Works, unchecked |  |  |
+
+## Reports, review, sponsor
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| V01 | Full design report (HTML + Markdown + data folder) | 3 Works, unchecked |  | view only |
+| V02 | PDF report | 2 Partial |  | No PDF generated by the package |
+| V03 | One-page datasheet (headline numbers, limits, status per number) | 1 Not built |  | No one-page datasheet |
+| V04 | Verification table: every check with status and doc page | 3 Works, unchecked |  | view only |
+| V05 | Design diff report: two designs side by side with changed inputs highlighted | 3 Works, unchecked |  | view only |
+| V06 | Figure export (SVG for slides; PNG; data CSV behind each) | 3 Works, unchecked |  | view only |
+| V07 | Reproducibility record: inputs, code version, data and model versions, registry status | 2 Partial |  | No code or data version hash, no registry status in the manifest |
+| V08 | Trust label on every number (validated / cross-checked / UNVALIDATED / input) rather than only flags | 2 Partial |  | No per-number label on every value |
+| V09 | Safety case page assembled from results | 2 Partial |  | partly built |
+| V10 | Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances | 1 Not built |  | Range-safety submission needs numbers |
+
+## Vehicle and flight
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| F01 | Fly the engine: trajectory to apogee, 6-DOF or 3-DOF | 4 Verified | handcalc:docs/verification/hand-calcs.md#Flight<br>test:tests/test_flight_trajectory.py::test_vacuum_ballistic_closed_form<br>test:tests/test_flight_trajectory.py::test_vertical_vacuum_tsiolkovsky_with_gravity<br>test:tests/test_flight_trajectory.py::test_rail_exit_closed_form | placeholder vehicle |
+| F02 | Engine thrust history from transient or throttle into flight | 1 Not built |  | No engine thrust history into flight |
+| F03 | Dispersion Monte Carlo, landing ellipse | 4 Verified | test:tests/test_flight_dispersion.py::test_landing_ellipse_known_covariance |  |
+| F04 | Fin flutter screen | 4 Verified | test:tests/test_flight_flutter.py::test_eq19_matches_extracted_table_and_worked_example |  |
+| F05 | Tank sizing from burn time and flows | 3 Works, unchecked |  |  |
+| F06 | Import an OpenRocket or RASAero vehicle; recovery; staging; NAR/IREC checks | 1 Not built |  | Not engine-related |
+| F07 | Optimise engine for apogee (O/F, Pc, eps vs flight) | 1 Not built |  |  |
+| F08 | Pressure-fed feed components: lines, valves, regulators, filters, cavitating venturis, pressurant mass | 1 Not built |  | RPL-class feed sizing; peripheral |
+
+## Optimisation and studies
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| O01 | Single-objective optimiser with bounds (maximise Isp, minimise peak wall T, ...) | 4 Verified | test:tests/test_optimise.py::test_constrained_quadratic_known_optimum | known-optimum test problem |
+| O02 | Limits as inequality constraints (T_wg, SF, margin, dP, separation) | 4 Verified | test:tests/test_optimise.py::test_constrained_quadratic_known_optimum |  |
+| O03 | Targets as equality constraints (thrust, Pc, margin = 0, T_wg = X) | 4 Verified | test:tests/test_optimise.py::test_case2_inverse_gives_the_thrust<br>test:tests/test_optimise.py::test_case3_same_thrust_on_a_16_mm_throat_solves_pc |  |
+| O04 | Two- and three-objective Pareto front | 4 Verified | test:tests/test_optimise.py::test_zdt1_pareto_front_and_hypervolume | ZDT1 benchmark |
+| O05 | Discrete variables (channel count, element count, integer passes) | 4 Verified | test:tests/test_optimise.py::test_mixed_kinds_grid_exact_and_crash_recorded |  |
+| O06 | Objective library (Isp, thrust, mdot, T_wg_max, q_max, margins, jacket dP, mass, burn time, life) | 3 Works, unchecked |  |  |
+| O07 | Robust optimisation against the held residual band (design that works at 1.3x and 3.1x over-prediction) | 3 Works, unchecked |  |  |
+| O08 | Progress view, stop, resume, explain why infeasible, closest feasible point | 2 Partial |  | No resume of a cancelled run mid-way beyond reuse |
+| O09 | Parallel evaluation | 3 Works, unchecked |  |  |
+| O10 | Fast evaluation tiers for optimisation (sizing/CEA < 50 ms, 1-D march < 1 s) | 3 Works, unchecked |  |  |
+| O11 | Study runner: one-off scripts E5 sweeps as named studies producing CSV and plot | 3 Works, unchecked |  |  |
+| O12 | Sensitivity: Sobol or Morris on stated input ranges (not uncertainty) | 2 Partial |  | No Sobol or Morris |
+| O13 | Uncertainty propagation with made-up input distributions | 1 Not built |  | Only from held residuals or stated measurement error |
+| O14 | Surrogate or response-surface model for fast what-if on cooling results | 1 Not built |  |  |
+
+## Design modes (fixed / solved / range / target / limit)
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| M01 | State per quantity: Fixed / Solved / Range / Target / Limit, any combination | 3 Works, unchecked |  |  |
+| M02 | Preset: new design (thrust, Pc, O/F, eps fixed; size, flows solved) | 3 Works, unchecked |  |  |
+| M03 | Preset: resize only (keep the shape ratios, new thrust or Pc) | 2 Partial |  | No named "resize only" preset |
+| M04 | Preset: change nozzle only (chamber, injector, cooling physically fixed) | 3 Works, unchecked |  |  |
+| M05 | Preset: change channels only | 3 Works, unchecked |  |  |
+| M06 | Preset: reuse the injector (CdA fixed, flows solved) | 2 Partial |  | Only in the as-built YAML |
+| M07 | Preset: as-built hardware on test day | 3 Works, unchecked |  |  |
+| M08 | Preset: match a measured fire (infer eta_c*, CdA, gas-side scale) | 3 Works, unchecked |  |  |
+| M09 | Per-field state chips in the UI, live count of free variables vs targets | 2 Partial |  | No state chips on other inputs |
+| M10 | Plain-language message for over- and under-determined sets, with the fix list | 3 Works, unchecked |  |  |
+| M11 | Solve for any one quantity (what Pc gives 1800 N; what throat gives 1.0 kg/s; what dP/Pc gives margin 5 bar) | 4 Verified | test:tests/test_optimise.py::test_case2_inverse_gives_the_thrust<br>test:tests/test_optimise.py::test_case3_same_thrust_on_a_16_mm_throat_solves_pc |  |
+
+## CFD and FEA
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| D01 | Fast axisymmetric gas flow (Mach, T, p, speed), fast and fine quality, cached | 4 Verified | handcalc:docs/verification/hand-calcs.md#Flow field (2-D Euler)<br>test:tests/test_cfd_euler2d.py::test_taylor_maccoll_cone_surface_and_shock_angle<br>test:tests/test_cfd_euler2d.py::test_conical_source_flow_second_order | plume not checked |
+| D02 | Exhaust plume with shock diamonds | 2 Partial |  | Indicative only, per the doc |
+| D03 | Export CFD case packs (gas side, coolant CHT, nozzle, manifold, injector) for OpenFOAM | 2 Partial |  | Tools only |
+| D04 | Ingest CFD/FE results and compare to the prediction, registry row | 2 Partial |  | No upload and compare in the app |
+| D05 | Three-fire FEA as a design check | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat | same as S04 |
+| D06 | Injector VOF and SPH, full plume DDES, 3-D manifold CFD | 1 Not built |  | Outside the suite: ingest only |
+| D07 | Plume radiation, base heating and stand impingement (flame trench, deflector) | 1 Not built |  | Stand loads |
+
+## Views of results
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| W01 | Contour, true scale, mirrored | 3 Works, unchecked |  | view only |
+| W02 | Wall temperature (hot, coolant side, bulk) along x with material limits | 3 Works, unchecked |  | view only |
+| W03 | Heat flux and coolant pressure along x | 3 Works, unchecked |  | view only |
+| W04 | Structures margin along x | 3 Works, unchecked |  | view only |
+| W05 | Residual band curve | 3 Works, unchecked |  | view only |
+| W06 | Transient traces; start-up stress vs time | 3 Works, unchecked |  | view only |
+| W07 | Gas-flow heatmap with plume (Mach, T, p, speed) | 3 Works, unchecked |  | view only |
+| W08 | Whole-engine temperature picture (gas, liner, channel, closeout) | 3 Works, unchecked |  | view only |
+| W09 | Wall cross-section 2-D temperature and von Mises at a station (slider) | 3 Works, unchecked |  | view only |
+| W10 | 3-D wall surface (T, q, coolant T) with helical channels | 3 Works, unchecked |  | view only |
+| W11 | CFD gallery with 'withdrawn' tags | 3 Works, unchecked |  | view only |
+| W12 | Standard sweep plots with optimum marked and the current design shown | 3 Works, unchecked |  | view only |
+| W13 | Two-variable colour map with limit contours and feasible region (Isp over Pc and O/F; wall T over angle and height) | 2 Partial |  | No colour map of Isp or wall T over two variables in the app |
+| W14 | Pareto plot, click a point to load that design | 3 Works, unchecked |  | view only |
+| W15 | Operating-point map on (Pc, O/F) or (p_ox, p_fuel) with limit lines and the current point | 3 Works, unchecked |  | view only |
+| W16 | Throttle chart (thrust, Isp, T_wg, margins vs Pc) | 3 Works, unchecked |  | view only |
+| W17 | Test envelope map | 3 Works, unchecked |  | view only |
+| W18 | Feed-pressure waterfall: delivery, lines, jacket, orifice, injector, Pc, with margin | 3 Works, unchecked |  | view only |
+| W19 | Isp loss waterfall (ideal, divergence, boundary layer, kinetics, c* efficiency, separation) | 3 Works, unchecked |  | view only |
+| W20 | Cooling-circuit schematic and channel table by station (velocity, Re, dP share) | 2 Partial |  | No circuit schematic |
+| W21 | Channel section drawing at a station (rectangle, teardrop, fillet; true shape) | 3 Works, unchecked |  | view only |
+| W22 | Unrolled wall map (T_wg vs x and channel-to-rib position) | 1 Not built |  | No unrolled wall map |
+| W23 | Energy balance diagram (heat in from gas, radiation, coolant pickup, wall storage) | 1 Not built |  | No diagram |
+| W24 | Property plots (coolant cp, rho, k, mu vs T and p; material curves) | 1 Not built |  | No property or material curve plots |
+| W25 | Stability map (chug gains vs dP/Pc and lag; acoustic modes) | 3 Works, unchecked |  | view only |
+| W26 | Injector element drawing and section; spray cone | 1 Not built |  |  |
+| W27 | Flight plots (altitude, speed, acceleration, q, margin) | 3 Works, unchecked |  | view only |
+| W28 | Time-series viewer for a reduced fire with prediction overlay, steady window shown | 2 Partial |  | Only for the chosen set of channels (pc, thrust, T_jacket_out, delivery p) |
+| W29 | Overlay of kept designs (hot-wall curves) and table | 3 Works, unchecked |  | view only |
+| W30 | Hand-check tables | 3 Works, unchecked |  | view only |
+| W31 | Flags sorted by severity (violated, UNVALIDATED, extrapolated) | 3 Works, unchecked |  | view only |
+| W32 | Data table behind every plot with CSV download | 3 Works, unchecked |  | view only |
+| W33 | Animation: wall temperature along x versus time through start-up and shutdown | 1 Not built |  |  |
+| W34 | Animation: plume and shock-diamond change with Pc or altitude (slider on cached solutions) | 1 Not built |  |  |
+| W35 | Prediction against all held fires scatter (R2S-26 residuals) | 2 Partial |  | No scatter of prediction against all held fires |
+| W36 | Sensitivity tornado | 1 Not built |  | No tornado chart |
+| W37 | Engine dashboard (hybrid UI: inputs left, KPIs, wall curve, flags, hand check) | 3 Works, unchecked |  | view only |
+| W38 | Print and light/dark; colour-blind-safe lines and heat ramp | 2 Partial |  | Colour-blind safety not audited |
+
+## Cross-cutting
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| X01 | Units: SI core; display units at the edge; labelled quantities | 3 Works, unchecked |  |  |
+| X02 | Propellant choice and property source visible and swappable | 2 Partial |  | Only IPA, ethanol, LOX, N2O |
+| X03 | Save and load a design (YAML/JSON), presets list | 3 Works, unchecked |  |  |
+| X04 | Schema version and migration of old files | 2 Partial |  | Design YAML has no schema version or migration |
+| X05 | Project file: design + hardware record + measured data + results + notes, in one folder or zip | 1 Not built |  | No bundle with measured data and notes |
+| X06 | Version history of a design and diff of two versions | 2 Partial |  | No version list or diff of two saved versions |
+| X07 | Undo and redo of edits | 3 Works, unchecked |  |  |
+| X08 | Share: self-contained report HTML, zip of project, read-only link | 2 Partial |  | No read-only link |
+| X09 | Import: AEL HDF5 (works), CSV (missing), DXF/CSV contour (missing), STL/STEP (missing), xlsx (missing), OpenFOAM results (works), RPA/RPL project (... | 2 Partial |  | No STL/STEP |
+| X10 | Export: CSV, DXF, YAML, JSON, report; PicoGK JSON and xlsx (tools only); Abaqus decks (tools only); STEP (missing); RPA/RPL-readable inputs (missing) | 3 Works, unchecked |  |  |
+| X11 | API and CLI parity: every capability reachable from Python, CLI and UI | 2 Partial |  | See the parity list in suite-capabilities.md section 5 |
+| X12 | Docs: CLI list in README and `engine-api.md` complete | 2 Partial |  | README and engine-api.md not re-checked against fire, envelope, plan, compare-fire, extension, optim |
+| X13 | Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement | 3 Works, unchecked |  |  |
+| X14 | Warnings and trust labels: status per number, severity, source | 2 Partial |  | No status on every number |
+| X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
+| X16 | Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px | 2 Partial |  | No audit run |
+| X17 | Live recalculation from any input, including station count, no lookup tables | 3 Works, unchecked |  |  |
+| X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 2 Partial |  | No global job list or notify |
+| X19 | Console script `bsep` installed; one-command start for new users | 2 Partial |  | Install editable again to get the script |
+| X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | partly built |
+| X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 2 Partial |  | Not run today |
+| X22 | Scripting and automation API (RPA scripting equivalent) | 3 Works, unchecked |  |  |
+| X23 | Click-test of every page and control with a recorded result (todo C15) | 2 Partial |  | No stored run |
+| X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |
+
+## tools/ scripts that should become features
+
+| Id | Feature | Rank | Evidence | Notes |
+|---|---|---|---|---|
+| K01 | Transient, start-up stress, shutdown back-pressure (e5_transient, e5_startup_stress) | 5 Validated | registry:ipsa_transient<br>registry:transient_model | same as H10 |
+| K02 | Injector sizing and re-size (e5_injector, e5_injector_resize, e5_injector_fuel_temp) | 5 Validated | registry:swirl_cd<br>registry:swirl_angle | same as I01 |
+| K03 | Layout studies (e5_layout_report, _xlsx, _figures, _angle_chart, _xsection, e5_real_shapes*) | 2 Partial |  | Reports and figures stay tools |
+| K04 | Survival searches and optimisers (e5_survival_search, e5_survival_optimise, e5_survival_levers, e5_survival_case) | 2 Partial |  | partly built |
+| K05 | Performance and trade studies (e5_stage_a/b/d, e5_geometry_sweep, e5_90bar_sweep, e5_60bar_design) | 3 Works, unchecked |  |  |
+| K06 | Test planning (e5_coldflow_plan, coldflow_tare_check, e5_ael_sequence, e5_feed_budget, e5_manifold, e5_tc_throat, e5_gate_*) | 3 Works, unchecked |  |  |
+| K07 | Three-fire checks (e5_three_fires, e5_damage_check) | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat | same as S04 |
+| K08 | CFD packs and comparisons (gas_side_*, coolant_cht_*, compare_*, handcalc_cfd*) | 2 Partial |  | partly built |
+| K09 | Data reduction of hot fires (reduce_campaign, r2s25/26 reducers, h5_index) | 2 Partial |  | partly built |
+| K10 | CAD parameter export (e5_picogk_params, e5_picogk_variant, extract_e4_cad_channels, abaqus_*) | 2 Partial |  | partly built |

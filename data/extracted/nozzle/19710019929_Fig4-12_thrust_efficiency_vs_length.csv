@@ -1,0 +1,13 @@
+# source: Huzel D. K., Huang D. H., "Design of Liquid Propellant Rocket Engines", NASA SP-125, 2nd ed. 1971 (NTRS 19710019929), Fig. 4-12, printed p. 91 (PDF p. 100).
+# quantity: thrust efficiency lambda (percent of ideal nozzle Cf, ideal = uniform parallel axial flow, frictionless) vs fractional nozzle length Lf (percent of the length of a 15 deg half-angle conical nozzle of the same throat area, radius below throat and area ratio).
+# transcription method: figure-digitised from a 220 dpi crop; resolution about +-0.15 percentage points in lambda and +-1 in Lf.
+# checked against image: yes. Analytical anchor for the conical point: eq (4-8) lambda = (1+cos a)/2 = 0.9830 for a=15 deg (printed "98.3", matches the "15 deg POINT" label).
+series,Lf_percent,lambda_percent,method
+bell eps=10,60,96.2,figure-digitised
+bell eps=20,60,96.7,figure-digitised
+bell eps=30,60,97.1,figure-digitised
+bell eps=40,60,97.25,figure-digitised
+bell all eps (curves merge),85,99.0,figure-digitised
+bell all eps (curves merge),100,99.15,figure-digitised
+conical (varying half angle),55,95.0,figure-digitised
+conical,100,98.3,figure-digitised (also eq 4-8)

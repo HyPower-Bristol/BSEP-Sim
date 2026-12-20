@@ -1,0 +1,24 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: Injector, Feed, Make, Vehicle and the nozzle extension. Tokens come from cae.css; the stage accent is --mod (set on .page only). */
+.sub2{font-size:11.5px;font-weight:600;color:var(--ink2);padding:6px 4px 1px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:0 14px;align-items:start}
+table.mt{width:100%;border-collapse:collapse}
+table.mt th{text-align:left;font-weight:600;color:var(--mod);padding:6px 6px 2px 0;font-size:11.5px;vertical-align:bottom}
+table.mt th.n,table.mt td.n{text-align:right;white-space:nowrap;padding-left:10px}
+table.mt td{height:23px;border-top:1px solid #ececef;vertical-align:top;padding-top:3px}
+table.mt tr.gh+tr td{border-top:0}
+table.mt td.sy{width:auto}
+table.mt tr.sel td{background:#f3f6fa;font-weight:600}
+.flagl{padding:4px 0 6px 16px;list-style:disc;color:#444;font-size:11px;line-height:1.45}
+.secs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:2px 0}
+.secp{border:1px solid #e1e3e6;background:#fff;min-width:0;overflow:hidden}
+.secp.cur{border-color:var(--mod)}
+.secp svg{width:100%;height:auto}
+.xyt .act .txt{height:22px;border:1px solid #8e8f94;padding:0 6px;background:#fff}
+.xyt .act label{display:flex;align-items:center;gap:6px;color:#222}
+.xyt .act a.bt{display:inline-flex;align-items:center;text-decoration:none}
+table.q td.v select{max-width:170px}
+table.q td.v input.bad,.xyt .act .txt.bad{border-color:var(--crit);background:#fff4f4}
+.panelbox .coming{padding:10px 8px}
+.xyt .cbd .chart{min-width:0}

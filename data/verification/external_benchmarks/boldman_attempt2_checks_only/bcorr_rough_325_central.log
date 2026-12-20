@@ -1,0 +1,7 @@
+t 2000: outflow/inflow 0.985115 (gate 0.1 %: NOT met), inlet p 2052502.3 Pa, Mach 0.02543, p0_inlet 2053431.3 Pa, p0_inlet/target 0.992750, factor 1.007303, mdotWedge 0.05630461894 -> unchanged, NOT APPLIED
+t 3000: outflow/inflow 0.992952 (gate 0.1 %: NOT met), inlet p 2061076.9 Pa, Mach 0.02532, p0_inlet 2062002.3 Pa, p0_inlet/target 0.996894, factor 1.003116, mdotWedge 0.05630461894 -> unchanged, NOT APPLIED
+t 4000: outflow/inflow 0.991535 (gate 0.1 %: NOT met), inlet p 2063446.2 Pa, Mach 0.02530, p0_inlet 2064370.7 Pa, p0_inlet/target 0.998039, factor 1.001965, mdotWedge 0.05630461894 -> unchanged, NOT APPLIED
+t 5000: outflow/inflow 0.993812 (gate 0.1 %: NOT met), inlet p 2065017.2 Pa, Mach 0.02528, p0_inlet 2065941.0 Pa, p0_inlet/target 0.998798, factor 1.001203, mdotWedge 0.05630461894 -> unchanged, NOT APPLIED
+t 6000: outflow/inflow 0.995858 (gate 0.1 %: NOT met), inlet p 2066104.9 Pa, Mach 0.02527, p0_inlet 2067028.2 Pa, p0_inlet/target 0.999324, factor 1.000677, mdotWedge 0.05630461894 -> unchanged, NOT APPLIED
+t 7000: outflow/inflow 0.997224 (gate 0.1 %: NOT met), inlet p 2066849.8 Pa, Mach 0.02526, p0_inlet 2067772.8 Pa, p0_inlet/target 0.999684, factor 1.000316, mdotWedge 0.05630461894 -> unchanged, NOT APPLIED
+t 8000: outflow/inflow 0.998149 (gate 0.1 %: NOT met), inlet p 2067357.3 Pa, Mach 0.02525, p0_inlet 2068280.1 Pa, p0_inlet/target 0.999929, factor 1.000071, mdotWedge 0.05630461894 -> unchanged, NOT APPLIED

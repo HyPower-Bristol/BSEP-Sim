@@ -1,0 +1,14 @@
+== 1. NAFEMS T3 (target 36.60 C at x = 0.08 m, t = 32 s) ==
+    10 P2 elements, dt  1.00 s, Crank-Nicolson: 36.572 C
+    20 P2 elements, dt  0.50 s, Crank-Nicolson: 36.598 C
+    50 P2 elements, dt  0.10 s, Crank-Nicolson: 36.603 C
+   100 P2 elements, dt  0.05 s, Crank-Nicolson: 36.603 C
+== 2. steady slab, convection both faces, through verify_wall2d.solve_cell (b = 0) ==
+   {'T_hot_fe': 1151.648, 'T_hot_exact': 1151.648, 'T_floor_fe': 712.088, 'T_floor_exact': 712.088, 'q_fe': 8241758.242, 'q_exact': 8241758.242}
+== 3. thermal stress of a free liner strip through verify_wall_fea.fea_cell (b = 0), dT 400 K ==
+   closed form face stress +-742.86 MPa (equibiaxial)
+   {'fe_hoop_hot_mid_MPa': np.float64(-742.86), 'fe_axial_hot_mid_MPa': np.float64(-742.86), 'T_hot_mid': 1000.0, 'fe_hoop_hot_root_MPa': np.float64(-742.86), 'fe_axial_hot_root_MPa': np.float64(-742.86), 'T_hot_root': 1000.0, 'fe_hoop_cold_mid_MPa': np.float64(742.86), 'fe_axial_cold_mid_MPa': np.float64(742.86), 'T_cold_mid': 600.0, 'fe_hoop_cold_root_MPa': np.float64(742.86), 'fe_axial_cold_root_MPa': np.float64(742.86), 'T_cold_root': 600.0}
+== 4. curvature: hollow cylinder (Timoshenko) vs flat slab, dT 400 K across the liner ==
+   {'r_in_mm': 9.0, 't_mm': 0.8, 'hoop_inner_MPa': -763.934, 'hoop_outer_MPa': 721.781, 'slab_face_MPa': 742.857, 'ratio_inner_to_slab': 1.028}
+   {'r_in_mm': 7.5, 't_mm': 0.8, 'hoop_inner_MPa': -767.937, 'hoop_outer_MPa': 717.778, 'slab_face_MPa': 742.857, 'ratio_inner_to_slab': 1.034}
+   {'r_in_mm': 18.4, 't_mm': 0.8, 'hoop_inner_MPa': -753.394, 'hoop_outer_MPa': 732.32, 'slab_face_MPa': 742.857, 'ratio_inner_to_slab': 1.014}

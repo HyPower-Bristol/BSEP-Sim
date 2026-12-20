@@ -1,0 +1,39 @@
+# Study 2: peak hot-wall temperature against delivered sea-level Isp over chamber pressure and mixture ratio (two-objective Pareto front, NSGA-II).
+# Hardware rules held: 2 kN, nozzle area ratio 9.07 (fixed, so the exit pressure moves with Pc), channels re-laid by the helix and split macros at 65 deg
+# with ribs >= 1.05 mm, 0.8 mm liner, as-printed finish, 90 bar(g) IPA with the stacked pressure allowance. Heat load: cases, never variables; the
+# JPL ratio tables are for 60 bar and are carried to other Pc by x/r_t (an extrapolation, flagged by the analysis).
+name: e5_wall_vs_isp
+description: Pareto front of worst-case peak hot wall against delivered Isp over Pc and O/F.
+base: configs/e5_60bar_2kN_65split_90bar.yaml
+set:
+  structures: null
+  transient: null
+  injector: null
+  cooling.0.n_stations: 100
+ipa_table: true
+cases:
+  JPLmed_30um:
+    gas_side: {scale: 1.0, radiation: true, ratio_table: data/gas_side/jpl_matched_median_2026-12-16.csv}
+    deposit: {thickness: 3.0e-5, conductivity: 0.62}
+  JPLmax_30um:
+    gas_side: {scale: 1.0, radiation: true, ratio_table: data/gas_side/jpl_matched_highest_2026-12-16.csv}
+    deposit: {thickness: 3.0e-5, conductivity: 0.62}
+macros:
+  helix: {angle: 65, min_rib: 1.05e-3, true_width: 1.5e-3}
+  split: {min_rib: 1.05e-3}
+metric_params:
+  pressure_margin_stacked_bar: {dp_factor: 1.5, manifold_bar: 1.67, injector_cd_bar: 1.48}
+variables:
+  - {path: operating.pc, low: 45, high: 72, scale: 1.0e5, label: Chamber pressure, unit: bar}
+  - {path: operating.of, low: 1.2, high: 1.9, label: Mixture ratio O/F, unit: "-"}
+objectives:
+  - {metric: T_wg_max_K, sense: min, case: worst}
+  - {metric: isp_delivered_s, sense: max, case: worst}
+constraints:
+  - {metric: pressure_margin_stacked_bar, op: ">=", limit: 0.0, label: stacked pressure margin}
+  - {metric: rib_min_mm, op: ">=", limit: 1.05, label: minimum rib}
+record: [jacket_dp_bar, T_coolant_out_K, thrust_delivered_N, mdot_kg_s, pe_over_psep, chug_margin]
+method: {name: nsga2, popsize: 12, generations: 18, seed: 1}
+verify:
+  set: {cooling.0.n_stations: 150}
+  ipa_table: false

@@ -1,0 +1,16 @@
+# source: Stark 2010 dissertation, printed p. 119 (PDF p. 137), Tab. 5.1 "Einige Abloesekriterien im Ueberblick" plus Gl. 1.1 (p. 6), Gl. 5.1 (p. 111), Gl. 5.4 (p. 114)
+# transcription method: table (formulae typed in plain text; symbols as in source: kappa = gamma, p_p = plateau pressure, p_a = ambient, p_c = chamber pressure, Ma_sep = wall Mach number at separation start)
+# checked against image: yes (Tab. 5.1 page image; Gl. 1.1, 5.1, 5.4 page images)
+# validity as stated in source (not restated by Stark for most criteria): "not stated" unless noted
+author,formula,stated_conditions,validity_range_stated
+Arens & Spiegler,"p_sep/p_p = [1+(k-1)/2*Ma^2*(1-kA^2)] * { 0.5*Ma^2*[ (k+1)*kA^2 - (k-1)^2/(k+1) ] - (k-1)/(k+1) }^(1/(k-1)) / [ (k+1)/2*Ma^2*kA^2 ]^(k/(k-1)) (Ma = Ma_sep; transcribed from enlarged image; printed grouping reproduced, not re-derived)","kA = u/U_inf ~0.6","not stated"
+Frey,"p_sep/p_p = ( 1 + 2*k/(k+1) * [ Ma_sep^2 * sin^2(44.5 deg - 4.7 deg*Ma_sep) - 1 ] )^-1",,"not stated"
+Kalt & Badal,"p_sep/p_a = 2/3 * (p_c/p_a)^(-1/5)",,"not stated"
+Schilling,"p_sep/p_a = 0.583 * (p_c/p_a)^(-0.195)","proposed for short bell nozzles (Stark: vorgeschlagen fuer kurze Glockenduesen)","not stated"
+Schmucker,"p_sep/p_a = (1.88*Ma_sep - 1)^-0.64",,"not stated by Stark (research doc: Ma_sep not above 5)"
+Summerfield & McKenney (gamma 1.25),"p_sep/p_a = 0.34 ... 0.4","gamma = 1.25","Ma_sep = 2.84-3.36"
+Summerfield & McKenney (gamma 1.4),"p_sep/p_a = 0.38 ... 0.41","gamma = 1.4","Ma_sep = 2.92-3.32"
+Zukoski,"p_sep/p_p = 2/(Ma_sep+2)","forward-facing step (angestroemte Stufe)","not stated"
+Stark proposed turbulent (Gl. 5.1),"p_sep/p_a = 1/Ma_sep","LOX/GH2 hot gas, GN2 cold gas, TIC and TOP bells; film-cooled hot-gas cases use the film (diatomic) Ma_sep","Ma_sep > ~2.4 (turbulent); below ~2.4 indifferent/transition band; hot-gas validity only down to Ma_sep 2.4 (p. 115); fails for cone nozzles with half-angle > 10 deg"
+Stark relaminarised cold-gas (Gl. 5.4),"p_sep/p_a = 2/Ma_sep^1.8","relaminarised cold-gas TIC boundary layer (Fig. 5.5)","Ma_sep below ~2.4 (cold gas); not shown valid for hot gas (p. 115)"
+Stark Gl. 5.3 helper,"p_2/p_sep = 0.9*p_a/p_sep = 0.9*Ma_sep","p_2 = 0.9 p_a downstream of separation shock (sect. 4.2.8)","turbulent criterion only"

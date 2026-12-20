@@ -1,0 +1,20 @@
+case,what,dx_mm,T_hot_max,at_s_mm,at_n_mm,T_hot_mean,heat_balance,cells,value,value2,value3,angle
+silica layer,3-D split,0.2,1143.7983513288045,9.699999999999916,2.105934950534539,1087.815477167881,1.8023987531368135e-06,93064.0,,,,
+silica layer,3-D split,0.15,1138.6140184543492,9.775000000000055,2.2348697434244085,1079.3240789176189,-6.6170835237855385e-06,222836.0,,,,
+silica layer,3-D split,0.12,1149.3053743867129,9.699999999999847,2.1828960284610504,1094.1148156106415,-7.067214016331924e-06,428088.0,,,,
+silica layer,"3-D, straight single channel (check)",0.15,1113.313090259391,,,,-5.340969071676582e-06,,,,,
+silica layer,"2-D FE, straight single channel (check)",,1118.4638188992344,,,,,,,,,
+load,"liner span at the widest opening, mm",,,,,,,,2.3,,,
+load,"coolant minus gas pressure, bar",,,,,,,,15.111901262088473,,,
+load,"bending stress there, clamped strip, MPa",,,,,,,,6.2454654434725025,,,
+load,"same for the plain channel, MPa",,,,,,,,2.6563888937264895,,,
+flow,"speed single / after nose / branch, m/s",,,,,,,,10.464836126989995,8.654155348711017,5.232418063494998,
+flow,"pressure loss, upper bound, bar",,,,,,,,0.15784691419403205,,,
+shape,"pitch single / branch, nose position, mm",,,,,,,,5.214696067990286,2.607348033995143,3.0682516855035624,
+"print angle from horizontal, deg",roof of the single channel and upper branch,,,,,,,,,,,44.999999999999176
+"print angle from horizontal, deg",roof of the lower branch (underside of the dividing wall),,,,,,,,,,,46.5567786990421
+"print angle from horizontal, deg",nose of the dividing wall,,,,,,,,,,,38.28990413174656
+"print angle from horizontal, deg",closeout over the channel,,,,,,,,,,,60.000000000002665
+"2.3x less heat, no layer",3-D split,0.15,857.2953050983757,9.925000000000056,2.0858784271961146,815.8880291237444,3.320259978067952e-06,222836.0,,,,
+"2.3x less heat, no layer","3-D, straight single channel (check)",0.15,838.2947736178057,,,,4.084511987967332e-06,,,,,
+"2.3x less heat, no layer","2-D FE, straight single channel (check)",,842.3857371147136,,,,,,,,,

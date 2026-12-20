@@ -1,0 +1,104 @@
+{
+  "7": {
+    "n_el": 7,
+    "rho_ox": 1154.6897087713946,
+    "rho_fuel": 657.6961969570884,
+    "dp_ox": 2400000.0,
+    "dp_fuel": 2400000.0,
+    "inner": {
+      "R_n": 0.0024612442367108597,
+      "R_in": 0.0024612442367108597,
+      "r_in": 0.0009329276812890395,
+      "n": 2,
+      "Cd": 0.19452807070518024,
+      "half_angle": 60.35,
+      "film": 0.0005440375943500148
+    },
+    "outer": {
+      "R_n": 0.003401872983625835,
+      "R_in": 0.003401872983625835,
+      "r_in": 0.0006551997993722731,
+      "n": 3,
+      "Cd": 0.08994649377519065,
+      "half_angle": 68.20667980291307,
+      "film": 0.0004406287469149754,
+      "r_core": 0.0029612442367108597
+    },
+    "chug_nu_dlncstar_dlnOF": 0.13953149378602978,
+    "chug_unconditional": true,
+    "chug_gain_sum": 0.8333333333333334,
+    "flags": [
+      "swirl theory: incompressible liquid, ambient-pressure free surface; back-pressure effect not modelled (cold-flow data: Cd +3.7 %, cone -15 deg over 0.1-4.8 MPa)",
+      "post wall + clearance t_post = 0.50 mm is an input (not dimensioned on the E4 drawing)",
+      "fuel injected hot (418 K, rho 658 kg/m3): liquid-like but outside the cold-flow data of the swirl validation"
+    ]
+  },
+  "9": {
+    "n_el": 9,
+    "rho_ox": 1154.6897087713946,
+    "rho_fuel": 657.6961969570884,
+    "dp_ox": 2400000.0,
+    "dp_fuel": 2400000.0,
+    "inner": {
+      "R_n": 0.0021706133887093083,
+      "R_in": 0.0021706133887093083,
+      "r_in": 0.000822764878632975,
+      "n": 2,
+      "Cd": 0.19452807070518024,
+      "half_angle": 60.35,
+      "film": 0.00047979605950665936
+    },
+    "outer": {
+      "R_n": 0.0030565506048310658,
+      "R_in": 0.0030565506048310658,
+      "r_in": 0.0005761410982551764,
+      "n": 3,
+      "Cd": 0.0866588211436559,
+      "half_angle": 68.51328648563674,
+      "film": 0.00038593721612175747,
+      "r_core": 0.0026706133887093083
+    },
+    "chug_nu_dlncstar_dlnOF": 0.13953149378602978,
+    "chug_unconditional": true,
+    "chug_gain_sum": 0.8333333333333334,
+    "flags": [
+      "swirl theory: incompressible liquid, ambient-pressure free surface; back-pressure effect not modelled (cold-flow data: Cd +3.7 %, cone -15 deg over 0.1-4.8 MPa)",
+      "post wall + clearance t_post = 0.50 mm is an input (not dimensioned on the E4 drawing)",
+      "fuel injected hot (418 K, rho 658 kg/m3): liquid-like but outside the cold-flow data of the swirl validation"
+    ]
+  },
+  "12": {
+    "n_el": 12,
+    "rho_ox": 1154.6897087713946,
+    "rho_fuel": 657.6961969570884,
+    "dp_ox": 2400000.0,
+    "dp_fuel": 2400000.0,
+    "inner": {
+      "R_n": 0.0018798063364168873,
+      "R_in": 0.0018798063364168873,
+      "r_in": 0.0007125352862377768,
+      "n": 2,
+      "Cd": 0.19452807070518024,
+      "half_angle": 60.35,
+      "film": 0.00041551557616843716
+    },
+    "outer": {
+      "R_n": 0.002711111286360902,
+      "R_in": 0.002711111286360902,
+      "r_in": 0.0004971436830193949,
+      "n": 3,
+      "Cd": 0.0826118848823222,
+      "half_angle": 68.89925793129346,
+      "film": 0.0003313049499440151,
+      "r_core": 0.0023798063364168873
+    },
+    "chug_nu_dlncstar_dlnOF": 0.13953149378602978,
+    "chug_unconditional": true,
+    "chug_gain_sum": 0.8333333333333334,
+    "flags": [
+      "swirl theory: incompressible liquid, ambient-pressure free surface; back-pressure effect not modelled (cold-flow data: Cd +3.7 %, cone -15 deg over 0.1-4.8 MPa)",
+      "post wall + clearance t_post = 0.50 mm is an input (not dimensioned on the E4 drawing)",
+      "fuel injected hot (418 K, rho 658 kg/m3): liquid-like but outside the cold-flow data of the swirl validation"
+    ]
+  }
+}

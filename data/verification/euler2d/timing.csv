@@ -1,0 +1,4 @@
+case,seconds,iterations,cells_final,converged
+E5 nozzle fast,9.5862413,1442,4984,True
+E5 nozzle fine,55.820443,2743,19936,True
+E5 nozzle+plume fast,25.078488,1942,10912,False

@@ -1,0 +1,11 @@
+# source: Kliegel and Levine 1969, AIAA J 7(7):1375-1378, Table 1 (PDF p2 = printed p1376); image-checked yes
+# nozzle with R = 0.625 (Cuffel, Back and Massier 1969, AIAA J 7(7):1364-1366, as cited p1377); gamma not printed in Table 1 (theory values reproduce with gamma = 1.4, see md note)
+# columns: quantity, theory (present solution), experiment (Cuffel et al.); dimensionless
+# transcription method: table (typed numbers)
+quantity,theory,experiment
+C_D,0.982,0.985
+u0,0.816,0.827
+uw,1.24,1.31
+x0*,0.199,0.206
+r0*,0.598,0.633
+xw*,-0.150,-0.136

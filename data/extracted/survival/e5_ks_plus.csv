@@ -1,0 +1,4 @@
+ks_um,ks_plus_free_stream_basis,regime_Nikuradse_5_70_boundaries_textbook,ks_plus_wall_basis_ASSUMED_Tw1300K_mu~T0.7,vs_TM_X-52864_y+20
+10,15.4,transitionally rough (5-70),33.6,below 20 (TM X-52864 y+<20 criterion)
+25,38.4,transitionally rough (5-70),84.1,above 20 (TM X-52864 y+<20 criterion)
+50,76.8,fully rough (>70),168.2,above 20 (TM X-52864 y+<20 criterion)

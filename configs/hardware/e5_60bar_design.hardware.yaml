@@ -1,0 +1,138 @@
+# BSEP-Sim as-built engine file (bsep_sim.engine.hardware). Edit the as_built block after
+# measuring; the frozen design block is the record of what was built.
+format: bsep-as-built-engine/1
+name: E5 60 bar design, as designed
+config:
+  name: e5_60bar_2kN_design
+  operating: {pc: 6000000.0, of: 1.5, eta_cstar: 0.94, p_amb: 101325.0, ipa_dfh_source: chao_rossini_1965, fuel_T: 293.15,
+    fuel: IPA, oxidizer: LOX, ox_T: null, ox_p: null, frozen: false}
+  chamber: {thrust: 2000.0, r_t: null, eps: 7.5, contraction: 5.0, l_star: 1.2, theta_conv_deg: 30.0, r_cu_over_rt: 1.0, r1_over_rt: 4.0,
+    r2_over_rt: 0.382, divergent: parabola, alpha_deg: null, theta_n_deg: 23.0, theta_e_deg: 5.5, l_frac: 1.05, lambda_div: 0.9964,
+    contour_xr: null}
+  cooling:
+  - coolant: IPA
+    mdot: null
+    n_channels: 9
+    layout: single
+    passes: 2
+    x_from: injector
+    x_to: exit
+    width: {chamber: 0.003549302374728748, throat: 0.003549302374728748, exit: 0.003549302374728748, points: null}
+    height:
+      chamber: 0.003
+      throat: 0.0015
+      exit: 0.003
+      points:
+      - [-40.0, 0.003]
+      - [-2.7, 0.003]
+      - [-1.5, 0.0015]
+      - [0.4, 0.0015]
+      - [1.6, 0.003]
+    wall: {chamber: 0.0008, throat: 0.0008, exit: 0.0008, points: null}
+    helix_deg: 65.0
+    helix_points: null
+    split_outside: [-2.9, 7.5]
+    roughness: 0.0
+    ra: 1.35e-05
+    roof_gable_deg: 0.0
+    roof_overhang_deg: 45.0
+    build: nozzle_up
+    corner_fillet: 0.0002
+    direction: counter
+    p_in: null
+    T_in: 293.15
+    flow_fraction: 1.0
+    correlation: dittus_boelter
+    n_stations: 150
+    manifold: null
+  feed: {p_fuel_delivery: 8851325.0, p_ox_delivery: 9101325.0, dp_inj_over_pc_fuel: 0.2, dp_inj_over_pc_ox: 0.2, dp_lines_fuel: 167000.0,
+    dp_lines_ox: 0.0, dp_orifice_fuel: 0.0, dp_orifice_ox: 0.0, mdot_fuel_max: 1.4, mdot_ox_max: 3.0}
+  structures: {tensile_condition: wrought_Haynes_plate, modulus_condition: wrought_SM_T4, expansion_condition: wrought_Haynes,
+    skip_life_without_ra: true, T_start: 293.15, closeout_thickness: 0.001, RA_pct: null, required_sf_yield: null, required_cycles: null}
+  film: null
+  deposit: {thickness: 2.9999999999999997e-05, conductivity: 0.62}
+  gas_side: {scale: 1.0, ratio_table: data/gas_side/jpl_throat_sa_barrel_2026-12-17.csv, radiation: true}
+  transient:
+    profile: ael
+    ox_lead: 0.5
+    pc_ramp: 0.25
+    burn: null
+    shutdown_ramp: 0.1
+    fuel_lag: 0.0
+    p_hold: 101325.0
+    t_after: 6.0
+    ael_file: data/r2s_drive/R2S-26/test_data/20260707_AEL_J1_IPSA/20260707-102.h5
+    channels: {pc: PTX101, fuel_mdot: M730, ox_mdot: M801, inj_p: PTX105}
+    n_stations: 40
+    n_liner: 5
+    closeout_thickness: null
+    re_turb: 10000.0
+  injector: {n_elements: 4, cone_ox_deg: 120.7, n_inlets_ox: 2, n_inlets_fuel: 3, rbar_in_ox: 1.0, rbar_in_fuel: 1.0, t_post: 0.0005,
+    resize_to_friction: true}
+  losses: {boundary_layer: true, kinetics: true, t_wall_over_t0: null}
+  limits_profile: e5_project
+  limits: null
+  liner: IN718_wrought_Haynes
+  gas_side_constant: bartz_1957
+r_t: 0.0082093093456735
+design: {pc: 6000000.0, of: 1.5, eta_cstar: 0.94, mdot_fuel: 0.313414674932133, mdot_ox: 0.47012201239819945, thrust: 1999.9999999999998,
+  p_jacket_out: 7199995.277560425, T_jacket_out: 503.11693769339917, dp_jacket: 1009251.5015436783, dp_lines_fuel: 167000.0,
+  dp_lines_ox: 0.0, dp_orifice_fuel: 0.0, dp_orifice_ox: 0.0, rho_fuel_inj: 486.2151308756517, rho_ox_inj: 1156.309650387877}
+cda_fuel: {value: 9.17486054193299e-06, kind: designed, fluid: IPA, T: null, dp: 1200000.0, source: 'design flow 0.3134 kg/s,
+    dp 12 bar = 0.2 Pc, rho 486.2 kg/m3'}
+cda_ox: {value: 8.924171147035303e-06, kind: designed, fluid: LOX, T: null, dp: 1200000.0, source: 'design flow 0.4701 kg/s,
+    dp 12 bar = 0.2 Pc, rho 1156.3 kg/m3'}
+k_lines_fuel: 1700113.1095759436
+k_lines_ox: 0.0
+orifice_cda_fuel: null
+orifice_cda_ox: null
+silica_thickness: 2.9999999999999997e-05
+silica_conductivity: 0.62
+closeout_thickness: 0.001
+stand:
+  name: from the config feed block
+  p_fuel_max: 8851325.0
+  p_ox_max: 9101325.0
+  mdot_fuel_max: 1.4
+  mdot_ox_max: 3.0
+  fuel_tank_L: 11.5
+  ox_tank_L: 157.0
+  fuel_start_stop_kg: 1.0
+  thrust_max: 10000.0
+  source: {p_fuel_max: 'config feed.p_fuel_delivery (design delivery pressure; stand confirmation may be pending, see docs/e5/survival-60bar.md)',
+    p_ox_max: config feed.p_ox_delivery, mdot_fuel_max: config feed.mdot_fuel_max, mdot_ox_max: config feed.mdot_ox_max, fuel_tank_L: 'AEL
+      ICD AEDN-1904 issue 2 p9: 9 kg of IPA', ox_tank_L: 'AEL ICD AEDN-1904 issue 2 p8: 180 kg of LOx', thrust_max: AEL ICD
+      AEDN-1904 issue 2 p2}
+limits:
+  T_wg_caution: 1033.0
+  T_wg_limit: 1255.0
+  T_wc_limit: null
+  T_coolant_out_limit: null
+  pc_max: 6000000.0
+  chf_margin_min: 1.0
+  chf_margin_caution: 1.2
+  separation_margin: 1.2
+  wall_2d_offset: 0.0
+  source: {T_wg_caution: 'top of the held IN718 creep/rupture/LCF data, 1033 K (docs/sources/structures/in718-failure-data-2026-12-16.md
+      sec 6)', T_wg_limit: '1255 K: end of the three-fire analysis and strength data (docs/e5/survival-60bar.md)', T_coolant_out_limit: no
+      source held (IPA coking/decomposition limit UNVALIDATED), T_wc_limit: no source held (IPA coking/decomposition limit
+      UNVALIDATED), pc_max: 'design chamber pressure of the frozen hardware, 60 bar (rated = designed)', chf_margin_min: 'Meyer
+      1998 CHF correlation: margin < 1 = burnout (bsep_sim.heat.boiling)', chf_margin_caution: Meyer 1998 in-sample scatter
+      +-20 % (bsep_sim.heat.boiling), separation_margin: 'NASA SP-8120 sec 3.1.2.1.3: exit wall pressure at least 20 % above
+      the separation pressure'}
+as_built:
+  throat_diameter: null
+  throat_source: ''
+  channel_width: null
+  channel_height: null
+  wall_thickness: null
+  roughness_ra: null
+  channel_circuit: 0
+  channel_source: ''
+  cda_fuel: null
+  cda_ox: null
+  cda_water_to_propellant: 1.0
+  jacket_dp: []
+  notes: ''
+notes: ''
+frozen_from: e5_60bar_2kN_design; design point Pc 60 bar, O/F 1.5

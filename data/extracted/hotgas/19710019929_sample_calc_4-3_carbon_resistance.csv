@@ -1,0 +1,7 @@
+# source: Huzel & Huang NASA SP-125 (NTRS 19710019929), Sample Calculation 4-3, PDF pp.111-112 (printed pp.102-103); values read from Fig. 4-25 by the authors
+# method: table (typed from text, checked against page image for eq. 4-13..4-18 only; the sample-calc numbers were checked on the OCR text and against the printed hg*Rd arithmetic: 1/(1/0.00185+1670)=0.00045 etc.)
+# units: hg and hgc Btu/in2-s-degF; Rd in2-s-degF/Btu. A-1 stage engine LOX/RP-1, O/F 2.35, (Pc)ns=1000 psia, Dt=24.9 in, c*=5660 ft/s. Fig. 4-25 curve itself NOT digitised
+location,area_ratio_note,hg_clean,Rd_carbon,hgc_with_carbon
+combustion chamber,At/A=1/1.6 (contraction),0.00185,1670,0.00045
+throat,1,0.0027,1125,0.00067
+nozzle exit point eps=5,1/5,0.000507,1645,0.000276

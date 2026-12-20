@@ -1,0 +1,37 @@
+Gas-side turbulence and wall study, 2026-12-16. Aim: choose the turbulence and wall treatment on measured nozzle heat flux, then rerun E5 with
+the corrected gas. Blind: the measured JPL heat flux and all Bartz numbers stay on the Mac. Report each model separately, average nothing.
+Reuse the working setup (rhoPimpleFoam local time stepping, 4 pressure correctors, viscous-work source, wall-resolved y+ < 0.5, the two-mesh
+approach). Coarse mesh everywhere first; fine mesh only for the case named in part C. Send each part as it finishes.
+
+WHY THESE RUNS. E5 throat: Re_D 6.5e5, SP-8124 acceleration parameter K 1.46e-6, T_w/T_0 about 0.47.
+ JPL 262: 9.5e5, 1.38e-6, 0.48. JPL 296: 9.3e5, 1.41e-6, 0.47. JPL 290: 6.8e5, 1.94e-6, 0.43. JPL 268: 2.0e6, 6.7e-7, 0.57.
+
+PART A. JPL TR 32-415 nozzle (geometry you already have from case A2), 18 in cooled approach. jpl_runs.csv, jpl_run<N>_Tw.csv.
+ T_w is now SMOOTHED (spline, 6 K rms from the points): use it instead of straight lines between points. This removes the kink artefact you reported.
+ A1. Selection runs 262 and 296:  (a) SA   (b) k-omega SST   (c) Launder-Sharma k-epsilon   (d) kOmegaSSTLM (gamma-Re_theta)
+     Turbulent Prandtl number 0.85 for all. Boundary layer 1.25 in upstream of the nozzle inlet: match the printed theta (jpl_runs.csv) by the
+     length of the approach run or the inlet profile, same theta within 10 % for every model. State what you did.
+     SST and (c), (d): start from a turbulent pipe profile (k, omega / epsilon), not from 1-D fields, so the approach is turbulent.
+     Show the approach boundary layer is turbulent (shape factor, skin friction against a flat-plate or pipe value).
+     A model whose answer depends on its starting field: say so and drop it, do not average starts.
+ A2. Same models on the hold-out runs 290 and 268, settings frozen from A1.
+ A3. On run 262, with SA and with the best-behaved two-equation model: Pr_t 0.85 against 0.90, and free-stream turbulence low against high
+     (about 1 % against 5 %, or the SA nuTilda equivalent). One at a time.
+ Return per run and model: q_wall, T_w, p/p_t, y+ at the 81 x points; theta and shape factor at the inlet station; mass flow; energy balance.
+
+PART B. E5 with the corrected gas (gas_properties.csv: R 392.55, gamma 1.2115, cp 2248.2, Pr 0.636, mu ~ T^0.6, T0 2772.7 K, 60 bar).
+ Ideal mass flow should now be about 0.784 kg/s before wall cooling. contour_e5.csv and wall_temperature_bc.csv unchanged.
+ B1. SA, SST and the best other model from part A, isothermal wall, coarse mesh.
+ B2. Inlet: uniform with 2 %, 5 % and 10 % turbulence intensity, SA and one two-equation model. Length scale 2.6 mm.
+ B3. Wall temperature: wall at 1300 K everywhere, SA. Checks the rescaling BSEP uses between wall temperatures.
+ B4. Rough hot wall. The engine is printed, so the hot wall may not be smooth. Equivalent sand grain 0, 10, 25 and 50 um over the whole wall.
+     Use a wall-resolved roughness treatment, not a wall function: for SST the Wilcox/Knopp rough-wall omega (and k) value; for SA the Boeing
+     (Aupoix-Spalart) extension nuTilda_wall from d + 0.03 ks. If neither is available without coding, code the boundary value; if it
+     cannot be made to work, say so and skip it. First check the roughness treatment on a flat plate or pipe at one ks+ near 50 against the
+     fully rough skin-friction law, and report that check.
+PART C. Fine mesh: the model that the Mac picks after part A, smooth wall, E5 only.
+
+RETURN for E5: q_wall, h on T0 and T_aw basis, y+, mass flow, thrust, energy balance, as before. Also the 2-D fields on the coarse mesh for one
+ SA and one SST case as a compact CSV or npz of cell centres with x, r, T, p, Mach, speed (the Mac will show them in the UI), and the temperature and
+ Mach pictures.
+DO NOT: tune any constant, pick settings on the size of the heat flux, or compare with Bartz.

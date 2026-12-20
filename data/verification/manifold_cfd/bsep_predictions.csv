@@ -1,0 +1,37 @@
+quantity,condition,value,unit,note
+min_over_mean,gamma 0,0.9914108103089239,-,
+max_over_mean,gamma 0,1.0062585464007832,-,
+dp_ring_port_to_lowest_stub_node_Pa,gamma 0,-3190.9337300316515,Pa,
+dp_porous_nominal_Pa,gamma 0,418723.2267808399,Pa,
+p_port_static_Pa,gamma 0,451747.46882226976,Pa,"port static pressure above the common static-p-0 outlets (outlet-ring level, no outlet-ring loss)"
+p_port_total_Pa,gamma 0,488848.3498593557,Pa,static + dynamic head of the 6.4 x 6.4 mm port
+dp_branch_nominal_Pa,gamma 0,443821.96800006484,Pa,
+dp_stub_friction_nominal_Pa,gamma 0,25098.741219224907,Pa,
+dp_stub_entry_nominal_Pa,gamma 0,18974.226335909003,Pa,
+mdot_channel_0,gamma 0,0.03458922160411159,kg/s,stub at 0 deg; port at 20 deg
+mdot_channel_1,gamma 0,0.03458922160411134,kg/s,stub at 40 deg; port at 20 deg
+mdot_channel_2,gamma 0,0.0348110046132034,kg/s,stub at 80 deg; port at 20 deg
+mdot_channel_3,gamma 0,0.03497321226923814,kg/s,stub at 120 deg; port at 20 deg
+mdot_channel_4,gamma 0,0.03507294020401041,kg/s,stub at 160 deg; port at 20 deg
+mdot_channel_5,gamma 0,0.03510724261887176,kg/s,stub at 200 deg; port at 20 deg
+mdot_channel_6,gamma 0,0.03507294020401074,kg/s,stub at 240 deg; port at 20 deg
+mdot_channel_7,gamma 0,0.03497321226923871,kg/s,stub at 280 deg; port at 20 deg
+mdot_channel_8,gamma 0,0.034811004613203966,kg/s,stub at 320 deg; port at 20 deg
+min_over_mean,gamma 1,0.9960779148879272,-,
+max_over_mean,gamma 1,1.0029181490748735,-,
+dp_ring_port_to_lowest_stub_node_Pa,gamma 1,-1380.0732148510465,Pa,
+dp_porous_nominal_Pa,gamma 1,418723.2267808399,Pa,
+p_port_static_Pa,gamma 1,457819.70640318433,Pa,"port static pressure above the common static-p-0 outlets (outlet-ring level, no outlet-ring loss)"
+p_port_total_Pa,gamma 1,494920.5874402703,Pa,static + dynamic head of the 6.4 x 6.4 mm port
+dp_branch_nominal_Pa,gamma 1,443821.96800006484,Pa,
+dp_stub_friction_nominal_Pa,gamma 1,25098.741219224907,Pa,
+dp_stub_entry_nominal_Pa,gamma 1,18974.226335909003,Pa,
+mdot_channel_0,gamma 1,0.03475205169720113,kg/s,stub at 0 deg; port at 20 deg
+mdot_channel_1,gamma 1,0.03475205169720101,kg/s,stub at 40 deg; port at 20 deg
+mdot_channel_2,gamma 1,0.034851916081371614,kg/s,stub at 80 deg; port at 20 deg
+mdot_channel_3,gamma 1,0.034926748385500084,kg/s,stub at 120 deg; port at 20 deg
+mdot_channel_4,gamma 1,0.03497393390206521,kg/s,stub at 160 deg; port at 20 deg
+mdot_channel_5,gamma 1,0.034990699867723365,kg/s,stub at 200 deg; port at 20 deg
+mdot_channel_6,gamma 1,0.034973933902065366,kg/s,stub at 240 deg; port at 20 deg
+mdot_channel_7,gamma 1,0.034926748385500334,kg/s,stub at 280 deg; port at 20 deg
+mdot_channel_8,gamma 1,0.03485191608137187,kg/s,stub at 320 deg; port at 20 deg

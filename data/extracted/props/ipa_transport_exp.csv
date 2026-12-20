@@ -1,0 +1,60 @@
+# 2-propanol transport data transcribed by hand from: Kerscher et al. 2024 IJT 45:25 Tables 3, 4 (article HTML) and ESM Table S3; Moreau et al. 2021 J. Mol. Liq. 344:117744 Table 8 (densities Table 3); Ogiwara, Arai, Saito 1982 J. Chem. Eng. Jpn 15:335 Table 1 (cross-checked against its Table 2 linear fit). U_rel_pct: Kerscher/Moreau expanded k=2; Ogiwara stated maximum uncertainty. pressure: 'sat' saturated liquid, 'sat+He' liquid under He atmosphere (p above psat, not tabulated), 'p' at p_MPa. None of these sources is in the fit of Chung 1988 or of the Scalabrin 2009 EOS.
+doi,table,method,property,T_K,pressure,p_MPa,value_SI,U_rel_pct,rho_exp_kg_m3
+10.1007/s10765-023-03294-z,Kerscher2024 T3,SLS,viscosity,273.15,sat,,0.004625,1.6,801.36
+10.1007/s10765-023-03294-z,Kerscher2024 T3,SLS,viscosity,283.15,sat,,0.003371,1.9,793.36
+10.1007/s10765-023-03294-z,Kerscher2024 T3,SLS,viscosity,293.16,sat,,0.0024100000000000002,1.7,785.15
+10.1007/s10765-023-03294-z,Kerscher2024 T3,SLS,viscosity,303.16,sat,,0.0017800000000000001,1.5,776.68
+10.1007/s10765-023-03294-z,Kerscher2024 T3,SLS,viscosity,343.14,sat,,0.0006419,1.7,738.97
+10.1007/s10765-023-03294-z,Kerscher2024 T4,SLS (He),viscosity,303.15,sat+He,,0.0017829999999999999,2.2,776.69
+10.1007/s10765-023-03294-z,Kerscher2024 T4,SLS (He),viscosity,323.18,sat+He,,0.001017,1.3,758.68
+10.1007/s10765-023-03294-z,Kerscher2024 T4,SLS (He),viscosity,343.18,sat+He,,0.0006329,1.1,738.93
+10.1007/s10765-023-03294-z,Kerscher2024 T4,SLS (He),viscosity,363.14,sat+He,,0.00042320000000000004,1.3,716.97
+10.1007/s10765-023-03294-z,Kerscher2024 T4,SLS (He),viscosity,383.12,sat+He,,0.0002972,1.8,692.28
+10.1007/s10765-023-03294-z,Kerscher2024 T4,SLS (He),viscosity,403.13,sat+He,,0.0002183,1.9,664.36
+10.1007/s10765-023-03294-z,Kerscher2024 S3,capillary,viscosity,303.28,p,0.1,0.0017929,0.73,776.55
+10.1007/s10765-023-03294-z,Kerscher2024 S3,capillary,viscosity,313.16,p,0.1,0.0013573,0.75,767.86
+10.1007/s10765-023-03294-z,Kerscher2024 S3,capillary,viscosity,323.14,p,0.1,0.0010423000000000001,0.82,758.7
+10.1007/s10765-023-03294-z,Kerscher2024 S3,capillary,viscosity,333.13,p,0.1,0.0008137999999999999,0.92,749.08
+10.1007/s10765-023-03294-z,Kerscher2024 S3,capillary,viscosity,343.13,p,0.1,0.0006458000000000001,1.1,738.94
+10.1007/s10765-023-03294-z,Kerscher2024 S3,capillary,viscosity,348.11,p,0.1,0.0005783,1.3,733.7
+10.1007/s10765-023-03294-z,Kerscher2024 S3,capillary,viscosity,353.07,p,0.1,0.0005203,1.5,728.32
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,293.15,p,0.1,0.002436,3.5,786.48
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,293.15,p,5,0.002554,3.5,790.53
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,293.15,p,10,0.0026920000000000004,3.5,794.53
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,293.15,p,20,0.00296,3.5,801.97
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,293.15,p,30,0.0032300000000000002,3.5,808.72
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,293.15,p,40,0.0035,3.5,815.0
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,293.15,p,60,0.004059999999999999,3.5,826.43
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,293.15,p,80,0.00464,3.5,836.57
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,0.1,0.001361,3.5,769.18
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,5,0.001427,3.5,773.74
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,10,0.001498,3.5,778.26
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,20,0.001646,3.5,786.52
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,30,0.001799,3.5,793.98
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,40,0.001954,3.5,800.82
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,60,0.0022789999999999998,3.5,813.16
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,80,0.002615,3.5,824.06
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,313.15,p,100,0.00298,3.5,833.84
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,0.1,0.0008309999999999999,3.5,750.16
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,5,0.0008810000000000001,3.5,755.6
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,10,0.0009320000000000001,3.5,760.74
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,20,0.001026,3.5,770.01
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,30,0.001118,3.5,778.31
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,40,0.001211,3.5,785.93
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,60,0.0013930000000000001,3.5,799.27
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,80,0.0015860000000000002,3.5,811.02
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,333.15,p,100,0.001794,3.5,821.47
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,353.15,p,10,0.00061,3.5,741.6
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,353.15,p,20,0.0006760000000000001,3.5,752.21
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,353.15,p,30,0.00074,3.5,761.53
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,353.15,p,40,0.0008060000000000001,3.5,769.93
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,353.15,p,60,0.000933,3.5,784.59
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,353.15,p,80,0.001067,3.5,797.28
+10.1016/j.molliq.2021.117744,Moreau2021 T8,falling body,viscosity,353.15,p,100,0.001202,3.5,808.47
+10.1252/jcej.15.335,Ogiwara1982 T1,parallel plate,conductivity,293.18,p,0.101325,0.1336,2.0,
+10.1252/jcej.15.335,Ogiwara1982 T1,parallel plate,conductivity,298.16,p,0.101325,0.1323,2.0,
+10.1252/jcej.15.335,Ogiwara1982 T1,parallel plate,conductivity,303.18,p,0.101325,0.1319,2.0,
+10.1252/jcej.15.335,Ogiwara1982 T1,parallel plate,conductivity,308.24,p,0.101325,0.1306,2.0,
+10.1252/jcej.15.335,Ogiwara1982 T1,parallel plate,conductivity,313.11,p,0.101325,0.1297,2.0,
+10.1252/jcej.15.335,Ogiwara1982 T1,parallel plate,conductivity,318.06,p,0.101325,0.1287,2.0,
+10.1252/jcej.15.335,Ogiwara1982 T1,parallel plate,conductivity,323.08,p,0.101325,0.1274,2.0,

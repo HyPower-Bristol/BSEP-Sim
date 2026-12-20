@@ -1,0 +1,7 @@
+# source: Bartz 1955, Fig 4 (h_g x 10^3, Btu/in.^2 sec deg F) and Fig 5 (heat flux, Btu/sq in. sec), PDF p8 = printed p1242; nozzle Fig 2, conditions Table 3
+# transcription method: figure-digitised, peak values only, reading resolution about +-0.05 (Fig 4 units 10^-3) and +-0.1 (Fig 5); NOT printed numbers
+# the Fig 4 vertical axis is labelled "h_g x 10^3 (Btu/in.^2 sec)" with the deg F unit partly illegible
+case,delta_at_x0_in,Delta_at_x0_in,peak_hg_x1e3,peak_x_over_xn,peak_qw_Btu_per_sqin_s
+1,0,0,2.85,0.49,6.4
+2a,0.188,0.201,2.60,0.49,6.1
+2b,0.188,0,2.85,0.49,6.4

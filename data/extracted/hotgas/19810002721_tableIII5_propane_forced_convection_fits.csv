@@ -1,0 +1,9 @@
+# source: Gross, NAS 9-15958 Task I data dump (NTRS 19810002721), PDF p129 (printed p121), Table III-V "Propane Forced Convection Correlation Summary"
+# form: Nu = (1+2/(L/D)) * K * Re_b^a * Pr_b^c * (rho_b/rho_w)^d * (mu_b/mu_w)^e * (k_b/k_w)^f * (cp_bar/cp_b)^g * (P/Pcrit)^h  ; properties at bulk (b) or wall (w); cp_bar = mean specific heat (as printed, not defined in the table)
+# method: table (typed from 200 dpi rotated image; checked: yes). An asterisk in the source marks an exponent held constant (c = 0.4 all cases; a = 1.0 case 2; h = 0 cases 3, 4)
+# case,K,a,c,d,e,f,g,h,std_dev,comment
+1,0.00538,0.90,0.4,-0.125,0.242,0.193,-0.395,-0.024,0.130,All forced convection data
+2,0.00145,1.0,0.4,-0.227,0.357,0.069,-0.299,-0.037,0.136,All forced convection data; Reynolds number exponent fixed
+3,0.00545,0.898,0.4,-0.114,0.228,0.267,-0.526,0,0.130,All forced convection data; P/Pcrit term removed
+4,0.00532,0.889,0.4,-0.129,0.351,0.0995,-0.432,0,0.127,Supercritical data; P/Pcrit term removed
+5,0.00568,0.876,0.4,0.120,-0.142,0.828,-0.368,0.254,0.121,Supercritical data with (P/Pcrit) term

@@ -1,0 +1,51 @@
+t_ms,p0_bar,schmucker,schmucker_status,summerfield,summerfield_status,schilling,schilling_status,kalt_badal,kalt_badal_status,stark,stark_status,morrisette,morrisette_status
+0.1,2.1799850000000003,1.825142436384424,separated,,outside validity,3.574867388397389,separated,,outside validity,,outside validity,,outside validity
+0.2,3.3467200000000004,5.589546186994897,separated,,outside validity,6.989085052547694,separated,,outside validity,,outside validity,,outside validity
+0.30000000000000004,4.513455,8.812651808094044,separated,,outside validity,10.140061672197984,separated,,outside validity,,outside validity,,outside validity
+0.4,5.6801900000000005,11.729975755974042,separated,,outside validity,13.085272031729003,separated,11.677502786515529,separated,,outside validity,,outside validity
+0.5,6.846925000000001,14.444891149052859,separated,,outside validity,15.883757655972726,separated,14.273327557617835,separated,15.630906965380273,separated,14.97398777598039,separated
+0.6000000000000001,8.013660000000002,17.01756810479787,separated,,outside validity,18.578048431123094,separated,16.767097446133285,separated,18.49497705402735,separated,17.76549532907022,separated
+0.7,9.180394999999999,19.487041263194197,separated,,outside validity,21.198985550279986,separated,19.186131819970367,separated,21.265961228764052,separated,20.49086407287212,separated
+0.8,10.34713,21.880773735055822,separated,,outside validity,23.77003733161983,separated,21.551214002323547,separated,23.97334306032817,separated,23.172374172922297,separated
+0.9000000000000001,11.513865000000001,24.219260809986228,separated,,outside validity,26.3098833869857,separated,23.878744835254324,separated,26.63992471569983,separated,25.82813567590288,separated
+1.0,12.6806,26.51860211447246,separated,,outside validity,28.83422414138832,separated,26.18222801887653,separated,29.284379486622868,separated,28.473689976695315,separated
+1.1,13.847335,28.792050128363424,separated,,outside validity,31.356950791925296,separated,28.473254636422247,separated,31.922907337643885,separated,31.123052581398422,separated
+1.2000000000000002,15.014070000000002,31.050988719474077,separated,30.074368608851387,separated,33.890883397615184,separated,30.762196528283255,separated,34.570362800350075,separated,33.78950570969494,separated
+1.3000000000000003,16.180805000000003,33.3056119035441,separated,31.92825917903621,separated,36.44860771511489,separated,33.05870136472899,separated,37.241101073396806,separated,36.48626679197647,separated
+1.4,17.34754,35.56541580789058,separated,33.76788755364862,separated,39.042805132412354,separated,35.37210633982246,separated,39.94976197454463,separated,39.22716567583998,separated
+1.5,18.514274999999998,37.83960575042542,separated,35.59937861417767,separated,41.68708971855833,separated,37.71180499083024,separated,42.711878073948476,separated,42.02726874162971,separated
+1.6,19.68101,40.13745880281428,separated,37.42842139856629,separated,44.39658168355181,separated,40.08759184125035,separated,45.544889028276046,separated,44.90374991780359,separated
+1.7000000000000002,20.847745,42.46867323041151,separated,39.26050074931803,separated,47.18872644976733,separated,42.51016252323725,separated,48.46912376611928,separated,47.87694608117929,separated
+1.8000000000000003,22.014480000000002,44.843732497174834,separated,41.10087686575795,separated,50.08438274017996,separated,44.99127451034207,separated,51.5093446401736,separated,50.97188304756884,separated
+1.9,23.181214999999998,47.27431186087493,separated,42.9549086442476,separated,,attached,47.544653520595496,separated,,attached,,attached
+2.0,24.34795,49.77411781461469,separated,44.828221000162415,separated,,attached,50.186537865303016,separated,,attached,,attached
+2.1,25.514685000000004,52.35919884184982,separated,46.72652348319031,separated,,attached,,attached,,attached,,attached
+2.2,26.68142,,attached,48.65634090607109,separated,,attached,,attached,,attached,,attached
+2.3,27.848154999999995,,attached,50.62459702295986,separated,,attached,,attached,,attached,,attached
+2.4000000000000004,29.014890000000005,,attached,52.63937623834637,separated,,attached,,attached,,attached,,attached
+2.5,30.181625,,attached,,attached,,attached,,attached,,attached,,attached
+2.6000000000000005,31.348360000000003,,attached,,attached,,attached,,attached,,attached,,attached
+2.7,32.515095,,attached,,attached,,attached,,attached,,attached,,attached
+2.8,33.68183,,attached,,attached,,attached,,attached,,attached,,attached
+2.9000000000000004,34.848565,,attached,,attached,,attached,,attached,,attached,,attached
+3.0,36.015299999999996,,attached,,attached,,attached,,attached,,attached,,attached
+3.1000000000000005,37.182035,,attached,,outside validity,,attached,,attached,,attached,,attached
+3.2,38.34877,,attached,,outside validity,,attached,,attached,,attached,,attached
+3.3,39.515505,,attached,,outside validity,,attached,,attached,,attached,,attached
+3.4000000000000004,40.68224,,attached,,outside validity,,attached,,attached,,attached,,attached
+3.5,41.848974999999996,,attached,,outside validity,,attached,,attached,,attached,,attached
+3.6000000000000005,43.015710000000006,,attached,,outside validity,,attached,,attached,,attached,,attached
+3.7,44.182445,,attached,,outside validity,,attached,,attached,,attached,,attached
+3.8,45.34918,,attached,,outside validity,,attached,,attached,,attached,,attached
+3.9000000000000004,46.515915,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.0,47.68265,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.1000000000000005,48.849385000000005,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.2,50.01612000000001,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.3,51.182855,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.4,52.34959,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.500000000000001,53.51632500000001,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.6,54.68305999999999,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.7,55.849795,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.800000000000001,57.01653000000001,,attached,,outside validity,,attached,,attached,,attached,,attached
+4.8999999999999995,58.18326499999999,,attached,,outside validity,,attached,,attached,,attached,,attached
+5.0,59.35,,attached,,outside validity,,attached,,attached,,attached,,attached

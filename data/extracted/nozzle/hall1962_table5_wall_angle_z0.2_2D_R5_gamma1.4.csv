@@ -1,0 +1,11 @@
+# source: Hall 1962, PDF p17 (printed p503), Table 5: flow direction theta (degrees) at z = 0.2, air gamma = 1.4, R = 5, [(gamma+1)/R]^(1/2) * (theta1/R + theta2/R^2 + theta3/R^3) cumulative; theta at the wall (y=1) known = 1.5878
+# transcription method: table (typed); checked against image: yes
+# column headers in the source are partly garbled in print: first column is first approximation, second adds theta2 term, third adds theta3 term
+y,first_approx_deg,second_approx_deg,third_approx_deg
+0,0.0000,0.0000,0.0000
+0.2,0.0635,0.0611,0.0615
+0.4,0.1905,0.1731,0.1766
+0.6,0.4446,0.3993,0.4061
+0.8,0.8892,0.8280,0.8304
+1.0,1.5878,1.5878,1.5799
+1.00192,1.5959,1.5972,1.5879

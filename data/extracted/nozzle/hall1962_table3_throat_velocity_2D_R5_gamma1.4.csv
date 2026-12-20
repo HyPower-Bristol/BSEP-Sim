@@ -1,0 +1,9 @@
+# source: Hall 1962, PDF p16 (printed p502), Table 3: velocity q_bar across the throat (z = 0), air gamma = 1.4, R = 5, 1 + u1/R, + u2/R^2, + u3/R^3 (two-dimensional flow; section 4(d))
+# transcription method: table (typed); checked against image: yes
+y,first_approx,second_approx,third_approx
+0,0.9667,0.9714,0.9705
+0.2,0.9707,0.9743,0.9737
+0.4,0.9827,0.9836,0.9838
+0.6,1.0027,1.0000,1.0010
+0.8,1.0307,1.0253,1.0266
+1.0,1.0667,1.0616,1.0628

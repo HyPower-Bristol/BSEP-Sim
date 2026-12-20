@@ -1,0 +1,10 @@
+# source: NTRS 19680014393 (Taylor, NASA TM X-52437), PDF page 4 (printed p.2), table of C_L vs coolant temperature for modified Hess-Kunz Eq (3). table, image-checked. For T > 85 R, C_L = 0.85.
+coolant_T_R,CL
+50,2.0
+55,1.73
+60,1.48
+65,1.26
+70,1.07
+75,0.93
+80,0.87
+85,0.85

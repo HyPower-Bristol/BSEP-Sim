@@ -1,0 +1,44 @@
+# Contributing to BSEP-Sim
+
+Anyone can open a pull request: HyPower members by pushing a branch here, everyone else from a fork. `main` is protected: a PR merges once CI passes and a maintainer approves.
+
+## Ground rules
+
+- Predict, don't fit. Model constants come from a cited published source. Test data is for validation, never for tuning.
+- No invented uncertainty. An error band comes from held-out residuals or a source-stated measurement error. Otherwise the result is flagged UNVALIDATED.
+- Every new model output ships with a hand calculation or an independent cross-check that lines up, or is marked UNVALIDATED.
+- Do not commit papers, third-party datasets or other teams' test data. Cite them in `docs/references.bib`.
+
+## Setup
+
+See `docs/install.md`. Run the fast tests before pushing:
+
+```bash
+python -m pytest -q -m "not slow"
+```
+
+## Results-changing PRs
+
+If your change moves a result (Isp, c*, wall temperature, coolant rise, margins), say in the PR what moved, by how much and why, and add the `results-changing` label. Committed regression baselines that make CI catch this automatically are tracked in the issues.
+
+## Validation rank (1-5)
+
+Every feature has a rank in `docs/status/features.csv`, shown in the README and `docs/status/index.md`.
+
+| Rank | Name | Meaning |
+|---|---|---|
+| 5 | Validated | Compared against measured test data, with the held residual stated |
+| 4 | Verified | Agrees with an independent code, an exact solution or a hand calculation that was run |
+| 3 | Works, unchecked | Runs; no independent check yet (UNVALIDATED) |
+| 2 | Partial | Partly built, or its check disagrees or was withdrawn |
+| 1 | Not built | Listed so someone can pick it up |
+
+New features land at 3 or below. Raising a feature to 4 or 5 needs the evidence in the same PR: a `bsep verify` registry check, a test against an independent or exact value, or a hand calculation. `tests/test_feature_status.py` fails if a rank-4 or rank-5 row names evidence that does not exist. After editing the CSV run `python tools/status_table.py`.
+
+## Issues
+
+Anyone can open an issue. Issues from people without maintainer rights get `needs-triage`; a maintainer adds `approved` once it is accepted. Only `approved` issues are scheduled work. The `approved` label is removed automatically if anyone else adds it.
+
+## Releases
+
+Maintainers tag `vX.Y.Z` on `main` (pre-releases `vX.Y.Z-alpha.N`). Below 1.0, a minor version may change results; the release notes list which.

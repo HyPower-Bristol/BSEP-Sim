@@ -1,0 +1,19 @@
+# source: Hart, NAS 9-15958 Task III Data Dump (NTRS 19820022536), Appendix V ALRC thermodynamic analysis report 9751:0738 (15 Oct 1981 per header), Tables III-VI, PDF p129-136 (printed Appendix pages 35-42), cross-checked against summary tables PDF p38-39 (image-checked: yes for Cases 1.1, 1.11, 2.11, 3.1, 3.11).
+# MODEL OUTPUTS (ALRC SCALER channel design program, modified Cg profile where stated, clean-wall fluxes), NOT measurements. Off-design point analysed = low Pc, high MR corner (pressure-fed dMR +20%, dPc -25%; pump-fed +5%, -10%).
+# method: table (typed from clean text layer; numerics spot-checked against rotated page images)
+# units: thrust lbf; Pc psia; throat radius in; hg_max = gas-side coefficient at max gas-side flux BTU/in2-s-F (1 BTU/in2-s-F = 2.9439e7 W/m2-K, 1 BTU/in2-s = 1.6354e6 W/m2); Qg_max BTU/in2-s; Tr recovery temperature F; Twg_max gas-side wall temperature F
+# conflicts noted in md: Case 2.12 dTc.j. printed -82 (should be +436 from -259 to 177 F; not used here); Case 2.11 Q/Ag_max 26.63 (Table V) vs 26.7 (summary p39)
+case,propellants,feed,Pc_nominal_psia_over_Fv,thrust_lbf,Pc_psia,throat_radius_in,contraction_ratio,MR_core,coolant_state,pct_fuel_film,Twg_max_F,hg_max_BTU_in2_s_F,Qg_max_BTU_in2_s,Tr_F,Qtotal_BTU_s,limiting_criterion
+1.1,LOX/C3H8,pressure-fed,100/6K,4400,75,3.230,2.0,3.30,liquid,30,222,0.00133,1.74,1510,160,BOSF
+1.2,LOX/C3H8,pressure-fed,150/6K,4500,112.5,2.570,2.0,3.30,liquid,35,161,0.00193,2.64,1515,170,BOSF
+1.3,LOX/C3H8,pressure-fed,100/6K,4500,75,3.168,2.0,3.30,vapor 90F,0,801,0.000371,1.81,5346,186,Mach number (30 pct of fuel through jacket)
+1.11,LOX/C3H8,pump-fed,800/10K,9058,720,1.415,3.3,3.15,supercritical,0,835,0.00493,26.3,5960,869,Twl (coolant-side wall temperature)
+1.12,LOX/C3H8,pump-fed,400/10K,9000,360,2.007,3.3,2.94,supercritical,0,787,0.00262,13.51,5740,584,Twg - Tcloseout
+1.13,LOX/C3H8,pump-fed,800/6K,5400,720,1.070,3.3,3.15,supercritical,0,949,0.00477,23.64,5909,554,Twl (coolant-side wall temperature)
+2.1,LOX/CH4,pressure-fed,100/6K,4500,75,3.230,2.0,3.60,vapor,0,1000,0.000356,1.64,5452,389,Twg
+2.2,LOX/CH4,pressure-fed,150/6K,4500,112.5,2.567,2.0,4.08,vapor,0,1000,0.000995,4.55,5346,526,Twg
+2.11,LOX/CH4,pump-fed,800/10K,8867,720,1.400,3.3,3.68,supercritical,0,890,0.00490,26.63,5840,1450,Twg - Tcloseout
+2.12,LOX/CH4,pump-fed,400/10K,9000,360,2.001,3.3,3.68,supercritical,0,782,0.00262,14.14,5740,1059,Twg - Tcloseout
+3.1,LOX/NH3,pressure-fed,100/6K,4550,75,3.230,2.0,1.68,liquid,11,440,0.00094,2.20,2773,345,BOSF
+3.11,LOX/NH3,pump-fed,800/10K,8905,720,1.403,3.3,1.47,liquid,30,878,0.00791,6.90,1728,617,Twg
+3.12,LOX/NH3,pump-fed,400/10K,9000,360,2.041,3.3,1.47,liquid,13,747,0.00368,5.47,2233,463,Twg

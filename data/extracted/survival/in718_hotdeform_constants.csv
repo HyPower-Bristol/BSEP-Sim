@@ -1,0 +1,14 @@
+source,quantity,unit,value,condition,page,material,fitted_range,note
+Garcia 1994,Q_apparent,kJ/mol,464.5,"sigma=250 MPa, eps 0.6",Table 2 p.297,as-cast homog. 1190C/24h WQ,"900-1177 C (1173-1450 K), 0.005-5 /s",image-text checked
+Garcia 1994,Q_apparent,kJ/mol,483.6,"sigma=200 MPa, eps 0.6",Table 2 p.297,same,same,text
+Garcia 1994,Q_apparent,kJ/mol,508.7,"sigma=150 MPa, eps 0.6",Table 2 p.297,same,same,text
+Garcia 1994,Q_apparent,kJ/mol,485,"from average k, eps 0.6",p.296 text,same,same,abstract/conclusions say about 483
+Garcia 1994,"alpha,n,A (sinh)",,,not printed,,,,Zener-Hollomon vs peak stress only plotted (Fig.3)
+Lu 2010,n (power law),,6.17,"eps 0.5, steady-state",pp.354-356,"wrought IN718 forging stock, 20x30 mm specimens","940-1020 C, 0.005-0.1 /s (tests 900-1020 C, 0.001-0.1 /s)",text
+Lu 2010,Q,kJ/mol,528,eps 0.5,pp.354-356,same,"940-1020 C, 0.005-0.1 /s",text
+Lu 2010,A,1/s (units not stated),1.58e+18,printed law eps_dot=A sigma^n exp(-Q/RT),pp.354-356,same,same,"INCONSISTENT as printed: gives about 2e10 /s at 150 MPa, 1293 K against tested 0.001-0.1 /s; not used"
+Deng 2024,alpha,1/MPa,0.005 at eps~0.04 falling to 0.003 at eps 0.2; ~0.0033 at eps 0.5-0.9,strain-dependent,p.8 text and Eq.3,wrought GH4169,"850-1200 C, 0.01-10 /s",polynomial Eq.3 reproduces text
+Deng 2024,n,,6 at eps~0.04 falling to 4.5 at eps 0.2; polynomial gives 4.19 at eps 0.5,strain-dependent,p.8 text and Eq.3,wrought GH4169,same,polynomial reproduces text
+Deng 2024,lnA,,printed polynomial gives 2.5e5 at eps 0.5,Eq.3,p.8,same,same,UNUSABLE as printed (sixth-order polynomial has a coefficient that cannot be right); Fig.4a shows 40-55
+Deng 2024,Q,J/mol,printed polynomial gives -3.65e6 at eps 0.5,Eq.3,p.8,same,same,UNUSABLE as printed; Fig.4d axis 5.5-7.5 x1e5
+Deng 2024,sinh law test,,"Fig.4 read-off (lnA 52, alpha 3.3e-3, n 4.2, Q 7.0e5) does not reproduce Table 3 (predicts 6e-8 /s at 1273 K, 161 MPa against 0.01 /s measured)",my arithmetic,,,,law not used

@@ -1,0 +1,30 @@
+file: "data/r2s_drive/R2S-25_test_DAQ_files__AEL___Protolaunch_.h5/Bristol__BSEP_E2/20250701-002\r__1nYzpywV5EXJZaXfAwQ5-xoYhva2jLLlP"
+h5_index: "data/h5_index/20250701-002\r__1nYzpywV5EXJZaXfAwQ5-xoYhva2jLLlP.json"
+team: Bristol__BSEP_E2
+stand: J2
+test: 20250701-002
+summary: Hot-fire
+template: Nitrous-IPA hot test (torch igniter)
+propellants: {oxidiser: N2O, fuel: IPA, source: file attr template.name 'Nitrous-IPA hot test (torch igniter)' (AEL J1/J2 sequence template); team documents agree (see notes)}
+channels:
+  pc: {tap_type: injector face, axial_position_from_injector_mm: 0.0, tap_basis: 'BSEP2025CDR p4 (chamber PT port on injector plate)', id: PTX103, recorded_name: PTX103 Chamber, units: bar(g), evidence: 'recorded channel name; BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 (chamber PT port on injector plate, Fig 2 position D2): tap at injector face'}
+  p_manifold_ox: {id: PTX101, recorded_name: PTX101 Ox, units: bar(g), evidence: 'BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 (''injector plate features ... nitrous oxide and ethanol manifold pressure transducers''); name ''Ox'''}
+  p_manifold_fu: {id: PTX102, recorded_name: PTX102 Fuel, units: bar(g), evidence: 'BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 (same sentence); name ''Fuel'''}
+  T_manifold_fu: {id: TCX101, recorded_name: TCX101 B1, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p10 (Fig 9 ''injector fuel manifold'' TC) + BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 Fig 2 (row 1 = injector; B1 is the only row-1 TC logged). Deduction from grid position, not stated as ''B1 = ...'''}
+  T_coolant_chamber_A2: {id: TCX103, recorded_name: TCX103 A2, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p8-9 (row 2 = chamber wall; B dry, A/C wet; ''A2 is directly reading the coolant temperature'')'}
+  T_wall_chamber_B2: {id: TCX104, recorded_name: TCX104 B2, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p8-9 (B = dry/outer wall, row 2 = chamber)'}
+  T_coolant_chamber_C2: {id: TCX105, recorded_name: TCX105 C2, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p8-9 (wet, row 2); report p9: ''C2 will be ignored since it seems to have some sort of issue'''}
+  T_coolant_throat_A3: {id: TCX106, recorded_name: TCX106 A3, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p8-9 (row 3 = throat; A wet)'}
+  T_wall_throat_B3: {id: TCX107, recorded_name: TCX107 B3, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p8-9 (row 3 = throat; B dry)'}
+  T_coolant_throat_C3: {id: TCX108, recorded_name: TCX108 C3, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p8-9 (row 3 = throat; C wet)'}
+  T_coolant_chambermanifold_A4: {id: TCX109, recorded_name: TCX109 A4, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p8, p10 (row 4 = chamber manifold; A4 anomalous per p10)'}
+  T_coolant_chambermanifold_C4: {id: TCX110, recorded_name: TCX110 C4, units: degC, evidence: 'BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p8, p10 (row 4 = chamber manifold; A4 and C4 ''should be identical'')'}
+geometry:
+  throat_diameter_mm: {value: 48.54, basis: as-designed, source: 'BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 Table 2; same value in Bristol_engine (R2S-25 PDR) p3 Table 2. No as-built measurement exists; the throat melted during the test (BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p11)'}
+  chamber_diameter_mm: {value: 119.6, basis: as-designed, source: 'BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 Table 2; PDR Bristol_engine p3 Table 2 gives 118.9 mm (conflict, which flew unknown)'}
+  contraction_ratio: {value: 6.0, basis: as-designed, source: 'BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 Table 2'}
+  expansion_ratio: {value: 3.36, basis: as-designed, source: 'BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 Table 2 (nozzle diameter 88.6 mm)'}
+unmapped:
+- {id: TCX102, recorded_name: TCX102 C1, reason: 'Recorded ''C1''; BSEP2025CDR (R2S-25 design docs, BSEP CDR) p4 Fig 2 marks C1 as a PRESSURE port, not a thermocouple, and the index shows the channel at -200..-154 degC (not a valid TC reading, prior extraction docs/sources/r2s/bristol.md). No document identifies it as a temperature.'}
+reduction_readiness: {hot_fire: true, pc_mapped: true, throat_diameter_available: true, both_mass_flow_channels_in_file: true, c_star_reducible: true, throat_basis: as-designed}
+notes: BSEP Engine 2 (aluminium AM chamber, coaxial swirl injector) maiden hot fire, J2, N2O/IPA. As-built differs from CDR (swirl fan angle changed to 110 deg; swarf in coolant channels and injector, BSEP_hot-fire_report (R2S-25 design docs, BSEP Engine 2 hot fire summary July 2025) p10-12) and the report states there was effectively no coolant flow and burn-through; the throat melted, so the design throat area is not the as-run area for c*. IPA flowmeter unreliable per report p10. Pc design 20 bar, measured mean 7.0 bar (report p1). Duplicate copy also at BSEP-Engines/BSEP-Engine-2/Testing/AEL_R2S_2025_Engine_Data/20250701-002-release.h5 (same channels; do not count twice).

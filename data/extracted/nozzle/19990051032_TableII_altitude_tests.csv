@@ -1,0 +1,17 @@
+# source: NTRS 19990051032 = NASA/TP-1999-208522 (Jankovsky, Smith, Pavli), Table II (results of altitude pressure tests)
+# page: PDF p.12, printed p.10
+# method: table (typed from page image; OCR text layer is unreliable)
+# checked against image: yes
+# propellants: GH2/LOX; nozzle throat diameter nominal 2.54 cm; altitude capsule, Pa ~0.7-1.6 kPa
+# columns: reading no.; At throat area; eps expansion area ratio; Pc,a injector-end chamber pressure; Pc,T corrected for momentum pressure loss; Pc,e effective chamber pressure (calculated with low-eps correlation); O/F; Fv vacuum thrust; Pa ambient; C* characteristic velocity; eta_C* efficiency; mdot total propellant flow; CF,V measured vacuum thrust coeff; eta_CFv thrust coeff efficiency; Isp,V; eta_Isp; fuel inj pressure/temp; oxidizer inj pressure/temp (units in names)
+reading,At_cm2,eps,Pca_MPa,PcT_MPa,Pce_MPa,OF,Fv_N,Pa_kPa,Cstar_m_s,eta_Cstar_pct,mdot_kg_s,CFv,eta_CFv_pct,Isp_v_s,eta_Isp_pct,Pfi_MPa,Tfi_K,Poi_MPa,Toi_K
+569,5.067,1025,12.485,12.448,12.326,3.89,11863,1.491,2476,98.9,2.522,1.9,96.8,479.6,95.8,16.563,297.1,13.509,112.6
+570,5.067,1025,12.867,12.797,12.645,5.97,12957,1.342,2330,98.6,2.751,2.022,96.3,480.4,95.0,15.316,297.1,14.393,117.8
+571,5.067,1025,12.675,12.621,12.488,4.7,12392,1.313,2448,99.7,2.584,1.958,97.3,489.0,96.9,15.863,297.3,13.967,121.6
+575,5.067,1025,14.562,14.502,14.35,4.65,14179,1.47,2448,99.5,2.97,1.95,97.1,486.9,96.9,18.317,296.3,16.138,108.6
+576,5.067,1025,14.85,14.775,14.605,5.68,14904,1.51,2372,99.4,3.12,2.014,97.0,487.2,96.4,17.837,296.8,16.778,111.6
+577,5.067,1025,14.429,14.373,14.225,4.47,14010,1.446,2467,99.8,2.922,1.944,97.3,489.0,97.1,18.353,296.8,15.998,115.0
+580,5.067,1025,16.586,16.531,16.364,4.27,16109,1.582,2490,100.2,3.329,1.943,97.9,493.4,98.2,21.422,298.9,18.521,106.6
+601,5.007,440,12.993,12.923,12.768,6.15,12498,0.9143,2328,99.2,2.746,1.955,94.0,464.1,93.2,15.311,300.7,14.48,109.1
+602,5.007,440,12.74,12.681,12.542,5.11,11923,0.7812,2416,99.5,2.6,1.899,94.2,467.7,93.7,15.57,299.5,14.011,109.6
+603,5.007,440,12.621,12.581,12.457,4.01,11450,0.6943,2497,100.0,2.498,1.836,94.2,467.5,94.1,16.431,299.3,13.707,113.0

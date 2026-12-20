@@ -1,0 +1,13 @@
+# source: Stark R., Dissertation (DLR Lampoldshausen / Universitaet), 2010, file data/external/web-primaries/DLR__stark2010-dissertation/stark2010.pdf; printed p. 27 (PDF p. 45), Tab. 3.1 "Charakteristische Groessen der untersuchten Duesen"
+# units: R* mm, L mm, epsilon -, alpha deg (opening/initial wall angle as printed "Oeffnungswinkel"), beta deg (exit wall angle "Austrittswinkel"), Ma design -
+# transcription method: table (typed numbers; German decimal commas converted to points)
+# checked against image: yes
+# TIC = truncated ideal contour, TOP = thrust-optimised parabola, CALO = water-cooled hot-gas TIC (LOX/GH2, calorimetric)
+quantity,symbol,unit,TIC,TOP,CALO
+throat_radius,R*,mm,10,10,25.3
+length,L,mm,148.25,125.02,374.72
+area_ratio,eps=Ae/A*,-,20.6,30,33.64
+opening_angle,alpha,deg,17.3,34,24.5
+exit_angle,beta,deg,5.7,10,9.1
+design_Mach,Ma,-,5.15,not stated (printed "-"),4.47
+medium,,-,GN2,GN2,LOX/GH2

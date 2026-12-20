@@ -1,0 +1,34 @@
+B1 ON THE NEW E5 CHAMBER (contraction 7), 2026-12-18. Priority over the other Windows queue: it decides the margin of the design E5 will be printed to.
+
+WHAT CHANGED SINCE B1. Chamber radius 21.73 mm (contraction 7, was 5), injector face at x = -190.30 mm (was -254.66), downstream throat arc 1.0 r_t (was 0.382),
+bell 23 / 5.5 deg parabola to eps 7.5 (exit x = +57.10 mm). Same throat radius 8.214 mm, same gas (gas_properties.csv unchanged), same p0 and T0.
+Files: contour_cr7.csv (x_m, r_wall_m; throat at x = 0, injector face at min x), wall_temperature_cr7.csv (B1 wall temperatures carried by position),
+gas_properties.csv, chamber_numbers.csv. The geometry numbers are in chamber_numbers.csv; check your mesh against them (cylinder end x = -34.42 mm).
+
+SAME AS B1: gas, Pr_t 0.85, isothermal wall at the file temperatures, rhoPimpleFoam local time stepping with the A1 settings that passed (U and h damping 0.7,
+turbulence relaxation 0.7), wall-resolved y+ < 0.5, uniform inlet at the injector face, whole wall from the injector face to the exit. Build the mesh by the
+B1 recipe (same first-cell height and growth, same axial spacing law, first face centre 1 mm from the injector face, faces about 2 mm apart in the barrel).
+State the inlet condition you apply (type, velocity or mass flux, p0, T0) and how it follows from B1.
+
+RUNS (3 ranks each is fine; order: N3 and N1 first, then N2 and F3):
+ N1  SA, the B1 inlet (core eddy viscosity about 0.1 of laminar).
+ N2  SST, 2 % intensity, 2.6 mm length scale (the B1 SST).
+ N3  SA with nuTilda set for the same inlet eddy viscosity as SST at 10 % and 2.6 mm, by the B2 recipe at the NEW inlet velocity. Report the nuTilda used.
+ F3  N3 on a mesh refined in the axial direction only: 0.5 mm spacing from the injector face to 24 mm from it and within 10 mm of the cylinder end
+     (x = -34.42 mm), growing by at most 1.2 per cell to the coarse spacing; wall-normal layers as the coarse mesh. Start from N3 interpolated if you like;
+     the drift check below decides whether it settled.
+
+ACCEPTANCE CHECKS (fixed before any run; a failed check withdraws the run; a fix is chosen by the flip check alone):
+ 1 Flip: at most 1 % of wall faces and 0.1 % of cells change by more than 2 % per iteration (worst of three consecutive pairs, end of the averaging window)
+   on p, T, U and the turbulence fields (nuTilda for SA; k and omega for SST). ALSO: no wall face within 40 mm of the injector face, or within 10 mm of the
+   cylinder end, over 2 %, even if the global count passes.
+ 2 Complete exit energy balance within 3 % of total wall heat.
+ 3 y+ at every face; report any face above 0.5 with its place; above 1.0 fails.
+ 4 Averaging halves (last 1000 iterations in two halves): region means within 1 %, no face (outside the first 4 mm from the injector face) over 5 %.
+ 5 Drift: total wall heat between two consecutive 1000-iteration windows within 0.5 %.
+ 6 Report inlet p0 and T0 and the turbulence values used, mass flow over the single-gamma ideal (0.7933 kg/s; the contour has the same throat), total
+   wall heat to the throat and to the exit.
+
+RETURN per case: every wall face (x, q_wall, T_wall, y+, p_wall), the check numbers above, the cell counts, the iteration history of total wall heat
+every 500 iterations, the inlet values. A private artifact, as before. If any check fails, say which and why; do not compare with Bartz or with B1 and B2.
+Do not tune any constant. Do not change a contour or a config file.

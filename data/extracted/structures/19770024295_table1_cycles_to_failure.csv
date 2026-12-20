@@ -1,0 +1,28 @@
+# source: NASA TM X-73665 (NTRS 19770024295), Quentmeyer 1977, "Experimental fatigue life investigation of cylindrical thrust chambers"
+# page: PDF p9 (printed p7), Table I "Cylinder configurations and cycles to failure data"
+# conditions: H2/O2, Pc=4.14 MN/m2 (600 psia), O/F=6.0, avg throat heat flux 54 MW/m2, LH2 coolant 0.91 kg/s, 72 channels 0.169 wide x 0.127 high cm, hot wall 0.089 cm, 3.5 s cycle (1.7 s hot, 1.8 s chilldown)
+# transcription: table (typed numbers), checked against page image: yes
+# N.I. = no rib/backside thermocouples (not in the source's figures). liner_length given in cm and (in). Cylinder 48: no failure, test stopped at 2044 cycles (run-out). Cylinder 56: Amzirc cold spun to 1/2-hard then aged at 482 C (900 F) 4 h.
+serial_no,liner_material,liner_length_cm,liner_length_in,cycles_to_failure_Nf,failed,instrumented,note
+1,OFHC Copper,10.16,4,817,yes,no,N.I.
+19,OFHC Copper,10.16,4,120,yes,yes,
+22,OFHC Copper,10.16,4,236,yes,yes,
+23,OFHC Copper,10.16,4,150,yes,yes,
+24,OFHC Copper,10.16,4,168,yes,yes,
+33,OFHC Copper,15.24,6,220,yes,no,N.I.
+34,OFHC Copper,15.24,6,210,yes,yes,
+35,OFHC Copper,15.24,6,220,yes,yes,
+41,OFHC Copper,15.24,6,98,yes,no,N.I.
+42,OFHC Copper,15.24,6,56,yes,yes,
+43,OFHC Copper,15.24,6,177,yes,yes,
+48,OFHC Copper,10.16,4,2044,no,yes,run-out; hot-gas wall 514 K (925 R) steady state
+27,1/2-hard Amzirc,10.16,4,944,yes,yes,
+39,1/2-hard Amzirc,15.24,6,505,yes,yes,
+40,1/2-hard Amzirc,15.24,6,381,yes,yes,
+44,1/2-hard Amzirc,15.24,6,119,yes,yes,
+45,1/2-hard Amzirc,15.24,6,340,yes,yes,
+46,1/2-hard Amzirc,15.24,6,106,yes,yes,
+56,1/2-hard Amzirc then aged (482 C 4 h),15.24,6,393,yes,yes,
+8,NARloy-Z,10.16,4,556,yes,yes,
+9,NARloy-Z,10.16,4,688,yes,yes,
+10,NARloy-Z,10.16,4,679,yes,no,N.I.

@@ -1,0 +1,6 @@
+x_mm,T_hotface_under_floor_centre_K,T_hotface_under_rib_centre_K,T_hotface_mean_under_floor_width_K,T_coolant_side_floor_mean_on_plane_K,floor_angular_width_deg,hot_cut_cells,"h_c_floor_basis_W_m2K (1 mm profile, interpolated)","h_c_wetted_W_m2K (1 mm profile, interpolated)","T_wc_floor_mean_K (1 mm profile, interpolated)"
+-10,1135.86,1162.65,1137.25,689.82,14.57,58,32715,42279,689.26
+-4.9,1143.23,1158.91,1144.69,685.69,15.94,58,35047,43529,682.13
+-3.2,1141.93,1155.73,1143.14,683.91,16.68,58,35174,43540,681.79
+-1.6,1141.14,1151.89,1142.24,690.58,16.77,58,34533,42410,686.58
+0,1140.20,1149.57,1141.09,685.90,17.32,58,34336,42368,684.14

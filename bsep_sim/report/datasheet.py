@@ -1,0 +1,468 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""One-page datasheet of a design (V03): headline numbers, each with its status, limit and source, a contour and channel-section drawing and the
+wall-temperature chart. HTML (self-contained, inline SVG) and PDF (A4 landscape, matplotlib's PDF backend; text and drawings are vector).
+
+Status of a number: `input` (set by the config, or computed from config values by geometry), `cross-checked` (a hand calculation of
+validation/handcalc.py lines up, status read live), `validated` (compared with a measurement of THIS engine with a stated residual: assigned
+only when the registry holds one for it; none yet for E5), `UNVALIDATED` (everything else). No uncertainty is shown: none is held."""
+from __future__ import annotations
+
+import html
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+import numpy as np
+
+STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn"}
+CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info"}
+LEGEND = ("input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
+          "validated: compared with a measurement of this engine, residual stated (none yet).  UNVALIDATED: model result with no such comparison.")
+
+
+@dataclass
+class Row:
+    group: str
+    quantity: str
+    value: str
+    status: str
+    limit: str
+    check: str
+    source: str
+
+
+@dataclass
+class Datasheet:
+    cfg: object
+    res: object
+    bare: object | None
+    rows: list
+    notes: list
+    config_path: str | None = None
+    created: str = ""
+
+
+def _bare_job(cfg):
+    import warnings
+    warnings.filterwarnings("ignore")
+    from bsep_sim.engine.analysis import analyze
+    return analyze(cfg.model_copy(update=dict(deposit=None)))
+
+
+def _g(v, sig=4):
+    from bsep_sim.report.document import num
+    return num(v, sig)
+
+
+def _limits(cfg):
+    """(T_wg caution, T_wg limit, their sources, profile limits dict, notes)."""
+    from bsep_sim.engine.hardware import default_limits
+    lim, notes, prof = default_limits(cfg), [], {}
+    if cfg.limits_profile:
+        try:
+            from bsep_sim.server.compute import PROFILES
+            prof = dict(PROFILES[cfg.limits_profile])
+        except Exception as e:  # noqa: BLE001  stated on the sheet, not hidden
+            notes.append(f"profile limits '{cfg.limits_profile}' not read ({type(e).__name__}: {e}); printability limits show as none held")
+    for k, v in (cfg.limits or {}).items():
+        if isinstance(v, dict):
+            prof[k] = {**prof.get(k, {}), **v}
+    return lim, prof, notes
+
+
+def _lim(v, lo=None, hi=None, unit="", scale=1.0, ok_label="inside"):
+    """(limit text, check text) for value v against optional min and max (config units)."""
+    if v is None or v != v:
+        return ("-", "n/a")
+    t = []
+    if lo is not None:
+        t.append(f">= {_g(lo * scale)} {unit}")
+    if hi is not None:
+        t.append(f"<= {_g(hi * scale)} {unit}")
+    if lo is not None and v < lo:
+        return (" and ".join(t), f"OUTSIDE by {_g((lo - v) * scale, 3)} {unit}")
+    if hi is not None and v > hi:
+        return (" and ".join(t), f"OUTSIDE by {_g((v - hi) * scale, 3)} {unit}")
+    room = min(([v - lo] if lo is not None else []) + ([hi - v] if hi is not None else []), default=0)
+    return (" and ".join(t), f"{ok_label} by {_g(room * scale, 3)} {unit}")
+
+
+def _cad_e5(cfg):
+    """Volumes and chamber mass from the E5 CAD check file (cad/e5_picogk/out/E5_At_checks.json), only for the E5 design; None if absent."""
+    import json
+    from pathlib import Path
+    if not str(cfg.name).startswith("e5_60bar_2kN"):
+        return None
+    f = Path(__file__).resolve().parents[2] / "cad" / "e5_picogk" / "out" / "E5_At_checks.json"
+    try:
+        b = json.loads(f.read_text())["bodies"]
+        return dict(fluid_mL=b["fluid"]["volume_cm3"], channels_mL=b["fluid_cfd"]["volume_cm3"], chamber_kg=b["chamber"]["mass_g"] / 1e3)
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datasheet:
+    """cfg: EngineConfig. res / bare: results of analyze(cfg) and of analyze(cfg without the deposit) if already run (else run here, in parallel)."""
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.optimise import metrics as mt
+    from bsep_sim.validation import handcalc as hc, registry
+    say = progress or (lambda s: None)
+    pool = fut = None
+    if bare is None and cfg.deposit is not None and cfg.cooling is not None:
+        pool = ProcessPoolExecutor(max_workers=1)
+        fut = pool.submit(_bare_job, cfg)
+        say("bare-wall analysis (no silica layer) in the background")
+    if res is None:
+        say("analysis")
+        res = analyze(cfg)
+    if fut is not None:
+        bare = fut.result()
+        pool.shutdown()
+    sm = res.summary
+    o, c = cfg.operating, cfg.chamber
+    lim, prof, notes = _limits(cfg)
+    checks = {x.quantity: x for x in hc.engine_checks(res)}
+    reg = {r["id"]: r for r in registry.run_all()}
+
+    def hand(q, name):
+        x = checks.get(q)
+        if x is None:
+            return "UNVALIDATED", f"no hand calculation for {name} in this configuration"
+        if x.status == "lines up":
+            return "cross-checked", f"hand calc lines up (hand/sim {x.ratio:.3f})"
+        return "UNVALIDATED", f"hand calc: {x.status} (hand/sim {x.ratio:.3f})"
+
+    def metric(n):
+        try:
+            return mt.compute([n], res, {})[n]
+        except mt.MetricError:
+            return None
+
+    R = []
+
+    def add(group, q, v, unit, status, limit, check, source):
+        R.append(Row(group, q, f"{v} {unit}".strip() if v is not None else "not available", status, limit, check, source))
+
+    eta = o.eta_cstar
+    st, src = hand("Thrust", "thrust")
+    add("Performance", "Thrust, sea level, ideal 1-D (design target)", _g(sm["thrust_sl"]), "N", "input", "none held", "n/a", "config chamber.thrust; " + src)
+    if "isp_sl_delivered" in sm:
+        add("Performance", "Thrust, sea level, delivered", _g(sm["isp_sl_delivered"] * res.mdot * 9.80665), "N", "UNVALIDATED", "none held", "n/a",
+            "ideal less divergence, boundary layer, kinetics; UNVALIDATED")
+    st, src = hand("Sea-level specific impulse", "Isp")
+    add("Performance", "Isp, sea level, ideal (CEA, c* eff. 1)", _g(sm["isp_sl"] / eta), "s", st, "none held", "n/a",
+        "CEA shifting 1-D at c* efficiency 1; " + src)
+    add("Performance", f"Isp, sea level, 1-D at c* eff. {eta:g} (no nozzle losses)", _g(sm["isp_sl"]), "s", st, "none held", "n/a",
+        src + ("; CEA vs RPA " + reg["rpa"]["headline"].split(";")[0].replace("thermochem max |diff| ", "") if "rpa" in reg else ""))
+    if "isp_sl_delivered" in sm:
+        add("Performance", f"Isp, sea level, delivered (c* eff. {eta:g}, input)", _g(sm["isp_sl_delivered"]), "s", "UNVALIDATED", "none held", "n/a",
+            "ideal less divergence, BL, kinetics; mixing in c* input")
+    add("Performance", "Chamber pressure Pc", _g(o.pc / 1e5), "bar", "input", "design value", "n/a", "config operating.pc")
+    add("Performance", "O/F (oxidiser / fuel mass)", _g(o.of), "-", "input", "none held", "n/a", "config operating.of")
+    st, src = hand("Propellant mass flow", "flow")
+    f = cfg.feed
+    add("Performance", "Total propellant flow", _g(res.mdot), "kg/s", st, "none held", "n/a", src)
+    for nm, v, key, lab in (("Fuel", res.mdot_fuel, "mdot_fuel_max", "fuel"), ("Oxidiser", res.mdot_ox, "mdot_ox_max", "ox")):
+        mx = getattr(f, key) if f else None
+        lt, ck = _lim(v, hi=mx, unit="kg/s")
+        add("Performance", f"{nm} flow", _g(v), "kg/s", st, lt if mx else "none held", ck if mx else "n/a", "O/F split" + (f"; limit: config feed.{key}" if mx else ""))
+    st, src = hand("Propellant mass flow", "throat")
+    add("Geometry", "Throat diameter", _g(sm["d_t_mm"]), "mm", st, "none held", "n/a", "from thrust, Pc, c*; " + src)
+    st, src = hand("Exit radius", "exit")
+    add("Geometry", f"Exit diameter (area ratio {c.eps:g})", _g(2 * sm["r_e_mm"]), "mm", st, "none held", "n/a", src)
+    st, src = hand("Injector face to throat length from L*", "length")
+    add("Geometry", "Engine length, injector face to exit", _g(sm["length_mm"]), "mm", st, "none held", "n/a", src)
+    lstar = prof.get("l_star") or {}
+    lt, ck = _lim(sm["l_star_m"], lo=lstar.get("min"), unit="m")
+    add("Geometry", "Characteristic length L*", _g(sm["l_star_m"]), "m", "input", lt if lstar else "none held", ck if lstar else "n/a", "config chamber.l_star" + (f"; limit: {lstar['source'][:40]}" if lstar else ""))
+
+    cooled = res.regen is not None
+    if cooled:
+        r2 = reg.get("r2s26_steady")
+        blind = ("R2S26 blind, other engines: coolant rise pred/meas " + r2["headline"].split("dT_pred/dT_meas ")[-1].split(" ")[0] + " (r2s26_steady)") if r2 else "no engine of this design has fired"
+        gas = getattr(res, "gas_side_label", "Bartz as published")
+        lim_h, lim_c = lim.T_wg_limit, lim.T_wg_caution
+        tw = sm["T_wg_max"]
+        has_dep = cfg.deposit is not None
+
+        def wall_row(label, v, extra):
+            lt, ck = _lim(v, hi=lim_h, unit="K")
+            if lim_h is None:
+                lt, ck = "no hard limit held", "n/a"
+            elif lim_c is not None and v > lim_c and ck.startswith("inside"):
+                ck = ck + f"; above caution {lim_c:.0f} K"
+            add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)
+        if has_dep:
+            wall_row(f"Peak hot-wall T, WITH the assumed {cfg.deposit.thickness * 1e6:.0f} um silica layer", tw, f"1-D march, gas side {gas[:60]}; layer assumed")
+            if bare is not None:
+                wall_row("Peak hot-wall T, bare wall, NO silica layer", bare.summary["T_wg_max"], "same model, deposit block removed")
+        else:
+            wall_row("Peak hot-wall T (no silica layer in this design)", tw, f"1-D march, gas side {gas[:60]}")
+        tout = metric("T_coolant_out_K")
+        lt = lim.source.get("T_coolant_out_limit", "none held")
+        add("Thermal", "Coolant outlet temperature", _g(tout), "K", "UNVALIDATED", "none held" if lim.T_coolant_out_limit is None else f"<= {lim.T_coolant_out_limit:.0f} K", "n/a",
+            "1-D march; " + blind)
+        add("Thermal", "Jacket pressure drop", _g(metric("jacket_dp_bar")), "bar", "UNVALIDATED", "none held", "n/a", "Darcy march; no measurement on this engine")
+        add("Thermal", "Peak hot-wall heat flux", _g(sm["q_max"] / 1e6), "MW/m2", "UNVALIDATED", "none held", "n/a", "Bartz-based gas side, UNVALIDATED")
+    if f is not None and "fuel_p_margin" in sm:
+        lt, ck = _lim(sm["fuel_p_margin"], lo=0.0, unit="bar", scale=1e-5)
+        add("Feed", "Fuel pressure margin at delivery limit", _g(sm["fuel_p_margin"] / 1e5), "bar", "UNVALIDATED", lt, ck,
+            f"delivery {f.p_fuel_delivery / 1e5:.2f} bar abs (input) less the march's needs")
+    if "ox_p_margin" in sm and f is not None:
+        lt, ck = _lim(sm["ox_p_margin"], lo=0.0, unit="bar", scale=1e-5)
+        add("Feed", "Oxidiser pressure margin at delivery limit", _g(sm["ox_p_margin"] / 1e5), "bar", "input", lt, ck, f"delivery {f.p_ox_delivery / 1e5:.2f} bar abs less Pc and injector dP")
+    if cfg.structures is not None and cooled:
+        s = cfg.structures
+        if sm.get("structures_ok") == 1.0:
+            lt, ck = _lim(sm["min_sf_yield"], lo=s.required_sf_yield, unit="") if s.required_sf_yield else ("none set (structures.required_sf_yield)", "n/a")
+            add("Structures", "Min yield safety factor, steady (hot face)", _g(sm["min_sf_yield"], 3), "-", "UNVALIDATED", lt, ck,
+                "station screen, held IN718 data" + ("; wall above the held creep data" if tw > 1033 else ""))
+            if "max_melan_hot" in sm:
+                add("Structures", "Hot-face Melan ratio (>1 = cyclic plasticity)", _g(sm["max_melan_hot"], 3), "-", "UNVALIDATED", "<= 1", "inside" if sm["max_melan_hot"] <= 1 else f"OUTSIDE by {sm['max_melan_hot'] - 1:.3g}",
+                    "shakedown screen")
+            life = sm.get("min_life", float("nan"))
+            if life == life:
+                lt, ck = _lim(life, lo=s.required_cycles, unit="cycles") if s.required_cycles else ("none set (structures.required_cycles)", "n/a")
+                add("Structures", "Wall LCF life, minimum", _g(life), "cycles", "UNVALIDATED", lt, ck, "LCF method; UNVALIDATED")
+            else:
+                add("Structures", "Wall LCF life, minimum", None, "", "UNVALIDATED", "none set", "n/a", next((x for x in res.flags if "LCF life not assessed" in x), "not assessed").replace("STRUCTURES: ", ""))
+        else:
+            add("Structures", "Minimum yield safety factor, steady", None, "", "UNVALIDATED", "-", "n/a", "wall temperature outside the material tables")
+    if cooled:
+        cmin, rmin = metric("channel_min_mm"), metric("rib_min_mm")
+        tmin = min(float(ci["channels"].wall(x)) for ci in res.circuits for lg in ci["legs"] for x in lg.arrays()["x"]) * 1e3
+        for lab, v, key, src in (("Smallest channel dimension", cmin, "channel_min", "config width and height"),
+                                 ("Minimum rib between channels", rmin, "rib_min", "pitch less width, all stations"),
+                                 ("Liner thickness, minimum", tmin, "liner_min", "config cooling.wall")):
+            L = prof.get(key) or {}
+            lt, ck = _lim(v, lo=None if L.get("min") is None else L["min"] * 1e3, unit="mm")
+            add("Printability", lab, _g(v, 3), "mm", "input", lt if L else "none held", ck if L else "n/a", src + (f"; limit: {L['source'][:50]}" if L else ""))
+    if cooled:
+        from bsep_sim.engine import mass as ms
+        try:
+            mr = ms.mass_report(res)
+        except ValueError as ex:
+            add("Mass", "Dry mass of the cooled shell", None, "", "UNVALIDATED", "none held", "n/a", f"not computed: {ex}")
+        else:
+            ss = mr["summary"]
+            add("Mass", "Dry mass of the cooled shell, lower bound", _g(ss["mass_shell_kg"], 4), "kg", "input", "none held", "n/a",
+                f"liner/ribs/closeout {ss['mass_liner_kg']:.3f}/{ss['mass_ribs_kg']:.3f}/{ss.get('mass_closeout_kg', 0):.3f} kg, geometry x density; no rings, injector body or bolts")
+            add("Mass", "Jacket volume, this model (channels)", _g(ss["jacket_volume_mL"], 3), "mL", "input", "none held", "n/a",
+                "channel section integrated over the cooled span, split channels as configured")
+            cad = _cad_e5(cfg)
+            if cad:
+                add("Mass", "Jacket volume, CAD (channels only)", _g(cad["channels_mL"], 3), "mL", "UNVALIDATED", "none held", "n/a",
+                    f"E5_At_checks.json, earlier than this design; {cad['fluid_mL']:.1f} mL with rings and ports; gap to the model figure not settled")
+    return Datasheet(cfg, res, bare, R, notes, config_path, datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+
+
+# --- drawings (matplotlib axes; the same functions feed the HTML svg and the PDF page) ---------------------------------
+INK, MUTED, C1, C2, C3, C4, BAND = "#1f2328", "#6e7781", "#0b4f8a", "#b3261e", "#2e7d32", "#8a5a00", "#9db7d5"
+
+
+def draw_contour(ax, res):
+    con = res.contour
+    x, r = np.asarray(con.x) * 1e3, np.asarray(con.r) * 1e3
+    ax.fill_between(x, -r, r, color="#eef2f6", lw=0)
+    ax.plot(x, r, color=INK, lw=1.1)
+    ax.plot(x, -r, color=INK, lw=1.1)
+    if res.circuits:
+        c = res.circuits[0]
+        x0, x1 = sorted(c["x_range"])
+        xs = np.linspace(x0, x1, 120)
+        rw = np.interp(xs, con.x, con.r)
+        ch = c["channels"]
+        lo = rw + np.array([ch.wall(v) for v in xs])
+        hi = lo + np.array([ch.height(v) for v in xs])
+        for sgn in (1, -1):
+            ax.fill_between(xs * 1e3, sgn * lo * 1e3, sgn * hi * 1e3, color=BAND, alpha=0.8, lw=0)
+        ax.plot([], [], color=BAND, lw=5, label="cooling channels")
+    ax.axhline(0, color=MUTED, lw=0.5, ls=(0, (8, 3, 2, 3)))
+    ax.axvline(0, color=MUTED, lw=0.5, ls=":")
+    ax.set_aspect("equal")
+    ax.set_xlabel("x from throat (mm)")
+    ax.set_ylabel("r (mm)")
+    ax.set_title(f"Contour and channel span (throat r {con.r_t * 1e3:.2f} mm)")
+    ax.grid(False)
+
+
+def draw_section(ax, res):
+    ci = res.circuits[0] if res.circuits else None
+    if ci is None:
+        ax.axis("off")
+        return
+    w, h, t, pitch, land, *_ = (v * 1e3 if isinstance(v, float) else v for v in ci["channels"].section(0.0, float(res.contour.r_t)))
+    tot = land + w
+    ax.add_patch(plt_rect((0, 0), tot, t, "#cfd6dd"))
+    ax.add_patch(plt_rect((0, t), land / 2, h, "#cfd6dd"))
+    ax.add_patch(plt_rect((land / 2 + w, t), land / 2, h, "#cfd6dd"))
+    ax.add_patch(plt_rect((land / 2, t), w, h, "#dbe7f3"))
+    ax.text(land / 2 + w / 2, t + h / 2, "channel", ha="center", va="center", fontsize=5.5)
+    ax.text(tot / 2, t / 2, "liner", ha="center", va="center", fontsize=5.5)
+    ax.text(tot / 2, -0.08 * tot, f"hot gas below. Channel {w:.2f} x {h:.2f} mm, liner {t:.2f} mm,\nrib to the next channel {land:.2f} mm (one pitch shown)", ha="center", va="top", fontsize=6, color=MUTED)
+    ax.set_xlim(-0.03 * tot, 1.03 * tot)
+    ax.set_ylim(-0.45 * tot, t + h + 0.05 * tot)
+    ax.set_aspect("equal")
+    ax.set_title("Channel section at the throat")
+    ax.axis("off")
+
+
+def plt_rect(xy, w, h, fc):
+    from matplotlib.patches import Rectangle
+    return Rectangle(xy, w, h, facecolor=fc, edgecolor=INK, lw=0.6)
+
+
+def draw_wall(ax, ds):
+    from bsep_sim.engine.analysis import stations
+    res = ds.res
+    if res.regen is None:
+        ax.axis("off")
+        return
+    lim, _, _ = _limits(ds.cfg)
+    for r_, col, ls, lab in ((res, C2, "-", "hot wall, with the assumed silica layer" if ds.cfg.deposit else "hot wall"), (ds.bare, C4, "--", "hot wall, bare (no layer)")):
+        if r_ is None or r_.regen is None:
+            continue
+        st = stations(r_)
+        o = np.argsort(st["x"])
+        ax.plot(st["x"][o] * 1e3, st["T_wg"][o], color=col, ls=ls, lw=1.1, label=lab)
+        if r_ is res:
+            ax.plot(st["x"][o] * 1e3, st["T_b"][o], color=C3, lw=1.0, label="coolant bulk")
+    for v, ls, lab in ((lim.T_wg_limit, ":", "hard limit"), (lim.T_wg_caution, (0, (4, 2)), "caution")):
+        if v:
+            ax.axhline(v, color=MUTED, lw=0.8, ls=ls, label=f"{lab} {v:.0f} K")
+    ax.axvline(0, color=MUTED, lw=0.5, ls=":")
+    ax.set_xlabel("x from throat (mm)")
+    ax.set_ylabel("temperature (K)")
+    ax.set_title("Wall temperature, model as built (UNVALIDATED)")
+    ax.legend(loc="center left", bbox_to_anchor=(0.0, 0.40), fontsize=6, frameon=False)
+
+
+def _style():
+    from bsep_sim.report.figures import STYLE
+    return {**STYLE, "font.size": 7, "axes.titlesize": 7.5, "axes.labelsize": 7, "xtick.labelsize": 6.5, "ytick.labelsize": 6.5, "axes.titlelocation": "left"}
+
+
+def svg_figures(ds):
+    import matplotlib.pyplot as plt
+    from bsep_sim.report import figures as fg
+    out = {}
+    with plt.rc_context(_style()):
+        for name, fn, size in (("contour", lambda a: draw_contour(a, ds.res), (5.4, 2.1)), ("section", lambda a: draw_section(a, ds.res), (5.4, 1.5)),
+                               ("wall", lambda a: draw_wall(a, ds), (5.4, 2.4))):
+            fig, ax = plt.subplots(figsize=size)
+            fn(ax)
+            fig.tight_layout()
+            out[name] = fg._svg(fig)
+    return out
+
+
+# --- HTML -----------------------------------------------------------------------------------------------------------------
+CSS = """
+:root{--ink:#1f2328;--muted:#59636e;--rule:#d0d7de;--ok:#1a7f37;--bad:#b3261e;--warn:#9a6700}
+*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:var(--ink);font:11px/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;font-feature-settings:"tnum"}
+main{max-width:1500px;margin:0 auto;background:#fff;padding:18px 24px;border:1px solid var(--rule)}
+header{border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:10px}
+header .k{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}header h1{font-size:20px;margin:2px 0 2px;font-weight:600}header .m{font-size:10.5px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--ink);padding:3px 5px}
+td{border-bottom:1px solid var(--rule);padding:2.5px 5px;vertical-align:top;font-size:10.5px}td.g{font-weight:600;color:var(--muted);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--ink);padding-top:7px}
+td.v{white-space:nowrap;font-weight:600}td.s{font-size:10px;color:var(--muted)}.st{font-weight:600;font-size:9.5px;white-space:nowrap}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.info{color:var(--muted)}
+figure{margin:0 0 6px}figure svg{width:100%;height:auto;display:block}.note{font-size:9.5px;color:var(--muted);margin:6px 0}
+footer{margin-top:8px;font-size:9.5px;color:var(--muted);border-top:1px solid var(--rule);padding-top:6px}
+@page{size:A4 landscape;margin:8mm}@media print{body{background:#fff}main{border:0;padding:0}}
+"""
+
+
+def to_html(ds) -> str:
+    e = html.escape
+    o = ds.cfg.operating
+    svgs = svg_figures(ds)
+    body, last = [], None
+    for r in ds.rows:
+        if r.group != last:
+            body.append(f'<tr><td class="g" colspan="5">{e(r.group)}</td></tr>')
+            last = r.group
+        ck = r.check.split(" ")[0]
+        body.append(f'<tr><td>{e(r.quantity)}</td><td class="v">{e(r.value)}</td><td class="st {STATUS_CLASS[r.status]}">{e(r.status)}</td>'
+                    f'<td>{e(r.limit)}<br><span class="st {CHECK_CLASS.get(ck, "info")}">{e(r.check) if r.check != "n/a" else ""}</span></td><td class="s">{e(r.source)}</td></tr>')
+    figs = "".join(f"<figure>{svgs[k]}</figure>" for k in ("contour", "section", "wall"))
+    notes = "".join(f'<p class="note">{e(n)}</p>' for n in caveats(ds))
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(ds.cfg.name)}: BSEP-Sim datasheet</title><style>{CSS}</style></head>
+<body><main><header><div class="k">BSEP-Sim datasheet</div><h1>{e(ds.cfg.name)}</h1>
+<div class="m">{e(o.oxidizer)}/{e(o.fuel)} &middot; Pc {o.pc / 1e5:g} bar &middot; O/F {o.of:g} &middot; {ds.res.summary['thrust_sl']:.0f} N sea level &middot; liner {e(ds.cfg.liner)} &middot; {e(ds.created)} &middot; {e(str(ds.config_path or '(in memory)'))}</div></header>
+<div class="grid"><div><table><thead><tr><th>Quantity</th><th>Value</th><th>Status</th><th>Limit and check</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table></div>
+<div>{figs}{notes}</div></div>
+<footer>{e(LEGEND)} No uncertainty is shown: none is held.</footer></main></body></html>
+"""
+
+
+def caveats(ds):
+    out = []
+    if ds.cfg.deposit is not None:
+        d = ds.cfg.deposit
+        out.append(f"Silica caveat: the cooled-wall numbers assume a uniform {d.thickness * 1e6:.0f} um silica layer (k {d.conductivity:g} W/(m K)) on the gas side; real deposits are uneven and grow with burn time. "
+                   "The bare-wall row is the same model without it. Both are UNVALIDATED.")
+    out.append("Peak wall temperature, coolant outlet and jacket pressure drop come from a 1-D march whose gas-side basis is not validated on this engine; "
+               "on engines that fired the model over-predicted coolant pickup (registry r2s26_steady).")
+    return out + list(ds.notes)
+
+
+# --- PDF ------------------------------------------------------------------------------------------------------------------
+def to_pdf(ds, path):
+    import matplotlib.pyplot as plt
+    from bsep_sim.report.pdf import Pages
+    smap = {**STATUS_CLASS, **CHECK_CLASS}
+    o = ds.cfg.operating
+    for size, pad in ((6.2, 0.028), (5.9, 0.028), (5.6, 0.026), (5.3, 0.024), (5.3, 0.016), (5.1, 0.014)):
+        pg = Pages("datasheet", f"{ds.cfg.name}: BSEP-Sim datasheet, {ds.created}. No uncertainty shown: none is held.", margin=0.4, landscape=True)
+        pg.text(pg.m, pg.y, "BSEP-SIM DATASHEET", 6.5, "normal", "#59636e")
+        pg.text(pg.m, pg.y + 0.14, ds.cfg.name, 15, "bold")
+        pg.text(pg.m, pg.y + 0.41, f"{o.oxidizer}/{o.fuel}  |  Pc {o.pc / 1e5:g} bar  |  O/F {o.of:g}  |  {ds.res.summary['thrust_sl']:.0f} N sea level  |  liner {ds.cfg.liner}  |  "
+                f"{ds.created}  |  {ds.config_path or '(in memory)'}", 6.8, "normal", "#59636e")
+        pg.rule(pg.y + 0.62, "#1f2328", 1.0)
+        pg.y += 0.7
+        top = pg.y
+        left_w = 7.3
+        pg.W = left_w
+        rows, cur = [], None
+        for r in ds.rows:
+            if r.group != cur:
+                cur = r.group
+                rows.append([cur.upper(), "", "", "", ""])
+            rows.append([r.quantity, r.value, r.status, r.limit + ("" if r.check == "n/a" else "\n" + r.check), r.source])
+        pg.table(["quantity", "value", "status", "limit and check", "source"], rows, status_col=2, status_map=smap, size=size, pad=pad)
+        fits = len(pg.pages) == 1
+        if fits:
+            break
+    rx, rw = pg.m + left_w + 0.25, pg.size[0] - 2 * pg.m - left_w - 0.25
+    Wp, Hp = pg.size
+    y = top
+    fig = pg.pages[0]
+    with plt.rc_context(_style()):
+        for fn, h in ((lambda a: draw_contour(a, ds.res), 1.6), (lambda a: draw_section(a, ds.res), 1.45), (lambda a: draw_wall(a, ds), 2.35)):
+            ax = fig.add_axes([(rx + 0.45) / Wp, 1 - (y + h - 0.32) / Hp, (rw - 0.6) / Wp, (h - 0.6) / Hp])
+            fn(ax)
+            y += h
+    ny = y + 0.12
+    for n in caveats(ds):
+        lines = pg.meas.wrap(n, rw, 6.2)
+        pg.text(rx, ny, "\n".join(lines), 6.2, color="#59636e", linespacing=1.3)
+        ny += len(lines) * 6.2 * 1.3 / 72 + 0.05
+    legend = pg.meas.wrap(LEGEND, pg.size[0] - 2 * pg.m, 5.8)
+    pg.text(pg.m, pg.size[1] - pg.m - 0.02 - len(legend) * 5.8 * 1.3 / 72, "\n".join(legend), 5.8, color="#59636e", linespacing=1.3)
+    out = pg.save(path, {"Title": f"{ds.cfg.name}: BSEP-Sim datasheet", "Creator": "BSEP-Sim"})
+    if not fits:
+        raise ValueError("the datasheet table does not fit on one page even at the smallest font")
+    return out
+
+
+def write(ds, out):
+    """out: path with or without .pdf / .html; writes <stem>.pdf and <stem>.html. Returns {kind: path}."""
+    from pathlib import Path
+    p = Path(out)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    stem = p.with_suffix("") if p.suffix in (".pdf", ".html") else p
+    stem.with_suffix(".html").write_text(to_html(ds))
+    return {"html": stem.with_suffix(".html"), "pdf": to_pdf(ds, stem.with_suffix(".pdf"))}

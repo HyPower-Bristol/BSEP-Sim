@@ -1,0 +1,50 @@
+name: e5_baseline
+operating:
+  pc: 2000000.0
+  of: 1.75
+  eta_cstar: 0.94
+chamber:
+  thrust: 8000.0
+  eps: 3.9995395818401946
+  contraction: 6.17
+  l_star: 0.8
+  theta_conv_deg: 30.0
+  r_cu_over_rt: 1.0
+  r1_over_rt: 4.0
+  r2_over_rt: 0.382
+  divergent: parabola
+  theta_n_deg: 22.317612796157576
+  theta_e_deg: 14.10860716342734
+  l_frac: 0.85
+cooling:
+- coolant: IPA
+  n_channels: 100
+  layout: single
+  direction: counter
+  width:
+    chamber: 0.003602120312623196
+    throat: 0.0008117707097004237
+    exit: 0.002691909049264099
+  height:
+    chamber: 0.0008
+    throat: 0.0008
+    exit: 0.0008
+  wall:
+    chamber: 0.0005
+    throat: 0.0005
+    exit: 0.0005
+  p_in: null
+  T_in: 293.15
+  helix_deg: 30.0
+  correlation: dittus_boelter
+  n_stations: 150
+feed:
+  dp_inj_over_pc_fuel: 0.6
+  dp_inj_over_pc_ox: 0.6
+  p_fuel_delivery: 8101325.0
+  p_ox_delivery: 9601325.0
+  mdot_fuel_max: 1.3
+  mdot_ox_max: 7.0
+  dp_orifice_fuel: 2300000.0
+structures: {}
+limits_profile: e5_project         # E5 project limits (docs/e5/printable-channels.md); other designs carry their own

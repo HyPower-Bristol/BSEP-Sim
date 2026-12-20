@@ -1,0 +1,83 @@
+time 4791.0 fluid cells 526176 solid cells 222488 wall faces 19488 hot faces 8932
+scalars written
+dp_window_Pa 159879 Pa
+p_in_area_avg_Pa 259879 Pa
+p_out_area_avg_Pa 100000 Pa
+mdot_kg_s 0.0348205 kg/s
+T_in_massavg_K 319.524 K
+T_out_massavg_K 349.716 K
+Q_hot_W 3213.34 W
+Q_cool_W 3248 W
+Q_fluid_mdot_dh_W 3243.31 W
+energy_balance_residual 0.00932496 -
+wall_balance_residual 0.010785 -
+n_cells_fluid 526176 -
+n_cells_solid 222488 -
+y_plus_max 1.76756 -
+y_plus_mean 0.480281 -
+iterations 4791 -
+T_wg_max_K 1166.74 K
+x_T_wg_max_m -0.00899987 m
+T_solid_max_K 1143.25 K
+throat_T_wc_mean_K 455.355 K
+throat_T_wc_min_K 334.125 K
+throat_T_wc_max_K 729.167 K
+throat_T_wc_spread_K 395.043 K
+throat_T_b_K 333.708 K
+throat_q_cool_W_m2 5.15398e+06 W/m2
+throat_h_c_W_m2K 42368.5 W/m2K
+throat_bin_x_m 0 m
+throat_T_wc_floor_mean_K 684.138 K
+throat_T_wc_floor_centre_K 692.632 K
+throat_T_wc_floor_min_K 641.425 K
+throat_T_wc_floor_max_K 729.167 K
+throat_h_c_floor_basis_W_m2K 34336.4 W/m2K
+y_plus_floor_window_min 0.0201422 -
+y_plus_floor_window_mean 0.576316 -
+y_plus_floor_window_max 1.10471 -
+y_plus_floor_throat_min 0.492764 -
+y_plus_floor_throat_mean 0.797867 -
+y_plus_floor_throat_max 1.08469 -
+y_plus_sides_window_min 0.041219 -
+y_plus_sides_window_mean 0.533668 -
+y_plus_sides_window_max 1.76756 -
+y_plus_sides_throat_min 0.209883 -
+y_plus_sides_throat_mean 0.687282 -
+y_plus_sides_throat_max 1.61819 -
+first_cell_height_floor_window_min_mm 0.000284967 mm
+first_cell_height_floor_window_mean_mm 0.00030562 mm
+first_cell_height_floor_window_max_mm 0.000357978 mm
+first_cell_height_floor_throat_mean_mm 0.000304454 mm
+centreline_helix_angle_deg_x-18mm 70.4715 deg
+centreline_curvature_radius_m_x-18mm 0.018418 m
+Re_Dh_x-18mm 30367.2 -
+Dean_x-18mm 6911.22 -
+centreline_helix_angle_deg_x-10mm 67.5445 deg
+centreline_curvature_radius_m_x-10mm 0.0145828 m
+Re_Dh_x-10mm 36024.7 -
+Dean_x-10mm 8391.85 -
+centreline_helix_angle_deg_x-3mm 66.5989 deg
+centreline_curvature_radius_m_x-3mm 0.0123135 m
+Re_Dh_x-3mm 32101.4 -
+Dean_x-3mm 8171.09 -
+centreline_helix_angle_deg_x+0mm 67.1416 deg
+centreline_curvature_radius_m_x+0mm 0.0134202 m
+Re_Dh_x+0mm 30590.7 -
+Dean_x+0mm 7462 -
+centreline_helix_angle_deg_x+10mm 68.2789 deg
+centreline_curvature_radius_m_x+10mm 0.0157709 m
+Re_Dh_x+10mm 17658 -
+Dean_x+10mm 4417.69 -
+centreline_helix_angle_deg_x+18mm 65.2357 deg
+centreline_curvature_radius_m_x+18mm 0.0177347 m
+Re_Dh_x+18mm 14383.3 -
+Dean_x+18mm 3502.65 -
+liner_min_over_window_m 0.000797406 m
+liner_mean_over_window_m 0.000804712 m
+h_c_settling_axial_distance_from_first_bin_m 0.001 m
+SECTION x 0.0100 A_mesh 3.9103e-06 A_nominal 3.7570e-06 ratio 1.041 centreline angle 68.64
+SECTION x 0.0000 A_mesh 2.2224e-06 A_nominal 2.2252e-06 ratio 0.999 centreline angle 67.42
+SECTION x -0.0030 A_mesh 2.2236e-06 A_nominal 2.2251e-06 ratio 0.999 centreline angle 67.13
+SECTION x -0.0100 A_mesh 2.2220e-06 A_nominal 2.2236e-06 ratio 0.999 centreline angle 67.81
+secondary_max_over_bulk 0.5850978097446139 secondary_mean_over_bulk 0.19662912545252426
+done

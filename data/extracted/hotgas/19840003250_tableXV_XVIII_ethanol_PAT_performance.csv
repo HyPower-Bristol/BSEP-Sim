@@ -1,0 +1,22 @@
+# source: NASA CR-171714 (Michel et al., Aerojet, Vol II, Sept 1983), id 19840003250
+# page: PDF 207 (printed 192) Table XVIII PAT injector performance data summary, LOX/ethanol; PDF 189 (printed 174) Table XV test summary (c* and Isp columns from XV appended for cross-check). Test 162 = early shutdown, no data. LOX/ETHANOL.
+# checked against image: yes (Table XVIII at 300 dpi crops; Table XV at 200 dpi)
+# method: table (typed numbers)
+# units: TOJ/TFJ F (injection temperatures; oxidizer about -257 to -277 F, fuel 73-86 F); POJI psia (injector inlet / chamber pressure as printed); Wox, WFT lbm/s (WFT = total fuel incl. film); Wffc lbm/s; POJ, PFJ psia; dPOJ, dPFJ psi injector pressure drops; Fvac lbf; c* ft/s (printed without unit; Aerojet convention, ft/s assumed - values ~5200-5400 match LOX/ethanol c* in ft/s); Isp_vac lbf-s/lbm; pct_Isp_vac = Isp efficiency %; eta_comb = combustion (c*) efficiency %; KWOJ, kWFJ = injector flow coefficients as printed (definition not stated on page).
+# sampling window: "Data Summary (sec)" as printed. Differences between XV and XVIII (kept): test 163 c* 5346 (XV) vs 5345 (XVIII); test 166 Isp 230.7 vs 230.8; test 164 FFC 16.9 vs 17.0, Isp 239.8 vs 239.9, tabulated as "Kill High Water Temp" in XV; test 167 first window printed 20.3-29.85 in XVIII (probably 20.3-20.85).
+# eta_comb above 100 (165, 100.3) is as printed. Test 164 and 161: no Isp efficiency or eta_comb printed.
+test,date,window_s,TOJ_F,TFJ_F,POJI_psia,MR_eng,Wox_lbm_s,WFT_lbm_s,MR_core,Wffc_lbm_s,FFC_pct,POJ_psia,PFJ_psia,dPOJ_psi,dPFJ_psi,Fvac_lbf,cstar_XVIII,Isp_vac_XVIII,pct_Isp_vac,eta_comb_pct,KWOJ,kWFJ,cstar_XV,Isp_vac_XV
+161,6-17-82,1.3-1.85,-257,81,283,1.24,2.1289,1.7125,1.61,0.387,22.6,414.8,586.7,131.8,303.7,886.7,5216,230.8,,,0.17656,0.08588,5216,230.8
+163,6-17-82,20.3-20.85,-276,77,298,1.549,2.399,1.5484,1.863,0.2605,16.8,455.3,582.3,157.3,284.3,942.1,5345,238.7,93.0,97.1,0.18092,0.08617,5346,238.7
+163,6-17-82,28.3-30.3,-277,76,285,1.867,2.5026,1.3401,,,0,451.8,588.7,166.8,303.7,898.1,5258,233.7,92.2,95.5,0.18342,0.08678,5258,233.7
+164,6-17-82,1.3-1.85,-256,86,299,1.992,2.6278,1.3192,2.399,0.2237,17.0,507.9,506.1,208.9,207.1,946.8,5368,239.9,,,0.17483,0.08614,5368,239.8
+165,6-17-82,20.3-20.85,-263,78,296,2.07,2.6069,1.2592,2.491,0.2129,16.9,491.9,482.0,195.9,186.0,934.4,5414,241.7,96.7,100.3,0.17938,0.0865,5413,241.7
+165,6-17-82,28.3-30.3,-264,78,283,2.456,2.704,1.1008,,,0,488.4,486.3,205.4,203.3,889.3,5266,233.7,96.2,99.8,0.18192,0.08711,5266,233.7
+166,6-18-82,20.3-20.85,-266,73,295,1.163,2.1713,1.8664,1.405,0.3211,17.2,430.5,705.5,135.5,410.5,931.7,5180,230.8,93.7,99.3,0.17911,0.08596,5180,230.7
+166,6-18-82,28.3-30.3,-267,73,281,1.431,2.289,1.5991,,,0,427.2,714.2,146.2,433.2,883.8,5124,227.3,89.0,94.2,0.18172,0.0866,5123,227.3
+167,6-18-82,20.3-29.85,-265,73,201,1.546,1.609,1.0407,1.852,0.1717,16.5,274.8,325.1,73.8,124.1,632.8,5370,238.8,93.4,97.3,0.17933,0.08784,5369,238.8
+167,6-18-82,28.3-30.30,-267,73,194,1.873,1.692,0.9031,,,0,272.8,326.6,78.8,132.6,607.1,5289,233.7,92.7,96.1,0.18227,0.08829,5288,233.9
+168,6-18-82,20.3-20.85,-267,75,396,1.562,3.225,2.0642,1.89,0.3579,17.3,684.7,898.7,288.7,502.7,1249,5301,236.2,91.7,95.6,0.18203,0.08578,5301,236.2
+168,6-18-82,28.3-30.30,-267,75,377,1.878,3.3196,1.7681,,,0,680.0,909.8,303.0,532.8,1185,5252,232.9,91.6,94.7,0.18309,0.08637,5252,232.9
+169,6-18-82,20.3-20.85,-270,74,292,1.704,2.4515,1.4389,1.865,0.1285,8.7,463.5,583.9,171.5,291.9,923.3,5324,237.3,92.8,96.5,0.1789,0.08677,5323,237.3
+169,6-18-82,28.3-30.3,-270,74,288,1.88,2.5084,1.3345,,,0,461.0,587.3,173.0,299.3,902.9,5303,234.9,92.8,96.0,0.18187,0.0869,5303,234.9

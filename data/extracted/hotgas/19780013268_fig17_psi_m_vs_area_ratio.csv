@@ -1,0 +1,12 @@
+# source: NASA SP-8124, NTRS 19780013268
+# page: PDF p99 (printed p87), Fig 17
+# quantity: entrainment fraction multiplier psi_m vs area ratio in expansion section, recommended for hydrogen film cooling (ref 81 results); text: psi_m = 3 to 4 at injection, linear decay in convergent section to about 1.75 at the throat
+# method: figure-digitised. Ticks along x are 1,4,8,12,16,20,24,28 (linear); y labelled 0.5,1.0,1.5,2.0 but the plotted '0' label sits closer to 0.5 than the 0.5-to-1.0 tick spacing implies, so the y calibration uses the 0.5/1.0/1.5/2.0 ticks only and the lower values are LESS CERTAIN. Estimated reading resolution: +-0.08 in psi_m, +-0.5 in area ratio
+area_ratio,psi_m
+1,1.74
+4,1.13
+8,0.76
+12,0.57
+16,0.44
+20,0.38
+28,0.34

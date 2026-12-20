@@ -1,0 +1,27 @@
+# source: Lewis, Jeffers, Stoltzfus, "Promoted combustion test data re-examined" (NASA WSTF; NTRS 20100021068); Table 3 (printed in paper pp 5-7 / PDF pp 6-9). Subset: nickel/iron-nickel/high-temperature alloys relevant to IN718; PDF p7 rows image-checked: yes; all rows image-checked in 2nd-pass verification (see docs/sources/structures/VERIFICATION.md)
+# test: 0.32 cm (0.125 in) diameter rods, ignited at bottom (Al or Mg promoter) in stagnant GOX (>99.5 pct purity, MIL-PRF-27210G), burn = consumption of >=3 cm (1.2 in) above promoter (new criterion; old was 15 cm / 6 in). Temperature: not stated (ambient implied)
+# lowest_burn = lowest pressure at which a burn occurred; highest_noburn = highest pressure with no burn; None = no no-burn pressure tested; footnote d: '<=' means no tests at lower pressures; footnote b: '>' means highest pressure tested and no burn above 1.18 in
+# burn lengths in inches as printed; rod length in inches
+# transcription method: table
+# 3rd-pass: all 17 rows independently re-extracted from PDF pp 6-8 (200 dpi) and compared field-by-field with the 2nd-pass corrected file: 0 numeric differences; rows below are the independent re-extraction (source column now prints full MAPTIS refs for Monel K-500; Haynes 214 footnote e retained in header note)
+material,lowest_burn_MPa,lowest_burn_psia,n_tests_burn,burn_len_in,highest_noburn_MPa,highest_noburn_psia,n_tests_noburn,noburn_len_in,rod_len_in,source_ref,check
+Inconel 718,2.8,400,13,0.2-1.4,2.1,300,20,0.2-0.6,12,WSTF 09-43671,image
+Inconel 625,4.1,600,7,0.3-1.3,3.4,500,20,0.1-0.8,5.1-5.2,WSTF 08-42897/09-43458,image
+Inconel 600,17.2,2500,4,0.4-5.0,13.8,2000,11,0.1-0.4,12,WSTF 95-29293 and MAPTIS 10135/55441/55431,image
+Waspaloy,6.9,1000,4,0.8-5.8,3.4,500,3,0.8,5.8,MAPTIS 30125,image
+Waspaloy (9110),<=6.9,<=1000,6,0.2-3.6,None,None,None,None,5.6,WSTF 99-33689,image
+Haynes 214 (composition unknown; footnote e),<=6.9,<=1000,14,0.1-2.2,None,None,None,None,8.8,WSTF 98-33169,image
+Incoloy 800,6.9,1000,2,1.1-5.0,3.4,500,5,0.4,5,ASTM STP 986 p. 36,image
+Hastelloy G3,6.9,1000,4,0-5,3.4,500,2,0.25-0.5,5,WSTF 89-22992,image
+MP 35N,<=10.3,<=1500,5,0.3-3.0,None,None,None,None,12.5,WSTF 89-22899,image
+Stellite 6,9.7,1400,2,0.5-1.4,8.3,1200,20,0.1-0.7,5.0-5.4,WSTF 08-42898/09-43459,image
+Elgiloy,6.2,900,4,0.2-1.6,5.5,800,10,0.2-0.6,5.1-5.2,WSTF 09-43275,image
+15-5 PH,2.8,400,1,1.2,2.1,300,20,0.2-0.8,5.1-5.2,WSTF 09-43453,image
+Inconel X750,2.1,300,7,0.2-2.3,1.4,200,20,0.1-0.8,5.2,WSTF 09-43672,image
+Monel K-500,None,None,,,>68.9,>10000,15,0.25-0.4,12.5,"WSTF 89-22906, MAPTIS M105156-A47",image
+Inconel MA754,None,None,,,>68.9,>10000,10,0.3-0.4,6.5,WSTF 88-22205 and MAPTIS 55748,image
+Monel 400,None,None,,,>68.9,>10000,13,0-0.4,6,MAPTIS 55695,image
+Nickel 200,None,None,,,>68.9,>10000,20,0.1-0.3,12,MAPTIS 54195,image
+# explicit statements (text pp 1-2, image not needed: text layer clean): old criterion Inconel 718 lowest burn 6.9 MPa (1000 psia, burn >15 cm) [WSTF 97-31575 etc]; new criterion 2.8 MPa (400 psia), burned 3.6 cm (1.4 in) [WSTF 09-43671]; ASTM G124 requires five no-burn tests, NASA-STD-6001 ten; max HAZ 1.9 cm (0.75 in) (Sparks et al.)
+# footnote on Haynes 214: a different Haynes 214 composition (4.42 Al ... balance Ni) did not burn >1 in in 10 tests at 10000 psi (WSTF 97-31129)
+# conflict flag (kept both): 19920013202 Table 2 lists Inconel 718 threshold 6.9 MPa (1000 psia) under the old 15 cm criterion; this table gives lowest burn 2.8 MPa (400 psia), highest no-burn 2.1 MPa (300 psia) under the 3 cm criterion

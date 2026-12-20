@@ -1,0 +1,36 @@
+case,circuit,model,passage,quantity,value,unit,note
+A1_3d,Inj1_inner,friction,l_in 1 r_in (assumed),Cd,0.42337761736237733,-,
+A1_3d,Inj1_inner,friction,l_in 1 r_in (assumed),dP_at_nominal_mdot,793295.0151732137,Pa,
+A1_3d,Inj1_inner,friction,l_in 1 r_in (assumed),film_thickness,0.0007057743375699064,m,
+A1_3d,Inj1_inner,friction,l_in 1 r_in (assumed),air_core_radius,0.0010442256624300936,m,
+A1_3d,Inj1_inner,friction,l_in 1 r_in (assumed),cone_half_angle_exit,28.911656182209796,deg,Yoon & Ahn Eqs 4-8
+A1_3d,Inj1_inner,friction,l_in 1 r_in (assumed),port_loss_coeff_xi,1.0241315296201663,-,dP_loss = xi * 0.5 rho U_port^2 (BYP 2004 form as in swirl.py)
+A1_3d,Inj1_inner,friction,l_in 1 r_in (assumed),port_loss_Pa,71169.11953541572,Pa,U_port 11.792 m/s
+A1_3d,Inj1_inner,inviscid,n/a,Cd,0.442731273006265,-,
+A1_3d,Inj1_inner,inviscid,n/a,dP_at_nominal_mdot,725454.3916100736,Pa,
+A1_3d,Inj1_inner,inviscid,n/a,film_thickness,0.000704526059029546,m,
+A1_3d,Inj1_inner,inviscid,n/a,air_core_radius,0.001045473940970454,m,
+A1_3d,Inj1_inner,inviscid,n/a,cone_half_angle_exit,28.966420281455214,deg,Yoon & Ahn Eqs 4-8
+A1_3d,Inj1_inner,friction,l_in 2 r_in (assumed),Cd,0.4246378756281889,-,
+A1_3d,Inj1_inner,friction,l_in 2 r_in (assumed),dP_at_nominal_mdot,788593.2535150613,Pa,
+A1_3d,Inj1_inner,friction,l_in 2 r_in (assumed),film_thickness,0.0007057743375699075,m,
+A1_3d,Inj1_inner,friction,l_in 2 r_in (assumed),air_core_radius,0.0010442256624300925,m,
+A1_3d,Inj1_inner,friction,l_in 2 r_in (assumed),cone_half_angle_exit,28.911656182209732,deg,Yoon & Ahn Eqs 4-8
+A1_3d,Inj1_inner,friction,l_in 2 r_in (assumed),port_loss_coeff_xi,0.9564726575498996,-,dP_loss = xi * 0.5 rho U_port^2 (BYP 2004 form as in swirl.py)
+A1_3d,Inj1_inner,friction,l_in 2 r_in (assumed),port_loss_Pa,66467.35788202136,Pa,U_port 11.792 m/s
+A1_3d,Inj1_inner,friction,l_in 3 r_in (assumed),Cd,0.4256727065321533,-,
+A1_3d,Inj1_inner,friction,l_in 3 r_in (assumed),dP_at_nominal_mdot,784763.6975388326,Pa,
+A1_3d,Inj1_inner,friction,l_in 3 r_in (assumed),film_thickness,0.0007057743375699082,m,
+A1_3d,Inj1_inner,friction,l_in 3 r_in (assumed),air_core_radius,0.0010442256624300919,m,
+A1_3d,Inj1_inner,friction,l_in 3 r_in (assumed),cone_half_angle_exit,28.911656182209725,deg,Yoon & Ahn Eqs 4-8
+A1_3d,Inj1_inner,friction,l_in 3 r_in (assumed),port_loss_coeff_xi,0.9013649220305526,-,dP_loss = xi * 0.5 rho U_port^2 (BYP 2004 form as in swirl.py)
+A1_3d,Inj1_inner,friction,l_in 3 r_in (assumed),port_loss_Pa,62637.80190891596,Pa,U_port 11.792 m/s
+A1_3d,Inj1_inner,friction,l_in 4 r_in (assumed),Cd,0.4264719673911459,-,
+A1_3d,Inj1_inner,friction,l_in 4 r_in (assumed),dP_at_nominal_mdot,781825.1184224231,Pa,
+A1_3d,Inj1_inner,friction,l_in 4 r_in (assumed),film_thickness,0.0007057743375396938,m,
+A1_3d,Inj1_inner,friction,l_in 4 r_in (assumed),air_core_radius,0.0010442256624603062,m,
+A1_3d,Inj1_inner,friction,l_in 4 r_in (assumed),cone_half_angle_exit,28.91165618353481,deg,Yoon & Ahn Eqs 4-8
+A1_3d,Inj1_inner,friction,l_in 4 r_in (assumed),port_loss_coeff_xi,0.8590762584644102,-,dP_loss = xi * 0.5 rho U_port^2 (BYP 2004 form as in swirl.py)
+A1_3d,Inj1_inner,friction,l_in 4 r_in (assumed),port_loss_Pa,59699.07102788547,Pa,U_port 11.792 m/s
+A1_3d,Inj1_inner,implied_by_measured_Cd,l_in 2 r_in (assumed),port_loss_coeff_xi,5.675059351698547,-,xi needed in BSEP's own structure for Cd = 0.3569 (measured nominal-flow cluster mean)
+A1_3d,Inj1_inner,implied_by_measured_Cd,l_in 2 r_in (assumed),port_loss_Pa,394372.17358341516,Pa,U_port 11.792 m/s

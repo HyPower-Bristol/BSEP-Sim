@@ -1,0 +1,11 @@
+# source: Hart (NTRS 19820022536) Task III summary Tables IV-VII, PDF p25-28 (printed 19-22), image-checked: yes. LOX/C2H5OH rows only. Model outputs (MDAC-STL contract analyses), not measurements.
+# purpose: record the rows that duplicate Michel 19840003251 Table XIV (PDF p91-94) and the differences, verbatim, no resolution.
+table,thrust_lbf,Pc_psia,chamber_mat,inlet_state,MR,Isp_v_s,pct_FFC,pct_FFC_of_total,pressure_ox_over_f_psia,weight_lbm,comment
+IV_pressure_fed_OME,6K,100,Zr-Cu,,1.60,319.9,0,0,143/206,313.7,
+IV_pressure_fed_OME,6K,150,Zr-Cu,,1.60,326.4,0,0,209/467,286.1,2 pass regen
+V_pump_fed_OME,10K,400,Zr-Cu,,1.77,335.5,0,0,555/1121,404.1,2 pass regen
+V_pump_fed_OME,10K,800,Zr-Cu,,1.75,344.1,0,0,1040/1338,389.4,
+VI_870lbf_RCE,870,150,,L/L,1.30,288.3,18.9,8.7,252,21.8,Michel p3: 18.9 (8.2)
+VI_870lbf_RCE,870,250,,G/L,1.41,301.0,21.8,9.0,316/408,21.5,Michel p3 870/250 G/L: MR 1.40 Isp 294.5 FFC 22.2 (9.2) 326/403
+VII_25lbf_RCE,25,150,,L/L,1.6,216.2,36,,,,TCA weight 8 +-1 lbm; pressure same as 870-lbf
+VII_25lbf_RCE,25,250,,G/L,1.8,225.8,33,,,,

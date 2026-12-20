@@ -1,0 +1,33 @@
+# source: NTRS 20040075886 (Pal, Kalitan, Woodward, Santoro, Penn State uni-element swirl injector, oxygen-rich staged combustion), PDF page 5, Table 1 "Geometry specifications and target flow conditions"
+# GAS-centred geometry (hot vitiated O2 swirled through central post, 8 circular RP-1 holes around it): NOT ox-centred liquid-liquid. Included for dP/Pc and c* only.
+# Design numbers (***) are from Doumas and Laster per source; CEA-based (* **) per source. Units as in source (lbm/s, in, ft/s, psia, R). No SI column added.
+# transcription method: table (typed numbers). checked against image: yes (OCR dropped slot width 0.0625 and the dP/Pc rows; image values used)
+item,value,unit
+GO2 flowrate preburner,0.3941,lbm/s
+GH2 flowrate preburner,0.0023,lbm/s
+preburner O/F,170,-
+Product temperature,1110,R
+Swirl injector post diameter,0.375,in
+Rectangular tangential inlet slots,3,-
+Slot width,0.0625,in
+Slot length,0.35,in
+Swirl angle,61,deg
+Oxidizer tangential velocity,233.1,ft/s
+Oxidizer axial velocity,392.5,ft/s
+Oxidizer total velocity,456.5,ft/s
+Oxidizer pressure drop,126,psia
+dP_oxidizer/Pc,13.2,%
+RP-1 flowrate,0.1277,lbm/s
+Fuel holes (circular),8,-
+Fuel hole diameter,0.021,in
+Fuel velocity,156.7,ft/s
+Fuel pressure drop,107.3,psia
+dP_fuel/Pc,11.2,%
+Injector ox/RP-1 flowrate ratio,3.1056,-
+Injector GO2-in-ox/RP-1 ratio,2.9433,-
+Chamber length (injector face to nozzle entry),11.75,in
+Chamber cross-section,2x2,in
+Nozzle throat diameter,0.38,in
+Chamber pressure,955,psia
+# measured (text p.7): eta_c* 1.00 to 1.03 for all firings, both flush and recessed (recessed: mixing cup 0.75 in dia x 0.6 in deep, p.6); no systematic difference
+# measured (text p.9, Fig 6-7): 1L ~1950 Hz, 2L ~3800 Hz, recessed only ~23 kHz (quarter wave of mixing cup); 1L amplitude 3-4 psi; amplitudes < 1% Pc (abstract: 0.2-0.3% Pc average)

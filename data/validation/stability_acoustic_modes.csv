@@ -1,0 +1,31 @@
+case,mode,a_ms,f_pred,f_meas,ratio,note
+Pal 2004 GO2/RP-1 uni-element,1L,1203.5704031238863,2016.368576183425,1950.0,0.9670850969572998,L = injector face to nozzle entry
+Pal 2004 GO2/RP-1 uni-element,2L,1203.5704031238863,4032.73715236685,3800.0,0.9422880431891639,L = injector face to nozzle entry
+Hulka-Jones LOX/CH4 28-el L'=20.2 MR 2.6,1T,1270.6643855290063,5179.978744914393,nan,nan,paper equilibrium 1T 5015
+Hulka-Jones LOX/CH4 28-el L'=20.2 MR 2.6,1L,1270.6643855290063,1238.271210658188,nan,nan,paper equilibrium 1L 1240
+Hulka-Jones LOX/CH4 28-el L'=20.2 MR 3.0,1T,1246.264035273892,5080.508501528813,nan,nan,paper equilibrium 1T 5015
+Hulka-Jones LOX/CH4 28-el L'=20.2 MR 3.0,1L,1246.264035273892,1214.4929009841467,nan,nan,paper equilibrium 1L 1240
+Hulka-Jones LOX/CH4 28-el L'=20.2 MR 3.6,1T,1205.7222188530038,4915.23610566089,nan,nan,paper equilibrium 1T 5015
+Hulka-Jones LOX/CH4 28-el L'=20.2 MR 3.6,1L,1205.7222188530038,1174.98462116337,nan,nan,paper equilibrium 1L 1240
+Hulka-Jones 28-el HF peak (rounded),1T,1246.264035273892,5080.508501528813,4000.0,0.787322764797329,"MR 3.0, 300 psia"
+Hulka-Jones 28-el HF peak (rounded),1L,1246.264035273892,1214.4929009841467,1100.0,0.9057278137308428,"MR 3.0, 300 psia"
+Hulka-Jones 40-el 1T unstable,1T,1246.264035273892,5080.508501528813,4500.0,0.8857381103969951,paper: ~90 % of its equilibrium 1T; 4490-4550 Hz
+E4 Fire 3 ideal L=180 mm,1L,1176.0498534862838,3266.8051485730107,3310.00000000771,1.0132223531769464,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 3 ideal L=180 mm,1T,1176.0498534862838,5849.974616740421,3310.00000000771,0.5658144208926545,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 3 ideal L=180 mm,1R,1176.0498534862838,12174.440646117844,3310.00000000771,0.2718810741471884,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 3 ideal L=172 mm,1L,1176.0498534862838,3418.7495740880345,3310.00000000771,0.9681902485913043,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 3 T0*eta^2 L=180 mm,1L,822.4672742710494,2284.6313174195816,3310.00000000771,1.4488114448795395,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 3 T0*eta^2 L=180 mm,1T,822.4672742710494,4091.1638765332627,3310.00000000771,0.8090607220585138,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 3 T0*eta^2 L=180 mm,1R,822.4672742710494,8514.16203514199,3310.00000000771,0.3887640364777847,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 3 T0*eta^2 L=172 mm,1L,822.4672742710494,2390.8932391600274,3310.00000000771,1.3844198251071154,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 4 ideal L=180 mm,1L,1132.3261111786023,3145.350308829451,3310.00000000771,1.05234701225999,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 4 ideal L=180 mm,1T,1132.3261111786023,5632.481470603297,3310.00000000771,0.5876628298349599,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 4 ideal L=180 mm,1R,1132.3261111786023,11721.813485820996,3310.00000000771,0.2823795143995057,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 4 ideal L=172 mm,1L,1132.3261111786023,3291.645672030821,3310.00000000771,1.0055760339373239,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 4 T0*eta^2 L=180 mm,1L,826.1101303885938,2294.7503621905385,3310.00000000771,1.4424226942263243,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 4 T0*eta^2 L=180 mm,1T,826.1101303885938,4109.2843803170945,3310.00000000771,0.8054930478557661,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 4 T0*eta^2 L=180 mm,1R,826.1101303885938,8551.872796683196,3310.00000000771,0.38704972334147414,"measured = 3.3 kHz line, mode identity not established"
+E4 Fire 4 T0*eta^2 L=172 mm,1L,826.1101303885938,2401.482937176145,3310.00000000771,1.3783150189273765,"measured = 3.3 kHz line, mode identity not established"
+"E4 LOx-post gas core, O2 gas 200 K",1/4-wave,264.712202049644,2941.2466894404893,3310.0,1.1253731323806975,candidate only: core gas temperature and length not measured
+"E4 LOx-post gas core, O2 gas 250 K",1/4-wave,299.96632577495114,3332.959175277235,3310.0,0.9931114741976025,candidate only: core gas temperature and length not measured
+"E4 LOx-post gas core, O2 gas 300 K",1/4-wave,330.0558805244502,3667.28756138278,3310.0,0.9025744353551425,candidate only: core gas temperature and length not measured

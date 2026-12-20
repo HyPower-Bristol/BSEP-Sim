@@ -1,0 +1,51 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: usable at 1920, 1440, 1280, 1000 and 800 px. The dock collapses (by itself under 1100 px, then as an overlay), the inspector goes below the charts
+   when the page area is narrow (a container query on .content, so it follows the dock), and the toolbars move what does not fit into a » menu (js/responsive.js). */
+.body{position:relative}
+.content{container-type:inline-size;container-name:content}
+.tb>*,.ctx>*,.chead>*{flex:none}
+.ctx>.sp,.chead>.sp{flex:1 1 0;min-width:0}
+.ctx>.pill{flex:0 1 auto;min-width:90px;max-width:46vw;overflow:hidden}
+.ctx>.pill>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb .cb,.ctx .sel{white-space:nowrap}
+.menubar{overflow:hidden}
+.menubar .mi{white-space:nowrap;flex:none}
+@media (max-width:720px){.menubar .mi{padding:0 6px}}
+/* dock handle between the dock and the toolbox */
+.dockT{width:13px;flex:none;border:0;border-right:1px solid var(--line);background:var(--chrome2);padding:0;color:#4b5563;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.dockT:hover{background:var(--band)}
+.dockT::before{content:"\2039";font-size:15px;line-height:1}
+.app.dock-off .dockT::before{content:"\203A"}
+.app.dock-off .left{display:none}
+.app.narrow:not(.dock-off) .left{position:absolute;z-index:45;left:13px;top:0;bottom:0;box-shadow:4px 0 14px rgba(0,0,0,.28)}
+/* the » overflow menu */
+.ovfb{font-size:15px;font-weight:700;width:26px;flex:none;order:99}
+.ovfp{position:fixed;z-index:85;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px;background:#fff;border:1px solid #7a7f88;box-shadow:2px 3px 10px rgba(0,0,0,.28);max-width:min(560px,94vw);white-space:nowrap}
+.ovfp[hidden]{display:none}
+.ovfp .sep{height:22px}
+.ovfp>.sp{display:none}
+/* page area: one column when it is narrow */
+@container content (max-width: 900px){
+  .xy{grid-template-columns:minmax(0,1fr)}
+  .secs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container content (max-width: 520px){
+  .secs{grid-template-columns:minmax(0,1fr)}
+  .xyt .cap .sub{display:none}
+  .xyt .act{gap:6px}
+}
+.xyt .cap{overflow:hidden;text-overflow:ellipsis}
+.xyt .cap .sub{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1099px){
+  .vp{max-height:34vh}
+  .left{width:230px}
+}
+@media (max-height:820px){
+  .msg{height:62px}
+}
+/* a value that is text (a long material or basis name) wraps; a number stays glued to its unit because nothing separates <b> and <u> */
+table.q td.v{white-space:normal}
+table.q td.v b{overflow-wrap:anywhere}
+table.q td.v:has(input),table.q td.v:has(select){white-space:nowrap}
+.panelbox{min-width:0}

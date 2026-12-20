@@ -1,0 +1,27 @@
+# source: JPL TR 32-654 (19650001801; Back, Massier, Gier), Fig. 2 and text, PDF p.8-9 (printed p.3)
+# method: table (typed from dimension drawing); checked against image: yes; units inches as printed; SI not added
+# 45-15 nozzle: only rc/rth and half-angles recorded here (axial stations not transcribed)
+nozzle,quantity,value,unit
+30-15,convergence_half_angle,30,deg
+30-15,divergence_half_angle,15,deg
+30-15,inlet_rounding_radius_ri,1.420,in
+30-15,chamber_radius_rc,1.800,in
+30-15,throat_radius_rth,0.902,in
+30-15,rc_over_rth,2.0,-
+30-15,contraction_area_ratio,7.90,-
+30-15,expansion_area_ratio_last_tap,2.66,-
+30-15,z_tangency_1,0.71,in
+30-15,z_2.673,2.673,in
+30-15,z_throat,3.573,in
+30-15,z_tangency_2,4.039,in
+30-15,z_exit,5.925,in
+30-15,static_tap_diameter,0.040,in
+45-15,convergence_half_angle,45,deg
+45-15,divergence_half_angle,15,deg
+45-15,rc_over_rth,0.625,-
+45-15,static_tap_diameter,0.020,in
+45-15,reported_sonic_line_offset_exp,0.13-0.14,xi/rth
+30-15,reported_sonic_line_offset_exp,0.15-0.16,xi/rth
+30-15,sonic_line_offset_eq6_errata,0.19,xi/rth
+30-15,sonic_line_offset_Hall,0.16,xi/rth
+45-15,sonic_line_offset_eq6_errata,0.34,xi/rth

@@ -1,0 +1,9 @@
+# source: NASA TM X-61900 (Smith, NCSU MS thesis 1970), NTRS 19690030691
+# page: PDF p49 (printed p34), Table 1
+# units: psia, in^2, in^3, lb
+# method: table (typed); checked against page image: yes
+# note: OCR gave 1.236 for first throat area; image reads 1.238
+Pc_avg_psia,throat_area_in2,chamber_volume_in3,propellant_lb
+220,1.238,322,6.75
+410,1.238,644,10.13
+742,0.592,322,6.75

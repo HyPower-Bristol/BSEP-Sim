@@ -1,0 +1,15 @@
+# source: Levine and Coats SN-168 / NASA CR-111104 (NTRS 19710000970), Fig. 4 "Third Order Throat Wall Velocity", printed p. 40 (PDF p. 48).
+# quantity: Uw (normalised throat wall velocity, gamma = 1.4, D = 0) against abscissa labelled "1/(1+R)" as printed (the image shows no exponent; the plotted curve labels use epsilon = 1/(1+R)^(1/2), so the abscissa may be 1/(1+R)^(1/2); the intended form is UNREADABLE from the print, so R is NOT computed here). Experimental points from refs 11, 12, 15 as plotted by the authors.
+# transcription method: figure-digitised; resolution about +-0.01 in abscissa and +-0.01 in Uw
+# checked against image: yes
+# theoretical curves (not digitised numerically): cylindrical (Hall extension, eps 1/R^(1/2)) diverges vertically near abscissa 0.55; third-order toroidal eps=1/(1+R)^(1/2) reaches about 1.32 at abscissa 1.0; eps=(1+2R)^(1/2)/(1+R) stays near 1.07; Ref. 10 method dashed curve about 1.48 at abscissa 0.94.
+series,abscissa_1_over_(1+R)_as_printed,Uw,method
+Shelton (ref 12),0.502,1.158,figure-digitised
+Shelton (ref 12),0.573,1.210,figure-digitised
+Shelton (ref 12),0.646,1.271,figure-digitised
+Shelton (ref 12),0.743,1.319,figure-digitised
+Cuffel (ref 12),0.678,1.323,figure-digitised
+Cuffel (ref 12),0.806,1.477,figure-digitised
+Cuffel et al (ref 11),0.338,1.091,figure-digitised
+Cuffel et al (ref 11),0.620,1.299,figure-digitised
+Smith and Matz (ref 15),0.213,1.071,figure-digitised

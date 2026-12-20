@@ -1,0 +1,24 @@
+# source: NASA SP-106 (NTRS 19670006555), Fig. 4.26 "Damping factor as a function of baffle depth calculated from Bauer's theory (ref 4.37)", PDF p.130 (printed p.124); panel shown: zbar/R = 0.10 (liquid amplitude at the wall / tank radius), parameter w/R = baffle width ratio
+# gamma = damping ratio (linear viscous equivalent), ds/R = baffle depth below the undisturbed free surface / tank radius; solid flat ring baffle in a cylindrical tank
+# method: figure-digitised from a 220 dpi render, resolution +-0.003 in gamma (+-0.0005 at the small end), +-0.02 in ds/R
+# theory (not experiment): Bauer's extension of Miles; the text (p.124) says it accounts for the baffle emerging from the liquid, which is why gamma peaks at small ds/R (peak near ds/R about 0.07). Miles-theory panels of Fig 4.24 (zbar/R 0.05, 0.10, 0.20, 0.50) and Fig 4.25 NOT digitised; use eq (4.16)
+# checked against image: yes
+w_over_R,ds_over_R,gamma,method
+0.20,0.09,0.132,figure-digitised
+0.20,0.195,0.079,figure-digitised
+0.20,0.32,0.050,figure-digitised
+0.20,0.465,0.028,figure-digitised
+0.20,0.605,0.0157,figure-digitised
+0.20,0.75,0.0093,figure-digitised
+0.20,0.89,0.005,figure-digitised
+0.20,1.03,0.0026,figure-digitised
+0.20,1.31,0.001,figure-digitised
+0.10,0.07,0.050,figure-digitised
+0.10,0.14,0.041,figure-digitised
+0.10,0.24,0.028,figure-digitised
+0.10,0.41,0.015,figure-digitised
+0.10,0.61,0.0084,figure-digitised
+0.10,0.89,0.004,figure-digitised
+0.10,1.17,0.0017,figure-digitised
+0.05,0.07,0.018,figure-digitised
+0.025,0.07,0.0064,figure-digitised

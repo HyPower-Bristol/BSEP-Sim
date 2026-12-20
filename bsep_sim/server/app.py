@@ -1,0 +1,723 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""FastAPI app: REST under /api, WebSocket at /ws, test page at /dev, run files at /files/runs/, the built docs site (mkdocs, read only) at /wiki/.
+
+Local only: refuses requests whose Host or Origin is not 127.0.0.1 / localhost / [::1], and binds 127.0.0.1.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import copy
+import csv
+import io
+import json
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import urlparse
+
+import yaml
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
+
+from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
+from bsep_sim.server.jsonio import clean, dumps
+from bsep_sim.server.workers import JobError, Pool, code_stamp
+
+PROTOCOL = 1
+HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1", "testserver"}
+STATIC = Path(__file__).parent / "static"
+WEB = Path(__file__).resolve().parents[1] / "web"
+PREVIEW_STATIONS = 40
+PREVIEW_FROM = 100          # full run at or above this many stations gets a coarse preview first
+
+
+class JSON(Response):
+    media_type = "application/json"
+
+    def render(self, content):
+        return dumps(content).encode()
+
+
+def err_body(code, message, errors=None, fields=None, paths=None):
+    return dict(error=dict(code=code, message=message, errors=errors or [], fields=fields or [], paths=paths or []))
+
+
+def classify(e):
+    """Exception -> (http status, error body)."""
+    if isinstance(e, JobError):
+        d = e.data
+        if d.get("not_available"):
+            return 501, err_body("not_available", d["message"])
+        if d["type"] == "InputError":
+            return 422, err_body("invalid_input", d["message"], d.get("errors"))
+        if d["type"] == "StateError":
+            return 422, err_body("states", d["message"], fields=d.get("fields"))
+        if d["type"] in ("ValueError", "RuntimeError", "KeyError"):
+            return 422, err_body("model", d["message"])
+        return 500, err_body("server", f"{d['type']}: {d['message']}")
+    if isinstance(e, inputs.InputError):
+        return 422, err_body("invalid_input", str(e), e.errors)
+    if isinstance(e, quantities.StateError):
+        return 422, err_body("states", str(e), fields=e.fields, paths=e.paths)
+    if isinstance(e, tier3.NotAvailable):
+        return 501, err_body("not_available", str(e))
+    if isinstance(e, (ValueError, RuntimeError)):
+        return 422, err_body("model", f"{type(e).__name__}: {e}")
+    return 500, err_body("server", f"{type(e).__name__}: {e}")
+
+
+class State:
+    """Process-wide: the worker pool and the thread that runs tier 1 (CEA is not re-entrant, so one at a time)."""
+
+    def __init__(self, workers=2):
+        self.pool = Pool(workers)
+        self.fast = ThreadPoolExecutor(1, thread_name_prefix="tier1")
+        self.t_start = time.time()
+        self.stamp0 = code_stamp()
+
+
+def create_app(workers=2, warm=True) -> FastAPI:
+    st = State(workers)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(app):
+        perf.install()
+        st.pool.start(asyncio.get_running_loop())
+        if warm:
+            await asyncio.get_running_loop().run_in_executor(st.fast, _warm)
+        yield
+        st.pool.shutdown()
+
+    app = FastAPI(title="BSEP-Sim live server", version="1", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app.state.s = st
+
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        host = urlparse("//" + (request.headers.get("host") or "")).hostname or ""
+        host = f"[{host}]" if ":" in host else host
+        if host not in HOSTS:
+            return JSON(err_body("forbidden", "local requests only"), status_code=403)
+        origin = request.headers.get("origin")
+        if origin and (urlparse(origin).hostname or "") not in {h.strip("[]") for h in HOSTS}:
+            return JSON(err_body("forbidden", "cross-origin request refused"), status_code=403)
+        up = request.url.path.startswith("/api/upload")          # a measured-fire file chosen on this computer: raw bytes, larger limit
+        if not up and request.method in ("POST", "PUT", "PATCH") and "json" not in (request.headers.get("content-type") or ""):
+            if int(request.headers.get("content-length") or 0) > 0:
+                return JSON(err_body("invalid_input", "send application/json"), status_code=415)
+        if int(request.headers.get("content-length") or 0) > (store.UPLOAD_MAX if up else inputs.MAX_BYTES):
+            return JSON(err_body("invalid_input", "request larger than the limit"), status_code=413)
+        try:
+            return await call_next(request)
+        except Exception as e:      # noqa: BLE001 - mapped to a JSON error, never swallowed
+            code, body = classify(e)
+            return JSON(body, status_code=code)
+
+    async def body(request: Request) -> dict:
+        raw = await request.body()
+        if len(raw) > inputs.MAX_BYTES:
+            raise inputs.InputError("request body too large")
+        if not raw:
+            return {}
+        try:
+            d = json.loads(raw)
+        except json.JSONDecodeError as e:
+            raise inputs.InputError(f"not valid JSON: {e}") from e
+        if not isinstance(d, dict):
+            raise inputs.InputError("expected a JSON object")
+        inputs.check_size(d)
+        return d
+
+    def config_from(d, require=True):
+        """-> (config dict after patch and states, quantity info | None, EngineConfig)."""
+        base = d.get("config")
+        if base is None and d.get("preset"):
+            base = store.get_preset(d["preset"])
+        if base is None and d.get("design"):
+            base = store.get_design(d["design"])
+        if base is None:
+            if require:
+                raise inputs.InputError([dict(path="config", message="send `config` (or `preset` / `design`)")])
+            base = {}
+        cd = inputs.apply_patch(base, d.get("patch"), d.get("merge"))
+        if d.get("stations") is not None:
+            n = d["stations"]
+            for k in cd.get("cooling") or []:
+                k["n_stations"] = n
+        cd, info = compute.resolve_states(cd, d.get("states", d.get("quantities")))
+        cfg, errs = inputs.validate(cd)
+        if cfg is None:
+            raise inputs.InputError(errs)
+        return cd, info, cfg
+
+    async def in_fast(fn, *a):
+        return await asyncio.get_running_loop().run_in_executor(st.fast, lambda: fn(*a))
+
+    async def job(kind, payload, affinity=None, on_progress=None):
+        return await st.pool.run(kind, payload, on_progress, affinity)
+
+    # ---- meta ----------------------------------------------------------------------------------------------------
+    @app.get("/api/health")
+    async def health():
+        return JSON(dict(ok=True, protocol=PROTOCOL, workers=len(st.pool.workers), ready=sum(w.ready for w in st.pool.workers),
+                         uptime_s=time.time() - st.t_start, code_stale=code_stamp() > st.stamp0 + 0.5))
+
+    @app.get("/api/schema")
+    async def get_schema(json_schema: bool = False):
+        out = dict(groups=schema.groups(), fields=schema.field_list(), station_limits=list(inputs.STATIONS),
+                   limits=dict(max_request_bytes=inputs.MAX_BYTES, max_circuits=inputs.MAX_CIRCUITS))
+        if json_schema:
+            out["json_schema"] = schema.json_schema()
+        return JSON(out)
+
+    @app.get("/api/quantities")
+    async def get_quantities():
+        return JSON(dict(states=list(quantities.STATES), quantities=quantities.CORE, degrees_of_freedom=list(quantities.BASE),
+                         note=quantities.__doc__))
+
+    @app.get("/api/tasks")
+    async def get_tasks():
+        return JSON(dict(tasks=[dict(name=k, description=v) for k, v in tier3.DESCRIPTIONS.items()]))
+
+    @app.get("/api/metrics")
+    async def get_metrics():
+        return JSON(catalog.metrics())
+
+    @app.get("/api/heatloads")
+    async def get_heatloads():
+        return JSON(dict(heat_loads=catalog.heat_loads()))
+
+    @app.get("/api/liners")
+    async def get_liners():
+        from bsep_sim.materials.liner import LINERS
+        out = {}
+        for n in LINERS:
+            se, md = compute.strength_end(n), compute.melting_data(n)
+            out[n] = dict(strength_end=dict(value=se[0], source=se[1]) if se else None, melting=dict(value=md[0], source=md[1]) if md else None)
+        return JSON(dict(liners=out))
+
+    @app.get("/api/sweeps")
+    async def get_sweeps():
+        return JSON(dict(sweeps=catalog.SWEEPS))
+
+    # ---- presets and designs ---------------------------------------------------------------------------------------
+    @app.get("/api/presets")
+    async def presets():
+        return JSON(dict(presets=store.list_presets()))
+
+    @app.get("/api/presets/{name}")
+    async def preset(name: str):
+        return JSON(dict(name=name, config=store.get_preset(name)))
+
+    @app.get("/api/designs")
+    async def designs():
+        return JSON(dict(designs=store.list_designs()))
+
+    @app.get("/api/designs/{name}")
+    async def design(name: str):
+        return JSON(dict(name=name, config=store.get_design(name)))
+
+    @app.put("/api/designs/{name}")
+    async def save(name: str, request: Request):
+        d = await body(request)
+        return JSON(store.save_design(name, d.get("config"), overwrite=d.get("overwrite", True)))
+
+    @app.post("/api/designs/{name}/duplicate")
+    async def duplicate(name: str, request: Request):
+        return JSON(store.duplicate_design(name, (await body(request)).get("to")))
+
+    @app.post("/api/designs/{name}/rename")
+    async def rename(name: str, request: Request):
+        return JSON(store.rename_design(name, (await body(request)).get("to")))
+
+    @app.post("/api/upload")
+    async def upload(request: Request, name: str = ""):
+        return JSON(store.save_upload(name, await request.body()))
+
+    @app.delete("/api/designs/{name}")
+    async def trash(name: str):
+        return JSON(store.trash_design(name))
+
+    @app.post("/api/designs-trash/restore")
+    async def untrash(request: Request):
+        return JSON(store.restore_design((await body(request)).get("token")))
+
+    # ---- calculation -------------------------------------------------------------------------------------------------
+    @app.post("/api/validate")
+    async def validate(request: Request):
+        d = await body(request)
+        try:
+            cd, info, cfg = config_from(d)
+        except inputs.InputError as e:
+            return JSON(dict(ok=False, errors=e.errors))
+        except quantities.StateError as e:
+            return JSON(dict(ok=False, errors=[dict(path=p, message=str(e)) for p in (e.paths or [""])], fields=e.fields))
+        return JSON(dict(ok=True, errors=[], config=json.loads(cfg.model_dump_json()), quantities=info and dict(
+            values=info["values"], states=info["states"], solved=info["solved"], limits=info["limits"])))
+
+    @app.post("/api/resolve")
+    async def resolve(request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        return JSON(info or dict(patch={}))
+
+    @app.post("/api/tier1")
+    async def tier1(request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        return JSON(await in_fast(compute.tier1, cfg, d.get("states", d.get("quantities")), d.get("limits"), 200, info))
+
+    @app.post("/api/tier2")
+    async def tier2(request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        return JSON(await job("tier2", dict(config=cd, options=d.get("options") or {})))
+
+    @app.post("/api/arrays")
+    async def arrays(request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        r = await job("tier2", dict(config=cd, options=dict(d.get("options") or {}, hand_checks=False)))
+        keys = d.get("keys")
+        circ = [dict(index=c["index"], legs=[{k: v for k, v in leg.items() if not keys or k in keys or k in ("leg", "x_mm")}
+                                              for leg in c["legs"]]) for c in r["circuits"]]
+        return JSON(dict(circuits=circ, contour=r["contour"]))
+
+    @app.post("/api/convergence")
+    async def convergence(request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        return JSON(await job("convergence", dict(config=cd, options=dict(d.get("options") or {}, n=d.get("n"), tolerance=d.get("tolerance")))))
+
+    @app.post("/api/handcalc")
+    async def handcalc(request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        return JSON(await job("task", dict(config=cd, task="handcalc", params={})))
+
+    @app.post("/api/ranges")
+    async def ranges(request: Request):
+        d = await body(request)
+        base = d.get("config")
+        if base is None and d.get("preset"):
+            base = store.get_preset(d["preset"])
+        cfg = compute.lenient(inputs.apply_patch(base or {}, d.get("patch"), d.get("merge")))
+        q = d.get("states", d.get("quantities")) or {}
+        return JSON(dict(sweeps=await in_fast(quantities.range_sweep, cfg, q)))
+
+    @app.post("/api/task/{name}")
+    async def task(name: str, request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        return JSON(await job("task", dict(config=cd, task=name, params=d.get("params") or {})))
+
+    @app.post("/api/sweeps/{name}")
+    async def sweep(name: str, request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        return JSON(await job("task", dict(config=cd, task="sweep", params=dict(d.get("params") or {}, name=name))))
+
+    @app.post("/api/heatmap/{kind}")
+    async def heatmap(kind: str, request: Request):
+        d = await body(request)
+        task_name = dict(engine="engine_section", wall="wall2d", flow="flow").get(kind)
+        if task_name is None:
+            raise inputs.InputError([dict(path="kind", message="one of engine, wall, flow")])
+        cd, info, cfg = config_from(d)
+        return JSON(await job("task", dict(config=cd, task=task_name, params=d.get("params") or {})))
+
+    @app.post("/api/surface")
+    async def surface(request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        return JSON(await job("task", dict(config=cd, task="surface", params=d.get("params") or {})))
+
+    @app.get("/api/verify")
+    async def verify():
+        return JSON(await job("task", dict(config=_MINIMAL, task="verify", params={})))
+
+    @app.get("/api/verify/table")
+    async def verify_table(n: int = 60):
+        return JSON(await job("task", dict(config=_MINIMAL, task="table_check", params=dict(n=n))))
+
+    # ---- exports ---------------------------------------------------------------------------------------------------------
+    @app.post("/api/export/{fmt}")
+    async def export(fmt: str, request: Request):
+        d = await body(request)
+        cd, info, cfg = config_from(d)
+        name = "".join(c if c.isalnum() or c in "._-" else "_" for c in cfg.name)[:60]
+        if fmt == "yaml":
+            return PlainTextResponse(yaml.safe_dump(json.loads(cfg.model_dump_json()), sort_keys=False), media_type="application/x-yaml",
+                                     headers={"Content-Disposition": f'attachment; filename="{name}.yaml"'})
+        if fmt in ("csv", "dxf"):
+            text = await in_fast(_export_geometry, cfg, fmt, d.get("what", "contour")) if d.get("what", "contour") != "stations" or fmt == "dxf" \
+                else _stations_csv(await job("tier2", dict(config=cd, options=dict(hand_checks=False))))
+            return PlainTextResponse(text, media_type="text/csv" if fmt == "csv" else "image/vnd.dxf",
+                                     headers={"Content-Disposition": f'attachment; filename="{name}_{d.get("what", "contour")}.{fmt}"'})
+        if fmt == "zip":
+            import zipfile
+            buf = io.BytesIO()
+            r2 = await job("tier2", dict(config=cd, options=dict(hand_checks=False))) if cfg.cooling else None
+            t1 = await in_fast(compute.tier1, cfg, d.get("states", d.get("quantities")), None, 200, info)
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("design.yaml", yaml.safe_dump(json.loads(cfg.model_dump_json()), sort_keys=False))
+                z.writestr("contour.csv", await in_fast(_export_geometry, cfg, "csv", "contour"))
+                if cfg.cooling:
+                    z.writestr("channels.csv", await in_fast(_export_geometry, cfg, "csv", "channels"))
+                    z.writestr("stations.csv", _stations_csv(r2))
+                summary = dict(performance=t1["perf"], geometry={k: v for k, v in t1["geometry"].items() if not k.startswith("contour")}, feed=t1["feed"],
+                               limits=t1["limits"], cooling=None if r2 is None else dict(summary=r2["summary"], limits=r2["limits"]), flags=t1["flags"] + ([] if r2 is None else r2["flags"]))
+                z.writestr("summary.json", dumps(summary))
+                z.writestr("README.txt", "BSEP-Sim data export. All values SI unless a column name says otherwise (x and r in mm, pressures in bar where the column says bar). "
+                           "design.yaml is the full engine file; summary.json holds the headline numbers, limits in force and flags; the CSV files are the contour, the channel "
+                           "sections and the cooling-march stations.\n")
+            return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}_data.zip"'})
+        if fmt == "report":
+            r = await job("task", dict(config=cd, task="report", params=d.get("params") or {}))
+            r["urls"] = {k: "/files/runs/" + v for k, v in r["files"].items()}
+            return JSON(r)
+        raise inputs.InputError([dict(path="fmt", message="one of csv, yaml, dxf, zip, report")])
+
+    @app.get("/files/runs/{path:path}")
+    async def run_file(path: str):
+        return FileResponse(inputs.safe_run_file(path))
+
+    # ---- pages -------------------------------------------------------------------------------------------------------------
+    @app.get("/dev", response_class=HTMLResponse)
+    async def dev():
+        return HTMLResponse((STATIC / "dev.html").read_text())
+
+    @app.get("/")
+    async def index():
+        p = WEB / "index.html"
+        return FileResponse(p, headers={"Cache-Control": "no-cache"}) if p.is_file() else HTMLResponse('<meta http-equiv="refresh" content="0;url=/dev">')
+
+    @app.get("/web/{path:path}")
+    async def web_file(path: str):
+        p = (WEB / path).resolve()
+        if WEB.resolve() not in p.parents or not p.is_file() or any(part.startswith(".") for part in Path(path).parts):
+            return JSON(err_body("not_found", "no such file"), status_code=404)
+        return FileResponse(p, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/wiki/status")
+    async def wiki_status():
+        return JSON(await asyncio.get_running_loop().run_in_executor(None, wiki.status))
+
+    @app.get("/wiki")
+    async def wiki_root():
+        return RedirectResponse("/wiki/")
+
+    @app.get("/wiki/{path:path}")
+    async def wiki_file(path: str):
+        """Read-only copy of the built docs site (mkdocs build). Hidden files, '..' and anything outside the site folder are refused."""
+        nocache = {"Cache-Control": "no-cache"}
+        if not (wiki.SITE / "index.html").is_file():
+            return HTMLResponse(wiki.not_built_page(), headers=nocache)
+        p, was_dir = wiki.resolve(path)
+        if p is None:
+            return HTMLResponse(wiki.missing_page(path), status_code=404, headers=nocache)
+        if was_dir and path and not path.endswith("/"):
+            return RedirectResponse(f"/wiki/{path}/")
+        return FileResponse(p, headers=nocache)
+
+    @app.get("/api/flight/example")
+    async def flight_example():
+        return JSON(dict(name="flight_example", config=inputs.load_yaml_file(inputs.CONFIGS / "flight_example.yaml")))
+
+    @app.get("/api/gallery")
+    async def gallery():
+        return JSON(dict(groups=[dict(title=t, doc=d, images=[dict(url=u, caption=c) for u, c in im], withdrawn=w) for t, d, im, w in prep.gallery()],
+                         tag=prep.WITHDRAWN_TAG))
+
+    @app.get("/cfdimg/{path:path}")
+    async def cfd_image(path: str):
+        p = (prep.IMG / path).resolve()
+        if prep.IMG.resolve() not in p.parents or not p.is_file() or p.suffix.lower() not in (".png", ".jpg", ".svg") or any(
+                part.startswith(".") for part in Path(path).parts):
+            return JSON(err_body("not_found", "no such image"), status_code=404)
+        return FileResponse(p)
+
+    @app.websocket("/ws")
+    async def ws(sock: WebSocket):
+        origin = sock.headers.get("origin")
+        if origin and (urlparse(origin).hostname or "") not in {h.strip("[]") for h in HOSTS}:
+            await sock.close(code=1008)
+            return
+        await sock.accept()
+        await Session(st, sock, config_from, in_fast).serve()
+
+    from bsep_sim.server import wiring
+    wiring.add_routes(app, JSON, body)
+    from bsep_sim.server import cae
+    cae.add_routes(app)
+    from bsep_sim.server import cae_test
+    cae_test.add_routes(app, JSON)
+    from bsep_sim.server import cae_make
+    cae_make.add_routes(app, JSON)
+    from bsep_sim.server import materials_curves
+    materials_curves.add_routes(app, JSON)
+    from bsep_sim.server import cae_fix
+    cae_fix.add_routes(app, JSON, body)
+    from bsep_sim.server import cae_opts
+    cae_opts.add_routes(app, JSON)
+    return app
+
+
+_MINIMAL = dict(name="x", operating=dict(pc=6e6, of=1.5, eta_cstar=0.94), chamber=dict(
+    thrust=2000.0, eps=9.0, contraction=5.0, l_star=1.2, theta_conv_deg=30.0, r_cu_over_rt=1.0, r1_over_rt=4.0, r2_over_rt=0.382,
+    divergent="cone", alpha_deg=15.0))
+
+
+def _warm():
+    cfg, _ = inputs.validate(_MINIMAL)
+    compute.tier1(cfg)
+
+
+def _export_geometry(cfg, fmt, what):
+    from bsep_sim.geometry import export
+    res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)))
+    chs = [compute.an.build_channels(k, res.contour) for k in (cfg.cooling or [])]
+    if fmt == "dxf":
+        import numpy as np
+        x, r = np.asarray(res.contour.x) * 1e3, np.asarray(res.contour.r) * 1e3
+        layers = {"CONTOUR": list(zip(x.tolist(), r.tolist())), "AXIS": [(float(x[0]), 0.0), (float(x[-1]), 0.0)]}
+        if chs:
+            rows = export.channel_rows(res.contour, chs[0], n=200)
+            layers["LINER_COLD"] = [(q["x_mm"], q["r_channel_floor_mm"]) for q in rows]
+            layers["CHANNEL_TOP"] = [(q["x_mm"], q["r_channel_roof_mm"]) for q in rows]
+        return export.dxf_text(layers, True)
+    if what == "contour":
+        rows = export.contour_rows(res.contour)
+    elif what == "channels":
+        if not chs:
+            raise inputs.InputError([dict(path="what", message="no cooling circuit")])
+        k = cfg.cooling[0]
+        rows = export.channel_rows(res.contour, chs[0], *sorted((compute.an._where(k.x_from, res.contour), compute.an._where(k.x_to, res.contour))))
+    else:
+        raise inputs.InputError([dict(path="what", message="one of contour, channels, stations")])
+    return _csv_text(rows)
+
+
+def _csv_text(rows):
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, list(rows[0]))
+    w.writeheader()
+    w.writerows(clean(rows))
+    return buf.getvalue()
+
+
+def _stations_csv(r):
+    rows = []
+    for c in r["circuits"]:
+        for leg in c["legs"]:
+            keys = [k for k, v in leg.items() if isinstance(v, list)]
+            for i in range(len(leg["x_mm"])):
+                rows.append(dict(circuit=c["index"], leg=leg["leg"], **{k: leg[k][i] for k in keys}))
+    return _csv_text(rows)
+
+
+# ------------------------------------------------------------------------------------------------------------ WebSocket
+class Session:
+    """One socket = one design under edit. The server keeps the last full input (not results). Every outgoing message
+    carries `v`, the version of the patch it was computed for."""
+
+    def __init__(self, st, sock, config_from, in_fast):
+        self.st, self.sock, self.config_from, self.in_fast = st, sock, config_from, in_fast
+        self.base: dict | None = None
+        self.v = 0
+        self.last = {}          # last full request pieces (config dict, options) for `run`
+        self.q = None           # quantity states of the session
+        self.tasks3: dict[str, asyncio.Task] = {}
+        self.run_task: asyncio.Task | None = None
+        self.tasks: set[asyncio.Task] = set()
+        self.sid = id(self)
+
+    async def send(self, v, type_, **kw):
+        try:
+            await self.sock.send_text(dumps(dict(type=type_, v=v, **kw)))
+        except (RuntimeError, WebSocketDisconnect):
+            pass
+
+    async def serve(self):
+        await self.send(0, "hello", protocol=PROTOCOL, tiers=dict(tier1="performance, geometry, feed", tier2="cooling march"),
+                        stations=list(inputs.STATIONS), tasks=list(tier3.TASKS))
+        try:
+            while True:
+                text = await self.sock.receive_text()
+                if len(text) > inputs.MAX_BYTES:
+                    await self.send(self.v, "error", where="request", error=err_body("invalid_input", "message too large")["error"])
+                    continue
+                try:
+                    m = json.loads(text)
+                    if not isinstance(m, dict):
+                        raise ValueError("expected an object")
+                    inputs.check_size(m)
+                except (ValueError, inputs.InputError) as e:
+                    await self.send(self.v, "error", where="request", error=err_body("invalid_input", str(e))["error"])
+                    continue
+                await self.handle(m)
+        except WebSocketDisconnect:
+            pass
+        finally:
+            self.cancel_all()
+
+    def cancel_all(self, tier3_too=True):
+        for t in list(self.tasks):
+            t.cancel()
+        if tier3_too:
+            for t in list(self.tasks3.values()):
+                t.cancel()
+
+    async def handle(self, m):
+        t = m.get("type")
+        if t == "ping":
+            return await self.send(self.v, "pong", t=m.get("t"))
+        if t == "cancel":
+            self.cancel_all()
+            return await self.send(self.v, "cancelled", what="all")
+        v = m.get("v")
+        if not isinstance(v, int) or isinstance(v, bool):
+            v = self.v + 1
+        if v < self.v:
+            return await self.send(v, "stale", message=f"newer version {self.v} already received")
+        if t == "patch":
+            self.v = v
+            self.cancel_all(tier3_too=False)
+            err = None
+            try:
+                self.update_input(m)
+            except inputs.InputError as e:
+                err = e
+            self.spawn(self.on_patch(m, v, err, copy.deepcopy(self.base), self.q))
+        elif t == "run":
+            old = self.tasks3.pop(str(m.get("task")), None)
+            if old:
+                old.cancel()
+            task = asyncio.create_task(self.on_run(m, v))
+            self.tasks3[str(m.get("task"))] = task
+            task.add_done_callback(lambda _t, k=str(m.get("task")): self.tasks3.get(k) is _t and self.tasks3.pop(k, None))
+        else:
+            await self.send(v, "error", where="request", error=err_body("invalid_input", f"unknown message type {t!r}; use patch, run, cancel, ping")["error"])
+
+    def spawn(self, coro):
+        t = asyncio.create_task(coro)
+        self.tasks.add(t)
+        t.add_done_callback(self.tasks.discard)
+
+    def current(self, v):
+        return v == self.v
+
+    def update_input(self, m):
+        """Apply the message's input change to the stored input at once (not inside the cancellable run), so a patch that is
+        superseded before it starts is still part of the next one."""
+        if any(k in m for k in ("config", "preset", "design")):
+            base = m.get("config")
+            if base is None and m.get("preset"):
+                base = store.get_preset(m["preset"])
+            if base is None and m.get("design"):
+                base = store.get_design(m["design"])
+            if base is None:
+                raise inputs.InputError([dict(path="config", message="`config`, `preset` or `design` is empty")])
+            self.base = inputs.normalise(base)
+        for key in ("states", "quantities"):       # `states` is the name; `quantities` kept as an alias
+            if key in m:
+                self.q = m[key]
+        if self.base is None:
+            raise inputs.InputError([dict(path="config", message="the first message needs `config`, `preset` or `design`")])
+        opts = m.get("options") or {}
+        self.base = inputs.apply_patch(self.base, m.get("patch"), m.get("merge"))
+        if opts.get("stations") is not None:
+            for k in self.base.get("cooling") or []:
+                k["n_stations"] = opts["stations"]
+
+    async def on_patch(self, m, v, input_error=None, base=None, q=None):
+        t0 = time.perf_counter()
+        ms = lambda: round((time.perf_counter() - t0) * 1e3, 1)      # noqa: E731
+        opts = dict(m.get("options") or {})
+        try:
+            if input_error is not None:
+                raise input_error
+            cd, info, cfg = self.config_from(dict(config=base, quantities=q))
+            self.base = cd
+            self.last = dict(config=cd, options=opts)
+        except inputs.InputError as e:
+            return await self.send(v, "validation", ok=False, errors=e.errors, ms=ms())
+        except quantities.StateError as e:
+            return await self.send(v, "validation", ok=False, errors=[dict(path=p, message=str(e)) for p in (e.paths or [""])], fields=e.fields,
+                                   code="states", ms=ms())
+        try:
+            r1 = await self.in_fast(compute.tier1, cfg, self.q, opts.get("limits"), 200, info)
+        except Exception as e:      # noqa: BLE001
+            return await self.send(v, "error", where="tier1", error=classify(e)[1]["error"])
+        if not self.current(v):
+            return
+        r1["input_ms"] = ms()
+        await self.send(v, "tier1", data=r1)
+        if cfg.cooling is None or opts.get("tier2") is False:
+            return
+        await self.tier2(cd, cfg, opts, v)
+
+    async def tier2(self, cd, cfg, opts, v):
+        n = cfg.cooling[0].n_stations
+        prog = lambda stage: (lambda d: self.spawn(self.send(v, "progress", tier=2, stage=stage, **d)))      # noqa: E731
+        try:
+            if n >= opts.get("preview_from", PREVIEW_FROM) and opts.get("preview", True):
+                cdp = copy.deepcopy(cd)
+                for k in cdp["cooling"]:
+                    k["n_stations"] = PREVIEW_STATIONS
+                r = await self.st.pool.run("tier2", dict(config=cdp, options=dict(opts, hand_checks=False)), prog("preview"), self.sid)
+                if not self.current(v):
+                    return
+                r["stage"], r["n_stations"] = "preview", PREVIEW_STATIONS
+                await self.send(v, "tier2", stage="preview", data=r)
+            r = await self.st.pool.run("tier2", dict(config=cd, options=dict(opts, hand_checks=False)), prog("full"), self.sid)
+            if not self.current(v):
+                return
+            r["stage"], r["n_stations"] = "full", n
+            await self.send(v, "tier2", stage="full", data=r)
+            if opts.get("hand_checks", True):
+                h = await self.st.pool.run("hand", dict(config=cd, options=opts), None, self.sid)
+                if self.current(v):
+                    await self.send(v, "hand", data=h)
+            if cfg.losses is not None and opts.get("losses", True):
+                lo = await self.st.pool.run("losses", dict(config=cd, options=opts), None, self.sid)
+                if self.current(v):
+                    await self.send(v, "losses", data=lo)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:      # noqa: BLE001
+            if self.current(v):
+                code, body = classify(e)
+                await self.send(v, "error", where="tier2", error=body["error"])
+
+    async def on_run(self, m, v):
+        """Tier-3 task on request: {type: run, task, params, v?}; uses the session's current inputs unless `config` is sent."""
+        name = m.get("task")
+        try:
+            if m.get("config") is not None or m.get("patch") is not None:
+                cd, info, cfg = self.config_from(dict(config=m.get("config") or (self.last or {}).get("config"), patch=m.get("patch"),
+                                                      quantities=m.get("states", m.get("quantities"))))
+            else:
+                if not self.last:
+                    raise inputs.InputError([dict(path="config", message="send a patch first or include `config`")])
+                cd = self.last["config"]
+                cfg, errs = inputs.validate(cd)
+                if cfg is None:
+                    raise inputs.InputError(errs)
+            kind = "convergence" if name == "convergence" else "task"
+            payload = dict(config=cd, task=name, params=m.get("params") or {}, options=dict(m.get("params") or {}, n=(m.get("params") or {}).get("n")))
+            r = await self.st.pool.run(kind, payload, lambda d: self.spawn(self.send(v, "progress", tier=3, task=name, **d)), self.sid)
+            await self.send(v, "task", task=name, data=r)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:      # noqa: BLE001
+            code, body = classify(e)
+            await self.send(v, "error", where=f"task:{name}", error=body["error"])
+
+
+def serve(port=8765, workers=2):
+    """Run on 127.0.0.1 only. Blocks until stopped."""
+    import uvicorn
+    print(f"BSEP-Sim live server: http://127.0.0.1:{port}/dev  (REST /api/docs, socket /ws), {workers} worker process(es)", flush=True)
+    uvicorn.run(create_app(workers), host="127.0.0.1", port=port, log_level="warning", ws_max_size=inputs.MAX_BYTES)

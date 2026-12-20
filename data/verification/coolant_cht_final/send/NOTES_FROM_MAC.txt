@@ -1,0 +1,9 @@
+Notes added on the Mac side to the main session's SPEC.txt (SPEC.txt itself is unchanged).
+1. Helix check. The channel angle is constant to the GENERATRIX (the wall line in the meridian plane) at the liner's coolant face. In the earlier 58 deg meshes it was set to the engine axis at the hot face, which made
+   the path peak at the throat (mesh/nominal 1.23). For this pack the comparison for the stop rule is path per unit meridian arc length of the coolant face against 1/cos(65 deg) = 2.366 (not path per axial mm:
+   that would also contain sqrt(1+r'^2), which is 1.0 at the throat and 1.05 to 1.2 elsewhere). Report at x = -20, -10, 0, +10 mm: angle to the generatrix at the hot face, coolant face and channel mid-height,
+   and path per meridian mm at the coolant face and at mid-height. Stop and report if the coolant-face path is more than 2 % off 2.366.
+2. Report the achieved section perimeter, area, and meshed centreline path length from x = -22.5 to +20.5 mm so the Mac hand calc has one path length.
+3. The IN718 conductivity is the measured Haynes table; hold 27.1 W/m/K above 1273 K.
+4. Pr_t 0.85 must be in the turbulence model coefficient block (check the solver printout), the p/rho fix as in the corrected 58 deg case (1 bar outlet level with the 76 bar tables).
+5. Order unchanged from the main session: A1, B1, then split65_2p3x coarse, fine, then split65_jpl_silica30 coarse. A question on the third case (its h_g_eff) is open with the main session; run the first two as specified.

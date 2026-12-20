@@ -1,0 +1,2 @@
+scale,p_hold_bar,lag_s,t_cut,T_wg_max_post,T_wc_at_flow_stop,T_b_out_max_post,T_closeout_max_post,first_boiling_t,boiling_samples,superheat_s,flags
+1.0,40.0,0.0,4.955000000000005,1022.2572622433906,900.6837530553497,521.5075098773576,465.9455068334155,9.55000000000001,121,10.600000000000001,"WALL SUPERHEAT: T_wc above T_sat(p) during 212 of 332 output times, first at t = 5.000 s (subcooled nucleate boiling onset; single-phase h_c conservative; CHF not checked); BULK BOILING: coolant at saturation from t = 9.550 s (results after that are not valid: boiling is not modelled)"

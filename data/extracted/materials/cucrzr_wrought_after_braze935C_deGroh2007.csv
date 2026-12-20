@@ -1,0 +1,7 @@
+property,T_K,value,unit,source,page_or_table,notes
+UTS,300,266,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(a) p.22,SECONDARY: Minneci 2021 Table 6; Cu-1Cr-0.1Zr after simulated braze (935 C 22.5 min then slow cool) per de Groh et al.; strength collapses (over-aged/annealed)
+yield_0.2,300,107,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(b) p.22,SECONDARY: Minneci 2021 Table 6; Cu-1Cr-0.1Zr after simulated braze (935 C 22.5 min then slow cool) per de Groh et al.; strength collapses (over-aged/annealed)
+UTS,773,89,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(a) p.22,SECONDARY: Minneci 2021 Table 6; Cu-1Cr-0.1Zr after simulated braze (935 C 22.5 min then slow cool) per de Groh et al.; strength collapses (over-aged/annealed)
+yield_0.2,773,67,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(b) p.22,SECONDARY: Minneci 2021 Table 6; Cu-1Cr-0.1Zr after simulated braze (935 C 22.5 min then slow cool) per de Groh et al.; strength collapses (over-aged/annealed)
+UTS,923,46,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(a) p.22,SECONDARY: Minneci 2021 Table 6; Cu-1Cr-0.1Zr after simulated braze (935 C 22.5 min then slow cool) per de Groh et al.; strength collapses (over-aged/annealed)
+yield_0.2,923,29,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(b) p.22,SECONDARY: Minneci 2021 Table 6; Cu-1Cr-0.1Zr after simulated braze (935 C 22.5 min then slow cool) per de Groh et al.; strength collapses (over-aged/annealed)

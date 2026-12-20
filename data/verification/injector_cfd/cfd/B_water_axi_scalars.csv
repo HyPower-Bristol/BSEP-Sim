@@ -1,0 +1,18 @@
+# B_water_axi coarse (E5 LOx swirler, original 4-element geometry, water 293 K), Injector VOF CFD session (Windows interFoam v2406), received by message 2026-12-12; original: %USERPROFILE%\Documents\injector_xcheck\B_water_axi_scalars.csv
+# Imposed mdot 0.1093 kg/s per element (BSEP inviscid water at 12 bar, a boundary-condition input). Stop rule met at t = 6.12 ms (3.00 t_fill): Cd window means 0.19549 / 0.19541, rel 4.4e-4; average over 2 ms (about 7.7 nozzle flow-throughs); 17726 steps, 3 ranks, 3609 s.
+# Exit mdot 0.25% above imposed; Cd with imposed mdot 0.19545. Air core present. Laminar everywhere (no turbulence model); first wall cell about 16 um, not sized to y+. Axisymmetric imposed band: NO tangential-port entry loss.
+# spray_half_angle_deg is a near-exit value, not the far-field cone. spray_full_angle_10mm_deg is weak evidence here (peak time-averaged alpha 0.06 at 10 mm and 0.02 at 15 mm; 15 mm line reaches the gas-box radius at 19.1 mm): indicative only. Cross-check atan(u_swirl/u_axial) at exit 47.6 deg half.
+quantity,value,unit,mesh
+mdot_kg_s,0.109572,kg/s,coarse
+dP_Pa,1.18808e+06,Pa,coarse
+Cd,0.195938,-,coarse
+air_core_radius_exit_m,0.00156627,m,coarse
+film_thickness_exit_m,0.000345533,m,coarse
+u_axial_mean_m_s,29.5024,m/s,coarse
+u_swirl_mean_m_s,32.3349,m/s,coarse
+spray_half_angle_deg,6.92641,deg,coarse
+spray_full_angle_10mm_deg,90.5042,deg,coarse
+swirl_number_exit,0.998055,-,coarse
+n_cells,38882,-,coarse
+first_cell_m,1.64819e-05,m,coarse
+t_avg_s,0.002,s,coarse

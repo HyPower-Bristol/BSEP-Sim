@@ -1,0 +1,18 @@
+# source: NTRS 19840004157 (Giovanetti, Spadaccini, Szetela, NASA CR-168277, Oct 1983), PDF page 66 (Table XII, page rotated 90 deg), Table XII "Forced-convection heat transfer correlation analyses for hydrocarbon rocket fuels"
+# equation (as printed in table header, image-checked): Nu = A Re^b Pr^c (rho/rho_w)^d (mu/mu_w)^e (k/k_w)^f (Cp_bar/Cp)^g (P/Pcrit)^h (1 + 2/(x/D))
+# property rule (text p.25 of PDF, Eq 4 discussion): subscript w = fuel property at wall temperature; all other properties at bulk temperature; Cp_bar = average Cp between inner-wall and bulk temperature; c = 0.4 held constant (marked *)
+# * = exponent held constant in analysis (0* = term deleted). Std. Dev. = std deviation of the regression on ln(Nu) per text Eq 7 (unit not stated in table; read as natural-log scale - NOT confirmed). Correl.Coeff = R.
+# stated fit quality (text PDF p.43): +-30% band encloses 94% RP-1, 97% chem-pure propane, 78% commercial propane, 97% natural gas; commingled RP-1+propane (Note 2) 82%. Nu range of data 100-10000 (abstract). Test envelope: P 6.9-13.8 MPa, V 30-90 m/s, wall T 230-810 K. Valid Re/Pr ranges are in Figs 34-38, not transcribed.
+# method: image transcription, Table XII; the row order under each fuel is as printed (first row = full 7-parameter regression, later rows = simplified)
+fuel,row,A,b,c,d,e,f,g,h,n_points,std_dev,correl_coeff
+RP-1,1,0.0095,0.99,0.4*,0.37,0.60,-0.20,-6.0,-0.36,274,0.16,0.97
+RP-1,2,0.0068,0.94,0.4*,0*,0*,0*,0*,0*,274,0.20,0.96
+chem pure propane,1,0.011,0.87,0.4*,-9.6,2.4,-0.57,0.26,-0.23,79,0.098,0.99
+chem pure propane,2,0.020,0.81,0.4*,0*,0*,0*,0*,0*,79,0.15,0.97
+commercial propane,1,0.034,0.80,0.4*,-0.24,0.098,-0.48,2.1,-0.38,285,0.27,0.94
+commercial propane,2,0.028,0.80,0.4*,0*,0*,0*,0*,0*,285,0.29,0.93
+natural gas,1,0.00069,1.1,0.4*,1.4,-6.5,6.3,2.6,0.087,130,0.16,0.92
+natural gas,2,0.0028,1.0,0.4*,1.5,-6.5,6.4,2.4,0*,130,0.16,0.92
+natural gas,3,3.7,0.42,0.4*,0*,0*,0*,0*,0*,130,0.38,0.30
+commingled all four fuels (Note 1),1,0.019,0.81,0.4*,-0.059,0.0019,0.083,0.52,0.11,768,0.28,0.97
+commingled RP-1 + chem pure + commercial propane (Note 2),1,0.044,0.76,0.4*,0*,0*,0*,0*,0*,638,0.26,0.98

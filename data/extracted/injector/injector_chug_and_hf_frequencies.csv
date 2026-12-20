@@ -1,0 +1,15 @@
+# Measured chug and high-frequency instability frequencies and stated ranges, collated. Values as stated in source text (no digitisation unless stated).
+# checked against image: text layer ('text' pages) except where noted
+source_id,pdf_page,propellants,element,Pc_psia,type,frequency_Hz,amplitude,notes
+20100034924,14-16,LOx/LCH4 liquid-liquid,28-element LOx-swirl-centre swirl-coax,270-375,chug,150-250 (abstract); 165-230 at higher Pc (p.16); model line ~212-226 (Fig 25),~0.7-7 % (labels Fig 25; basis unclear),"nearly every test chugged; amplitude fell with Pc up and MR down, rose with shorter chamber, fell with longer chamber (L* effect)"
+20100034924,16,LOx/LCH4,28-element,270-300,HF content,~4000 (rounded peak) and ~1100,~20 psi pk-pk at chug max (7 psi rms),1T equilibrium 5015 Hz; 1L equilibrium 1240 Hz; effective sound speed ~80-90 % of equilibrium
+20100034924,16,LOx/LCH4,28-element,315-375,HF content,2400-3600 and 4800-5300; peaks 5100-5200 3400-3500 2500-2800 1000,3-5 % pk-pk bursts (Test P2514-045 at 5.08 s; damp 37 ms vs allowable ~18 ms for 5080 Hz),bursts 15-40 ms; 2540/5080/7620 Hz in burst; 2500-2800 Hz attributed to gaseous core of ox post (quarter-wave 400-2600 Hz depending on gas)
+20100034924,19,LOx/LCH4,40-element swirl-coax (3 tests/2 configs),ns,1T unstable,~4500 (4550 onset; 9100 harmonic) ; 3910 Hz precursor,large; circumferential heat flux x~10 near injector,measured ~90 % of equilibrium 1T; smaller ox metering orifice
+20100034924,19,LOx/LCH4,d/V Hewitt max sustainable frequency (hollow cone film as d),n/a,Hewitt-correlation prediction,2700-3700 (LOx swirl film d=film thickness); 2000-3000 (LCH4 annulus d=gap or 2*gap),n/a,"computed by authors via Hewitt (their refs 34,35); correlation constants NOT given in this paper"
+20040075886,7-9,GO2-rich/RP-1,gas-centred swirl uni-element,955,1L / 2L longitudinal,1950 / 3800 (~5L visible); 23000 recessed only,1L 3-4 psi; <1 % Pc,23 kHz = quarter-wave of mixing cup
+20050217144,9,GOX/butane,gas-centred swirl (injectors 3 5 7 12),~250-500,chug,200,ns,injector 11 no chug; sigma(Pc) < 0.7 % mean (p.27)
+19720026079,334,HNO3/furfuryl alcohol,hypergolic,213,chug,~100,10 %,SP-194 Sec 7.2.1.2 text; L* 92.5 in; Fig 7.2.1c curve a
+19720026079,334,HNO3/octane,non-hypergolic,213,chug,~35,25-30 %,L* 92.5 in; curve b
+19720026079,334,HNO3/heptane,non-hypergolic,270,chug,26,~100 %,L* 200 in; curve c
+19760023196,43,generic,generic,n/a,chug range stated,50-250,n/a,SP-8089 Sec 2.1.1.3 (4 types: chug 50-250 Hz; buzz 100-900 Hz; acoustic >500 Hz; hybrid >500 Hz)
+19710019929,155,generic,generic,n/a,chug range stated,below ~180 (chug); 200-1000 (buzz),n/a,Huzel and Huang low/intermediate frequency definitions (printed p.146); CONFLICT in range limits with SP-8089

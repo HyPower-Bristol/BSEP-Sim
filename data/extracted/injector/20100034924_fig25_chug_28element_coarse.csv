@@ -1,0 +1,35 @@
+# source: NTRS 20100034924 (Hulka and Jones 2010), PDF page 15, Figure 25 "Compiled chug data and model prediction for the 28-element injector" (LOx-centre swirl / LCH4 annulus liquid-liquid, L'=20.2 in). Series P2514 and P7061 = two test programs; P7061 had ~20% lower fuel-injector admittance (p.15 text).
+# Pc,m = measured chamber pressure at chug; f,m = measured chug frequency. solid = marginal (M) or unstable (U/S); open = stable (S).
+# Amplitude labels are the on-figure annotations (peak-to-peak chug amplitude, % of mean Pc? the figure does not state the basis: UNREADABLE basis).
+# checked against image: yes
+# transcription method: figure-digitised by marker centroid (3rd-pass independent re-extraction from 250 dpi render; axes calibrated on frame/gridlines: Pc 2.968 px/psia, MR 365.75 px/unit, f 5.94 px/Hz). Estimated error Pc +/-2 psia, MR +/-0.01, f +/-2 Hz. Includes pressure markers and frequency markers (f_Hz rows: marker series P2514 diamonds, P7061 circles); several overlapping P7061 markers near MR 2.85-2.90 (Pc 335-345, f 204-205) are merged blobs and NOT split. Open frequency diamond at the model-line start (MR 2.60, ~226 Hz) not centroid-detected.
+# VERIFIED 3rd pass: independent re-extraction agreed with the 2nd-pass corrected file within 1 psia (frequency-line start 2 Hz); P2514 MR 3.27 row retained at 358 psia; MR 3.27 -> 3.26 (centroid). Rows added: 4 Pc markers, 8 + 3 f markers.
+series,quantity,MR,value,stability_flag,on_figure_label
+P2514,Pc_psia,2.60,364,S (open),-045 0.7%
+P2514,Pc_psia,2.84,316,M or U/S,-048 1.4%
+P2514,Pc_psia,3.15,299,M or U/S,
+P2514,Pc_psia,3.24,297,M or U/S,
+P2514,Pc_psia,3.26,358,M or U/S,-044 2.5%
+P2514,Pc_psia,3.60,350,M or U/S,-047 1.9%
+P2514,Pc_psia,3.13,286,M or U/S,
+P2514,Pc_psia,3.23,270,M or U/S,
+P7061,Pc_psia,3.03,374,M or U/S,-006 3.0%
+P7061,Pc_psia,2.69,356,M or U/S,
+P7061,Pc_psia,2.83,353,M or U/S,
+P7061,Pc_psia,2.80,331,M or U/S,
+P2514,f_Hz,2.84,217,M or U/S,
+P2514,f_Hz,3.15,217,M or U/S,
+P2514,f_Hz,3.27,217,M or U/S,
+P2514,f_Hz,3.24,208,M or U/S,
+P2514,f_Hz,3.13,204,M or U/S,
+P2514,f_Hz,3.23,204,M or U/S,
+P2514,f_Hz,3.60,201,M or U/S,
+P7061,f_Hz,3.03,205,M or U/S,
+P7061,f_Hz,2.69,204,M or U/S,
+P7061,f_Hz,2.83,195,M or U/S,
+P7061,f_Hz,2.89,192,M or U/S,
+P7061,f_Hz,2.80,189,M or U/S,
+model_neutral_stability_line,Pc_psia,2.60,349,boundary,
+model_neutral_stability_line,Pc_psia,3.63,383,boundary,
+model_frequency_line,f_Hz,2.60,224,at boundary,
+model_frequency_line,f_Hz,3.63,212,at boundary,

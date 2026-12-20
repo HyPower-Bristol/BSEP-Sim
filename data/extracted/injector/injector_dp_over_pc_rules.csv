@@ -1,0 +1,13 @@
+# Injector pressure-drop-to-chamber-pressure design rules, with source. All transcribed from page images (checked against image: yes for SP-8089 and Huzel; Hulka stmts via text layer 'text' pages; see notes)
+# validity ranges stated by source: none given beyond the element class ('not stated')
+rule,value,element_class,purpose,source_id,pdf_page,printed_page,notes
+dP_inj/Pch minimum to prevent chug,5 to 20 %,all element types (generic),chug,19760023196,44,35,"'minimum values of dP_inj/Pch of 5 to 20 percent generally being found'"
+dP_inj/Pch,~5 %,concentric-tube,chug,19760023196,44,35,'pressure-drop limits of ... approx 5 percent have been obtained'
+dP_inj/Pch,10 to 15 % typical,unlike-impinging,chug,19760023196,44,35,
+dP_inj/Pch,15 to 25 %,like-impinging,chug,19760023196,44,35,'approximately 15 to 25 percent'
+design rule of thumb dP injector,15 to 20 % of chamber-nozzle stagnation pressure,injectors generally (Huzel and Huang),design value,19710019929,137,128,'rule-of-thumb design value for injector pressure drop varies from 15 to 20 percent of the chamber-nozzle stagnation pressure'
+dP_inj,10 to 15 % of Pc (design target),gas-centred swirl (ORSC uni-element),design target,20040075886,4,4,design guideline chosen by authors to scale to 3000 psia full-scale; realised 13.2 % ox 11.2 % fuel (Table 1)
+dP_inj/Pc,~10 % both circuits (design),gas-centred swirl (ORSC baseline),design,20030066110,5,5,"226 psid on Pc 2263 psia (derived)"
+stabilising direction for liquid ox / liquid fuel,increase fuel dP at element exit AND ox dP,swirl-coax LO2/LCH4,chug,20100034924,16,16,"'increased fuel pressure drop for liquid oxidizer/liquid fuel injectors is stabilizing' ; recommends increasing dP/Pc for both circuits to stabilise at Pc~250 psia; not a numeric limit"
+stabilising direction for liquid ox / GASEOUS fuel,DEcreasing hydrogen dP can stabilise (counterintuitive),LOx liquid / H2 gas,chug,19650026240,10-12,8-10,"Wenzel-Szuch discrete-dead-time model result (Figs 2-3); same behaviour 'observed' on an engine (their ref 7)"
+chug parameter delta,delta = (dP/Pc)*L* [L* in in.],bipropellant motors,correlating parameter for low-frequency stability boundary,19720026079,335,312,"SP-194 Sec 7.2.1.2 ; 'does not lead to a precise definition of the stability boundary'"

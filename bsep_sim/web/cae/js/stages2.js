@@ -1,0 +1,104 @@
+// Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+// SPDX-License-Identifier: GPL-3.0-or-later
+"use strict";
+/* BSEP-Sim/CAE: stages 3 Material and 4 Cooling (new style). */
+(function (C) {
+  const { q, qa, H, SY, GL, CHIPG, CHIPW, A, wk, cap, rTable, card, chartCard, skeleton, inspector, emptyMsg, busyNote, SCOL, T1_, T2_ } = C, ST = C.STAGE;
+
+  /* ===================================================== 3 Material ===================================================== */
+  ST.material = {
+    html: () => skeleton(
+      card('sec-assign', 'liner', 'Assigned materials', 'what each part is made of', '<div id="assignTbl"></div>')
+      + card('sec-library', 'liner-registry', 'Library', 'held property sets; a click assigns the liner', '<div id="libTbl" style="max-height:330px;overflow:auto"></div>')
+      + card('sec-compare', 'liner-whatif', 'E5 with each liner', 'cooling held, hot wall against each liner\'s own limit', '<div id="cmpBars" style="padding:4px 6px"></div><div class="hint" id="cmpNote"></div>'),
+      inspector() + '<div class="panelbox"><div id="results"></div></div>'),
+    update() {
+      q('#banner').innerHTML = C.banner(); C.fillInspector('material');
+      const mats = A.materials || [], cur = engine.cfg.liner, mm = mats.find(m => m.name === cur), t = T1_(), lim = t && t.limit_defs && t.limit_defs.T_wg_max;
+      const cool = (engine.cfg.cooling || [])[0] || {};
+      const row = (reg, mat, st) => '<tr><td class="sy">' + wk('liner', reg) + '</td><td class="v" style="text-align:left"><b>' + H(mat) + '</b></td><td class="s s-' + st + '">' + (st === 'need' ? GL.warn + '<span>Not assigned</span>' : '<span>Assigned</span>') + '</td></tr>';
+      q('#assignTbl').innerHTML = '<table class="q">' + row('Liner', cur ? cur.replace(/_/g, ' ') : 'none', cur ? 'solve' : 'need') + row('Closeout and shell', cur ? cur.replace(/_/g, ' ') + ' (same as the liner)' : 'none', cur ? 'solve' : 'need') + row('Coolant', cool.coolant || 'none', cool.coolant ? 'solve' : 'need') + '<tr><td class="sy">' + wk('liner', 'Injector plate') + '</td><td class="v" style="text-align:left"><b>not modelled</b></td><td class="s s-need">' + GL.warn + '<span>Not assigned</span></td></tr></table><div class="hint">The injector plate has no material in the model. It is drawn in the warning colour.</div>';
+      q('#libTbl').innerHTML = '<table class="q"><tr class="gh"><th>Material</th><th style="text-align:right">Thermal</th><th style="text-align:right">Structural</th><th style="text-align:right">T<sub>wg</sub> limit, ' + ku('T') + '</th><th style="text-align:right">Melts, ' + ku('T') + '</th></tr>' + mats.map(m => '<tr class="pickrow" data-mat="' + H(m.name) + '" style="cursor:pointer;' + (m.name === cur ? 'background:var(--band)' : '') + '"><td class="sy" style="width:auto">' + H(m.name.replace(/_/g, ' ')) + (m.name === cur ? ' <b>(in use)</b>' : '') + '</td><td class="v">' + (m.thermal_complete ? 'held' : '<span style="color:var(--st-need)" title="The steady march needs only conductivity; the transient also needs density and specific heat.">no ' + H((m.thermal_missing || []).join(', ')) + '</span>') + '</td><td class="v">' + (m.structural_complete ? 'held' : 'no data') + '</td><td class="v">' + (m.T_wg_limit != null ? kd('T', m.T_wg_limit, 0) : 'no source') + '</td><td class="v">' + (m.T_melt ? kd('T', m.T_melt, 0) : '-') + '</td></tr>').join('') + '</table>';
+      q('#results').innerHTML = rTable('Selected liner', [['Hot-wall limit', mm && mm.T_wg_limit != null ? kd('T', mm.T_wg_limit, 0) : (lim && isNum(lim.max) ? kd('T', lim.max, 0) : 'none'), ku('T'), 'wall-limit'], ['Caution', mm && mm.T_wg_caution ? kd('T', mm.T_wg_caution, 0) : '-', ku('T'), 'liner-limit'], ['Melting', mm && mm.T_melt ? kd('T', mm.T_melt, 0) : '-', ku('T'), 'liner-limit'], ['Thermal data', mm ? (mm.thermal_complete ? 'held' : 'no ' + (mm.thermal_missing || []).join(', ')) : '-', '', 'liner-registry'], ['Structural data', mm ? (mm.structural_complete ? 'held' : 'no data for ' + (mm.structural_missing || []).join(', ')) : '-', '', 'liner-registry'], ['Oxygen', mm && mm.aluminium ? 'ignition hazard' : 'rated', '', 'liner-oxygen']]);
+      const tr = A.trade && A.trade.rows || [];
+      C.bars(q('#cmpBars'), tr.map(r => { const v = parseFloat(r.T_wg_max_K), l = parseFloat(r.T_wg_limit_K); const over = isFinite(l) && v > l; return { n: (r.liner === cur ? '<b>' + H(r.liner.replace(/_/g, ' ')) + '</b>' : H(r.liner.replace(/_/g, ' '))), v: isFinite(v) ? KIND.T.to(v) : 0, max: KIND.T.to(1700), c: over ? '--crit' : (r.liner === cur ? '--s1' : '--axis'), text: isFinite(v) ? kd('T', v, 0) + ' ' + ku('T') : 'no run' }; }));
+      q('#cmpNote').textContent = tr.length ? 'Bars longer than the liner\'s own limit are red. Source: the held liner trade table.' : 'No trade table found.';
+    }
+  };
+  document.addEventListener('click', e => { const r = e.target.closest('tr[data-mat]'); if (r) { engine.edit('liner', r.dataset.mat); C.log('Liner assigned: ' + r.dataset.mat); C.noteChange(); } });
+
+  /* ===================================================== 4 Cooling ===================================================== */
+  function sectionSVG(x) {
+    const m = C.model, S = m && m.S; if (!S) return '<div class="empty">No channels</div>';
+    const g = k => C.interp(S.x, S[k], x), r = m.rAt(x), w = m.wallAt(x), h = m.hAt(x), n = Math.round(g('n')), wid = g('wid'), shell = m.shellT;
+    const R = r + w + h + shell, sc = 92 / R, cx = 108, cy = 104, P = (rr, a) => [cx + rr * sc * Math.cos(a), cy - rr * sc * Math.sin(a)];
+    const ring = (r0, r1, f) => '<path fill-rule="evenodd" d="M' + (cx + r1 * sc) + ',' + cy + 'A' + r1 * sc + ',' + r1 * sc + ' 0 1 0 ' + (cx - r1 * sc) + ',' + cy + 'A' + r1 * sc + ',' + r1 * sc + ' 0 1 0 ' + (cx + r1 * sc) + ',' + cy + 'ZM' + (cx + r0 * sc) + ',' + cy + 'A' + r0 * sc + ',' + r0 * sc + ' 0 1 1 ' + (cx - r0 * sc) + ',' + cy + 'A' + r0 * sc + ',' + r0 * sc + ' 0 1 1 ' + (cx + r0 * sc) + ',' + cy + 'Z" fill="' + f + '" stroke="#333" stroke-width=".6"/>';
+    let s = ring(r, r + w + h + shell, C.cv('--mat'));
+    const rm = r + w + h / 2, half = Math.min(Math.PI / n * 0.9, wid / 2 / (r + w) );
+    for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n + Math.PI / n, a0 = a - half, a1 = a + half, ri = r + w, ro = r + w + h, p1 = P(ri, a0), p2 = P(ro, a0), p3 = P(ro, a1), p4 = P(ri, a1); s += '<path d="M' + p1 + 'L' + p2 + 'A' + ro * sc + ',' + ro * sc + ' 0 0 0 ' + p3 + 'L' + p4 + 'A' + ri * sc + ',' + ri * sc + ' 0 0 1 ' + p1 + 'Z" fill="' + C.cv('--fluid') + '" stroke="#333" stroke-width=".6"/>'; }
+    return '<svg width="216" height="208" viewBox="0 0 216 208">' + s + '<circle cx="' + cx + '" cy="' + cy + '" r="' + r * sc + '" fill="#f5f6f8" stroke="#333" stroke-width=".8"/></svg>';
+  }
+  function drawMesh(cvs, mesh, field, lo, hi) {
+    const x = mesh.x_mm, y = mesh.depth_mm, tri = mesh.triangles, vals = mesh[field], W = cvs.width, Hh = cvs.height, g = cvs.getContext('2d'); g.clearRect(0, 0, W, Hh);
+    const xm = Math.max(...x), ym = Math.max(...y), sc = Math.min((W - 10) / (2 * xm), (Hh - 10) / ym), ox = W / 2, oy = 5, nb = C.NB(), cm = C.palN(nb);
+    const col = v => cm[Math.max(0, Math.min(nb - 1, Math.floor((v - lo) / (hi - lo || 1) * nb)))];
+    for (const sgn of [1, -1]) for (let i = 0; i < tri.length; i++) {
+      const t = tri[i], v = (vals[t[0]] + vals[t[1]] + vals[t[2]]) / 3; g.fillStyle = col(v); g.strokeStyle = g.fillStyle; g.lineWidth = 0.4; g.beginPath();
+      g.moveTo(ox + sgn * x[t[0]] * sc, oy + y[t[0]] * sc); g.lineTo(ox + sgn * x[t[1]] * sc, oy + y[t[1]] * sc); g.lineTo(ox + sgn * x[t[2]] * sc, oy + y[t[2]] * sc); g.closePath(); g.fill(); g.stroke();
+    }
+  }
+  C.drawMesh = drawMesh;
+  const legBar = (lo, hi, unit) => { if (unit === 'K') { lo = KIND.T.to(lo); hi = KIND.T.to(hi); unit = ku('T'); } const c = C.palN(C.NB()); return '<span class="lgb"><b>' + fmt(lo, 0) + '</b><span class="sw">' + c.map(k => '<i style="background:' + k + '"></i>').join('') + '</span><b>' + fmt(hi, 0) + '</b><em>' + unit + '</em></span>'; };
+  C.legBar = legBar;
+  const leg0 = () => { const t2 = T2_(); return t2 && t2.circuits && t2.circuits[0] && t2.circuits[0].legs && t2.circuits[0].legs[0]; };
+
+  ST.cooling = {
+    html: () => skeleton(
+      chartCard('sec-wall', 'wall-temp', 'Wall temperature', 'hot wall, coolant wall and coolant along the engine' + ((engine.cfg.gas_side || {}).roughness ? '' : '; smooth wall, roughness off (4.8)'), 'ch-twall')
+      + chartCard('sec-flux', 'heat-load', 'Heat flux', '', 'ch-flux') + chartCard('sec-press', 'cooling-layout', 'Coolant pressure', 'outlet at the injector end', 'ch-press')
+      + card('sec-fe', 'fig-xs-strip', 'Wall cell at the hottest station', 'FE strip, runs after each march', '<div id="feBody"></div>', '<span id="feLeg"></span>')
+      + chartCard('sec-gas', 'fig-heat-split', 'Heat flux split', 'convective and radiative', 'ch-split')
+      + chartCard('sec-margin', 'fig-coolant-margin', 'Coolant margin', 'coolant against the pseudo-critical temperature', 'ch-margin')
+      + card('sec-trans', 'transient', 'Transient and sensitivity', '', '<div class="act"><button class="bt sm" data-case="Start-up">Start-up</button><button class="bt sm" data-case="Shutdown">Shutdown</button><button class="bt sm" data-open-emb="st:board" data-node="ST.sens">What-if sensitivity</button></div>')
+      + card('sec-tc', 'thermocouple', 'Thermocouple planning', 'where a thermocouple reads, and what a reading means', '<div id="tcCool"></div>')
+      + (C.optsCards ? C.optsCards() : ''),
+      '<div class="xyt" id="sec-channels">' + cap('channels', 'Channel section', '') + '<div id="secSvg" style="display:flex;justify-content:center"></div></div><div class="panelbox"><div id="rdo" style="padding:4px 0"></div></div>' + inspector() + '<div class="panelbox" id="sec-jacket"><div id="results"></div></div><div class="panelbox"><div id="linerCard"></div></div>'),
+    update() {
+      q('#banner').innerHTML = C.banner(); C.fillInspector('cooling'); try { C.OPTS.update(); } catch (e) { console.error(e); } const t1 = T1_(), t2 = T2_(); if (C.tc) C.tc.render('cool'); if (!t1) return;
+      const c0 = t2 && t2.circuits && t2.circuits[0], L = C.limitK(), m = C.model;
+      const dim = engine.stale2() ? ' style="opacity:.5"' : '';
+      if (!t2 || !m || !m.L) { ['#ch-twall', '#ch-flux', '#ch-press', '#ch-split', '#ch-margin'].forEach(s => { q(s).innerHTML = emptyMsg(C.coolFail() || C.coolNone() ? C.coolWait('') : engine.s.t2stage === 'preview' ? 'Preview running' : 'The cooling march is running, about 2 s'); }); q('#results').innerHTML = ''; } else {
+        const Lg = m.L, X = Lg.x, xr = [m.xmin, m.xmax];
+        C.chart(q('#ch-twall'), { h: 190, series: [{ n: 'Hot wall', c: '--s2', x: X, y: Lg.T_wg, dy: -9 }, { n: 'Coolant wall', c: '--s3', x: X, y: Lg.T_wc }, { n: 'Coolant', c: '--s1', x: X, y: Lg.T_b }], xlo: xr[0], xhi: xr[1], unit: C.uT(), limit: L ? { y: L, label: 'Limit ' + fmt(KIND.T.to(L), 0) + ' ' + C.uT() } : null, sync: true, dec: 0, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', mark: { x: t2.summary.T_wg_max_x_mm, y: t2.summary.T_wg_max, label: kd('T', t2.summary.T_wg_max, 0) + ' ' + ku('T') } });
+        C.chart(q('#ch-flux'), { h: 110, series: [{ n: 'Heat flux', c: '--s5', x: X, y: Lg.q_MW_m2 }], xlo: xr[0], xhi: xr[1], unit: 'MW/m²', sync: true, dec: 1, ylo: 0, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
+        C.chart(q('#ch-press'), { h: 120, series: [{ n: 'Coolant', c: '--s7', x: X, y: Lg.p_bar }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', sync: true, dec: 1, xlab: 'x, mm from throat', tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
+        const s = t2.summary;
+        q('#results').innerHTML = rTable('Jacket', [['Hot wall, peak', kd('T', s.T_wg_max, 0), ku('T'), 'wall-temp'], ['Coolant wall, peak', kd('T', s.T_wc_max, 0), ku('T'), 'wall-temp'], ['Coolant out', kd('T', s.coolant_T_out, 0), ku('T'), 'cooling-layout'], ['Heat flux, peak', fmt(s.q_max / 1e6, 2), 'MW/m²', 'heat-load'], [SY.dp + ' jacket', kd('P', s.jacket_dp, 2), C.uP(), 'cooling-layout'], ['Heat to coolant', fmt(s.Q_jacket / 1e3, 0), 'kW', 'heat-load'], ['Spare fuel pressure', kd('P', s.fuel_p_margin, 2), C.uP(), 'feed']].concat((() => { const wm = C.wallMargin && C.wallMargin(); return wm ? [['Hot wall against its limit', (wm.margin >= 0 ? '' : '\u2212') + fmt(Math.abs(wm.margin), 0), ku('dT') + ' ' + (wm.margin >= 0 ? 'under' : 'over') + ' ' + kd('T', wm.limit, 0) + ' ' + ku('T'), 'wall-limit']] : []; })()));
+        this.figs(); this.fe(); this.cursor();
+      }
+      const mm = (A.materials || []).find(x => x.name === engine.cfg.liner), lm = t1.limit_defs && t1.limit_defs.T_wg_max;
+      q('#linerCard').innerHTML = rTable('Liner', [['Material', H((engine.cfg.liner || 'none').replace(/_/g, ' ')), '', 'liner'], ['Hot-wall limit', lm && isNum(lm.max) ? kd('T', lm.max, 0) : 'none', ku('T'), 'wall-limit'], ['Melting', mm && mm.T_melt ? kd('T', mm.T_melt, 0) : '-', ku('T'), 'liner-limit'], ['Silica layer', fmt((engine.cfg.deposit || {}).thickness * 1e6, 0), 'µm', 'silica'], ['Gas side basis', H((t2 && t2.summary && t2.summary.gas_side) || '-'), '', 'heat-load']]).replace(/<td class="s s-solve">.*?<\/td>/g, '<td></td>');
+    },
+    figs() {
+      const f = C.task('fig-cool', 'fig_cooling', {}, { run: true, label: 'Cooling figures', stage: 'cooling' }), t2 = T2_(), m = C.model; if (!f || !f.d || !m) { q('#ch-split').innerHTML = emptyMsg('Calculating'); q('#ch-margin').innerHTML = emptyMsg('Calculating'); return; }
+      const lg = f.d.legs[0], [X, qc] = C.sorted(lg.x_mm, lg.q_conv), qr = C.sorted(lg.x_mm, lg.q_rad)[1], tb = C.sorted(lg.x_mm, lg.T_b)[1], twc = C.sorted(lg.x_mm, lg.T_wc)[1], tpc = C.sorted(lg.x_mm, lg.T_pc)[1], xr = [m.xmin, m.xmax];
+      C.chart(q('#ch-split'), { h: 120, series: [{ n: 'Convective', c: '--s2', x: X, y: qc }, { n: 'Radiative', c: '--s4', x: X, y: qr }], xlo: xr[0], xhi: xr[1], unit: 'MW/m²', sync: true, dec: 1, ylo: 0, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
+      C.chart(q('#ch-margin'), { h: 130, series: [{ n: 'Coolant bulk', c: '--s1', x: X, y: tb }, { n: 'Coolant wall', c: '--s3', x: X, y: twc }, { n: 'Pseudo-critical', c: '--ink2', x: X, y: tpc, dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: C.uT(), sync: true, dec: 0, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
+    },
+    fe() {
+      const t2 = T2_(), host = q('#feBody'); if (!host) return; if (!engine.ready2()) { host.innerHTML = emptyMsg('Waiting for the full march'); return; }
+      const xh = t2.summary.T_wg_max_x_mm, t = C.task('fe', 'wall2d', { x_mm: [xh] }, { run: true, label: 'Wall cell FE', stage: 'cooling' });
+      if (!t || !t.d) { host.innerHTML = emptyMsg(t && t.err ? H(t.err) : 'Running, about 3 s') + C.busyNote(t); return; }
+      const s = t.d.stations[0], me = s.mesh; host.innerHTML = '<div style="display:flex;gap:10px;padding:4px"><div><div class="hint" style="padding:0">Temperature, ' + ku('T') + '</div><canvas id="feT" width="320" height="170"></canvas></div><div><div class="hint" style="padding:0">von Mises, MPa (elastic)</div><canvas id="feV" width="320" height="170"></canvas></div></div><div class="act"><span class="hint">x ' + fmt(s.x_mm, 1) + ' mm. FE peak ' + kd('T', s.fe.T_wg_max, 0) + ' ' + ku('T') + ' against ' + kd('T', s.march.T_wg, 0) + ' ' + ku('T') + ' from the march. Channel ' + fmt(s.width_mm, 2) + ' x ' + fmt(s.height_mm, 2) + ' mm, liner ' + fmt(s.liner_mm, 2) + ' mm.</span><button class="bt sm" id="feOpen">Open in Structure</button></div>';
+      const tl = Math.min(...me.T), th = Math.max(...me.T); drawMesh(q('#feT'), me, 'T', tl, th);
+      if (me.vm_MPa) { const vl = Math.min(...me.vm_MPa), vh = Math.max(...me.vm_MPa); drawMesh(q('#feV'), { x_mm: me.x_mm, depth_mm: me.depth_mm, triangles: me.triangles, V: me.vm_MPa }, 'V', vl, vh); }
+      q('#feLeg').innerHTML = legBar(tl, th, 'K');
+    },
+    cursor() {
+      const m = C.model, x = A.cursor; if (!m || !m.L || x == null) return; const L = m.L, g = k => C.interp(L.x, L[k], x), ro = (a, v, u) => '<div class="ro"><span>' + a + '</span><b>' + v + '</b><u>' + u + '</u></div>';
+      const rd = q('#rdo'); if (rd) rd.innerHTML = ro('x', fmt(x, 1), 'mm') + ro('Hot wall', kd('T', g('T_wg'), 0), ku('T')) + ro('Coolant', kd('T', g('T_b'), 0), ku('T')) + ro('Heat flux', fmt(g('q_MW_m2'), 2), 'MW/m²') + ro('Pressure', kd('P', g('p_bar') * 1e5, 1), ku('P') + '(abs)');
+      const sv = q('#secSvg'); if (sv) sv.innerHTML = sectionSVG(x) + '';
+    }
+  };
+  document.addEventListener('click', e => { if (e.target.closest('#feOpen')) C.gotoStage('structure', 'sec-fe'); });
+})(CAE);

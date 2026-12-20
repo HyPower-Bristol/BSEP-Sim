@@ -1,0 +1,44 @@
+# Study 1: E5 channel layout for the lowest hot-wall temperature at 60 bar, inside the pressure limit.
+# Fixed (not variables): IN718, 0.8 mm liner, 1.5 mm true channel width, as-printed finish (Ra 13.5 um), 90 bar(g) IPA, 2 kN, contraction 5, 30 um silica layer.
+# Heat load is a case, never a variable: the config's own JPL-median load and the highest of the three matched JPL runs, both with the 30 um layer.
+# Allowances of the pressure limit: tools/e5_survival_search.py (91 - 1.2 Pc - 1.5 x jacket dP - 1.67 manifold - 1.48 injector Cd >= 0).
+name: e5_channel_layout_60bar
+description: Lowest peak hot wall for the E5 60 bar channel layout; worst of two clean-gas heat loads; stacked pressure margin >= 0; rib >= 1.05 mm; channels >= 1.5 mm.
+base: configs/e5_60bar_2kN_65split_90bar.yaml
+set:
+  losses: null
+  structures: null
+  transient: null
+  injector: null
+  cooling.0.n_stations: 100
+ipa_table: true
+cases:
+  JPLmed_30um:
+    gas_side: {scale: 1.0, radiation: true, ratio_table: data/gas_side/jpl_matched_median_2026-12-16.csv}
+    deposit: {thickness: 3.0e-5, conductivity: 0.62}
+  JPLmax_30um:
+    gas_side: {scale: 1.0, radiation: true, ratio_table: data/gas_side/jpl_matched_highest_2026-12-16.csv}
+    deposit: {thickness: 3.0e-5, conductivity: 0.62}
+macros:
+  helix: {min_rib: 1.05e-3, true_width: 1.5e-3}
+  split: {min_rib: 1.1e-3}
+metric_params:
+  pressure_margin_stacked_bar: {dp_factor: 1.5, manifold_bar: 1.67, injector_cd_bar: 1.48}
+variables:
+  - {path: "@helix.angle", low: 50, high: 70, label: Channel helix angle, unit: deg}
+  - {path: "@height_profile.h_throat", low: 1.5, high: 2.5, scale: 1.0e-3, label: Channel height at the throat, unit: mm}
+  - {path: "@height_profile.h_far", low: 2.0, high: 3.5, scale: 1.0e-3, label: Channel height away from the throat, unit: mm}
+  - {path: "@height_profile.a", low: -4.5, high: -1.2, label: Pinch starts at, unit: x/r_t}
+  - {path: "@height_profile.b", low: 0.0, high: 1.5, label: Pinch ends at, unit: x/r_t}
+objectives:
+  - {metric: T_wg_max_K, sense: min, case: worst}
+constraints:
+  - {metric: pressure_margin_stacked_bar, op: ">=", limit: 0.0, label: stacked pressure margin}
+  - {metric: rib_min_mm, op: ">=", limit: 1.05, label: minimum rib}
+  - {metric: channel_min_mm, op: ">=", limit: 1.5, label: minimum channel dimension}
+record: [jacket_dp_bar, n_channels, T_coolant_out_K, pressure_margin_bar, isp_ideal_s]
+reference: {"@helix.angle": 65, "@height_profile.h_throat": 1.5, "@height_profile.h_far": 3.0, "@height_profile.a": -1.5, "@height_profile.b": 0.4}
+method: {name: de, popsize: 8, maxiter: 12, seed: 1, refine: coordinate, refine_evals: 40}
+verify:
+  set: {cooling.0.n_stations: 150}
+  ipa_table: false

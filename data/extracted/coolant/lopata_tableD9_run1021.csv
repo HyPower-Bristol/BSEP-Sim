@@ -1,0 +1,18 @@
+# source: Lopata, MIT SM thesis 1998 (Characterization of heat transfer rates in supercritical ethanol for micro-rocket engine regenerative cooling), data/external/manual/MIT__lopata-supercritical-ethanol/lopata_mit_thesis.pdf, PDF page 91, Table D-9 run #1021. Test section 021, 6/19/98, pressure ~1500 psig, mass flow ~60 mg/s. Resistance difference and calculated resistance columns are empty in print; T3 empty (first two rows print 'No Data'); T5 corrected equals T5 on every row. Test section 021 ID not stated on page.
+# units as printed: Voltage V, Current A, Corrected power W, Resistance and calculated resistance in milliohm (page note), all temperatures degC, heat flux W/mm^2 (heat flux = corrected power / inner surface area of ~4 mm heated length, as stated in data reduction); T3, T4, T5 = the three spot-welded thermocouples (upstream x/d~7.5, midstream, downstream per Figs 3-4..3-6).
+# transcription method: table (typed numbers, image-checked at 200 dpi; scanned thesis, clean print). Consistency checks run on every row: R = V/I (mOhm), P = I^2 x calculated resistance (or I^2 x R where no calculated resistance column), Resistance_difference = R - R_calc: all rows pass within print rounding.
+voltage_V,current_A,corrected_power_W,resistance_mohm,T4_C,T5_C,T5_corrected_C,heat_flux_W_mm2
+0.500,9.18,4.6,54.5,153,179,179,4.1
+0.557,10.08,5.6,55.3,178,207,207,5.0
+0.623,11.06,6.9,56.3,211,240,240,6.1
+0.684,11.91,8.1,57.4,238,265,265,7.2
+0.742,12.74,9.5,58.2,267,289,289,8.4
+0.796,13.45,10.7,59.2,304,318,318,9.5
+0.854,14.14,12.1,60.4,365,355,355,10.7
+0.898,14.62,13.1,61.4,415,375,375,11.6
+0.952,15.11,14.4,63.0,492,413,413,12.7
+1.003,15.65,15.7,64.1,573,410,410,13.9
+1.040,16.14,16.8,64.4,615,385,385,14.8
+1.086,16.80,18.2,64.6,600,364,364,16.1
+1.125,18.46,20.8,60.9,374,253,253,18.4
+1.162,18.87,21.9,61.6,388,259,259,19.4

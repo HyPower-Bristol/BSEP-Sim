@@ -1,0 +1,5 @@
+property,T_K,value,unit,source,page_or_table,notes
+thermal_conductivity,293.15,183,W/(m K),Van Cauwenbergh et al. Sci Rep 11:6423 (2021) doi:10.1038/s41598-021-85047-2,Table 2,3D Systems DMP Flex 350 LaserForm AlSi10Mg0.3; k NOT measured: derived from 4-point electrical conductivity at RT via Wiedemann-Franz (source Table 2); +- are source-stated; direction and n not stated; +-3 source-stated; RT assumed 293.15 K (not stated)
+electrical_conductivity,293.15,25.6,MS/m,Van Cauwenbergh et al. Sci Rep 11:6423 (2021) doi:10.1038/s41598-021-85047-2,Table 2,+-0.4 source-stated
+yield_0.2,293.15,160,MPa,Van Cauwenbergh et al. Sci Rep 11:6423 (2021) doi:10.1038/s41598-021-85047-2,text/Fig.1 (text values),RT; XY? direction not stated; rounded in text
+UTS,293.15,310,MPa,Van Cauwenbergh et al. Sci Rep 11:6423 (2021) doi:10.1038/s41598-021-85047-2,text/Fig.1 (text values),RT; rounded in text

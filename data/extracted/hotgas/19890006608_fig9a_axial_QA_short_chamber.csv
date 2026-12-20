@@ -1,0 +1,34 @@
+# source: NASA TP-2862 (NTRS 19890006608), Fig. 9(a) 'Heat flux along calorimeter axial length', short calorimeter, uniform mixture, PDF p.11 (printed p.9)
+# method: figure-digitised from 250 dpi crop. y axis kW/cm2 (ticks 0-8) calibrated; x axis has NO labelled ticks on panel (a); x given as inches from the throat marker using the profile's known extent (resonator front face to nozzle exit 13.79 in, throat 10.39 in from start by pixel ratio) -> position uncertainty ~ +-0.5 in. Treat axial position as approximate.
+# reading resolution: +-0.15 kW/cm2. Curve I = 4.29 MPa (622 psia) O/F 2.63; curve IV = 8.87 MPa (1287 psia) O/F 3.32. Peak values agree with Fig. 8 throat values (3.83 and 7.95 kW/cm2).
+# units: x_in_from_throat inches (negative upstream); QA kW/cm2
+curve,Pc_MPa,OF,x_in_from_throat,QA_kW_cm2
+I,4.29,2.63,-10.4,0.91
+I,4.29,2.63,-9.5,1.16
+I,4.29,2.63,-7.5,1.41
+I,4.29,2.63,-5.7,1.53
+I,4.29,2.63,-3.9,1.85
+I,4.29,2.63,-2.4,2.40
+I,4.29,2.63,-1.2,2.94
+I,4.29,2.63,-0.6,3.38
+I,4.29,2.63,0.0,3.83
+I,4.29,2.63,0.7,2.89
+I,4.29,2.63,1.6,2.27
+I,4.29,2.63,2.4,1.78
+I,4.29,2.63,3.3,1.38
+IV,8.87,3.32,-10.4,2.47
+IV,8.87,3.32,-10.0,3.14
+IV,8.87,3.32,-8.7,3.21
+IV,8.87,3.32,-5.9,3.46
+IV,8.87,3.32,-4.7,4.25
+IV,8.87,3.32,-3.6,4.99
+IV,8.87,3.32,-2.5,5.85
+IV,8.87,3.32,-1.5,6.64
+IV,8.87,3.32,-0.5,7.46
+IV,8.87,3.32,0.0,7.95
+IV,8.87,3.32,0.6,6.35
+IV,8.87,3.32,1.0,5.16
+IV,8.87,3.32,1.7,4.62
+IV,8.87,3.32,2.4,4.25
+IV,8.87,3.32,3.1,3.63
+IV,8.87,3.32,3.6,3.01

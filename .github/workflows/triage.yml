@@ -1,0 +1,38 @@
+name: triage
+
+# Issues only count as accepted work once a maintainer labels them "approved".
+# New issues from anyone without maintain/admin rights get "needs-triage";
+# an "approved" label added by anyone else is removed.
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  issues: write
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const {owner, repo} = context.repo;
+            const issue_number = context.payload.issue.number;
+            const actor = context.payload.sender.login;
+            const {data} = await github.rest.repos.getCollaboratorPermissionLevel({owner, repo, username: actor});
+            const maintainer = ['admin', 'maintain'].includes(data.role_name);
+
+            if (context.payload.action === 'opened' && !maintainer) {
+              await github.rest.issues.addLabels({owner, repo, issue_number, labels: ['needs-triage']});
+            }
+            if (context.payload.action === 'labeled' && context.payload.label.name === 'approved') {
+              if (!maintainer) {
+                await github.rest.issues.removeLabel({owner, repo, issue_number, name: 'approved'});
+                await github.rest.issues.createComment({owner, repo, issue_number,
+                  body: `Only maintainers can approve issues; label removed.`});
+              } else {
+                await github.rest.issues.removeLabel({owner, repo, issue_number, name: 'needs-triage'}).catch(() => {});
+              }
+            }

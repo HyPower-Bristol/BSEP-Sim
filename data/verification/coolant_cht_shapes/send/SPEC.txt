@@ -1,0 +1,14 @@
+E5 coolant CHT on printable channel shapes. Three shapes x two gas sides (cases.csv, <case>_profile.csv).
+Reuse the converged 2.3x coolant CHT setup (chtMultiRegion, k-omega SST, y+ <= 2, same IPA table and IN718 k(T), solid cp 500 constant,
+developed inlet). Change only the channel section, helix, channel count and the hot-face table. Walls smooth.
+Section (plane normal to the channel): width 1.5 mm, radial height h_ch(x), all corners 0.2 mm radius.
+ hx45_square: rectangle.
+ hx65_teardrop, hx58_teardrop: area-preserving pentagon. Coordinates (radial u from the liner face, across v): (0,0) (h,0) (h, w-k) (h/2, w+k) (0, w-k),
+   k = 0.25 h tan(gable). The gable points UP in the build: nozzle end down, so toward the injector (-x) side. Round the apex 0.2 mm too.
+Keep w_n = 1.5 mm true, normal to the channel, at every x: the first CHT meshes lost 20 % area here.
+Hot face: q = h_g(x) (T0 - T_wall), h_g from the profile file, T0 from cases.csv. Mass flow, inlet T, outlet p from cases.csv.
+Order: hx65_teardrop_2p3x and hx45_square_2p3x (running), then hx58_teardrop_2p3x, hx58_teardrop_cleanSA, hx45_square_cleanSA.
+hx65_teardrop_cleanSA is dropped: 65 deg is no longer a candidate. Fine mesh for hx58_teardrop_2p3x only. No GCI.
+Return: floor and hot-wall T along x (mean, max, spread), q, T_b, p, floor-basis h_c, section temperature pictures at x = -10, 0, +10 mm,
+streamlines, y+, energy balance, achieved flow area against nominal.
+clean-gas cases: IPA properties are far outside their data at those wall temperatures; say so in the README.

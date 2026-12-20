@@ -1,0 +1,21 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: engine options (cooling stage) */
+.s-off{color:var(--ink3)}
+table.q tr.gh.sub th{font-weight:600;color:var(--ink2);background:transparent;border-top:1px solid var(--grid);padding-top:7px}
+table.ot{border-collapse:collapse;width:100%;font-size:12px;margin:2px 0}
+table.ot th{font-weight:600;text-align:left;color:var(--ink2);border-bottom:1px solid var(--axis);padding:3px 8px;white-space:nowrap}
+table.ot td{padding:3px 8px;border-bottom:1px solid var(--grid)}
+table.ot td.n,table.ot th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.unv{display:inline-block;font-size:10px;line-height:14px;font-style:normal;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9a6200;border:1px solid currentColor;padding:0 4px;margin:0 1px;border-radius:2px;white-space:nowrap;vertical-align:1px}
+.flg{display:flex;gap:6px;align-items:flex-start;font-size:11px;color:var(--ink2);padding:2px 8px}
+.flg svg{flex:none;width:13px;height:13px;margin-top:1px}
+.rg{display:inline-flex;align-items:center;gap:4px}
+.rg svg{width:13px;height:13px}
+.pbar{height:4px;background:var(--grid);margin:4px 8px}.pbar i{display:block;height:100%;background:var(--a-cooling,#2a7ca8)}
+.cvis .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--ink2);padding:2px 0 4px}
+.cvis .legend i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}
+@keyframes flashO{from{outline-color:var(--mod,#2a7ca8)}to{outline-color:transparent}}
+.flash{outline:2px solid var(--mod,#2a7ca8);outline-offset:-2px;animation:flashO 1.6s ease-out forwards}
+/* results and visualisers go pale at once on an edit, until the recalculation lands */
+.page.stalep #body .xyt .cbd,.page.stalep #cvis .cvb{opacity:.5;transition:opacity .12s}

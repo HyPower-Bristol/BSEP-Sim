@@ -1,0 +1,315 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Ideal rocket performance for LOx/IPA with NASA CEA (CEA2 Fortran via RocketCEA 1.2.3).
+
+CEA: Gordon and McBride, NASA RP-1311 (1994, 1996): Gibbs minimisation, ideal-gas mixture, infinite-area
+chamber, shifting (frozen=False) or frozen-at-chamber expansion. Product thermo data: CEA thermo.inp.
+
+Reactant cards are built here, never taken from RocketCEA's built-in list (its "Isopropanol" card uses
+the gas-phase enthalpy of formation for a liquid: open-conflicts T-3).
+
+IPA (liquid): assigned enthalpy = dfH(liquid, 298.15 K) + [h(T, p) - h(298.15 K, 0.101325 MPa)], with the
+sensible term from the Scalabrin-Stringari EOS (bsep_sim.props.ipa). Three calorimetric dfH primaries
+disagree beyond their stated uncertainties (open-conflicts T-1); none is selected, the caller names one,
+and performance_spread() runs all three.
+
+LOx: assigned enthalpy = CEA O2(L) value at 90.17 K (-12979 J/mol, thermo.inp, McBride 1996) +
+[h(T, p) - h(saturated liquid, 90.17 K)], sensible term from Schmidt-Wagner (bsep_sim.props.oxygen).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+from dataclasses import dataclass
+
+with contextlib.redirect_stdout(io.StringIO()):          # rocketcea prints USER_HOME_DIR at import
+    from rocketcea import cea_obj as _rc
+    from rocketcea.cea_obj import CEA_Obj, add_new_fuel, add_new_oxidizer
+
+from bsep_sim.props import ipa, oxygen
+
+CAL = 4.184                     # J per thermochemical calorie (CEA convention)
+PSIA_PER_PA = 1.0 / 6894.757293168
+FT = 0.3048
+G0 = 9.80665
+
+# Liquid IPA standard enthalpy of formation at 298.15 K, J/mol (open-conflicts T-1; primaries in
+# data/external/library/). Values as published, kcal converted at 4.184 J/cal.
+IPA_DFH_LIQ = {
+    "chao_rossini_1965": -317.02e3,      # -75.77 +- 0.07 kcal/mol (2 sd), Table VI p378
+    "snelson_skinner_1961": -318.15e3,   # -76.04 +- 0.17 kcal/mol, p2127
+    "parks_1950": -318.74e3,             # -76.18 kcal/mol, p153 (combustion values bounded at 0.05 %)
+}
+IPA_M = 60.09502e-3              # kg/mol, CEA thermo.inp C3H8O,2propanol
+O2L_H_CEA = -12979.0             # J/mol at 90.17 K, CEA thermo.inp O2(L) (McBride 1996 pp85,93)
+O2L_T_CEA = 90.17
+# Validation propellants (other teams' engines). Reference enthalpies from the CEA thermo.inp shipped with RocketCEA:
+#   C2H5OH(L) dfH(298.15) = -277.510 kJ/mol ("Ethanol. TRC(12/87) p5000"), M 46.06844 g/mol
+#   N2O(g)    dfH(298.15) = +81.600 kJ/mol ("Gurvich,1989 pt1 p337"), M 44.0128 g/mol
+# Off-reference states add the real-fluid enthalpy change from CoolProp (Ethanol: Schroeder et al. 2014 EOS;
+# NitrousOxide: Lemmon & Span 2006 EOS); liquid N2O = gas dfH + h(T,p) - h_ideal-gas(298.15 K).
+ETOH_DFH_LIQ = -277.510e3
+ETOH_M = 46.06844e-3
+N2O_DFH_GAS = 81.600e3
+N2O_M = 44.0128e-3
+# Further fuels (docs/models/propellants.md). Gas dfH from the same thermo.inp; liquid enthalpy by the same EOS rule as N2O.
+#   CH4(g) dfH(298.15) = -74.600 kJ/mol (Gurvich 1991); liquid card = that + [h_L(T,p) - h_idealgas(298.15)], CoolProp
+#   Methane (Setzmann & Wagner 1991). RP-1: the NASA RP-1 card C1H1.9423, h = -5430 cal/mol at 298.15 K (RocketCEA
+#   input_cards, CEA convention); off 298.15 K the sensible term is taken from n-dodecane (surrogate, UNVALIDATED).
+#   H2O(L) dfH(298.15) = -285.830 kJ/mol (thermo.inp, Cox 1989); sensible term from CoolProp Water (IAPWS-95).
+CH4_DFH_GAS = -74.600e3
+CH4_M = 16.04246e-3
+RP1_H_298 = -5430.0 * CAL
+RP1_M = 13.96742e-3
+H2O_DFH_LIQ = -285.830e3
+H2O_M = 18.01528e-3
+FUELS = ("IPA", "ETHANOL", "METHANE", "RP1")
+OXIDIZERS = ("LOX", "N2O")
+
+
+def parse_fuel(spec):
+    """'ETHANOL' -> ('ETHANOL', 0.0); 'ETHANOL:w=0.1' -> ('ETHANOL', 0.1) (water mass fraction of the fuel stream)."""
+    base, _, tail = spec.partition(":w=")
+    if base not in FUELS:
+        raise ValueError(f"fuel must be one of {FUELS}")
+    w = float(tail) if tail else 0.0
+    if not 0.0 <= w < 1.0:
+        raise ValueError("water mass fraction must be in [0, 1)")
+    if w and base not in ("IPA", "ETHANOL"):
+        raise ValueError("water blends are defined for IPA and ETHANOL only")
+    return base, w
+
+
+def fuel_spec(fuel, water=0.0):
+    return fuel if not water else f"{fuel}:w={water:.6g}"
+
+
+def water_card_enthalpy(T=298.15, p=0.101325e6):
+    """Assigned molar enthalpy [J/mol] of liquid water at T [K], p [Pa]."""
+    import CoolProp.CoolProp as CP
+    st = CP.AbstractState("HEOS", "Water")
+    st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
+    h0 = st.hmass()
+    st.update(CP.PT_INPUTS, p, T)
+    return H2O_DFH_LIQ + (st.hmass() - h0) * H2O_M
+
+
+def methane_card_enthalpy(T, p):
+    """Assigned molar enthalpy [J/mol] of liquid methane at T [K], p [Pa] (liquid or supercritical)."""
+    import CoolProp.CoolProp as CP
+    st = CP.AbstractState("HEOS", "Methane")
+    st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
+    h_ig = st.keyed_output(CP.iHmass_idealgas)
+    st.update(CP.PT_INPUTS, p, T)
+    if T < st.T_critical() and st.phase() == CP.iphase_gas:
+        raise ValueError(f"methane at {T} K, {p} Pa is gas, not liquid")
+    return CH4_DFH_GAS + (st.hmass() - h_ig) * CH4_M
+
+
+def rp1_card_enthalpy(T=298.15):
+    """Assigned molar enthalpy [J/mol] of RP-1 at T [K]; sensible term from n-dodecane (surrogate, UNVALIDATED)."""
+    if T == 298.15:
+        return RP1_H_298
+    import CoolProp.CoolProp as CP
+    st = CP.AbstractState("HEOS", "n-Dodecane")
+    st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
+    h0 = st.hmass()
+    st.update(CP.PT_INPUTS, 5e6, T)
+    return RP1_H_298 + (st.hmass() - h0) * RP1_M
+
+
+def ethanol_card_enthalpy(T=298.15, p=0.101325e6):
+    """Assigned molar enthalpy [J/mol] of liquid ethanol at T [K], p [Pa]."""
+    import CoolProp.CoolProp as CP
+    st = CP.AbstractState("HEOS", "Ethanol")
+    st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
+    h0 = st.hmass()
+    st.update(CP.PT_INPUTS, p, T)
+    if st.phase() not in (CP.iphase_liquid, CP.iphase_supercritical_liquid, CP.iphase_supercritical):
+        raise ValueError(f"ethanol at {T} K, {p} Pa is not liquid")
+    return ETOH_DFH_LIQ + (st.hmass() - h0) * ETOH_M
+
+
+def n2o_card_enthalpy(T, p):
+    """Assigned molar enthalpy [J/mol] of N2O at T [K], p [Pa] (liquid or supercritical injection state)."""
+    import CoolProp.CoolProp as CP
+    st = CP.AbstractState("HEOS", "NitrousOxide")
+    st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
+    h_ig = st.keyed_output(CP.iHmass_idealgas)
+    ps = CP.PropsSI("P", "T", T, "Q", 0, "NitrousOxide") if T < st.T_critical() else None
+    if ps is not None and (p is None or p <= ps * (1 + 1e-5)):
+        st.update(CP.QT_INPUTS, 0.0, T)          # below p_sat: the liquid is the tank's saturated liquid; line flashing
+    else:                                        # is isenthalpic, so the enthalpy is that of saturated liquid at T
+        st.update(CP.PT_INPUTS, p, T)
+    return N2O_DFH_GAS + (st.hmass() - h_ig) * N2O_M
+
+
+def ipa_card_enthalpy(dfh_source, T=298.15, p=0.101325e6):
+    """Assigned molar enthalpy [J/mol] of liquid IPA at T [K], p [Pa]."""
+    dfh = IPA_DFH_LIQ[dfh_source]
+    if T == 298.15 and p == 0.101325e6:
+        return dfh
+    h = ipa.state_Tp(T, p, phase="liquid").h
+    h0 = ipa.state_Tp(298.15, 0.101325e6, phase="liquid").h
+    return dfh + (h - h0) * ipa.M
+
+
+def lox_card_enthalpy(T=None, p=None):
+    """Assigned molar enthalpy [J/mol] of liquid oxygen at T [K], p [Pa]; None, None gives CEA's 90.17 K value."""
+    if T is None:
+        return O2L_H_CEA
+    _, rl, _ = oxygen.saturation_T(O2L_T_CEA)
+    import CoolProp.CoolProp as CP
+    st = CP.AbstractState("HEOS", "Oxygen")
+    st.update(CP.DmassT_INPUTS, rl, O2L_T_CEA)
+    h_ref = st.hmass()
+    h = oxygen.state_Tp(T, p).h
+    return O2L_H_CEA + (h - h_ref) * oxygen.M
+
+
+_DATA_DIRS = {}
+
+
+def _data_dir():
+    """rocketcea runs the Fortran CEA through files (f.inp, f.out) in one data directory, ~/RocketCEA by default, so
+    processes running CEA at once overwrite each other's files ('Fortran runtime error: End of file'). Each process
+    gets its own copy under the temp directory; directories of processes that no longer exist are removed."""
+    import os
+    import shutil
+    import tempfile
+    pid = os.getpid()
+    if pid in _DATA_DIRS:
+        return _DATA_DIRS[pid]
+    base = tempfile.gettempdir()
+    d = os.path.join(base, f"bsep_rocketcea_{pid}")
+    if " " in d:                                        # the Fortran path prefix cannot hold spaces: shared default
+        _DATA_DIRS[pid] = _rc.ROCKETCEA_DATA_DIR
+        return _DATA_DIRS[pid]
+    for name in os.listdir(base):
+        if name.startswith("bsep_rocketcea_") and name != os.path.basename(d):
+            try:
+                os.kill(int(name.rsplit("_", 1)[1]), 0)
+            except ProcessLookupError:
+                shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+            except (ValueError, PermissionError, OSError):
+                pass
+    os.makedirs(d, exist_ok=True)
+    _DATA_DIRS[pid] = d
+    return d
+
+
+def _card_name(prefix, h, T):
+    return f"{prefix}_{hashlib.sha1(f'{h:.6f}_{T:.4f}'.encode()).hexdigest()[:10]}"
+
+
+def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
+    tf = 298.15 if fuel_T is None else fuel_T
+    fuel, w = parse_fuel(fuel)
+    wt = f"{100 * (1 - w):.6f}" if w else "100."
+    # species names deliberately absent from thermo.inp so CEA uses the card formula and enthalpy
+    if fuel == "IPA":
+        hf = ipa_card_enthalpy(dfh_source, fuel_T, fuel_p)
+        line = f"fuel IPA-liq-bsep C 3 H 8 O 1 wt%={wt} h,cal={hf / CAL:.4f} t(k)={tf:.3f}"
+        tag = "IPAL"
+    elif fuel == "ETHANOL":
+        hf = ethanol_card_enthalpy(tf, fuel_p)
+        line = f"fuel EtOH-liq-bsep C 2 H 6 O 1 wt%={wt} h,cal={hf / CAL:.4f} t(k)={tf:.3f}"
+        tag = "ETOHL"
+    elif fuel == "METHANE":
+        hf = methane_card_enthalpy(tf, fuel_p)
+        line, tag = f"fuel CH4-liq-bsep C 1 H 4 wt%=100. h,cal={hf / CAL:.4f} t(k)={tf:.3f}", "CH4L"
+    else:
+        hf = rp1_card_enthalpy(tf)
+        line, tag = f"fuel RP1-bsep C 1 H 1.9423 wt%=100. h,cal={hf / CAL:.4f} t(k)={tf:.3f}", "RP1B"
+    if w:
+        hw = water_card_enthalpy(tf, fuel_p)
+        line += f"\nfuel H2O-liq-bsep H 2 O 1 wt%={100 * w:.6f} h,cal={hw / CAL:.4f} t(k)={tf:.3f}"
+    fname = _card_name(tag + (f"W{w:.4f}" if w else ""), hf, tf)
+    add_new_fuel(fname, line)
+    if ox == "LOX":
+        ho = lox_card_enthalpy(ox_T, ox_p)
+        to = O2L_T_CEA if ox_T is None else ox_T
+        oname = _card_name("LOXB", ho, to)
+        add_new_oxidizer(oname, f"oxid LOX-bsep O 2 wt%=100. h,cal={ho / CAL:.4f} t(k)={to:.3f}")
+    elif ox == "N2O":
+        if ox_T is None:
+            raise ValueError("N2O needs its injection temperature ox_T")
+        ho, to = n2o_card_enthalpy(ox_T, ox_p), ox_T
+        oname = _card_name("N2OB", ho, to)
+        add_new_oxidizer(oname, f"oxid N2O-bsep N 2 O 1 wt%=100. h,cal={ho / CAL:.4f} t(k)={to:.3f}")
+    else:
+        raise ValueError(f"oxidiser must be one of {OXIDIZERS}")
+    _rc.ROCKETCEA_DATA_DIR = _data_dir()
+    return CEA_Obj(oxName=oname, fuelName=fname), hf, ho
+
+
+@dataclass
+class Performance:
+    pc_pa: float
+    of: float
+    eps: float
+    frozen: bool
+    cstar: float          # m/s
+    isp_vac: float        # s
+    cf_vac: float
+    isp_amb: float | None  # s, at p_amb if given (CEA ambient estimate; separation mode reported)
+    cf_amb: float | None
+    amb_mode: str | None
+    tc: float             # K
+    mw_chamber: float     # g/mol
+    gamma_chamber: float
+    h_fuel_J_mol: float
+    h_ox_J_mol: float
+    dfh_source: str
+
+
+def performance(pc_pa, of, eps, dfh_source, frozen=False, p_amb_pa=None,
+                fuel_T=298.15, fuel_p=0.101325e6, ox_T=None, ox_p=None, fuel="IPA", ox="LOX"):
+    """Ideal performance at chamber pressure pc_pa, mixture ratio of, area ratio eps.
+
+    fuel_T/fuel_p: IPA injection state (liquid); ox_T/ox_p: LOx injection state (None: CEA's 90.17 K).
+    """
+    if dfh_source not in IPA_DFH_LIQ:
+        raise ValueError(f"dfh_source must be one of {sorted(IPA_DFH_LIQ)}")
+    c, hf, ho = _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel, ox)
+    pc = pc_pa * PSIA_PER_PA
+    fz = 1 if frozen else 0
+    isp_vac, cstar_fts, tc_R = c.get_IvacCstrTc(Pc=pc, MR=of, eps=eps, frozen=fz)
+    mw, gam = c.get_Chamber_MolWt_gamma(Pc=pc, MR=of, eps=eps)
+    cstar = cstar_fts * FT
+    if not (cstar > 0 and isp_vac > 0 and tc_R > 0):
+        raise ValueError(f"CEA returned no solution for {ox}/{fuel} at Pc {pc_pa / 1e5:g} bar, O/F {of:g}, eps {eps:g} "
+                         f"(c* {cstar:.4g} m/s, Isp_vac {isp_vac:.4g} s, Tc {tc_R * 5.0 / 9.0:.4g} K): the mixture ratio is outside "
+                         "the burnable range or the pressure ratio is out of range")
+    cf_vac = isp_vac * G0 / cstar
+    isp_amb = cf_amb = mode = None
+    if p_amb_pa is not None:
+        isp_amb, mode = c.estimate_Ambient_Isp(Pc=pc, MR=of, eps=eps, Pamb=p_amb_pa * PSIA_PER_PA, frozen=fz)
+        cf_amb = isp_amb * G0 / cstar
+    return Performance(pc_pa, of, eps, frozen, cstar, isp_vac, cf_vac, isp_amb, cf_amb, mode,
+                       tc_R * 5.0 / 9.0, mw, gam, hf, ho, dfh_source)
+
+
+def performance_spread(pc_pa, of, eps, **kw):
+    """performance() for each liquid-IPA dfH primary (open-conflicts T-1)."""
+    return {src: performance(pc_pa, of, eps, src, **kw) for src in IPA_DFH_LIQ}
+
+
+@dataclass
+class ChamberTransport:
+    cp: float      # J/(kg K)
+    mu: float      # Pa s
+    k: float       # W/(m K)
+    pr: float
+    frozen: bool
+
+
+def chamber_transport(pc_pa, of, eps, dfh_source, frozen=True, fuel_T=298.15, fuel_p=0.101325e6,
+                      ox_T=None, ox_p=None, fuel="IPA", ox="LOX"):
+    """CEA chamber mixture transport (RocketCEA get_Chamber_Transport). Units converted from RocketCEA's
+    BTU/(lbm R), millipoise and mcal/(cm s K)."""
+    c, _, _ = _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel, ox)
+    cp, mu, k, pr = c.get_Chamber_Transport(Pc=pc_pa * PSIA_PER_PA, MR=of, eps=eps, frozen=1 if frozen else 0)
+    return ChamberTransport(cp * 4186.8, mu * 1e-4, k * 0.4184, pr, frozen)

@@ -1,0 +1,620 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The calculation tiers. Pure functions of the inputs: no results are stored between requests except a small
+in-process cache of the cooling march keyed by every input that can change it (so an unchanged march is reused, never
+looked up by name).
+
+tier 1  performance, geometry, channel sections, printability, feed budget without the jacket   (tens of ms)
+tier 2  cooling march at the chosen stations, wall temperatures, pressure drop, limits, hand checks (about a second)
+"""
+from __future__ import annotations
+
+import copy
+import functools
+import hashlib
+import json
+import math
+import time
+import warnings
+from collections import OrderedDict
+
+import numpy as np
+
+from bsep_sim.engine import analysis as an
+from bsep_sim.engine.config import EngineConfig
+from bsep_sim.server import inputs, quantities
+from bsep_sim.server.jsonio import clean
+
+warnings.filterwarnings("ignore")
+
+T_STRENGTH_END = 1255.0     # K, end of the held IN718 tensile data (docs/e5/printable-channels.md)
+T_MELT = 1533.0             # K, IN718 start of melting
+BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement")}
+DEFAULT_LIMITS = {
+    # E5's project limits: the profile `e5_project`, carried only by designs that name it (limits_profile). Other designs have no limit set.
+    # name: dict(max|min, unit, source). Editable per request through options.limits; not model outputs.
+    "T_wg_max": dict(max=T_STRENGTH_END, unit="K", label="Peak hot-wall temperature", source="end of the held IN718 tensile data, docs/e5/printable-channels.md"),
+    "T_wg_melt": dict(max=T_MELT, unit="K", label="Peak hot-wall temperature (melt)", source="IN718 start of melting", metric="T_wg_max"),
+    "fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement"),
+    "liner_min": dict(min=0.8e-3, unit="m", label="Liner thickness", source="E5 manufacturing limit"),
+    "channel_min": dict(min=1.5e-3, unit="m", label="Smallest channel dimension", source="E5 manufacturing limit, 1.5 mm channels"),
+    "roof_min": dict(min=35.0, unit="deg", label="Channel roof angle from horizontal, as printed", source="E5 print limit: under 35 deg is a pure overhang"),
+    "rib_min": dict(min=0.8e-3, unit="m", label="Rib between channels (normal)", source="E5 print limit: ribs are acceptable if they survive; 0.8 mm printable floor plus the rib stress check"),
+    "l_star": dict(min=1.2, unit="m", label="Characteristic length", source="E5 requirement L* >= 1.2 m"),
+    "print_height": dict(max=0.280, unit="m", label="Printed height", source="E5 print limit: 280 mm print height is a design limit; gas path + 10 mm base + 8 mm flange + 0.3 mm stock (tools/e5_height_280.py)"),
+}
+PRINT_ALLOW_M = (10.0 + 8.0 + 0.3) * 1e-3     # sacrificial depowdering base + injector flange + machining stock on the flange face (tools/e5_height_280.py, cad/e5_picogk)
+_CACHE: "OrderedDict[str, object]" = OrderedDict()
+_CACHE_MAX = 6
+_FEED_ONLY = ("p_fuel_delivery", "p_ox_delivery", "mdot_fuel_max", "mdot_ox_max", "dp_lines_fuel", "dp_lines_ox")
+
+
+# --- helpers --------------------------------------------------------------------------------------------------------
+def _ms(t0):
+    return round((time.perf_counter() - t0) * 1e3, 1)
+
+
+def _f(x):
+    return None if x is None else float(x)
+
+
+def lenient(d):
+    """A validated config even when chamber.thrust / chamber.r_t is not yet settled (quantity states decide it)."""
+    probe = inputs.normalise(d)
+    ch = probe.setdefault("chamber", {})
+    if ch.get("thrust") is None and ch.get("r_t") is None:
+        ch["thrust"] = 1.0
+    elif ch.get("thrust") is not None and ch.get("r_t") is not None:
+        ch["r_t"] = None
+    cfg, errs = inputs.validate(probe)
+    if cfg is None:
+        raise inputs.InputError(errs)
+    return cfg
+
+
+def split_states(states):
+    """{key: spec} -> (core quantity states, other-path states, report). Every input may carry a state; the core set is solved
+    by quantities.py (to be switched to optimise/problem.py), other paths accept `fixed` (the config value) and `limit` on a
+    metric name; range / solve / target on other paths are reported as not wired yet and the value is held."""
+    core, other, report = {}, {}, []
+    for k, v in (states or {}).items():
+        spec = v if isinstance(v, dict) else dict(state="fixed", value=v)
+        if k in quantities.CORE:
+            core[k] = spec
+        else:
+            other[k] = spec
+            s = spec.get("state", "fixed")
+            report.append(dict(key=k, state=s, applied=s == "fixed",
+                               message=None if s == "fixed" else f"state {s} on {k} is not wired yet in the live server; the value is held fixed"))
+    return core, other, report
+
+
+def resolve_states(d, quant):
+    """Apply quantity states to the config dict. -> (config dict, info | None). Raises quantities.StateError."""
+    core, other, report = split_states(quant)
+    if not core:
+        return d, (dict(values={}, states={}, patch={}, unknown=[], equations=[], solved={}, limits=[], other=report) if report else None)
+    d = inputs.normalise(d)
+    cfg = lenient(d)
+    quant = core
+    info = quantities.solve(cfg, quant)
+    d = copy.deepcopy(d)
+    eps0 = (d.get("chamber") or {}).get("eps")
+    for p, v in info["patch"].items():
+        inputs.set_path(d, p, v)
+    ch = d.get("chamber") or {}
+    if ch.get("lambda_div") is not None and eps0 and abs(ch.get("eps", eps0) / eps0 - 1) > 1e-6:
+        ch["lambda_div"] = None         # the stored shape loss belongs to the bell it was worked out for
+    info["other"] = report
+    return d, info
+
+
+def evaluate_limits(values, limits):
+    """values: name -> number; limits: name -> dict(min,max,...) (merged over DEFAULT_LIMITS by the caller)."""
+    out = []
+    for name, lim in limits.items():
+        key = lim.get("metric", name)
+        v = values.get(key)
+        if v is None:
+            continue
+        lo, hi = lim.get("min"), lim.get("max")
+        tol = 1e-9      # float round-off only: a value that equals its limit to 9 digits is at the limit (L* 1.1999999999999997 against 1.2)
+        ok = (lo is None or v >= lo - tol * max(1.0, abs(lo))) and (hi is None or v <= hi + tol * max(1.0, abs(hi)))
+        out.append(dict(name=name, label=lim.get("label", name), value=float(v), min=lo, max=hi, unit=lim.get("unit", ""),
+                        ok=bool(ok), source=lim.get("source", "request")))
+    return out
+
+
+PROFILES = {"e5_project": DEFAULT_LIMITS}
+# melting is material physics, not a project limit: start of melting (solidus) of the liner where the repository holds it
+SOLIDUS = {"IN718": (1533.0, "IN718 start of melting (solidus 1533 to 1570 K, docs/e5/three-fires.md)"),
+           "IN718_wrought_Haynes": (1533.0, "IN718 start of melting (solidus 1533 to 1570 K, docs/e5/three-fires.md)")}
+
+
+# end of the held strength (tensile) data of a liner: a hot-wall limit a new design can start from (an E5 project value, kept with its source)
+STRENGTH_END = {"IN718": (T_STRENGTH_END, "end of the held IN718 tensile data (docs/e5/printable-channels.md)")}
+
+
+def _registry(liner):
+    from bsep_sim.materials import registry
+    try:
+        return registry.get(liner)
+    except ValueError:
+        return None
+
+
+def strength_end(liner):
+    """(K, source) hot-wall limit of a liner material with its basis, or None when none is held (IN718: end of the held tensile data;
+    any other condition: the sourced T_wg_limit of its registry entry)."""
+    if str(liner).startswith("IN718"):
+        return STRENGTH_END.get(liner)          # the IN718 entries keep their held tensile-data limit (the Haynes plate has none of its own)
+    m = _registry(liner)
+    return (float(m.T_wg_limit), m.T_wg_limit_basis) if m is not None and m.T_wg_limit is not None else None
+
+
+def melting_data(liner):
+    """(solidus K, source) of a liner material, or None when none is held (registry T_melt with its kind)."""
+    if liner in SOLIDUS:
+        return SOLIDUS[liner]
+    m = _registry(liner)
+    return (float(m.T_melt), f"{m.T_melt_kind} ({liner}, bsep_sim.materials.registry)") if m is not None and m.T_melt is not None else None
+
+
+MELT_GUARD_LABEL = "Hot wall below melting (always checked)"
+
+
+def study_limit_defaults(cfg, lim):
+    """Limits a new optimiser study starts with, each with its source (`lim` = merged_limits of the design). A cooled design gets a
+    hot-wall limit: its own if it has one, else the end of the held strength data of its liner, else the liner's melting point;
+    with a feed block, fuel pressure to spare as well. Nothing here is invented: every value is a held number or the design's own."""
+    if getattr(cfg, "cooling", None) is None:
+        return dict(limits=[], wall_note=None, melting=None)
+    out, note = [], None
+    own = lim.get("T_wg_max") or {}
+    liner = getattr(cfg, "liner", None)
+    se, md = strength_end(liner), melting_data(liner)
+    if own.get("max") is not None:
+        out.append(dict(metric="T_wg_max_K", op="<=", limit=float(own["max"]), kind="wall", label="Peak hot-wall temperature (K)",
+                        source="this design's own limit: " + str(own.get("source") or "set for this design")))
+    elif se:
+        out.append(dict(metric="T_wg_max_K", op="<=", limit=float(se[0]), kind="wall", label="Peak hot-wall temperature (K)", source=se[1]))
+    elif md:
+        out.append(dict(metric="T_wg_max_K", op="<=", limit=float(md[0]), kind="wall", label="Peak hot-wall temperature (K)", source=md[1]))
+    else:
+        note = f"No hot-wall limit and no melting point is held for liner {liner}: the study cannot check the wall."
+    if getattr(cfg, "feed", None) is not None:
+        fm = lim.get("fuel_p_margin") or {}
+        if fm.get("min") is not None:
+            out.append(dict(metric="pressure_margin_bar", op=">=", limit=float(fm["min"]) / 1e5, kind="feed", label="Fuel delivery pressure to spare (bar)",
+                            source=str(fm.get("source") or "feed budget")))
+    return dict(limits=out, wall_note=note, melting=None if not md else dict(limit=float(md[0]), source=md[1]))
+
+
+def study_melt_guard(base, constraints):
+    """The melting-point constraint a study must carry whatever limits the person left in: None when the base has no cooling or its liner has
+    no melting point held, or when a constraint on the peak hot wall at or under the melting point is already there."""
+    base = base or {}
+    md = melting_data(base.get("liner", "IN718"))
+    if not md or not base.get("cooling"):
+        return None
+    for c in constraints or []:
+        if c.get("metric") == "T_wg_max_K" and c.get("op") == "<=" and c.get("limit") is not None and float(c["limit"]) <= md[0]:
+            return None
+    return dict(metric="T_wg_max_K", op="<=", limit=float(md[0]), label=MELT_GUARD_LABEL)
+
+
+def merged_limits(opt, cfg=None):
+    """Limits of this design: the feed margin always, then its named profile, then its own `limits`, then the request's."""
+    lim = copy.deepcopy(BASE_LIMITS)
+    prof = getattr(cfg, "limits_profile", None)
+    if prof:
+        if prof not in PROFILES:
+            raise ValueError(f"unknown limits profile {prof!r}; one of {sorted(PROFILES)}")
+        lim.update(copy.deepcopy(PROFILES[prof]))
+    liner = getattr(cfg, "liner", None)
+    if liner is not None and not str(liner).startswith("IN718"):
+        lim.pop("T_wg_max", None)        # the profile's hot-wall limit is the end of the held IN718 data; another liner has its own (or none held)
+        se = strength_end(liner)
+        if se:
+            lim["T_wg_max"] = dict(max=se[0], unit="K", label="Peak hot-wall temperature", source=se[1])
+    md = melting_data(liner) if cfg is not None else None
+    if md:
+        lim["T_wg_melt"] = dict(max=md[0], unit="K", label="Peak hot-wall temperature (melting)", source=md[1], metric="T_wg_max")
+    for k, v in (getattr(cfg, "limits", None) or {}).items():
+        if isinstance(v, dict):
+            lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
+        elif v is None:
+            lim.pop(k, None)
+    for k, v in (opt or {}).items():
+        if isinstance(v, dict):
+            lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
+        elif v is None:
+            lim.pop(k, None)
+    return lim
+
+
+# --- tier 1 ---------------------------------------------------------------------------------------------------------
+def _roof(ch, con, k, x, r, w, h, t, land):
+    """Roof apex of one section, thinnest metal beside it, and the roof's shallowest angle from horizontal as printed (vertical build)."""
+    g1, g2, f = ch.roof_facets(x)
+    d = ch.apex(x, h)
+    e = 1e-5
+    b = math.atan((float(con.radius(min(x + e, con.x_exit))) - float(con.radius(max(x - e, con.x_injector)))) / (min(x + e, con.x_exit) - max(x - e, con.x_injector)))
+    un = (math.sin(ch.helix(x)) if ch.helix else 0.0) * math.cos(b)
+    ur = math.sin(b) * (-1.0 if k.build == "nozzle_up" else 1.0)
+    dot = max(([un * math.cos(g1) - ur * math.sin(g1)] if f > 0 else []) + ([un * math.cos(g2) + ur * math.sin(g2)] if f < 1 else []))
+    return dict(apex=d, apex_y=f * h, rib_tip=(w + land) * (r + t + f * h) / (r + t) - w - 0.5 * d, roof_deg=math.degrees(math.acos(min(1.0, dot))))
+
+
+def _section_arrays(res, k, n):
+    con = res.contour
+    ch = an.build_channels(k, con)
+    x0, x1 = sorted((an._where(k.x_from, con), an._where(k.x_to, con)))
+    xs = np.linspace(x0, x1, n)
+    cols = {c: [] for c in ("r", "width", "height", "wall", "pitch", "rib", "area", "dh", "n_channels", "helix_deg", "apex", "apex_y", "rib_tip", "roof_deg")}
+    problems = []
+    for x in xs:
+        r = float(con.radius(x))
+        try:
+            w, h, t, pitch, land, area, dh = ch.section(float(x), r)
+            c = 1.0 / ch.path_factor(float(x))
+            vals = dict(r=r, width=w, height=h, wall=t, pitch=pitch, rib=land, area=area, dh=dh,
+                        n_channels=ch.n_wall * ch.branches(float(x)),
+                        helix_deg=math.degrees(math.acos(c)) if ch.helix else 0.0, **_roof(ch, con, k, float(x), r, w, h, t, land))
+        except ValueError as e:
+            problems.append(dict(x_mm=float(x) * 1e3, message=str(e)))
+            vals = {c_: float("nan") for c_ in cols}
+            vals["r"] = r
+        for c_ in cols:
+            cols[c_].append(vals[c_])
+    return xs, cols, problems
+
+
+def _printability(k, xs, cols, lim, problems):
+    a = {c: np.asarray(v, float) for c, v in cols.items()}
+    ok = np.isfinite(a["rib"])
+    r = dict(valid_stations=int(ok.sum()), problems=problems[:10])
+    if ok.any():
+        i_rib = int(np.nanargmin(a["rib"]))
+        i_tip, i_rf = int(np.nanargmin(a["rib_tip"])), int(np.nanargmin(a["roof_deg"]))
+        r.update(min_rib_tip=float(a["rib_tip"][i_tip]), min_rib_tip_x_mm=float(xs[i_tip]) * 1e3,
+                 min_roof_deg=float(a["roof_deg"][i_rf]), min_roof_x_mm=float(xs[i_rf]) * 1e3, build=k.build)
+        r.update(min_rib=float(a["rib"][i_rib]), min_rib_x_mm=float(xs[i_rib]) * 1e3,
+                 min_width=float(np.nanmin(a["width"])), min_height=float(np.nanmin(a["height"])),
+                 min_liner=float(np.nanmin(a["wall"])), max_aspect=float(np.nanmax(a["height"] / a["width"])),
+                 min_channel=float(min(np.nanmin(a["width"]), np.nanmin(a["height"]))),
+                 max_channels=int(np.nanmax(a["n_channels"])), min_channels=int(np.nanmin(a["n_channels"])),
+                 gable_deg=k.roof_gable_deg, fillet=k.corner_fillet, ra=k.ra,
+                 max_helix_deg=float(np.nanmax(a["helix_deg"])))
+    checks = []
+    for name, key in (("rib_min", "min_rib"), ("liner_min", "min_liner"), ("channel_min", "min_channel"), ("roof_min", "min_roof_deg")):
+        if name in lim and key in r:
+            checks += evaluate_limits({key: r[key]}, {name: dict(lim[name], metric=key)})
+    if "rib_min" in lim and "min_rib_tip" in r:
+        # the metal between the gabled roof tips is thinner than the mid-height rib; same floor
+        tip = evaluate_limits({"min_rib_tip": r["min_rib_tip"]}, {"rib_tip_min": dict(lim["rib_min"], metric="min_rib_tip", label="Rib at the roof tip (normal)")})
+        for c in tip:
+            c["x_mm"] = r.get("min_rib_tip_x_mm")
+        checks += tip
+    r["checks"] = checks
+    r["within_limits"] = bool(not problems and all(c["ok"] for c in checks))
+    return r
+
+
+def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=None):
+    """Everything that needs no coolant march. The cooling, losses and structures blocks are not evaluated here."""
+    t0 = time.perf_counter()
+    lim = merged_limits(limits, cfg)
+    c1 = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None))
+    res = an.analyze(c1)
+    o, ch, s, con = cfg.operating, cfg.chamber, res.summary, res.contour
+    p = res.perf
+    pe = o.pc / _pc_over_pe(res)
+    perf = dict(
+        pc=o.pc, of=o.of, eps=ch.eps, tc=p.tc, mw=p.mw_chamber, gamma=p.gamma_chamber, cstar_ideal=p.cstar, cstar=res.cstar,
+        eta_cstar=o.eta_cstar, isp_vac_ideal=p.isp_vac, cf_vac=p.cf_vac, cf_amb=res.cf_amb, isp_sl=res.isp_sl,
+        isp_sl_div=s.get("isp_sl_div"), lambda_div=s.get("lambda_div"), moc_theta_arc_deg=s.get("moc_theta_arc_deg"), moc_mach_design=s.get("moc_mach_design"), moc_lambda_div=s.get("moc_lambda_div"), thrust=res.thrust, mdot=res.mdot,
+        mdot_fuel=res.mdot_fuel, mdot_ox=res.mdot_ox, pe=pe, pe_over_pamb=pe / o.p_amb,
+        pe_over_psep=s.get("pe_over_psep"), separated=bool(s.get("nozzle_separated")), cd_throat=s.get("cd_inviscid"),
+        losses_pending=cfg.losses is not None)
+    A_t = math.pi * con.r_t ** 2
+    seg = [dict(name=n, x0_mm=a * 1e3, x1_mm=b * 1e3) for n, a, b in con.segments]
+    geom = dict(r_t=con.r_t, d_t=2 * con.r_t, A_t=A_t, A_e=A_t * ch.eps, d_e=2 * float(con.r[-1]), r_c=float(con.r[0]),
+                d_c=2 * float(con.r[0]), A_c=math.pi * float(con.r[0]) ** 2, length=con.x_exit - con.x_injector,
+                x_injector=con.x_injector, x_exit=con.x_exit, l_star=con.l_star(), v_chamber=con.chamber_volume(),
+                contour_x_mm=con.x * 1e3, contour_r_mm=con.r * 1e3, segments=seg)
+    circuits, printable, flags = [], True, []
+    for i, k in enumerate(cfg.cooling or []):
+        n = min(int(k.n_stations), geometry_points)
+        xs, cols, problems = _section_arrays(res, k, n)
+        pr = _printability(k, xs, cols, lim, problems)
+        if i == 0 and "print_height" in lim:
+            ph = float(con.x_exit - con.x_injector) + PRINT_ALLOW_M
+            pr["print_height_mm"] = ph * 1e3
+            pr["checks"] += evaluate_limits({"print_height": ph}, {"print_height": lim["print_height"]})
+            pr["within_limits"] = bool(pr["within_limits"] and all(c["ok"] for c in pr["checks"]))
+        printable &= pr["within_limits"]
+        for pb in problems[:3]:
+            flags.append(f"circuit {i}: {pb['message']} (x = {pb['x_mm']:.1f} mm)")
+        circuits.append(dict(index=i, coolant=k.coolant, layout=k.layout, n_channels=k.n_channels, n_stations=k.n_stations,
+                             sections=dict(x_mm=xs * 1e3, r_mm=np.asarray(cols["r"]) * 1e3, width_mm=np.asarray(cols["width"]) * 1e3,
+                                           height_mm=np.asarray(cols["height"]) * 1e3, wall_mm=np.asarray(cols["wall"]) * 1e3,
+                                           rib_mm=np.asarray(cols["rib"]) * 1e3, pitch_mm=np.asarray(cols["pitch"]) * 1e3,
+                                           area_mm2=np.asarray(cols["area"]) * 1e6, n_channels=cols["n_channels"],
+                                           helix_deg=cols["helix_deg"], apex_mm=np.asarray(cols["apex"]) * 1e3, apex_y_mm=np.asarray(cols["apex_y"]) * 1e3,
+                                           rib_tip_mm=np.asarray(cols["rib_tip"]) * 1e3, roof_deg=cols["roof_deg"], points=n),
+                             printability=pr))
+    feed = _feed_no_jacket(cfg, res)
+    values = dict(l_star=geom["l_star"])
+    prop = {k: s[k] for k in ("n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin") if k in s}
+    out = dict(tier=1, perf=perf, propellant=prop, geometry=geom, circuits=circuits, feed=feed, within_limits=bool(printable),
+               flags=flags + [f for f in res.flags if not f.startswith(("T0 =",))],
+               limits=evaluate_limits(values, {k: v for k, v in lim.items() if k == "l_star"}), limit_defs=lim,
+               study_limits=study_limit_defaults(cfg, lim), timing_ms=_ms(t0))
+    if ch.divergent == "tic" and not ch.contour_xr and s.get("moc_mach_design"):
+        try:
+            out["moc_net"] = _moc_net(cfg, s["moc_mach_design"], con)
+        except ValueError as e:
+            out["flags"].append(f"characteristic net not drawn: {e}")
+    if info is not None:
+        out["quantities"] = dict(values=info["values"], states=info["states"], solved=info["solved"], limits=info["limits"],
+                                 unknown=info["unknown"], equations=info["equations"], other=info.get("other", []))
+    return out
+
+
+def _moc_net(cfg, M_D, con):
+    """Characteristic net behind the bell contour, in mm from the throat plane: C- lines of the throat-arc expansion and of the
+    turning region, the A-E line, and the points T (end of the throat arc) and A (axis, design Mach). Lines are cut where they
+    meet the wall or the exit plane. Lines are lists of [x, r]."""
+    from bsep_sim.engine.analysis import moc_gamma
+    from bsep_sim.geometry import moc
+    kern, turn, mk = moc.net(round(moc_gamma(cfg), 5), cfg.chamber.r2_over_rt, round(float(M_D), 6))
+    sc, xe = con.r_t * 1e3, float(con.x_exit) * 1e3
+    wx, wr = np.asarray(con.x) * 1e3, np.asarray(con.r) * 1e3
+
+    def gap(x, r):
+        return r - float(np.interp(x, wx, wr)) if 0.0 <= x <= xe else 1.0
+
+    def edge(a, b):
+        lo, hi = 0.0, 1.0        # a is inside, b is outside: bisect the crossing
+        for _ in range(30):
+            mid = 0.5 * (lo + hi)
+            if gap(a[0] + mid * (b[0] - a[0]), a[1] + mid * (b[1] - a[1])) <= 1e-9:
+                lo = mid
+            else:
+                hi = mid
+        return [round(a[0] + lo * (b[0] - a[0]), 3), round(a[1] + lo * (b[1] - a[1]), 3)]
+
+    def clip(lines):
+        out = []
+        for ln in lines:
+            pts = [(float(x) * sc, float(r) * sc) for x, r in ln]
+            run = []
+            for k, (x, r) in enumerate(pts):
+                if gap(x, r) <= 1e-3:
+                    if not run and k and gap(*pts[k - 1]) > 1e-3:
+                        run.append(edge((x, r), pts[k - 1]))       # entering from outside: start on the wall
+                    run.append([round(x, 3), round(r, 3)])
+                else:
+                    if run and len(run) >= 1:
+                        run.append(edge(pts[k - 1], (x, r)))       # leaving: end on the wall
+                    if len(run) >= 2:
+                        out.append(run)
+                    run = []
+            if len(run) >= 2:
+                out.append(run)
+        return out
+
+    ae = clip([np.column_stack([np.linspace(mk["ae"][0, 0], mk["ae"][1, 0], 60), np.linspace(mk["ae"][0, 1], mk["ae"][1, 1], 60)])])
+    pt = lambda p: [round(float(p[0]) * sc, 3), round(float(p[1]) * sc, 3)]
+    return dict(arc=clip(kern), turning=clip(turn), ae=ae[0] if ae else [], T=pt(mk["T"]), A=pt(mk["A"]),
+                mach_design=float(M_D), mu_deg=math.degrees(mk["mu"]),
+                basis="axisymmetric method of characteristics, one gamma, Zucrow and Hoffman 1977 ch. 16; start line at M 1.01")
+
+
+def _pc_over_pe(res):
+    from bsep_sim.nozzle import performance
+    o = res.config.operating
+    return performance.cea_pc_over_pe(o.pc, o.of, res.config.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
+
+
+def _feed_no_jacket(cfg, res):
+    f, o = cfg.feed, cfg.operating
+    if f is None:
+        return None
+    rows = {}
+    for prop, deliv, dpi, lines, orf, mmax, mdot in (
+            ("fuel", f.p_fuel_delivery, f.dp_inj_over_pc_fuel, f.dp_lines_fuel, f.dp_orifice_fuel, f.mdot_fuel_max, res.mdot_fuel),
+            ("ox", f.p_ox_delivery, f.dp_inj_over_pc_ox, f.dp_lines_ox, f.dp_orifice_ox, f.mdot_ox_max, res.mdot_ox)):
+        need = o.pc * (1 + dpi) + orf + lines
+        rows[prop] = dict(delivery=deliv, injector_requirement=need, injector_dp=o.pc * dpi, lines=lines, orifice=orf,
+                          available_for_jacket=deliv - need, mdot=mdot, mdot_max=mmax,
+                          mdot_ok=None if mmax is None else bool(mdot <= mmax))
+    rows["note"] = ("pressure available for the jacket and manifold drop = delivery - (Pc (1 + dP/Pc) + orifice + lines); "
+                    "the jacket drop itself comes with the cooling march (tier 2)")
+    return rows
+
+
+# --- tier 2 ---------------------------------------------------------------------------------------------------------
+def _march_key(cfg2):
+    d = json.loads(cfg2.model_dump_json())
+    for k in ("name", "structures", "transient", "injector", "losses"):
+        d.pop(k, None)
+    if d.get("feed"):
+        for k in _FEED_ONLY:
+            d["feed"].pop(k, None)
+    return hashlib.sha1(json.dumps(d, sort_keys=True).encode()).hexdigest()
+
+
+def analyse_cooled(cfg, table=True):
+    """analyze() with the cooling march, no losses or structures. The IPA property table is used when allowed; if a
+    state leaves the table, the direct model is used and the result says so. Returns (res, table_used, note)."""
+    cfg2 = cfg.model_copy(update=dict(losses=None, structures=None, transient=None))
+    key = _march_key(cfg2) + ("t" if table else "d")
+    hit = _CACHE.get(key)
+    if hit is not None:
+        _CACHE.move_to_end(key)
+        res = copy.copy(hit[0])
+        res.summary, res.flags, res.config = dict(hit[0].summary), list(hit[0].flags), cfg2
+        if cfg2.feed is not None:
+            res.flags = [f for f in res.flags if not f.startswith("FEED")]
+            an._budget(res)
+        return res, hit[1], "march reused"
+    used, note = table, ""
+    try:
+        res = an.analyze(cfg2, ipa_table=table)
+    except ValueError as e:
+        if table and ("IPA table" in str(e) or "property table" in str(e)):
+            res = an.analyze(cfg2, ipa_table=False)
+            used, note = False, f"direct IPA model used, the state left the property table ({e})"
+        else:
+            raise
+    _CACHE[key] = (res, used)
+    while len(_CACHE) > _CACHE_MAX:
+        _CACHE.popitem(last=False)
+    return res, used, note
+
+
+def clear_cache():
+    _CACHE.clear()
+
+
+def _circuit_payload(res, i, c):
+    legs = []
+    ch = c["channels"]
+    for j, leg in enumerate(c["legs"]):
+        a = leg.arrays()
+        x = a["x"]
+        sec = []
+        for xi in x:
+            try:
+                w, h, t, pitch, land, area, dh = ch.section(float(xi), float(res.contour.radius(xi)))
+                sec.append((w, h, land))
+            except ValueError:
+                sec.append((float("nan"),) * 3)
+        sec = np.asarray(sec)
+        legs.append(dict(leg=j, x_mm=x * 1e3, q_MW_m2=a["q"] * 1e-6, T_wg=a["T_wg"], T_wc=a["T_wc"], T_b=a["T_b"], p_bar=a["p"] * 1e-5,
+                         velocity=a["velocity"], h_c=a["h_c"], eta_fin=a["eta"], width_mm=sec[:, 0] * 1e3, height_mm=sec[:, 1] * 1e3,
+                         rib_mm=sec[:, 2] * 1e3))
+    k = c["cfg"]
+    return dict(index=i, coolant=k.coolant, layout=k.layout, direction=k.direction, n_stations=k.n_stations, mdot=c["mdot"],
+                p_in=c["p_in"], p_out=c["p_out"], dp=c["p_in"] - c["p_out"], T_in=k.T_in, T_out=c["T_out"], Q=c["Q"],
+                x_range_mm=[v * 1e3 for v in c["x_range"]], dp_manifold=c.get("dp_manifold"), legs=legs)
+
+
+def tier2(cfg: EngineConfig, options=None, quant_info=None):
+    """The cooling march and everything computed from it."""
+    opt = options or {}
+    t0 = time.perf_counter()
+    if cfg.cooling is None:
+        raise ValueError("no cooling circuit in the config: tier 2 needs cooling[0]")
+    res, used_table, note = analyse_cooled(cfg, table=opt.get("table", True))
+    t_march = _ms(t0)
+    st = an.stations(res)
+    s = res.summary
+    i = int(np.argmax(st["T_wg"]))
+    j = int(np.argmax(st["T_wc"]))
+    circuits = [_circuit_payload(res, n, c) for n, c in enumerate(res.circuits)]
+    summ = dict(T_wg_max=s["T_wg_max"], T_wg_max_x_mm=float(st["x"][i]) * 1e3, T_wc_max=s["T_wc_max"], T_wc_max_x_mm=float(st["x"][j]) * 1e3,
+                q_max=s["q_max"], q_max_x_mm=float(st["x"][int(np.argmax(st["q"]))]) * 1e3, Q_jacket=s["Q_jacket"], u_max=s["u_max"],
+                T0_gas=s["T0_gas"], gas_side=getattr(res, "gas_side_label", None),
+                coolant_T_out=circuits[0]["T_out"], jacket_dp=circuits[0]["dp"], p_in=circuits[0]["p_in"])
+    for k in ("fuel_p_required", "fuel_p_margin", "ox_p_required", "ox_p_margin", "q_rad_barrel", "q_rad_throat", "structures_ok", "structures_extrapolated_props",
+              "n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin"):
+        if k in s:
+            summ[k] = s[k]
+    if getattr(res, "structures_missing", None):
+        summ["structures_missing"] = list(res.structures_missing)
+    lim = merged_limits(opt.get("limits"), cfg)
+    keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
+    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], fuel_p_margin=summ.get("fuel_p_margin")), keep)
+    out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None), flags=list(res.flags),
+               properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",
+                               table=bool(used_table), note=note),
+               contour=dict(x_mm=res.contour.x * 1e3, r_mm=res.contour.r * 1e3))
+    out["timing_ms"] = dict(march=t_march)
+    if opt.get("hand_checks", True):
+        t1 = time.perf_counter()
+        out["hand_checks"] = hand_checks(res, cfg)
+        out["timing_ms"]["hand_checks"] = _ms(t1)
+    out["timing_ms"]["total"] = _ms(t0)
+    return out
+
+
+def hand_checks(res, cfg=None):
+    """Hand calcs of a cooled result. analyse_cooled drops the structures block (the march does not need it), so the user's config
+    is passed to put it back: without it the Structures group is empty."""
+    from bsep_sim.validation import handcalc as hc
+    if cfg is not None and cfg.structures is not None and res.config.structures is None:
+        res = copy.copy(res)
+        res.config = res.config.model_copy(update=dict(structures=cfg.structures))
+    checks = hc.engine_checks(res)
+    return dict(rows=clean(hc.to_rows(checks)), summary=hc.summarise(checks), skipped=list(getattr(res, "handcalc_skipped", [])))
+
+
+def delivered_losses(cfg, res=None):
+    """Delivered-Isp losses (boundary layer, kinetics) on a cooled result; slow because of the kinetics march."""
+    if cfg.losses is None:
+        raise ValueError("no losses block in the config")
+    res = res or analyse_cooled(cfg)[0]
+    r = copy.copy(res)
+    r.summary, r.flags, r.config = dict(res.summary), [], cfg
+    an._losses(r)
+    keys = ("isp_sl_div", "isp_sl_delivered", "d_isp_bl", "d_isp_kin", "eta_kin", "cf_sl_delivered", "bl_delta_star_exit_mm")
+    return dict(tier="2b", delivered={k: r.summary.get(k) for k in keys}, flags=r.flags)
+
+
+# --- convergence ----------------------------------------------------------------------------------------------------
+def convergence(cfg: EngineConfig, n=None, options=None, tol=None, progress=None):
+    """Run the march at N and 2N stations (N/2 and N when 2N is over the limit) and report the change in peak wall
+    temperature and jacket pressure drop. Defaults for 'enough': peak wall within 1 K, pressure drop within 0.5 %."""
+    tol = dict(T_wg_max=1.0, dp_rel=0.005, **(tol or {}))
+    base = cfg.cooling[0].n_stations if n is None else int(n)
+    lo, hi = (base, 2 * base) if 2 * base <= inputs.STATIONS[1] else (base // 2, base)
+    if lo < inputs.STATIONS[0]:
+        raise ValueError(f"need at least {inputs.STATIONS[0]} stations at the coarse level")
+    rows = []
+    for m in (lo, hi):
+        if progress:
+            progress(f"march at {m} stations")
+        c = cfg.model_copy(deep=True)
+        for k in c.cooling:
+            k.n_stations = m
+        r = tier2(c, dict(options or {}, hand_checks=False))
+        s = r["summary"]
+        rows.append(dict(n_stations=m, T_wg_max=s["T_wg_max"], T_wg_max_x_mm=s["T_wg_max_x_mm"], T_wc_max=s["T_wc_max"], dp=s["jacket_dp"],
+                         coolant_T_out=s["coolant_T_out"], Q_jacket=s["Q_jacket"], march_ms=r["timing_ms"]["march"]))
+    a, b = rows
+    d = dict(dT_wg_max=b["T_wg_max"] - a["T_wg_max"], ddp=b["dp"] - a["dp"], ddp_rel=(b["dp"] - a["dp"]) / a["dp"],
+             dT_out=b["coolant_T_out"] - a["coolant_T_out"], dQ_rel=(b["Q_jacket"] - a["Q_jacket"]) / a["Q_jacket"])
+    enough = abs(d["dT_wg_max"]) <= tol["T_wg_max"] and abs(d["ddp_rel"]) <= tol["dp_rel"]
+    return dict(rows=rows, change=d, tolerance=tol, enough=bool(enough),
+                message=(f"{lo} to {hi} stations: peak wall {d['dT_wg_max']:+.2f} K, pressure drop {d['ddp_rel'] * 100:+.2f} %; "
+                         + ("the coarse count is enough" if enough else f"not converged at {lo} stations: use {hi} or more")))
+
+
+# --- property table check -------------------------------------------------------------------------------------------
+def verify_ipa_table(n=60, seed=1):
+    """Compare IPATableCoolant with the direct IPACoolant at n random (T, p) points inside the table and at the same
+    points' enthalpy inversion. Returns max and mean relative differences per property."""
+    from bsep_sim.heat import regen
+    rng = np.random.default_rng(seed)
+    d, t = regen.IPACoolant(), regen.IPATableCoolant()
+    keys = ("rho", "cp", "mu", "k")
+    err = {k: [] for k in keys}
+    h_abs, T_err = [], []
+    for _ in range(n):
+        T, p = float(rng.uniform(290.0, 590.0)), float(rng.uniform(60e5, 140e5))
+        a, b = d.state_Tp(T, p), t.state_Tp(T, p)
+        for k in keys:
+            err[k].append(abs(getattr(b, k) - getattr(a, k)) / abs(getattr(a, k)))
+        h_abs.append(abs(b.h - a.h))
+        T_err.append(abs(t.state_ph(p, a.h).T - T))
+    return dict(points=n, range="290-590 K, 60-140 bar (the table covers 285-600 K, 50-150 bar)",
+                max_rel={k: float(max(v)) for k, v in err.items()}, mean_rel={k: float(np.mean(v)) for k, v in err.items()},
+                h_max_abs_J_kg=float(max(h_abs)), T_from_h_max_K=float(max(T_err)))
+
+
+@functools.lru_cache(maxsize=1)
+def presets():
+    return sorted(p.stem for p in inputs.CONFIGS.glob("*.yaml") if not p.name.startswith("._"))

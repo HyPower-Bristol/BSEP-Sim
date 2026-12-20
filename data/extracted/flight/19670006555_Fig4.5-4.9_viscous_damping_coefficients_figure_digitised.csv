@@ -1,0 +1,33 @@
+# source: NASA SP-106 (NTRS 19670006555) Ch.4: Fig. 4.5 (C2 vs h/R, cylindrical tank with spherical bottom, ref 4.15, PDF p.117, printed p.111) and Fig. 4.9 (C3 vs h/R, spherical tank, ref 4.15, PDF p.119, printed p.113)
+# use: delta = C2 * (4.98 nu^(1/2) R^(-3/4) g^(-1/4)) (eq 4.9, cylinder with spherical bottom) ; delta_R = 0.08347 C3 B^(1/2) = C3 (4.96 nu^(1/2) R^(-3/4) g^(-1/4)) (eq 4.11b, sphere); delta = logarithmic decrement of free-surface amplitude
+# method: figure-digitised: plotted experimental markers (circles) read from a 220 dpi render. resolution +-0.02 in h/R and +-0.05 in the coefficient (+-0.3 where the curve exceeds 4)
+# Fig 4.5: curve continues up to 8.0 (top of plot) at h/R about 0.1; plateau C2 = 1.0 for h/R >= 1, where eq (4.8b) applies (text p.110)
+# Fig 4.9: C3 = 1.0 at h/R = 1.0 (half-full), as stated in the text below eq (4.12b); curve rises to 8.0 and beyond toward h/R=0 and 2.0 (unplotted)
+# checked against image: yes
+figure,h_over_R,coefficient,method
+4.5,0.223,4.46,figure-digitised
+4.5,0.354,2.92,figure-digitised
+4.5,0.460,2.14,figure-digitised
+4.5,0.595,1.51,figure-digitised
+4.5,0.730,1.29,figure-digitised
+4.5,0.850,1.11,figure-digitised
+4.5,0.996,1.03,figure-digitised
+4.5,1.106,1.00,figure-digitised
+4.5,1.317,1.00,figure-digitised
+4.5,1.518,1.00,figure-digitised
+4.5,1.792,1.00,figure-digitised
+4.9,0.126,6.55,figure-digitised
+4.9,0.241,4.40,figure-digitised
+4.9,0.368,2.91,figure-digitised
+4.9,0.494,2.11,figure-digitised
+4.9,0.613,1.56,figure-digitised
+4.9,0.735,1.31,figure-digitised
+4.9,0.854,1.13,figure-digitised
+4.9,1.009,1.02,figure-digitised
+4.9,1.124,1.09,figure-digitised
+4.9,1.214,1.16,figure-digitised
+4.9,1.315,1.27,figure-digitised
+4.9,1.413,1.45,figure-digitised
+4.9,1.586,1.93,figure-digitised
+4.9,1.755,2.98,figure-digitised
+4.9,1.877,4.98,figure-digitised

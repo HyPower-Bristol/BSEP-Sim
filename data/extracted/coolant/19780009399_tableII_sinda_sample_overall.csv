@@ -1,0 +1,7 @@
+# source: NTRS 19780009399 (Spencer & Rousar, NASA CR-135339, Nov 1977), PDF page 24 (printed p.18), Table II 1 of 3 "SINDA output", overall parameters and two data points
+# Sample data-reduction printout only (2 points of Test 118, NOT the full dataset). Tube material K500 Monel, ID 0.15750 in (4.0005e-3 m), OD 0.18750 in (4.7625e-3 m), 5 test sections, 2 data points. Each quantity printed in English and SI; both given here.
+# units in column names. temperatures: F and C as printed (negative values are real). "energy_balance" is dimensionless as printed.
+# transcription method: table (typed numbers, image-checked at 200 dpi). Handwritten test/point ids 118-004 and 118-005 are annotations on the page.
+data_point,test_id,flow_lb_s,flow_kg_s,mass_flux_lb_in2s,mass_flux_kg_m2s,Pin_mixer_psia,Pin_mixer_Pa,Pin_psia,Pin_Pa,Pout_psia,Pout_Pa,Pout_mixer_psia,Pout_mixer_Pa,Tin_F,Tin_C,Tout_F,Tout_C,Vin_ft_s,Vin_m_s,Vout_ft_s,Vout_m_s,current_A,voltage_drop_V,heated_length_in,heated_length_m,energy_balance
+1,118-004,0.67700,0.30708,34.75,24431,3353.0,2.3118e7,3078.0,2.1222e7,3023.0,2.0843e7,3008.0,2.0739e7,-186.90,-121.61,-102.20,-74.556,89.597,27.309,133.21,40.603,986.00,28.930,10.000,0.25400,0.019538
+2,118-005,0.63500,0.28803,32.59,22915,3386.0,2.3346e7,3131.0,2.1587e7,3085.0,2.1270e7,3052.0,2.1043e7,-169.10,-111.72,-63.500,-53.056,89.339,27.231,152.61,46.516,1056.0,31.950,10.000,0.25400,0.024180

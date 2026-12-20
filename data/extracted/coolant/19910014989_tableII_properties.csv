@@ -1,0 +1,19 @@
+# source: NTRS 19910014989 (Kacynski, Kazaroff, Jankovsky, NASA TM-104430 / AIAA-91-2211), PDF page 10 (printed p.8, page rotated 90 deg), Table II(a-c). Transcription: table, image-checked at 250 dpi.
+# properties used at 8200 kN/m2 (1200 psia) for H2 and O2 (text p.4); copper k vs T.
+# WARNING: viscosity column header exponent is blurred (reads "mu x 10^8"/"10^6"); numbers as printed in kN s/m2 would give O2 mu(55 K)=64.47e-6 kN s/m2 = 0.064 Pa s and H2 mu(16 K) = 3.06e-3 Pa s, both 1-2 orders too high vs real fluids. Printed numbers kept; mu_lbm_ft_hr is the parenthesised value. DO NOT use mu from this table.
+# columns: fluid,T_K,T_R,Cp_kJ_kgK,Cp_Btu_lbR,k_W_mK,k_Btu_fthrR,mu_printed_kNs_m2_scaled,mu_lbm_ft_hr,rho_kg_m3,rho_lb_ft3
+O2,55.3,100,1.658,0.396,0.1944,0.1123,64.47,155.95,1312,81.9
+O2,77.8,140,1.6543,0.395,0.1713,0.0990,31.08,75.168,1215,75.8
+O2,105.6,190,1.6963,0.405,0.1372,0.0795,14.68,35.507,1085,67.7
+O2,133.3,240,1.9263,0.460,0.1010,0.0584,8.651,20.927,926,57.8
+O2,161.1,290,3.6133,0.863,0.0657,0.0380,5.153,12.467,647,40.4
+O2,211.1,380,1.4403,0.344,0.0318,0.0184,2.415,5.843,191,11.9
+O2,266.7,480,1.1093,0.265,0.0316,0.0183,2.473,5.983,129,8.1
+H2,16.3,29.4,6.539,1.562,0.0113,0.05853,3.0641,7.4124,,
+H2,22.2,40,8.532,2.038,0.1237,0.07147,1.8020,4.3596,,
+H2,33.3,60,12.183,2.91,0.1242,0.07175,1.0298,2.4912,,
+H2,52.8,95,17.265,4.124,0.09304,0.05376,0.5610,1.3572,,
+H2,88.9,160,15.172,3.624,0.09188,0.05309,0.4792,1.1592,,
+H2,177.8,320,16.943,4.047,0.15807,0.09134,0.6741,1.6308,,
+H2,288.9,520,15.151,3.619,0.1780,0.10286,0.8170,1.9764,,
+H2,388.9,700,14.737,3.52,0.2000,0.11556,0.9385,2.268,,

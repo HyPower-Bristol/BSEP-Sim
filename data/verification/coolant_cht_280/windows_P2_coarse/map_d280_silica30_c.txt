@@ -1,0 +1,9 @@
+design280_r2_silica30 q ratio inlet/sample 1.0524
+source section x 0.0145: 3982 cells, bulk T 323.459 K, area 4.4672e-06 m2, u_e mean 10.231 m/s
+target inlet: 2592 faces (match err 2.42e-06 m), area 4.4682e-06 m2
+mapped developed inlet from \\wsl.localhost\Ubuntu-24.04\home\ethan\r2s\cht\d280_silica30_c\case.foam at t=2002, sample section x=0.0145 m; (T - T_b) scaled by 1.0524 (q_hot ratio inlet/sample)
+source section: bulk T 323.4595 K (one cell layer, +-0.4 mm), area 4.46722e-06 m2 (exact slice), 3982 cells
+target inlet: area 4.46821e-06 m2, 2592 faces, mass-weighted bulk T 319.4901 K (target 319.4901), mdot 0.034824 kg/s (target 0.034824)
+inlet T range 315.95..767.43 K, u_n range 0.266..11.244 m/s, k range 0.000287..0.733, omega range 4.96e+03..9.67e+08
+
+

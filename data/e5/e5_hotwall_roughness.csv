@@ -1,0 +1,13 @@
+case,ks_um,finished_x_mm,smooth_below,T_wg_peak_K,T_wg_peak_x_mm,T_wg_throat_window_peak_K,T_wg_throat_window_x_mm,margin_to_1255K,T_coolant_out_K,jacket_dp_bar,p_in_bar,Q_jacket_kW,q_max_MW_m2,F_throat,ks_plus_throat
+smooth,0,,nikuradse_5,1244.16,-252.563,1203.02,-4.16932,10.8424,503.146,10.092,82.0919,239.192,11.7381,1,0
+ks 10 um everywhere,10,,nikuradse_5,1260.22,-2.08197,1260.22,-2.08197,-5.21699,504.637,10.1187,82.1186,241.436,12.8023,1.24803,17.8058
+ks 25 um everywhere,25,,nikuradse_5,1288.2,-2.08197,1288.2,-2.08197,-33.2013,517.435,10.2692,82.2691,262.199,13.4197,1.41165,49.1879
+ks 50 um everywhere,50,,nikuradse_5,1313.29,-2.08197,1313.29,-2.08197,-58.2929,523.483,10.3793,82.379,273.689,13.9566,1.57558,107.537
+"ks 10 um everywhere, smooth below ks+ 20 (Boldman)",10,,boldman_20,1244.16,-252.563,1203.02,-4.16932,10.8424,503.146,10.092,82.0919,239.192,11.7381,1,17.8058
+"ks 25 um everywhere, smooth below ks+ 20 (Boldman)",25,,boldman_20,1292.1,-2.08197,1292.1,-2.08197,-37.1025,504.837,10.1233,82.1232,241.738,13.3831,1.41165,49.1879
+"as printed ks 25 um, convergent to throat finished smooth",25,-28.6 to 0.0,nikuradse_5,1285.74,0.00537245,1285.74,0.00537245,-30.7432,516.045,10.241,82.2409,259.761,13.335,1,0
+"as printed ks 50 um, convergent to throat finished smooth",50,-28.6 to 0.0,nikuradse_5,1311.04,0.00537245,1311.04,0.00537245,-56.0404,521.764,10.3338,82.3335,270.251,13.8721,1,0
+"as printed Ra 13.5 um -> ks 75 um (Flack-Schultz, Sk 0), convergent to throat finished smooth",74.9545,-28.6 to 0.0,nikuradse_5,1326.73,0.00537245,1326.73,0.00537245,-71.7313,525.339,10.4092,82.4088,277.589,14.2151,1,0
+"as printed ks 25 um, finished smooth from convergent start to x = +10 mm",25,-28.6 to 10.0,nikuradse_5,1279.85,-252.563,1199.23,-4.16932,-24.846,515.469,10.2254,82.2253,258.768,11.7681,1,0
+"as printed ks 50 um, finished smooth from convergent start to x = +10 mm",50,-28.6 to 10.0,nikuradse_5,1294.09,-252.563,1197.41,-4.16932,-39.0907,521.068,10.3104,82.3102,268.901,11.7828,1,0
+"as printed Ra 13.5 um -> ks 75 um, finished smooth from convergent start to x = +10 mm",74.9545,-28.6 to 10.0,nikuradse_5,1302.26,-252.563,1196.17,-4.16932,-47.2567,524.596,10.3796,82.3793,276.003,11.7927,1,0

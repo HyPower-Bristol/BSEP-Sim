@@ -1,0 +1,15 @@
+# source: NASA CR (NTRS 19730023075) Spring 1973, "SSME structural computer program development, vol 3: BOPACE demonstration analysis of the SSME thrust chamber liner", Boeing D5-17266-3
+# values typed from the conclusions pp 5-2..5-3 (PDF pp70-71, text layer) and Section 1 (PDF pp7-13). Not image-checked (text pages clean); no figure digitised.
+# scope: 3 emergency power level (EPL) cycles, plane-strain radial segment approx 25.4 mm (1 in) upstream of SSME 470K throat (page: dimensions given at the 23.85 mm / 0.939 in station), NARloy-Z liner, EFCU + EDNi closeout, Inconel 718 jacket. NARloy-Z cyclic hardening ASSUMED (not measured); creep from preliminary Boeing tests.
+quantity,cycle1,cycle2,cycle3,unit
+max_effective_plastic_strain_element7_hot_gas_wall_land_centreline,2.0,1.97,1.93,percent
+cumulative_effective_creep_strain_element7,0.063,0.136,0.225,percent
+effective_plastic_strain_residual_element66_coolant_side,0.58,0.84,1.08,percent
+# boundary conditions
+hot_gas_wall_temperature_sustained,922 (1100 F),,,K
+sustained_burn_time,500,,,s
+initial_wall_temperature,255 (0 F),,,K
+chamber_pressure_at_throat,12.71 (1843 psia),,,N/mm2
+coolant_passage_pressure_at_throat,41.13 (5966 psia),,,N/mm2
+coolant_flow,16 (35.25 lbm/s),,,kg/s
+imposed_axial_strain,-0.1 hot-gas wall to -0.2 outside of jacket,,,percent

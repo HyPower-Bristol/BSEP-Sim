@@ -1,0 +1,11 @@
+# source: Lawrence RR-67-1 (NTRS 19680006505), printed p. 156 (PDF p. 169): side-thrust evaluation for 9 deg conical nozzle A-1, data of Fig. 26a (pc/pa for Fig. 26a not read: UNREADABLE here; Fig. 26a at PDF p. 102 is a plot).
+# method: pressure-force integration over four quadrants from tap rows; eqs (1)-(7) in 19680006505.md. Air, discharge coefficient assumed 1.0, po = 1.005 pc.
+# transcription method: table (typed from page text); checked against image: yes
+quantity,value,unit
+w_dot_u_inf_s,6.18,lbf
+F_x,3.46,lbf
+F_phi,0.97,lbf
+phi_angle,164,deg
+F_phi/F_x,0.281,-
+F_phi/(w_dot u_inf_s),0.157,-
+actual_static_thrust_over_ideal,0.55,- (text p. 157: "55 per cent of the ideal value")

@@ -1,0 +1,22 @@
+# source: NASA CR-165585 (NTRS 19820013379), Appendix A numerical examples (PDF pp45-56, printed 41-52). Values typed from text layer and cross-checked arithmetically; n formula, thickness numbers and summary page viewed against page images (PDF pp 51, 58, 42).
+# Geometry (Fig A-1): ligament width l = 0.0664 in (1.686 mm), thickness 2H = 0.035 in (0.889 mm), rib width w = 0.05 in (1.27 mm). Pressure load dp = 547 (given as lb/in for unit width; i.e. psi differential), 95794 N/m as printed. Cycle: chilldown 1.5 s, firing 3.5 s, ignition at 1.5 s.
+quantity,OFHC_copper,NARloy_Z,unit_as_printed,source_eq
+average_yield_stress_Sy,9000,30000,psi,input
+E,17e6,18e6,psi,input
+alpha,9.5e-6,9.5e-6,in/in/F,input
+dT_through_ligament,200,200,F,input
+plastic_strain_range_d_eps_p1_prime,0.00635,0.004077,-,Eq 21
+plastic_strain_range_d_eps_p1_dprime,0.00116,0.000368,-,Eq 29
+plastic_strain_range_total_d_eps_p1,0.00751,0.004445,-,Eq 29 sum
+deflection_per_cycle_delta,0.000294,0.00015,in,sum of bending + shear parts
+thinning_per_cycle_tN_over_N,0.0001263,0.0000644,in/cycle,Eq 18
+ultimate_strength_Su_end_of_cycle,46000,55000,psi,input
+yield_strength_Sy_end_of_cycle,9000,30000,psi,input
+strain_hardening_exponent_n,0.467,0.18,-,n=0.2((Su-Sy)/Sy)^0.6
+critical_thickness_tcr,0.02194,0.0292,in,Eq 46
+thinning_for_instability,0.01306,0.0058,in,0.035-tcr
+cycles_to_instability_N,103,90,cycles,A-11 = A-12
+cycles_thinning_stops_NT,289,88,cycles,Eq 57 NT=750 n^1.25
+failure_mode,tensile instability,fatigue,-,N<NT -> instability; N>NT -> fatigue
+fatigue_life_if_thinning_continued,132,272,cycles,FORTRAN App C
+total_predicted_life,103,835 (88+747; Section 7 text says 833),cycles,-

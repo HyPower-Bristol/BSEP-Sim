@@ -1,0 +1,9 @@
+# source: Lawrence RR-67-1 (NTRS 19680006505), Table 3, printed p. 64 (PDF p. 77): results of transient pressure measurements, nozzle D-2 (10 deg two-dimensional, air, exhaust to atmosphere).
+# units: pc psia; frequency s^-1; amplitude psia. transcription method: table; checked against image: yes
+pc_psia,general_behavior,approx_disturbance_frequency_per_s,amplitude_psia
+<25,smooth,-,-
+30,flow switching from side to side,~30,0.8-1.0
+35-40,very slight fluctuations,~40,0.2
+40-45,modest fluctuations,~28-35,0.6-0.8
+50,slight fluctuations,~28,0.4
+>60,smooth,-,-

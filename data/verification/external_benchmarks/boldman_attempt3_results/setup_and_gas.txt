@@ -1,0 +1,38 @@
+Boldman TN D-5887 (60-15 deg conical nozzle, air) in OpenFOAM v2312: rhoPimpleFoam with local time stepping, 5-degree axisymmetric wedge, 416 x 110 cells.
+How to read these results: failed the registered column balance. Passes the outlet-patch balance, a measure chosen after the failure. Run extended once, to 18000, for filling. Not a clean pass.
+
+Gas properties used
+- Dry air as an ideal gas. R 287.05 J/kg/K, gamma 1.4, cp 1004.675 J/kg/K (constant).
+- Viscosity: Sutherland (1.458e-6, 110.4 K), entered as a 5th-order polynomial fit with max error 2.4e-4 over 100-600 K.
+- Conductivity: a polynomial giving Pr 0.71. Turbulent Prandtl number 0.85.
+- Stagnation conditions: p0 target 2068427.1 Pa (300 psia), T0 538.889 K (970 R).
+
+Turbulence model
+- Smooth: Spalart-Allmaras.
+- rough_325_central: Spalart-Allmaras with the Boeing/Aupoix roughness extension (custom library), ks 3.66e-5 m.
+- rough_325_low: the same, with ks 1.65e-5 m.
+- The wall is resolved with no wall function. The first cell centre is 1.15e-7 m from the wall at the throat; y+ max is 1.64 / 1.50 / 1.16 (central / low / smooth).
+- In the rough cases, nuTilda and nut are not zero at the wall (that is how the roughness model works). Wall alphat is therefore rho*nut_w/Prt, so the wall heat flux includes a turbulent part at the wall face.
+
+How wall T is held (this affects reading q)
+- Wall T is fixed (fixedValue). It is the paper's 14 station temperatures, linearly interpolated to each wall face.
+  The smooth case uses column Tw_K_rms0uin. BOTH rough cases use column Tw_K_rms325uin, the same wall T for central and low ks.
+- Outside the station range (x -53 mm to +31 mm) the end values are held constant. Upstream of -53 mm, including the whole inlet pipe and most of the 60-deg cone, wall T = 388.778 K (smooth) or 399.444 K (rough). Downstream of +31 mm it is 431.833 K or 443.278 K.
+  q outside -53..+31 mm therefore rests on assumed wall temperatures.
+- T_wall_K in the faces CSVs is the imposed face value. In the stations CSVs, T_wall_imposed_input_K is the paper value and T_wall_mesh_K is the face value interpolated back to the station.
+
+How q is signed and defined
+- q_wall_W_m2 = -wallHeatFlux (OpenFOAM), averaged over the window. POSITIVE means heat from the gas into the wall.
+- It is computed per wall face of the wedge. r_wall_m is the true radius (face-centre chord radius / cos 2.5 deg).
+- h_T0_W_m2K = q / (T0 - T_wall) with T0 = 538.889 K, the paper value, not the CFD inlet value.
+- q_first_half and q_second_half are the window halves (17000-17500 and 17500-18000, or 11000-11500 and 11500-12000). iteration_sd is the standard deviation over the window.
+
+Inlet, flow rate and throat
+- Inlet: fixed mass flux at 0.99 x the ideal mass flow (4.0590 kg/s full nozzle against ideal 4.1001 at the paper p0 and T0). Profile shape is a developed rough/smooth pipe profile. Inlet static T is fixed at 538.79 K, so inlet total T is about T0.
+- No inlet correction was ever applied, so the CFD inlet p0 is an outcome. Inlet p0/target over 17000-18000: 1.00044 / 0.99901 / 0.99538 (central / low / smooth). All are within 1%.
+- summary CSV note: mdot_in_kg_s_x72 and mdot_over_ideal omit the 5deg/sin5deg wedge factor. Multiply by 1.0012704 to get 4.0590 kg/s and 0.99000.
+- Throat plane (x = 0), from summary_17000-18000.csv:
+  - throat_p0_massavg_Pa: 2.0556e6 / 2.0545e6 / 2.0516e6.
+  - throat_Mach_massavg: 0.989 / 0.991 / 0.994.
+  - ks_plus_throat: 319.7 / 129.8 / 0. u_tau at the throat is 32.43 / 29.31 / 20.72 m/s; nu_w 3.713e-6 / 3.725e-6 / 3.664e-6 m2/s.
+- Outlet: inletOutlet (supersonic). Wall p first drops below 101325 Pa at x 58.6 / 58.3 / 58.1 mm.

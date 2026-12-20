@@ -1,0 +1,9 @@
+Coolant CHT on the recommended E5 60 bar channel. Same solver setup as the corrected 58 deg case, with ALL fixes in: 1 bar level with the
+76 bar tables (p/rho), turbulent Prandtl 0.85 in the model block (check the printout), and the enclosed in718_conductivity.csv (27.1 W/m K held above 1273 K).
+Section: area-preserving pentagon as before, width 1.5 mm true, gable 38.72 deg toward the injector, 0.2 mm corners, height h_ch(x) from the profile (it changes
+from 3.0 to 1.5 mm between x = -22 and -12 mm, and back between +3 and +13 mm). Liner 0.8 mm, closeout 1.0 mm. Helix 65 deg TO THE GENERATRIX at the liner's coolant
+face, constant in x: report the achieved centreline angle and path length at x = -20, -10, 0, +10 mm BEFORE running; stop if the path is more than 2 % off 1/cos(65 deg).
+Window x = -22.5 to +20.5 mm only: outside it each channel splits in two, which is not modelled here. Developed inlet at +20.5 mm.
+Hot face: q = h_g_eff(x) (T_drive - T_wall). h_g_eff already contains the silica layer in the second case.
+Order: split65_2p3x coarse, then fine; then split65_jpl_silica30 coarse. Walls smooth.
+Return as before, plus section perimeter, achieved area and angle for a one-path-length hand calculation, and section pictures at x = -10, -3, 0, +10 mm.

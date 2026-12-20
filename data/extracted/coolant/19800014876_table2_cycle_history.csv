@@ -1,0 +1,9 @@
+# source: NTRS 19800014876 (Price), PDF page 7 (printed p.5), Table II. Transcription method: table (image-checked)
+chamber_SN,Pc_MNm2,Pc_psia,cycles,mixture_ratio,note
+1,4.14,600,1-36,6,crack found after cycle 36
+1,4.14,600,37-41,6,5 further hot cycles after crack (41-36)
+2,8.274,1200,1-4,4,
+2,4.14,600,5-144,4?,crack found after cycle 144 (MR for this row printed as blank/4 grouped with first row)
+2,4.14,600,145-176,6,7 cracks found
+3,8.274,1200,1-13,4,no cracks
+4,4.14,600,1-81,4-6,crack found

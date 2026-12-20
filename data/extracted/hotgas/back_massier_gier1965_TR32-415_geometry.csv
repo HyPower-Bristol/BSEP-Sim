@@ -1,0 +1,161 @@
+# source: Back, Massier, Gier, JPL TR 32-415 Rev. 1 (15 Feb 1965; NTRS 19650010083 / CR-57326), text pp.2-5 and 11, Fig. 1, Fig. 3 (plug table, printed p.3 = PDF p.10), Fig. 5 and Fig. 11 (contour, printed pp.5, 11), nomenclature p.22, Table B-2 (taps, printed pp.30-32)
+# method: table typed from page image (200-300 dpi crops); checked against image: yes; scalars read from text/figure dimension labels; "derived" rows are arithmetic on printed values and are labelled as such
+# units as printed (inches, psia, degR); SI not added
+# identity: same nozzle as TR 32-654 (19650001801) 30-15 nozzle: 30 deg convergent / 15 deg divergent half-angles, r_th 0.902 in, r_c (throat radius of curvature) 1.800 in, r_i 1.420 in, L 5.925 in, throat at z/L 0.603 -> z = 3.573 in. All five of these match the TR 32-654 geometry CSV values exactly.
+section,item,quantity,value,unit,page_printed,note
+scalar,nozzle,convergent_half_angle,30,deg,"2, Fig 5",
+scalar,nozzle,divergent_half_angle,15,deg,"2, Fig 5",
+scalar,nozzle,throat_diameter,1.803,in,2,"text: ""throat diameter of 1.803 in."""
+scalar,nozzle,throat_radius_rstar,0.902,in,11 (Fig 11 label r* = 0.902 in.),Fig 5 label prints r* = 0.9015 in
+scalar,nozzle,throat_radius_rstar_Fig5,0.9015,in,5 (Fig 5),
+scalar,nozzle,throat_area_Astar,2.552,in2,3 (Fig 3 footnote a),gives r = 0.9013 in; consistent with 0.9015
+scalar,nozzle,throat_radius_of_curvature_rc,1.8,in,"5, 11 (Figs 5, 11)",rc/r* = 2.0 (1.800/0.902 = 1.996; 1.800/0.9015 = 1.997)
+scalar,nozzle,rc_over_rstar_derived,2.0,-,derived,1.800/0.9015 = 1.997; TR 32-654 states rc/rth = 2.0
+scalar,nozzle,inlet_rounding_radius_ri,1.42,in,"5, 11 (Figs 5, 11)",radius of curvature joining the 30 deg convergent cone to the constant-diameter approach section
+scalar,nozzle,nozzle_inlet_radius_R,2.53,in,22 (nomenclature),
+scalar,nozzle,approach_section_diameter,5.07,in,2,text: cooled approach section 5.07 in. diameter (R = 2.535 in); NOTE the text/abstract contraction ratio 7.75 corresponds to R = 2.51 in while R = 2.53 in gives 7.88 and TR 32-654 gives 7.90; unreconciled as printed
+scalar,nozzle,contraction_area_ratio,7.75,-,2,text as printed; TR 32-654 prints 7.90 for the same nozzle
+scalar,nozzle,expansion_area_ratio,2.68,-,2,text as printed; last pressure tap z/L 0.985 is at A/A* 2.574; TR 32-654 prints 2.66 for last tap
+scalar,nozzle,exit_mach_number,2.5,-,2,"text: ""exit Mach number was about 2.5"""
+scalar,nozzle,axial_length_L,5.925,in,"3 (Fig 3 footnote a), 22","axial length of nozzle, inlet plane to exit"
+scalar,nozzle,throat_z_over_L,0.603,-,"3, 5, 11",geometric throat; tap 12 at z/L 0.6018 has A/A* 1.0012
+scalar,nozzle,throat_axial_station_derived,3.573,in,derived,0.603 x 5.925 = 3.573; equals z_throat of TR 32-654 CSV
+scalar,nozzle,pressure_tap_diameter,0.04,in,2,thirty-two static-pressure holes 0.040 in. diameter
+scalar,nozzle,wall_material,502 stainless steel,-,3,nozzle and plugs from the same billet; conductivity measured on billet material (values not tabulated)
+scalar,nozzle,wall_thickness_at_plug,0.292,in,3 (Fig 3),dimension label in plug diagram
+scalar,plug,diameter,0.2505,in,3 (Fig 3),"plug outer diameter label ""0.2505 D""; text says 0.25 in. diameter plugs (p.26)"
+scalar,plug,thermocouples_per_plug,3,-,3,"chromel-alumel, 0.005 in. wire; heat flux from Eq. (1) on gas-side/centre pair"
+scalar,plug,number_of_plugs,21,-,3,"21 axial locations, two plugs at z/L 0.864"
+scalar,plug,circumferential_spread,every third plug within a 55 deg quadrant of successive ones,-,3,
+scalar,test,cooled_approach_lengths,"0, 6, 12, 18",in,2,constant-diameter cooled approach section upstream of nozzle inlet
+scalar,test,bl_traverse_station,-1.25,in,2,boundary-layer traverses 1.25 in. upstream of nozzle inlet (negative = upstream)
+pressure_tap,tap 1,z_over_L,0.107,-,30-32,
+pressure_tap,tap 1,A_over_Astar,7.001,-,30-32,
+pressure_tap,tap 2,z_over_L,0.222,-,30-32,
+pressure_tap,tap 2,A_over_Astar,4.691,-,30-32,
+pressure_tap,tap 3,z_over_L,0.3396,-,30-32,
+pressure_tap,tap 3,A_over_Astar,2.939,-,30-32,
+pressure_tap,tap 4,z_over_L,0.3401,-,30-32,
+pressure_tap,tap 4,A_over_Astar,2.924,-,30-32,
+pressure_tap,tap 5,z_over_L,0.395,-,30-32,
+pressure_tap,tap 5,A_over_Astar,2.255,-,30-32,
+pressure_tap,tap 6,z_over_L,0.455,-,30-32,
+pressure_tap,tap 6,A_over_Astar,1.631,-,30-32,
+pressure_tap,tap 7,z_over_L,0.460,-,30-32,
+pressure_tap,tap 7,A_over_Astar,1.561,-,30-32,
+pressure_tap,tap 8,z_over_L,0.506,-,30-32,
+pressure_tap,tap 8,A_over_Astar,1.235,-,30-32,
+pressure_tap,tap 9,z_over_L,0.529,-,30-32,
+pressure_tap,tap 9,A_over_Astar,1.135,-,30-32,
+pressure_tap,tap 10,z_over_L,0.554,-,30-32,
+pressure_tap,tap 10,A_over_Astar,1.054,-,30-32,
+pressure_tap,tap 11,z_over_L,0.587,-,30-32,
+pressure_tap,tap 11,A_over_Astar,1.0078,-,30-32,
+pressure_tap,tap 12,z_over_L,0.6018,-,30-32,
+pressure_tap,tap 12,A_over_Astar,1.0012,-,30-32,
+pressure_tap,tap 13,z_over_L,0.642,-,30-32,
+pressure_tap,tap 13,A_over_Astar,1.028,-,30-32,
+pressure_tap,tap 14,z_over_L,0.691,-,30-32,
+pressure_tap,tap 14,A_over_Astar,1.176,-,30-32,
+pressure_tap,tap 15,z_over_L,0.706,-,30-32,
+pressure_tap,tap 15,A_over_Astar,1.231,-,30-32,
+pressure_tap,tap 16,z_over_L,0.722,-,30-32,
+pressure_tap,tap 16,A_over_Astar,1.297,-,30-32,
+pressure_tap,tap 17,z_over_L,0.741,-,30-32,
+pressure_tap,tap 17,A_over_Astar,1.372,-,30-32,
+pressure_tap,tap 18,z_over_L,0.753,-,30-32,
+pressure_tap,tap 18,A_over_Astar,1.423,-,30-32,
+pressure_tap,tap 19,z_over_L,0.771,-,30-32,
+pressure_tap,tap 19,A_over_Astar,1.505,-,30-32,
+pressure_tap,tap 20,z_over_L,0.789,-,30-32,
+pressure_tap,tap 20,A_over_Astar,1.582,-,30-32,
+pressure_tap,tap 21,z_over_L,0.802,-,30-32,
+pressure_tap,tap 21,A_over_Astar,1.642,-,30-32,
+pressure_tap,tap 22,z_over_L,0.819,-,30-32,
+pressure_tap,tap 22,A_over_Astar,1.716,-,30-32,
+pressure_tap,tap 23,z_over_L,0.838,-,30-32,
+pressure_tap,tap 23,A_over_Astar,1.815,-,30-32,
+pressure_tap,tap 24,z_over_L,0.852,-,30-32,
+pressure_tap,tap 24,A_over_Astar,1.866,-,30-32,
+pressure_tap,tap 25,z_over_L,0.869,-,30-32,
+pressure_tap,tap 25,A_over_Astar,1.960,-,30-32,
+pressure_tap,tap 26,z_over_L,0.887,-,30-32,
+pressure_tap,tap 26,A_over_Astar,2.049,-,30-32,
+pressure_tap,tap 27,z_over_L,0.900,-,30-32,
+pressure_tap,tap 27,A_over_Astar,2.112,-,30-32,
+pressure_tap,tap 28,z_over_L,0.921,-,30-32,
+pressure_tap,tap 28,A_over_Astar,2.210,-,30-32,
+pressure_tap,tap 29,z_over_L,0.932,-,30-32,
+pressure_tap,tap 29,A_over_Astar,2.283,-,30-32,
+pressure_tap,tap 30,z_over_L,0.949,-,30-32,
+pressure_tap,tap 30,A_over_Astar,2.379,-,30-32,
+pressure_tap,tap 31,z_over_L,0.965,-,30-32,
+pressure_tap,tap 31,A_over_Astar,2.471,-,30-32,
+pressure_tap,tap 32,z_over_L,0.985,-,30-32,
+pressure_tap,tap 32,A_over_Astar,2.574,-,30-32,
+plug,plug I24,z_over_L,0.133,-,3 (Fig 3),
+plug,plug I24,A_over_Astar,6.39,-,3 (Fig 3),
+plug,plug I24,circumferential_angle_deg,330,deg,3 (Fig 3),
+plug,plug D25,z_over_L,0.204,-,3 (Fig 3),
+plug,plug D25,A_over_Astar,5.05,-,3 (Fig 3),
+plug,plug D25,circumferential_angle_deg,30,deg,3 (Fig 3),
+plug,plug D34,z_over_L,0.276,-,3 (Fig 3),
+plug,plug D34,A_over_Astar,3.86,-,3 (Fig 3),
+plug,plug D34,circumferential_angle_deg,150,deg,3 (Fig 3),
+plug,plug I23,z_over_L,0.336,-,3 (Fig 3),
+plug,plug I23,A_over_Astar,2.98,-,3 (Fig 3),
+plug,plug I23,circumferential_angle_deg,280,deg,3 (Fig 3),
+plug,plug D26,z_over_L,0.385,-,3 (Fig 3),
+plug,plug D26,A_over_Astar,2.37,-,3 (Fig 3),
+plug,plug D26,circumferential_angle_deg,80,deg,3 (Fig 3),
+plug,plug D35,z_over_L,0.429,-,3 (Fig 3),
+plug,plug D35,A_over_Astar,1.88,-,3 (Fig 3),
+plug,plug D35,circumferential_angle_deg,200,deg,3 (Fig 3),
+plug,plug I22,z_over_L,0.469,-,3 (Fig 3),
+plug,plug I22,A_over_Astar,1.48,-,3 (Fig 3),
+plug,plug I22,circumferential_angle_deg,315,deg,3 (Fig 3),
+plug,plug D28,z_over_L,0.512,-,3 (Fig 3),
+plug,plug D28,A_over_Astar,1.23,-,3 (Fig 3),
+plug,plug D28,circumferential_angle_deg,45,deg,3 (Fig 3),
+plug,plug H37,z_over_L,0.541,-,3 (Fig 3),data from this plug questionable and omitted by authors (Fig 3 footnote b)
+plug,plug H37,A_over_Astar,1.10,-,3 (Fig 3),data from this plug questionable and omitted by authors (Fig 3 footnote b)
+plug,plug H37,circumferential_angle_deg,155,deg,3 (Fig 3),data from this plug questionable and omitted by authors (Fig 3 footnote b)
+plug,plug I20,z_over_L,0.573,-,3 (Fig 3),water-side wall thermocouple damaged (Fig 3 footnote c)
+plug,plug I20,A_over_Astar,1.02,-,3 (Fig 3),water-side wall thermocouple damaged (Fig 3 footnote c)
+plug,plug I20,circumferential_angle_deg,300,deg,3 (Fig 3),water-side wall thermocouple damaged (Fig 3 footnote c)
+plug,plug D29,z_over_L,0.603,-,3 (Fig 3),
+plug,plug D29,A_over_Astar,1.00,-,3 (Fig 3),
+plug,plug D29,circumferential_angle_deg,60,deg,3 (Fig 3),
+plug,plug F42,z_over_L,0.634,-,3 (Fig 3),
+plug,plug F42,A_over_Astar,1.02,-,3 (Fig 3),
+plug,plug F42,circumferential_angle_deg,180,deg,3 (Fig 3),
+plug,plug I19,z_over_L,0.664,-,3 (Fig 3),
+plug,plug I19,A_over_Astar,1.08,-,3 (Fig 3),
+plug,plug I19,circumferential_angle_deg,285,deg,3 (Fig 3),
+plug,plug D30,z_over_L,0.693,-,3 (Fig 3),
+plug,plug D30,A_over_Astar,1.19,-,3 (Fig 3),
+plug,plug D30,circumferential_angle_deg,75,deg,3 (Fig 3),
+plug,plug F43,z_over_L,0.717,-,3 (Fig 3),
+plug,plug F43,A_over_Astar,1.28,-,3 (Fig 3),
+plug,plug F43,circumferential_angle_deg,200,deg,3 (Fig 3),
+plug,plug I18,z_over_L,0.750,-,3 (Fig 3),
+plug,plug I18,A_over_Astar,1.41,-,3 (Fig 3),
+plug,plug I18,circumferential_angle_deg,320,deg,3 (Fig 3),
+plug,plug D31,z_over_L,0.782,-,3 (Fig 3),
+plug,plug D31,A_over_Astar,1.55,-,3 (Fig 3),
+plug,plug D31,circumferential_angle_deg,40,deg,3 (Fig 3),
+plug,plug F45,z_over_L,0.825,-,3 (Fig 3),water-side wall thermocouple damaged (Fig 3 footnote c)
+plug,plug F45,A_over_Astar,1.74,-,3 (Fig 3),water-side wall thermocouple damaged (Fig 3 footnote c)
+plug,plug F45,circumferential_angle_deg,150,deg,3 (Fig 3),water-side wall thermocouple damaged (Fig 3 footnote c)
+plug,plug I17,z_over_L,0.864,-,3 (Fig 3),"A/A* first digit damaged in the scan (reads 4.94); 1.94 taken from plug C16 at the same z/L 0.864, flagged"
+plug,plug I17,A_over_Astar,1.94,-,3 (Fig 3),"A/A* first digit damaged in the scan (reads 4.94); 1.94 taken from plug C16 at the same z/L 0.864, flagged"
+plug,plug I17,circumferential_angle_deg,275,deg,3 (Fig 3),"A/A* first digit damaged in the scan (reads 4.94); 1.94 taken from plug C16 at the same z/L 0.864, flagged"
+plug,plug C16,z_over_L,0.864,-,3 (Fig 3),
+plug,plug C16,A_over_Astar,1.94,-,3 (Fig 3),
+plug,plug C16,circumferential_angle_deg,320,deg,3 (Fig 3),
+plug,plug D33,z_over_L,0.905,-,3 (Fig 3),
+plug,plug D33,A_over_Astar,2.14,-,3 (Fig 3),
+plug,plug D33,circumferential_angle_deg,85,deg,3 (Fig 3),
+plug,plug F46,z_over_L,0.938,-,3 (Fig 3),
+plug,plug F46,A_over_Astar,2.41,-,3 (Fig 3),
+plug,plug F46,circumferential_angle_deg,205,deg,3 (Fig 3),

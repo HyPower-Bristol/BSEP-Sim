@@ -1,0 +1,15 @@
+# source: NASA TM 78929? (NTRS 19780018230) Quentmeyer, Kasper, Kazaroff, "Investigation of the effect of ceramic coatings on rocket thrust chamber life" (Lewis RC); Tables I and II on PDF p10 (printed p6); image-checked: yes
+# H2/O2 cylinders, nominal Pc 4.14 MN/m2 (600 psia) (abstract PDF p3 image: 4.14 MN/m2 (600 psia); text layer drop of the '4' is OCR), LH2 cooled; Table I remarks verbatim abbreviated; uncoated S/N 34 results taken from ref 1 (= NASA TM X-73665)
+# table I columns: cylinder_SN,configuration,test_cycles,remark
+# table II columns: cylinder_SN,coating_mm,Tgw_K(R),Tmw_K(R),dT_K(R),q_MN_m2(Btu/in2/s)  where Tgw=hot-gas-side coating temp, Tmw=hot-gas-side metal wall temp, dT=hot-gas-side to backside metal wall temp difference, q=heat flux
+# transcription method: table
+table,cylinder_SN,configuration_or_coating_mm,col3,col4,col5,col6
+I,34,uncoated,210,typical failure: crack in cooling passage wall in throat region,,
+I,36,ZrO2 coating,80,unrepairable crack in manifold weld seam near injector; testing terminated,,
+I,37,ZrO2 coating,659,burnout in throat region due to blocked cooling passage,,
+table,cylinder_SN,coating_mm(in),Tgw_K(R),Tmw_K(R),dT_K(R),q_MN_m2(Btu_in2_s)
+II,34,none,not given,844 (1520),556 (1000),57.2 (35)
+II,37,0.203 (0.008),2922 (5260),157 (282),90 (162),12 (7.3)
+II,37,0.061 (0.0024),1878 (3380),489 (880),322 (580),34 (21)
+# text-stated (not image-checked beyond text layer): effective strain reductions vs uncoated: 0.203 mm coating -> 1/12 (92 pct), 0.061 mm -> 1/2 (50 pct); theoretical lives 300 cycles uncoated, 1900 cycles (0.061 mm), >10000 cycles (0.203 mm) from classical isothermal LCF curve of OFHC/electroformed Cu (Fig 25, 290-810 K, effective strain range); coating eroded from 0.203 mm to stabilized 0.061 mm within 80 cycles
+# note: Tmw 157 K (282 R) for the 0.203 mm row is as printed and consistent with text "reduced from 844 K to only 157 K" -- the value is as the source tabulates it; 'text says 80 pct reduction in Tmw' vs 844->157 = 81 pct

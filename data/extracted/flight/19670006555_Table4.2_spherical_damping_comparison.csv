@@ -1,0 +1,7 @@
+# source: NASA SP-106 (NTRS 19670006555), Table 4.2 "Comparison of damping factors given by equations (4.11a) and (4.11b)", PDF p.118 (printed p.112). Water in spherical tanks, half full (C3=1.0)
+# transcription method: table (typed). check column: my recomputation from eq 4.11a/4.11b with nu=0.00929 St, g=981 cm/s^2 (not in the source)
+# FLAG: printed ratio for R=15.25 cm is 2.61; recomputation gives 0.0307/0.01108 = 2.77 (printed rounded 0.031/0.011 gives 2.82). Row 30.5 reproduces (3.21). Possible misprint in source; value reproduced as printed.
+# checked against image: yes
+R_cm,delta_N_eq4.11a,delta_R_eq4.11b,ratio_dN_over_dR_printed,delta_N_recomputed,delta_R_recomputed,ratio_recomputed
+15.25,0.031,0.011,2.61,0.0307,0.01108,2.77
+30.5,0.021,0.0066,3.21,0.02116,0.00659,3.21

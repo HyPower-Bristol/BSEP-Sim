@@ -1,0 +1,5 @@
+case,flow_faulty_over_nominal,flow_others_over_nominal,faulty_T_wg_peak_K,faulty_T_wg_peak_x_mm,faulty_T_wg_throat_window_K,others_T_wg_throat_window_K,faulty_T_coolant_out_K,faulty_T_wc_max_K,faulty_channel_dp_bar,others_T_wg_peak_K,others_T_coolant_out_K,others_channel_dp_bar,faulty_minus_others_K
+healthy,1,1,1244.16,-252.563,1203.02,1203.02,503.146,939.869,10.092,1244.16,503.146,10.092,0
+flow loss 10% (K = 5.63),0.910112,1.01124,1246.14,-252.563,1211.65,1201.99,517.246,942.748,8.49219,1243.53,501.451,10.3037,2.61258
+flow loss 25% (K = 18.6),0.771429,1.02857,1242.67,-254.651,1226.82,1200.43,539.215,937.7,6.40747,1242.47,498.875,10.6354,0.198949
+flow loss 50% (K = 69.8),0.529412,1.05882,1435.42,-254.651,1261.5,1197.78,632.952,1199.21,3.85979,1240.43,494.499,11.2284,194.999

@@ -1,0 +1,8 @@
+# source: Huzel and Huang, NASA SP-125 (2nd ed.), Sample Calculation (4-3), PDF p.111-113 (printed pp.102-104), id 19710019929
+# checked against image: yes (150 dpi page renders, 2026-12-12)
+# method: printed worked example (typed numbers). Equation (4-13) = Bartz 1957 Eq 7 in English units: Dt, R in in; mu lb/(in s); cp Btu/(lb F); Pc psia; g 32.2; c* ft/s; hg Btu/(in2 s F).
+# printed factor columns are the four printed multiplicands of the bracket; bracket_printed is the printed result (A-1 printed to 2 significant figures, A-2 to 3).
+# sigma_printed: read by the authors from their Fig. 4-24 (chart, gamma ~1.2), not computed from Eq (4-14); listed for an informative cross-check only.
+case,propellants,Pc_psia,MR,Dt_in,R_in,mu_lb_in_s,cp_Btu_lb_F,Pr,cstar_ft_s,g,factor1_printed,factor2_printed,factor3_printed,factor4_printed,bracket_printed,Twg_over_Tc,gamma,sigma_chamber_eps1.6_printed,sigma_throat_printed,sigma_exit_eps5_printed
+A-1,LOX/RP-1,1000,2.35,24.9,11.71,4.18e-6,0.485,0.816,5660,32.2,0.01366,0.046,4.02,1.078,0.0027,0.8,1.222,1.05,1.0,0.8
+A-2,LOX/LH2,800,5.22,11.2,5.27,2.92e-6,0.943,0.820,7480,32.2,0.01605,0.0828,2.69,1.078,0.00385,0.26,1.213,1.38,1.35,

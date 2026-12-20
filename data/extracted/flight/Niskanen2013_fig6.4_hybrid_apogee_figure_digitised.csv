@@ -1,0 +1,9 @@
+# source: Niskanen, OpenRocket Technical Documentation v13.05 (2013), PDF p.99 (printed p.90), Figure 6.4 (Haisunaata HyperLOC 835 N2O hybrid, 198 cm long, 10.2 cm dia, launched Sep 2008)
+# units: altitude m, time s
+# transcription method: figure-digitised, read by eye from a 130 dpi render; estimated reading resolution +/-20 m on altitude, +/-0.5 s on time
+# source states altimeter miniAlt/WD accuracy +/-0.5%, 20 Hz; source states OpenRocket error -16% and RockSim error -12% vs experiment; the values below are consistent with that
+# checked against image: yes
+series,apogee_m_approx,time_of_apogee_s_approx
+Experimental,965,15
+OpenRocket,815,14
+RockSim v8 (truncated at apogee in source),852,14.5

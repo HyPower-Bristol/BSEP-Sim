@@ -1,0 +1,19 @@
+# source: NASA TM-79112 (NTRS 19790012166), Hannum, Quentmeyer, Kasper 1979 (AIAA 79-0911), "Some effects of cyclic induced deformation in rocket thrust chambers"
+# page: PDF p9 (printed p7), Table I
+# conditions: H2/O2, Pc 4.14 MN/m2 (600 psia), O/F ~6.0, throat dia 6.60 cm, 60 channels, contraction ratio 3.70, 2.3 s cycle (0.85 s hot, 1.4 s cool), LH2 coolant 0.91 kg/s; design hot-gas-wall T 811 K (1460 R) at throat. Ni closeout 0.485 cm (Narloy-Z, Amzirc); OFHC chambers 74 and 75 had low-stiffness copper+fiberglass closeout. Original hot wall thickness 0.889 mm (0.035 in).
+# transcription: table (typed numbers), checked against page image: yes
+# deformation = distance from valley (~rib centreline) to largest peak of hot-gas wall (polar plot) or from cross-section photograph. basis: P=polar plot, S=cross-section picture (post failure). hardness in Rockwell B; failure-site '<0' as printed.
+# flags: a = plaster cast data; b = post-failure data (accumulated cycles = cycles to failure); c = cycles to failure uncertain (SN 82: 3 pinholes and one small crack at 250 cycles)
+material,serial_no,deform_polar_mm,deform_polar_in,deform_picture_mm,deform_picture_in,wall_thickness_mm,wall_thickness_in,accumulated_cycles,flag,hardness_as_fab_RB,hardness_failure_site_RB
+Narloy-Z,140,0.196,0.0077,0.196,0.0077,0.592,0.0233,301,b,33,57
+Narloy-Z,150,0.135,0.0053,0.135,0.0055,0.650,0.0256,154,b,45,60
+Heat-treated Amzirc,82,0.030,0.0012,,,,,99,,,
+Heat-treated Amzirc,82,0.135,0.0053,0.089,0.0035,0.711,0.028,250,"b,c",10,15
+OFHC copper,74,0.160,0.0063,,,,,114,,,
+OFHC copper,74,0.173,0.0068,,,,,124,,,
+OFHC copper,74,0.155,0.0061,,,,,124,a,,
+OFHC copper,74,0.183,0.0072,,,,,154,a,,
+OFHC copper,74,0.216,0.0085,,,,,184,a,,
+OFHC copper,74,0.404,0.0159,0.399,0.0157,0.290,0.0114,193,b,15,9
+OFHC copper,75,0.091,0.0036,,,,,94,,,
+OFHC copper,75,0.361,0.0142,0.356,0.0140,0.277,0.0109,202,b,12,<0

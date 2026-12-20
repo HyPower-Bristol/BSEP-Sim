@@ -1,0 +1,21 @@
+# source: NASA TP-2862 (NTRS 19890006608), Fig. 10 'Throat heat transfer coefficient vs mixture ratio, uniform injector, 4.32 MPa', PDF p.13 (printed p.11)
+# method: figure-digitised from 220 dpi crop, axes from ticks (hG 1.0-3.0 W/cm2-K; O/F 2.0-3.2); checked against image: yes
+# reading resolution: +-0.03 W/cm2-K, +-0.01 O/F. 'soot_free' = CALCULATED by authors (eq. 3-10, Rd from eq. 10 removed), not measured; 'soot_coated' = experimental (from Fig. 8 lower line, Taw with recovery factor 0.88). Six of seven runs resolved
+# units: hG W/cm2-K as printed on the right-hand axis; the left axis (Btu/sec-in2-R x1e-3, 4-10) is printed as an alternative scale
+series,OF,hG_W_cm2_K
+soot_free_calc,2.40,1.64
+soot_free_calc,2.63,2.35
+soot_free_calc,2.66,1.91
+soot_free_calc,2.80,2.65
+soot_free_calc,2.99,2.87
+soot_free_calc,2.99,2.07
+soot_coated_exp,2.39,1.09
+soot_coated_exp,2.63,1.35
+soot_coated_exp,2.67,1.21
+soot_coated_exp,2.80,1.50
+soot_coated_exp,2.99,1.65
+soot_coated_exp,2.99,1.31
+soot_free_line_endpoints,2.0,1.52
+soot_free_line_endpoints,3.2,2.70
+soot_coated_line_endpoints,2.0,1.00
+soot_coated_line_endpoints,3.2,1.54

@@ -1,0 +1,33 @@
+# source: NASA CR-171714 (Michel et al., Aerojet, Vol II, Sept 1983), id 19840003250
+# page: PDF 161 (printed 146), Table XIV, "Thermal parameters for LOX/ethanol with OFO triplet in 8.7 in. L prime chamber" (Test Series V, EDM OFO triplet, 40 elements, 8.7 in calorimeter chamber with fuel film-cooling ring); Tests 153-160. LOX/ETHANOL.
+# checked against image: yes (200 dpi)
+# method: table (typed numbers)
+# units: Pc psia; Wt lbm/s (total propellant); FFC_pct_fuel = film coolant as % of fuel; Wffc lbm/s; heat flux Btu/in2-s per circuit (station names R, A-3 .. D-3 as printed; axial distances 0.5,2,4,6,7.5,8.5,9,9.5,10 printed above headings, see station_geometry.csv); Qtotal Btu/s = total chamber heat load.
+# time_s = seconds after start as printed; FS-2/30 = film-coolant-shut-off sample (about 29-30 s into the test, film valve closed for last 5 s; Table XIII lists these at 29 s).
+# blank = not printed on the page. Tests 157, 158, 159: Q and fluxes are printed only for the 20 s and FS rows; flux for 2.0 and 5.0 s rows is not tabulated. Test 155: three Q/flux rows but only two time labels (2.0, 5.0); third row (Q 380) has no time or MR/Pc printed. FFC_pct_total is printed once per test beside one row (the 20.0 row, or the 2.0 row for test 160 plus 5.51 at 20.0), taken as applying to the film-cooled rows.
+# MR_eng = overall engine O/F including film coolant; MR_core = O/F of core (no film) flow. Test 153 Table XIII prints Pc 201; this table prints 291 and the text says 300 psia nominal.
+test,time_s,MR_eng,MR_core,Pc_psia,Wt_lbm_s,FFC_pct_fuel,Wffc_lbm_s,FFC_pct_total_as_printed_on_this_row,Qtotal_Btu_s,q_R_Btu_in2_s,q_A3_Btu_in2_s,q_A2_Btu_in2_s,q_A1_Btu_in2_s,q_C2_Btu_in2_s,q_C1_Btu_in2_s,q_D1_Btu_in2_s,q_D2_Btu_in2_s,q_D3_Btu_in2_s
+153,2.0,1.54,1.79,291,3.95,14.2,0.222,5.62,329.5,1.05,2.53,3.97,3.77,3.44,5.51,10.38,6.3,4.28
+155,2.0,1.46,1.71,291,3.97,14.2,0.228,5.76,334.4,1.09,2.34,3.97,3.85,3.35,5.64,10.5,6.39,4.24
+155,5.0,1.46,1.71,294,3.97,14.2,0.229,,371.3,1.1,2.54,4.14,3.82,3.56,6.06,11.3,7.0,4.84
+155,unlabelled third row,,,,,,,,380,1.1,2.7,4.3,3.95,3.95,6.35,11.65,7.3,5.1
+156,2.0,1.2,1.41,276,3.91,14.3,0.252,,282.5,0.92,1.75,3.17,3.43,3.15,5.03,9.52,5.64,3.79
+156,5.0,1.19,1.39,276,3.9,14.4,0.256,,320.0,1.02,1.83,3.32,3.49,3.26,5.44,10.22,6.04,4.26
+156,10.0,1.18,1.38,277,3.93,14.4,0.259,,325.4,1.06,1.84,3.32,3.39,3.32,5.51,10.42,6.21,4.39
+156,20.0,1.18,1.38,279,3.92,14.3,0.257,6.55,328.9,0.9,1.85,3.35,3.37,3.36,5.64,10.58,6.26,4.48
+156,FS-2/30,1.36,1.36,272,3.79,0,0,,388.2,3.54,3.44,3.21,3.35,3.55,6.08,11.3,7.33,5.3
+157,2.0,1.21,1.41,279,3.94,14.3,0.255,,,,,,,,,,,
+157,5.0,1.2,1.4,280,3.96,14.4,0.259,,,,,,,,,,,
+157,20.0,1.18,1.38,283,3.97,14.4,0.262,6.60,338.3,0.98,1.87,3.44,3.38,3.39,6.31,11.21,6.21,4.43
+157,FS-2/30,1.37,1.37,276,3.85,0,0,,395.0,3.54,3.47,3.28,3.26,3.5,6.23,11.67,7.45,5.2
+158,2.0,1.74,1.88,288,3.84,7.2,0.101,,,,,,,,,,,
+158,5.0,1.72,1.86,289,3.86,7.6,0.108,,,,,,,,,,,
+158,20.0,1.69,1.83,293,3.88,7.8,0.113,2.90,459.6,1.31,3.46,4.49,4.36,4.16,7.31,14.58,8.33,5.81
+158,FS-2/30,1.82,1.82,289,3.84,0,0,,483.9,3.27,4.48,4.36,4.18,4.16,7.18,14.43,8.54,5.92
+159,2.0,2.13,2.48,291,3.92,13.9,0.174,,,,,,,,,,,
+159,5.0,2.13,2.47,292,3.93,14.0,0.175,,,,,,,,,,,
+159,20.0,2.09,2.44,296,3.95,14.0,0.178,4.52,409.3,1.28,3.0,4.04,3.7,3.54,7.06,13.91,7.25,5.26
+159,FS-2/30,2.35,2.35,292,3.88,0,0,,504.1,2.8,4.45,4.8,4.37,4.2,7.43,15.68,8.95,6.02
+160,2.0,1.67,1.95,384,5.11,14.5,0.28,5.44,441.4,1.21,3.8,5.09,4.44,4.11,8.55,15.8,7.64,4.94
+160,5.0,1.66,1.94,388,5.13,14.6,0.282,,505.5,1.38,4.03,5.25,4.66,4.37,9.32,16.91,8.49,5.75
+160,20.0,1.65,1.93,391,5.16,14.6,0.283,5.51,528.5,1.55,4.05,5.36,4.7,4.49,9.65,17.5,8.8,6.04

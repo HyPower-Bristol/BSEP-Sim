@@ -1,0 +1,12 @@
+{
+  "source": "runs/e5_in718_40bar (configs/e5_in718_40bar.yaml)",
+  "pc": 4000000.0,
+  "of": 1.5,
+  "eps": 6.617087622664118,
+  "mdot_ox": 1.9292694305747635,
+  "mdot_fuel": 1.2861796203831757,
+  "dp_inj_over_pc_ox": 0.6,
+  "dp_inj_over_pc_fuel": 0.6,
+  "T_ox_inj": 90.17,
+  "T_fuel_inj": 417.53162669942486
+}

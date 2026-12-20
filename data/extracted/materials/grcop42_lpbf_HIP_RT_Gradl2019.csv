@@ -1,0 +1,8 @@
+property,T_K,value,unit,source,page_or_table,notes
+UTS,294.26,358.5,MPa,"Gradl, Protz, Cooper, Garcia, AIAA-2019-4228 (NTRS 20190030433)",Table 3 p.14,"GRCop-42 SLM Concept M2 (MSFC), HIP; RT 70 F assumed 294.26 K; printed 52 ksi; no scatter stated; ASTM E8 round 0.25 in; single average per source"
+yield_0.2,294.26,173.1,MPa,"Gradl, Protz, Cooper, Garcia, AIAA-2019-4228 (NTRS 20190030433)",Table 3 p.14,"GRCop-42 SLM Concept M2 (MSFC), HIP; printed 25.1 ksi"
+elongation,294.26,32.2,percent,"Gradl, Protz, Cooper, Garcia, AIAA-2019-4228 (NTRS 20190030433)",Table 3 p.14,"GRCop-42 SLM Concept M2 (MSFC), HIP"
+UTS,294.26,355.1,MPa,"Gradl, Protz, Cooper, Garcia, AIAA-2019-4228 (NTRS 20190030433)",Table 3 p.14,"GRCop-42 SLM EOS M400 (vendor), HIP; RT 70 F assumed 294.26 K; printed 51.5 ksi; no scatter stated; ASTM E8 round 0.25 in; single average per source"
+yield_0.2,294.26,172.4,MPa,"Gradl, Protz, Cooper, Garcia, AIAA-2019-4228 (NTRS 20190030433)",Table 3 p.14,"GRCop-42 SLM EOS M400 (vendor), HIP; printed 25 ksi"
+elongation,294.26,33.6,percent,"Gradl, Protz, Cooper, Garcia, AIAA-2019-4228 (NTRS 20190030433)",Table 3 p.14,"GRCop-42 SLM EOS M400 (vendor), HIP"
+note,,"No elevated-temperature tensile for L-PBF GRCop-42 in any held open source (NASA data are in AIAA book appendix, paywalled)",,"Gradl, Protz, Cooper, Garcia, AIAA-2019-4228 (NTRS 20190030433)",,

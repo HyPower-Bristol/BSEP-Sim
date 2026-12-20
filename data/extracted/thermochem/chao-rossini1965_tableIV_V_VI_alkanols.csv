@@ -1,0 +1,24 @@
+# source: Chao and Rossini 1965, J. Chem. Eng. Data 10(4):374-379, doi:10.1021/je60027a022; held at data/external/library/chao-rossini1965/
+# Table IV (PDF p3, printed p376): -dHc(o) liquid state at 25 C, kJ/mol and kcal/mol; Table VI (PDF p5, printed p378): dHf(o) liquid state at 25 C. Uncertainties as printed are TWICE the standard deviation (table footnote). 1 cal = 4.184 J exactly (p375)
+# transcription method: table (typed). Checked against image: yes, 230 dpi crops for rows methanol..1-hexanol of Table IV and all of Table VI; rows 1-hexanol..1-decanol of Table IV read at 140 dpi only
+# columns: minus_dHc_25C_kJ etc. are the positive printed magnitudes (-dHc); dHf values carry their printed minus sign
+compound,minus_dHc_25C_kJ_per_mol,unc_kJ,minus_dHc_25C_kcal_per_mol,unc_kcal,dHf_liq_25C_kJ_per_mol,unc_kJ_f,dHf_liq_25C_kcal_per_mol,unc_kcal_f
+Methanol,725.69,0.13,173.45,0.03,-239.49,0.17,-57.24,0.04
+Ethanol,1367.57,0.26,326.86,0.06,-276.98,0.29,-66.20,0.07
+1-Propanol,2019.40,0.30,482.64,0.07,-304.55,0.38,-72.79,0.09
+2-Propanol,2006.91,0.22,479.66,0.05,-317.02,0.29,-75.77,0.07
+1-Butanol,2677.46,0.61,639.92,0.15,-325.81,0.67,-77.87,0.16
+2-Butanol,2660.57,0.54,635.89,0.13,-342.67,0.59,-81.90,0.14
+2-Methyl-1-propanol,2669.65,0.59,638.06,0.14,-333.59,0.63,-79.73,0.15
+1-Pentanol,3324.64,0.37,794.61,0.09,-357.94,0.50,-85.55,0.12
+2-Pentanol,3315.44,0.68,792.41,0.16,-367.15,0.75,-87.75,0.18
+3-Pentanol,3312.26,0.48,791.65,0.11,-370.33,0.59,-88.51,0.14
+2-Methyl-1-butanol,3325.97,0.55,794.92,0.13,-356.64,0.63,-85.24,0.15
+3-Methyl-1-butanol,3326.21,0.50,794.98,0.12,-356.39,0.59,-85.18,0.14
+2-Methyl-2-butanol,3303.08,0.45,789.45,0.11,-379.53,0.54,-90.71,0.13
+3-Methyl-2-butanol,3315.93,0.63,792.53,0.15,-366.64,0.71,-87.63,0.17
+1-Hexanol,3982.60,0.92,951.86,0.22,-379.36,1.00,-90.67,0.24
+1-Heptanol,4642.52,0.69,1109.59,0.17,-398.78,0.84,-95.31,0.20
+1-Octanol,5295.46,1.00,1265.65,0.24,-425.18,1.13,-101.62,0.27
+1-Nonanol,5940.80,1.06,1419.89,0.25,-459.19,1.21,-109.75,0.29
+1-Decanol,6599.65,0.75,1577.35,0.18,-479.74,0.96,-114.66,0.23

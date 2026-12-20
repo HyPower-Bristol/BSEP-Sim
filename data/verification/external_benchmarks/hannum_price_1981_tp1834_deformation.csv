@@ -1,0 +1,13 @@
+source,source_pdf_page,printed_page,table,material,serial,deformation_polar_mm,deformation_photo_mm,failure_site_wall_mm,accumulated_cycles,hardness_RB_as_fabricated,hardness_RB_failure_site,note
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,Narloy-Z,140,0.196,0.196,0.592,301,33.0,57.0,
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,Narloy-Z,150,0.135,0.135,0.65,154,45.0,60.0,
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,Heat-treated Amzirc,82,0.03,,,99,,,intermediate point
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,Heat-treated Amzirc,82,0.135,0.089,0.711,250,10.0,15.0,postfailure; cycles to failure uncertain (table note b)
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,OFHC copper,74,0.16,,,114,,,intermediate
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,OFHC copper,74,0.173,,,124,,,intermediate
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,OFHC copper,74,0.155,,,124,,,plaster cast
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,OFHC copper,74,0.183,,,154,,,plaster cast
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,OFHC copper,74,0.216,,,184,,,plaster cast
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,OFHC copper,74,0.404,0.399,0.29,193,15.0,9.0,postfailure
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,OFHC copper,75,0.091,,,94,,,intermediate
+Hannum and Price NASA TP-1834 (1981),14,10,Table I,OFHC copper,75,0.361,0.356,0.277,202,12.0,,postfailure; hardness at failure site printed as <0 (sic)

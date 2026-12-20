@@ -1,0 +1,13 @@
+# source: Gross, NAS 9-15958 Task I data dump (NTRS 19810002721), PDF p20 (printed p12), Figure II-4 "Gas-Side Heat Transfer - Turbulent Regime"
+# quantity: dimensionless local coefficient Cg in h_g = Cg * rho_f * U_e * cp_f * Re_f^-0.2 * Pr_f^-0.6 (Tf = 0.5*(Tr+Twg)) vs dZ/rt (axial distance from throat / throat radius; dZ/rt<0 is convergent side)
+# method: figure-digitised from 130 dpi render, axes calibrated from labelled ticks (Cg 0.017-0.026, dZ/rt -1.5..1.0); reading resolution about +-0.0003 in Cg and +-0.05 in dZ/rt. Endpoints and minimum are labelled-tick readings (0.023 at -1.5, minimum 0.018 near -0.1, 0.021 at 1.0)
+# checked against image: yes
+# NOTE: this Cg is NOT the Bartz Cg of the 1960 paper. It is a dimensionless pipe-flow-type coefficient (0.018-0.023, comparable to 0.026 Dittus-Boelter-type constant) with a throat dip representing flow acceleration.
+dZ_over_rt,Cg
+-1.5,0.0230
+-1.0,0.0222
+-0.5,0.0191
+-0.1,0.0180
+0.0,0.0180
+0.5,0.0199
+1.0,0.0210

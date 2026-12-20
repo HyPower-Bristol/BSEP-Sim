@@ -1,0 +1,15 @@
+# source: Stark 2010 dissertation. Fig. 4.22 printed p. 65 (PDF p. 83): cold-gas TIC (GN2, R*=10 mm, eps 20.6) side load at nozzle exit plane vs p0/pa, compact bending tube. Fig. 4.74 printed p. 107 (PDF p. 125): hot-gas CALO config. C (LOX/GH2, Vulcain-2-like film-cooled ribbed Inconel skirt, P8 test stand, ambient pressure = test-cell air) side load vs pc/pa.
+# quantity: peak / envelope side force, equivalent force at nozzle exit, perpendicular to thrust axis. The raw traces are dense scatter (Fig. 4.74) or noisy lines (Fig. 4.22); only coarse envelope readings are recorded, no point-by-point digitisation.
+# transcription method: figure-digitised, resolution about +-3 N (Fig. 4.22) and +-0.05 kN (Fig. 4.74) in force, +-1 in pressure ratio
+# checked against image: yes (both page images viewed); text anchors (peak positions) from sections 4.2.1 and 4.3.3
+# note: Fig. 4.74 has a data gap pc/pa 15-30 (fast ramp through chugging, p. 106); config. C first line of text: peak at pc/pa = 45-60, linear (full-flow) behaviour above 80.
+figure,case,ratio_axis,ratio_value,side_force,unit,method,note
+4.22,cold TIC start-up (dp0/dt>0),p0/pa,35,51,N,figure-digitised,dominant start-up peak; absent in shut-down
+4.22,cold TIC shut-down (dp0/dt<0),p0/pa,26,40,N,figure-digitised,single spike
+4.22,cold TIC start-up,p0/pa,5,25,N,figure-digitised,low-ratio peak from restricted/closed-bubble reattachment (text: about twice TOP value below p0/pa=10)
+4.22,cold TIC both,p0/pa,20-45,10-20,N,figure-digitised,typical mid-level trace amplitude
+4.22,cold TIC both,p0/pa,50-60,2-10,N,figure-digitised,full-flow baseline
+4.74,hot CALO config C peak,pc/pa,55,0.83,kN,figure-digitised,highest scatter point (dpc/dt>0)
+4.74,hot CALO config C peak envelope,pc/pa,45-60,0.5-0.8,kN,figure-digitised,"text: maximum in range pc/pa = 45-60"
+4.74,hot CALO config C start-up low peak,pc/pa,10,0.25,kN,figure-digitised,"scatter points to ~0.25 kN near pc/pa 8-12 (shut-down marks)"
+4.74,hot CALO config C full-flow,pc/pa,80-115,0.0-0.2,kN,figure-digitised,"text: linear behaviour above pc/pa = 80 (full-flowing nozzle)"

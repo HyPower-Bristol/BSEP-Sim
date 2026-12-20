@@ -1,0 +1,105 @@
+# E5 cooling channels, optimised against the real printed 3-D channel (docs/e5/channel-optimisation.md). Variant of e5_60bar_2kN_design.yaml; the design file is unchanged.
+name: e5_f02
+operating: {pc: 6000000.0, of: 1.5, eta_cstar: 0.94}
+chamber: {thrust: 2000.0, eps: 7.5, contraction: 7.0, l_star: 1.2, theta_conv_deg: 30.0,
+  r_cu_over_rt: 1.0, r1_over_rt: 4.0, r2_over_rt: 1.0, divergent: parabola, theta_n_deg: 23.0,
+  theta_e_deg: 5.5, l_frac: 1.05, lambda_div: 0.9964}
+cooling:
+- coolant: IPA
+  n_channels: 8
+  layout: single
+  passes: 2
+  direction: counter
+  x_from: injector
+  x_to: exit
+  width:
+    chamber: 0.004188026813975371
+    throat: 0.003455783850291083
+    exit: 0.004710652484520263
+    points:
+    - [-40.0, 0.004188026813975371]
+    - [-2.399721246485967, 0.004188026813975371]
+    - [-1.1013931128059302, 0.003455783850291083]
+    - [0.38041036976986087, 0.003455783850291083]
+    - [1.5805488199332887, 0.004710652484520263]
+    - [10.0, 0.004710652484520263]
+  height:
+    chamber: 0.002850529262131235
+    throat: 0.001507487355677399
+    exit: 0.0028579115042177325
+    points:
+    - [-40.0, 0.002850529262131235]
+    - [-2.399721246485967, 0.002850529262131235]
+    - [-1.1013931128059302, 0.001507487355677399]
+    - [0.38041036976986087, 0.001507487355677399]
+    - [1.5805488199332887, 0.0028579115042177325]
+    - [10.0, 0.0028579115042177325]
+  wall:
+    chamber: 0.0008
+    throat: 0.0008022090626683962
+    exit: 0.0008022090626683962
+    points:
+    - [-40.0, 0.0008]
+    - [-2.399721246485967, 0.0008]
+    - [-1.1013931128059302, 0.0008022090626683962]
+    - [0.38041036976986087, 0.0008022090626683962]
+    - [1.5805488199332887, 0.0008022090626683962]
+    - [10.0, 0.0008022090626683962]
+  helix_deg: 64.10055063396872
+  p_in: null
+  T_in: 293.15
+  correlation: dittus_boelter
+  n_stations: 150
+  ra: 1.35e-05
+  roof_overhang_deg: 45.0
+  build: nozzle_up
+  corner_fillet: 0.0002
+  split_outside: [-2.8585556599786828, 7.5]
+  helix_points:
+  - [-40.0, 64.10055063396872]
+  - [-2.399721246485967, 64.10055063396872]
+  - [-1.1013931128059302, 64.072294908735]
+  - [0.38041036976986087, 64.072294908735]
+  - [1.5805488199332887, 62.814082429733894]
+  - [10.0, 62.814082429733894]
+  roof_shape: gable
+  roof_helix_at: closeout
+  roof_overhang_points:
+  - [-40.0, 46.776146010109365]
+  - [-6.0, 46.77614601011598]
+  - [-4.5, 53.2901680215736]
+  - [-3.5, 47.1571650455878]
+  - [-3.0, 47.357226053804176]
+  - [-2.5, 53.54128494590362]
+  - [-2.0, 57.12323327920083]
+  - [-1.5, 57.539210867405146]
+  - [-1.0, 56.81474316132668]
+  - [-0.6, 48.61413321565852]
+  - [-0.3, 47.5211846863188]
+  - [-0.1, 48.79978737022504]
+  - [0.1, 62.68445705010873]
+  - [0.3, 55.30498262031317]
+  - [0.6, 47.70514842020745]
+  - [1.0, 49.24840492352245]
+  - [1.5, 49.753188687729605]
+  - [2.0, 49.42334192204357]
+  - [3.0, 48.55518933616762]
+  - [5.0, 48.79219131128748]
+  - [10.0, 45.0]
+  roughness_orientation: {}
+feed: {dp_inj_over_pc_fuel: 0.2, dp_inj_over_pc_ox: 0.2, dp_orifice_ox: 0.0, dp_lines_fuel: 167000.0,
+  p_fuel_delivery: 8851325.0, p_ox_delivery: 9101325.0, mdot_fuel_max: 1.4, mdot_ox_max: 3.0}
+structures: {tensile_condition: wrought_Haynes_plate, modulus_condition: wrought_SM_T4,
+  expansion_condition: wrought_Haynes, skip_life_without_ra: true, closeout_thickness: 0.0013532188268193922,
+  meop_g: 9000000.0}
+liner: IN718_wrought_Haynes
+gas_side:
+  scale: 1.0
+  radiation: true
+  ratio_table: data/gas_side/e5_280/e5_280_cfd_B.csv
+  roughness: {ra: 1.35e-05, finished_from: injector, finished_to: 0.02}
+deposit: {thickness: 2.9999999999999997e-05, conductivity: 0.62}
+injector: {n_elements: 4, t_post: 0.0005}
+transient: {profile: ael, ael_file: data/r2s_drive/R2S-26/test_data/20260707_AEL_J1_IPSA/20260707-102.h5}
+losses: {}
+limits_profile: e5_project

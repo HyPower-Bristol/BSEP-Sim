@@ -1,0 +1,20 @@
+# source: NTRS 20090001890 (Kenny et al. 2008 slides), PDF page 16, figure "Average Film Thickness Variation"
+# quantity: spatially averaged inner film thickness in nozzle, normalised by its value at 0.10 MPa (dimensionless). Absolute value at 0.10 MPa not stated on this slide; slide 15 shows average film thickness axis 0.30-0.55 mm with Bazarov average 0.43 mm, Doumas and Laster maximum 0.40 mm, Bazarov exit 0.31 mm (figure-level, not tabulated here).
+# transcription method: figure-digitised, resolution +/-0.003 (normalised), Pc +/-0.03 MPa
+# checked against image: yes (slide 15 absolute profiles NOT digitised: 15 overlaid unlabeled profile curves)
+Pc_MPa,h_over_h_at_0p10MPa
+0.10,1.000
+0.34,1.026
+0.69,1.016
+1.03,1.053
+1.38,1.097
+1.72,1.104
+2.07,1.124
+2.42,1.124
+2.76,1.160
+3.10,1.139
+3.45,1.165
+3.79,1.201
+4.14,1.177
+4.48,1.157
+4.82,1.151

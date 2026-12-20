@@ -1,0 +1,34 @@
+# Study 3: thrust and chamber contraction ratio trade (grid; `bsep trade`). Same hardware rules and heat-load cases as the other two studies; the channels are re-laid
+# at every point by the helix (65 deg) and split macros, heights are in x/r_t so they scale with the throat.
+name: e5_thrust_contraction
+description: "Thrust 1-3 kN against contraction ratio 3-8: wall, pressure margin, flows, rib."
+base: configs/e5_60bar_2kN_65split_90bar.yaml
+set:
+  structures: null
+  transient: null
+  injector: null
+  cooling.0.n_stations: 100
+ipa_table: true
+cases:
+  JPLmed_30um:
+    gas_side: {scale: 1.0, radiation: true, ratio_table: data/gas_side/jpl_matched_median_2026-12-16.csv}
+    deposit: {thickness: 3.0e-5, conductivity: 0.62}
+  JPLmax_30um:
+    gas_side: {scale: 1.0, radiation: true, ratio_table: data/gas_side/jpl_matched_highest_2026-12-16.csv}
+    deposit: {thickness: 3.0e-5, conductivity: 0.62}
+macros:
+  helix: {angle: 65, min_rib: 1.05e-3, true_width: 1.5e-3}
+  split: {min_rib: 1.1e-3}
+metric_params:
+  pressure_margin_stacked_bar: {dp_factor: 1.5, manifold_bar: 1.67, injector_cd_bar: 1.48}
+variables:
+  - {path: chamber.thrust, low: 1000, high: 3000, label: Sea-level thrust target, unit: N}
+  - {path: chamber.contraction, low: 3, high: 8, label: Chamber contraction ratio, unit: "-"}
+objectives:
+  - {metric: T_wg_max_K, sense: min, case: worst}
+constraints:
+  - {metric: pressure_margin_stacked_bar, op: ">=", limit: 0.0, label: stacked pressure margin}
+  - {metric: rib_min_mm, op: ">=", limit: 1.05, label: minimum rib}
+  - {metric: mdot_fuel_margin_kg_s, op: ">=", limit: 0.0, label: fuel flow limit}
+record: [jacket_dp_bar, T_coolant_out_K, mdot_kg_s, mdot_fuel_kg_s, length_mm, r_t_mm, n_channels, isp_div_s]
+method: {name: grid, levels: 5}

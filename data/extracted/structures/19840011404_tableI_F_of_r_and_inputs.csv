@@ -1,0 +1,19 @@
+# source: NASA CR-168261 (NTRS 19840011404)
+# section A: Table I, F-bar(r) for Eq 24 clamped-beam creep deflection (PDF p28, printed p20). table, checked against page image: yes
+# section B: stress-to-rupture table typed into the Appendix C FORTRAN input (PDF p73, printed p65). table, checked against page image: yes. Temperature NOT stated in the listing; the plotted family (Fig B-4, PDF p70) is for 700-1500 F. Fatigue table same as CR-165585 NARloy-Z input (see 19820013379_fatigue_curves_and_worked_examples.csv section A).
+section,x,y,x_label,y_label
+A,1,0.250,r,Fbar
+A,2,0.206,r,Fbar
+A,3,0.170,r,Fbar
+A,4,0.148,r,Fbar
+A,5,0.133,r,Fbar
+A,6,0.122,r,Fbar
+A,7,0.114,r,Fbar
+A,8,0.105,r,Fbar
+A,9,0.100,r,Fbar
+A,10,0.093,r,Fbar
+B,0.1,6.0,rupture time (hours),stress (ksi)
+B,0.8,4.0,rupture time (hours),stress (ksi)
+B,8.0,2.5,rupture time (hours),stress (ksi)
+B,100,1.5,rupture time (hours),stress (ksi)
+B,1000,1.0,rupture time (hours),stress (ksi)

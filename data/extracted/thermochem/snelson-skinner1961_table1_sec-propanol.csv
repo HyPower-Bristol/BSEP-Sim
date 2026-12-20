@@ -1,0 +1,11 @@
+# source: Snelson and Skinner 1961, Trans. Faraday Soc. 57:2125-2131, doi:10.1039/tf9615702125; held at data/external/library/snelson-skinner1961/ ; PDF p3 (printed p2127), Table 1 sec-Propanol (also Table 5 n-propanol, PDF p4 printed p2128, not used here)
+# transcription method: table (typed); checked against image: yes (260 dpi crop)
+# Calorimeter: m.w. 60.094; E_s = 153.529 +/- 0.010 kJ/ohm; E_c = 0.237 kJ/ohm; q_w = 13.2 J
+# expt columns: mass in vacuo (g), mass from CO2 (g), dR_c (ohm), q_M (J), q_i (J), q_nit (J), -dU_c(o)/M (kJ/g)
+expt,mass_in_vacuo_g,mass_from_CO2_g,dR_c_ohm,q_M_J,q_i_J,q_nit_J,minus_dU_over_M_kJ_per_g
+1,1.18338,1.18273,0.267784,1725.5,28.4,nil,33.321
+2,1.16054,1.15951,0.263551,1860.0,27.1,0.6,33.311
+3,1.15039,1.14776,0.260780,1819.4,26.8,0.6,33.316
+4,1.10779,1.10451,0.250664,1709.5,29.9,0.6,33.309
+5,1.16366,1.15931,0.263543,1860.0,27.4,0.9,33.316
+mean,,,,,,,33.315

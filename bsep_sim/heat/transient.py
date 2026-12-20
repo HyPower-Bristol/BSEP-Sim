@@ -1,0 +1,326 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Transient conjugate regen model: start-up, firing and shutdown of one coolant circuit. SI units.
+
+Same physics as heat/regen.py (Bartz-type gas side supplied by the caller, 1-D liner conduction, straight-fin rib,
+Colebrook friction), made time-dependent:
+
+  liner      n_l cylindrical finite volumes per station (nodes on the hot face, interior and the cold face), sector of
+             one channel; conductance 2 pi k(T) / (n ln(r_b/r_a)) per unit axial length; capacity rho c_p(T) V.
+             The cold-face node also carries half the rib metal (assumption: the rib's lower half follows T_wc).
+  closeout   one lumped node per station: closeout shell (thickness t_c) + the other half of the rib; exchanges heat
+             with the coolant only, h_c (w + h) path_factor (closeout underside + upper half of the rib sides,
+             assumption); outer surface adiabatic. In steady firing it carries no heat and sits at T_b; in a
+             transient it lags, which is what the mismatch strain sees.
+  coolant    upwind finite volumes along the channel path with their liquid hold-up; energy in temperature form with
+             tabulated enthalpy; pressure quasi-steady from the outlet pressure p_out(t) upstream by friction
+             (64/Re below 2300, Colebrook above 4000, linear blend between; no acceleration term).
+             Heat transfer: the caller's turbulent correlation for Re >= RE_TURB (10^4); below 2300 the fully
+             developed laminar Nu for constant wall temperature in rectangular ducts (Shah & London 1978, as
+             tabulated in Incropera & DeWitt Table 8.1; not re-read from a held copy), interpolated in aspect ratio;
+             between, the intermittency interpolation Nu = (1 - g) Nu_lam + g Nu_turb(RE_TURB),
+             g = (Re - 2300)/(RE_TURB - 2300) (Gnielinski 2013, Int. J. Heat Mass Transfer 63:134, as recalled; not
+             re-read from a held copy), which keeps h_c continuous. Natural convection is not modelled.
+  boiling    not modelled. Two flags: WALL SUPERHEAT where T_wc > T_sat(p) with subcooled bulk (onset of subcooled
+             nucleate boiling; the single-phase h_c then under-states the heat transfer, conservative for the wall,
+             up to the critical heat flux, which is not checked); BULK BOILING where T_b reaches T_sat(p): the table
+             continues as a fictitious liquid there (smooth, not physical), so results from then on are not valid.
+  gas side   q(x, T_wg, t) from the caller (0 before ignition / after cut-off).
+
+Properties: IN718 c_p and density from Agazhanov et al. 2019 (bsep_sim.materials.liner.in718_cp), conductivity from
+the circuit's liner condition. Integrated with scipy solve_ivp (BDF) and a block-sparse Jacobian pattern.
+STATUS: verified (steady limit against regen.march, energy closure, slab step response); validation against
+measured transients: see docs/models/transient-regen.md.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Callable
+
+import numpy as np
+from scipy.integrate import solve_ivp
+from scipy.optimize import brentq
+from scipy.sparse import lil_matrix
+
+from bsep_sim.fastinterp import interp as _interp
+
+from .regen import colebrook, fin_efficiency
+
+RE_TURB = 1.0e4
+# Shah & London 1978 / Incropera Table 8.1: Nu_T (constant wall temperature) vs b/a (long side over short side)
+_NU_T_AR = (1.0, 1.43, 2.0, 3.0, 4.0, 8.0, 1e6)
+_NU_T = (2.98, 3.08, 3.39, 3.96, 4.44, 5.60, 7.54)
+
+
+def nu_laminar_rect(w, h):
+    ar = max(w, h) / min(w, h)
+    return float(np.interp(math.log(ar), np.log(_NU_T_AR), _NU_T))
+
+
+def _friction(re, rr):
+    """Darcy f: 64/Re below 2300, Colebrook above 4000, linear blend between (continuous for the integrator)."""
+    if re < 2300.0:
+        return 64.0 / re
+    if re >= 4000.0:
+        return colebrook(re, rr)
+    w = (re - 2300.0) / 1700.0
+    return (1.0 - w) * 64.0 / re + w * colebrook(re, rr)
+
+
+class IPATable:
+    """Liquid IPA properties tabulated from regen.IPACoolant on a (p, T) grid, bilinear interpolation. Above the
+    last liquid node of each isobar the table is continued as a fictitious liquid (h extended with the last liquid
+    c_p, other properties held) so that the equations stay smooth; such states (T >= T_sat(p) - 0.5 K) are reported
+    as boiling and are not physical."""
+
+    def __init__(self, coolant, T=np.arange(280.0, 601.0, 5.0),
+                 p=np.array([1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90]) * 1e5):
+        from bsep_sim.props import ipa
+        self.T, self.p = np.asarray(T, float), np.asarray(p, float)
+        self.clamped = 0
+        self.tsat = np.array([brentq(lambda t: ipa.psat_ancillary(t) - pp, 250.0, ipa.TC - 1e-3) if pp < ipa.PC
+                              else np.inf for pp in self.p])
+        self.tab = {k: np.full((len(self.p), len(self.T)), np.nan) for k in ("rho", "h", "cp", "mu", "k")}
+        for i, pp in enumerate(self.p):
+            for j, tt in enumerate(self.T):
+                if tt < self.tsat[i] - 0.5:
+                    s = coolant.state_Tp(float(tt), float(pp))
+                    for k in self.tab:
+                        self.tab[k][i, j] = getattr(s, k)
+            jl = np.nonzero(~np.isnan(self.tab["h"][i]))[0][-1]   # continue above saturation (see docstring)
+            for k in self.tab:
+                self.tab[k][i, jl + 1:] = self.tab[k][i, jl]
+            self.tab["h"][i, jl + 1:] = self.tab["h"][i, jl] + self.tab["cp"][i, jl] * (self.T[jl + 1:] - self.T[jl])
+
+    def tsat_at(self, p):
+        return float(_interp(p, self.p, self.tsat))
+
+    def __call__(self, T, p):
+        boil = T >= self.tsat_at(p) - 0.5
+        if not (self.p[0] <= p <= self.p[-1] and self.T[0] <= T <= self.T[-1]):
+            # integrator trial states can leave the table; clamp, and count it so run() can flag recorded states
+            self.clamped += 1
+            p = min(max(p, self.p[0]), self.p[-1])
+            T = min(max(T, self.T[0]), self.T[-1])
+        i = min(np.searchsorted(self.p, p) - 1, len(self.p) - 2)
+        i = max(i, 0)
+        j = min(max(np.searchsorted(self.T, T) - 1, 0), len(self.T) - 2)
+        a = (p - self.p[i]) / (self.p[i + 1] - self.p[i])
+        b = (T - self.T[j]) / (self.T[j + 1] - self.T[j])
+        out = {}
+        for k, A in self.tab.items():
+            out[k] = ((1 - a) * (1 - b) * A[i, j] + a * (1 - b) * A[i + 1, j] + (1 - a) * b * A[i, j + 1]
+                      + a * b * A[i + 1, j + 1])
+        out["T"], out["boil"] = T, boil
+        return out
+
+
+@dataclass
+class Inputs:
+    mdot: Callable          # t -> circuit coolant mass flow [kg/s]
+    p_out: Callable         # t -> coolant outlet pressure [Pa]
+    T_in: Callable          # t -> coolant inlet temperature [K]
+    gas_q: Callable         # (x, T_wg, t) -> hot-wall heat flux [W/m2]
+
+
+@dataclass
+class TransientResult:
+    t: np.ndarray
+    x: np.ndarray
+    T_wg: np.ndarray        # (n_t, n_x)
+    T_wc: np.ndarray
+    T_closeout: np.ndarray
+    T_b: np.ndarray
+    p: np.ndarray
+    q: np.ndarray
+    h_c: np.ndarray
+    Q_coolant: np.ndarray   # (n_t,) heat into the coolant, W
+    Q_gas: np.ndarray       # (n_t,) heat from the gas, W
+    boiling: np.ndarray     # (n_t, n_x) bool: bulk coolant at saturation
+    regime: np.ndarray      # (n_t, n_x) 0 laminar, 1 transition, 2 turbulent
+    flags: list = field(default_factory=list)
+    wall_superheat: np.ndarray | None = None   # (n_t, n_x) bool: T_wc above T_sat(p)
+    T_nodes: np.ndarray | None = None          # (n_t, n_x, n_liner + 1) liner node temperatures, hot face first (run(keep_nodes=True))
+
+
+class TransientCircuit:
+    def __init__(self, contour, channels, props, coolant_h, k_wall, cp_wall, rho_wall, *, t_closeout,
+                 direction="counter", n_stations=60, n_liner=6, x_range=None, re_turb=RE_TURB):
+        self.con, self.ch, self.props, self.coolant_h = contour, channels, props, coolant_h
+        self.k, self.cp, self.rho_w, self.re_turb = k_wall, cp_wall, rho_wall, re_turb
+        x0, x1 = x_range if x_range else (contour.x_injector, contour.x_exit)
+        xs = np.linspace(x0, x1, n_stations)
+        if direction not in ("counter", "co"):
+            raise ValueError("direction must be 'counter' or 'co'")
+        self.x = xs[::-1] if direction == "counter" else xs
+        self.N, self.nl = n_stations, n_liner
+        rs = np.array([float(contour.radius(xi)) for xi in self.x])
+        seg = np.hypot(np.diff(self.x), np.diff(rs))                # contour arc length between stations
+        self.seg = seg
+        L = np.zeros(n_stations)                                    # cell length: half segments either side
+        L[:-1] += seg / 2
+        L[1:] += seg / 2
+        if channels.n_wall != channels.n:
+            raise ValueError("interleaved legs (n_circ != n) are not supported by the transient model")
+        self.n = channels.n
+        g = []
+        for xi, r, Li in zip(self.x, rs, L):
+            w, h, t, _, land, area, dh = channels.section(xi, r)
+            n = channels.n * channels.branches(xi)
+            pf = channels.path_factor(xi)
+            rr = r + t * np.linspace(0.0, 1.0, n_liner + 1)
+            G = 2 * math.pi / (n * np.log(rr[1:] / rr[:-1]))         # per (W/m K): multiply by k
+            Vn = np.zeros(n_liner + 1)
+            Vc = math.pi * (rr[1:] ** 2 - rr[:-1] ** 2) / n
+            Vn[:-1] += Vc / 2
+            Vn[1:] += Vc / 2
+            r1 = r + t
+            V_rib = math.pi * ((r1 + h) ** 2 - r1 ** 2) / n - w * h * pf
+            Vn[-1] += V_rib / 2
+            V_out = math.pi * ((r1 + h + t_closeout) ** 2 - (r1 + h) ** 2) / n + V_rib / 2
+            g.append(dict(n=n, r=r, w=w, h=h, t=t, land=land, area=area, dh=dh, pf=pf, G=G, Vn=Vn, V_out=V_out,
+                          pg=2 * math.pi * r / n, L=Li, A_out=(w + h) * pf))
+        self.g = g
+        self.nw = n_liner + 2                                        # wall unknowns per station
+        self.ny = self.N * self.nw + self.N                          # + coolant temperature per station
+
+    def _idx_cool(self, j):
+        return self.N * self.nw + j
+
+    def _hc(self, j, Tb, Twc, p, m):
+        gj = self.g[j]
+        s = self.props(Tb, p)
+        mu, k, cp = s["mu"], s["k"], s["cp"]
+        G = m / (gj["n"] * gj["area"])
+        re = abs(G) * gj["dh"] / mu
+        pr = cp * mu / k
+        nu_l = nu_laminar_rect(gj["w"], gj["h"])
+        if re < 2300.0:
+            return nu_l * k / gj["dh"], 0, s
+        # wall-referenced properties (used only by property-ratio correlations) clamped to the table top
+        Tw_ = min(Twc, float(self.props.T[-1])) if hasattr(self.props, "T") else Twc
+        wall = _S(self.props(Tw_, p))
+        re_c = max(re, self.re_turb)
+        h_turb = self.coolant_h(dict(bulk=_S(s), wall=wall, Re=re_c, Pr=pr, Dh=gj["dh"], l_from_inlet=1.0, x=0.0,
+                                     p=p))
+        if re >= self.re_turb:
+            return h_turb, 2, s
+        w = (re - 2300.0) / (self.re_turb - 2300.0)               # intermittency interpolation (continuous)
+        return (1.0 - w) * nu_l * k / gj["dh"] + w * h_turb, 1, s
+
+    def _boil(self, T, p):
+        return T >= self.props.tsat_at(p) - 0.5 if hasattr(self.props, "tsat_at") else False
+
+    def _pressures(self, Tb, t, m):
+        p = np.empty(self.N)
+        p[-1] = self.inp.p_out(t)
+        for j in range(self.N - 2, -1, -1):
+            gj = self.g[j + 1]
+            s = self.props(Tb[j + 1], p[j + 1])
+            G = m / (gj["n"] * gj["area"])
+            re = max(abs(G) * gj["dh"] / s["mu"], 1.0)
+            f = _friction(re, self.ch.rel_roughness(gj["dh"]))
+            dsp = self.seg[j] * 0.5 * (gj["pf"] + self.g[j]["pf"])
+            p[j] = p[j + 1] + f * dsp / gj["dh"] * G * abs(G) / (2.0 * s["rho"])
+        return p
+
+    def _rhs(self, t, y, record=None):
+        N, nw = self.N, self.nw
+        m = max(self.inp.mdot(t), 0.0)
+        Tw = y[:N * nw].reshape(N, nw)
+        Tb = y[N * nw:]
+        p = self._pressures(Tb, t, m)
+        dy = np.zeros_like(y)
+        Tin = self.inp.T_in(t)
+        for j in range(N):
+            gj = self.g[j]
+            T = Tw[j]
+            nl = self.nl
+            Twg, Twc, Tc = T[0], T[nl], T[nl + 1]
+            hc, reg, s = self._hc(j, Tb[j], Twc, p[j], m)
+            q = self.inp.gas_q(self.x[j], Twg, t)
+            k = np.array([self.k(0.5 * (T[i] + T[i + 1])) for i in range(nl)])
+            Qcond = k * gj["G"] * (T[:nl] - T[1:nl + 1])           # W/m between liner nodes
+            eta = fin_efficiency(hc, self.k(Twc), gj["land"], gj["h"])
+            Qc = hc * (Twc - Tb[j]) * (gj["w"] + 2 * eta * gj["h"]) * gj["pf"]
+            Qo = hc * (Tc - Tb[j]) * gj["A_out"]
+            net = np.zeros(nl + 1)
+            net[0] += q * gj["pg"]
+            net[:-1] -= Qcond
+            net[1:] += Qcond
+            net[-1] -= Qc
+            cap = np.array([self.rho_w * self.cp(T[i]) for i in range(nl + 1)]) * gj["Vn"]
+            dy[j * nw:j * nw + nl + 1] = net / cap
+            dy[j * nw + nl + 1] = -Qo / (self.rho_w * self.cp(Tc) * gj["V_out"])
+            # coolant cell j: hold-up, upwind inflow from j-1 (or the inlet), heat from liner fin path + closeout
+            T_up = Tb[j - 1] if j > 0 else Tin
+            h_up = self.props(T_up, p[j])["h"]
+            hold = s["rho"] * gj["n"] * gj["area"] * gj["L"] * gj["pf"]
+            Qin = gj["n"] * gj["L"] * (Qc + Qo)                        # per cell: n channels x contour length
+            dy[self._idx_cool(j)] = (m * (h_up - s["h"]) + Qin) / (hold * s["cp"])
+            if record is not None:
+                record.append((j, Twg, Twc, Tc, Tb[j], p[j], q, hc, reg,
+                               s["boil"], self._boil(Twc, p[j]), Qin, q * gj["pg"] * gj["L"] * gj["n"]))
+        return dy
+
+    def _sparsity(self):
+        N, nw = self.N, self.nw
+        S = lil_matrix((self.ny, self.ny), dtype=int)
+        for j in range(N):
+            blk = list(range(j * nw, (j + 1) * nw)) + [self._idx_cool(j)]
+            for a in blk:
+                for b in blk:
+                    S[a, b] = 1
+            for jj in range(N):                                     # pressure couples all coolant temperatures
+                S[self._idx_cool(j), self._idx_cool(jj)] = 1
+                for a in range(j * nw, (j + 1) * nw):
+                    S[a, self._idx_cool(jj)] = 1
+        return S.tocsr()
+
+    def initial(self, T0):
+        y = np.full(self.ny, float(T0))
+        return y
+
+    def run(self, inputs: Inputs, t_span, y0, t_eval, max_step=0.05, rtol=1e-5, atol=1e-3, keep_nodes=False):
+        self.inp = inputs
+        sol = solve_ivp(self._rhs, t_span, y0, method="BDF", t_eval=t_eval, jac_sparsity=self._sparsity(),
+                        max_step=max_step, rtol=rtol, atol=atol)
+        flags = [] if sol.success else [f"transient: integrator stopped ({sol.message})"]
+        N, nl = self.N, self.nl
+        keys = ("T_wg", "T_wc", "T_closeout", "T_b", "p", "q", "h_c", "regime", "boiling", "superheat")
+        arr = {k: np.zeros((len(sol.t), N)) for k in keys}
+        Qc, Qg = np.zeros(len(sol.t)), np.zeros(len(sol.t))
+        n_clamp = getattr(self.props, "clamped", 0)
+        for it, (tt, yy) in enumerate(zip(sol.t, sol.y.T)):
+            rec = []
+            self._rhs(tt, yy, rec)
+            for (j, Twg, Twc, Tc, Tb, p, q, hc, reg, boil, sup, Qin, Qgas) in rec:
+                for k, v in zip(keys, (Twg, Twc, Tc, Tb, p, q, hc, reg, boil, sup)):
+                    arr[k][it, j] = v
+                Qc[it] += Qin
+                Qg[it] += Qgas
+        if getattr(self.props, "clamped", 0) > n_clamp:
+            flags.append("PROPERTIES: recorded coolant or wall states outside the IPA table were clamped to its edge")
+        if arr["superheat"].any():
+            on = arr["superheat"].any(axis=1)
+            flags.append(f"WALL SUPERHEAT: T_wc above T_sat(p) during {on.sum()} of {len(on)} output times, first at "
+                         f"t = {sol.t[np.argmax(on)]:.3f} s (subcooled nucleate boiling onset; single-phase h_c "
+                         "conservative; CHF not checked)")
+        if arr["boiling"].any():
+            i0 = int(np.argmax(arr["boiling"].any(axis=1)))
+            flags.append(f"BULK BOILING: coolant at saturation from t = {sol.t[i0]:.3f} s (results after that are not "
+                         "valid: boiling is not modelled)")
+        res = TransientResult(sol.t, self.x, arr["T_wg"], arr["T_wc"], arr["T_closeout"], arr["T_b"], arr["p"],
+                              arr["q"], arr["h_c"], Qc, Qg, arr["boiling"].astype(bool), arr["regime"].astype(int),
+                              flags, arr["superheat"].astype(bool))
+        if keep_nodes:
+            res.T_nodes = sol.y[:N * self.nw].T.reshape(len(sol.t), N, self.nw)[:, :, :nl + 1].copy()
+        return res
+
+
+class _S:
+    def __init__(self, d):
+        for k, v in d.items():
+            setattr(self, k, v)

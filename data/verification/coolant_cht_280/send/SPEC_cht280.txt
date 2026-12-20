@@ -1,0 +1,40 @@
+COOLANT CHT ON THE 280 mm DESIGN THROAT WINDOW, THROAT CURVE 1.0 r_t. 2026-12-19. Last Windows night: archive (P1) comes first, this is P2.
+Same method as the split65_2p3x / split65_jpl_silica30 final runs (chtMultiRegion, k-omega SST, y+ <= 2, Pr_t 0.85 in the model block, IPA tables at 76 bar with the
+outlet at the 1 bar level, IN718 conductivity from in718_conductivity.csv held at 27.1 W/m K above 1273 K, solid cp 500 constant, developed inlet, smooth walls, coarse mesh).
+WHAT CHANGED vs split65: (1) the contour (contraction 7, downstream throat arc 1.0 r_t: r_hot in the profile file is the new one); (2) the section is NOT a fixed gable:
+the two roof facets follow the wall slope (45 deg minimum overhang, built nozzle up), so the pentagon changes along x; (3) the channel height h_ch is 3.0 mm up to x = -22 mm,
+1.5 mm from -12.3 to +3.3 mm, back to 3.0 mm at +13 mm; (4) the hot-face law is h_g_eff(x) from the new gas-side table (CR7 CFD to the cylinder end, JPL rows after) with the
+silica 30 um layer (k 0.62) already in h_g_eff, as the silica30 case.
+
+FILES: design280_r2_profile.csv (rows every ~0.6 mm over about -23 to +21.5 mm), cases.csv, in718_conductivity.csv.
+Columns: x (m), r_hot (m, hot-wall radius), h_ch (m, radial channel height), h_g_eff (W/m2K, q = h_g_eff (T_drive - T_hot_face_metal), T_drive in cases.csv), g1_deg, g2_deg
+(roof facet angles), apex_frac f, w_normal_mm (1.5 true, normal to the channel), floor_F_mm, apex_A_mm, area_mm2 (nominal section area incl. 0.2 mm fillets), helix_deg (65).
+SECTION (plane normal to the channel; u radial from the liner face, v across; flat side wall at v = 0, liner at u = 0, closeout at u = h):
+ polygon (u,v): (0,0) (h,0) (h,F) (f h, F + A) (0,F), F = floor_F_mm, A = apex_A_mm, f = apex_frac; round ALL corners and the apex with r = 0.2 mm.
+ The apex stands A beyond the floor corner. g1 is the facet angle from the liner to the apex, g2 from the apex to the closeout (tan g1 = A/(f h), tan g2 = A/((1-f) h)).
+ The polygon is area-preserving (area = w h with w = 1.5 mm). Keep w_n true at every x. In the window the angles go from g1 8 deg, g2 73 deg at -23 mm to g1 39, g2 39 at the throat
+ to g1 63, g2 16 at +8 mm: the apex moves from the closeout side to the liner side. The gable points toward the injector (-x) side as before.
+Liner (hot wall) 0.8 mm, closeout 1.0 mm. Helix 65 deg TO THE GENERATRIX at the liner's coolant face, constant in x. 9 channels.
+Window x = -22.5 to +20.5 mm only (outside it each channel splits in two, not modelled). Coolant inlet +20.5 mm (developed), outlet -22.5 mm (counter flow): cases.csv has mdot per
+channel, inlet T, inlet p, outlet p. Hot face: q = h_g_eff(x) (T_drive - T_wall), T_drive 2772.71 K.
+
+BEFORE RUNNING (stop and report if it fails): helix check as the final run: at x = -20, -10, 0, +10 mm the coolant-face path per meridian mm within 2 % of 1/cos(65 deg) = 2.366;
+achieved section area at each of those stations within 2 % of area_mm2 and w_normal within 1 % of 1.5 mm (report achieved against nominal at -20, -12, -10, -4.9, -3.2, -1.6, 0, +4, +10).
+
+ACCEPTANCE CHECKS (fixed before any result; a failed check withdraws the run, and a fix is chosen by the check alone):
+ 1 Convergence: outlet temperature, Q_hot, Q_cool, window dp and the peak hot-face temperature steady between two 500-iteration windows: heats and dp within 0.5 %, peak within 1 K.
+ 2 Heat closure: Q_hot against mdot (h_out - h_in) from the table within 1 %; wall balance residual within 2 %.
+ 3 y+ at the coolant wall: maximum <= 2.0 (report max and mean).
+ 4 Pr_t 0.85 shown in the solver printout; p/rho fix as in the final run.
+ 5 Inlet mapped once; hot-wall mean change from the mapping reported (the final run: < 1 K).
+ 6 Report cell counts (fluid, solid). Coarse mesh only unless time is left: the one fine-mesh comparison we have (58 deg, earlier) was -2.9 K peak, +1.7 % h_c, +2.1 % dp.
+
+RETURN (as the final run, plus the following): 
+ - peak hot-face temperature (circumferential max over the hot face) and its x; hot-face mean, min, max by x every 1 mm over the window;
+ - at x = -10, -4.9, -3.2, -1.6, 0 mm: the hot-face temperature under the channel FLOOR (centre of the floor width) and under the RIB (centre of the land between channels), also floor mean;
+ - coolant h on the floor basis (hot-face heat flux over the mean floor temperature, as the final run) and on the wetted basis at the same stations;
+ - outlet T (mass average), window dp (area average p_in - p_out), Q_hot, Q_cool;
+ - section temperature pictures at x = -10, -3, 0, +10 mm;
+ - the solid patch geometry on axial planes (channel_geometry_planes.csv, as before) so that a coupon of exactly what was meshed can be printed.
+Say plainly in the README that IPA viscosity above 403 K and conductivity above 323 K are outside the table data while the floor is far hotter, as before. Do not compare with the 1-D march
+or the earlier runs. Do not tune. Fine mesh only if the coarse case is finished and checked and time remains.

@@ -1,0 +1,13 @@
+# source: Bazarov and Yang 1998, J. Propulsion Power 14(5):797-806, doi:10.2514/2.5343; held at data/external/library/bazarov-yang1998/ ; PDF p1 (printed p797) nomenclature, PDF p3 (printed p799) Eqs. 12-17
+# only the steady geometric/hydraulic parameter definitions are tabulated here; the dynamic transfer functions are in docs/sources/injector/bazarov-yang1998.md
+# transcription method: equation typed; checked against image: yes (280 dpi crops). varphi is the paper's flow area ratio symbol (script 'ς', i.e. F_L/F_N)
+# DOUBT: nomenclature prints mu = varphi*sqrt(varphi)/(2-varphi) with the radical drawn over varphi only; see md (inconsistent with Eqs 13/15 unless the radical spans varphi/(2-varphi))
+symbol,definition,as_printed_at
+A,"(F_N R_in)/(F_in R_N) = R_in R_N/(n r_in^2) = sqrt(2)(1-varphi)/(varphi sqrt(varphi))","nomenclature p797 and Eq. 14 p799"
+a,"(r_mk/R_N)^2 = A^2 mu^2","nomenclature p797 and Eq. 13 p799"
+mu,"varphi sqrt(varphi)/(2-varphi) (radical extent ambiguous in print)","nomenclature p797"
+varphi,F_L/F_N (liquid area over nozzle area),"nomenclature p797; text below Eq. 15 p799"
+R_vc_bar,R_vc/R_N,"Eq. 13 p799"
+W_aN_over_W_Sigma,"sqrt(varphi/(2-varphi))","Eq. 15 p799"
+Ww_vc_over_W_Sigma,"sqrt( (1/2)(R_vc_bar^2/a - 1) )","Eq. 12 p799"
+beta_reflection,"1 - 2 sqrt(varphi)/sqrt(R_vc_bar^2 - a)","Eq. 17 p799"

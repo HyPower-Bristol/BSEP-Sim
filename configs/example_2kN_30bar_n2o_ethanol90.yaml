@@ -1,0 +1,28 @@
+# Worked example (not a team design): 2 kN N2O / 90 % ethanol-10 % water (mass) at 30 bar. Performance, sizing and feed only: cooling and injector are unavailable for blends (docs/models/propellants.md).
+name: example_2kN_30bar_n2o_ethanol90
+operating:
+  pc: 3000000.0
+  of: 3.0
+  eta_cstar: 0.9
+  ox_T: 288.15
+  oxidizer: N2O
+  fuel: ETHANOL
+  fuel_water: 0.1
+chamber:
+  thrust: 2000.0
+  eps: 5.0
+  contraction: 6.0
+  l_star: 1.0
+  theta_conv_deg: 30.0
+  r_cu_over_rt: 1.0
+  r1_over_rt: 1.5
+  r2_over_rt: 0.382
+  divergent: parabola
+  theta_n_deg: 22.0
+  theta_e_deg: 12.0
+  l_frac: 0.85
+feed:
+  p_fuel_delivery: 6000000.0
+  p_ox_delivery: 4500000.0
+  dp_inj_over_pc_fuel: 0.2
+  dp_inj_over_pc_ox: 0.2

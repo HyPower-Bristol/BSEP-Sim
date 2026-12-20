@@ -1,0 +1,60 @@
+# source: NASA SP-106 (NTRS 19670006555), Fig. 6.20 (PDF p.217, printed p.213), Figs 6.21 and 6.22 (PDF p.218, printed p.214); axisymmetric ellipsoidal tank (ref. 6.34, Fig 6.19)
+# geometry: R tank radius, L semi-axis along the tank axis (tank height 2L), a = L/R (a=1.0 is a sphere), h liquid depth, abscissa h/L from 0 to 2.0 (2.0 = full). Frequency parameter lambda_n = w_n^2 R/g (the figure plots sqrt(lambda_n)). m_T = liquid mass; the fixed mass is m_T - sum m_n (stated p.213)
+# method: figure-digitised from 220 dpi renders; Fig 6.21 and 6.22 by column scan of curve centres on measured gridlines (resolution +-0.01 in m1/m_T, +-0.04 in alpha_n); Fig 6.20 by eye on gridded crops (resolution +-0.03 in sqrt(lambda1)); h/L read to +-0.01
+# Fig 6.21 m1/m_T for a=0.5 at h/L<=0.3 plots at >=0.97 hidden behind the frame line (not readable); m2 curves (plotted as 10*m2/m_T, dashed, maximum plotted ordinate about 0.2) and sqrt(lambda2) dashed curves (minimum about 2.3 near h/L 0.9-1.0 for a=1 and 2) NOT digitised
+# Fig 6.22 curves are straight lines to within reading resolution: given as end points and mid point. alpha_n enters h_n = L alpha_n - g/w_n^2 (eq 6.34) with h_n above the geometric centre of the tank
+# cross-check: a=1.0 (sphere) sqrt(lambda1)=1.19 at h/L=0.8 and 1.34 at 1.2 bracket the printed Table 2.3 value 1.22 at h/R=1.0 (curve interpolates to about 1.25 +-0.03 at 1.0)
+# checked against image: yes
+figure,curve,h_over_L,value,quantity,method
+6.20,a=0.5 n=1,0.0,0.74,sqrt(lambda1),figure-digitised
+6.20,a=0.5 n=1,0.4,0.80,sqrt(lambda1),figure-digitised
+6.20,a=0.5 n=1,0.8,0.96,sqrt(lambda1),figure-digitised
+6.20,a=0.5 n=1,1.2,1.20,sqrt(lambda1),figure-digitised
+6.20,a=0.5 n=1,1.6,1.47,sqrt(lambda1),figure-digitised
+6.20,a=1.0 n=1,0.0,1.02,sqrt(lambda1),figure-digitised
+6.20,a=1.0 n=1,0.4,1.11,sqrt(lambda1),figure-digitised
+6.20,a=1.0 n=1,0.8,1.19,sqrt(lambda1),figure-digitised
+6.20,a=1.0 n=1,1.2,1.34,sqrt(lambda1),figure-digitised
+6.20,a=1.0 n=1,1.6,1.61,sqrt(lambda1),figure-digitised
+6.20,a=2.0 n=1,0.0,1.40,sqrt(lambda1),figure-digitised
+6.20,a=2.0 n=1,0.8,1.30,sqrt(lambda1),figure-digitised
+6.20,a=2.0 n=1,1.2,1.40,sqrt(lambda1),figure-digitised
+6.20,a=2.0 n=1,1.6,1.65,sqrt(lambda1),figure-digitised
+6.21,a=0.5 m1,0.5,0.94,m1/m_T,figure-digitised
+6.21,a=0.5 m1,0.6,0.922,m1/m_T,figure-digitised
+6.21,a=0.5 m1,0.7,0.901,m1/m_T,figure-digitised
+6.21,a=0.5 m1,0.9,0.841,m1/m_T,figure-digitised
+6.21,a=0.5 m1,1.1,0.755,m1/m_T,figure-digitised
+6.21,a=0.5 m1,1.3,0.64,m1/m_T,figure-digitised
+6.21,a=0.5 m1,1.5,0.495,m1/m_T,figure-digitised
+6.21,a=1.0 m1,0.1,0.964,m1/m_T,figure-digitised
+6.21,a=1.0 m1,0.2,0.923,m1/m_T,figure-digitised
+6.21,a=1.0 m1,0.3,0.883,m1/m_T,figure-digitised
+6.21,a=1.0 m1,0.5,0.8,m1/m_T,figure-digitised
+6.21,a=1.0 m1,0.6,0.756,m1/m_T,figure-digitised
+6.21,a=1.0 m1,0.7,0.712,m1/m_T,figure-digitised
+6.21,a=1.0 m1,0.9,0.624,m1/m_T,figure-digitised
+6.21,a=1.0 m1,1.1,0.523,m1/m_T,figure-digitised
+6.21,a=1.0 m1,1.3,0.41,m1/m_T,figure-digitised
+6.21,a=1.0 m1,1.5,0.293,m1/m_T,figure-digitised
+6.21,a=2.0 m1,0.1,0.858,m1/m_T,figure-digitised
+6.21,a=2.0 m1,0.2,0.771,m1/m_T,figure-digitised
+6.21,a=2.0 m1,0.3,0.694,m1/m_T,figure-digitised
+6.21,a=2.0 m1,0.5,0.566,m1/m_T,figure-digitised
+6.21,a=2.0 m1,0.6,0.506,m1/m_T,figure-digitised
+6.21,a=2.0 m1,0.7,0.452,m1/m_T,figure-digitised
+6.21,a=2.0 m1,0.9,0.358,m1/m_T,figure-digitised
+6.21,a=2.0 m1,1.1,0.275,m1/m_T,figure-digitised
+6.21,a=2.0 m1,1.3,0.2,m1/m_T,figure-digitised
+6.21,a=2.0 m1,1.5,0.135,m1/m_T,figure-digitised
+6.22,a=0.5 n=1,0.0,3.0,alpha_n,figure-digitised
+6.22,a=0.5 n=1,0.97,1.22,alpha_n,figure-digitised
+6.22,a=0.5 n=1,1.93,-0.54,alpha_n,figure-digitised
+6.22,a=0.5 n=2,0.0,0.92,alpha_n,figure-digitised
+6.22,a=0.5 n=2,0.9,0.22,alpha_n,figure-digitised
+6.22,a=0.5 n=2,1.76,-0.43,alpha_n,figure-digitised
+6.22,a=2.0 n=1,0.0,-0.68,alpha_n,figure-digitised
+6.22,a=2.0 n=1,1.77,0.24,alpha_n,figure-digitised
+6.22,a=2.0 n=2,0.0,-0.62,alpha_n,figure-digitised
+6.22,a=2.0 n=2,1.77,0.33,alpha_n,figure-digitised
+6.22,a=0 n=1 (as labelled),0.0-2.0,0.0,alpha_n,figure-digitised

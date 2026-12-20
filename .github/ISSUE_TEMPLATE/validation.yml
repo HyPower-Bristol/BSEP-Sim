@@ -1,0 +1,16 @@
+name: Validation data or check
+description: Test data, a cross-check or a hand calc that could raise a feature's rank
+labels: [validation, needs-triage]
+body:
+  - type: input
+    id: feature
+    attributes:
+      label: Feature id
+      description: From docs/status/features.csv (for example C04).
+  - type: textarea
+    id: data
+    attributes:
+      label: Data or check
+      description: What it is, where it comes from, its stated measurement uncertainty and its licence. Do not attach data you may not share.
+    validations:
+      required: true

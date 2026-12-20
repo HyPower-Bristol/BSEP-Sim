@@ -1,0 +1,20 @@
+# source: NASA contract NAS 8-37365 final report (Dunn/Aerojet, 1992), id 19930003780
+# page: PDF p.117 (printed p.103), Figure 5.5.5 "Chamber Wall Temperatures Vary With Module Position"
+# method: figure-digitised from 100 dpi page image (rotated 90 deg): markers only. Reading resolution about +/-50 F in temperature and +/-1 in in axial position.
+# conditions per text (PDF p.116): about 0.8 s steady Pc, nominal operating conditions, 22% fuel film cooling, CRES heat-sink chamber, gas-side flush-mounted coaxial Type K thermocouples (TC1-7 in line with outer-row modules, TC8-14 between modules). The specific test number is NOT stated for this figure (candidates in the log with 0.8 s, 22% FFC, Pc ~735: tests 27, 28). Wall surface temperature at the instant plotted is not stated.
+# columns: distance from injector face (in); wall surface temperature (deg F); position class. Throat plane marked at ~39.8 in on the figure axis (axis tick labels 0, 9.5, 19.0, 28.5, 38.0, 47.5, 57.0).
+distance_from_injector_in,wall_surface_temp_F,position
+1.0,419,between_modules
+7.0,1883,between_modules
+13.5,1510,between_modules
+26.7,1470,between_modules
+39.8,2170,between_modules
+49.5,1659,between_modules
+56.8,1033,between_modules
+1.0,545,in_line_with_modules
+7.0,660,in_line_with_modules
+13.5,947,in_line_with_modules
+26.6,930,in_line_with_modules
+39.8,1659,in_line_with_modules
+49.4,1395,in_line_with_modules
+56.8,643,in_line_with_modules

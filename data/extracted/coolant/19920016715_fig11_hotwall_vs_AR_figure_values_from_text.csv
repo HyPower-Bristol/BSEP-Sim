@@ -1,0 +1,4 @@
+# source: NTRS 19920016715, PDF page 6 prose (p.5 printed) describing Fig 11 (hot-gas wall T vs aspect ratio at coolant pressure drop 4.136 MPa (600 psid)). ONLY the two values stated in prose are given (no plot digitisation).
+aspect_ratio,hotgas_wall_T_K,hotgas_wall_T_R
+0.75,765,1377
+5.00,539,970

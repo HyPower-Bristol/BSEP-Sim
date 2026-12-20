@@ -1,0 +1,15 @@
+# source: J. N. Levine, D. E. Coats, "Transonic Flow in a Converging-Diverging Nozzle", Dynamic Science SN-168 / NASA CR-111104 (NTRS 19710000970), Sept 1970; Table 2, printed p. 42 (PDF p. 50).
+# quantity: normalised (over critical sound speed) axial velocity at the throat axis point (U0) and throat wall point (Uw) from toroidal-coordinate expansion solutions (epsilon = 1/(1+R)^(1/2), gamma = 1.4) of order 1 to 5, with and without the variable-gamma parameter D (printed "D"; = B in the body text / Table 1, upper-bound value 0.05 for rocket conditions). R = normalised throat wall radius of curvature r_c/r*.
+# transcription method: table (typed numbers); checked against image: yes
+# note: orders 4 and 5 at R = 0.625 are diverging (series is asymptotic); do not use as engineering values. At R >= 1.5 the source states the variable-gamma effect is negligible.
+quantity,order,D0_R2,D0_R0.625,D0.05_R2,D0.05_R0.625
+U0,1,0.9167,0.8462,0.9167,0.8462
+U0,2,0.9441,0.9395,0.9445,0.9411
+U0,3,0.9282,0.8396,0.9277,0.8354
+U0,4,0.9442,1.0261,0.9457,1.0437
+U0,5,0.9187,0.4780,0.9154,0.3943
+Uw,1,1.0833,1.1538,1.0833,1.1538
+Uw,2,1.0700,1.1083,1.0693,1.1061
+Uw,3,1.0773,1.1544,1.0773,1.1563
+Uw,4,1.0693,1.0619,1.0682,1.0507
+Uw,5,1.0829,1.3531,1.0846,1.4015

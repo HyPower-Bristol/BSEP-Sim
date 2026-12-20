@@ -1,0 +1,9 @@
+# source: NTRS 19910014989, PDF page 10, Table II(a) copper thermal conductivity. table, image-checked
+T_K,T_R,k_W_mK,k_Btu_ft_hr_R
+0,,451.5,260.5
+200,360,413.2,238.4
+400,720,393.2,227.2
+600,1080,379.0,219.0
+800,1440,352.0,203.4
+1000,1800,352.0,203.4
+1200,3160,338.9,195.8

@@ -1,0 +1,11 @@
+# source: Babb and Fuller, NASA TN D-4014 (June 1967), PDF p.43 (printed p.41), Fig. 7: variation of centre of pressure with Mach number at low angles of attack; Langley Unitary Plan tunnel, half-scale Arcas models, configuration 1 (L/d 18.20, moment centre 63.37 percent body length) and configuration 2 (L/d 23.77, 66.36 percent)
+# units: xcp_pct = percent body length from the nose; M free-stream Mach number; Reynolds number 3.0e6 per ft (9.84e6 per m)
+# transcription method: figure-digitised from a 130 dpi render; both curves are nearly straight and within 1-2 percent of each other, so one reading per Mach number is given for each; estimated reading resolution +/-1.5 percent body length. Tested Mach numbers (source, p.4 and Fig. 14): 1.50, 1.80, 2.30, 2.96, 3.96, 4.63
+# checked against image: yes. The two curves are within about 1 percent of each other everywhere (config 2 slightly higher at M 1.5-1.8, slightly lower above M 3); values between measured anchor points were read from a near-straight line through (1.5,78), (2,75), (3,67.5), (4,60.5), (4.63,56.5)
+M,config1_xcp_pct,config2_xcp_pct
+1.50,78.0,78.5
+1.80,75.9,76.2
+2.30,72.5,72.3
+2.96,68.0,67.5
+3.96,61.0,60.5
+4.63,56.5,56.0

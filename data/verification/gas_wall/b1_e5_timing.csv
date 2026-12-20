@@ -1,0 +1,7 @@
+run,seconds
+euler fast,8.741
+euler fine,45.1
+euler fast Re0 100,0.1249
+euler fast Re0 1500,0.1219
+euler fast n 0,0.1331
+two-way fast,16.89

@@ -1,0 +1,8 @@
+# source: NTRS 19910014989, PDF page 10, Table I flow rate and heat flux parameters (chamber pressure approximate, not directly used). table, image-checked
+case,spool_length_cm,Pc_kNm2,Pc_psia,throat_heatflux_MWm2,throat_heatflux_Btu_in2s,H2_kgs,H2_lbs,O2_kgs,O2_lbs,total_heat_MW,total_heat_Btu_s
+low,15.24,520,75,9.29,5.68,0.0816,0.180,0.490,1.08,1.758,1666
+low,30.48,520,75,9.29,5.68,0.0816,0.180,0.490,1.08,3.514,3331
+nominal,15.24,4100,600,49.0,30,0.653,1.44,3.92,8.64,9.281,8797
+nominal,30.48,4100,600,49.0,30,0.653,1.44,3.927,8.64,18.562,17594
+high,15.24,19000,2700,163.5,100,2.94,6.48,17.64,38.88,30.937,29324
+high,30.48,19000,2700,163.5,100,2.94,6.48,17.64,38.88,61.873,58647

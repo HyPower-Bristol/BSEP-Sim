@@ -1,0 +1,71 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""CAE Test mode server side: frozen copies with a SHA-256 hash, the Calibration inbox, stand limits and safety items."""
+import re
+from pathlib import Path
+
+import pytest
+
+from bsep_sim.server import cae_test, inputs
+
+ROOT = Path(__file__).resolve().parents[1]
+JS = ROOT / "bsep_sim" / "web" / "cae" / "js"
+
+
+@pytest.fixture()
+def data(tmp_path, monkeypatch):
+    monkeypatch.setattr(inputs, "DATA", tmp_path)
+    return tmp_path
+
+
+def test_freeze_is_hashed_listed_and_idempotent(data):
+    cfg = dict(name="e5", operating=dict(pc=6e6))
+    a = cae_test.save_frozen(dict(config=cfg, name="e5"))
+    assert not a["existing"] and len(a["sha256"]) == 64 and a["file"] == f"e5-{a['sha256'][:16]}.yaml"
+    assert (data / "uploads" / "frozen" / a["file"]).is_file()
+    assert cae_test.save_frozen(dict(config=cfg, name="e5"))["existing"]
+    assert cae_test.save_frozen(dict(config=dict(cfg, name="e6"), name="e6"))["file"] != a["file"]
+    assert len(cae_test.list_frozen()["frozen"]) == 2
+    g = cae_test.get_frozen(a["file"])
+    assert g["config"] == cfg and g["sha256"] == a["sha256"]
+
+
+def test_as_built_update_keeps_the_hash(data):
+    a = cae_test.save_frozen(dict(config=dict(name="x", v=1)))
+    u = cae_test.update_frozen(a["file"], dict(as_built=dict(throat_diameter=0.0165), hardware="upload:x"))
+    assert u["sha256"] == a["sha256"] and u["as_built"]["throat_diameter"] == 0.0165 and u["hardware"] == "upload:x"
+
+
+def test_bad_input_is_refused(data):
+    with pytest.raises(inputs.InputError):
+        cae_test.save_frozen(dict(config={}))
+    with pytest.raises(inputs.InputError):
+        cae_test.get_frozen("../../etc/passwd")
+    with pytest.raises(inputs.InputError):
+        cae_test.post_inbox(dict(items=[dict(kind="nope", value=1)]))
+    with pytest.raises(inputs.InputError):
+        cae_test.post_inbox(dict(items=[dict(kind="eta_cstar", value=-1)]))
+
+
+def test_inbox_accept_reject_once(data):
+    r = cae_test.post_inbox(dict(items=[dict(kind="eta_cstar", value=0.96, label="c* efficiency"), dict(kind="heat_factor", value=0.3)]))["items"]
+    assert [i["status"] for i in r] == ["pending", "pending"] and r[0]["uncertainty"] == "UNVALIDATED"
+    assert cae_test.decide_inbox(r[0]["id"], "accept")["status"] == "accepted"
+    assert cae_test.decide_inbox(r[1]["id"], "reject")["status"] == "rejected"
+    with pytest.raises(inputs.InputError):
+        cae_test.decide_inbox(r[0]["id"], "reject")
+    assert [i["status"] for i in cae_test.inbox()["items"]] == ["accepted", "rejected"]
+
+
+def test_stand_and_safety_items():
+    s = cae_test.stand()
+    assert s["stand"]["p_fuel_max"] == pytest.approx(90e5 + 101325) and "AEDN-1904" in s["stand"]["source"]["p_fuel_max"]
+    assert s["safety"]["proof_bar_g"] == 135 and s["safety"]["trapped_ipa_bar_per_K"] == 10
+    assert any("Never close the fuel jacket" in i["text"] for i in s["safety"]["items"])
+
+
+def test_test_mode_has_no_iframe_embeds():
+    st = (JS / "state.js").read_text()
+    assert not re.search(r"T\('T\d', '[^']+', \{ emb", st)
+    for n in ("test_mode", "test_fire", "test_plan", "test_after"):
+        assert "iframe" not in (JS / f"{n}.js").read_text()

@@ -1,0 +1,410 @@
+n_el,circuit,fluid,model,quantity,value,unit,note,case
+3,lox,lox,inviscid,Cd,0.19452807070518024,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+3,lox,lox,inviscid,mdot_at_design_dP,0.15688738469127822,kg/s,dP 12.00 bar,B
+3,lox,lox,inviscid,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+3,lox,lox,inviscid,air_core_radius,0.0017195737244960834,m,"gas-core radius in the nozzle, free-surface theory",B
+3,lox,lox,inviscid,film_thickness,0.00048795613978801764,m,R_n - r_core in the nozzle (exit plane),B
+3,lox,lox,inviscid,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+3,lox,lox,inviscid,cone_full_angle,120.7,deg,,B
+3,lox,lox,inviscid,axial_velocity_exit,22.537765524666753,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+3,lox,lox,inviscid,total_velocity_inviscid,45.558408642953296,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+3,lox,lox,inviscid,dP_at_design_flow,1199999.9999999995,Pa,dP delivering mdot 0.15689 kg/s per element; sized at 1200000 Pa,B
+3,lox,lox,inviscid,fluid_properties,1156.309650387877,kg/m3,"mu 2.0872e-04 Pa s at 90.17 K; BSEP oxygen EOS/transport, 90.17 K, Pc+dP",B
+3,lox,lox,friction,Cd,0.16309501602338397,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+3,lox,lox,friction,mdot_at_design_dP,0.13153654599736608,kg/s,dP 12.00 bar,B
+3,lox,lox,friction,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+3,lox,lox,friction,air_core_radius,0.0017195737244960834,m,"gas-core radius in the nozzle, free-surface theory",B
+3,lox,lox,friction,film_thickness,0.00048795613978801764,m,R_n - r_core in the nozzle (exit plane),B
+3,lox,lox,friction,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+3,lox,lox,friction,cone_full_angle,120.7,deg,,B
+3,lox,lox,friction,axial_velocity_exit,18.895973296047853,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+3,lox,lox,friction,total_velocity_inviscid,45.558408642953296,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+3,lox,lox,friction,Re_inlet,339038.8136320881,-,2 mdot / (pi sqrt(n) r_in mu),B
+3,lox,lox,friction,dP_at_design_flow,1706871.0070139768,Pa,dP delivering mdot 0.15689 kg/s per element; sized at 1200000 Pa,B
+3,lox,lox,friction,fluid_properties,1156.309650387877,kg/m3,"mu 2.0872e-04 Pa s at 90.17 K; BSEP oxygen EOS/transport, 90.17 K, Pc+dP",B
+3,lox,water,inviscid,Cd,0.19452807070518024,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+3,lox,water,inviscid,mdot_at_design_dP,0.1457676950445118,kg/s,dP 12.00 bar,B
+3,lox,water,inviscid,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+3,lox,water,inviscid,air_core_radius,0.0017195737244960834,m,"gas-core radius in the nozzle, free-surface theory",B
+3,lox,water,inviscid,film_thickness,0.00048795613978801764,m,R_n - r_core in the nozzle (exit plane),B
+3,lox,water,inviscid,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+3,lox,water,inviscid,cone_full_angle,120.7,deg,,B
+3,lox,water,inviscid,axial_velocity_exit,24.25702820416072,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+3,lox,water,inviscid,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+3,lox,water,inviscid,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",B
+3,lox,water,friction,Cd,0.16294717344783172,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+3,lox,water,friction,mdot_at_design_dP,0.12210286053526456,kg/s,dP 12.00 bar,B
+3,lox,water,friction,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+3,lox,water,friction,air_core_radius,0.0017195737244960834,m,"gas-core radius in the nozzle, free-surface theory",B
+3,lox,water,friction,film_thickness,0.00048795613978801764,m,R_n - r_core in the nozzle (exit plane),B
+3,lox,water,friction,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+3,lox,water,friction,cone_full_angle,120.7,deg,,B
+3,lox,water,friction,axial_velocity_exit,20.3189913300624,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+3,lox,water,friction,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+3,lox,water,friction,Re_inlet,65584.08520901753,-,2 mdot / (pi sqrt(n) r_in mu),B
+3,lox,water,friction,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",B
+3,ipa,ipa,inviscid,Cd,0.09321753426906747,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+3,ipa,ipa,inviscid,mdot_at_design_dP,0.10459158979418547,kg/s,dP 12.00 bar,C
+3,ipa,ipa,inviscid,phi,0.247849951930761,-,filling coefficient (liquid area fraction of the nozzle),C
+3,ipa,ipa,inviscid,air_core_radius,0.002707529864284101,m,"gas-core radius in the nozzle, free-surface theory",C
+3,ipa,ipa,inviscid,film_thickness,0.0004143846859034359,m,R_n - r_core in the nozzle (exit plane),C
+3,ipa,ipa,inviscid,cone_half_angle,67.90739288191071,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+3,ipa,ipa,inviscid,cone_full_angle,135.81478576382142,deg,,C
+3,ipa,ipa,inviscid,axial_velocity_exit,24.63274192764767,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+3,ipa,ipa,inviscid,total_velocity_inviscid,65.49437238994021,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+3,ipa,ipa,inviscid,dP_at_design_flow,1200000.0000000002,Pa,dP delivering mdot 0.10459 kg/s per element; sized at 1200000 Pa,C
+3,ipa,ipa,inviscid,fluid_properties,559.5040984015959,kg/m3,"mu 8.2095e-05 Pa s at 475.31 K; BSEP IPA EOS; viscosity PC-SAFT entropy scaling at 475 K, EXTRAPOLATED beyond 403 K (UNVALIDATED)",C
+3,ipa,ipa,friction,Cd,0.07347284440675692,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+3,ipa,ipa,friction,mdot_at_design_dP,0.08243772658717,kg/s,dP 12.00 bar,C
+3,ipa,ipa,friction,phi,0.247849951930761,-,filling coefficient (liquid area fraction of the nozzle),C
+3,ipa,ipa,friction,air_core_radius,0.002707529864284101,m,"gas-core radius in the nozzle, free-surface theory",C
+3,ipa,ipa,friction,film_thickness,0.0004143846859034359,m,R_n - r_core in the nozzle (exit plane),C
+3,ipa,ipa,friction,cone_half_angle,67.90739288191071,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+3,ipa,ipa,friction,cone_full_angle,135.81478576382142,deg,,C
+3,ipa,ipa,friction,axial_velocity_exit,19.415205831746785,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+3,ipa,ipa,friction,total_velocity_inviscid,65.49437238994021,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+3,ipa,ipa,friction,Re_inlet,601227.7400657594,-,2 mdot / (pi sqrt(n) r_in mu),C
+3,ipa,ipa,friction,dP_at_design_flow,1931014.951558063,Pa,dP delivering mdot 0.10459 kg/s per element; sized at 1200000 Pa,C
+3,ipa,ipa,friction,fluid_properties,559.5040984015959,kg/m3,"mu 8.2095e-05 Pa s at 475.31 K; BSEP IPA EOS; viscosity PC-SAFT entropy scaling at 475 K, EXTRAPOLATED beyond 403 K (UNVALIDATED)",C
+3,ipa,water,inviscid,Cd,0.09321753426906747,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+3,ipa,water,inviscid,mdot_at_design_dP,0.13970291450826264,kg/s,dP 12.00 bar,C
+3,ipa,water,inviscid,phi,0.247849951930761,-,filling coefficient (liquid area fraction of the nozzle),C
+3,ipa,water,inviscid,air_core_radius,0.002707529864284101,m,"gas-core radius in the nozzle, free-surface theory",C
+3,ipa,water,inviscid,film_thickness,0.0004143846859034359,m,R_n - r_core in the nozzle (exit plane),C
+3,ipa,water,inviscid,cone_half_angle,67.90739288191071,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+3,ipa,water,inviscid,cone_full_angle,135.81478576382142,deg,,C
+3,ipa,water,inviscid,axial_velocity_exit,18.44183171318291,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+3,ipa,water,inviscid,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+3,ipa,water,inviscid,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",C
+3,ipa,water,friction,Cd,0.07331785393616284,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+3,ipa,water,friction,mdot_at_design_dP,0.1098797341153434,kg/s,dP 12.00 bar,C
+3,ipa,water,friction,phi,0.247849951930761,-,filling coefficient (liquid area fraction of the nozzle),C
+3,ipa,water,friction,air_core_radius,0.002707529864284101,m,"gas-core radius in the nozzle, free-surface theory",C
+3,ipa,water,friction,film_thickness,0.0004143846859034359,m,R_n - r_core in the nozzle (exit plane),C
+3,ipa,water,friction,cone_half_angle,67.90739288191071,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+3,ipa,water,friction,cone_full_angle,135.81478576382142,deg,,C
+3,ipa,water,friction,axial_velocity_exit,14.504948392645002,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+3,ipa,water,friction,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+3,ipa,water,friction,Re_inlet,65682.8790734517,-,2 mdot / (pi sqrt(n) r_in mu),C
+3,ipa,water,friction,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",C
+3,coax,design,inviscid,OF_delivered_at_design_dP,1.5000000000000002,-,both circuits at their design dP; design O/F 1.5,D
+3,coax,design,inviscid,mdot_element_ox_at_design_dP,0.15688738469127822,kg/s,,D
+3,coax,design,inviscid,mdot_element_fuel_at_design_dP,0.10459158979418547,kg/s,,D
+3,coax,design,inviscid,inner_nozzle_to_outer_aircore_gap_exit,0.0005,m,outer-sheet air-core radius minus LOx nozzle radius at the exit plane (flush),D
+3,coax,design,inviscid,sheet_half_angle_difference_outer_minus_inner,7.557392881910708,deg,positive: IPA sheet is steeper than the LOx sheet,D
+3,coax,design,inviscid,free_flight_sheet_crossing_distance,,m,"NaN: no crossing downstream of a flush exit (IPA sheet diverges faster than the LOx sheet, starting from a larger radius); straight conical sheets, geometry only, UNVALIDATED",D
+3,coax,design,inviscid,lox_sheet_reaches_ipa_nozzle_wall_after,0.0005204987822355089,m,"axial distance for the LOx sheet outer surface to reach R_n(IPA) if the LOx post were recessed; geometry only, no recess is designed (baseline flush)",D
+3,coax,design,friction,OF_delivered_at_design_dP,1.5955867712858238,-,both circuits at their design dP; design O/F 1.5,D
+3,coax,design,friction,mdot_element_ox_at_design_dP,0.13153654599736608,kg/s,,D
+3,coax,design,friction,mdot_element_fuel_at_design_dP,0.08243772658717,kg/s,,D
+3,coax,design,friction,inner_nozzle_to_outer_aircore_gap_exit,0.0005,m,outer-sheet air-core radius minus LOx nozzle radius at the exit plane (flush),D
+3,coax,design,friction,sheet_half_angle_difference_outer_minus_inner,7.557392881910708,deg,positive: IPA sheet is steeper than the LOx sheet,D
+3,coax,design,friction,free_flight_sheet_crossing_distance,,m,"NaN: no crossing downstream of a flush exit (IPA sheet diverges faster than the LOx sheet, starting from a larger radius); straight conical sheets, geometry only, UNVALIDATED",D
+3,coax,design,friction,lox_sheet_reaches_ipa_nozzle_wall_after,0.0005204987822355089,m,"axial distance for the LOx sheet outer surface to reach R_n(IPA) if the LOx post were recessed; geometry only, no recess is designed (baseline flush)",D
+3,coax,design,none,mixing_or_atomisation_or_cstar,,-,"NO MODEL: droplet size, spray mixing and eta_c* have no validated BSEP model (docs/models/injector-swirl.md)",D
+4,lox,lox,inviscid,Cd,0.19452807070518024,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+4,lox,lox,inviscid,mdot_at_design_dP,0.11766553851845864,kg/s,dP 12.00 bar,B
+4,lox,lox,inviscid,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+4,lox,lox,inviscid,air_core_radius,0.0014891945290938314,m,"gas-core radius in the nozzle, free-surface theory",B
+4,lox,lox,inviscid,film_thickness,0.000422582412989014,m,R_n - r_core in the nozzle (exit plane),B
+4,lox,lox,inviscid,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+4,lox,lox,inviscid,cone_full_angle,120.7,deg,,B
+4,lox,lox,inviscid,axial_velocity_exit,22.537765524666753,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+4,lox,lox,inviscid,total_velocity_inviscid,45.558408642953296,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+4,lox,lox,inviscid,dP_at_design_flow,1200000.0,Pa,dP delivering mdot 0.11767 kg/s per element; sized at 1200000 Pa,B
+4,lox,lox,inviscid,fluid_properties,1156.309650387877,kg/m3,"mu 2.0872e-04 Pa s at 90.17 K; BSEP oxygen EOS/transport, 90.17 K, Pc+dP",B
+4,lox,lox,friction,Cd,0.1630848136846052,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+4,lox,lox,friction,mdot_at_design_dP,0.09864623833885867,kg/s,dP 12.00 bar,B
+4,lox,lox,friction,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+4,lox,lox,friction,air_core_radius,0.0014891945290938314,m,"gas-core radius in the nozzle, free-surface theory",B
+4,lox,lox,friction,film_thickness,0.000422582412989014,m,R_n - r_core in the nozzle (exit plane),B
+4,lox,lox,friction,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+4,lox,lox,friction,cone_full_angle,120.7,deg,,B
+4,lox,lox,friction,axial_velocity_exit,18.894791266542466,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+4,lox,lox,friction,total_velocity_inviscid,45.558408642953296,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+4,lox,lox,friction,Re_inlet,293597.8584372686,-,2 mdot / (pi sqrt(n) r_in mu),B
+4,lox,lox,friction,dP_at_design_flow,1707074.525939383,Pa,dP delivering mdot 0.11767 kg/s per element; sized at 1200000 Pa,B
+4,lox,lox,friction,fluid_properties,1156.309650387877,kg/m3,"mu 2.0872e-04 Pa s at 90.17 K; BSEP oxygen EOS/transport, 90.17 K, Pc+dP",B
+4,lox,water,inviscid,Cd,0.19452807070518024,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+4,lox,water,inviscid,mdot_at_design_dP,0.10932577128338385,kg/s,dP 12.00 bar,B
+4,lox,water,inviscid,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+4,lox,water,inviscid,air_core_radius,0.0014891945290938314,m,"gas-core radius in the nozzle, free-surface theory",B
+4,lox,water,inviscid,film_thickness,0.000422582412989014,m,R_n - r_core in the nozzle (exit plane),B
+4,lox,water,inviscid,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+4,lox,water,inviscid,cone_full_angle,120.7,deg,,B
+4,lox,water,inviscid,axial_velocity_exit,24.25702820416072,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+4,lox,water,inviscid,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+4,lox,water,inviscid,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",B
+4,lox,water,friction,Cd,0.16292819541524767,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+4,lox,water,friction,mdot_at_design_dP,0.09156647965001123,kg/s,dP 12.00 bar,B
+4,lox,water,friction,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+4,lox,water,friction,air_core_radius,0.0014891945290938314,m,"gas-core radius in the nozzle, free-surface theory",B
+4,lox,water,friction,film_thickness,0.000422582412989014,m,R_n - r_core in the nozzle (exit plane),B
+4,lox,water,friction,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+4,lox,water,friction,cone_full_angle,120.7,deg,,B
+4,lox,water,friction,axial_velocity_exit,20.31662483010184,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+4,lox,water,friction,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+4,lox,water,friction,Re_inlet,56790.86882006374,-,2 mdot / (pi sqrt(n) r_in mu),B
+4,lox,water,friction,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",B
+4,ipa,ipa,inviscid,Cd,0.08896270029991059,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+4,ipa,ipa,inviscid,mdot_at_design_dP,0.07844369234563908,kg/s,dP 12.00 bar,C
+4,ipa,ipa,inviscid,phi,0.24058121434167518,-,filling coefficient (liquid area fraction of the nozzle),C
+4,ipa,ipa,inviscid,air_core_radius,0.0024117769420828454,m,"gas-core radius in the nozzle, free-surface theory",C
+4,ipa,ipa,inviscid,film_thickness,0.0003557793980815708,m,R_n - r_core in the nozzle (exit plane),C
+4,ipa,ipa,inviscid,cone_half_angle,68.29780166737386,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+4,ipa,ipa,inviscid,cone_full_angle,136.59560333474772,deg,,C
+4,ipa,ipa,inviscid,axial_velocity_exit,24.218666607867693,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+4,ipa,ipa,inviscid,total_velocity_inviscid,65.49437238994021,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+4,ipa,ipa,inviscid,dP_at_design_flow,1200000.0000000005,Pa,dP delivering mdot 0.07844 kg/s per element; sized at 1200000 Pa,C
+4,ipa,ipa,inviscid,fluid_properties,559.5040984015959,kg/m3,"mu 8.2095e-05 Pa s at 475.31 K; BSEP IPA EOS; viscosity PC-SAFT entropy scaling at 475 K, EXTRAPOLATED beyond 403 K (UNVALIDATED)",C
+4,ipa,ipa,friction,Cd,0.06986273847384279,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+4,ipa,ipa,friction,mdot_at_design_dP,0.06160212251641235,kg/s,dP 12.00 bar,C
+4,ipa,ipa,friction,phi,0.24058121434167518,-,filling coefficient (liquid area fraction of the nozzle),C
+4,ipa,ipa,friction,air_core_radius,0.0024117769420828454,m,"gas-core radius in the nozzle, free-surface theory",C
+4,ipa,ipa,friction,film_thickness,0.0003557793980815708,m,R_n - r_core in the nozzle (exit plane),C
+4,ipa,ipa,friction,cone_half_angle,68.29780166737386,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+4,ipa,ipa,friction,cone_full_angle,136.59560333474772,deg,,C
+4,ipa,ipa,friction,axial_velocity_exit,19.0190087048465,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+4,ipa,ipa,friction,total_velocity_inviscid,65.49437238994021,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+4,ipa,ipa,friction,Re_inlet,520735.26519768,-,2 mdot / (pi sqrt(n) r_in mu),C
+4,ipa,ipa,friction,dP_at_design_flow,1945182.5950958966,Pa,dP delivering mdot 0.07844 kg/s per element; sized at 1200000 Pa,C
+4,ipa,ipa,friction,fluid_properties,559.5040984015959,kg/m3,"mu 8.2095e-05 Pa s at 475.31 K; BSEP IPA EOS; viscosity PC-SAFT entropy scaling at 475 K, EXTRAPOLATED beyond 403 K (UNVALIDATED)",C
+4,ipa,water,inviscid,Cd,0.08896270029991059,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+4,ipa,water,inviscid,mdot_at_design_dP,0.10477718588119694,kg/s,dP 12.00 bar,C
+4,ipa,water,inviscid,phi,0.24058121434167518,-,filling coefficient (liquid area fraction of the nozzle),C
+4,ipa,water,inviscid,air_core_radius,0.0024117769420828454,m,"gas-core radius in the nozzle, free-surface theory",C
+4,ipa,water,inviscid,film_thickness,0.0003557793980815708,m,R_n - r_core in the nozzle (exit plane),C
+4,ipa,water,inviscid,cone_half_angle,68.29780166737386,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+4,ipa,water,inviscid,cone_full_angle,136.59560333474772,deg,,C
+4,ipa,water,inviscid,axial_velocity_exit,18.13182532467795,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+4,ipa,water,inviscid,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+4,ipa,water,inviscid,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",C
+4,ipa,water,friction,Cd,0.0697059906617525,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+4,ipa,water,friction,mdot_at_design_dP,0.08209730050883764,kg/s,dP 12.00 bar,C
+4,ipa,water,friction,phi,0.24058121434167518,-,filling coefficient (liquid area fraction of the nozzle),C
+4,ipa,water,friction,air_core_radius,0.0024117769420828454,m,"gas-core radius in the nozzle, free-surface theory",C
+4,ipa,water,friction,film_thickness,0.0003557793980815708,m,R_n - r_core in the nozzle (exit plane),C
+4,ipa,water,friction,cone_half_angle,68.29780166737386,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+4,ipa,water,friction,cone_full_angle,136.59560333474772,deg,,C
+4,ipa,water,friction,axial_velocity_exit,14.207042305389633,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+4,ipa,water,friction,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+4,ipa,water,friction,Re_inlet,56881.59531247815,-,2 mdot / (pi sqrt(n) r_in mu),C
+4,ipa,water,friction,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",C
+4,coax,design,inviscid,OF_delivered_at_design_dP,1.5000000000000002,-,both circuits at their design dP; design O/F 1.5,D
+4,coax,design,inviscid,mdot_element_ox_at_design_dP,0.11766553851845864,kg/s,,D
+4,coax,design,inviscid,mdot_element_fuel_at_design_dP,0.07844369234563908,kg/s,,D
+4,coax,design,inviscid,inner_nozzle_to_outer_aircore_gap_exit,0.0005,m,outer-sheet air-core radius minus LOx nozzle radius at the exit plane (flush),D
+4,coax,design,inviscid,sheet_half_angle_difference_outer_minus_inner,7.947801667373859,deg,positive: IPA sheet is steeper than the LOx sheet,D
+4,coax,design,inviscid,free_flight_sheet_crossing_distance,,m,"NaN: no crossing downstream of a flush exit (IPA sheet diverges faster than the LOx sheet, starting from a larger radius); straight conical sheets, geometry only, UNVALIDATED",D
+4,coax,design,inviscid,lox_sheet_reaches_ipa_nozzle_wall_after,0.00048713866431784766,m,"axial distance for the LOx sheet outer surface to reach R_n(IPA) if the LOx post were recessed; geometry only, no recess is designed (baseline flush)",D
+4,coax,design,friction,OF_delivered_at_design_dP,1.6013447964001053,-,both circuits at their design dP; design O/F 1.5,D
+4,coax,design,friction,mdot_element_ox_at_design_dP,0.09864623833885867,kg/s,,D
+4,coax,design,friction,mdot_element_fuel_at_design_dP,0.06160212251641235,kg/s,,D
+4,coax,design,friction,inner_nozzle_to_outer_aircore_gap_exit,0.0005,m,outer-sheet air-core radius minus LOx nozzle radius at the exit plane (flush),D
+4,coax,design,friction,sheet_half_angle_difference_outer_minus_inner,7.947801667373859,deg,positive: IPA sheet is steeper than the LOx sheet,D
+4,coax,design,friction,free_flight_sheet_crossing_distance,,m,"NaN: no crossing downstream of a flush exit (IPA sheet diverges faster than the LOx sheet, starting from a larger radius); straight conical sheets, geometry only, UNVALIDATED",D
+4,coax,design,friction,lox_sheet_reaches_ipa_nozzle_wall_after,0.00048713866431784766,m,"axial distance for the LOx sheet outer surface to reach R_n(IPA) if the LOx post were recessed; geometry only, no recess is designed (baseline flush)",D
+4,coax,design,none,mixing_or_atomisation_or_cstar,,-,"NO MODEL: droplet size, spray mixing and eta_c* have no validated BSEP model (docs/models/injector-swirl.md)",D
+6,lox,lox,inviscid,Cd,0.19452807070518024,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+6,lox,lox,inviscid,mdot_at_design_dP,0.07844369234563911,kg/s,dP 12.00 bar,B
+6,lox,lox,inviscid,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+6,lox,lox,inviscid,air_core_radius,0.0012159222413413884,m,"gas-core radius in the nozzle, free-surface theory",B
+6,lox,lox,inviscid,film_thickness,0.0003450370953657182,m,R_n - r_core in the nozzle (exit plane),B
+6,lox,lox,inviscid,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+6,lox,lox,inviscid,cone_full_angle,120.7,deg,,B
+6,lox,lox,inviscid,axial_velocity_exit,22.537765524666753,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+6,lox,lox,inviscid,total_velocity_inviscid,45.558408642953296,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+6,lox,lox,inviscid,dP_at_design_flow,1199999.9999999995,Pa,dP delivering mdot 0.07844 kg/s per element; sized at 1200000 Pa,B
+6,lox,lox,inviscid,fluid_properties,1156.309650387877,kg/m3,"mu 2.0872e-04 Pa s at 90.17 K; BSEP oxygen EOS/transport, 90.17 K, Pc+dP",B
+6,lox,lox,friction,Cd,0.16306973233459,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+6,lox,lox,friction,mdot_at_design_dP,0.06575807731896481,kg/s,dP 12.00 bar,B
+6,lox,lox,friction,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+6,lox,lox,friction,air_core_radius,0.0012159222413413884,m,"gas-core radius in the nozzle, free-surface theory",B
+6,lox,lox,friction,film_thickness,0.0003450370953657182,m,R_n - r_core in the nozzle (exit plane),B
+6,lox,lox,friction,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+6,lox,lox,friction,cone_full_angle,120.7,deg,,B
+6,lox,lox,friction,axial_velocity_exit,18.893043961234778,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+6,lox,lox,friction,total_velocity_inviscid,45.558408642953296,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+6,lox,lox,friction,Re_inlet,239699.4792020307,-,2 mdot / (pi sqrt(n) r_in mu),B
+6,lox,lox,friction,dP_at_design_flow,1707375.2214425802,Pa,dP delivering mdot 0.07844 kg/s per element; sized at 1200000 Pa,B
+6,lox,lox,friction,fluid_properties,1156.309650387877,kg/m3,"mu 2.0872e-04 Pa s at 90.17 K; BSEP oxygen EOS/transport, 90.17 K, Pc+dP",B
+6,lox,water,inviscid,Cd,0.19452807070518024,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+6,lox,water,inviscid,mdot_at_design_dP,0.0728838475222559,kg/s,dP 12.00 bar,B
+6,lox,water,inviscid,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+6,lox,water,inviscid,air_core_radius,0.0012159222413413884,m,"gas-core radius in the nozzle, free-surface theory",B
+6,lox,water,inviscid,film_thickness,0.0003450370953657182,m,R_n - r_core in the nozzle (exit plane),B
+6,lox,water,inviscid,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+6,lox,water,inviscid,cone_full_angle,120.7,deg,,B
+6,lox,water,inviscid,axial_velocity_exit,24.25702820416072,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+6,lox,water,inviscid,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+6,lox,water,inviscid,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",B
+6,lox,water,friction,Cd,0.16290027171517069,-,mdot / (pi R_n^2 sqrt(2 rho dP)),B
+6,lox,water,friction,mdot_at_design_dP,0.06103385759177422,kg/s,dP 12.00 bar,B
+6,lox,water,friction,phi,0.3932239568298089,-,filling coefficient (liquid area fraction of the nozzle),B
+6,lox,water,friction,air_core_radius,0.0012159222413413884,m,"gas-core radius in the nozzle, free-surface theory",B
+6,lox,water,friction,film_thickness,0.0003450370953657182,m,R_n - r_core in the nozzle (exit plane),B
+6,lox,water,friction,cone_half_angle,60.35,deg,"initial spray half-angle from the axis, no ambient-gas effect",B
+6,lox,water,friction,cone_full_angle,120.7,deg,,B
+6,lox,water,friction,axial_velocity_exit,20.313142834018315,m/s,"mdot / (rho * film area), from the model's Cd and phi",B
+6,lox,water,friction,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",B
+6,lox,water,friction,Re_inlet,46361.60310261162,-,2 mdot / (pi sqrt(n) r_in mu),B
+6,lox,water,friction,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",B
+6,ipa,ipa,inviscid,Cd,0.0824389411112808,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+6,ipa,ipa,inviscid,mdot_at_design_dP,0.052295794897092816,kg/s,dP 12.00 bar,C
+6,ipa,ipa,inviscid,phi,0.22916466933642915,-,filling coefficient (liquid area fraction of the nozzle),C
+6,ipa,ipa,inviscid,air_core_radius,0.002060959336707107,m,"gas-core radius in the nozzle, free-surface theory",C
+6,ipa,ipa,inviscid,film_thickness,0.00028644886210122756,m,R_n - r_core in the nozzle (exit plane),C
+6,ipa,ipa,inviscid,cone_half_angle,68.91597345813435,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+6,ipa,ipa,inviscid,cone_full_angle,137.8319469162687,deg,,C
+6,ipa,ipa,inviscid,axial_velocity_exit,23.560729165664103,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+6,ipa,ipa,inviscid,total_velocity_inviscid,65.49437238994021,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+6,ipa,ipa,inviscid,dP_at_design_flow,1199999.9999999963,Pa,dP delivering mdot 0.05230 kg/s per element; sized at 1200000 Pa,C
+6,ipa,ipa,inviscid,fluid_properties,559.5040984015959,kg/m3,"mu 8.2095e-05 Pa s at 475.31 K; BSEP IPA EOS; viscosity PC-SAFT entropy scaling at 475 K, EXTRAPOLATED beyond 403 K (UNVALIDATED)",C
+6,ipa,ipa,friction,Cd,0.06436637171629386,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+6,ipa,ipa,friction,mdot_at_design_dP,0.04083131743530764,kg/s,dP 12.00 bar,C
+6,ipa,ipa,friction,phi,0.22916466933642915,-,filling coefficient (liquid area fraction of the nozzle),C
+6,ipa,ipa,friction,air_core_radius,0.002060959336707107,m,"gas-core radius in the nozzle, free-surface theory",C
+6,ipa,ipa,friction,film_thickness,0.00028644886210122756,m,R_n - r_core in the nozzle (exit plane),C
+6,ipa,ipa,friction,cone_half_angle,68.91597345813435,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+6,ipa,ipa,friction,cone_full_angle,137.8319469162687,deg,,C
+6,ipa,ipa,friction,axial_velocity_exit,18.395659028868142,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+6,ipa,ipa,friction,total_velocity_inviscid,65.49437238994021,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+6,ipa,ipa,friction,Re_inlet,425204.8756230552,-,2 mdot / (pi sqrt(n) r_in mu),C
+6,ipa,ipa,friction,dP_at_design_flow,1967746.0486509637,Pa,dP delivering mdot 0.05230 kg/s per element; sized at 1200000 Pa,C
+6,ipa,ipa,friction,fluid_properties,559.5040984015959,kg/m3,"mu 8.2095e-05 Pa s at 475.31 K; BSEP IPA EOS; viscosity PC-SAFT entropy scaling at 475 K, EXTRAPOLATED beyond 403 K (UNVALIDATED)",C
+6,ipa,water,inviscid,Cd,0.0824389411112808,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+6,ipa,water,inviscid,mdot_at_design_dP,0.06985145725413143,kg/s,dP 12.00 bar,C
+6,ipa,water,inviscid,phi,0.22916466933642915,-,filling coefficient (liquid area fraction of the nozzle),C
+6,ipa,water,inviscid,air_core_radius,0.002060959336707107,m,"gas-core radius in the nozzle, free-surface theory",C
+6,ipa,water,inviscid,film_thickness,0.00028644886210122756,m,R_n - r_core in the nozzle (exit plane),C
+6,ipa,water,inviscid,cone_half_angle,68.91597345813435,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+6,ipa,water,inviscid,cone_full_angle,137.8319469162687,deg,,C
+6,ipa,water,inviscid,axial_velocity_exit,17.639246316520442,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+6,ipa,water,inviscid,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+6,ipa,water,inviscid,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",C
+6,ipa,water,friction,Cd,0.06420897675951825,-,mdot / (pi R_n^2 sqrt(2 rho dP)),C
+6,ipa,water,friction,mdot_at_design_dP,0.05440500005203579,kg/s,dP 12.00 bar,C
+6,ipa,water,friction,phi,0.22916466933642915,-,filling coefficient (liquid area fraction of the nozzle),C
+6,ipa,water,friction,air_core_radius,0.002060959336707107,m,"gas-core radius in the nozzle, free-surface theory",C
+6,ipa,water,friction,film_thickness,0.00028644886210122756,m,R_n - r_core in the nozzle (exit plane),C
+6,ipa,water,friction,cone_half_angle,68.91597345813435,deg,"initial spray half-angle from the axis, no ambient-gas effect",C
+6,ipa,water,friction,cone_full_angle,137.8319469162687,deg,,C
+6,ipa,water,friction,axial_velocity_exit,13.738628147394971,m/s,"mdot / (rho * film area), from the model's Cd and phi",C
+6,ipa,water,friction,total_velocity_inviscid,49.03376966005319,m/s,"sqrt(2 dP/rho) (Bernoulli, free surface)",C
+6,ipa,water,friction,Re_inlet,46437.11552031755,-,2 mdot / (pi sqrt(n) r_in mu),C
+6,ipa,water,friction,fluid_properties,998.2071504679212,kg/m3,"mu 1.0016e-03 Pa s at 293.15 K; CoolProp IAPWS-95 water, 293.15 K, 101325 Pa",C
+6,coax,design,inviscid,OF_delivered_at_design_dP,1.4999999999999978,-,both circuits at their design dP; design O/F 1.5,D
+6,coax,design,inviscid,mdot_element_ox_at_design_dP,0.07844369234563911,kg/s,,D
+6,coax,design,inviscid,mdot_element_fuel_at_design_dP,0.052295794897092816,kg/s,,D
+6,coax,design,inviscid,inner_nozzle_to_outer_aircore_gap_exit,0.0005000000000000002,m,outer-sheet air-core radius minus LOx nozzle radius at the exit plane (flush),D
+6,coax,design,inviscid,sheet_half_angle_difference_outer_minus_inner,8.565973458134344,deg,positive: IPA sheet is steeper than the LOx sheet,D
+6,coax,design,inviscid,free_flight_sheet_crossing_distance,,m,"NaN: no crossing downstream of a flush exit (IPA sheet diverges faster than the LOx sheet, starting from a larger radius); straight conical sheets, geometry only, UNVALIDATED",D
+6,coax,design,inviscid,lox_sheet_reaches_ipa_nozzle_wall_after,0.00044767337131171065,m,"axial distance for the LOx sheet outer surface to reach R_n(IPA) if the LOx post were recessed; geometry only, no recess is designed (baseline flush)",D
+6,coax,design,friction,OF_delivered_at_design_dP,1.6104814012712338,-,both circuits at their design dP; design O/F 1.5,D
+6,coax,design,friction,mdot_element_ox_at_design_dP,0.06575807731896481,kg/s,,D
+6,coax,design,friction,mdot_element_fuel_at_design_dP,0.04083131743530764,kg/s,,D
+6,coax,design,friction,inner_nozzle_to_outer_aircore_gap_exit,0.0005000000000000002,m,outer-sheet air-core radius minus LOx nozzle radius at the exit plane (flush),D
+6,coax,design,friction,sheet_half_angle_difference_outer_minus_inner,8.565973458134344,deg,positive: IPA sheet is steeper than the LOx sheet,D
+6,coax,design,friction,free_flight_sheet_crossing_distance,,m,"NaN: no crossing downstream of a flush exit (IPA sheet diverges faster than the LOx sheet, starting from a larger radius); straight conical sheets, geometry only, UNVALIDATED",D
+6,coax,design,friction,lox_sheet_reaches_ipa_nozzle_wall_after,0.00044767337131171065,m,"axial distance for the LOx sheet outer surface to reach R_n(IPA) if the LOx post were recessed; geometry only, no recess is designed (baseline flush)",D
+6,coax,design,none,mixing_or_atomisation_or_cstar,,-,"NO MODEL: droplet size, spray mixing and eta_c* have no validated BSEP model (docs/models/injector-swirl.md)",D
+1,Inj1_inner,water_285K,friction,A_geometric_l1,0.9787025200876555,-,K printed 0.98; nominal mdot 162.21 g/s; l_in 1 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,Cd_l1,0.42337761736237733,-,K printed 0.98; nominal mdot 162.21 g/s; l_in 1 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,dP_at_nominal_mdot_l1,793295.0151732137,Pa,K printed 0.98; nominal mdot 162.21 g/s; l_in 1 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,cone_half_angle_l1,46.44042622953056,deg,K printed 0.98; nominal mdot 162.21 g/s; l_in 1 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,film_thickness_l1,0.0007057743375699064,m,K printed 0.98; nominal mdot 162.21 g/s; l_in 1 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,air_core_radius_l1,0.0010442256624300936,m,K printed 0.98; nominal mdot 162.21 g/s; l_in 1 r_in (assumed),A
+1,Inj1_inner,water_285K,inviscid,A_geometric,0.9787025200876555,-,K printed 0.98; nominal mdot 162.21 g/s,A
+1,Inj1_inner,water_285K,inviscid,Cd,0.442731273006265,-,K printed 0.98; nominal mdot 162.21 g/s,A
+1,Inj1_inner,water_285K,inviscid,dP_at_nominal_mdot,725454.3916100736,Pa,K printed 0.98; nominal mdot 162.21 g/s,A
+1,Inj1_inner,water_285K,inviscid,cone_half_angle,46.49354116280699,deg,K printed 0.98; nominal mdot 162.21 g/s,A
+1,Inj1_inner,water_285K,inviscid,film_thickness,0.000704526059029546,m,K printed 0.98; nominal mdot 162.21 g/s,A
+1,Inj1_inner,water_285K,inviscid,air_core_radius,0.001045473940970454,m,K printed 0.98; nominal mdot 162.21 g/s,A
+1,Inj1_inner,water_285K,friction,A_geometric_l2,0.9787025200876555,-,K printed 0.98; nominal mdot 162.21 g/s; l_in 2 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,Cd_l2,0.4246378756281889,-,K printed 0.98; nominal mdot 162.21 g/s; l_in 2 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,dP_at_nominal_mdot_l2,788593.2535150613,Pa,K printed 0.98; nominal mdot 162.21 g/s; l_in 2 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,cone_half_angle_l2,46.44042622953051,deg,K printed 0.98; nominal mdot 162.21 g/s; l_in 2 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,film_thickness_l2,0.0007057743375699075,m,K printed 0.98; nominal mdot 162.21 g/s; l_in 2 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,air_core_radius_l2,0.0010442256624300925,m,K printed 0.98; nominal mdot 162.21 g/s; l_in 2 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,A_geometric_l3,0.9787025200876555,-,K printed 0.98; nominal mdot 162.21 g/s; l_in 3 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,Cd_l3,0.4256727065321533,-,K printed 0.98; nominal mdot 162.21 g/s; l_in 3 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,dP_at_nominal_mdot_l3,784763.6975388326,Pa,K printed 0.98; nominal mdot 162.21 g/s; l_in 3 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,cone_half_angle_l3,46.440426229530495,deg,K printed 0.98; nominal mdot 162.21 g/s; l_in 3 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,film_thickness_l3,0.0007057743375699082,m,K printed 0.98; nominal mdot 162.21 g/s; l_in 3 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,air_core_radius_l3,0.0010442256624300919,m,K printed 0.98; nominal mdot 162.21 g/s; l_in 3 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,A_geometric_l4,0.9787025200876555,-,K printed 0.98; nominal mdot 162.21 g/s; l_in 4 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,Cd_l4,0.4264719673911459,-,K printed 0.98; nominal mdot 162.21 g/s; l_in 4 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,dP_at_nominal_mdot_l4,781825.1184224231,Pa,K printed 0.98; nominal mdot 162.21 g/s; l_in 4 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,cone_half_angle_l4,46.4404262308161,deg,K printed 0.98; nominal mdot 162.21 g/s; l_in 4 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,film_thickness_l4,0.0007057743375396938,m,K printed 0.98; nominal mdot 162.21 g/s; l_in 4 r_in (assumed),A
+1,Inj1_inner,water_285K,friction,air_core_radius_l4,0.0010442256624603062,m,K printed 0.98; nominal mdot 162.21 g/s; l_in 4 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,A_geometric_l1,16.47850189291509,-,K printed 16.48; nominal mdot 57.93 g/s; l_in 1 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,Cd_l1,0.036157618714785386,-,K printed 16.48; nominal mdot 57.93 g/s; l_in 1 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,dP_at_nominal_mdot_l1,657915.0532460136,Pa,K printed 16.48; nominal mdot 57.93 g/s; l_in 1 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,cone_half_angle_l1,72.31141897538716,deg,K printed 16.48; nominal mdot 57.93 g/s; l_in 1 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,film_thickness_l1,0.0003316037117526531,m,K printed 16.48; nominal mdot 57.93 g/s; l_in 1 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,air_core_radius_l1,0.0034183962882473468,m,K printed 16.48; nominal mdot 57.93 g/s; l_in 1 r_in (assumed),A
+1,Inj1_outer,water_285K,inviscid,A_geometric,16.47850189291509,-,K printed 16.48; nominal mdot 57.93 g/s,A
+1,Inj1_outer,water_285K,inviscid,Cd,0.052577022674055694,-,K printed 16.48; nominal mdot 57.93 g/s,A
+1,Inj1_outer,water_285K,inviscid,dP_at_nominal_mdot,311155.4899768681,Pa,K printed 16.48; nominal mdot 57.93 g/s,A
+1,Inj1_outer,water_285K,inviscid,cone_half_angle,72.1595440113201,deg,K printed 16.48; nominal mdot 57.93 g/s,A
+1,Inj1_outer,water_285K,inviscid,film_thickness,0.0003369112187072798,m,K printed 16.48; nominal mdot 57.93 g/s,A
+1,Inj1_outer,water_285K,inviscid,air_core_radius,0.00341308878129272,m,K printed 16.48; nominal mdot 57.93 g/s,A
+1,Inj1_outer,water_285K,friction,A_geometric_l2,16.47850189291509,-,K printed 16.48; nominal mdot 57.93 g/s; l_in 2 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,Cd_l2,0.036431232063361824,-,K printed 16.48; nominal mdot 57.93 g/s; l_in 2 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,dP_at_nominal_mdot_l2,648069.7585475954,Pa,K printed 16.48; nominal mdot 57.93 g/s; l_in 2 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,cone_half_angle_l2,72.31141897499381,deg,K printed 16.48; nominal mdot 57.93 g/s; l_in 2 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,film_thickness_l2,0.0003316037117663561,m,K printed 16.48; nominal mdot 57.93 g/s; l_in 2 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,air_core_radius_l2,0.0034183962882336437,m,K printed 16.48; nominal mdot 57.93 g/s; l_in 2 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,A_geometric_l3,16.47850189291509,-,K printed 16.48; nominal mdot 57.93 g/s; l_in 3 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,Cd_l3,0.03669179255500652,-,K printed 16.48; nominal mdot 57.93 g/s; l_in 3 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,dP_at_nominal_mdot_l3,638898.1431057283,Pa,K printed 16.48; nominal mdot 57.93 g/s; l_in 3 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,cone_half_angle_l3,72.31141897450493,deg,K printed 16.48; nominal mdot 57.93 g/s; l_in 3 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,film_thickness_l3,0.0003316037117833885,m,K printed 16.48; nominal mdot 57.93 g/s; l_in 3 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,air_core_radius_l3,0.0034183962882166114,m,K printed 16.48; nominal mdot 57.93 g/s; l_in 3 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,A_geometric_l4,16.47850189291509,-,K printed 16.48; nominal mdot 57.93 g/s; l_in 4 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,Cd_l4,0.03693184130241685,-,K printed 16.48; nominal mdot 57.93 g/s; l_in 4 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,dP_at_nominal_mdot_l4,630619.7626719456,Pa,K printed 16.48; nominal mdot 57.93 g/s; l_in 4 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,cone_half_angle_l4,72.31141897391606,deg,K printed 16.48; nominal mdot 57.93 g/s; l_in 4 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,film_thickness_l4,0.0003316037118039042,m,K printed 16.48; nominal mdot 57.93 g/s; l_in 4 r_in (assumed),A
+1,Inj1_outer,water_285K,friction,air_core_radius_l4,0.0034183962881960957,m,K printed 16.48; nominal mdot 57.93 g/s; l_in 4 r_in (assumed),A
+1,Inj2_inner,water_285K,friction,NOT_COMPUTED,,-,"l_in 1.0 r_in: inlet Re = 2.77e+03 outside smooth-pipe friction range [4e3, 3.4e6]",A
+1,Inj2_inner,water_285K,inviscid,A_geometric,0.9090909090909092,-,K printed 0.91; nominal mdot 28.92 g/s,A
+1,Inj2_inner,water_285K,inviscid,Cd,0.4599874269107759,-,K printed 0.91; nominal mdot 28.92 g/s,A
+1,Inj2_inner,water_285K,inviscid,dP_at_nominal_mdot,633208.9753663451,Pa,K printed 0.91; nominal mdot 28.92 g/s,A
+1,Inj2_inner,water_285K,inviscid,cone_half_angle,45.59462202221594,deg,K printed 0.91; nominal mdot 28.92 g/s,A
+1,Inj2_inner,water_285K,inviscid,film_thickness,0.0003109956377040705,m,K printed 0.91; nominal mdot 28.92 g/s,A
+1,Inj2_inner,water_285K,inviscid,air_core_radius,0.00043900436229592953,m,K printed 0.91; nominal mdot 28.92 g/s,A
+1,Inj2_inner,water_285K,friction,NOT_COMPUTED,,-,"l_in 2.0 r_in: inlet Re = 2.77e+03 outside smooth-pipe friction range [4e3, 3.4e6]",A
+1,Inj2_inner,water_285K,friction,NOT_COMPUTED,,-,"l_in 3.0 r_in: inlet Re = 2.77e+03 outside smooth-pipe friction range [4e3, 3.4e6]",A
+1,Inj2_inner,water_285K,friction,NOT_COMPUTED,,-,"l_in 4.0 r_in: inlet Re = 2.77e+03 outside smooth-pipe friction range [4e3, 3.4e6]",A
+1,Inj2_outer,water_285K,friction,A_geometric_l1,2.5000000000000004,-,K printed 2.5; nominal mdot 90.00 g/s; l_in 1 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,Cd_l1,0.18580530981877272,-,K printed 2.5; nominal mdot 90.00 g/s; l_in 1 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,dP_at_nominal_mdot_l1,464008.7485715844,Pa,K printed 2.5; nominal mdot 90.00 g/s; l_in 1 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,cone_half_angle_l1,57.17176853710267,deg,K printed 2.5; nominal mdot 90.00 g/s; l_in 1 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,film_thickness_l1,0.0005878627608813872,m,K printed 2.5; nominal mdot 90.00 g/s; l_in 1 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,air_core_radius_l1,0.0016621372391186127,m,K printed 2.5; nominal mdot 90.00 g/s; l_in 1 r_in (assumed),A
+1,Inj2_outer,water_285K,inviscid,A_geometric,2.5000000000000004,-,K printed 2.5; nominal mdot 90.00 g/s,A
+1,Inj2_outer,water_285K,inviscid,Cd,0.24770282777407657,-,K printed 2.5; nominal mdot 90.00 g/s,A
+1,Inj2_outer,water_285K,inviscid,dP_at_nominal_mdot,261084.13231969005,Pa,K printed 2.5; nominal mdot 90.00 g/s,A
+1,Inj2_outer,water_285K,inviscid,cone_half_angle,57.0877313612494,deg,K printed 2.5; nominal mdot 90.00 g/s,A
+1,Inj2_outer,water_285K,inviscid,film_thickness,0.0005902947743559926,m,K printed 2.5; nominal mdot 90.00 g/s,A
+1,Inj2_outer,water_285K,inviscid,air_core_radius,0.0016597052256440072,m,K printed 2.5; nominal mdot 90.00 g/s,A
+1,Inj2_outer,water_285K,friction,A_geometric_l2,2.5000000000000004,-,K printed 2.5; nominal mdot 90.00 g/s; l_in 2 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,Cd_l2,0.18896605358860702,-,K printed 2.5; nominal mdot 90.00 g/s; l_in 2 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,dP_at_nominal_mdot_l2,448616.07203676633,Pa,K printed 2.5; nominal mdot 90.00 g/s; l_in 2 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,cone_half_angle_l2,57.17176853699562,deg,K printed 2.5; nominal mdot 90.00 g/s; l_in 2 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,film_thickness_l2,0.0005878627608844843,m,K printed 2.5; nominal mdot 90.00 g/s; l_in 2 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,air_core_radius_l2,0.0016621372391155155,m,K printed 2.5; nominal mdot 90.00 g/s; l_in 2 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,A_geometric_l3,2.5000000000000004,-,K printed 2.5; nominal mdot 90.00 g/s; l_in 3 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,Cd_l3,0.1915145279966571,-,K printed 2.5; nominal mdot 90.00 g/s; l_in 3 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,dP_at_nominal_mdot_l3,436756.0931743464,Pa,K printed 2.5; nominal mdot 90.00 g/s; l_in 3 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,cone_half_angle_l3,57.17176853683877,deg,K printed 2.5; nominal mdot 90.00 g/s; l_in 3 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,film_thickness_l3,0.0005878627608890219,m,K printed 2.5; nominal mdot 90.00 g/s; l_in 3 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,air_core_radius_l3,0.001662137239110978,m,K printed 2.5; nominal mdot 90.00 g/s; l_in 3 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,A_geometric_l4,2.5000000000000004,-,K printed 2.5; nominal mdot 90.00 g/s; l_in 4 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,Cd_l4,0.19342567080697518,-,K printed 2.5; nominal mdot 90.00 g/s; l_in 4 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,dP_at_nominal_mdot_l4,428168.00035538606,Pa,K printed 2.5; nominal mdot 90.00 g/s; l_in 4 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,cone_half_angle_l4,57.171768536631056,deg,K printed 2.5; nominal mdot 90.00 g/s; l_in 4 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,film_thickness_l4,0.000587862760895031,m,K printed 2.5; nominal mdot 90.00 g/s; l_in 4 r_in (assumed),A
+1,Inj2_outer,water_285K,friction,air_core_radius_l4,0.0016621372391049688,m,K printed 2.5; nominal mdot 90.00 g/s; l_in 4 r_in (assumed),A

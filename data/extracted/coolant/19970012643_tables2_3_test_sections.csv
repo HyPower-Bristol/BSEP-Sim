@@ -1,0 +1,6 @@
+# source: NTRS 19970012643 (Meyer, NASA TM-107426, Effect of cooling passage aspect ratio on curvature heat transfer enhancement), PDF pages 10-11 (printed pp.8-9), Tables 2 and 3. table, Table 2 image-checked; Table 3 from clean text layer.
+# Coolant gaseous N2, bulk inlet ~280 K. Test sections Inconel 718, machined open channel + EB-welded lid, polished interior. 45 deg bend, 13.7 cm mean radius (TS3, TS5), heated length 25.4 cm.
+section,aspect_ratio,inside_dim_cm,outside_dim_cm,curve,Re_b_min,Re_b_max,Tw_Tb_min,Tw_Tb_max,backpressure_MPa,avg_heat_flux_MW_m2
+TS3,1,0.414x0.414,0.617x0.617,45deg R=13.7cm (2Rc/dh=33),500000,1600000,1,1.5,"2.1;4.8;8.3","0.28;0.63;1.10"
+TS4,10,0.134x1.275,0.414x1.554,none,250000,900000,1,1.75,"2.1;4.5;6.9","0.35;0.79;1.40"
+TS5,10,0.127x1.270,0.381x1.537,45deg R=13.7cm (2Rc/dh=58),250000,900000,1,1.75,"2.1;4.5;6.9","0.34;0.74;1.31"

@@ -1,0 +1,9 @@
+# source: NASA CR-178628 (Nickerson, Dang, Coats 1985), NTRS 19860007470, Table 7-3 (RL10, PDF p.450, printed 7-58) and Table 7-5 (ASE, PDF p.456, printed 7-64)
+# units as printed: pressure psia, temperature R, enthalpy cal/mole or BTU/lb, Isp s, thrust lbf, mdot lbm/s, c* ft/s, lengths in; transcription method: table (typed from rotated page image; internal consistency checked: ISP(TC)=ISP(TDK)-DISP(BLME); THRUST(TC)=THRUST(TDK)-DF(BLME))
+# these are code outputs (no measured data). Propellants LOX/LH2. First = first TDK/BLM solution; second = second (inviscid-core, modified contour) solution.
+# H(OXID)/H(FUEL) in cal/mole as printed. NIT = 196 as printed.
+engine,run,Pc_psia,Tc_R,MR,eps_nozzle,H_oxid,H_fuel,ECRAT,RSTAR_in,ISP_ODE,ISP_ODF,ISP_ODK,ISP_TDK,THRUST_TDK_lbf,WDOT_lbm_s,CSTAR_TDK_fts,CF_TDK,CD,DFOPT_BLME_lbf,DF_BLME_lbf,DISP_BLME_s,ISP_TC,THRUST_TC_lbf,CF_TC
+RL10,first,394.3,5815.918,5.035244,205.0338,-3102,-2154,3.98,2.57,477.5184,456.1371,474.4465,469.6459,15885.27,33.82393,7782.584,1.941564,0.9963781,412.6425,395.3395,11.68816,457.9577,15489.93,1.893244
+RL10,second,394.3,5892.477,5.035244,194.0614,-3102,-2154,3.969802,2.573304,483.3437,459.4965,479.8922,475.5385,15972.03,33.58724,7857.594,1.952167,0.9989328,436.4781,417.3250,12.42511,463.1133,15554.70,1.901160
+ASE,first,2287.0,6556.935,6.378,400.7248,-3102,-2154,3.6629,1.254,485.5364,457.5597,484.1301,481.4474,22981.83,47.73488,7615.182,2.034106,0.9896481,683.8337,650.9324,13.63641,467.8110,22330.90,1.976493
+ASE,second,2287.0,6642.703,6.378,384.4752,-3102,-2154,3.646226,1.256817,491.9677,461.1883,490.3438,487.9469,23173.47,47.49179,7688.589,2.051068,0.9940407,691.0768,656.9037,13.83194,474.1150,22516.57,1.992926

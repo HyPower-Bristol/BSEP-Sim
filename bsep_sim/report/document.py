@@ -1,0 +1,636 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Lay out a ReportData as a list of blocks, then render the blocks to HTML (self-contained, inline SVG) and Markdown
+(figures as files). Every number shown is read from the analysis objects or the files written beside the report; the
+only judgements made here are comparisons against limits the config or a model states, and each says which."""
+from __future__ import annotations
+
+import csv
+import html
+import json
+import math
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+from bsep_sim.plain import plain
+from bsep_sim.report import figures as fg
+
+STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
+                "INFO": "info", "NOT RUN": "info"}
+REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED": "ok", "PENDING": "warn",
+             "BLOCKED": "bad"}
+
+
+def severity(flag):
+    """'bad' constraint violated or no data; 'warn' UNVALIDATED / extrapolated / not modelled; 'info' otherwise."""
+    f = flag.upper()
+    if flag.startswith(("FEED", "STRUCTURES", "NOZZLE", "BULK BOILING", "CHUG", "MANIFOLD", "GAS SIDE SCALED")) \
+            or "SATURATED" in f or "NO ALLOWABLE" in f:
+        return "bad"
+    if "UNVALIDATED" in f or "EXTRAPOLAT" in f or "NOT MODELLED" in f or "NOT COMPUTED" in f or "SUPERHEAT" in f \
+            or "OUTSIDE" in f:
+        return "warn"
+    return "info"
+
+
+def num(v, sig=4):
+    if v is None:
+        return "-"
+    if isinstance(v, (bool, np.bool_)):
+        return "yes" if v else "no"
+    if isinstance(v, (int, np.integer)):
+        return f"{int(v):d}"
+    if isinstance(v, (float, np.floating)):
+        v = float(v)
+        if not math.isfinite(v):
+            return "-"
+        if v == 0:
+            return "0"
+        a = abs(v)
+        if 1e-3 <= a < 1e6:
+            d = max(sig - 1 - int(math.floor(math.log10(a))), 0)
+            t = f"{v:.{d}f}"
+            return t.rstrip("0").rstrip(".") if "." in t else t
+        return f"{v:.{sig - 1}e}"
+    return str(v)
+
+
+class Doc:
+    def __init__(self):
+        self.blocks = []
+        self.n = 0
+
+    def h(self, text, anchor):
+        self.n += 1
+        self.blocks.append(("h2", f"{self.n}. {text}", anchor))
+
+    def h3(self, text):
+        self.blocks.append(("h3", text))
+
+    def p(self, text):
+        self.blocks.append(("p", text))
+
+    def table(self, cols, rows, status_col=None, cls=None, num_cols=None):
+        self.blocks.append(("table", cols, rows, status_col, cls, num_cols))
+
+    def fig(self, name, svg, caption):
+        if svg:
+            self.blocks.append(("fig", name, svg, caption))
+
+    def flags(self, flags):
+        if flags:
+            self.blocks.append(("flags", list(flags)))
+
+    def pre(self, text):
+        self.blocks.append(("pre", text))
+
+
+# --- checks --------------------------------------------------------------------------------------------------------
+def threshold_text(b):
+    """(residual, sentence) for the residual at which peak T_wg reaches the tensile-data edge; the start-up
+    figure when the transient was run, else the steady one. None without a threshold."""
+    t0 = getattr(b, "threshold", None)
+    if not t0:
+        return None
+    ts = getattr(b, "threshold_startup", None)
+    if t0.get("note") and t0["pred_over_meas"] != t0["pred_over_meas"]:
+        return float("nan"), t0["note"]
+    if t0["pred_over_meas"] == 1.0:
+        return 1.0, f"steady T_wg max inside the {t0['T_limit']:.0f} K tensile-data edge as built"
+    if ts is not None and ts["pred_over_meas"] == ts["pred_over_meas"]:
+        return ts["pred_over_meas"], (f"needs {ts['pred_over_meas']:.2f}x for peak T_wg <= {t0['T_limit']:.0f} K "
+                                      f"(steady {t0['pred_over_meas']:.2f}x plus start-up overshoot "
+                                      f"{ts['overshoot_K']:.0f} K)")
+    return t0["pred_over_meas"], (f"needs {t0['pred_over_meas']:.2f}x for steady T_wg <= {t0['T_limit']:.0f} K "
+                                  "(start-up overshoot not evaluated)")
+
+
+def checks(d):
+    res, cfg, sm = d.res, d.cfg, d.res.summary
+    rows = []
+
+    def add(check, value, criterion, status, where):
+        rows.append([check, value, criterion, status, where])
+
+    if "nozzle_separated" in sm:
+        add("Nozzle flow at sea level", f"p_e/p_sep {num(sm.get('pe_over_psep'), 3)}", "attached (Schmucker)",
+            "FAIL" if sm["nozzle_separated"] else "PASS", "Performance")
+    if res.regen is not None:
+        lo, hi = res.liner.T_range
+        add("Hot-wall conductivity data", f"T_wg max {num(sm['T_wg_max'])} K", f"inside {res.liner.name} conductivity data "
+            f"({hi:.0f} K); says nothing about strength", "INFO" if sm["T_wg_max"] <= hi else "NO DATA", "Cooling")
+        from bsep_sim.materials import registry
+        end = registry.strength_end(cfg)
+        if end is not None:
+            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K", f"below the end of the strength data ({end:.0f} K); life is a separate check",
+                "FAIL" if sm["T_wg_max"] > end else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
+        if cfg.deposit is not None:
+            add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", "shown on this engine by test; the hot-wall result above depends on it, and the bare wall is not in this report", "ASSUMED", "Cooling")
+        add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), "measured on this engine", "ASSUMED", "Cooling")
+        if "chf_margin_min" in sm:
+            add("Coolant CHF margin", num(sm["chf_margin_min"], 3), "> 1 (Meyer 1998, +/-20 % in-sample scatter)",
+                "PASS" if sm["chf_margin_min"] > 1 else "FAIL", "Cooling")
+    if cfg.structures is not None and res.regen is not None:
+        s = cfg.structures
+        if sm.get("structures_ok") == 1.0:
+            sf = sm["min_sf_yield"]
+            if s.required_sf_yield is not None:
+                st, crit = ("PASS" if sf >= s.required_sf_yield else "FAIL"), f">= {s.required_sf_yield:g} (config)"
+            else:
+                st, crit = ("REVIEW" if sf < 1 else "INFO"), "no required SF set (structures.required_sf_yield)"
+            add("Wall yield, steady", f"min SF {num(sf, 3)}", crit, st, "Structures")
+            life = sm.get("min_life", float("nan"))
+            if s.required_cycles is not None:
+                add("Wall LCF life", f"{num(life, 3)} cycles", f">= {s.required_cycles:g} (config)",
+                    "NO DATA" if life != life else ("PASS" if life >= s.required_cycles else "FAIL"), "Structures")
+        else:
+            add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
+                "Structures")
+    if cfg.feed is not None:
+        for prop in ("fuel", "ox"):
+            m = sm.get(f"{prop}_p_margin")
+            if m is not None:
+                add(f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure", f"margin {num(m / 1e5, 3)} bar",
+                    ">= 0 at the delivery limit (feed block)", "PASS" if m >= 0 else "FAIL", "Feed")
+        for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
+                                                                                   cfg.feed.mdot_ox_max)):
+            if mmax is not None:
+                add(f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} flow limit", f"{num(mdot, 3)} kg/s", f"<= {mmax:g} kg/s (feed block)",
+                    "PASS" if mdot <= mmax else "FAIL", "Feed")
+    b = d.band
+    if b is not None and b.applicable:
+        ks = [r["pred_over_meas"] for r in b.rows]
+        held = f"held {min(ks):.2f}-{max(ks):.2f}x"
+        th = threshold_text(b)
+        nd = b.needed or {}
+        if th is not None:
+            k, text = th
+            add("Cooling relies on the model's over-prediction", text, held,
+                "PASS" if k == 1.0 else ("NO DATA" if k != k else "RELIES ON RESIDUAL"), "Residual band")
+        elif "pred_over_meas_from" in nd:
+            add("Cooling relies on the model's over-prediction", f"needs {nd['pred_over_meas_from']:.2f}-"
+                f"{nd['pred_over_meas_to']:.2f}x for structures data", held, "RELIES ON RESIDUAL", "Residual band")
+        elif nd:
+            add("Cooling relies on the model's over-prediction", nd["note"], held,
+                "PASS" if "no residual needed" in nd["note"] else "NO DATA", "Residual band")
+    if d.run is not None:
+        s = d.run.summary
+        boil = s["bulk_boiling_t_s"]
+        add("Transient: coolant bulk boiling", "none" if boil != boil else f"from t = {boil:.2f} s",
+            "no bulk boiling (boiling is not modelled)", "PASS" if boil != boil else "FAIL", "Transient")
+        add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "reported (onset of nucleate boiling)",
+            "INFO" if s["superheat_time_s"] == 0 else "REVIEW", "Transient")
+    if d.stress:
+        ok = [r for r in d.stress if r["status"] == "ok"]
+        out = len(d.stress) - len(ok)
+        v = f"min SF {num(min(r['min_sf_yield'] for r in ok), 3)}" if ok else "-"
+        add("Start-up wall yield", v + (f"; {out}/{len(d.stress)} times outside tables" if out else ""),
+            "tables cover every snapshot", "NO DATA" if out else ("REVIEW" if ok and min(
+                r["min_sf_yield"] for r in ok) < 1 else "INFO"), "Transient")
+    if d.injector is not None:
+        for r in d.injector["residuals"]:
+            if "fuel_margin_bar" in r and r["residual"].startswith("Ahn & Lee max"):
+                add("Fuel margin if the printed swirler Cd is low", f"{num(r['fuel_margin_bar'], 3)} bar",
+                    f">= 0 at held Cd residual {r['cd_over_pct']:+.0f} %", "PASS" if r["fuel_margin_bar"] >= 0
+                    else "FAIL", "Injector")
+        ch = d.injector["chug"]
+        add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
+            "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
+    if d.registry:
+        from collections import Counter
+        c = Counter(r["status"] for r in d.registry)
+        add("Verification registry", ", ".join(f"{v} {k}" for k, v in c.items()), "no BLOCKED entries",
+            "REVIEW" if c.get("PENDING") or c.get("BLOCKED") else "PASS", "Verification")
+    return rows
+
+
+# --- layout --------------------------------------------------------------------------------------------------------
+def layout(d) -> Doc:
+    res, cfg, sm = d.res, d.cfg, d.res.summary
+    o, c = cfg.operating, cfg.chamber
+    doc = Doc()
+
+    doc.h("Design checks", "checks")
+    doc.p("Each row compares a result with a limit stated by the config or by the model that produced it; the "
+          "rightmost column names the section with the detail. PASS means inside that limit under the model as "
+          "built (no validation implied). RELIES ON RESIDUAL means the design only works if the model over-predicts as much as "
+          "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms.")
+    doc.table(["check", "result", "criterion", "status", "section"], checks(d), status_col=3)
+
+    doc.h("Performance", "performance")
+    perf = [["chamber pressure Pc", num(o.pc / 1e5), "bar"], ["O/F", num(o.of), "-"],
+            ["c* efficiency (input)", num(o.eta_cstar), "-"], *([["thrust, sea level, delivered", num(sm["isp_sl_delivered"] * res.mdot * 9.80665), "N"],
+               ["Isp, sea level, delivered (divergence, boundary layer, kinetics)", num(sm["isp_sl_delivered"]), "s"]] if "isp_sl_delivered" in sm else []),
+            ["thrust, sea level, ideal (the size it was drawn for)", num(sm["thrust_sl"]), "N"],
+            ["Isp, sea level, ideal (CEA 1-D x c* efficiency)", num(sm["isp_sl"]), "s"]]
+    for k, lab, u in (("isp_sl_div", "Isp, sea level with divergence loss", "s"), ("cstar", "c* delivered", "m/s"),
+                      ("cf_amb", "Cf ambient", "-"), ("tc_ideal", "Tc ideal", "K"), ("mdot", "total mass flow", "kg/s"),
+                      ("mdot_fuel", "fuel flow", "kg/s"), ("mdot_ox", "oxidiser flow", "kg/s"),
+                      ("pe_over_psep", "p_e / p_sep (Schmucker)", "-"), ("cd_inviscid", "throat Cd (inviscid)", "-")):
+        if k in sm:
+            perf.append([lab, num(sm[k]), u])
+    doc.table(["quantity", "value", "unit"], perf, num_cols=[1], cls="kv")
+
+    doc.h("Geometry", "geometry")
+    doc.fig("contour", fg.contour(res), "Chamber and nozzle contour (axisymmetric, x = 0 at the throat).")
+    geo = [["throat radius", num(sm["r_t_mm"]), "mm"], ["chamber radius", num(sm["r_c_mm"]), "mm"],
+           ["exit radius", num(sm["r_e_mm"]), "mm"], ["injector face to exit", num(sm["length_mm"]), "mm"],
+           ["L*", num(sm["l_star_m"]), "m"], ["expansion ratio", num(c.eps), "-"],
+           ["contraction ratio", num(c.contraction), "-"], ["divergent", c.divergent, ""]]
+    doc.table(["quantity", "value", "unit"], geo, num_cols=[1], cls="kv")
+
+    doc.h("Cooling", "cooling")
+    if res.regen is None:
+        doc.p("No cooling block: the chamber is not cooled in this analysis.")
+    else:
+        rows = []
+        for i, ci in enumerate(res.circuits):
+            k = ci["cfg"]
+            rows.append([str(i), k.coolant, str(k.n_channels), k.layout, k.direction, num(ci["mdot"], 3),
+                         num(ci["p_in"] / 1e5), num(ci["p_out"] / 1e5), num((ci["p_in"] - ci["p_out"]) / 1e5, 3),
+                         num(k.T_in), num(ci["T_out"]), num(ci["Q"] / 1e3)])
+        doc.table(["circuit", "coolant", "channels", "layout", "direction", "mdot kg/s", "p in bar", "p out bar",
+                   "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)))
+        from bsep_sim.materials import registry
+        lim = registry.strength_end(cfg)
+        doc.fig("wall_temperatures", fg.wall_temperatures(res, d.band, lim),
+                "Wall and coolant temperatures along the wall (model as built). The shaded band is the hot-wall "
+                "temperature at the held R2S 2026 residuals (section 5): what the model implies if it over-predicts "
+                "this engine as it did engines that fired.")
+        doc.fig("flux_pressure", fg.flux_pressure(res), "Gas-side heat flux and coolant pressure along the wall.")
+        kk = [["q max", num(sm["q_max"] / 1e6), "MW/m²"], ["T_wg max", num(sm["T_wg_max"]), "K"],
+              ["T_wc max", num(sm["T_wc_max"]), "K"], ["heat into the jacket", num(sm["Q_jacket"] / 1e3), "kW"],
+              ["coolant velocity max", num(sm["u_max"]), "m/s"], ["Bartz driving T0", num(sm["T0_gas"]), "K"]]
+        for k, lab, u, f in (("manifold_min_over_mean", "manifold channel flow min/mean", "-", 1),
+                             ("manifold_dp_entry_exit_bar", "manifold entry/exit dp", "bar", 1),
+                             ("chf_margin_min", "CHF margin min", "-", 1)):
+            if k in sm:
+                kk.append([lab, num(sm[k] * f), u])
+        doc.table(["quantity", "value", "unit"], kk, num_cols=[1], cls="kv")
+
+    doc.h("Residual band", "band")
+    b = d.band
+    if b is None or not b.applicable:
+        doc.p("Not evaluated: " + (d.band_note or "no band") + ".")
+    else:
+        doc.p("The regen march has been run blind on engines that fired at R2S 2026; it over-predicted their coolant "
+              "temperature rise on every fire with a measurement (registry entry r2s26_steady: " + html.escape(b.source)
+              + "). Here the gas side is scaled until this engine's predicted coolant rise falls by each held "
+              "residual, and the wall is read at that scale. This shows what the held data imply; it applies "
+              "no correction. An engine that needs it to survive has no support from the unmodified model.")
+        rows = [[r["residual"], num(r["pred_over_meas"], 3), num(r.get("scale"), 3), num(r.get("dT_coolant")),
+                 num(r.get("T_wg_max")), num(r.get("T_wc_max")), num(r.get("min_sf_yield"), 3),
+                 r.get("structures", r.get("note", ""))] for r in b.rows]
+        doc.table(["held residual", "pred/meas", "gas scale", "coolant rise K", "T_wg max K", "T_wc max K",
+                   "min yield SF", "structures"], rows, num_cols=[1, 2, 3, 4, 5, 6])
+        th = threshold_text(b)
+        if th is not None:
+            t0 = b.threshold
+            msg = ("Threshold: " + th[1] + ". The gas scale is interpolated between the two computed grid points "
+                   f"that bracket the {t0['T_limit']:.0f} K edge of the {d.cfg.structures.tensile_condition} tensile "
+                   "data (the structures screen has no allowable above it), and the coolant rise is read at that "
+                   "scale.")
+            ts = b.threshold_startup
+            if ts is not None:
+                tr = ts["transient"]
+                msg += (f" The start-up overshoot is the firing peak minus steady T_wg of a transient run at the "
+                        f"steady-threshold scale s = {tr['scale']:.3f} ({tr['Twg_peak_K']:.0f} K peak, "
+                        f"{tr['Twg_steady_K']:.0f} K steady; profile: {ts['profile']}).")
+            doc.p(msg)
+        elif b.needed:
+            nd = b.needed
+            doc.p(nd["note"] + (f": between {nd['pred_over_meas_from']:.2f}x and {nd['pred_over_meas_to']:.2f}x "
+                                f"(gas scale {nd['scale_from']:g}-{nd['scale_to']:g})."
+                                if "pred_over_meas_from" in nd else "."))
+        doc.fig("band", fg.band_curve(b), "Hot-wall temperature against the coolant-rise over-prediction it would "
+                                          "take, with the ranges held per team.")
+        doc.flags(b.flags)
+
+    doc.h("Structures", "structures")
+    if cfg.structures is None or res.regen is None:
+        doc.p("Not assessed: " + ("no structures block." if cfg.structures is None else "no cooling block."))
+    else:
+        s = cfg.structures
+        doc.p(f"Station screen (structures/station.py) on every leg: tensile {s.tensile_condition}, modulus "
+              f"{s.modulus_condition}, expansion {s.expansion_condition}; cycle from a uniform {s.T_start:.1f} K "
+              "start to steady firing. UNVALIDATED for this chamber.")
+        if sm.get("structures_ok") == 1.0:
+            rows = [[lab, num(sm.get(k), 3), u] for k, lab, u in (
+                ("min_sf_yield", "min yield SF (hot face)", "-"), ("min_sf_yield_tube", "min yield SF (tube)", "-"),
+                ("min_sf_rib", "min rib SF", "-"), ("max_melan_hot", "hot-face Melan ratio max", "-"),
+                ("max_shakedown_ratio", "shakedown ratio max", "-"), ("min_life", "LCF life min", "cycles"))
+                if k in sm]
+            doc.table(["quantity", "value", "unit"], rows, num_cols=[1], cls="kv")
+            doc.fig("structures", fg.structures(res), "Yield safety factor and shakedown ratio along the wall.")
+        else:
+            doc.p("The wall temperature is outside the material tables, so there is no margin to report "
+                  "(see the STRUCTURES flag below). Section 5 shows the residual it would take to bring it inside.")
+        doc.flags([f for f in res.flags if f.upper().startswith("STRUCTURES")])
+
+    doc.h("Feed budget", "feed")
+    if cfg.feed is None:
+        doc.p("No feed block.")
+    else:
+        f = cfg.feed
+        rows = []
+        for prop, deliv, dpi in (("fuel", f.p_fuel_delivery, f.dp_inj_over_pc_fuel),
+                                 ("oxidiser", f.p_ox_delivery, f.dp_inj_over_pc_ox)):
+            key = "fuel" if prop == "fuel" else "ox"
+            if f"{key}_p_required" in sm:
+                rows.append([prop, num(deliv / 1e5), num(dpi), num(sm[f"{key}_p_required"] / 1e5),
+                             num(sm[f"{key}_p_margin"] / 1e5, 3)])
+        doc.p("Required interface pressure: the jacket inlet if cooled (with any manifold entry/exit loss), else "
+              "Pc (1 + dP_inj/Pc), plus the engine line losses entered in the feed block. The margin is what is left "
+              "for unlisted line and valve losses.")
+        doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar"], rows,
+                  num_cols=[1, 2, 3, 4])
+        doc.flags([x for x in res.flags if x.startswith("FEED")])
+
+    doc.h("Injector", "injector")
+    if d.injector is None:
+        doc.p("Not sized: " + d.injector_note + ".")
+    else:
+        inj = d.injector
+        fl = inj["fluids"]
+        doc.p(f"{inj['n_elements']} ox-centred bi-swirl coaxial elements at the design point: LOx {fl['T_ox']:.1f} K, "
+              f"{fl['rho_ox']:.0f} kg/m³; fuel {fl['T_fuel']:.1f} K ({fl['T_fuel_source']}), {fl['rho_fuel']:.0f} "
+              f"kg/m³; design dP {fl['dp_ox']/1e5:.2f} bar LOx, {fl['dp_fuel']/1e5:.2f} bar fuel.")
+        cols = ["swirler", "R_n mm", "r_in mm", "inlets", "A", "Cd inviscid", "Cd friction", "dP friction bar",
+                "full cone deg", "film mm"]
+        def er(r):
+            return [r["circuit"], num(r["R_n_mm"], 4), num(r["r_in_mm"], 4), str(r["n_inlets"]), num(r["A"], 3),
+                    num(r["Cd_inviscid"], 3), num(r["Cd_friction"], 3), num(r["dp_friction_bar"], 3),
+                    num(r["full_cone_deg"], 3), num(r["film_mm"], 3)]
+        doc.h3("Sized (inviscid)")
+        doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)))
+        if inj["resized"]:
+            doc.h3("Re-sized so the friction model gives the design dP")
+            doc.table(cols + ["scale"], [er(r) + [num(r["scale"], 4)] for r in inj["resized"]],
+                      num_cols=list(range(1, 11)))
+        if inj["residuals"]:
+            doc.h3("If the printed swirlers' Cd is below the model by a held residual")
+            doc.table(["held residual", "Cd over-predicted by %", "dP LOx bar", "dP fuel bar", "fuel feed margin bar"],
+                      [[r["residual"], num(r["cd_over_pct"], 3), num(r["dp_ox_bar"], 4), num(r["dp_fuel_bar"], 4),
+                        num(r.get("fuel_margin_bar"), 3)] for r in inj["residuals"]], num_cols=[1, 2, 3, 4])
+        ch = inj["chug"]
+        doc.p(f"Chug (Wenzel-Szuch): d ln c*/d ln O/F = {ch['nu_dlncstar_dlnOF']:.3f}, gains A_o {ch['A_o']:.3f}, "
+              f"B_f {ch['B_f']:.3f}; unconditionally stable: {'yes' if ch['unconditionally_stable'] else 'no'}.")
+        doc.flags(inj["flags"])
+
+    doc.h("Transient: start-up and shutdown", "transient")
+    if d.run is None:
+        doc.p("Not run: " + d.transient_note.removeprefix("not run: ") + ".")
+    else:
+        doc.p("Circuit 0 from the cold wall through start-up, firing and shutdown (analysis.transient). Profile: "
+              + d.transient_note + ".")
+        doc.fig("transient", fg.transient(d.run), "Normalised chamber pressure and coolant flow (top); wall, "
+                                                   "closeout and coolant outlet temperatures (bottom).")
+        s = d.run.summary
+        lab = {"t_Twg95_s": ("hot wall reaches 95 % of steady", "s"), "Twg_peak_K": ("T_wg peak", "K"),
+               "Twg_steady_K": ("T_wg steady (march)", "K"), "Twg_overshoot_K": ("T_wg overshoot", "K"),
+               "t_Tout95_s": ("coolant outlet reaches 95 % of steady", "s"), "Tout_steady_K": ("T_out steady", "K"),
+               "closeout_mismatch_peak_K": ("liner-closeout mismatch peak", "K"),
+               "closeout_mismatch_steady_K": ("liner-closeout mismatch steady", "K"),
+               "superheat_time_s": ("wall superheat time", "s"), "bulk_boiling_t_s": ("bulk boiling from", "s"),
+               "post_cutoff_Twc_max_K": ("T_wc max after cut-off", "K"),
+               "post_cutoff_Tb_max_K": ("coolant T max after cut-off", "K")}
+        doc.table(["quantity", "value", "unit"], [[lab.get(k, (k, ""))[0], num(v), lab.get(k, (k, ""))[1]]
+                                                  for k, v in s.items()], num_cols=[1], cls="kv")
+        doc.flags(d.run.flags)
+        doc.h3("Start-up stress")
+        if d.stress is None:
+            doc.p("Not run: " + d.stress_note.removeprefix("not run: ") + ".")
+        else:
+            ok = [r for r in d.stress if r["status"] == "ok"]
+            doc.p(f"The steady station screen applied at each output time with Pc above 30 % of nominal "
+                  f"({len(d.stress)} snapshots, {len(ok)} inside the material tables), using the transient's own "
+                  "closeout temperature. Full table: startup_stress.csv.")
+            doc.fig("startup_stress", fg.startup_stress(d.stress), "Minimum yield SF and hot-face Melan ratio "
+                                                                   "through start-up (snapshots inside the tables).")
+            if ok:
+                w = min(ok, key=lambda r: r["min_sf_yield"])
+                doc.p(f"Lowest yield SF inside the tables: {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, "
+                      f"x = {w['x_min_sf_mm']:.1f} mm; max Melan ratio {max(r['max_melan_hot'] for r in ok):.3f}.")
+            if len(ok) < len(d.stress):
+                first = next(r for r in d.stress if r["status"] != "ok")
+                doc.p(f"From t = {first['t']:.2f} s the wall is outside the material tables "
+                      f"({first['status'].removeprefix('outside material tables: ')}).")
+
+    doc.h("Verification status", "verification")
+    if not d.registry:
+        doc.p(d.registry_note or "Registry not run.")
+    else:
+        doc.p("Every model cross-check and validation held, read from its data files at report time "
+              "(bsep verify). Residuals are reported as the data give them; none sets an uncertainty here.")
+        doc.table(["id", "title", "kind", "status", "headline"],
+                  [[r["id"], r["title"], r["kind"], r["status"], r["headline"]] for r in d.registry], status_col=3,
+                  cls="small")
+
+    doc.h("All flags", "flags")
+    doc.p("Every flag the analysis raised, most severe first: red = a constraint violated or no data, amber = "
+          "unvalidated, extrapolated or not modelled.")
+    doc.flags(sorted(res.flags, key=lambda f: {"bad": 0, "warn": 1, "info": 2}[severity(f)]))
+
+    doc.h("Inputs and provenance", "inputs")
+    m = res.manifest
+    doc.p(f"Config: {d.config_path or '(in memory)'}; Python {m['python']}; revision {m['git']}; analysed "
+          f"{m['created']}. Run time {d.timings.get('total_s', 0):.0f} s.")
+    doc.pre(yaml.safe_dump(json.loads(cfg.model_dump_json()), sort_keys=False))
+    return doc
+
+
+# --- renderers -----------------------------------------------------------------------------------------------------
+CSS = """
+:root{--ink:#1f2328;--muted:#59636e;--rule:#d0d7de;--bg:#fff;--ok:#1a7f37;--bad:#b3261e;--warn:#9a6700;--info:#59636e}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fa;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",
+Helvetica,Arial,sans-serif;font-feature-settings:"tnum"}
+main{max-width:960px;margin:0 auto;background:var(--bg);padding:40px 56px 64px;border-left:1px solid var(--rule);
+border-right:1px solid var(--rule)}
+header{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:8px}
+header .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+header h1{font-size:26px;margin:4px 0 6px;font-weight:600;letter-spacing:-.01em}
+header .meta{font-size:12px;color:var(--muted)}
+nav{font-size:12.5px;color:var(--muted);margin:14px 0 6px;columns:3}
+nav a{color:var(--ink);text-decoration:none;display:block;padding:1px 0}
+nav a:hover{text-decoration:underline}
+h2{font-size:17px;font-weight:600;margin:38px 0 10px;padding-top:10px;border-top:1px solid var(--rule)}
+h3{font-size:13.5px;font-weight:600;margin:20px 0 6px;color:var(--ink)}
+p{margin:8px 0;max-width:78ch}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:12.5px}
+table.kv{width:auto;min-width:55%}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em;
+border-bottom:1px solid var(--ink);padding:5px 8px 4px}
+td{border-bottom:1px solid var(--rule);padding:4px 8px;vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+table.small td{font-size:11.5px}
+.st{font-weight:600;font-size:11px;letter-spacing:.03em;white-space:nowrap}
+.st.ok{color:var(--ok)}.st.bad{color:var(--bad)}.st.warn{color:var(--warn)}.st.info{color:var(--info)}
+figure{margin:14px 0 18px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:12px;color:var(--muted);margin-top:4px;max-width:80ch}
+ul.flags{list-style:none;padding:0;margin:8px 0;font-size:12.5px}
+ul.flags li{padding:3px 0 3px 12px;border-left:3px solid var(--rule);margin:3px 0}
+ul.flags li.bad{border-color:var(--bad)}ul.flags li.warn{border-color:#d4a72c}
+pre{background:#f6f8fa;border:1px solid var(--rule);padding:12px;font-size:11.5px;overflow:auto}
+footer{margin-top:40px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--rule);padding-top:10px}
+@media print{body{background:#fff}main{border:0;padding:0}h2{break-after:avoid}figure,table{break-inside:avoid}}
+"""
+
+
+def _cell(v, i, status_col, num_cols):
+    e = html.escape(str(v))
+    if status_col is not None and i == status_col:
+        k = STATUS_CLASS.get(str(v), REG_CLASS.get(str(v), "info"))
+        return f'<td><span class="st {k}">{e}</span></td>'
+    if num_cols and i in num_cols:
+        return f'<td class="n">{e}</td>'
+    return f"<td>{e}</td>"
+
+
+def to_html(doc, d) -> str:
+    out, toc = [], []
+    for b in doc.blocks:
+        k = b[0]
+        if k == "h2":
+            toc.append(f'<a href="#{b[2]}">{html.escape(b[1])}</a>')
+            out.append(f'<h2 id="{b[2]}">{html.escape(b[1])}</h2>')
+        elif k == "h3":
+            out.append(f"<h3>{html.escape(b[1])}</h3>")
+        elif k == "p":
+            out.append(f"<p>{html.escape(b[1])}</p>")
+        elif k == "table":
+            _, cols, rows, sc, cls, nc = b
+            head = "".join(f"<th>{html.escape(c)}</th>" for c in cols)
+            body = "".join("<tr>" + "".join(_cell(v, i, sc, nc) for i, v in enumerate(r)) + "</tr>" for r in rows)
+            out.append(f'<table class="{cls or ""}"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>')
+        elif k == "fig":
+            out.append(f'<figure id="fig-{b[1]}">{b[2]}<figcaption>{html.escape(b[3])}</figcaption></figure>')
+        elif k == "flags":
+            out.append('<ul class="flags">' + "".join(f'<li class="{severity(f)}">{html.escape(plain(f))}</li>'
+                                                      for f in b[1]) + "</ul>")
+        elif k == "pre":
+            out.append(f"<pre>{html.escape(b[1])}</pre>")
+    name = html.escape(d.cfg.name)
+    when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    o = d.cfg.operating
+    sub = (f"{o.oxidizer}/{o.fuel} &middot; Pc {o.pc/1e5:.0f} bar &middot; O/F {o.of:g} &middot; "
+           f"{d.res.summary['thrust_sl']:.0f} N sea level &middot; liner {html.escape(d.cfg.liner)}")
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{name}: BSEP-Sim design report</title><style>{CSS}</style></head>
+<body><main>
+<header><div class="kicker">BSEP-Sim design report</div><h1>{name}</h1>
+<div class="meta">{sub}</div><div class="meta">Generated {when} from {html.escape(str(d.config_path or "(in memory)"))}</div>
+</header>
+<nav>{''.join(toc)}</nav>
+{''.join(out)}
+<footer>Every number traces to a model page in the BSEP-Sim wiki and to the CSV files beside this report. Results
+are UNVALIDATED for this engine unless the verification table says otherwise.</footer>
+</main></body></html>
+"""
+
+
+def _md_escape(v):
+    return str(v).replace("|", "\\|").replace("\n", " ")
+
+
+def to_markdown(doc, d) -> str:
+    o = d.cfg.operating
+    out = [f"# {d.cfg.name}: BSEP-Sim design report", "",
+           f"{o.oxidizer}/{o.fuel}, Pc {o.pc/1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, "
+           f"liner {d.cfg.liner}. Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} from "
+           f"`{d.config_path or '(in memory)'}`.", ""]
+    for b in doc.blocks:
+        k = b[0]
+        if k == "h2":
+            out += [f"## {b[1]}", ""]
+        elif k == "h3":
+            out += [f"### {b[1]}", ""]
+        elif k == "p":
+            out += [b[1], ""]
+        elif k == "table":
+            _, cols, rows, sc, cls, nc = b
+            out.append("| " + " | ".join(cols) + " |")
+            out.append("|" + "|".join("---:" if nc and i in nc else "---" for i in range(len(cols))) + "|")
+            for r in rows:
+                out.append("| " + " | ".join(("**" + _md_escape(v) + "**") if i == sc else _md_escape(v)
+                                             for i, v in enumerate(r)) + " |")
+            out.append("")
+        elif k == "fig":
+            out += [f"![{b[3]}](figures/{b[1]}.svg)", "", f"*{b[3]}*", ""]
+        elif k == "flags":
+            mark = {"bad": "**[!]**", "warn": "[~]", "info": "[i]"}
+            out += [f"- {mark[severity(f)]} {plain(f)}" for f in b[1]] + [""]
+        elif k == "pre":
+            out += ["```yaml", b[1].rstrip(), "```", ""]
+    return "\n".join(out)
+
+
+def _csv(path, rows):
+    rows = list(rows)
+    if not rows:
+        return
+    keys = list(dict.fromkeys(k for r in rows for k in r if not isinstance(r[k], (list, dict))))
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, keys, extrasaction="ignore")
+        w.writeheader()
+        w.writerows({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()} for r in rows)
+
+
+def _json_default(v):
+    if isinstance(v, (np.floating, np.integer)):
+        return v.item()
+    if isinstance(v, np.bool_):
+        return bool(v)
+    if isinstance(v, np.ndarray):
+        return v.tolist()
+    raise TypeError(type(v))
+
+
+def write(d, out_dir, formats=("html", "md")) -> dict:
+    """Write the report and its data files (formats: html, md, pdf). Returns {kind: path}."""
+    from bsep_sim.engine import io
+    out = Path(out_dir)
+    (out / "figures").mkdir(parents=True, exist_ok=True)
+    data = out / "data"
+    io.write_run(d.res, data)
+    if d.run is not None:
+        io.write_transient(d.run, data)
+    if d.band is not None:
+        _csv(data / "band_grid.csv", d.band.points)
+        _csv(data / "band.csv", d.band.rows)
+    if d.stress:
+        _csv(data / "startup_stress.csv", d.stress)
+    if d.injector is not None:
+        (data / "injector.json").write_text(json.dumps(d.injector, indent=2, default=_json_default))
+    if d.registry:
+        _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
+    (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False))
+    if "pdf" in formats:
+        fg.KEEP_FIG = True
+    try:
+        doc = layout(d)
+    finally:
+        fg.KEEP_FIG = False
+    for b in doc.blocks:
+        if b[0] == "fig":
+            (out / "figures" / f"{b[1]}.svg").write_text(b[2])
+    paths = {"dir": out, "data": data}
+    if "pdf" in formats:
+        import matplotlib.pyplot as plt
+        from bsep_sim.report.pdf import report_pdf
+        paths["pdf"] = report_pdf(doc, d, out / "report.pdf", severity, STATUS_CLASS, REG_CLASS)
+        plt.close("all")
+    if "html" in formats:
+        p = out / "report.html"
+        p.write_text(to_html(doc, d))
+        paths["html"] = p
+    if "md" in formats:
+        p = out / "report.md"
+        p.write_text(to_markdown(doc, d))
+        paths["md"] = p
+    return paths

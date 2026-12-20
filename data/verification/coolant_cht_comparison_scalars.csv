@@ -1,0 +1,76 @@
+quantity,cfd,bsep,note,case,mesh
+T_wg_peak_K,1029.15,1067.9845087621882,K,resid2p3,coarse
+x_T_wg_peak_mm,0.5,-1.5,mm,resid2p3,coarse
+throat_bin_x_mm,0.5,0.5,mm,resid2p3,coarse
+throat_q_hot_MW_m2,9.60349,9.37569708056358,MW/m2,resid2p3,coarse
+throat_T_wg_K,1029.15,1057.3262692454668,K,resid2p3,coarse
+throat_T_wc_floor_K,658.24,724.8160359124894,K,resid2p3,coarse
+throat_T_b_K,314.374,314.5032109366421,K,resid2p3,coarse
+throat_h_c_floor_basis_W_m2K,27928.0,22850.119493865375,W/m2K,resid2p3,coarse
+throat_h_c_BSEP_tabulated_W_m2K,,19032.075971725546,W/m2K (different basis),resid2p3,coarse
+window_dp_bar,2.14176,1.8831510275659245,bar (CFD +30 to -30 mm area-avg p; BSEP +28.0 to -29.8 mm),resid2p3,coarse
+T_out_K_at_-30mm,331.2,329.5699788118989,K,resid2p3,coarse
+rms_d_T_wg_K,39.64199888888303,,"K, x=-25..+25 mm",resid2p3,coarse
+rms_d_T_wc_floor_K,85.91763140835317,,"K, x=-25..+25 mm",resid2p3,coarse
+mean_d_q_frac,0.016605264463337745,,-,resid2p3,coarse
+mean_h_c_ratio_floor_basis,1.3400603673610458,,"-, x=-25..+25 mm",resid2p3,coarse
+mean_h_c_ratio_floor_basis_path_gt_20Dh,1.2992799745105543,,"-, bins more than 20 Dh of path from the uniform-plug inlet",resid2p3,coarse
+mean_h_c_ratio_floor_basis_path_lt_20Dh,1.5258377125688407,,"-, bins within 20 Dh of the inlet (entry region, not quoted)",resid2p3,coarse
+x_at_20Dh_path_mm,16.395721385547386,,mm,resid2p3,coarse
+T_wg_peak_outside_geometry_artefact_K,1002.15,1067.9845087621882,K; excludes x=-0.75..+1.5 mm (CFD width-correction transition),resid2p3,coarse
+energy_balance_residual,0.0418946,,(mdot dh - Q_hot)/Q_hot,resid2p3,coarse
+wall_balance_residual,0.0535218,,(Q_cool - Q_hot)/Q_hot,resid2p3,coarse
+throat_T_wc_floor_spread_K,70.42899999999997,,"K, circumferential, floor",resid2p3,coarse
+Dean_x+0mm,3750.52,4315.871711690313,-,resid2p3,coarse
+Dean_x-20mm,3974.13,3758.3958715114995,-,resid2p3,coarse
+Dean_x+20mm,2079.78,2095.234082100157,-,resid2p3,coarse
+T_wg_peak_K,1025.92,1067.9845087621882,K,resid2p3,fine
+x_T_wg_peak_mm,0.5,-1.5,mm,resid2p3,fine
+throat_bin_x_mm,0.5,0.5,mm,resid2p3,fine
+throat_q_hot_MW_m2,9.6259,9.37569708056358,MW/m2,resid2p3,fine
+throat_T_wg_K,1025.92,1057.3262692454668,K,resid2p3,fine
+throat_T_wc_floor_K,646.835,724.8160359124894,K,resid2p3,fine
+throat_T_b_K,314.441,314.5032109366421,K,resid2p3,fine
+throat_h_c_floor_basis_W_m2K,28959.3,22850.119493865375,W/m2K,resid2p3,fine
+throat_h_c_BSEP_tabulated_W_m2K,,19032.075971725546,W/m2K (different basis),resid2p3,fine
+window_dp_bar,2.21399,1.8831510275659245,bar (CFD +30 to -30 mm area-avg p; BSEP +28.0 to -29.8 mm),resid2p3,fine
+T_out_K_at_-30mm,330.962,329.5699788118989,K,resid2p3,fine
+rms_d_T_wg_K,42.56632315396701,,"K, x=-25..+25 mm",resid2p3,fine
+rms_d_T_wc_floor_K,94.19759974070881,,"K, x=-25..+25 mm",resid2p3,fine
+mean_d_q_frac,0.019138418856830642,,-,resid2p3,fine
+mean_h_c_ratio_floor_basis,1.3903695496743902,,"-, x=-25..+25 mm",resid2p3,fine
+mean_h_c_ratio_floor_basis_path_gt_20Dh,1.3560286294934594,,"-, bins more than 20 Dh of path from the uniform-plug inlet",resid2p3,fine
+mean_h_c_ratio_floor_basis_path_lt_20Dh,1.546811519387519,,"-, bins within 20 Dh of the inlet (entry region, not quoted)",resid2p3,fine
+x_at_20Dh_path_mm,16.397457000834596,,mm,resid2p3,fine
+T_wg_peak_outside_geometry_artefact_K,998.892,1067.9845087621882,K; excludes x=-0.75..+1.5 mm (CFD width-correction transition),resid2p3,fine
+energy_balance_residual,0.0302357,,(mdot dh - Q_hot)/Q_hot,resid2p3,fine
+wall_balance_residual,0.0433166,,(Q_cool - Q_hot)/Q_hot,resid2p3,fine
+throat_T_wc_floor_spread_K,72.91399999999999,,"K, circumferential, floor",resid2p3,fine
+Dean_x+0mm,3749.14,4315.871711690313,-,resid2p3,fine
+Dean_x-20mm,3953.49,3758.3958715114995,-,resid2p3,fine
+Dean_x+20mm,2082.68,2095.234082100157,-,resid2p3,fine
+T_wg_peak_K,1672.87,1622.9443808872513,K,asbuilt,fine
+x_T_wg_peak_mm,0.5,-1.5,mm,asbuilt,fine
+throat_bin_x_mm,0.5,0.5,mm,asbuilt,fine
+throat_q_hot_MW_m2,22.2409,23.294419264111884,MW/m2,asbuilt,fine
+throat_T_wg_K,1672.87,1610.7745037022862,K,asbuilt,fine
+throat_T_wc_floor_K,1185.8,1062.88587360345,K,asbuilt,fine
+throat_T_b_K,346.43,346.55370354490304,K,asbuilt,fine
+throat_h_c_floor_basis_W_m2K,26497.0,32519.018742670734,W/m2K,asbuilt,fine
+throat_h_c_BSEP_tabulated_W_m2K,,27249.718024416044,W/m2K (different basis),asbuilt,fine
+window_dp_bar,1.56823,1.6137927244008798,bar (CFD +30 to -30 mm area-avg p; BSEP +28.0 to -29.8 mm),asbuilt,fine
+T_out_K_at_-30mm,381.163,381.1604591807613,K,asbuilt,fine
+rms_d_T_wg_K,53.31997388996778,,"K, x=-25..+25 mm",asbuilt,fine
+rms_d_T_wc_floor_K,94.86799936481005,,"K, x=-25..+25 mm",asbuilt,fine
+mean_d_q_frac,-0.022117345162186854,,-,asbuilt,fine
+mean_h_c_ratio_floor_basis,0.9501135607375857,,"-, x=-25..+25 mm",asbuilt,fine
+mean_h_c_ratio_floor_basis_path_gt_20Dh,0.8995964849038366,,"-, bins more than 20 Dh of path from the uniform-plug inlet",asbuilt,fine
+mean_h_c_ratio_floor_basis_path_lt_20Dh,1.1802469062024417,,"-, bins within 20 Dh of the inlet (entry region, not quoted)",asbuilt,fine
+x_at_20Dh_path_mm,16.397843815003185,,mm,asbuilt,fine
+T_wg_peak_outside_geometry_artefact_K,1636.78,1622.9443808872513,K; excludes x=-0.75..+1.5 mm (CFD width-correction transition),asbuilt,fine
+energy_balance_residual,0.0191318,,(mdot dh - Q_hot)/Q_hot,asbuilt,fine
+wall_balance_residual,0.0324781,,(Q_cool - Q_hot)/Q_hot,asbuilt,fine
+throat_T_wc_floor_spread_K,164.52999999999997,,"K, circumferential, floor",asbuilt,fine
+Dean_x+0mm,8423.87,9741.344591132014,-,asbuilt,fine
+Dean_x-20mm,10836.2,10411.438452778626,-,asbuilt,fine
+Dean_x+20mm,3506.17,3588.916638731209,-,asbuilt,fine

@@ -1,0 +1,7 @@
+Transcribed by the CFD coordination session from the Windows OpenFOAM session's message (2026-12-12).
+Originals on Windows: openfoam\manifold_cfd\fine\ (channel_flows.csv, summary.csv, stub_pressures.csv).
+Mesh m2: base cell 0.55 mm (m1 0.8 mm), 1,176,917 cells. Same solver and schemes as m1 (OpenFOAM v2406 simpleFoam SIMPLEC,
+kOmegaSST, Spalding wall function). endTime cut from 3000 to 2500 iterations.
+CONVERGENCE CRITERION NOT MET: same port-jet limit cycle as m1. Flux per stub peak-to-peak over 2000-2500: 0.08-0.42 %
+(worst stub 5, 200 deg); worst initial residual 3.8e-3. Flows are means over iterations 2000-2500 (50 samples);
+m1 flows are means over 2000-3000. Pressures from the final field. y+ max 49.2.

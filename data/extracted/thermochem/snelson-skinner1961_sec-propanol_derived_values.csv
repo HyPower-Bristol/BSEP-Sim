@@ -1,0 +1,15 @@
+# source: Snelson and Skinner 1961, PDF p3 (printed p2127) Table 1 summary lines and PDF p5 (printed p2129) discussion; original units kcal/mol (thermochemical calorie = 4.184 J abs.) plus kJ/mol for dU only
+# conversion column x 4.184 is by the extractor (not printed)
+# stated uncertainties as printed: the dHc error is the "uncertainty interval of the measurements" (p2128); dHf errors are larger to allow for errors in assumed data (p2128); the dHvap uncertainty +/-0.05 kcal/mol is an assignment by the authors (p2129)
+# transcription method: table/text (typed); checked against image: yes
+quantity,value_printed,unc_printed,unit_printed,value_kJ_per_mol_converted,unc_kJ_converted,note
+minus_dU_c0,2002.03,0.44,kJ/mol,2002.03,0.44,"= 478.50 +/- 0.10 kcal/mol as printed"
+minus_dU_c0_kcal,478.50,0.10,kcal/mol,2002.04,0.42,
+minus_n_RT,0.89,,kcal/mol,3.72,,
+minus_dHc0_liq_25C,479.39,0.10,kcal/mol,2005.77,0.42,standard heat of combustion
+dHf0_liq_25C,-76.04,0.17,kcal/mol,-318.15,0.71,derived from dHc using dHf(CO2 g) -94.0518 and dHf(H2O l) -68.3174 kcal/mol (NBS Circ 500)
+dHvap_25C,10.97,0.05,kcal/mol,45.90,0.21,"calculated by the authors from Harrison and Williams calorimetric data by Thomas's method; NOT measured here"
+dHf0_gas_25C,-65.07,0.22,kcal/mol,-272.25,0.92,"derived: dHf(liq) + dHvap"
+dHf0_gas_from_Parks_data,-65.21,0.15,kcal/mol,-272.84,0.63,"authors' derivation from Parks (refs 7,8) data; p2129"
+dHf0_gas_from_acetone_hydrogenation,-65.3,0.4,kcal/mol,-273.2,1.7,"authors' independent route via hydrogenation of acetone; p2129"
+purity,"single peak on gas chromatography (Pye Argon, polyester column), A.R. grade, dried over CaH2, b.p. 82.4 C at 757 mm Hg",,,,,"no numeric purity stated for sec-propanol"

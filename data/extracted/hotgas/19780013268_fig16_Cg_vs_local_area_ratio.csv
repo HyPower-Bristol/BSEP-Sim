@@ -1,0 +1,68 @@
+# source: NASA SP-8124 (1977), NTRS 19780013268
+# page: PDF p97 (printed p85), Fig 16 (figure rotated 90 deg on page)
+# quantity: Cg in St = Cg Re^-0.2 Pr^-0.6 (eq 8); properties at Eckert reference temperature; 30-45 deg convergence angle; cylindrical upstream section assumed
+# local_area_ratio: signed, negative = convergent (upstream of throat), positive = divergent; x axis is logarithmic in |AR| with throat at +-1; curves labelled by contraction ratio CR
+# method: figure-digitised from 300 dpi render, axis calibrated from ticks (-20,-10,-5,-2,1,2,5,10; Cg 0.005..0.035). Estimated reading resolution: Cg +-0.0007; |AR| +-3 percent
+# note: each curve begins at AR = -CR with Cg approx 0.028 (first row for each CR) and all curves converge to Cg approx 0.023 at AR=10
+# note: minima occur near AR=+1 to +1.1 for CR>=3 and near AR=+1.5 to +2 for CR=1.5
+# note: source states Fig 16 is for Eckert reference temperature and that a similar graph in ref 110 uses a different reference temperature (ref 110 not identified in the reference list entry read)
+contraction_ratio,local_area_ratio,Cg
+19,-19.3,0.0279
+19,-10,0.0258
+19,-5,0.02245
+19,-3,0.0192
+19,-2,0.0159
+19,-1.5,0.01428
+19,-1.2,0.01323
+19,-1,0.01254
+19,1,0.01254
+19,1.5,0.01291
+19,2,0.01365
+19,3,0.01585
+19,5,0.02056
+19,10,0.023
+10,-10,0.028
+10,-5,0.02496
+10,-3,0.02161
+10,-2,0.01857
+10,-1.5,0.01627
+10,-1.2,0.01459
+10,-1,0.01396
+10,1,0.01396
+10,1.5,0.01417
+10,2,0.01501
+10,3,0.017
+10,5,0.02104
+10,10,0.023
+5,-5,0.028
+5,-3,0.02574
+5,-2,0.02287
+5,-1.5,0.01941
+5,-1.2,0.01721
+5,-1,0.01606
+5,1,0.01616
+5,1.5,0.01637
+5,2,0.017
+5,3,0.01868
+5,5,0.0215
+5,10,0.023
+3,-3,0.028
+3,-2,0.02632
+3,-1.5,0.0236
+3,-1.2,0.02088
+3,-1,0.0192
+3,1,0.01931
+3,1.5,0.0192
+3,2,0.01972
+3,3,0.02077
+3,5,0.02224
+3,10,0.023
+1.5,-1.5,0.028
+1.5,-1.2,0.02685
+1.5,-1,0.02339
+1.5,1,0.02371
+1.5,1.5,0.02203
+1.5,2,0.02209
+1.5,3,0.02234
+1.5,5,0.0228
+1.5,10,0.023

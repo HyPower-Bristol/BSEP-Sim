@@ -1,0 +1,13 @@
+# source: Niskanen 2013, PDF p.43 (printed p.34), Eq. (3.54); source cites [24, p.5-24] for the 6- and 8-fin ratios (1.37, 1.62 relative to 4 fins) and interpolates 5 and 7
+# units: dimensionless multiplier on sum(sin^2 Lambda_k)*(CNalpha)_1
+# transcription method: table (typed numbers). checked against image: yes
+Ntot,multiplier
+1,1.000
+2,1.000
+3,1.000
+4,1.000
+5,0.948
+6,0.913
+7,0.854
+8,0.810
+>8,0.750

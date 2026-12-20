@@ -1,0 +1,5 @@
+case,model,R2_over_rt,cells,mdot_phi_kg_s,F_sl_N,F_vac_N,Isp_sl_s,Isp_vac_s,exit_p_massavg_Pa,exit_Mach_massavg,exit_ux_massavg_m_s,wall_pressure_force_x_N,wall_shear_force_x_N,momentum_residual_pct_of_F_sl,mdot_in_out_phi_diff_pct
+T1,SST; 1000 K wall,1.0,33540,0.8052,1957,2118,247.9,268.3,1.146e+05,3.029,2411,6777,36.12,-0.007,0.0002
+T2,SST; 1000 K wall,0.382,33454,0.8052,1958,2119,248,268.4,1.137e+05,3.03,2412,6776,35.72,-0.016,0.0002
+T3,inviscid; adiabatic slip,1.0,33540,0.7914,1987,2148,256.1,276.8,1.116e+05,3.092,2497,6782,-0,0.013,0.0000
+T4,inviscid; adiabatic slip,0.382,33454,0.7914,1988,2149,256.1,276.9,1.107e+05,3.093,2498,6781,-0,0.001,0.0000

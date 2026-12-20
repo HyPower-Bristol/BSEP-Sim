@@ -1,0 +1,10 @@
+# source: Tang and Fenn 1978, AIAA J 16(1):41-46, p42 col 2 (six room-temperature nozzles; sapphire watch-bearing rings), p43 col 1 (heated brass nozzle), Fig 3-5 legends (p43)
+# transcription method: table (typed); checked against image: yes. rc = radius of curvature of the wall at the throat (paper symbol r_c); rt = throat radius = D/2. rc/rt printed to 2 decimals; the rc column is derived (rc/rt x D/2) and is NOT printed.
+nozzle,throat_diameter_D_in,throat_radius_rt_in,rc_over_rt_printed,rc_in_derived,entrance_section,test_T0_K,gases_used
+S1,0.0102,0.0051,1.33,0.00678,none stated,~300,Ar N2 (in the Fig 3 and Fig 5 legends; not in the Fig 4 He and Fig 6 H2 legends)
+S2,0.0203,0.01015,2.18,0.02213,30-deg conical entrance (p42; Fig 2 profile),~300,Ar He N2 H2 (Figs 3-6 legends)
+S3,0.0296,0.0148,1.0,0.0148,116-deg entrance section (p42),~300,Ar He N2 H2 (Figs 3-6 legends)
+S4,0.052,0.026,0.83,0.02158,none stated,~300,Ar He N2 H2 (Figs 3-6 legends)
+S5,0.0798,0.0399,1.04,0.0415,none stated,~300,Ar He N2 H2 (Figs 3-6 legends)
+S6,0.0941,0.04705,1.0,0.04705,none stated,~300,Ar He N2 H2 (Figs 3-6 legends)
+"H (heated, brass)",0.0519,0.02595,0.709,0.0184,"not stated (rc printed 0.0184 in., p43)",485,Ar He N2

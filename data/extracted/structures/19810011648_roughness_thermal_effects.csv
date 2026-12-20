@@ -1,0 +1,16 @@
+# source: NASA TP-1834 (NTRS 19810011648), pp 17-20 of PDF (printed 13-16), numbers stated in running text (not figure-digitised)
+# transcription: text layer (clean 'text' pages); not image-checked for the running-text values
+item,value,unit,context
+bulge_effect_on_hot_gas_wall_temperature,+13 (24 R),K,SINDA/rocket evaluation program: 0.216 mm bulge (OFHC chamber 74 at 184 cycles), area +4 pct
+thinning_effect_on_hot_gas_wall_temperature,-25 (45 R),K,wall thinned to 0.533 mm
+net_bulge_plus_thinning_effect,-13 (21 R),K,deformation 0.216 mm
+hg_roughened_vs_smooth,+24,percent,from SINDA matching on OFHC chamber 70 after 153 cycles
+rib_temperature_increase_roughened,+84 (151 R),K,vs original or polished wall
+rib_temperature_drop_on_polishing,~83 (150 R),K,cycle 61 vs cycle 60 (OFHC chamber 70)
+rib_temp_rise_Amzirc_82_over_life,77 (138 R),K,heat-treated Amzirc 82 throat plane; little or none in other four chambers
+surface_roughness_after_153_cycles,230e-6 to 760e-6 (90 to 300 microinch),cm rms,OFHC chamber 70 axial direction
+ref12_roughness_hg_increase,25,percent,"for 826e-6 cm rms (325 microinch rms) vs smooth, cited from Boldman and Graham NASA TN D-6594"
+chamber70_polished_life,152,cycles,other three identical chambers failed at 165 130 151 cycles (ref 5)
+predicted_life_OFHC_vs_measured,200 vs 193 and 202,cycles,low-cycle-fatigue prediction using Ref 9 uniaxial isothermal data; strain range 2.3 pct (low-stiffness closeout)
+predicted_life_heat_treated_Amzirc_vs_measured,500 vs ~250 (uncertain),cycles,strain range 2.5 pct
+predicted_life_Narloy-Z_vs_measured,200 vs 301 and 154,cycles,prediction from Ref 10 data; strain range 2.5 pct

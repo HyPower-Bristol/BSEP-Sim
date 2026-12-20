@@ -1,0 +1,14 @@
+# source: MATLAB R2025b PDE Toolbox 25.2, run blind on the Windows host by a second team member from the abaqus/wall_cell spec (T6, Hmax=t/16; t/32 changes <=0.08 K, <=0.17 % stress); stresses Pa; cold_root at the BSEP corner node (0.5625, 0.8) mm
+station,point,T_K,S11_Pa,S22_Pa,S33_Pa,S12_Pa,Mises_Pa,q_mean
+max_q,hot_mid,1145.740,-2.0428e9,-1.0467e6,-2.1328e9,-6.1658e5,2.0882e9,1.002411e7
+max_q,hot_root,1144.864,-2.0688e9,-2.4889e4,-2.1363e9,4.0903e4,2.1033e9,1.002411e7
+max_q,cold_mid,808.761,-4.9467e8,-3.4927e6,-5.5762e8,6.9506e3,5.2549e8,1.002411e7
+max_q,cold_root,802.180,-5.2254e8,-3.5278e6,-5.4702e8,-4.4932e5,5.3167e8,1.002411e7
+chamber,hot_mid,713.483,-9.0680e8,-2.7767e5,-6.7523e8,-1.9140e5,8.1577e8,2.654223e6
+chamber,hot_root,729.580,-9.2854e8,-8.1305e4,-7.2589e8,6.2124e4,8.4555e8,2.654223e6
+chamber,cold_mid,562.675,-2.5217e8,-1.1823e6,-8.9949e7,2.0905e4,2.2044e8,2.654223e6
+chamber,cold_root,572.647,-2.8694e8,-1.0017e6,-1.2568e8,-6.2343e5,2.4830e8,2.654223e6
+exit,hot_mid,658.335,-6.5966e8,-3.7559e5,-4.7430e8,-2.1898e5,5.8890e8,1.644150e6
+exit,hot_root,667.719,-6.9623e8,-6.1518e4,-5.0994e8,7.7632e4,6.2423e8,1.644150e6
+exit,cold_mid,564.813,-2.5542e8,-7.5101e6,-1.1371e8,4.6871e3,2.1543e8,1.644150e6
+exit,cold_root,569.608,-2.7508e8,-7.4129e6,-1.3180e8,-4.7258e5,2.3200e8,1.644150e6

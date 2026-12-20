@@ -1,0 +1,73 @@
+# Local working files
+site/
+runs/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.playwright-mcp/
+._*
+.DS_Store
+imgui.ini
+
+# Generated CAD (large); attach to releases instead
+cad/**/out/
+cad/print_coupons/*.stl
+
+# Internal planning and research notes (kept local, not public)
+docs/plan/
+docs/research/
+docs/ui-concepts/
+docs/sources/r2s/
+docs/sources/r2s26-*.md
+docs/references-audit.md
+docs/references-removed.bib
+
+# Data: only our own results and tables from published sources are public.
+# Other teams' test data, AEL documents, papers and full texts stay local.
+data/*
+!data/extracted/
+data/extracted/r2s/*
+!data/extracted/r2s/e4_cad_channels.csv
+!data/gas_side/
+!data/e5/
+!data/validation/
+data/validation/r2s25_*
+data/validation/r2s26_*
+!data/verification/
+data/verification/windows_*/
+!data/external/
+data/external/*
+!data/external/feos-parameters/
+!data/external/web-primaries/
+data/external/web-primaries/*
+!data/external/web-primaries/BERKELEY__gri-mech30/
+data/**/*.pdf
+data/**/*.h5
+data/**/*.npz
+data/**/full.jsonl
+data/**/papers/
+
+# Other teams' channel maps, reductions and as-built data (R2S terms: their permission needed)
+channel_maps/*
+!channel_maps/Bristol__BSEP/
+!channel_maps/Bristol__BSEP_E2/
+tools/r2s2[56]_*.py
+docs/data/r2s26-blind-regen.md
+docs/data/campaign-reduction.md
+docs/sources/r2s25-*.md
+docs/sources/sheffield-pdms-film.md
+docs/sources/library-primaries-*.md
+configs/hardware/ipsa_redwing.hardware.yaml
+data/e5/**/*ipsa*
+data/e5/**/e5_ael_flow_control.csv
+data/e5/**/e5_ael_sequence.csv
+
+# Personal workflow scripts, caches, big archives
+tools/onedrive_final_mirror.py
+tools/archive_receive.sh
+cad/*.zip
+**/imgui.ini
+*.pkl
+data/validation/survival_cases.csv
+**/.trash/
+cad/**/*.stl

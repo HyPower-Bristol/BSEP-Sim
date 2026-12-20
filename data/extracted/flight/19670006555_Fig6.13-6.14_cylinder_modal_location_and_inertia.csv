@@ -1,0 +1,17 @@
+# source: NASA SP-106 (NTRS 19670006555), Fig. 6.13 (h_n/h vs h/d, n=1,2; PDF p.215, printed p.211) and Fig. 6.14 (effective-to-rigid liquid moment of inertia vs h/d; same page)
+# method: figure_reading = figure-digitised from 220 dpi render, resolution about +-0.015 in the ordinate, +-0.02 in h/d. computed_eq = my evaluation of the printed formulas (6.28) h_n/h = 1/2 - (d/(xi_n h)) tanh(xi_n h/d) and (6.32)/(6.33) with xi_n the zeros of J1'(xi) (1.8412, 5.3314, 8.5363, ...; sum over 400 zeros), NOT a table in the source. Computed values are for comparison only.
+# result: figure readings agree with the formulas as printed to within the reading resolution (max difference 0.01 for Fig 6.14 and 0.01 for Fig 6.13). NOTE the h/d convention conflict with Table 6.1 (see docs/sources/flight/19670006555.md)
+# Fig 6.14 ordinate = (I0 + m0 h0^2 + sum m_n h_n^2)/I_solid with I_solid = m_T d^2[(h/d)^2/12 + 1/16]
+# checked against image: yes
+h_over_d,h1_over_h_figure,h1_over_h_computed_eq6.28,h2_over_h_figure,h2_over_h_computed_eq6.28,inertia_ratio_figure,inertia_ratio_computed
+0.25,,-0.435,,-0.153,0.79,0.744
+0.50,,-0.289,,0.128,0.39,0.350
+0.95,,,,,0.155,
+1.0,0.00,-0.016,0.30,0.312,0.16,0.164
+2.0,0.21,0.229,0.40,0.406,0.53,0.538
+3.0,0.32,0.319,0.43,0.437,0.74,0.748
+4.0,0.37,0.364,0.446,0.453,0.845,0.845
+5.0,0.384,0.391,0.453,0.462,0.90,0.896
+6.0,,0.409,,0.469,0.925,0.926
+7.0,,0.422,,0.473,0.947,0.944
+8.0,,0.432,,0.477,0.96,0.957

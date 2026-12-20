@@ -1,0 +1,12 @@
+Rough-wall heat-transfer check: Boldman, Schmidt, Gallagher, NASA TN D-5887 (1970), 60-15 deg conical nozzle, air, water cooled, sandblasted walls.
+Blind: the measured heat-transfer coefficients are NOT in this pack. Run, then return wall heat flux and static pressure along the wall; the comparison is done on the Mac.
+Conditions (conditions.csv): p0 300 psia (2.068 MPa), T0 538.9 K, dry air. Contour (contour_boldman.csv): cylinder D 6.5 in, 60 deg cone, throat arc radius 1.5 in on both sides of the throat,
+15 deg cone; throat D 1.499 in; checked against the 14 printed station diameters, the analytic contour is 0.0 to 0.9 % smaller in diameter (not adjusted).
+Wall: temperature imposed from wall_temperature_stations.csv (interpolate between stations; hold the station 2 value upstream of x = -5.296 cm and the station 15 value downstream of x = 3.071 cm;
+these two extrapolations are assumptions). Use the column named in cases.csv for each case. Inlet is the "cooled inlet" configuration; the paper's inlet boundary layer is not specified here:
+use a developed turbulent pipe profile at the cylinder inlet (cylinder length in the contour is 7.25 in) and state what you used.
+Cases (cases.csv): smooth; rough_325_central with ks = 36.6 um; rough_325_low with ks = 16.5 um. The paper gives rms roughness (8.26 um), not equivalent sand-grain height: both ks values are ASSUMPTIONS
+(ks = 4.43 x rms x (1+Sk)^1.37 is Flack and Schultz 2010, J. Fluids Eng. 132(4) 041203, Eq. 27, read from the paper, evaluated here with Sk = 0 because the skewness of these walls is not known: ks = 36.6 um. It was fitted to fully rough surfaces with k_rms 2.5 to 1490 um and over-predicts ks for the two smallest of them (k_rms 2.5 and 5.0 um) by 106 to 113 %, so treat it as an assumption, not a measurement. 2.0 x rms is an UNSOURCED sensitivity bracket). Use the rough-wall model that passed the rough-pipe check
+(Spalart-Allmaras with the Boeing/Aupoix-Spalart roughness treatment) with Pr_t 0.85; no constant is to be changed after seeing results. Report ks+ at the throat for each rough case.
+Return along the wall: x, T_wall, q_wall (W/m2), p_static, y+ and first-cell height; also total pressure and Mach at the throat plane, mass flow, and which gas properties were used.
+The 14 paper stations are enough; a full wall profile is better. Do not tune anything to the heat flux.

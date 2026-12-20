@@ -1,0 +1,197 @@
+// Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+// SPDX-License-Identifier: GPL-3.0-or-later
+"use strict";
+/* BSEP-Sim/CAE: inspector tables in the RPA style (symbol or short word, value, unit, state chip). The chip is the Fixed / Solve / Range / Target / Limit
+   state of the quantity. The seven core quantities (thrust, throat, p_c, O/F, flow, area ratio, exit pressure) use the server's quantity states through
+   engine.setQ; every other input is Fixed (a config value) or Limit / Solve (read from the results). Edits go through engine.edit, so the live
+   recalculation (preview, then the full march), undo, redo and save all work as in the old app. */
+(function (C) {
+  const { q, qa, H, SY, GL, CHIPG, CHIPW, A } = C;
+  const CORE_K = { thrust: 'F', d_t: 'Lmm', pc: 'P', of: '', mdot: 'M', eps: '', pe: 'P' };
+  const CORE_STATES = { thrust: ['fixed', 'solve', 'target'], d_t: ['fixed', 'solve', 'target'], mdot: ['solve', 'fixed', 'target'], pc: ['fixed', 'range', 'target', 'solve'], of: ['fixed', 'range', 'target', 'solve'], eps: ['fixed', 'range', 'target', 'solve'], pe: ['solve', 'fixed', 'target'] };
+  const OPTS = { // rows per stage: k id, lab (html), wk (wikimap id), path | multi | core, kind (unit kind), st (allowed states), req (value is required)
+    combustion: [
+      { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: SY.of, core: 'of', wk: 'perf' },
+      { k: 'eta', lab: 'c* efficiency', path: 'operating.eta_cstar', kind: '', dp: 4, wk: 'perf', hint: 'assumed' }, { k: 'fuel', lab: 'Fuel', path: 'operating.fuel', type: 'choice', req: 1, wk: 'prop-cards' }, { k: 'ox', lab: 'Oxidiser', path: 'operating.oxidizer', type: 'choice', req: 1, wk: 'prop-cards' },
+      { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf' },
+      { k: 'dt', lab: SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'md', lab: SY.md, core: 'mdot', wk: 'perf' }],
+    nozzle: [
+      { k: 'eps', lab: SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour' },
+      { k: 'contr', lab: 'Contraction', path: 'chamber.contraction', kind: '', wk: 'contour' }, { k: 'pam', lab: 'Ambient p', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
+      { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc' }, { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'delivered', hide: () => isTic() },
+      { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'delivered', hide: () => isTic() },
+      { k: 'mta', lab: 'Throat arc angle', solved: 'moc', perf: 'moc_theta_arc_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isTic() }, { k: 'mld', lab: 'Divergence λ, MOC', solved: 'moc', perf: 'moc_lambda_div', unit: '', dp: 4, wk: 'moc', hide: () => !isTic() }, { k: 'mmd', lab: 'Design exit Mach', solved: 'moc', perf: 'moc_mach_design', unit: '', dp: 3, wk: 'moc', hide: () => !isTic() }, { k: 'lf', lab: 'Bell length', path: 'chamber.l_frac', kind: '', wk: 'delivered' },
+      { k: 'tc', lab: 'Convergent angle', path: 'chamber.theta_conv_deg', kind: '', unit: '°', wk: 'contour' }],
+    material: [
+      { k: 'liner', lab: 'Liner', path: 'liner', type: 'choice', req: 1, wk: 'liner' }, { k: 'tc', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables' },
+      { k: 'mc', lab: 'Modulus data', path: 'structures.modulus_condition', type: 'choice', wk: 'allowables' }, { k: 'ec', lab: 'Expansion data', path: 'structures.expansion_condition', type: 'choice', wk: 'allowables' },
+      { k: 'ra', lab: 'As-built Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }],
+    cooling: [
+      { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props' }, { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },
+      { k: 'n', lab: 'Channels', path: 'cooling.0.n_channels', kind: '', int: 1, req: 1, wk: 'channels' }, { k: 'hx', lab: 'Helix', path: 'cooling.0.helix_deg', kind: '', unit: '°', wk: 'channels' },
+      { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, wk: 'silica' },
+      { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
+      { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }, { k: 'dpj', lab: SY.dp + ' jacket', solved: 'jacket_dp', kind: 'P', wk: 'cooling-layout' }],
+    structure: [
+      { k: 'fires', lab: 'Fires required', path: 'structures.required_cycles', kind: '', int: 1, opt: 1, wk: 'three-fires' }, { k: 'sf', lab: 'Yield safety factor', path: 'structures.required_sf_yield', kind: '', opt: 1, wk: 'stress' },
+      { k: 'co', lab: 'Closeout thickness', path: 'structures.closeout_thickness', kind: 'Lmm', dp: 3, wk: 'stress' }, { k: 'ts', lab: 'Start wall T', path: 'structures.T_start', kind: 'T', opt: 1, wk: 'stress' },
+      { k: 'cond', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables' }],
+    injector: [
+      { k: 'n', lab: 'Elements', path: 'injector.n_elements', kind: '', int: 1, req: 1, wk: 'injector' }, { k: 'dpf', lab: SY.dp + '/' + SY.pc + ' fuel', path: 'feed.dp_inj_over_pc_fuel', kind: '', dp: 3, wk: 'injector' },
+      { k: 'dpo', lab: SY.dp + '/' + SY.pc + ' LOx', path: 'feed.dp_inj_over_pc_ox', kind: '', dp: 3, wk: 'injector' }, { k: 'tp', lab: 'LOx post wall', path: 'injector.t_post', kind: 'Lmm', dp: 3, wk: 'injector' }],
+    feed: [
+      { k: 'pf', lab: 'Fuel delivery', path: 'feed.p_fuel_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' }, { k: 'po', lab: 'LOx delivery', path: 'feed.p_ox_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' },
+      { k: 'lf', lab: 'Fuel line ' + SY.dp, path: 'feed.dp_lines_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'mf', lab: 'Fuel flow limit', path: 'feed.mdot_fuel_max', kind: 'M', opt: 1, wk: 'feed' },
+      { k: 'sp', lab: 'Spare fuel pressure', solved: 'fuel_p_margin', kind: 'P', wk: 'feed' }],
+    igniter: [], vehicle: [],
+    make: [
+      { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels' }, { k: 'ov', lab: 'Roof angle limit', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels' },
+      { k: 'fil', lab: 'Corner radius', path: 'cooling.0.corner_fillet', kind: 'Lmm', dp: 3, wk: 'channels' }]
+  };
+  function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
+  C.ROWS = OPTS;
+
+  const val = r => { if (r.get) return r.get(); if (r.core) return coreVal(r.core); if (r.path) return cfgVal(r.path); if (r.multi) return cfgVal(r.multi[1]); return undefined; };
+  const coreVal = k => { const t = engine.s.t1; if (!t) return null; const qv = t.quantities && t.quantities.values; return qv && qv[k] != null ? qv[k] : engine.cur(k); };
+  const qEff = k => {
+    const st = engine.states, s = st[k]; if (s) return { state: s.state, spec: s };
+    const cfg = engine.cfg, fam = SIZE_FAM.includes(k) ? SIZE_FAM : EPS_FAM.includes(k) ? EPS_FAM : null, explicit = Object.keys(st).length > 0;
+    if (fam) { const pinnedOther = fam.some(o => o !== k && st[o] && ['fixed', 'target', 'range'].includes(st[o].state)); if (pinnedOther) return { state: 'solve' }; }
+    const given = { thrust: cfg.chamber.thrust != null, d_t: cfg.chamber.r_t != null, pc: true, of: true, eps: true, mdot: false, pe: false }[k];
+    return given ? { state: 'fixed', implicit: true } : { state: 'solve' };
+  };
+  C.qEff = qEff;
+  const isMissing = r => { if (!r.req) return false; const v = val(r); return v == null || v === '' || (typeof v === 'number' && !isFinite(v)); };
+  C.rowState = r => { if (r.stateFn) return r.stateFn(); const cv_ = C.varOf && C.varOf(r); if (cv_ && (cv_.state === 'range' || !r.core)) return cv_.state; if (r.core) return qEff(r.core).state; if (r.text) return r.prof ? 'fixed' : 'assumed'; if (isMissing(r)) return 'need'; if (r.limit) return 'limit'; if (r.solved) return 'solve'; return 'fixed'; };
+
+  /* missing required inputs per stage, read by the state function */
+  C.needs = () => {
+    const out = {}; if (!engine.cfg) return out;
+    for (const id in OPTS) { const miss = OPTS[id].filter(isMissing).map(r => String(r.lab).replace(/<[^>]+>/g, '').toLowerCase()); if (miss.length) out[id] = miss; }
+    if (!engine.cfg.injector && !engine.cfg.orifice_injector) out.injector = ['an injector block'];
+    if (!engine.cfg.feed) out.feed = ['feed pressures'];
+    return out;
+  };
+
+  /* ---- display of one value ---- */
+  const kindOf = r => (r.kind !== undefined ? r.kind : (r.path ? unitOfSchema(meta(r.path) || {}) : ''));
+  const unitTxt = r => { const k = kindOf(r); return k ? ku(k) + (r.basis ? '(' + r.basis + ')' : '') : (r.unit || (r.path && (meta(r.path) || {}).display_unit) || ''); };
+  const shown = (r, v) => { if (v == null || (typeof v === 'number' && !isFinite(v))) return ''; const k = kindOf(r); return typeof v === 'number' ? sig(k ? KIND[k].to(v) : v, r.dp || 5) : String(v); };
+  const limitOf = r => { const t = engine.s.t1, l = t && t.limit_defs && t.limit_defs[r.limit]; return l || null; };
+  const isTic = () => ((engine.cfg || {}).chamber || {}).divergent === 'tic';
+  const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
+
+  C.choicesFor = r => {
+    if (r.path === 'liner') return (A.materials || []).map(m => [m.name, m.name.replace(/_/g, ' ')]);
+    const m = meta(r.path); const ch = (m && m.choices) || []; return ch.map(c => [c, CHOICE_WORDS[c] || String(c).replace(/_/g, ' ')]);
+  };
+
+  const pl = r => String(r.lab == null ? '' : r.lab).replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, ' ').trim();
+  function cell(r) {
+    const stt = C.rowState(r), ds = 'style="max-width:150px"';
+    if (r.html) return r.html(r);
+    { const vc = C.varCell && C.varCell(r); if (vc) return vc; }
+    if (r.text) return '<b>' + H(r.text()) + '</b>';
+    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit held</b>'; }
+    if (r.perf) { const t1 = engine.s.t1, v = t1 && t1.perf ? t1.perf[r.perf] : null; return v == null ? '<b>-</b>' : '<b>' + fmt(v, r.dp || 2) + '</b><u>' + (r.unit || '') + '</u>'; }
+    if (r.solved) { const v = solvedOf(r); return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + '</u>'; }
+    if (r.core) {
+      const k = r.core, e = qEff(k), sp = e.spec || {}, v = coreVal(k), kk = CORE_K[k], u = kk ? ku(kk) + (r.basis ? '(' + r.basis + ')' : '') : '';
+      if (e.state === 'fixed' || e.state === 'target') return '<input data-core="' + k + '" data-k="' + kk + '" inputmode="decimal" autocomplete="off" aria-label="' + H(pl(r)) + '" value="' + (sp.value != null ? sig(kk ? KIND[kk].to(sp.value) : sp.value, 5) : (v != null ? sig(kk ? KIND[kk].to(v) : v, 5) : '')) + '"><u>' + u + '</u>';
+      if (e.state === 'range') return '<b>' + (sp.min != null ? sig(kk ? KIND[kk].to(sp.min) : sp.min, 4) : '') + ' to ' + (sp.max != null ? sig(kk ? KIND[kk].to(sp.max) : sp.max, 4) : '') + '</b><u>' + u + '</u>';
+      if (e.state === 'limit') return '<b>' + (sp.min != null ? sig(kk ? KIND[kk].to(sp.min) : sp.min, 4) : '') + ' to ' + (sp.max != null ? sig(kk ? KIND[kk].to(sp.max) : sp.max, 4) : '') + '</b><u>' + u + '</u>';
+      return '<b data-corev="' + k + '">' + (v == null ? '-' : kd(kk, v, kk === '' ? 3 : undefined)) + '</b><u>' + u + '</u>';
+    }
+    if (r.type === 'choice') {
+      const cur = val(r), ch = C.choicesFor(r); if (!ch.length) return '<b>' + H(cur == null ? 'none' : String(cur).replace(/_/g, ' ')) + '</b>';
+      return '<select data-p="' + r.path + '" aria-label="' + H(pl(r)) + '" ' + ds + '>' + (cur == null ? '<option value="" selected disabled>choose</option>' : '') + ch.map(c => '<option value="' + H(c[0]) + '"' + (c[0] === cur ? ' selected' : '') + '>' + H(c[1]) + '</option>').join('') + '</select>';
+    }
+    const v = val(r), k = kindOf(r), mt = r.path ? meta(r.path) || {} : {};
+    if (r.get) return '<input data-rk="' + r.k + '" data-k="' + k + '" inputmode="decimal" autocomplete="off" aria-label="' + H(pl(r)) + '" value="' + H(shown(r, v)) + '"><u>' + unitTxt(r) + '</u>';
+    if (r.multi) return '<input data-multi="' + r.multi.join(',') + '" data-k="' + k + '" inputmode="decimal" autocomplete="off" aria-label="' + H(pl(r)) + '" value="' + H(shown(r, v)) + '"><u>' + unitTxt(r) + '</u>';
+    return '<input data-p="' + r.path + '" data-k="' + k + '" data-int="' + (r.int ? 1 : '') + '" data-opt="' + (mt.nullable || r.opt ? 1 : '') + '" inputmode="decimal" autocomplete="off" aria-label="' + H(pl(r)) + '" ' + (mt.nullable || r.opt ? 'placeholder="' + H(r.ph || 'not set') + '" ' : '') + 'value="' + H(shown(r, v)) + '"><u>' + H(unitTxt(r)) + '</u>';
+  }
+  C.rowHTML = (r, i) => {
+    if (r.head) return '<tr class="gh sub"><th colspan="3">' + (r.wk ? C.wk(r.wk, r.head) : r.head) + '</th></tr>';
+    if (r.hide && r.hide()) return '';
+    const stt = C.rowState(r), canEdit = r.html ? 0 : !r.limit && !r.solved ? 1 : (r.core || (C.rowAllowed && C.rowAllowed(r)) ? 1 : 0), cls = 's s-' + stt + (canEdit ? ' cl' : '');
+    return '<tr' + (stt === 'need' ? ' class="rowbad"' : '') + ' data-r="' + r.k + '"><td class="sy">' + (r.wk ? C.wk(r.wk, r.lab) : r.lab) + '</td><td class="v">' + cell(r) + '</td><td class="' + cls + '" data-chip="' + i + '"' + (canEdit ? ' tabindex="0" role="button"' : '') + ' aria-label="' + H(pl(r)) + ': ' + H(CHIPW[stt]) + '" title="' + (canEdit ? 'Change how this input is treated' : r.html ? 'Off until switched on' : 'Not an input') + '">' + CHIPG[stt] + '<span>' + CHIPW[stt] + '</span></td></tr>';
+  };
+  C.inputsHTML = (stage, title) => {
+    const rows = OPTS[stage] || []; if (!rows.length) return '';
+    return '<table class="q" data-inp="' + stage + '">' + (title === '' ? '' : '<tr class="gh"><th colspan="3">' + (title || 'Inputs') + '</th></tr>') + rows.map((r, i) => C.rowHTML(r, i)).join('') + '</table>';
+  };
+  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
+
+  /* ---- committing edits ---- */
+  const debCore = debounce(el => {
+    const k = el.dataset.core, kd_ = el.dataset.k, v = num(el.value); if (!isNum(v) || v <= 0) { el.classList.add('bad'); return; } el.classList.remove('bad');
+    engine.setCore(k, kd_ ? KIND[kd_].from(v) : v);
+  }, 320);
+  const debMulti = debounce(el => {
+    const v = num(el.value), kd_ = el.dataset.k; if (!isNum(v) || v <= 0) { el.classList.add('bad'); return; } el.classList.remove('bad'); const si = kd_ ? KIND[kd_].from(v) : v, ch = {};
+    el.dataset.multi.split(',').forEach(p => { ch[p] = si; }); engine.edit(ch);
+  }, 320);
+  const rkRow = el => { const tr = el.closest('tr[data-r]'), t = el.closest('table.q[data-inp]'); return tr && t ? (OPTS[t.dataset.inp] || []).find(x => x.k === tr.dataset.r) : null; };
+  const debRk = debounce(el => {
+    const v = num(el.value), kd_ = el.dataset.k, r = rkRow(el), blank = r && r.blank && el.value.trim() === ''; if (!r || (!blank && (!isNum(v) || (v <= 0 && !r.any)))) { if (r) el.classList.add('bad'); return; } el.classList.remove('bad');
+    const patch = r.set(blank ? null : kd_ ? KIND[kd_].from(v) : v); if (!patch) { C.log('Not applied: ' + String(r.lab) + ' cannot be set from the values now held.', 'w'); return; } engine.edit(patch); C.afterEdit();
+  }, 320);
+  document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.core) debCore(el); else if (el.dataset && el.dataset.multi) debMulti(el); else if (el.dataset && el.dataset.rk) debRk(el); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.core || e.target.dataset.multi || e.target.dataset.rk)) e.target.blur(); });
+
+  C.fillInspector = stage => { const h = q('#inspector'); if (!h) return; if (document.activeElement && h.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; if (document.activeElement && document.activeElement.tagName === 'SELECT' && h.contains(document.activeElement)) return; h.innerHTML = C.inputsHTML(stage, 'Inputs'); };
+  C.refreshInputs = () => {
+    qa('#content table.q[data-inp]').forEach(t => {
+      const stage = t.dataset.inp, rows = OPTS[stage] || [];
+      const focus = document.activeElement && t.contains(document.activeElement);
+      if (focus) return;
+      const h = C.inputsHTML(stage, q('th', t) ? q('th', t).innerHTML : '');
+      const tmp = document.createElement('div'); tmp.innerHTML = h; const nt = tmp.firstElementChild; if (nt) t.innerHTML = nt.innerHTML;
+    });
+  };
+
+  /* ---- state chip dialog (Value / State / Wiki) ---- */
+  C.editRow = (stage, i, tab) => {
+    const r = (OPTS[stage] || [])[i]; if (!r || r.head || r.html) return; let ti = tab || 0;
+    if (r.prof) return C.profileDialog && C.profileDialog(r.prof);
+    if (r.text) { C.log(String(r.lab).replace(/<[^>]+>/g, '') + ': ' + r.text() + '. Assumed value; there is no input for it yet.', 'w'); return; }
+    if ((r.limit || r.solved) && !(C.rowAllowed && C.rowAllowed(r))) { C.log('This quantity is worked out from the others (' + String(r.lab).replace(/<[^>]+>/g, '') + ')', 'w'); return; }
+    const nm = String(r.lab).replace(/<[^>]+>/g, ''), cur = C.rowState(r), allowed = r.core ? CORE_STATES[r.core] : ((C.rowAllowed && C.rowAllowed(r)) || ['fixed']);
+    const kk = r.core ? CORE_K[r.core] : kindOf(r), u = kk ? ku(kk) : unitTxt(r);
+    const e0 = r.core ? qEff(r.core) : { state: cur, spec: {} }, e = C.chipEff ? C.chipEff(r, e0) : e0, sp = e.spec || {}, v0 = val(r);
+    const draw = () => {
+      const body = ti === 0 ? '<div class="f"><label>' + nm + '</label><input type="text" id="dv" value="' + H(r.core ? (sp.value != null ? sig(kk ? KIND[kk].to(sp.value) : sp.value, 5) : (v0 != null ? sig(kk ? KIND[kk].to(v0) : v0, 5) : '')) : shown(r, v0)) + '"' + (r.type === 'choice' ? ' disabled' : '') + '><u>' + H(u) + '</u></div>' + (r.hint ? '<div class="note">' + H(r.hint) + '</div>' : '')
+        : ti === 1 ? ['fixed', 'solve', 'range', 'target', 'limit'].map(s => { const ok = allowed.includes(s); return '<div class="rad"><input type="radio" name="st" value="' + s + '"' + (s === e.state ? ' checked' : '') + (ok ? '' : ' disabled') + '><span style="width:14px;color:#444">' + CHIPG[s] + '</span><span style="' + (ok ? '' : 'color:#999') + '">' + CHIPW[s] + '</span>' + ((C.chipExtra && C.chipExtra(r, s, sp, kk, u)) || (s === 'range' || s === 'limit' ? '<span style="margin-left:auto"><input type="text" data-mm="min" style="width:70px" value="' + (sp.min != null ? sig(kk ? KIND[kk].to(sp.min) : sp.min, 4) : '') + '"> to <input type="text" data-mm="max" style="width:70px" value="' + (sp.max != null ? sig(kk ? KIND[kk].to(sp.max) : sp.max, 4) : '') + '"> ' + H(u) + '</span>' : '')) + '</div>'; }).join('') + '<div class="note">' + (r.core ? 'Four degrees of freedom: p<sub>c</sub>, O/F, area ratio, engine size. Pinned values (Fixed, Target, Range) must number four.' : (C.chipNote ? C.chipNote(r) : 'Range, Target and Solve run from the Studies tab. Here the value is Fixed.')) + '</div>'
+          : '<div class="f"><a style="cursor:pointer" data-wkgo="' + (r.wk || 'perf') + '">Open the wiki page for ' + H(nm) + '</a></div>';
+      return '<div class="name"><label>Name:</label><span class="nm">' + H(nm) + '</span></div><div class="dtabs"><button class="' + (ti === 0 ? 'on' : '') + '" data-i="0">Value</button><button class="' + (ti === 1 ? 'on' : '') + '" data-i="1">State</button><button class="' + (ti === 2 ? 'on' : '') + '" data-i="2">Wiki</button></div><div class="dbody">' + body + '</div>';
+    };
+    const m = C.dialog('Edit ' + nm, draw(), [['OK', 'ok', 1], ['Cancel', 'cancel']], {
+      on: (k, root) => {
+        if (k !== 'ok') return;
+        const dv = q('#dv', root), picked = q('input[name=st]:checked', root);
+        if (r.core) {
+          const vtxt = dv ? dv.value : ''; let spec = null; const st = picked ? picked.value : e.state, cv_ = num(vtxt), si = isNum(cv_) ? (kk ? KIND[kk].from(cv_) : cv_) : (sp.value != null ? sp.value : coreVal(r.core));
+          const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), lo = mn && num(mn.value), hi = mx && num(mx.value), cur_ = coreVal(r.core);
+          if (C.commitVar && C.commitVar(r, st, root, kk)) return C.afterEdit();
+          if (st === 'fixed') { return engine.setCore(r.core, si), C.afterEdit(); }
+          if (st === 'solve') spec = { state: 'solve' }; else if (st === 'target') spec = { state: 'target', value: si };
+          else if (st === 'range') spec = { state: 'range', min: isNum(lo) ? (kk ? KIND[kk].from(lo) : lo) : cur_ * 0.8, max: isNum(hi) ? (kk ? KIND[kk].from(hi) : hi) : cur_ * 1.2, n: 15 };
+          else spec = { state: 'limit', min: isNum(lo) ? (kk ? KIND[kk].from(lo) : lo) : undefined, max: isNum(hi) ? (kk ? KIND[kk].from(hi) : hi) : undefined };
+          engine.setQ(r.core, spec); C.log(nm + ': ' + CHIPW[st]); C.afterEdit();
+        } else if (C.commitVar && C.commitVar(r, picked ? picked.value : null, root, kk)) { C.afterEdit();
+        } else if (dv && !dv.disabled) {
+          const v = num(dv.value); if (!isNum(v)) { if (r.opt && dv.value.trim() === '') { engine.edit(r.path, null); C.afterEdit(); return; } dv.style.borderColor = 'var(--crit)'; return false; }
+          const si = kk ? KIND[kk].from(v) : v; if (r.set) { const pt = r.set(si); if (!pt) { C.log('Not applied: ' + nm + ' cannot be set from the values now held.', 'w'); return; } engine.edit(pt); } else if (r.multi) { const ch = {}; r.multi.forEach(p => { ch[p] = si; }); engine.edit(ch); } else engine.edit(r.path, si); C.log('Edited ' + nm); C.afterEdit();
+        }
+      }
+    });
+    qa('.dtabs button', m).forEach(b => b.onclick = () => { ti = +b.dataset.i; q('.name', m).remove(); q('.dtabs', m).remove(); q('.dbody', m).remove(); q('header', m).insertAdjacentHTML('afterend', draw()); qa('.dtabs button', m).forEach(x => x.onclick = b.onclick); });
+  };
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-chip]'); if (c) { const t = c.closest('table.q[data-inp]'); if (t) C.editRow(t.dataset.inp, +c.dataset.chip, 1); }
+  });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('td[data-chip][role=button]')) { e.preventDefault(); e.target.click(); } });
+  C.rowKind = kindOf; C.rowUnit = unitTxt; C.rowVal = val;
+  C.afterEdit = () => { C.noteChange(); };
+})(CAE);

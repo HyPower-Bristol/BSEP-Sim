@@ -1,0 +1,31 @@
+quantity,condition,value,unit,note
+pe_over_pa,p0 59.35 bar eq gamma 1.209,0.8161802378820074,-,1-D isentropic
+exit_mach_1D,p0 59.35 bar eq gamma 1.209,3.234542114259552,-,eps_e 9.0693
+fully_expanded_mach,p0 59.35 bar eq gamma 1.209,3.125874199759808,-,isentropic p0 to pa
+fully_expanded_diameter_over_De,p0 59.35 bar eq gamma 1.209,0.9270989367370338,-,"mass conservation, D_e = 49.47 mm"
+prandtl_pack_cell_length_over_De,p0 59.35 bar eq gamma 1.209,3.586899004199597,-,L_s = 1.306 D_j sqrt(M_j^2-1); uniform parallel exit assumed; UNVERIFIED coefficient source
+lip_shock_pressure_ratio,p0 59.35 bar eq gamma 1.209,1.2252195698771216,-,pa/pe
+lip_shock_turning_deg,p0 59.35 bar eq gamma 1.209,2.875471209587405,deg,"weak oblique shock, wave angle 19.85 deg, M behind 3.125"
+axis_reflection_max_turning_deg,p0 59.35 bar eq gamma 1.209,41.38926351354421,deg,detachment angle at the shocked Mach number; regular reflection needs turning <= this
+mach_disk_predicted,p0 59.35 bar eq gamma 1.209,0.0,flag,"0 = regular reflection, no Mach disk (1-D, uniform exit flow); Ashkenas-Sherman not applicable"
+pe_over_pa,p0 59.35 bar frozen gamma 1.1693,0.9072205235756143,-,1-D isentropic
+exit_mach_1D,p0 59.35 bar frozen gamma 1.1693,3.12823003866864,-,eps_e 9.0693
+fully_expanded_mach,p0 59.35 bar frozen gamma 1.1693,3.0795220766786207,-,isentropic p0 to pa
+fully_expanded_diameter_over_De,p0 59.35 bar frozen gamma 1.1693,0.9633736761430014,-,"mass conservation, D_e = 49.47 mm"
+prandtl_pack_cell_length_over_De,p0 59.35 bar frozen gamma 1.1693,3.6656203305790016,-,L_s = 1.306 D_j sqrt(M_j^2-1); uniform parallel exit assumed; UNVERIFIED coefficient source
+lip_shock_pressure_ratio,p0 59.35 bar frozen gamma 1.1693,1.1022678323663968,-,pa/pe
+lip_shock_turning_deg,p0 59.35 bar frozen gamma 1.1693,1.4554510339751385,deg,"weak oblique shock, wave angle 19.54 deg, M behind 3.079"
+axis_reflection_max_turning_deg,p0 59.35 bar frozen gamma 1.1693,42.71555636405402,deg,detachment angle at the shocked Mach number; regular reflection needs turning <= this
+mach_disk_predicted,p0 59.35 bar frozen gamma 1.1693,0.0,flag,"0 = regular reflection, no Mach disk (1-D, uniform exit flow); Ashkenas-Sherman not applicable"
+p0_attach_schmucker,ramp up,25.693927295843245,bar,"p0 at which the criterion first has the bell flowing full (scan 0.5 bar, bisected); criteria with a validity range are evaluated only inside it"
+p0_attach_summerfield,ramp up,29.08671258888588,bar,"p0 at which the criterion first has the bell flowing full (scan 0.5 bar, bisected); criteria with a validity range are evaluated only inside it"
+p0_attach_schilling,ramp up,23.05116284808755,bar,"p0 at which the criterion first has the bell flowing full (scan 0.5 bar, bisected); criteria with a validity range are evaluated only inside it"
+p0_attach_kalt_badal,ramp up,25.44323093118482,bar,"p0 at which the criterion first has the bell flowing full (scan 0.5 bar, bisected); criteria with a validity range are evaluated only inside it"
+p0_attach_stark,ramp up,22.481321591589655,bar,"p0 at which the criterion first has the bell flowing full (scan 0.5 bar, bisected); criteria with a validity range are evaluated only inside it"
+p0_attach_morrisette,ramp up,22.666151814666193,bar,"p0 at which the criterion first has the bell flowing full (scan 0.5 bar, bisected); criteria with a validity range are evaluated only inside it"
+t_attach_schmucker_ms,ramp 5 ms linear,2.115362725541211,ms,quasi-steady: time at which p0(t) reaches the criterion's attach pressure; no flow-establishment dynamics or hysteresis
+t_attach_summerfield_ms,ramp 5 ms linear,2.406155861346911,ms,quasi-steady: time at which p0(t) reaches the criterion's attach pressure; no flow-establishment dynamics or hysteresis
+t_attach_schilling_ms,ramp 5 ms linear,1.8888533255698639,ms,quasi-steady: time at which p0(t) reaches the criterion's attach pressure; no flow-establishment dynamics or hysteresis
+t_attach_kalt_badal_ms,ramp 5 ms linear,2.0938757242377077,ms,quasi-steady: time at which p0(t) reaches the criterion's attach pressure; no flow-establishment dynamics or hysteresis
+t_attach_stark_ms,ramp 5 ms linear,1.840012649966758,ms,quasi-steady: time at which p0(t) reaches the criterion's attach pressure; no flow-establishment dynamics or hysteresis
+t_attach_morrisette_ms,ramp 5 ms linear,1.8558543126473614,ms,quasi-steady: time at which p0(t) reaches the criterion's attach pressure; no flow-establishment dynamics or hysteresis

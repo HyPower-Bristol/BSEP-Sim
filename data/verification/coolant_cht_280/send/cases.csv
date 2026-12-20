@@ -1,0 +1,2 @@
+case,helix_deg,n_channels,width_normal_mm,fillet_mm,liner_mm,closeout_mm,mdot_per_channel_kg_s,T_drive_K,inlet_x_mm,inlet_T_K,inlet_p_Pa,outlet_x_mm,outlet_p_Pa
+design280_r2_silica30,65.0,9,1.5,0.2,0.8,1.0,0.034823852770237,2772.7113818643147,20.5,319.49014312000435,7387993.425321112,-22.5,7228612.622296484

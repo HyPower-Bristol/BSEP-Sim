@@ -1,0 +1,23 @@
+# source: Lopata, MIT SM thesis 1998 (Characterization of heat transfer rates in supercritical ethanol for micro-rocket engine regenerative cooling), data/external/manual/MIT__lopata-supercritical-ethanol/lopata_mit_thesis.pdf, PDF page 89, Table D-5 run #1010. Test section 010, 4/27/98, P~1490 psig (~100 atm), mass flow ~68 mg/s, 95 micron ID. Extra column T5 corrected (voltage-corrected T5, degC, as printed to 2 decimals)
+# units as printed: Voltage V, Current A, Corrected power W, Resistance and calculated resistance in milliohm (page note), all temperatures degC, heat flux W/mm^2 (heat flux = corrected power / inner surface area of ~4 mm heated length, as stated in data reduction); T3, T4, T5 = the three spot-welded thermocouples (upstream x/d~7.5, midstream, downstream per Figs 3-4..3-6).
+# transcription method: table (typed numbers, image-checked at 200 dpi; scanned thesis, clean print). Consistency checks run on every row: R = V/I (mOhm), P = I^2 x calculated resistance (or I^2 x R where no calculated resistance column), Resistance_difference = R - R_calc: all rows pass within print rounding.
+voltage_V,current_A,corrected_power_W,resistance_mohm,resistance_difference_mohm,calculated_resistance_mohm,T3_C,T4_C,T5_C,T5_corrected_C,heat_flux_W_mm2
+0.52,8.60,3.6,60.5,11.9,48.6,81,118,50,111.61,3.0
+0.58,9.52,4.5,60.9,11.4,49.5,97,142,66,134.74,3.8
+0.65,10.50,5.6,61.9,11.2,50.7,116,170,85,162.08,4.7
+0.72,11.42,6.7,63.0,11.3,51.7,134,197,101,186.43,5.6
+0.78,12.18,7.8,64.0,11.4,52.6,151,221,111,203.59,6.5
+0.83,12.89,8.9,64.4,11.0,53.4,167,244,120,218.56,7.4
+0.88,13.57,10.0,64.8,10.6,54.2,183,268,127,231.54,8.4
+0.93,14.26,11.2,65.2,10.2,55.0,199,300,122,232.53,9.4
+0.98,14.75,12.2,66.4,10.5,55.9,216,334,124,240.51,10.2
+1.03,15.33,13.4,67.2,10.3,56.9,235,373,125,247.50,11.2
+1.07,15.87,14.6,67.4,9.6,57.8,258,403,127,254.30,12.2
+1.11,16.34,15.7,67.9,9.2,58.8,283,433,131,263.09,13.1
+1.15,16.88,16.9,68.1,8.9,59.3,300,440,133,269.89,14.1
+1.19,17.40,18.1,68.4,8.5,59.9,323,455,132,273.68,15.2
+1.24,17.82,19.5,69.6,8.1,61.5,358,509,142,289.68,16.4
+1.24,19.12,20.0,64.9,10.3,54.6,245,284,29,176.68,16.7
+1.26,19.46,20.7,64.7,10.0,54.8,250,288,28,178.08,17.4
+1.33,20.36,22.9,65.3,10.1,55.3,259,305,27,185.48,19.2
+1.36,20.90,24.3,65.1,9.4,55.7,264,317,32,194.08,20.4

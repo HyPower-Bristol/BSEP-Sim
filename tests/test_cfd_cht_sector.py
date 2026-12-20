@@ -1,0 +1,228 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""bsep_sim.cfd.cht_sector: geometry, closure checks, the Windows-pack case, cancel, the engine adapter and the server task (docs/models/fast-cht-sector.md)."""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from bsep_sim.cfd import cht_sector as cs
+
+ROOT = Path(__file__).resolve().parents[1]
+PACK = ROOT / "data/verification/coolant_cht_final"
+sys.path.insert(0, str(ROOT / "tools"))
+
+
+def test_section_polygon_area_and_roundness():
+    for g in (0.0, math.radians(38.72), (math.radians(30), math.radians(45))):
+        V = cs.section_polygon(1.5e-3, 1.5e-3, 0.8e-3, g)
+        x, y = V[:, 0], V[:, 1]
+        area = 0.5 * abs(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+        assert area == pytest.approx(1.5e-3 * 1.5e-3, rel=1e-12)
+    V = cs.section_polygon(1.5e-3, 1.5e-3, 0.8e-3, math.radians(38.72))[None]
+    n, z = np.meshgrid(np.linspace(-1e-3, 1.4e-3, 481), np.linspace(0.6e-3, 2.5e-3, 381), indexing="ij")
+    phi, E = cs._signed_distance_rounded(V, 0.2e-3, n[None], z[None])
+    area, per = cs._poly_props(E, 0.2e-3)
+    cell = (n[1, 0] - n[0, 0]) * (z[0, 1] - z[0, 0])
+    assert (phi[0] < 0).sum() * cell == pytest.approx(float(area[0]), rel=0.01)
+
+
+def test_flat_wall_distance_is_exact():
+    V = cs.section_polygon(1.5e-3, 1.5e-3, 0.8e-3, 0.0)[None]
+    n = np.zeros((1, 1, 5)) + 0.0
+    z = np.array([[[0.5e-3, 0.7e-3, 0.8e-3, 0.9e-3, 1.2e-3]]])
+    phi, _ = cs._signed_distance_rounded(V, 0.2e-3, n, z)
+    assert phi[0, 0] == pytest.approx([0.3e-3, 0.1e-3, 0.0, -0.1e-3, -0.4e-3], abs=1e-12)
+
+
+def test_gnielinski_and_petukhov_published_values():
+    assert cs.petukhov(1e5) == pytest.approx(0.017992, rel=1e-4)             # (0.79 ln Re - 1.64)^-2
+    # hand: Re 1e4, Pr 5: f = 0.03148, (f/8) 9000 * 5 = 177.1, 1 + 12.7 sqrt(f/8) (5^(2/3) - 1) = 2.533 -> Nu 69.9
+    assert cs.gnielinski(1e4, 5.0) == pytest.approx(69.9, rel=3e-3)
+
+
+@pytest.fixture(scope="module")
+def pack_result():
+    if not (PACK / "send/cases.csv").exists():
+        pytest.skip("Windows pack not present")
+    import validate_cht_sector as v
+    return cs.solve(v.pack_case("split65_2p3x"), "fast")
+
+
+def test_pack_closure(pack_result):
+    s = pack_result.summary
+    assert s["converged"] and not pack_result.flags
+    assert abs(s["heat_balance"]) < 1e-6                     # hot-face heat equals coolant-face heat
+    assert abs(s["enthalpy_check"]) < 1e-9                   # coolant enthalpy rise equals that heat
+    assert 0.98 < s["wetted_check"] < 1.04                   # weighted face area against the section perimeter
+    assert s["section_area_mm2"] == pytest.approx(2.2252, abs=2e-3)   # mid-window section area (Windows mesh: 2.2258 mm2 at the throat)
+    assert s["solve_seconds"] < 60
+
+
+def test_pack_hand_checks(pack_result):
+    s, st = pack_result.summary, pack_result.stations
+    # energy: coolant temperature rise from the heat taken, table cp at the mean temperature
+    import pandas as pd
+    T = pd.read_csv(ROOT / "data/verification/coolant_cht/ipa_properties_76bar.csv")
+    cp = float(np.interp(0.5 * (s["T_in"] + s["T_out"]), T.T_K, T.cp_J_kgK))
+    rise = s["Q_cool"] / (0.034863863264728484 * cp)
+    assert s["T_out"] - s["T_in"] == pytest.approx(rise, rel=0.02)
+    # a heated wall: hot face above floor above coolant at every station
+    ok = np.isfinite(st["T_wg_mean"])
+    assert np.all(st["T_wg_mean"][ok] > st["T_floor_mean"][ok]) and np.all(st["T_floor_mean"][ok] > st["T_b"][ok])
+    assert np.all(np.diff(st["T_b"]) < 0.0 + 1e-9)           # x ascending, coolant flows toward lower x: bulk falls with x
+
+
+def test_cancel_stops_the_solve():
+    import validate_cht_sector as v
+    if not (PACK / "send/cases.csv").exists():
+        pytest.skip("Windows pack not present")
+
+    def stop():
+        raise cs.Cancelled()
+    with pytest.raises(cs.Cancelled):
+        cs.solve(v.pack_case("split65_2p3x"), "fast", check=stop)
+
+
+def test_hot_map_and_section(pack_result):
+    import validate_cht_sector as v
+    r = cs.solve(v.pack_case("split65_2p3x"), "fast", return_field=True)
+    m = cs.hot_wall_map(r, 60, 24)
+    assert m["T_hot"].shape == (60, 24) and np.nanmax(m["T_hot"]) == pytest.approx(pack_result.summary["T_wg_max"], abs=15.0)
+    s = cs.section(r, 0.0)
+    assert np.isnan(s["T"]).any() and np.nanmax(s["T"]) < pack_result.summary["T_wg_max"] + 1.0
+
+
+@pytest.fixture(scope="module")
+def eng():
+    from bsep_sim.engine import io
+    cfg = io.load("configs/e5_60bar_2kN_65split_90bar.yaml")
+    from bsep_sim.server import compute
+    res, _, _ = compute.analyse_cooled(cfg)
+    return cfg, res
+
+
+def test_from_engine_and_split_refusal(eng):
+    cfg, res = eng
+    case = cs.from_engine(res, (-20.0, 15.0))
+    assert case.n_channels == 9 and case.helix == pytest.approx(math.radians(65)) and case.width == pytest.approx(1.5e-3, rel=1e-6)
+    with pytest.raises(ValueError, match="split"):
+        cs.from_engine(res, (-40.0, 15.0))
+
+
+def test_server_task(eng):
+    from bsep_sim.server import tier3
+    cfg, _ = eng
+    assert "cht_sector" in tier3.TASKS and "cht_sector" in tier3.DESCRIPTIONS
+    seen = []
+
+    class C(tier3.Ctx):
+        def progress(self, frac=None, msg=""):
+            seen.append(frac)
+    out = tier3.run_task("cht_sector", cfg, dict(quality="fast", sections_mm=[0.0]), C())
+    assert out["task"] == "cht_sector" and out["summary"]["converged"] and abs(out["summary"]["heat_balance"]) < 1e-6
+    assert out["hot_map"]["T"].shape == (120, 48) and len(out["sections"]) == 1
+    assert seen and max(f for f in seen if f is not None) <= 1.0
+    with pytest.raises(Exception):
+        tier3.run_task("cht_sector", cfg, dict(quality="slow"), C())
+
+
+def test_server_gas_wall_task(eng):
+    from bsep_sim.server import tier3
+    from bsep_sim.server.workers import Cancelled
+    cfg, _ = eng
+    assert "gas_wall" in tier3.TASKS and "gas_wall" in tier3.DESCRIPTIONS
+    seen = []
+
+    class C(tier3.Ctx):
+        def progress(self, frac=None, msg=""):
+            seen.append(frac)
+    out = tier3.run_task("gas_wall", cfg, dict(quality="fast"), C())
+    n = len(out["x_mm"])
+    assert out["task"] == "gas_wall" and n > 100
+    for k in ("q_MW_m2", "q_1d_MW_m2", "mach_edge", "mach_edge_1d", "T_aw", "tw"):
+        assert len(out[k]) == n and np.isfinite(out[k]).all()
+    assert 0.5 < out["summary"]["q_peak"] / out["summary"]["q_peak_1d"] < 2.0
+    assert seen and max(f for f in seen if f is not None) <= 1.0
+
+    class Stop(C):
+        def cancelled(self):
+            return True
+
+        def check(self):
+            raise Cancelled()
+    with pytest.raises(Cancelled):
+        tier3.run_task("gas_wall", cfg, dict(), Stop())
+    with pytest.raises(Exception):
+        tier3.run_task("gas_wall", cfg, dict(quality="slow"), C())
+
+
+def test_curvature_factor_hand_value():
+    """Taylor (1968) / Ito: factor [Re (r/R)^2]^-0.05 on the gas-side floor when the centre of curvature is on the gas side."""
+    import validate_cht_sector as v
+    c = v.pack_case("split65_2p3x")
+    g = cs._geometry(c, dict(cs.QUALITY["fast"]))
+    assert (g.kappa_n > 0).all()
+    i = int(np.argmin(abs(g.x_c + 3e-3)))
+    # hand: cylinder-equivalent curvature sin^2(65 deg) / r_mid minus the meridional part; check against the straight-cylinder limit
+    from types import SimpleNamespace
+    x = np.linspace(-0.03, 0.03, 601)
+    cyl = SimpleNamespace(helix=math.radians(65.0), liner=0.8e-3)
+    k = cs._path_normal_curvature(cyl, x, np.full_like(x, 0.01), np.array([0.0]), np.array([0.01]), np.array([1.5e-3]))
+    assert k[0] == pytest.approx(math.sin(math.radians(65.0)) ** 2 / (0.01 + 0.8e-3 + 0.75e-3), rel=1e-9)
+    assert g.kappa_n[i] > 0
+
+
+def test_curvature_changes_floor_not_heat_balance():
+    import validate_cht_sector as v
+    base = cs.solve(v.pack_case("split65_2p3x"), "fast")
+    curv = cs.solve(v.pack_case("split65_2p3x", curvature=True), "fast")
+    assert abs(curv.summary["heat_balance"]) < 1e-6
+    assert curv.summary["T_floor_max"] > base.summary["T_floor_max"] + 5.0
+    assert curv.summary["T_wg_max"] > base.summary["T_wg_max"]
+
+
+def test_jacket_windows_and_chain(eng):
+    cfg, res = eng
+    wins = cs.jacket_windows(res)
+    assert len(wins) == 3 and wins[0][1] > wins[0][0] and wins[0][0] == pytest.approx(wins[1][1])
+    with pytest.raises(ValueError, match="split"):
+        cs.from_engine(res, (-60.0, 40.0))
+    c_out, c_in = cs.from_engine(res, wins[0]), cs.from_engine(res, wins[1])
+    assert c_out.n_channels == 2 * c_in.n_channels and c_out.mdot == pytest.approx(0.5 * c_in.mdot)
+
+
+def test_server_cht_jacket_task(eng):
+    from bsep_sim.server import tier3
+    cfg, _ = eng
+    out = tier3.run_task("cht_jacket", cfg, dict(quality="fast", nx=40, nc=16), tier3.Ctx())
+    s = out["summary"]
+    assert out["task"] == "cht_jacket" and len(out["windows"]) == 3 and s["converged"]
+    x = out["stations"]["x_mm"]
+    assert np.all(np.diff(x) > 0) and x[0] < -200 and x[-1] > 45
+    assert abs(s["Q_hot_per_circuit_channel"] / s["Q_cool_per_circuit_channel"] - 1) < 1e-4
+    assert s["T_out"] > s["T_in"] + 100
+
+
+def test_coupled_gas_side_consistency(eng):
+    from bsep_sim.cfd import coupled
+    cfg, res = eng
+    g, sec, hist = coupled.coupled_solve(res, (-22.5, 20.5), "fast", iterations=6, tol_K=1.0)
+    assert hist[-1]["max_change_K"] < 1.0 and len(hist) <= 6
+    assert abs(sec.summary["heat_balance"]) < 1e-6
+    st = sec.stations
+    for xx in (-15e-3, -10e-3, -3e-3, 10e-3):
+        i, j = int(np.argmin(abs(st["x"] - xx))), int(np.argmin(abs(g.x - xx)))
+        assert st["q_hot"][i] == pytest.approx(g.q[j], rel=0.05)
+        r_ser = res.config.deposit.thickness / res.config.deposit.conductivity
+        assert st["T_wg_mean"][i] + g.q[j] * r_ser == pytest.approx(g.tw[j], abs=3.0)
+
+
+def test_server_coupled_task(eng):
+    from bsep_sim.server import tier3
+    cfg, _ = eng
+    assert "coupled_cht" in tier3.TASKS
+    out = tier3.run_task("coupled_cht", cfg, dict(iterations=2, sections_mm=[0.0], nx=30, nc=12), tier3.Ctx())
+    assert out["task"] == "coupled_cht" and len(out["history"]) == 2 and out["hot_map"]["T"].shape == (30, 12) and len(out["gas"]["x_mm"]) > 100

@@ -1,0 +1,12 @@
+# source: NASA SP-8124, NTRS 19780013268
+# page: PDF p111 (printed p99), Fig B-1 (rotated on page)
+# quantity: liquid entrainment parameter A (in^-1, right axis, solid) and a/(1+3*Xr^-0.8) (left axis, dashed; a = heat-transfer augmentation factor) vs Xe (liquid entrainment correlation parameter, x axis 0 to 20e4)
+# method: figure-digitised, linear axes calibrated from ticks (Xe 0,4,8,12,16,20 e4; left 0..8; right 0..0.8). Estimated reading resolution: A +-0.02 in^-1, a-term +-0.15, Xe +-0.2e4
+# note: the two curves nearly coincide for Xe>=12e4 on their different axes
+Xe_e4,A_per_in,a_over_(1+3Xr^-0.8)
+0,0.0,0.93
+4,0.166,2.37
+8,0.378,3.74
+12,0.534,5.4
+16,0.601,6.1
+20,0.703,7.1

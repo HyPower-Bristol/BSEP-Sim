@@ -1,0 +1,35 @@
+# cuffel-back-massier1969 - Cuffel, Back and Massier, "Transonic flowfield in a supersonic nozzle with small throat radius of curvature", AIAA J. 7(7), July 1969, pp. 1364-1366 (Technical Note)
+
+DOI 10.2514/3.5349. Jet Propulsion Laboratory (JPL), Pasadena; received 3 Sep 1968, revised 16 Dec 1968. Held: `data/external/library/cuffel-back-massier1969/cuffel_back_massier1969_aiaaj.pdf`, 3 PDF pp. = printed pp. 1364-1366 (PDF p3 also carries the references and the start of an unrelated note). Publisher copyright, internal use only. Extraction 2026-12-11; every number below checked against 130-300 dpi page images: yes. Data: `data/extracted/nozzle/cuffel_back_massier1969_measured_cd_and_geometry.csv`, `cuffel_back_massier1969_Fig3_mach_wall_centerline_figure_digitised.csv`. Feeds `cd_model_comparison_measured.csv`.
+
+## Test article and conditions
+- Conical nozzle, convergence half-angle 45 deg, divergence half-angle 15 deg, circular-arc throat (p1364 col 1). Fig 1 (p1364): throat radius rth = 0.800 in.; r_c/r_th = 0.625 (the figure prints the unit "in." after this ratio; a stray unit, the quantity is the ratio). rc = 0.500 in. is derived (0.625 x 0.800), not printed in this note. Fig 1 labels the Mach contours up to 2.05 on the axis. Area ratios are not printed here. Back, Massier and Gier 1965 (Fig 3) prints eps_c = 9.76, eps_E = 6.63 for a 45-15 nozzle with the same rth and R; the note does not say it is the same hardware.
+- Air, stagnation pressure 70 psia, stagnation temperature 540 R (p1364 col 1). gamma = 1.4 for the isentropic Mach calculation (p1364 col 2). Inlet boundary layer 1.4 in. upstream of the nozzle inlet: turbulent, about 5 percent of the duct radius thick, momentum-thickness Reynolds number 2100 (pitot-probe survey). Actual boundary-layer thickness at the throat is not known; boundary-layer calculations put it well below 0.070 in., the closest wall distance of the static-pressure probe.
+- Static pressure measured to +-0.2 psi through a 0.006-in. hole in a 0.035-in.-diameter axial tube (taut, supported in the plenum and a vacuum chamber). Traverse increments and wall-tap positions known to 0.002 in.; the coordinates of the static hole to 0.01 in. (p1364 col 1). Radial stations: wall, r = 0.73, 0.67, 0.59, 0.415, 0.20, 0 in. (Fig 1 legend).
+
+## Measured discharge (flow) coefficient
+- **C_d = 0.985** (p1365 col 2, "Evaluation of Theoretical Predictions"): described as an average value for a number of tests of the ratio of measured mass flow rate to the one-dimensional, inviscid, adiabatic mass flow rate. The number of tests, their scatter and the conditions of those tests are NOT stated. **No uncertainty is stated for C_d.** (Do not read the +-0.2 psi or +-0.002 in. figures above as a C_d uncertainty.)
+- Predictions quoted by the note: Kliegel-Levine transonic series 0.982 (ref 8, three terms); Prozan time-dependent finite-difference 0.990 (p1366 col 1, "higher than the experimentally measured value of 0.985"). The Hopkins-Hill and Shelton inverse methods are compared only on Mach distributions (no C_d quoted).
+- This note's 0.985 is the single experimental C_D that Kliegel and Levine 1969 Table 1 cites (see kliegel-levine1969.md).
+
+## Pressure and Mach data
+- Fig 1 (p1364): static-to-stagnation pressure ratio p/pt and Mach number M vs axial distance z at the wall and the radial stations above (figure only). Radial variation is large: centreline static pressure along the throat is up to three times the wall value; at the throat plane the inviscid-flow Mach number is 0.8 at the axis and 1.4 at the edge of the boundary layer (p1364 col 2; repeated in the Summary p1366).
+- Fig 3 (p1365): wall (filled triangles) and centreline (circles) Mach vs z compared with the Kliegel (8), Shelton (11) and Prozan (13) predictions. Experimental points digitised: `cuffel_back_massier1969_Fig3_mach_wall_centerline_figure_digitised.csv` (figure-digitised, axis calibration from detected ticks: z 0.2-in. ticks, M 0.2 ticks; resolution about +-0.01 in z and +-0.01 in M; some wall points are merged blobs, flagged). Read from it: centreline M = 0.81 at z = 0 (stated 0.8); centreline M = 1.0 at z about 0.20 in.; wall M = 1.0 at z about -0.11 in.
+- Sonic line: the note gives no numerical sonic-point positions. Kliegel and Levine 1969 Table 1 attributes experimental values x0* = 0.206, r0* = 0.633, xw* = -0.136 to this experiment. Extractor observation (2026-12-11): those Table 1 values are in INCHES, not throat radii. Dividing the theory column by rth = 0.800 in. gives 0.2488, 0.7475, -0.1875, which are the Eqs 15-17 values at gamma = 1.4, R = 0.625 (0.2485, 0.7473, -0.1875). This explains the constant 0.800 ratio logged as an open doubt in kliegel-levine1969.md. The figure read here (axis M = 1 at z about 0.20 in., wall M = 1 at about -0.11 in.) is consistent with 0.206 and -0.136 within the reading resolution plus the +-0.01 in. gap.
+- Pressure-tap orientation caveat (p1365 col 1): the tube measures too low a static pressure where the flow is inclined to it (110 deg relative orientation convergent, 80 deg divergent), so subsonic off-axis readings are unreliable and downstream readings (the compression region from about z = 0.15 in. outward) were reduced "to show trends". The weak oblique shock reaches the centreline near z = 3.15 in. (p1365 col 1).
+
+## Comparison with Hall and other theories (as the note states it)
+- Two-dimensional theories "adequately predict" the transonic flow provided r_c/r_th is not less than about 2 (p1364 col 1); the note's case R = 0.625 lies outside that.
+- Hall's 1/R series is not used as such; Kliegel and Levine re-expand Hall in 1/(1 + R) and use three terms (p1365 col 2). Agreement with the data is good in the throat plane, reasonably good along the centreline and worse along the wall (Figs 2-3). Calculated flow coefficient 0.982 vs measured 0.985.
+- Overall: all three methods considered (Kliegel-Levine transonic solution, Shelton-Friedrichs inverse method, Prozan finite-difference) "predict the transonic flowfield reasonably well" for R < 1 (Summary p1366).
+- No statement about Hall's own series (cylindrical coordinates) for this nozzle appears in this note; the companion paper Back, Massier and Gier 1965 states that the series diverges for R < 1 (see back-gier-massier1965.md).
+
+## What this gives the Cd selection
+One datum for R = 0.625: C_d = 0.985, gamma = 1.4, no stated uncertainty. See "Comparison with measured Cd (declared 2026-12-11)" in kliegel-levine1969.md and `data/extracted/nozzle/cd_model_comparison_measured.csv`.
+
+## Validity / limits (as stated)
+Single nozzle, air, one stagnation condition (70 psia, 540 R) for the pressure surveys. No Reynolds-number range for C_d.
+
+## Transcription doubts
+- The C_d 0.985 provenance ("a number of tests") is unclear: may be pooled from the earlier cooled-flow tests of the 45-15 nozzle (Back et al. 1965, 1500 R) rather than the 70 psia, 540 R survey. Not stated.
+- Fig 3 digitising: merged wall blobs at z about -0.26 and 0.00; centreline points beyond z = 1.04 (up to about 1.4 in.) not digitised.
