@@ -193,11 +193,17 @@ def server():
 def call(port, method, path, body=None, headers=None):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, data=None if body is None else json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", **(headers or {})})
-    try:
-        r = urllib.request.urlopen(req, timeout=120)
-        return r.status, json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read())
+    for attempt in range(6):
+        try:
+            r = urllib.request.urlopen(req, timeout=120)
+            return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+        except urllib.error.URLError as e:
+            # Windows runs out of client ports (WinError 10048) after many short requests; wait for TIME_WAIT to clear
+            if getattr(e.reason, "winerror", None) != 10048 or attempt == 5:
+                raise
+            time.sleep(2 * (attempt + 1))
 
 
 def test_rest_basics(server, d):

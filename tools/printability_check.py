@@ -146,7 +146,7 @@ def cast(o, d, D, skip=None, procs=None, chunk=2000):
     procs = procs or min(os.cpu_count() or 1, 6)
     if len(_G["tri"]) > 1_000_000:
         procs = 1      # forked workers on a 2 M-face mesh were killed (memory) in testing; serial is slower but completes
-    if procs > 1 and len(jobs) > 1:
+    if procs > 1 and len(jobs) > 1 and "fork" in mp.get_all_start_methods():     # workers read the mesh from _G, so they need fork
         from concurrent.futures import ProcessPoolExecutor
         # an executor raises if a worker dies (a Pool would hang): the tool then stops instead of waiting forever
         with ProcessPoolExecutor(max_workers=procs, mp_context=mp.get_context("fork")) as ex:
