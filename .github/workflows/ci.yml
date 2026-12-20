@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: "1"   # Windows runners default to cp1252; the code reads UTF-8 text without naming it (see issues)
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
