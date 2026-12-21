@@ -96,12 +96,29 @@ def test_mode_b_pressures_balance(hw):
     assert 1.1 < P["of"] < 1.25                                   # 60 bar fuel delivery is near the design pressure, so O/F stays close to the design 1.2
 
 
-def test_mixed_pc_and_flow(hw):
-    p = predict_fire(hw, FireSetting(pc=40 * BAR, mdot_fuel=0.5, eta_cstar=ETA), fast=True)
-    P = p.performance
-    At = math.pi * hw.r_t ** 2
-    assert P["pc"] == pytest.approx(40 * BAR, rel=1e-6) and P["mdot_fuel"] == pytest.approx(0.5, rel=1e-6)
-    assert P["pc"] * At == pytest.approx(P["mdot_total"] * ETA * _cstar(hw, 40 * BAR, P["of"]), rel=2e-5)
+@pytest.mark.parametrize("pc_bar", [20, 25, 30, 40, 50, 60])
+@pytest.mark.parametrize("eta", [ETA, [(20 * BAR, 0.88), (60 * BAR, 0.95)]])
+def test_mixed_pc_and_flow(hw, pc_bar, eta):
+    """Pc and fuel flow in: Pc A_t = eta(Pc) c*(Pc, O/F) mdot with a separate CEA call at the answer, over 20-60 bar.
+    The balance is solved here without the jacket march, which at 20 bar has no liquid solution for this engine."""
+    mf = 0.5 * pc_bar / 40.0
+    ctx = od._Ctx(hw, FireSetting(pc=pc_bar * BAR, mdot_fuel=mf, eta_cstar=eta))
+    pc, m_f, m_o = ctx.algebra()
+    e = eta if isinstance(eta, float) else 0.88 + 0.07 * (pc_bar - 20) / 40.0
+    assert pc == pytest.approx(pc_bar * BAR, rel=1e-7) and m_f == pytest.approx(mf, rel=1e-7)
+    assert pc * math.pi * hw.r_t ** 2 == pytest.approx((m_f + m_o) * e * _cstar(hw, pc, m_o / m_f), rel=3e-6)
+
+
+@pytest.mark.parametrize("p_fuel, p_ox", [(50, 42), (80, 66), (90, 75)])
+def test_two_pressures_close_on_direct_cea(hw, p_fuel, p_ox):
+    pc, mf, mo = od._Ctx(hw, FireSetting(p_fuel_delivery=p_fuel * BAR, p_ox_delivery=p_ox * BAR, eta_cstar=ETA)).algebra()
+    assert pc * math.pi * hw.r_t ** 2 == pytest.approx((mf + mo) * ETA * _cstar(hw, pc, mo / mf), rel=3e-6)
+
+
+def test_mixed_pc_and_flow_full_prediction(hw):
+    for pc_bar in (30, 60):
+        P = predict_fire(hw, FireSetting(pc=pc_bar * BAR, mdot_fuel=0.5 * pc_bar / 40, eta_cstar=ETA), fast=True).performance
+        assert P["pc"] * math.pi * hw.r_t ** 2 == pytest.approx(P["mdot_total"] * ETA * _cstar(hw, P["pc"], P["of"]), rel=3e-6)
 
 
 def test_case13_14_printed_chamber_45_bar(hw):

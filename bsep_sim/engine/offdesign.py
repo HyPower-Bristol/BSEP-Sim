@@ -177,6 +177,10 @@ class Cstar:
     def cstar(self, pc, of):
         if self._spl is not None and self._lo[0] <= pc <= self._hi[0] and self._lo[1] <= of <= self._hi[1]:
             return float(self._spl(math.log(pc), of)[0, 0])
+        return self.direct(pc, of)
+
+    def direct(self, pc, of):
+        """c* of one CEA call at this point, map or no map."""
         return float(self.perf(pc, of, self.eps).cstar)
 
     def build_map(self, pc_lo=2e5, pc_hi=140e5, of_lo=0.7, of_hi=3.6, n_pc=9, n_of=11):
@@ -642,9 +646,12 @@ class _Ctx:
         target = {k: (getattr(S, k) if k in ("pc", "of", "mdot_ox", "mdot_fuel", "mdot_total") else
                       (getattr(S, f"{k}_delivery") or getattr(S, f"{k}_supply"))) for k in g}
 
+        clip = lambda of: min(max(of, 0.71), 3.59)          # noqa: E731
+        k_map = 1.0                                         # direct CEA / map c* at the solution (map good to ~0.1 %)
+
         def res(u):
             pc, mf, mo = np.exp(u)
-            e1 = math.log(pc * self.At / (self.eta_val(pc) * self.cs.cstar(pc, min(max(mo / mf, 0.71), 3.59)) * (mf + mo)))
+            e1 = math.log(pc * self.At / (self.eta_val(pc) * k_map * self.cs.cstar(pc, clip(mo / mf)) * (mf + mo)))
             return [e1] + [math.log(model(k, pc, mf, mo) / target[k]) for k in g]
 
         best = None
@@ -666,17 +673,24 @@ class _Ctx:
                 if 0.7 < mo / mf < 3.6:
                     best = (pc, mf, mo)
                     break
-        if best is not None:
-            self.cs._spl = None                       # polish with direct CEA (the spline is good to ~0.1 %)
-            try:
-                sol = root(res, np.log(best), method="hybr", tol=1e-12)
-                if sol.success and max(abs(np.array(res(sol.x)))) < 1e-5:
-                    best = tuple(np.exp(sol.x))
-            except (ValueError, ZeroDivisionError):
-                pass
         if best is None:
             raise Infeasible("the balance equations have no solution in the c* map range for these settings "
                              "(delivery pressure too low to flow, or O/F outside 0.7-3.6)")
+        # Close on direct CEA: scale the map to the direct value at the solution and solve again. The balance stays
+        # smooth (the direct calls are rounded and cached, so a finite-difference Jacobian through them is noise).
+        for _ in range(12):
+            pc, of = best[0], clip(best[2] / best[1])
+            k_new = self.cs.direct(pc, of) / self.cs.cstar(pc, of)
+            if abs(k_new / k_map - 1.0) < 1e-6:             # CEA c* itself steps by about 3e-7
+                break
+            k_map = k_new
+            sol = root(res, np.log(best), method="hybr", tol=1e-11)
+            if max(abs(np.array(res(sol.x)))) > 1e-7:
+                raise Infeasible("the balance equations did not close on the direct CEA c*")
+            best = tuple(np.exp(sol.x))
+        else:
+            raise Infeasible("the balance equations did not converge on the direct CEA c*")
+        self.cs._spl = None                       # later calls at the solution use direct CEA
         return best
 
     # thermal ----------------------------------------------------------------------------------------------------
