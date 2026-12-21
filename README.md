@@ -10,6 +10,12 @@ the held residual next to the prediction rather than an invented error bar.
 
 **Status: alpha.** Interfaces and results can change between releases; the release notes list every result that moved.
 
+**Wiki:** [docs/index.md](docs/index.md) has one page per model with its equations, sources and validation, plus the
+[feature status](docs/status/index.md) and [install guide](docs/install.md). The same wiki opens inside the app from
+its Wiki button and from any number on screen.
+
+![The app at the cooling stage: wall temperature on the engine section, channel inputs and the design check](docs/img/readme/app_cooling.png)
+
 <!-- status:begin -->
 ## Feature status
 
@@ -112,6 +118,17 @@ bsep app
 That opens a desktop window. `bsep serve` runs only the local server; then open <http://127.0.0.1:8765/cae/> in a
 browser. Both work offline. More in [docs/install.md](docs/install.md) and [docs/ui.md](docs/ui.md).
 
+## Screenshots
+
+| Combustion stage: CEA performance, O/F sweep, where the Isp goes | Cooling jacket in 3-D, coloured by hot-wall temperature |
+|---|---|
+| ![Combustion stage](docs/img/readme/app_combustion.png) | ![3-D wall temperature](docs/img/readme/app_3d.png) |
+
+From the design report (`bsep report`): hot-wall, coolant-wall and coolant temperatures along the E5 engine, with the
+material data limits.
+
+![Wall temperatures from the design report](docs/img/readme/report_wall_temperatures.svg)
+
 ## Commands
 
 | Command | What it does |
@@ -177,7 +194,7 @@ mkdocs build
 ```
 
 The wiki (`docs/`, nav in `mkdocs.yml`) has one page per model with its sources and validation. Start at
-`docs/index.md`. Open work is tracked in the GitHub issues.
+[docs/index.md](docs/index.md); `mkdocs build` makes the browsable copy the app opens. Open work is tracked in the GitHub issues.
 
 ## Contributing and licence
 
