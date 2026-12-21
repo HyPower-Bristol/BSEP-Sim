@@ -219,11 +219,24 @@ def manifold_cfd(root):
     if "fine" not in meshes:
         return "PENDING", head + "; fine mesh not yet returned, mesh change unknown", {"meshes": meshes}
     tail = ""
+    det = {"meshes": meshes}
     if "dp_total_port_to_outlet_Pa" in q.index:
         r0, r1 = q.loc["dp_total_port_to_outlet_Pa", "cfd_vs_bsep_gamma0_pct"], q.loc["dp_total_port_to_outlet_Pa", "cfd_vs_bsep_gamma1_pct"]
-        tail = (f"; pressure budget DISAGREES: CFD port-to-outlet total dp {min(r0, r1):+.1f} to {max(r0, r1):+.1f} % vs BSEP "
-                "(port jet/turn not in the 1-D model; stub loss not mesh-converged)")
-    return "CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", {"meshes": meshes}
+        from bsep_sim.validation import handcalc as hc
+        ck = hc.manifold_cfd_checks(d)
+        full = [c for c in ck if c.quantity.startswith("Stub loss with entry")]
+        bare = [c for c in ck if c.quantity.startswith("Stub inlet total")]
+        head_q = hc.MANIFOLD_CFD["q"]
+        fix = [100.0 * (q.loc["dp_total_port_to_outlet_Pa", "cfd"] / (q.loc["dp_total_port_to_outlet_Pa", f"bsep_gamma{g}"] + head_q) - 1.0)
+               for g in (0, 1)]
+        det.update(stub_ratio_bare=[c.ratio for c in bare], stub_ratio_full=[c.ratio for c in full], dp_vs_blind_pct=[r0, r1],
+                   dp_vs_exit_head_added_pct=fix)
+        tail = (f"; pressure: CFD port-to-outlet total dp {min(r0, r1):+.1f} to {max(r0, r1):+.1f} % vs the blind BSEP run, which left out "
+                f"the exit head (K_out 0 where a static-pressure outlet needs 1), {min(fix):+.1f} to {max(fix):+.1f} % with it. "
+                f"EXPLAINED: the two stub-loss hand checks (hand/CFD {', '.join(f'{c.ratio:.3f}' for c in bare)}) left out the "
+                "sharp-entry loss downstream of the inlet plane and the velocity-profile factor; with both, "
+                f"{', '.join(f'{c.ratio:.3f}' for c in full)}. The CFD did not meet its convergence criterion")
+    return "CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det
 
 
 def coolant_cht(root):
