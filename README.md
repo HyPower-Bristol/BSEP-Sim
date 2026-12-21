@@ -81,7 +81,17 @@ mkdocs build
 ```
 
 The last line builds the wiki that the app opens from its Wiki button (about 5 s). The install is editable (`-e`)
-because the models read their tables from `data/` in the clone. To update, run `git pull`.
+because the models read their tables from `data/` in the clone.
+
+This installs the latest version on `main`. To install a release, clone its tag. The releases are listed on the
+[releases page](https://github.com/HyPower-Bristol/BSEP-Sim/releases).
+
+```bash
+git clone --branch v0.1.0-alpha.1 https://github.com/HyPower-Bristol/BSEP-Sim.git
+```
+
+To update a clone of `main`, run `git pull`. To move a release clone to a newer release, run `git fetch --tags` and
+then `git checkout <tag>`.
 
 On Windows the first two lines are `py -3.12 -m venv .venv` and `.venv\Scripts\activate`. With
 [uv](https://docs.astral.sh/uv/), `uv venv --python 3.12` and `uv pip install -e ".[ui,desktop,docs,dev]"` do the same.

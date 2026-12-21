@@ -31,7 +31,9 @@ You need Python 3.12 and git. Run every command from the repository root.
     .venv/bin/mkdocs build
     ```
 
-The install is editable (`-e`), so the data files and the wiki stay in the repository. To update, run `git pull`.
+The install is editable (`-e`), so the data files and the wiki stay in the repository.
+
+Step 1 installs the latest version on `main`. To install a release, clone its tag instead, for example `git clone --branch v0.1.0-alpha.1 https://github.com/HyPower-Bristol/BSEP-Sim.git`. The releases are listed at <https://github.com/HyPower-Bristol/BSEP-Sim/releases>. To update a clone of `main`, run `git pull`. To move a release clone to a newer release, run `git fetch --tags` and then `git checkout <tag>`.
 
 On Windows use `py -3.12 -m venv .venv`, `.venv\Scripts\pip` and `.venv\Scripts\mkdocs`. The app window uses Edge WebView2, which ships with Windows 10 and 11.
 
