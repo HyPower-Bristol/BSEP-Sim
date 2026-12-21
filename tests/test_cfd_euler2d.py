@@ -105,7 +105,7 @@ def test_from_engine_matches_engine_mass_flow_to_a_percent():
     import yaml
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml"))
+    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))
     d["structures"] = None
     res = analyze(EngineConfig.model_validate(d))
     f = E.from_engine(res, quality="fast")

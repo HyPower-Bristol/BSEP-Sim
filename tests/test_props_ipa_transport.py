@@ -69,7 +69,7 @@ def test_es_record_matches_primary_and_feos_file():
     assert (site["kappa_ab"], site["epsilon_k_ab"]) == (0.03, 1871.8788)
     path = Path(__file__).resolve().parents[1] / "data/external/feos-parameters/loetgeringlin2018.json"
     if path.exists():
-        f = next(c for c in json.load(open(path)) if c["identifier"]["name"] == "2-propanol")
+        f = next(c for c in json.load(open(path, encoding="utf-8")) if c["identifier"]["name"] == "2-propanol")
         for k in ("m", "sigma", "epsilon_k", "mu", "viscosity", "molarweight"):
             assert f[k] == rec[k]
 

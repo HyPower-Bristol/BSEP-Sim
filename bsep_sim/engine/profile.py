@@ -80,7 +80,7 @@ def read_csv(source):
         p = Path(source)
         if not p.is_file():
             raise ValueError(f"transient table: {source} not found")
-        text = p.read_text()
+        text = p.read_text(encoding="utf-8")
     else:
         text = str(source)
     lines = [ln for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
@@ -135,7 +135,7 @@ def resolve(cols, pc_nominal, mdot_fuel, mdot_ox, of_nominal=None):
 
 def to_csv(tt, prof, path):
     """Write a profile (arrays on tt) as a table CSV that `resolve` reads back unchanged (full float precision)."""
-    with open(path, "w", newline="") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["t", "pc", "fuel", "ox"])
         for i in range(len(tt)):

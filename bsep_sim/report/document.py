@@ -575,7 +575,7 @@ def _csv(path, rows):
     if not rows:
         return
     keys = list(dict.fromkeys(k for r in rows for k in r if not isinstance(r[k], (list, dict))))
-    with open(path, "w", newline="") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
         w.writerows({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()} for r in rows)
@@ -606,10 +606,10 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     if d.stress:
         _csv(data / "startup_stress.csv", d.stress)
     if d.injector is not None:
-        (data / "injector.json").write_text(json.dumps(d.injector, indent=2, default=_json_default))
+        (data / "injector.json").write_text(json.dumps(d.injector, indent=2, default=_json_default), encoding="utf-8")
     if d.registry:
         _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
-    (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False))
+    (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False), encoding="utf-8")
     if "pdf" in formats:
         fg.KEEP_FIG = True
     try:
@@ -618,7 +618,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
         fg.KEEP_FIG = False
     for b in doc.blocks:
         if b[0] == "fig":
-            (out / "figures" / f"{b[1]}.svg").write_text(b[2])
+            (out / "figures" / f"{b[1]}.svg").write_text(b[2], encoding="utf-8")
     paths = {"dir": out, "data": data}
     if "pdf" in formats:
         import matplotlib.pyplot as plt
@@ -627,10 +627,10 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
         plt.close("all")
     if "html" in formats:
         p = out / "report.html"
-        p.write_text(to_html(doc, d))
+        p.write_text(to_html(doc, d), encoding="utf-8")
         paths["html"] = p
     if "md" in formats:
         p = out / "report.md"
-        p.write_text(to_markdown(doc, d))
+        p.write_text(to_markdown(doc, d), encoding="utf-8")
         paths["md"] = p
     return paths

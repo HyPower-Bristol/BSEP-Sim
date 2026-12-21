@@ -84,9 +84,9 @@ def run_part(params_json, part, out_dir, voxel=0.2, window=None, tag=None, with_
         suffix = "_ctx"
     log = out_dir / f"{part}{suffix}.log"
     if reuse and (out_dir / f"{part}{suffix}.json").exists() and (out_dir / f"{part}{suffix}.json").stat().st_mtime >= dll.stat().st_mtime:
-        return json.loads((out_dir / f"{part}{suffix}.json").read_text())      # the mesh of an earlier build with this exact params file and generator
+        return json.loads((out_dir / f"{part}{suffix}.json").read_text(encoding="utf-8"))      # the mesh of an earlier build with this exact params file and generator
     t0 = time.time()
-    with open(log, "w") as fh:
+    with open(log, "w", encoding="utf-8") as fh:
         pr = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT)
         try:
             while pr.poll() is None:
@@ -100,5 +100,5 @@ def run_part(params_json, part, out_dir, voxel=0.2, window=None, tag=None, with_
                 pr.kill()
                 pr.wait()
     if pr.returncode:
-        raise ToolchainError(f"{part} build failed (exit {pr.returncode}); log {log}:\n" + log.read_text()[-1500:])
-    return json.loads((out_dir / f"{part}{suffix}.json").read_text())
+        raise ToolchainError(f"{part} build failed (exit {pr.returncode}); log {log}:\n" + log.read_text(encoding="utf-8")[-1500:])
+    return json.loads((out_dir / f"{part}{suffix}.json").read_text(encoding="utf-8"))

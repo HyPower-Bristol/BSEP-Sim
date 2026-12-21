@@ -78,7 +78,7 @@ def test_size_round_trip():
 
 def test_orifice_sizing_end_to_end_and_handcalc_lines_up():
     from bsep_sim.engine.analysis import analyze
-    d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml").read_text(encoding="utf-8"))
     d.pop("cooling"); d.pop("transient"); d.pop("structures")
     res = analyze(EngineConfig.model_validate(d), run_regen=False)
     from bsep_sim.injector import design

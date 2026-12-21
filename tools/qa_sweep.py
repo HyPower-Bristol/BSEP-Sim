@@ -738,9 +738,9 @@ def run_case(name):
         # save the config as given
         (OUT / "configs").mkdir(parents=True, exist_ok=True)
         try:
-            (OUT / "configs" / f"{case['name']}.yaml").write_text(yaml.safe_dump(json.loads(json.dumps(cfgd, default=str)), sort_keys=False))
+            (OUT / "configs" / f"{case['name']}.yaml").write_text(yaml.safe_dump(json.loads(json.dumps(cfgd, default=str)), sort_keys=False), encoding="utf-8")
         except Exception:   # noqa: BLE001
-            (OUT / "configs" / f"{case['name']}.yaml").write_text(repr(cfgd))
+            (OUT / "configs" / f"{case['name']}.yaml").write_text(repr(cfgd), encoding="utf-8")
         try:
             cfg = EngineConfig(**cfgd)
         except Exception as e:   # noqa: BLE001  pydantic ValidationError and ValueError
@@ -822,7 +822,7 @@ def existing_cases():
         f = ROOT / "configs" / f"{n}.yaml"
         if f.exists():
             out.append(dict(name=f"cfg_{n}", params={}, expect="ok", cat="existing", mutate=None,
-                            config_dict=yaml.safe_load(f.read_text())))
+                            config_dict=yaml.safe_load(f.read_text(encoding="utf-8"))))
     return out
 
 
@@ -960,11 +960,11 @@ def run_paths(workers):
         with tempfile.TemporaryDirectory() as tmp:
             a = [x.replace("{tmp}", tmp) for x in args]
             if cmd == "throttle":
-                pc_bar = yaml.safe_load(cf.read_text())["operating"]["pc"] / 1e5
+                pc_bar = yaml.safe_load(cf.read_text(encoding="utf-8"))["operating"]["pc"] / 1e5
                 a = ["--pc", f"{0.6 * pc_bar:.2f}", f"{0.8 * pc_bar:.2f}", "-o", a[-1]]
             if cmd == "fire":
-                pc_bar = yaml.safe_load(cf.read_text())["operating"]["pc"] / 1e5
-                a = ["--pc", f"{pc_bar:.2f}", "--of", str(yaml.safe_load(cf.read_text())["operating"]["of"])] + a
+                pc_bar = yaml.safe_load(cf.read_text(encoding="utf-8"))["operating"]["pc"] / 1e5
+                a = ["--pc", f"{pc_bar:.2f}", "--of", str(yaml.safe_load(cf.read_text(encoding="utf-8"))["operating"]["of"])] + a
             if cmd == "envelope":
                 a = a[:-2] + ["-o", f"{tmp}/env.csv"]
             argv = [py, "-m", "bsep_sim.cli", cmd, str(cf), *a] if cmd not in ("tc",) else [py, "-m", "bsep_sim.cli", cmd, str(cf), *a]
@@ -982,13 +982,13 @@ def run_paths(workers):
         verdict = "ok" if rc == 0 and not tb else ("CRASH" if tb or rc not in (0, 1, 2) else "clean exit %d" % rc)
         rec = dict(engine=eng, cmd=cmd, args=" ".join(args), rc=rc, seconds=round(dt, 1), verdict=verdict, nan_in_output=bool(nan),
                    stderr_tail=se.strip().splitlines()[-3:] if se.strip() else [], stdout_tail=so.strip().splitlines()[-2:])
-        (OUT / "paths" / f"{eng}__{cmd}__{abs(hash(' '.join(args))) % 10000}.log").write_text(json.dumps(rec, indent=1) + "\n--- stdout\n" + so[-4000:] + "\n--- stderr\n" + se[-4000:])
+        (OUT / "paths" / f"{eng}__{cmd}__{abs(hash(' '.join(args))) % 10000}.log").write_text(json.dumps(rec, indent=1) + "\n--- stdout\n" + so[-4000:] + "\n--- stderr\n" + se[-4000:], encoding="utf-8")
         print(f"  {verdict:14s} {eng:22s} {cmd:12s} {dt:6.1f}s " + (" | ".join(rec["stderr_tail"])[:150] if verdict != "ok" else ""), flush=True)
         return rec
 
     with ThreadPoolExecutor(max_workers=workers) as ex:
         recs = list(ex.map(one, jobs))
-    (OUT / "paths.json").write_text(json.dumps(recs, indent=1))
+    (OUT / "paths.json").write_text(json.dumps(recs, indent=1), encoding="utf-8")
     from collections import Counter
     print(Counter(r["verdict"] for r in recs))
 
@@ -1057,7 +1057,7 @@ def run_api(port, only=""):
         cf = OUT / "configs" / f"{eng}.yaml"
         if not cf.exists():
             continue
-        cfgd = yaml.safe_load(cf.read_text())
+        cfgd = yaml.safe_load(cf.read_text(encoding="utf-8"))
         try:
             res = analyze(EngineConfig(**cfgd))
         except Exception:   # noqa: BLE001
@@ -1102,9 +1102,9 @@ def run_api(port, only=""):
                             issues.append(f"handcalc: {len(bad_)} rows do not line up: " + "; ".join(str(r.get("quantity")) for r in bad_[:3]))
             rec = dict(engine=eng, call=name, status=st, seconds=round(dt, 2), bytes=n, issues=issues)
             recs.append(rec)
-            (OUT / "api" / f"{eng}__{name}.json").write_text(json.dumps(dict(rec, response=d), default=str)[:400000])
+            (OUT / "api" / f"{eng}__{name}.json").write_text(json.dumps(dict(rec, response=d), default=str)[:400000], encoding="utf-8")
             print(f"  {'ok ' if not issues else 'ISS'} {eng:24s} {name:14s} {st} {dt:6.1f}s " + ("; ".join(issues)[:200]), flush=True)
-    (OUT / "api.json").write_text(json.dumps(recs, indent=1))
+    (OUT / "api.json").write_text(json.dumps(recs, indent=1), encoding="utf-8")
     from collections import Counter
     print(Counter("ok" if not r["issues"] else "issue" for r in recs))
 
@@ -1132,7 +1132,7 @@ def main():
                 except Exception as e:   # noqa: BLE001  (worker died)
                     r = dict(name=c["name"], cat=c["cat"], expect=c["expect"], outcome="CRASH", message=f"worker: {e}", fails=[], notes={}, flags=[], seconds=0)
                 r = classify(r, c)
-                (OUT / "cases" / f"{c['name']}.json").write_text(json.dumps(r, indent=1, default=str))
+                (OUT / "cases" / f"{c['name']}.json").write_text(json.dumps(r, indent=1, default=str), encoding="utf-8")
                 rows.append(r)
                 tag = r["verdict"]
                 print(f"  {tag:16s} {r['name']:42s} {r.get('seconds', 0):6.1f}s  {r['message'][:110] if r['message'] else ''}"
@@ -1141,7 +1141,7 @@ def main():
         import csv
         keys = ["name", "cat", "expect", "verdict", "seconds", "message", "n_fails", "fails", "isp_sl", "thrust_sl", "mdot", "T_wg_max", "q_max",
                 "Q_jacket", "hand_cstar_ratio", "hand_ispvac_ratio", "n_flags"]
-        with open(OUT / "results.csv", "w", newline="") as f:
+        with open(OUT / "results.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, keys)
             w.writeheader()
             for r in rows:
@@ -1159,7 +1159,7 @@ def main():
         run_paths(min(a.workers, 5))
     if a.phase in ("trends", "all"):
         tr = trends()
-        (OUT / "trends.json").write_text(json.dumps(tr, indent=1, default=str))
+        (OUT / "trends.json").write_text(json.dumps(tr, indent=1, default=str), encoding="utf-8")
         for t in tr:
             print(("  ok   " if t["ok"] else "  FAIL ") + t["name"] + ("" if t["ok"] else f"  {str(t['detail'])[:200]}"))
 

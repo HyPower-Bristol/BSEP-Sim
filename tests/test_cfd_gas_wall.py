@@ -174,7 +174,7 @@ def test_gas_from_engine_matches_the_demo_gas():
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
     root = Path(__file__).resolve().parents[1]
-    res = analyze(EngineConfig.model_validate(yaml.safe_load(open(root / "configs/demo_3kN_40bar.yaml"))), run_regen=False)
+    res = analyze(EngineConfig.model_validate(yaml.safe_load(open(root / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))), run_regen=False)
     g = gw.gas_from_engine(res)
     assert g["gamma"] == pytest.approx(1.2363485, rel=1e-6) and g["T0"] == pytest.approx(2205.703, rel=1e-6) and g["R"] == pytest.approx(440.9396, rel=1e-6)
     assert g["cp"] == pytest.approx(g["gamma"] * g["R"] / (g["gamma"] - 1), rel=1e-9)

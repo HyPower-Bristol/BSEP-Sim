@@ -14,7 +14,7 @@ from bsep_sim.server.inputs import CONFIGS, DESIGNS, InputError, safe_child
 def _head(p):
     """(title, is an engine config) of a YAML file; the listing must not fail on one bad file."""
     try:
-        d = yaml.safe_load(p.read_text())
+        d = yaml.safe_load(p.read_text(encoding="utf-8"))
     except Exception:       # noqa: BLE001
         return p.stem, False
     if not isinstance(d, dict):
@@ -70,7 +70,7 @@ def save_design(name, config, overwrite=True):
     if p.exists() and not overwrite:
         raise InputError([dict(path="name", message=f"design {name!r} exists")])
     DESIGNS.mkdir(exist_ok=True)
-    p.write_text(yaml.safe_dump(inputs.normalise(config), sort_keys=False))
+    p.write_text(yaml.safe_dump(inputs.normalise(config), sort_keys=False), encoding="utf-8")
     return dict(name=name, saved=True)
 
 
@@ -89,10 +89,10 @@ def rename_design(name, new):
         raise InputError([dict(path="to", message=f"design {new!r} exists")])
     src.rename(dst)
     try:                                    # the name inside the file follows the file name
-        d = yaml.safe_load(dst.read_text())
+        d = yaml.safe_load(dst.read_text(encoding="utf-8"))
         if isinstance(d, dict) and d.get("name") == name:
             d["name"] = new
-            dst.write_text(yaml.safe_dump(d, sort_keys=False))
+            dst.write_text(yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
     except Exception:       # noqa: BLE001  (the file stays as renamed)
         pass
     return dict(name=new, renamed_from=name)

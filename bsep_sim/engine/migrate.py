@@ -113,7 +113,7 @@ def migrate_file(path, write: bool = False) -> tuple[str, list[str], bool]:
     p = Path(path)
     if not p.is_file():
         raise ValueError(f"{path}: no such file")
-    text = p.read_text()
+    text = p.read_text(encoding="utf-8")
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as e:
@@ -133,6 +133,6 @@ def migrate_file(path, write: bool = False) -> tuple[str, list[str], bool]:
                                         f"{p.name} (old)", f"{p.name} (migrated)"))
     if write:
         bak = p.with_name(p.name + ".bak")
-        bak.write_text(text)
-        p.write_text(new_text)
+        bak.write_text(text, encoding="utf-8")
+        p.write_text(new_text, encoding="utf-8")
     return diff, changes, write

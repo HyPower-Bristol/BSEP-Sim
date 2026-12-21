@@ -17,11 +17,11 @@ CAE = ROOT / "bsep_sim" / "web" / "cae"
 
 
 def _js(name):
-    return (CAE / "js" / name).read_text()
+    return (CAE / "js" / name).read_text(encoding="utf-8")
 
 
 def test_index_loads_the_3d_module_after_view_and_before_results():
-    html = (CAE / "index.html").read_text()
+    html = (CAE / "index.html").read_text(encoding="utf-8")
     order = [m.group(1) for m in re.finditer(r'<script src="/cae/js/([\w.]+)"', html)]
     assert order.index("view.js") < order.index("view3d.js") < order.index("results.js")
     assert "/cae/css/view3d.css" in html
@@ -41,7 +41,7 @@ def test_node_syntax():
 
 def test_no_external_urls_and_no_painters_algorithm():
     for f in ("view3d.js", "view3d.css"):
-        src = (CAE / ("js" if f.endswith(".js") else "css") / f).read_text()
+        src = (CAE / ("js" if f.endswith(".js") else "css") / f).read_text(encoding="utf-8")
         assert not re.search(r"(https?:)?//(?!www\.w3\.org)[a-z0-9.-]+\.[a-z]{2,}/", src.replace("http://www.w3.org", "")), f
     assert "painter" not in _js("view.js") and "function view3d" not in _js("view.js")
     assert "getContext('webgl2'" in _js("view3d.js") and "getContext('webgl'" in _js("view3d.js")

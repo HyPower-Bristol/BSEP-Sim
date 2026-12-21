@@ -25,7 +25,7 @@ DEMO = inputs.CONFIGS / "demo_3kN_40bar.yaml"
 
 @pytest.fixture(scope="module")
 def d():
-    return yaml.safe_load(DEMO.read_text())
+    return yaml.safe_load(DEMO.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")

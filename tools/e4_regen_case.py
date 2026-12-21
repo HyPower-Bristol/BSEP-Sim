@@ -35,7 +35,7 @@ DFH = "chao_rossini_1965"
 
 
 def geometry():
-    rows = [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/r2s/e4_cad_channels.csv") if not l.startswith("#"))]
+    rows = [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/r2s/e4_cad_channels.csv", encoding="utf-8") if not l.startswith("#"))]
     y = np.array([float(r["y_mm"]) for r in rows])
     rh = np.array([float(r["r_hot_mm"]) for r in rows])
     y, idx = np.unique(y, return_index=True); rh = rh[idx]; rows = [rows[i] for i in idx]
@@ -65,14 +65,14 @@ def geometry():
 
 
 def firing(name):
-    r = next(r for r in csv.DictReader(open(E4 / "E4_hotfire_results.csv")) if r["name"] == name)
+    r = next(r for r in csv.DictReader(open(E4 / "E4_hotfire_results.csv", encoding="utf-8")) if r["name"] == name)
     g = lambda k: float(r[k])
     return dict(pc=g("Pc_avg") * 1e5, of=g("OF_avg"), mf=g("mf_avg"), mo=g("mo_avg"), eta=g("eta_cstar"),
                 T_in=g("T_IPA_in") + 273.15, p_in=g("P_IPA_del") * 1e5)
 
 
 def measured(name):
-    return {r["basis"]: float(r["dT_K"]) for r in csv.DictReader(open(E4 / "E4_regen_pickup.csv")) if r["fire"] == name}
+    return {r["basis"]: float(r["dT_K"]) for r in csv.DictReader(open(E4 / "E4_regen_pickup.csv", encoding="utf-8")) if r["fire"] == name}
 
 
 def run(name, t0_mode, n_st=120):
@@ -105,7 +105,7 @@ if __name__ == "__main__":
                   f"fit asymptote {r['meas']['fit asymptote']:.1f}) | outlet dT {r['dT_out']:5.1f} K | Q {r['Q_total']/1e3:6.1f} kW | "
                   f"q_max {r['q_max']/1e6:.2f} MW/m2 Twg_max {r['Twg_max']:.0f} K Twc_max {r['Twc_max']:.0f} K dp {r['dp']/1e5:.2f} bar")
     print(f"r_t {out[0]['r_t']*1e3:.3f} mm, throat r_curv {out[0]['r_curv']*1e3:.2f} mm")
-    with open(ROOT / "data/validation/e4_regen_case.csv", "w", newline="") as f:
+    with open(ROOT / "data/validation/e4_regen_case.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["fire", "t0_mode", "T0_K", "dT_A2_pred_K", "dT_A2_end_of_burn_K", "dT_A2_fit_asymptote_K", "dT_outlet_pred_K",
                     "Q_total_kW", "q_max_MW_m2", "Twg_max_K", "Twc_max_K", "dp_bar"])

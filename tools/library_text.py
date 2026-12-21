@@ -51,7 +51,7 @@ def extract(pdf):
             n_ocr += 1
         parts.append(f"=== page {p} ({mode}) ===\n{txt}")
     dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text("\n".join(parts))
+    dst.write_text("\n".join(parts), encoding="utf-8")
     return rel, "ok", pages, n_ocr
 
 
@@ -74,7 +74,7 @@ def main():
             except Exception as e:  # report, never skip silently
                 failures.append((futs[f].relative_to(ROOT), repr(e)))
     OUT.mkdir(parents=True, exist_ok=True)
-    with open(OUT / "INDEX.tsv", "w") as fh:
+    with open(OUT / "INDEX.tsv", "w", encoding="utf-8") as fh:
         fh.write("file\tstatus\tpages\tocr_pages\n")
         for rel, st, n, o in sorted(rows, key=lambda r: str(r[0])):
             fh.write(f"{rel}\t{st}\t{n}\t{o}\n")

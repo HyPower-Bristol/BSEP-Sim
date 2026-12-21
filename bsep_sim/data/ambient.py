@@ -40,7 +40,7 @@ def qnh_to_site(qnh_hpa: float, elevation_m: float) -> float:
 
 def read_metars(path: Path) -> list[tuple[str, datetime, int]]:
     out = []
-    with open(path, newline="") as fh:
+    with open(path, encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
             m = _Q.search(row.get("metar", ""))
             if not m:

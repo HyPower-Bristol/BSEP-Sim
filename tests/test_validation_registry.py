@@ -9,7 +9,7 @@ from bsep_sim.validation import registry as rg
 def write(root, rel, text):
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
 
 
 def test_real_registry_runs_and_statuses_are_valid():
@@ -90,4 +90,4 @@ def test_main_writes_csv_and_md(tmp_path, capsys):
     assert rg.main(["--csv", str(tmp_path / "r.csv"), "--md", str(tmp_path / "r.md")]) == 0
     assert "abaqus" in capsys.readouterr().out
     assert list(pd.read_csv(tmp_path / "r.csv").id) == [c.id for c in rg.REGISTRY]
-    assert (tmp_path / "r.md").read_text().startswith("| id |")
+    assert (tmp_path / "r.md").read_text(encoding="utf-8").startswith("| id |")

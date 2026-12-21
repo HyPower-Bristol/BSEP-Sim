@@ -99,7 +99,7 @@ def get(name: str) -> Liner:
         raise ValueError(f"unknown liner {name!r}; one of {LINERS}")
     fn, prop, desc, *src = TABLES[name]
     rows = []
-    with open(_DIR / fn, newline="") as f:
+    with open(_DIR / fn, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(l for l in f if not l.startswith("#")):
             T, v = _num(r["T_K"]), _num(r["value"])
             if src and src[0] not in r["source"] + r["page_or_table"]:
@@ -143,7 +143,7 @@ _CU_CSV = _DIR / "copper_ofhc_C10100_C10200_wrought.csv"
 
 def _cu_cp_chen():
     rows = []
-    with open(_CU_CSV, newline="") as f:
+    with open(_CU_CSV, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
             T, v = _num(r["T_K"]), _num(r["value"])
             if r["property"] == "specific_heat" and "Chen" in r["source"] and T is not None and v is not None:

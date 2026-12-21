@@ -21,7 +21,7 @@ EXAMPLE = "configs/example_1kN_50bar.yaml"
 
 
 def _coarse(n=20, **top):
-    d = yaml.safe_load(open(E4))
+    d = yaml.safe_load(open(E4, encoding="utf-8"))
     d["cooling"]["n_stations"] = n
     d.update(top)
     return EngineConfig.model_validate(d)
@@ -35,16 +35,16 @@ def coarse_res():
 # --- config errors and CLI ------------------------------------------------------------------------------------------
 def test_config_errors_are_readable(tmp_path):
     p = tmp_path / "bad.yaml"
-    p.write_text("name: x\noperating: {pc: 6e6, of: 1.5, eta_cstr: 0.9}\nchamber: {thrust: 2000, eps: 9}\n")
+    p.write_text("name: x\noperating: {pc: 6e6, of: 1.5, eta_cstr: 0.9}\nchamber: {thrust: 2000, eps: 9}\n", encoding="utf-8")
     with pytest.raises(io.ConfigError) as e:
         io.load(p)
     msg = str(e.value)
     assert "operating.eta_cstr: unknown key" in msg and "operating.eta_cstar: required key missing" in msg
     assert "Traceback" not in msg
-    p.write_text("name: x\noperating: [1\n")
+    p.write_text("name: x\noperating: [1\n", encoding="utf-8")
     with pytest.raises(io.ConfigError, match="not valid YAML"):
         io.load(p)
-    p.write_text("- 1\n- 2\n")
+    p.write_text("- 1\n- 2\n", encoding="utf-8")
     with pytest.raises(io.ConfigError, match="mapping"):
         io.load(p)
     with pytest.raises(io.ConfigError, match="no such file"):
@@ -56,16 +56,16 @@ def test_cli_check(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "valid" in out and "[x] injector sizing" in out and "[x] transient (config block)" in out
     p = tmp_path / "bad.yaml"
-    p.write_text("name: x\n")
+    p.write_text("name: x\n", encoding="utf-8")
     assert cli.main(["check", str(p)]) == 2
     assert "required key missing" in capsys.readouterr().err
 
 
 def test_cli_model_error_is_one_line(tmp_path, capsys):
-    d = yaml.safe_load(open(E4))
+    d = yaml.safe_load(open(E4, encoding="utf-8"))
     d["cooling"] = None
     p = tmp_path / "c.yaml"
-    p.write_text(yaml.safe_dump(d))
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["transient", str(p)]) == 1          # no cooling circuit: a model error, not a traceback
     err = capsys.readouterr().err
     assert "needs an analysed cooling circuit" in err and "Traceback" not in err
@@ -137,7 +137,7 @@ def test_threshold_interpolates_in_gas_scale():
 
 
 def test_band_not_applicable_without_alcohol_jacket():
-    d = yaml.safe_load(open(E4))
+    d = yaml.safe_load(open(E4, encoding="utf-8"))
     d["cooling"] = None
     assert not band.residual_band(EngineConfig.model_validate(d)).applicable
 
@@ -146,7 +146,7 @@ def test_band_not_applicable_without_alcohol_jacket():
 def test_injector_resize_holds_the_design_pressure_drops():
     """design.size on the demo design point: the friction drop of each circuit is the configured dp/Pc times Pc, and the
     worst residual case follows the square law in the discharge coefficient."""
-    cfg = EngineConfig.model_validate(yaml.safe_load(open(DEMO)))
+    cfg = EngineConfig.model_validate(yaml.safe_load(open(DEMO, encoding="utf-8")))
     pc = cfg.operating.pc
     res = SimpleNamespace(config=cfg, mdot_ox=0.7219, mdot_fuel=0.6016, summary=dict(fuel_p_margin=1.5e6),
                           circuits=[dict(cfg=cfg.cooling[0], T_out=404.4)])
@@ -163,7 +163,7 @@ def test_injector_resize_holds_the_design_pressure_drops():
 
 
 def test_swirl_injector_rejects_other_propellants():
-    d = yaml.safe_load(open(EXAMPLE))
+    d = yaml.safe_load(open(EXAMPLE, encoding="utf-8"))
     d["operating"]["fuel"] = "METHANE"
     d["cooling"][0]["coolant"] = "METHANE"
     with pytest.raises(ValueError, match="swirl injector is coded for LOX with neat IPA or ETHANOL"):
@@ -182,7 +182,7 @@ SHORT = dict(profile="ramp", burn=1.0, pc_ramp=0.25, n_stations=20, t_after=1.0,
 
 @pytest.fixture(scope="module")
 def demo_short():
-    d = yaml.safe_load(open(DEMO))
+    d = yaml.safe_load(open(DEMO, encoding="utf-8"))
     d["transient"] = SHORT
     d["cooling"][0]["n_stations"] = 40
     res = analysis.analyze(EngineConfig.model_validate(d))
@@ -218,12 +218,12 @@ def test_report_quick_writes_html_md_and_data(tmp_path):
     from bsep_sim.report.document import write
     d = build(_coarse(), config_path=E4, band=False, transient=False)
     paths = write(d, tmp_path / "rep")
-    html = paths["html"].read_text()
+    html = paths["html"].read_text(encoding="utf-8")
     for h in ("Design checks", "Performance", "Geometry", "Cooling", "Residual band", "Structures", "Feed budget",
               "Injector", "Transient", "Verification status", "All flags", "Inputs and provenance"):
         assert h in html
     assert "<svg" in html and "not run for this report" in html and "no injector block" in html
-    md = paths["md"].read_text()
+    md = paths["md"].read_text(encoding="utf-8")
     assert md.startswith("# e4_like") and "figures/contour.svg" in md
     assert (tmp_path / "rep" / "figures" / "contour.svg").exists()
     assert (tmp_path / "rep" / "data" / "summary.json").exists()
@@ -247,7 +247,7 @@ def test_severity_classes():
 def test_cli_report_demo_complete(tmp_path):
     out = tmp_path / "demo"
     assert cli.main(["report", DEMO, "-o", str(out)]) == 0
-    html = (out / "report.html").read_text()
+    html = (out / "report.html").read_text(encoding="utf-8")
     has_band = bool(band.held_residuals()[0])               # the residual band needs the held team residuals, which a clean clone lacks
     for fig in ("contour", "wall_temperatures", "flux_pressure", "transient") + (("band",) if has_band else ()):
         assert f'id="fig-{fig}"' in html

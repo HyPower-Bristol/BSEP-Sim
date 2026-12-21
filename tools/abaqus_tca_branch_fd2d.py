@@ -3,7 +3,7 @@
 import json, os, numpy as np, scipy.sparse as sp
 from scipy.sparse.linalg import spsolve
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','abaqus','sector3d')+'/'
-P=json.load(open(R+'params_tca_jpl_um30.json')); S=json.load(open(R+'params_tca_branch_local.json'))
+P=json.load(open(R+'params_tca_jpl_um30.json', encoding='utf-8')); S=json.load(open(R+'params_tca_branch_local.json', encoding='utf-8'))
 kT=np.array([a for a,b in P['k']]); kv=np.array([b for a,b in P['k']])
 pit=S['pitch_single']; w=S['width']; tl,hc_,clo=S['wall'],S['channel_height'],S['closeout']
 hg,T0,Tb=S['h_g_eff']*float(os.environ.get('HGSCALE','1')),S['T0'],S['T_b']; hcool=S['h_c_vs_s']['h'][0]

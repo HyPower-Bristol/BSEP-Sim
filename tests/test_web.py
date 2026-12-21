@@ -36,14 +36,14 @@ def test_no_external_requests_in_the_app():
     pat = re.compile(r"https?://(?!www\.w3\.org)")
     for p in WEB.rglob("*"):
         if p.is_file() and p.suffix in (".html", ".js", ".css") and not p.name.startswith("._"):
-            assert not pat.search(p.read_text()), f"{p.name} refers to an external address"
+            assert not pat.search(p.read_text(encoding="utf-8")), f"{p.name} refers to an external address"
 
 
 def test_no_hard_coded_colours_in_page_code():
     for p in (WEB / "js").glob("*.js"):
         if p.name.startswith("._") or p.name in ("theme.js", "pre.js"):
             continue
-        assert not re.search(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![\w-])", re.sub(r"'#'", "", p.read_text())), p.name
+        assert not re.search(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![\w-])", re.sub(r"'#'", "", p.read_text(encoding="utf-8"))), p.name
 
 
 def test_static_paths_cannot_escape(server):
@@ -91,7 +91,7 @@ def test_design_pages_tasks(server, d):
 def test_old_ui_is_not_imported_by_the_server():
     for p in (Path(__file__).resolve().parents[1] / "bsep_sim" / "server").glob("*.py"):
         if not p.name.startswith("._"):
-            assert "bsep_sim.ui" not in p.read_text().replace("Copied from bsep_sim/ui", ""), p.name
+            assert "bsep_sim.ui" not in p.read_text(encoding="utf-8").replace("Copied from bsep_sim/ui", ""), p.name
 
 
 def test_limits_travel_with_the_design(server, d):
@@ -116,7 +116,7 @@ def test_after_fire_refuses_files_outside_data(server, d):
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_plain_words_replace_identifiers_and_nan():
     """labels.js `plain()` turns raw identifiers, symbols and NaN into plain words and leaves file paths alone."""
-    js = (WEB / "js" / "labels.js").read_text()
+    js = (WEB / "js" / "labels.js").read_text(encoding="utf-8")
     cases = {"ratios in cstar_hand_ratio": "hand-check ratio of c*", "t_post 0.50 mm is an input": "post thickness 0.50 mm", "LCF life not assessed (NaN), instead": "(not available)",
              "Pc 60 bar": "Chamber pressure 60 bar", "eta_c* 0.94": "c* efficiency 0.94", "O/F mass ratio": "Mixture ratio (O/F)", "some_odd_key here": "some odd key here"}
     keep = "docs/models/regen-cooling.md and data/gas_side/jpl_matched_median.csv"
@@ -140,7 +140,7 @@ def test_page_text_scan_in_a_browser():
 
 # ---- second independent review: page code and its server side ---------------------------------------------------------
 def _js(name):
-    return (WEB / "js" / name).read_text()
+    return (WEB / "js" / name).read_text(encoding="utf-8")
 
 
 def test_nozzle_page_swap_has_numbers_and_modes_do_not_leak():
@@ -185,8 +185,8 @@ def test_plan_and_fire_take_a_jacket_restrictor(server, d):
 def test_plan_progress_is_the_plans_own():
     """The plan counts its own jobs; the march's station count (which froze at 97 %) is no longer sent for it."""
     t3, w = (Path(__file__).resolve().parents[1] / "bsep_sim" / "server" / n for n in ("tier3.py", "workers.py"))
-    assert "heat load" in t3.read_text() and "ctx.own_progress()" in t3.read_text()
-    assert 'not state["own"]' in w.read_text() and "taking longer than estimated" in w.read_text()
+    assert "heat load" in t3.read_text(encoding="utf-8") and "ctx.own_progress()" in t3.read_text(encoding="utf-8")
+    assert 'not state["own"]' in w.read_text(encoding="utf-8") and "taking longer than estimated" in w.read_text(encoding="utf-8")
 
 
 def test_new_designs_start_with_a_hot_wall_limit(server):
@@ -349,12 +349,12 @@ def fake_site(tmp_path, monkeypatch):
     site, docs = tmp_path / "site", tmp_path / "docs"
     (site / "models" / "x").mkdir(parents=True)
     docs.mkdir()
-    (site / "index.html").write_text("<h1>wiki home</h1>")
-    (site / "models" / "x" / "index.html").write_text("<h1>model x</h1>")
-    (site / "app.js").write_text("var a=1;")
-    (site / "._hidden.html").write_text("mac junk")
-    (tmp_path / "secret.txt").write_text("outside the site")
-    (docs / "index.md").write_text("# home")
+    (site / "index.html").write_text("<h1>wiki home</h1>", encoding="utf-8")
+    (site / "models" / "x" / "index.html").write_text("<h1>model x</h1>", encoding="utf-8")
+    (site / "app.js").write_text("var a=1;", encoding="utf-8")
+    (site / "._hidden.html").write_text("mac junk", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("outside the site", encoding="utf-8")
+    (docs / "index.md").write_text("# home", encoding="utf-8")
     monkeypatch.setattr(wiki, "SITE", site)
     monkeypatch.setattr(wiki, "DOCS", docs)
     monkeypatch.setattr(wiki, "CONFIG", tmp_path / "mkdocs.yml")
@@ -409,8 +409,8 @@ def test_wiki_paths_cannot_escape_or_reach_hidden_files(server, fake_site):
 
 
 def test_wiki_page_is_in_the_app_navigation():
-    assert "'wiki'" in (WEB / "js" / "shell.js").read_text()
-    assert "/web/js/p_wiki.js" in (WEB / "index.html").read_text()
+    assert "'wiki'" in (WEB / "js" / "shell.js").read_text(encoding="utf-8")
+    assert "/web/js/p_wiki.js" in (WEB / "index.html").read_text(encoding="utf-8")
 
 
 # ---- workbench pass: plot toolbar, empty plots, quantity popups, tree, no-feed designs ------------------------------
@@ -463,8 +463,8 @@ def test_a_design_without_a_feed_block_does_not_break_the_header():
 
 
 def test_the_wiki_look_is_served_and_copied_for_standalone_builds():
-    assert (WEB / "css" / "wiki.css").read_text() == (WEB.parents[1] / "docs" / "assets" / "wiki-workbench.css").read_text()
-    assert "wiki-workbench.css" in (WEB.parents[1] / "mkdocs.yml").read_text()
+    assert (WEB / "css" / "wiki.css").read_text(encoding="utf-8") == (WEB.parents[1] / "docs" / "assets" / "wiki-workbench.css").read_text(encoding="utf-8")
+    assert "wiki-workbench.css" in (WEB.parents[1] / "mkdocs.yml").read_text(encoding="utf-8")
 
 
 def test_delete_moves_to_trash_restores_and_is_path_safe(server, d):
@@ -601,7 +601,7 @@ def test_after_fire_has_trace_and_stability_no_data_is_not_a_fail(server, d):
 
 def test_handcalc_row_names_a_radius_not_an_area():
     from bsep_sim.validation import handcalc
-    src = Path(handcalc.__file__).read_text()
+    src = Path(handcalc.__file__).read_text(encoding="utf-8")
     assert "Chamber radius from the stated contraction ratio" in src and "Throat area from the stated chamber radius ratio" not in src
 
 
@@ -615,7 +615,7 @@ def _slug(text):
 
 def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
     docs = Path(__file__).resolve().parents[1] / "docs"
-    src = (WEB / "js" / "wikimap.js").read_text()
+    src = (WEB / "js" / "wikimap.js").read_text(encoding="utf-8")
     block = src[src.index("const WIKIMAP"):src.index("const WIKI_RULES")]
     entries = re.findall(r"'([\w-]+)':\s*\['([^']+)'", block)
     assert len(entries) > 30
@@ -629,7 +629,7 @@ def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
             bad.append(f"{key}: no page {path}")
             continue
         if anchor:
-            text = f.read_text()
+            text = f.read_text(encoding="utf-8")
             ids = {_slug(m) for m in re.findall(r"^#{1,6}\s+(.+?)\s*#*\s*$", text, re.M)} | set(re.findall(r'<a id="([^"]+)"', text))
             if anchor not in ids:
                 bad.append(f"{key}: no anchor #{anchor} in {f.name}")
@@ -672,7 +672,7 @@ def test_n2o_state_endpoint_and_bounds(server):
 
 def test_n2o_example_reports_state_and_orifice_injector(server):
     import yaml
-    cfg = yaml.safe_load((inputs.CONFIGS / "example_2kN_30bar_n2o_ethanol.yaml").read_text())
+    cfg = yaml.safe_load((inputs.CONFIGS / "example_2kN_30bar_n2o_ethanol.yaml").read_text(encoding="utf-8"))
     code, t1 = call(server, "POST", "/api/tier1", dict(config=cfg))
     assert code == 200 and t1["propellant"]["n2o_p_sat"] > 4e6 and "n2o_p_sat_margin" in t1["propellant"]
     assert any("DECOMPOSITION" in f.upper() for f in t1["flags"])
@@ -683,7 +683,7 @@ def test_n2o_example_reports_state_and_orifice_injector(server):
 def test_every_example_config_validates_and_calculates(server):
     import yaml
     for f in sorted(inputs.CONFIGS.glob("example_*.yaml")):
-        cfg = yaml.safe_load(f.read_text())
+        cfg = yaml.safe_load(f.read_text(encoding="utf-8"))
         code, j = call(server, "POST", "/api/tier1", dict(config=cfg))
         assert code == 200, (f.name, j)
 
@@ -710,7 +710,7 @@ def test_wiring_tasks_are_registered_and_resize_works(server):
     code, j = call(server, "GET", "/api/tasks")
     names = {t["name"] for t in j["tasks"]}
     assert {"sensitivity", "resize", "reuse_injector", "datasheet", "contour_import", "hardware_save", "hardware_get"} <= names
-    cfg = yaml.safe_load((inputs.CONFIGS / "example_1kN_50bar.yaml").read_text())
+    cfg = yaml.safe_load((inputs.CONFIGS / "example_1kN_50bar.yaml").read_text(encoding="utf-8"))
     code, r = call(server, "POST", "/api/task/resize", dict(config=cfg, params=dict(thrust=2000.0, channel_rule="geometric")))
     assert code == 200 and r["d_t_new"] / r["d_t_old"] == pytest.approx(2 ** 0.5, rel=1e-3) and r["factor"] == pytest.approx(2 ** 0.5, rel=1e-3)
     assert r["config"]["name"].endswith("_resized") and any(x["field"].startswith("cooling.0.width") for x in r["rows"])
@@ -720,7 +720,7 @@ def test_wiring_tasks_are_registered_and_resize_works(server):
 
 def test_sensitivity_task_has_what_if_label_and_no_uncertainty_wording(server):
     import yaml
-    cfg = yaml.safe_load((inputs.CONFIGS / "example_1kN_50bar.yaml").read_text())
+    cfg = yaml.safe_load((inputs.CONFIGS / "example_1kN_50bar.yaml").read_text(encoding="utf-8"))
     code, r = call(server, "POST", "/api/task/sensitivity", dict(config=cfg, params=dict(inputs=["pc", "of"], step=0.05, outputs=["isp_ideal_s"])))
     assert code == 200 and "WHAT-IF" in r["label"] and len(r["rows"]) == 2 and r["rows"][0]["y_lo"] != r["rows"][0]["y_hi"]
     assert set(r["tornado"]) == {"isp_ideal_s"}
@@ -730,7 +730,7 @@ def test_sensitivity_task_has_what_if_label_and_no_uncertainty_wording(server):
 
 def test_hardware_file_from_the_app_is_listed_used_and_trashed(server):
     import yaml
-    cfg = yaml.safe_load((inputs.CONFIGS / "example_1kN_50bar.yaml").read_text())
+    cfg = yaml.safe_load((inputs.CONFIGS / "example_1kN_50bar.yaml").read_text(encoding="utf-8"))
     code, r = call(server, "POST", "/api/task/hardware_save", dict(config=cfg, params=dict(name="zz_test_hw", as_built=dict(throat_diameter=0.0129, cda_fuel=5.5e-6))))
     assert code == 200 and r["name"] == "upload:zz_test_hw" and "12.900" in r["throat_basis"]
     try:
@@ -747,19 +747,19 @@ def test_hardware_file_from_the_app_is_listed_used_and_trashed(server):
 
 
 def test_wiring_pages_exist_and_are_in_the_navigation():
-    tools, mat, idx = _js("p_tools.js"), _js("p_mat.js"), (WEB / "index.html").read_text()
+    tools, mat, idx = _js("p_tools.js"), _js("p_mat.js"), (WEB / "index.html").read_text(encoding="utf-8")
     assert "p_mat.js" in idx and "p_tools.js" in idx and "wire.css" in idx
     for pg in ("sens", "presets", "datasheet", "asbuilt"):
         assert f"PAGES.{pg} = " in tools and f"'{pg}'" in tools
     assert "/api/materials" in mat and "taken from liner" in mat and "NON-CONSERVATIVE" in mat and "no source held" in mat and "propellant" in mat
     assert "swirlOk" in mat and "n2o_models" in mat and "/api/export/report" in tools and "datasheet" in tools
-    css = (WEB / "css" / "wire.css").read_text()
+    css = (WEB / "css" / "wire.css").read_text(encoding="utf-8")
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b", css), "wire.css takes every colour from the tokens"
     assert "var(--k1)" in css and "var(--k2)" in css
 
 
 def test_wiring_wiki_links_exist_for_every_new_number():
-    src = (WEB / "js" / "wikimap.js").read_text()
+    src = (WEB / "js" / "wikimap.js").read_text(encoding="utf-8")
     ids = set(re.findall(r"'([\w-]+)':\s*\['", src[src.index("const WIKIMAP"):src.index("const WIKI_RULES")]))
     used = set()
     for f in ("p_mat.js", "p_tools.js", "p_project.js"):

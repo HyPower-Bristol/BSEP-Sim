@@ -89,7 +89,7 @@ def gas_side_ratio(path):
     p = p if p.is_absolute() else Path(__file__).resolve().parents[2] / p
     if not p.exists():
         raise ValueError(f"gas_side.ratio_table {path} not found")
-    lines = p.read_text().splitlines()
+    lines = p.read_text(encoding="utf-8").splitlines()
     label = next((ln.split(":", 1)[1].strip() for ln in lines if ln.lower().startswith("# label:")), p.stem)
     rows = [ln.split(",") for ln in lines if ln.strip() and not ln.startswith("#")]
     if [c.strip() for c in rows[0][:2]] != ["x_over_rt", "h_ratio"]:

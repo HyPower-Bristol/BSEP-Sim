@@ -107,9 +107,9 @@ def test_new_engine_dialog_route_and_refusals():
 
 
 def test_files_are_linked_and_page_scrolls():
-    t = (ROOT / "bsep_sim" / "web" / "cae" / "index.html").read_text()
+    t = (ROOT / "bsep_sim" / "web" / "cae" / "index.html").read_text(encoding="utf-8")
     assert "js/fix5.js" in t and "css/fix5.css" in t and 'id="foot"' in t
-    css = (ROOT / "bsep_sim" / "web" / "cae" / "css" / "fix5.css").read_text()
+    css = (ROOT / "bsep_sim" / "web" / "cae" / "css" / "fix5.css").read_text(encoding="utf-8")
     assert "html{height:auto;overflow:auto}" in css and ".foot{position:sticky;bottom:0" in css
 
 
