@@ -4,12 +4,18 @@
 
 ## Separation criteria (printed pp. 110-119)
 Own experimental separation pressures (wall pressure at onset of separation divided by ambient) collapse, for both nozzle contours (TIC, TOP), cold N2 and hot LOX/GH2 and the diatomic H2 film (film-cooled cases are assigned the film's Mach number), against the wall Mach number at separation:
+
 $$\frac{p_{sep}}{p_a}=\frac{1}{Ma_{sep}}\quad(5.1)$$
+
 Validity as stated: turbulent boundary layer, $Ma_{sep}$ above about 2.4; below about 2.4 (laminar/transitional) data leave the trend (Fig. 5.1); hot-gas validity shown only down to $Ma_{sep}=2.4$ (p. 115); independent of contour (TIC/TOP), gamma (implicit through $Ma_{sep}$), truncation length (cold TIC); fails for cone nozzles with half angle above about 10 deg (p. 123). Unsteady start-up ($dp_c/dt>0$) hot-gas cases separate about 5 percent earlier in pressure: fit $1.05/Ma$ (Fig 4.67, p. 101). Hot-gas separation positions in config. A are linear in $p_c/p_a$ up to the nozzle end.
 Pressure coefficient used to detect laminar/turbulent behaviour:
+
 $$c_p=\frac{2\,(p_2/p_{sep}-1)}{\gamma\,Ma_{sep}^2}\quad(5.2),\qquad \frac{p_2}{p_{sep}}=\frac{0.9\,p_a}{p_{sep}}=0.9\,Ma_{sep}\quad(5.3)$$
+
 with $p_2=0.9\,p_a$ the pressure downstream of the oblique separation shock (found in sect. 4.2.8, Fig. 4.59: maximum separated-zone wall pressure falls linearly with $x_{sep}/L$ to 0.9 $p_a$ at the nozzle end; independent of truncation). Reynolds number $Re_s$ along the wall path; Donaldson's critical-coefficient slopes $\propto Re_s^{-0.2}$ (turbulent), $Re_s^{-0.5}$ (laminar); the transition threshold in the data follows $\propto Re_s^{-0.1}$ instead (Fig. 5.8) and $Re_s\approx10^6$ at $Ma_{sep}\approx2.4$ (Fig 5.4: fourth-degree polynomial of $Re_s$ vs $Ma_{sep}$, coefficients not printed). Relaminarised cold-gas TIC data follow
+
 $$\frac{p_{sep}}{p_a}=\frac{2}{Ma_{sep}^{1.8}}\quad(5.4)$$
+
 valid for the relaminarised branch (below about 2.4), not shown valid for hot gas (p. 115). Transition shifts the separation point downstream abruptly with hysteresis (Fig 5.9).
 **Combining with the isentropic relation** (Gl. 4.1: $p_c/p_w=[1+\frac{\gamma-1}2Ma^2]^{\gamma/(\gamma-1)}$) Stark gives the minimum exit pressure without separation and maximum exit Mach (Fig. 5.2, printed curves for gamma 1.2/1.25/1.3/1.4, $p_c/p_a$ 20-300). I recomputed this: `data/extracted/nozzle/stark2010_fig5.2_computed_crosscheck.csv`; agreement with the plot at gamma 1.4, $p_c/p_a$=300 ($Ma$=6.15, $p_{sep}/p_a$=0.16) and gamma 1.2 ($Ma$=4.87, 0.205). For gamma 1.2 and $p_c/p_a$=80: Stark 1/Ma gives $Ma$=4.02, $p_{sep}/p_a$=0.249; Schmucker at the same Ma gives 0.300; the two differ by about 20 percent (the same exit pressure margin would be about 0.25 vs 0.30 bar at 1 atm).
 Note: the printed legend orders of Fig 5.2 (left/right) conflict with the caption text ("minimal exit pressure (left), maximum Mach (right)" vs the text paragraph that cites the right panel as p and the left as Ma); the curves themselves are unambiguous (left axis 0.15-0.35 is $p_{sep}/p_a$, right axis 3-6 is Ma).

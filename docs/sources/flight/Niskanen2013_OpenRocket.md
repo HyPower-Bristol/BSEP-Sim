@@ -17,7 +17,9 @@ Fin geometry for arbitrary planforms: $\bar c=\frac1{A_{fin}}\int_0^sc^2dy$, $y_
 Fin CP vs Mach (an addition to Barrowman, ref [18, p. 33] = unidentified, listed MISSING): constant 25 percent of MAC up to about Mach 0.5; for $M>2$: $\frac{X_f}{\bar c}=\frac{\mathcal{A}\beta-0.67}{2\mathcal{A}\beta-1}$ (3.35) with $\beta=\sqrt{M^2-1}$, $\mathcal A=2s^2/A_{fin}$; between $M$ 0.5 and 2 a fifth-order polynomial $p(M)$ with $p(0.5)=0.25$, $p'(0.5)=0$, $p(2)=f(2)$, $p'(2)=f'(2)$, $p''(2)=p'''(2)=0$ (3.36). Coefficients are not given in the text. Validity: "empirical", range not stated beyond the above; compared with Arcas Robin tunnel data in Sec. 6.4.
 
 Single-fin $C_{N_\alpha}$ subsonic (image checked): $(C_{N_\alpha})_1=\frac{C_{N_{\alpha0}}F_D\frac{A_{fin}}{A_{ref}}\cos\Gamma_c}{2+F_D\sqrt{1+4/F_D^2}}$ (3.37), $C_{N_{\alpha0}}=2\pi/\beta$ (3.38), $F_D=\mathcal A/(\frac1{2\pi}C_{N_{\alpha0}}\cos\Gamma_c)$ (3.39),
+
 $$(C_{N_\alpha})_1=\frac{2\pi\,s^2/A_{ref}}{1+\sqrt{1+\left(\dfrac{\beta s^2}{A_{fin}\cos\Gamma_c}\right)^2}}\quad(3.40,\ \beta=\sqrt{1-M^2}).$$
+
 Algebraic check by me: with $\mathcal A=2s^2/A_{fin}$, Barrowman's (3-6) reduces to (3.40); the forms are identical. For free-form fins $\Gamma_c$ is the mean of angles between successive chord midpoints (p. 29).
 
 Supersonic fin strips: $C_{P_i}=K_1\eta_i+K_2\eta_i^2+K_3\eta_i^3$ (3.41), with $K_1,K_2$ as Barrowman and $K_3=\frac{(\gamma+1)M^8+(2\gamma^2-7\gamma-5)M^6+10(\gamma+1)M^4+8}{6\beta^7}$ in the text layer (3.44). **Conflict:** the thesis (3-7 image) has an extra $-12M^2$ in the numerator; I did not view the image of Niskanen's p. 40, so whether this is an extraction loss or a real difference is unresolved. Flat-plate fin: $(C_{N_\alpha})_1=\frac{A_{fin}}{A_{ref}}(K_1+K_2\alpha+K_3\alpha^2)$ (3.49); tip Mach-cone third-order term dropped by Niskanen.

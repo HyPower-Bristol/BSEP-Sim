@@ -576,7 +576,7 @@ def film_performance_penalty(pc, of_core, film_fraction, eps, *, of_film=0.0, ba
     film_fraction: fraction of total fuel flow ('fuel') or of total mass flow ('total') in the film stream.
     pc [Pa]; eps = overall Ae/At. cea: object with get_IvacCstrTc, get_eps_at_PcOvPe (RocketCEA API, Pc psia);
     default liquid-IPA/LOx cards from bsep_sim.thermochem.cea (dfh_source names the IPA dfH primary,
-    open-conflicts T-1). Ambient correction ignores separation (pe/p_amb is returned via .pe).
+    docs/sources/conflicts.md T-1). Ambient correction ignores separation (pe/p_amb is returned via .pe).
     """
     if not 0.0 <= film_fraction < 1.0:
         raise ValueError("film_fraction must be in [0, 1)")

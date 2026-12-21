@@ -10,12 +10,14 @@ The solver is NASA CEA2: Gordon and McBride, NASA RP-1311 Parts I and II (1994, 
 - **Expansion:** isentropic, either shifting equilibrium (`frozen=False`) or frozen at the chamber composition.
 - **Physics:** ideal-gas mixture with no kinetics. Real-gas effects at 50-80 bar are not captured (RP-1311 Part I).
 
-**Reactant cards are built here.** RocketCEA's built-in "Isopropanol" card uses the gas-phase $\Delta_f H$ (−272.5 kJ/mol) for a liquid (open-conflicts T-3), so it is not used. Card species names are chosen so that they do not appear in `thermo.inp`. CEA therefore takes the formula and the assigned enthalpy from the card.
+**Reactant cards are built here.** RocketCEA's built-in "Isopropanol" card uses the gas-phase $\Delta_f H$ (−272.5 kJ/mol) for a liquid ([conflict T-3](../sources/conflicts.md)), so it is not used. Card species names are chosen so that they do not appear in `thermo.inp`. CEA therefore takes the formula and the assigned enthalpy from the card.
 
 **Liquid IPA:**
+
 $$h = \Delta_f H^\circ_{liq}(298.15\,\text{K}) + [h(T,p) - h(298.15\,\text{K}, 0.101325\,\text{MPa})]_{EOS}$$
+
 - The sensible term comes from the Scalabrin-Stringari EOS ([IPA properties](props-ipa.md)).
-- Three calorimetric $\Delta_f H^\circ_{liq}$ primaries disagree beyond their stated uncertainties (open-conflicts T-1):
+- Three calorimetric $\Delta_f H^\circ_{liq}$ primaries disagree beyond their stated uncertainties ([conflict T-1](../sources/conflicts.md)):
 
 | Primary | $\Delta_f H^\circ_{liq}$ (kJ/mol) |
 |---|---|
@@ -26,9 +28,11 @@ $$h = \Delta_f H^\circ_{liq}(298.15\,\text{K}) + [h(T,p) - h(298.15\,\text{K}, 0
 None is chosen. The caller names one, and `performance_spread()` runs all three.
 
 **LOx:**
+
 $$h = -12979\ \text{J/mol} + [h(T,p) - h_{sat,liq}(90.17\,\text{K})]_{EOS}$$
+
 - The anchor is CEA's O2(L) value (`thermo.inp`, McBride 1996). The sensible term comes from Schmidt-Wagner ([oxygen properties](props-oxygen.md)).
-- The two sources differ slightly. Schmidt-Wagner gives $h_{sat,liq}(90.17\,\text{K}) - h^{ig}(298.15\,\text{K}) = -12948.6$ J/mol, 30 J/mol above CEA's value. This is open-conflicts T-5 and amounts to about 1 J/g of oxygen.
+- The two sources differ slightly. Schmidt-Wagner gives $h_{sat,liq}(90.17\,\text{K}) - h^{ig}(298.15\,\text{K}) = -12948.6$ J/mol, 30 J/mol above CEA's value. This is [conflict T-5](../sources/conflicts.md) and amounts to about 1 J/g of oxygen.
 - Only the EOS difference is used, so the CEA anchor stays consistent with the product data.
 
 **Validation propellants (other teams' engines only).** `fuel="ETHANOL"` and `ox="N2O"` exist so that LOx/ethanol and N2O/IPA/ethanol engines can be run through the same chain for blind comparison. E5 results do not use them.

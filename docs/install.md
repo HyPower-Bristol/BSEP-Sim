@@ -16,7 +16,13 @@ You need Python 3.12 and [uv](https://docs.astral.sh/uv/) (or plain `python -m v
 3. Install BSEP-Sim and the app window into it, from the repository folder:
 
     ```bash
-    uv pip install --python ~/.venvs/bsep-sim/bin/python -e . pywebview
+    uv pip install --python ~/.venvs/bsep-sim/bin/python -e ".[ui,desktop,docs]"
+    ```
+
+4. Build the wiki the app opens from its Wiki button:
+
+    ```bash
+    ~/.venvs/bsep-sim/bin/mkdocs build
     ```
 
     The install is editable (`-e`): the data files and the wiki stay in the repository, and updates are a `git pull`.

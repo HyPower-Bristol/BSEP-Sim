@@ -130,6 +130,7 @@ nav:
       - Flight and vehicle: models/flight.md
   - Source notes:
       - Overview: sources/index.md
+      - Conflicts between sources: sources/conflicts.md
       - Coolant side: sources/coolant/index.md
       - Flight and vehicle: sources/flight/index.md
       - Hot-gas heat transfer: sources/hotgas/index.md

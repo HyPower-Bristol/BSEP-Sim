@@ -22,7 +22,7 @@ Stated range: Re* above about 200, confirmed for rc/rt 0.71-2.18 and gamma 5/3, 
 allow_extrapolation=True, flagged in the result). Adding the inviscid and viscous deficits is an assumption of this
 module, tested in tools/validate_nozzle_discharge.py, not a result of either source.
 
-Status of the result (MASTER_PLAN Phase 6 note): measured high-Re Cd exists at R = 0.625 and R = 2 (declared set) and,
+Status of the result: measured high-Re Cd exists at R = 0.625 and R = 2 (declared set) and,
 supplementary, R = 2.29 (Szaniszlo 1975). R >= 2 is inside the measured band; R between 0.6 and 2 other than the
 0.625 anchor is UNVALIDATED at high Reynolds number and carries the spread of the printed forms.
 """

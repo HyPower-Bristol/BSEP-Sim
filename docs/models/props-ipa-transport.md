@@ -58,7 +58,7 @@ The 2-propanol inputs below were fixed before any comparison with transport data
 | ideal-gas C_v | Scalabrin & Stringari 2009 Eq. 53, Table 15 | matches the EOS dilute limit to 1e-6 |
 | ρ | Scalabrin & Stringari 2009 EOS | [IPA EOS](props-ipa.md) |
 
-The same method is printed differently in Poling et al. (5th ed.), and the `chemicals` package follows that version. The λ_p prefactor and B₇ are rescaled in a way that cancels in the nonpolar terms. The κ column differs for B₆ (+65.529 against the paper's −65.5292) and in the μ_r term of B₇. The primary paper is used here. Water discriminates the B₆ sign: thermal-conductivity AAD is 5.8 % with the paper's sign and 13.4 % with Poling's, against 8.33 % in Table V, which supports the paper. The B₇ difference is not isolated (open-conflicts T-9).
+The same method is printed differently in Poling et al. (5th ed.), and the `chemicals` package follows that version. The λ_p prefactor and B₇ are rescaled in a way that cancels in the nonpolar terms. The κ column differs for B₆ (+65.529 against the paper's −65.5292) and in the μ_r term of B₇. The primary paper is used here. Water discriminates the B₆ sign: thermal-conductivity AAD is 5.8 % with the paper's sign and 13.4 % with Poling's, against 8.33 % in Table V, which supports the paper. The B₇ difference is not isolated ([conflict T-9](../sources/conflicts.md)).
 
 ## Verification: implementation against the paper's own statistics
 

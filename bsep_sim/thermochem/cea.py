@@ -6,11 +6,11 @@ CEA: Gordon and McBride, NASA RP-1311 (1994, 1996): Gibbs minimisation, ideal-ga
 chamber, shifting (frozen=False) or frozen-at-chamber expansion. Product thermo data: CEA thermo.inp.
 
 Reactant cards are built here, never taken from RocketCEA's built-in list (its "Isopropanol" card uses
-the gas-phase enthalpy of formation for a liquid: open-conflicts T-3).
+the gas-phase enthalpy of formation for a liquid: docs/sources/conflicts.md T-3).
 
 IPA (liquid): assigned enthalpy = dfH(liquid, 298.15 K) + [h(T, p) - h(298.15 K, 0.101325 MPa)], with the
 sensible term from the Scalabrin-Stringari EOS (bsep_sim.props.ipa). Three calorimetric dfH primaries
-disagree beyond their stated uncertainties (open-conflicts T-1); none is selected, the caller names one,
+disagree beyond their stated uncertainties (docs/sources/conflicts.md T-1); none is selected, the caller names one,
 and performance_spread() runs all three.
 
 LOx: assigned enthalpy = CEA O2(L) value at 90.17 K (-12979 J/mol, thermo.inp, McBride 1996) +
@@ -35,7 +35,7 @@ PSIA_PER_PA = 1.0 / 6894.757293168
 FT = 0.3048
 G0 = 9.80665
 
-# Liquid IPA standard enthalpy of formation at 298.15 K, J/mol (open-conflicts T-1; primaries in
+# Liquid IPA standard enthalpy of formation at 298.15 K, J/mol (docs/sources/conflicts.md T-1; primaries in
 # data/external/library/). Values as published, kcal converted at 4.184 J/cal.
 IPA_DFH_LIQ = {
     "chao_rossini_1965": -317.02e3,      # -75.77 +- 0.07 kcal/mol (2 sd), Table VI p378
@@ -295,7 +295,7 @@ def performance(pc_pa, of, eps, dfh_source, frozen=False, p_amb_pa=None,
 
 
 def performance_spread(pc_pa, of, eps, **kw):
-    """performance() for each liquid-IPA dfH primary (open-conflicts T-1)."""
+    """performance() for each liquid-IPA dfH primary (docs/sources/conflicts.md T-1)."""
     return {src: performance(pc_pa, of, eps, src, **kw) for src in IPA_DFH_LIQ}
 
 

@@ -48,26 +48,36 @@ The rank says how well a result has been checked, not how accurate it is. A rank
 
 ## Install
 
-Python 3.12. Put the virtual environment **off** the project drive: exFAT cannot hold a venv. Install the package
-editable (`-e`), because the models read their tables from `data/` in this folder.
+Python 3.12 and git. From a terminal:
 
 ```bash
-uv venv ~/.venvs/bsep-sim --python 3.12
+git clone https://github.com/HyPower-Bristol/BSEP-Sim.git
 ```
 
 ```bash
-uv pip install --python ~/.venvs/bsep-sim/bin/python -e ".[ui,dev]"
+cd BSEP-Sim
 ```
-
-Without uv:
 
 ```bash
-python3.12 -m venv ~/.venvs/bsep-sim && ~/.venvs/bsep-sim/bin/pip install -e ".[ui,dev]"
+python3.12 -m venv .venv
 ```
 
-On Windows, put the venv under `%USERPROFILE%\.venvs\bsep-sim` and use `Scripts\python.exe` in place of
-`bin/python`. Run every command from the repository root. If the `bsep` script is not on your path, use
-`python -m bsep_sim.cli` instead: it takes the same arguments.
+```bash
+.venv/bin/pip install -e ".[ui,desktop,docs,dev]"
+```
+
+```bash
+.venv/bin/mkdocs build
+```
+
+The last line builds the wiki that the app opens from its Wiki button (about 5 s). The install is editable (`-e`)
+because the models read their tables from `data/` in the clone; updating is `git pull`.
+
+On Windows use `py -3.12 -m venv .venv` and `.venv\Scripts\pip` / `.venv\Scripts\mkdocs`. With
+[uv](https://docs.astral.sh/uv/), `uv venv --python 3.12` and `uv pip install -e ".[ui,desktop,docs,dev]"` do the same.
+On an exFAT drive, put the environment in your home folder instead of `.venv` (exFAT cannot hold one).
+Run every command from the repository root; if `bsep` is not on your path, `python -m bsep_sim.cli` takes the same
+arguments.
 
 ## Quick start
 
@@ -93,13 +103,14 @@ To check E5 itself:
 bsep report configs/e5_60bar_2kN.yaml
 ```
 
-The browser UI does the same from forms and adds sweeps and flight:
+The app does the same interactively, stage by stage, with every number linked to its wiki page:
 
 ```bash
-bsep ui
+bsep app
 ```
 
-Then open <http://localhost:8080>. The Report tab builds the report for whatever the Engine tab holds.
+That opens a desktop window. `bsep serve` runs only the local server; then open <http://127.0.0.1:8765/cae/> in a
+browser. Both work offline. More in [docs/install.md](docs/install.md) and [docs/ui.md](docs/ui.md).
 
 ## Commands
 
@@ -114,7 +125,8 @@ Then open <http://localhost:8080>. The Report tab builds the report for whatever
 | `bsep injector CONFIG [--elements 3 4 6]` | Swirl injector sizing at the design point, the re-size to the friction model, and the held Cd residuals. |
 | `bsep verify [--csv P] [--md P]` | Verification registry: every cross-check and its status. |
 | `bsep schema` | The config JSON schema: every key, unit, default and description. |
-| `bsep ui [--port N]` | The browser UI. |
+| `bsep app` | The app in a desktop window. |
+| `bsep serve [--port N]` | The app's local server only; open `http://127.0.0.1:8765/cae/`. |
 
 A config error, such as a misspelt key, a missing required key or a bad value, prints one line per problem and exits
 with code 2. A model that cannot solve, such as a jacket that cannot pass the flow, prints its own message and exits

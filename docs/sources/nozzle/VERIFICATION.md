@@ -143,4 +143,4 @@ Eq 1 re-read at 500 dpi: PASS (exponent 3/4, coefficient 2.727 at gamma 1.4 repr
 - Stark Schmucker comparison is at equal Ma, not self-consistent (0.300 vs 0.306), conclusion unchanged.
 
 ### Conflict status
-N-1: no change in status; KQ p4-3 supports Hall third-order error (note appended to open-conflicts N-1). Stark 1/Ma vs Schmucker 20 percent gap confirmed arithmetically. Conflict 8 (Schilling form) and Kalt-Badal 2/3 (p_c/p_a)^-1/5 reconfirmed as printed in Stark Tab 5.1.
+N-1: no change in status; KQ p4-3 supports Hall third-order error (note appended to [conflict N-1](../conflicts.md)). Stark 1/Ma vs Schmucker 20 percent gap confirmed arithmetically. Conflict 8 (Schilling form) and Kalt-Badal 2/3 (p_c/p_a)^-1/5 reconfirmed as printed in Stark Tab 5.1.

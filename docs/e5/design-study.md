@@ -9,7 +9,7 @@ Status as of 2026-12-12 and 2026-12-13 (history; see the box above for what has 
 
 | Item | Value | Source |
 |---|---|---|
-| Propellants, liner | LOx/IPA, LPBF IN718, regenerative cooling | user, MASTER_PLAN §1 |
+| Propellants, liner | LOx/IPA, LPBF IN718, regenerative cooling | team requirement |
 | Objective | maximise delivered sea-level Isp on the AEL J1 stand | user |
 | IPA delivery (2024 ICD; now 90 bar(g) maximum, 87.5 bar(g) at E5's flow, 9 kg tank, AEDN-1904 issue 2 of 16 Dec 2026) | 80 bar(g), ≤ 1.3 kg/s, 15 L usable | AEL ICD AEDN-1665 Iss 8 p4 |
 | LOx delivery (2024 ICD; now 90 bar(g) maximum, AEDN-1904 issue 2) | 95 bar(g), ≤ 7.0 kg/s, 190 L | same, p4 |

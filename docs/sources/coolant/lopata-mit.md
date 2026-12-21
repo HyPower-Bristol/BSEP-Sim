@@ -21,15 +21,23 @@ Wall: type 304 stainless (drawn tube, higher hot strength than annealed handbook
 ## Correlations
 All images checked (PDF 22, 23, 71).
 Design correlation (Krasnoshchekov-Protopopov via Kakac, Eq 1.4.4):
+
 $$\frac{Nu_b}{Nu_{cp}}=\left(\frac{\rho_w}{\rho_b}\right)^{0.3}\left(\frac{\bar c_p}{c_{p,b}}\right)^{n},\quad Nu_{cp}=\frac{(f/2)Re_bPr_b}{12.7(f/2)^{1/2}(Pr_b^{2/3}-1)+1.07},\quad f=\frac{1}{(3.64\log Re_b-3.28)^2},\quad \bar c_p=\frac{i_w-i_b}{T_w-T_b}$$
+
 n is "a function of Tw, Tb and the pseudo-critical temperature" (expression not given in the thesis). Validity: not stated.
 Entry-region correlation (Valyuzhinich et al., Eq 1.4.5; stated satisfactory for non-isothermal entrance, Pr_reduced >= 1.05):
+
 $$\frac{Nu}{Nu_{cp}}=\varepsilon_l\frac{(T_w/T_b)^{-n}}{0.6+0.4\frac{\bar c_p(T_w-T_b)}{i_w-i_b}+0.4\exp(1-T_w/T_{pc})\,\beta(T_w-T_b)\,Pr^{-0.6}(T_w/T_b)^{-n}}$$
+
 with n = 0.5 [1 - 0.8 (d/x)^0.8] / exp(0.04 x/d) and eps_l = 0.86 + 0.54 (d/x)^0.4. beta (thermal expansion coefficient, presumably) is not defined in the pages read; Pr here is not stated as bulk or film.
 Author's modified entrance correlation (Eq 4.1-4.5 = 1.4.6-1.4.9): same form as Eq 1.4.5 with Nu_cp replaced by Nu_f:
+
 $$Nu_f=0.023\,Re_f^{0.95}Pr_f^{0.1},\quad n=5.68\times10^{-2}\,(x/d)$$
+
 $$\varepsilon_l=-1.1\times10^{-3}(x/d)^2+0.1738\,(x/d)-0.3896\quad(Re_{b,i}>2300,\ Re_f>10000,\ x/d<30)$$
+
 $$\varepsilon_l=0.1607\,(x/d)-1.4714\quad(Re_{b,i}<2300,\ 16<x/d<30)$$
+
 Film properties at (Tw+Tb)/2. Note the exponent on Pr_f is 0.1 (not the usual 0.4); the OCR text layer garbled it. Stated agreement: within +-20% for almost all 300 atm data (Fig 4-10); including 100 atm data within +30% and -50% (Fig 4-11) (PDF 71). Stated limits: only for x/d > 16 when inlet Re < 2300 (so no upstream-station values for runs below 255 mg/s), accuracy not verifiable above x/d = 30, best at 300 atm. The abstract/summary phrase it as "inlet Re > 2300, film Re > 10000, x/d <= 30" only (PDF 3, 75), which is narrower than the Fig 4-10 comparison that also uses Eq 4.5; internal inconsistency flagged, not resolved. The established correlations (Eq 1.4.4, 1.4.5) are stated to agree with data only at low heat flux (PDF 70). Fit constants were derived by the author on the same data (no held-out set).
 
 ## Measurement uncertainty as stated

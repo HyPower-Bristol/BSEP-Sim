@@ -1,6 +1,6 @@
 # Sensitivity, presets, datasheet
 
-Status 2026-12-17: built and tested (`tests/test_sensitivity.py`, `tests/test_presets.py`, `tests/test_datasheet.py`). Closes suite-capabilities rows L17, E20, W36 (sensitivity and tornado), M03, M06 (presets), V02 (report PDF), V03 (datasheet). Nothing here adds physics: each part calls the product function that owns the number.
+Status 2026-12-17: built and tested (`tests/test_sensitivity.py`, `tests/test_presets.py`, `tests/test_datasheet.py`). Closes feature-status rows L17, E20, W36 (sensitivity and tornado), M03, M06 (presets), V02 (report PDF), V03 (datasheet). Nothing here adds physics: each part calls the product function that owns the number.
 
 <a id="sensitivity"></a>
 

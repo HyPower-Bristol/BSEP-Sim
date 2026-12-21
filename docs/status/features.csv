@@ -212,7 +212,7 @@ X07,Cross-cutting,Undo and redo of edits,3,Works-unchecked,,
 X08,Cross-cutting,"Share: self-contained report HTML, zip of project, read-only link",2,Partial,,No read-only link
 X09,Cross-cutting,"Import: AEL HDF5 (works), CSV (missing), DXF/CSV contour (missing), STL/STEP (missing), xlsx (missing), OpenFOAM results (works), RPA/RPL project (...",2,Partial,,No STL/STEP
 X10,Cross-cutting,"Export: CSV, DXF, YAML, JSON, report; PicoGK JSON and xlsx (tools only); Abaqus decks (tools only); STEP (missing); RPA/RPL-readable inputs (missing)",3,Works-unchecked,,
-X11,Cross-cutting,"API and CLI parity: every capability reachable from Python, CLI and UI",2,Partial,,See the parity list in suite-capabilities.md section 5
+X11,Cross-cutting,"API and CLI parity: every capability reachable from Python, CLI and UI",2,Partial,,Parity not yet checked for every capability
 X12,Cross-cutting,Docs: CLI list in README and `engine-api.md` complete,2,Partial,,"README and engine-api.md not re-checked against fire, envelope, plan, compare-fire, extension, optim"
 X13,Cross-cutting,"Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement",3,Works-unchecked,,
 X14,Cross-cutting,"Warnings and trust labels: status per number, severity, source",2,Partial,,No status on every number

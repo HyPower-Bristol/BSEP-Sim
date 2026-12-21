@@ -464,7 +464,7 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
         qq = _stats(x, dt)
         if qq.n_eff < N_EFF_FLAG:
             out["flags"].append(f"{k}: n_eff {qq.n_eff:.1f} < {N_EFF_FLAG}")
-        qq.unknown.append("instrument (J1/J2 configuration redacted; contacts-permissions s1b)")
+        qq.unknown.append("instrument (J1/J2 configuration redacted by the stand operator)")
         if k in ("pc_abs_pa", "cstar_tap", "cf_tap", "cf_vac_tap"):
             rel = u_amb_pa / float(np.mean(base["pc_abs_pa"]))
             qq.u_other["ambient_rounding"] = abs(qq.mean) * rel

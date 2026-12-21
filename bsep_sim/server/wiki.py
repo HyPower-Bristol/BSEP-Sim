@@ -76,7 +76,7 @@ def message_page(title: str, lines: list[str], code: str | None = None) -> str:
 def not_built_page() -> str:
     return message_page("The wiki has not been built yet",
                         ["The wiki is the mkdocs site built from the docs folder. No built copy was found, so there is nothing to show.",
-                         "Open a terminal in the project folder and run this with the docs environment, then reload this page."],
+                         "Open a terminal in the project folder and run this (install the docs tools first with pip install -e \".[docs]\"), then reload this page."],
                         BUILD_COMMAND)
 
 
