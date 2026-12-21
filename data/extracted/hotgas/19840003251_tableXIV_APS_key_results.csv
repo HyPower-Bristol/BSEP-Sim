@@ -1,0 +1,55 @@
+# source: Michel, NAS 9-15958 Final Report Vol 1 (NTRS 19840003251), PDF p91-94 (printed p83-86), Table XIV "LOX/Hydrocarbon APS Parametric Studies - Key Results" pages 1-4. Analytical design-point results (ALRC SCALER/BOSCALE/HOCOOL), NOT measurements. %FFC = film-coolant flow as % of fuel flow; value in parentheses = % of total engine flow (footnote **: checked by hand: 30% x fuel fraction 1/(1+1.92)=10.3%).
+# method: table (typed from rotated 160 dpi images; checked: yes). Engine weight columns omitted (row alignment ambiguous on p92). Propane/methane/ammonia rows on p1-2 omitted except propane NOM Cg / FLAT Cg lines; all rows kept for pp3-4. (MDAC)/(NASA) = which contractor's ground rules were used. Ni/Zr-Cu/CRES = chamber material.
+# group,propellants,thrust_lbf_or_Fv,Pc_psia,chamber_material,propellant_inlet_state_OX/F,MR,Isp_v_s,FFC_pct_fuel,FFC_pct_total,pump_or_interface_pressure_OX/F_psia,comment
+p1_pressure_fed_OME,LOX/C3H8 (NASA),6K,100,Zr-Cu,,1.92,324.3,30,10.3,143/183,liquid regen
+p1_pressure_fed_OME,LOX/C3H8 (NASA),6K,100,Zr-Cu,,2.75,337.0,0,0,143/157,ambient C3H8 vapor regen
+p1_pressure_fed_OME,LOX/C3H8 (NASA),6K,100,Ni,,2.75,337.0,0,0,143/161,ambient C3H8 vapor regen
+p1_pressure_fed_OME,LOX/C3H8 (NASA),6K,150,Zr-Cu,,1.79,326.7,35,12.5,209/381,liquid regen
+p1_pressure_fed_OME,LOX/CH4 (NASA),6K,100,Zr-Cu,,3.00,343.2,0,0,143/147,vapor regen
+p1_pressure_fed_OME,LOX/CH4 (NASA),6K,100,Ni,,3.00,343.2,0,0,143/150,vapor regen
+p1_pressure_fed_OME,LOX/CH4 (NASA),6K,150,Zr-Cu,,3.40,346.2,0,0,209/231,vapor regen
+p1_pressure_fed_OME,LOX/NH3 (NASA),6K,100,CRES,,1.25,318.8,11,4.9,143/159,liquid regen
+p1_pressure_fed_OME,LOX/C2H5OH (MDAC),6K,100,Zr-Cu,,1.60,319.9,0,0,143/206,liquid regen
+p1_pressure_fed_OME,LOX/C2H5OH (MDAC),6K,150,Zr-Cu,,1.60,326.4,0,0,209/467,liquid regen; 2 pass regen
+p2_pump_fed_OME,LOX/C3H8 (NASA),6K/400,400,Ni,,2.58,354.9,3,0.8,535/980,NOM Cg; supercritical regen
+p2_pump_fed_OME,LOX/C3H8 (NASA),6K/400,400,Ni,,2.66,355.3,0,0,535/980,FLAT Cg
+p2_pump_fed_OME,LOX/C2H5OH (MDAC),6K/400,400,Ni,,1.59,334.4,10,3.8,535/1094,no soot deposition
+p2_pump_fed_OME,LOX/C2H5OH (MDAC),6K/400,400,Zr-Cu,,1.77,339.6,0,0,535/1036,no soot deposition
+p2_pump_fed_OME,LOX/C2H5OH (MDAC),6K/600,600,Ni,,1.33,324.2,25,10.6,770/1084,no soot deposition
+p2_pump_fed_OME,LOX/C2H5OH (MDAC),6K/600,600,Zr-Cu,,1.76,346.1,0,0,770/1066,no soot deposition
+p2_pump_fed_OME,LOX/C2H5OH (MDAC),6K/800,800,Ni,,1.24,318.7,30,13.3,1020/1128,no soot deposition
+p2_pump_fed_OME,LOX/C2H5OH (MDAC),6K/800,800,Zr-Cu,,1.72,346.3,2,0.7,1020/1150,no soot deposition
+p2_pump_fed_OME,LOX/C2H5OH (MDAC),10K/400,400,Zr-Cu,,1.77,335.5,0,0,555/1121,no soot deposition; 2 pass regen
+p2_pump_fed_OME,LOX/C2H5OH (MDAC),10K/800,800,Zr-Cu,,1.75,344.1,0,0,1040/1338,no soot deposition; 2 pass regen
+p3_RCE_550_870lbf,LOX/C3H8 (NASA),870,100,,L/L,2.24,297.9,18.6,5.7,177,
+p3_RCE_550_870lbf,LOX/C3H8 (NASA),870,150,,L/L,2.23,305.4,19,5.9,256,
+p3_RCE_550_870lbf,LOX/C3H8 (NASA),870,150,,G/L,2.23,305.6,18.8,5.8,202/256,
+p3_RCE_550_870lbf,LOX/C3H8 (NASA),870,250,,G/L,2.20,315.5,20,6.3,316/414,
+p3_RCE_550_870lbf,LOX/C3H8 (NASA),870,300,,L/L,2.19,318.8,20.5,6.4,492,
+p3_RCE_550_870lbf,LOX/CH4 (MDAC),870,100,,L/L,2.49,302.8,17.1,4.9,177,
+p3_RCE_550_870lbf,LOX/CH4 (NASA),870,150,,L/L,2.49,313.7,17,4.9,256,
+p3_RCE_550_870lbf,LOX/CH4 (NASA),870,150,,G/G,2.48,313.9,17.2,5.0,204,
+p3_RCE_550_870lbf,LOX/CH4 (MDAC),870,250,,L/L,2.47,318.8,17.6,5.1,420,
+p3_RCE_550_870lbf,LOX/CH4 (NASA),870,250,,G/G,2.43,322.2,19,5.5,316,
+p3_RCE_550_870lbf,LOX/CH4 (MDAC),870,400,,L/L,2.69,326.7,20.8,5.6,659,
+p3_RCE_550_870lbf,LOX/NH3 (NASA),870,150,,L/L,1.12,292.4,20,9.4,246,
+p3_RCE_550_870lbf,LOX/NH3 (NASA),870,250,,G/L,1.12,301.6,20,9.4,316/398,
+p3_RCE_550_870lbf,LOX/C2H5OH (MDAC),870,150,,L/L,1.30,288.3,18.9,8.2,252,
+p3_RCE_550_870lbf,LOX/C2H5OH (MDAC),550,100,,G/L,1.29,281.5,19.4,8.5,143/173,
+p3_RCE_550_870lbf,LOX/C2H5OH (MDAC),550,250,,G/L,1.40,300.0,22.5,9.4,326/403,
+p3_RCE_550_870lbf,LOX/C2H5OH (MDAC),550,400,,G/L,1.39,308.0,22.7,9.5,508/632,
+p3_RCE_550_870lbf,LOX/C2H5OH (MDAC),870,100,,G/L,1.30,275.8,18.7,8.1,143/173,
+p3_RCE_550_870lbf,LOX/C2H5OH (MDAC),870,250,,G/L,1.40,294.5,22.2,9.2,326/403,
+p3_RCE_550_870lbf,LOX/C2H5OH (MDAC),870,400,,G/L,1.40,303.6,22.3,9.3,508/632,
+p4_RCE_25lbf,LOX/C3H8 (NASA),25,100,,L/L,2.75,223.4,23,,,
+p4_RCE_25lbf,LOX/C3H8 (NASA),25,150,,L/L,2.75,229.0,23,,,
+p4_RCE_25lbf,LOX/C3H8 (NASA),25,150,,G/L,2.75,229.2,23,,,
+p4_RCE_25lbf,LOX/C3H8 (NASA),25,250,,G/L,2.75,236.6,23,,,
+p4_RCE_25lbf,LOX/C3H8 (NASA),25,300,,L/L,2.75,239.1,23,,,
+p4_RCE_25lbf,LOX/CH4 (NASA),25,150,,L/L,3.00,235.3,21,,,
+p4_RCE_25lbf,LOX/CH4 (NASA),25,150,,G/G,3.00,235.4,21,,,
+p4_RCE_25lbf,LOX/CH4 (NASA),25,250,,G/G,3.00,241.6,21,,,
+p4_RCE_25lbf,LOX/NH3 (NASA),25,150,,L/L,1.4,219.3,39,,,
+p4_RCE_25lbf,LOX/NH3 (NASA),25,250,,G/L,1.4,226.2,39,,,
+p4_RCE_25lbf,LOX/C2H5OH (MDAC),25,150,,L/L,1.6,216.2,36,,,
+p4_RCE_25lbf,LOX/C2H5OH (MDAC),25,250,,G/L,1.8,225.8,33,,,

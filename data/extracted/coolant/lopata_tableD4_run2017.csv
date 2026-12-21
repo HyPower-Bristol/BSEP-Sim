@@ -1,0 +1,38 @@
+# source: Lopata, MIT SM thesis 1998 (Characterization of heat transfer rates in supercritical ethanol for micro-rocket engine regenerative cooling), data/external/manual/MIT__lopata-supercritical-ethanol/lopata_mit_thesis.pdf, PDF page 89, Table D-4 run #2017. Test section 017, 7/17/98, P~4410 psig, mass flow ~121 mg/s, 100 micron ID
+# units as printed: Voltage V, Current A, Corrected power W, Resistance and calculated resistance in milliohm (page note), all temperatures degC, heat flux W/mm^2 (heat flux = corrected power / inner surface area of ~4 mm heated length, as stated in data reduction); T3, T4, T5 = the three spot-welded thermocouples (upstream x/d~7.5, midstream, downstream per Figs 3-4..3-6).
+# transcription method: table (typed numbers, image-checked at 200 dpi; scanned thesis, clean print). Consistency checks run on every row: R = V/I (mOhm), P = I^2 x calculated resistance (or I^2 x R where no calculated resistance column), Resistance_difference = R - R_calc: all rows pass within print rounding.
+voltage_V,current_A,corrected_power_W,resistance_mohm,resistance_difference_mohm,calculated_resistance_mohm,T3_C,T4_C,T5_C,heat_flux_W_mm2
+0.562,8.96,4.0,62.7,13.4,49.4,102,132,129,3.2
+0.630,9.89,4.9,63.7,13.4,50.3,119,154,151,3.9
+0.708,10.90,6.1,65.0,13.6,51.3,139,180,174,4.9
+0.759,11.52,6.9,65.9,13.9,52.0,152,197,188,5.5
+0.823,12.22,7.9,67.3,14.5,52.8,168,217,205,6.3
+0.879,12.89,8.9,68.2,14.6,53.6,183,237,220,7.1
+0.930,13.50,9.9,68.9,14.6,54.3,198,255,234,7.9
+0.981,14.14,11.1,69.4,13.8,55.6,214,276,279,8.8
+1.025,14.70,12.0,69.7,14.0,55.7,227,293,259,9.6
+1.060,15.16,12.9,69.9,13.6,56.3,240,308,272,10.3
+1.113,15.82,14.3,70.4,13.3,57.0,257,328,281,11.4
+1.152,16.34,15.4,70.5,12.9,57.6,273,343,285,12.2
+1.191,16.85,16.5,70.7,12.6,58.1,288,357,287,13.1
+1.230,17.36,17.6,70.9,12.4,58.5,303,369,288,14.0
+1.267,17.85,18.8,71.0,12.0,59.0,319,380,292,15.0
+1.301,18.32,19.9,71.0,11.8,59.2,333,388,285,15.8
+1.343,18.65,20.7,72.0,12.6,59.4,345,394,282,16.4
+1.375,19.17,22.0,71.7,11.9,59.8,362,403,284,17.5
+1.416,19.51,22.9,72.6,12.5,60.1,375,405,284,18.2
+1.445,20.00,24.2,72.3,11.8,60.4,392,407,288,19.2
+1.470,20.56,25.7,71.5,10.7,60.8,410,406,293,20.4
+1.523,21.48,28.4,70.9,9.4,61.5,441,415,304,22.6
+1.550,21.92,29.8,70.7,8.7,62.0,457,422,310,23.7
+1.575,22.34,31.1,70.5,8.1,62.4,471,429,316,24.8
+1.604,22.73,32.5,70.6,7.7,62.8,486,437,321,25.8
+1.631,23.17,34.0,70.4,7.1,63.2,500,443,328,27.0
+1.658,23.51,35.2,70.5,6.8,63.7,516,452,333,28.0
+1.685,23.88,36.6,70.6,6.5,64.1,529,459,339,29.1
+1.714,24.20,37.8,70.8,6.3,64.5,544,467,344,30.1
+1.768,24.90,40.5,71.0,5.7,65.3,569,481,357,32.2
+1.782,25.42,42.5,70.1,4.3,65.8,584,492,365,33.9
+1.831,26.10,45.4,70.2,3.5,66.6,606,508,378,36.1
+1.860,26.39,46.6,70.5,3.6,66.9,615,512,383,37.1
+1.885,26.68,47.8,70.7,3.5,67.1,619,517,389,38.0

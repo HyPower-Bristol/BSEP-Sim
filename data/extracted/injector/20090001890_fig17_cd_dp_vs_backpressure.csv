@@ -1,0 +1,22 @@
+# source: NTRS 20090001890 (Kenny, Hulka, Moser, Rhys, "Effect of Chamber Backpressure on Swirl Injector Fluid Mechanics", AIAA 2008 JPC slides), PDF page 17 (slide 17), figure "Injector Pressure Drop and Discharge Coefficient at 0.09 kg/s"
+# simulants: water (liquid, 0.09 kg/s fixed) / GN2 backpressure; single swirl element, Dn=2.08 mm (see 20090001890_table_design_methods.csv)
+# Cd definition on slide: Cd = mdot_l / ( sqrt(2 rho_l dP) * pi/4 * Dn^2 )
+# units: Pc MPa; dP MPa; Cd dimensionless
+# transcription method: figure-digitised (markers read off axes on 130 dpi image); estimated reading resolution dP +/-0.004 MPa, Cd +/-0.0004, Pc +/-0.03 MPa
+# checked against image: yes
+Pc_MPa,injector_dP_MPa,Cd
+0.10,2.443,0.3798
+0.34,2.411,0.3810
+0.69,2.428,0.3813
+1.03,2.397,0.3820
+1.37,2.405,0.3831
+1.72,2.379,0.3862
+2.07,2.389,0.3845
+2.40,2.365,0.3859
+2.75,2.348,0.3873
+3.10,2.328,0.3888
+3.45,2.305,0.3894
+3.79,2.297,0.3897
+4.14,2.288,0.3911
+4.48,2.269,0.3926
+4.82,2.263,0.3941

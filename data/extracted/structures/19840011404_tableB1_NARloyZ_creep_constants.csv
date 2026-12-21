@@ -1,0 +1,11 @@
+# source: NASA CR-168261 (NTRS 19840011404), Badlani, Porowski, O'Donnell, Peterson 1983, Table B-1 "Creep constants for NARloy Z" (PDF p64, printed p56)
+# model: Norton law  eps_dot = B * sigma^r, sigma in ksi (stated in Appendix B text), eps_dot per hour (time unit inferred from tau/hours use in examples; NOT printed in the table)
+# transcription: table (typed numbers), checked against page image: yes
+# note: the text also uses B=5.5225e-7, r=6.65 at 1325 F (Fig 3a, Fig 9 captions, Example I), which is NOT in this table (estimated 'from Table B-1' per the text; interpolation method not stated).
+temp_F,temp_C,r,B
+700,371.1,19.2,2.9e-31
+800,426.7,16.1,9.6e-25
+900,482.2,13.9,1.0e-19
+1000,537.8,12.5,6.2e-16
+1200,648.9,8.7,4.5e-9
+1500,815.6,4.6,1.1e-6

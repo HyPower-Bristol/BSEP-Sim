@@ -1,0 +1,7 @@
+# source: Hall 1962, PDF p16 (printed p502), Table 2: 1 - W/W* (two-dimensional, gamma = 1.4) from Eq. (67) one/two/three terms vs Oswatitsch and Rothstein (ref 10); R = throat radius of curvature in throat half-heights
+# transcription method: table (typed); checked against image: yes
+# extractor check (not printed): Eq. (67) evaluated at gamma 1.4 reproduces the three Hall columns to the printed digits (e.g. R=10/3: 0.0024, 0.0016, 0.0019)
+R,one_term,two_terms,three_terms,oswatitsch,oswatitsch_first_approx
+3.3333,0.0024,0.0016,0.0019,0.00083,0.0024
+5,0.00107,0.00083,0.00089,0.00053,0.00106
+10,0.000267,0.000237,0.000241,0.00018,0.00027

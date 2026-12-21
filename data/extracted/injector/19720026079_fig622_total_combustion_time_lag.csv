@@ -1,0 +1,15 @@
+# NASA SP-194 (19720026079) Section 6.2.2, book p.267-268 (PDF p.290-291). Read from the printed figures (400 dpi crop, axis ticks calibrated on the printed log scales).
+# Reading resolution only (about +-0.01 ms in tau, +-5 psia in Pc); the book states no measurement error. tau_total = single overall combustion time lag.
+# Matthews text (p.267): unlike-impinging doublet, orifice about 0.040 in, LOX/ethanol, tau_T 0.1-0.3 ms between 300 and 600 psia.
+figure,series,propellants,pc_psia,v_ratio_vif_over_viox,tau_total_ms,note
+6.2.2a,Matthews,LOX/C2H5OH,301,,0.248,subcritical; filled triangle
+6.2.2a,Matthews,LOX/C2H5OH,424,,0.171,subcritical; filled triangle
+6.2.2a,Matthews,LOX/C2H5OH,595,,0.113,subcritical; filled triangle
+6.2.2b,coaxial-tube injectors,not read (footnote 7 of the chapter reference list),1000-2500,,0.86,supercritical; circle; x position (velocity ratio) not digitised
+6.2.2b,coaxial-tube injectors,not read (footnote 7 of the chapter reference list),1000-2500,,1.10,supercritical; circle
+6.2.2b,coaxial-tube injectors,not read (footnote 7 of the chapter reference list),1000-2500,,1.10,supercritical; circle
+6.2.2b,coaxial-tube injectors,not read (footnote 7 of the chapter reference list),1000-2500,,1.11,supercritical; circle
+6.2.2b,coaxial-tube injectors,not read (footnote 7 of the chapter reference list),1000-2500,,1.02,supercritical; circle
+6.2.2b,coaxial-tube injectors,not read (footnote 7 of the chapter reference list),1000-2500,,1.86,supercritical; circle
+6.2.2b,coaxial-tube injectors,not read (footnote 7 of the chapter reference list),1000-2500,,2.04,supercritical; circle
+6.2.2b,coaxial-tube injectors,not read (footnote 7 of the chapter reference list),1000-2500,,2.50,supercritical; circle

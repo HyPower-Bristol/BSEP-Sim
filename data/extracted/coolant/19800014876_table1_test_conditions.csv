@@ -1,0 +1,9 @@
+# source: NTRS 19800014876 (Price, NASA TM-81503 / AIAA-80-1285), PDF page 7 (printed p.5), Table I
+# units: SI as printed (MN/m2, kg/s); psia and lb/s in parentheses on source. Transcription method: table (typed from page image at 110 dpi)
+# caveat: scan digits ambiguous; S/N 2 second row coolant flow printed 7.257 kg/s with (15) lb/s - 7.257 kg/s = 16 lb/s so lb/s digit UNREADABLE/inconsistent; kg/s value used
+chamber_SN,Pc_MNm2,Pc_psia,mixture_ratio,coolant_flow_kgs,coolant_flow_lbs_printed,coolant_inlet_MNm2,coolant_inlet_psia,coolant_outlet_MNm2,coolant_outlet_psia
+1,4.14,600,6,6.804,15,14.13,2050,10.34,1500
+2,8.274,1200,4,9.072,20,22.00,3200,13.51,1960
+2,4.14,600,6,7.257,15?,14.13,2050,10.34,1500
+3,8.274,1200,4,9.072,20,22.41,3250,13.17,1910
+4,4.14,600,4-6,7.257,15?,14.13,2050,10.34,1500

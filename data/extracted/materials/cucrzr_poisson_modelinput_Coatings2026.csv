@@ -1,0 +1,7 @@
+# source: Coatings 16:705 (2026), Table 5, Poisson's ratio parameter 0.34, citing its ref [52]
+# condition: not stated (value used in a precipitation-strengthening model for L-PBF CuCrZr); NOT measured here
+# units: dimensionless; T_K = 298.15 assumed
+# how read: table (pdftotext text layer)
+# this row exists only so that a CuCrZr structural screen can run with a flagged number instead of stopping; the registry marks it borrowed/secondary
+property,T_K,value,unit,source,page_or_table,notes
+poisson_ratio,298.15,0.34,-,Coatings 16:705 (2026) CuCrZr L-PBF paper (data/external/materials/cucrzr/coatings16_705.pdf),"Table 5 (strengthening-model parameters), row 'v Poisson's ratio', ref [52]","SECONDARY: a model INPUT quoted from the paper's ref [52] (a Cu-Cr-Ag microstructure paper), not a measurement on CuCrZr and not temperature dependent; room temperature assumed (not stated); UNVALIDATED. The ITER CuCrZr handbook paper (Zhang 2019) states Poisson's ratio is missing from the database"

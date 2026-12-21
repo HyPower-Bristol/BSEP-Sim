@@ -1,0 +1,10 @@
+# source: Niskanen, OpenRocket Technical Documentation v13.05 (2013), PDF p.96 (printed p.87), Table 6.1; launch-lug text on same page
+# units: apogee altitude in m; percent = error of simulation vs experiment as printed
+# transcription method: table (typed numbers). checked against image: yes
+# vehicle: 56 cm long, 29 mm dia model rocket, M<0.2, altimeter PerfectFlite Alt15K/WD stated accuracy +/-(0.25% + 0.6 m)
+# note: B4-4 simulated with Estes thrust curve because SF B4-4 curve judged wrong by the source; source considers C6-3 the more reliable case
+case,experimental_m,openrocket_m,openrocket_err_pct,rocksim_m,rocksim_err_pct
+B4-4,64.0,74.4,+16,79.1,+24
+C6-3,151.5,161.4,+7,180.1,+19
+C6-3 + 24x5 mm launch lug at mid-body (experimental only),147.2,,,,
+C6-3 + 24x5 mm launch lug next to fins (experimental only),149.0,,,,

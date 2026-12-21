@@ -1,0 +1,47 @@
+file: ../BSEP-Engines/BSEP-Engine-1/Testing/AEL_Jan_2025_Engine_Data/20250110-004-release.h5
+team: Bristol__BSEP
+stand: J1
+test: 20250110-004
+summary: Bristol engine hot fire at highest throttle
+template: Nitrous-IPA hot test
+propellants: {oxidiser: N2O, fuel: IPA, source: Hot Fire Testing Report Jan 2025.pdf p1 (BSEP-Engines/BSEP-Engine-1/Documentation); M850 N2O flowmeter active in file}
+channels:
+  pc: {tap_type: unknown, id: PT601, recorded_name: PT601 Chamber, units: bar(g), evidence: recorded channel name ('Chamber'); AirborneProcessing.m (BSEP-Engines/BSEP-Engine-1/Testing/AEL_Jan_2025_Engine_Data) line 'Chamber_PT = PT601'}
+  p_fuel_inlet: {id: PT602, recorded_name: PT602 Fuel Inlet, units: bar(g), evidence: 'recorded channel name (''Fuel Inlet''); the same script calls PT602 ''Fuel_Injector_PT'' (BSEP''s own label conflicts with the recorded name), so the tap location is not resolved'}
+  T_wall_chamber_A2: {id: TC601, recorded_name: TC601 TA2, units: degC, evidence: 'dry (outer wall), chamber row: BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf p45-46 Fig 39 and Table 13 (''E1 AEL TA2 dry'', chamber thermocouples) and its text ''At AEL in January 2025 all thermocouples were dry''; the team in the E4 test report: ''E1 at AEL was only dry''. Axial position of the chamber row from the print file: 31.7 mm above the base cut plane. Supersedes the Jan-2025 AirborneProcessing.m wet/dry labels'}
+  T_wall_chamber_C2: {id: TC605, recorded_name: TC605 TC2, units: degC, evidence: 'dry (outer wall), chamber row: BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf p45-46 Fig 39 and Table 13 (''E1 AEL TC2 dry'', chamber thermocouples) and its text ''At AEL in January 2025 all thermocouples were dry''; the team in the E4 test report: ''E1 at AEL was only dry''. Axial position of the chamber row from the print file: 31.7 mm above the base cut plane. Supersedes the Jan-2025 AirborneProcessing.m wet/dry labels'}
+geometry:
+  throat_diameter_mm:
+    value: 48.13
+    basis: as-designed (print file)
+    source: 'BSEP-Engine-1 CAD/24E611-0058 B01-ES.stl (E1 print build file): throat D = 48.127 mm by circle fit to the innermost section loop of the STL, minimised over axial position (script and profile CSV not kept; method recorded in channel_maps/README.md), at 176.8 mm above the base cut plane; agrees with Engine Preliminary Design Report P04.pdf p10 Table, BSEP PDR.docx and Updated BSEP Engine Doc.docx (48.13 mm). Not an as-built measurement'
+    alternatives:
+    - {value: 48.54, source: 'BSEP R2S ''26 - CDR.pdf (BSEP-Engine-4/Documentation) p28 Table 11 ''Engine-1'', used by e1_reference.py; not supported by the E1 print file'}
+  chamber_diameter_mm:
+    value: 119.4
+    basis: as-designed (print file)
+    source: 'BSEP-Engine-1 CAD/24E611-0058 B01-ES.stl (E1 print build file): bore 119.40-119.59 mm between 12 and 72 mm above the base cut plane'
+    alternatives:
+    - {value: 117.89, source: Engine Preliminary Design Report P04.pdf p10}
+    - {value: 118.9, source: E4 CDR p28 Table 11}
+    - {value: 119.6, source: Updated BSEP Engine Doc.docx}
+  expansion_ratio: {value: 3.77, basis: unknown, source: Engine Preliminary Design Report P04.pdf p10 (Ae/At 3.77); E4 CDR p28 Table 11 gives 3.36; 'Updated BSEP Engine Doc.docx' gives 3.36}
+  contraction_ratio:
+    value: 6.15
+    basis: as-designed (print file)
+    source: (119.4/48.13)^2 from the print-file values above
+    alternatives:
+    - {value: 6.0, source: PDR P04 p10; E4 CDR Table 11}
+  tc_ports_print_file:
+    basis: as-designed (print file)
+    source: BSEP-Engine-1 CAD/24E611-0058 B01-ES.stl (E1 print build file)
+    value: {chamber_row: 'two 8.2 mm (1/8 BSPP pilot) bosses at 31.7 mm above the base cut plane, theta 3 and ~180 deg (145.1 mm upstream of the throat)', throat_row: 'two bosses at 176.9 mm, theta 3 and ~180 deg (the throat plane, 176.8 mm)', manifold_row: 'two bosses at ~234 mm, theta -150 and -30 deg (57 mm downstream of the throat)', small_ports: 'three 2 mm ported bosses at 76-86 mm, theta 129-139 deg, function not documented', labels: no thermocouple labels are embossed on the print file}
+unmapped:
+- {id: TC604, recorded_name: TC604 TB5, reason: 'Recorded ''TB5''. Dry (all E1 AEL TCs dry). No fifth row or B-column boss is identified on the E1 print file; possibly one of the three small 2 mm ports at 76-86 mm, undocumented. Location unresolved.'}
+reduction_readiness: {hot_fire: true, pc_mapped: true, throat_diameter_available: true, both_mass_flow_channels_in_file: true, c_star_reducible: true, throat_basis: as-designed (print file)}
+notes: 'BSEP Engine 1 / 1.1 (IN718 straight-channel regen, N2O/IPA, J1, 10 Jan 2025). Own hot-fire summary: ''Hot Fire Testing Report Jan 2025.pdf'' p1 (N2O oxidiser; fuel 98% IPA / 2% PDMS, design 78% IPA/20% water/2% PDMS; mean Pc 17.48 / 19.62 / 23.55 bar for tests 1-3, runs 002-004; run 002 thrust 4.35 kN per the report table; the F=0 in E1_AEL_reference.csv is a NaN-tare artefact). Derived c*/Cf table already in BSEP-Engine-4/Testing/AEL_R2S_2026_Engine_Data/E1_AEL_reference.csv (uses 48.54 mm). All team TCs unmapped: the evidence conflicts between BSEP scripts. Test 3, capability demonstrator (higher throttle).'
+provisional:
+  T_wall_throat_A3: {id: TC602, recorded_name: TC602 TA3, units: degC, inference: 'dry (all E1 AEL TCs dry, evidence as for TA2/TC2). Location throat row (176.9 mm, throat plane) is INFERRED, not documented: it follows the E4 letter-column/number-row convention (E4 test report p5: row 2 chamber, 3 throat, 4 manifold; A and C columns) and is consistent with the E1 print file having exactly two bosses in each of the chamber, throat and manifold rows. Not used for validation until confirmed'}
+  T_wall_manifold_A4: {id: TC603, recorded_name: TC603 TA4, units: degC, inference: 'dry (all E1 AEL TCs dry, evidence as for TA2/TC2). Location manifold row (~234 mm) is INFERRED, not documented: it follows the E4 letter-column/number-row convention (E4 test report p5: row 2 chamber, 3 throat, 4 manifold; A and C columns) and is consistent with the E1 print file having exactly two bosses in each of the chamber, throat and manifold rows. Not used for validation until confirmed'}
+  T_wall_throat_C3: {id: TC606, recorded_name: TC606 TC3, units: degC, inference: 'dry (all E1 AEL TCs dry, evidence as for TA2/TC2). Location throat row (176.9 mm, throat plane) is INFERRED, not documented: it follows the E4 letter-column/number-row convention (E4 test report p5: row 2 chamber, 3 throat, 4 manifold; A and C columns) and is consistent with the E1 print file having exactly two bosses in each of the chamber, throat and manifold rows. Not used for validation until confirmed'}
+  T_wall_manifold_C4: {id: TC607, recorded_name: TC607 TC4, units: degC, inference: 'dry (all E1 AEL TCs dry, evidence as for TA2/TC2). Location manifold row (~234 mm) is INFERRED, not documented: it follows the E4 letter-column/number-row convention (E4 test report p5: row 2 chamber, 3 throat, 4 manifold; A and C columns) and is consistent with the E1 print file having exactly two bosses in each of the chamber, throat and manifold rows. Not used for validation until confirmed'}

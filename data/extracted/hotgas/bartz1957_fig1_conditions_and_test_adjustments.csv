@@ -1,0 +1,22 @@
+# source: Bartz 1957, Jet Propulsion 27(1):49-51, doi:10.2514/8.12572; held at data/external/library/bartz1957/ (PDF p2 = printed p50, Fig. 1 inset)
+# content: gas properties and nozzle used for the Fig. 1 comparison of Eq. 7 with the turbulent boundary-layer method (ref 2), and the per-test mass-flow/property adjustments (%) applied to the RFNA-N2H4 calorimetric data points plotted in Fig. 1
+# units as printed: lb, in., sec, degR, Btu. Printed exponent sign on viscosity not visible in the scan (reads 10^6); 1e-6 is the only physically sensible value (DOUBT, see md)
+# transcription method: table (inset typed from 300 dpi crop); checked against image: yes
+# stated uncertainty: none stated by the paper
+section,key,value,units,note
+conditions,pc_g_over_cstar,1.92,lb/in^2 sec,
+conditions,T0,4500,degR,
+conditions,gamma,1.2,,
+conditions,cp,0.567,Btu/lb degF,
+conditions,Pr,0.83,,
+conditions,mu,3.48e-6,lb/in sec,"printed '3.48 x 10^6'; minus sign not visible in scan; 1e-6 assumed by extractor, flagged"
+conditions,D_star,1.77,in,
+conditions,D_star_over_rc,approx 1,,printed as 'cong. 1'
+test_adjustment,230,11.0,percent,adjustment of measured h_g to common mass flow/gas properties per Eq. 7 dependence; max stated in text as 11 percent
+test_adjustment,234,6.4,percent,
+test_adjustment,238,5.5,percent,
+test_adjustment,239,5.9,percent,
+test_adjustment,242,6.8,percent,
+test_adjustment,244,4.4,percent,
+test_adjustment,245,6.0,percent,
+test_adjustment,246,7.5,percent,

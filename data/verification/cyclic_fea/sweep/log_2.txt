@@ -1,0 +1,4 @@
+scale 0.3: T_peak 1254 K, overall as-built yes, homogenised yes
+scale 0.45: T_peak 1441 K, overall as-built no, homogenised cannot say
+scale 0.7: T_peak 1657 K, overall as-built no, homogenised no
+wrote ./data/verification/cyclic_fea/sweep/sweep_base_2.csv

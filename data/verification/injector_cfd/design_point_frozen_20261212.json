@@ -1,0 +1,12 @@
+{
+ "source": "FROZEN 2026-12-12 copy of data/tca/design_point_60bar.json as it stood when the injector predictions were frozen; T_fuel_inj reconstructed 2026-12-13 (475.3073 K) from the frozen IPA geometry after the live design point file changed to a 541 K basis",
+ "pc": 6000000.0,
+ "of": 1.5,
+ "eps": 9.069250827225751,
+ "mdot_ox": 0.4706621540738346,
+ "mdot_fuel": 0.3137747693825564,
+ "dp_inj_over_pc_ox": 0.2,
+ "dp_inj_over_pc_fuel": 0.2,
+ "T_ox_inj": 90.17,
+ "T_fuel_inj": 475.30732593868436
+}

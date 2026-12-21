@@ -1,0 +1,55 @@
+file: ../BSEP-Engines/BSEP-Engine-4/Testing/AEL_R2S_2026_Engine_Data/20261029-104.h5
+team: Bristol__BSEP
+stand: J1
+test: 20261029-104
+summary: igniter test
+template: Igniter test
+propellants: {oxidiser: none (igniter test), fuel: none (igniter test), source: file summary attr 'igniter test'}
+channels:
+  pc: {tap_type: wall static, axial_position_from_injector_mm: 50.0, tap_basis: 'E4 test report p6: row 2 is the chamber, ~50 mm from the injector face in the cylindrical section; drawing 26P0161-14-0005-VT sheet 2 row 2 at 50.00 mm', id: PTXD2, recorded_name: PTXD2 Chamber, units: bar(g), evidence: 'recorded channel name (''Chamber''); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) section 7 Table 7 (D2 = chamber pressure); BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4. Absolute pressure = recorded bar(g) + ambient: AirborneProcessing_E4.m (BSEP-Engines/BSEP-Engine-4/Testing/AEL_R2S_2026_Engine_Data) line 91 adds a constant 1.01325 bar, a BSEP choice, not an AEL ambient'}
+  p_manifold_fu: {id: PTXA1, recorded_name: PTXA1 Fuel Manifold, units: bar(g), evidence: recorded channel name ('Fuel Manifold'); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7 (A1 injector fuel manifold pressure); BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4}
+  p_coolant_out: {id: PTXA1, recorded_name: PTXA1 Fuel Manifold, units: bar(g), evidence: 'BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) section 10 (p52): ''the fuel manifold (A1) is after the regen circuit''; stand PT732 (IPA Delivery) is the coolant-inlet side'}
+  p_manifold_ox: {id: PTXC1, recorded_name: PTXC1 Ox Manifold, units: bar(g), evidence: recorded channel name ('Ox Manifold'); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7 (C1 injector ox manifold pressure); BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4}
+  T_manifold_fu: {id: TCXB1, recorded_name: TCXB1 Fuel Manifold, units: degC, evidence: 'recorded channel name (''Fuel Manifold''); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7 (B1 injector fuel manifold temperature); BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4 (fires 2-4: open circuit/noise)'}
+  T_coolant_out: {id: TCXB1, recorded_name: TCXB1 Fuel Manifold, units: degC, evidence: BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 / section 10 (fuel manifold is after the regen circuit); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7}
+  T_inj_plate: {id: TCXE1, recorded_name: TCXE1 Injector, units: degC, evidence: 'BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7 (injector plate temperature, listed as E2 there) and BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4 (TCXE1 ''Injector plate temperature''; no data on fires 2-4); AirborneProcessing_E4.m (BSEP-Engines/BSEP-Engine-4/Testing/AEL_R2S_2026_Engine_Data) line 96. Recorded name only says ''Injector'''}
+  T_coolant_chamber_A2: {id: TCXA2, recorded_name: TCXA2, units: degC, evidence: 'BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4 (A2 = chamber wet/coolant, ~50 mm from injector face); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7 (A2 & C2 chamber wet). Recorded name ''TCXA2'' carries no description'}
+  T_wall_chamber_B2: {id: TCXB2, recorded_name: TCXB2, units: degC, evidence: BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4 (B2 = chamber dry/outer wall); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7}
+  T_coolant_chamber_C2: {id: TCXC2, recorded_name: TCXC2, units: degC, evidence: 'BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4 (C2 = chamber wet; fires 2-4: no data); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7'}
+  T_coolant_throat_A3: {id: TCXA3, recorded_name: TCXA3, units: degC, evidence: 'BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4 (A3 = throat wet; fires 2-4: no data); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7 (A3 & C3 throat wet)'}
+  T_wall_throat_B3: {id: TCXB3, recorded_name: TCXB3, units: degC, evidence: BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4 (B3 = throat dry/outer wall); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7}
+  T_coolant_throat_C3: {id: TCXC3, recorded_name: TCXC3, units: degC, evidence: 'BSEP_E4_Hot_Fire_Test_Report_2026-10-29.pdf (BSEP-Engines/BSEP-Engine-4/Testing/Report) p6 Table 4 (C3 = throat wet; fires 2-4: offset, reads >100 degC before ignition); BSEP E4.0 Test Document v1.docx (BSEP-Engines/BSEP-Engine-4/Documentation) Table 7'}
+geometry:
+  throat_diameter_mm:
+    value: 48.03
+    basis: as-designed (final drawing; circled, subject to supplier measurement report)
+    source: 'drawing 26P0161-14-0005-VT Rev 01 ''Final'' (6/3/26), sheet 3 section F-F (BSEP-Engine-4 CAD): throat dimension 48,03, circled (''Circled dimensions subject to measurement report''); general tolerance linear +/-0.5. Cross-check: final-CAD STL (Engine 4.0 AEL Assembly.stl, liner body) circle fit gives 48.002. The IAMG measurement report (as-built) has not been located; the E4 test report p41 says the as-built throat was not measured'
+    alternatives:
+    - {value: 48.1, source: 'RPA contour (Chamber/RPA/Engine 4 1.6 20 RPA Contour.dxf, r_t 24.05) as quoted in the CDR p6 Table 2, E4.0 Test Document Table 3, E4 test report Table 3/p41 and AirborneProcessing_E4.m line 24; the drawn hardware contour differs from the RPA contour'}
+    - {value: 48.0, source: final-CAD STL circle fit 48.002}
+  chamber_diameter_mm:
+    value: 119.6
+    basis: as-designed (final drawing)
+    source: 'drawing 26P0161-14-0005-VT Rev 01 ''Final'' (6/3/26), sheet 3 section F-F (BSEP-Engine-4 CAD): bore 119,56 circled as printed, ''Increase to 119,60 +- post wire cut''; sheet 1 turns the injector end to 119.6 +0.10/-0.00. STL bore 119.50'
+    alternatives:
+    - {value: 117.8, source: CDR p6 Table 2 (RPA)}
+    - {value: 119.8, source: E4.0 Test Document Table 3}
+  contraction_ratio:
+    value: 6.2
+    basis: as-designed (final drawing)
+    source: (119.60/48.03)^2 = 6.20
+    alternatives:
+    - {value: 6.0, source: CDR p6 Table 2 (RPA)}
+  expansion_ratio:
+    value: 3.92
+    basis: as-designed (final drawing)
+    source: 'drawing 26P0161-14-0005-VT Rev 01 ''Final'' (6/3/26), sheet 3 section F-F (BSEP-Engine-4 CAD): exit 95,13 circled; (95.13/48.03)^2 = 3.92'
+    alternatives:
+    - {value: 3.81, source: CDR p6 Table 2}
+  tc_axial_positions_mm:
+    value: {row2_A2_B2_C2: 50.0, row3_A3_B3_C3: 180.0, manifold_E_E: 233.56}
+    basis: as-designed
+    source: drawing 26P0161-14-0005-VT Rev 01 sheet 2 "Detail 1 (TCs)" (BSEP-Engine-4 CAD), measured from the depowdering-base cut plane at the injector end; A/C wet (1.50 mm hole to the coolant), B dry (outer wall); row 3 is the throat plane
+unmapped: []
+reduction_readiness: {hot_fire: false, pc_mapped: true, throat_diameter_available: true, both_mass_flow_channels_in_file: false, c_star_reducible: false, throat_basis: as-designed (final drawing)}
+notes: 'BSEP Engine 4 (IN718 LPBF, 48 spiral channels at 35 deg, coaxial swirl injector), LOx/IPA on J1. Our own data: as-built throat measurement still outstanding (open item, phase1-reduction-protocol s7). Channel meaning is from our own documents; thermocouple data status per E4 report p6 Table 4: B1 good on fire 1 only; E no data fires 2-4; A2 and B2 good; C2/A3 no data fires 2-4; B3 good; C3 offset. TCXD1 (injector ox manifold temperature) and A4/C4 (regen fuel manifold) are listed in the Test Document Table 7 but not recorded. QA exclusions: 20261029-103 is corrupt in both uploads; the first-upload copies of 106, 107, 109, 110, 111 (BSEP-Engines/.../first_upload/) are corrupt, use the root re-uploads (this map covers the root files only). Igniter test per file summary; not a main-chamber test.'

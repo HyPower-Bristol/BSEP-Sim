@@ -1,0 +1,30 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: stage 5 Structure and the Case bar. Tokens only; the stage accent (--mod) is set on .page, so it stays in the page content. */
+.cs-note{padding:6px 10px;border:1px solid #c9cfd8;background:#f6f7f9;color:var(--ink2);font-size:12px}
+.cs-note a{cursor:pointer;text-decoration:underline;color:var(--mod)}
+.casebar{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;background:#eef0f4;border-bottom:1px solid #c9cfd8;flex:none;white-space:nowrap;overflow:hidden}
+.casebar .cbl{font-weight:600;color:var(--mod);min-width:68px}
+.casebar .cbm{color:var(--ink2);font-size:11.5px;min-width:84px}
+.casebar input[type=range]{flex:1;min-width:120px;accent-color:var(--mod);height:18px}
+.casebar select{height:22px;border:1px solid #8e8f94;background:#fff;padding:0 4px}
+.casebar .ib{width:24px;height:24px}
+.verdict{display:flex;align-items:center;gap:10px;margin:2px 8px 8px;padding:8px 12px;border:1px solid #c9cfd8;border-left:4px solid var(--st-idle);background:#fff}
+.verdict .g{width:18px;height:18px;flex:none}
+.verdict b{font-size:13px}
+.verdict span{color:var(--ink2);font-size:11.5px}
+.verdict.pass{border-left-color:var(--st-ok)}.verdict.warn{border-left-color:var(--st-warn)}.verdict.fail{border-left-color:var(--st-fail)}
+table.prn tr[data-prn]:hover td{background:var(--hover)}
+table.prn tr.cur td{background:var(--band)}
+table.prn .rb{display:inline-block;width:11px;height:11px;border:1px solid var(--axis);border-radius:50%;margin-right:8px;vertical-align:-1px;background:#fff}
+table.prn .rb.on{border-color:var(--rule);box-shadow:inset 0 0 0 3px #fff;background:var(--rule)}
+table.prn td.v{width:84px}
+.plist{padding:2px 8px 4px 22px;list-style:disc;color:var(--ink3);font-size:11px}
+.xyt select{height:22px;border:1px solid #8e8f94;background:#fff;padding:0 4px}
+.xyt .cbd .hint{padding:4px 8px}
+details summary{list-style:none}details summary::-webkit-details-marker{display:none}
+details summary::before{content:"";display:inline-block;border:4px solid transparent;border-left:5px solid var(--ink3);margin-right:6px;vertical-align:0}
+details[open] summary::before{border-left-color:transparent;border-top-color:var(--ink3);border-top-width:5px;margin-bottom:-3px}
+.xyt table.q td.s{white-space:nowrap;width:92px}
+.xyt table.q td.s svg{display:inline-block;margin-right:4px}
+.feleg{padding:2px 8px 6px;display:flex;gap:14px;flex-wrap:wrap}

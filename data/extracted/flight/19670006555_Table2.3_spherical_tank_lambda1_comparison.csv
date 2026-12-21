@@ -1,0 +1,8 @@
+# source: NASA SP-106 (NTRS 19670006555), Table 2.3 "Comparison of Liquid Natural Frequency lambda1 for a Spherical Tank", PDF p.59 (printed p.52); lambda1 = w1*sqrt(R/g)
+# transcription method: table (typed from page image). Blank = no entry printed in that column/row. Footnote: * = obtained from fig. 9 of ref. 2.21 (Budiansky)
+# checked against image: yes
+h_over_R,Mikishev_eq2.59a,Mikishev_eq2.59b,Mikishev_fig2.22,Chu_ref2.47,Budiansky_ref2.21,Rattayya_eq2.60,Experiment_fig2.28,note
+0.05,,,1.02,,1.00*,1.01,1.01,
+0.50,1.09,,,1.10,1.06*,1.10,1.08,
+1.00,1.22,1.22,,,1.25,1.22,1.22,Chu and Fig 2.22 columns blank at 1.00
+1.8,,1.92,,,2.04*,1.83,2.03,

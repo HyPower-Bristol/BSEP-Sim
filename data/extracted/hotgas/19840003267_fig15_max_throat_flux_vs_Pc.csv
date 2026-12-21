@@ -1,0 +1,20 @@
+# source: Michel, Aerojet CR-171712 final summary report (NTRS 19840003267), Fig. 15 'Maximum Throat Heat Flux vs Chamber Pressure', PDF p.35 (printed p.29)
+# method: figure-digitised from 170 dpi page image; LOG-LOG axes calibrated piecewise from labelled ticks (Pc 80,100,200,300,400 psia; flux 1,2,4,6,8,10,15,20); checked against image: yes
+# reading resolution: about +-3% in Pc, +-4% in flux. Test IDs are NOT printed on the figure (series from legend only)
+# units: flux as printed 'BTU/sec-in2 degF' - the degF looks like a printing error: magnitudes (3-20) are consistent with heat flux in Btu/in2-s (1 Btu/in2-s = 1.635 MW/m2), not a coefficient; interpretation flagged UNCERTAIN. 1000 lbf thrust chamber, nominal Pc 300 psia design.
+# plotted also: dashed 'slope = Pc^0.8' reference line; shaded band for LOX/propane between 'W/O soot' (clean) and 'WITH soot' points; flow regime annotation (laminar below ~150 psia, reverse transition 150-300, turbulent above 300 - predicted flow condition, as annotated)
+series,Pc_psia,Pc_bar,maxthroat_flux_Btu_in2s,flux_MW_m2,note
+GOX/ethanol platelet,86,5.9,3.16,5.2,
+GOX/ethanol platelet,145,10.0,4.51,7.4,
+GOX/ethanol platelet,305,21.0,11.94,19.5,
+LOX/ethanol platelet,190,13.1,6.73,11.0,
+LOX/ethanol platelet,285,19.7,11.68,19.1,
+LOX/ethanol platelet,389,26.8,17.48,28.6,
+LOX/ethanol OFO,287,19.8,13.95,22.8,
+LOX/ethanol OFO,394,27.2,19.75,32.3,
+LOX/propane OFO,206,14.2,6.44,10.5,
+LOX/propane OFO,305,21.0,7.63,12.5,lower of two points at 305 psia (probably with soot)
+LOX/propane OFO,305,21.0,10.37,17.0,upper of two points at 305 psia
+LOX/propane OFO,413,28.5,9.11,14.9,labelled WITH SOOT
+LOX/propane OFO,413,28.5,12.65,20.7,labelled W/O SOOT
+LOX/propane (filled dot),350,24.1,10.56,17.3,unlabelled filled symbol on propane band

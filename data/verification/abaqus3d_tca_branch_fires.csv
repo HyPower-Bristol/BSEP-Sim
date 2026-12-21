@@ -1,0 +1,19 @@
+mesh,fire,point,element,s_mm,n_mm,z_mm,D_used,PEEQ_accum,T_range_K,plastic_range_max,note
+coarse_0.08mm_nose,1,nose_root_liner_hot_face,1623,3.45,-0.31,0.06,0.1039,0.0179,333-1039,0.0155,worst clean element in cell
+coarse_0.08mm_nose,2,nose_root_liner_hot_face,1608,3.29,-0.31,0.06,0.1329,0.0223,333-1042,0.0023,worst clean element in cell
+coarse_0.08mm_nose,3,nose_root_liner_hot_face,1608,3.29,-0.31,0.06,0.1608,0.0267,333-1042,0.0022,worst clean element in cell
+coarse_0.08mm_nose,1,nose_divider_nose_root,9049,3.09,-0.53,0.93,0.0558,0.0113,332-731,0.0101,divider side of the nose root
+coarse_0.08mm_nose,2,nose_divider_nose_root,9049,3.09,-0.53,0.93,0.0616,0.0124,332-731,0.0007,
+coarse_0.08mm_nose,3,nose_divider_nose_root,9049,3.09,-0.53,0.93,0.0654,0.0132,332-731,0.0004,
+coarse_0.08mm_nose,1,single_channel_liner,61,-5.88,-0.92,0.06,0.0675,0.0127,336-1067,0.0116,s<=-1.5 and >10 mm from cell ends
+coarse_0.08mm_nose,2,single_channel_liner,61,-5.88,-0.92,0.06,0.0789,0.0146,336-1067,0.0016,
+coarse_0.08mm_nose,3,single_channel_liner,61,-5.88,-0.92,0.06,0.0903,0.0165,336-1067,0.0016,
+coarse_0.08mm_nose,1,transition_liner_away_from_nose,726,9.77,-1.92,0.06,0.0887,0.0153,328-1062,0.0136,0<s<10 and >2.5 mm from nose
+coarse_0.08mm_nose,2,transition_liner_away_from_nose,726,9.77,-1.92,0.06,0.1089,0.0188,328-1062,0.0018,
+coarse_0.08mm_nose,3,transition_liner_away_from_nose,726,9.77,-1.92,0.06,0.1283,0.0220,328-1062,0.0017,
+coarse_0.08mm_nose,1,branch_channel_liner,615,17.39,0.64,0.06,0.0855,0.0151,327-1075,0.0132,s>=11 and >10 mm from cell ends
+coarse_0.08mm_nose,2,branch_channel_liner,615,17.39,0.64,0.06,0.1099,0.0192,327-1075,0.0022,
+coarse_0.08mm_nose,3,branch_channel_liner,615,17.39,0.64,0.06,0.1338,0.0233,327-1075,0.0021,
+coarse_0.08mm_nose,1,closeout_near_nose,14476,3.01,-0.37,3.94,0.0114,0.0022,343-414,0.0022,
+coarse_0.08mm_nose,3,closeout_near_nose,14476,3.01,-0.37,3.94,0.0114,0.0022,343-414,0.0000,
+coarse_0.08mm_nose,3,pin_artefact_excluded,17008,29.70,1.23,4.63,0.4231,0.0799,294-441,0.0031,closeout outer face at cell end next to the rigid-body pin; excluded

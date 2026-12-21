@@ -1,0 +1,10 @@
+# source: Parks, Mosley and Peterson 1950, J. Chem. Phys. 18(1):152-153, doi:10.1063/1.1747444; held at data/external/library/parks-mosley-peterson1950/ ; PDF p3 (printed p153), Table I, row "Isopropyl alcohol (l)"
+# transcription method: table (typed); checked against image: yes (140 dpi page image; the table digits for this row confirmed legible)
+# units as printed: kcal (defined kilocalorie = 4.184 absolute kJ), 25 C, 1 atm constant pressure; -dHf computed with dHf(H2O,l) = -68.3174 kcal and dHf(CO2,g) = -94.0518 kcal (printed on the same page)
+# stated uncertainty: authors judge the overall uncertainty of each combustion value should not exceed 0.05 percent (p152); no per-row uncertainty is printed
+quantity,value,unit,note
+molar_weight,60.094,g/mol,
+minus_dH_R,479.24,kcal/mol,"combustion, liquid, 25 C"
+minus_dH_R_kJ,2005.14,kJ/mol,"extractor conversion x 4.184 (not printed)"
+minus_dHf0,76.18,kcal/mol,"formation of liquid from the elements"
+minus_dHf0_kJ,318.74,kJ/mol,"extractor conversion x 4.184 (not printed); rounds to 318.7"

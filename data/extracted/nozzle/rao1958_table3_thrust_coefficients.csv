@@ -1,0 +1,11 @@
+# source: Rao 1958, PDF p5 (printed p381), Table 3 "Comparison of thrust coefficients" (Pa = 0, gamma = 1.23); C_T = thrust/(p_c A_t) from wall pressures; C_T,max formula in docs/sources/nozzle/rao1958.md
+# columns: nozzle A of Fig 5 (L = 8.19 Yt), nozzle B of Fig 5 (L = 2.94 Yt), contour A shortened to length of nozzle B
+# transcription method: table (typed); checked against image: yes (250 dpi crop)
+# DOUBT: the third-column length 2.294 is as printed; likely a misprint for 2.94 (see docs/sources/nozzle/rao1958.md)
+quantity,nozzle_A,nozzle_B,contour_A_shortened_to_B_length
+length_over_throat_radius,8.19,2.94,2.294
+exit_area_over_throat_area,19.36,4.973,6.838
+thrust_coefficient,1.7676,1.5829,1.5688
+percent_of_1D_thrust_for_same_area_ratio,98.58,96.93,93.5
+percent_of_conical_nozzle_same_length_and_area_ratio,102.3,100.5,102.1
+percent_of_maximum_available_thrust,82.7,74.1,73.4

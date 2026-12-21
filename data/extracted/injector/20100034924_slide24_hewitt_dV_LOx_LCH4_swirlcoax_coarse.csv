@@ -1,0 +1,12 @@
+# source: NTRS 20100034924 (Hulka and Jones 2010, presentation slides appended to paper), PDF page 52 (slide 24) "Hewitt Stability Correlation Predicts 1T Mode Instability with Oxidizer d/V"
+# Hewitt 'unlike-doublet element correlation' plotted as chamber diameter (in) vs d/V (s). Chamber diameter for all points = 5.66 in (5.66 in diameter combustor stated in paper p.11; the figure plots them at ~6 in). The correlation LINES (1T, 3T, 1/2-1T 'no damping required') are Hewitt's; their constants/equations are NOT given in this source -> see MISSING.md.
+# d definitions (slides 23-24 and paper p.19): oxidizer d = swirl film thickness (hollow cone, e.g. Doumas-Laster); fuel d = annulus gap width (paper also allows hydraulic diameter = 2 x gap).
+# Slides 23: Hewitt correlation for 'unlike doublets' applied because direct unlike impingement assumed; stated 'twice as unstable' as like-on-like doublets.
+# transcription method: figure-digitised, COARSE ranges read from log x-axis (1E-5 to 1E-3 s). estimated reading resolution +/-0.05 decade (about +/-12 % in d/V). Chamber-diameter axis not read (all at ~5.66-6 in).
+# checked against image: yes
+series,d_basis,d_over_V_s_min,d_over_V_s_max,observed
+28-element,fuel annulus gap,6.6e-5,1.1e-4,no HF 1T instability (chug only)
+40-element,fuel annulus gap,2.3e-4,2.8e-4,includes unstable tests (x markers) -- fuel d/V does not separate stable/unstable (all markers cluster)
+28-element,oxidizer swirl film thickness,5.3e-5,7.8e-5,stable at 1T (to the right of 1/2-1T line region)
+40-element,oxidizer swirl film thickness (stable tests),5.8e-5,6.9e-5,stable
+40-element,oxidizer swirl film thickness (unstable tests),2.8e-5,4.0e-5,unstable 1T (4490-4550 Hz); markers fall left near the 1T/3T lines -> authors conclude 1T driven by oxidizer film d/V

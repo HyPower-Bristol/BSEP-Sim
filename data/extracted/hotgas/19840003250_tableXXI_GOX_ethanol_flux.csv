@@ -1,0 +1,26 @@
+# source: NASA CR-171714 (Michel et al., Aerojet, Vol II, Sept 1983), id 19840003250
+# page: PDF 228 (printed 213), Table XXI GOX/ETHANOL thermal data, tests 102-111, 141, 142 (continues PDF 229 = printed 214, which is narrative only). PROPELLANT: GASEOUS oxygen / ethanol (NOT LOX); included because same hardware and format. Tests 102-111 with ambient-temperature GOX; 141, 142 with cold propellants (oxidizer -155 F / -150 F, fuel -115 F / -120 F, PDF 229). Chamber 8.7 in L prime water-cooled calorimeter.
+# checked against image: yes (200 dpi)
+# method: table (typed numbers)
+# units: time s; Pc psia; MRc = core O/F; MR = engine O/F (the column header order is "MR_c, MR"); Wt lbm/s; %FFC; heat flux Btu/sec-in2 (printed header "Btu/sec in.2"); Total heat Btu/sec (header "Total Heat EQ"). Column order in the report: R, A-3, A-2, A-1, C-2, C-1, D-1, D-2, D-3.
+# Not all values are printed for tests 141 and 142: MR (engine) blank, second-row Pc/MRc blank (continuation of first row conditions). Pc, MRc for 141/142 first row are rounded (281, 1.6; 145, 1.84). Tests 103, 105, 110 are not in this table (110: low-pressure chug test aborted by programming error). Narrative: test 142 leak check - 3% of water flow could leak between D-1 and D-2, so throat flux could be overstated up to 3% and D-2 understated up to 3% (PDF 229 printed 214).
+test,time_s,Pc_psia,MR_core,MR_eng,Wt_lbm_s,FFC_pct,q_R,q_A3,q_A2,q_A1,q_C2,q_C1,q_D1,q_D2,q_D3,Qtotal_Btu_s
+102,10,299.7,1.76,1.39,4.07,20.3,3.18,1.89,2.63,2.78,2.74,5.51,9.99,6.08,4.43,277
+102,20,288.0,1.68,1.67,3.78,0,4.25,2.92,3.67,3.58,3.72,6.49,12.36,8.26,5.86,358
+104,15,155.4,2.42,1.92,2.16,21.8,2.09,1.16,1.59,1.9,2.05,3.29,4.91,4.18,3.4,195
+104,20,148.0,2.32,2.32,2.04,0,2.7,1.84,2.25,2.41,2.7,3.96,5.59,4.86,4.09,247
+106,5,289.9,2.2,1.79,3.92,20.2,3.31,1.9,2.7,2.99,3.08,5.9,11.5,7.17,5.15,301
+106,10,276.2,1.98,1.58,3.71,20.2,3.11,1.86,2.54,2.74,2.86,5.51,10.53,6.51,4.8,279
+106,15,267.4,1.7,1.45,3.61,20.2,3.07,1.77,2.39,2.62,2.69,5.22,9.77,5.98,4.39,262
+106,20,251.5,1.65,1.62,3.28,0,3.91,2.5,3.1,3.19,3.27,5.72,10.95,7.23,5.16,320
+107,10,148.5,1.62,1.31,2.07,19.5,1.84,1.05,1.34,1.56,1.6,2.69,3.89,2.91,2.38,141
+107,20,143.3,1.59,1.59,1.92,0,2.36,1.53,1.79,1.91,2.04,3.03,4.63,3.88,3.02,181
+108,10,143.5,1.29,1.05,2.08,19.7,1.73,0.864,1.11,1.27,1.31,2.41,3.25,2.01,1.73,123
+108,20,140.3,1.26,1.27,1.91,0,2.17,1.17,1.51,1.63,1.61,2.69,3.89,2.83,2.22,156
+109,6,145.8,1.64,1.47,1.97,10.8,2.02,1.22,1.48,1.7,1.77,2.75,4.0,3.17,2.56,156
+111,10,90.5,2.26,1.69,1.24,27.1,1.15,0.681,0.977,1.02,1.27,2.09,2.58,1.93,1.71,94
+111,20,85.2,2.25,2.18,1.14,0,1.91,1.31,1.58,1.66,1.93,2.78,3.23,2.31,2.02,145
+141,11,281,1.6,,3.85,16,2.99,1.89,1.76,2.18,2.1,3.92,5.46,3.6,2.65,261
+141,20,,,,3.67,0,3.6,2.35,2.18,2.38,2.46,4.31,6.97,4.82,3.39,
+142,14,145,1.84,,1.86,14,2.18,1.3,1.37,1.49,1.61,2.81,3.44,2.17,1.58,155
+142,25,,,,1.78,0,2.41,1.64,1.71,1.59,1.85,3.04,3.68,2.59,1.96,170

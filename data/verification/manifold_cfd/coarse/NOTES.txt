@@ -1,0 +1,10 @@
+Transcribed from the OpenFOAM run report (2026-12-12).
+Originals on the CFD host: <work-dir>\openfoam\manifold_cfd\coarse\
+(channel_flows.csv, summary.csv, README.txt, stub_pressures.csv, flux_averaging.txt, 4 PNGs).
+Mesh m1: snappyHexMesh, base cell 0.8 mm, level 2 on stubs (0.2 mm, 7.5 cells across 1.5 mm), 409,912 cells,
+max non-orthogonality 51.2, max skewness 2.05. OpenFOAM v2406 simpleFoam SIMPLEC, kOmegaSST, Spalding wall function,
+linearUpwind + cellLimited gradients. 3000 iterations.
+CONVERGENCE CRITERION NOT MET: steady RANS in a small limit cycle (port jet on the inner ring wall). Flux per stub
+peak-to-peak over the last 1000 iterations 0.06-0.35 % (worst stub 5, 0.345 %); residuals stall at 1e-3 to 4e-3.
+Flows are means over iterations 2000-3000; pressures are from the final (3000) field.
+Pressures: mass-flow-averaged total pressure, outlets static 0. y+ max 70.2.

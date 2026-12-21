@@ -1,0 +1,4 @@
+mapped developed inlet from <case-dir>\cht\resid_coarse\case.foam at t=6670, sample section x=0.0175 m; (T - T_b) scaled by 0.6818 (q_hot ratio inlet/sample)
+source section: bulk T 305.3328 K (one cell layer, +-0.4 mm), area 3.18679e-06 m2 (exact slice), 1849 cells
+target inlet: area 3.70693e-06 m2, 1849 faces, mass-weighted bulk T 300.8260 K (target 300.8260), mdot 0.034860 kg/s (target 0.034860)
+inlet T range 297.02..463.36 K, u_n range 0.031..14.297 m/s, k range 1.95e-05..1.23, omega range 6.26e+03..4.65e+08

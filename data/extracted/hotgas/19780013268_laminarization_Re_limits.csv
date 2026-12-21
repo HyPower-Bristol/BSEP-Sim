@@ -1,0 +1,10 @@
+# source: NASA SP-8124, NTRS 19780013268
+# page: PDF p96 (printed p84), unnumbered table in Sec 3.5.1
+# units: throat/upstream Reynolds numbers with properties at the Eckert reference temperature; limit = upper limit of laminarized regime and lower limit of turbulent regime
+# method: table (typed); checked against page image: yes
+location,convergence_angle_deg,contraction_ratio,Re_laminarized_upper_limit,Re_turbulent_lower_limit
+throat,30,7.75,0.5e6,1.0e6
+throat,45,9.76,0.9e6,2.1e6
+throat,60,4.29,0.9e6,2.1e6
+upstream (eps=1.23 to 1.34),30,7.75,0.75e6,1.5e6
+upstream (eps=1.23 to 1.34),60,4.29,1.3e6,2.6e6

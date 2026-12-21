@@ -1,0 +1,14 @@
+# source: Niskanen 2013, PDF p.53 (printed p.44), Table 3.2, quoting [15, p.5-3] (the source's reference 15; not identified here)
+# units: roughness height in micrometre
+# transcription method: table (typed numbers). checked against image: yes
+surface,height_um
+Average glass,0.1
+Finished and polished surface,0.5
+Optimum paint-sprayed surface,5
+Planed wooden boards,15
+Paint in aircraft mass production,20
+Smooth cement surface,50
+Dip-galvanized metal surface,150
+Incorrectly sprayed aircraft paint,200
+Raw wooden boards,500
+Average concrete surface,1000

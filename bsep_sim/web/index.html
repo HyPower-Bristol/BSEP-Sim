@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>BSEP-Sim</title>
+<link rel="icon" type="image/svg+xml" href="/cae/img/bsep-mark.svg">
+<script src="/web/js/pre.js"></script>
+<link rel="stylesheet" href="/web/css/app.css">
+<link rel="stylesheet" href="/web/css/charts.css">
+<link rel="stylesheet" href="/web/css/pages.css">
+<link rel="stylesheet" href="/web/css/wire.css">
+</head>
+<body>
+<a class="skip" href="#" id="skipLink">Skip to the page</a>
+<div class="app" id="app">
+  <header class="top" id="top">
+    <button class="ib" id="sideBtn" aria-label="Show or hide the sidebar" title="Show or hide the sidebar"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9.5 5v14"/></svg></button>
+    <div class="brand"><b>BSEP-Sim</b></div>
+    <button class="dchip" id="dchip" title="Current design and its pass / fail state. Click to open warnings."></button>
+    <button class="search" id="cmdBtn" aria-label="Search pages and commands"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Search pages</span><kbd id="cmdKey">&#8984;K</kbd></button>
+    <span class="grow"></span>
+    <button class="btn sm gh" id="undoBtn" title="Undo the last edit (Ctrl+Z)">Undo</button>
+    <button class="btn sm gh" id="redoBtn" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <button class="btn sm gh" id="unitsBtn" aria-haspopup="true" title="Units: pressure, temperature, length, force, flow">Units</button>
+    <button class="btn sm gh" id="viewBtn" aria-haspopup="true" title="Colours and density">View</button>
+    <span class="calc" id="calc" aria-live="polite"></span>
+    <button class="btn sm" id="recalc" title="Recalculate everything now (Ctrl+Enter)">Recalculate</button>
+    <div class="prog" id="prog"></div>
+  </header>
+  <aside class="side" id="side"><div class="side-in" id="sideIn">
+    <div class="seg full" data-seg="sidetab"><i class="thumb"></i><button data-v="nav">Workflow</button><button data-v="model">Model</button></div>
+    <div class="sidebody" id="sideBody"></div>
+  </div></aside>
+  <main class="stage" id="stage">
+    <div class="phead" id="phead"></div>
+    <div class="scroll" id="scroll"><div id="banner"></div><div id="kpi"></div><div id="fixbox"></div><div id="pgbody" tabindex="-1"></div></div>
+  </main>
+  <section class="drawer" id="drawer" hidden>
+    <div class="grip" id="grip" title="Drag to resize"></div>
+    <div class="dhead"><span class="cap" id="dcap"></span><span class="grow"></span><span class="dtools" id="dtools"></span><button class="ib" id="dclose" aria-label="Close the panel" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dbody" id="dbody"></div>
+  </section>
+  <footer class="bar" id="bar">
+    <div class="st"><span id="sIc"></span><span id="sState">Connecting</span><span class="sprog" id="sProg"><i></i></span></div>
+    <div class="item hide-md" id="sCase"></div>
+    <div class="item hide-md" id="sStn"></div>
+    <span class="grow"></span>
+    <div class="btabs" role="tablist" id="btabs">
+      <button class="btab" role="tab" data-d="hand">Hand check</button>
+      <button class="btab" role="tab" data-d="warn">Warnings <span class="badge" id="wBadge">0</span></button>
+      <button class="btab" role="tab" data-d="stations">Station data</button>
+      <button class="btab" role="tab" data-d="log">Log</button>
+    </div>
+  </footer>
+  <div class="pal" id="pal" hidden><div class="box" role="dialog" aria-label="Jump to a page or command"><input id="palIn" placeholder="Type a page or command: cooling, save, dark, psi..." autocomplete="off"><ul id="palList"></ul><div class="foot">Up and down to move, Enter to choose, Esc to close. Ctrl+K search, Ctrl+Enter recalculate, Ctrl+Z undo</div></div></div>
+  <div class="popover" id="pop" hidden role="dialog"></div>
+  <div class="modal" id="modal" hidden><div class="box" id="modalBox" role="dialog"></div></div>
+</div>
+<script src="/web/js/theme.js"></script>
+<script src="/web/js/core.js"></script>
+<script src="/web/js/labels.js"></script>
+<script src="/web/js/engine.js"></script>
+<script src="/web/js/fields.js"></script>
+<script src="/web/js/shell.js"></script>
+<script src="/web/js/p_project.js"></script>
+<script src="/web/js/p_design.js"></script>
+<script src="/web/js/p_cooling.js"></script>
+<script src="/web/js/p_results.js"></script>
+<script src="/web/js/p_sim.js"></script>
+<script src="/web/js/p_opt.js"></script>
+<script src="/web/js/p_trust.js"></script>
+<script src="/web/js/p_figs.js"></script>
+<script src="/web/js/p_anim.js"></script>
+<script src="/web/js/p_mat.js"></script>
+<script src="/web/js/p_tools.js"></script>
+<script src="/web/js/p_wiki.js"></script>
+<script src="/web/js/wikimap.js"></script>
+<script src="/web/js/boot.js"></script>
+</body>
+</html>

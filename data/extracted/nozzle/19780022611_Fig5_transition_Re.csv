@@ -1,0 +1,15 @@
+# source: NTRS 19780022611 (Morrisette & Goldberg, NASA TP-1207, Aug 1978), Fig. 5, PDF p. 30 (printed p. 26)
+# quantity: nozzle transition Reynolds number R_tr vs separation Mach number Ms; Rx = length Reynolds number (free-stream conditions at separation point, axial distance from throat); R* = throat Reynolds number (sonic conditions, throat diameter)
+# data below the curves are classed laminar separation by the source; derived from one data set (Meleney & Kuhns, ref 8) per source text
+# transcription method: figure-digitised, markers only (curve between markers is dashed/extrapolated in source); reading resolution approx +-0.03 in Ms, +-0.03 decade in R_tr
+# the marker at Ms~2.49 on both curves carries a downward arrow in the source (limit marker, not a point value)
+# checked against image: yes
+curve,Ms,R_tr,note
+Rx,1.78,3.4e+05,
+Rx,2.0,8.4e+05,
+Rx,2.19,1.34e+06,
+Rx,2.49,1.75e+06,arrow-limit marker
+Rstar,1.79,3e+05,
+Rstar,2.0,4.9e+05,
+Rstar,2.19,5.9e+05,
+Rstar,2.49,6.1e+05,arrow-limit marker

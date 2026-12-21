@@ -1,0 +1,75 @@
+case,quantity,condition,value,note
+A,Cd,p_t 250 psia,0.9953043573782346,"inviscid 0.99625 + viscous deficit 0.00094, Re* 8.38e+06; UNVALIDATED; 0.6 <= R < 2 apart from the 0.625 anchor: no high-Re measured Cd; spread of the printed forms is a model-form diagnostic, not an uncertainty band; viscous term extrapolated beyond Re* 3.4e4 (laminar theory)"
+A,sonic_line_offset_xi_over_rth,p_t 250 psia,0.19386421364793793,"TR 32-654 Eq 6 errata form, wall-to-axis sonic-line offset; measured 0.15-0.16"
+A,Cd,p_t 75 psia,0.9945262935376179,"inviscid 0.99625 + viscous deficit 0.00172, Re* 2.51e+06; UNVALIDATED; 0.6 <= R < 2 apart from the 0.625 anchor: no high-Re measured Cd; spread of the printed forms is a model-form diagnostic, not an uncertainty band; viscous term extrapolated beyond Re* 3.4e4 (laminar theory)"
+A,sonic_line_offset_xi_over_rth,p_t 75 psia,0.19386421364793793,"TR 32-654 Eq 6 errata form, wall-to-axis sonic-line offset; measured 0.15-0.16"
+B,divergence_efficiency,l_frac 0.85,0.99,SP-125 Fig 4-12 node (merged curve)
+B,pe_over_pa,p0 10.00 bar,0.13751983789081845,"1-D, CFD gamma"
+B,mdot_ideal_kg_s,p0 10.00 bar,0.12418122317151141,"1-D, CFD gamma"
+B,Cf_full_flow_1D,p0 10.00 bar,0.8059038690563999,"ideal 1-D at the CFD gamma, full flow, no divergence/friction"
+B,Cf_full_flow_x_lambda,p0 10.00 bar,0.7886554119651493,vacuum Cf x SP-125 lambda minus pa eps/p0
+B,Isp_full_flow_1D_s,p0 10.00 bar,140.271176178311,c* from the CFD gamma/R/T0
+B,separation_schmucker,p0 10.00 bar,21.175183158499735,"x_sep mm from throat (NaN: attached); eps_sep 4.056, p_sep/p_a 0.414, M_sep 2.644; 1-D wall pressure"
+B,separation_summerfield,p0 10.00 bar,,"outside validity: summerfield: wall pressure never meets the criterion inside its validity range M in [2.84, 3.36] at p_c/p_a = 9.869, gamma = 1.209"
+B,separation_schilling,p0 10.00 bar,23.009131809565385,"x_sep mm from throat (NaN: attached); eps_sep 4.366, p_sep/p_a 0.373, M_sep 2.700; 1-D wall pressure"
+B,separation_kalt_badal,p0 10.00 bar,20.85214794059479,"x_sep mm from throat (NaN: attached); eps_sep 4.002, p_sep/p_a 0.422, M_sep 2.633; 1-D wall pressure"
+B,separation_stark,p0 10.00 bar,23.173033889015944,"x_sep mm from throat (NaN: attached); eps_sep 4.394, p_sep/p_a 0.370, M_sep 2.704; 1-D wall pressure"
+B,separation_morrisette,p0 10.00 bar,22.37800866997746,"x_sep mm from throat (NaN: attached); eps_sep 4.259, p_sep/p_a 0.386, M_sep 2.681; 1-D wall pressure"
+B,pe_over_pa,p0 20.00 bar,0.2750396757816369,"1-D, CFD gamma"
+B,mdot_ideal_kg_s,p0 20.00 bar,0.24836244634302282,"1-D, CFD gamma"
+B,Cf_full_flow_1D,p0 20.00 bar,1.2653747890907245,"ideal 1-D at the CFD gamma, full flow, no divergence/friction"
+B,Cf_full_flow_x_lambda,p0 20.00 bar,1.248126331999474,vacuum Cf x SP-125 lambda minus pa eps/p0
+B,Isp_full_flow_1D_s,p0 20.00 bar,220.2441467118908,c* from the CFD gamma/R/T0
+B,separation_schmucker,p0 20.00 bar,40.771068703088666,"x_sep mm from throat (NaN: attached); eps_sep 7.319, p_sep/p_a 0.367, M_sep 3.080; 1-D wall pressure"
+B,separation_summerfield,p0 20.00 bar,37.92879202483714,"x_sep mm from throat (NaN: attached); eps_sep 6.867, p_sep/p_a 0.400, M_sep 3.034; 1-D wall pressure"
+B,separation_schilling,p0 20.00 bar,45.15096601622798,"x_sep mm from throat (NaN: attached); eps_sep 7.991, p_sep/p_a 0.326, M_sep 3.144; 1-D wall pressure"
+B,separation_kalt_badal,p0 20.00 bar,40.74483577759404,"x_sep mm from throat (NaN: attached); eps_sep 7.315, p_sep/p_a 0.367, M_sep 3.080; 1-D wall pressure"
+B,separation_stark,p0 20.00 bar,46.334359973843476,"x_sep mm from throat (NaN: attached); eps_sep 8.167, p_sep/p_a 0.317, M_sep 3.159; 1-D wall pressure"
+B,separation_morrisette,p0 20.00 bar,45.7060903702815,"x_sep mm from throat (NaN: attached); eps_sep 8.074, p_sep/p_a 0.321, M_sep 3.151; 1-D wall pressure"
+B,pe_over_pa,p0 30.00 bar,0.41255951367245536,"1-D, CFD gamma"
+B,mdot_ideal_kg_s,p0 30.00 bar,0.3725436695145342,"1-D, CFD gamma"
+B,Cf_full_flow_1D,p0 30.00 bar,1.4185317624354994,"ideal 1-D at the CFD gamma, full flow, no divergence/friction"
+B,Cf_full_flow_x_lambda,p0 30.00 bar,1.4012833053442488,vacuum Cf x SP-125 lambda minus pa eps/p0
+B,Isp_full_flow_1D_s,p0 30.00 bar,246.90180355641738,c* from the CFD gamma/R/T0
+B,separation_schmucker,p0 30.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 10.357, p_sep/p_a 0.346, M_sep 3.329; 1-D wall pressure"
+B,separation_summerfield,p0 30.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 9.282, p_sep/p_a 0.400, M_sep 3.251; 1-D wall pressure"
+B,separation_schilling,p0 30.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 11.492, p_sep/p_a 0.301, M_sep 3.403; 1-D wall pressure"
+B,separation_kalt_badal,p0 30.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 10.520, p_sep/p_a 0.339, M_sep 3.340; 1-D wall pressure"
+B,separation_stark,p0 30.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 11.748, p_sep/p_a 0.292, M_sep 3.419; 1-D wall pressure"
+B,separation_morrisette,p0 30.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 11.761, p_sep/p_a 0.292, M_sep 3.420; 1-D wall pressure"
+B,pe_over_pa,p0 40.00 bar,0.5500793515632738,"1-D, CFD gamma"
+B,mdot_ideal_kg_s,p0 40.00 bar,0.49672489268604564,"1-D, CFD gamma"
+B,Cf_full_flow_1D,p0 40.00 bar,1.4951102491078867,"ideal 1-D at the CFD gamma, full flow, no divergence/friction"
+B,Cf_full_flow_x_lambda,p0 40.00 bar,1.4778617920166361,vacuum Cf x SP-125 lambda minus pa eps/p0
+B,Isp_full_flow_1D_s,p0 40.00 bar,260.23063197868066,c* from the CFD gamma/R/T0
+B,separation_schmucker,p0 40.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 13.260, p_sep/p_a 0.332, M_sep 3.505; 1-D wall pressure"
+B,separation_summerfield,p0 40.00 bar,,"outside validity: summerfield: wall pressure never meets the criterion inside its validity range M in [2.84, 3.36] at p_c/p_a = 39.48, gamma = 1.209"
+B,separation_schilling,p0 40.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 14.920, p_sep/p_a 0.285, M_sep 3.589; 1-D wall pressure"
+B,separation_kalt_badal,p0 40.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 13.661, p_sep/p_a 0.320, M_sep 3.526; 1-D wall pressure"
+B,separation_stark,p0 40.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 15.210, p_sep/p_a 0.278, M_sep 3.602; 1-D wall pressure"
+B,separation_morrisette,p0 40.00 bar,,"x_sep mm from throat (NaN: attached); eps_sep 15.329, p_sep/p_a 0.275, M_sep 3.608; 1-D wall pressure"
+B,pe_over_pa,p0 59.35 bar,0.8161802378820074,"1-D, CFD gamma"
+B,mdot_ideal_kg_s,p0 59.35 bar,0.7370155595229201,"1-D, CFD gamma"
+B,Cf_full_flow_1D,p0 59.35 bar,1.5700113637048891,"ideal 1-D at the CFD gamma, full flow, no divergence/friction"
+B,Cf_full_flow_x_lambda,p0 59.35 bar,1.5527629066136386,vacuum Cf x SP-125 lambda minus pa eps/p0
+B,Isp_full_flow_1D_s,p0 59.35 bar,273.267506282175,c* from the CFD gamma/R/T0
+B,separation_schmucker,p0 59.35 bar,,"x_sep mm from throat (NaN: attached); eps_sep 18.621, p_sep/p_a 0.316, M_sep 3.746; 1-D wall pressure"
+B,separation_summerfield,p0 59.35 bar,,"outside validity: summerfield: wall pressure never meets the criterion inside its validity range M in [2.84, 3.36] at p_c/p_a = 58.57, gamma = 1.209"
+B,separation_schilling,p0 59.35 bar,,"x_sep mm from throat (NaN: attached); eps_sep 21.423, p_sep/p_a 0.264, M_sep 3.845; 1-D wall pressure"
+B,separation_kalt_badal,p0 59.35 bar,,"x_sep mm from throat (NaN: attached); eps_sep 19.626, p_sep/p_a 0.295, M_sep 3.783; 1-D wall pressure"
+B,separation_stark,p0 59.35 bar,,"x_sep mm from throat (NaN: attached); eps_sep 21.685, p_sep/p_a 0.259, M_sep 3.854; 1-D wall pressure"
+B,separation_morrisette,p0 59.35 bar,,"x_sep mm from throat (NaN: attached); eps_sep 21.922, p_sep/p_a 0.256, M_sep 3.861; 1-D wall pressure"
+B,pe_over_pa,p0 59.35 bar frozen,0.9072205235756143,"1-D, CFD gamma"
+B,mdot_ideal_kg_s,p0 59.35 bar frozen,0.7282068731709849,"1-D, CFD gamma"
+B,Cf_full_flow_1D,p0 59.35 bar frozen,1.5929587469832667,"ideal 1-D at the CFD gamma, full flow, no divergence/friction"
+B,Cf_full_flow_x_lambda,p0 59.35 bar frozen,1.5754808160592324,vacuum Cf x SP-125 lambda minus pa eps/p0
+B,Isp_full_flow_1D_s,p0 59.35 bar frozen,280.61547010234045,c* from the CFD gamma/R/T0
+B,separation_schmucker,p0 59.35 bar frozen,,"x_sep mm from throat (NaN: attached); eps_sep 20.304, p_sep/p_a 0.323, M_sep 3.643; 1-D wall pressure"
+B,separation_summerfield,p0 59.35 bar frozen,,"outside validity: summerfield: wall pressure never meets the criterion inside its validity range M in [2.84, 3.36] at p_c/p_a = 58.57, gamma = 1.1693"
+B,separation_schilling,p0 59.35 bar frozen,,"x_sep mm from throat (NaN: attached); eps_sep 23.846, p_sep/p_a 0.264, M_sep 3.744; 1-D wall pressure"
+B,separation_kalt_badal,p0 59.35 bar frozen,,"x_sep mm from throat (NaN: attached); eps_sep 21.788, p_sep/p_a 0.295, M_sep 3.687; 1-D wall pressure"
+B,separation_stark,p0 59.35 bar frozen,,"x_sep mm from throat (NaN: attached); eps_sep 23.561, p_sep/p_a 0.268, M_sep 3.737; 1-D wall pressure"
+B,separation_morrisette,p0 59.35 bar frozen,,"x_sep mm from throat (NaN: attached); eps_sep 23.814, p_sep/p_a 0.264, M_sep 3.743; 1-D wall pressure"
+B,bartz_q_Twg1100_throat,p0 59.35 bar,45265894.990958326,"Bartz C 0.026, T0 3138 K, gamma 1.209, CEA chamber cp/mu/Pr; h 22211 W/m2K"
+B,bartz_q_Twg1100_exit,p0 59.35 bar,4951854.2617354905,"Bartz C 0.026, T0 3138 K, gamma 1.209, CEA chamber cp/mu/Pr; h 2430 W/m2K"
+B,bartz_q_Twg1100_x=-20mm,p0 59.35 bar,16389510.518748494,"Bartz C 0.026, T0 3138 K, gamma 1.209, CEA chamber cp/mu/Pr; h 8042 W/m2K"

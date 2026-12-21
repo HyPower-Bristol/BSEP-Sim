@@ -1,0 +1,8 @@
+# source: Chao and Rossini 1965, PDF p4 (printed p377), Table V, 2-propanol rows (-dHc(o) liquid, 25 C, kcal/mol), as quoted by the authors; also the 2-propanol calorimetry summary of Table II (PDF p2, p375)
+# transcription method: table (typed); checked against image: yes
+# note: the authors list Parks and Moore 1939 and Parks, Mosley and Peterson 1950 as the modern prior measurements of 2-propanol
+source_of_value,year,ref_in_paper,minus_dHc_kcal_per_mol,unc_kcal,note
+Zubow,1903,20,474.9,,no uncertainty printed; older value
+Parks and Moore,1939,8,478.9,,no uncertainty printed
+Parks Mosley and Peterson,1950,9,479.2,?,printed as '479.2 +/- ?' (uncertainty not given in Table V); the 1950 paper itself prints 479.24 (see parks-mosley-peterson1950.md)
+Chao and Rossini (present),1965,,479.66,0.05,Table IV; uncertainty is 2 x standard deviation

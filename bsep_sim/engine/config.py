@@ -1,0 +1,585 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Engine configuration schema (single source of inputs for API, CLI and UI). SI units throughout.
+
+Every field is an explicit input: nothing here is a design recommendation. Defaults exist only where the value is a
+definition (e.g. standard sea-level pressure) or an explicit code choice documented in docs/models/engine-api.md.
+"""
+from __future__ import annotations
+
+import math
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from bsep_sim.engine.migrate import CONFIG_VERSION
+from bsep_sim.materials.liner import LINERS
+
+
+class _M(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class Operating(_M):
+    pc: float = Field(gt=0, description="chamber pressure, Pa (injector-end stagnation)")
+    of: float = Field(gt=0, description="oxidiser/fuel mass ratio")
+    eta_cstar: float = Field(gt=0, le=1.05, description="c* efficiency (input value)")
+    p_amb: float = Field(101325.0, gt=0, description="ambient pressure, Pa")
+    ipa_dfh_source: Literal["chao_rossini_1965", "snelson_skinner_1961", "parks_1950"] = "chao_rossini_1965"
+    fuel_T: float = Field(293.15, gt=0, description="fuel injection temperature, K (after the jacket if fuel-cooled)")
+    fuel: Literal["IPA", "ETHANOL", "METHANE", "RP1"] = Field("IPA", description="RP1: CEA RP-1 card, coolant properties "
+                                                              "from an n-dodecane surrogate (UNVALIDATED)")
+    fuel_water: float = Field(0.0, ge=0, lt=0.5, description="water mass fraction of the fuel stream (IPA or ETHANOL "
+                              "blends): performance, sizing and feed only; cooling unavailable (docs/models/propellants.md)")
+    oxidizer: Literal["LOX", "N2O"] = Field("LOX", description="N2O: self-pressurised, injected as saturated liquid at ox_T")
+    ox_T: float | None = Field(None, gt=0, description="oxidiser injection temperature, K; None = CEA LOx at 90.17 K; "
+                                                       "required for N2O (tank temperature, below 309.5 K)")
+    ox_p: float | None = Field(None, gt=0, description="oxidiser injection pressure, Pa; N2O: None or below p_sat(ox_T) "
+                               "= saturated liquid at ox_T (enthalpy of the CEA card)")
+    frozen: bool = Field(False, description="CEA nozzle expansion: False = shifting equilibrium")
+
+    @model_validator(mode="after")
+    def _ox_state(self):
+        if self.oxidizer == "N2O":
+            if self.ox_T is None:
+                raise ValueError("oxidizer N2O needs ox_T (tank temperature)")
+            if not 182.4 < self.ox_T < 309.52:
+                raise ValueError("oxidizer N2O: ox_T must be liquid, 182.4 K (triple point) < ox_T < 309.52 K (critical)")
+        if self.fuel_water and self.fuel not in ("IPA", "ETHANOL"):
+            raise ValueError("fuel_water is defined for IPA and ETHANOL only")
+        return self
+
+    @property
+    def prop(self):
+        from bsep_sim.thermochem.cea import fuel_spec
+        return dict(fuel=fuel_spec(self.fuel, self.fuel_water), ox=self.oxidizer, ox_T=self.ox_T, ox_p=self.ox_p)
+
+
+class Chamber(_M):
+    thrust: float | None = Field(None, gt=0, description="sea-level thrust target, N (sizes the throat)")
+    r_t: float | None = Field(None, gt=0, description="throat radius, m (alternative to thrust)")
+    eps: float = Field(gt=1, description="nozzle exit area ratio")
+    contraction: float = Field(gt=1, description="chamber/throat area ratio")
+    l_star: float = Field(gt=0, description="characteristic length, m")
+    theta_conv_deg: float = Field(gt=0, lt=90)
+    r_cu_over_rt: float = Field(ge=0, description="chamber-to-cone arc radius / r_t")
+    r1_over_rt: float = Field(ge=0, description="upstream throat radius / r_t")
+    r2_over_rt: float = Field(ge=0, description="downstream throat radius / r_t")
+    divergent: Literal["parabola", "cone", "tic"] = "parabola"
+    alpha_deg: float | None = Field(None, description="cone half-angle (cone only)")
+    theta_n_deg: float | None = None
+    theta_e_deg: float | None = None
+    l_frac: float | None = Field(None, gt=0, le=1.2, description="bell length fraction of the 15 deg cone")
+    moc_gamma: float | None = Field(None, gt=1.0, lt=1.7, description="gamma for the MOC contour (tic only); None = CEA "
+                                    "frozen chamber gamma, the value the 2-D Euler check uses")
+    lambda_div: float | None = Field(None, gt=0, le=1.0, description="divergence efficiency GIVEN for an imported or "
+                                     "modified contour (bsep_sim.nozzle.extension sets it, with its basis, for a "
+                                     "nozzle extension, cut-back or swap); None = the parabola Fig 4-12 node, or none")
+    contour_xr: list[tuple[float, float]] | None = Field(None, min_length=10, description="imported hot-wall contour "
+                                                         "[[x, r], ...] m, x increasing; throat = minimum radius, "
+                                                         "re-zeroed to x = 0 (bsep_sim.engine.hardware); replaces the "
+                                                         "parametric contour (the parametric fields are then unused)")
+
+    @model_validator(mode="after")
+    def _check(self):
+        if (self.thrust is None) == (self.r_t is None):
+            raise ValueError("give exactly one of thrust or r_t")
+        if self.divergent == "parabola" and None in (self.theta_n_deg, self.theta_e_deg, self.l_frac):
+            raise ValueError("parabola needs theta_n_deg, theta_e_deg, l_frac")
+        if self.divergent == "cone" and self.alpha_deg is None:
+            raise ValueError("cone needs alpha_deg")
+        if self.divergent == "tic" and (self.l_frac is None or not self.r2_over_rt > 0):
+            raise ValueError("tic needs l_frac and r2_over_rt > 0")
+        if self.contour_xr is not None:
+            xs = [p[0] for p in self.contour_xr]
+            if any(not (math.isfinite(x) and math.isfinite(r)) for x, r in self.contour_xr):
+                raise ValueError("contour_xr: x and r must be finite")
+            if any(b <= a for a, b in zip(xs, xs[1:])):
+                raise ValueError("contour_xr: x must increase strictly")
+            if any(r <= 0 for _, r in self.contour_xr):
+                raise ValueError("contour_xr: every radius must be > 0")
+            rs = [p[1] for p in self.contour_xr]
+            k = rs.index(min(rs))
+            if k in (0, len(rs) - 1) or rs[0] <= rs[k] or rs[-1] <= rs[k]:
+                raise ValueError("contour_xr: the throat (minimum radius) must lie inside the contour, with a larger radius at both ends")
+        return self
+
+
+def _check_points(pts, low):
+    if pts is not None:
+        if any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
+            raise ValueError("points: x must increase")
+        if any(not v > low for _, v in pts):
+            raise ValueError(f"points: values must be > {low:g}")
+
+
+class Station3(_M):
+    """A channel dimension given at the chamber, throat and exit; linear in local wall radius between them. `points`
+    replaces all three with a piecewise-linear profile along the axis, held constant beyond its ends."""
+    chamber: float = Field(gt=0)
+    throat: float = Field(gt=0)
+    exit: float = Field(gt=0)
+    points: list[tuple[float, float]] | None = Field(None, min_length=2, description="[[x / throat radius, value], ...]"
+                                                     ", x increasing (throat 0, + downstream); None = chamber/throat/exit")
+
+    @model_validator(mode="after")
+    def _points(self):
+        _check_points(self.points, 0.0)
+        return self
+
+
+Where = Literal["injector", "throat", "exit"] | float
+
+
+class Manifold(_M):
+    """Ring inlet and outlet headers of one single-pass circuit (bsep_sim.heat.manifold; docs/models/engine-sequence-api.md).
+    Square headers unless inlet_dh / outlet_dh are given. gammas are the tee momentum-recovery bounds, all run, worst
+    reported. K_in, K_out: sharp-edged entry (textbook 0.5) and Borda-Carnot exit (1.0), on the channel dynamic head."""
+    inlet_area: float = Field(gt=0, description="inlet header flow area, m2")
+    outlet_area: float = Field(gt=0, description="outlet header flow area, m2")
+    inlet_dh: float | None = Field(None, gt=0, description="inlet header hydraulic diameter, m; None = sqrt(area)")
+    outlet_dh: float | None = Field(None, gt=0, description="outlet header hydraulic diameter, m; None = sqrt(area)")
+    ports_in: int = Field(1, ge=1)
+    ports_out: int = Field(1, ge=1)
+    port_offset_deg: float = Field(0.0, description="angle of the first port from the first channel, deg")
+    gammas: list[float] = Field([0.0, 1.0], min_length=1, description="side-flow axial momentum fractions (0..1)")
+    K_in: float = Field(0.5, ge=0)
+    K_out: float = Field(1.0, ge=0)
+    roughness: float = Field(0.0, ge=0, description="header equivalent sand-grain roughness, m")
+
+    @model_validator(mode="after")
+    def _check(self):
+        if any(not 0.0 <= g <= 1.0 for g in self.gammas):
+            raise ValueError("manifold gammas must lie in [0, 1]")
+        if self.inlet_dh is None:
+            self.inlet_dh = math.sqrt(self.inlet_area)
+        if self.outlet_dh is None:
+            self.outlet_dh = math.sqrt(self.outlet_area)
+        return self
+
+
+class RoughnessOrientation(_M):
+    """Coolant-channel roughness by print orientation (bsep_sim.heat.roughness_orientation): each face of the channel (liner,
+    closeout, plain side, roof facets) gets Ra from the angle of its normal to the build direction, and ks from Stimpson 2016
+    Eq 9. Needs helix, and `cooling.build`; replaces `cooling.ra` / `roughness` in the friction. UNVALIDATED for printed hardware."""
+    curve: Literal["composite", "stimpson2016", "raeymaekers2025_2c", "kasperovich2021_lsm", "kasperovich2021_lsm_opt"] = Field(
+        "composite", description="published Ra(xi) table; see docs/models/heat-roughness-orientation.md")
+    points: list[tuple[float, float]] | None = Field(None, min_length=2, description="[[xi deg, Ra m], ...] replaces curve; xi is "
+                                                     "the angle between the outward face normal and the build direction")
+    mix: Literal["ra", "ks", "f"] = Field("ra", description="ra: Eq 9 of the perimeter-weighted Ra (basis of Eq 9); ks: mean "
+                                          "of per-face ks; f: mean of per-face friction factors")
+
+
+class Cooling(_M):
+    """One coolant circuit. layout 'single': one pass over [x_from, x_to] in `direction`.
+    layout 'up_and_back': two interleaved legs of n_channels/2 each over the same span; the first leg runs in
+    `direction`, the second returns, so inlet and outlet manifolds sit at the same end.
+    layout 'multi_pass': `passes` interleaved legs of n_channels/passes each, alternating direction (serpentine); the
+    whole circuit flow passes through every leg in series. 'up_and_back' is multi_pass with passes = 2."""
+    coolant: Literal["IPA", "LOX", "WATER", "ETHANOL", "METHANE", "RP1"]
+    mdot: float | None = Field(None, gt=0, description="coolant mass flow, kg/s; required for WATER (external "
+                               "coolant); for a propellant it replaces propellant flow x flow_fraction")
+    n_channels: int = Field(gt=0, description="channels around the circumference in this circuit's span")
+    layout: Literal["single", "up_and_back", "multi_pass"] = "single"
+    passes: int = Field(3, ge=2, le=6, description="number of interleaved legs for layout multi_pass")
+    x_from: Where = Field("injector", description="span start: name or x [m] from the throat (+ downstream)")
+    x_to: Where = Field("exit", description="span end")
+    width: Station3 = Field(description="circumferential channel width, m")
+    height: Station3 = Field(description="channel height, m")
+    wall: Station3 = Field(description="hot-wall (liner) thickness, m")
+    helix_deg: float = Field(0.0, ge=0, lt=80, description="constant channel angle to the generatrix, deg")
+    helix_points: list[tuple[float, float]] | None = Field(None, min_length=2, description="[[x / throat radius, angle deg], "
+                                                           "...]: angle varying along the axis; replaces helix_deg")
+    split_outside: tuple[float, float] | None = Field(None, description="[x1, x2] / throat radius: each channel is split in "
+                                                      "two upstream of x1 and downstream of x2 (n_channels counts them "
+                                                      "unsplit, at the throat); single layout only")
+    roughness: float = Field(0.0, ge=0, description="equivalent sand-grain roughness, m")
+    ra: float | None = Field(None, ge=0, le=50e-6, description="measured arithmetic roughness Ra, m: ks from Stimpson "
+                             "2016 Eq 9 (LPBF channels); replaces roughness")
+    roof_gable_deg: float = Field(0.0, ge=0, lt=60, description="printed-roof gable angle, deg (teardrop channel); "
+                                  "steady march only, the transient and wall-stress models keep the rectangle")
+    roof_overhang_deg: float | None = Field(None, gt=0, lt=80, description="channel roof shaped along the engine so that no "
+                                            "roof face is closer than this to horizontal, deg; replaces roof_gable_deg")
+    roof_overhang_points: list[tuple[float, float]] | None = Field(None, min_length=2, description="[[x / throat radius, deg], ...]: the roof "
+                                                                  "overhang limit varying along the axis (the printed 3-D channel needs more than the "
+                                                                  "slope rule gives where the wall curves); replaces the number in roof_overhang_deg, which stays the switch")
+    roof_shape: Literal["gable", "parallelogram"] = Field("gable", description="section of a roof_overhang_deg channel: gable (roof wall bent about an "
+                                                          "apex, liner floor narrowed) or parallelogram (both side walls lean the same way by the smaller roof "
+                                                          "angle, floor keeps its full width)")
+    roof_helix_at: Literal["liner", "closeout"] = Field("liner", description="radius at which the roof angle sees the helix: a constant-pitch helix is "
+                                                         "steeper at the closeout than at the liner, so 'closeout' sizes the roof for the steeper angle")
+    build: Literal["nozzle_up", "nozzle_down"] = Field("nozzle_up", description="print direction, used with roof_overhang_deg and roughness_orientation")
+    roughness_orientation: RoughnessOrientation | None = Field(None, description="Ra of each channel face from its print angle; "
+                                                               "None = one ra / roughness for the whole channel")
+    corner_fillet: float = Field(0.0, ge=0, description="channel corner radius, m (steady march only)")
+    direction: Literal["counter", "co"] = "counter"
+    p_in: float | None = Field(None, gt=0, description="coolant inlet pressure, Pa; None = solved so the jacket outlet "
+                               "meets the injector requirement Pc (1 + dp_inj/Pc) from `feed`")
+    T_in: float = Field(gt=0, description="coolant inlet temperature, K")
+    flow_fraction: float = Field(1.0, gt=0, le=1.0, description="fraction of that propellant's flow through the jacket")
+    correlation: Literal["dittus_boelter", "spencer_rousar"] = "dittus_boelter"
+    n_stations: int = Field(150, ge=20)
+    manifold: Manifold | None = Field(None, description="ring inlet/outlet headers (single layout only)")
+
+    @model_validator(mode="after")
+    def _check(self):
+        _check_points(self.helix_points, 0.0)
+        _check_points(self.roof_overhang_points, 0.0)
+        if self.roof_overhang_points and any(a >= 80 for _, a in self.roof_overhang_points):
+            raise ValueError("roof_overhang_points: angles must be < 80 deg")
+        if self.helix_points and any(a >= 80 for _, a in self.helix_points):
+            raise ValueError("helix_points: angles must be < 80 deg")
+        if self.split_outside is not None and (self.layout != "single" or not self.split_outside[0] < 0 < self.split_outside[1]):
+            raise ValueError("split_outside needs layout 'single' and x1 < 0 < x2")
+        if self.manifold is not None and self.layout != "single":
+            raise ValueError("manifold is supported for layout 'single' only")
+        if self.coolant == "WATER" and (self.mdot is None or self.p_in is None):
+            raise ValueError("WATER coolant needs mdot and p_in")
+        if self.n_channels % self.n_legs:
+            raise ValueError(f"{self.layout} needs n_channels divisible by {self.n_legs}")
+        return self
+
+    @property
+    def n_legs(self):
+        return {"single": 1, "up_and_back": 2}.get(self.layout, self.passes)
+
+
+class Flange(_M):
+    """Bolted joint loaded by the jacket pressure end load (bsep_sim.structures.survival.flange_check)."""
+    seal_diameter: float = Field(gt=0, description="effective seal diameter, m")
+    n_bolts: int = Field(gt=0)
+    bolt_stress_area: float = Field(gt=0, description="tensile stress area of one bolt, m2")
+    bolt_proof_strength: float = Field(gt=0, description="bolt proof strength, Pa")
+    bolt_uts: float = Field(gt=0, description="bolt ultimate tensile strength, Pa")
+    gasket_load: float = Field(0.0, ge=0, description="seal compression load, N")
+    preload_stress: float | None = Field(None, gt=0, description="bolt preload stress, Pa (for the separation margin)")
+
+
+class InjectorPlate(_M):
+    """Clamped circular injector face plate under the propellant dome pressure (survival.clamped_plate)."""
+    radius: float = Field(gt=0, description="clamped radius, m")
+    thickness: float = Field(gt=0, description="m")
+    T: float | None = Field(None, gt=0, description="plate temperature for the allowables, K (None = T_start)")
+
+
+class Structures(_M):
+    """Wall margin screen (bsep_sim.structures). Required factors are user inputs: no standard's value is assumed."""
+    tensile_condition: str = "wrought_SM_T19"
+    modulus_condition: str = "wrought_SM_T4"
+    expansion_condition: str = "wrought_SM_T5"
+    skip_life_without_ra: bool = Field(False, description="tensile table without RA: report yield and shakedown, "
+                                       "LCF life not assessed (NaN), and the run continues")
+    T_start: float = Field(293.15, gt=0, description="uniform pre-fire temperature of the cycle definition, K")
+    closeout_thickness: float | None = Field(None, gt=0, description="channel closeout thickness, m: adds the "
+                                             "closeout-restraint membrane to the yield screen; None leaves it out "
+                                             "(screen then non-conservative at the hot face)")
+    RA_pct: float | None = Field(None, gt=0, le=100, description="reduction of area if the tensile table has none")
+    required_sf_yield: float | None = Field(None, gt=0)
+    required_cycles: float | None = Field(None, gt=0)
+    meop_g: float | None = Field(None, gt=0, description="survival checks: max expected operating pressure of the jacket, Pa "
+                                 "gauge; None = feed.p_fuel_delivery - ambient (zero-flow delivery pressure)")
+    proof_factor: float | None = Field(None, gt=0, description="proof factor x MEOP; None = 1.5 (NASA JSC 65828 Table 3.3.1.6-1)")
+    burst_factor: float | None = Field(None, gt=0, description="design burst factor x MEOP; None = 2.5 (same table, pressure components)")
+    printed: Literal["wrought", "lpbf_HIP_HT_Sufiiarov2022", "lpbf_STDA_Li2024", "lpbf_ST_Li2024", "lpbf_AB_Li2024"] = Field(
+        "wrought", description="survival checks: material condition; wrought = the tables as they are (default), others scale "
+                               "Sy, Su, elongation by held LPBF/wrought ratios (bsep_sim.structures.printed)")
+    n_fires: int = Field(3, ge=1, description="creep screen: fires to survive")
+    burn_time: float = Field(5.0, gt=0, description="creep screen: seconds at steady wall temperature per fire")
+    header_wall: float | None = Field(None, gt=0, description="inlet/outlet header wall thickness, m (needs cooling.manifold)")
+    flange: "Flange | None" = None
+    injector_plate: "InjectorPlate | None" = None
+
+
+class Feed(_M):
+    """Feed-pressure budget at the stand interface (absolute pressures). Engine-side line/valve losses are inputs:
+    no default value is assumed; the budget reports the margin left for them when they are zero."""
+    p_fuel_delivery: float = Field(gt=0, description="max fuel delivery pressure at the interface, Pa abs")
+    p_ox_delivery: float = Field(gt=0, description="max oxidiser delivery pressure at the interface, Pa abs")
+    dp_inj_over_pc_fuel: float = Field(gt=0)
+    dp_inj_over_pc_ox: float = Field(gt=0)
+    dp_lines_fuel: float = Field(0.0, ge=0)
+    dp_lines_ox: float = Field(0.0, ge=0)
+    dp_orifice_fuel: float = Field(0.0, ge=0, description="drop across an orifice between jacket outlet and injector, "
+                                                          "Pa (raises jacket pressure, e.g. to keep IPA supercritical)")
+    dp_orifice_ox: float = Field(0.0, ge=0)
+    mdot_fuel_max: float | None = Field(None, gt=0)
+    mdot_ox_max: float | None = Field(None, gt=0)
+
+
+class Deposit(_M):
+    """Silicone-additive (PDMS) SiO2 deposit as a gas-side series resistance (bsep_sim.heat.deposit). Uniform layer;
+    UNVALIDATED for wall temperature (flagged). Published k 0.62 W/(m K) (Agena porous layer), thickness 30-140 um."""
+    thickness: float = Field(gt=0, le=1e-3, description="deposit thickness, m (published 30-140 um)")
+    conductivity: float = Field(0.62, gt=0, description="deposit conductivity, W/(m K) (Agena porous SiO2 0.62)")
+
+
+class GasRoughness(_M):
+    """Hot-gas-side wall roughness (bsep_sim.heat.roughness; Norris-form factor on the Bartz coefficient). Give exactly one of
+    ks (sand-grain), k_rms or ra (converted with Flack and Schultz 2010 Eq 27, errors +113 %/+106 % at 2.5/5.0 um rms and -28 % at
+    26.4 um; skewness unknown for printed walls). Optional finished (smooth) region. UNVALIDATED for combustion gas."""
+    ks: float | None = Field(None, ge=0, le=500e-6, description="equivalent sand-grain roughness ks, m")
+    k_rms: float | None = Field(None, ge=0, le=200e-6, description="rms roughness height, m (ks by Flack-Schultz Eq 27)")
+    ra: float | None = Field(None, ge=0, le=100e-6, description="arithmetic mean roughness Ra, m (k_rms = sqrt(pi/2) Ra, Gaussian)")
+    skewness: float = Field(0.0, gt=-1, description="height skewness Sk for the Flack-Schultz conversion (printed walls unknown)")
+    finished_from: Where | None = Field(None, description="start of a finished (smooth, ks = 0) hot-wall region: name or x [m] from the throat")
+    finished_to: Where | None = Field(None, description="end of the finished region")
+    smooth_below: Literal["nikuradse_5", "boldman_20", "none"] = Field(
+        "nikuradse_5", description="hydraulically smooth criterion: ks+ < 5 (Nikuradse), ks+ < 20 (sublayer height, Boldman 1970) or none")
+
+    @model_validator(mode="after")
+    def _one(self):
+        if sum(v is not None for v in (self.ks, self.k_rms, self.ra)) != 1:
+            raise ValueError("give exactly one of ks, k_rms, ra")
+        if (self.finished_from is None) != (self.finished_to is None):
+            raise ValueError("finished_from and finished_to go together")
+        return self
+
+
+class GasSide(_M):
+    """Hot-gas heat load relative to Bartz: h = Bartz x scale x ratio(x / r_t). ratio_table is a CFD/Bartz coefficient
+    ratio (data/gas_side/*.csv, columns x_over_rt, h_ratio) computed for one engine and carried to others by x/r_t:
+    an extrapolation away from that engine's pressure, size and mixture (flagged). None of these is a fit."""
+    scale: float = Field(1.0, gt=0, description="multiplier on Bartz (1 = as published; 0.247 = the 2.3x case)")
+    ratio_table: str | None = Field(None, description="CSV path relative to the repository: CFD/Bartz ratio along x/r_t")
+    radiation: bool = Field(False, description="add H2O and CO2 gas radiation to the wall heat flux "
+                            "(Kirchberger et al. 2008 correlation, bsep_sim.heat.radiation); off by default, UNVALIDATED")
+    roughness: GasRoughness | None = Field(None, description="rough hot wall (off by default); UNVALIDATED for combustion gas")
+    model: Literal["bartz", "integral"] = Field(
+        "bartz", description="gas-side model: Bartz Eq 7 (default) or the integral boundary-layer march from the injector face "
+        "(Elliott, Bartz and Silver method as described in Bartz 1965, bsep_sim.heat.gas_integral)")
+    integral_cf: Literal["adiabatic", "film"] = Field(
+        "adiabatic", description="integral model skin-friction property basis: adiabatic-wall (JPL TR 32-415 'properties as in Ref. 11') or film temperature")
+    integral_n: float = Field(0.1, ge=0, le=0.25, description="integral model Stanton interaction exponent n (Bartz 1965 selected 0.1; limits 0 and 0.25)")
+    integral_re_theta0: float = Field(425.0, gt=0, description="integral model: momentum-thickness Reynolds number at the injector face "
+                                      "(425 = start of the Coles table; an assumption for a combustor face)")
+
+
+class Coating(_M):
+    """Thermal-barrier coating on the hot face as a gas-side series layer between any deposit and the metal
+    (bsep_sim.heat.deposit.DepositGas). k and thickness are inputs (plasma-sprayed YSZ 0.6-1.0 W/(m K): data/extracted/survival/
+    zirconia_chamber_coatings.csv). Bond-line temperature = metal hot face + q t_bond / k_bond; compared with the user's
+    limits when given, none is assumed. Not in the wall-stress model; no spall or delamination model."""
+    thickness: float = Field(gt=0, le=1e-3, description="coating thickness, m")
+    conductivity: float = Field(gt=0, description="coating conductivity, W/(m K)")
+    bond_thickness: float = Field(0.0, ge=0, le=500e-6, description="bond coat thickness, m (0 = bond line at the metal)")
+    bond_conductivity: float | None = Field(None, gt=0, description="bond coat conductivity, W/(m K); needed if bond_thickness > 0")
+    bond_T_limit: float | None = Field(None, gt=0, description="bond-line temperature limit, K (user's; none assumed)")
+    surface_T_limit: float | None = Field(None, gt=0, description="coating surface temperature limit, K (user's; none assumed)")
+
+    @model_validator(mode="after")
+    def _bond(self):
+        if self.bond_thickness > 0 and self.bond_conductivity is None:
+            raise ValueError("bond_thickness > 0 needs bond_conductivity")
+        return self
+
+
+class ChannelFault(_M):
+    """One blocked, partly blocked or rougher channel (analysis.channel_fault). flow_loss: the faulty channel passes
+    (1 - flow_loss) of the mean flow of the others, set by an added local loss; or ra: that channel's roughness Ra [m]
+    replaces the circuit's. Ideal headers (no ring loss): flow redistributes by the common channel pressure drop."""
+    circuit: int = Field(0, ge=0)
+    flow_loss: list[float] = Field(default_factory=list, description="fractions in (0, 1)")
+    ra: list[float] = Field(default_factory=list, description="alternative channel Ra values, m")
+
+    @model_validator(mode="after")
+    def _chk(self):
+        if any(not 0 < f < 1 for f in self.flow_loss):
+            raise ValueError("flow_loss fractions must be in (0, 1); a fully blocked channel is not modelled")
+        if not (self.flow_loss or self.ra):
+            raise ValueError("give flow_loss and/or ra")
+        return self
+
+
+class Screens(_M):
+    """Optional survival screens in analyze(); each off by default."""
+    axial_conduction: bool = Field(False, description="axial conduction fin screen at the throat (bsep_sim.heat.axial)")
+    ipa_decomposition: bool = Field(False, description="IPA decomposition exposure along the jacket (bsep_sim.heat.decomposition)")
+
+
+class Film(_M):
+    """Fuel film (SP-8124 App. A/B, bsep_sim.heat.film). operating.of stays the OVERALL O/F; the core burns at
+    of/(1 - fraction). Held-out CR-171714 validation does not support the film credit (docs/models/heat-film.md):
+    every result with a film is UNVALIDATED and flagged so."""
+    fraction: float = Field(gt=0, lt=0.5, description="film flow as a fraction of total fuel flow")
+    x_injection: Where = "injector"
+    state: Literal["gas", "liquid"] = Field("gas", description="liquid needs X_e inside SP-8124 Fig B-1")
+    t_inj: float = Field(293.15, gt=0, description="film injection temperature, K")
+    psi_m_inj: float = Field(3.5, description="SP-8124 p87 entrainment multiplier at injection, 3-4 (gas film)")
+    psi_l: float = Field(0.04, description="SP-8124 p87 liquid-film downstream constant, 0.025-0.06")
+    delta: float = Field(1.0, description="SP-8124 p87 liquid-film constant, 1.0-1.6 orifice, 0.4 swirl")
+    performance_penalty: bool = Field(True, description="two-stream-tube c*/Isp penalty (unmixed film, upper bound)")
+    slot_height: float | None = Field(None, gt=0, description="gas film: equivalent slot height s_i (film flow area / "
+                                                             "circumference), m")
+    u_c: float | None = Field(None, gt=0, description="gas film: coolant injection velocity, m/s")
+
+    @model_validator(mode="after")
+    def _gas_inputs(self):
+        if self.state == "gas" and (self.slot_height is None or self.u_c is None):
+            raise ValueError("gas film needs slot_height and u_c (injector design inputs; no default assumed)")
+        return self
+
+
+class Transient(_M):
+    """Start-up, firing and shutdown of cooling circuit 0 (analysis.transient; docs/models/engine-sequence-api.md).
+    Time zero is the start of the Pc rise (ramp) or the first Pc > 5 (AEL channel units) sample.
+    ramp profile: oxidiser flow rises 0 -> 1 over pc_ramp starting ox_lead before t = 0; fuel (coolant) flow and Pc
+    rise 0 -> 1 over [0, pc_ramp]; all hold until `burn`; Pc and oxidiser fall to 0 over shutdown_ramp; the fuel
+    flow falls the same way but starts fuel_lag after Pc passes below 50 %.
+    ael profile: the measured Pc, fuel and oxidiser flow channels of an AEL HDF5 file, each normalised by its own mean
+    over 2.0-4.5 s after Pc first exceeds 5 (channel units) and applied to the engine's nominal values; `burn`
+    holds the steady part so cut-off falls at `burn` s (longer than measured only).
+    table profile: the user's own time table (bsep_sim.engine.profile): Pc and the flows as fractions of nominal (or in bar and
+    kg/s), linear between rows; `burn` is not used, cut-off is where Pc falls below 50 %.
+    All profiles: coolant outlet pressure p_out = Pc(t) + dp_inj (mdot/mdot0)^2, floored at 1 atm, where dp_inj is
+    the steady jacket-outlet pressure minus Pc (injector dP plus any orifice). The AEL injector-pressure channel
+    (channels.inj_p) is deliberately NOT used for p_out, so start-up does not depend on another stand's plumbing."""
+    profile: Literal["ramp", "ael", "table"] = "ramp"
+    ox_lead: float = Field(0.5, ge=0, description="ramp: oxidiser flow leads t = 0 by this, s")
+    pc_ramp: float = Field(0.25, gt=0, description="ramp: rise time of Pc and flows, s")
+    burn: float | None = Field(None, gt=0, description="ramp: time Pc starts to fall, s (default 5.0); ael: stretch "
+                                                       "the steady part so cut-off is at this time, None = as measured")
+    shutdown_ramp: float = Field(0.1, gt=0)
+    fuel_lag: float = Field(0.0, ge=0, description="coolant flow held at nominal this long after Pc < 50 %, s")
+    p_hold: float = Field(101325.0, gt=0, description="floor on the jacket outlet pressure, Pa abs: 1 atm = open to "
+                                                      "the chamber; higher = a back-pressure (relief) element at the "
+                                                      "jacket outlet that keeps the coolant pressurised at shutdown")
+    t_after: float = Field(6.0, gt=0, description="time simulated after cut-off, s")
+    ael_file: str | None = Field(None, description="ael: HDF5 path")
+    channels: dict[str, str] = Field({"pc": "PTX101", "fuel_mdot": "M730", "ox_mdot": "M801", "inj_p": "PTX105"},
+                                     description="ael: channel ids for pc, fuel_mdot, ox_mdot (inj_p is not used)")
+    n_stations: int = Field(40, ge=10)
+    n_liner: int = Field(5, ge=2)
+    closeout_thickness: float | None = Field(None, gt=0, description="m; None = structures.closeout_thickness")
+    re_turb: float = Field(1.0e4, gt=2300)
+    table: dict[str, list[float]] | None = Field(None, description="table: columns against time, s (t, and any of pc, "
+                                                 "fuel, ox as fractions of nominal, or pc_bar, fuel_kg_s, ox_kg_s); see "
+                                                 "bsep_sim.engine.profile")
+    table_file: str | None = Field(None, description="table: CSV path (header row of those column names)")
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.profile != "table" and (self.table is not None or self.table_file is not None):
+            raise ValueError("table and table_file are for profile 'table'")
+        if self.profile == "table":
+            if (self.table is None) == (self.table_file is None):
+                raise ValueError("profile 'table' needs exactly one of table or table_file")
+            if self.ael_file is not None:
+                raise ValueError("ael_file is for profile 'ael'")
+            if self.table is not None:
+                from bsep_sim.engine.profile import check_columns
+                check_columns(self.table)
+        elif self.profile == "ramp":
+            if self.ael_file is not None:
+                raise ValueError("ael_file is for profile 'ael'")
+            if self.burn is None:
+                self.burn = 5.0
+        else:
+            if self.ael_file is None:
+                raise ValueError("profile 'ael' needs ael_file")
+            missing = {"pc", "fuel_mdot", "ox_mdot"} - set(self.channels)
+            extra = set(self.channels) - {"pc", "fuel_mdot", "ox_mdot", "inj_p"}
+            if missing or extra:
+                raise ValueError(f"channels: missing {sorted(missing)}, unknown {sorted(extra)}")
+        return self
+
+
+class Injector(_M):
+    """Ox-centred bi-swirl coaxial elements (injector/design.py): inner LOx swirler sized by swirl.size (inviscid),
+    outer fuel swirler by swirl.size_outer_stage_fixed_core around the LOx post; the friction model is then run on the
+    sized geometry. Element choices are inputs; the defaults are the E4 heritage values (E4 Test document Table 2)."""
+    n_elements: int = Field(ge=1, description="number of coaxial elements (no default: a design choice)")
+    cone_ox_deg: float = Field(120.7, gt=0, lt=180, description="inner (LOx) full spray cone angle, deg (E4: 120.7)")
+    n_inlets_ox: int = Field(2, ge=1, description="LOx tangential inlets per element (E4: 2)")
+    n_inlets_fuel: int = Field(3, ge=1, description="fuel tangential inlets per element (E4: 3)")
+    rbar_in_ox: float = Field(1.0, gt=0, description="LOx inlet arm radius / nozzle radius")
+    rbar_in_fuel: float = Field(1.0, gt=0, description="fuel inlet arm radius / nozzle radius")
+    t_post: float = Field(gt=0, description="LOx post wall + clearance, m (not dimensioned on the E4 drawing: no "
+                                            "heritage value, so no default)")
+    resize_to_friction: bool = Field(True, description="also scale each swirler so the friction model gives the "
+                                                       "design pressure drop")
+
+
+class OrificeInjector(_M):
+    """Plain-orifice injector (bsep_sim.injector.orifice; docs/models/injector-n2o.md). Oxidiser and fuel each through
+    n round holes at the feed block's pressure drops. Cd are inputs (published: Dyer 2007 0.66; Waxman 2013 0.6-0.8
+    for N2O by inlet geometry). N2O flow model: nhne (Dyer/Solomon, default), spi or hem; all three are reported."""
+    n_holes_ox: int = Field(ge=1)
+    n_holes_fuel: int = Field(ge=1)
+    cd_ox: float = Field(gt=0, le=1)
+    cd_fuel: float = Field(gt=0, le=1)
+    n2o_model: Literal["nhne", "spi", "hem"] = "nhne"
+
+
+class NozzleLosses(_M):
+    """Delivered-Isp losses beyond divergence (bsep_sim.nozzle.losses, bsep_sim.nozzle.kinetics; docs/models/nozzle-losses.md).
+    Off unless this block is present. Both losses are UNVALIDATED for LOx/IPA."""
+    boundary_layer: bool = Field(True, description="friction and heat-transfer loss (Powell TM 33-548 App. A with the Bartz "
+                                 "1955 integral momentum equation)")
+    kinetics: bool = Field(True, description="finite-rate recombination loss (GRI-Mech 3.0 rates, quasi-1D)")
+    t_wall_over_t0: float | None = Field(None, gt=0, lt=1, description="hot-wall / stagnation temperature for the boundary "
+                                         "layer when there is no cooling block (with a regen march its T_wg is used)")
+
+
+class EngineConfig(_M):
+    schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
+                                "older files are upgraded on load, `bsep migrate FILE` shows how")
+    name: str
+    operating: Operating
+    chamber: Chamber
+    cooling: list[Cooling] | None = Field(None, min_length=1)
+    feed: "Feed | None" = None
+    structures: Structures | None = None
+    film: Film | None = None
+    deposit: Deposit | None = None
+    coating: Coating | None = Field(None, description="thermal-barrier coating layer with bond-line check (off by default)")
+    channel_fault: ChannelFault | None = Field(None, description="one blocked or rougher channel what-if (off by default)")
+    screens: Screens | None = None
+    gas_side: GasSide | None = None
+    transient: Transient | None = None
+    injector: Injector | None = None
+    orifice_injector: OrificeInjector | None = None
+    losses: NozzleLosses | None = None
+    limits_profile: str | None = Field(None, description="named set of design limits that travel with this design (server: lpbf_in718); "
+                                       "None = no limits beyond the feed margin")
+    limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}; "
+                                "overrides the profile; a null entry removes one")
+    liner: Literal[LINERS] = Field("IN718", description="liner material CONDITION (bsep_sim.materials.liner names; "
+                                   "properties and sources in bsep_sim.materials.registry). IN718 conditions use the "
+                                   "structures.*_condition tables; every other condition takes its structural properties "
+                                   "from the registry and says 'no data for <property>' where none is held")
+    gas_side_constant: Literal["bartz_1957", "bartz_1965"] = Field(
+        "bartz_1957", description="Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615); "
+                                  "published alternatives, neither tuned (docs/models/heat-gas-side.md)")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_circuit(cls, d):
+        if isinstance(d, dict) and isinstance(d.get("cooling"), dict):
+            d = {**d, "cooling": [d["cooling"]]}
+        return d
+
+    @model_validator(mode="after")
+    def _liner(self):
+        for k in self.cooling or []:
+            if k.coolant == "ETHANOL" and self.operating.fuel != "ETHANOL":
+                raise ValueError("ETHANOL coolant needs operating.fuel ETHANOL")
+            if k.coolant == "IPA" and self.operating.fuel != "IPA":
+                raise ValueError("IPA coolant needs operating.fuel IPA")
+            if k.coolant == "LOX" and self.operating.oxidizer != "LOX":
+                raise ValueError("LOX coolant needs operating.oxidizer LOX")
+            if k.coolant in ("METHANE", "RP1") and self.operating.fuel != k.coolant:
+                raise ValueError(f"{k.coolant} coolant needs operating.fuel {k.coolant}")
+            if k.coolant in ("IPA", "ETHANOL", "METHANE", "RP1") and self.operating.fuel_water:
+                raise ValueError("cooling with a water blend is unavailable: no honest blend transport properties "
+                                 "(docs/models/propellants.md); use neat fuel or remove the cooling block")
+        if self.injector is not None and (self.operating.oxidizer != "LOX" or self.operating.fuel not in ("IPA", "ETHANOL")
+                                          or self.operating.fuel_water):
+            raise ValueError("the swirl injector is coded for LOX with neat IPA or ETHANOL; use orifice_injector")
+        if self.injector is not None and self.orifice_injector is not None:
+            raise ValueError("give one of injector or orifice_injector")
+        if self.film is not None and self.operating.fuel != "IPA":
+            raise ValueError("the film model is coded for IPA only")
+        return self
+
+    def deg(self, v):
+        return None if v is None else math.radians(v)

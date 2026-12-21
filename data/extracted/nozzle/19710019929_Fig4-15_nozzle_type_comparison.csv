@@ -1,0 +1,9 @@
+# source: Huzel and Huang NASA SP-125 (NTRS 19710019929), Fig. 4-15 "Comparison of nozzle shapes", printed p. 92 (PDF p. 101). All shown scaled to the same thrust, area ratio 36:1, and theoretical nozzle efficiency; Cf efficiency 98.3 percent (altitude) as printed. Percentages relative to the cone (cone = 100 percent).
+# transcription method: table (typed from figure annotations); checked against image: yes
+nozzle,Dp_over_Dt,nozzle_length_percent,overall_length_percent,overall_diameter_percent
+cone,-,100,100,100
+bell,-,74.2,78,100
+spike,1.3,41.4,51,105
+E-D (expansion-deflection),1.3,41.4,51,102.5
+R-F (reverse flow),5,24.9,21,130
+H-F (horizontal flow),10,14.5,12,194

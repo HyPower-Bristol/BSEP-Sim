@@ -1,0 +1,170 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""One design -> metrics per case. `Problem` is picklable (process pool): it holds the spec, the prepared base config and an optional
+custom evaluator (a module-level function `f(values: dict) -> {metric: value}`, used by the analytic test problems)."""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import time
+
+from bsep_sim.optimise import macros as mc
+from bsep_sim.optimise import metrics as mt
+from bsep_sim.optimise.spec import StudySpec, check_variable_path, get_path, set_path
+
+BIG = 1e9
+CRASH = (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError, TypeError, mt.MetricError)
+
+
+class Problem:
+    def __init__(self, spec: StudySpec, evaluator=None):
+        self.spec, self.evaluator = spec, evaluator
+        self.base = None if evaluator else spec.base_dict()
+        self.cases = {"base": {}} if evaluator or not spec.cases else spec.cases
+        self.needed = list(dict.fromkeys([o.metric for o in spec.objectives] + [c.metric for c in spec.constraints] + list(spec.record)))
+        self.check()
+
+    def check(self):
+        sp = self.spec
+        errs = []
+        for o in [*sp.objectives, *sp.constraints]:
+            if o.case not in ("worst", "best", *self.cases):
+                errs.append(f"{o.metric}: case '{o.case}' is not worst, best or one of {list(self.cases)}")
+        if not self.evaluator:
+            for v in sp.variables:
+                e = check_variable_path(v, mc.MACROS)
+                if e:
+                    errs.append(e)
+            try:
+                mc.check_macros(sp.macros, [v.path for v in sp.variables])
+            except ValueError as e:
+                errs.append(str(e))
+            for n in self.needed:
+                try:
+                    why = mt.why_not(mt.get(n), self.base, sp.metric_params)
+                except mt.MetricError as e:
+                    why = str(e)
+                if why:
+                    errs.append(f"metric '{n}' is not available: {why}")
+        if errs:
+            raise ValueError("study spec problems:\n  " + "\n  ".join(errs))
+
+    # -- design variables <-> config -------------------------------------------------------------------------------------
+    def values(self, u):
+        return {v.path: v.decode(x) for v, x in zip(self.spec.variables, u)}
+
+    def start(self):
+        out = {}
+        for v in self.spec.variables:
+            s = v.start
+            if s is None and not v.path.startswith("@") and self.base is not None and v.kind != "choice":
+                try:
+                    c = get_path(self.base, v.path)
+                    s = c / v.scale if isinstance(c, (int, float)) and v.low <= c / v.scale <= v.high else None
+                except (KeyError, IndexError, TypeError):
+                    s = None
+            out[v.path] = (s if s is not None else v.decode(0.5)) if v.kind != "choice" else (v.start if v.start in v.choices else v.choices[0])
+            if v.kind == "int":
+                out[v.path] = int(round(out[v.path]))
+        return out
+
+    def design(self, values, case=None):
+        d = copy.deepcopy(self.base)
+        macro_vals = {}
+        for v in self.spec.variables:
+            x = values[v.path] if v.kind == "choice" else values[v.path] * v.scale
+            if v.path.startswith("@"):
+                macro_vals[v.path[1:]] = x
+            else:
+                set_path(d, v.path, x)
+        mc.apply_macros(d, self.spec.macros, macro_vals)
+        if case:
+            d.update(copy.deepcopy(self.cases[case]))
+        return d
+
+    def key(self, values, extra=""):
+        raw = json.dumps([self.spec.model_dump(mode="json", exclude={"method", "objectives", "constraints", "verify", "sens_step", "reference", "description"}),
+                          self.base, sorted(self.needed), self.spec.ipa_table, extra, {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
+                         sort_keys=True, default=str)
+        return hashlib.sha1(raw.encode()).hexdigest()[:16]
+
+    # -- evaluation -------------------------------------------------------------------------------------------------------
+    def evaluate(self, values, base_over=None, ipa_table=None):
+        t0 = time.time()
+        rec = dict(status="ok", reason="", metrics={})
+        try:
+            if self.evaluator:
+                rec["metrics"] = {f"{k}@base": float(v) for k, v in self.evaluator(values).items()}
+            else:
+                from bsep_sim.engine.analysis import analyze
+                from bsep_sim.engine.config import EngineConfig
+                d = self.design(values)
+                for k, v in (base_over or {}).items():
+                    set_path(d, k, v)
+                for cname, blocks in self.cases.items():
+                    dc = {**d, **copy.deepcopy(blocks)}
+                    res = analyze(EngineConfig.model_validate(dc), ipa_table=self.spec.ipa_table if ipa_table is None else ipa_table)
+                    for n, v in mt.compute(self.needed, res, self.spec.metric_params).items():
+                        rec["metrics"][f"{n}@{cname}"] = v
+        except CRASH as e:
+            txt = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'config'}: {x['msg']}" for x in e.errors()) if hasattr(e, "errors") else (str(e).splitlines() or [""])[0]
+            rec.update(status="failed", reason=f"{type(e).__name__}: {txt[:300]}", metrics={})
+        rec["elapsed_s"] = time.time() - t0
+        return rec
+
+    # -- scoring ----------------------------------------------------------------------------------------------------------
+    def agg(self, metric, rule, higher_is_worse, m):
+        vals = {c: m[f"{metric}@{c}"] for c in self.cases}
+        if any(v != v for v in vals.values()):
+            raise mt.MetricError(f"{metric} is NaN" + (f" in case {[c for c, v in vals.items() if v != v][0]}" if len(vals) > 1 else ""))
+        if rule in ("worst", "best"):
+            return (max if higher_is_worse == (rule == "worst") else min)(vals.values())
+        return vals[rule]
+
+    def score(self, rec):
+        """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/ok."""
+        if rec["status"] == "failed":
+            return dict(status="failed", reason=rec["reason"], objs=[math.nan] * len(self.spec.objectives), cons=[math.nan] * len(self.spec.constraints),
+                        spread=[math.nan] * len(self.spec.objectives), violation=BIG, feasible=False)
+        m, sp = rec["metrics"], self.spec
+        try:
+            objs = [self.agg(o.metric, o.case, o.sense == "min", m) for o in sp.objectives]
+            cons = [self.agg(c.metric, c.case, c.op == "<=", m) for c in sp.constraints]
+        except mt.MetricError as e:
+            return self.score(dict(status="failed", reason=f"MetricError: {e}"))
+        spread = [max(m[f"{o.metric}@{c}"] for c in self.cases) - min(m[f"{o.metric}@{c}"] for c in self.cases) for o in sp.objectives]
+        bad, viol = [], 0.0
+        for c, v in zip(sp.constraints, cons):
+            short = (c.limit - v) if c.op == ">=" else (v - c.limit)
+            if short > 1e-9 * max(1.0, abs(c.limit)):
+                viol += short / max(abs(c.limit), 1.0)
+                bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
+        return dict(status="infeasible" if bad else "ok", reason="; ".join(bad), objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
+
+    def scalar(self, sc):
+        """Single-objective figure to minimise: weighted sum (max objectives negated); infeasible designs rank behind every feasible one by violation."""
+        if sc["status"] == "failed":
+            return 2 * BIG
+        if not sc["feasible"]:
+            return BIG + sc["violation"]
+        return sum(o.weight * (v if o.sense == "min" else -v) for o, v in zip(self.spec.objectives, sc["objs"]))
+
+    def vector(self, sc):
+        return [v if o.sense == "min" else -v for o, v in zip(self.spec.objectives, sc["objs"])]
+
+
+_P = None
+
+
+def init_worker(problem):
+    global _P
+    _P = problem
+    import os
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+
+def work(job):
+    values, kw = job
+    return _P.evaluate(values, **kw)

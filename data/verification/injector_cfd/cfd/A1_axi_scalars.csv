@@ -1,0 +1,21 @@
+# A1_axi coarse, Injector VOF CFD (interFoam v2406), 2026-12-12; original: <work-dir>\injector_xcheck\A1_axi_scalars.csv
+# Stop rule met at t = 6.87 ms (3.08 t_fill): Cd window means 0.44072 / 0.44066, rel 1.2e-4; average over last 2 ms (about 8.6 nozzle flow-throughs); 27840 steps, 3 ranks, 7496 s wall.
+# Exit mdot 0.25% below imposed (std 0.0048 kg/s); Cd with imposed mdot 0.44067. Air core present. Solver nCorr 2, nAlphaCorr 1, momentumPredictor no (timing only).
+# Axisymmetric imposed-band inlet: NO tangential-port entry loss modelled, so not the full-injector Cd. Exit face open except 0.5 mm lip; wedge 5 deg.
+# spray_half_angle_deg is a near-exit value dz/2 upstream of the exit (film still turning outward), not the far-field cone.
+# spray_full_angle_10mm_deg redefined: 2 atan((r_c15 - r_c10)/5 mm) with r_c the alpha-weighted sheet centroid (6.04 mm at 10 mm, 8.75 mm at 15 mm); indicative only (alpha>0.5 edge found nothing, sheet thinner than the 0.35 mm gas-box cells).
+# The measured Cd was known before this run's setup was final; see the disclosure in docs/verification/injector-cfd.md.
+quantity,value,unit,mesh
+mdot_kg_s,0.161806,kg/s,coarse
+dP_Pa,732273,Pa,coarse
+Cd,0.439566,-,coarse
+air_core_radius_exit_m,0.0011555,m,coarse
+film_thickness_exit_m,0.000594505,m,coarse
+u_axial_mean_m_s,30.1395,m/s,coarse
+u_swirl_mean_m_s,18.0732,m/s,coarse
+spray_half_angle_deg,5.38404,deg,coarse
+spray_full_angle_10mm_deg,56.8042,deg,coarse
+swirl_number_exit,0.499837,-,coarse
+n_cells,40624,-,coarse
+first_cell_m,1.5087e-05,m,coarse
+t_avg_s,0.002,s,coarse

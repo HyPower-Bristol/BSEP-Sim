@@ -1,0 +1,13 @@
+# Abaqus 2026 HF5, 3-D TC-A channel sector, throat plane x=0, 2.3x residual gas scale 0.271, single start-to-steady load (jobs sec_heat_ss, sec_stress_ss_el, sec_stress_ss_ep).
+# Transcribed from the remote console (ss_results.csv). Probes: hc/hr/hw = hot-face node at channel centre / rib centre / channel-wall line. Blank = not recorded.
+# elastic_* from sec_stress_ss_el (E(T), nu(T), mean alpha(T)); ep_PEEQ from sec_stress_ss_ep (kinematic hardening from the wrought plate table, linear shape ASSUMED).
+mesh,probe,T_K,elastic_Mises_MPa,elastic_S22_hoop_MPa,ep_PEEQ
+c,hc_x0,1148.3,1789.5,-1915,0.0140
+c,hr_x0,1196,1812,,0.0291
+c,hw_x0,1170,1928,,0.0247
+m,hc_x0,1150.4,1776.6,-1918,0.0143
+m,hr_x0,1198,1784,,0.0369
+m,hw_x0,1172,1897,,0.0251
+f,hc_x0,1150.7,1746.8,-1884,0.0143
+f,hr_x0,1198,1745,,0.0365
+f,hw_x0,1172,1856,,0.0250

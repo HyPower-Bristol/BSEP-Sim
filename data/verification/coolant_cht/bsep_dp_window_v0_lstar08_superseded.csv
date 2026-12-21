@@ -1,0 +1,3 @@
+case,x_start_m,x_end_m,dp_Pa,flow_direction
+as_built,0.02998591228825262,-0.02897188163335343,181085.35445886943,counter-flow: x decreases downstream
+residual_2.3x,0.02998591228825262,-0.02897188163335343,207098.78815976158,counter-flow: x decreases downstream

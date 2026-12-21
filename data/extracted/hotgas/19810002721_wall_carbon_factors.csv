@@ -1,0 +1,7 @@
+# source: Gross, NAS 9-15958 Task I data dump (NTRS 19810002721), PDF p43 (printed p35) propane, p46 (p38) methane, p47 (p39) RP-1; confirmed p71 (p63) methane 0.765 and p72 (p64) RP-1 0.25 with bulk-rise result
+# "wall carbon factor" = heat-input reduction factor applied to clean-wall gas-side heat flux for the coolant bulk temperature rise only (not applied to local channel design flux). All attributed to Ref. 10 = Pratt and Whitney, Space Storable Regenerative Cooling Investigation, NASA CR-72341 (1968). Values are for LOX/fuel gas-side carbon deposits, mixture ratios in text are the study ones (C3H8 3.0, CH4 3.6, RP-1 2.85).
+# method: table (typed from text, p43 checked on image; others read from text layer only). Other stated cases: wall carbon factor 1.0 = clean wall.
+# fuel,H_to_C_ratio,wall_carbon_factor,coking_limit_coolant_wall_F,page
+propane,2.67,0.42,800 (750 in some analyses),43
+methane,not stated,0.765,1300,46
+RP-1,not stated,0.25,550,47

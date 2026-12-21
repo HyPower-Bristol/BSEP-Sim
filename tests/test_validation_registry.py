@@ -1,0 +1,93 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+import pandas as pd
+import pytest
+
+from bsep_sim.validation import registry as rg
+
+
+def write(root, rel, text):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+
+
+def test_real_registry_runs_and_statuses_are_valid():
+    rows = rg.run_all()
+    assert len({r["id"] for r in rows}) == len(rows) == len(rg.REGISTRY)
+    assert all(r["status"] in rg.STATUSES and r["kind"] in rg.KINDS for r in rows)
+    by = {r["id"]: r for r in rows}
+    assert by["abaqus"]["status"] == "CROSS-CHECKED"
+    assert by["transient_model"]["status"] == "VERIFIED"
+
+
+def test_empty_root_is_pending_not_error(tmp_path):
+    rows = rg.run_all(tmp_path)
+    assert {r["status"] for r in rows} <= {"PENDING", "BLOCKED"}
+    assert next(r for r in rows if r["id"] == "wall_fe_matlab")["details"]["missing"]
+
+
+def test_wall_matlab_max_abs(tmp_path):
+    write(tmp_path, "data/verification/wall_cell_bsep_vs_matlab.csv",
+          "station,point,dT_K,dMises_pct\nmax_q,a,-0.3,0.1\nmax_q,b,0.2,-0.7\nexit,a,0.1,0.2\n")
+    s, h, d = rg.REGISTRY[0].compute(tmp_path)
+    assert s == "CROSS-CHECKED" and d["max_abs_dT_K"] == 0.3 and d["max_abs_dMises_pct"] == 0.7
+
+
+def test_missing_column_raises(tmp_path):
+    write(tmp_path, "data/verification/wall_cell_bsep_vs_matlab.csv", "station,dT_K\nx,1\n")
+    with pytest.raises(ValueError, match="dMises_pct"):
+        rg.REGISTRY[0].compute(tmp_path)
+
+
+def test_bartz_jpl_median_by_region_and_band(tmp_path):
+    rows = ["run,region,p_t_psia,ratio"]
+    rows += [f"1,throat,{p},{r}" for p, r in ((50, 1.0), (60, 3.0), (100, 2.0), (200, 4.0), (210, 6.0))]
+    rows += ["1,divergent,100,5.0", "1,divergent,100,"]
+    write(tmp_path, "data/validation/bartz_bmg_TR32-415.csv", "# comment\n" + "\n".join(rows) + "\n")
+    s, h, d = next(c for c in rg.REGISTRY if c.id == "bartz_jpl").compute(tmp_path)
+    assert s == "VALIDATED-WITH-RESIDUAL" and d["n"] == 6
+    assert d["median_by_region"] == {"divergent": 5.0, "throat": 3.0}
+    assert d["median_by_band"] == {"<75": 2.0, "75-150": 3.5, ">150": 5.0}
+
+
+def test_r2s26_ratio_range_uses_solved_rows_only(tmp_path):
+    write(tmp_path, "data/validation/r2s26_x_blind.csv",
+          "test,status,dT_meas,dT_pred\na,ok,50,100\nb,ok,50,175\nc,skipped,50,999\nd,ok,50,\n")
+    write(tmp_path, "data/validation/r2s26_y_blind.csv", "test,status,dp_meas\na,ok,1\n")
+    s, h, d = next(c for c in rg.REGISTRY if c.id == "r2s26_steady").compute(tmp_path)
+    assert (d["min"], d["max"], d["n"]) == (2.0, 3.5, 2) and d["no_dT_meas_column"] == ["r2s26_y_blind.csv"]
+
+
+def test_ipsa_transient_absent_is_pending_then_reported(tmp_path):
+    c = next(c for c in rg.REGISTRY if c.id == "ipsa_transient")
+    assert c.compute(tmp_path)[0] == "PENDING"
+    write(tmp_path, "data/validation/r2s26_ipsa_transient.csv",
+          "test,t0_mode,pred_t90,meas_t90,ratio\na,ideal,1,2,1.5\nb,eta2,1,4,1.2\n")
+    s, h, d = c.compute(tmp_path)
+    assert s == "VALIDATED-WITH-RESIDUAL" and (d["ratio_min"], d["ratio_max"]) == (1.2, 1.5)
+
+
+def test_tca_steady_limit_takes_last_time_per_scale(tmp_path):
+    write(tmp_path, "data/verification/tca_transient_steady_check.csv",
+          "scale,t,max_abs_dT_wg\n1.0,10,3\n1.0,2,50\n0.5,1,9\n0.5,4,2\n")
+    d = next(c for c in rg.REGISTRY if c.id == "tca_steady_limit").compute(tmp_path)[2]["per_scale"]
+    assert d[1.0]["max_abs_dT_wg_K"] == 3 and d[0.5]["t"] == 4
+
+
+def test_tests_entry_reports_missing_test_names(tmp_path):
+    write(tmp_path, "tests/test_manifold.py", "def test_large_headers_give_uniform_flow():\n    pass\n")
+    s, h, d = next(c for c in rg.REGISTRY if c.id == "manifold_tests").compute(tmp_path)
+    assert s == "PENDING" and "test_ring_input_checks" in d["missing_tests"]
+
+
+def test_manifold_cfd_ignores_predictions_only(tmp_path):
+    write(tmp_path, "data/verification/manifold_cfd/bsep_predictions.csv", "a\n1\n")
+    assert next(c for c in rg.REGISTRY if c.id == "manifold_cfd").compute(tmp_path)[0] == "PENDING"
+
+
+def test_main_writes_csv_and_md(tmp_path, capsys):
+    assert rg.main(["--csv", str(tmp_path / "r.csv"), "--md", str(tmp_path / "r.md")]) == 0
+    assert "abaqus" in capsys.readouterr().out
+    assert list(pd.read_csv(tmp_path / "r.csv").id) == [c.id for c in rg.REGISTRY]
+    assert (tmp_path / "r.md").read_text().startswith("| id |")

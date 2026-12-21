@@ -1,0 +1,10 @@
+# source: Huzel & Huang, Design of Liquid Propellant Rocket Engines, 2nd ed., NASA SP-125, NTRS 19710019929, Table 1-9 (PDF p.36, printed p.27)
+# conditions (notes to Tables 1-7..1-10, printed p.27): Pc = 1000 psia; Pe = ambient = 14.7 psia; infinite contraction ratio; adiabatic; isentropic ideal gas with shifting equilibrium
+# units: Tc degF; M lb/mole; c* ft/s; Is s (at sea level, optimum expansion); Isd = density impulse (as printed, units given in notes not transcribed); d = bulk density gm/cc
+# transcription method: table; checked against page image: yes. Only the LOX/RP-1 rows transcribed (other fuels in the same table not transcribed).
+oxidizer,fuel,r_w_OF,r_v,d,Tc_F,M,cstar_fts,Cf,Is_s,Isd
+LOX,RP-1,2.00,1.421,0.998,5760,21.1,5898,1.605,294,293
+LOX,RP-1,2.40,1.708,1.012,6100,22.8,5953,1.620,300,303
+LOX,RP-1,2.56,1.82,1.02,6150,23.3,5920,1.632,300,306
+LOX,RP-1,2.73,1.94,1.03,6200,23.9,5865,1.642,299,308
+# Applications column: ICBM, IRBM, large space-probe and spacecraft boosters.

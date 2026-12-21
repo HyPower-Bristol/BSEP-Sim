@@ -1,0 +1,14 @@
+# source: Lopata, MIT SM thesis 1998 (Characterization of heat transfer rates in supercritical ethanol for micro-rocket engine regenerative cooling), data/external/manual/MIT__lopata-supercritical-ethanol/lopata_mit_thesis.pdf, PDF page 41 (printed 41), Table 3-3 Heat transfer experiment test conditions
+# units as printed: line pressure atm, inlet bulk Re dimensionless, mass flow mg/s, heat flux range W/mm^2 (low-high)
+# transcription method: table (typed numbers, image-checked at 200 dpi)
+run,line_pressure_atm,inlet_bulk_Re,mass_flow_mg_s,heat_flux_min_W_mm2,heat_flux_max_W_mm2
+1010,100,700,68,3,20
+3010,100,370,36,3,24
+4010,100,780,76,3,37
+5010,100,590,57,3,30
+6010,100,590,57,3,31
+1021,100,670,60,4,19
+1017,300,1000,102,3,24
+2017,300,1180,121,3,38
+3017,300,700,71,3,41
+4017,300,2500,255,3,125

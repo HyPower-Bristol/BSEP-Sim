@@ -1,0 +1,10 @@
+quantity,coarse,fine,fine_minus_coarse,case
+T_wg_peak_K,1029.15,1025.92,-3.230000000000018,resid2p3
+throat_T_wg_K,1029.15,1025.92,-3.230000000000018,resid2p3
+throat_T_wc_floor_K,658.24,646.835,-11.404999999999973,resid2p3
+throat_h_c_floor_basis_W_m2K,27928.0,28959.3,1031.2999999999993,resid2p3
+throat_q_hot_W_m2,9603490.0,9625900.0,22410.0,resid2p3
+window_dp_Pa,214176.0,221399.0,7223.0,resid2p3
+T_out_K,331.2,330.962,-0.23799999999999955,resid2p3
+rms_T_wg_diff_K,5.3026068928405445,,,resid2p3
+rms_T_wc_floor_diff_K,12.015090251845802,,,resid2p3

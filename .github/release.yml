@@ -1,0 +1,16 @@
+changelog:
+  exclude:
+    labels: [skip-changelog]
+  categories:
+    - title: Results changed
+      labels: [results-changing]
+    - title: Validation and verification
+      labels: [validation]
+    - title: Features
+      labels: [feature]
+    - title: Fixes
+      labels: [fix]
+    - title: Docs
+      labels: [docs]
+    - title: Other
+      labels: ["*"]

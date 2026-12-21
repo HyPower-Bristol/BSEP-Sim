@@ -1,0 +1,150 @@
+using System.Numerics;
+using PicoGK;
+using static Bsep.Sdf;
+
+namespace Bsep;
+
+/// <summary>Union of simple primitives listed in the params JSON: cyl (flat ends), cone (r0 to r1), clip (half-space n.(p - c) >= 0 kept).</summary>
+public sealed class Prims
+{
+    readonly List<(string kind, Vector3 a, Vector3 b, float r0, float r1, Vector3 cn, Vector3 cp, bool clip, Vector3 cn2, Vector3 cp2, bool clip2)> L = new();
+    public Prims(Model M, params string[] keys)
+    {
+        if (!M.Has(keys)) return;
+        foreach (var e in M.Get(keys).EnumerateArray())
+        {
+            Vector3 v(string k) { var q = e.GetProperty(k); return new Vector3(q[0].GetSingle(), q[1].GetSingle(), q[2].GetSingle()); }
+            string kind = e.GetProperty("kind").GetString()!;
+            float r0 = e.GetProperty("r").GetSingle(), r1 = e.TryGetProperty("r1", out var q1) ? q1.GetSingle() : r0;
+            bool clip = e.TryGetProperty("clip_n", out _);
+            bool clip2 = e.TryGetProperty("clip2_n", out _);
+            L.Add((kind, v("a"), v("b"), r0, r1, clip ? v("clip_n") : default, clip ? v("clip_p") : default, clip, clip2 ? v("clip2_n") : default, clip2 ? v("clip2_p") : default, clip2));
+        }
+    }
+    public float Eval(in Vector3 p)
+    {
+        float d = 1e3f;
+        foreach (var q in L)
+        {
+            Vector3 ax = q.b - q.a; float len = ax.Length(); ax /= len;
+            float s = ConeCyl(p, q.a, ax, len, q.r0, q.r1);
+            if (q.clip) s = MathF.Max(s, -Vector3.Dot(p - q.cp, q.cn));
+            if (q.clip2) s = MathF.Max(s, -Vector3.Dot(p - q.cp2, q.cn2));
+            d = MathF.Min(d, s);
+        }
+        return d;
+    }
+}
+
+/// <summary>Jacket segment of the wall between x_c = a and b: solid between the hot wall and the closeout envelope, channels and the gas bore as voids.</summary>
+public sealed class Jacket : IPart
+{
+    readonly Wall W; readonly float a, b, shift, ca, cb, ovLo, ovHi; readonly bool channels;
+    public string Name { get; }
+    public BBox3 Bounds { get; }
+    public readonly float FinishLo, FinishHi, Skin;
+    public Jacket(string name, Model M, Wall wall, float a, float b, float shift, float chLo, float chHi, bool channels = true, float ovLo = 0f, float ovHi = 0f)
+    {
+        this.ovLo = ovLo; this.ovHi = ovHi;
+        Name = name; W = wall; this.a = a; this.b = b; this.shift = shift; ca = chLo; cb = chHi; this.channels = channels;
+        float rmax = 0f;
+        for (float z = a; z <= b; z += 1f) rmax = MathF.Max(rmax, W.Ro(z));
+        rmax += 2f;
+        Bounds = new BBox3(new Vector3(-rmax, -rmax, a + shift - 0.5f), new Vector3(rmax, rmax, b + shift + 0.5f));
+        FinishLo = FinishHi = 0f; Skin = 0f;
+        if (M.Has("finish", "z_c")) { var f = M.Arr("finish", "z_c"); FinishLo = f[0]; FinishHi = f[1]; Skin = M.F("finish", "skin"); }
+    }
+    float Zc(in Vector3 p) => p.Z - shift;
+    public float Solid(in Vector3 p)
+    {
+        float zc = Zc(p), r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+        return MathF.Max(MathF.Max(W.Rh(zc) - r, r - W.Ro(zc)), MathF.Max(a - ovLo - zc, zc - b - ovHi));
+    }
+    public float Void(in Vector3 p)
+    {
+        float zc = Zc(p), r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+        float rh = W.Rh(zc);
+        float v = (r - rh) * 0.97f;                                   // gas bore (slope factor is small: the contour half angle is at most 30 deg)
+        if (channels && zc >= ca && zc <= cb) v = MathF.Min(v, MathF.Max(W.Channels(p.X, p.Y, zc), MathF.Max(ca - zc, zc - cb)));
+        return v;
+    }
+    /// <summary>The finished hot-wall skin (Skin mm deep) over the finished zone: a tag body.</summary>
+    public float FinishBody(in Vector3 p)
+    {
+        float zc = Zc(p), r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+        float rh = W.Rh(zc);
+        return MathF.Max(MathF.Max(rh - r, r - rh - Skin), MathF.Max(MathF.Max(a, FinishLo) - zc, zc - MathF.Min(b, FinishHi)));
+    }
+}
+
+/// <summary>Plain plate: disc with a centre bore and a bolt circle (through holes), 0.5 mm chamfer on the rim.</summary>
+public sealed class Plate : IPart
+{
+    readonly float R, t, rb, pcd, hr, ph; readonly int n;
+    public string Name { get; }
+    public BBox3 Bounds { get; }
+    public Plate(string name, float R, float t, float rb, float pcd, float holeD, int n, float phase)
+    { Name = name; this.R = R; this.t = t; this.rb = rb; this.pcd = pcd; hr = holeD / 2; this.n = n; ph = phase; Bounds = new BBox3(new Vector3(-R - 1, -R - 1, -0.5f), new Vector3(R + 1, R + 1, t + 0.5f)); }
+    public float Solid(in Vector3 p)
+    {
+        float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+        float d = MathF.Max(r - R, MathF.Max(-p.Z, p.Z - t));
+        return MathF.Max(d, ((r - R) + (p.Z - t) + 0.5f) * 0.70710678f);
+    }
+    public float Void(in Vector3 p)
+    {
+        float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+        float v = MathF.Max(r - rb, MathF.Max(-1f - p.Z, p.Z - t - 1f));
+        float th = MathF.Atan2(p.Y, p.X) / Deg;
+        float dth = Wrap(th - ph, 360f / n) * Deg;
+        float lx = r * MathF.Cos(dth) - pcd, ly = r * MathF.Sin(dth);
+        return MathF.Min(v, MathF.Max(MathF.Sqrt(lx * lx + ly * ly) - hr, MathF.Max(-1f - p.Z, p.Z - t - 1f)));
+    }
+}
+
+/// <summary>Ring manifold: revolved shell and cavity polygons in (r, z_c), plus port solids and voids (world mm).</summary>
+public sealed class RingPart : IPart
+{
+    readonly Vector2[] shell, cav; readonly float shift; readonly Prims solids, voids; readonly Wall W;
+    public string Name { get; }
+    public BBox3 Bounds { get; }
+    public RingPart(string name, Model M, Wall wall, string key, float shift)
+    {
+        Name = name; W = wall; this.shift = shift;
+        shell = M.Poly("parts", key, "shell"); cav = M.Poly("parts", key, "cavity");
+        solids = new Prims(M, "parts", key, "solids"); voids = new Prims(M, "parts", key, "voids");
+        float rm = shell.Max(v => v.X), z0 = shell.Min(v => v.Y), z1 = shell.Max(v => v.Y);
+        float x0 = -rm, x1 = rm, y0 = -rm, y1 = rm, zl = z0 + shift - 1f, zh = z1 + shift + 1f;
+        if (M.Has("parts", key, "bbox")) { var bb = M.Arr("parts", key, "bbox"); x0 = bb[0]; y0 = bb[1]; zl = bb[2]; x1 = bb[3]; y1 = bb[4]; zh = bb[5]; }
+        Bounds = new BBox3(new Vector3(x0, y0, zl), new Vector3(x1, y1, zh));
+    }
+    public float Solid(in Vector3 p)
+    {
+        float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+        float d = Polygon(shell, new Vector2(r, p.Z - shift));
+        return MathF.Min(d, solids.Eval(p));
+    }
+    public float Void(in Vector3 p)
+    {
+        float zc = p.Z - shift, r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+        float v = Polygon(cav, new Vector2(r, zc));
+        v = MathF.Min(v, voids.Eval(p));
+        return MathF.Min(v, (r - W.Rh(zc)) * 0.97f);                  // the gas bore cuts every body it touches
+    }
+}
+
+/// <summary>Chamber flange: disc, piston bore and the bolt circle; solid from the plate to the injector face.</summary>
+public sealed class Flange : IPart
+{
+    readonly Plate P; readonly Prims voids, solids;
+    public string Name => "flange";
+    public BBox3 Bounds => P.Bounds;
+    public Flange(Model M, Wall W)
+    {
+        float R = M.F("flange", "R"), t = M.F("flange", "t");
+        P = new Plate("flange", R, t, W.Rh(0f) + M.F("flange", "bore_clear"), M.F("flange", "pcd"), M.F("flange", "bolt_d"), M.I("flange", "n"), M.F("flange", "phase"));
+        voids = new Prims(M, "flange", "voids"); solids = new Prims(M, "flange", "solids");
+    }
+    public float Solid(in Vector3 p) => MathF.Min(P.Solid(p), solids.Eval(p));
+    public float Void(in Vector3 p) => MathF.Min(P.Void(p), voids.Eval(p));
+}

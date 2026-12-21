@@ -1,0 +1,8 @@
+quantity,value
+p0_Pa,2068427.0999999999
+T0_K,538.8888888888889
+gas,"dry air, ideal gas"
+gamma_note,use air properties with Sutherland viscosity; state what you use
+inlet_diameter_m,0.1651
+throat_diameter_m,0.0380746
+inlet_cylinder_length_m,0.18414999999999998

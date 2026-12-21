@@ -1,0 +1,4 @@
+case,ks_um,wall_T_column,rule
+smooth,0.0,Tw_K_rms0uin,hydraulically smooth
+rough_325_central,36.6,Tw_K_rms325uin,"ks = 4.43 x rms x (1+Sk)^1.37 with Sk = 0 assumed (Flack and Schultz 2010, J. Fluids Eng. 132(4) 041203, Eq. 27, read from the paper; rms 8.26 um). Skewness of these sandblasted walls NOT known; correlation fitted to fully rough surfaces, k_rms 2.5 to 1490 um, and over-predicts ks for the two smallest (k_rms 2.5 and 5.0 um) by 106-113 %"
+rough_325_low,16.5,Tw_K_rms325uin,"ks = 2.0 x rms: UNSOURCED sensitivity bracket, no source; changes ks by a factor 2.2"

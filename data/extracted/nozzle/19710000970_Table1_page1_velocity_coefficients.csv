@@ -1,0 +1,27 @@
+# source: Levine and Coats SN-168 (NTRS 19710000970), Table 1 "Velocity expansion coefficients, gamma = 1.4", first page only (printed p. 30, PDF p. 38). The table continues on PDF pp. 39-42 (higher-order a and the b coefficients, same four columns): NOT transcribed.
+# coefficients a_{N,m,n} of the Nth-order transonic velocity series (eq. 37/51 in the report); four solution columns: (1) toroidal, eps=(1+2R)^(1/2)/(1+R), B=0; (2) toroidal, eps=1/(1+R)^(1/2), B=0; (3) same with B=0.05 (variable gamma); (4) cylindrical coordinates (extension of Hall to fifth order, eps=1/R^(1/2), B=0). Subscript N = order; m, n index powers of the coordinate expansion (see report eq. 37, 51).
+# transcription method: table (typed numbers); checked against image: yes
+coef,toroidal_eps_(1+2R)^0.5/(1+R)_B0,toroidal_eps_1/(1+R)^0.5_B0,toroidal_eps_1/(1+R)^0.5_B0.05,cylindrical_eps_1/R^0.5_B0
+a1_0_0,-0.125,-0.250,-0.250,-0.250
+a1_0_1,0.250,0.500,0.500,0.500
+a1_1_0,0.64550,0.91287,0.89087,0.91287
+a2_0_0,0.092882,0.24653,0.25069,0.24653
+a2_0_1,-0.23542,-0.69167,-0.71167,-0.85833
+a2_0_2,0.08125,0.32500,0.33500,0.49167
+a2_1_0,-0.22861,-0.41840,-0.40832,-0.57054
+a2_1_1,0.16137,0.45644,0.44544,0.91287
+a2_2_0,0.013889,0.027778,-0.005291,0.027778
+a3_0_0,-0.071174,-0.42861,-0.45340,-0.36764
+a3_0_1,0.25622,1.6227,1.7442,1.7368
+a3_0_2,-0.20716,-1.3807,-1.4934,-1.8519
+a3_0_3,0.048034,0.38427,0.41796,0.63566
+a3_1_0,0.15904,0.88048,0.90869,0.84894
+a3_1_1,-0.51039,-2.4685,-2.5721,-2.3103
+a3_1_2,0.19345,1.0943,1.1495,1.1894
+a3_2_0,-0.039352,-0.14352,-0.12147,-0.15278
+a3_2_1,-0.065972,0.26389,0.24735,-0.70833
+a3_3_0,0.15809,0.44714,0.42070,-0.23752
+a4_0_0,0.11883,1.3003,1.4521,0.85344
+a4_0_1,-0.53961,-6.2954,-7.0860,-4.7325
+a4_0_2,0.58098,7.3272,8.2722,6.7616
+a4_0_3,-0.26795,-3.7012,-4.2025,-4.3085

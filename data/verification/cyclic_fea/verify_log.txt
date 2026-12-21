@@ -1,0 +1,31 @@
+V1 elastic limit: max |dT| 0.011 K, max |dMises| 0.139 %
+./bsep_sim/structures/cyclic.py:453: MatrixRankWarning: Matrix is exactly singular
+  dz = spsolve(Kb, rhs)
+V2a uniaxial: max |dsigma| 4.47e-09 MPa
+./bsep_sim/structures/cyclic.py:453: MatrixRankWarning: Matrix is exactly singular
+  dz = spsolve(Kb, rhs)
+Bree {'X': 0.2, 'Y_elastic_fe': 0.8056640625, 'Y_elastic_bree': 0.8, 'Y_reverse_fe': 2.05625, 'Y_reverse_bree': 2.0, 'Y_ratchet_fe': 5.0134765625, 'Y_ratchet_bree': 5.0}
+Bree {'X': 0.4, 'Y_elastic_fe': 0.6064453125, 'Y_elastic_bree': 0.6, 'Y_reverse_fe': 2.0542968749999995, 'Y_reverse_bree': 2.0, 'Y_ratchet_fe': 2.5037109374999997, 'Y_ratchet_bree': 2.5}
+Bree {'X': 0.6, 'Y_elastic_fe': 0.4072265625, 'Y_elastic_bree': 0.4, 'Y_reverse_fe': nan, 'Y_reverse_bree': nan, 'Y_ratchet_fe': 1.6060546875000001, 'Y_ratchet_bree': 1.6}
+Bree {'X': 0.8, 'Y_elastic_fe': 0.2021484375, 'Y_elastic_bree': 0.19999999999999996, 'Y_reverse_fe': nan, 'Y_reverse_bree': nan, 'Y_ratchet_fe': 0.8023437499999999, 'Y_ratchet_bree': 0.7999999999999998}
+                                0         1         2        3        4
+probe                          hc        hw        hr       cc       cw
+Tmax_abaqus_K              1202.2    1220.1    1244.3   869.01   808.24
+Tmax_slice_K             1209.123  1206.115  1205.139  876.516  835.441
+dEps_c5_abaqus_pct          0.781       1.2      1.67    0.002    0.002
+dEps_c5_slice_pct            1.12     1.149     1.187      0.0    0.001
+dEps_c1_abaqus_pct          1.734     3.241     4.682    1.277     0.05
+dEps_c1_slice_pct           2.188     2.314     2.535    0.534     0.33
+peeq_gain_c5_abaqus_pct     1.535     2.352     2.896    0.001    0.002
+peeq_gain_c5_slice_pct      2.217     2.299     2.368      0.0    0.001
+peeq_end_abaqus_pct         8.685    13.895    17.191    1.209    0.006
+peeq_end_slice_pct         12.114    12.624    13.148    0.536    0.335
+hoop_drift_abaqus_pct      -0.001     0.003    -0.089   -0.001   -0.001
+hoop_drift_slice_pct       -0.022     0.004     0.012      0.0   -0.001
+axial_drift_abaqus_pct     -0.026    -0.048    -0.175   -0.001      0.0
+axial_drift_slice_pct      -0.003    -0.003    -0.003      0.0     -0.0
+res_hoop_abaqus_MPa        1269.9    1251.4    1212.6   338.99  -58.466
+res_hoop_slice_MPa       1160.724  1176.767  1188.184 -198.454   -5.533
+res_axial_abaqus_MPa       1056.5    1146.9    1109.0   244.36   227.28
+res_axial_slice_MPa      1204.773  1190.742   1180.86   78.732  -48.492
+hand calc: {'T_hot_face': 1209.12274, 'T_liner_mean': 1044.82135, 'eps_bar': 0.00477, 'd_mm': 0.00729, 'd_wall': 0.00305, 'total': 0.01034, 'elastic': 0.0048, 'plastic_inplane': 0.00554, 'plastic_eq': 0.01108, 'elastic_user_form': 0.00789}

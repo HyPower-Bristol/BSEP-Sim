@@ -1,0 +1,5 @@
+mesh,nodes,elements,point,x_mm,Tpeak_K,plastic_range_pct,PEEQ_pct,PE22_net_pct,PE33_net_pct
+m,51744,10752,worst_hot_face_rib,4,1289.3,3.6429,5.1268,-0.68334,-1.0756
+f,120558,26144,worst_hot_face_rib,3.96,1290.6,3.6881,5.1523,-0.69441,-1.1362
+m,51744,10752,channel_centre,0,1282.1,2.2151,3.5581,-0.70804,-0.22753
+f,120558,26144,channel_centre,0,1282.3,2.2083,3.5099,-0.71079,-0.25572

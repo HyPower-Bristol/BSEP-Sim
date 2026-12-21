@@ -1,0 +1,16 @@
+# source: NASA CR-171714 (Michel et al., Aerojet, Vol II, Sept 1983), id 19840003250
+# page: PDF 161 (printed 146) axial distance row; PDF 162 (printed 147) local diameters; PDF 88 (printed 73) Fig. 37 gas-side areas
+# checked against image: yes
+# method: table (typed). Axial distance is the number printed over each station column heading in Tables XI and XIV (Table XI labels it "Axial Distance"; unit and datum NOT stated, taken to be inches from the injector face - unconfirmed; note the report gives L prime = 8.7 in injector face to throat yet D-1 (throat circuit) sits at 9 in).
+# local_dia_in: "Local Diameter Versus Station" list, PDF 162. R = A-1 = A-2 = A-3 = 3.40 in. Throat area 2.20 in2 and contraction ratio 4.0 are stated in text (PDF 116 printed 101); 2.20 in2 gives 1.674 in throat dia, while D-1 circuit mean dia is printed 1.740 in; 3.40 in dia gives CR 4.13 not 4.0 (not reconciled by the source).
+# gas_side_area_in2: denominators of the Fig. 37 heat-flux equations (flux = water flow * (delta T coolant - delta T inlet) / area, per circuit; water cp implicit). The A-3/A-2/A-1 order in the figure lists A1 21.1, A2 23.5, A3 23.5; R denominator 7.48 (printed in the R equation).
+station,circuit,axial_distance_printed,local_dia_in,gas_side_area_in2_Fig37
+R,resonator circuit,0.5,3.4,7.48
+A-3,A,2,3.4,23.5
+A-2,A,4,3.4,23.5
+A-1,A,6,3.4,21.1
+C-2,C,7.5,2.998,6.45
+C-1,C,8.5,2.294,5.06
+D-1,D,9,1.74,3.28
+D-2,D,9.5,1.878,3.66
+D-3,D,10,2.206,4.44

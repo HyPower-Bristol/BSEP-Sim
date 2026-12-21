@@ -1,0 +1,12 @@
+quantity,value,unit
+n_cells,409912,-
+p_port_mean_Pa,5.546638e5,Pa
+p_port_static_Pa,5.175629e5,Pa
+p_stub_inlet_total_mean_Pa,5.023902e5,Pa
+p_stub_exit_mean_Pa,3.819729e4,Pa
+dp_total_port_to_outlet_Pa,5.546638e5,Pa
+dp_ring_port_to_stub_inlet_min_Pa,6.239427e4,Pa
+dp_ring_port_to_stub_inlet_mean_Pa,5.227358e4,Pa
+final_residuals,4.25e-3,-
+iterations,3000,-
+y_plus_max,70.2,-

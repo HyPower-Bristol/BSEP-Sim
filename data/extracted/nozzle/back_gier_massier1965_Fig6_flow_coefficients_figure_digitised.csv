@@ -1,0 +1,68 @@
+# source: Back, Massier and Gier 1965, AIAA J 3(9):1606-1614, Fig. 6 (printed p1612 = PDF p7)
+# quantity: flow coefficient c_d = mdot/mdot_1 (measured mass flow / 1-d isentropic mass flow, gamma = 1.35, Tt = 1500 R, cooled walls) vs stagnation pressure
+# transcription method: figure-digitised from a 400 dpi render. Axis calibration: gridlines/ticks detected in the image (x: 0..280 psia ticks every 40; y: 0.92..1.02 every 0.02, panel-local piecewise-linear); marker centres read from component bounding boxes / by eye.
+# reading resolution: about +-0.003 in c_d and +-3 psia. Overlapping markers (clusters at about 75, 150, 200, 250 psia for 45-15) were split by cluster height: counts and values within a cluster are ESTIMATES (the 75 psia 45-15 cluster of about 8 stacked triangles is evenly spread between its top and bottom reading, not individually resolved).
+# fig 6 plots the 30-15 nozzle (circles, upper panel) and 45-15 nozzle (triangles, lower panel); paper-drawn reference lines: Eq(4) = 0.9943 (30-15, text p1612) and Eq(4) first term only = 0.937 (45-15; checked: 1-(gamma+1)/(96 R^2) = 0.9373)
+# stated uncertainty: mass-flow accuracy about 1 % above ~100 psia, less accurate below (p1607 col 1); scatter at low pressure partly attributed to mass-flow errors (p1612); the paper states flow separation in the nozzle below ~75 psia (30-15) and ~250 psia (45-15) (arrows in Fig 6)
+# checked against image: yes
+nozzle,R_rc_over_rth,pt_psia_approx,cd_measured_digitised
+30-15,2.0,31,0.9753
+30-15,2.0,36,0.9919
+30-15,2.0,36,0.9844
+30-15,2.0,42,0.9783
+30-15,2.0,49,1.0048
+30-15,2.0,46,0.9995
+30-15,2.0,46,0.9864
+30-15,2.0,56,0.9790
+30-15,2.0,61,0.9595
+30-15,2.0,42,0.9722
+30-15,2.0,46,0.9686
+30-15,2.0,52,0.9667
+30-15,2.0,57,0.9644
+30-15,2.0,76,0.9975
+30-15,2.0,76,0.9888
+30-15,2.0,76,0.9813
+30-15,2.0,77,0.9733
+30-15,2.0,61,0.9972
+30-15,2.0,61,0.9945
+30-15,2.0,61,0.9895
+30-15,2.0,102,0.9888
+30-15,2.0,102,0.9619
+30-15,2.0,136,0.9827
+30-15,2.0,150,0.9834
+30-15,2.0,152,0.9827
+30-15,2.0,175,0.9871
+30-15,2.0,175,0.9963
+30-15,2.0,201,0.9952
+30-15,2.0,201,0.9906
+30-15,2.0,225,0.9944
+30-15,2.0,226,0.9819
+30-15,2.0,251,0.9960
+45-15,0.625,46,0.984
+45-15,0.625,46,0.976
+45-15,0.625,45,0.953
+45-15,0.625,61,0.985
+45-15,0.625,60,0.960
+45-15,0.625,60,0.955
+45-15,0.625,60,0.946
+45-15,0.625,76,0.976
+45-15,0.625,76,0.972
+45-15,0.625,76,0.968
+45-15,0.625,76,0.965
+45-15,0.625,76,0.962
+45-15,0.625,76,0.959
+45-15,0.625,76,0.955
+45-15,0.625,76,0.952
+45-15,0.625,101,0.985
+45-15,0.625,101,0.979
+45-15,0.625,101,0.970
+45-15,0.625,101,0.961
+45-15,0.625,150,0.987
+45-15,0.625,150,0.982
+45-15,0.625,201,0.993
+45-15,0.625,201,0.989
+45-15,0.625,201,0.986
+45-15,0.625,201,0.983
+45-15,0.625,250,0.981
+45-15,0.625,250,0.978
+45-15,0.625,250,0.975

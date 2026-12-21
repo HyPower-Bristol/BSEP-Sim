@@ -1,0 +1,38 @@
+# source: NASA contract NAS 8-37365 final report (Dunn/Aerojet, July 1992), id 19930003780
+# page: PDF p.69 (printed p.57), Figure 5.2.1 "Test Program Met All Test Objectives"
+# method: table (typed from 250 dpi page image, rotated; checked against image: yes). Source labels the data "APPROXIMATE DATA".
+# units: Pc psia (chamber pressure as logged; Pc-3 transducer just downstream of resonator cavity lip per text PDF p.74), MR = core O/F, FFC = fuel film coolant as % of core fuel flow, steady-state duration s (minimum for SS measurements). n/a = not available in source. Test 1, 9, 11 have N/A for all.
+# LOX/RP-1 pressure-fed, subscale (19 in chamber dia, throat ~13.75 in), CRES heat-sink chamber
+test,Pc_psia,MR_core,FFC_pct,SS_dur_s,cavity,bomb,result
+1,N/A,N/A,N/A,N/A,4.5in,none,smooth start transient
+2,705,2.7,22,0.2,4.5in,none,stable
+3,712,2.8,22,0.2,4.5in,none,shutdown 0.2 s kill signal error
+4,711,2.8,22,0.4,4.5in,none,shutdown 0.4 s high wall temp
+5,696,2.4,27,0.5,4.5in,none,shutdown 0.5 s high wall temp
+6,n/a,n/a,27,0.2,4.5in,6.5R,shutdown 0.2 s low Pc faceplate damage
+7,700,3.00,27,0.5,4.5in,6.5R,full duration bombed unstable 1T
+8,705,4.1,27,0.2,4.5in,6.5T,shutdown 0.2 s high wall temp
+9,N/A,N/A,22,N/A,none,N/A,shutdown fail POJ gate
+10,480,2.4,22,0.5,none,13R,bombed unstable
+11,N/A,N/A,22,0.5,none,N/A,shutdown ignition gate
+12,504,2.7,22,1,none,13R,stable 1 s bombed unstable 1T
+13,360,3.7,22,1,none,13R,stable 1 s bombed unstable 1T
+14,1030,2.2,22,1,none,none,stable 1 s some face damage
+15,715,2.8,22,0.5,2in,13R,stable bombed 40% Pc damped quickly
+16,716,2.3,22,0.5,2in,-,stable bomb failed to ignite
+17,735,2.3,22,0.5,2in,13R,bombed unstable 1T
+18,762,4.1,22,0.4,2in,13R,shutdown wall temp bombed 10% damped
+19,521,2.8,22,0.8,2in,13R,bombed 50% damped quickly
+20,680,2.5,16,0.3,2in,13R,shutdown wall temp bombed unstable 1T
+21,737,2.1,16,0.5,2in,13T,good thermal data
+22,740,2.1,16,0.7,2in,13R,shutdown wall temp bombed unstable 1T
+23,725,3.3,16,0.3,2in,13R,shutdown wall temp concludes 16% tests
+24,728,2.9,27,0.8,2in,13R,full duration bombed stable
+25,730,4.1,27,0.4,2in,13R,shutdown wall temp
+26,725,3.7,27,0.8,bitune,13R,full duration bombed stable
+27,735,2.9,22,0.8,bitune,13R,full duration bombed 40% damped
+28,735,2.2,22,0.8,bitune,13R,full duration bombed 40% damped
+29,729,3.9,22,0.3,bitune,13R,shutdown wall temp bombed damped
+30,1026,2.9,22,0.2,bitune,13R,shutdown wall temp bombed marginal damping
+31,990,2.2,22,0.8,bitune,13R,full duration bombed damped 207K lbf thrust
+32,955,2.8,22,1,bitune,13R,full duration bomb malfunction 204000 lbf thrust

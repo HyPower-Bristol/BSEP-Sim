@@ -1,0 +1,8 @@
+# source: Hall 1962, PDF p17 (printed p503), Table 4: velocity q_bar along the axis, air gamma = 1.4, R = 5 (two-dimensional); x = [(gamma+1)/((1+omega)R)]^(1/2) z (Eq. 12, omega=0)
+# transcription method: table (typed); checked against image: yes
+z,x,first_approx,second_approx,third_approx,one_dimensional,oswatitsch
+-0.3,-0.208,0.9067,0.9175,0.9150,0.9400,0.9128
+-0.1,-0.069,0.9467,0.9534,0.9520,0.9800,0.9487
+0.1,0.069,0.9867,0.9894,0.9889,1.0200,0.9847
+0.3,0.208,1.0267,1.0255,1.0257,1.0600,1.0208
+0.5,0.346,1.0667,1.0617,1.0623,1.1000,1.0570

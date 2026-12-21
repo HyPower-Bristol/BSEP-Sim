@@ -1,0 +1,26 @@
+# source: Bartz 1955, Trans. ASME 77(8):1235-1245, Table 3 (PDF p7 = printed p1241) and Fig 2 (same page); image-checked yes (250 dpi)
+# units as printed (lb, in., sec, Btu, deg R, deg F); transcription method: table (typed numbers); Fig 2 dimensions read from the drawing labels (typed, not scaled)
+parameter,value,unit,note
+p0 reservoir pressure,300,psi,
+T0,4500,deg R,
+mean molecular weight of gas flow,21,,
+gamma,1.2,,
+rho*U* (throat),1.92,lb/sq in. sec,
+mu0,3.48e-6,lb/sec in.,printed 3.48 x 10^-6; footnote a: Bird-Hirschfelder-Curtiss viscosity equation with averaged force constants of H2 O2 N2 CO NO H2O CO2 N2O air
+Pr,0.83,,footnote b: Pr = 4 gamma/(9 gamma - 5)
+Cp,0.567,Btu/lb deg F,
+Tw/T0,0.25,,footnote c: used only to evaluate sigma and shape parameters
+Delta/delta,1.00,,footnote c
+TL coolant bulk temperature,560,deg R,
+l wall thickness,0.090,in.,
+kw (AISI 502 stainless steel),4.65e-4,Btu/sec in. deg F,printed 4.65 x 10^-4 (footnote d: evaluated)
+hL,0.0133,Btu/sec sq in. deg F,footnote d: Dittus-Boelter for water at 25 fps constant velocity 100 F bulk and 0.115 in. characteristic dimension
+Fig2 r_c (throat radius of curvature),1.80,in.,drawing label
+Fig2 2 r* (throat diameter),1.77,in.,drawing label
+Fig2 r_c/r*,2.04,,drawing label
+Fig2 (A/A*) entrance,8.00,,drawing label (A/A*)_0 
+Fig2 (A/A*) exit,4.36,,drawing label (A/A*)_e  -- see doubts in bartz1955.md
+Fig2 x_n (entrance to exit along wall),8.02,in.,drawing label
+Fig2 beta convergence half angle,30,deg,
+Fig2 alpha divergence half angle,15,deg,
+Fig2 other labelled lengths,"7.50; 3.66; 5.00; 1.42; 3.70",in.,drawing dimension labels; which dimension each belongs to is not reliably readable from the 250 dpi crop

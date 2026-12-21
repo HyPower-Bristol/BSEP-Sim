@@ -1,0 +1,20 @@
+name: Feature or model
+description: A new capability, model or view
+labels: [feature, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Published source
+      description: The paper, report or textbook the model comes from. Models need a citable source; constants are not fitted to test data.
+  - type: textarea
+    id: check
+    attributes:
+      label: How it would be checked
+      description: Hand calc, independent code or test data that would rank it 4 (Verified) or 5 (Validated).

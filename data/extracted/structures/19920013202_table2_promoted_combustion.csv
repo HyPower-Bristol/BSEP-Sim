@@ -1,0 +1,17 @@
+# source: Stoltzfus and Gunaji, "Test methods for determining the suitability of metal alloys for use in oxygen-enriched environments", NASA N92-22445 (NTRS 19920013202); Table 2, PDF p7, printed p189; image-checked: yes
+# threshold pressure = minimum O2 pressure for complete combustion of 0.32 cm (0.125 in) diameter rods, aluminum or magnesium promoter, WSTF promoted combustion test; temperature, rod orientation and test gas purity: not stated on the page (ambient implied, not stated)
+# transcription method: table
+material,threshold_MPa,threshold_psia
+Monel K-500,68.9,>10000
+Inconel MA754,68.9,>10000
+Haynes 214,68.9,>10000
+Monel 400,68.9,>10000
+Brass 360 CDA,68.9,>10000
+Nickel 200,55.2,>8000
+Inconel 600,20.7,3000
+Inconel 625,20.7,3000
+Inconel 718,6.9,1000
+304 SS,6.9,1000
+Aluminum 6061,0.68,100
+Aluminum 99.9 pct,0.17,25
+Ti-6Al-4V,0.007,1

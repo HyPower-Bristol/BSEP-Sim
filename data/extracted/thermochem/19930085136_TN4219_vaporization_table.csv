@@ -1,0 +1,8 @@
+# source: NACA TN 4219 (Heidmann & Priem 1958), NTRS 19930085136, PDF p.6 (printed p.5), unnumbered table
+# meaning: for the stated c* efficiency at stated O/F, the percent of fuel (oxidant completely vaporised) or the percent of oxidant (fuel completely vaporised) vaporised, by Eq. (6)/(7); see docs/sources/thermochem/19930085136.md
+# transcription method: table; checked against page image: yes
+propellant,cstar_efficiency_pct,wo_over_wf,fuel_vaporised_pct,oxidant_vaporised_pct
+hydrogen-fluorine,85,4.0,37,82
+hydrogen-oxygen,85,2.0,51,80
+ammonia-fluorine,85,3.0,60,80
+JP-4 - oxygen,85,2.5,70,79

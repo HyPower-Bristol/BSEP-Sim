@@ -1,0 +1,11 @@
+# source: Marshall et al., AIAA 2005-3572 (NTRS 20050209932), PDF p10 Table 4 and PDF p11 Table 5; units lbm/s, O/F dimensionless, heat flux BTU/in2-s at x=2.0 in, nominal Pc 600 psia, preburner case
+# method: table (typed; checked against page image; OCR of Table 4 case1-4 flow rows was wrong and corrected from image)
+# note: Table 5 gives no value for the Target column; Table 5 heat-flux is listed under Nominal 8.5, Case1 8.55, Case2 8.72, Case3 8.91, Case4 8.29
+column,Target,Nominal,Case1,Case2,Case3,Case4
+GH2_FP_lbm_s,0.0278,0.0277,0.0298,0.0266,0.0268,0.0295
+GO2_FP_lbm_s,0.0304,0.0305,0.03017,0.03262,0.03266,0.02978
+GH2_OP_lbm_s,0.00096,0.00094,0.000950,0.001067,0.000965,0.001073
+GO2_OP_lbm_s,0.1594,0.1567,0.1667,0.1502,0.1667,0.1529
+FP_OF,1.09,1.10,1.01(L),1.23(H),1.22(H),1.01(L)
+OP_OF,165,168,176(H),141(L),173(H),143(L)
+q_x2.0_BTU_in2_s,,8.5,8.55,8.72,8.91,8.29

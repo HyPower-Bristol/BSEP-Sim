@@ -1,0 +1,40 @@
+# source: Ferris, NASA TN D-4013 (July 1967), PDF pp.62-63 (printed pp.60-61), Fig. 11 (short model, fineness ratio 18.2) and Fig. 12 (long model, fineness ratio 23.8), roll angle phi = 0 deg
+# units: xcp_pct = centre of pressure, percent body length measured from the nose, valid for -2 <= alpha <= 2 deg; CA_corr = axial-force coefficient corrected to free-stream base pressure at alpha ~ 0 (reference area = max body cross-section); fins = fin cant 0 or 2 deg, or fins off
+# moment reference at 70 percent body length (source); Reynolds number 9.8e6 per metre (3.0e6 per ft); 1/2-scale Arcas Robin-type models
+# transcription method: figure-digitised from a 170 dpi render. Read only at the measured Mach numbers (source: both models M=0.60,0.80,0.90,1.00,1.20; short model also 0.95); curves in the figure are faired between those. Estimated reading resolution: xcp +/-1.5 percent body length, CA_corr +/-0.015, M exact
+# source-stated measurement accuracy (printed p.4): CA +/-0.004? (order of list in OCR: CA, Cl, Cm, Cn, CN, CY, Cp,b, alpha, phi, M = 0.004, 0.01, 0.05, 0.05, 0.03, 0.03, 0.01, 0.1 deg, 0.5 deg, 0.003; column assignment from OCR order, not image-verified)
+# checked against image: yes (curves); the CA_corr and xcp at M=0.95 for the long model were not measured (blank)
+model,M,fins,xcp_pct,CA_corr
+short,0.60,cant0,74.8,0.300
+short,0.80,cant0,71.0,0.333
+short,0.90,cant0,72.0,0.425
+short,0.95,cant0,76.5,0.550
+short,1.00,cant0,83.5,0.688
+short,1.20,cant0,85.0,0.595
+short,0.60,cant2,76.3,0.325
+short,0.80,cant2,74.5,0.355
+short,0.90,cant2,73.5,0.435
+short,0.95,cant2,79.0,0.570
+short,1.00,cant2,83.0,0.715
+short,1.20,cant2,82.0,0.615
+short,0.60,fins_off,,0.222
+short,0.80,fins_off,,0.232
+short,0.90,fins_off,,0.262
+short,0.95,fins_off,,0.300
+short,1.00,fins_off,,0.425
+short,1.20,fins_off,,0.435
+long,0.60,cant0,76.3,0.345
+long,0.80,cant0,75.2,0.370
+long,0.90,cant0,75.5,0.445
+long,1.00,cant0,71.0,0.725
+long,1.20,cant0,81.8,0.620
+long,0.60,cant2,76.3,0.355
+long,0.80,cant2,76.0,0.380
+long,0.90,cant2,76.0,0.455
+long,1.00,cant2,71.0,0.740
+long,1.20,cant2,81.8,0.630
+long,0.60,fins_off,,0.248
+long,0.80,fins_off,,0.250
+long,0.90,fins_off,,0.280
+long,1.00,fins_off,,0.375
+long,1.20,fins_off,,0.420

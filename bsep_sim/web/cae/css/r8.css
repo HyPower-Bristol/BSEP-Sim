@@ -1,0 +1,20 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: mass and volume, thermocouple planning, profile table */
+.ms-tot{display:flex;align-items:baseline;gap:8px;padding:4px 8px 2px}.ms-tot span{color:var(--ink2)}.ms-tot b{font-size:20px;font-variant-numeric:tabular-nums}.ms-tot u{text-decoration:none;color:var(--ink3)}
+.ms-sw{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.25)}
+table.q tr.ms-miss td{color:var(--ink3)}table.q tr.ms-sum td{border-top:1px solid #6d7178;font-weight:600}
+table.q.ms-x input[data-xf=name]{width:100%;min-width:120px}table.q.ms-x input[data-xf=val]{width:76px}
+.tm-trap{display:block;margin-top:2px;color:var(--ink2)}.tm-trap b{color:var(--ink)}
+.tcp .tc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+@media (max-width:1100px){.tcp .tc-grid{grid-template-columns:minmax(0,1fr)}}
+.tcp input[data-tcf=depths]{width:150px}.tcp .tc-on{display:inline-flex;align-items:center;gap:5px;color:var(--ink2)}
+.tc-k{display:inline-block;margin-right:6px;padding:0 4px;border:1px solid #9aa0aa;color:var(--ink2);font-size:10px;font-style:normal;background:#ffd23f33}
+.tc-sec{overflow:hidden}
+.pfbar{padding:2px 6px}.pfp{padding:4px 2px}.pf-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 4px 4px}
+.pf-head>span:first-child{font-weight:600;color:var(--ink2)}.pf-note{padding:0}
+table.q.pf-tb th{white-space:nowrap;font-weight:600}table.q.pf-tb td{padding:1px 4px}table.q.pf-tb input{width:70px}
+table.q.pf-tb th select{max-width:84px}.pf-on{display:inline-flex;align-items:center;gap:4px}
+.pf-csv{width:100%;box-sizing:border-box;font-family:var(--mono);font-size:11.5px;border:1px solid #9aa0aa;padding:4px 6px;resize:vertical}
+.pf-file{cursor:pointer;display:inline-flex;align-items:center}
+.pf-ch{padding:2px 0}

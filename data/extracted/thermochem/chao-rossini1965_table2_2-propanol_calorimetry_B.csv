@@ -1,0 +1,17 @@
+# source: Chao and Rossini 1965, PDF p2 (printed p375), Table II (2-propanol row) and p376 Table IV; quantity B = heat-of-combustion calorimetric ratio at 30 C (Ohm per g CO2)
+# transcription method: table (typed); checked against image: yes
+# stated: 4 experiments for 2-propanol; sample purity 99.8 mol percent (p375 text); standard deviation of the mean as printed
+quantity,value,unit
+n_experiments,4,
+B_range_low,0.0732869,Ohm/g CO2
+B_range_high,0.0733004,Ohm/g CO2
+B_mean,0.0732950,Ohm/g CO2
+B_sd_of_mean,0.0000030,Ohm/g CO2
+minus_dE_B_30C,2003.13,kJ/mol (+/- 0.22 twice sd)
+minus_dE_B0_30C,2002.57,kJ/mol (+/- 0.22)
+Washburn_correction_C3,0.56,kJ/mol (stated for C3 alkanols)
+minus_dHc0_30C,2006.35,kJ/mol (+/- 0.22)
+minus_dHc0_30C,479.53,kcal/mol (+/- 0.05)
+minus_dHc0_25C,2006.91,kJ/mol (+/- 0.22)
+minus_dHc0_25C,479.66,kcal/mol (+/- 0.05)
+heat_of_isomerization_1-propanol_to_2-propanol,-2.98,kcal/mol (+/- 0.11)

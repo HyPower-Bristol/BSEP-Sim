@@ -1,0 +1,188 @@
+// Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+// SPDX-License-Identifier: GPL-3.0-or-later
+"use strict";
+/* BSEP-Sim/CAE: stage pages. Each stage is html() (static skeleton with sections that tree items scroll to) and update() (fills tables and charts from the live
+   results). Tasks go through engine.run (the existing tier-3 task protocol); results are cached against the inputs they were computed for. */
+(function (C) {
+  const { q, qa, H, SY, GL, CHIPG, CHIPW, A, wk, cap, rTable } = C;
+  const ST = C.STAGE = {};
+  const T1_ = () => engine.s.t1, T2_ = () => engine.s.t2;
+  A.tk = {}; A.fig = {};
+  const tkey = () => engine.key();
+
+  /* ---- tasks: one at a time per task name, cached against the inputs, progress shown in the job manager ---- */
+  const chain = {};
+  C.task = (id, name, params, o) => {
+    o = o || {}; const key = tkey() + JSON.stringify(params || {}); let t = A.tk[id];
+    if (t && t.key === key && (t.busy || t.d || t.err)) return t;
+    if (!o.run) return t && t.key === key ? t : (t ? Object.assign({}, t, { old: true }) : null);
+    const mine = A.tk[id] = { key, busy: true, d: null, err: null, name, id, label: o.label || name, stage: o.stage || A.stage, t0: Date.now(), prev: t && t.d };
+    const job = C.jobStart(mine.label, mine.stage, () => engine.cancel(name), name);
+    const prior = chain[name] || Promise.resolve();
+    const go = prior.catch(() => { }).then(() => {
+      if (A.tk[id] !== mine) { mine.busy = false; C.jobEnd(job, 'Aborted'); return; }
+      return engine.run(name, params || {}).then(d => { mine.d = d; mine.busy = false; C.jobEnd(job, 'Completed'); }, e => { mine.busy = false; if (e && e.superseded) { mine.superseded = true; C.jobEnd(job, 'Aborted'); } else { mine.err = CAE_FIX.plain(e.message); C.jobEnd(job, 'Aborted', mine.err); C.log('Job "' + mine.label + '" did not finish: ' + mine.err, 'e'); } });
+    }).then(() => { if (A.tk[id] === mine) { if (mine.d && o.done) o.done(mine.d); C.afterTask(id); } });
+    chain[name] = go;
+    return mine;
+  };
+  C.taskData = id => { const t = A.tk[id]; return t && t.key === tkey() + JSON.stringify(t.params || {}) ? t.d : (t && t.d && t.key.startsWith(tkey()) ? t.d : null); };
+  const fresh = (id, params) => { const t = A.tk[id]; return t && t.key === tkey() + JSON.stringify(params || {}) ? t : null; };
+  C.fresh = fresh;
+
+  /* ---- layout helpers ---- */
+  const card = (id, wkid, title, subt, body, right) => '<div class="xyt" id="' + id + '">' + cap(wkid, title, subt, right) + '<div class="cbd">' + body + '</div></div>';
+  const chartCard = (id, wkid, title, subt, hid, right) => card(id, wkid, title, subt, '<div id="' + hid + '"></div>', right);
+  const busyNote = t => t && t.busy ? C.progBox(t.name, 'Calculating') : '';
+  const emptyMsg = m => '<div class="empty">' + m + '</div>';
+  const banner = () => {
+    const st = C.state && C.state.stages[A.stage]; if (!st) return ''; let h = '';
+    if (st.status === 'need') h += '<div class="banner bad">' + GL.need + '<span>Needs input: ' + H(st.why.replace(/^Needs /, '')) + '. Set the value in the table on the right.</span></div>';
+    else if (st.cause && st.status === 'stale') h += '<div class="banner stl">' + GL.stale + '<span>Stale. Cause: ' + H(st.cause.label) + '.</span><button class="bt sm" data-act="run">Run</button></div>';
+    else if (st.status === 'fail') h += '<div class="banner bad">' + GL.fail + '<span>' + H(st.why) + '.</span></div>';
+    const v = engine.s.valid; if (!v.ok && v.v === engine.s.v) h += '<div class="banner bad">' + GL.fail + '<span>' + H((v.errors[0] || {}).message || 'These values do not fit together') + '</span></div>';
+    return h;
+  };
+  C.banner = banner;
+  const skeleton = (lcol, side) => '<div id="banner"></div><div class="xy"><div class="lcol">' + lcol + '</div><div class="side">' + side + '</div></div>';
+  const inspector = () => '<div class="panelbox" id="sec-inputs"><div id="inspector"></div></div>';
+
+  const tsv = (rows, f) => rows.map(f);
+  const posX = a => a.map(v => (v == null ? NaN : v));
+  const uP = () => ku('P'), uT = () => ku('T'), uL = () => ku('Lmm');
+  const lim = () => { const l = T1_() && T1_().limit_defs && T1_().limit_defs.T_wg_max; return l && isNum(l.max) ? l.max : null; };
+  C.limitK = lim;
+
+  /* sweep rows -> series grouped by the first other axis; frozen = 1 rows are left out */
+  function sweepSeries(d, xk, yk, cols, grp) {
+    const rows = d.rows.filter(r => !r.frozen), g = grp || 'pc_bar', groups = {};
+    rows.forEach(r => { (groups[r[g]] = groups[r[g]] || []).push(r); });
+    return Object.keys(groups).sort((a, b) => a - b).map((k, i) => ({ k: +k, x: groups[k].map(r => r[xk]), y: groups[k].map(r => r[yk]), c: cols[i % cols.length] }));
+  }
+  C.sweepSeries = sweepSeries;
+  const SCOL = ['--s1', '--s2', '--s3', '--s7', '--s5', '--s4'];
+
+  /* ===================================================== 1 Combustion ===================================================== */
+  ST.combustion = {
+    html: () => skeleton(
+      chartCard('sec-sweeps', 'sweep', SY.isp + ', O/F sweep', 'sea level, c* efficiency ' + (engine.cfg.operating.eta_cstar || ''), 'ch-isp', '<span id="isp-leg"></span>')
+      + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied; wall limit shaded',
+        '<div class="act"><button class="bt sm def" id="winrun">Run the jacket curves</button><button class="bt sm" id="winapply" disabled>Apply best point</button><span id="winmsg" class="hint"></span></div><div id="ch-win-w"></div><div id="ch-win-c"></div><div id="ch-win-s"></div>')
+      + card('sec-gas', 'perf', 'Propellant flow and gas', '', '<div id="gasTbl"></div>'),
+      inspector() + '<div class="panelbox" id="sec-prop"><div id="results"></div></div>'),
+    update() {
+      const t = T1_(); q('#banner').innerHTML = banner(); C.fillInspector('combustion'); if (!t) return;
+      const p = t.perf, eta = p.eta_cstar, tb = C.deliveredIsp(), wm = C.wallMargin && C.wallMargin();
+      q('#results').innerHTML = rTable('Results', [
+        tb.full ? [SY.isp + ' delivered, sea level', fmt(tb.v, 1), 's', 'delivered'] : [SY.isp + ' delivered, sea level', tb.pending ? 'calculating' : 'not stated', '', 'delivered'], [SY.isp + ' ideal, sea level', fmt(p.isp_sl / eta, 1), 's', 'perf'], [SY.isp + ' with c* eff. ' + fmt(eta, 2) + ', 1-D', fmt(p.isp_sl, 1), 's', 'perf'],
+        [SY.cs + ' delivered', fmt(p.cstar, 0), 'm/s', 'perf'], [SY.Tc + ' ideal', kd('T', p.tc, 0), ku('T'), 'perf'], [SY.md, fmt(p.mdot, 4), 'kg/s', 'perf'], ['Fuel ' + SY.md.toLowerCase(), fmt(p.mdot_fuel, 4), 'kg/s', 'perf'], ['LOx ' + SY.md.toLowerCase(), fmt(p.mdot_ox, 4), 'kg/s', 'perf'], ['Thrust, ideal Isp (sizing)', fmt(p.thrust, 0), 'N', 'perf']].concat(tb.full && isNum(p.mdot) ? [['Thrust, delivered', fmt(tb.v * p.mdot * 9.80665, 0), 'N', 'delivered']] : []).concat(wm ? [['Hot wall against its limit', (wm.margin >= 0 ? '' : '\u2212') + fmt(Math.abs(wm.margin), 0), 'K ' + (wm.margin >= 0 ? 'under' : 'over') + ' ' + kd('T', wm.limit, 0) + ' ' + ku('T'), 'wall-limit']] : []))
+        + '<div class="sub2">' + wk('delivered', SY.isp + ', where it goes') + '</div>' + C.ispHTML();
+      q('#gasTbl').innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th></th><th></th></tr>' + [['Chamber ' + SY.Tc, kd('T', p.tc, 0), ku('T')], ['Chamber γ', fmt(p.gamma, 3), ''], ['Molar mass', fmt(p.mw, 2), 'g/mol'], ['Ideal ' + SY.cs, fmt(p.cstar_ideal, 0), 'm/s'], ['Throat Cd', fmt(p.cd_throat, 4), ''], ['Vacuum ' + SY.isp + ', ideal', fmt(p.isp_vac_ideal, 1), 's'], ['Exit pressure', kd('P', p.pe, 3), uP() + '(abs)']].map(r => '<tr><td class="sy">' + wk('perf', r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + r[2] + '</u></td><td></td></tr>').join('') + '</table>';
+      this.sweep(); this.win();
+    },
+    sweep() {
+      const id = 'sw-of', t = C.task(id, 'sweep', { name: 'of' }, { run: true, label: 'O/F sweep', stage: 'combustion' }), host = q('#ch-isp'); if (!host) return;
+      if (!t || !t.d) { host.innerHTML = emptyMsg(t && t.err ? H(t.err) : 'Calculating') + busyNote(t); return; }
+      const d = t.d, ps = engine.cfg.operating.pc / 1e5, ser = sweepSeries(d, 'of', 'isp_amb_eff', SCOL).map(s => ({ n: kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)', c: s.c, x: s.x, y: s.y, w: Math.abs(s.k - ps) < 0.5 ? 2.4 : 1.4 }));
+      const idl = sweepSeries(d, 'of', 'isp_amb_ideal', SCOL).filter(s => Math.abs(s.k - ps) < 0.5).map(s => ({ n: 'ideal', c: '--ink2', x: s.x, y: s.y, dash: '5 4', w: 1.3 }));
+      const o = engine.cfg.operating, p = T1_().perf, marks = [{ x: p.of, y: p.isp_sl, label: engine.cfg.name || 'design', dy: -10 }];
+      const w = A.win && A.win.key === tkey() ? A.win : null, extra = [];
+      let shade = null, vline = null;
+      if (w && w.pts.length) { const f = w.pts.filter(x => x.ok); const first = w.pts.find(x => !x.ok && x.wall); if (w.limitOf != null) { vline = { x: w.limitOf, label: 'Wall limit, this jacket' }; shade = { x0: w.limitOf, c: '--crit', op: 0.07 }; } if (w.best) marks.push({ x: w.best.of, y: w.best.isp, label: 'Best feasible', fill: '--ink', dy: 16 }); if (w.opt) marks.push({ x: w.opt.of, y: w.opt.isp, label: 'I_sp optimum', dy: -10 }); }
+      C.chart(host, { h: 168, series: ser.concat(idl), xlo: 0.9, xhi: 2.4, unit: 's', xlab: 'O/F', dec: 0, marks, vline, shade, sync: false, tipTitle: x => 'O/F ' + fmt(x, 2), xticks: [1, 1.25, 1.5, 1.75, 2, 2.25] });
+      q('#isp-leg').innerHTML = 'solid: with c* efficiency; dashed: ideal';
+    },
+    win() {
+      const w = A.win && A.win.key === tkey() ? A.win : null, msg = q('#winmsg'), ap = q('#winapply'), rn = q('#winrun'); if (!rn) return; if (!(A.win && A.win.busy)) delete C.extProg.win;
+      rn.disabled = !!(A.win && A.win.busy); ap.disabled = !(w && w.best && !w.busy);
+      const hc = !(T1_().circuits || []).length;
+      if (hc) { msg.textContent = 'No cooling circuit'; }
+      else if (A.win && A.win.busy) { const w_ = A.win; C.extProg.win = { frac: w_.done / w_.n, msg: w_.done + ' of ' + w_.n + ' points', t0: w_.t0, cancel: () => w_.ctl.abort() }; if (!msg.querySelector('.pbx')) msg.innerHTML = C.progBox('win', 'Jacket curves'); }
+      else if (w && w.cancelled) { msg.textContent = 'Cancelled after ' + w.pts.length + ' of ' + w.n + ' points'; }
+      else if (w) { msg.textContent = w.best ? 'Best feasible O/F ' + fmt(w.best.of, 2) + ', Isp (divergence only) ' + fmt(w.best.isp, 1) + ' s' + (w.opt ? ', ' + fmt(w.opt.isp - w.best.isp, 1) + ' s below the optimum' : '') : 'No point meets the wall limit'; }
+      else msg.textContent = A.win ? 'Out of date, run again' : 'Not run';
+      const L = lim();
+      const host = ['#ch-win-w', '#ch-win-c', '#ch-win-s'].map(s => q(s));
+      if (!w || !w.pts.length) { host.forEach((h, i) => { h.innerHTML = i === 0 ? emptyMsg('Runs a cooling march at each O/F with the throat and channels held. About 15 s.') : ''; }); return; }
+      const pts = w.pts.filter(p => p.T_wg != null), xs = pts.map(p => p.of);
+      C.chart(host[0], { h: 140, series: [{ n: 'Hot wall', c: '--s2', x: xs, y: pts.map(p => p.T_wg), dy: -8 }], xlo: 0.9, xhi: 2.1, unit: uT(), limit: L ? { y: L, label: 'Limit ' + fmt(KIND.T.to(L), 0) + ' ' + uT() } : null, vline: w.limitOf != null ? { x: w.limitOf, label: '' } : null, shade: w.limitOf != null ? { x0: w.limitOf, c: '--crit' } : null, dec: 0, tipTitle: x => 'O/F ' + fmt(x, 2) });
+      C.chart(host[1], { h: 110, series: [{ n: 'Coolant out', c: '--s1', x: xs, y: pts.map(p => p.T_out) }], xlo: 0.9, xhi: 2.1, unit: uT(), dec: 0, tipTitle: x => 'O/F ' + fmt(x, 2) });
+      C.chart(host[2], { h: 128, series: [{ n: 'Spare fuel', c: '--s7', x: xs, y: pts.map(p => p.spare) }], xlo: 0.9, xhi: 2.1, unit: 'bar', zero: 1, dec: 1, xlab: 'O/F', tipTitle: x => 'O/F ' + fmt(x, 2), shade: { y0: -100, y1: 0, c: '--crit' } });
+    }
+  };
+
+  /* C.deliveredIsp, the Isp loss chain and its waterfall are in fix5.js (delivered = the full chain including boundary layer and kinetics) */
+
+  /* O/F window with this jacket: a fast tier-1 and a cooling march at each point, throat and channels held */
+  C.runWindow = async () => {
+    const t = T1_(); if (!t || A.win && A.win.busy) return; const key = tkey(), rt = t.geometry.r_t, ofs = []; for (let x = 1.0; x <= 2.0001; x += 0.1) ofs.push(+x.toFixed(2));
+    const w = A.win = { key, busy: true, t0: Date.now(), done: 0, n: ofs.length, pts: [], ctl: new AbortController() };
+    const job = C.jobStart('Jacket curves vs O/F', 'combustion', () => w.ctl.abort(), 'window', () => w.done / w.n); C.log('The job "Jacket curves vs O/F" has been submitted for analysis.');
+    const body = of => ({ config: engine.cfg, states: {}, patch: { 'operating.of': of, 'chamber.thrust': null, 'chamber.r_t': rt }, options: { hand_checks: false } });
+    const post = (u, b) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: w.ctl.signal }).then(r => r.json().then(j => { if (!r.ok) throw new Error((j.error || {}).message || 'error'); return j; }));
+    const L = lim(), one = async of => {
+      const p = { of, ok: false };
+      try { const [a, b] = await Promise.all([post('/api/tier1', body(of)), post('/api/tier2', body(of))]); p.isp = a.perf.isp_sl_div || a.perf.isp_sl; p.T_wg = b.summary.T_wg_max; p.T_out = b.summary.coolant_T_out; p.spare = b.summary.fuel_p_margin / 1e5; p.ok = (L == null || p.T_wg <= L) && p.spare >= 0; p.wall = L != null && p.T_wg > L; }
+      catch (e) { if (e.name === 'AbortError') throw e; p.err = CAE_FIX.plain(e.message); }
+      return p;
+    };
+    try {
+      const q_ = ofs.slice(); const workers = [0, 1].map(async () => { while (q_.length && A.win === w) { const of = q_.shift(); const p = await one(of); w.pts.push(p); w.done++; w.pts.sort((x, y) => x.of - y.of); C.pageRefresh(); } });
+      await Promise.all(workers);
+      const ok = w.pts.filter(p => p.ok); w.best = ok.reduce((b, p) => (!b || p.isp > b.isp ? p : b), null);
+      const all = w.pts.filter(p => p.isp != null); w.opt = all.reduce((b, p) => (!b || p.isp > b.isp ? p : b), null);
+      const lo = w.pts.filter(p => p.T_wg != null); w.limitOf = null; if (L != null) for (let i = 1; i < lo.length; i++) if (lo[i - 1].T_wg <= L && lo[i].T_wg > L) { w.limitOf = lo[i - 1].of + (L - lo[i - 1].T_wg) / (lo[i].T_wg - lo[i - 1].T_wg) * (lo[i].of - lo[i - 1].of); break; }
+      w.busy = false; C.jobEnd(job, 'Completed'); C.log('The job "Jacket curves vs O/F" has completed successfully.', 'k');
+    } catch (e) { w.busy = false; w.cancelled = true; C.jobEnd(job, 'Aborted'); C.log('The job "Jacket curves vs O/F" was cancelled.', 'w'); }
+    C.pageRefresh();
+  };
+  C.applyBest = () => {
+    const w = A.win; if (!w || !w.best || w.key !== tkey()) return; const of = +w.best.of.toFixed(3);
+    if (Math.abs(of - engine.cfg.operating.of) < 5e-4 && !Object.keys(engine.states).length) { C.log('O/F ' + fmt(of, 2) + ' is already the best feasible point. Nothing changed.', 'k'); return; }
+    if (Object.keys(engine.states).length) engine.setCore('of', of); else engine.edit('operating.of', of);
+    C.log('Applied O/F ' + fmt(of, 2) + ' from the jacket curves (one undoable edit).', 'k'); C.noteChange();
+  };
+
+  /* ===================================================== 2 Nozzle and chamber ===================================================== */
+  ST.nozzle = {
+    html: () => skeleton(
+      chartCard('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', 'ch-contour')
+      + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
+      + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
+      + card('sec-losses', 'delivered', 'Performance and losses', '', '<div id="lossTbl"></div>')
+      + chartCard('sec-alt', 'sweep', SY.isp + ' against altitude', 'sea level to vacuum', 'ch-alt')
+      + chartCard('sec-sweeps', 'sweep', SY.isp + ', area-ratio sweep', 'c* efficiency applied', 'ch-eps')
+      + card('sec-flow', 'contour', 'Flow field', '2-D Euler, inviscid', '<div class="act"><button class="bt sm" data-open-emb="r:heat">Open in Results</button></div>'),
+      inspector() + '<div class="panelbox"><div id="results"></div></div>'),
+    update() {
+      const t = T1_(); q('#banner').innerHTML = banner(); C.fillInspector('nozzle'); if (!t) return;
+      const g = t.geometry, p = t.perf, m = C.model || C.buildModel(); if (!m) return;
+      q('#results').innerHTML = rTable('Geometry', [['Throat ' + SY.Dt.replace('D', 'Ø'), fmt(g.d_t * 1e3, 3), 'mm', 'discharge'], ['Throat area', fmt(g.A_t * 1e4, 3), 'cm²', 'discharge'], ['Exit Ø', fmt(g.d_e * 1e3, 2), 'mm', 'contour'], ['Exit area', fmt(g.A_e * 1e4, 2), 'cm²', 'contour'], ['Chamber Ø', fmt(g.d_c * 1e3, 2), 'mm', 'contour'], ['Chamber volume', fmt(g.v_chamber * 1e6, 1), 'cm³', 'contour'], ['Length', fmt(g.length * 1e3, 1), 'mm', 'contour'], [SY.Ls, fmt(g.l_star, 2), 'm', 'contour']])
+        + rTable('Performance', [['Thrust coefficient, sea level', fmt(p.cf_amb, 3), '', 'perf'], ['Exit p / ambient', fmt(p.pe_over_pamb, 2), '', 'separation'], ['Exit p / separation p', fmt(p.pe_over_psep, 2), '', 'separation'], ['Divergence loss λ', fmt(p.lambda_div, 4), '', 'delivered']]);
+      const L = (engine.s.losses || {});
+      q('#lossTbl').innerHTML = C.ispHTML();
+      const xr = [m.xmin, m.xmax];
+      C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
+      const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
+      const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
+      const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep', stage: 'nozzle' }), te = C.task('sw-eps', 'sweep', { name: 'eps' }, { run: true, label: 'Area-ratio sweep', stage: 'nozzle' });
+      this.swc('#ch-alt', ta, 'alt_km', ['alt', 'alt_km'], 'isp_amb_eff', 'altitude, km');
+      this.swc('#ch-eps', te, 'eps', ['eps'], 'isp_amb_eff', 'area ratio ε');
+    },
+    swc(sel, t, _x, xkeys, yk, xl) {
+      const host = q(sel); if (!host) return; if (!t || !t.d) { host.innerHTML = emptyMsg(t && t.err ? H(t.err) : 'Calculating') + busyNote(t); return; }
+      const d = t.d, xk = xkeys.find(k => d.rows[0] && k in d.rows[0]) || (d.axes[0] || {}).key, g = (d.axes.find(a => a.key !== xk && a.key !== 'frozen') || {}).key || 'pc_bar';
+      const gk = g === 'pc' ? 'pc_bar' : g, ser = sweepSeries(d, xk, yk, SCOL, gk in d.rows[0] ? gk : 'pc_bar').map(s => ({ n: gk === 'pc_bar' ? kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)' : fmt(s.k, 0), c: s.c, x: s.x, y: s.y }));
+      const cur = d.current || {}; const marks = isNum(cur[xk]) ? [{ x: cur[xk], y: cur[yk], label: engine.cfg.name || 'design' }] : [];
+      C.chart(host, { h: 150, series: ser, unit: 's', xlab: xl, dec: 0, marks, tipTitle: x => fmt(x, 2) });
+    }
+  };
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (b && b.dataset.act === 'run') C.runStale();
+    if (e.target.closest('#winrun')) C.runWindow(); if (e.target.closest('#winapply')) C.applyBest();
+    const o = e.target.closest('[data-open-emb]'); if (o) C.openEmbed(o.dataset.openEmb, o.dataset.node || null);
+    const cb = e.target.closest('[data-case]'); if (cb && C.cases) C.cases.pick(cb.dataset.case);
+  });
+  Object.assign(C, { card, chartCard, skeleton, inspector, emptyMsg, busyNote, posX, SCOL, sweepSeries, uP, uT, uL, T1_, T2_ });
+})(CAE);

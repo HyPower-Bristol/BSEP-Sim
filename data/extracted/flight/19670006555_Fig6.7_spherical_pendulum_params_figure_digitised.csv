@@ -1,0 +1,46 @@
+# source: NASA SP-106 (NTRS 19670006555), Fig. 6.7 "Simple-pendulum mechanical model for spherical tanks (ref. 6.6)", PDF p.210 (printed p.206)
+# geometry: sphere radius a, liquid depth h, abscissa t = h/2a (0..1). M_full=(4/3)rho*pi*a^3; M_T=rho*pi*h^2*(a-h/3); m0=M_F-m1; w0=sqrt(g/a). lambda0, lambda1 = heights of fixed mass and pendulum hinge measured from the tank BOTTOM (per the inset arrows), L1 = pendulum length
+# axes: lambda0/a, lambda1/a, L1/a on the left scale (0..2.4); M_T/M_full and m1/M_T on the 0..1.0 scale; w1/w0 on the right scale (1.0..3.4)
+# method: figure-digitised from 220 dpi render; pixel centre of the curve read by column scan; reading resolution about +-0.03 on the plotted value (+-0.2 for w1/w0 at t>=0.9 where the curve is near-vertical); t read to +-0.01
+# L1/a and m1/M_T plot as an unresolved bundle for t>=0.6 (two curves within a few pixels); both are given as one reading of the bundle path, converted on each axis, so only the plotted y position is measured, not each curve separately: rows marked bundle
+# MT/Mfull curve was not digitised; it follows exactly 3t^2-2t^3 (derived from the legend formulas; the curve passes 0.352 at t=0.4, 0.5 at t=0.5, 0.896 at t=0.8, consistent with the figure to +-0.01)
+# checked against image: yes
+t_h_over_2a,quantity,value,method,note
+0.05,lambda0/a,2.06,figure-digitised,curve rises steeply as h->0 (reaches about 2.8 at t about 0.03)
+0.10,lambda0/a,1.58,figure-digitised,
+0.20,lambda0/a,1.29,figure-digitised,
+0.30,lambda0/a,1.15,figure-digitised,
+0.40,lambda0/a,1.08,figure-digitised,
+0.50,lambda0/a,1.03,figure-digitised,merges with lambda1/a line within +-0.03 for t>=0.5
+0.0-1.0,lambda1/a,1.00,figure-digitised,flat line: hinge at tank centre (value 1.00 +-0.01 at all t)
+0.00,L1/a,1.00,figure-digitised,start of curve
+0.10,L1/a,0.93,figure-digitised,
+0.20,L1/a,0.87,figure-digitised,
+0.30,L1/a,0.80,figure-digitised,
+0.40,L1/a,0.73,figure-digitised,
+0.50,L1/a,0.66,figure-digitised,crosses the m1/M_T hump here
+0.60,L1/a,0.56,figure-digitised bundle,
+0.70,L1/a,0.49,figure-digitised bundle,
+0.80,L1/a,0.33,figure-digitised bundle,
+0.90,L1/a,0.19,figure-digitised,
+1.00,L1/a,0.00,figure-digitised,
+0.10,m1/M_T,0.03,figure-digitised,merged with M_T/M_full near the origin (+-0.02)
+0.20,m1/M_T,0.09,figure-digitised,+-0.02
+0.30,m1/M_T,0.20,figure-digitised,
+0.40,m1/M_T,0.30,figure-digitised,
+0.50,m1/M_T,0.33,figure-digitised,maximum of hump about 0.33 at t about 0.48
+0.60,m1/M_T,0.28,figure-digitised bundle,
+0.70,m1/M_T,0.25,figure-digitised bundle,
+0.80,m1/M_T,0.16,figure-digitised bundle,
+0.90,m1/M_T,0.06,figure-digitised,
+1.00,m1/M_T,0.00,figure-digitised,
+0.10,w1/w0,1.02,figure-digitised,
+0.20,w1/w0,1.07,figure-digitised,
+0.30,w1/w0,1.12,figure-digitised,
+0.40,w1/w0,1.17,figure-digitised,
+0.50,w1/w0,1.22,figure-digitised,
+0.60,w1/w0,1.35,figure-digitised,crosses the L1/m1 bundle near t=0.62 (+-0.05)
+0.70,w1/w0,1.45,figure-digitised,
+0.80,w1/w0,1.70,figure-digitised,
+0.90,w1/w0,2.70,figure-digitised,steep; +-0.2
+0.92,w1/w0,3.4,figure-digitised,curve leaves the plotted range (3.4) near t=0.92-0.93

@@ -1,0 +1,44 @@
+# source: Michel, NAS 9-15958 Final Report Vol 1 (NTRS 19840003251), PDF p107 (printed p99), Figure 24 "Standard and Modified Cg Profiles"
+# quantity: Cg in h_g = Cg*rho_f*U_e*cp_f*Re_f^-0.2*Pr_f^-0.6 (Tf = 0.5*(Tr+Twg), see Fig 6 PDF p26) vs Zt/Rt (axial position from throat / throat radius; negative = chamber side, injector to the left; contraction ratio CR labelled)
+# STANDARD = Task I parametric profile (same as Gross 19810002721 Fig II-4 in the convergent-nozzle zone; flat 0.0232 in chamber). MODIFIED = profiles raised to reflect ALRC hot-fire experience with LOX/RP-1 under contract NAS3-21030 (High Density Fuel Combustion and Cooling Investigation, per text p95), for CR=3.3 and CR=2.0.
+# method: figure-digitised from 200 dpi render (rotated 90 deg), axes calibrated from labelled ticks (Cg 0-0.050 in 0.010 steps; Zt/Rt -7..2 in steps of 1); reading resolution about +-0.0007 in Cg, +-0.1 in Zt/Rt; curve extents (start points) are as drawn
+# checked against image: yes
+# profile,Zt_over_Rt,Cg
+standard,-4.5,0.0232
+standard,-3.0,0.0232
+standard,-2.0,0.0232
+standard,-1.4,0.0232
+standard,-1.0,0.0228
+standard,-0.5,0.0205
+standard,-0.1,0.0182
+standard,0.0,0.0184
+standard,0.5,0.0198
+standard,1.0,0.0214
+standard,2.0,0.0214
+modified_CR3.3,-7.0,0.0086
+modified_CR3.3,-6.0,0.0086
+modified_CR3.3,-5.0,0.0119
+modified_CR3.3,-4.5,0.0153
+modified_CR3.3,-4.0,0.0205
+modified_CR3.3,-3.5,0.0274
+modified_CR3.3,-3.0,0.0334
+modified_CR3.3,-2.5,0.0354
+modified_CR3.3,-2.0,0.0361
+modified_CR3.3,-1.5,0.0360
+modified_CR3.3,-1.0,0.0348
+modified_CR3.3,-0.5,0.0317
+modified_CR3.3,0.0,0.0281
+modified_CR3.3,0.5,0.0246
+modified_CR3.3,0.9,0.0217
+modified_CR2.0,-3.8,0.0101
+modified_CR2.0,-3.5,0.0112
+modified_CR2.0,-3.0,0.0134
+modified_CR2.0,-2.5,0.0174
+modified_CR2.0,-2.0,0.0234
+modified_CR2.0,-1.5,0.0312
+modified_CR2.0,-1.2,0.0370
+modified_CR2.0,-0.95,0.0387
+modified_CR2.0,-0.5,0.0357
+modified_CR2.0,0.0,0.0298
+modified_CR2.0,0.5,0.0250
+modified_CR2.0,0.9,0.0217

@@ -1,0 +1,12 @@
+# source: NASA CR-171714 (Michel et al., Aerojet, Vol II, Sept 1983), id 19840003250
+# LOX/ETHANOL, EDM OFO triplet, 8.7 in chamber. Appendix C hand-written tables (rotated on PDF 284), run-level constants only. Station-level Te/Tr/Tf not transcribed: handwritten, partly ambiguous (e.g. run 156/157 D-1 Te read as 5430 vs 5180).
+# checked against image: yes (170 dpi); handwriting - treat the third decimal with caution
+# method: table (typed numbers; hand-written source)
+# units: Pc psia; Wt lbm/s; Tc R; Twg R; Hc, Hw enthalpy (Btu/lbm, sign and datum as printed); Cps, Cpf Btu/lbm-R; DBF printed symbol (see AppC platelet CSV). Run 156 Hc is printed -192 (page), almost certainly -1192/-1198 truncated: UNREADABLE-AMBIGUOUS, value left as read. Run 157 Hc -1198.
+run,condition,Pc_psia,MR,Wt_lbm_s,Tc_R,Twg_R,Hc,Hw,Cps,Cpf,DBF,page
+156,no film (FS),272,1.36,3.79,5538,1000,-192,-4183,0.658,0.494,0.00172,PDF 284 (printed 269)
+157,no film (FS),276,1.37,3.85,5538,1000,-1198,-4183,0.658,0.494,0.00172,PDF 284
+158,no film (FS),289,1.82,3.84,5930,1000,-1033,-4353,0.673,0.469,0.00157,PDF 284
+159,no film (FS),292,2.35,3.88,5903,1000,-897,-4073,0.648,0.442,0.00144,PDF 285 (printed 270)
+158,"7.8% film, t=20 s",293,1.69 eng/1.83 core,3.88,5818,1000,-1081,-4304,0.669,0.476,0.00161,PDF 285
+155,"14.2% film, t=5 s (stations A-3, A-2 only)",294,1.46 eng/1.71 core,3.97,5616,1000,-1165,-4217,0.661,0.489,0.00169,PDF 285

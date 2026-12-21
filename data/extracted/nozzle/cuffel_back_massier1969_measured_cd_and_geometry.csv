@@ -1,0 +1,20 @@
+# source: Cuffel, Back and Massier 1969, AIAA J 7(7):1364-1366 (PDF p1-2 = printed p1364-1365); image-checked: yes
+# quantities typed from the page (table = typed numbers). Cd definition (p1365): ratio of measured mass flow rate to that for one-dimensional, inviscid, adiabatic flow; paper's value is "an average value for a number of tests" (number of tests and scatter not stated; no uncertainty stated).
+# geometry: Fig 1 prints "rc/rth = 0.625 in." (stray unit; a ratio) and "rth = 0.800 in." (p1364); rc = 0.500 in is derived (0.625 x 0.800) and equals the rc printed for the 45-15 nozzle in Back et al 1965 Fig 3. Half-angles 45 (convergent) and 15 (divergent) printed p1364 col 1. Exit-plane Mach contour label 2.05 (Fig 1). Area ratios are not printed in this note (Back et al 1965 prints eps_c = 9.76, eps_E = 6.63 for a 45-15, R = 0.625, rth = 0.800 in nozzle; identity of hardware not stated).
+# test conditions (p1364 col 1): air, pt = 70 psia, Tt = 540 R; inlet boundary layer turbulent, about 5 percent of duct radius, momentum-thickness Reynolds number 2100 (1.4 in upstream of inlet); gamma = 1.4 for the isentropic Mach calculation (p1364 col 2)
+# stated measurement accuracy: static pressure +-0.2 psi; incremental traverse distances and wall-tap locations +-0.002 in; static-hole coordinates known to within 0.01 in (p1364 col 1). None stated for Cd.
+quantity,value,unit,page,note
+conv_half_angle,45,deg,1364,
+div_half_angle,15,deg,1364,
+rth,0.800,in,1364 Fig 1,
+rc_over_rth,0.625,-,1364 Fig 1 and text,R in Hall/KL notation
+rc,0.500,in,derived,not printed in this note
+gamma,1.4,-,1364 col 2,air
+Tt,540,R,1364 col 1,
+pt,70,psia,1364 col 1 and Fig 1,
+Cd_measured,0.985,-,1365 col 2,average of a number of tests; uncertainty not stated
+Cd_Kliegel_prediction_printed,0.982,-,1365 col 2,Kliegel-Levine transonic solution (ref 8)
+Cd_Prozan_prediction_printed,0.990,-,1366 col 1,time-dependent finite-difference (ref 13)
+Mach_axis_throat_plane_inviscid,0.8,-,1364 col 2 and 1366,as printed
+Mach_wall_edge_BL_throat_plane,1.4,-,1364 col 2 and 1366,at edge of the boundary layer
+boundary_layer_thickness_throat,<0.070,in,1364 col 2,"nearest distance to wall at which static pressure was measured; actual BL thickness not known"

@@ -1,0 +1,11 @@
+# source: NTRS 19970024873 (Wadel, NASA TM-107473 / AIAA-97-2913, Comparison of HARCC designs), PDF page 9 (printed p.7), Tables II and III. table, typed from text layer (not image-checked; Table I counts image-read (Table I crop checked); Table III design numbers inferred by row order 1-7 as the text layer dropped the design-number column).
+# analytical (RTE/TDK) study, LH2 coolant 2.3 kg/s, Pc 11 MPa, MR 6, 89 kN chamber; baseline 100 channels AR 2.5, max Tgw 764 K, dP 3.7 MPa. Fabrication limits: AR<8, height<0.51 cm, width>0.051 cm, land>0.051 cm.
+design,channel_shape_and_count,Tgw_nofab_K,dP_nofab_MPa,Tgw_fab_K,dP_fab_MPa,highest_AR_nofab,max_height_cm,min_width_cm,min_land_cm
+baseline,continuous 100,764,3.7,764,3.7,2.5,,,
+1,continuous chamber/throat/nozzle 100/100/100 (as read from Table I image; HARCC shading region not machine-readable),638,4.6,698,4.1,40.0,1.02,0.025,0.183
+2,continuous 200/200/200,599,5.0,608,5.0,6.2,0.318,0.046,0.056
+3,continuous 100/100/100 (Table I; differs from design 1 in shaded HARCC region),637,4.3,701,3.9,40.0,1.02,0.025,0.165
+4,continuous 200/200/200 (Table I; differs from design 2 in shaded HARCC region),610,4.6,609,4.8,5.0,0.254,0.051,0.043
+5,bifurcated 100/200/100,618,4.0,613,4.07,8.9,0.587,0.051,0.043
+6,stepped 100/100/100,636,4.4,702,3.8,40.0,1.02,0.025,0.135
+7,stepped 200/200/200,601,4.7,614,4.6,6.2,0.292,0.046,0.043

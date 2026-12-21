@@ -1,0 +1,42 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* Docs site (mkdocs Material) restyled to match the app: system font, small type, hairlines, no tints or shadows.
+   Uses only Material's own variables, so it follows the light and dark schemes the app sets. A copy lives in docs/assets/wiki-workbench.css for standalone builds. */
+body,.md-typeset,.md-nav,.md-search__input{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.md-typeset{font-size:13px;line-height:1.55;color:var(--md-typeset-color)}
+.md-typeset h1{font-size:20px;font-weight:600;letter-spacing:-.01em;color:var(--md-default-fg-color);margin:0 0 .8em}
+.md-typeset h2{font-size:15px;font-weight:600;letter-spacing:0;margin:1.6em 0 .5em;padding-top:.6em;border-top:.5px solid var(--md-default-fg-color--lighter)}
+.md-typeset h3,.md-typeset h4{font-size:13.5px;font-weight:600;letter-spacing:0;margin:1.2em 0 .4em}
+.md-header{height:212px;box-shadow:none;background:var(--md-default-bg-color);color:var(--md-default-fg-color);border-bottom:.5px solid var(--md-default-fg-color--lighter)}
+.md-header__inner{height:212px}.md-header__title{font-weight:600;font-size:13px}
+.md-header__button.md-logo{display:none}
+.md-search__form{background:transparent;border:.5px solid var(--md-default-fg-color--lighter);border-radius:5px;height:26px}
+.md-search__input{font-size:13px}.md-search__input::placeholder{color:var(--md-default-fg-color--light)}
+.md-nav{font-size:12px}.md-nav__title{font-weight:600;color:var(--md-default-fg-color)}
+.md-nav__link{color:var(--md-default-fg-color)}.md-nav__link--active,.md-nav__link:hover{color:var(--md-typeset-a-color)}
+.md-nav--primary .md-nav__item--section>.md-nav__link{font-weight:600;color:var(--md-default-fg-color--light)}
+.md-typeset a{color:var(--md-typeset-a-color);text-decoration:none}.md-typeset a:hover{text-decoration:underline}
+.md-typeset table:not([class]){font-size:12px;border:0;box-shadow:none;border-top:.5px solid var(--md-default-fg-color--lighter);border-radius:0}
+.md-typeset table:not([class]) th{font-weight:500;color:var(--md-default-fg-color--light);background:transparent;border-bottom:.5px solid var(--md-default-fg-color--light);padding:.35em .8em}
+.md-typeset table:not([class]) td{border-top:.5px solid var(--md-default-fg-color--lighter);padding:.35em .8em}
+.md-typeset code,.md-typeset pre>code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.78em;border-radius:4px}
+.md-typeset .admonition,.md-typeset details{font-size:13px;box-shadow:none;border:.5px solid var(--md-default-fg-color--light);border-radius:5px;background:transparent}
+.md-typeset .admonition-title,.md-typeset summary{background:transparent!important;font-weight:600}
+.md-typeset .admonition-title::before,.md-typeset summary::before{display:none}
+.md-typeset hr{border-bottom:.5px solid var(--md-default-fg-color--lighter)}
+.md-content__button,.md-top{display:none}
+:focus-visible{outline:2px solid var(--md-accent-fg-color);outline-offset:2px}
+/* round E: sit inside the app's chrome: slim header, no second frame, app spacing */
+.md-header{height:44px}
+.md-header__inner{height:44px;max-width:none;margin:0;padding:0 16px}
+.md-header__title{margin-left:0}
+.md-search__icon svg{width:16px;height:16px}
+.md-search__icon[for=__search]{top:.35rem}
+.md-search__form{height:28px}
+.md-grid{max-width:none;margin:0}
+.md-main__inner{margin-top:0}
+.md-sidebar{width:15rem}
+.md-content{max-width:56rem}
+.md-sidebar--secondary{display:none}
+@media (max-width:76.2em){.md-sidebar--primary{display:none}}
+.md-typeset h1,.md-typeset h2,.md-typeset h3,.md-typeset h4,.md-typeset a[id]{scroll-margin-top:56px}

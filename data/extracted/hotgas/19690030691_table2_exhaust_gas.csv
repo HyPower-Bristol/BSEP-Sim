@@ -1,0 +1,10 @@
+# source: NASA TM X-61900, NTRS 19690030691
+# page: PDF p50 (printed p35), Table 2
+# units: Pc psia; T degR; cp Btu/lb-degR; viscosity lb/(ft s); k Btu ft/(ft2 s degR); mole fractions
+# method: table (typed); checked against page image: yes
+# note: transport properties are identical in all three columns; stated evaluated at chamber temperature (text p18). Mole-fraction block printed once, note says fractions did not vary with Pc. Asterisk in source marks species used in Brokaw mixture rule: CO,CO2,H2,HCl,H2O,N2
+# note: CL in source is Cl
+Pc_avg_psia,Tc_degR,gamma,cp_Btu_lb_R,mu_lb_ft_s,k_Btu_ft_ft2_s_R
+220,4845,1.23,0.443,48.6e-6,35.8e-6
+410,4880,1.23,0.443,48.6e-6,35.8e-6
+742,4900,1.23,0.443,48.6e-6,35.8e-6

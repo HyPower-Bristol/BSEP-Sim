@@ -1,0 +1,15 @@
+# source: NASA SP-8124, NTRS 19780013268
+# page: PDF p105 (printed p93), Fig A-2 (rotated on page)
+# quantity: gas-film coolant effectiveness eta (total-enthalpy based) vs entrainment flow ratio WE/Wc
+# stated: eta = 1 for WE/Wc < 0.06; eta = 1.32/(1+WE/Wc) for WE/Wc > 1.4; between the curve is graphical only
+# method: figure-digitised for WE/Wc<=1.93 (log-log axes calibrated from ticks); formula rows computed from the stated expression. Estimated reading resolution: +-3 percent in eta; digitised points at WE/Wc 4.2 and 10 agree with the formula within reading error
+WE_over_Wc,eta,source_of_value
+0.1,1.0,digitised
+0.2,0.96,digitised
+0.42,0.83,digitised
+1.0,0.63,digitised
+1.93,0.46,digitised
+4.2,0.2538,"formula 1.32/(1+WE/Wc), valid WE/Wc>1.4"
+10,0.12,"formula 1.32/(1+WE/Wc), valid WE/Wc>1.4"
+30,0.0426,"formula 1.32/(1+WE/Wc), valid WE/Wc>1.4"
+100,0.0131,"formula 1.32/(1+WE/Wc), valid WE/Wc>1.4"

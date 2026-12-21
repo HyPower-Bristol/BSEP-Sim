@@ -1,0 +1,13 @@
+# source: Lawrence RR-67-1 (NTRS 19680006505): behaviour classification vs chamber-pressure ratio pc/pa, air, exhaust to atmosphere. A-1: printed p. 86 (PDF p. 99). A-2: printed p. 97 (PDF p. 110). A-4a: printed p. 105 (PDF p. 118, text). A-6 Mach-5: PDF p. 123 text (1.8<=pc/pa<=4.7 various degrees of asymmetry; 28-70 psia; shorter nozzle A-6d).
+# transcription method: table / text; checked against image: yes for A-1 and A-2 tables; A-4a and A-6 text-layer only
+nozzle,pc_over_pa_range,behavior
+A-1 (9 deg cone),<1.5,symmetrical - stable
+A-1 (9 deg cone),1.5-1.9,symmetrical - slight instability
+A-1 (9 deg cone),1.9-2.7,unsymmetrical - flow switching
+A-1 (9 deg cone),2.7-3.7,unsymmetrical - essentially stable
+A-1 (9 deg cone),>3.7,symmetrical - stable (supersonic jet appears at 3.7)
+A-2 (15 deg cone),<2.4,stable symmetrical
+A-2 (15 deg cone),~2.4-3.0,flow switching (as printed; overlaps next row)
+A-2 (15 deg cone),2.4-4.0,stable unsymmetrical
+A-2 (15 deg cone),>4.0,stable symmetrical
+A-4a (30 deg cone; 0.390 in throat dia),3.0-6.0,unsymmetrical pressure distributions (symmetrical outside; no switching; slight fluctuations at pc 55-65 psia)

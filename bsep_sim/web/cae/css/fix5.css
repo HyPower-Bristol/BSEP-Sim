@@ -1,0 +1,63 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: the whole page scrolls, the console is a bar, loss waterfall, input messages. Loads after cae.css and responsive.css. */
+html{height:auto;overflow:auto}
+body{height:auto;overflow:visible}
+body{min-height:100%}
+.app{height:auto;min-height:100vh}
+.body{align-items:flex-start;min-height:0}
+.ctx{position:sticky;top:0;z-index:30}
+.left{position:sticky;top:32px;height:calc(100vh - 32px);align-self:flex-start}
+.toolbox{position:sticky;top:32px;height:calc(100vh - 32px);align-self:flex-start}
+.dockT{position:sticky;top:32px;height:calc(100vh - 32px);align-self:flex-start}
+.center{align-self:stretch;min-height:calc(100vh - 32px)}
+.page{flex:1 0 auto;min-height:0}
+.content{overflow:visible;flex:1 0 auto}
+.app.narrow:not(.dock-off) .left{position:fixed;top:32px;bottom:0;height:auto;left:13px}
+.foot{position:sticky;bottom:0;z-index:35;margin-top:auto}
+/* console: one-line bar until opened */
+.msg{height:auto}
+.msg.col .log,.msg.col .mt{display:none}
+.msg:not(.col){height:84px}
+.msgbar{display:none;align-items:center;gap:6px;width:100%;height:24px;padding:0 6px;background:var(--chrome)}
+.msg.col{height:24px}.msg.col .msgbar{display:flex}
+.msg:not(.col) .msgbar{display:none}
+.msg:not(.col)::before{content:"";}
+.msgbar .ib{width:22px;height:22px}.msgbar .ib svg{width:15px;height:15px}
+.msgbar .ml{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:11.5px;color:var(--ink2);cursor:pointer}
+.msgbar .ml.w{color:#9a5b00}.msgbar .ml.e{color:#b3261e}.msgbar .ml.k{color:#1d7a2e}
+.msg:not(.col) .mt::after{content:"";}
+@media (max-height:820px){.msg:not(.col){height:70px}}
+.prompt{height:24px}
+/* loss waterfall */
+.wf{padding:2px 0 4px}
+.wfr{display:grid;grid-template-columns:minmax(120px,38%) minmax(0,1fr) 54px 18px;align-items:center;gap:6px;height:22px;font-size:12px}
+.wfr .wl{color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wfr .wt{display:flex;height:11px;background:#f0f1f4;position:relative}
+.wfr .wt i{display:block;height:100%;background:var(--mod)}
+.wfr .wt i.neg{background:var(--s2)}
+.wfr.part .wt i{background:repeating-linear-gradient(45deg,var(--mod),var(--mod) 4px,#fff 4px,#fff 7px)}
+.wfr b{text-align:right;font-weight:600}.wfr u{text-decoration:none;color:var(--ink3);font-size:11px}
+.wfr.tot .wl{color:var(--ink);font-weight:600}
+.sub2{font-size:11.5px;font-weight:600;color:var(--ink2);padding:8px 0 2px}
+/* messages at the field */
+table.q tr.ferr td{border-top:0;height:auto;padding:0 4px 4px;color:var(--st-need);font-size:11px;text-align:right}
+table.q td.v input.bad,table.q td.v input[aria-invalid=true]{border-color:var(--crit);background:#fff4f4;outline:1px solid var(--crit)}
+table.q td.v i.now{font-style:normal;color:var(--ink3);font-size:10.5px;margin-left:4px}
+/* a transient case shades the steady numbers */
+body.transient-case #inpcol table.q:not([data-keep]) td.v b,body.transient-case #results table.q td.v b{opacity:.45}
+body.transient-case #inpcol::after{content:"Steady values. The time bar shows the transient case.";display:block;color:var(--ink3);font-size:11px;padding:2px 4px}
+.casebar{margin:-8px -10px 8px;position:relative}
+.casebar b{font-weight:600}
+.pbar{height:8px;background:#e3e5e9;border:1px solid #c7c9ce}.pbar i{display:block;height:100%;background:var(--st-run)}
+.tree .n:focus-visible,#menubar .mi:focus-visible,.dd div:focus-visible{outline:2px solid var(--rule);outline-offset:-2px}
+.dd div:focus{background:var(--band)}
+.menubar .mi{cursor:default}
+.banner span{line-height:1.35}
+.profdlg table{width:100%}.profdlg input{width:80px;height:22px;border:1px solid #8e8f94;padding:0 6px;text-align:right}
+.profdlg td.r{text-align:right}
+.ne .f{height:30px}.ne .f label{width:130px}
+.ne select,.ne input[type=text]{width:170px;height:22px;border:1px solid #8e8f94;padding:0 6px;background:#fff}
+.ne .f.bad input{border-color:var(--crit);background:#fff4f4}
+.ne .em{color:var(--st-need);font-size:11px;padding:2px 0 0 138px;min-height:15px}
+table.q td.s-warn{color:#9a5b00;font-weight:600}table.q td.s-assumed{color:var(--ink3)}

@@ -1,0 +1,1782 @@
+{
+ "hardware": "TC-A",
+ "eta_cstar": 0.94,
+ "of": 1.5,
+ "extensions": {
+  "40 bar eps 15": {
+   "pc_bar": 40.0,
+   "eps": 15.0,
+   "added_length_mm": 38.890216904263724,
+   "thrust_existing": 1230.402985990303,
+   "thrust_new": 1164.8530329126888,
+   "penalty_pct": -5.327519018076476,
+   "isp_existing": 239.63800850726372,
+   "isp_new": 226.87124802949953,
+   "crossover_km": 8.392143674718072,
+   "pe_over_psep_new": 0.8430233935922727,
+   "pe_over_psep_existing": 1.6516741741901022,
+   "separated": true,
+   "eps_sep": 13.175036223844023,
+   "pc_min_full_flow_bar": 46.526113672983634,
+   "side_load_steady": 14.180949472189376,
+   "side_load_start_peak": 14.180949472189376,
+   "isp_gain_by_altitude": {
+    "0 km": -12.766760477764194,
+    "1 km": -13.052607829234233,
+    "2 km": -11.218774919064032,
+    "3 km": -8.922119698848832,
+    "5 km": -4.98685357925828,
+    "7.5 km": -1.1309891356103208,
+    "10 km": 1.758053524930233,
+    "15 km": 5.2807984749374555,
+    "20 km": 6.892442403033783,
+    "30 km": 7.95314152736529,
+    "50 km": 8.226683625407645,
+    "vac": 8.246216097809679
+   },
+   "vacuum_gain_pct": 2.9708109055780696,
+   "mass_kg": 0.08606063233934445,
+   "T_wall_radiation_max": 1915.7695103334165,
+   "T_wall_heat_sink_5s": null,
+   "joint_p_bar": 0.5561269083167344,
+   "axial_force_vac": 49.23525045284668,
+   "axial_force_sl": -50.88309765516997,
+   "bending_moment": 0.3957801561658001,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.02182753530919146,
+     "d_cf_kin": 0.008115275172309172,
+     "d_isp_bl": 3.604415285446531,
+     "d_isp_kin": 1.3400881713089494,
+     "eta_kin": 0.9948792458713875
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.027309046583102292,
+     "d_cf_kin": 0.010167860011099822,
+     "d_isp_bl": 4.509585875857252,
+     "d_isp_kin": 1.6790347386979578,
+     "eta_kin": 0.9938822120481329
+    },
+    "d_divergence_isp_s": 0.12882682214014007,
+    "d_bl_isp_s": 0.9051705904107212,
+    "d_kinetics_isp_s": 0.3389465673890084,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": null,
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1230.402985990303,
+     "thrust_new": 1164.8530329126888,
+     "isp_existing": 239.63800850726372,
+     "isp_new": 226.87124802949953,
+     "sep_new": true
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1252.411538501104,
+     "thrust_new": 1185.3939241080875,
+     "isp_existing": 243.92447867506078,
+     "isp_new": 230.87187084582655,
+     "sep_new": true
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1272.355747411662,
+     "thrust_new": 1214.7538075292782,
+     "isp_existing": 247.80888935920112,
+     "isp_new": 236.59011444013709,
+     "sep_new": false
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 1290.3879730749713,
+     "thrust_new": 1244.578033377973,
+     "isp_existing": 251.32091484687587,
+     "isp_new": 242.39879514802703,
+     "sep_new": false
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 1321.2857787573514,
+     "thrust_new": 1295.6811613060684,
+     "isp_existing": 257.33869008415763,
+     "isp_new": 252.35183650489935,
+     "sep_new": false
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 1351.5601608949003,
+     "thrust_new": 1345.7531838704883,
+     "isp_existing": 263.23504495880945,
+     "isp_new": 262.10405582319913,
+     "sep_new": false
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 1374.2435261415626,
+     "thrust_new": 1383.2701172073089,
+     "isp_existing": 267.65294424534113,
+     "isp_new": 269.41099777027136,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 1401.902415178839,
+     "thrust_new": 1429.0162701655747,
+     "isp_existing": 273.03989564409903,
+     "isp_new": 278.3206941190365,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 1414.5562635860945,
+     "thrust_new": 1449.9449807861954,
+     "isp_existing": 275.50440773224784,
+     "isp_new": 282.3968501352816,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 1422.88435994225,
+     "thrust_new": 1463.7191554917092,
+     "isp_existing": 277.12641974633556,
+     "isp_new": 285.07956127370085,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 1425.0320801559324,
+     "thrust_new": 1467.2713566402895,
+     "isp_existing": 277.5447179792705,
+     "isp_new": 285.77140160467815,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 1425.185439679389,
+     "thrust_new": 1467.5250041460952,
+     "isp_existing": 277.5745868687362,
+     "isp_new": 285.8208029665459,
+     "sep_new": false
+    }
+   ]
+  },
+  "40 bar eps 25": {
+   "pc_bar": 40.0,
+   "eps": 25.0,
+   "added_length_mm": 89.76865114749694,
+   "thrust_existing": 1230.402985990303,
+   "thrust_new": 1133.0858839367786,
+   "penalty_pct": -7.909368163244313,
+   "isp_existing": 239.63800850726372,
+   "isp_new": 220.6841561553575,
+   "crossover_km": 10.892700107560046,
+   "pe_over_psep_new": 0.43134655761514185,
+   "pe_over_psep_existing": 1.6516741741901022,
+   "separated": true,
+   "eps_sep": 13.140166093559248,
+   "pc_min_full_flow_bar": 84.56090500511104,
+   "side_load_steady": 14.136325782205697,
+   "side_load_start_peak": 14.136325782205697,
+   "isp_gain_by_altitude": {
+    "0 km": -18.95385235190622,
+    "1 km": -20.27999325083536,
+    "2 km": -21.02260449729249,
+    "3 km": -20.028227419836668,
+    "5 km": -17.591820584937096,
+    "7.5 km": -10.006295920011667,
+    "10 km": -2.2459586280896247,
+    "15 km": 7.216583887761033,
+    "20 km": 11.545665160020803,
+    "30 km": 14.394838376631697,
+    "50 km": 15.12960736199227,
+    "vac": 15.182074075639605
+   },
+   "vacuum_gain_pct": 5.469547571665534,
+   "mass_kg": 0.23116984170266586,
+   "T_wall_radiation_max": 1915.7695103334165,
+   "T_wall_heat_sink_5s": null,
+   "joint_p_bar": 0.5561269083167344,
+   "axial_force_vac": 91.47322091237535,
+   "axial_force_sl": -50.52640484203038,
+   "bending_moment": 0.3914669069498776,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.02182753530919146,
+     "d_cf_kin": 0.008115275172309172,
+     "d_isp_bl": 3.604415285446531,
+     "d_isp_kin": 1.3400881713089494,
+     "eta_kin": 0.9948792458713875
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.03267132575109044,
+     "d_cf_kin": 0.012286767072955482,
+     "d_isp_bl": 5.395067480818354,
+     "d_isp_kin": 2.028933199243664,
+     "eta_kin": 0.9928863401822859
+    },
+    "d_divergence_isp_s": 0.23756647286168775,
+    "d_bl_isp_s": 1.7906521953718233,
+    "d_kinetics_isp_s": 0.6888450279347147,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": null,
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1230.402985990303,
+     "thrust_new": 1133.0858839367786,
+     "isp_existing": 239.63800850726372,
+     "isp_new": 220.6841561553575,
+     "sep_new": true
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1252.411538501104,
+     "thrust_new": 1148.2854676531454,
+     "isp_existing": 243.92447867506078,
+     "isp_new": 223.64448542422542,
+     "sep_new": true
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1272.355747411662,
+     "thrust_new": 1164.4167960412753,
+     "isp_existing": 247.80888935920112,
+     "isp_new": 226.78628486190863,
+     "sep_new": true
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 1290.3879730749713,
+     "thrust_new": 1187.5545745879656,
+     "isp_existing": 251.32091484687587,
+     "isp_new": 231.2926874270392,
+     "sep_new": true
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 1321.2857787573514,
+     "thrust_new": 1230.9619244091118,
+     "isp_existing": 257.33869008415763,
+     "isp_new": 239.74686949922054,
+     "sep_new": true
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 1351.5601608949003,
+     "thrust_new": 1300.1836014944254,
+     "isp_existing": 263.23504495880945,
+     "isp_new": 253.2287490387978,
+     "sep_new": false
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 1374.2435261415626,
+     "thrust_new": 1362.71182372246,
+     "isp_existing": 267.65294424534113,
+     "isp_new": 265.4069856172515,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 1401.902415178839,
+     "thrust_new": 1438.9554119862364,
+     "isp_existing": 273.03989564409903,
+     "isp_new": 280.25647953186007,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 1414.5562635860945,
+     "thrust_new": 1473.8365963539377,
+     "isp_existing": 275.50440773224784,
+     "isp_new": 287.05007289226864,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 1422.88435994225,
+     "thrust_new": 1496.7935541964603,
+     "isp_existing": 277.12641974633556,
+     "isp_new": 291.52125812296725,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 1425.0320801559324,
+     "thrust_new": 1502.7138894440943,
+     "isp_existing": 277.5447179792705,
+     "isp_new": 292.6743253412628,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 1425.185439679389,
+     "thrust_new": 1503.1366352871037,
+     "isp_existing": 277.5745868687362,
+     "isp_new": 292.7566609443758,
+     "sep_new": false
+    }
+   ]
+  },
+  "40 bar eps 40": {
+   "pc_bar": 40.0,
+   "eps": 40.0,
+   "added_length_mm": 149.56484008622866,
+   "thrust_existing": 1230.402985990303,
+   "thrust_new": 1120.779121607658,
+   "penalty_pct": -8.909590242453213,
+   "isp_existing": 239.63800850726372,
+   "isp_new": 218.28724388409134,
+   "crossover_km": 13.196778492785393,
+   "pe_over_psep_new": 0.23515357985735066,
+   "pe_over_psep_existing": 1.6516741741901022,
+   "separated": true,
+   "eps_sep": 13.133312497407385,
+   "pc_min_full_flow_bar": 145.98365651006242,
+   "side_load_steady": 14.127142920464449,
+   "side_load_start_peak": 14.127142920464449,
+   "isp_gain_by_altitude": {
+    "0 km": -21.35076462317238,
+    "1 km": -22.506859363865573,
+    "2 km": -23.315098293431873,
+    "3 km": -23.801241366908556,
+    "5 km": -23.903237600089938,
+    "7.5 km": -20.086589372102793,
+    "10 km": -13.311799390199837,
+    "15 km": 5.06043947441583,
+    "20 km": 13.465676762920793,
+    "30 km": 18.997561117950852,
+    "50 km": 20.424170434288783,
+    "vac": 20.52603850980381
+   },
+   "vacuum_gain_pct": 7.394783053216081,
+   "mass_kg": 0.44883365574764794,
+   "T_wall_radiation_max": 1915.7695103334165,
+   "T_wall_heat_sink_5s": null,
+   "joint_p_bar": 0.5561269083167344,
+   "axial_force_vac": 125.11380348009703,
+   "axial_force_sl": -50.45479796979815,
+   "bending_moment": 0.3906011605233653,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.02182753530919146,
+     "d_cf_kin": 0.008115275172309172,
+     "d_isp_bl": 3.604415285446531,
+     "d_isp_kin": 1.3400881713089494,
+     "eta_kin": 0.9948792458713875
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.037616620723054606,
+     "d_cf_kin": 0.014234584453078476,
+     "d_isp_bl": 6.211691828711794,
+     "d_isp_kin": 2.3505793511670716,
+     "eta_kin": 0.9919942621955993
+    },
+    "d_divergence_isp_s": 0.3223677539123475,
+    "d_bl_isp_s": 2.6072765432652636,
+    "d_kinetics_isp_s": 1.0104911798581222,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": null,
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1230.402985990303,
+     "thrust_new": 1120.779121607658,
+     "isp_existing": 239.63800850726372,
+     "isp_new": 218.28724388409134,
+     "sep_new": true
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1252.411538501104,
+     "thrust_new": 1136.8517942891394,
+     "isp_existing": 243.92447867506078,
+     "isp_new": 221.4176193111952,
+     "sep_new": true
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1272.355747411662,
+     "thrust_new": 1152.6461623688265,
+     "isp_existing": 247.80888935920112,
+     "isp_new": 224.49379106576924,
+     "sep_new": true
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 1290.3879730749713,
+     "thrust_new": 1168.1823236851228,
+     "isp_existing": 251.32091484687587,
+     "isp_new": 227.5196734799673,
+     "sep_new": true
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 1321.2857787573514,
+     "thrust_new": 1198.5564375264305,
+     "isp_existing": 257.33869008415763,
+     "isp_new": 233.4354524840677,
+     "sep_new": true
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 1351.5601608949003,
+     "thrust_new": 1248.4271074375345,
+     "isp_existing": 263.23504495880945,
+     "isp_new": 243.14845558670666,
+     "sep_new": true
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 1374.2435261415626,
+     "thrust_new": 1305.8951125462738,
+     "isp_existing": 267.65294424534113,
+     "isp_new": 254.3411448551413,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 1401.902415178839,
+     "thrust_new": 1427.884853768316,
+     "isp_existing": 273.03989564409903,
+     "isp_new": 278.10033511851486,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 1414.5562635860945,
+     "thrust_new": 1483.6947487566379,
+     "isp_existing": 275.50440773224784,
+     "isp_new": 288.97008449516863,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 1422.88435994225,
+     "thrust_new": 1520.425881304674,
+     "isp_existing": 277.12641974633556,
+     "isp_new": 296.1239808642864,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 1425.0320801559324,
+     "thrust_new": 1529.8984177008886,
+     "isp_existing": 277.5447179792705,
+     "isp_new": 297.9688884135593,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 1425.185439679389,
+     "thrust_new": 1530.5748110497036,
+     "isp_existing": 277.5745868687362,
+     "isp_new": 298.10062537854003,
+     "sep_new": false
+    }
+   ]
+  },
+  "50 bar eps 15": {
+   "pc_bar": 50.0,
+   "eps": 15.0,
+   "added_length_mm": 38.890216904263724,
+   "thrust_existing": 1588.5078950832944,
+   "thrust_new": 1514.49224335923,
+   "penalty_pct": -4.659445002014506,
+   "isp_existing": 247.67119036899916,
+   "isp_new": 236.13108746792102,
+   "crossover_km": 6.770579431574151,
+   "pe_over_psep_new": 1.0827472397532065,
+   "pe_over_psep_existing": 2.1210535165869384,
+   "separated": false,
+   "eps_sep": null,
+   "pc_min_full_flow_bar": 46.59479014657134,
+   "side_load_steady": null,
+   "side_load_start_peak": 16.101280687519512,
+   "isp_gain_by_altitude": {
+    "0 km": -11.540102901078143,
+    "1 km": -9.296139663527413,
+    "2 km": -7.262654200303018,
+    "3 km": -5.424112049026689,
+    "5 km": -2.2738121809085783,
+    "7.5 km": 0.8129242377124228,
+    "10 km": 3.125690499485586,
+    "15 km": 5.945754661392016,
+    "20 km": 7.235924499934811,
+    "30 km": 8.085046315320994,
+    "50 km": 8.304025060137803,
+    "vac": 8.319661396629954
+   },
+   "vacuum_gain_pct": 2.992247261915937,
+   "mass_kg": 0.08606063233934445,
+   "T_wall_radiation_max": 1965.5400124662772,
+   "T_wall_heat_sink_5s": null,
+   "joint_p_bar": 0.6937243216089385,
+   "axial_force_vac": 61.43230095043106,
+   "axial_force_sl": -65.94380740678585,
+   "bending_moment": null,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.020688199288669606,
+     "d_cf_kin": 0.006906344782626121,
+     "d_isp_bl": 3.4185396065007043,
+     "d_isp_kin": 1.1412116079376358,
+     "eta_kin": 0.9956410335651814
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.02584376729450577,
+     "d_cf_kin": 0.008758712345091759,
+     "d_isp_bl": 4.270451035622101,
+     "d_isp_kin": 1.4472987540313047,
+     "eta_kin": 0.9947283269828173
+    },
+    "d_divergence_isp_s": 0.1286337710473222,
+    "d_bl_isp_s": 0.851911429121397,
+    "d_kinetics_isp_s": 0.30608714609366894,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": null,
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1588.5078950832944,
+     "thrust_new": 1514.49224335923,
+     "isp_existing": 247.67119036899916,
+     "isp_new": 236.13108746792102,
+     "sep_new": false
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1610.516447594095,
+     "thrust_new": 1550.893076675139,
+     "isp_existing": 251.10263972818717,
+     "isp_new": 241.80650006465976,
+     "sep_new": false
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1630.4606565046531,
+     "thrust_new": 1583.8796087887163,
+     "isp_existing": 254.21222827800477,
+     "isp_new": 246.94957407770175,
+     "sep_new": false
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 1648.4928821679625,
+     "thrust_new": 1613.7038346374113,
+     "isp_existing": 257.0237111852396,
+     "isp_new": 251.59959913621293,
+     "sep_new": false
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 1679.3906878503428,
+     "thrust_new": 1664.8069625655066,
+     "isp_existing": 261.8411227554502,
+     "isp_new": 259.56731057454164,
+     "sep_new": false
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 1709.6650699878912,
+     "thrust_new": 1714.8789851299264,
+     "isp_existing": 266.56133364322767,
+     "isp_new": 267.3742578809401,
+     "sep_new": false
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 1732.3484352345538,
+     "thrust_new": 1752.395918466747,
+     "isp_existing": 270.0979959976324,
+     "isp_new": 273.22368649711797,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 1760.0073242718304,
+     "thrust_new": 1798.1420714250128,
+     "isp_existing": 274.41041395498036,
+     "isp_new": 280.3561686163724,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 1772.6611726790857,
+     "thrust_new": 1819.0707820456335,
+     "isp_existing": 276.3833306194012,
+     "isp_new": 283.619255119336,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 1780.989269035241,
+     "thrust_new": 1832.844956751147,
+     "isp_existing": 277.68180042519873,
+     "isp_new": 285.7668467405197,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 1783.1369892489236,
+     "thrust_new": 1836.3971578997275,
+     "isp_existing": 278.0166608458165,
+     "isp_new": 286.3206859059543,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 1783.2903487723804,
+     "thrust_new": 1836.6508054055332,
+     "isp_existing": 278.0405717976264,
+     "isp_new": 286.36023319425635,
+     "sep_new": false
+    }
+   ]
+  },
+  "50 bar eps 25": {
+   "pc_bar": 50.0,
+   "eps": 25.0,
+   "added_length_mm": 89.76865114749694,
+   "thrust_existing": 1588.5078950832944,
+   "thrust_new": 1454.1236356907154,
+   "penalty_pct": -8.459779130372691,
+   "isp_existing": 247.67119036899916,
+   "isp_new": 226.71875469421698,
+   "crossover_km": 9.377141332723061,
+   "pe_over_psep_new": 0.554060234203502,
+   "pe_over_psep_existing": 2.1210535165869384,
+   "separated": true,
+   "eps_sep": 15.895466186079064,
+   "pc_min_full_flow_bar": 84.67937271576848,
+   "side_load_steady": 17.364081477837296,
+   "side_load_start_peak": 17.364081477837296,
+   "isp_gain_by_altitude": {
+    "0 km": -20.95243567478218,
+    "1 km": -20.090971728203897,
+    "2 km": -19.017644205552045,
+    "3 km": -17.813257033515868,
+    "5 km": -13.126118780370376,
+    "7.5 km": -4.834750824150433,
+    "10 km": 1.3776345150747602,
+    "15 km": 8.95268675648407,
+    "20 km": 12.418247597002619,
+    "30 km": 14.699097159844655,
+    "50 km": 15.28730201495108,
+    "vac": 15.32930321031131
+   },
+   "vacuum_gain_pct": 5.5133332201132035,
+   "mass_kg": 0.23116984170266586,
+   "T_wall_radiation_max": 1965.5400124662772,
+   "T_wall_heat_sink_5s": null,
+   "joint_p_bar": 0.6937243216089385,
+   "axial_force_vac": 114.15617593013977,
+   "axial_force_sl": -78.96262693171356,
+   "bending_moment": 0.7646002293624079,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.020688199288669606,
+     "d_cf_kin": 0.006906344782626121,
+     "d_isp_bl": 3.4185396065007043,
+     "d_isp_kin": 1.1412116079376358,
+     "eta_kin": 0.9956410335651814
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.030881634109507727,
+     "d_cf_kin": 0.010689442739252328,
+     "d_isp_bl": 5.1029133973314575,
+     "d_isp_kin": 1.7663346560842892,
+     "eta_kin": 0.9938086986806416
+    },
+    "d_divergence_isp_s": 0.23722334721820637,
+    "d_bl_isp_s": 1.6843737908307532,
+    "d_kinetics_isp_s": 0.6251230481466534,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": null,
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1588.5078950832944,
+     "thrust_new": 1454.1236356907154,
+     "isp_existing": 247.67119036899916,
+     "isp_new": 226.71875469421698,
+     "sep_new": true
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1610.516447594095,
+     "thrust_new": 1481.6574262335635,
+     "isp_existing": 251.10263972818717,
+     "isp_new": 231.01166799998327,
+     "sep_new": true
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1630.4606565046531,
+     "thrust_new": 1508.4857190022499,
+     "isp_existing": 254.21222827800477,
+     "isp_new": 235.19458407245273,
+     "sep_new": true
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 1648.4928821679625,
+     "thrust_new": 1534.2426159471324,
+     "isp_existing": 257.0237111852396,
+     "isp_new": 239.21045415172375,
+     "sep_new": true
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 1679.3906878503428,
+     "thrust_new": 1595.202683248943,
+     "isp_existing": 261.8411227554502,
+     "isp_new": 248.71500397507984,
+     "sep_new": false
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 1709.6650699878912,
+     "thrust_new": 1678.6560541896424,
+     "isp_existing": 266.56133364322767,
+     "isp_new": 261.72658281907724,
+     "sep_new": false
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 1732.3484352345538,
+     "thrust_new": 1741.1842764176772,
+     "isp_existing": 270.0979959976324,
+     "isp_new": 271.47563051270714,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 1760.0073242718304,
+     "thrust_new": 1817.4278646814535,
+     "isp_existing": 274.41041395498036,
+     "isp_new": 283.3631007114644,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 1772.6611726790857,
+     "thrust_new": 1852.3090490491547,
+     "isp_existing": 276.3833306194012,
+     "isp_new": 288.8015782164038,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 1780.989269035241,
+     "thrust_new": 1875.2660068916773,
+     "isp_existing": 277.68180042519873,
+     "isp_new": 292.3808975850434,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 1783.1369892489236,
+     "thrust_new": 1881.1863421393114,
+     "isp_existing": 278.0166608458165,
+     "isp_new": 293.30396286076757,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 1783.2903487723804,
+     "thrust_new": 1881.6090879823207,
+     "isp_existing": 278.0405717976264,
+     "isp_new": 293.3698750079377,
+     "sep_new": false
+    }
+   ]
+  },
+  "50 bar eps 40": {
+   "pc_bar": 50.0,
+   "eps": 40.0,
+   "added_length_mm": 149.56484008622866,
+   "thrust_existing": 1588.5078950832944,
+   "thrust_new": 1440.9954214121913,
+   "penalty_pct": -9.286228549929131,
+   "isp_existing": 247.67119036899916,
+   "isp_new": 224.67187757900382,
+   "crossover_km": 11.713625007339402,
+   "pe_over_psep_new": 0.3020691057082424,
+   "pe_over_psep_existing": 2.1210535165869384,
+   "separated": true,
+   "eps_sep": 15.889125420514434,
+   "pc_min_full_flow_bar": 146.1788992025481,
+   "side_load_steady": 17.355162942018282,
+   "side_load_start_peak": 17.355162942018282,
+   "isp_gain_by_altitude": {
+    "0 km": -22.999312789995344,
+    "1 km": -23.516361498199302,
+    "2 km": -23.755095647217047,
+    "3 km": -23.736053527274038,
+    "5 km": -21.884986243152326,
+    "7.5 km": -16.26351967424344,
+    "10 km": -6.345574232836043,
+    "15 km": 8.361960127827615,
+    "20 km": 15.090607471309795,
+    "30 km": 19.519048655335553,
+    "50 km": 20.661092675876432,
+    "vac": 20.742641159538834
+   },
+   "vacuum_gain_pct": 7.460292944094649,
+   "mass_kg": 0.44883365574764794,
+   "T_wall_radiation_max": 1965.5400124662772,
+   "T_wall_heat_sink_5s": null,
+   "joint_p_bar": 0.6937243216089385,
+   "axial_force_vac": 156.16197776573432,
+   "axial_force_sl": -78.90767876905187,
+   "bending_moment": 0.7635770386325295,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.020688199288669606,
+     "d_cf_kin": 0.006906344782626121,
+     "d_isp_bl": 3.4185396065007043,
+     "d_isp_kin": 1.1412116079376358,
+     "eta_kin": 0.9956410335651814
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.035525410907209176,
+     "d_cf_kin": 0.012469192995080114,
+     "d_isp_bl": 5.870255913960525,
+     "d_isp_kin": 2.060422442765616,
+     "eta_kin": 0.992984063711038
+    },
+    "d_divergence_isp_s": 0.32191544005203854,
+    "d_bl_isp_s": 2.451716307459821,
+    "d_kinetics_isp_s": 0.9192108348279804,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": null,
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1588.5078950832944,
+     "thrust_new": 1440.9954214121913,
+     "isp_existing": 247.67119036899916,
+     "isp_new": 224.67187757900382,
+     "sep_new": true
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1610.516447594095,
+     "thrust_new": 1459.687738579265,
+     "isp_existing": 251.10263972818717,
+     "isp_new": 227.58627822998787,
+     "sep_new": true
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1630.4606565046531,
+     "thrust_new": 1478.100759789002,
+     "isp_existing": 254.21222827800477,
+     "isp_new": 230.45713263078773,
+     "sep_new": true
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 1648.4928821679625,
+     "thrust_new": 1496.2551173717468,
+     "isp_existing": 257.0237111852396,
+     "isp_new": 233.28765765796558,
+     "sep_new": true
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 1679.3906878503428,
+     "thrust_new": 1539.025256654078,
+     "isp_existing": 261.8411227554502,
+     "isp_new": 239.9561365122979,
+     "sep_new": true
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 1709.6650699878912,
+     "thrust_new": 1605.3544742908803,
+     "isp_existing": 266.56133364322767,
+     "isp_new": 250.29781396898423,
+     "sep_new": true
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 1732.3484352345538,
+     "thrust_new": 1691.6493343311374,
+     "isp_existing": 270.0979959976324,
+     "isp_new": 263.75242176479634,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 1760.0073242718304,
+     "thrust_new": 1813.6390755531795,
+     "isp_existing": 274.41041395498036,
+     "isp_new": 282.77237408280797,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 1772.6611726790857,
+     "thrust_new": 1869.4489705415015,
+     "isp_existing": 276.3833306194012,
+     "isp_new": 291.473938090711,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 1780.989269035241,
+     "thrust_new": 1906.1801030895376,
+     "isp_existing": 277.68180042519873,
+     "isp_new": 297.2008490805343,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 1783.1369892489236,
+     "thrust_new": 1915.6526394857522,
+     "isp_existing": 278.0166608458165,
+     "isp_new": 298.6777535216929,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 1783.2903487723804,
+     "thrust_new": 1916.3290328345672,
+     "isp_existing": 278.0405717976264,
+     "isp_new": 298.78321295716523,
+     "sep_new": false
+    }
+   ]
+  },
+  "60 bar eps 15": {
+   "pc_bar": 60.0,
+   "eps": 15.0,
+   "added_length_mm": 38.890216904263724,
+   "thrust_existing": 1946.8338289819073,
+   "thrust_new": 1883.8683955129577,
+   "penalty_pct": -3.2342479636219057,
+   "isp_existing": 253.07554502144927,
+   "isp_new": 244.89045436016798,
+   "crossover_km": 5.39822677327081,
+   "pe_over_psep_new": 1.3274050833890028,
+   "pe_over_psep_existing": 2.600060768350522,
+   "separated": false,
+   "eps_sep": null,
+   "pc_min_full_flow_bar": 46.646805447254756,
+   "side_load_steady": null,
+   "side_load_start_peak": 16.183601793086556,
+   "isp_gain_by_altitude": {
+    "0 km": -8.185090661281293,
+    "1 km": -6.314189172601488,
+    "2 km": -4.618773259946977,
+    "3 km": -3.08589108511336,
+    "5 km": -0.45933258610551775,
+    "7.5 km": 2.114229967915378,
+    "10 km": 4.042495890329974,
+    "15 km": 6.3937207902716295,
+    "20 km": 7.469398248434629,
+    "30 km": 8.177352479543345,
+    "50 km": 8.35992572887784,
+    "vac": 8.372962504494808
+   },
+   "vacuum_gain_pct": 3.0075730843778903,
+   "mass_kg": 0.08606063233934445,
+   "T_wall_radiation_max": 2005.7301706010207,
+   "T_wall_heat_sink_5s": 1816.088379580903,
+   "joint_p_bar": 0.8311693032815836,
+   "axial_force_vac": 73.61747296139995,
+   "axial_force_sl": -53.75863539581697,
+   "bending_moment": null,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.019795849071830185,
+     "d_cf_kin": 0.006007637418460779,
+     "d_isp_bl": 3.272717266231287,
+     "d_isp_kin": 0.9932031021913625,
+     "eta_kin": 0.9962075785038241
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.02470218829990878,
+     "d_cf_kin": 0.007725259592232191,
+     "d_isp_bl": 4.0838499965050366,
+     "d_isp_kin": 1.2771662565155995,
+     "eta_kin": 0.9953491938509054
+    },
+    "d_divergence_isp_s": 0.1284875031697963,
+    "d_bl_isp_s": 0.8111327302737497,
+    "d_kinetics_isp_s": 0.2839631543242369,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": {
+    "eps": 15.000000000000005,
+    "length": 0.07521211653518557,
+    "l_frac": 0.85,
+    "theta_n_deg": 26.666666666666668,
+    "theta_e_deg": 9.316666666666666,
+    "lam": 0.99,
+    "length_vs_extended": -0.01644316030886038,
+    "note": "a full new Rao parabola at Lf 85 % on the same chamber and throat; angles from SP-125 Fig 4-14 (digitised, +-0.7 deg); lambda 0.9900 the Fig 4-12 node; the wall-temperature profile of the existing wall is reused for its boundary layer (it has no jacket of its own here)"
+   },
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1946.8338289819073,
+     "thrust_new": 1883.8683955129577,
+     "isp_existing": 253.07554502144927,
+     "isp_new": 244.89045436016798,
+     "sep_new": false
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1968.8423814927082,
+     "thrust_new": 1920.269228828866,
+     "isp_existing": 255.93651155022428,
+     "isp_new": 249.6223223776228,
+     "sep_new": false
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1988.786590403266,
+     "thrust_new": 1953.2557609424437,
+     "isp_existing": 258.52912703949823,
+     "isp_new": 253.91035377955126,
+     "sep_new": false
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 2006.8188160665757,
+     "thrust_new": 1983.0799867911387,
+     "isp_existing": 260.8731973292971,
+     "isp_new": 257.78730624418375,
+     "sep_new": false
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 2037.716621748956,
+     "thrust_new": 2034.1831147192338,
+     "isp_existing": 264.88970808467286,
+     "isp_new": 264.43037549856734,
+     "sep_new": false
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 2067.9910038865046,
+     "thrust_new": 2084.2551372836533,
+     "isp_existing": 268.82517789498246,
+     "isp_new": 270.93940786289784,
+     "sep_new": false
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 2090.6743691331667,
+     "thrust_new": 2121.772070620474,
+     "isp_existing": 271.77386562439267,
+     "isp_new": 275.81636151472264,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 2118.3332581704435,
+     "thrust_new": 2167.51822357874,
+     "isp_existing": 275.36933859881555,
+     "isp_new": 281.7630593890872,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 2130.987106577699,
+     "thrust_new": 2188.446934199361,
+     "isp_existing": 277.01425535268123,
+     "isp_new": 284.48365360111586,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 2139.3152029338544,
+     "thrust_new": 2202.2211089048747,
+     "isp_existing": 278.0968528979619,
+     "isp_new": 286.27420537750527,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 2141.4629231475365,
+     "thrust_new": 2205.773310053455,
+     "isp_existing": 278.3760423467684,
+     "isp_new": 286.7359680756462,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 2141.6162826709933,
+     "thrust_new": 2206.0269575592606,
+     "isp_existing": 278.395978072358,
+     "isp_new": 286.7689405768528,
+     "sep_new": false
+    }
+   ],
+   "heat_sink_time_to_limit_s": 2.0917920794555127
+  },
+  "60 bar eps 25": {
+   "pc_bar": 60.0,
+   "eps": 25.0,
+   "added_length_mm": 89.76865114749694,
+   "thrust_existing": 1946.8338289819073,
+   "thrust_new": 1797.2104072442703,
+   "penalty_pct": -7.685474718501384,
+   "isp_existing": 253.07554502144927,
+   "isp_new": 233.62548799011617,
+   "crossover_km": 8.094395549284567,
+   "pe_over_psep_new": 0.6793050287015818,
+   "pe_over_psep_existing": 2.600060768350522,
+   "separated": true,
+   "eps_sep": 18.57376103148226,
+   "pc_min_full_flow_bar": 84.76908254196977,
+   "side_load_steady": 20.52586236295814,
+   "side_load_start_peak": 20.52586236295814,
+   "isp_gain_by_altitude": {
+    "0 km": -19.450057031333102,
+    "1 km": -18.346547011439043,
+    "2 km": -17.126460208226803,
+    "3 km": -15.342506019166734,
+    "5 km": -8.287234683903193,
+    "7.5 km": -1.3743172203285212,
+    "10 km": 3.8052511366358317,
+    "15 km": 10.12094128615388,
+    "20 km": 13.010348219002651,
+    "30 km": 14.912003634370933,
+    "50 km": 15.402418682466077,
+    "vac": 15.437437125554084
+   },
+   "vacuum_gain_pct": 5.545136547030771,
+   "mass_kg": 0.23116984170266586,
+   "T_wall_radiation_max": 2005.7301706010207,
+   "T_wall_heat_sink_5s": 1816.088379580903,
+   "joint_p_bar": 0.8311693032815836,
+   "axial_force_vac": 136.8194263975112,
+   "axial_force_sl": -103.00813068155892,
+   "bending_moment": 1.2029524681631278,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.019795849071830185,
+     "d_cf_kin": 0.006007637418460779,
+     "d_isp_bl": 3.272717266231287,
+     "d_isp_kin": 0.9932031021913625,
+     "eta_kin": 0.9962075785038241
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.0294912504377709,
+     "d_cf_kin": 0.009523377960082137,
+     "d_isp_bl": 4.875594078345869,
+     "d_isp_kin": 1.5744373161118361,
+     "eta_kin": 0.9944824521733757
+    },
+    "d_divergence_isp_s": 0.23696338514746174,
+    "d_bl_isp_s": 1.602876812114582,
+    "d_kinetics_isp_s": 0.5812342139204736,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": {
+    "eps": 25.0,
+    "length": 0.1045786560881741,
+    "l_frac": 0.85,
+    "theta_n_deg": 29.35,
+    "theta_e_deg": 7.866666666666667,
+    "lam": 0.99,
+    "length_vs_extended": -0.037955054999105065,
+    "note": "a full new Rao parabola at Lf 85 % on the same chamber and throat; angles from SP-125 Fig 4-14 (digitised, +-0.7 deg); lambda 0.9900 the Fig 4-12 node; the wall-temperature profile of the existing wall is reused for its boundary layer (it has no jacket of its own here)"
+   },
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1946.8338289819073,
+     "thrust_new": 1797.2104072442703,
+     "isp_existing": 253.07554502144927,
+     "isp_new": 233.62548799011617,
+     "sep_new": true
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1968.8423814927082,
+     "thrust_new": 1827.7079294702928,
+     "isp_existing": 255.93651155022428,
+     "isp_new": 237.58996453878524,
+     "sep_new": true
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1988.786590403266,
+     "thrust_new": 1857.0378981253828,
+     "isp_existing": 258.52912703949823,
+     "isp_new": 241.40266683127143,
+     "sep_new": true
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 2006.8188160665757,
+     "thrust_new": 1888.793545245008,
+     "isp_existing": 260.8731973292971,
+     "isp_new": 245.53069131013038,
+     "sep_new": false
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 2037.716621748956,
+     "thrust_new": 1973.9654251251668,
+     "isp_existing": 264.88970808467286,
+     "isp_new": 256.60247340076967,
+     "sep_new": false
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 2067.9910038865046,
+     "thrust_new": 2057.4187960658664,
+     "isp_existing": 268.82517789498246,
+     "isp_new": 267.45086067465394,
+     "sep_new": false
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 2090.6743691331667,
+     "thrust_new": 2119.947018293901,
+     "isp_existing": 271.77386562439267,
+     "isp_new": 275.5791167610285,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 2118.3332581704435,
+     "thrust_new": 2196.1906065576773,
+     "isp_existing": 275.36933859881555,
+     "isp_new": 285.4902798849694,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 2130.987106577699,
+     "thrust_new": 2231.0717909253785,
+     "isp_existing": 277.01425535268123,
+     "isp_new": 290.0246035716839,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 2139.3152029338544,
+     "thrust_new": 2254.028748767901,
+     "isp_existing": 278.0968528979619,
+     "isp_new": 293.00885653233286,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 2141.4629231475365,
+     "thrust_new": 2259.9490840155354,
+     "isp_existing": 278.3760423467684,
+     "isp_new": 293.77846102923445,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 2141.6162826709933,
+     "thrust_new": 2260.3718298585445,
+     "isp_existing": 278.395978072358,
+     "isp_new": 293.8334151979121,
+     "sep_new": false
+    }
+   ],
+   "heat_sink_time_to_limit_s": 2.0917920794555127
+  },
+  "60 bar eps 40": {
+   "pc_bar": 60.0,
+   "eps": 40.0,
+   "added_length_mm": 149.56484008622866,
+   "thrust_existing": 1946.8338289819073,
+   "thrust_new": 1765.952947835944,
+   "penalty_pct": -9.291028255891487,
+   "isp_existing": 253.07554502144927,
+   "isp_new": 229.562224624755,
+   "crossover_km": 10.503616989796926,
+   "pe_over_psep_new": 0.37036588821875016,
+   "pe_over_psep_existing": 2.600060768350522,
+   "separated": true,
+   "eps_sep": 18.56826002064857,
+   "pc_min_full_flow_bar": 146.32667046403503,
+   "side_load_steady": 20.518057403716888,
+   "side_load_start_peak": 20.518057403716888,
+   "isp_gain_by_altitude": {
+    "0 km": -23.51332039669427,
+    "1 km": -23.61656850519276,
+    "2 km": -23.487785767301972,
+    "3 km": -23.040726917224504,
+    "5 km": -18.719073492629775,
+    "7.5 km": -11.738337989970148,
+    "10 km": -1.6818159811809892,
+    "15 km": 10.580572042701533,
+    "20 km": 16.190573187579048,
+    "30 km": 19.882780379336737,
+    "50 km": 20.834958125572825,
+    "vac": 20.902949069867418
+   },
+   "vacuum_gain_pct": 7.508351670380287,
+   "mass_kg": 0.44883365574764794,
+   "T_wall_radiation_max": 2005.7301706010207,
+   "T_wall_heat_sink_5s": 1816.088379580903,
+   "joint_p_bar": 0.8311693032815836,
+   "axial_force_vac": 187.18574335750242,
+   "axial_force_sl": -102.96811012202235,
+   "bending_moment": 1.2018972228010465,
+   "loss_change": {
+    "existing": {
+     "lam": 0.99,
+     "d_cf_bl": 0.019795849071830185,
+     "d_cf_kin": 0.006007637418460779,
+     "d_isp_bl": 3.272717266231287,
+     "d_isp_kin": 0.9932031021913625,
+     "eta_kin": 0.9962075785038241
+    },
+    "new": {
+     "lam": 0.99,
+     "d_cf_bl": 0.03390309153137938,
+     "d_cf_kin": 0.011182048706120714,
+     "d_isp_bl": 5.604974690944482,
+     "d_isp_kin": 1.8486544193972834,
+     "eta_kin": 0.9937062205845915
+    },
+    "d_divergence_isp_s": 0.32157267719786464,
+    "d_bl_isp_s": 2.3322574247131955,
+    "d_kinetics_isp_s": 0.8554513172059208,
+    "note": "positive = more loss in the extended nozzle (Isp seconds, vacuum basis); divergence loss = (1 - lam)/lam x momentum thrust"
+   },
+   "new_nozzle": {
+    "eps": 40.00000000000001,
+    "length": 0.13909243729441842,
+    "l_frac": 0.85,
+    "theta_n_deg": 31.0,
+    "theta_e_deg": 7.616666666666667,
+    "lam": 0.99,
+    "length_vs_extended": -0.06323746273159248,
+    "note": "a full new Rao parabola at Lf 85 % on the same chamber and throat; angles from SP-125 Fig 4-14 (digitised, +-0.7 deg); lambda 0.9900 the Fig 4-12 node; the wall-temperature profile of the existing wall is reused for its boundary layer (it has no jacket of its own here)"
+   },
+   "altitude_rows": [
+    {
+     "z": 0.0,
+     "thrust_existing": 1946.8338289819073,
+     "thrust_new": 1765.952947835944,
+     "isp_existing": 253.07554502144927,
+     "isp_new": 229.562224624755,
+     "sep_new": true
+    },
+    {
+     "z": 1000.0,
+     "thrust_existing": 1968.8423814927082,
+     "thrust_new": 1787.1672437922991,
+     "isp_existing": 255.93651155022428,
+     "isp_new": 232.31994304503152,
+     "sep_new": true
+    },
+    {
+     "z": 2000.0,
+     "thrust_existing": 1988.786590403266,
+     "thrust_new": 1808.1021394588347,
+     "isp_existing": 258.52912703949823,
+     "isp_new": 235.04134127219626,
+     "sep_new": true
+    },
+    {
+     "z": 3000.0,
+     "thrust_existing": 2006.8188160665757,
+     "thrust_new": 1829.5734540029084,
+     "isp_existing": 260.8731973292971,
+     "isp_new": 237.8324704120726,
+     "sep_new": true
+    },
+    {
+     "z": 5000.0,
+     "thrust_existing": 2037.716621748956,
+     "thrust_new": 1893.7164358773362,
+     "isp_existing": 264.88970808467286,
+     "isp_new": 246.1706345920431,
+     "sep_new": true
+    },
+    {
+     "z": 7500.0,
+     "thrust_existing": 2067.9910038865046,
+     "thrust_new": 1977.6915105357718,
+     "isp_existing": 268.82517789498246,
+     "isp_new": 257.0868399050123,
+     "sep_new": false
+    },
+    {
+     "z": 10000.0,
+     "thrust_existing": 2090.6743691331667,
+     "thrust_new": 2077.736666100627,
+     "isp_existing": 271.77386562439267,
+     "isp_new": 270.0920496432117,
+     "sep_new": false
+    },
+    {
+     "z": 15000.0,
+     "thrust_existing": 2118.3332581704435,
+     "thrust_new": 2199.7264073226693,
+     "isp_existing": 275.36933859881555,
+     "isp_new": 285.9499106415171,
+     "sep_new": false
+    },
+    {
+     "z": 20000.0,
+     "thrust_existing": 2130.987106577699,
+     "thrust_new": 2255.5363023109912,
+     "isp_existing": 277.01425535268123,
+     "isp_new": 293.2048285402603,
+     "sep_new": false
+    },
+    {
+     "z": 30000.0,
+     "thrust_existing": 2139.3152029338544,
+     "thrust_new": 2292.2674348590276,
+     "isp_existing": 278.0968528979619,
+     "isp_new": 297.97963327729866,
+     "sep_new": false
+    },
+    {
+     "z": 50000.0,
+     "thrust_existing": 2141.4629231475365,
+     "thrust_new": 2301.739971255242,
+     "isp_existing": 278.3760423467684,
+     "isp_new": 299.2110004723412,
+     "sep_new": false
+    },
+    {
+     "z": null,
+     "thrust_existing": 2141.6162826709933,
+     "thrust_new": 2302.416364604057,
+     "isp_existing": 278.395978072358,
+     "isp_new": 299.2989271422254,
+     "sep_new": false
+    }
+   ],
+   "heat_sink_time_to_limit_s": 2.0917920794555127
+  }
+ },
+ "swaps": {
+  "cone 15 deg eps 6": {
+   "delta": {
+    "pc_bar": 0.0,
+    "of": 0.0,
+    "mdot_total": 0.0,
+    "thrust": -17.945416552525558,
+    "isp_sl": -2.332785678499505,
+    "p_fuel_gauge_bar": -0.5221440138537332,
+    "p_ox_gauge_bar": 0.0
+   },
+   "lam": 0.9829629131445341,
+   "flags": [
+    "cone: lambda = (1 + cos alpha)/2, SP-125 Eq 4-8 (p90)"
+   ],
+   "thrust": 1961.7048510318723,
+   "isp": 255.00867971137242,
+   "pc_bar": 60.0,
+   "mdot": 0.784436923456391,
+   "status": "caution",
+   "p_fuel_barg": 79.6429478581208,
+   "p_ox_barg": 70.98675,
+   "pe_over_psep": 4.569230105583868,
+   "separated": false,
+   "existing": {
+    "thrust": 1979.6502675843979,
+    "isp": 257.3414653898719,
+    "p_fuel_barg": 80.16509187197454,
+    "p_ox_barg": 70.98675
+   },
+   "altitude": [
+    {
+     "z": 0.0,
+     "thrust": 1961.7048510318723,
+     "isp": 255.00867971137242
+    },
+    {
+     "z": 1000.0,
+     "thrust": 1976.2651843582357,
+     "isp": 256.90142691835433
+    },
+    {
+     "z": 2000.0,
+     "thrust": 1989.4597972036668,
+     "isp": 258.61663947912575
+    },
+    {
+     "z": 3000.0,
+     "thrust": 2001.3894875431447,
+     "isp": 260.1674204649787
+    },
+    {
+     "z": 5000.0,
+     "thrust": 2021.8307387143827,
+     "isp": 262.8246481667321
+    },
+    {
+     "z": 7500.0,
+     "thrust": 2041.8595477401507,
+     "isp": 265.4282611124644
+    },
+    {
+     "z": 10000.0,
+     "thrust": 2056.866321074879,
+     "isp": 267.3790425731943
+    },
+    {
+     "z": 15000.0,
+     "thrust": 2075.1647822581854,
+     "isp": 269.75772172294006
+    },
+    {
+     "z": 20000.0,
+     "thrust": 2083.5362665064335,
+     "isp": 270.8459594077516
+    },
+    {
+     "z": 30000.0,
+     "thrust": 2089.045936388639,
+     "isp": 271.56218011830737
+    },
+    {
+     "z": 50000.0,
+     "thrust": 2090.466816848071,
+     "isp": 271.7468851975637
+    },
+    {
+     "z": null,
+     "thrust": 2090.5682758503935,
+     "isp": 271.76007419804637
+    }
+   ]
+  },
+  "cone 15 deg eps 9.07": {
+   "delta": {
+    "pc_bar": 0.0,
+    "of": 0.0,
+    "mdot_total": 0.0,
+    "thrust": -14.323691899075584,
+    "isp_sl": -1.8619853837107314,
+    "p_fuel_gauge_bar": 0.1790616283422679,
+    "p_ox_gauge_bar": 0.0
+   },
+   "lam": 0.9829629131445341,
+   "flags": [
+    "cone: lambda = (1 + cos alpha)/2, SP-125 Eq 4-8 (p90)"
+   ],
+   "thrust": 1965.3265756853223,
+   "isp": 255.4794800061612,
+   "pc_bar": 60.0,
+   "mdot": 0.784436923456391,
+   "status": "caution",
+   "p_fuel_barg": 80.3441535003168,
+   "p_ox_barg": 70.98675,
+   "pe_over_psep": 2.5997707983212806,
+   "separated": false,
+   "existing": {
+    "thrust": 1979.6502675843979,
+    "isp": 257.3414653898719,
+    "p_fuel_barg": 80.16509187197454,
+    "p_ox_barg": 70.98675
+   },
+   "altitude": [
+    {
+     "z": 0.0,
+     "thrust": 1965.326575685322,
+     "isp": 255.4794800061612
+    },
+    {
+     "z": 1000.0,
+     "thrust": 1987.336946230342,
+     "isp": 258.3406828673822
+    },
+    {
+     "z": 2000.0,
+     "thrust": 2007.2828026483514,
+     "isp": 260.9335125217483
+    },
+    {
+     "z": 3000.0,
+     "thrust": 2025.3165178781956,
+     "isp": 263.27777644536275
+    },
+    {
+     "z": 5000.0,
+     "thrust": 2056.2168758987173,
+     "isp": 267.29461898784666
+    },
+    {
+     "z": 7500.0,
+     "thrust": 2086.493758876003,
+     "isp": 271.2304138908119
+    },
+    {
+     "z": 10000.0,
+     "thrust": 2109.1789979003343,
+     "isp": 274.1793451989486
+    },
+    {
+     "z": 15000.0,
+     "thrust": 2136.840171722432,
+     "isp": 277.77511518031434
+    },
+    {
+     "z": 20000.0,
+     "thrust": 2149.495065411034,
+     "isp": 279.42016781385433
+    },
+    {
+     "z": 30000.0,
+     "thrust": 2157.823849716301,
+     "isp": 280.5028547879778
+    },
+    {
+     "z": 50000.0,
+     "thrust": 2159.971747344143,
+     "isp": 280.78206729945373
+    },
+    {
+     "z": null,
+     "thrust": 2160.125119535987,
+     "isp": 280.80200467184994
+    }
+   ]
+  },
+  "throat 17.5 mm, bell eps 9.07": {
+   "delta": {
+    "pc_bar": 0.0,
+    "of": 0.0,
+    "mdot_total": 0.10571103432723583,
+    "thrust": 266.7749733227213,
+    "isp_sl": -0.00039985516286833445,
+    "p_fuel_gauge_bar": 7.111034709233309,
+    "p_ox_gauge_bar": 3.4429106989399827
+   },
+   "lam": 0.99,
+   "flags": [
+    "parabola Lf 85 %: SP-125 Fig 4-12 node (+-0.0015 digitising)",
+    "NEW THROAT: the convergent section and throat are a new part; the jacket channels are copied by axial position (UNVALIDATED assumption: a swapped throat insert would be machined with its own channels)",
+    "the stored throat discharge / measured throat diameter belong to the old throat; c* efficiency is carried over unchanged"
+   ],
+   "thrust": 2246.425240907119,
+   "isp": 257.34106553470906,
+   "pc_bar": 60.0,
+   "mdot": 0.8901479577836269,
+   "status": "caution",
+   "p_fuel_barg": 87.27612658120785,
+   "p_ox_barg": 74.42966069893998,
+   "pe_over_psep": 2.5997707983212806,
+   "separated": false,
+   "existing": {
+    "thrust": 1979.6502675843979,
+    "isp": 257.3414653898719,
+    "p_fuel_barg": 80.16509187197454,
+    "p_ox_barg": 70.98675
+   },
+   "altitude": [
+    {
+     "z": 0.0,
+     "thrust": 2246.425240907119,
+     "isp": 257.34106553470906
+    },
+    {
+     "z": 1000.0,
+     "thrust": 2271.4017378119074,
+     "isp": 260.20226839593005
+    },
+    {
+     "z": 2000.0,
+     "thrust": 2294.0355058381565,
+     "isp": 262.79509805029613
+    },
+    {
+     "z": 3000.0,
+     "thrust": 2314.499451763045,
+     "isp": 265.1393619739106
+    },
+    {
+     "z": 5000.0,
+     "thrust": 2349.56395442,
+     "isp": 269.15620451639455
+    },
+    {
+     "z": 7500.0,
+     "thrust": 2383.9209622869084,
+     "isp": 273.0919994193597
+    },
+    {
+     "z": 10000.0,
+     "thrust": 2409.6632732178705,
+     "isp": 276.04093072749646
+    },
+    {
+     "z": 15000.0,
+     "thrust": 2441.052077915062,
+     "isp": 279.6367007088622
+    },
+    {
+     "z": 20000.0,
+     "thrust": 2455.4123501511563,
+     "isp": 281.28175334240217
+    },
+    {
+     "z": 30000.0,
+     "thrust": 2464.8635247688517,
+     "isp": 282.36444031652564
+    },
+    {
+     "z": 50000.0,
+     "thrust": 2467.300873942227,
+     "isp": 282.64365282800156
+    },
+    {
+     "z": null,
+     "thrust": 2467.4749146321387,
+     "isp": 282.66359020039783
+    }
+   ]
+  }
+ },
+ "engine_notes": {
+  "40": "jacket outlet held at 70 bar abs by an outlet element (without it the IPA reaches saturation at this Pc)",
+  "50": "",
+  "60": ""
+ },
+ "cut_back_eps_6": {
+  "thrust": 1954.9597025689427,
+  "isp": 254.13185494179297,
+  "T_out": 487.006238140459,
+  "coolant_out_existing": 494.7242522538998,
+  "status": "caution",
+  "flags": [
+   "CUT-BACK: the wall is cut where it is still 15.67 deg (exit angle was 10.31 deg): the exit is no longer the end of the designed bell and the divergence loss rises; the regen jacket is cut with it (coolant inlet manifold moves to the new exit)",
+   "lambda 0.9795 = 0.9900 + [cos(15.67 deg) - cos(10.31 deg)]/2: SP-125 Eq 4-8 (p90) applied to the change of exit wall angle; ESTIMATE, not a measurement"
+  ]
+ }
+}

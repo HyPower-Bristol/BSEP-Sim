@@ -1,0 +1,55 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Propellant-specific summary values and warnings (docs/models/propellants.md, docs/models/injector-n2o.md).
+LOx/IPA gets nothing from here: no summary keys, no flags."""
+from __future__ import annotations
+
+N2O_DFH_KJ_MOL = 81.6        # CEA thermo.inp, Gurvich 1989 (thermochem/cea.py)
+N2O_NEAR_CRITICAL_TR = 0.97  # screening threshold on T/T_c, a convention of this code, not a measured limit
+
+N2O_HAZARD = ("N2O DECOMPOSITION HAZARD: positive heat of formation (+81.6 kJ/mol, CEA thermo.inp), so N2O can decompose "
+              "exothermically (2 N2O -> 2 N2 + O2) and runaway decomposition has burst vessels in hybrid-rocket systems "
+              "(Waxman et al. 2013, NASA NTRS 20190001326, citing Karabeyoglu et al. 2008): clean to oxygen-system standard, "
+              "keep vapour out of lines upstream of the injector, avoid adiabatic compression of the ullage. Hazard "
+              "screen only; no ignition or decomposition-propagation limit is computed")
+
+
+def assess(res):
+    o, f = res.config.operating, res.config.feed
+    flags, sm = res.flags, res.summary
+    if o.oxidizer == "N2O":
+        from bsep_sim.props import n2o
+        ps = n2o.psat(o.ox_T)
+        rho = n2o.liquid(o.ox_T, ps).rho
+        sm.update(n2o_T_tank=o.ox_T, n2o_p_sat=ps, n2o_rho_liquid=rho, n2o_T_reduced=o.ox_T / n2o.T_CRIT)
+        flags.append(N2O_HAZARD)
+        if o.ox_T / n2o.T_CRIT > N2O_NEAR_CRITICAL_TR:
+            flags.append(f"N2O tank {o.ox_T:.1f} K is within {100 * (1 - N2O_NEAR_CRITICAL_TR):.0f} % of the critical "
+                         f"temperature {n2o.T_CRIT:.2f} K: liquid density and vapour pressure change steeply "
+                         "(p_sat and rho_l are EOS values, Lemmon & Span 2006)")
+        flags.append(f"N2O feed: self-pressurised, saturated liquid at {o.ox_T:.1f} K, p_sat {ps / 1e5:.1f} bar; "
+                     "N2O is not offered as a regen coolant (CoolProp has no N2O conductivity model; no sourced "
+                     "heat-transfer properties)")
+        if f is not None:
+            p_req = o.pc * (1 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox
+            sm["n2o_p_sat_margin"] = ps - p_req
+            if p_req > ps:
+                flags.append(f"FEED: N2O injector inlet needs {p_req / 1e5:.1f} bar abs, above the vapour pressure "
+                             f"{ps / 1e5:.1f} bar at {o.ox_T:.1f} K: self-pressurisation cannot deliver it (needs a "
+                             "pressurant/supercharge or a warmer tank, which raises p_sat steeply)")
+            if f.p_ox_delivery > ps * 1.001:
+                flags.append(f"FEED: p_ox_delivery {f.p_ox_delivery / 1e5:.1f} bar exceeds p_sat {ps / 1e5:.1f} bar: "
+                             "supercharged tank; liquid is subcooled by the excess")
+    if o.fuel_water:
+        flags.append(f"fuel is {100 * (1 - o.fuel_water):.0f} % {o.fuel} / {100 * o.fuel_water:.0f} % water by mass: CEA "
+                     "mixture card exact by composition, excess enthalpy of mixing neglected; cooling, injector and "
+                     "fixed-hardware models unavailable (no blend transport/density data held)")
+    if o.fuel == "RP1":
+        flags.append("RP1: CEA RP-1 card (C1H1.9423); fuel enthalpy off 298 K and any coolant properties use n-dodecane as "
+                     "a surrogate: UNVALIDATED")
+    if o.fuel == "METHANE":
+        flags.append("METHANE: liquid card from the Setzmann-Wagner EOS anchored to the CEA gas dfH; agrees with CEA's own "
+                     "CH4(L) card to 18 J/mol at 111.64 K (tests/test_propellants.py)")
+    if (o.fuel, o.oxidizer) != ("IPA", "LOX"):
+        flags.append(f"propellants {o.oxidizer}/{o.fuel}: CEA cards in thermochem/cea.py; design results are LOx/IPA "
+                     "only; c* efficiency is an input value")

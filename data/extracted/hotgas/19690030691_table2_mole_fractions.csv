@@ -1,0 +1,14 @@
+# source: NASA TM X-61900, NTRS 19690030691
+# page: PDF p50 (printed p35), Table 2
+# method: table (typed); checked against page image: yes
+# note: used_in_mixture_rule = asterisk in source
+species,mole_fraction,used_in_mixture_rule
+CO,0.193,yes
+Cl,0.005,no
+CO2,0.082,yes
+H,0.005,no
+H2,0.119,yes
+HCl,0.167,yes
+H2O,0.336,yes
+N2,0.089,yes
+OH,0.004,no

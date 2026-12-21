@@ -1,0 +1,31 @@
+quantity,condition,value,unit,note
+min_over_mean,gamma 0,0.9907097968329314,-,
+max_over_mean,gamma 0,1.006616359528098,-,
+dp_ring_port_to_lowest_stub_node_Pa,gamma 0,-3188.68036541203,Pa,
+dp_branch_nominal_Pa,gamma 0,444360.7572758764,Pa,
+dp_stub_friction_nominal_Pa,gamma 0,25098.741219224907,Pa,
+dp_stub_entry_nominal_Pa,gamma 0,18974.226335909003,Pa,
+mdot_channel_0,gamma 0,0.034564764022838125,kg/s,stub at 0 deg; port at 20 deg
+mdot_channel_1,gamma 0,0.03456476402283783,kg/s,stub at 40 deg; port at 20 deg
+mdot_channel_2,gamma 0,0.03481006089151437,kg/s,stub at 80 deg; port at 20 deg
+mdot_channel_3,gamma 0,0.03498110987980223,kg/s,stub at 120 deg; port at 20 deg
+mdot_channel_4,gamma 0,0.035084202045187765,kg/s,stub at 160 deg; port at 20 deg
+mdot_channel_5,gamma 0,0.03511972632131363,kg/s,stub at 200 deg; port at 20 deg
+mdot_channel_6,gamma 0,0.03508420204518813,kg/s,stub at 240 deg; port at 20 deg
+mdot_channel_7,gamma 0,0.03498110987980285,kg/s,stub at 280 deg; port at 20 deg
+mdot_channel_8,gamma 0,0.034810060891515046,kg/s,stub at 320 deg; port at 20 deg
+min_over_mean,gamma 1,0.995769797180256,-,
+max_over_mean,gamma 1,1.0030691720012272,-,
+dp_ring_port_to_lowest_stub_node_Pa,gamma 1,-1379.5786885467148,Pa,
+dp_branch_nominal_Pa,gamma 1,444360.7572758764,Pa,
+dp_stub_friction_nominal_Pa,gamma 1,25098.741219224907,Pa,
+dp_stub_entry_nominal_Pa,gamma 1,18974.226335909003,Pa,
+mdot_channel_0,gamma 1,0.03474130181273351,kg/s,stub at 0 deg; port at 20 deg
+mdot_channel_1,gamma 1,0.034741301812733376,kg/s,stub at 40 deg; port at 20 deg
+mdot_channel_2,gamma 1,0.03485206216371129,kg/s,stub at 80 deg; port at 20 deg
+mdot_channel_3,gamma 1,0.03492999103244845,kg/s,stub at 120 deg; port at 20 deg
+mdot_channel_4,gamma 1,0.03497866054619614,kg/s,stub at 160 deg; port at 20 deg
+mdot_channel_5,gamma 1,0.034995968889820595,kg/s,stub at 200 deg; port at 20 deg
+mdot_channel_6,gamma 1,0.034978660546196305,kg/s,stub at 240 deg; port at 20 deg
+mdot_channel_7,gamma 1,0.03492999103244873,kg/s,stub at 280 deg; port at 20 deg
+mdot_channel_8,gamma 1,0.034852062163711596,kg/s,stub at 320 deg; port at 20 deg

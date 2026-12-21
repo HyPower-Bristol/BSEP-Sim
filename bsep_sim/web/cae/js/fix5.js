@@ -1,0 +1,380 @@
+// Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+// SPDX-License-Identifier: GPL-3.0-or-later
+"use strict";
+/* BSEP-Sim/CAE. Two parts.
+   1. CAE_FIX: pure helpers with no DOM (tests/test_cae_fix.py runs them in node): the limit reasons behind every Fail and Check chip, the study patch,
+      the Isp loss chain, plain wording for solver errors, input checks.
+   2. The browser part: reasons into the state function, Isp waterfall, channel rows, input checks at the field, New engine dialog, console bar,
+      whole-page scroll, keyboard and ARIA. Loads last, so it can wrap what the other files define. */
+(function (root) {
+  const FIX = root.CAE_FIX = {};
+  const nf = (v, d) => (typeof v === 'number' && isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : 'n/a');
+  FIX.nf = nf;
+
+  /* ---------------- plain wording: no exception text in the UI ---------------- */
+  FIX.plain = msg => {
+    let s = String(msg == null ? '' : msg).trim(); if (!s) return 'The calculation did not finish.';
+    if (/Traceback|^\s*File "|\bat 0x[0-9a-f]+/m.test(s)) return 'The calculation failed for these inputs.';
+    s = s.replace(/^(?:[A-Za-z_.]*(?:Error|Exception|Warning)|Math domain error)\s*:?\s*/, '');
+    if (/math domain error/i.test(msg)) return 'These inputs are outside what the solver can calculate (a value of zero or below, or far above the held range).';
+    if (/IPA table covers/i.test(s)) return s.replace(/^jacket cannot pass the flow with inlet <= Pc-req \+ 300 bar:\s*/i, 'Inlet pressure above the held IPA property table: ');
+    if (/float division by zero|division by zero/i.test(s)) return 'A value of zero makes this calculation undefined.';
+    if (/must have different signs/i.test(s)) return /jacket cannot pass the flow/i.test(s) ? 'The jacket cannot pass the flow at this inlet pressure with these channels. Widen the channels, raise the delivery pressure or lower the flow.' : 'The solver found no solution for these inputs.';
+    if (/did not converge|no solution|brentq|root/i.test(s) && s.length < 160) return 'The solver found no solution for these inputs.';
+    if (/^\W*$/.test(s)) return 'The calculation failed for these inputs.';
+    s = s.replace(/\s+/g, ' ');
+    return s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.');
+  };
+
+  /* ---------------- input checks at the field ---------------- */
+  /* core quantity and field ranges that stop a non-physical value before it is sent; SI after conversion */
+  FIX.RANGE = { thrust: [10, 1e6, 'N'], pc: [2e5, 4e7, 'bar(abs)'], of: [0.3, 20, ''], eps: [1.5, 500, ''], d_t: [1e-3, 0.5, 'mm'], mdot: [1e-3, 500, 'kg/s'], pe: [1e3, 5e6, 'bar(abs)'] };
+  FIX.checkNumber = (txt, o) => {
+    o = o || {}; const raw = String(txt == null ? '' : txt).trim().replace(/,/g, '.').replace('−', '-');
+    if (raw === '') return o.blankOk ? { ok: true, blank: true } : { ok: false, msg: 'Enter a number.' };
+    if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(raw)) return { ok: false, msg: 'Not a number.' };
+    const v = parseFloat(raw); if (!isFinite(v)) return { ok: false, msg: 'Not a number.' };
+    if (Math.abs(v) > 1e9) return { ok: false, msg: 'Too large to be a real value.' };
+    if (o.int && !Number.isInteger(v)) return { ok: false, msg: 'A whole number is needed.' };
+    if (o.positive && !(v > 0)) return { ok: false, msg: 'Above zero.' };
+    if (o.lo != null && v < o.lo) return { ok: false, msg: 'At least ' + nf(o.lo, o.lo < 10 ? 2 : 0) + (o.unit ? ' ' + o.unit : '') + '.' };
+    if (o.hi != null && v > o.hi) return { ok: false, msg: 'At most ' + nf(o.hi, o.hi < 10 ? 2 : 0) + (o.unit ? ' ' + o.unit : '') + '.' };
+    return { ok: true, v };
+  };
+
+  /* ---------------- paths in a config ---------------- */
+  const steps = p => String(p).split('.').map(s => (/^\d+$/.test(s) ? +s : s));
+  FIX.getPath = (o, p) => { let c = o; for (const s of steps(p)) { if (c == null) return undefined; c = c[s]; } return c; };
+
+  /* A study result writes only the keys the study varied (never the whole config: the study runs on a reduced copy with the
+     structures, transient and injector blocks switched off, and the optimiser serialises fields the schema does not accept back). */
+  FIX.studyPatch = (design, paths, extra) => {
+    const patch = {}; (paths || []).forEach(p => { const v = FIX.getPath(design, p); if (v !== undefined) patch[p] = v; }); Object.assign(patch, extra || {}); return patch;
+  };
+  /* the same patch with no change from the open design removed */
+  FIX.changed = (cfg, patch) => { const out = {}; for (const p in patch) if (JSON.stringify(FIX.getPath(cfg, p)) !== JSON.stringify(patch[p])) out[p] = patch[p]; return out; };
+
+  /* ---------------- Isp chain: ideal, c* efficiency, divergence, boundary layer, kinetics, delivered ---------------- */
+  FIX.ispChain = (perf, dl) => {
+    if (!perf) return null; const eta = perf.eta_cstar, ideal = perf.isp_sl / (eta || 1), items = [{ l: 'Ideal, CEA 1-D', v: ideal, t: 'total' }];
+    if (eta && eta < 1) items.push({ l: 'c* efficiency ' + nf(eta, 2), v: perf.isp_sl - ideal });
+    items.push({ l: '1-D at c* efficiency', v: perf.isp_sl, t: 'sub' });
+    const hasDiv = typeof perf.isp_sl_div === 'number'; if (hasDiv) items.push({ l: 'Nozzle divergence', v: perf.isp_sl_div - perf.isp_sl });
+    const full = !!(dl && typeof dl.isp_sl_delivered === 'number');
+    if (full) { if (typeof dl.d_isp_bl === 'number') items.push({ l: 'Boundary layer', v: -Math.abs(dl.d_isp_bl) }); if (typeof dl.d_isp_kin === 'number') items.push({ l: 'Reaction rates', v: -Math.abs(dl.d_isp_kin) }); }
+    const fin = full ? dl.isp_sl_delivered : hasDiv ? perf.isp_sl_div : perf.isp_sl;
+    items.push({ l: full ? 'Delivered' : (hasDiv ? 'Divergence loss only' : '1-D only'), v: fin, t: 'total', partial: !full });
+    return { items, delivered: full ? dl.isp_sl_delivered : null, partial: fin, full, ideal };
+  };
+
+  /* ---------------- reasons: every Fail and Check says which limit, value against limit ---------------- */
+  const SHORT = { rib_tip_min: 'Rib at the roof tip', rib_min: 'Rib', liner_min: 'Liner', channel_min: 'Channel', roof_min: 'Roof angle', l_star: 'L*' };
+  const limStage = n => (n === 'l_star' ? 'nozzle' : /^T_wg|^fuel_p/.test(n) ? 'cooling' : 'make');
+  const limText = (l, printLimit) => {
+    const mm = l.unit === 'm' && l.name !== 'l_star', k = mm ? 1000 : 1, u = mm ? 'mm' : l.unit === 'deg' ? '°' : l.unit || '', dp = mm ? 2 : l.unit === 'deg' ? 0 : l.name === 'l_star' ? 3 : 2;
+    const below = typeof l.min === 'number' && l.value < l.min; const lim = below ? l.min : l.max;
+    const lim0 = below ? l.min : l.max; while (dp < 6 && nf(l.value * k, dp) === nf(lim0 * k, dp)) dp++;   // a failing value must not print equal to its limit
+    return (SHORT[l.name] || l.label || l.name) + ' ' + nf(l.value * k, dp) + ' ' + u + ' ' + (below ? '<' : '>') + ' ' + nf(lim * k, dp) + ' ' + u + (printLimit ? ' print limit' : ' limit');
+  };
+  FIX.reasons = m => {
+    const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
+    const t1 = m.t1, t2 = m.t2; if (t1) {
+      (t1.limits || []).forEach(l => { if (l.ok === false) add(limStage(l.name), 'fail', limText(l, false)); });
+      const pr = t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
+      if (pr) {
+        (pr.checks || []).forEach(c => { if (c.ok === false) { const tx = limText(c, true); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+        (pr.problems || []).forEach(s => { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); });
+      }
+      (t1.flags || []).forEach(s => { if (/exceeds the pitch/.test(s)) { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+      if (t1.perf && t1.perf.separated) add('nozzle', 'fail', 'Flow separates: exit p / separation p ' + nf(t1.perf.pe_over_psep, 2) + ' < 1');
+      if (t1.feed && t1.feed.fuel && t1.feed.fuel.mdot_ok === false) add('feed', 'fail', 'Fuel flow above the stand limit');
+      if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); add('combustion', 'fail', first.length ? first[0].text : 'A limit is exceeded'); }
+    }
+    if (t2 && t2.summary) {
+      const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
+      if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmax, 0) + ' K limit');
+      if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmelt, 0) + ' K melting');
+      if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + nf(s.fuel_p_margin / 1e5, 1) + ' bar < 0 bar'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
+    }
+    const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
+    if (sd) {
+      const req = cond.required_sf_yield; if (typeof sd.min_sf_yield === 'number') { if (req && sd.min_sf_yield < req) add('structure', 'fail', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < ' + nf(req, 2) + ' required'); else if (sd.min_sf_yield < 1) add('structure', 'warn', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < 1.00, the hot face yields each fire'); }
+      if (typeof sd.max_melan_hot === 'number' && sd.max_melan_hot > 1) add('structure', 'warn', 'Melan ratio ' + nf(sd.max_melan_hot, 2) + ' > 1.00 at the hot face');
+      if (typeof sd.max_shakedown_ratio === 'number' && sd.max_shakedown_ratio > 1) add('structure', 'warn', 'Shakedown ratio ' + nf(sd.max_shakedown_ratio, 2) + ' > 1.00');
+      const reqC = cond.required_cycles; if (typeof sd.min_life === 'number' && reqC && sd.min_life < reqC) add('structure', 'fail', 'Life ' + nf(sd.min_life, 0) + ' fires < ' + nf(reqC, 0) + ' required');
+      if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result for this design');
+    }
+    if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, not unconditionally stable');
+    const sv = m.surv; if (sv && sv.assessed) {
+      if (typeof sv.min_MS_proof === 'number' && sv.min_MS_proof < 0) add('structure', 'fail', 'Proof margin ' + nf(sv.min_MS_proof, 2) + ' < 0');
+      if (typeof sv.min_MS_burst === 'number' && sv.min_MS_burst < 0) add('structure', 'fail', 'Burst margin ' + nf(sv.min_MS_burst, 2) + ' < 0');
+      try { const b = sv.buckling, ms = ['startup', 'steady', 'shutdown'].map(k => Math.min(b[k].ligament.MS, b[k].ring_on_ties.MS)), mn = Math.min(...ms); if (mn < 0) add('structure', 'fail', 'Buckling margin ' + nf(mn, 2) + ' < 0'); } catch (e) { /* no buckling block */ }
+      try { const cr = sv.creep.worst.fraction_hotface; if (cr >= 1) add('structure', 'fail', 'Creep life used ' + nf(cr * 100, 0) + ' % > 100 %'); else if (cr > 0.1) add('structure', 'warn', 'Creep life used ' + nf(cr * 100, 0) + ' % of the life'); } catch (e) { /* no creep block */ }
+    }
+    if (m.tf && m.tf.length) { const vs = m.tf.map(r => r.overall_asbuilt); if (vs.includes('no')) add('structure', 'fail', 'Three fires: fails as built'); else if (vs.includes('cannot say')) add('structure', 'warn', 'Three fires: cannot say as built'); }
+    return out;
+  };
+  FIX.problem = s => {
+    s = String(s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
+    if (g) return 'Channel width ' + nf(+g[1] * 1000, 2) + ' mm > ' + nf(+g[2] * 1000, 2) + ' mm pitch at x = ' + nf(+g[3], 1) + ' mm';
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+
+  /* ---------------- channel dimension with an optional profile (Station3: chamber, throat, exit, or points [[x / r_t, value]]) ---------------- */
+  FIX.station = {
+    get(st, where) {
+      if (!st) return undefined; const p = st.points; if (!p || !p.length) return st[where];
+      if (where === 'chamber') return p[0][1]; if (where === 'exit') return p[p.length - 1][1];
+      for (let i = 1; i < p.length; i++) if (p[i][0] >= 0) { const a = p[i - 1], b = p[i]; return a[0] === b[0] ? b[1] : a[1] + (b[1] - a[1]) * (0 - a[0]) / (b[0] - a[0]); } return p[p.length - 1][1];
+    },
+    /* new points with the plateau at `where` set to v: chamber = the run of equal values from the first point, exit = the run to the last, throat = the run around x = 0 */
+    set(st, where, v) {
+      const p = (st.points || []).map(a => a.slice()), n = p.length, eq = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1e-12, Math.abs(a));
+      let seed = where === 'chamber' ? 0 : where === 'exit' ? n - 1 : p.reduce((b, q, i) => (Math.abs(q[0]) < Math.abs(p[b][0]) ? i : b), 0);
+      const base = p[seed][1], idx = [seed]; for (let i = seed - 1; i >= 0 && eq(p[i][1], base); i--) idx.push(i); for (let i = seed + 1; i < n && eq(p[i][1], base); i++) idx.push(i);
+      idx.forEach(i => { p[i][1] = v; }); return p;
+    }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = FIX;
+  if (typeof document === 'undefined' || typeof window === 'undefined' || !window.CAE) return;
+
+  /* ===================================================================================================================== browser part */
+  const C = window.CAE, { q, qa, H, A, GL, CHIPG, CHIPW } = C, ST = C.STATE, SS = C.STAGE;
+
+  /* ---------------- reasons into the state function ---------------- */
+  C.surv_ = () => (C.taskData ? C.taskData('st-surv') : null);
+  C.tfRows_ = () => { try { const t = C.fresh && C.fresh('tf', { case: (C.stx && C.stx.tfCase) || 'asis' }), d = C.taskData('st-tfc'); return (t && t.d && t.d.rows) || (d && d.found && d.rows) || null; } catch (e) { return null; } };
+  C.reasons = () => { try { const sr = C.stress_(); return FIX.reasons({ t1: engine.s.t1, t2: engine.s.t2, stress: sr, surv: C.surv_(), tf: C.tfRows_(), stab: (() => { try { return C.taskData('stab'); } catch (e) { return null; } })() }); } catch (e) { console.error(e); return {}; } };
+  C.validWhy = () => {
+    const v = engine.s.valid; if (!v || v.ok) return ''; const e = (v.errors || [])[0]; if (!e) return '';
+    let nm = e.path || ''; try { nm = (typeof labelOf === 'function' && labelOf(e.path)) || e.path; } catch (x) { /* label unknown */ }
+    return (nm ? nm + ': ' : '') + (/unknown field/.test(e.message) ? 'not a field of this engine' : FIX.plain(e.message).replace(/\.$/, ''));
+  };
+  /* the server refused the cooling march (two-phase coolant, no solution): its reason replaces every "running" and "waiting" text */
+  C.coolFail = () => { const er = engine.s.serverError; return er && !engine.ready2() && er.message ? String(er.message) : ''; };
+  C.coolNone = () => !((engine.cfg || {}).cooling || []).length;
+  C.coolWait = text => { if (C.coolNone()) return 'No cooling circuit.'; const m = C.coolFail(); return m ? 'No cooling result: ' + H(m) : text; };
+  const cs0 = C.computeState;
+  C.computeState = () => {
+    const e = engine.s, p1 = engine.stale1(), p2 = engine.stale2();
+    const pending = { combustion: p1, nozzle: p1, injector: p1, make: p1, cooling: p2 && e.t2 !== null && !!(engine.cfg.cooling || []).length, feed: p2 && e.t2 !== null };
+    const running = { cooling: false, structure: !!(A.tk.stress && A.tk.stress.busy) };
+    C.state = ST.computeState({ cfg: engine.cfg || {}, valid: e.valid, validWhy: C.validWhy(), states: engine.states, t1: e.t1, t2: e.t2, stress: C.stress_(), pending, running, ran: A.ran, sig: C.sigs(), edits: A.edits, frozen: A.frozen, materials: A.materials, needs: C.needs(), reasons: C.reasons() });
+    const cf = C.coolFail();
+    if (cf) {
+      for (const id of ['cooling', 'structure', 'feed', 'make']) { const x = C.state.stages[id]; if (x && !['need', 'coming', 'off'].includes(x.status)) Object.assign(x, { status: 'fail', word: 'Fail', why: 'No cooling result: ' + cf.split(':')[0], cause: null, base: 'fail' }); }
+      C.state.stale = C.state.stale.filter(id => C.state.stages[id].status === 'stale'); C.state.count = C.state.stale.length;
+    }
+    return C.state;
+  };
+
+  /* the banner lists every limit that is exceeded, value against limit */
+  const ban0 = C.banner;
+  C.banner = () => {
+    let h = ban0(); const st = C.state && C.state.stages[A.stage]; if (!st) return h;
+    const rs = (st.reasons || []).filter(x => x.st === 'fail'), ws = (st.reasons || []).filter(x => x.st === 'warn');
+    if (st.status === 'fail' && rs.length) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '<div class="banner bad">' + GL.fail + '<span>' + rs.map(x => H(x.text)).join('<br>') + '</span></div>');
+    if (['pass', 'warn'].includes(st.status) && ws.length) h += '<div class="banner">' + GL.warn + '<span>' + ws.map(x => H(x.text)).join('<br>') + '</span></div>';
+    if (st.status === 'off') h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
+    h += C.linerNote_(); return h;
+  };
+
+  /* ---------------- non-IN718 liner: note, own data names ---------------- */
+  const isIN718 = n => /^IN718|718/.test(n || '');
+  C.linerNote_ = () => {
+    const L = engine.cfg && engine.cfg.liner; if (!L || isIN718(L) || !['material', 'cooling', 'structure', 'make'].includes(A.stage)) return '';
+    return '<div class="banner">' + GL.warn + '<span>The held limits and printed-wall data are for IN718. ' + H(L.replace(/_/g, ' ')) + ' is a what-if. The closeout and shell are assumed to be the same material as the liner.</span></div>';
+  };
+  /* rows for the Data panel: the liner's own condition and source for yield, modulus and expansion */
+  C.linerDataRows = () => {
+    const L = engine.cfg && engine.cfg.liner, m = (A.materials || []).find(x => x.name === L); if (!m || isIN718(L)) return null;
+    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || m.name.replace(/_/g, ' ')) + '</span>' : 'no data', '', 'allowables']; };
+    return [nm('yield', 'Yield and tensile'), nm('E', 'Modulus'), nm('thermal_strain', 'Expansion')];
+  };
+
+  /* ---------------- Isp chain as a waterfall, and the delivered value ---------------- */
+  C.deliveredIsp = () => {
+    const p = engine.s.t1.perf, dl = engine.s.losses && engine.s.vl === engine.s.v ? engine.s.losses.delivered : null, ch = FIX.ispChain(p, dl);
+    return { v: ch.full ? ch.delivered : null, partial: ch.partial, full: ch.full, pending: !ch.full && !!engine.cfg.losses, noLosses: !engine.cfg.losses, chain: ch, basis: ch.full ? 'c* efficiency ' + nf(p.eta_cstar, 2) + ', divergence, boundary layer, kinetics' : 'divergence only' };
+  };
+  C.waterfall = (items, unit, dp) => {
+    const tot = items.filter(i => i.t === 'total'), hi = Math.max(...items.map(i => Math.abs(i.t ? i.v : 0)), 1), lo = Math.floor(Math.min(...tot.map(i => i.v)) * 0.94), span = hi - lo || 1;
+    let run = 0, rows = ''; const W = v => Math.max(0.5, (v - lo) / span * 100);
+    items.forEach(i => {
+      if (i.t) { run = i.v; rows += '<div class="wfr tot' + (i.partial ? ' part' : '') + '"><span class="wl">' + H(i.l) + '</span><span class="wt"><i style="width:' + W(i.v).toFixed(1) + '%"></i></span><b>' + nf(i.v, dp) + '</b><u>' + unit + '</u></div>'; return; }
+      const a = run, b = run + i.v; run = b; const l = (Math.min(a, b) - lo) / span * 100, w = Math.max(0.6, Math.abs(i.v) / span * 100);
+      rows += '<div class="wfr"><span class="wl">' + H(i.l) + '</span><span class="wt"><i class="neg" style="margin-left:' + l.toFixed(1) + '%;width:' + w.toFixed(1) + '%"></i></span><b>' + (i.v >= 0 ? '+' : '−') + nf(Math.abs(i.v), dp) + '</b><u>' + unit + '</u></div>';
+    });
+    return '<div class="wf">' + rows + '</div>';
+  };
+  C.ispHTML = () => {
+    const d = C.deliveredIsp(); let note = '';
+    if (d.pending) note = 'Boundary-layer and kinetics losses are being calculated. The last row is not the delivered value until they are in.';
+    else if (d.noLosses) note = 'This design has no losses block, so boundary layer and kinetics are not in the chain. Delivered cannot be stated.';
+    return C.waterfall(d.chain.items, 's', 1) + (note ? '<div class="hint">' + H(note) + '</div>' : '');
+  };
+  /* margin to the hot-wall limit, as a number */
+  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; return { margin: L - t2.summary.T_wg_max, limit: L, T: t2.summary.T_wg_max }; };
+
+  engine.on('losses', () => C.pageRefresh(true));
+  /* ---------------- scroll: the whole page scrolls; the old #content pane no longer does ---------------- */
+  C.scrollToEl = el => { if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY - 44; window.scrollTo({ top: Math.max(0, top), behavior: 'auto' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); };
+  const content = q('#content'); if (content) Object.defineProperty(content, 'scrollTop', { get() { return window.scrollY; }, set(v) { window.scrollTo(0, v); }, configurable: true });
+
+  /* ---------------- console: a one-line bar until opened or a message arrives ---------------- */
+  const msg = q('.msg'); let pin = false, tm = 0, last = '';
+  const setOpen = on => { if (!msg) return; msg.classList.toggle('col', !on); const b = q('#msgx'); if (b) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); } };
+  if (msg) {
+    msg.classList.add('col'); const bar = document.createElement('div'); bar.className = 'msgbar'; bar.id = 'msgbar';
+    bar.innerHTML = '<button class="ib" id="msgx" type="button" aria-expanded="false" aria-controls="log" title="Show or hide the messages">' + C.ico('msg') + '</button><span class="ml" id="msgl" role="status" aria-live="polite"></span>';
+    msg.insertBefore(bar, msg.firstChild);
+    q('#msgx').onclick = () => { pin = msg.classList.contains('col'); setOpen(pin); clearTimeout(tm); };
+    q('#msgl').onclick = () => q('#msgx').click();
+    const log0 = C.log; C.log = (m, cls) => { log0(m, cls); last = m; const l = q('#msgl'); if (l) { l.textContent = m; l.className = 'ml' + (cls ? ' ' + cls : ''); } if (cls === 'e' || cls === 'w') { setOpen(true); clearTimeout(tm); if (!pin) tm = setTimeout(() => { if (!pin && !(document.activeElement && msg.contains(document.activeElement))) setOpen(false); }, 7000); } };
+  }
+
+  /* ---------------- keyboard and ARIA ---------------- */
+  const aria = () => {
+    const mb = q('#menubar'); if (mb) { mb.setAttribute('role', 'menubar'); mb.setAttribute('aria-label', 'Menu'); qa('.mi', mb).forEach((m, i) => { m.setAttribute('role', 'menuitem'); m.setAttribute('aria-haspopup', 'true'); m.tabIndex = i === 0 ? 0 : -1; m.setAttribute('aria-expanded', m.classList.contains('open') ? 'true' : 'false'); }); const hq = q('#helpq'); if (hq) { hq.setAttribute('role', 'button'); hq.tabIndex = 0; hq.setAttribute('aria-label', 'Wiki'); } }
+    const tr = q('#tree'); if (tr) { tr.setAttribute('role', 'tree'); tr.setAttribute('aria-label', 'Model tree'); qa('.n', tr).forEach(n => { const d = (n.style.paddingLeft.match(/\d+/) || [4])[0]; n.setAttribute('role', 'treeitem'); n.setAttribute('aria-level', String(Math.round((+d - 4) / 14) + 1)); n.setAttribute('aria-selected', n.classList.contains('sel') ? 'true' : 'false'); const ex = n.querySelector('.ex'); if (ex && !ex.classList.contains('no')) n.setAttribute('aria-expanded', ex.classList.contains('p') ? 'false' : 'true'); n.tabIndex = n.classList.contains('sel') || (!qa('.n.sel', tr).length && n.dataset.id === 'root') ? 0 : -1; n.title = n.title || ''; }); }
+    qa('.ib').forEach(b => { if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.title || b.dataset.tip || b.dataset.act || 'Button'); });
+    const tb = q('#tb1'); if (tb) tb.setAttribute('role', 'toolbar'); qa('.tabs').forEach(t => t.setAttribute('role', 'tablist')); qa('.tabs button').forEach(b => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', b.classList.contains('on') ? 'true' : 'false'); });
+    const pm = q('#popmenu'); if (pm) { pm.setAttribute('role', 'menu'); qa('div:not(.hd)', pm).forEach(i => { i.setAttribute('role', 'menuitem'); i.tabIndex = -1; }); }
+    const md = q('#modal'); if (md) { md.setAttribute('role', 'presentation'); const d = q('.dlg', md); if (d && !d.getAttribute('role')) { d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); const h = q('header', d); if (h) { h.id = 'dlgh'; d.setAttribute('aria-labelledby', 'dlgh'); } } }
+    const hp = q('#helpp'); if (hp) { hp.setAttribute('role', 'dialog'); hp.setAttribute('aria-label', 'Wiki'); }
+  };
+  const obs = new MutationObserver(() => { clearTimeout(obs.t); obs.t = setTimeout(() => { aria(); C.linkRows && C.linkRows(); }, 30); });
+  ['#menubar', '#tree', '#tb1', 'body'].forEach(s => { const n = q(s); if (n) obs.observe(n, s === '#tree' ? { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] } : { childList: true, subtree: s !== 'body' }); });
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (!t || !t.closest) return;
+    const mi = t.closest('#menubar .mi'); if (mi) { const all = qa('#menubar .mi'), i = all.indexOf(mi); if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); mi.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); const first = q('#popmenu div:not(.hd)'); if (first) first.focus(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; all.forEach(x => { x.tabIndex = -1; }); n.tabIndex = 0; n.focus(); } return; }
+    const pm = t.closest('#popmenu'); if (pm) { const items = qa('div:not(.hd):not(.dis)', pm), i = items.indexOf(t); if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || items[0]).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } else if (e.key === 'Escape') { C.closeMenus(); const o = q('#menubar .mi.open, #menubar .mi[aria-expanded=true]'); if (o) o.focus(); } return; }
+    const tn = t.closest('#tree .n'); if (tn) { const all = qa('#tree .n'), i = all.indexOf(tn); if (e.key === 'ArrowDown') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.min(all.length - 1, i + 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.max(0, i - 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tn.click(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const ex = tn.querySelector('[data-ex]'); if (ex && !ex.classList.contains('no') && (e.key === 'ArrowRight') === ex.classList.contains('p')) ex.click(); } return; }
+    if (t.id === 'helpq' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); }
+  });
+  /* focus stays in an open dialog */
+  document.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const d = q('#modal .dlg'); if (!d) return; const f = qa('input:not([disabled]),select,button,[tabindex="0"]', d).filter(x => x.offsetParent !== null); if (!f.length) return; const a = document.activeElement; if (e.shiftKey && (a === f[0] || !d.contains(a))) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (a === f[f.length - 1] || !d.contains(a))) { e.preventDefault(); f[0].focus(); } });
+  aria();
+  const rm0 = C.renderMenus; C.renderMenus = function () { const r = rm0.apply(this, arguments); aria(); return r; };
+
+  /* ---------------- bad input: refused at the field with a red outline and one line, never sent ---------------- */
+  const msgRow = (el, text) => {
+    const tr = el.closest('tr'); if (!tr) return; const nx = tr.nextElementSibling; if (nx && nx.classList.contains('ferr')) nx.remove();
+    if (!text) { el.classList.remove('bad'); el.removeAttribute('aria-invalid'); return; }
+    el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); tr.insertAdjacentHTML('afterend', '<tr class="ferr"><td colspan="3" role="alert">' + H(text) + '</td></tr>');
+  };
+  const check = el => {
+    const d = el.dataset, nm = (el.closest('tr') && el.closest('tr').querySelector('.sy') ? el.closest('tr').querySelector('.sy').textContent : '').trim();
+    if (d.core) {
+      const k = d.core, kk = d.k, R = FIX.RANGE[k]; const r0 = FIX.checkNumber(el.value, { positive: true });
+      if (!r0.ok) return nm + ': ' + r0.msg; if (!R) return ''; const si = kk && KIND[kk] ? KIND[kk].from(r0.v) : r0.v;
+      if (si < R[0] || si > R[1]) { const u = kk && KIND[kk] ? ku(kk) : R[2], f = x => (kk && KIND[kk] ? KIND[kk].to(x) : x); return nm + ': between ' + nf(f(R[0]), R[0] < 10 ? 2 : 0) + ' and ' + nf(f(R[1]), 0) + (u ? ' ' + u : '') + '.'; }
+      return '';
+    }
+    if (d.multi) { const r0 = FIX.checkNumber(el.value, { positive: true }); return r0.ok ? '' : nm + ': ' + r0.msg; }
+    if (d.p && el.tagName === 'INPUT') {
+      const mt = (typeof meta === 'function' && meta(d.p)) || {}, blankOk = !!(d.opt);
+      const r0 = FIX.checkNumber(el.value, { int: !!d.int, blankOk }); if (!r0.ok) return nm + ': ' + r0.msg; if (r0.blank) return '';
+      const kk = d.k, si = kk && KIND[kk] ? KIND[kk].from(r0.v) : r0.v;
+      if (typeof limitError === 'function' && mt.limits) { const e = limitError({ limits: mt.limits, k: kk || '', unitTxt: kk ? ku(kk) : '' }, si); if (e) return nm + ': ' + e; }
+      if (mt.limits && mt.limits.ge0 === undefined && !mt.limits.min && !mt.limits.gt && si < 0 && /^(operating\.(pc|of|eta)|chamber\.(thrust|eps|l_star)|cooling\.0\.(n_channels|wall|T_in))/.test(d.p)) return nm + ': above zero.';
+      return '';
+    }
+    return '';
+  };
+  const guard = e => {
+    const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p)) return;
+    const m = check(el); msgRow(el, m); if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
+  };
+  document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused; the value is unchanged.', 'w'); setTimeout(() => C.refreshInputs(), 0); } });
+
+  /* ---------------- start-up and shutdown case: the bar is always there, with progress, completion and a time-out ---------------- */
+  (function () {
+    const cs = C.cases; if (!cs) return; const TMO = 240000;
+    const mount = () => { let b = q('#casebar'); if (b) return b; const ct = q('#content'), top = q('#top'); if (!ct || !top) return null; b = document.createElement('div'); b.id = 'casebar'; b.className = 'casebar'; b.hidden = true; ct.insertBefore(b, top); return b; };
+    const bar0 = cs.bar; cs.bar = keep => {
+      mount(); bar0(keep); const b = q('#casebar'); if (!b || b.hidden) return; const t = cs.task(), d = cs.data();
+      if (!d && t && t.busy) { const p = cs.prog(), s = Math.round((Date.now() - t.t0) / 1000); b.innerHTML = '<span class="cbl">' + H(A.cs) + '</span><span class="cbm" style="min-width:0">Running the transient solver' + (p ? ', ' + Math.round((p.frac || 0) * 100) + ' %' : '') + ', ' + s + ' s of about 60 s</span><div class="pbar" style="flex:1;max-width:260px"><i style="width:' + Math.round(((p && p.frac) || Math.min(0.9, s / 70)) * 100) + '%"></i></div>' + (s > TMO / 1000 ? '<span class="cbm" style="color:var(--st-need)">Taking longer than expected. Cancel and run again.</span>' : '') + '<button class="bt sm" id="cbCancel">Cancel</button>'; return; }
+      if (!d && t && t.err) { b.innerHTML = '<span class="cbl">' + H(A.cs) + '</span><span class="cbm" style="color:var(--st-need)">' + H(FIX.plain(t.err)) + '</span><button class="bt sm" id="cbRetry">Run again</button>'; return; }
+      if (d && !q('#cbNum', b)) { const i = cs.idx(); b.insertAdjacentHTML('beforeend', '<span class="cbm" id="cbNum" style="min-width:0"></span>'); }
+      const n = q('#cbNum', b); if (d && n) { const i = cs.idx(), f = d.frames; n.innerHTML = 'Hot wall <b>' + nf(f.T_wg[i] ? Math.max(...f.T_wg[i].filter(v => typeof v === 'number')) : NaN, 0) + ' K</b>, coolant <b>' + nf(f.T_b[i] ? Math.max(...f.T_b[i].filter(v => typeof v === 'number')) : NaN, 0) + ' K</b>'; }
+    };
+    document.addEventListener('click', e => {
+      if (e.target.closest('#cbCancel')) { const t = cs.task(); try { engine.cancel(cs.tname()); } catch (x) { /* already gone */ } if (t) { t.busy = false; t.err = 'Cancelled.'; } C.log('The start-up job was cancelled.', 'w'); cs.bar(); }
+      if (e.target.closest('#cbRetry')) { delete A.tk['cs-tr']; cs.ensure(); cs.bar(); }
+    });
+    /* completion message, and a timeout message once, while the job is still running */
+    setInterval(() => { if (!cs.transient()) return; const t = cs.task(); if (!t) return; if (t.busy) { cs.bar(true); if (Date.now() - t.t0 > TMO && !t.warned) { t.warned = 1; C.log('The start-up and shutdown job has run for ' + Math.round((Date.now() - t.t0) / 1000) + ' s without finishing. Cancel it from the case bar and run again.', 'w'); } } else if (t.d && !t.said) { t.said = 1; C.log('The job "Start-up and shutdown" has completed in ' + Math.round((Date.now() - t.t0) / 1000) + ' s. The time bar starts at the first frame.', 'k'); cs.bar(); } }, 1000);
+    const pr = C.pageRefresh; C.pageRefresh = f => { pr(f); if (cs.transient()) setTimeout(() => cs.bar(true), 130); };
+    /* the numbers beside the viewport follow the time bar: the steady table is shaded while a transient case is shown */
+    document.body.classList.toggle('transient-case', cs.transient());
+  })();
+  const pc0 = C.cases && C.cases.pick; if (pc0) C.cases.pick = function (n) { const r = pc0.apply(this, arguments); document.body.classList.toggle('transient-case', C.cases.transient()); return r; };
+
+  /* ---------------- channel inputs: width, height, rib, roof angle as chip rows ---------------- */
+  const CH = 'cooling.0.';
+  const dimRow = (k, lab, field, where) => ({
+    k, lab, kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + field, stRow: true,
+    get: () => { const st = ((engine.cfg.cooling || [])[0] || {})[field]; return FIX.station.get(st, where); },
+    set: v => { const st = ((engine.cfg.cooling || [])[0] || {})[field]; if (st && st.points && st.points.length) return { [CH + field + '.points']: FIX.station.set(st, where, v) }; return { [CH + field + '.' + where]: v }; },
+    hint: 'The channel visualiser shows the section at the cursor station.'
+  });
+  const ribRow = {
+    k: 'rib', lab: 'Rib at the throat', kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + 'width',
+    get: () => { const t = engine.s.t1, p = t && t.circuits && t.circuits[0] && t.circuits[0].printability; return p ? p.min_rib : undefined; },
+    set: v => { const t = engine.s.t1, p = t && t.circuits && t.circuits[0] && t.circuits[0].printability, st = ((engine.cfg.cooling || [])[0] || {}).width; if (!p || !st) return null; const w = FIX.station.get(st, 'throat'), nw = w - (v - p.min_rib); if (!(nw > 0)) return null; return st.points && st.points.length ? { [CH + 'width.points']: FIX.station.set(st, 'throat', nw) } : { [CH + 'width.throat']: nw }; },
+    hint: 'The rib is the pitch less the channel width, so this edits the throat width. The print limit is held in Make.'
+  };
+  const rows = C.ROWS.cooling, at = rows.findIndex(r => r.k === 'hx') + 1;
+  rows.splice(at, 0, dimRow('wth', 'Width, throat', 'width', 'throat'), dimRow('wch', 'Width, chamber', 'width', 'chamber'), dimRow('wex', 'Width, exit', 'width', 'exit'), dimRow('hth', 'Height, throat', 'height', 'throat'), dimRow('hch', 'Height, chamber', 'height', 'chamber'), dimRow('hex', 'Height, exit', 'height', 'exit'), ribRow,
+    { k: 'roof', lab: 'Roof angle', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels', vkey: CH + 'roof_overhang_deg' });
+  const mk = C.ROWS.make; if (mk) { const o = mk.find(r => r.k === 'ov'); if (o) o.lab = 'Roof angle, design'; mk.push({ k: 'lrib', lab: 'Rib, print limit', limit: 'rib_min', kind: 'Lmm', wk: 'channels' }, { k: 'lroof', lab: 'Roof angle, print limit', limit: 'roof_min', kind: '', unit: '°', wk: 'channels' }, { k: 'lch', lab: 'Channel, print limit', limit: 'channel_min', kind: 'Lmm', wk: 'channels' }, { k: 'lli', lab: 'Liner, print limit', limit: 'liner_min', kind: 'Lmm', wk: 'channels' }); }
+  const mt = C.ROWS.material; if (mt) mt.push({ k: 'shell', lab: 'Closeout and shell', text: () => ((engine.cfg.liner || 'none').replace(/_/g, ' ')) + ' (same as the liner)', wk: 'liner' });
+  CHIPG.assumed = CHIPG.fixed; CHIPW.assumed = 'Assumed'; CHIPG.warn = '<svg viewBox="0 0 12 12" class="sg"><path d="M6 1.6 11 10.4H1Z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M6 4.8v2.6M6 8.7v.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>'; CHIPW.warn = 'Check';
+  /* profile rows: height and width along x */
+  [['hprof', 'Height profile', 'height'], ['wprof', 'Width profile', 'width']].forEach(([k, lab, f]) => rows.splice(rows.findIndex(r => r.k === 'rib'), 0, { k, lab, wk: 'channels', vkey: CH + f, prof: f, text: () => { const st = ((engine.cfg.cooling || [])[0] || {})[f]; return st && st.points ? st.points.length + ' points along x' : 'chamber, throat, exit'; } }));
+
+  /* ---------------- channel profile dialog: points along x (x / throat radius, value) ---------------- */
+  C.profileDialog = field => {
+    const cl = (engine.cfg.cooling || [])[0]; if (!cl) return; const st = cl[field], nmF = field === 'height' ? 'Channel height' : 'Channel width';
+    let pts = st.points ? st.points.map(a => a.slice()) : [[-10, st.chamber], [0, st.throat], [5, st.exit]];
+    const body = () => '<div class="profdlg" style="padding:10px 14px"><table><tr><th style="text-align:left">x / throat radius</th><th class="r" style="text-align:right">' + nmF + ', ' + ku('Lmm') + '</th><th></th></tr>' + pts.map((p, i) => '<tr><td><input data-px="' + i + '" value="' + sig(p[0], 4) + '"></td><td class="r"><input data-pv="' + i + '" value="' + sig(KIND.Lmm.to(p[1]), 4) + '"></td><td><button class="bt sm" data-prm="' + i + '"' + (pts.length <= 2 ? ' disabled' : '') + '>Remove</button></td></tr>').join('') + '</table><div class="note" style="margin-top:8px">x is 0 at the throat and positive downstream; values between points are linear, constant beyond the ends. ' + (st.points ? '' : 'Saving makes this a profile and the chamber, throat and exit rows then edit its end and throat plateaus.') + '</div><div class="ferrl" id="pfErr" role="alert" style="color:var(--st-need);min-height:16px;margin-top:4px"></div><div style="margin-top:4px"><button class="bt sm" id="pAdd">Add a point</button>' + (st.points ? ' <button class="bt sm" id="pOff">Use chamber, throat and exit instead</button>' : '') + '</div></div>';
+    const draw = m => { const h = q('.profdlg', m); h.outerHTML = body(); wire(m); };
+    const read = m => { const out = []; for (let i = 0; i < pts.length; i++) { const x = FIX.checkNumber(q('[data-px="' + i + '"]', m).value), v = FIX.checkNumber(q('[data-pv="' + i + '"]', m).value, { positive: true }); if (!x.ok) return { err: 'Row ' + (i + 1) + ', x: ' + x.msg }; if (!v.ok) return { err: 'Row ' + (i + 1) + ', value: ' + v.msg }; out.push([x.v, KIND.Lmm.from(v.v)]); } for (let i = 1; i < out.length; i++) if (!(out[i][0] > out[i - 1][0])) return { err: 'x must increase from row to row.' }; return { pts: out }; };
+    const wire = m => {
+      qa('[data-prm]', m).forEach(b => b.onclick = () => { const r = read(m); if (r.pts) pts = r.pts; pts.splice(+b.dataset.prm, 1); draw(m); });
+      q('#pAdd', m).onclick = () => { const r = read(m); if (r.pts) pts = r.pts; const l = pts[pts.length - 1]; pts.push([l[0] + 1, l[1]]); draw(m); };
+      const off = q('#pOff', m); if (off) off.onclick = () => { engine.edit({ [CH + field + '.points']: null }); C.log(nmF + ': profile removed, chamber, throat and exit values apply.'); C.afterEdit(); C.closeDialog(); };
+    };
+    const m = C.dialog('Edit ' + nmF.toLowerCase() + ' along x', body(), [['OK', 'ok', 1], ['Cancel', 'cancel']], { w: 480, on: (k, root) => { if (k !== 'ok') return; const r = read(root); if (r.err) { q('#pfErr', root).textContent = r.err; return false; } engine.edit({ [CH + field + '.points']: r.pts }); C.log('Edited ' + nmF.toLowerCase() + ' profile (' + r.pts.length + ' points).'); C.afterEdit(); } });
+    wire(m);
+  };
+
+  /* ---------------- New engine: propellants, thrust, p_c, O/F, cooling yes or no ---------------- */
+  const PAIRS = [['LOX|IPA', 'LOx and IPA', 1.5], ['LOX|METHANE', 'LOx and methane', 3.0], ['LOX|RP1', 'LOx and RP-1', 2.3], ['N2O|ETHANOL', 'Nitrous oxide and ethanol', 3.0], ['N2O|IPA', 'Nitrous oxide and IPA', 3.5]];
+  C.newEngineDialog = () => {
+    const dirty = engine.dirty && engine.dirty();
+    const body = '<div class="ne" style="padding:12px 14px"><div class="f"><label>Name</label><input type="text" id="neName" value="new_engine" style="text-align:left"></div><div class="f"><label>Propellants</label><select id="nePair">' + PAIRS.map(p => '<option value="' + p[0] + '">' + p[1] + '</option>').join('') + '</select></div>'
+      + '<div class="f"><label>Thrust</label><input type="text" id="neF" value="2000" inputmode="decimal"><u>N</u></div><div class="f"><label>Chamber pressure</label><input type="text" id="nePc" value="30" inputmode="decimal"><u>bar</u></div><div class="f"><label>O/F</label><input type="text" id="neOF" value="1.5" inputmode="decimal"><u></u></div>'
+      + '<div class="f"><label>Cooling jacket</label><select id="neCool"><option value="1">Yes, fuel-cooled channels</option><option value="0">No, not cooled</option></select></div><div class="em" id="neErr" role="alert"></div>'
+      + '<div class="note">Starts from the shipped example with this propellant pair and re-sizes it to the thrust and pressure, shape ratios kept. ' + (dirty ? 'The open model has unsaved edits; they are lost.' : '') + '</div></div>';
+    const m = C.dialog('New engine', body, [['Create', 'ok', 1], ['Cancel', 'cancel']], {
+      w: 500, on: (k, root) => {
+        if (k !== 'ok') return; const err = t => { q('#neErr', root).textContent = t; return false; };
+        const nm = q('#neName', root).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(nm)) return err('Name: letters, digits, . _ and -.');
+        const F = FIX.checkNumber(q('#neF', root).value, { lo: 10, hi: 1e6, unit: 'N' }), pc = FIX.checkNumber(q('#nePc', root).value, { lo: 2, hi: 400, unit: 'bar' }), of = FIX.checkNumber(q('#neOF', root).value, { lo: 0.3, hi: 20 });
+        if (!F.ok) return err('Thrust: ' + F.msg); if (!pc.ok) return err('Chamber pressure: ' + pc.msg); if (!of.ok) return err('O/F: ' + of.msg);
+        const [ox, fuel] = q('#nePair', root).value.split('|'); q('#neErr', root).textContent = 'Sizing the engine, a few seconds.';
+        fetch('/api/cae/new_engine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: nm, oxidizer: ox, fuel, thrust_N: F.v, pc_bar: pc.v, of: of.v, cooled: q('#neCool', root).value === '1' }) })
+          .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+            if (!ok) { const e = ((j.error || {}).errors || [])[0] || {}; q('#neErr', root).textContent = (e.path ? e.path + ': ' : '') + FIX.plain(e.message || (j.error || {}).message); return; }
+            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v, 0) + ' N, ' + fmt(pc.v, 0) + ' bar.', 'k'); C.gotoStage('combustion');
+          }).catch(e => { q('#neErr', root).textContent = FIX.plain(e.message); });
+        return false;
+      }
+    });
+    const sel = q('#nePair', m), of = q('#neOF', m); sel.onchange = () => { of.value = PAIRS.find(p => p[0] === sel.value)[2]; };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

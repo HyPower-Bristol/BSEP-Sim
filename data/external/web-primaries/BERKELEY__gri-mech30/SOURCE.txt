@@ -1,0 +1,5 @@
+citation: GRI-Mech 3.0 (Smith, Golden, Frenklach, Moriarty, Eiteneer, Goldenberg, Bowman, Hanson, Song, Gardiner, Lissianski, Qin), 7/30/99, CHEMKIN-II format reaction file (grimech30.dat) and NASA-7 thermodynamics (thermo30.dat)
+url: http://combustion.berkeley.edu/gri-mech/version30/files30/grimech30.dat and .../thermo30.dat
+retrieved: 2026-12-16
+licence: public download, no restriction stated on the files
+use: bsep_sim/nozzle/kinetics.py reads the 8 C/H/O species thermo and the 15 listed reactions by their exact printed lines

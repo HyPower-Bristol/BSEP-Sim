@@ -1,0 +1,13 @@
+# source: NTRS 19960035853 (Wadel & Meyer, NASA TM-107270 / AIAA-96-2584, HARCC 89 kN chamber), PDF pages 6 and 8, Tables 2 and 3. table, typed from text layer (clean); not image-checked (UNCHECKED against image - text layer legible, minor risk).
+# LH2-cooled, GH2/LOX, counterflow, 100 channels AR 2.5 bifurcated to 200 channels (AR 5-8) at the throat region; OFHC Cu liner, electroformed Ni jacket
+# Table 2 nominal: Pc MPa, MR, LOX kg/s, GH2 kg/s, LH2 coolant kg/s, number of thermal cycles
+Pc_MPa,Pc_psia,MR,LOX_kgs,GH2_kgs,LH2_kgs,thermal_cycles
+5.5,800,6,6.9,1.2,1.2,6
+8.3,1200,6,10.3,1.7,1.7,10
+9.7,1400,6,12.1,2.0,2.0,3
+11,1600,6,13.8,2.3,<=2.3,10
+# Table 3 test readings analysed: reading,Pc_MPa,Pc_psia,MR,LH2_kgs
+53,5.6,818,6.2,1.2
+68,8.1,1167,5.9,1.7
+73,9.9,1435,5.9,2.0
+86,10.9,1586,5.7,2.3

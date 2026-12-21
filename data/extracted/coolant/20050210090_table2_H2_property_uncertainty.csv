@@ -1,0 +1,26 @@
+# source: NTRS 20050210090 (Locke & Landrum, AIAA 2005; hydrogen supercritical Nu uncertainty), PDF page 6 (printed p.6), Table 2 summary of property data uncertainties used in the Monte Carlo. Transcription: table, image-checked at 130 dpi (page is a poor scan; all values legible).
+# * = range given in source, linear approximation used. Tc = critical temperature, rho_c critical density; uncertainty near critical region "greater, unknown".
+# refs: 20 = NIST12 database v5.0 (Lemmon et al), 21 = NIST WebBook, 22 = Younglove 1982 (MBWR), 23 = McCarty & Weber NBS TN 617 1972? (printed as viscosity/conductivity source), 24 = McCarty et al NBS Monograph 168 / NASA SP-3089 (per OCR of ref list; mapping of ref numbers 22-25 uncertain)
+property,temperature_K,pressure_MPa,uncertainty_pct,refs
+viscosity,<100,<35,0.5,"20,21,23"
+viscosity,100-400,<35,4-15*,"20,21,23"
+viscosity,>400,<100,5,24
+viscosity,Tc+-1% (rho_c+-20%),,greater unknown,"20,21,23"
+density,liquid below Tc,<121,0.1,"20,21,22"
+density,gas below Tc,<Pc,0.25,"20,21,22"
+density,Tc-400,0.005-121,0.2,"20,21,22"
+density,400-700,0.1-100,0.5,24
+density,700-3000,0.1-100,1,24
+density,Tc+-5% (rho_c+-30%),,6,"20,21,22"
+cp,liquid below Tc,<121,3.0,"20,21,22"
+cp,gas below Tc,,2.0,"20,21,22"
+cp,fluid above Tc <400,0.05-121,3.0,"20,21,22"
+cp,>400,0.01,0.02*,24
+cp,>400,35,3*,24
+cp,>400,100,8*,24
+cp,Tc+-5% (rho_c+-30%),,greater unknown,"20,21,22"
+conductivity,<100,<15,3,"20,21,23"
+conductivity,<100,15-70.9,3-10*,"20,21,23"
+conductivity,100<T<400,,10,"20,21,23"
+conductivity,>400,,7,24
+conductivity,Tc+-1% (rho_c+-20%),,greater unknown,"20,21,23"

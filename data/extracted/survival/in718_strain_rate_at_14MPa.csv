@@ -1,0 +1,13 @@
+method,T_K,strain,sigma_lowest_tabulated_MPa_or_14,n_used,strain_rate_per_s_at_14MPa,factor_14MPa_below_lowest_tabulated_stress,is_extrapolation,note
+A_Deng_local_slope,1273,0.231,183.07,5.46,7.9e-09,13.1,yes,"two-point log-log slope 0.01->0.1 /s, held to 14 MPa; wrought, compression flow stress at eps=0.231 (peak-ish)"
+A_Deng_local_slope,1273,0.9,153.13,5.3,3.1e-08,10.9,yes,same at eps=0.9 (steady-ish)
+A_Deng_local_slope,1373,0.231,95.66,3.79,6.8e-06,6.8,yes,same
+A_Deng_local_slope,1373,0.9,82.24,4.02,8.1e-06,5.9,yes,same
+A_Deng_local_slope,1423,0.231,77.51,5.38,1e-06,5.5,yes,same
+A_Deng_local_slope,1423,0.9,70.77,9.64,1.7e-09,5.1,yes,"local slope flattens at 1423 K, eps 0.9, giving n 9.6; treat as noise"
+B_Garcia_eq5_root,1283,not stated,,,1.6e-06,,yes,root of printed quadratic (log rate = -5.79) at the nearest tabulated T to 1273 K; no interpolation
+B_Garcia_eq5_root,1394,not stated,,,2.5e-05,,yes,"root at 1394 K (log rate -4.60), nearest tabulated T to 1373 K"
+B_Garcia_eq5_root,1450,not stated,,,7.2e-05,,yes,"root at 1450 K (log rate -4.14), nearest tabulated to 1423 K"
+C_Lu2010_printed_power_law,1273,0.5,14,6.17,4000.0,,yes,printed A gives absurd rates; shown only to document the inconsistency
+C_Lu2010_printed_power_law,1373,0.5,14,6.17,150000.0,,yes,same; also above the fitted 940-1020 C
+C_Lu2010_printed_power_law,1423,0.5,14,6.17,770000.0,,yes,same; also above the fitted 940-1020 C

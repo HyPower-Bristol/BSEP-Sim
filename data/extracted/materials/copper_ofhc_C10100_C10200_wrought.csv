@@ -1,0 +1,36 @@
+property,T_K,value,unit,source,page_or_table,notes
+melting_point,1356.15,1083,C,"Li & Zinkle, Comprehensive Nuclear Materials vol.4 (2012) pp.667-690, Table 1 p.671",Table 1 p.671,pure Cu; handbook
+density,295,8950,kg/m3,"Li & Zinkle, Comprehensive Nuclear Materials vol.4 (2012) pp.667-690, Table 1 p.671",Table 1,pure Cu
+thermal_conductivity,295,391,W/(m K),"Li & Zinkle, Comprehensive Nuclear Materials vol.4 (2012) pp.667-690, Table 1 p.671",Table 1,pure Cu RT; handbook (condition not stated)
+E,295,117,GPa,"Li & Zinkle, Comprehensive Nuclear Materials vol.4 (2012) pp.667-690, Table 1 p.671",Table 1,pure Cu RT; handbook
+density,295,8940,kg/m3,"Kanthal datasheet C10100 OFE / C10200 OF (vendor datasheet, not primary) https://www.kanthal.com/en/products/datasheets/material-datasheets/wire/conductive-wire/cda-10100-copper/",datasheet,vendor
+melting_point,1356.15,1083,C,"Kanthal datasheet C10100 OFE / C10200 OF (vendor datasheet, not primary) https://www.kanthal.com/en/products/datasheets/material-datasheets/wire/conductive-wire/cda-10100-copper/",datasheet,single value
+thermal_conductivity,373.15,391,W/(m K),"Kanthal datasheet C10100 OFE / C10200 OF (vendor datasheet, not primary) https://www.kanthal.com/en/products/datasheets/material-datasheets/wire/conductive-wire/cda-10100-copper/",datasheet,at 100 C; vendor
+CTE_mean_20_to_500C,,1.7e-05,1/K,"Kanthal datasheet C10100 OFE / C10200 OF (vendor datasheet, not primary) https://www.kanthal.com/en/products/datasheets/material-datasheets/wire/conductive-wire/cda-10100-copper/",datasheet,MEAN CTE 20-500 C; vendor
+specific_heat,293.15,385,J/(kg K),"Kanthal datasheet C10100 OFE / C10200 OF (vendor datasheet, not primary) https://www.kanthal.com/en/products/datasheets/material-datasheets/wire/conductive-wire/cda-10100-copper/",datasheet,at 20 C; vendor
+UTS_annealed,293.15,220,MPa,"Kanthal datasheet C10100 OFE / C10200 OF (vendor datasheet, not primary) https://www.kanthal.com/en/products/datasheets/material-datasheets/wire/conductive-wire/cda-10100-copper/",datasheet,annealed temper RT; vendor
+UTS_hard,293.15,455,MPa,"Kanthal datasheet C10100 OFE / C10200 OF (vendor datasheet, not primary) https://www.kanthal.com/en/products/datasheets/material-datasheets/wire/conductive-wire/cda-10100-copper/",datasheet,hard temper RT; vendor
+thermal_conductivity,200,402,W/(m K),"Ellis, NASA/TM-2005-213566 (NTRS 20050123582) Fig.10 p.8",Fig.10 p.8,"DIGITISED BY EYE (+-5 W/mK); curve labelled OFHC Cu, its own data source NOT stated in the figure; condition not stated"
+thermal_conductivity,300,392,W/(m K),"Ellis, NASA/TM-2005-213566 (NTRS 20050123582) Fig.10 p.8",Fig.10 p.8,"DIGITISED BY EYE (+-5 W/mK); curve labelled OFHC Cu, its own data source NOT stated in the figure; condition not stated"
+thermal_conductivity,400,385,W/(m K),"Ellis, NASA/TM-2005-213566 (NTRS 20050123582) Fig.10 p.8",Fig.10 p.8,"DIGITISED BY EYE (+-5 W/mK); curve labelled OFHC Cu, its own data source NOT stated in the figure; condition not stated"
+thermal_conductivity,500,380,W/(m K),"Ellis, NASA/TM-2005-213566 (NTRS 20050123582) Fig.10 p.8",Fig.10 p.8,"DIGITISED BY EYE (+-5 W/mK); curve labelled OFHC Cu, its own data source NOT stated in the figure; condition not stated"
+thermal_conductivity,600,375,W/(m K),"Ellis, NASA/TM-2005-213566 (NTRS 20050123582) Fig.10 p.8",Fig.10 p.8,"DIGITISED BY EYE (+-5 W/mK); curve labelled OFHC Cu, its own data source NOT stated in the figure; condition not stated"
+thermal_conductivity,700,370,W/(m K),"Ellis, NASA/TM-2005-213566 (NTRS 20050123582) Fig.10 p.8",Fig.10 p.8,"DIGITISED BY EYE (+-5 W/mK); curve labelled OFHC Cu, its own data source NOT stated in the figure; condition not stated"
+thermal_conductivity,775,366,W/(m K),"Ellis, NASA/TM-2005-213566 (NTRS 20050123582) Fig.10 p.8",Fig.10 p.8,"DIGITISED BY EYE (+-5 W/mK); curve labelled OFHC Cu, its own data source NOT stated in the figure; condition not stated"
+thermal_conductivity,295,397,W/(m K),Ellis & Keller NASA/CR-2000-210055 (NTRS 20000064095),p.13 text,"high-purity Cu RT, source cites ref 10"
+specific_heat,298.15,0.385,J/(g K),Chen et al. Mater Today Commun 36 (2023) 106665 (LSU/NASA); NSF PAR 10496372,Table 3 p.6 (Cu column),from NIST elemental data as quoted by Chen et al. (secondary); pure Cu
+specific_heat,373.15,0.395,J/(g K),Chen et al. Mater Today Commun 36 (2023) 106665 (LSU/NASA); NSF PAR 10496372,Table 3 p.6 (Cu column),from NIST elemental data as quoted by Chen et al. (secondary); pure Cu
+specific_heat,473.15,0.407,J/(g K),Chen et al. Mater Today Commun 36 (2023) 106665 (LSU/NASA); NSF PAR 10496372,Table 3 p.6 (Cu column),from NIST elemental data as quoted by Chen et al. (secondary); pure Cu
+specific_heat,573.15,0.416,J/(g K),Chen et al. Mater Today Commun 36 (2023) 106665 (LSU/NASA); NSF PAR 10496372,Table 3 p.6 (Cu column),from NIST elemental data as quoted by Chen et al. (secondary); pure Cu
+specific_heat,673.15,0.424,J/(g K),Chen et al. Mater Today Commun 36 (2023) 106665 (LSU/NASA); NSF PAR 10496372,Table 3 p.6 (Cu column),from NIST elemental data as quoted by Chen et al. (secondary); pure Cu
+specific_heat,773.15,0.431,J/(g K),Chen et al. Mater Today Commun 36 (2023) 106665 (LSU/NASA); NSF PAR 10496372,Table 3 p.6 (Cu column),from NIST elemental data as quoted by Chen et al. (secondary); pure Cu
+specific_heat,873.15,0.438,J/(g K),Chen et al. Mater Today Commun 36 (2023) 106665 (LSU/NASA); NSF PAR 10496372,Table 3 p.6 (Cu column),from NIST elemental data as quoted by Chen et al. (secondary); pure Cu
+specific_heat,973.15,0.448,J/(g K),Chen et al. Mater Today Commun 36 (2023) 106665 (LSU/NASA); NSF PAR 10496372,Table 3 p.6 (Cu column),from NIST elemental data as quoted by Chen et al. (secondary); pure Cu
+thermal_strain_quadratic,,"alpha(T) = 4.718e-9 T^2 + 1.268e-5 T - 4.210e-3 (T in K, mm/mm); 0.74% at 700 K, 1.15% at 900 K",mm/mm,Minneci et al. Int Mater Rev 66 (2021) review,Table 8 p.26,"pure Cu, 'recommended values of average literature' (their ref [1]); accurate only above room temperature; estimate"
+UTS,300,217,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(a) p.22,SECONDARY; OFHC 'condition unknown'; estimated from trend lines
+UTS,773,84,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(a) p.22,SECONDARY; condition unknown
+yield_0.2,300,52,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(b) p.22,SECONDARY; as-received; estimated from trend lines (annealed-like; very low)
+yield_0.2,773,33,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(b) p.22,SECONDARY
+yield_0.2,923,16,MPa,Minneci et al. Int Mater Rev 66 (2021) review,Table 6(b) p.22,SECONDARY
+poisson_ratio,,MISSING,,,,
+max_service_temperature,,MISSING (Kanthal sheet states C10100 continuous service to about 200 C for pressure/structural code use only per search summary; not verified),,,,

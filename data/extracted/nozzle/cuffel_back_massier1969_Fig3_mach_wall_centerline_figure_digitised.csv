@@ -1,0 +1,44 @@
+# source: Cuffel, Back and Massier 1969, AIAA J 7(7):1364-1366, Fig. 3 (printed p1365 = PDF p2), experimental points only (theory curves not digitised)
+# quantity: Mach number M (calculated by the authors from measured static pressure for isentropic flow gamma = 1.4, p1364) vs axial distance z from the geometric throat (inches); nozzle 45-15, rth = 0.800 in, rc/rth = 0.625; air, pt = 70 psia, Tt = 540 R
+# transcription method: figure-digitised from a 300 dpi render. Axis calibration from detected tick marks: x ticks every 0.2 in (z = 0 at pixel 354.5, 471 px/in); y ticks every 0.2 in M (M = 0 at pixel 627.5, 240 px per unit M)
+# reading resolution: about +-0.01 in z and +-0.01 in M. Wall triangles detected as filled blobs (merged blobs flagged); centreline circles read by eye on a calibrated overlay.
+# caveats from the paper (p1365 col 1): subsonic wall/axis readings are affected by pressure-tap orientation relative to flow; downstream of shock onset (~z > 0.15 in at the wall) the data "were reduced to show the trends" and true Mach contours would be further downstream. Mach is upstream-reduced with the measured static pressure, not an independent measurement.
+# checked against image: yes
+location,z_in,M,flag
+wall,-0.26,0.68,merged blob of about 2 triangles
+wall,-0.23,0.75,
+wall,-0.11,1.02,
+wall,-0.11,1.10,
+wall,0.00,1.41,merged blob of about 2 triangles (1.38-1.45)
+wall,0.09,1.67,
+wall,0.21,1.75,
+wall,0.24,1.81,
+wall,0.27,1.80,
+wall,0.30,1.77,
+wall,0.32,1.75,
+wall,0.55,1.83,
+wall,0.88,1.95,
+wall,1.06,2.04,
+centerline,-0.35,0.52,
+centerline,-0.30,0.56,
+centerline,-0.25,0.59,
+centerline,-0.20,0.63,
+centerline,-0.15,0.67,
+centerline,-0.10,0.72,
+centerline,-0.05,0.76,
+centerline,0.00,0.81,
+centerline,0.05,0.86,
+centerline,0.10,0.91,
+centerline,0.15,0.96,
+centerline,0.20,1.01,
+centerline,0.55,1.38,
+centerline,0.59,1.45,
+centerline,0.65,1.50,
+centerline,0.69,1.55,
+centerline,0.74,1.61,
+centerline,0.79,1.66,
+centerline,0.84,1.71,
+centerline,0.89,1.76,
+centerline,0.94,1.81,
+centerline,0.99,1.86,
+centerline,1.04,1.91,

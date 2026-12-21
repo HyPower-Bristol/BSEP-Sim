@@ -1,0 +1,3 @@
+case,helix_deg,n_channels,width_normal_mm,gable_deg,fillet_mm,liner_mm,closeout_mm,mdot_per_channel_kg_s,T_drive_K,inlet_x_mm,inlet_T_K,inlet_p_Pa,outlet_x_mm,outlet_p_Pa
+tca_split_2p3x,65.0,9,1.5,38.72,0.2,0.8,1.0,0.034863863264728484,2772.7113818643147,20.5,304.2961767485729,7416077.670571612,-22.5,7243084.993754452
+tca_split_jpl_silica30,65.0,9,1.5,38.72,0.2,0.8,1.0,0.034863863264728484,2772.7113818643147,20.5,312.5500832310915,7405705.655064465,-22.5,7242086.740724768

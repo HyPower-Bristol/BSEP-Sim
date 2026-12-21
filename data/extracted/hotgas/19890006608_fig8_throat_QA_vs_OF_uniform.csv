@@ -1,0 +1,19 @@
+# source: NASA TP-2862, Masters, Armstrong, Price 1988 (NTRS 19890006608), Fig. 8, PDF p.11 (printed p.9)
+# method: figure-digitised from 220 dpi crop; axes calibrated from labelled ticks (O/F 1.8-3.4, Q/A 0-12 kW/cm2); checked against image: yes
+# reading resolution: +-0.1 kW/cm2 in Q/A, +-0.01 in O/F. Run numbers assigned by matching O/F to Table III (inferred, not printed on the figure)
+# units: Q/A kW/cm2 (printed second axis; Btu/in2-s axis printed alongside, 1 Btu/in2-s = 0.1635 kW/cm2); throat section; LOX/RP-1, short 33.0 cm water-cooled Cu calorimeter, 37-element OFO triplet, uniform mixture ratio, soot-coated wall (soot present, text p.9)
+series,run,Pc_MPa_nominal,OF,QA_kW_cm2,type
+exp_4.32MPa,32,4.32,2.386,3.18,experimental
+exp_4.32MPa,28,4.32,2.626,3.83,experimental
+exp_4.32MPa,32,4.32,2.664,3.38,experimental
+exp_4.32MPa,29,4.32,2.795,4.20,experimental
+exp_4.32MPa,31,4.32,2.860,,not resolved on figure (point apparently overlapped)
+exp_4.32MPa,31,4.32,2.990,3.92,experimental (2.99 vs 3.006 assignment ambiguous)
+exp_4.32MPa,29,4.32,3.006,4.60,experimental (2.99 vs 3.006 assignment ambiguous)
+exp_8.87MPa,33,8.87,3.324,7.95,experimental (chamber destroyed after 1.0 s)
+projected_8.87MPa,,8.87,2.55,6.48,projected from 4.32 MPa by Q/A ~ Pc^0.8 (eq. 2)
+projected_13.65MPa,,13.65,2.40,8.52,projected from 4.32 MPa by Pc^0.8
+projected_13.65MPa,,13.65,2.80,10.17,projected from 4.32 MPa by Pc^0.8
+ref9_13.65MPa,,13.65,1.90,7.95,experimental data from reference 9 (F-O-F preatomised triplet; not in library)
+ref9_13.65MPa,,13.65,2.58,10.57,experimental data from reference 9
+ref9_13.65MPa,,13.65,2.80,11.42,experimental data from reference 9

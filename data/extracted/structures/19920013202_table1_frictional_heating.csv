@@ -1,0 +1,13 @@
+# source: same as 19920013202_table2 file; Table 1 PDF p5, printed p187; image-checked: yes (text layer misaligned the Al 2219 row, image used)
+# Pv = loading pressure x rubbing velocity required for ignition of the material pair, W/m2 x 1e-8 ; asterisk = sample deformation before ignition; '-' = not tested/not given. Test limits stated: up to 27.6 MPa (4000 psi) GO2 and 2 MPa (300 psi) LO2
+# transcription method: table
+stationary,rotary,Pv_GOX,Pv_LOX,reaction_GOX,reaction_LOX
+Inconel 718,Inconel 718,0.96-1.18,3.85,Yes,Yes
+Monel K-500,Monel K-500,1.37-1.69,4.15-4.23,Yes,No
+Inco MA754,Inco MA754,3.96-4.12,3.29-4.03,No,No
+Haynes 214,Haynes 214,3.05,3.79-4.09,Yes,No
+AMS 6278,AMS 6278,1.82,3.34,Yes,Yes
+Al 6061T6,Al 6061T6,0.48,-,Yes,-
+Al 2219,Al 2219,-,1.72,-,Yes
+Monel K-500,Kel-F,-,0.23-0.45*,-,No
+Monel K-500,Vespel SP21,-,1.52,-,Yes

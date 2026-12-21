@@ -1,0 +1,11 @@
+# source: NTRS 20050204019 (Shi, 'Rocket Engine Nozzle Side Load Transient Analysis Methodology: A Practical Approach', Boeing-Rocketdyne, 2005), Table 1, PDF p. 2
+# quantity: SSME hatband / actuator dynamic load, hot-fire 3-sigma peak vs predicted (units as printed: in-lb for hatbands 6-9, lb for actuator)
+# column 3 header printed as 'Predicted 3-sigma peak loads due to asymmetric side loads (Scaling factor=.13)'; footnotes: 87 samples for hat bands and 122 samples for actuator; total = RSS of asymmetric and symmetric loads
+# transcription method: table (typed from image); RSS and ratio columns re-computed and agree with printed values to rounding
+# checked against image: yes
+component,units,meas_3sigma_peak,pred_3sigma_asym,pred_symmetric,pred_total_RSS,pred_over_meas
+hatband 6,in-lb,17000,6400,19200,20240,1.19
+hatband 7,in-lb,25100,10300,30700,32380,1.29
+hatband 8,in-lb,34400,13900,41000,43290,1.26
+hatband 9,in-lb,51700,16900,51800,54490,1.05
+actuator,lb,64000,64000,2300,64040,1.0

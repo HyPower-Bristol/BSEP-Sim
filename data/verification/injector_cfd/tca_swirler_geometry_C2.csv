@@ -1,0 +1,2 @@
+R_n_m,R_in_m,r_in_m,n_inlets,l_in_m,l_n_m,R_vc_m,tilt_deg,A,mdot_design_kg_s,dP_design_Pa,note
+0.0027454475248561466,0.0027454475248561466,0.0005011315829622575,3,0.0015033947488867724,0.005490895049712293,0.0032465791078184042,0.0,10.004640582708664,0.0784436923456391,1200000.0,inviscid-sized (unscaled) IPA swirler at the 402.02 K fuel density; the friction re-size is this x1.1322 (same A)

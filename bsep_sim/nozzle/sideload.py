@@ -1,0 +1,100 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Side-load screening during start-up/shut-down (restricted asymmetric separation).
+
+Schmucker quasi-static model, NASA TM-77395 (1984; TUM-LRT-TB-19, 1973) section 3.2.2, Eqs (13)-(21), page images
+checked. Separation criterion Eq (13) = (1.88 M_i - 1)^-0.64 (valid M_i <= 5), wall pressure from the 1-D
+isentropic profile. Printed Eq (19) carries p_a/p_c where the chain rule gives p_c/p_a; Eq (20), which follows
+from Eq (16) with the correct chain rule, is used (see docs/models/nozzle-separation.md).
+
+    dl_fl = K_fl r_t (p_w/p_c) / [d(p_w/p_c)/d(x/r_t)] / (1 - (1+(g-1)/2 M_i^2) (1.2/g) / ((1.88 M_i - 1) M_i))   (20)
+    F_sl  = 2 r K_g dl_fl p_a (1 - p_i/p_a)                                                                         (21)
+
+K_fl = 0.05 (+-20 percent, from J-2D start-transient wall-pressure fluctuations, Fig 22); K_g = 1 maximum,
+pi/4 inclined plane, 0.3-0.4 effective, 0 symmetric (all as printed). The source validates it only on J-2S and
+J-2D (qualitative, "agree rather well"), and states quantitative ratios are not reflected at low pressure ratio.
+Every result here is UNVALIDATED for small engines; the +-20 percent is the source's scatter on K_fl, not a model
+uncertainty band.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from bsep_sim.nozzle import separation as sep
+
+K_FL = 0.05
+K_G_MAX = 1.0
+K_G_EFFECTIVE = (0.3, 0.4)
+
+
+@dataclass(frozen=True)
+class SideLoad:
+    pc_over_pa: float
+    mach_sep: float
+    eps_sep: float
+    x_sep: float
+    r_local: float
+    dl_fl: float        # m
+    force: float        # N
+    status: str = "UNVALIDATED (J-2S/J-2D qualitative only; no small-engine data)"
+
+
+def side_load_at(contour, pc, p_amb, gamma, k_g=K_G_MAX, k_fl=K_FL):
+    """Eq (20)-(21) for the separation point of `contour` at pc/p_amb. ValueError if the nozzle is not
+    separated inside the contour, outside the criterion range, or the Eq (20) denominator is not positive."""
+    s = sep.separation_location(contour, pc, p_amb, gamma, "schmucker")
+    if not s.separated:
+        raise ValueError("nozzle flows full at this pressure ratio: no separation, no side load")
+    m = s.mach_sep
+    sel = contour.x >= 0.0
+    x = contour.x[sel]
+    ar = (contour.r[sel] / contour.r_t) ** 2
+    pw = np.array([sep.wall_pressure_ratio(max(a, 1.0), gamma) for a in ar])    # p_w/p_c
+    dpw = float(np.interp(s.x_sep, x[:-1] * 0.5 + x[1:] * 0.5, np.diff(pw) / np.diff(x / contour.r_t)))
+    if dpw >= 0:
+        raise ValueError("wall pressure does not fall at the separation point")
+    pw_i = s.psep_over_pa * p_amb / pc
+    f = (1.0 + 0.5 * (gamma - 1.0) * m * m) * (1.2 / gamma) / ((1.88 * m - 1.0) * m)
+    if f >= 1.0:
+        raise ValueError("Eq (20) denominator not positive at this M_sep")
+    dl = k_fl * contour.r_t * pw_i / (-dpw) / (1.0 - f)     # sign: pressure falls downstream
+    r = float(contour.radius(s.x_sep))
+    return SideLoad(pc / p_amb, m, s.eps_sep, s.x_sep, r, dl, 2.0 * r * k_g * dl * p_amb * (1.0 - s.psep_over_pa))
+
+
+def side_load_sweep(contour, p_amb, gamma, pc_over_pa, **kw):
+    """side_load_at over a list of p_c/p_a; points with no separation or outside validity are skipped."""
+    out = []
+    for q in pc_over_pa:
+        try:
+            out.append(side_load_at(contour, q * p_amb, p_amb, gamma, **kw))
+        except ValueError:
+            continue
+    return out
+
+
+def peak_side_load(contour, p_amb, gamma, pc_over_pa, **kw):
+    """Largest Eq (21) load over the sweep; ValueError if the sweep contains no separated, valid point."""
+    sw = side_load_sweep(contour, p_amb, gamma, pc_over_pa, **kw)
+    if not sw:
+        raise ValueError("no separated point inside the criterion range in this sweep")
+    return max(sw, key=lambda s: s.force)
+
+
+def full_flow_pc_over_pa(contour, gamma, criterion="schmucker"):
+    """p_c/p_a at which the separation point reaches the exit (nozzle just flows full) by `criterion`."""
+    from scipy.optimize import brentq
+    eps_e = float((contour.r[-1] / contour.r_t) ** 2)
+    prev = None
+    for q in np.geomspace(2.0, 300.0, 120):
+        try:
+            f = sep.max_full_flow_exit_ratio(criterion, q, gamma) - eps_e
+        except ValueError:
+            continue
+        if prev is not None and prev[1] < 0 <= f:
+            return brentq(lambda z: sep.max_full_flow_exit_ratio(criterion, z, gamma) - eps_e, prev[0], q, xtol=1e-9)
+        prev = (q, f)
+    raise ValueError("no full-flow pressure ratio inside the criterion's validity range for this contour")

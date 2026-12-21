@@ -1,0 +1,11 @@
+cr7_F3  iterations 8001..8004  fields p T U nuTilda
+  cells p        over 2%:      0 of 38356 (0.0000 %), 99.9% 5.29e-09, max 6.12e-06
+  cells T        over 2%:      0 of 38356 (0.0000 %), 99.9% 9.16e-10, max 3.03e-06
+  cells U        over 2%:      0 of 38356 (0.0000 %), 99.9% 5.34e-09, max 1.35e-07
+  cells nuTilda  over 2%:      0 of 38356 (0.0000 %), 99.9% 2.19e-08, max 2.29e-08
+  faces q_wall           over 2%:    0 of 446, max 3.85e-09 at x 56.59 mm
+  faces p_wallcell       over 2%:    0 of 446, max 2.82e-09 at x 56.59 mm
+  faces T_wallcell       over 2%:    0 of 446, max 1.38e-10 at x -190.05 mm
+  faces U_wallcell       over 2%:    0 of 446, max 5.45e-09 at x -186.07 mm
+  faces nuTilda_wallcell over 2%:    0 of 446, max 3.10e-09 at x -3.67 mm
+  CHECK 1: cells over 2 % (any field) 0.0000 % (limit 0.1), wall faces over 2 % (any quantity) 0.000 % (limit 1), local-zone faces over 2 %: 0 of 100 (worst 5.45e-09 at x -186.07 mm) -> PASS

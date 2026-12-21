@@ -1,0 +1,29 @@
+# label: Clean gas, JPL measured (highest run)
+# source: JPL TR 32-415 runs (262, 296, 290), measured h / Bartz 1957 at equal area ratio; barrel from the 2-D CFD (tools/gas_side_jpl_similarity.py)
+# heated air, throat curvature 2 r_t (TC-A: 4 r_t), 18 in cooled approach; matched on throat Re_D, acceleration parameter and T_w/T_0, not on chemistry
+x_over_rt,h_ratio
+-30.9000,1.2573
+-30.0000,1.2573
+-29.0000,1.1134
+-27.0000,0.9982
+-20.0000,0.8338
+-10.0000,0.7507
+-6.0000,0.7260
+-2.7427,0.6151
+-2.3297,0.5295
+-2.0062,0.6212
+-1.6826,0.6064
+-1.2983,0.7058
+-0.9276,0.6513
+-0.2819,0.6603
+0.0000,0.5470
+0.0866,0.5689
+0.1688,0.5401
+0.2796,0.4920
+0.3676,0.6050
+0.4909,0.6286
+0.6196,0.5698
+0.7882,0.6524
+0.9597,0.7581
+1.1260,0.5623
+1.3439,0.6424

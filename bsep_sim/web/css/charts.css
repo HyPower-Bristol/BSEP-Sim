@@ -1,0 +1,77 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* chart styling: lines, bands, markers. Series colours come from the scheme variables. */
+.chart svg .ax{stroke:var(--ink2);fill:none}
+.chart svg .grid{stroke:var(--line);stroke-width:.7}
+.chart svg .grid.v{stroke-width:.5}
+.chart svg .ln{fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7}
+.chart svg .ln.thick{stroke-width:2.2}.chart svg .ln.thin{stroke-width:1.2}.chart svg .ln.faint{opacity:.55}
+.chart svg .s1{stroke:var(--s1);color:var(--s1)}.chart svg .s2{stroke:var(--s2);color:var(--s2)}.chart svg .s3{stroke:var(--s3);color:var(--s3)}
+.chart svg .cA{stroke:var(--cA);color:var(--cA)}.chart svg .cB{stroke:var(--cB);color:var(--cB)}
+.chart svg .d1{stroke-dasharray:8 5}.chart svg .d2{stroke-dasharray:3 4}.chart svg .d3{stroke-dasharray:12 4 2 4}
+.chart svg .lbl{font-weight:600;fill:currentColor}
+.chart svg .band-warn{fill:var(--warn-band)}.chart svg .band-bad{fill:var(--bad-band)}
+.chart svg .lim-warn{stroke:var(--warn);color:var(--warn);stroke-width:1.6;stroke-dasharray:3 4}
+.chart svg .lim-bad{stroke:var(--bad);color:var(--bad);stroke-width:1.6;stroke-dasharray:10 4}
+.chart svg .cursor{stroke:var(--stn);stroke-width:1.6;opacity:.55}.chart svg .cursor.st{opacity:.9;stroke-dasharray:4 3}
+.chart svg .dot{stroke:var(--bg);stroke-width:2;fill:currentColor}
+.chart svg .mk{fill:var(--bg);stroke:var(--ink);stroke-width:1.6}
+.chart svg .mk.s1{stroke:var(--s1)}.chart svg .mk.s2{stroke:var(--s2)}.chart svg .mk.s3{stroke:var(--s3)}.chart svg .mk.cA{stroke:var(--cA)}.chart svg .mk.cB{stroke:var(--cB)}
+.chart svg .mk.sel{fill:currentColor}
+.chart svg .shape{fill:var(--track);stroke:var(--ink2);stroke-width:1.2}
+.chart svg .axis-line{stroke:var(--ink2);stroke-dasharray:8 3 2 3;stroke-width:.8}
+.chart svg .ok-fill{fill:var(--ok)}.chart svg .bad-fill{fill:var(--bad)}.chart svg .warn-fill{fill:var(--warn)}.chart svg .ink-fill{fill:var(--ink2)}.chart svg .accent-fill{fill:var(--cA)}
+.chart svg .hit{fill:transparent;cursor:crosshair}
+.chart svg text{fill:var(--ink2)}
+.chart svg text.hl{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.chart svg text.t-ok{fill:var(--ok)}.chart svg text.t-warn{fill:var(--warn)}.chart svg text.t-err{fill:var(--bad)}
+.chart svg text.strong{fill:var(--ink);font-weight:600}
+.chart svg .ribfill{fill:var(--track);stroke:var(--ink2);stroke-width:1}
+.chart svg .chanfill{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+.chart svg .dimline{stroke:var(--ink2);stroke-width:1}
+.chart svg .wf-total{fill:var(--accent)}.chart svg .wf-down{fill:var(--s1)}.chart svg .wf-up{fill:var(--ok)}.chart svg .wf-sub{fill:var(--ink2)}.chart svg .wf-bad{fill:var(--bad)}
+.chart svg .wf-link{stroke:var(--ink2);stroke-width:1;stroke-dasharray:2 3}
+.chart svg .bar-ok{fill:var(--ok)}.chart svg .bar-warn{fill:var(--warn)}.chart svg .bar-bad{fill:var(--bad)}
+/* waterfall (HTML bars) */
+.wf{display:grid;gap:6px}
+.wfr{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(0,3fr) minmax(90px,.6fr);align-items:center;gap:10px}
+.wfl{font-weight:500}.wfv{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.wft{position:relative;height:16px;background:var(--seg);border-radius:0}
+.wfb{position:absolute;top:2px;bottom:2px;left:var(--a);width:var(--w);border-radius:0}
+.wfb.total{background:var(--accent)}.wfb.down{background:var(--s1)}.wfb.up{background:var(--ok)}.wfb.sub{background:var(--ink2)}.wfb.bad{background:var(--bad)}
+.chart svg .band-ok{fill:var(--accent-soft)}
+/* plot toolbar */
+.chart .ptb{position:absolute;right:0;top:-2px;display:flex;align-items:center;gap:2px;font-size:var(--fs2);color:var(--ink2);z-index:2}
+.chart .ptb .ro{margin-right:8px;white-space:pre;font-variant-numeric:tabular-nums}
+.chart .ptb button{padding:0 6px;min-height:20px;border:.5px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.chart .ptb button:hover:not(:disabled){background:var(--seg)}
+.chart .ptb button:disabled{opacity:.4;cursor:default}
+.chart svg .zoomsel{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1;pointer-events:none}
+.chart svg .hit{cursor:crosshair}
+.chart .ptb{left:150px;justify-content:flex-end}
+.chart .ptb .ro{white-space:pre;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+/* single-hue magnitude ramp (light to dark by value), used for sweeps and station position; one accent hue, no second hue */
+.chart svg .q0{stroke:color-mix(in srgb,var(--accent) 35%,var(--qmix))}.chart svg .q1{stroke:color-mix(in srgb,var(--accent) 45%,var(--qmix))}.chart svg .q2{stroke:color-mix(in srgb,var(--accent) 55%,var(--qmix))}
+.chart svg .q3{stroke:color-mix(in srgb,var(--accent) 65%,var(--qmix))}.chart svg .q4{stroke:color-mix(in srgb,var(--accent) 75%,var(--qmix))}.chart svg .q5{stroke:color-mix(in srgb,var(--accent) 88%,var(--qmix))}.chart svg .q6{stroke:var(--accent)}
+.chart svg .q0,.chart svg .q1,.chart svg .q2,.chart svg .q3,.chart svg .q4,.chart svg .q5,.chart svg .q6{color:inherit}
+.chart svg .bdot{stroke:var(--bg);stroke-width:1.2}
+.chart svg .bdot.q0{fill:color-mix(in srgb,var(--accent) 35%,var(--qmix))}.chart svg .bdot.q1{fill:color-mix(in srgb,var(--accent) 45%,var(--qmix))}.chart svg .bdot.q2{fill:color-mix(in srgb,var(--accent) 55%,var(--qmix))}
+.chart svg .bdot.q3{fill:color-mix(in srgb,var(--accent) 65%,var(--qmix))}.chart svg .bdot.q4{fill:color-mix(in srgb,var(--accent) 75%,var(--qmix))}.chart svg .bdot.q5{fill:color-mix(in srgb,var(--accent) 88%,var(--qmix))}.chart svg .bdot.q6{fill:var(--accent)}
+.chart svg .bdot.thr{fill:var(--cB);stroke:var(--ink);stroke-width:1.6}
+.chart svg .band-ok-p{fill:var(--accent-soft)}
+.chart svg .bad-fill,.chart svg .accent-fill{stroke:none}
+.chart svg .ln.q0,.chart svg .ln.q1,.chart svg .ln.q2,.chart svg .ln.q3,.chart svg .ln.q4,.chart svg .ln.q5,.chart svg .ln.q6{fill:none}
+/* animated figures */
+.chart svg .tile{fill:var(--card);stroke:var(--line)}
+.chart svg .wallbar{stroke:none}
+:root{--qmix:var(--bg)}
+:root[data-scheme="own-dark"],:root[data-scheme="deck-dark"],:root[data-scheme="black-red"]{--qmix:var(--ink)}
+@media (prefers-color-scheme:dark){:root[data-scheme="own"]{--qmix:var(--ink)}}
+/* categorical series hues, fixed order k1..k6 (blue, orange, green, purple, gold, pink); one set for light backgrounds, one for dark */
+:root{--k1:#0072b2;--k2:#d55e00;--k3:#00795a;--k4:#7b3fa0;--k5:#8f6a00;--k6:#b24a85;--kn:var(--ink2)}
+:root[data-scheme="own-dark"],:root[data-scheme="deck-dark"],:root[data-scheme="black-red"]{--k1:#56b4e9;--k2:#ff9f45;--k3:#4cd6a0;--k4:#c08bff;--k5:#f0e442;--k6:#ff8fc4}
+@media (prefers-color-scheme:dark){:root[data-scheme="own"]{--k1:#56b4e9;--k2:#ff9f45;--k3:#4cd6a0;--k4:#c08bff;--k5:#f0e442;--k6:#ff8fc4}}
+.chart svg .k1{stroke:var(--k1);color:var(--k1)}.chart svg .k2{stroke:var(--k2);color:var(--k2)}.chart svg .k3{stroke:var(--k3);color:var(--k3)}
+.chart svg .k4{stroke:var(--k4);color:var(--k4)}.chart svg .k5{stroke:var(--k5);color:var(--k5)}.chart svg .k6{stroke:var(--k6);color:var(--k6)}.chart svg .kn{stroke:var(--kn);color:var(--kn)}
+.chart svg .mk.k1{stroke:var(--k1)}.chart svg .mk.k2{stroke:var(--k2)}.chart svg .mk.k3{stroke:var(--k3)}.chart svg .mk.k4{stroke:var(--k4)}.chart svg .mk.k5{stroke:var(--k5)}.chart svg .mk.k6{stroke:var(--k6)}
+.chart svg .bdot.thr{fill:var(--k5)}

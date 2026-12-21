@@ -1,0 +1,15 @@
+quantity,value,note
+pc_Pa,6000000.0,
+of,1.5,
+mdot_total_kg_s,0.7844369234563909,
+T0_K,2772.7113818643147,driving total temperature = Tc eta_c*^2 (BSEP basis)
+Tc_ideal_K,3137.9712334363003,
+eta_cstar,0.94,
+gamma,1.2115449995198746,
+cp_J_kgK,2248.1801601515995,"frozen chamber, held constant"
+R_J_kgK,392.54940682214425,universal gas constant / CEA chamber MW; gamma = cp/(cp-R)
+mu0_Pa_s,9.903354459754094e-05,at T0; mu = mu0 (T/T0)^omega
+Pr,0.6360317741031531,"frozen chamber, held constant"
+mu_exponent_omega,0.6,
+r_throat_m,0.00821402399109124,
+throat_curvature_upstream_m,0.03285609596436496,R1 = r1_over_rt * r_t

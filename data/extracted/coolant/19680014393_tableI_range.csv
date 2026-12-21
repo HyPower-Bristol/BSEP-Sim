@@ -1,0 +1,9 @@
+# source: NTRS 19680014393, PDF page 6 (printed p.4), Table I range of experimental conditions (4622 H2 points, 10 investigations, straight symmetrically heated tubes). image-checked. Row labels are image-confirmed only from the value column; label column cut off in crop, labels below from OCR text (x/D, Tw/Tb, Ti degR, pi psia, q Btu/in2/s, Re_b, Tw degR). Ti lower bound printed 4.5 (likely 45 R per region-2 definition; as printed).
+parameter,min,max
+x/D,2.0,252
+Tw/Tb,1.1,27.6
+Ti_R,4.5,573
+pi_psia,18,2500
+q_Btu_in2_s,0.036,27.6
+Re_b,7500,13800000
+Tw_R,53,5600

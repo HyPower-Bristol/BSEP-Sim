@@ -1,0 +1,8 @@
+nj,cells,mdot,thrust_vac,iterations
+14,1246,0.8585136,2193.3851,441
+28,4984,0.85886715,2198.6572,501
+56,19936,0.85887348,2200.3895,1801
+observed_order_mdot,5.8017339,,,
+fast_vs_fine_mdot_rel,-7.3794973e-06,,,
+observed_order_thrust_vac,1.6056835,,,
+fast_vs_fine_thrust_vac_rel,-0.00078727746,,,

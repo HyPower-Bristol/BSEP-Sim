@@ -1,0 +1,37 @@
+2026-12-19_01:42:06 setting up tca_b_silica30_c
+0/solid:
+C
+Cx
+Cy
+Cz
+T
+p
+
+constant/solid:
+polyMesh
+radiationProperties
+thermophysicalProperties
+CHT case tca_b_silica30_c ready (mesh tca_b_c, tca_b_r2_silica30): T_in 319.4901 K, p_out 100000.0 Pa; mdot 0.03482385 kg/s, T0 2772.7114 K
+hg_hotWall: 8932 faces, x -24.27..22.35 mm, h 3438..7490
+
+10
+2026-12-19_01:42:14 starting tca_b_silica30_c
+tca_b_silica30_c started np=10 nice 10 at 2026-12-19_01:42:15
+2026-12-19_02:28:41 tca_b_silica30_c paused at 2002
+tca_b_r2_silica30 q ratio inlet/sample 1.0524
+source section x 0.0145: 3982 cells, bulk T 323.459 K, area 4.4672e-06 m2, u_e mean 10.231 m/s
+target inlet: 2592 faces (match err 2.42e-06 m), area 4.4682e-06 m2
+mapped developed inlet from <case-dir>\cht\tca_b_silica30_c\case.foam at t=2002, sample section x=0.0145 m; (T - T_b) scaled by 1.0524 (q_hot ratio inlet/sample)
+source section: bulk T 323.4595 K (one cell layer, +-0.4 mm), area 4.46722e-06 m2 (exact slice), 3982 cells
+target inlet: area 4.46821e-06 m2, 2592 faces, mass-weighted bulk T 319.4901 K (target 319.4901), mdot 0.034824 kg/s (target 0.034824)
+inlet T range 315.95..767.43 K, u_n range 0.266..11.244 m/s, k range 0.000287..0.733, omega range 4.96e+03..9.67e+08
+
+
+U inlet set: 2592 vector, mean 0.87703
+T inlet set: 2592 scalar, mean 382.517
+k inlet set: 2592 scalar, mean 0.26084
+omega inlet set: 2592 scalar, mean 1.06942e+08
+tca_b_silica30_c started np=10 nice 10 at 2026-12-19_02:30:54
+tca_b_silica30_c its 23 Time = 2025
+2026-12-19_03:34:57 tca_b_silica30_c ended: 2026-12-19_03:34:35 tca_b_silica30_c STOP n=2788 Tout 349.6973535->349.7183942 K, Qhot 3213.105095->3213.340706 W, Tmax_solid 1166.851115->1166.754714 K, Qcool 3230.381353->3230.473992 W, pin 259765.9427->259855.4905 Pa (pout 1.0000000000e+05)
+2026-12-19_03:34:57 done

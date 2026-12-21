@@ -1,0 +1,15 @@
+# source: NASA TM-89814 (Davidian 1987), NTRS 19870010946, PDF p.11 (printed p.10), Table 8 (a)-(d) "Performance comparison"
+# conditions: LOX/LH2 nozzles, pc = 1000 psia, At = 0.00545415 ft^2, g = 32.1739 ft/s^2, O/F 6, NBP propellants (PDF p.2-3, Tables 4-5 not transcribed)
+# units: c* ft/s; CF dimensionless; Isp s (vacuum); dT lbf (BL thrust decrement); dIsp s; transcription method: table (typed from page image, checked yes)
+# BL = boundary-layer corrected value; ODE = 1-D equilibrium; "disjoint" = ODE->ODK->BLIMP; "integrated" = TDK.85 incl. BLM
+procedure,area_ratio,cstar_ODE,cstar_BL,CF_ODE,CF_BL,Isp_ODE,dT_lbf,dIsp_s,Isp_BL
+disjoint,60,7575,7576.41,1.877,1.7852,459.8,36.76,11.02,444.4
+disjoint,200,7575,7576.41,1.977,1.8577,477.7,41.21,12.35,459.9
+disjoint,400,7575,7576.41,2.020,1.8934,485.3,43.29,12.98,466.4
+disjoint,1000,7575,7576.41,2.063,1.9221,492.9,45.43,13.62,472.7
+integrated,60,7590,7622.57,1.878,1.8723,461.0,42.026,12.68,443.95
+integrated,200,7590,7622.57,1.978,1.9313,479.0,51.735,15.60,457.55
+integrated,400,7590,7622.57,2.021,1.9561,486.5,55.745,16.82,463.44
+integrated,1000,7590,7622.57,2.065,1.9694,494.2,66.959,20.20,466.60
+# c* arrows in source mean the 60:1 value applies to all four area ratios.
+# wall-temperature variants (integrated, 200:1 only): CF_BL +500R=1.9299, -500R=1.9346 ; Isp_BL +500R=457.06, -500R=458.16

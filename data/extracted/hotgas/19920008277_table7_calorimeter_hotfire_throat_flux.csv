@@ -1,0 +1,18 @@
+# source: NASA/Aerojet KEE6-FR "Transpiration Cooled Throat for Hydrocarbon Rocket Engines", Contract NAS 8-36912/36952, Dec 1991 (May, Burkhardt), id 19920008277
+# page: PDF p.46 (printed p.40), Table 7 "Summary of operating conditions for calorimeter nozzle hot fire tests"
+# method: table (typed from 130 dpi page image; checked against image: yes)
+# units: Pc psia (1 psia = 6.895 kPa), flux Btu/in2-s (1 Btu/in2-s = 163.5 W/cm2 = 1.635 MW/m2). Throat circuit (circuit 7, 0.035 in upstream of throat) mean flux. 'start' = 3-5 s into test, 'end' = last data point before shutdown (text p.45). LOX/RP-1 OFO triplet injector, water-cooled copper calorimeter nozzle, throat dia ~0.51 in (wall radius 0.255 in, Table 8). Shut down on 1L = combustion stability monitor trip on first longitudinal mode.
+# note: the OCR text layer misread several entries; this CSV follows the page image. Fuel/oxidiser inlet temperatures are not stated in the table.
+test,duration_s,Pc_psia,OF_mixture_ratio,start_flux_Btu_in2s,end_flux_Btu_in2s,Pc_bar,end_flux_Wcm2,comment
+106,2.0,967,2.4,,,66.7,,check out test
+107,20.0,990,3.8,40.6,45.7,68.3,7473,
+108,20.0,978,2.7,50.0,56.3,67.4,9205,
+109,2.0,1520,2.5,,,104.8,,check out test
+110,2.8,1498,3.2,,78.6,103.3,12851,shut down on 1L
+111,13.6,1500,3.2,80.1,82.3,103.4,13457,shut down on 1L
+112,20.0,1505,3.2,75.5,77.2,103.8,12622,
+113,8.1,1519,2.8,75.1,76.3,104.7,12475,shut down on 1L
+114,20.0,1487,2.6,71.8,72.9,102.5,11919,loud hum at 14 s (throat and convergent flux +20%)
+115,20.0,1486,3.8,67.6,60.0,102.5,9810,
+116,20.0,970,3.3,56.2,49.9,66.9,8159,
+117,20.0,1507,3.4,80.6,68.3,103.9,11168,

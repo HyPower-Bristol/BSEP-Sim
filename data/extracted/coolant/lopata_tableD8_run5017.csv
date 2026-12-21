@@ -1,0 +1,31 @@
+# source: Lopata, MIT SM thesis 1998 (Characterization of heat transfer rates in supercritical ethanol for micro-rocket engine regenerative cooling), data/external/manual/MIT__lopata-supercritical-ethanol/lopata_mit_thesis.pdf, PDF page 91, Table D-8, caption 'run #5017'. Test section 010, 6/16/98, pressure ~1500 psig, mass flow ~57 mg/s. NOTE: the in-table header reads Run #6017 or #5017 (print ambiguous) and the pressure (1500 psig = 100 atm) and test section 010 match Table 3-3 runs 5010/6010 (both 57 mg/s), not the 017 (300 atm) series: the run label is a thesis misprint, true run is probably 5010 or 6010. Not resolved. Columns T5 corrected printed as integers here. No resistance-difference column; 'correction_for_T4_printed' as in D-7.
+# units as printed: Voltage V, Current A, Corrected power W, Resistance and calculated resistance in milliohm (page note), all temperatures degC, heat flux W/mm^2 (heat flux = corrected power / inner surface area of ~4 mm heated length, as stated in data reduction); T3, T4, T5 = the three spot-welded thermocouples (upstream x/d~7.5, midstream, downstream per Figs 3-4..3-6).
+# transcription method: table (typed numbers, image-checked at 200 dpi; scanned thesis, clean print). Consistency checks run on every row: R = V/I (mOhm), P = I^2 x calculated resistance (or I^2 x R where no calculated resistance column), Resistance_difference = R - R_calc: all rows pass within print rounding.
+voltage_V,current_A,corrected_power_W,resistance_mohm,calculated_resistance_mohm,correction_for_T4_printed,T3_C,T4_C,T5_C,T5_corrected_C,heat_flux_W_mm2
+0.54,8.15,3.6,66.3,53.9,110,84,123,64,128,3.0
+0.61,9.11,4.6,67.0,55.0,134,103,149,83,155,3.8
+0.68,10.03,5.7,67.8,56.2,160,124,176,103,184,4.7
+0.75,10.84,6.7,69.2,57.3,184,142,202,120,209,5.6
+0.82,11.62,7.9,70.6,58.3,207,159,226,137,234,6.6
+0.87,12.26,8.9,71.0,59.1,225,176,246,149,252,7.4
+0.93,12.84,9.9,72.4,60.0,244,194,266,160,271,8.3
+0.99,13.38,10.9,74.0,60.8,262,210,285,172,290,9.1
+1.04,13.92,11.9,74.7,61.6,280,227,305,178,302,10.0
+1.09,14.45,13.0,75.4,62.2,303,246,329,170,300,10.9
+1.13,14.97,14.1,75.5,62.9,323,269,350,169,303,11.8
+1.18,15.49,15.3,76.2,63.6,341,290,369,170,310,12.8
+1.22,15.92,16.3,76.6,64.3,355,313,384,171,316,13.7
+1.26,16.41,17.5,76.8,64.9,364,339,394,172,322,14.6
+1.31,16.86,18.7,77.7,65.8,383,365,414,179,335,15.7
+1.35,17.24,19.9,78.3,66.8,405,396,437,182,343,16.6
+1.35,18.14,20.7,74.4,62.9,275,248,307,93,254,17.3
+1.38,18.63,21.9,74.1,63.0,276,251,309,90,254,18.3
+1.42,19.09,23.1,74.4,63.3,284,258,318,90,259,19.3
+1.45,19.53,24.3,74.2,63.7,302,260,336,95,268,20.4
+1.49,20.21,26.2,73.7,64.1,311,262,346,102,280,21.9
+1.54,20.85,28.1,73.9,64.6,322,267,358,111,295,23.5
+1.57,21.24,29.3,73.9,64.9,328,272,365,120,307,24.5
+1.59,21.73,30.6,73.2,64.7,302,297,340,105,295,25.6
+1.62,22.12,31.8,73.2,65.1,317,294,355,109,302,26.7
+1.65,22.46,33.2,73.5,65.8,347,299,386,118,315,27.8
+1.68,22.8,34.6,73.7,66.5,373,303,413,130,330,29.0

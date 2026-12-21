@@ -1,0 +1,22 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* wiring round: symbols, badges, tornado, datasheet status, import form. Colours, spacing and sizes come from the tokens of app.css and charts.css. */
+.sy{font-style:italic;font-family:inherit;white-space:nowrap}.sy sub{font-style:normal;font-size:.75em;line-height:0;vertical-align:baseline;position:relative;top:.28em}
+.bdgs{display:flex;flex-wrap:wrap;gap:calc(var(--gap)/3);margin-top:calc(var(--gap)/2)}
+.bdg{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border:.5px solid var(--line);border-radius:999px;font-size:var(--fs2);color:var(--ink2);white-space:nowrap}
+.bdg.ok{color:var(--ok)}.bdg.warn{color:var(--warn);border-color:var(--warn)}.bdg.bad{color:var(--bad);border-color:var(--bad)}.bdg .ic{width:12px;height:12px}
+.tor{display:grid;gap:calc(var(--gap)/3)}
+.torr{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,3fr) minmax(110px,.8fr);align-items:center;gap:var(--gap)}
+.tort{position:relative;height:var(--rowh);background:var(--seg)}
+.tort:before{content:"";position:absolute;left:var(--c);top:0;bottom:0;border-left:1px solid var(--ink2)}
+.tora{position:absolute;top:4px;bottom:4px}.tora.lo{background:var(--k1)}.tora.hi{background:var(--k2)}
+.torv{text-align:right;font-variant-numeric:tabular-nums;font-size:var(--fs2);color:var(--ink2);white-space:nowrap}
+.torl{font-size:var(--fs2)}
+.tkey{display:flex;gap:var(--gap);font-size:var(--fs2);color:var(--ink2)}.tkey i{display:inline-block;width:10px;height:10px;margin-right:4px}.tkey .lo i{background:var(--k1)}.tkey .hi i{background:var(--k2)}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:calc(var(--gap)/3) var(--gap)}
+.pick label{display:flex;align-items:center;gap:6px;font-size:var(--fs2)}
+.dsg td.g{font-weight:600;color:var(--ink2);border-bottom:.5px solid var(--line);padding-top:var(--gap)}
+.dst-input{color:var(--ink2)}.dst-cross,.dst-valid{color:var(--ok)}.dst-unval{color:var(--warn)}.dck-out{color:var(--bad)}.dck-in{color:var(--ok)}.dck-above{color:var(--warn)}
+.dsfig svg{width:100%;height:auto;display:block}.dsfig{color-scheme:light;background:Canvas;color:CanvasText;border:.5px solid var(--line);padding:var(--pad)}
+.fsec{border-top:.5px solid var(--line);padding-top:calc(var(--gap)/2)}
+.prog{height:4px;background:var(--seg);margin-top:4px}.prog i{display:block;height:100%;background:var(--accent)}

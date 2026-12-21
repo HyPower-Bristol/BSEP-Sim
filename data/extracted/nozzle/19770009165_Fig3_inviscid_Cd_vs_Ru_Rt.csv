@@ -1,0 +1,9 @@
+# source: NASA SP-8120 (19770009165), Fig. 3, PDF p.25, printed p.11
+# quantity: inviscid throat flow-coefficient potential A*_t/A_t vs upstream wall radius of curvature ratio Ru/Rt (y-axis range 0.990-1.000)
+# method: figure-digitised, coarse reading, resolution about +-0.0005 in A*/At and +-0.05 in Ru/Rt; curve family parameters (gamma, Rd/Rt) NOT recorded here, not verified against image at this resolution
+# checked against image: yes (curve read only; parameters not transcribed)
+Ru_over_Rt,Astar_over_At1.0,0.991
+1.5,0.994
+2.0,0.996
+3.0,0.997
+3.6,0.998

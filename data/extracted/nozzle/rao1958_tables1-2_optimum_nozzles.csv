@@ -1,0 +1,27 @@
+# source: Rao 1958, Jet Propulsion 28(6):377-382, doi:10.2514/8.7324; PDF p5 (printed p381), Tables 1, 2, 3
+# Table 1: optimum thrust nozzle A (Pa = 0, gamma = 1.23, L = 8.19 Yt); Table 2: nozzle B (L = 2.94 Yt); X/Yt axial, Y/Yt radial, in throat-radius units; M wall Mach number; theta wall slope deg
+# Table 3 is in rao1958_table3_thrust_coefficients.csv. Wall-point values are as printed (2-3 significant digits only).
+# transcription method: table (typed); checked against image: yes (130 dpi page image)
+# stated uncertainty: none
+table,X_over_Yt,Y_over_Yt,M,wall_slope_deg
+1_nozzle_A,0.25,1.08,2.11,34.4
+1_nozzle_A,0.33,1.13,2.19,32.8
+1_nozzle_A,0.94,1.52,2.42,32.0
+1_nozzle_A,1.03,1.58,2.45,31.7
+1_nozzle_A,1.17,1.66,2.48,31.2
+1_nozzle_A,1.47,1.84,2.57,30.4
+1_nozzle_A,1.88,2.07,2.67,29.0
+1_nozzle_A,2.31,2.30,2.77,27.5
+1_nozzle_A,3.37,2.82,2.96,24.0
+1_nozzle_A,4.20,3.16,3.08,21.6
+1_nozzle_A,5.43,3.32,3.24,18.5
+1_nozzle_A,6.50,3.95,3.35,16.2
+1_nozzle_A,7.98,4.34,3.48,13.5
+1_nozzle_A,8.19,4.40,3.50,13.1
+2_nozzle_B,0.21,1.05,1.96,28.7
+2_nozzle_B,0.29,1.10,2.01,27.8
+2_nozzle_B,0.63,1.27,2.12,26.9
+2_nozzle_B,0.91,1.41,2.20,26.1
+2_nozzle_B,1.52,1.70,2.34,23.7
+2_nozzle_B,2.30,2.01,2.49,20.4
+2_nozzle_B,2.94,2.23,2.60,17.9

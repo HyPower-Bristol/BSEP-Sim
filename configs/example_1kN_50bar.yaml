@@ -1,0 +1,48 @@
+# Worked example (not a team design): a 1 kN LOx/IPA engine at 50 bar (IPA supercritical in the jacket), IN718 liner, single-pass IPA regen.
+# Every block is used once so `bsep report` shows every section. Units are SI throughout (Pa, K, m, N, kg/s).
+# Start here: `bsep check configs/example_1kN_50bar.yaml`, then `bsep report configs/example_1kN_50bar.yaml`.
+name: example_1kN_50bar
+operating:
+  pc: 5.0e6             # chamber pressure, Pa
+  of: 1.4               # O/F by mass
+  eta_cstar: 0.94       # c* efficiency: an input, not predicted
+chamber:
+  thrust: 1000.0        # sea-level thrust, N (sizes the throat); or give r_t instead
+  eps: 7.0              # expansion ratio
+  contraction: 6.0
+  l_star: 1.0           # m
+  theta_conv_deg: 30.0
+  r_cu_over_rt: 1.0
+  r1_over_rt: 1.5
+  r2_over_rt: 0.382
+  divergent: parabola
+  theta_n_deg: 22.0
+  theta_e_deg: 12.0
+  l_frac: 0.85
+cooling:                # one circuit; a list gives several (dual-coolant or split jackets)
+- coolant: IPA
+  n_channels: 16
+  layout: single
+  direction: counter    # coolant enters at the exit, leaves at the injector end
+  x_from: injector
+  x_to: exit
+  width: {chamber: 1.2e-3, throat: 1.2e-3, exit: 1.2e-3}
+  height: {chamber: 1.5e-3, throat: 1.0e-3, exit: 1.5e-3}
+  wall: {chamber: 0.8e-3, throat: 0.8e-3, exit: 0.8e-3}     # liner thickness
+  p_in: null            # solved so the jacket outlet feeds the injector at Pc (1 + dP/Pc)
+  T_in: 293.15
+  n_stations: 60
+feed:                   # stand delivery limits (absolute) and injector pressure drops
+  p_fuel_delivery: 7.5e6
+  p_ox_delivery: 7.5e6
+  dp_inj_over_pc_fuel: 0.2
+  dp_inj_over_pc_ox: 0.2
+structures:
+  closeout_thickness: 1.0e-3
+transient:              # ramp start-up / shutdown of the cooling circuit
+  profile: ramp
+  burn: 4.0
+  n_stations: 30
+injector:
+  n_elements: 3
+  t_post: 0.5e-3

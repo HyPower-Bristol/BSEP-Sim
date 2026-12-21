@@ -1,0 +1,14 @@
+# Dataset roles, frozen 2026-12-12.
+version: 1.0
+frozen: 2026-12-12
+holdout:
+  # Declared before any model was compared with data.
+  r2s_team_folders: [ICSS__Kepler, LURA__Leeds, SULRE__Southampton, SUSF__Southampton]
+  register_ids: [N-19840003250, MN-KLINE-22]   # CR-171714 LOx/ethanol (D04); Kline 22 mm supercritical CO2
+calibration:
+  # Reserved for parameters with no published value, and for choosing between conflicting published forms.
+  # Empty at v1.0: every model runs with its primary-source constants; conflicting forms are all reported.
+  register_ids: []
+excluded_from_calibration:
+  - "Pizzarelli (D01) rows duplicating CR-171629 / CR-171714"
+default_role: validation

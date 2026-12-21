@@ -1,0 +1,22 @@
+n_el,circuit,fluid,model,case,quantity,value,unit,note
+4,ipa,water,inviscid,C2,Cd,0.08195331203953063,-,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,mdot_at_design_dP,0.09498578931827024,kg/s,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,phi,0.22830091904248723,-,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,air_core_radius,0.0024117769420828454,m,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,film_thickness,0.0003336705827733013,m,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,cone_half_angle,68.96301107039237,deg,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,cone_full_angle,137.92602214078474,deg,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,dP_at_inviscid_water_flow,1200000.0000000002,Pa,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,cone_half_angle_exit,56.06824415500385,deg,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,inviscid,C2,cone_full_angle_exit,112.1364883100077,deg,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,Cd,0.06381916734542531,-,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,mdot_at_design_dP,0.0739678950500012,kg/s,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,phi,0.22830091904248723,-,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,air_core_radius,0.0024117769420828454,m,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,film_thickness,0.0003336705827733013,m,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,cone_half_angle,68.96301107039237,deg,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,cone_full_angle,137.92602214078474,deg,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,dP_at_inviscid_water_flow,1977324.909627722,Pa,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,cone_half_angle_exit,56.06824415500385,deg,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,cone_full_angle_exit,112.1364883100077,deg,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s
+4,ipa,water,friction,C2,Re_inlet,54164.94889356271,-,dP 1200000 Pa; water 293.15 K; imposed flow in CFD = inviscid water mdot 0.09499 kg/s

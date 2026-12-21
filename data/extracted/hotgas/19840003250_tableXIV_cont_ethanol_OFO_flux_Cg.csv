@@ -1,0 +1,52 @@
+# source: NASA CR-171714 (Michel et al., Aerojet, Vol II, Sept 1983), id 19840003250
+# page: PDF 162 (printed 147), Table XIV (cont.), LOX/ETHANOL, EDM OFO triplet, 8.7 in L prime chamber
+# checked against image: yes (200 dpi)
+# method: table (typed numbers)
+# units: Pc psia; MR as printed (for film-cooled row: engine/core); Wt lbm/s; heat flux Btu/in2-s; Cgf (frozen) and Cgs (shifting equilibrium) are the report's gas-side coefficients defined by its Fig. 157 (PDF 258): see 19840003250.md. Gas-side wall temperature assumed 1000 R and gas properties at overall engine MR (PDF 257).
+# Rows for runs 156-159 without film are the FS-2/30 (film off) values of Table XIV; the film-cooled row is run 158 at 20 s.
+run,Pc_psia,MR,Wt_lbm_s,condition,station,axial_distance_printed,q_Btu_in2_s,Cg_f,Cg_s
+156,272,1.36,3.79,no film,R,0.5,3.54,0.0241,0.0181
+156,272,1.36,3.79,no film,A-3,2,3.44,0.0234,0.0176
+156,272,1.36,3.79,no film,A-2,4,3.21,0.0219,0.0164
+156,272,1.36,3.79,no film,A-1,6,3.35,0.0228,0.0171
+156,272,1.36,3.79,no film,C-2,7.5,3.55,0.0193,0.0145
+156,272,1.36,3.79,no film,C-1,8.5,6.08,0.0206,0.0155
+156,272,1.36,3.79,no film,D-1,9,11.3,0.0245,0.0184
+156,272,1.36,3.79,no film,D-2,9.5,7.33,0.0194,0.0145
+156,272,1.36,3.79,no film,D-3,10,5.3,0.0204,0.0153
+157,276,1.37,3.85,no film,R,0.5,3.54,0.0238,0.0179
+157,276,1.37,3.85,no film,A-3,2,3.47,0.0233,0.0175
+157,276,1.37,3.85,no film,A-2,4,3.28,0.0221,0.0166
+157,276,1.37,3.85,no film,A-1,6,3.26,0.0219,0.0164
+157,276,1.37,3.85,no film,C-2,7.5,3.5,0.0188,0.0141
+157,276,1.37,3.85,no film,C-1,8.5,6.23,0.0208,0.0156
+157,276,1.37,3.85,no film,D-1,9,11.67,0.0249,0.0187
+157,276,1.37,3.85,no film,D-2,9.5,7.45,0.0195,0.0146
+157,276,1.37,3.85,no film,D-3,10,5.2,0.0198,0.0148
+158,289,1.82,3.84,no film,R,0.5,3.27,0.022,0.0153
+158,289,1.82,3.84,no film,A-3,2,4.48,0.0302,0.021
+158,289,1.82,3.84,no film,A-2,4,4.36,0.0294,0.0205
+158,289,1.82,3.84,no film,A-1,6,4.18,0.0282,0.0197
+158,289,1.82,3.84,no film,C-2,7.5,4.16,0.0224,0.0156
+158,289,1.82,3.84,no film,C-1,8.5,7.18,0.024,0.0167
+158,289,1.82,3.84,no film,D-1,9,14.43,0.0305,0.0212
+158,289,1.82,3.84,no film,D-2,9.5,8.54,0.0215,0.015
+158,289,1.82,3.84,no film,D-3,10,5.92,0.0207,0.0144
+159,292,2.35,3.88,no film,R,0.5,2.8,0.0205,0.014
+159,292,2.35,3.88,no film,A-3,2,4.45,0.0326,0.0222
+159,292,2.35,3.88,no film,A-2,4,4.8,0.0352,0.024
+159,292,2.35,3.88,no film,A-1,6,4.37,0.032,0.0218
+159,292,2.35,3.88,no film,C-2,7.5,4.2,0.0246,0.0168
+159,292,2.35,3.88,no film,C-1,8.5,7.43,0.027,0.0184
+159,292,2.35,3.88,no film,D-1,9,15.68,0.0358,0.0244
+159,292,2.35,3.88,no film,D-2,9.5,8.95,0.0243,0.0165
+159,292,2.35,3.88,no film,D-3,10,6.02,0.0227,0.0154
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,R,0.5,1.31,0.0088,0.0063
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,A-3,2,3.46,0.0231,0.0164
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,A-2,4,4.49,0.03,0.0213
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,A-1,6,4.36,0.0292,0.0208
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,C-2,7.5,4.16,0.0222,0.0158
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,C-1,8.5,7.31,0.0242,0.0172
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,D-1,9,14.58,0.0303,0.0215
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,D-2,9.5,8.33,0.0206,0.0146
+158,293,1.69 eng / 1.83 core,3.88,7.8% fuel film cooling,D-3,10,5.81,0.02,0.0142

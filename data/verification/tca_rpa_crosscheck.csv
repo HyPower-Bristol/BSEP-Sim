@@ -1,0 +1,17 @@
+# RPA 2.3.2 Standard (rpas.exe), run blind on the CFD host by a second team member; LOx 90 K / liquid IPA as a user species Hf -318.10 kJ/mol at 298 K; shifting equilibrium, finite-area combustor Ac/At 6.17. BSEP-Sim: the TC-A config (CEA via RocketCEA, chao_rossini_1965 dfH, 298.15 K). Gas-side at Twg = 1100 K, convective only; BSEP Bartz C = 0.026, T0 = Tc eta_c*^2 = 2772.7 K, frozen chamber transport; RPA alpha = q/(Taw - Twg).
+quantity,unit,rpa,bsep,rpa_over_bsep_minus_1_pct,note
+Tc_injector,K,3137.347,3137.971,-0.020,
+gamma_chamber,-,1.16940,1.16936,0.004,RPA isentropic exponent k
+cstar_ideal,m/s,1724.51,1724.754,-0.014,
+Isp_vac_ideal,s,303.47,303.518,-0.016,
+Isp_SL_ideal,s,276.40,276.582,-0.066,
+Cf_vac_ideal,-,1.72571,1.72575,-0.002,
+p_exit,bar,0.8269,,,BSEP: over-expanded; separation screen pe/psep 2.60 (attached)
+throat_diameter,mm,16.6966,16.428,1.64,different delivered-efficiency sizing (RPA 0.959 overall; BSEP eta_c* 0.94)
+exit_diameter,mm,50.2842,49.473,1.64,same eps
+h_g_injector_end,W/m2K,5245.7,4570.4,14.8,
+h_g_throat,W/m2K,26197.8,22911.9,14.3,
+h_g_exit,W/m2K,2875.9,2603.9,10.4,
+q_throat_Twg1100,W/m2,5.22357e7,3.83249e7,36.3,drive temperature: RPA Taw 3094 K vs BSEP T0 eta^2 2773 K (+19 %) and h (+14 %)
+q_peak_Twg1100,W/m2,5.23584e7,3.83534e7,36.5,
+q_throat_Ievlev,W/m2,3.6104e7,3.83249e7,-5.8,RPA's alternative method vs BSEP Bartz

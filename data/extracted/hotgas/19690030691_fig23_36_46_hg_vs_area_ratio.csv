@@ -1,0 +1,41 @@
+# source: NASA TM X-61900, NTRS 19690030691
+# pages: Fig 23 PDF p73 (printed 58); Fig 36 PDF p86 (printed 71); Fig 46 PDF p96 (printed 81)
+# units: hg in Btu/(ft2 s degR) as plotted; hg_W_m2K = hg*20441 (1 Btu/(ft2 s degR)=20441 W/(m2 K)); AL_At = local/throat area ratio
+# method: figure-digitised, linear axes calibrated from labelled ticks. Estimated reading resolution: +-0.003 (Fig 23), +-0.004 (Fig 36), +-0.005 (Fig 46) Btu/(ft2 s degR); area ratio +-0.03
+# note: calculated curves are given only as throat peak and end-of-curve values; which of the two uppermost curves is the Bartz Nusselt equation versus the film-temperature-Cf simultaneous solution is ambiguous where the curves cross in the convergent section
+# note: experimental points are quasi-steady values at stated burn time t (s) from time histories, not an average
+# note: solid motor (AP/PBAA, ~4850 degR), calorimeter ZTA graphite; NOT a LOX/RP-1 liquid engine
+figure,Pc_psia,series,kind,t_s,AL_At,region,hg_Btu_ft2_s_R,hg_W_m2K
+23,220,experimental,point,1,1.785,convergent,0.084,1717
+23,220,experimental,point,1,1.0,throat,0.11,2249
+23,220,experimental,point,1,2.369,divergent,0.0348,711
+23,220,experimental,point,3,1.785,convergent,0.044,899
+23,220,experimental,point,3,1.0,throat,0.049,1002
+23,220,experimental,point,3,2.369,divergent,0.0258,527
+23,220,Bartz Nusselt eq (15),calculated_curve_peak,,1.0,throat,0.244,4988
+23,220,"Cf at film temp, n=0.1, t=3s",calculated_curve_peak,,1.0,throat,0.222,4538
+23,220,"Cf at free-stream temp, n=0",calculated_curve_peak,,1.0,throat,0.158,3230
+23,220,"Cf at free-stream temp, n=0.1",calculated_curve_peak,,1.0,throat,0.152,3107
+23,220,Laminar equation (18),calculated_curve_peak,,1.0,throat,0.053,1083
+23,220,upper of two top curves (Bartz Nusselt or Cf film; assignment uncertain),calculated_curve_end,,2.45,divergent,0.107,2187
+23,220,second of two top curves,calculated_curve_end,,2.45,divergent,0.087,1778
+23,220,Cf free-stream n=0 and n=0.1 pair,calculated_curve_end,,2.45,divergent,0.051,1042
+23,220,Laminar equation (18),calculated_curve_end,,2.45,divergent,0.0235,480
+36,410,experimental,point,1,1.785,convergent,0.161,3291
+36,410,experimental,point,2,1.785,convergent,0.148,3025
+36,410,experimental,point,4,1.785,convergent,0.12,2453
+36,410,experimental,point,2,1.0,throat,0.2515,5141
+36,410,experimental,point,1-4,2.369,divergent,0.079,1615
+36,410,upper of two top curves (Bartz Nusselt / Cf film n=0.1 t=4s),calculated_curve_peak,,1.0,throat,0.37,7563
+36,410,second of two top curves,calculated_curve_peak,,1.0,throat,0.363,7420
+36,410,Cf at free-stream temp,calculated_curve_peak,,1.0,throat,0.271,5540
+36,410,upper of two top curves,calculated_curve_end,,2.5,divergent,0.1575,3219
+36,410,Cf free-stream,calculated_curve_end,,2.5,divergent,0.09,1840
+46,742,experimental,point,1,1.0,throat,0.4225,8636
+46,742,experimental,point,2,1.0,throat,0.378,7727
+46,742,experimental,point,3,1.0,throat,0.314,6418
+46,742,experimental,point,0-3,2.067,convergent,0.158,3230
+46,742,experimental,point,0-3,3.764,divergent,0.089,1819
+46,742,upper of two top curves (Cf film n=0.1 t=3s / Bartz Nusselt),calculated_curve_peak,,1.0,throat,0.587,11999
+46,742,second of two top curves,calculated_curve_peak,,1.0,throat,0.564,11529
+46,742,"Cf at free-stream temp, n=0",calculated_curve_peak,,1.0,throat,0.429,8769

@@ -1,0 +1,13 @@
+# source: computed by extractor from Hall 1962 Eq 92 (PDF p22) and Kliegel-Levine 1969 Eqs 13,14 (PDF p3 = printed p1377); NOT printed values
+# columns: cd_hall_eq92; cd_kl_eq13 (series in 1/R, 276480); cd_kl_eq14 (series in 1/(1+R), printed form); cd_kl13_with_552960 (Eq13 with the 552960 denominator quoted in the Hall note for Cao, shown for traceability only)
+# transcription method: computed (python)
+gamma,R,cd_hall_eq92,cd_kl_eq13,cd_kl_eq14,cd_kl13_with_552960
+1.2,0.5,0.67777,0.35447,0.9789,0.74828
+1.2,1,0.96998,0.95708,0.9903,0.98169
+1.2,2,0.99474,0.99485,0.99646,0.99638
+1.35,0.5,0.62098,0.23772,0.97753,0.69964
+1.35,1,0.96606,0.95022,0.9897,0.97909
+1.35,2,0.9943,0.99433,0.99625,0.99613
+1.4,0.5,0.60054,0.19569,0.97707,0.68201
+1.4,1,0.96467,0.94775,0.98949,0.97815
+1.4,2,0.99415,0.99414,0.99618,0.99604

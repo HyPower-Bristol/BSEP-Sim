@@ -1,0 +1,30 @@
+# source: Stark 2010 dissertation, printed p. 121 (PDF p. 139) Tab. 5.2 "Zeitliche Verteilung der Abloesedaten"; legend of Fig. 5.11 printed p. 120 (PDF p. 138), legend text via text layer
+# content: WHICH literature sources make up Stark's separation-data base (Fig. 5.11). The p_sep/p_a vs Ma_sep points themselves are plotted only (no numeric table in the thesis): UNREADABLE as numbers; they are not digitised here.
+# transcription method: table (Tab. 5.2 typed); legend entries typed from text layer (medium/nozzle labels translated, original German in brackets where it matters)
+# checked against image: yes for Tab. 5.2; legend text-layer only (Fig. 5.11 page image not viewed in full)
+epoch,year,first_author,legend_entries_in_Fig_5.11
+Race to Moon (-1972),1948,Swan,"Swan (aniline/nitrate; 15 deg cone, short)"
+Race to Moon (-1972),1949,Foster,"Foster (aniline/nitrate; 15 deg cone short, 15 deg long, 10, 20, 30 deg cones)"
+Race to Moon (-1972),1954,Summerfield,"Summerfield (aniline/nitrate; 15 deg cone)"
+Race to Moon (-1972),1960,Campbell,"Campbell (JP-4/air; 29 deg cone)"
+Race to Moon (-1972),1960,Farley,"Farley (air; 15 deg cone); Farley (air; TIC Mach 5.02 / 5.82 / 6.85)"
+Race to Moon (-1972),1961/62,Bloomer,"Bloomer (JP-4/O2; 20 deg cone; 25 deg cone short, long; 30 deg cone; TOP)"
+Race to Moon (-1972),1963,Arens,"Arens (kappa=1.4; cone, averaged)"
+Race to Moon (-1972),1964,Sunley,"Sunley (JP-4/H2O2; 17 deg cone short, long)"
+Race to Moon (-1972),1967,Lawrence,"Lawrence (air; 30 deg planar; 9, 15, 30 deg cones; 30 deg cone + tube; TIC Ma=5 incl. short and long)"
+Post Apollo (1973-),1973,Nave,"Nave (H2/O2 parabolic alpha=34 beta=7; hydrazine/NTO S-4 subscale; air parabolic alpha=34 beta=7; air S-4 model; air eps=50 model)"
+Post Apollo (1973-),1996,Dumnov,"Dumnov (air; 10 deg cone)"
+Post Apollo (1973-),1997,Girard,"Girard (air; TIC alpha=24 beta=3)"
+Post Apollo (1973-),1998,Mattson,"Mattson (air; TOP)"
+Post Apollo (1973-),1999,Terhardt,"Terhardt (H2/O2; Vulcain)"
+Post Apollo (1973-),2000,Tsunoda,"Tsunoda (air; planar cone + tube)"
+Post Apollo (1973-),2001,Frey,"Frey (N2; TIC); Frey (N2; TOP); Frey VAC (air, long TIC)"
+Post Apollo (1973-),2001,Reijasse,"Reijasse (air; TIC); Reijasse (air; TOP, film injector)"
+Post Apollo (1973-),2001,Takahashi,"Takahashi (N2; TIC)"
+Post Apollo (1973-),2001,Tomita,"Tomita (N2; compressed TIC, SSLC; compressed TIC)"
+Post Apollo (1973-),2001,Torngren,"Torngren (air; short TIC)"
+Post Apollo (1973-),2002,Alziary,"Alziary (air; TIC)"
+Post Apollo (1973-),2002/04,Oestlund,"Oestlund (air; high pressure gradient; long TIC)"
+Post Apollo (1973-),2003,Hagemann,"Hagemann (H2/O2; Vulcain; Vulcain model)"
+Post Apollo (1973-),2004,Hunter,"Hunter (air; planar cone)"
+Post Apollo (1973-),,(other legend entries),"Yonezawa (air; compressed TIC); Boccaletto (air; TOP); Papamoschou (air; planar trumpet); Xiao (air; planar trumpet)  -- years not given in Tab. 5.2"

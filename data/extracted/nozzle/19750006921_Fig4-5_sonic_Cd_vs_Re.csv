@@ -1,0 +1,19 @@
+# source: NTRS 19750006921 (Szaniszlo, NASA TN D-7848, Jan 1975), Figs. 4 and 5, PDF p. 20 (printed p. 17); NTRS 19740021542 (TM X-71595) is the preprint of the same work
+# quantity: sonic discharge coefficient Cd (real-gas corrected, N2 at 5e5..100e5 N/m2) vs nozzle-throat Reynolds number (plenum viscosity, throat diameter 6.35e-3 m)
+# nozzles: long-radius ASME flow nozzle (quarter-ellipse inlet, cylindrical throat 0.6 d long, inlet/throat area ratio 5.5); continuous-curvature nozzle (normalised wall radius of curvature at throat R=2.29, area ratio 7, radius of curvature increases toward inlet due to machining)
+# method column: text = value stated in the report text; figure-digitised = read off the mean curve, resolution approx +-0.001 in Cd and +-0.03 in log10(Re)
+# stated uncertainties: overall RSS +-0.25 pct at Re 1e6, +-0.44 pct at 8e6; single-calibration 95 pct band +-0.2 pct for Re>1.6e6; mean-curve band +-0.05 pct for Re>1e6
+# checked against image: yes (Figs 4-6)
+curve,method,Re_throat,Cd,note
+Fig4_long_radius_ASME,text,3e+05,0.988,stated mean curve value, p.8 (PDF p.11)
+Fig4_long_radius_ASME,text,8e+06,0.992,stated mean curve value, p.8 (PDF p.11)
+Fig4_long_radius_ASME,text,6e+06,0.993,Ref.28 empirical subsonic curve fit value at its upper Re limit (stated, PDF p.11)
+Fig4_long_radius_ASME,figure-digitised,2.3e+05,0.9882,mean curve
+Fig4_long_radius_ASME,figure-digitised,9.8e+05,0.9914,mean curve local peak (transition region 8e5-2e6 per text)
+Fig4_long_radius_ASME,figure-digitised,1.6e+06,0.99,mean curve local trough
+Fig4_long_radius_ASME,figure-digitised,3.1e+06,0.9905,mean curve
+Fig5_continuous_curvature,text,6e+05,0.989,stated mean curve value (PDF p.11)
+Fig5_continuous_curvature,text,8e+06,0.991,stated mean curve value (PDF p.11)
+Fig5_continuous_curvature,figure-digitised,1.1e+06,0.9886,mean curve
+Fig5_continuous_curvature,figure-digitised,1.9e+06,0.9886,mean curve
+Fig5_continuous_curvature,figure-digitised,3.7e+06,0.9894,mean curve

@@ -1,0 +1,16 @@
+# source: Lawrence RR-67-1 / NASA CR-92587 (NTRS 19680006505), Table 1 (printed pp. 31-32, PDF p. 44-45) two-dimensional nozzles; Table 2 (printed p. 40, PDF p. 53) axisymmetric nozzles.
+# units: alpha, beta deg; L, R, ye, yt, re, rt inches; A* ft^2 (as printed). 2-D: ye, yt are half-heights (as printed "ye(in)", "yt(in)"); straight-walled nozzles carry alpha (wall angle) and are sharp-cornered at the throat; contoured nozzles carry beta (initial divergence angle after the throat, as printed) and contour radius R.
+# A-5 and A-6 (contoured) have several cut-off lengths: L and re listed "several-see below" in the source (tap table marks cut-offs); not transcribed.
+# pressure-tap A/A* location tables (Table 1 pp. 31-32 and Table 2 p. 40) NOT transcribed here (location lists only; see PDF images). 
+# transcription method: table; checked against image: yes
+nozzle,type,angle_deg,L_in,R_in,ye_or_re_in,yt_or_rt_in,Astar_ft2
+D-2,2-D straight 10 deg,10 (alpha),3.45,-,0.795,0.131,0.00322
+D-3,2-D straight 30 deg,30 (alpha),1.32,-,0.870,0.120,0.00291
+D-4,2-D contoured,28 (beta),2.40,5.0,0.715,0.102,0.00246
+D-5,2-D contoured,15 (beta),1.81,7.0,0.495,0.250,0.00625
+A-1,axisymmetric 9 deg conical,9,2.22,-,0.548,0.204,0.0009
+A-2,axisymmetric 15 deg conical,15,1.64,-,0.678,0.251,0.00035
+A-3,axisymmetric 30 deg conical,30,1.22,-,0.800,0.094,0.0002
+A-4,axisymmetric 30 deg conical,30,1.04,-,0.800,0.195,0.0008
+A-5,axisymmetric Mach-4 contoured,not in table,several,-,several,0.261,0.0015
+A-6,axisymmetric Mach-5 contoured,not stated in table,several,-,several,0.200,0.00088

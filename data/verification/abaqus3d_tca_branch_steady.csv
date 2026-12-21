@@ -1,0 +1,21 @@
+case,quantity,value,unit,note
+split_coarse_nose_0.08,hot_face_max_window_s0-10_n-4-4,1149.0,K,s=0.24 n=-3.352
+split_coarse_nose_0.08,hot_face_min_window,1037.4,K,s=4.91
+split_coarse_nose_0.08,hot_face_max_whole_cell,1187.9,K,s=-19.11 n=-1.630; slanted adiabatic cell-end artefact; same as plain run
+split_fine_nose_0.04,hot_face_max_window_s0-10_n-4-4,1149.0,K,s=0.24 n=-3.352
+split_fine_nose_0.04,hot_face_min_window,1037.4,K,s=4.85 n=-0.610
+split_fine_nose_0.04,hot_face_max_whole_cell,1187.9,K,s=-19.11 n=-1.630
+parent_expected,hot_face_peak_at_split,1135-1146,K,parent estimate
+plain_channel_3D_fillet0.01,rib_centre_hot_face,1117.6,K,mid-cell far from the slanted ends
+plain_channel_3D_sector_fillet_map_R0.2,rib_centre_hot_face_offset,+9 to +10,K,wetted film area -4.2 percent (369.9 against 386.0 mm2); same bias in the split run
+hand_calc_2D_finite_difference,rib_centre_hot_face,1115.7-1118,K,fd2d.py
+hand_calc_2D_finite_difference_layers,hot_face_rib_centre_cell_centre,1110.4,K,tools/abaqus_tca_branch_fd2d.py; face value 1115.1
+hand_calc_2D_finite_difference_layers,hot_face_channel_centre_cell_centre,1035.1,K,tools/abaqus_tca_branch_fd2d.py; face value 1040.2
+parent_3D_FV,plain_channel_hot_face,1109,K,
+parent_2D_FE,plain_channel_hot_face,1117,K,
+split_coarse_nose_0.08_hg4445,hot_face_max_window_s0-10_n-4-4,1274.5,K,s=0.24 n=-3.352; h_g_eff +30 percent
+split_coarse_nose_0.08_hg4445,hot_face_min_window,1154.3,K,s=4.91 n=-0.615
+split_coarse_nose_0.08_hg4445,hot_face_max_whole_cell,1315.2,K,s=-19.11 n=-1.630; cell-end artefact
+hand_calc_2D_finite_difference_hg4445,hot_face_rib_centre_cell_centre,1231.8,K,tools/abaqus_tca_branch_fd2d.py HGSCALE=1.3; face value 1236.9
+hand_calc_2D_finite_difference_hg4445,hot_face_channel_centre_cell_centre,1152.2,K,face value 1157.9
+hand_calc_lumped_1D_hg4445,hot_face,1296,K,from main-case q 5.55 MW/m2 and wall+coolant resistance 1.447e-4 m2K/W

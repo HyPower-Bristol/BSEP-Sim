@@ -1,0 +1,43 @@
+# source: NASA CR-165177 (Labotz, Rousar, Valler 1981), id 19810007661
+# page: PDF p.83 (printed p.79), Figure 36
+# test 085, window 15-20 s, figure-stated O/F = 2.8, Pc = 13652 kPa; LOX/RP-1, PAT-2000 injector, heated RP-1, 34.04 cm L' water calorimeter chamber (34 circumferential circuits), throat dia 6.25 cm, nominal Pc 13790 kPa
+# method: figure-digitised (page image rotated 90 deg, dots located by morphological detection on 200 dpi render, then de-tilted ~1.5 deg using the plotted axis lines). Plotted markers only (not the faired curve).
+# reading resolution: about +/-0.5 Btu/in2-s (+/-80 W/cm2) in flux, +/-0.3 cm in axial position; x is read on the printed 'Distance Along Chamber, cm' axis (origin of that axis is NOT the injector face; injector face is about 1.9 cm upstream of axis zero).
+# columns: x_cm_on_figure_axis; flux_Btu_in2s = read on the figure's q/A Btu/in2-sec axis (0-80); flux_Wcm2_SI_from_Btu_axis = 163.5 * flux_Btu_in2s; flux_Wcm2_printed_axis = read on the figure's own Watt/cm2 axis (labels 0,2000,...,7000)
+# WARNING: the two flux axes on the figure disagree by a factor ~1.69 (printed W/cm2 axis 7000 aligns with ~71 Btu/in2-s, i.e. 11600 W/cm2). Integrating the Btu axis over an approximate chamber contour gives total heat loads near the tabulated Table X values; the printed W/cm2 axis gives ~0.6x. The Btu axis is therefore believed correct but this is NOT confirmed by the source. Use flux_Btu_in2s as primary.
+# note: circuit numbers not assigned (label/tick alignment in the figure is ambiguous); points ordered by x. Throat is at about x = 31.7-32 cm on the figure axis.
+x_cm_on_figure_axis,flux_Btu_in2s,flux_Wcm2_SI_from_Btu_axis,flux_Wcm2_printed_axis
+1.2,4.8,784,470
+3.3,5.4,877,520
+5.4,6.3,1026,610
+7.5,7.2,1174,700
+9.4,8.3,1356,810
+11.5,8.9,1454,870
+12.9,11.6,1901,1130
+14.0,12.1,1977,1180
+15.5,13.0,2131,1270
+16.6,14.4,2356,1400
+17.6,16.7,2735,1630
+18.9,18.9,3098,1840
+19.9,21.8,3557,2120
+20.9,24.0,3925,2340
+21.9,28.3,4622,2750
+22.9,31.3,5118,3050
+23.8,34.8,5697,3390
+24.4,38.0,6205,3690
+24.9,39.3,6427,3820
+25.9,43.2,7056,4200
+26.5,45.6,7448,4430
+27.2,47.3,7729,4600
+28.0,51.2,8369,4980
+28.7,54.5,8913,5300
+29.2,55.5,9066,5400
+30.2,64.5,10542,6270
+31.0,67.6,11053,6580
+31.6,71.6,11711,6970
+32.2,42.2,6893,4100
+33.2,17.3,2822,1680
+34.2,12.4,2020,1200
+35.7,6.9,1130,670
+37.1,8.3,1358,810
+38.6,4.1,670,400

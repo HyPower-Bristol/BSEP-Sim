@@ -1,0 +1,13 @@
+# Illustrative single-stage LOx/IPA vehicle (all numbers are placeholders for the user's design, not BSEP data)
+name: flight_example
+body: {nose_shape: tangent_ogive, nose_length: 0.6, radius: 0.0762, body_length: 3.4}
+fins: {n: 4, root_chord: 0.30, tip_chord: 0.10, semispan: 0.15, sweep_x: 0.20, thickness: 0.005, root_te_from_tail: 0.0}
+dry:
+  - {name: structure_avionics_recovery, mass: 28.0, x_cg: 1.9, i_axial: 0.1, i_transverse: 30.0}
+  - {name: engine, mass: 4.0, x_cg: 3.85, i_axial: 0.005, i_transverse: 0.05}
+ox_tank: {x_outlet: 2.6, length: 0.8, radius: 0.07, density: 1141.0}
+fuel_tank: {x_outlet: 3.3, length: 0.6, radius: 0.07, density: 786.0}
+engine: {thrust_sl: 4000.0, mdot: 1.55, of: 1.9, burn_time: 8.0, exit_area: 0.0035, nozzle_station: 4.0}
+launch: {elevation_deg: 85.0, rail_length: 6.0, wind_east: 3.0}
+mode: 6dof
+allow_transonic: true

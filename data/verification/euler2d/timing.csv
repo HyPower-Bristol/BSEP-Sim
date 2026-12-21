@@ -1,0 +1,4 @@
+case,seconds,iterations,cells_final,converged
+TC-A nozzle fast,9.5862413,1442,4984,True
+TC-A nozzle fine,55.820443,2743,19936,True
+TC-A nozzle+plume fast,25.078488,1942,10912,False

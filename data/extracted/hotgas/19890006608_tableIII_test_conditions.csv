@@ -1,0 +1,46 @@
+# source: NASA TP-2862 (NTRS 19890006608), Table III 'Calorimeter test conditions', PDF p.10 (printed p.8)
+# method: table (typed); checked against page image: yes
+# units: Pc MPa abs and psia as printed; run time s; mixture ratio O/F. Dashes in source = value not given (blank here)
+# footnotes: a=two data points taken from the run; b=thrust chamber, resonator and injector destroyed; c=test aborted; d=unmodified version of injector 4 used, injector destroyed
+# Injectors: 1,2 = 37-element OFO triplet (Table I), 3,4 = modified 61-element OFO triplet with sealed outer oxidiser holes (zoned, fuel-rich wall, Table II)
+run,injector,chamber,Pc_MPa,Pc_psia,run_time_s,OF,footnote
+28,1,short,4.29,622,6.0,2.626,
+29,1,short,4.34,630,6.0,2.795,a
+29,1,short,4.33,628,,3.006,a
+31,1,short,4.34,629,6.0,2.860,a
+31,1,short,4.31,625,,2.990,a
+32,1,short,4.35,631,6.0,2.386,a
+32,1,short,4.32,627,,2.664,a
+33,2,short,8.87,1287,1.0,3.324,b
+43,3,long,8.16,1184,0.3,1.819,c
+44,3,long,8.34,1210,1.0,1.916,
+45,3,long,,,,,c
+46,3,long,8.29,1203,1.0,2.038,
+47,3,long,8.20,1189,1.0,2.363,
+48,3,long,7.96,1155,1.0,2.708,
+49,3,long,7.90,1146,1.0,2.479,
+50,3,long,,,,,c
+51,3,long,8.29,1202,1.0,2.156,
+52,3,long,7.95,1152,1.0,2.741,
+53,3,long,,,,,c
+54,3,long,8.03,1165,1.0,2.888,
+55,3,long,8.11,1177,1.0,2.922,
+56,4,long,13.53,1962,0.3,1.921,d
+57,4,long,13.89,2015,0.3,1.769,
+58,4,long,13.90,2016,1.0,2.003,
+59,4,long,14.14,2051,,2.088,
+60,4,long,13.34,1935,,2.529,
+61,4,long,14.04,2036,,2.364,
+62,4,long,13.42,1947,,2.786,
+63,4,long,13.53,1962,,1.885,
+64,4,long,13.50,1958,,2.743,
+65,3,long,,,0.2,,c
+66,3,long,3.36,488,0.2,2.098,
+67,3,long,4.29,622,1.3,1.996,
+68,3,long,4.11,597,,2.428,
+69,3,long,4.15,603,,2.693,
+70,3,long,4.18,607,,2.233,
+71,3,long,3.41,495,,3.073,
+72,3,long,4.12,598,,2.977,
+73,3,long,3.96,574,,3.249,
+74,3,long,4.14,600,,2.609,

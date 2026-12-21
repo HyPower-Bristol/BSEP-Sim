@@ -1,0 +1,15 @@
+source,material,method,event,value,unit,page
+"Cieslak, Knorovsky, Headley, Romig, Sandia SAND89-0264C / DE89008196 (OSTI 6002002)",Alloy 718 (sample history not stated),"DTA 0.33 C/s, alumina crucible, Ar or He",heating event: MC (NbC) dissolution/liquation,1230,C,"printed p.3, Fig.1 (PDF p.8), image-checked"
+same,same,same,"heating: matrix (gamma) solidus, inflection",1297,C,"p.3, Fig.1"
+same,same,same,"heating: liquidus, peak",1351,C,"p.3, Fig.1"
+same,same,same,cooling: liquidus (undercooled),1328,C,"p.3 (PDF p.4), Fig.1"
+same,same,same,cooling: gamma/MC(NbC) reaction,1257,C,"p.3, Fig.1"
+same,same,same,cooling: gamma/Laves eutectic reaction terminates solidification,1185,C,"p.3, Fig.1"
+"Zhao, Li, Gargani, Xiong, Addit. Manuf. 36 (2020) 101404 (arXiv 2005.14089)",IN718 (EOS M290 LPBF and suction cast),"Scheil-Gulliver (Thermo-Calc), calculation not measurement",Laves_C14 formation temperature,1170,C,p.4 text (image-checked p.3 only; p.4 text-layer)
+same,same,same,NbC formation temperature,1298,C,p.4 text
+same,same,same,incipient melting predicted (Scheil),1110,C,"p.3, image-checked"
+same,as-cast,"experimental value cited from ref.[69], not measured by Zhao",incipient melting,1165,C,"p.3, image-checked"
+same,LPBF as-built,"1180 C/20 min, 1 h, 12 h in argon-filled quartz, ice-water quench","total NbC+Laves phase fraction, as-built",6.52,% (+/-0.7),"Table 3 p.20, image-checked"
+same,LPBF,1180 C/20 min,total NbC+Laves fraction,~0,%,Table 3 p.20
+same,LPBF,1180 C/1 h,total NbC+Laves fraction,0.05,% (+/-0.005),Table 3 p.20
+same,LPBF,1180 C/12 h,total NbC+Laves fraction (NbC growth),0.36,% (+/-0.04),Table 3 p.20

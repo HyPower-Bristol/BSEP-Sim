@@ -1,0 +1,65 @@
+# source: Tang and Fenn 1978, AIAA J 16(1):41-46, Figs 3, 4, 5 (room temperature, T0 about 300 K; printed p43 = PDF p3) and Figs 7, 8 (heated nozzle, T0 = 485 K; p43 = PDF p3)
+# quantity: discharge coefficient Cd = measured mass flow / ideal isentropic mass flow (p41 Nomenclature) vs the modified Reynolds number Re*_D of Eq (2) (p41): Re*_D = (rc/rt)^(-1/2) (rho_e u_e D/mu_e)* ; D = throat diameter, e = freestream, * = Mach 1. Plotted WITHOUT the Prandtl-number shift (the Pr correction is drawn as a shifted theory curve, p44).
+# transcription method: figure-digitised from 400 dpi page renders. Axis calibration: plot frame detected in the image (left frame = Re* 1e2, right frame = 1e5 for Figs 3 and 5, 1e4 for Figs 4 and 7 and 8; bottom frame = Cd 0.6; 0.1 in Cd = 117.3 px at 400 dpi); resolution about +-0.003 in Cd and +-5 percent in Re* (marker centre read on a gridded overlay; overlapping markers).
+# coverage (NOT all points digitised): Ar (Fig 3) and N2 (Fig 5) points with Re* >= 1e4; He (Fig 4) points with Re* >= 2e3 (its figure ends near 6e3); all points of the heated-nozzle Figs 7 and 8. H2 (Fig 6, Re* <= about 3e3) and the low-Re parts of Figs 3-5 are NOT digitised: all of them lie in the strongly viscous range.
+# nozzle assignment from marker shape (legend p43: circle 0.0296 in rc/rt 1.00; square 0.0203 in 2.18; triangle 0.052 in 0.83; diamond 0.0798 in 1.04; inverted triangle 0.0941 in 1.00; dot 0.0102 in 1.33). Rows marked ambiguous are overlapped markers. Figs 7 and 8 use one nozzle: D = 0.0519 in, rc = 0.0184 in (p43), rc/rt = 0.709 derived (the paper quotes 0.71, p45).
+# flag_halfheight: half-length of the paper's "max. error estimate" flag where a flag is drawn on that marker (read from the figure); paper text p42-43: max uncertainty +-2.0 percent (low-Re end) to nearer +-1.0 percent (high end) for room temperature, +-2.7 percent (highest Re) to +-3.6 percent (lowest) for the heated nozzle
+# checked against image: yes (overlays on the page renders)
+figure,gas,gamma,T0_K,marker,nozzle_D_in,R_rc_over_rt,nozzle_assignment,Re_star_D_figure_digitised,cd_measured_figure_digitised,error_flag_halfheight_read_from_figure
+Fig 3,argon,1.67,300,circle,0.0296,1.0,marker shape matched to legend,10200,0.9764,
+Fig 3,argon,1.67,300,square,0.0203,2.18,marker shape matched to legend,10800,0.9834,
+Fig 3,argon,1.67,300,square,0.0203,2.18,marker shape matched to legend,11300,0.9828,
+Fig 3,argon,1.67,300,triangle,0.052,0.83,marker shape matched to legend,10700,0.9593,
+Fig 3,argon,1.67,300,triangle,0.052,0.83,marker shape matched to legend,13500,0.9734,
+Fig 3,argon,1.67,300,circle,0.0296,1.0,marker shape matched to legend,18900,0.9841,
+Fig 3,argon,1.67,300,triangle,0.052,0.83,marker shape matched to legend,21100,0.9738,
+Fig 3,argon,1.67,300,circle,0.0296,1.0,marker shape matched to legend,23600,0.9905,
+Fig 3,argon,1.67,300,circle,0.0296,1.0,marker shape matched to legend,27900,0.9862,0.0121
+Fig 3,argon,1.67,300,circle,0.0296,1.0,marker shape matched to legend,33600,0.9877,
+Fig 5,nitrogen,1.4,300,circle,0.0296,1.0,marker shape matched to legend,10300,0.9765,
+Fig 5,nitrogen,1.4,300,invtriangle,0.0941,1.0,marker shape matched to legend,11400,0.9669,
+Fig 5,nitrogen,1.4,300,square,0.0203,2.18,marker shape matched to legend,11600,0.9882,
+Fig 5,nitrogen,1.4,300,circle,0.0296,1.0,marker shape matched to legend,14000,0.9876,
+Fig 5,nitrogen,1.4,300,triangle,0.052,0.83,marker shape matched to legend,14500,0.9701,
+Fig 5,nitrogen,1.4,300,square,0.0203,2.18,marker shape matched to legend,15900,0.9925,
+Fig 5,nitrogen,1.4,300,triangle,0.052,0.83,marker shape matched to legend,18700,0.9727,
+Fig 5,nitrogen,1.4,300,circle,0.0296,1.0,marker shape matched to legend,19100,0.992,
+Fig 5,nitrogen,1.4,300,triangle,0.052,0.83,marker shape matched to legend,20600,0.9722,
+Fig 5,nitrogen,1.4,300,circle,0.0296,1.0,marker shape matched to legend,23000,0.9893,
+Fig 5,nitrogen,1.4,300,circle,0.0296,1.0,marker shape matched to legend,26800,0.979,
+Fig 5,nitrogen,1.4,300,circle,0.0296,1.0,marker shape matched to legend,29400,0.9867,0.0131
+Fig 5,nitrogen,1.4,300,circle,0.0296,1.0,marker shape matched to legend,32500,0.9882,
+Fig 4,helium,1.67,300,circle,0.0296,1.0,marker shape matched to legend,2220,0.9509,
+Fig 4,helium,1.67,300,square,0.0203,2.18,marker shape matched to legend,2490,0.9444,
+Fig 4,helium,1.67,300,triangle,0.052,0.83,marker shape matched to legend,2220,0.9291,
+Fig 4,helium,1.67,300,circle,0.0296,1.0,marker shape matched to legend,2720,0.9468,
+Fig 4,helium,1.67,300,triangle,0.052,0.83,marker shape matched to legend,2780,0.9338,
+Fig 4,helium,1.67,300,square,0.0203,2.18,ambiguous (marker shape unclear in overlap),3590,0.9542,
+Fig 4,helium,1.67,300,circle,0.0296,1.0,ambiguous (marker shape unclear in overlap),4270,0.9547,
+Fig 4,helium,1.67,300,circle,0.0296,1.0,marker shape matched to legend,4880,0.9584,0.0139
+Fig 4,helium,1.67,300,square,0.0203,2.18,marker shape matched to legend,5110,0.9531,
+Fig 4,helium,1.67,300,circle,0.0296,1.0,marker shape matched to legend,5470,0.9485,
+Fig 4,helium,1.67,300,diamond,0.0798,1.04,ambiguous (marker shape unclear in overlap),5680,0.9574,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,158.0,0.8144,0.0292
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,214.0,0.8451,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,280.0,0.8553,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,434.0,0.8609,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,575.0,0.8886,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,623.0,0.8852,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,1060,0.9107,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,1440,0.9171,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,2900,0.935,
+Fig 7,argon,1.67,485,circle,0.0519,0.709,single nozzle in Fig 7/8,5390,0.9483,0.0243
+Fig 7,helium,1.67,485,square,0.0519,0.709,single nozzle in Fig 7/8,197.0,0.8647,
+Fig 7,helium,1.67,485,square,0.0519,0.709,single nozzle in Fig 7/8,373.0,0.8762,
+Fig 7,helium,1.67,485,square,0.0519,0.709,single nozzle in Fig 7/8,721.0,0.8839,
+Fig 7,helium,1.67,485,square,0.0519,0.709,single nozzle in Fig 7/8,1080,0.9014,
+Fig 7,helium,1.67,485,square,0.0519,0.709,single nozzle in Fig 7/8,2110,0.9197,
+Fig 8,nitrogen,1.4,485,circle,0.0519,0.709,single nozzle in Fig 7/8,166.0,0.8494,0.0292
+Fig 8,nitrogen,1.4,485,circle,0.0519,0.709,single nozzle in Fig 7/8,218.0,0.8361,
+Fig 8,nitrogen,1.4,485,circle,0.0519,0.709,single nozzle in Fig 7/8,305.0,0.8681,
+Fig 8,nitrogen,1.4,485,circle,0.0519,0.709,single nozzle in Fig 7/8,608.0,0.8988,
+Fig 8,nitrogen,1.4,485,circle,0.0519,0.709,single nozzle in Fig 7/8,1010,0.9133,
+Fig 8,nitrogen,1.4,485,circle,0.0519,0.709,single nozzle in Fig 7/8,1340,0.9235,
+Fig 8,nitrogen,1.4,485,circle,0.0519,0.709,single nozzle in Fig 7/8,2730,0.9487,
+Fig 8,nitrogen,1.4,485,circle,0.0519,0.709,single nozzle in Fig 7/8,5140,0.9551,0.0234

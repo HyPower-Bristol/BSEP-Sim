@@ -1,0 +1,789 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""`bsep` command line. Every command takes an engine config (YAML/JSON, schema: `bsep schema`) and calls the same
+functions as the UI and the Python API.
+
+  check      validate a config and say what it will compute
+  run        steady analysis -> run folder
+  report     full design report (HTML + Markdown + data; --pdf adds a PDF) -> report folder
+  datasheet  one-page datasheet (HTML + PDF): headline numbers with status, limit and source, drawings, wall-T chart
+  sensitivity  one-at-a-time what-if sensitivity of the current design: dOutput/dInput table and tornado data (no uncertainty stated)
+  preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
+  transient  start-up / firing / shutdown of cooling circuit 0 (--stress adds the start-up structures screen)
+  shutdown   shutdown cases: fuel lag x jacket outlet back-pressure
+  mass       dry mass, metal and jacket volumes, trapped coolant, fill and purge time (docs/models/mass-volumes.md)
+  tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
+  band       held-out residual band on the cooling result
+  injector   swirl injector sizing at the design point
+  throttle   fixed hardware at other chamber pressures
+  export     contour and channel CSV and DXF
+  sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
+  optimise   design optimiser from a study YAML (bsep_sim.optimise)
+  trade      trade table (grid) from a study YAML
+  fire       fixed hardware: predict a fire from flows, pressures or Pc and O/F (docs/models/test-day.md)
+  envelope   fixed hardware: allowed region over Pc (or flow) and O/F
+  compare-fire  a measured fire against the prediction; inferred values
+  extension  nozzle extension, cut-back or swap on fixed hardware (docs/models/nozzle-extension.md); fire and envelope take --extend/--cut/--swap
+  plan       test plan CSV + printable HTML
+  handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
+  verify     verification registry
+  schema     config JSON schema
+  ui         browser UI
+  serve      live calculation server for the new front end (bsep_sim.server; docs/models/live-server.md)
+  app        desktop window: live server plus BSEP-Sim/CAE in a native window
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+import warnings
+from pathlib import Path
+
+EXIT_CONFIG, EXIT_MODEL = 2, 1
+
+
+def _verify(rest):
+    try:
+        from bsep_sim.validation import registry
+    except ModuleNotFoundError as e:
+        if not (e.name or "").startswith("bsep_sim.validation"):
+            raise
+        print(f"bsep verify: the verification registry is not available ({e})", file=sys.stderr)
+        return 2
+    return int(registry.main(rest))
+
+
+def _print_kv(d, w=28):
+    for k, v in d.items():
+        print(f"{k:{w}s} {v:.6g}" if isinstance(v, float) else f"{k:{w}s} {v}")
+
+
+def _table(rows, keys=None, fmt=".4g"):
+    rows = list(rows)
+    if not rows:
+        return
+    keys = keys or [k for k in rows[0] if not isinstance(rows[0][k], (list, dict))]
+    cells = [[(format(r.get(k), fmt) if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in keys] for r in rows]
+    w = [max(len(k), *(len(c[i]) for c in cells)) for i, k in enumerate(keys)]
+    print("  ".join(k.ljust(w[i]) for i, k in enumerate(keys)))
+    for c in cells:
+        print("  ".join(x.ljust(w[i]) for i, x in enumerate(c)))
+
+
+def _write_csv(path, rows):
+    rows = list(rows)
+    keys = list(dict.fromkeys(k for r in rows for k in r if not isinstance(r[k], (list, dict))))
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, keys, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _flags(flags):
+    if flags:
+        print("\nflags:\n  " + "\n  ".join(flags))
+
+
+def _analyze(cfg, **kw):
+    from bsep_sim.engine.analysis import analyze
+    return analyze(cfg, **kw)
+
+
+def _study(a):
+    import time
+    from bsep_sim.optimise import StudySpec, run_study
+    from bsep_sim.optimise.study import STUDIES
+    try:
+        spec = StudySpec.from_yaml(a.study)
+        if a.seed is not None:
+            spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(seed=a.seed))))
+        if a.cmd == "trade":
+            spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(name="grid", refine=None, levels=a.levels or spec.method.levels))))
+        out = a.out or STUDIES / (spec.name + ("_trade" if a.cmd == "trade" else ""))
+        last = [0.0]
+
+        def progress(p):
+            if time.time() - last[0] > 2.0:
+                last[0] = time.time()
+                best = "-" if p["best"] is None else f"{p['best']:.5g}"
+                print(f"  [{p['phase']}] {p['done']} designs, {p['n_feasible']} feasible, {p['n_failed']} failed, best {best}, {p['elapsed_s']:.0f} s", file=sys.stderr, flush=True)
+        r = run_study(spec, out, fresh=a.fresh, workers=a.workers, progress=progress)
+    except ValueError as e:
+        if a.debug:
+            raise
+        print(f"bsep {a.cmd}: {e}", file=sys.stderr)
+        return EXIT_CONFIG
+    print(r.summary())
+    d = r.designs
+    if a.cmd == "trade":
+        d = d[d["tag"].str.startswith("grid")]
+    cols = [v for v in r.variable_names] + [c for c in d.columns if c.startswith(("obj:", "con:"))] + ["status"]
+    if a.cmd == "trade":
+        import pandas as pd
+        with pd.option_context("display.width", 200, "display.max_columns", 30, "display.float_format", "{:.5g}".format):
+            print(d[cols].to_string(index=False))
+            for _, x in d[d["status"] == "failed"].iterrows():
+                print(f"failed at {', '.join(f'{v} = {x[v]:.5g}' for v in r.variable_names)}: {x['reason']}")
+            if len(r.variable_names) == 2:
+                for c in [c for c in d.columns if c.startswith(("obj:", "con:"))]:
+                    print(f"\n{c} (rows {r.variable_names[0]}, columns {r.variable_names[1]})")
+                    print(d.pivot_table(index=r.variable_names[0], columns=r.variable_names[1], values=c))
+    else:
+        if len(r.pareto):
+            print("\nPareto set:")
+            _table(r.pareto.sort_values(r.pareto.columns[[c.startswith("obj:") for c in r.pareto.columns].index(True)]).to_dict("records"), cols[:-1])
+        if len(r.sensitivity):
+            print("\nsensitivity (change of the objective for a step of the variable, and rank correlation over all designs):")
+            _table(r.sensitivity.to_dict("records"), ["variable", "objective", "d_low", "d_high", "spearman"])
+        if r.verified:
+            print(f"\nverification (not the table: {r.verified['set']}, ipa_table {r.verified['ipa_table']}): {r.verified['status']} {r.verified['reason']}")
+            print("  objectives " + ", ".join(f"{k} {v:.5g} (search {r.verified['table_objectives'][k]:.5g})" for k, v in r.verified["objectives"].items()))
+    f = r.save(out)
+    print(f"\nwritten to {f}")
+    return 0 if r.info["status"] == "done" else EXIT_MODEL
+
+
+def _vals(tokens):
+    """['1:2:5', '3'] -> [1, 1.25, ..., 2, 3]; lo:hi:n is n evenly spaced values."""
+    if tokens is None:
+        return None
+    out = []
+    for t in tokens:
+        if ":" in t:
+            lo, hi, n = t.split(":")
+            out += [float(v) for v in __import__("numpy").linspace(float(lo), float(hi), int(n))]
+        else:
+            out.append(float(t))
+    return out
+
+
+def _sweep_kind(a, cfg):
+    from bsep_sim.optimise import sweeps as sw
+    fr = {"shifting": (False,), "frozen": (True,), "both": (False, True), None: None}[a.frozen]
+    v = lambda x: _vals(x)  # noqa: E731
+    if a.kind == "nested":
+        axes = {k: x for k, x in (("of", v(a.of)), ("pc", v(a.pc)), ("eps", v(a.eps)), ("alt", v(a.alt)), ("l_star", v(a.lstar)), ("thrust", v(a.thrust)),
+                                  ("r_t", v(a.rt)), ("frozen", list(fr) if fr else None)) if x}
+        r = sw.sweep(cfg, axes, [("isp_amb_eff", "max")], title="Nested sweep", geometry="l_star" in axes)
+    elif a.kind == "of":
+        r = sw.sweep_of(cfg, of=v(a.of), pc=v(a.pc), eps=v(a.eps), **({"frozen": fr} if fr else {}))
+    elif a.kind == "pc":
+        r = sw.sweep_pc(cfg, pc=v(a.pc), of=v(a.of), eps=v(a.eps))
+    elif a.kind == "eps":
+        r = sw.sweep_eps(cfg, eps=v(a.eps), pc=v(a.pc), of=v(a.of))
+    elif a.kind == "altitude":
+        r = sw.sweep_altitude(cfg, alt=v(a.alt), pc=v(a.pc), of=v(a.of))
+    elif a.kind == "lstar":
+        r = sw.sweep_lstar(cfg, l_star=v(a.lstar), pc=v(a.pc))
+    elif a.kind == "throat":
+        r = sw.sweep_throat(cfg, thrust=v(a.thrust), r_t=v(a.rt), pc=v(a.pc))
+    else:
+        r = sw.sweep_burn(cfg, v_fuel_l=v(a.tank_l), v_ox_l=v(a.ox_tank_l), usable=a.usable)
+    ax = [x["key"] for x in r.axes]
+    keys = list(dict.fromkeys([{"pc": "pc_bar", "r_t": "r_t_mm"}.get(k, k) for k in ax] + [c["key"] for c in r.columns]))[:9]
+    rows = [dict(x, **{"*": ",".join(x.get("optimum", []))}) for x in r.rows]
+    _table(rows, [k for k in keys if k in rows[0]] + ["*"])
+    print("\n" + "  ".join(f"{c['key']} = {c['label']} [{c['unit']}]" for c in r.columns[:9]))
+    for o in r.optimum:
+        print(f"optimum {o['column']} ({o['sense']}) {o['group'] or ''}: x = {o.get('x_refined', o['x']):.5g}, value {o.get('value_refined', o['value']):.5g}")
+    if r.current:
+        print("current design: " + ", ".join(f"{k} {r.current[k]:.5g}" for k in keys if k in r.current and isinstance(r.current[k], float)))
+    if r.hand:
+        print("hand check: " + "; ".join(f"{k} {x:.5g}" if isinstance(x, float) else f"{k} {x}" for k, x in r.hand.items()))
+    if r.kind == "of":
+        d = [x["cstar_hand_ratio"] for x in r.rows]
+        print(f"c* by hand / CEA: {min(d):.4f} to {max(d):.4f}")
+    for n in r.notes:
+        print("note: " + n)
+    out = Path(a.out or f"runs/{cfg.name}_sweep_{a.kind}.csv")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    _write_csv(out, [dict(x, optimum=",".join(x.get("optimum", []))) for x in r.rows])
+    if a.json:
+        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float))
+    print(f"\nwritten to {out}")
+    return 0
+
+
+def _sensitivity(a, cfg):
+    from bsep_sim.optimise.sensitivity import sensitivity
+    r = sensitivity(cfg, inputs=a.inputs, step=a.step, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers,
+                    progress=lambda i, n: print(f"  analysis {i}/{n}", file=sys.stderr, flush=True))
+    print(f"{r.label}\n\ndesign {r.config_name}; tier: {r.tier}; {1 + 2 * len(r.inputs)} analyses in {r.seconds:.0f} s" + ("; IPA property table" if r.ipa_table else "") + "\n")
+    _table([dict(input=i["name"], unit=i["unit"], base=i["x0"], step=i["step"], low=i["x_lo"], high=i["x_hi"]) for i in r.inputs], fmt=".5g")
+    for i in r.inputs:
+        for w in i["failed"]:
+            print(f"  {i['name']}: {w}")
+    for o, m in r.outputs.items():
+        print(f"\n{m['label']} [{m['unit']}]: base {r.base[o]:.6g}   (sorted by swing = output at the high step minus the low step)")
+        _table([dict(input=x["input"], step=x["step"], y_low=x["y_lo"], y_high=x["y_hi"], swing=x["swing"], dY_dX=x["dydx"], per=x["input_unit"], elasticity=x["elasticity"], basis=x["basis"])
+                for x in r.tornado(o)], fmt=".5g")
+    for k, why in r.skipped:
+        print(f"skipped {k}: {why}")
+    for n in r.notes:
+        print("note: " + n)
+    if a.handcheck:
+        from bsep_sim.validation import handcalc as hc
+        checks = hc.sensitivity_checks(r, cfg, _analyze(cfg))
+        print("\nhand checks (closed-form derivative against the table):")
+        _table(hc.to_rows(checks), ["quantity", "hand", "sim_value", "unit", "ratio", "status"], fmt=".4g")
+        for c in checks:
+            print(f"  [{c.status}] {c.quantity}: {c.note}")
+    out = Path(a.out or f"runs/{cfg.name}_sensitivity.csv")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    _write_csv(out, r.rows)
+    if a.json:
+        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float))
+    if a.svg:
+        from bsep_sim.report import figures as fg
+        Path(a.svg).mkdir(parents=True, exist_ok=True)
+        for o in r.outputs:
+            (Path(a.svg) / f"tornado_{o}.svg").write_text(fg.tornado(r, o))
+    print(f"\nwritten to {out}")
+    return 0
+
+
+def parser():
+    ap = argparse.ArgumentParser(prog="bsep", description="BSEP-Sim liquid rocket engine analysis. "
+                                 "Every command takes an engine config; `bsep check CONFIG` first.")
+    ap.add_argument("--debug", action="store_true", help="show full tracebacks")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="command")
+    c = sub.add_parser("check", help="validate a config and list what it will compute")
+    c.add_argument("config")
+    r = sub.add_parser("run", help="steady analysis; writes a run folder")
+    r.add_argument("config")
+    r.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>)")
+    r.add_argument("--no-regen", action="store_true")
+    p = sub.add_parser("report", help="full design report (HTML + Markdown + data files)")
+    p.add_argument("config")
+    p.add_argument("-o", "--out", default=None, help="report folder (default runs/<name>_report)")
+    p.add_argument("--format", default="html,md", help="comma list of html, md, pdf (default html,md)")
+    p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4; text and tables vector, figures 300 dpi)")
+    p.add_argument("--quick", action="store_true", help="skip the residual band and the transient")
+    p.add_argument("--no-band", action="store_true")
+    p.add_argument("--no-transient", action="store_true")
+    p.add_argument("--workers", type=int, default=None, help="worker processes for the band (default up to 6)")
+    t = sub.add_parser("transient", help="start-up/firing/shutdown of cooling circuit 0 (config transient block, "
+                                         "else schema defaults)")
+    t.add_argument("config")
+    t.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>_transient)")
+    t.add_argument("--stress", action="store_true", help="also the structures screen at each start-up snapshot")
+    t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
+                   "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
+    ms = sub.add_parser("mass", help="dry mass, metal and jacket volumes, trapped coolant, fill and purge time from the geometry")
+    ms.add_argument("config")
+    ms.add_argument("-o", "--out", default=None, help="CSV of the parts (default none)")
+    ms.add_argument("--closeout", type=float, default=None, metavar="MM", help="closeout thickness (default structures / transient block)")
+    ms.add_argument("--material", action="append", default=[], metavar="PART=CONDITION", help="liner, rib, closeout or injector_plate")
+    ms.add_argument("--extra", action="append", default=[], metavar="NAME:CM3[:MATERIAL]", help="a further part of this volume (e.g. rings, injector body)")
+    ms.add_argument("--extra-kg", action="append", default=[], metavar="NAME:KG", help="a further part of this mass")
+    ms.add_argument("--purge-mdot", type=float, default=None, metavar="KG_S", help="N2 purge mass flow")
+    ms.add_argument("--purge-p", type=float, default=None, metavar="BAR", help="jacket absolute pressure during the purge")
+    ms.add_argument("--purge-T", type=float, default=293.15, metavar="K")
+    ms.add_argument("--purge-volumes", type=float, default=1.0, help="jacket volumes of N2 swept (time reported as t_sweep)")
+    tk = sub.add_parser("tc", help="thermocouple at a station: reading against T_wg and q, inversion, junction lag")
+    tk.add_argument("config")
+    tk.add_argument("--x", type=float, required=True, metavar="MM", help="axial position from the throat, mm (nearest march station)")
+    tk.add_argument("--depth", type=float, nargs="+", required=True, metavar="MM", help="depth(s) from the hot wall, mm")
+    tk.add_argument("--angle", type=float, default=None, metavar="DEG", help="circumferential angle from a channel centreline "
+                    "(0 = under a channel, half the channel pitch = rib centre; default rib centre)")
+    tk.add_argument("--model", choices=("auto", "2d", "1d"), default="auto")
+    tk.add_argument("--gas-scale", type=float, default=1.0, help="multiplier on the gas-side heat transfer (scenario)")
+    tk.add_argument("--reading", type=float, default=None, metavar="K", help="infer T_wg and q from this reading at the first --depth")
+    tk.add_argument("--pair", type=float, nargs=4, default=None, metavar=("D1_MM", "T1_K", "D2_MM", "T2_K"),
+                    help="infer T_wg and q from two liner readings")
+    tk.add_argument("--tau", type=float, default=None, metavar="S", help="junction time constant: run the transient and report the lagged reading")
+    tk.add_argument("--closeout-node", action="store_true", help="--tau: use the closeout node instead of a liner depth")
+    s = sub.add_parser("shutdown", help="shutdown cases: fuel lag x jacket outlet back-pressure hold")
+    s.add_argument("config")
+    s.add_argument("--lag", type=float, nargs="+", default=[0.0], help="fuel lag(s), s")
+    s.add_argument("--hold", type=float, nargs="+", default=[1.01325], help="jacket outlet hold(s), bar abs")
+    s.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_shutdown.csv)")
+    b = sub.add_parser("band", help="held-out residual band on the cooling result")
+    b.add_argument("config")
+    b.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_band.csv)")
+    b.add_argument("--workers", type=int, default=None)
+    i = sub.add_parser("injector", help="swirl injector sizing at the design point (config injector block)")
+    i.add_argument("config")
+    i.add_argument("--elements", type=int, nargs="+", default=None,
+                   help="element count(s) (overrides injector.n_elements)")
+    i.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_injector.json)")
+    d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
+    d.add_argument("config")
+    d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
+    se = sub.add_parser("sensitivity", help="one-at-a-time what-if sensitivity of the design: dOutput/dInput and tornado data (no uncertainty stated)")
+    se.add_argument("config")
+    se.add_argument("--step", default="5%", help="default step, relative ('5%%'); each input may carry its own: pc=2%%, n_channels=1, coolant_T_in=10 (input's unit)")
+    from bsep_sim.optimise.sensitivity import INPUTS as _SENS_INPUTS
+    se.add_argument("--inputs", nargs="+", default=None, help="inputs, or name=step (default all that the config has): " + ", ".join(_SENS_INPUTS))
+    se.add_argument("--outputs", nargs="+", default=None, help="metric names (default: ideal and delivered Isp, delivered thrust, peak hot wall, coolant out T, jacket dp, fuel pressure margin, min yield SF)")
+    se.add_argument("--workers", type=int, default=4, help="worker processes (1 = in this process)")
+    se.add_argument("--ipa-table", action="store_true", help="IPA property table (about 20x faster; wall differs by about 0.1 K)")
+    se.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_sensitivity.csv)")
+    se.add_argument("--json", default=None, help="also write the full result as JSON")
+    se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
+    se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
+    from bsep_sim.engine.presets import add_cli as _add_presets
+    _add_presets(sub)
+    h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
+    h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
+    h.add_argument("-o", "--out", default=None, help="CSV path")
+    h.add_argument("--transient", action="store_true", help="also run the config transient block and check it")
+    h.add_argument("--cfd", action="store_true", help="also check the OpenFOAM/FE data files (tools/handcalc_cfd.py)")
+    th = sub.add_parser("throttle", help="fixed hardware at other chamber pressures (thrust, Isp, wall and coolant "
+                                         "temperatures, separation flag)")
+    th.add_argument("config")
+    th.add_argument("--pc", type=float, nargs="+", required=True, help="chamber pressure(s), bar")
+    th.add_argument("--workers", type=int, default=None)
+    th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
+    ex = sub.add_parser("export", help="contour (CSV, DXF) and cooling-channel (CSV, DXF layers) export")
+    ex.add_argument("config")
+    ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
+    ex.add_argument("--no-mirror", action="store_true", help="DXF: upper half only")
+    sw = sub.add_parser("sweep", help="ideal CEA sweeps: O/F, Pc, area ratio grids (default) or a named kind with optimum and current point")
+    sw.add_argument("config")
+    sw.add_argument("--kind", default="grid", choices=["grid", "of", "pc", "eps", "altitude", "lstar", "throat", "burn", "nested"],
+                    help="grid = O/F x Pc x eps table; others = standard sweeps (docs/models/optimise.md); nested = up to 4 of the value flags")
+    for f, h in (("of", "mixture ratio(s)"), ("pc", "bar"), ("eps", "area ratio(s)"), ("alt", "altitude(s), m"), ("lstar", "L*, m"),
+                 ("thrust", "thrust target(s), N"), ("rt", "throat radius, mm"), ("tank-l", "fuel tank volume(s), L (burn)"), ("ox-tank-l", "oxidiser tank volume(s), L (burn)")):
+        sw.add_argument(f"--{f}", nargs="+", default=None, help=h + "; values or lo:hi:n")
+    sw.add_argument("--frozen", choices=["shifting", "frozen", "both"], default=None, help="expansion for of/nested sweeps (of: both)")
+    sw.add_argument("--usable", type=float, default=1.0, help="burn: usable fraction of tank volume")
+    sw.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_sweep.csv)")
+    sw.add_argument("--json", default=None, help="also write the full result (columns, units, optimum, current point) as JSON")
+    for n, h in (("optimise", "design optimiser from a study YAML (DE, NSGA-II Pareto, grid, LHS, refine)"), ("trade", "trade table: the study's variables on a grid")):
+        o = sub.add_parser(n, help=h)
+        o.add_argument("study", help="study YAML (configs/studies/)")
+        o.add_argument("-o", "--out", default=None, help="study folder (default runs/studies/<name>)")
+        o.add_argument("--workers", type=int, default=4, help="worker processes (at most 4)")
+        o.add_argument("--fresh", action="store_true", help="ignore designs already saved in the study folder")
+        o.add_argument("--seed", type=int, default=None)
+        if n == "trade":
+            o.add_argument("--levels", type=int, default=None, help="grid levels per variable (default: the spec's method.levels)")
+    from bsep_sim.engine.offdesign import add_cli as _add_testday
+    _add_testday(sub)
+    sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
+    sub.add_parser("schema", help="print the config JSON schema")
+    mg = sub.add_parser("migrate", help="upgrade an older design or as-built engine file to the current schema: shows the diff, "
+                        "writes only with --write (keeps FILE.bak)")
+    mg.add_argument("file")
+    mg.add_argument("--write", action="store_true", help="write the migrated file (original kept as FILE.bak)")
+    u = sub.add_parser("ui", help="start the browser UI")
+    u.add_argument("--port", type=int, default=8080)
+    sv = sub.add_parser("serve", help="live calculation server on 127.0.0.1 (WebSocket + REST); test page at /dev")
+    sv.add_argument("--port", type=int, default=8765)
+    sv.add_argument("--workers", type=int, default=2, help="worker processes for the cooling march and tier 3 (default 2)")
+    dk = sub.add_parser("app", help="desktop window: the live server plus BSEP-Sim/CAE in a native window")
+    dk.add_argument("--page", default="/cae/", help="page to open (default /cae/; / is the older app)")
+    dk.add_argument("--workers", type=int, default=2)
+    return ap
+
+
+def _check(a, cfg):
+    o = cfg.operating
+    print(f"{a.config}: valid ({cfg.name}: {o.oxidizer}/{o.fuel}, Pc {o.pc/1e5:g} bar, O/F {o.of:g})")
+    parts = [("performance, contour, nozzle", True),
+             (f"cooling: {len(cfg.cooling or [])} circuit(s)", cfg.cooling is not None),
+             ("feed budget", cfg.feed is not None), ("structures screen", cfg.structures is not None),
+             ("film cooling", cfg.film is not None),
+             ("transient (config block)" if cfg.transient else "transient (schema-default ramp in `bsep report`)",
+              cfg.cooling is not None),
+             ("injector sizing", cfg.injector is not None or cfg.orifice_injector is not None)]
+    for name, on in parts:
+        print(f"  [{'x' if on else ' '}] {name}")
+    if cfg.cooling is not None and cfg.cooling[0].p_in is None and cfg.feed is None:
+        print("  note: cooling p_in is null but there is no feed block; the analysis will stop (needs dP_inj/Pc)")
+    return 0
+
+
+def _mass(a, cfg):
+    from bsep_sim.engine import mass as ms
+    from bsep_sim.validation import handcalc as hc
+    res = _analyze(cfg)
+    mats = {}
+    for m in a.material:
+        part, _, name = m.partition("=")
+        if not name:
+            raise ValueError(f"--material {m!r}: use PART=CONDITION")
+        mats[part] = name
+    extras = []
+    for e in a.extra:
+        f = e.split(":")
+        if len(f) not in (2, 3):
+            raise ValueError(f"--extra {e!r}: use NAME:CM3[:MATERIAL]")
+        extras.append(dict(name=f[0], volume_m3=float(f[1]) * 1e-6, **({"material": f[2]} if len(f) == 3 else {})))
+    for e in a.extra_kg:
+        f = e.split(":")
+        if len(f) != 2:
+            raise ValueError(f"--extra-kg {e!r}: use NAME:KG")
+        extras.append(dict(name=f[0], mass_kg=float(f[1])))
+    purge = None
+    if a.purge_mdot is not None or a.purge_p is not None:
+        if a.purge_mdot is None or a.purge_p is None:
+            raise ValueError("a purge needs both --purge-mdot and --purge-p")
+        purge = dict(mdot=a.purge_mdot, p=a.purge_p * 1e5, T=a.purge_T, n_volumes=a.purge_volumes)
+    rep = ms.mass_report(res, materials=mats or None, closeout=a.closeout * 1e-3 if a.closeout else None, purge=purge, extras=extras)
+    _print_kv(rep["summary"])
+    print()
+    _table(rep["parts"], ["part", "material", "volume_cm3", "density", "mass_kg"])
+    print()
+    _table(rep["circuits"], ["circuit", "coolant", "n_channels", "jacket_volume_mL", "trapped_cold_g", "trapped_design_g", "fill_time_s",
+                             "transit_time_s", "path_length_mm"])
+    checks = ms.hand_checks(res)
+    if purge:
+        checks.append(ms.purge_hand_check(rep["summary"]["jacket_volume_mL"] * 1e-6, purge["mdot"], purge["p"], purge["T"], rep["purge"]))
+    print("\nhand calcs:")
+    _table(hc.to_rows(checks), ["quantity", "hand", "sim_value", "unit", "ratio", "status"])
+    _flags(rep["flags"])
+    if a.out:
+        _write_csv(a.out, rep["parts"])
+        print(f"\nwritten to {a.out}")
+    return 0
+
+
+def _tc(a, cfg):
+    from bsep_sim.heat import thermocouple as T
+    res = _analyze(cfg)
+    flags = []
+    rows = []
+    for d in a.depth:
+        r = T.forward(res, a.x, d, a.angle, a.gas_scale, a.model)
+        flags += [f for f in r.pop("flags") if f not in flags]
+        rows.append(r)
+    print(f"station x = {rows[0]['x_mm']:.3f} mm, {rows[0]['model']} model; liner {rows[0]['liner_mm']:.2f} mm, channel layer "
+          f"{rows[0]['channel_height_mm']:.2f} mm, closeout {rows[0]['closeout_mm']:.2f} mm; march T_wg {rows[0]['march_T_wg_K']:.1f} K, "
+          f"q {rows[0]['march_q_W_m2'] / 1e6:.3f} MW/m2, T_b {rows[0]['T_b_K']:.1f} K")
+    _table(rows, ["depth_mm", "component", "s_mm", "reading_K", "reading_1d_K", "T_wg_K", "q_W_m2"])
+    if a.reading is not None:
+        inv = T.infer_single(res, a.x, a.depth[0], a.reading, a.angle, a.model)
+        flags += [f for f in inv["flags"] if f not in flags]
+        print(f"\ninferred from {a.reading:.1f} K at {a.depth[0]:g} mm: T_wg {inv['T_wg_K']:.1f} K, q {inv['q_W_m2'] / 1e6:.3f} MW/m2, "
+              f"gas scale {inv['gas_scale']:.3f}")
+    if a.pair:
+        inv = T.infer_pair(res, a.x, *[a.pair[i] for i in (0, 1, 2, 3)])
+        flags += [f for f in inv["flags"] if f not in flags]
+        print(f"\ninferred from the pair: T_wg {inv['T_wg_K']:.1f} K, q {inv['q_W_m2'] / 1e6:.3f} MW/m2")
+    if a.tau is not None:
+        from bsep_sim.engine.analysis import transient
+        from bsep_sim.engine.config import Transient
+        tcfg = cfg.transient or Transient()
+        if tcfg.closeout_thickness is None and cfg.structures is not None and cfg.structures.closeout_thickness:
+            tcfg = tcfg.model_copy(update=dict(closeout_thickness=cfg.structures.closeout_thickness))
+        run = transient(res, tcfg, keep_nodes=True)
+        r = T.response(run, a.x, a.depth[0], a.tau, "closeout" if a.closeout_node else "liner")
+        print(f"\njunction lag tau = {a.tau:g} s, {r['where']} at x = {r['x_mm']:.2f} mm: local peak {r['T_local_peak_K']:.1f} K, junction peak "
+              f"{r['T_junction_peak_K']:.1f} K, largest difference {r['max_lag_error_K']:.1f} K, 90 % rise at {r['t90_local_s']:.2f} s "
+              f"(local) and {r['t90_junction_s']:.2f} s (junction)")
+        flags += [f for f in r["flags"] if f not in flags]
+    _flags(flags)
+    return 0
+
+
+def _handcalc(a):
+    import yaml
+    from bsep_sim.engine import io
+    from bsep_sim.validation import handcalc as hc
+    p = Path(a.config)
+    if not p.is_file():
+        print(f"bsep handcalc: {a.config}: no such file", file=sys.stderr)
+        return EXIT_CONFIG
+    data = yaml.safe_load(p.read_text()) if p.suffix in (".yaml", ".yml") else json.loads(p.read_text())
+    if isinstance(data, dict) and "body" in data:
+        from bsep_sim.flight.config import FlightConfig
+        try:
+            checks = hc.flight_checks(io.load(p, FlightConfig))
+        except io.ConfigError as e:
+            print(f"bsep handcalc: {e}", file=sys.stderr)
+            return EXIT_CONFIG
+    else:
+        try:
+            cfg = io.load(p)
+        except io.ConfigError as e:
+            print(f"bsep handcalc: {e}", file=sys.stderr)
+            return EXIT_CONFIG
+        res = _analyze(cfg)
+        checks = hc.engine_checks(res)
+        if a.transient:
+            from bsep_sim.engine.analysis import transient
+            from bsep_sim.engine.config import Transient
+            checks += hc.transient_checks(res, transient(res, cfg.transient or Transient(closeout_thickness=1e-3)))
+    if a.cfd:
+        checks += hc._load_cfd_module().cfd_checks()
+    rows = hc.to_rows(checks)
+    _table(rows, ["sim", "quantity", "hand", "sim_value", "unit", "ratio", "status"], fmt=".4g")
+    n = hc.summarise(checks)
+    print(f"\n{len(checks)} checks: {n['lines up']} line up, {n['explained difference']} explained difference, "
+          f"{n['does not line up']} do not line up")
+    for c in checks:
+        if c.status == "does not line up":
+            print(f"  does not line up: {c.quantity}: {c.note}")
+    if a.out:
+        _write_csv(a.out, rows)
+        print(f"written to {a.out}")
+    return 0
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["verify"]:
+        return _verify(argv[1:])
+    a = parser().parse_args(argv)
+    if not a.debug:
+        warnings.filterwarnings("ignore")
+    if a.cmd == "handcalc":
+        try:
+            return _handcalc(a)
+        except (ValueError, RuntimeError) as e:
+            if a.debug:
+                raise
+            print(f"bsep handcalc: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
+    if a.cmd == "schema":
+        from bsep_sim.engine.config import EngineConfig
+        print(json.dumps(EngineConfig.model_json_schema(), indent=2))
+        return 0
+    if a.cmd == "migrate":
+        from bsep_sim.engine.migrate import migrate_file
+        try:
+            diff, changes, written = migrate_file(a.file, a.write)
+        except ValueError as e:
+            print(f"bsep migrate: {e}", file=sys.stderr)
+            return EXIT_CONFIG
+        if not changes:
+            print(f"{a.file}: already at the current schema")
+            return 0
+        print("\n".join(f"- {c}" for c in changes))
+        print(diff, end="")
+        print(f"\nwritten ({a.file}.bak keeps the original)" if written else "\nnot written (add --write)")
+        return 0
+    if a.cmd in ("fire", "envelope", "compare-fire", "plan", "extension"):
+        from bsep_sim.engine.offdesign import cli_main
+        try:
+            return cli_main(a)
+        except (ValueError, RuntimeError) as e:
+            if a.debug:
+                raise
+            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
+    if a.cmd in ("optimise", "trade"):
+        return _study(a)
+    if a.cmd == "preset":
+        from bsep_sim.engine.presets import cli_main as _preset
+        from bsep_sim.engine import io as _io
+        try:
+            return _preset(a)
+        except (ValueError, RuntimeError, _io.ConfigError) as e:
+            if a.debug:
+                raise
+            print(f"bsep preset: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
+    if a.cmd == "serve":
+        from bsep_sim.server.app import serve
+        serve(port=a.port, workers=a.workers)
+        return 0
+    if a.cmd == "app":
+        from bsep_sim.desktop import run
+        return run(page=a.page, workers=a.workers)
+    if a.cmd == "ui":
+        from bsep_sim.ui.app import run
+        run(port=a.port)
+        return 0
+    from bsep_sim.engine import io
+    try:
+        cfg = io.load(a.config)
+    except io.ConfigError as e:
+        print(f"bsep {a.cmd}: {e}", file=sys.stderr)
+        return EXIT_CONFIG
+    try:
+        return _dispatch(a, cfg)
+    except (ValueError, RuntimeError) as e:
+        if a.debug:
+            raise
+        print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+        return EXIT_MODEL
+
+
+def _dispatch(a, cfg):
+    from bsep_sim.engine import io
+    if a.cmd == "check":
+        return _check(a, cfg)
+    if a.cmd == "run":
+        res = _analyze(cfg, run_regen=not a.no_regen)
+        out = io.write_run(res, a.out or f"runs/{cfg.name}")
+        _print_kv(res.summary, 20)
+        _flags(res.flags)
+        print(f"\nwritten to {out}")
+    elif a.cmd == "report":
+        from bsep_sim.report import build
+        from bsep_sim.report.document import write
+        fmts = tuple(x.strip() for x in a.format.split(",") if x.strip())
+        if a.pdf and "pdf" not in fmts:
+            fmts += ("pdf",)
+        bad = set(fmts) - {"html", "md", "pdf"}
+        if bad or not fmts:
+            raise ValueError(f"--format: unknown {sorted(bad)} (html, md, pdf)")
+        d = build(cfg, config_path=a.config, band=not (a.quick or a.no_band),
+                  transient=not (a.quick or a.no_transient), workers=a.workers,
+                  progress=lambda s: print(f"  {s}", flush=True))
+        paths = write(d, a.out or f"runs/{cfg.name}_report", formats=fmts)
+        print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
+              f"({d.timings['total_s']:.0f} s)")
+    elif a.cmd == "datasheet":
+        from bsep_sim.report import datasheet as _ds
+        ds = _ds.build(cfg, config_path=a.config, progress=lambda s: print(f"  {s}", flush=True))
+        paths = _ds.write(ds, a.out or f"runs/{cfg.name}_datasheet.pdf")
+        for r in ds.rows:
+            print(f"{r.quantity[:62]:62s} {r.value:>16s}  {r.status:13s} {r.limit.splitlines()[0] if r.limit else ''}")
+        print(f"\npdf:  {paths['pdf']}\nhtml: {paths['html']}")
+    elif a.cmd == "sensitivity":
+        return _sensitivity(a, cfg)
+    elif a.cmd == "transient":
+        from bsep_sim.engine.analysis import startup_stress, transient
+        from bsep_sim.engine.config import Transient
+        if cfg.transient is None:
+            print("bsep transient: no transient block; using the schema-default ramp profile", file=sys.stderr)
+        res = _analyze(cfg)
+        tcfg = cfg.transient or Transient()
+        if a.profile:
+            from bsep_sim.engine import profile as _pf
+            _pf.read_csv(a.profile)                                    # fail early with the reason
+            keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
+            tcfg = Transient(**keep, profile="table", table_file=str(Path(a.profile).resolve()))
+        run = transient(res, tcfg)
+        out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient")
+        _print_kv(run.summary)
+        _flags(run.flags)
+        if a.stress:
+            rows = startup_stress(res, run)
+            _write_csv(Path(out) / "startup_stress.csv", rows)
+            ok = [r for r in rows if r["status"] == "ok"]
+            print(f"\nstart-up stress: {len(rows)} snapshots, {len(ok)} inside the material tables")
+            if ok:
+                w = min(ok, key=lambda r: r["min_sf_yield"])
+                print(f"  min yield SF {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, x = {w['x_min_sf_mm']:.1f} mm; "
+                      f"max hot-face Melan {max(r['max_melan_hot'] for r in ok):.3f}")
+        print(f"\nwritten to {out}")
+    elif a.cmd == "mass":
+        return _mass(a, cfg)
+    elif a.cmd == "tc":
+        return _tc(a, cfg)
+    elif a.cmd == "shutdown":
+        from bsep_sim.engine.analysis import shutdown_study
+        res = _analyze(cfg)
+        rows = shutdown_study(res, lags=a.lag, holds=[h * 1e5 for h in a.hold])
+        _table(rows, [k for k in rows[0] if k != "flags"])
+        out = Path(a.out or f"runs/{cfg.name}_shutdown.csv")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        _write_csv(out, rows)
+        print(f"\nwritten to {out}")
+    elif a.cmd == "band":
+        from bsep_sim.engine.band import residual_band
+        res = _analyze(cfg)
+        b = residual_band(cfg, base=res, workers=a.workers)
+        print(f"held residuals: {b.source}")
+        if not b.applicable:
+            _flags(b.flags)
+            return EXIT_MODEL
+        _table(b.rows, ["residual", "pred_over_meas", "scale", "dT_coolant", "T_wg_max", "T_wc_max", "min_sf_yield",
+                        "structures"])
+        if b.needed:
+            print("\n" + b.needed["note"] + (f": {b.needed['pred_over_meas_from']:.2f}-"
+                                             f"{b.needed['pred_over_meas_to']:.2f}x" if "pred_over_meas_from" in
+                                             b.needed else ""))
+        if b.threshold:
+            t0 = b.threshold
+            print(f"threshold (steady T_wg max at the {t0['T_limit']:.0f} K tensile-data edge, gas scale "
+                  f"interpolated): " + (f"{t0['pred_over_meas']:.2f}x" if t0["pred_over_meas"] == t0["pred_over_meas"]
+                                       else t0["note"]) + "  (start-up overshoot: `bsep report`)")
+        _flags(b.flags)
+        out = Path(a.out or f"runs/{cfg.name}_band.csv")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        _write_csv(out, b.rows)
+        _write_csv(out.with_name(out.stem + "_grid.csv"), b.points)
+        print(f"\nwritten to {out}")
+    elif a.cmd == "injector":
+        from bsep_sim.injector import design
+        if cfg.injector is None and cfg.orifice_injector is None:
+            raise ValueError("no injector block in the config (injector: n_elements and t_post; or orifice_injector: "
+                             "hole counts and Cd; see `bsep schema`)")
+        res = _analyze(cfg)
+        if cfg.orifice_injector is not None:
+            d = design.size(res)
+            _table(d["elements"], ["circuit", "n_holes", "d_hole_mm", "A_total_mm2", "Cd", "G_kg_m2s", "dp_design_bar",
+                                   "p_inlet_bar", "mdot"])
+            if "n2o_models" in d:
+                print("N2O flux models at this state (the chosen one sets the area):")
+                _table([dict(model=m, G_kg_m2s=v["G"], ratio_to_chosen=v.get("mdot_ratio_to_chosen"))
+                        for m, v in d["n2o_models"].items()])
+                print("  " + ", ".join(f"{k} {v:.4g}" for k, v in d["n2o_state"].items()))
+            _flags(d["flags"])
+            out = Path(a.out or f"runs/{cfg.name}_injector.json")
+            out.parent.mkdir(parents=True, exist_ok=True)
+            from bsep_sim.report.document import _json_default
+            out.write_text(json.dumps(d, indent=1, default=_json_default))
+            print(f"\nwritten to {out}")
+            return 0
+        counts = a.elements or [cfg.injector.n_elements]
+        out_all = design.element_count_scan(res, counts)
+        for n, d in out_all.items():
+            print(f"\n{n} elements  (fuel {d['fluids']['T_fuel']:.1f} K, {d['fluids']['T_fuel_source']})")
+            _table(d["elements"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_inviscid", "Cd_friction",
+                                   "dp_design_bar", "dp_friction_bar", "full_cone_deg"])
+            if d["resized"]:
+                print("re-sized to the friction model:")
+                _table(d["resized"], ["circuit", "scale", "R_n_mm", "r_in_mm", "Cd_friction", "dp_friction_bar",
+                                      "outer_air_core_minus_post_mm"])
+            if d["residuals"]:
+                print("held Cd residuals:")
+                _table(d["residuals"])
+            print(f"chug unconditionally stable: {d['chug']['unconditionally_stable']}")
+        _flags(next(iter(out_all.values()))["flags"])
+        out = Path(a.out or f"runs/{cfg.name}_injector.json")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        from bsep_sim.report.document import _json_default
+        out.write_text(json.dumps({str(k): v for k, v in out_all.items()}, indent=2, default=_json_default))
+        print(f"\nwritten to {out}")
+    elif a.cmd == "throttle":
+        from bsep_sim.engine.analysis import throttle_map
+        rows = throttle_map(cfg, [p * 1e5 for p in a.pc], workers=a.workers)
+        _table([{k: v for k, v in r.items() if k not in ("flags", "thrust_basis")} for r in rows],
+               ["pc_bar", "thrust_sl_N", "mdot", "isp_sl_div", "isp_sl_delivered", "pe_over_psep", "T_wg_max_K",
+                "T_wc_max_K", "coolant_T_out_K", "fuel_p_margin_Pa", "error"])
+        for r in rows:
+            if r.get("flags"):
+                print(f"  Pc {r['pc_bar']:g} bar: {r['flags']}")
+        if rows and rows[0].get("thrust_basis"):
+            print(f"thrust basis: {rows[0]['thrust_basis']}")
+        out = Path(a.out or f"runs/{cfg.name}_throttle.csv")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        _write_csv(out, rows)
+        print(f"\nwritten to {out}")
+    elif a.cmd == "export":
+        from bsep_sim.engine.analysis import _where, build_channels
+        from bsep_sim.geometry import export
+        res = _analyze(cfg, run_regen=False)
+        out = Path(a.out or f"runs/{cfg.name}_export")
+        out.mkdir(parents=True, exist_ok=True)
+        export.write_csv(out / "contour.csv", export.contour_rows(res.contour))
+        chs = [build_channels(k, res.contour) for k in (cfg.cooling or [])]
+        export.write_dxf(out / "contour.dxf", res.contour, chs[0] if chs else None, mirror=not a.no_mirror)
+        for i, (k, ch) in enumerate(zip(cfg.cooling or [], chs)):
+            export.write_csv(out / f"channels_c{i}.csv", export.channel_rows(
+                res.contour, ch, *sorted((_where(k.x_from, res.contour), _where(k.x_to, res.contour)))))
+        print(f"written to {out}: contour.csv, contour.dxf" + "".join(f", channels_c{i}.csv" for i in range(len(chs))))
+    elif a.cmd == "sweep":
+        if a.kind != "grid":
+            return _sweep_kind(a, cfg)
+        from bsep_sim.engine.analysis import performance_sweep
+        rows = performance_sweep(cfg, of=_vals(a.of), pc=[p * 1e5 for p in _vals(a.pc)] if a.pc else None, eps=_vals(a.eps))
+        _table(rows, ["pc_bar", "of", "eps", "tc_K", "cstar_ideal", "isp_vac_ideal", "isp_amb_ideal"])
+        out = Path(a.out or f"runs/{cfg.name}_sweep.csv")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        _write_csv(out, rows)
+        print(f"\nwritten to {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

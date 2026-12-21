@@ -1,0 +1,13 @@
+P3 (OPTIONAL, only if P2's coarse case is finished and checked, or in parallel if cores are free): viscous nozzle thrust for the two throat curves, 280 contour, 2026-12-19.
+Question: sea-level thrust and Isp for R2 = 1.0 r_t and R2 = 0.382 r_t on the TC-A case B contour (contraction 7, eps 7.5, 23 / 5.5 deg parabola, l_frac 1.05). A 2-D Euler solver gave -0.05 s for R2 1.0.
+Files: contour_r2_1p0.csv (exit x +57.10 mm), contour_r2_0p382.csv (exit x +56.40 mm); both: injector face at x = -190.30 mm, throat at 0, r_t 8.21402 mm, identical upstream of the throat arc R2; gas_properties.csv as B1.
+Build the mesh by the B1 / CR7 recipe (cr7mesh.py; same axial knots measured from the throat, add a knot at the start of the parabola if your mesher needs one; same radial grading), same settings as CR7 N2 (SST, 2 %, 2.6 mm, B1 inlet).
+Wall: isothermal 1000 K everywhere (a single value, so the two contours differ only in shape). Outlet: supersonic, as B1. Sea-level ambient p_a = 101325 Pa is used only in the thrust integral.
+CASES (same mesh recipe on each contour):  T1 SST, R2 1.0;  T2 SST, R2 0.382;  then, if time: T3 and T4 = inviscid (slip walls, laminar, no turbulence model, adiabatic) on the same two meshes.
+ The inviscid pair gives the viscous increment of each contour on the same mesh; if T3/T4 are not run, say so.
+CHECKS (fixed before any result; failed check withdraws the case): flip, exit energy balance, y+, halves, drift exactly as the CR7 spec (SPEC_cr7.txt, checks 1 to 5). Added: 
+ mass flow in and out within 0.05 %; axial momentum balance (exit-plane flux of rho u_x^2 + p minus the inlet-plane flux, plus the x-components of the wall pressure and shear force, with sign) closes within 0.2 % of the thrust.
+ If the momentum balance fails, report it and do not give thrust.
+REPORT per case: mdot (kg/s), thrust F_sl = integral over the exit plane of (rho u_x^2 + p - p_a) dA, thrust in vacuum (p_a = 0), Isp_sl = F_sl / (mdot g0) with g0 = 9.80665, the exit-plane mass-average p, Mach, u_x, wall force
+ breakdown (pressure, shear) in x. Give the numbers to 4 significant figures; the difference between T1 and T2 is what matters, so also report both on one line.
+ Do not compare with the Euler result, Bartz or earlier runs. Do not tune. State the cell counts.

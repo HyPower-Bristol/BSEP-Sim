@@ -1,0 +1,5 @@
+case,mdot_in_phi_kg_s,mdot_out_phi_kg_s,mdot_in_out_phi_diff_pct,check_mdot_0p05pct_phi,energy_total_enthalpy_out_over_in_minus_1_pct,check2_energy,check3_yplus,check4_half_to_half_p_wall_pct_barrel,check4_half_to_half_p_wall_pct_convergent,check4_half_to_half_p_wall_pct_throat,check4_half_to_half_p_wall_pct_divergent,check4_face_max_pct_beyond_4mm,check4,check5_drift_mdot_out_pct,check5_drift_p_inlet_pct,check5
+T1,0.8051822,0.8051837,0.0001939295,PASS,,,,,,,,,,,,
+T2,0.8052086,0.8052103,0.0002111019,PASS,,,,,,,,,,,,
+T3,0.7914021,0.7914023,2.410729e-05,PASS,0.01323276,PASS,not applicable (slip wall, nu = 0),0,5.66939e-07,-3.044077e-05,-4.053335e-06,0.0069737434,PASS,-0.0001182598,4.651461e-07,PASS
+T4,0.7914075,0.7914079,4.44931e-05,PASS,0.01244547,PASS,not applicable (slip wall, nu = 0),0,-1.496839e-06,-3.703542e-05,-3.322933e-05,0.0056624413,PASS,-0.0001493261,1.745553e-07,PASS

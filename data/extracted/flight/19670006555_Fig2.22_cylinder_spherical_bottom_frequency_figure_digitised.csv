@@ -1,0 +1,18 @@
+# source: NASA SP-106 (NTRS 19670006555), Fig. 2.22 "Experimentally determined natural frequency of a fluid in a circular cylindrical tank with a spherical bottom (ref. 2.43)", PDF p.54 (printed p.47)
+# quantity: lambda1 = w1*sqrt(a/g) (page axis label 'w1 sqrt(a/g) = lambda1'; NOT sqrt(lambda1); relabelled 2026-12-11 independent verification, old column name sqrt_lambda1) vs h/a; a = tank radius (inset), h = liquid depth measured from the free surface to the tank bottom (inset shows the hemispherical-bottom outline); fluid and test conditions not stated on the figure
+# method: figure-digitised: centres of the plotted experimental markers read from a 300 dpi render; resolution +-0.01 in h/a, +-0.01 in sqrt(lambda1); the faired line through the points was not separately read
+# note: Table 2.3 (p.52) cites this figure (Mikishev, ref. 2.43) as 1.02 at h/R=0.05 and 1.22 at h/R=1.00, consistent with the points below
+# checked against image: yes
+h_over_a,lambda1,method
+0.106,1.032,figure-digitised
+0.233,1.056,figure-digitised
+0.344,1.082,figure-digitised
+0.472,1.109,figure-digitised
+0.590,1.136,figure-digitised
+0.732,1.170,figure-digitised
+0.848,1.189,figure-digitised
+0.998,1.223,figure-digitised
+1.106,1.250,figure-digitised
+1.359,1.301,figure-digitised
+1.536,1.322,figure-digitised
+1.793,1.343,figure-digitised

@@ -1,0 +1,8 @@
+cr7_T3  iterations 8001..8004  fields p T U
+  cells p        over 2%:      0 of 33540 (0.0000 %), 99.9% 3.87e-06, max 5.77e-06
+  cells T        over 2%:      0 of 33540 (0.0000 %), 99.9% 1.63e-05, max 2.08e-05
+  cells U        over 2%:      0 of 33540 (0.0000 %), 99.9% 6.29e-06, max 9.75e-06
+  faces p_wallcell       over 2%:    0 of 390, max 4.32e-06 at x 3.38 mm
+  faces T_wallcell       over 2%:    0 of 390, max 1.67e-05 at x 37.88 mm
+  faces U_wallcell       over 2%:    0 of 390, max 8.48e-06 at x 3.38 mm
+  CHECK 1: cells over 2 % (any field) 0.0000 % (limit 0.1), wall faces over 2 % (any quantity) 0.000 % (limit 1), local-zone faces over 2 %: 0 of 45 (worst 1.66e-06 at x -34.32 mm) -> PASS

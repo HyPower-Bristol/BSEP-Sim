@@ -1,0 +1,18 @@
+# source: NASA CR-168261 (NTRS 19840011404), Appendix B (PDF pp62-86, printed 54-78). NARloy-Z, dp = 3000 psi (20.68 MPa), 4 min creep period/cycle. Typed from text layer and arithmetic cross-checked; Table B-1, input listing page and equations viewed against images.
+# E=16.35e6 psi, nu=0.34, alpha=9.5e-6 /F, Sy=24500 psi, Su=55000 psi, strain-hardening exponent q=0.228 (=0.2((Su-Sy)/Sy)^0.6).
+# Example I: cylinder test-chamber ligament geometry (l=0.0664 in, 2H=0.035 in, w=0.05 in, mid-surface length 0.0914 in), ligament at 1325 F, B=5.5225e-7, r=6.65, F=0.8.
+# Example II: SSME-like ligament (l=0.04 in, 2H=0.028 in, w=0.045 in, mid-surface length 0.0625 in), 120 pct power level, dT across ligament 650 F, hot surface ~1325 F, coolant side ~675 F; case IIa average ligament T 1000 F (B=6.2e-16, r=12.5, F=0.77); case IIb hot-surface constants 1325 F (B=5.5225e-7, r=6.65, F=0.8).
+quantity,Example_I,Example_IIa,Example_IIb,unit
+inelastic_strain_range_dEp1_prime,0.006719,0.0127515,(same program; strain 1.425 pct input),-
+dEp1_dprime_bending,0.000508,0.0048681,-,-
+total_inelastic_strain_eps1,0.014454,0.0352391,-,-
+deflection_per_cycle_delta_total,0.0003398,0.000375,0.000375,in
+thinning_per_cycle_tN_over_N,0.000146,0.0001985,0.0001985,in/cycle
+tcr_plastic_instability,0.02786,0.0222915,0.0222915,in
+cycles_to_plastic_instability,49,29,29,cycles
+initial_clamped_beam_stress_sigma_in,5115,3737,3737,psi
+steady_state_stress_sigma_ss,4092,2878,2990,psi
+redistribution_time_tss,60 s (0.0167 h),4.46e8 s,354 s (0.0984 h),-
+creep_rupture_damage_active,yes,no (0.1 tss > 4 min),yes,-
+dominant_failure_mode,creep rupture,fatigue,creep rupture (fatigue small),-
+predicted_cycles_to_failure,9,206,20,cycles

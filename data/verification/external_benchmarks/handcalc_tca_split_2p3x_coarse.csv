@@ -1,0 +1,15 @@
+quantity,formula,hand,cfd,unit,cfd_over_hand,band,inside,note
+T_out - T_in,"Q_hot / (mdot cp(T_mean)), table cp",22.432101078356162,22.331999999999994,K,0.9955375968569992,0.98-1.02,True,
+Coolant enthalpy rise,"mdot (h(T_out)-h(T_in)), table",2207.916026031107,2217.67,W,1.0044177286880003,0.98-1.02,True,
+"Hot-face heat, window -22.5..+20.5 mm","integral h_g (T0 - T_wg,CFD) 2 pi r/N sqrt(1+r'^2) dx, h_g and T0 as imposed, T_wg from 1 mm bins",2216.8128068508872,2217.67,W,1.0003866781834099,0.95-1.05,True,end bins (+-0.5 mm) are cut obliquely by the channel ends
+Re_Dh at -10 mm,"4 mdot / (P mu), achieved P, mu(T_b)",21656.393578667266,21641.0,-,0.9992891901132407,0.9-1.1,True,
+Re_Dh at +0 mm,"4 mdot / (P mu), achieved P, mu(T_b)",18120.902228667223,18379.7,-,1.0142817265976614,0.9-1.1,True,
+Re_Dh at +10 mm,"4 mdot / (P mu), achieved P, mu(T_b)",10976.71952635788,10963.0,-,0.9987501250874694,0.9-1.1,True,
+"Throat coolant h, wetted basis, Gnielinski",Nu correlation on achieved Dh,19310.19660019767,37878.6,W/m2K,1.9615854143925315,0.91-1.54,False,"Dh 1.591 mm, Re 18121, Pr 28.79, T_b 314.1 K; straight smooth duct, no curvature (Dean ~4089); one short side heated"
+"Throat coolant h, wetted basis, Dittus-Boelter",Nu correlation on achieved Dh,19019.042697930552,37878.6,W/m2K,1.9916144362051167,0.91-1.54,False,"Dh 1.591 mm, Re 18121, Pr 28.79, T_b 314.1 K; straight smooth duct, no curvature (Dean ~4089); one short side heated"
+"Throat coolant h, wetted basis, DB x Sieder-Tate",Nu correlation on achieved Dh,26270.034066339747,37878.6,W/m2K,1.4418938287002265,0.91-1.54,True,"Dh 1.591 mm, Re 18121, Pr 28.79, T_b 314.1 K; straight smooth duct, no curvature (Dean ~4089); one short side heated"
+"Throat coolant h, floor basis, Gnielinski",Nu correlation on achieved Dh,19310.19660019767,30302.0,W/m2K,1.569222759735642,0.91-1.54,False,"Dh 1.591 mm, Re 18121, Pr 28.79, T_b 314.1 K; straight smooth duct, no curvature (Dean ~4089); one short side heated"
+"Throat coolant h, floor basis, Dittus-Boelter",Nu correlation on achieved Dh,19019.042697930552,30302.0,W/m2K,1.5932452795480152,0.91-1.54,False,"Dh 1.591 mm, Re 18121, Pr 28.79, T_b 314.1 K; straight smooth duct, no curvature (Dean ~4089); one short side heated"
+"Throat coolant h, floor basis, DB x Sieder-Tate",Nu correlation on achieved Dh,26270.034066339747,30302.0,W/m2K,1.1534815647166017,0.91-1.54,True,"Dh 1.591 mm, Re 18121, Pr 28.79, T_b 314.1 K; straight smooth duct, no curvature (Dean ~4089); one short side heated"
+Window dp (achieved path 115.1 mm),"sum f ds/Dh G^2/(2 rho) + G du; Haaland smooth; ds/dx from six stations scaled to the meshed 115.1 mm; rho, mu at mean bulk T",200506.30363442088,184706.0,Pa,0.9211979705973272,0.7-1.3,True,"friction 194564 Pa, acceleration 5943 Pa, station path 115.1 mm (scaled from 112.6); no contraction/expansion loss and no curvature term; P between stations interpolated linearly"
+"Window dp, CFD vs BSEP end pressures",cases.csv inlet minus outlet pressure,172992.6768171601,184706.0,Pa,1.0677099366189933,0.9-1.1,True,"BSEP end pressures from the pack, not an independent hand formula"

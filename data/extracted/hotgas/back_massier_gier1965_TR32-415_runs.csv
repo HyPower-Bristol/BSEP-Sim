@@ -1,0 +1,52 @@
+# source: JPL TR 32-415 Rev. 1 (Back, Massier, Gier 1965), Table B-1 (printed p.29, PDF p.36) and the per-test header lines of Table B-3 (printed pp.33-54)
+# method: table typed from page image; checked against image: yes
+# units as printed: p_t psia; T_to degR (upstream reservoir/stagnation); cooled approach length l in.; mdot lb/sec; theta, delta_star, phi = momentum, displacement, energy thickness at 1.25 in. upstream of the nozzle inlet (in.), where printed (blank = printed as a dash)
+# p_t, T_to, l in Table B-1 agree with the Table B-3 headers for all runs except test 298 (B-1: p_t 125.8, B-3 header: 126)
+# phi printed as "approximately 0" (a congruent-to sign) for the l=0 runs 315,317,316,314,312,313 : recorded as 0 with note
+# gas: air heated by methanol combustion, treated as air (see docs md); stagnation-temperature class: 1030 R, 1500 R, 2000 R
+# pressure_table_B2: yes if static-to-stagnation wall pressures p/p_t are tabulated for the run in Table B-2 (only runs with p_t <= ~150 psia); where not, authors used p/p_t from lower-p_t runs of the same series
+run,Tt_class_R,cooled_approach_length_in,p_t_psia,T_to_degR,mdot_lb_per_sec,theta_in,delta_star_in,phi_in,heat_stations_with_q,heat_stations_separated,pressure_table_B2,TableB1_p_t_psia,TableB3_page_printed,note
+319,1500,0,35.9,1508,1.212,,,,19,8,no (column printed in B-2 but all dashes),35.9,33,
+318,1500,0,51.0,1509,1.720,,,,19,4,yes,51.0,33,
+315,1500,0,74.6,1516,2.538,0.014,0.020,0,19,0,yes,74.6,34,phi printed approx 0
+317,1500,0,101.0,1510,3.419,0.013,0.019,0,20,0,yes,101.0,34,phi printed approx 0
+316,1500,0,124.4,1505,4.224,0.014,0.020,0,20,0,yes,124.4,35,phi printed approx 0
+314,1500,0,151.7,1506,5.182,0.015,0.022,0,20,0,no (column printed in B-2 but all dashes),151.7,35,phi printed approx 0
+312,1500,0,179.7,1467,6.159,0.016,0.024,0,21,0,no,179.7,36,phi printed approx 0
+313,1500,0,201.7,1517,6.884,0.013,0.020,0,21,0,no,201.7,36,phi printed approx 0
+242,1500,6,45.0,1490,1.549,0.023,0.018,0.018,20,5,yes,45.0,37,delta_star (0.018) printed smaller than expected relative to theta; as printed
+245,1500,6,60.2,1513,2.042,0.028,0.024,0.021,21,2,yes,60.2,37,
+246,1500,6,75.2,1500,2.567,0.027,0.221,0.020,21,1,yes,75.2,38,delta_star printed 0.221 in. (probable misprint of 0.021; not altered)
+237,1500,12,45.2,1531,1.514,0.046,0.029,0.043,20,5,yes,45.2,38,
+235,1500,12,60.2,1545,2.007,0.050,0.032,0.044,21,2,yes,60.2,39,
+234,1500,12,75.2,1527,2.555,0.048,0.037,0.035,21,0,yes,75.2,39,
+300,1030,18,30.0,1039,1.233,0.056,0.037,0.062,21,10,yes,30.0,40,
+301,1030,18,45.1,1035,1.888,,,,21,6,yes,45.1,40,
+303,1030,18,75.2,1024,3.142,0.048,0.038,0.045,21,1,yes,75.2,41,
+304,1030,18,100.8,1036,4.207,0.047,0.038,0.044,21,0,yes,100.8,41,
+305,1030,18,125.6,1032,5.053,0.045,0.039,0.039,21,0,no (column printed in B-2 but all dashes),125.6,42,
+306,1030,18,150.6,1028,6.300,0.045,0.040,0.035,21,0,yes,150.6,42,
+308,1030,18,175.8,1035,7.728,0.041,0.033,0.037,21,0,no,175.8,43,
+309,1030,18,201.7,1029,8.567,0.038,0.035,0.029,21,0,no,201.7,43,
+310,1030,18,226.7,1032,9.516,0.038,0.031,0.035,21,0,no,226.7,44,
+311,1030,18,253.7,1030,10.411,0.039,0.034,0.031,21,0,no,253.7,44,
+288,1500,18,30.1,1511,1.009,,,,18,9,yes,30.1,45,
+287,1500,18,40.2,1508,1.357,,,,21,6,yes,40.2,45,
+266,1500,18,44.8,1503,1.555,0.070,0.060,0.043,20,5,yes,44.8,46,
+281,1500,18,50.1,1514,1.693,,,,21,5,yes,50.1,46,
+280,1500,18,55.1,1501,1.869,,,,20,4,yes,55.1,47,
+263,1500,18,60.2,1536,2.133,0.070,0.059,0.043,21,2,yes,60.2,47,
+262,1500,18,75.2,1518,2.557,0.060,0.057,0.031,21,1,yes,75.2,48,
+269,1500,18,100.2,1511,3.435,0.066,0.055,0.045,21,0,yes,100.2,48,
+267,1500,18,134.8,1501,4.606,0.060,0.054,0.036,21,0,yes,134.8,49,
+268,1500,18,150.6,1484,5.158,0.059,0.051,0.036,21,0,yes,150.6,49,
+271,1500,18,175.0,1483,6.011,,,,16,0,no,175.0,50,
+273,1500,18,201.0,1507,6.871,0.034,0.032,0.017,21,0,no,201.0,50,
+277,1500,18,225.7,1508,7.775,0.039,0.038,0.018,21,0,no,225.7,51,
+278,1500,18,250.7,1517,8.641,0.036,0.036,0.016,21,0,no,250.7,51,
+275,1500,18,253.7,1513,9.165,0.038,0.038,0.015,21,0,no,253.7,52,
+293,2000,18,30.0,2001,0.836,0.047,0.030,0.036,20,10,yes,30.0,52,
+294,2000,18,49.9,2000,1.411,0.050,0.026,0.046,21,5,yes,49.9,53,
+290,2000,18,75.2,1989,2.162,0.048,0.034,0.032,21,0,yes,75.2,53,
+296,2000,18,101.2,2001,2.973,0.049,0.029,0.044,21,0,yes,101.2,54,
+298,2000,18,126,2007,3.635,0.052,0.036,0.040,21,0,yes,125.8,54,B-3 header prints p_t = 126 psia; B-1 and B-2 print 125.8

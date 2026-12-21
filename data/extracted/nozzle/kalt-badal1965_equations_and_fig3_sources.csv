@@ -1,0 +1,19 @@
+# source: Kalt and Badal 1965, J. Spacecraft Rockets 2(3):447-449, doi:10.2514/3.28200; held at data/external/library/kalt-badal1965/ (PDF p1-3 = printed 447-449)
+# section A: empirical constants of Eqs. (1)-(6) typed from the equations (page image checked: yes, 250-300 dpi crops for Eqs 2, 4, 5, 6; Eq 1 at 140 dpi)
+# section B: Fig. 3 legend (reference number as cited in the paper, nozzle expansion ratio eps_e of the data series); Fig. 3 scatter points NOT digitised. Fig. 1 inset table (test conditions and gamma per series) is UNREADABLE (very low resolution print; 400 dpi crop still illegible)
+# stated uncertainties: none stated in the paper
+section,item,value,note
+A,Eq1,"eps_0.95 - eps_i = (eps_i - 1)/2.4","shock-turbulent boundary-layer interaction length ~10 delta; PDF p2 (448)"
+A,Eq2,"p_i/p_a = (2/3) (p_c/p_a)^-0.2","separation criterion fitted to Fig. 1 data; p_i = pressure at initiation of interaction; PDF p2 (448)"
+A,Eq3,"F_sl = p_c A_t c_f,i + int_{A_i}^{A_0.95} p dA + int_{A_0.95}^{A_e} p dA - p_a A_e","sea-level thrust, flow-separated; PDF p2"
+A,Eq4,"eps_0.95 - eps_i = (eps_e - eps_i)/1.45","case B (interaction region approaches exit); PDF p3 (449)"
+A,Eq5,"eps_i <= eps_e/1.6 + 0.38 (case A) ; eps_i > eps_e/1.6 + 0.38 (case B)","regions of validity from solving Eq1 and Eq4; PDF p3"
+A,Eq6,"F_sl = p_c A_t c_f,i + 0.55 (p_i + p_0.95)(A_0.95 - A_i) - p_a (0.975 A_0.95 + 0.025 A_e)","PDF p3"
+A,integral_coefficient,0.55,"int p dA over interaction region = 0.55 (p_i+p_0.95)(A_0.95-A_i); linear-in-area value would be 0.50; PDF p2-3"
+A,downstream_mean_pressure,0.975 p_a,"arithmetic average used for region A_0.95 to A_e; PDF p3"
+A,pressure_at_eps_0.95,0.95 p_a,"definition of eps_0.95"
+A,u_star_over_U,0.6,"characteristic boundary-layer velocity ratio u*=0.6U"
+B,present_5KS-4500_motors,eps_e=11,"Fig 3 legend, 'PRESENT'"
+B,ref9,eps_e=42; 50; 60; 75,"Fig 3 legend (reference 9 = Bloomer, Antl, Renas NASA TN D-846 1961)"
+B,ref10,eps_e=40,"Fig 3 legend (reference 10 = Campbell and Farley NASA TN D-467 1960)"
+B,ref11,eps_e=10; 20.8,"Fig 3 legend (reference 11 = Foster and Cowles JPL PR 4-103 1949)"

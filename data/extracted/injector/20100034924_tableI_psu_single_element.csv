@@ -1,0 +1,14 @@
+# source: NTRS 20100034924 (Hulka and Jones 2010, AIAA), PDF page 4, Table I (single-element geometry and test data from NASA CUIP task at Penn State, their ref 9). Chamber: Dc=1.0 in, Lc=14.49 in, Lb=14.00 in, contraction ratio 5.38 (stated p.3).
+# Propellants: LOx (liquid, central; swirled in Case 4) / gaseous CH4 (annulus). Fuel manifold temperature 509-518 R.
+# eta_c* = estimates WITHOUT heat loss to chamber (paper note 2); the paper itself says values >~98% are 'likely incorrect' but useful for relative comparison (p.3).
+# slots entry (swirl): '# slots x slot width x slot height' in inches. units: in, deg, psia, lbm/s, % as in source. SI conversion not added (rule 4).
+# transcription method: table (typed numbers). checked against image: yes (140 dpi image)
+Case,element_type,ox_post,ox_metering_orifice_ID_or_slots_in,ox_post_exit_ID_in,exit_taper_deg,post_exit_thickness_in,post_length_in,post_recess_in,fuel_annulus_length_in,fuel_gap_width_in,test_number,Pc_psia,MR,fuel_manifold_T_R,ox_flow_per_element_lbm_s,eta_cstar_pct_no_heat_loss
+9,Shear,Recessed,0.092,0.225,5.8,0.015,3.775,0.225,0.500,0.024,15,291,2.84,510,0.17,94.8
+10,Shear,Recessed,0.092,0.225,5.8,0.015,3.775,0.225,0.500,0.024,23,595,2.98,515,0.35,96.4
+11,Shear,Recessed,0.092,0.225,5.8,0.015,3.775,0.225,0.500,0.024,27,795,3.00,515,0.47,96.6
+1,Shear,Recessed,0.092,0.225,5.8,0.015,3.775,0.225,0.500,0.024,20,1006,3.00,516,0.59,97.1
+12,Shear,Recessed,0.092,0.225,5.8,0.015,3.775,0.225,0.500,0.024,14,1199,2.99,509,0.70,96.2
+2,Shear,Flush,0.117,0.156,0,0.020,1.875,0,0.275,0.029,11,984,3.09,515,0.60,94.1
+3,Shear,Recessed,0.117,0.156,0,0.020,1.875,0.156,0.275,0.029,51,1006,3.00,512,0.59,97.0
+4,Swirl,Flush,3 x 0.020 x 0.332,0.244,0,0.020,2.225,0,0.100,0.020,42,1016,3.00,518,0.58,98.4

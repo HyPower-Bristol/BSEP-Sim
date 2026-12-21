@@ -1,0 +1,148 @@
+// Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+// SPDX-License-Identifier: GPL-3.0-or-later
+"use strict";
+/* BSEP-Sim/CAE: shared helpers, icons, status glyphs, application state, log, menus, dialogs. Loads after the old core.js / engine.js / fields.js, which supply api(), engine, fmt(), units and the schema fields. */
+const CAE = window.CAE = {};
+(function (C) {
+  const q = (s, r) => (r || document).querySelector(s);
+  const qa = (s, r) => [...(r || document).querySelectorAll(s)];
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const el = (t, a, txt) => { const e = document.createElementNS(SVGNS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  const cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const H = esc;                                        // html escape from core.js
+  const interp = (xs, ys, x) => {
+    const n = xs.length - 1; if (n < 0) return NaN; if (x <= xs[0]) return ys[0]; if (x >= xs[n]) return ys[n];
+    let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+    const a = ys[lo], b = ys[hi]; if (a == null || b == null) return a == null ? b : a;
+    return a + (b - a) * (x - xs[lo]) / (xs[hi] - xs[lo] || 1);
+  };
+  const nearestIdx = (xs, x) => { let b = 0, d = 1e18; for (let i = 0; i < xs.length; i++) { const e = Math.abs(xs[i] - x); if (e < d) { d = e; b = i; } } return b; };
+  const sorted = (xs, ys) => { const o = xs.map((x, i) => i).sort((a, b) => xs[a] - xs[b]); return [o.map(i => xs[i]), o.map(i => ys[i])]; };
+  const arr = a => (a || []).map(v => (v == null ? NaN : v));
+  const finite = a => a.filter(v => typeof v === 'number' && isFinite(v));
+
+  /* ---- icons (the mockup set) ---- */
+  const IC = {
+    part: 'M3 5l5-2.5L13 5v6l-5 2.5L3 11ZM3 5l5 2.5L13 5M8 7.5v6', list: 'M3 4h10M3 8h10M3 12h10M2 4h.1M2 8h.1M2 12h.1', sketch: 'M2 13l1-3 7-7 2 2-7 7ZM9 4l2 2', edit: 'M3 13l1-3 6-6 2 2-6 6ZM9 5l2 2', dim: 'M2 11h12M2 9v4M14 9v4M5 7h6',
+    cut: 'M8 2v12M2 8h12', table: 'M2.5 3.5h11v9h-11ZM2.5 7h11M7 3.5v9', info: 'M8 7v4.5M8 4.6v.1M8 1.8a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4Z', mat: 'M3 3h10v10H3ZM3 8h10M8 3v10', sec: 'M3 4h10v8H3ZM3 7h10', assign: 'M3 3h10v10H3ZM5.5 8.2l2 2 3.5-4', layer: 'M2 6l6-3 6 3-6 3ZM2 9l6 3 6-3',
+    move: 'M8 2v12M2 8h12M8 2l-2 2M8 2l2 2M8 14l-2-2M8 14l2-2', rot: 'M12.5 8A4.5 4.5 0 1 1 10 4M10 1.8V4.4H12.6', link: 'M6.5 9.5l3-3M5 8l-1.5 1.5a2.1 2.1 0 0 0 3 3L8 11M11 8l1.5-1.5a2.1 2.1 0 0 0-3-3L8 5', step: 'M3 12h3V8h3V4h4', out: 'M3 3h7v10H3ZM10 6h3M11.5 4.5L13 6l-1.5 1.5',
+    prop: 'M3 3h10v10H3ZM6 6h4v4H6Z', flame: 'M8 2c1 3 4 4 4 7.5A4 4 0 0 1 4 9.5C4 8 5 7 5.5 5.5 6.5 6.5 7 6 8 2Z', drop: 'M8 2c2.5 3.4 4 5.2 4 7.2a4 4 0 0 1-8 0C4 7.2 5.5 5.4 8 2Z', load: 'M8 2v8M5 7l3 3 3-3M3 13h10', bc: 'M3 13l5-9 5 9ZM2 14.5h12', limit: 'M2 13V3M2 5h11M2 8.5h8M2 12h12',
+    elem: 'M3 13V3h10v10ZM3 8h10M8 3v10', check: 'M3 8.5l3.3 3.3L13 4.5', task: 'M3 3h10v10H3ZM6 6h4M6 9h3', resp: 'M2 12c2 0 2-8 4-8s2 8 4 8 1-3 4-3', obj: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+    play: 'M5 3.5l7 4.5-7 4.5Z', job: 'M3 3h10v10H3ZM5.5 9.5l1.5 1.5 3.5-4', mon: 'M2.5 3h11v8h-11ZM6 13.5h4M8 11v2.5', chart: 'M2.5 13.5h11M4 13V8M7.5 13V4M11 13V6.5', cont: 'M3 3h10v10H3ZM3 6l10-1M3 9.5l10-1.5M3 12.5l10-2', xy: 'M3 2.5V13h10.5M4.5 10l3-4 2.5 2 3-4.5', box: 'M3 5l5-2.5L13 5v6l-5 2.5L3 11Z',
+    fnew: 'M4 2h5l3 3v9H4ZM9 2v3h3', fopen: 'M2 5h4l1.5 1.5H14v6.5H2Z', fsave: 'M3 3h8l2 2v8H3ZM5.5 3v3h5V3M5.5 13V9h5v4', print: 'M4 6V2.5h8V6M3 6h10v5H3ZM5 9.5h6V13H5Z', zoom: 'M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM10.3 10.3L14 14', fit: 'M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4M5.5 5.5h5v5h-5Z',
+    pan: 'M8 2v12M2 8h12M8 2l-2 2M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2', undo: 'M5 6H10a3 3 0 0 1 0 6H6M5 6l2.5-2.5M5 6l2.5 2.5', redo: 'M11 6H6a3 3 0 0 0 0 6h4M11 6L8.5 3.5M11 6L8.5 8.5',
+    wire: 'M3 5l5-2.5L13 5v6l-5 2.5L3 11ZM3 5l5 2.5L13 5M8 7.5v6', shade: 'M3 5l5-2.5L13 5v6l-5 2.5L3 11Z', cursor: 'M4 2l8 6-3.5.8L10.5 13 9 13.6 7 9.4 4.5 12Z', pal: 'M8 2.5a5.5 5.5 0 1 0 0 11c1 0 1.5-.7 1.2-1.5-.3-.8.2-1.5 1-1.5H12a2 2 0 0 0 2-2 5.5 5.5 0 0 0-6-6Z', iso: 'M2.5 5.5L8 2.5l5.5 3v5L8 13.5l-5.5-3Z',
+    term: 'M2.5 3.5h11v9h-11ZM5 6.5l2 1.5-2 1.5M8.5 10h3', msg: 'M2 3h12v9H2ZM5 6h6M5 9h4', clock: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2ZM8 4.5V8l2.5 1.5', lock: 'M4 7h8v6H4ZM5.5 7V5a2.5 2.5 0 0 1 5 0v2', cal: 'M3 3.5h10v9H3ZM3 6.5h10M6 2v3M10 2v3'
+  };
+  const ico = n => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="' + (IC[n] || IC.box) + '"/></svg>';
+  const G = (cls, inner) => '<svg viewBox="0 0 14 14" class="g ' + cls + '">' + inner + '</svg>';
+  const GL = {
+    pass: G('ok', '<circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.4 7.2l1.8 1.8 3.5-3.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>'),
+    warn: G('warn', '<path d="M7 1.8 13 12.2H1Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M7 5.6v3M7 10.1v.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>'),
+    fail: G('fail', '<circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 4.8l4.4 4.4M9.2 4.8l-4.4 4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
+    stale: G('stale', '<path d="M11.4 7A4.4 4.4 0 1 1 9.9 3.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M10.6 1.4v2.8H7.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>'),
+    idle: G('idle', '<circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2.2"/>'),
+    need: G('need', '<circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 4.2v3.4M7 9.4v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
+    running: G('running', '<circle cx="7" cy="7" r="5.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="8 6"/>'),
+    coming: G('coming', '<circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1 2.4"/>'),
+    off: G('off', '<path d="M3 7h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>')
+  };
+  GL.ok = GL.pass;
+  const CHIPG = {
+    fixed: '<svg viewBox="0 0 12 12" class="sg"><rect x="2.5" y="5.2" width="7" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
+    solve: '<svg viewBox="0 0 12 12" class="sg"><path d="M2 4h8M2 8h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    range: '<svg viewBox="0 0 12 12" class="sg"><path d="M1.5 6h9M3.5 3.8 1.3 6l2.2 2.2M8.5 3.8 10.7 6 8.5 8.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    target: '<svg viewBox="0 0 12 12" class="sg"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="6" cy="6" r="1.4" fill="currentColor"/></svg>',
+    limit: '<svg viewBox="0 0 12 12" class="sg"><path d="M2 6h6.5M8.5 2.5v7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M6.5 4.2 8.5 6 6.5 7.8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    need: '<svg viewBox="0 0 12 12" class="sg"><circle cx="6" cy="6" r="4.8" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M6 3.4v3M6 8.2v.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>'
+  };
+  const CHIPW = { fixed: 'Fixed', solve: 'Solve', range: 'Range', target: 'Target', limit: 'Limit', need: 'Needs input' };
+  const WIKIG = '<svg class="wki" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 5.3v3.2M6 3.3v.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
+
+  /* ---- symbols: engineering symbols for the common quantities, words for the rest ---- */
+  const sub = (b, s) => s ? b + '<sub>' + s + '</sub>' : b;
+  const SY = { pc: sub('p', 'c'), of: 'O/F', md: 'ṁ', cs: 'c*', isp: sub('I', 'sp'), eps: 'ε', Tc: sub('T', 'c'), dp: 'Δp', At: sub('A', 't'), Dt: sub('D', 't'), Ls: 'L*', gam: 'γ' };
+
+  /* ---- wiki affordance: a label that opens the matching section through wikimap.js ---- */
+  /* free text from the server and the docs-derived notes quotes bar and K; pressures convert directly, temperatures only after a word that makes them absolute (a temperature difference would shift in degC) */
+  C.unitText = t => {
+    t = String(t == null ? '' : t); if (U.p === 'bar' && U.t === 'K') return t;
+    if (U.p !== 'bar') t = t.replace(/(^|[^\d.,-])(\d[\d,]*(?:\.\d+)?)(\s?)bar(\((?:abs|g)\))?(?![\w(])/g, (m, a, v, sp, b) => { const x = parseFloat(v.replace(/,/g, '')); return isFinite(x) ? a + kd('P', x * 1e5, x >= 100 ? 0 : 1) + sp + ku('P') + (b || '') : m; });
+    if (U.t !== 'K') t = t.replace(/\b(above|below|at|near|reaches|over|under|exceeds|temperature|hot \(|T =|Tc \(CEA, ideal\) =|=|~|<|>)(\s?)(\d[\d,]*(?:\.\d+)?)(\s?)K\b(?!\s*(?:per|\/))/g, (m, w, s1, v, sp) => { const x = parseFloat(v.replace(/,/g, '')); return isFinite(x) ? w + s1 + kd('T', x, 0) + sp + ku('T') : m; });
+    if (U.t !== 'K') t = t.replace(/ per K\b/g, ' per ' + ku('dT'));
+    return t;
+  };
+  /* rows of tables built by several helpers get their wiki link here: first cell of each row under the container */
+  const LINKS = [['#libTbl', 'liner-registry'], ['#survBody', 'stress'], ['#printedBody', 'st-printed'], ['#feBody', 'wall-temp'],
+    ['#injTbl', 'injector'], ['#injSpray', 'injector-friction'], ['#chugTbl', 'acoustics'], ['#tankTbl', 'feed'], ['#msParts', 'mass-volumes']];
+  C.linkRows = root => {
+    LINKS.forEach(([sel, id]) => { if (!WIKIMAP[id]) return; (root || document).querySelectorAll(sel + ' tr').forEach(tr => { const td = tr.querySelector('td'); if (!td || tr.querySelector('th') || td.querySelector('.wk,.wki-b,[data-wkgo]') || !td.textContent.trim()) return; td.innerHTML = wk(id, td.innerHTML); }); });
+  };
+  C.PRESET_LABEL = {};
+  C.presetLabel = (n, kind) => (kind !== 'design' && C.PRESET_LABEL[n]) || n;
+  C.localStamp = full => { const d = new Date(), z = n => String(n).padStart(2, '0'), t = z(d.getHours()) + ':' + z(d.getMinutes()); return full ? d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + t : t; };
+  const wk = (id, html) => (WIKIMAP[id] ? '<span class="wk" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + '">' + html + WIKIG + '</span>' : html);
+  const wki = id => (WIKIMAP[id] ? '<span class="wki-b" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + ' Opens the wiki." style="display:inline-flex">' + WIKIG + '</span>' : '');
+  const cap = (id, title, subt, right) => '<div class="cap"><span data-wkgo="' + id + '" class="wk" style="cursor:pointer">' + title + '</span>' + wki(id) + (subt ? '<span class="sub">' + subt + '</span>' : '') + (right ? '<span class="right">' + right + '</span>' : '') + '</div>';
+
+  /* ---- application state ---- */
+  const A = C.A = {
+    mode: 'design', stage: 'combustion', node: null, tab: 'model', view: '2d', cmap: 'rainbow', nb: 48, open: new Set(), cursor: null, wire: false,
+    field: { combustion: 'mach', nozzle: 'mach', material: 'assign', cooling: 'wall_t', structure: 'mises', injector: 'elements', feed: 'press', igniter: 'plain', make: 'roof', vehicle: 'plain' },
+    cs: 'Design point', ran: {}, edits: {}, sig: {}, pending: {}, running: {}, stress: null, materials: null, hist: [], hi: 0, jobs: [], jobSeq: 0, emb: null,
+    frozen: null, vpH: 270, notes: {}, mat: null
+  };
+  const CASES = ['Design point', 'Start-up', 'Shutdown', 'Three fires'];
+
+  /* ---- messages ---- */
+  const log = C.log = (m, cls) => {
+    const L = q('#log'); if (!L) return; const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = m;
+    const cmd = q('#cmdrow'); L.insertBefore(d, cmd || null); while (L.children.length > 400) L.removeChild(L.firstChild); L.scrollTop = L.scrollHeight;
+  };
+
+  /* ---- tooltip ---- */
+  C.tip = (el_, t) => { let tp = q('#tip'); if (!tp) { tp = document.createElement('div'); tp.id = 'tip'; document.body.appendChild(tp); } tp.textContent = t; const r = el_.getBoundingClientRect(); tp.style.left = Math.min(innerWidth - 330, r.left) + 'px'; tp.style.top = (r.bottom + 6) + 'px'; tp.classList.add('on'); };
+  C.untip = () => { const t = q('#tip'); if (t) t.classList.remove('on'); };
+  document.addEventListener('mouseover', e => { const a = e.target.closest('[data-tip]'); if (a) C.tip(a, a.dataset.tip); });
+  document.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) C.untip(); });
+
+  /* ---- menus ---- */
+  const closeMenus = C.closeMenus = () => { qa('#popmenu').forEach(m => m.remove()); qa('.menubar .mi.open').forEach(m => m.classList.remove('open')); };
+  C.menuAt = (x, y, items, cls) => {
+    closeMenus(); const m = document.createElement('div'); m.className = cls || 'dd'; m.id = 'popmenu';
+    items.forEach(it => {
+      if (!it) { m.appendChild(document.createElement('hr')); return; }
+      const d = document.createElement('div');
+      if (it.hd) { d.className = 'hd'; d.textContent = it.hd; } else {
+        d.innerHTML = '<span>' + H(it.t) + '</span>' + (it.k ? '<em>' + H(it.k) + '</em>' : ''); if (it.dis) d.className = 'dis'; if (it.cur) d.classList.add('cur');
+        d.onclick = () => { if (it.dis) return; closeMenus(); it.f && it.f(); };
+      }
+      m.appendChild(d);
+    });
+    m.style.left = x + 'px'; m.style.top = y + 'px'; document.body.appendChild(m);
+    const r = m.getBoundingClientRect(); if (r.right > innerWidth) m.style.left = (innerWidth - r.width - 4) + 'px'; if (r.bottom > innerHeight) m.style.top = Math.max(4, innerHeight - r.height - 4) + 'px';
+  };
+  document.addEventListener('mousedown', e => { if (!e.target.closest('#popmenu') && !e.target.closest('.menubar .mi') && !e.target.closest('.sel,.cb')) closeMenus(); });
+
+  /* ---- dialogs ---- */
+  C.closeDialog = () => qa('#modal').forEach(m => { const o = m.opener; m.remove(); if (o && o.isConnected && o.focus) o.focus(); });
+  C.dialog = (title, bodyHTML, buttons, o) => {
+    const opener = document.activeElement; C.closeDialog(); o = o || {}; const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal'; m.opener = opener;
+    m.innerHTML = '<div class="dlg" style="' + (o.w ? 'min-width:' + o.w + 'px;max-width:' + o.w + 'px' : '') + '"><header>' + H(title) + '<b id="dx">&#10005;</b></header>' + bodyHTML + '<footer>' + (buttons || [['OK', 'ok', 1], ['Cancel', 'cancel']]).map(b => '<button class="bt' + (b[2] ? ' def' : '') + '" data-b="' + b[1] + '">' + H(b[0]) + '</button>').join('') + '</footer></div>';
+    document.body.appendChild(m);
+    const done = k => { const r = o.on && o.on(k, m); if (r !== false) C.closeDialog(); };
+    qa('[data-b]', m).forEach(b => b.onclick = () => done(b.dataset.b)); q('#dx', m).onclick = () => C.closeDialog();
+    m.addEventListener('mousedown', e => { if (e.target === m) C.closeDialog(); });
+    m.addEventListener('keydown', e => { if (e.key === 'Escape') C.closeDialog(); else if (e.key === 'Enter' && e.target.tagName === 'INPUT') done('ok'); });
+    const f = q('input,select', m); if (f) f.focus(); else { m.tabIndex = -1; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.focus(); }
+    return m;
+  };
+
+  /* ---- floating window (drag by the header) ---- */
+  C.makeDraggable = f => {
+    const h = q('header', f); if (!h) return;
+    h.onmousedown = e => { if (e.target.closest('[data-close]')) return; const r = f.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; const mv = ev => { f.style.left = Math.max(0, ev.clientX - ox) + 'px'; f.style.top = Math.max(0, ev.clientY - oy) + 'px'; f.style.right = 'auto'; }; const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); }; document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); };
+  };
+
+  Object.assign(C, { q, qa, el, cv, H, interp, nearestIdx, sorted, arr, finite, IC, ico, GL, CHIPG, CHIPW, WIKIG, SY, sub, wk, wki, cap, CASES });
+})(CAE);

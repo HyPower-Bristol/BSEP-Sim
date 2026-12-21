@@ -1,0 +1,26 @@
+# source: Thornock and Brown 1972, J. Basic Eng. 94(4):926-930, Fig. 1 (printed p927 = PDF p2): discharge coefficient Cd vs nozzle pressure ratio Pt/P_inf, air (k = 1.4), convergent-conical nozzles, exit (throat) diameter 3.0 in.
+# quantity: Cd = actual mass flow / ideal one-dimensional mass flow with the same throat area and pressure ratio (p928 col 1); measured mass flow rate scaled by 0.993/1.008 from a reference-nozzle calibration (p927 col 2)
+# transcription method: figure-digitised from a 400 dpi render. Axis calibration: tick labels read (x: 2..7 at 132.5 px per unit; y: 1.00 at pixel 47 and 0.86 at 972 in the crop, 66.0 px per 0.01); resolution about +-0.001 in Cd and +-0.05 in pressure ratio.
+# coverage: only the points at or above the choked pressure ratio (the paper: Cd constant above it; the dashed choked-ratio line in Fig 1 crosses about 3.0 (15 deg), 3.95 (25 deg), 5.9 (40 deg)). Points below the choked ratio are not digitised. analysis_plateau = the paper's own theoretical choked Cd read from the drawn line (0.974, 0.951, 0.924), a theory value, not data.
+# checked against image: yes
+cone_half_angle_deg,pressure_ratio,cd_measured_figure_digitised
+15,3.0,0.968
+15,3.5,0.9698
+15,3.5,0.9674
+15,3.5,0.9653
+15,4.0,0.9732
+15,4.0,0.9698
+15,5.0,0.9685
+15,5.0,0.9603
+15,7.0,0.9683
+25,4.0,0.9491
+25,4.0,0.9435
+25,4.5,0.9483
+25,6.5,0.9501
+25,7.0,0.9495
+40,6.0,0.9214
+40,6.5,0.9221
+40,7.0,0.922
+15,analysis_plateau,0.974
+25,analysis_plateau,0.951
+40,analysis_plateau,0.924

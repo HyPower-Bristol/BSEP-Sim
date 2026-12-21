@@ -1,0 +1,103 @@
+domain,quantity,condition,value,unit,note
+in,min_over_mean,gamma 0,0.9470667826146285,-,
+in,max_over_mean,gamma 0,1.0320084007942463,-,
+in,max_minus_min_over_mean,gamma 0,0.0849416181796177,-,
+in,dp_ring_port_to_extreme_branch_node_Pa,gamma 0,-1110.0569608105257,Pa,
+in,dp_branch_nominal_Pa,gamma 0,79804.97550579243,Pa,
+in,mdot_channel_1,gamma 0,0.03304210774899926,kg/s,channel 1 cut azimuth 11.42 deg; port at 20.0 deg
+in,mdot_channel_2,gamma 0,0.03370435689650436,kg/s,channel 2 cut azimuth 51.45 deg; port at 20.0 deg
+in,mdot_channel_3,gamma 0,0.03474306836300469,kg/s,channel 3 cut azimuth 91.52 deg; port at 20.0 deg
+in,mdot_channel_4,gamma 0,0.035489058883109735,kg/s,channel 4 cut azimuth 131.41 deg; port at 20.0 deg
+in,mdot_channel_5,gamma 0,0.03592360507957935,kg/s,channel 5 cut azimuth 171.40 deg; port at 20.0 deg
+in,mdot_channel_6,gamma 0,0.036005626427710366,kg/s,channel 6 cut azimuth 211.44 deg; port at 20.0 deg
+in,mdot_channel_7,gamma 0,0.035733804058438935,kg/s,channel 7 cut azimuth 251.46 deg; port at 20.0 deg
+in,mdot_channel_8,gamma 0,0.035132604595974275,kg/s,channel 8 cut azimuth 291.43 deg; port at 20.0 deg
+in,mdot_channel_9,gamma 0,0.03422576794667904,kg/s,channel 9 cut azimuth 331.43 deg; port at 20.0 deg
+in,min_over_mean,gamma 1,0.9795739754792598,-,
+in,max_over_mean,gamma 1,1.0146349094998883,-,
+in,max_minus_min_over_mean,gamma 1,0.03506093402062858,-,
+in,dp_ring_port_to_extreme_branch_node_Pa,gamma 1,-917.5147751490542,Pa,
+in,dp_branch_nominal_Pa,gamma 1,79804.97550579243,Pa,
+in,mdot_channel_1,gamma 1,0.03417624758894306,kg/s,channel 1 cut azimuth 11.42 deg; port at 20.0 deg
+in,mdot_channel_2,gamma 1,0.034238194352369494,kg/s,channel 2 cut azimuth 51.45 deg; port at 20.0 deg
+in,mdot_channel_3,gamma 1,0.03472613228907793,kg/s,channel 3 cut azimuth 91.52 deg; port at 20.0 deg
+in,mdot_channel_4,gamma 1,0.03509400697025915,kg/s,channel 4 cut azimuth 131.41 deg; port at 20.0 deg
+in,mdot_channel_5,gamma 1,0.03532471545215703,kg/s,channel 5 cut azimuth 171.40 deg; port at 20.0 deg
+in,mdot_channel_6,gamma 1,0.035399484620329436,kg/s,channel 6 cut azimuth 211.44 deg; port at 20.0 deg
+in,mdot_channel_7,gamma 1,0.0353057992080537,kg/s,channel 7 cut azimuth 251.46 deg; port at 20.0 deg
+in,mdot_channel_8,gamma 1,0.03505881575955115,kg/s,channel 8 cut azimuth 291.43 deg; port at 20.0 deg
+in,mdot_channel_9,gamma 1,0.0346766037592591,kg/s,channel 9 cut azimuth 331.43 deg; port at 20.0 deg
+in,min_over_mean,gamma 0 +accel,0.9732532717904003,-,
+in,max_over_mean,gamma 0 +accel,1.016039101971091,-,
+in,max_minus_min_over_mean,gamma 0 +accel,0.042785830180690654,-,
+in,dp_ring_port_to_extreme_branch_node_Pa,gamma 0 +accel,-1131.7185218256732,Pa,
+in,dp_branch_nominal_Pa,gamma 0 +accel,149855.4412419358,Pa,
+in,mdot_channel_1,gamma 0 +accel,0.033955725260242854,kg/s,channel 1 cut azimuth 11.42 deg; port at 20.0 deg
+in,mdot_channel_2,gamma 0 +accel,0.03429392073719827,kg/s,channel 2 cut azimuth 51.45 deg; port at 20.0 deg
+in,mdot_channel_3,gamma 0 +accel,0.0348184202176758,kg/s,channel 3 cut azimuth 91.52 deg; port at 20.0 deg
+in,mdot_channel_4,gamma 0 +accel,0.03519171001397905,kg/s,channel 4 cut azimuth 131.41 deg; port at 20.0 deg
+in,mdot_channel_5,gamma 0 +accel,0.03540784571237693,kg/s,channel 5 cut azimuth 171.40 deg; port at 20.0 deg
+in,mdot_channel_6,gamma 0 +accel,0.03544847533543584,kg/s,channel 6 cut azimuth 211.44 deg; port at 20.0 deg
+in,mdot_channel_7,gamma 0 +accel,0.03531332299462401,kg/s,channel 7 cut azimuth 251.46 deg; port at 20.0 deg
+in,mdot_channel_8,gamma 0 +accel,0.035013246601130886,kg/s,channel 8 cut azimuth 291.43 deg; port at 20.0 deg
+in,mdot_channel_9,gamma 0 +accel,0.03455733312733639,kg/s,channel 9 cut azimuth 331.43 deg; port at 20.0 deg
+in,total_pressure_loss_network_Pa,gamma 0 +accel,71947.79607956756,Pa,"ring + 30 mm channel stubs, excluding port plumbing rows"
+in,min_over_mean,gamma 1 +accel,0.9896825118085826,-,
+in,max_over_mean,gamma 1 +accel,1.0073706972612781,-,
+in,max_minus_min_over_mean,gamma 1 +accel,0.017688185452695446,-,
+in,dp_ring_port_to_extreme_branch_node_Pa,gamma 1 +accel,-929.7341356863701,Pa,
+in,dp_branch_nominal_Pa,gamma 1 +accel,149855.4412419358,Pa,
+in,mdot_channel_1,gamma 1 +accel,0.0345289231897661,kg/s,channel 1 cut azimuth 11.42 deg; port at 20.0 deg
+in,mdot_channel_2,gamma 1 +accel,0.0345600437562411,kg/s,channel 2 cut azimuth 51.45 deg; port at 20.0 deg
+in,mdot_channel_3,gamma 1 +accel,0.03480719696958068,kg/s,channel 3 cut azimuth 91.52 deg; port at 20.0 deg
+in,mdot_channel_4,gamma 1 +accel,0.034992590234151875,kg/s,channel 4 cut azimuth 131.41 deg; port at 20.0 deg
+in,mdot_channel_5,gamma 1 +accel,0.03510850450140871,kg/s,channel 5 cut azimuth 171.40 deg; port at 20.0 deg
+in,mdot_channel_6,gamma 1 +accel,0.035146044326671254,kg/s,channel 6 cut azimuth 211.44 deg; port at 20.0 deg
+in,mdot_channel_7,gamma 1 +accel,0.03509912610082603,kg/s,channel 7 cut azimuth 251.46 deg; port at 20.0 deg
+in,mdot_channel_8,gamma 1 +accel,0.034975098618026924,kg/s,channel 8 cut azimuth 291.43 deg; port at 20.0 deg
+in,mdot_channel_9,gamma 1 +accel,0.03478247230332733,kg/s,channel 9 cut azimuth 331.43 deg; port at 20.0 deg
+in,total_pressure_loss_network_Pa,gamma 1 +accel,76737.37953040446,Pa,"ring + 30 mm channel stubs, excluding port plumbing rows"
+in,plumbing_tap_friction_Pa,nominal,21.40183396926276,Pa,outside the BSEP ring network; lengths ASSUMED where marked in the script
+in,plumbing_bore_friction_Pa,nominal,194.45671760147434,Pa,outside the BSEP ring network; lengths ASSUMED where marked in the script
+in,plumbing_tube_friction_Pa,nominal,1609.0152674875767,Pa,outside the BSEP ring network; lengths ASSUMED where marked in the script
+in,plumbing_contr_19_12_Pa,nominal,1660.9492334858155,Pa,outside the BSEP ring network; lengths ASSUMED where marked in the script
+in,plumbing_contr_12_tube_Pa,nominal,10027.49882921457,Pa,outside the BSEP ring network; lengths ASSUMED where marked in the script
+in,plumbing_ring_entry_jet_K1_Pa,nominal,29615.802494515025,Pa,outside the BSEP ring network; lengths ASSUMED where marked in the script
+in,plumbing_total_Pa,nominal,43129.12437627372,Pa,
+in,reynolds_channel_nominal,nominal,7125.396032461487,-,
+in,h_cut_mm_mean,nominal,2.208,mm,
+head,min_over_mean,gamma 0,0.9502625287758834,-,
+head,max_over_mean,gamma 0,1.0751259106841096,-,
+head,max_minus_min_over_mean,gamma 0,0.12486338190822613,-,
+head,dp_ring_port_to_extreme_branch_node_Pa,gamma 0,10414.967342244956,Pa,
+head,dp_branch_nominal_Pa,gamma 0,69270.69823948671,Pa,
+head,mdot_channel_1,gamma 0,0.03537259889402293,kg/s,channel 1 cut azimuth 27.53 deg; port at -35.3 deg
+head,mdot_channel_2,gamma 0,0.03410326194678168,kg/s,channel 2 cut azimuth 67.55 deg; port at -35.3 deg
+head,mdot_channel_3,gamma 0,0.03337058829447121,kg/s,channel 3 cut azimuth 107.52 deg; port at -35.3 deg
+head,mdot_channel_4,gamma 0,0.033153603781736374,kg/s,channel 4 cut azimuth 147.53 deg; port at -35.3 deg
+head,mdot_channel_5,gamma 0,0.033441468502140824,kg/s,channel 5 cut azimuth 187.52 deg; port at -35.3 deg
+head,mdot_channel_6,gamma 0,0.03424752790192653,kg/s,channel 6 cut azimuth 227.59 deg; port at -35.3 deg
+head,mdot_channel_7,gamma 0,0.035593765241392766,kg/s,channel 7 cut azimuth 267.52 deg; port at -35.3 deg
+head,mdot_channel_8,gamma 0,0.037509948439423374,kg/s,channel 8 cut azimuth 307.53 deg; port at -35.3 deg
+head,mdot_channel_9,gamma 0,0.03720723699810431,kg/s,channel 9 cut azimuth 347.53 deg; port at -35.3 deg
+head,total_pressure_loss_network_Pa,gamma 0,27610.037984941002,Pa,"ring + 30 mm channel stubs, excluding port plumbing rows"
+head,min_over_mean,gamma 1,0.9741760202672543,-,
+head,max_over_mean,gamma 1,1.039067488144134,-,
+head,max_minus_min_over_mean,gamma 1,0.06489146787687973,-,
+head,dp_ring_port_to_extreme_branch_node_Pa,gamma 1,5356.257123532996,Pa,
+head,dp_branch_nominal_Pa,gamma 1,69270.69823948671,Pa,
+head,mdot_channel_1,gamma 1,0.03514008896294095,kg/s,channel 1 cut azimuth 27.53 deg; port at -35.3 deg
+head,mdot_channel_2,gamma 1,0.034479590153970646,kg/s,channel 2 cut azimuth 67.55 deg; port at -35.3 deg
+head,mdot_channel_3,gamma 1,0.03409957980232767,kg/s,channel 3 cut azimuth 107.52 deg; port at -35.3 deg
+head,mdot_channel_4,gamma 1,0.0339879189293242,kg/s,channel 4 cut azimuth 147.53 deg; port at -35.3 deg
+head,mdot_channel_5,gamma 1,0.03413633032347248,kg/s,channel 5 cut azimuth 187.52 deg; port at -35.3 deg
+head,mdot_channel_6,gamma 1,0.03455474860942905,kg/s,channel 6 cut azimuth 227.59 deg; port at -35.3 deg
+head,mdot_channel_7,gamma 1,0.0352554313720557,kg/s,channel 7 cut azimuth 267.52 deg; port at -35.3 deg
+head,mdot_channel_8,gamma 1,0.03625191014191756,kg/s,channel 8 cut azimuth 307.53 deg; port at -35.3 deg
+head,mdot_channel_9,gamma 1,0.036094401704561734,kg/s,channel 9 cut azimuth 347.53 deg; port at -35.3 deg
+head,total_pressure_loss_network_Pa,gamma 1,27517.253660196257,Pa,"ring + 30 mm channel stubs, excluding port plumbing rows"
+head,plumbing_tube_friction_Pa,nominal,1724.7401273431226,Pa,outside the BSEP ring network; lengths ASSUMED where marked in the script
+head,plumbing_tube_entry_K0p5_Pa,nominal,20893.91052826282,Pa,outside the BSEP ring network; lengths ASSUMED where marked in the script
+head,plumbing_total_Pa,nominal,22618.650655605943,Pa,
+head,reynolds_channel_nominal,nominal,187512.67128819707,-,
+head,h_cut_mm_mean,nominal,3.0,mm,

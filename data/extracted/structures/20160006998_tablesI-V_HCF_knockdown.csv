@@ -1,0 +1,23 @@
+# source: Lambert, "Evaluation of the effect of surface finish on high-cycle fatigue of SLM-IN718", NASA MSFC (NTRS 20160006998); tables I-V on PDF pp4,6,8,9,10 (no separate printed numbers given; PDF page used). Image-checked: Table II (p6) and Table V (p10) yes; Tables I, III, IV text layer only (clean), not image-checked
+# material/process: SLM Inconel 718, 4 vendors, stress relieved on plate, HIP, homogenized, solution + aged per AMS 5663M; specimen axis along build (z) direction; test ASTM E647-13A (as stated), R=0.1, 40 Hz, in air; LSG = low-stress ground (<=4 uin RMS), AB = as-built (~245 uin RMS); Smax normalized by mean yield strength at each temperature (yield values themselves NOT tabulated in this paper); 1000 F data omitted by author (large variance)
+# knockdown = 1 - Smax,norm(AB)/Smax,norm(LSG); Kp = Smax,norm * sqrt(f), f = RMS roughness in uin; Sfraction = [Kp(AB)/Kp(LSG)] * sqrt(favg(LSG)/favg(AB)), LSG roughness taken as 4 uin
+# transcription method: table
+table,temperature,N_cycles,col_a,col_b,col_c,col_d
+I_roughness_uin_RMS,RT/800F/1000F/1200F mean,,247,267,243,245
+I_roughness_uin_RMS,standard deviation,,39,43,42,67
+II_linear_approx(Smax_norm_AB;Smax_norm_LSG;knockdown),RT,80863,0.62,0.91,32pct,
+II,RT,1574926,0.43,0.62,31pct,
+II,800F,43551,0.66,0.96,32pct,
+II,1200F,47505,0.62,0.97,36pct,
+III_Kp(Kp_LSG;Kp_AB;Sfraction;knockdown),RT,50000,1.8,11.4,0.81,19pct
+III,RT,100000,1.7,9.9,0.76,24pct
+III,RT,1000000,1.3,6.4,0.63,37pct
+III,RT,4000000,1.1,4.9,0.57,43pct
+IV,800F,32000,2.0,12,0.74,26pct
+IV,800F,54000,1.8,10,0.68,32pct
+V,1200F,40000,2.0,13,0.85,15pct
+V,1200F,100000,1.8,12,0.86,14pct
+V,1200F,1000000,1.5,11,0.89,11pct
+V,1200F,1250000,1.5,10,0.89,11pct
+# power-law fits shown on Fig 8 (1200F, image-read): Kp_AB = 26.906 N^-0.068 (R2 0.8073); Kp_LSG = 4.7426 N^-0.083 (R2 0.8663). Figs 3-5 S-N scatter (Smax_norm vs N) not digitised (scatter by vendor, build parameters unknown).
+# author caveats: results 'inconclusive'; knockdown ~1/3 recommended for lives < 1e6 cycles; 1200F trend (knockdown falls with life) unexplained (possible over-aging); no usable data above ~1.5e6 cycles for linear method

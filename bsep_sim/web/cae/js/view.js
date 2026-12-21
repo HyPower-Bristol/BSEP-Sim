@@ -1,0 +1,237 @@
+// Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+// SPDX-License-Identifier: GPL-3.0-or-later
+"use strict";
+/* BSEP-Sim/CAE: the contour viewport at the top of every stage. Section or 3-D, body coloured by the stage field, colour legend with the
+   Abaqus-rainbow / perceptual toggle, triads, hover probe. Geometry and station data come from the live tier-1 / tier-2 results. */
+(function (C) {
+  const { q, qa, el, cv, interp, sorted, arr, H } = C, A = C.A;
+  const RAINBOW = ['#0000ff', '#005dff', '#00b9ff', '#00ffe8', '#00ff8b', '#00ff2e', '#5dff00', '#b9ff00', '#ffe800', '#ff8b00', '#ff2e00', '#ff0000'];
+  const PERCEPT = ['#280b54', '#480b6a', '#65156e', '#82206c', '#9f2a63', '#bc3754', '#d44842', '#e8602d', '#f57d15', '#fb9f07', '#f9c52d', '#f1ed71'];
+  const FIELDS = C.FIELDS = {
+    combustion: [['mach', 'Mach', ''], ['gas_t', 'Gas T', 'K'], ['plain', 'Plain', '']],
+    nozzle: [['mach', 'Mach', ''], ['wall_p', 'Wall p', 'bar(abs)'], ['plain', 'Plain', '']],
+    material: [['assign', 'Assigned material', ''], ['plain', 'Plain', '']],
+    cooling: [['wall_t', 'Wall T', 'K'], ['plain', 'Plain', '']],
+    structure: [['mises', 'von Mises', 'MPa'], ['util', 'Utilisation', ''], ['plain', 'Plain', '']],
+    injector: [['elements', 'Elements', ''], ['plain', 'Plain', '']],
+    feed: [['press', 'Pressure', 'bar(abs)'], ['plain', 'Plain', '']],
+    igniter: [['plain', 'Plain', '']],
+    make: [['roof', 'Roof angle', '°'], ['plain', 'Plain', '']],
+    vehicle: [['plain', 'Plain', '']]
+  };
+  const FNAME = { life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Roof angle', plain: 'Plain' };
+  const PLAIN = { liner: '#c4c9d3', coolant: '#aeb6c4', shell: '#b3b8c3', inj: '#bcc1cc' }, STEEL = { liner: '#8d97a6', coolant: '#7c8696', shell: '#9aa3b2', inj: '#a3abb8' };
+  const REGNAME = { liner: 'Liner', coolant: 'Coolant', shell: 'Shell', inj: 'Injector' };
+  const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const shade = (h, f) => '#' + hex2(h).map(c => Math.max(0, Math.min(255, Math.round(c * f))).toString(16).padStart(2, '0')).join('');
+
+  /* ---- model: everything the viewport needs, rebuilt after each result ---- */
+  C.model = null;
+  C.buildModel = () => {
+    const t1 = engine.s.t1, t2 = engine.s.t2; if (!t1 || !t1.geometry) { C.model = null; return null; }
+    const g = t1.geometry, stride = Math.max(1, Math.floor(g.contour_x_mm.length / 380));
+    const cx = [], cr = []; for (let i = 0; i < g.contour_x_mm.length; i += stride) { cx.push(g.contour_x_mm[i]); cr.push(g.contour_r_mm[i]); }
+    const last = g.contour_x_mm.length - 1; if (cx[cx.length - 1] !== g.contour_x_mm[last]) { cx.push(g.contour_x_mm[last]); cr.push(g.contour_r_mm[last]); }
+    const rt = g.r_t * 1e3, perf = t1.perf, gam = perf.gamma, Tc = perf.tc, pc = perf.pc / 1e5;
+    const c0 = t1.circuits && t1.circuits[0], sec = c0 && c0.sections;
+    const shellT = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3;
+    const leg = t2 && t2.circuits && t2.circuits[0] && t2.circuits[0].legs && t2.circuits[0].legs[0];
+    const L = leg ? (() => { const o = {}; const ix = leg.x_mm.map((x, i) => i).sort((a, b) => leg.x_mm[a] - leg.x_mm[b]); o.x = ix.map(i => leg.x_mm[i]); for (const k of ['T_wg', 'T_wc', 'T_b', 'p_bar', 'q_MW_m2', 'velocity', 'h_c']) o[k] = ix.map(i => leg[k][i]); return o; })() : null;
+    const S = sec ? (() => { const [x, w] = sorted(sec.x_mm, sec.wall_mm); return { x, w, h: sorted(sec.x_mm, sec.height_mm)[1], roof: sorted(sec.x_mm, sec.roof_deg)[1], n: sorted(sec.x_mm, sec.n_channels)[1], wid: sorted(sec.x_mm, sec.width_mm)[1], rib: sorted(sec.x_mm, sec.rib_mm)[1] }; })() : null;
+    let xt = 0, rmin = 1e9; cx.forEach((x, i) => { if (cr[i] < rmin) { rmin = cr[i]; xt = x; } });
+    const m = { cx, cr, rt, xt, xmin: cx[0], xmax: cx[cx.length - 1], gam, Tc, pc, S, L, shellT, wall0: 0.8, lockout: null };
+    m.rAt = x => interp(cx, cr, x);
+    m.wallAt = x => S ? interp(S.x, S.w, x) : m.wall0;
+    m.hAt = x => S ? interp(S.x, S.h, x) : 0;
+    const aeat = M => (1 / M) * Math.pow((2 / (gam + 1)) * (1 + (gam - 1) / 2 * M * M), (gam + 1) / (2 * (gam - 1)));
+    m.mach = x => { const ar = Math.pow(m.rAt(x) / rt, 2); if (ar <= 1.0000001) return 1; const sub_ = x < xt; let lo = sub_ ? 0.005 : 1, hi = sub_ ? 1 : 8; for (let i = 0; i < 44; i++) { const mm = (lo + hi) / 2, a = aeat(mm); if (sub_ ? a > ar : a < ar) lo = mm; else hi = mm; } return (lo + hi) / 2; };
+    m.tgas = x => { const M = m.mach(x); return Tc / (1 + (gam - 1) / 2 * M * M); };
+    m.pwall = x => { const M = m.mach(x); return pc / Math.pow(1 + (gam - 1) / 2 * M * M, gam / (gam - 1)); };
+    m.angle = x => { const d = (m.rAt(x + 0.5) - m.rAt(x - 0.5)) / 1; return Math.atan(Math.abs(d)) * 180 / Math.PI; };
+    m.rmax = m.rAt(m.xmin) + m.wallAt(m.xmin) + m.hAt(m.xmin) + shellT;
+    m.gxs = (() => { const a = []; for (let i = 0; i < cx.length; i += 2) a.push(cx[i]); if (a[a.length - 1] !== cx[cx.length - 1]) a.push(cx[cx.length - 1]); return a; })();
+    m.x0inj = m.xmin - 22;
+    /* structure screen (fig_stress) when the task has been run */
+    const fs = A.figStress && A.figStress.key === engine.key() ? A.figStress.d : null;
+    if (fs && fs.stations) { const g_ = fs.stations, [sx, vm] = sorted(g_.x_mm, arr(g_.vm_hot)), sy = sorted(g_.x_mm, arr(g_.sy_hot))[1]; m.F = { x: sx, vm, util: vm.map((v, i) => v / sy[i]) }; }
+    m.ranges = {};
+    const ex = (f, g_) => { let lo = 1e18, hi = -1e18; m.gxs.forEach(x => { const v = g_(x); if (v != null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); return [lo, hi]; };
+    const nice = (lo, hi, n) => { const t = niceTicks(lo, hi, n || 6); return [Math.min(lo, t[0]), Math.max(hi, t[t.length - 1])]; };
+    m.ranges.mach = [0, Math.max(1, Math.ceil(ex(0, m.mach)[1] * 2) / 2)];
+    m.ranges.gas_t = nice(Math.floor(ex(0, m.tgas)[0] / 50) * 50, Math.ceil(Tc / 50) * 50);
+    m.ranges.wall_p = [0, Math.ceil(pc / 10) * 10];
+    m.ranges.wall_t = L ? nice(Math.floor(Math.min(...L.T_b) / 10) * 10, Math.ceil(Math.max(...L.T_wg) / 10) * 10) : [290, 1300];
+    m.ranges.mises = m.F ? nice(0, Math.max(...m.F.vm)) : [0, 1];
+    m.ranges.util = m.F ? nice(0, Math.max(...m.F.util)) : [0, 1];
+    m.ranges.press = L ? nice(Math.min(pc * 0.98, ...L.p_bar), Math.max(...L.p_bar, pc)) : [0, pc];
+    m.ranges.roof = S ? [Math.floor(Math.min(...S.roof) / 5) * 5, 90] : [0, 90];
+    return (C.model = m);
+  };
+
+  const cmapC = () => A.cmap === 'rainbow' ? RAINBOW : PERCEPT;
+  const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const palCache = {};
+  const palN = (n, cm) => { const base = cm || cmapC(), key = base[0] + n; if (palCache[key]) return palCache[key]; const b = base.map(hx), out = []; for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) * (b.length - 1) : 0, j = Math.min(b.length - 2, Math.floor(t)), u = t - j; out.push('#' + b[j].map((v, k) => Math.round(v + (b[j + 1][k] - v) * u).toString(16).padStart(2, '0')).join('')); } return (palCache[key] = out); };
+  const NB = () => A.nb || 48;
+  const swatch = pal => { const n = pal.length; return '<div class="lsw" style="background:linear-gradient(to top,' + pal.map((c, i) => c + ' ' + (i / n * 100).toFixed(3) + '% ' + ((i + 1) / n * 100).toFixed(3) + '%').join(',') + ')"></div>'; };
+  const band = (f, v, m) => { const [lo, hi] = m.ranges[f], n = NB(); return palN(n)[Math.max(0, Math.min(n - 1, Math.floor((v - lo) / ((hi - lo) || 1) * n)))]; };
+  const TF = new Set(['gas_t', 'wall_t', 'coolant_t', 'T_wg', 'T_wc', 'T_b']), PF = new Set(['wall_p', 'press', 'p']);
+  const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : v;
+  const dispU = (f, u) => TF.has(f) && u === 'K' ? ku('T') : PF.has(f) && /^bar/.test(u) ? ku('P') + (/\(abs\)/.test(u) ? '(abs)' : '') : u;
+  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof') ? v.toFixed(1) : String(Math.round(v));
+  const fmtv = (f, v) => fmtv0(f, dispV(f, v));
+
+  /* field value at (region, x, t) with t = 0 at the gas side; null = not coloured by this field */
+  function value(f, reg, x, t, m) {
+    const sub_ = m.L, near = (xs, ys) => interp(xs, ys, x);
+    switch (f) {
+      case 'mach': return reg === 'core' ? m.mach(x) : null;
+      case 'gas_t': return reg === 'core' ? m.tgas(x) : null;
+      case 'wall_p': return reg === 'core' ? m.pwall(x) : null;
+      case 'wall_t': { if (!sub_) return null; const Twg = near(m.L.x, m.L.T_wg), Twc = near(m.L.x, m.L.T_wc), Tb = near(m.L.x, m.L.T_b); return reg === 'liner' ? Twg + (Twc - Twg) * t : reg === 'coolant' ? Tb : reg === 'shell' ? Tb : 293; }
+      case 'mises': case 'util': case 'life': { if (!m.F) return null; if (f === 'life' && !m.F.life) return null; if (reg === 'liner') return f === 'mises' ? near(m.F.x, m.F.vm) : f === 'life' ? near(m.F.x, m.F.life) : near(m.F.x, m.F.util); return null; }
+      case 'press': { if (!m.L) return null; if (reg === 'coolant') return near(m.L.x, m.L.p_bar); if (reg === 'inj') return m.pc; return null; }
+      case 'roof': { if (!m.S) return null; return reg === 'coolant' || reg === 'liner' ? near(m.S.x, m.S.roof) : null; }
+      default: return null;
+    }
+  }
+  const regionColor = (f, reg, x, t, m, o) => {
+    const pal = o.steel ? STEEL : PLAIN;
+    if (o.steel) return pal[reg];
+    if (f === 'assign') { if (reg === 'inj') return cv('--warn-fill'); if (reg === 'coolant') return cv('--fluid'); return cv('--mat'); }
+    if (f === 'elements') return reg === 'inj' ? cv('--a-injector') : pal[reg];
+    if (f === 'plain') return pal[reg];
+    const v = value(f, reg, x, t, m); return v == null ? '#8f96a3' : band(f, v, m);
+  };
+
+  /* ---- section drawing (half section, mirrored) ---- */
+  function section(W, H_, m, o) {
+    const WK = o.thick || 1, xa = m.x0inj, xb = m.xmax, cy = H_ / 2 - 6, vs = 1;
+    const rout = Math.max(m.rmax, ...m.gxs.map(x => m.rAt(x) + (m.wallAt(x) + m.hAt(x) + m.shellT) * WK));
+    const ML = W > 600 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - 26) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
+    const X = x => left + (x - xa) * s, Y = r => cy - r * s * vs;
+    const D = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('') + 'Z';
+    /* wall layers are offset along the wall normal (thicknesses are normal), not straight up in r */
+    const bnd = {
+      liner: [x => 0, x => m.wallAt(x) * WK], coolant: [x => m.wallAt(x) * WK, x => (m.wallAt(x) + m.hAt(x)) * WK],
+      shell: [x => (m.wallAt(x) + m.hAt(x)) * WK, x => (m.wallAt(x) + m.hAt(x) + m.shellT) * WK]
+    };
+    const P = (x, d) => { const sl = (m.rAt(x + 0.05) - m.rAt(x - 0.05)) / 0.1, k = 1 / Math.sqrt(1 + sl * sl); return [X(x - sl * k * d), Y(m.rAt(x) + k * d)]; };
+    const fine = NB() > 12, NL = fine ? { liner: 10, coolant: 4, shell: 2 } : { liner: 6, coolant: 3, shell: 2 }, xs = fine ? m.gxs.flatMap((x, i, a) => i ? [a[i - 1] + (x - a[i - 1]) / 3, a[i - 1] + 2 * (x - a[i - 1]) / 3, x] : [x]) : m.gxs, f = o.f, edge = o.wire ? 'none' : '#0e1117';
+    let g = '';
+    const hasField = !['plain', 'assign', 'elements'].includes(f) && !o.steel;
+    if (hasField && ['mach', 'gas_t', 'wall_p'].includes(f)) {
+      const acc = {}; for (let k = 0; k < xs.length - 1; k++) { const xm = (xs[k] + xs[k + 1]) / 2, c = regionColor(f, 'core', xm, 0, m, o); (acc[c] = acc[c] || []).push(D([[X(xs[k]), Y(0)], [X(xs[k + 1]), Y(0)], [X(xs[k + 1]), Y(m.rAt(xs[k + 1]))], [X(xs[k]), Y(m.rAt(xs[k]))]])); }
+      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + c + '" stroke="' + c + '" stroke-width=".6"/>';
+    }
+    ['liner', 'coolant', 'shell'].forEach(reg => {
+      const acc = {}, nl = hasField ? NL[reg] : 1;
+      for (let k = 0; k < xs.length - 1; k++) {
+        const xa_ = xs[k], xb_ = xs[k + 1], xm = (xa_ + xb_) / 2;
+        for (let l = 0; l < nl; l++) { const t0 = l / nl, t1 = (l + 1) / nl, ff = (x, t) => bnd[reg][0](x) + (bnd[reg][1](x) - bnd[reg][0](x)) * t, c = regionColor(f, reg, xm, (t0 + t1) / 2, m, o); (acc[c] = acc[c] || []).push(D([P(xa_, ff(xa_, t0)), P(xb_, ff(xb_, t0)), P(xb_, ff(xb_, t1)), P(xa_, ff(xa_, t1))])); }
+      }
+      for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + (o.wire ? 'none' : c) + '" stroke="' + (o.wire ? '#e8eef7' : c) + '" stroke-width=".5"/>';
+      g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + P(x, bnd[reg][1](x)).map(v => v.toFixed(1)).join(',')).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width=".8"/>';
+    });
+    g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + X(x).toFixed(1) + ',' + Y(m.rAt(x)).toFixed(1)).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width="1.2"/>';
+    { const c = regionColor(f, 'inj', 0, 0, m, o); g += '<path d="' + D([[X(m.x0inj), Y(0)], [X(m.xmin), Y(0)], [X(m.xmin), Y(m.rmax)], [X(m.x0inj), Y(m.rmax)]]) + '" fill="' + (o.wire ? 'none' : c) + '" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width=".9"/>';
+      if (f === 'elements') { const n = (engine.cfg.injector || {}).n_elements || (engine.cfg.orifice_injector ? 1 : 0), rr = m.rAt(m.xmin) * 0.8; for (let i = 0; i < n; i++) { const yy = n === 1 ? 0 : -rr + 2 * rr * (i + 0.5) / n; g += '<circle cx="' + X(m.xmin - 8) + '" cy="' + Y(yy) + '" r="4.5" fill="#fff" stroke="#0e1117"/>'; } } }
+    let netMarks = '';
+    const net = A.stage === 'nozzle' && A.net !== false && !o.steel && engine.s.t1 && engine.s.t1.moc_net;
+    if (net) {
+      const L = (lines, col) => lines.map(l => '<path d="' + l.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="' + col + '" stroke-width=".7" opacity=".75"/>').join('');
+      const pt = (p, lab, tip) => '<g data-wkgo="moc" style="cursor:pointer"><title>' + H(tip + '. Opens the wiki.') + '</title><circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.2" fill="#fff" stroke="#0e1117" stroke-width=".8"/><text x="' + (X(p[0]) + 6).toFixed(1) + '" y="' + (Y(p[1]) - 7).toFixed(1) + '" fill="#fff" font-size="11" font-family="Verdana,sans-serif" stroke="#0e1117" stroke-width="2.4" paint-order="stroke">' + lab + '</text></g>';
+      const pm = engine.s.t1.perf || {};
+      g += '<g class="moc-net" pointer-events="none">' + L(net.arc, '#ffffff') + L(net.turning, '#ffe9a8') + (net.ae && net.ae.length ? '<path d="' + net.ae.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="#ffd25a" stroke-width="1.1" stroke-dasharray="5 3"/>' : '') + '</g>'  + '</g>';
+      netMarks = (net.T ? pt(net.T, 'T', 'End of the throat arc' + (isNum(pm.moc_theta_arc_deg) ? ', wall angle ' + fmt(pm.moc_theta_arc_deg, 2) + '°' : '')) : '')
+        + (net.A ? pt(net.A, 'A', 'On the axis at the design Mach number' + (isNum(pm.moc_mach_design) ? ' ' + fmt(pm.moc_mach_design, 3) : '') + '; the A-E line leaves here at the Mach angle ' + fmt(net.mu_deg, 1) + '°') : '') ;
+    }
+    const half = '<g id="half">' + g + '</g>';
+    const axisL = '<line x1="' + (X(xa) - 14) + '" x2="' + (X(xb) + 14) + '" y1="' + cy + '" y2="' + cy + '" stroke="#fff" stroke-width=".7" stroke-dasharray="14 3 2 3" opacity=".6"/>';
+    return { svg: half + '<use href="#half" transform="translate(0 ' + 2 * cy + ') scale(1 -1)"/>' + axisL + netMarks, X, Y, s, vs, cy, xa, left };
+  }
+  const dims = (e, m, W) => {
+    const t = (x, y, s_, a) => '<text x="' + x + '" y="' + y + '" fill="#fff" font-size="11" text-anchor="' + (a || 'middle') + '" font-family="Verdana,sans-serif">' + s_ + '</text>', { X, Y, cy } = e;
+    const rc = m.rAt(m.xmin), re = m.rAt(m.xmax);
+    const vd = (x, r, lab, side) => '<path d="M' + x + ',' + Y(r) + 'V' + Y(-r) + 'M' + (x - 4) + ',' + Y(r) + 'h8M' + (x - 4) + ',' + Y(-r) + 'h8" stroke="#fff" fill="none"/>' + t(x + (side < 0 ? -8 : 8), cy + 4, lab, side < 0 ? 'end' : 'start');
+    let o = vd(X(m.x0inj) - 16, rc, 'Ø' + fmt(2 * rc, 1), -1) + vd(X(m.xmax) + 14, re, 'Ø' + fmt(2 * re, 1), 1);
+    o += '<path d="M' + X(0) + ',' + Y(m.rt) + 'V' + Y(m.rmax + 4) + '" stroke="#fff"/>' + t(X(0), Math.max(14, Y(m.rmax + 4) - 6), 'Ø' + fmt(2 * m.rt, 2) + ' throat') + '<circle cx="' + X(0) + '" cy="' + Y(m.rt) + '" r="2.5" fill="#fff"/>';
+    const by = Y(-m.rmax) + 18; return o + '<path d="M' + X(m.xmin) + ',' + by + 'H' + X(m.xmax) + 'M' + X(m.xmin) + ',' + (by - 4) + 'v8M' + X(m.xmax) + ',' + (by - 4) + 'v8" stroke="#fff" fill="none"/>' + t((X(m.xmin) + X(m.xmax)) / 2, by + 14, 'L ' + fmt(m.xmax - m.xmin, 0) + ' mm');
+  };
+
+  /* ---- 3-D: js/view3d.js (WebGL engine viewport) ---- */
+
+  const TRIAD = '<svg class="tri" width="60" height="60" viewBox="0 0 60 60"><path d="M12 48V12" stroke="#18b34a" stroke-width="2"/><path d="M12 8l-3 7h6Z" fill="#18b34a"/><path d="M12 48h38" stroke="#d62d2d" stroke-width="2"/><path d="M54 48l-7-3v6Z" fill="#d62d2d"/><circle cx="12" cy="48" r="3.5" fill="#2755d6"/><text x="16" y="10" fill="#fff" font-size="9">Y</text><text x="52" y="44" fill="#fff" font-size="9">X</text></svg>'
+    + '<svg class="vtri" width="34" height="34" viewBox="0 0 34 34"><path d="M6 28V6a22 22 0 0 1 22 22Z" fill="#6fb0d8" stroke="#dfe9f3"/><path d="M6 30h22" stroke="#e24" stroke-width="1.5"/></svg>';
+  const LOCK = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="rgba(255,255,255,.18)"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
+  function legend(f, m) {
+    if (['plain', 'assign', 'elements'].includes(f)) return '';
+    const [lo, hi] = m.ranges[f], c = cmapC(), lv = []; for (let i = 12; i >= 0; i--) lv.push(lo + (hi - lo) * i / 12);
+    const unit = dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || '');
+    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:10px">' + unit + '</div></div>';
+  }
+  function keyLegend(f, m) {
+    if (f === 'assign') return '<div class="legend"><div class="lt">Material</div><div class="lr" style="height:14px"><i style="background:' + cv('--mat') + '"></i><span style="min-width:0;text-align:left">Liner, shell: ' + H(engine.cfg.liner || 'none') + '</span></div><div class="lr" style="height:14px"><i style="background:' + cv('--fluid') + '"></i><span style="min-width:0;text-align:left">Channels: ' + H(((engine.cfg.cooling || [])[0] || {}).coolant || 'none') + '</span></div><div class="lr" style="height:14px"><i style="background:' + cv('--warn-fill') + '"></i><span style="min-width:0;text-align:left">Injector plate: not assigned</span></div></div>';
+    if (f === 'elements') return '<div class="legend"><div class="lt">Injector</div><div class="lr" style="height:14px"><i style="background:' + cv('--a-injector') + '"></i><span style="min-width:0;text-align:left">' + (engine.cfg.orifice_injector ? engine.cfg.orifice_injector.n_holes_ox + ' ox + ' + engine.cfg.orifice_injector.n_holes_fuel + ' fuel holes' : (((engine.cfg.injector || {}).n_elements) || 0) + ' elements') + '</span></div></div>';
+    return '';
+  }
+
+  /* ---- draw ---- */
+  C.drawView = () => {
+    const vp = q('#vp'); if (!vp) return; const W = vp.clientWidth, H_ = vp.clientHeight; if (W < 50) return;
+    const m = C.model || C.buildModel(); const st = A.stage, test = A.mode === 'test';
+    vp.classList.remove('plain');
+    if (A.view === '3d' && m && C.view3d) { C.vpE = null; if (C.view3d.draw(vp, m)) return; }
+    if (C.view3d) C.view3d.park();
+    if (!m) { vp.innerHTML = '<div style="color:#fff;padding:20px;font-family:var(--vfont)">Waiting for the first calculation</div>'; return; }
+    let f = A.field[st]; if (!FIELDS[st].some(a => a[0] === f)) f = A.field[st] = FIELDS[st][0][0];
+    const o = { f, steel: test, wire: A.wire, thick: ['material', 'structure'].includes(st) ? 2 : st === 'cooling' ? 3 : 1 };
+    let inner, e = null;
+    const z = A.vz || (A.vz = { k: 1, x: 0, y: 0 });
+    { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + dims(e, m, W) + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
+    C.vpE = e;
+    const tb = [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + (e ? e.vs.toFixed(1) : '1') + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(e && st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', 'Dashed A-E line; T end of throat arc, A axis point'] : []).join('\n');
+    vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + (test ? '' : (legend(f, m) || keyLegend(f, m))) + (test ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock">' + tb + '</div><div class="probe" id="probe" hidden></div>';
+    C.wireView(m, e, o);
+    C.updateViewCursor();
+  };
+
+  C.updateViewCursor = () => {
+    const l = q('#vcur'), e = C.vpE; if (!l || !e) return; const x = A.cursor; if (x == null) { l.setAttribute('display', 'none'); return; }
+    l.setAttribute('display', ''); l.setAttribute('x1', e.X(x)); l.setAttribute('x2', e.X(x));
+  };
+
+  C.wireView = (m, e, o) => {
+    const vp = q('#vp'), svg = q('svg.eng', vp), pr = q('#probe', vp), z = A.vz;
+    const px2x = ev => { const r = svg.getBoundingClientRect(); return { x: e ? (((ev.clientX - r.left) - z.x) / z.k - e.left) / e.s + e.xa : null, y: (ev.clientY - r.top) }; };
+    let drag = null;
+    svg.addEventListener('mousedown', ev => { drag = { x: ev.clientX, y: ev.clientY, z0: { ...z }, moved: false }; });
+    window.addEventListener('mouseup', () => { if (drag && drag.moved) { C.drawView(); } drag = null; }, { once: true });
+    svg.addEventListener('mousemove', ev => {
+      if (drag) {
+        const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+        if (drag.moved) { z.x = drag.z0.x + dx; z.y = drag.z0.y + dy; const g = q('#vpg') || q('svg.eng > g'); if (g) g.setAttribute('transform', 'translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')'); }
+        return;
+      }
+      if (!e) { pr.hidden = true; return; }
+      const p = px2x(ev), x = p.x; if (x < m.xmin - 1 || x > m.xmax + 1) { pr.hidden = true; C.setCursor(A.cursor, null); return; }
+      const rr = (e.cy - (p.y - z.y) / z.k) / (e.s * e.vs); const ar = Math.abs(rr);
+      const r0 = m.rAt(x), w = m.wallAt(x), h = m.hAt(x); let reg = 'core'; if (ar > r0 + w + h + m.shellT) reg = null; else if (ar > r0 + w + h) reg = 'shell'; else if (ar > r0 + w) reg = 'coolant'; else if (ar > r0) reg = 'liner';
+      if (x < m.xmin) reg = 'inj'; const f = o.f;
+      let txt = 'x ' + fmt(x, 1) + ' mm, r ' + fmt(ar, 1) + ' mm';
+      if (reg) { txt += '  ' + (reg === 'core' ? 'Gas' : REGNAME[reg]); const v = value(f, reg, x, 0.5, m); if (v != null) txt += '  ' + FNAME[f] + ' ' + fmtv(f, v) + ' ' + dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || ''); else if (f === 'assign') txt += '  ' + (reg === 'inj' ? 'unassigned' : reg === 'coolant' ? ((engine.cfg.cooling || [])[0] || {}).coolant : engine.cfg.liner); }
+      pr.hidden = false; pr.textContent = txt; const rect = vp.getBoundingClientRect(); pr.style.left = Math.min(vp.clientWidth - pr.offsetWidth - 6, ev.clientX - rect.left + 14) + 'px'; pr.style.top = Math.max(2, ev.clientY - rect.top - 28) + 'px';
+      C.setCursor(Math.max(m.xmin, Math.min(m.xmax, x)), 'vp');
+    });
+    svg.addEventListener('mouseleave', () => { pr.hidden = true; });
+    svg.addEventListener('wheel', ev => { ev.preventDefault(); const k0 = z.k, k1 = Math.max(0.4, Math.min(8, k0 * (ev.deltaY < 0 ? 1.15 : 1 / 1.15))); const r = svg.getBoundingClientRect(), cx_ = ev.clientX - r.left, cy_ = ev.clientY - r.top; z.x = cx_ - (cx_ - z.x) * k1 / k0; z.y = cy_ - (cy_ - z.y) * k1 / k0; z.k = k1; C.drawView(); }, { passive: false });
+    svg.addEventListener('dblclick', () => { A.vz = { k: 1, x: 0, y: 0 }; C.drawView(); });
+  };
+
+  /* the stage field switch and spectrum toggle live in the content header, so they take the stage accent */
+  C.setField = k => { A.field[A.stage] = k; log('vp.odbDisplay.setPrimaryVariable(variableLabel=\'' + FNAME[k] + '\')'); C.renderHead(); C.drawView(); };
+  const log = m => C.log(m);
+  C.fieldName = FNAME; C.RAINBOW = RAINBOW; C.PERCEPT = PERCEPT; C.palN = palN; C.dispV = dispV; C.dispU = dispU; C.swatch = swatch; C.NB = NB;
+  C.viewValue = value;
+})(CAE);

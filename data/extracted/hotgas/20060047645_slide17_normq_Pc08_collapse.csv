@@ -1,0 +1,26 @@
+# source: Jones et al., AIAA 2006 (NTRS 20060047645), PDF p18 (slide 17, "Concentric Shear Coax Heat Flux Collapses to Two Separate Groups with Pc^0.8"); single-element concentric shear coax, LOX/GH2, 1-in ID chamber
+# quantity: normalized heat flux (dimensionless; normalization reference NOT STATED in the document, and Pc^0.8 scaling applied) vs axial distance from injector face, inches
+# method: figure-digitised from 110 dpi render of slide (rotated), axes calibrated from labelled ticks; reading resolution ~0.03 in normalized flux, ~0.2 in x; envelope-centre of each group of 2-5 curves, individual curves scatter +-0.03 to 0.05
+# group A (high early flux) labelled Pc=600 psia on slide 17; group B (slow rise) labelled Pc=300, 1000, 1200 psia on slide 17. NOTE slide 19 (PDF p20) labels group A "600-800 psia" and group B "300-600, 800-1200 psia": internal inconsistency, see md.
+# checked against image: yes
+# group,x_in,norm_q
+A,0.5,0.50
+A,1.0,0.63
+A,2.0,0.71
+A,3.0,0.73
+A,4.0,0.72
+A,5.0,0.70
+A,6.0,0.68
+A,8.0,0.65
+A,10.0,0.63
+A,12.0,0.61
+B,0.5,0.30
+B,1.0,0.37
+B,2.0,0.49
+B,3.0,0.57
+B,4.0,0.62
+B,5.0,0.65
+B,6.0,0.66
+B,8.0,0.64
+B,10.0,0.62
+B,12.0,0.61

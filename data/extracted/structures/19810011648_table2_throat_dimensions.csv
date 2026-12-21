@@ -1,0 +1,9 @@
+# source: NASA TP-1834 (NTRS 19810011648), Hannum and Price 1981, Table II "Throat dimensions" (PDF p18, printed p14)
+# transcription: table (typed numbers), checked against page image: yes. Down-arrows in the w column mean w=2.24 mm (0.088 in) for all rows.
+# w = channel width, h = channel height, t = hot-wall thickness, b = bulge (deformation). Area = channel cross-section (= w*h for the model rows; Bulged row area = baseline area + bulge area).
+# footnote a: experimental data, OFHC chamber 74 at 184 cycles; footnote b: wall thickness from source Fig 10 for 0.2159 mm deformation
+config,w_mm,w_in,h_mm,h_in,t_mm,t_in,b_mm,b_in,area_mm2,area_in2
+Baseline,2.24,0.088,2.946,0.1160,0.889,0.035,0,0,6.5990,0.01021
+Bulged,2.24,0.088,2.946,0.1160,0.889,0.035,0.2159,0.0085,6.8410,0.01203
+Bulged model,2.24,0.088,3.054,0.1203,0.889,0.035,0,0,6.8410,0.01203
+Thinned model,2.24,0.088,2.946,0.1160,0.533,0.021,0,0,6.5990,0.01021

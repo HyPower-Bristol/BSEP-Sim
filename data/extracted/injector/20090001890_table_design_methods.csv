@@ -1,0 +1,16 @@
+# source: NTRS 20090001890 (Kenny et al. 2008 slides), PDF page 11 (slide 11) table "Swirl Element Design Parameters" ; also p.15 film thickness values
+# transcription method: table (typed numbers); OCR text layer matched against typed text-layer, plausibility check against slide 15 values (0.43, 0.40, 0.31 mm)
+# checked against image: no for slide 11 (text layer clean, 'text' page type); slide 15/17 figures checked by image
+parameter,unit,Bazarov_prediction,Doumas_Laster_prediction
+Mass flow rate,kg/s,0.09,0.09
+Free cone spray angle,deg,49,52
+Pressure drop at design flow,MPa,1.72,2.09
+Discharge coefficient,-,0.463,0.414
+Film thickness,mm,0.43,0.40
+Orifice (tangential inlet) diameter,mm,1.58,1.58
+Orifice to centerline radius,mm,1.55,1.55
+Vortex chamber diameter,mm,3.35,3.35
+Orifice length,mm,3.73,N/A
+Vortex chamber length,mm,3.91,N/A
+Nozzle diameter,mm,2.08,2.08
+Nozzle length,mm,16.05,N/A

@@ -1,0 +1,6 @@
+# source: NTRS 19920016715 (Carlile & Quentmeyer, NASA TM-105679 / AIAA-92-3154), PDF page 7 (printed p.6), Tables 1 and 2. table, from text layer (clean) cross-checked to prose values
+# Coolant LH2, copper OFHC liner wall 0.089 cm, plug-nozzle apparatus, Pc 4.136 MPa, O/F 6.0 (GH2/LOX), throat heat flux ~97.1 MW/m2 (33 Btu/in2/s) at baseline
+config,aspect_ratio_throat,n_passages_throat,height_cm,width_cm,life_cycles,fatigue_damage,notes
+1 (baseline),0.75,72,0.127,0.170,200,progressive,cracks at 200 cycles
+2,1.50,100,0.152,0.102,590,progressive,cracks at 590 cycles
+3,5.00,400,0.127,0.0254,>440,none,no failure at 440 cycles; bifurcated 100/200/400 passages along length

@@ -1,0 +1,5 @@
+case,placeholder_fins,experimental_apogee_m,implied_mass_kg,note
+B4-4,False,64.0,0.1003110366567362,"diagnostic only: designation-derived rectangular thrust, placeholder fins, no tuning"
+C6-3,False,151.5,0.11215779148440697,"diagnostic only: designation-derived rectangular thrust, placeholder fins, no tuning"
+B4-4,True,64.0,0.09966990542124135,"diagnostic only: designation-derived rectangular thrust, placeholder fins, no tuning"
+C6-3,True,151.5,0.11047499534396858,"diagnostic only: designation-derived rectangular thrust, placeholder fins, no tuning"

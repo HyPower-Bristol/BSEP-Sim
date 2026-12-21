@@ -1,0 +1,18 @@
+# source: NASA CR-165585 (NTRS 19820013379), Porowski, Badlani, Kasraie, O'Donnell, Peterson 1981 "Development of a simplified procedure for thrust chamber life prediction"
+# section A: NARloy-Z fatigue curve as typed into the Appendix C FORTRAN program input (PDF p58, printed p54). transcription: table (typed), checked against page image: yes. Strain range units not printed in the source listing; the plotted curve (Fig A-4, PDF p57) uses 'total strain range (percent)', so values are read as percent.
+# section B: OFHC copper fatigue curve read off Fig A-3 (PDF p53, printed p49): FIGURE-DIGITISED, reading resolution about +-10 percent of value (log axes, thin curve). Conditions printed on figure: OFHC copper annealed, strain rate 0.002 1/s, temperature 810 K, total strain range (percent).
+# section C: NARloy-Z Fig A-4 (PDF p57): straight line on log-log; endpoint readings figure-digitised +-10 percent: (100 cycles, ~6.3 pct) and (10000 cycles, ~0.65 pct). Conditions: strain rate 0.002 1/s, 810 K. NOTE the program-input table in section A differs from these plotted readings at 100 cycles (5.9 vs ~6.3 pct) - flagged, not resolved.
+section,material,cycles_to_fracture,total_strain_range_percent,transcription
+A,NARloy-Z,10,18.0,table
+A,NARloy-Z,100,5.9,table
+A,NARloy-Z,4000,1.0,table
+A,NARloy-Z,500000,0.10,table
+B,OFHC copper annealed 810 K,100,2.2,figure-digitised
+B,OFHC copper annealed 810 K,200,1.65,figure-digitised
+B,OFHC copper annealed 810 K,500,1.1,figure-digitised
+B,OFHC copper annealed 810 K,1000,0.80,figure-digitised
+B,OFHC copper annealed 810 K,2000,0.62,figure-digitised
+B,OFHC copper annealed 810 K,5000,0.50,figure-digitised
+B,OFHC copper annealed 810 K,10000,0.44,figure-digitised
+C,NARloy-Z 810 K,100,6.3,figure-digitised
+C,NARloy-Z 810 K,10000,0.65,figure-digitised

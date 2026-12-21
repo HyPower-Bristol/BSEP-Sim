@@ -1,0 +1,4 @@
+smooth_in_throat_radii,throat_radius_mm_inviscid,throat_radius_mm_displaced,mdot_inviscid,mdot_displaced,mdot_cfd_SA,mdot_cfd_SST,mdot_diff_vs_SA,mdot_diff_vs_SST,q_peak_MW,mean_q_diff_vs_SA,mean_q_diff_vs_SST,euler_converged
+0.5,8.214,8.32599,0.79225,0.814013,0.815,0.8177,-0.00121151,-0.00450945,20.2378,-0.238709,-0.0973067,False
+1,8.214,8.33351,0.79225,0.815479,0.815,0.8177,0.000587884,-0.002716,20.2413,-0.237462,-0.0956022,True
+2,8.214,8.31336,0.79225,0.81156,0.815,0.8177,-0.00422036,-0.00750837,20.24,-0.240277,-0.098509,False

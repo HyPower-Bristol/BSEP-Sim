@@ -1,0 +1,14 @@
+# sources: 20180006088 Gradl et al AIAA-2018-4625 slides (PDF p8 chamber overview, p14 nozzle table image-checked yes); 20170008950 Gradl et al AIAA-2017-4670 (text pp14,22; text layer only); 20190030435 Gradl et al AIAA-2019-4390 (Table 4 PDF p8 image-checked yes)
+# transcription method: table / text. All chambers except the first IN718 throat section are Cu-alloy liners (GRCop-84, C-18150) -- NOT directly applicable to LPBF IN718 regen chamber life. No chamber cycle-to-failure data for IN718 anywhere in these three sources; no failure of any hot-fired unit reported in the pages read (failures reported are build failures, HIP/post-process cracks and hot-wall pinhole leaks at proof/water-flow, see below)
+source,item,propellants,material,starts,hotfire_time_s,Pc_or_thrust,notes
+20190030435 Table4,VO Chamber 1 (VO1) 2 klbf bimetallic,LOX/RP-1,GRCop-84 SLM liner (HIP) + DED Inconel 625 jacket,11,475,peak Pc 1048 psig (7.2 MPa) peak MR 2.84,as-built channel surface; TS115 TEA/TEB ignition
+20190030435 Table4,VO Chamber 3 (VO3),LOX/RP-1,C-18150 SLM liner (HIP+solution+age) + DED Inconel 625 jacket,9,405,peak Pc 1080 psig (7.4 MPa) peak MR 2.84,VO3 channel flow resistance 30 pct higher than VO1 (rougher channels)
+20190030435 text,program PJ024 total,LOX/RP-1,as above,20 (tests),880 (over 880 s),Pc 539-1080 psig; MR 2.22-2.84,
+20180006088 p8,MSFC AM chambers 2013-2018 overview,LOX/GH2 LOX/LCH4 LOX/RP-1,Inco 625; Inco 718; GRCop-84; C-18150; Monel K-500,>110 starts,>6100 (Cu-alloy chambers),not stated per chamber,slide-level summary
+20180006088 p14,800 lbf radiatively-cooled nozzle PD020C,LOX/GH2,SLM Inconel 718,1,30,800 lbf,only IN718 combustion-device line in the slide table; radiatively cooled (not regen)
+20180006088 p14,1400 lbf LWDC regen nozzle,LOX/GH2,Inco 625,9,880,1400 lbf,
+20180006088 p14,INFCR,LOX/GH2,SLM Inco 625,12,147,,
+20180006088 p10,workhorse SLM liners (3),LOX/GH2 water-cooled,2x GRCop-84 + 1x C-18150,not stated,not stated,1200-1500 lbf,no erosion indicated even with wall temperatures >1000 F (stated)
+20170008950 p14,initial methane regen throat section,LOX/CH4,SLM Inconel 718,not stated,not stated,not stated,text: 'successfully hot-fire tested' (no conditions, no life data)
+20170008950 p22,1.2K slip-jacket chamber,LOX/GH2,SLM GRCop-84 liner + stainless slip jacket,23,2365,Pc design up to 1100 psia (p~17),no erosion observed; design coolant pressure 2000 psig
+# failures/issues recorded (text layer): build failures from residual-stress cracking and recoater contact (20170008950 pp ~4-5); small cracks in thin ribs at post-build stage, TIG repairs, hot wall pinhole leaks at low proof pressure in first one-piece GRCop-84 chamber (20170008950 p~19-20); all Cu-alloy

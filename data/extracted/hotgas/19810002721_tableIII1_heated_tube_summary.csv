@@ -1,0 +1,15 @@
+# source: Gross, NAS 9-15958 Task I data dump (NTRS 19810002721), PDF p85 (printed p77), Table III-I "Heated Tube Test Summary" (ALRC heated-tube tests HTB6-797-nnn, propane)
+# method: table (typed from rotated 170 dpi image; checked: yes). Test 102 label is damaged in the scan (reads ". ?"); sequence and PDF p86/p130 test-list use 102.
+# test,inlet_pressure_psia,inlet_temp,inlet_velocity_ft_s,max_heat_flux_BTU_in2_s,objective
+101,1000,Ambient,50,4,SC-FC evaluate heat transfer coefficient
+102,1000,Ambient,150,10,SC-FC velocity effects
+103,750-1800,Ambient,100,10,SC-FC velocity and pressure effects
+104,750-1800,-44F (NBP),50,6,SC-FC bulk temperature effects
+105,750-1800,-44F (NBP),100,10,SC-FC bulk temperature effects
+106,500,-44F (NBP),100,7,Sub-FC; NUB; FB; evaluate coefficients and determine burnout flux
+107,1800,Ambient,50,6,SC-FC coking at low velocity
+108,1800,Ambient,150,10,SC-FC coking at high velocity
+109,500,-175F,125,12,Sub-FC; NUB; FB; bulk temperature effects
+110,500,-250F,100,6,Sub-FC; bulk temperature effects
+111,500,-250F,100,11,Sub-FC; NUB; FB; bulk temperature effects
+112,1800,Ambient,50,6,SC-FC coking with instrument grade (99.5% purity) propane
