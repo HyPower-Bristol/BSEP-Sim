@@ -1219,7 +1219,9 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
 def cold_flow(hw: Hardware, fluid_fuel="WATER", fluid_ox="WATER", T=293.15, dps=(4e5, 6e5, 8e5, 10e5, 12e5, 16e5, 20e5)):
     """Predicted cold-flow table, each circuit alone and discharging to ambient: flow through the injector at each dP
     (CdA from the hardware, propellant CdA divided by F for water), and the jacket+injector series flow at each fuel
-    delivery pressure. Rows: dP, injector flow, jacket+injector flow, jacket dP. Hand check: mdot = CdA sqrt(2 rho dP)."""
+    delivery pressure. Rows: dP, injector flow, jacket+injector flow, jacket dP. Hand check: mdot = CdA sqrt(2 rho dP).
+    With a jacket every row carries jacket_ok; where the series flow has no solution jacket_ok is False, the two jacket
+    values are None and `reason` says why."""
     fac = hw.as_built.cda_water_to_propellant
     rows = []
     cf, nf = hw.effective_cda("fuel")
@@ -1233,13 +1235,15 @@ def cold_flow(hw: Hardware, fluid_fuel="WATER", fluid_ox="WATER", T=293.15, dps=
             r["ox_injector_kg_s"] = orifice_flow(co / (fac if fluid_ox.upper() == "WATER" else 1.0), rho_o, dp)
         if cf and hw.config.cooling is not None:
             c = cf / (fac if fluid_fuel.upper() == "WATER" else 1.0)
+            hi = orifice_flow(c, rho_f, dp)              # injector alone: the series flow cannot exceed it
             try:
                 m = brentq(lambda m: orifice_dp(c, rho_f, m) + jacket_dp_isothermal(hw, fluid_fuel, m, T, 5e5) - dp,
-                           1e-4, 5.0)
-                r["fuel_jacket_plus_injector_kg_s"] = m
-                r["jacket_dp_bar"] = jacket_dp_isothermal(hw, fluid_fuel, m, T, 5e5) / BAR
-            except ValueError:
-                pass
+                           1e-6 * hi, hi)
+                r.update(fuel_jacket_plus_injector_kg_s=m, jacket_dp_bar=jacket_dp_isothermal(hw, fluid_fuel, m, T, 5e5) / BAR,
+                         jacket_ok=True)
+            except (ValueError, RuntimeError) as e:
+                r.update(fuel_jacket_plus_injector_kg_s=None, jacket_dp_bar=None, jacket_ok=False,
+                         reason=f"jacket plus injector flow not solved: {e}")
         rows.append(r)
     return rows
 

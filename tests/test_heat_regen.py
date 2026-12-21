@@ -269,3 +269,12 @@ def test_split_channels_match_doubled_count_and_conserve_energy():
     q = rp.circuits[0]
     leg = q["legs"][0]
     assert q["Q"] == pytest.approx(rp.mdot_fuel * (leg.H_out - leg.H_in), rel=1e-6)
+
+
+def test_colebrook_closed_form_satisfies_the_equation_at_any_reynolds_number():
+    """Residual of 1/sqrt(f) + 2 log10(rr/3.7 + 2.51/(Re sqrt f)) from Re 0.1 to 1e8, and a Moody-chart value."""
+    for re in (0.1, 3.0, 50.0, 2e3, 1e4, 1e6, 1e8):
+        for rr in (0.0, 1e-5, 1e-2, 0.2):
+            x = 1.0 / math.sqrt(regen.colebrook(re, rr))
+            assert x + 2.0 * math.log10(rr / 3.7 + 2.51 * x / re) == pytest.approx(0.0, abs=1e-8 * x)
+    assert regen.colebrook(1e5, 1e-3) == pytest.approx(0.0222, abs=1e-4)

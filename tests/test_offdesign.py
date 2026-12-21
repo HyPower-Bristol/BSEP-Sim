@@ -6,6 +6,7 @@ import csv
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from bsep_sim.engine import io
@@ -211,12 +212,45 @@ def test_imported_contour_matches_parametric(hw, tmp_path):
 
 # --- cold flow, blowdown -----------------------------------------------------------------------------------------
 
+def _jacket_dp_haaland(hw, mdot, rho=998.2, mu=1.0016e-3):
+    """Friction drop of water at 20 C through the jacket, f from Haaland 1983 (explicit, within 2 % of Colebrook)."""
+    from bsep_sim.engine import analysis as an
+    cfg = hw.as_built_config()[0]
+    k, con = cfg.cooling[0], an.build_contour(cfg, hw.r_t)
+    ch = an.build_channels(k, con)
+    xs = np.linspace(*sorted((an._where(k.x_from, con), an._where(k.x_to, con))), k.n_stations)
+    g = []
+    for x in xs:
+        *_, area, dh = ch.section(x, con.radius(x))
+        G = mdot / ch.n / ch.branches(x) / area
+        f = (-1.8 * math.log10((ch.rel_roughness(dh) / 3.7) ** 1.11 + 6.9 * mu / (G * dh))) ** -2
+        g.append(f / dh * G ** 2 / (2 * rho) * ch.path_factor(x))
+    ds = np.hypot(np.diff(xs), np.diff([con.radius(x) for x in xs]))
+    return k.n_legs * float(np.sum(0.5 * (np.array(g[1:]) + np.array(g[:-1])) * ds))
+
+
+def test_cold_flow_failure_is_a_flagged_row(hw, monkeypatch):
+    def fail(*a, **k):
+        raise ValueError("forced failure")
+    monkeypatch.setattr(od, "jacket_dp_isothermal", fail)
+    rows = od.cold_flow(hw, dps=(6e5, 12e5))
+    assert len(rows) == 2
+    for r in rows:
+        assert r["jacket_ok"] is False and "forced failure" in r["reason"]
+        assert r["fuel_jacket_plus_injector_kg_s"] is None and r["jacket_dp_bar"] is None
+        assert r["fuel_injector_kg_s"] > 0 and r["ox_injector_kg_s"] > 0
+
+
 def test_cold_flow_and_blowdown_hand(hw):
-    hw1 = freeze(io.load(ROOT / "configs/example_1kN_50bar.yaml"))      # the demo jacket's Colebrook solve fails at the 1e-4 kg/s bracket end
-    rows = od.cold_flow(hw1, dps=(12e5,))
-    r = rows[0]
-    assert r["fuel_injector_kg_s"] == pytest.approx(hw1.cda_fuel.value * math.sqrt(2 * 998.2 * 12e5), rel=2e-3)
+    r = od.cold_flow(hw, dps=(12e5,))[0]
+    assert r["jacket_ok"]
+    assert r["fuel_injector_kg_s"] == pytest.approx(hw.cda_fuel.value * math.sqrt(2 * 998.2 * 12e5), rel=2e-3)
     assert 0 < r["fuel_jacket_plus_injector_kg_s"] < r["fuel_injector_kg_s"]
+    # the two pressure drops add up to the total, and the jacket share repeats with Haaland's explicit friction factor
+    m = r["fuel_jacket_plus_injector_kg_s"]
+    inj = 12e5 * (m / r["fuel_injector_kg_s"]) ** 2
+    assert inj + r["jacket_dp_bar"] * BAR == pytest.approx(12e5, rel=1e-9)
+    assert r["jacket_dp_bar"] * BAR == pytest.approx(_jacket_dp_haaland(hw, m), rel=0.02)
     d1 = od.jacket_dp_isothermal(hw, "WATER", 0.2, 293.15, 5e5)
     d2 = od.jacket_dp_isothermal(hw, "WATER", 0.4, 293.15, 5e5)
     assert 3.4 < d2 / d1 < 4.05                                                        # friction ~ m^1.8-2
