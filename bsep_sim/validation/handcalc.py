@@ -539,6 +539,7 @@ def engine_checks(res) -> list[HandCheck]:
         out += _section(_n2o_feed, res)
     out += _section(_thermal_options, res)
     out += _section(_survival, res)
+    out += _section(_injector_face, res)
     return out
 
 
@@ -1045,6 +1046,50 @@ def _thermal_options(res):
             out.append(_mk(S, "TBC bond-line temperature", "T_bond = T_wg + q t_bond / k_bond, maximum over stations",
                            {"t_bond, k_bond": f"{cg.bond_thickness * 1e6:.0f} um, {cg.bond_conductivity:g} W/(m K)"},
                            hb, res.summary["tbc_T_bond_max"], "K", "Within 0.1 %: one line of arithmetic.", (0.999, 1.001)))
+    return out
+
+
+def _injector_face(res):
+    """Injector face plate as a thin annular fin in closed form (Bessel functions), against the 2-D finite-volume cell."""
+    f = getattr(res, "injector_face", None)
+    if f is None:
+        return []
+    from scipy.special import i0, i1, k0, k1
+    S = "Injector face"
+    tag = "given" if "given" in f["cells"] else "mid"
+    c, fc = f["cells"][tag], res.config.injector_face
+    a, b, t, hb, hh, Tb = f["r_hole"], f["r_cell"], fc.thickness, f["h_back"], f["h_bore"], f["T_cool"]
+    q = c.Q / (math.pi * (b * b - a * a))                         # mean gas flux of the run
+    k = res.liner.conductivity(float(np.mean(c.T))) if fc.material is None and res.liner is not None else None
+    if k is None:
+        from bsep_sim.materials import liner as lm
+        k = lm.get(f["material"]).conductivity(float(np.mean(c.T)))
+    U = 1.0 / (1.0 / hb + t / (2.0 * k))                           # mid-plane to the coolant behind the plate
+    m = math.sqrt(U / (k * t))
+    # theta = q/U + C1 I0(m r) + C2 K0(m r), theta' = 0 at b, k theta' = hh theta at a
+    M = np.array([[m * i1(m * b), -m * k1(m * b)], [k * m * i1(m * a) - hh * i0(m * a), -k * m * k1(m * a) - hh * k0(m * a)]])
+    C = np.linalg.solve(M, [0.0, hh * q / U])
+    th = lambda r: q / U + C[0] * i0(m * r) + C[1] * k0(m * r)          # noqa: E731
+    hand = Tb + th(b) + q * t / (2.0 * k)
+    out = [_mk(S, "Hottest point of the injector face plate (between the passages)",
+               "annular fin: T = Tb + q/U + C1 I0(m r) + C2 K0(m r) + q t/(2k), m = sqrt(U/(k t)), 1/U = 1/h_back + t/(2k), insulated at the cell edge, h_bore at the passage",
+               {"q (mean of the run)": _v(q / 1e6, "MW/m2"), "k at the mean plate T": _v(k, "W/(m K)"), "t": _v(t * 1e3, "mm"), "passage and cell radius": f"{a * 1e3:.2f}, {b * 1e3:.2f} mm",
+                "h_back, h_bore": f"{hb:.0f}, {hh:.0f} W/(m2 K)", "Tb": _v(Tb, "K"), "m b": _v(m * b)},
+               hand, float(c.T_face.max()), "K", "Within 7 %: one conductivity, one mean flux and a thin plate in place of the 2-D field.", (0.93, 1.07))]
+    n = f["n"]
+    dT = q * f["solid"] * n / (f["mdot"] * f["state"].cp)
+    if tag == "given":
+        out.append(_mk(S, "Fuel temperature rise behind the face", "dT = q x solid face area / (mdot cp)", {"solid face area": _v(f["solid"] * n * 1e4, "cm2"), "mdot": _v(f["mdot"], "kg/s")},
+                       fc.heat_flux * f["solid"] * n / (f["mdot"] * f["state"].cp), res.summary["face_fuel_rise"], "K", "Within 0.5 %: the plate is steady, so all the heat reaches the fuel.", (0.995, 1.005)))
+    else:
+        x0 = res.contour.x_injector
+        g = _Gas(res)
+        Tf = float(np.sum(c.T_face * c.r) / np.sum(c.r))                 # area mean: equal steps in r, area goes with r
+        qB = bartz_h(g.D, g.Rc, g.mu, g.cp, g.pr, g.G, (float(res.contour.radius(x0)) / res.contour.r_t) ** 2, mach_from_eps((float(res.contour.radius(x0)) / res.contour.r_t) ** 2, g.g, False),
+                     g.g, Tf / g.T0, 0.026) * (g.T0 - Tf)
+        out.append(_mk(S, "Mean heat flux on the injector face (middle of the range)", "0.51 x Bartz 1957 at the barrel area ratio and the mean face temperature",
+                       {"q Bartz": _v(qB / 1e6, "MW/m2"), "mean face T (by area)": _v(Tf, "K"), "fuel rise": _v(dT, "K")}, 0.51 * qB / 1e6, q / 1e6, "MW/m2",
+                       "Within 3 %: Bartz by hand at one mean temperature.", (0.97, 1.03)))
     return out
 
 

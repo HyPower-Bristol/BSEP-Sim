@@ -99,6 +99,7 @@ nav:
       - Gas-side integral boundary layer: models/heat-gas-integral.md
       - Coolant-channel roughness by print orientation: models/heat-roughness-orientation.md
       - Survival screens (blocked channel, axial, TBC, decomposition): models/heat-survival-screens.md
+      - Injector face heat flux and plate temperature: models/heat-injector-face.md
       - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
       - Throttle map and sweep: models/engine-throttle.md
       - Test day on fixed hardware: models/test-day.md
