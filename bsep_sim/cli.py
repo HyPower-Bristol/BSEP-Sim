@@ -615,7 +615,7 @@ def main(argv=None):
             return 0
         print("\n".join(f"- {c}" for c in changes))
         print(diff, end="")
-        print(f"\nwritten ({a.file}.bak keeps the original)" if written else "\nnot written (add --write)")
+        print("\nwritten" if written else "\nnot written (add --write)")
         return 0
     if a.cmd in ("fire", "envelope", "compare-fire", "plan", "extension"):
         from bsep_sim.engine.offdesign import cli_main

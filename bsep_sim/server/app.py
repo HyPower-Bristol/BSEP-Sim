@@ -208,7 +208,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
 
     @app.get("/api/presets/{name}")
     async def preset(name: str):
-        return JSON(dict(name=name, config=store.get_preset(name)))
+        return JSON(store.opened("preset", name))
 
     @app.get("/api/designs")
     async def designs():
@@ -216,7 +216,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
 
     @app.get("/api/designs/{name}")
     async def design(name: str):
-        return JSON(dict(name=name, config=store.get_design(name)))
+        return JSON(store.opened("design", name))
 
     @app.put("/api/designs/{name}")
     async def save(name: str, request: Request):

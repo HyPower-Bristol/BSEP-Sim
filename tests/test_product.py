@@ -21,7 +21,7 @@ EXAMPLE = "configs/example_1kN_50bar.yaml"
 
 def _coarse(n=20, **top):
     d = yaml.safe_load(open(E4, encoding="utf-8"))
-    d["cooling"]["n_stations"] = n
+    d["cooling"][0]["n_stations"] = n
     d.update(top)
     return EngineConfig.model_validate(d)
 

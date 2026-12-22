@@ -1,5 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
+import json
 import shutil
 from pathlib import Path
 
@@ -14,6 +15,8 @@ from bsep_sim.engine.hardware import Hardware
 
 ROOT = Path(__file__).resolve().parents[1]
 _real = lambda d: sorted(p for p in d.glob("*.yaml") if not p.name.startswith("._"))  # noqa: E731  (exFAT AppleDouble files)
+RELEASE = ROOT / "tests/data/release-0.1.0-alpha.1"             # the example files and the fields of that release, never edited
+RELEASED = sorted(p for p in RELEASE.glob("*.yaml") if p.name != "flight_example.yaml")
 CONFIGS = [p for p in _real(ROOT / "configs") if p.name != "flight_example.yaml"]
 HARDWARE = _real(ROOT / "configs" / "hardware") + _real(ROOT / "data" / "uploads" / "hardware")
 
@@ -35,17 +38,18 @@ def test_every_hardware_file_loads(p):
     assert h.schema_version == migrate.HARDWARE_VERSION and h.config.schema_version == migrate.CONFIG_VERSION
 
 
-def test_old_file_loads_with_one_line_notice(capsys):
-    cfg = io.load(ROOT / "configs" / "example_1kN_50bar.yaml")
+def test_old_file_loads_with_a_list_of_its_changes_once(capsys):
+    cfg = io.load(RELEASE / "e4_like.yaml")
     err = capsys.readouterr().err
-    assert len(err.strip().splitlines()) == 1 and "bsep migrate" in err
-    io.load(ROOT / "configs" / "example_1kN_50bar.yaml")
+    assert "  - schema_version 0 -> 2\n" in err and "  - cooling: a single mapping became a one-circuit list\n" in err
+    assert "The file itself is unchanged" in err and "bsep migrate" in err
+    io.load(RELEASE / "e4_like.yaml")
     assert capsys.readouterr().err == ""
     assert cfg.schema_version == migrate.CONFIG_VERSION
 
 
 def test_old_and_stamped_files_give_identical_results(tmp_path):
-    src = ROOT / "configs" / "example_1kN_50bar.yaml"
+    src = RELEASE / "example_1kN_50bar.yaml"
     d = yaml.safe_load(src.read_text(encoding="utf-8"))
     assert "schema_version" not in d
     a = analyze(io.load(src), run_regen=False).summary
@@ -67,7 +71,7 @@ def test_single_cooling_mapping_becomes_a_list():
 def test_newer_version_is_refused(tmp_path):
     d = yaml.safe_load((ROOT / "configs" / "example_1kN_50bar.yaml").read_text(encoding="utf-8"))
     (tmp_path / "f.yaml").write_text(yaml.safe_dump({**d, "schema_version": migrate.CONFIG_VERSION + 1}), encoding="utf-8")
-    with pytest.raises(io.ConfigError, match="newer"):
+    with pytest.raises(io.ConfigError, match="saved by a newer version of BSEP-Sim .schema version 3, this program reads up to 2.. Update"):
         io.load(tmp_path / "f.yaml")
 
 
@@ -77,12 +81,12 @@ def test_migrate_dry_run_then_write_keeps_bak_and_comments(tmp_path, capsys):
     before = f.read_text(encoding="utf-8")
     assert cli.main(["migrate", str(f)]) == 0
     assert f.read_text(encoding="utf-8") == before and not (tmp_path / "c.yaml.bak").exists()
-    assert "+schema_version: 1" in capsys.readouterr().out
+    assert f"+schema_version: {migrate.CONFIG_VERSION}" in capsys.readouterr().out
     assert cli.main(["migrate", str(f), "--write"]) == 0
     assert (tmp_path / "c.yaml.bak").read_text(encoding="utf-8") == before
     after = f.read_text(encoding="utf-8")
     assert after.startswith("# Demo engine") and sum(ln.startswith("schema_version:") for ln in after.splitlines()) == 1
-    assert yaml.safe_load(after) == {**yaml.safe_load(before), "schema_version": 1}
+    assert yaml.safe_load(after) == {**yaml.safe_load(before), "schema_version": migrate.CONFIG_VERSION}
     capsys.readouterr()
     assert cli.main(["migrate", str(f)]) == 0
     assert "already" in capsys.readouterr().out
@@ -98,7 +102,7 @@ def test_migrate_hardware_stamps_file_and_nested_config(tmp_path):
     f.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["migrate", str(f), "--write"]) == 0
     d = yaml.safe_load(f.read_text(encoding="utf-8"))
-    assert d["schema_version"] == 1 and d["config"]["schema_version"] == 1
+    assert d["schema_version"] == migrate.HARDWARE_VERSION and d["config"]["schema_version"] == migrate.CONFIG_VERSION
     assert Hardware.load(f).fingerprint() == h.fingerprint()
 
 
@@ -125,3 +129,155 @@ def test_hardware_save_load_roundtrip_carries_version(tmp_path):
     h.save(tmp_path / "x.yaml")
     assert yaml.safe_load((tmp_path / "x.yaml").read_text(encoding="utf-8"))["schema_version"] == migrate.HARDWARE_VERSION
     assert Hardware.load(tmp_path / "x.yaml").fingerprint() == h.fingerprint()
+
+
+# ---------- files of release 0.1.0-alpha.1 ----------
+def values(d, pre=()):
+    """{path: value} of every entry of a file, with a single cooling block read as a list of one."""
+    if isinstance(d, dict):
+        return {k: v for a, b in d.items() for k, v in values([b] if a == "cooling" and isinstance(b, dict) else b, (*pre, a)).items()}
+    if isinstance(d, list):
+        return {k: v for i, b in enumerate(d) for k, v in values(b, (*pre, i)).items()}
+    return {pre: d}
+
+
+@pytest.mark.parametrize("p", RELEASED, ids=lambda p: p.stem)
+def test_a_release_file_opens_and_keeps_every_entry(p, tmp_path, capsys):
+    old = yaml.safe_load(p.read_text(encoding="utf-8"))
+    new, changes = migrate.upgrade(old)
+    assert changes and changes[0].startswith("schema_version") and new["schema_version"] == migrate.CONFIG_VERSION
+    a, b = values(old), values(new)
+    a.pop(("schema_version",), None), b.pop(("schema_version",))
+    assert a == b
+    cfg = io.load(p)
+    err = capsys.readouterr().err
+    assert all(f"  - {c}\n" in err for c in changes)
+    # the entry that was read is the entry of the file
+    got = values(json.loads(cfg.model_dump_json()))
+    for path, v in a.items():
+        assert got[path] == (pytest.approx(float(v)) if isinstance(got[path], (int, float)) and not isinstance(v, bool) and v is not None else v), path
+    f = tmp_path / p.name
+    shutil.copy(p, f)
+    assert cli.main(["migrate", str(f), "--write"]) == 0
+    assert io.load(f) == cfg and migrate.migrate_file(f)[1] == []
+
+
+@pytest.mark.parametrize("name", ["demo_3kN_40bar", "e4_like"])
+def test_a_release_file_gives_the_results_of_its_migrated_copy(name):
+    a, b = (analyze(io.load(d / f"{name}.yaml"), ipa_table=True) for d in (RELEASE, ROOT / "configs"))
+    assert repr(a.summary) == repr(b.summary) and a.flags == b.flags          # repr: a missing life is NaN in both
+
+
+def test_a_release_hardware_file_opens(capsys):
+    h = Hardware.load(RELEASE / "hardware/demo_3kN_40bar.hardware.yaml")
+    err = capsys.readouterr().err
+    assert "schema_version 1 -> 2" in err and "config.schema_version 1 -> 2" in err
+    assert h == Hardware.load(ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml")
+
+
+def test_fields_since_the_release():
+    """What a file of the last release may rely on. A field that goes, or a default that changes, needs a migration step. New or changed
+    fields need a higher version, so that the released program refuses the newer file by its number."""
+    old = json.loads((RELEASE / "fields.json").read_text(encoding="utf-8"))
+    for kind, model, version in (("config", EngineConfig, migrate.CONFIG_VERSION), ("hardware", Hardware, migrate.HARDWARE_VERSION)):
+        now = fields(model)
+        was = old[kind]
+        assert not set(was) - set(now), "fields were removed: add a migration step"
+        skip = lambda k: k.endswith("schema_version")                                                    # noqa: E731
+        assert not [k for k in was if not skip(k) and was[k].get("default") != now[k].get("default")], "defaults changed: add a migration step"
+        ranges = ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "enum")
+        moved = {k.removeprefix("config.") for k in was if not skip(k) and any(was[k].get(r) != now[k].get(r) for r in ranges if r != "enum" or not set(was[k].get(r, [])) <= set(now[k].get(r, [])))}
+        assert moved == {"injector.cone_ox_deg", "injector.n_elements", "injector.n_inlets_ox", "injector.n_inlets_fuel", "orifice_injector.cd_ox",
+                         "orifice_injector.cd_fuel", "orifice_injector.n_holes_ox", "orifice_injector.n_holes_fuel"}, "write a tighter range into docs/models/schema.md"
+        if set(now) - set(was):
+            assert version > was["schema_version"]["default"], "fields were added since the release: raise the version"
+
+
+def fields(model):
+    """{path: default and range} of every field of a schema, as in fields.json."""
+    j = model.model_json_schema()
+    defs, out = j.get("$defs", {}), {}
+
+    def walk(s, pre, seen):
+        if "$ref" in s:
+            n = s["$ref"].split("/")[-1]
+            return None if n in seen else walk({**defs[n], **{k: v for k, v in s.items() if k != "$ref"}}, pre, (*seen, n))
+        for x in (y for k in ("anyOf", "oneOf", "allOf") for y in s.get(k, [])):
+            walk(x, pre, seen)
+        if isinstance(s.get("items"), dict):
+            walk(s["items"], pre + "[]", seen)
+        for k, v in s.get("properties", {}).items():
+            keep = ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "enum")
+            d = {x: v[x] for x in ("default", *keep) if x in v}
+            for alt in v.get("anyOf", []):
+                d.update({x: alt[x] for x in keep if x in alt})
+            out[f"{pre}.{k}" if pre else k] = d
+            walk(v, f"{pre}.{k}" if pre else k, seen)
+    walk(j, "", ())
+    return out
+
+
+def test_an_entry_that_is_read_in_another_way_is_listed(tmp_path, capsys):
+    text = (RELEASE / "demo_3kN_40bar.yaml").read_text(encoding="utf-8").replace("T_wg_max: {max: 1255.0", "T_wg_max: {max: 1400.0")
+    (tmp_path / "d.yaml").write_text(text, encoding="utf-8")
+    cfg = io.load(tmp_path / "d.yaml")
+    assert cfg.limits["T_wg_max"]["max"] == 1400.0
+    assert "limits.T_wg_max is kept in the file and read in another way: the design file's 1400 K is above the 1255 K held" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("ext", ["yaml", "json"])
+def test_a_key_given_twice_is_refused(tmp_path, ext):
+    f = tmp_path / f"d.{ext}"
+    text = (RELEASE / "example_1kN_50bar.yaml").read_text(encoding="utf-8")
+    if ext == "json":
+        text = json.dumps(yaml.safe_load(text)).replace('"operating": {', '"operating": {"pc": 1e5, ', 1)
+    else:
+        text = text.replace("operating:\n", "operating:\n  pc: 1.0e+5\n", 1)
+    f.write_text(text, encoding="utf-8")
+    with pytest.raises(io.ConfigError, match="'pc' is given twice"):
+        io.load(f)
+
+
+def test_a_second_migration_keeps_the_first_backup(tmp_path, capsys):
+    f = tmp_path / "c.yaml"
+    shutil.copy(RELEASE / "example_1kN_50bar.yaml", f)
+    (tmp_path / "c.yaml.bak").write_text("first", encoding="utf-8")
+    assert cli.main(["migrate", str(f), "--write"]) == 0 and "kept as c.yaml.bak2" in capsys.readouterr().out
+    assert (tmp_path / "c.yaml.bak").read_text(encoding="utf-8") == "first"
+    assert (tmp_path / "c.yaml.bak2").read_bytes() == (RELEASE / "example_1kN_50bar.yaml").read_bytes()
+
+
+# ---------- the app ----------
+@pytest.fixture()
+def designs(tmp_path, monkeypatch):
+    from bsep_sim.server import store
+    monkeypatch.setattr(store, "DESIGNS", tmp_path)
+    return store
+
+
+def test_the_app_lists_the_changes_of_an_old_design_and_leaves_the_file(designs, tmp_path):
+    shutil.copy(RELEASE / "e4_like.yaml", tmp_path / "old.yaml")
+    before = (tmp_path / "old.yaml").read_bytes()
+    r = designs.opened("design", "old")
+    assert r["changes"] == ["schema_version 0 -> 2", "cooling: a single mapping became a one-circuit list"] and r["config"]["schema_version"] == 2
+    assert (tmp_path / "old.yaml").read_bytes() == before
+    assert designs.opened("preset", "demo_3kN_40bar")["changes"] == []
+
+
+def test_the_app_refuses_a_newer_design_in_plain_words(designs, tmp_path):
+    from bsep_sim.server import inputs
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    (tmp_path / "new.yaml").write_text(yaml.safe_dump({**d, "schema_version": 9}), encoding="utf-8")
+    with pytest.raises(inputs.InputError, match="saved by a newer version of BSEP-Sim"):
+        designs.opened("design", "new")
+    cfg, errs = inputs.validate({**d, "schema_version": 9})
+    assert cfg is None and len(errs) == 1 and "newer version of BSEP-Sim" in errs[0]["message"]
+    with pytest.raises(inputs.InputError, match="newer version"):
+        designs.save_design("copy", {**d, "schema_version": 9})
+
+
+def test_a_design_saved_by_the_app_carries_the_version(designs, tmp_path):
+    d = yaml.safe_load((RELEASE / "example_1kN_50bar.yaml").read_text(encoding="utf-8"))
+    designs.save_design("mine", d)
+    assert (tmp_path / "mine.yaml").read_text(encoding="utf-8").startswith(f"schema_version: {migrate.CONFIG_VERSION}\n")
+    assert designs.opened("design", "mine")["changes"] == []

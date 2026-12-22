@@ -24,13 +24,13 @@
 async function openStartDesign() {
   const last = (ls.get('Last', '') || '').split(':'), want = hp('preset') ? ['preset', hp('preset')] : hp('design') ? ['design', hp('design')] : last.length === 2 ? last : ['preset', 'demo_3kN_40bar'];
   for (const [kind, name] of [want, ['preset', 'demo_3kN_40bar'], ['preset', 'example_1kN_50bar']]) {
-    try { await openDesign(kind, name); return } catch (e) { }
+    try { await openDesign(kind, name); return } catch (e) { log('err', 'Could not open ' + kind + ' ' + name + '. ' + e.message) }
   }
   const p = (await api('GET', '/api/presets')).presets; if (p.length) await openDesign('preset', p[0].name)
 }
 async function openDesign(kind, name) {
   const d = await api('GET', '/api/' + (kind === 'preset' ? 'presets' : 'designs') + '/' + encodeURIComponent(name));
-  engine.load(d.config, { kind, name }); ls.set('Last', kind + ':' + name); S.stationSet = 0; log('ok', 'Opened ' + kind + ' ' + name); if (window.__booted) { renderSide(); const P = PAGES[S.page]; if (P && !P.coming) { setPage(S.page) } }
+  engine.load(d.config, { kind, name }); ls.set('Last', kind + ':' + name); S.stationSet = 0; log('ok', 'Opened ' + kind + ' ' + name); if ((d.changes || []).length) log('warn', name + ' is a file of an older version. Changed while opening it: ' + d.changes.join('; ') + '. The file itself is unchanged until you save.'); if (window.__booted) { renderSide(); const P = PAGES[S.page]; if (P && !P.coming) { setPage(S.page) } }
 }
 
 setInterval(async () => { try { const h = await api('GET', '/api/health'); if (h.code_stale !== S.codeStale) { S.codeStale = h.code_stale; renderBanner() } } catch (e) { } }, 15000);

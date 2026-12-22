@@ -1,4 +1,5 @@
 # Worked example (not a team design): 2 kN LOx/methane at 30 bar, methane regen (CoolProp Methane), plain-orifice injector. UNVALIDATED cooling (docs/models/propellants.md).
+schema_version: 2
 chamber:
   contraction: 6.0
   divergent: parabola

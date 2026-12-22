@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.config import Chamber, EngineConfig
 from bsep_sim.engine.migrate import HARDWARE_VERSION, notice, upgrade
-from bsep_sim.textio import read_user_text
+from bsep_sim.textio import load_yaml, read_user_text
 
 P_STD = 101325.0
 FORMAT = "bsep-as-built-engine/1"
@@ -311,7 +311,7 @@ class Hardware(_M):
         if not p.is_file():
             raise ValueError(f"{path}: no such file")
         try:
-            data = yaml.safe_load(read_user_text(p))
+            data = load_yaml(read_user_text(p))
         except yaml.YAMLError as e:
             raise ValueError(f"{path}: not valid YAML: {e}") from e
         if not isinstance(data, dict) or data.get("format") != FORMAT:

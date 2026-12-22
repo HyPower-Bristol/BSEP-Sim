@@ -1,10 +1,10 @@
 # BSEP-Sim as-built engine file (bsep_sim.engine.hardware). Edit the as_built block after
 # measuring; the frozen design block is the record of what was built.
 format: bsep-as-built-engine/1
-schema_version: 1
+schema_version: 2
 name: demo_3kN_40bar
 config:
-  schema_version: 1
+  schema_version: 2
   name: demo_3kN_40bar
   operating: {pc: 4000000.0, of: 1.2, eta_cstar: 0.93, p_amb: 101325.0, ipa_dfh_source: chao_rossini_1965, fuel_T: 293.15,
     fuel: IPA, fuel_water: 0.0, oxidizer: LOX, ox_T: null, ox_p: null, frozen: false}

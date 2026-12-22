@@ -11,7 +11,7 @@ import yaml
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.migrate import notice, upgrade
-from bsep_sim.textio import read_user_text
+from bsep_sim.textio import load_json, load_yaml, read_user_text
 
 
 class ConfigError(ValueError):
@@ -44,8 +44,8 @@ def load(path, model=EngineConfig):
     except ValueError as e:
         raise ConfigError(str(e)) from e
     try:
-        data = yaml.safe_load(text) if p.suffix in (".yaml", ".yml") else json.loads(text)
-    except (yaml.YAMLError, json.JSONDecodeError) as e:
+        data = load_yaml(text) if p.suffix in (".yaml", ".yml") else load_json(text)
+    except (yaml.YAMLError, ValueError) as e:
         raise ConfigError(f"{path}: not valid {'YAML' if p.suffix in ('.yaml', '.yml') else 'JSON'}: {e}") from e
     if not isinstance(data, dict):
         raise ConfigError(f"{path}: expected a mapping of config blocks at the top level, got {type(data).__name__}")

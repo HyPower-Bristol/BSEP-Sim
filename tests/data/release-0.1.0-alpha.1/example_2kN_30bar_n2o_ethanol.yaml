@@ -1,0 +1,60 @@
+# Worked example (not a team design): 2 kN N2O/ethanol at 30 bar, self-pressurised N2O at 15 C, ethanol regen, plain-orifice injector.
+name: example_2kN_30bar_n2o_ethanol
+operating:
+  pc: 3000000.0
+  of: 3.0
+  eta_cstar: 0.9
+  ox_T: 288.15
+  oxidizer: N2O
+  fuel: ETHANOL
+chamber:
+  thrust: 2000.0
+  eps: 5.0
+  contraction: 6.0
+  l_star: 1.0
+  theta_conv_deg: 30.0
+  r_cu_over_rt: 1.0
+  r1_over_rt: 1.5
+  r2_over_rt: 0.382
+  divergent: parabola
+  theta_n_deg: 22.0
+  theta_e_deg: 12.0
+  l_frac: 0.85
+cooling:
+- coolant: ETHANOL
+  n_channels: 32
+  layout: single
+  direction: counter
+  x_from: injector
+  x_to: exit
+  width:
+    chamber: 0.001
+    throat: 0.001
+    exit: 0.001
+  height:
+    chamber: 0.0015
+    throat: 0.001
+    exit: 0.0015
+  wall:
+    chamber: 0.0008
+    throat: 0.0008
+    exit: 0.0008
+  p_in: null
+  T_in: 293.15
+  n_stations: 60
+feed:
+  p_fuel_delivery: 6000000.0
+  p_ox_delivery: 4500000.0
+  dp_inj_over_pc_fuel: 0.2
+  dp_inj_over_pc_ox: 0.2
+structures:
+  closeout_thickness: 0.001
+transient:
+  profile: ramp
+  burn: 4.0
+  n_stations: 30
+orifice_injector:
+  n_holes_ox: 24
+  n_holes_fuel: 24
+  cd_ox: 0.66
+  cd_fuel: 0.7

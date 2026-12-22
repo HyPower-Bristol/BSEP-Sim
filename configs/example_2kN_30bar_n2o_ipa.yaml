@@ -1,5 +1,6 @@
 # Worked example (not a team design): 2 kN N2O/IPA at 30 bar, self-pressurised N2O at 15 C (p_sat 45 bar), IPA regen, plain-orifice injector.
 # `bsep run`, `bsep injector`, `bsep handcalc`. N2O models: docs/models/injector-n2o.md. Cd are published inputs (Dyer 2007: 0.66).
+schema_version: 2
 name: example_2kN_30bar_n2o_ipa
 operating:
   pc: 3000000.0

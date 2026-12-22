@@ -1,6 +1,7 @@
 # Worked example (not a team design): a 1 kN LOx/IPA engine at 50 bar (IPA supercritical in the jacket), IN718 liner, single-pass IPA regen.
 # Every block is used once so `bsep report` shows every section. Units are SI throughout (Pa, K, m, N, kg/s).
 # Start here: `bsep check configs/example_1kN_50bar.yaml`, then `bsep report configs/example_1kN_50bar.yaml`.
+schema_version: 2
 name: example_1kN_50bar
 operating:
   pc: 5.0e6             # chamber pressure, Pa

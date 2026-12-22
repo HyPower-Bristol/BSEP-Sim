@@ -3,8 +3,11 @@
 """Find and read the files that users and configs name."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = ROOT / "bsep_sim/tables"           # the published tables the models read, shipped in the wheel
@@ -20,6 +23,36 @@ def read_user_text(path) -> str:
         return Path(path).read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as e:
         raise ValueError(f"{path}: not UTF-8 text (byte {e.start}); save it as UTF-8, in Excel as 'CSV UTF-8'") from e
+
+
+class _Strict(yaml.SafeLoader):
+    """SafeLoader that refuses a key written twice. Plain YAML keeps the last one and drops the first without a word."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for k, _ in node.value if isinstance(node, yaml.MappingNode) else []:
+            key = k.value if isinstance(k, yaml.ScalarNode) and k.tag != "tag:yaml.org,2002:merge" else None
+            if key in seen:
+                raise yaml.constructor.ConstructorError(None, None, f"the key {key!r} is given twice in one block, keep one of them", k.start_mark)
+            if key is not None:
+                seen.add(key)
+        return super().construct_mapping(node, deep)
+
+
+def load_yaml(text: str):
+    """The data of a YAML text a user wrote. Raises yaml.YAMLError, also for a key given twice."""
+    return yaml.load(text, Loader=_Strict)                                                                   # noqa: S506  a SafeLoader
+
+
+def load_json(text: str):
+    """The data of a JSON text a user wrote. Raises ValueError, also for a key given twice."""
+    def pairs(items):
+        keys = [k for k, _ in items]
+        twice = next((k for k in keys if keys.count(k) > 1), None)
+        if twice is not None:
+            raise ValueError(f"the key {twice!r} is given twice in one block, keep one of them")
+        return dict(items)
+    return json.loads(text, object_pairs_hook=pairs)
 
 
 def private_data() -> Path:

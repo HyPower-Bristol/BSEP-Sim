@@ -1,0 +1,28 @@
+# Illustrative E4-like case (not the E4 as-built: see tools/e4_regen_case.py for the CAD geometry run)
+name: e4_like
+operating:
+  pc: 2.0e6
+  of: 1.6
+  eta_cstar: 0.95
+chamber:
+  thrust: 5000
+  eps: 3.81
+  contraction: 6.0
+  l_star: 0.84
+  theta_conv_deg: 30
+  r_cu_over_rt: 1.0
+  r1_over_rt: 1.5
+  r2_over_rt: 0.382
+  divergent: parabola
+  theta_n_deg: 23.3
+  theta_e_deg: 13.4
+  l_frac: 0.8
+cooling:
+  coolant: IPA
+  n_channels: 48
+  width: {chamber: 4.0e-3, throat: 2.0e-3, exit: 3.0e-3}
+  height: {chamber: 2.0e-3, throat: 2.0e-3, exit: 2.0e-3}
+  wall: {chamber: 0.8e-3, throat: 0.8e-3, exit: 0.8e-3}
+  p_in: 3.5e6
+  T_in: 293.15
+  n_stations: 80

@@ -11,7 +11,8 @@ import yaml
 from pydantic import ValidationError
 
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.textio import EXAMPLES, TABLES, WORK, in_data, input_file
+from bsep_sim.engine.migrate import newer
+from bsep_sim.textio import EXAMPLES, TABLES, WORK, in_data, input_file, load_yaml, read_user_text
 
 ROOT = WORK
 DESIGNS = ROOT / "designs"
@@ -169,6 +170,9 @@ def validate(d):
         check_size(d)
     except InputError as e:
         return None, e.errors
+    late = newer(d)
+    if late:
+        return None, [dict(path="schema_version", message=late, type="version")]
     errs += [dict(e, type="server") for e in server_checks(d)]
     try:
         cfg = EngineConfig.model_validate(d)
@@ -210,4 +214,7 @@ def safe_run_file(rel: str) -> Path:
 
 
 def load_yaml_file(p: Path):
-    return yaml.safe_load(p.read_text(encoding="utf-8"))
+    try:
+        return load_yaml(read_user_text(p))
+    except (yaml.YAMLError, ValueError) as e:
+        raise InputError([dict(path="file", message=f"{p.name} cannot be read: {e}")]) from e

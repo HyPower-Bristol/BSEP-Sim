@@ -7,6 +7,7 @@ import json
 
 import yaml
 
+from bsep_sim.engine.migrate import CONFIG_VERSION, upgrade
 from bsep_sim.server import inputs
 from bsep_sim.server.inputs import CONFIGS, DESIGNS, InputError, safe_child
 
@@ -44,11 +45,22 @@ def list_presets():
     return _list(CONFIGS)
 
 
-def get_preset(name):
-    p = safe_child(CONFIGS, name)
+def opened(kind, name):
+    """dict(name, config, changes) of a preset or a saved design. A file of an older schema is upgraded in memory and `changes` says how; a
+    newer one is refused with a plain message. The file on disk is not touched."""
+    p = safe_child(CONFIGS if kind == "preset" else DESIGNS, name)
     if not p.is_file():
-        raise InputError([dict(path="name", message=f"no preset {name!r}")])
-    return _typed(inputs.load_yaml_file(p))
+        raise InputError([dict(path="name", message=f"no {'preset' if kind == 'preset' else 'saved design'} {name!r}")])
+    data = inputs.load_yaml_file(p)
+    try:
+        data, changes = upgrade(data)
+    except ValueError as e:
+        raise InputError([dict(path="schema_version", message=f"{p.name}: {e}")]) from e
+    return dict(name=name, config=_typed(data), changes=changes)
+
+
+def get_preset(name):
+    return opened("preset", name)["config"]
 
 
 def list_designs():
@@ -56,10 +68,7 @@ def list_designs():
 
 
 def get_design(name):
-    p = safe_child(DESIGNS, name)
-    if not p.is_file():
-        raise InputError([dict(path="name", message=f"no saved design {name!r}")])
-    return _typed(inputs.load_yaml_file(p))
+    return opened("design", name)["config"]
 
 
 def save_design(name, config, overwrite=True):
@@ -70,7 +79,9 @@ def save_design(name, config, overwrite=True):
     if p.exists() and not overwrite:
         raise InputError([dict(path="name", message=f"design {name!r} exists")])
     DESIGNS.mkdir(exist_ok=True)
-    p.write_text(yaml.safe_dump(inputs.normalise(config), sort_keys=False), encoding="utf-8")
+    d = inputs.normalise(config)
+    d.pop("schema_version", None)
+    p.write_text(yaml.safe_dump({"schema_version": CONFIG_VERSION, **d}, sort_keys=False), encoding="utf-8")
     return dict(name=name, saved=True)
 
 

@@ -1,4 +1,5 @@
 # Illustrative E4-like case (not the E4 as-built: see tools/e4_regen_case.py for the CAD geometry run)
+schema_version: 2
 name: e4_like
 operating:
   pc: 2.0e6
@@ -18,7 +19,7 @@ chamber:
   theta_e_deg: 13.4
   l_frac: 0.8
 cooling:
-  coolant: IPA
+- coolant: IPA
   n_channels: 48
   width: {chamber: 4.0e-3, throat: 2.0e-3, exit: 3.0e-3}
   height: {chamber: 2.0e-3, throat: 2.0e-3, exit: 2.0e-3}

@@ -1,4 +1,5 @@
 # Worked example (not a team design): 2 kN LOx/RP-1 at 30 bar. Coolant properties are n-dodecane (surrogate), UNVALIDATED (docs/models/propellants.md).
+schema_version: 2
 chamber:
   contraction: 6.0
   divergent: parabola
