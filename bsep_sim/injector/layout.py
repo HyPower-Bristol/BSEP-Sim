@@ -17,7 +17,7 @@ class _M(BaseModel):
 
 
 class Ring(_M):
-    n: int = Field(ge=1, description="elements on this ring")
+    n: int = Field(ge=1, le=1000, description="elements on this ring")
     radius: float = Field(ge=0, description="ring radius, m (0 = centre)")
     angle_deg: float = Field(0.0, description="angle of the first element, deg")
     ox_scale: float = Field(1.0, gt=0, description="oxidiser flow of an element on this ring, relative to the other rings")
@@ -50,10 +50,10 @@ class Layout(_M):
     min_post_wall: float | None = Field(None, gt=0, description="thinnest LOx post wall the process can make, m")
     mixing_efficiency: float | None = Field(None, gt=0, le=1, description="mixing efficiency E_m of one element, from a "
                                                                          "cold-flow mixing test")
-    rings: list[Ring] | None = Field(None, min_length=1, description="element positions; chosen automatically if absent")
+    rings: list[Ring] | None = Field(None, min_length=1, max_length=200, description="element positions; chosen automatically if absent")
     plate_outer_diameter: float | None = Field(None, gt=0, description="injector plate outer diameter, m")
     plate_thickness: float | None = Field(None, gt=0, description="injector plate thickness, m")
-    seals: list[Seal] | None = None
+    seals: list[Seal] | None = Field(None, max_length=50)
     igniter: Port | None = None
     pressure_port: Port | None = None
 
@@ -355,6 +355,13 @@ def element_checks(kind, el, lay):
         annulus = parts["fuel" if kind == "single_swirl" or el["center"] == "ox" else "ox"]
         checks.append(_check("annulus clear of the post", round((annulus["inner_d_mm"] - el["post_outer_d_mm"]) / 2, 9) + 0.0, 0.0,
                              "larger annulus inner diameter"))
+        if kind == "single_swirl" and annulus["length_mm"] is not None:
+            # the post is as long as its nozzle. Behind it the swirl chamber and its inlets must fit inside the annulus or end before it
+            mid = parts["ox"]
+            clear = mid["nozzle_length_mm"] + (el["recess_mm"] or 0.0) - annulus["length_mm"]
+            if clear < 0:
+                checks.append(_check("swirl chamber and inlets inside the annulus round the post", annulus["inner_d_mm"] / 2 - envelope_of(mid),
+                                     web, f"annulus_length of at most {annulus['length_mm'] + clear:.1f} mm, or a longer oxidiser nozzle"))
         if lay.min_post_wall is not None:
             checks.append(_check("post wall", el["post_wall_mm"], lay.min_post_wall * 1e3, "thicker layout.post_wall"))
         if el["recess_mm"] is not None and annulus["length_mm"] is not None:

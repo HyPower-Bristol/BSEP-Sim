@@ -497,9 +497,9 @@ class Injector(_M):
     n_elements: int = Field(ge=1, le=1000, description="number of elements (no default: a design choice)")
     type: ElementType = Field("coax_swirl", description="element type")
     element: Element | None = Field(None, description="inputs of the types other than coax_swirl")
-    cone_ox_deg: float = Field(120.7, gt=0, lt=180, description="inner (LOx) full spray cone angle, deg (E4: 120.7)")
-    n_inlets_ox: int = Field(2, ge=1, description="LOx tangential inlets per element (E4: 2)")
-    n_inlets_fuel: int = Field(3, ge=1, description="fuel tangential inlets per element (E4: 3)")
+    cone_ox_deg: float = Field(120.7, ge=1, le=179, description="inner (LOx) full spray cone angle, deg (E4: 120.7)")
+    n_inlets_ox: int = Field(2, ge=1, le=60, description="LOx tangential inlets per element (E4: 2)")
+    n_inlets_fuel: int = Field(3, ge=1, le=60, description="fuel tangential inlets per element (E4: 3)")
     rbar_in_ox: float = Field(1.0, gt=0, description="LOx inlet arm radius / nozzle radius")
     rbar_in_fuel: float = Field(1.0, gt=0, description="fuel inlet arm radius / nozzle radius")
     t_post: float | None = Field(None, gt=0, description="LOx post wall + clearance, m, needed for coax_swirl (not "
@@ -524,10 +524,11 @@ class OrificeInjector(_M):
     """Plain-orifice injector (bsep_sim.injector.orifice; docs/models/injector-n2o.md). Oxidiser and fuel each through
     n round holes at the feed block's pressure drops. Cd are inputs (published: Dyer 2007 0.66; Waxman 2013 0.6-0.8
     for N2O by inlet geometry). N2O flow model: nhne (Dyer/Solomon, default), spi or hem; all three are reported."""
-    n_holes_ox: int = Field(ge=1)
-    n_holes_fuel: int = Field(ge=1)
-    cd_ox: float = Field(gt=0, le=1)
-    cd_fuel: float = Field(gt=0, le=1)
+    n_holes_ox: int = Field(ge=1, le=100_000)
+    n_holes_fuel: int = Field(ge=1, le=100_000)
+    cd_ox: float = Field(ge=1e-3, le=1)
+    cd_fuel: float = Field(ge=1e-3, le=1)
+    cd_source: str | None = Field(None, description="where the discharge coefficients come from, for example a cold-flow test")
     n2o_model: Literal["nhne", "spi", "hem"] = "nhne"
 
 

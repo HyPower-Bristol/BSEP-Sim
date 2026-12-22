@@ -131,6 +131,11 @@ SP-125 Sample Calculation 4-8 prints an impinging injector (1941 lb/s LOx, 827 l
 
 These checks show the relations are applied as published. They do not show how well a real element mixes. Cold-flow it before use.
 
+## Two checks to know
+
+- With `resize_to_friction: false` a swirl nozzle keeps the size of the inviscid model. It then needs more pressure drop than the design value, and a flag gives the amount and the feed value to enter.
+- The post of `single_swirl` is as long as its oxidiser nozzle. An `annulus_length` that reaches back over the swirl chamber fails the build check, unless the chamber and its inlets fit inside the annulus.
+
 ## Not covered
 
 - mixing efficiency, vaporisation and c* of these types. The [c* model](injector-cstar-model.md) is for `coax_swirl` only and refuses the others

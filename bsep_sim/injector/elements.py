@@ -127,6 +127,8 @@ class Stream:
         """Pressure drop that passes mdot through the effective area cda."""
         def f(dp):
             return cda * self.flux(dp)[0] - mdot
+        if f(1e2) > 0:
+            raise ValueError(f"injector: the given {self.name} passages are far too large, they pass the design flow below 0.001 bar")
         if f(5e7) < 0:
             raise ValueError(f"injector: the given {self.name} passages cannot pass the design flow below 500 bar")
         return brentq(f, 1e2, 5e7, xtol=1.0, rtol=1e-10)
@@ -240,10 +242,11 @@ def _size_circuit(inj, e, key, stream, mdot, dp, n_el, inner_d, flags):
     else:
         D, w, h, d = inner_d, _ext(x, key, "slot_width"), _ext(x, key, "slot_height"), _ext(x, key, "hole_diameter")
         given = h is not None or d is not None
-        if d is not None or (e.port == "hole" and e.n_ports is not None):
+        counted = e.n_ports is not None or _ext(x, key, "hole_count") is not None
+        if d is not None or (e.port == "hole" and counted and w is None):
             c.update(port="hole", d=d or math.sqrt(4 * area / (n * math.pi)))
             area, c["blockage"] = n * math.pi * c["d"] ** 2 / 4, n * c["d"] / (math.pi * D)
-        elif e.n_ports is None and w is None:
+        elif not counted and w is None:
             c.update(port="gap", h=h or area / (math.pi * D), blockage=1.0)
             area, c["n"] = c["h"] * math.pi * D, 1
         else:
@@ -578,7 +581,7 @@ def size(res, inj, root=None):
     residuals = design.held_cd_residuals(root) if modelled else {}
     margin = res.summary.get("fuel_p_margin")               # the feed budget holds the design drop
     margin = None if margin is None else (margin + dp["fuel"] - c["fuel"]["dp"]) / 1e5
-    if x is not None:
+    if x is not None or not inj.resize_to_friction:
         from bsep_sim.injector import external
         flags += external.feed_flags([(label[k], c[k]["dp"] / 1e5, dp[k] / 1e5) for k in KEYS], pc)
     out = dict(kind=kind, name=ty.NAMES[kind], n_elements=n_el, fluids=fl, elements=rows, resized=[], residuals=[

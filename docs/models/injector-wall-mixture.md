@@ -7,6 +7,7 @@ The cooling model uses fully mixed gas along the wall. The gas beside a real wal
 ## The model
 
 - Each ring of elements makes its own gas. The gas at the wall is that of the outer ring, with no mixing with the rings inside it.
+- With a fuel film the elements run at O/F / (1 − film fraction), and every ratio here starts from that value. The gas shown is that of the elements, under the film.
 - `injector.layout.rings` takes `ox_scale` and `fuel_scale` for each ring, the flow of its elements relative to the other rings. The engine flows stay fixed. Ring O/F = engine O/F × oxidiser share / fuel share.
 - `injector.layout.mixing_efficiency` is E_m of one element from a cold-flow mixing test. The outer ring then splits into a fuel-rich stream at O/F × E_m and an ox-rich stream at O/F / E_m. Fuel surrounds the oxidiser in the coaxial types, so their fuel-rich stream faces the wall. For other types take the hotter stream.
 - Gas temperature is T_c(O/F) × η_c*², from CEA. Heat flux over that beside mixed gas is the ratio of Bartz's closed form for the two gases at the same place and pressure: μ^0.2 c_p Pr^-0.6 (p_c / c*)^0.8 σ × (T_0 - T_wall).
@@ -37,6 +38,8 @@ NASA TP-2862 (Masters, Armstrong and Price 1988) measured throat heat flux with 
 The direction is right in every case. The size of the effect is close at 8.3 MPa and wrong by up to 0.40 at 4.14 MPa, where the real wall got less heat than predicted. Soot lies on the wall in both cases of the test and is not modelled. Fuel-rich RP-1 gas leaves more of it, which would lower the measured ratio. The report gives no wall temperature, so 1000 R is assumed. The prediction can be too low as well as too high, so it is no safe bound on wall temperature.
 
 ## Hand check
+
+With a film of 5 % of the fuel at an engine O/F of 1.4, the elements run at 1.4 / 0.95 = 1.474. Element fuel plus film fuel is the engine's fuel flow.
 
 Six equal elements on a centre and a ring of five, O/F 1.2, the five with 1.2 times the fuel: fuel shares 1/7 and 6/7, oxidiser shares 1/6 and 5/6. The outer ring is at 1.2 × (5/6) / (6/7) = 1.167 and the centre at 1.2 × (1/6) / (1/7) = 1.400.
 

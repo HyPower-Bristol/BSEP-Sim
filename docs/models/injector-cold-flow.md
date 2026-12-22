@@ -13,7 +13,7 @@ bsep coldflow configs/demo_3kN_40bar.yaml points.csv --fluid WATER --source "wat
 <a id="the-table"></a>
 ## The table
 
-A CSV with a header. Lines that start with `#` are comments.
+A CSV with a header. Lines that start with `#` are comments. Empty rows and trailing commas from a spreadsheet are skipped. A reading outside the possible range, such as a gauge pressure below −1.02 bar or a negative tare, is refused with its line number.
 
 ```
 circuit,kind,p_up_bar,mdot_kg_s,T_C
@@ -51,6 +51,8 @@ fuel,test,12.55,0.87,20
 - The measured CdA gives the pressure drop at the design flow, and the change of O/F at the design pressure drops when both circuits were tested.
 - The discharge coefficient is the measured CdA over the flow area of the sized or external injector: πR_n² of swirl nozzles, the hole, slot or annulus area otherwise.
 - **Use in the design:** the button on the page and `--write-config` put the measured coefficients in `injector.external`, or in `orifice_injector.cd_ox` and `cd_fuel`. All later results then use them. The JSON file also has an `as_built` block for the hardware file.
+- **When it is refused:** a measured CdA below 0.5 or above 2 times the design, two circuits that fit the design better the other way round, a coefficient above 1, and any cold-flow coefficient for N2O. The largest held error of the swirl model is 27 % in the discharge coefficient, so a real test lies well inside a factor of 2. The usual slips lie outside it: pounds for kilograms give 2.2, psi for bar gives 3.8. To use the values all the same, give a reason in the card or with `--accept "reason"`. The reason is kept in the source text of the design.
+- A coefficient measured earlier on the other circuit keeps its own source and fluid.
 - N2O flashes in the hole. A cold-flow CdA in another fluid is shown, without a pressure drop for N2O.
 
 ## Checks

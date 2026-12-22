@@ -27,9 +27,9 @@ class Element(BaseModel):
     """Inputs of every element type but coax_swirl. Each type reads the ones that apply to it. The post recess and the
     post wall of the coaxial types are injector.layout.recess and injector.layout.post_wall."""
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    cd_ox: float | None = Field(None, gt=0, le=1, description="oxidiser discharge coefficient on the hole, slot or annulus "
+    cd_ox: float | None = Field(None, ge=1e-3, le=1, description="oxidiser discharge coefficient on the hole, slot or annulus "
                                                               "area")
-    cd_fuel: float | None = Field(None, gt=0, le=1, description="fuel discharge coefficient")
+    cd_fuel: float | None = Field(None, ge=1e-3, le=1, description="fuel discharge coefficient")
     l_over_d_ox: float | None = Field(None, gt=0, description="oxidiser hole length over diameter: gives the hole length, "
                                                               "and the Cd of a square-edged hole when cd_ox is left out")
     l_over_d_fuel: float | None = Field(None, gt=0, description="fuel hole length over diameter")
@@ -51,7 +51,7 @@ class Element(BaseModel):
     n_holes_ox: int = Field(1, ge=1, le=60, description="showerhead: oxidiser holes per element")
     n_holes_fuel: int = Field(1, ge=1, le=60, description="showerhead: fuel holes per element")
     # simplex swirl
-    cone_fuel_deg: float | None = Field(None, gt=0, lt=180, description="simplex_swirl: fuel full cone angle, deg")
+    cone_fuel_deg: float | None = Field(None, ge=1, le=179, description="simplex_swirl: fuel full cone angle, deg")
     # coaxial and pintle
     center: Literal["ox", "fuel"] = Field("ox", description="shear_coax and pintle: propellant in the middle")
     annulus_length: float | None = Field(None, gt=0, description="length of the annulus, m")
@@ -102,6 +102,23 @@ EXTERNAL_TOP = {**{t: {"impingement_distance"} for t in IMPINGING}, "shear_coax"
                 "pintle": {"pintle_diameter", "skip_distance"}, "showerhead": set(), "simplex_swirl": set()}
 
 
+def _pintle_ports(e, p, name):
+    """What is missing or contradictory in the measured ports of a pintle. Nothing measured may be dropped without a word."""
+    bad, n = [], p.hole_count or e.n_ports
+    if p.hole_diameter is not None and (p.slot_width is not None or p.slot_height is not None):
+        bad.append(f"{name}: give hole_diameter for round ports, or slot_width and slot_height for slots")
+    elif p.hole_diameter is not None and n is None:
+        bad.append(f"{name}.hole_diameter needs the number of ports: hole_count or element.n_ports")
+    elif p.slot_width is not None and n is None:
+        bad.append(f"{name}.slot_width needs the number of slots: hole_count or element.n_ports")
+    elif p.hole_diameter is None and p.slot_width is None:
+        if p.hole_count is not None and e.n_ports is None and e.port != "hole":
+            bad.append(f"{name}.hole_count: also give the port size, hole_diameter for round ports or slot_width for slots")
+        elif p.slot_height is not None and e.port == "hole":
+            bad.append(f"{name}.slot_height: element.port is hole. Give slot_width as well, or hole_diameter")
+    return bad
+
+
 def check(inj):
     """Problems of an injector block, as a list of sentences (used by the config validator)."""
     kind, e, lay, bad = inj.type, inj.element, inj.layout, []
@@ -143,6 +160,8 @@ def check(inj):
             if e.pintle_wall is not None and e.pintle_diameter is not None and 2 * e.pintle_wall >= e.pintle_diameter:
                 bad.append("element.pintle_wall leaves no bore in the pintle")
     x = inj.external
+    if kind == "pintle" and x is not None:
+        bad += _pintle_ports(e, getattr(x, e.center), f"external.{e.center}")
     if x is not None:
         for f in ("recess", "post_wall", "impingement_distance", "pintle_diameter", "skip_distance"):
             if getattr(x, f) is not None and f not in EXTERNAL_TOP[kind]:

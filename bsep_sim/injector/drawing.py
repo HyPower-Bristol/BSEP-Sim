@@ -18,6 +18,7 @@ COLOURS = dict(ox=("--s1", "#2a6fdb"), fuel=("--s5", "#d9822b"), metal=("--metal
                ink2=("--ink2", "#5a6472"), axis=("--axis", "#9aa3b0"), paper=("--surf", "#ffffff"))
 NAMES = dict(types.NAMES, orifice="plain orifice")
 SIDE = dict(ox="oxidiser", fuel="fuel")
+OPENINGS_MAX = 3000                                                      # drawn one by one on the face
 ROW = 17                                                                 # pixels between stacked dimension lines
 
 
@@ -473,7 +474,24 @@ def _draw_end(g, width, height):
     return v
 
 
-def _draw_face(g, width, height):
+def _openings(g):
+    """Holes, ports, nozzles and annuli of one element."""
+    return sum(p.get("port_count") or p.get("hole_count") or 1 for p in (g["element"]["ox"], g["element"]["fuel"]))
+
+
+def _element_radius(g):
+    """Radius that holds the openings of one element at the face [mm]."""
+    kind, el, r = g["type"], g["element"], 0.0
+    for k in ("ox", "fuel"):
+        p = el[k]
+        if _shape(kind, p) == "round":
+            r = max([r] + [math.hypot(h["x_mm"], h["y_mm"]) + p["hole_d_mm"] / 2 for h in _holes(p)])
+        else:
+            r = max(r, abs(p.get("x_mm", 0.0)) + (p.get("outer_d_mm") or p.get("nozzle_bore_d_mm") or el.get("pintle_d_mm") or 0.0) / 2)
+    return r
+
+
+def _draw_face(g, width, height, notes):
     f = g["face"]
     rb = f["chamber_bore_d_mm"] / 2
     out = max([rb, (f["plate_outer_d_mm"] or 0.0) / 2] + [(s["mean_d_mm"] + s["width_mm"]) / 2 for s in g["seals"]]) * 1.03
@@ -487,8 +505,15 @@ def _draw_face(g, width, height):
         v.dim_u(-s["mean_d_mm"] / 2, s["mean_d_mm"] / 2, f"seal {escape(s['name'])} {_mm(s['mean_d_mm'])}")
     v.ellipse(0, 0, rb, stroke="ink", width=1.6)
     v.dim_u(-rb, rb, f"chamber bore {_mm(2 * rb)}")
-    for e in g["elements"]:
-        _passages(v, g, e["x_mm"], e["y_mm"], e.get("angle_deg", 0.0))
+    many = _openings(g) * len(g["elements"])
+    if many > OPENINGS_MAX:
+        r = _element_radius(g)
+        for e in g["elements"]:
+            v.ellipse(e["x_mm"], e["y_mm"], r, stroke="ink", width=0.8)
+        notes.append(f"{many} openings are too many to draw on the face: each element is shown by its outline")
+    else:
+        for e in g["elements"]:
+            _passages(v, g, e["x_mm"], e["y_mm"], e.get("angle_deg", 0.0))
     for p in g["ports"]:
         v.ellipse(p["x_mm"], p["y_mm"], p["d_mm"] / 2, stroke="ink", width=1.4)
         v.text(p["x_mm"], p["y_mm"] + p["d_mm"] / 2, escape(p["name"]), anchor="middle", dy=-3)
@@ -515,7 +540,8 @@ def _views(g, width, height):
         notes.append("swirl chamber depth is not in the geometry block: drawn as one inlet hole diameter")
     if kind == "like_triplet" or kind == "unlike_pentad" or kind == "showerhead":
         notes.append("holes outside the section plane are drawn dashed")
-    return sections, _draw_end(g, width, height), _draw_face(g, width, height), list(dict.fromkeys(notes))
+    end, face = _draw_end(g, width, height), _draw_face(g, width, height, notes)
+    return sections, end, face, list(dict.fromkeys(notes))
 
 
 def views(geometry, width=560, height=340):

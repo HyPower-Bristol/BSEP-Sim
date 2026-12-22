@@ -204,7 +204,11 @@
       + mx.table(['At the design flow', SY.dp + ' with this CdA ' + ku('P'), 'Design ' + SY.dp + ' ' + ku('P')], ks.filter(k => isNum(d.circuits[k].dp_at_design_flow_bar)).map(k => [name(k), kd('P', d.circuits[k].dp_at_design_flow_bar * 1e5, 2), kd('P', d.circuits[k].dp_design_bar * 1e5, 2)]))
       + ks.map(k => { const th = d.circuits[k].points.some(p => isNum(p.thrust_change_N)); return mx.table([name(k) + ' points, flow kg/s', 'Sensor ' + SY.dp + ' ' + ku('P'), 'Line loss ' + ku('P'), 'Injector ' + SY.dp + ' ' + ku('P'), 'CdA mm²', 'From the fit %', 'Instrument %'].concat(th ? ['Thrust reading change N'] : []), d.circuits[k].points.map(p => [fmt(p.mdot, 4), kd('P', p.dp_raw_bar * 1e5, 3), kd('P', p.dp_line_bar * 1e5, 3), kd('P', p.dp_bar * 1e5, 3), fmt(p.cda_mm2, 2), fmt(p.residual_pct, 2), n(p.instrument_pct, 2)].concat(th ? [n(p.thrust_change_N, 1)] : []))); }).join('')
       + (isNum(d.of_shift) ? '<div class="hint">O/F at the design pressure drops: ×' + fmt(d.of_shift, 3) + '.</div>' : '') + mx.flags(d.flags)
-      + (d.external ? '<div class="act"><button class="bt sm" id="cfUse">Use the measured C<sub>d</sub> in the design</button></div>' : ''); };
+      + (d.refused && d.refused.length ? '<div class="banner bad">' + GL.fail + '<span>Not put into the design: ' + H(d.refused.join('. ')) + '.</span></div>' : '')
+      + (d.injector ? '<div class="act"><button class="bt sm" id="cfUse">Use the measured C<sub>d</sub> in the design</button></div>'
+        : d.external ? '<div class="act"><label>Reason to use it all the same <input class="txt" id="cfWhy" style="width:240px"></label><button class="bt sm" id="cfAccept">Accept and record the reason</button></div>' : ''); };
+
+  const coldRun = (text, accept) => { delete A.tk.cfred; C.task('cfred', 'cold_flow_reduction', { points: text, fluid: q('#cfFluid').value, source: q('#cfSource').value.trim() || 'cold-flow test', accept }, { run: true, label: 'Cold-flow test', stage: 'injector' }); ST.injector.coldTest(); };
 
   /* ---------- page ---------- */
   const oxN = () => mx.prop().oxName;
@@ -362,11 +366,10 @@
     if (e.target.closest('#addOri')) { const n2o = mx.prop().ox === 'N2O'; engine.edit('orifice_injector', { n_holes_ox: 24, n_holes_fuel: 24, cd_ox: n2o ? 0.66 : 0.7, cd_fuel: 0.7, n2o_model: 'nhne' }); C.noteChange(); }
     if (e.target.closest('#cfExample')) { q('#cfText').value = A.cfText = CF_EXAMPLE; q('#cfSource').value = A.cfSource = 'Made-up example'; delete A.tk.cfred; ST.injector.coldTest(); }
     if (e.target.closest('#cfRun')) { const text = q('#cfText').value, m = q('#cfMsg'); if (!text.trim()) { m.textContent = 'Paste or load the test points first.'; return; } m.textContent = '';
-      delete A.tk.cfred; C.task('cfred', 'cold_flow_reduction', { points: text, fluid: q('#cfFluid').value, source: q('#cfSource').value.trim() || 'cold-flow test' }, { run: true, label: 'Cold-flow test', stage: 'injector' }); ST.injector.coldTest(); }
-    if (e.target.closest('#cfUse')) { const x = (A.tk.cfred && A.tk.cfred.d || {}).external; if (!x) return;
-      if (engine.cfg.orifice_injector) { ['ox', 'fuel'].filter(k => x[k]).forEach(k => engine.edit('orifice_injector.cd_' + k, x[k].cd)); }
-      else { const old = engine.cfg.injector.external || {}, next = Object.assign({}, old, { source: x.source, measured_fluid: x.measured_fluid }); ['ox', 'fuel'].filter(k => x[k]).forEach(k => { next[k] = Object.assign({}, old[k] || {}, x[k]); }); engine.edit('injector.external', next); }
-      C.noteChange(); C.log('Measured discharge coefficients are in the design, source: ' + x.source); }
+      coldRun(text, ''); }
+    if (e.target.closest('#cfAccept')) { const why = q('#cfWhy').value.trim(); if (!why) { q('#cfMsg').textContent = 'Give the reason first. It is kept with the design.'; return; } q('#cfMsg').textContent = ''; coldRun(q('#cfText').value, why); }
+    if (e.target.closest('#cfUse')) { const x = (A.tk.cfred && A.tk.cfred.d || {}).injector; if (!x) return;
+      engine.edit(x.path, x.value); C.noteChange(); C.log('Measured discharge coefficients are in the design, source: ' + (x.value.source || x.value.cd_source)); }
     if (e.target.closest('#injToCold')) { if (!A.frozen) { C.log('Cold flow in Test mode needs a frozen copy. Use Freeze as built on the Make page.', 'w'); return; } C.setMode('test'); C.selectNode('T5'); }
   });
   C.injViz = { elementSVG, data: () => mx.auto('injector', 'injector', {}, 'Injector sizing', 'injector').d };

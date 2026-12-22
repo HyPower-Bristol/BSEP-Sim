@@ -131,7 +131,10 @@ def test_orifice_injector_with_n2o():
     ox = d["circuits"]["ox"]
     assert ox["design_cd"] == pytest.approx(cfg.orifice_injector.cd_ox) and "dp_at_design_flow_bar" not in ox
     assert any("N2O flashes" in f for f in d["flags"]) and d["of_shift"] is None
-    assert cf.with_measured(cfg, d).orifice_injector.cd_ox == pytest.approx(ox["cd"], rel=1e-3)
+    with pytest.raises(ValueError, match="no measurement of N2O flow"):
+        cf.with_measured(cfg, d)
+    new = cf.with_measured(cfg, d, "area check only").orifice_injector
+    assert new.cd_ox == pytest.approx(ox["cd"], rel=1e-3) and "area check only" in new.cd_source
 
 
 @pytest.mark.parametrize("text, why", [

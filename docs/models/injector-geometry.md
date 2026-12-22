@@ -71,6 +71,10 @@ Per circuit: `cd` (on the nozzle area pi R_n^2), `cone_deg` (full angle), `nozzl
 | Pintle ports | `cd`, `slot_width`, `slot_height`, `hole_diameter`, `hole_count` |
 | Swirl nozzle | as above |
 
+Measured pintle ports need a count, from `hole_count` or `element.n_ports`, and a size: `hole_diameter` for round ports, `slot_width` for slots. `slot_width` replaces sized round ports by slots. Anything that would be left unused is refused with the reason. Lengths are at most 0.5 m, port counts at most 400 and inlet counts at most 60.
+
+The face drawing shows up to 3000 openings one by one. Above that each element is drawn as its outline, and a note says so.
+
 Beside them, `external` takes `recess` and `post_wall` for the coaxial types, `impingement_distance` for the impinging types, and `pintle_diameter` and `skip_distance` for the pintle. A field that does not belong to the type is refused.
 
 Anything left out keeps the sized value.

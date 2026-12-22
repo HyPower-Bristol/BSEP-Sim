@@ -44,7 +44,7 @@ class _M(BaseModel):
 class Cavity(_M):
     """Acoustic cavities around the injector face. Quarter-wave slots by default, resonators with a neck when given one."""
     area_fraction: float = Field(gt=0, le=0.6, description="open area of all cavities over the injector face area")
-    depth: float = Field(gt=0, description="cavity depth, m")
+    depth: float = Field(ge=1e-3, le=1.0, description="cavity depth, m")
     aperture_area_ratio: float = Field(1.0, gt=0, le=1, description="opening area over cavity cross-section, 1 for a plain slot")
     aperture_length: float = Field(0.0, ge=0, description="length of the neck, m, 0 for a plain slot")
     aperture_diameter: float | None = Field(None, gt=0, description="opening diameter or slot width, m, for the end correction")
@@ -315,7 +315,8 @@ def screen(res, out, inj):
     if not known:
         flags.append("no published n and tau for this element type: give injector.high_frequency.n and tau for a result per mode")
     passages = list(_passages(out))
-    share = dict(zip(("ox", "fuel"), (o.of / (1 + o.of), 1 / (1 + o.of))))
+    of = o.of / (1 - res.config.film.fraction) if res.config.film is not None else o.of        # of the elements, without the film
+    share = dict(ox=of / (1 + of), fuel=1 / (1 + of))
     cav = given.cavity
     if cav is not None:
         c_c = cav.sound_speed / c if cav.sound_speed else CAVITY_SOUND_SPEED

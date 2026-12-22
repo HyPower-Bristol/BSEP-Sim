@@ -22,9 +22,14 @@ KINDS, CIRCUITS = ("zero", "line", "test"), ("ox", "fuel")
 NUMBERS = ("mdot_kg_s", "mass_kg", "tare_kg", "time_s", "p_up_bar", "p_down_bar", "T_C", "thrust_N", "u_mdot_kg_s", "u_mass_kg",
            "u_time_s", "u_p_bar")
 COLUMNS = ("circuit", "kind", *NUMBERS)
+# readings outside these are typing or unit errors: (lowest, highest)
+RANGE = dict(mdot_kg_s=(1e-6, 1e4), mass_kg=(1e-4, 1e5), tare_kg=(0.0, 1e5), time_s=(1e-3, 1e6), p_up_bar=(-1.02, 5e3), p_down_bar=(-1.02, 5e3),
+             T_C=(-200.0, 200.0), thrust_N=(-1e7, 1e7), u_mdot_kg_s=(0.0, 1e4), u_mass_kg=(0.0, 1e5), u_time_s=(0.0, 1e6), u_p_bar=(0.0, 5e3))
+REST_BAR = 0.5                  # flag a zero reading above this
 FLUIDS = ("WATER", "IPA", "ETHANOL", "LOX", "RP1")
 P_AMBIENT = 1.01325e5           # Pa, for the cavitation number of a test that discharges to the room
 OFFSET_PART = 0.02              # flag a leftover pressure offset above this part of the lowest pressure drop
+BAND = (0.5, 2.0)               # measured over design CdA that is used without asking
 CARRY = 1.0                     # propellant CdA over water CdA, the held model factor of engine/hardware.py
 
 
@@ -35,13 +40,21 @@ def read_points(text):
         raise ValueError("cold-flow table: a header and at least one row are needed")
     rows = csv.DictReader(io.StringIO("\n".join(lines)), skipinitialspace=True)
     names = [str(q).strip() for q in rows.fieldnames]
-    rows.fieldnames = names
-    bad = [q for q in names if q not in COLUMNS]
+    twice = sorted({q for q in names if q and names.count(q) > 1})
+    if twice:
+        raise ValueError(f"cold-flow table: column {', '.join(twice)} is there twice")
+    rows.fieldnames = names = [q or f"blank {i}" for i, q in enumerate(names)]           # a spreadsheet can leave trailing commas
+    blank = [q for q in names if q.startswith("blank ")]
+    bad = [q for q in names if q not in COLUMNS and q not in blank]
     if bad:
         raise ValueError(f"cold-flow table: unknown column {', '.join(bad)}. Known: {', '.join(COLUMNS)}")
     out = []
     for i, r in enumerate(rows, 2):
-        if None in r or any(v is None for v in r.values()):
+        if not any(str(v).strip(" ,[]'") for v in r.values() if v is not None):
+            continue                                                                       # an empty spreadsheet row
+        if any(str(r[q] or "").strip() for q in blank):
+            raise ValueError(f"cold-flow table, line {i}: a value stands in a column without a name")
+        if any(str(q).strip() for q in r.pop(None, [])) or any(v is None for v in r.values()):
             raise ValueError(f"cold-flow table, line {i}: the number of cells does not match the header")
         p = dict(line=i, circuit=(r.get("circuit") or "").strip().lower(), kind=(r.get("kind") or "test").strip().lower())
         if p["circuit"] not in CIRCUITS or p["kind"] not in KINDS:
@@ -54,6 +67,8 @@ def read_points(text):
                 raise ValueError(f"cold-flow table, line {i}: {k} is not a number: {v}") from None
             if p[k] is not None and not math.isfinite(p[k]):
                 raise ValueError(f"cold-flow table, line {i}: {k} is not a finite number")
+            if p[k] is not None and not RANGE[k][0] <= p[k] <= RANGE[k][1]:
+                raise ValueError(f"cold-flow table, line {i}: {k} {p[k]:g} is outside {RANGE[k][0]:g} to {RANGE[k][1]:g}. Pressures are gauge, in bar")
         out.append(p)
     return out
 
@@ -90,6 +105,8 @@ def reduce_circuit(points, density, T_default=293.15):
     p0, d0, f0 = rest("p_up_bar"), rest("p_down_bar"), rest("thrust_N")
     if not zero:
         flags.append("no zero row: the pressure sensors are taken to read 0 without flow")
+    elif max(abs(p0), abs(d0)) > REST_BAR:
+        flags.append(f"the zero reading is {p0 if abs(p0) >= abs(d0) else d0:+.2f} bar: check the sensor and the units")
 
     def state(p):
         if p["p_up_bar"] is None:
@@ -173,6 +190,30 @@ def _cavitation(row, points, fluid):
             "chamber pressure. A back pressure on the outlet avoids it")
 
 
+def _refusals(circuits, oxidizer):
+    """Why the measured coefficients should not go into a design unasked.
+
+    BAND: the largest held error of the swirl model is 27 % in Cd and a hole's Cd is known within about 20 %, so a real test lies
+    well inside a factor of 2. The usual slips lie outside it: pound for kilogram is 2.2, psi for bar is 3.8 in CdA, one element
+    for three or more is at least 3."""
+    out = []
+    for k, r in circuits.items():
+        if not BAND[0] <= r["ratio"] <= BAND[1]:
+            out.append(f"{k}: the measured CdA is {r['ratio']:.3g} times the design, outside {BAND[0]:g} to {BAND[1]:g}. Check the units, the "
+                       "circuit and the number of elements flowed")
+        elif r["cd"] > 1:
+            out.append(f"{k}: the discharge coefficient {r['cd']:.2f} is above 1")
+    if len(circuits) == 2:
+        a, b = circuits["ox"], circuits["fuel"]
+        off = lambda m, d: abs(math.log(m["cda_mm2"] / d["design_cda_mm2"]))                                 # noqa: E731
+        as_is, swapped = off(a, a) + off(b, b), off(a, b) + off(b, a)
+        if as_is > 0.05 and swapped < 0.5 * as_is:
+            out.append("the two circuits fit the design better the other way round: check that ox and fuel are not swapped")
+    if oxidizer == "N2O" and "ox" in circuits:
+        out.append("ox: a coefficient measured without flashing is no measurement of N2O flow")
+    return out
+
+
 def compare(out, points, oxidizer="LOX", fluid="WATER", source="cold-flow test"):
     """The measured CdA of each circuit in `points` beside the design's (`out` of design.size), with what it means at the design flow."""
     from bsep_sim.engine.hardware import density
@@ -200,11 +241,13 @@ def compare(out, points, oxidizer="LOX", fluid="WATER", source="cold-flow test")
         raise ValueError("cold-flow table: no rows")
     shift = circuits["ox"]["ratio"] / circuits["fuel"]["ratio"] if len(circuits) == 2 and oxidizer != "N2O" else None
     flags.append("a cold-flow CdA is used for the propellant unchanged. Reynolds number, back pressure and cavitation of the hot flow are UNVALIDATED")
-    good = {k: float(f"{r['cd']:.4g}") for k, r in circuits.items() if r["cd"] <= 1}
+    refused = _refusals(circuits, oxidizer)
+    flags += [f"NOT USED IN THE DESIGN without your confirmation. {q}" for q in refused]
+    good = {k: float(f"{r['cd']:.4g}") for k, r in circuits.items() if 1e-3 <= r["cd"] <= 1}
     external = dict(source=source, measured_fluid=fluid, **{k: dict(cd=v) for k, v in good.items()}) if good else None
     as_built = {f"cda_{k}": dict(value=float(f"{r['cda_mm2'] * 1e-6:.5g}"), kind="measured", fluid=fluid, T=round(r["T_mean"], 2),
                                  dp=round(r["dp_mean_bar"] * 1e5), source=source) for k, r in circuits.items()}
-    return dict(task="cold_flow_reduction", fluid=fluid, source=source, circuits=circuits, of_shift=shift, external=external, as_built=as_built, flags=flags)
+    return dict(task="cold_flow_reduction", fluid=fluid, source=source, circuits=circuits, of_shift=shift, external=external, refused=refused, band=list(BAND), as_built=as_built, flags=flags)
 
 
 def run(cfg, text, fluid="WATER", source="cold-flow test"):
@@ -245,13 +288,18 @@ def add_cli(sub):
     c.add_argument("--source", default=None, help="name of the test, carried into the results (default: the file name)")
     c.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_coldflow.json)")
     c.add_argument("--write-config", default=None, help="also write the config with the measured discharge coefficients to this YAML file")
+    c.add_argument("--accept", default=None, metavar="REASON", help="use the coefficients although a check refuses them. The reason is recorded")
 
 
 def run_cli(a):
     import json
     from bsep_sim.engine import io as eio
     cfg = eio.load(a.config)
-    d = run(cfg, Path(a.points).read_text(encoding="utf-8-sig"), a.fluid, a.source or Path(a.points).name)
+    try:
+        text = Path(a.points).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        raise ValueError(f"cannot read the cold-flow table {a.points}: {e}") from None
+    d = run(cfg, text, a.fluid, a.source or Path(a.points).name)
     print_cli(d)
     for f in d["flags"]:
         print(f"  ! {f}")
@@ -261,38 +309,51 @@ def run_cli(a):
     print(f"\nwritten to {out}")
     if a.write_config:
         import yaml
-        Path(a.write_config).write_text(yaml.safe_dump(with_measured(cfg, d).model_dump(mode="json"), sort_keys=False), encoding="utf-8")
+        new = with_measured(cfg, d, a.accept)
+        Path(a.write_config).write_text(yaml.safe_dump(new.model_dump(mode="json", exclude_unset=True), sort_keys=False), encoding="utf-8")
         print(f"config with the measured values: {a.write_config}")
     return 0
 
 
-def with_measured(cfg, d):
-    """The config with the measured discharge coefficients in it. Other values of a finished injector stay."""
+def with_measured(cfg, d, accept=None):
+    """The config with the measured discharge coefficients in it. Other values of a finished injector stay. A result that the checks
+    refuse goes in only with a reason, `accept`, which is recorded in the source text."""
+    from bsep_sim.injector import external
     if d["external"] is None:
         raise ValueError("no usable discharge coefficient was measured")
-    raw, new = cfg.model_dump(mode="json"), d["external"]
+    source, accept = d["external"]["source"], (accept or "").strip()
+    if d["refused"]:
+        if not accept:
+            raise ValueError("the measured values were not put into the design: " + ". ".join(d["refused"])
+                             + ". To use them all the same, give the reason (--accept)")
+        source += f" (accepted against the check: {accept})"
+    measured = {k: d["external"][k] for k in CIRCUITS if k in d["external"]}
+    raw = cfg.model_dump(mode="json", exclude_unset=True)
     if raw.get("injector"):
-        ext = raw["injector"].get("external") or {}
-        ext.update({k: v for k, v in new.items() if k not in CIRCUITS})
-        for k in CIRCUITS:
-            if k in new:
-                ext[k] = {**(ext.get(k) or {}), **new[k]}
-        raw["injector"]["external"] = {k: v for k, v in ext.items() if v is not None}
+        raw["injector"]["external"] = external.merged(raw["injector"].get("external"), source, d["external"]["measured_fluid"], measured)
     else:
-        for k in CIRCUITS:
-            if k in new:
-                raw["orifice_injector"]["cd_" + k] = new[k]["cd"]
+        for k, v in measured.items():
+            raw["orifice_injector"]["cd_" + k] = v["cd"]
+        raw["orifice_injector"]["cd_source"] = f"{source}, {' and '.join(measured)}, {d['external']['measured_fluid']}"
     return type(cfg).model_validate(raw)
 
 
 def task(cfg, p, ctx):
-    """Server task 'cold_flow_reduction': params points (CSV text), fluid, source."""
+    """Server task 'cold_flow_reduction': params points (CSV text), fluid, source, and accept (the reason for using refused values).
+    `injector` in the result is the block to put into the design, None while the checks refuse it."""
     from bsep_sim.server import inputs
     text = p.get("points")
     if not isinstance(text, str) or not 0 < len(text) <= 200_000:
         raise inputs.InputError([dict(path="points", message="a CSV table of up to 200 kB")])
     try:
-        return run(cfg, text, p.get("fluid") or "WATER", str(p.get("source") or "cold-flow test")[:200])
+        d = run(cfg, text, p.get("fluid") or "WATER", str(p.get("source") or "cold-flow test")[:200])
+        accept = str(p.get("accept") or "").strip()[:200]
+        d["injector"] = None
+        if d["external"] is not None and (accept or not d["refused"]):
+            new = with_measured(cfg, d, accept).model_dump(mode="json", exclude_unset=True)
+            key = "injector" if new.get("injector") else "orifice_injector"
+            d["injector"] = dict(path=key + (".external" if key == "injector" else ""), value=new[key]["external"] if key == "injector" else new[key])
+        return d
     except ValueError as e:
         raise inputs.InputError([dict(path="points", message=str(e))]) from e
 
