@@ -427,17 +427,19 @@ def _station_balance(res, gas, k, cool, st, i):
     return dict(x=x, Tb=Tb, p=p, Twg=Twg, Twc=Twc, q=q, hc=hc, hg=hg, re=re, pr=pr, eta=eta, k=km, sec=sec, b=b)
 
 
-def _segments(res, k, st):
-    """Darcy pressure drop in four segments (divergent, convergent+throat, half the cylinder twice), summed."""
+def _segments(res, k, st, subdiv=1):
+    """Darcy pressure drop summed over the parts of the wall (each end of a contour segment is a cut, and the cylinder
+    is halved), each split into `subdiv` equal lengths."""
     con = res.contour
     x0, x1 = res.circuits[0]["x_range"]
     cyl_end = con.segments[0][2]
     mid = 0.5 * (x0 + cyl_end) if x0 < cyl_end else cyl_end
-    cuts = {x0, x1, 0.0, cyl_end, mid}
+    cuts = {x0, x1, 0.0, cyl_end, mid} | {s[2] for s in con.segments}
     if k.split_outside:
         cuts |= {k.split_outside[0] * con.r_t, k.split_outside[1] * con.r_t}
     edges = sorted(cuts, reverse=(k.direction == "counter"))
     edges = [e for e in edges if min(x0, x1) - 1e-12 <= e <= max(x0, x1) + 1e-12]
+    edges = [float(v) for a, b in zip(edges[:-1], edges[1:]) for v in np.linspace(a, b, subdiv + 1)[:-1]] + edges[-1:]
     cool = res.circuits[0]["cool"]
     rows, dp_f, dp_a = [], 0.0, 0.0
     for xa, xb in zip(edges[:-1], edges[1:]):
@@ -874,6 +876,7 @@ def _cooling(res, gas, st, circ):
                                      "passes allow_extrapolation=True for IN718) while the flag says the end value is held"))
     dp_h, dp_f, dp_a, srows = _segments(res, k, st)
     dp_sim = circ["p_in"] - circ["p_out"]
+    dp_10 = _segments(res, k, st, 10)[0]
     out.append(_mk(S, f"Jacket pressure drop ({len(srows)} segments)",
                    "dp = sum [ f (L/Dh) G^2/(2 rho) + G (u_out - u_in) ], L = arc length / cos(helix), f from Haaland (rough: von Karman limit)",
                    {"segments (x_a -> x_b mm: path L mm, Dh mm, Re, f)": "; ".join(
@@ -885,7 +888,8 @@ def _cooling(res, gas, st, circ):
                    dp_h / 1e5, dp_sim / 1e5, "bar",
                    f"Within 15 %: {len(srows)} segments with properties at segment ends, explicit friction law against "
                    "Colebrook, straight chords for the arc length.", (0.85, 1.15),
-                   why="coarse segments and an explicit friction law on a channel whose density and area change strongly"))
+                   why="coarse segments and an explicit friction law on a channel whose density and area change strongly: the same "
+                       f"hand formula with each segment cut in ten gives {dp_10 / 1e5:.3g} bar (ratio {dp_10 / dp_sim:.3f})"))
     return out
 
 
