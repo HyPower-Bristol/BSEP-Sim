@@ -12,7 +12,7 @@ BSEP-Sim writes an OpenFOAM case, finds an installed OpenFOAM, checks that the m
 | Named case (`bsep cfd list`) | published, made-up or demo geometry | own computer or GitHub |
 | Engine config, kind `manifold_ring` | the inlet ring of cooling circuit 0, with straight stubs in place of the channels and a porous zone sized to the calculated jacket drop | own computer |
 
-Names ending in `_time` are time-resolved versions of the rings, for flows that do not settle in the steady solver.
+Names ending in `_time` are time-resolved versions of the rings, for flows that do not settle in the steady solver. `demo_even_...` and `demo_small_...` are the two rings chosen in [manifold optimisation](../verification/manifold-optimisation.md). `jet_...` and `demo_plume_...` are compressible, see [nozzle and plume CFD](../verification/plume-cfd.md). They use `rhoCentralFoam`.
 
 ## Command line
 
@@ -136,8 +136,27 @@ Measured so far (hosted Linux machine, 4 processes on 2 physical cores, OpenFOAM
 | `square_ring_medium_time` | 552,764 | 4350 steps, 2 passes each | 8709 s | 7.2 µs | 1.36 GB |
 | `demo_ring_coarse_time` | 207,866 | 2760 steps, 2 passes each | 1930 s | 6.7 µs | 0.75 GB |
 | `demo_ring_medium_time` | 494,088 | 3810 steps, 2 passes each | 5877 s | 6.2 µs | 1.25 GB |
+| `demo_even_coarse_time` | 225,748 | 2760 steps, 2 passes each | 1813 s | 5.8 µs | 0.79 GB |
+| `demo_even_medium_time` | 536,160 | 3810 steps, 2 passes each | 6607 s | 6.5 µs | 1.34 GB |
+| `demo_small_coarse_time` | 326,148 | 1920 steps, 2 passes each | 2026 s | 6.5 µs | 0.98 GB |
+| `demo_small_medium_time` | 823,938 | 2600 steps, 2 passes each | 7905 s | 7.4 µs | 1.82 GB |
 
-The duct is laminar on a uniform mesh, so it is cheaper than the turbulent ring. The estimate uses 8 µs per cell, iteration and process, and 1.7 GB per million cells plus 0.10 GB per process. The ring times are 71 to 97 % of the estimate and the ring memory 93 to 102 %. A time step with two passes counts as two iterations. The archived ring run m1 took 15.6 µs on another machine and mesh, so expect a different time on your own computer. Once a case runs, `seconds_left` uses the rate of the run itself.
+The duct is laminar on a uniform mesh, so it is cheaper than the turbulent ring. The estimate uses 8 µs per cell, iteration and process, and 1.7 GB per million cells plus 0.10 GB per process. The ring times are 71 to 97 % of the estimate and the ring memory 93 to 103 %. A time step with two passes counts as two iterations. The archived ring run m1 took 15.6 µs on another machine and mesh, so expect a different time on your own computer. Once a case runs, `seconds_left` uses the rate of the run itself.
+
+## Stop and crash, tried with the real solver
+
+Done on 2026-12-22 with OpenFOAM v2606 on the square ring (198,440 cells, 2 processes), runner and solver on the same Linux machine.
+
+| What was done | Result |
+|---|---|
+| Stop while the solver runs | `stopped` after 3.8 s, fields of iteration 11 written, resumed from there |
+| Stop while the mesh is made | `stopped` after 1.0 s, no error, starts again |
+| Stop in the first second of the solver | `stopped` after 3.2 s |
+| Runner killed, then stop | `interrupted` with the solver still going, solver ended 1.4 s after the stop with fields written |
+| Solver held still so that it cannot answer, then stop | ended by the runner after the waiting time (set to 3 s for this test), no process left |
+| The same without a runner, stop twice | ended by the second stop, no process left |
+
+The first try found a fault that the stand-in program of the tests had not shown. OpenFOAM ignores a change of `controlDict` made less than 5 s after the change before (`fileModificationSkew`), so a stop early in a run was lost and the run was ended by force 2 minutes later. The request is now dated 10 s ahead.
 
 ## Stop and crash, tried with the real solver
 

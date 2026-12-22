@@ -8,6 +8,8 @@ CSVs: `data/extracted/injector/`. Protocol: the Phase 0b extraction protocol (in
 | Source | Page | Items | Image-checked |
 |---|---|---|---|
 | 19650026240 Wenzel and Szuch TN D-3080 | [md](19650026240.md) | chug characteristic equation (22)-(32), erratum flag on (31) | eqs 22-32 yes; eqs 1-21 no (not needed) |
+| 19720026079 SP-194 | [md](19720026079.md) | sensitive time lag: response, limit curves, correlations of n and tau, nozzle admittance, baffle and cavity rules | figures and equations used yes |
+| 19750020175 SP-8113 | [md](19750020175.md) | cavity impedance and resistance, baffle rules, LM ascent engine cavity firings | Fig 29 and App A yes |
 | 19760023196 SP-8089 | [md](19760023196.md) | dP/Pc chug rules, instability taxonomy, concentric-tube table, criteria 3.1.1.3, 3.1.2 | dP rules and Table II yes; rest OCR text only |
 | Ahn & Lee 2019, Yoon & Ahn 2018 (JAFM, not NTRS) | [md](ahn-yoon-bi-swirl.md) | bi-swirl coax cold flow: Cd (Fig 5), dP (Fig 4), cone angle (Fig 7), exact vector digitisation with calibration residuals | vector figures read exactly; Fig 3 vs Table 2 and Fig 4 vs Fig 5 cross-checked |
 | 20090001890 Kenny et al. back-pressure | [md](20090001890.md) | Cd, dP, spray angle, film thickness vs Pc (4 CSV) | figures yes; slide 11 table text only |

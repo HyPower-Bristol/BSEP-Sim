@@ -48,6 +48,24 @@ The body of a swirl stage is taken as the circle that holds its tangential inlet
 | Recess | no longer than the fuel nozzle |
 | Seal grooves | outside the chamber bore, inside the plate, clear of each other, with web under the groove |
 
+### Element types
+
+The other [element types](injector-types.md) use the same face, port and seal checks, with the body taken as the circle that holds every hole, nozzle or annulus of the element, drillings included when their length is known. Their own checks are:
+
+| Check | Types | Passes when |
+|---|---|---|
+| Web between the holes of an element | round holes | smallest wall at the face and along the drillings at least the smallest web |
+| Hole diameter | holes and swirl inlets | at least `min_hole`, when given |
+| Annulus gap left at the worst tolerance | annulus | gap minus `tolerance` above zero |
+| Annulus clear of the post | coaxial | annulus inner diameter at least the post outer diameter |
+| Post wall | coaxial | at least `min_post_wall`, when given |
+| Recess within the annulus length | coaxial | both given, recess not longer |
+| Web between the two nozzles | `simplex_swirl` | at least the smallest web |
+| Web between the pintle ports | `pintle` | at least the smallest web at the pintle bore |
+| Pintle bore area over port area | `pintle` | at least 1, when `pintle_wall` is given |
+
+### Radii
+
 The post radius is the LOx nozzle radius plus `post_wall`, or plus `t_post` (wall and clearance) when the wall is not given.
 
 The smallest web is 1 mm unless given. It is an assumption, so check it against the process.

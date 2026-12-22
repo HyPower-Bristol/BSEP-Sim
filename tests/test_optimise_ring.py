@@ -66,6 +66,10 @@ def test_even_and_small_against_a_plain_search():
     for out in (even, small):
         assert all(out["best"][k] <= v * (1 + 1e-6) for k, v in out["limits"].items())
         assert status(out, "Hand") == "pass" and status(out, "3-D") == "NOT CHECKED"
+    # port 25.86 kPa at the start, 6.60 and 26.82 kPa in the chosen rings, the stubs the same 771.26 kPa: the small ring needs more
+    assert status(even, "Port pressure") == "pass" and status(small, "Port pressure") == "fail"
+    k = next(k for k in small["checks"] if k["name"].startswith("Port pressure"))
+    assert (k["start"], k["chosen"]) == pytest.approx((771.26e3 + 25.86e3, 771.26e3 + 26.82e3), rel=1e-4)
 
 
 def test_limits_and_refusals():
@@ -160,6 +164,17 @@ def test_gain_is_reported_only_above_the_mesh_difference():
 def test_a_missing_or_unsettled_run_is_not_checked(chosen, why):
     r = R.compare_cfd(dict(coarse=run(0.0246), medium=run(0.0203)), chosen)
     assert r["status"] == "NOT CHECKED" and why in r["detail"] and r["gain"] is None
+
+
+def test_recorded_runs_of_the_chosen_rings():
+    """The 3-D runs of 2026-12-22: the even ring gains more than the mesh difference, the small ring misses its pressure limit."""
+    runs = lambda k: {m: record(f"demo_{k}_{m}_time") for m in ("coarse", "medium")}  # noqa: E731
+    even, small = R.compare_cfd(runs("ring"), runs("even")), R.compare_cfd(runs("ring"), runs("small"), "small")
+    assert even["status"] == "pass" and even["gain"]["medium"] == pytest.approx(0.0203 - 0.0050, abs=1e-4)
+    assert even["spread"]["mesh_difference"] == pytest.approx(0.0246 - 0.0203, abs=1e-4)
+    assert small["status"] == "fail" and small["spread"]["no_worse"] and not small["port_total"]["no_worse"]
+    out = R.check_cfd(R.optimise(START, "even"), runs("ring"), runs("even"))
+    assert status(out, "3-D") == "pass"
 
 
 def test_named_cases_are_the_chosen_rings():

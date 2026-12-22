@@ -89,6 +89,20 @@ def _flags(flags):
         print("\nflags:\n  " + "\n  ".join(flags))
 
 
+def _injector_svg(path, results):
+    """Section and face drawing of each sized injector, from its geometry block. One file per element count."""
+    if path is None:
+        return
+    from bsep_sim.injector import drawing
+    for n, d in results.items():
+        out = Path(path)
+        if len(results) > 1:
+            out = out.with_name(f"{out.stem}_{n}{out.suffix or '.svg'}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(drawing.sheet(d["geometry"]), encoding="utf-8")
+        print(f"drawing written to {out}")
+
+
 def _analyze(cfg, **kw):
     from bsep_sim.engine.analysis import analyze
     return analyze(cfg, **kw)
@@ -307,15 +321,20 @@ def parser():
     b.add_argument("config")
     b.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_band.csv)")
     b.add_argument("--workers", type=int, default=None)
-    i = sub.add_parser("injector", help="swirl injector sizing at the design point (config injector block)")
+    i = sub.add_parser("injector", help="injector sizing at the design point, every element type (config injector block)")
     i.add_argument("config")
     i.add_argument("--elements", type=int, nargs="+", default=None,
                    help="element count(s) (overrides injector.n_elements)")
     i.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_injector.json)")
+    i.add_argument("--svg", default=None, help="also write the element section and face drawing to this SVG file")
+    i.add_argument("--cstar", action="store_true", help="also compare the c* efficiency input with reported values and the "
+                                                        "prediction")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
     from bsep_sim.optimise.ring_cli import add_cli as _add_ring
     _add_ring(sub)
+    from bsep_sim.injector.cold_flow import add_cli as _add_cold_flow
+    _add_cold_flow(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
     d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
@@ -607,6 +626,15 @@ def main(argv=None):
                 raise
             print(f"bsep orifice: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    if a.cmd == "coldflow":
+        from bsep_sim.injector.cold_flow import run_cli
+        try:
+            return run_cli(a)
+        except (ValueError, RuntimeError) as e:
+            if a.debug:
+                raise
+            print(f"bsep coldflow: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
     if a.cmd == "serve":
         from bsep_sim.server.app import serve
         serve(port=a.port, workers=a.workers)
@@ -743,6 +771,10 @@ def _dispatch(a, cfg):
             raise ValueError("no injector block in the config (injector: n_elements and t_post; or orifice_injector: "
                              "hole counts and Cd; see `bsep schema`)")
         res = _analyze(cfg)
+        cstar = None
+        if a.cstar:
+            from bsep_sim.injector import cstar_link
+            cstar = cstar_link.compare(res)
         if cfg.orifice_injector is not None:
             d = design.size(res)
             _table(d["elements"], ["circuit", "n_holes", "d_hole_mm", "A_total_mm2", "Cd", "G_kg_m2s", "dp_design_bar",
@@ -756,15 +788,25 @@ def _dispatch(a, cfg):
             spray.print_cli(d)
             geometry.print_cli(d)
             _flags(d["flags"])
+            if cstar:
+                cstar_link.print_cli(cstar)
+                _flags(cstar["flags"])
+                d["cstar"] = cstar
             out = Path(a.out or f"runs/{cfg.name}_injector.json")
             out.parent.mkdir(parents=True, exist_ok=True)
             from bsep_sim.report.document import _json_default
             out.write_text(json.dumps(d, indent=1, default=_json_default), encoding="utf-8")
             print(f"\nwritten to {out}")
+            _injector_svg(a.svg, {d["n_elements"]: d})
             return 0
         counts = a.elements or [cfg.injector.n_elements]
         out_all = design.element_count_scan(res, counts)
         for n, d in out_all.items():
+            if d.get("kind"):
+                from bsep_sim.injector import elements, geometry
+                elements.print_cli(d)
+                geometry.print_cli(d)
+                continue
             print(f"\n{n} elements  (fuel {d['fluids']['T_fuel']:.1f} K, {d['fluids']['T_fuel_source']})")
             _table(d["elements"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_inviscid", "Cd_friction",
                                    "dp_design_bar", "dp_friction_bar", "full_cone_deg"])
@@ -783,12 +825,29 @@ def _dispatch(a, cfg):
             from bsep_sim.injector import geometry, spray
             spray.print_cli(d)
             geometry.print_cli(d)
+        from bsep_sim.injector import wall_mixture
+        from bsep_sim.stability import high_frequency
+        for n, d in out_all.items():
+            if len(out_all) == 1 or cfg.injector.layout is None or not cfg.injector.layout.rings:
+                d["wall_gas"] = wall_mixture.analyse(res, d, cfg.injector.model_copy(update=dict(n_elements=n)))
+            d["high_frequency"] = high_frequency.screen(res, d, cfg.injector)
+        if len(out_all) == 1:
+            high_frequency.print_cli(d["high_frequency"])
+            _flags(d["high_frequency"]["flags"])
+            wall_mixture.print_cli(next(iter(out_all.values()))["wall_gas"])
+            _flags(next(iter(out_all.values()))["wall_gas"]["flags"])
         _flags(next(iter(out_all.values()))["flags"])
+        if cstar:
+            cstar_link.print_cli(cstar)
+            _flags(cstar["flags"])
+            for d in out_all.values():
+                d["cstar"] = cstar
         out = Path(a.out or f"runs/{cfg.name}_injector.json")
         out.parent.mkdir(parents=True, exist_ok=True)
         from bsep_sim.report.document import _json_default
         out.write_text(json.dumps({str(k): v for k, v in out_all.items()}, indent=2, default=_json_default), encoding="utf-8")
         print(f"\nwritten to {out}")
+        _injector_svg(a.svg, out_all)
     elif a.cmd == "throttle":
         from bsep_sim.engine.analysis import throttle_map
         rows = throttle_map(cfg, [p * 1e5 for p in a.pc], workers=a.workers)

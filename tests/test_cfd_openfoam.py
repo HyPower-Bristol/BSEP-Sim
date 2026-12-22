@@ -255,7 +255,7 @@ def test_recorded_ring_checks_follow_from_the_recorded_averages():
     tab = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tab)
     names = [n for n in tab.ORDER if (tab.ROOT / f"cfd/{n}.json").exists()]
-    assert len(names) == 9
+    assert len(names) == 13
     for n in names:
         rec, new = tab.load(f"cfd/{n}.json"), tab.compare(n)
         for k in ("exit_head_over_q", "open_to_exit_static", "stub_flow_worst"):
