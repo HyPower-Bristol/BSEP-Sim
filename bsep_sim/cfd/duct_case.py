@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 
+from . import fields
 from . import openfoam as of
 
 D, RE, U, RHO = 0.01, 50.0, 0.1, 1000.0
@@ -60,7 +61,8 @@ def build(n, iterations=1000):
         "system/controlDict": of.foam_header("controlDict") + "application simpleFoam;\nstartFrom latestTime;\nstartTime 0;\nstopAt endTime;\n"
         f"endTime {iterations};\ndeltaT 1;\nwriteControl timeStep;\nwriteInterval 100;\npurgeWrite 1;\nwriteFormat binary;\n"
         "writePrecision 8;\nrunTimeModifiable true;\nfunctions\n{\n" + "\n".join(
-            [plane("p1", X1, 0), plane("p2", X2, 0), plane("por1", L_REST / 2, y2)]) + "\n}\n",
+            [plane("p1", X1, 0), plane("p2", X2, 0), plane("por1", L_REST / 2, y2),
+             fields.surfaces([("duct", (0, 0, D / 2 + 0.1 * D / n), (0, 0, 1))])]) + "\n}\n",
         "system/fvSchemes": of.foam_header("fvSchemes") + "ddtSchemes { default steadyState; }\ngradSchemes { default Gauss linear; }\n"
         "divSchemes { default none; div(phi,U) bounded Gauss linearUpwind grad(U); div((nuEff*dev2(T(grad(U))))) Gauss linear; }\n"
         "laplacianSchemes { default Gauss linear corrected; }\ninterpolationSchemes { default linear; }\nsnGradSchemes { default corrected; }\n",
@@ -94,3 +96,24 @@ def read(folder):
                 f_re=f_re, f_re_exact=exact_f_re(), f_re_error=f_re / exact_f_re() - 1.0,
                 porous_error=por / por_exact - 1.0, solver_seconds=job["solver_seconds"], nprocs=job["nprocs"],
                 core_seconds_per_cell_iteration=of.measured_rate(job), peak_rss_gb=job.get("peak_rss_gb"))
+
+
+def monitor(folder, points=400):
+    """f Re of the duct and the porous drop over their exact values against the iteration."""
+    p1, p2, por = (of.history(folder, k) for k in ("p1", "p2", "por1"))
+    n = min(len(p1), len(p2), len(por))
+    keep = of.thin(list(range(n)), points)
+    k = 1.0 / (X2 - X1) * D / (0.5 * U * U) * RE / exact_f_re()
+    return dict(iteration=[p1[i][0] for i in keep], series=[
+        dict(name="duct f Re", quantity="over the exact value", unit="-", values=[(p1[i][1] - p2[i][1]) * k for i in keep]),
+        dict(name="porous drop", quantity="over the exact value", unit="-", values=[por[i][1] / (0.5 * F_POR * U * U * L_POR) for i in keep])])
+
+
+def planes(folder):
+    """(planes, density) of the field pictures of a run."""
+    d, end = D * 1e3, (L_REST + L_POR) * 1e3
+
+    def inside(x, y):
+        return ((y > 0) & (y < d)) | ((y > 2 * d) & (y < 3 * d) & (x < end))
+
+    return [fields.Plane("duct", "Duct and porous block, plane at mid height", (0, 1), ("x, mm", "y, mm"), inside)], RHO

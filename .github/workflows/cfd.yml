@@ -1,4 +1,5 @@
 name: cfd
+run-name: cfd ${{ inputs.cases || github.ref_name }} ${{ inputs.tag }}
 
 # Runs named OpenFOAM cases (python -m bsep_sim.cfd list) on hosted runners. Started by hand with a case name, or by a push
 # to a cfd-run/... branch that changes .github/cfd-run.txt (one case name per line, # starts a comment). It has no pull request trigger and
@@ -13,6 +14,10 @@ on:
         description: "case names, separated by spaces"
         required: true
         default: duct_coarse
+      tag:
+        description: "text shown in the run's title. The app uses it to find the run it started"
+        required: false
+        default: ""
   push:
     branches: ["cfd-run/**"]
     paths: [".github/cfd-run.txt"]
@@ -21,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cfd-${{ github.ref }}
+  group: cfd-${{ github.ref }}-${{ inputs.tag }}
   cancel-in-progress: false
 
 env:
@@ -101,6 +106,9 @@ jobs:
           tar -czf ../../out/history.tar.gz --ignore-failed-read job.json system/controlDict log.* postProcessing
           grep -E "cells:|Mesh OK|Failed|non-orthogonality|skewness" log.checkMesh || true
           cat ../../out/results.json
+          # the main numbers again as notices, so they show on the run's page and through the GitHub API without a download
+          python -m bsep_sim.cfd results . --short | fold -w 3500 | while IFS= read -r part || [ -n "$part" ]; do
+            echo "::notice title=$CASE part $PART::$part"; done
           state=$(python -c "import json; print(json.load(open('job.json'))['state'])")
           if [ "$state" = stopped ]; then tar -C .. --zstd -cf ../../case.tar.zst "$CASE"; fi
       - if: always() && steps.go.outputs.go == 'yes'
