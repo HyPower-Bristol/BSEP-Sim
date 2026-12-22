@@ -118,9 +118,9 @@ Source status of the constants:
 | Constant | Status |
 |---|---|
 | Drawn-tube roughness 1.5 µm | the usual Moody-chart value for drawn tubing |
-| K of an open butterfly valve | reproduces sample calculation 7-2 |
+| K of an open butterfly valve | reproduces sample calculation 7-2: valve 24.6 psi within 1 %, duct 4.34 psi within 3 % |
 | K of a standard 90° elbow | 0.9 also appears in general pipe-flow tables |
-| Every other K in Table 7-4, and the venturi limit of 0.8 | entered from [@huzel1967design], not yet read against it a second time: UNVALIDATED |
+| Every K held from Table 7-4 (printed p. 286) and the venturi limit of 0.8 (p. 299) | read against the pages of [@huzel1967design] a second time, all agree |
 
 The checks cover the equations and their solution. No measured burn or measured line drop has been compared, so the drops, the bottle use and the drift in Pc and O/F
 are UNVALIDATED for a built system.

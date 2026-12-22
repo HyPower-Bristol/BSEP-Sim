@@ -170,6 +170,17 @@ def test_cli_tasks_and_a_reduced_fire(tmp_path, capsys):
     assert main(a) != 0 and main(["feed", str(DEMO), "--example", "--calibrate"]) != 0
 
 
+def test_sample_calculation_7_2_of_sp_125():
+    """NASA SP-125 pages 286 and 287: LOx at 12 420 gpm, 71.38 lb/ft3, valve with 78 % of the area of an 8 in duct, duct of 16 in plus 6 diameters, f = 0.0112."""
+    from bsep_sim.feed.spec import Valve
+    inch, ft, lb, psi = 0.0254, 0.3048, 0.45359237, 6894.757
+    rho, d = 71.38 * lb / ft ** 3, 8 * inch
+    m = rho * 12420 * 3.785411784e-3 / 60
+    q = L.Liquid(**{**L.liquid("LOX", 90.17, 5e6).__dict__, "rho": rho, "mu": 0.1282e-3 * lb / ft})
+    assert L.part_dp(Valve(type="butterfly", d=d * math.sqrt(0.78)), m, q, 5e6) / psi == pytest.approx(24.6, rel=0.01)
+    assert L.pipe_dp(m, d, 64 * inch, rho, q.mu, 0.000075 * d) / psi == pytest.approx(4.34, rel=0.03)
+
+
 def test_registered_and_linked():
     from bsep_sim.server import tier3
     for k in ("feed_calibrate", "feed_fires_example"):
