@@ -15,7 +15,7 @@ def test_results_name_the_design_without_the_folder(tmp_path):
     assert w.shown(tmp_path / "mine.yaml") == "mine.yaml"
 
 
-def test_held_results_name_the_design_in_the_repository():
-    for f in (ROOT / "data/verification").glob("wall2d_*.csv"):
-        names = {line.split(",")[0] for line in f.read_text(encoding="utf-8").splitlines()[1:]}
-        assert all((ROOT / n).suffix == ".yaml" and not Path(n).is_absolute() for n in names), f.name
+def test_held_results_hold_no_folder_of_a_computer():
+    for f in (ROOT / "data/verification").glob("wall*.csv"):
+        names = [line.split(",")[0] for line in f.read_text(encoding="utf-8").splitlines()[1:]]
+        assert not [n for n in names if n.startswith(("/", "~")) or ":" in n], f.name
