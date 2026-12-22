@@ -81,6 +81,7 @@ nav:
       - Bell contour by the method of characteristics: models/nozzle-moc.md
       - Structures (chamber wall, life): models/structures-chamber.md
       - Structures survival (proof, burst, buckling, creep, throat growth): models/structures-survival.md
+      - Injector element types: models/injector-types.md
       - Injector swirl hydraulics: models/injector-swirl.md
       - Injector c* efficiency, predicted: models/injector-cstar-model.md
       - Injector orifices, N2O two-phase flow: models/injector-n2o.md

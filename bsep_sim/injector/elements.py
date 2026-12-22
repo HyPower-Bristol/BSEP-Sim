@@ -549,7 +549,7 @@ def size(res, inj, root=None):
     if kind == "single_swirl":
         s = swirl_jets["ox"]
         combined = spray.resultant_angle_deg([(c["ox"]["m"], s["U"], s["V"]), (c["fuel"]["m"], c["fuel"]["V"], 0.0)])
-        flags.append("combined cone from the momentum balance (Rahman et al. 1999 Eqs 7 and 8 for a gas annulus): UNVALIDATED")
+        flags.append("combined cone from the momentum balance (Strakey et al. 1999 Eqs 7 and 8, written for a gas annulus): UNVALIDATED")
     elif kind == "pintle":
         combined = mixing["pintle"]["spray_half_angle_deg"]
     if inj.type in ("single_swirl", "simplex_swirl"):

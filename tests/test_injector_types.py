@@ -412,3 +412,15 @@ def test_cli_prints_and_writes_every_type_of_output(tmp_path, capsys):
     assert "like-impinging doublet pair" in text and "momentum ratio" in text and "layout:" in text
     assert json.loads((tmp_path / "i.json").read_text())["4"]["geometry"]["type"] == "like_doublet"
     assert (tmp_path / "i.svg").read_text().startswith("<svg")
+
+
+def test_independent_hand_calculation_of_every_type():
+    """tools/injector_types_handcalc.py: the table in docs/models/injector-types.md."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("injector_types_handcalc", ROOT / "tools/injector_types_handcalc.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _, rows = mod.compare()
+    assert {r[0] for r in rows} == set(CASES)
+    for kind, quantity, hand, sim in rows:
+        assert sim == pytest.approx(hand, rel=2e-3), (kind, quantity)

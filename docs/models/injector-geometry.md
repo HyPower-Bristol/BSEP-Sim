@@ -1,6 +1,6 @@
 # Structured injector output and external injectors
 
-**Code:** `bsep_sim/injector/geometry.py`, `bsep_sim/injector/external.py`. **Tests:** `tests/test_injector_geometry.py`.
+**Code:** `bsep_sim/injector/geometry.py`, `bsep_sim/injector/external.py`, `bsep_sim/injector/drawing.py`. **Tests:** `tests/test_injector_geometry.py`, `tests/test_injector_types.py`, `tests/test_injector_drawing.py`.
 
 ## The geometry block
 
@@ -8,17 +8,43 @@ Every sized injector carries a `geometry` block with one layout for all types, f
 
 | Field | Contents |
 |---|---|
-| `schema`, `type`, `source`, `units` | `type` is `coax_swirl` or `orifice` |
+| `schema`, `type`, `source`, `units` | `type` is `orifice` or one of the [element types](injector-types.md) |
 | `operating` | chamber pressure, mixture ratio, flow of each propellant, element count |
 | `circuits.ox`, `circuits.fuel` | fluid, temperature, density, flow, pressure drop, pressure drop range with the held Cd error, manifold pressure, Cd, full cone angle |
-| `element` | swirl: each stage's nozzle bore and length, swirl chamber, inlet count, hole, arm radius and length, post diameter and wall, post clearance, recess. Orifice: hole count, diameter and length of each circuit |
-| `elements` | id and x, y of each element |
+| `element` | swirl: each stage's nozzle bore and length, swirl chamber, inlet count, hole, arm radius and length, post diameter and wall, post clearance, recess. Orifice: hole count, diameter and length of each circuit. The other types are in the next table |
+| `elements` | id and x, y of each element. The types of the next table add `angle_deg`, the direction of the element's local x axis |
 | `face` | chamber bore, plate outer diameter and thickness |
 | `seals`, `ports` | groove and port positions and sizes |
 | `checks`, `buildable` | the [layout checks](injector-layout.md). `buildable` is null when nothing was checked |
 | `incomplete` | what a drawing still needs. Those fields are null |
 
 An orifice injector has no element positions yet, so `elements` is empty.
+
+### Element types
+
+For every type but `coax_swirl` and `orifice`, `element.ox` and `element.fuel` each hold one passage. `shape` says which fields it has.
+
+| `shape` | Fields |
+|---|---|
+| `round` | `hole_count`, `hole_d_mm`, `hole_length_mm`, `area_mm2`, `holes`: `x_mm`, `y_mm` at the face, `angle_deg` from the axis, `azimuth_deg` of the flow direction |
+| `annulus` | `inner_d_mm`, `outer_d_mm`, `gap_mm`, `length_mm`, `area_mm2` |
+| `port` | `port` (`slot`, `hole` or `gap`), `port_count`, `port_width_mm`, `port_height_mm`, `port_d_mm`, `port_angle_deg`, `area_mm2` |
+| `swirl` | `x_mm`, `y_mm`, `area_mm2` and the nozzle, chamber and inlet fields of a bi-swirl stage |
+
+| Type | Further fields of `element` |
+|---|---|
+| impinging | `included_angle_deg`, `impingement_distance_mm`, `impingement_points`, `free_length_over_d`, `resultant_angle_deg`. Like-impinging adds `spacing_mm` and `cant_deg` |
+| `showerhead`, `simplex_swirl` | `spacing_mm` |
+| `shear_coax`, `single_swirl` | `center`, `post_outer_d_mm`, `post_wall_mm`, `recess_mm`. Single swirl adds `combined_half_angle_deg` |
+| `pintle` | `center`, `pintle_d_mm`, `pintle_wall_mm`, `pintle_bore_d_mm`, `skip_distance_mm`, `combined_half_angle_deg` |
+
+Positions inside an element are in its local axes, with z = 0 at the face and positive into the chamber. Local x points radially outward on the face.
+
+## Drawings
+
+`drawing.views(geometry)` returns the section, the element seen from the chamber and the face as SVG, and `drawing.sheet(geometry)` puts them on one sheet. They read the geometry block and nothing else, so a drawing shows what the CAD module gets. The app's Injector page, the design report and `bsep injector CONFIG --svg out.svg` use them.
+
+A dimension that is null is drawn at a nominal size with a dashed outline and named under the drawing. Drawings are to scale within each view. They are not manufacturing drawings.
 
 ## A finished injector from outside
 
@@ -36,7 +62,18 @@ injector:
     fuel: {cd: 0.07}
 ```
 
-Per circuit: `cd` (on the nozzle area pi R_n^2), `cone_deg` (full angle), `nozzle_diameter`, `nozzle_length`, `chamber_diameter`, `inlet_count`, `inlet_diameter`, `arm_radius`, `inlet_length`. Anything left out keeps the sized value.
+Per circuit: `cd` (on the nozzle area pi R_n^2), `cone_deg` (full angle), `nozzle_diameter`, `nozzle_length`, `chamber_diameter`, `inlet_count`, `inlet_diameter`, `arm_radius`, `inlet_length`. The other types take the fields of their passages:
+
+| Passage | Fields per circuit |
+|---|---|
+| Round holes | `cd`, `hole_diameter`, `hole_length` |
+| Annulus | `cd`, `annulus_inner_diameter`, `annulus_outer_diameter` |
+| Pintle ports | `cd`, `slot_width`, `slot_height`, `hole_diameter`, `hole_count` |
+| Swirl nozzle | as above |
+
+Beside them, `external` takes `recess` and `post_wall` for the coaxial types, `impingement_distance` for the impinging types, and `pintle_diameter` and `skip_distance` for the pintle. A field that does not belong to the type is refused.
+
+Anything left out keeps the sized value.
 
 The design flow stays the engine's. With a measured Cd the pressure drop is the one needed at that flow, dp = (mdot / (Cd A))^2 / (2 rho), and the model's Cd error range is dropped for that circuit. Without it the models run on the supplied dimensions and the error range stays.
 
