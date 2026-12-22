@@ -21,7 +21,7 @@ from bsep_sim.report import figures as fg
 STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
                 "INFO": "info", "NOT RUN": "info"}
 REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED": "ok", "PENDING": "warn",
-             "BLOCKED": "bad"}
+             "BLOCKED": "bad", "FAILED": "bad"}
 
 
 def severity(flag):
@@ -200,11 +200,16 @@ def checks(d):
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
     if d.registry:
-        from collections import Counter
-        c = Counter(r["status"] for r in d.registry)
-        add("Verification registry", ", ".join(f"{v} {k}" for k, v in c.items()), "no BLOCKED entries",
-            "REVIEW" if c.get("PENDING") or c.get("BLOCKED") else "PASS", "Verification")
+        add("Verification registry", *registry_summary(d.registry), "Verification")
     return rows
+
+
+def registry_summary(rows):
+    """(result, criterion, status) of the registry line in the checks table."""
+    from collections import Counter
+    c = Counter(r["status"] for r in rows)
+    open_ = any(c.get(k) for k in ("FAILED", "BLOCKED", "PENDING"))
+    return ", ".join(f"{v} {k}" for k, v in c.items()), "no FAILED, BLOCKED or PENDING entries", "REVIEW" if open_ else "PASS"
 
 
 # --- layout --------------------------------------------------------------------------------------------------------

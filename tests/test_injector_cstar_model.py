@@ -120,8 +120,9 @@ IN, PSI, LB, BTU = 0.0254, 6894.76, 0.45359, 1055.06
 def test_oxygen_spray_against_naca_tn_3883_fig_2h(r_um, v0, ufin):
     """Percent of an oxygen spray unvaporised against Priem's effective length, at his conditions (300 psi, 5000 R, oxygen at
     140 R, Table I) with his property fits. At 1 and 2 in the result is inside the scatter band he draws. From 3 in on the model
-    leaves more unvaporised than his mean curve, by up to 4 points and by up to 7 at twice the injection speed (residuals of
-    this comparison, not limits set beforehand). His band there is about +-3 points at 3 in and +-2 at 5 in."""
+    leaves more unvaporised than his mean curve, by up to 4 points and by up to 7 at twice the injection speed. His band
+    there is about +-3 points at 3 in and +-2 at 5 in, so the model is outside it. The limits used from 3 in on were set from
+    the model's own output: they guard against change and do not validate the model there."""
     R = 5.0 / 9.0
     cp, k, mu = cm._tn3883(5000 * R)[0]
     cp, k, mu = cp * 4186.8, k * BTU / IN / R, mu * LB / IN
@@ -135,7 +136,7 @@ def test_oxygen_spray_against_naca_tn_3883_fig_2h(r_um, v0, ufin):
     v = cm.vaporise(lox, lox, smd, smd, v0 * IN, v0 * IN, 1.0, 1e-12, gas, 1.0 / (gas.rho * ufin * IN), 10.0 / per_inch * IN)
     got = {le: 100 * (1 - np.interp(le / per_inch * IN, v.x, v.fox)) for le in FIG_2H}
     assert 48 <= got[1] <= 69 and 27 <= got[2] <= 41                                     # hatched band, read off
-    for le in range(3, 11):
+    for le in range(3, 11):                                                              # change guard, see above
         assert 0 < got[le] - FIG_2H[le] < (7.0 if v0 > 1200 else 4.0), (le, got[le])
 
 
