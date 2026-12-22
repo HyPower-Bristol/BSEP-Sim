@@ -44,7 +44,16 @@ Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
 | LOx pressure to set at the stand | 47.0 bar(g) |
 | Peak hot wall | 1,164 K |
 
-The verdict is **Close to a limit**, because the hot wall is 91 K below 1,255 K. The table of limit checks under the results gives the value, the limit and its source for each one. A row marked UNVALIDATED has no limit from any source, so the software cannot judge it. That applies to the coolant-side wall and coolant outlet temperatures, where decomposition of IPA is the concern.
+The verdict is **No limit exceeded, but a check is open**. The table of limit checks under the results gives the value, the limit and its source for each one.
+
+| State | On this fire |
+|---|---|
+| Close | the hot wall, 91 K below 1,255 K |
+| Not checked | the coolant side at the cold inlet, where the flow is below the range of its formula |
+| UNVALIDATED | chug. The gain sum is 2.5, and the only delay that was measured belongs to ethanol and another injector |
+| No limit held | the coolant-side wall and the coolant outlet, where decomposition of IPA is the concern |
+
+The software cannot call such a fire safe. Someone has to judge the open rows before it is lit.
 
 ## 3. Try a gentler first fire
 
@@ -60,7 +69,7 @@ bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
 | Fuel pressure to set | 55.9 bar(g) | 47.0 bar(g) |
 | Peak hot wall | 1,164 K | 1,154 K |
 | Critical heat flux margin | not needed | 0.63, below 1 |
-| Verdict | close to a limit | **fail** |
+| Verdict | a check is open | **fail** |
 
 The lower pressure is worse. At 40 bar the IPA stays above its critical pressure of 47.6 bar all through the jacket and cannot boil. At 35 bar it falls below, and the heat flux is higher than the wall can pass into a boiling liquid without burning out.
 
@@ -68,9 +77,9 @@ Raising the pressure in the jacket fixes this without raising the chamber pressu
 
 ## 4. Map the envelope
 
-Open **T2 Envelope** and press **Draw the map** to see every combination of chamber pressure and mixture ratio at once. Each point is marked as within limits, close to a limit or failing, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
+Open **T2 Envelope** and press **Draw the map** to see every combination of chamber pressure and mixture ratio at once. Each cell is marked as allowed, close to a limit, not shown to be safe or over a limit, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
 
-The map fills in between the fires it has solved and can miss boiling there. At 38 bar it shows the demo engine as close to a limit, and a prediction of that fire fails. Predict every fire you plan on its own, as in step 2.
+The map fills in between the fires it has solved, and it takes the worse of two neighbours where one of them can boil. On the first map the 40 bar fire of step 2 therefore lies in a cell marked **Over a limit**, because the next fire solved below it is at 38 bar and fails. No cell is marked as allowed, since chug is not shown to be stable anywhere. Predict every fire you plan on its own, as in step 2.
 
 ```bash
 bsep envelope configs/demo_3kN_40bar.yaml --pc 30:45:5 --of 1.0:1.4:5 --eta 0.93

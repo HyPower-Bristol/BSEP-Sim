@@ -252,7 +252,7 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 ## Not covered
 
 - Ignition, and the c\* efficiency, which is an input
-- Hot spots. The wall model is 1-D, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 47 K hotter
+- Hot spots. The wall model is 1-D, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
 - A change of injector CdA between cold and hot flow
 - The heat that the fuel brings back to the chamber from the jacket
 - Tank pressure falling through the burn

@@ -73,6 +73,7 @@ These are the differences on the engines and rigs that were tested. They are not
 |---|---|---|
 | [Fuel film cooling](../models/heat-film.md) | over-predicted the benefit with one injector and gave the wrong sign with another | do not take credit for a film |
 | [Predicted c\* efficiency](../models/injector-cstar-model.md) | gave 0.98 and 0.99 for fires that measured 0.70 and 0.73 | keep the efficiency as an input |
+| [Nozzle side load, published screen](../models/nozzle-separation.md#side-loads) | up to 20 times below the loads measured on three small nozzles | read the ceiling beside it, which is a bound |
 | [LOx coolant correlations](../models/heat-coolant-oxygen.md) | three of them failed on oxygen data near the pressure of interest | treat LOx cooling as UNVALIDATED |
 
 ## Not validated
@@ -93,7 +94,7 @@ These results have no measured data behind them. The software marks them UNVALID
 | Result | Compared with | Difference | Details |
 |---|---|---|---|
 | Ideal performance | RPA | within 0.07 % | [RPA](tca-rpa-crosscheck.md) |
-| Hottest point of the wall at the throat | 2-D finite elements | the march reads about 50 K low | [Wall in two dimensions](wall-2d-conduction.md) |
+| Hottest point of the wall | 2-D finite elements on a ring section | the march reads 28 K low on the demo engine and up to 80 K low on the examples | [Wall in two dimensions](wall-2d-conduction.md) |
 | Stress on the hot face at the throat | 2-D finite elements | the check reads 6 % low | [Wall in two dimensions](wall-2d-conduction.md) |
 | Injector sizes and feed pressures | separate script | equal to the printed digits | [Injector results by hand](../models/injector-checks.md) |
 | Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |

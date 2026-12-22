@@ -58,10 +58,10 @@ These are for the demo engine. The hot-wall temperature does not change.
 
 | Elements | LOx nozzle radius | LOx inlet radius | Fuel nozzle radius | Fuel inlet radius | LOx film |
 |---:|---:|---:|---:|---:|---:|
-| 4 | 2.87 mm | 1.09 mm | 4.10 mm | 0.88 mm | 0.63 mm |
-| **6** | **2.34 mm** | **0.89 mm** | **3.46 mm** | **0.72 mm** | **0.52 mm** |
-| 8 | 2.03 mm | 0.77 mm | 3.07 mm | 0.62 mm | 0.45 mm |
-| 12 | 1.65 mm | 0.63 mm | 2.61 mm | 0.51 mm | 0.37 mm |
+| 4 | 2.85 mm | 1.08 mm | 4.09 mm | 0.88 mm | 0.63 mm |
+| **6** | **2.33 mm** | **0.88 mm** | **3.44 mm** | **0.72 mm** | **0.51 mm** |
+| 8 | 2.01 mm | 0.76 mm | 3.05 mm | 0.62 mm | 0.45 mm |
+| 12 | 1.64 mm | 0.62 mm | 2.59 mm | 0.50 mm | 0.36 mm |
 
 Thinner films break into smaller drops. Smaller holes are harder to make and easier to block. The software has no usable model of how much the c\* efficiency gains, because its [efficiency model failed](../models/injector-cstar-model.md) against a fired engine. **Element count** on this stage makes the same table for your own design.
 
@@ -108,7 +108,7 @@ The same card shows how much the flow changes when a dimension is off by 0.01 mm
 <figcaption>Face layout for the demo engine. One check fails, because the fuel inlets cut 0.10 mm into the LOx post.</figcaption>
 </figure>
 
-**Face layout** places the elements and measures the metal between them, to the chamber wall, and to the igniter and seals if you give them. A layout that cannot be built says which input to change. The [layout page](../models/injector-layout.md) lists every check.
+**Face layout** places the elements and measures the metal between them, to the chamber wall, and to the igniter and seals if you give them. A layout that cannot be built says which input to change. The [layout page](../models/injector-layout.md) lists every check. The inlets are made long enough to leave the smallest web round each swirl chamber.
 
 ### Gas at the wall
 

@@ -74,7 +74,7 @@ Press **Next**. The nozzle stage draws the contour and plots Mach number, wall p
 
 The throat is 25.21 mm across and the area ratio is 6. The exit pressure is 0.90 bar, a little below the air outside. It is 2.72 times the pressure at which the flow would leave the wall, so the nozzle runs full.
 
-Press **Next** again for the material. The liner is IN718. Its strength data end at 1,255 K, so the design uses that as its hot-wall limit. If you change the liner, set the limit of the new material as well.
+Press **Next** again for the material. The liner is IN718. Its strength data end at 1,255 K, so the design uses that as its hot-wall limit. If you change the liner, the limit held for the new material applies. A material without one reads **NOT CHECKED** until you enter a limit.
 
 !!! note "Not checked"
     Separation in engines this small. The rule comes from larger nozzles.
@@ -96,7 +96,9 @@ This is the stage that decides whether the engine survives while it burns.
 | Δp jacket | 7.4 bar | pressure the feed system has to supply |
 | Spare fuel pressure | 15.1 bar | what is left of the 72 bar delivery |
 
-The stage passes, and the pass rests on one assumption. The design counts on a 25 µm layer of silica on the wall, left by an additive in the fuel. Take the layer away and the engine fails:
+The wall is inside its limit, and the bar still reads **Check: Coolant side not checked at 18 of 120 stations**. At the cold inlet the fuel flows too slowly for the formula that gives its cooling, so the wall there may be hotter than shown. The hottest point is not one of those stations.
+
+The result at the throat rests on one assumption. The design counts on a 25 µm layer of silica on the wall, left by an additive in the fuel. Take the layer away and the engine fails:
 
 ```bash
 bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
@@ -105,11 +107,11 @@ bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
 The list of limits then has `FAIL hot wall temperature: 1373 K`. The choice **No silica layer** in the app does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
 
 !!! note "Not checked"
-    No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the throat it also reads about 50 K below a [finer calculation](../verification/wall-2d-conduction.md) of the same wall.
+    No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the hottest point it also reads 28 K below a [finer calculation](../models/heat-wall-section.md) of the same wall, which you can switch on under **2-D wall section**.
 
 ## 6. Structure, injector, feed and make
 
-Go through the remaining stages with **Next**. Igniter is empty until you add a torch, and nothing else in the design depends on it.
+Go through the remaining stages with **Next**. Igniter is empty until you add a torch, and nothing else in the design depends on it. Vehicle and Nozzle extension are optional and switched off, so **Next** passes over them.
 
 <figure markdown>
 ![The list of checks on the Structure stage](../img/app/structure-checks.webp)
@@ -143,7 +145,7 @@ The fuel stops while the wall is still hot. What is left in the jacket boils 0.1
 
 ## 8. Change one input and read what fails
 
-Go to **1 Combustion**. Change **O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** and **5 Structure** get a red cross. Open **4 Cooling**. The bar reads **Fail, 43 K over 1,255 K**.
+Go to **1 Combustion**. Change **O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** and **5 Structure** get a red cross. Open **4 Cooling**. The bar begins with **Fail, 43 K over 1,255 K**.
 
 <figure markdown>
 ![Wall temperature after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)
@@ -161,9 +163,9 @@ Go to **1 Combustion**. Change **O/F** from 1.2 to 1.4 and press Enter. Every st
 
 The engine gains 12 s and loses its cooling. The gas is hotter, and there is 13 % less fuel to carry the heat away. This trade runs through the design of any engine cooled by its own fuel.
 
-Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall drops to 1,254 K, and the bar reads **Pass, 1 K under 1,255 K**. The spare fuel pressure falls to 13.4 bar.
+Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall drops to 1,254 K, and the bar reads **Check: Hot wall only 1 K under its limit, and the 1-D value can read low**. The spare fuel pressure falls to 13.4 bar.
 
-Do not accept a pass by 1 K. The model is about 50 K low at the throat, and the silica layer may not form. Undo both changes with **Ctrl+Z** until the bar reads **Pass, 91 K under 1,255 K** again.
+Do not accept a margin of 1 K. The model reads 28 K low at the hottest point of the demo engine and 80 K low on one of the examples, and the silica layer may not form. Undo both changes with **Ctrl+Z** until the peak reads 1,164 K again.
 
 ## 9. Build the design report
 
@@ -190,12 +192,13 @@ The first table is the part to discuss at a design review.
 | PASS | inside the limit, according to the model |
 | RELIES ON LAYER | passes only if the assumed silica layer forms |
 | RELIES ON RESIDUAL | passes only if the model is as far off as it was on other engines |
+| NOT CHECKED | a check that could not be made, with the reason |
 | ASSUMED | an input nobody has measured on this engine |
 | REVIEW | needs a decision by a person |
 | INFO | a remark, with nothing to decide |
 | FAIL | outside the limit |
 
-The demo report has one FAIL, the boiling coolant from step 7.
+The demo report has one FAIL, the boiling coolant from step 7, and one NOT CHECKED, the coolant side from step 5.
 
 <figure markdown>
 ![Rows of the report, with a FAIL for coolant bulk boiling from 5.10 seconds](../img/app/report-shutdown.webp)
@@ -235,9 +238,9 @@ Make a design of your own with that shutdown.
     bsep report configs/my_engine.yaml
     ```
 
-A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS, and no FAIL is left.
+A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS, and no FAIL is left. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
 
-This is a finished report, and it still asks for work. Something has to hold those 20 bar, such as a relief valve at the jacket outlet, and somebody has to design it. The rows marked REVIEW and ASSUMED need a person to look at them.
+This is a finished report, and it still asks for work. Something has to hold those 20 bar, such as a relief valve at the jacket outlet, and somebody has to design it. The rows marked REVIEW, ASSUMED and NOT CHECKED need a person to look at them.
 
 Your file is also in the app, under **File**, **Open**.
 

@@ -106,7 +106,7 @@ A yield factor below 1 is normal for a cooled chamber. The elastic stress at the
 <figcaption>Wall FE solves conduction and stress in the section at the hottest station.</figcaption>
 </figure>
 
-The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,211 K on the demo engine, against 1,164 K from the march. The metal over a rib is further from the coolant than the metal over a channel. Allow for that difference when the wall is close to its limit.
+The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,191 K on the demo engine, against 1,164 K from the march. The metal over a rib is further from the coolant than the metal over a channel. Allow for that difference when the wall is close to its limit.
 
 ### Printed material
 

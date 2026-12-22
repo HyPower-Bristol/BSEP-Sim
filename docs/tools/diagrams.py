@@ -147,11 +147,12 @@ def stage_links():
     st = [x for x in app_style.stages() if x[1]]
     deps = app_style.links()
     c, x0, y0 = 46, 172, 16
-    s = Svg(x0 + c * 10 + 16, y0 + 34 * 10 + 14, "Which stages use the results of which")
+    n_st = len(st)
+    s = Svg(x0 + c * n_st + 16, y0 + 34 * n_st + 14, "Which stages use the results of which")
     h = 34
     for i, (a, n, name, ic) in enumerate(st):
         y = y0 + i * h
-        s.rect(x0, y, c * 10, h, "head" if i % 2 else "surf", "td-line", 1)
+        s.rect(x0, y, c * n_st, h, "head" if i % 2 else "surf", "td-line", 1)
         s.icon(8, y + 9, ic, f"a-{a}")
         s.text(30, y + 21, f"{n} {name}", f"a-{a}", 12.5, weight=600)
     for i, (a, n, name, ic) in enumerate(st):
@@ -232,7 +233,7 @@ def nozzle_inputs():
 
 def injector_element():
     d = json.loads((ROOT / "runs" / "demo_3kN_40bar_injector.json").read_text(encoding="utf-8"))
-    o, f = next(iter(d.values()))["resized"]          # keyed by element count
+    o, f = d["6"]["resized"]          # keyed by element count. The demo engine has 6, and the file holds the counts of the last run
     tp = 0.5
     k, y0, xe = 26.0, 176, 330
     s = Svg(800, 384, "One injector element of the demo engine")
