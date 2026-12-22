@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Throat heat flux of the NASA TP-2862 copper calorimeter by the suite's gas side (docs/verification/copper-chamber-tests.md).
 
+Writes data/validation/copper_calorimeter_residuals.csv, which the verification registry reads.
+
     python tools/check_copper_chamber.py
 """
 import csv
@@ -16,9 +18,10 @@ from bsep_sim.thermochem import cea
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs/published/nasa_tp2862_calorimeter.yaml"
 DATA = ROOT / "data/extracted/hotgas/19890006608_fig8_throat_QA_vs_OF_uniform.csv"
+OUT = ROOT / "data/validation/copper_calorimeter_residuals.csv"
 PC = 4.33e6                                 # Pa, mean of runs 28 to 32
 T_WALL = 555.0                              # K, assumed (1000 degR)
-SOOT = (2.1 * 25.4e-6, 0.00125 * 418.68)    # m, W/(m K): NASA TM-88805 Fig 13(a) at the throat, 4.20 MPa, O/F 2.90
+SOOT = (2.1 * 25.4e-6, 0.00125 * 418.68)    # m, W/(m K): inferred on another chamber, NASA TM-88805 Fig 13(a), throat, 4.20 MPa, O/F 2.90
 LIMIT = (-0.13, 0.35)                       # case B, written before the comparison
 
 
@@ -54,6 +57,10 @@ def scored(rows):
 
 def main():
     rows = compare()
+    with OUT.open("w", encoding="utf-8", newline="\n") as f:
+        f.write("# Throat heat flux of the NASA TP-2862 calorimeter, W/m2: measured, Bartz with a clean wall, and with the soot layer inferred on the chamber of NASA TM-88805.\n"
+                "# Written by tools/check_copper_chamber.py. scored = 0: the chamber burned through after one second.\nof,measured,clean,sooted,scored\n")
+        f.writelines(f"{of},{q:.6g},{a:.6g},{b:.6g},{int('4.32' in s)}\n" for s, of, q, a, b in rows)
     print("  O/F  measured  clean  sooted, MW/m2")
     for s, of, q, a, b in rows:
         print(f"{of:5.2f} {q / 1e6:8.1f} {a / 1e6:7.1f} ({100 * (a / q - 1):+4.0f} %) {b / 1e6:6.1f} ({100 * (b / q - 1):+4.0f} %) {'' if '4.32' in s else 'not scored'}")

@@ -5,7 +5,11 @@ import importlib.util
 import math
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
+
+from bsep_sim.validation import registry as rg
 
 SPEC = importlib.util.spec_from_file_location("check_copper_chamber", Path(__file__).resolve().parents[1] / "tools/check_copper_chamber.py")
 tool = importlib.util.module_from_spec(SPEC)
@@ -24,11 +28,51 @@ def test_config_has_the_published_size():
     assert -c.x_injector == pytest.approx(0.274, abs=1e-3) and 2 * float(c.radius(c.x_injector)) == pytest.approx(0.122, abs=5e-4)
 
 
+def readings():
+    d = pd.read_csv(tool.DATA, comment="#")
+    return d[d.series.str.startswith("exp")].reset_index(drop=True)
+
+
+def faults(d):
+    """What is wrong with the measured values: the second reading of the figure, Table III of the source and the sums."""
+    t3 = pd.read_csv(tool.ROOT / "data/extracted/hotgas/19890006608_tableIII_test_conditions.csv", comment="#")
+    of = sorted(t3.OF[t3.chamber == "short"])
+    out = []
+    if (abs(d.QA_kW_cm2 - d.QA_second) > 0.065).any():
+        out.append("second reading")
+    if sorted(d.OF) != pytest.approx(of, abs=1e-9):
+        out.append("mixture ratio")
+    if abs(d.QA_kW_cm2.sum() - 34.84) > 1e-6 or abs((d.QA_kW_cm2 * (d.index + 1)).sum() - 176.0) > 1e-6:
+        out.append("sums")
+    return out
+
+
+def test_measured_values_agree_with_the_source():
+    d = readings()
+    assert len(d) == 8 and d.QA_kW_cm2.notna().all() and faults(d) == []
+
+
+def test_one_wrong_value_is_found():
+    """4.20 for 4.00 and 3.38 for 3.48 were not noticed before."""
+    for i in range(8):
+        for col, step in (("QA_kW_cm2", 0.01), ("QA_kW_cm2", -0.2), ("OF", 0.01)):
+            d = readings()
+            d.loc[i, col] += step
+            assert faults(d), (col, i)
+
+
 def test_residuals_on_record(rows):
-    """The clean wall reads 19 % high. The published soot layer fails its limit, and that stays on record."""
+    """The clean wall reads 19 % high. The soot layer of another chamber fails its limit, and that stays on record."""
     clean, soot = tool.scored(rows)
-    assert len(clean) == 6 and sum(clean) / 6 == pytest.approx(0.19, abs=0.01) and (min(clean), max(clean)) == pytest.approx((-0.03, 0.43), abs=0.01)
-    assert max(soot) < tool.LIMIT[0]
+    assert len(clean) == 7 and clean == pytest.approx([0.430, 0.185, 0.339, 0.074, 0.188, 0.138, -0.032], abs=0.004)
+    assert max(soot) < tool.LIMIT[0] and sum(soot) / 7 == pytest.approx(-0.574, abs=0.005)
+
+
+def test_kept_residuals_are_those_of_the_tool_and_the_registry_reads_them(rows):
+    kept = pd.read_csv(tool.OUT, comment="#")
+    assert kept[["of", "measured", "clean", "sooted"]].to_numpy() == pytest.approx(np.array([r[1:] for r in rows]), rel=1e-4) and kept.scored.sum() == 7
+    s, h, d = next(c for c in rg.REGISTRY if c.id == "copper_calorimeter").compute()
+    assert s == "FAILED" and "+19 % in the mean" in h and "-57 % in the mean" in h and "another chamber" in h and d["n"] == 7
 
 
 def test_the_soot_layer_alone_blocks_more_than_was_measured():
