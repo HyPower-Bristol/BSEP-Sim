@@ -38,6 +38,10 @@ The other side of each comparison is worked out in the test from a published con
 
 X10 Export: the contour in CSV and DXF, the channel table and the design file agree. The report files, STEP and RPA inputs were not compared.
 
+X15 Use without the internet: checked by hand on 2026-12-22, on Linux. The server and the browser ran where only the loopback device existed. Both apps opened and worked out the demo engine with the same hot wall as with a network, 1,163.5 K. All 35 pages of the older app opened, and no request went to another address. `bsep report --quick` ran too. No test repeats this.
+
+X13 Speed: measured on 2026-12-22 with the demo engine on a machine with 4 processor cores. The live result took 23 to 24 ms against the 50 ms aimed at, and the cooling result 0.60 to 0.67 s against 1 s. The full and background results were not measured. No test repeats this, because the time depends on the machine.
+
 T05 Test plan: what to set was compared for two fires. The expected sensor ranges, the abort rules and the time traces were not.
 
 ## Not compared yet
