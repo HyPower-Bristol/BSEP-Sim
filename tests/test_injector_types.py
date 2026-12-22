@@ -424,3 +424,29 @@ def test_independent_hand_calculation_of_every_type():
     assert {r[0] for r in rows} == set(CASES)
     for kind, quantity, hand, sim in rows:
         assert sim == pytest.approx(hand, rel=2e-3), (kind, quantity)
+
+
+# ---------- where the result goes ----------
+def test_server_task_returns_the_block_and_its_drawing():
+    pytest.importorskip("fastapi")
+    from bsep_sim.injector import drawing
+    from bsep_sim.server import tier3
+    out = tier3.TASKS["injector"](_config("unlike_triplet"), {}, None)
+    json.dumps(out, allow_nan=False)
+    assert out["kind"] == out["geometry"]["type"] == "unlike_triplet"
+    assert out["drawing"] == json.loads(json.dumps(drawing.views(out["geometry"])))
+
+
+@pytest.mark.parametrize("kind", ["pintle", "single_swirl", "showerhead"])
+def test_engine_hand_checks_cover_the_drawn_passages(kind):
+    from bsep_sim.validation import handcalc
+    rows = [c for c in handcalc.engine_checks(analysis.analyze(_config(kind))) if c.sim.startswith("Injector (")]
+    assert len(rows) == 2 and all(c.status == "lines up" for c in rows)
+
+
+def test_design_report_draws_the_element():
+    from bsep_sim import report
+    from bsep_sim.report import document
+    cfg = _config("shear_coax")
+    html = document.to_html(document.layout(d := report.build(cfg, band=False, transient=False)), d)
+    assert "shear coaxial" in html and "data-mm=" in html and "Face layout:" in html
