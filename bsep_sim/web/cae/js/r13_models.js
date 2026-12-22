@@ -19,7 +19,7 @@
   const faOn = () => !!op().finite_area, fc = () => cfg().injector_face || null;
   C.ROWS.nozzle.push(
     { k: 'fa', lab: 'Finite-area chamber', wk: 'finite-area', vkey: 'operating.finite_area', html: () => onOff('gas.fa', faOn()), stateFn: () => (faOn() ? 'fixed' : 'off') },
-    { k: 'fze', lab: 'Freeze from area ratio', path: 'operating.freeze_eps', kind: '', opt: 1, ph: 'off', wk: 'freeze-point', noVar: 1 });
+    { k: 'fze', lab: 'Freeze from area ratio', path: 'operating.freeze_eps', kind: '', opt: 1, ph: 'off', wk: 'freeze-point' });
   OP.sets['gas.fa'] = v => engine.edit('operating.finite_area', v === 'on');
   const face = patch => ({ injector_face: Object.assign({}, fc(), patch) }), noFace = () => !fc(), frow = (k, lab, field, o) => num_(k, lab, Object.assign({ wk: 'injector-face', vkey: 'injector_face.' + field, hide: noFace, get: () => (fc() || {})[field], set: si => face({ [field]: si }) }, o));
   C.faceRows = [
@@ -120,7 +120,9 @@
     const u = d.used, um = u ? u.thickness_mm.map(v => num(KIND.Lmm.to(v / 1e3))) : [];
     const used = u ? '<div class="hint">Run with: ' + H(CON.find(c => c[0] === u.concept)[1].toLowerCase()) + ', wall ' + (u.along_the_axis ? 'thickness as designed' : (new Set(um).size === 1 ? um[0] : um.join(', ')) + ' ' + ku('Lmm')) + (u.material ? ', ' + H(u.material.replace(/_/g, ' ')) : '')
       + (u.concept === 'radiation' ? '' : ', burn ' + num(u.burn) + ' s') + (u.concept === 'heat_sink' ? ', start at ' + T(u.T_start) + ' ' + KU() : '') + (u.concept === 'ablative' ? '' : u.emissivity == null ? ', no radiation outside' : ', emissivity ' + num(u.emissivity)) + (u.concept === 'ablative' ? '' : u.T_limit == null ? ', limit from the material data' : ', limit ' + T(u.T_limit) + ' ' + KU()) + '.</div>' : '';
-    host.innerHTML = old(t, 'uncP') + used + kv(rows) + '<div id="unc-x"></div><div id="unc-t"></div>' + flags(d);
+    /* the model decides (heat.uncooled.verdict): above the material data nothing passes, above melting everything fails */
+    const W = d.verdict, vd = !W ? '' : '<div class="act">' + (W.status === 'pass' ? chip('pass', 'Below the limit') : W.status === 'fail' ? chip('fail', W.basis === 'melting' ? 'Melts' : 'Over the limit') : chip('idle', 'Not checked')) + (W.why ? '<span class="hint">' + H(C.unitText(W.why)) + '.</span>' : '') + '</div>';
+    host.innerHTML = old(t, 'uncP') + used + vd + kv(rows) + '<div id="unc-x"></div><div id="unc-t"></div>' + flags(d);
     const m = C.model, x = P.map(r => r.x_mm), ser = [['T_bore_K', 'Bore', '--s2'], ['T_outer_K', 'Outer', '--s1'], ['T_equalised_K', 'Spread out', '--s3']].filter(a => P[0] && P[0][a[0]] != null).map(a => ({ n: a[1], c: a[2], x, y: P.map(r => r[a[0]]) }));
     if (ser.length) C.chart(q('#unc-x'), { h: 160, series: ser, xlo: m ? m.xmin : undefined, xhi: m ? m.xmax : undefined, unit: KU(), dec: 0, xlab: 'x, mm from throat', sync: true, tipTitle: v => 'x ' + fmt(v, 1) + ' mm' });
     if (d.history) C.chart(q('#unc-t'), { h: 140, series: [{ n: 'Bore, peak', c: '--s2', x: d.history.t, y: d.history.T_bore_max }, { n: 'Outer, peak', c: '--s1', x: d.history.t, y: d.history.T_outer_max }], xlo: 0, unit: KU(), dec: 0, xlab: 'burn time, s', tipTitle: v => fmt(v, 2) + ' s' });

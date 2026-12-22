@@ -31,7 +31,7 @@ uncooled:
   material: OFHC_wrought        # or conductivity, cp and density of another material
   burn: 3.0
   emissivity: null              # outer surface, needed for radiation
-  T_limit: null                 # null = end of the material's conductivity data
+  T_limit: null                 # null = the limit of the material
 ```
 
 The app task is `uncooled_chamber`. A film-only chamber is the heat sink with a `film` block. The film credit is not supported by the held data ([film page](heat-film.md)).
@@ -65,9 +65,21 @@ These are left out: conduction along the wall, start-up, thermal stress, oxidati
 
 At this pressure a copper heat sink carries a fire of one to two seconds, a radiation-cooled metal wall is out of reach, and an ablative wall needs a throat insert or film by SP-125's own account.
 
+## Limit
+
+The hottest wall temperature gets one of three verdicts, on the card and in the flags.
+
+| Hottest wall | Verdict |
+|---|---|
+| above the start of melting of the material, or above your `T_limit` | fails |
+| above the limit of the material | NOT CHECKED, whatever your limit is, because no data reach there |
+| below both | passes, with the margin to the lower of the two |
+
+The limit of the material is the lower of its hot-wall limit in the material library and the end of its conductivity data. For IN718 that is 1255 K, and it melts from 1533 K on. A limit of yours above it does not raise it, and the flag says so. A material without a limit and without yours reads NOT CHECKED.
+
 ## Summary keys
 
-`unc_T_max`, `unc_x_T_max_mm`, `unc_T_outer_max`, `unc_time_to_limit` when the bore reaches the limit, else `unc_limit_margin`, `unc_T_equalised_max` (after the heat has spread through the wall without loss), `unc_heat_absorbed`, `unc_T_exit`, `unc_char_depth`, `unc_wall_min`, `unc_char_margin`.
+`unc_T_max`, `unc_x_T_max_mm`, `unc_T_outer_max`, `unc_time_to_limit` when the bore reaches the lower of the two limits, `unc_limit_margin` only when the wall passes, `unc_T_equalised_max` (after the heat has spread through the wall without loss), `unc_heat_absorbed`, `unc_T_exit`, `unc_char_depth`, `unc_wall_min`, `unc_char_margin`.
 
 ## Checks
 

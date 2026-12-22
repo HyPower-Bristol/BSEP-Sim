@@ -147,7 +147,7 @@ def test_gas_refuses_a_freeze_point_that_is_no_area_ratio(v, capsys):
 def test_a_heat_sink_that_stays_below_its_limit_says_so(capsys):
     assert cli.main(["uncooled", str(DEMO), "--concept", "heat_sink", "--thickness", "20", "--burn", "0.2"]) == 0
     out = capsys.readouterr().out
-    assert "nan" not in out and "unc_time_to_limit" not in out and "unc_limit_margin" in out and "below the end of the material data" in out
+    assert "nan" not in out and "unc_time_to_limit" not in out and "unc_limit_margin" in out and "below the limit of the material 1255 K" in out
 
 
 def test_a_material_without_a_limit_reads_not_checked():

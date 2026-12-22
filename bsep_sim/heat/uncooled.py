@@ -36,17 +36,24 @@ def char_depth(t, pc, T_aw, m=SILICA_PHENOLIC):
 
 
 class Wall:
-    """Wall material: k(T), c_p(T), density."""
+    """Wall material: k(T), c_p(T), density. T_max: end of its conductivity data, T_use: its own hot-wall limit, T_melt: start of melting. None = not held."""
 
-    def __init__(self, k, cp, rho, name, T_max=None):
-        self.k, self.cp, self.rho, self.name, self.T_max = k, cp, rho, name, T_max
+    def __init__(self, k, cp, rho, name, T_max=None, T_use=None, T_melt=None):
+        self.k, self.cp, self.rho, self.name, self.T_max, self.T_use, self.T_melt = k, cp, rho, name, T_max, T_use, T_melt
+
+    @property
+    def limit(self):
+        """(K, what it is): the lower of the material's hot-wall limit and the end of its conductivity data, or None."""
+        q = [(v, n) for v, n in ((self.T_use, "limit of the material"), (self.T_max, "end of the material data")) if v is not None]
+        return min(q) if q else None
 
     @classmethod
     def named(cls, name):
-        from bsep_sim.materials import liner as lm
+        from bsep_sim.materials import liner as lm, registry
         m = lm.get(name)
+        g = registry.get(name)
         cp, rho = lm.thermal_mass(name)
-        return cls(lambda T: np.vectorize(m.conductivity, otypes=[float])(T), lambda T: np.vectorize(cp, otypes=[float])(T), rho, name, m.T_range[1])
+        return cls(lambda T: np.vectorize(m.conductivity, otypes=[float])(T), lambda T: np.vectorize(cp, otypes=[float])(T), rho, name, m.T_range[1], g.T_wg_limit, g.T_melt)
 
     @classmethod
     def constant(cls, k, cp, rho, name="user material"):
@@ -157,6 +164,31 @@ def radiation(x, r, t, q, wall, emissivity, T_ambient=293.15):
     return np.array(hot), np.array(out)
 
 
+def verdict(T, user, wall):
+    """Hottest wall temperature T against the design's limit `user` and the material. -> dict(status, limit, basis, why), status pass, fail or not checked.
+    The design's limit applies when it is stricter than the material's. Above the material's limit nothing is known, so nothing passes there. Above melting everything fails."""
+    m = wall.limit
+    if wall.T_melt is not None and T >= wall.T_melt:
+        return dict(status="fail", limit=wall.T_melt, basis="melting", why=f"{T:.0f} K is above the start of melting of {wall.name}, {wall.T_melt:.0f} K")
+    if user is not None and T > user:
+        return dict(status="fail", limit=user, basis="user limit", why=f"{T:.0f} K is above the user limit {user:.0f} K")
+    if m is not None and T > m[0]:
+        return dict(status="not checked", limit=m[0], basis=m[1], why=f"{T:.0f} K is above the {m[1]}, {m[0]:.0f} K, so nothing is known about the wall there")
+    if user is None and m is None:
+        return dict(status="not checked", limit=None, basis=None, why="this material has no limit. Give uncooled.T_limit")
+    lim, basis = (user, "user limit") if m is None or (user is not None and user <= m[0]) else m
+    return dict(status="pass", limit=lim, basis=basis, why="" if user is None or user <= lim else f"the user limit {user:.0f} K is above the {basis}, so {lim:.0f} K applies")
+
+
+def _say(res, v, T, burn=None):
+    """Summary keys and flags of a verdict."""
+    if v["status"] == "pass":
+        res.summary["unc_limit_margin"] = float(v["limit"] - T)
+        res.flags.append(f"UNCOOLED CHAMBER: the wall stays {v['limit'] - T:.0f} K below the {v['basis']} {v['limit']:.0f} K" + (f" through the {burn:g} s burn" if burn else "") + (f". {v['why'][0].upper()}{v['why'][1:]}" if v["why"] else ""))
+    else:
+        res.flags.append(f"UNCOOLED CHAMBER: wall temperature {'NOT CHECKED' if v['status'] == 'not checked' else 'FAILS'}: {v['why']}")
+
+
 def run(res):
     """Evaluate the block `uncooled` of an engine without a jacket: summary keys unc_*, res.uncooled, flags."""
     from bsep_sim.engine.analysis import _Station3
@@ -169,7 +201,6 @@ def run(res):
     gas = res.gas
     qf = lambda a, T: float(gas.q(a, T)[0])          # noqa: E731
     out = dict(concept=u.concept, x=x, r=r, thickness=th)
-    lim = u.T_limit
     if u.concept == "ablative":
         T_aw = float(gas.t_drive(0.0))
         a = char_depth(u.burn, cfg.operating.pc, T_aw)
@@ -185,7 +216,8 @@ def run(res):
         res.uncooled = out
         return out
     wall = Wall.constant(u.conductivity, u.cp, u.density) if u.conductivity is not None else Wall.named(u.material or cfg.liner)
-    lim = lim if lim is not None else wall.T_max
+    lims = [v for v in (u.T_limit, wall.limit and wall.limit[0]) if v is not None]
+    lim = min(lims) if lims else None                          # where the clock stops: the first limit that is reached
     if u.concept == "radiation":
         hot, outer = radiation(x, r, th, qf, wall, u.emissivity)
         out.update(T_hot=hot, T_outer=outer, wall=wall)
@@ -194,7 +226,7 @@ def run(res):
         F.append(f"UNCOOLED CHAMBER, radiation-cooled: hottest wall {hot[i]:.0f} K at x = {x[i] * 1e3:.1f} mm, steady, {wall.name}, emissivity {u.emissivity:g}. UNVALIDATED")
         if lim is not None and hot[i] > lim:
             ok = x[hot <= lim]
-            F.append(f"UNCOOLED CHAMBER: above the {'user limit' if u.T_limit is not None else 'end of the material data'} {lim:.0f} K" + (f". The wall is below it from x = {ok[ok > 0].min() * 1e3:.1f} mm on" if (ok > 0).any() else " at every station"))
+            F.append(f"UNCOOLED CHAMBER: above the {'user limit' if lim == u.T_limit else wall.limit[1]} {lim:.0f} K" + (f". The wall is below it from x = {ok[ok > 0].min() * 1e3:.1f} mm on" if (ok > 0).any() else " at every station"))
     else:
         sol = heat_sink(x, r, th, qf, wall, u.burn, u.T_start, u.emissivity or 0.0)
         hot = sol["T_hot"][-1]
@@ -206,16 +238,11 @@ def run(res):
         F.append(f"UNCOOLED CHAMBER, heat sink{' with film' if cfg.film is not None else ''}: hottest bore {hot[i]:.0f} K at x = {x[i] * 1e3:.1f} mm after {u.burn:g} s, {wall.name}. Full heat flux from t = 0. UNVALIDATED")
         if lim is not None:
             tl, j = time_to(sol, lim)
-            if j is None:
-                S["unc_limit_margin"] = float(lim - hot[i])
-                F.append(f"UNCOOLED CHAMBER: the bore stays {lim - hot[i]:.0f} K below the {'user limit' if u.T_limit is not None else 'end of the material data'} {lim:.0f} K through the {u.burn:g} s burn")
-            else:
+            if j is not None:
                 S["unc_time_to_limit"] = tl
-                F.append(f"UNCOOLED CHAMBER: the bore reaches the {'user limit' if u.T_limit is not None else 'end of the material data'} {lim:.0f} K after {tl:.2f} s at x = {x[j] * 1e3:.1f} mm")
-    if wall.T_max is not None and hot[i] > wall.T_max and lim > wall.T_max:
-        F.append(f"UNCOOLED CHAMBER: the wall is above the end of its material data, {wall.T_max:.0f} K, so a comparison with the user limit {lim:.0f} K is outside the data")
-    if lim is None:
-        F.append("UNCOOLED CHAMBER: wall temperature NOT CHECKED against a limit: this material has none. Give uncooled.T_limit")
+                F.append(f"UNCOOLED CHAMBER: the bore reaches the {'user limit' if lim == u.T_limit else wall.limit[1]} {lim:.0f} K after {tl:.2f} s at x = {x[j] * 1e3:.1f} mm")
+    v = out["verdict"] = verdict(float(hot[i]), u.T_limit, wall)
+    _say(res, v, float(hot[i]), None if u.concept == "radiation" else u.burn)
     res.uncooled = out
     return out
 

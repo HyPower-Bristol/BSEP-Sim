@@ -169,7 +169,7 @@ def uncooled_chamber(cfg, p, ctx):
         raise inputs.InputError([dict(path="uncooled", message=str(e))]) from e
     res = analyze(c)
     out = dict(task="uncooled_chamber", summary={k: v for k, v in res.summary.items() if k.startswith("unc_")}, flags=[f for f in res.flags if f.startswith(("UNCOOLED", "FILM"))],
-               profile=unc.profile(res))
+               profile=unc.profile(res), verdict=res.uncooled.get("verdict"))
     u = c.uncooled
     out["used"] = dict(concept=u.concept, thickness_mm=[1e3 * v for v in (u.thickness.chamber, u.thickness.throat, u.thickness.exit)], along_the_axis=u.thickness.points is not None,
                        material=None if u.concept == "ablative" else "user material" if u.conductivity is not None else u.material or c.liner, burn=u.burn, T_start=u.T_start, emissivity=u.emissivity, T_limit=u.T_limit)

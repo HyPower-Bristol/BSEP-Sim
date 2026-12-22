@@ -116,10 +116,55 @@ def test_film_only_chamber_is_cooler(sink):
     assert f.summary["unc_T_max"] < sink.summary["unc_T_max"] and any("with film" in x for x in f.flags) and any("FILM credit UNVALIDATED" in x for x in f.flags)
 
 
-def test_a_limit_above_the_material_data_is_said():
-    r = run(T_limit=1600.0, burn=5.0, thickness=0.010)
-    assert r.uncooled["wall"].T_max < r.summary["unc_T_max"] and any("outside the data" in f for f in r.flags)
-    assert not any("outside the data" in f for f in run(T_limit=1000.0, burn=0.2, thickness=0.020).flags)
+def _verdict(**u):
+    r = run(**u)
+    return r, r.uncooled["verdict"], " | ".join(f for f in r.flags if f.startswith("UNCOOLED"))
+
+
+def test_above_melting_it_fails_whatever_the_limit():
+    """The review case: IN718 with a limit of 1600 K read "Below the limit by 42 K" at 1558 K. IN718 melts from 1533 K on."""
+    t = 0.05
+    while run(T_limit=1600.0, burn=t, thickness=0.010).summary["unc_T_max"] < 1545.0:
+        t *= 1.15
+    r, v, f = _verdict(T_limit=1600.0, burn=t, thickness=0.010)
+    assert 1533.0 < r.summary["unc_T_max"] < 1600.0
+    assert v["status"] == "fail" and v["basis"] == "melting" and "unc_limit_margin" not in r.summary and "FAILS" in f and "1533 K" in f and "stays" not in f
+
+
+def test_above_the_material_data_it_is_not_checked():
+    t = 0.05
+    while run(T_limit=1600.0, burn=t, thickness=0.010).summary["unc_T_max"] < 1300.0:
+        t *= 1.15
+    r, v, f = _verdict(T_limit=1600.0, burn=t, thickness=0.010)
+    assert 1255.0 < r.summary["unc_T_max"] < 1533.0
+    assert v["status"] == "not checked" and v["limit"] == 1255.0 and "unc_limit_margin" not in r.summary and "NOT CHECKED" in f and "stays" not in f
+    assert r.summary["unc_time_to_limit"] < t                                            # the clock stops at the limit of the material
+
+
+def test_the_stricter_limit_applies():
+    r, v, f = _verdict(T_limit=1600.0, burn=0.05, thickness=0.020)
+    T = r.summary["unc_T_max"]
+    assert v["status"] == "pass" and v["limit"] == 1255.0 and r.summary["unc_limit_margin"] == pytest.approx(1255.0 - T) and "1255 K applies" in f
+    r, v, f = _verdict(T_limit=T + 50.0, burn=0.05, thickness=0.020)
+    assert v["status"] == "pass" and v["basis"] == "user limit" and r.summary["unc_limit_margin"] == pytest.approx(50.0) and "applies" not in f
+    r, v, f = _verdict(T_limit=T - 50.0, burn=0.05, thickness=0.020)
+    assert v["status"] == "fail" and v["basis"] == "user limit" and "unc_limit_margin" not in r.summary
+
+
+def test_a_radiating_wall_gets_the_same_verdict():
+    r, v, f = _verdict(concept="radiation", thickness=1.5e-3, emissivity=0.8, T_limit=3000.0)
+    assert r.summary["unc_T_max"] > 1533.0 and v["status"] == "fail" and v["basis"] == "melting" and "unc_limit_margin" not in r.summary
+
+
+@pytest.mark.parametrize("name", ["IN718_wrought_Haynes", "GRCop84_wrought", "CuCrZr_wrought_SAA", "OFHC_wrought", "GRCop42_LPBF_HIP"])
+def test_no_material_passes_above_its_own_limit(name):
+    w = U.Wall.named(name)
+    m = w.limit[0]
+    for user in (None, m + 500.0):
+        assert U.verdict(m - 1.0, user, w)["status"] == "pass" and U.verdict(m + 1.0, user, w)["status"] == "not checked"
+        if w.T_melt is not None:
+            assert U.verdict(w.T_melt, user, w)["status"] == "fail"
+    assert U.verdict(500.0, None, CU)["status"] == "not checked" and U.verdict(500.0, 600.0, CU)["status"] == "pass"
 
 
 def test_block_checks():

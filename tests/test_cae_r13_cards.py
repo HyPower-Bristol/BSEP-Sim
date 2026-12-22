@@ -78,6 +78,34 @@ def test_a_plate_outside_the_data_is_not_within():
     assert any("NOT CHECKED" in f and "1400 K" in f for f in d["flags"])
 
 
+@pytest.mark.parametrize("pc,of", [(7.5e5, 1.2), (7.5e5, 2.0), (40e5, 1.2)])
+def test_a_plate_with_another_propellant_is_not_within(pc, of):
+    """The review case: LOx/IPA at 7.5 bar and O/F 1.2 read "Within" for all three cases. The data are N2O4/MMH at O/F 1.65 to 2.23."""
+    c0 = _cfg()
+    c = c0.model_copy(update=dict(operating=c0.operating.model_copy(update=dict(pc=pc, of=of))))
+    why = jf.beyond_the_flux_data(c)
+    assert "N2O4/MMH" in why[0] and "LOx" in why[0] and len(why) == 1 + (not 1.65 <= of <= 2.23) + (pc > 9e5)
+    assert jf.verdict(500.0, 600.0, 900.0, why)["status"] == "outside"
+
+
+def test_the_review_case_on_the_card():
+    d = _cfg(injector_face=dict(thickness=1.0e-3, material="CuCrZr_wrought_SAA", h_back=3.0e4, T_limit=600.0)).model_dump(mode="json")
+    d["operating"].update(pc=7.5e5, of=1.2)
+    d.update(cooling=None, structures=None, transient=None, losses=None, coating=None, deposit=None)
+    from bsep_sim.engine.config import EngineConfig
+    c = EngineConfig.model_validate(d)
+    a = _j(cae_opts.injector_face(c, {}, Ctx()))
+    assert a["summary"]["face_high_T_max"] < 600.0                                         # below the limit, and still no pass
+    html = _plate(c, a)
+    assert _chips(html) == [("idle", "Outside the data")] * 3 and "N2O4/MMH" in _text(html) and "1.65 to 2.23" in _text(html)
+
+
+def test_a_plate_above_melting_fails():
+    assert jf.verdict(1540.0, 1600.0, 1273.0, (), 1533.0)["status"] == "fail" and jf.verdict(1540.0, None, 1273.0, (), 1533.0)["status"] == "fail"
+    c, d = _face(T_limit=2500.0, heat_flux=2.0e7)
+    assert d["summary"]["face_given_T_max"] > 1533.0 and _chips(_plate(c, d))[0][0] == "fail" and any("melting" in f for f in d["flags"])
+
+
 def test_a_plate_over_the_limit_fails_also_outside_the_data():
     c, d = _face(T_limit=1100.0)
     assert _chips(_plate(c, d)) == [("idle", "Outside the data"), ("fail", "Over, outside the data"), ("fail", "Over, outside the data")]
@@ -172,6 +200,20 @@ def test_a_wall_that_varies_is_taken_from_the_design():
     assert d["used"]["thickness_mm"] == pytest.approx([20.0, 30.0, 10.0])
     o = _press(_cfg(), [dict(input="wall", value="")])
     assert not o["calls"] and "thickness" in o["html"]["unc-msg"]
+
+
+def test_the_verdict_of_the_wall_is_on_the_card():
+    """The review case: 1558 K against a limit of 1600 K showed "Below the limit by 42 K"."""
+    c = _cfg(cooling=None, uncooled=dict(SINK, T_limit=1600.0, emissivity=None))
+    seen = {}
+    for burn in (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 0.9, 1.2, 1.6, 2.2, 3.0, 4.0):
+        d = _j(cae_opts.uncooled_chamber(c, dict(burn=burn, T_limit=1600.0), Ctx()))
+        T = d["summary"]["unc_T_max"]
+        kind = "melts" if T >= 1533 else "none" if T > 1255 else "pass"
+        if kind not in seen:
+            html = _press(c, tasks=dict(uncooled=d))["html"]["uncBody"]
+            seen[kind] = (_chips(html), "Below the limit by" in _text(html))
+    assert seen == dict(melts=([("fail", "Melts")], False), none=([("idle", "Not checked")], False), **{"pass": ([("pass", "Below the limit")], True)})
 
 
 def test_radiation_needs_an_emissivity_and_the_card_shows_errors():

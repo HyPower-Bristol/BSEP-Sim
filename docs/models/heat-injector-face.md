@@ -29,7 +29,7 @@ injector_face:
 
 In the app: Injector, Inputs, Face plate check. Results are on the Face plate card.
 
-**Limit.** Each case is set against `T_limit`: fail above it, and pass below it only when the case is inside the data. Outside the data means a chamber pressure away from the 7.2 to 8.3 bar of the face-flux data, a plate above the end of its conductivity data, a Reynolds number below 10⁴ or a wetted side above the saturation temperature. Such a case reads "Outside the data" on the card, and the flag says NOT CHECKED with the reasons. A flux given by the user (`heat_flux`) does not need the face-flux data. The propellants of those data are N2O4/MMH in every case.
+**Limit.** Each case is set against `T_limit`: fail above it or above the start of melting, and pass below it only when the case is inside the data. Outside the data means another propellant than N₂O₄/MMH, an O/F outside 1.65 to 2.23 or a chamber pressure outside the 7.2 to 8.3 bar of the face-flux data. The same holds for a plate above the end of its conductivity data, a Reynolds number below 10⁴ or a wetted side above the saturation temperature. Such a case reads "Outside the data" on the card, and the flag says NOT CHECKED with the reasons. No design here burns N₂O₄/MMH, so a plate can pass only with a flux given by the user (`heat_flux`), which does not need the face-flux data.
 
 ## Gas side
 
