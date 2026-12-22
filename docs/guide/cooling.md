@@ -119,6 +119,17 @@ The coolant is below its critical pressure and the wall flux is higher than the 
 
 The liner or a channel is smaller than the design's limit. Channels on a helix are narrower across the flow than the width you enter, by the cosine of the helix angle. At 30° a 1.4 mm channel is 1.21 mm wide.
 
+## More for this stage
+
+| To | Use | Details |
+|---|---|---|
+| fire a chamber without a jacket for a few seconds | `bsep uncooled` | [Chambers without a jacket](../models/heat-uncooled.md) |
+| include the extra cooling on the outside of a bend | `cooling.curvature` | [Curved channels](../models/heat-coolant-curvature.md) |
+| see how far the jacket warms after cut-off | `bsep transient CONFIG --soak 60` | [Soak-back](../models/heat-soak-back.md) |
+| check the injector face | `injector_face` in the design file | [Injector face](../models/heat-injector-face.md) |
+| check for blocked or rough channels | **Channel fault** | [Extra cooling checks](../models/heat-survival-screens.md) |
+| plan thermocouples, or read a wall temperature from one | **Thermocouple planning**, `bsep tc` | [Thermocouple placement](../models/thermocouple.md) |
+
 ## Command line
 
 ```bash

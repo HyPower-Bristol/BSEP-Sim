@@ -27,7 +27,7 @@ Measured Cd comparison of Hall Eq 92, KL Eq 13, KL Eq 14: see the section "Compa
 
 Remaining gaps: [not-extracted](not-extracted.md). Missing primaries: [MISSING.md](MISSING.md).
 ## Key conflicts (both recorded, not resolved)
-1. Hall Cd series: JPL TR 32-654 (errata) $(\gamma+1)(r_{th}/r_c)^2[1/96-(8\gamma+21)/4608\,(r_{th}/r_c)+(754\gamma^2+1971\gamma+2007)/552960\,(r_{th}/r_c)^2]$ vs research doc/Cao 2019 $(\gamma+1)/(96R^2)-(8\gamma+21)/(2304R^3)+(754\gamma^2+2123\gamma+2553)/(552960R^4)$. JPL form reproduces 0.9943 for gamma 1.35, rc/rth=2.
+1. Hall Cd series: JPL TR 32-654 (errata) $(\gamma+1)(r_{th}/r_c)^2[1/96-(8\gamma+21)/4608\,(r_{th}/r_c)+(754\gamma^2+1971\gamma+2007)/552960\,(r_{th}/r_c)^2]$ vs research doc/Cao 2019 $(\gamma+1)/(96R^2)-(8\gamma+21)/(2304R^3)+(754\gamma^2+2123\gamma+2553)/(552960R^4)$. JPL form reproduces 0.9943 for gamma 1.35, rc/rth=2. Settled: Hall prints the JPL form ([hall1962](hall1962.md)), and Kliegel and Levine correct its last two terms ([kliegel-levine1969](kliegel-levine1969.md)).
 2. JPL eq (6) sonic-line offset: body prints (gamma+1)/2, errata (gamma+1)/32; Table 1 consistent with /32.
 3. Crocco-Probstein report date 1954 (Schmucker) vs 1964 (SP-8120).
 4. Summerfield 0.4 rule: "pc/pa 15-20" (TM-77396) vs "60 percent below ambient" (TM X-64890). Kalt & Badal vs "Bendall".
@@ -40,3 +40,10 @@ Remaining gaps: [not-extracted](not-extracted.md). Missing primaries: [MISSING.m
 11. Date: Stark cites Schmucker 1973 (CR-143044); library holds TM X-64890 (1974) and TM-77396/7 (1984 translations). Stark lists Nave as 1973.
 12. Huzel-Huang p. 7: separation "rarely occurs" in conventional nozzles within design region, qualitative; conflicts in emphasis with all quantitative criteria above (separation at p/pa about 0.25-0.4 for overexpanded operation).
 13. Back-Massier-Gier 1965 Eq (6) (sonic-line offset) prints [(gamma+1)/2]^(1/2)(rth/rc)^(1/2) but its Table 1 values are reproduced only by the (gamma+1)/32 form (0.19, 0.34); supports (gamma+1)/32 in conflict 2 (print erratum in the 1965 paper).
+
+## Other notes in this folder
+
+- [kalt-badal1965](kalt-badal1965.md): Kalt and Badal, "Conical Rocket Nozzle Performance under Flow-Separated Conditions", J. Spacecraft and Rockets 2(3), May-June 1965, pp. 447-449 (Engineering Notes)
+- [powell-tm33-548-and-gri-mech30](powell-tm33-548-and-gri-mech30.md): Sources for the delivered-Isp losses
+- [rao1958](rao1958.md): Rao, "Exhaust Nozzle Contour for Optimum Thrust", Jet Propulsion 28(6), June 1958, pp. 377-382
+- [transonic-series-derivation](transonic-series-derivation.md): Transonic throat discharge-coefficient series: independent symbolic derivation (2026-12-11)

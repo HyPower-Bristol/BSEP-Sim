@@ -86,6 +86,18 @@ The mixture ratio is the strongest control on this stage. Lowering it cools the 
 
 Lowering the chamber pressure also helps, by less. At 30 bar the wall is at 1,115 K and the specific impulse falls to 218.1 s. Low pressure brings its own risk with IPA, which can boil in the jacket below 47.6 bar. If performance matters more than simplicity, look at the channels first. [Cooling](cooling.md#when-a-check-fails) lists what each change buys.
 
+## More for this stage
+
+| To | Use | Details |
+|---|---|---|
+| compare propellant pairs | `bsep propellants` | [Propellants](../models/propellants.md) |
+| use a propellant that is not in the list | `operating.user_fuel` or `user_oxidizer` in the design file, and `USER` as its name | [Your own propellant](../models/propellants.md#user-defined-propellants) |
+| add water to the fuel | `operating.fuel_water`. Performance only | [Fuel with water](../models/propellants.md#water-blends-fuel_water) |
+| see the gas composition, or stop the reactions at an area ratio | `bsep gas`, `operating.freeze_eps` | [Expansion of the gas](../models/thermochem-expansion.md) |
+| include the pressure lost in a narrow chamber | `operating.finite_area` | [Expansion of the gas](../models/thermochem-expansion.md) |
+| run the same engine at other pressures | `bsep throttle` | [Throttling](../models/engine-throttle.md) |
+| compare the design with rules of thumb | `bsep rules` | [Rules of thumb](../models/rules-of-thumb.md) |
+
 ## Command line
 
 ```bash

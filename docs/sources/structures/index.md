@@ -21,7 +21,7 @@ Data CSVs: data/extracted/structures/ (`data/extracted/structures/`). Image-chec
 | BAM Zenodo 14617176 (web, CC BY 4.0) | E, G vs T for LPBF IN718 (3 orientations, HT per sheet) and wrought IN718, 24-800 C | xlsx | n/a |
 
 ## Missing
-See [MISSING.md](MISSING.md). Principal gap: no IN718 chamber-life, LCF, creep, or LOX-side AM ignition threshold data in any assigned source.
+See [MISSING.md](MISSING.md). Principal gap: no IN718 chamber life or LOX-side ignition threshold of printed metal. Creep rupture from 427 to 760 °C is in [in718-failure-data-2026-12-16](in718-failure-data-2026-12-16.md).
 
 ## Key conflicts (both values retained, none resolved)
 - IN718 promoted-combustion threshold: 6.9 MPa (1000 psia) [19920013202, 15 cm burn criterion] vs lowest burn 2.8 MPa (400 psia)/highest no-burn 2.1 MPa (300 psia) [20100021068, 3 cm criterion] vs 500 psi [20120015993, criterion unstated].
@@ -32,3 +32,9 @@ See [MISSING.md](MISSING.md). Principal gap: no IN718 chamber-life, LCF, creep, 
 ## Applicability notes (as the sources state)
 All cyclic-chamber life data are Cu alloys, H2/O2, 4.14 MN/m2; the life methods are mechanism analogues only. Sources say IN718 is flammable in GOX under the 3 cm criterion above 2.8 MPa lowest burn; AM material sheds silt and AM IN718 powder is highly flammable (poster); particle-impact ignition of IN718 was observed in supersonic GOX tests at 1300-4000 psia with Al particles (poster). No source tests LOX-cooled IN718 channels.
 Web dataset provenance: data/extracted/structures/BAM_IN718_zenodo14617176/ (`data/extracted/structures/BAM_IN718_zenodo14617176/`) (xlsx and coversheet as downloaded; CSV conversion BAM_IN718_zenodo14617176_E_G_vs_T.csv). Citation: Rehmer et al., DOI 10.5281/zenodo.14617176, CC BY 4.0. Observation (cover sheet): vertical-build E is lowest, horizontal about 23 pct higher.
+
+## Other notes in this folder
+
+- [in718-above-1255K](in718-above-1255K.md): IN718 strength and melting above 1255 K: source notes
+- [in718-high-temperature](in718-high-temperature.md): IN718 properties above 1033 K (760 C): source notes
+- [zirconia-chamber-coatings](zirconia-chamber-coatings.md): Zirconia coatings on fired rocket chambers: source notes

@@ -108,7 +108,10 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | Results | Charts, Heatmaps, 3-D wall | look at every quantity along the engine. See [Figures](models/figures.md) |
 | Results | Compare designs | put two designs side by side |
 | Results | Report, Datasheet | write the design up. See [Design report](models/design-report.md) |
+| Studies | Saved studies | open a study that was run from the command line |
+| Results | CFD cross-checks | see results of other programs beside this one |
 | Results | Hand checks, Verification | see how the numbers were checked |
+| Results | Worked examples | see problems from books with the printed answer beside the answer of the program. See [Worked examples](models/worked-examples.md) |
 | Results | Warnings, Station data | read every warning, and the numbers at each station |
 
 ## Test mode

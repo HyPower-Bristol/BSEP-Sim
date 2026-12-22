@@ -66,7 +66,7 @@ Find the model behind a number, its equations and how it compares with measureme
 <a class="st-test" href="models/test-day.md"><b>:icon-lock: Test mode</b>Predict a fire, map the limits, plan the test</a>
 </div>
 
-[Test mode](models/test-day.md) uses the same models on a frozen copy of the engine, for an operating envelope, a test plan and a comparison with test data.
+[Test mode](models/test-day.md) uses the same models on a frozen copy of the engine, for an operating envelope, a test plan, a check against the [test stand](models/stand.md) and a comparison with test data.
 
 ## A look inside
 

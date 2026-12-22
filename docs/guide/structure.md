@@ -99,6 +99,10 @@ A yield factor below 1 is normal for a cooled chamber. The elastic stress at the
 <figcaption>Stress and yield strength at the hot face. The dip in the dashed line is the metal losing strength at the throat.</figcaption>
 </figure>
 
+### Repeated fires
+
+The **Bree diagram** shows for every station whether the wall stays elastic, settles after the first fires, yields back and forth, or grows with each fire. **Life against requirement** gives the number of fires to failure along the engine and compares it with **Fires required**. The [stress page](../models/structures-chamber.md) explains both.
+
 ### A closer look at one section
 
 <figure markdown>

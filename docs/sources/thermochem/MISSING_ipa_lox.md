@@ -1,5 +1,9 @@
 # Missing primaries: IPA and LOx thermochemistry
 
+Obtained since this list was made, with a record in `docs/references.bib` and no note yet: Rossini 1934 (`rossini1934heats`), Goodwin and Weber 1969 (`goodwin1969specific` and `goodwin1969specifica`).
+
+Obtained since and noted: [Scalabrin and Stringari 2009, which the software uses](../short-notes.md#fluid-properties).
+
 Not obtained (paywalled, no open copy found, or access refused). Each is cited by the WebBook, Burcat, CEA or a read paper. All values attributed to these in `ipa-lox-thermochem.md` are "via WB" or "via compiler" only.
 
 ## 2-Propanol

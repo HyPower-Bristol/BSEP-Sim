@@ -43,7 +43,7 @@ Inputs: Re_D = 6.5e5, D = 16.4 mm, mu = 9.3e-5 Pa s, Cf = 0.003, gas about 2500 
 ## MISSING
 
 - Measured heat transfer or heat load on as-built LPBF hot walls (any alloy); LPBF equivalent sand-grain roughness (ks vs Ra/Rz) for IN718 hot surfaces.
-- Reshotko, Boldman, Ehlers NASA TN D-5887 (60 degree nozzle, full roughness data and Cf), Dirling 1973 (rough-wall heat transfer correlation, AIAA 73-763), Dipprey and Sabersky 1963, Nunner 1956: referenced in the papers, not downloaded.
+- Reshotko, Boldman, Ehlers NASA TN D-5887 (60 degree nozzle, full roughness data and Cf), Dirling 1973 (rough-wall heat transfer correlation, AIAA 73-763), Dipprey and Sabersky 1963, Nunner 1956: referenced in the papers. TN D-5887 has been obtained since (`boldman1970heat`), and its data are in `data/verification/external_benchmarks`. The others were not downloaded.
 - Cf and Reynolds-number-resolved St data (Figs 4-6 of TM X-52864 are plots only).
 - Absolute Tlimit for roughness growth in EUCASS Fig.6 and the alpha in ks = alpha Rz.
 - Any roughness-growth data for IN718 or for LOX/IPA or LOX/hydrocarbon (oxidation roughening).

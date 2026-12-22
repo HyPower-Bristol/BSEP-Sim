@@ -38,7 +38,7 @@ Enter the delay between the first propellant in the chamber and the flame as **D
 bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example
 ```
 
-The [test sequence](../models/sequence.md) adds the purge and the chill-down of the LOx line.
+**Use these igniter times on the Feed page** copies the ignition time into the start run of the [Feed stage](feed.md). The [test sequence](../models/sequence.md) adds the purge and the chill-down of the LOx line.
 
 ## What the cooling calculation assumes
 

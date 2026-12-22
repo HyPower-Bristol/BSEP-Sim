@@ -148,6 +148,7 @@ nav:
           - Run CFD with OpenFOAM: models/openfoam-runner.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
+          - Test stand: models/stand.md
           - Reduce a cold-flow test: models/injector-cold-flow.md
   - Theory:
       - models/index.md
@@ -212,7 +213,6 @@ nav:
           - Start, stop and shut-in liquid: models/feed-transient.md
           - Test sequence: models/sequence.md
           - Feed calibration from a fire: models/feed-calibration.md
-          - Test stand: models/stand.md
           - Jacket manifold shape: models/manifold-shape.md
           - Igniter: models/igniter.md
       - Vehicle:
@@ -259,6 +259,7 @@ nav:
       - Writing wiki pages: reference/writing-pages.md
       - Source notes:
           - sources/index.md
+          - Short source notes: sources/short-notes.md
           - Conflicts between sources: sources/conflicts.md
           - Coolant side: sources/coolant/index.md
           - Flight and vehicle: sources/flight/index.md

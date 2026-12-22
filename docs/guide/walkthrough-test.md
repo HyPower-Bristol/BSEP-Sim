@@ -127,6 +127,12 @@ You get two comparisons. The first is blind. It uses the measured flows and the 
 
 Take the values from the second comparison to the next fire through **T7 Calibration**. They are labelled with the fire they came from and are never written into a model.
 
+## The other two steps
+
+**T5 Cold flow** takes the readings of a water test and gives the C<sub>d</sub>A of each side of the injector and the friction of the jacket. Do it before the first fire and put the results in T0.
+
+**T8 Stand** holds the limits and the instruments of your stand. It checks the predicted fire against them, gives the reading to expect on each instrument, and works out the water run for the jacket and the safe distances. See [Test stand](../models/stand.md).
+
 ## Where to go next
 
 - [Test day](../models/test-day.md) lists every input, the hardware file format and the hand checks.

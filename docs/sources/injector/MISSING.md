@@ -1,5 +1,9 @@
 # Injector domain, missing primaries
 
+Obtained since this list was made, with a record in `docs/references.bib` and no note yet: NASA CR-120936 (`burick1972space`), NASA CR-182249 (`jensen1989lox`), NASA TR R-43 (`hurrell1959injection`), Chen and Yang 2014 (`chen2014effect`).
+
+Obtained since and noted: [NASA CR-171714](../hotgas/19840003250.md).
+
 Needed but not in the library (paywalled, not in NTRS catalogue, or only an abstract/slide set held). Order roughly by importance for TC-A (LOx inner swirl / IPA outer swirl, liquid-liquid, up to 80 bar).
 
 ## Requested by the brief
