@@ -1068,6 +1068,7 @@ class TransientRun:
     flags: list
     inputs: dict             # numpy arrays on result.t: t, pc_n, mdot, p_out, of (nan before ignition / after cut-off)
     circuit: object = None   # heat.transient.TransientCircuit that produced it (liner node geometry for thermocouple readings)
+    soak: dict | None = None  # {'fast', 'slow'}: heat.soakback.SoakBack after the flow has stopped (Transient.soak_time)
 
 
 _IPA_TABLE = None
@@ -1256,7 +1257,7 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     n_extrap = res.liner.extrapolated_calls
     t_eval = np.arange(tt[0], t_end, DT_OUT)
     r = circ.run(tr.Inputs(mdot=mdot, p_out=p_out, T_in=lambda t: T_in, gas_q=q), (float(tt[0]), t_end),
-                 circ.initial(T_in), t_eval, max_step=0.01, keep_nodes=keep_nodes)
+                 circ.initial(T_in), t_eval, max_step=0.01, keep_nodes=keep_nodes or tc.soak_time is not None)
     # steady references: the march on the transient's own stations
     ref = _march_circuit(res, k.model_copy(update=dict(n_stations=tc.n_stations)), res.gas, c["p_in"])
     a = ref["legs"][0].arrays()
@@ -1316,7 +1317,31 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     inputs = dict(t=t, pc_n=pcn, mdot=np.array([mdot(x) for x in t]), p_out=np.array([p_out(x) for x in t]),
                   of=np.where(pcn > GAS_ON[0], np.array([of_at(x) for x in t]), np.nan))
     circ.inp = None                      # the profile closures are local functions: keep the run picklable (report workers)
-    return TransientRun(r, s, flags, inputs, circ)
+    run = TransientRun(r, s, flags, inputs, circ)
+    if tc.soak_time is not None:
+        _soak_back(run, tc)
+    return run
+
+
+def _soak_back(run, tc):
+    """Heat soak-back after the flow has stopped (heat/soakback.py): both boiling bounds, summary keys soak_* and a flag."""
+    from bsep_sim.heat import soakback as sb
+    run.soak = sb.from_transient(run, tc.p_hold, tc.soak_time)
+    f, w = run.soak["fast"], run.soak["slow"]
+    a, b = f.summary(), w.summary()
+    lo = lambda k: float(np.nanmin([a[k], b[k]])) if not (np.isnan(a[k]) and np.isnan(b[k])) else float("nan")          # noqa: E731
+    run.summary.update(soak_start_s=f.t0, soak_T_wc_max_K=max(a["T_wc_max_K"], b["T_wc_max_K"]), soak_T_closeout_max_K=max(a["T_closeout_max_K"], b["T_closeout_max_K"]),
+                       soak_T_sat_K=f.sat["T"], soak_boil_start_s=lo("boil_start_s"), soak_dry_start_s=lo("dry_start_s"),
+                       soak_coolant_g=float(f.m0.sum() * 1e3), soak_boiled_min_g=min(a["boiled_g"], b["boiled_g"]), soak_boiled_max_g=max(a["boiled_g"], b["boiled_g"]),
+                       soak_vapour_rate_max_g_s=max(a["vapour_rate_max_g_s"], b["vapour_rate_max_g_s"]),
+                       soak_T_end_max_K=max(a["T_metal_end_max_K"], b["T_metal_end_max_K"]))
+    note = f"SOAK-BACK: {a['boiled_fraction']:.0%} of the {f.m0.sum() * 1e3:.0f} g of coolant left in the jacket boils off within {tc.soak_time:g} s at {f.p / 1e5:.3g} bar abs" \
+        if a["boiled_fraction"] > 1e-3 else f"SOAK-BACK: the coolant left in the jacket does not boil within {tc.soak_time:g} s at {f.p / 1e5:.3g} bar abs"
+    run.flags.append(note + "; two bounds on the boiling flux, open jacket with nothing flowing, no heat to the surroundings: UNVALIDATED (docs/models/heat-soak-back.md)")
+    i = int(np.argmin(np.abs(run.result.t - f.t0)))
+    if run.result.boiling[:i + 1].any():
+        run.flags.append("SOAK-BACK: the coolant reached saturation while it was still flowing: the transient carries it on as a liquid, and the soak-back "
+                         "march turns the heat above saturation into vapour at its start")
 
 
 def startup_stress(res: EngineResult, run: TransientRun, pc_min: float = 0.3) -> list[dict]:
@@ -1386,7 +1411,8 @@ def shutdown_study(res: EngineResult, lags=(0.0,), holds=(P_ATM,), workers=None)
         rows.append(dict(fuel_lag_s=lag, p_hold_bar=ph / 1e5, post_cutoff_Twc_max_K=s["post_cutoff_Twc_max_K"],
                          post_cutoff_Tb_max_K=s["post_cutoff_Tb_max_K"], bulk_boiling_t_s=s["bulk_boiling_t_s"],
                          superheat_time_s=s["superheat_time_s"], Twg_peak_K=s["Twg_peak_K"],
-                         flags="; ".join(f for f in run.flags if f.startswith(("BULK", "WALL", "PROPERTIES")))))
+                         **{k: v for k, v in s.items() if k.startswith("soak_")},
+                         flags="; ".join(f for f in run.flags if f.startswith(("BULK", "WALL", "PROPERTIES", "SOAK")))))
     return rows
 
 

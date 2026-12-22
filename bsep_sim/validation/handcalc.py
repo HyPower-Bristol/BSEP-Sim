@@ -1423,12 +1423,62 @@ def _orifice(res):
 # transient
 # --------------------------------------------------------------------------------------------------------------
 
+def _soak_rows(res, run, k):
+    """Soak-back after the flow has stopped: end temperature by one energy balance, peak boiling flux from handbook properties."""
+    if getattr(run, "soak", None) is None:
+        return []
+    from bsep_sim.materials import liner as lm
+    w, S, out = run.soak["slow"], "Transient", []
+    cp_f, rho_w = lm.thermal_mass(res.config.liner)
+    s = w.sat
+    # station that ends hottest
+    j = int(np.argmax(w.T_wc[-1]))
+    x = float(w.x[j])
+    sec = section(k, res.contour, x)
+    n, r = k.n_channels * _branches(k, res.contour, x), sec["r"]
+    r1, r2 = r + sec["t"], r + sec["t"] + sec["h"]
+    tc = run.circuit.t_closeout
+    ring = lambda a, b: math.pi * (b * b - a * a) / n          # noqa: E731
+    A_l, A_rib, A_c = ring(r, r1), ring(r1, r2) - sec["w_n"] * sec["h"] * sec["pf"], ring(r2, r2 + tc)
+    Tl, Tc = 0.5 * (float(w.T_wg[0, j]) + float(w.T_wc[0, j])), float(w.T_closeout[0, j])
+    Tr = 0.5 * (float(w.T_wc[0, j]) + Tc)
+    m = float(w.m0[j]) / (n * run.circuit.g[j]["L"])
+    # heat to warm and boil the liquid of this station: handbook heat of vaporisation (Perry's, Table 2-150) and cp (Table 2-153)
+    tq = s["T"] / 508.3
+    hfg = 72542e3 * (1 - tq) ** (0.79137 - 0.66092 * tq + 0.34223 * tq * tq) / 60.096
+    Tb0 = float(np.interp(0.0, w.t, w.T_b[:, j])) if w.liquid[0, j] >= 1.0 else s["T"]
+    Tm = min(0.5 * (Tb0 + s["T"]), 355.0)
+    cpl = (471710.0 - 4172.1 * Tm + 14.745 * Tm ** 2 - 0.0144 * Tm ** 3) / 60.096
+    E = m * (cpl * (s["T"] - Tb0) + float(w.liquid[0, j] - w.liquid[-1, j]) * hfg)
+    Te = Tl
+    for _ in range(50):
+        parts = [(A, T, cp_f(0.5 * (T + Te))) for A, T in ((A_l, Tl), (A_rib, Tr), (A_c, Tc))]
+        Te = (sum(A * rho_w * c * T for A, T, c in parts) - E) / sum(A * rho_w * c for A, _, c in parts)
+    if float(np.ptp([w.T_wg[-1, j], w.T_wc[-1, j], w.T_closeout[-1, j]])) < 10.0:
+        out.append(_mk(S, f"Metal temperature at the end of the soak-back, hottest station (x = {x * 1e3:.1f} mm)",
+                       "T_end = [sum(rho A c T) of liner, rib, closeout - m (cp (T_sat - T_b) + boiled fraction x h_fg)] / sum(rho A c)",
+                       {"liner, rib, closeout per channel": f"{A_l * 1e6:.2f}, {A_rib * 1e6:.2f}, {A_c * 1e6:.2f} mm2", "start T": f"{Tl:.0f}, {Tr:.0f}, {Tc:.0f} K",
+                        "coolant per metre": _v(m, "kg/m"), "h_fg (Perry)": _v(hfg / 1e3, "kJ/kg")}, Te, float(w.T_wc[-1, j]), "K",
+                       "Within 4 %: mean temperatures and specific heats of three lumps in place of the liner nodes.", (0.96, 1.04)))
+    if w.p <= 10e5:
+        sig = 1e-3 * (22.9 - 0.0789 * (s["T"] - 273.15))
+        rv, rl = w.p * 60.096e-3 / (8.314462618 * s["T"]), 1179.9 / 0.2644 ** (1 + (1 - tq) ** 0.24653) * 60.096e-3
+        hand = math.pi / 24 * hfg * math.sqrt(rv) * (sig * G0 * (rl - rv)) ** 0.25
+        from bsep_sim.heat import soakback as sb
+        out.append(_mk(S, "Peak boiling heat flux of the standing coolant", "Zuber: (pi/24) h_fg rho_v^0.5 [sigma g (rho_l - rho_v)]^0.25 with ideal-gas vapour and handbook liquid properties",
+                       {"T_sat": _v(s["T"], "K"), "rho_v": _v(rv, "kg/m3"), "rho_l": _v(rl, "kg/m3"), "sigma (Jasper)": _v(sig * 1e3, "mN/m"), "h_fg (Perry)": _v(hfg / 1e3, "kJ/kg")},
+                       hand / 1e3, sb.q_peak(s) / 1e3, "kW/m2", "Within 8 %: the vapour is up to 15 % denser than an ideal gas at 10 bar, and the flux goes with its square root.", (0.92, 1.08)))
+    return out
+
+
 def transient_checks(res, run) -> list[HandCheck]:
     """Hand calcs for a transient run (analysis.transient) against its steady engine result."""
     from bsep_sim.materials import liner as lm
     circ = _circuit(res)
-    if circ is None or not _gas_is_plain(res):
+    if circ is None:
         return []
+    if not _gas_is_plain(res):
+        return _soak_rows(res, run, circ["cfg"])       # after cut-off the gas side plays no part
     k, cool = circ["cfg"], circ["cool"]
     st = _st(res)
     gas = _Gas(res)
@@ -1483,6 +1533,7 @@ def transient_checks(res, run) -> list[HandCheck]:
                    rho_m * area_m * Lpath / m_ch, t_res_sim, "s",
                    "Within 10 %: the sim integrates ds/u station by station; the hand value uses one mean density and area.",
                    (0.9, 1.1), why="density falls by 20-30 % along the jacket and the section area changes strongly, so a single mean is only approximate"))
+    out += _soak_rows(res, run, k)
     Tcl_hand = (b["Twg"] + b["Twc"]) / 2.0 - b["Tb"]
     out.append(_mk(S, "Steady closeout-to-liner temperature mismatch at the throat",
                    "dT = mean liner T - closeout T, closeout taken at the local coolant bulk T",
