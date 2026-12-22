@@ -229,9 +229,9 @@ def compare_cfd(start, chosen, goal="even"):
     missing = [k for k, r in runs.items() if not r]
     if missing:
         return dict(status=NOT_CHECKED, detail="no run of the " + ", ".join(missing), gain=None)
-    moving = [k for k, r in runs.items() if not r.get("flow_settled")]
+    moving = [f"{k} ({r.get('not_checked') or 'the flow has not settled'})" for k, r in runs.items() if r.get("flow_settled") is not True]
     if moving:
-        return dict(status=NOT_CHECKED, detail="not settled: " + ", ".join(moving), gain=None)
+        return dict(status=NOT_CHECKED, detail="cannot be compared: " + ", ".join(moving), gain=None)
     out = {}
     for name, fn in (("spread", lambda r: r["max_over_mean"] - r["min_over_mean"]), ("port_total", lambda r: r["port_total"])):
         s, b = ({m: fn(d[m]) for m in MESHES} for d in (start, chosen))
