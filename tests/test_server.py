@@ -3,6 +3,7 @@
 """Live server: inputs, quantity states, tiers, table-versus-direct, WebSocket protocol (docs/models/live-server.md)."""
 import asyncio
 import json
+import shutil
 import threading
 import time
 import urllib.error
@@ -224,6 +225,7 @@ def test_rest_designs_roundtrip(server, d):
     finally:
         for s in ("", "_b", "_c"):
             (inputs.DESIGNS / f"{n}{s}.yaml").unlink(missing_ok=True)
+            shutil.rmtree(inputs.DESIGNS / ".history" / f"{n}{s}", ignore_errors=True)
 
 
 def test_host_and_origin_refused(server, d):

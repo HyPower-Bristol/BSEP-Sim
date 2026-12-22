@@ -1,6 +1,8 @@
 # Local working files
 site/
 runs/
+designs/.history/
+designs/.trash/
 __pycache__/
 *.egg-info/
 .pytest_cache/
