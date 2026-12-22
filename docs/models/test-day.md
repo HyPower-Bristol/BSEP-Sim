@@ -108,6 +108,8 @@ The 40 bar fire is in caution because the hot wall is at 1164 K against the 1255
 
 ## After the fire
 
+A file of a logger other than the AEL stands is read through a [channel map](test-data.md) on the Test data page, which passes the fire on to this comparison.
+
 ```
 bsep compare-fire HW data/validation/<fire>_timeseries.csv --label "<fire>" --p-amb 1.01325 --json out.json --save-inferred inf.json
 bsep compare-fire HW fire.h5 --channels pc=PTX101,p_jacket_in=PTX104,T_jacket_in=TCX101,p_jacket_out=PTX105,T_jacket_out=TCX106 --p-amb 1.0132
