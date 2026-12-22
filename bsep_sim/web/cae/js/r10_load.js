@@ -83,7 +83,7 @@
   setInterval(loop, 400); try { engine.on('taskprog', () => { loop(); }); } catch (e) { }
 
   /* ---------------- stage status without opening the pages ---------------- */
-  /* The structure screen and the chug screen feed the status of Structure and Injector, so they run once after each full cooling result. */
+  /* The structure screen, the injector sizing and the chug screen feed the status of Structure and Injector, so they run once after each full cooling result. */
   try {
     engine.on('tier2', () => {
       if (A.mode !== 'design' || !engine.s.t2 || engine.s.t2stage !== 'full' || engine.stale2()) return;
@@ -91,7 +91,7 @@
         try {
           if (!(engine.cfg.cooling || []).length) return;
           C.task('stress', 'stress', {}, { run: true, label: 'Structural wall screen', stage: 'structure', done: () => { A.ran.structure = { sig: C.sigs() }; } });
-          if (engine.cfg.injector || engine.cfg.orifice_injector) C.task('stab', 'stability', {}, { run: true, label: 'Chug screen', stage: 'injector' });
+          if (engine.cfg.injector || engine.cfg.orifice_injector) { C.task('stab', 'stability', {}, { run: true, label: 'Chug screen', stage: 'injector' }); C.task('injector', 'injector', {}, { run: true, label: 'Injector sizing', stage: 'injector' }); }
         } catch (e) { /* the pages start the same tasks when opened */ }
       }, 400);
     });

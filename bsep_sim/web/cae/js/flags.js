@@ -28,6 +28,7 @@
     [/^Three fires/, ['fires'], /^Three fires/, 'three-fires'],
     [/^The wall screen/, [], /^Yield factor/, 'stress'],
     [/^Chug gain sum/, ['dpf', 'dpo'], /^Gain sum$|^Unconditionally stable$/, 'stability'],
+    [/^Injector (cannot be built|NOT CHECKED)/, ['n'], /^Can be built$/, 'injector-layout'],
     [/^Throat Cd/, ['dt'], /^Throat Ø/, 'discharge']
   ];
   const FLAG = { place: text => { const p = PLACES.find(x => x[0].test(text)); return p ? { rows: p[1], label: p[2], wk: p[3] } : null; } };

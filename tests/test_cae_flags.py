@@ -25,13 +25,14 @@ def test_every_reason_has_a_place_and_a_page():
         t2=dict(summary=dict(T_wg_max=1600, fuel_p_margin=-1e5)),
         stress=dict(summary=dict(min_sf_yield=0.5, max_melan_hot=2, max_shakedown_ratio=2, min_life=1, structures_ok=False), conditions=dict(required_sf_yield=1.1, required_cycles=3)),
         stab=dict(unconditionally_stable=False, gain_sum=1.5),
+        inj=dict(geometry=dict(checks=[dict(name="web between element bodies", value=0.2, limit=1.0, unit="mm", ok=False)])), injErr="no gas model",
         surv=dict(assessed=True, min_MS_proof=-0.1, min_MS_burst=-0.1, buckling=dict(startup=ms, steady=ms, shutdown=ms), creep=dict(worst=dict(fraction_hotface=2))),
         tf=[dict(overall_asbuilt="no")])
     js = f"""const F = require({json.dumps(str(JS / "fix5.js"))}), P = require({json.dumps(str(JS / "flags.js"))});
     const r = F.reasons({json.dumps(m)}); console.log(JSON.stringify(Object.values(r).flat().map(x => {{ const p = P.place(x.text); return [x.text, p && p.rows, p && p.wk]; }})));"""
     got = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     # one of each `add(` in FIX.reasons, less the summary line on Combustion, which repeats another stage's reason
-    assert len({t for t, _, _ in got}) >= 20
+    assert len({t for t, _, _ in got}) >= 22
     wiki = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
     everything = "".join(p.read_text(encoding="utf-8") for p in JS.glob("*.js"))
     assert any(t.startswith("Throat Cd") for t, _, _ in got)

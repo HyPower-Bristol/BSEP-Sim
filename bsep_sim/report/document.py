@@ -232,9 +232,18 @@ def checks(d):
             v = d.injector["fuel_margin_bar"]
             add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "PASS" if v >= 0 else "FAIL",
                 "Injector")
+        g = d.injector.get("geometry") or {}
+        if g.get("checks"):
+            bad = [c for c in g["checks"] if not c["ok"]]
+            said = "; ".join(f"{c['name']} {num(c['value'], 3)} {c['unit']}, needs {num(c['limit'], 3)}" for c in bad)
+            add("Injector face can be built", said or f"{len(g['checks'])} checks pass", "every layout check that has its inputs", "FAIL" if bad else "PASS", "Injector")
+        else:
+            add("Injector face can be built", "no layout is held for this injector", "every layout check that has its inputs", "NOT CHECKED", "Injector")
         ch = d.injector["chug"]
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
+    elif getattr(getattr(d, "cfg", None), "injector", None) is not None:
+        add("Injector", getattr(d, "injector_note", "") or "not sized", "the injector can be sized", "NOT CHECKED", "Injector")
     if d.registry:
         add("Verification registry", *registry_summary(d.registry), "Verification")
     return rows
