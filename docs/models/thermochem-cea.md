@@ -109,8 +109,7 @@ The c* efficiency multiplies both the ideal c* and the ideal specific impulse. I
 ### Ideal performance of LOx and IPA at sea level
 
 <figure class="plot" markdown>
-![Ideal sea-level specific impulse of LOx and IPA against mixture ratio at 20, 40, 60 and 80 bar](img/cea-of-light.svg)
-![Ideal sea-level specific impulse of LOx and IPA against mixture ratio at 20, 40, 60 and 80 bar](img/cea-of-dark.svg)
+![Ideal sea-level specific impulse of LOx and IPA against mixture ratio at 20, 40, 60 and 80 bar](../img/figures/cea-of.svg){.diagram}
 <figcaption>Ideal specific impulse at sea level with the nozzle expanded to 1 atm. Shifting equilibrium, IPA at 298.15 K, LOx at 90.17 K. The dots mark the best mixture ratio.</figcaption>
 </figure>
 

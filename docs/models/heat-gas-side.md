@@ -119,8 +119,7 @@ The equation has been compared with two sets of measured heat flux. Neither set 
 [@back1965convective] measured heat flux at 21 stations of a water-cooled nozzle on heated air. The comparison uses 44 runs and 814 stations with attached flow. The authors state an error in \(h\) of about ±8 % in the throat region at the higher pressures and temperatures, and up to ±21 % in the worst case.
 
 <figure class="plot" markdown>
-![Median ratio of predicted to measured heat flux along the JPL nozzle for three pressure bands](img/bartz-jpl-light.svg)
-![Median ratio of predicted to measured heat flux along the JPL nozzle for three pressure bands](img/bartz-jpl-dark.svg)
+![Median ratio of predicted to measured heat flux along the JPL nozzle for three pressure bands](../img/figures/bartz-jpl.svg){.diagram}
 <figcaption>Median ratio at each measuring station. The throat is at 0.60 to 0.70 of the length. Drawn from <code>data/validation/bartz_bmg_TR32-415.csv</code>.</figcaption>
 </figure>
 

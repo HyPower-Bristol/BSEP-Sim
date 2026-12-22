@@ -14,6 +14,11 @@
 
 ## Commands
 
+<figure markdown>
+![The engine file goes into four commands, each with the files it writes](../img/diagrams/files-flow.svg){.diagram}
+<figcaption>What the main commands read and write. NAME is the name of the engine in its file.</figcaption>
+</figure>
+
 Every command takes an engine config, and `bsep COMMAND --help` lists its options.
 
 | Command | What it does |

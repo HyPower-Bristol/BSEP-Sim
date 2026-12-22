@@ -56,6 +56,11 @@ A high value flatters the performance and is hard on the wall. Use the value you
 
 ### Curves
 
+<figure markdown>
+![Specific impulse against mixture ratio at four chamber pressures](../img/app/combustion-sweep.webp)
+<figcaption>Specific impulse against mixture ratio, with the demo engine marked.</figcaption>
+</figure>
+
 **Isp, O/F sweep** shows the specific impulse at four chamber pressures. The dashed line is ideal and the solid lines include the c\* efficiency.
 
 **With this cooling jacket** runs the cooling march across the mixture ratio with the hardware fixed, and shades the part where the wall is over its limit. It takes about 15 s and answers the question that the first curve cannot, which is how far you can move towards the best mixture ratio before the wall fails. **Apply best point** copies the result into the design.

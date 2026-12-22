@@ -50,8 +50,8 @@ The amber triangle on this stage means that part of the result has not been vali
 Press **Next**. The nozzle stage draws the contour and plots Mach number, wall pressure and specific impulse with altitude.
 
 <figure markdown>
-![The Nozzle and chamber stage with the contour, Mach number and wall pressure](../img/app/nozzle.webp)
-<figcaption>Nozzle and chamber. The area ratio, chamber length and bell angles are inputs. The throat diameter is solved from the thrust.</figcaption>
+![The inputs of the Nozzle and chamber stage](../img/app/nozzle-inputs.webp){width=435}
+<figcaption>Inputs of the Nozzle and chamber stage. The area ratio, chamber length and bell angles are fixed. The exit pressure is solved, and so is the throat diameter.</figcaption>
 </figure>
 
 The throat is 25.21 mm across and the area ratio is 6. The exit pressure is 0.90 bar, a little below the air outside, and the flow stays attached to the wall.
@@ -63,7 +63,7 @@ Press **Next** again for the material. The liner is IN718. Its strength data end
 This is the stage that decides whether the engine survives.
 
 <figure markdown>
-![The Cooling stage with the temperature of the hot wall, the coolant wall and the coolant along the engine](../img/app/cooling.webp)
+![Charts of the wall and coolant temperature, heat flux and coolant pressure along the engine](../img/app/cooling-charts.webp)
 <figcaption>Cooling. The dashed line is the 1,255 K limit and the peak is at the throat.</figcaption>
 </figure>
 
@@ -84,7 +84,7 @@ The model behind these numbers over-predicted the coolant temperature rise of ev
 Go through the next four stages with **Next**. Igniter has no calculation yet.
 
 <figure markdown>
-![The Structure stage with its list of checks](../img/app/structure.webp)
+![The list of checks on the Structure stage](../img/app/structure-checks.webp)
 <figcaption>Structure. <b>Checks at a glance</b> lists every check with its value and state.</figcaption>
 </figure>
 
@@ -98,7 +98,7 @@ Go through the next four stages with **Next**. Igniter has no calculation yet.
 Go back to **1 Combustion**. Change **O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates. The header now reads **Fail, 43 K over 1,255 K**.
 
 <figure markdown>
-![The Cooling stage after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)
+![Wall temperature after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)
 <figcaption>Cooling at a mixture ratio of 1.4. The hot wall crosses the limit at the throat.</figcaption>
 </figure>
 

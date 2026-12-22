@@ -12,22 +12,60 @@ A model can pass the first and fail the second. No constant in the software has 
 
 ## Compared with measurements
 
-| Model | Measured data | Result | Details |
-|---|---|---|---|
-| Cooling march | Coolant temperature rise of four engines from 2026, blind | 1.31 to 3.10 times too high, never low | [Cooling march](../models/regen-cooling.md#validation) |
-| Cooling march | Engine 4 hot fires | 2.2 to 7.1 times too high. The engine reached 70 to 73 % of ideal c\*, so this does not validate the march | [Engine 4](e4-regen.md) |
-| Start-up transient | Temperature rise in five cases | 1.15 to 1.91 times too high | [Start-up and shutdown](../models/transient-regen.md) |
-| Gas-side convection (Bartz) | Heated air, 814 stations | median 1.38 times in the convergent, 1.93 at the throat, 1.83 in the divergent | [Bartz](bartz-calorimeter.md) |
-| Gas-side convection (Bartz) | LOx and ethanol calorimeter, 139 points | median +32 %, 10th to 90th percentile −6 to +100 % | [Bartz](bartz-calorimeter.md) |
-| Euler-edge heat flux | Heated air, 700 stations | mean error +1.8 %, mean absolute error 19 % | [Gas-side heat flux tables](gas-wall-validation.md) |
-| Swirl injector discharge coefficient | Water flow through four elements | +6 to +27 % with the friction model | [Swirl elements](../models/injector-swirl.md) |
-| Swirl injector spray angle | Water flow | +18 to +29° for the free-surface formula, −7.2 to −4.8° for the exit-angle formula, which was chosen after seeing these data | [Swirl elements](../models/injector-swirl.md) |
-| Throat discharge coefficient | Nozzles with a throat curvature ratio of 2 or more | +0.004 to +0.007 | [Throat discharge](../models/nozzle-discharge.md) |
-| Flow separation | Bell nozzles | mean absolute error 23 to 26 % for every criterion | [Separation](../models/nozzle-separation.md) |
-| IPA viscosity | Liquid from 273 to 403 K, 51 points | −17.5 to +7.9 % | [IPA transport](../models/props-ipa-transport.md) |
-| IPA conductivity | 293 to 323 K, six points | +0.09 to +1.37 % | [IPA transport](../models/props-ipa-transport.md) |
+<figure markdown>
+![Predicted divided by measured for every model with test data, grouped by stage](../img/figures/validation.svg){.diagram}
+<figcaption>Every comparison with measurements that the repository holds. A bar covers the 10th to 90th percentile of the points, or the full range when there are fewer than 20. The dot is the median. A red cross marks a model that failed and should not be used for a design.</figcaption>
+</figure>
 
-The Bartz and injector rows are medians and ranges of the differences themselves. They are not uncertainty bands for a new engine.
+A model that agrees with its data sits on the line at 1. The scale is logarithmic, so twice too high and twice too low are the same distance from the line.
+
+Most of the spread is on the cooling side. The gas-side heat flux and the coolant temperature rise are both predicted too high, which means that the real wall is probably cooler than the software says. No one has measured a hot-wall temperature to confirm it.
+
+Four rows need more than the plot shows.
+
+- **Four 2026 engines** and **temperature rise at start-up** use data that belong to other teams. Only the range is published.
+- **Engine 4** reached 70 to 73 % of ideal c\*. Its spread comes partly from how the gas temperature is corrected for that, so it does not validate the cooling march.
+- **Spray angle, exit** uses a formula that was chosen after seeing these data.
+- **LOx coolant** covers the 43 points between 5.45 and 7.41 MPa. The correlation that the software uses for LOx was fitted to the same data, so it has no row here.
+
+<details markdown>
+<summary>The numbers behind the plot</summary>
+
+| Stage | Result | Test data | Points | Low | Median | High |
+|---|---|---|---:|---:|---:|---:|
+| Cooling | [Coolant temperature rise](../models/regen-cooling.md) | four 2026 engines, blind |  | 1.31 |  | 3.10 |
+| Cooling | [Coolant temperature rise](e4-regen.md) | Engine 4 hot fires | 4 | 2.24 | 3.88 | 7.07 |
+| Cooling | [Temperature rise at start-up](../models/transient-regen.md) | five cases, blind |  | 1.15 |  | 1.91 |
+| Cooling | [Wall heat flux, Bartz](../models/heat-gas-side.md) | heated air | 814 | 1.18 | 1.75 | 2.37 |
+| Cooling | [Wall heat flux, Bartz](bartz-calorimeter.md) | LOx and GOX with ethanol | 139 | 0.94 | 1.32 | 2.00 |
+| Cooling | [Wall heat flux, 2-D edge](gas-wall-validation.md) | heated air | 700 | 0.76 | 0.95 | 1.37 |
+| :mark-fail: Cooling | [Effect of a fuel film](../models/heat-film.md) | platelet injector | 41 | 0.33 | 0.55 | 0.69 |
+| :mark-fail: Cooling | [Effect of a fuel film](../models/heat-film.md) | triplet injector | 28 | 0.62 | 0.80 | 0.91 |
+| :mark-fail: Cooling | [LOx coolant, Dittus-Boelter](../models/heat-coolant-oxygen.md) | heated tubes | 43 | 1.00 | 1.77 | 3.93 |
+| :mark-fail: Cooling | [LOx coolant, Case 21](../models/heat-coolant-oxygen.md) | heated tubes | 43 | 1.26 | 1.53 | 2.44 |
+| :mark-fail: Cooling | [LOx coolant, Taylor](../models/heat-coolant-oxygen.md) | heated tubes | 43 | 0.69 | 0.98 | 2.04 |
+| Cooling | [IPA viscosity](../models/props-ipa-transport.md) | 273 to 403 K | 51 | 0.86 | 0.94 | 1.00 |
+| Cooling | [IPA conductivity](../models/props-ipa-transport.md) | 293 to 323 K | 6 | 1.00 | 1.01 | 1.01 |
+| Nozzle and chamber | [Throat discharge coefficient](../models/nozzle-discharge.md) | throat curvature 2 or more | 6 | 1.00 | 1.01 | 1.01 |
+| Nozzle and chamber | [Separation pressure](../models/nozzle-separation.md) | bell nozzles, hot fire | 24 | 0.95 | 1.03 | 1.61 |
+| Nozzle and chamber | [Wall pressure, 1-D](../models/nozzle-separation.md) | area ratio 100 to 1,000 | 68 | 0.34 | 0.38 | 0.49 |
+| Structure | [Fatigue life, IN718](../models/structures-chamber.md) | wrought bar at 300 K | 12 | 0.50 | 0.82 | 2.25 |
+| Structure | [Chamber life, copper](../models/structures-chamber.md) | fired cylinders | 14 | 0.13 | 0.65 | 1.85 |
+| Injector | [Discharge coefficient](../models/injector-swirl.md) | water, three elements | 3 | 1.06 | 1.19 | 1.27 |
+| :mark-fail: Injector | [Discharge coefficient](../models/injector-swirl.md) | water, inlet count not published | 15 | 1.17 | 1.19 | 1.21 |
+| Injector | [Flow area](../models/injector-swirl.md) | Engine 4 hot fires | 4 | 0.97 | 1.02 | 1.08 |
+| :mark-fail: Injector | [Spray angle, free surface](../models/injector-swirl.md) | water, atmospheric | 5 | 1.14 | 1.43 | 1.67 |
+| Injector | [Spray angle, exit](../models/injector-swirl.md) | water, atmospheric | 5 | 0.89 | 0.96 | 1.02 |
+| :mark-fail: Injector | [c\* efficiency](../models/injector-cstar-model.md) | Engine 4 hot fires | 4 | 1.37 | 1.48 | 1.64 |
+| Injector | [Acoustic frequencies](../models/stability.md) | published test chambers | 5 | 1.03 | 1.10 | 1.27 |
+| Vehicle | [Centre of pressure](../models/flight.md) | wind tunnel, sounding rocket | 20 | 0.99 | 1.02 | 1.05 |
+| Vehicle | [Axial force](../models/flight.md) | wind tunnel, sounding rocket | 22 | 0.56 | 0.84 | 1.05 |
+
+Low and high are the ends of the bar. A red cross in the first column marks a failed model. The numbers come from the residual files in `data/validation/` and `data/verification/`, and `docs/tools/figures.py` works them out again.
+
+</details>
+
+These are the differences on the engines and rigs that were tested. They are not uncertainty bands for a new engine.
 
 ### Models that failed
 

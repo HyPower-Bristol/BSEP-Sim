@@ -3,10 +3,11 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (design, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, design, changed, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
-Run it from the repository root after the app changes, then look at every image before committing it. The test group freezes the demo
+A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
+so it can be read in the width of a page. Run it from the repository root after the app changes, then look at every image before committing it. The test group freezes the demo
 engine, which leaves a copy in data/uploads/frozen/. Also prints the numbers that the walkthrough quotes, to compare with its text."""
 from __future__ import annotations
 
@@ -49,15 +50,61 @@ def stage(b, name, section=None):
     time.sleep(1)
 
 
+WINDOWS = ("combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "make")
+CARDS = {                                                                     # picture: (stage, cards, height to cut at)
+    "combustion-sweep": ("combustion", "#sec-sweeps", None), "combustion-inputs": ("combustion", "#sec-inputs", None),
+    "nozzle-inputs": ("nozzle", "#sec-inputs", None), "nozzle-charts": ("nozzle", "#sec-contour,#sec-mach,#sec-wallp", None),
+    "nozzle-losses": ("nozzle", "#sec-losses", None), "nozzle-sweep": ("nozzle", "#sec-sweeps", None),
+    "cooling-inputs": ("cooling", "#sec-inputs", 438), "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
+    "structure-checks": ("structure", "#sec-glance", None),
+    "injector-inputs": ("injector", "#sec-inputs", None), "injector-elements": ("injector", "#sec-els,#sec-spray", None),
+    "injector-chug": ("injector", "#sec-stab", None), "injector-cold": ("injector", "#sec-cold", None),
+}
+
+
+def cards(b, only=None):
+    """The cropped pictures. The window is made tall enough to hold every card at once."""
+    for st in dict.fromkeys(v[0] for v in CARDS.values()):
+        todo = {k: v for k, v in CARDS.items() if v[0] == st and (only is None or k in only)}
+        if todo:
+            b.size(1440, 3000, 2)
+            stage(b, st)
+            b.wait("!/running/.test((document.querySelector('#sec-glance')||{}).innerText)")       # the survival checks finish after the stage
+            for name, (_, sel, height) in todo.items():
+                b.shot(OUT / f"{name}.webp", sel, height=height)
+    b.size(1440, 900)
+
+
+def card(b, inner):
+    """Marks the card that holds an element and returns a selector for it."""
+    b.js(f"document.querySelector({json.dumps(inner)}).closest('.xyt,.panelbox').dataset.shot='1'")
+    return "[data-shot]"
+
+
+def home(b, url):
+    """The window on the home page: the wall temperature on the engine in 3-D."""
+    open_demo(b, url)
+    b.size(1240, 775, 2)
+    stage(b, "cooling")
+    b.js("[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='3-D').click()")
+    time.sleep(4)
+    b.shot(OUT / "home.webp")
+
+
 def design(b, url):
     open_demo(b, url)
     b.wait(DELIVERED)
     print("demo engine", json.dumps(b.js(HEAD)))
-    for name, st, sec in (("combustion", "combustion", None), ("nozzle", "nozzle", None), ("material", "material", None), ("cooling-inputs", "cooling", None),
-                          ("cooling", "cooling", "sec-wall"), ("structure", "structure", None), ("injector", "injector", None), ("feed", "feed", None),
-                          ("make", "make", None)):
-        stage(b, st, sec)
+    for name in WINDOWS:
+        b.size(1440, 900, 1.5)
+        stage(b, name)
         b.shot(OUT / f"{name}.webp")
+    cards(b)
+
+
+def changed(b, url):
+    """The walkthrough's one change, O/F 1.2 to 1.4."""
+    open_demo(b, url)
     stage(b, "combustion")
     b.js("""(()=>{const e=document.querySelector('#inspector tr[data-r=of] input');e.focus();e.value='1.4';
             e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));e.blur()})()""")
@@ -65,8 +112,9 @@ def design(b, url):
     b.wait(SETTLED)
     b.wait(DELIVERED)
     print("O/F 1.4", json.dumps(b.js(HEAD)))
-    stage(b, "cooling", "sec-wall")
-    b.shot(OUT / "cooling-of14.webp")
+    b.size(1440, 3000, 2)
+    stage(b, "cooling")
+    b.shot(OUT / "cooling-of14.webp", "#sec-wall")
 
 
 def results(b, url):
@@ -76,10 +124,12 @@ def results(b, url):
     time.sleep(1)
     b.wait(SETTLED)
     time.sleep(1.5)
+    b.size(1440, 900, 1.5)
+    time.sleep(1)
     b.shot(OUT / "report-page.webp")
     report = ROOT / "runs" / "demo_3kN_40bar_report" / "report.html"
     if report.is_file():
-        b.size(1100, 619)        # ends above the silica and heat load rows, whose criteria read as if a test had been done
+        b.size(1100, 619, 1.5)        # ends above the silica and heat load rows, whose criteria read as if a test had been done
         b.goto(report.as_uri())
         b.shot(OUT / "report.webp")
     else:
@@ -90,15 +140,16 @@ def test(b, url):
     open_demo(b, url)
     b.js("CAE.freeze().then(()=>1)")
     b.js("CAE.setMode('test')")
-    time.sleep(1)
+    b.size(1440, 900, 1.5)
+    time.sleep(1.5)
     b.shot(OUT / "test-as-built.webp")
     b.js("CAE.TM.select('T1')")
     time.sleep(0.5)
     b.js("document.querySelector('#t1Run').click()")
     b.wait(SETTLED + " && /\\d/.test(document.querySelector('#t1Checks').innerText)")
-    b.js("CAE.scrollToEl(document.querySelector('#t1Fire'))")
-    time.sleep(1.5)
-    b.shot(OUT / "test-predict.webp")
+    b.size(1440, 3000, 2)
+    time.sleep(2)
+    b.shot(OUT / "test-predict.webp", card(b, "#t1Fire"))
     print(b.js("document.querySelector('#t1Fire').innerText"))
     print(b.js("document.querySelector('#t1Checks').innerText"))
 
@@ -117,23 +168,22 @@ def plan(b, url):
     b.js("document.querySelector('#plRun').click()")
     time.sleep(1)
     b.wait(SETTLED, 400)
-    b.js("CAE.scrollToEl(document.querySelector('#t3Plan'))")
-    time.sleep(1.5)
-    b.shot(OUT / "test-plan.webp")
+    b.size(1440, 3000, 2)
+    time.sleep(2)
+    b.shot(OUT / "test-plan.webp", card(b, "#t3Plan"))
     print(b.js("document.querySelector('#t3Plan').innerText"))
     b.js("CAE.TM.select('T4')")
     time.sleep(1.5)
-    b.js("CAE.scrollToEl([...document.querySelectorAll('.card')].find(e=>/Pre-fire sheet/.test(e.innerText)))")
-    time.sleep(1.5)
-    b.shot(OUT / "test-sheet.webp")
+    b.js("[...document.querySelectorAll('.xyt,.panelbox')].filter(e=>e.offsetParent&&/Pre-fire sheet/.test(e.innerText)).pop().id='shot'")
+    b.shot(OUT / "test-sheet.webp", "#shot")
 
 
-GROUPS = dict(design=design, results=results, test=test, plan=plan)
+GROUPS = dict(home=home, design=design, changed=changed, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="design, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, design, changed, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

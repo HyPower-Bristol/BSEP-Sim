@@ -40,7 +40,7 @@ class Browser:
         self.profile = tempfile.mkdtemp(prefix="bsep-shots-")
         port = free_port()
         self.proc = subprocess.Popen([find_chrome(), "--headless=new", f"--remote-debugging-port={port}", f"--user-data-dir={self.profile}",
-                                      "--no-first-run", "--hide-scrollbars", "--mute-audio", "--use-angle=swiftshader", "about:blank"],
+                                      "--no-first-run", "--hide-scrollbars", "--mute-audio", "--use-angle=swiftshader", *(["--no-sandbox"] if getattr(os, "geteuid", lambda: 1)() == 0 else []), "about:blank"],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
             try:
@@ -98,12 +98,16 @@ class Browser:
             time.sleep(0.2)
         raise TimeoutError(f"waited {timeout} s for: {expr}")
 
-    def shot(self, path, clip=None, quality=82):
-        """clip: a CSS selector, or None for the window. The suffix sets the format, .webp or .png."""
+    def shot(self, path, clip=None, quality=82, height=None):
+        """clip: CSS selectors whose joint box is taken, or None for the window. `height` cuts the box off below. The suffix sets the format,
+        .webp or .png."""
         kw = {}
         if clip:
-            box = self.js(f"(()=>{{const e=document.querySelector({json.dumps(clip)});if(!e)return null;const r=e.getBoundingClientRect();"
-                          "return [r.x,r.y,r.width,r.height]})()")
+            box = self.js(f"(()=>{{const r=[...document.querySelectorAll({json.dumps(clip)})].map(e=>e.getBoundingClientRect()).filter(r=>r.width>4);"
+                          "if(!r.length)return null;const x=Math.min(...r.map(r=>r.left)),y=Math.min(...r.map(r=>r.top));"
+                          "return [x,y,Math.max(...r.map(r=>r.right))-x,Math.max(...r.map(r=>r.bottom))-y]})()")
+            if box and height:
+                box[3] = min(box[3], height)
             if not box or box[2] < 5 or box[3] < 5:
                 raise RuntimeError(f"nothing to capture at {clip}")
             kw["clip"] = dict(x=box[0], y=box[1], width=box[2], height=box[3], scale=1)

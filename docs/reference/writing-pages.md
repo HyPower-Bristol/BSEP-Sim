@@ -56,16 +56,43 @@ Write inline maths as `\( ... \)` and displayed maths as `\[ ... \]` with a `\ta
 
 Cite a source with its key from `docs/references.bib` in square brackets, as in `[@bartz1957simple]`. Put `<!-- references -->` where the list should appear. Check a new entry against its DOI record before adding it.
 
-Figures that need a light and a dark version are saved as `name-light.svg` and `name-dark.svg`, and both are placed on the page. The style sheet shows the right one.
+Diagrams and plots are SVG files that take their colours from the app. Give the image the class `diagram` and the build sets it into the page, where it follows light and dark mode. Links inside it are written as `models/page.md` and are checked like any other.
+
+```markdown
+![What the picture shows](../img/diagrams/engine-map.svg){.diagram}
+```
+
+App pictures go in `docs/img/app/`. Use the whole window for an overview, and crop to the cards that the text is about everywhere else. A click opens the picture at full size.
 
 Three scripts in `docs/tools/` make the images again. Run them from the repository root, and look at every image before committing it.
 
 ```bash
+python docs/tools/diagrams.py             # labelled diagrams, from the demo engine
 python docs/tools/figures.py              # plots, from the data files
 python docs/tools/screenshots.py          # app screenshots, from the demo engine
 ```
 
-`browser.py` is the part they share for driving Chrome. The screenshot script also prints the numbers quoted in the [walkthrough](../guide/walkthrough.md), to compare with its text.
+`browser.py` is the part they share for driving Chrome. The screenshot script also prints the numbers quoted in the [walkthrough](../guide/walkthrough.md), to compare with its text. `figures.py validation` prints the table for the [validation overview](../verification/index.md) with the plot.
+
+## Colours, stages and symbols
+
+The wiki has no colours of its own. `docs/tools/app_style.py` reads the colours, stage names, stage icons, status marks and logo from the app when the wiki is built. Change them in `bsep_sim/web/cae/` and both follow. `docs/assets/wiki.css` uses them by name and adds only the darker greys for dark mode, which the app does not have.
+
+A page that belongs to a stage says so in its front matter. It then gets that stage's icon and accent colour, and the row of links between the stage's pages.
+
+```yaml
+---
+stage: cooling
+---
+```
+
+These short codes put a symbol of the app in the text.
+
+| Write | To get |
+|---|---|
+| `:stage-cooling:` | :stage-cooling: the icon of a stage |
+| `:mark-pass:`, `:mark-warn:`, `:mark-fail:` | :mark-pass: :mark-warn: :mark-fail: a status mark |
+| `:icon-play:` | :icon-play: any other icon of the app |
 
 ## Addresses
 

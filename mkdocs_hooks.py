@@ -184,7 +184,7 @@ def _strip(stage, src, config):
     label = f"{app_style.icon_svg(icon)}<b>{f'{n} {name}'.strip()}</b>"
     tag = f"[{label}]({_to(guide, src)})" if guide and here != "guide" else label
     tabs = "".join(f"[{t}]({_to(pages[k], src)}){{{'.on' if k == here else '.off'}}}" for k, t in (("guide", "User guide"), ("theory", "Theory"), ("validation", "Validation")) if k in pages)
-    return f'<div class="chead" markdown="span"><span class="tag" markdown="span">{tag}</span><span class="seg" markdown="span">{tabs}</span></div>\n\n'
+    return f'<div class="chead" data-search-exclude markdown="span"><span class="tag" markdown="span">{tag}</span><span class="seg" markdown="span">{tabs}</span></div>\n\n'
 
 
 def _to(target, src):

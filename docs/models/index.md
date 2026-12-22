@@ -6,6 +6,11 @@ Three pages are in the final layout so far. They are [Ideal performance](thermoc
 
 ## How the models fit together
 
+<figure markdown>
+![Section of the engine with each model named at the place where it applies](../img/diagrams/engine-map.svg){.diagram}
+<figcaption>Where each model applies. The names are links, coloured by the stage that uses them.</figcaption>
+</figure>
+
 1. [Equilibrium chemistry](thermochem-cea.md) gives the gas temperature, its properties and the ideal performance.
 2. The throat is sized for the thrust, and the contour is drawn around it.
 3. The [cooling march](regen-cooling.md) balances the [heat from the gas](heat-gas-side.md) against conduction through the liner and convection into the coolant, station by station.

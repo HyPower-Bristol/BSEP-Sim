@@ -1,4 +1,153 @@
 ---
 stage: nozzle
+facts:
+  Decides: Area ratio, chamber size, bell shape and length
+  Gives: Throat and exit diameter, engine length, exit pressure, separation margin and delivered specific impulse
+  Command line: "`bsep run`, `bsep extension`, `bsep export`"
+  Theory: "[Delivered Isp losses](../models/nozzle-losses.md), [Flow separation](../models/nozzle-separation.md), [Throat discharge](../models/nozzle-discharge.md)"
 ---
 # Nozzle and chamber
+
+This stage draws the inside shape of the engine. The throat size comes from the thrust set on the Combustion stage. You choose how large the chamber is, how far the gas expands and how the bell is curved.
+
+<figure markdown>
+![The Nozzle and chamber stage with the engine, its inputs and the contour](../img/app/nozzle.webp)
+<figcaption>The Nozzle and chamber stage with the demo engine, coloured by Mach number.</figcaption>
+</figure>
+
+## Inputs
+
+<figure markdown>
+![Section of the demo engine with the area ratio, contraction, L star, bell length and the three wall angles marked](../img/diagrams/nozzle-inputs.svg){.diagram}
+<figcaption>What each input controls, drawn to scale from the demo engine. Inputs are in blue.</figcaption>
+</figure>
+
+| Input | Config field | Demo engine | Notes |
+|---|---|---|---|
+| ε | `chamber.eps` | 6 | Exit area divided by throat area |
+| p<sub>e</sub> | solved | 0.90 bar | Exit pressure. Enter a value here to have ε solved for it |
+| L\* | `chamber.l_star` | 1.1 m | Chamber volume up to the throat, divided by throat area. The cylinder length is solved from it |
+| Contraction | `chamber.contraction` | 6 | Chamber area divided by throat area |
+| Ambient p | `operating.p_amb` | 1.0132 bar | Pressure outside the nozzle |
+| Nozzle shape | `chamber.divergent` | bell (parabola) | Parabola, cone, or an [ideal contour from characteristics](../models/nozzle-moc.md) |
+| Bell start angle | `chamber.theta_n_deg` | 24° | Wall angle just after the throat |
+| Bell exit angle | `chamber.theta_e_deg` | 9° | Wall angle at the exit |
+| Bell length | `chamber.l_frac` | 0.85 | Fraction of the length of a 15° cone with the same area ratio |
+| Convergent angle | `chamber.theta_conv_deg` | 35° | Slope of the wall between the chamber and the throat |
+
+### Choosing the area ratio
+
+A larger nozzle turns more of the gas pressure into thrust, until the exit pressure falls below the pressure outside. Beyond that point a larger nozzle loses thrust at sea level.
+
+<figure markdown>
+![Specific impulse against area ratio with a flat maximum near the demo engine](../img/app/nozzle-sweep.webp)
+<figcaption>The area-ratio sweep. The best value at sea level is broad, and the demo engine is close to it.</figcaption>
+</figure>
+
+For an engine fired on a test stand, choose an area ratio a little below the peak. The engine is shorter and the separation margin is larger. For flight, use the altitude chart and the [vehicle model](../models/flight.md), because a larger area ratio pays off as the outside pressure falls.
+
+### Choosing the chamber size
+
+L\* sets how long the propellants have to mix and burn. The software does not predict how much c\* efficiency a larger chamber would give, so the results below show only its cost. Take L\* from engines that used the same propellants and injector type.
+
+The contraction ratio sets the shape of that volume. A larger value makes the chamber shorter and wider.
+
+## Results
+
+<figure markdown>
+![Charts of the contour radius, Mach number and wall pressure along the engine](../img/app/nozzle-charts.webp)
+<figcaption>Contour, Mach number and wall pressure along the demo engine. The dashed line is the pressure outside.</figcaption>
+</figure>
+
+| Result | What to look for |
+|---|---|
+| Throat Ø | 25.21 mm on the demo engine. Everything else scales from it |
+| Exit Ø, length | whether the engine fits the printer and the vehicle |
+| Exit p / ambient p | near 1 is best at this ambient pressure. The demo engine gives 0.89 |
+| Exit p / separation p | above 1 the flow stays on the wall. The stage asks you to read a warning below 1.2 |
+| Divergence loss λ | share of the momentum that leaves along the axis. 0.9900 on the demo engine |
+| Isp delivered | specific impulse after every loss |
+
+### Where the specific impulse goes
+
+<figure markdown>
+![Losses from the ideal to the delivered specific impulse of the demo engine](../img/app/nozzle-losses.webp)
+<figcaption>Performance and losses. The largest loss belongs to combustion and is set on that stage.</figcaption>
+</figure>
+
+The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence takes 2.3 s, the boundary layer 2.1 s and reaction rates 0.7 s. [Delivered Isp losses](../models/nozzle-losses.md) gives the equations.
+
+### Studies on this stage
+
+- **Flow field** solves the flow in two dimensions without viscosity. Use it to check the wall pressure and to look for a shock.
+- **Extension, cut-back and swap** compares another nozzle on the same chamber. [Nozzle extension and swap](../models/nozzle-extension.md) describes it.
+- **Isp against altitude** shows the gain from sea level to vacuum with this nozzle.
+
+## What each input changes
+
+Each row is one change to the demo engine, run with `bsep run`. The first row is the starting point.
+
+| Change | Isp delivered | Exit Ø | Length | Exit p / separation p | Hot wall | Δp jacket |
+|---|---:|---:|---:|---:|---:|---:|
+| None | 226.0 s | 61.8 mm | 260 mm | 2.72 | 1,164 K | 7.4 bar |
+| ε 4 | 225.4 s | 50.6 mm | 242 mm | 4.83 | 1,176 K | 6.8 bar |
+| ε 5 | 226.3 s | 56.4 mm | 251 mm | 3.51 | 1,169 K | 7.0 bar |
+| ε 8 | 223.4 s | 71.6 mm | 275 mm | 1.83 | 1,154 K | 8.1 bar |
+| ε 10 | 219.2 s | 80.8 mm | 290 mm | 1.35 | 1,147 K | 9.0 bar |
+| L\* 0.8 m | 226.0 s | 61.8 mm | 210 mm | 2.72 | 1,164 K | 6.5 bar |
+| L\* 1.4 m | 226.0 s | 61.8 mm | 310 mm | 2.72 | 1,164 K | 8.3 bar |
+| Contraction 4 | 226.0 s | 61.8 mm | 346 mm | 2.72 | 1,164 K | 8.6 bar |
+| Contraction 8 | 226.0 s | 61.8 mm | 219 mm | 2.72 | 1,164 K | 7.0 bar |
+| Ideal contour | 224.8 s | 61.8 mm | 260 mm | 2.72 | 1,163 K | 7.5 bar |
+| Bell length 1.0 | 226.0 s | 61.8 mm | 270 mm | 2.72 | 1,158 K | 7.6 bar |
+
+Three things in this table need care.
+
+- The divergence loss of a parabola is read from a chart against bell length. It does not respond to the start and exit angles, so changing those leaves the specific impulse at 226.0 s.
+- The chart is held at bell lengths of 0.60, 0.85 and 1.00 only. At any other length, and for a cone, the software gives no delivered specific impulse.
+- L\* and contraction leave the specific impulse unchanged because the c\* efficiency is an input. A real chamber that is too short burns less completely.
+
+## When a check fails
+
+### The nozzle separates
+
+**Exit p / separation p** is below 1. The flow leaves the wall inside the bell, thrust becomes uncertain and the side force can bend the engine.
+
+- Reduce the area ratio. This has the largest effect.
+- Raise the chamber pressure.
+- Check the lowest pressure of the fire as well as the design point. A throttled engine or a slow start separates first.
+
+The [separation criterion](../models/nozzle-separation.md) missed measured bell nozzles by 23 to 26 % on average, and the one-dimensional wall pressure makes it err towards early separation. Keep the ratio above 1.2.
+
+### No delivered specific impulse
+
+A loss has no source for this shape or length, so the total is left out. The value with c\* efficiency is still given on the Combustion stage. Use a parabola with a bell length of 0.60, 0.85 or 1.00, or the ideal contour.
+
+### The engine is too long
+
+A contraction of 8 shortens the demo engine by 41 mm. A lower L\* shortens it further and risks incomplete combustion, which this software cannot judge.
+
+## Command line
+
+```bash
+bsep run configs/demo_3kN_40bar.yaml                         # results and contour.csv
+bsep extension configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 \
+  --swap eps=8,theta_n_deg=24,theta_e_deg=9,l_frac=0.85       # another bell on the same chamber
+bsep export configs/demo_3kN_40bar.yaml                      # contour as CSV and DXF for CAD
+```
+
+```yaml
+chamber:
+  thrust: 3000.0          # N, ideal, sizes the throat
+  eps: 6.0                # exit area / throat area
+  contraction: 6.0        # chamber area / throat area
+  l_star: 1.1             # m
+  theta_conv_deg: 35.0
+  r_cu_over_rt: 1.0       # throat radius of curvature upstream / throat radius
+  r1_over_rt: 1.5         # radius where the chamber meets the convergent
+  r2_over_rt: 0.8         # radius after the throat
+  divergent: parabola     # parabola, cone or tic
+  theta_n_deg: 24.0
+  theta_e_deg: 9.0
+  l_frac: 0.85
+```

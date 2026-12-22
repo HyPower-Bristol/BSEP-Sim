@@ -11,15 +11,15 @@ facts:
 This stage works out how hot the wall gets when the fuel flows through channels in it. Use it to find channels that keep the wall below its limit without using more pressure than the feed system can give.
 
 <figure markdown>
-![The Cooling stage with wall temperature, heat flux and coolant pressure along the engine](../img/app/cooling.webp)
-<figcaption>Results of the Cooling stage for the demo engine. Drag along a chart to read any station.</figcaption>
+![The Cooling stage with the engine coloured by wall temperature](../img/app/cooling.webp)
+<figcaption>The Cooling stage with the demo engine, coloured by wall temperature.</figcaption>
 </figure>
 
 ## Inputs
 
 <figure markdown>
-![The input panel of the Cooling stage](../img/app/cooling-inputs.webp)
-<figcaption>The inputs are at the top right of the stage.</figcaption>
+![Section across a cooling channel with its width, height, liner, rib, closeout and silica layer](../img/diagrams/cooling-channel.svg){.diagram}
+<figcaption>One channel at the throat of the demo engine, in a section square to the engine axis. Width is given around the circumference, and the channel itself is narrower because it runs at 30° to the axis.</figcaption>
 </figure>
 
 | Input | Config field | Demo engine | Notes |
@@ -49,6 +49,11 @@ The heat from the gas is the least certain part of the calculation. **Heat-load 
 The values are for the demo engine. Design to the first two. The 2.3 times case comes from engines with their own injectors, and it cannot be counted on for a new one.
 
 ## Results
+
+<figure markdown>
+![Charts of wall temperature, heat flux and coolant pressure along the engine](../img/app/cooling-charts.webp)
+<figcaption>Wall temperature, heat flux and coolant pressure along the demo engine. Drag along a chart in the app to read any station.</figcaption>
+</figure>
 
 | Result | What to look for |
 |---|---|

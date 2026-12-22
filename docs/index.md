@@ -2,31 +2,44 @@
 hide:
   - navigation
   - toc
+  - path
 ---
-# BSEP-Sim
+<div class="hero" markdown>
+<div markdown>
+# ![](assets/bsep-mark.svg){.mark} BSEP-Sim/CAE
 
-<p class="lead" markdown>BSEP-Sim designs and analyses liquid rocket engines. It sizes an engine from thrust, chamber pressure and mixture ratio, designs the cooling jacket, checks the wall for temperature, stress and life, and predicts a hot fire on hardware that is already built.</p>
+<p class="lead" markdown>Design a liquid rocket engine, check that it survives, and predict its test.</p>
+
+BSEP-Sim sizes an engine from thrust, chamber pressure and mixture ratio. It designs the cooling jacket, checks the wall for temperature, stress and life, and predicts a hot fire on hardware that is already built.
 
 It is free software from BristolSEDS Experimental Propulsion. It runs on your own computer and needs no internet connection.
 
+[Install](install.md){.bt .def} [Design walkthrough](guide/walkthrough.md){.bt} [User guide](guide/index.md){.bt}
+</div>
+<figure markdown>
+![BSEP-Sim with the demo engine cut open in 3-D and coloured by wall temperature](img/app/home.webp)
+<figcaption>The demo engine on the Cooling stage, cut open and coloured by wall temperature. The peak is 1,164 K against a limit of 1,255 K.</figcaption>
+</figure>
+</div>
+
 <a id="using-it"></a>
-<div class="starts" markdown>
-<div markdown>
-### Design an engine
+<div class="panels" markdown>
+<div class="panel st-cooling" markdown>
+### :icon-play: Design an engine
 Go from a fresh install to a finished design report with the demo engine.
 
-[Install](install.md)<br>
-[Design walkthrough](guide/walkthrough.md)
+[Design walkthrough](guide/walkthrough.md)<br>
+[Stage by stage](guide/index.md)
 </div>
-<div markdown>
-### Predict a test
+<div class="panel st-test" markdown>
+### :icon-lock: Predict a test
 Give the flows or pressures you will set on the stand. Read thrust, wall temperature and limits.
 
 [Test walkthrough](guide/walkthrough-test.md)<br>
 [Test mode reference](models/test-day.md)
 </div>
-<div markdown>
-### Check a result
+<div class="panel st-structure" markdown>
+### :icon-check: Check a result
 Find the model behind a number, its equations and how it compares with measurements.
 
 [Theory](models/index.md)<br>
@@ -34,22 +47,23 @@ Find the model behind a number, its equations and how it compares with measureme
 </div>
 </div>
 
-<figure markdown>
-![The Cooling stage of BSEP-Sim with the wall temperature along the demo engine](img/app/cooling.webp)
-<figcaption>The Cooling stage with the demo engine open. The peak hot-wall temperature is 1,164 K against a limit of 1,255 K.</figcaption>
-</figure>
+<a id="what-it-covers"></a>
+## The ten stages
 
-## What it covers
+<div class="tiles">
+<a class="st-combustion" href="guide/combustion.md"><b>:stage-combustion: 1 Combustion</b>Specific impulse, gas temperature, flow</a>
+<a class="st-nozzle" href="guide/nozzle.md"><b>:stage-nozzle: 2 Nozzle and chamber</b>Contour, exit pressure, separation</a>
+<a class="st-material" href="guide/index.md#design-stages"><b>:stage-material: 3 Material</b>Liner alloy and its temperature limit</a>
+<a class="st-cooling" href="guide/cooling.md"><b>:stage-cooling: 4 Cooling</b>Wall and coolant temperature, pressure drop</a>
+<a class="st-structure" href="models/structures-chamber.md"><b>:stage-structure: 5 Structure</b>Yield, ratcheting, life, proof and burst</a>
+<a class="st-injector" href="guide/injector.md"><b>:stage-injector: 6 Injector</b>Swirl elements, spray, chug screen</a>
+<a class="st-feed" href="models/engine-api.md"><b>:stage-feed: 7 Feed</b>Pressure needed and pressure to spare</a>
+<a class="st-igniter" href="guide/index.md#design-stages"><b>:stage-igniter: 8 Igniter</b>No calculation yet</a>
+<a class="st-make" href="models/geometry-export.md"><b>:stage-make: 9 Make</b>Print checks, contour and channels for CAD</a>
+<a class="st-vehicle" href="models/flight.md"><b>:stage-vehicle: 10 Vehicle</b>Flight and apogee</a>
+</div>
 
-| Stage | What you get | Guide | Theory |
-|---|---|---|---|
-| Combustion | specific impulse, chamber temperature, propellant flow, losses | [Combustion](guide/combustion.md) | [Ideal performance](models/thermochem-cea.md) |
-| Nozzle and chamber | contour, flow separation, thrust with altitude | [Nozzle changes](models/nozzle-extension.md) | [Losses](models/nozzle-losses.md), [separation](models/nozzle-separation.md) |
-| Cooling | wall and coolant temperature, heat flux, jacket pressure drop | [Cooling](guide/cooling.md) | [Cooling march](models/regen-cooling.md), [gas side](models/heat-gas-side.md) |
-| Structure | yield, thermal ratcheting, life, proof and burst | [The app](ui.md) | [Wall stress and life](models/structures-chamber.md) |
-| Injector | swirl element sizes, spray angle, chug screen | [The app](ui.md) | [Swirl elements](models/injector-swirl.md), [stability](models/stability.md) |
-| Feed | pressure needed at the stand and what is left over | [The app](ui.md) | [Commands and API](models/engine-api.md) |
-| Test mode | predicted fire, operating envelope, test plan, comparison with test data | [Test walkthrough](guide/walkthrough-test.md) | [Test day](models/test-day.md) |
+[Test mode](models/test-day.md) uses the same models on a frozen copy of the engine, for an operating envelope, a test plan and a comparison with test data.
 
 ## How far to trust it
 
