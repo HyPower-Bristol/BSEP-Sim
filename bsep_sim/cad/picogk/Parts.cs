@@ -39,12 +39,13 @@ public sealed class Prims
 /// <summary>Jacket segment of the wall between x_c = a and b: solid between the hot wall and the closeout envelope, channels and the gas bore as voids.</summary>
 public sealed class Jacket : IPart
 {
-    readonly Wall W; readonly float a, b, shift, ca, cb, ovLo, ovHi; readonly bool channels;
+    readonly Wall W; readonly float a, b, shift, ca, cb, ovLo, ovHi; readonly bool channels, slots;
     public string Name { get; }
     public BBox3 Bounds { get; }
     public readonly float FinishLo, FinishHi, Skin;
-    public Jacket(string name, Model M, Wall wall, float a, float b, float shift, float chLo, float chHi, bool channels = true, float ovLo = 0f, float ovHi = 0f)
+    public Jacket(string name, Model M, Wall wall, float a, float b, float shift, float chLo, float chHi, bool channels = true, float ovLo = 0f, float ovHi = 0f, bool slots = false)
     {
+        this.slots = slots;
         this.ovLo = ovLo; this.ovHi = ovHi;
         Name = name; W = wall; this.a = a; this.b = b; this.shift = shift; ca = chLo; cb = chHi; this.channels = channels;
         float rmax = 0f;
@@ -65,7 +66,7 @@ public sealed class Jacket : IPart
         float zc = Zc(p), r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
         float rh = W.Rh(zc);
         float v = (r - rh) * 0.97f;                                   // gas bore (slope factor is small: the contour half angle is at most 30 deg)
-        if (channels && zc >= ca && zc <= cb) v = MathF.Min(v, MathF.Max(W.Channels(p.X, p.Y, zc), MathF.Max(ca - zc, zc - cb)));
+        if (channels && zc >= ca && zc <= cb) v = MathF.Min(v, MathF.Max(W.Channels(p.X, p.Y, zc, slots), MathF.Max(ca - zc, zc - cb)));
         return v;
     }
     /// <summary>The finished hot-wall skin (Skin mm deep) over the finished zone: a tag body.</summary>
@@ -80,11 +81,11 @@ public sealed class Jacket : IPart
 /// <summary>Plain plate: disc with a centre bore and a bolt circle (through holes), 0.5 mm chamfer on the rim.</summary>
 public sealed class Plate : IPart
 {
-    readonly float R, t, rb, pcd, hr, ph; readonly int n;
+    readonly float R, t, rb, pcd, hr, ph, over; readonly int n;
     public string Name { get; }
     public BBox3 Bounds { get; }
-    public Plate(string name, float R, float t, float rb, float pcd, float holeD, int n, float phase)
-    { Name = name; this.R = R; this.t = t; this.rb = rb; this.pcd = pcd; hr = holeD / 2; this.n = n; ph = phase; Bounds = new BBox3(new Vector3(-R - 1, -R - 1, -0.5f), new Vector3(R + 1, R + 1, t + 0.5f)); }
+    public Plate(string name, float R, float t, float rb, float pcd, float holeD, int n, float phase, float over = 1f)
+    { this.over = over; Name = name; this.R = R; this.t = t; this.rb = rb; this.pcd = pcd; hr = holeD / 2; this.n = n; ph = phase; Bounds = new BBox3(new Vector3(-R - 1, -R - 1, -0.5f), new Vector3(R + 1, R + 1, t + 0.5f)); }
     public float Solid(in Vector3 p)
     {
         float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
@@ -94,7 +95,7 @@ public sealed class Plate : IPart
     public float Void(in Vector3 p)
     {
         float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
-        float v = MathF.Max(r - rb, MathF.Max(-1f - p.Z, p.Z - t - 1f));
+        float v = MathF.Max(r - rb, MathF.Max(-1f - p.Z, p.Z - t - over));
         float th = MathF.Atan2(p.Y, p.X) / Deg;
         float dth = Wrap(th - ph, 360f / n) * Deg;
         float lx = r * MathF.Cos(dth) - pcd, ly = r * MathF.Sin(dth);
@@ -105,30 +106,38 @@ public sealed class Plate : IPart
 /// <summary>Ring manifold: revolved shell and cavity polygons in (r, z_c), plus port solids and voids (world mm).</summary>
 public sealed class RingPart : IPart
 {
-    readonly Vector2[] shell, cav; readonly float shift; readonly Prims solids, voids; readonly Wall W;
+    readonly Vector2[] shell, cav; readonly float shift, r0, r1, z0, z1; readonly Prims solids, voids; readonly Wall W;
     public string Name { get; }
     public BBox3 Bounds { get; }
-    public RingPart(string name, Model M, Wall wall, string key, float shift)
+    readonly bool slots;                                              // cut the channel slots too: a ring built on its own, whose jacket is not there to cut them
+    public RingPart(string name, Model M, Wall wall, string key, float shift, bool slots = false)
     {
+        this.slots = slots;
         Name = name; W = wall; this.shift = shift;
         shell = M.Poly("parts", key, "shell"); cav = M.Poly("parts", key, "cavity");
         solids = new Prims(M, "parts", key, "solids"); voids = new Prims(M, "parts", key, "voids");
-        float rm = shell.Max(v => v.X), z0 = shell.Min(v => v.Y), z1 = shell.Max(v => v.Y);
+        r0 = shell.Min(v => v.X); r1 = shell.Max(v => v.X); z0 = shell.Min(v => v.Y); z1 = shell.Max(v => v.Y);
+        float rm = r1;
         float x0 = -rm, x1 = rm, y0 = -rm, y1 = rm, zl = z0 + shift - 1f, zh = z1 + shift + 1f;
         if (M.Has("parts", key, "bbox")) { var bb = M.Arr("parts", key, "bbox"); x0 = bb[0]; y0 = bb[1]; zl = bb[2]; x1 = bb[3]; y1 = bb[4]; zh = bb[5]; }
         Bounds = new BBox3(new Vector3(x0, y0, zl), new Vector3(x1, y1, zh));
     }
+    /// <summary>Distance to the box round the shell section (the cavity lies inside it): positive outside, a lower bound on the distance to either polygon.</summary>
+    float Box(float r, float zc) => MathF.Max(MathF.Max(r0 - r, r - r1), MathF.Max(z0 - zc, zc - z1));
+    const float BoxFar = 6f;                                          // mm: beyond this the polygon is not evaluated
     public float Solid(in Vector3 p)
     {
-        float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
-        float d = Polygon(shell, new Vector2(r, p.Z - shift));
+        float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y), bx = Box(r, p.Z - shift);
+        float d = bx > BoxFar ? bx : Polygon(shell, new Vector2(r, p.Z - shift));
         return MathF.Min(d, solids.Eval(p));
     }
     public float Void(in Vector3 p)
     {
         float zc = p.Z - shift, r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
-        float v = Polygon(cav, new Vector2(r, zc));
+        float bx = Box(r, zc);
+        float v = bx > BoxFar ? bx : Polygon(cav, new Vector2(r, zc));
         v = MathF.Min(v, voids.Eval(p));
+        if (slots) v = MathF.Min(v, W.Channels(p.X, p.Y, zc, true));
         return MathF.Min(v, (r - W.Rh(zc)) * 0.97f);                  // the gas bore cuts every body it touches
     }
 }
@@ -136,15 +145,20 @@ public sealed class RingPart : IPart
 /// <summary>Chamber flange: disc, piston bore and the bolt circle; solid from the plate to the injector face.</summary>
 public sealed class Flange : IPart
 {
-    readonly Plate P; readonly Prims voids, solids;
+    readonly Plate P; readonly Prims voids, solids; readonly Wall W; readonly float t;
     public string Name => "flange";
     public BBox3 Bounds => P.Bounds;
     public Flange(Model M, Wall W)
     {
-        float R = M.F("flange", "R"), t = M.F("flange", "t");
-        P = new Plate("flange", R, t, W.Rh(0f) + M.F("flange", "bore_clear"), M.F("flange", "pcd"), M.F("flange", "bolt_d"), M.I("flange", "n"), M.F("flange", "phase"));
+        this.W = W;
+        float R = M.F("flange", "R"); t = M.F("flange", "t");
+        P = new Plate("flange", R, t, W.Rh(0f) + M.F("flange", "bore_clear"), M.F("flange", "pcd"), M.F("flange", "bolt_d"), M.I("flange", "n"), M.F("flange", "phase"), 0f);      // the bore stops at the injector face: it is wider than the chamber and would thin the liner above it
         voids = new Prims(M, "flange", "voids"); solids = new Prims(M, "flange", "solids");
     }
     public float Solid(in Vector3 p) => MathF.Min(P.Solid(p), solids.Eval(p));
-    public float Void(in Vector3 p) => MathF.Min(P.Void(p), voids.Eval(p));
+    public float Void(in Vector3 p)
+    {
+        float v = MathF.Min(P.Void(p), voids.Eval(p));
+        return W.Outer && p.Z > t - W.Past - 1f ? MathF.Min(v, W.Channels(p.X, p.Y, p.Z - t, true)) : v;      // the channels start below the face, inside the flange
+    }
 }

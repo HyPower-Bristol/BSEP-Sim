@@ -15,6 +15,7 @@ functions as the UI and the Python API.
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
   band       held-out residual band on the cooling result
   injector   swirl injector sizing at the design point
+  feed       pressure-fed supply: line, valve and bottle sizes, budget, burn with blowdown or regulated tanks (docs/models/feed-system.md)
   orifice    plain orifice sizing for any fluid (no config)
   throttle   fixed hardware at other chamber pressures
   export     contour and channel CSV and DXF
@@ -330,6 +331,8 @@ def parser():
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
     from bsep_sim.engine.presets import add_cli as _add_presets
     _add_presets(sub)
+    from bsep_sim.feed.cli import add_cli as _add_feed
+    _add_feed(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
     h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
     h.add_argument("-o", "--out", default=None, help="CSV path")
@@ -341,10 +344,13 @@ def parser():
     th.add_argument("--pc", type=float, nargs="+", required=True, help="chamber pressure(s), bar")
     th.add_argument("--workers", type=int, default=None)
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
-    ex = sub.add_parser("export", help="contour (CSV, DXF) and cooling-channel (CSV, DXF layers) export")
+    from bsep_sim.cad.cli import add_cli as _add_cad
+    _add_cad(sub)
+    ex = sub.add_parser("export", help="contour (CSV, DXF), cooling channels (CSV, DXF layers) and STL of the gas volume, liner and channels")
     ex.add_argument("config")
     ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
     ex.add_argument("--no-mirror", action="store_true", help="DXF: upper half only")
+    ex.add_argument("--no-stl", action="store_true", help="leave out gas.stl, liner.stl and channels.stl")
     sw = sub.add_parser("sweep", help="ideal CEA sweeps: O/F, Pc, area ratio grids (default) or a named kind with optimum and current point")
     sw.add_argument("config")
     sw.add_argument("--kind", default="grid", choices=["grid", "of", "pc", "eps", "altitude", "lstar", "throat", "burn", "nested"],
@@ -575,6 +581,9 @@ def main(argv=None):
                 raise
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    if a.cmd == "cad":
+        from bsep_sim.cad.cli import cli_main as _cad
+        return _cad(a)
     if a.cmd in ("optimise", "trade"):
         return _study(a)
     if a.cmd == "preset":
@@ -686,6 +695,9 @@ def _dispatch(a, cfg):
         return _mass(a, cfg)
     elif a.cmd == "tc":
         return _tc(a, cfg)
+    elif a.cmd == "feed":
+        from bsep_sim.feed.cli import cli_main as _feed
+        return _feed(a, cfg)
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)
@@ -799,7 +811,13 @@ def _dispatch(a, cfg):
         for i, (k, ch) in enumerate(zip(cfg.cooling or [], chs)):
             export.write_csv(out / f"channels_c{i}.csv", export.channel_rows(
                 res.contour, ch, *sorted((_where(k.x_from, res.contour), _where(k.x_to, res.contour)))))
-        print(f"written to {out}: contour.csv, contour.dxf" + "".join(f", channels_c{i}.csv" for i in range(len(chs))))
+        stl = []
+        if not a.no_stl:
+            from bsep_sim.cad.surfaces import export_stl
+            stl = export_stl(cfg, out)
+        print(f"written to {out}: contour.csv, contour.dxf" + "".join(f", channels_c{i}.csv" for i in range(len(chs))) + "".join(f", {r['file']}" for r in stl))
+        for r in stl:
+            print(f"  {r['file']:<13} {r['volume_mm3'] / 1000:9.2f} cm3  {r['what']}")
     elif a.cmd == "sweep":
         if a.kind != "grid":
             return _sweep_kind(a, cfg)

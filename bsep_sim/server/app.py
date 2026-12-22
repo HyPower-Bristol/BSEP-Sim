@@ -459,6 +459,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
     cae_fix.add_routes(app, JSON, body)
     from bsep_sim.server import cfd_jobs
     cfd_jobs.add_routes(app, body)
+    from bsep_sim.server import cad_tasks
+    cad_tasks.add_routes(app)
     return app
 
 
