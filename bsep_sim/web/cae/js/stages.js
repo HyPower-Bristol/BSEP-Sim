@@ -167,14 +167,14 @@
       const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
       const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
       const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep', stage: 'nozzle' }), te = C.task('sw-eps', 'sweep', { name: 'eps' }, { run: true, label: 'Area-ratio sweep', stage: 'nozzle' });
-      this.swc('#ch-alt', ta, 'alt_km', ['alt', 'alt_km'], 'isp_amb_eff', 'altitude, km');
-      this.swc('#ch-eps', te, 'eps', ['eps'], 'isp_amb_eff', 'area ratio ε');
+      this.swc('#ch-alt', ta, 1e-3, ['alt'], 'isp_amb_eff', 'altitude, km');
+      this.swc('#ch-eps', te, 1, ['eps'], 'isp_amb_eff', 'area ratio ε');
     },
-    swc(sel, t, _x, xkeys, yk, xl) {
+    swc(sel, t, xs, xkeys, yk, xl) { // xs: chart unit over the unit of the sweep, 1e-3 for m to km
       const host = q(sel); if (!host) return; if (!t || !t.d) { host.innerHTML = emptyMsg(t && t.err ? H(t.err) : 'Calculating') + busyNote(t); return; }
       const d = t.d, xk = xkeys.find(k => d.rows[0] && k in d.rows[0]) || (d.axes[0] || {}).key, g = (d.axes.find(a => a.key !== xk && a.key !== 'frozen') || {}).key || 'pc_bar';
-      const gk = g === 'pc' ? 'pc_bar' : g, ser = sweepSeries(d, xk, yk, SCOL, gk in d.rows[0] ? gk : 'pc_bar').map(s => ({ n: gk === 'pc_bar' ? kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)' : fmt(s.k, 0), c: s.c, x: s.x, y: s.y }));
-      const cur = d.current || {}; const marks = isNum(cur[xk]) ? [{ x: cur[xk], y: cur[yk], label: engine.cfg.name || 'design' }] : [];
+      const gk = g === 'pc' ? 'pc_bar' : g, ser = sweepSeries(d, xk, yk, SCOL, gk in d.rows[0] ? gk : 'pc_bar').map(s => ({ n: gk === 'pc_bar' ? kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)' : fmt(s.k, 0), c: s.c, x: s.x.map(v => v * xs), y: s.y }));
+      const cur = d.current || {}; const marks = isNum(cur[xk]) ? [{ x: cur[xk] * xs, y: cur[yk], label: engine.cfg.name || 'design' }] : [];
       C.chart(host, { h: 150, series: ser, unit: 's', xlab: xl, dec: 0, marks, tipTitle: x => fmt(x, 2) });
     }
   };
