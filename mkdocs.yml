@@ -91,6 +91,7 @@ nav:
       - Injection velocity, momentum ratio and spray angle: models/injector-spray.md
       - Coaxial swirl sheets, recess, tolerance and chugging: models/injector-coax-swirl.md
       - Injector face layout and buildability: models/injector-layout.md
+      - Near-wall mixture ratio from the element layout: models/injector-wall-mixture.md
       - Structured injector output and external injectors: models/injector-geometry.md
       - Propellants (N2O, ethanol, blends, methane, RP-1): models/propellants.md
       - Combustion stability screening: models/stability.md

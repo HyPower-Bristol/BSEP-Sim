@@ -26,7 +26,7 @@
   const kid = (stage, id, patch) => { const g = SS.TREE.find(x => x.stage === stage), k = g && g.kids.find(x => x.id === id); if (k) { delete k.emb; Object.assign(k, patch); } };
   kid('injector', '6.1', { sec: 'sec-els' });
   { const g = SS.TREE.find(x => x.stage === 'injector'), k = g && g.kids.find(x => x.id === '6.1'); if (k) Object.defineProperty(k, 'input', { enumerable: true, configurable: true, get: () => (engine.cfg && engine.cfg.orifice_injector && !engine.cfg.injector ? ['orifice_injector.n_holes_ox'] : ['injector.n_elements']) }); } kid('injector', '6.2', { sec: 'sec-spray' }); kid('injector', '6.3', { sec: 'sec-stab' }); kid('injector', '6.4', { sec: 'sec-sweeps' });
-  { const g = SS.TREE.find(x => x.stage === 'injector'); if (g && !g.kids.some(k => k.id === '6.5')) g.kids.push({ id: '6.5', label: 'Orifice calculator', sec: 'sec-orifice' }, { id: '6.6', label: 'Sheets and recess', sec: 'sec-sheets' }, { id: '6.7', label: 'Face layout', sec: 'sec-face' }, { id: '6.8', label: 'c* efficiency', sec: 'sec-cstar' }); }
+  { const g = SS.TREE.find(x => x.stage === 'injector'); if (g && !g.kids.some(k => k.id === '6.5')) g.kids.push({ id: '6.5', label: 'Orifice calculator', sec: 'sec-orifice' }, { id: '6.6', label: 'Sheets and recess', sec: 'sec-sheets' }, { id: '6.7', label: 'Face layout', sec: 'sec-face' }, { id: '6.8', label: 'c* efficiency', sec: 'sec-cstar' }, { id: '6.9', label: 'Gas at the wall', sec: 'sec-wallgas' }); }
   kid('feed', '7.1', { sec: 'sec-budget' }); kid('feed', '7.2', { sec: 'sec-tanks' });
   kid('vehicle', '10.1', { sec: 'sec-veh' }); kid('vehicle', '10.2', { sec: 'sec-flight' });
   { const g = SS.TREE.find(x => x.stage === 'nozzle'); if (g && !g.kids.some(k => k.id === '2.7')) g.kids.push({ id: '2.7', label: 'Extension and swap', sec: 'sec-ext' }); }
@@ -55,7 +55,7 @@
     else if (kd_ === 'swirl') want = [R('n', 'Elements', 'injector.n_elements', { int: 1, req: 1 })].concat(dp, [R('tp', p.oxName + ' post wall', 'injector.t_post', { kind: 'Lmm', dp: 3 }), R('cone', p.oxName + ' cone angle', 'injector.cone_ox_deg', { unit: '°', dp: 4, wk: 'injector-friction' }),
       R('nio', p.oxName + ' inlets', 'injector.n_inlets_ox', { int: 1 }), R('nif', 'Fuel inlets', 'injector.n_inlets_fuel', { int: 1 }), R('rbo', p.oxName + ' inlet radius ratio', 'injector.rbar_in_ox', { dp: 3 }), R('rbf', 'Fuel inlet radius ratio', 'injector.rbar_in_fuel', { dp: 3 }),
       R('rec', 'Post recess', 'injector.layout.recess', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-coax' }), R('pw', p.oxName + ' post tip wall', 'injector.layout.post_wall', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-layout' }), R('tol', 'Machining tolerance ±', 'injector.layout.tolerance', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-coax' }),
-      R('plt', 'Plate thickness', 'injector.layout.plate_thickness', { kind: 'Lmm', dp: 2, opt: 1, wk: 'injector-layout' }), R('pld', 'Plate outer diameter', 'injector.layout.plate_outer_diameter', { kind: 'Lmm', dp: 2, opt: 1, wk: 'injector-layout' })]);
+      R('emx', 'Element mixing efficiency', 'injector.layout.mixing_efficiency', { dp: 3, opt: 1, wk: 'injector-wall' }), R('plt', 'Plate thickness', 'injector.layout.plate_thickness', { kind: 'Lmm', dp: 2, opt: 1, wk: 'injector-layout' }), R('pld', 'Plate outer diameter', 'injector.layout.plate_outer_diameter', { kind: 'Lmm', dp: 2, opt: 1, wk: 'injector-layout' })]);
     else want = dp;
     const sig_ = a => a.map(r => r.k + r.path + r.lab).join('|');
     if (sig_(want) !== sig_(rows)) { rows.length = 0; want.forEach(r => rows.push(r)); }
@@ -155,6 +155,14 @@
   const mixTables = m => Object.keys(m || {}).filter(k => m[k] && MIX[k]).map(k => rTable(MIX[k][0], Object.keys(MIX[k][1]).filter(f => isNum(m[k][f])).map(f => [MIX[k][1][f][0], fmt(m[k][f], MIX[k][1][f][1]), '', 'injector-types']))).join('');
 
   /* ---------- jet table: velocity, momentum ratio and cone angle of each circuit ---------- */
+  /* stream-tube gas at the chamber wall (injector/wall_mixture.py) */
+  const wallGas = g => {
+    if (!g) return ''; if (!g.wall) return mx.flags(g.flags);
+    const T = v => kd('T', v, 0), walls = [].concat(...g.wall.map(w => (w.walls || []).map(s => [H(w.name), H(s.place), fmt(s.q_over_mixed, 2), T(s.T_wall_mixed_K), T(s.T_wall_K)])));
+    return mx.table(['Ring', 'Radius ' + mx.umm(), 'Oxidiser share %', 'Fuel share %', 'O/F'], g.rings.map(r => [r.n + (r.n === 1 ? ' element' : ' elements'), mx.mm(r.radius_mm, 2), fmt(r.ox_share * 100, 1), fmt(r.fuel_share * 100, 1), fmt(r.of, 3)]))
+      + mx.table(['Gas', 'O/F', 'Temperature ' + ku('T')], [['Fully mixed', fmt(g.of, 3), T(g.T_gas_mixed_K)]].concat(g.wall.map(w => ({ cls: w.at_wall ? 'sel' : '', cells: [H(w.name) + (w.at_wall ? ', at the wall' : ''), fmt(w.of, 3), w.error ? 'not computed' : T(w.T_gas_K)] }))))
+      + (walls.length ? mx.table(['Wall beside', 'Place', 'Heat flux over mixed gas', 'Wall now ' + ku('T'), 'Wall with this gas ' + ku('T')], walls) : '') + mx.flags(g.flags);
+  };
   /* every pressure drop of the element, each with the discharge coefficient behind it (injector/drops.py) */
   const dropTable = d => { const r = d.pressure_drops || [], c = v => (isNum(v) ? fmt(v, 3) : '-'); return r.length ? mx.table(['Pressure drop at the design flow', oxN() + ' C<sub>d</sub>', oxN() + ' ' + ku('P'), 'Fuel C<sub>d</sub>', 'Fuel ' + ku('P')], r.map(x => ({ cls: x.key === 'friction' ? 'sel' : '', cells: [H(x.name), c(x.cd_ox), kd('P', x.dp_ox_bar * 1e5, 2), c(x.cd_fuel), kd('P', x.dp_fuel_bar * 1e5, 2)] }))) + '<ul class="flagl">' + r.map(x => '<li>' + H(x.name + ': ' + x.note) + '</li>').join('') + '</ul>' : ''; };
   function jetTables(j) {
@@ -175,7 +183,8 @@
         : typed() ? card('sec-spray', 'injector-types', 'Element, jets and mixing', 'section, velocity, momentum and mixing at the design point', '<div id="injDraw"></div><div id="injJets"></div>')
         : card('sec-spray', 'injector-friction', 'Spray cone and film', 'inner sheet and outer sheet at the exit plane', '<div id="injDraw"></div><div id="injSpray"></div><div id="injJets"></div>');
       const coax = k === 'orifice' ? '' : (typed() ? '' : card('sec-sheets', 'injector-coax', 'Sheets and recess', 'where the two sheets meet, cone angles, tolerance and pressure drop', '<div id="injSheets"></div>'))
-        + card('sec-face', 'injector-layout', 'Face layout', 'element positions, clearances and what cannot be built', '<div id="injFaceDraw"></div><div id="injFace"></div>');
+        + card('sec-face', 'injector-layout', 'Face layout', 'element positions, clearances and what cannot be built', '<div id="injFaceDraw"></div><div id="injFace"></div>')
+        + card('sec-wallgas', 'injector-wall', 'Gas at the wall', 'mixture ratio of the outer ring and what it does to the wall', '<div id="injWallGas"></div>');
       return skeleton(els + spray + coax
         + (k === 'swirl' || k === 'orifice' ? card('sec-cstar', 'injector-cstar', '<span class="i">c</span>* efficiency', 'the input against reported values and the prediction', '<div id="injCstar"></div>') : '')
         + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>; below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
@@ -222,6 +231,7 @@
       }
       q('#results').innerHTML = rTable('Fluids at the injector', [[SY.pc, kd('P', fl.pc, 1), ku('P') + '(abs)', 'perf'], [SY.dp + ' ' + p.oxName, kd('P', fl.dp_ox, 2), ku('P'), 'injector'], [SY.dp + ' fuel', kd('P', fl.dp_fuel, 2), ku('P'), 'injector'], [p.oxName + ' T', kd('T', fl.T_ox, 0), ku('T'), 'injector'], ['Fuel T', kd('T', fl.T_fuel, 0), ku('T'), 'injector'], [p.oxName + ' density', fmt(fl.rho_ox, 0), 'kg/m³', 'injector'], ['Fuel density', fmt(fl.rho_fuel, 0), 'kg/m³', 'injector']])
         + rTable('Feed the injector needs', [['Fuel pressure', kd('P', f1.fuel.injector_requirement, 1), ku('P') + '(abs)', 'feed'], [p.oxName + ' pressure', kd('P', f1.ox.injector_requirement, 1), ku('P') + '(abs)', 'feed']]);
+      if (q('#injWallGas')) q('#injWallGas').innerHTML = wallGas(d.wall_gas);
       q('#flags').innerHTML = mx.flags(d.flags);
       q('#injBanner').innerHTML = busy ? '<div class="hint">Sizing again</div>' : '';
     },

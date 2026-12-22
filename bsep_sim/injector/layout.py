@@ -20,6 +20,8 @@ class Ring(_M):
     n: int = Field(ge=1, description="elements on this ring")
     radius: float = Field(ge=0, description="ring radius, m (0 = centre)")
     angle_deg: float = Field(0.0, description="angle of the first element, deg")
+    ox_scale: float = Field(1.0, gt=0, description="oxidiser flow of an element on this ring, relative to the other rings")
+    fuel_scale: float = Field(1.0, gt=0, description="fuel flow of an element on this ring, relative to the other rings")
 
 
 class Port(_M):
@@ -46,6 +48,8 @@ class Layout(_M):
                                                      "design choice, check it against the process)")
     min_hole: float | None = Field(None, gt=0, description="smallest hole the process can make, m")
     min_post_wall: float | None = Field(None, gt=0, description="thinnest LOx post wall the process can make, m")
+    mixing_efficiency: float | None = Field(None, gt=0, le=1, description="mixing efficiency E_m of one element, from a "
+                                                                         "cold-flow mixing test")
     rings: list[Ring] | None = Field(None, min_length=1, description="element positions; chosen automatically if absent")
     plate_outer_diameter: float | None = Field(None, gt=0, description="injector plate outer diameter, m")
     plate_thickness: float | None = Field(None, gt=0, description="injector plate thickness, m")

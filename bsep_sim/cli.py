@@ -787,6 +787,13 @@ def _dispatch(a, cfg):
             from bsep_sim.injector import geometry, spray
             spray.print_cli(d)
             geometry.print_cli(d)
+        from bsep_sim.injector import wall_mixture
+        for n, d in out_all.items():
+            if len(out_all) == 1 or cfg.injector.layout is None or not cfg.injector.layout.rings:
+                d["wall_gas"] = wall_mixture.analyse(res, d, cfg.injector.model_copy(update=dict(n_elements=n)))
+        if len(out_all) == 1:
+            wall_mixture.print_cli(next(iter(out_all.values()))["wall_gas"])
+            _flags(next(iter(out_all.values()))["wall_gas"]["flags"])
         _flags(next(iter(out_all.values()))["flags"])
         if cstar:
             cstar_link.print_cli(cstar)
