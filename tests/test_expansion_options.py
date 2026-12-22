@@ -70,3 +70,42 @@ def test_the_extension_study_starts_from_the_engine(name):
     assert gas.cstar == pytest.approx(pred.result.cstar, rel=1e-6)
     m = ex.NozzleModel(pred.result.contour, op, pred.result.summary["lambda_div"], losses=False, tw_over_t0=None, gas=gas, label="existing")
     assert m.at(101325.0)["thrust"] == pytest.approx(P["thrust"], rel=1e-4)
+
+
+# --- the app: quick result, the exit pressure and its solve for the area ratio, sweeps ------------------------------------------------------------
+
+def test_quick_result_of_the_app(case):
+    from bsep_sim.server import compute
+    _, cfg, res = case
+    p = compute.tier1(cfg)["perf"]
+    assert p["pe"] == pytest.approx(exit_pressure(res), rel=1e-9) and p["pe_over_pamb"] == pytest.approx(p["pe"] / cfg.operating.p_amb)
+
+
+@pytest.mark.parametrize("target", [7e4, 1.2e5])
+def test_exit_pressure_solves_for_the_area_ratio(case, target):
+    """Both solvers of the app (the quick one and the design problem behind Target and Range) end at the area ratio where the engine has that exit pressure."""
+    from bsep_sim.optimise.problem import Problem
+    from bsep_sim.server import quantities
+    _, cfg, _ = case
+    q = dict(pe=dict(state="target", value=target), eps=dict(state="solve"))
+    a, b = quantities.solve(cfg, q)["values"], Problem(cfg, q).solve()["values"]
+    assert a["eps"] == pytest.approx(b["eps"], rel=1e-4)
+    r = analyze(cfg.model_copy(update=dict(chamber=cfg.chamber.model_copy(update=dict(eps=a["eps"], lambda_div=None)))), run_regen=False)
+    assert exit_pressure(r) == pytest.approx(target, rel=1e-4)
+
+
+def test_size_and_sweep_follow_the_engine(case):
+    from bsep_sim.optimise import sweeps
+    from bsep_sim.server import quantities
+    _, cfg, res = case
+    v, row = quantities.solve(cfg)["values"], sweeps.point(cfg, alt=0.0)
+    assert v["mdot"] == pytest.approx(res.mdot, rel=1e-6) and v["pe"] == pytest.approx(exit_pressure(res), rel=1e-6)
+    assert row["mdot"] == pytest.approx(res.mdot, rel=1e-4) and row["pe_bar"] * 1e5 == pytest.approx(exit_pressure(res), rel=1e-4)
+    assert row["cstar_ideal"] == pytest.approx(res.perf.cstar, rel=1e-4) and row["pe_over_psep"] == pytest.approx(res.summary["pe_over_psep"], rel=1e-3)
+
+
+def test_a_frozen_sweep_leaves_the_freeze_point_out():
+    from bsep_sim.optimise import sweeps
+    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    held = cfg.model_copy(update=dict(operating=cfg.operating.model_copy(update=dict(freeze_eps=1.5))))
+    assert sweeps.point(held, frozen=True)["pe_bar"] == pytest.approx(sweeps.point(cfg, frozen=True)["pe_bar"], rel=1e-6)

@@ -387,7 +387,7 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     res = an.analyze(c1)
     o, ch, s, con = cfg.operating, cfg.chamber, res.summary, res.contour
     p = res.perf
-    pe = o.pc / _pc_over_pe(res)
+    pe = an.exit_pressure(res)
     perf = dict(
         pc=o.pc, of=o.of, eps=ch.eps, tc=p.tc, mw=p.mw_chamber, gamma=p.gamma_chamber, cstar_ideal=p.cstar, cstar=res.cstar,
         eta_cstar=o.eta_cstar, isp_vac_ideal=p.isp_vac, cf_vac=p.cf_vac, cf_amb=res.cf_amb, isp_sl=res.isp_sl,
@@ -496,12 +496,6 @@ def _moc_net(cfg, M_D, con):
                 kind=c.divergent, mach_design=None if M_D is None else float(M_D), mu_deg=math.degrees(mk["mu"]),
                 basis="axisymmetric method of characteristics, one gamma, " + ("uniform start at Mach 1.01" if c.divergent == "tic" and c.moc_start == "uniform" else
                                                                                  "started on the transonic flow of the throat arc"))
-
-
-def _pc_over_pe(res):
-    from bsep_sim.nozzle import performance
-    o = res.config.operating
-    return performance.cea_pc_over_pe(o.pc, o.of, res.config.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
 
 
 def _feed_no_jacket(cfg, res):

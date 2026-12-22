@@ -250,7 +250,7 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
         res.flags.append(f"FINITE-AREA COMBUSTOR: gas leaves the cylinder at Mach {perf.chamber_mach:.3f}, the nozzle runs from {o.pc / perf.pinj_over_pinf / 1e5:.2f} bar for "
                          f"{o.pc / 1e5:.2f} bar at the injector; c* and Cf are referred to the injector-end pressure (docs/models/thermochem-expansion.md)")
     if o.freeze_eps is not None:
-        res.flags.append(f"FREEZE POINT: equilibrium to area ratio {o.freeze_eps:g}, composition held from there; the flow-field, kinetics and sweep tools keep their own expansion")
+        res.flags.append(f"FREEZE POINT: equilibrium to area ratio {o.freeze_eps:g}, composition held from there; the flow-field and kinetics tools keep their own expansion")
     from bsep_sim.engine import propellants, size_limits
     propellants.assess(res)
     res.flags += ["SIZE: " + size_limits.text(r) for r in size_limits.check(con, cfg.limits) if not r["ok"]]

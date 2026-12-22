@@ -70,7 +70,7 @@ The freeze area ratio is an input. This model does not predict it. The [kinetic 
 ## Limits
 
 - Neither option works with a film block.
-- The O/F and Pc sweeps, the transient, the kinetic loss and the flow-field solver keep their own infinite-area expansion. The gas-side heat transfer uses the mass flow of the engine, which includes the finite-area effect.
+- The transient, the kinetic loss and the flow-field solver keep their own infinite-area expansion. The gas-side heat transfer uses the mass flow of the engine, which includes the finite-area effect.
 - A freeze point with a condensed product (graphite in very rich mixtures) stops with a message.
 - Heat loss and friction in the chamber are not in the finite-area model.
 
