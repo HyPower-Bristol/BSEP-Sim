@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_eq19_matches_extracted_table_and_worked_example():
     p = ROOT / "data/extracted/flight/Martin1958_TN4197_eq19_X_computed.csv"
-    rows = list(csv.DictReader(l for l in open(p) if not l.startswith("#")))
+    rows = list(csv.DictReader(l for l in open(p, encoding="utf-8") if not l.startswith("#")))
     assert len(rows) >= 18
     for r in rows:
         assert flutter.martin_X(float(r["panel_aspect_ratio"]), float(r["thickness_ratio_pct"]) / 100) == \

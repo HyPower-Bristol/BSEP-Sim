@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(write=True):
     src = ROOT / "data/extracted/props/ipa_transport_exp.csv"
-    rows = [r for r in csv.DictReader(l for l in open(src) if not l.startswith("#")) if r["property"] == "conductivity"]
+    rows = [r for r in csv.DictReader(l for l in open(src, encoding="utf-8") if not l.startswith("#")) if r["property"] == "conductivity"]
     out = []
     for r in rows:
         T, p, k = float(r["T_K"]), float(r["p_MPa"]) * 1e6, float(r["value_SI"])
@@ -30,7 +30,7 @@ def run(write=True):
                         dev_eth_cs_pct=100 * (t.conductivity_ethanol_cs(T, p) / k - 1),
                         anchor=(T, p) == t.CS_ANCHOR[:2]))
     if write:
-        with open(ROOT / "data/validation/ipa_conductivity_gc_residuals.csv", "w", newline="") as f:
+        with open(ROOT / "data/validation/ipa_conductivity_gc_residuals.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)

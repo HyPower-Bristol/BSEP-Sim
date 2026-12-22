@@ -996,7 +996,7 @@ def cell_hand_calc(s: Slice, T_hot_state, T_cold=T0_STRESS_FREE, biaxial=True):
 def parse_abaqus_k(inp_path):
     """(T, k) table of the *Conductivity block of an Abaqus heat deck (the conductivity the Abaqus runs used)."""
     T, k, on = [], [], False
-    for ln in open(inp_path):
+    for ln in open(inp_path, encoding="utf-8"):
         if ln.startswith("*Conductivity"):
             on = True
             continue
