@@ -116,6 +116,7 @@ nav:
       - Optimiser, trade studies, sweeps: models/optimise.md
       - Sensitivity, presets, datasheet: models/sensitivity-presets.md
       - Contour and channel export: models/geometry-export.md
+      - Printable CAD parts: models/cad-parts.md
       - Design report (bsep report): models/design-report.md
       - Flight and vehicle: models/flight.md
   - Source notes:
