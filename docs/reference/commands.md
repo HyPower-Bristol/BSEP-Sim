@@ -326,6 +326,11 @@ bsep transient CONFIG [options]
 | `--stress` | Also the structures screen at each start-up snapshot |  |
 | `--soak S` | Also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops |  |
 | `--profile FILE.csv` | User-drawn profile: CSV with a header of t and any of pc, fuel, ox (fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept) |  |
+| `--recorded FILE` | Profile of a recorded fire: a stand file (.h5) with --channels, or any logger's file with --map |  |
+| `--channels pc=ID,fuel=ID,ox=ID` | With a stand file: the channel of each quantity |  |
+| `--map MAP.yaml` | With a logger's file: its channel map (bsep testdata --propose) |  |
+| `--p-amb P_AMB` | Ambient pressure on the day of the record, bar abs |  |
+| `--window START END` | Steady window of the record, s (default: found) |  |
 
 ### bsep shutdown
 

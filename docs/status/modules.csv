@@ -28,6 +28,7 @@ data/asbuilt.py,test_data_asbuilt.py,as-built.md,test:tests/test_data_asbuilt.py
 data/daq.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_the_known_values_come_back,
 data/example_log.py,test_data_daq.py,test-data.md,no-numbers,
 data/export.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_export_names_its_source,
+data/recorded.py,test_data_recorded.py,engine-sequence-api.md,test:tests/test_data_recorded.py::test_the_shape_is_the_one_put_in,
 data/reduce.py,test_reduce.py,test-day.md,,alpha
 data/sheet.py,test_data_sheet.py,test-data.md,test:tests/test_data_sheet.py::test_the_sheets_and_cells_of_another_program,
 data/stand_maps.py,test_ael.py,,,alpha

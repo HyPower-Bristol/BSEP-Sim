@@ -23,10 +23,10 @@ _CACHE = {}                          # the last file read
 SUFFIX = (".csv", ".txt", ".tsv", ".dat", ".xlsx", ".xlsm")
 
 
-def file_in_data(p):
+def file_in_data(p, kinds=SUFFIX):
     f = input_file(str(p.get("path") or ""), working_dir=False)
-    if not in_data(f) or not f.is_file() or f.suffix.lower() not in SUFFIX:
-        raise inputs.InputError([dict(path="path", message=f"choose a text file or a workbook ({', '.join(SUFFIX)}) inside the data folder")])
+    if not in_data(f) or not f.is_file() or f.suffix.lower() not in kinds:
+        raise inputs.InputError([dict(path="path", message=f"choose a file ({', '.join(kinds)}) inside the data folder")])
     return f
 
 

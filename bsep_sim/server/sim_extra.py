@@ -211,13 +211,40 @@ def _profile_transient(cfg, p, columns=None):
     return Transient(**{**base, **upd})
 
 
+def _recorded(cfg, p):
+    """(columns, what to tell) of a recorded fire: {path, channels: {pc, fuel, ox}} for a stand file, {path, map} for any logger's file, p_amb?, window?."""
+    from bsep_sim.data import daq, recorded
+    from bsep_sim.server import testdata_tasks as td
+    r = p["recorded"]
+    if not isinstance(r, dict):
+        raise inputs.InputError([dict(path="recorded", message="an object with the path of the file")])
+    amb = None if r.get("p_amb") is None else _num(r, "p_amb", 0)
+    try:
+        if str(r.get("path") or "").lower().endswith((".h5", ".hdf5")):
+            f = td.file_in_data(r, (".h5", ".hdf5"))
+            ch = r.get("channels") or {}
+            if not isinstance(ch, dict) or not all(isinstance(v, str) for v in ch.values()):
+                raise ValueError("channels: name the channel of pc, fuel and ox")
+            rec = recorded.stand_file(f, ch, amb)
+        else:
+            rec = daq.load(td.file_in_data(r), td.channel_map(r), amb)
+        d = recorded.profile(rec, r.get("window"))
+    except ValueError as e:
+        raise td._bad("recorded", e) from e
+    return d["columns"], dict(file=rec.file, sha256=rec.sha256, ignition=d["ignition"], shutdown=d["shutdown"], window=d["window"], how=d["how"], means=d["means"], flags=[recorded.note(rec, d, cfg)] + d["flags"])
+
+
 def transient_profile(cfg, p, ctx):
     """Parse a user-drawn profile table and (with run: true) run the transient on it.
     params: csv (text with a header row) or columns {t: [...], pc: [...], fuel?: [...], ox?: [...]}; run?: bool, n_stations?,
     t_after?, p_hold_bar?, stress?: bool (also the start-up stress screen). Always returns the parsed columns and the grid the
     transient will use. With run: true and no table, profile: "ramp" or "ael" runs that profile on the config's other transient
-    settings (ael needs the config's ael_file)."""
+    settings (ael needs the config's ael_file). recorded: {path, channels | map, p_amb?, window?} takes the profile from a recorded fire (data/recorded.py)."""
     from bsep_sim.engine import profile as pf
+    said = None
+    if p.get("recorded") is not None:
+        cols, said = _recorded(cfg, p)
+        p = dict({k: v for k, v in p.items() if k not in ("csv", "profile")}, columns=cols)
     prof = p.get("profile")
     if prof not in (None, "ramp", "ael", "table"):
         raise inputs.InputError([dict(path="profile", message="ramp, ael or table")])
@@ -235,12 +262,17 @@ def transient_profile(cfg, p, ctx):
         else:
             raise inputs.InputError([dict(path="csv", message="give csv text or columns")])
         out.update(columns=cols, rows=len(cols["t"]), t_start=cols["t"][0], t_end=cols["t"][-1])
+        if said:
+            step = max(1, len(cols["t"]) // 600)
+            out.update(profile="recorded", recorded=said, columns={k: v[::step] for k, v in cols.items()})              # to draw. The run takes every row
     if p.get("run"):
         if cfg.cooling is None:
             raise ValueError("this task needs a cooling circuit in the config")
-        cfg2 = cfg.model_copy(update=dict(transient=_profile_transient(cfg, p, out.get("columns"))))
+        cfg2 = cfg.model_copy(update=dict(transient=_profile_transient(cfg, p, cols if has_table or prof == "table" else None)))
         from bsep_sim.server import tier3
         out["run"] = tier3.transient(cfg2, {"stress": bool(p.get("stress"))}, ctx)
+        if said:
+            out["run"]["flags"] = said["flags"] + out["run"]["flags"]
     return out
 
 

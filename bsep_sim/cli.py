@@ -302,6 +302,11 @@ def parser():
     t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
                    "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
+    t.add_argument("--recorded", default=None, metavar="FILE", help="profile of a recorded fire: a stand file (.h5) with --channels, or any logger's file with --map")
+    t.add_argument("--channels", default=None, metavar="pc=ID,fuel=ID,ox=ID", help="with a stand file: the channel of each quantity")
+    t.add_argument("--map", default=None, metavar="MAP.yaml", help="with a logger's file: its channel map (bsep testdata --propose)")
+    t.add_argument("--p-amb", type=float, default=None, help="ambient pressure on the day of the record, bar abs")
+    t.add_argument("--window", type=float, nargs=2, default=None, metavar=("START", "END"), help="steady window of the record, s (default: found)")
     gs = sub.add_parser("gas", help="combustion products (mole fractions) at chamber, throat and exit, chamber Mach number, freeze point against frozen and equilibrium flow")
     gs.add_argument("config")
     gs.add_argument("--freeze", type=float, nargs="*", default=None, metavar="EPS", help="also the performance for these freeze area ratios (1 = throat)")
@@ -858,12 +863,29 @@ def _dispatch(a, cfg):
             _pf.read_csv(a.profile)                                    # fail early with the reason
             keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
             tcfg = Transient(**keep, profile="table", table_file=str(Path(a.profile).resolve()))
+        rec_note = []
+        if a.recorded:
+            from bsep_sim.data import daq, recorded
+            if a.profile:
+                raise ValueError("give --profile or --recorded")
+            amb = None if a.p_amb is None else a.p_amb * 1e5
+            if Path(a.recorded).suffix.lower() in (".h5", ".hdf5"):
+                rec = recorded.stand_file(a.recorded, dict(kv.split("=", 1) for kv in (a.channels or "").split(",") if "=" in kv), amb)
+            elif a.map:
+                from bsep_sim.data.daq_cli import read_map
+                rec = daq.load(a.recorded, read_map(a.map), amb)
+            else:
+                raise ValueError("a logger's file needs its channel map: --map MAP.yaml (bsep testdata FILE --propose MAP.yaml writes one)")
+            d = recorded.profile(rec, a.window)
+            keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
+            tcfg = Transient(**keep, profile="table", table=d["columns"])
+            rec_note = [recorded.note(rec, d, cfg)] + d["flags"]
         if a.soak is not None:
             tcfg = Transient(**{**tcfg.model_dump(), "soak_time": a.soak})
         run = transient(res, tcfg)
         out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient")
         _print_kv(run.summary)
-        _flags(run.flags)
+        _flags(rec_note + run.flags)
         if a.stress:
             rows = startup_stress(res, run)
             _write_csv(Path(out) / "startup_stress.csv", rows)
