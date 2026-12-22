@@ -27,14 +27,23 @@
     qa('.rsec', page).forEach(x => { if (!at.has(x.nextElementSibling)) x.remove(); });
     at.forEach((ks, el) => { const t = ks.map(k => k.id + '  ' + k.label).join(', '), p = el.previousElementSibling; if (p && p.classList.contains('rsec')) { if (p.textContent !== t) p.textContent = t; return; } const h = document.createElement('h3'); h.className = 'rsec'; h.dataset.kids = ks.map(k => k.id).join(' '); h.textContent = t; el.before(h); });
   };
-  const scroll = id => { const h = qa('.rsec').find(x => x.dataset.kids.split(' ').includes(id)); if (h) C.scrollToEl(h); return !!h; };
+  const head = id => qa('.rsec').find(x => x.dataset.kids.split(' ').includes(id));
+  /* the cards above a section grow while they fill: the page stays with the section until the reader scrolls, types or clicks, at most 30 s */
+  let stop = () => { };
+  const follow = id => {
+    stop(); const body = q('#body'), acts = ['wheel', 'touchstart', 'keydown', 'mousedown']; if (!body) return; let last = 0;
+    const ro = new ResizeObserver(() => { if (A.node !== 'r:' + id) return stop(); clearTimeout(last); last = setTimeout(() => { const h = head(id); if (A.node === 'r:' + id && h) window.scrollTo(0, Math.max(0, h.getBoundingClientRect().top + window.scrollY - 44)); }, 80); }), end = setTimeout(() => stop(), 30000);
+    stop = () => { ro.disconnect(); clearTimeout(end); clearTimeout(last); acts.forEach(a => window.removeEventListener(a, stop, true)); stop = () => { }; };
+    ro.observe(body); acts.forEach(a => window.addEventListener(a, stop, true));
+  };
+  const scroll = id => { const h = head(id); if (h) C.scrollToEl(h); return !!h; };
   C.openResult = id => {
     const st = ST.SID[id] ? id : (ST.TREE.find(g => g.kids.some(k => k.id === id)) || {}).stage; if (!st) return false;
     const k = kidsOf(st).find(x => x.id === id), here = on() && A.stage === st;
     if (k && k.emb && C.natPages && C.natPages[k.emb]) { C.gotoStage(st, null, k.emb, 'r:' + id, 'results'); return true; }
     C.gotoStage(st, null, null, 'r:' + id, 'results'); mark();
     if (k && k.coming) { C.log(k.label + ': model not built (Coming).', 'w'); return true; }
-    if (k) { setTimeout(() => scroll(id), 60); if (!here) { const y = () => window.scrollY; let y0; setTimeout(() => { y0 = y(); }, 200); setTimeout(() => { if (A.node === 'r:' + id && y() === y0) scroll(id); }, 1500); } }      // the cards above grow while they fill
+    if (k) { setTimeout(() => scroll(id), 60); if (!here) follow(id); }
     return true;
   };
   let due = 0; const later = () => { if (due) return; due = requestAnimationFrame(() => { due = 0; mark(); }); };
