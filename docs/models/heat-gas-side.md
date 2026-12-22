@@ -156,14 +156,15 @@ Not covered:
 
 ## Soot layer on LOX/RP-1
 
-A `deposit` layer adds a series resistance under the Bartz coefficient, so the wall reads cooler. On a LOX/RP-1 chamber that can be the unsafe side. Six runs of a water-cooled copper calorimeter at 4.3 MPa, with a uniform injector ([@masters1988high], NASA TP-2862), against the gas side of the suite, throat heat flux:
+A `deposit` layer adds a series resistance under the Bartz coefficient, so the wall reads cooler. On a LOX/RP-1 chamber that can be the unsafe side. Seven runs of a water-cooled copper calorimeter at 4.3 MPa, with a uniform injector ([@masters1988high], NASA TP-2862), against the gas side of the suite, throat heat flux:
 
 | Wall | Predicted against measured |
 |---|---|
 | Clean, the default | +19 % in the mean, from -3 to +43 % |
-| Soot of 53 µm at 0.523 W/(m K), published for a chamber of the same size (NASA TM-88805) | -57 % in the mean, outside the limit of -13 to +35 % set before the comparison |
+| Soot of 53 µm at 0.523 W/(m K), inferred on another chamber, cooled with LOX (NASA TM-88805) | -57 % in the mean, outside the limit of -13 to +35 % set before the comparison |
 
 - **By hand.** 53 µm / 0.523 W/(m K) = 1.01 × 10⁻⁴ m² K/W. With 3590 K on one side and 555 K on the other it lets 30 MW/m² through at most. The runs measured 32 to 46 MW/m².
+- **The layer does not belong to this hardware.** Its thickness was found on the LOX-cooled chamber by matching a rib temperature with a heat transfer calculation. It was not measured, and none is held for the calorimeter.
 - **The clean result is partly luck.** The real wall was sooted, and the prediction misses the rise of the flux with O/F.
 - **The caution.** A design with fuel RP-1, oxidiser LOX and a `deposit` gets the flag "SOOT LAYER" with these numbers. No number changes and the clean wall stays the default.
 

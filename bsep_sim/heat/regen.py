@@ -88,6 +88,7 @@ class Channels:
     fillet: float = 0.0                   # m, radius of the four corners
     ra: float | None = None               # m, measured arithmetic roughness: ks/Dh = 18 Ra/Dh - 0.05 (Stimpson et al.
     #                                       2016 Eq 9, LPBF IN718 and CoCr channels, Ra/Dh 0.009-0.03); replaces roughness
+    ra_kind: str | None = None            # 'line', 'areal_filtered' or 'areal' roughness, None = not known: for the flag of a smooth channel only
     branch: Callable[[float], int] | None = None   # x -> number of equal branches each channel is split into there
     roof: Callable[[float], tuple] | None = None   # x -> (g1, g2) rad, roof facets that follow the wall slope; replaces gable_deg
     ra_faces: Callable[[float], list] | None = None  # x -> [(Ra_i m, perimeter weight_i, ...)]: Ra of each face by print orientation

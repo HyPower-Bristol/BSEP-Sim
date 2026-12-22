@@ -617,7 +617,7 @@ def tier2(cfg: EngineConfig, options=None, quant_info=None):
     pm = next((r for r in limits if r["name"] == "fuel_p_margin"), None)
     low = an.jacket_dp_short(s, "fuel")
     if pm is not None and low:
-        pm.update(note=f"jacket drop reads low, {low}", close=bool(pm["ok"] and pm["value"] - pm["min"] < s["fuel_jacket_dp_add_max"]))          # inside, by less than the worst measured ratio would take
+        pm.update(note=f"jacket drop can read low, {low}", close=bool(pm["ok"] and pm["value"] - pm["min"] < s["fuel_jacket_dp_add_max"]))          # inside, by less than the worst measured ratio would take
     out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
                flags=[f for f in [wall_limit_flag(cfg, lim)] if f] + list(res.flags),
                properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",

@@ -16,7 +16,7 @@ from bsep_sim.engine.config import EngineConfig
 
 ROOT = Path(__file__).resolve().parents[1]
 BAR = 1e5
-FLAG = "JACKET PRESSURE DROP READS LOW"
+FLAG = "JACKET PRESSURE DROP CAN READ LOW"
 
 
 def config(name="demo_3kN_40bar", stations=30, **cooling):
@@ -71,6 +71,25 @@ def test_no_flag_where_the_model_holds_and_no_number_moves(monkeypatch):
     assert was.summary == {k: v for k, v in now.summary.items() if "_jacket_dp_add_" not in k}
 
 
+def test_the_kind_of_roughness_decides_the_side(smooth):
+    """With the line roughness of a profilometer the model read low, with the areal one of the same channels high (docs/models/regen-cooling.md)."""
+    def flag(r):
+        return next((x for x in r.flags if x.startswith(FLAG)), None)
+    assert "does not say which" in flag(smooth) and "cooling.ra_kind" in flag(smooth) and "it read high" in flag(smooth)
+    line, areal, filt = (march(config(ra=2e-6, ra_kind=k)) for k in ("line", "areal", "areal_filtered"))
+    assert "along a line" in flag(line) and "does not say which" not in flag(line) and flag(areal) is None
+    assert "0.70 to 1.47" in flag(filt) and "0.91 in the median" in flag(filt) and "0.8 mm filter" in flag(filt)
+    c = filt.circuits[0]
+    assert filt.summary["fuel_jacket_dp_add_max"] == pytest.approx((c["p_in"] - c["p_out"]) * (1 / 0.70 - 1), rel=1e-6)
+    plain = lambda r: {k: v for k, v in r.summary.items() if "_jacket_dp_add_" not in k}          # noqa: E731
+    assert plain(line) == plain(areal) == plain(filt) == plain(smooth) and areal.summary == plain(areal)          # the march does not depend on it
+
+
+def test_a_measured_roughness_carries_its_own_kind(hw):
+    ab = lambda **kw: hw.model_copy(update=dict(as_built=hw.as_built.model_copy(update=dict(roughness_ra=2e-6, **kw))))          # noqa: E731
+    assert "does not say which" in od.jacket_dp_text(ab()) and od.jacket_dp_text(ab(roughness_kind="areal")) == ""
+
+
 def test_a_circuit_partly_below_the_limit_counts_only_that_part():
     r = march(config(ra=6.0e-6))
     c, a = r.circuits[0], r.circuits[0]["legs"][0].arrays()
@@ -98,16 +117,16 @@ def _sheet(res, c):
 
 def test_report_and_datasheet(smooth, methane):
     r = _report(methane, methane.config)
-    assert r[3] == "REVIEW" and "reads low" in r[2] and "13 bar at the worst" in r[2]
+    assert r[3] == "REVIEW" and "can read low" in r[2] and "13 bar at the worst" in r[2]
     r = _report(smooth, smooth.config)
-    assert r[3] == "PASS" and "reads low" in r[2]
+    assert r[3] == "PASS" and "can read low" in r[2]
     short = copy.copy(methane)
     short.summary = dict(methane.summary, fuel_p_margin=-1e5)
     assert _report(short, methane.config)[3] == "FAIL"
     s = _sheet(methane, methane.config)
-    assert s["Jacket pressure drop"].check.startswith("NOT CHECKED, reads low") and s["Fuel pressure margin at delivery limit"].check.startswith("NOT A CLEAR PASS: inside by 6.2")
+    assert s["Jacket pressure drop"].check.startswith("NOT CHECKED, can read low") and s["Fuel pressure margin at delivery limit"].check.startswith("NOT A CLEAR PASS: inside by 6.2")
     s = _sheet(smooth, smooth.config)
-    assert s["Fuel pressure margin at delivery limit"].check.startswith("inside by") and "reads low" in s["Fuel pressure margin at delivery limit"].check
+    assert s["Fuel pressure margin at delivery limit"].check.startswith("inside by") and "can read low" in s["Fuel pressure margin at delivery limit"].check
 
 
 def test_the_app_payload(methane):
@@ -119,7 +138,7 @@ def test_the_app_payload(methane):
     c = methane.config
     t = compute.tier2(c, dict(hand_checks=False))
     row = next(r for r in t["limits"] if r["name"] == "fuel_p_margin")
-    assert row["ok"] and row["close"] and "reads low" in row["note"] and any(f.startswith(FLAG) for f in t["flags"])
+    assert row["ok"] and row["close"] and "can read low" in row["note"] and any(f.startswith(FLAG) for f in t["flags"])
     assert t["summary"]["fuel_jacket_dp_add_max"] == pytest.approx(13.4e5, rel=0.01)
     d = tier3.TASKS["st_opmap"](c, dict(pc_bar=[30.0], of=[3.0]), Ctx())
     assert d["jacket_dp_note"].startswith(FLAG) and d["points"][0]["margin_close"]
@@ -131,7 +150,7 @@ def test_fire_plan_envelope_and_cold_flow(hw, tmp_path, capsys):
     p = od.predict_fire(hw, S, fast=True)
     assert any(f.startswith(FLAG) for f in p.flags) and p.feed["jacket_dp_note"].startswith(FLAG)
     ck = next(c for c in p.checks if c.name == "fuel delivery pressure needed")
-    assert "reads low" in ck.note and ck.status == "ok"
+    assert "can read low" in ck.note and ck.status == "ok"
     od._print_prediction(p)
     assert FLAG in capsys.readouterr().out
     more = p.quantities["p_fuel_req_worst"] - p.quantities["p_fuel_req"]
@@ -188,3 +207,17 @@ def test_feed_budget_and_throttle(smooth, methane):
     assert any(f.startswith(FLAG) for f in system.size(r, FeedSystem(**EXAMPLE))["flags"])
     t = an.throttle_map(methane.config, [30 * BAR], workers=1)
     assert FLAG in t[0]["flags"]
+
+
+def test_the_app_finds_the_flag_in_the_text_the_server_sends(smooth):
+    """The server puts flags into plain words, which changes their case: every page that looks for the flag has to find it after that."""
+    import re
+
+    from bsep_sim.plain import plain
+    sent = [plain(f) for f in smooth.flags] + [plain(an.SOOT_TEXT)]
+    pages = [f for f in (ROOT / "bsep_sim/web").rglob("*.js") if "jacket pressure drop" in f.read_text(encoding="utf-8").lower()]
+    found = [(f.name, rx, i) for f in pages for rx, i in re.findall(r"/(\^[^/\n]*jacket pressure drop[^/\n]*)/(i?)\.test", f.read_text(encoding="utf-8"), re.I)]
+    assert {n for n, *_ in found} >= {"stages2.js", "studies.js", "results.js", "p_project.js"}
+    for name, rx, i in found:
+        assert any(re.search(rx, t, re.I if i else 0) for t in sent), name
+    assert any(re.search("^(jacket pressure drop|soot layer)", t, re.I) for t in sent[-1:])

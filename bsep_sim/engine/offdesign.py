@@ -422,11 +422,11 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
             out.append(LimitCheck(COOLANT_RE, re, lim, None, "-", "min", "ok" if re >= lim else "n/a", re - lim, lim / re,
                                   "range of the coolant correlation (docs/models/regen-cooling.md)", q.get("coolant_re_note", "")))
     add("chamber pressure", "pc", L.pc_max, "max", "bar", ls.get("pc_max", ""), scale=1e-5)
-    for side, word, top in (("fuel", "fuel", S.p_fuel_max), ("ox", "oxidiser", S.p_ox_max)):          # a jacket drop that reads low: caution when the worst measured ratio passes the limit
+    for side, word, top in (("fuel", "fuel", S.p_fuel_max), ("ox", "oxidiser", S.p_ox_max)):          # a jacket drop that can read low: caution when the worst measured ratio passes the limit
         more = (q.get(f"p_{side}_req_worst") or 0.0) - (q.get(f"p_{side}_req") or 0.0)
         low = more > 0 and top is not None
         add(f"{word} delivery pressure needed", f"p_{side}_req", top, "max", "bar", ss.get(f"p_{side}_max", ""), top - more if low else None, scale=1e-5,
-            note=f"the jacket drop reads low, up to {more / BAR:.2g} bar more is needed" if low else "")
+            note=f"the jacket drop can read low, up to {more / BAR:.2g} bar more is needed" if low else "")
     add("fuel flow", "mdot_fuel", S.mdot_fuel_max, "max", "kg/s", ss.get("mdot_fuel_max", ""))
     add("oxidiser flow", "mdot_ox", S.mdot_ox_max, "max", "kg/s", ss.get("mdot_ox_max", ""))
     add("thrust", "thrust", S.thrust_max, "max", "N", ss.get("thrust_max", ""))
@@ -1321,7 +1321,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
 # --- cold flow, tank blowdown ----------------------------------------------------------------------------------------
 
 def jacket_dp_text(hw: Hardware) -> str:
-    """Why the jacket pressure drop predicted for this hardware reads low (channels too smooth for the roughness model), or an empty text. A measured jacket drop in
+    """Why the jacket pressure drop predicted for this hardware can read low (channels too smooth for the roughness model), or an empty text. A measured jacket drop in
     the hardware file replaces the model's, so nothing is said then."""
     from bsep_sim.engine import analysis as an
     cfg = hw.as_built_config()[0]
@@ -1765,7 +1765,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         better = u0 > worst
         worst = np.where(better, u0, worst)
         worst_name = np.where(better, name, worst_name)
-    for name, side, top in (("fuel delivery pressure", "fuel", hw.stand.p_fuel_max), ("oxidiser delivery pressure", "ox", hw.stand.p_ox_max)):          # a jacket drop that reads low, as in limit_checks
+    for name, side, top in (("fuel delivery pressure", "fuel", hw.stand.p_fuel_max), ("oxidiser delivery pressure", "ox", hw.stand.p_ox_max)):          # a jacket drop that can read low, as in limit_checks
         if top is not None:
             with np.errstate(invalid="ignore"):
                 near = (F[f"p_{side}_req_worst"] > top) & (status == "ok")
@@ -2533,7 +2533,7 @@ def _print_prediction(p: FirePrediction):
             print(f"{'':16s}{ck.note.split('; ')[0]}")
         if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:
             print(f"{'':16s}{ONE_D_NOTE}")
-        if (ck.name in (CHUG, COOLANT_RE) and ck.status != "ok" or "jacket drop reads low" in ck.note) and ck.note:
+        if (ck.name in (CHUG, COOLANT_RE) and ck.status != "ok" or "jacket drop can read low" in ck.note) and ck.note:
             print(f"{'':16s}{ck.note}")
     print("  flags:")
     for fl in p.flags:

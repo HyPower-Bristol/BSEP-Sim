@@ -32,8 +32,9 @@ def soot():
 def test_the_flag_names_the_comparison(soot):
     f = [x for x in soot.flags if x.startswith("SOOT LAYER")]
     assert len(f) == 1
-    for t in ("NASA TP-2862", "57 % low", "-13 to +35 %", "19 % high (-3 to +43 %)", "30 MW/m2", "32 to 46 MW/m2"):
+    for t in ("NASA TP-2862", "57 % low", "-13 to +35 %", "19 % high", "inferred on another chamber", "NASA TM-88805"):
         assert t in f[0], t
+    assert "published" not in f[0]                                                         # the layer was not measured on the calorimeter
     assert (3590 - 555) / (SOOT["thickness"] / SOOT["conductivity"]) / 1e6 == pytest.approx(30, abs=0.5)          # the layer alone, by hand
 
 

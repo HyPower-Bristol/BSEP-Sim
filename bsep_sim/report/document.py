@@ -191,7 +191,7 @@ def checks(d):
             m = sm.get(f"{prop}_p_margin")
             if m is not None:
                 add(f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure", f"margin {num(m / 1e5, 3)} bar",
-                    ">= 0 at the delivery limit (feed block)" + (f". The jacket drop reads low, {low[prop]}" if low[prop] else ""),
+                    ">= 0 at the delivery limit (feed block)" + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
                     "FAIL" if m < 0 else "REVIEW" if low[prop] and m < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):

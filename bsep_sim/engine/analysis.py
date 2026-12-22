@@ -362,7 +362,7 @@ def build_channels(k, con):
     hx = _Helix(k.helix_points, con.r_t) if k.helix_points else _Const(helix) if helix else None
     ch = regen.Channels(n=k.n_channels // nl, width=_Station3(k.width, con),
                         height=_Station3(k.height, con), wall=_Station3(k.wall, con), roughness=k.roughness,
-                        ra=k.ra, gable_deg=k.roof_gable_deg, fillet=k.corner_fillet, roof_shape=k.roof_shape,
+                        ra=k.ra, ra_kind=k.ra_kind, gable_deg=k.roof_gable_deg, fillet=k.corner_fillet, roof_shape=k.roof_shape,
                         roof=_Roof(k, con, hx) if k.roof_overhang_deg and hx else None, helix=hx, n_circ=k.n_channels if nl > 1 else None,
                         branch=_Split(k.split_outside, con.r_t) if k.split_outside else None)
     ro = k.roughness_orientation
@@ -485,12 +485,13 @@ def _cold_ipa(cfg):
     return ipa.COLD_NOTE if any(t < ipa.T_MIN for t in T) else None
 
 
-# Gas side with a soot layer against six runs of the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (branch feat/copper-chamber-tests): docs/models/heat-gas-side.md
+# Gas side with a soot layer against the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (branch feat/copper-chamber-tests). The layer was inferred on another chamber, cooled with LOX
+# (NASA TM-88805). docs/models/heat-gas-side.md
 SOOT = "SOOT LAYER"
-SOOT_TEXT = (f"{SOOT}: a layer on the wall of a LOX/RP-1 chamber can put the wall temperature and the heat flux on the unsafe side. Against six runs of the calorimeter of NASA TP-2862 the throat heat flux "
-             "was 57 % low in the mean with the published soot layer, outside the limit of -13 to +35 % set beforehand. With the clean wall, the default, it was 19 % high (-3 to +43 %). "
-             "The published layer alone would pass at most 30 MW/m2, and 32 to 46 MW/m2 were measured (UNVALIDATED)")
-SOOT_SHORT = "a soot layer on LOX/RP-1 read the throat heat flux 57 % low against NASA TP-2862, so this value can be on the unsafe side"
+SOOT_TEXT = (f"{SOOT}: a layer on the wall of a LOX/RP-1 chamber can put the wall temperature and the heat flux on the unsafe side. Against the water-cooled calorimeter of NASA TP-2862 the throat "
+             "heat flux was 57 % low in the mean with a soot layer that had been inferred on another chamber, cooled with LOX (NASA TM-88805), outside the limit of -13 to +35 % set beforehand. "
+             "With the clean wall, the default, it was 19 % high in the mean. No soot thickness measured on the calorimeter is held (UNVALIDATED)")
+SOOT_SHORT = "a soot layer inferred on another chamber read the throat heat flux 57 % low against NASA TP-2862, so this value can be on the unsafe side"
 
 
 def soot_layer(cfg):
@@ -499,33 +500,44 @@ def soot_layer(cfg):
 
 
 # Pressure drop of the roughness model (ks/Dh = 18 Ra/Dh - 0.05, Stimpson 2016 Eq 9) against water flow in 45 printed channels of P. R. Gradl's dissertation (NTRS 20250001477,
-# Tables 7.5 and 7.6, Fig 12.3): predicted over measured. Below Ra/Dh = 0.0044 it is low (26 channels), above it holds (19 channels, median 1.01). docs/models/regen-cooling.md
+# Tables 7.5 and 7.6, Fig 12.3), predicted over measured, below Ra/Dh = 0.0044. The side depends on which mean roughness is entered: (channels, median, lowest, highest, what it is).
+# The areal roughness without a filter is closest to the quantity of Eq 9 and read high on all but one channel (0.96 to 2.62), so it has no entry. docs/models/regen-cooling.md
 RA_OVER_DH_HELD = 0.0044
-DP_RATIO_MEDIAN, DP_RATIO_LOW, DP_RATIO_HIGH = 0.75, 0.57, 0.99
-JACKET_DP_LOW = "JACKET PRESSURE DROP READS LOW"
+DP_RATIO = {"line": (26, 0.75, 0.57, 0.99, "the roughness Ra measured along a line"),
+            "areal_filtered": (25, 0.91, 0.70, 1.47, "the areal roughness Sa after a 0.8 mm filter")}
+JACKET_DP_LOW = "JACKET PRESSURE DROP CAN READ LOW"
+
+
+def _dp_ratio(ch):
+    """Ratios for the kind of roughness of these channels. Not known, or none at all: those of the line roughness, the lowest ones."""
+    return DP_RATIO[ch.ra_kind if ch.ra_faces is None and ch.ra and ch.ra_kind in DP_RATIO else "line"]
 
 
 def smooth_channels(ch, con, xs):
-    """Ra/Dh at the stations xs, or None when the design gives a sand-grain roughness, which does not go through the Ra model. No roughness at all counts as Ra = 0."""
-    if ch.ra_faces is None and ch.ra is None and ch.roughness > 0:
+    """Ra/Dh at the stations xs, or None when the design gives a sand-grain roughness, which does not go through the Ra model, or an areal roughness without a
+    filter, with which the model read high. No roughness at all counts as Ra = 0."""
+    if ch.ra_faces is None and (ch.ra is None and ch.roughness > 0 or ch.ra and ch.ra_kind == "areal"):
         return None
     ra = [sum(r * w for r, w, *_ in ch.ra_faces(float(x))) if ch.ra_faces is not None else ch.ra or 0.0 for x in xs]
     return np.array([r / ch.section(float(x), float(con.radius(float(x))))[6] for r, x in zip(ra, xs)])
 
 
 def smooth_channel_text(q, ch):
-    """Why the jacket pressure drop reads low, for Ra/Dh values q (smooth_channels), or an empty text when it does not."""
+    """Why the jacket pressure drop can read low, for Ra/Dh values q (smooth_channels), or an empty text when it does not."""
     if q is None or not (q < RA_OVER_DH_HELD).any():
         return ""
     bare = ch.ra_faces is None and not ch.ra
+    n, med, lo, hi, what = _dp_ratio(ch)
     return (f"{JACKET_DP_LOW}: " + ("no channel roughness is set, so the friction is that of a smooth wall" if bare else
                                     f"the channel is too smooth for the roughness model at {int((q < RA_OVER_DH_HELD).sum())} of {len(q)} stations, Ra/Dh down to {q.min():.4f}")
-            + f". Below Ra/Dh = {RA_OVER_DH_HELD:g} the model gave {DP_RATIO_LOW:g} to {DP_RATIO_HIGH:g} of the pressure drop measured in 26 printed channels, {DP_RATIO_MEDIAN:g} in the median. "
-            "The supply pressure needed reads low by the same amount and the spare pressure high (UNVALIDATED)")
+            + f". Below Ra/Dh = {RA_OVER_DH_HELD:g}, with {what}, the model gave {lo:.2f} to {hi:.2f} of the pressure drop measured in {n} printed channels, {med:.2f} in the median"
+            + ("" if bare or ch.ra_faces is None and ch.ra_kind else ". With the areal roughness Sa of the same channels, not filtered, it read high. The design does not say which one its roughness is "
+               "(cooling.ra_kind), so the low side is assumed")
+            + ". The supply pressure needed then reads low by the same amount and the spare pressure high (UNVALIDATED)")
 
 
 def jacket_dp_notes(res):
-    """The flags of a result that say that its jacket pressure drop reads low."""
+    """The flags of a result that say that its jacket pressure drop can read low."""
     return [f for f in res.flags if f.startswith(JACKET_DP_LOW)]
 
 
@@ -551,7 +563,7 @@ def _smooth_channel_flag(res):
         text = smooth_channel_text(np.concatenate(qs), ch) if qs else ""
         if not text:
             continue
-        med, top = low * (1.0 / DP_RATIO_MEDIAN - 1.0), low * (1.0 / DP_RATIO_LOW - 1.0)
+        med, top = (low * (1.0 / v - 1.0) for v in _dp_ratio(ch)[1:3])
         prop = "fuel" if c["cfg"].coolant in FUEL_COOLANTS else "ox" if c["cfg"].coolant == "LOX" else "water"
         old = add.get(prop, (0.0, 0.0))
         add[prop] = (max(old[0], med), max(old[1], top))
