@@ -15,7 +15,7 @@ from bsep_sim.feed import system as S
 
 BAR = 1e5
 FACTOR_MAX = 20.0             # the largest line_factor the feed system takes (feed/spec.py Side)
-FAR = 2.0                     # convention of this code: a factor beyond 2 or below 1/2 is first a reason to look at the readings
+FAR = S.FACTOR_FAR
 WORD = {"fuel": "fuel", "ox": "oxidiser"}
 
 
@@ -148,7 +148,7 @@ def apply(fs, sides):
         line = list(side.line)
         if r["cda"] is not None:
             line[r["orifice"]] = line[r["orifice"]].model_copy(update=dict(cda=r["cda"], source=r["source"]))
-        up[s] = side.model_copy(update=dict(line_factor=r["factor"], line_factor_source=r["source"], line=line))
+        up[s] = side.model_copy(update=dict(line_factor=r["factor"], line_factor_source=r["source"], line_factor_flow=tuple(r["flow"]) if r.get("flow") else None, line=line))
     return type(fs).model_validate(fs.model_copy(update=up).model_dump())          # what is written loads again
 
 

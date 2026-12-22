@@ -22,6 +22,7 @@ LABEL = dict(inlet_fitting="Inlet fitting", inlet_manifold="Inlet manifold", tur
              turn_out="Turn out of the channels", injector_manifold="Injector manifold")
 RING_MODEL = ("inlet_manifold", "turn_in", "turn_out")          # what a cooling.manifold block works out
 NAME = dict(fuel="fuel", ox="oxidiser")
+LINE = "Line loss: "              # opens the entry of a line loss that is counted and not checked
 
 
 def coefficient(loss):
@@ -68,25 +69,35 @@ def listed(cfg, side):
     return [(k, LABEL[k]) for k in LABEL if k in keys]
 
 
-def missing(cfg, side):
-    """Labels of the losses on this side with a blank input."""
-    path = getattr(cfg.feed, f"path_{side}", None)
-    return [label for k, label in listed(cfg, side) if path is None or getattr(path, k) is None]
+def line_doubt(cfg, side):
+    """What is not checked about the entered line loss (a calibration used outside its flow range, for example), or None."""
+    n = getattr(cfg.feed, f"dp_lines_note_{side}", None)
+    return n.text if n is not None and abs(getattr(cfg.feed, f"dp_lines_{side}") - n.dp) <= 1e-4 * max(n.dp, 1.0) else None
 
 
-def missing_flags(cfg):
+def missing(cfg, side, lines=True):
+    """What keeps the supply pressure of this side from being checked: the labels of the losses with a blank input, and the line loss when that is
+    in doubt. lines=False leaves the line loss out, where it comes from elsewhere."""
+    path, doubt = getattr(cfg.feed, f"path_{side}", None), line_doubt(cfg, side) if lines else None
+    return [label for k, label in listed(cfg, side) if path is None or getattr(path, k) is None] + ([LINE + doubt] if doubt else [])
+
+
+def missing_flags(cfg, lines=True):
     """`missing_flag` of both sides of a config."""
-    return [f for f in (missing_flag(s, missing(cfg, s)) for s in ("fuel", "ox")) if f]
+    return [f for f in (missing_flag(s, missing(cfg, s, lines)) for s in ("fuel", "ox")) if f]
 
 
 def missing_flag(side, labels):
     """Flag for a supply pressure that leaves something out, or None."""
     if not labels:
         return None
-    words = [w[0].lower() + w[1:] for w in labels]
+    doubt = next((w[len(LINE):] for w in labels if w.startswith(LINE)), None)
+    words = [w[0].lower() + w[1:] for w in labels if not w.startswith(LINE)]
+    if not words:
+        return f"NOT CHECKED: the {NAME[side]} supply pressure rests on a line loss that is not checked: {doubt}"
     return (f"NOT CHECKED: the {NAME[side]} supply pressure does not include the "
             + (", ".join(words[:-1]) + " and " + words[-1] if len(words) > 1 else words[0])
-            + f". The real one is higher. Enter {'them' if len(words) > 1 else 'it'} in feed.path_{side}")
+            + f". The real one is higher. Enter {'them' if len(words) > 1 else 'it'} in feed.path_{side}" + (f". Its line loss is not checked either: {doubt}" if doubt else ""))
 
 
 def liquid_density(fluid, T, p):
@@ -176,7 +187,8 @@ def _side(res, side, ci):
                 rows.append(row("head", "Velocity head, channel inlet less outlet", q_in - q_out))
             rows += [got["turn_in"], got["inlet_manifold"]]
         rows.append(got["inlet_fitting"])
-    rows.append(row("lines", "Lines", lines, "" if lines else "none entered, the delivery point is taken at the engine inlet"))
+    doubt = line_doubt(res.config, side)
+    rows.append(row("lines", "Lines", lines, "not checked: " + doubt if doubt else "" if lines else "none entered, the delivery point is taken at the engine inlet"))
     return rows, sum(r["dp"] for r in rows if r["included"])
 
 
@@ -188,7 +200,8 @@ def budget(res):
         own = [i for i in circuits_of(res.config, side) if i < len(getattr(res, "circuits", None) or [])]
         rows, p = max((_side(res, side, i) for i in own or [None]), key=lambda t: t[1])
         given = f.p_fuel_delivery if side == "fuel" else f.p_ox_delivery
-        miss = [r["label"] for r in rows if not r["included"]]
+        doubt = line_doubt(res.config, side)
+        miss = [r["label"] for r in rows if not r["included"]] + ([LINE + doubt] if doubt else [])
         out[side] = dict(rows=rows, p_required=p, p_delivery=given, margin=given - p, missing=miss,
                          state=state(given - p, miss), notes=[r["label"] + " " + r["note"] for r in rows if not r["included"] and ":" in r["note"]])
     return out

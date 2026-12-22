@@ -102,9 +102,30 @@ def bottle_volume_needed(fs: FeedSystem, volumes: dict, steps=30):
     return hi
 
 
-def not_checked(fs: FeedSystem):
-    """What a blank or ideal input leaves out of the budget. A result with one of these is no pass."""
+FACTOR_FAR = 2.0            # convention of this code: a line loss factor beyond 2 or below 1/2 is first a reason to look at the readings
+
+
+def factor_doubts(side, lo, hi=None):
+    """What is not checked about the line loss factor of a side used between the flows lo and hi, kg/s. It goes wherever the factor goes."""
+    f, hi = side.line_factor, lo if hi is None else hi
+    if f == 1.0:
+        return []
     out = []
+    if not 1.0 / FACTOR_FAR <= f <= FACTOR_FAR:
+        out.append(f"the line loss factor is {f:.3g}. So large a difference from the calculated loss points to a wrong reading, a part missing from the line or a wrong bore before it points to the loss coefficients")
+    if side.line_factor_flow is None:
+        out.append(f"the flow that the line loss factor of {f:.3g} was measured at is not entered")
+    else:
+        a, b = side.line_factor_flow
+        if not (0.9 * a <= lo and hi <= 1.1 * b):
+            out.append(f"the line loss factor of {f:.3g} comes from " + (f"{a:.3g} kg/s" if b < 1.001 * a else f"{a:.3g} to {b:.3g} kg/s") + " and is used at " + (f"{lo:.3g} kg/s" if hi < 1.001 * lo else f"{lo:.3g} to {hi:.3g} kg/s")
+                       + ". How the loss changes over that range is not measured")
+    return out
+
+
+def not_checked(fs: FeedSystem, flow):
+    """What a blank or ideal input leaves out of the budget. A result with one of these is no pass. flow: side -> (lowest, highest) flow of the run, kg/s."""
+    out = [f"NOT CHECKED {s}: {d}" for s in SIDES for d in factor_doubts(getattr(fs, s), *flow[s])]
     for s in SIDES:
         side, w = getattr(fs, s), []
         if side.pressurisation == "regulated":
@@ -146,6 +167,7 @@ def engine_inlet_required(res):
 
 def size(res, fs: FeedSystem, burn=5.0):
     """Pressure budget at the design flows and what each part would need to be. `res` is an EngineResult."""
+    from bsep_sim.engine import supply
     cfg = res.config
     liq = liquids(cfg, fs)
     req = engine_inlet_required(res)
@@ -161,7 +183,7 @@ def size(res, fs: FeedSystem, burn=5.0):
         vol[s] = used
         usable = side.tank.liquid * (1.0 - side.tank.unusable)
         d = dict(fluid=q.name, T=q.T, rho=q.rho, mu=q.mu, p_vap=q.p_vap, mdot=m, p_tank=pw, p_set=side.tank.p, head=p0 - pw, rows=st.rows,
-                 not_included=res.feed_budget[s]["missing"], dp_line=st.dp, p_delivered=st.p_out, p_required=req[s], margin=st.p_out - req[s],
+                 not_included=supply.missing(cfg, s, lines=False), doubts=factor_doubts(side, m), dp_line=st.dp, p_delivered=st.p_out, p_required=req[s], margin=st.p_out - req[s],
                  p_tank_needed=N.tank_pressure_needed(side, q, m, req[s], fs.accel), liquid_needed=used / (1.0 - side.tank.unusable),
                  liquid=side.tank.liquid, burn_available=usable * q.rho / m, gas_fraction=1.0 - side.tank.liquid / side.tank.volume,
                  pressurisation=side.pressurisation, venturis=[], kv_line=L.kv_needed(m, q.rho, max(st.dp, 1.0)))
@@ -224,8 +246,7 @@ def size(res, fs: FeedSystem, burn=5.0):
                 if side.regulator.cda is not None and side.regulator.cda < a:
                     flags.append(f"FEED {s}: the regulator passes the gas through {side.regulator.cda * 1e6:.2f} mm2, it needs {a * 1e6:.2f} mm2 "
                                  "at the lowest bottle pressure")
-    from bsep_sim.engine import supply
-    flags += supply.missing_flags(cfg) + not_checked(fs)
+    flags += supply.missing_flags(cfg, lines=False) + not_checked(fs, {s: (mdot[s], mdot[s]) for s in SIDES})
     for s in SIDES:
         if getattr(fs, s).line_factor != 1.0:
             flags.append(f"{s}: the line losses are multiplied by {getattr(fs, s).line_factor:.3g}, from {getattr(fs, s).line_factor_source or 'an entered value'}")
@@ -464,7 +485,7 @@ def _collect(eng, fs, liq, run, start, end, duration):
                 b.p - (1.0 if iso else G.GAMMA[fs.gas]) * sum(x[4] * x[3] for x in tk) / b.volume, "Pa",
                 "V (p0 - p) = " + ("" if iso else "gamma ") + "p_tank dV")
     from bsep_sim.engine import supply
-    flags += list(dict.fromkeys(eng.ctx.flags)) + supply.missing_flags(eng.hw.config) + not_checked(fs)
+    flags += list(dict.fromkeys(eng.ctx.flags)) + supply.missing_flags(eng.hw.config, lines=False) + not_checked(fs, {s: (float(np.min(run[f"mdot_{s}"])), float(np.max(run[f"mdot_{s}"]))) for s in SIDES})
     flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn, see the start run")
     flags.append(f"gas model {fs.gas_model}: the real tank gas lies between the adiabatic and isothermal limits (UNVALIDATED against a measured burn)")
     ser = {k: v for k, v in run.items() if k not in ("t", "why", "held_until", "limited")}

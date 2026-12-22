@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
-from bsep_sim.feed.spec import FeedSystem, ManifoldShape, SupplyPath
+from bsep_sim.feed.spec import FeedSystem, LineNote, ManifoldShape, SupplyPath
 from bsep_sim.igniter.spec import IgniterStage
 from bsep_sim.injector.external import External
 from bsep_sim.injector.layout import Layout
@@ -307,6 +307,8 @@ class Feed(_M):
     dp_inj_over_pc_ox: float = Field(gt=0)
     dp_lines_fuel: float = Field(0.0, ge=0)
     dp_lines_ox: float = Field(0.0, ge=0)
+    dp_lines_note_fuel: LineNote | None = Field(None, description="what is not checked about dp_lines_fuel, set with a loss taken from the feed system")
+    dp_lines_note_ox: LineNote | None = Field(None, description="same, oxidiser")
     dp_orifice_fuel: float = Field(0.0, ge=0, description="drop across an orifice between jacket outlet and injector, "
                                                           "Pa (raises jacket pressure, e.g. to keep IPA supercritical)")
     dp_orifice_ox: float = Field(0.0, ge=0)

@@ -165,7 +165,7 @@ def test_envelope_stand_and_feed_system(fires, blank):
     state = lambda o: {r["key"]: r["status"] for r in o["rows"]}                 # noqa: E731
     assert a["verdict"] == "not checked" and state(a)["p_fuel_max"] == state(a)["ox_curve"] == "not checked" and b["verdict"] == "ok" and state(b)["p_fuel_max"] == "ok"
     o = S.size(blank, FeedSystem(**EXAMPLE))
-    assert sum("supply pressure does not include" in f for f in o["flags"]) == 2 and o["sides"]["ox"]["not_included"] == ["Injector manifold", "Inlet fitting"]
+    assert sum("supply pressure does not include" in f for f in o["flags"]) == 2 and o["sides"]["ox"]["not_included"] == ["Inlet fitting", "Injector manifold"]
 
 
 @pytest.mark.slow

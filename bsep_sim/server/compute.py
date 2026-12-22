@@ -44,7 +44,7 @@ LPBF_IN718_LIMITS = {
 DEFAULT_LIMITS = LPBF_IN718_LIMITS
 _CACHE: "OrderedDict[str, object]" = OrderedDict()
 _CACHE_MAX = 6
-_FEED_ONLY = ("p_fuel_delivery", "p_ox_delivery", "mdot_fuel_max", "mdot_ox_max", "dp_lines_fuel", "dp_lines_ox", "path_fuel", "path_ox")
+_FEED_ONLY = ("p_fuel_delivery", "p_ox_delivery", "mdot_fuel_max", "mdot_ox_max", "dp_lines_fuel", "dp_lines_ox", "path_fuel", "path_ox", "dp_lines_note_fuel", "dp_lines_note_ox")
 
 
 # --- helpers --------------------------------------------------------------------------------------------------------

@@ -107,7 +107,7 @@
         + '<td class="n">' + (n && n[i].v != null ? fmt(n[i].v, 1) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].dp, 2) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].p_out, 1) : '-') + '</td><td class="n"><button class="bt sm" data-fdel="' + s + ':' + i + '" aria-label="Remove">✕</button></td></tr>').join('');
       return '<div class="sub2">' + name + ' line</div><table class="q mt"><tr class="gh"><th>Part</th><th class="n">m/s</th><th class="n">' + SY.dp + ' ' + ku('P') + '</th><th class="n">p after<br>' + ku('P') + '(abs)</th><th></th></tr>' + rows + '</table><div class="act"><select data-fnew="' + s + '"><option value="">Add a part</option>'
         + Object.keys(NEWP).map(k => '<option value="' + k + '">' + KNAME[k].replace(/<[^>]+>/g, '') + '</option>').join('') + '</select></div>'
-        + (d ? rTable('At the design flow', [['Line loss', kd('P', d.dp_line, 2), ku('P'), 'feed-line'], ['Reaches the engine', kd('P', d.p_delivered, 1), ku('P') + '(abs)', 'feed-line'], ['Engine needs', kd('P', d.p_required, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', d.margin, 2), ku('P') + (d.margin >= 0 && d.not_included.length ? ' not checked' : ''), 'feed-line', d.margin < 0 || d.not_included.length ? 'need' : 'solve'], ['Tank pressure needed', kd('P', d.p_tank_needed, 1), ku('P') + '(abs)', 'feed-line']]
+        + (d ? rTable('At the design flow', [['Line loss', kd('P', d.dp_line, 2), ku('P'), 'feed-line'], ['Reaches the engine', kd('P', d.p_delivered, 1), ku('P') + '(abs)', 'feed-line'], ['Engine needs', kd('P', d.p_required, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', d.margin, 2), ku('P') + (d.margin >= 0 && (d.not_included.length || d.doubts.length) ? ' not checked' : ''), 'feed-line', d.margin < 0 || d.not_included.length || d.doubts.length ? 'need' : 'solve'], ['Tank pressure needed', kd('P', d.p_tank_needed, 1), ku('P') + '(abs)', 'feed-line']]
           .concat(d.venturis.length ? [['Venturi flow', fmt(d.venturis[0].flow, 4), 'kg/s', 'feed-venturi'], ['Throat for the design flow', kd('Lmm', d.venturis[0].throat_for_design, 3), ku('Lmm'), 'feed-venturi'], ['Venturi outlet / inlet p', fmt(d.venturis[0].ratio, 2), 'limit ' + fmt(d.venturis[0].recovery, 2), 'feed-venturi', d.venturis[0].ratio > d.venturis[0].recovery ? 'need' : 'solve']] : []))
           + '<div class="act"><button class="bt sm" data-fuse="' + s + '">Use in the pressure budget</button></div>' : '');
     },
@@ -191,13 +191,13 @@
     if (t.dataset.fp) { const v = parseF(t); if (v === undefined) { t.classList.add('bad'); return; } t.classList.remove('bad'); t.blur();
       /* a value typed over a calibrated one no longer comes from the fire, so its source goes */
       const src = /line_factor$/.test(t.dataset.fp) ? t.dataset.fp + '_source' : /^feed_system\.(fuel|ox)\.line\.\d+\.cda$/.test(t.dataset.fp) ? t.dataset.fp.replace(/cda$/, 'source') : '';
-      engine.edit(src && at(src) ? { [t.dataset.fp]: v, [src]: '' } : { [t.dataset.fp]: v }); C.noteChange(); sys.draw(); }
+      engine.edit(Object.assign({ [t.dataset.fp]: v }, src && at(src) ? { [src]: '' } : {}, /line_factor$/.test(t.dataset.fp) && at(t.dataset.fp + '_flow') ? { [t.dataset.fp + '_flow']: null } : {})); C.noteChange(); sys.draw(); }
     if (t.dataset.fnew && t.value) { const p = 'feed_system.' + t.dataset.fnew + '.line'; engine.edit(p, at(p).concat([Object.assign({}, NEWP[t.value])])); C.noteChange(); sys.draw(); }
   });
   document.addEventListener('click', async e => {
     const x = e.target.closest('[data-fdel]'), u = e.target.closest('[data-fuse]');
     if (x) { const [s, i] = x.dataset.fdel.split(':'), p = 'feed_system.' + s + '.line', l = at(p); if (l.length > 1) { engine.edit(p, l.filter((_, j) => j !== +i)); C.noteChange(); sys.draw(); } }
-    if (u) { const s = u.dataset.fuse, d = (C.taskData('feed-sys') || {}).sides; if (d) { engine.edit({ ['feed.dp_lines_' + s]: Math.max(0, d[s].dp_line), ['feed.p_' + s + '_delivery']: d[s].p_tank + d[s].head }); C.noteChange(); } }
+    if (u) { const s = u.dataset.fuse, d = (C.taskData('feed-sys') || {}).sides; if (d) { const dp = Math.max(0, d[s].dp_line); engine.edit({ ['feed.dp_lines_' + s]: dp, ['feed.dp_lines_note_' + s]: d[s].doubts.length ? { dp, text: d[s].doubts.join('. ') } : null, ['feed.p_' + s + '_delivery']: d[s].p_tank + d[s].head }); C.noteChange(); } }
     if (e.target.closest('#fsAdd')) { try { const d = await engine.run('feed_example', {}); engine.edit('feed_system', d.system); C.noteChange(); C.pageRefresh(); } catch (er) { C.log(er.message, 'e'); } }
     const a = e.target.closest('[data-fs]'); if (a) sys.act(a.dataset.fs);
     if (e.target.closest('#fsRun')) { C.task('feed-burn', 'feed_burn', { burn_s: burnS() }, { run: true, label: 'Burn, ' + burnS() + ' s', stage: 'feed' }); sys.burn(); }
@@ -225,7 +225,7 @@
       q('#results').innerHTML = rTable('Fuel side', [['Delivery', kd('P', f.fuel.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Pressure needed', kd('P', f.fuel.delivery - bf.spare, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', bf.spare, 2), ku('P') + nc(bf), 'feed', chip(bf)], flowRow('Fuel', f.fuel), ['Stand flow limit', f.fuel.mdot_max != null ? fmt(f.fuel.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']])
         + rTable(ox.oxName + ' side', [['Delivery', kd('P', f.ox.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Spare', kd('P', bo.spare, 2), ku('P') + nc(bo), 'feed', chip(bo)], flowRow(ox.oxName, f.ox), ['Stand flow limit', f.ox.mdot_max != null ? fmt(f.ox.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']]);
       q('#feedBanner').innerHTML = (bf.spare < 0 ? '<div class="banner bad">' + GL.fail + '<span>No spare fuel pressure: short by ' + kd('P', -bf.spare, 2) + ' ' + ku('P') + '.</span></div>' : '') + (bo.spare < 0 ? '<div class="banner bad">' + GL.fail + '<span>' + ox.oxName + ' side is short by ' + kd('P', -bo.spare, 2) + ' ' + ku('P') + '.</span></div>' : '')
-        + (bf.left && bf.spare >= 0 || bo.left && bo.spare >= 0 ? '<div class="banner">' + GL.need + '<span>Supply pressure not checked: losses are missing. </span><button class="bt sm" data-supgo>Enter them</button></div>' : '');
+        + (bf.left && bf.spare >= 0 || bo.left && bo.spare >= 0 ? '<div class="banner">' + GL.need + '<span>Supply pressure not checked: a loss is missing or not checked. </span><button class="bt sm" data-supgo>Enter them</button></div>' : '');
       if (C.supplyCard) C.supplyCard.draw(); if (ox.ox === 'N2O') this.n2o(t, f); this.stand(t, f, bf); this.tanks(t); sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.sequenceCard) C.sequenceCard.draw(); if (C.feedCalCard) C.feedCalCard.draw();
     },
     n2o(t, f) {

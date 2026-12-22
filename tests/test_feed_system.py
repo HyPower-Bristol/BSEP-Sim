@@ -355,13 +355,13 @@ def test_app_page_parses_and_links():
 
 def test_blank_and_ideal_inputs_are_listed():
     e = copy.deepcopy(EXAMPLE)
-    t = " ".join(S.not_checked(FeedSystem(**e)))
+    t = " ".join(S.not_checked(FeedSystem(**e), dict(fuel=(0.6, 0.6), ox=(0.72, 0.72))))
     assert "no regulator area" in t and "filter is taken as clean" in t and "bore goes" not in t
     e["bottle"] = None
     e["fuel"]["tank"].pop("unusable")
     e["fuel"]["regulator"] = {}
     e["fuel"]["line"].insert(2, dict(kind="pipe", d=0.010, length=0.1))
-    t = " ".join(S.not_checked(FeedSystem(**e)))
+    t = " ".join(S.not_checked(FeedSystem(**e), dict(fuel=(0.6, 0.6), ox=(0.72, 0.72))))
     for w in ("no pressurant bottle", "every drop", "dp_min 0", "no droop", "no bore change part"):
         assert w in t
 

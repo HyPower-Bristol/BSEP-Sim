@@ -51,6 +51,8 @@ The table coefficients are for pipe fittings. A printed manifold is another shap
 
 The jacket itself is marched without the losses behind it, so its pressures are low by the turn out of the channels and the injector manifold.
 
+**Lines.** A line loss taken over from the [feed system](feed-system.md) brings along what is not checked about its [calibration](feed-calibration.md) (`dp_lines_note_fuel`, `dp_lines_note_ox`). The loss is counted and the supply pressure reads NOT CHECKED.
+
 ## Where it shows
 
 | Place | What a missing loss does |

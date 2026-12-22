@@ -26,7 +26,7 @@ A record holds limits, the source of each limit, the channels of the stand and i
 
 The J1 limits are those of the published interface document of Airborne Engineering, [AEDN-1904](https://www.ael.co.uk/files/AEDN-1904_AEL_R2S_ICD.pdf).
 
-A limit that is typed over is the user's own. It loses the source on record, the page lists it as changed by the user, and a built-in record goes on as "AEL J1, changed". Its check reads NOT CHECKED until a source is entered for it. The same holds for a stand file that quotes the source of a built-in record with another value.
+A limit that is typed over is the user's own. It loses the source on record, the page lists it as changed by the user, and a built-in record goes on as "AEL J1, changed". Its check reads NOT CHECKED until a source is entered for that limit. A source belongs to one limit and goes when that limit is changed again. The same holds for a stand file that quotes the source of a built-in record with another value.
 
 Further stands are saved from the page, or with `bsep stand save --stand file.yaml`, to `data/uploads/stands`, which is not part of the repository.
 
@@ -101,7 +101,7 @@ Count all the propellant on the stand. The tanks usually hold more than one burn
 | next stand or propellant store | 18 W^(1/3), or 9 W^(1/3) behind a barricade | Table 7-5 |
 | any of these, from the oxygen alone | the next larger entry of the oxygen storage table | Table 7-1 |
 
-- **Up to 100 lb (45 kg) of equivalent the standard gives no distance.** It has to be set for the site by its safety authority (Table 7-2 note f, Table 7-3 note e). With oxygen and a hydrocarbon that is up to 454 kg of propellant, so most student stands are in this range. These distances always read NOT CHECKED. The table values are shown as a guide.
+- **Up to 100 lb (45 kg) of equivalent the standard gives no distance.** It has to be set for the site by its safety authority (Table 7-2 note f, Table 7-3 note e). With oxygen and a hydrocarbon that is up to 454 kg of propellant, so most student stands are in this range. These distances always read NOT CHECKED. The table values are shown as a guide, and a distance shorter than its guide value gets a plain warning beside it.
 - The oxygen storage table holds for more than one shipping container, a 55 gal drum or a 227 kg (500 lb) cylinder (Table 7-1 note e). A smaller amount is reported as out of range and NOT CHECKED.
 - The text of the standard gives 600 ft for fragments in this range and its table 670 ft. The larger is used.
 - The distance to the next store limits an explosion being passed on. People there can be badly hurt.

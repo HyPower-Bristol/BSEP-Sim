@@ -133,6 +133,12 @@ class PathLoss(_M):
         return self
 
 
+class LineNote(_M):
+    """What is not checked about a line loss of the pressure budget that came from the feed system. It holds for that value only."""
+    dp: float = Field(ge=0, description="the line loss it belongs to, Pa")
+    text: str = Field(min_length=1, max_length=600)
+
+
 class SupplyPath(_M):
     """Losses between the delivery point and the chamber that the jacket march and the injector drop leave out
     (docs/models/supply-losses.md). A blank one is listed as not included and the supply pressure reads NOT CHECKED."""
@@ -183,6 +189,7 @@ class Side(_M):
     collapse: float = Field(1.0, ge=1.0, description="gas drawn / gas needed with no heat loss to the propellant")
     line_factor: float = Field(1.0, gt=0, le=20, description="measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out")
     line_factor_source: str = Field("", max_length=200, description="the fire or test the factor comes from")
+    line_factor_flow: tuple[float, float] | None = Field(None, description="lowest and highest flow the factor was measured at, kg/s")
 
 
 class Bottle(_M):
