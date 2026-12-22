@@ -369,6 +369,7 @@ Extra checks that change no other result. See [Extra cooling checks](../models/h
 | `screens.axial_conduction` | Axial conduction fin screen at the throat |  | no |
 | `screens.ipa_decomposition` | IPA decomposition exposure along the jacket |  | no |
 | `screens.supercritical_regime` | Buoyancy and acceleration groups of the coolant above its critical pressure |  | no |
+| `screens.wall_section` | Hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the march |  | no |
 
 ## `gas_side`
 
@@ -586,6 +587,6 @@ A chamber without a jacket for a short fire, in place of `cooling`. See [Chamber
 | `uncooled.T_limit` | Wall temperature limit, K (None = end of the material data) |  |  |
 | `uncooled.n_stations` | Number of stations |  | `41` |
 | `limits_profile` | Named set of design limits that travel with this design (server: lpbf_in718). None = no limits beyond the feed margin |  |  |
-| `limits` | Design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}. Overrides the profile. A null entry removes one |  |  |
+| `limits` | Design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}. Overrides the profile. A null entry removes one. T_wg_max: `material` names the liner it was measured on. For another liner the limit held for that liner is used |  |  |
 | `liner` | Liner material CONDITION. IN718 conditions use the structures.\*_condition tables. Every other condition takes its structural properties from the registry and says 'no data for &lt;property>' where none is held: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  | `IN718` |
 | `gas_side_constant` | Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615). Published alternatives, neither tuned: `bartz_1957`, `bartz_1965` |  | `bartz_1957` |

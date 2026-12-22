@@ -92,6 +92,7 @@ heat/soakback.py,test_heat_soakback.py,heat-soak-back.md,test:tests/test_heat_so
 heat/thermocouple.py,test_sim_extra.py,thermocouple.md,,alpha
 heat/transient.py,test_transient.py,transient-regen.md,,alpha
 heat/uncooled.py,test_heat_uncooled.py,heat-uncooled.md,test:tests/test_heat_uncooled.py::test_slab_series_limits,
+heat/wall_section.py,test_heat_wall_section.py,heat-wall-section.md,test:tests/test_heat_wall_section.py::test_against_an_independent_finite_element_solution,
 igniter/data.py,test_igniter.py,igniter.md,test:tests/test_igniter.py::test_spark_margin_against_tests_not_in_the_curve,
 igniter/example.py,test_igniter.py,igniter.md,UNVALIDATED,
 igniter/gas.py,test_igniter.py,igniter.md,test:tests/test_igniter.py::test_heat_is_zero_at_the_flame_temperature,

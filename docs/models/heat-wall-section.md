@@ -1,6 +1,14 @@
+---
+stage: cooling
+facts:
+  Predicts: The hot-wall temperature with the heat that spreads sideways in the liner and the ribs
+  features: [H17]
+  Known error: Within 1 K of an independent finite-element solution in 18 cases
+  Not covered: UNVALIDATED. Roof angles, fillets and two-pass jackets read NOT CHECKED. No heat flows along the engine
+  Used in: "[Cooling stage](../guide/cooling.md), 2-D wall section. Config `screens.wall_section`, off by default"
+  Code: "`bsep_sim/heat/wall_section.py`, tests in `tests/test_heat_wall_section.py`"
+---
 # Hot-wall temperature from a 2-D wall section
-
-**Code:** `bsep_sim/heat/wall_section.py`. **Tests:** `tests/test_heat_wall_section.py`. Config: `screens: {wall_section: true}`. Off by default. It changes no other result.
 
 In the app: Cooling, Inputs, 2-D wall section. The result is in the Jacket table and as its own limit row.
 
@@ -16,8 +24,8 @@ The app's finite-element cell showed 47 K at the hottest point of the demo engin
 | Ring, with closeout (this model) | 1191.3 K | **+28 K** |
 | Ring, insulated rib tip | 1203.8 K | +40 K |
 
-- **19 K belongs to the flat cell.** It gives the hot face the pitch at the channel floor, (r + t)/r = 6.3 % wider than the chamber wall, so it takes in too much heat. The march has the right area. By hand, the same flat hot face in the 1-D wall adds 18.7 K.
-- **28 K is real.** The march leaves out sideways conduction in liner and rib, which adds 40 K. It also takes the rib tip as insulated, while the coolant cools the closeout as well, which gives 12 K back.
+- Of this, 19 K belongs to the flat cell. It gives the hot face the pitch at the channel floor, (r + t)/r = 6.3 % wider than the chamber wall, so it takes in too much heat. The march has the right area. By hand, the same flat hot face in the 1-D wall adds 18.7 K.
+- The other 28 K is real. The march leaves out sideways conduction in liner and rib, which adds 40 K. It also takes the rib tip as insulated, while the coolant cools the closeout as well, which gives 12 K back.
 
 ## Model
 
@@ -27,7 +35,7 @@ Half a channel pitch, normal to the channel, as a sector of the ring. y is the d
 - The channel is w wide along its floor, with parallel walls. The rib widens outward.
 - The closeout is cooled on the channel side and insulated outside. Without a closeout thickness the rib tip is insulated, the hotter case, and the flag says so.
 
-Bilinear finite elements with k(T). Gas side q(x, T), coolant coefficient and coolant temperature are those of the finished march at that station. Nothing is fitted. The section is solved at 40 stations and at the march's hottest one, about 2 s.
+Bilinear finite elements with k(T). Gas side q(x, T) from [@bartz1957simple] or the heat-load basis of the design, coolant coefficient and coolant temperature are those of the finished march at that station. With the [curvature factor](heat-coolant-curvature.md) on, the coefficient is multiplied by it on the channel floor and divided by it on the closeout, as in the wall cell of the app. Nothing is fitted. The section is solved at 40 stations and at the march's hottest one, about 2 s.
 
 ## Results
 
@@ -91,9 +99,13 @@ Away from the throat the sector solver reads up to 18 K hotter 12 mm on either s
 ## Limits
 
 - One way: the 2-D wall takes in 2 to 6 % less heat over the jacket, and the coolant of the march does not see that.
-- The coolant coefficient is the march's, the same on floor, ribs and closeout.
+- The coolant coefficient is the march's. It is the same on floor, ribs and closeout unless the curvature factor is on.
 - Rectangular channels in a single pass. A roof angle, corner fillets or a double-pass layout read NOT CHECKED.
 - On a helical channel the ring has the radius of the chamber wall, which keeps the areas right.
 - Conduction along the engine is left out ([axial conduction screen](heat-survival-screens.md)).
 
 Summary keys: `wall2d_T_wg_max`, `wall2d_x_mm`, `wall2d_over_march_at_hottest`, `wall2d_over_march_max`, `wall2d_over_march_max_x_mm`, `wall2d_heat_change`.
+
+## References
+
+<!-- references -->
