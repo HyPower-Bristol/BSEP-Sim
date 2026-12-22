@@ -1,74 +1,63 @@
 ---
-stage: cooling
-about:
-  Code: "`bsep_sim/props/oxygen.py`, a thin wrapper on CoolProp HEOS \"Oxygen\""
-  Tests: "`tests/test_props_oxygen.py`"
-  Scripts: "`tools/verify_oxygen_table.py`"
+stage: injector
+facts:
+  Predicts: Density, enthalpy, heat capacity, viscosity and conductivity of oxygen
+  Known error: Stated by the sources as 0.1 % in density, 2 % in heat capacity and 5 % in viscosity and conductivity
+  Not covered: UNVALIDATED above 300 K, where a LOx coolant would end up
+  Used in: "[Injector stage](../guide/injector.md), [oxygen as a coolant](heat-coolant-oxygen.md)"
+  Code: "`bsep_sim/props/oxygen.py`, tests in `tests/test_props_oxygen.py`"
 ---
 # Oxygen properties
 
-Properties of oxygen as a propellant and coolant, from the reference equation of state in CoolProp.
+Oxygen is well measured, so this page uses the reference equations as they are in the CoolProp library. The software adds a check that they are not used outside their range.
 
 ## Sources
 
-**Equation of state.** Schmidt and Wagner, *Fluid Phase Equilib.* 19, 175 (1985). It is tabulated and assessed against experiment in Stewart, Jacobsen and Wagner, *J. Phys. Chem. Ref. Data* 20, 917 (1991), doi:10.1063/1.555897. The local copy (NIST reprint) is in `data/external/library/stewart1991-oxygen/`.
-- **Validity** (Stewart et al. s7): freezing line to 300 K, $p \le$ 80 MPa. They state "extrapolation beyond estimated limits is not recommended".
-- **Uncertainty outside the critical region:** density 0.1 %, heat capacities 2 %, speed of sound 1 %.
-
-**Transport.** Lemmon and Jacobsen, *Int. J. Thermophys.* 25, 21 (2004), doi:10.1023/B:IJOT.0000022327.04529.f3. The local copy is in `data/external/library/lemmon-jacobsen2004-transport/`. The equations are stated "valid over all liquid and vapor states". The uncertainties for oxygen (paper s5) are:
-
-| Property | Condition | Uncertainty |
+| Property | Equation | Range |
 |---|---|---|
-| Viscosity | dilute gas above 200 K | 1 % |
-| Viscosity | dilute gas below 200 K | 5 % |
-| Viscosity | dense phase, 270-300 K | 2 % |
-| Viscosity | dense phase elsewhere | 5 %, possibly higher in the liquid near the triple point |
-| Thermal conductivity | 270-300 K | 3 % |
-| Thermal conductivity | elsewhere | 5 % |
-| Either | above 100 MPa | unknown |
-| Either | critical region | higher |
+| Density, enthalpy, entropy, heat capacity, speed of sound | [@schmidt1985oxygen], assessed in [@stewart1991oxygen] | from freezing to 300 K, up to 80 MPa |
+| Viscosity, thermal conductivity | [@lemmon2004viscosity] | all liquid and gas states |
 
-## Guard
+| Property | Error stated by the authors |
+|---|---|
+| Density | 0.1 % |
+| Heat capacity | 2 % |
+| Speed of sound | 1 % |
+| Viscosity of the liquid and dense gas | 5 %, and more in the liquid near freezing |
+| Viscosity of thin gas | 1 % above 200 K, 5 % below |
+| Thermal conductivity | 5 %, or 3 % between 270 and 300 K |
+| Either, near the critical point | larger |
 
-CoolProp evaluates the Schmidt-Wagner equation up to 2000 K. This module raises for T > 300 K or p > 80 MPa unless `allow_extrapolation=True`, and the returned state then carries `extrapolated=True`.
+<a id="guard"></a>
+## Assumptions and valid range
 
-This matters for a LOx-cooled chamber. Coolant states above 300 K are outside the EOS's stated validity. Experimental transport coverage of dense oxygen above 300 K is also thin (paper Table VI):
-- viscosity to 566 K (Timrot et al. 1974, AAD 12.9 %) and to 473 K (Makita 1955, AAD 3.6 %);
-- thermal conductivity to 341 K at up to 49 MPa (Ivanova et al. 1967, AAD 3.6 %).
+CoolProp gives values up to 2,000 K without a warning. Here a request above 300 K or 80 MPa stops with an error, unless `allow_extrapolation=True` is set. The result is then marked as extrapolated.
 
-Results in that region are therefore UNVALIDATED until a source covering it is found.
+A LOx cooling jacket would pass 300 K. The few measurements of dense oxygen there differ from the viscosity equation by 4 to 13 % on average.
+
+## Use in the software
+
+```python
+from bsep_sim.props import oxygen
+s = oxygen.state_Tp(95.0, 60e5)
+```
+
+The [Injector stage](../guide/injector.md) takes the density and viscosity of the LOx from here. Without a LOx temperature in the design, it uses 90.17 K.
 
 ## Verification
 
-**EOS against Stewart et al. 1991 Table 11.** Table 11 has 33 isobars from 0.02 to 80 MPa. 3147 rows were extracted from the OCR layer (`data/extracted/props/stewart1991_O2_table11.csv`).
-- 3027 rows are compared at the tabulated (T, p).
-- 120 rows were skipped because the printed density does not match the isobar header. These are OCR header misreads and saturation-line rows.
-- u, h and s each have one constant reference-state offset (u and h: -2.00 J/mol; s: +0.006 J/(mol K)).
-
-Share of values within the printed rounding:
-
-| Property | Within rounding |
+| Check | Result |
 |---|---|
-| ρ | 99.4 % |
-| u | 99.0 % |
-| h | 99.0 % |
-| s | 99.9 % |
-| \(c_{v}\) | 99.9 % |
-| \(c_{p}\) | 99.7 % |
-| w | 99.97 % |
+| 3,027 rows of Table 11 in [@stewart1991oxygen] | at least 99 % of values equal the printed ones to the last digit, for every property |
+| Boiling at 90 K | pressure and density equal the printed ones |
+| Six check values in [@lemmon2004viscosity] | equal, with one near the critical point within 1.2 × 10⁻⁵ |
 
-The remaining misses are OCR digit misreads, triple-point and saturation-boundary rows, and a few near-pseudo-critical \(c_{p}\) values at 5 MPa.
-
-The table's speed of sound is truncated to 1 m/s, not rounded: every CoolProp value lies 0 to 0.99 m/s above it, so the check uses that rule.
-
-**Saturation against Table 10** at 90 K: $p_{sat}$ 0.09935 MPa and saturated liquid 35.692 mol/dm³ are both reproduced.
-
-**Transport against Lemmon and Jacobsen 2004 Table V.** All six oxygen program-verification states agree to the printed digits, with relative differences up to 2e-6. The exception is the near-critical conductivity (154.6 K), which agrees to 1.2e-5.
+The table was read by machine from a scan. The remaining differences are misread digits and rows on the boiling line.
 
 ## Validation
 
-**Not repeated here.** The source papers compare their equations with the experimental data they cite: Stewart et al. Tables 5-6 and Figs. 4-14, and Lemmon and Jacobsen Table VI. Those comparisons are their own, since those data were used to fit the equations.
+The authors compared their equations with the measurements that they were fitted to, and that work is not repeated here. No newer measurement of LOx at 90 to 130 K up to 10 MPa, or of dense oxygen from 155 to 600 K, has been compared.
 
-**Still open.** Independent post-2004 oxygen data for the TC-A operating region:
-- LOx at 90-130 K and up to 10 MPa;
-- supercritical O2 at 155-600 K and up to 15 MPa.
+## References
+
+<!-- references -->

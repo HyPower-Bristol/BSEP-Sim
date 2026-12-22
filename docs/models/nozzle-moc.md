@@ -70,12 +70,12 @@ chamber:
 
 The start angle and exit angle of the bell are results here. For the demo engine the arc ends at 18.1°.
 
-| Demo engine, same length | \(\lambda\) | Delivered Isp | Peak hot wall |
+| Demo engine, same length | \(\lambda\) in the engine calculation | \(\lambda\) from the 2-D flow solver, fast and fine grid | Delivered Isp |
 |---|---:|---:|---:|
-| Parabola, 24° and 9° | 0.9900 from the chart | 226.0 s | 1,164 K |
-| Truncated ideal contour | 0.9847 calculated | 224.8 s | 1,163 K |
+| Parabola, 24° and 9° | 0.9900, from the chart | 0.9847, 0.9856 | 226.0 s |
+| Truncated ideal contour | 0.9847, calculated | 0.9847, 0.9853 | 224.8 s |
 
-These two values of \(\lambda\) come from different methods, so the table does not show that the parabola is better. Compare the two shapes with the same method, such as the [2-D flow solver](fast-cfd.md).
+The two bells are equally good. The parabola looks better in the engine calculation only because its value comes from a [chart](nozzle-losses.md#divergence) that reads 0.5 % higher than the flow solver here. Compare two shapes with the same method.
 
 <a id="hand-checks"></a>
 ## Verification
