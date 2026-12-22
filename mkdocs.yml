@@ -109,6 +109,7 @@ nav:
       - Survival screens (blocked channel, axial, TBC, decomposition): models/heat-survival-screens.md
       - Injector face heat flux and plate temperature: models/heat-injector-face.md
       - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
+      - Sizing checks against rules of thumb: models/rules-of-thumb.md
       - Throttle map and sweep: models/engine-throttle.md
       - Test day on fixed hardware: models/test-day.md
       - Feed system (lines, tanks, pressurant, burn): models/feed-system.md
