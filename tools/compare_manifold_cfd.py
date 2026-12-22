@@ -9,7 +9,7 @@ predict   : BSEP-Sim blind prediction for the exact CFD geometry, written before
             0.0349 kg/s, exactly quadratic in m), exits are separate static p = 0 outlets.
             v1 (this file's output, written after the CFD team geometry reply and before any CFD number): channel
             dp = 4.19 bar (m/0.0349)^2, i.e. the porous zone as built. v0 used the TC-A regen channel dp curve,
-            which is not what the CFD contains; it is kept as bsep_predictions_v0_superseded.csv.
+            which is not what the CFD contains; it is kept as superseded/bsep_predictions_v0_superseded.csv.
             Only the inlet ring is in the CFD: the BSEP outlet ring is made huge so it contributes no loss.
             Branch = porous zone dp + Darcy friction over the full 40 mm stub + K_in 0.5 on the stub dynamic head,
             K_out 0 (static-pressure outlets).

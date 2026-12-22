@@ -65,17 +65,6 @@ def mach_from_area_ratio(eps, gamma, supersonic):
     return brentq(lambda m: area_ratio(m, gamma) - eps, 1e-9, 1.0 - 1e-12, xtol=1e-14)
 
 
-def prandtl_kinetic(gamma):
-    """Bartz 1957 Eq 8."""
-    return 4.0 * gamma / (9.0 * gamma - 5.0)
-
-
-def viscosity_bartz(mw_g_mol, T, omega=OMEGA_1957):
-    """Bartz 1957 Eq 9 converted to Pa s (1 lb/(in s) = 17.858 Pa s; T in K converted to R)."""
-    lb_in_s = 46.6e-10 * mw_g_mol ** 0.5 * (T * 1.8) ** omega
-    return lb_in_s * 0.45359237 / 0.0254
-
-
 def h_gas(d_throat, r_curv, mu0, cp0, pr0, g_throat, eps, mach, gamma, tw_over_t0,
           C=C_BARTZ_1957, omega=OMEGA_1957):
     """Bartz 1957 Eq 7 in SI [W m^-2 K^-1].

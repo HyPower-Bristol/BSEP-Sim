@@ -11,9 +11,11 @@ Divergent options follow Huzel & Huang, NASA SP-125 (1971), printed pp. 89-91:
   eps), the definition of fractional bell length on p. 90. The parabola is the unique one (quadratic Bezier) through
   N and E with the end slopes tan(theta_n), tan(theta_e). Huzel's figure uses R1 = 1.5 R_t and R2 = 0.382 R_t; here
   R1 and R2 are inputs. theta_n, theta_e are inputs (Fig 4-14 tabulates them only for eps >= 5).
+- toc: thrust-optimised contour of the same length and exit radius (Rao 1958, bsep_sim.geometry.rao): arc R2, then the wall that gives
+  the most thrust. Needs the gas gamma and the upstream throat arc.
 - tic: truncated ideal contour by the axisymmetric method of characteristics (bsep_sim.geometry.moc): downstream arc R2
   to the angle the characteristic net sets, then the wave-cancelling wall, cut at L_f x the 15 deg cone length (the
-  parabola's length definition). Needs the gas gamma.
+  parabola's length definition). Needs the gas gamma. With moc_start "transonic" the net starts in the transonic field of the arc R1.
 """
 
 from __future__ import annotations
@@ -22,6 +24,9 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+
+
+L_CYL_MAX = 1e5     # cylinder length over throat radius: _join merges points 1e-9 of the length apart, so a longer one loses the throat
 
 
 def cone_length(r_t, eps, r2, alpha):
@@ -70,7 +75,7 @@ def _join(pts):
 
 
 def build(r_t, r_c, l_cyl, theta_conv, r_cu, r1, r2, eps, divergent="parabola", alpha=None,
-          theta_n=None, theta_e=None, l_frac=None, n=200, gamma=None):
+          theta_n=None, theta_e=None, l_frac=None, n=200, gamma=None, moc_start="transonic"):
     """Angles in radians. r_c chamber radius, l_cyl cylindrical length, r_cu chamber-to-cone arc radius,
     r1/r2 throat upstream/downstream arc radii."""
     for k, v in dict(r_t=r_t, r_c=r_c, theta_conv=theta_conv, eps=eps).items():
@@ -112,15 +117,21 @@ def build(r_t, r_c, l_cyl, theta_conv, r_cu, r1, r2, eps, divergent="parabola", 
         pts.append((-r1 * np.sin(a), r_t + r1 * (1 - np.cos(a))))
         segs.append(("throat arc R1", x1, 0.0))
     r_e = r_t * math.sqrt(eps)
-    if divergent == "tic":
+    if divergent in ("tic", "toc"):
         if gamma is None or l_frac is None:
-            raise ValueError("tic divergent needs gamma and l_frac")
+            raise ValueError(f"{divergent} divergent needs gamma and l_frac")
         from bsep_sim.geometry import moc
-        mx, mr, _, _, th_T, _, _ = moc.tic(round(float(gamma), 5), r2 / r_t, eps, l_frac)
+        if divergent == "toc":
+            from bsep_sim.geometry import rao
+            b = rao.bell(*rao.key(gamma, r1 / r_t, r2 / r_t, eps, l_frac))
+            mx, mr, th_T, name = b["x"], b["r"], b["theta_n"], "thrust-optimised contour (Rao)"
+        else:
+            mx, mr, _, _, th_T, _, _ = moc.tic(round(float(gamma), 5), r2 / r_t, eps, l_frac, round(r1 / r_t, 6) if moc_start == "transonic" else None)
+            name = "ideal contour (MOC, truncated)"
         xT = r2 * math.sin(th_T)
         pts.append((mx * r_t, mr * r_t))
         segs.append(("throat arc R2", 0.0, xT))
-        segs.append(("ideal contour (MOC, truncated)", xT, float(mx[-1] * r_t)))
+        segs.append((name, xT, float(mx[-1] * r_t)))
         x, r = _join(pts)
         return Contour(x=x, r=r, r_t=r_t, x_injector=x_inj, x_exit=float(mx[-1] * r_t), segments=tuple(segs))
     if divergent == "cone":
@@ -134,7 +145,7 @@ def build(r_t, r_c, l_cyl, theta_conv, r_cu, r1, r2, eps, divergent="parabola", 
             raise ValueError("need 0 < theta_e < theta_n < pi/2 and l_frac > 0")
         th = theta_n
     else:
-        raise ValueError("divergent must be 'cone', 'parabola' or 'tic'")
+        raise ValueError("divergent must be 'cone', 'parabola', 'tic' or 'toc'")
     xn, yn = r2 * math.sin(th), r_t + r2 * (1 - math.cos(th))
     if yn >= r_e:
         raise ValueError("downstream arc reaches the exit radius: reduce r2")
@@ -170,5 +181,8 @@ def l_cyl_for_lstar(l_star, **kw):
     base = build(l_cyl=0.0, **kw)
     v_need = l_star * math.pi * kw["r_t"] ** 2 - base.chamber_volume()
     if v_need < 0:
-        raise ValueError("convergent section alone exceeds the target L*")
-    return v_need / (math.pi * kw["r_c"] ** 2)
+        raise ValueError(f"L* (chamber.l_star) of {l_star:.3g} m is too short: the convergent section alone exceeds it, at {base.l_star():.3g} m")
+    l_cyl = v_need / (math.pi * kw["r_c"] ** 2)
+    if not l_cyl <= L_CYL_MAX * kw["r_t"]:
+        raise ValueError(f"L* (chamber.l_star) of {l_star:.3g} m is too long: the cylinder would be {l_cyl:.3g} m, over {L_CYL_MAX:.0e} throat radii")
+    return l_cyl

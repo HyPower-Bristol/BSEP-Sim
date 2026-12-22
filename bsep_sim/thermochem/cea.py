@@ -207,11 +207,16 @@ def _card_name(prefix, h, T):
 
 
 def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
+    from bsep_sim.thermochem import userprop
     tf = 298.15 if fuel_T is None else fuel_T
-    fuel, w = parse_fuel(fuel)
+    user = fuel if userprop.is_user(fuel) else None
+    fuel, w = ("USER", 0.0) if user else parse_fuel(fuel)
     wt = f"{100 * (1 - w):.6f}" if w else "100."
     # species names deliberately absent from thermo.inp so CEA uses the card formula and enthalpy
-    if fuel == "IPA":
+    if user:
+        line, hf = userprop.card(user, "fuel", tf)
+        tag = "USRF" + hashlib.sha1(user.encode()).hexdigest()[:8]
+    elif fuel == "IPA":
         hf = ipa_card_enthalpy(dfh_source, fuel_T, fuel_p)
         line = f"fuel IPA-liq-bsep C 3 H 8 O 1 wt%={wt} h,cal={hf / CAL:.4f} t(k)={tf:.3f}"
         tag = "IPAL"
@@ -241,6 +246,10 @@ def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
         ho, to = n2o_card_enthalpy(ox_T, ox_p), ox_T
         oname = _card_name("N2OB", ho, to)
         add_new_oxidizer(oname, f"oxid N2O-bsep N 2 O 1 wt%=100. h,cal={ho / CAL:.4f} t(k)={to:.3f}")
+    elif userprop.is_user(ox):
+        text, ho = userprop.card(ox, "oxid", ox_T)
+        oname = _card_name("USRO" + hashlib.sha1(ox.encode()).hexdigest()[:8], ho, ox_T or 0.0)
+        add_new_oxidizer(oname, text)
     else:
         raise ValueError(f"oxidiser must be one of {OXIDIZERS}")
     _rc.ROCKETCEA_DATA_DIR = _data_dir()
@@ -265,14 +274,23 @@ class Performance:
     h_fuel_J_mol: float
     h_ox_J_mol: float
     dfh_source: str
+    pinj_over_pinf: float = 1.0      # finite-area combustor: injector-end pressure over the stagnation pressure feeding the nozzle
+    chamber_mach: float | None = None
+    freeze_eps: float | None = None
 
 
 def performance(pc_pa, of, eps, dfh_source, frozen=False, p_amb_pa=None,
-                fuel_T=298.15, fuel_p=0.101325e6, ox_T=None, ox_p=None, fuel="IPA", ox="LOX"):
+                fuel_T=298.15, fuel_p=0.101325e6, ox_T=None, ox_p=None, fuel="IPA", ox="LOX", finite_area_cr=None, freeze_eps=None):
     """Ideal performance at chamber pressure pc_pa, mixture ratio of, area ratio eps.
 
     fuel_T/fuel_p: IPA injection state (liquid); ox_T/ox_p: LOx injection state (None: CEA's 90.17 K).
+    finite_area_cr: contraction ratio of a finite-area combustor (thermochem/expansion.py). pc_pa is then the injector-end pressure, c* and
+    the thrust coefficients stay referred to it, and the nozzle runs from the lower stagnation pressure.
+    freeze_eps: area ratio from which the composition is held (1 = throat; frozen=True freezes at the chamber instead).
     """
+    if finite_area_cr is not None or freeze_eps is not None:
+        return _performance_expansion(pc_pa, of, eps, dfh_source, frozen, p_amb_pa, finite_area_cr, freeze_eps,
+                                      dict(fuel_T=fuel_T, fuel_p=fuel_p, ox_T=ox_T, ox_p=ox_p, fuel=fuel, ox=ox))
     if dfh_source not in IPA_DFH_LIQ:
         raise ValueError(f"dfh_source must be one of {sorted(IPA_DFH_LIQ)}")
     c, hf, ho = _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel, ox)
@@ -292,6 +310,24 @@ def performance(pc_pa, of, eps, dfh_source, frozen=False, p_amb_pa=None,
         cf_amb = isp_amb * G0 / cstar
     return Performance(pc_pa, of, eps, frozen, cstar, isp_vac, cf_vac, isp_amb, cf_amb, mode,
                        tc_R * 5.0 / 9.0, mw, gam, hf, ho, dfh_source)
+
+
+def _performance_expansion(pc_pa, of, eps, dfh_source, frozen, p_amb_pa, cr, freeze_eps, kw):
+    from dataclasses import replace
+    from bsep_sim.thermochem import expansion as ex
+    if frozen and freeze_eps is not None:
+        raise ValueError("choose frozen (at the chamber) or a freeze point, not both")
+    prop = {k: kw[k] for k in ("fuel", "ox", "ox_T", "ox_p")}
+    fa = ex.finite_area(pc_pa, of, cr, dfh_source, kw["fuel_T"], prop) if cr is not None else None
+    r = fa.pinj_over_pinf if fa is not None else 1.0
+    p = performance(pc_pa / r, of, eps, dfh_source, frozen=frozen, p_amb_pa=p_amb_pa, **kw)
+    d = 0.0
+    if freeze_eps is not None:
+        d = ex.frozen_from(pc_pa / r, of, freeze_eps, eps, dfh_source, kw["fuel_T"], prop).isp_vac - p.isp_vac
+    cs = p.cstar * r
+    amb = None if p.isp_amb is None else p.isp_amb + d
+    return replace(p, pc_pa=pc_pa, cstar=cs, isp_vac=p.isp_vac + d, cf_vac=(p.isp_vac + d) * G0 / cs, isp_amb=amb, cf_amb=None if amb is None else amb * G0 / cs,
+                   pinj_over_pinf=r, chamber_mach=None if fa is None else fa.mach, freeze_eps=freeze_eps)
 
 
 def performance_spread(pc_pa, of, eps, **kw):

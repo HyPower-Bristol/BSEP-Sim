@@ -11,6 +11,7 @@ from bsep_sim.flight import flutter
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.needs_data
 def test_eq19_matches_extracted_table_and_worked_example():
     p = ROOT / "data/extracted/flight/Martin1958_TN4197_eq19_X_computed.csv"
     rows = list(csv.DictReader(l for l in open(p, encoding="utf-8") if not l.startswith("#")))

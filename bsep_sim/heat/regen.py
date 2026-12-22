@@ -92,6 +92,8 @@ class Channels:
     roof: Callable[[float], tuple] | None = None   # x -> (g1, g2) rad, roof facets that follow the wall slope; replaces gable_deg
     ra_faces: Callable[[float], list] | None = None  # x -> [(Ra_i m, perimeter weight_i, ...)]: Ra of each face by print orientation
     #                                       (heat.roughness_orientation); None = one Ra / roughness for the whole channel
+    curvature: Callable[[float], float] | None = None   # x -> path curvature normal to the wall, 1/m (heat.curvature); None = straight-channel
+    #                                       h and friction
     ra_mix: str = "ra"                    # how the faces combine: 'ra' area-weighted Ra then Eq 9, 'ks' mean of per-face ks, 'f' mean of per-face f
     roof_shape: str = "gable"             # 'gable' (roof wall bent about an apex, floor narrowed) or 'parallelogram' (both side walls lean the
     #                                       same way by the smaller roof angle, floor keeps the full width, section area w x h)
@@ -106,6 +108,12 @@ class Channels:
         """Darcy f at the channel roughness. With face roughness (ra_faces) and x: 'ra' = Colebrook at Eq 9 of the perimeter-weighted
         Ra (Eq 9 was fitted to area-weighted Ra, Stimpson et al. 2016 Tables 1-2); 'ks' = Colebrook at the perimeter-weighted
         per-face ks (each face clipped at ks >= 0); 'f' = perimeter-weighted per-face Colebrook f. One angle reproduces rel_roughness."""
+        if self.curvature is not None and x is not None:
+            from bsep_sim.heat import curvature as cv
+            return self._friction_straight(re, dh, x) * cv.friction_factor_ratio(re, dh, self.curvature(x))
+        return self._friction_straight(re, dh, x)
+
+    def _friction_straight(self, re, dh, x):
         if self.ra_faces is None or x is None:
             return colebrook(re, self.rel_roughness(dh))
         fc = self.ra_faces(x)
@@ -117,6 +125,13 @@ class Channels:
         if self.ra_mix == "f":
             return sum(colebrook(re, eq9(r)) * w for r, w, *_ in fc)
         raise ValueError("ra_mix must be 'ra', 'ks' or 'f'")
+
+    def floor_factor(self, re, dh, x):
+        """Factor on h at the liner face of a curved channel (heat.curvature); 1 with the option off. Side walls take h itself."""
+        if self.curvature is None:
+            return 1.0
+        from bsep_sim.heat import curvature as cv
+        return cv.face_factor(re, dh, self.curvature(x))
 
     def roof_facets(self, x):
         """(g1, g2, f): roof facet angles and the apex height as a fraction of the channel height. Parallelogram: one facet over the
@@ -186,6 +201,8 @@ class StationResult:
     h_c: list = field(default_factory=list)
     eta: list = field(default_factory=list)
     velocity: list = field(default_factory=list)
+    psi_floor: list = field(default_factory=list)   # factor on h_c at the liner face of the channel (curvature)
+    Re: list = field(default_factory=list)          # coolant, bulk properties, hydraulic diameter
     flags: list = field(default_factory=list)
 
     def arrays(self):
@@ -211,6 +228,7 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
     G = mdot / m / area
     re = G * dh / b.mu
     pr = b.cp * b.mu / b.k
+    psi = channels.floor_factor(re, dh, x)
 
     def balance(Twg):
         qg, fl = gas.q(x, Twg)
@@ -222,7 +240,7 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
         ctx = dict(bulk=b, wall=wst, Re=re, Pr=pr, Dh=dh, l_from_inlet=max(s_from_inlet, 1e-9), x=x, p=p)
         hc = coolant_h(ctx)
         eta = fin_efficiency(hc, k_wall(Twc), land, h)
-        Qc = hc * (Twc - b.T) * (floor + eta * sides) * channels.path_factor(x)
+        Qc = hc * (Twc - b.T) * (psi * floor + eta * sides) * channels.path_factor(x)
         return dict(res=Qp - Qc, q=qg, Qp=Qp, Twc=Twc, hc=hc, eta=eta, flag=fl)
 
     Twg = brentq(lambda T: balance(T)["res"], b.T, gas.t_drive(x) - 1e-9, xtol=1e-9, rtol=1e-13)
@@ -235,7 +253,7 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
         out["eta"] = fin_efficiency(out["hc"], k_wall(out["Twc"]), land, h)
         out["flag"] = out["flag"] or ("gas-side driving temperature at or below the coolant bulk temperature: "
                                       "the model takes no heat flux here (hot wall at or below the coolant)")
-    out.update(Qch=m * out["Qp"], Twg=Twg, Tb=b.T, rho=b.rho, mu=b.mu, G=G, Dh=dh, area=area, pitch=pitch, Re=re, x=x)
+    out.update(Qch=m * out["Qp"], Twg=Twg, Tb=b.T, rho=b.rho, mu=b.mu, G=G, Dh=dh, area=area, pitch=pitch, Re=re, x=x, psi=psi)
     return out
 
 
@@ -323,7 +341,7 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
     for x, s_, p_, c in rows:
         res.x.append(x); res.s.append(s_); res.q.append(c["q"]); res.T_wg.append(c["Twg"]); res.T_wc.append(c["Twc"])
         res.T_b.append(c["Tb"]); res.p.append(p_); res.h_c.append(c["hc"]); res.eta.append(c["eta"])
-        res.velocity.append(c["G"] / c["rho"]); res.flags.append([c["flag"]] if c["flag"] else [])
+        res.velocity.append(c["G"] / c["rho"]); res.psi_floor.append(c["psi"]); res.Re.append(c["Re"]); res.flags.append([c["flag"]] if c["flag"] else [])
     res.H_out = H
     res.H_in = st.h
     res.Qp = [r[3]["Qp"] for r in rows]

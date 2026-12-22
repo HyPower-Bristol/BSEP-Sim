@@ -11,7 +11,6 @@ function wikiStyle(fr) {
   const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue('--' + k).trim();
   const bg = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || [255, 255, 255], dark = (bg[0] * .299 + bg[1] * .587 + bg[2] * .114) < 128;
   d.body.setAttribute('data-md-color-scheme', dark ? 'slate' : 'default'); d.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  if (!d.getElementById('bsepWikiLook')) { const l = d.createElement('link'); l.id = 'bsepWikiLook'; l.rel = 'stylesheet'; l.href = '/web/css/wiki.css'; d.head.appendChild(l) }
   let st = d.getElementById('bsepWikiTheme'); if (!st) { st = d.createElement('style'); st.id = 'bsepWikiTheme'; d.head.appendChild(st) }
   st.textContent = ':root,[data-md-color-scheme]{--md-default-bg-color:' + v('bg') + ';--md-default-fg-color:' + v('ink') + ';--md-default-fg-color--light:' + v('ink2') + ';--md-default-fg-color--lighter:' + v('line') + ';--md-default-fg-color--lightest:' + v('line') +
     ';--md-primary-fg-color:' + v('card') + ';--md-primary-bg-color:' + v('ink') + ';--md-primary-bg-color--light:' + v('ink2') + ';--md-accent-fg-color:' + v('accent') + ';--md-typeset-a-color:' + v('accent') + ';--md-typeset-color:' + v('ink') +

@@ -16,7 +16,7 @@
 | 19810002721, 19840003251, 19820022536 Aerojet dumps | Cg profiles, carbon factors, film cases | see pages | yes |
 | 20050209932 Marshall, 20060047645 Jones | GO2/GH2 single-element heat flux, Pc^0.8 collapse | see pages | yes |
 | 19930018343/46 Niiya | No heat-transfer content (negative result) | see pages | n/a |
-| 19840003250 Michel CR-171714 Vol II | LOX/ethanol OFO (tests 153-160) and PAT (161-169) 9-station calorimeter flux, Cg, performance, Appendix C gas properties; LOX/propane Tables XI, VIII; GOX/ethanol Table XXI; station areas | PDF 88, 102, 122, 160-162, 189, 199-200, 207, 228, 284-290 | yes (200-300 dpi); time-history and profile figures not digitised |
+| 19840003250 Schoenman CR-171714 Vol II | LOX/ethanol OFO (tests 153-160) and PAT (161-169) 9-station calorimeter flux, Cg, performance, Appendix C gas properties; LOX/propane Tables XI, VIII; GOX/ethanol Table XXI; station areas | PDF 88, 102, 122, 160-162, 189, 199-200, 207, 228, 284-290 | yes (200-300 dpi); time-history and profile figures not digitised |
 | PMC8187832 Pizzarelli | Spreadsheets now held (488 rows: 61 O2-kerosene, 15 O2-C2H5OH, 9 O2-C3H8); columns and licence recorded | xlsx in data/external/manual/PMC__pizzarelli2021-throat-ht-dataset | structure checked; values not checked vs originals |
 
 ## Key findings and conflicts
@@ -24,6 +24,6 @@
 - Carbon resistance eq. Rd = exp(9.0 - 0.51 G) appears in Masters and LaBotz; LaBotz Fig. 43 plots about 0.41. Source of both: Cook CR-159790 (missing).
 - LOX/RP-1 calorimeter throat flux is about 60 percent (Masters, at 13.65 MPa) to about 70 percent (LaBotz, 138 bar) above design prediction; May: 20-25 percent above SCALE. Solid-motor and heated-air data show over-prediction. Sign depends on source (prediction method unidentified in the NASA reports).
 - JPL TR 32-415 confirmed as heated-air data (Pt 30-250 psia).
-- Michel CR-171714 (Vol II, Tasks II/IV hot-fire data, LOX/ethanol and LOX/propane) is now held as data/literature/ntrs/19840003250.pdf (cover stamp NASA-CR-171714; 293 PDF pp, printed = PDF - 15); its tables are now extracted (see 19840003250.md; Pc 194-396 psia only). Pizzarelli xlsx also carries 15 LOX/ethanol throat rows from Task II.
+- Schoenman CR-171714 (Vol II, Tasks II/IV hot-fire data, LOX/ethanol and LOX/propane) is now held as data/literature/ntrs/19840003250.pdf (cover stamp NASA-CR-171714; 293 PDF pp, printed = PDF - 15); its tables are now extracted (see 19840003250.md; Pc 194-396 psia only). Pizzarelli xlsx also carries 15 LOX/ethanol throat rows from Task II.
 - Film mixing in SP-8124: 1.5 to 4 times faster than model; Pc x F laminarisation threshold quoted three ways in SP-8124.
 - Masters Table I/text: Michel series 7 propellant printed LOX/ethanol in table vs GOX/ethanol in text.
