@@ -2,6 +2,7 @@
 stage: extension
 facts:
   Decides: Whether to bolt a longer nozzle onto a finished engine, cut its nozzle back, or fit a different one
+  features: [T12]
   Gives: Thrust and specific impulse against altitude, separation, side load, wall temperature, mass and the load on the joint
   Command line: "`bsep extension`, and `--extend`, `--cut` and `--swap` on `bsep fire`"
   Known error: Separation and side loads are UNVALIDATED, because no data for small engines are held

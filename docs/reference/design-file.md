@@ -21,7 +21,7 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
 | `operating.pc` | Chamber pressure, Pa (injector-end stagnation) | Pa | **Needed** |
-| `operating.of` | O/F mass ratio. Oxidiser/fuel mass ratio |  | **Needed** |
+| `operating.of` | Mass of oxidiser over mass of fuel |  | **Needed** |
 | `operating.eta_cstar` | C\* efficiency (input value) |  | **Needed** |
 | `operating.p_amb` | Ambient pressure, Pa | Pa | `101325` |
 | `operating.ipa_dfh_source` | Source of the enthalpy of formation of IPA: `chao_rossini_1965`, `snelson_skinner_1961`, `parks_1950` |  | `chao_rossini_1965` |
@@ -61,9 +61,9 @@ Size and shape of the chamber and nozzle. See [Nozzle](../guide/nozzle.md).
 |---|---|---|---|
 | `chamber.thrust` | Sea-level thrust target, N (sizes the throat) | N |  |
 | `chamber.r_t` | Throat radius, m (alternative to thrust) | m |  |
-| `chamber.eps` | Nozzle area ratio. Nozzle exit area ratio |  | **Needed** |
+| `chamber.eps` | Nozzle exit area ratio |  | **Needed** |
 | `chamber.contraction` | Contraction ratio. Chamber/throat area ratio |  | **Needed** |
-| `chamber.l_star` | Characteristic length, m | m | **Needed** |
+| `chamber.l_star` | Characteristic length | m | **Needed** |
 | `chamber.theta_conv_deg` | Half angle of the cone before the throat | ° | **Needed** |
 | `chamber.r_cu_over_rt` | Chamber-to-cone arc radius / r_t |  | **Needed** |
 | `chamber.r1_over_rt` | Upstream throat radius / r_t |  | **Needed** |
@@ -90,36 +90,36 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].passes` | Number of interleaved legs for layout multi_pass |  | `3` |
 | `cooling[].x_from` | Span start: name or x [m] from the throat (+ downstream) |  | `injector` |
 | `cooling[].x_to` | Span end |  | `exit` |
-| `cooling[].width.chamber` | At chamber | m | **Needed** |
-| `cooling[].width.throat` | At throat | m | **Needed** |
-| `cooling[].width.exit` | At exit | m | **Needed** |
-| `cooling[].width.points` | Profile points [x / r_t, value]. [[x / throat radius, value], ...], x increasing (throat 0, + downstream). None = chamber/throat/exit |  |  |
-| `cooling[].height.chamber` | At chamber | m | **Needed** |
-| `cooling[].height.throat` | At throat | m | **Needed** |
-| `cooling[].height.exit` | At exit | m | **Needed** |
-| `cooling[].height.points` | Profile points [x / r_t, value]. [[x / throat radius, value], ...], x increasing (throat 0, + downstream). None = chamber/throat/exit |  |  |
-| `cooling[].wall.chamber` | At chamber | m | **Needed** |
-| `cooling[].wall.throat` | At throat | m | **Needed** |
-| `cooling[].wall.exit` | At exit | m | **Needed** |
-| `cooling[].wall.points` | Profile points [x / r_t, value]. [[x / throat radius, value], ...], x increasing (throat 0, + downstream). None = chamber/throat/exit |  |  |
-| `cooling[].helix_deg` | Channel angle to the axis. Constant channel angle to the generatrix, deg | ° | `0` |
+| `cooling[].width.chamber` | Channel width at the chamber | m | **Needed** |
+| `cooling[].width.throat` | Channel width at the throat | m | **Needed** |
+| `cooling[].width.exit` | Channel width at the exit | m | **Needed** |
+| `cooling[].width.points` | Channel width as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m |  |  |
+| `cooling[].height.chamber` | Channel height at the chamber | m | **Needed** |
+| `cooling[].height.throat` | Channel height at the throat | m | **Needed** |
+| `cooling[].height.exit` | Channel height at the exit | m | **Needed** |
+| `cooling[].height.points` | Channel height as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m |  |  |
+| `cooling[].wall.chamber` | Liner thickness at the chamber | m | **Needed** |
+| `cooling[].wall.throat` | Liner thickness at the throat | m | **Needed** |
+| `cooling[].wall.exit` | Liner thickness at the exit | m | **Needed** |
+| `cooling[].wall.points` | Liner thickness as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m |  |  |
+| `cooling[].helix_deg` | Channel angle to the axis. Constant channel angle to the generatrix | ° | `0` |
 | `cooling[].helix_points` | Channel angle profile [x / r_t, deg]. [[x / throat radius, angle deg], ...]: angle varying along the axis. Replaces helix_deg |  |  |
 | `cooling[].split_outside` | Channel split span [x1, x2] / r_t. [x1, x2] / throat radius: each channel is split in two upstream of x1 and downstream of x2 (n_channels counts them unsplit, at the throat). Single layout only |  |  |
-| `cooling[].roughness` | Roughness (sand-grain). Equivalent sand-grain roughness, m | m | `0` |
-| `cooling[].ra` | Measured roughness Ra. Measured arithmetic roughness Ra, m: ks from Stimpson 2016 Eq 9 (LPBF channels). Replaces roughness | m |  |
-| `cooling[].roof_gable_deg` | Printed roof gable angle. Printed-roof gable angle, deg (teardrop channel). Steady march only, the transient and wall-stress models keep the rectangle | ° | `0` |
+| `cooling[].roughness` | Equivalent sand-grain roughness | m | `0` |
+| `cooling[].ra` | Measured arithmetic roughness Ra, m: ks from Stimpson 2016 Eq 9 (LPBF channels). Replaces roughness | m |  |
+| `cooling[].roof_gable_deg` | Printed-roof gable angle, deg (teardrop channel). Steady march only, the transient and wall-stress models keep the rectangle | ° | `0` |
 | `cooling[].roof_overhang_deg` | Shallowest channel roof allowed, from horizontal. Channel roof shaped along the engine so that no roof face is closer than this to horizontal, deg. Replaces roof_gable_deg | ° |  |
 | `cooling[].roof_overhang_points` | [[x / throat radius, deg], ...]: the roof overhang limit varying along the axis (the printed 3-D channel needs more than the slope rule gives where the wall curves). Replaces the number in roof_overhang_deg, which stays the switch |  |  |
 | `cooling[].roof_shape` | Section of a roof_overhang_deg channel: gable (roof wall bent about an apex, liner floor narrowed) or parallelogram (both side walls lean the same way by the smaller roof angle, floor keeps its full width): `gable`, `parallelogram` |  | `gable` |
 | `cooling[].roof_helix_at` | Radius at which the roof angle sees the helix: a constant-pitch helix is steeper at the closeout than at the liner, so 'closeout' sizes the roof for the steeper angle: `liner`, `closeout` |  | `liner` |
 | `cooling[].build` | Print direction, used with roof_overhang_deg and roughness_orientation: `nozzle_up`, `nozzle_down` |  | `nozzle_up` |
-| `cooling[].roughness_orientation.curve` | Published Ra(xi) table. See docs/models/heat-roughness-orientation.md: `composite`, `stimpson2016`, `raeymaekers2025_2c`, `kasperovich2021_lsm`, `kasperovich2021_lsm_opt` |  | `composite` |
+| `cooling[].roughness_orientation.curve` | Published Ra(xi) table: `composite`, `stimpson2016`, `raeymaekers2025_2c`, `kasperovich2021_lsm`, `kasperovich2021_lsm_opt` |  | `composite` |
 | `cooling[].roughness_orientation.points` | Profile points [x / r_t, value]. [[xi deg, Ra m], ...] replaces curve. Xi is the angle between the outward face normal and the build direction |  |  |
 | `cooling[].roughness_orientation.mix` | Ra: Eq 9 of the perimeter-weighted Ra (basis of Eq 9). Ks: mean of per-face ks. F: mean of per-face friction factors: `ra`, `ks`, `f` |  | `ra` |
 | `cooling[].corner_fillet` | Channel corner radius, m (steady march only) | m | `0` |
 | `cooling[].direction` | Against the gas or with it: `counter`, `co` |  | `counter` |
 | `cooling[].p_in` | Coolant inlet pressure, Pa. None = solved so the jacket outlet meets the injector requirement Pc (1 + dp_inj/Pc) from `feed` | Pa |  |
-| `cooling[].T_in` | Coolant inlet temperature, K | K | **Needed** |
+| `cooling[].T_in` | Coolant inlet temperature | K | **Needed** |
 | `cooling[].flow_fraction` | Jacket share of the propellant flow. Fraction of that propellant's flow through the jacket |  | `1` |
 | `cooling[].correlation` | Heat transfer to the coolant: `dittus_boelter`, `spencer_rousar` |  | `dittus_boelter` |
 | `cooling[].curvature` | Path-curvature factor of a helical or contoured channel on the coolant h at the liner face and on friction (Taylor 1968 and 1970 after Ito). UNVALIDATED for liquid coolants: `none`, `taylor` |  | `none` |
@@ -134,7 +134,7 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].manifold.gammas` | Side-flow axial momentum fractions (0..1) |  | `[0.0, 1.0]` |
 | `cooling[].manifold.K_in` | Loss coefficient where a channel starts |  | `0.5` |
 | `cooling[].manifold.K_out` | Loss coefficient where a channel ends |  | `1` |
-| `cooling[].manifold.roughness` | Roughness (sand-grain). Header equivalent sand-grain roughness, m | m | `0` |
+| `cooling[].manifold.roughness` | Header equivalent sand-grain roughness | m | `0` |
 
 ## `feed`
 
@@ -142,8 +142,8 @@ Pressures of the supply and losses on the way to the engine. See [Feed](../guide
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `feed.p_fuel_delivery` | Fuel delivery pressure (abs). Max fuel delivery pressure at the interface, Pa abs | Pa | **Needed** |
-| `feed.p_ox_delivery` | Oxidiser delivery pressure (abs). Max oxidiser delivery pressure at the interface, Pa abs | Pa | **Needed** |
+| `feed.p_fuel_delivery` | Max fuel delivery pressure at the interface, Pa abs | Pa | **Needed** |
+| `feed.p_ox_delivery` | Max oxidiser delivery pressure at the interface, Pa abs | Pa | **Needed** |
 | `feed.dp_inj_over_pc_fuel` | Fuel injector pressure drop over chamber pressure |  | **Needed** |
 | `feed.dp_inj_over_pc_ox` | Oxidiser injector pressure drop over chamber pressure |  | **Needed** |
 | `feed.dp_lines_fuel` | Pressure lost in the fuel lines | Pa | `0` |
@@ -188,9 +188,9 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.ox.rating` | Pressure rating of the line, Pa abs. Checked against the start and stop peaks |  |  |
 | `feed_system.ox.collapse` | Gas drawn / gas needed with no heat loss to the propellant |  | `1` |
 | `feed_system.gas` | Gas that presses the tanks: `N2`, `HE` |  | `N2` |
-| `feed_system.bottle.volume` | m3 |  | **Needed** |
-| `feed_system.bottle.p` | Pa abs |  | **Needed** |
-| `feed_system.bottle.T` | K |  | `293.15` |
+| `feed_system.bottle.volume` | Volume | m³ | **Needed** |
+| `feed_system.bottle.p` | Gas pressure in the full bottle at the start, Pa abs |  | **Needed** |
+| `feed_system.bottle.T` | Temperature | K | `293.15` |
 | `feed_system.gas_model` | Heat exchange of the stored and tank gas: none, or enough to hold the start temperature. The real case lies between: `adiabatic`, `isothermal` |  | `adiabatic` |
 | `feed_system.start.fuel.valve` | Index of the main valve in the line (None: the first ball, butterfly, gate or poppet valve) |  |  |
 | `feed_system.start.fuel.open_at` | Time at which the valve starts to open |  | `0` |
@@ -210,27 +210,27 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.sequence.chill.p` | Line pressure while it chills, Pa abs |  | **Needed** |
 | `feed_system.sequence.chill.vent_cda` | Effective area the gas leaves through, m2 |  | **Needed** |
 | `feed_system.sequence.chill.past_valve` | False: up to the main valve, with a bleed there. true: the whole line, gas leaves through the engine |  | no |
-| `feed_system.sequence.chill.wall` | Hot-wall (liner) thickness. Wall of the pipes that hold no wall thickness of their own, m | m |  |
+| `feed_system.sequence.chill.wall` | Hot-wall (liner) thickness. Wall of the pipes that hold no wall thickness of their own | m |  |
 | `feed_system.sequence.chill.material` | Material of the pipes: `SS304`, `AL6061` |  | `SS304` |
 | `feed_system.sequence.chill.metal[].name` | Name of the design, used for the result folders |  | `` |
 | `feed_system.sequence.chill.metal[].at` | Index of the line part it sits at |  | **Needed** |
-| `feed_system.sequence.chill.metal[].mass` | Kg |  | **Needed** |
+| `feed_system.sequence.chill.metal[].mass` | Mass | kg | **Needed** |
 | `feed_system.sequence.chill.metal[].material` | Material: `SS304`, `AL6061` |  | `SS304` |
-| `feed_system.sequence.chill.T_start` | Pre-fire wall temperature. Temperature of the metal before the chill, K | K | `293.15` |
+| `feed_system.sequence.chill.T_start` | Pre-fire wall temperature. Temperature of the metal before the chill | K | `293.15` |
 | `feed_system.sequence.chill.time` | Planned chill time, s (None: only the lower bound is known, and the chill is reported as not checked) |  |  |
 | `feed_system.sequence.purge_fuel.p` | Purge supply pressure, Pa abs |  | **Needed** |
 | `feed_system.sequence.purge_fuel.cda` | Effective area of the purge line, m2 |  | **Needed** |
-| `feed_system.sequence.purge_fuel.T` | K |  | `293.15` |
+| `feed_system.sequence.purge_fuel.T` | Temperature | K | `293.15` |
 | `feed_system.sequence.purge_fuel.volumes` | Volumes of gas passed before the start and after the liquid is out |  | **Needed** |
 | `feed_system.sequence.purge_ox.p` | Purge supply pressure, Pa abs |  | **Needed** |
 | `feed_system.sequence.purge_ox.cda` | Effective area of the purge line, m2 |  | **Needed** |
-| `feed_system.sequence.purge_ox.T` | K |  | `293.15` |
+| `feed_system.sequence.purge_ox.T` | Temperature | K | `293.15` |
 | `feed_system.sequence.purge_ox.volumes` | Volumes of gas passed before the start and after the liquid is out |  | **Needed** |
 | `feed_system.sequence.hold` | Wait between the end of the chill and purge and the start command, s |  | **Needed** |
 | `feed_system.sequence.burn` | Burn time. Start command to stop command, s | s | **Needed** |
 | `feed_system.trapped[].name` | Name of the line segment |  | `Segment` |
 | `feed_system.trapped[].side` | Propellant in the segment: `fuel`, `ox` |  | **Needed** |
-| `feed_system.trapped[].volume` | m3 |  | **Needed** |
+| `feed_system.trapped[].volume` | Volume | m³ | **Needed** |
 | `feed_system.trapped[].p` | Pressure when shut in, Pa abs |  | **Needed** |
 | `feed_system.trapped[].T` | Liquid temperature when shut in, K (None: the tank liquid) |  |  |
 | `feed_system.trapped[].T_env` | Hottest the segment can get, K |  | **Needed** |
@@ -263,7 +263,7 @@ Ports and size limits of the ring that feeds the jacket. See [Jacket manifold sh
 | `manifold_shape.gammas` | Share of the ring speed the channel flow keeps, 0 to 1. Every value is run |  | `[0.0, 1.0]` |
 | `manifold_shape.K_in` | Channel entry loss on its dynamic head (sharp edge) |  | `0.5` |
 | `manifold_shape.K_out` | Channel exit loss on its dynamic head |  | `1` |
-| `manifold_shape.roughness` | Roughness (sand-grain). Sand-grain roughness of the ring, m | m | `0` |
+| `manifold_shape.roughness` | Sand-grain roughness of the ring | m | `0` |
 
 ## `igniter`
 
@@ -286,7 +286,7 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.modulus_condition` | Material table for the modulus |  | `wrought_SM_T4` |
 | `structures.expansion_condition` | Material table for the thermal expansion |  | `wrought_SM_T5` |
 | `structures.skip_life_without_ra` | Tensile table without RA: report yield and shakedown, LCF life not assessed (NaN), and the run continues |  | no |
-| `structures.T_start` | Pre-fire wall temperature. Uniform pre-fire temperature of the cycle definition, K | K | `293.15` |
+| `structures.T_start` | Pre-fire wall temperature. Uniform pre-fire temperature of the cycle definition | K | `293.15` |
 | `structures.closeout_thickness` | Channel closeout thickness, m: adds the closeout-restraint membrane to the yield screen. None leaves it out (screen then non-conservative at the hot face) | m |  |
 | `structures.RA_pct` | Reduction of area if the tensile table has none |  |  |
 | `structures.required_sf_yield` | Yield factor that a design has to reach |  |  |
@@ -306,7 +306,7 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.flange.gasket_load` | Seal compression load, N |  | `0` |
 | `structures.flange.preload_stress` | Bolt preload stress, Pa (for the separation margin) |  |  |
 | `structures.injector_plate.radius` | Clamped radius, m |  | **Needed** |
-| `structures.injector_plate.thickness` | Layer thickness. M | m | **Needed** |
+| `structures.injector_plate.thickness` | Thickness | m | **Needed** |
 | `structures.injector_plate.T` | Plate temperature for the allowables, K (None = T_start) |  |  |
 
 ## `film`
@@ -315,7 +315,7 @@ A film of fuel along the wall. The model failed its test, so take no credit for 
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `film.fraction` | Film fraction of the fuel flow. Film flow as a fraction of total fuel flow |  | **Needed** |
+| `film.fraction` | Film flow as a fraction of total fuel flow |  | **Needed** |
 | `film.x_injection` | Place where the film enters, a name or a distance from the throat |  | `injector` |
 | `film.state` | Liquid needs X_e inside SP-8124 Fig B-1: `gas`, `liquid` |  | `gas` |
 | `film.t_inj` | Film injection temperature, K |  | `293.15` |
@@ -341,7 +341,7 @@ A ceramic coating on the hot wall. See [Extra cooling checks](../models/heat-sur
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `coating.thickness` | Layer thickness. Coating thickness, m | m | **Needed** |
+| `coating.thickness` | Layer thickness. Coating thickness | m | **Needed** |
 | `coating.conductivity` | Layer conductivity. Coating conductivity, W/(m K) | W/(m K) | **Needed** |
 | `coating.bond_thickness` | Bond coat thickness, m (0 = bond line at the metal) |  | `0` |
 | `coating.bond_conductivity` | Bond coat conductivity, W/(m K). Needed if bond_thickness > 0 |  |  |
@@ -356,7 +356,7 @@ One blocked or rough channel. See [Extra cooling checks](../models/heat-survival
 |---|---|---|---|
 | `channel_fault.circuit` | Cooling circuit with the fault, counted from 0 |  | `0` |
 | `channel_fault.flow_loss` | Fractions in (0, 1) |  |  |
-| `channel_fault.ra` | Measured roughness Ra. Alternative channel Ra values, m | m |  |
+| `channel_fault.ra` | Measured roughness Ra. Alternative channel Ra values | m |  |
 
 ## `screens`
 
@@ -376,7 +376,7 @@ Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md
 |---|---|---|---|
 | `gas_side.scale` | Multiplies the heat flux of the Bartz equation. 1 leaves it as published |  | `1` |
 | `gas_side.ratio_table` | Heat-load table. CSV path relative to the repository: CFD/Bartz ratio along x/r_t |  |  |
-| `gas_side.radiation` | Gas radiation. Add H2O and CO2 gas radiation to the wall heat flux (Kirchberger et al. 2008 correlation). Off by default, UNVALIDATED |  | no |
+| `gas_side.radiation` | Add H2O and CO2 gas radiation to the wall heat flux (Kirchberger et al. 2008 correlation). Off by default, UNVALIDATED |  | no |
 | `gas_side.roughness.ks` | Equivalent sand-grain roughness ks, m |  |  |
 | `gas_side.roughness.k_rms` | Rms roughness height, m (ks by Flack-Schultz Eq 27) |  |  |
 | `gas_side.roughness.ra` | Measured roughness Ra. Arithmetic mean roughness Ra, m (k_rms = sqrt(pi/2) Ra, Gaussian) | m |  |
@@ -410,7 +410,7 @@ Start and shutdown. See [Transient and manifold settings](../models/engine-seque
 | `transient.n_liner` | Rings through the liner |  | `5` |
 | `transient.closeout_thickness` | Channel closeout thickness. M. None = structures.closeout_thickness | m |  |
 | `transient.re_turb` | Reynolds number above which the coolant is fully turbulent |  | `10000` |
-| `transient.table` | Table: columns against time, s (t, and any of pc, fuel, ox as fractions of nominal, or pc_bar, fuel_kg_s, ox_kg_s). See |  |  |
+| `transient.table` | Table: columns against time, s (t, and any of pc, fuel, ox as fractions of nominal, or pc_bar, fuel_kg_s, ox_kg_s) |  |  |
 | `transient.table_file` | Table: CSV path (header row of those column names) |  |  |
 
 ## `injector`
@@ -467,7 +467,7 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.layout.plate_thickness` | Injector plate thickness, m |  |  |
 | `injector.layout.seals[].name` | Name of the seal |  | **Needed** |
 | `injector.layout.seals[].mean_diameter` | Groove centreline diameter, m |  | **Needed** |
-| `injector.layout.seals[].width` | Channel width. Groove width, m | m | **Needed** |
+| `injector.layout.seals[].width` | Channel width. Groove width | m | **Needed** |
 | `injector.layout.seals[].depth` | Groove depth, m |  | **Needed** |
 | `injector.layout.igniter.radius` | Distance from the injector axis, m |  | **Needed** |
 | `injector.layout.igniter.angle_deg` | Angle, deg |  | `0` |
@@ -479,40 +479,40 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.external.measured_fluid` | Fluid the discharge coefficient and cone angle were measured with |  |  |
 | `injector.external.ox.cd` | Measured discharge coefficient on the flow area: pi R_n^2 of a swirl nozzle, otherwise the total hole, slot or annulus area |  |  |
 | `injector.external.ox.cone_deg` | Measured full cone angle, deg |  |  |
-| `injector.external.ox.nozzle_diameter` | M |  |  |
-| `injector.external.ox.nozzle_length` | M |  |  |
+| `injector.external.ox.nozzle_diameter` | Nozzle diameter | m |  |
+| `injector.external.ox.nozzle_length` | Nozzle length | m |  |
 | `injector.external.ox.chamber_diameter` | Swirl chamber diameter, m |  |  |
 | `injector.external.ox.inlet_count` | Number of tangential inlets |  |  |
 | `injector.external.ox.inlet_diameter` | Tangential inlet hole diameter, m |  |  |
 | `injector.external.ox.arm_radius` | Distance of the inlet axis from the element axis, m |  |  |
-| `injector.external.ox.inlet_length` | M |  |  |
-| `injector.external.ox.hole_diameter` | M |  |  |
-| `injector.external.ox.hole_length` | M |  |  |
+| `injector.external.ox.inlet_length` | Inlet length | m |  |
+| `injector.external.ox.hole_diameter` | Hole diameter | m |  |
+| `injector.external.ox.hole_length` | Hole length | m |  |
 | `injector.external.ox.hole_count` | Ports round a pintle |  |  |
 | `injector.external.ox.slot_width` | Pintle slot width round the circumference, m |  |  |
 | `injector.external.ox.slot_height` | Pintle slot or gap height across the flow, m |  |  |
-| `injector.external.ox.annulus_inner_diameter` | M |  |  |
-| `injector.external.ox.annulus_outer_diameter` | M |  |  |
+| `injector.external.ox.annulus_inner_diameter` | Annulus inner diameter | m |  |
+| `injector.external.ox.annulus_outer_diameter` | Annulus outer diameter | m |  |
 | `injector.external.fuel.cd` | Measured discharge coefficient on the flow area: pi R_n^2 of a swirl nozzle, otherwise the total hole, slot or annulus area |  |  |
 | `injector.external.fuel.cone_deg` | Measured full cone angle, deg |  |  |
-| `injector.external.fuel.nozzle_diameter` | M |  |  |
-| `injector.external.fuel.nozzle_length` | M |  |  |
+| `injector.external.fuel.nozzle_diameter` | Nozzle diameter | m |  |
+| `injector.external.fuel.nozzle_length` | Nozzle length | m |  |
 | `injector.external.fuel.chamber_diameter` | Swirl chamber diameter, m |  |  |
 | `injector.external.fuel.inlet_count` | Number of tangential inlets |  |  |
 | `injector.external.fuel.inlet_diameter` | Tangential inlet hole diameter, m |  |  |
 | `injector.external.fuel.arm_radius` | Distance of the inlet axis from the element axis, m |  |  |
-| `injector.external.fuel.inlet_length` | M |  |  |
-| `injector.external.fuel.hole_diameter` | M |  |  |
-| `injector.external.fuel.hole_length` | M |  |  |
+| `injector.external.fuel.inlet_length` | Inlet length | m |  |
+| `injector.external.fuel.hole_diameter` | Hole diameter | m |  |
+| `injector.external.fuel.hole_length` | Hole length | m |  |
 | `injector.external.fuel.hole_count` | Ports round a pintle |  |  |
 | `injector.external.fuel.slot_width` | Pintle slot width round the circumference, m |  |  |
 | `injector.external.fuel.slot_height` | Pintle slot or gap height across the flow, m |  |  |
-| `injector.external.fuel.annulus_inner_diameter` | M |  |  |
-| `injector.external.fuel.annulus_outer_diameter` | M |  |  |
+| `injector.external.fuel.annulus_inner_diameter` | Annulus inner diameter | m |  |
+| `injector.external.fuel.annulus_outer_diameter` | Annulus outer diameter | m |  |
 | `injector.external.recess` | LOx post recess, m |  |  |
 | `injector.external.post_wall` | LOx post wall at the tip, m |  |  |
 | `injector.external.impingement_distance` | Face to impingement point along the axis, m |  |  |
-| `injector.external.pintle_diameter` | M |  |  |
+| `injector.external.pintle_diameter` | Pintle diameter | m |  |
 | `injector.external.skip_distance` | Pintle: face to the first edge of the ports, m |  |  |
 | `injector.high_frequency.n` | Combustion interaction index. Without it SP-194's correlation |  |  |
 | `injector.high_frequency.tau` | Sensitive time lag, s. Without it SP-194's correlation |  |  |
@@ -546,7 +546,7 @@ The plate between the fuel gallery and the chamber. See [Injector face](../model
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `injector_face.thickness` | Layer thickness. Face plate thickness between the fuel gallery and the chamber, m | m | **Needed** |
+| `injector_face.thickness` | Layer thickness. Face plate thickness between the fuel gallery and the chamber | m | **Needed** |
 | `injector_face.material` | Plate material condition (None = the liner): `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
 | `injector_face.gallery_height` | Height of the fuel gallery behind the plate, m (sets the back-face coefficient) |  |  |
 | `injector_face.h_back` | Back-face coefficient, W/(m2 K), in place of gallery_height |  |  |
@@ -561,7 +561,7 @@ Losses of specific impulse. See [Delivered Isp losses](../models/nozzle-losses.m
 |---|---|---|---|
 | `losses.boundary_layer` | Friction and heat-transfer loss (Powell TM 33-548 App. A with the Bartz 1955 integral momentum equation) |  | yes |
 | `losses.kinetics` | Finite-rate recombination loss (GRI-Mech 3.0 rates, quasi-1D) |  | yes |
-| `losses.t_wall_over_t0` | Wall / stagnation temperature. Hot-wall / stagnation temperature for the boundary layer when there is no cooling block (with a regen march its T_wg is used) |  |  |
+| `losses.t_wall_over_t0` | Hot-wall / stagnation temperature for the boundary layer when there is no cooling block (with a regen march its T_wg is used) |  |  |
 
 ## `uncooled`
 
@@ -579,7 +579,7 @@ A chamber without a jacket for a short fire, in place of `cooling`. See [Chamber
 | `uncooled.cp` | Another material: heat capacity, J/(kg K) |  |  |
 | `uncooled.density` | Another material: density, kg/m3 |  |  |
 | `uncooled.burn` | Burn time, s (heat sink and ablative) | s | `5` |
-| `uncooled.T_start` | Pre-fire wall temperature. Wall temperature before the fire, K | K | `293.15` |
+| `uncooled.T_start` | Pre-fire wall temperature. Wall temperature before the fire | K | `293.15` |
 | `uncooled.emissivity` | Outer surface emissivity (needed for radiation, optional for the heat sink) |  |  |
 | `uncooled.T_limit` | Wall temperature limit, K (None = end of the material data) |  |  |
 | `uncooled.n_stations` | Number of stations |  | `41` |

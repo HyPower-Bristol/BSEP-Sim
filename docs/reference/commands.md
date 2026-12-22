@@ -16,7 +16,7 @@ bsep app [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--page PAGE` | Page to open (default /cae/; / is the older app) |  |
+| `--page PAGE` | Page to open, / for the older app (default /cae/) |  |
 | `--workers WORKERS` | Number of processes to use | `2` |
 
 ### bsep serve
@@ -539,11 +539,37 @@ bsep trade STUDY [options]
 
 ### bsep preset
 
-Design presets: resize only. Reuse the injector.
+Make a new design from a finished one. See [Sensitivity, presets and datasheet](../models/sensitivity-presets.md).
 
 ```bash
-bsep preset PRESET
+bsep preset COMMAND CONFIG [options]
 ```
+
+| Command | Meaning | Options |
+|---|---|---|
+| `resize CONFIG` | New thrust and/or Pc, shape ratios kept, channels scaled by a stated rule | `--thrust`, `--pc`, `--channel-rule`, `--out`, `--run` |
+| `reuse-injector CONFIG` | Hold the injector CdA of a design, solve flows, O/F and Pc at a new feed pressure or Pc | `--into`, `--pc`, `--of`, `--mdot-ox`, `--mdot-fuel`, `--mdot-total`, `--p-ox`, `--p-fuel`, `--eta`, `--fuel-T-c`, `--ox-T-c`, `--p-amb`, `--fast`, `--json` |
+
+| Option | Meaning |
+|---|---|
+| `--thrust` | New sea-level thrust target, N |
+| `--pc` | Chamber pressure, bar abs |
+| `--channel-rule` | Geometric: channel width and height x (throat radius new / old): the section grows with the engine, rib and aspect ratio kept. Velocity: channel width and height x sqrt(total flow new / old): coolant velocity kept at the design value, aspect ratio kept |
+| `--out` | Write the new config here (YAML) |
+| `--run` | Also analyse the new design and print the headline numbers (about 30 s) |
+| `--into` | Engine config of the hardware the injector goes into (e.g. a `preset resize` output). Default: the same design |
+| `--of` | O/F |
+| `--mdot-ox` | Oxidiser flow, kg/s |
+| `--mdot-fuel` | Fuel flow, kg/s |
+| `--mdot-total` | Total flow, kg/s |
+| `--p-ox` | Oxidiser delivery, bar(g) |
+| `--p-fuel` | Fuel delivery, bar(g) |
+| `--eta` | C\* efficiency (default: the hardware's design value, flagged) |
+| `--fuel-T-c` | Fuel temperature, degC |
+| `--ox-T-c` | Oxidiser temperature, degC |
+| `--p-amb` | Ambient, bar abs |
+| `--fast` | Skip the boundary-layer and kinetics loss models |
+| `--json` | Print the result as JSON |
 
 ### bsep propellants
 

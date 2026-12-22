@@ -2,6 +2,7 @@
 stage: injector
 facts:
   Compares: Four injector results with a script that has its own equations
+  features: [I01, I02, I04, I11]
   Result: Sizes and pressures agree to the printed digits. The effect of cold fuel agrees within 0.005 points
   Code: "`tools/injector_checks_handcalc.py`, tests in `tests/test_injector_checks.py`"
 moved:
@@ -9,7 +10,7 @@ moved:
 ---
 # Injector results by hand
 
-The script works out swirl elements, the chug screen and the feed pressures a second time. It uses nothing from the software. Both take the same demo engine, the same ideal c\* and the same densities.
+The script works out swirl elements, the chug screen and the feed pressures a second time. It uses nothing from the software. The chug screen follows [@szuch1965analysis]. Both take the same demo engine, the same ideal c\* and the same densities.
 
 ```bash
 python tools/injector_checks_handcalc.py
@@ -36,7 +37,7 @@ The jacket pressure drop is taken from the software in both.
 
 ## Cold fuel
 
-The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses measured densities of IPA.
+The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses the densities of IPA measured by [@kerscher2024viscosity] at 1 bar, raised to the pressure of the injector with the measurements of [@moreau2021viscosities].
 
 | Fuel at 10 °C in place of 20 °C | By hand | Software |
 |---|---:|---:|
@@ -47,3 +48,7 @@ With the jacket the software gives +0.64 % and −0.60 %, because the injector t
 
 !!! note "Fuel below 7 °C is refused"
     The properties of IPA are valid from 280 K. A fuel at 5 °C stops with an error.
+
+## References
+
+<!-- references -->

@@ -2,6 +2,7 @@
 stage: cooling
 facts:
   Predicts: Density, enthalpy, heat capacity and boiling point of isopropanol
+  features: [H02]
   Known error: Density within 0.43 % and liquid heat capacity within 2.8 % of independent measurements
   Not covered: UNVALIDATED for heat capacity above 403 K. Unreliable within about 10 K of the critical point
   Used in: "[Cooling march](regen-cooling.md), [boiling check](heat-boiling.md), [trapped fuel](structures-survival.md#trapped-fuel)"

@@ -38,7 +38,7 @@ OPTION = {
     "--of": "mixture ratio of the planned fires", "--burn": "length of each fire, s", "--test-id": "row of the tests file to use",
 }
 FIELD = {
-    "name": "name of the design, used for the result folders", "operating.ipa_dfh_source": "source of the enthalpy of formation of IPA",
+    "operating.of": "mass of oxidiser over mass of fuel", "name": "name of the design, used for the result folders", "operating.ipa_dfh_source": "source of the enthalpy of formation of IPA",
     "chamber.theta_conv_deg": "half angle of the cone before the throat", "chamber.divergent": "shape of the nozzle after the throat",
     "chamber.theta_n_deg": "angle of the bell just after the throat", "chamber.theta_e_deg": "angle of the bell at the exit",
     "cooling[].coolant": "liquid in the channels", "cooling[].layout": "path of the coolant through the channels", "cooling[].direction": "against the gas or with it",
@@ -64,6 +64,11 @@ FIELD = {
     "injector.t_post": "wall of the LOx post with its clearance, m. No published value is held, so there is no default",
     "orifice_injector.n2o_model": "flow model for boiling nitrous oxide",
 }
+# Sizes that are given at three places along the engine, and what the size is.
+ALONG = {"width": "channel width", "height": "channel height", "wall": "liner thickness"}
+PLACE = {"chamber": "at the chamber", "throat": "at the throat", "exit": "at the exit",
+         "points": "as a list of points in place of the three values. Each point is a distance from the throat over the throat radius, and the value there in m"}
+UNITS = {"m", "m2", "m3", "K", "Pa", "kg", "kg/s", "deg", "s"}
 BLOCK = {
     "igniter": "The torch or other device that lights the engine. See [Igniter](../guide/igniter.md).",
     "manifold_shape": "Ports and size limits of the ring that feeds the jacket. See [Jacket manifold shape](../models/manifold-shape.md).",
@@ -94,8 +99,13 @@ def _text(s):
     """Help text for a table cell: no raw pipes, one idea to a sentence, no code notes."""
     s = re.sub(r"\s*\((?:see )?(?:docs/|bsep_sim[./])[^)]*\)", "", " ".join(str(s or "").split()))
     s = re.sub(r",? ?\bbsep_sim[.][\w.]+|\. See (?:docs/|bsep_sim)\S*", "", s)
+    s = re.sub(r"[.;:]? [Ss]ee(?: docs/[\w./-]+)?$", "", s)
     s = re.sub(r"; (\w)", lambda m: ". " + m[1].upper(), s).replace("%%", "%").replace("|", "\\|").replace("<", "&lt;").replace("*", "\\*")
     return s[:1].upper() + s[1:] if s[:1].islower() and not re.match(r"[a-z]+[_0-9]", s) else s
+
+
+def _words(s):
+    return set(re.findall(r"[a-z0-9]+", s.lower())) - {"the", "a", "of", "per", "from"}
 
 
 def _value(v):
@@ -114,10 +124,9 @@ def _commands(parser):
     return {n: (about.get(n), p) for n, p in sub.choices.items()}
 
 
-def _cfd():
-    """`bsep cfd` has a parser of its own with commands below it."""
-    from bsep_sim.cfd.__main__ import parser
-    sub = _commands(parser())
+def _below(parser):
+    """Tables for a command that has commands of its own below it."""
+    sub = _commands(parser)
     L = ["| Command | Meaning | Options |", "|---|---|---|"]
     for n, (about, p) in sub.items():
         args = " ".join(str(a.metavar or a.dest).upper() for a in p._actions if not a.option_strings)
@@ -127,6 +136,18 @@ def _cfd():
     for name, a in opts.items():
         L.append(f"| `{name}` | {_text((a.help or ('print the result as JSON' if name == '--json' else OPTION.get(name))).replace('%(default)s', str(a.default)))} |")
     return L
+
+
+def _cfd():
+    from bsep_sim.cfd.__main__ import parser
+    return parser()
+
+
+# Commands with commands below them: how to type them, what they do, and where the parser is if it is not in bsep_sim/cli.py.
+NESTED = {
+    "cfd": (" COMMAND [FOLDER] [options]", "Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md)", _cfd),
+    "preset": (" COMMAND CONFIG [options]", "Make a new design from a finished one. See [Sensitivity, presets and datasheet](../models/sensitivity-presets.md)", None),
+}
 
 
 def commands():
@@ -146,9 +167,9 @@ def commands():
             pos = [a for a in p._actions if not a.option_strings]
             opt = [a for a in p._actions if a.option_strings and a.dest != "help"]
             use = "".join(f" {str(a.metavar or a.dest).upper()}" for a in pos)
-            if n == "cfd":
-                use, about = " COMMAND [FOLDER] [options]", "Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md)"
-                L += [f"### bsep {n}", "", about + ".", "", "```bash", f"bsep {n}{use}", "```", ""] + _cfd() + [""]
+            if n in NESTED:
+                use, about, find = NESTED[n]
+                L += [f"### bsep {n}", "", about + ".", "", "```bash", f"bsep {n}{use}", "```", ""] + _below(find() if find else p) + [""]
                 continue
             L += [f"### bsep {n}", "", _text(about).rstrip(".") + ".", "", "```bash", f"bsep {n}{use}{' [options]' if opt else ''}", "```", ""]
             if opt or any(a.help for a in pos):
@@ -191,13 +212,21 @@ def design_file():
         if f["kind"] == "block":
             continue
         leaf = path.split(".")[-1]
-        own = FIELD.get(path) or FIELD.get(leaf)
+        own, unit = FIELD.get(path) or FIELD.get(leaf), f.get("unit")
+        part = re.fullmatch(r"cooling\[\]\.(width|height|wall)\.(chamber|throat|exit|points)", path)
+        if part:
+            own = f"{ALONG[part[1]]} {PLACE[part[2]]}"
+        elif (f.get("help") or "").strip() in UNITS and not own:                                             # the help is only a unit
+            own, unit = leaf.replace("_", " ") if len(leaf) > 1 else "temperature", unit or f["help"].strip()
         label, text = _text(f.get("label")), _text(own or f.get("help"))
+        if _words(label) <= _words(text):                                                                    # the help says it all again
+            label = ""
+        text = re.sub(r", (?:m|K|deg|Pa abs|kg/s)$", "", text) if unit and "abs" not in text else text              # the unit has its own column
         made_up = label.lower() == leaf.replace("_", " ").replace("[]", "").lower()                     # the label only repeats the name
         mean = text if text and (own or made_up or len(label) < 3 or text.lower().startswith(label.lower()[:12])) else ". ".join(x.rstrip(".") for x in (label, text) if x)
         if f.get("choices") and "`" not in mean:
             mean += ": " + ", ".join(f"`{c}`" for c in f["choices"])
-        unit = {"deg": "°", "um": "µm"}.get(f.get("unit"), f.get("unit") or "")
+        unit = {"deg": "°", "um": "µm", "m2": "m²", "m3": "m³"}.get(unit, unit or "")
         L.append(f"| `{path}` | {mean} | {unit} | {'**Needed**' if f.get('required') else _value(f.get('default'))} |")
     return "\n".join(L).rstrip() + "\n"
 

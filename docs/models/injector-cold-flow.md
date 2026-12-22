@@ -2,6 +2,7 @@
 stage: test
 facts:
   Gives: Measured CdA of each circuit from a water test, beside the design
+  features: [I06]
   Known error: Within 0.6 % of the discharge coefficients of a published water test
   Not covered: UNVALIDATED for carrying a water value over to the hot propellant
   Command line: "`bsep coldflow`"
@@ -9,6 +10,7 @@ facts:
 moved:
   how-it-is-worked-out: [the-reduction]
   compare-with-the-design: [against-the-design]
+  verification: [checks]
 ---
 # Reduce a cold-flow test
 

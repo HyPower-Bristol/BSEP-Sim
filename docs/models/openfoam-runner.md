@@ -1,11 +1,21 @@
 ---
 stage: cooling
+no_source: "the page describes how to run cases. The exact answers it compares with are worked out in the code"
 facts:
   Gives: 3-D flow in a coolant ring, solved by OpenFOAM and set beside the one-dimensional model
+  features: [D08, D03]
   Known error: Duct friction within 0.4 % and porous pressure drop within 0.02 % of exact values
   Not covered: Rings and ducts only. No nozzle, channel or injector case yet
   Command line: "`bsep cfd`"
   Code: "`bsep_sim/cfd/openfoam.py`, `bsep_sim/cfd/cases.py`, tests in `tests/test_cfd_openfoam.py` and `tests/test_cfd_jobs.py`"
+moved:
+  run-a-case: [cases, command-line]
+  before-you-start: [finding-openfoam]
+  use-it-from-python: [python-interface]
+  use-it-from-the-server: [server-interface]
+  memory-and-time: [memory-and-time-estimate]
+  checks: [check-against-exact-answers]
+  run-on-github: [runs-on-githubs-machines]
 ---
 # Run CFD with OpenFOAM
 

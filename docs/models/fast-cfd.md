@@ -2,6 +2,7 @@
 stage: nozzle
 facts:
   Predicts: Pressure, Mach number, mass flow and thrust in the chamber and nozzle, without friction
+  features: [D01, D02]
   Known error: Wall pressure within 0.8 % of chamber pressure (rms) on a measured nozzle. Mass flow 0.9 % above a measured one
   Not covered: Boundary layer, separation and reactions. The plume is a picture and does not converge
   Used in: "Flow field on the [Nozzle stage](../guide/nozzle.md), [wall heat flux](fast-gas-wall.md)"

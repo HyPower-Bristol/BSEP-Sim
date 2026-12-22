@@ -2,6 +2,7 @@
 stage: injector
 facts:
   Predicts: Density, enthalpy, heat capacity, viscosity and conductivity of oxygen
+  features: [H02]
   Known error: Stated by the sources as 0.1 % in density, 2 % in heat capacity and 5 % in viscosity and conductivity
   Not covered: UNVALIDATED above 300 K, where a LOx coolant would end up
   Used in: "[Injector stage](../guide/injector.md), [oxygen as a coolant](heat-coolant-oxygen.md)"

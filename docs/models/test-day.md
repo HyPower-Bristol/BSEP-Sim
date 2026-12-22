@@ -2,6 +2,7 @@
 stage: test
 facts:
   Decides: How to set the stand for each fire, when to abort and whether to go on to the next one
+  features: [T01, T04, T05, T06, T13]
   Gives: Prediction of one fire, map of safe settings, test plan, pre-fire sheet and comparison with a recorded fire
   Command line: "`bsep fire`, `bsep envelope`, `bsep plan`, `bsep compare-fire`"
   Known error: Wall and coolant temperatures are UNVALIDATED for your engine until one of its fires has been compared
@@ -81,7 +82,7 @@ Give exactly two of these. The rest is solved.
 | `--water` | cools the jacket with water, given as flow, pressure and temperature |
 | `--startup` | also runs the start, which is slow |
 
-The result gives thrust, flows, the pressures to set, wall and coolant temperature, separation, chug and the propellant used. Each limit is a row with its value and its source.
+The result gives thrust, flows, the pressures to set, wall and coolant temperature, separation, chug and the propellant used. Each limit is a row with its value and its source. The margin to the critical heat flux is the critical heat flux over the heat flux into the coolant. It fails below 1.0, which leaves nothing for the error of the correlation. Between 1.0 and 1.2 it is marked close to a limit, because the tests of [@meyer1998forced] scatter by 20 % about it.
 
 | Verdict | Meaning |
 |---|---|
@@ -250,3 +251,7 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 - Tank pressure falling through the burn
 - Fuel above 600 K, below 280 K, or outside 10 to 150 bar
 - Chug, beyond the [screen](../guide/injector.md#stability) on the Injector stage
+
+## References
+
+<!-- references -->

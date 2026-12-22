@@ -2,6 +2,7 @@
 stage: cooling
 facts:
   Predicts: What a thermocouple in the wall reads, and the hot-wall temperature that belongs to a reading
+  features: [H15]
   Known error: Not known. No wall thermocouple of a fired engine has been compared
   Not covered: UNVALIDATED. The hole, the contact of the junction and heat along the sheath are left out
   Used in: "`bsep tc`, Thermocouples on the [Cooling stage](../guide/cooling.md)"

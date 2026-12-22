@@ -1,6 +1,7 @@
 ---
 facts:
   Gives: What each chart and animation in the app shows, and where its numbers come from
+  features: [W02, W03, W04, W24, W33]
   In the app: Charts, Heatmaps and 3-D wall on the Results tab, and the cards of each stage
   Code: "`bsep_sim/web/js/p_figs.js`, `bsep_sim/web/js/p_anim.js`, `bsep_sim/server/figures.py`"
 ---
@@ -109,7 +110,7 @@ One dot per station, with pressure stress across and thermal stress up, both div
 | Plastic cycling | it yields on every fire |
 | Ratcheting | it grows a little on every fire |
 
-The stress from the cold closeout holding the liner back is not in this chart. A dot in the elastic region can still yield, and the Melan ratio on the Structure stage includes that part. The boundaries were reproduced with a [2-D plastic calculation](../verification/cyclic-fea.md).
+The stress from the cold closeout holding the liner back is not in this chart. A dot in the elastic region can still yield, and the Melan ratio on the Structure stage includes that part. The regions are those of [@bree1967elastic]. The boundaries were reproduced with a [2-D plastic calculation](../verification/cyclic-fea.md).
 
 <a id="fig-fatigue"></a>
 ### Life against the requirement
@@ -164,3 +165,7 @@ The measured traces of a fire with the prediction dashed over them. See [After t
 ### Saving an animation as video
 
 **Save video** records what is on screen as a WebM file.
+
+## References
+
+<!-- references -->

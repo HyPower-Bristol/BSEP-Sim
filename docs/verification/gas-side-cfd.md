@@ -9,6 +9,7 @@ moved:
   heat-flux: [coefficient-against-bartz-at-the-same-wall-temperature]
   what-the-comparison-shows: [bseps-march-with-the-cfd-gas-side, what-it-means]
   the-case: [is-this-kind-of-cfd-any-good-jpls-measured-nozzle]
+  set-up-checks: [limits]
 ---
 # CFD of a cooled nozzle
 

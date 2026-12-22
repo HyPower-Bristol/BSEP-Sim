@@ -2,7 +2,7 @@
 facts:
   Gives: The status of every check, worked out from the data files each time it is run
   Command line: "`bsep verify`"
-  Code: "`bsep_sim/validation/registry.py`, tests in `tests/test_registry.py`"
+  Code: "`bsep_sim/validation/registry.py`, tests in `tests/test_validation_registry.py`"
 moved:
   checks: [snapshot-2026-12-17]
 ---

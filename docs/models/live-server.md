@@ -1,6 +1,8 @@
 ---
+no_source: "the page describes an interface"
 facts:
   Gives: The connection that the app uses, for programs of your own
+  features: [X25]
   Command line: "`bsep serve`"
   Code: "`bsep_sim/server/`, tests in `tests/test_server.py`"
 moved:

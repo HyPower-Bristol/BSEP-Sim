@@ -2,7 +2,7 @@
 stage: feed
 facts:
   Predicts: Pressure lost in the lines, size of the pressurant bottle, and how chamber pressure and mixture ratio drift during a burn
-  features: [F05]
+  features: [F08, T08, E14, F05]
   Known error: Not known. No measured line drop or burn has been compared
   Not covered: UNVALIDATED for a built system. Self-pressurised nitrous oxide and water blends are refused
   Used in: "[Feed stage](../guide/feed.md), `bsep feed`"
@@ -11,6 +11,8 @@ moved:
   the-demo-engine: [demo-engine-configsdemo_3kn_40baryaml-with-example]
   verification: [checks]
   assumptions-and-valid-range: [limits]
+  line-pressure: [line-pressure-budget]
+  tank-gas-and-bottle: [tank-gas-bottle-and-regulator]
 ---
 # Lines, tanks and burn
 

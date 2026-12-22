@@ -1,7 +1,9 @@
 ---
 stage: make
+no_source: "the page describes how the software makes solids"
 facts:
   Gives: Solid parts of the cooled engine as STL files, each with a check of its mesh
+  features: [C13, C12, C03]
   Known error: Volumes within 0.5 % of a hand calculation, channel sections within 3 %
   Not covered: No part has been printed from it. Stress and temperature are not mapped on the parts
   Command line: "`bsep cad`, `bsep export`"
@@ -9,6 +11,10 @@ facts:
 moved:
   check-by-hand: [hand-checks]
   not-covered: [not-done]
+  install-the-generator: [what-is-needed]
+  build-a-part: [parts]
+  which-designs-can-be-built: [what-comes-from-the-design]
+  what-the-checks-can-miss: [what-the-checks-cannot-see]
 ---
 # Printable CAD parts
 

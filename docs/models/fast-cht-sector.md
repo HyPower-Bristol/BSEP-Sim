@@ -2,6 +2,7 @@
 stage: cooling
 facts:
   Predicts: Temperature in three dimensions of the liner, ribs and closeout around one channel
+  features: [H22]
   Known error: Within 12 K and 0.8 % of an independent finite-element solution of the metal
   Not covered: UNVALIDATED. No measurement and no published 3-D solution has been compared. The coolant is one-dimensional
   Used in: "Channel sector on the [Cooling stage](../guide/cooling.md)"

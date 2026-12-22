@@ -1,6 +1,8 @@
 ---
+no_source: "the page describes tools that run the other models"
 facts:
   Gives: How much each input matters, a design scaled to another size, the performance of an existing injector on a new engine, and a one-page datasheet
+  features: [E20, M03, M06, V03]
   Command line: "`bsep sensitivity`, `bsep preset`, `bsep datasheet`"
   Code: "`bsep_sim/optimise/sensitivity.py`, `bsep_sim/engine/presets.py`, `bsep_sim/report/datasheet.py`, `bsep_sim/optimise/metrics.py`"
 ---
