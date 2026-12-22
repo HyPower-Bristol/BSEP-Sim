@@ -124,7 +124,7 @@ def manifold_shape(cfg, p, ctx):
     ctx.progress(0.05, "cooling march")
     res = compute.analyse_cooled(cfg)[0]
     ctx.progress(0.6, "ring sizes")
-    return dict(task="manifold_shape", **manifold.design(res, cfg.manifold_shape or ManifoldShape()))
+    return _judged(task="manifold_shape", **manifold.design(res, cfg.manifold_shape or ManifoldShape()))
 
 
 TASKS = dict(feed_calibrate=feed_calibrate, feed_fires_example=feed_fires_example, feed_sequence=feed_sequence, manifold_shape=manifold_shape, feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)

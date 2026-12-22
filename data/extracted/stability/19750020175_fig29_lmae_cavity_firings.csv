@@ -1,0 +1,32 @@
+# source: NASA SP-8113, Liquid Rocket Engine Combustion Stabilization Devices, 1974 (NTRS 19750020175), Fig. 29, LM ascent engine bomb tests
+# method: read from a page image. Resolution about 0.01 in in depth and 0.005 in open area
+# quarter-wave cavities at the injector face, chamber diameter 7.79 in, (chamber over cavity sound speed)^2 = 4, resistance coefficient times amplitude / gamma = 0.15
+# the figure does not give the chamber length or the sound speed. stable: 1 the disturbance decayed, 0 it did not
+depth_in,open_area_fraction,stable
+1.09,0.158,0
+1.1,0.158,0
+1.115,0.158,0
+1.1,0.14,0
+1.1,0.183,1
+1.285,0.155,0
+1.295,0.103,0
+1.31,0.103,0
+1.5,0.103,0
+1.515,0.103,0
+1.755,0.103,0
+1.305,0.51,1
+1.295,0.306,1
+1.31,0.306,1
+1.5,0.31,1
+1.515,0.31,1
+1.28,0.207,1
+1.3,0.207,1
+1.32,0.207,1
+1.48,0.207,1
+1.5,0.207,1
+1.52,0.207,1
+1.305,0.18,1
+1.305,0.153,1
+1.325,0.153,1
+1.505,0.155,1
+1.805,0.207,1

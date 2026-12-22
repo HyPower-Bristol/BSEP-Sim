@@ -74,7 +74,7 @@ Propellant that enters before the engine lights can burn at once. The bound \(p 
 | Lights | the later of that and the spark, plus one spark interval |
 | Ready | plus 3 time constants of the hot chamber |
 
-Three time constants reach 95 %. The time constant is \(V / (A_t\, \Gamma^2 c^*)\). The stage badge shows the igniter's own checks: Not run until they have run for the inputs as they are, a fail with its first failed check, and Part checked while anything is listed as NOT CHECKED. The start run lights the igniter when it is ready and uses the [feed transient](feed-transient.md#start). It flags an igniter that is late, one that stops before the engine lights, and a torch that is still on when the engine pressure passes the value that unchokes its throat.
+Three time constants reach 95 %. The time constant is \(V / (A_t\, \Gamma^2 c^*)\). The stage badge shows the igniter's own checks: Not run until they have run for the inputs as they are, a fail with its first failed check, and Part checked while anything is listed as NOT CHECKED. A fail stays until the same run is repeated and passes, or an input changes. The start run lights the igniter when it is ready and uses the [feed transient](feed-transient.md#start). It flags an igniter that is late, one that stops before the engine lights, and a torch that is still on when the engine pressure passes the value that unchokes its throat.
 
 ## Checks
 

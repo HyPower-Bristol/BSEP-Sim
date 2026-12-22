@@ -212,6 +212,27 @@ def test_oxidiser_after_the_fuel_is_flagged(res):
 
 
 @pytest.mark.slow
+def test_fuel_that_ends_last_is_a_note_and_no_failure(res):
+    from bsep_sim.feed.verdict import FAILED
+    o = Q.plan(res, valves(fuel=dict(close_at=0.3)))
+    note = next(x for x in o["flags"] if x.startswith("The fuel ends"))
+    f, x = o["sides"]["fuel"], {(e["name"], e["side"]): e for e in o["events"]}
+    a, b, shut = x["Purge, liquid out", "fuel"]["end"], x["Purge, liquid out", "ox"]["end"], x["Main valve shuts", "fuel"]["end"]
+    assert f["tail"] == pytest.approx(a - b) and shut > b and f["tail_mass"] == pytest.approx(float(res.mdot_fuel) * (shut - b) + f["liquid_left"])
+    assert "safe order" in note and f"{a - b:.2f} s" in note and f"{f['tail_mass'] * 1e3:.0f} g" in note
+    assert not any(x.startswith("SEQUENCE") for x in o["flags"]) and not note.startswith(FAILED)
+
+
+@pytest.mark.slow
+def test_a_blank_igniter_delay_is_said(res):
+    ig = torch().model_copy(update=dict(delay=None))
+    assert any("no ignition delay above 0 is entered for the igniter. The 10 ms of the start valve times is used" in x for x in Q.plan(res, system(), ig)["flags"])
+    f = Q.plan(res, system(), torch())["flags"]
+    assert not any("no ignition delay above 0" in x for x in f)
+    assert any(x.startswith("NOT CHECKED ox: in the start the pressure falls to the vapour pressure") for x in f)
+
+
+@pytest.mark.slow
 def test_the_igniter_checks_reach_the_sequence(res):
     for dev, word in ((dict(fuel="H2", of=5.0, of_core=40.0), "NOT CHECKED spark"), (dict(spark_energy=1e-3), "NOT CHECKED spark"), (dict(fill_ox=None, fill_fuel=None), "NOT CHECKED: no volume is entered for the torch oxygen and fuel"),
                       (dict(d_chamber=1e-3), "SPARK: pressure")):
@@ -224,6 +245,10 @@ def test_the_igniter_checks_reach_the_sequence(res):
 
 def test_metal_at_the_boiling_point_needs_no_chill():
     fs = FeedSystem(**EXAMPLE)
+    sat = C.Liquid("LOX", fs.sequence.chill.p, 90.17, 293.15).T_sat
+    for dT in (0.0, 1e-9, 1e-7, 1e-5, 1e-3, 0.02, 0.1):                                      # CoolProp gives no gas state right on the boiling line
+        c = C.chill(fs.ox, fs.sequence.chill.model_copy(update=dict(T_start=sat + dT)), "LOX", 90.17, 2, 101325.0)
+        assert c["needed"] is (dT > 0.01) and c["time_min"] >= 0
     for T, need in ((101.0, False), (108.0, False), (112.0, True), (293.15, True)):          # LOx boils at 108.8 K at 5 bar
         c = C.chill(fs.ox, fs.sequence.chill.model_copy(update=dict(T_start=T)), "LOX", 90.17, 2, 101325.0)
         assert c["needed"] is need and c["time_min"] >= 0 and c["heat"] >= 0 and c["use_max"] >= c["use_min"] >= c["fill"] > 0

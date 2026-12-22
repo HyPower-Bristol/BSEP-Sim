@@ -146,7 +146,7 @@
     editing(id) { const a = document.activeElement; return a && a.closest(id) && a.dataset.fp; },
     /* valve times and the start or stop run */
     tr(fs) {
-      const e = q('#fsEv'), o = q('#fsTr'); if (!e) return; const S = SD(), what = A.feedWhat || 'start', t = A.tk['feed-tr'];
+      const e = q('#fsEv'), o = q('#fsTr'); if (!e) return; const S = SD(), what = A.feedWhat || 'start', t = A.tk['feed-' + what];
       if (!fs.start) { e.innerHTML = '<div class="act"><button class="bt sm def" data-fs="times">Add valve times</button></div>'; o.innerHTML = ''; q('#fsTrCh').hidden = true; return; }
       const row = (lab, f, k, opt) => [lab].concat(S.map(s => inp('feed_system.start.' + s[0] + '.' + f, k, { opt, ph: 'none' })));
       if (!this.editing('#fsEv')) e.innerHTML = mx.table(['Main valve', S[0][1], S[1][1]], [row('Starts to open', 'open_at', 'ms'), row('Opening stroke', 'open_time', 'ms'), row('Starts to shut', 'close_at', 'ms'), row('Shutting stroke', 'close_time', 'ms'), row('Volume after the pipes', 'volume', 'mL', 1), ['Line rating'].concat(S.map(s => inp('feed_system.' + s[0] + '.rating', 'P', { opt: 1, ph: 'none' })))])
@@ -159,7 +159,7 @@
       C.chart(q('#ch-fstp'), Object.assign({ series: [{ n: S[0][1] + ' at the valve', c: '--s1', x, y: P(s.p_valve_fuel) }, { n: S[1][1] + ' at the valve', c: '--s3', x, y: P(s.p_valve_ox) }, { n: S[0][1] + ' at the engine', c: '--s1', x, y: P(s.p_engine_fuel), dash: '4 3' }, { n: S[1][1] + ' at the engine', c: '--s3', x, y: P(s.p_engine_ox), dash: '4 3' }] }, com));
       C.chart(q('#ch-fstc'), Object.assign({ series: [{ n: 'Chamber', c: '--s2', x, y: P(s.pc) }] }, com));
       const ms = v => (v == null ? '-' : fmt(v * 1e3, 1)), f = (lab, g) => [lab].concat(S.map(k => g(u.sides[k[0]]))), st = u.what === 'start';
-      o.innerHTML = '<div class="hint">Lines: ' + S[0][1] + ' blue, ' + S[1][1] + ' green. Solid at the main valve, dashed at the engine.</div>' + (C.fresh('feed-tr', { what: u.what }) ? '' : '<div class="hint">Inputs changed since this run</div>') + mx.table([st ? 'Start' : 'Stop', S[0][1], S[1][1]], [f('Highest line pressure, ' + ku('P') + '(abs)', k => kd('P', k.peak, 0)), f('at, ms', k => ms(k.peak_t)), f('Sudden-stop rise, ' + ku('P'), k => kd('P', k.joukowsky, 0)), f('Wave speed, m/s', k => fmt(k.wave_speed, 0))]
+      o.innerHTML = '<div class="hint">Lines: ' + S[0][1] + ' blue, ' + S[1][1] + ' green. Solid at the main valve, dashed at the engine.</div>' + (C.fresh('feed-' + u.what, { what: u.what }) ? '' : '<div class="hint">Inputs changed since this run</div>') + mx.table([st ? 'Start' : 'Stop', S[0][1], S[1][1]], [f('Highest line pressure, ' + ku('P') + '(abs)', k => kd('P', k.peak, 0)), f('at, ms', k => ms(k.peak_t)), f('Sudden-stop rise, ' + ku('P'), k => kd('P', k.joukowsky, 0)), f('Wave speed, m/s', k => fmt(k.wave_speed, 0))]
         .concat(st ? [f('Reaches the chamber, ms', k => ms(k.arrives)), ['Collected before burning, g', fmt(u.held_fuel * 1e3, 1), fmt(u.held_ox * 1e3, 1)]] : [f('Left after the valve, g', k => fmt(k.held_after * 1e3, 0))]))
         + (st ? rTable('Ignition', (u.t_ignition == null ? [['Burning starts', 'not in this run', '', 'feed-start', 'need']] : [['Burning starts', ms(u.t_ignition), 'ms', 'feed-start'], ['90 % of steady p<sub>c</sub>', ms(u.t_90), 'ms', 'feed-start']]).concat(u.screened ? [['Can burn at once', fmt(u.burns * 1e3, 1), 'g', 'feed-hardstart'], ['Upper bound if it does', kd('P', u.p_bound, 0), ku('P') + '(abs)', 'feed-hardstart'], ['Mass that gives steady p<sub>c</sub>', fmt(u.mass_at_pc * 1e3, 2), 'g', 'feed-hardstart']] : [['Hard-start screen', 'not run', '', 'feed-hardstart', 'need']])) : '')
         + (d.checks.length ? mx.table(['Check', 'Model', 'Check value', 'Ratio'], d.checks.map(c => ['<span title="' + H(c.method) + '">' + H(c.quantity) + '</span>', kd('P', c.sim, 2), kd('P', c.hand, 2), fmt(c.ratio, 3)])) : '') + mx.flags(d.flags);
@@ -177,7 +177,7 @@
     async act(k) {
       const ed = (p, v) => { engine.edit(p, v); C.noteChange(); this.draw(); };
       if (k === 'times') { try { ed('feed_system.start', (await engine.run('feed_example', {})).system.start); } catch (e) { C.log(e.message, 'e'); } return; }
-      if (k === 'start' || k === 'stop') { A.feedWhat = k; C.task('feed-tr', 'feed_transient', { what: k }, { run: true, label: k === 'start' ? 'Start' : 'Stop', stage: 'feed' }); this.tr(engine.cfg.feed_system); return; }
+      if (k === 'start' || k === 'stop') { A.feedWhat = k; C.task('feed-' + k, 'feed_transient', { what: k }, { run: true, label: k === 'start' ? 'Start' : 'Stop', stage: 'feed' }); this.tr(engine.cfg.feed_system); return; }
       const [a, v] = k.split(':'), L = at('feed_system.trapped') || [];
       if (a === 'cut') ed('feed_system.trapped', L.filter((_, j) => j !== +v));
       if (a === 'seg') { const p = at('feed_system.' + v + '.tank.p'); ed('feed_system.trapped', L.concat([{ name: 'Segment ' + (L.length + 1), side: v, volume: 1e-4, p, limit: 2 * p, T_env: 300 }])); }

@@ -386,7 +386,7 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
         if back[s]:
             flags.append(f"{what.upper()} {s}: flow runs back from the chamber into the line")
         if ln.low:
-            flags.append(f"{what.upper()} {s}: the pressure falls to the vapour pressure in the line and is held there. A vapour gap that closes can give more than the "
+            flags.append(f"NOT CHECKED {s}: in the {what} the pressure falls to the vapour pressure in the line and is held there. A vapour gap that closes can give more than the "
                          f"{d['peak'] / BAR:.0f} bar peak reported, which may be low")
         r = getattr(fs, s).rating
         if r is not None:

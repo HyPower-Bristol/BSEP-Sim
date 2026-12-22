@@ -138,7 +138,7 @@ def test_cli_and_task_on_the_demo(tmp_path, capsys):
     d = tier3.TASKS["manifold_shape"](cfg, {}, Ctx())
     assert d["shape"]["spread"] == pytest.approx(0.03, rel=2e-3) and d["options"] == []
     assert any("ring roughness" in f and f.startswith("NOT CHECKED") for f in d["flags"]) and not any("spread target" in f for f in d["flags"])
-    assert not any("The bounds are 0 and 1" in f for f in d["flags"])
+    assert not any("The bounds are 0 and 1" in f for f in d["flags"]) and d["verdict"] == "not checked"
     d = tier3.TASKS["manifold_shape"](type(cfg)(**{**cfg.model_dump(), "manifold_shape": dict(target=0.03, side_port=s["side_port"], gammas=[1.0])}), {}, Ctx())
     assert any(f.startswith("NOT CHECKED: the share of ring speed") for f in d["flags"])
     cfg = type(cfg)(**{**cfg.model_dump(), "manifold_shape": dict(side_port=s["side_port"], side_end=s["side_end"], roughness=1e-5)})

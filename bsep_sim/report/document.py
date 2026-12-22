@@ -240,6 +240,28 @@ def registry_summary(rows):
 
 
 # --- layout --------------------------------------------------------------------------------------------------------
+def _other_injector(doc, inj):
+    """Injector section for the element types of injector/types.py (every type but coax_swirl)."""
+    from bsep_sim.injector import drawing
+    fl = inj["fluids"]
+    if inj.get("source"):
+        doc.p(f"A finished injector is used in place of the sized one. Source: {inj['source']}.")
+    doc.p(f"{inj['n_elements']} x {inj['name']} at the design point: oxidiser {fl['T_ox']:.1f} K, {fl['rho_ox']:.0f} kg/m³; fuel "
+          f"{fl['T_fuel']:.1f} K ({fl['T_fuel_source']}), {fl['rho_fuel']:.0f} kg/m³.")
+    doc.table(["circuit", "passage", "area mm²", "Cd", "dP bar", "flow kg/s", "velocity m/s", "momentum rate N per element", "full cone deg"],
+              [[r["circuit"], r["passage"], num(r["A_total_mm2"], 4), num(r["Cd"], 3), num(r["dp_bar"], 4), num(r["mdot"], 4),
+                num(j["velocity"], 4), num(j["momentum_rate_N"], 4), num(j["full_cone_deg"], 3)] for r, j in zip(inj["elements"], inj["jets"]["circuits"])],
+              num_cols=list(range(2, 9)))
+    bad = [c for c in inj["geometry"]["checks"] if not c["ok"]]
+    doc.p("Face layout: " + ("the checks held pass." if not bad else "cannot be built: " + "; ".join(
+        f"{c['name']} {c['value']:.2f} against {c['limit']:.2f} {c['unit']}" for c in bad) + "."))
+    doc.fig("injector", drawing.sheet(inj["geometry"]), "Element section and injector face, drawn from the geometry block.")
+    ch = inj["chug"]
+    doc.p(f"Chug (Wenzel-Szuch): gain sum {ch['gain_sum']:.3f}; unconditionally stable: "
+          f"{'yes' if ch['unconditionally_stable'] else 'no'}.")
+    doc.flags(inj["flags"])
+
+
 def layout(d) -> Doc:
     res, cfg, sm = d.res, d.cfg, d.res.summary
     o, c = cfg.operating, cfg.chamber
@@ -385,6 +407,8 @@ def layout(d) -> Doc:
     doc.h("Injector", "injector")
     if d.injector is None:
         doc.p("Not sized: " + d.injector_note + ".")
+    elif d.injector.get("kind"):
+        _other_injector(doc, d.injector)
     else:
         inj = d.injector
         fl = inj["fluids"]

@@ -23,9 +23,11 @@ Flagged as a failed check:
 
 - the igniter ready after the first propellant reaches the chamber, or off before the engine lights
 - the oxidiser valve shut after the fuel valve, or the fuel valve closing ahead of it
-- oxidiser still reaching the chamber after the last of the fuel, and fuel still coming out more than 0.05 s after the oxidiser side is empty
+- oxidiser still reaching the chamber after the last of the fuel
 - a tank too empty for the burn, for the oxidiser after the chill
 - a purge before the start of fewer than 3 line volumes, which leaves more than 5 % of the air
+
+The fuel should end last. When it ends more than 0.05 s after the oxidiser, the time and an upper estimate of the fuel that leaves in it are given as a note.
 
 Listed as NOT CHECKED: any of these that a blank input leaves open, every such line of the igniter's own checks, a planned chill time that is above the lower bound but below the slowest measured line, and the liquid that runs out of the vent once the line is cold. Metal that starts at or below the boiling point needs no chill-down, and none is drawn.
 
