@@ -13,7 +13,7 @@
   const chem = s => H(s).replace(/\d+/g, n => '<sub>' + n + '</sub>');
   const kid = (stage, id, label, sec) => { const g = C.STATE.TREE.find(x => x.stage === stage); if (g && !g.kids.some(k => k.id === id)) g.kids.push({ id, label, sec }); };
   kid('combustion', '1.6', 'Combustion products', 'sec-products'); kid('nozzle', '2.8', 'Chamber Mach and freeze point', 'sec-expand'); kid('nozzle', '2.9', 'Sizing checks', 'sec-rules');
-  kid('cooling', '4.13', 'Soak-back', 'sec-soak'); kid('cooling', '4.14', 'No jacket', 'sec-uncooled'); kid('injector', '6.8', 'Face plate', 'sec-fplate');
+  kid('cooling', '4.13', 'Soak-back', 'sec-soak'); kid('cooling', '4.14', 'No jacket', 'sec-uncooled'); kid('injector', '6.10', 'Face plate', 'sec-fplate');
 
   /* ---- inputs ---- */
   const faOn = () => !!op().finite_area, fc = () => cfg().injector_face || null;

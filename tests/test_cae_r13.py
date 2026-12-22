@@ -44,6 +44,13 @@ def test_cards_are_on_their_pages_and_in_the_tree():
     assert "'cooling.0.curvature'" in o and "supercritical_regime" in o and "C.faceRows" in _js("st_inj.js")
 
 
+def test_tree_numbers_are_free():
+    """A number that another script already uses would drop the entry from the tree without a word."""
+    mine = re.findall(r"kid\('\w+', '([\d.]+)'", _js("r13_models.js"))
+    other = {n for f in JS.glob("*.js") if f.name != "r13_models.js" for n in re.findall(r"(?:T\(|id: )'(\d+\.\d+)'", f.read_text(encoding="utf-8"))}
+    assert len(mine) == len(set(mine)) == 6 and not set(mine) & other
+
+
 def test_wiki_links_of_the_cards_resolve():
     src = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
     used = set(re.findall(r"wk: '([a-z0-9-]+)'", _js("r13_models.js"))) | set(re.findall(r"card\('[\w-]+', '([a-z0-9-]+)'", _js("r13_models.js"))) | {"curvature", "supercritical"}
