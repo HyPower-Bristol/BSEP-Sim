@@ -2,7 +2,7 @@
 
 Sizes a spark-lit torch, checks the mixture at the spark, compares the igniter with the engine flow and times it against the start. Pyrotechnic, hypergolic and direct spark igniters are recorded by the heat they release.
 
-Code: `bsep_sim/igniter`. Command: `bsep igniter config.yaml`. App: stage 8 Igniter. The inputs are the `igniter` block of the config.
+Code: `bsep_sim/igniter/model.py`, `bsep_sim/igniter/gas.py`, published data in `bsep_sim/igniter/data.py`, inputs in `bsep_sim/igniter/spec.py`, example in `bsep_sim/igniter/example.py`. Command: `bsep igniter config.yaml`. App: stage 8 Igniter. The inputs are the `igniter` block of the config.
 
 ```bash
 bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example

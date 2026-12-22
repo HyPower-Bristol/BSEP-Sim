@@ -158,6 +158,12 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep handcalc CONFIG` | Hand calculations beside the simulation: hand value, simulated value, ratio and status. |
 | `bsep mass CONFIG` | Dry mass, metal and jacket volumes, trapped coolant, fill and purge time. |
 | `bsep tc CONFIG --x MM --depth MM` | What a thermocouple in the wall reads against the hot-wall temperature. |
+| `bsep manifold CONFIG` | Smallest jacket ring manifold that keeps the channel flows even. |
+| `bsep igniter CONFIG` | Torch size, spark margin, heat given to the engine flow and start timing. |
+| `bsep rules CONFIG` | Sizing checks against published rules of thumb. |
+| `bsep uncooled CONFIG` | The chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall. |
+| `bsep gas CONFIG` | Combustion products and freeze point along the nozzle. |
+| `bsep propellants` | Propellant pairs side by side at their best mixture ratio. |
 | `bsep throttle CONFIG --pc 40 30 20` | The same hardware at other chamber pressures (bar). |
 | `bsep sensitivity CONFIG` | Change in each output for a small change in each input, one at a time. |
 | `bsep preset PRESET ...` | Resizes a design, or fits an existing injector into a new chamber. |

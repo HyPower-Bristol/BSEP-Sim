@@ -2,7 +2,7 @@
 
 Lays out a test in time: purge, chill-down of the LOx line, start, burn, stop and purge. Times count in seconds from the start command.
 
-Code: `bsep_sim/feed/sequence.py` and `bsep_sim/feed/chill.py`, CLI `bsep feed --sequence`, server task `feed_sequence`, Feed stage in the app. Inputs: the `sequence` part of the [feed system](feed-system.md), next to `start`.
+Code: `bsep_sim/feed/sequence.py` and `bsep_sim/feed/chill.py`, with the verdict of each run in `bsep_sim/feed/verdict.py`, CLI `bsep feed --sequence`, server task `feed_sequence`, Feed stage in the app. Inputs: the `sequence` part of the [feed system](feed-system.md), next to `start`.
 
 ```bash
 bsep feed configs/demo_3kN_40bar.yaml --example --no-march --sequence

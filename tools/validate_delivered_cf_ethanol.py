@@ -18,13 +18,14 @@ Writes data/validation/delivered_cf_cr171714.csv. Usage: PYTHONPATH=. python too
 """
 import math
 import sys
-import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import pandas as pd
+
+from bsep_sim import quiet
 
 IN, PSI, G0 = 0.0254, 6894.757, 9.80665
 RT, RE, WALL_K = 0.5 * 1.674 * IN, 0.5 * 2.380 * IN, 1000.0 / 1.8
@@ -68,7 +69,7 @@ def build():
 
 
 def main():
-    warnings.filterwarnings("ignore")
+    quiet.known()
     d = build()
     d.to_csv(ROOT / "data/validation/delivered_cf_cr171714.csv", index=False, float_format="%.6g")
     pd.set_option("display.width", 220)
