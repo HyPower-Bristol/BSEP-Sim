@@ -10,7 +10,7 @@ One schema, one analysis chain, three front ends. The CLI and the UI call exactl
 | Config schema (pydantic, SI units, `extra="forbid"`) | `bsep_sim/engine/config.py` |
 | Analysis chain | `bsep_sim/engine/analysis.py` |
 | Run folder I/O | `bsep_sim/engine/io.py` |
-| CLI | `bsep_sim/cli.py` (`check`, `run`, `report`, `transient`, `shutdown`, `band`, `injector`, `handcalc`, `throttle`, `export`, `sweep`, `optimise`, `trade`, `fire`, `envelope`, `compare-fire`, `plan`, `extension`, `verify`, `schema`, `ui`, `serve`; `bsep --help` lists them) |
+| CLI | `bsep_sim/cli.py` (`check`, `run`, `report`, `transient`, `shutdown`, `band`, `injector`, `mass`, `tc`, `datasheet`, `sensitivity`, `preset`, `handcalc`, `throttle`, `export`, `sweep`, `optimise`, `trade`, `fire`, `envelope`, `compare-fire`, `plan`, `extension`, `verify`, `schema`, `migrate`, `app`, `serve`, `ui`; `bsep --help` lists them) |
 | Live server and browser app | `bsep_sim/server/`, `bsep_sim/web/` ([browser app guide](../ui.md)) |
 | Design report | `bsep_sim/report/` ([design report](design-report.md)) |
 | Residual band | `bsep_sim/engine/band.py` |
