@@ -222,7 +222,8 @@ def size(res, fs: FeedSystem, burn=5.0):
                 if side.regulator.cda is not None and side.regulator.cda < a:
                     flags.append(f"FEED {s}: the regulator passes the gas through {side.regulator.cda * 1e6:.2f} mm2, it needs {a * 1e6:.2f} mm2 "
                                  "at the lowest bottle pressure")
-    flags += not_checked(fs)
+    from bsep_sim.engine.analysis import jacket_dp_notes
+    flags += jacket_dp_notes(res) + not_checked(fs)
     if any(p.kind in ("fitting", "valve", "change") for s in SIDES for p in getattr(fs, s).line):
         flags.append("fitting and valve losses use table coefficients and are UNVALIDATED: enter a supplier's K_v where there is one")
     if any(p.kind == "venturi" and p.recovery == VENTURI_RECOVERY for s in SIDES for p in getattr(fs, s).line):
@@ -457,7 +458,7 @@ def _collect(eng, fs, liq, run, start, end, duration):
             chk("Bottle pressure at the end, ideal gas", run["p_bottle"][-1],
                 b.p - (1.0 if iso else G.GAMMA[fs.gas]) * sum(x[4] * x[3] for x in tk) / b.volume, "Pa",
                 "V (p0 - p) = " + ("" if iso else "gamma ") + "p_tank dV")
-    flags += list(dict.fromkeys(eng.ctx.flags)) + not_checked(fs)
+    flags += [n for n in [eng.od.jacket_dp_text(eng.hw)] if n] + list(dict.fromkeys(eng.ctx.flags)) + not_checked(fs)
     flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn, see the start run")
     flags.append(f"gas model {fs.gas_model}: the real tank gas lies between the adiabatic and isothermal limits (UNVALIDATED against a measured burn)")
     ser = {k: v for k, v in run.items() if k not in ("t", "why", "held_until", "limited")}

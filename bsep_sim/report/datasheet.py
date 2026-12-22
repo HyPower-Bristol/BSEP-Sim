@@ -71,6 +71,16 @@ def _limits(cfg):
     return lim, prof, notes
 
 
+def _low_drop(sm, prop, check):
+    """Check text of a spare pressure whose jacket drop reads low: how much of it that can take."""
+    from bsep_sim.engine.analysis import jacket_dp_short
+    low = jacket_dp_short(sm, prop)
+    if not low or not check.startswith("inside"):
+        return check
+    close = sm[f"{prop}_p_margin"] < sm[f"{prop}_jacket_dp_add_max"]
+    return ("NOT A CLEAR PASS: " if close else "") + f"{check}, but the jacket drop reads low, {low}"
+
+
 def coolant_range(res):
     """(lowest Reynolds number, range of the correlations used, 'NOT CHECKED ...' or None) of the coolant side, for the datasheet and the report."""
     from bsep_sim.engine.analysis import RE_NAME, RE_RANGE
@@ -211,14 +221,18 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         lt = lim.source.get("T_coolant_out_limit", "none held")
         add("Thermal", "Coolant outlet temperature", _g(tout), "K", "UNVALIDATED", "none held" if lim.T_coolant_out_limit is None else f"<= {lim.T_coolant_out_limit:.0f} K", "n/a",
             "1-D march; " + blind)
-        add("Thermal", "Jacket pressure drop", _g(metric("jacket_dp_bar")), "bar", "UNVALIDATED", "none held", "n/a", "Darcy march; no measurement on this engine")
+        from bsep_sim.engine.analysis import jacket_dp_short
+        low = jacket_dp_short(sm, "fuel") or jacket_dp_short(sm, "ox")
+        add("Thermal", "Jacket pressure drop", _g(metric("jacket_dp_bar")), "bar", "UNVALIDATED", "none held", f"NOT CHECKED, reads low, {low}" if low else "n/a", "Darcy march; no measurement on this engine")
         add("Thermal", "Peak hot-wall heat flux", _g(sm["q_max"] / 1e6), "MW/m2", "UNVALIDATED", "none held", "n/a", "Bartz-based gas side, UNVALIDATED")
     if f is not None and "fuel_p_margin" in sm:
         lt, ck = _lim(sm["fuel_p_margin"], lo=0.0, unit="bar", scale=1e-5)
+        ck = _low_drop(sm, "fuel", ck)
         add("Feed", "Fuel pressure margin at delivery limit", _g(sm["fuel_p_margin"] / 1e5), "bar", "UNVALIDATED", lt, ck,
             f"delivery {f.p_fuel_delivery / 1e5:.2f} bar abs (input) less the march's needs")
     if "ox_p_margin" in sm and f is not None:
         lt, ck = _lim(sm["ox_p_margin"], lo=0.0, unit="bar", scale=1e-5)
+        ck = _low_drop(sm, "ox", ck)
         add("Feed", "Oxidiser pressure margin at delivery limit", _g(sm["ox_p_margin"] / 1e5), "bar", "input", lt, ck, f"delivery {f.p_ox_delivery / 1e5:.2f} bar abs less Pc and injector dP")
     if cfg.structures is not None and cooled:
         s = cfg.structures

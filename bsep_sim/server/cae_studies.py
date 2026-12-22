@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import itertools
 
+from bsep_sim.engine import analysis as an
 from bsep_sim.server import compute, inputs
 
 METRICS = ("T_wg_max_K", "T_wc_max_K", "pressure_margin_bar", "jacket_dp_bar", "T_coolant_out_K", "q_max_MW_m2", "isp_ideal_s", "thrust_N")
@@ -25,7 +26,8 @@ def _metrics(res):
         except Exception:  # noqa: BLE001 - a metric the design cannot give is left out of the row
             out[n] = None
     s = res.summary
-    out.update(coolant_Re_min=s.get("coolant_Re_min"), coolant_not_checked=bool(s.get("coolant_not_checked_stations")))
+    out.update(coolant_Re_min=s.get("coolant_Re_min"), coolant_not_checked=bool(s.get("coolant_not_checked_stations")),
+               fuel_dp_add_max_bar=None if s.get("fuel_jacket_dp_add_max") is None else s["fuel_jacket_dp_add_max"] / 1e5, jacket_dp_low=(an.jacket_dp_notes(res) or [None])[0])
     return out
 
 
@@ -33,6 +35,19 @@ def _coolant_note(rows):
     low = [r for r in rows if r.get("coolant_not_checked")]
     return None if not low else (f"Coolant side NOT CHECKED in {len(low)} of {len(rows)} rows: the Reynolds number falls to {min(r['coolant_Re_min'] for r in low):.0f}, below the range of the "
                                  "coolant correlation, so meeting the wall limit there is not a pass.")
+
+
+def _jacket_note(rows):
+    """What the rows whose jacket pressure drop reads low have in common, or None."""
+    low = [r for r in rows if r.get("jacket_dp_low")]
+    if not low:
+        return None
+    for r in low:
+        m, a = r.get("pressure_margin_bar"), r["fuel_dp_add_max_bar"]
+        r["margin_close"] = bool(m is not None and a is not None and 0 <= m < a)
+    n = sum(r["margin_close"] for r in low)
+    return low[0]["jacket_dp_low"].split(". Circuit ")[0] + f". This holds for {len(low)} of {len(rows)} rows." + (
+        f" In {n} of them the worst ratio would use up the spare fuel pressure." if n else "")
 
 
 def _wall_note(rows, limit):
@@ -87,7 +102,7 @@ def st_materials(cfg, p, ctx):
         row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
-                coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),
+                coolant_note=_coolant_note(rows), jacket_dp_note=_jacket_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),
                 basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material.")
 
 
@@ -118,7 +133,7 @@ def st_opmap(cfg, p, ctx):
         pts.append(dict(pt, **_metrics(res)))
     lim = compute.merged_limits(None, cfg)
     return dict(task="st_opmap", points=pts, limit_K=(lim.get("T_wg_max") or {}).get("max"), limit_source=(lim.get("T_wg_max") or {}).get("source"),
-                coolant_note=_coolant_note(pts), wall_1d_note=_wall_note(pts, lambda r: (lim.get("T_wg_max") or {}).get("max")),
+                coolant_note=_coolant_note(pts), jacket_dp_note=_jacket_note(pts), wall_1d_note=_wall_note(pts, lambda r: (lim.get("T_wg_max") or {}).get("max")),
                 basis="Fixed hardware: each point is a full cooling march at that chamber pressure and O/F with the throat, channels and nozzle unchanged.")
 
 

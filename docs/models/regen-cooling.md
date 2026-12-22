@@ -100,6 +100,30 @@ Each station solves the wall heat balance, in W per metre per channel. Gas side 
   - If the coolant reaches a two-phase state, the run stops with an error.
   - If the momentum balance has no root at the finest sub-step (pressure collapse or choking), the run stops with an error naming the local p, T, ρ and u.
 
+<a id="smooth-channels"></a>
+
+**Channels too smooth for the roughness model.** Roughness Ra becomes friction through ks/D_h = 18 Ra/D_h − 0.05 (Stimpson et al. 2016, Eq. 9). Below Ra/D_h = 0.0028 this gives a perfectly smooth wall. Compared with water flow measured in 45 printed channels of 2.5 to 3 mm (P. R. Gradl, dissertation, TU Delft and NASA MSFC, 2025, [NTRS 20250001477](https://ntrs.nasa.gov/citations/20250001477), Tables 7.5 and 7.6, Fig 12.3):
+
+| Ra/D_h | Channels | Pressure drop, predicted over measured |
+|---|---|---|
+| below 0.0044 | 26 | median 0.75, from 0.57 to 0.99 |
+| above 0.0044 | 19 | median 1.01 |
+
+- **The flag.** A circuit with a station below 0.0044 gets the flag "JACKET PRESSURE DROP READS LOW", with its own pressure drop and what it would be at the median and at the lowest ratio. A circuit without any roughness counts as Ra = 0. A sand-grain `roughness` in the config does not go through Eq. 9 and gets no flag.
+- **Where it goes.** The report, the datasheet, the cooling page, studies, sensitivity, throttle map, fire, plan, envelope, cold flow and feed budget. A measured jacket pressure drop in the as-built hardware file replaces the model's, and then the test-day results carry no flag.
+- **Spare pressure.** `fuel_jacket_dp_add_median` and `fuel_jacket_dp_add_max` (`ox_…` for a LOX jacket) hold the pressure that the median and the lowest ratio would add. A spare supply pressure smaller than the second is not a clear pass:
+
+| Where | A smaller spare pressure reads |
+|---|---|
+| Cooling page | Check |
+| `bsep fire`, plan, envelope | caution |
+| Study, optimiser | within the limits but NOT CHECKED |
+| Report | REVIEW |
+| Datasheet | NOT A CLEAR PASS |
+
+- **By hand**, LOX/methane example: 17.7 bar at the lowest ratio is 17.7/0.57 = 31.1 bar, 13.4 bar more. The spare fuel pressure is 6.3 bar.
+- **What the source does not cover.** The channels were built vertically by powder-fed deposition in NASA HR-1, and the flow was water at Reynolds numbers of 17 000 to 123 000. A machined channel is smooth, and the comparison says nothing about it. No constant of the model is changed.
+
 <a id="coolant-reynolds-number"></a>
 
 **Coolant Reynolds number.** The coolant correlations are for turbulent flow. The march uses them at any Reynolds number, and below their range the coolant side reads NOT CHECKED.

@@ -125,6 +125,7 @@
             const open = [], wl = (t2.limits || []).find(l => l.name === 'T_wg_max');
             if (wl && wl.close) open.push('Hot wall only ' + Math.round(wl.max - wl.value) + ' K under its limit, and the 1-D value can read low');
             if (s.coolant_not_checked_stations > 0) open.push('Coolant side not checked at ' + s.coolant_not_checked_stations + ' of ' + s.coolant_stations + ' stations: Reynolds number down to ' + Math.round(s.coolant_Re_min));
+            { const fm = (t2.limits || []).find(l => l.name === 'fuel_p_margin'); if (fm && fm.close) open.push('Spare fuel pressure not a clear pass: the jacket pressure drop can read low by more than it'); }
             if (!num(tmax) && t1) open.push('Hot wall not checked: no strength limit for this material');
             r = open.length ? st('warn', open.join('; ')) : st('pass', 'Run');
           }

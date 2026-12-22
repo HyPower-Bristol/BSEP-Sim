@@ -469,6 +469,68 @@ def _coolant_reynolds(res):
                          + ("; the hottest point of the wall is one of these stations" if hot_low and hot[0] == k else ""))
 
 
+# Pressure drop of the roughness model (ks/Dh = 18 Ra/Dh - 0.05, Stimpson 2016 Eq 9) against water flow in 45 printed channels of P. R. Gradl's dissertation (NTRS 20250001477,
+# Tables 7.5 and 7.6, Fig 12.3): predicted over measured. Below Ra/Dh = 0.0044 it is low (26 channels), above it holds (19 channels, median 1.01). docs/models/regen-cooling.md
+RA_OVER_DH_HELD = 0.0044
+DP_RATIO_MEDIAN, DP_RATIO_LOW, DP_RATIO_HIGH = 0.75, 0.57, 0.99
+JACKET_DP_LOW = "JACKET PRESSURE DROP READS LOW"
+
+
+def smooth_channels(ch, con, xs):
+    """Ra/Dh at the stations xs, or None when the design gives a sand-grain roughness, which does not go through the Ra model. No roughness at all counts as Ra = 0."""
+    if ch.ra_faces is None and ch.ra is None and ch.roughness > 0:
+        return None
+    ra = [sum(r * w for r, w, *_ in ch.ra_faces(float(x))) if ch.ra_faces is not None else ch.ra or 0.0 for x in xs]
+    return np.array([r / ch.section(float(x), float(con.radius(float(x))))[6] for r, x in zip(ra, xs)])
+
+
+def smooth_channel_text(q, ch):
+    """Why the jacket pressure drop reads low, for Ra/Dh values q (smooth_channels), or an empty text when it does not."""
+    if q is None or not (q < RA_OVER_DH_HELD).any():
+        return ""
+    bare = ch.ra_faces is None and not ch.ra
+    return (f"{JACKET_DP_LOW}: " + ("no channel roughness is set, so the friction is that of a smooth wall" if bare else
+                                    f"the channel is too smooth for the roughness model at {int((q < RA_OVER_DH_HELD).sum())} of {len(q)} stations, Ra/Dh down to {q.min():.4f}")
+            + f". Below Ra/Dh = {RA_OVER_DH_HELD:g} the model gave {DP_RATIO_LOW:g} to {DP_RATIO_HIGH:g} of the pressure drop measured in 26 printed channels, {DP_RATIO_MEDIAN:g} in the median. "
+            "The supply pressure needed reads low by the same amount and the spare pressure high (UNVALIDATED)")
+
+
+def jacket_dp_notes(res):
+    """The flags of a result that say that its jacket pressure drop reads low."""
+    return [f for f in res.flags if f.startswith(JACKET_DP_LOW)]
+
+
+def jacket_dp_short(sm, prop):
+    """Short form for a table row: what the jacket drop of the fuel or the oxidiser would add at the median and at the lowest ratio, or an empty text."""
+    a = sm.get(f"{prop}_jacket_dp_add_median")
+    return "" if a is None else f"channel too smooth for the roughness model: {a / 1e5:.2g} bar more at the median of the measured channels, {sm[f'{prop}_jacket_dp_add_max'] / 1e5:.2g} bar at the worst"
+
+
+def _smooth_channel_flag(res):
+    """Flag for channels below the roughness where the pressure drop of the march holds. No number of the march changes."""
+    add = {}
+    for i, c in enumerate(res.circuits):
+        ch, low, dp, qs = c["channels"], 0.0, 0.0, []
+        for leg in c["legs"]:
+            a = leg.arrays()
+            q = smooth_channels(ch, res.contour, a["x"])
+            if q is None:
+                break
+            w, d = (q < RA_OVER_DH_HELD).astype(float), -np.diff(a["p"])
+            low, dp = low + float(np.sum(d * 0.5 * (w[:-1] + w[1:]))), dp + float(d.sum())
+            qs.append(q)
+        text = smooth_channel_text(np.concatenate(qs), ch) if qs else ""
+        if not text:
+            continue
+        med, top = low * (1.0 / DP_RATIO_MEDIAN - 1.0), low * (1.0 / DP_RATIO_LOW - 1.0)
+        prop = "fuel" if c["cfg"].coolant in FUEL_COOLANTS else "ox" if c["cfg"].coolant == "LOX" else "water"
+        old = add.get(prop, (0.0, 0.0))
+        add[prop] = (max(old[0], med), max(old[1], top))
+        res.flags.append(text + f". Circuit {i + 1}: {dp / 1e5:.2f} bar here, {(dp + med) / 1e5:.2f} bar at the median ratio and {(dp + top) / 1e5:.2f} bar at the lowest")
+    for prop, (med, top) in add.items():
+        res.summary.update({f"{prop}_jacket_dp_add_median": med, f"{prop}_jacket_dp_add_max": top})
+
+
 def _orientation_roughness(res):
     """Summary and flag for coolant-channel roughness by print orientation (heat.roughness_orientation), when a circuit uses it."""
     for i, c in enumerate(res.circuits):
@@ -625,6 +687,7 @@ def _regen(res: EngineResult):
     res.coolant_mdot = res.circuits[0]["mdot"]
     _orientation_roughness(res)
     _coolant_reynolds(res)
+    _smooth_channel_flag(res)
     st = stations(res)
     from collections import Counter
     n_flag = Counter(f for c in res.circuits for leg in c["legs"] for fl in leg.flags for f in fl)
@@ -1486,7 +1549,7 @@ def throttle_map(cfg: EngineConfig, pcs, workers=None) -> list[dict]:
             fl.append("SEPARATED (Schmucker)")
         elif "pe_over_psep" in s and s["pe_over_psep"] < 1.2:
             fl.append("exit wall pressure within 20 % of the separation pressure (SP-8120 sec 3.1.2.1.3 margin rule)")
-        fl += [f for f in out.flags if f.startswith(("FEED", "STRUCTURES: min", "STRUCTURES: hot-face", "NOZZLE"))]
+        fl += [f for f in out.flags if f.startswith(("FEED", JACKET_DP_LOW, "STRUCTURES: min", "STRUCTURES: hot-face", "NOZZLE"))]
         row["flags"] = "; ".join(fl)
         rows.append(row)
     return rows

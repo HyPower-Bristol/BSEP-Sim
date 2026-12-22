@@ -182,11 +182,14 @@ def checks(d):
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")
     if cfg.feed is not None:
+        from bsep_sim.engine.analysis import jacket_dp_short
+        low = {p: jacket_dp_short(sm, p) for p in ("fuel", "ox")}
         for prop in ("fuel", "ox"):
             m = sm.get(f"{prop}_p_margin")
             if m is not None:
                 add(f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure", f"margin {num(m / 1e5, 3)} bar",
-                    ">= 0 at the delivery limit (feed block)", "PASS" if m >= 0 else "FAIL", "Feed")
+                    ">= 0 at the delivery limit (feed block)" + (f". The jacket drop reads low, {low[prop]}" if low[prop] else ""),
+                    "FAIL" if m < 0 else "REVIEW" if low[prop] and m < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:
@@ -318,6 +321,7 @@ def layout(d) -> Doc:
                          num(k.T_in), num(ci["T_out"]), num(ci["Q"] / 1e3)])
         doc.table(["circuit", "coolant", "channels", "layout", "direction", "mdot kg/s", "p in bar", "p out bar",
                    "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)))
+        doc.flags([x for x in res.flags if x.startswith("JACKET PRESSURE DROP")])
         from bsep_sim.materials import registry
         lim = registry.strength_end(cfg)
         doc.fig("wall_temperatures", fg.wall_temperatures(res, d.band, lim),
@@ -411,7 +415,7 @@ def layout(d) -> Doc:
               "for unlisted line and valve losses.")
         doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar"], rows,
                   num_cols=[1, 2, 3, 4])
-        doc.flags([x for x in res.flags if x.startswith("FEED")])
+        doc.flags([x for x in res.flags if x.startswith(("FEED", "JACKET PRESSURE DROP"))])
 
     doc.h("Injector", "injector")
     if d.injector is None:
