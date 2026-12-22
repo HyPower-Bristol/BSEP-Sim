@@ -20,8 +20,8 @@
   const input = (s, k, f) => { const v = draft(s, k)[f[0]], text = f[2] === 'text'; return '<span>' + f[1] + ' <input class="txt" style="width:' + (text ? 150 : 56) + 'px' + (text ? '' : ';text-align:right') + '" data-sup="' + s + '.' + k + '.' + f[0] + '" data-k="' + f[2] + '" value="' + (v == null ? '' : text ? H(v) : +kn(f[2]).to(v).toPrecision(5)) + '" placeholder="' + (f[3] ? 'channel' : f[0] === 'paths' ? '1' : '') + '" aria-label="' + H(k + ' ' + f[1]) + '">' + (text ? '' : ' ' + kn(f[2]).u()) + '</span>'; };
   C.supplyBudget = s => { const t2 = T2(), t1 = T1(); return ((t2 && t2.feed_budget) || (t1 && t1.feed && t1.feed.budget) || {})[s] || null; };
   C.supplyLeft = b => {
-    if (!b || !b.missing.length) return ''; const L = 'Line loss: ', out = b.missing.filter(x => !x.startsWith(L)), doubt = b.missing.find(x => x.startsWith(L));
-    return (out.length ? 'Not included: ' + out.map(x => x[0].toLowerCase() + x.slice(1)).join(', ') + '. The real pressure needed is higher. ' : '') + (doubt ? 'Line loss not checked: ' + doubt.slice(L.length) + '.' : '');
+    if (!b || !b.missing.length) return ''; const D = { 'Line loss: ': 'Line loss not checked: ', 'Boiling: ': 'Not checked: ', 'No density: ': 'Not checked: ' }, key = x => Object.keys(D).find(k => x.startsWith(k)), out = b.missing.filter(x => !key(x)), doubt = b.missing.filter(key);
+    return (out.length ? 'Not included: ' + out.map(x => x[0].toLowerCase() + x.slice(1)).join(', ') + '. The real pressure needed is higher. ' : '') + doubt.map(x => D[key(x)] + x.slice(key(x).length) + '.').join(' ');
   };
   const M = C.supplyCard = {
     html: () => card('sec-supply', 'supply-losses', 'Fittings, manifolds and turns', 'losses between the delivery point and the chamber', '<div id="supIn"></div>'),
