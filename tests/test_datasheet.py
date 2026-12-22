@@ -65,7 +65,7 @@ def test_printability_minimums_and_feed_margin_come_with_their_limits(demo_ds):
 
 def test_html_is_self_contained_and_pdf_is_one_page(demo_ds, tmp_path):
     paths = D.write(demo_ds, tmp_path / "demo.pdf")
-    html = paths["html"].read_text()
+    html = paths["html"].read_text(encoding="utf-8")
     assert html.count("<svg") == 3 and not re.search(r"(src|href)=\"https?:", html) and "<link" not in html
     assert "UNVALIDATED" in html and "NO silica" in html and "WITH the assumed" in html
     assert pages(paths["pdf"]) == 1

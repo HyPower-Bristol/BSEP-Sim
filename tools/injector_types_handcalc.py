@@ -73,7 +73,7 @@ def compare():
     from bsep_sim.engine import analysis
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.injector import design
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     cfg = EngineConfig.model_validate(d)
     res = analysis.analyze(cfg)
     sized = {k: design.size(res, EngineConfig.model_validate(dict(d, injector=dict(type=k, **b))).injector) for k, b in BLOCKS.items()}

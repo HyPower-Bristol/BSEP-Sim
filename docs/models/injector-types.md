@@ -32,7 +32,7 @@ Each circuit passes its design flow at the pressure drop of the feed block.
 | Passage | Form | Source |
 |---|---|---|
 | Liquid through a hole, slot or annulus | mdot = Cd A sqrt(2 rho dP) | Huzel and Huang SP-125 (`huzel1971design`) Eqs 4-39, 4-40 |
-| Gas | isentropic flow, choked where it applies | [plain orifice](injector-orifice.md) |
+| Gas | isentropic flow with real-gas properties, choked where it applies | [plain orifice](injector-orifice.md) |
 | N2O | SPI, NHNE or HEM flux | [orifices and N2O](injector-n2o.md) |
 | Swirl nozzle | friction model of the bi-swirl element | [swirl hydraulics](injector-swirl.md) |
 

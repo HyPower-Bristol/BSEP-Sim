@@ -15,11 +15,17 @@ The same sizing is the "Orifice calculator" card on the Injector page of the app
 | Case | Form | Source |
 |---|---|---|
 | Liquid | mdot = Cd A sqrt(2 rho (p1 - p2)), mean velocity V = mdot / (rho A) | Huzel and Huang, NASA SP-125 (`huzel1971design`), Eqs 4-39 and 4-40 |
-| Gas, subsonic | mdot = Cd A sqrt(2 k/(k-1) p1 rho1 (r^(2/k) - r^((k+1)/k))), r = p2/p1 | isentropic nozzle flow |
-| Gas, choked (r <= (2/(k+1))^(k/(k-1))) | mdot = Cd A sqrt(k p1 rho1 (2/(k+1))^((k+1)/(k-1))) | isentropic nozzle flow |
+| Gas | mdot = Cd A max over p2 <= p <= p1 of rho(p, s1) sqrt(2 (h1 - h(p, s1))). Choked when the largest value is above p2 | isentropic nozzle flow with CoolProp properties |
 | N2O | SPI, HEM or NHNE flux | [orifices and N2O](injector-n2o.md) |
 
-rho1 is the real-gas density at the inlet and k = rho a^2 / p is the isentropic exponent there, held constant through the hole. A state above the critical temperature is treated as a gas.
+A state above the critical temperature is treated as a gas. Where the expansion crosses into the two-phase region the mixture is taken in equilibrium and the result says so. The closed form with a constant exponent k = rho a^2 / p is not used, because it reads high near the critical point:
+
+| Inlet, outlet | Closed form with k at the inlet over the real isentrope |
+|---|---|
+| CO2 310 K, 100 to 60 bar | 1.14 |
+| N2 140 K, 60 to 20 bar | 1.13 |
+| CH4 220 K, 80 to 30 bar | 1.06 |
+| N2 300 K, 20 to 1 bar | 1.002 |
 
 ## Discharge coefficient of a liquid
 
@@ -33,7 +39,7 @@ Cd is either an input or, for a square-edged hole fed from a large plenum, corre
 | Cavitation number | K = (p1 - pv)/(p1 - p2) | (Nurick 1976) |
 | Cavitating | Cd = Cc sqrt(K), Cc = 0.62 | square edge |
 
-Re is taken on the hole diameter and the mean velocity. The cavitating value replaces the correlated one when it is lower. A flag is raised below K = 2.6, Nurick's inception value for a square edge. Outside l/d 2 to 10 or Re 10 to 2e4 the result is flagged, and below l/d 1.5 no correlation is used.
+Re is taken on the hole diameter and the mean velocity. The cavitating value replaces the correlated one when it is lower. A flag is raised below K = 2.6, Nurick's inception value for a square edge. Outside l/d 2 to 10 or Re 10 to 2e4 the result is flagged. Below l/d 1.5 and above 20 no correlation is used.
 
 Neither primary paper was read. The Lichtarowicz expressions were taken from a transcription in an open code repository and the high-Re form and Nurick's relations from an open accepted manuscript that quotes them, as recorded in `docs/references.bib` (`lichtarowicz1965discharge`, `nurick1976orifice`). A rounded or chamfered inlet, crossflow at the inlet and hydraulic flip are not modelled: give a measured Cd.
 
@@ -66,4 +72,4 @@ A choked nitrogen orifice at 10 bar and 293.15 K is within 0.5 % of the ideal-ga
 
 ## Not validated
 
-No measured orifice flow from this project is held against the correlation. Cold-flow the real hole and use the measured Cd.
+Liquid and gas results and the momentum ratios built on them are marked UNVALIDATED. No measured orifice flow from this project is held against the correlation. Cold-flow the real hole and use the measured Cd.

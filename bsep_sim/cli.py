@@ -76,7 +76,7 @@ def _table(rows, keys=None, fmt=".4g"):
 def _write_csv(path, rows):
     rows = list(rows)
     keys = list(dict.fromkeys(k for r in rows for k in r if not isinstance(r[k], (list, dict))))
-    with open(path, "w", newline="") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
@@ -216,7 +216,7 @@ def _sweep_kind(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, [dict(x, optimum=",".join(x.get("optimum", []))) for x in r.rows])
     if a.json:
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float))
+        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -249,12 +249,12 @@ def _sensitivity(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, r.rows)
     if a.json:
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float))
+        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
     if a.svg:
         from bsep_sim.report import figures as fg
         Path(a.svg).mkdir(parents=True, exist_ok=True)
         for o in r.outputs:
-            (Path(a.svg) / f"tornado_{o}.svg").write_text(fg.tornado(r, o))
+            (Path(a.svg) / f"tornado_{o}.svg").write_text(fg.tornado(r, o), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -506,7 +506,8 @@ def _handcalc(a):
     if not p.is_file():
         print(f"bsep handcalc: {a.config}: no such file", file=sys.stderr)
         return EXIT_CONFIG
-    data = yaml.safe_load(p.read_text()) if p.suffix in (".yaml", ".yml") else json.loads(p.read_text())
+    from bsep_sim.textio import read_user_text
+    data = yaml.safe_load(read_user_text(p)) if p.suffix in (".yaml", ".yml") else json.loads(read_user_text(p))
     if isinstance(data, dict) and "body" in data:
         from bsep_sim.flight.config import FlightConfig
         try:
@@ -751,7 +752,7 @@ def _dispatch(a, cfg):
             out = Path(a.out or f"runs/{cfg.name}_injector.json")
             out.parent.mkdir(parents=True, exist_ok=True)
             from bsep_sim.report.document import _json_default
-            out.write_text(json.dumps(d, indent=1, default=_json_default))
+            out.write_text(json.dumps(d, indent=1, default=_json_default), encoding="utf-8")
             print(f"\nwritten to {out}")
             _injector_svg(a.svg, {d["n_elements"]: d})
             return 0
@@ -766,7 +767,11 @@ def _dispatch(a, cfg):
             print(f"\n{n} elements  (fuel {d['fluids']['T_fuel']:.1f} K, {d['fluids']['T_fuel_source']})")
             _table(d["elements"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_inviscid", "Cd_friction",
                                    "dp_design_bar", "dp_friction_bar", "full_cone_deg"])
-            if d["resized"]:
+            if d.get("source"):
+                print(f"finished injector, source: {d['source']}")
+                _table(d["resized"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_friction", "cd_measured", "dp_friction_bar",
+                                      "full_cone_deg"])
+            elif d["resized"]:
                 print("re-sized to the friction model:")
                 _table(d["resized"], ["circuit", "scale", "R_n_mm", "r_in_mm", "Cd_friction", "dp_friction_bar",
                                       "outer_air_core_minus_post_mm"])
@@ -781,7 +786,7 @@ def _dispatch(a, cfg):
         out = Path(a.out or f"runs/{cfg.name}_injector.json")
         out.parent.mkdir(parents=True, exist_ok=True)
         from bsep_sim.report.document import _json_default
-        out.write_text(json.dumps({str(k): v for k, v in out_all.items()}, indent=2, default=_json_default))
+        out.write_text(json.dumps({str(k): v for k, v in out_all.items()}, indent=2, default=_json_default), encoding="utf-8")
         print(f"\nwritten to {out}")
         _injector_svg(a.svg, out_all)
     elif a.cmd == "throttle":

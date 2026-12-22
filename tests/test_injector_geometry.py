@@ -25,7 +25,7 @@ FACE = {"chamber_bore_d_mm", "plate_outer_d_mm", "plate_thickness_mm"}
 
 
 def _config(name="demo_3kN_40bar", **injector):
-    d = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text(encoding="utf-8"))
     if injector:
         d["injector"].update(injector)
     return EngineConfig.model_validate(d)
