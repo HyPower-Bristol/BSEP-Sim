@@ -40,8 +40,11 @@ opening outside the table is refused. The enlargement column of Table 7-4 agrees
 Its entry at 3/4 (0.50) does not (0.19), so the equation is used.
 
 Reported per side: the drop of every part, the pressure that reaches the engine, the pressure the engine needs at the design flow, the spare, the tank pressure
-that would leave no spare, and the static pressure at each part less the vapour pressure (a negative value is flagged). The inverse relations
-(`pipe_diameter`, `kv_needed`, `venturi_throat`) give the bore, K_v or throat for a chosen drop.
+that would leave no spare, and the static pressure at each part less the vapour pressure (a negative value is flagged).
+
+Each part also gets its smallest size: the bore of a pipe, or the K_v of a fitting, valve, filter or orifice, that uses up all the spare pressure with every
+other part unchanged. It is a limit for one part at a time. Shrinking two parts to their limits leaves the engine short. The inverse relations (`pipe_diameter`,
+`kv_needed`, `venturi_throat`) give the bore, K_v or throat for any chosen drop from Python.
 
 ## <a id="venturi"></a>Cavitating venturi
 
@@ -72,7 +75,8 @@ from the isentropic mass flux of the real gas, choked where it chokes.
 At each step the chamber pressure and both flows are solved together: line, engine orifice, jacket and injector drops on each side, and
 Pc A_t = eta c* mdot on the frozen hardware of [test-day mode](test-day.md). The gas is then stepped by the liquid that left. The full cooling march is run at the
 start and at the end tank pressures. Between them the jacket drop coefficient and the fuel density at the injector are linear in the fuel flow. The burn ends
-at the time asked for, when a propellant is used up, or when the tank pressure no longer runs the engine. Thrust uses the design vacuum thrust coefficient.
+at the time asked for, when a propellant is used up, or when the tank pressure no longer runs the engine. Thrust uses the design vacuum thrust coefficient and
+the ambient pressure of the design. A regulated tank starts at the set pressure and drops by the droop once gas flows, so the first point of a burn is slightly high.
 
 The burn is quasi-steady. Line filling, valve opening, water hammer, start-up and shutdown are not in it.
 
@@ -86,7 +90,7 @@ The example system is made up. Both tanks are 6 L at 57.5 bar with 1 bar of droo
 | O/F, start to end | 1.192 to 1.193 | 1.192 to 1.394 |
 | Thrust, start to end | 3047 to 3002 N | 3046 to 2217 N |
 | Hottest wall, start to end | 1158 to 1158 K | 1158 to 1276 K |
-| Injector drop / Pc, lowest, fuel and LOx | 0.202 and 0.200 | 0.136 and 0.159 |
+| Injector drop / Pc, lowest, fuel and LOx | 0.202 and 0.200 | 0.135 and 0.159 |
 | Tank pressure at the end, fuel and LOx | 56.5 and 56.5 bar | 38.5 and 40.5 bar |
 | Bottle | 300 to 194 bar, 0.54 kg used, 3.8 L needed | none |
 
@@ -102,11 +106,21 @@ On these blowdown tanks the mixture moves towards LOx as the pressure falls and 
 | Laminar pipe | Hagen-Poiseuille | exact |
 | Blowdown, 2 bar, N2 and He | p V^gamma and p V constant | within 0.2 % |
 | Blowdown, 60 bar | real-gas state at the start entropy and end density | within 0.01 % |
-| Bottle after a regulated burn, 300 bar | energy and entropy balance on the end state only, no stepping | within 0.3 % |
+| Bottle after a regulated burn, 300 bar, N2 and He | energy and entropy balance on the end state only, no stepping | within 0.3 % |
+| Smallest part sizes | the line walked again with the part at that size | no spare pressure, within 20 Pa |
 | Chamber pressure at the end of the burn | full cooling march at the end pressures | within 0.5 % |
 
 Case a of sample calculation 5-2 prints 3.78 ft³ where its own line, 9.975 / (0.374 x 6.9), gives 3.87. It is not used. At 300 bar nitrogen is far from ideal,
 so the ideal-gas end pressure of the bottle differs from the real-gas one by about a quarter. The ideal figure is a hand check on size only.
+
+Source status of the constants:
+
+| Constant | Status |
+|---|---|
+| Drawn-tube roughness 1.5 µm | the usual Moody-chart value for drawn tubing |
+| K of an open butterfly valve | reproduces sample calculation 7-2 |
+| K of a standard 90° elbow | 0.9 also appears in general pipe-flow tables |
+| Every other K in Table 7-4, and the venturi limit of 0.8 | entered from [@huzel1967design], not yet read against it a second time: UNVALIDATED |
 
 The checks cover the equations and their solution. No measured burn or measured line drop has been compared, so the drops, the bottle use and the drift in Pc and O/F
 are UNVALIDATED for a built system.

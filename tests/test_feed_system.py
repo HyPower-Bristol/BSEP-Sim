@@ -230,6 +230,7 @@ def demo():
 def test_size_flags_a_short_supply(demo):
     o = S.size(demo[0], FeedSystem(**EXAMPLE), 5.0)
     assert all(o["sides"][s]["margin"] > 0 for s in S.SIDES) and not [f for f in o["flags"] if f.startswith("FEED")]
+    assert any("table coefficients" in f and "UNVALIDATED" in f for f in o["flags"])
     for s in S.SIDES:
         d = o["sides"][s]
         assert d["p_tank"] - d["p_tank_needed"] == pytest.approx(d["margin"], rel=0.02)

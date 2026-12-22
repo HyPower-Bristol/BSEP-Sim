@@ -17,7 +17,7 @@ from scipy.optimize import brentq
 from bsep_sim.feed import gas as G
 from bsep_sim.feed import losses as L
 from bsep_sim.feed import network as N
-from bsep_sim.feed.spec import FeedSystem
+from bsep_sim.feed.spec import VENTURI_RECOVERY, FeedSystem
 
 SIDES = ("fuel", "ox")
 BAR = 1e5
@@ -188,6 +188,10 @@ def size(res, fs: FeedSystem, burn=5.0):
                 if side.regulator.cda is not None and side.regulator.cda < a:
                     flags.append(f"FEED {s}: the regulator passes the gas through {side.regulator.cda * 1e6:.2f} mm2, it needs {a * 1e6:.2f} mm2 "
                                  "at the lowest bottle pressure")
+    if any(p.kind in ("fitting", "valve", "change") for s in SIDES for p in getattr(fs, s).line):
+        flags.append("fitting and valve losses use table coefficients and are UNVALIDATED: enter a supplier's K_v where there is one")
+    if any(p.kind == "venturi" and p.recovery == VENTURI_RECOVERY for s in SIDES for p in getattr(fs, s).line):
+        flags.append(f"the venturi limit of {VENTURI_RECOVERY:g} outlet / inlet pressure is a handbook figure and is UNVALIDATED")
     if any(getattr(fs, s).collapse > 1.0 for s in SIDES):
         flags.append("the collapse factor on the gas use is an input and is UNVALIDATED")
     out["flags"] = flags
@@ -214,12 +218,12 @@ class EngineLoad:
         self.ctx = od._Ctx(self.hw, self.S)
         self.ctx.cs.build_map()
         self.ctx.rho_ox = self.ctx.rho_o(1.2 * hw.design.pc)
-        self.anchors = []                                 # (fuel flow, jacket drop coefficient, injector fuel density)
+        self.anchors = {}                                 # full march -> (fuel flow, jacket drop coefficient, injector fuel density)
 
     def _jacket(self, mf):
         if not self.anchors:
             return
-        a = sorted(self.anchors)
+        a = sorted(self.anchors.values())
         m = [x[0] for x in a]
         k, r = float(np.interp(mf, m, [x[1] for x in a])), float(np.interp(mf, m, [x[2] for x in a]))
         self.ctx.jm.update(m0=1.0, dp0=k, rho=r)
@@ -256,9 +260,9 @@ class EngineLoad:
             return None
         return pc, dict(fuel=mf, ox=mo), {s: hold[s][1] for s in SIDES}
 
-    def anchor(self, fs, liq, p_gas):
+    def anchor(self, name, fs, liq, p_gas):
         """Full cooling march at these tank pressures. Stores the jacket drop and fuel density found, and returns the prediction next to
-        the balance: dict(ok, pc_balance, pc_full, T_wg_max, ...)."""
+        the balance: dict(ok, pc_balance, pc_full, T_wg_max, ...). One point is kept per name, from its last march."""
         od = self.od
         prev = None
         for _ in range(4):
@@ -276,9 +280,9 @@ class EngineLoad:
                 od._solve(ctx, pred, False, True, 8)
             except (od.Infeasible, ValueError, RuntimeError) as e:
                 return dict(ok=False, reason=str(e))
-            jm, mj = dict(ctx.jm), m["fuel"]
+            jm = dict(ctx.jm)
             k = jm["dp0"] * (1.0 / jm["m0"]) ** 1.85 if jm["m0"] else 0.0
-            self.anchors = [a for a in self.anchors if abs(a[0] / mj - 1.0) > 5e-3] + [(mj, k, jm["rho"])]
+            self.anchors[name] = (jm["m0"] / ctx.fj, k, jm["rho"])
         P = pred.performance
         return dict(ok=True, pc_balance=pc, pc_full=P["pc_bar"] * BAR, of_full=P["of"], thrust=P["thrust"], T_wg_max=pred.quantities.get("T_wg_max"),
                     mdot=m, status=pred.status)
@@ -303,7 +307,7 @@ def burn(hw, fs: FeedSystem, duration=5.0, steps=40, eta_cstar=None, progress=No
     eng = EngineLoad(hw, eta_cstar, liq["fuel"].T, fs.ox.tank.T or cfg.operating.ox_T)
     p0 = {s: getattr(fs, s).tank.p for s in SIDES}
     say(0.1, "engine at the start pressures")
-    start = eng.anchor(fs, liq, p0)
+    start = eng.anchor("start", fs, liq, p0)
     if not start["ok"]:
         raise ValueError(f"the engine does not run at the start tank pressures: {start['reason']}")
     say(0.4, "burn")
@@ -311,7 +315,7 @@ def burn(hw, fs: FeedSystem, duration=5.0, steps=40, eta_cstar=None, progress=No
     m = run["mdot_fuel"]
     p_end = {s: run[f"p_tank_{s}"][-1] for s in SIDES}
     say(0.6, "engine at the end pressures")
-    end = eng.anchor(fs, liq, p_end)
+    end = eng.anchor("end", fs, liq, p_end)
     if end["ok"] and abs(m[-1] / m[0] - 1.0) > 5e-3:             # the jacket drop changed with the flow: march again between the two states
         say(0.85, "burn, with the jacket at both ends")
         run = _march(eng, fs, liq, duration, steps)
