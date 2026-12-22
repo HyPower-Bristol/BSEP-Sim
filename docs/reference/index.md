@@ -55,6 +55,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |
 | `bsep contour` | reads the chamber and nozzle wall from a file and analyses it |
 | `bsep size` | throat, exit and length against what can be made |
+| `bsep print-limits` | cooling channels against what the printer can make, and channels that fit |
 | `bsep exhaust` | exhaust on a deflector, and plume radiation |
 | `bsep sideload` | side load of the nozzle over a start |
 | `bsep flight` | flies a vehicle, with the thrust of an engine design if you give one |

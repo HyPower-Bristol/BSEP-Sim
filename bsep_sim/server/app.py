@@ -712,7 +712,7 @@ class Session:
                 cdp = copy.deepcopy(cd)
                 for k in cdp["cooling"]:
                     k["n_stations"] = PREVIEW_STATIONS
-                r = await self.st.pool.run("tier2", dict(config=cdp, options=dict(opts, hand_checks=False)), prog("preview"), self.sid)
+                r = await self.st.pool.run("tier2", dict(config=cdp, options=dict(opts, hand_checks=False, print_3d=False)), prog("preview"), self.sid)
                 if not self.current(v):
                     return
                 r["stage"], r["n_stations"] = "preview", PREVIEW_STATIONS

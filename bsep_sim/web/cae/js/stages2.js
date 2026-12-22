@@ -53,6 +53,7 @@
       chartCard('sec-wall', 'wall-temp', 'Wall temperature', 'hot wall, coolant wall and coolant along the engine' + ((engine.cfg.gas_side || {}).roughness ? '' : '; smooth wall, roughness off (4.8)'), 'ch-twall')
       + chartCard('sec-flux', 'heat-load', 'Heat flux', '', 'ch-flux') + chartCard('sec-press', 'cooling-layout', 'Coolant pressure', 'outlet at the injector end', 'ch-press')
       + card('sec-fe', 'fig-xs-strip', 'Wall cell at the hottest station', 'FE strip, runs after each march', '<div id="feBody"></div>', '<span id="feLeg"></span>')
+      + card('sec-plim', 'print-limits', 'Print limits', 'what the printer can make', '<div id="plForm"></div><div class="act"><button class="bt sm" id="plFit">Fit the channels</button><button class="bt sm" id="plTyp">Use typical limits</button></div><div id="plOut"></div>')
       + chartCard('sec-gas', 'fig-heat-split', 'Heat flux split', 'convective and radiative', 'ch-split')
       + chartCard('sec-margin', 'fig-coolant-margin', 'Coolant margin', 'coolant against the pseudo-critical temperature', 'ch-margin')
       + card('sec-trans', 'transient', 'Transient and sensitivity', '', '<div class="act"><button class="bt sm" data-case="Start-up">Start-up</button><button class="bt sm" data-case="Shutdown">Shutdown</button><button class="bt sm" data-open-emb="st:board" data-node="ST.sens">What-if sensitivity</button></div>')
@@ -60,7 +61,7 @@
       + (C.optsCards ? C.optsCards() : ''),
       '<div class="xyt" id="sec-channels">' + cap('channels', 'Channel section', '') + '<div id="secSvg" style="display:flex;justify-content:center"></div></div><div class="panelbox"><div id="rdo" style="padding:4px 0"></div></div>' + inspector() + '<div class="panelbox" id="sec-jacket"><div id="results"></div></div><div class="panelbox"><div id="linerCard"></div></div>'),
     update() {
-      q('#banner').innerHTML = C.banner(); C.fillInspector('cooling'); try { C.OPTS.update(); } catch (e) { console.error(e); } const t1 = T1_(), t2 = T2_(); if (C.tc) C.tc.render('cool'); if (!t1) return;
+      q('#banner').innerHTML = C.banner(); C.fillInspector('cooling'); try { C.OPTS.update(); } catch (e) { console.error(e); } const t1 = T1_(), t2 = T2_(); if (C.tc) C.tc.render('cool'); if (!t1) return; C.printCard(t1);
       const c0 = t2 && t2.circuits && t2.circuits[0], L = C.limitK(), m = C.model;
       const dim = engine.stale2() ? ' style="opacity:.5"' : '';
       if (!t2 || !m || !m.L) { ['#ch-twall', '#ch-flux', '#ch-press', '#ch-split', '#ch-margin'].forEach(s => { q(s).innerHTML = emptyMsg(C.coolFail() || C.coolNone() ? C.coolWait('') : engine.s.t2stage === 'preview' ? 'Preview running' : 'The cooling march is running, about 2 s'); }); q('#results').innerHTML = ''; } else {

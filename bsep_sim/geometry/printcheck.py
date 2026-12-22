@@ -13,9 +13,9 @@ cumulative helix), and everything is measured on that surface: no assumption abo
 
   check = print_check(cfg)   ->  dict: min_overhang_deg, area under the limit, liner / rib / closeout minima, folds, ok, violations
 
-Build is nozzle up: the build direction is +x (the injector face on the plate). Overhang angle is from horizontal, 0 = a flat roof,
-90 = a wall: the angle between a down-facing surface and the build plate. Down-facing means the metal-outward normal has a negative
-x component. The minima use the surface vertices on a 0.1 mm axial grid; the rib distance is vertex to vertex, which over-reads a
+The build direction is +x with the nozzle up (the injector face on the plate) and -x with the nozzle down (`build`). Overhang angle is from horizontal, 0 = a flat roof,
+90 = a wall: the angle between a down-facing surface and the build plate. Down-facing means the metal-outward normal points
+against the build direction. The minima use the surface vertices on a 0.1 mm axial grid; the rib distance is vertex to vertex, which over-reads a
 flat-to-flat gap by under 0.01 mm at 0.8 mm.
 """
 from __future__ import annotations
@@ -82,7 +82,7 @@ class ChannelSurface:
     """The channel set of one circuit on its contour, x0..x1 [m], as vertex grids P[j, i] (x sample j, outline vertex i) for one channel,
     in (X, Y, Z = x) mm, with the contour, outer-envelope and metadata for the measurements. One segment of constant channel count."""
 
-    def __init__(self, res, k, x0, x1, dx_mm=0.1, nseg=10, narc=7, pad_mm=6.0, frame="wall", coarse_mm=0.5, fine_window=(-8.0, 8.0)):
+    def __init__(self, res, k, x0, x1, dx_mm=0.1, nseg=10, narc=7, pad_mm=6.0, frame="wall", coarse_mm=0.5, fine_window=(-8.0, 8.0), closeout_mm=None, hand=1.0):
         from bsep_sim.engine.analysis import build_channels
         con = res.contour
         ch = build_channels(k, con)
@@ -100,7 +100,7 @@ class ChannelSurface:
         nr, nx, mr, mx = 1.0 / q, -rp / q, rp / q, 1.0 / q
         t = np.array([ch.wall(x) for x in X]) * 1e3
         h = np.array([ch.height(x) for x in X]) * 1e3
-        hx = np.array([ch.helix(x) if ch.helix else 0.0 for x in X])
+        hx = hand * np.array([ch.helix(x) if ch.helix else 0.0 for x in X])
         w = np.array([ch.width(x) for x in X]) * np.cos(hx) * 1e3
         fac = np.array([ch.roof_facets(x) for x in X])
         g1, g2, f = fac[:, 0], fac[:, 1], fac[:, 2]
@@ -132,10 +132,11 @@ class ChannelSurface:
         self.P = np.stack([rad * np.cos(phi), rad * np.sin(phi), ax], -1)
         self.n_, self.d_ = n_, d_
         self.r, self.t, self.h, self.hx = r, t, h, hx
-        self.clo = self.cfg.structures.closeout_thickness * 1e3 if self.cfg.structures else 1.0
+        co = getattr(self.cfg.structures, "closeout_thickness", None)
+        self.clo = closeout_mm if closeout_mm is not None else co * 1e3 if co else 1.0
         self.nr, self.nx, self.q = nr, nx, q
         self.region = (lo, hi)
-        self.n_chan = ch.n * ch.branches(0.5 * (x0 + x1))
+        self.n_chan = ch.n_wall * ch.branches(0.5 * (x0 + x1))          # every channel round the wall, the return legs as well
         self.shape = shape
 
 
@@ -160,7 +161,8 @@ def measure(S, limits=None, region=None):
     nrm = A2 / np.maximum(area, 1e-300)[:, None]
     # orientation: the floor (liner side) faces the channel: metal-outward normal there points away from the axis
     jm = len(S.xs) // 2
-    iflo = int(np.argmin(S.d_[jm]))
+    dd = S.d_[jm] + np.roll(S.d_[jm], -1)                           # the widest cell of the floor: a corner without a fillet holds cells of no width, which have no normal
+    iflo = int(np.argmax(np.where(dd <= dd.min() + 1e-9, np.abs(np.roll(S.n_[jm], -1) - S.n_[jm]), -1.0)))
     cen = P[jm, iflo]
     sign = 1.0 if float(_tri_normals(P[jm:jm + 2])[iflo] @ np.array([cen[0], cen[1], 0.0])) > 0 else -1.0
     nrm = nrm * sign
@@ -168,14 +170,20 @@ def measure(S, limits=None, region=None):
     xc = np.concatenate([np.repeat(0.5 * (S.xs[:-1] + S.xs[1:]), P.shape[1])] * 2)
     icell = np.tile(np.arange(P.shape[1]), 2 * nj)
     inreg = (xc >= x0) & (xc <= x1)
-    down = (nrm[:, 2] < -1e-6) & inreg & (area > 0)
-    ang = np.degrees(np.arccos(np.clip(-nrm[:, 2], -1.0, 1.0)))
+    nz = nrm[:, 2] * (-1.0 if S.k.build == "nozzle_down" else 1.0)          # along the build direction
+    down = (nz < -1e-6) & inreg & (area > 0)
+    ang = np.degrees(np.arccos(np.clip(-nz, -1.0, 1.0)))
     lim = L["overhang_deg"] - L["overhang_tol_deg"]
     sel = down
     under = sel & (ang < lim)
     k = int(np.argmin(np.where(sel, ang, 1e9)))
     angj = np.where(down, ang, 1e9).reshape(2, nj, P.shape[1]).min(axis=(0, 2))       # shallowest down-facing face at each x sample
-    out = dict(min_overhang_deg=float(ang[k]), min_overhang_x_mm=float(xc[k]), min_overhang_vertex=int(icell[k]),
+    # the roof angle without slivers: where a roof facet starts or ends, the faces of one mesh step twist. The middle one of three steps along the engine counts
+    use = np.isfinite(angj) & (angj < 1e8)
+    xm, am = 0.5 * (S.xs[:-1] + S.xs[1:])[use], angj[use]
+    am = np.array([np.median(am[max(i - 1, 0):i + 2]) if 0 < i < len(am) - 1 else max(am[max(i - 1, 0):i + 2]) for i in range(len(am))])
+    r_ = int(np.argmin(am))
+    out = dict(roof_deg=float(am[r_]), roof_x_mm=float(xm[r_]), min_overhang_deg=float(ang[k]), min_overhang_x_mm=float(xc[k]), min_overhang_vertex=int(icell[k]),
                area_under_limit_mm2=float(area[under].sum()), area_under_40_mm2=float((area[sel & (ang < 40.0)]).sum()),
                area_under_30_mm2=float((area[sel & (ang < 30.0)]).sum()), area_down_mm2=float(area[sel].sum()))
     # liner: distance of every channel surface point to the bore (axisymmetric: in the meridian plane)
@@ -244,7 +252,7 @@ def segments(ch, x_lo, x_hi, margin_mm=1.5, step_mm=0.5):
     return out
 
 
-def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_mm=0.1, frame="wall", coarse_mm=0.5):
+def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_mm=0.1, frame="wall", coarse_mm=0.5, closeout_mm=None):
     """Print check of one cooling circuit, injector face to exit (or x_from..x_to, m), as a plain dict. Accepts an EngineConfig or an
     EngineResult from analyze(cfg, run_regen=False)."""
     from bsep_sim.engine.analysis import analyze, build_channels
@@ -258,7 +266,8 @@ def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_m
     hi = con.x_exit if x_to is None else x_to
     segs = []
     for a, b, n in segments(ch, lo, hi):
-        S = ChannelSurface(res, k, a, b, dx_mm=dx_mm, frame=frame, coarse_mm=coarse_mm)
+        S = ChannelSurface(res, k, a, b, dx_mm=dx_mm, frame=frame, coarse_mm=coarse_mm, closeout_mm=closeout_mm,
+                           hand=-1.0 if k.build == "nozzle_down" else 1.0)          # the roof is drawn on one side, which is the upper one of the mirrored helix
         m = measure(S, L, (a * 1e3, b * 1e3))
         m.update(x0_mm=a * 1e3, x1_mm=b * 1e3)
         segs.append(m)
@@ -275,6 +284,8 @@ def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_m
                segments=segs)
     sw = min(segs, key=lambda s: s["min_overhang_deg"])
     out["min_overhang_x_mm"] = sw["min_overhang_x_mm"]
+    sr = min(segs, key=lambda s: s["roof_deg"])
+    out["roof_deg"], out["roof_x_mm"] = sr["roof_deg"], sr["roof_x_mm"]
     v = []
     if out["min_overhang_deg"] < L["overhang_deg"] - L["overhang_tol_deg"]:
         v.append(f"down-facing surface {out['min_overhang_deg']:.1f} deg from horizontal at x = {out['min_overhang_x_mm']:.1f} mm "

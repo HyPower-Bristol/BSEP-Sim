@@ -435,6 +435,20 @@ bsep size CONFIG [options]
 | `--max-exit MM` | Largest exit diameter |  |
 | `--max-length MM` | Largest length from injector face to exit |  |
 
+### bsep print-limits
+
+Cooling channels against the print limits of the design, and channels that meet them.
+
+```bash
+bsep print-limits CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--profile lpbf_in718` | Use these typical limits where the design holds none |  |
+| `--fit` | Change liner, channel size, roof, closeout and channel count until every limit is met |  |
+| `-o, --save YAML` | With --fit: save the changed design |  |
+
 ### bsep exhaust
 
 Exhaust on a deflector or the ground, and plume radiation to a nearby surface.

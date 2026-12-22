@@ -51,6 +51,7 @@ const WIKIMAP = {
   'side-load': ['models/nozzle-separation/#side-load-screening', 'Side load of a separated nozzle: the published screen and the ceiling of one-sided separation.'],
   'flow-lines': ['models/flow-lines/', 'Streamlines and the sonic line on the 2-D gas field.'],
   'exhaust-loads': ['models/exhaust-loads/', 'Force, pressure and heat of the exhaust on a deflector, and plume radiation.'],
+  'print-limits': ['models/print-limits/', 'Rib, liner, channel, roof and closeout against what the printer can make, and channels that fit.'],
   'size-limits': ['models/size-limits/', 'Throat, exit and length against what can be made, and what would fit.'],
   'moc': ['models/nozzle-moc/', 'Bell contour by the method of characteristics: method, hand checks, against the parabola.'],
   'liner': ['models/regen-cooling/#wall-material-in718', 'Wall material, liner and strength data.'],

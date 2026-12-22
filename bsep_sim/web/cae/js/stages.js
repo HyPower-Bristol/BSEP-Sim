@@ -200,6 +200,23 @@
     const t = A.szFit; q('#szFit').disabled = !SZ.some(z => (L[z[0]] || {})[z[1]] != null) || !!(t && t.busy);
     o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out what fits') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : t.v !== engine.s.v ? '<div class="hint">The design changed. Press What would fit.</div>' : '<ul class="flags">' + t.d.advice.map(x => '<li>' + H(x) + '</li>').join('') + '</ul>';
   };
+  /* ---- print limits of the channels: the values come with every fast result, the fit is a server task ---- */
+  const PL = [['rib_min', 'Rib between channels', 'Lmm'], ['liner_min', 'Liner thickness', 'Lmm'], ['channel_min', 'Smallest channel dimension', 'Lmm'], ['roof_min', 'Roof angle from horizontal', ''], ['closeout_min', 'Closeout thickness', 'Lmm']];
+  const PLV = { rib_min: p => Math.min(p.min_rib, p.min_rib_tip), liner_min: p => p.min_liner, channel_min: p => p.min_channel, roof_min: p => p.min_roof_deg, closeout_min: () => (engine.cfg.structures || {}).closeout_thickness || (engine.cfg.transient || {}).closeout_thickness };
+  C.print3d = () => { const t = engine.s.t2; return t && !engine.stale2() && t.print_3d ? Object.fromEntries(t.print_3d.map(r => [r.limit_name, r.unit === 'mm' && r.value != null ? r.value * 1e-3 : r.value])) : null; };
+  C.printCard = t1 => {
+    const f = q('#plForm'), o = q('#plOut'), p = ((t1.circuits || [])[0] || {}).printability, D = t1.limit_defs || {}; if (!f) return;
+    if (!p || p.min_rib == null) { f.innerHTML = emptyMsg('No channels to check'); return; }
+    const show = (k, v, d) => v == null ? '-' : k ? kd(k, v, d) : fmt(v, 1);
+    const at = f.contains(document.activeElement) ? document.activeElement : null, typed = at && at.value !== at.defaultValue, p3 = C.print3d();
+    if (!typed) f.innerHTML = '<table class="q mt"><tr class="gh"><th>Limit, ' + ku('Lmm') + ' or \u00b0</th><th class="n">Now</th><th class="n">At least</th><th class="n">Result</th></tr>' + PL.map(([k, lab, kind]) => {
+      const l = (D[k] || {}).min, v0 = PLV[k](p), v3 = (p3 || {})[k], v = v3 == null || v0 == null ? v0 : Math.min(v0, v3), wait = l != null && v0 != null && v3 == null && k !== 'liner_min' && k !== 'channel_min', ok = l == null || v == null || (wait && v >= l) ? null : v >= l * (1 - 1e-9);
+      return '<tr><td class="sy">' + wk('print-limits', lab) + '</td><td class="n">' + show(kind, v, 2) + '</td><td class="n"><input data-pl="' + k + '" size="7" inputmode="decimal" aria-label="' + lab + ', at least" placeholder="none" value="' + (l == null ? '' : sig(kind ? KIND[kind].to(l) : l, 6)) + '"></td><td class="n">' + (ok == null ? (wait ? 'Waits for the march' : 'Not checked') : '<span class="st-pill">' + GL[ok ? 'pass' : 'fail'] + (ok ? 'Met' : 'Not met') + '</span>') + '</td></tr>'; }).join('') + '</table>';
+    if (at && !typed) { const a2 = q('[data-pl="' + at.dataset.pl + '"]', f); if (a2) a2.focus(); }
+    const t = A.plFit; q('#plFit').disabled = !PL.some(z => (D[z[0]] || {}).min != null) || !!(t && t.busy); q('#plTyp').disabled = !!engine.cfg.limits_profile;
+    o.innerHTML = !t ? '' : t.busy ? emptyMsg('Fitting the channels') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : t.v !== engine.s.v ? '<div class="hint">The design changed. Press Fit the channels.</div>'
+      : !t.d.changes.length ? '<div class="hint">' + (t.d.ok === false ? 'No change of the channels meets the limits.' : 'Nothing to change.') + '</div>' : '<ul class="flags">' + t.d.changes.map(c => '<li>' + H(c.text) + '</li>').join('') + '</ul>' + (t.d.note ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.d.note) + '</span></div>' : '') + '<div class="act"><button class="bt sm pr" id="plUse">Use these channels</button></div>';
+  };
   const XH = [['distance', 'Exit to plate, along the jet', 'Lm', '0.5'], ['angle_deg', 'Angle between jet and plate', '', '30', '°'], ['target', 'Surface seeing the plume, from the axis', 'Lm', ''],
     ['thickness', 'Plate thickness', 'Lmm', ''], ['k', 'Plate conductivity', '', '', 'W/(m K)'], ['rho', 'Plate density', '', '', 'kg/m³'], ['cp', 'Plate specific heat', '', '', 'J/(kg K)'], ['T_limit', 'Highest plate temperature', 'T', '']];
   C.exhaustCard = () => {
@@ -230,6 +247,12 @@
       const L = JSON.parse(JSON.stringify(engine.cfg.limits || {})); if (s === '') delete L[z[0]]; else L[z[0]] = { [z[1]]: KIND.Lmm.from(n), unit: 'm', label: z[4], source: 'entered for this design' };
       el.blur(); engine.edit('limits', Object.keys(L).length ? L : null); C.noteChange(); return;
     }
+    if (el.dataset && el.dataset.pl) {
+      const z = PL.find(s => s[0] === el.dataset.pl), s = el.value.trim(), n = num(s); if (s !== '' && !(isNum(n) && n > 0 && (z[2] || n < 80))) { el.classList.add('bad'); return; }
+      const L = JSON.parse(JSON.stringify(engine.cfg.limits || {})); if (s === '') L[z[0]] = null; else L[z[0]] = { min: z[2] ? KIND[z[2]].from(n) : n, unit: z[2] ? 'm' : 'deg', label: z[1], source: 'entered for this design' };
+      if (s === '' && !engine.cfg.limits_profile) delete L[z[0]];
+      el.blur(); engine.edit('limits', Object.keys(L).length ? L : null); C.noteChange(); return;
+    }
     if (el.dataset && el.dataset.xh) {
       const x = XH.find(s => s[0] === el.dataset.xh), s = el.value.trim(), V = A.xhV; if (!x) { V.shape = el.value; el.blur(); C.exhaustCard(); return; }
       const n = num(s); if (s !== '' && !(isNum(n) && n > 0)) { el.classList.add('bad'); return; } if (s === '') delete V[x[0]]; else V[x[0]] = x[2] ? KIND[x[2]].from(n) : n; el.classList.remove('bad'); C.exhaustCard(); return;
@@ -249,6 +272,9 @@
     if (e.target.closest('#sdRun')) { const v = engine.s.v; A.side = { busy: true }; C.pageRefresh(true); try { A.side = { d: await engine.run('side_load', {}), v }; } catch (er) { A.side = { err: er.message }; } C.pageRefresh(true); }
     if (e.target.closest('#ctUp')) q('#ctIn').click();
     if (e.target.closest('#ctBack') && A.drawn) { engine.edit('chamber', A.drawn); A.drawn = null; C.noteChange(); }
+    if (e.target.closest('#plFit')) { const v = engine.s.v; A.plFit = { busy: true }; C.pageRefresh(true); try { A.plFit = { d: await engine.run('print_fit', { fit: true }), v }; } catch (er) { A.plFit = { err: er.message }; } C.pageRefresh(true); }
+    if (e.target.closest('#plTyp')) { engine.edit('limits_profile', 'lpbf_in718'); C.noteChange(); }
+    if (e.target.closest('#plUse') && A.plFit && A.plFit.d) { const n = A.plFit.d.changes.length; engine.edit(Object.fromEntries(A.plFit.d.changes.map(c => [c.path, c.to]))); A.plFit = null; C.noteChange(); C.log('Channels fitted to the print limits, ' + n + ' inputs changed.'); }
     if (e.target.closest('#szFit')) { const v = engine.s.v; A.szFit = { busy: true }; C.pageRefresh(true); try { A.szFit = { d: await engine.run('size_fit', {}), v }; } catch (er) { A.szFit = { err: er.message }; } C.pageRefresh(true); }
   });
 

@@ -353,6 +353,16 @@ def hardware_save(cfg, p, ctx):
                 notes=[h.effective_cda("fuel")[1], h.effective_cda("ox")[1]], has_contour=h.config.chamber.contour_xr is not None)
 
 
+def print_fit(cfg, p, ctx):
+    from bsep_sim.engine import print_limits as pl
+    if not cfg.cooling:
+        raise inputs.InputError([dict(path="cooling", message="the design has no cooling channels")])
+    if not p.get("fit"):
+        return dict(task="print_fit", check=pl.check(cfg))
+    r = pl.fit(cfg)
+    return dict(task="print_fit", check=r["before"], after=r["after"], ok=r["ok"], note=r["note"], changes=[dict(c, text=pl.say(c)) for c in r["changes"]])
+
+
 def size_fit(cfg, p, ctx):
     from bsep_sim.engine import size_limits as sl
     r = sl.fit(cfg)
@@ -387,12 +397,13 @@ def exhaust(cfg, p, ctx):
     return dict(task="exhaust", **r)
 
 
-TASKS = dict(exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
+TASKS = dict(print_fit=print_fit, exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
              hardware_get=hardware_get, hardware_save=hardware_save)
 DESCRIPTIONS = dict(sensitivity="what-if sensitivity: each input moved by a stated step, outputs read back", resize="resize only: new thrust or Pc, shape ratios kept",
                     reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML",
                     exhaust="exhaust on a deflector and plume radiation",
                     side_load="nozzle side load over a start, screen and ceiling",
+                    print_fit="cooling channels against the print limits of the design, and the change that meets them",
                     size_fit="thrust, area ratio and chamber pressure that meet the throat, exit and length limits",
                     contour_import="read an uploaded contour file (CSV or DXF)", hardware_get="as-built block of a saved hardware file",
                     hardware_save="freeze the design as hardware with as-built measurements and save it")

@@ -26,7 +26,7 @@ class Metric:
 
 class Ctx:
     def __init__(self, res, params):
-        self.res, self.params, self._sec = res, params, None
+        self.res, self.params, self._sec, self.closeout = res, params, {}, None
 
     def s(self, k):
         if k not in self.res.summary:
@@ -39,16 +39,14 @@ class Ctx:
             raise MetricError("no cooling circuit result")
         return float(self.res.summary[k])
 
-    def sections(self):
-        """(normal width, height, normal rib) at every marched station of every circuit."""
-        if self._sec is None:
-            self._sec = []
-            for c in self.res.circuits:
-                for leg in c["legs"]:
-                    for x in leg.arrays()["x"]:
-                        w, h, _, _, b = c["channels"].section(float(x), float(self.res.contour.radius(x)))[:5]
-                        self._sec.append((w, h, b))
-        return self._sec
+    def printed(self, k):
+        """Lowest value of a print quantity over the whole length of every circuit (engine.print_limits.measure). The 3-D surface is made only for the
+        quantities that need it, since it takes longer than a coarse march."""
+        solid = k in ("rib", "roof", "closeout")
+        if solid not in self._sec:
+            from bsep_sim.engine.print_limits import measure
+            self._sec[solid] = measure(self.res, solid=solid, tc=self.closeout)
+        return self._sec[solid][k][0]
 
 
 def _stacked(c):
@@ -100,9 +98,12 @@ M = [
     Metric("u_max_m_s", "Peak coolant velocity", "m/s", lambda c: c.s("u_max"), ("cooling",)),
     Metric("jacket_dp_bar", "Jacket pressure drop", "bar", lambda c: c.c0("_dp") / 1e5, ("cooling",)),
     Metric("n_channels", "Channels at the throat", "-", lambda c: float(c.res.config.cooling[0].n_channels), ("cooling",)),
-    Metric("rib_min_mm", "Minimum rib between channels (normal to the channel), over the marched stations", "mm", lambda c: 1e3 * min(s[2] for s in c.sections()), ("cooling",)),
-    Metric("channel_min_mm", "Smallest channel dimension (normal width or height), over the marched stations", "mm",
-           lambda c: 1e3 * min(min(s[0], s[1]) for s in c.sections()), ("cooling",)),
+    Metric("rib_min_mm", "Minimum rib between channels (normal to the channel)", "mm", lambda c: 1e3 * c.printed("rib"), ("cooling",)),
+    Metric("rib_tip_min_mm", "Minimum rib between the roof tips (normal to the channel)", "mm", lambda c: 1e3 * c.printed("rib_tip"), ("cooling",)),
+    Metric("channel_min_mm", "Smallest channel dimension (normal width or height)", "mm", lambda c: 1e3 * c.printed("channel"), ("cooling",)),
+    Metric("liner_min_mm", "Thinnest liner", "mm", lambda c: 1e3 * c.printed("liner"), ("cooling",)),
+    Metric("roof_min_deg", "Shallowest channel roof, from horizontal as printed", "deg", lambda c: c.printed("roof"), ("cooling",)),
+    Metric("closeout_mm", "Closeout thickness", "mm", lambda c: 1e3 * c.printed("closeout"), ("cooling",), ("closeout_mm",), "taken from the design by a study with print limits"),
     Metric("pressure_margin_bar", "Fuel delivery pressure to spare (model, no allowances)", "bar", lambda c: c.s("fuel_p_margin") / 1e5, ("cooling", "feed")),
     Metric("pressure_margin_stacked_bar", "Fuel delivery pressure to spare with the stacked-error allowance", "bar", _stacked, ("cooling", "feed"),
            ("dp_factor", "manifold_bar", "injector_cd_bar"), "margin - (dp_factor - 1) x jacket dP - manifold - injector Cd allowance"),
@@ -156,6 +157,8 @@ def list_metrics(base=None, params=None):
 
 def compute(names, res, params):
     c = Ctx(res, {})
+    if "closeout_mm" in params:
+        c.closeout = 1e-3 * params["closeout_mm"]["closeout_mm"]
     out = {}
     for n in names:
         m = get(n)

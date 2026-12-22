@@ -35,6 +35,7 @@ engine/mass.py,test_sim_extra.py,mass-volumes.md,test:tests/test_sim_extra.py::t
 engine/migrate.py,test_schema.py,schema.md,no-numbers,alpha
 engine/offdesign.py,test_offdesign.py,test-day.md,test:tests/test_offdesign.py::test_mode_c_pc_of_hand,alpha
 engine/presets.py,test_presets.py,sensitivity-presets.md,,alpha
+engine/print_limits.py,test_print_limits.py,print-limits.md,test:tests/test_print_limits.py::test_the_section_values_by_hand,
 engine/profile.py,test_textio.py,engine-sequence-api.md,,alpha
 engine/propellants.py,,propellants.md,,alpha
 engine/provenance.py,test_provenance.py,design-report.md,no-numbers,alpha

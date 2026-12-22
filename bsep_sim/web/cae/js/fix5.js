@@ -79,7 +79,8 @@
   FIX.reasons = m => {
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
     if (m.refused) m = Object.assign({}, m, { t2: null, stress: null, surv: null, tf: null });      // the march has no answer: what stands is of the design before
-    const t1 = m.t1, t2 = m.t2; if (t1) {
+    const t1 = m.t1, t2 = m.t2; ((t2 && t2.print_3d) || []).forEach(r => { if (r.ok === false) { const tx = r.label + ' ' + fmt(r.value, 2) + ' ' + (r.unit === 'deg' ? '\u00b0' : r.unit) + ' < ' + fmt(r.limit, 2) + ' ' + (r.unit === 'deg' ? '\u00b0' : r.unit) + ' on the 3-D channel'; add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+    if (t1) {
       (t1.limits || []).forEach(l => { if (l.ok === false) add(limStage(l.name), 'fail', limText(l, false)); });
       const pr = t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
       if (pr) {

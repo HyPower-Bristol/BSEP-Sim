@@ -1012,6 +1012,9 @@ def fixes(cfg, p, ctx):
     optimiser's own evaluator, coarse stations and tabulated IPA), and for the ones whose end reaches the limit the value that just
     reaches it, by bisection. Nothing is estimated: every number is a solved design. Side effects (ideal Isp, thrust, fuel pressure to spare)
     come from the same evaluations."""
+    from bsep_sim.engine import print_limits
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.config import EngineConfig
     from bsep_sim.optimise import StudySpec
     from bsep_sim.optimise.evaluate import Problem
     from bsep_sim.optimise.spec import get_path
@@ -1066,6 +1069,32 @@ def fixes(cfg, p, ctx):
     if b0 is None or metric not in b0:
         raise inputs.InputError([dict(path="target", message="the design could not be evaluated for that quantity")])
     meets = (lambda y: y <= limit) if op == "<=" else (lambda y: y >= limit)
+    lim_p, unprinted = print_limits.held(cfg), {}
+
+    def misses(over):
+        """Print limits that the design misses with this input changed."""
+        try:
+            c = EngineConfig.model_validate({**pr.design({**start, **over}), "limits": None})
+            q = print_limits.rows({**print_limits.measure(analyze(c, run_regen=False))}, {k: v for k, v in lim_p.items() if k != "closeout_min"})
+        except ValueError as e:
+            return {str(e)[:120]}
+        return {x["label"] for x in q if not x["ok"]}
+
+    def printable_end(path, cur, e, kind):
+        """The furthest value from `cur` towards `e` that breaks no print limit which the design itself meets."""
+        new = misses({path: e}) - was if lim_p else set()
+        if not new:
+            return e
+        good, bad = cur, e
+        for _ in range(8):
+            mid = 0.5 * (good + bad)
+            mid = float(round(mid)) if kind == "int" else mid
+            if mid in (good, bad):
+                break
+            good, bad = (good, mid) if misses({path: mid}) - was else (mid, bad)
+        unprinted[path] = sorted(misses({path: bad}) - was or new)
+        return good
+    was = misses({}) if lim_p else set()
     rows = []
     for i, v in enumerate(vs):
         ctx.progress(0.05 + 0.45 * i / len(vs), f"{v['label']}: a 10 % step and the end of its range")
@@ -1088,9 +1117,11 @@ def fixes(cfg, p, ctx):
             continue
         improves_up = (dm < 0) == (op == "<=")
         up = (pr1 > cur) == improves_up
-        e = v["high"] if up else v["low"]
+        e = printable_end(v["path"], cur, v["high"] if up else v["low"], v["kind"])
+        if v["path"] in unprinted:
+            row["print_limit"] = "range ends at a print limit: " + ", ".join(unprinted[v["path"]]).lower()
         if e == cur:
-            row["note"] = "already at the end of its allowed range"
+            row["note"] = row.get("print_limit") or "already at the end of its allowed range"
             rows.append(row)
             continue
         m = ev({v["path"]: e}) if e != pr1 else m1

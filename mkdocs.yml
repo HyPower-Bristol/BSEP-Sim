@@ -136,6 +136,7 @@ nav:
           - Nozzle extension and swap: models/nozzle-extension.md
           - Contour from a file: models/contour-import.md
           - Size limits: models/size-limits.md
+          - Print limits: models/print-limits.md
           - Optimiser, trades and sweeps: models/optimise.md
           - Sensitivity, presets and datasheet: models/sensitivity-presets.md
           - Known uncertainty: models/uncertainty.md

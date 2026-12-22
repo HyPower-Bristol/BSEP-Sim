@@ -24,7 +24,7 @@ A channel is a hole inside the part, and the metal over it is built on nothing. 
 <figcaption>The helix angle sets how steep the roof is where the wall is straight.</figcaption>
 </figure>
 
-The limit used here is 35° from horizontal, a typical value for a laser powder bed. Ask your printer for theirs.
+The limit used here is 35° from horizontal, a typical value for a laser powder bed. Ask your printer for theirs. The printed channel has a shallower roof than its sections. [Print limits](../models/print-limits.md) explains why, and the table on the right shows both.
 
 ## Inputs
 

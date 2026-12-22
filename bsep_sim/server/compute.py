@@ -22,7 +22,8 @@ import numpy as np
 from bsep_sim import quiet
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.engine import size_limits
+from bsep_sim.engine import print_limits, size_limits
+from bsep_sim.engine.print_limits import closeout, section_arrays
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE, section_value
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
@@ -42,6 +43,7 @@ LPBF_IN718_LIMITS = {
     "channel_min": dict(min=1.0e-3, unit="m", label="Smallest channel dimension", source="typical LPBF powder-removal limit"),
     "roof_min": dict(min=35.0, unit="deg", label="Channel roof angle from horizontal, as printed", source="typical LPBF limit: under 35 deg is a pure overhang"),
     "rib_min": dict(min=0.8e-3, unit="m", label="Rib between channels (normal)", source="typical LPBF printable floor"),
+    "closeout_min": dict(min=0.8e-3, unit="m", label="Closeout thickness", source="typical LPBF minimum wall"),
 }
 DEFAULT_LIMITS = LPBF_IN718_LIMITS
 _CACHE: "OrderedDict[str, object]" = OrderedDict()
@@ -312,42 +314,6 @@ def merged_limits(opt, cfg=None):
 
 
 # --- tier 1 ---------------------------------------------------------------------------------------------------------
-def _roof(ch, con, k, x, r, w, h, t, land):
-    """Roof apex of one section, thinnest metal beside it, and the roof's shallowest angle from horizontal as printed (vertical build)."""
-    g1, g2, f = ch.roof_facets(x)
-    d = ch.apex(x, h)
-    e = 1e-5
-    b = math.atan((float(con.radius(min(x + e, con.x_exit))) - float(con.radius(max(x - e, con.x_injector)))) / (min(x + e, con.x_exit) - max(x - e, con.x_injector)))
-    un = (math.sin(ch.helix(x)) if ch.helix else 0.0) * math.cos(b)
-    ur = math.sin(b) * (-1.0 if k.build == "nozzle_up" else 1.0)
-    dot = max(([un * math.cos(g1) - ur * math.sin(g1)] if f > 0 else []) + ([un * math.cos(g2) + ur * math.sin(g2)] if f < 1 else []))
-    return dict(apex=d, apex_y=f * h, rib_tip=(w + land) * (r + t + f * h) / (r + t) - w - 0.5 * d, roof_deg=math.degrees(math.acos(min(1.0, dot))))
-
-
-def _section_arrays(res, k, n):
-    con = res.contour
-    ch = an.build_channels(k, con)
-    x0, x1 = sorted((an._where(k.x_from, con), an._where(k.x_to, con)))
-    xs = np.linspace(x0, x1, n)
-    cols = {c: [] for c in ("r", "width", "height", "wall", "pitch", "rib", "area", "dh", "n_channels", "helix_deg", "apex", "apex_y", "rib_tip", "roof_deg")}
-    problems = []
-    for x in xs:
-        r = float(con.radius(x))
-        try:
-            w, h, t, pitch, land, area, dh = ch.section(float(x), r)
-            c = 1.0 / ch.path_factor(float(x))
-            vals = dict(r=r, width=w, height=h, wall=t, pitch=pitch, rib=land, area=area, dh=dh,
-                        n_channels=ch.n_wall * ch.branches(float(x)),
-                        helix_deg=math.degrees(math.acos(c)) if ch.helix else 0.0, **_roof(ch, con, k, float(x), r, w, h, t, land))
-        except ValueError as e:
-            problems.append(dict(x_mm=float(x) * 1e3, message=str(e)))
-            vals = {c_: float("nan") for c_ in cols}
-            vals["r"] = r
-        for c_ in cols:
-            cols[c_].append(vals[c_])
-    return xs, cols, problems
-
-
 def _printability(k, xs, cols, lim, problems):
     a = {c: np.asarray(v, float) for c, v in cols.items()}
     ok = np.isfinite(a["rib"])
@@ -405,7 +371,7 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     circuits, printable, flags = [], True, [f for f in [wall_limit_flag(cfg, lim)] if f]
     for i, k in enumerate(cfg.cooling or []):
         n = min(int(k.n_stations), geometry_points)
-        xs, cols, problems = _section_arrays(res, k, n)
+        xs, cols, problems = section_arrays(res, k, n)
         pr = _printability(k, xs, cols, lim, problems)
         if i == 0 and "print_height" in lim:
             # printed height = gas path plus what the design adds outside it (base plate, flange, stock), given with the limit
@@ -413,6 +379,13 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
             pr["print_height_mm"] = ph * 1e3
             pr["checks"] += evaluate_limits({"print_height": ph}, {"print_height": lim["print_height"]})
             pr["within_limits"] = bool(pr["within_limits"] and all(c["ok"] for c in pr["checks"]))
+        if i == 0 and "closeout_min" in lim:
+            tc = closeout(cfg)
+            if tc is None:
+                flags.append("Closeout: print limit NOT CHECKED, the design gives no closeout thickness (structures.closeout_thickness)")
+            else:
+                pr["checks"] += evaluate_limits({"closeout": tc}, {"closeout_min": dict(lim["closeout_min"], metric="closeout")})
+                pr["within_limits"] = bool(pr["within_limits"] and all(c["ok"] for c in pr["checks"]))
         printable &= pr["within_limits"]
         for pb in problems[:3]:
             flags.append(f"circuit {i}: {pb['message']} (x = {pb['x_mm']:.1f} mm)")
@@ -631,6 +604,11 @@ def tier2(cfg: EngineConfig, options=None):
         t1 = time.perf_counter()
         out["hand_checks"] = hand_checks(res, cfg)
         out["timing_ms"]["hand_checks"] = _ms(t1)
+    held = {k: lim[k] for k in ("rib_min", "roof_min", "closeout_min") if (lim.get(k) or {}).get("min") is not None}
+    if held and opt.get("print_3d", True):                          # tier 1 checks the sections, this is the printed channel
+        t1 = time.perf_counter()
+        out["print_3d"] = [r for r in print_limits.rows(print_limits.measure(res, tc=closeout(cfg)), held) if r["name"] != "rib_tip"]
+        out["timing_ms"]["print_3d"] = _ms(t1)
     out["timing_ms"]["total"] = _ms(t0)
     return out
 
@@ -674,7 +652,7 @@ def convergence(cfg: EngineConfig, n=None, options=None, tol=None, progress=None
         c = cfg.model_copy(deep=True)
         for k in c.cooling:
             k.n_stations = m
-        r = tier2(c, dict(options or {}, hand_checks=False))
+        r = tier2(c, dict(options or {}, hand_checks=False, print_3d=False))
         s = r["summary"]
         rows.append(dict(n_stations=m, T_wg_max=s["T_wg_max"], T_wg_max_x_mm=s["T_wg_max_x_mm"], T_wc_max=s["T_wc_max"], dp=s["jacket_dp"],
                          coolant_T_out=s["coolant_T_out"], Q_jacket=s["Q_jacket"], march_ms=r["timing_ms"]["march"]))

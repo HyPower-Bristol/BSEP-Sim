@@ -25,7 +25,7 @@
     '3.2': V('liner tc mc ec ra lim shell', 'sec-assign', true, [['liner', 'Liner'], ['allowables', 'Strength data']]),
     '4.1': V('cool tin', 'sec-press sec-margin', ['#sec-jacket'], [['coolant-props', 'Coolant']]),
     '4.2': V('ra sil sc hl lim', 'sec-flux sec-gas', ['#sec-jacket + *'], [['heat-load', 'Heat load'], ['gas-integral', 'Gas side']]),
-    '4.3': V('n hx wth wch wex hth hch hex hprof wprof rib roof roofps wl', 'sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels']]),
+    '4.3': V('n hx wth wch wex hth hch hex hprof wprof rib roof roofps wl', 'sec-plim sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels'], ['print-limits', 'Print limits']]),
     '4.4': V('n hx dpj', 'sec-press', ['#sec-jacket'], [['cooling-layout', 'Jacket layout'], ['channels', 'Channels']]),
     '4.5': V('cool tin n wl sc hl lim', 'sec-wall sec-flux sec-press sec-margin sec-fe', true, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']]),
     '4.6': V('', 'sec-trans', false, [['transient', 'Transient']]),

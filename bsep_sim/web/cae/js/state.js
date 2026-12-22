@@ -140,7 +140,7 @@
           if (num(tmax) && num(s.wall2d_T_wg_max) && s.wall2d_T_wg_max > tmax && !(s.T_wg_max > tmax)) bad.push('Hot wall above the limit in the 2-D section');
           if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) bad.push('No spare fuel pressure');
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
-          if (pr && pr.within_limits === false) bad.push('Print limit');
+          if ((pr && pr.within_limits === false) || (t2.print_3d || []).some(x => x.ok === false)) bad.push('Print limit');
           r = bad.length ? st('fail', bad.join('; ')) : null;
           if (!r) {
             const open = [], wl = (t2.limits || []).find(l => l.name === 'T_wg_max');
@@ -186,7 +186,9 @@
         if (!cool) r = st('off', 'Not cooled', 'Not cooled');
         else if (!cool.n_channels) r = st('need', 'No channels');
         else if (!t1) r = st('idle', 'Not run');
-        else if (pr && pr.within_limits === false) r = st('fail', 'Print limit');
+        else if ((pr && pr.within_limits === false) || ((t2 && t2.print_3d) || []).some(x => x.ok === false)) r = st('fail', 'Print limit');
+        else if (pr && !(pr.checks || []).length) r = st('warn', 'No print limits, so nothing was checked');
+        else if (pr && !(t2 && t2.print_3d) && (pr.checks || []).some(x => ['rib_min', 'roof_min', 'closeout_min'].includes(x.name))) r = st('warn', 'The printed channel is not checked yet');
         else r = st('pass', 'Printable');
         break;
       }

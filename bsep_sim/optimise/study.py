@@ -22,7 +22,7 @@ import yaml
 from bsep_sim.engine.provenance import results_version
 from bsep_sim.optimise import evaluate as ev
 from bsep_sim.optimise import methods as me
-from bsep_sim.optimise.spec import ROOT, StudySpec
+from bsep_sim.optimise.spec import ROOT, Constraint, StudySpec
 
 STUDIES = ROOT / "runs" / "studies"
 CORES = 4
@@ -81,6 +81,8 @@ class StudyResult:
             lines.append("no feasible design found")
         if len(self.pareto):
             lines.append(f"Pareto set: {len(self.pareto)} designs")
+        if i.get("print_not_checked"):
+            lines.append(f"print limits NOT CHECKED: the design holds none for {', '.join(i['print_not_checked'])}")
         lines += explain(i.get("closest"))
         return "\n".join(lines)
 
@@ -149,6 +151,21 @@ def _g(v):
 COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study", "basis")
 BASIS = ("not_checked", "wall_2d")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
 STORED = ("designs.csv", "spec.yaml", "base.yaml", "result.json", "pareto.csv", "sensitivity.csv", "best_config.yaml", "study.svg")
+
+
+def with_print_limits(spec):
+    """-> (the spec with every print limit that its design holds as a constraint, what is NOT CHECKED). A stricter limit of the study stays, and
+    a looser one does not replace the held one."""
+    from bsep_sim.engine import print_limits as pl
+    base = spec.base_dict()
+    if not base.get("cooling"):
+        return spec, []
+    tc = next((b["closeout_thickness"] for d in (base, spec.model_copy(update=dict(set={})).base_dict()) for b in (d.get("structures"), d.get("transient")) if (b or {}).get("closeout_thickness")), None)
+    have = pl.held(base)
+    add = [c for c in pl.constraints(base, tc) if not any(q.metric == c["metric"] and q.op == ">=" and q.case == "worst" and q.limit >= c["limit"] for q in spec.constraints)]
+    lost = [pl.SHORT[k] for k in pl.PRINTED if k not in have] + (["closeout"] if "closeout_min" in have and tc is None else [])
+    mp = {**spec.metric_params, **({} if tc is None else dict(closeout_mm=dict(closeout_mm=1e3 * float(tc))))}
+    return spec.model_copy(update=dict(constraints=[*spec.constraints, *(Constraint(**c) for c in add)], metric_params=mp)), lost
 
 
 class StoredDesigns(ValueError):
@@ -235,6 +252,7 @@ class Study:
 
     def __init__(self, spec: StudySpec, evaluator=None, workers=None, progress=None, cancel=None, warm=None, checkpoint=None):
         self.checkpoint, self._t_save = Path(checkpoint) if checkpoint else None, time.time()
+        spec, self.print_open = (spec, []) if evaluator else with_print_limits(spec)
         self.spec, self.problem = spec, ev.Problem(spec, evaluator)
         self.workers = min(workers or CORES, CORES) if workers != 0 else 1
         self.progress, self.cancel, self.tag = progress, cancel, ""
@@ -487,7 +505,7 @@ class Study:
         res = StudyResult(sp, df, None if b is None else b["id"], par, getattr(self, "sens", pd.DataFrame()), None, base=self.problem.base, _problem=self.problem)
         n = lambda s: int((df["status"] == s).sum()) if len(df) else 0  # noqa: E731
         res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_not_checked=n("not checked"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
-                        elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, code=self.code, method=sp.method.name, seed=sp.method.seed, closest=self.closest_info())
+                        elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, code=self.code, method=sp.method.name, seed=sp.method.seed, closest=self.closest_info(), print_not_checked=self.print_open)
         if b is not None and sp.verify and status == "done":
             res.verified = self._verify(b)
         return res

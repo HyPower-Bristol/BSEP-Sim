@@ -55,7 +55,7 @@ import json
 import sys
 from pathlib import Path
 
-EXIT_CONFIG, EXIT_MODEL = 2, 1
+EXIT_CONFIG, EXIT_MODEL, EXIT_FAILED = 2, 1, 3
 
 
 def _verify(rest):
@@ -468,6 +468,11 @@ def parser():
     im.add_argument("file", help="CSV (x, r) or ASCII DXF, injector face to exit")
     im.add_argument("--unit", choices=["m", "mm", "in", "auto"], default=None, help="unit of the file (default mm for a CSV, the header's unit for a DXF)")
     im.add_argument("-o", "--save", default=None, metavar="YAML", help="save the design with this contour, for bsep run and the app")
+    pf = sub.add_parser("print-limits", help="cooling channels against the print limits of the design, and channels that meet them")
+    pf.add_argument("config")
+    pf.add_argument("--profile", choices=["lpbf_in718"], default=None, help="use these typical limits where the design holds none")
+    pf.add_argument("--fit", action="store_true", help="change liner, channel size, roof, closeout and channel count until every limit is met")
+    pf.add_argument("-o", "--save", default=None, metavar="YAML", help="with --fit: save the changed design")
     sz = sub.add_parser("size", help="throat, exit and length against what can be made, and what would fit")
     sz.add_argument("config")
     sz.add_argument("--min-throat", type=float, metavar="MM", help="smallest throat diameter that can be made")
@@ -1143,6 +1148,30 @@ def _dispatch(a, cfg):
         print(f"flows full from {r['full_flow_pc'] / 1e5:.1f} bar" if r["full_flow_pc"] else "full-flow pressure: NOT CHECKED, above the range of the criterion")
         print(f"largest ceiling within the range {r['ceiling_peak']['ceiling']:.0f} N at {r['ceiling_peak']['pc'] / 1e5:.1f} bar. It still rises towards lower pressures: below {r['from_pc'] / 1e5:.1f} bar NOT CHECKED. Size mounts and gimbals below this only with a measured load")
         print("UNVALIDATED: the ceiling lies above every held reading of three small nozzles. " + sideload.SCREEN_NOTE[0].upper() + sideload.SCREEN_NOTE[1:])
+    elif a.cmd == "print-limits":
+        from bsep_sim.engine import print_limits as pl
+        if a.save and not a.fit:
+            raise ValueError("-o saves the design of --fit, so it needs --fit")
+        if a.profile:
+            cfg = cfg.model_copy(update=dict(limits_profile=a.profile))
+        r = pl.fit(cfg) if a.fit else dict(before=pl.check(cfg))
+        c = r.get("after") or r["before"]
+        for i, x in enumerate(c["rows"]):
+            now = r["before"]["rows"][i]
+            print(f"  {x['label']:<36} " + (f"{now['value']:8.3f} to " if a.fit and x["value"] != now["value"] else " " * 12) + ("       -" if x["value"] is None else f"{x['value']:8.3f}")
+                  + f" {x['unit']:<3}  at least {x['limit']:g}   " + ("NOT CHECKED" if x["ok"] is None else "met" if x["ok"] else "NOT MET"))
+        for x in r.get("changes", []):
+            print("  changed " + pl.say(x))
+        if r.get("note"):
+            print("  " + r["note"])
+        if c["open"]:
+            print(f"  NOT CHECKED, the design holds no limit: {', '.join(c['open'])}")
+        if a.save:
+            import yaml
+            Path(a.save).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.save).write_text(yaml.safe_dump(r["config"].model_dump(mode="json"), sort_keys=False), encoding="utf-8")
+            print(f"saved {a.save}. Run bsep run on it: the wall temperature and the pressures are those of new channels")
+        return EXIT_FAILED if any(x["ok"] is False for x in c["rows"]) else 0
     elif a.cmd == "size":
         from bsep_sim.engine import size_limits as sl
         lim = {k: {side: v / 1e3} for k, side, v in (("throat_diameter", "min", a.min_throat), ("exit_diameter", "max", a.max_exit), ("length", "max", a.max_length)) if v is not None}
