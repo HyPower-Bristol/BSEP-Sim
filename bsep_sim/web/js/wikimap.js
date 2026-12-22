@@ -109,6 +109,7 @@ const WIKIMAP = {
   'feed-hardstart': ['models/feed-transient/#hard-start', 'Propellant collected before ignition and the pressure if it burns at once.'],
   'feed-trapped': ['models/feed-transient/#trapped', 'Liquid shut in between closed valves: pressure rise and relief.'],
   'manifold-shape': ['models/manifold-shape/#shape', 'Tapered ring manifold sized for even channel flows.'],
+  'ring-optimise': ['models/manifold-optimise/', 'Port count and header size of the ring for even channel flows.'],
   'manifold-spread': ['models/manifold-shape/#spread', 'How ring pressure turns into uneven channel flows.'],
   'test-data': ['models/test-data/#map', 'Channel map: which column of a logger file is which quantity, and in what unit.'],
   'test-data-window': ['models/test-data/#window', 'Steady window, event times and zoom on the traces of a test.'],

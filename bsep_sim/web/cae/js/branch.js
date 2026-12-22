@@ -57,7 +57,7 @@
     '7.5': V('', 'sec-burn', false, [['feed-burn', 'Burn']]),
     '7.6': V('', 'sec-start', false, [['feed-start', 'Start and stop'], ['feed-hardstart', 'Hard start']]),
     '7.7': V('', 'sec-trap', false, [['feed-trapped', 'Shut-in liquid']]),
-    '7.8': V('', 'sec-manifold', false, [['manifold-shape', 'Manifold shape'], ['manifold-spread', 'Flow spread']]),
+    '7.8': V('', 'sec-manifold sec-ring', false, [['manifold-shape', 'Manifold shape'], ['manifold-spread', 'Flow spread'], ['ring-optimise', 'Ports and header size']]),
     '7.9': V('', 'sec-sequence', false, [['sequence', 'Test sequence'], ['sequence-chill', 'Chill-down'], ['sequence-purge', 'Purge']]),
     '7.10': V('', 'sec-feedcal', false, [['feed-calibration', 'Calibration from a fire']]),
     '8.1': V('', 'sec-ign', false, [['igniter', 'Torch'], ['igniter-spark', 'Spark']]),

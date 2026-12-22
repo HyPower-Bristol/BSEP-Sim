@@ -5,7 +5,7 @@ facts:
   features: [H08]
   Known error: On the demo engine the 3-D spread is about four times the one of the 1-D model
   Not covered: UNVALIDATED. No measured flow is involved. The 3-D check covers the inlet ring of one engine
-  Command line: "`bsep ring`"
+  Used in: "[Feed stage](../guide/feed.md), `bsep ring`"
   Code: "`bsep_sim/optimise/ring.py`, `bsep_sim/optimise/ring_cli.py`, `bsep_sim/server/manifold_tasks.py`, tests in `tests/test_optimise_ring.py`"
 ---
 # Ports and header size of the ring
@@ -53,6 +53,10 @@ The network leaves out the wall friction of the port and gives part of the port 
 The 1-D model has no port jet. In the 3-D runs of the demo ring the spread is about four times the 1-D value, and the channels beside the port are the lowest. An optimum of the 1-D model is therefore a proposal until the 3-D check has run. For the demo engine it has run: two ports passed, with the spread down from 2.03 to 0.50 %, and the ring of least volume failed because it needs more port pressure than the start. That check compares the starting and the chosen ring on two meshes and reports a gain only when it is larger than the change between the meshes. The port pressure must be no higher than at the start, within the same difference, for both goals. Each result holds the ring it was made for, and every size, the coolant, the flow and the channel resistance have to be those of the ring being checked. A run that is missing, belongs to another ring, does not say which ring it is of, did not finish or did not settle makes it NOT CHECKED.
 
 It covers the inlet ring only. The outlet ring, swirl from helical channels, and rings of changing section are not modelled in 3-D here.
+
+## In the app
+
+Feed stage, Jacket manifold, card **Ports and header size**. It lists the ring as it is, the best ring of each port count and the chosen one, with the checks below them. **Use in the design** writes the chosen ring to `cooling.0.manifold`. It is not offered when a check fails. The 3-D check needs the four runs below and reads Not checked here.
 
 ## Command line
 

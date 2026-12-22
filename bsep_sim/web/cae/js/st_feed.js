@@ -81,7 +81,7 @@
     + card('sec-burn', 'feed-burn', 'Burn', 'pressures, p<sub>c</sub> and O/F with time', '<div class="act"><button class="bt sm def" id="fsRun">Run the burn</button><span class="hint" id="fsMsg"></span></div><div class="two" id="fsCh" hidden><div id="ch-fsp"></div><div id="ch-fsg"></div><div id="ch-fspc"></div><div id="ch-fsof"></div></div><div id="fsBurn"></div>')
     + card('sec-start', 'feed-start', 'Start and stop', 'pressure waves in the lines and the chamber pressure', '<div id="fsEv"></div><div class="two" id="fsTrCh" hidden><div id="ch-fstp"></div><div id="ch-fstc"></div></div><div id="fsTr"></div>')
     + card('sec-trap', 'feed-trapped', 'Shut-in liquid', 'line segments closed at both ends', '<div id="fsTrap"></div>')
-    + (C.manifoldCard ? C.manifoldCard.html() : '') + (C.sequenceCard ? C.sequenceCard.html() : '') + (C.feedCalCard ? C.feedCalCard.html() : '');
+    + (C.manifoldCard ? C.manifoldCard.html() : '') + (C.ringCard ? C.ringCard.html() : '') + (C.sequenceCard ? C.sequenceCard.html() : '') + (C.feedCalCard ? C.feedCalCard.html() : '');
   /* size of this part alone that leaves no spare pressure */
   const least = z => (!z ? '' : z.d_min != null ? '<span title="Bore that leaves no spare pressure, other parts unchanged">least ' + kd('Lmm', z.d_min, 2) + ' ' + ku('Lmm') + '</span>' : z.kv_min != null ? '<span title="K_v that leaves no spare pressure, other parts unchanged. Now ' + fmt(z.kv, 2) + '">least K<sub>v</sub> ' + fmt(z.kv_min, 2) + '</span>' : '');
   const SD = () => [['fuel', mx.prop().fuelName], ['ox', mx.prop().oxName]];
@@ -229,7 +229,7 @@
         + rTable(ox.oxName + ' side', [['Delivery', kd('P', f.ox.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Spare', kd('P', bo.spare, 2), ku('P') + nc(bo), 'feed', chip(bo)], flowRow(ox.oxName, f.ox), ['Stand flow limit', f.ox.mdot_max != null ? fmt(f.ox.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']]);
       q('#feedBanner').innerHTML = (bf.spare < 0 ? '<div class="banner bad">' + GL.fail + '<span>No spare fuel pressure: short by ' + kd('P', -bf.spare, 2) + ' ' + ku('P') + '.</span></div>' : '') + (bo.spare < 0 ? '<div class="banner bad">' + GL.fail + '<span>' + ox.oxName + ' side is short by ' + kd('P', -bo.spare, 2) + ' ' + ku('P') + '.</span></div>' : '')
         + (bf.left && bf.spare >= 0 || bo.left && bo.spare >= 0 ? '<div class="banner">' + GL.need + '<span>Supply pressure not checked: a loss is missing or not checked. </span><button class="bt sm" data-supgo>Enter them</button></div>' : '');
-      if (C.supplyCard) C.supplyCard.draw(); if (ox.ox === 'N2O') this.n2o(t, f); this.stand(t, f, bf); this.tanks(t); sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.sequenceCard) C.sequenceCard.draw(); if (C.feedCalCard) C.feedCalCard.draw();
+      if (C.supplyCard) C.supplyCard.draw(); if (ox.ox === 'N2O') this.n2o(t, f); this.stand(t, f, bf); this.tanks(t); sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.ringCard) C.ringCard.draw(); if (C.sequenceCard) C.sequenceCard.draw(); if (C.feedCalCard) C.feedCalCard.draw();
     },
     n2o(t, f) {
       const p = t.propellant, h = q('#n2oTbl'); if (!h || !p || p.n2o_p_sat == null) return; const mg = p.n2o_p_sat_margin;
