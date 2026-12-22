@@ -100,6 +100,7 @@ nav:
       - Coolant-channel roughness by print orientation: models/heat-roughness-orientation.md
       - Survival screens (blocked channel, axial, TBC, decomposition): models/heat-survival-screens.md
       - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
+      - Sizing checks against rules of thumb: models/rules-of-thumb.md
       - Throttle map and sweep: models/engine-throttle.md
       - Test day on fixed hardware: models/test-day.md
       - Nozzle extensions, cut-backs, swaps: models/nozzle-extension.md

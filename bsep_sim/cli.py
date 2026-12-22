@@ -331,6 +331,10 @@ def parser():
     h.add_argument("-o", "--out", default=None, help="CSV path")
     h.add_argument("--transient", action="store_true", help="also run the config transient block and check it")
     h.add_argument("--cfd", action="store_true", help="also check the OpenFOAM/FE data files (tools/handcalc_cfd.py)")
+    ru = sub.add_parser("rules", help="sizing checks against published rules of thumb: injector drop, L*, stay time, contraction, angles, coolant Re")
+    ru.add_argument("config")
+    ru.add_argument("--no-jacket", action="store_true", help="skip the cooling march (and its rows)")
+    ru.add_argument("-o", "--out", default=None, help="CSV path")
     th = sub.add_parser("throttle", help="fixed hardware at other chamber pressures (thrust, Isp, wall and coolant "
                                          "temperatures, separation flag)")
     th.add_argument("config")
@@ -668,6 +672,19 @@ def _dispatch(a, cfg):
         return _mass(a, cfg)
     elif a.cmd == "tc":
         return _tc(a, cfg)
+    elif a.cmd == "rules":
+        from bsep_sim.engine import rules
+        from bsep_sim.engine.analysis import analyze
+        rows = rules.check(analyze(cfg.model_copy(update=dict(losses=None)), run_regen=False) if a.no_jacket else _analyze(cfg))
+        _table([dict(r, low="" if r["low"] is None else f"{r['low']:.4g}", high="" if r["high"] is None else f"{r['high']:.4g}") for r in rows], ["check", "value", "unit", "low", "high", "status"], fmt=".4g")
+        print()
+        for r in rows:
+            if r["status"] in ("below", "above"):
+                print(f"{r['status']}: {r['check']} ({r['source']})" + (f". {r['note']}" if r["note"] else ""))
+        print("ranges from design handbooks: a value outside one is a reason to look, and no failure")
+        if a.out:
+            _write_csv(Path(a.out), rows)
+            print(f"written to {a.out}")
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)

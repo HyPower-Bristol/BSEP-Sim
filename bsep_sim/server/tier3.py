@@ -1071,3 +1071,14 @@ def run_task(name, cfg, params, ctx=None):
     out = TASKS[name](cfg, params or {}, ctx)
     out["timing_ms"] = round((time.perf_counter() - t0) * 1e3, 1)
     return out
+
+
+def rules_of_thumb(cfg, p, ctx):
+    """Sizing checks against published rules of thumb (engine/rules.py), with the coolant rows when the design has a jacket."""
+    from bsep_sim.engine import rules
+    res = _res(cfg, ctx) if cfg.cooling is not None else an.analyze(cfg)
+    return dict(task="rules_of_thumb", rows=rules.check(res))
+
+
+TASKS["rules_of_thumb"] = rules_of_thumb
+DESCRIPTIONS["rules_of_thumb"] = "sizing checks against published rules of thumb"
