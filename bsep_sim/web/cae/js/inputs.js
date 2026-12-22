@@ -87,10 +87,10 @@
   };
 
   const pl = r => String(r.lab == null ? '' : r.lab).replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, ' ').trim();
-  function cell(r) {
+  const cell = r => cellValue(r) + ((C.varCell && C.varCell(r)) || '');
+  function cellValue(r) {
     const stt = C.rowState(r), ds = 'style="max-width:150px"';
     if (r.html) return r.html(r);
-    { const vc = C.varCell && C.varCell(r); if (vc) return vc; }
     if (r.text) return '<b>' + H(r.text()) + '</b>';
     if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit held</b>'; }
     if (r.perf) { const t1 = engine.s.t1, v = t1 && t1.perf ? t1.perf[r.perf] : null; return v == null ? '<b>-</b>' : '<b>' + fmt(v, r.dp || 2) + '</b><u>' + (r.unit || '') + '</u>'; }

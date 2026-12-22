@@ -52,13 +52,15 @@
   const kindFor = r => (r.core ? ({ thrust: 'F', d_t: 'Lmm', pc: 'P', mdot: 'M', pe: 'P' }[r.core] || '') : C.rowKind(r));
   const unitOf = r => (r.core ? (kindFor(r) ? ku(kindFor(r)) : '') : C.rowUnit(r));
   const fmtv = (r, x) => { const k = kindFor(r); return sig(k ? KIND[k].to(x) : x, 4); };
+  /* shown under the value: the input stays editable, the chip's span or aim is added */
   C.varCell = r => {
-    const v = C.varOf(r); if (!v) return null; const u = H(unitOf(r)), f = x => fmtv(r, x);
-    if (v.state === 'range') { const cur = r.type === 'choice' ? NaN : +C.rowVal(r); return r.type === 'choice' ? '<b>compare ' + (v.choices ? v.choices.length : 'all') + '</b>' : '<b>' + f(v.min) + ' to ' + f(v.max) + '</b><u>' + u + '</u>' + (isFinite(cur) ? '<i class="now">now ' + f(cur) + '</i>' : ''); }
-    if (v.state === 'target') return '<b>aim ' + f(v.value) + '</b><u>' + u + '</u>';
-    if (v.state === 'limit') return '<b>' + (v.min != null ? f(v.min) : '') + (v.min != null && v.max != null ? ' to ' : '') + (v.max != null ? (v.min != null ? '' : 'up to ') + f(v.max) : '') + '</b><u>' + u + '</u>';
-    return null;
+    const v = C.varOf(r); if (!v) return ''; const u = H(unitOf(r)), f = x => fmtv(r, x), note = t => '<i class="now">' + t + '</i>';
+    if (v.state === 'range') return note(r.type === 'choice' ? 'range: ' + (v.choices ? v.choices.length + ' choices' : 'all choices') : 'range ' + f(v.min) + ' to ' + f(v.max) + ' ' + u);
+    if (v.state === 'target') return note('aim ' + f(v.value) + ' ' + u);
+    if (v.state === 'limit') return note('limit ' + (v.min != null ? (v.max != null ? f(v.min) + ' to ' + f(v.max) : 'at least ' + f(v.min)) : 'up to ' + f(v.max)) + ' ' + u);
+    return '';
   };
+  C.rowKeyOf = rowKey; C.rowKindOf = kindFor; C.rowUnitOf = unitOf; C.chipText = fmtv;
   C.chipExtra = (r, s, sp, kk, u) => {
     if (r.core) return null;
     const inp = (nm, val) => '<input type="text" data-mm="' + nm + '" style="width:70px" value="' + H(val == null ? '' : sig(kk ? KIND[kk].to(val) : val, 4)) + '">';
@@ -67,11 +69,12 @@
     if (s === 'target') return '<span style="margin-left:auto">' + inp('value', sp.value) + ' ' + H(u) + '</span>';
     return '';
   };
-  C.chipNote = r => (r.limit || r.solved ? 'Limit: checked in every study. Target: the value a study aims at.' : r.type === 'choice' ? 'Range on a choice compares every option in a study. Fixed holds the option set in the table.' : 'Range is the span a study may vary this input over. Limit keeps every design of a study inside the span. Target is offered on results (hot wall, spare pressure), where a study can aim at a value.');
+  C.chipNote = r => (r.limit || r.solved ? 'Limit: checked against the value now and in studies. Target: the value a study aims at.' : r.type === 'choice' ? 'Range works the design with every option and lists the results on this page.' : 'Range works the design over the span and lists the results on this page. Studies vary it over the same span. Limit checks the value against the span.');
   /* returns true when the chip dialog's OK was handled here (the caller then does nothing else) */
   C.commitVar = (r, st, root, kk) => {
     const key = rowKey(r); if (!st) return !!(r.limit || r.solved);
     if (r.core && st !== 'range') { delete A.vars[key]; return false; }
+    if (r.core && engine.states[r.core] && engine.states[r.core].state !== 'fixed') engine.setQ(r.core, null);      /* a Range starts from the value held now */
     const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), vl = q('[data-mm=value]', root), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
     if (st === 'fixed' || (r.solved && st === 'solve')) { delete A.vars[key]; C.log(strip(r.lab) + ': ' + CHIPW_(st)); return !!(r.limit || r.solved); }
     if (st === 'solve') { delete A.vars[key]; return false; }
@@ -132,6 +135,8 @@
 
   /* ================================================================== runs ================================================================== */
   const SIZE = { quick: { de: [4, 3], nsga2: [6, 3], grid: 3, lhs: 12 }, standard: { de: [5, 6], nsga2: [8, 6], grid: 4, lhs: 30 }, thorough: { de: [8, 10], nsga2: [12, 10], grid: 5, lhs: 60 } };
+  /* Solve for a Target chip, from the card on a stage page */
+  C.solveFor = () => { S.method = 'solve'; S.tpl = 'solve'; STG.forEach(id => { S.board[id] = 'hold'; }); C.openEmbed('st:board', 'ST.solve'); };
   const limitsNow = () => { const sl = engine.s.t1 && engine.s.t1.study_limits; const L = sl ? sl.limits.map(l => ({ metric: l.metric, op: l.op, limit: l.metric === 'T_wg_max_K' ? Math.round(l.limit) : l.limit, source: l.source })) : []; const v = A.vars['limit:T_wg_max']; if (v && v.state === 'limit' && v.max != null) { const i = L.findIndex(x => x.metric === 'T_wg_max_K'); const e = { metric: 'T_wg_max_K', op: '<=', limit: v.max, source: 'Limit chip on the hot wall' }; if (i >= 0) L[i] = e; else L.push(e); }
     const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {};
     [['rib_min', 'rib_min_mm', 1e3], ['channel_min', 'channel_min_mm', 1e3]].forEach(([k, metric, f]) => { const l = ld[k]; if (l && l.min != null && !L.some(x => x.metric === metric)) L.push({ metric, op: '>=', limit: +(l.min * f).toFixed(3), source: l.source }); });
@@ -215,7 +220,7 @@
   const runSolve = async (run, vars) => {
     run.task = 'problem'; startJob(run); const tg = Object.keys(A.vars).map(k => [k, A.vars[k]]).find(([k, v]) => v.state === 'target' && METRIC_OF[k]);
     if (!tg) throw new Error('Set a Target chip on the hot wall (Cooling table) or on the spare fuel pressure.'); const v = vars[0]; if (!v) throw new Error('Set one Range chip: its span bounds the unknown.');
-    const nm = v.core ? v.core : v.path, quantities = {}; quantities[nm] = { state: 'solve', min: v.lo, max: v.hi }; quantities[METRIC_OF[tg[0]]] = { state: 'target', value: METRIC_OF[tg[0]] === 'pressure_margin_bar' ? tg[1].value / 1e5 : tg[1].value };
+    const nm = v.core ? v.core : v.path, quantities = {}; quantities[nm] = { state: 'solve', min: v.lo, max: v.hi }; quantities[METRIC_OF[tg[0]]] = { state: 'target', value: /_bar$/.test(METRIC_OF[tg[0]]) ? tg[1].value / 1e5 : tg[1].value };
     const d = await engine.run('problem', { quantities }); run.result = { kind: 'solve', d, v, target: tg }; finish(run, 'Completed');
   };
 

@@ -43,7 +43,10 @@ body{min-height:100%}
 /* messages at the field */
 table.q tr.ferr td{border-top:0;height:auto;padding:0 4px 4px;color:var(--st-need);font-size:11px;text-align:right}
 table.q td.v input.bad,table.q td.v input[aria-invalid=true]{border-color:var(--crit);background:#fff4f4;outline:1px solid var(--crit)}
-table.q td.v i.now{font-style:normal;color:var(--ink3);font-size:10.5px;margin-left:4px}
+table.q td.v i.now{display:block;font-style:normal;color:var(--ink3);font-size:10.5px}
+#sec-range .sub2{margin-top:6px}
+#sec-range table.rgt{width:100%;border-collapse:collapse;font-size:12px}
+#sec-range table.rgt td{padding:3px 6px;border-bottom:1px solid #e3e4e8}
 /* a transient case shades the steady numbers */
 body.transient-case #inpcol table.q:not([data-keep]) td.v b,body.transient-case #results table.q td.v b{opacity:.45}
 body.transient-case #inpcol::after{content:"Steady values. The time bar shows the transient case.";display:block;color:var(--ink3);font-size:11px;padding:2px 4px}

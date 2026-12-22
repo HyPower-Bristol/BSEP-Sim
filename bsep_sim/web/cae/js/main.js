@@ -87,6 +87,8 @@
   engine.on('tier1', () => { record(['combustion', 'nozzle', 'material', 'injector', 'make']); C.pageRefresh(); });
   engine.on('tier2', () => { if (engine.s.t2stage === 'full' || engine.ready2()) { record(['cooling', 'feed']); } C.pageRefresh(); });
   engine.on('validation', () => C.pageRefresh());
+  C.serverMessage = () => { const e = engine.s.serverError; return e && e.message ? String(e.message).replace(/^[A-Za-z]*(Error|Unavailable): /, '') : ''; };
+  engine.on('servererror', () => { C.log('ERROR: ' + C.serverMessage() + '.', 'e'); C.pageRefresh(true); });
   engine.on('conn', () => { const c = q('#conn'); if (c) c.textContent = engine.s.conn === 'open' ? 'Connected' : 'Offline, reconnecting'; });
   engine.on('taskprog', () => { if (A.jm) C.drawJobs(); const s = engine.s.tprog; });
   engine.on('load', () => { A.edits = {}; A.cursor = null; C.pageRefresh(true); });

@@ -4,6 +4,7 @@
 
   st_materials  the same design with each liner material, one cooling march each (hot wall, its limit, melting, margins)
   st_opmap      the fixed hardware at a grid of chamber pressure and O/F (the "Cooling limits O/F and p_c" coupling)
+  st_range      one input over the span of its Range chip
 
 Both reuse compute.analyse_cooled (cached by the server) and the optimiser metrics, so a number here is the number the live results show.
 """
@@ -102,5 +103,40 @@ def st_opmap(cfg, p, ctx):
                 basis="Fixed hardware: each point is a full cooling march at that chamber pressure and O/F with the throat, channels and nozzle unchanged.")
 
 
-TASKS = dict(st_materials=st_materials, st_opmap=st_opmap)
-DESCRIPTIONS = dict(st_materials="the design with each liner material: hot wall, its limit, margins", st_opmap="fixed hardware over a grid of chamber pressure and O/F")
+def st_range(cfg, p, ctx):
+    """One input moved over a span (the Range chip), everything else as the open design. p: paths (written together), values."""
+    paths, values = p.get("paths"), p.get("values")
+    if not isinstance(paths, list) or not 1 <= len(paths) <= 4 or not all(isinstance(x, str) and 0 < len(x) <= 80 for x in paths):
+        raise inputs.InputError([dict(path="paths", message="1 to 4 input paths")])
+    if not isinstance(values, list) or not 1 <= len(values) <= 25 or not all(isinstance(x, (int, float, str)) and not isinstance(x, bool) for x in values):
+        raise inputs.InputError([dict(path="values", message="1 to 25 numbers or choices")])
+    ctx.own_progress()
+    rows = []
+    for i, x in enumerate(values):
+        ctx.check()
+        ctx.progress(i / len(values), f"point {i + 1} of {len(values)}")
+        patch = {path: x for path in paths}
+        if "operating.fuel" in paths:          # a circuit cooled by the fuel carries the fuel that is burnt
+            patch.update({f"cooling.{j}.coolant": x for j, k in enumerate(cfg.cooling or []) if k.coolant == cfg.operating.fuel})
+        c2, err = _variant(cfg, patch)
+        if c2 is None:
+            rows.append(dict(x=x, error=err))
+            continue
+        try:
+            t1 = compute.tier1(c2)
+            row = dict(x=x, isp_s=t1["perf"]["isp_sl"], thrust_N=t1["perf"]["thrust"], mdot=t1["perf"]["mdot"], d_t=t1["geometry"]["d_t"])
+            if c2.cooling is not None:
+                res, _, _ = compute.analyse_cooled(c2)
+                m = _metrics(res)
+                row.update({k: m[k] for k in ("T_wg_max_K", "jacket_dp_bar", "pressure_margin_bar", "T_coolant_out_K")})
+        except Exception as e:  # noqa: BLE001 - a point that has no solution is shown as such, the others still run
+            rows.append(dict(x=x, error=str(e)[:200]))
+            continue
+        rows.append(row)
+    lim = compute.merged_limits(None, cfg)
+    return dict(task="st_range", paths=paths, rows=rows, limit_K=(lim.get("T_wg_max") or {}).get("max"), throat_held=cfg.chamber.r_t is not None)
+
+
+TASKS = dict(st_materials=st_materials, st_opmap=st_opmap, st_range=st_range)
+DESCRIPTIONS = dict(st_materials="the design with each liner material: hot wall, its limit, margins", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
+                    st_range="one input over its Range: Isp, hot wall, pressure drop at each value")

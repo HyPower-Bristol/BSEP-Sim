@@ -10,7 +10,7 @@ const CORE = {
   mdot: { label: 'Total propellant flow', kind: 'M', path: null }, eps: { label: 'Nozzle area ratio', kind: '', path: 'chamber.eps' },
   pe: { label: 'Nozzle exit pressure', kind: 'P', path: null }
 };
-const SIZE_FAM = ['thrust', 'd_t', 'mdot'], EPS_FAM = ['eps', 'pe'];
+const SIZE_FAM = ['thrust', 'd_t', 'mdot'], EPS_FAM = ['eps', 'pe'];       // which chips share a degree of freedom
 const engine = (() => {
   const L = {}, E = {
     cfg: null, states: {}, src: null, saved: null, v: 0, conn: 'connecting', t1: null, t2: null, hand: null, losses: null, v1: -1, v2: -1, vh: -1, vl: -1, t2stage: '',
@@ -36,6 +36,13 @@ const engine = (() => {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
     emit('change');
   }
+  /* with quantity states the server works some core values out; the design held here takes them, so tables, sweeps and saves agree */
+  function takeSolved(t1) {
+    const v = t1.quantities && t1.quantities.values; if (!v || !Object.keys(E.states).length) return;
+    const set = (p, x) => { if (isNum(x)) setPath(E.cfg, p, x) };
+    set('operating.pc', v.pc); set('operating.of', v.of); set('chamber.eps', v.eps);
+    if (E.cfg.chamber.r_t != null) set('chamber.r_t', v.d_t / 2); else set('chamber.thrust', v.thrust)
+  }
   function handle(m) {
     if (m.type === 'hello') { E.hello = m; return emit('hello') }
     if (m.type === 'pong') return;
@@ -46,7 +53,7 @@ const engine = (() => {
     if (m.v !== E.v) return;                                  // answers to older inputs are never shown
     const dt = performance.now() - (E.sentAt[m.v] || performance.now());
     if (m.type === 'validation') { E.valid = { ok: false, errors: m.errors || [], code: m.code, fields: m.fields, v: m.v }; emit('validation') }
-    else if (m.type === 'tier1') { E.t1 = m.data; E.v1 = m.v; E.valid = { ok: true, errors: [], v: m.v }; E.lat.t1 = dt; if (!E.t1.circuits.length) { E.t2 = null; E.v2 = m.v; E.hand = null } emit('validation'); emit('tier1') }
+    else if (m.type === 'tier1') { takeSolved(m.data); E.t1 = m.data; E.v1 = m.v; E.valid = { ok: true, errors: [], v: m.v }; E.lat.t1 = dt; if (!E.t1.circuits.length) { E.t2 = null; E.v2 = m.v; E.hand = null } emit('validation'); emit('tier1') }
     else if (m.type === 'progress') { E.stage = m.stage; E.frac = m.frac; emit('progress') }
     else if (m.type === 'tier2') { E.t2 = m.data; E.v2 = m.stage === 'full' ? m.v : -2; E.t2stage = m.stage; E.lat.t2 = dt; if (m.stage === 'full') E.frac = 1; emit('tier2') }
     else if (m.type === 'hand') { E.hand = m.data; E.vh = m.v; emit('hand') }
@@ -56,8 +63,7 @@ const engine = (() => {
   }
   const pushUndo = path => { const now = Date.now(); if (E.lastEdit.path !== path || now - E.lastEdit.at > 1500) { E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states })); if (E.undo.length > 100) E.undo.shift(); E.redo = [] } E.lastEdit = { path, at: now } };
   const cur = k => { const p = E.t1 && E.t1.perf, g = E.t1 && E.t1.geometry; if (!p) return null; return { thrust: p.thrust, d_t: g.d_t, mdot: p.mdot, pc: p.pc, of: p.of, eps: p.eps, pe: p.pe }[k] };
-  const pinned = s => s && ['fixed', 'target', 'range'].includes(s.state);
-  const api_ = {
+    const api_ = {
     on(e, f) { (L[e] = L[e] || []).push(f) }, get s() { return E }, key, connect, cur, emit,
     get cfg() { return E.cfg }, get states() { return E.states }, get base() { return E.base },
     noFault, body() { return { config: clone(E.cfg), states: clone(E.states) } },
@@ -69,6 +75,7 @@ const engine = (() => {
     edit(changes, val, noUndo) {                                    // edit('a.b', 1) or edit({'a.b': 1, ...})
       const ch = typeof changes === 'string' ? { [changes]: val } : Object.assign({}, changes);
       if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell; otherwise Isp has no shape loss and says so.') }
+      if ('operating.fuel' in ch) (E.cfg.cooling || []).forEach((k, i) => { const p = 'cooling.' + i + '.coolant'; if (k.coolant === E.cfg.operating.fuel && ch['operating.fuel'] !== k.coolant && !(p in ch)) { ch[p] = ch['operating.fuel']; log('info', 'The circuit is cooled by the fuel, so the coolant follows it.') } });
       const ks = Object.keys(ch); if (!ks.length) return;
       if (!noUndo) pushUndo(ks.join('|'));
       for (const p of ks) setPath(E.cfg, p, clone(ch[p]));
@@ -77,21 +84,17 @@ const engine = (() => {
     setCore(k, si) {                                                // a core quantity typed by the user
       if (!isNum(si) || si <= 0) return;
       const explicit = Object.keys(E.states).length > 0 || !CORE[k].path;
-      if (explicit) return api_.setQ(k, { state: 'fixed', value: si });
+      if (explicit) return api_.setQ(k, { state: E.states[k] && E.states[k].state === 'target' ? 'target' : 'fixed', value: si });
       if (k === 'd_t') return api_.edit({ 'chamber.r_t': si / 2, 'chamber.thrust': null });
       if (k === 'thrust') return api_.edit({ 'chamber.thrust': si, 'chamber.r_t': null });
       api_.edit(CORE[k].path, si)
     },
-    setQ(k, spec) {
-      pushUndo('q:' + k); const st = clone(E.states), fam = SIZE_FAM.includes(k) ? SIZE_FAM : EPS_FAM.includes(k) ? EPS_FAM : null, other = fam ? fam.filter(x => x !== k) : [];
-      if (!spec) delete st[k]; else st[k] = spec;
-      if (spec && fam) {
-        if (['fixed', 'target', 'range'].includes(spec.state)) { for (const o of other) if (pinned(st[o])) delete st[o]; if (spec.state === 'target' && !Object.values(st).some(s => s.state === 'solve')) { const m = other.find(o => !st[o]) || other[0]; st[m] = { state: 'solve' } } }
-        else if (spec.state === 'solve' || spec.state === 'limit') { if (!other.some(o => pinned(st[o]))) { const m = other.find(o => !st[o]) || other[0]; const c = cur(m); if (c != null) st[m] = { state: 'fixed', value: c } } }
-      }
-      E.states = st;
-      if (spec && spec.state === 'fixed' && CORE[k].path && isNum(spec.value)) { const ch = { [CORE[k].path]: k === 'd_t' ? spec.value / 2 : spec.value }; if (k === 'd_t') ch['chamber.thrust'] = null; if (k === 'thrust') ch['chamber.r_t'] = null; for (const p in ch) setPath(E.cfg, p, ch[p]) }
-      send({ states: clone(E.states), patch: spec && spec.state === 'fixed' && CORE[k].path ? { [CORE[k].path]: k === 'd_t' ? spec.value / 2 : spec.value, ...(k === 'd_t' ? { 'chamber.thrust': null } : k === 'thrust' ? { 'chamber.r_t': null } : {}) } : undefined }); emit('edit', ['q:' + k])
+    setQ(k, spec) {                                                 // a new state for one core quantity; states.js keeps the set square
+      pushUndo('q:' + k); const o = E.cfg.operating, c = E.cfg.chamber;
+      const r = BSEP_STATES.repair({ pc: o.pc, of: o.of, eps: c.eps, thrust: c.thrust, r_t: c.r_t }, E.states, cur, k, spec);
+      E.states = r.states;
+      for (const p in r.patch) setPath(E.cfg, p, r.patch[p]);
+      send({ states: clone(E.states), patch: r.patch }); emit('edit', ['q:' + k])
     },
     clearStates() { if (!Object.keys(E.states).length) return; pushUndo('qclear'); E.states = {}; send({ states: {} }); emit('edit', ['states']) },
     undo() { if (!E.undo.length) return; E.redo.push(JSON.stringify({ cfg: E.cfg, states: E.states })); const s = JSON.parse(E.undo.pop()); E.cfg = s.cfg; E.states = s.states; E.lastEdit = { path: null, at: 0 }; send({ config: clone(E.cfg), states: clone(E.states) }); emit('edit', ['undo']) },

@@ -17,7 +17,7 @@ pytest.importorskip("uvicorn")
 websockets = pytest.importorskip("websockets")
 
 from bsep_sim.engine import analysis as an  # noqa: E402
-from bsep_sim.server import compute, inputs, jsonio, perf, quantities  # noqa: E402
+from bsep_sim.server import compute, inputs, jsonio, perf, quantities, workers  # noqa: E402
 
 warnings.filterwarnings("ignore")
 DEMO = inputs.CONFIGS / "demo_3kN_40bar.yaml"
@@ -279,3 +279,24 @@ def test_ws_validation_and_states_errors(server, d):
                                               options=dict(tier2=False))], lambda m: m["type"] in ("validation", "tier1")))
     q = out[-1][1]["data"]["quantities"]
     assert q["solved"]["d_t"] > 0 and out[-1][1]["data"]["perf"]["thrust"] == pytest.approx(1500.0)
+
+
+def test_code_stamp_never_walks_the_tree_in_the_caller_twice(monkeypatch):
+    """The walk took seconds on an external drive and ran on the event loop, so every solve waited for it."""
+    release = threading.Event()
+
+    def slow_walk():
+        release.wait(10.0)
+        return 2.0
+
+    monkeypatch.setattr(workers, "_stamp_cache", [time.monotonic() - 60.0, 1.0])
+    monkeypatch.setattr(workers, "_walk_stamp", slow_walk)
+    start = time.monotonic()
+    assert workers.code_stamp() == 1.0
+    assert time.monotonic() - start < 1.0
+    release.set()
+    for _ in range(100):
+        if workers._stamp_cache[1] == 2.0:
+            break
+        time.sleep(0.02)
+    assert workers.code_stamp() == 2.0
