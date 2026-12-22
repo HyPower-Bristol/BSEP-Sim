@@ -7,7 +7,7 @@ CAE = Path(__file__).resolve().parents[1] / "bsep_sim" / "web" / "cae"
 
 
 def _js(n):
-    return (CAE / "js" / n).read_text()
+    return (CAE / "js" / n).read_text(encoding="utf-8")
 
 
 def test_planned_thermocouples_are_drawn_in_the_3d_view():
@@ -50,12 +50,12 @@ def test_absolute_pressure_axes_say_so():
 
 def test_contour_band_count_is_a_setting_not_twelve_everywhere():
     web = Path(__file__).resolve().parent.parent / "bsep_sim" / "web" / "cae" / "js"
-    v3 = (web / "view3d.js").read_text()
+    v3 = (web / "view3d.js").read_text(encoding="utf-8")
     assert "uNB" in v3 and "*12.0" not in v3 and "(b+0.5)/12.0" not in v3
     for name in ("view.js", "stages2.js"):
-        assert "/ (hi - lo || 1) * 12" not in (web / name).read_text() and "* 12)))]" not in (web / name).read_text()
-    assert "setNB" in (web / "chrome.js").read_text()
-    assert "nb: 48" in (web / "ui.js").read_text()
+        assert "/ (hi - lo || 1) * 12" not in (web / name).read_text(encoding="utf-8") and "* 12)))]" not in (web / name).read_text(encoding="utf-8")
+    assert "setNB" in (web / "chrome.js").read_text(encoding="utf-8")
+    assert "nb: 48" in (web / "ui.js").read_text(encoding="utf-8")
 
 
 def test_limit_check_ignores_float_round_off():

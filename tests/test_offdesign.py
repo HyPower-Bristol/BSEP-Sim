@@ -6,6 +6,7 @@ import csv
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from bsep_sim.engine import io
@@ -95,12 +96,89 @@ def test_mode_b_pressures_balance(hw):
     assert 1.1 < P["of"] < 1.25                                   # 60 bar fuel delivery is near the design pressure, so O/F stays close to the design 1.2
 
 
-def test_mixed_pc_and_flow(hw):
-    p = predict_fire(hw, FireSetting(pc=40 * BAR, mdot_fuel=0.5, eta_cstar=ETA), fast=True)
-    P = p.performance
+@pytest.mark.parametrize("pc_bar", [20, 25, 30, 40, 50, 60])
+@pytest.mark.parametrize("eta", [ETA, [(20 * BAR, 0.88), (60 * BAR, 0.95)]])
+def test_mixed_pc_and_flow(hw, pc_bar, eta):
+    """Pc and fuel flow in: Pc A_t = eta(Pc) c*(Pc, O/F) mdot with a separate CEA call at the answer, over 20-60 bar.
+    The balance is solved here without the jacket march, which at 20 bar has no liquid solution for this engine."""
+    mf = 0.5 * pc_bar / 40.0
+    ctx = od._Ctx(hw, FireSetting(pc=pc_bar * BAR, mdot_fuel=mf, eta_cstar=eta))
+    pc, m_f, m_o = ctx.algebra()
+    e = eta if isinstance(eta, float) else 0.88 + 0.07 * (pc_bar - 20) / 40.0
+    assert pc == pytest.approx(pc_bar * BAR, rel=1e-7) and m_f == pytest.approx(mf, rel=1e-7)
+    assert pc * math.pi * hw.r_t ** 2 == pytest.approx((m_f + m_o) * e * _cstar(hw, pc, m_o / m_f), rel=3e-6)
+
+
+@pytest.mark.parametrize("p_fuel, p_ox", [(50, 42), (80, 66), (90, 75)])
+def test_two_pressures_close_on_direct_cea(hw, p_fuel, p_ox):
+    pc, mf, mo = od._Ctx(hw, FireSetting(p_fuel_delivery=p_fuel * BAR, p_ox_delivery=p_ox * BAR, eta_cstar=ETA)).algebra()
+    assert pc * math.pi * hw.r_t ** 2 == pytest.approx((mf + mo) * ETA * _cstar(hw, pc, mo / mf), rel=3e-6)
+
+
+def test_pc_and_lox_flow_on_the_flat_part_of_the_balance(hw):
+    """40 bar with 0.7 kg/s LOx: near O/F 0.72 the c* slope nearly cancels the flow slope, so O/F needs the true slope."""
+    pc, mf, mo = od._Ctx(hw, FireSetting(pc=40 * BAR, mdot_ox=0.7, eta_cstar=ETA)).algebra()
+    assert mo == pytest.approx(0.7, rel=1e-6) and mo / mf == pytest.approx(0.72644, abs=2e-5)
+    assert pc * math.pi * hw.r_t ** 2 == pytest.approx((mf + mo) * ETA * _cstar(hw, pc, mo / mf), rel=1e-6)
+
+
+@pytest.mark.parametrize("pc_bar", [20, 40, 60])
+def test_pc_and_lox_flow_scan_against_a_table_of_the_balance(hw, pc_bar):
+    """LOx flow per Pc from separate CEA calls on an O/F grid gives every O/F that meets a flow. The solver must return the one
+    nearest the design O/F, close on CEA, say when there are several, and refuse only when there is none between 0.7 and 3.6."""
+    ofs = np.concatenate([np.arange(0.70, 1.30, 0.01), np.arange(1.30, 3.61, 0.05)])
     At = math.pi * hw.r_t ** 2
-    assert P["pc"] == pytest.approx(40 * BAR, rel=1e-6) and P["mdot_fuel"] == pytest.approx(0.5, rel=1e-6)
-    assert P["pc"] * At == pytest.approx(P["mdot_total"] * ETA * _cstar(hw, 40 * BAR, P["of"]), rel=2e-5)
+    flow = np.array([pc_bar * BAR * At / (ETA * _cstar(hw, pc_bar * BAR, q)) * q / (1 + q) for q in ofs])
+    seen = set()
+    for r in (0.0170, 0.0175, 0.01757, 0.0177, 0.01785, 0.01797, 0.0180, 0.0185, 0.019, 0.020, 0.022, 0.025):
+        d = flow - r * pc_bar
+        roots = [ofs[i] - d[i] * (ofs[i + 1] - ofs[i]) / (d[i + 1] - d[i]) for i in np.flatnonzero(d[:-1] * d[1:] < 0)]
+        ctx = od._Ctx(hw, FireSetting(pc=pc_bar * BAR, mdot_ox=r * pc_bar, eta_cstar=ETA))
+        seen.add(len(roots))
+        if not roots:
+            with pytest.raises(od.Infeasible):
+                ctx.algebra()
+            continue
+        pc, mf, mo = ctx.algebra()
+        assert mo / mf == pytest.approx(min(roots, key=lambda q: abs(q - hw.design.of)), abs=0.005), (r, mo / mf, roots)
+        assert pc * At == pytest.approx((mf + mo) * ETA * _cstar(hw, pc, mo / mf), rel=1e-6)
+        assert bool(ctx.of_note) == (len(roots) > 1), (r, roots)
+    assert seen == {0, 1, 3}
+
+
+@pytest.mark.parametrize("pc_bar", [40, 60])
+def test_small_steps_in_lox_flow_change_the_of_solution_once(hw, pc_bar):
+    """Across the c* kink the O/F rises with LOx flow on each solution branch and moves from the low to the high one once."""
+    cache, ofs, notes = {}, [], []
+    for r in np.linspace(0.01785, 0.01810, 26):
+        ctx = od._Ctx(hw, FireSetting(pc=pc_bar * BAR, mdot_ox=r * pc_bar, eta_cstar=ETA))
+        ctx.cs._cache = cache
+        pc, mf, mo = ctx.algebra()
+        ofs.append(mo / mf)
+        notes.append(ctx.of_note)
+    assert np.all(np.diff(ofs) > 0) and ofs[0] < 0.85 and ofs[-1] > 1.1, ofs
+    assert sum(a < 0.9 <= b for a, b in zip(ofs, ofs[1:])) == 1 and not any(0.85 < q < 1.0 for q in ofs), ofs
+    assert any(notes) and not notes[0] and all("and also at 0." in n for n in notes if n)          # the low solution is listed
+
+
+def test_lox_pressure_and_lox_flow_give_the_same_of(hw):
+    a = od._Ctx(hw, FireSetting(pc=40 * BAR, mdot_ox=0.72, eta_cstar=ETA))
+    pc, mf, mo = a.algebra()
+    b = od._Ctx(hw, FireSetting(pc=40 * BAR, p_ox_delivery=a.ox_req(pc, mo), eta_cstar=ETA))
+    assert b.algebra() == pytest.approx((pc, mf, mo), rel=2e-5) and a.of_note and b.of_note
+
+
+def test_prediction_says_when_of_is_not_unique(hw):
+    p = predict_fire(hw, FireSetting(pc=40 * BAR, mdot_ox=0.72, eta_cstar=ETA), fast=True)
+    assert sum(f.startswith("O/F is not unique") for f in p.flags) == 1
+    p = predict_fire(hw, FireSetting(pc=40 * BAR, mdot_fuel=0.5, eta_cstar=ETA), fast=True)
+    assert not any(f.startswith("O/F is not unique") for f in p.flags)
+
+
+def test_mixed_pc_and_flow_full_prediction(hw):
+    for pc_bar in (30, 60):
+        P = predict_fire(hw, FireSetting(pc=pc_bar * BAR, mdot_fuel=0.5 * pc_bar / 40, eta_cstar=ETA), fast=True).performance
+        assert P["pc"] * math.pi * hw.r_t ** 2 == pytest.approx(P["mdot_total"] * ETA * _cstar(hw, P["pc"], P["of"]), rel=3e-6)
 
 
 def test_case13_14_printed_chamber_45_bar(hw):
@@ -191,7 +269,7 @@ def test_imported_contour_matches_parametric(hw, tmp_path):
     from bsep_sim.engine.analysis import build_contour
     con = build_contour(hw.config, hw.r_t)
     f = tmp_path / "contour.csv"
-    f.write_text("x_mm,r_mm\n" + "\n".join(f"{x * 1e3:.6f},{r * 1e3:.6f}" for x, r in zip(con.x[::2], con.r[::2])))
+    f.write_text("x_mm,r_mm\n" + "\n".join(f"{x * 1e3:.6f},{r * 1e3:.6f}" for x, r in zip(con.x[::2], con.r[::2])), encoding="utf-8")
     xr = read_contour_csv(f, "mm")
     assert len(xr) > 100
     h2 = freeze(hw.config, contour_csv=f, contour_unit="mm", name="imported")
@@ -204,19 +282,52 @@ def test_imported_contour_matches_parametric(hw, tmp_path):
     assert a.performance["mdot_total"] == pytest.approx(b.performance["mdot_total"], rel=3e-3)
     assert a.thermal["T_wg_max"] == pytest.approx(b.thermal["T_wg_max"], abs=25.0)
     bad = tmp_path / "bad.csv"
-    bad.write_text("x,r\n" + "\n".join(f"{i},{10 + i}" for i in range(12)))
+    bad.write_text("x,r\n" + "\n".join(f"{i},{10 + i}" for i in range(12)), encoding="utf-8")
     with pytest.raises(ValueError):
         read_contour_csv(bad)
 
 
 # --- cold flow, blowdown -----------------------------------------------------------------------------------------
 
+def _jacket_dp_haaland(hw, mdot, rho=998.2, mu=1.0016e-3):
+    """Friction drop of water at 20 C through the jacket, f from Haaland 1983 (explicit, within 2 % of Colebrook)."""
+    from bsep_sim.engine import analysis as an
+    cfg = hw.as_built_config()[0]
+    k, con = cfg.cooling[0], an.build_contour(cfg, hw.r_t)
+    ch = an.build_channels(k, con)
+    xs = np.linspace(*sorted((an._where(k.x_from, con), an._where(k.x_to, con))), k.n_stations)
+    g = []
+    for x in xs:
+        *_, area, dh = ch.section(x, con.radius(x))
+        G = mdot / ch.n / ch.branches(x) / area
+        f = (-1.8 * math.log10((ch.rel_roughness(dh) / 3.7) ** 1.11 + 6.9 * mu / (G * dh))) ** -2
+        g.append(f / dh * G ** 2 / (2 * rho) * ch.path_factor(x))
+    ds = np.hypot(np.diff(xs), np.diff([con.radius(x) for x in xs]))
+    return k.n_legs * float(np.sum(0.5 * (np.array(g[1:]) + np.array(g[:-1])) * ds))
+
+
+def test_cold_flow_failure_is_a_flagged_row(hw, monkeypatch):
+    def fail(*a, **k):
+        raise ValueError("forced failure")
+    monkeypatch.setattr(od, "jacket_dp_isothermal", fail)
+    rows = od.cold_flow(hw, dps=(6e5, 12e5))
+    assert len(rows) == 2
+    for r in rows:
+        assert r["jacket_ok"] is False and "forced failure" in r["reason"]
+        assert r["fuel_jacket_plus_injector_kg_s"] is None and r["jacket_dp_bar"] is None
+        assert r["fuel_injector_kg_s"] > 0 and r["ox_injector_kg_s"] > 0
+
+
 def test_cold_flow_and_blowdown_hand(hw):
-    hw1 = freeze(io.load(ROOT / "configs/example_1kN_50bar.yaml"))      # the demo jacket's Colebrook solve fails at the 1e-4 kg/s bracket end
-    rows = od.cold_flow(hw1, dps=(12e5,))
-    r = rows[0]
-    assert r["fuel_injector_kg_s"] == pytest.approx(hw1.cda_fuel.value * math.sqrt(2 * 998.2 * 12e5), rel=2e-3)
+    r = od.cold_flow(hw, dps=(12e5,))[0]
+    assert r["jacket_ok"]
+    assert r["fuel_injector_kg_s"] == pytest.approx(hw.cda_fuel.value * math.sqrt(2 * 998.2 * 12e5), rel=2e-3)
     assert 0 < r["fuel_jacket_plus_injector_kg_s"] < r["fuel_injector_kg_s"]
+    # the two pressure drops add up to the total, and the jacket share repeats with Haaland's explicit friction factor
+    m = r["fuel_jacket_plus_injector_kg_s"]
+    inj = 12e5 * (m / r["fuel_injector_kg_s"]) ** 2
+    assert inj + r["jacket_dp_bar"] * BAR == pytest.approx(12e5, rel=1e-9)
+    assert r["jacket_dp_bar"] * BAR == pytest.approx(_jacket_dp_haaland(hw, m), rel=0.02)
     d1 = od.jacket_dp_isothermal(hw, "WATER", 0.2, 293.15, 5e5)
     d2 = od.jacket_dp_isothermal(hw, "WATER", 0.4, 293.15, 5e5)
     assert 3.4 < d2 / d1 < 4.05                                                        # friction ~ m^1.8-2
@@ -260,9 +371,9 @@ def test_plan_files(hw, tmp_path):
     assert any("Pc above 40.0 bar" in a for a in r[1]["abort"]) and len(r[1]["go_rules"]) >= 3
     c = pl.to_csv(tmp_path / "p.csv")
     h = pl.to_html(tmp_path / "p.html")
-    rows = list(csv.DictReader(open(c)))
+    rows = list(csv.DictReader(open(c, encoding="utf-8")))
     assert len(rows) == 2 and "p_fuel_set_barg" in rows[0]
-    txt = h.read_text()
+    txt = h.read_text(encoding="utf-8")
     assert "Abort if" in txt and "@page" in txt
 
 

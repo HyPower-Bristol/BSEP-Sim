@@ -3,7 +3,8 @@
 """Verification / validation registry: one entry per cross-check, status read from the data files and test files.
 
 Statuses: VERIFIED (solves its equations right: analytic / test-locked), VALIDATED-WITH-RESIDUAL (compared with measurement,
-residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent), BLOCKED.
+residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent), BLOCKED,
+FAILED (compared with measurement and does no better than a fixed assumed value: not for design use).
 Nothing here computes physics or sets an uncertainty: headlines are statistics of residual columns already in the files.
 `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]`.
 """
@@ -19,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-STATUSES = ("VERIFIED", "VALIDATED-WITH-RESIDUAL", "CROSS-CHECKED", "PENDING", "BLOCKED")
+STATUSES = ("VERIFIED", "VALIDATED-WITH-RESIDUAL", "CROSS-CHECKED", "PENDING", "BLOCKED", "FAILED")
 KINDS = ("verification", "validation", "cross-code")
 CFD_DIR = "data/verification/nozzle_cfd"
 P_BANDS = (("<75", 0.0, 75.0), ("75-150", 75.0, 150.0), (">150", 150.0, np.inf))
@@ -28,7 +29,7 @@ P_BANDS = (("<75", 0.0, 75.0), ("75-150", 75.0, 150.0), (">150", 150.0, np.inf))
 def read_csv(path):
     """CSV with leading '#' comment lines skipped (a '#' inside a field is kept)."""
     path = Path(path)
-    with path.open() as f:
+    with path.open(encoding="utf-8") as f:
         n = 0
         for line in f:
             if not line.startswith("#"):
@@ -56,7 +57,7 @@ def _tests(root, rel, names, headline):
     miss = _missing(root, [rel])
     if miss:
         return "PENDING", f"files absent: {rel}", {"missing": miss}
-    text = (Path(root) / rel).read_text()
+    text = (Path(root) / rel).read_text(encoding="utf-8")
     absent = [n for n in names if not re.search(rf"^def {n}\(", text, re.M)]
     if absent:
         return "PENDING", "test(s) absent: " + ", ".join(absent), {"missing_tests": absent}
@@ -83,7 +84,7 @@ def wall_fe_solver(root):
     r = _need(root, [f])
     if r:
         return r
-    t = (Path(root) / f).read_text()
+    t = (Path(root) / f).read_text(encoding="utf-8")
     slab = re.search(r"FE T_wg ([\d.]+) K against an exact ([\d.]+) K", t)
     mesh = re.search(r"T_wg max ([\d.]+) / ([\d.]+) / ([\d.]+) K at 24 / 48 / 96", t)
     plate = re.search(r"FE hot-face hoop and axial stress (\S+) MPa against the exact \S+ = (\S+) MPa", t)
@@ -219,11 +220,26 @@ def manifold_cfd(root):
     if "fine" not in meshes:
         return "PENDING", head + "; fine mesh not yet returned, mesh change unknown", {"meshes": meshes}
     tail = ""
+    det = {"meshes": meshes}
     if "dp_total_port_to_outlet_Pa" in q.index:
         r0, r1 = q.loc["dp_total_port_to_outlet_Pa", "cfd_vs_bsep_gamma0_pct"], q.loc["dp_total_port_to_outlet_Pa", "cfd_vs_bsep_gamma1_pct"]
-        tail = (f"; pressure budget DISAGREES: CFD port-to-outlet total dp {min(r0, r1):+.1f} to {max(r0, r1):+.1f} % vs BSEP "
-                "(port jet/turn not in the 1-D model; stub loss not mesh-converged)")
-    return "CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", {"meshes": meshes}
+        from bsep_sim.validation import handcalc as hc
+        ck = hc.manifold_cfd_checks(d)
+        full = [c for c in ck if c.quantity.startswith("Stub loss with entry")]
+        bare = [c for c in ck if c.quantity.startswith("Stub inlet total")]
+        head_q = hc.MANIFOLD_CFD["q"]
+        fix = [100.0 * (q.loc["dp_total_port_to_outlet_Pa", "cfd"] / (q.loc["dp_total_port_to_outlet_Pa", f"bsep_gamma{g}"] + head_q) - 1.0)
+               for g in (0, 1)]
+        ok = bool(full) and all(c.status == "lines up" for c in full)
+        word = "EXPLAINED: the stub-loss hand checks" if ok else "NOT EXPLAINED: the stub-loss hand checks"
+        det.update(stub_explained=ok, stub_ratio_bare=[c.ratio for c in bare], stub_ratio_full=[c.ratio for c in full], dp_vs_blind_pct=[r0, r1],
+                   dp_vs_exit_head_added_pct=fix)
+        tail = (f"; pressure: CFD port-to-outlet total dp {min(r0, r1):+.1f} to {max(r0, r1):+.1f} % vs the blind BSEP run, which left out "
+                f"the exit head (K_out 0 where a static-pressure outlet needs 1), {min(fix):+.1f} to {max(fix):+.1f} % with it. "
+                f"{word} (hand/CFD {', '.join(f'{c.ratio:.3f}' for c in bare)}) left out the "
+                "sharp-entry loss downstream of the inlet plane and the velocity-profile factor; with both, "
+                f"{', '.join(f'{c.ratio:.3f}' for c in full)}. The CFD did not meet its convergence criterion")
+    return "CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det
 
 
 def coolant_cht(root):
@@ -375,6 +391,29 @@ def swirl_angle(root):
                  kenny_exit=float(k.angle_exit_resid_deg)))
 
 
+ETA_ASSUMED = 0.94      # the fixed c* efficiency a design would assume without the model
+
+
+def injector_cstar(root):
+    f = "data/validation/injector_cstar_e4.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    d = d[_col(d, "scored", f).astype(str) == "True"]
+    if d.empty:
+        return "PENDING", f"no scored fire in {f}", {}
+    res = _col(d, "resid_points", f)
+    base = 100.0 * (ETA_ASSUMED - _col(d, "eta_meas", f))
+    failed = res.abs().mean() >= base.abs().mean()
+    head = (f"held engine E4, n={len(d)} scored fires: predicted {d.eta_pred.min():.3f} to {d.eta_pred.max():.3f}, measured "
+            f"{d.eta_meas.min():.3f} to {d.eta_meas.max():.3f}, residual {res.min():+.1f} to {res.max():+.1f} points; a fixed "
+            f"{ETA_ASSUMED:g} misses by {base.abs().mean():.1f}")
+    return ("FAILED" if failed else "VALIDATED-WITH-RESIDUAL",
+            head + ("; the model adds no information, not for design use" if failed else ""),
+            dict(residual_points=res.tolist(), fixed_value_residual_points=base.tolist(), n=len(d)))
+
+
 def injector_cfd(root):
     d = Path(root) / "data/verification/injector_cfd"
     res = sorted(p.name for p in d.glob("cfd_*")) if d.is_dir() else []
@@ -436,6 +475,8 @@ REGISTRY = (
     Check("swirl_angle", "Swirl spray cone angle vs Ahn & Lee, Kenny", "validation",
           ("data/verification/injector_cfd/caseA_cone_angle_residuals.csv",
            "data/validation/injector_swirl_kenny_residuals.csv"), swirl_angle),
+    Check("injector_cstar", "Predicted c* efficiency of the swirl-coax injector vs E4", "validation",
+          ("data/validation/injector_cstar_e4.csv",), injector_cstar),
     Check("injector_cfd", "Injector VOF CFD and FJSPH sheet", "cross-code", ("data/verification/injector_cfd/",),
           injector_cfd),
 )
@@ -472,7 +513,7 @@ def main(argv=None) -> int:
     if a.csv:
         pd.DataFrame(rows).drop(columns="details").to_csv(a.csv, index=False)
     if a.md:
-        a.md.write_text(to_markdown(rows))
+        a.md.write_text(to_markdown(rows), encoding="utf-8")
     return 0
 
 

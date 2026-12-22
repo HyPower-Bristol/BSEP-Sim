@@ -238,7 +238,7 @@ def three_fires(cfg, p, ctx):
     tag = hashlib.sha1(body.encode()).hexdigest()[:10]
     inputs.RUNS.mkdir(exist_ok=True)
     cfgp, out = inputs.RUNS / f"threefire_{tag}.yaml", inputs.RUNS / f"threefire_{tag}_{case}.csv"
-    cfgp.write_text(body)
+    cfgp.write_text(body, encoding="utf-8")
     ctx.progress(0.05, f"three fires, case {case}: about 2 minutes")
     df = tf.main([str(cfgp), "--case", case, "--station", "throat", "hottest", "--fires", "3", "--out", str(out.relative_to(prep.ROOT))])
     cols = ["case", "station", "x_mm", "bracket", "T_hot_face_steady_K", "T_peak_K", "a_verdict", "b_verdict", "c_verdict", "d_verdict", "e_verdict_asbuilt", "e_verdict_homog",
@@ -402,7 +402,7 @@ def plan(cfg, p, ctx):
     from pathlib import Path
     with tempfile.TemporaryDirectory() as td:
         tp.to_html(Path(td) / "plan.html")
-        sheet = (Path(td) / "plan.html").read_text()
+        sheet = (Path(td) / "plan.html").read_text(encoding="utf-8")
     return dict(task="plan", hardware=h.name, rows=tp.rows(), spread=tp.spread, notes=tp.notes, real_limits=lims, p_amb=h.config.operating.p_amb, html=sheet)
 
 
@@ -746,7 +746,7 @@ def _saved_study_engine(folder):
     """Engine name of a saved study from its stored base config (base.yaml), None when it has none."""
     import yaml
     try:
-        b = yaml.safe_load((folder / "base.yaml").read_text())
+        b = yaml.safe_load((folder / "base.yaml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return None
     n = b.get("name") if isinstance(b, dict) else None
@@ -1039,8 +1039,11 @@ DESCRIPTIONS = {
 
 from bsep_sim.server import figures as _figures  # noqa: E402  (figure tasks: additive)
 from bsep_sim.server import wiring as _wiring  # noqa: E402  (wiring round: sensitivity, presets, datasheet, contour and as-built files)
+from bsep_sim.injector import plain_orifice as _orifice  # noqa: E402  (orifice sizing)
 TASKS.update(_wiring.TASKS)
 DESCRIPTIONS.update(_wiring.DESCRIPTIONS)
+TASKS.update(_orifice.TASKS)
+DESCRIPTIONS.update(_orifice.DESCRIPTIONS)
 TASKS.update(_figures.FIG_TASKS)
 DESCRIPTIONS.update(_figures.FIG_DESCRIPTIONS)
 from bsep_sim.server import st_tasks as _st_tasks  # noqa: E402  (Structure stage of the CAE front end: survival checks, printed conditions, per-fire rows)
@@ -1061,6 +1064,8 @@ from bsep_sim.server import cfd_tasks as _cfd_tasks  # noqa: E402  (fast built-i
 TASKS.update(_cfd_tasks.TASKS); DESCRIPTIONS.update(_cfd_tasks.DESCRIPTIONS)
 from bsep_sim.server import cad_tasks as _cad_tasks  # noqa: E402  (printable CAD from the config: PicoGK parts and checks, additive)
 TASKS.update(_cad_tasks.TASKS); DESCRIPTIONS.update(_cad_tasks.DESCRIPTIONS)
+from bsep_sim.server import feed_tasks as _feed_tasks  # noqa: E402  (Feed stage: line budget, part sizes, tank blowdown)
+TASKS.update(_feed_tasks.TASKS); DESCRIPTIONS.update(_feed_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):

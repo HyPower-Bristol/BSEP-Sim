@@ -1,0 +1,14 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* BSEP-Sim/CAE: Make > CAD parts */
+.cad-g{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,8fr);gap:10px;align-items:start}
+@media (max-width:1000px){.cad-g{grid-template-columns:minmax(0,1fr)}}
+.cad-v{position:relative;height:440px;overflow:hidden;background:linear-gradient(var(--body-top),var(--body-mid) 45%,var(--body-bot))}
+.cad-cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}.cad-cv:active{cursor:grabbing}
+.cad-mk{position:absolute;inset:0;pointer-events:none}.cad-mk i{position:absolute;width:12px;height:12px;margin:-7px 0 0 -7px;border:2px solid var(--crit);border-radius:50%;pointer-events:auto}
+.cad-msg{position:absolute;left:0;right:0;top:45%;text-align:center;color:#fff;pointer-events:none}
+table.q.cad-t tr[data-cadsel]{cursor:pointer}table.q.cad-t tr.on td{background:var(--sel,#cfe0f7);color:var(--ink)}
+.cad-st{white-space:nowrap;text-align:left}.cad-st svg{width:13px;height:13px;vertical-align:-2px}
+table.q.cad-c td{vertical-align:top}table.q.cad-c .hint{padding:0;white-space:normal;overflow-wrap:anywhere}table.q.cad-c tr.bad .sy{font-weight:600}
+.cad-vx{display:inline-flex;align-items:center;gap:5px}.cad-p{overflow-wrap:anywhere;font-weight:400;text-align:left}
+#cadTop .skl svg,#cadTop .banner svg{flex:none;width:14px;height:14px;vertical-align:-2px}

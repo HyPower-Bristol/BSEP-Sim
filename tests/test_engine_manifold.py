@@ -11,7 +11,7 @@ DEMO = "configs/demo_3kN_40bar.yaml"
 
 
 def _res(area=None, **kw):
-    d = yaml.safe_load(open(DEMO))
+    d = yaml.safe_load(open(DEMO, encoding="utf-8"))
     d["structures"] = None
     d["cooling"][0]["n_stations"] = 60
     if area is not None:

@@ -168,7 +168,7 @@ def test_engine_with_integral_gas_side():
     from pathlib import Path
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load(open(Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml"))
+    d = yaml.safe_load(open(Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))
     d["gas_side"].pop("ratio_table", None)
     d["gas_side"]["model"] = "integral"
     d["cooling"][0]["n_stations"] = 60

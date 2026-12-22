@@ -20,6 +20,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -34,13 +35,14 @@ MISSING = (
 
 # Memory and speed used by estimate(). Planning figures for incompressible steady k-omega SST with a GAMG pressure solve,
 # measured on the runs listed in docs/models/openfoam-runner.md. They set no physical result.
-GB_PER_MCELL = 1.6
-GB_PER_RANK = 0.15
+GB_PER_MCELL = 1.7
+GB_PER_RANK = 0.10
 SECONDS_PER_CELL_ITER = 8.0e-6      # one core
 # More processes than physical cores, no core binding: settings read by Open MPI 4 and by Open MPI 5. Other MPIs ignore them.
 MPI_ENV = {"OMPI_MCA_rmaps_base_oversubscribe": "1", "OMPI_MCA_hwloc_base_binding_policy": "none",
            "PRTE_MCA_rmaps_default_mapping_policy": ":oversubscribe", "PRTE_MCA_hwloc_default_binding_policy": "none"}
 RESERVE_GB = 1.0                    # left for the rest of the machine
+STOP_S, KILL_S = 120.0, 20.0        # wait for a solver that was asked to stop, and for a process that was told to end
 STALE_S = 60.0                      # a running job writes job.json every few seconds, older than this means its process is gone
 
 
@@ -92,11 +94,11 @@ def machine():
     cores = os.cpu_count() or 1
     if sys.platform.startswith("linux"):
         kb = {k: float(v.split()[0]) for k, v in
-              (line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines() if ":" in line)}
+              (line.split(":", 1) for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines() if ":" in line)}
         return dict(cores=cores, total_gb=kb["MemTotal"] / 1048576, available_gb=kb["MemAvailable"] / 1048576)
     if sys.platform == "darwin":
-        total = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, check=True).stdout)
-        out = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True).stdout
+        total = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+        out = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True, encoding="utf-8").stdout
         page = int(re.search(r"page size of (\d+)", out).group(1))
         n = {k: int(v) for k, v in re.findall(r"Pages ([a-z ]+):\s+(\d+)", out)}
         free = sum(n.get(k, 0) for k in ("free", "inactive", "speculative", "purgeable"))
@@ -229,12 +231,47 @@ def write_case(case, folder):
 
 
 def stop(folder):
-    """Ask a running job to write its fields and end. Where the runner is gone and its solver is still going, the request goes
-    to the solver directly."""
-    job = status(folder)
-    if job["state"] == "interrupted" and _solver_alive(job):
+    """Ask a running job to write its fields and end. The runner ends a solver that does not answer (`_grace`). Where the runner is gone
+    and its solver is still going, the request goes to the solver directly, and a second request after that time ends the solver."""
+    job, flag = status(folder), Path(folder) / "STOP"
+    if solver_alive(job):
+        if flag.exists() and time.time() - flag.stat().st_mtime > _grace(job):
+            _end_group(job["solver_pid"])
+            return
         _set_stop_at(folder, "writeNow")
-    (Path(folder) / "STOP").touch()
+        if flag.exists():
+            return                          # asked already: the time of the first request counts
+    flag.touch()
+
+
+def solver_alive(job):
+    """Whether the runner of a job is gone and its solver is still going (macOS and Linux). The process must run the recorded
+    program and have started when that solver did, because the system gives the numbers of ended processes out again."""
+    pid = job.get("solver_pid")
+    if job["state"] != "interrupted" or not job.get("stage") or os.name == "nt" or not _pid_alive(pid):
+        return False
+    return job["stage"] in _ps(pid, "args") and job.get("solver_started") in (None, _started(pid))
+
+
+def _ps(pid, column):
+    return subprocess.run(["ps", "-ww", "-o", f"{column}=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=dict(os.environ, LC_ALL="C")).stdout.strip()
+
+
+def _started(pid):
+    """When a process started: clock ticks since the machine started on Linux, a date elsewhere. None on Windows or without the process."""
+    if os.name == "nt":
+        return None
+    try:
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()[19]
+    except OSError:
+        return _ps(pid, "lstart") or None
+
+
+def _grace(job):
+    """Seconds a solver has to write its fields and end after it was asked: 2 minutes, or 20 of its steps when they are long."""
+    steps = job["time"] / job["dt"]
+    return max(STOP_S, 20 * job["solver_seconds"] / steps) if steps > 0 else STOP_S
 
 
 def _solver_alive(job):
@@ -276,7 +313,7 @@ def _tail(path, n=200_000):
 
 def read_table(path):
     """Rows of an OpenFOAM postProcessing .dat file (scalars and vectors flattened), comments and a half-written last line dropped."""
-    rows, text = [], Path(path).read_text()
+    rows, text = [], Path(path).read_text(encoding="utf-8")
     for line in text[:text.rfind("\n") + 1].splitlines():
         if line.strip() and not line.startswith("#"):
             rows.append([float(v) for v in line.replace("(", " ").replace(")", " ").split()])
@@ -331,14 +368,14 @@ def residuals(folder, points=400):
 
 def _set_stop_at(folder, value):
     f = Path(folder) / "system/controlDict"
-    f.write_text(re.sub(r"\bstopAt\s+\w+;", f"stopAt {value};", f.read_text()), newline="\n")
+    f.write_text(re.sub(r"\bstopAt\s+\w+;", f"stopAt {value};", f.read_text(encoding="utf-8")), newline="\n", encoding="utf-8")
 
 
 def _rss_gb(program):
     """Resident memory of every process running `program`, GB. 0 where ps is missing."""
     if os.name == "nt":
         return 0.0
-    out = subprocess.run(["ps", "-axo", "rss=,comm="], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-axo", "rss=,comm="], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     kb = 0
     for line in out.splitlines():
         rss, _, comm = line.strip().partition(" ")
@@ -360,7 +397,7 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
         raise OpenFOAMError("this case ran on GitHub and only its results are here. Start it again to run it on this machine")
     if job["state"] == "running":
         raise OpenFOAMError(f"this case is already running (process {job['pid']})")
-    if job["state"] == "interrupted" and _solver_alive(job):
+    if solver_alive(job):
         raise OpenFOAMError(f"the runner of this case was closed and its solver is still going (process {job['solver_pid']}). "
                             "Ask it to stop, wait for it to end, then resume")
     nprocs = int(job.get("nprocs", nprocs))
@@ -376,7 +413,7 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
     for k in ("error", "stop_reason"):
         job.pop(k, None)
     (folder / "STOP").unlink(missing_ok=True)
-    (folder / "system/decomposeParDict").write_text(decompose_dict(nprocs), newline="\n")
+    (folder / "system/decomposeParDict").write_text(decompose_dict(nprocs), newline="\n", encoding="utf-8")
     _set_stop_at(folder, "endTime")
     t0 = time.monotonic()
     env = dict(os.environ, **MPI_ENV)
@@ -402,16 +439,22 @@ def _run_stage(folder, job, st, inst, nprocs, env, t0, time_limit, progress, pol
         return
     if st.parallel and nprocs > 1:
         argv = ["mpirun", "-np", str(nprocs), *argv, "-parallel"]
+    if app == "decomposePar" and (folder / "processor0").exists():
+        argv.append("-force")               # an earlier split that was cut short
     log = folder / f"log.{app}"
+    for k in ("solver_pid", "solver_started"):
+        job.pop(k, None)                    # of the stage before
     job.update(state="running", stage=app)
     _save(folder, job)
-    start, before, asked = time.monotonic(), job["solver_seconds"], False
+    start, before, asked = time.monotonic(), job["solver_seconds"], None
     with open(log, "ab") as fh:
         offset = fh.tell()
         proc = subprocess.Popen(inst.command(argv, folder), cwd=folder, stdout=fh, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, env=env, start_new_session=os.name != "nt")
         job["solver_pid"] = proc.pid
         try:
+            job.update(solver_pid=proc.pid, solver_started=_started(proc.pid))
+            _save(folder, job)              # at once: without it nothing finds the solver when the runner is killed
             while True:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(poll)
@@ -423,11 +466,20 @@ def _run_stage(folder, job, st, inst, nprocs, env, t0, time_limit, progress, pol
                 if progress:
                     progress(job)
                 late = time_limit is not None and time.monotonic() - t0 > time_limit
-                if (late or (folder / "STOP").exists()) and not asked:
-                    if not st.solver:
-                        raise OpenFOAMError(f"{app}: time limit or stop request reached before the solver started")
+                if (late or (folder / "STOP").exists()) and asked is None:
+                    job["stop_reason"], asked = "time limit" if late else "stop request", time.monotonic()
+                    if not st.solver:       # nothing to keep: the stage runs again when the job is resumed
+                        _kill(proc)
+                        job["state"] = "stopped"
+                        _save(folder, job)
+                        return
                     _set_stop_at(folder, "writeNow")
-                    job["stop_reason"], asked = "time limit" if late else "stop request", True
+                if asked is not None and time.monotonic() - asked > _grace(job):
+                    _kill(proc)
+                    job["stop_reason"] += ", the solver did not answer and was ended. It resumes from the last fields it wrote"
+                    job["state"] = "stopped"
+                    _save(folder, job)
+                    return
         except BaseException:
             _kill(proc)
             job["state"] = "failed"
@@ -441,7 +493,7 @@ def _run_stage(folder, job, st, inst, nprocs, env, t0, time_limit, progress, pol
     if st.solver:
         job.update(_progress(log, offset, job, start, before))
         job["converged"] = parse_log(text)["converged"]
-        if asked and not job["converged"] and job["time"] < job["end"] - 0.5 * job["dt"]:
+        if asked is not None and not job["converged"] and job["time"] < job["end"] - 0.5 * job["dt"]:
             job["state"] = "stopped"
             _save(folder, job)
 
@@ -458,13 +510,26 @@ def _progress(log, offset, job, start, before):
 
 
 def _kill(proc):
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        if os.name == "nt":
+    """End a process this runner started, and its own group. A group that ignores the request is killed after KILL_S."""
+    if os.name == "nt":
+        with contextlib.suppress(PermissionError):
             proc.kill()
-        else:
-            os.killpg(proc.pid, 15)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        proc.wait(20)
+    else:
+        _end_group(proc.pid)
+    try:
+        proc.wait(KILL_S)
+    except subprocess.TimeoutExpired:
+        if os.name != "nt":
+            _end_group(proc.pid, signal.SIGKILL)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(KILL_S)
+
+
+def _end_group(pid, sig=signal.SIGTERM):
+    """Signal the process group that `pid` leads. Every solver is started as the leader of its own group, so nothing else is reached."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        if os.getpgid(pid) == pid:
+            os.killpg(pid, sig)
 
 
 def measured_rate(job):

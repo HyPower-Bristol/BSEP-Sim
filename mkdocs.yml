@@ -84,6 +84,11 @@ nav:
       - Injector swirl hydraulics: models/injector-swirl.md
       - Injector c* efficiency, predicted: models/injector-cstar-model.md
       - Injector orifices, N2O two-phase flow: models/injector-n2o.md
+      - Plain orifice sizing, any fluid: models/injector-orifice.md
+      - Injection velocity, momentum ratio and spray angle: models/injector-spray.md
+      - Coaxial swirl sheets, recess, tolerance and chugging: models/injector-coax-swirl.md
+      - Injector face layout and buildability: models/injector-layout.md
+      - Structured injector output and external injectors: models/injector-geometry.md
       - Propellants (N2O, ethanol, blends, methane, RP-1): models/propellants.md
       - Combustion stability screening: models/stability.md
       - Engine API, CLI and UI: models/engine-api.md
@@ -102,10 +107,13 @@ nav:
       - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
       - Throttle map and sweep: models/engine-throttle.md
       - Test day on fixed hardware: models/test-day.md
+      - Feed system (lines, tanks, pressurant, burn): models/feed-system.md
+      - Feed start, stop and shut-in liquid: models/feed-transient.md
       - Nozzle extensions, cut-backs, swaps: models/nozzle-extension.md
       - Optimiser, trade studies, sweeps: models/optimise.md
       - Sensitivity, presets, datasheet: models/sensitivity-presets.md
       - Contour and channel export: models/geometry-export.md
+      - Printable CAD parts: models/cad-parts.md
       - Design report (bsep report): models/design-report.md
       - Flight and vehicle: models/flight.md
   - Source notes:

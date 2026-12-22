@@ -121,7 +121,7 @@ def fetch(folder, run_id, case):
         raise of.OpenFOAMError(f"run {run_id} has no results for {case}. They are kept for 7 days")
     blob = _api(f"repos/{REPO}/actions/artifacts/{hit[-1]['id']}/zip")
     try:
-        with zipfile.ZipFile(io.BytesIO(blob)) as z, tarfile.open(fileobj=io.BytesIO(z.read("history.tar.gz"))) as t:
+        with zipfile.ZipFile(io.BytesIO(blob)) as z, tarfile.open(fileobj=io.BytesIO(z.read("history.tar.gz")), encoding="utf-8") as t:
             Path(folder).mkdir(parents=True, exist_ok=True)
             t.extractall(folder, filter="data")
     except (KeyError, zipfile.BadZipFile, tarfile.TarError) as e:

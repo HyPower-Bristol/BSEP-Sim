@@ -1,10 +1,12 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """OpenFOAM runner and case writers, tested without OpenFOAM: a small stand-in program plays the solver."""
+import importlib.util
 import json
 import math
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -35,7 +37,7 @@ if app == "simpleFoam":
 @pytest.fixture
 def fake(tmp_path):
     f = tmp_path / "fake.py"
-    f.write_text(FAKE)
+    f.write_text(FAKE, encoding="utf-8")
     return of.Install([sys.executable, str(f)], "fake")
 
 
@@ -59,13 +61,13 @@ def test_stop_request_then_resume(tmp_path, fake):
     j = of.run(d, fake, poll=0.05)
     assert j["state"] == "stopped" and 0 < j["time"] < 200 and j["stop_reason"] == "stop request"
     first = j["time"]
-    (d / "system/controlDict").write_text((d / "system/controlDict").read_text().replace("200", str(int(first) + 5)))
+    (d / "system/controlDict").write_text((d / "system/controlDict").read_text(encoding="utf-8").replace("200", str(int(first) + 5)), encoding="utf-8")
     job = of.status(d)
     job["end"] = first + 5
     of._save(d, job)
     j = of.run(d, fake, poll=0.05)
     assert j["state"] == "finished" and j["time"] == first + 5
-    assert (d / "log.simpleFoam").read_text().count("Time = 1\n") == 1          # carried on, did not start again
+    assert (d / "log.simpleFoam").read_text(encoding="utf-8").count("Time = 1\n") == 1          # carried on, did not start again
 
 
 def test_time_limit(tmp_path, fake):
@@ -125,7 +127,7 @@ def test_history_drops_overlapped_rows(tmp_path):
     for start, rows in (("0", "# t v\n10 (1 2 3)\n20 (4 5 6)\n30 (7 8 9)\n"), ("20", "# t v\n30 (0 0 1)\n")):
         p = tmp_path / "postProcessing/f" / start
         p.mkdir(parents=True)
-        (p / "surfaceFieldValue.dat").write_text(rows)
+        (p / "surfaceFieldValue.dat").write_text(rows, encoding="utf-8")
     assert of.history(tmp_path, "f") == [[10, 1, 2, 3], [20, 4, 5, 6], [30, 0, 0, 1]]
 
 
@@ -191,6 +193,15 @@ def test_branch_law_carries_the_exit_head():
     assert with_head["port_total"] - without["port_total"] == pytest.approx(c.q_stub, rel=1e-3)
 
 
+def test_hand_budget():
+    """Worked by hand for the square ring: q_port 0.5 x 792 x 9.679^2 = 37.1 kPa, f 0.0246 over 30 / 6.4 port sides 4.28 kPa,
+    porous 418.7, friction 25.1, entry 19.0 and exit head 37.9 kPa."""
+    h = mc.hand_budget(mc.SQUARE_RING)
+    assert h["port_to_node"] == pytest.approx(37.1e3 + 4.28e3, rel=1e-3)
+    assert h["node_to_exit"] == pytest.approx((418.7 + 25.1 + 19.0 + 37.9) * 1e3, rel=1e-3)
+    assert h["port_total"] == pytest.approx(542.1e3, rel=1e-3)
+
+
 def test_ring_input_checks():
     with pytest.raises(ValueError, match="overlap"):
         mc.RingCase(200, 6.4e-3, 30e-3, 1.0, 30e-3, 1.5e-3, 3e-3, 40e-3, 10e-3, 300.0, 790.0, 2e-3, 0.3)
@@ -201,15 +212,14 @@ def test_ring_input_checks():
 def test_named_cases_build_and_unknown_is_refused(tmp_path):
     for name in ("duct_coarse", "square_ring_coarse"):
         of.write_case(cases.build(name), tmp_path / name)
-        assert json.loads((tmp_path / name / "job.json").read_text())["name"] == name
+        assert json.loads((tmp_path / name / "job.json").read_text(encoding="utf-8"))["name"] == name
     with pytest.raises(of.OpenFOAMError, match="unknown case"):
         cases.build("nope")
     assert cases.predict("square_ring_coarse")["cases"][0]["port_total"] == pytest.approx(526793, rel=1e-4)
 
 
 def test_demo_ring_matches_the_recorded_prediction():
-    from pathlib import Path
-    rec = json.loads((Path(__file__).parents[1] / "data/verification/manifold_ring/demo_ring_prediction.json").read_text())
+    rec = json.loads((Path(__file__).parents[1] / "data/verification/manifold_ring/demo_ring_prediction.json").read_text(encoding="utf-8"))
     ring = mc.from_config(cases.DEMO)
     assert ring.n == 24 and ring.side ** 2 == pytest.approx(24 * ring.a_stub, rel=1e-6)
     assert mc.predict(ring)[0]["port_total"] == pytest.approx(rec["cases"][0]["port_total"], rel=1e-3)
@@ -228,3 +238,19 @@ def test_ring_checks_apply_the_written_limits():
     assert all(v["ok"] for k, v in out.items() if k != "port_total_over_1d")
     out = mc.checks(dict(res, node_minus_open_static=0.5 * c.q_stub + up), c)
     assert [k for k, v in out.items() if v["ok"] is False] == ["exit_head_over_q"]
+
+
+def test_recorded_ring_checks_follow_from_the_recorded_averages():
+    """The checks stored with each CFD run, worked out again by a separate script from the plane averages and the 1-D records."""
+    spec = importlib.util.spec_from_file_location("ring_table", Path(__file__).parents[1] / "tools/compare_manifold_ring.py")
+    tab = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tab)
+    names = [n for n in tab.ORDER if (tab.ROOT / f"cfd/{n}.json").exists()]
+    assert len(names) == 9
+    for n in names:
+        rec, new = tab.load(f"cfd/{n}.json"), tab.compare(n)
+        for k in ("exit_head_over_q", "open_to_exit_static", "stub_flow_worst"):
+            assert new[k][0] == pytest.approx(rec["checks"][k]["value"], abs=2e-5), (n, k)
+            assert new[k][1] == rec["checks"][k]["ok"], (n, k)
+        assert new["port_total_over_1d"][0] == pytest.approx(rec["checks"]["port_total_over_1d"]["value"], abs=2e-5)
+        assert new["settled"][1] == rec["flow_settled"]

@@ -48,7 +48,7 @@ def test_criteria_hand_values():
 
 def test_stark_fig52_crosscheck_independent_computation():
     # data/extracted/nozzle/stark2010_fig5.2_computed_crosscheck.csv: independent bisection by the extractor
-    rows = [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/nozzle/stark2010_fig5.2_computed_crosscheck.csv")
+    rows = [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/nozzle/stark2010_fig5.2_computed_crosscheck.csv", encoding="utf-8")
                                       if not l.startswith("#"))]
     for r in rows:
         m, p, _ = sep.separation_state("stark", float(r["pc_over_pa"]), float(r["gamma"]))
