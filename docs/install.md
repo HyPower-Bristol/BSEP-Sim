@@ -1,6 +1,6 @@
 # Install
 
-BSEP-Sim is a Python package with an app window. It runs on your own computer, and after the install it needs no internet. The install takes a few minutes, most of it downloading.
+BSEP-Sim is a Python package with an app window. It runs on your own computer, and after the install it needs no internet. The install takes a few minutes, most of it downloading. New users can carry on with the [walkthrough](guide/walkthrough.md) afterwards.
 
 | You need | Check it with |
 |---|---|
@@ -54,6 +54,10 @@ Step 1 installs the latest version on `main`. To install a release, clone its ta
 
 Use `py -3.12 -m venv .venv`, `.venv\Scripts\pip` and `.venv\Scripts\mkdocs`. The app window uses Edge WebView2, which ships with Windows 10 and 11.
 
+### Linux
+
+The app window needs GTK or Qt with its Python package. Without them `bsep app` stops with `You must have either QT or GTK`. Run `bsep serve` and open <http://127.0.0.1:8765/cae/> in a browser. It is the same app.
+
 ### Other set-ups
 
 With [uv](https://docs.astral.sh/uv/), `uv venv --python 3.12` and `uv pip install -e ".[ui,desktop,docs,dev]"` do the same.
@@ -93,3 +97,4 @@ The wiki pages are built with MkDocs into `site/`. After pulling new docs, build
 | Mac, Apple silicon (M2), Python 3.12 | Works: install, `bsep app`, the window and the server (2026-12-18) |
 | Windows 10/11 | Not checked yet: CoolProp, rocketcea and feos wheels, and the app window |
 | Mac, Intel | Not checked yet |
+| Linux, x86, Python 3.12 | Works: install, wiki, commands, and `bsep serve` with a browser (2026-12-22). `bsep app` needs GTK or Qt, see below |

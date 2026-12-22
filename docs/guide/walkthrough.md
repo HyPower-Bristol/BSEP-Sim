@@ -1,30 +1,47 @@
 # Design an engine
 
-This walkthrough takes the demo engine from a fresh install to a finished design report. You will open the app, read each stage in order, change one input and see what it breaks, then put it back and build the report.
+This walkthrough takes the demo engine from a fresh install to a finished design report. You will read each stage, change an input and see what it breaks, find a failure that the stages do not show, repair it, and build the report again.
 
 | At a glance | |
 |---|---|
-| Time | about 30 minutes |
-| You need | Python 3.12, git and a laptop |
+| Time | about an hour, with 10 minutes of it for the install |
+| You need | Python 3.12, git and a laptop. No knowledge of the software |
 | Engine | `configs/demo_3kN_40bar.yaml`, a made-up 3 kN LOx and IPA engine at 40 bar |
-| You will have | a design report as one HTML file, and an idea of which checks matter |
+| You will have | a design file of your own, a report as one HTML file, and an idea of which checks matter |
 | Next | [Predict a test](walkthrough-test.md) on the same engine |
 
 The numbers here are the ones the software gives for the demo engine. If yours differ by more than rounding, check that you opened the demo design and have not changed it.
 
-## 1. Install and open the app
+## 1. Install and check
 
-Follow the [install page](../install.md), then start the app.
+Follow the [install page](../install.md). Its last step runs the demo engine on the command line, and the summary has to show a `T_wg_max` of 1163. That is the peak temperature of the hot wall in K. If it does, the install is good.
+
+The commands below assume that the environment is active and that you are in the `BSEP-Sim` folder.
+
+## 2. Open the app
 
 ```bash
 bsep app
 ```
 
-A window opens with the demo engine. The first calculation takes a few seconds. When the bar at the top right says **All stages current**, every number on screen belongs to the inputs shown.
+A window opens with the demo engine. On Linux, or if no window opens, run `bsep serve` and open <http://127.0.0.1:8765/cae/> in a browser. It is the same app.
 
-The left side lists the stages in the order you work through them. Each has a mark. A green tick is a pass, an amber triangle asks you to read something, and a red cross is a failed limit. The **Next** button at the top right moves on one stage.
+<figure markdown>
+![The app window with its nine parts numbered](../img/app/window.webp)
+<figcaption>The window. The stages are in the list on the left (4). The bar above the page (3) has the verdict of the stage you are on and the button for the next one. Inputs are at the top right (7) and results below (8).</figcaption>
+</figure>
 
-## 2. Combustion
+The first calculation takes a few seconds. When the bar reads **All stages current**, the numbers belong to the inputs shown. A few slower results, such as the delivered specific impulse, read **calculating** for some seconds more.
+
+Each stage has a mark. A mark compares a result with a limit. It does not say how good the model behind the result is.
+
+| Mark | Meaning |
+|---|---|
+| :mark-pass: | inside every limit that is set |
+| :mark-warn: | something to read before you go on |
+| :mark-fail: | outside a limit |
+
+## 3. Combustion
 
 The first stage sets what the engine burns and how hard it runs.
 
@@ -33,75 +50,100 @@ The first stage sets what the engine burns and how hard it runs.
 <figcaption>Combustion. Inputs are at the top right, results below them.</figcaption>
 </figure>
 
-Read these three results.
+| Result | Demo engine | What it means |
+|---|---|---|
+| Isp delivered, sea level | 226.0 s | the value to quote |
+| Isp ideal, sea level | 248.5 s | perfect combustion and a perfect nozzle |
+| Isp, where it goes | 17.4 s lost in combustion | more than all the nozzle losses together |
 
-- **Isp delivered, sea level** is 226.0 s. This is the value to quote.
-- **Isp ideal, sea level** is 248.5 s. It assumes perfect combustion and a perfect nozzle.
-- **Isp, where it goes** lists the losses between the two. Incomplete combustion takes 17.4 s, more than all the nozzle losses together.
+The curve shows that the best mixture ratio for performance is near 1.9. The demo engine runs at 1.2 because a fuel-rich flame is cooler. Step 8 shows what happens when you move it.
 
-The combustion loss comes from the **c\* efficiency** of 0.93, which is an assumption. No model here can predict it well enough to use, so keep it as an assumption until a fire gives you the real value.
+!!! note "Not checked"
+    The **c\* efficiency** of 0.93 is an assumption. No model here predicts it well enough to use, so it stays an assumption until a fire gives you the real value. The amber triangle on this stage is a reminder that part of the result has not been validated. It stays amber for the demo engine whatever you enter.
 
-The curve shows that the best mixture ratio for performance is near 1.9. The demo engine runs at 1.2 because a fuel-rich flame is cooler. Step 6 shows what happens when you move it.
+[Combustion](combustion.md) has more.
 
-The amber triangle on this stage means that part of the result has not been validated. It stays amber for the demo engine whatever you enter. More about this stage is in [Combustion](combustion.md).
+## 4. Nozzle and material
 
-## 3. Nozzle, chamber and material
-
-Press **Next**. The nozzle stage draws the contour and plots Mach number, wall pressure and specific impulse with altitude.
+Press **Next**. The nozzle stage draws the contour and plots Mach number, wall pressure and specific impulse against altitude.
 
 <figure markdown>
 ![The inputs of the Nozzle and chamber stage](../img/app/nozzle-inputs.webp){width=435}
 <figcaption>Inputs of the Nozzle and chamber stage. The area ratio, chamber length and bell angles are fixed. The exit pressure is solved, and so is the throat diameter.</figcaption>
 </figure>
 
-The throat is 25.21 mm across and the area ratio is 6. The exit pressure is 0.90 bar, a little below the air outside, and the flow stays attached to the wall.
+The throat is 25.21 mm across and the area ratio is 6. The exit pressure is 0.90 bar, a little below the air outside. It is 2.72 times the pressure at which the flow would leave the wall, so the nozzle runs full.
 
-Press **Next** again for the material. The liner is IN718. Its strength data end at 1255 K, so the design uses that as its hot-wall limit.
+Press **Next** again for the material. The liner is IN718. Its strength data end at 1,255 K, so the design uses that as its hot-wall limit. If you change the liner, set the limit of the new material as well.
 
-## 4. Cooling
+!!! note "Not checked"
+    Separation in engines this small. The rule comes from larger nozzles.
 
-This is the stage that decides whether the engine survives.
+## 5. Cooling
+
+This is the stage that decides whether the engine survives while it burns.
 
 <figure markdown>
 ![Charts of the wall and coolant temperature, heat flux and coolant pressure along the engine](../img/app/cooling-charts.webp)
 <figcaption>Cooling. The dashed line is the 1,255 K limit and the peak is at the throat.</figcaption>
 </figure>
 
-| Result | Demo engine | What it tells you |
+| Result | Demo engine | What it means |
 |---|---|---|
 | Hot wall, peak | 1,164 K | 91 K below the limit |
 | Coolant out | 404 K | the IPA warms by 111 K in the jacket |
 | Heat flux, peak | 10.16 MW/m² | at the throat |
-| Δp jacket | 7.4 bar | pressure the feed system must supply |
+| Δp jacket | 7.4 bar | pressure the feed system has to supply |
 | Spare fuel pressure | 15.1 bar | what is left of the 72 bar delivery |
 
-The pass depends on a 25 µm layer of silica on the wall, left by an additive in the fuel. Without that layer the peak is 1,373 K and the check fails. See it on the command line:
+The stage passes, and the pass rests on one assumption. The design counts on a 25 µm layer of silica on the wall, left by an additive in the fuel. Take the layer away and the engine fails:
 
 ```bash
 bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
 ```
 
-The choice **No silica layer** under **Heat-load basis** does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
+The list of limits then has `FAIL hot wall temperature: 1373 K`. The choice **No silica layer** in the app does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
 
-The model behind these numbers over-predicted the coolant temperature rise of every engine fire it was compared with. On four engines from the 2026 season the factor was 1.3 to 3.1. [Cooling](cooling.md) explains how to use a result with that history.
+!!! note "Not checked"
+    No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the throat it also reads about 50 K below a [finer calculation](../verification/wall-2d-conduction.md) of the same wall.
 
-## 5. Structure, injector, feed and make
+## 6. Structure, injector, feed and make
 
-Go through the next four stages with **Next**. Igniter has no calculation yet.
+Go through the remaining stages with **Next**. Igniter has no calculation yet.
 
 <figure markdown>
 ![The list of checks on the Structure stage](../img/app/structure-checks.webp)
 <figcaption>Structure. <b>Checks at a glance</b> lists every check with its value and state.</figcaption>
 </figure>
 
-- **Structure** shows amber. The hot face yields on every fire, with a yield factor of 0.10. This is normal for a cooled chamber, so the number of fires it can take is decided by the life check. Life reads **Not assessed** because the material table has no reduction-of-area data.
-- **Injector** shows amber. The [chug screen](../models/stability.md) gives a gain sum of 2.50. A value below 1 would be stable for any combustion delay, so this engine is stable only for some delays.
-- **Feed** passes with 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side.
-- **Make** checks the smallest wall and channel against printing limits. The liner is 0.80 mm against a minimum of 0.80 mm.
+| Stage | Demo engine | What it means |
+|---|---|---|
+| :stage-structure: Structure | amber, yield factor 0.10 | The hot face yields in every fire. That is normal for a cooled chamber, and the life check then decides how many fires it takes |
+| :stage-injector: Injector | amber, chug gain sum 2.50 | A value below 1 is stable whatever the delay in the combustion. This engine is stable only for some delays |
+| :stage-feed: Feed | pass | 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side |
+| :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
 
-## 6. Change one input and read what fails
+!!! note "Not checked"
+    Life reads **Not assessed**, because the material table has no value for the ductility. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. On the Injector stage, the card for the face layout also marks this injector as one that cannot be built, because the fuel inlets cut 0.10 mm into the LOx post. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them.
 
-Go back to **1 Combustion**. Change **O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates. The header now reads **Fail, 43 K over 1,255 K**.
+## 7. Start and stop
+
+All stages so far describe the engine while it burns steadily. The time after shutdown is a separate case, and the marks in the list do not cover it.
+
+Open **5 Structure**. In the bar at the top, open the list next to **Case** and choose **Shutdown**. The calculation takes about half a minute.
+
+<figure markdown>
+![The shutdown summary with the coolant boiling from 5.10 seconds](../img/app/structure-shutdown.webp)
+<figcaption>Shutdown of the demo engine. The fire ends at 5 s and the coolant boils from 5.10 s.</figcaption>
+</figure>
+
+**Wall superheat** in this list is how long the wall is hotter than the boiling point, added up over the whole run.
+
+The fuel stops while the wall is still hot. What is left in the jacket boils 0.1 s later. The software has no model for that, so nothing after that moment can be trusted. Remember this result, because the report will bring it up again. Set **Case** back to **Design point**.
+
+## 8. Change one input and read what fails
+
+Go to **1 Combustion**. Change **O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** and **5 Structure** get a red cross. Open **4 Cooling**. The bar reads **Fail, 43 K over 1,255 K**.
 
 <figure markdown>
 ![Wall temperature after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)
@@ -119,35 +161,27 @@ Go back to **1 Combustion**. Change **O/F** from 1.2 to 1.4 and press Enter. Eve
 
 The engine gains 12 s and loses its cooling. The gas is hotter, and there is 13 % less fuel to carry the heat away. This trade runs through the design of any engine cooled by its own fuel.
 
-You could try to win the margin back by making the channels smaller at the throat, which speeds the coolant up. Set **Height, throat** from 1.4 to 1.0 mm on the Cooling stage. The wall drops to 1,254 K, which only just passes, and the jacket pressure drop rises to 9.0 bar.
+Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall drops to 1,254 K, and the bar reads **Pass, 1 K under 1,255 K**. The spare fuel pressure falls to 13.4 bar.
 
-Undo both changes with **Ctrl+Z** until the header reads **Pass, 91 K under 1,255 K** again.
+A pass by 1 K is no pass. The model is about 50 K low at the throat, and the silica layer may not form. Undo both changes with **Ctrl+Z** until the bar reads **Pass, 91 K under 1,255 K** again.
 
-## 7. Build the design report
+## 9. Build the design report
 
-Open the **Results** tab on the left and choose **Report**. Press **Build the report**.
-
-<figure markdown>
-![The Report page with the build buttons](../img/app/report-page.webp)
-<figcaption>The two boxes add the slower sections, which cover the residual band and the start-up and shutdown.</figcaption>
-</figure>
-
-The residual band needs test data that belong to other teams and are not in the public repository. Without them that section says it was not evaluated.
-
-The command line builds the full report, including the slow sections, in about half a minute on an Apple M2.
+The full report comes from the command line. It takes about half a minute.
 
 ```bash
 bsep report configs/demo_3kN_40bar.yaml
 ```
 
-It writes `runs/demo_3kN_40bar_report/`. Open `report.html` in a browser. The file holds its own figures, so you can send it to someone as it is.
+Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its own figures, so you can send it to someone as it is.
 
 <figure markdown>
 ![The first page of the report with the design checks table](../img/app/report.webp)
 <figcaption>The report opens with its checks.</figcaption>
 </figure>
 
-## 8. Read the checks table
+!!! warning "The report in the app leaves out the shutdown"
+    **Results**, **Report** in the app builds a shorter report in the same folder and replaces the full one. It has no section on start and stop, so the failure below is missing from it. The box that should add the section stops with an error in this version.
 
 The first table is the part to discuss at a design review.
 
@@ -155,15 +189,90 @@ The first table is the part to discuss at a design review.
 |---|---|
 | PASS | inside the limit, according to the model |
 | RELIES ON LAYER | passes only if the assumed silica layer forms |
+| RELIES ON RESIDUAL | passes only if the model is as far off as it was on other engines |
 | ASSUMED | an input nobody has measured on this engine |
 | REVIEW | needs a decision by a person |
+| INFO | a remark, with nothing to decide |
 | FAIL | outside the limit |
 
-The demo report has one FAIL. The coolant boils in the jacket from 5.10 s, just after the engine shuts down at 5 s. The fuel flow stops while the wall is still hot. A real design would answer this with a longer fuel lag or a purge, which `bsep shutdown` can compare.
+The demo report has one FAIL, the boiling coolant from step 7.
+
+<figure markdown>
+![Rows of the report, with a FAIL for coolant bulk boiling from 5.10 seconds](../img/app/report-shutdown.webp)
+<figcaption>The rows on start and stop. The fire ends at 5 s.</figcaption>
+</figure>
+
+The section on the residual band says that it was not evaluated. It needs test data of other teams, which are not in the public repository.
+
+## 10. Repair the failure in your own design
+
+A real design would not end with a FAIL. `bsep shutdown` compares ways to shut down. Here it tries four times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The eight cases take about four minutes.
+
+```bash
+bsep shutdown configs/demo_3kN_40bar.yaml --lag 0 0.5 1 2 --hold 1.013 20
+```
+
+With the outlet open, a longer flow only delays the boiling, from 5.1 s to 9.4 s. At 20 bar and with 1 s of flow, the coolant does not boil in the 6 s that are calculated.
+
+Make a design of your own with that shutdown.
+
+1. Copy the file `configs/demo_3kN_40bar.yaml` to `configs/my_engine.yaml` and open the copy in a text editor.
+2. Change the name in it to `name: my_engine`, so that the results get their own folder.
+3. Add two lines to the `transient` block, with the same indent as the others.
+
+    ```yaml
+    transient:
+      profile: ramp
+      burn: 5.0
+      fuel_lag: 1.0        # the fuel flows on for 1 s
+      p_hold: 20.0e5       # the jacket outlet is held at 20 bar, in Pa
+    ```
+
+4. Check the file and build its report.
+
+    ```bash
+    bsep check configs/my_engine.yaml
+    bsep report configs/my_engine.yaml
+    ```
+
+A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS, and no FAIL is left.
+
+This is a finished report, and it still asks for work. Something has to hold those 20 bar, such as a relief valve at the jacket outlet, and somebody has to design it. The rows marked REVIEW and ASSUMED need a person to look at them.
+
+Your file is also in the app, under **File**, **Open**.
+
+## 11. How far to trust each result
+
+Every feature has a rank from 1 to 5 that says how it has been checked. A rank of 5 means that the result was compared with measurements. The comparison may have come out badly, so read the last column as well.
+
+| Result | Rank | What is known |
+|---|---|---|
+| Ideal specific impulse and c\* | :rank-L01: | within 0.07 % of another code |
+| Delivered specific impulse | :rank-E07: | depends on the c\* efficiency you enter |
+| Wall temperature and heat flux | :rank-H01: | over-predicts the heating of the coolant by 1.3 to 3.1 times |
+| Start and stop | :rank-H10: | over-predicts the heating at start-up by 1.15 to 1.91 times |
+| Wall stress | :rank-S01: | reads 6 % low at the throat against finite elements |
+| Injector sizes | :rank-I01: | predicts 6 to 27 % more flow than water tests gave |
+| Chug | :rank-I07: | the delay in the combustion is not known |
+| Feed pressures | :rank-E14: | follows a hand calculation |
+
+[Feature status](../status/index.md) has the full list, and [Validation](../verification/index.md) the comparisons.
+
+## 12. When a check fails
+
+| What you see | Where to look |
+|---|---|
+| Hot wall over its limit | [Cooling](cooling.md#hot-wall-over-its-limit), a table of changes with what each one costs |
+| No spare fuel pressure | [Cooling](cooling.md#no-spare-fuel-pressure) and [Feed](feed.md#not-enough-fuel-pressure) |
+| Boiling, or a critical heat flux margin below 1 | [Cooling](cooling.md#critical-heat-flux-margin-below-1). Treat it as a burn-through |
+| The nozzle separates | [Nozzle and chamber](nozzle.md#the-nozzle-separates) |
+| Yield, proof, burst or buckling | [Structure](structure.md#when-a-check-fails) |
+| Chug gain sum above 1 | [Injector](injector.md#chug-gain-sum-above-1) |
+| A stage stays grey, or a value is refused | The line at the bottom of the window gives the reason |
+| A command stops with an error | The last lines name the field or the limit. Add `--debug` before the command for the details |
 
 ## Where to go next
 
 - [Predict a test](walkthrough-test.md) freezes this engine and works out what to set on the stand.
-- To start your own engine, use **File**, **New engine**, then change the thrust, chamber pressure and propellants on the Combustion stage.
-- [Combustion](combustion.md) and [Cooling](cooling.md) describe every input and what to do when a check fails.
+- To start your own engine, use **File**, **New engine**, and choose the propellants, thrust, chamber pressure and mixture ratio. Its cooling usually fails at first. Work on it as in step 8.
 - [Theory](../models/index.md) has the equations.

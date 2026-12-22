@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, vehicle, studies, changed, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, vehicle, studies, changed, walkthrough, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -163,6 +163,26 @@ def titled(b, *titles):
     return "[data-shot]"
 
 
+def walkthrough(b, url):
+    """The design walkthrough: the shutdown case on the Structure stage, and the start and stop rows of the full report."""
+    open_demo(b, url)
+    b.size(1440, 3000, 2)
+    stage(b, "structure")
+    b.js("CAE.cases.pick('Shutdown')")
+    b.wait("/Bulk boiling from/.test((document.querySelector('#sec-case')||{}).innerText)", 240)
+    time.sleep(1)
+    b.shot(OUT / "structure-shutdown.webp", "#sec-case")
+    report = ROOT / "runs" / "demo_3kN_40bar_report" / "report.html"
+    if not report.is_file():
+        print("no report found, run: bsep report configs/demo_3kN_40bar.yaml")
+        return
+    b.size(1100, 1600, 2)
+    b.goto(report.as_uri())
+    b.js("""[...document.querySelectorAll('table')][0].querySelectorAll('tr').forEach(r=>{
+        if(/^(Fuel feed|Oxidiser feed|Transient|Start-up)/.test(r.innerText.trim()))r.dataset.shot=1})""")
+    b.shot(OUT / "report-shutdown.webp", "[data-shot]")
+
+
 def studies(b, url):
     """The Studies and Results tabs: the charts and the study board."""
     open_demo(b, url)
@@ -279,12 +299,12 @@ def plan(b, url):
     b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
 
 
-GROUPS = dict(home=home, window=window, design=design, vehicle=vehicle, feed=feed, studies=studies, changed=changed, results=results, test=test, plan=plan)
+GROUPS = dict(home=home, window=window, design=design, vehicle=vehicle, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, vehicle, feed, studies, changed, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, vehicle, feed, studies, changed, walkthrough, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)
