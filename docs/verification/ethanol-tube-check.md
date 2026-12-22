@@ -2,7 +2,7 @@
 
 **Question:** does the coolant coefficient of the cooling march (Dittus-Boelter with bulk properties) give the measured wall temperature of a tube cooled by supercritical ethanol?
 
-**Status:** plan written, comparison not done yet.
+**Answer: no.** The march gives 0.42 times the measured coefficient in the median of the nine scored rows (0.33 to 0.52), against a limit of 25 % written beforehand: **FAIL**. The wall would be predicted too hot, which is the safe side for wall temperature. The tube is far smaller than a cooling channel, so the size of the miss does not carry over.
 
 **Data:** J. B. Lopata, S.M. thesis, MIT, 1998 ([notes](../sources/coolant/lopata-mit.md)), run 4017, table D-3. Steel tube of 0.10 mm bore and 0.30 mm outer diameter, heated by current over 4 mm. Ethanol at 300 atm, about 250 mg/s, heat flux 3 to 125 MW/m². Three thermocouples on the outside. Ethanol is the closest fluid to IPA for which the library holds heated-tube tables. No value was used to set anything in the suite.
 
@@ -20,3 +20,23 @@ Known beforehand: the thesis says that at many conditions at 300 atm the measure
 - **Predicted:** `coolant.dittus_boelter` with ethanol properties at the bulk temperature and 300 atm (CoolProp).
 - **Limit:** predicted over measured coefficient within 25 % of 1 in the median. That is the error usually quoted for Dittus-Boelter (Incropera and DeWitt).
 - Listed without a limit: Sieder and Tate with the wall viscosity, because the conjugate channel solver of the suite uses that factor.
+
+## Results (2026-12-22)
+
+`python tools/check_ethanol_tube.py`. x/d = 30, rows with a bulk Reynolds number above 10,000.
+
+| Heat flux, MW/m² | Bulk, K | Inner wall, K | Re | Measured, kW/(m² K) | March | March over measured | Sieder and Tate over measured |
+|---|---|---|---|---|---|---|---|
+| 79.8 | 406 | 608 | 11,200 | 395 | 131 | 0.33 | 0.43 |
+| 92.6 | 421 | 669 | 13,000 | 373 | 140 | 0.37 | 0.49 |
+| 108.0 | 439 | 746 | 15,400 | 352 | 149 | 0.42 | 0.54 |
+| 125.1 | 457 | 859 | 18,300 | 311 | 161 | 0.52 | 0.65 |
+| **median of 9** | | | | | | **0.42**, limit 0.75 to 1.25: **FAIL** | 0.54 |
+
+At x/d = 16 no row reaches a Reynolds number of 10,000. The rows below it, all under 10,000, lie between 0.33 and 1.33 and are printed by the tool.
+
+- **The direction agrees with the channel CFD.** The conjugate CFD of a helical channel gives 1.4 to 1.65 times the throat coefficient of the march. Two independent sources now say that the march is low when the wall is much hotter than the coolant. No constant is changed: neither source is a measurement on a channel of the usual size.
+- **The wall viscosity explains a part.** Sieder and Tate closes about a fifth of the gap. The wall viscosity is taken at no more than 650 K, the end of the range tried here.
+- **Not separated:** developing flow (usually 10 to 20 % at 30 bores), roughness of a 0.1 mm drawn tube, and the pressure drop along it.
+
+**Hand calculation, 108.0 MW/m²:** heat added up to x/d = 30 is 108 × 10⁶ × π × (0.1 × 10⁻³)² × 30 = 101.8 W, on 243 mg/s that is 419 kJ/kg, and with a mean heat capacity of 3.0 kJ/(kg K) the bulk rises by 139 K to 439 K. The outer wall is at 918 K. Even heating of the wall, 5.4 × 10¹¹ W/m³ and 23 W/(m K), takes off 172 K, so the inner wall is at 746 K. 108 × 10⁶ / (746 − 439) = 352 kW/(m² K). Dittus-Boelter with Re 15,400, Pr 4.63 and 0.157 W/(m K): 0.023 × 2233 × 1.846 × 0.157 / 10⁻⁴ = 149 kW/(m² K). Ratio 0.42.

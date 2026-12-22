@@ -75,3 +75,25 @@ Items 2 and 3 matter most for TC-A: they test the printed-wall assumption and re
 ## What this page does not say
 
 No result here is available yet. Whether any of these tabulations can be recovered at the accuracy needed (digitised plots versus printed tables) is unknown until the PDFs are opened. Licensing has not been checked beyond that these are NASA technical reports and open-access papers.
+
+## Sources opened on 2026-12-22
+
+| Source | Found | Used for |
+|---|---|---|
+| Lopata, MIT 1998, heated ethanol tube, raw tables | wall temperature and heat flux to 125 MW/m² | [coolant coefficient](ethanol-tube-check.md): the march reads 0.42 of the measured value, fails its limit |
+| Gradl, dissertation, TU Delft and NASA MSFC 2025, NTRS 20250001477 | area, roughness and friction factor of 45 printed channels, water | friction of printed channels, page `printed-channel-friction` |
+| Love and others, NASA TR R-6, 1959, NTRS 19980228067 | shock position of free jets | nozzle and plume CFD, page `plume-cfd` |
+| Masters, Armstrong and Price, NASA TP-2862, 1988, NTRS 19890006608 | throat heat flux of a copper calorimeter, LOx/RP-1 | gas side, page `copper-chamber-tests` |
+| Price and Masters, NASA TM-88805, 1986, NTRS 19870004993 | rib temperatures of a LOx-cooled copper chamber. Channel sizes only in AIAA 78-1035 | soot thickness only |
+| NASA Glenn RP-1 tube, NTRS 20050204031 | rating of fuels by deposit. No heat transfer coefficient, so it is no use as a coolant benchmark | nothing |
+| NASA GRCop chambers, AIAA 2021, NTRS 20210018268 | heat load and pressure drop in scaled form, no channel sizes | nothing |
+| NASA calorimeter paper, AIAA SciTech 2025, NTRS 20240015605 | rotating detonation engine, which the suite does not model | nothing |
+
+**Wanted, not reachable from the machine this was done on:**
+
+| Paper | DOI | For |
+|---|---|---|
+| Spencer, Rousar and Price 1978, AIAA 78-1035 | probably 10.2514/6.1978-1035, not confirmed | channel sizes of the LOx-cooled chamber, which would test the whole cooling march |
+| Snyder, Stimpson, Thole and Mongillo 2016, J. Turbomachinery 138(5) 051006 | 10.1115/1.4032168 | friction of printed channels by print angle |
+| Kasperovich and others 2021, Materials and Design 207, 109858 | 10.1016/j.matdes.2021.109858 | the same |
+| Fagherazzi and others 2023, Aerospace 10(4) 403 | 10.3390/aerospace10040403, by the numbering of the journal, not confirmed | printed water-cooled nozzle, coolant with known properties |
