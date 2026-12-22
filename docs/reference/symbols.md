@@ -48,5 +48,4 @@ Config and result files use SI units. The app shows bar and millimetres by defau
 | Regenerative cooling | cooling the chamber with a propellant that is then burned |
 | Shakedown | yielding on the first cycles that then stops |
 | TC | thermocouple |
-| TC-A | the test engine used in several verification studies |
 | TIC | truncated ideal contour, a bell shape |

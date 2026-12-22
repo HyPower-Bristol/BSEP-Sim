@@ -1,5 +1,9 @@
 ---
 stage: cooling
+facts:
+  Compares: "The [cooling march](../models/regen-cooling.md) with two fires of the BSEP Engine 4"
+  Result: Coolant temperature rise over-predicted by 2.2 to 7.1 times, for causes that lie mostly outside the march
+  Code: "`tools/e4_regen_case.py`, results in `data/validation/e4_regen_case.csv`"
 ---
 # Engine 4 hot fires against the cooling march
 

@@ -6,7 +6,21 @@ edit_uri: edit/main/docs/
 site_description: User manual, theory and validation for BSEP-Sim, a liquid rocket engine design and analysis suite
 copyright: GPL-3.0-or-later. Copyright the BSEP-Sim authors.
 docs_dir: docs
+not_in_nav: |
+  verification/coolant-cht.md
+  verification/coolant-cht-shapes.md
+  verification/abaqus-wall-cell.md
+  verification/abaqus-3d-sector.md
+  verification/external-benchmark-checks.md
 exclude_docs: |
+  verification/img/abaqus/
+  verification/img/abaqus3d/
+  verification/img/coolant_cht/
+  verification/img/coolant_cht_shapes/
+  verification/img/gas_side/
+  verification/img/cyclic/sector3d_comparison.png
+  models/img/fast_cht/
+  models/img/fast_cfd/tca_*
   plan/
   research/
   ui-concepts/
@@ -183,34 +197,31 @@ nav:
       - Verification registry: verification/registry.md
       - Hand calculations: verification/hand-calcs.md
       - Performance and gas side:
+          - Ideal performance against RPA: verification/tca-rpa-crosscheck.md
           - Bartz against calorimeter data: verification/bartz-calorimeter.md
-          - RPA cross-check: verification/tca-rpa-crosscheck.md
-          - Gas-side heat flux tables: verification/gas-wall-validation.md
-          - Gas-side 2-D CFD: verification/gas-side-cfd.md
-          - Nozzle CFD: verification/nozzle-cfd.md
+          - Wall heat flux on heated air: verification/gas-wall-validation.md
+          - CFD of a cooled nozzle: verification/gas-side-cfd.md
       - Cooling:
           - Engine 4 hot fires: verification/e4-regen.md
-          - Coolant CHT: verification/coolant-cht.md
-          - Coolant CHT, channel shapes: verification/coolant-cht-shapes.md
-          - Manifold flow distribution: verification/manifold-distribution.md
+          - Flow between channels: verification/manifold-distribution.md
           - Manifold CFD: verification/manifold-cfd-results.md
       - Structures:
-          - Wall 2-D thermal and stress FE: verification/wall-2d-conduction.md
-          - Abaqus wall cell: verification/abaqus-wall-cell.md
-          - Abaqus 3-D channel sector: verification/abaqus-3d-sector.md
-          - Repeated-fire plastic FEA: verification/cyclic-fea.md
+          - Wall in two dimensions: verification/wall-2d-conduction.md
+          - Repeated fires with plastic strain: verification/cyclic-fea.md
       - Injector:
-          - Injector CFD and SPH: verification/injector-cfd.md
-          - Bi-swirl cold-flow data: sources/injector/ahn-yoon-bi-swirl.md
-      - External benchmarks:
-          - Datasets: verification/external-benchmarks.md
-          - Checks: verification/external-benchmark-checks.md
+          - Swirl elements on water: verification/injector-cfd.md
+          - Data from the water tests: sources/injector/ahn-yoon-bi-swirl.md
+      - Your own comparisons:
+          - Published test cases: verification/external-benchmarks.md
+          - Compare nozzle CFD: verification/nozzle-cfd.md
   - Reference:
       - reference/index.md
-      - Commands, API and UI: models/engine-api.md
-      - Transient and manifold API: models/engine-sequence-api.md
-      - Live calculation server: models/live-server.md
-      - Schema versions: models/schema.md
+      - Commands: reference/commands.md
+      - Design file: reference/design-file.md
+      - Python interface: models/engine-api.md
+      - Transient and manifold settings: models/engine-sequence-api.md
+      - Calculation server: models/live-server.md
+      - File versions: models/schema.md
       - Symbols: reference/symbols.md
       - Bibliography: reference/bibliography.md
       - Feature status: status/index.md

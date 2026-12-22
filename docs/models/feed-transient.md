@@ -75,7 +75,7 @@ A [hot cooling jacket](structures-survival.md#trapped-fuel) that is shut in is a
 
 | Assumption or limit | Consequence |
 |---|---|
-| Tank pressures stay as they are | |
+| Tank pressures stay as they are | true for the short time of a start or stop |
 | The gas ahead of the liquid leaves freely | trapped gas softens the peak, or raises it in a dead end |
 | LOx does not boil in a warm line | a real first start is different until the line is cold |
 | A gap that opens where the pressure falls to the vapour pressure is marked, and its collapse is left out | the real peak may be higher |

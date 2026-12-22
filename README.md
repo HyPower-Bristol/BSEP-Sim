@@ -142,17 +142,39 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 
 | Command | What it does |
 |---|---|
-| `bsep check CONFIG` | Validates the config and lists which analyses it switches on. |
-| `bsep run CONFIG` | Steady analysis. Writes a run folder: summary, flags, contour, stations, manifest. |
-| `bsep report CONFIG` | The full design report (above). |
-| `bsep transient CONFIG [--stress]` | Start-up, firing and shutdown of cooling circuit 0. `--stress` adds the structures screen at each start-up snapshot. |
-| `bsep shutdown CONFIG --lag 0 2 --hold 1 20 40` | Shutdown cases: fuel lag (s) × jacket-outlet back-pressure hold (bar abs). |
-| `bsep band CONFIG` | Held-out residual band on the cooling result. |
-| `bsep injector CONFIG [--elements 3 4 6]` | Swirl injector sizing at the design point, the re-size to the friction model, and the held Cd residuals. |
-| `bsep verify [--csv P] [--md P]` | Verification registry: every cross-check and its status. |
-| `bsep schema` | The config JSON schema: every key, unit, default and description. |
-| `bsep app` | The app in a desktop window. |
-| `bsep serve [--port N]` | The app's local server only. Open `http://127.0.0.1:8765/cae/`. |
+| `bsep app` | opens the app in its own window |
+| `bsep serve` | starts the server for use in a browser |
+| `bsep check` | validates a config and lists what it will compute |
+| `bsep run` | steady analysis, writes a run folder |
+| `bsep report` | full design report in HTML and Markdown |
+| `bsep datasheet` | one-page summary in HTML and PDF |
+| `bsep transient` | start-up, firing and shutdown |
+| `bsep shutdown` | compares fuel lag and jacket pressure at shutdown |
+| `bsep band` | applies the known errors on other engines to the cooling result |
+| `bsep injector` | sizes swirl elements |
+| `bsep orifice` | sizes plain holes for any liquid or gas |
+| `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
+| `bsep mass` | dry mass, volumes, fill and purge time |
+| `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
+| `bsep sensitivity` | effect of each input, one at a time |
+| `bsep preset` | resizes an engine from a preset |
+| `bsep sweep` | ideal performance over a range of inputs |
+| `bsep throttle` | the same hardware at other chamber pressures |
+| `bsep optimise`, `bsep trade` | searches or tabulates designs from a study file |
+| `bsep extension` | nozzle extension, cut-back or swap |
+| `bsep export` | contour and channels as CSV and DXF, and solids as STL |
+| `bsep cad` | printable parts with their mesh checks |
+| `bsep fire` | predicts a fire on fixed hardware |
+| `bsep envelope` | map of what the hardware allows |
+| `bsep plan` | test plan with expected readings and abort limits |
+| `bsep compare-fire` | compares a fire with its prediction |
+| `bsep handcalc` | hand calculations beside the simulation |
+| `bsep verify` | verification registry |
+| `bsep schema` | prints the config schema as JSON |
+| `bsep migrate` | upgrades an old design file |
+| `bsep ui` | starts the older interface |
+
+Most commands take a design file, as in `bsep run configs/demo_3kN_40bar.yaml`. [docs/reference/commands.md](docs/reference/commands.md) lists the options of each one.
 
 A config error (a misspelt key, a missing required key or a bad value) prints one line per problem and exits with
 code 2. A model that cannot solve (a jacket that cannot pass the flow, for example) prints its own message and exits
@@ -173,7 +195,7 @@ block. Units are SI throughout: Pa, K, m, N, kg/s.
 | `injector` | Swirl element sizing (LOx/IPA). |
 | `film` | Fuel film cooling. Unvalidated. |
 
-`bsep schema` prints every field. The UI forms are generated from the same schema. `configs/flight_example.yaml` holds a
+[docs/reference/design-file.md](docs/reference/design-file.md) lists every field. The UI forms are generated from the same schema. `configs/flight_example.yaml` holds a
 vehicle for the flight stage, so `bsep check` (which reads engine configs) rejects it.
 
 ## Reading the report

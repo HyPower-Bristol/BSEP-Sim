@@ -1,5 +1,9 @@
 ---
 stage: cooling
+facts:
+  Compares: "The [Bartz equation](../models/heat-gas-side.md) with two water-cooled chambers"
+  Result: In the nozzle 18 % high with one injector and 61 % high with another
+  Code: "`tools/validate_bartz_aerojet.py`"
 ---
 # Bartz against calorimeter data
 

@@ -86,7 +86,7 @@ html{font-size:125%}
   [data-md-color-scheme] .md-nav--primary{font-size:.62rem;line-height:1.25}
   [data-md-color-scheme] .md-nav--primary .md-nav__list{margin:0;padding:0}
   [data-md-color-scheme] .md-nav--primary .md-nav__item{padding:0}
-  [data-md-color-scheme] .md-nav--primary .md-nav[data-md-level]{padding:0}
+  [data-md-color-scheme] .md-nav--primary .md-nav[data-md-level]{padding:0;margin-bottom:0!important}
   [data-md-color-scheme] .md-nav--primary .md-nav__link{position:relative;margin:0;padding:.17rem .4rem .17rem 1.6rem;color:var(--ink);border-left:3px solid transparent;align-items:center;gap:.3rem;justify-content:flex-start;scroll-snap-align:none}
   [data-md-color-scheme] .md-nav--primary .md-nav__link svg{width:.8rem;height:.8rem;margin:0;fill:none;color:var(--ink2);flex:none}
   [data-md-color-scheme] .md-nav--primary .md-nav__link:is(:hover,:focus-within){background:var(--hover);color:var(--ink)}

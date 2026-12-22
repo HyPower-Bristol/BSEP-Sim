@@ -114,7 +114,7 @@ X = \frac{39.3 \, AR^3}{(t/c)^3 (AR + 2)}, \qquad \left( \frac{V_f}{a} \right)^2
 
 ### Aerodynamics
 
-The Arcas sounding rocket was tested in wind tunnels at two lengths [@ferris1967arcas; @babb1967arcas]. Nothing was adjusted.
+The Arcas sounding rocket was tested in wind tunnels at two lengths [@ferris1967arcas] [@babb1967arcas]. Nothing was adjusted.
 
 | Centre of pressure | Points | Mean error, share of body length | Largest |
 |---|---:|---:|---:|

@@ -83,7 +83,7 @@ Around the throat of the demo engine it gives
 | +10 mm | 1,043 K | 1,078 K | 648 K |
 | +20 mm | 992 K | 1,057 K | 630 K |
 
-The march gives a peak of 1,163 K. The metal over the ribs is 20 to 65 K hotter than the mean at the same station. The gap is smallest at the throat, where the ribs are thinnest.
+The march gives a peak of 1,163 K. It is higher because Eq. (3) has the factor for the hot wall, which raises the cooling, and the march does not. With the same coolant coefficient a [2-D section](../verification/wall-2d-conduction.md) comes out hotter than the march. The metal over the ribs is 20 to 65 K hotter than the mean at the same station. The gap is smallest at the throat, where the ribs are thinnest.
 
 <a id="hand-calculation"></a>
 <a id="independent-2-d-finite-element-check"></a>

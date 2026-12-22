@@ -27,21 +27,21 @@ The engine is the demo engine and the vehicle is the example rocket. The transie
 
 | Quantity | Formula | By hand | Software | Ratio | Result |
 |---|---|---:|---:|---:|---|
-| Characteristic velocity c* (ideal) | c* = sqrt(R Tc) / Gamma(gamma), Gamma = sqrt(g) (2/(g+1))^((g+1)/(2(g-1))) | 1625 m/s | 1622 m/s | 1.002 | lines up |
-| Propellant mass flow | mdot = Pc At / (eta_c* c*)  with c* from the line above | 1.321 kg/s | 1.323 kg/s | 0.998 | lines up |
+| Characteristic velocity c\* (ideal) | c\* = sqrt(R Tc) / Gamma(gamma), Gamma = sqrt(g) (2/(g+1))^((g+1)/(2(g-1))) | 1625 m/s | 1622 m/s | 1.002 | lines up |
+| Propellant mass flow | mdot = Pc At / (eta_c\* c\*)  with c\* from the line above | 1.321 kg/s | 1.323 kg/s | 0.998 | lines up |
 | Sea-level thrust coefficient (isentropic) | Cf = sqrt(2g^2/(g-1) (2/(g+1))^((g+1)/(g-1)) [1-(pe/pc)^((g-1)/g)]) + (pe-pa)/pc eps,  pe/pc from M_e | 1.512 | 1.502 | 1.006 | lines up |
-| Thrust | F = Cf Pc At  (hand Cf; eta_c* enters only through mdot) | 3019 N | 3000 N | 1.006 | lines up |
-| Sea-level specific impulse | Isp = eta_c* c* Cf / g0 | 232.9 s | 231.2 s | 1.008 | lines up |
+| Thrust | F = Cf Pc At  (hand Cf; eta_c\* enters only through mdot) | 3019 N | 3000 N | 1.006 | lines up |
+| Sea-level specific impulse | Isp = eta_c\* c\* Cf / g0 | 232.9 s | 231.2 s | 1.008 | lines up |
 | Nozzle exit pressure | pe = Pc (1 + (g-1)/2 M_e^2)^(-g/(g-1)),  M_e from the area ratio | 9.471e+04 Pa | 9.023e+04 Pa | 1.050 | lines up |
-| Nozzle exit Mach number | A/A* = (1/M) [2/(g+1) (1 + (g-1)/2 M^2)]^((g+1)/(2(g-1))), solved for M | 2.962 | 3.009 | 0.984 | lines up |
+| Nozzle exit Mach number | A/A\* = (1/M) [2/(g+1) (1 + (g-1)/2 M^2)]^((g+1)/(2(g-1))), solved for M | 2.962 | 3.009 | 0.984 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- Characteristic velocity c* (ideal). Within 3 %: a perfect gas with the chamber gamma ignores the change of composition and gamma between the chamber and the throat that CEA's equilibrium throat state includes. Band for hand/sim: 0.97 to 1.03. Inputs: gamma (CEA chamber) = 1.2213, R = 8314.46 / MW = 440.94 J/(kg K), Tc (CEA, ideal) = 2550.2 K.
-- Propellant mass flow. Within 3 %: the sim sizes the throat from thrust, so this checks the throat size and c* together; the error is the c* error above. Band for hand/sim: 0.97 to 1.03. Inputs: Pc = 40 bar, throat radius (sizing result) = 12.605 mm, eta_c* (input) = 0.93, c* (hand, above) = 1624.8 m/s.
-- Sea-level thrust coefficient (isentropic). Within 3 %: constant-gamma isentropic Cf against CEA's shifting expansion (a few percent is the textbook scatter between frozen/constant-gamma and equilibrium). Band for hand/sim: 0.97 to 1.03. Inputs: gamma = 1.2213, area ratio = 6, M_e from A/A* = 2.9615, pe/pc = 0.023677, pa/pc = 0.025331.
+- Characteristic velocity c\* (ideal). Within 3 %: a perfect gas with the chamber gamma ignores the change of composition and gamma between the chamber and the throat that CEA's equilibrium throat state includes. Band for hand/sim: 0.97 to 1.03. Inputs: gamma (CEA chamber) = 1.2213, R = 8314.46 / MW = 440.94 J/(kg K), Tc (CEA, ideal) = 2550.2 K.
+- Propellant mass flow. Within 3 %: the sim sizes the throat from thrust, so this checks the throat size and c\* together; the error is the c\* error above. Band for hand/sim: 0.97 to 1.03. Inputs: Pc = 40 bar, throat radius (sizing result) = 12.605 mm, eta_c\* (input) = 0.93, c\* (hand, above) = 1624.8 m/s.
+- Sea-level thrust coefficient (isentropic). Within 3 %: constant-gamma isentropic Cf against CEA's shifting expansion (a few percent is the textbook scatter between frozen/constant-gamma and equilibrium). Band for hand/sim: 0.97 to 1.03. Inputs: gamma = 1.2213, area ratio = 6, M_e from A/A\* = 2.9615, pe/pc = 0.023677, pa/pc = 0.025331.
 - Thrust. Within 3 %: same Cf error as above. Band for hand/sim: 0.97 to 1.03. Inputs: Cf (hand) = 1.5117, Pc = 40 bar, At = 499.19 mm2.
-- Sea-level specific impulse. Within 4 %: c* and Cf errors, which partly cancel. Band for hand/sim: 0.96 to 1.04. Inputs: eta_c* = 0.93, c* (hand) = 1624.8 m/s, Cf (hand) = 1.5117.
+- Sea-level specific impulse. Within 4 %: c\* and Cf errors, which partly cancel. Band for hand/sim: 0.96 to 1.04. Inputs: eta_c\* = 0.93, c\* (hand) = 1624.8 m/s, Cf (hand) = 1.5117.
 - Nozzle exit pressure. Within 6 %: expansion at the chamber gamma against CEA's p_c/p_e; the exponent of the pressure ratio is sensitive to gamma (6 % in pe for 0.02 in gamma at this area ratio). Band for hand/sim: 0.94 to 1.06. Inputs: gamma = 1.2213, area ratio = 6, M_e = 2.9615, Pc = 40 bar.
 - Nozzle exit Mach number. Within 2 %: same gamma sensitivity, weaker than pressure. Band for hand/sim: 0.98 to 1.02. Inputs: gamma = 1.2213, area ratio = 6.
 
@@ -53,16 +53,16 @@ The engine is the demo engine and the vehicle is the example rocket. The transie
 |---|---|---:|---:|---:|---|
 | Chamber radius from the stated contraction ratio | r_c = r_t sqrt(contraction ratio) | 30.88 mm | 30.88 mm | 1.000 | lines up |
 | Exit radius | r_e = r_t sqrt(eps) | 30.88 mm | 30.88 mm | 1.000 | lines up |
-| Injector face to throat length from L* | V_c = L* At;  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle);  length = L_cyl + L_conv | 0.1957 m | 0.2007 m | 0.975 | lines up |
-| Chamber gas volume | V_c = L* At | 549.1 cm3 | 549.1 cm3 | 1.000 | lines up |
+| Injector face to throat length from L\* | V_c = L\* At;  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle);  length = L_cyl + L_conv | 0.1957 m | 0.2007 m | 0.975 | lines up |
+| Chamber gas volume | V_c = L\* At | 549.1 cm3 | 549.1 cm3 | 1.000 | lines up |
 | Printed height | height = sum of the contour segment lengths + 10 mm depowdering base + 8 mm injector flange + 0.3 mm stock | 278.1 mm | 278.1 mm | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
 - Chamber radius from the stated contraction ratio. Exact to 0.5 %: pure geometry. Band for hand/sim: 0.995 to 1.005. Inputs: throat radius = 12.605 mm, contraction ratio = 6.
 - Exit radius. Exact to 0.5 %: pure geometry. Band for hand/sim: 0.995 to 1.005. Inputs: throat radius = 12.605 mm, area ratio = 6.
-- Injector face to throat length from L*. Within 10 %: a straight cone for the convergent section ignores the throat and chamber-junction arcs (radii 4.0 r_t and 1.0 r_t), which change the volume by a few percent. Band for hand/sim: 0.9 to 1.1. Inputs: L* = 1.1 m, At = 499.19 mm2, r_c = 30.877 mm, convergent half angle = 35 deg.
-- Chamber gas volume. Within 1 %: the sim builds the cylinder length from L*, so this checks that the built contour returns the L* it was asked for. Band for hand/sim: 0.99 to 1.01. Inputs: L* = 1.1 m, At = 499.19 mm2.
+- Injector face to throat length from L\*. Within 10 %: a straight cone for the convergent section ignores the throat and chamber-junction arcs (radii 4.0 r_t and 1.0 r_t), which change the volume by a few percent. Band for hand/sim: 0.9 to 1.1. Inputs: L\* = 1.1 m, At = 499.19 mm2, r_c = 30.877 mm, convergent half angle = 35 deg.
+- Chamber gas volume. Within 1 %: the sim builds the cylinder length from L\*, so this checks that the built contour returns the L\* it was asked for. Band for hand/sim: 0.99 to 1.01. Inputs: L\* = 1.1 m, At = 499.19 mm2.
 - Printed height. Exact to 0.5 %: the segments tile the contour from the injector face to the exit, so this checks the sum against the end points. The 18.3 mm allowance is the 10 mm depowdering base, 8 mm injector flange and 0.3 mm stock. Band for hand/sim: 0.995 to 1.005. Inputs: segments = 6, base + flange + stock = 18.3 mm.
 
 </details>
@@ -89,13 +89,13 @@ The engine is the demo engine and the vehicle is the example rocket. The transie
 |---|---|---:|---:|---:|---|
 | First tangential mode (1T) | f = 1.8412 c / (pi D) | 1.112e+04 Hz | 1.112e+04 Hz | 1.000 | lines up |
 | First longitudinal mode (1L) | f = c / (2 L) | 2920 Hz | 2920 Hz | 1.000 | lines up |
-| Chug gain sum /A_o/ + /B_f/ (unconditional stability needs < 1) | with injector flow exponents 1/2 and the c* slope terms cancelling: A_o + B_f = (1/2)[R/(R+1)/x_o + 1/(R+1)/x_f] (Wenzel-Szuch) | 2.5 | 2.5 | 1.000 | lines up |
+| Chug gain sum /A_o/ + /B_f/ (unconditional stability needs < 1) | with injector flow exponents 1/2 and the c\* slope terms cancelling: A_o + B_f = (1/2)[R/(R+1)/x_o + 1/(R+1)/x_f] (Wenzel-Szuch) | 2.5 | 2.5 | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
 - First tangential mode (1T). Within 0.5 %: rigid-wall cylinder; the 1.8412 root of J1' is tabulated. Band for hand/sim: 0.995 to 1.005. Inputs: gamma = 1.2213, MW = 18.856 g/mol, Tc (ideal) = 2550.2 K, chamber diameter = 61.754 mm, injector-to-throat length = 200.7 mm, c = sqrt(g R Tc) = 1171.9 m/s.
 - First longitudinal mode (1L). Within 0.5 %: closed-closed tube of the stated length. Band for hand/sim: 0.995 to 1.005. Inputs: gamma = 1.2213, MW = 18.856 g/mol, Tc (ideal) = 2550.2 K, chamber diameter = 61.754 mm, injector-to-throat length = 200.7 mm, c = sqrt(g R Tc) = 1171.9 m/s.
-- Chug gain sum /A_o/ + /B_f/ (unconditional stability needs < 1). Within 5 %: the c* slope terms cancel exactly only in the sum of signed gains; equal when both gains are positive. Band for hand/sim: 0.95 to 1.05. Inputs: dP_inj/Pc, ox = 0.2, dP_inj/Pc, fuel = 0.2, O/F = 1.2.
+- Chug gain sum /A_o/ + /B_f/ (unconditional stability needs < 1). Within 5 %: the c\* slope terms cancel exactly only in the sum of signed gains; equal when both gains are positive. Band for hand/sim: 0.95 to 1.05. Inputs: dP_inj/Pc, ox = 0.2, dP_inj/Pc, fuel = 0.2, O/F = 1.2.
 
 </details>
 
@@ -103,13 +103,13 @@ The engine is the demo engine and the vehicle is the example rocket. The transie
 
 | Quantity | Formula | By hand | Software | Ratio | Result |
 |---|---|---:|---:|---:|---|
-| Gas-side heat flux at the throat station (x = 0.1 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma x ratio;  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
-| Gas-side heat flux at the barrel station (x = -117.7 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma x ratio;  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 4.352 MW/m2 | 4.352 MW/m2 | 1.000 | lines up |
+| Gas-side heat flux at the throat station (x = 0.1 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c\*)^0.8 (D/rc)^0.1] (A\*/A)^0.9 sigma x ratio;  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
+| Gas-side heat flux at the barrel station (x = -117.7 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c\*)^0.8 (D/rc)^0.1] (A\*/A)^0.9 sigma x ratio;  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 4.352 MW/m2 | 4.352 MW/m2 | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- Gas-side heat flux at the throat station (x = 0.1 mm). Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 25.211 mm, r_c (throat curvature, 1.5 r_t) = 18.908 mm, mu0, cp0, Pr0 (CEA frozen chamber) = 8.198e-05 Pa s, 2306.6 J/(kg K), 0.5889, pc g / c* = Pc/(eta c*) = 2651.2 kg/(m2 s), local A/A* = 1.0002, local Mach = 1.0137, T0 = Tc eta_c*^2 = 2205.7 K, wall T (sim station) = 1163.3 K, C (Bartz constant x gas-side scale) = 0.026, deposit t/k = 0.40323 1e-4 m2 K/W, radiation q (Kirchberger) = 0.13466 MW/m2.
-- Gas-side heat flux at the barrel station (x = -117.7 mm). Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 25.211 mm, r_c (throat curvature, 1.5 r_t) = 18.908 mm, mu0, cp0, Pr0 (CEA frozen chamber) = 8.198e-05 Pa s, 2306.6 J/(kg K), 0.5889, pc g / c* = Pc/(eta c*) = 2651.2 kg/(m2 s), local A/A* = 6, local Mach = 0.098962, T0 = Tc eta_c*^2 = 2205.7 K, wall T (sim station) = 917.78 K, C (Bartz constant x gas-side scale) = 0.026, deposit t/k = 0.40323 1e-4 m2 K/W, radiation q (Kirchberger) = 0.30525 MW/m2.
+- Gas-side heat flux at the throat station (x = 0.1 mm). Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 25.211 mm, r_c (throat curvature, 1.5 r_t) = 18.908 mm, mu0, cp0, Pr0 (CEA frozen chamber) = 8.198e-05 Pa s, 2306.6 J/(kg K), 0.5889, pc g / c\* = Pc/(eta c\*) = 2651.2 kg/(m2 s), local A/A\* = 1.0002, local Mach = 1.0137, T0 = Tc eta_c\*^2 = 2205.7 K, wall T (sim station) = 1163.3 K, C (Bartz constant x gas-side scale) = 0.026, deposit t/k = 0.40323 1e-4 m2 K/W, radiation q (Kirchberger) = 0.13466 MW/m2.
+- Gas-side heat flux at the barrel station (x = -117.7 mm). Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 25.211 mm, r_c (throat curvature, 1.5 r_t) = 18.908 mm, mu0, cp0, Pr0 (CEA frozen chamber) = 8.198e-05 Pa s, 2306.6 J/(kg K), 0.5889, pc g / c\* = Pc/(eta c\*) = 2651.2 kg/(m2 s), local A/A\* = 6, local Mach = 0.098962, T0 = Tc eta_c\*^2 = 2205.7 K, wall T (sim station) = 917.78 K, C (Bartz constant x gas-side scale) = 0.026, deposit t/k = 0.40323 1e-4 m2 K/W, radiation q (Kirchberger) = 0.30525 MW/m2.
 
 </details>
 
@@ -244,7 +244,7 @@ The engine is the demo engine and the vehicle is the example rocket. The transie
 | Vacuum thrust | F = Cf_vac p0 At,  Cf from the isentropic relation (Sutton 3-30) | 3276 N | 3246 N | 1.009 | lines up |
 | Ambient thrust | F = (Cf_vac - pa/p0 eps) p0 At | 2976 N | 2943 N | 1.011 | lines up |
 | Mean exit pressure | pe = p0 (1 + (g-1)/2 M_e^2)^(-g/(g-1)) | 9.15e+04 Pa | 9.437e+04 Pa | 0.970 | lines up |
-| Mean exit Mach number | A/A* = (1/M)[2/(g+1)(1+(g-1)/2 M^2)]^((g+1)/(2(g-1))) | 2.993 | 3.008 | 0.995 | lines up |
+| Mean exit Mach number | A/A\* = (1/M)[2/(g+1)(1+(g-1)/2 M^2)]^((g+1)/(2(g-1))) | 2.993 | 3.008 | 0.995 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 

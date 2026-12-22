@@ -57,7 +57,7 @@ Below a Reynolds number of 10,000 the coolant uses the correlation of Gnielinski
 |---|---|
 | No boiling | the coolant is held just below its boiling point and the run is marked `BOILING`. Results after that mark are not valid |
 | No natural convection once the flow stops | the fuel left in the jacket heats evenly at each station |
-| The outside of the closeout loses no heat | |
+| The outside of the closeout loses no heat | the closeout cools too slowly after the fire |
 | Eq. (3) and the start sequence are assumptions | set the sequence to the one your stand uses |
 | IPA in one pass through the jacket | other layouts are refused |
 
