@@ -6,6 +6,14 @@ window.MathJax = {
   chtml: { mtextInheritFont: true },
   options: { ignoreHtmlClass: '.*', processHtmlClass: 'arithmatex' }
 };
+/* An equation in a line of text that is wider than the column scrolls in a box of its own, so a phone shows all of it. */
+const fitEquations = () => document.querySelectorAll('span.arithmatex').forEach(e => {
+  e.classList.remove('wide');
+  const box = e.closest('p,li,td,dd,figcaption');
+  if (box && e.firstElementChild && e.firstElementChild.getBoundingClientRect().width > box.clientWidth) e.classList.add('wide');
+});
+window.MathJax.startup = { pageReady: () => window.MathJax.startup.defaultPageReady().then(fitEquations) };
+window.addEventListener('resize', fitEquations);
 /* The app shows the wiki in a side panel. There the app chrome replaces the repository link and the footer, and the wiki opens
    light or dark to match the app around it. */
 if (window.self !== window.top) {

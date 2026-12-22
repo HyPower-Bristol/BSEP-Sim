@@ -223,6 +223,7 @@ html{font-size:125%}
 
 /* equations scroll inside their own box on a narrow screen */
 [data-md-color-scheme] .md-typeset div.arithmatex{overflow-x:auto;overflow-y:hidden;margin:.8rem 0;padding:.1rem 0;max-width:38rem}
+[data-md-color-scheme] .md-typeset span.arithmatex.wide{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.1rem 0}
 [data-md-color-scheme] .md-typeset mjx-container[display=true]{margin:.2rem 0!important}
 
 /* figures. Pictures of the app and plots sit in the app's card frame */
