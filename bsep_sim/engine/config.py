@@ -68,7 +68,7 @@ class Chamber(_M):
     l_star: float = Field(gt=0, description="characteristic length, m")
     theta_conv_deg: float = Field(gt=0, lt=90)
     r_cu_over_rt: float = Field(ge=0, description="chamber-to-cone arc radius / r_t")
-    r1_over_rt: float = Field(ge=0, description="upstream throat radius / r_t")
+    r1_over_rt: float = Field(gt=0, description="upstream throat radius / r_t")
     r2_over_rt: float = Field(ge=0, description="downstream throat radius / r_t")
     divergent: Literal["parabola", "cone", "tic"] = "parabola"
     alpha_deg: float | None = Field(None, description="cone half-angle (cone only)")
@@ -184,7 +184,7 @@ class Cooling(_M):
     coolant: Literal["IPA", "LOX", "WATER", "ETHANOL", "METHANE", "RP1"]
     mdot: float | None = Field(None, gt=0, description="coolant mass flow, kg/s; required for WATER (external "
                                "coolant); for a propellant it replaces propellant flow x flow_fraction")
-    n_channels: int = Field(gt=0, description="channels around the circumference in this circuit's span")
+    n_channels: int = Field(ge=2, description="channels around the circumference in this circuit's span")
     layout: Literal["single", "up_and_back", "multi_pass"] = "single"
     passes: int = Field(3, ge=2, le=6, description="number of interleaved legs for layout multi_pass")
     x_from: Where = Field("injector", description="span start: name or x [m] from the throat (+ downstream)")
@@ -240,6 +240,9 @@ class Cooling(_M):
             raise ValueError("manifold is supported for layout 'single' only")
         if self.coolant == "WATER" and (self.mdot is None or self.p_in is None):
             raise ValueError("WATER coolant needs mdot and p_in")
+        at = [{"injector": -math.inf, "throat": 0.0, "exit": math.inf}.get(v, v) for v in (self.x_from, self.x_to)]
+        if at[0] > at[1]:
+            raise ValueError(f"x_from ({self.x_from}) is downstream of x_to ({self.x_to}): give the end nearer the injector first, and the flow direction with `direction`")
         if self.n_channels % self.n_legs:
             raise ValueError(f"{self.layout} needs n_channels divisible by {self.n_legs}")
         return self

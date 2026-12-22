@@ -94,10 +94,11 @@ def create_app(workers=2, warm=True) -> FastAPI:
     async def lifespan(app):
         perf.install()
         st.pool.start(asyncio.get_running_loop())
-        if warm:
-            await asyncio.get_running_loop().run_in_executor(st.fast, _warm)
+        if warm:        # in the background: the first tier 1 request waits for it in the same thread, and a close during start-up does not
+            asyncio.get_running_loop().run_in_executor(st.fast, _warm).add_done_callback(lambda f: f.cancelled() or not f.exception() or print(f"warm-up failed: {f.exception()}", flush=True))
         yield
         st.pool.shutdown()
+        st.fast.shutdown(wait=False, cancel_futures=True)
 
     app = FastAPI(title="BSEP-Sim live server", version="1", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.s = st

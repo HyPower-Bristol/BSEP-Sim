@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import gc
 import itertools
 import multiprocessing as mp
 import threading
@@ -166,6 +167,7 @@ class Pool:
         self.workers: list[_W] = []
         self.queue: list[Job] = []
         self.loop = None
+        self.closing = False
         self.last_worker: dict = {}
 
     def start(self, loop):
@@ -229,7 +231,8 @@ class Pool:
         if j is not None and not j.future.done():
             j.future.set_exception(JobError(dict(type="WorkerDied", message="the worker process stopped", errors=None, fields=None,
                                                  not_available=False)))
-        self._spawn(w.idx)
+        if not self.closing:
+            self._spawn(w.idx)
 
     def _dispatch(self):
         while self.queue:
@@ -282,6 +285,9 @@ class Pool:
             w.proc.terminate()      # reader sees EOF and respawns
 
     def shutdown(self):
+        """Stop the workers and give their semaphores back here: a stop signal ends this process without its exit handlers, and Python then
+        reports leaked semaphores."""
+        self.closing = True         # a worker that dies now is not replaced
         for w in self.workers:
             try:
                 w.parent.send(None)
@@ -290,6 +296,8 @@ class Pool:
             w.proc.join(timeout=1.0)
             if w.proc.is_alive():
                 w.proc.terminate()
+            w.cancel = None
+        gc.collect()
 
     async def run(self, kind, payload, on_progress=None, affinity=None):
         j = self.submit(kind, payload, on_progress, affinity)
