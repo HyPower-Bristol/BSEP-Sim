@@ -1,6 +1,10 @@
+---
+about:
+  Tests: "`tests/test_sensitivity.py`, `tests/test_presets.py`, `tests/test_datasheet.py`"
+---
 # Sensitivity, presets, datasheet
 
-Status 2026-12-17: built and tested (`tests/test_sensitivity.py`, `tests/test_presets.py`, `tests/test_datasheet.py`). Closes feature-status rows L17, E20, W36 (sensitivity and tornado), M03, M06 (presets), V02 (report PDF), V03 (datasheet). Nothing here adds physics: each part calls the product function that owns the number.
+Three tools that report on a design without changing it. The first finds which inputs matter most, the second holds starting points for new designs, and the third prints the results on one page. None of them adds physics.
 
 <a id="sensitivity"></a>
 
@@ -12,7 +16,7 @@ Inputs (`--inputs`, default every one the config has): `pc`, `of`, `eta_cstar`, 
 
 Outputs (`--outputs`, any `bsep_sim.optimise.metrics` name): ideal and delivered Isp, delivered thrust, peak hot wall, coolant outlet T, jacket dP, fuel pressure margin, minimum yield SF. Tier: when every chosen output is a performance quantity the cooling march is skipped (0.2 s for 5 runs); otherwise the full analysis runs, in parallel (`--workers`, default 4). `--ipa-table` uses the IPA property table (about 20 times faster; the wall differs by about 0.1 K, see [optimiser](optimise.md)).
 
-Design semantics: the thrust target is held, so a Pc step re-sizes the throat while the channel dimensions stay as built. Fixed hardware at another Pc is `bsep throttle`. The gas-side ratio table is carried by x/r_t and is extrapolated away from the Pc it was run for.
+Design semantics: the thrust target is held, so a Pc step re-sizes the throat while the channel dimensions stay as built. Fixed hardware at another Pc is `bsep throttle`. The gas-side ratio table is carried by \(x/r_{t}\) and is extrapolated away from the Pc it was run for.
 
 Outputs: console table per output (sorted by swing), CSV (`--out`, long format, one row per input and output), `--json`, `--svg DIR` (one tornado SVG per output, `figures.tornado`), `--handcheck`.
 
@@ -23,12 +27,12 @@ Bands are written in the code before the comparison and not changed. TC-A design
 | Pair | Band (hand/sim, stated first) | Hand | Sim | Ratio | Status |
 |---|---|---|---|---|---|
 | dIsp_ideal/d(O/F), two CEA points at +-1 % | 0.97 to 1.03 | 43.37 s | 43.43 s | 0.9987 | lines up |
-| dlnIsp_ideal/dlnPc = eps pa / (Pc Cf_amb) | 0.85 to 1.02 | 0.08045 | 0.0818 | 0.9835 | lines up |
+| \(\dfrac{d \ln I_{sp,ideal}}{d \ln P_c} = \dfrac{\varepsilon p_a}{P_c C_{f,amb}}\) | 0.85 to 1.02 | 0.08045 | 0.0818 | 0.9835 | lines up |
 | d(fuel pressure margin)/d(delivery pressure) = 1 | 0.999 to 1.001 | 1 | 1.0000 | 1.000 | lines up |
-| dT_out/dT_in = 1 - (T_out - T_in)/(T0 - Tb_mean) | 0.8 to 1.05 | 0.912 | 0.594 | 1.535 | explained difference |
-| dT_wg,max/d(gas scale), resistance network (plain gas side only; not TC-A, which has a deposit and a ratio table) | 0.75 to 1.02 | 487 K | 443 K | 1.10 (1 kN example) | explained difference |
+| \(\dfrac{dT_{out}}{dT_{in}} = 1 - \dfrac{T_{out} - T_{in}}{T_0 - T_{b,mean}}\) | 0.8 to 1.05 | 0.912 | 0.594 | 1.535 | explained difference |
+| \(\Delta T_{wg}\),max/d(gas scale), resistance network (plain gas side only; not TC-A, which has a deposit and a ratio table) | 0.75 to 1.02 | 487 K | 443 K | 1.10 (1 kN example) | explained difference |
 
-For the `explained difference` rows the cause is in the check. Two stated expectations were wrong and are kept wrong here: (1) on the plain 1 kN example (`tests/test_sensitivity.py`) the gas-scale derivative of the hand resistance network came out 10 % above the sim, not below: the sim's coolant warms by a fraction of a kelvin at the hottest station, its viscosity drops and h_c rises about 2 % per 10 % of scale, which offsets the extra wall rise; the plane-wall form was ruled out (the cylindrical wall reproduces the base wall temperature exactly and moves the derivative 0.5 %). (2) The coolant-outlet derivative with constant cp is 0.91; with the enthalpy balance 0.47; the sim, 0.59, is between them (IPA at 8 MPa and 503 K is near its critical point). That gap is not resolved by hand.
+For the `explained difference` rows the cause is in the check. Two stated expectations were wrong and are kept wrong here: (1) on the plain 1 kN example (`tests/test_sensitivity.py`) the gas-scale derivative of the hand resistance network came out 10 % above the sim, not below: the sim's coolant warms by a fraction of a kelvin at the hottest station, its viscosity drops and \(h_{c}\) rises about 2 % per 10 % of scale, which offsets the extra wall rise; the plane-wall form was ruled out (the cylindrical wall reproduces the base wall temperature exactly and moves the derivative 0.5 %). (2) The coolant-outlet derivative with constant cp is 0.91; with the enthalpy balance 0.47; the sim, 0.59, is between them (IPA at 8 MPa and 503 K is near its critical point). That gap is not resolved by hand.
 
 ### TC-A result
 
@@ -61,25 +65,25 @@ Step 5 % (n_channels +-1). Direct IPA properties, 23 analyses (about 7 min on a 
 | | liner_thickness (mm) | 0.052034 | 0.035613 | -0.2053 | -3.76 |
 | | channel_height (mm) | 0.051988 | 0.035753 | -0.1082 | -3.72 |
 
-Delivery pressure moves nothing but the feed margin (1 bar per bar). Eta_c* is an input, so its row is a what-if, not a finding; its T_wg elasticity of about 1 is the T0 = Tc eta_c*^2 rule, flagged as extrapolated below 0.95. The minimum yield SF is 0.044 because the hot wall is above the held tensile data, so its derivatives describe a screen outside its tables.
+Delivery pressure moves nothing but the feed margin (1 bar per bar). Eta_c* is an input, so its row is a what-if, not a finding; its \(T_{wg}\) elasticity of about 1 is the \(T_0 = T_c \eta_{c^*}^2\) rule, flagged as extrapolated below 0.95. The minimum yield SF is 0.044 because the hot wall is above the held tensile data, so its derivatives describe a screen outside its tables.
 
 ## Presets (`bsep preset`, `bsep_sim/engine/presets.py`)
 
 <a id="preset-resize"></a>
 
-**Resize only** (`bsep preset resize CONFIG --thrust N --pc bar [--channel-rule geometric|velocity] -o new.yaml [--run]`). The sizing chain is `optimise.problem.Problem` (quantity states of C7/M01/M11), so the new throat is the one a Problem with that thrust and Pc gives. Kept: contraction, L*, eps, bell fraction and angles, `lambda_div`, channel count, helix and split positions (all in x / r_t). Scaled by the stated rule: channel width and height at every station and every point, and, if present, manifold areas (x f squared) and hydraulic diameters (x f). Rule `geometric` (default): f = new / old throat radius, so section, rib and aspect ratio scale with the engine. Rule `velocity`: f = sqrt(new / old total flow), so coolant velocity at the design point is kept. Held as built: liner thickness, Ra, corner fillet (printing limits, not engine size), the feed block (stand pressures, line losses, flow limits) and injector element count. A film block is refused. The output YAML is a full validated config; the printed table lists every changed field with its rule.
+**Resize only** (`bsep preset resize CONFIG --thrust N --pc bar [--channel-rule geometric|velocity] -o new.yaml [--run]`). The sizing chain is `optimise.problem.Problem` (quantity states of C7/M01/M11), so the new throat is the one a Problem with that thrust and Pc gives. Kept: contraction, L*, eps, bell fraction and angles, `lambda_div`, channel count, helix and split positions (all in x / \(r_{t}\)). Scaled by the stated rule: channel width and height at every station and every point, and, if present, manifold areas (x f squared) and hydraulic diameters (x f). Rule `geometric` (default): f = new / old throat radius, so section, rib and aspect ratio scale with the engine. Rule `velocity`: f = sqrt(new / old total flow), so coolant velocity at the design point is kept. Held as built: liner thickness, Ra, corner fillet (printing limits, not engine size), the feed block (stand pressures, line losses, flow limits) and injector element count. A film block is refused. The output YAML is a full validated config; the printed table lists every changed field with its rule.
 
 Hand check: at fixed Pc, O/F, eps and eta, throat area is proportional to thrust, so 2000 to 3000 N gives a throat radius ratio of sqrt(1.5) = 1.22474 (test, 1e-9).
 
 <a id="preset-reuse"></a>
 
-**Reuse the injector** (`bsep preset reuse-injector CONFIG [--into NEW.yaml] --p-fuel bar(g) --p-ox bar(g) | --pc bar --of x ...`). The designed CdA of each side (design flow over sqrt(2 rho dP_inj), `engine.hardware.freeze`) is held; flows, O/F, Pc and the delivery pressures to set are solved by `engine.offdesign.predict_fire` (any two of Pc, O/F, flows, delivery pressures), on the design's own hardware or on `--into`, for example a resized engine. Output is the `bsep fire` prediction with its limits and flags. Hand check: at the design's required delivery pressures the design flows and Pc come back (mdot = CdA sqrt(2 rho dP); test within 2 %).
+**Reuse the injector** (`bsep preset reuse-injector CONFIG [--into NEW.yaml] --p-fuel bar(g) --p-ox bar(g) | --pc bar --of x ...`). The designed CdA of each side (design flow over sqrt(2 rho \(\Delta P_{\mathrm{inj}}\)), `engine.hardware.freeze`) is held; flows, O/F, Pc and the delivery pressures to set are solved by `engine.offdesign.predict_fire` (any two of Pc, O/F, flows, delivery pressures), on the design's own hardware or on `--into`, for example a resized engine. Output is the `bsep fire` prediction with its limits and flags. Hand check: at the design's required delivery pressures the design flows and Pc come back (mdot = CdA sqrt(2 rho dP); test within 2 %).
 
 <a id="datasheet"></a>
 
 ## Datasheet (`bsep datasheet CONFIG -o file.pdf`, `bsep_sim/report/datasheet.py`)
 
-One A4 landscape page, HTML (self-contained, inline SVG) and PDF (vector). Rows: performance (thrust, Isp ideal and delivered with the c* efficiency stated and marked input, Pc, O/F, flows), geometry (throat, exit, length, L*), thermal (peak hot-wall T with and without the silica layer, each against its limit; coolant outlet; jacket dP; heat flux), feed margins, structures, printability minimums. The without-silica number is a second analysis with the deposit block removed (run in parallel). Each row carries status, limit with a check, and source.
+One A4 landscape page, HTML (self-contained, inline SVG) and PDF (vector). Rows: performance (thrust, Isp ideal and delivered with the \(c^*\) efficiency stated and marked input, Pc, O/F, flows), geometry (throat, exit, length, L*), thermal (peak hot-wall T with and without the silica layer, each against its limit; coolant outlet; jacket dP; heat flux), feed margins, structures, printability minimums. The without-silica number is a second analysis with the deposit block removed (run in parallel). Each row carries status, limit with a check, and source.
 
 Status: `input` (set by the config, or geometry computed from it), `cross-checked` (a `validation/handcalc` check for that quantity lines up, read live), `validated` (compared with a measurement of this engine with a stated residual: assigned only when one exists; none for TC-A), `UNVALIDATED` (everything else, including every wall temperature, the coolant pickup, jacket dP and structures). Limits: wall limit and caution from `engine.hardware.default_limits`, printability and L* from the design's `limits` / `limits_profile`; none held shows as "none held", never invented. No uncertainty is shown. The silica caveat is printed on the page.
 

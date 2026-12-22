@@ -1,11 +1,18 @@
 ---
 stage: cooling
+about:
+  Code: "`bsep_sim/heat/roughness_orientation.py`, friction mixing in `regen.Channels.friction`"
+  Config: "`cooling[].roughness_orientation` (default off; `cooling.ra` stays the default path)"
+  Tests: "`tests/test_roughness_orientation.py`"
+  Hand checks: "`validation/handcalc.py` (`_face_friction`)"
 ---
 # Coolant-channel roughness by print orientation
 
-Code: `bsep_sim/heat/roughness_orientation.py`, friction mixing in `regen.Channels.friction`. Config: `cooling[].roughness_orientation` (default off; `cooling.ra` stays the default path). Tests: `tests/test_roughness_orientation.py`. Hand calc: `validation/handcalc.py` (`_face_friction`). Plan item A3.
+This option gives each face of a printed cooling channel its own roughness, set by the angle of the face to the build direction.
 
-Status: the face roughness values are published IN718 measurements, nothing fitted. UNVALIDATED for TC-A: no printed sample has been measured, the TC-A channels (Dh about 2 mm) are larger than every source's channels, and the sources disagree on the downskin face by a factor of 2.5 to 3 (see Sources).
+## Status
+
+The face roughness values are published IN718 measurements and nothing is fitted. The combined result is UNVALIDATED for an engine jacket. The sources disagree on the downward-facing face by a factor of 2.5 to 3, and their channels are smaller than 2 mm in hydraulic diameter.
 
 ## What it does
 
@@ -13,17 +20,23 @@ One Ra for the whole channel is replaced by one Ra per face. Each face of a prin
 
 ## Face angles
 
-In the section normal to the channel (c across, n radial outward) the wall slope b = atan(dr/dx) and the helix angle h give the build direction (+x for `nozzle_up`) the components U_c = sin h cos b and U_n = −sin b (+sin b for `nozzle_down`), the same as `regen.roof_angles`. With the metal-outward face normal M, cos ξ = U·M:
+In the section normal to the channel (c across, n radial outward) the wall slope \(b = \arctan(dr/dx)\) and the helix angle \(h\) give the build direction (+x for `nozzle_up`) the components
+
+\[
+U_c = \sin h \cos b, \qquad U_n = -\sin b
+\]
+
+with \(+\sin b\) for `nozzle_down`, the same as `regen.roof_angles`. With the metal-outward face normal \(M\), \(\cos \xi = U \cdot M\).
 
 | Face | M (c, n) | cos ξ |
 |---|---|---|
-| liner (floor) | (0, +1) | U_n |
-| closeout | (0, −1) | −U_n |
-| plain side wall | (+1, 0) | U_c |
-| roof facet 1 (liner to apex) | (−cos g1, +sin g1) | −U_c cos g1 + U_n sin g1 |
-| roof facet 2 (apex to closeout) | (−cos g2, −sin g2) | −U_c cos g2 − U_n sin g2 |
+| liner (floor) | (0, +1) | \(U_n\) |
+| closeout | (0, −1) | \(-U_n\) |
+| plain side wall | (+1, 0) | \(U_c\) |
+| roof facet 1 (liner to apex) | \((-\cos g_1, +\sin g_1)\) | \(-U_c \cos g_1 + U_n \sin g_1\) |
+| roof facet 2 (apex to closeout) | \((-\cos g_2, -\sin g_2)\) | \(-U_c \cos g_2 - U_n \sin g_2\) |
 
-g1 and g2 are the roof facet angles of `roof_overhang_deg` (or `roof_gable_deg`). Face lengths come from the same section as D_h (`heat_widths`), so they add to the perimeter in D_h. Fillet arcs are not resolved: their length is taken off the faces they join.
+\(g_1\) and \(g_2\) are the roof facet angles of `roof_overhang_deg` (or `roof_gable_deg`). Face lengths come from the same section as \(D_{h}\) (`heat_widths`), so they add to the perimeter in \(D_{h}\). Fillet arcs are not resolved: their length is taken off the faces they join.
 
 TC-A, 65° helix on a straight wall (x ≥ 0.1 m and the barrel):
 
@@ -71,17 +84,21 @@ Valid ranges: Stimpson's faces are for a 45° build of rectangular channels with
 
 ## Conversion to ks
 
-`ks/Dh = 18 Ra/Dh − 0.05` (Stimpson Eq 9, clipped at zero, which is the paper's rule for Ra/Dh below 0.0028; the paper's text prints 0.028, and 0.05/18 = 0.0028). It is the conversion `Cooling.ra` uses now. The fit data cover Ra/Dh 0.0085 to 0.030. TC-A's faces have Ra/Dh 0.0025 to 0.0094 on a 2.1 mm D_h, so most of the TC-A jacket is below the fit range, and the 5.3 µm faces fall under the zero-crossing. This is true of the single-Ra path too.
+\[
+\frac{k_s}{D_h} = 18 \, \frac{Ra}{D_h} - 0.05
+\]
+
+(Stimpson Eq 9, clipped at zero, which is the paper's rule for Ra/Dh below 0.0028; the paper's text prints 0.028, and 0.05/18 = 0.0028). It is the conversion `Cooling.ra` uses now. The fit data cover Ra/Dh 0.0085 to 0.030. TC-A's faces have Ra/Dh 0.0025 to 0.0094 on a 2.1 mm \(D_{h}\), so most of the TC-A jacket is below the fit range, and the 5.3 µm faces fall under the zero-crossing. This is true of the single-Ra path too.
 
 Eq 9 was fitted on the Ra of the whole coupon channel. The paper's own friction prediction (Fig 10) feeds Eq 9 the area-weighted profilometer Ra of Table 2, which is the perimeter-weighted mean of the face values (see the check below). So the basis-consistent use is mix `ra`: Eq 9 on the perimeter-weighted Ra. Applying Eq 9 face by face (`ks`) and averaging the friction factors face by face (`f`) are not what the fit was built on; they are kept to show the spread.
 
 | `mix` | Friction factor |
 |---|---|
-| `ra` (default) | Colebrook at ks/Dh = max(0, 18 Σ wᵢ Raᵢ/Dh − 0.05) |
+| `ra` (default) | Colebrook at \(k_s/D_h = \max(0, \, 18 \sum_i w_i Ra_i / D_h - 0.05)\) |
 | `ks` | Colebrook at Σ wᵢ max(0, 18 Raᵢ/Dh − 0.05) |
 | `f` | Σ wᵢ Colebrook(Re, max(0, 18 Raᵢ/Dh − 0.05)) |
 
-wᵢ is the face's share of the perimeter. Heat transfer takes no roughness credit: the coolant coefficient (Dittus-Boelter) does not depend on roughness, as in the single-Ra path, so every face has the same h_c. Stimpson's heat-transfer fit (Eq 12) is for air at Pr about 0.7, and the paper reports the standard rough-wall formula reading 2 to 8 times too high on these channels. The peak wall temperature therefore moves only through the coolant state. The transient and off-design models still use the single Ra.
+wᵢ is the face's share of the perimeter. Heat transfer takes no roughness credit: the coolant coefficient (Dittus-Boelter) does not depend on roughness, as in the single-Ra path, so every face has the same \(h_{c}\). Stimpson's heat-transfer fit (Eq 12) is for air at Pr about 0.7, and the paper reports the standard rough-wall formula reading 2 to 8 times too high on these channels. The peak wall temperature therefore moves only through the coolant state. The transient and off-design models still use the single Ra.
 
 ## Hand checks
 

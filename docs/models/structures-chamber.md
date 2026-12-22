@@ -1,36 +1,41 @@
 ---
 stage: structure
+about:
+  Code: "`bsep_sim/structures/` (`allowables.py`, `chamber_wall.py`, `life.py`, `station.py`)"
+  Tests: "`tests/test_structures_*.py`"
+  Scripts: "`tools/validate_structures_mus_in718.py` (writes `data/validation/structures_mus_in718_residuals.csv`), `tools/validate_structures_porowski_cu.py` (writes `data/validation/structures_porowski_cu_residuals.csv`)"
 ---
 # Thrust-chamber structures: liner/rib stress screen and ratcheting/LCF life
 
-**Code:** `bsep_sim/structures/` (`allowables.py`, `chamber_wall.py`, `life.py`, `station.py`).
-**Tests:** `tests/test_structures_*.py`.
-**Validation scripts:** `tools/validate_structures_mus_in718.py` (writes `data/validation/structures_mus_in718_residuals.csv`), `tools/validate_structures_porowski_cu.py` (writes `data/validation/structures_porowski_cu_residuals.csv`).
+These models screen the liner for yield and estimate its life in cycles. Elastic stress and cyclic life are separate checks, because thermal stress is secondary and a yield factor above 1 does not give a life.
 
-**Status:**
-- Elastic stress screen: VERIFIED against closed forms (thin cylinder, clamped beam, equilibrium); no IN718 chamber stress or strain data exist, so it is UNVALIDATED as a predictor.
-- Universal-slopes strain life: VERIFIED; validated on wrought IN718 at 300 K only (band below). Elevated temperature and LPBF: UNVALIDATED.
-- CR-165585 ligament ratcheting/thinning procedure: VERIFIED against the report's two worked examples and its printed Fortran listing; its Cu-alloy comparison is reported below. For IN718 it is an extrapolation of a copper-calibrated procedure: UNVALIDATED.
-- Creep (CR-168261): not implemented in the life code. A separate rupture screen (Chen 2021, wrought, to 1173 K) and the proof, burst, buckling, printed-IN718, throat-growth and trapped-liquid checks are in [structures-survival.md](structures-survival.md).
+## Status
 
-Elastic stress screening and life methods are kept apart on purpose. A yield safety factor above 1 does not give a life, and thermal stress is secondary: the cyclic criterion (`shakedown_ratio`) decides whether the life code finds any plastic cycling at all.
+| Model | Status |
+|---|---|
+| Elastic stress screen | VERIFIED against closed forms. UNVALIDATED as a predictor, because no stress or strain data for IN718 chambers exist |
+| Strain life by universal slopes | VERIFIED. VALIDATED on wrought IN718 at 300 K only. UNVALIDATED at temperature and for printed material |
+| Ligament thinning procedure of CR-165585 | VERIFIED against the report's two worked examples and its printed listing. It was calibrated on copper, so it is UNVALIDATED for IN718 |
+| Creep | a separate rupture screen, on the [survival page](structures-survival.md) with proof, burst, buckling, printed IN718, throat growth and trapped liquid |
+
+The ratio `shakedown_ratio` decides whether the life code finds any plastic cycling.
 
 <a id="stress-screen"></a>
 
 ## 1. Elastic stress screen (`chamber_wall.py`)
 
-Geometry per station: liner thickness t, channel width l (ligament span, normal to the channel), rib width w, hot-wall radius r. Loads: coolant pressure p_c, gas pressure p_g (dp = p_c − p_g), T_wg, T_wc.
+Geometry per station: liner thickness t, channel width l (ligament span, normal to the channel), rib width w, hot-wall radius r. Loads: coolant pressure \(p_c\), gas pressure \(p_g\) (\(\Delta p = p_c - p_g\)), \(T_{wg}\), \(T_{wc}\).
 
 | Quantity | Form | Source |
 |---|---|---|
-| Hoop, tube form | σ = dp r / t | SP-125 eq 4-27, first term (thin cylinder). Used by the E4 team script. An upper-bound form for a ribbed liner; reported separately (`sf_yield_tube`) |
-| Thermal gradient | σ_th = E α dT / (2(1−ν)), dT = T_wg − T_wc | SP-125 eq 4-27, second term (E α q t / (2(1−ν)k)); CR-165585 eq 25 |
-| Ligament bending | clamped–clamped beam: M(0) = −p l²/12, M(l/2) = +p l²/24, S = p l/2; σ_b = 6M/t² | CR-165585 eqs 19–20 + beam theory |
-| Rib tension | σ_rib = dp (l + w)/w | static equilibrium of one pitch |
-| Jacket hoop | σ = p_c r_j / t_j (optional) | thin cylinder |
-| Closeout mismatch (when `Structures.closeout_thickness` is set) | liner, ribs and closeout share one mean strain (hoop and axial); ε0 = Σ A_i ε_i / Σ A_i over liner t(l+w) at (T_wg+T_wc)/2, ribs w·h at (T_wc+T_closeout)/2 (assumption) and closeout t_c(l+w) at T_closeout = T_b; σ_mm = E/(1−ν)(ε0 − ε_liner), equibiaxial, uniform through the liner | compatibility + force balance (closed ring, long cylinder) |
-| Combined | biaxial von Mises at hot/cold face × rib root/midspan; hoop = bending ± thermal + σ_mm, axial = ± thermal + σ_mm | — |
-| Hot-face Melan ratio | max hot-face von Mises / (Sy(T_wg) + Sy(T_start)); > 1 means cyclic plasticity at the hot face | elastic shakedown, stress-free uniform start |
+| Hoop, tube form | \(\sigma = \Delta p \, r / t\) | SP-125 eq 4-27, first term (thin cylinder). Used by the E4 team script. An upper-bound form for a ribbed liner; reported separately (`sf_yield_tube`) |
+| Thermal gradient | \(\sigma_{th} = \dfrac{E \alpha \, \Delta T}{2 (1 - \nu)}\), \(\Delta T = T_{wg} - T_{wc}\) | SP-125 eq 4-27, second term \(E \alpha q t / (2 (1 - \nu) k)\); CR-165585 eq 25 |
+| Ligament bending | beam clamped at both ends: \(M(0) = -p l^2/12\), \(M(l/2) = +p l^2/24\), \(S = p l/2\), \(\sigma_b = 6M/t^2\) | CR-165585 eqs 19–20 + beam theory |
+| Rib tension | \(\sigma_{rib} = \Delta p \, (l + w)/w\) | static equilibrium of one pitch |
+| Jacket hoop | \(\sigma = p_c r_j / t_j\) (optional) | thin cylinder |
+| Closeout mismatch (when `Structures.closeout_thickness` is set) | liner, ribs and closeout share one mean strain (hoop and axial); \(\varepsilon_0 = \sum A_i \varepsilon_i / \sum A_i\) over liner \(t(l+w)\) at \((T_{wg}+T_{wc})/2\), ribs \(w h\) at \((T_{wc}+T_{closeout})/2\) (assumption) and closeout \(t_c(l+w)\) at \(T_{closeout} = T_b\). \(\sigma_{mm} = \frac{E}{1-\nu}(\varepsilon_0 - \varepsilon_{liner})\), equibiaxial, uniform through the liner | compatibility + force balance (closed ring, long cylinder) |
+| Combined | biaxial von Mises at hot/cold face × rib root/midspan; hoop = bending ± thermal + \(\sigma_{mm}\), axial = ± thermal + \(\sigma_{mm}\) | — |
+| Hot-face Melan ratio | largest hot-face von Mises stress over \(S_y(T_{wg}) + S_y(T_{start})\). Above 1 means cyclic plasticity at the hot face | elastic shakedown, stress-free uniform start |
 
 Sign pattern: coolant pressure pushes the ligament toward the gas side, so the rib root is in tension on the coolant face and compression on the hot face, and midspan is in tension on the hot face. Thermal stress is compressive on the hot face. Yield is evaluated with Sy at each face's own temperature.
 
@@ -78,7 +83,10 @@ Points to know:
 
 ### 3.1 Universal slopes (fatigue only)
 
-Δε_t = 3.5 (Su/E) N^−0.12 + D^0.6 N^−0.6, D = ln(100/(100−RA)).
+\[
+\Delta \varepsilon_t = 3.5 \, \frac{S_u}{E} \, N^{-0.12} + D^{0.6} N^{-0.6}, \qquad D = \ln \frac{100}{100 - RA}
+\]
+
 Source: NASA TN D-7532 eqs 2a–2c (PDF p10), after Manson 1965. Constants as published, nothing fitted.
 
 **Held-out validation:** TN D-7532 tables III and IV, wrought IN718 (1950F solution + 1350F age), strain-controlled, tensile properties measured at the test temperature. Transcribed to `data/extracted/structures/19740008106_IN718_tables_III_IV.csv`, image-checked.
@@ -94,13 +102,13 @@ At 300 K the equation predicts life within a factor of 2.3 either way (rms facto
 
 ### 3.2 CR-165585 ligament procedure (ratcheting, thinning, fatigue)
 
-Eqs: 21 and 29 (plastic hoop strain range), 15 and 17 plus Appendix A (deflection per cycle), 18 (thinning), 46 (t_cr = 2H e^−n), 57 (N_T = 750 n^1.25), 53c/55b/56 (local strain at the thinned section), failure rule of Section 5. All equations were checked against page images (PDF pp15–40).
+Eqs: 21 and 29 (plastic hoop strain range), 15 and 17 plus Appendix A (deflection per cycle), 18 (thinning), 46 (\(t_{cr} = 2H e^{-n}\)), 57 (\(N_T = 750 \, n^{1.25}\)), 53c/55b/56 (local strain at the thinned section), failure rule of Section 5. All equations were checked against page images (PDF pp15–40).
 
 Life is the smaller of:
-- tensile instability, N = (2H − t_cr) / thinning per cycle;
-- N_T + N_f(ε_eff at N_T) when N_T is smaller (thinning stops, fatigue governs).
+- tensile instability, \(N = (2H - t_{cr})\) / thinning per cycle;
+- \(N_T + N_f(\varepsilon_{eff})\) at \(N_T\), when \(N_T\) is smaller (thinning stops, fatigue governs).
 
-**Elastic branch.** If the mismatch strain is below the elastic range, ε_mismatch − (Sy_max + Sy_min)/E ≤ 0, the code reports `elastic_shakedown`: no ratcheting, fatigue only, at ε = mismatch. This is the same criterion the report's eq 21 embodies. The report itself applies eq 29 even then; `always_plastic=True` reproduces that literal behaviour.
+**Elastic branch.** If the mismatch strain is below the elastic range, \(\varepsilon_{mismatch} - (S_{y,max} + S_{y,min})/E \le 0\), the code reports `elastic_shakedown`: no ratcheting, fatigue only, at ε = mismatch. This is the same criterion the report's eq 21 embodies. The report itself applies eq 29 even then; `always_plastic=True` reproduces that literal behaviour.
 
 **Verification against the report** (`tests/test_structures_life.py`):
 
@@ -110,15 +118,15 @@ Life is the smaller of:
 | OFHC Δε″ (eq 29) | 0.00116 | 0.001160 |
 | OFHC δ per cycle [in] | 0.000294 | 0.000294 |
 | OFHC thinning per cycle [in] | 0.0001263 | 0.0001263 |
-| OFHC t_cr (eq 46) [in] | 0.02194 | 0.02194 |
+| OFHC \(t_{cr}\) (eq 46) [in] | 0.02194 | 0.02194 |
 | OFHC cycles to instability | 103 | 103.4 |
-| OFHC N_T | 289 | 289.6 |
+| OFHC \(N_{T}\) | 289 | 289.6 |
 | NARloy-Z Δε′, Δε″ | 0.004077, 0.000368 | same |
-| NARloy-Z cycles to instability, N_T | 90, 88 | 89.4, 87.9 |
+| NARloy-Z cycles to instability, \(N_{T}\) | 90, 88 | 89.4, 87.9 |
 | NARloy-Z total life | 835 (text 833) | 834 (n = 0.18) |
 | NARloy-Z life if thinning continued | 272 | 273 |
-| Appendix C listing, cycle 88: ε_eff, N_f | 2.2416 %, 747.28 | 2.2416 %, 747.28 |
-| Appendix C listing, cycles 1/128/194/260: ε_eff, N_f | 1.4880/2.7895/4.1032/6.1902 %; 1751.3/474.39/212.72/90.563 | identical to the printed digits |
+| Appendix C listing, cycle 88: \(\varepsilon_{\mathrm{eff}}\), \(N_{f}\) | 2.2416 %, 747.28 | 2.2416 %, 747.28 |
+| Appendix C listing, cycles 1/128/194/260: \(\varepsilon_{\mathrm{eff}}\), \(N_{f}\) | 1.4880/2.7895/4.1032/6.1902 %; 1751.3/474.39/212.72/90.563 | identical to the printed digits |
 
 **Comparison with measured Cu-alloy lives** (`tools/validate_structures_porowski_cu.py`). The inputs are the report's Appendix A inputs, i.e. the report authors' own thermal analysis. One prediction per material is compared with each TM X-73665 cylinder of that material. These are not independent of the authors' knowledge of the test lives. Cylinder 48 (OFHC run-out, cooler wall) is excluded. Amzirc has no published inputs.
 
@@ -130,7 +138,7 @@ Life is the smaller of:
 This shows that the procedure reproduces the Cu data scatter on its own calibration family (OFHC conservative by a factor of about 1.7 on average, NARloy-Z 30 % high). It does not support any IN718 prediction.
 
 **Why IN718 is an extrapolation.**
-- n = 0.2((Su−Sy)/Sy)^0.6 and N_T = 750 n^1.25 are copper correlations. N_T uses Armstrong's NARloy-Z/OFHC data (CR-165241, not held).
+- \(n = 0.2 \left( (S_u - S_y)/S_y \right)^{0.6}\) and \(N_T = 750 \, n^{1.25}\) are copper correlations. \(N_{T}\) uses Armstrong's NARloy-Z/OFHC data (CR-165241, not held).
 - IN718 has low strain hardening (n ≈ 0.06–0.07 from Table 19). The code evaluates this literally.
 - High IN718 yield makes most TC-A-type cycles elastic, so the life then comes from the universal-slopes strain range, not from ratcheting.
 - Elastic-branch fatigue uses the hoop mismatch strain. The through-thickness bending strain σ_th/E at the hot face (about 0.25–0.3 %) is not added. The source does not add it either; this may be non-conservative.
@@ -144,7 +152,7 @@ assess_stations(res, channels, contour, p_gas, *, T_start=294.26, closeout="bulk
 summary(rows, required_cycles=None) -> dict
 ```
 
-Takes a `regen.march` `StationResult` (T_wg, T_wc, T_b, p, x), `regen.Channels`, a `Contour` and a gas-pressure profile (float, callable x → Pa, or array). Per station it returns:
+Takes a `regen.march` `StationResult` (\(T_{wg}\), \(T_{wc}\), \(T_{b}\), p, x), `regen.Channels`, a `Contour` and a gas-pressure profile (float, callable x → Pa, or array). Per station it returns:
 - the stress breakdown;
 - the yield safety factors (`sf_yield`, `sf_yield_tube`, `sf_rib`);
 - the mismatch strain and `shakedown_ratio`;
@@ -153,9 +161,9 @@ Takes a `regen.march` `StationResult` (T_wg, T_wc, T_b, p, x), `regen.Channels`,
 It raises `ValueError`, naming the station, if any temperature leaves a property table. For `wrought_SM_T19` that means T above 1089 K (1500 F), which an IN718 hot wall can reach.
 
 Cycle definition (a stated assumption, not a published constant):
-- State A is a uniform soak at T_start.
-- State B is steady firing: ligament mean T_i = (T_wg + T_wc)/2, closeout T_o = coolant bulk T.
-- The mismatch is ε_th(T_i) − ε_th(T_o).
+- State A is a uniform soak at \(T_{\mathrm{start}}\).
+- State B is steady firing: ligament mean \(T_{i}\) = (\(T_{wg}\) + \(T_{wc}\))/2, closeout \(T_{o}\) = coolant bulk T.
+- The mismatch is ε_th(\(T_{i}\)) − ε_th(\(T_{o}\)).
 - The start-up chilldown overshoot (CR-165585 Fig. 3) is not represented. The published closeout ratio Ā = 0.35 (eq 24) is specific to that chamber and is not used.
 
 ## 5. Open issues

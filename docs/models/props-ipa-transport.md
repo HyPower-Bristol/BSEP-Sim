@@ -1,27 +1,25 @@
 ---
 stage: cooling
+about:
+  Code: "`bsep_sim/props/chung.py` (generic method) and `bsep_sim/props/ipa_transport.py` (2-propanol inputs; density from [the IPA EOS](props-ipa.md))"
+  Tests: "`tests/test_props_ipa_transport.py`"
+  Scripts: "`tools/verify_chung.py`, `tools/validate_ipa_transport.py`, which writes `data/validation/ipa_transport_residuals.csv`"
 ---
 # IPA (2-propanol) viscosity and thermal conductivity
 
-**Code:** `bsep_sim/props/chung.py` (generic method) and `bsep_sim/props/ipa_transport.py` (2-propanol inputs; density from [the IPA EOS](props-ipa.md)).
-**Tests:** `tests/test_props_ipa_transport.py`.
-**Verification script:** `tools/verify_chung.py`.
-**Validation script:** `tools/validate_ipa_transport.py`, which writes `data/validation/ipa_transport_residuals.csv`.
+Viscosity and thermal conductivity of 2-propanol (IPA) as a coolant.
 
-**Status:**
+## Status
 
-- **Viscosity: use `viscosity_es`** (PC-SAFT entropy scaling, Lötgering-Lin et al. 2018).
-  - On held-out liquid data (273-403 K, 0.1-100 MPa, n = 51), deviations run −17.5 % to +7.9 % (AAD 6.9 %, bias −6.4 %). That is the stated band in this span.
-  - Above 403 K, and in the vapour and supercritical states, it is UNVALIDATED.
-- **Thermal conductivity: use `conductivity_ethanol_cs`.** This maps ethanol (Assael et al. 2013 reference correlation, via CoolProp) by corresponding states and anchors it to one IPA point. Ethanol is used as a corresponding-states proxy for IPA where IPA data are missing.
-  - On the six held-out Ogiwara points (293-323 K, 0.1 MPa): +0.09 % to +1.37 %, within the 2 % measurement uncertainty.
-  - Above 323 K it is UNVALIDATED. See [the section below](#thermal-conductivity-ethanol-corresponding-states).
-- **Thermal conductivity, alternative: `conductivity_gc`** (Hopp & Gross 2019 group-contribution entropy scaling), UNVALIDATED.
-  - No held-out 2-propanol data exist in the sources read.
-  - Against Ogiwara 1982, which is probably in the source's training data, it is −0.3 % to +4.8 %. Its temperature slope is too flat.
-  - Chung 1988 is +26 % on the same data.
-  - See [the section below](#thermal-conductivity-hopp-gross-2019-group-contribution).
-- **The Chung 1988 functions remain in the module.** They FAIL held-out validation for liquid IPA and are kept for the record only.
+| Property | Adopted function | Held-out error | UNVALIDATED |
+|---|---|---|---|
+| Viscosity | `viscosity_es`, PC-SAFT entropy scaling (Lötgering-Lin et al. 2018) | −17.5 to +7.9 %, mean absolute 6.9 %, on 51 liquid points at 273 to 403 K and 0.1 to 100 MPa | above 403 K, and in the vapour and supercritical states |
+| Thermal conductivity | `conductivity_ethanol_cs`, ethanol mapped by corresponding states and anchored to one IPA point | +0.09 to +1.37 % on 6 points at 293 to 323 K and 0.1 MPa, within the 2 % measurement uncertainty | above 323 K |
+
+Two other sets of functions are kept.
+
+- `conductivity_gc` (Hopp & Gross 2019) is an alternative for conductivity. It is UNVALIDATED, because no separate 2-propanol data exist in the sources read. Against Ogiwara 1982, which is probably in its training data, it is −0.3 to +4.8 % and its slope with temperature is too flat. See [its section](#thermal-conductivity-hopp-gross-2019-group-contribution).
+- The Chung 1988 functions fail held-out validation for liquid IPA and are kept for the record. Their conductivity is 26 % high on the Ogiwara data.
 
 ## Why this method
 
@@ -39,13 +37,13 @@ Local copies are in `data/external/library/chung1988-transport/` (publisher copy
 Equation numbers below refer to the 1988 paper.
 
 **Dilute gas.**
-- Viscosity η₀: Eqs. 1-7, using the Neufeld et al. 1972 collision integral (Eq. 2), σ = 0.809 V_c^{1/3}, ε/k = T_c/1.2593, and F_c = 1 − 0.2756ω + 0.059035μ_r⁴ + κ.
-- Thermal conductivity λ₀: Eq. 9, which uses the ideal-gas C_v and β = η/(ρD).
+- Viscosity \(\eta_0\): Eqs. 1-7, using the Neufeld et al. 1972 collision integral (Eq. 2), \(\sigma = 0.809 \, V_c^{1/3}\), \(\varepsilon/k = T_c/1.2593\) and \(F_c = 1 - 0.2756 \, \omega + 0.059035 \, \mu_r^4 + \kappa\).
+- Thermal conductivity \(\lambda_0\): Eq. 9, which uses the ideal-gas \(C_v\) and \(\beta = \eta/(\rho D)\).
 
 **Dense fluid.**
-- Viscosity: η = η_κ + η_p, Eq. 10, with A₁-A₁₀ from Table II.
-- Thermal conductivity: λ = λ_κ + λ_p, Eq. 12, with B₁-B₇ from Table IV.
-- Both are functions of Y = ρV_c/6.
+- Viscosity: \(\eta = \eta_\kappa + \eta_p\), Eq. 10, with \(A_1\) to \(A_{10}\) from Table II.
+- Thermal conductivity: \(\lambda = \lambda_\kappa + \lambda_p\), Eq. 12, with \(B_1\) to \(B_7\) from Table IV.
+- Both are functions of \(Y = \rho V_c/6\).
 
 All coefficients were transcribed from the scanned tables and re-read from 300-dpi crops.
 
@@ -53,15 +51,15 @@ The 2-propanol inputs below were fixed before any comparison with transport data
 
 | Input | Value | Source |
 |---|---|---|
-| T_c, ρ_c, M | 508.3 K, 271 kg/m³ (V_c = 221.76 cm³/mol), 60.096 g/mol | Gude & Teja 1995, as adopted in Scalabrin & Stringari 2009 Table 1 |
+| \(T_{c}\), \(\rho_{c}\), M | 508.3 K, 271 kg/m³ (\(V_{c}\) = 221.76 cm³/mol), 60.096 g/mol | Gude & Teja 1995, as adopted in Scalabrin & Stringari 2009 Table 1 |
 | ω | 0.667714 | Scalabrin & Stringari 2009 Table 1 |
 | μ | 1.66 D | NSRDS-NBS 10 (Nelson, Lide & Maryott 1967), first entry, accuracy class B |
 | κ | 0.143453 | Chung 1988 Table I |
 | β | 0.8986 | Chung 1988 Eq. 9 correlation in ω. No fitted value is published for 2-propanol; the method prescribes the correlation in that case. |
-| ideal-gas C_v | Scalabrin & Stringari 2009 Eq. 53, Table 15 | matches the EOS dilute limit to 1e-6 |
+| ideal-gas \(C_{v}\) | Scalabrin & Stringari 2009 Eq. 53, Table 15 | matches the EOS dilute limit to 1e-6 |
 | ρ | Scalabrin & Stringari 2009 EOS | [IPA EOS](props-ipa.md) |
 
-The same method is printed differently in Poling et al. (5th ed.), and the `chemicals` package follows that version. The λ_p prefactor and B₇ are rescaled in a way that cancels in the nonpolar terms. The κ column differs for B₆ (+65.529 against the paper's −65.5292) and in the μ_r term of B₇. The primary paper is used here. Water discriminates the B₆ sign: thermal-conductivity AAD is 5.8 % with the paper's sign and 13.4 % with Poling's, against 8.33 % in Table V, which supports the paper. The B₇ difference is not isolated ([conflict T-9](../sources/conflicts.md)).
+The same method is printed differently in Poling et al. (5th ed.), and the `chemicals` package follows that version. The \(\lambda_{p}\) prefactor and B₇ are rescaled in a way that cancels in the nonpolar terms. The κ column differs for B₆ (+65.529 against the paper's −65.5292) and in the \(\mu_{r}\) term of B₇. The primary paper is used here. Water discriminates the B₆ sign: thermal-conductivity AAD is 5.8 % with the paper's sign and 13.4 % with Poling's, against 8.33 % in Table V, which supports the paper. The B₇ difference is not isolated ([conflict T-9](../sources/conflicts.md)).
 
 ## Verification: implementation against the paper's own statistics
 
@@ -74,7 +72,7 @@ The paper's data points are not published, so `tools/verify_chung.py` compares a
 | oxygen | 3.65 | 2.33 | 4.10 | 4.72 |
 | water (κ = 0.075908, β from Chung 1984) | 3.88 | 3.08 | 5.84 | 8.33 |
 
-The structure of λ_κ + λ_p also matches the independent `chemicals` 1.5.2 implementation to 0.035 %, on its own propylene example with its coefficients. This was a one-off check; `chemicals` is not a dependency.
+The structure of \(\lambda_{\kappa}\) + \(\lambda_{p}\) also matches the independent `chemicals` 1.5.2 implementation to 0.035 %, on its own propylene example with its coefficients. This was a one-off check; `chemicals` is not a dependency.
 
 ## Validation: held-out 2-propanol data
 
@@ -135,7 +133,7 @@ The dipole moment alone moves viscosity by ±12 %. This sensitivity comes from t
 **Method.** Lötgering-Lin, Fischer, Hopp and Gross, *Ind. Eng. Chem. Res.* 57 (2018) 4095, doi 10.1021/acs.iecr.7b04871.
 - ln(η/η_CE) is a cubic in the PCP-SAFT residual entropy s*, with substance-specific coefficients A-D.
 - The 2-propanol coefficients (SI Table S13) are A −0.8470, B −1.0735, C 0.2102, D −0.0624.
-- The 2-propanol PCP-SAFT parameters (SI parameter table) are m 4.0249, σ 2.918 Å, ε/k 198.5953 K, κ_AB 0.03, ε_AB/k 1871.8788 K and μ 1.6608 D, with a 2B association scheme.
+- The 2-propanol PCP-SAFT parameters (SI parameter table) are m 4.0249, σ 2.918 Å, ε/k 198.5953 K, \(\kappa_{AB}\) 0.03, ε_AB/k 1871.8788 K and μ 1.6608 D, with a 2B association scheme.
 - Each value was checked against the SI PDF (`data/external/library/loetgeringlin2018-viscosity/`) and against the feos repository's `loetgeringlin2018.json` (copy in `data/external/feos-parameters/`). A test locks both checks.
 - The authors fitted the coefficients to all 379 Dortmund Datenbank 2-propanol points and state AAD 7.24 % (median 2.37 %). Nothing was adjusted here.
 - Evaluation uses feos 0.11 (`pyproject` dependency). Density is this parameter set's own PC-SAFT density, as the method defines; it is 0.2-1 % from the measured density in the validated span.
@@ -164,9 +162,11 @@ Compared with Chung 1988 on the same points (−44 % to +80 %), entropy scaling 
 
 **Basis.** Ethanol is assumed to behave like IPA where IPA data are missing. Absolute ethanol conductivity is 23-25 % above the IPA data at 293-323 K, so it is not used directly. Only its shape is borrowed:
 
-λ_IPA(T, p) = λ_IPA,meas(T₀, p₀) · λ_eth(T·Tc,e/Tc,i, p·pc,e/pc,i) / λ_eth(T₀·Tc,e/Tc,i, p₀·pc,e/pc,i)
+\[
+\lambda_{IPA}(T, p) = \lambda_{IPA}^{meas}(T_0, p_0) \; \frac{\lambda_{eth}\!\left( T \, \dfrac{T_{c,e}}{T_{c,i}}, \; p \, \dfrac{p_{c,e}}{p_{c,i}} \right)}{\lambda_{eth}\!\left( T_0 \, \dfrac{T_{c,e}}{T_{c,i}}, \; p_0 \, \dfrac{p_{c,e}}{p_{c,i}} \right)}
+\]
 
-- **Anchor:** T₀ = 293.18 K, p₀ = 0.1 MPa, λ = 0.1336 W/m K (Ogiwara 1982 Table 1).
+- **Anchor:** \(T_0 = 293.18\) K, \(p_0 = 0.1\) MPa, \(\lambda = 0.1336\) W/(m K) (Ogiwara 1982 Table 1).
 - **Critical constants:** ethanol 514.71 K and 6.268 MPa (CoolProp); IPA 508.3 K and 4.764 MPa (the EOS).
 - **Ethanol conductivity:** the Assael et al. 2013 JPCRD reference correlation, as implemented in CoolProp.
 
@@ -186,9 +186,9 @@ Compared with Chung 1988 on the same points (−44 % to +80 %), entropy scaling 
   - 2-propanol = 2 CH3 + >CH + OH.
   - The CH3 and >CH values come from Table 2; OH, with its association parameters, from Table 3.
   - All three were checked against the paper and match feos `sauer2014_homo.json`.
-- **Reference conductivity (Eq. 4).** λ_ref = λ_CE + exp(2s*) λ_int, with λ_int = m²σ³(ε/k)(c₁T* + c₂T*²) and T* = kT/(mε).
-- **Correlation (Eq. 5).** ln(λ/λ_ref) = A + Bs* + C(1 − e^{s*}) + Ds*².
-- **Group sums (Eq. 6).** A, B and C are summed over groups (SI Table S1, image-checked). D = n_t D_OH = 4 × 0.0038.
+- **Reference conductivity (Eq. 4).** \(\lambda_{ref} = \lambda_{CE} + e^{2 s^*} \lambda_{int}\), with \(\lambda_{int} = m^2 \sigma^3 \frac{\varepsilon}{k} \left( c_1 T^* + c_2 T^{*2} \right)\) and \(T^* = k T/(m \varepsilon)\).
+- **Correlation (Eq. 5).** \(\ln(\lambda/\lambda_{ref}) = A + B s^* + C \left( 1 - e^{s^*} \right) + D s^{*2}\).
+- **Group sums (Eq. 6).** A, B and C are summed over groups (SI Table S1, image-checked). \(D = n_t D_{OH} = 4 \times 0.0038\).
 - **Resulting parameters.** A = 0.123889, B = −0.046502, C = 1.729278, D = 0.0152.
 - **Evaluation.** feos 0.11 (`State.thermal_conductivity`). The test suite recomputes Eqs. 4-5 by hand from feos's residual entropy and matches to 1e-9.
 
@@ -208,6 +208,6 @@ Compared with Chung 1988 on the same points (−44 % to +80 %), entropy scaling 
 
 **Slope bias.**
 - The GC curve is almost flat (0.1332 to 0.1335 W/m K), while the data fall by 0.0002 W/m K per K.
-- Continued to jacket temperatures (400-530 K), the bias would over-predict k, and with it h_c. That is the unsafe direction for wall temperature.
+- Continued to jacket temperatures (400-530 K), the bias would over-predict k, and with it \(h_{c}\). That is the unsafe direction for wall temperature.
 - The cause is plausibly the GC equation of state's 2-propanol density error: 906 kg/m³ at 293 K against 785 measured.
 - The method is adopted in `IPACoolant` only because it is far closer than Chung. Every result that uses it is UNVALIDATED on the coolant side.

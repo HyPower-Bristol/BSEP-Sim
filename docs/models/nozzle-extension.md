@@ -1,14 +1,21 @@
 ---
 stage: nozzle
+about:
+  Code: "`nozzle/extension.py` (all of it), `engine/hardware.py` (as-built channels, contour files), `geometry/export.py` (DXF import), `engine/offdesign.py` (traces, regulated tank, one IPA table)"
+  Commands: "`bsep extension`, and `--extend / --cut / --swap` on `bsep fire` and `bsep envelope`"
+  Tests: "`tests/test_extension.py`"
+  Examples: "`tools/nozzle_extension_examples.py` (numbers in `docs/data/nozzle-extension-tca.json`)"
 ---
 # Nozzle extensions, cut-backs and swaps on fixed hardware
+
+`bsep extension` shows what happens when a nozzle section is added to, cut from or swapped on an engine that already exists.
 
 !!! note "Status, 2026-12-17"
     The worked examples were run on TC-A with a bell of area ratio 9.07. A `lambda_div` given in the config takes priority over the SP-125 chart in the engine analysis ([nozzle losses](nozzle-losses.md)). `extension.swap_nozzle` re-solves the engine on the new throat and contour with full boundary-layer and kinetics losses unless `fast=True` is passed.
 
-**Code:** `nozzle/extension.py` (all of it), `engine/hardware.py` (as-built channels, contour files), `geometry/export.py` (DXF import), `engine/offdesign.py` (traces, regulated tank, one IPA table). **Commands:** `bsep extension`, and `--extend / --cut / --swap` on `bsep fire` and `bsep envelope`. **Tests:** `tests/test_extension.py`. **Examples:** `tools/nozzle_extension_examples.py` (numbers in `docs/data/nozzle-extension-tca.json`).
+## Status
 
-**Status:** the geometry, the thrust bookkeeping, the heat-sink and radiation balances, the joint loads and the hand checks below are exact algebra and tested. Separation, side loads and the divergence loss of a modified nozzle are **UNVALIDATED** (no small-engine data; the divergence loss is an estimate checked against the 2-D Euler solver). Wall temperatures are the engine's 1-D gas-side model on a surface it was not calibrated for. Nothing here is fitted.
+The geometry, thrust bookkeeping, heat-sink and radiation balances, joint loads and hand checks are exact algebra and are tested. Separation, side loads and the divergence loss of a modified nozzle are UNVALIDATED, because no data for small engines are held. The divergence loss is an estimate checked against the 2-D Euler solver. Wall temperatures use the 1-D gas-side model on a surface it was not calibrated for. Nothing is fitted.
 
 ## In one paragraph
 
@@ -24,7 +31,7 @@ The chamber, injector, throat and nozzle are frozen. You say what you bolt on (a
 | how it is cooled | `cooling=radiation` (needs `emissivity=`), `heat_sink` (needs `thickness_mm=` and `burn=`), `regen` (the frozen jacket continued) |
 | wall | `material=IN718` or `CuCrZr`, `thickness_mm=` for mass, heat sink and joint stress |
 
-Materials are only those held in the repo with a source (IN718, CuCrZr with a flagged proxy c_p). Niobium C-103, graphite, carbon-carbon, steel and titanium are **not offered**: SP-8120 sec 2.2.4 (printed p40-41) names C-103 (with the NAA-85 coating above 2000 F), L-605, N-155 and titanium AMS 4917, but gives no density, heat capacity or emissivity, and no other cited table is held. Emissivity has no value for oxidised IN718 in the repo, so you give it. The held reference numbers are 0.85 (a coated wall, "typical": Gross, NASA CR-160874 p15; Hart, CR-167714 p108) and 0.86 (ZrC coating, NASA SP-8124 PDF p39). They are printed in the error if you leave it out.
+Materials are only those held in the repo with a source (IN718, CuCrZr with a flagged proxy \(c_{p}\)). Niobium C-103, graphite, carbon-carbon, steel and titanium are **not offered**: SP-8120 sec 2.2.4 (printed p40-41) names C-103 (with the NAA-85 coating above 2000 F), L-605, N-155 and titanium AMS 4917, but gives no density, heat capacity or emissivity, and no other cited table is held. Emissivity has no value for oxidised IN718 in the repo, so you give it. The held reference numbers are 0.85 (a coated wall, "typical": Gross, NASA CR-160874 p15; Hart, CR-167714 p108) and 0.86 (ZrC coating, NASA SP-8124 PDF p39). They are printed in the error if you leave it out.
 
 ## What comes out
 
@@ -53,9 +60,21 @@ The wall-pressure step across a joint is the isentropic Prandtl-Meyer turning th
 
 ## How the extension is cooled
 
-**Radiation-cooled.** Each station solves h (T_aw - T_w) = sigma eps (1 + f_i)(T_w^4 - T_sink^4), the balance of Gross (CR-160874 p15) and Hart (CR-167714 p108), with h from the engine's Bartz basis at that wall temperature and the adiabatic wall temperature as driving potential. f_i (view factor to the end planes) has no held value, so it defaults to 0. The sink defaults to 0 K as in the source; give `T_sink=300` for a ground stand. No axial conduction, no flange, no gas radiation, no silica deposit (conservative).
+**Radiation-cooled.** Each station solves
 
-**Heat sink.** A thin wall with lumped capacity: rho c delta dT/dt = h (T_aw - T). c_p and density are the held IN718 table. The result is the temperature against burn time at each station and the time at which IN718's 1255 K limit (1033 K caution) is reached.
+\[
+h (T_{aw} - T_w) = \sigma \epsilon \, (1 + f_i) \left( T_w^4 - T_{sink}^4 \right)
+\]
+
+This is the balance of Gross (CR-160874 p15) and Hart (CR-167714 p108), with h from the engine's Bartz basis at that wall temperature and the adiabatic wall temperature as driving potential. \(f_{i}\) (view factor to the end planes) has no held value, so it defaults to 0. The sink defaults to 0 K as in the source; give `T_sink=300` for a ground stand. No axial conduction, no flange, no gas radiation, no silica deposit (conservative).
+
+**Heat sink.** A thin wall with lumped capacity:
+
+\[
+\rho \, c_p \, \delta \, \frac{dT}{dt} = h (T_{aw} - T)
+\]
+
+\(c_p\) and density are the held IN718 table. The result is the temperature against burn time at each station and the time at which IN718's 1255 K limit (1033 K caution) is reached.
 
 **Regen.** The frozen jacket is continued over the extension: same flows, injector and channel dimensions (held at their old exit values), coolant entering at the new exit. The engine march is re-run on the whole jacket, so coolant outlet temperature, jacket dP and wall temperature of the whole engine are reported. This is a new jacket section, not something already built.
 
@@ -63,14 +82,14 @@ Film dump is out of scope.
 
 ## Worked example (a): TC-A with a conical extension to 15, 25 and 40
 
-TC-A at O/F 1.5, c* efficiency 0.94, a tangent cone (10.3 degrees), IN718 shell 1.5 mm (an illustrative thickness, not a design value). The engine side is unchanged by the extension. At 40 bar the jacket reaches saturation without a back-pressure element, so the jacket outlet was held at 70 bar abs for that row.
+TC-A at O/F 1.5, \(c^*\) efficiency 0.94, a tangent cone (10.3 degrees), IN718 shell 1.5 mm (an illustrative thickness, not a design value). The engine side is unchanged by the extension. At 40 bar the jacket reaches saturation without a back-pressure element, so the jacket outlet was held at 70 bar abs for that row.
 
 | 60 bar | existing | to 15 | to 25 | to 40 |
 |---|---|---|---|---|
 | added length, mm / shell mass, kg | 0 | 39 / 0.09 | 90 / 0.23 | 150 / 0.45 |
 | sea-level thrust, N | 1947 | 1884 (-3.2 %) | 1797 (-7.7 %) | 1766 (-9.3 %) |
 | sea-level Isp, s | 253.1 | 244.9 | 233.6 | 229.6 |
-| pe / p_sep at sea level (separated below 1) | 2.60 | 1.33 | 0.68 separated | 0.37 separated |
+| pe / \(p_{\mathrm{sep}}\) at sea level (separated below 1) | 2.60 | 1.33 | 0.68 separated | 0.37 separated |
 | Isp gain at 10 / 20 km / vacuum, s | - | +4.0 / +7.5 / +8.4 | +3.8 / +13.0 / +15.4 | -1.7 / +16.2 / +20.9 |
 | extension pays above | - | 5.4 km | 8.1 km | 10.5 km |
 | lowest Pc that flows full at sea level, bar | 25.8 | 46.6 | 84.8 | 146 |
@@ -96,7 +115,7 @@ Cooling of the extension at 60 bar: a radiation-cooled IN718 wall settles at 200
 
 The injector CdA, the chamber cylinder and the jacket channels are frozen. These results use the divergence-corrected thrust basis (no boundary-layer or kinetics loss), so the existing nozzle reads 1980 N, 257.3 s.
 
-| Swap | Thrust, N | Isp, s | Flow, kg/s | Fuel / LOx delivery, bar(g) | pe / p_sep |
+| Swap | Thrust, N | Isp, s | Flow, kg/s | Fuel / LOx delivery, bar(g) | pe / \(p_{\mathrm{sep}}\) |
 |---|---|---|---|---|---|
 | existing (eps 9.07, parabola) | 1980 | 257.3 | 0.784 | 80.2 / 71.0 | 2.60 |
 | 15 degree cone, eps 6 | 1962 | 255.0 | 0.784 | 79.6 / 71.0 | 4.57 |
@@ -126,16 +145,16 @@ A convex kink (cone at 18 degrees to area ratio 15, 7.7 degrees steeper than the
 | exit pressure | SP-125 Eq 1-20 (p7) gives eps from pe/pc at the equivalent gamma | `test_exit_pressure_from_isentropic_relations` |
 | thrust coefficient | perfect-gas closed form, SP-125 Eqs 1-18 to 1-20 | `test_thrust_coefficient_from_isentropic_relations` |
 | thrust gain | d(mdot u + pA) = p dA, so CF(eps2) - CF(eps1) = integral (p/pc - pa/pc) d eps | `test_thrust_gain_equals_wall_pressure_integral` |
-| thrust of the extended nozzle | F = mdot c* [lambda (dCF_vac - d(pe eps)/pc) + d(pe eps)/pc - (pa/pc) d eps] | `test_extension_thrust_changes_by_the_hand_formula` |
+| thrust of the extended nozzle | F = mdot \(c^*\) [lambda (dCF_vac - d(pe eps)/pc) + d(pe eps)/pc - (pa/pc) d eps] | `test_extension_thrust_changes_by_the_hand_formula` |
 | zero extension | equals `predict_fire` to round-off, fast and delivered | `test_zero_extension_*` |
 | equal-thrust altitude | the ambient pressure equals the mean wall pressure over the added area | `test_sea_level_penalty_crossover_and_vacuum_gain` |
-| joint axial force | integral of p dA over the extension = A_t pc (CF(eps2) - CF(eps1)) | `test_joint_axial_force_is_a_t_pc_times_the_cf_difference` |
+| joint axial force | integral of p dA over the extension = \(A_{t}\) pc (CF(eps2) - CF(eps1)) | `test_joint_axial_force_is_a_t_pc_times_the_cf_difference` |
 | radiation balance | pick T, derive h, the solver returns T | `test_radiation_balance_hand` |
-| heat-sink rise | T = T_aw - (T_aw - T0) exp(-h t / rho c delta); early rise q t / rho c delta | `test_heat_sink_temperature_rise_hand` |
+| heat-sink rise | T = \(T_{aw}\) - (\(T_{aw}\) - T0) exp(-h t / rho c delta); early rise q t / rho c delta | `test_heat_sink_temperature_rise_hand` |
 | mass | rho t pi (r1 + r2) slant | `test_extension_mass_is_density_thickness_cone_area` |
-| hoop stress, bending | (p_w - p_a) r / t; M = F x arm, sigma = M / (pi r^2 t) | `test_evaluate_extension_contract`, `test_side_load_inside_extension_gives_a_bending_moment` |
+| hoop stress, bending | (\(p_{w}\) - \(p_{a}\)) r / t; M = F x arm, sigma = M / (pi r^2 t) | `test_evaluate_extension_contract`, `test_side_load_inside_extension_gives_a_bending_moment` |
 | parabola limit | t* = (qy - yn)/(2 qy - yn - ye) on the Bezier through N, Q, E | `test_parabola_continuation_limit_is_the_parabola_hand` |
-| swap throat | mdot = Pc A_t / (eta c*) scales with A_t | `test_swap_throat_changes_flows_by_area_ratio` |
+| swap throat | mdot = Pc \(A_{t}\) / (eta \(c^*\)) scales with \(A_{t}\) | `test_swap_throat_changes_flows_by_area_ratio` |
 | cone lambda | (1 + cos alpha)/2 | `test_swap_divergent_part_only_keeps_what_is_frozen` |
 | Euler | thrust and joint wall pressure | `test_euler_thrust_and_joint_wall_pressure` |
 
@@ -159,11 +178,11 @@ A convex kink (cone at 18 degrees to area ratio 15, 7.7 degrees steeper than the
 
 - Separation uses the 1-D wall pressure (biased low for bells) and the Schmucker criterion (held-out error 23-26 %). Separated thrust is Kalt-Badal (cones only) with the full-flow loss decrement scaled by the attached momentum thrust, an assumption for continuity at the onset.
 - The divergence loss of a modified nozzle is an exit-angle estimate (SP-125 Eq 4-8 as a difference), conservative against Euler by 0.1 to 1 point. Euler is inviscid and perfect-gas: no separation, no kinetics.
-- The wall temperature of an extension uses the engine's Bartz basis; the CFD ratio table ends at x/r_t = 1.3 and its end value is held. No axial conduction, flange heat path, gas radiation or silica deposit.
-- Joint: force, stress and mass are for the shell only. No flange, bolts, seal, buckling or thermal stress. The side-load bending uses the unvalidated side-load model at K_g = 1.
+- The wall temperature of an extension uses the engine's Bartz basis; the CFD ratio table ends at \(x/r_{t}\) = 1.3 and its end value is held. No axial conduction, flange heat path, gas radiation or silica deposit.
+- Joint: force, stress and mass are for the shell only. No flange, bolts, seal, buckling or thermal stress. The side-load bending uses the unvalidated side-load model at \(K_{g}\) = 1.
 - A swapped throat copies the jacket channels by position: a real throat insert would be built with its own.
-- Not available: C-103, graphite, carbon-carbon, steel, titanium (no cited property table held); an emissivity of oxidised IN718; f_i; a flange and seal model; transient radiation + heat-sink conduction through the wall thickness; a measured extension case to compare with.
+- Not available: C-103, graphite, carbon-carbon, steel, titanium (no cited property table held); an emissivity of oxidised IN718; \(f_{i}\); a flange and seal model; transient radiation + heat-sink conduction through the wall thickness; a measured extension case to compare with.
 
 ## Sources
 
-NASA SP-8120 (nozzles) sec 2.1.2.1.4 p19, sec 2.2.4 p40-41, sec 3.2.4 p77; Huzel & Huang SP-125 Eqs 1-18 to 1-20 (p7), 4-7 and 4-8 (p89-90), Figs 4-12 and 4-14 (p90-91); Gross, NASA CR-160874, p15; Hart, NASA CR-167714, p108; NASA SP-8124 PDF p39; Kalt and Badal 1965; Schmucker, NASA TM-77395; Bartz 1955 and 1957; Powell, NASA TM 33-548; Agazhanov et al. 2019 (IN718 c_p and density). The models underneath are described in [test day](test-day.md), [nozzle separation](nozzle-separation.md), [nozzle losses](nozzle-losses.md) and [fast CFD](fast-cfd.md).
+NASA SP-8120 (nozzles) sec 2.1.2.1.4 p19, sec 2.2.4 p40-41, sec 3.2.4 p77; Huzel & Huang SP-125 Eqs 1-18 to 1-20 (p7), 4-7 and 4-8 (p89-90), Figs 4-12 and 4-14 (p90-91); Gross, NASA CR-160874, p15; Hart, NASA CR-167714, p108; NASA SP-8124 PDF p39; Kalt and Badal 1965; Schmucker, NASA TM-77395; Bartz 1955 and 1957; Powell, NASA TM 33-548; Agazhanov et al. 2019 (IN718 \(c_{p}\) and density). The models underneath are described in [test day](test-day.md), [nozzle separation](nozzle-separation.md), [nozzle losses](nozzle-losses.md) and [fast CFD](fast-cfd.md).

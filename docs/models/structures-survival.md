@@ -1,13 +1,20 @@
 ---
 stage: structure
+about:
+  Code: "`bsep_sim/structures/survival.py` (S10, S11, E23, S15, H21, S13, S14), `printed.py` (S16), `creep.py` (S12)"
+  Config: "`structures.meop_g`, `proof_factor`, `burst_factor`, `printed`, `n_fires`, `burn_time`, `header_wall`, `flange`, `injector_plate`. Results: `res.survival`, `res.summary[\"surv_*\"]`, flags starting `SURVIVAL:`"
+  Tests: "`tests/test_structures_survival.py`"
+  Hand checks: "group \"Survival\" of `bsep_sim/validation/handcalc.py`"
 ---
 # Structural survival checks: proof, burst, buckling, printed IN718, creep, throat growth, trapped liquid
 
-**Code:** `bsep_sim/structures/survival.py` (S10, S11, E23, S15, H21, S13, S14), `printed.py` (S16), `creep.py` (S12). Config: `structures.meop_g`, `proof_factor`, `burst_factor`, `printed`, `n_fires`, `burn_time`, `header_wall`, `flange`, `injector_plate`. Results: `res.survival`, `res.summary["surv_*"]`, flags starting `SURVIVAL:`.
-**Tests:** `tests/test_structures_survival.py`. **Hand calcs:** group "Survival" of `bsep_sim/validation/handcalc.py`.
-**Status:** every number is **UNVALIDATED for printed IN718 chambers**. No proof, burst, buckling or throat-growth test of one is held. The formulas are verified against hand values and, for creep, against the printed test points.
+These checks cover proof and burst pressure, buckling, printed IN718, creep, throat growth and trapped liquid.
 
-Pressures are gauge unless "abs". Properties come from `allowables.py` (the config's named IN718 conditions) or from the material registry for any other liner. A printed condition scales strength; it is never assumed.
+## Status
+
+Every number is UNVALIDATED for printed IN718 chambers. No proof, burst, buckling or throat-growth test of one is held. The formulas are VERIFIED against hand values and, for creep, against the published test points.
+
+Pressures are gauge unless marked "abs". Properties come from the named IN718 condition in the config, or from the material registry for any other liner. A printed condition scales the strength and has to be chosen.
 
 ## 1. S10 Proof and burst
 
@@ -23,16 +30,16 @@ The jacket is flow hardware, not a storage vessel, so the component class is use
 
 **MEOP.** The highest pressure the jacket can see: delivery pressure with the valve closed (zero flow). Default `feed.p_fuel_delivery - p_amb`. For a stand with a flow-dependent delivery chart, take the chart value at the engine flow. Take the stand's ICD maximum when the number goes to the stand operator. Valve-closing surge (water hammer) is not modelled; put it in `meop_g`.
 
-**Method.** Proof at room temperature against Sy(T_start), no yield; no gas pressure. Burst at the operating wall temperatures of the steady march against Su(T) of each member, primary (pressure) stress only, gas pressure of the firing subtracted. Thermal stress is secondary and excluded.
+**Method.** Proof at room temperature against Sy(\(T_{\mathrm{start}}\)), no yield; no gas pressure. Burst at the operating wall temperatures of the steady march against Su(T) of each member, primary (pressure) stress only, gas pressure of the firing subtracted. Thermal stress is secondary and excluded.
 
 | Member | Proof stress | Burst check |
 |---|---|---|
-| Closeout hoop (**bound**: closeout alone, no composite action) | p r_o / t_co, thin cylinder | same, Su(T_b) |
-| Closeout panel between ribs | p l^2 / (2 t^2), clamped strip | plastic collapse 4 Su t^2 / l^2 (M_p = Su t^2/4, collapse load 16 M_p / l^2) |
-| Liner ligament, coolant pressure with no gas | same | collapse, Su at the liner mean temperature, p_burst - p_g |
-| Ribs | p (l + w) / w (the repo's form, conservative by (l+w)/l) | Su(T_wc) |
-| Closeout + rib composite ring | p phi h / A (A = t_co + ribs; the liner is left out, hot and soft) | + p_g r |
-| Inlet / outlet header (only if `cooling.manifold` and `structures.header_wall` are set) | p d / (2 t), round-tube equivalent | burst factor 4.0 if under 38 mm OD |
+| Closeout hoop (**bound**: closeout alone, no composite action) | \(p r_o / t_{co}\), thin cylinder | same, Su(\(T_{b}\)) |
+| Closeout panel between ribs | \(p l^2 / (2 t^2)\), clamped strip | plastic collapse \(4 S_u t^2 / l^2\) (\(M_p = S_u t^2/4\), collapse load \(16 M_p / l^2\)) |
+| Liner ligament, coolant pressure with no gas | same | collapse, Su at the liner mean temperature, \(p_{\mathrm{burst}}\) - \(p_{g}\) |
+| Ribs | \(p (l + w) / w\) (the repo's form, conservative by (l+w)/l) | Su(\(T_{wc}\)) |
+| Closeout + rib composite ring | \(p \, \phi h / A\) (\(A = t_{co}\) + ribs; the liner is left out, hot and soft) | adds \(p_g r\) |
+| Inlet / outlet header (only if `cooling.manifold` and `structures.header_wall` are set) | \(p d / (2 t)\), round-tube equivalent | burst factor 4.0 if under 38 mm OD |
 
 **TC-A (wrought Haynes plate allowables, MEOP 90 bar(g)).**
 
@@ -52,9 +59,25 @@ Under a printed condition (section 3): the as-built and solution-only Li 2024 co
 
 Scenarios: **start-up** (cold wall, coolant at MEOP, gas at ambient), **shutdown** (steady wall temperatures, coolant at MEOP, gas at ambient: the hot liner under full coolant pressure), **steady** (firing p_c(x) - p_g(x)).
 
-1. **Ligament between ribs**, clamped plate strip: sigma_E = pi^2 E t^2 / (3 (1 - nu^2) l^2) (Timoshenko and Gere, strip with both loaded edges clamped, coefficient 4). Johnson's inelastic curve above sigma_E = Sy/2. Beam-column amplification 1/(1 - sigma_c/sigma_E) and linear interaction sigma_c/sigma_cr + sigma_b/Sy <= 1. The membrane compression sigma_c comes from the closeout + rib composite ring, (p phi h + p_g r)/A, which is **tension** in every scenario: the liner is tied to the closeout by ribs about 100 times stiffer than its own ring, so it carries no net ring compression from the coolant. The margin is then the bending margin. The closeout-restraint membrane compression (secondary) is compared with sigma_E as a reserve factor, not combined with bending; the gradient stress is bending-type and excluded.
+1. **Ligament between ribs**, clamped plate strip:
+
+    \[
+    \sigma_E = \frac{\pi^2 E t^2}{3 (1 - \nu^2) l^2}
+    \]
+
+    (Timoshenko and Gere, strip with both loaded edges clamped, coefficient 4). Johnson's inelastic curve applies above \(\sigma_E = S_y/2\). The beam-column amplification is \(1/(1 - \sigma_c/\sigma_E)\) and the linear interaction \(\sigma_c/\sigma_{cr} + \sigma_b/S_y \le 1\). The membrane compression \(\sigma_c\) comes from the closeout + rib composite ring, \((p \, \phi h + p_g r)/A\), which is **tension** in every scenario: the liner is tied to the closeout by ribs about 100 times stiffer than its own ring, so it carries no net ring compression from the coolant. The margin is then the bending margin. The closeout-restraint membrane compression (secondary) is compared with \(\sigma_E\) as a reserve factor, not combined with bending; the gradient stress is bending-type and excluded.
 2. **Liner with no rib support**, NASA SP-8007 (1968) Sec. 4.2.3: eq (14) minimised over the buckle aspect ratio with the correlation factor 0.75 (eq 20), and the oval mode eq (19) with 0.90 (eq 21). The oval value is a floor (n = 2), so the larger is used. This is not the TC-A case; it exposes the dependence on the ties.
-3. **Liner as a ring on an elastic foundation** of the rib ties in series with the closeout hoop membrane: q_cr = min over n >= 2 of (n^2 - 1) E I / R^3 + k R / (n^2 - 1), times 0.75. k = 1/(1/k_rib + 1/k_co), k_rib = E w / ((l + w) h), k_co = E t_co / r_o^2. The ring term is Timoshenko and Gere's; the foundation term is derived here by adding the foundation strain energy and is **not checked against the book**; the 0.75 is the SP-8007 factor applied by analogy.
+3. **Liner as a ring on an elastic foundation** of the rib ties in series with the closeout hoop membrane: 
+
+    \[
+    q_{cr} = 0.75 \, \min_{n \ge 2} \left[ \frac{(n^2 - 1) E I}{R^3} + \frac{k R}{n^2 - 1} \right]
+    \]
+
+    \[
+    \frac{1}{k} = \frac{1}{k_{rib}} + \frac{1}{k_{co}}, \qquad k_{rib} = \frac{E w}{(l + w) h}, \qquad k_{co} = \frac{E t_{co}}{r_o^2}
+    \]
+
+    The ring term is Timoshenko and Gere's; the foundation term is derived here by adding the foundation strain energy and is **not checked against the book**; the 0.75 is the SP-8007 factor applied by analogy.
 
 **TC-A, MEOP 87.5 bar(g):**
 
@@ -64,7 +87,7 @@ Scenarios: **start-up** (cold wall, coolant at MEOP, gas at ambient), **shutdown
 | Shutdown | **4.3** (hot wall, Sy at 1240 K) | 110 | 9.6 | -0.74 |
 | Steady | 17 | 110 | 10.8 | -0.71 |
 
-Unsupported liner: SP-8007 critical pressure 27.9 bar against 87.5 bar. **The 0.8 mm liner depends on its rib ties and the closeout** for external pressure; if the ties are lost it buckles. The tie strength is checked in S10 (rib margin 26 at burst). The ligament is stocky (l/t = 1.9, sigma_E 156 GPa), so it yields long before it buckles; the hot-compression failure is plastic (Melan ratio 1.62, existing screen), not elastic buckling.
+Unsupported liner: SP-8007 critical pressure 27.9 bar against 87.5 bar. **The 0.8 mm liner depends on its rib ties and the closeout** for external pressure; if the ties are lost it buckles. The tie strength is checked in S10 (rib margin 26 at burst). The ligament is stocky (l/t = 1.9, \(\sigma_{E}\) 156 GPa), so it yields long before it buckles; the hot-compression failure is plastic (Melan ratio 1.62, existing screen), not elastic buckling.
 
 ## 3. S16 Printed (LPBF) IN718
 
@@ -99,16 +122,16 @@ Reading: strength is not what changes the answer; **ductility is**. The wrought 
 
 ## 4. S12 Creep and stress rupture for short fires
 
-`creep.py`. Rupture time from the only held tabulated IN718 rupture tests above 1033 K: Chen, Dong, Yao, Metals and Materials International 27 (2021) 970-984, **wrought** disc material, 25-150 MPa: 800 C 150 MPa 69.6 h and 100 MPa 172.5 h, 850 C 100 MPa 24.1 h, 900 C 75 MPa 8.3 h, n = 1.6, 1.7, 2.3, apparent Q 446-492 kJ/mol. Anchors t0 (s0/s)^n at 1073, 1123 and 1173 K (n at 800 C is the slope of the two printed ruptures, 2.24; at 850 and 900 C the printed creep exponent stands in for the rupture exponent), ln t linear in 1/T between them. Below 1073 K the 1073 K value is held (a lower bound on life); above 1173 K the largest printed Q (491.8 kJ/mol) extrapolates; no credit below 25 MPa. Life fraction = sum of dt / t_r.
+`creep.py`. Rupture time from the only held tabulated IN718 rupture tests above 1033 K: Chen, Dong, Yao, Metals and Materials International 27 (2021) 970-984, **wrought** disc material, 25-150 MPa: 800 C 150 MPa 69.6 h and 100 MPa 172.5 h, 850 C 100 MPa 24.1 h, 900 C 75 MPa 8.3 h, n = 1.6, 1.7, 2.3, apparent Q 446-492 kJ/mol. Anchors \(t_0 (\sigma_0/\sigma)^n\) at 1073, 1123 and 1173 K (n at 800 C is the slope of the two printed ruptures, 2.24; at 850 and 900 C the printed creep exponent stands in for the rupture exponent), ln t linear in 1/T between them. Below 1073 K the 1073 K value is held (a lower bound on life); above 1173 K the largest printed Q (491.8 kJ/mol) extrapolates; no credit below 25 MPa. The life fraction is \(\sum \Delta t / t_r\).
 No Larson-Miller parameter is used: its constant is not held for IN718 above 1033 K (the ORNL Brinkman equation stops at 760 C). Creep strain uses the Garcia 1994 / Deng 2024 hot-working estimate at 14 MPa, a three-decade spread, and is reported for the primary stress only (it is not anchored above that).
 
-**TC-A** (3 fires x 5 s at the steady hot-face temperature, worst station x = -255 mm, 1243 K, 71 K above the last tested temperature): hot face held at yield (84 MPa, the thermal-stress bound; the stress relaxes) **life fraction 0.011**, t_r 1320 s (extrapolated); primary stress (7 MPa, floored to 25 MPa) 0.0007 and a creep strain of order 1e-7 with a spread of three decades. Using the transient solver's hot-face history at that station (4.35 s above 1033 K, peak 1237 K), 84 MPa: 0.0008 per fire, 0.0023 for three. The data stop at 1173 K: **the TC-A wall temperature is above them**, so these are extrapolations; the printed-condition runs have no creep data at all.
+**TC-A** (3 fires x 5 s at the steady hot-face temperature, worst station x = -255 mm, 1243 K, 71 K above the last tested temperature): hot face held at yield (84 MPa, the thermal-stress bound; the stress relaxes) **life fraction 0.011**, \(t_{r}\) 1320 s (extrapolated); primary stress (7 MPa, floored to 25 MPa) 0.0007 and a creep strain of order 1e-7 with a spread of three decades. Using the transient solver's hot-face history at that station (4.35 s above 1033 K, peak 1237 K), 84 MPa: 0.0008 per fire, 0.0023 for three. The data stop at 1173 K: **the TC-A wall temperature is above them**, so these are extrapolations; the printed-condition runs have no creep data at all.
 
 ## 5. E23 Throat growth
 
-Free hot-face thermal strain eps(T_wg) is an upper bound; the closeout-restrained ring strain eps0 (liner, ribs and closeout share one mean strain, as in `chamber_wall.py`) is the best estimate. Pressure-induced elastic strain is not added. Effect at **fixed mass flow and c\***: Pc scales with 1/A_t; thrust from the CEA C_f at the new Pc and area ratio (exit grows with its own cooler wall).
+Free hot-face thermal strain eps(\(T_{wg}\)) is an upper bound; the closeout-restrained ring strain eps0 (liner, ribs and closeout share one mean strain, as in `chamber_wall.py`) is the best estimate. Pressure-induced elastic strain is not added. Effect at **fixed mass flow and c\***: Pc scales with 1/A_t; thrust from the CEA \(C_{f}\) at the new Pc and area ratio (exit grows with its own cooler wall).
 
-| TC-A throat (x = 0, T_wg 1199 K) | Ring-restrained | Free hot face |
+| TC-A throat (x = 0, \(T_{wg}\) 1199 K) | Ring-restrained | Free hot face |
 |---|---|---|
 | Radius growth | 4.8 mm per m = **+40 um** (0.48 %) | +130 um (1.6 %) |
 | Throat area | +0.97 % | +3.2 % |
@@ -120,7 +143,7 @@ Hand check: 17.2e-6 /K (Haynes mean 25-900 C) x 906 K = 1.55 % against 1.58 % (r
 
 ## 6. S15 Trapped liquid and H21 soak-back
 
-**Trapped IPA.** Closed in at (T0, p0) and heated, liquid IPA follows the Scalabrin-Stringari equation of state at constant density (`props/ipa.py`; exact for the model, 280-600 K, 50 MPa). The closeout compliance, volume strain p r / (E t) (5/2 - 2 nu) = 2e-13 per Pa, is four decades below IPA's compressibility (about 1e-9 per Pa): the jacket is rigid for this purpose.
+**Trapped IPA.** Closed in at (T0, p0) and heated, liquid IPA follows the Scalabrin-Stringari equation of state at constant density (`props/ipa.py`; exact for the model, 280-600 K, 50 MPa). The closeout compliance, volume strain \(\frac{p r}{E t} \left( \frac{5}{2} - 2 \nu \right) = 2 \times 10^{-13}\) per Pa, is four decades below IPA's compressibility (about 1e-9 per Pa): the jacket is rigid for this purpose.
 TC-A, cold jacket at 82 bar abs: **0.9 K of heating reaches MEOP (91 bar abs), 5.4 K reaches the 135 bar(g) proof pressure**, about 10 bar per K. A jacket closed at both ends after cut-off needs relief or an open outlet.
 
 **Soak-back bound.** Adiabatic equalisation of one rib pitch (liner, ribs, closeout, coolant in the channel) with no heat loss and no gas-side cooling: an upper bound on coolant heating. At all 150 stations the equalised coolant temperature is far above the cold coolant: 53 stations reach 546 to 600 K (a rise of 210 to 280 K) and 97 reach 600 to 715 K, past the EoS limit and above IPA's 508 K critical point, where the liquid model ends and the fluid flashes or decomposes. Every valid station exceeds the 50 MPa EoS ceiling (more than 500 bar) for a rigid closed jacket. So **if liquid is trapped in a closed jacket on a hot wall, the pressure is not bounded by this model and the jacket must not be closed**.
@@ -129,8 +152,14 @@ TC-A, cold jacket at 82 bar abs: **0.9 K of heating reaches MEOP (91 bar abs), 5
 ## 7. S13 Flange bolts and S14 injector plate
 
 Functions `flange_check` and `clamped_plate`, optional config `structures.flange` and `structures.injector_plate`. **TC-A values: not set** (no flange, bolt, seal or plate geometry is in the config; `analyze()` reports `survival["optional"] == {}`).
-- Flange: bolt load = p pi/4 D_seal^2 + gasket load, shared over n bolts; margin to bolt proof and ultimate strength; separation margin if a preload stress is given. Seal compression and thermal mismatch are not modelled.
-- Plate: clamped circular plate, uniform pressure, Roark Table 11.2 case 10a: sigma_edge = 3 p a^2/(4 t^2), sigma_centre = 3(1 + nu) p a^2/(8 t^2), w = 3 (1 - nu^2) p a^4/(16 E t^3). Dome and thermal stress are not modelled.
+- Flange: bolt load = \(p \frac{\pi}{4} D_{seal}^2\) + gasket load, shared over n bolts; margin to bolt proof and ultimate strength; separation margin if a preload stress is given. Seal compression and thermal mismatch are not modelled.
+- Plate: clamped circular plate, uniform pressure, Roark Table 11.2 case 10a: 
+
+    \[
+    \sigma_{edge} = \frac{3 p a^2}{4 t^2}, \qquad \sigma_{centre} = \frac{3 (1 + \nu) p a^2}{8 t^2}, \qquad w = \frac{3 (1 - \nu^2) p a^4}{16 E t^3}
+    \]
+
+    Dome and thermal stress are not modelled.
 
 ## Hand calcs (group "Survival")
 
@@ -140,9 +169,9 @@ Bands fixed in the code before the comparison.
 |---|---|---|---|
 | Closeout hoop at proof | Lame thick cylinder, inner surface | 0.99-1.02 | 1.000 |
 | Unsupported-liner buckling, multi-lobe | SP-8007 eq (16) closed form against the minimisation of eq (14) | 0.97-1.03 | 0.979 |
-| Liner on ties | continuous-n minimum 2 gamma sqrt(k E I)/R | 0.95-1.001 | 0.996 |
+| Liner on ties | continuous-n minimum \(2 \gamma \sqrt{k E I}/R\) | 0.95-1.001 | 0.996 |
 | Throat free thermal strain | Haynes printed mean CTE 25-900 C | 0.95-1.05 | 0.983 |
-| Heating to reach MEOP, trapped IPA | (dp/dT) at constant density = beta/kappa_T from density derivatives | 0.97-1.03 | 1.000 |
+| Heating to reach MEOP, trapped IPA | \((\partial p / \partial T)_\rho = \beta/\kappa_T\) from density derivatives | 0.97-1.03 | 1.000 |
 | Rupture time at 900 C, 75 MPa | the printed test (8.3 h) | 0.999-1.001 | 1.000 |
 
 All six line up. These check that the code computes what the formulas say; they do not validate the formulas for a printed chamber.

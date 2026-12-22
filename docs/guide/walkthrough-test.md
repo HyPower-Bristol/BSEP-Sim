@@ -94,7 +94,7 @@ The range of readings comes from how far the model missed on other engines. It i
 
 <figure markdown>
 ![The pre-fire sheet for the demo engine](../img/app/test-sheet.webp)
-<figcaption>The pre-fire sheet, built from the prediction and the plan.</figcaption>
+<figcaption>The top of the pre-fire sheet, built from the prediction and the plan. The red lines and sign-off follow below it.</figcaption>
 </figure>
 
 !!! warning "After cut-off, never close the fuel jacket"

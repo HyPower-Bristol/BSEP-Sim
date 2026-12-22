@@ -4,6 +4,7 @@
 
 1. Lists that directly follow a paragraph get the blank line Python-Markdown needs, so pages read the same on GitHub.
 2. `facts:` in a page's front matter becomes the summary table under its title, with the ranks read from docs/status/features.csv.
+   A page still in the older layout uses `about:` for the same table, without the check on its sources.
 3. `[@key]` becomes a citation of docs/references.bib, `<!-- references -->` the page's reference list and `<!-- bibliography -->` the full list.
 4. Colours, stage names, icons and the logo come from the app's own files through docs/tools/app_style.py. `stage: cooling` in the front
    matter gives a page that stage's accent, icon and the strip above its title. `:stage-cooling:`, `:mark-pass:` and `:icon-play:` place
@@ -211,7 +212,9 @@ def on_page_markdown(markdown, page, config, files):
             log.warning("%s: a theory page has to cite at least one source", src)
         if keys and "<!-- references -->" not in markdown:
             log.warning("%s: cites sources but has no <!-- references --> list", src)
-        markdown = re.sub(r"^# .+$", lambda m: m[0] + "\n" + _facts(page.meta["facts"], page), markdown, count=1, flags=re.M)
+    summary = page.meta.get("facts") or page.meta.get("about")
+    if summary:
+        markdown = re.sub(r"^# .+$", lambda m: m[0] + "\n" + _facts(summary, page), markdown, count=1, flags=re.M)
 
     if stage:
         markdown = re.sub(r"^# ", lambda m: _strip(stage, src, config) + m[0], markdown, count=1, flags=re.M)

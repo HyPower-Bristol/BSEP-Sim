@@ -1,37 +1,39 @@
 ---
 stage: cooling
+about:
+  Code: "`bsep_sim/heat/coolant.py`"
+  Tests: "`tests/test_heat_coolant.py`"
+  Screening: "`bsep_sim/heat/screening.py`; check script `tools/screen_sc_oxygen.py`"
+  Scripts: "`tools/validate_sc_oxygen.py`, which writes `data/validation/sc_oxygen_spencer_residuals.csv`"
 ---
 # Coolant-side heat transfer: supercritical oxygen
 
-**Code:** `bsep_sim/heat/coolant.py`.
-**Tests:** `tests/test_heat_coolant.py`.
-**Screening:** `bsep_sim/heat/screening.py`; check script `tools/screen_sc_oxygen.py`.
-**Validation script:** `tools/validate_sc_oxygen.py`, which writes `data/validation/sc_oxygen_spencer_residuals.csv`.
+Four published correlations for the heat transfer coefficient of supercritical oxygen in a heated channel.
 
-**Status:**
-- Spencer-Rousar Eq. 7 is VERIFIED: the transcription and the code reproduce the report's stated fit.
-- It has no held-out validation in the open data held here; its only independent check is Price 1980 (below).
-- Dittus-Boelter, Taylor 1968 and Spencer-Rousar Case 21, tested on O2 data they were not fitted to, FAIL in the pressure window nearest TC-A.
-- TC-A LOx-coolant heat transfer is therefore UNVALIDATED. Its in-sample spread is stated below, labelled as in-sample.
+## Status
+
+- Spencer-Rousar Eq. 7 is VERIFIED. The code reproduces the report's stated fit. It has no held-out validation in the open data held here, and its only independent check is Price 1980 (below).
+- Dittus-Boelter, Taylor 1968 and Spencer-Rousar Case 21 were tested on oxygen data they were not fitted to. They fail in the window just above the critical pressure, 5 to 12 MPa.
+- LOx-coolant heat transfer in an engine is therefore UNVALIDATED. Its in-sample spread is given below and labelled as in-sample.
 
 ## Correlations
 
-All are written in bulk-referenced groups: Nu_b = hD/k_b, Re_b = GD/μ_b, Pr_b. They take the property ratios carried on a heated-tube data card, so the same functions run on tabulated data or on property-model output.
+All are written in groups based on the bulk state, \(Nu_b = h D / k_b\), \(Re_b = G D / \mu_b\) and \(Pr_b\). They take the property ratios carried on a heated-tube data card, so the same functions run on tabulated data or on property-model output.
 
 | Function | Source | Form | Basis |
 |---|---|---|---|
-| `spencer_rousar_eq7` | Spencer & Rousar, NASA CR-135339 (1977) Eq. 7, image-checked | 0.0025 Re_b Pr_b^0.4 (ρ_b/ρ_w)^−½ (k_b/k_w)^½ (c̄_p/c_p,b)^⅔ (P/P_cr)^−⅕ (1 + 2/(l/d)) | Supercritical O2, 1.75-34.6 MPa, q to 90 MW/m² (Table V ranges in `RANGE_SR7`); stated "over 95 % within ±30 %" of its own data |
-| `spencer_rousar_case21` | same report, Case 21 (Fig. 15) | 0.00905 Re_b^0.95 Pr_b^0.4 (ρ_b/ρ_w)^−0.630 (k_b/k_w)^0.694 (P/P_cr)^−0.561 (1 + 2/(l/d)) | Fitted to the 1977 investigation's 17-34.5 MPa data only |
-| `taylor1968` | Taylor, NASA TM X-52437 (1968) Eq. (1) | 0.023 Re_b^0.8 Pr_b^0.4 (T_w/T_b)^−(0.57 − 1.59/(x/D)) | Hydrogen, 4622 points |
-| `dittus_boelter` | heating form, McAdams constant | 0.023 Re_b^0.8 Pr_b^0.4 | Constant-property baseline |
+| `spencer_rousar_eq7` | Spencer & Rousar, NASA CR-135339 (1977) Eq. 7, image-checked | \(0.0025 \, Re_b Pr_b^{0.4} \left(\frac{\rho_b}{\rho_w}\right)^{-1/2} \left(\frac{k_b}{k_w}\right)^{1/2} \left(\frac{\bar c_p}{c_{p,b}}\right)^{2/3} \left(\frac{P}{P_{cr}}\right)^{-1/5} \left(1 + \frac{2}{l/d}\right)\) | Supercritical O2, 1.75-34.6 MPa, q to 90 MW/m² (Table V ranges in `RANGE_SR7`); stated "over 95 % within ±30 %" of its own data |
+| `spencer_rousar_case21` | same report, Case 21 (Fig. 15) | \(0.00905 \, Re_b^{0.95} Pr_b^{0.4} \left(\frac{\rho_b}{\rho_w}\right)^{-0.630} \left(\frac{k_b}{k_w}\right)^{0.694} \left(\frac{P}{P_{cr}}\right)^{-0.561} \left(1 + \frac{2}{l/d}\right)\) | Fitted to the 1977 investigation's 17-34.5 MPa data only |
+| `taylor1968` | Taylor, NASA TM X-52437 (1968) Eq. (1) | \(0.023 \, Re_b^{0.8} Pr_b^{0.4} \left(\frac{T_w}{T_b}\right)^{-(0.57 - 1.59/(x/D))}\) | Hydrogen, 4622 points |
+| `dittus_boelter` | heating form, McAdams constant | \(0.023 \, Re_b^{0.8} Pr_b^{0.4}\) | Constant-property baseline |
 
 Price (NASA TM-81503, 1980) prints Eq. 7 with every constant identical. The Aerojet CR-171713 version (coefficient 0.025, density ratio to +½) conflicts with it and is not used ([sources/coolant/19780009399](../sources/coolant/19780009399.md)).
 
 ## Data
 
-Spencer & Rousar CR-135339 Table VII, cards 1-714, transcribed with per-cell flags. Of 644 printed rows, 503 have every needed cell readable. Each card carries Re_b, Pr_b, Nu_b and the property ratios as the authors computed them with their 1977 oxygen properties; Nu uses h = q/(T_inner wall − T_bulk), checked against the report's Table II printout.
+Spencer & Rousar CR-135339 Table VII, cards 1-714, transcribed with per-cell flags. Of 644 printed rows, 503 have every needed cell readable. Each card carries \(Re_{b}\), \(Pr_{b}\), \(Nu_{b}\) and the property ratios as the authors computed them with their 1977 oxygen properties; Nu uses \(h = q / (T_{wall,inner} - T_{bulk})\), checked against the report's Table II printout.
 
-These printed groups are used directly. The test therefore does not depend on `props/oxygen.py`, whose EOS validity ends at 300 K, below most of these wall temperatures. P_cr = 5.043 MPa (the report's value is not stated in the pages read).
+These printed groups are used directly. The test therefore does not depend on `props/oxygen.py`, whose EOS validity ends at 300 K, below most of these wall temperatures. \(P_{cr}\) = 5.043 MPa (the report's value is not stated in the pages read).
 
 The cards come in three blocks:
 
@@ -47,7 +49,7 @@ Roles, fixed before running:
 
 ## Results
 
-Deviation = Nu_pred/Nu_meas − 1:
+The deviation is \(Nu_{pred}/Nu_{meas} - 1\).
 
 | Correlation | Block | n | AAD % | Bias % | Within ±30 % | Role |
 |---|---|---|---|---|---|---|
@@ -57,7 +59,7 @@ Deviation = Nu_pred/Nu_meas − 1:
 | Dittus-Boelter | all | 503 | 38.4 | +10.3 | 58 % | held out |
 | Taylor 1968 | all | 503 | 39.5 | −34.7 | 30 % | held out |
 
-By pressure, for the window nearest TC-A: 5.04-12 MPa, which contains only Powell cards at 5.45-7.41 MPa (P/P_cr 1.08-1.47, T_b 106-566 K, T_w 333-1000 K, q ≤ 14.2 MW/m², G ≤ 27×10³ kg m⁻² s⁻¹):
+By pressure, for the window nearest TC-A: 5.04-12 MPa, which contains only Powell cards at 5.45-7.41 MPa (P/P_cr 1.08-1.47, \(T_{b}\) 106-566 K, \(T_{w}\) 333-1000 K, q ≤ 14.2 MW/m², G ≤ 27×10³ kg m⁻² s⁻¹):
 
 | Correlation | n | AAD % | Bias % | Median % | Within ±30 % |
 |---|---|---|---|---|---|
@@ -86,13 +88,13 @@ By pressure, for the window nearest TC-A: 5.04-12 MPa, which contains only Powel
 
 `bsep_sim/heat/screening.py` raises flags; it does not predict. It is based on Hendricks, Simoneau & Smith (NTRS 19710003560, printed pp. 18-19).
 
-**Region IV** is the near-critical region: 0.8 < P/P_cr < 3, with bulk temperature from T_sat(0.8 P_cr) up to about T*. T* is the transposed critical temperature, where c_p peaks on the isobar (`t_pseudocritical`).
+**Region IV** is the near-critical region: 0.8 < P/P_cr < 3, with bulk temperature from T_sat(0.8 \(P_{cr}\)) up to about T*. T* is the transposed critical temperature, where \(c_{p}\) peaks on the isobar (`t_pseudocritical`).
 - In this region Dittus-Boelter-type forms "do not correlate", and wall-temperature spikes were reported (Powell, LOX).
 - The boundaries were drawn for hydrogen; the source calls them "probably reasonable" for other fluids.
 
-**Second flag (`film_straddles`):** T_b < T* < T_w, i.e. the Eckert parameter lies in (0, 1).
+**Second flag (`film_straddles`):** \(T_{b}\) < T* < \(T_{w}\), i.e. the Eckert parameter lies in (0, 1).
 
-**Check on the O2 cards.** Script: `tools/screen_sc_oxygen.py`. The screen was defined before the split was examined. For O2, T_sat(0.8 P_cr) = 148.87 K.
+**Check on the O2 cards.** Script: `tools/screen_sc_oxygen.py`. The screen was defined before the split was examined. For O2, T_sat(0.8 \(P_{cr}\)) = 148.87 K.
 
 | Subset | n | Eq. 7 (in-sample): bias %, within ±30 % | Dittus-Boelter: bias %, within ±30 % | Taylor 1968: bias %, within ±30 % |
 |---|---|---|---|---|
@@ -118,5 +120,5 @@ By pressure, for the window nearest TC-A: 5.04-12 MPa, which contains only Powel
 
 At 80-100 bar delivery, both coolants sit inside Hendricks' pressure band.
 - **LOx:** it enters near 90-100 K and region IV begins at a bulk temperature of 148.9 K. A LOx jacket that heats the oxygen past about 149 K is in region IV, where only Eq. 7 has any O2 support, and that support is in-sample.
-- **IPA:** T_sat(0.8 P_cr) = 495.1 K (Scalabrin ancillary), so region IV begins at a bulk temperature of 495 K. Any wall hotter than 540-554 K straddles T*.
-- No IPA heated-tube data in the near-critical band are held, so an IPA-cooled design must keep T_w below T* or carry the flag.
+- **IPA:** T_sat(0.8 \(P_{cr}\)) = 495.1 K (Scalabrin ancillary), so region IV begins at a bulk temperature of 495 K. Any wall hotter than 540-554 K straddles T*.
+- No IPA heated-tube data in the near-critical band are held, so an IPA-cooled design must keep \(T_{w}\) below T* or carry the flag.

@@ -123,6 +123,7 @@ html{font-size:125%}
 [data-md-color-scheme] .md-nav--secondary .md-nav__link{margin:0;padding:.13rem 0;color:var(--ink2)}
 [data-md-color-scheme] .md-nav--secondary .md-nav__item{padding:0}
 [data-md-color-scheme] .md-nav--secondary .md-nav__list{padding:0}
+[data-md-color-scheme] .md-nav--secondary .md-nav__link+.md-nav{margin-bottom:.18rem}
 [data-md-color-scheme] .md-nav--secondary .md-nav .md-nav__link{padding-left:.6rem}
 [data-md-color-scheme] .md-nav--secondary .md-nav__link:is(:hover,:focus){color:var(--mod)}
 [data-md-color-scheme] .md-nav--secondary .md-nav__link--active{color:var(--mod);font-weight:600}
@@ -216,7 +217,7 @@ html{font-size:125%}
 [data-md-color-scheme] .md-typeset .facts td:first-child{width:6.4rem;color:var(--mod);font-weight:600;white-space:nowrap}
 [data-md-color-scheme] .md-typeset .facts td:first-child a{color:inherit}
 [data-md-color-scheme] .md-typeset .rank{display:inline-block;font-size:.58rem;font-weight:600;line-height:1.45;padding:0 .3rem;border:1px solid currentColor;background:var(--surf);white-space:nowrap;margin-right:.15rem}
-[data-md-color-scheme] .rank.r5{color:var(--st-ok)}[data-md-color-scheme] .rank.r4{color:var(--st-stale)}
+[data-md-color-scheme] .rank.r5{color:color-mix(in srgb,var(--st-ok) 72%,var(--ink))}[data-md-color-scheme] .rank.r4{color:var(--st-stale)}
 [data-md-color-scheme] .rank.r3,[data-md-color-scheme] .rank.r2{color:color-mix(in srgb,var(--st-warn) 72%,var(--ink))}[data-md-color-scheme] .rank.r1{color:var(--ink3)}
 
 /* equations scroll inside their own box on a narrow screen */

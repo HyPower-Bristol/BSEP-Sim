@@ -1,9 +1,16 @@
+---
+about:
+  Commands: "`bsep optimise study.yaml`, `bsep trade study.yaml`, `bsep sweep CONFIG --kind ...`"
+  Study files: "`configs/studies/`, with results in `runs/studies/`"
+  Code: "`bsep_sim/optimise/`"
+  Tests: "`tests/test_optimise.py`"
+---
 # Design optimiser, trade studies, sweeps and fixed/solved problems
 
 !!! warning "The "recommended design" column predates the current bell"
     The study below was run on TC-A with a different bell contour. The optimiser clears a given `lambda_div` when the bell changes. IN718 conductivity was corrected after the study, so its wall temperatures are 7 to 35 K too low.
 
-Status 2026-12-16: built and tested (`tests/test_optimise.py`, 32 tests, all pass). The three studies below were run for real; their folders are in `runs/studies/`. Results sit on model error (see the warning), and none of the TC-A numbers here has been checked against a fire. Package: `bsep_sim/optimise/`. Specs: `configs/studies/`. CLI: `bsep optimise study.yaml`, `bsep trade study.yaml`, `bsep sweep CONFIG --kind ...`.
+The optimiser searches the design variables you name for the best value of an objective, within the limits you set. The numbers on this page come from three real studies. They carry the errors of the models underneath, and none of them has been checked against a fire.
 
 ## Read this first
 
@@ -34,11 +41,11 @@ Method: differential evolution plus coordinate refine, seed 1. 564 designs, 409 
 | Jacket pressure drop | 9.24 bar | 10.57 bar |
 | Check at 150 stations, direct IPA properties | 1254.1 K, margin +2.07 bar | 1249.2 K, margin **-0.05 bar** |
 
-**What it found.** The macros reproduce the recommended design exactly (9 channels, gable 38.72 deg, split at x/r_t -2.82 and 2.56 against -2.8 and 2.6), and the optimiser does not find a different design: it finds the same one, 5 K cooler (0.4 %), by spending 2 bar of the pressure margin. Three of the five variables end on a limit (throat height at the 1.5 mm print limit, pinch start at its range end, the pressure margin at zero), and at 150 stations the optimum is 0.05 bar short, so it sits on the limit within the numerical resolution. With 1 bar of margin kept the best is 1248.8 K. Reading: the recommended layout is at the optimum of this family; the remaining lever is the heat load, not the channels. Sensitivity around the best (step 5 % of the range): helix angle 4 K, throat height 5.5 K, the others under 0.1 K; rank correlation with the wall: throat height +0.80, helix -0.65.
+**What it found.** The macros reproduce the recommended design exactly (9 channels, gable 38.72 deg, split at \(x/r_{t}\) -2.82 and 2.56 against -2.8 and 2.6), and the optimiser does not find a different design: it finds the same one, 5 K cooler (0.4 %), by spending 2 bar of the pressure margin. Three of the five variables end on a limit (throat height at the 1.5 mm print limit, pinch start at its range end, the pressure margin at zero), and at 150 stations the optimum is 0.05 bar short, so it sits on the limit within the numerical resolution. With 1 bar of margin kept the best is 1248.8 K. Reading: the recommended layout is at the optimum of this family; the remaining lever is the heat load, not the channels. Sensitivity around the best (step 5 % of the range): helix angle 4 K, throat height 5.5 K, the others under 0.1 K; rank correlation with the wall: throat height +0.80, helix -0.65.
 
 ### Study 2: wall temperature against delivered Isp over Pc and O/F
 
-Method: NSGA-II (plain numpy), 12 x 2 population, 18 generations, seed 1. 439 designs, 391 feasible, 48 infeasible, none crashed; 157 on the front. 749 s on 4 cores (2794 s of analysis, with losses and boundary-layer terms). Nozzle area ratio fixed at 9.07, so exit pressure moves with Pc. The heat-load tables are for 60 bar and are carried to other Pc by x/r_t (an extrapolation, flagged by the analysis).
+Method: NSGA-II (plain numpy), 12 x 2 population, 18 generations, seed 1. 439 designs, 391 feasible, 48 infeasible, none crashed; 157 on the front. 749 s on 4 cores (2794 s of analysis, with losses and boundary-layer terms). Nozzle area ratio fixed at 9.07, so exit pressure moves with Pc. The heat-load tables are for 60 bar and are carried to other Pc by \(x/r_{t}\) (an extrapolation, flagged by the analysis).
 
 Pareto front, every sixth or so design (wall is the worse of the two cases; delivered Isp includes divergence, boundary-layer and kinetic losses at the input c* efficiency 0.94):
 
@@ -139,7 +146,7 @@ All in `bsep_sim.optimise`; every object pickles.
 - Pareto sets from NSGA-II hold near-duplicates (157 designs on a front that is a curve); thin them for display.
 - Differential evolution is a heuristic: a second seed can end elsewhere on a flat optimum. The optimum is not proven.
 - The full-analysis problems in `problem.py` support: one-dimensional or multi-dimensional root solves on metrics, sweeps over ranges, and search with targets as tolerance limits. Nested root solves inside a search are only done for the core sizing chain.
-- Chug margin is recorded, not constrained: all TC-A designs here have injector dP/Pc 0.2, which is not unconditionally stable (margin -1.5).
+- Chug margin is recorded, not constrained: all TC-A designs here have injector \(\Delta P/P_c\) 0.2, which is not unconditionally stable (margin -1.5).
 
 ## Studies in the CAE front end (`/cae`, Studies tab)
 

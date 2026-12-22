@@ -1,29 +1,41 @@
 ---
 stage: nozzle
+about:
+  Code: "`bsep_sim/nozzle/discharge.py`"
+  Tests: "`tests/test_nozzle_discharge.py`"
+  Scripts: "`tools/validate_nozzle_discharge.py`, which writes `data/validation/nozzle_discharge_residuals.csv`"
+  Source notes: "[sources/nozzle/transonic-series-derivation](../sources/nozzle/transonic-series-derivation.md). Measured-data comparison: [sources/nozzle/kliegel-levine1969](../sources/nozzle/kliegel-levine1969.md)"
 ---
 # Throat discharge coefficient
 
-**Code:** `bsep_sim/nozzle/discharge.py`.
-**Tests:** `tests/test_nozzle_discharge.py`.
-**Validation script:** `tools/validate_nozzle_discharge.py`, which writes `data/validation/nozzle_discharge_residuals.csv`.
-**Series derivation:** [sources/nozzle/transonic-series-derivation](../sources/nozzle/transonic-series-derivation.md). Measured-data comparison: [sources/nozzle/kliegel-levine1969](../sources/nozzle/kliegel-levine1969.md).
+The discharge coefficient gives the real mass flow through the throat as a fraction of the ideal 1-D flow. It has an inviscid part from the curvature of the throat and a viscous part from the boundary layer.
 
-**Status:**
-- The inviscid corrected toroidal series is VERIFIED against the independent sympy derivation (15 tabulated gamma-R cases, all five forms, to 2e-6).
-- **R ≥ 2: inside the measured band.** The combined model (inviscid minus laminar viscous deficit) over-predicts the measured Cd by +0.004 to +0.007. That range is held-out residual (R = 2.0: +0.0073, stated accuracy ±0.01; R = 2.29: +0.0040 to +0.0062, stated ±0.0025). It is not a band: there is one declared geometry and one supplementary nozzle. No multiplier is applied.
-- **R = 0.625: one anchor**, residuals -0.0038 (Cuffel 1969, no stated accuracy) and +0.0006 (Back 1965, stated ±0.01).
-- **0.6 ≤ R < 2 other than 0.625: UNVALIDATED.** No high-Re measured Cd exists there. `cd_throat` returns the spread of the three printed forms as a model-form diagnostic only.
-- The viscous term is a laminar theory used outside its tested range (Re* ≤ 3.4e4) for the high-Re cases. It is accepted only with `allow_extrapolation=True` and the result says so.
-- Adding the inviscid and viscous deficits is this module's assumption. The laminar Tang-Fenn data **reject it** (below).
+## Status
+
+- **Inviscid series.** The corrected toroidal form is VERIFIED against an independent symbolic derivation, in 15 tabulated cases and all five printed forms, to 2e-6.
+- **Curvature ratio R of 2 or more.** The combined model is 0.004 to 0.007 above the measured Cd. The errors are +0.0073 at R = 2.0, where the source states ±0.01, and +0.0040 to +0.0062 at R = 2.29, where it states ±0.0025. These are two nozzles, so the range is not an uncertainty band, and no multiplier is applied.
+- **R = 0.625.** Two measurements give errors of -0.0038 (Cuffel 1969, no stated accuracy) and +0.0006 (Back 1965, stated ±0.01).
+- **R from 0.6 to 2, other than 0.625.** UNVALIDATED. No measured Cd at high Reynolds number exists there. `cd_throat` returns the spread of the three printed forms as a diagnostic.
+- **Viscous part.** The theory is laminar and was tested up to Re* of 3.4e4. The high Reynolds number cases use it outside that range, which needs `allow_extrapolation=True` and is stated in the result.
+- **Adding the two parts** is an assumption of this module, and the laminar Tang-Fenn data reject it (below).
 
 ## Model
 
-Cd = Cd_inviscid(R, γ) − (1 − Cd_viscous)(Re*), with R = r_c/r_t, the throat wall radius of curvature in throat radii.
+\[
+C_d = C_{d,inviscid}(R, \gamma) - \left( 1 - C_{d,viscous} \right)(Re^*), \qquad R = \frac{r_c}{r_t}
+\]
 
-**Inviscid (axisymmetric, circular-arc throat, perfect gas).** The printed series disagree. An independent symbolic derivation (PDE and wall residuals exactly zero; the planar case reproduces Hall Eq. 67; Hall's u1-u3 and Kliegel-Levine's A1-A5 are reproduced) gives, with g = γ:
+\(R\) is the throat wall radius of curvature in throat radii.
 
-- 1/R form: 1 − Cd = (g+1)/R² [1/96 − (8g+21)/(2304 R) + (754g² + 1971g + 2007)/(276480 R²)].
-- **Toroidal form (used):** 1 − Cd = (g+1)/(1+R)² [1/96 − (8g−27)/(2304 (1+R)) + (754g² − 909g + 3087)/(276480 (1+R)²)].
+**Inviscid (axisymmetric, circular-arc throat, perfect gas).** The printed series disagree. An independent symbolic derivation (PDE and wall residuals exactly zero; the planar case reproduces Hall Eq. 67; Hall's u1-u3 and Kliegel-Levine's A1-A5 are reproduced) gives the two forms below.
+
+\[
+1 - C_d = \frac{\gamma+1}{R^2} \left[ \frac{1}{96} - \frac{8\gamma + 21}{2304 R} + \frac{754 \gamma^2 + 1971 \gamma + 2007}{276480 R^2} \right] \qquad \text{(1/R form)}
+\]
+
+\[
+1 - C_d = \frac{\gamma+1}{(1+R)^2} \left[ \frac{1}{96} - \frac{8\gamma - 27}{2304 (1+R)} + \frac{754 \gamma^2 - 909 \gamma + 3087}{276480 (1+R)^2} \right] \qquad \text{(toroidal form, used)}
+\]
 
 Hall 1962 Eq. 92 has both higher-order terms at half their size. Kliegel-Levine Eq. 13 has wrong R⁻⁴ numerators (2123, 2553). Eq. 14 inherits that error. The printed forms are coded (`cd_hall1962_eq92`, `cd_kl1969_eq13`, `cd_kl1969_eq14`) for the spread report. `cd_inviscid_forms` returns all five.
 
@@ -32,14 +44,21 @@ Hall 1962 Eq. 92 has both higher-order terms at half their size. Kliegel-Levine 
 
 **Viscous: Tang and Fenn, AIAA J. 16(1):41, Eq. (1)-(2).** Laminar boundary layer, Pr = 1, adiabatic wall, β = ∞:
 
-1 − Cd_v = ((γ+1)/2)^¾ {8(9 − 4√6)/(3(γ+1)) + 4√6/3} Re*^−½ − (2√2/3)(γ−1)(γ+2)/√(γ+1) Re*^−1, with Re* = R^−½ (ρ* u* D/μ*).
+\[
+1 - C_{d,v} = \left( \frac{\gamma+1}{2} \right)^{3/4} \left\{ \frac{8 (9 - 4\sqrt 6)}{3 (\gamma+1)} + \frac{4 \sqrt 6}{3} \right\} Re^{*\,-1/2} - \frac{2 \sqrt 2}{3} \, \frac{(\gamma-1)(\gamma+2)}{\sqrt{\gamma+1}} \, Re^{*\,-1}
+\]
 
-- The sign of the Re*⁻¹ term was read from the page image: Cd = 1 − A Re*^−½ **+** B Re*⁻¹, so it subtracts from the deficit. The extractor's `tang_fenn_eq1_viscous_deficit_computed` column in `cd_model_comparison_unscored_viscous_regime.csv` adds it instead, a difference of 2B/Re* (3e-4 at Re* 1e4, 1.3e-3 at 2e3). The test records both.
+\[
+Re^* = R^{-1/2} \, \frac{\rho^* u^* D}{\mu^*}
+\]
+
+
+- The sign of the \(Re^{*\,-1}\) term was read from the page image, \(C_d = 1 - A \, Re^{*\,-1/2} + B \, Re^{*\,-1}\), so it subtracts from the deficit. The extractor's `tang_fenn_eq1_viscous_deficit_computed` column in `cd_model_comparison_unscored_viscous_regime.csv` adds it instead, a difference of 2B/Re* (3e-4 at Re* 1e4, 1.3e-3 at 2e3). The test records both.
 - Stated range: Re* above about 200, R 0.71-2.18, γ 5/3 and 7/5, data to Re* 3.4e4. `viscous_deficit_tang_fenn` raises below 200 and above 3.4e4 unless `allow_extrapolation`.
 - The leading coefficients are 2.727 (γ 1.4) and 3.062 (γ 5/3), checked against Emanuel's Table 1.
 - The paper's Prandtl-number shift is called empirical by its authors and is not used.
 
-`sonic_reynolds` gives ρ*u*D/μ* from stagnation conditions and a caller-supplied μ*. `reynolds_star` applies the R^−½ factor.
+`sonic_reynolds` gives \(\rho^* u^* D / \mu^*\) from stagnation conditions and a caller-supplied \(\mu^*\). `reynolds_star` applies the \(R^{-1/2}\) factor.
 
 ## Validation
 

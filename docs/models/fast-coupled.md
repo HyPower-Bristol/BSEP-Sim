@@ -1,11 +1,17 @@
 ---
 stage: cooling
+about:
+  Code: "`bsep_sim/cfd/coupled.py` (`coupled_solve`). Server task `coupled_cht` in `bsep_sim/server/cfd_tasks.py`"
+  Tests: "`tests/test_cfd_cht_sector.py`"
+  Scripts: "`tools/cht_jacket_coupled_report.py`, results in `data/verification/cht_sector/coupled_tca_*.csv`"
 ---
 # Coupled gas side and channel sector
 
-Code: `bsep_sim/cfd/coupled.py` (`coupled_solve`). Server task `coupled_cht` in `bsep_sim/server/cfd_tasks.py`. Tests: `tests/test_cfd_cht_sector.py`. Report script: `tools/cht_jacket_coupled_report.py`, results in `data/verification/cht_sector/coupled_tca_*.csv`.
+This model joins the Euler-edge gas side to the 3-D channel sector and repeats the two until the heat flux and the wall temperature agree.
 
-Status: runs on TC-A in 60 s (`fast`, six passes at most). Closure is checked (below). It combines the [Euler-edge gas side](fast-gas-wall.md), UNVALIDATED for combustion gas, with the [channel sector](fast-cht-sector.md). Nothing in the combination has been compared with CFD or a test.
+## Status
+
+The closure between the two parts is checked below. The combination is UNVALIDATED. It uses the [Euler-edge gas side](fast-gas-wall.md), which is UNVALIDATED for combustion gas, with the [channel sector](fast-cht-sector.md), and it has not been compared with CFD or a test.
 
 ## What it does
 
@@ -16,7 +22,7 @@ The two solvers each hold an input fixed that the other computes. The sector sol
 3. The mean hot-wall temperature of the sector replaces the wall temperature inside the window (the march value stays outside); the gas-side march is repeated on the same Euler flow (0.03 s). The wall temperature is relaxed by 0.7 after the first pass.
 4. Repeat until the largest change of the window wall temperature is below `tol_K` (default 1 K).
 
-The sector's hot face is `q = h (T_aw - T_wall)` cell by cell, so the heat flux varies across the pitch with the wall temperature, as in the uncoupled solver.
+The sector's hot face is \(q = h (T_{aw} - T_{wall})\) cell by cell, so the heat flux varies across the pitch with the wall temperature, as in the uncoupled solver.
 
 ## TC-A result
 
@@ -30,9 +36,9 @@ TC-A, window -22.5 to +20.5 mm, `fast`. The config carries a 30 um silica deposi
 | 4 | 2.0 | 1162 | 3005 |
 | 5 | 0.40 | 1162 | 3005 |
 
-Converged in five passes, 56 s. At the converged state the sector's mean hot-face heat flux and the gas-side `q = h (T_aw - T_surface)` agree to 1 % at every checked station except x = 0 and +1 mm (2 %), where the heat flux falls by 30 % in 1.5 mm.
+Converged in five passes, 56 s. At the converged state the sector's mean hot-face heat flux and the gas-side \(q = h (T_{aw} - T_{surface})\) agree to 1 % at every checked station except x = 0 and +1 mm (2 %), where the heat flux falls by 30 % in 1.5 mm.
 
-| x [mm] | Metal wall mean [K] | Gas-side surface [K] | Sector q [MW/m2] | Gas side q [MW/m2] | h [W/m2K] | T_aw [K] |
+| x [mm] | Metal wall mean [K] | Gas-side surface [K] | Sector q [MW/m2] | Gas side q [MW/m2] | h [W/m2K] | \(T_{aw}\) [K] |
 |---|---|---|---|---|---|---|
 | -20 | 1013 | 1322 | 6.42 | 6.39 | 4409 | 2772 |
 | -10 | 1118 | 1653 | 11.08 | 11.07 | 9975 | 2763 |

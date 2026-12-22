@@ -1,10 +1,11 @@
+---
+about:
+  Code: "`bsep_sim/web/js/p_figs.js` (figures), `bsep_sim/web/js/p_anim.js` (animations), `bsep_sim/server/figures.py` (the extra columns)"
+  Tests: "`tests/test_web.py`, `tests/test_figures.py`"
+---
 # Figures and animations in the app
 
-Code: `bsep_sim/web/js/p_figs.js` (figures), `bsep_sim/web/js/p_anim.js` (animations), `bsep_sim/server/figures.py` (the extra columns). Tests: `tests/test_web.py`, `tests/test_figures.py`.
-
-Status: every figure plots numbers the solver already produces, or re-runs the same cooling march with one input changed. No figure adds a physics model or a fitted constant. Where a figure rests on an unvalidated model, the card carries a status word and this page lists what is missing. Each figure has a hover readout, a CSV of the plotted values and a PNG.
-
-Every title in the app links to the section below. The app pages keep the number, unit and status word; the explanation lives here.
+The figures in the app plot numbers the solver already produces, or run the same cooling march again with one input changed. No figure adds a physics model or a fitted constant.
 
 <a id="fig-coolant-margin"></a>
 
@@ -22,7 +23,7 @@ The columns are the march's own, so they agree with the Charts page. The pseudo-
 
 The drop spent in the gas film, the liner and the coolant film, along x, and as one bar at the chosen station. It shows which resistance to attack: liner thickness, finish, coolant coefficient or the gas-side basis.
 
-Gas film: driving temperature minus hot wall; the driving temperature is the Bartz model's stagnation temperature with the c* shortfall (`BartzGas.t_drive`). Liner: hot wall minus coolant-side wall. Coolant film: coolant-side wall minus bulk coolant. All three come from the same station solve, so they sum to the gas-to-coolant difference exactly.
+Gas film: driving temperature minus hot wall; the driving temperature is the Bartz model's stagnation temperature with the \(c^*\) shortfall (`BartzGas.t_drive`). Liner: hot wall minus coolant-side wall. Coolant film: coolant-side wall minus bulk coolant. All three come from the same station solve, so they sum to the gas-to-coolant difference exactly.
 
 The sum identity. The gas film share depends on the heat-load basis (see [heat-load cases](#fig-heat-cases)); with the silica layer on, the layer's resistance sits inside the "gas film" figure.
 
@@ -92,7 +93,7 @@ Radiation: `heat/radiation.RadiatedGas.q_rad` (Kirchberger 2008 correlation, [ra
 
 Reynolds number, Nusselt number, fin efficiency and the pressure lost so far, along x, for the first leg of the circuit.
 
-Re from flow per channel, hydraulic diameter and the viscosity at the bulk state; Nu = h_c D_h / k at the bulk state; fin efficiency and h_c from the march. The manifold drop is quoted separately.
+Re from flow per channel, hydraulic diameter and the viscosity at the bulk state; Nu = \(h_{c}\) \(D_{h}\) / k at the bulk state; fin efficiency and \(h_{c}\) from the march. The manifold drop is quoted separately.
 
 <a id="fig-coolant-props"></a>
 

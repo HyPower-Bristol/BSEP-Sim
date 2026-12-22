@@ -1,14 +1,16 @@
 ---
 stage: combustion
+about:
+  Code: "`bsep_sim/thermochem/cea.py` (cards), `bsep_sim/props/fluids.py`, `bsep_sim/props/n2o.py`, `bsep_sim/engine/propellants.py`, config `operating.fuel`, `operating.fuel_water`, `operating.oxidizer`, `cooling[].coolant`"
+  Tests: "`tests/test_propellants.py`"
 ---
 # Propellants beyond LOx/IPA: N2O, ethanol, water blends, methane, RP-1
 
-**Code:** `bsep_sim/thermochem/cea.py` (cards), `bsep_sim/props/fluids.py`, `bsep_sim/props/n2o.py`, `bsep_sim/engine/propellants.py`, config `operating.fuel`, `operating.fuel_water`, `operating.oxidizer`, `cooling[].coolant`.
-**Tests:** `tests/test_propellants.py`. TC-A (LOx/IPA) is untouched: its config, `Operating.prop`, CEA card and flags are identical (identity check in the task report).
+The propellant pairs the software can run, and what works for each one.
 
 | Pair | Performance | Cooling | Injector | Feed | Status |
 |---|---|---|---|---|---|
-| LOx/IPA | CEA | IPA regen | swirl or orifice | yes | TC-A |
+| LOx/IPA | CEA | IPA regen | swirl or orifice | yes | working |
 | N2O/IPA, N2O/ethanol | CEA (EOS enthalpy card) | fuel regen (IPA, ETHANOL); N2O never a coolant | orifice: SPI/HEM/NHNE | yes, self-pressurised | working, hand-calcs line up, N2O flow model UNVALIDATED beyond one point |
 | LOx/ethanol | CEA | ethanol regen (CoolProp) | swirl or orifice | yes | working |
 | IPA or ethanol with 0-50 % water by mass | CEA mixture card, exact by composition | unavailable (config rejects) | unavailable (no honest density) | feed budget without a jacket | performance and sizing only |

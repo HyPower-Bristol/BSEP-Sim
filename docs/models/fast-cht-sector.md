@@ -1,31 +1,37 @@
 ---
 stage: cooling
+about:
+  Code: "`bsep_sim/cfd/cht_sector.py`. Server task `cht_sector` in `bsep_sim/server/cfd_tasks.py`"
+  Tests: "`tests/test_cfd_cht_sector.py`"
+  Scripts: "`tools/validate_cht_sector.py` (CHT comparison), `tools/cht_sector_handcalc.py` (hand calculation), `tools/cht_sector_fe2d_check.py` (independent 2-D finite-element check), `tools/plot_cht_sector.py` (figures). Results in `data/verification/cht_sector/`"
 ---
 # Fast conjugate channel solver (3-D metal, 1-D coolant)
 
-**Code:** `bsep_sim/cfd/cht_sector.py`. Server task `cht_sector` in `bsep_sim/server/cfd_tasks.py`.
-**Tests:** `tests/test_cfd_cht_sector.py`.
-**Verification scripts:** `tools/validate_cht_sector.py` (CHT comparison), `tools/cht_sector_handcalc.py` (hand calculation), `tools/cht_sector_fe2d_check.py` (independent 2-D finite-element check), `tools/plot_cht_sector.py` (figures). Results in `data/verification/cht_sector/`.
+A steady 3-D conduction model of one pitch of the cooled wall with the coolant channel inside it. It gives the hot-wall, rib and channel-floor temperatures that a 1-D march cannot separate.
 
-**Status:**
-- **Held out against the OpenFOAM channel CHT of the TC-A channel** (`tca_split_2p3x` fine and coarse mesh, `tca_split_jpl_silica30` coarse mesh), same inputs, nothing tuned. Hot-wall temperature: mean error +11 to +15 K (1.3 to 1.7 %) for the Bartz x 0.247 case and -7 K (-0.6 %) for the silica case over x = -20 to +10 mm. Peak hot-wall temperature 22 to 34 K low (2.1 to 2.9 %), at a station 1.6 to 6.7 mm away from the CFD peak. Coolant temperature rise within 0.2 K, hot-face heat within 0.6 %, pressure drop -5.5 % to +2.9 %.
-- **The coolant-side coefficient is the weak part.** Channel-floor temperature is off by +13 to +21 K (Bartz case) and -34 K (silica case) on average, and the sign changes between the two gas sides. A sharp local rise of 20 to 30 K in the CFD hot wall at x = 0 to +1 mm is not reproduced. See Limits.
-- **Discretisation:** grid-converged to about 1 K in hot-wall peak between the 0.10 mm and 0.05 mm grids; against an independent 2-D finite-element solution of the same section the hot-wall mean differs by +10 K and the heat by -0.6 %.
-- **Path-curvature option (`curvature=True`, off by default):** the published Ito/Taylor factor, evaluated once against these three cases. It moves the peak hot wall closer (-7 / -11 / -17 K) and the silica floor mean from -34 K to +10 K, and doubles the hot-wall mean bias of the Bartz case (+15 K to +30 K). It stays off. See Path curvature.
-- **Whole jacket:** `solve_jacket` chains one sector solve per section between the channel splits. TC-A injector face to nozzle exit in 41 s (`fast`, 750 000 cells). Only the section between the splits was compared with CFD.
-- **Time on an M2:** TC-A window x = -22.5 to +20.5 mm, `fast` 6 s (168 000 cells), `standard` 25 to 32 s (570 000 cells), `fine` 143 s (1.7 million cells).
+## Status
+
+Three OpenFOAM conjugate heat transfer cases of one channel were held out and compared with the same inputs and nothing tuned.
+
+- **Hot-wall temperature** has a mean error between -7 and +15 K. The peak is 22 to 34 K low, at a station 1.6 to 6.7 mm from the CFD peak.
+- **Coolant temperature rise** agrees within 0.2 K, hot-face heat within 0.6 % and pressure drop within -5.5 to +2.9 %.
+- **Channel-floor temperature** is off by -34 to +21 K on average, and the sign changes between the two gas sides. The coolant-side coefficient is the weak part. A sharp local rise of 20 to 30 K in the CFD hot wall near the throat is not reproduced.
+
+The hot-wall peak is converged with grid to about 1 K between 0.10 mm and 0.05 mm cells. Against an independent 2-D finite-element solution of the same section the hot-wall mean differs by +10 K and the heat by -0.6 %.
+
+The path-curvature option is off by default. It improves the hot-wall peak and the floor temperature of one case, and doubles the hot-wall mean bias of another. See Path curvature below.
 
 ## What it solves
 
 One helical channel of a regenerative jacket and the metal around it, over a window of engine stations where each channel is a single channel (outside the TC-A split region the sector solver does not apply).
 
-- **Frame.** The wall is unrolled flat. `s` runs along the channel in the coolant direction, `n` across it, `z` off the hot face. The point (s, n) lies at meridian arc `m = m_in - s cos(b) + n sin(b)`, `b` the channel angle to the generatrix at the coolant face. One pitch is solved. The neighbouring channel at the same engine station is the same field shifted by `P tan(b)` along `s`, joined as a periodic link. The hot-face loading `h_g(m)` is a function of the station only, so on the unrolled wall it varies across the pitch as well as along the channel, which is why a section normal to the channel is not at one engine station.
+- **Frame.** The wall is unrolled flat. `s` runs along the channel in the coolant direction, `n` across it, `z` off the hot face. The point (s, n) lies at meridian arc \(m = m_{in} - s \cos b + n \sin b\), \(b\) the channel angle to the generatrix at the coolant face. One pitch is solved. The neighbouring channel at the same engine station is the same field shifted by `P tan(b)` along `s`, joined as a periodic link. The hot-face loading `h_g(m)` is a function of the station only, so on the unrolled wall it varies across the pitch as well as along the channel, which is why a section normal to the channel is not at one engine station.
 - **Grid.** Cartesian in (s, n, z). The `n` spacing is scaled per layer so the pitch follows the radius (a wedge, as the metal has more width at the closeout than at the hot face). Channel section: width, height, gable (one value or two facet angles), corner fillet, liner, closeout. The area is `w h` for any gable angle (area-preserving pentagon), as in the mesh.
 - **Cut cells.** The gable facets, the fillets and any floor or ceiling that does not fall on a grid plane cut cells. The signed distance to the filleted section is exact. A cell next to the coolant has the true wetted area (each exposed face is weighted by the component of the unit wall normal along that face, which gives the exact length of an inclined staircase) and the true normal distance from the cell centre to the wall, so a flat wall at any height is exact in one dimension. Partly filled cells scale their conductances by the metal fraction.
-- **Conduction.** Steady, `k(T)` from the caller (Picard iteration, Jacobi-preconditioned CG). Hot face `q = h_g (T_drive - T_wall)`, with `h_g` and `T_drive` given along the engine. The outer wall and the two window planes are adiabatic.
+- **Conduction.** Steady, `k(T)` from the caller (Picard iteration, Jacobi-preconditioned CG). Hot face \(q = h_g (T_{drive} - T_{wall})\), with `h_g` and `T_drive` given along the engine. The outer wall and the two window planes are adiabatic.
 - **Coolant.** Bulk enthalpy marched along the channel with the heat the metal gives up in each slab. Face coefficient from Gnielinski (1976) with Petukhov friction, times the Sieder-Tate factor `(mu_b / mu_wall)^0.14` with the wall viscosity taken at the local wall surface temperature. The same coefficient is used on every wetted face. Friction from Petukhov (1970), pressure drop from the momentum balance of the 1-D march (friction plus acceleration). Properties from an isobaric table (`FluidTable`), built from any coolant object of the engine or from a CSV.
 - **Constants.** Published values only: 0.14 (Sieder and Tate), the Gnielinski and Petukhov forms. Nothing was adjusted to the runs. `mu_exp` is an input; setting it to 0 gives bulk properties only and is reported below as a sensitivity.
-- **Path curvature (option).** A helical channel on a surface of revolution is a curved duct. Taylor (NASA TM X-52437, 1968, hydrogen in curved tubes) modifies the straight-tube Nusselt number with the factor of Ito (1959): `[Re (r/R)^2]^0.05` on the concave side, the reciprocal on the convex side (`r` the tube inside radius, `R` the radius of curvature, Re bulk). The solver uses `r = Dh/2` and `R = 1 / |k_n|`, with `k_n` the normal curvature of the surface along the channel path, `k_n = -k_m cos^2(b) + (cos(phi) / r_mid) sin^2(b)` (`k_m` the meridian curvature, positive when the profile bends away from the axis, `phi` the wall slope, `b` the channel angle to the generatrix, `r_mid` the radius of the channel mid-height). Where the centre of curvature lies on the gas side (all of TC-A: k_n = 42 to 77 1/m, R = 13 to 24 mm) the liner face is convex and the closeout face concave. The factor is applied to each wetted cell in proportion to the share of its coolant face that looks up (floor) or down (roof); side faces are not changed. `X = Re (r/R)^2` is held at 1 or above, so a straight channel gets no factor. Limits of the source: hydrogen and round tubes, symmetric heating. Taylor does not say how the factor splits over a rectangular section.
+- **Path curvature (option).** A helical channel on a surface of revolution is a curved duct. Taylor (NASA TM X-52437, 1968, hydrogen in curved tubes) modifies the straight-tube Nusselt number with the factor of Ito (1959): \(\left[ Re \, (r/R)^2 \right]^{0.05}\) on the concave side, the reciprocal on the convex side (`r` the tube inside radius, `R` the radius of curvature, Re bulk). The solver uses `r = Dh/2` and `R = 1 / |k_n|`, with `k_n` the normal curvature of the surface along the channel path, `k_n = -k_m cos^2(b) + (cos(phi) / r_mid) sin^2(b)` (`k_m` the meridian curvature, positive when the profile bends away from the axis, `phi` the wall slope, `b` the channel angle to the generatrix, `r_mid` the radius of the channel mid-height). Where the centre of curvature lies on the gas side (all of TC-A: \(k_{n}\) = 42 to 77 1/m, R = 13 to 24 mm) the liner face is convex and the closeout face concave. The factor is applied to each wetted cell in proportion to the share of its coolant face that looks up (floor) or down (roof); side faces are not changed. `X = Re (r/R)^2` is held at 1 or above, so a straight channel gets no factor. Limits of the source: hydrogen and round tubes, symmetric heating. Taylor does not say how the factor splits over a rectangular section.
 
 ```python
 from bsep_sim.cfd import cht_sector as cs
@@ -73,7 +79,7 @@ The highest floor face is a single-face maximum and moved by 21 K between the `f
 
 **By station.** 1 mm bins of the CFD (`profile_floor_*.csv`, `hotwall_*.csv`); the solver is binned the same way. The CFD README advises x = -20 to +19 mm and calls x > +10 mm inlet-affected, so the first row of each pair is the usable range. `data/verification/cht_sector/summary.csv` holds every row.
 
-| Case, mesh | Range [mm] | Hot wall mean, bias / MAE / max [K] | Floor mean, bias / MAE / max [K] | h_c floor basis, bias / MAE [%] | h_c wetted, bias [%] | T_b MAE [K] |
+| Case, mesh | Range [mm] | Hot wall mean, bias / MAE / max [K] | Floor mean, bias / MAE / max [K] | \(h_{c}\) floor basis, bias / MAE [%] | \(h_{c}\) wetted, bias [%] | \(T_{b}\) MAE [K] |
 |---|---|---|---|---|---|---|
 | `2p3x`, fine | -20..+10 | +15.3 / 17.6 / 28.9 | +20.9 / 25.6 / 45.3 | -7.9 / 9.7 | -18.4 | 0.3 |
 | `2p3x`, fine | -20..+19 | +20.5 / 22.2 / 53.4 | +27.5 / 31.1 / 56.7 | -10.2 / 11.6 | -19.8 | 0.3 |
@@ -106,7 +112,7 @@ Pressure drop and outlet temperature are unchanged to 0.1 % and 0.3 K. The facto
 
 ### Hand calculation
 
-`tools/cht_sector_handcalc.py` does not import the solver. A 1-D composite wall at each station along the centre line (liner conduction `q t / k`, straight-fin lands with adiabatic tip, same Gnielinski and Sieder-Tate forms, Petukhov friction) marched from the inlet with the table `h(T)`; the CFD's Re_Dh at x = -10 mm (21 586 fine mesh) is reproduced by the solver at 21 578, with a section area of 2.2252 mm2 against 2.2258 in the mesh.
+`tools/cht_sector_handcalc.py` does not import the solver. A 1-D composite wall at each station along the centre line (liner conduction `q t / k`, straight-fin lands with adiabatic tip, same Gnielinski and Sieder-Tate forms, Petukhov friction) marched from the inlet with the table `h(T)`; the CFD's \(Re_{Dh}\) at x = -10 mm (21 586 fine mesh) is reproduced by the solver at 21 578, with a section area of 2.2252 mm2 against 2.2258 in the mesh.
 
 | Quantity | hand | solver | solver - hand |
 |---|---|---|---|

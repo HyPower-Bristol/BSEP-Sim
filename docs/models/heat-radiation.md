@@ -1,19 +1,29 @@
 ---
 stage: cooling
+about:
+  Code: "`bsep_sim/heat/radiation.py`; switched on with `gas_side: {radiation: true}` in the config"
+  Tests: "`tests/test_heat_radiation.py`"
+  Source notes: "[sources/hotgas/gas-radiation-kirchberger](../sources/hotgas/gas-radiation-kirchberger.md)"
 ---
 # Gas radiation to the wall (H2O and CO2)
 
-**Code:** `bsep_sim/heat/radiation.py`; switched on with `gas_side: {radiation: true}` in the config. **Tests:** `tests/test_heat_radiation.py`. **Source note:** [sources/hotgas/gas-radiation-kirchberger](../sources/hotgas/gas-radiation-kirchberger.md).
+This option adds the heat radiated by hot water vapour and carbon dioxide to the convective heat flux on the wall.
 
-**Status: off by default. Code VERIFIED against a hand calculation. UNVALIDATED: the source is secondary (the primary was not retrievable) and has no stated accuracy. Treat the result as an estimate of the size of the effect, not a design number.**
+## Status
+
+The option is off by default. The code is VERIFIED against a hand calculation. The model is UNVALIDATED, because the source is secondary and states no accuracy. Use the result as an estimate of the size of the effect.
 
 ## What it does
 
 Adds a radiative heat flux from the hot H2O and CO2 to the wall, on top of the Bartz convective flux, at every station:
 
-q_rad = [5.74 (p_H2O r)^0.3 + 4 (p_CO2 r)^0.3] (T_g/100)^3.5  W/m2, with p in bar, r the local wall radius in m, T_g in K.
+\[
+q_{rad} = \left[ 5.74 \, (p_{H_2O} \, r)^{0.3} + 4 \, (p_{CO_2} \, r)^{0.3} \right] \left( \frac{T_g}{100} \right)^{3.5}
+\]
 
-p is the mole fraction (CEA chamber composition, frozen) times the local static pressure; T_g is the local static temperature (1-D isentropic flow at the chamber gamma, from T0 = Tc eta_c*^2). The flux is added to the gas side before the wall balance, so the wall temperature, coolant heating and the structures screen all see it.
+The flux \(q_{rad}\) is in W/m², \(p\) in bar, the local wall radius \(r\) in m and \(T_g\) in K.
+
+p is the mole fraction (CEA chamber composition, frozen) times the local static pressure; \(T_{g}\) is the local static temperature (1-D isentropic flow at the chamber gamma, from \(T_0 = T_c \eta_{c^*}^2\)). The flux is added to the gas side before the wall balance, so the wall temperature, coolant heating and the structures screen all see it.
 
 ## Source and validity
 
@@ -21,7 +31,7 @@ Kirchberger et al., AIAA 2008-1260 (paywalled), as printed in Koehler (TU Delft 
 
 ## Hand calculation (demo engine injector end, M about 0)
 
-p_H2O = 0.295 x 40 = 11.8 bar, r = 30.9 mm, T = 2206 K. (11.8 x 0.0309)^0.3 = 0.737 and (22.06)^3.5 = 5.04e4, so q_H2O = 5.74 x 0.737 x 5.04e4 = 0.21 MW/m2. p_CO2 = 2.48 bar, (0.0766)^0.3 = 0.462, so q_CO2 = 4 x 0.462 x 5.04e4 = 0.093 MW/m2. The total is 0.307 MW/m2. The code gives 0.305 MW/m2 at the actual injector-end Mach number.
+\(p_{\mathrm{H2O}}\) = 0.295 x 40 = 11.8 bar, r = 30.9 mm, T = 2206 K. (11.8 x 0.0309)^0.3 = 0.737 and (22.06)^3.5 = 5.04e4, so \(q_{\mathrm{H2O}}\) = 5.74 x 0.737 x 5.04e4 = 0.21 MW/m2. \(p_{\mathrm{CO2}}\) = 2.48 bar, (0.0766)^0.3 = 0.462, so \(q_{\mathrm{CO2}}\) = 4 x 0.462 x 5.04e4 = 0.093 MW/m2. The total is 0.307 MW/m2. The code gives 0.305 MW/m2 at the actual injector-end Mach number.
 
 ## Demo engine result (`configs/demo_3kN_40bar.yaml`, radiation off then on)
 
@@ -29,9 +39,9 @@ p_H2O = 0.295 x 40 = 11.8 bar, r = 30.9 mm, T = 2206 K. (11.8 x 0.0309)^0.3 = 0.
 |---|---|---|
 | barrel hot-wall flux, x = -100 mm | 4.11 MW/m2 | 4.33 MW/m2 (+5.4 %) |
 | throat flux | 10.08 MW/m2 | 10.16 MW/m2 (+0.8 %, radiation 0.14 MW/m2) |
-| barrel T_wg | 902 K | 924 K (+22 K) |
-| peak T_wg (throat) | 1158 K | 1163 K (+5 K) |
-| peak T_wc | 884 K | 885 K |
+| barrel \(T_{wg}\) | 902 K | 924 K (+22 K) |
+| peak \(T_{wg}\) (throat) | 1158 K | 1163 K (+5 K) |
+| peak \(T_{wc}\) | 884 K | 885 K |
 | coolant outlet T | 400.8 K | 404.4 K (+3.6 K) |
 
 Radiation matters in the barrel and barely at the throat. The 5.4 % barrel share is inside the 3 to 8 % the source quotes for its own engines.

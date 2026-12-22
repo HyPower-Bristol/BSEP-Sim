@@ -1,6 +1,11 @@
+---
+about:
+  Code: "`bsep_sim/engine/migrate.py`; `schema_version` fields in `engine/config.py` (`EngineConfig`) and `engine/hardware.py` (`Hardware`); command `bsep migrate`"
+  Tests: "`tests/test_schema.py`"
+---
 # Schema versions and migration of old files
 
-**Code:** `bsep_sim/engine/migrate.py`; `schema_version` fields in `engine/config.py` (`EngineConfig`) and `engine/hardware.py` (`Hardware`); command `bsep migrate`. **Tests:** `tests/test_schema.py`. **Capability:** X04.
+Every config carries a schema version, and `bsep migrate` brings an old file up to the current one.
 
 ## Versions
 

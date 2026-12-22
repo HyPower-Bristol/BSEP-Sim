@@ -74,7 +74,7 @@ The report adds no physics. Each section calls the product function that owns it
 
 ## Residual band
 
-The regen march has been run blind on R2S 2026 engines that fired (aggregate results are in the verification registry). On every fire with a measurement it over-predicted the coolant temperature rise. `band.held_residuals()` reads those residuals, dT_pred/dT_meas (min and max over the solved rows), from the internal blind-run tables through registry entry `r2s26_steady`. No residual is typed into the code.
+The regen march has been run blind on R2S 2026 engines that fired (aggregate results are in the verification registry). On every fire with a measurement it over-predicted the coolant temperature rise. `band.held_residuals()` reads those residuals, \(\Delta T_{\mathrm{pred}}/\Delta T_{\mathrm{meas}}\) (min and max over the solved rows), from the internal blind-run tables through registry entry `r2s26_steady`. No residual is typed into the code.
 
 The method:
 1. The engine is re-analysed with the Bartz constant multiplied by s, at s = 1, 0.6, 0.4, 0.3, 0.2 and 0.12, in parallel.
@@ -98,7 +98,7 @@ The band applies only to an alcohol-cooled circuit 0, the coolant the residuals 
 
 `injector.design.size(res)` takes the analysed design point:
 - LOx and fuel flows, with any film flow excluded;
-- Pc and dP/Pc from the feed block;
+- Pc and \(\Delta P/P_c\) from the feed block;
 - the fuel temperature at the jacket outlet if fuel-cooled, else `operating.fuel_T`;
 - LOx at 90.17 K or `operating.ox_T`.
 

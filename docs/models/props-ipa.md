@@ -1,14 +1,16 @@
 ---
 stage: cooling
+about:
+  Code: "`bsep_sim/props/ipa.py`"
+  Tests: "`tests/test_props_ipa.py`"
+  Scripts: "`tools/validate_ipa_eos.py`, which writes `data/validation/ipa_eos_residuals.csv`"
 ---
 # IPA (2-propanol) thermodynamic properties
 
+The equation of state used for 2-propanol (IPA). It gives density, enthalpy, heat capacity and boiling temperature of the coolant.
+
 !!! note "Saturation temperature"
     `t_sat(p)` in `props/ipa.py` is a cubic spline of ln p against T through `saturation`, 250 to 506.9 K, held within 1 mK of solving the saturation state directly (tested). It exists so that the jacket and transient models can ask for the boiling temperature quickly. Outside its pressure range it raises an error.
-
-**Code:** `bsep_sim/props/ipa.py`.
-**Tests:** `tests/test_props_ipa.py`.
-**Validation script:** `tools/validate_ipa_eos.py`, which writes `data/validation/ipa_eos_residuals.csv`.
 
 ## Source
 

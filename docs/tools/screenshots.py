@@ -52,12 +52,12 @@ def stage(b, name, section=None):
 
 WINDOWS = ("combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "make")
 CARDS = {                                                                     # picture: (stage, cards, height to cut at)
-    "combustion-sweep": ("combustion", "#sec-sweeps", None), "combustion-inputs": ("combustion", "#sec-inputs", None),
+    "combustion-sweep": ("combustion", "#sec-sweeps", None),
     "nozzle-inputs": ("nozzle", "#sec-inputs", None), "nozzle-charts": ("nozzle", "#sec-contour,#sec-mach,#sec-wallp", None),
     "nozzle-losses": ("nozzle", "#sec-losses", None), "nozzle-sweep": ("nozzle", "#sec-sweeps", None),
-    "cooling-inputs": ("cooling", "#sec-inputs", 438), "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
+    "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
     "structure-checks": ("structure", "#sec-glance", None),
-    "injector-inputs": ("injector", "#sec-inputs", None), "injector-elements": ("injector", "#sec-els,#sec-spray", None),
+    "injector-elements": ("injector", "#sec-els,#sec-spray", None),
     "injector-chug": ("injector", "#sec-stab", None), "injector-cold": ("injector", "#sec-cold", None),
 }
 
@@ -175,7 +175,7 @@ def plan(b, url):
     b.js("CAE.TM.select('T4')")
     time.sleep(1.5)
     b.js("[...document.querySelectorAll('.xyt,.panelbox')].filter(e=>e.offsetParent&&/Pre-fire sheet/.test(e.innerText)).pop().id='shot'")
-    b.shot(OUT / "test-sheet.webp", "#shot")
+    b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
 
 
 GROUPS = dict(home=home, design=design, changed=changed, results=results, test=test, plan=plan)

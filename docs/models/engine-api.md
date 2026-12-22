@@ -62,31 +62,31 @@ The forms are generated from the pydantic JSON schema, so every config field, en
 
 `analyze()` adds no physics of its own. Each step calls a verified component model; the only arithmetic it does itself is listed here.
 
-1. **CEA** (`thermochem.cea.performance`) at Pc, O/F, ε, p_amb and fuel_T.
+1. **CEA** (`thermochem.cea.performance`) at Pc, O/F, ε, \(p_{\mathrm{amb}}\) and fuel_T.
 2. **Delivered values.**
-    - c* = η_c* · c*_ideal.
-    - Isp_sl = c* · Cf_amb / g₀, where Cf_amb is CEA's 1-D ambient value. It includes no divergence, boundary-layer or separation loss.
-    - ṁ = F / (Isp_sl g₀).
-    - A_t = ṁ c* / Pc.
-    - Alternatively, give r_t and get the thrust.
+    - \(c^* = \eta_{c^*} \, c^*_{ideal}\).
+    - \(I_{sp,sl} = c^* C_{f,amb} / g_0\), where \(C_{f,amb}\) is CEA's 1-D ambient value. It includes no divergence, boundary-layer or separation loss.
+    - \(\dot m = F / (I_{sp,sl} \, g_0)\).
+    - \(A_t = \dot m c^* / P_c\).
+    - Alternatively, give \(r_{t}\) and get the thrust.
 3. **Contour** (`geometry.contour.build`), with the cylinder length set to hit L*.
 4. **Nozzle check** (`nozzle.performance.sea_level_performance`).
-    - Separation uses the Schmucker criterion, as adopted in [nozzle separation](nozzle-separation.md). The engine summary reports p_e/p_sep.
+    - Separation uses the Schmucker criterion, as adopted in [nozzle separation](nozzle-separation.md). The engine summary reports \(p_{e}/p_{\mathrm{sep}}\).
     - Throat Cd is the inviscid corrected toroidal series, with its band status ([discharge](nozzle-discharge.md)).
 5. **Coolant circuits** (`heat.regen.march`). Each entry of `cooling` is one circuit over a span `x_from`..`x_to`, with one of two layouts:
     - `single`: one pass in `direction`.
     - `up_and_back`: two interleaved legs of n/2 channels each over the same span. The second leg starts from the first leg's outlet state. Each leg heats its own strip of wall (`Channels.n_circ = n`). Two things are not modelled and are flagged: circumferential conduction between neighbouring channels, and the turn-manifold loss.
 
     Several circuits can cover different spans with different coolants (dual-coolant layouts).
-    - **Bartz driving temperature:** T0 = Tc,ideal η_c*². This is SP-125 p. 102 design practice; it is stated there at η 0.975 and is flagged below 0.95.
-    - **Inlet pressure:** with `p_in: null`, the inlet pressure is solved so that the jacket outlet equals Pc(1 + ΔP_inj/Pc).
+    - **Bartz driving temperature:** \(T_0 = T_{c,ideal} \, \eta_{c^*}^2\). This is SP-125 p. 102 design practice; it is stated there at η 0.975 and is flagged below 0.95.
+    - **Inlet pressure:** with `p_in: null`, the inlet pressure is solved so that the jacket outlet equals \(P_c (1 + \Delta P_{inj}/P_c)\).
 5b. **Fuel film** (`film`, optional; [film cooling](heat-film.md)). `operating.of` stays the overall O/F, and the core burns at of/(1 − fraction).
     - Bartz runs on the core-O/F gas and is wrapped by `FilmCooledGas`.
-    - Delivered c* and Isp use the two-stream-tube penalty (unmixed film: the upper bound on the loss) multiplied by the input η_c*.
+    - Delivered \(c^*\) and Isp use the two-stream-tube penalty (unmixed film: the upper bound on the loss) multiplied by the input \(\eta_{c^*}\).
     - A gas film needs the equivalent slot height and injection velocity; no defaults are assumed.
     - Every film result is flagged UNVALIDATED. The held-out CR-171714 validation does not support the credit: the model predicted the wrong sign on the platelet tests and over-predicted the benefit on the EDM tests.
 6. **Feed budget** (`feed`). For each propellant:
-    - The required interface pressure is the jacket inlet (if cooled) or Pc(1 + ΔP_inj/Pc), plus engine line losses.
+    - The required interface pressure is the jacket inlet (if cooled) or Pc(1 + \(\Delta P_{\mathrm{inj}}/P_c\)), plus engine line losses.
     - Line losses are inputs with default 0. The reported margin is what remains for them.
     - Flow limits are checked against the stand values.
 7. **Screens** (flags only; no numbers are altered):
@@ -108,7 +108,7 @@ Every run writes `summary.json`, `flags.txt`, `contour.csv`, `stations.csv` and 
 `tests/test_engine_api.py` covers:
 - schema rejection;
 - sizing bookkeeping against CEA to 1e-12;
-- the thrust and r_t routes agreeing;
+- the thrust and \(r_{t}\) routes agreeing;
 - the CLI run folder;
 - the up-and-back auto-inlet and budget;
 - the film block (schema rejection, of_core, penalty and wall-temperature direction).

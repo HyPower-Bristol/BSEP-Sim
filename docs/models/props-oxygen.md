@@ -1,11 +1,13 @@
 ---
 stage: cooling
+about:
+  Code: "`bsep_sim/props/oxygen.py`, a thin wrapper on CoolProp HEOS \"Oxygen\""
+  Tests: "`tests/test_props_oxygen.py`"
+  Scripts: "`tools/verify_oxygen_table.py`"
 ---
 # Oxygen properties
 
-**Code:** `bsep_sim/props/oxygen.py`, a thin wrapper on CoolProp HEOS "Oxygen".
-**Tests:** `tests/test_props_oxygen.py`.
-**Verification script:** `tools/verify_oxygen_table.py`.
+Properties of oxygen as a propellant and coolant, from the reference equation of state in CoolProp.
 
 ## Sources
 
@@ -51,11 +53,11 @@ Share of values within the printed rounding:
 | u | 99.0 % |
 | h | 99.0 % |
 | s | 99.9 % |
-| c_v | 99.9 % |
-| c_p | 99.7 % |
+| \(c_{v}\) | 99.9 % |
+| \(c_{p}\) | 99.7 % |
 | w | 99.97 % |
 
-The remaining misses are OCR digit misreads, triple-point and saturation-boundary rows, and a few near-pseudo-critical c_p values at 5 MPa.
+The remaining misses are OCR digit misreads, triple-point and saturation-boundary rows, and a few near-pseudo-critical \(c_{p}\) values at 5 MPa.
 
 The table's speed of sound is truncated to 1 m/s, not rounded: every CoolProp value lies 0 to 0.99 m/s above it, so the check uses that rule.
 
