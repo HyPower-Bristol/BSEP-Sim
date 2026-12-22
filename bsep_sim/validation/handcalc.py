@@ -1306,22 +1306,26 @@ def _curved_and_supercritical(res):
 
 
 def _head_end(res):
-    """Wall flux near the injector: Bartz by hand at three stations times the printed ratios, Simpson's rule over the length."""
+    """Wall flux near the injector: Bartz by hand at three stations times the printed ratios, through the silica layer and with the radiation, Simpson's rule
+    over the length."""
     d = getattr(res, "head_end", None)
     if d is None:
         return []
+    if not _gas_hand_ok(res):
+        raise ValueError("the hand calculation of the head-end wall has no film, coating or integral gas side")
     g, x, T = _Gas(res), d["x"], _st(res)
     x0, L = float(x[0]), float(x[-1] - x[0])
-    r = float(res.contour.radius(x0))
-    eps = (r / res.contour.r_t) ** 2
-    M = mach_from_eps(eps, g.g, False)
-    # measured over Bartz at the start, middle and end of 1.76 diameters: 0.93, 1.05 (between stations A-3 and A-2) and 1.03 for the triplet injector
-    v = []
-    for f, xx in zip((0.93, 1.05, 1.03), (x0, x0 + 0.5 * L, x0 + L)):
-        tw = _interp_st(T, "T_wg", xx)
-        v.append(f * bartz_h(g.D, g.Rc, g.mu, g.cp, g.pr, g.G, eps, M, g.g, tw / g.T0, 0.026) * (g.T0 - tw))
-    return [_mk("Hot gas side", "Mean wall flux near the injector, triplet-injector data (middle value)", "measured/Bartz of CR-171714 x Bartz 1957 at three stations, Simpson's rule",
-                {"length": _v(L * 1e3, "mm"), "Bartz at the start": _v(v[0] / 0.93 / 1e6, "MW/m2"), "ratios": "0.93, 1.05, 1.03"}, (v[0] + 4 * v[1] + v[2]) / 6e6, res.summary["head_triplet_q_mid"] / 1e6, "MW/m2",
+    # printed for the triplet injector: 0.93, 1.06, 1.03, 1.03 measured over Bartz at 0.5, 2, 4 and 6 in from the injector of a 3.40 in chamber
+    v, fs, h = [], [], g.h
+    for xx in (x0, x0 + 0.5 * L, x0 + L):
+        inch = (xx - res.contour.x_injector) / (2.0 * float(res.contour.radius(x0))) * 3.40
+        f = float(np.interp(inch, (0.5, 2.0, 4.0, 6.0), (0.93, 1.06, 1.03, 1.03)))
+        g.h = lambda x_, t_, f=f: f * h(x_, t_)
+        fs.append(f)
+        v.append(g.q(xx, _interp_st(T, "T_wg", xx)))
+    return [_mk("Hot gas side", "Mean wall flux near the injector, triplet-injector data (middle value)",
+                "measured/Bartz of CR-171714 x Bartz h at three stations, h(Ts)(T0 - Ts) = (Ts - Twg) k/d through a silica layer, plus gas radiation, Simpson's rule",
+                {"length": _v(L * 1e3, "mm"), "flux at the start": _v(v[0] / 1e6, "MW/m2"), "ratios": ", ".join(f"{f:.2f}" for f in fs)}, (v[0] + 4 * v[1] + v[2]) / 6e6, res.summary["head_triplet_q_mid"] / 1e6, "MW/m2",
                 "Within 4 %: three stations for a curve with a kink at the first measured station.", (0.96, 1.04))]
 
 

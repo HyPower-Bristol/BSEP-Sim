@@ -6,9 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-import yaml
 
-from bsep_sim.engine import analysis
+from bsep_sim.engine import analysis, io
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.heat import head_end as he
 from bsep_sim.validation import handcalc as H
@@ -32,27 +31,114 @@ def test_ratio_between_and_beyond_the_stations():
     assert he.ratio(3.0 / 3.4, "platelet")[1] == pytest.approx(0.23)
 
 
-def _run(**screens):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
-    d.update(structures=None, transient=None, losses=None, injector=None, screens=screens or None)
+def _cfg(cool=None, base="demo_3kN_40bar", **over):
+    d = io.load(ROOT / f"configs/{base}.yaml").model_dump(mode="json")
+    d.update(structures=None, transient=None, losses=None, injector=None, screens=dict(head_end=True))
     d["cooling"][0]["n_stations"] = 40
-    return analysis.analyze(EngineConfig.model_validate(d))
+    d["cooling"][0].update(cool or {})
+    for k, v in over.items():
+        d[k] = dict(d.get(k) or {}, **v) if k == "gas_side" else v
+    return EngineConfig.model_validate(d)
 
 
-def test_engine_run():
-    off, on = _run(), _run(head_end=True)
+def _run(cool=None, **over):
+    return analysis.analyze(_cfg(cool, **over))
+
+
+@pytest.fixture(scope="module")
+def demo():
+    return _run()
+
+
+PLAIN = dict(deposit=None, gas_side=dict(radiation=False))
+
+
+def test_engine_run(demo):
+    off, on = _run(screens=None), demo
     assert not any(k.startswith("head_") for k in off.summary)
     assert {k: v for k, v in on.summary.items() if not k.startswith("head_")} == pytest.approx(off.summary, nan_ok=True)          # nothing else moves
     s = on.summary
     assert s["head_platelet_q_low"] < s["head_platelet_q_mid"] < s["head_platelet_q_high"] < s["head_triplet_q_low"] < s["head_triplet_q_high"]
     d = on.head_end
-    i = np.argmin(np.abs(d["x_over_d"] - he.X_OVER_D[1]))
-    assert d["bands"]["triplet"][2][i] == pytest.approx(he.ratio(d["x_over_d"][i], "triplet")[2] * d["q_bartz"][i])
     a = on.circuits[0]["legs"][0].arrays()
     o = np.argsort(a["x"])
     A = 2 * np.pi * on.contour.radius(a["x"][o])
     up = a["x"][o] <= s["head_x_end_mm"] * 1e-3 + 1e-9
     assert s["head_heat_share"] == pytest.approx(np.trapezoid((a["q"][o] * A)[up], a["x"][o][up]) / on.circuits[0]["Q"], rel=1e-6)
-    assert any(f.startswith("HEAD END") and "UNVALIDATED" in f for f in on.flags)
+    assert d["x_over_d"][0] == 0.0 and s["head_x_over_d_start"] == 0.0 and s["head_x_over_d_end"] == pytest.approx(d["x_over_d"][-1])
+    assert any(f.startswith("WALL NEAR INJECTOR") and "UNVALIDATED" in f for f in on.flags)
     row = [r for r in H.engine_checks(on) if r.quantity.startswith("Mean wall flux near the injector")]
     assert len(row) == 1 and row[0].status == "lines up", row[0].ratio
+
+
+@pytest.mark.parametrize("over", [{}, PLAIN, dict(deposit=dict(thickness=100e-6)), dict(gas_side=dict(scale=0.5)), dict(coating=dict(thickness=100e-6, conductivity=0.9)),
+                                  dict(gas_side=dict(roughness=dict(ks=25e-6))), dict(base="e4_like", film=dict(fraction=0.1, slot_height=0.3e-3, u_c=20.0))])
+def test_a_ratio_of_one_gives_the_flux_of_the_march(over, monkeypatch):
+    """The measured ratio changes the convection of the march and nothing else: silica, coating, radiation, film, roughness and scale stay."""
+    monkeypatch.setattr(he, "RATIO", {k: ((1.0, 1.0, 1.0),) * 4 for k in he.RATIO})
+    r = _run(**over)
+    d, s = r.head_end, r.summary
+    for k in he.RATIO:
+        assert all(b == pytest.approx(d["q_march"], rel=1e-4) for b in d["bands"][k])
+        assert s[f"head_{k}_Q_change_mid"] == pytest.approx(0.0, abs=1e-4)
+
+
+def test_a_liquid_film_lasts_longer_under_less_convection():
+    """The film length follows from the convection under it, so half the convection dries a film out later. The march's own film stays as it was."""
+    from test_heat_film import gas_wrapper
+    g = gas_wrapper(delta=1.0, extrapolate_fig_b1=True)
+    L = g.model.liquid_length
+    same, half = he.through_layers(g, lambda x: 1.0), he.through_layers(g, lambda x: 0.5)
+    assert same.model.liquid_length == pytest.approx(L, rel=1e-9) and same.q(-0.1, 700.0)[0] == pytest.approx(g.q(-0.1, 700.0)[0], rel=1e-9)
+    assert 1.8 * L < half.model.liquid_length < 2.5 * L and g.model.liquid_length == L
+
+
+def test_the_change_of_heat_follows_the_ratio_and_not_the_layers():
+    plain = _run(**PLAIN)
+    d = plain.head_end
+    i = int(np.argmin(np.abs(d["x_over_d"] - he.X_OVER_D[1])))
+    assert d["bands"]["triplet"][2][i] == pytest.approx(he.ratio(d["x_over_d"][i], "triplet")[2] * d["q_march"][i], rel=1e-6)          # bare wall: ratio times the flux
+    half = _run(deposit=None, gas_side=dict(radiation=False, scale=0.5))
+    thick = _run(deposit=dict(thickness=100e-6))
+    c0, c1, c2 = (r.summary["head_triplet_Q_change_mid"] for r in (plain, half, thick))
+    assert 0 < c0 < 0.02 and c1 == pytest.approx(c0, abs=0.003) and 0 < c2 < c0            # 40 % and 25 % when a bare wall was set against the layers
+    assert any("times the gas side of the march" in f and "x0.5" in f for f in half.flags)
+
+
+def test_flux_through_silica_and_radiation_by_hand(demo):
+    """Series resistance at one station: h f (T0 - Ts) = (Ts - Twg) k / d, with the radiation on top of the layer."""
+    d = demo.head_end
+    dep = demo.config.deposit
+    i, T = 3, d["T_wg"][3]
+    gas = demo.gas                                   # radiation on the layer on Bartz
+    qr = gas.q_rad(d["x"][i])
+    bare = gas.gas.gas
+    f = he.ratio(d["x_over_d"][i], "platelet")[1]
+    lo, hi = T, bare.t0
+    for _ in range(80):
+        ts = 0.5 * (lo + hi)
+        lo, hi = (ts, hi) if f * bare.q(d["x"][i], ts)[0] > (ts - T) * dep.conductivity / dep.thickness else (lo, ts)
+    assert d["bands"]["platelet"][1][i] == pytest.approx((lo - T) * dep.conductivity / dep.thickness + qr, rel=1e-5)
+
+
+def test_the_stretch_is_named_when_the_jacket_starts_later():
+    x0 = 0.5 * _run().contour.x_injector
+    r = _run(cool=dict(x_from=x0))
+    d, s = r.head_end, r.summary
+    f = next(f for f in r.flags if f.startswith("WALL NEAR INJECTOR"))
+    assert s["head_x_over_d_start"] == pytest.approx((x0 - r.contour.x_injector) / (2 * r.contour.r[0]), rel=1e-6) and s["head_x_over_d_start"] > 0.3
+    assert f"{d['x_over_d'][0]:.2f} to {d['x_over_d'][-1]:.2f} chamber diameters" in f and "not covered" in f and "first" not in f
+
+
+def test_a_jacket_away_from_the_injector_does_not_stop_the_analysis():
+    r = _run(cool=dict(x_from=-0.02))
+    f = [f for f in r.flags if f.startswith("WALL NEAR INJECTOR")]
+    assert len(f) == 1 and "NOT CHECKED" in f[0] and "two stations" in f[0]
+    assert not any(k.startswith("head_") for k in r.summary) and r.circuits[0]["Q"] > 0 and getattr(r, "head_end", None) is None
+
+
+def test_no_jacket_says_not_checked():
+    r = _run(cooling=None)
+    assert any(f.startswith("WALL NEAR INJECTOR") and "NOT CHECKED" in f and "cooling" in f for f in r.flags)
+    from bsep_sim.server import compute
+    assert not any("near injector" in f.lower() for f in compute.tier1(_cfg())["flags"])          # the live page strips the jacket for speed: no flag from that

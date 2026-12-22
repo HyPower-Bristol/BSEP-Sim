@@ -87,7 +87,7 @@ Aerojet Liquid Rocket Company, *Space Shuttle Orbital Maneuvering Engine Platele
 
 ## Head-end wall
 
-**Code:** `bsep_sim/heat/head_end.py`. **Tests:** `tests/test_heat_head_end.py`. Config: `screens: {head_end: true}`. Off by default, and it changes no other result.
+**Code:** `bsep_sim/heat/head_end.py`. **Tests:** `tests/test_heat_head_end.py`, `tests/test_cae_head_end.py`. Config: `screens: {head_end: true}`. Off by default, and it changes no other result. In the app it is the card "Wall near the injector" on the Cooling page, switched on in the inputs of that page. `bsep run` prints the flag.
 
 The chamber wall near the injector sees what the injector does, and Bartz knows nothing about that. NASA CR-171714 measured one water-cooled LOx/ethanol chamber with two injectors at 13 to 26 bar ([gas-side page](heat-gas-side.md)). Measured flux over Bartz 1957, lowest / middle / highest run:
 
@@ -100,16 +100,27 @@ The chamber wall near the injector sees what the injector does, and Bartz knows 
 
 Same chamber, same propellants: the injector alone moves the wall flux at half a diameter by a factor of ten. The source puts the low platelet values down to an oxidiser-rich, cold layer at the wall. A measured flux below zero counts as zero.
 
-The screen multiplies these ratios by the engine's own Bartz flux at the march's wall temperature, over the first 1.76 diameters or to the end of the cylinder, and sets the result beside the march. Demo engine (3 kN, 40 bar, made up, with its silica layer and gas radiation):
+The screen multiplies the convection of the march's own gas side by these ratios, over the first 1.76 diameters or to the end of the cylinder. The heat then passes the same layers as in the march: silica, coating, film, roughness and gas radiation, at the metal temperature of the march. A ratio of 1 gives the flux of the march (tested for each layer). Demo engine (3 kN, 40 bar, made up, 25 μm silica, gas radiation, 120 stations):
 
-| | Mean flux on the first 1.7 diameters | Change of the jacket heat |
+| | Mean flux from 0 to 1.73 diameters, lowest / middle / highest | Change of the jacket heat, middle value |
 |---|---|---|
-| March | 4.4 MW/m² | 42 % of the jacket heat is taken here |
-| Triplet data | 4.4 to 5.4 MW/m² | +5 % (middle value) |
-| Platelet data | 0.7 to 1.8 MW/m² | −31 % (middle value) |
+| March | 4.38 MW/m² | 42 % of the jacket heat is taken here |
+| Triplet data | 4.10 / 4.44 / 4.77 MW/m² | +0.6 % |
+| Platelet data | 0.97 / 1.38 / 1.98 MW/m² | −29 % |
+
+The change depends little on the layers of the design:
+
+| Demo engine with | March | Triplet data | Platelet data |
+|---|---|---|---|
+| no silica and no gas radiation | 4.71 MW/m² | +0.7 % | −31 % |
+| 100 μm silica | 3.37 MW/m² | +0.4 % | −27 % |
+| a 100 μm coating at 0.9 W/(m K) under the silica | 3.36 MW/m² | +0.4 % | −27 % |
+| `gas_side.scale` 0.5 | 2.84 MW/m² | +0.6 % | −27 % |
 
 The march is close to the triplet case. The coolant temperature rise and the wall temperature near the injector depend on the injector to this extent, and only a test of that injector settles it.
 
-**Limits.** Two injectors, neither of them a swirl element, ethanol, up to 26 bar. The ratios carry the regime of those runs, which laminarise at the throat by the SP-8124 criterion. The wall temperature stays that of the march. Hand calculation: Bartz at three stations times the printed ratios, within the 4 % band.
+**Jacket that starts later.** The flag gives the stretch that was compared, in chamber diameters from the injector, and says when the wall upstream of the jacket is not covered. With fewer than two stations on that stretch, or without a cooling block, the flag says NOT CHECKED, there are no numbers, and the rest of the analysis goes on.
 
-Summary keys: `head_x_end_mm`, `head_q_march`, `head_heat_share`, and for `triplet` and `platelet` `head_…_q_low`, `_q_mid`, `_q_high`, `_Q_change_mid`.
+**Limits.** Two injectors, neither of them a swirl element, ethanol, up to 26 bar. The ratios carry the regime of those runs, which laminarise at the throat by the SP-8124 criterion. The wall temperature stays that of the march, so a higher flux is slightly too high and a lower one slightly too low. The ratios were measured against Bartz 1957 with its own constant. With another constant, a scale, a ratio table or the integral model they multiply that gas side, which nothing has compared with these data, and the flag says so. The measured flux includes the gas radiation of the test chamber, so with `gas_side.radiation` on that part counts twice. Hand calculation: Bartz at three stations times the printed ratios, through the silica layer by bisection and with the radiation added, ratio 1.005 on the demo engine, 4 % band. It does not cover a film, a coating or the integral model.
+
+Summary keys: `head_x_end_mm`, `head_x_over_d_start`, `head_x_over_d_end`, `head_q_march`, `head_heat_share`, and for `triplet` and `platelet` `head_…_q_low`, `_q_mid`, `_q_high`, `_Q_change_mid`.
