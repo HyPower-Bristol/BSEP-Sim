@@ -162,7 +162,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
     for nm, v, key, lab in (("Fuel", res.mdot_fuel, "mdot_fuel_max", "fuel"), ("Oxidiser", res.mdot_ox, "mdot_ox_max", "ox")):
         mx = getattr(f, key) if f else None
         lt, ck = _lim(v, hi=mx, unit="kg/s")
-        add("Performance", f"{nm} flow", _g(v), "kg/s", st, lt if mx else "none held", ck if mx else "n/a", "O/F split" + (f"; limit: config feed.{key}" if mx else ""))
+        add("Performance", f"{nm} flow", _g(v), "kg/s", st, lt if mx else "none held", ck if mx else "n/a", "O/F split" + (f", limit: config feed.{key}" if mx else ""))
     st, src = hand("Propellant mass flow", "throat")
     add("Geometry", "Throat diameter", _g(sm["d_t_mm"]), "mm", st, "none held", "n/a", "from thrust, Pc, c*; " + src)
     st, src = hand("Exit radius", "exit")
@@ -171,7 +171,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
     add("Geometry", "Engine length, injector face to exit", _g(sm["length_mm"]), "mm", st, "none held", "n/a", src)
     lstar = prof.get("l_star") or {}
     lt, ck = _lim(sm["l_star_m"], lo=lstar.get("min"), unit="m")
-    add("Geometry", "Characteristic length L*", _g(sm["l_star_m"]), "m", "input", lt if lstar else "none held", ck if lstar else "n/a", "config chamber.l_star" + (f"; limit: {lstar['source'][:40]}" if lstar else ""))
+    add("Geometry", "Characteristic length L*", _g(sm["l_star_m"]), "m", "input", lt if lstar else "none held", ck if lstar else "n/a", "config chamber.l_star" + (f", limit: {lstar['source'][:40]}" if lstar else ""))
 
     cooled = res.regen is not None
     if cooled:
@@ -245,7 +245,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
                                  ("Liner thickness, minimum", tmin, "liner_min", "config cooling.wall")):
             L = prof.get(key) or {}
             lt, ck = _lim(v, lo=None if L.get("min") is None else L["min"] * 1e3, unit="mm")
-            add("Printability", lab, _g(v, 3), "mm", "input", lt if L else "none held", ck if L else "n/a", src + (f"; limit: {L['source'][:50]}" if L else ""))
+            add("Printability", lab, _g(v, 3), "mm", "input", lt if L else "none held", ck if L else "n/a", src + (f", limit: {L['source'][:50]}" if L else ""))
     if cooled:
         from bsep_sim.engine import mass as ms
         try:

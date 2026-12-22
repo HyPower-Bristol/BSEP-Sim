@@ -16,7 +16,7 @@ SKIP = ("web/vendor/", "web/fonts/", "web/css/", "ui/theme.py")
 RULES = (
     ("long dash", re.compile("\u2014")),
     ("bold in place of a heading", re.compile(r"<b>[^<]{2,45}(?::</b>|</b>:)")),
-    ("semicolon", re.compile(r"(?<=[A-Za-z0-9)%.\]>])(?<!&amp)(?<!&nbsp)(?<!&lt)(?<!&gt)(?<!&thinsp)(?<!&middot)(?<!#\d\d\d\d)(?<!#\d\d\d\d\d); (?=[A-Za-z0-9(])")),
+    ("semicolon", re.compile(r"^; (?=[A-Za-z])|(?<=[A-Za-z0-9)%.\]>])(?<!&amp)(?<!&nbsp)(?<!&lt)(?<!&gt)(?<!&thinsp)(?<!&middot)(?<!#\d\d\d\d)(?<!#\d\d\d\d\d); (?=[A-Za-z0-9(])")),
     ("X, not Y", re.compile(r"\w, not (?:a|an|the|by|from|in|on|to|as)\b", re.IGNORECASE)),
 )
 CODE_LIKE = re.compile(r"\b(?:const|let|var|return|function)\b|=>|\)\s*;|\{[^}]*;[^}]*\}|;\s*$|; \w+=")          # scripts, styles, headers, OpenFOAM entries
@@ -59,8 +59,8 @@ READ = {".py": python, ".js": script, ".html": page}
 def check(path):
     out = []
     for n, s in READ[path.suffix](path.read_text(encoding="utf-8")):
-        plain = re.sub(r"<[^>]*>", " ", s)
-        if len(re.findall(r"[A-Za-z]{2,}", plain)) < 3 or CODE_LIKE.search(plain):                       # a name, a unit, a style or code
+        plain = re.sub(r"<[^>]*>", " ", re.sub(r"</?(?:sub|sup|b|i|span)\b[^>]*>", "", s))
+        if len(re.findall(r"[A-Za-z]{2,}", plain)) < (1 if s.startswith("; ") else 3) or CODE_LIKE.search(plain):                       # a name, a unit, a style or code
             continue
         plain += " ".join(["", *re.findall(r"(?:title|placeholder)=\"([^\"]+)\"", s)])
         out += [(n, name, " ".join(plain.split())) for name, rule in RULES if rule.search(s if name.startswith("bold") else plain)]

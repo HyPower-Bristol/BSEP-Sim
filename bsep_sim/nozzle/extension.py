@@ -777,7 +777,7 @@ def hardware_with_contour(hw, contour, *, lam: float | None, note: str = ""):
         ab = ab.model_copy(update=dict(throat_diameter=None, throat_source=""))
     return hw.model_copy(update=dict(config=cfg2, r_t=rt_new if new_throat else hw.r_t, as_built=ab,
                                      name=f"{hw.name} [{note}]" if note else hw.name,
-                                     frozen_from=hw.frozen_from + (f"; nozzle: {note}" if note else "")))
+                                     frozen_from=hw.frozen_from + (f". Nozzle: {note}" if note else "")))
 
 
 def rao_angles(eps, l_frac):

@@ -376,7 +376,7 @@ def _nozzle(res):
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} GIVEN for this contour (chamber.lambda_div: a modified nozzle, "
                          "basis in the nozzle-change record)"
-                         + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+                         + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
     elif cfg.chamber.contour_xr:
         from bsep_sim.geometry import rao
         c, con = cfg.chamber, res.contour
@@ -411,13 +411,13 @@ def _nozzle(res):
         res.flags.append(f"divergence lambda {lam:.4f} from the MOC wall-pressure integral (truncated ideal contour, "
                          f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg, ideal-nozzle check 1.000 with the transonic start, 0.999 with the uniform one, "
                          f"mass check {err:+.2%}). UNVALIDATED: no measurement held"
-                         + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+                         + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
     elif cfg.chamber.divergent == "cone":
         lam = 0.5 * (1.0 + math.cos(math.radians(cfg.chamber.alpha_deg)))
         cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, exit_pressure(res), o.p_amb, cfg.chamber.eps, lam)
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} of a {cfg.chamber.alpha_deg:g} deg cone, (1 + cos alpha) / 2, for flow from a point source. UNVALIDATED"
-                         + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+                         + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
     elif cfg.chamber.divergent == "parabola":
         try:
             lam = performance.divergence_efficiency_sp125(cfg.chamber.l_frac, cfg.chamber.eps)
@@ -425,7 +425,7 @@ def _nozzle(res):
             cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, cfg.chamber.eps, lam)
             res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
             res.flags.append(f"divergence lambda {lam:.4f} (SP-125 Fig 4-12 node, +-0.0015 digitising): {performance.SP125_NOTE}"
-                             + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+                             + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
         except ValueError as e:
             res.flags.append(f"divergence efficiency not applied: {e}")
     if cfg.film is not None:

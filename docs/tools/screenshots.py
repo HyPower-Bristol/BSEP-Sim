@@ -223,6 +223,7 @@ def igniter(b, url):
     b.js("document.querySelector('#igAdd').click()")
     b.wait(SETTLED + " && /Throat/.test(document.querySelector('#igOut').innerText)")
     b.size(1440, 3000, 2)
+    b.wait("!/unvalidated/.test(document.querySelector('#igOut').textContent)")          # the app turns the word into a badge a moment later
     time.sleep(1.5)
     b.shot(OUT / "igniter.webp", "#sec-ign,#sec-igeng")
 

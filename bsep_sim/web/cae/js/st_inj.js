@@ -224,7 +224,7 @@
         + card('sec-wallgas', 'injector-wall', 'Gas at the wall', 'mixture ratio of the outer ring and what it does to the wall', '<div id="injWallGas"></div>');
       return skeleton(els + spray + coax
         + (k === 'swirl' || k === 'orifice' ? card('sec-cstar', 'injector-cstar', '<span class="i">c</span>* efficiency', 'the input against reported values and the prediction', '<div id="injCstar"></div>') : '')
-        + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>; below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
+        + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>. Below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
         + (k === 'orifice' ? '' : card('sec-hf', 'high-frequency', 'High-frequency screen, unvalidated', 'a mode grows when this injector lies above its curve', '<div id="ch-hf"></div><div class="act"><button class="bt sm" id="hfCav"></button><button class="bt sm" id="hfBaf"></button></div><div id="injHf"></div>'))
         + chartCard('sec-trade', 'feed', 'Δp/p<sub>c</sub> trade', 'fuel pressure the stand must give, with the highest Δp/p<sub>c</sub> it can', 'ch-trade')
         + card('sec-sweeps', 'injector', 'Element count', 'sizes the injector again for each count', '<div class="act"><label>Counts <input class="txt" id="injCounts" value="' + H((A.injCounts || [2, 3, 4, 6, 8]).join(', ')) + '" style="width:130px"></label><button class="bt sm def" id="injScan">Compare counts</button><span class="hint" id="injScanMsg"></span></div><div id="injScanOut"></div>')
