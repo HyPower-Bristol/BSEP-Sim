@@ -141,11 +141,33 @@ The plates are refused when a size is missing, when a layout check fails, or whe
 | Seal groove to the chamber bore, the plate edge and the fuel manifold | smallest web |
 | Igniter and pressure passages to each seal groove and to each other | smallest web |
 | Flow width between elements, and between an element and the wall round a port | 1 fuel inlet diameter |
-| Swirl chamber to the element body, for a chamber size given from outside | 0 mm |
+| Wall round each swirl chamber, out to the element body | smallest web |
 
-The sized injector of the 3 kN example fails the second row with a 12 mm face plate. Its LOx nozzle is 9.36 mm long and needs 11.0 mm.
+The sized injector of the 3 kN example fails two rows with a 12 mm face plate. Its LOx nozzle is 9.36 mm long and needs 11.0 mm. Its inlets leave 0.46 mm (LOx) and 0.48 mm (fuel) of wall round the swirl chambers, where the smallest web is 1.0 mm. The example gives a longer nozzle and longer inlets.
 
-On the mesh, the narrowest nozzle bore, inlet hole and port bore are measured and compared with the block, and each port is checked for metal all round it at every 0.5 mm of height.
+Plates wider than 300 mm, or taller than 100 mm together, are refused before anything is built.
+
+Each build also makes the other plate, at 0.2 mm voxels or the voxel size asked for if that is coarser, so that the two can be checked together. These checks are made on the mesh.
+
+| Check | What is measured | Passes when |
+|---|---|---|
+| Nozzle bores, swirl chamber bores, inlet holes, port bores | every one, on the triangles: nothing inside the hole, and solid metal round it. The value shown is the one farthest from the drawing, with its element and position | within 0.07 mm of the drawing on the diameter |
+| LOx post outer diameter | every post: solid from its bore to its outside, and nothing round it | within 0.07 mm |
+| Annulus width | every element, fuel nozzle bore less post outside, both on the same axis | within 0.07 mm |
+| Openings, LOx posts | the separate holes in a cut just under each face, and the posts | each one is where it is drawn, and there is no other |
+| Shape different from the drawing | metal and void of the whole plate in cells of 0.2 mm or less, against the drawing written out a second time in Python | no cell differs more than 0.15 mm (or one voxel) from the drawn surface |
+| Fuel side closed, LOx side closed | the void of one plate followed from cell to cell | that side does not reach the other faces, the ports, the seal grooves or the outside |
+| LOx side and fuel side separate | the same with both plates in place | the two sides, and everything else, are three separate volumes |
+
+What these checks cannot see:
+
+- The seals. The joint between the plates with the gap round each post, the seal grooves and the cover over the LOx manifold are taken as closed. No check covers them.
+- A leak path narrower than one cell, 0.2 mm on the example, and porosity in the metal.
+- A fault smaller than 0.15 mm that is not on a bore, a post or an annulus.
+- Metal missing round an inlet hole on the sides above and below it, unless it is larger than 0.15 mm. The mesh shows the wall there in two sectors of 60 degrees.
+- Whether the drawing itself is right. The sizes come from the injector output, and flow, stress and machining tolerances are not checked.
+
+On voxels coarser than 0.2 mm a bore, post or annulus reads Not checked, and it fails when it is out by more than one voxel.
 
 Not drawn, because the block does not describe them: the feeds into the manifolds, the cover over the LOx manifold, bolts, a seal between the two plates, the fit to the chamber flange, and port threads. Without the seal and the cover the plates are not ready to make.
 
@@ -182,7 +204,7 @@ For the 3 kN example, with 24 channels 2.0 mm by 2.0 mm at 30 degrees, a horizon
 
 `test_bare_hot_wall_is_flagged_where_ribs_or_coolant_are_missing` and `test_raster_volume_and_a_leak_that_a_watertight_check_misses` use hand-made shapes with a known fault. The real builds run on a Mac runner in the `cad` workflow.
 
-`test_built_plate_matches_the_block_and_the_hand_volume` compares each injector plate with a volume worked out from discs, cones and cylinders, within 0.3 %.
+`test_built_plate_matches_the_block_and_the_hand_volume` compares each injector plate with a volume worked out from discs, cones and cylinders, within 0.3 %. `test_a_bad_plate_fails` puts 17 faults into exact meshes of the plates, such as a solid nozzle, a missing post and a 1 mm hole between the manifolds, and each must fail the row that names it. It needs `manifold3d` from the `cad` extra.
 
 ## Not done
 

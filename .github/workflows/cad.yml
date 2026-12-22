@@ -37,7 +37,7 @@ jobs:
         run: |
           export FC=$(ls /opt/homebrew/bin/gfortran* | head -1)
           "$FC" --version | head -1
-          pip install -e ".[ui,dev]"
+          pip install -e ".[ui,dev,cad]"
       - name: Download PicoGK and compile the generator (the tests skip the builds without it)
         run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part plate --voxel 0.3
       - name: CAD tests with real builds

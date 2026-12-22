@@ -267,6 +267,7 @@ def _ray_tri(o, d, T):
 
 def _slice(V, z):
     """Segments (n, 2, 2) in (x, y) where the triangles cross the plane at height z. A vertex on the plane counts as above it, so every edge is cut once."""
+    z = np.float64(z)                                         # a plain float would be rounded to the single precision of the mesh here and not below
     up = V[:, :, 2] >= z
     n = up.sum(axis=1)
     T = V[(n == 1) | (n == 2)].astype(np.float64)

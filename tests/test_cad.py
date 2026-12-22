@@ -296,6 +296,22 @@ def test_built_chamber_is_sealed_and_backed_by_ribs_and_coolant(picogk):
     assert r["cover"]["no_rib_mm"] == pytest.approx(39.5, abs=2.0)
 
 
+@pytest.mark.slow
+def test_channels_that_split_toward_the_exit_are_counted_on_a_built_nozzle(picogk, tca_split):
+    """9 channels that divide in two 2.7 throat radii past the throat. The built nozzle has 9 holes in a cut before the split and 18 in one after it, and the count passes."""
+    P = params.build_params(EngineConfig.model_validate(tca_split()))
+    sp, zc0 = P["wall"]["split_exit"], P["frame"]["zc0"]
+    assert P["wall"]["n9"] == 9 and P["wall"]["branches"][1] == 2 and sp["x_c"] > P["wall"]["x_throat_c"]
+    d = tree.OUT / "exit_split"
+    d.mkdir()
+    (d / "params.json").write_text(json.dumps(P), encoding="utf-8")
+    stl = build.run_part(d / "params.json", "jacket_nozzle", d, voxel=0.2)["stl"]
+    assert [len(_section(stl, zc0 + sp["x_c"] + dx)) - 2 for dx in (-5.0, 12.0)] == [9, 18]
+    rows, sizes = tree.size_rows(P, tree.BY_NAME["nozzle"], stl, 0.2)
+    r = next(c for c in rows if c["name"] == "channels open at every height")
+    assert r["state"] == "pass", r
+
+
 # ---- the mesh folder ------------------------------------------------------------------------------------------------------------------------------------------
 def _fake_build(root, name, kb, used, pid=None):
     d = root / name

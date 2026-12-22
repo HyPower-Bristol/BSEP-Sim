@@ -33,6 +33,7 @@ from bsep_sim.cad import cache as _cache
 from bsep_sim.cad import checks as _checks
 from bsep_sim.cad import flow as _flow
 from bsep_sim.cad import injector as _injector
+from bsep_sim.cad import plates as _plates
 from bsep_sim.cad import params as _params
 from bsep_sim.cad import walls as _walls
 
@@ -93,7 +94,7 @@ def _key(P, node, voxel, window):
 def checker_hash():
     """Changes with the check code, so a result made by an older version of the checks is never shown."""
     h = hashlib.sha256()
-    for m in (_checks, _flow, _injector, _walls):
+    for m in (_checks, _flow, _injector, _plates, _walls):
         h.update(Path(m.__file__).read_bytes())
     h.update(Path(__file__).read_bytes())
     return h.hexdigest()[:10]
@@ -321,8 +322,10 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
         more, out["coolant"] = coolant_rows(P, rep["stl"])
         out["checks"] += rows + more
     if node.group == "injector":
-        ctx and ctx.progress(0.9, "bores and ports on the mesh")
-        rows = _injector.rows(P["injector"], node.kind, rep["stl"], voxel)
+        ctx and ctx.progress(0.85, "building the other plate for the checks of the two together")
+        mate = _build.run_part(pj, _plates.MATE[node.kind], d, voxel=max(voxel, _plates.VOXEL), ctx=ctx, reuse=recheck)
+        ctx and ctx.progress(0.9, "bores, posts and the two propellant sides on the mesh")
+        rows = _plates.rows(P["injector"], node.kind, rep["stl"], voxel, mate=mate["stl"])
         out["status"] = P["injector"]["status"]
         out["checks"] += rows
     wr = wall_row(P, node)
