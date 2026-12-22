@@ -1,7 +1,10 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One-page datasheet (bsep_sim/report/datasheet.py) and the PDF of the design report (bsep_sim/report/pdf.py)."""
+import csv
+import importlib.util
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -100,3 +103,71 @@ def test_report_pdf_keeps_caveats_units_and_figures(tmp_path):
 def test_cli_report_accepts_pdf_flag():
     a = cli.parser().parse_args(["report", "x.yaml", "--pdf"])
     assert a.pdf is True
+
+
+# --- rank of each number, one printed page, and the sheet from bsep report (#53, #54) ---------------------------------------------------------------------------------
+
+def _table():
+    return {r["id"]: r for r in csv.DictReader((ROOT / "docs/status/features.csv").read_text(encoding="utf-8").splitlines())}
+
+
+def test_every_number_has_the_rank_of_its_model(demo_ds):
+    t = _table()
+    assert set(D.FEATURE.values()) - {""} <= set(t)
+    for r in demo_ds.rows:
+        assert r.rank == "-" or r.rank.split() == [t[r.rank.split()[1]]["rank"], r.rank.split()[1]], r.quantity
+    assert {r.quantity.split(" (")[0].split(",")[0] for r in demo_ds.rows if r.rank == "-"} == {"Thrust", "Chamber pressure Pc", "O/F", "Characteristic length L*"}      # values of the design file
+    assert by(demo_ds, "Isp, sea level, delivered").rank.endswith("E07") and by(demo_ds, "Fuel pressure margin").rank.endswith("E14")
+    html = D.to_html(demo_ds)
+    assert "<th>Rank</th>" in html and html.count('<td class="r">') == len(demo_ds.rows) and by(demo_ds, "Peak hot-wall T").rank in html
+
+
+def test_the_rank_follows_the_table(tmp_path, monkeypatch):
+    f = tmp_path / "features.csv"
+    f.write_text("id,rank\nH01,2\n", encoding="utf-8")
+    monkeypatch.setattr(D, "FEATURES", f)
+    assert D._rank("Peak hot-wall T, bare", D._ranks()) == "2 H01" and D._rank("Chamber pressure Pc", D._ranks()) == "-"
+    monkeypatch.setattr(D, "FEATURES", tmp_path / "none.csv")
+    assert D._rank("Peak hot-wall T, bare", D._ranks()) == "? H01"
+    with pytest.raises(KeyError, match="no feature row"):
+        D._rank("Something new", {})
+
+
+@pytest.mark.parametrize("name", [p.stem for p in sorted((ROOT / "configs").glob("*.yaml")) if "flight" not in p.stem])
+def test_every_example_gives_a_sheet(name, tmp_path):
+    """Also the one without cooling, whose drawings stopped on a missing list of circuits."""
+    ds = D.build(io.load(ROOT / f"configs/{name}.yaml"))
+    paths = D.write(ds, tmp_path / "s")
+    assert pages(paths["pdf"]) == 1 and all(r.rank for r in ds.rows)
+
+
+@pytest.mark.skipif(importlib.util.find_spec("playwright") is None, reason="playwright not installed")
+def test_the_html_prints_on_one_page(demo_ds):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        page = b.new_page()
+        page.set_content(D.to_html(demo_ds))
+        pdf = page.pdf(prefer_css_page_size=True)
+        b.close()
+    assert len(re.findall(rb"/Type\s*/Page\b(?!s)", pdf)) == 1
+
+
+def test_bsep_report_writes_the_sheet(tmp_path, capsys):
+    assert cli.main(["report", str(EX), "--quick", "--pdf", "--datasheet", "-o", str(tmp_path)]) == 0
+    assert pages(tmp_path / "datasheet.pdf") == 1 and "Rank" in (tmp_path / "datasheet.html").read_text(encoding="utf-8") and pages(tmp_path / "report.pdf") >= 4
+    assert "datasheet.pdf" in capsys.readouterr().out
+
+
+def test_the_public_copy_does_not_quote_a_missing_comparison(demo_ds):
+    s = by(demo_ds, "Coolant outlet").source
+    assert "pred/meas files" not in s and ("no measured fire" in s or re.search(r"pred/meas \d", s))
+
+
+def test_pdf_needs_nothing_beyond_the_package():
+    req = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    assert any(r.startswith("matplotlib") for r in req)
+    for f in ("pdf.py", "datasheet.py"):
+        assert not re.search(r"subprocess|weasyprint|playwright|reportlab|selenium", (ROOT / "bsep_sim/report" / f).read_text(encoding="utf-8"))
+    doc = (ROOT / "docs/install.md").read_text(encoding="utf-8")
+    assert "## PDF output" in doc and "bsep report CONFIG --pdf" in doc

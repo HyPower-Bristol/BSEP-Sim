@@ -83,7 +83,7 @@ The report adds no physics. Each section calls the product function that owns it
 
 ## PDF and datasheet
 
-`bsep report CONFIG --pdf` (or `--format html,pdf`) also writes `report.pdf`: A4 portrait, the same blocks as the HTML in the same order (checks table with the silica row and the RELIES ON LAYER status, units, flags, config). Only matplotlib's PDF backend is installed, so the PDF is drawn directly, not printed from HTML: text and tables are vector with embedded fonts, the figures are placed as 300 dpi images of the same matplotlib figures. `bsep datasheet CONFIG -o file.pdf` writes the one-page datasheet (HTML and PDF); see [sensitivity, presets, datasheet](sensitivity-presets.md).
+`bsep report CONFIG --pdf` (or `--format html,pdf`) also writes `report.pdf`: A4 portrait, the same blocks as the HTML in the same order (checks table with the silica row and the RELIES ON LAYER status, units, flags, config). Only matplotlib's PDF backend is installed, so the PDF is drawn directly, not printed from HTML: text and tables are vector with embedded fonts, the figures are placed as 300 dpi images of the same matplotlib figures. `bsep datasheet CONFIG -o file.pdf`, or `bsep report CONFIG --datasheet`, writes the one-page datasheet (HTML and PDF); see [sensitivity, presets, datasheet](sensitivity-presets.md).
 
 ## Residual band
 

@@ -5,20 +5,32 @@ wall-temperature chart. HTML (self-contained, inline SVG) and PDF (A4 landscape,
 
 Status of a number: `input` (set by the config, or computed from config values by geometry), `cross-checked` (a hand calculation of
 validation/handcalc.py lines up, status read live), `validated` (compared with a measurement of THIS engine with a stated residual: assigned
-only when the registry holds one for it; none yet for the design), `UNVALIDATED` (everything else). No uncertainty is shown: none is held."""
+only when the registry holds one for it; none yet for the design), `UNVALIDATED` (everything else). No uncertainty is shown: none is held.
+
+Rank of a number: the validation rank (1 to 5) of the model behind it, read from docs/status/features.csv each time a sheet is built."""
 from __future__ import annotations
 
+import csv
 import html
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 
 import numpy as np
 
 STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn"}
 CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info"}
 LEGEND = ("input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
-          "validated: compared with a measurement of this engine, residual stated (none yet).  UNVALIDATED: model result with no such comparison.")
+          "validated: compared with a measurement of this engine, residual stated (none yet).  UNVALIDATED: model result with no such comparison.  "
+          "Rank: how well the model behind the number has been checked in general, 5 validated, 4 verified, 3 works unchecked, 2 partial, with its row in docs/status. A dash is a value you set.")
+FEATURES = Path(__file__).resolve().parents[2] / "docs/status/features.csv"
+# start of the quantity -> the feature row of the model that gives it ("" = a value of the design file)
+FEATURE = {"Thrust, sea level, ideal": "", "Thrust, sea level, delivered": "E07", "Isp, sea level, delivered": "E07", "Isp, sea level": "L01", "Chamber pressure": "", "O/F": "", "Total propellant flow": "E01",
+           "Fuel flow": "E01", "Oxidiser flow": "E01", "Throat diameter": "E01", "Exit diameter": "E04", "Engine length": "E04", "Characteristic length": "",
+           "Peak hot-wall T": "H01", "Coolant outlet": "H01", "Jacket pressure drop": "H01", "Peak hot-wall heat flux": "H01", "Fuel pressure margin": "E14", "Oxidiser pressure margin": "E14",
+           "Min yield": "S01", "Minimum yield": "S01", "Hot-face Melan": "S01", "Wall LCF": "S03", "Smallest channel": "C05", "Minimum rib": "C05", "Liner thickness": "C05",
+           "Dry mass": "E17", "Jacket volume": "H16"}
 
 
 @dataclass
@@ -30,6 +42,7 @@ class Row:
     limit: str
     check: str
     source: str
+    rank: str = "-"
 
 
 @dataclass
@@ -41,6 +54,21 @@ class Datasheet:
     notes: list
     config_path: str | None = None
     created: str = ""
+
+
+def _ranks():
+    """{feature id: rank} of the status table, empty when the package is installed without its docs."""
+    if not FEATURES.is_file():
+        return {}
+    with FEATURES.open(encoding="utf-8", newline="") as f:
+        return {r["id"]: r["rank"] for r in csv.DictReader(f)}
+
+
+def _rank(quantity, ranks):
+    f = next((f for start, f in FEATURE.items() if quantity.startswith(start)), None)
+    if f is None:
+        raise KeyError(f"datasheet: no feature row is named for '{quantity}'")
+    return "-" if not f else f"{ranks.get(f, '?')} {f}"
 
 
 def _bare_job(cfg):
@@ -125,10 +153,12 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         except mt.MetricError:
             return None
 
-    R = []
+    R, ranks = [], _ranks()
+    if not ranks:
+        notes.append("The ranks are not shown: docs/status/features.csv is not in this installation.")
 
     def add(group, q, v, unit, status, limit, check, source):
-        R.append(Row(group, q, f"{v} {unit}".strip() if v is not None else "not available", status, limit, check, source))
+        R.append(Row(group, q, f"{v} {unit}".strip() if v is not None else "not available", status, limit, check, source, _rank(q, ranks)))
 
     eta = o.eta_cstar
     st, src = hand("Thrust", "thrust")
@@ -166,7 +196,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
     cooled = res.regen is not None
     if cooled:
         r2 = reg.get("r2s26_steady")
-        blind = ("R2S26 blind, other engines: coolant rise pred/meas " + r2["headline"].split("dT_pred/dT_meas ")[-1].split(" ")[0] + " (r2s26_steady)") if r2 else "no engine of this design has fired"
+        blind = ("R2S26 blind, other engines: coolant rise pred/meas " + r2["headline"].split("dT_pred/dT_meas ")[-1].split(" ")[0] + " (r2s26_steady)") if r2 and r2["status"].startswith("VALIDATED") else "no measured fire is held in this copy"
         gas = getattr(res, "gas_side_label", "Bartz as published")
         lim_h, lim_c = lim.T_wg_limit, lim.T_wg_caution
         tw = sm["T_wg_max"]
@@ -249,7 +279,7 @@ def draw_contour(ax, res):
     ax.fill_between(x, -r, r, color="#eef2f6", lw=0)
     ax.plot(x, r, color=INK, lw=1.1)
     ax.plot(x, -r, color=INK, lw=1.1)
-    if res.circuits:
+    if getattr(res, "circuits", None):
         c = res.circuits[0]
         x0, x1 = sorted(c["x_range"])
         xs = np.linspace(x0, x1, 120)
@@ -270,7 +300,7 @@ def draw_contour(ax, res):
 
 
 def draw_section(ax, res):
-    ci = res.circuits[0] if res.circuits else None
+    ci = res.circuits[0] if getattr(res, "circuits", None) else None
     if ci is None:
         ax.axis("off")
         return
@@ -349,10 +379,10 @@ header .k{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(
 .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px}
 table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--ink);padding:3px 5px}
 td{border-bottom:1px solid var(--rule);padding:2.5px 5px;vertical-align:top;font-size:10.5px}td.g{font-weight:600;color:var(--muted);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--ink);padding-top:7px}
-td.v{white-space:nowrap;font-weight:600}td.s{font-size:10px;color:var(--muted)}.st{font-weight:600;font-size:9.5px;white-space:nowrap}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.info{color:var(--muted)}
+td.v{white-space:nowrap;font-weight:600}td.r{white-space:nowrap}td.s{font-size:10px;color:var(--muted)}.st{font-weight:600;font-size:9.5px;white-space:nowrap}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.info{color:var(--muted)}
 figure{margin:0 0 6px}figure svg{width:100%;height:auto;display:block}.note{font-size:9.5px;color:var(--muted);margin:6px 0}
 footer{margin-top:8px;font-size:9.5px;color:var(--muted);border-top:1px solid var(--rule);padding-top:6px}
-@page{size:A4 landscape;margin:8mm}@media print{body{background:#fff}main{border:0;padding:0}}
+@page{size:A4 landscape;margin:8mm}@media print{html{zoom:var(--fit)}body{background:#fff}main{border:0;padding:0;max-width:1620px}tr,figure{break-inside:avoid}}
 """
 
 
@@ -363,18 +393,19 @@ def to_html(ds) -> str:
     body, last = [], None
     for r in ds.rows:
         if r.group != last:
-            body.append(f'<tr><td class="g" colspan="5">{e(r.group)}</td></tr>')
+            body.append(f'<tr><td class="g" colspan="6">{e(r.group)}</td></tr>')
             last = r.group
         ck = r.check.split(" ")[0]
-        body.append(f'<tr><td>{e(r.quantity)}</td><td class="v">{e(r.value)}</td><td class="st {STATUS_CLASS[r.status]}">{e(r.status)}</td>'
+        body.append(f'<tr><td>{e(r.quantity)}</td><td class="v">{e(r.value)}</td><td class="st {STATUS_CLASS[r.status]}">{e(r.status)}</td><td class="r">{e(r.rank)}</td>'
                     f'<td>{e(r.limit)}<br><span class="st {CHECK_CLASS.get(ck, "info")}">{e(r.check) if r.check != "n/a" else ""}</span></td><td class="s">{e(r.source)}</td></tr>')
+    fit = 0.6 * min(1.0, 40 / (len(ds.rows) + len({r.group for r in ds.rows})))              # print scale: 40 table lines fill one A4 landscape page
     figs = "".join(f"<figure>{svgs[k]}</figure>" for k in ("contour", "section", "wall"))
     notes = "".join(f'<p class="note">{e(n)}</p>' for n in caveats(ds))
     return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(ds.cfg.name)}: BSEP-Sim datasheet</title><style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(ds.cfg.name)}: BSEP-Sim datasheet</title><style>{CSS}:root{{--fit:{fit:.3f}}}</style></head>
 <body><main><header><div class="k">BSEP-Sim datasheet</div><h1>{e(ds.cfg.name)}</h1>
 <div class="m">{e(o.oxidizer)}/{e(o.fuel)} &middot; Pc {o.pc / 1e5:g} bar &middot; O/F {o.of:g} &middot; {ds.res.summary['thrust_sl']:.0f} N sea level &middot; liner {e(ds.cfg.liner)} &middot; {e(ds.created)} &middot; {e(str(ds.config_path or '(in memory)'))}</div></header>
-<div class="grid"><div><table><thead><tr><th>Quantity</th><th>Value</th><th>Status</th><th>Limit and check</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table></div>
+<div class="grid"><div><table><thead><tr><th>Quantity</th><th>Value</th><th>Status</th><th>Rank</th><th>Limit and check</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table></div>
 <div>{figs}{notes}</div></div>
 <footer>{e(LEGEND)} No uncertainty is shown: none is held.</footer></main></body></html>
 """
@@ -412,9 +443,9 @@ def to_pdf(ds, path):
         for r in ds.rows:
             if r.group != cur:
                 cur = r.group
-                rows.append([cur.upper(), "", "", "", ""])
-            rows.append([r.quantity, r.value, r.status, r.limit + ("" if r.check == "n/a" else "\n" + r.check), r.source])
-        pg.table(["quantity", "value", "status", "limit and check", "source"], rows, status_col=2, status_map=smap, size=size, pad=pad)
+                rows.append([cur.upper(), "", "", "", "", ""])
+            rows.append([r.quantity, r.value, r.status, r.rank, r.limit + ("" if r.check == "n/a" else "\n" + r.check), r.source])
+        pg.table(["quantity", "value", "status", "rank", "limit and check", "source"], rows, status_col=2, status_map=smap, size=size, pad=pad)
         fits = len(pg.pages) == 1
         if fits:
             break

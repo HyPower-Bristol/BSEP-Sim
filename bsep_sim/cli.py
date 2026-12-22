@@ -5,7 +5,7 @@ functions as the UI and the Python API.
 
   check      validate a config and say what it will compute
   run        steady analysis -> run folder
-  report     full design report (HTML + Markdown + data; --pdf adds a PDF) -> report folder
+  report     full design report (HTML + Markdown + data; --pdf adds a PDF, --datasheet the one-page sheet) -> report folder
   datasheet  one-page datasheet (HTML + PDF): headline numbers with status, limit and source, drawings, wall-T chart
   sensitivity  one-at-a-time what-if sensitivity of the current design: dOutput/dInput table and tornado data (no uncertainty stated)
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
@@ -277,6 +277,7 @@ def parser():
     p.add_argument("-o", "--out", default=None, help="report folder (default runs/<name>_report)")
     p.add_argument("--format", default="html,md", help="comma list of html, md, pdf (default html,md)")
     p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4; text and tables vector, figures 300 dpi)")
+    p.add_argument("--datasheet", action="store_true", help="also write the one-page datasheet, datasheet.html and datasheet.pdf")
     p.add_argument("--quick", action="store_true", help="skip the residual band and the transient")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
@@ -682,6 +683,10 @@ def _dispatch(a, cfg):
                   transient=not (a.quick or a.no_transient), workers=a.workers,
                   progress=lambda s: print(f"  {s}", flush=True))
         paths = write(d, a.out or f"runs/{cfg.name}_report", formats=fmts)
+        if a.datasheet:
+            from bsep_sim.report import datasheet as _ds
+            sheet = _ds.write(_ds.build(cfg, res=d.res, config_path=a.config, progress=lambda s: print(f"  {s}", flush=True)), Path(paths["dir"]) / "datasheet.pdf")
+            print(f"\ndatasheet: {sheet['html']}\n           {sheet['pdf']}")
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
               f"({d.timings['total_s']:.0f} s)")
     elif a.cmd == "datasheet":

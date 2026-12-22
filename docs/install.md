@@ -59,6 +59,16 @@ The commands below work as written once the environment is active: run `source .
 | `bsep run CONFIG` | Command-line run of one design |
 | `bsep --help` | All commands |
 
+## PDF output
+
+The report and the datasheet are drawn as PDF by matplotlib, which step 3 already installs. No browser, LaTeX or other program is needed, and there is nothing to set up.
+
+| Command | Output |
+|---|---|
+| `bsep report CONFIG --pdf` | `report.html`, `report.md` and `report.pdf` in the report folder |
+| `bsep report CONFIG --datasheet` | the report, and `datasheet.html` and `datasheet.pdf` on one page each |
+| `bsep datasheet CONFIG` | the datasheet alone |
+
 ## Wiki inside the app
 
 The wiki pages are built with MkDocs into `site/`. After pulling new docs, build again.
