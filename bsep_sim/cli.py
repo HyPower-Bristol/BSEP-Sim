@@ -34,6 +34,7 @@ functions as the UI and the Python API.
   envelope   fixed hardware: allowed region over Pc (or flow) and O/F
   compare-fire  a measured fire against the prediction; inferred values
   extension  nozzle extension, cut-back or swap on fixed hardware (docs/models/nozzle-extension.md); fire and envelope take --extend/--cut/--swap
+  nozzle     bell with the highest thrust at sea level inside a length (docs/models/nozzle-optimise.md)
   plan       test plan CSV + printable HTML
   flight     fly a vehicle to apogee and down, from constant thrust, an engine design, a throttle schedule or a thrust table
   vehicle    read an OpenRocket or RASAero file into a flight config
@@ -461,6 +462,7 @@ def parser():
     from bsep_sim.flight.cli import add_cli as _add_flight
     _add_flight(sub)
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
+    sub.add_parser("nozzle", help="bell with the highest delivered thrust at sea level inside a length; `bsep nozzle --help`")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
     mg = sub.add_parser("migrate", help="upgrade an older design or as-built engine file to the current schema: shows the diff, "
@@ -679,6 +681,9 @@ def main(argv=None):
     if argv[:1] == ["cfd"]:
         from bsep_sim.cfd.__main__ import main as _cfd
         return _cfd(argv[1:])
+    if argv[:1] == ["nozzle"]:
+        from bsep_sim.optimise.nozzle_cli import main as _nozzle
+        return _nozzle(argv[1:])
     a = parser().parse_args(argv)
     if not a.debug:
         from bsep_sim import quiet

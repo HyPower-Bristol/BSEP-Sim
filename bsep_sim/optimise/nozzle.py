@@ -17,8 +17,10 @@ import numpy as np
 PASS, FAIL, OPEN = "pass", "FAIL", "NOT CHECKED"
 MARGIN = 1.26               # exit wall pressure over separation pressure: 1 + the largest held-out mean error of Schmucker on bells (26 %, docs/models/nozzle-separation.md)
 EPS_LOW, EPS_HIGH, L_FRAC_MIN, L_FRAC_MAX = 1.6, 60.0, 0.6, 1.2        # area ratio, length over the 15 deg cone (1.2 is the largest a design file takes)
-LENGTHS = 6                 # lengths on the curve
+LENGTHS, REFINE = 6, 2      # lengths on the curve, and halvings around a best length inside it
 TOL_EPS = 0.02
+OVER = 1.2                  # area ratios up to this many times the adapted one are searched
+FLOW = "gain in the 2-D flow solver"
 
 
 def _bare(cfg, **chamber):
@@ -46,6 +48,15 @@ class _Rater:
         elif cfg.losses is not None and cfg.losses.t_wall_over_t0 is not None:
             self.wall, self.wall_note = cfg.losses.t_wall_over_t0, "given wall temperature ratio"
         self.seen = {}
+
+    def adapted(self):
+        """Area ratio at which the exit pressure is the ambient pressure, EPS_HIGH when it is larger than that."""
+        from scipy.optimize import brentq
+
+        from bsep_sim.nozzle import performance
+        o = self.o
+        f = lambda e: performance.cea_pc_over_pe(o.pc, o.of, float(e), o.ipa_dfh_source, o.frozen, o.prop) * o.p_amb - o.pc  # noqa: E731
+        return EPS_HIGH if f(EPS_HIGH) <= 0 else EPS_LOW if f(EPS_LOW) >= 0 else float(brentq(f, EPS_LOW, EPS_HIGH, xtol=1e-3))
 
     def analyse(self, **chamber):
         from bsep_sim.engine.analysis import analyze
@@ -145,9 +156,9 @@ def optimise(cfg, max_length=None, max_exit=None, max_angle=None, margin=MARGIN,
         raise ValueError("the optimum bell needs r1_over_rt of 0.6 or more and r2_over_rt above 0")
     own = normalise(cfg.limits) or {}
     get = lambda k: (own.get(k) or {}).get("max")  # noqa: E731
-    lim = dict(length=max_length or get("length"), exit_diameter=max_exit or get("exit_diameter"), angle=max_angle, margin=margin)
+    lim = dict(length=get("length") if max_length is None else max_length, exit_diameter=get("exit_diameter") if max_exit is None else max_exit, angle=max_angle, margin=margin)
     for k, v in lim.items():
-        if v is not None and not (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < math.inf):
+        if (v is not None or k == "margin") and not (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < math.inf):
             raise ValueError(f"{k}: a finite number above 0 is needed")
     if lim["length"] is None:
         raise ValueError("give the largest length from the injector face to the exit (or the printed height): a longer nozzle nearly always gives more thrust, so there is no answer without it")
@@ -162,23 +173,47 @@ def optimise(cfg, max_length=None, max_exit=None, max_angle=None, margin=MARGIN,
     r2 = cfg.chamber.r2_over_rt * rate.r_t
     from bsep_sim.geometry.contour import cone_length
     cone = lambda e, f: f * cone_length(rate.r_t, e, r2, math.radians(15.0))  # noqa: E731
-    longest = min(room, cone(EPS_HIGH, L_FRAC_MAX))
-    curve, best = [], None
-    for i, length in enumerate(np.linspace(0.5, 1.0, LENGTHS) * longest):
-        progress(0.05 + 0.85 * i / LENGTHS, f"bells of {length * 1e3:.0f} mm")
+    # Beyond the adapted area ratio the ideal thrust falls and the friction rises, so a bell longer than the longest one of that area ratio is
+    # never the best. The margin OVER is for the divergence loss, which still falls a little.
+    adapted = rate.adapted()
+    top_eps = min(EPS_HIGH, OVER * adapted, (lim["exit_diameter"] / 2 / rate.r_t) ** 2 if lim["exit_diameter"] else math.inf)
+    if top_eps <= EPS_LOW:
+        raise ValueError(f"no bell of area ratio {EPS_LOW:g} or more fits the exit diameter or is of use at this chamber pressure")
+    longest = min(room, cone(top_eps, L_FRAC_MAX * 0.9998))
+    curve = []
+
+    def at(length):
+        progress(min(0.95, 0.05 + 0.85 * len(curve) / (LENGTHS + 2 * REFINE)), f"bells of {length * 1e3:.0f} mm")
         lo, hi = (float(brentq(lambda e, f=f: cone(e, f) - length, 1.05, 10 * EPS_HIGH)) for f in (L_FRAC_MAX * 0.9999, L_FRAC_MIN))
-        lo, hi = max(lo, EPS_LOW), min(hi, EPS_HIGH)
-        if lim["exit_diameter"]:
-            hi = min(hi, (lim["exit_diameter"] / 2 / rate.r_t) ** 2)
+        lo, hi = max(lo, EPS_LOW), min(hi, top_eps)
         d = _best(rate, float(length), lim, lo, hi) if hi > lo else None
         curve.append(dict(length=float(length), total_length=float(length + ahead), best=d))
-        if d and (best is None or d["cf"] > best["cf"]):
-            best = d
+
+    top = lambda: max((c for c in curve if c["best"]), key=lambda c: c["best"]["cf"], default=None)  # noqa: E731
+    for length in np.linspace(0.5, 1.0, LENGTHS) * longest:
+        at(length)
+    for _ in range(4):                              # nothing found, or the shortest is the best: look at shorter ones
+        short = min(c["length"] for c in curve)
+        if (top() is not None and top()["length"] > short) or 0.75 * short < cone(EPS_LOW, L_FRAC_MIN):
+            break
+        at(0.75 * short)
+    for _ in range(REFINE):                         # a best length inside the range is closed in on, half way to its neighbours each time
+        c = top()
+        all_l = sorted(k["length"] for k in curve)
+        if c is None or c["length"] in (all_l[0], all_l[-1]):
+            break
+        i = all_l.index(c["length"])
+        for length in (0.5 * (all_l[i - 1] + all_l[i]), 0.5 * (all_l[i] + all_l[i + 1])):
+            at(length)
+    curve.sort(key=lambda c: c["length"])
+    best = top()["best"] if top() else None
     at_limit = best is not None and best["length"] >= 0.999 * room
     at_cap = best is not None and best["l_frac"] >= 0.985 * L_FRAC_MAX
+    near = [] if best is None else [name for name, hit in (("exit diameter", lim["exit_diameter"] and best["exit_diameter"] >= 0.998 * lim["exit_diameter"]),
+                                                           ("wall angle", lim["angle"] and best["theta_n"] >= 0.99 * lim["angle"]), ("separation", best["margin"] <= 1.01 * lim["margin"])) if hit]
     better = best is not None and best["cf"] > start["cf"]
     start_ok = _refuse(start, lim) or ("longer than the limit" if start["total_length"] > lim["length"] * (1 + 1e-9) else None)
-    out = dict(limits=lim, ahead=ahead, start=start, start_refused=start_ok, best=best, better=better or (best is not None and start_ok is not None), at_length_limit=at_limit, at_shape_cap=at_cap, curve=curve,
+    out = dict(limits=lim, ahead=ahead, start=start, start_refused=start_ok, best=best, better=better or (best is not None and start_ok is not None), at_length_limit=at_limit, at_shape_cap=at_cap, area_ratio_limits=near, adapted_eps=adapted, curve=curve,
                wall=rate.wall_note, gamma=rate.gamma, checks=[], tried=len(rate.seen))
     out["answer"] = _answer(out)
     out["changes"] = changes(out, rate.r_t) if best and out["better"] else {}
@@ -194,8 +229,10 @@ def _answer(out):
         return "the starting nozzle stays: no bell inside the limits is better"
     gain = 100 * (b["cf"] / s["cf"] - 1)
     return (f"area ratio {b['eps']:.2f}, {b['total_length'] * 1e3:.1f} mm from the injector face, {gain:+.2f} % thrust at the same mass flow. "
+            + (f"The starting nozzle was not allowed ({out['start_refused']}). " if out["start_refused"] else "")
             + ("The length limit decides the length: thrust still rises with length there" if out["at_length_limit"] else "The best length is shorter than the limit")
-            + (". The bell is as long as a design file allows for its area ratio, 1.2 times the 15 deg cone, and that cap decides the area ratio" if out["at_shape_cap"] else ""))
+            + (". The bell is as long as a design file allows for its area ratio, 1.2 times the 15 deg cone" if out["at_shape_cap"] else "")
+            + "".join(f". The {name} limit decides the area ratio" for name in out["area_ratio_limits"]))
 
 
 def changes(out, r_t):
@@ -226,7 +263,9 @@ def _checks(out):
             _c("steepest wall", None if not lim["angle"] else d["theta_n"] <= lim["angle"] + 1e-6, f"{d['theta_n']:.1f} deg to the axis, " + (f"limit {lim['angle']:g} deg" if lim["angle"] else "no limit was given")),
             _c("separation at sea level", None if d["margin"] is None else d["margin"] >= lim["margin"],
                "outside the range of the criterion" if d["margin"] is None else f"exit pressure {d['margin']:.2f} times the separation pressure (Schmucker), limit {lim['margin']:g}"),
-            _c("friction", None if d["d_cf_friction"] is None else True, out["wall"] if d["d_cf_friction"] is None else f"{100 * d['d_cf_friction'] / d['cf']:.2f} % of the thrust, {out['wall']}")]
+            _c(FLOW, None, "not run")]
+    if d["d_cf_friction"] is None:
+        rows.append(_c("friction", None, out["wall"]))
     if out["start_refused"]:
         rows.append(_c("the starting nozzle was allowed", None, out["start_refused"]))
     return rows
@@ -236,8 +275,9 @@ def check_flow(cfg, out, progress=lambda f, text: None):
     """Both nozzles in the 2-D flow solver on two meshes. The gain counts when it is larger than the change between the meshes."""
     from bsep_sim.cfd import euler2d
     from bsep_sim.engine.analysis import analyze
+    out["checks"] = [c for c in out["checks"] if c["name"] != FLOW]
     if not out["better"]:
-        out["checks"].append(_c("2-D flow solver", None, "the starting nozzle stays, there is no gain to check"))
+        out["checks"].append(_c(FLOW, None, "the starting nozzle stays, there is no gain to check"))
         return out
     r_t = out["changes"]["chamber.r_t"]
     pair = dict(start=analyze(_bare(cfg, r_t=r_t), run_regen=False), best=analyze(_bare(apply(cfg, out), r_t=r_t), run_regen=False))
@@ -253,7 +293,11 @@ def check_flow(cfg, out, progress=lambda f, text: None):
     drag = 0.0 if b["d_cf_friction"] is None else (b["d_cf_friction"] - s["d_cf_friction"]) / s["cf"]
     net = gain["fine"] - drag
     out["flow"] = dict(gain_fast=gain["fast"], gain_fine=gain["fine"], mesh=mesh, friction=drag, net=net, predicted=b["cf_inviscid"] / s["cf_inviscid"] - 1)
-    out["checks"].append(_c("gain in the 2-D flow solver", net > mesh, f"{100 * net:+.2f} % after friction, change between the meshes {100 * mesh:.2f} %"))
+    text = f"{100 * net:+.2f} % after friction, change between the meshes {100 * mesh:.2f} %"
+    if out["start_refused"]:                        # the new bell is there to meet a limit, so a loss against the start is no failure
+        out["checks"].append(_c(FLOW, None, f"{text}. The starting nozzle was not allowed: {out['start_refused']}"))
+    else:
+        out["checks"].append(_c(FLOW, net > mesh, text))
     return out
 
 
