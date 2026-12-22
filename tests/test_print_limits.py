@@ -51,7 +51,7 @@ def test_the_printed_channel_is_below_its_sections():
     assert barrel["roof_deg"] == pytest.approx(hand, abs=0.3)
     m, s = _measure(c), _measure(c, solid=False)
     assert m["roof"][0] < hand < s["roof"][0] and abs(m["roof"][1]) < 2e-3
-    assert 0.95 * s["rib"][0] < m["rib"][0] < s["rib"][0] - 2e-5
+    assert 0.93 * s["rib"][0] < m["rib"][0] < s["rib"][0] - 2e-5
 
 
 @pytest.mark.parametrize("build", ["nozzle_up", "nozzle_down"])
@@ -83,7 +83,8 @@ def test_fit_meets_every_limit_and_changes_nothing_else():
     r = pl.fit(c)
     assert r["ok"] is True and all(x["ok"] for x in pl.check(r["config"])["rows"])
     k, n = r["config"].cooling[0], c.cooling[0]
-    assert k.width.throat == pytest.approx(1e-3 / math.cos(math.radians(60))) and k.wall == n.wall and k.height == n.height and k.helix_deg == n.helix_deg
+    assert _by(r["after"])["channel"]["value"] == pytest.approx(1.0, abs=2e-3) and k.width.throat > 1.05e-3 / math.cos(math.radians(60))          # wider than the sections alone ask for
+    assert k.wall == n.wall and k.height == n.height and k.helix_deg == n.helix_deg
     more = r["config"].model_copy(update=dict(cooling=[k.model_copy(update=dict(n_channels=k.n_channels + 1))]))
     assert k.n_channels < n.n_channels and not (_by(pl.check(more))["rib"]["ok"] and _by(pl.check(more))["rib_tip"]["ok"])
     again = pl.fit(r["config"])
@@ -166,7 +167,8 @@ def test_the_page_result_carries_the_3d_check():
     c = _demo(dict(helix_deg=45.0), limits={"roof_min": {"min": 40.0}})
     t1, t2 = compute.tier1(c), compute.tier2(c)
     assert t1["within_limits"] and [(r["name"], r["ok"]) for r in t2["print_3d"]] == [("roof", False)]
-    assert "print_3d" not in compute.tier2(_demo()) and "print_3d" not in compute.tier2(c, dict(print_3d=False))
+    assert "print_3d" not in compute.tier2(_demo(limits=None)) and [r["name"] for r in compute.tier2(_demo())["print_3d"]] == ["channel"]
+    assert "print_3d" not in compute.tier2(c, dict(print_3d=False))
     r = wiring.print_fit(c, dict(fit=True), None)
     assert r["ok"] is None and any("roof_overhang_deg" in x["text"] for x in r["changes"])
     v = [f for f in compute.tier1(_demo(**PROFILE).model_copy(update=dict(structures=None, transient=None)))["flags"] if "NOT CHECKED" in f]

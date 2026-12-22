@@ -85,3 +85,63 @@ def test_roof_overhang_points_and_parallelogram_sections(design):
     chg = build_channels(resg.config.cooling[0], resg.contour)
     x, h = -0.15, 3e-3
     assert ch.heat_widths(3.5e-3 * 0.42, h, x)[0] > chg.heat_widths(3.5e-3 * 0.42, h, x)[0]
+
+
+def _demo(**cool):
+    from bsep_sim.engine import io
+    d = io.load(Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").model_dump(mode="json")
+    d["cooling"][0].update(cool)
+    return analyze(EngineConfig.model_validate({**d, "losses": None, "transient": None, "injector": None}), run_regen=False)
+
+
+def _shortened(res, x, span=0.4):
+    """Drawn over configured width by hand (#318): a surface at depth s below a wall of axial curvature k is shorter by 1 - s k, so the channel runs at
+    tan(b) / (1 - s k). The curvature is taken over `span` mm, since the contour is a table joined by straight lines."""
+    k, r = res.config.cooling[0], lambda z: float(res.contour.radius(z * 1e-3)) * 1e3
+    a = lambda z: math.atan((r(z + span / 4) - r(z - span / 4)) / (span / 2))
+    q = math.hypot(1.0, math.tan(a(x)))
+    kap = (a(x + span / 2) - a(x - span / 2)) / (span * q)
+    t, h, out = 0.8, float(build_channels(k, res.contour).height(x * 1e-3)) * 1e3, []
+    for i in range(20):
+        s = t + (i + 0.5) / 20 * h
+        tl = math.tan(math.radians(k.helix_deg)) * (r(x) + s / q) / (r(x) + t / q)
+        out.append(math.cos(math.atan(tl / (1 - s * kap))) / math.cos(math.atan(tl)))
+    return sum(out) / len(out)
+
+
+def test_a_straight_barrel_reads_its_configured_width():
+    for cool in (dict(helix_deg=30.0), dict(helix_deg=60.0, n_channels=16), dict(helix_deg=0.0), dict(helix_deg=60.0, n_channels=16, roof_overhang_deg=45.0)):
+        c = pk.print_check(_demo(**cool), x_from=-0.19, x_to=-0.1)
+        assert c["width_min_mm"] == pytest.approx(c["width_config_mm"], rel=2e-3) and c["width_config_mm"] == pytest.approx(2.0 * math.cos(math.radians(cool["helix_deg"])), rel=1e-6)
+        assert c["rib_full_width_mm"] == pytest.approx(c["rib_min_mm"], abs=5e-3)
+
+
+@pytest.mark.parametrize("helix, n, less", [(30.0, 24, 0.05), (60.0, 16, 0.12)])
+def test_a_throat_arc_makes_the_drawn_channel_narrower(helix, n, less):
+    res = _demo(helix_deg=helix, n_channels=n)
+    S = pk.ChannelSurface(res, res.config.cooling[0], -0.012, 0.02)
+    i = int(np.argmin(np.abs(S.xs - 3.4)))
+    w = pk.drawn_width(S)
+    assert w[i] / S.w[i] == pytest.approx(_shortened(res, 3.4), abs=0.012) and w[i] / S.w[i] < 0.97          # behind the throat, where the curvature is steady
+    c = pk.print_check(res)
+    assert 1 - c["width_min_mm"] / c["width_config_mm"] == pytest.approx(less, abs=0.012) and abs(c["width_min_x_mm"]) < 3
+    assert c["rib_full_width_mm"] == pytest.approx(c["rib_min_mm"] - c["width_lost_mm"]) and c["width_lost_mm"] > 0.05
+
+
+def test_a_straight_channel_keeps_its_width_at_the_throat():
+    c = pk.print_check(_demo(helix_deg=0.0))
+    assert c["width_min_mm"] == pytest.approx(c["width_config_mm"], abs=2e-3)
+
+
+def test_a_narrow_channel_is_a_violation_and_its_rib_is_not_passed_alone(monkeypatch):
+    """1.0 mm configured across the channel is less on the drawn surface. The rib that looks thick enough is judged at the configured width."""
+    res = _demo(width=dict(chamber=2e-3, throat=1.03e-3 / math.cos(math.radians(30)), exit=2e-3))
+    c = pk.print_check(res)
+    assert c["width_config_mm"] > 1.0 > c["width_min_mm"] and not c["ok"] and any(v.startswith("channel ") and "configured" in v for v in c["violations"])
+    assert pk.print_check(res, limits=dict(width_mm=0.5))["ok"]
+    between = 0.5 * (c["rib_min_mm"] + c["rib_full_width_mm"])
+    v = pk.print_check(res, limits=dict(width_mm=0.5, rib_mm=between))["violations"]
+    assert len(v) == 1 and v[0].startswith("rib ") and "configured width" in v[0]
+    monkeypatch.setattr(pk, "drawn_width", lambda S: np.full(len(S.xs), np.nan))
+    v = pk.print_check(res)["violations"]
+    assert len(v) == 1 and "width NOT CHECKED" in v[0]

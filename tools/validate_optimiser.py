@@ -119,7 +119,6 @@ def library():
             ("T_wg_max_K", a["T_wg"].max(), 1e-9, sta), ("T_wc_max_K", a["T_wc"].max(), 1e-9, sta), ("q_max_MW_m2", a["q"].max() / 1e6, 1e-9, sta), ("T_coolant_out_K", T_out, 1e-9, "circuit result"),
             ("Q_jacket_kW", Q / 1e3, 2e-3, "flow times enthalpy rise"), ("u_max_m_s", speed, 5e-3, "flow over density and passage area"), ("jacket_dp_bar", (p_in - p_out) / 1e5, 1e-9, "inlet less outlet pressure"),
             ("n_channels", 24, 1e-12, "design file"), ("liner_min_mm", 1e3 * t.min(), 1e-6, "design file"), ("closeout_mm", 1.5, 1e-6, "design file"), ("rib_tip_min_mm", 1e3 * min((2 * math.pi * (R + t + 0.5 * h) / k.n_channels - w) * lean), 0.02, "pitch at half the channel height less width"),
-            ("channel_min_mm", 1e3 * min((w * lean).min(), h.min()), 1e-3, "width normal to the channel, height"),
             ("pressure_margin_bar", (72e5 - need) / 1e5, 1e-6, "pressure budget by hand"), ("pressure_margin_stacked_bar", (72e5 - need - 0.5 * (p_in - p_out)) / 1e5 - 1.5, 1e-6, "pressure budget by hand"),
             ("ox_pressure_margin_bar", 72 - 40 * 1.2, 1e-6, "pressure budget by hand"), ("chug_margin", 1 - abs(A_o) - abs(B_f), 5e-3, "gain formula of Wenzel and Szuch by hand"),
             ("min_sf_yield", min(s.sf_yield for s in r.structures if s.sf_yield == s.sf_yield), 1e-9, sta),
@@ -133,6 +132,7 @@ def library():
         done.add(x[0])
     outer = math.degrees(max(math.atan(math.tan(math.radians(k.helix_deg)) * (a_ + b_ + c_) / (a_ + b_)) for a_, b_, c_ in zip(R, t, h)))
     for n, top, how in (("rib_min_mm", 1e3 * rib.min(), "pitch less width, normal to the channel. The printed channel is closer to the next one at its outer side"),
+                        ("channel_min_mm", 1e3 * min((w * lean).min(), h.min()), "configured width normal to the channel, height. The drawn channel is narrower where the wall curves"),
                         ("roof_min_deg", 90 - outer, "helix at the outer side of the channel by hand, before the curve of the wall")):
         ROWS.append(dict(feature="O06", check=f"metric {n}", unit=mt.get(n).unit, reference=f"{top:.8g}", result=f"{got[n]:.8g}", tolerance="up to 15 % below", status="PASS" if 0.85 * top <= got[n] <= top * (1 + 1e-3) else "FAIL", reference_from=how))
         done.add(n)

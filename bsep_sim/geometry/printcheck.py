@@ -6,12 +6,14 @@ The 1-D march sizes each channel section from the local wall slope and one helix
 and three things that sees none of (coupon findings, cad/print_coupons/README.md):
   1. the wall's curvature: on a tight throat arc the offsets along the wall normal converge and squeeze the outer half of the channel;
   2. the helix angle growing with radius (constant pitch: 65 deg at the liner, about 68 deg at the closeout);
-  3. the closeout's outer offset folding over itself where its distance from the wall exceeds the radius of curvature.
+  3. a surface at depth s below a wall of axial curvature k is shorter by 1 - s k, so a helical channel runs at a steeper angle there and is
+     narrower square to itself than its configured width;
+  4. the closeout's outer offset folding over itself where its distance from the wall exceeds the radius of curvature.
 The channel is built as a surface from the same section the sim uses (heat.regen.Channels), warped onto the contour exactly as
 tools/print_coupons.py throat_section does (point = wall + depth x normal + n x b, b = -sin(beta) m + cos(beta) e_phi, angle from the
 cumulative helix), and everything is measured on that surface: no assumption about the local slope or a single angle.
 
-  check = print_check(cfg)   ->  dict: min_overhang_deg, area under the limit, liner / rib / closeout minima, folds, ok, violations
+  check = print_check(cfg)   ->  dict: min_overhang_deg, area under the limit, width / liner / rib / closeout minima, folds, ok, violations
 
 The build direction is +x with the nozzle up (the injector face on the plate) and -x with the nozzle down (`build`). Overhang angle is from horizontal, 0 = a flat roof,
 90 = a wall: the angle between a down-facing surface and the build plate. Down-facing means the metal-outward normal points
@@ -25,7 +27,7 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 
-LIMITS = dict(overhang_deg=45.0, overhang_tol_deg=0.5, liner_mm=0.8, rib_mm=0.8, closeout_mm=0.8)
+LIMITS = dict(overhang_deg=45.0, overhang_tol_deg=0.5, liner_mm=0.8, rib_mm=0.8, closeout_mm=0.8, width_mm=1.0)          # width: typical limit for getting the powder out, as limits.channel_min
 
 
 def outline(pts, corners, rad, nseg=10, narc=7):
@@ -131,13 +133,56 @@ class ChannelSurface:
         self.rad, self.ax, self.phi = rad, ax, phi
         self.P = np.stack([rad * np.cos(phi), rad * np.sin(phi), ax], -1)
         self.n_, self.d_ = n_, d_
-        self.r, self.t, self.h, self.hx = r, t, h, hx
+        self.r, self.t, self.h, self.hx, self.rp = r, t, h, hx, rp
         co = getattr(self.cfg.structures, "closeout_thickness", None)
         self.clo = closeout_mm if closeout_mm is not None else co * 1e3 if co else 1.0
         self.nr, self.nx, self.q = nr, nx, q
+        self.w, self.poly, self.phic = w, poly, phic[:, 0]
         self.region = (lo, hi)
         self.n_chan = ch.n_wall * ch.branches(0.5 * (x0 + x1))          # every channel round the wall, the return legs as well
         self.shape = shape
+
+
+def side_walls(S, depth):
+    """The two side walls of the channel at a depth (N,) from the liner floor, mm, as curves (N, 3) on the drawn surface."""
+    out = []
+    p = S.poly - np.stack([0.5 * (S.poly[:, 0, 0] + S.poly[:, 1, 0]), np.zeros(len(S.xs))], -1)[:, None]
+    low = np.concatenate([p[:, :1], p[:, 4:5], p[:, 3:4]], 1) if p.shape[1] == 5 else p[:, [0, 3]]           # up the roof side, over the apex of a gable
+    for side in (low, p[:, 1:3]):
+        n = np.array([np.interp(d, q[:, 1], q[:, 0]) for d, q in zip(depth, side)])
+        off, floor = S.t + depth, S.r + S.t * S.nr
+        if S.frame == "tangent":
+            sb, cb = np.sin(S.hx), np.cos(S.hx)
+            rad, ax = S.r + off * S.nr - n * sb * S.rp / S.q, S.xs + off * S.nx - n * sb / S.q
+            phi = S.phic + n * cb / rad
+        else:
+            rad, ax = S.r + off * S.nr, S.xs + off * S.nx
+            phi = S.phic + n * np.sqrt(1.0 + (np.tan(S.hx) * rad / floor) ** 2) / rad
+        out.append(np.stack([rad * np.cos(phi), rad * np.sin(phi), ax], -1))
+    return out
+
+
+def _to_curve(A, B):
+    """Shortest distance of each point of A to the curve B (N, 3). NaN where the nearest point is an end of B: the channel is cut off there."""
+    i = cKDTree(B).query(A)[1]
+    best = np.full(len(A), np.inf)
+    for s in (-1, 0):
+        a = np.clip(i + s, 0, len(B) - 2)
+        u = B[a + 1] - B[a]
+        t = np.clip(((A - B[a]) * u).sum(1) / (u * u).sum(1), 0.0, 1.0)
+        best = np.minimum(best, np.linalg.norm(A - B[a] - t[:, None] * u, axis=1))
+    return np.where((i == 0) | (i == len(B) - 1), np.nan, best)
+
+
+def drawn_width(S, levels=8):
+    """(N,) mm: shortest distance from side wall to side wall on the drawn surface, averaged over `levels` depths at each x sample. A gable keeps its
+    configured width as this mean."""
+    out = []
+    for i in range(levels):
+        a, b = side_walls(S, (i + 0.5) / levels * S.h)
+        ab, ba = _to_curve(a, b), _to_curve(b, a)
+        out.append(np.where(np.isnan(ab), ba, np.where(np.isnan(ba), ab, 0.5 * (ab + ba))))
+    return np.mean(out, 0)
 
 
 def _tri_normals(P):
@@ -182,8 +227,8 @@ def measure(S, limits=None, region=None):
     use = np.isfinite(angj) & (angj < 1e8)
     xm, am = 0.5 * (S.xs[:-1] + S.xs[1:])[use], angj[use]
     am = np.array([np.median(am[max(i - 1, 0):i + 2]) if 0 < i < len(am) - 1 else max(am[max(i - 1, 0):i + 2]) for i in range(len(am))])
-    r_ = int(np.argmin(am))
-    out = dict(roof_deg=float(am[r_]), roof_x_mm=float(xm[r_]), min_overhang_deg=float(ang[k]), min_overhang_x_mm=float(xc[k]), min_overhang_vertex=int(icell[k]),
+    r_ = int(np.argmin(am)) if len(am) else None                    # a straight channel in a straight wall has no down-facing face
+    out = dict(roof_deg=90.0 if r_ is None else float(am[r_]), roof_x_mm=math.nan if r_ is None else float(xm[r_]), min_overhang_deg=float(ang[k]) if sel.any() else 90.0, min_overhang_x_mm=float(xc[k]), min_overhang_vertex=int(icell[k]),
                area_under_limit_mm2=float(area[under].sum()), area_under_40_mm2=float((area[sel & (ang < 40.0)]).sum()),
                area_under_30_mm2=float((area[sel & (ang < 30.0)]).sum()), area_down_mm2=float(area[sel].sum()))
     # liner: distance of every channel surface point to the bore (axisymmetric: in the meridian plane)
@@ -221,6 +266,15 @@ def measure(S, limits=None, region=None):
     dr, _ = cKDTree(Q).query(Qr)
     out["rib_min_mm"] = float(dr.min())
     out["channels"] = int(S.n_chan)
+    # width: a narrow channel leaves a thick rib, so the rib is also given for a channel that has its configured width
+    wd, wc = drawn_width(S)[sel_pts], S.w[sel_pts]
+    if np.isfinite(wd).any():
+        i = int(np.nanargmin(wd))
+        out["width_min_mm"], out["width_min_x_mm"], out["width_config_mm"] = float(wd[i]), float(S.xs[sel_pts][i]), float(wc[i])
+        out["width_lost_mm"] = max(0.0, float(np.nanmax(wc - wd)))
+        out["rib_full_width_mm"] = out["rib_min_mm"] - out["width_lost_mm"]
+    else:
+        out.update(width_min_mm=math.nan, width_min_x_mm=math.nan, width_config_mm=math.nan, width_lost_mm=math.nan, rib_full_width_mm=math.nan)
     out["profile_x_mm"], out["profile_deg"] = 0.5 * (S.xs[:-1] + S.xs[1:]), angj
     return out
 
@@ -286,6 +340,12 @@ def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_m
     out["min_overhang_x_mm"] = sw["min_overhang_x_mm"]
     sr = min(segs, key=lambda s: s["roof_deg"])
     out["roof_deg"], out["roof_x_mm"] = sr["roof_deg"], sr["roof_x_mm"]
+    sw = min(segs, key=lambda s: s["width_min_mm"] if s["width_min_mm"] == s["width_min_mm"] else math.inf)
+    for key in ("width_min_mm", "width_min_x_mm", "width_config_mm"):
+        out[key] = sw[key]
+    known = all(s["width_min_mm"] == s["width_min_mm"] for s in segs)
+    out["width_lost_mm"] = worst("width_lost_mm", max) if known else math.nan
+    out["rib_full_width_mm"] = worst("rib_full_width_mm", min) if known else math.nan
     v = []
     if out["min_overhang_deg"] < L["overhang_deg"] - L["overhang_tol_deg"]:
         v.append(f"down-facing surface {out['min_overhang_deg']:.1f} deg from horizontal at x = {out['min_overhang_x_mm']:.1f} mm "
@@ -294,6 +354,12 @@ def print_check(cfg_or_res, circuit=0, x_from=None, x_to=None, limits=None, dx_m
         v.append(f"liner {out['liner_min_mm']:.3f} mm < {L['liner_mm']} mm")
     if out["rib_min_mm"] < L["rib_mm"] - 3e-3:
         v.append(f"rib {out['rib_min_mm']:.3f} mm < {L['rib_mm']} mm")
+    elif not known:
+        v.append("channel width NOT CHECKED, so the rib is not either: a narrow channel leaves a thick rib")
+    elif out["rib_full_width_mm"] < L["rib_mm"] - 3e-3:
+        v.append(f"rib {out['rib_full_width_mm']:.3f} mm < {L['rib_mm']} mm once the channel has its configured width")
+    if known and out["width_min_mm"] < L["width_mm"] - 3e-3:
+        v.append(f"channel {out['width_min_mm']:.3f} mm wide at x = {out['width_min_x_mm']:.1f} mm < {L['width_mm']} mm ({out['width_config_mm']:.3f} mm configured)")
     if out["closeout_min_mm"] < L["closeout_mm"] - 3e-3:
         v.append(f"closeout {out['closeout_min_mm']:.3f} mm < {L['closeout_mm']} mm")
     if out["channel_folds"]:

@@ -287,7 +287,7 @@ These are not checked here: the separation margin, the Melan and shakedown ratio
 <a id="api-for-the-ui"></a>
 ## Print limits
 
-Every print limit that the design holds is a constraint of the study, also when the study file names none. The rib and the roof are measured on the printed channel, which adds about half a second to each design. The summary names the limits that the design does not hold. They are NOT CHECKED. [Print limits](print-limits.md) lists them.
+Every print limit that the design holds is a constraint of the study, also when the study file names none. The rib, the channel width and the roof are measured on the printed channel, which adds about half a second to each design. The summary names the limits that the design does not hold. They are NOT CHECKED. [Print limits](print-limits.md) lists them.
 
 To use the typical values of a laser powder bed for one study, put `limits_profile: lpbf_in718` under `set`.
 

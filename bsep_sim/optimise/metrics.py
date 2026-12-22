@@ -45,7 +45,7 @@ class Ctx:
     def printed(self, k):
         """Lowest value of a print quantity over the whole length of every circuit (engine.print_limits.measure). The 3-D surface is made only for the
         quantities that need it, since it takes longer than a coarse march."""
-        solid = k in ("rib", "roof", "closeout")
+        solid = k in ("rib", "channel", "roof", "closeout")
         if solid not in self._sec:
             from bsep_sim.engine.print_limits import measure
             c, con = self.res.config, self.res.contour
@@ -129,6 +129,7 @@ M = [
     Metric("rail_exit_m_s", "Speed leaving the launch rail", "m/s", _flight("rail_exit_m_s"), (), ("flight",)),
 ]
 METRICS = {m.name: m for m in M}
+SHAPE = {"n_channels", "rib_min_mm", "rib_tip_min_mm", "channel_min_mm", "liner_min_mm", "roof_min_deg", "closeout_mm"}       # of the channels alone: the march does not change them
 
 
 def get(name):

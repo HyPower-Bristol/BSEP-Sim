@@ -188,7 +188,7 @@
         else if (!t1) r = st('idle', 'Not run');
         else if ((pr && pr.within_limits === false) || ((t2 && t2.print_3d) || []).some(x => x.ok === false)) r = st('fail', 'Print limit');
         else if (pr && !(pr.checks || []).length) r = st('warn', 'No print limits, so nothing was checked');
-        else if (pr && !(t2 && t2.print_3d) && (pr.checks || []).some(x => ['rib_min', 'roof_min', 'closeout_min'].includes(x.name))) r = st('warn', 'The printed channel is not checked yet');
+        else if (pr && !(t2 && t2.print_3d) && (pr.checks || []).some(x => ['rib_min', 'channel_min', 'roof_min', 'closeout_min'].includes(x.name))) r = st('warn', 'The printed channel is not checked yet');
         else r = st('pass', 'Printable');
         break;
       }

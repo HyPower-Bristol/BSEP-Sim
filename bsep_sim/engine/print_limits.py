@@ -22,7 +22,7 @@ PRINTED = dict(
 SHORT = dict(rib_min="rib", liner_min="liner", channel_min="channel size", roof_min="roof angle", closeout_min="closeout")
 _REL = 1e-9        # float round-off only
 MESH_MM = 0.2      # step of the 3-D surface at the throat. The demo engine reads the same rib and 0.01 deg less roof than with 0.1
-TOL = dict(rib=5e-6, closeout=5e-6, roof=0.1)          # what the mesh alone can read low, m and deg: the closeout of a straight wall reads 4 um low
+TOL = dict(rib=5e-6, channel=5e-6, closeout=5e-6, roof=0.1)          # what the mesh alone can read low, m and deg: the closeout of a straight wall reads 4 um low
 
 
 def roof(ch, con, k, x, r, w, h, t, land):
@@ -85,8 +85,9 @@ def _lowest(f, xs, v):
 def measure(res, n=200, solid=True, tc=None) -> dict:
     """{rib, rib_tip, liner, channel, roof, closeout: (value, x)} in metres and degrees: the lowest of every circuit over its whole length.
     The sections alone take one wall slope and one helix angle at each station. On the printed channel the helix grows with radius and the wall
-    curves, so ribs are thinner and roofs shallower than the sections say. With `solid` the rib, roof and closeout are therefore also measured on the 3-D surface
-    (geometry.printcheck) and the lower value counts. tc: closeout thickness, m. ValueError where a section has no solution. No cooling march is needed."""
+    curves, so ribs are thinner, roofs shallower and channels narrower than the sections say. With `solid` the rib, channel width, roof and closeout are therefore also measured on the 3-D surface
+    (geometry.printcheck) and the lower value counts.
+    The rib is that of a channel with its configured width: a channel drawn too narrow leaves a rib that looks thick enough. tc: closeout thickness, m. ValueError where a section has no solution. No cooling march is needed."""
     from bsep_sim.geometry.printcheck import print_check
     con, out = res.contour, {}
     if tc is None:
@@ -111,7 +112,8 @@ def measure(res, n=200, solid=True, tc=None) -> dict:
         if solid:
             x0, x1 = sorted((an._where(k.x_from, con), an._where(k.x_to, con)))
             r = print_check(res, circuit=i, x_from=x0, x_to=x1, dx_mm=MESH_MM, closeout_mm=None if tc is None else tc * 1e3)
-            for m, v, x in (("rib", 1e-3 * r["rib_min_mm"], None), ("roof", r["roof_deg"], 1e-3 * r["roof_x_mm"]), ("closeout", 1e-3 * r["closeout_min_mm"], None)):
+            for m, v, x in (("rib", 1e-3 * r["rib_full_width_mm"], None), ("roof", r["roof_deg"], 1e-3 * r["roof_x_mm"]),
+                            ("channel", 1e-3 * r["width_min_mm"], 1e-3 * r["width_min_x_mm"]), ("closeout", 1e-3 * r["closeout_min_mm"], None)):
                 if m in out and v < out[m][0] - TOL[m]:
                     out[m] = (float(v), x)
     return out
@@ -176,7 +178,11 @@ def fit(cfg) -> dict:
     changes, circuits, note = [], [], None
 
     def log(path, was, to, why):
-        changes.append(dict(path=path, was=was, to=to, why=why))
+        old = next((c_ for c_ in changes if c_["path"] == path), None)
+        if old:
+            old["to"] = to
+        else:
+            changes.append(dict(path=path, was=was, to=to, why=why))
     for i, k in enumerate(cfg.cooling):
         p = f"cooling.{i}."
         for name, key, m in (("wall", "liner_min", 1.0), ("height", "channel_min", 1.0), ("width", "channel_min", None)):
@@ -213,17 +219,36 @@ def fit(cfg) -> dict:
         return v is None or v[m][0] < lo[key] - _REL
     for i, k in enumerate(c.cooling):
         p = f"cooling.{i}."
-        if "roof_min" in lo and low(one(i, k), "roof", "roof_min"):
-            for more in range(0, 21, 2):                       # the roof is asked for steeper than its limit until the 3-D surface meets it
-                q = k.model_copy(update=dict(roof_overhang_deg=min(lo["roof_min"] + more, 79.0), roof_overhang_points=None, roof_gable_deg=0.0, roof_helix_at="closeout"))
-                if not low(one(i, q), "roof", "roof_min"):
-                    for a in ("roof_overhang_deg", "roof_overhang_points", "roof_gable_deg", "roof_helix_at"):
-                        if getattr(k, a) != getattr(q, a):
-                            log(p + a, getattr(k, a), getattr(q, a), "roof_min")
-                    k = q
+        for _ in range(3):                                     # the roof changes the drawn width and the width the roof
+            v = one(i, k)
+            if "channel_min" in lo and low(v, "channel", "channel_min"):
+                q = k                                          # the drawn channel is narrower than its sections where the wall curves
+                for _ in range(8):
+                    v = one(i, q)
+                    if v is None or not low(v, "channel", "channel_min"):
+                        break
+                    least = min(q.width.chamber, q.width.throat, q.width.exit, *(x[1] for x in q.width.points or []))
+                    q = q.model_copy(update=dict(width=_up(q.width, least * lo["channel_min"] / v["channel"][0] * (1 + 1e-4))[0]))
+                for a in ("chamber", "throat", "exit", "points"):
+                    was, to = getattr(k.width, a), getattr(q.width, a)
+                    if was != to:
+                        log(f"{p}width.{a}", [list(x) for x in was] if a == "points" else was, [list(x) for x in to] if a == "points" else to, "channel_min")
+                k = q
+            if "roof_min" in lo and low(one(i, k), "roof", "roof_min"):
+                note = None
+                for more in range(0, 21, 2):                   # the roof is asked for steeper than its limit until the 3-D surface meets it
+                    q = k.model_copy(update=dict(roof_overhang_deg=min(lo["roof_min"] + more, 79.0), roof_overhang_points=None, roof_gable_deg=0.0, roof_helix_at="closeout"))
+                    if not low(one(i, q), "roof", "roof_min"):
+                        for a in ("roof_overhang_deg", "roof_overhang_points", "roof_gable_deg", "roof_helix_at"):
+                            if getattr(k, a) != getattr(q, a):
+                                log(p + a, getattr(k, a), getattr(q, a), "roof_min")
+                        k = q
+                        break
+                else:
+                    note = f"circuit {i}: no roof shape gives {lo['roof_min']:g} deg on the 3-D channel at this helix angle and height"
                     break
             else:
-                note = f"circuit {i}: no roof shape gives {lo['roof_min']:g} deg on the 3-D channel at this helix angle and height"
+                break
         if "rib_min" in lo:
             bad = lambda n, k=k, i=i: (lambda v: low(v, "rib", "rib_min") or low(v, "rib_tip", "rib_min"))(one(i, k.model_copy(update=dict(n_channels=n))))
             legs = k.n_legs

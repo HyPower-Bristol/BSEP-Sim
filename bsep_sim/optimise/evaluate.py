@@ -120,7 +120,7 @@ class Problem:
                     if "T_wg_max" in res.summary:
                         rec.setdefault("wall_2d", {})[cname] = res.summary.get("wall2d_T_wg_max")          # None: the wall value is one-dimensional
                     low = res.summary.get("coolant_not_checked_stations")
-                    if low and any("cooling" in mt.get(n).needs for n in self.needed):
+                    if low and any("cooling" in mt.get(n).needs and n not in mt.SHAPE for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
                                               f"{res.summary['coolant_Re_min']:.0f}")
         except CRASH as e:
