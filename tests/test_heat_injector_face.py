@@ -81,7 +81,7 @@ def test_cell_input_checks():
 
 
 def _run(face, **top):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector_face=face, **top)
     d["cooling"][0]["n_stations"] = 40
     return analysis.analyze(EngineConfig.model_validate(d))
@@ -114,7 +114,7 @@ def test_off_by_default_and_given_flux(demo):
 
 
 def test_orifice_injector():
-    res = analysis.analyze(EngineConfig.model_validate({**yaml.safe_load((ROOT / "configs/example_2kN_30bar_n2o_ethanol.yaml").read_text()),
+    res = analysis.analyze(EngineConfig.model_validate({**yaml.safe_load((ROOT / "configs/example_2kN_30bar_n2o_ethanol.yaml").read_text(encoding="utf-8")),
                                                         "injector_face": dict(thickness=4e-3, gallery_height=2e-3)}))
     f = res.injector_face
     assert f["n"] == res.config.orifice_injector.n_holes_fuel and res.summary["face_T_max"] > f["T_cool"]
