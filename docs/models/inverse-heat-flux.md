@@ -1,3 +1,13 @@
+---
+stage: cooling
+facts:
+  Predicts: Heat flux at the hot wall from thermocouples in the wall, and flows and c\* efficiency through a burn
+  features: [H15, R10]
+  Known error: Printed with each result from the noise of its own readings. A made-up heat flux comes back within it
+  Not covered: UNVALIDATED. No measured heat flux has been compared with this method here
+  Used in: "Test data in Test mode, `bsep heatflux`, `bsep firefilter`"
+  Code: "`bsep_sim/data/inverse.py`, `bsep_sim/data/kalman.py`, tests in `tests/test_data_inverse.py`"
+---
 # Heat flux from wall thermocouples, and a filter for the burn
 
 A thermocouple in the wall answers late and softened. This page works back from its reading to the heat flux at the hot wall, and says how fast a change it can still see. A second part follows the flows and the c\* efficiency through a burn.
@@ -12,7 +22,8 @@ bsep firefilter fire.csv configs/demo_3kN_40bar.yaml --map map.yaml --p-amb 1.00
 
 `--tc` takes the name in the map, the depth from the hot wall in mm and the time constant of the junction in ms. `--far` takes `insulated`, or the coefficient of the coolant and its temperature.
 
-## <a id="method"></a>Method
+<a id="method"></a>
+## Method
 
 Beck's sequential function specification [@williams1977surface]. At each step the heat flux is taken as constant over the next \(r\) steps. The readings of those steps are predicted with the flux of the step before, and the change of the flux follows by least squares:
 
@@ -41,7 +52,8 @@ There is no result, and the reason is given, when
 
 Not checked, and said so: ribs, the hole of the thermocouple, a flux that changes along the wall, a junction without a time constant, a wall hotter than its conductivity data, and a reading that the model cannot follow.
 
-## <a id="resolution"></a>How fast a change can be
+<a id="resolution"></a>
+## How fast a change can be
 
 More future steps make the answer calmer and slower. The program takes the smallest \(r\) for which twice the standard deviation of the heat flux is below 5 % of its peak and at least 98 % of a steady flux comes back. The 5 % and the 98 % are choices of this code. The noise comes from the record itself, from its second differences.
 
@@ -56,7 +68,8 @@ The **lowest time constant** is that of a first-order change which the method st
 
 8 MW/m², 1000 samples per second, junction without lag. A real junction of a sheathed thermocouple is often slower than this, and then it sets the limit.
 
-## <a id="filter"></a>Filter for the burn
+<a id="filter"></a>
+## Filter for the burn
 
 An extended Kalman filter with a backward pass. Oxidiser flow, fuel flow and c\* efficiency each walk at random. The readings are the chamber pressure, \( p_c = \eta\, c^*(p_c, O/F)\, \dot m / A_t \), the two flowmeters, and on request the pressure ahead of the injector, \( p_c + (\dot m / C_dA)^2 / 2\rho \).
 
@@ -66,7 +79,7 @@ An extended Kalman filter with a backward pass. Oxidiser flow, fuel flow and c\*
 - When the surprises of the filter are not as large as it expects, the bands read NOT CHECKED.
 - The filling of the chamber is left out.
 
-## Checks
+## Verification
 
 `tests/test_data_inverse.py`. The readings come from exact solutions or from another model, with noise added.
 
@@ -85,4 +98,10 @@ An extended Kalman filter with a backward pass. Oxidiser flow, fuel flow and c\*
 
 The table of the NASA report prints an "average error" for the same runs that does not follow from its own figure: one point alone misses by 4 Btu/(ft² s), which gives a root mean square of 0.8 where 0.23 is printed. The points of the figure are used.
 
-**UNVALIDATED:** no measured heat flux has been compared with this method here.
+## Validation
+
+UNVALIDATED: no measured heat flux has been compared with this method here.
+
+## References
+
+<!-- references -->

@@ -99,13 +99,6 @@ def strain_hardening_exponent(Su, Sy):
     return 0.2 * ((Su - Sy) / Sy) ** 0.6
 
 
-def clamped_beam_resultants(p, ell, x):
-    """CR-165585 eqs (19), (20): moment and shear per unit width at x from the rib (clamped-clamped, uniform p)."""
-    M = -p * ell ** 2 / 2.0 * (1.0 / 6.0 - x / ell + x ** 2 / ell ** 2)
-    S = p * ell / 2.0 - p * x
-    return M, S
-
-
 def plastic_strain_range(eps_mismatch, Sy_max, Sy_min, E, alpha, dT_lig, nu, Sy_avg=None):
     """(d_eps', d_eps'') from eqs (21) and (29). eps_mismatch = bracket of (21) (total thermal mismatch strain range)."""
     d1 = eps_mismatch - (Sy_max + Sy_min) / E

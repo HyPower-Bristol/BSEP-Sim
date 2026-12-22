@@ -27,8 +27,8 @@ class Cancelled(Exception):
 
 # ------------------------------------------------------------------------------------------------ worker process side
 def _worker_main(conn, cancel):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.server import perf
     perf.install()
     from bsep_sim.heat import regen
@@ -111,20 +111,29 @@ PKG = __import__("pathlib").Path(__file__).resolve().parents[1]
 _stamp_cache = [0.0, 0.0]
 
 
+def _walk_stamp():
+    m = 0.0
+    for root, dirs, files in __import__("os").walk(PKG):
+        dirs[:] = [d for d in dirs if d not in ("__pycache__", "web", "ui")]
+        for f in files:
+            if f.endswith(".py") and not f.startswith("."):
+                try:
+                    m = max(m, (__import__("pathlib").Path(root) / f).stat().st_mtime)
+                except OSError:
+                    pass
+    return m
+
+
 def code_stamp():
-    """Newest modification time of any python file of the package (cached for 1.5 s): workers started before it run old code."""
+    """Newest modification time of any python file of the package: workers started before it run old code.
+    Only the first call walks the tree in the caller. Later walks run in a thread, because on a slow drive a walk takes
+    many seconds and every solve waited for it."""
     now = time.monotonic()
-    if now - _stamp_cache[0] > 1.5:
-        m = 0.0
-        for root, dirs, files in __import__("os").walk(PKG):
-            dirs[:] = [d for d in dirs if d not in ("__pycache__", "web", "ui")]
-            for f in files:
-                if f.endswith(".py") and not f.startswith("."):
-                    try:
-                        m = max(m, (__import__("pathlib").Path(root) / f).stat().st_mtime)
-                    except OSError:
-                        pass
-        _stamp_cache[:] = [now, m]
+    if not _stamp_cache[0]:
+        _stamp_cache[:] = [now, _walk_stamp()]
+    elif now - _stamp_cache[0] > 5.0:
+        _stamp_cache[0] = now
+        threading.Thread(target=lambda: _stamp_cache.__setitem__(1, _walk_stamp()), daemon=True).start()
     return _stamp_cache[1]
 
 

@@ -10,9 +10,9 @@ finite where theta = mu:
 Euler predictor with three averaged corrector passes. On the axis the source term is taken from the off-axis end.
 
 Design (the classical ideal nozzle, Rao 1958 and Zucrow & Hoffman sec. 16.6):
-1. Start line at the throat plane: uniform, parallel, M0 = 1.01. ASSUMPTION: the transonic curvature of the sonic line
-   is not modelled (its effect is the throat discharge coefficient, about 1 % at R1 >= 1.5 r_t). The 2-D Euler check
-   (bsep_sim.cfd.euler2d) scores the finished contour with the real transonic flow.
+1. Start. With R1 given: the characteristic from the throat wall to the axis in the Kliegel-Levine transonic field of the upstream
+   throat arc (bsep_sim.geometry.rao.start_line), so the curved sonic line and the throat flow deficit enter the contour. Without R1:
+   uniform parallel flow at M0 = 1.01 on the throat plane, the earlier start, kept for comparison.
 2. Kernel: the wall follows the downstream throat arc R2. The characteristic net is marched until the C- line from the
    last wall point reaches the axis at the design Mach M_D. That wall point T ends the arc (its angle is theta_max).
 3. Turning region: Goursat problem between the kernel's last C- line T-A and the C+ line A-E of uniform parallel flow
@@ -21,10 +21,10 @@ Design (the classical ideal nozzle, Rao 1958 and Zucrow & Hoffman sec. 16.6):
    the parabola, Huzel & Huang Eq 4-7). M_D is solved so the cut radius equals the exit radius sqrt(eps) r_t.
 
 Mass check (the hand check): through the start line rho u = rho0 a0 f(M0) over pi r_t^2; downstream of A-E the flow is
-uniform at M_D, so the ideal exit radius must satisfy (r_E/r_t)^2 = (A/A*)(M_D) / (A/A*)(M0). ideal() reports the
-relative error of the net against that.
+uniform at M_D, so the ideal exit radius must satisfy (r_E/r_t)^2 = (A/A*)(M_D) / (A/A*)(M0). With the transonic start 1 / (A/A*)(M0) is
+the discharge coefficient of the start line. ideal() reports the relative error of the net against that.
 
-Everything is computed for r_t = 1 and scaled. Results are cached per (gamma, R2/r_t, M_D or eps, l_frac).
+Everything is computed for r_t = 1 and scaled. Results are cached per (gamma, R1/r_t, R2/r_t, M_D or eps, l_frac).
 """
 
 from __future__ import annotations
@@ -170,14 +170,27 @@ def _resample(line, K):
     return np.column_stack([np.interp(t, s, line[:, c]) for c in range(4)])
 
 
-def _turning(G, TA, M_D, J=80, cap=None):
+@functools.lru_cache(maxsize=32)
+def start_flow(g, R1=None):
+    """(mass flow over the 1-D choked flow, axial force over p0 A_t, wall Prandtl-Meyer angle) at the start of the net."""
+    if R1 is None:
+        p, mom, _ = _flow(M0, g)
+        return 1 / area_ratio(M0, g), p + mom, pm(M0, g)
+    from bsep_sim.geometry import rao
+    line = rao.start_line(g, R1, 192)
+    m, F = (float(c[-1]) for c in rao._flux(line, g, -1))
+    return m / rao.sonic_mass(g), F / math.pi, float(line[0, 3])
+
+
+def _turning(G, TA, M_D, J=80, cap=None, cd=None):
     """Wall streamline from T (TA[0]) to E through the Goursat region T-A-E. Returns wall x, r, theta (from T)."""
     g = G.g
+    cd = cd or 1 / area_ratio(M0, g)
     nuD, muD = pm(M_D, g), math.asin(1 / M_D)
     TA = TA[::-1]                                        # i = 0 at A (axis) .. N at T
     N = len(TA) - 1
     xA = TA[0, 0]
-    rE_est = math.sqrt(area_ratio(M_D, g) / area_ratio(M0, g))
+    rE_est = math.sqrt(area_ratio(M_D, g) * cd)
     s = np.linspace(0, 1.25 * rE_est / math.sin(muD), J + 1)
     AE = [G.pt(xA + si * math.cos(muD), si * math.sin(muD), 0.0, nuD) for si in s]
     prev = [G.pt(*TA[i]) for i in range(N + 1)]           # C- line j = 0 (T-A), index i
@@ -217,11 +230,11 @@ def _turning(G, TA, M_D, J=80, cap=None):
     raise ValueError("MOC turning region: A-E too short to reach the exit; report this case")
 
 
-def ideal(g, R2, M_D, n=48, K=96, J=160):
-    return _ideal(g, R2, M_D, n, K, J, None)
+def ideal(g, R2, M_D, n=48, K=96, J=160, R1=None):
+    return _ideal(g, R2, M_D, n, K, J, None, R1)
 
 
-def _ideal_body(g, R2, M_D, n, K, J, cap):
+def _ideal_body(g, R2, M_D, n, K, J, cap, R1=None):
     """Ideal contour for r_t = 1: (x, r, theta) arrays from the throat (x = 0) to the axial exit, the wall angle at the
     arc end, the mass-check error (r_E^2 against the 1-D area ratio), and the wall points (x, r, theta, nu)."""
     if not R2 > 0:
@@ -230,17 +243,26 @@ def _ideal_body(g, R2, M_D, n, K, J, cap):
         raise ValueError("design Mach number must exceed 1.05")
     G = _Gas(g)
     nuD = pm(M_D, g)
+    cd, _, nu_w = start_flow(g, R1)
+    if R1 is not None:
+        from bsep_sim.geometry import rao
+        resample = rao._cluster
+    else:
+        resample = lambda ln, k: _resample(ln, k + 1)
     for nn in (n, 2 * n, 4 * n, 8 * n):              # at least 20 wall points on the arc before the design Mach
-        lines = _kernel(g, R2, round(M_D * 1.02 + 0.05, 2), nn)
+        lines = rao.kernel(g, R2, R1, math.radians(45.0), nn, math.radians(0.5 * n / nn)) if R1 is not None else _kernel(g, R2, round(M_D * 1.02 + 0.05, 2), nn)
         ax = [ln[-1, 3] for ln in lines]
-        k = next(i for i, v in enumerate(ax) if v >= nuD)
+        k = next((i for i, v in enumerate(ax) if v >= nuD), None)
+        if k is None:
+            raise ValueError("MOC kernel: the throat arc passes 45 deg before the axis reaches the design Mach number. Increase r2_over_rt "
+                             "or lower the area ratio")
         if k >= 20:
             break
     if k == 0:
-        TA = _resample(lines[0], K)
+        TA = resample(lines[0], K - 1)
     else:
         f = (nuD - ax[k - 1]) / (ax[k] - ax[k - 1])
-        TA = (1 - f) * _resample(lines[k - 1], K) + f * _resample(lines[k], K)
+        TA = (1 - f) * resample(lines[k - 1], K - 1) + f * resample(lines[k], K - 1)
     th_T = TA[0, 2]
     TA[0, :3] = (R2 * math.sin(th_T), 1 + R2 * (1 - math.cos(th_T)), th_T)
     TA[-1, 1:4] = (0.0, 0.0, nuD)
@@ -249,15 +271,15 @@ def _ideal_body(g, R2, M_D, n, K, J, cap):
         cap['turn'] = []
         cap['T'] = (float(TA[0, 0]), float(TA[0, 1]))
         cap['A'] = (float(TA[-1, 0]), 0.0)
-    wx, wr, wt, wn = _turning(G, TA, M_D, J, None if cap is None else cap['turn'])
+    wx, wr, wt, wn = _turning(G, TA, M_D, J, None if cap is None else cap['turn'], cd)
     a = np.linspace(0, th_T, 60)
     x = np.concatenate([R2 * np.sin(a), wx[1:]])
     r = np.concatenate([1 + R2 * (1 - np.cos(a)), wr[1:]])
     t = np.concatenate([a, wt[1:]])
-    target = area_ratio(M_D, g) / area_ratio(M0, g)
+    target = area_ratio(M_D, g) * cd
     # wall Prandtl-Meyer angle for the thrust integral: start point, kernel wall points on the arc, turning region
-    arc = [ln[0] for ln in lines[:k]] + [TA[0]]
-    wall = np.array([(0.0, 1.0, 0.0, pm(M0, g))] + [tuple(p_) for p_ in arc] + list(zip(wx[1:], wr[1:], wt[1:], wn[1:])))
+    arc = [ln[0] for ln in lines[:k] if ln[0, 0] > 0] + [TA[0]]
+    wall = np.array([(0.0, 1.0, 0.0, nu_w)] + [tuple(p_) for p_ in arc] + list(zip(wx[1:], wr[1:], wt[1:], wn[1:])))
     return x, r, t, th_T, r[-1] ** 2 / target - 1.0, wall
 
 
@@ -265,14 +287,14 @@ _ideal = functools.lru_cache(maxsize=64)(_ideal_body)
 
 
 @functools.lru_cache(maxsize=16)
-def net(g, R2, M_D, n_lines=12, pts=40):
+def net(g, R2, M_D, n_lines=12, pts=40, R1=None):
     """The characteristic net of an ideal contour for r_t = 1, for drawing: the C- lines of the arc expansion that end on the
     axis before the design Mach number, the last one (T-A), and the C- lines of the turning region (each from the A-E line
     to the wall). Every line is (x, r) resampled to `pts` points; n_lines of each family, evenly picked. The third item holds
     the arc-end wall point T, the axis point A where the last arc line meets the axis, the design Mach angle mu and the A-E
     line (C+ from A at mu, long enough to reach the wall)."""
     cap = {}
-    _ideal_body(g, R2, M_D, 48, 96, 160, cap)
+    _ideal_body(g, R2, M_D, 48, 96, 160, cap, R1)
 
     def pick(lines, n):
         idx = sorted({int(round(i)) for i in np.linspace(0, len(lines) - 1, min(n, len(lines)))})
@@ -285,7 +307,7 @@ def net(g, R2, M_D, n_lines=12, pts=40):
 
     mu = math.asin(1.0 / M_D)
     xA = cap['A'][0]
-    far = 1.25 * math.sqrt(area_ratio(M_D, g) / area_ratio(M0, g)) / math.sin(mu)
+    far = 1.25 * math.sqrt(area_ratio(M_D, g)) / math.sin(mu)
     ae = np.array([[xA, 0.0], [xA + far * math.cos(mu), far * math.sin(mu)]])
     marks = dict(T=cap['T'], A=cap['A'], mu=mu, ae=ae)
     return tuple(rs(l) for l in pick(cap['kernel'], n_lines)), tuple(rs(l) for l in pick(cap['turn'], n_lines)), marks
@@ -298,7 +320,7 @@ def cone_length(eps, R2):
 
 
 @functools.lru_cache(maxsize=64)
-def tic(g, R2, eps, l_frac):
+def tic(g, R2, eps, l_frac, R1=None):
     """Truncated ideal contour for r_t = 1 reaching radius sqrt(eps) at length l_frac x the 15 deg cone length.
     Returns (x, r, theta, M_D, theta_max, mass_err, lambda_div)."""
     if not eps > 1.5:
@@ -306,16 +328,17 @@ def tic(g, R2, eps, l_frac):
     if not l_frac > 0:
         raise ValueError("l_frac must be > 0")
     re, L = math.sqrt(eps), l_frac * cone_length(eps, R2)
-    M_full = brentq(lambda M: area_ratio(M, g) / area_ratio(M0, g) - eps, 1.06, 12.0)
+    cd = start_flow(g, R1)[0]
+    M_full = brentq(lambda M: area_ratio(M, g) * cd - eps, 1.06, 12.0)
 
     def r_at(M):
-        x, r, _, _, _, _ = ideal(g, R2, round(M, 6))
+        x, r, _, _, _, _ = ideal(g, R2, round(M, 6), R1=R1)
         return float(np.interp(L, x, r)) if L <= x[-1] else float("nan")
 
-    x_full = ideal(g, R2, round(M_full, 6))[0][-1]
+    x_full = ideal(g, R2, round(M_full, 6), R1=R1)[0][-1]
     if L >= x_full * 0.999:
-        x, r, t, thT, err, wall = ideal(g, R2, round(M_full, 6))
-        return x, r, t, M_full, thT, err, lambda_wall(g, wall, x[-1], eps)
+        x, r, t, thT, err, wall = ideal(g, R2, round(M_full, 6), R1=R1)
+        return x, r, t, M_full, thT, err, lambda_wall(g, wall, x[-1], eps, R1)
     hi = M_full
     for _ in range(40):
         hi *= 1.08
@@ -324,14 +347,14 @@ def tic(g, R2, eps, l_frac):
     else:
         raise ValueError(f"no ideal contour reaches area ratio {eps:g} within l_frac {l_frac:g}: lengthen the bell")
     M_D = brentq(lambda M: r_at(M) - re, M_full, hi, xtol=1e-5)
-    x, r, t, thT, err, wall = ideal(g, R2, round(M_D, 6))
+    x, r, t, thT, err, wall = ideal(g, R2, round(M_D, 6), R1=R1)
     if abs(err) > MASS_TOL:
         raise ValueError(f"MOC contour refused: l_frac {l_frac:g} at area ratio {eps:g} needs design Mach {M_D:.1f}, where the "
                          f"characteristic net's mass check misses by {err:+.1%} (limit {MASS_TOL:.1%}); lengthen the bell")
     keep = x < L
     xe = np.append(x[keep], L)
     return (xe, np.append(r[keep], re), np.append(t[keep], float(np.interp(L, x, t))), M_D, thT, err,
-            lambda_wall(g, wall, L, eps))
+            lambda_wall(g, wall, L, eps, R1))
 
 
 def _flow(M, g):
@@ -342,7 +365,7 @@ def _flow(M, g):
     return p, rho * u * u, rho * u
 
 
-def lambda_wall(g, wall, L, eps):
+def lambda_wall(g, wall, L, eps, R1=None):
     """Divergence efficiency of the contour cut at x = L: vacuum thrust from the start-line momentum and pressure plus
     the wall-pressure integral, against the 1-D nozzle of the same mass flow and exit area,
     lambda = (F_vac - p_e A_e) / (mdot u_e), the SP-125 definition (lambda multiplies the momentum thrust)."""
@@ -353,12 +376,12 @@ def lambda_wall(g, wall, L, eps):
     nu_t, M_t = _pm_table(g)
     Mw = np.interp(w[:, 3], nu_t, M_t)
     pw = (1 + (g - 1) / 2 * Mw * Mw) ** (-g / (g - 1))
-    p0_, mom0, mf0 = _flow(M0, g)
+    cd, f0, _ = start_flow(g, R1)
     F_wall = float(np.sum(0.5 * (pw[1:] + pw[:-1]) * math.pi * np.diff(w[:, 1] ** 2)))
-    F = (p0_ + mom0) * math.pi + F_wall
-    mdot = mf0 * math.pi
+    F = f0 * math.pi + F_wall
+    mdot = cd * _flow(1.0, g)[2] * math.pi
     Ae = math.pi * w[-1, 1] ** 2
-    Me = brentq(lambda M: area_ratio(M, g) - area_ratio(M0, g) * w[-1, 1] ** 2, 1.0001, 30.0)
+    Me = brentq(lambda M: area_ratio(M, g) * cd - w[-1, 1] ** 2, 1.0001, 30.0)
     pe, _, _ = _flow(Me, g)
     ue = Me / math.sqrt(1 + (g - 1) / 2 * Me * Me)
     return (F - pe * Ae) / (mdot * ue)

@@ -48,6 +48,13 @@ def assess(res):
         flags.append(f"fuel is {100 * (1 - o.fuel_water):.0f} % {o.fuel} / {100 * o.fuel_water:.0f} % water by mass: CEA "
                      "mixture card exact by composition, excess enthalpy of mixing neglected; cooling, injector and "
                      "fixed-hardware models unavailable (no blend transport/density data held)")
+    for side, u, T in (("fuel", o.user_fuel, o.fuel_T), ("oxidiser", o.user_oxidizer, o.ox_T)):
+        if u is not None:
+            from bsep_sim.thermochem import userprop
+            comp = userprop.decode(u.spec)["comp"]
+            still = [c for c in comp if c["c"] is None and T is not None and abs(T - c["t"]) > 1.0]
+            flags.append(f"USER PROPELLANT ({side}): {u.name}, enthalpy and formula are the user's input" + (", heat capacity not given: the enthalpy stays at its reference temperature "
+                         f"although the injection temperature is {T:.0f} K" if still else "") + "; no cooling properties, no hazard screen")
     if o.fuel == "RP1":
         flags.append("RP1: CEA RP-1 card (C1H1.9423); fuel enthalpy off 298 K and any coolant properties use n-dodecane as "
                      "a surrogate: UNVALIDATED")

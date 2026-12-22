@@ -185,6 +185,14 @@ def test_verdicts(hw, fire):
         assert o["verdict"] == "not checked", gone
 
 
+def test_a_fire_with_open_checks_is_said(hw, fire):
+    """Every state of Predict fire except ok reaches the stand page, also the one for checks that no data cover."""
+    s, p = fire
+    assert p.status == "unvalidated"
+    said = [f for f in L.check_fire(hw, s, L.get("Demo stand"), 5.0, p)["flags"] if f.startswith("The fire itself")]
+    assert len(said) == 1 and "close to a limit of the engine: hot wall temperature" in said[0] and "open checks" in said[0] and "chug" in said[0]
+
+
 def test_an_edited_limit_is_the_users_own(hw, fire, tmp_path, monkeypatch):
     s, p = fire
     j = L.get("AEL J1")

@@ -157,6 +157,7 @@ def test_task_and_page(tmp_path, monkeypatch):
     from bsep_sim.server import inputs, store, tier3
     monkeypatch.setattr(inputs, "ROOT", tmp_path)
     monkeypatch.setattr(inputs, "DATA", tmp_path / "data")
+    monkeypatch.setenv("BSEP_DATA_PRIVATE", str(tmp_path / "data"))
 
     class Ctx:
         def progress(self, *a): pass

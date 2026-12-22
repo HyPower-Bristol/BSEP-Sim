@@ -43,7 +43,12 @@ body{min-height:100%}
 /* messages at the field */
 table.q tr.ferr td{border-top:0;height:auto;padding:0 4px 4px;color:var(--st-need);font-size:11px;text-align:right}
 table.q td.v input.bad,table.q td.v input[aria-invalid=true]{border-color:var(--crit);background:#fff4f4;outline:1px solid var(--crit)}
-table.q td.v i.now{font-style:normal;color:var(--ink3);font-size:10.5px;margin-left:4px}
+table.q td.v i.now{display:block;font-style:normal;color:var(--ink3);font-size:10.5px}
+#sec-range .sub2{margin-top:6px}
+#sec-range .scrolly{overflow-x:auto}
+#sec-range .rg,#sec-range .bt,#sec-range td.n{white-space:nowrap}
+#sec-range table.rgt{width:100%;border-collapse:collapse;font-size:12px}
+#sec-range table.rgt td{padding:3px 6px;border-bottom:1px solid #e3e4e8}
 /* a transient case shades the steady numbers */
 body.transient-case #inpcol table.q:not([data-keep]) td.v b,body.transient-case #results table.q td.v b{opacity:.45}
 body.transient-case #inpcol::after{content:"Steady values. The time bar shows the transient case.";display:block;color:var(--ink3);font-size:11px;padding:2px 4px}
@@ -61,3 +66,10 @@ body.transient-case #inpcol::after{content:"Steady values. The time bar shows th
 .ne .f.bad input{border-color:var(--crit);background:#fff4f4}
 .ne .em{color:var(--st-need);font-size:11px;padding:2px 0 0 138px;min-height:15px}
 table.q td.s-warn{color:#9a5b00;font-weight:600}table.q td.s-assumed{color:var(--ink3)}
+.brbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:-2px 0 8px;font-size:12px}.brbar .sp{flex:1}.brbar .wk{color:var(--ink2);cursor:pointer}
+
+/* flags beside the affected rows */
+.rfi{display:inline-flex;vertical-align:-2px;margin-right:5px}.rfi svg{width:12px;height:12px}
+table.q tr.rf-fail>td{background:#fdeeec}table.q tr.rf-warn>td{background:#fff6e5}
+table.q tr.rf-fail>td:first-child{box-shadow:inset 3px 0 0 var(--bad,#c0392b)}table.q tr.rf-warn>td:first-child{box-shadow:inset 3px 0 0 var(--warn,#d98200)}
+table.q tr[data-flag]>td:first-child,table.q tr.rfl>td{padding-left:8px}table.q tr.rfl>td{font-size:11.5px;white-space:normal;text-align:left}

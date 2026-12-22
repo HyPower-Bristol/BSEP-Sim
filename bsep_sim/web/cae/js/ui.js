@@ -88,7 +88,7 @@ const CAE = window.CAE = {};
   /* ---- application state ---- */
   const A = C.A = {
     mode: 'design', stage: 'combustion', node: null, tab: 'model', view: '2d', cmap: 'rainbow', nb: 48, open: new Set(), cursor: null, wire: false,
-    field: { combustion: 'mach', nozzle: 'mach', material: 'assign', cooling: 'wall_t', structure: 'mises', injector: 'elements', feed: 'press', igniter: 'plain', make: 'roof', vehicle: 'plain' },
+    field: { combustion: 'mach', nozzle: 'mach', material: 'assign', cooling: 'wall_t', structure: 'mises', injector: 'elements', feed: 'press', igniter: 'plain', make: 'roof', vehicle: 'plain', extension: 'plain' },
     cs: 'Design point', ran: {}, edits: {}, sig: {}, pending: {}, running: {}, stress: null, materials: null, hist: [], hi: 0, jobs: [], jobSeq: 0, emb: null,
     frozen: null, vpH: 270, notes: {}, mat: null
   };

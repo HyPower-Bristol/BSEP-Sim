@@ -31,12 +31,13 @@ from bsep_sim.ui.common import (C1, C2, C3, C4, INK, MUTED, UI_CSS, Status, flag
                                 hand_checks, kpi, plot, run_task, severity, short_error)  # noqa: F401  (severity is used by tests via ui.app)
 from bsep_sim.ui.form import SchemaForm, fmt, label_for
 from bsep_sim.ui import options as opt
+from bsep_sim.textio import EXAMPLES, WORK
 from bsep_sim.ui.theme import QUASAR, STATUS_COLOUR, TABLE_WRAP
 from bsep_sim.ui.options import T_MELT, T_STRENGTH_END, temp_colour, wall_limits
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIGS = ROOT / "configs"
-STUDY = ROOT / "runs"
+CONFIGS = EXAMPLES
+STUDY = WORK / "runs"
 DEFAULT_ENGINE = "demo_3kN_40bar"
 MAX_KEPT = 12
 
@@ -56,8 +57,8 @@ DEPOSIT_UM = 30.0       # the 30 um silica layer case
 
 # --- worker functions (run in a process pool; return picklable data only) ------------------------------------------
 def _engine(data):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine.analysis import analyze
     return analyze(EngineConfig.model_validate(data))
 
@@ -68,8 +69,8 @@ def _engine_summary(data):
 
 
 def _flight(data):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     import numpy as np
     from bsep_sim.flight.config import fly
     cfg = FlightConfig.model_validate(data)
@@ -84,8 +85,8 @@ def _flight(data):
 
 
 def _transient(res, tdata):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine import analysis
     if not hasattr(analysis, "transient"):
         raise RuntimeError("engine API analysis.transient is not available in this build")
@@ -508,8 +509,8 @@ RUNS = ROOT / "runs"
 
 def _report(data, band, transient):
     """Worker: the same bsep_sim.report.build + document.write as `bsep report`; returns the report folder name."""
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.report import build
     from bsep_sim.report.document import write
     cfg = EngineConfig.model_validate(data)

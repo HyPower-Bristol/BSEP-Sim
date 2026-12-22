@@ -65,6 +65,7 @@ def test_stand_file_rates_in_the_app_and_the_command(tmp_path, monkeypatch, caps
     from bsep_sim.server import inputs, tier3
     monkeypatch.setattr(inputs, "ROOT", tmp_path)
     monkeypatch.setattr(inputs, "DATA", tmp_path / "data")
+    monkeypatch.setenv("BSEP_DATA_PRIVATE", str(tmp_path / "data"))
     (tmp_path / "data").mkdir()
     f = write(tmp_path / "data/a.h5", {"PT1": ("Chamber", "bar(g)", np.arange(500) / 250.0, np.ones(500))})
     with h5py.File(f, "a") as h:

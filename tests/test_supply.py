@@ -134,7 +134,7 @@ def test_fixed_hardware_agrees_with_the_design(fires, blank, full):
     assert p.status == "not checked" and {c[n].status for n in ("fuel delivery pressure needed", "oxidiser delivery pressure needed")} == {"not checked"} and "inlet fitting" in c["fuel delivery pressure needed"].note
     assert any(x.startswith("NOT CHECKED: the fuel supply") for x in p.flags)
     q = fires["full"][1]
-    assert q.status in ("ok", "caution") and q.feed["not_included"] == dict(fuel=[], ox=[])
+    assert q.status == "unvalidated" and not any(c.status == "not checked" for c in q.checks) and q.feed["not_included"] == dict(fuel=[], ox=[])
     f = q.feed
     assert f["p_fuel_required"] == pytest.approx(40e5 + q.injector["dp_fuel"] + f["dp_jacket"] + f["dp_path_fuel"] + f["dp_lines_fuel"], abs=3e3)
 
@@ -210,7 +210,7 @@ def test_study_says_what_its_limit_leaves_out():
                          constraints=[dict(metric=metric, op=">=" if "bar" in metric else "<=", limit=0.0 if "bar" in metric else 1200.0)])
         r = StudyResult(spec, pd.DataFrame(), base=spec.base_dict(), info=dict(status="done"))
         assert len(r.not_checked()) == n, (metric, n)
-        assert ("NOT CHECKED" in r.summary()) is bool(n)
+        assert all(x in r.summary() for x in r.not_checked()) and r.summary().count("NOT CHECKED") == 1 + n             # the count of designs names it once
         if n:
             assert ("fuel" if metric.startswith("pressure") else "oxidiser") in r.not_checked()[0]
 

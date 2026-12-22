@@ -34,7 +34,10 @@ Predicted over measured, of the scored rows, or of all when none is scored.
 | c\* efficiency lost to the film | 6 | 0 | 6 | none | | |
 | Separation pressure over ambient | 123 | 100 | 100 | 1.02 | 0.96 to 1.16 | 91 % |
 | Wall pressure far down the nozzle | 68 | 68 | 68 | 0.35 | 0.33 to 0.46 | 0 % |
-| Peak side load | 1 | 0 | 0 | 0.48 | | 0 % |
+| Side load | 4 | 3 | 0 | 0.12 | 0.07 to 0.70 | 33 % |
+| Delivered thrust coefficient | 14 | 14 | 14 | 1.00 | 1.00 to 1.01 | 100 % |
+| Throat heat flux, clean wall | 8 | 7 | 8 | 1.19 | 1.03 to 1.38 | 71 % |
+| Throat heat flux, published soot layer | 8 | 7 | 8 | 0.42 | 0.37 to 0.49 | 0 % |
 | Chamber frequency | 7 | 5 | 0 | 1.10 | 1.04 to 1.21 | 80 % |
 | Injector CdA, swirl element | 8 | 4 | 0 | 1.02 | 0.98 to 1.07 | 100 % |
 | c\* efficiency | 4 | 2 | 0 | 1.38 | 1.36 to 1.40 | 0 % |
@@ -42,7 +45,7 @@ Predicted over measured, of the scored rows, or of all when none is scored.
 
 The 20 % is there for reading. It is no pass mark, and the spread is no uncertainty of a new design. Each quantity has its own page with the discussion.
 
-- The film model and the c\* efficiency model fail. The coolant rise of E4 is over-predicted by 2.2 to 3.0 times.
+- The film model, the c\* efficiency model, the published side load screen and the soot layer taken from another chamber fail. The coolant rise of E4 is over-predicted by 2.2 to 3.0 times.
 - The heat flux is 38 % high in the middle, on the safe side for a wall.
 - The separation criterion was drawn by its author through an earlier list with some of the same engines, so its good agreement is no independent test.
 - In two of the six film tests the c\* efficiency rose, so there is no ratio. They stand at the edge of the picture, as do heat fluxes measured at zero or below.
@@ -64,6 +67,8 @@ Heated air and cold flow (JPL TR 32-415, Kenny, Ahn and Lee, Lawrence, the cold 
 | Wall pressure, reading 569 | 4.974 kPa | 4.974 | isentropic expansion to area ratio 100, root by halving |
 | Separation pressure, first row | 0.3604 | 0.3604 | wall pressure meets (1.88 M − 1)^−0.64, root by halving |
 | Pal, first mode | 2016 Hz | 2016 | a / 2L with L = 11.75 in |
+| Thrust coefficient, test 163 without film | 1.4300 | 1.4300 | vacuum impulse × 32.174 / c\* as printed |
+| Throat flux, clean wall, O/F 2.8 | 45.06 MW/m² | 45.03 | Bartz 1957 with the gas properties of CEA typed in |
 | O/F of E4 fire 4 | 2.237 | 2.237 | from the CdA, density and pressure drop of both sides |
 
-The Aerojet, film, separation, wall pressure, side load and zoned injector files were written again with the present code and are unchanged to rounding. The E4 and acoustic files need records that are not in the repository, so they stand as they are.
+The Aerojet, film, separation, wall pressure, side load, zoned injector, thrust coefficient and calorimeter files were written again with the present code and are unchanged to rounding. The E4 and acoustic files need records that are not in the repository, so they stand as they are.

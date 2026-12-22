@@ -17,6 +17,8 @@ def _fuel_density(res, T, p):
     o = res.config.operating
     if o.fuel_water:
         raise ValueError("orifice sizing needs the fuel density: no honest density for water blends (docs/models/propellants.md)")
+    if o.fuel == "USER":
+        return _user_density(o.user_fuel, "user_fuel")
     if o.fuel == "IPA":
         from bsep_sim.heat.regen import IPACoolant
         return float(IPACoolant().state_Tp(T, p).rho)
@@ -39,6 +41,12 @@ def _flow(fluid, T, p1, pc, density, flags):
         flags.append(f"NOT CHECKED: no gas flow model is held for {fluid} at {T:.0f} K, so the liquid formula is used")
     rho = density()
     return math.sqrt(2.0 * rho * (p1 - pc)), rho, False
+
+
+def _user_density(u, name):
+    if u.density is None:
+        raise ValueError(f"orifice sizing needs the density of {u.name}: set operating.{name}.density")
+    return float(u.density)
 
 
 def size(res):
@@ -90,11 +98,12 @@ def size(res):
     else:
         from bsep_sim.props import oxygen
         T1 = o.ox_T or T_LOX_CEA
-        G_o, rho_o, gas_ox = _flow("LOX", T1, p1o, pc, lambda: float(oxygen.state_Tp(T1, p1o, allow_extrapolation=True).rho), flags)
+        user = o.user_oxidizer if o.oxidizer == "USER" else None
+        G_o, rho_o, gas_ox = _flow(o.oxidizer, T1, p1o, pc, lambda: _user_density(user, "user_oxidizer") if user else float(oxygen.state_Tp(T1, p1o, allow_extrapolation=True).rho), flags)
         as_gas += ["ox"] * gas_ox
         A_o = res.mdot_ox / (oi.cd_ox * G_o)
         d_o = math.sqrt(4 * A_o / (oi.n_holes_ox * math.pi))
-        label = f"oxygen gas (T {T1:.1f} K)" if gas_ox else f"LOx (incompressible, T {T1:.1f} K)"
+        label = f"oxygen gas (T {T1:.1f} K)" if gas_ox else f"{user.name if user else 'LOx'} (incompressible, T {T1:.1f} K)"
     elements.append(dict(circuit=label, n_holes=oi.n_holes_ox, d_hole_mm=d_o * 1e3, A_total_mm2=A_o * 1e6, Cd=oi.cd_ox,
                          G_kg_m2s=G_o, dp_design_bar=dpo / 1e5, p_inlet_bar=p1o / 1e5, mdot=res.mdot_ox, rho=rho_o,
                          L_over_D_note="not modelled"))

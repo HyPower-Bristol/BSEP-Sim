@@ -25,7 +25,9 @@ def test_every_row_of_the_files_is_there():
     assert n["film_flux"] == len(f.drop_duplicates(["dataset", "test", "station"]))
     assert n["separation"] == ((s.criterion == "schmucker") & (s["mode"] == "full")).sum()
     assert n["cda"] == len(rd("injector_swirl_e4_cda.csv")) == 8 and n["eta_cstar"] == len(rd("injector_cstar_e4.csv")) == 4
-    assert n["coolant_rise"] == 2 and n["film_cstar"] == 6 and n["side_load"] == 1 and n["acoustic"] == 7
+    assert n["coolant_rise"] == 2 and n["film_cstar"] == 6 and n["side_load"] == 1 + rd("nozzle_sideload_readings.csv").case.str.contains("hot").sum() == 4 and n["acoustic"] == 7
+    assert n["thrust_coefficient"] == len(rd("delivered_cf_cr171714.csv")) == 14
+    assert n["throat_clean"] == n["throat_soot"] == len(rd("copper_calorimeter_residuals.csv")) == 8
     assert sum(n.values()) == len(ROWS)
 
 

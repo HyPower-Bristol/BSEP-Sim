@@ -1,135 +1,185 @@
-# Feed system: lines, valves, tanks, pressurant and the burn
+---
+stage: feed
+facts:
+  Predicts: Pressure lost in the lines, size of the pressurant bottle, and how chamber pressure and mixture ratio drift during a burn
+  features: [F08, T08, E14, F05]
+  Known error: Not known. No measured line drop or burn has been compared
+  Not covered: UNVALIDATED for a built system. Self-pressurised nitrous oxide and water blends are refused
+  Used in: "[Feed stage](../guide/feed.md), `bsep feed`"
+  Code: "`bsep_sim/feed/`, tests in `tests/test_feed_system.py`"
+moved:
+  the-demo-engine: [demo-engine-configsdemo_3kn_40baryaml-with-example]
+  verification: [checks]
+  assumptions-and-valid-range: [limits]
+  line-pressure: [line-pressure-budget]
+  tank-gas-and-bottle: [tank-gas-bottle-and-regulator]
+---
+# Lines, tanks and burn
 
-Code: `bsep_sim/feed` (`losses.py` parts, `network.py` one line, `gas.py` tank gas and bottle, `system.py` sizing and burn), CLI `bsep feed`, server tasks
-`feed_system` and `feed_burn`, Feed stage in the app. Inputs: the config block `feed_system` (`bsep_sim/feed/spec.py`), or a file of the same shape.
+The feed system is everything between the tanks and the engine. This model takes a list of parts and follows the pressure through them. It then empties the tanks and shows what the engine does while they empty.
+
+<figure markdown>
+![Pressure path from delivery to the chamber on the fuel and LOx sides with the demo engine's values](../img/diagrams/feed-path.svg){.diagram}
+<figcaption>Without a feed system the lines are one number on each side. The model on this page works that number out.</figcaption>
+</figure>
+
+There is one tank and one line per propellant, and one bottle of nitrogen or helium for the tanks. Pressures are absolute.
+
+<a id="line"></a>
+## Line pressure
+
+The parts are taken in order from the tank to the engine. With \(q = \rho v^2 / 2\) in the bore of each part, its loss is
+
+| Part | Loss |
+|---|---|
+| Pipe | \(f \, (L/d) \, q\) and the change of height, with \(f\) from Colebrook, or \(64/Re\) below \(Re = 2300\) |
+| Fitting or valve | \(K \, q\) |
+| Step to a larger bore | \(\left( 1 - (d_1/d_2)^2 \right)^2 q_1\) |
+| Step to a smaller bore | \(K \, q_2\), with \(K\) from 0.50 for a very small bore down to 0 for no step |
+| Part with a \(K_v\) from its supplier | \(\rho \, (Q / K_v)^2\), scaled from water at 1 bar |
+| Filter | the supplier's drop when clean, scaled with the flow, times a factor for dirt |
+| Orifice | \(\dot m^2 / \left( 2 \rho \, (C_d A)^2 \right)\) |
+
+| Fitting | \(K\) | Valve, open | \(K\) |
+|---|---:|---|---:|
+| Entrance | 0.50 | Ball | 0.81 |
+| 90° elbow, standard, medium, long | 0.90, 0.75, 0.60 | Butterfly | 0.31 |
+| 45° elbow | 0.42 | Gate | 0.18 |
+| Tee | 1.8 | Poppet | 3.5 |
+| | | Venturi | 1.5 |
+| | | Check, poppet, swing | 4.0, 2.5 |
+
+The values are from Table 7-4 of [@huzel1967design]. Where it gives a range, the high end is used. Ball, butterfly and gate valves can be part open.
+
+Each part also gets its **smallest size**, the one that would use up all the spare pressure on its own. Do not shrink two parts to that size at once.
+
+<a id="venturi"></a>
+### Cavitating venturi
+
+A venturi whose throat boils passes a flow that depends only on the pressure before it.
+
+\[
+\dot m = C_d A_t \sqrt{2 \rho (p_{in} - p_v)} \tag{1}
+\]
+
+That holds while the pressure after it is below 0.8 of the pressure before it. \(C_d\) is an input.
+
+<a id="gas"></a>
+## Tank gas and bottle
+
+The gas in each tank and in the bottle is one mixed volume of real gas [@bell2014pure].
+
+\[
+dU_{tank} = h_{in} \, dm - p \, dV, \qquad dU_{bottle} = - h \, dm \tag{2}
+\]
+
+| Way to press the tanks | What happens |
+|---|---|
+| Regulated | gas flows in so that the tank stays at its set pressure. When the bottle gets too low, the tank falls with it |
+| Blowdown | no gas flows in, and the pressure falls as the tank empties |
+
+No one knows how much heat the gas takes from the walls. `adiabatic` gives it none and `isothermal` keeps it at its first temperature. The truth lies between, so run both.
+
+The bottle size is the smallest that still feeds the regulators at the end of the burn. A cold propellant cools the gas and more is needed. `collapse` multiplies the gas used to allow for that. It is 1 unless you change it, and no published value is held.
+
+<a id="burn"></a>
+## Burn
+
+At each moment the chamber pressure and both flows are solved together, with every loss from tank to chamber and
+
+\[
+p_c A_t = \eta_{c^*} c^* \dot m \tag{3}
+\]
+
+on the finished engine, as in [test mode](test-day.md). The [cooling march](regen-cooling.md) runs at the first and last tank pressure. Between them the jacket losses change in a straight line with the flow.
+
+The burn ends at the time you ask for, when a tank is empty, or when the pressure can no longer run the engine. Filling the lines and opening the valves have [their own model](feed-transient.md).
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| \(f, K, K_v\) | friction factor, loss coefficient, flow coefficient | none, none, m³/h at 1 bar |
+| \(L, d, v, Q\) | length, bore, speed, volume flow | m, m, m/s, m³/s |
+| \(p_v\) | vapour pressure of the propellant | Pa |
+| \(U, h, m, V\) | energy, enthalpy, mass and volume of the gas | J, J/kg, kg, m³ |
+| \(A_t\) | throat area | m² |
+
+## Use in the software
 
 ```bash
-bsep feed configs/demo_3kN_40bar.yaml --example --burn 5         # the made-up system of the demo engine
-bsep feed CFG --system my_feed.yaml --burn 8 --gas-model isothermal -o runs/feed
+bsep feed configs/demo_3kN_40bar.yaml --example --burn 5
+bsep feed my_engine.yaml --system my_feed.yaml --burn 8 --gas-model isothermal -o runs/feed
 ```
 
-A system is one tank and one line per propellant, listed part by part from the tank outlet to the engine inlet, plus one pressurant bottle shared by the
-regulated tanks. All pressures are absolute. The engine side comes from the design: injector drop, jacket drop and any engine orifice. The line figure in the
-`feed` block (`dp_lines_fuel`, `dp_lines_ox`) is replaced by the parts listed here. *Use in the pressure budget* in the app copies the result back to it.
+`--example` uses a made-up system for the demo engine. For your own, put a `feed_system` block in the design or in a file of its own.
 
-## <a id="line"></a>Line pressure budget
+```yaml
+feed_system:
+  gas: N2                          # or HE
+  gas_model: adiabatic
+  bottle: {volume: 0.010, p: 300.0e5, T: 293.15}
+  fuel:
+    pressurisation: regulated      # or blowdown
+    tank: {volume: 6.0e-3, liquid: 5.0e-3, p: 57.5e5, unusable: 0.03, head: 0.4}
+    regulator: {dp_min: 10.0e5, droop: 1.0e5}
+    line:
+    - {kind: fitting, type: entrance, d: 15.75e-3}
+    - {kind: pipe, name: Tank outlet, d: 15.75e-3, length: 0.4, dz: -0.4}
+    - {kind: valve, name: Main fuel valve, type: ball, d: 12.7e-3}
+    - {kind: filter, name: Fuel filter, dp_ref: 0.5e5, mdot_ref: 0.6, rho_ref: 998.0}
+  ox: {}                           # the same fields
+```
 
-The total pressure is followed through the parts in order. With velocity head q = rho v² / 2 at the bore of the part:
+These parts replace `dp_lines_fuel` and `dp_lines_ox` of the [feed block](../guide/feed.md). In the app, **Use in the pressure budget** copies the result back there. An input you leave blank is listed as **NOT CHECKED**.
 
-| Part | Loss | Source |
-|---|---|---|
-| Pipe | f (L/d) q, f from Colebrook, 64/Re below Re = 2300, plus rho a dz | [@huzel1967design] Table 7-3 for drawn-tube roughness (1.5 µm) |
-| Fitting, valve | K q, K below | [@huzel1967design] Table 7-4 |
-| Larger bore | (1 - (d1/d2)²)² q1 | Borda-Carnot |
-| Smaller bore | K q2, K = 0.50, 0.42, 0.33, 0.19, 0 at d2/d1 = 0, 0.25, 0.5, 0.75, 1 | [@huzel1967design] Table 7-4 |
-| Part with a K_v | rho (Q / K_v)² referred to water at 1 bar | definition of K_v (K_v = 0.865 C_v) |
-| Filter | the supplier's clean drop, scaled with rho Q² or with mu Q, times a dirt factor | supplier data, an input |
-| Orifice | mdot² / (2 rho (C_d A)²) | |
+<a id="demo-engine-configsdemo_3kn_40baryaml-with---example"></a>
+### The demo engine
 
-| Fitting | K | Valve, open | K |
-|---|---|---|---|
-| Entrance | 0.50 | Ball | 0.81 |
-| 90° elbow, standard / medium / long | 0.90 / 0.75 / 0.60 | Butterfly | 0.31 |
-| 45° elbow | 0.42 | Gate | 0.18 |
-| Tee | 1.8 | Poppet | 3.5 (2.5 to 3.5) |
-| | | Venturi | 1.5 (0.8 to 1.5) |
-| | | Check, poppet / swing | 4.0 (2.0 to 4.0) / 2.5 (1.0 to 2.5) |
+Regulated tanks of 6 L at 57.5 bar with a 10 L bottle at 300 bar, against blowdown tanks of 15 L.
 
-Where the table gives a range the high end is used. Part-open ball, butterfly and gate valves are interpolated in log K between the openings in the table. An
-opening outside the table is refused. The enlargement column of Table 7-4 agrees with Borda-Carnot at d1/d2 = 1/4 and 1/2 (0.92 and 0.56 against 0.88 and 0.56).
-Its entry at 3/4 (0.50) does not (0.19), so the equation is used.
-
-Reported per side: the drop of every part, the pressure that reaches the engine, the pressure the engine needs at the design flow, the spare, the tank pressure
-that would leave no spare, and the static pressure at each part less the vapour pressure (a negative value is flagged).
-
-Each part also gets its smallest size: the bore of a pipe, or the K_v of a fitting, valve, filter or orifice, that uses up all the spare pressure with every
-other part unchanged. It is a limit for one part at a time. Shrinking two parts to their limits leaves the engine short. The inverse relations (`pipe_diameter`,
-`kv_needed`, `venturi_throat`) give the bore, K_v or throat for any chosen drop from Python.
-
-## <a id="venturi"></a>Cavitating venturi
-
-The throat sits at the vapour pressure, so the flow depends on the inlet only: mdot = C_d A_t sqrt(2 rho (p_in - p_v)). It holds while the outlet pressure is at
-most `recovery` times the inlet pressure. The default 0.8 is the "20 percent of upstream pressure" of [@huzel1967design] (p. 299). C_d is an input with no
-default. In the burn a venturi limits the flow whenever the line and engine would pass more, and takes the rest of the pressure drop.
-
-## <a id="gas"></a>Tank gas, bottle and regulator
-
-Each tank gas and the bottle is one well-mixed volume of real nitrogen or helium [@bell2014pure]:
-
-- Tank: dU = h_in dm - p dV. The liquid that leaves makes the volume dV.
-- Bottle: dU = -h dm.
-- Regulated: gas enters at the bottle enthalpy (a regulator throttles at constant enthalpy) so that the tank stays at the set pressure less the droop. When
-  the bottle pressure less `dp_min` falls below that, the tank follows the bottle.
-- Blowdown: dm = 0.
-
-`gas_model` sets the heat exchange. `adiabatic` gives no heat to the gas. `isothermal` holds the start temperature. A real tank lies between the two, so run
-both. A cold propellant cools the gas and more is drawn: `collapse` multiplies the gas used and has no default other than 1. No published factor is applied, and
-a value above 1 is flagged UNVALIDATED.
-
-The bottle volume needed is the smallest real-gas volume that holds every regulator to the end of the burn. The ideal-gas volume is shown beside it:
-V (p0 - p_end) = p_tank dV at constant temperature, times gamma with no heat. The regulator area is the C_d A for the gas flow at the lowest bottle pressure,
-from the isentropic mass flux of the real gas, choked where it chokes.
-
-## <a id="burn"></a>Burn
-
-At each step the chamber pressure and both flows are solved together: line, engine orifice, jacket and injector drops on each side, and
-Pc A_t = eta c* mdot on the frozen hardware of [test-day mode](test-day.md). The gas is then stepped by the liquid that left. The full cooling march is run at the
-start and at the end tank pressures. Between them the jacket drop coefficient and the fuel density at the injector are linear in the fuel flow. The burn ends
-at the time asked for, when a propellant is used up, or when the tank pressure no longer runs the engine. Thrust uses the design vacuum thrust coefficient and
-the ambient pressure of the design. A regulated tank sits at the set pressure less the droop from the first point.
-
-The burn is quasi-steady. Line filling, valve opening, water hammer, start-up and shutdown are in [start, stop and shut-in liquid](feed-transient.md).
-
-## Demo engine (`configs/demo_3kN_40bar.yaml` with `--example`)
-
-The example system is made up. Both tanks are 6 L at 57.5 bar with 1 bar of droop, fed by one 10 L nitrogen bottle at 300 bar.
-
-| 5 s burn | Regulated | Blowdown (15 L tanks, no bottle) |
-|---|---|---|
-| Pc, start to end | 40.0 to 40.0 bar | 40.6 to 30.5 bar |
-| O/F, start to end | 1.193 to 1.193 | 1.192 to 1.394 |
-| Thrust, start to end | 3002 to 3002 N | 3046 to 2217 N |
-| Hottest wall, start to end | 1158 to 1158 K | 1158 to 1276 K |
-| Injector drop / Pc, lowest, fuel and LOx | 0.202 and 0.200 | 0.135 and 0.159 |
+| Burn of 5 s, start to end | Regulated | Blowdown |
+|---|---:|---:|
+| Chamber pressure | 40.0 to 40.0 bar | 40.6 to 30.5 bar |
+| O/F | 1.19 to 1.19 | 1.19 to 1.39 |
+| Thrust | 3,002 to 3,002 N | 3,046 to 2,217 N |
+| Peak hot wall | 1,158 to 1,158 K | 1,158 to 1,276 K |
 | Tank pressure at the end, fuel and LOx | 56.5 and 56.5 bar | 38.5 and 40.5 bar |
-| Bottle | 300 to 194 bar, 0.54 kg used, 3.8 L needed | none |
+| Bottle | 300 to 194 bar. 3.8 L would do | none |
 
-On these blowdown tanks the mixture moves towards LOx as the pressure falls and the wall ends hotter than at the design point, at a lower chamber pressure.
+The blowdown engine drifts towards more LOx as the pressure falls. Its wall ends 21 K above the limit of 1,255 K, although the chamber pressure is lower. A blowdown engine has to be checked at the end of its burn.
 
-## Checks
+## Assumptions and valid range
 
-| Check | Method | Result |
-|---|---|---|
-| Bottle mass and volume, stored helium | [@huzel1967design] sample calculation 5-2, cases b and d | within 1 % |
-| Venturi flow | sample calculation 7-1 | 179.9 against 180.2 lb/s |
-| Valve drop | sample calculation 7-2 | 24.65 against 24.6 psi |
-| Laminar pipe | Hagen-Poiseuille | exact |
-| Blowdown, 2 bar, N2 and He | p V^gamma and p V constant | within 0.2 % |
-| Blowdown, 60 bar | real-gas state at the start entropy and end density | within 0.01 % |
-| Bottle after a regulated burn, 300 bar, N2 and He | energy and entropy balance on the end state only, no stepping | within 0.3 % |
-| Smallest part sizes | the line walked again with the part at that size | no spare pressure, within 20 Pa |
-| Chamber pressure at the end of the burn | full cooling march at the end pressures | within 0.5 % |
-
-Case a of sample calculation 5-2 prints 3.78 ft³ where its own line, 9.975 / (0.374 x 6.9), gives 3.87. It is not used. At 300 bar nitrogen is far from ideal,
-so the ideal-gas end pressure of the bottle differs from the real-gas one by about a quarter. The ideal figure is a hand check on size only.
-
-Source status of the constants:
-
-| Constant | Status |
+| Assumption or limit | Consequence |
 |---|---|
-| Drawn-tube roughness 1.5 µm | the usual Moody-chart value for drawn tubing |
-| K of an open butterfly valve | reproduces sample calculation 7-2: valve 24.6 psi within 1 %, duct 4.34 psi within 3 % |
-| K of a standard 90° elbow | 0.9 also appears in general pipe-flow tables |
-| Every K held from Table 7-4 (printed p. 286) and the venturi limit of 0.8 (p. 299) | read against the pages of [@huzel1967design] a second time, all agree |
+| Liquids below their boiling point | self-pressurised [nitrous oxide](injector-n2o.md) flows as a mixture and is refused |
+| Turbulent flow through parts well apart | two elbows close together lose more or less than twice one |
+| No heat into lines, tanks or bottle | LOx warms up and boils in a real line |
+| No vapour in the tank gas | a little less gas is needed in reality |
 
-The checks cover the equations and their solution. No measured burn or measured line drop has been compared, so the drops, the bottle use and the drift in Pc and O/F
-are UNVALIDATED for a built system.
+### Code
 
-Inputs left blank or at an ideal value (regulator area, `dp_min`, droop, `collapse`, usable liquid, filter dirt, bottle, bore changes) are listed in the output as NOT CHECKED.
+In `bsep_sim/`: `feed/system.py` (budget, sizes and burn), `feed/network.py` (one line), `feed/losses.py` (the loss of each part), `feed/gas.py` (pressurant), `feed/spec.py` (inputs) and `feed/example.py` (the made-up example).
 
-## Limits
+## Verification
 
-- Liquids below their boiling point only. Self-pressurised N2O flows as two phases and is refused: see [N2O orifices](injector-n2o.md). Water blends are refused because no viscosity is held.
-- Loss coefficients are for fully turbulent flow through parts far enough apart not to interact.
-- No heat flow into lines, tanks or the bottle, and no vapour in the tank gas.
-- Velocity heads at bore changes are counted only where a bore change is listed.
+| Check | Result |
+|---|---|
+| Stored helium, sample calculation 5-2 of [@huzel1967design] | within 1 % |
+| Venturi, sample calculation 7-1 | 179.9 against 180.2 lb/s |
+| Valve, sample calculation 7-2 | 24.65 against 24.6 psi |
+| Laminar pipe | exact |
+| Blowdown at 60 bar against the real-gas state at the same entropy | within 0.01 % |
+| Bottle after a regulated burn, from its end state only | within 0.3 % |
+| Chamber pressure at the end, with a full cooling march | within 0.5 % |
+
+At 300 bar the ideal-gas law is off by about a quarter for the end pressure of the bottle. The software shows it only for comparison.
+
+The roughness of drawn tube, the open butterfly valve and the standard elbow were confirmed elsewhere. The values of \(K\) from Table 7-4 (printed page 286) and the limit of 0.8 (page 299) were read against the book a second time, and all agree. In sample calculation 7-2 the valve comes within 1 % and the duct within 3 %.
+
+## Validation
+
+None. Measure the pressure drop of your lines with water and enter it.
+
+## References
+
+<!-- references -->

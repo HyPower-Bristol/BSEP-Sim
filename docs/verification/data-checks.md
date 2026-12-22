@@ -1,6 +1,6 @@
 # Data features against independent answers
 
-Five features of the data area were compared with an answer that their own code does not give. Four of them failed the first comparison. The table keeps those results beside the ones after the fix.
+Five features of the data area were compared with an answer that their own code does not give. All five failed the first comparison. The table keeps those results beside the ones after the fix.
 
 Tests: `tests/test_data_checks.py`. All records are made up, except the densities of 2-propanol and the four published fires of the Bristol engine E4.
 

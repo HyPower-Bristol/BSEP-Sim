@@ -1,8 +1,16 @@
+---
+stage: feed
+facts:
+  Gives: The smallest ring manifold that keeps the flows of the cooling channels even
+  features: [H08]
+  Known error: Too even by up to 1.4 points on two rings in 3-D CFD
+  Not covered: UNVALIDATED. No tapered ring has been compared with CFD or a test
+  Used in: "[Feed stage](../guide/feed.md), `bsep manifold`. Config `manifold_shape`"
+  Code: "`bsep_sim/feed/manifold.py`, `bsep_sim/feed/manifold_cli.py`, tests in `tests/test_manifold_shape.py`"
+---
 # Jacket manifold shape
 
 Finds the smallest ring manifold that keeps the flows of the cooling channels even.
-
-Code: `bsep_sim/feed/manifold.py`, CLI `bsep manifold`, server task `manifold_shape`, Feed stage in the app. Inputs: the `manifold_shape` block of the config, or its defaults.
 
 ```bash
 bsep manifold configs/demo_3kN_40bar.yaml                       # smallest ring for a 2 % spread
@@ -24,7 +32,7 @@ The result is a list of side against angle, saved as `ring_section.csv` for CAD.
 The network is the one of the [manifold flow distribution](../verification/manifold-distribution.md), with a term for the changing section:
 
 - At a channel the static pressure steps by rho (u₁² - u₂²)(1 - γ/2). γ is the share of the ring speed that the channel flow keeps. It is not known for a given corner, so 0 and 1 are both run. They are bounds and no uncertainty.
-- Between channels the static pressure follows Bernoulli with the change of area, less Colebrook friction.
+- Between channels the static pressure follows Bernoulli with the change of area, less friction from [@colebrook1939turbulent].
 - A channel takes its jacket drop, from marches at 0.9, 1 and 1.1 times the flow, plus an entry loss of 0.5 and an exit loss of 1 dynamic head.
 
 The far end of every channel is taken at one pressure, so one ring is sized at a time.
@@ -57,3 +65,7 @@ The model is too even by up to 1.4 points on both, so the two γ rows do not bou
 - Single-pass jackets only.
 - The cooling march uses its own `cooling.manifold` block with constant sections. It does not read this shape.
 - Wall thickness, print angle and weld access are not checked.
+
+## References
+
+<!-- references -->

@@ -206,15 +206,16 @@ class _Block:
         Helmholtz unstable and never settle in a steady iteration)."""
         g, W = self.g, self.W
         c = W[:, 1:-1, 1:-1]
-        a = np.sqrt(g * c[3] / c[0])
-        flag = np.zeros(c.shape[1:], bool)
-        for sl in ((slice(0, -2), slice(1, -1)), (slice(2, None), slice(1, -1)), (slice(1, -1), slice(0, -2)),
-                   (slice(1, -1), slice(2, None))):
-            n = W[:, sl[0], sl[1]]
-            dv = np.hypot(n[1] - c[1], n[2] - c[2]) / a
-            dp = np.abs(n[3] - c[3]) / np.minimum(n[3], c[3])
-            flag |= dp > SHOCK_DP
-            flag |= (dv > SHEAR_DV) & (dp < SHEAR_ZETA * g * dv)
+        with np.errstate(divide="ignore", invalid="ignore"):         # the corner ghost cells hold zeros, NaN compares False
+            a = np.sqrt(g * c[3] / c[0])
+            flag = np.zeros(c.shape[1:], bool)
+            for sl in ((slice(0, -2), slice(1, -1)), (slice(2, None), slice(1, -1)), (slice(1, -1), slice(0, -2)),
+                       (slice(1, -1), slice(2, None))):
+                n = W[:, sl[0], sl[1]]
+                dv = np.hypot(n[1] - c[1], n[2] - c[2]) / a
+                dp = np.abs(n[3] - c[3]) / np.minimum(n[3], c[3])
+                flag |= dp > SHOCK_DP
+                flag |= (dv > SHEAR_DV) & (dp < SHEAR_ZETA * g * dv)
         m = np.zeros(W.shape[1:], bool)
         m[1:-1, 1:-1] = flag
         d = m.copy()
@@ -664,8 +665,7 @@ def plot(field, quantity, path, title=None, dpi=220, xlim=None, rmax=None):
     Z, M = _resample(field, quantity, x, r) * scale, _resample(field, "mach", x, r)
     lo, hi = np.nanmin(Z), np.nanmax(Z)
     norm = LogNorm(lo, hi) if log and lo > 0 else Normalize(lo, hi)
-    cm = plt.get_cmap(cmap).copy()
-    cm.set_bad("white")
+    cm = plt.get_cmap(cmap).with_extremes(bad="white")
     w = 10.0
     fig, ax = plt.subplots(figsize=(w, max(2.4, w * 2 * r1 / (x1 - x0) * 0.8 + 1.5)), dpi=dpi)
     im = ax.pcolormesh(x * 1e3, r * 1e3, np.ma.masked_invalid(Z), cmap=cm, norm=norm, shading="auto", rasterized=True)

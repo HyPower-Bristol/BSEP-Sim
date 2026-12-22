@@ -4,7 +4,6 @@
 ratio for sea-level thrust), spec validation, caching, cancellation, pool, save/load, macros, sweeps."""
 import math
 import threading
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +16,6 @@ from bsep_sim.optimise.evaluate import Problem
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = "configs/demo_3kN_40bar.yaml"
-warnings.filterwarnings("ignore")
 
 
 def spec(study, variables, objectives, constraints=(), **method):

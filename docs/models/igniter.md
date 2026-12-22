@@ -1,8 +1,16 @@
+---
+stage: igniter
+facts:
+  Gives: Size of a spark-lit torch, the ignition margin at the spark, its heat against the engine flow, and its timing
+  features: [T15]
+  Known error: Pressure before it lights 6 to 19 % low on nine tests. Every test with a margin above 1.9 lit
+  Not covered: UNVALIDATED for IPA, and for whether a torch lights a given engine
+  Used in: "[Igniter stage](../guide/igniter.md), `bsep igniter`. Config `igniter`"
+  Code: "`bsep_sim/igniter/model.py`, `bsep_sim/igniter/gas.py`, `bsep_sim/igniter/data.py`, `bsep_sim/igniter/spec.py`, `bsep_sim/igniter/example.py`, tests in `tests/test_igniter.py`"
+---
 # Igniter
 
 Sizes a spark-lit torch, checks the mixture at the spark, compares the igniter with the engine flow and times it against the start. Pyrotechnic, hypergolic and direct spark igniters are recorded by the heat they release.
-
-Code: `bsep_sim/igniter`. Command: `bsep igniter config.yaml`. App: stage 8 Igniter. The inputs are the `igniter` block of the config.
 
 ```bash
 bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example
@@ -25,7 +33,7 @@ Oxygen gas and part of the fuel burn lean at the spark plug (the core). The rest
 
 \(T\) is the temperature the main propellants must reach. The products are CO2, CO, H2O vapour, H2 and O2 after the radicals recombine, with heats of formation from the CEA thermo data. A rich mixture keeps the CO2/CO ratio of the chamber. The factor \(\eta^2\) stands for unfinished burning, because gas temperature goes with \(c^{*2}\).
 
-Measured \(c^*\) efficiency of a fuel-cooled oxygen/ethanol torch is 0.52 to 0.78 (nine tests, NASA CR-171884 Table XVIII, against the CEA value at the overall O/F). A higher input is flagged.
+Measured \(c^*\) efficiency of a fuel-cooled oxygen/ethanol torch is 0.52 to 0.78 (nine tests, [@lawver1985ignition] Table XVIII, against the CEA value at the overall O/F). A higher input is flagged.
 
 <a id="spark"></a>
 ## Spark
@@ -34,7 +42,7 @@ Before it lights, cold oxygen fills the torch and sets the pressure. The chamber
 
 The ignition limit is a pressure times chamber bore against core O/F:
 
-- Oxygen/ethanol: measured curves at 10, 30 and 50 mJ per spark, 300 sparks per second, 0.15 in and 0.30 in chambers (CR-171884 Figure 52, printed page 94). The curve at or below the spark energy is used. Read from the page image to about 5 %.
+- Oxygen/ethanol: measured curves at 10, 30 and 50 mJ per spark, 300 sparks per second, 0.15 in and 0.30 in chambers ([@lawver1985ignition] Figure 52, printed page 94). The curve at or below the spark energy is used. Read from the page image to about 5 %.
 - IPA uses the ethanol curves and is UNVALIDATED.
 - Methane: a calculated curve (Figure 31, printed page 52), UNVALIDATED. The report found the same calculation too low for ethanol.
 - Hydrogen: no limit is held.
@@ -48,14 +56,14 @@ The heat share is the part of the full engine flow the igniter can bring from it
 
 \[ s = \frac{\dot Q}{\dot m_f\, [h_f(T) - h_f(T_{in})] + \dot m_{ox}\, [h_{ox}(T) - h_{ox}(T_{in})]} \]
 
-The default temperature is the autoignition temperature in air at 1 atm: 672 K for IPA and 636 K for ethanol (NASA/TM-2020-5004683, Table 7.0-1). In oxygen at 103 bar the same report measured 472 K for IPA and 466 K for ethanol, so the default asks for more heat. Above 600 K the IPA enthalpy extrapolates its equation of state.
+The default temperature is the autoignition temperature in air at 1 atm: 672 K for IPA and 636 K for ethanol ([@juarez2020determination], Table 7.0-1). In oxygen at 103 bar the same report measured 472 K for IPA and 466 K for ethanol, so the default asks for more heat. Above 600 K the IPA enthalpy extrapolates its equation of state.
 
 No published rule for the smallest torch was found. Two published igniters that lit an engine are shown next to the design:
 
 | Igniter | Igniter flow, % of engine flow | Source |
 |---|---|---|
-| Catalytic igniter, 89 kN LOx/LH2 engine. Delay 14 to 60 ms, longer at lower flow | 0.15 to 0.40 | NASA CR-54657, pages 90 and 205 |
-| Oxygen/ethanol torch, 2.8 kN thruster | 1.6 to 2.3 | NASA CR-171884, Tables IV and XVIII |
+| Catalytic igniter, 89 kN LOx/LH2 engine. Delay 14 to 60 ms, longer at lower flow | 0.15 to 0.40 | [@burge1965investigation], pages 90 and 205 |
+| Oxygen/ethanol torch, 2.8 kN thruster | 1.6 to 2.3 | [@lawver1985ignition], Tables IV and XVIII |
 
 A flow share below the lowest of these is flagged. Whether an igniter lights a given engine is UNVALIDATED.
 
@@ -102,7 +110,7 @@ By other routes:
 | Heat output | temperature at which it is zero, against the CEA flame temperature of a lean torch | 1.00 |
 | Heat of LOx to 298 K | latent heat plus mean \(c_p\) | 1.00 |
 
-NASA TM-106493 describes a hydrogen torch with a core at O/F 40 "approximately 2050 K" and an outlet at O/F 5 of 3100 K. CEA gives 2310 K and about 3000 K for these mixtures.
+[@repas1994hydrogen] describes a hydrogen torch with a core at O/F 40 "approximately 2050 K" and an outlet at O/F 5 of 3100 K. CEA gives 2310 K and about 3000 K for these mixtures.
 
 ## Limits
 
@@ -111,9 +119,8 @@ NASA TM-106493 describes a hydrogen torch with a core at O/F 40 "approximately 2
 - The ignition delay of the engine is an input.
 - Only oxygen gas is available as the torch oxidiser.
 
-## Sources
+Table XVIII is in `data/extracted/igniter/`.
 
-- Lawver, Rousar and Wong, *Ignition Characterization of LOX/Hydrocarbon Propellants*, NASA CR-171884, 1985, [NTRS 19850020758](https://ntrs.nasa.gov/citations/19850020758). Table XVIII is in `data/extracted/igniter/`.
-- Burge, Ladacki and Roberts, *Investigation of Catalytic Ignition of Oxygen/Hydrogen Systems*, NASA CR-54657, 1965, [NTRS 19690065866](https://ntrs.nasa.gov/citations/19690065866).
-- *Determination of Autogenous Ignition Temperature for Isopropyl Alcohol and Ethanol*, NASA/TM-2020-5004683, 2020, [NTRS 20205004683](https://ntrs.nasa.gov/citations/20205004683).
-- Repas, *Hydrogen-Oxygen Torch Ignitor*, NASA TM-106493, 1994, [NTRS 19940022921](https://ntrs.nasa.gov/citations/19940022921).
+## References
+
+<!-- references -->

@@ -45,6 +45,7 @@
     else if (st.cause && st.status === 'stale') h += '<div class="banner stl">' + GL.stale + '<span>Stale. Cause: ' + H(st.cause.label) + '.</span><button class="bt sm" data-act="run">Run</button></div>';
     else if (st.status === 'fail') h += '<div class="banner bad">' + GL.fail + '<span>' + H(st.why) + '.</span></div>';
     const v = engine.s.valid; if (!v.ok && v.v === engine.s.v) h += '<div class="banner bad">' + GL.fail + '<span>' + H((v.errors[0] || {}).message || 'These values do not fit together') + '</span></div>';
+    const er = C.serverMessage(); if (er) h += '<div class="banner bad" id="serverr">' + GL.fail + '<span>Not calculated: ' + H(er) + '. The figures below are from the last valid values.</span></div>';
     return h;
   };
   C.banner = banner;
@@ -79,7 +80,7 @@
       const p = t.perf, eta = p.eta_cstar, tb = C.deliveredIsp(), wm = C.wallMargin && C.wallMargin();
       q('#results').innerHTML = rTable('Results', [
         tb.full ? [SY.isp + ' delivered, sea level', fmt(tb.v, 1), 's', 'delivered'] : [SY.isp + ' delivered, sea level', tb.pending ? 'calculating' : 'not stated', '', 'delivered'], [SY.isp + ' ideal, sea level', fmt(p.isp_sl / eta, 1), 's', 'perf'], [SY.isp + ' with c* eff. ' + fmt(eta, 2) + ', 1-D', fmt(p.isp_sl, 1), 's', 'perf'],
-        [SY.cs + ' delivered', fmt(p.cstar, 0), 'm/s', 'perf'], [SY.Tc + ' ideal', kd('T', p.tc, 0), ku('T'), 'perf'], [SY.md, fmt(p.mdot, 4), 'kg/s', 'perf'], ['Fuel ' + SY.md.toLowerCase(), fmt(p.mdot_fuel, 4), 'kg/s', 'perf'], ['LOx ' + SY.md.toLowerCase(), fmt(p.mdot_ox, 4), 'kg/s', 'perf'], ['Thrust, ideal Isp (sizing)', fmt(p.thrust, 0), 'N', 'perf']].concat(tb.full && isNum(p.mdot) ? [['Thrust, delivered', fmt(tb.v * p.mdot * 9.80665, 0), 'N', 'delivered']] : []).concat(wm ? [['Hot wall against its limit', (wm.margin >= 0 ? '' : '\u2212') + fmt(Math.abs(wm.margin), 0), 'K ' + (wm.margin >= 0 ? 'under' : 'over') + ' ' + kd('T', wm.limit, 0) + ' ' + ku('T'), 'wall-limit']] : []))
+        [SY.cs + ' delivered', fmt(p.cstar, 0), 'm/s', 'perf'], [SY.Tc + ' ideal', kd('T', p.tc, 0), ku('T'), 'perf'], [SY.md, fmt(p.mdot, 4), 'kg/s', 'perf'], ['Fuel ' + SY.md.toLowerCase(), fmt(p.mdot_fuel, 4), 'kg/s', 'perf'], ['LOx ' + SY.md.toLowerCase(), fmt(p.mdot_ox, 4), 'kg/s', 'perf'], ['Thrust delivered, sea level', tb.full && isNum(p.mdot) ? kd('F', tb.v * p.mdot * 9.80665, 0) : tb.pending ? 'calculating' : 'not stated', tb.full ? ku('F') : '', 'delivered']].concat(wm ? [C.wallMarginRow(wm)] : []))
         + '<div class="sub2">' + wk('delivered', SY.isp + ', where it goes') + '</div>' + C.ispHTML();
       q('#gasTbl').innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th></th><th></th></tr>' + [['Chamber ' + SY.Tc, kd('T', p.tc, 0), ku('T')], ['Chamber γ', fmt(p.gamma, 3), ''], ['Molar mass', fmt(p.mw, 2), 'g/mol'], ['Ideal ' + SY.cs, fmt(p.cstar_ideal, 0), 'm/s'], ['Throat Cd', fmt(p.cd_throat, 4), ''], ['Vacuum ' + SY.isp + ', ideal', fmt(p.isp_vac_ideal, 1), 's'], ['Exit pressure', kd('P', p.pe, 3), uP() + '(abs)']].map(r => '<tr><td class="sy">' + wk('perf', r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + r[2] + '</u></td><td></td></tr>').join('') + '</table>';
       this.sweep(); this.win();
@@ -150,9 +151,12 @@
   /* ===================================================== 2 Nozzle and chamber ===================================================== */
   ST.nozzle = {
     html: () => skeleton(
-      chartCard('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', 'ch-contour')
+      card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act" id="bellAct"></div><div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
+      + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
+      + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
+      + card('sec-exhaust', 'exhaust-loads', 'Exhaust on the stand', 'deflector and plume radiation, unvalidated', '<div id="xhForm"></div><div class="act"><button class="bt sm" id="xhRun">Work out the loads</button></div><div id="xhOut"></div>')
       + card('sec-losses', 'delivered', 'Performance and losses', '', '<div id="lossTbl"></div>')
       + chartCard('sec-alt', 'sweep', SY.isp + ' against altitude', 'sea level to vacuum', 'ch-alt')
       + chartCard('sec-sweeps', 'sweep', SY.isp + ', area-ratio sweep', 'c* efficiency applied', 'ch-eps')
@@ -162,25 +166,90 @@
       const t = T1_(); q('#banner').innerHTML = banner(); C.fillInspector('nozzle'); if (!t) return;
       const g = t.geometry, p = t.perf, m = C.model || C.buildModel(); if (!m) return;
       q('#results').innerHTML = rTable('Geometry', [['Throat ' + SY.Dt.replace('D', 'Ø'), fmt(g.d_t * 1e3, 3), 'mm', 'discharge'], ['Throat area', fmt(g.A_t * 1e4, 3), 'cm²', 'discharge'], ['Exit Ø', fmt(g.d_e * 1e3, 2), 'mm', 'contour'], ['Exit area', fmt(g.A_e * 1e4, 2), 'cm²', 'contour'], ['Chamber Ø', fmt(g.d_c * 1e3, 2), 'mm', 'contour'], ['Chamber volume', fmt(g.v_chamber * 1e6, 1), 'cm³', 'contour'], ['Length', fmt(g.length * 1e3, 1), 'mm', 'contour'], [SY.Ls, fmt(g.l_star, 2), 'm', 'contour']])
-        + rTable('Performance', [['Thrust coefficient, sea level', fmt(p.cf_amb, 3), '', 'perf'], ['Exit p / ambient', fmt(p.pe_over_pamb, 2), '', 'separation'], ['Exit p / separation p', fmt(p.pe_over_psep, 2), '', 'separation'], ['Divergence loss λ', fmt(p.lambda_div, 4), '', 'delivered']]);
-      const L = (engine.s.losses || {});
-      q('#lossTbl').innerHTML = C.ispHTML();
+        + rTable('Performance', [['Thrust coefficient, sea level', fmt(p.cf_amb, 3), '', 'perf'], ['Exit p / ambient', fmt(p.pe_over_pamb, 2), '', 'separation'], ['Exit p / separation p', fmt(p.pe_over_psep, 2), '', 'separation'], ['Divergence loss λ', fmt(p.lambda_div, 4), '', 'delivered']]) + (engine.cfg.chamber.divergent === 'parabola' && !engine.cfg.chamber.contour_xr && p.lambda_div != null ? '<div class="hint">' + H(C.SP125) + '</div>' : '');
+      const dl = engine.s.losses && engine.s.vl === engine.s.v ? engine.s.losses.delivered || {} : {}, ch = engine.cfg.chamber;
+      q('#lossTbl').innerHTML = C.ispHTML() + (dl.eps_effective != null ? rTable('Boundary layer', [['Effective area ratio', fmt(dl.eps_effective, 3), '', 'bl-displacement'], ['Displacement at the exit', kd('Lmm', dl.bl_delta_star_exit_mm / 1e3, 3), ku('Lmm'), 'bl-displacement'], ['Displacement at the throat', kd('Lmm', dl.bl_delta_star_throat_mm / 1e3, 3), ku('Lmm'), 'bl-displacement']]) : '');
+      const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
+      ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
+      if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
+      C.sizeCard(g); C.contourFileRow(); C.sideCard(); C.exhaustCard();
       const xr = [m.xmin, m.xmax];
       C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
       const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
       const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
       const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep', stage: 'nozzle' }), te = C.task('sw-eps', 'sweep', { name: 'eps' }, { run: true, label: 'Area-ratio sweep', stage: 'nozzle' });
-      this.swc('#ch-alt', ta, 'alt_km', ['alt', 'alt_km'], 'isp_amb_eff', 'altitude, km');
-      this.swc('#ch-eps', te, 'eps', ['eps'], 'isp_amb_eff', 'area ratio ε');
+      this.swc('#ch-alt', ta, 1e-3, ['alt'], 'isp_amb_eff', 'altitude, km');
+      this.swc('#ch-eps', te, 1, ['eps'], 'isp_amb_eff', 'area ratio ε');
     },
-    swc(sel, t, _x, xkeys, yk, xl) {
+    swc(sel, t, xs, xkeys, yk, xl) { // xs: chart unit over the unit of the sweep, 1e-3 for m to km
       const host = q(sel); if (!host) return; if (!t || !t.d) { host.innerHTML = emptyMsg(t && t.err ? H(t.err) : 'Calculating') + busyNote(t); return; }
       const d = t.d, xk = xkeys.find(k => d.rows[0] && k in d.rows[0]) || (d.axes[0] || {}).key, g = (d.axes.find(a => a.key !== xk && a.key !== 'frozen') || {}).key || 'pc_bar';
-      const gk = g === 'pc' ? 'pc_bar' : g, ser = sweepSeries(d, xk, yk, SCOL, gk in d.rows[0] ? gk : 'pc_bar').map(s => ({ n: gk === 'pc_bar' ? kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)' : fmt(s.k, 0), c: s.c, x: s.x, y: s.y }));
-      const cur = d.current || {}; const marks = isNum(cur[xk]) ? [{ x: cur[xk], y: cur[yk], label: engine.cfg.name || 'design' }] : [];
+      const gk = g === 'pc' ? 'pc_bar' : g, ser = sweepSeries(d, xk, yk, SCOL, gk in d.rows[0] ? gk : 'pc_bar').map(s => ({ n: gk === 'pc_bar' ? kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)' : fmt(s.k, 0), c: s.c, x: s.x.map(v => v * xs), y: s.y }));
+      const cur = d.current || {}; const marks = isNum(cur[xk]) ? [{ x: cur[xk] * xs, y: cur[yk], label: engine.cfg.name || 'design' }] : [];
       C.chart(host, { h: 150, series: ser, unit: 's', xlab: xl, dec: 0, marks, tipTitle: x => fmt(x, 2) });
     }
   };
+
+  /* ---- size limits and a contour from a file ---- */
+  const SZ = [['throat_diameter', 'min', 'Throat Ø, at least', 'd_t', 'Throat diameter'], ['exit_diameter', 'max', 'Exit Ø, at most', 'd_e', 'Exit diameter'], ['length', 'max', 'Injector face to exit, at most', 'length', 'Injector face to exit']];
+  C.sizeCard = g => {
+    const f = q('#szForm'), o = q('#szOut2'), L = engine.cfg.limits || {}; if (!f) return;
+    if (!f.contains(document.activeElement)) f.innerHTML = '<table class="q mt"><tr class="gh"><th>Limit, ' + ku('Lmm') + '</th><th class="n">Now</th><th class="n">Limit</th><th class="n">Result</th></tr>' + SZ.map(([k, side, lab, gk]) => {
+      const v = (L[k] || {})[side], ok = v == null ? null : side === 'min' ? g[gk] >= v * (1 - 1e-9) : g[gk] <= v * (1 + 1e-9);
+      return '<tr><td class="sy">' + wk('size-limits', lab) + '</td><td class="n">' + kd('Lmm', g[gk], 2) + '</td><td class="n"><input data-sz="' + k + '" size="7" inputmode="decimal" aria-label="' + lab + '" placeholder="none" value="' + (v == null ? '' : sig(KIND.Lmm.to(v), 6)) + '"></td><td class="n">' + (ok == null ? '-' : '<span class="st-pill">' + GL[ok ? 'pass' : 'fail'] + (ok ? 'Fits' : 'Too ' + (side === 'min' ? 'small' : 'large')) + '</span>') + '</td></tr>'; }).join('') + '</table>';
+    const t = A.szFit; q('#szFit').disabled = !SZ.some(z => (L[z[0]] || {})[z[1]] != null) || !!(t && t.busy);
+    o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out what fits') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : t.v !== engine.s.v ? '<div class="hint">The design changed. Press What would fit.</div>' : '<ul class="flags">' + t.d.advice.map(x => '<li>' + H(x) + '</li>').join('') + '</ul>';
+  };
+  const XH = [['distance', 'Exit to plate, along the jet', 'Lm', '0.5'], ['angle_deg', 'Angle between jet and plate', '', '30', '°'], ['target', 'Surface seeing the plume, from the axis', 'Lm', ''],
+    ['thickness', 'Plate thickness', 'Lmm', ''], ['k', 'Plate conductivity', '', '', 'W/(m K)'], ['rho', 'Plate density', '', '', 'kg/m³'], ['cp', 'Plate specific heat', '', '', 'J/(kg K)'], ['T_limit', 'Highest plate temperature', 'T', '']];
+  C.exhaustCard = () => {
+    const f = q('#xhForm'), o = q('#xhOut'), t = A.exh, V = A.xhV = A.xhV || { distance: 0.5, angle_deg: 30, shape: 'plate' }; if (!f) return;
+    if (!f.contains(document.activeElement)) f.innerHTML = '<table class="q mt">' + '<tr><td class="sy">Deflector</td><td class="n"><select data-xh="shape">' + [['plate', 'Flat plate'], ['bucket', 'Plate and curve, one way'], ['wedge', 'Wedge, two ways']].map(s => '<option value="' + s[0] + '"' + (V.shape === s[0] ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select></td><td></td></tr>'
+      + XH.map(([k, lab, kind, , u]) => '<tr><td class="sy">' + lab + '</td><td class="n"><input data-xh="' + k + '" size="7" inputmode="decimal" aria-label="' + lab + '" placeholder="' + (k === 'distance' || k === 'angle_deg' ? 'required' : 'optional') + '" value="' + (V[k] == null ? '' : sig(kind ? KIND[kind].to(V[k]) : V[k], 5)) + '"></td><td>' + (u || (kind ? ku(kind) : '')) + '</td></tr>').join('') + '</table>';
+    if (!t || t.busy || t.err || t.v !== engine.s.v || t.key !== JSON.stringify(V)) { o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out the loads') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : '<div class="hint">The inputs changed. Work it out again.</div>'; return; }
+    const d = t.d, h = d.heat, r = d.radiation, W = 'exhaust-loads', to = (a, b, f) => f(a) + ' to ' + f(b), kw = v => fmt(v / 1e3, 2), tm = v => v == null ? 'never' : fmt(v, 1);
+    o.innerHTML = rTable('On the plate', [['Distance', fmt(d.x_over_d, 1), 'exit Ø', W], ['Force along the jet', kd('F', d.force.along, 0), ku('F'), W], ['Force across the jet', kd('F', d.force.side, 0), ku('F'), W], ['Pressure on the plate', kd('P', d.p_peak, 2), ku('P') + '(abs)', W]].concat(h ? [['Film coefficient', to(h.h_low, h.h_max, v => fmt(v / 1e3, 1)), 'kW/(m² K)', W], ['Gas temperature at the wall', kd('T', h.T_recovery, 0), ku('T'), W], ['Heat flux, wall at 300 K', to(h.q_low, h.q_max, v => fmt(v / 1e6, 1)), 'MW/m²', W]].concat(h.times ? [['Time to the highest temperature', tm(h.times[0]) + ' to ' + tm(h.times[1]), 's', W]] : []) : [['Heat transfer', 'not checked', '', W]]))
+      + (r ? rTable('Plume radiation', [['Beside the plume', to(r.low.beside, r.high.beside, kw), 'kW/m²', W], ['In the exit plane', to(r.low.base, r.high.base, kw), 'kW/m²', W]]) : '') + (d.notes.length ? '<ul class="flags">' + d.notes.map(n => '<li>' + H(n) + '</li>').join('') + '</ul>' : '');
+  };
+  C.SP125 = 'λ from SP-125 Fig 4-12, unvalidated. Against the 2-D Euler solver it reads 0.004 high at 85 % length and ε 6, 0.002 low at ε 20, and 0.003 to 0.004 low at 100 % length.';
+  C.sideCard = () => {
+    const o = q('#sdOut'), h = q('#ch-side'), t = A.side; if (!o) return; h.innerHTML = '';
+    if (!t || t.busy || t.err || t.v !== engine.s.v) { o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out the side load') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : '<div class="hint">The design changed. Work it out again.</div>'; return; }
+    const d = t.d, F = r => kd('F', r, 0), sc = d.rows.filter(r => r.screen != null);
+    o.innerHTML = rTable('Over the start', [['Largest ceiling within the range', F(d.ceiling_peak.ceiling), ku('F'), 'side-load'], ['Largest load within the range, published screen', d.screen_peak ? F(d.screen_peak.screen) : '-', ku('F'), 'side-load'], ['Ceiling at this ' + SY.pc, d.at_pc ? F(d.at_pc.ceiling) : 'NOT CHECKED', d.at_pc ? ku('F') : '', 'side-load'], ['Below ' + kd('P', d.from_pc, 1) + ' ' + ku('P'), 'NOT CHECKED', '', 'side-load'], ['Flows full from', d.full_flow_pc ? kd('P', d.full_flow_pc, 1) : 'not checked', d.full_flow_pc ? ku('P') : '', 'separation']]) + '<div class="hint">The ceiling still rises towards lower pressures. The published screen failed its comparison: up to 20 times below the loads measured on three small nozzles.</div>';
+    C.chart(h, { h: 150, series: [{ n: 'Ceiling', c: '--s2', x: d.rows.map(r => KIND.P.to(r.pc)), y: d.rows.map(r => KIND.F.to(r.ceiling)) }, { n: 'Screen', c: '--s1', x: sc.map(r => KIND.P.to(r.pc)), y: sc.map(r => KIND.F.to(r.screen)) }], unit: ku('F'), ylo: 0, dec: 0, xlab: 'chamber pressure, ' + ku('P'), tipTitle: x => fmt(x, 1) + ' ' + ku('P') });
+  };
+  C.contourFileRow = () => {
+    const c = engine.cfg.chamber, m = q('#ctMsg'), b = q('#ctBack'); if (!m) return; b.hidden = !(c.contour_xr && A.drawn);
+    if (A.ctErr) m.textContent = A.ctErr; else m.textContent = c.contour_xr ? 'From ' + (c.contour_file || 'a file') + ', ' + c.contour_xr.length + ' points. Throat, area ratio, contraction and L* are read from it.' : 'CSV with x and r (mm unless a unit is picked), or DXF';
+  };
+  document.addEventListener('change', async e => {
+    const el = e.target; if (el.dataset && el.dataset.sz) {
+      const z = SZ.find(s => s[0] === el.dataset.sz), s = el.value.trim(), n = num(s); if (s !== '' && !(isNum(n) && n > 0)) { el.classList.add('bad'); return; }
+      const L = JSON.parse(JSON.stringify(engine.cfg.limits || {})); if (s === '') delete L[z[0]]; else L[z[0]] = { [z[1]]: KIND.Lmm.from(n), unit: 'm', label: z[4], source: 'entered for this design' };
+      el.blur(); engine.edit('limits', Object.keys(L).length ? L : null); C.noteChange(); return;
+    }
+    if (el.dataset && el.dataset.xh) {
+      const x = XH.find(s => s[0] === el.dataset.xh), s = el.value.trim(), V = A.xhV; if (!x) { V.shape = el.value; el.blur(); C.exhaustCard(); return; }
+      const n = num(s); if (s !== '' && !(isNum(n) && n > 0)) { el.classList.add('bad'); return; } if (s === '') delete V[x[0]]; else V[x[0]] = x[2] ? KIND[x[2]].from(n) : n; el.classList.remove('bad'); C.exhaustCard(); return;
+    }
+    if (el.id !== 'ctIn') return; const f = el.files[0]; if (!f) return; el.value = ''; A.ctErr = null; q('#ctMsg').textContent = 'Reading ' + f.name;
+    try {
+      const r = await fetch('/api/upload/contour?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'upload failed');
+      const d = await engine.run('contour_import', Object.assign({ file: j.name }, q('#ctUnit').value ? { unit: q('#ctUnit').value } : {}));
+      if (!engine.cfg.chamber.contour_xr) A.drawn = JSON.parse(JSON.stringify(engine.cfg.chamber));
+      if (Object.keys(engine.states).length) engine.clearStates();
+      engine.edit('chamber', d.chamber); C.noteChange(); C.log('Contour read from ' + d.file + ', ' + d.n + ' points.');
+    } catch (er) { A.ctErr = er.message; C.log('Contour: ' + er.message, 'e'); }
+    C.pageRefresh(true);
+  });
+  document.addEventListener('click', async e => {
+    if (e.target.closest('#xhRun')) { const v = engine.s.v, key = JSON.stringify(A.xhV); A.exh = { busy: true }; C.pageRefresh(true); try { A.exh = { d: await engine.run('exhaust', A.xhV), v, key }; } catch (er) { A.exh = { err: er.message }; } C.pageRefresh(true); }
+    if (e.target.closest('#sdRun')) { const v = engine.s.v; A.side = { busy: true }; C.pageRefresh(true); try { A.side = { d: await engine.run('side_load', {}), v }; } catch (er) { A.side = { err: er.message }; } C.pageRefresh(true); }
+    if (e.target.closest('#ctUp')) q('#ctIn').click();
+    if (e.target.closest('#ctBack') && A.drawn) { engine.edit('chamber', A.drawn); A.drawn = null; C.noteChange(); }
+    if (e.target.closest('#szFit')) { const v = engine.s.v; A.szFit = { busy: true }; C.pageRefresh(true); try { A.szFit = { d: await engine.run('size_fit', {}), v }; } catch (er) { A.szFit = { err: er.message }; } C.pageRefresh(true); }
+  });
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (b && b.dataset.act === 'run') C.runStale();

@@ -146,10 +146,19 @@ def checks(d):
         add("Hot-wall conductivity data", f"T_wg max {num(sm['T_wg_max'])} K", f"inside {res.liner.name} conductivity data "
             f"({hi:.0f} K); says nothing about strength", "INFO" if sm["T_wg_max"] <= hi else "NO DATA", "Cooling")
         from bsep_sim.materials import registry
-        end = registry.strength_end(cfg)
+        end, held = registry.strength_end(cfg), registry.get(cfg.liner).T_wg_limit
+        end = held if end is None and not cfg.liner.startswith("IN718") else end if held is None or end is None else min(end, held)
         if end is not None:
-            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K", f"below the end of the strength data ({end:.0f} K); life is a separate check",
-                "FAIL" if sm["T_wg_max"] > end else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
+            from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
+            two, one_d = section_value(res)
+            top, close = max(sm["T_wg_max"], two or 0.0), one_d and end - sm["T_wg_max"] < ONE_D_LOW
+            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low in the example designs and more in another" if two is None else f", 2-D section {num(two)} K"),
+                f"below the end of the strength data ({end:.0f} K); life is a separate check",
+                "FAIL" if top > end else "REVIEW" if close else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
+        if "coolant_Re_min" in sm:
+            from bsep_sim.report.datasheet import coolant_range
+            v, crit, why = coolant_range(res)
+            add("Coolant side", f"lowest Reynolds number {v}" + (f", {why[12:]}" if why else ""), f"{crit}, the range of the correlation", "NOT CHECKED" if why else "INFO", "Cooling")
         if cfg.deposit is not None:
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")

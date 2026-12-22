@@ -1,3 +1,13 @@
+---
+facts:
+  Gives: The time of what a camera saw on the clock of the test record, with an error
+  features: [R12]
+  Known error: Bounded by one frame at each event that ties the clip. The error is printed with each marker
+  Not covered: Light and chamber pressure need not start or stop at the same moment. That difference is not in the errors
+  Used in: "Test data in Test mode, `bsep clip`"
+  Code: "`bsep_sim/data/camera.py`, tests in `tests/test_data_camera.py`"
+no_source: "the page describes how a clip is timed, and its checks use made-up clips"
+---
 # Camera clip on the clock of the test record
 
 A thermal camera or a phone has its own clock. This page ties its clip to the test record by events that both show, and turns what the camera sees into event markers with a stated error.
@@ -19,7 +29,8 @@ They are read from the header of an MP4, MOV or AVI file. Uneven frames keep the
 
 The time of day that a camera writes into its file is shown and not used. It is often off by seconds.
 
-## <a id="fit"></a>Tying the clip to the record
+<a id="fit"></a>
+## Tying the clip to the record
 
 \[ t_\text{record} = a + b\, t_\text{clip} \]
 
@@ -39,7 +50,7 @@ The error of a converted time is the largest that the gaps allow, each with its 
 
 Markers from a clip are named `Camera: ...`. A clip is never tied to one of them.
 
-## Checks
+## Verification
 
 `tests/test_data_camera.py`:
 

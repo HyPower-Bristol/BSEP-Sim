@@ -1,8 +1,18 @@
+---
+facts:
+  Gives: SI time series, the steady window, event times and reduced results from a text file of any data logger
+  features: [R04, R10, R11]
+  Known error: The means of a made-up record come back to rounding. No file of a real logger other than the AEL stands is held
+  Not covered: The errors of the instruments. They are not in a data file
+  Used in: "Test data in Test mode, `bsep testdata`"
+  Code: "`bsep_sim/data/daq.py`, `bsep_sim/data/export.py`, tests in `tests/test_data_daq.py`"
+no_source: "the page describes a file format"
+---
 # Test data from any logger
 
 A text file of any data logger, read through a channel map: SI time series, the steady window, event times, reduced results and an export that says where they came from. The files of the AEL stands have their own reader, see [test day](test-day.md).
 
-Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/export.py` (CSV and workbook), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
+Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/export.py` (CSV and workbook), `data/example_log.py` (the made-up record), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
 
 ```bash
 bsep testdata fire.csv --propose map.yaml          # describe the file and propose a map, then check it
@@ -12,7 +22,8 @@ bsep testdata fire.csv --map map.yaml --p-amb 1.002 --window 4.0 7.0 --compare c
 
 The second form writes `results.csv`, `results.xlsx` and the map that was used. `--series` adds every sample in SI units.
 
-## <a id="map"></a>Channel map
+<a id="map"></a>
+## Channel map
 
 ```yaml
 name: our logger
@@ -54,7 +65,8 @@ The proposed map goes by the headers only. Nothing is guessed when the file is r
 | A long file | read in pieces, and only the columns of the map. A file of 97 MB with a million rows needs 0.46 GB |
 | A channel that goes below absolute zero | NOT CHECKED: the unit, scale or offset is wrong |
 
-## <a id="window"></a>Steady window and events
+<a id="window"></a>
+## Steady window and events
 
 The window is the longest stretch in which the 0.25 s moving means of chamber pressure, both flows and thrust stay within 3 % of their running mean, the rule used for the AEL files. It needs at least 0.5 s. A window can also be typed or dragged on a trace, and the results say which it was. A quantity that drifts by more than 3 % across the window reads NOT CHECKED.
 
@@ -70,7 +82,8 @@ The shares are conventions of this code. The rise is from the 5th percentile of 
 
 On the page, dragging across a trace zooms in. The traces show the least and greatest value of each stretch, so a spike is not lost when a long record is drawn. A map keeps its markers.
 
-## <a id="results"></a>Results
+<a id="results"></a>
+## Results
 
 Means over the window of every channel, and from the samples:
 
@@ -85,7 +98,7 @@ Without a measured throat diameter c* and the thrust coefficient are left out. W
 
 The ± is the 95 % scatter of the mean, from the standard deviation about a straight line and the number of independent samples in the record. It says how steady the record is. The errors of the instruments are not in a data file and are not in the ±: see [expected readings](stand.md#readings).
 
-**Compare with the prediction** needs the ambient pressure, because the predicted thrust depends on it. It sends the file, its map and the window to After the fire, which gives the residuals and the inferred values ([test day](test-day.md)).
+Compare with the prediction needs the ambient pressure, because the predicted thrust depends on it. It sends the file, its map and the window to After the fire, which gives the residuals and the inferred values ([test day](test-day.md)).
 
 Thermocouples in the wall can be turned into a heat flux, and the burn can be filtered for flows and c\* efficiency: see [heat flux from wall thermocouples](inverse-heat-flux.md).
 
@@ -93,7 +106,8 @@ What a camera saw can be added as markers: see [camera clip](camera-clip.md).
 
 A position along the wall (`x`) in the map means a thermocouple on the cold face of the liner: After the fire compares it with that temperature. Leave it out for one inside the wall.
 
-## <a id="export"></a>Export
+<a id="export"></a>
+## Export
 
 The CSV holds the source in lines that start with `#`, then one table. The workbook holds the same on five sheets: Results, Provenance, Channel map, Events, Notes. The file of every sample carries the same lines as the CSV. All three name
 
@@ -107,7 +121,7 @@ That is enough to work the result out again: `channel_map_json` is the map that 
 
 Text that a spreadsheet would run as a formula is written as text, also in the lines that start with `#` and in column names that hold a comma, semicolon, tab or bar.
 
-## Checks
+## Verification
 
 `tests/test_data_daq.py`, on a made-up file with known values:
 

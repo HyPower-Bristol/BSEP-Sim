@@ -1,4 +1,4 @@
-# source: NASA CR-171714 (Michel et al., Aerojet, Vol II, Sept 1983), id 19840003250
+# source: NASA CR-171714 (Schoenman, Aerojet, Vol II, Sept 1983), id 19840003250
 # page: PDF 207 (printed 192) Table XVIII PAT injector performance data summary, LOX/ethanol; PDF 189 (printed 174) Table XV test summary (c* and Isp columns from XV appended for cross-check). Test 162 = early shutdown, no data. LOX/ETHANOL.
 # checked against image: yes (Table XVIII at 300 dpi crops; Table XV at 200 dpi)
 # method: table (typed numbers)
