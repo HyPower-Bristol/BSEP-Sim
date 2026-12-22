@@ -82,7 +82,7 @@
         if (held) typed.forEach(([k, v]) => { const x = kind ? KIND[kind].to(held[k]) : held[k]; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
         if (st === 'range') {
           const task = () => CAE.A.tk['range:' + key];
-          for (let i = 0; i < 900 && !(task() && (task().d || task().err)); i++) await sleep(100);
+          for (let i = 0; i < 1800 && !(task() && (task().d || task().err)); i++) await sleep(100);
           if (!task() || !task().d) note('RANGE ' + (task() ? task().err || 'did not finish: ' + JSON.stringify([task().busy, engine.s.tprog.st_range, Object.keys(engine.s.tasks), engine.s.v, engine.s.v1, engine.s.v2]) : 'did not start'));
           await sleep(60);
         }

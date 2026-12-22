@@ -42,3 +42,10 @@ Anyone can open an issue. Issues from people without maintainer rights get `need
 ## Releases
 
 Maintainers tag `vX.Y.Z` on `main` (pre-releases `vX.Y.Z-alpha.N`). Below 1.0, a minor version may change results. The release notes list which.
+
+Before a tag, run the click-through of the app and commit its result, `tests/ui/last_run.json`, with 0 faults. It opens every page, input, state, tab and menu in Chromium:
+
+```
+bsep serve --port 8765
+node tests/ui/run.js
+```
