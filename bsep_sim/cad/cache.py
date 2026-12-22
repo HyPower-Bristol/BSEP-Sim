@@ -47,11 +47,27 @@ def _write(d: Path, m: dict):
     tmp.replace(d / MARK)
 
 
+def _alive_windows(pid) -> bool:
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype, k.OpenProcess.argtypes = wintypes.HANDLE, (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k.WaitForSingleObject.restype, k.WaitForSingleObject.argtypes = wintypes.DWORD, (wintypes.HANDLE, wintypes.DWORD)
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    h = k.OpenProcess(0x00100000, False, pid)            # SYNCHRONIZE: enough to wait on the process
+    if not h:
+        return ctypes.get_last_error() != 87             # 87: no process has this number. Any other error, such as access denied, means that one exists
+    try:
+        return k.WaitForSingleObject(h, 0) == 0x102      # WAIT_TIMEOUT: it has not ended
+    finally:
+        k.CloseHandle(h)
+
+
 def _alive(pid) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return False
     if os.name == "nt":      # os.kill(pid, 0) would end the process on Windows
-        return False
+        return _alive_windows(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
