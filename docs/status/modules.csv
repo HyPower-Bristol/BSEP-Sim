@@ -201,6 +201,7 @@ structures/cyclic.py,test_cyclic_fea.py,structures-survival.md,test:tests/test_c
 structures/joints.py,test_structures_joints.py,structures-joints.md,test:tests/test_structures_joints.py::test_plate_stiffness_against_finite_elements,
 structures/life.py,test_structures_life.py,engine-api.md,test:tests/test_structures_life.py::test_example_I_OFHC_appendix_A,alpha
 structures/printed.py,test_structures_survival.py,structures-survival.md,,alpha
+structures/ratchet.py,test_structures_ratchet.py,structures-ratcheting.md,test:tests/test_structures_ratchet.py::test_the_return_map_ratchets_as_the_closed_form,
 structures/station.py,test_structures_station.py,engine-api.md,,alpha
 structures/survival.py,test_structures_survival.py,structures-survival.md,test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values,alpha
 thermochem/cea.py,test_thermochem_cea.py,thermochem-cea.md,test:tests/test_thermochem_cea.py::test_dlr_sart_lox_ipa_benchmark,alpha

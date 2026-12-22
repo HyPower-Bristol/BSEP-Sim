@@ -208,6 +208,21 @@ bsep flaw CONFIG [options]
 | `--aspect ASPECT` | Depth over half the surface length, up to 1 for a half circle | `1` |
 | `--fires FIRES` | Fires to survive (default structures.n_fires) |  |
 
+### bsep ratchet
+
+Thinning of the hot wall over several fires with three hardening laws.
+
+```bash
+bsep ratchet CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures.closeout_thickness | |
+| `--fires FIRES` | Number of fires | `3` |
+| `--burn BURN` | Length of each fire, s (default structures.burn_time) |  |
+| `--x X` | Station, mm from the throat (default the hottest) |  |
+
 ### bsep manifold
 
 Jacket ring manifold: the smallest tapered or constant ring that keeps the channel flows even.

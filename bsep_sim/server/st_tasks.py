@@ -182,6 +182,16 @@ def flaw(cfg, p, ctx):
     return dict(task="flaw", **{**clean(o), "rows": [clean(r) for r in o["rows"]], "worst": None if o["worst"] is None else clean(o["worst"])})
 
 
-TASKS = dict(flaw=flaw, joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
-DESCRIPTIONS = dict(flaw="growth of a flaw in the hot wall and the largest that survives the fires", joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
+def ratchet(cfg, p, ctx):
+    """Thinning of the hot wall over several fires with three hardening laws (structures/ratchet.py). params: fires."""
+    from bsep_sim.structures import ratchet as R
+    n = p.get("fires", 3)
+    if isinstance(n, bool) or not isinstance(n, int) or not 2 <= n <= 10:
+        raise ValueError("fires: a whole number from 2 to 10")
+    _need(cfg)
+    return dict(task="ratchet", **R.assess(_screen(cfg, ctx), n))
+
+
+TASKS = dict(ratchet=ratchet, flaw=flaw, joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
+DESCRIPTIONS = dict(ratchet="thinning of the hot wall over several fires with three hardening laws (about 30 s)", flaw="growth of a flaw in the hot wall and the largest that survives the fires", joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
                     three_fires_cycles="per-fire rows of the last three-fire run")
