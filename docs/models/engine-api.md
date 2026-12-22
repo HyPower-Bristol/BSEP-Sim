@@ -28,6 +28,9 @@ bsep run configs/e4_like.yaml -o runs/e4_like
 bsep report configs/demo_3kN_40bar.yaml        # full design report, see design-report.md
 ```
 
+The last two end with exit code 3, solved with a failed check: the hot wall and the burnout margin of `e4_like`, and the
+coolant that boils after shutdown in the demo ([exit codes](design-report.md#exit-codes)).
+
 Install and the full command list are in the repository `README.md`. Config errors print one line per field and exit
 2; a model that cannot solve prints its own message and exits 1 (`--debug` for the traceback).
 

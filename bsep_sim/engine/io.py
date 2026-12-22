@@ -67,6 +67,17 @@ RUN_FILES = ("summary.json", "flags.txt", "manifest.json", "contour.csv", "stati
 TRANSIENT_FILES = ("transient.csv", "transient_summary.json", "transient_flags.txt", "transient_manifest.json", "startup_stress.csv")
 
 
+def check_folder(out, *inside) -> None:
+    """Raise ConfigError when results cannot be written to the folder `out`: it (or one of its folders `inside`, which are written too) is a link,
+    or a file has its name. Commands ask before they start to work."""
+    for f in (Path(out), *(Path(out) / n for n in inside)):
+        if f.is_symlink() or f.is_junction():
+            raise ConfigError(f"the output folder {f} is a link to {f.resolve()}. Files of an earlier run are removed before new ones are written, "
+                              "and nothing is removed behind a link: name the folder itself or choose another one")
+        if f.exists() and not f.is_dir():
+            raise ConfigError(f"the output folder {f} is a file")
+
+
 def clear(folder, names) -> list[str]:
     """Remove the files of `names` that an earlier run left in `folder`, so that a result is never read beside another one's. Only these
     names are touched. Returns what was removed. Raises ValueError when the folder is a link: its target may belong to something else."""

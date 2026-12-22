@@ -74,7 +74,7 @@ def test_html_is_self_contained_and_pdf_is_one_page(demo_ds, tmp_path):
 
 def test_cli_datasheet_on_a_plain_design(tmp_path, capsys):
     out = tmp_path / "ex.pdf"
-    assert cli.main(["datasheet", str(EX), "-o", str(out)]) == 0
+    assert cli.main(["datasheet", str(EX), "-o", str(out)]) == 3               # the hot wall is over its limit, as in `bsep run`
     text = capsys.readouterr().out
     assert "UNVALIDATED" in text and "no silica layer in this design" in text
     assert pages(out) == 1 and out.with_suffix(".html").exists()

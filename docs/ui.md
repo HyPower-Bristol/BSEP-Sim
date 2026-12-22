@@ -61,7 +61,7 @@ The File menu opens, saves and exports designs. Example engines in `configs/*.ya
 
 ## Limits
 
-Limits belong to the design. A design carries a `limits_profile`, its own `limits` block, or both. The profile is a named set kept by the server. The only one today is `lpbf_in718`, which holds generic limits for a printed IN718 chamber. The demo design has its own `limits` block.
+Limits belong to the design. A design carries a `limits_profile`, its own `limits` block, or both. The profile is a named set kept by the server. The only one today is `lpbf_in718`, which holds generic limits for a printed IN718 chamber. The demo design has its own `limits` block. An entry may hold `min`, `max`, `unit`, `label`, `source`, `metric` and `material`. A file with any other key in an entry is refused, with the name of the key.
 
 With neither a profile nor a block, the only limit is the feed margin, which needs the pressure to spare to be at least 0. Every other number reads No limit set.
 

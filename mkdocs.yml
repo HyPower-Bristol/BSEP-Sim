@@ -58,6 +58,7 @@ nav:
       - External benchmark checks: verification/external-benchmark-checks.md
       - Verification registry: verification/registry.md
       - Hand calculations: verification/hand-calcs.md
+      - App features: verification/app-features.md
       - Nozzle CFD return format: verification/nozzle-cfd.md
       - Injector CFD and SPH: verification/injector-cfd.md
       - Ahn and Yoon bi-swirl cold-flow data: sources/injector/ahn-yoon-bi-swirl.md

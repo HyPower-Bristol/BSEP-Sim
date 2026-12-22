@@ -25,7 +25,7 @@ Other knobs: `fuel_T`, `ox_T`, `p_amb` (site weather), `eta_cstar` (a number, or
 If `eta_cstar` is not given the design assumption of the file is used and the result says so in capitals.
 
 ```
-bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
+bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93     # exit code 3: the burnout margin is 0.63, below 1
 bsep fire HW --mdot-fuel 0.25 --mdot-ox 0.45 --eta 0.94 --startup
 bsep fire HW --p-fuel 70 --p-ox 60 --eta 0.94          # delivery pressures bar(g)
 bsep fire HW --pc 45 --mdot-fuel 0.25 --fuel-T-c 10 --p-amb 0.85

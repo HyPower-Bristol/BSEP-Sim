@@ -5,7 +5,7 @@ Flags in the report text are passed through `bsep_sim/plain.py`, which turns cod
 One command turns an engine config into a design report:
 
 ```bash
-bsep report configs/demo_3kN_40bar.yaml          # runs/demo_3kN_40bar_report/
+bsep report configs/demo_3kN_40bar.yaml          # runs/demo_3kN_40bar_report/, exit code 3: the coolant boils after shutdown
 bsep report CONFIG --quick                       # no residual band, no transient (seconds, not a minute)
 ```
 
@@ -143,16 +143,18 @@ rocketcea runs the Fortran CEA through files in one data directory. Processes th
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
+`bsep run`, `report`, `datasheet`, `transient`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
 
 | Code | Meaning |
 |---|---|
 | 0 | Solved, and no check failed. Open checks are listed under NOT CHECKED |
 | 1 | The model could not solve the case |
-| 2 | The config is not valid. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
+| 2 | The config is not valid, or the output folder of `run`, `report` or `transient` is a link or a file. This is found before the analysis starts. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
 | 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
 
 - `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
-- Parts that were left out on purpose, for example with `--quick`, read NOT RUN and do not count as open.
+- Parts that were left out on purpose, for example with `--quick`, read NOT RUN and do not count as open. The feed pressure is different: with `bsep run --no-regen` the side that feeds a jacket reads NOT CHECKED and counts, because the supply may be short.
+- `bsep datasheet` ends with the code of `bsep run` for the same design. Its sheet also marks values OUTSIDE that are no check of the design, such as the wall without its silica layer.
+- `bsep transient` counts the checks of the transient only.
 - Code 3 is new. Before it, these commands gave 0 when a check failed, so a script that stops on any code but 0 now stops there. To keep the old behaviour in a shell: `bsep report CONFIG || [ $? -eq 3 ]`.
 - `bsep cad` keeps its own codes ([CAD parts](cad-parts.md)).

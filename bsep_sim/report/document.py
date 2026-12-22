@@ -279,10 +279,11 @@ def checks(d):
     rows.extend(design_limit_rows(cfg))
     if cfg.feed is not None:
         for prop in ("fuel", "ox"):
-            m = sm.get(f"{prop}_p_margin")
-            if m is not None:
-                add(f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure", f"margin {num(m / 1e5, 3)} bar",
-                    ">= 0 at the delivery limit (feed block)", "PASS" if m >= 0 else "FAIL", "Feed")
+            m, name = sm.get(f"{prop}_p_margin"), f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure"
+            if m is None:
+                add(name, "-", "it needs the pressure drop of the jacket, and the cooling march was left out", "NOT CHECKED", "Feed")
+            else:
+                add(name, f"margin {num(m / 1e5, 3)} bar", ">= 0 at the delivery limit (feed block)", "PASS" if m >= 0 else "FAIL", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:
