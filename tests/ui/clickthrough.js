@@ -73,9 +73,9 @@
         CAE.editRow(stage, i, 1);
         const radio = document.querySelector('input[name=st][value="' + st + '"]'); if (!radio) continue;
         radio.click();
-        /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered */
+        /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered, and an input that is blank or zero has none to offer */
         const boxes = [...radio.closest('.rad').querySelectorAll('[data-mm]')], key = CAE.rowKeyOf(r), kind = CAE.rowKindOf(r);
-        boxes.forEach(b => { if (st === 'range') { if (!b.value) note('RANGE offers no span'); } else b.value = b.dataset.mm === 'max' ? '2' : '1'; });
+        boxes.forEach(b => { if (st === 'range' && b.value) return; if (st === 'range' && isNum(CAE.rowVal(r)) && CAE.rowVal(r) !== 0) note('RANGE offers no span'); else b.value = b.dataset.mm === 'max' ? '2' : '1'; });
         const typed = boxes.map(b => [b.dataset.mm, num(b.value)]);
         const ok = button('OK'); if (!ok) continue;
         ok.click(); await settle(); done.states++;
@@ -195,7 +195,9 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     const fire = (e, v, type) => { e.value = v; e.dispatchEvent(new Event(type, { bubbles: true })); };
     const answered = async (key, card, msg) => {      /* a press of the button ends in a result, an error or a message on the card */
       for (let i = 0; i < 600; i++) { const t = CAE.A.tk[key]; if (t ? !t.busy : el(msg) && el(msg).textContent.trim()) break; await sleep(100); }
-      await sleep(60); const t = CAE.A.tk[key]; if (!(t && (t.d || t.err)) && !(el(msg) && el(msg).textContent.trim())) note('CARD gives no answer'); if (t && t.err && !el(card).innerText.includes(String(t.err).slice(0, 20))) note('CARD hides its error: ' + t.err); look();
+      const hidden = () => { const t = CAE.A.tk[key]; return t && t.err && !el(card).innerText.includes(String(t.err).slice(0, 20)); };
+      await sleep(60); for (let i = 0; i < 20 && hidden(); i++) await sleep(50);      /* one second for the card to draw it */
+      const t = CAE.A.tk[key]; if (!(t && (t.d || t.err)) && !(el(msg) && el(msg).textContent.trim())) note('CARD gives no answer'); if (hidden()) note('CARD hides its error: ' + t.err); look();
     };
     const reset = async () => { engine.load(JSON.parse(base), src); CAE.gotoStage('injector'); await settle(); for (let i = 0; i < 100 && !el('#injType'); i++) await sleep(100); };
     await reset();
