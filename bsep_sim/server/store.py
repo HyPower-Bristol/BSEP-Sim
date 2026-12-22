@@ -55,7 +55,7 @@ def opened(kind, name):
     try:
         data, changes = upgrade(data)
     except ValueError as e:
-        raise InputError([dict(path="schema_version", message=f"{p.name}: {e}")]) from e
+        raise InputError([dict(path=p.name, message=str(e))]) from e
     return dict(name=name, config=_typed(data), changes=changes)
 
 

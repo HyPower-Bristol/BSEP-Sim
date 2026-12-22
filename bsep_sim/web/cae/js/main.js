@@ -114,7 +114,8 @@
     let known = null; try { known = { preset: (await api('GET', '/api/presets')).presets.map(x => x.name), design: (await api('GET', '/api/designs')).designs.map(x => x.name) }; } catch (e) { }
     const listed = ([k, n]) => !known || (known[k] || []).includes(n);
     if (!listed(want)) { C.log('Last model "' + want[1] + '" was not found. Opened demo_3kN_40bar.', 'w'); ls.set('Last', 'preset:demo_3kN_40bar'); }
-    let ok = false; for (const [k, n] of [listed(want) ? want : ['preset', 'demo_3kN_40bar'], ['preset', 'demo_3kN_40bar']]) { try { await C.openDesign(k, n); ok = true; break; } catch (e) { } }
+    let ok = false, lost = ''; for (const [k, n] of [listed(want) ? want : ['preset', 'demo_3kN_40bar'], ['preset', 'demo_3kN_40bar']]) { try { await C.openDesign(k, n); ok = true; break; } catch (e) { lost = lost || 'Could not open "' + n + '". ' + e.message; } }
+    if (lost) C.log(lost, 'e');
     if (!ok) { const why = known && !known.preset.length ? 'No engine files were found. The example engines are missing from this copy of BSEP-Sim: install it again, or clone the repository.' : 'No design could be opened. The message area gives the reason.'; C.log(why, 'e'); q('#body').innerHTML = '<div class="banner bad">' + H(why) + '</div>'; if (C.splashDone) C.splashDone(); return; }
     const sv = g('stage'); const sid = sv && ST.SID[sv] ? sv : 'combustion';
     if (g('mode') === 'test') { await C.freeze(); }

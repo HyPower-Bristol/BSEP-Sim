@@ -281,3 +281,15 @@ def test_a_design_saved_by_the_app_carries_the_version(designs, tmp_path):
     designs.save_design("mine", d)
     assert (tmp_path / "mine.yaml").read_text(encoding="utf-8").startswith(f"schema_version: {migrate.CONFIG_VERSION}\n")
     assert designs.opened("design", "mine")["changes"] == []
+
+
+def test_the_app_shows_the_refusal_in_its_own_words(tmp_path, monkeypatch):
+    """The name of the program stays as it is, and the sentence starts with the file."""
+    from bsep_sim.server import store
+    from bsep_sim.server.inputs import InputError
+    from bsep_sim.server.jsonio import clean
+    monkeypatch.setattr(store, "DESIGNS", tmp_path)
+    (tmp_path / "later.yaml").write_text("schema_version: 99\nname: later\n", encoding="utf-8")
+    with pytest.raises(InputError) as e:
+        store.opened("design", "later")
+    assert clean(dict(message=str(e.value)))["message"].startswith("later.yaml: this file was saved by a newer version of BSEP-Sim (schema version 99, ")
