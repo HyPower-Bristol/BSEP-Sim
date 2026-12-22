@@ -172,8 +172,7 @@ def _study(a):
         if r.verified:
             print(f"\nverification (not the table: {r.verified['set']}, ipa_table {r.verified['ipa_table']}): {r.verified['status']} {r.verified['reason']}")
             print("  objectives " + ", ".join(f"{k} {v:.5g} (search {r.verified['table_objectives'][k]:.5g})" for k, v in r.verified["objectives"].items()))
-    f = r.save(out)
-    print(f"\nwritten to {f}" + ("" if r.info["status"] == "done" else ". Stopped: the same command goes on from here"))
+    print(f"\nwritten to {out}" + ("" if r.info["status"] == "done" else ". Stopped: the same command goes on from here"))
     return 0 if r.info["status"] == "done" else EXIT_MODEL
 
 
@@ -254,6 +253,8 @@ def _uncertainty(a, cfg):
     for m in c["missing"]:
         print(f"  {m['input']}: {m['why']}")
     print("  the models: only the residuals named above are carried")
+    for m in c["skipped"]:
+        print(f"not calculated: {m['output']}: {m['why']}")
     if a.json:
         Path(a.json).write_text(json.dumps(c, indent=1), encoding="utf-8")
         print(f"\nwritten to {a.json}")
@@ -464,7 +465,7 @@ def parser():
         o.add_argument("study", help="study YAML (configs/studies/)")
         o.add_argument("-o", "--out", default=None, help="study folder (default runs/studies/<name>)")
         o.add_argument("--workers", type=int, default=4, help="worker processes (at most 4)")
-        o.add_argument("--fresh", action="store_true", help="ignore designs already saved in the study folder. Without it a stopped study goes on from there")
+        o.add_argument("--fresh", action="store_true", help="start again. The files already in the study folder are kept in a before_ folder. Without it a stopped study goes on from there")
         o.add_argument("--over", type=float, nargs="+", default=None, metavar="K", help="robust: every design must also work when the model over-predicts the coolant rise K times, e.g. 1.3 3.1")
         o.add_argument("--closest", type=int, default=None, metavar="N", help="spend up to N designs on the feasible design closest to the starting one")
         o.add_argument("--seed", type=int, default=None)

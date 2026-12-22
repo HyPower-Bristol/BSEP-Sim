@@ -3,9 +3,13 @@
 """Study: run a spec, keep every design, report best / Pareto / sensitivity, save and load (docs/models/optimise.md)."""
 from __future__ import annotations
 
+import csv
+import hashlib
+import io
 import json
 import math
 import os
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
@@ -15,6 +19,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from bsep_sim.engine.provenance import results_version
 from bsep_sim.optimise import evaluate as ev
 from bsep_sim.optimise import methods as me
 from bsep_sim.optimise.spec import ROOT, StudySpec
@@ -101,7 +106,7 @@ class StudyResult:
         spec = StudySpec.model_validate(yaml.safe_load((f / "spec.yaml").read_text(encoding="utf-8")))
         r = json.loads((f / "result.json").read_text(encoding="utf-8"))
         rd = lambda n: pd.read_csv(f / n) if (f / n).stat().st_size > 2 else pd.DataFrame()  # noqa: E731
-        return cls(spec, read_designs(f / "designs.csv"), r["best_id"], rd("pareto.csv"), rd("sensitivity.csv"), r["verified"], r["info"], yaml.safe_load((f / "base.yaml").read_text(encoding="utf-8")) if (f / "base.yaml").exists() else None)
+        return cls(spec, pd.read_csv(f / "designs.csv", engine="python"), r["best_id"], rd("pareto.csv"), rd("sensitivity.csv"), r["verified"], r["info"], yaml.safe_load((f / "base.yaml").read_text(encoding="utf-8")) if (f / "base.yaml").exists() else None)
 
 
 def _js(o):
@@ -139,9 +144,79 @@ def _g(v):
     return f"{v:.5g}" if isinstance(v, float) else str(v)
 
 
+COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study")
+STORED = ("designs.csv", "spec.yaml", "base.yaml", "result.json", "pareto.csv", "sensitivity.csv", "best_config.yaml", "study.svg")
+
+
 def read_designs(path):
-    """designs.csv with every number as it was written: a resumed study must see the same values."""
-    return pd.read_csv(path, engine="python")          # reads floats exactly, which the default reader does not in older pandas
+    """designs.csv with every number as it was written: a resumed study must see the same values. ValueError says what is wrong with a file
+    that is not a whole table of designs."""
+    text = Path(path).read_text(encoding="utf-8")
+    if not text.strip():
+        raise ValueError(f"{path}: the file is empty")
+    rows = list(csv.reader(io.StringIO(text)))
+    lost = [c for c in COLUMNS if c not in rows[0]]
+    if lost and set(lost) <= {"code", "study"}:
+        raise ValueError(f"{path}: the designs do not say which version of the code they came from")
+    if lost:
+        raise ValueError(f"{path}: this is not a table of study designs (no column {', '.join(lost)})")
+    cut = next((i for i, r in enumerate(rows[1:], 2) if len(r) != len(rows[0])), None if text.endswith("\n") else len(rows))
+    if cut:
+        raise ValueError(f"{path}: row {cut} is cut off")
+    d = pd.read_csv(io.StringIO(text), engine="python")          # reads floats exactly, which the default reader does not in older pandas
+    for c in d.columns:
+        if ("@" in c or c == "elapsed_s") and not pd.api.types.is_numeric_dtype(d[c]):
+            raise ValueError(f"{path}: column {c} holds text where a number belongs")
+    return d
+
+
+def study_id(spec, base):
+    """One hash over the study and its engine, so that the designs of another study are known."""
+    return hashlib.sha256(json.dumps([spec.model_dump(mode="json", exclude={"description", "base"}), base], sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+
+def keep_old(folder):
+    """Move the files of the study in `folder` to before_1, before_2, ... so that nothing is written over. Returns the new folder."""
+    f = Path(folder)
+    n = next(i for i in range(1, 10_000) if not (f / f"before_{i}").exists())
+    to = f / f"before_{n}"
+    to.mkdir()
+    for name in STORED:
+        if (f / name).is_file():
+            os.replace(f / name, to / name)
+    return to
+
+
+def stored_designs(folder, study, fresh=False, say=print):
+    """The designs in a study folder that the study with this `study_id` may go on from, or None. Designs of another version of the code, and a file that cannot be
+    read, stop with a message. With `fresh`, and when the folder holds another study, its files are first moved to before_1, before_2, ..."""
+    f = Path(folder)
+    if not (f / "designs.csv").is_file():
+        return None
+    again = "Start again with --fresh (fresh=True), which keeps the old files in a before_ folder, or give another folder with -o."
+    if fresh:
+        say(f"the earlier files are kept in {keep_old(f)}")
+        return None
+    try:
+        d = read_designs(f / "designs.csv")
+    except ValueError as e:
+        raise ValueError(f"{e}. {again}") from None
+    now, was = results_version(), sorted(set(d["code"].astype(str)))
+    if was and was != [now]:
+        raise ValueError(f"{f / 'designs.csv'}: the designs were calculated with another version of the code ({', '.join(was)}, now {now}) and are not mixed with new ones. {again}")
+    if set(d["study"].astype(str)) - {study}:
+        say(f"another study was in this folder. Its files are kept in {keep_old(f)}, and its designs are used where they fit")
+        d.attrs["other"] = True
+    return d
+
+
+def planned(spec):
+    """The most designs the method can ask for (a search may end earlier, and repeats are not run again)."""
+    m, n, V = spec.method, len(spec.variables), spec.variables
+    main = dict(grid=lambda: math.prod(len(v.levels_list(m.levels)) for v in V), lhs=lambda: m.samples, de=lambda: max(5, m.popsize * n) * (m.maxiter + 1),
+                nsga2=lambda: max(8, m.popsize * n) // 2 * 2 * (m.generations + 1), refine=lambda: m.refine_evals)[m.name]()
+    extra = m.refine_evals if m.refine and m.name != "refine" and len(spec.objectives) == 1 else 0
+    return int(1 + bool(spec.reference) + main + extra + (m.closest_evals if spec.constraints else 0) + (2 * n if m.name != "grid" else 0))
 
 
 class Study:
@@ -157,8 +232,9 @@ class Study:
         self.workers = min(workers or CORES, CORES) if workers != 0 else 1
         self.progress, self.cancel, self.tag = progress, cancel, ""
         self.rows, self.cache, self.pool, self.t0, self.n_hit, self._warm_keys = [], {}, None, time.time(), 0, set()
-        self.n_req, self.checkpoint_s = 0, 5.0
+        self.n_req, self.checkpoint_s, self.code, self.id = 0, 5.0, results_version(), study_id(spec, self.problem.base)
         self.vn = [v.path for v in spec.variables]
+        self._stored = None if warm is None or warm.attrs.get("other") else warm
         if warm is not None and len(warm):
             self._warm(warm)
 
@@ -201,6 +277,7 @@ class Study:
                     self.cache[k] = next(recs)
                 elif k in idx:
                     continue
+                self._whole(k)
                 self._record(k, v, self.cache[k], tag)
                 idx[k] = len(self.rows) - 1
                 if k not in self._warm_keys:
@@ -212,11 +289,18 @@ class Study:
             raise
         return [idx[k] for k in keys]
 
+    def _whole(self, k):
+        """A stored design must hold every number that this study reads."""
+        rec = self.cache[k]
+        gone = [f"{n}@{c}" for n in self.problem.needed for c in self.problem.cases if f"{n}@{c}" not in rec["metrics"]] if k in self._warm_keys and rec["status"] != "failed" else []
+        if gone:
+            raise ValueError(f"stored design {k} has no value for {', '.join(gone)}. Start again with --fresh, or give another folder with -o")
+
     def _record(self, k, v, rec, tag):
         sc = self.problem.score(rec)
         o, c = self.spec.objectives, self.spec.constraints
         row = dict(id=len(self.rows), hash=k, tag=rec.get("tag") or tag, cached=bool(rec.get("tag")) and rec.get("tag") != tag or k in self._warm_keys, status=sc["status"], reason=sc["reason"] or rec["reason"], feasible=sc["feasible"], violation=sc["violation"],
-                   scalar=self.problem.scalar(sc), elapsed_s=rec["elapsed_s"])
+                   scalar=self.problem.scalar(sc), elapsed_s=rec["elapsed_s"], code=self.code, study=self.id)
         row.update({p: v[p] for p in self.vn})
         row.update(rec["metrics"])
         row.update({f"obj:{x.metric}@{x.case}": y for x, y in zip(o, sc["objs"])})
@@ -226,20 +310,16 @@ class Study:
         self._sc = getattr(self, "_sc", {})
         self._sc[row["id"]] = sc
 
-    def planned(self):
-        """The most designs the method can ask for (a search may end earlier, and repeats are not run again)."""
-        m, n, V = self.spec.method, len(self.spec.variables), self.spec.variables
-        main = dict(grid=lambda: math.prod(len(v.levels_list(m.levels)) for v in V), lhs=lambda: m.samples, de=lambda: max(5, m.popsize * n) * (m.maxiter + 1),
-                    nsga2=lambda: max(8, m.popsize * n) // 2 * 2 * (m.generations + 1), refine=lambda: m.refine_evals)[m.name]()
-        extra = m.refine_evals if m.refine and m.name != "refine" and len(self.spec.objectives) == 1 else 0
-        return int(1 + bool(self.spec.reference) + main + extra + (m.closest_evals if self.spec.constraints else 0) + (2 * n if m.name != "grid" else 0))
-
     def write_checkpoint(self):
         if self.checkpoint is None or not self.rows:
             return
         self.checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        d = pd.DataFrame(self.rows)
+        if self._stored is not None and len(self._stored):                       # stopped before every stored design was gone through again: keep the rest
+            rest = self._stored[~self._stored["hash"].isin(d["hash"])]
+            d = pd.concat([d, rest], ignore_index=True) if len(rest) else d
         tmp = self.checkpoint.with_suffix(f".{os.getpid()}.part")
-        pd.DataFrame(self.rows).to_csv(tmp, index=False)
+        d.to_csv(tmp, index=False)
         os.replace(tmp, self.checkpoint)
         self._t_save = time.time()
 
@@ -278,7 +358,7 @@ class Study:
             self.write_checkpoint()
         if self.progress:
             ok = [r["scalar"] for r in self.rows if r["feasible"]]
-            self.progress(dict(phase=self.tag, done=len(self.rows), total=self.planned(), frac=min(self.n_req / self.planned(), 0.99), best=min(ok) if ok else None, n_feasible=len(ok),
+            self.progress(dict(phase=self.tag, done=len(self.rows), total=planned(self.spec), frac=min(self.n_req / planned(self.spec), 0.99), best=min(ok) if ok else None, n_feasible=len(ok),
                                n_failed=sum(r["status"] == "failed" for r in self.rows), elapsed_s=time.time() - self.t0))
 
     def eval_u(self, U, tag=None):
@@ -387,7 +467,7 @@ class Study:
         res = StudyResult(sp, df, None if b is None else b["id"], par, getattr(self, "sens", pd.DataFrame()), None, base=self.problem.base, _problem=self.problem)
         n = lambda s: int((df["status"] == s).sum()) if len(df) else 0  # noqa: E731
         res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
-                        elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, method=sp.method.name, seed=sp.method.seed, closest=self.closest_info())
+                        elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, code=self.code, method=sp.method.name, seed=sp.method.seed, closest=self.closest_info())
         if b is not None and sp.verify and status == "done":
             res.verified = self._verify(b)
         return res
@@ -403,13 +483,17 @@ class Study:
 
 def run_study(spec, folder=None, save=True, fresh=False, **kw):
     """Load/run/save: spec is a StudySpec or a YAML path. An existing study folder's designs are reused
-    unless fresh, so running a stopped study again resumes it."""
+    unless fresh, so running a stopped study again resumes it. See `stored_designs` for what is refused and what is kept."""
     spec = StudySpec.from_yaml(spec) if isinstance(spec, (str, Path)) else spec
     f = Path(folder) if folder else STUDIES / spec.name
-    warm = None
-    if not fresh and (f / "designs.csv").is_file():
-        warm = read_designs(f / "designs.csv")
-    r = Study(spec, warm=warm, checkpoint=f / "designs.csv" if save else None, **kw).run()
+    if save:
+        warm = stored_designs(f, study_id(spec, spec.base_dict()), fresh, say=lambda s: print(s, file=sys.stderr))
+    else:
+        warm = None if fresh or not (f / "designs.csv").is_file() else read_designs(f / "designs.csv")
+    st = Study(spec, warm=warm, checkpoint=f / "designs.csv" if save else None, **kw)
+    r = st.run()
     if save:
         r.save(f)
+        if r.info["status"] != "done":
+            st.write_checkpoint()                             # with the stored designs that were not gone through again
     return r

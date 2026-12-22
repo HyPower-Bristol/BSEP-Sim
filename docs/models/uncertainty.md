@@ -9,18 +9,18 @@
 
 **With neither, the result reads "No uncertainty is known."** No default error, distribution or percentage is put in its place. Published ranges, such as the roughness of printed IN718, are what-if ranges: they do not state the error of this engine and are left out here.
 
-**The answer is always partial.** Inputs without a stated error are listed under the result. The error of a model without a held residual is not in it either. A small number means that the stated terms are small.
+**The answer is always partial.** Every input that is not in the result is named beside it with the reason: no stated error, only a published range, or a stated range that cannot be run. The error of a model without a held residual is not in it either. A small number means that the stated terms are small.
 
 ## How the terms are carried
 
 Each input is set to both ends of its span and the engine is analysed again, one input at a time.
 
-- **Standard uncertainties** $u_i$: $u^2 = \sum_i \left( \frac{y(x_i + u_i) - y(x_i - u_i)}{2} \right)^2$. This is JCGM 100:2008 Eq 10 with each term taken from two runs (clause 5.1.3, note 2). The inputs are taken as uncorrelated.
+- **Standard uncertainties** $u_i$: $u^2 = \sum_i \left( \frac{y(x_i + u_i) - y(x_i - u_i)}{2} \right)^2$. This is JCGM 100:2008 Eq 10 with each term taken from two runs (clause 5.1.3, note 2). The inputs are taken as independent of each other, and the result says so.
 - **Limits of error and residuals** have no stated distribution. Their changes are added, $y_0 + \sum_i \min(\Delta y_i)$ to $y_0 + \sum_i \max(\Delta y_i)$, which is an interval and carries no probability.
 - The two are given side by side and never merged.
 - When the analysis fails at one end of a span, the result reads NOT CHECKED.
 
-The heat-flux residual is a range of measured over predicted flux, 0.540 to 0.951 for the middle 80 % of 80 nozzle stations. Most of it is below 1, so the interval of the wall temperature can lie wholly below the value of the model: on those chambers Bartz predicted too much heat. It is carried to temperatures, heat flux and the wall safety factor. It is not carried to Isp, thrust or pressures, where it would give a small number while the larger errors there have no source.
+The heat-flux residual is a range of measured over predicted flux, 0.472 to 1.147 from the lowest to the highest of 80 nozzle stations. At 75 stations Bartz predicted too much heat and at 5 too little, so the interval of the wall temperature reaches further down than up. The part above the model value is the unsafe side. The barrel stations are left out ([why](sensitivity-presets.md#stated-ranges)). It is carried to temperatures, heat flux and the wall safety factor. It is not carried to Isp, thrust or pressures, where it would give a small number while the larger errors there have no source. The text of those results says that it is left out.
 
 The residuals of engines that fired with a cooling jacket are a separate part of the report ([residual band](design-report.md#residual-band)). Their files are not in this repository, and the report says so.
 
@@ -28,8 +28,8 @@ The residuals of engines that fired with a cooling jacket are a separate part of
 
 | Result | Model | Known part |
 |---|---|---|
-| Peak hot wall | 1163.5 K | 1023 to 1153 K from the held residuals |
-| Coolant outlet | 404.4 K | 375 to 402 K from the held residuals |
+| Peak hot wall | 1163.5 K | 991 to 1192 K from the held residuals |
+| Coolant outlet | 404.4 K | 369 to 412 K from the held residuals |
 | Ideal sea-level Isp | 231.2 s | no uncertainty is known |
 | Fuel pressure to spare | 15.1 bar | no uncertainty is known |
 

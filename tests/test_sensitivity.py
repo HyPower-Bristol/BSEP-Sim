@@ -116,16 +116,14 @@ def _with(cfg, **kw):
 
 
 def test_the_heat_flux_range_is_the_one_in_the_file(demo):
-    """The middle 80 % by a plain sort of the rows, with linear interpolation between ranks."""
+    """Lowest to highest nozzle station by a plain read of the rows. Leaving any out would drop those where Bartz read too low, the unsafe side."""
     lines = [x for x in (ROOT / "data/validation/bartz_aerojet_ethanol_residuals.csv").read_text(encoding="utf-8").splitlines() if not x.startswith("#")]
     v = sorted(1 / (1 + float(r["dev_base"])) for r in csv.DictReader(lines) if r["region"] == "nozzle")
-
-    def rank(q):
-        k = q * (len(v) - 1)
-        return v[int(k)] + (k - int(k)) * (v[int(k) + 1] - v[int(k)])
     r = stated_ranges(demo)[0]["gas_scale"]
-    assert len(v) == 80 and (r.lo, r.hi) == pytest.approx((rank(0.1), rank(0.9))) and r.kind == "residual"
-    assert "EXTRAPOLATED" in r.note and "gas radiation" in r.note and "CR-171714" in r.source
+    assert len(v) == 80 and (r.lo, r.hi) == pytest.approx((v[0], v[-1])) and r.kind == "residual"
+    assert (r.lo, r.hi) == pytest.approx((0.4723, 1.1474), abs=1e-4) and sum(x > 1 for x in v) == 5
+    assert "EXTRAPOLATED" in r.note and "gas radiation" in r.note and "CR-171714" in r.source and "lowest to highest of 80 nozzle stations, 5 of them above" in r.note
+    assert "barrel stations left out: Bartz has no injector model" in r.note
 
 
 def test_a_design_off_the_basis_of_the_residuals_gets_no_range(demo):
@@ -151,7 +149,7 @@ def test_only_inputs_with_a_source_are_in_the_stated_tornado(demo):
     assert len(none.tornado("isp_ideal_s")) == 2                                        # the derivatives are still there
 
 
-@pytest.mark.parametrize("bad,msg", [(dict(source=""), "source"), (dict(plus_minus=0), "plus_minus"), (dict(input="warp"), "unknown input"), (dict(input="n_channels"), "count")])
+@pytest.mark.parametrize("bad,msg", [(dict(source=""), "source"), (dict(plus_minus=0), "plus_minus"), (dict(input="warp"), "unknown input"), (dict(input="n_channels"), "count"), (dict(input="gas_scale"), "does not replace it")])
 def test_an_error_needs_a_source_and_a_known_input(demo, bad, msg):
     with pytest.raises(ValueError, match=msg):
         _with(demo, stated_errors=[{**ERR, **bad}])

@@ -183,6 +183,7 @@ const WIKIMAP = {
   'st-throat-growth': ['models/structures-survival/#5-e23-throat-growth', 'How much the throat opens from hot-face expansion, and what that does to p_c and thrust.'],
   'st-trapped': ['models/structures-survival/#6-s15-trapped-liquid-and-h21-soak-back', 'Pressure from liquid closed into a hot jacket after cut-off.'],
   'study-board': ['models/optimise/#study-board', 'The Study board: Hold, Vary or Compare each stage, templates, variables from Range chips, goals, method.'],
+  'study-limits': ['models/optimise/#study-limits', 'The most designs, time and memory of a study started from the page.'],
   'study-closest': ['models/optimise/#study-closest', 'The least change of the study variables that meets every limit, and how many designs each limit stops.'],
   'study-pareto': ['models/optimise/#study-pareto', 'Trade-off between goals: the front, infeasible designs kept with the reason, and Use this design.'],
   'study-couple': ['models/optimise/#study-couple', 'Cooling limits O/F and p_c: the loop back from Cooling to Combustion over a map of fixed hardware.'],

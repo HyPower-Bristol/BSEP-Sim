@@ -75,7 +75,7 @@ def sensitivity_meta():
             outs.append(dict(name=n, label=m.label, unit=m.unit))
         except Exception:  # noqa: BLE001  a default that this build does not know is left out
             continue
-    return dict(inputs=[dict(name=i.name, label=i.label, unit=i.unit, note=i.note, integer=i.integer, absolute_step=i.absolute_step) for i in sv.INPUTS.values()],
+    return dict(inputs=[dict(name=i.name, label=i.label, unit=i.unit, note=i.note, integer=i.integer, absolute_step=i.absolute_step, can_state_error=not i.integer and i.name != "gas_scale") for i in sv.INPUTS.values()],
                 default_inputs=list(sv.DEFAULT_INPUTS), default_outputs=[o["name"] for o in outs], outputs=outs, label=sv.LABEL)
 
 
@@ -406,6 +406,11 @@ def add_routes(app, JSON, body):
     @app.get("/api/n2o")
     async def get_n2o(T: float):
         return JSON(n2o_state(T))
+
+    @app.get("/api/studies/limits")
+    async def get_study_limits():
+        from bsep_sim.server.tier3 import STUDY_LIMITS
+        return JSON(STUDY_LIMITS)
 
     @app.get("/api/sensitivity/meta")
     async def get_sens_meta():

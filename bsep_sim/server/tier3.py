@@ -672,6 +672,17 @@ def _study_engine(r):
     return str(n) if n else None
 
 
+def stopped_early(r):
+    """True for a saved study of the versions whose differential evolution stopped after one generation while no design was feasible
+    (they do not store the code version). It may have ended too early."""
+    d = r.designs
+    if r.info.get("method") != "de" or r.info.get("code") or not len(d) or not {"tag", "feasible"} <= set(d.columns):
+        return False
+    m = r.spec.method
+    first = d[d["tag"].astype(str).str.startswith("de")].head(max(5, m.popsize * len(r.spec.variables)))
+    return bool(len(first)) and not first["feasible"].astype(bool).any()
+
+
 def study_payload(r, name=None, mtime=None):
     """Plain-JSON view of a StudyResult for the browser: designs table, thinned front, sensitivity, configs to load."""
     import pandas as pd
@@ -711,7 +722,56 @@ def study_payload(r, name=None, mtime=None):
                 objectives=[dict(metric=o.metric, sense=o.sense, case=o.case, label=o.label or o.metric, col=f"obj:{o.metric}@{o.case}") for o in sp.objectives],
                 constraints=[dict(metric=c.metric, op=c.op, limit=c.limit, label=c.label or c.metric, case=c.case, col=f"con:{c.metric}@{c.case}") for c in sp.constraints],
                 cases=list(sp.cases), designs=recs, pareto_ids=thin, n_pareto=int(len(r.pareto)), sensitivity=r.sensitivity.where(pd.notna(r.sensitivity), None).to_dict("records"),
-                verified=r.verified, configs=configs, truncated=len(df) > len(shown))
+                verified=r.verified, stopped_early=stopped_early(r), configs=configs, truncated=len(df) > len(shown))
+
+
+# a study started from the page: the most of each setting, the designs it may ask for in all, and how long and how large it may grow
+STUDY_LIMITS = dict(designs=3000, minutes=60, memory_mb=1500, variables=12, objectives=4, constraints=20, cases=5, maxiter=200, popsize=50, generations=200, samples=1000, levels=50,
+                    refine_evals=500, closest_evals=300, sweep_points=5000)
+
+
+def study_limits_check(sp):
+    """InputError that names the limit when a study asks for more than STUDY_LIMITS."""
+    from bsep_sim.optimise.study import planned
+    L, m = STUDY_LIMITS, sp.method
+    used = dict(maxiter=m.name == "de", popsize=m.name in ("de", "nsga2"), generations=m.name == "nsga2", samples=m.name == "lhs", levels=m.name == "grid", refine_evals=bool(m.refine) or m.name == "refine", closest_evals=True)
+    ask = {**{k: len(getattr(sp, k)) for k in ("variables", "objectives", "constraints", "cases")}, **{k: getattr(m, k) for k, on in used.items() if on}}
+    if m.name == "grid":
+        ask["levels"] = max([m.levels, *(v.levels or len(v.choices or ()) for v in sp.variables)])
+    over = [f"{k.replace('_', ' ')} {v}, the limit is {L[k]}" for k, v in ask.items() if v > L[k]]
+    if not over and planned(sp) > L["designs"]:
+        over = [f"{planned(sp):,} designs, the limit is {L['designs']:,}"]
+    if over:
+        raise inputs.InputError([dict(path="spec.method", message="The study is too large for the page: " + ". ".join(over) + ". Make it smaller, or run it with bsep optimise.")])
+
+
+def _memory_mb():
+    """Memory of this process in MB, None where the system does not give it (Windows)."""
+    try:
+        import resource
+        with open("/proc/self/statm", encoding="ascii") as f:
+            return int(f.read().split()[1]) * resource.getpagesize() / 1e6
+    except (ImportError, OSError, ValueError):
+        pass
+    try:
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6                 # macOS: bytes, the highest so far
+    except ImportError:
+        return None
+
+
+class Stopper:
+    """Ends a study of the page when the user stops it, or at the time or memory limit. `why` holds the limit that was met."""
+
+    def __init__(self, ctx, limits=None, clock=time.monotonic, memory=_memory_mb):
+        self.ctx, self.L, self.clock, self.memory, self.t0, self.why = ctx, limits or STUDY_LIMITS, clock, memory, clock(), ""
+
+    def __call__(self):
+        if self.clock() - self.t0 > 60 * self.L["minutes"]:
+            self.why = f"the time limit of {self.L['minutes']} minutes"
+        elif (self.memory() or 0) > self.L["memory_mb"]:
+            self.why = f"the memory limit of {self.L['memory_mb'] / 1000:g} GB"
+        return bool(self.why) or self.ctx.cancelled()
 
 
 def _unfinished(spec, keep=12):
@@ -751,6 +811,7 @@ def optimise(cfg, p, ctx):
         msg = "; ".join(f"{' '.join(str(a) for a in z['loc'])}: {z['msg'].removeprefix('Value error, ')}" for z in errs()) if callable(errs) else str(e)
         raise inputs.InputError([dict(path="spec", message="The study set-up was refused. " + msg[:500])]) from e
 
+    study_limits_check(sp)
     ctx.own_progress()
 
     def prog(d):
@@ -759,11 +820,19 @@ def optimise(cfg, p, ctx):
 
     # a stopped run leaves its designs in a file named after the study and the code, and the same study goes on from it
     saved, only = _unfinished(sp), bool(p.get("saved_only"))
-    st = Study(sp, workers=1, progress=prog, cancel=(lambda: True) if only else (lambda: ctx.cancelled()), warm=read_designs(saved) if saved.is_file() else None, checkpoint=None if only else saved)
+    warm, note = None, ""
+    if saved.is_file():
+        try:
+            warm = read_designs(saved)
+        except ValueError as e:
+            note = f"The designs of the stopped run could not be read, so the study began again ({str(e).split(': ', 1)[-1]})."
+    stop = Stopper(ctx)
+    st = Study(sp, workers=1, progress=prog, cancel=(lambda: True) if only else stop, warm=warm, checkpoint=None if only else saved)
     st.checkpoint_s = 0.0
     r = st.run()
     if r.info["status"] == "done":
         saved.unlink(missing_ok=True)
+    r.info.update(stopped_by=stop.why, note=note)
     return dict(task="optimise", melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 
@@ -810,6 +879,9 @@ def sweep(cfg, p, ctx):
     fn = {"of": sweeps.sweep_of, "pc": sweeps.sweep_pc, "eps": sweeps.sweep_eps, "altitude": sweeps.sweep_altitude,
           "lstar": sweeps.sweep_lstar, "throat": sweeps.sweep_throat, "burn": sweeps.sweep_burn}.get(kind)
     if p.get("axes"):
+        n = math.prod(len(v) if isinstance(v, list) else 1 for v in p["axes"].values()) if isinstance(p["axes"], dict) else 0
+        if n > STUDY_LIMITS["sweep_points"]:
+            raise inputs.InputError([dict(path="axes", message=f"The sweep has {n:,} points, the limit is {STUDY_LIMITS['sweep_points']:,}. Use fewer values.")])
         return dict(task="sweep", **sweeps.sweep(cfg, p["axes"], optimum=[tuple(o) for o in p.get("optimum", [])],
                                                   columns=p.get("columns"), geometry=bool(p.get("geometry"))).to_dict())
     if fn is None:

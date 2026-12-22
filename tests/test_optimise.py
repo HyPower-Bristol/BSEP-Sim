@@ -313,8 +313,8 @@ def test_editing_the_bell_drops_its_stored_shape_loss():
 
 # --- stop, resume and the closest feasible design (#82) ---------------------------------------------------------------------------------------------------------------
 
-def _xy(name="s", x=(-2, 2), y=(-1, 3), start=(2, 3), **method):
-    return spec(name, [Variable(path="x", low=x[0], high=x[1], start=start[0]), Variable(path="y", low=y[0], high=y[1], start=start[1])],
+def _xy(study="s", x=(-2, 2), y=(-1, 3), start=(2, 3), **method):
+    return spec(study, [Variable(path="x", low=x[0], high=x[1], start=start[0]), Variable(path="y", low=y[0], high=y[1], start=start[1])],
                 [Objective(metric="f")], [Constraint(metric="s", op="<=", limit=2.0)], **{**dict(name="de", popsize=5, maxiter=4, seed=3), **method})
 
 
@@ -510,3 +510,149 @@ def test_the_study_runner_writes_its_plot(tmp_path):
 def test_the_example_study_loads_and_holds_only_the_demo_engine():
     s = StudySpec.from_yaml(ROOT / "configs/studies/demo_channels.yaml")
     assert Path(s.base).name == "demo_3kN_40bar.yaml" and Problem(s).start()["cooling.0.helix_deg"] == 30.0
+
+
+# --- what a study folder refuses and keeps ----------------------------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def quick(monkeypatch):
+    """run_study on the analytic problem: the engine is replaced, the files are not."""
+    from bsep_sim.optimise import study
+    monkeypatch.setattr(study.StudySpec, "base_dict", lambda self: None)
+    monkeypatch.setattr(study, "Study", lambda s, **kw: Study(s, evaluator=P.quadratic, **{**kw, "workers": 0}))
+    return study.run_study
+
+
+def _stop_after(n):
+    seen = []
+    return lambda: len(seen) >= n or bool(seen.append(1))
+
+
+def test_designs_of_another_code_version_are_refused(tmp_path, quick, monkeypatch, capsys):
+    from bsep_sim.optimise import study
+    assert quick(_xy(), tmp_path, cancel=_stop_after(6)).info["status"] == "cancelled"
+    before = (tmp_path / "designs.csv").read_text(encoding="utf-8")
+    monkeypatch.setattr(study, "results_version", lambda: "0.9 other")
+    with pytest.raises(ValueError, match=r"another version of the code .*now 0.9 other.*--fresh"):
+        quick(_xy(), tmp_path)
+    assert (tmp_path / "designs.csv").read_text(encoding="utf-8") == before
+    r = quick(_xy(), tmp_path, fresh=True)
+    assert r.info["status"] == "done" and set(r.designs["code"]) == {"0.9 other"} and not r.designs["cached"].any()
+    assert (tmp_path / "before_1/designs.csv").read_text(encoding="utf-8") == before and "before_1" in capsys.readouterr().err
+
+
+def test_the_code_version_follows_the_code_and_not_the_pages(tmp_path, monkeypatch):
+    from bsep_sim.engine import provenance as pv
+    for n, t in (("optimise/a.py", "x = 1"), ("server/b.py", "y = 1")):
+        (tmp_path / "bsep_sim" / n).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "bsep_sim" / n).write_text(t, encoding="utf-8")
+    monkeypatch.setattr(pv, "ROOT", tmp_path)
+
+    def now():
+        pv.results_version.cache_clear()
+        pv.data_version.cache_clear()
+        return pv.results_version()
+    try:
+        a = now()
+        (tmp_path / "bsep_sim/server/b.py").write_text("y = 2", encoding="utf-8")
+        assert now() == a
+        (tmp_path / "bsep_sim/optimise/a.py").write_text("x = 2", encoding="utf-8")
+        assert now() != a
+    finally:
+        monkeypatch.undo()
+        now()
+
+
+@pytest.mark.parametrize("damage,msg", [(lambda t: "", "the file is empty"), (lambda t: "a,b\n1,2\n", "not a table of study designs"), (lambda t: t[:-40], "row 7 is cut off"),
+                                        (lambda t: t.rstrip("\n"), "is cut off"), (lambda t: t.replace(",code,", ",kode,"), "do not say which version"),
+                                        (lambda t: t.replace("f@base", "g@base"), "has no value for f@base"), (lambda t: _swap_last(t), "holds text where a number belongs")])
+def test_a_damaged_store_gives_a_message(tmp_path, quick, damage, msg):
+    quick(_xy(), tmp_path, cancel=_stop_after(6))
+    f = tmp_path / "designs.csv"
+    bad = damage(f.read_text(encoding="utf-8"))
+    f.write_text(bad, encoding="utf-8")
+    with pytest.raises(ValueError, match=msg) as e:
+        quick(_xy(), tmp_path)
+    assert "--fresh" in str(e.value) and f.read_text(encoding="utf-8") == bad
+
+
+def _swap_last(t):
+    rows = t.splitlines()
+    k = rows[0].split(",").index("f@base")
+    c = rows[-1].split(",")
+    c[k] = "abc"
+    return "\n".join([*rows[:-1], ",".join(c)]) + "\n"
+
+
+def test_another_study_in_the_folder_loses_nothing(tmp_path, quick, capsys):
+    """The case of the review: a finished study, then another method in the same folder that is stopped."""
+    whole = quick(_xy(), tmp_path).designs
+    old = {f.name: f.read_bytes() for f in tmp_path.iterdir() if f.is_file()}
+    r = quick(_xy(name="lhs", samples=30), tmp_path, cancel=_stop_after(2))
+    assert r.info["status"] == "cancelled" and "another study was in this folder" in capsys.readouterr().err
+    assert {f.name: f.read_bytes() for f in (tmp_path / "before_1").iterdir()} == old and len(read_designs(tmp_path / "before_1/designs.csv")) == len(whole)
+    assert r.designs["cached"].iloc[0]                                                        # the start design is used again
+    quick(_xy(name="grid", levels=3), tmp_path)
+    assert (tmp_path / "before_2/designs.csv").is_file() and len(read_designs(tmp_path / "before_1/designs.csv")) == len(whole)
+
+
+def test_a_stop_while_stored_designs_are_read_back_keeps_them(tmp_path, quick, monkeypatch):
+    n = len(quick(_xy(), tmp_path).designs)
+    record, seen = Study._record, []
+
+    def stop(self, *a):
+        seen.append(1)
+        if len(seen) == 4:
+            raise KeyboardInterrupt
+        return record(self, *a)
+    monkeypatch.setattr(Study, "_record", stop)
+    assert quick(_xy(), tmp_path).info["status"] == "cancelled"
+    assert len(read_designs(tmp_path / "designs.csv")) == n
+
+
+# --- limits of a study started from the page ------------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("method,msg", [(dict(maxiter=10**9), "maxiter 1000000000, the limit is 200"), (dict(popsize=10**12), "popsize"), (dict(name="lhs", samples=10**9), "samples"),
+                                        (dict(closest_evals=10**9), "closest evals"), (dict(name="nsga2", generations=10**6), "generations"), (dict(name="grid", levels=10**9), "levels"),
+                                        (dict(refine="coordinate", refine_evals=10**7), "refine evals"), (dict(popsize=50, maxiter=200), "designs, the limit is 3,000")])
+def test_the_page_refuses_a_study_past_its_limits(method, msg):
+    from bsep_sim.engine import io
+    from bsep_sim.server import inputs, tier3
+    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    sp = dict(variables=[dict(path="operating.of", low=1.2, high=1.8)], objectives=[dict(metric="isp_ideal_s", sense="max")], method=method)
+    with pytest.raises(inputs.InputError) as e:
+        tier3.optimise(cfg, dict(spec=sp), tier3.Ctx())
+    text = e.value.errors[0]["message"]
+    assert msg in text and "too large for the page" in text
+    with pytest.raises(inputs.InputError) as e:
+        tier3.sweep(cfg, dict(axes={"of": [1.0 + 1e-4 * i for i in range(200)], "pc": list(range(20, 60))}), tier3.Ctx())
+    assert "8,000 points, the limit is 5,000" in e.value.errors[0]["message"]
+
+
+def test_time_and_memory_end_a_run_with_their_name():
+    from bsep_sim.server import tier3
+    t = [0.0]
+    s = tier3.Stopper(tier3.Ctx(), clock=lambda: t[0], memory=lambda: 100.0)
+    assert not s()
+    t[0] = 3601.0
+    r = Study(_xy(), evaluator=P.quadratic, workers=0, cancel=s).run()
+    assert r.info["status"] == "cancelled" and s.why == "the time limit of 60 minutes"
+    m = tier3.Stopper(tier3.Ctx(), memory=lambda: 1600.0)
+    assert m() and m.why == "the memory limit of 1.5 GB"
+    assert not tier3.Stopper(tier3.Ctx(), memory=lambda: None)()
+    doc = (ROOT / "docs/models/optimise.md").read_text(encoding="utf-8")
+    part = doc[doc.index('<a id="study-limits">'):doc.index('<a id="study-closest">')]
+    assert all(f"| {v} " in part for k, v in tier3.STUDY_LIMITS.items() if k not in ("minutes", "memory_mb")) and "60 min" in part and "1.5 GB" in part
+
+
+def test_an_old_study_that_may_have_stopped_early_is_marked():
+    from bsep_sim.server import tier3
+    s = spec("corner", [Variable(path="x", low=0, high=1, start=0.1), Variable(path="y", low=0, high=1, start=0.1)], [Objective(metric="f")],
+             [Constraint(metric="s", op=">=", limit=1.955)], name="de", popsize=6, maxiter=1, seed=1)
+    r = Study(s, evaluator=lambda v: dict(f=v["x"], s=v["x"] + v["y"]), workers=0).run()
+    assert not tier3.stopped_early(r)                                                          # a run of this version stores its code version
+    del r.info["code"]
+    assert tier3.stopped_early(r)
+    ok = Study(_xy(start=(0, 0)), evaluator=P.quadratic, workers=0).run()
+    del ok.info["code"]
+    assert not tier3.stopped_early(ok)

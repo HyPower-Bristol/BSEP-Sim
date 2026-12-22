@@ -40,8 +40,42 @@ def test_a_result_that_no_term_reaches_has_none(demo):
     c, _ = un.uncertainty(demo, outputs=["isp_ideal_s", "T_wg_max_K", "pressure_margin_bar"], ipa_table=True, stations=40, workers=1)
     assert c["outputs"]["isp_ideal_s"]["text"] == un.NONE == c["outputs"]["pressure_margin_bar"]["text"]
     w = c["outputs"]["T_wg_max_K"]
-    assert w["standard"] is None and w["interval"] == pytest.approx([w["terms"][0]["y_lo"], w["terms"][0]["y_hi"]]) and w["interval"][1] < w["value"]
+    assert w["standard"] is None and w["interval"] == pytest.approx([w["terms"][0]["y_lo"], w["terms"][0]["y_hi"]]) and w["interval"][0] < w["value"] < w["interval"][1]
     assert "held residuals" in w["text"] and un.PART in w["text"]
+
+
+def test_every_input_that_is_left_out_is_named_beside_the_number(demo):
+    """The case of the review: the range of the coolant inlet starts below 0 K, so it cannot be run and must not vanish."""
+    c, r = un.uncertainty(_with(demo, ("pc", 0.4, "standard"), ("coolant_T_in", 5000.0, "limit")), outputs=["isp_ideal_s"], workers=1)
+    d = c["outputs"]["isp_ideal_s"]
+    assert d["standard"] == pytest.approx(0.234, abs=2e-3)
+    assert "Coolant inlet temperature (its stated range starts at -4706.85 K)" in d["text"]
+    names = {i.label.split(" (")[0] for i in sv.INPUTS.values()} - {"Chamber pressure", "Gas-side heat-load scale"}
+    assert all(n in d["text"].split("Not in it: ")[1] for n in names)
+    assert {m["input"] for m in c["missing"]} == set(sv.INPUTS) - {"pc", "gas_scale"} and dict(r.held)["coolant_T_in"]
+    page = un.combine(sv.sensitivity(_with(demo, ("coolant_T_in", 5000.0, "limit"), ("pc", 0.4, "limit")), outputs=["isp_ideal_s"], inputs=["pc", "of", "coolant_T_in=400"], workers=1, ranges=True))
+    assert "Coolant inlet temperature (step +-400 K takes the value to" in page["outputs"]["isp_ideal_s"]["text"]      # skipped by the step
+
+
+def test_an_output_that_cannot_be_given_is_listed(demo):
+    cfg = _with(demo, ("pc", 0.4, "limit"), losses=None)
+    c, _ = un.uncertainty(cfg, outputs=["isp_ideal_s", "isp_delivered_s"], workers=1)
+    assert [m["output"] for m in c["skipped"]] == ["isp_delivered_s"] and "losses" in c["skipped"][0]["why"]
+
+
+def test_a_stated_error_does_not_replace_the_residual_of_the_model(demo):
+    with pytest.raises(ValueError, match="held residuals, and a stated measurement error does not replace it"):
+        _with(demo, ("gas_scale", 0.001, "limit"))
+    from bsep_sim.server import wiring
+    can = {i["name"]: i["can_state_error"] for i in wiring.sensitivity_meta()["inputs"]}
+    assert not can["gas_scale"] and not can["n_channels"] and can["pc"]
+
+
+def test_the_text_says_what_the_number_leaves_out(demo):
+    c, _ = un.uncertainty(_with(demo, ("pc", 0.4, "standard")), outputs=["jacket_dp_bar", "pressure_margin_bar", "T_wg_max_K"], ipa_table=True, stations=40, workers=1)
+    for o in ("jacket_dp_bar", "pressure_margin_bar"):
+        assert un.NO_HEAT in c["outputs"][o]["text"] and "independent of each other" in c["outputs"][o]["text"]
+    assert un.NO_HEAT not in c["outputs"]["T_wg_max_K"]["text"] and "held residuals" in c["outputs"]["T_wg_max_K"]["text"]
 
 
 def test_a_published_range_is_not_an_error(demo):

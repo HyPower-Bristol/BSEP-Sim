@@ -9,8 +9,6 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import numpy as np
-
 from bsep_sim.optimise.sensitivity import INPUTS, base_value
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,13 +44,13 @@ def _bartz(cfg):
     d = d[(d.region == "nozzle") & d.dev_base.notna()]
     s = 1.0 / (1.0 + d.dev_base)
     pc = cfg.operating.pc / 1e5
-    out = [f"middle 80 % of {len(d)} nozzle stations, full range {s.min():.2f} to {s.max():.2f}"]
+    out = [f"lowest to highest of {len(d)} nozzle stations, {int((s > 1).sum())} of them above the prediction, the unsafe side for the wall", "barrel stations left out: Bartz has no injector model, and the flux at the face of one injector is close to zero"]
     if not d.Pc_bar.min() <= pc <= d.Pc_bar.max():
         out.append(f"EXTRAPOLATED: the tests ran at {d.Pc_bar.min():.0f} to {d.Pc_bar.max():.0f} bar")
     extra = [n for n, on in (("gas radiation", g is not None and g.radiation), ("a wall layer", cfg.deposit is not None or cfg.coating is not None), ("film cooling", cfg.film is not None)) if on]
     if extra:
         out.append(f"the residuals are for Bartz alone, this design adds {' and '.join(extra)}")
-    return Range("gas_scale", float(np.quantile(s, 0.1)), float(np.quantile(s, 0.9)), "residual",
+    return Range("gas_scale", float(s.min()), float(s.max()), "residual",
                  "measured over predicted heat flux, LOX/ethanol and GOX/ethanol calorimeter chambers, NASA CR-171714", "; ".join(out))
 
 

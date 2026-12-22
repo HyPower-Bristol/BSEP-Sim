@@ -577,6 +577,8 @@ class StatedError(_M):
             raise ValueError(f"unknown input '{self.input}'; choose from {', '.join(INPUTS)}")
         if INPUTS[self.input].integer:
             raise ValueError(f"{self.input} is a count and has no measurement error")
+        if self.input == "gas_scale":
+            raise ValueError("gas_scale is the multiplier of the gas-side model. Its error is that of the model, which comes from the held residuals, and a stated measurement error does not replace it")
         return self
 
 

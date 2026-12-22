@@ -154,11 +154,13 @@
   const runSpec = async (run, spec, vars) => {
     run.task = 'optimise'; run.spec = spec;
     const show = r => { run.result = { kind: 'opt', r, vars }; S.dsel = r.best_id != null ? r.best_id : r.pareto_ids[0] != null ? r.pareto_ids[0] : null; };
-    try { show(await engine.run('optimise', { spec })); } catch (e) {
+    let by = '';
+    try { const r = await engine.run('optimise', { spec }); show(r); by = r.info.status === 'cancelled' ? r.info.stopped_by || 'the server' : ''; } catch (e) {
       if (!run.cancelled) throw e;
       try { show(await engine.run('optimise', { spec, saved_only: true })); S.sel = run.id; } catch (_) { /* stopped before the first design */ }
       throw e;
     }
+    if (by) { S.sel = run.id; return finish(run, 'Cancelled', 'stopped by ' + by); }
     finish(run, 'Completed');
   };
   const resumeRun = async run => {
@@ -211,7 +213,7 @@
     for (let i = 0; i < names.length; i++) {
       if (run.cancelled) throw new Error('cancelled'); run.frac = i / names.length; run.msg = names[i];
       const base = clone(engine.cfg); base.liner = names[i]; if (base.cooling && !Array.isArray(base.cooling)) base.cooling = [base.cooling];
-      try { const r = await engine.run('optimise', { spec: specFor(vs, 'de', S.goals.slice(0, 1), base) }); items.push({ liner: names[i], r }); } catch (e) { if (e && e.superseded) throw e; items.push({ liner: names[i], err: e.message }); }
+      try { const r = await engine.run('optimise', { spec: specFor(vs, 'de', S.goals.slice(0, 1), base) }); if (r.info.stopped_by) C.log(names[i].replace(/_/g, ' ') + ' was stopped by ' + r.info.stopped_by + '.', 'w'); items.push({ liner: names[i], r }); } catch (e) { if (e && e.superseded) throw e; items.push({ liner: names[i], err: e.message }); }
       render();
     }
     finish(run, 'Completed');
@@ -296,7 +298,7 @@
   const resOpt = (run, r, vars) => {
     const foreign = !!(r.engine && r.engine !== engine.cfg.name), o = r.objectives, info = r.info, dsg = r.designs, sel = dsg.find(d => d.id === S.dsel) || null, front = new Set(r.pareto_ids), two = o.length > 1;
     const kpi = [['Designs tried', fmt(info.n_designs)], ['Feasible', fmt(info.n_ok)], ['Infeasible', fmt(info.n_infeasible)], ['Failed', fmt(info.n_failed)], ['Time', fmt(info.eval_seconds || info.elapsed_s || 0, 0) + ' s']].map(c => '<div class="kc"><span>' + c[0] + '</span><b>' + c[1] + '</b></div>').join('');
-    let h = '<div class="kstrip">' + kpi + '</div>' + (info.status === 'cancelled' ? '<div class="banner warn">' + GL.warn + '<span>Stopped before the end. These are the designs done so far.</span></div>' : '') + closestHTML(info.closest, vars, r);
+    let h = '<div class="kstrip">' + kpi + '</div>' + (info.status === 'cancelled' ? '<div class="banner warn">' + GL.warn + '<span>Stopped before the end' + (info.stopped_by ? ' by ' + H(info.stopped_by) : '') + '. These are the designs done so far.</span></div>' : '') + (info.note ? '<div class="banner warn">' + GL.warn + '<span>' + H(info.note) + '</span></div>' : '') + (r.stopped_early ? '<div class="banner warn">' + GL.warn + '<span>This study began without a feasible design and ran with an earlier version, which could stop too early in that case. Run it again.</span></div>' : '') + closestHTML(info.closest, vars, r);
     h += '<div class="xyt">' + cap('study-pareto', two ? 'Trade-off: ' + H(mlabel(o[0].metric)) + ' against ' + H(mlabel(o[1].metric)) : 'Goal against design number', two ? (r.n_pareto + ' on the front. Click a point to put it on the engine.') : 'Click a point to put it on the engine.') + '<div class="cbd"><div id="st-scat"></div><div class="key2"><span><i class="kf"></i>Front</span><span><i class="kh"></i>Feasible</span><span><i class="kx"></i>Infeasible</span></div></div></div>';
     if (sel) {
       const cfgd = r.configs[String(sel.id)], vrows = r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return [H(v.label), fv ? dispV(fv, sel[v.path]) : fnum(sel[v.path]), H(fv ? fv.unit : v.unit || '')]; }),
@@ -404,7 +406,7 @@
     const side = '<div class="panelbox stp"><table class="q"><tr class="gh"><th>Method</th></tr></table><div class="meths">' + METHODS.map(m => '<label class="mr' + (S.method === m[0] ? ' on' : '') + '"><input type="radio" name="meth" value="' + m[0] + '"' + (S.method === m[0] ? ' checked' : '') + '><span><b>' + m[1] + '</b><em>' + m[2] + '</em></span></label>').join('') + '</div></div>'
       + '<div class="panelbox stp"><table class="q"><tr class="gh"><th>' + (S.method === 'whatif' ? 'Inputs' : S.method === 'opmap' || S.method === 'materials' || S.method === 'solve' ? 'Responses' : 'Goals') + '</th></tr></table>' + (S.method === 'whatif' ? wiList() : S.method === 'opmap' ? '<div class="hint">Hot wall and ' + strip(SY.isp) + ' at each point. Set Range chips on ' + 'p_c' + ' and O/F for the span.</div>' : S.method === 'materials' ? '<div class="hint">Hot wall against each liner\'s own limit, spare fuel pressure, jacket Δp.</div>' : S.method === 'solve' ? '<div class="hint">Unknown: the first Range chip. Aim: a Target chip on the hot wall or the spare fuel pressure.</div>' : goalsHTML()) + '</div>'
       + (['optimise', 'pareto', 'sweep', 'best'].includes(S.method) ? '<div class="panelbox stp"><table class="q"><tr class="gh"><th>Limits</th></tr></table>' + limitsHTML() + '</div>' : '')
-      + '<div class="panelbox stp"><table class="q"><tr class="gh"><th>Run</th></tr></table>' + (['optimise', 'pareto', 'sweep', 'best'].includes(S.method) ? '<div class="rowf"><label>Size</label>' + segB('size', [['quick', 'Quick'], ['standard', 'Standard'], ['thorough', 'Thorough']], S.size) + '</div>' : '') + '<div class="act"><button class="bt def" id="st-run">Run</button>' + (est ? '<span class="hint">about ' + est + ' designs' + (S.method === 'sweep' && !activeVars().every(v => FASTAX[v.path]) ? ', a cooling march each' : '') + '</span>' : '') + '</div>' + (S.msg ? '<div class="banner bad">' + GL.warn + '<span>' + H(S.msg) + '</span></div>' : '') + '</div>'
+      + '<div class="panelbox stp"><table class="q"><tr class="gh"><th>Run</th></tr></table>' + (['optimise', 'pareto', 'sweep', 'best'].includes(S.method) ? '<div class="rowf"><label>Size</label>' + segB('size', [['quick', 'Quick'], ['standard', 'Standard'], ['thorough', 'Thorough']], S.size) + '</div>' : '') + '<div class="act"><button class="bt def" id="st-run">Run</button>' + (est ? '<span class="hint">about ' + est + ' designs' + (S.method === 'sweep' && !activeVars().every(v => FASTAX[v.path]) ? ', a cooling march each' : '') + '</span>' : '') + '</div>' + (A.stLimits && ['optimise', 'pareto', 'sweep', 'best'].includes(S.method) ? '<div class="hint">Limits of the page: ' + fmt(A.stLimits.designs) + ' designs, ' + A.stLimits.minutes + ' minutes, ' + fmt(A.stLimits.memory_mb / 1000, 1) + ' GB of memory, ' + fmt(A.stLimits.sweep_points) + ' points in a fast sweep. ' + wk('study-limits', 'All limits') + '</div>' : '') + (S.msg ? '<div class="banner bad">' + GL.warn + '<span>' + H(S.msg) + '</span></div>' : '') + '</div>'
       + '<div class="panelbox stp"><table class="q"><tr class="gh"><th>Runs</th></tr></table><div id="st-runs">' + runsHTML() + '</div></div>';
     return '<div class="xy"><div class="lcol">' + left + '</div><div class="side">' + side + '</div></div>' + versionsCard();
   };
@@ -541,7 +543,7 @@
   [{ id: 'ST.board', label: 'Study board', emb: 'st:board' }, { id: 'ST.opt', label: 'Optimise', emb: 'st:board', method: 'optimise' }, { id: 'ST.sweep', label: 'Sweeps', emb: 'st:board', method: 'sweep' }, { id: 'ST.sens', label: 'What-if sensitivity', emb: 'st:board', method: 'whatif' }, { id: 'ST.solve', label: 'Solve to a target', emb: 'st:board', method: 'solve' }, { id: 'ST.vars', label: 'Range, Target and Limit chips', emb: 'st:vars' }, { id: 'ST.coup', label: 'Couplings: Cooling limits O/F and p_c', emb: 'st:coup' }, { id: 'ST.saved', label: 'Saved studies', emb: 'st:saved' }, { id: 'ST.pre', label: 'Resize', emb: 'st:resize' }].forEach(n => ST.STUDIES.push(n));
   Object.keys(PAGES_).forEach(p => { C.natPages[p] = { title: 'Studies', enter: node => C.studyEnter(node), mount: pg => C.studyMount(pg), after: () => render() }; });
   C.studyEnter = node => { const n = ST.STUDIES.find(x => x.id === node); if (n && n.method) { S.method = n.method; S.tpl = null; if (n.method === 'pareto' && S.goals.length < 2) S.goals = [{ metric: 'T_wg_max_K', sense: 'min' }, { metric: 'isp_ideal_s', sense: 'max' }]; if (n.method === 'whatif' && !A.senMeta) api('GET', '/api/sensitivity/meta').then(m => { A.senMeta = m; render(); }).catch(() => { }); } };
-  C.studyMount = page => { if (page === 'st:saved') svLoad(); if (!A.metrics) loadMetrics(); else if (page === 'st:board') { /* metrics are cached */ } if (page === 'st:board' && S.method === 'whatif' && !A.senMeta) api('GET', '/api/sensitivity/meta').then(m => { A.senMeta = m; render(); }).catch(() => { }); render(); };
+  C.studyMount = page => { if (!A.stLimits) api('GET', '/api/studies/limits').then(d => { A.stLimits = d; render(); }).catch(() => { }); if (page === 'st:saved') svLoad(); if (!A.metrics) loadMetrics(); else if (page === 'st:board') { /* metrics are cached */ } if (page === 'st:board' && S.method === 'whatif' && !A.senMeta) api('GET', '/api/sensitivity/meta').then(m => { A.senMeta = m; render(); }).catch(() => { }); render(); };
   engine.on('tier1', () => { if (pid()) setTimeout(render, 50); });
   engine.on('edit', () => { if (pid()) setTimeout(render, 50); });
 

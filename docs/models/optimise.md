@@ -163,7 +163,35 @@ All in `bsep_sim.optimise`; every object pickles.
 
 **Stop.** Ctrl-C in `bsep optimise`, or Stop in the app. The result has every design done so far, `info["status"]` is `cancelled` and the command exits with a code other than 0. The study folder is also written every 5 s, so a killed run keeps its designs.
 
-**Resume.** Run the same command again, or Resume in the app. The searches are seeded and the stored values are exact, so a resumed study asks for the same designs in the same order, takes the stored ones from the file and calculates the rest. The final table is the same as that of a run that was never stopped. `--fresh` starts again. The app keeps the 12 newest unfinished studies in `runs/studies/.unfinished`, and a change of the study, the engine or the code starts a new one. The command line compares the study and the engine, not the code: use `--fresh` after an update.
+**Resume.** Run the same command again, or Resume in the app. The searches are seeded and the stored values are exact, so a resumed study asks for the same designs in the same order, takes the stored ones from the file and calculates the rest. The final table is the same as that of a run that was never stopped. The app keeps the 12 newest unfinished studies in `runs/studies/.unfinished`.
+
+**What is stored and refused.** Every row of `designs.csv` holds the version of the code and data tables it came from (`code`) and one hash of the study and its engine (`study`).
+
+| In the study folder | What happens |
+|---|---|
+| The same study, the same code | goes on from there |
+| Designs of another version of the code, or without a version | refused with both versions. `--fresh` starts again |
+| Another study, for example another method or other limits | its files are moved to `before_1` (then `before_2` and so on). Its designs are used where they fit |
+| `--fresh` | the earlier files are moved to a `before_` folder in the same way |
+| An empty file, a file that is not a table of designs, a row that is cut off, or a missing number | refused with the reason |
+
+No designs are written over in any of these cases. The hash covers the Python code of the package without its pages, server and report, and the data tables.
+
+<a id="study-limits"></a>
+**Limits of a study started from the page** (`STUDY_LIMITS` in `bsep_sim/server/tier3.py`). A study that asks for more is refused with the name of the limit. The time and memory limits end a run in the same way as Stop, between two designs, and Resume goes on with a new allowance. The command line has no such limits.
+
+| Limit | Value | Limit | Value |
+|---|---|---|---|
+| Designs in all | 3000 | DE generations (`maxiter`) | 200 |
+| Time of one run | 60 min | NSGA-II generations | 200 |
+| Memory of the process (Linux and macOS) | 1.5 GB | Population factor (`popsize`) | 50 |
+| Variables | 12 | Samples (`lhs`) | 1000 |
+| Goals | 4 | Grid levels | 50 |
+| Limits | 20 | Refinement designs | 500 |
+| Heat-load cases | 5 | Closest-design search | 300 |
+| Points of a fast sweep | 5000 | | |
+
+Windows does not give the memory of the process to this check, so only the other limits hold there.
 
 <a id="study-closest"></a>
 **Closest feasible design.** When the starting design breaks a limit, the study names the feasible design with the least change from it,
@@ -173,6 +201,9 @@ $$ \min_u \sum_i (u_i - u_{i,0})^2 \quad \text{subject to every limit}, \qquad u
 so the distance depends on the ranges given. `method.closest_evals` (`--closest N`) sets the designs spent on it: sequential quadratic programming (SciPy SLSQP) from the nearest feasible design of the search, with the slopes of the limits from central steps of 0.2 % of the range. Integers and choices stay as in that nearest design. With 0 the answer is the nearest design the search happened to try. It is a local answer: a closer design in another region of the range can be missed. For each limit the table gives the number of designs outside and the best value found. A limit that no design meets is the one to look at first.
 
 Infeasible designs are ranked by $10^9 (1 + v)$ with $v$ the summed violation. Earlier versions used $10^9 + v$, and differential evolution then took a population with no feasible design for a converged one and stopped after the first generation.
+
+!!! warning "Studies run before this change"
+    A study with differential evolution whose first generation held no feasible design may have stopped too early, so its result may not be the best one. Run it again. The app shows this note on a saved study that it applies to.
 
 | Check | By hand | Result |
 |---|---|---|

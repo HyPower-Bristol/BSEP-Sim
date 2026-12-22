@@ -25,7 +25,7 @@ The equal step above compares inputs, but no input moves by exactly 5 %. With `-
 | Kind | Inputs | Range | Source |
 |---|---|---|---|
 | Measurement | any input in `stated_errors` of the design file | value $\pm$ `plus_minus` | the `source` text of the entry, which is required |
-| Held residual | gas-side scale | measured over predicted heat flux, $1/(1 + d)$, middle 80 % of the 80 nozzle stations: 0.540 to 0.951 | `data/validation/bartz_aerojet_ethanol_residuals.csv`, NASA CR-171714 |
+| Held residual | gas-side scale | measured over predicted heat flux, $1/(1 + d)$, lowest to highest of the 80 nozzle stations: 0.472 to 1.147 | `data/validation/bartz_aerojet_ethanol_residuals.csv`, NASA CR-171714 |
 | Published | channel roughness of a printed IN718 jacket | 5.3 to 33 um over all print angles | Stimpson et al. 2016, Raeymaekers and Berfield 2025 |
 
 ```yaml
@@ -34,7 +34,7 @@ stated_errors:
 - {input: pc, plus_minus: 0.5, percent: true, kind: standard, source: "calibration certificate"}
 ```
 
-`limit` means the value is inside the span, `standard` means one standard uncertainty. The heat-flux residuals apply to alcohol fuel and to Bartz 1957 as published. A design with a ratio table, another scale or the integral model gets no range for the gas side. The tests ran at 6 to 26 bar, and a design outside that is marked EXTRAPOLATED. The barrel stations are left out because some sit in the cold film near the injector, where the measured flux is close to zero (ratio down to 0.01).
+`limit` means the value is inside the span, `standard` means one standard uncertainty. The heat-flux residuals apply to alcohol fuel and to Bartz 1957 as published. A design with a ratio table, another scale or the integral model gets no range for the gas side. The tests ran at 6 to 26 bar, and a design outside that is marked EXTRAPOLATED. At 5 of the 80 stations, four of them just before the throat and one further up the convergent, the measured flux was above the prediction. That is the unsafe side for a wall temperature, so the whole range is used and no share of it is cut off. The barrel stations are left out for the reason given in the [comparison](heat-gas-side.md): Bartz has no injector model, and the flux at the face of the platelet injector is close to zero (ratio down to 0.01). All rows are tests without film cooling. A stated error on the gas-side scale is refused: it is the multiplier of a model, and a measurement error does not replace the residual of that model.
 
 In the app: Results, What-if sensitivity. It runs again by itself when the design changes, with 40 cooling stations and the IPA property table (demo engine: 14 s). In the report: section What-if sensitivity, left out with `--quick` or `--no-sensitivity`.
 
@@ -42,7 +42,7 @@ Demo engine (`demo_3kN_40bar`), peak hot wall 1163.5 K:
 
 | Input | Range | Peak hot wall, K | Jacket pressure drop, bar |
 |---|---|---|---|
-| Gas-side scale | 0.540 to 0.951 | 1023 to 1153 | 7.23 to 7.35 |
+| Gas-side scale | 0.472 to 1.147 | 991 to 1192 | 7.20 to 7.41 |
 | Channel roughness | 5.3 to 33 um | 1163.5 to 1163.5 | 3.61 to 20.0 |
 
 Checks (`tests/test_sensitivity.py`): the residual range against a separate sort of the file, the ends of a stated chamber pressure against two direct CEA calls, and the wall slope of the 40-station run against the full run (within 4 %).
