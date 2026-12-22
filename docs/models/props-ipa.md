@@ -39,7 +39,7 @@ From temperature and pressure the density is found by searching all roots of the
 
 | Limit | Value |
 |---|---|
-| Temperature | 280 to 600 K |
+| Temperature | 280 to 600 K. The liquid also from 255 to 280 K, see [cold fuel](#cold-fuel) |
 | Pressure | up to 50 MPa |
 | Boiling point | up to 506.9 K |
 | Near the critical point | the authors advise against it. Heat capacity errors reach 32 % there |
@@ -47,6 +47,36 @@ From temperature and pressure the density is found by searching all roots of the
 Outside these limits a request stops with an error unless `allow_extrapolation=True`.
 
 For cooling this means that density can be trusted, and heat capacity can be trusted up to 403 K. Above that no independent data exist. A jacket whose fuel comes within 10 K of 508 K at close to 47 bar needs care.
+
+<a id="cold-fuel"></a>
+### Cold fuel
+
+A tank outdoors in winter is below 280 K, where the equation of state ends. From 255 to 280 K the liquid follows the equations of [@greenperry2008handbook], which hold from 185 K. They give the change with temperature. The value at 280 K stays that of the main model, so nothing steps there.
+
+\[
+y(T, p) = y(280\,\mathrm{K}, p) \; \frac{y_h(T)}{y_h(280\,\mathrm{K})} \tag{2}
+\]
+
+\(y\) is density, heat capacity, viscosity or conductivity and \(y_h\) its handbook equation. Enthalpy and entropy are the integrals of the heat capacity.
+
+| Property | Equation, \(T\) in K | Table |
+|---|---|---|
+| Density, kmol/m³ | \(1.1799 / 0.2644^{\,1 + (1 - T/508.3)^{0.24653}}\) | 2-32 |
+| Heat capacity, J/(kmol K) | \(471710 - 4172.1\,T + 14.745\,T^2 - 0.0144\,T^3\) | 2-153 |
+| Viscosity, Pa s | \(\exp(-8.8918 + 2357.6/T - 0.91376 \ln T)\) | 2-313 |
+| Conductivity, W/(m K) | \(0.20161 - 0.00021529\,T\) | 2-315 |
+
+The coefficients were taken from the tables in the open library `chemicals`. The printed book has not been looked at.
+
+| Check at 255 to 280 K, with sources outside the model | Result |
+|---|---|
+| Density at 278.15 K and 1 bar [@kerscher2024viscosity] | +0.16 %. The measurement is good to 0.06 % |
+| Viscosity at 273.15 K [@kerscher2024viscosity] | +5.5 %. The measurement is good to 1.6 % |
+| Heat from 255 to 280 K, heat capacity of [@zabransky1996heat] | within 1 % |
+| Change of density, viscosity and conductivity to 280 K, [@vdi2010atlas] | within 0.3, 2 and 0.5 % |
+| Boiling pressure of the equation of state carried on, against a published equation from 250 K | within 4 % |
+
+Below 273 K no measurement is held, so results there are UNVALIDATED. The viscosity comes out too high, which makes friction and wall temperature too high. The speed of sound and \(c_v\) are the equation of state carried on. Every result that uses this range names it. Below 255 K the software stops and says what to do.
 
 ## Use in the software
 

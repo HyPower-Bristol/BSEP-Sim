@@ -222,7 +222,7 @@ def extension():
 def tornado():
     d = pd.read_csv(ROOT / "runs/demo_3kN_40bar_sensitivity.csv", comment="#")
     names = {"eta_cstar": "c* efficiency", "of": "O/F", "gas_scale": "heat-load scale", "liner_thickness": "liner thickness", "pc": "chamber pressure", "channel_height": "channel height",
-             "channel_width": "channel width", "n_channels": "channel count, ±1", "roughness": "roughness Ra", "delivery_pressure": "delivery pressure"}
+             "channel_width": "channel width", "n_channels": "channel count, ±1", "roughness": "roughness Ra", "delivery_pressure": "delivery pressure", "coolant_T_in": "coolant inlet"}
     s = Svg(830, 246, "Change of the peak hot wall and the jacket pressure drop for a 5 % step of each input")
     for x0, out, title, k in ((0, "T_wg_max_K", "Peak hot wall, K", 1.0), (430, "jacket_dp_bar", "Jacket pressure drop, bar", 1.0)):
         g = d[d.output == out].copy()

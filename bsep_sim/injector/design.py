@@ -120,7 +120,7 @@ def _fluids(res):
     ox = oxygen.state_Tp(T_o, pc + dpo, allow_extrapolation=True)
     if o.fuel == "IPA":
         fu = IPACoolant().state_Tp(T_f, pc + dpf)
-        mu_f = ipa_transport.viscosity_es(T_f, pc + dpf, allow_extrapolation=True)
+        mu_f = ipa_transport.liquid_viscosity(T_f, pc + dpf)
     else:
         from bsep_sim.heat.regen import CoolPropCoolant
         fu = CoolPropCoolant("Ethanol").state_Tp(T_f, pc + dpf)

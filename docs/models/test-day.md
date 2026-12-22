@@ -265,7 +265,7 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 - A change of injector CdA between cold and hot flow
 - The heat that the fuel brings back to the chamber from the jacket
 - Tank pressure falling through the burn
-- Fuel above 600 K, below 280 K, or outside 10 to 150 bar
+- Fuel above 600 K, below 255 K, or outside 10 to 150 bar
 - Chug, beyond the [screen](../guide/injector.md#stability) on the Injector stage
 
 ## References

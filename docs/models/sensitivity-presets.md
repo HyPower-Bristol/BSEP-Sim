@@ -23,6 +23,8 @@ The sensitivity moves one input at a time by a small step each way and runs the 
 
 For this engine the c\* efficiency and the mixture ratio set the wall temperature. The channel size hardly changes it, but it sets the pressure drop. An error of 5 % in the assumed c\* efficiency is worth 80 K on the wall, and that efficiency is only an input until the engine has been fired.
 
+Colder fuel makes the wall hotter. It is thicker, so it takes heat from the wall less well. Fuel 15 K colder raises the peak by 25 K. A fire on a cold day needs its own prediction.
+
 ```bash
 bsep sensitivity configs/demo_3kN_40bar.yaml --ipa-table
 bsep sensitivity configs/demo_3kN_40bar.yaml --inputs pc=2% of n_channels=1 --outputs T_wg_max_K jacket_dp_bar
@@ -42,7 +44,7 @@ Three things to know when reading it:
 
 - **The step is your choice.** The bars show what a change of that size does. They do not say how uncertain the input is.
 - **The thrust is held.** A step in chamber pressure changes the throat size while the channels stay as they are. To run one finished engine at another pressure, use the [throttle map](engine-throttle.md).
-- **A failed step is reported.** On the demo engine the colder coolant inlet falls below the 280 K where the fuel data start, so that input is judged from one side only.
+- **A failed step is reported.** If one of the two runs fails, that input is judged from the other side only and the table says so.
 
 ### Results for the demo engine
 
@@ -53,6 +55,7 @@ Three things to know when reading it:
 | | chamber pressure | 224.8 s | 227.2 s | 0.11 % |
 | Peak hot wall, 1,164 K | c\* efficiency | 1,085 K | 1,243 K | 1.36 % |
 | | O/F | 1,114 K | 1,209 K | 0.82 % |
+| | coolant inlet temperature | 1,189 K | 1,144 K | −0.39 % |
 | | heat-load scale | 1,153 K | 1,174 K | 0.18 % |
 | | liner thickness | 1,154 K | 1,172 K | 0.16 % |
 | Coolant outlet, 404 K | c\* efficiency | 389 K | 421 K | 0.78 % |
@@ -73,7 +76,7 @@ Three things to know when reading it:
 | Ideal Isp with O/F, from two CEA points | 0.97 to 1.03 | 75.9 s | 76.0 s | 0.998 |
 | \(\dfrac{d \ln I_{sp}}{d \ln p_c} = \dfrac{\varepsilon p_a}{p_c C_F}\) | 0.85 to 1.02 | 0.1012 | 0.1016 | 0.996 |
 | Spare fuel pressure with delivery pressure | 0.999 to 1.001 | 1 | 1 | 1.000 |
-| \(\dfrac{dT_{out}}{dT_{in}} = 1 - \dfrac{T_{out} - T_{in}}{T_0 - T_{b,mean}}\) | 0.8 to 1.05 | 0.940 | 0.791 | 1.19 |
+| \(\dfrac{dT_{out}}{dT_{in}} = 1 - \dfrac{T_{out} - T_{in}}{T_0 - T_{b,mean}}\) | 0.8 to 1.05 | 0.940 | 0.790 | 1.19 |
 
 The last one is outside its band. The formula holds the heat capacity constant, and the heat capacity of IPA rises quickly near its critical point.
 

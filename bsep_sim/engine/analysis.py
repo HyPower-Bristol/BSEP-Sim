@@ -238,6 +238,10 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
         res.flags.append(f"film {cfg.film.fraction:.0%} of fuel: two-stream-tube penalty (unmixed film = upper bound on "
                          f"the loss; over-predicted the CR-171714 penalty), film eta_c* {film_perf.eta_cstar:.3f} "
                          "multiplies the input eta_c*")
+    cold = [t for t in ([o.fuel_T] if o.fuel == "IPA" else []) + [k.T_in for k in cfg.cooling or [] if k.coolant == "IPA"] if t < 280.0]
+    if cold:
+        from bsep_sim.props import ipa
+        res.flags.append(f"fuel at {min(cold):.1f} K: {ipa.COLD_NOTE}")
     res.flags.append(f"Cf_amb is CEA 1-D ({'frozen' if o.frozen else 'shifting'}), no divergence/BL/separation loss "
                      f"(CEA ambient mode: {perf.amb_mode})")
     if o.eta_cstar < 0.95:
@@ -474,7 +478,7 @@ def performance_sweep(cfg: EngineConfig, of=None, pc=None, eps=None) -> list[dic
 
 
 def _ipa_table_class():
-    """The one tabulated IPA model of the suite: offdesign.IPATableWide (5 K x 5 bar, 280-600 K, 10-150 bar, liquid only
+    """The one tabulated IPA model of the suite: offdesign.IPATableWide (5 K x 5 bar, 255-600 K, 10-150 bar, liquid only
     below the critical pressure). It reproduces heat.regen.IPATableCoolant node for node over that class's 50-150 bar,
     285-600 K range (tests/test_extension.py), so `ipa_table=True` (the optimiser, the design studies) and the test-day
     code share one table. heat.regen.IPATableCoolant is kept only for the live server's own comparison."""

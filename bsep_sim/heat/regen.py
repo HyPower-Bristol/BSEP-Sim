@@ -472,10 +472,18 @@ class IPACoolant(ModuleRefPickle):
         self._cache.setdefault(key, []).append((T, r))
         return r
 
+    def _cold(self, T, p):
+        ipa = self._ipa
+        return ipa._state_cold(T, p, ipa.state_Trho(ipa.T_MIN, self._rho(ipa.T_MIN, p)))
+
     def state_Tp(self, T, p):
         ipa = self._ipa
-        if not (ipa.T_MIN <= T <= ipa.T_MAX) or p > ipa.P_MAX:
+        if not (ipa.T_COLD <= T <= ipa.T_MAX) or p > ipa.P_MAX:
             self.extrapolated_calls += 1
+        if ipa.T_COLD <= T < ipa.T_MIN:
+            self.flags.add(ipa.COLD_NOTE)
+            st = self._cold(T, p)
+            return SimpleState(T=T, p=p, rho=st.rho, h=st.h, cp=st.cp, mu=self._tr.liquid_viscosity(T, p), k=self._tr.liquid_conductivity(T, p))
         r = self._rho(T, p)
         st = ipa.state_Trho(T, r)
         mu = self._tr.viscosity_es(T, p, allow_extrapolation=True)
@@ -491,7 +499,7 @@ class IPACoolant(ModuleRefPickle):
 
     def state_ph(self, p, h):
         ipa = self._ipa
-        g = lambda T: ipa.state_Trho(T, self._rho(T, p)).h - h
+        g = lambda T: (self._cold(T, p) if ipa.T_COLD <= T < ipa.T_MIN else ipa.state_Trho(T, self._rho(T, p))).h - h
         ts = self.t_sat(p)
         hi = 1000.0
         if ts is not None:
@@ -501,16 +509,18 @@ class IPACoolant(ModuleRefPickle):
             hi = ts - 0.01
             if g(hi) < 0.0:
                 raise ValueError(f"two-phase: IPA enthalpy is beyond saturated liquid at {p / 1e5:.2f} bar (T_sat {ts:.1f} K)")
-        T = brentq(g, 250.0, hi, xtol=1e-9)
+        if g(ipa.T_COLD) > 0.0:
+            raise ValueError(f"2-propanol is held from {ipa.T_COLD:g} K, and the coolant is colder than that")
+        T = brentq(g, ipa.T_COLD, hi, xtol=1e-9)
         return self.state_Tp(T, p)
 
 
 class IPATableCoolant(ModuleRefPickle):
-    """Option for design studies (`analyze(..., ipa_table=True)`): IPACoolant tabulated on a 5 K x 5 bar grid (285-600 K,
+    """Option for design studies (`analyze(..., ipa_table=True)`): IPACoolant tabulated on a 5 K x 5 bar grid (255-600 K,
     50-150 bar), bilinear. One march takes about a second instead of 10-20 s. Pressures outside the grid and bulk
     enthalpies above the 600 K node raise ValueError; wall states above 600 K are clamped (Dittus-Boelter does not use
     them). Off by default; the comparison with IPACoolant is in docs/models/optimise.md."""
-    T = np.arange(285.0, 601.0, 5.0)
+    T = np.arange(255.0, 601.0, 5.0)
     P = np.arange(50.0, 151.0, 5.0) * 1e5
     _A = None
     _K = ("rho", "h", "cp", "mu", "k")
@@ -532,7 +542,10 @@ class IPATableCoolant(ModuleRefPickle):
 
     def _state(self, T, p, B):
         if T < self.T[0]:
-            raise ValueError(f"IPA table starts at {self.T[0]:g} K, got {T:.1f} K")
+            raise ValueError(f"2-propanol is held from {self.T[0]:g} K ({self.T[0] - 273.15:.0f} °C), and {T:.1f} K was asked for. Warm the fuel, or enter the temperature it has at the engine")
+        if T < 280.0:
+            from bsep_sim.props import ipa
+            self.flags.add(ipa.COLD_NOTE)
         j = min(int((T - self.T[0]) // 5.0), len(self.T) - 2)
         b = min((T - self.T[j]) / 5.0, 1.0)
         return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * B[j] + b * B[j + 1]))))

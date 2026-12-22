@@ -77,13 +77,13 @@ def _table_row(args):
 
 
 class IPATableWide:
-    """regen.IPACoolant tabulated on a 5 K x 5 bar grid, 280-600 K and 10-150 bar (the optimiser's IPATableCoolant
+    """regen.IPACoolant tabulated on a 5 K x 5 bar grid, 255-600 K and 10-150 bar (the optimiser's IPATableCoolant
     starts at 50 bar, above a test-day jacket at low Pc). Below the critical pressure only the liquid is tabulated:
     a bulk state at or above saturation raises 'two-phase' (the march reports it as infeasible: boiling is not
     modelled); wall states above saturation are clamped to the last liquid state (Dittus-Boelter does not use them).
     Within 5 K of saturation the grid is coarse. Built once from the direct model (about 1.5 minutes, serial) and
     cached in runs/cache; same model, bilinear."""
-    T = np.arange(280.0, 601.0, 5.0)
+    T = np.arange(255.0, 601.0, 5.0)
     P = np.arange(10.0, 151.0, 5.0) * 1e5
     _K = ("rho", "h", "cp", "mu", "k")
     _A = None
@@ -98,7 +98,7 @@ class IPATableWide:
 
     @classmethod
     def _load(cls):
-        f = CACHE_DIR / "ipa_table_wide_v2.npz"
+        f = CACHE_DIR / "ipa_table_wide_v3.npz"
         if f.exists():
             z = np.load(f)
             if z["T"].shape == cls.T.shape and z["P"].shape == cls.P.shape:
@@ -121,7 +121,10 @@ class IPATableWide:
     def _state(self, T, p, B):
         from bsep_sim.heat.regen import SimpleState
         if T < self.T[0]:
-            raise ValueError(f"IPA table starts at {self.T[0]:g} K, got {T:.1f} K")
+            raise ValueError(f"2-propanol is held from {self.T[0]:g} K ({self.T[0] - 273.15:.0f} °C), and {T:.1f} K was asked for. Warm the fuel, or enter the temperature it has at the engine")
+        if T < 280.0:
+            from bsep_sim.props import ipa
+            self.flags.add(ipa.COLD_NOTE)
         j = min(int((T - self.T[0]) // 5.0), len(self.T) - 2)
         b = min((T - self.T[j]) / 5.0, 1.0)
         return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * B[j] + b * B[j + 1]))))
@@ -545,6 +548,9 @@ class _Ctx:
             self.prov[f"cda_{side}"] = note
         self.old_area = hw.old_n2o_area(injector=inf is None or not inf.cda_ox)
         self.flags += self.old_area
+        if self.fuel_name == "IPA" and S.fuel_T < 280.0 and S.coolant != "WATER":
+            from bsep_sim.props import ipa
+            self.flags.append(f"fuel at {S.fuel_T:.1f} K: {ipa.COLD_NOTE}")
         self.n2o = n2o_model(cfg) if cfg.operating.oxidizer == "N2O" else None
         self.k_f, self.k_o = hw.k_lines_fuel, hw.k_lines_ox
         self.orif_f = S.jacket_orifice_cda or hw.orifice_cda_fuel
@@ -1107,6 +1113,8 @@ def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, f
             pred.infeasible = (f"coolant: {msg}  [the jacket reaches saturation or cannot pass this flow at this "
                                "jacket pressure; raise the jacket outlet pressure (outlet orifice / back-pressure) "
                                "or lower the heat load]")
+        elif msg.startswith("2-propanol is held from"):
+            pred.infeasible = msg
         elif S.p_fuel_delivery is not None or S.p_ox_delivery is not None:
             raise
         else:

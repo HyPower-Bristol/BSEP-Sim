@@ -75,7 +75,7 @@ def properties(fluid, T, p):
         from bsep_sim.props import ipa, ipa_transport
         st = IPACoolant().state_Tp(T, p)
         pv = ipa.saturation(T)[0] if T < 507.0 else None
-        return dict(rho=float(st.rho), mu=float(ipa_transport.viscosity_es(T, p, allow_extrapolation=True)),
+        return dict(rho=float(st.rho), mu=float(ipa_transport.liquid_viscosity(T, p)),
                     p_vap=None if pv is None else float(pv), kind="liquid" if pv is not None else "gas",
                     kappa=None, source="BSEP IPA equation of state and viscosity model")
     name = gas_name(fluid)

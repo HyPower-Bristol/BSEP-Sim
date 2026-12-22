@@ -103,6 +103,31 @@ def viscosity_es(T, p=None, allow_extrapolation=False):
     return float(s.viscosity() / (si.PASCAL * si.SECOND))
 
 
+# Below 280 K: Perry's Chemical Engineers' Handbook, 8th ed. (2008), Table 2-313 (viscosity, Pa s, 185.26 to 355.3 K) and Table 2-315 (conductivity, W/(m K), 185.26 to 425 K)
+_MU_COLD = (-8.8918, 2357.6, -0.91376)
+_K_COLD = (0.20161, -0.00021529)
+
+
+def _mu_cold(T):
+    a, b, c = _MU_COLD
+    return math.exp(a + b / T + c * math.log(T))
+
+
+def liquid_viscosity(T, p):
+    """Viscosity (Pa s) of the liquid for every use in the software: `viscosity_es`, and from 255 to 280 K its value at 280 K with the change of the handbook equation."""
+    if ipa.T_COLD <= T < ipa.T_MIN:
+        return viscosity_es(ipa.T_MIN, p, allow_extrapolation=True) * _mu_cold(T) / _mu_cold(ipa.T_MIN)
+    return viscosity_es(T, p, allow_extrapolation=True)
+
+
+def liquid_conductivity(T, p):
+    """Thermal conductivity (W/(m K)) of the liquid for every use in the software: `conductivity_ethanol_cs`, joined to the handbook equation below 280 K in the same way."""
+    if ipa.T_COLD <= T < ipa.T_MIN:
+        a, b = _K_COLD
+        return conductivity_ethanol_cs(ipa.T_MIN, p, allow_extrapolation=True) * (a + b * T) / (a + b * ipa.T_MIN)
+    return conductivity_ethanol_cs(T, p, allow_extrapolation=True)
+
+
 # Thermal conductivity: Hopp & Gross 2019 (IECR 58:20441) group-contribution entropy scaling on the homosegmented
 # GC PCP-SAFT of Sauer, Stavrou & Gross 2014 (IECR 53:14854). 2-propanol = 2 CH3 + 1 >CH + 1 OH.
 SAUER2014_HOMO = {  # m, sigma (A), epsilon/k (K), molar mass (g/mol): Sauer 2014 Tables 2, 3 (image-checked)

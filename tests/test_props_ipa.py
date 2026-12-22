@@ -85,7 +85,7 @@ def test_thermodynamic_consistency(T, p):
 
 def test_validity_guards():
     with pytest.raises(ValueError):
-        ipa.state_Tp(270.0, 0.1e6)
+        ipa.state_Tp(254.0, 0.1e6)
     with pytest.raises(ValueError):
         ipa.state_Tp(400.0, 60e6)
     with pytest.raises(ValueError):

@@ -76,7 +76,7 @@ class IPATable:
     c_p, other properties held) so that the equations stay smooth; such states (T >= T_sat(p) - 0.5 K) are reported
     as boiling and are not physical."""
 
-    def __init__(self, coolant, T=np.arange(280.0, 601.0, 5.0),
+    def __init__(self, coolant, T=np.arange(255.0, 601.0, 5.0),
                  p=np.array([1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90]) * 1e5):
         from bsep_sim.props import ipa
         self.T, self.p = np.asarray(T, float), np.asarray(p, float)
