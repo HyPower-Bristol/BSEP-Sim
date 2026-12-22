@@ -50,13 +50,13 @@ The heat transfer of the gas follows the chamber pressure and the mixture ratio.
 | \(\rho_c, h_c, A, \dot m\) | density, enthalpy, flow area and flow of the coolant in one channel | kg/m³, J/kg, m², kg/s |
 | \(q'\) | heat from the wall per length of channel | W/m |
 
-Below a Reynolds number of 10,000 the coolant uses the correlation of Gnielinski, and below 2,300 the laminar value for a rectangular channel. The heat capacity of IN718 is a published measurement with a stated error of 2 to 3 %. Between 800 and 1,100 K the source has no values and a straight line is used.
+Below a Reynolds number of 2,300 the coolant takes the laminar value for a rectangular channel. From there to 10,000 the value moves in a straight line to that of Dittus-Boelter at 10,000, a rule given by Gnielinski in 2013. The paper is not held. The heat capacity of IN718 is a published measurement with a stated error of 2 to 3 %. Between 800 and 1,100 K the source has no values and a straight line is used.
 
 ## Assumptions and valid range
 
 | Assumption or limit | Consequence |
 |---|---|
-| No boiling | the coolant is held just below its boiling point and the run is marked `BOILING`. Results after that mark are not valid |
+| No boiling | the coolant is carried on as a liquid above its boiling point and the run is marked `BULK BOILING`. Results after that mark are not valid |
 | No natural convection once the flow stops | the fuel left in the jacket heats evenly at each station. Set `soak_time` to follow it further, with boiling and dry-out, on the [heat after shutdown](heat-soak-back.md) page |
 | The outside of the closeout loses no heat | the closeout cools too slowly after the fire |
 | Eq. (3) and the start sequence are assumptions | set the sequence to the one your stand uses |

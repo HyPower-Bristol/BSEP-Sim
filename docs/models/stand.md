@@ -50,6 +50,11 @@ Further stands are saved from the page, or with `bsep stand save --stand file.ya
 
 `bsep_sim/engine/hardware.py` keeps its own `Stand` block for the limits used by Predict fire. The J1 record is made from it, so the two agree.
 
+<figure markdown>
+![A fire checked against the limits of the demo stand, and the readings to expect](../img/app/test-stand.webp)
+<figcaption>The demo engine at 40 bar on the made-up demo stand.</figcaption>
+</figure>
+
 <a id="readings"></a>
 ## Expected readings
 

@@ -56,7 +56,7 @@ s = ipa.state_Tp(350.0, 60e5)     # K, Pa. Gives rho, cp, h, w and more, per kg
 Ts = ipa.t_sat(20e5)              # K
 ```
 
-One full state takes about 13 ms. The cooling march can read from a table instead, which changes the wall temperature by about 0.1 K. `t_sat` is a fitted curve within 1 mK of the exact solution.
+One full state takes about 3 ms. The cooling march can read from a table instead, which changes the wall temperature by about 0.1 K. `t_sat` is a fitted curve within 1 mK of the exact solution.
 
 <a id="verification-implementation-against-the-papers-own-computed-tables"></a>
 ## Verification

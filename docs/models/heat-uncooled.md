@@ -65,6 +65,8 @@ a = c \left[ \frac{2 k t}{R_r R_v C_p \rho} \ln \left( 1 + \frac{R_r R_v C_p (T_
 
 SP-125 found it to agree closely with firings of such chambers. It holds for the chamber and throat. The code uses it at every station.
 
+The gas side must be Bartz. The integral model needs the wall temperatures of a cooling march and is refused.
+
 These are left out: conduction along the wall, start-up, thermal stress, oxidation, erosion of the throat (SP-125 gives 1.3 to 13 μm/s below 150 psia, listed as `unc_erosion_low` and `_high`), other ablative materials, throat inserts.
 
 ## Results on the demo engine

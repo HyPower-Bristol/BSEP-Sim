@@ -95,7 +95,7 @@ His thrust coefficients are about 1.5 percent higher than these. The contours ag
 
 ### Against the 2-D Euler solver
 
-The demo engine's nozzle (area ratio 6, length 85 %), fine grid, `tools/validate_optimum_bell.py`, stored in `data/validation/optimum_bell_euler.csv`:
+The demo engine's nozzle (area ratio 6, length 85 %) with γ = 1.2115, fine grid, `tools/validate_optimum_bell.py`, stored in `data/validation/optimum_bell_euler.csv`:
 
 | Bell | λ, Euler | λ, MOC |
 |---|---|---|
@@ -153,9 +153,9 @@ Checks: a cone with a given displacement is moved by \(\delta^* / \cos\theta\), 
 | Assumption or limit | Consequence |
 |---|---|
 | One value of \(\gamma\), from the frozen chamber gas | the real gas has a lower one further down the nozzle. `chamber.moc_gamma` changes it |
-| Design Mach number above 1.6 | an area ratio of 1.5 already needs 1.8, so this never binds |
-| Mass flow must agree within 0.5 % | very short bells fail this and are refused, with the design Mach number they would need |
-| Throat arc up to 60° | a contour that needs more is refused |
+| Area ratio above 1.5 | a smaller one is refused |
+| Mass flow of the ideal bell must agree within 0.5 % | very short bells fail this and are refused, with the design Mach number they would need. The optimum bell only reports its mass check |
+| Throat arc up to 45° for the ideal bell, 60° with the uniform start, 50° for the optimum bell | a contour that needs more is refused |
 
 ## Use in the software
 
@@ -174,7 +174,7 @@ The start angle and exit angle of the bell are results here. For the demo engine
 | Truncated ideal contour | 0.9855, calculated | 0.9847, 0.9853 | 225.0 s |
 | Optimum contour | 0.9861, calculated | see [above](#optimum-bell) | 225.1 s |
 
-The two bells are equally good. The parabola looks better in the engine calculation only because its value comes from a [chart](nozzle-losses.md#divergence) that reads 0.5 % higher than the flow solver here. Compare two shapes with the same method.
+The two bells are equally good. This table uses the engine's own γ of 1.236, so its values differ slightly from those above. The parabola looks better in the engine calculation only because its value comes from a [chart](nozzle-losses.md#divergence) that reads 0.4 % higher than the flow solver here. Compare two shapes with the same method.
 
 <a id="hand-checks"></a>
 ## Verification

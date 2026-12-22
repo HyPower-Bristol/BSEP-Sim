@@ -68,6 +68,11 @@ With the option on, the 2-D value is compared with the limit as well, and the wa
 
 ### The wall cell of the app
 
+<figure markdown>
+![Temperature and stress in the section at the hottest station](../img/app/cooling-cell.webp)
+<figcaption>The section at the hottest station of the demo engine, half a channel and half a rib to each side.</figcaption>
+</figure>
+
 The cell at the hottest station (temperature and stress, thermocouple readings) is this ring section, solved with scikit-fem and drawn unrolled. It was flat before.
 
 | Design | March | Flat cell, before | Ring cell, now | Change | Peak hot-face von Mises, before and now |

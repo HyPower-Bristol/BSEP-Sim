@@ -28,7 +28,7 @@ With 3, 6 and 12 elements, at two pressure drops, the nozzle and inlet radii of 
 |---|---|---:|---:|
 | 0.20 and 0.20 | Chug gain sum | 2.500 | 2.500 |
 | 0.20 and 0.20 | Spare fuel pressure | 15.13 bar | 15.13 bar |
-| 0.30 and 0.25 | Discharge coefficient, fuel | 0.0852 | 0.0852 |
+| 0.30 and 0.25 | Discharge coefficient, fuel | 0.0862 | 0.0862 |
 | 0.30 and 0.25 | Chug gain sum | 1.697 | 1.697 |
 | 0.30 and 0.25 | Spare fuel pressure | 13.13 bar | 13.13 bar |
 | 0.30 and 0.25 | Spare LOx pressure | 20.00 bar | 20.00 bar |

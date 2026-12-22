@@ -36,6 +36,11 @@ Two models are available. The 2-D one solves the conduction in the [ring section
 In the liner the temperature falls by 38 K for each 0.1 mm. An error of 0.1 mm in the depth of the hole therefore matters more than the error of the sensor.
 
 <a id="inverse"></a>
+<figure markdown>
+![Predicted readings at three depths in the liner](../img/app/cooling-tc.webp)
+<figcaption>The card on the Cooling page. Each reading is given for every heat-load basis.</figcaption>
+</figure>
+
 ## Hot wall from readings
 
 **Two sensors in the liner** at different depths give the heat flux without any model of the gas.
@@ -91,7 +96,7 @@ Give \(\tau\) with `--tau` to see the reading during a [start](transient-regen.m
 | Flat slab by hand at 0.5 mm | within 2 % |
 | Step and ramp of Eq. (2) | exact |
 
-The conductivity comes from the [liner material table](../sources/index.md). The gas side follows [@bartz1957simple].
+The conductivity comes from the [liner material table](../sources/materials-liners.md). The gas side follows [@bartz1957simple].
 
 ## Validation
 

@@ -58,7 +58,7 @@ An input takes part when its state is **Range**. **Limit** keeps a result inside
 | Solve to a target | the value of one input that gives a result | about a minute |
 
 <a id="study-materials"></a>
-**Compare materials** measures every liner against the hot-wall limit of the design. Check each one against its own limit in the [material library](../guide/material.md#the-library).
+**Compare materials** measures every liner against its own hot-wall limit from the [material library](../guide/material.md#the-library). A stricter limit that you typed for a liner is used for that liner.
 
 <a id="study-couple"></a>
 **O/F and p<sub>c</sub> map** resizes the throat at each point to keep the thrust. The best point is the highest specific impulse with the wall under its limit and fuel pressure to spare.
@@ -149,6 +149,7 @@ bsep sweep configs/demo_3kN_40bar.yaml --kind altitude
 
 | Kind | What varies | What it finds |
 |---|---|---|
+| `grid`, the default | mixture ratio, chamber pressure and area ratio together | a table |
 | `of` | mixture ratio, at one or more pressures | the ratio of highest c\* and Isp |
 | `pc` | chamber pressure | performance and throat size |
 | `eps` | area ratio | the best area ratio at sea level |
@@ -202,7 +203,7 @@ It counts the unknowns and the equations. If there is one fixed value too many, 
 ## Limits
 
 - Structure is not part of the search in the app. The chosen design is checked afterwards.
-- [Chug](../guide/injector.md#stability) is recorded and does not steer the search.
+- The study board has no chug limit. In a study file the metric `chug_margin` can be a constraint. A value above 0 is stable for any delay.
 - The channel macros need one cooling circuit and a parabolic bell. The split macro needs a single-pass jacket.
 - The property table covers IPA from 280 to 600 K.
 - Trade-offs contain many designs that are nearly the same.

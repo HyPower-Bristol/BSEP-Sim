@@ -77,7 +77,7 @@ All 12 developed-bend values are within the 20 % Taylor states for about 90 % of
 ### Limits
 
 - **Throat gain.** The throat arc is short, so a bend-entry error applies there and the predicted wall temperature is likely to be too low. Compare with `curvature: none` before taking credit for it.
-- **Range.** The data are hydrogen and nitrogen at high Re. The demo engine runs IPA at Reynolds numbers of 8 × 10³ to 7 × 10⁴ with \(2R/D_h\) down to 16, outside Meyer's range at every station. The run flag counts the stations inside that range.
+- **Range.** The data are hydrogen and nitrogen at high Re. At the stations where the factor acts, the demo engine runs IPA at Reynolds numbers of 8 × 10³ to 7 × 10⁴ with \(2R/D_h\) down to 16, outside Meyer's range at every station. The run flag counts the stations inside that range.
 - No upstream or downstream influence of a bend. Meyer saw the effect last 15 to 20 \(D_h\) past the bend.
 - UNVALIDATED for liquid coolants. No uncertainty is attached.
 - The [sector solver](fast-cht-sector.md) has its own switch for the same factor.
@@ -107,7 +107,7 @@ B = \frac{Gr}{Re_b^{2.7}}, \quad Gr = \frac{g \, \rho_b (\rho_b - \rho_m) D_h^3}
 
 Demo engine: \(B\) is at most 5.6 × 10⁻⁷, which is 6 % of the limit, at the coolant inlet. \(K\) is at most 2.9 × 10⁻⁶ at x = 42 mm, nearly all from the narrowing channel. Heating alone gives 1.5 × 10⁻⁷.
 
-The near-pseudo-critical bulk screen (Hendricks region IV) is separate, see [boiling and critical screens](heat-boiling.md).
+The near-pseudo-critical bulk screen (Hendricks region IV) is separate, see [near-critical screening](heat-coolant-oxygen.md#near-critical-screening).
 
 ## Hand calculations
 

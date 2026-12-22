@@ -281,12 +281,16 @@ dialog.zoom img{display:block;max-width:none;width:min(96vw,1440px);height:auto}
 [data-md-color-scheme] .md-typeset .panel{border:1px solid var(--card-line);background:var(--surf);padding:0 .6rem .4rem;font-size:.66rem;line-height:1.5}
 [data-md-color-scheme] .md-typeset .panel h3{margin:0 -.6rem .45rem;padding:.2rem .6rem;background:var(--head);border-bottom:1px solid var(--head-line);border-top:3px solid var(--mod);font-size:.68rem;color:var(--mod)}
 [data-md-color-scheme] .md-typeset .panel p{margin:.35rem 0}
-[data-md-color-scheme] .md-typeset .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem;margin:.6rem 0 1.4rem;font-size:.6rem;line-height:1.4}
+[data-md-color-scheme] .md-typeset .tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem;margin:.6rem 0 1.4rem;font-size:.6rem;line-height:1.4}
 [data-md-color-scheme] .md-typeset .tiles a{display:block;border:1px solid var(--card-line);border-top:3px solid var(--mod);background:var(--surf);padding:.3rem .45rem .4rem;color:var(--ink2);text-decoration:none}
 [data-md-color-scheme] .md-typeset .tiles a:hover{background:var(--hover)}
 [data-md-color-scheme] .md-typeset .tiles b{display:flex;align-items:center;gap:.25rem;color:var(--mod);font-weight:600;font-size:.66rem;margin-bottom:.1rem}
 [data-md-color-scheme] .md-typeset .tiles svg{width:.9rem;height:.9rem;flex:none}
 [data-md-color-scheme] .md-typeset p>a.full{margin:.4rem 0}
+[data-md-color-scheme] .md-typeset .shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:.6rem 0 1.4rem}
+[data-md-color-scheme] .md-typeset .shots figure{margin:0;width:auto;max-width:none}
+[data-md-color-scheme] .md-typeset .shots :is(img,svg){width:100%;height:8.4rem;object-fit:cover;object-position:left top;display:block}
+[data-md-color-scheme] .md-typeset .shots figcaption{font-size:.6rem;margin:.25rem 0 0}
 
 /* search results: a floating window of the app */
 [data-md-color-scheme] .md-search__output{border-radius:0}
@@ -314,6 +318,7 @@ dialog.zoom img{display:block;max-width:none;width:min(96vw,1440px);height:auto}
 @media (max-width:59.9844em){
   [data-md-color-scheme] .md-typeset :is(.hero,.panels){grid-template-columns:minmax(0,1fr)}
   [data-md-color-scheme] .md-typeset .tiles{grid-template-columns:repeat(auto-fill,minmax(8.4rem,1fr))}
+  [data-md-color-scheme] .md-typeset .shots{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:44.9844em){
   [data-md-color-scheme] .md-content__inner{padding:0 .8rem}

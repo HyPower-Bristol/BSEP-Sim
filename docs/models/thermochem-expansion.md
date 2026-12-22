@@ -5,7 +5,7 @@ facts:
   features: [E21, E22]
   Known error: Within 0.02 % of the output of CEA
   Not covered: The point where the gas freezes is an input. Neither option works with a fuel film
-  Used in: "Off by default. Config `operating.finite_area` and `operating.freeze_eps`, `bsep gas`"
+  Used in: "Off by default. Config `operating.finite_area` and `operating.freeze_eps`, `bsep gas`, `bsep run`, `bsep sweep`, the extension study and the exhaust loads"
   Code: "`bsep_sim/thermochem/expansion.py`, tests in `tests/test_thermochem_expansion.py`"
 ---
 # Combustion products, finite-area combustor and freeze point
@@ -74,7 +74,7 @@ The freeze area ratio is an input. This model does not predict it. The [kinetic 
 ## Limits
 
 - Neither option works with a film block.
-- The transient, the kinetic loss and the flow-field solver keep their own infinite-area expansion. The gas-side heat transfer uses the mass flow of the engine, which includes the finite-area effect.
+- The transient, the boundary-layer and kinetic losses and the flow-field solver keep their own infinite-area expansion. The gas-side heat transfer uses the mass flow of the engine, which includes the finite-area effect.
 - A freeze point with a condensed product (graphite in very rich mixtures) stops with a message.
 - Heat loss and friction in the chamber are not in the finite-area model.
 

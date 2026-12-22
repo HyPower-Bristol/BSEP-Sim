@@ -84,7 +84,12 @@ F_{ceiling} = \int_{x_{sep}}^{x_e} 2 r \, (p_a - p_w) \, dx \tag{5}
 
 The factor \(2 r\) is the projected width of half the circumference. No constant is fitted. `start_ramp` gives both loads over the chamber pressures of a start.
 
-Run `bsep sideload CONFIG`, or press **Side load at start** on the Nozzle page. For the demo engine at sea level the ceiling is 230 N at 2 bar, 101 N at 9.7 bar and zero from 16.2 bar, where the nozzle flows full. These are the largest values within the range. The ceiling still rises towards lower pressures, and below 2 times ambient the criterion does not hold, so the first moments of a start are NOT CHECKED. A chamber pressure below that is refused.
+Run `bsep sideload CONFIG`, or press **Side load at start** on the Nozzle page. For the demo engine at sea level the ceiling is 230 N at 2 bar, 101 N at 9.7 bar and zero from 16.2 bar, where the nozzle flows full. The side load keeps the γ of the design point. `bsep run` finds γ again at each pressure and puts full flow at 16.8 bar. Use the higher value. These are the largest values within the range. The ceiling still rises towards lower pressures, and below 2 times ambient the criterion does not hold, so the first moments of a start are NOT CHECKED. A chamber pressure below that is refused.
+
+<figure markdown>
+![Side load of the demo engine against chamber pressure](../img/app/nozzle-side.webp)
+<figcaption>The card on the Nozzle page for the demo engine. The ceiling falls to zero where the nozzle flows full.</figcaption>
+</figure>
 
 Just before the nozzle flows full the screen of Eq. (4) is above the ceiling, because it moves the separation point by a length that no longer fits inside the nozzle.
 

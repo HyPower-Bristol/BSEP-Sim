@@ -73,7 +73,7 @@ The values are for the demo engine. Design to the first one, and check the engin
 
 **Wall cell at the hottest station** solves the liner and rib in two dimensions. Its peak is higher than the main result, by 28 K for the demo engine, because the metal over a rib is further from the coolant. Switch **2-D wall section** on under Screens to compare that value with the limit along the whole engine. While it is off, a margin under 80 K reads **Check**.
 
-**Coolant Reynolds number, lowest** says whether the flow is fast enough for the cooling formula. The demo engine has 4,774 at the cold inlet, below the 10,000 of the formula, so 18 of its 120 stations read [not checked](../models/regen-cooling.md#coolant-reynolds-number).
+**Coolant Reynolds number, lowest** says whether the flow is fast enough for the cooling formula. The demo engine has about 4,800 at the cold inlet, below the 10,000 of the formula, so 18 of its 120 stations read [not checked](../models/regen-cooling.md#coolant-reynolds-number).
 
 **Coolant margin** compares the coolant with its pseudo-critical temperature. The other cards below it are switched on when you need them. They cover start-up and shutdown, thermocouples, [roughness](../models/heat-roughness.md), a [coating, axial conduction and a blocked channel](../models/heat-survival-screens.md).
 

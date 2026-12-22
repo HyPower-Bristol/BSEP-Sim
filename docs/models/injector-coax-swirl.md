@@ -63,7 +63,7 @@ The last three follow from the balance of momentum of the two sheets. The source
 | Assumption or limit | Consequence |
 |---|---|
 | The sheets merge completely | sheets that only touch give another angle |
-| No pulsation | elements with a recess number near 1 are known to pulse |
+| No pulsation | a coaxial element can pulse by itself [@bazarov1998liquid], and nothing here checks for it |
 | The post stays cold | it is heated by the fuel in reality |
 
 ## Use in the software
@@ -85,7 +85,7 @@ The same flow can be shown with several pressure drops, because the size or the 
 
 | Row | Size | Discharge coefficient | Used for |
 |---|---|---|---|
-| Design value | none | none | your input. Feed budget, chug screen and cold flow use it |
+| Design value | none | none | your input. Feed budget, the Stability card and cold flow use it. The chug screen of `bsep injector` uses the next row |
 | Listed element, with friction | element table | with friction, or your [measured value](injector-geometry.md) | what the element needs |
 | Listed element, no friction | element table | without friction | lower limit |
 | First size, with friction | before it is enlarged for friction | with friction | shows why the element was enlarged |

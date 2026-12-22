@@ -46,7 +46,7 @@ q_{peak} = \frac{\pi}{24} h_{fg} \, \rho_v^{1/2} \left[ \sigma g (\rho_l - \rho_
 | \(x_l\) | share of the coolant that is still liquid | none |
 | \(E\), \(E_{sat}\) | heat taken up, and that at which boiling starts | J |
 | \(m\), \(h_{fg}\) | mass of coolant and its heat of evaporation | kg, J/kg |
-| \(q_{peak}\), \(q_{min}\) | largest flux of nucleate boiling, after Zuber, and smallest of film boiling | W/m² |
+| \(q_{peak}\), \(q_{min}\) | largest flux of nucleate boiling, after Zuber as given in [@lienhard1973extended], and smallest of film boiling | W/m² |
 | \(\rho_l\), \(\rho_v\), \(\sigma\) | density of liquid and vapour, surface tension | kg/m³, N/m |
 
 ### Two bounds beyond the peak flux

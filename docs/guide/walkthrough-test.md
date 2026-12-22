@@ -79,6 +79,11 @@ Raising the pressure in the jacket fixes this without raising the chamber pressu
 
 Open **T2 Envelope** and press **Draw the map** to see every combination of chamber pressure and mixture ratio at once. Each cell is marked as allowed, close to a limit, not shown to be safe or over a limit, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
 
+<figure markdown>
+![Map of chamber pressure and mixture ratio, coloured by the result of each cell](../img/app/test-envelope.webp)
+<figcaption>The map of the demo engine. The circle is the fire of step 2.</figcaption>
+</figure>
+
 The map fills in between the fires it has solved, and it takes the worse of two neighbours where one of them can boil. The design point itself is always one of the solved fires. On the first map it reads **Not shown to be safe**, as in step 2, and the cells just below 40 bar read **Over a limit**, because the next fire solved below it is at 32 bar and fails. No cell is marked as allowed, since chug is not shown to be stable anywhere. Predict every fire you plan on its own, as in step 2.
 
 ```bash

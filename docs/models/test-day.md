@@ -25,6 +25,7 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 | T5 Cold flow | predict a water flow test |
 | T6 After the fire | compare the data with the prediction |
 | T7 Calibration | choose which measured values the next prediction uses |
+| T8 Stand | check a fire against the limits of a [test stand](stand.md), list the expected readings, plan a water run and get safe distances |
 
 <a id="frozen-copy-in-test-mode"></a>
 <a id="as-built-hardware-in-the-app"></a>
@@ -122,7 +123,7 @@ bsep envelope configs/demo_3kN_40bar.yaml --pc 25:45:5 --of 1.0:1.6:4
 !!! warning "Check each planned fire on its own"
     The map can miss boiling between two grid points. If one point is above the critical pressure of the fuel and the next is below it, the whole gap is shown without the boiling limit. For the demo engine the map marks 36 and 38 bar at O/F 1.2 as close to a limit, and `bsep fire` fails both with a critical heat flux margin of 0.6. Run `bsep fire` for every setting you intend to use.
 
-To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` works for `bsep fire` and has no effect on `bsep envelope`.
+To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` of `bsep fire` and `bsep envelope` does it for one run.
 
 ## Test plan
 
@@ -257,9 +258,9 @@ Every result in test mode has a hand check beside it, built from the numbers on 
 - Hot spots. The wall model is 1-D, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
 - A change of injector CdA between cold and hot flow
 - The heat that the fuel brings back to the chamber from the jacket
-- Tank pressure falling through the burn
+- Tank pressure falling through the burn. The [feed model](feed-system.md#burn) calculates it
 - Fuel above 600 K, below 280 K, or outside 10 to 150 bar
-- Chug, beyond the [screen](../guide/injector.md#stability) on the Injector stage
+- A delay for chug with LOx and IPA. The chug row uses the [stability screen](stability.md#what-it-says)
 
 ## References
 

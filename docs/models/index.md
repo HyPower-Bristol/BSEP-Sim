@@ -29,6 +29,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [2-D nozzle flow (Euler)](fast-cfd.md) | wall pressure, thrust and flow field without viscosity |
 | [Streamlines and the sonic line](flow-lines.md) | where the gas goes, and where it reaches the speed of sound |
 | [Exhaust on the stand](exhaust-loads.md) | force and heat on a deflector, and plume radiation |
+| [Nozzle extension and swap](nozzle-extension.md) | thrust, separation, joint and mass of a longer, shorter or other nozzle |
 
 ## Propellants and properties
 

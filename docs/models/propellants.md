@@ -16,10 +16,10 @@ The software is built around LOx and IPA, and most of its checks were made with 
 |---|---|---|---|---|
 | LOx and IPA | yes | IPA | swirl or orifice | yes |
 | LOx and ethanol | yes | ethanol | swirl or orifice | yes |
-| N₂O and IPA or ethanol | yes | the fuel only | orifice, [boiling flow](injector-n2o.md) | yes, with N₂O pushing itself |
-| LOx and methane | yes | methane, UNVALIDATED | orifice | yes |
-| LOx and RP-1 | yes | n-dodecane in its place, UNVALIDATED | orifice | yes |
-| IPA or ethanol with up to 50 % water | yes | refused | refused | without a jacket |
+| N₂O and IPA or ethanol | yes | the fuel only | orifice, with [boiling flow](injector-n2o.md), or an [element type](injector-types.md) other than coaxial swirl | yes, with N₂O pushing itself |
+| LOx and methane | yes | methane, UNVALIDATED | orifice or an element type other than coaxial swirl | yes |
+| LOx and RP-1 | yes | n-dodecane in its place, UNVALIDATED | orifice or an element type other than coaxial swirl | yes |
+| IPA or ethanol with less than 50 % water | yes | refused | refused | pressure budget only, without a jacket |
 
 ```yaml
 operating:
@@ -43,7 +43,7 @@ H(T) = \Delta_f H^\circ + \int_{298.15}^{T} c_p \, dT + \left( H_{real} - H_{ide
 |---|---|
 | Ethanol | [@schroeder2014ethanol] |
 | N₂O | [@lemmon2006short] |
-| Methane | CoolProp. Above its critical temperature at 1 atm, which is within 0.4 % at 40 bar |
+| Methane | CoolProp. At 1 atm, which is within 0.4 % of the value at 40 bar above the critical temperature. A temperature between 111.7 K and the critical 190.6 K is refused, because methane is a gas there at 1 atm |
 | RP-1 | n-dodecane, and the result is marked |
 
 Here \(H\) is the molar enthalpy in J/mol, \(\Delta_f H^\circ\) the enthalpy of formation and \(c_p\) the heat capacity.
@@ -123,7 +123,7 @@ The best O/F is checked against a scan in steps of 0.05, and c\* against \(\sqrt
 
 ## Validation
 
-None for pairs other than LOx and IPA.
+No ideal performance is compared with a measurement for any pair. For LOx and ethanol the [thrust coefficient](nozzle-losses.md#validation) and the [gas-side heat flux](heat-gas-side.md#validation) are compared with tests. Nothing is held for the other pairs.
 
 ## References
 

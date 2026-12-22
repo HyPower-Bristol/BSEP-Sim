@@ -28,6 +28,11 @@ bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 
 | time for 25 mm steel to reach 1600 K | 4.8 to 15 s |
 | radiation at 0.5 m beside the plume | 0.3 to 3.0 kW/m² |
 
+<figure markdown>
+![The card with the inputs of the deflector and the loads on it](../img/app/nozzle-exhaust.webp)
+<figcaption>The card on the Nozzle page, with a flat plate at 0.5 m and 30°.</figcaption>
+</figure>
+
 ## Method
 
 ### Force
@@ -111,7 +116,7 @@ The value used is at or above every tip and every reading between them. Far from
 - 1000 N at 30°: 1000 × 0.25 = 250 N along and 1000 × 0.5 × 0.866 = 433 N across.
 - Exit flow of the demo engine: \(\rho V^2 A\) = 0.1928 × 2291.9² × 0.002995 = 3033 N, less 33 N for the exit pressure below ambient, is 3000 N, the thrust.
 - A surface facing an endless cylinder of radius 1 m at 5 m sees 1/5 of its view filled. The code gives 0.200. Both views also agree within 2 % with 400 000 counted rays.
-- Oblique shock at Mach 3 and 20°: p₂/p₁ 3.771 and Mach 1.994, as in NACA Report 1135.
+- Oblique shock at Mach 3 and 20°: p₂/p₁ 3.771 and Mach 1.994, as in NACA Report 1135 [@ames1953equations].
 
 ## Limits
 

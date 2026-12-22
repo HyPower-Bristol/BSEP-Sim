@@ -28,7 +28,7 @@ SP-125 is [@huzel1967design] and SP-8089 is [@gill1976liquid].
 | Downstream throat radius over R_t | 0.382 for a bell | SP-125, printed page 91 |
 | Bell length over a 15° cone | up to 0.80 | SP-125, printed page 91 |
 | Cone half angle | 12° to 18° | SP-125, printed page 90 |
-| Lowest coolant Reynolds number | above 10⁴ | Usual lower limit of Dittus-Boelter in heat-transfer textbooks. No held copy |
+| Lowest coolant Reynolds number | above 10⁴ | Lower limit of Dittus-Boelter, tube measurements in NACA Report 1020 [@humble1951measurements] |
 | Coolant pressure over critical pressure, when below 1 | 0.3 to 0.7 | SP-125, printed page 106, for nucleate boiling |
 
 **L\* for alcohols.** Table 4-1 has no row for alcohol, methane or N₂O. The LOx/RP-1 row stands in and the note says so. The same page says that the least L\* that works can only be found by firing.
@@ -39,7 +39,7 @@ SP-125 is [@huzel1967design] and SP-8089 is [@gill1976liquid].
 
 ## Demo engine
 
-The demo engine lies inside the ranges for injector pressure drop, L\*, convergent angle and upstream throat radius. Outside: contraction ratio 6 (above), stay time 1.7 ms (below), downstream throat radius 0.8 R_t (above), bell length 0.85 (above) and the lowest coolant Reynolds number, 4800 at the cold inlet (below). At that Reynolds number Dittus-Boelter overstates the coolant coefficient, so the inlet end of the jacket runs hotter than the march shows.
+The demo engine lies inside the ranges for injector pressure drop, L\*, convergent angle and upstream throat radius. Outside: contraction ratio 6 (above), stay time 1.7 ms (below), downstream throat radius 0.8 times the throat radius (above), bell length 0.85 (above) and the lowest coolant Reynolds number, 4800 at the cold inlet (below). At that Reynolds number Dittus-Boelter overstates the coolant coefficient, so the inlet end of the jacket runs hotter than the march shows.
 
 ## Checks
 

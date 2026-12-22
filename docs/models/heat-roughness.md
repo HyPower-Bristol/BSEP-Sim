@@ -57,7 +57,7 @@ The factor jumps from 1 at the limit you choose. The authors of the second one c
 | Assumption or limit | Consequence |
 |---|---|
 | Friction and heat transfer as in a pipe | a nozzle accelerates the gas, which thins the layer |
-| Eq. (1) is a textbook form | its original paper could not be read |
+| Eq. (1) is a textbook form, named after Norris | his paper of 1971 could not be read |
 | Eq. (3) for heights of 2.5 to 26 µm | it was up to 113 % too high at the small end and 28 % too low at the large end |
 | Skewness of 0 unless given | not known for printed walls |
 | No laminar flow | rough walls trip a laminar layer, and the measured heat flux then rises 3 to 4 times |

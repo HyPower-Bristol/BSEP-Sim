@@ -17,6 +17,11 @@ bsep manifold configs/demo_3kN_40bar.yaml                       # smallest ring 
 bsep manifold configs/demo_3kN_40bar.yaml --shape 6.3 1.75 2    # check one ring: side at a port, side midway, ports
 ```
 
+<figure markdown>
+![The ring side against angle and the flow of each channel](../img/app/feed-manifold.webp)
+<figcaption>The ring that the app sizes for the demo engine.</figcaption>
+</figure>
+
 ## <a id="shape"></a>Shape
 
 The ring has a square section on the wall of the jacket end it feeds. Its area is largest at each port and falls linearly with angle to the point midway between ports. Ports sit midway between two channels. Three numbers fix a ring: the side at a port, the side midway and the number of ports.

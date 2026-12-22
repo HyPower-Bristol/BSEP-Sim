@@ -21,6 +21,11 @@ bsep feed engine.yaml --fire-csv fire.csv --p-amb 1.01 --tank-fuel 57.0 --tank-o
 
 The second form takes flow, delivery pressure and temperature from a reduced fire ([test day](test-day.md)). A reduced fire does not hold the tank pressures, so they are given. The command writes `feed_system_calibrated.yaml`.
 
+<figure markdown>
+![Three made-up fires with the loss factor and orifice area found from them](../img/app/feed-calibration.webp)
+<figcaption>The card on the Feed page with its three made-up fires.</figcaption>
+</figure>
+
 ## Readings
 
 For each line: the flow, the gas pressure in the tank and the static pressure at the engine inlet, all over the same steady window and absolute. Optional: the pressures on both sides of the orifice, the liquid temperature, the liquid height, and the stated errors of the flow and the pressures.

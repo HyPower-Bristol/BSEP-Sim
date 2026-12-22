@@ -81,14 +81,14 @@ Each of these two rests on a single source and has not been compared with other 
 
 | Condition | Limit | What the software does |
 |---|---|---|
-| IPA injection state | 280 to 600 K, up to 50 MPa | raises an error outside it |
-| LOx injection state | up to 300 K and 80 MPa | raises an error outside it |
+| IPA injection state | 280 to 600 K, up to 50 MPa. An engine run takes the enthalpy at 1 atm, so above about 470 K the value is that of vapour and the Isp reads up to 4 s high | raises an error outside it |
+| LOx injection state | up to 300 K and 80 MPa. Give `ox_p` together with `ox_T` | raises an error outside it |
 | Combustion | complete, at equilibrium | losses enter through the c* efficiency |
 | Combustion gas | mixture of ideal gases | real-gas effects at 50 to 80 bar are not captured |
 
 ### Not modelled
 
-- Condensed carbon at low mixture ratio is not included.
+- Condensed carbon appears in the equilibrium result at low mixture ratio, from about O/F 0.8 down for LOx and IPA. Slow soot chemistry and the lag of the particles are not included.
 - Finite reaction rates in the nozzle are a [separate loss](nozzle-losses.md).
 - Droplets and other two-phase losses are not included.
 
@@ -145,7 +145,7 @@ A pass limit of ±0.5 s was fixed before the code was written. The study does no
 
 ### Shifting and frozen expansion side by side
 
-`bsep sweep of CONFIG --frozen both` and the O/F study in the app give both. Shifting lets the composition follow equilibrium all the way to the exit and is the upper bound. Frozen keeps the chamber composition and is the lower one. The [reaction-rate loss](nozzle-losses.md) places a real nozzle between them.
+`bsep sweep CONFIG --kind of --frozen both` and the O/F study in the app give both. Shifting lets the composition follow equilibrium all the way to the exit and is the upper bound. Frozen keeps the chamber composition and is the lower one. The [reaction-rate loss](nozzle-losses.md) places a real nozzle between them.
 
 The same 39 cases were solved again with Cantera 3.2.0, a separate equilibrium solver with its own property file (`nasa_gas.yaml`, NASA TM-4513 polynomials, where CEA uses the later nine-term fits). Both start from the same reactant enthalpies. LOx with IPA, methane and RP-1, two or three mixture ratios each, 20 to 80 bar, area ratio 4 to 60. `tools/validate_expansion.py`, stored in `data/validation/expansion_shifting_frozen.csv`.
 

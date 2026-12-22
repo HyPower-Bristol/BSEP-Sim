@@ -19,6 +19,11 @@ bsep examples --csv all.csv
 
 In the app, open **Worked examples** on the Results tab. The examples do not use the design on screen.
 
+<figure markdown>
+![The list of worked examples with one opened](../img/app/worked-examples.webp)
+<figcaption>Worked examples in the app. A click opens the numbers and the steps.</figcaption>
+</figure>
+
 The band is the largest difference that counts as agreement. It follows from the digits the source prints or from how well its chart can be read. Units are those of the source.
 
 <!-- examples: written by python -m bsep_sim.validation.examples docs -->

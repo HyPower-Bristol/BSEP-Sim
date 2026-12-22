@@ -54,7 +54,7 @@ Two choices in this list change the result.
 - The constant is the 1957 value, obtained by matching the throat of the 1955 boundary-layer solution. The later value of 0.0225 from [@bartz1965turbulent] is selected with `gas_side_constant: bartz_1965`. Neither has been adjusted to data here.
 - Frozen chamber properties are the default because the paper says predictions run low when species recombine at the wall, which implies properties without reaction. The calorimeter data agree. With equilibrium properties the mean error in the nozzle rises to between +275 % and +525 %.
 
-The code also holds the paper's own fallbacks for the Prandtl number (Eq. 8) and viscosity (Eq. 9), which are off by default, and the adiabatic-wall driving temperature of [@huzel1971design], selected with `driving="Taw"`.
+The function `heat_flux` can also use the adiabatic-wall driving temperature of [@huzel1971design], with `driving="Taw"`. No config field selects it.
 
 ## Assumptions and valid range
 
@@ -68,7 +68,7 @@ The paper states no numerical accuracy. It expects low predictions with strong g
 
 ### Laminarisation
 
-Strong acceleration can turn the layer laminar at the throat. [@ewen1977liquid] gives the acceleration parameter as \(K Re_{D_*} = 2 \sqrt{2 r_t / (R_u (\gamma + 1))}\), where \(r_t\) is the throat radius and \(R_u\) the upstream throat radius of curvature, and expects laminarisation at \(K \ge 3.3 \times 10^{-6}\). It puts the local Stanton number 2 to 3 times below the turbulent value there. The function `acceleration_parameter_throat` returns \(K\). For the demo engine it is 2.3 × 10⁻⁶ with chamber viscosity, below the threshold. \(K\) falls as chamber pressure or throat size rises.
+Strong acceleration can turn the layer laminar at the throat. [@ewen1977liquid] gives the acceleration parameter as \(K Re_{D_*} = 2 \sqrt{2 r_t / (R_u (\gamma + 1))}\), where \(r_t\) is the throat radius and \(R_u\) the upstream throat radius of curvature, and expects laminarisation at \(K \ge 3.3 \times 10^{-6}\). It puts the local Stanton number 2 to 3 times below the turbulent value there. The function `acceleration_parameter_throat` returns \(K\). For the demo engine it is 1.9 × 10⁻⁶ at the throat, below the threshold. In the convergent it reaches 7.9 × 10⁻⁶, and the held data show a gradual change with no step at the threshold ([laminar flow in the convergent](heat-laminarisation.md)). \(K\) falls as chamber pressure or throat size rises.
 
 ### Not modelled
 

@@ -27,7 +27,7 @@ A = \frac{R_{in} R_n}{n \, r_{in}^2} \cos \beta = \frac{\sqrt 2 \, (1 - \varphi)
 C_d = \varphi \sqrt{\frac{\varphi}{2 - \varphi}}, \qquad h = R_n \left( 1 - \sqrt{1 - \varphi} \right) \tag{2}
 \]
 
-The cone has two angles. The first belongs to the liquid at the gas core, which is the widest part. The second is the mean over the film at the exit.
+The cone has two angles. The first belongs to the liquid at the gas core, which is the widest part [@long2003main]. The second is the mean over the film at the exit [@yoon2018swirl].
 
 \[
 \tan \alpha = \sqrt{\frac{2 (1 - \varphi)}{\varphi}} \tag{3}
@@ -73,7 +73,7 @@ This part was taken from a student design code that cites [@bazarov2004design]. 
 
 ## Use in the software
 
-The [Injector stage](../guide/injector.md) and `bsep injector` size an element with LOx in the centre and fuel around it. The inner swirler is sized from the cone angle you give with Eq. (3). The outer one is sized around the LOx post. Both are then enlarged until the friction model gives the pressure drop you asked for.
+The [Injector stage](../guide/injector.md) and `bsep injector` size an element with LOx in the centre and fuel around it. The inner swirler is sized from the cone angle you give with Eq. (3). The outer one is sized around the LOx post. Both are then enlarged until the friction model gives the pressure drop you asked for. The inlets are made longer where the [smallest wall](injector-layout.md#checks) round the swirl chamber needs it.
 
 For your own geometry, use `analyze(geom, rho, dP, mu_visc, model="friction")` from Python.
 
@@ -132,8 +132,8 @@ Eq. (4) describes the visible cone. It was adopted after these data had been see
 |---|---:|---:|---|
 | 40 swirl coaxial, LOx and liquid methane, wide fuel gap | 18 to 26 bar | 90 to 91 % | [@hulka2010performance] |
 | The same with a narrow gap | 18 to 26 bar | 95 to 96 % | the same |
-| 45 platelet, LOx and ethanol | 13 to 27 bar | 94 to 100 % | [@michel1983combustion] |
-| 40 triplet, LOx and ethanol | 14 to 27 bar | 92 to 101 % | the same |
+| 45 platelet, LOx and ethanol | 13 to 27 bar | 94 to 100 % | [@schoenman1983combustion] |
+| 40 triplet, LOx and ethanol. Energy release efficiency from thrust | 14 to 27 bar | 92 to 101 % | the same |
 
 None of these is a swirl element with an alcohol, and none is above 27 bar with an alcohol. The [model that predicts the efficiency](injector-cstar-model.md) failed.
 

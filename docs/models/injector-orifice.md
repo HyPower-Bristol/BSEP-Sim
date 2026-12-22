@@ -22,6 +22,11 @@ bsep orifice --fluid water --T 293.15 --p-up 40 --p-down 30 --mdot 0.5 --n 24 --
 
 Pressures are absolute, in bar. The orifice injector of an engine design has [its own block](injector-n2o.md#sizing).
 
+<figure markdown>
+![The orifice calculator with a water flow and the holes it gives](../img/app/injector-orifice.webp)
+<figcaption>The same calculator in the app, on the Injector page.</figcaption>
+</figure>
+
 ## Equations
 
 **Liquid** [@huzel1971design]:
