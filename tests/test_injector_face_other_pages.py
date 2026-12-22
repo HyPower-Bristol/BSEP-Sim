@@ -25,7 +25,7 @@ def cfg():
 def test_size_limits_exhaust_loads_and_igniter(cfg):
     off = cfg.model_copy(update=dict(injector_face=None))
     assert size_limits.fit(cfg, {})["thrust"] == size_limits.fit(off, {})["thrust"]
-    a, b = (exhaust.analyse(c, distance=1.0) for c in (cfg, off))
+    a, b = (exhaust.analyse(c, distance=1.0, angle_deg=45.0) for c in (cfg, off))
     assert {k: v for k, v in a.items() if isinstance(v, float)} == {k: v for k, v in b.items() if isinstance(v, float)}
     assert design_point(cfg).thrust == design_point(off).thrust
 
