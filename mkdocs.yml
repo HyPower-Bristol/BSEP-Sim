@@ -122,6 +122,7 @@ nav:
       - Nozzle extensions, cut-backs, swaps: models/nozzle-extension.md
       - Optimiser, trade studies, sweeps: models/optimise.md
       - Sensitivity, presets, datasheet: models/sensitivity-presets.md
+      - Known uncertainty: models/uncertainty.md
       - Contour and channel export: models/geometry-export.md
       - Printable CAD parts: models/cad-parts.md
       - Design report (bsep report): models/design-report.md

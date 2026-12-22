@@ -291,6 +291,14 @@ def sensitivity_section(doc, d):
     for i in r.inputs:
         for w in i["failed"]:
             doc.p(f"{i['label'].split(' (')[0]}: {w}")
+    from bsep_sim.optimise import uncertainty as un
+    c = un.combine(r)
+    doc.h3("Known uncertainty")
+    doc.p("Stated measurement errors and held residuals carried to each result (docs/models/uncertainty.md). " + ("" if c["known"] else un.NONE))
+    if c["known"]:
+        doc.table(["result", "value", "unit", "known part"], [[o["label"].split(" (")[0], num(o["value"]), o["unit"], o["text"]] for o in c["outputs"].values()], num_cols=[1], cls="small")
+        seen = {t["input"]: t for o in c["outputs"].values() for t in o["terms"]}
+        doc.p("Terms: " + "; ".join(f"{t['label'].split(' (')[0]}, {t['source']}" + (f" ({t['note']})" if t["note"] else "") for t in seen.values()) + ".")
 
 
 def layout(d) -> Doc:

@@ -1,0 +1,102 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The known part of the uncertainty (bsep_sim/optimise/uncertainty.py, docs/models/uncertainty.md)."""
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from bsep_sim import cli
+from bsep_sim.engine import io
+from bsep_sim.engine.config import EngineConfig
+from bsep_sim.optimise import sensitivity as sv, uncertainty as un
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+RP1 = ROOT / "configs/example_2kN_30bar_lox_rp1.yaml"
+SRC = "made-up certificate"
+
+
+@pytest.fixture(scope="module")
+def demo():
+    return io.load(DEMO)
+
+
+def _with(cfg, *errors, **kw):
+    return EngineConfig.model_validate({**cfg.model_dump(mode="json"), "stated_errors": [dict(input=i, plus_minus=h, kind=k, source=SRC) for i, h, k in errors], **kw})
+
+
+def test_with_no_source_no_uncertainty_is_known(capsys):
+    cfg = io.load(RP1)
+    c, r = un.uncertainty(cfg)
+    assert r is None and c["known"] is False and c["outputs"] == {} and {m["input"] for m in c["missing"]} >= {"pc", "of", "eta_cstar", "gas_scale"}
+    assert cli.main(["uncertainty", str(RP1)]) == 0
+    out = capsys.readouterr().out
+    assert "No uncertainty is known." in out and "eta_cstar: no source states a range" in out and "+-" not in out
+
+
+def test_a_result_that_no_term_reaches_has_none(demo):
+    c, _ = un.uncertainty(demo, outputs=["isp_ideal_s", "T_wg_max_K", "pressure_margin_bar"], ipa_table=True, stations=40, workers=1)
+    assert c["outputs"]["isp_ideal_s"]["text"] == un.NONE == c["outputs"]["pressure_margin_bar"]["text"]
+    w = c["outputs"]["T_wg_max_K"]
+    assert w["standard"] is None and w["interval"] == pytest.approx([w["terms"][0]["y_lo"], w["terms"][0]["y_hi"]]) and w["interval"][1] < w["value"]
+    assert "held residuals" in w["text"] and un.PART in w["text"]
+
+
+def test_a_published_range_is_not_an_error(demo):
+    terms, none = un.known_terms(demo)
+    assert set(terms) == {"gas_scale"} and "published" in none["roughness"]
+
+
+def test_standard_errors_agree_with_a_monte_carlo_run_on_cea(demo):
+    from bsep_sim.thermochem import cea
+    o = demo.operating
+    cfg = _with(demo, ("eta_cstar", 0.01, "standard"), ("of", 0.02, "standard"), ("pc", 0.4, "standard"))
+    c, _ = un.uncertainty(cfg, outputs=["isp_ideal_s"], workers=1)
+    rng = np.random.default_rng(1)
+    isp = [e * cea.performance(p * 1e5, m, demo.chamber.eps, o.ipa_dfh_source, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop).isp_amb
+           for e, m, p in zip(rng.normal(o.eta_cstar, 0.01, 1500), rng.normal(o.of, 0.02, 1500), rng.normal(40.0, 0.4, 1500))]
+    assert c["outputs"]["isp_ideal_s"]["standard"] == pytest.approx(np.std(isp, ddof=1), rel=0.06)          # 1500 draws: 1.8 % standard error of the spread
+    assert c["outputs"]["isp_ideal_s"]["interval"] is None
+
+
+def test_kinds_are_kept_apart_and_limits_add(demo):
+    kw = dict(outputs=["pressure_margin_bar"], ipa_table=True, stations=40, workers=1)
+    get = lambda *e: un.uncertainty(_with(demo, *e), **kw)[0]["outputs"]["pressure_margin_bar"]
+    p = get(("delivery_pressure", 0.5, "standard"))
+    assert p["standard"] == pytest.approx(0.5, rel=1e-6) and p["interval"] is None                       # one bar per bar
+    a, b, both = get(("delivery_pressure", 0.5, "limit")), get(("pc", 0.4, "limit")), get(("delivery_pressure", 0.5, "limit"), ("pc", 0.4, "limit"))
+    y0 = a["value"]
+    assert a["interval"] == pytest.approx([y0 - 0.5, y0 + 0.5]) and both["standard"] is None
+    assert both["interval"] == pytest.approx([a["interval"][i] + b["interval"][i] - y0 for i in (0, 1)])
+    mixed = get(("delivery_pressure", 0.5, "standard"), ("pc", 0.4, "limit"))
+    assert mixed["standard"] == pytest.approx(0.5, rel=1e-6) and mixed["interval"] == pytest.approx(b["interval"])
+
+
+def test_a_failed_end_is_not_a_small_uncertainty(demo):
+    """The coolant property table ends at 280 K, so the low end of this error cannot be run."""
+    c, _ = un.uncertainty(_with(demo, ("coolant_T_in", 20.0, "limit")), outputs=["T_coolant_out_K"], ipa_table=True, stations=40, workers=1)
+    d = c["outputs"]["T_coolant_out_K"]
+    assert d["text"].startswith("NOT CHECKED") and d["interval"] is None and d["standard"] is None and c["known"] is False
+
+
+def test_the_page_the_report_and_the_file_carry_it(demo, tmp_path, capsys):
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.report import collect, document
+    from bsep_sim.server import tier3, wiring
+    d = wiring.sensitivity(demo, dict(inputs=["gas_scale"], outputs=["T_wg_max_K", "isp_ideal_s"], ranges=True, ipa_table=True, stations=40), tier3.Ctx())
+    assert d["uncertainty"]["outputs"]["isp_ideal_s"]["text"] == un.NONE and d["uncertainty"]["known"]
+    json.dumps(d["uncertainty"])
+    assert "Known uncertainty of " in (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
+    rep = collect.ReportData(demo, analyze(demo, ipa_table=True))
+    rep.sens = sv.sensitivity(demo, inputs=["gas_scale"], outputs=["T_wg_max_K", "isp_ideal_s"], ipa_table=True, workers=1, ranges=True)
+    html = document.to_html(document.layout(rep), rep)
+    assert "Known uncertainty" in html and "No uncertainty is known." in html and "from the held residuals" in html
+    assert cli.main(["uncertainty", str(DEMO), "--ipa-table", "--outputs", "T_wg_max_K", "--workers", "1", "--json", str(tmp_path / "u.json")]) == 0
+    assert "CR-171714" in capsys.readouterr().out and json.loads((tmp_path / "u.json").read_text(encoding="utf-8"))["known"] is True
+
+
+def test_combine_needs_the_ranges(demo):
+    with pytest.raises(ValueError, match="without its stated ranges"):
+        un.combine(sv.sensitivity(demo, inputs=["pc"], outputs=["isp_ideal_s"], workers=1))

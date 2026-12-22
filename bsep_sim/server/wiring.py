@@ -106,6 +106,9 @@ def sensitivity(cfg, p, ctx):
     d["task"] = "sensitivity"
     d["tornado"] = {o: [x["input"] for x in r.tornado(o)] for o in r.outputs}
     d["stated"] = {o: [x["input"] for x in r.tornado(o, True)] for o in r.outputs}
+    if r.ranges is not None:
+        from bsep_sim.optimise import uncertainty
+        d["uncertainty"] = uncertainty.combine(r)
     return d
 
 

@@ -8,6 +8,7 @@ functions as the UI and the Python API.
   report     full design report (HTML + Markdown + data; --pdf adds a PDF) -> report folder
   datasheet  one-page datasheet (HTML + PDF): headline numbers with status, limit and source, drawings, wall-T chart
   sensitivity  one-at-a-time what-if sensitivity of the current design: dOutput/dInput table and tornado data (no uncertainty stated)
+  uncertainty  known part of the uncertainty: stated measurement errors and held residuals only (docs/models/uncertainty.md)
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
   transient  start-up / firing / shutdown of cooling circuit 0 (--stress adds the start-up structures screen)
   shutdown   shutdown cases: fuel lag x jacket outlet back-pressure
@@ -237,6 +238,28 @@ def _sweep_kind(a, cfg):
     return 0
 
 
+def _uncertainty(a, cfg):
+    from bsep_sim.optimise import uncertainty as un
+    c, r = un.uncertainty(cfg, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers)
+    print(f"design {cfg.name}\n")
+    if not c["known"]:
+        print(un.NONE + " No input has a stated measurement error, and no held residual applies to this design." if r is None else un.NONE)
+    for o in c["outputs"].values():
+        print(f"{o['label']}: {o['value']:.5g} {o['unit']}\n  {o['text']}")
+        for t in o["terms"]:
+            print(f"    {t['input']} {t['lo']:.4g} to {t['hi']:.4g} {t['unit']}: {t['y_lo']:.5g} to {t['y_hi']:.5g} {o['unit']}" + ("" if t["standard"] is None else f", standard {t['standard']:.3g}"))
+    for t in {t["input"]: t for o in c["outputs"].values() for t in o["terms"]}.values():
+        print(f"\n{t['input']}: {t['kind']}, {t['source']}" + (f" ({t['note']})" if t["note"] else ""))
+    print("\nnot in it:")
+    for m in c["missing"]:
+        print(f"  {m['input']}: {m['why']}")
+    print("  the models: only the residuals named above are carried")
+    if a.json:
+        Path(a.json).write_text(json.dumps(c, indent=1), encoding="utf-8")
+        print(f"\nwritten to {a.json}")
+    return 0
+
+
 def _sensitivity(a, cfg):
     from bsep_sim.optimise.sensitivity import sensitivity
     r = sensitivity(cfg, inputs=a.inputs, step=a.step, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers, ranges=a.ranges,
@@ -375,6 +398,12 @@ def parser():
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
     se.add_argument("--ranges", action="store_true", help="also move each input over its stated range: stated_errors of the design, held residuals, published ranges")
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
+    un = sub.add_parser("uncertainty", help="the known part of the uncertainty: stated measurement errors and held residuals carried to each result")
+    un.add_argument("config")
+    un.add_argument("--outputs", nargs="+", default=None, help="metric names (default as `bsep sensitivity`)")
+    un.add_argument("--workers", type=int, default=4, help="worker processes (1 = in this process)")
+    un.add_argument("--ipa-table", action="store_true", help="IPA property table (about 20x faster)")
+    un.add_argument("--json", default=None, help="write the result as JSON")
     from bsep_sim.engine.presets import add_cli as _add_presets
     _add_presets(sub)
     from bsep_sim.feed.cli import add_cli as _add_feed
@@ -754,6 +783,8 @@ def _dispatch(a, cfg):
         for r in ds.rows:
             print(f"{r.quantity[:62]:62s} {r.value:>16s}  {r.status:13s} {r.limit.splitlines()[0] if r.limit else ''}")
         print(f"\npdf:  {paths['pdf']}\nhtml: {paths['html']}")
+    elif a.cmd == "uncertainty":
+        return _uncertainty(a, cfg)
     elif a.cmd == "sensitivity":
         return _sensitivity(a, cfg)
     elif a.cmd == "transient":

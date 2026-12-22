@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 LABEL = ("WHAT-IF SENSITIVITY, no uncertainty stated: the change of each output for a stated one-at-a-time step of one input, all others held. "
          "The step is the caller's choice; no input here carries a measured or stated error.")
 
+LABEL_RANGES = ("WHAT-IF SENSITIVITY, no uncertainty stated: the change of each output for one input at a time, all others held, for a small step and over the ranges that have a source.")
+
 DEFAULT_OUTPUTS = ("isp_ideal_s", "isp_delivered_s", "thrust_delivered_N", "T_wg_max_K", "T_coolant_out_K", "jacket_dp_bar", "pressure_margin_bar", "min_sf_yield")
 FALLBACK = {"thrust_delivered_N": "thrust_N"}
 FAST_OK = {"isp_ideal_s", "thrust_N", "cstar_m_s", "tc_ideal_K", "mdot_kg_s", "mdot_fuel_kg_s", "mdot_ox_kg_s", "r_t_mm", "length_mm", "isp_div_s", "pe_over_psep"}
@@ -318,4 +320,4 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
     if "pc" in [s["inp"].name for s in sel]:
         notes.append("Pc: the thrust target is held, so the throat is re-sized; channel dimensions stay as built. The gas-side ratio table is carried by x/r_t and is "
                      "extrapolated away from the Pc it was run for. For fixed hardware at another Pc use `bsep throttle`.")
-    return SensitivityResult(c.name, tier, ipa_table, meta, b, rows, ins, skipped, notes, seconds=time.time() - t0, ranges=[dict(r.to_dict(), label=s["inp"].label, unit=s["inp"].unit) for s, r in spans] if ranges else None, held=held)
+    return SensitivityResult(c.name, tier, ipa_table, meta, b, rows, ins, skipped, notes, seconds=time.time() - t0, ranges=[dict(r.to_dict(), label=s["inp"].label, unit=s["inp"].unit) for s, r in spans] if ranges else None, held=held, label=LABEL_RANGES if ranges else LABEL)
