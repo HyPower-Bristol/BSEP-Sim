@@ -653,6 +653,7 @@ def to_markdown(doc, d) -> str:
 
 
 def _csv(path, rows):
+    from bsep_sim.textio import csv_row
     rows = list(rows)
     if not rows:
         return
@@ -660,7 +661,7 @@ def _csv(path, rows):
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
-        w.writerows({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()} for r in rows)
+        w.writerows(csv_row({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()}) for r in rows)
 
 
 def _json_default(v):

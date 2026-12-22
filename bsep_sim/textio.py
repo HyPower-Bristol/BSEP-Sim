@@ -34,6 +34,20 @@ def data_name(path) -> str:
         if base in p.parents:
             return "data/" + p.relative_to(base).as_posix()
     raise ValueError(f"{path} is in neither data/ nor the private data folder")
+def csv_cell(v):
+    """A cell for a CSV file. Text that a spreadsheet would run as a formula (it starts with =, +, -, @, tab or return) gets an
+    apostrophe in front. Numbers, also those held as text, stay as they are."""
+    if not isinstance(v, str) or v[:1] not in ("=", "+", "-", "@", "\t", "\r"):
+        return v
+    try:
+        float(v)
+        return v
+    except ValueError:
+        return "'" + v
+
+
+def csv_row(row) -> dict:
+    return {k: csv_cell(v) for k, v in row.items()}
 
 
 def input_file(path, working_dir=True) -> Path:

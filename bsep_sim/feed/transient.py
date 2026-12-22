@@ -79,11 +79,11 @@ class Line:
         for i, part in enumerate(side.line):
             if part.kind == "pipe":
                 a = wave_speed(c, liq.rho, part.d, part.wall, part.E, part.nu)
-                fr = L.pipe_dp(m_ref, part.d, part.length, liq.rho, liq.mu, part.roughness) / m_ref ** 2
+                fr = side.line_factor * L.pipe_dp(m_ref, part.d, part.length, liq.rho, liq.mu, part.roughness) / m_ref ** 2
                 self.pipes.append(Pipe(part.d, part.length, a, a, 0.0, fr, liq.rho * accel * part.dz))
                 self.k.append(0.0)
                 continue
-            r = L.part_dp(part, m_ref, liq, side.tank.p, accel) / m_ref ** 2
+            r = L.part_dp(part, m_ref, liq, side.tank.p, accel, side.line_factor) / m_ref ** 2
             if i == valve_index:
                 self.jv, self.kv, self.valve_name = len(self.pipes), r, L.describe(part)
             else:

@@ -4,7 +4,7 @@
 check that did not run or that rests on a blank input."""
 from __future__ import annotations
 
-FAILED = ("FEED", "START", "STOP", "SEQUENCE", "SPARK", "TORCH", "TIMING", "HARD START", "MANIFOLD", "TRAPPED")
+FAILED = ("FEED", "START", "STOP", "SEQUENCE", "SPARK", "TORCH", "TIMING", "HARD START", "MANIFOLD", "TRAPPED", "CALIBRATION")
 
 
 def _opens(flag, words):

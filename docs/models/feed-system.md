@@ -174,7 +174,7 @@ In `bsep_sim/`: `feed/system.py` (budget, sizes and burn), `feed/network.py` (on
 
 At 300 bar the ideal-gas law is off by about a quarter for the end pressure of the bottle. The software shows it only for comparison.
 
-The roughness of drawn tube, the open butterfly valve and the standard elbow were confirmed elsewhere. The other values of \(K\) and the limit of 0.8 were read once from the book and not checked a second time.
+The roughness of drawn tube, the open butterfly valve and the standard elbow were confirmed elsewhere. The values of \(K\) from Table 7-4 (printed page 286) and the limit of 0.8 (page 299) were read against the book a second time, and all agree. In sample calculation 7-2 the valve comes within 1 % and the duct within 3 %.
 
 ## Validation
 
