@@ -18,7 +18,7 @@ STATIONS = [("convergent", "A/A* 2.0 (subsonic)", 2.0, -1), ("throat", "x = 0", 
 
 
 def read(path):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         rows = list(csv.DictReader(l for l in f if not l.startswith("#")))
     num = lambda v: float(v) if v != "" else np.nan
     return {k: np.array([num(r[k]) for r in rows]) for k in rows[0] if k != "band"}
@@ -40,8 +40,8 @@ def mach(eps, g, sup):
 
 
 def main():
-    gp = {r["quantity"]: float(r["value"]) for r in csv.DictReader(open(PACK / "gas_properties.csv"))}
-    ct = np.loadtxt(PACK / "contour_tca.csv", delimiter=",", skiprows=1)
+    gp = {r["quantity"]: float(r["value"]) for r in csv.DictReader(open(PACK / "gas_properties.csv", encoding="utf-8"))}
+    ct = np.loadtxt(PACK / "contour_tca.csv", delimiter=",", skiprows=1, encoding="utf-8")
     xc, rc = ct[:, 0], ct[:, 1]
     p0, T0, g, R, cp, mu0, Pr = (gp[k] for k in ("pc_Pa", "T0_K", "gamma", "R_J_kgK", "cp_J_kgK", "mu0_Pa_s", "Pr"))
     rt = rc.min()
@@ -107,7 +107,7 @@ def main():
         row["q_solver_euler_over_q_flat_plate_hand"] = row["q_solver_euler"] / q_f
         row["q_solver_1d_over_q_flat_plate_hand"] = row["q_solver_1d"] / q_f
         out.append(row)
-    with open(OUT / "handcalc.csv", "w", newline="") as fh:
+    with open(OUT / "handcalc.csv", "w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(out[0]))
         w.writeheader()
         for r_ in out:

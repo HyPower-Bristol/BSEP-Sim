@@ -222,7 +222,7 @@ def test_config_blocks():
 def demo():
     from bsep_sim.engine import analysis
     from bsep_sim.engine.config import EngineConfig
-    cfg = EngineConfig.model_validate(yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml")))
+    cfg = EngineConfig.model_validate(yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8")))
     return analysis.analyze(cfg)
 
 

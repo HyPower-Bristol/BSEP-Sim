@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def load(par, lv):
     os.environ["PARAMS_JSON"] = str(par)
-    src = (ROOT / "abaqus/sector3d/gen_sector3d_core.py").read_text()
+    src = (ROOT / "abaqus/sector3d/gen_sector3d_core.py").read_text(encoding="utf-8")
     sys.argv = ["gen", lv]
     g = {"__name__": "gen"}
     exec(compile(src[:src.index("def w_mesh()")], "gen", "exec"), g)

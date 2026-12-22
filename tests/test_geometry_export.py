@@ -21,7 +21,7 @@ def con():
 def test_dxf_roundtrip_matches_contour(con, tmp_path):
     p = tmp_path / "c.dxf"
     export.write_dxf(p, con)
-    text = p.read_text()
+    text = p.read_text(encoding="utf-8")
     assert text.startswith("0\nSECTION") and text.rstrip().endswith("EOF") and "AC1009" in text
     pl = export.read_dxf_polylines(p)
     names = [n for n, _ in pl]
@@ -47,6 +47,6 @@ def test_channel_layers_and_csv(con, tmp_path):
     assert q["r_channel_roof_mm"] - q["r_channel_floor_mm"] == pytest.approx(2.0)
     assert q["pitch_mm"] == pytest.approx(2 * math.pi * q["r_channel_floor_mm"] / 9, rel=1e-9)
     export.write_csv(tmp_path / "c.csv", export.contour_rows(con))
-    r = list(csv.DictReader(open(tmp_path / "c.csv")))
+    r = list(csv.DictReader(open(tmp_path / "c.csv", encoding="utf-8")))
     assert len(r) == len(con.x) and float(r[-1]["x_mm"]) == pytest.approx(con.x_exit * 1e3)
     assert {x["segment"] for x in r} >= {"cylinder", "parabola"}
