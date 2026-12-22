@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Reduced results with where they came from, as CSV and as a workbook (docs/models/test-data.md#export).
 
-Every export names the file by its SHA-256, the channel map, the ambient pressure, the window and how it was chosen, and the version of the code. The file is named without its folder.
+Every export names the file by its SHA-256, the channel map, the ambient pressure, the window and how it was chosen, and the version of the code, which is enough to
+work the result out again. The file is named without its folder. Names from the file or the user never start a cell as a formula.
 """
 from __future__ import annotations
 
@@ -20,6 +21,26 @@ from bsep_sim.textio import csv_cell
 RESULT_COLUMNS = ("quantity", "mean", "unit", "scatter_95", "standard_deviation", "drift_over_window", "samples", "independent_samples", "column")
 
 
+WORD = {",": "comma", ";": "semicolon", "\t": "tab", "|": "bar", ".": "point"}
+
+
+def _map_json(m):
+    """The channel map as JSON. Inside its texts a sign that could start a formula after a separator is written as \\uXXXX, which JSON reads back as the sign."""
+    text = json.dumps(m.model_dump(mode="json", exclude_none=True), ensure_ascii=False)
+    sign = lambda q: re.sub(r"([,;\t|]\s*|\\t\s*)([=+\-@])", lambda g: g.group(1) + f"\\u{ord(g.group(2)):04x}", q.group(0))               # noqa: E731
+    return re.sub(r'"(?:[^"\\]|\\.)*"', sign, text)
+
+
+def _plain(v):
+    """Text for a line that starts with #. A spreadsheet cuts the line at each separator, so every piece is made safe as a cell of its own."""
+    parts = re.split(r"([,;\t|])", str(v).replace("\r", " ").replace("\n", " "))
+    for i in range(0, len(parts), 2):
+        bare = parts[i].lstrip(' "')
+        if csv_cell(bare) != bare:
+            parts[i] = parts[i][:len(parts[i]) - len(bare)] + "'" + bare
+    return "".join(parts)
+
+
 def provenance(rec, res):
     """[(name, value)] in the order they are written."""
     from bsep_sim.data import reduce as rd
@@ -30,45 +51,58 @@ def provenance(rec, res):
     return [("file", rec.file), ("sha256", rec.sha256), ("bytes", rec.bytes), ("rows", rec.rows), ("ambient_pressure_Pa", "not given" if rec.p_amb is None else rec.p_amb),
             ("throat_diameter_m", "not given" if res.get("throat_d") is None else res["throat_d"]), ("window_start_s", "none" if w is None else w[0]), ("window_end_s", "none" if w is None else w[1]),
             ("window_chosen", (res["how"] or "none") + (f" ({tol})" if res["how"].startswith("found") else "")), ("channel_map", rec.map.name or "unnamed"),
+            *_reading(rec.map),
             ("software", f"BSEP-Sim {v['version']}, revision {v['git']}" + (" with local changes" if v["changed"] else "")), ("written_utc", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))]
+
+
+def _reading(m):
+    """How the file is read: what the channels themselves do not say."""
+    tare = m.tare_window or ("none", "none")
+    return [("time_column", m.time if m.time is not None else "none"), ("time_unit", m.time_unit), ("samples_per_second", "from the time column" if m.rate is None else m.rate), ("delimiter", WORD[m.delimiter]),
+            ("decimal_mark", WORD[m.decimal]), ("header_line", "none" if m.header is None else m.header), ("first_data_line", m.first or (m.header or 0) + 1), ("tare_start_s", tare[0]), ("tare_end_s", tare[1])]
+
+
+def _head(rec, res):
+    """The lines above the table of a CSV file: provenance, the whole channel map, events and notes."""
+    out = [f"{k}: {v}" for k, v in provenance(rec, res)]
+    out += [f"event: {e['t']:.4f} s, {e['name']}, from {'the record' if e['found'] else 'the user'}" for e in res["events"]] + [f"note: {f}" for f in res["flags"]]
+    return "".join(f"# {_plain(q)}\n" for q in out) + f"# channel_map_json: {_map_json(rec.map)}\n"
 
 
 def tables(rec, res):
     """{sheet: rows}, the first row of each the headers."""
     m = rec.map
-    chan = [("quantity", "column", "unit", "scale", "offset", "density_kg_m3", "tared", "taken_off_SI")]
+    chan = [("quantity", "column", "unit", "scale", "offset", "density_kg_m3", "position_m", "tared", "taken_off_SI")]
     for g in ("channels", "thermocouples", "other"):
-        chan += [(k, c.column, c.unit, c.scale, c.offset, c.density, "yes" if c.tare else "no", rec.tare.get(k)) for k, c in getattr(m, g).items()]
+        chan += [(k, c.column, c.unit, c.scale, c.offset, c.density, c.x, "yes" if c.tare else "no", rec.tare.get(k)) for k, c in getattr(m, g).items()]
     return {"Results": [RESULT_COLUMNS] + [(r["label"], r["mean"], r["unit"], r["scatter"], r["sd"], r["drift"], r["n"], round(r["n_eff"], 1), r["source"]) for r in res["rows"]],
-            "Provenance": [("name", "value")] + provenance(rec, res), "Channel map": chan,
+            "Provenance": [("name", "value")] + provenance(rec, res) + [("channel_map_json" + (f"_{i + 1}" if i else ""), q) for i, q in enumerate(_pieces(_map_json(m)))], "Channel map": chan,
             "Events": [("time_s", "event", "from")] + [(e["t"], e["name"], "the record" if e["found"] else "the user") for e in res["events"]],
             "Notes": [("note",)] + [(f,) for f in res["flags"]]}
+
+
+def _pieces(text, n=32000):
+    """A cell of a workbook holds 32767 signs."""
+    return [text[i:i + n] for i in range(0, len(text), n)]
 
 
 def to_csv(rec, res) -> str:
     """One file: provenance, channel map, events and notes in lines that start with #, then the table of results."""
     out = io.StringIO()
     t = tables(rec, res)
-    line = lambda *v: out.write("# " + " ".join(str(x) for x in v).replace("\r", " ").replace("\n", " ") + "\n")               # noqa: E731
-    for k, v in t["Provenance"][1:]:
-        line(f"{k}:", v)
-    line("channel_map_json:", json.dumps(rec.map.model_dump(mode="json", exclude_none=True), ensure_ascii=False, sort_keys=True))
-    for s, name, who in t["Events"][1:]:
-        line("event:", f"{s:.4f} s,", name + ",", "from", who)
-    for (n,) in t["Notes"][1:]:
-        line("note:", n)
+    out.write(_head(rec, res))
     w = csv.writer(out, lineterminator="\n")
     for r in t["Results"]:
         w.writerow([csv_cell("" if v is None else repr(float(v)) if isinstance(v, float) else v) for v in r])
     return out.getvalue()
 
 
-def series_csv(rec) -> str:
-    """Every sample in SI units with absolute pressures, on the grid used for the results."""
+def series_csv(rec, res) -> str:
+    """Every sample in SI units with absolute pressures, on the grid used for the results, under the same lines as `to_csv`."""
     from bsep_sim.data.daq import QUANTITIES, SI
     cols = [(f"{k} [{SI[QUANTITIES[k][1]]}]", v) for k, v in rec.si.items()] + [(f"{k} [K]", v) for k, (v, _) in rec.tcs.items()] + [(f"{k} [{u}]", v) for k, (v, u) in rec.other.items()]
     out = io.StringIO()
-    out.write(f"# file: {rec.file}\n# sha256: {rec.sha256}\n")
+    out.write(_head(rec, res))
     w = csv.writer(out, lineterminator="\n")
     w.writerow(["t [s]"] + [csv_cell(n) for n, _ in cols])
     for i, t in enumerate(rec.t):

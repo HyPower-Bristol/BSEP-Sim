@@ -22,7 +22,9 @@ LABEL = dict(inlet_fitting="Inlet fitting", inlet_manifold="Inlet manifold", tur
              turn_out="Turn out of the channels", injector_manifold="Injector manifold")
 RING_MODEL = ("inlet_manifold", "turn_in", "turn_out")          # what a cooling.manifold block works out
 NAME = dict(fuel="fuel", ox="oxidiser")
-LINE = "Line loss: "              # opens the entry of a line loss that is counted and not checked
+LINE = "Line loss: "              # these open an entry that is no blank input. LINE: a line loss that is counted and not checked
+BOIL = "Boiling: "                # an entered loss that is counted as liquid where the propellant boils
+NO_DENSITY = "No density: "       # an entered loss that cannot be worked out
 
 
 def coefficient(loss):
@@ -75,11 +77,40 @@ def line_doubt(cfg, side):
     return n.text if n is not None and abs(getattr(cfg.feed, f"dp_lines_{side}") - n.dp) <= 1e-4 * max(n.dp, 1.0) else None
 
 
+def _by_density(cfg, side):
+    """Labels, in lower case, of the entered losses of this side whose drop needs the density of the propellant. A measured drop does not, unless it was measured with another liquid."""
+    path = getattr(cfg.feed, f"path_{side}", None) if cfg.feed is not None else None
+    if path is None or circuits_of(cfg, side):
+        return []
+    return [label[0].lower() + label[1:] for k, label in listed(cfg, side) if getattr(path, k) is not None and (getattr(path, k).dp is None or getattr(path, k).rho_ref is not None)]
+
+
+def _and(words):
+    return ", ".join(words[:-1]) + " and " + words[-1] if len(words) > 1 else words[0]
+
+
+def doubts(cfg, side, lines=True):
+    """Entries for what is entered and still not checked: a line loss outside its range, N2O that boils on the way, a blend without a density."""
+    out, o, f = [], cfg.operating, cfg.feed
+    line = line_doubt(cfg, side) if lines else None
+    if line:
+        out.append(LINE + line)
+    words = _by_density(cfg, side)
+    if words and side == "ox" and o.oxidizer == "N2O" and o.ox_T:
+        from bsep_sim.props import n2o
+        p, ps = o.pc * (1 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox, n2o.psat(o.ox_T)
+        if p < ps:
+            out.append(BOIL + f"N2O at {o.ox_T:.1f} K boils below {ps / 1e5:.1f} bar, and the injector is fed at {p / 1e5:.1f} bar. The {_and(words)} {'are' if len(words) > 1 else 'is'} counted as liquid, the real loss is higher")
+    if words and side == "fuel" and o.fuel_water:
+        out.append(NO_DENSITY + f"no density is held for a water blend, so the {_and(words)} {'are' if len(words) > 1 else 'is'} left out. Enter a drop measured with the blend")
+    return out
+
+
 def missing(cfg, side, lines=True):
-    """What keeps the supply pressure of this side from being checked: the labels of the losses with a blank input, and the line loss when that is
-    in doubt. lines=False leaves the line loss out, where it comes from elsewhere."""
-    path, doubt = getattr(cfg.feed, f"path_{side}", None), line_doubt(cfg, side) if lines else None
-    return [label for k, label in listed(cfg, side) if path is None or getattr(path, k) is None] + ([LINE + doubt] if doubt else [])
+    """What keeps the supply pressure of this side from being checked: the labels of the losses with a blank input, then `doubts`.
+    lines=False leaves the line loss out, where it comes from elsewhere."""
+    path = getattr(cfg.feed, f"path_{side}", None)
+    return [label for k, label in listed(cfg, side) if path is None or getattr(path, k) is None] + doubts(cfg, side, lines)
 
 
 def missing_flags(cfg, lines=True):
@@ -91,24 +122,30 @@ def missing_flag(side, labels):
     """Flag for a supply pressure that leaves something out, or None."""
     if not labels:
         return None
-    doubt = next((w[len(LINE):] for w in labels if w.startswith(LINE)), None)
-    words = [w[0].lower() + w[1:] for w in labels if not w.startswith(LINE)]
-    if not words:
-        return f"NOT CHECKED: the {NAME[side]} supply pressure rests on a line loss that is not checked: {doubt}"
-    return (f"NOT CHECKED: the {NAME[side]} supply pressure does not include the "
-            + (", ".join(words[:-1]) + " and " + words[-1] if len(words) > 1 else words[0])
-            + f". The real one is higher. Enter {'them' if len(words) > 1 else 'it'} in feed.path_{side}" + (f". Its line loss is not checked either: {doubt}" if doubt else ""))
+    split = lambda open_: next((w[len(open_):] for w in labels if w.startswith(open_)), None)                 # noqa: E731
+    line, other = split(LINE), [w for w in (split(BOIL), split(NO_DENSITY)) if w]
+    words = [w[0].lower() + w[1:] for w in labels if not w.startswith((LINE, BOIL, NO_DENSITY))]
+    out = []
+    if words:
+        out.append(f"the {NAME[side]} supply pressure does not include the {_and(words)}. The real one is higher. Enter {'them' if len(words) > 1 else 'it'} in feed.path_{side}" + (f". Its line loss is not checked either: {line}" if line else ""))
+    elif line:
+        out.append(f"the {NAME[side]} supply pressure rests on a line loss that is not checked: {line}")
+    else:
+        out.append(f"the {NAME[side]} supply pressure is higher than shown. " + other.pop(0))
+    return "NOT CHECKED: " + ". ".join(out + other)
 
 
 def liquid_density(fluid, T, p):
-    """Density for the loss of a passage. N2O at or below its vapour pressure has no single density: ValueError."""
+    """(density for the loss of a passage, note). N2O under its vapour pressure is counted as the liquid at that pressure. It boils, so the real loss is higher."""
     from bsep_sim.engine.hardware import density
+    if fluid == "blend":
+        raise ValueError("no density is held for a water blend")
     if fluid == "N2O":
         from bsep_sim.props import n2o
         ps = n2o.psat(T)
         if p < ps:
-            raise ValueError(f"N2O at {T:.1f} K boils below {ps / 1e5:.1f} bar: no loss is held for a boiling passage")
-    return density(fluid, T, p)
+            return n2o.liquid(T, ps).rho, f"at least, N2O boils below {ps / 1e5:.1f} bar and is counted as liquid"
+    return density(fluid, T, p), ""
 
 
 def _loss_rows(res, side, keys, flow, state, head, turns=1):
@@ -122,10 +159,13 @@ def _loss_rows(res, side, keys, flow, state, head, turns=1):
             continue
         rho = state[k]
         if isinstance(rho, Exception):
-            row["note"] = f"not included: {rho}"
-            continue
+            if loss.dp is None or loss.rho_ref is not None:
+                row["note"] = f"not included: {rho}"
+                continue
+            rho = (1.0, "")                                                     # a drop measured with the propellant itself does not need it
+        rho, least = rho if isinstance(rho, tuple) else (rho, "")
         n = turns if k == "pass_turn" else 1
-        row.update(dp=n * drop(loss, flow[k], rho, head.get(k)), included=True, rho=rho, note="",
+        row.update(dp=n * drop(loss, flow[k], rho, head.get(k)), included=True, rho=rho, note="" if loss.dp is not None and loss.rho_ref is None else least,
                    source=loss.source if loss.dp is not None else f"K {coefficient(loss)[0]:g}, {coefficient(loss)[1]}")
     return rows
 
@@ -154,7 +194,7 @@ def _side(res, side, ci):
         rows.append(row("orifice", "Orifice", orf))
     if ci is None:
         keys = parts(res.config, side)
-        rho = _try(liquid_density, fluid, T_in, need) if fluid != "blend" else ValueError("no density is held for a water blend")
+        rho = _try(liquid_density, fluid, T_in, need)
         got = {r["key"]: r for r in _loss_rows(res, side, keys, dict.fromkeys(keys, m_all), dict.fromkeys(keys, rho), {})}
         rows += [got["injector_manifold"], got["inlet_fitting"]]
     else:
@@ -177,7 +217,7 @@ def _side(res, side, ci):
         rows.append(got["injector_manifold"])
         if "turn_out" in got:
             rows.append(got["turn_out"])
-        rows.append(row("jacket", "Jacket channels", c["p_in"] - c["p_out"] + (need - c["p_out"] if c["p_out"] < need else c["p_out"] - need)))
+        rows.append(row("jacket", "Jacket channels", c["p_in"] - c["p_out"] + max(c["p_out"] - need, 0.0)))                 # a set inlet pressure can bring more than the injector needs
         if "pass_turn" in got:
             rows.append(got["pass_turn"])
         if k.manifold is not None:
@@ -192,6 +232,12 @@ def _side(res, side, ci):
     return rows, sum(r["dp"] for r in rows if r["included"])
 
 
+def required(res, side):
+    """Supply pressure of one side, Pa: the sum of the rows of `budget`."""
+    own = [i for i in circuits_of(res.config, side) if i < len(getattr(res, "circuits", None) or [])]
+    return max(_side(res, side, i)[1] for i in own or [None])
+
+
 def budget(res):
     """dict(fuel=..., ox=...) with rows, p_required, p_delivery, margin, missing (labels) and state: short, not checked or ok.
     `short` holds whatever is missing, since every missing loss raises the supply pressure."""
@@ -200,10 +246,9 @@ def budget(res):
         own = [i for i in circuits_of(res.config, side) if i < len(getattr(res, "circuits", None) or [])]
         rows, p = max((_side(res, side, i) for i in own or [None]), key=lambda t: t[1])
         given = f.p_fuel_delivery if side == "fuel" else f.p_ox_delivery
-        doubt = line_doubt(res.config, side)
-        miss = [r["label"] for r in rows if not r["included"]] + ([LINE + doubt] if doubt else [])
-        out[side] = dict(rows=rows, p_required=p, p_delivery=given, margin=given - p, missing=miss,
-                         state=state(given - p, miss), notes=[r["label"] + " " + r["note"] for r in rows if not r["included"] and ":" in r["note"]])
+        entered = getattr(f, f"path_{side}")
+        miss = [r["label"] for r in rows if not r["included"] and (entered is None or getattr(entered, r["key"]) is None)] + doubts(res.config, side)
+        out[side] = dict(rows=rows, p_required=p, p_delivery=given, margin=given - p, missing=miss, state=state(given - p, miss))
     return out
 
 

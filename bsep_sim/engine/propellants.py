@@ -31,15 +31,11 @@ def assess(res):
                      "N2O is not offered as a regen coolant (CoolProp has no N2O conductivity model; no sourced "
                      "heat-transfer properties)")
         if f is not None:
-            p_req = o.pc * (1 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox
             from bsep_sim.engine import supply
             miss = supply.missing_flag("ox", supply.missing(res.config, "ox"))
             if miss:
                 flags.append("FEED " + miss)
-            path = f.path_ox
-            for loss in () if path is None else (path.inlet_fitting, path.injector_manifold):
-                if loss is not None:
-                    p_req += supply.drop(loss, float(res.mdot_ox), rho)          # liquid: a boiling passage takes more
+            p_req = supply.required(res, "ox")
             sm["n2o_p_sat_margin"] = ps - p_req
             if p_req > ps:
                 flags.append(f"FEED: N2O injector inlet needs {p_req / 1e5:.1f} bar abs, above the vapour pressure "

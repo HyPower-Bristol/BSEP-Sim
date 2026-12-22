@@ -258,3 +258,97 @@ def test_page_and_docs():
     assert all(f'id="{a}"' in doc for a in re.findall(r"models/supply-losses/#([\w-]+)", wm))
     if shutil.which("node"):
         subprocess.run(["node", "--check", str(ROOT / "bsep_sim/web/cae/js/st_supply.js")], check=True)
+
+
+def test_fixed_inlet_pressure_counts_a_shortfall_once():
+    """Jacket fed at a set 50 bar with 48 bar needed at its outlet: the supply has to cover the need and the jacket drop, once."""
+    d = config(p_fuel_delivery=60e5).model_dump()
+    d["cooling"][0]["p_in"] = 50e5
+    low = analysis.analyze(EngineConfig.model_validate(d))
+    c = low.circuits[0]
+    drop_ = c["p_in"] - c["p_out"]
+    assert c["p_out"] < 48e5
+    hand = 40e5 + 8e5 + drop_ + 1.5e5
+    assert low.feed_budget["fuel"]["p_required"] == pytest.approx(hand, abs=10) == pytest.approx(56.88e5, abs=2e4)
+    assert low.feed_budget["fuel"]["margin"] == pytest.approx(3.12e5, abs=2e4)
+    d["cooling"][0]["p_in"] = 58e5                                          # more than enough: the jacket's own inlet pressure counts
+    high = analysis.analyze(EngineConfig.model_validate(d))
+    assert high.circuits[0]["p_out"] > 48e5 and high.feed_budget["fuel"]["p_required"] == pytest.approx(59.5e5, abs=10)
+
+
+def test_throttle_says_what_is_left_out():
+    row = analysis.throttle_map(config(), [36e5], workers=1)[0]
+    assert row["fuel_p_not_included"] == 5 and "NOT CHECKED: the fuel supply pressure does not include" in row["flags"]
+    assert row["ox_p_not_included"] == 2 and row["ox_p_margin_Pa"] > 0
+    done = analysis.throttle_map(config(FUEL, OX), [36e5], workers=1)[0]
+    assert done["fuel_p_not_included"] == 0 and "supply pressure does not include" not in done["flags"]
+
+
+N2O = ROOT / "configs" / "example_2kN_30bar_n2o_ipa.yaml"
+
+
+def n2o(ox_T=None, pc=None, **path):
+    d = yaml.safe_load(N2O.read_text(encoding="utf-8"))
+    d["feed"]["path_ox"] = path or None
+    if ox_T:
+        d["operating"]["ox_T"] = ox_T
+    return EngineConfig.model_validate(dict(d, structures=None, losses=None, transient=None))
+
+
+def test_boiling_n2o_path_is_counted_once_and_says_so():
+    """The example feeds N2O at 36 bar, under its vapour pressure of 45 bar. Entered losses count as liquid, which is the least they can be."""
+    from bsep_sim.props import n2o as nn
+    cfg = n2o(inlet_fitting=dict(fitting="exit", bore=0.008), injector_manifold=dict(dp=0.3e5, mdot_ref=0.7, source="cold flow"))
+    res = analysis.analyze(cfg)
+    b, m = res.feed_budget["ox"], float(res.mdot_ox)
+    rho = nn.liquid(288.15, nn.psat(288.15)).rho
+    fit = 0.5 * rho * (m / (rho * math.pi / 4 * 0.008 ** 2)) ** 2
+    got = dp(res, "ox")
+    assert got["inlet_fitting"] == pytest.approx(fit, rel=1e-6) and got["injector_manifold"] == pytest.approx(0.3e5 * (m / 0.7) ** 2, rel=1e-6)
+    lines = cfg.feed.dp_lines_ox
+    assert b["p_required"] == pytest.approx(36e5 + fit + got["injector_manifold"] + lines, abs=1)
+    assert res.summary["n2o_p_sat_margin"] == pytest.approx(nn.psat(288.15) - b["p_required"], abs=1)                    # one number everywhere
+    assert b["state"] == "not checked" and b["missing"] == supply.missing(cfg, "ox") and len(b["missing"]) == 1
+    text = [f for f in res.flags if "oxidiser supply pressure" in f]
+    assert len(text) == 1 and "boils" in text[0] and "Enter" not in text[0] and "does not include" not in text[0]
+    assert not any(not r["included"] for r in b["rows"])
+    cold = analysis.analyze(n2o(ox_T=275.0, inlet_fitting=dict(fitting="exit", bore=0.008), injector_manifold=dict(fitting="exit", bore=0.02)))
+    assert not cold.feed_budget["ox"]["missing"]                            # liquid all the way: 32 bar of vapour pressure under the 36 bar of the inlet
+    half = analysis.analyze(n2o(inlet_fitting=dict(fitting="exit", bore=0.008)))
+    f = next(f for f in half.flags if "oxidiser supply pressure" in f)
+    assert "does not include the injector manifold" in f and "Enter it in feed.path_ox" in f and "boils" in f
+
+
+def test_entered_loss_of_a_blend_is_not_asked_for_again():
+    d = yaml.safe_load((ROOT / "configs" / "example_2kN_30bar_n2o_ethanol90.yaml").read_text(encoding="utf-8"))
+    d["feed"]["path_fuel"] = dict(inlet_fitting=dict(fitting="exit", bore=0.008), injector_manifold=dict(dp=0.2e5, mdot_ref=0.3, source="cold flow"))
+    cfg = EngineConfig.model_validate(d)
+    res = analysis.analyze(cfg)
+    b = supply.budget(res)["fuel"]
+    rows = {r["key"]: r for r in b["rows"]}
+    assert rows["injector_manifold"]["dp"] == pytest.approx(0.2e5 * (float(res.mdot_fuel) / 0.3) ** 2) and not rows["inlet_fitting"]["included"]
+    assert b["state"] == "not checked" and b["missing"] == supply.missing(cfg, "fuel")
+    f = supply.missing_flag("fuel", b["missing"])
+    assert "no density is held for a water blend, so the inlet fitting is left out" in f and "feed.path_fuel" not in f
+
+
+APP = ROOT / "bsep_sim" / "web"
+
+
+def test_every_table_in_the_app_reads_what_is_left_out():
+    """The three places that show a supply pressure next to others."""
+    throttle = (APP / "js/p_sim.js").read_text(encoding="utf-8")
+    assert "fuel_p_not_included" in throttle and "r.flags[0]" not in throttle
+    assert "fuel_not_included" in (APP / "cae/js/studies.js").read_text(encoding="utf-8")
+    res = (APP / "cae/js/results.js").read_text(encoding="utf-8")
+    line = next(q for q in res.splitlines() if "'Spare fuel pressure'" in q)
+    assert "fuel_p_not_included" in line
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_app_words_for_what_is_left_out():
+    js = (APP / "cae/js/st_supply.js").read_text(encoding="utf-8")
+    body = re.search(r"C\.supplyLeft = (b => \{.*?\n  \});", js, re.S)
+    code = ("const f = " + body.group(1).rstrip(";") + ";console.log(JSON.stringify([f({missing: ['Inlet fitting', 'Line loss: used far outside']}), f({missing: ['Boiling: N2O boils at 36 bar']}), f({missing: []})]))")
+    a, b, c = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert "Not included: inlet fitting." in a and "Line loss not checked: used far outside" in a and "Not included" not in b and "N2O boils at 36 bar" in b and c == ""

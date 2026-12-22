@@ -128,7 +128,7 @@ def test_awkward_files_are_read_or_refused(tmp_path):
     r = D.load(write(tmp_path, "t,x\n" + "".join(f"{t},{t}\n" for t in [0, .1, .2, .3, .4, .5, 3.0, 3.1, 3.2])), p)       # a gap of 2.5 s
     assert np.isnan(r.si["pc"][(r.t > 0.55) & (r.t < 2.95)]).all() and np.isfinite(r.si["pc"][[0, 5, -1]]).all() and any(f.startswith("NOT CHECKED: 1 gaps, the longest 2.5 s") for f in r.flags)
     r = D.load(write(tmp_path, "t,x\n0,0\n0.1,1\n0.1,9\n0.2,2\n0.3,3\n"), p)
-    assert r.si["pc"][1] == pytest.approx(1e5) and any("repeat the time" in f for f in r.flags)
+    assert r.si["pc"][1] == pytest.approx(5e5) and any("same time" in f for f in r.flags)                                                       # the mean of 1 and 9
     for text, word in (("t,x\n0,1\n1,2\n0.5,3\n2,4\n", "runs backwards after 1 s"), ("t,x\n0,1\n", "fewer than 3"), ("t,y\n0,1\n1,2\n2,3\n", "no column 'x'"), ("t,x,x\n0,1,1\n1,2,2\n2,3,3\n", "2 columns are called"), ("t,x\n0,a\n1,b\n2,c\n", "holds no numbers")):
         with pytest.raises(ValueError, match=word):
             D.load(write(tmp_path, text), p)
@@ -175,7 +175,7 @@ def test_export_names_its_source(got, log):
     assert D.ChannelMap(**json.loads(head["channel_map_json"])) == rec.map and head["software"].startswith("BSEP-Sim") and "found" in head["window_chosen"] and float(head["window_start_s"]) == o["window"][0]
     table = list(csv.DictReader(ln for ln in text.splitlines() if not ln.startswith("#")))
     assert len(table) == len(o["rows"]) and float(table[0]["mean"]) == o["rows"][0]["mean"] and table[0]["unit"] == "Pa" and table[0]["column"] == "PT-01 chamber"
-    back = list(csv.reader(ln for ln in E.series_csv(rec).splitlines() if not ln.startswith("#")))
+    back = list(csv.reader(ln for ln in E.series_csv(rec, o).splitlines() if not ln.startswith("#")))
     assert len(back) == len(rec.t) + 1 and back[0][1] == "pc [Pa]" and float(back[2000][1]) == pytest.approx(rec.si["pc"][1999], rel=1e-6)
 
 
@@ -299,3 +299,138 @@ def test_registered_and_linked():
     assert len(anchors) == 3 and all(f'id="{a}"' in doc for a in anchors)
     if shutil.which("node"):
         subprocess.run(["node", "--check", str(ROOT / "bsep_sim/web/cae/js/test_data.js")], check=True)
+
+
+# --- faults found in review ---------------------------------------------------------------------------------------------------------------
+
+def _plain(tmp_path, t, y, name="f.csv", unit="bar(a)", col="Pc"):
+    f = tmp_path / name
+    f.write_text(f"Time,{col}\n" + "\n".join(f"{a:.6g},{b:.6g}" for a, b in zip(t, y)) + "\n", encoding="utf-8")
+    return f, D.ChannelMap(time="Time", channels=dict(pc=dict(column=col, unit=unit)))
+
+
+def test_a_wild_time_stamp_is_refused_by_its_row(tmp_path):
+    t = np.arange(400) / 100
+    for bad in (20_000.0, 2e12):                                    # the second would need more memory than any computer has
+        s = t.copy()
+        s[-1] = bad
+        with pytest.raises(ValueError, match=r"row 401 of the file.*check the time"):
+            D.load(*_plain(tmp_path, s, np.full(400, 5.0)))
+    s = t.copy()
+    s[1:] += 20_000.0                                               # the first stamp is the wild one
+    with pytest.raises(ValueError, match="row 3 of the file"):
+        D.load(*_plain(tmp_path, s, np.full(400, 5.0)))
+    s = t.copy()
+    s[200:] += 3.0                                                  # a pause as long as the record is no fault
+    r = D.load(*_plain(tmp_path, s, np.full(400, 5.0)))
+    assert len(r.t) == 700 and any("hold no data" in f for f in r.flags)
+
+
+def test_rows_with_one_stamp_are_averaged_and_counted(tmp_path):
+    """100 samples per second with stamps rounded to 0.1 s."""
+    true = np.arange(1000) / 100
+    y = 5 + true
+    stamp = np.round(np.floor(true * 10 + 1e-9) / 10, 1)
+    r = D.load(*_plain(tmp_path, stamp, y))
+    assert len(r.t) == 100 and r.rows == 1000
+    assert r.si["pc"] == pytest.approx(1e5 * y.reshape(100, 10).mean(axis=1), rel=1e-6)             # the mean of ten by hand, all rows used
+    f = next(f for f in r.flags if "same time" in f)
+    assert "1000 rows" in f and "100 values" in f
+    y2 = y.copy()
+    y2[3] = np.nan
+    f2, m = _plain(tmp_path, stamp, y2)
+    assert D.load(f2, m).si["pc"][0] == pytest.approx(1e5 * np.nanmean(y2[:10]), rel=1e-6)
+
+
+def test_compare_without_ambient_pressure_asks_for_it(data):
+    from bsep_sim.server import inputs, tier3
+    t = np.arange(3000) / 500
+    on = (t > 1).astype(float)
+    f = data / "data" / "abs.csv"
+    f.write_text("Time,Pc,Ox,Fu\n" + "\n".join(f"{a:.4f},{1 + 38 * b:.4f},{0.722 * b:.4f},{0.602 * b:.4f}" for a, b in zip(t, on)) + "\n", encoding="utf-8")
+    m = dict(time="Time", channels=dict(pc=dict(column="Pc", unit="bar(a)"), mdot_ox=dict(column="Ox", unit="kg/s"), mdot_fuel=dict(column="Fu", unit="kg/s")))
+    for p in (dict(path="data/abs.csv", map=m, p_amb=None), dict(path="data/abs.csv", map=m)):
+        with pytest.raises(inputs.InputError) as e:
+            tier3.TASKS["after_fire"](None, p, Ctx())
+        assert "ambient pressure" in json.dumps(e.value.errors)
+    rec, res = D.analyse(f, D.ChannelMap(**m))
+    with pytest.raises(ValueError, match="ambient pressure"):
+        D.measured(rec, res["window"])
+
+
+NASTY = ('a,=HYPERLINK("http://x","y")', "b;@SUM(1)", "c\t-2+3+cmd|' /C calc'!A0", "d, +1+1")
+
+
+def _nasty(tmp_path):
+    t, y = np.arange(200) / 100, np.full(200, 5.0)
+    f, m = _plain(tmp_path, t, y, name="x,=1+1.csv", col="Pc")
+    m = m.model_copy(update=dict(name="=1+1,=2+2", markers=[D.Marker(t=0.5, name=n) for n in NASTY], tare_window=(0.0, 0.5)))
+    rec, res = D.analyse(f, m, win=(0.5, 1.5), name=f.name)
+    return rec, res
+
+
+@pytest.mark.parametrize("sep", [",", ";", "\t"])
+def test_no_cell_of_an_export_is_a_formula(tmp_path, sep):
+    rec, res = _nasty(tmp_path)
+    for text in (E.to_csv(rec, res), E.series_csv(rec, res)):
+        n = 0
+        for row in csv.reader(io.StringIO(text), delimiter=sep):
+            for c in row:
+                c = c.strip().strip('"').strip()
+                if c[:1] in tuple("=+-@"):
+                    float(c)                                        # only a number may start like this
+                n += 1
+        assert n > 20
+        line = next(q for q in text.splitlines() if q.startswith("# channel_map_json:"))
+        assert D.ChannelMap(**json.loads(line.split(":", 1)[1])) == rec.map                       # still the same map
+
+
+def _sheet(data, name):
+    z = zipfile.ZipFile(io.BytesIO(data))
+    names = re.findall(r'<sheet name="([^"]+)"', z.read("xl/workbook.xml").decode())
+    x = z.read(f"xl/worksheets/sheet{names.index(name) + 1}.xml").decode()
+    from html import unescape
+    return [[unescape(a or b) for a, b in re.findall(r"<c [^>]*>(?:<v>([^<]*)</v>|<is><t[^>]*>([^<]*)</t></is>)</c>", r)] for r in re.findall(r"<row[^>]*>(.*?)</row>", x, re.S)]
+
+
+def test_each_export_is_enough_to_repeat_the_result(tmp_path):
+    f = tmp_path / X.NAME
+    f.write_text(X.text(), encoding="utf-8")
+    rec, res = D.analyse(f, D.ChannelMap(**X.MAP), X.P_AMB, throat_d=X.THROAT)
+    book = E.to_xlsx(rec, res)
+    p = {r[0]: r[1] for r in _sheet(book, "Provenance") if len(r) > 1}
+    assert (p["time_column"], p["time_unit"], p["delimiter"], p["decimal_mark"], p["header_line"], p["first_data_line"]) == ("Time", "ms", "semicolon", "point", "3", "5")
+    assert (float(p["tare_start_s"]), float(p["tare_end_s"])) == (0.5, 2.5)
+    head = lambda text: {k.strip(): v.strip() for k, v in (q[2:].split(":", 1) for q in text.splitlines() if q.startswith("# "))}                   # noqa: E731
+    for q in (p, head(E.to_csv(rec, res)), head(E.series_csv(rec, res))):
+        again, out = D.analyse(f, D.ChannelMap(**json.loads(q["channel_map_json"])), float(q["ambient_pressure_Pa"]), (float(q["window_start_s"]), float(q["window_end_s"])), float(q["throat_diameter_m"]))
+        assert q["sha256"] == again.sha256
+        assert [r["mean"] for r in out["rows"]] == pytest.approx([r["mean"] for r in res["rows"]], rel=1e-12)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_names_and_units_from_a_file_are_text_in_the_charts():
+    """The tooltip and the bar list, with a stand-in for the page that keeps what is written to it."""
+    code = r"""
+const fs = require('fs'), made = [];
+const node = () => { const n = { style: { setProperty() {} }, classList: { add() {}, remove() {} }, on: {}, kids: [], appendChild(c) { this.kids.push(c); }, setAttribute() {}, addEventListener(k, f) { this.on[k] = f; }, offsetWidth: 50, clientWidth: 600, getBoundingClientRect: () => ({ left: 0, width: 600 }), isConnected: true }; made.push(n); return n; };
+global.window = global; global.document = { createElement: node };
+global.KIND = { T: { u: () => 'K', to: v => v }, P: { u: () => 'bar', to: v => v } }; global.fmt = v => String(v); global.niceTicks = (a, b) => [a, b];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+global.CAE = { el: (n, a, t) => Object.assign(node(), { tag: n, text: t }), cv: x => x, interp: (x, y, v) => y[0], H: esc, A: {} };
+eval(fs.readFileSync(process.argv[1], 'utf8'));
+const bad = '<img src=x onerror=alert(1)>', host = node();
+CAE.chart(host, { series: [{ n: bad, c: '--a', x: [0, 1], y: [1, 2] }], unit: bad, xlo: 0, xhi: 1, tipTitle: () => bad });
+made.filter(n => n.on.mousemove).forEach(n => n.on.mousemove({ clientX: 300 }));
+const bars = node(); CAE.bars(bars, [{ n: bad, v: 1, max: 2, text: bad }]);
+console.log(JSON.stringify(made.map(n => n.innerHTML).filter(Boolean)));
+"""
+    js = Path(__file__).resolve().parents[1] / "bsep_sim/web/cae/js/chart.js"
+    out = json.loads(subprocess.run(["node", "-e", code, str(js)], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert len(out) == 2 and all("&lt;img" in h and "<img" not in h for h in out)
+
+
+def test_the_name_of_an_imported_file_is_text_in_its_caption():
+    js = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
+    line = next(q for q in js.splitlines() if "'fig-import-overlay'" in q)
+    assert "H(im.name)" in line and "im.x ? im.name" not in line

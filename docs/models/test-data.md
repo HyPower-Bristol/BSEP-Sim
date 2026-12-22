@@ -48,7 +48,8 @@ The proposed map goes by the headers only. Nothing is guessed when the file is r
 | Text or empty cells in a number column | left blank and counted |
 | Uneven sample times | put on an even grid by straight lines, and said |
 | A gap of more than 5 samples | stays blank, never bridged |
-| Repeated times | the later sample is left out |
+| Rows with the same time stamp | averaged, so every row counts. The note says how many rows gave how many values |
+| A time stamp that stretches the record to more than 10 steps per sample | refused, with its row in the file |
 | Time that runs backwards | refused, with the place |
 | A channel that goes below absolute zero | NOT CHECKED: the unit, scale or offset is wrong |
 
@@ -83,18 +84,21 @@ Without a measured throat diameter c* and the thrust coefficient are left out. W
 
 The ± is the 95 % scatter of the mean, from the standard deviation about a straight line and the number of independent samples in the record. It says how steady the record is. The errors of the instruments are not in a data file and are not in the ±: see [expected readings](stand.md#readings).
 
-**Compare with the prediction** sends the file, its map and the window to After the fire, which gives the residuals and the inferred values ([test day](test-day.md)).
+**Compare with the prediction** needs the ambient pressure, because the predicted thrust depends on it. It sends the file, its map and the window to After the fire, which gives the residuals and the inferred values ([test day](test-day.md)).
 
 ## <a id="export"></a>Export
 
-The CSV holds the source in lines that start with `#`, then one table. The workbook holds the same on five sheets: Results, Provenance, Channel map, Events, Notes. Both name
+The CSV holds the source in lines that start with `#`, then one table. The workbook holds the same on five sheets: Results, Provenance, Channel map, Events, Notes. The file of every sample carries the same lines as the CSV. All three name
 
 - the file, without its folder, its SHA-256, size and rows,
-- the channel map, complete, and what was tared off,
+- the channel map, complete, with the time column and its unit, the separator, the decimal mark, the first line of data and the time for the tare,
+- what was tared off,
 - the ambient pressure, the throat diameter, the window and how it was chosen,
 - the version and revision of the code and the time of writing (UTC).
 
-Text that a spreadsheet would run as a formula is written as text.
+That is enough to work the result out again: `channel_map_json` is the map that `--map` takes. A test does so from each of the three.
+
+Text that a spreadsheet would run as a formula is written as text, also in the lines that start with `#`.
 
 ## Checks
 

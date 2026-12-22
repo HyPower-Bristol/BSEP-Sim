@@ -94,7 +94,7 @@ def testdata_export(cfg, p, ctx):
     stem = re.sub(r"[^A-Za-z0-9._-]", "_", rec.file.rsplit(".", 1)[0])
     if kind == "xlsx":
         return dict(task="testdata_export", name=f"{stem}_results.xlsx", base64=base64.b64encode(export.to_xlsx(rec, res)).decode("ascii"))
-    return dict(task="testdata_export", name=f"{stem}_{'results' if kind == 'csv' else 'series'}.csv", text=export.to_csv(rec, res) if kind == "csv" else export.series_csv(rec))
+    return dict(task="testdata_export", name=f"{stem}_{'results' if kind == 'csv' else 'series'}.csv", text=export.to_csv(rec, res) if kind == "csv" else export.series_csv(rec, res))
 
 
 def testdata_maps(cfg, p, ctx):

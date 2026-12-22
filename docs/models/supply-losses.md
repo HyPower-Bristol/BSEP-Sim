@@ -51,6 +51,10 @@ The table coefficients are for pipe fittings. A printed manifold is another shap
 
 The jacket itself is marched without the losses behind it, so its pressures are low by the turn out of the channels and the injector manifold.
 
+**Jacket with a set inlet pressure.** With `cooling[].p_in` entered, the supply covers what the injector needs and the jacket drop. When the jacket outlet is above that need, the difference is added, so the sum is the set inlet pressure.
+
+**N2O under its vapour pressure.** It boils in the fitting and the manifold, and a boiling passage has no single density. The loss is counted with the density of the liquid, which is the least it can be, and the supply pressure reads NOT CHECKED. The margin to the vapour pressure uses the same sum. A measured `dp` is taken as it is. For a fuel with water no density is held, so only a `dp` measured with the blend can be counted.
+
 **Lines.** A line loss taken over from the [feed system](feed-system.md) brings along what is not checked about its [calibration](feed-calibration.md) (`dp_lines_note_fuel`, `dp_lines_note_ox`). The loss is counted and the supply pressure reads NOT CHECKED.
 
 ## Where it shows
@@ -61,6 +65,7 @@ The jacket itself is marched without the losses behind it, so its pressures are 
 | Predict fire, test plan, stand check | the delivery pressure limit and the fire read NOT CHECKED |
 | Envelope | the map says that its pressure limits are not checked. A cell over the limit stays over |
 | Feed system, burn, start and stop | listed among what is not checked |
+| Throttle map, liner study, compared designs | "not checked" beside each pressure to spare. The CSV has `fuel_p_not_included` and `ox_p_not_included` |
 | Optimiser | the study says what its pressure limit leaves out. The coefficients cannot be varied |
 | Datasheet, hand calculations | the same words |
 

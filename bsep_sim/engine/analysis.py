@@ -928,8 +928,7 @@ def _budget(res):
         res.summary[f"{prop}_p_required"] = p_req
         res.summary[f"{prop}_p_margin"] = b["margin"]
         res.summary[f"{prop}_p_not_included"] = float(len(b["missing"]))
-        res.flags += [x for x in ["FEED " + supply.missing_flag(prop, b["missing"]) if b["missing"] else None, *(f"FEED {n}" for n in b["notes"])]
-                      if x and x not in res.flags]
+        res.flags += [x for x in ["FEED " + supply.missing_flag(prop, b["missing"]) if b["missing"] else None] if x and x not in res.flags]
         if b["margin"] < 0:
             res.flags.append(f"FEED: {prop} needs {p_req/1e5:.1f} bar abs, delivery limit {deliv/1e5:.1f} bar abs")
         if mmax is not None and mdot > mmax:
@@ -1435,7 +1434,8 @@ def throttle_map(cfg: EngineConfig, pcs, workers=None) -> list[dict]:
         for k_in, k_out in (("isp_sl_div", "isp_sl_div"), ("isp_sl_delivered", "isp_sl_delivered"),
                             ("nozzle_separated", "nozzle_separated"), ("pe_over_psep", "pe_over_psep"),
                             ("T_wg_max", "T_wg_max_K"), ("T_wc_max", "T_wc_max_K"), ("q_max", "q_max_W_m2"),
-                            ("fuel_p_required", "fuel_p_required_Pa"), ("fuel_p_margin", "fuel_p_margin_Pa"),
+                            ("fuel_p_required", "fuel_p_required_Pa"), ("fuel_p_margin", "fuel_p_margin_Pa"), ("fuel_p_not_included", "fuel_p_not_included"),
+                            ("ox_p_required", "ox_p_required_Pa"), ("ox_p_margin", "ox_p_margin_Pa"), ("ox_p_not_included", "ox_p_not_included"),
                             ("min_sf_yield", "min_sf_yield")):
             if k_in in s:
                 row[k_out] = s[k_in]
