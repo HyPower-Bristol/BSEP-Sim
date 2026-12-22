@@ -774,8 +774,8 @@ def _fig414():
     global _FIG414
     if _FIG414 is None:
         import csv
-        from pathlib import Path
-        p = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19710019929_Fig4-14_parabola_wall_angles.csv"
+        from bsep_sim.textio import TABLES
+        p = TABLES / "nozzle/19710019929_Fig4-14_parabola_wall_angles.csv"
         rows = [r for r in csv.reader(l for l in p.read_text(encoding="utf-8").splitlines() if not l.startswith("#"))]
         _FIG414 = {(int(r[0]), float(r[1])): (float(r[2]), float(r[3])) for r in rows[1:]}
     return _FIG414

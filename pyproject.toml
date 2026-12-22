@@ -41,6 +41,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["bsep_sim*"]
 
+[tool.setuptools.package-data]
+bsep_sim = ["tables/**/*", "web/**/*", "server/static/*", "cad/picogk/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [

@@ -40,11 +40,12 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
+from bsep_sim.textio import WORK
 
 G0 = 9.80665
 P_STD = 101325.0
 BAR = 1e5
-CACHE_DIR = Path(__file__).resolve().parents[2] / "runs" / "cache"
+CACHE_DIR = WORK / "runs" / "cache"
 
 
 class _M(BaseModel):

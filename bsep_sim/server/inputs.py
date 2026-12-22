@@ -11,6 +11,7 @@ import yaml
 from pydantic import ValidationError
 
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.textio import TABLES, input_file
 
 ROOT = Path(__file__).resolve().parents[2]
 DESIGNS = ROOT / "designs"
@@ -144,8 +145,8 @@ def server_checks(d):
         v = (d.get(a) or {}).get(b) if isinstance(d.get(a), dict) else None
         if isinstance(v, str):
             try:
-                p = (ROOT / v).resolve()
-                if DATA.resolve() not in p.parents:
+                p = input_file(v, working_dir=False).resolve()
+                if DATA.resolve() not in p.parents and (TABLES / "gas_side").resolve() not in p.parents:
                     errs.append(dict(path=path, message="must be an existing file inside the repository data/ folder"))
                 elif not p.is_file() and (DATA / "r2s_drive").resolve() in p.parents:
                     pass    # team-private test data, absent from the public repository; the run that reads it says so
