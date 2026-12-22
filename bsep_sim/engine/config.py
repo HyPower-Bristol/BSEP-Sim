@@ -483,6 +483,8 @@ class Screens(_M):
     ipa_decomposition: bool = Field(False, description="IPA decomposition exposure along the jacket (bsep_sim.heat.decomposition)")
     supercritical_regime: bool = Field(False, description="buoyancy and acceleration groups of the coolant above its critical pressure "
                                        "(bsep_sim.heat.curvature)")
+    wall_section: bool = Field(False, description="hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the "
+                               "march (bsep_sim.heat.wall_section)")
 
 
 class Film(_M):
@@ -697,7 +699,8 @@ class EngineConfig(_M):
     limits_profile: str | None = Field(None, description="named set of design limits that travel with this design (server: lpbf_in718); "
                                        "None = no limits beyond the feed margin")
     limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}; "
-                                "overrides the profile; a null entry removes one")
+                                "overrides the profile; a null entry removes one. T_wg_max: `material` names the liner it was "
+                                "measured on; for another liner the limit held for that liner is used")
     liner: Literal[LINERS] = Field("IN718", description="liner material CONDITION (bsep_sim.materials.liner names; "
                                    "properties and sources in bsep_sim.materials.registry). IN718 conditions use the "
                                    "structures.*_condition tables; every other condition takes its structural properties "

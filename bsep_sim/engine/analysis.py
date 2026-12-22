@@ -591,6 +591,39 @@ def _march_circuit(res, k, gas, p_in):
                 Q=sum(r.Q_total for r in legs), x_range=xr)
 
 
+# lowest coolant Reynolds number each correlation is for. Dittus-Boelter: Humble, Lowdermilk and Desmon, NACA Report 1020 (1951), pages 349 and 350: 0.023 Re^0.8 Pr^0.4
+# represents their tube data above about 10,000, and below it no single line does (air, surface properties). The transient model leaves it there too. Spencer-Rousar: the lowest
+# Reynolds number of the held oxygen tests (data/validation/sc_oxygen_spencer_residuals.csv).
+RE_RANGE = {"dittus_boelter": 1.0e4, "spencer_rousar": 1.8e5}
+RE_NAME = {"dittus_boelter": "Dittus-Boelter", "spencer_rousar": "Spencer-Rousar"}
+RE_LAMINAR = 2300.0
+
+
+def _coolant_reynolds(res):
+    """Lowest coolant Reynolds number, and the stations below the range of the chosen correlation, where the coolant side is not checked. No number changes."""
+    rows = [(i, c, leg.arrays()) for i, c in enumerate(res.circuits) for leg in c["legs"]]
+    i, c, a = min(rows, key=lambda r: r[2]["Re"].min())
+    j = int(np.argmin(a["Re"]))
+    n, low, hot = 0, [], max(rows, key=lambda r: r[2]["T_wg"].max())
+    for k, q, b in rows:
+        lim = RE_RANGE[q["cfg"].correlation]
+        n += len(b["Re"])
+        low += [(k, q, x, re) for x, re in zip(b["x"], b["Re"]) if re < lim]
+    h = int(np.argmax(hot[2]["T_wg"]))
+    hot_low = bool(hot[2]["Re"][h] < RE_RANGE[hot[1]["cfg"].correlation])
+    res.summary.update(coolant_Re_min=float(a["Re"][j]), coolant_Re_min_x_mm=float(a["x"][j] * 1e3), coolant_not_checked_stations=float(len(low)), coolant_stations=float(n),
+                       coolant_not_checked_at_hottest=float(hot_low))
+    for k in sorted({r[0] for r in low}):
+        mine = [r for r in low if r[0] == k]
+        q, xs, lim = mine[0][1], [r[2] * 1e3 for r in mine], RE_RANGE[mine[0][1]["cfg"].correlation]
+        re = min(r[3] for r in mine)
+        name = RE_NAME[q["cfg"].correlation]
+        res.flags.append(f"COOLANT SIDE: NOT CHECKED at {len(mine)} of {sum(len(b['Re']) for kk, _, b in rows if kk == k)} stations of circuit {k + 1}, between x = {min(xs):.0f} and {max(xs):.0f} mm: "
+                         f"the Reynolds number falls to {re:.0f}, below the {lim:.0f} that {name} is for" + (", and the flow is laminar there" if re < RE_LAMINAR else "")
+                         + ". The coefficient and the wall and coolant temperatures there are not supported"
+                         + ("; the hottest point of the wall is one of these stations" if hot_low and hot[0] == k else ""))
+
+
 def _orientation_roughness(res):
     """Summary and flag for coolant-channel roughness by print orientation (heat.roughness_orientation), when a circuit uses it."""
     for i, c in enumerate(res.circuits):
@@ -741,6 +774,7 @@ def _regen(res: EngineResult):
     _orientation_roughness(res)
     from bsep_sim.heat import curvature as cv
     cv.report(res)
+    _coolant_reynolds(res)
     st = stations(res)
     from collections import Counter
     n_flag = Counter(f for c in res.circuits for leg in c["legs"] for fl in leg.flags for f in fl)
@@ -1103,6 +1137,8 @@ def screen(res: EngineResult) -> list[str]:
     st = stations(res)
     L = res.liner
     lo, hi = L.T_range
+    from bsep_sim.heat.wall_section import ONE_D_FLAG
+    out.append(ONE_D_FLAG)                                   # heat.wall_section takes it away when it has solved the section
     n_out = int(((st["T_wg"] > hi) | (st["T_wc"] < lo)).sum())
     if n_out:
         out.append(f"liner {L.name}: wall temperatures outside its conductivity data ({lo:.0f}-{hi:.0f} K) at "

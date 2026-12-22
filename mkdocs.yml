@@ -181,6 +181,7 @@ nav:
           - Boiling and critical heat flux: models/heat-boiling.md
           - Channel roughness by orientation: models/heat-roughness-orientation.md
           - Coolant in curved channels: models/heat-coolant-curvature.md
+          - Hot wall from a 2-D section: models/heat-wall-section.md
           - Start-up and shutdown: models/transient-regen.md
           - Heat after shutdown: models/heat-soak-back.md
           - Chambers without a jacket: models/heat-uncooled.md

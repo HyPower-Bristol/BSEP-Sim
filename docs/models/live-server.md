@@ -76,6 +76,22 @@ An engine is set by four quantities. You can fix any four of thrust, throat diam
 
 The states are `fixed`, `solve`, `target`, `limit` and `range`. Too many or too few fixed values give an error that names the quantities to free or to fix.
 
+## Hot-wall limit
+
+The limit belongs to a material. The limit of the design applies when it is stricter than the one held for the liner. Otherwise the held one applies (`T_wg_limit` in the material registry) and the result says so.
+
+| Held for the liner | `limits.T_wg_max` of the design | Limit used |
+|---|---|---|
+| Yes | at or below the held one | the design's own |
+| Yes | above it | the held one, with a note |
+| Yes | none typed, or `null` | the held one |
+| No | given for this material | the design's own |
+| No | given for another material | none. The flags read NOT CHECKED |
+
+`limits.T_wg_max.material` names the material, and the app writes it when you type a limit. Without it the material named in `source` counts, else IN718, the default liner.
+
+The cooling page, the studies, the fixes task and the operating map use this value. A limit in a request follows the same rule for a cooled design. A study or fixes run that works to a higher limit than the one held returns `wall_note`.
+
 ## REST
 
 Send the same fields as in a `patch`, always with `config` or `preset`.

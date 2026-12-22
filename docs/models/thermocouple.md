@@ -22,16 +22,16 @@ bsep tc configs/demo_3kN_40bar.yaml --x 0 --depth 0 0.2 0.5 0.8 1.5 2.5
 `--x` is the distance from the throat in mm and `--depth` the distance from the hot face. `--angle 0` puts the sensor under a channel. Without it the sensor is under a rib. A point inside a channel is refused.
 
 <a id="tc-model"></a>
-Two models are available. The 2-D one solves the conduction in a section of the wall with its channel, rib and closeout. The 1-D one follows the cooling march, with the rib as a fin.
+Two models are available. The 2-D one solves the conduction in the [ring section](heat-wall-section.md) of the wall with its channel, rib and closeout. The 1-D one follows the cooling march, with the rib as a fin.
 
 | Depth at the throat of the demo engine | Part | 2-D | 1-D |
 |---:|---|---:|---:|
-| 0 | hot face | 1,210 K | 1,163 K |
-| 0.2 mm | liner | 1,135 K | 1,081 K |
-| 0.5 mm | liner | 1,020 K | 952 K |
-| 0.8 mm | back of the liner | 906 K | 812 K |
-| 1.5 mm | rib | 679 K | 592 K |
-| 2.5 mm | closeout | 522 K | 531 K |
+| 0 | hot face | 1,190 K | 1,163 K |
+| 0.2 mm | liner | 1,113 K | 1,081 K |
+| 0.5 mm | liner | 998 K | 952 K |
+| 0.8 mm | back of the liner | 886 K | 812 K |
+| 1.5 mm | rib | 673 K | 592 K |
+| 2.5 mm | closeout | 532 K | 531 K |
 
 In the liner the temperature falls by 38 K for each 0.1 mm. An error of 0.1 mm in the depth of the hole therefore matters more than the error of the sensor.
 
@@ -52,7 +52,7 @@ bsep tc configs/demo_3kN_40bar.yaml --x 0 --depth 0.8 --pair 0.16 1080 0.64 940
 
 These two readings give a hot wall of 1,125 K and a heat flux of 6.9 MW/m².
 
-**One sensor** needs the gas-side model. The software changes the heat from the gas until the prediction matches the reading. With 850 K at 0.8 mm the hot wall is 1,133 K and the heat from the gas is 0.83 of the prediction.
+**One sensor** needs the gas-side model. The software changes the heat from the gas until the prediction matches the reading. With 850 K at 0.8 mm the hot wall is 1,140 K and the heat from the gas is 0.89 of the prediction.
 
 ```bash
 bsep tc configs/demo_3kN_40bar.yaml --x 0 --depth 0.8 --reading 850
@@ -86,7 +86,8 @@ Give \(\tau\) with `--tau` to see the reading during a [start](transient-regen.m
 | Check | Result |
 |---|---|
 | Eq. (1) on readings from the 1-D model | exact |
-| Eq. (1) on readings from the 2-D model | hot wall within 5 K, heat flux within 6 % |
+| Eq. (1) on readings from the 2-D model, at a rib centre | hot wall 4 K low, heat flux 7 % low, because heat leaves sideways |
+| The same under a channel | hot wall 2 K high, heat flux 3 % high |
 | Flat slab by hand at 0.5 mm | within 2 % |
 | Step and ramp of Eq. (2) | exact |
 

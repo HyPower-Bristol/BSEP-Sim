@@ -2,7 +2,7 @@
 stage: structure
 facts:
   Compares: "The one-dimensional wall of the [cooling march](../models/regen-cooling.md) and the [stress check](../models/structures-chamber.md) with a two-dimensional finite-element solution"
-  Result: At the throat the march reads about 50 K low for the hottest point, and the stress check reads 6 % low
+  Result: At the throat the march reads 48 K low against a flat section and 28 K low against the ring section of the app, and the stress check reads 6 % low
   Code: "`tools/verify_wall2d.py`, `tools/verify_wall_fea.py`, results in `data/verification/`"
 moved:
   the-solver-against-exact-solutions: [solver-verification, 1-d-model-vs-2-d-identical-constant-inputs, abaqus-pack-for-the-cfd-host, independent-cross-check-matlab-pde-toolbox-the-cfd-host, status]
@@ -11,7 +11,7 @@ moved:
 ---
 # Wall in two dimensions
 
-The cooling march sends the heat straight through the liner and treats a rib as a thin fin. A finite-element solution of the same section shows what that leaves out. Read this page before you compare the hot-wall temperature of a design with a material limit.
+The cooling march sends the heat straight through the liner and treats a rib as a thin fin. A finite-element solution of the same section shows what that leaves out. The numbers here are those of a flat section. The [ring section](../models/heat-wall-section.md) that the app uses has the right area and gives a smaller gap. Read this page before you compare the hot-wall temperature of a design with a material limit.
 
 The section is half a channel pitch, cut square to the channel, with the liner, the rib and the closeout. Gas and coolant are those of the march at the same station. The demo engine is run without its silica layer and without radiation, because the finite-element tools have neither. For a design that has one of them, or a coating, a fuel film, a rough hot wall or a heat-load table, the tools print a note and name it in the column `left_out` of the result.
 
@@ -25,12 +25,14 @@ The section is half a channel pitch, cut square to the channel, with the liner, 
 
 The hottest point lies over the rib, far from the coolant. The gap is 48 K at the throat, where the ribs are 1.8 mm wide. It is 156 K at the injector end with ribs of 5.4 mm, and 36 K at the exit with ribs of 5.1 mm, so the width of the rib alone does not set it.
 
+The section on this page is flat, so its hot face is as wide as the pitch at the channel floor. In the chamber the hot face is narrower. At the hottest point of the demo engine that accounts for 19 K of the 47 K between the flat section and the march, and the ring section gives 28 K.
+
 The heat flux of the march is up to 8 % above the finite-element value, so the march warms the coolant a little too much.
 
 The table includes the 1.5 mm closeout of the design. Without a closeout the hottest point at the throat is 1,428 K.
 
 !!! warning "Allow for the rib"
-    Add about 50 K to the peak hot wall of the march at the throat before you compare it with a material limit. Where the ribs are wider than about 3 mm, run **Wall section** on the [Structure stage](../guide/structure.md).
+    The march can read low, by 28 K at the hottest point of the demo engine and 80 K on the LOx and methane example. Switch the [2-D wall section](../models/heat-wall-section.md) on before you compare a design with a material limit.
 
 ## Stress
 

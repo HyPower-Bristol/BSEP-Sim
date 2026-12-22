@@ -214,6 +214,18 @@ def neutral_points(A_o, theta_g, sigma_m, sigma_vo, sigma_vf, w_max=None, n=2000
 # conditional criterion with a total combustion lag
 # ---------------------------------------------------------------------------------------------------------
 
+MATTHEWS = dict(propellant="LOX/ethanol", injector="unlike doublet", source="Matthews, NASA SP-194 Fig 6.2.2a, 21 to 41 bar")
+
+
+def lag_match(oxidizer, fuel, fuel_water, injector_type):
+    """(applies, description) of the held Matthews lag for an engine. It applies to LOX with neat ethanol through unlike doublets only."""
+    ok = oxidizer == "LOX" and fuel == "ETHANOL" and not fuel_water and injector_type == "unlike_doublet"
+    mine = f"{oxidizer}/{fuel}" + (f" with {fuel_water:.0%} water" if fuel_water else "")
+    kind = str(injector_type).replace("_", " ") if injector_type else "injector of no stated type"
+    lag = f"{MATTHEWS['propellant']}, {MATTHEWS['injector']} ({MATTHEWS['source']})"
+    return ok, f"lag measured on {lag}" + ("" if ok else f"; this engine: {mine}, {kind}")
+
+
 def total_lag_matthews(pc, allow_extrapolation=False):
     """Total combustion time lag [s] of LOX/ethanol from the three Matthews points (log-log interpolation).
 

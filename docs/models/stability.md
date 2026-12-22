@@ -70,7 +70,16 @@ At the usual 0.2 the answer hangs on the delay. The demo engine has \(\theta_g\)
 | Supercritical coaxial elements, 69 to 172 bar | 0.86 to 2.5 ms | from stable to unstable |
 | LOx and RP-1, Fastrac, estimated. The report also prints values ten times larger | 3.0 to 3.6 ms | unstable |
 
-These come from [SP-194](../sources/injector/19720026079.md) and the [Fastrac report](../sources/injector/20020050537.md). None is for IPA or a swirl element, so the software passes no verdict. It reports the gain sum and marks anything above 1.
+These come from [SP-194](../sources/injector/19720026079.md) and the [Fastrac report](../sources/injector/20020050537.md). None is for IPA or a swirl element. The row of a fire prediction reads as follows.
+
+| Gain sum and delay | Row | Overall |
+|---|---|---|
+| 1 or below | OK, for any delay | may pass |
+| Above 1, stable for a delay of the same propellants and injector type (LOx with neat ethanol, unlike doublets) | OK | may pass |
+| Above 1, stable for a delay of other propellants or another injector | UNVALIDATED, with the delay and where it was measured | unvalidated, which is no pass |
+| Above 1, unstable for the held delay | FAIL | fail |
+| Above 1, chamber pressure outside 21 to 41 bar | UNVALIDATED | unvalidated, which is no pass |
+| No injector flow area | NOT CHECKED | unvalidated, which is no pass |
 
 ### Assumptions
 

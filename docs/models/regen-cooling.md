@@ -92,13 +92,29 @@ The march runs on a contour made of a cylinder, a chamber arc, a convergent cone
 
 The two parabola angles are inputs. Fig. 4-14 of the book gives them for area ratios of 5 and above, digitised to ±0.7° in `data/extracted/nozzle/`. The cylinder length is solved so that the chamber volume matches `l_star`.
 
+<a id="coolant-reynolds-number"></a>
+### Coolant Reynolds number
+
+The coolant correlations are for turbulent flow. The march uses them at any Reynolds number. Below their range no number changes, and the coolant side reads **NOT CHECKED**.
+
+| Correlation | Lowest Reynolds number | Basis |
+|---|---|---|
+| Dittus-Boelter | 10,000 | tube measurements in [@humble1951measurements] |
+| Spencer-Rousar | 180,000 | lowest of the held oxygen tests |
+
+The report measured the same form of the equation. It found that the data follow the line above about 10,000 and fall below it under that value. The real coefficient there is lower than the correlation gives, and the wall is hotter. The report used air, with a Prandtl number of about 0.7 and properties at the wall temperature. The march uses liquids with properties at the bulk temperature. No measurement for IPA, ethanol or RP-1 at this limit is held.
+
+The result gives `coolant_Re_min`, `coolant_Re_min_x_mm`, `coolant_not_checked_stations` and `coolant_not_checked_at_hottest`. A fire, a plan or an envelope cell with such a station reads unvalidated. A study counts such a design as within the limits but NOT CHECKED, and the report and the datasheet have a row for it.
+
+It happens at the cold inlet of the jacket, because IPA at 293 K is 4.7 times as viscous as at 350 K. In the public designs with IPA, ethanol or RP-1 the lowest value is 2,600 to 5,300, over 13 to 28 % of the stations. The demo engine has 4,774. The hottest point of the wall is above 10,000 in all but one of them. Below 2,300 the flow is laminar, and the coefficient of the march can be several times too high. The [transient model](transient-regen.md) has the laminar and transition branches.
+
 ## Assumptions and valid range
 
 | Assumption | Consequence |
 |---|---|
 | Steady state | start-up and shutdown are in the [transient model](transient-regen.md) |
 | Radial conduction only | no heat spreads around or along the liner. [Axial conduction](heat-survival-screens.md) is available as a screen |
-| Ribs are one-dimensional fins | the corner between liner and rib is not resolved. The [2-D wall check](../verification/wall-2d-conduction.md) shows the difference |
+| Ribs are one-dimensional fins | the corner between liner and rib is not resolved. The hot face reads low where ribs are wide or the coolant coefficient is high. The [wall section](heat-wall-section.md) gives the 2-D value beside it |
 | Friction is fully developed | entrance effects are left out |
 | Channel curvature and the rib shadow do not change \(h_c\) | helical and throat curvature effects are left out |
 | The coolant stays single phase | the run stops with an error if the bulk coolant boils |

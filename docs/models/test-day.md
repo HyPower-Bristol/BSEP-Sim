@@ -88,6 +88,7 @@ The result gives thrust, flows, the pressures to set, wall and coolant temperatu
 |---|---|
 | ok | every limit that exists is met |
 | caution | a limit is close, or the wall is above 1,033 K where creep data end |
+| unvalidated | no limit is passed, and at least one check has no data that fit this engine or was not made |
 | fail | a limit is passed |
 | infeasible | the engine cannot run there, for example because the fuel boils in the jacket |
 
@@ -99,7 +100,11 @@ The software returns the one nearest the design O/F and lists the others in a no
 
 ## Envelope
 
-The envelope shows every setting at once, so you can see how far a planned fire is from trouble.
+The envelope shows every setting at once, so you can see how far a planned fire is from trouble. It solves a coarse grid of fires and fills in the cells between them, so an edge is known to within one grid step.
+
+- Cells above the rated chamber pressure fail, as the single fire does.
+- A cell with a chug gain sum above 1 and no delay measured on its own propellants and injector type reads unvalidated. Only ok and caution count as allowed.
+- The margin to the critical heat flux is infinite above the critical pressure of the coolant, so it cannot be blended with a finite one. A cell with grid fires on both sides takes the lowest margin of its corners. If that one still passes, the cell reads unvalidated until you add a chamber pressure between them.
 
 At O/F 1.2 the fuel can boil in the jacket of the demo engine at 38 bar and below. With an orifice of 14 mmÂ² after the jacket, 35 bar becomes possible and 30 bar still fails. At 40 bar the orifice leaves 1.5 bar of spare fuel pressure.
 
@@ -159,12 +164,14 @@ Three fires of the demo engine at O/F 1.2, without and with an orifice of 14 mmÂ
 
 | Setting | Fuel to set | LOx to set | Thrust | Peak hot wall | Jacket outlet | Critical heat flux margin | Verdict |
 |---|---:|---:|---:|---:|---:|---:|---|
-| 40 bar | 55.9 bar(g) | 47.0 bar(g) | 2,933 N | 1,164 K | 48.0 bar | not needed | caution |
+| 40 bar | 55.9 bar(g) | 47.0 bar(g) | 2,933 N | 1,164 K | 48.0 bar | not needed | unvalidated |
 | 35 bar | 47.0 bar(g) | 40.1 bar(g) | 2,528 N | 1,154 K | 41.2 bar | 0.63 | **fail** |
 | 30 bar | 38.7 bar(g) | 33.5 bar(g) | 2,123 N | 1,142 K | 34.6 bar | 0.67 | **fail** |
-| 40 bar, orifice | 69.5 bar(g) | 47.0 bar(g) | 2,933 N | 1,164 K | 61.6 bar | not needed | caution |
-| 35 bar, orifice | 57.6 bar(g) | 40.1 bar(g) | 2,528 N | 1,154 K | 51.8 bar | not needed | caution |
+| 40 bar, orifice | 69.5 bar(g) | 47.0 bar(g) | 2,933 N | 1,164 K | 61.6 bar | not needed | unvalidated |
+| 35 bar, orifice | 57.6 bar(g) | 40.1 bar(g) | 2,528 N | 1,154 K | 51.8 bar | not needed | unvalidated |
 | 30 bar, orifice | 46.6 bar(g) | 33.5 bar(g) | 2,123 N | 1,143 K | 42.6 bar | 0.62 | **fail** |
+
+The fires that pass no limit read unvalidated for two reasons. The chug gain sum is above 1, and the only delay held was measured with ethanol and another injector. The coolant flow at the cold inlet is also below the range of its correlation.
 
 IPA cannot boil above 47.6 bar. At 40 bar the jacket outlet of the demo engine is only 0.4 bar above that. With the orifice a first fire at 35 bar becomes possible, and 1.5 bar of fuel pressure is left at 40 bar.
 
