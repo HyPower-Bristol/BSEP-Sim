@@ -82,7 +82,7 @@ Give exactly two of these. The rest is solved.
 | `--water` | cools the jacket with water, given as flow, pressure and temperature |
 | `--startup` | also runs the start, which is slow |
 
-The result gives thrust, flows, the pressures to set, wall and coolant temperature, separation, chug and the propellant used. Each limit is a row with its value and its source. The least margin to the critical heat flux allows for the scatter of the tests of [@meyer1998forced].
+The result gives thrust, flows, the pressures to set, wall and coolant temperature, separation, chug and the propellant used. Each limit is a row with its value and its source. The margin to the critical heat flux is the critical heat flux over the heat flux into the coolant. It fails below 1.0, which leaves nothing for the error of the correlation. Between 1.0 and 1.2 it is marked close to a limit, because the tests of [@meyer1998forced] scatter by 20 % about it.
 
 | Verdict | Meaning |
 |---|---|

@@ -75,7 +75,13 @@ This is the stage that decides whether the engine survives.
 | Δp jacket | 7.4 bar | pressure the feed system must supply |
 | Spare fuel pressure | 15.1 bar | what is left of the 72 bar delivery |
 
-The pass depends on a 25 µm layer of silica on the wall, left by an additive in the fuel. Without that layer the peak is 1,372 K and the check fails. Choose **No silica layer** under **Heat-load basis** to see it, then choose **As in this design** again.
+The pass depends on a 25 µm layer of silica on the wall, left by an additive in the fuel. Without that layer the peak is 1,373 K and the check fails. See it on the command line:
+
+```bash
+bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
+```
+
+The choice **No silica layer** under **Heat-load basis** does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
 
 The model behind these numbers over-predicted the coolant temperature rise of every engine fire it was compared with. On four engines from the 2026 season the factor was 1.3 to 3.1. [Cooling](cooling.md) explains how to use a result with that history.
 

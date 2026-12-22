@@ -90,7 +90,7 @@ Strong acceleration can turn the layer laminar at the throat. [@ewen1977liquid] 
 
 ### Heat-load basis in the app
 
-The Cooling stage has a **Heat-load basis** choice that reruns the march with a different gas side. "As in this design" uses the design's own settings. "No silica layer" removes the wall deposit. "2.3x less heat" sets `scale` to 0.247 and removes the ratio table and the deposit. "Integral boundary layer" changes the model and removes the ratio table. Every option except the design's own is a what-if until you press **Make this the design**.
+The Cooling stage has a **Heat-load basis** choice that reruns the march with a different gas side. "As in this design" uses the design's own settings. "No silica layer" removes the wall deposit, sets `scale` to 1 and, if the design has no ratio table, adds one from a measured nozzle. On the demo engine that table lowers the heat by more than the missing layer raises it, so this choice does not show what happens when the layer fails to form. "2.3x less heat" sets `scale` to 0.247 and removes the ratio table and the deposit. "Integral boundary layer" changes the model and removes the ratio table. Every option except the design's own is a what-if until you press **Make this the design**.
 
 The 2.3 times reduction comes from the coolant heating of other engines that fired. It reflects their injectors and near-wall flow, so it does not apply to clean gas.
 

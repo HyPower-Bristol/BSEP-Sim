@@ -37,7 +37,7 @@ The jacket pressure drop is taken from the software in both.
 
 ## Cold fuel
 
-The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses the densities of IPA measured by [@kerscher2024viscosity].
+The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses the densities of IPA measured by [@kerscher2024viscosity] at 1 bar, raised to the pressure of the injector with the measurements of [@moreau2021viscosities].
 
 | Fuel at 10 °C in place of 20 °C | By hand | Software |
 |---|---:|---:|

@@ -52,7 +52,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | L10 | More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others | 2 Partial |  | LOx/methane, LOx/RP-1 and N2O/ethanol run. No hydrogen and no H2O2. See also L18 |
 | L11 | Fuel blends (IPA or ethanol with 5-15 % water, any mass fraction) | 3 Works, unchecked |  | Ethanol or IPA with up to 50 % water, performance only. Cooling and injector sizing are refused |
 | L12 | Combustion product list (mole fractions chamber, throat, exit) | 1 Not built |  | Not in the CLI output, report or app |
-| L13 | A hand calculation beside every number | 3 Works, unchecked |  | view only. Of 71 hand checks on the demo engine 66 line up, 4 differ for a stated reason and 1 does not line up |
+| L13 | A hand calculation beside every number | 3 Works, unchecked |  | view only. Of 71 hand checks 66 line up, 4 differ for a stated reason and 1 does not line up. They cover the demo engine, the example rocket and the manifold CFD |
 | L14 | Plain-language help, glossary, guided 'new engine' wizard | 2 Partial |  | No guided wizard |
 | L15 | Unit switch (bar/psi, N/lbf, mm/in, K/C) | 3 Works, unchecked |  |  |
 | L16 | Worked-example library with expected answers (textbook cases) | 2 Partial |  | No textbook example set with expected answers in one place |
@@ -199,7 +199,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
 | T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 2 Partial |  | Not in the app |
 | T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 1 Not built |  | No live stream |
-| T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 2 Partial |  | The Test plan gives the expected load-cell reading. Nothing for the flow meters |
+| T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 2 Partial |  | The Test plan gives the thrust and the LOx and fuel flow to expect in each fire. No error of the flow meters or the load cell |
 | T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 2 Partial |  | Filling and ignition times come from bsep feed --transient. No chill-down |
 
 ## Data reduction and comparison with a fire

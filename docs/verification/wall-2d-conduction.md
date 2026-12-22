@@ -23,7 +23,7 @@ The section is half a channel pitch, cut square to the channel, with the liner, 
 | Injector end | 925 K | 1,081 K | 975 K |
 | Exit | 1,045 K | 1,082 K | 1,034 K |
 
-The hottest point lies over the rib, far from the coolant. The gap grows with the width of the rib. It is 48 K at the throat and 156 K at the injector end, where the ribs are 5.5 mm wide.
+The hottest point lies over the rib, far from the coolant. The gap is 48 K at the throat, where the ribs are 1.8 mm wide. It is 156 K at the injector end with ribs of 5.4 mm, and 36 K at the exit with ribs of 5.1 mm, so the width of the rib alone does not set it.
 
 The heat flux of the march is up to 8 % above the finite-element value, so the march warms the coolant a little too much.
 
@@ -44,7 +44,7 @@ Von Mises stress on the hot face over a rib. Both are elastic. A value above the
 
 At the throat the check reads 6 % low, which is on the unsafe side, because it uses the cooler wall temperature of the march. It agrees within 2 % at the injector end. At the exit it reads 68 % high, because it takes the closeout to be as cold as the coolant.
 
-The cold closeout holds the hot liner back through the ribs, and that causes most of the stress. If `structures.closeout_thickness` is missing, this part is left out and the stress comes out three to five times too low.
+The cold closeout holds the hot liner back through the ribs, and that causes most of the stress. If `structures.closeout_thickness` is missing, this part is left out and the stress comes out about four times too low at the throat and the injector end, and eight times at the exit.
 
 ## The solver against exact solutions
 

@@ -11,7 +11,7 @@ L09,Learning and basic performance,"Compare propellant pairs in one table (LOx/I
 L10,Learning and basic performance,"More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others",2,Partial,,"LOx/methane, LOx/RP-1 and N2O/ethanol run. No hydrogen and no H2O2. See also L18"
 L11,Learning and basic performance,"Fuel blends (IPA or ethanol with 5-15 % water, any mass fraction)",3,Works-unchecked,,"Ethanol or IPA with up to 50 % water, performance only. Cooling and injector sizing are refused"
 L12,Learning and basic performance,"Combustion product list (mole fractions chamber, throat, exit)",1,Not-built,,"Not in the CLI output, report or app"
-L13,Learning and basic performance,A hand calculation beside every number,3,Works-unchecked,,"view only. Of 71 hand checks on the demo engine 66 line up, 4 differ for a stated reason and 1 does not line up"
+L13,Learning and basic performance,A hand calculation beside every number,3,Works-unchecked,,"view only. Of 71 hand checks 66 line up, 4 differ for a stated reason and 1 does not line up. They cover the demo engine, the example rocket and the manifold CFD"
 L14,Learning and basic performance,"Plain-language help, glossary, guided 'new engine' wizard",2,Partial,,No guided wizard
 L15,Learning and basic performance,"Unit switch (bar/psi, N/lbf, mm/in, K/C)",3,Works-unchecked,,
 L16,Learning and basic performance,Worked-example library with expected answers (textbook cases),2,Partial,,No textbook example set with expected answers in one place
@@ -104,7 +104,7 @@ T15,Test day (fixed hardware),Ignition and start-up pressure spike; hard-start s
 T16,Test day (fixed hardware),"Pre-fire sheet (one printable page: expected numbers, limits, sensor map)",3,Works-unchecked,,view only
 T17,Test day (fixed hardware),Cooling-water or external calorimetric run (WATER coolant) planning,2,Partial,,Not in the app
 T18,Test day (fixed hardware),"Live compare during a run (stream data, overlay prediction, flag deviations)",1,Not-built,,No live stream
-T19,Test day (fixed hardware),"Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty)",2,Partial,,The Test plan gives the expected load-cell reading. Nothing for the flow meters
+T19,Test day (fixed hardware),"Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty)",2,Partial,,The Test plan gives the thrust and the LOx and fuel flow to expect in each fire. No error of the flow meters or the load cell
 R01,Data reduction and comparison with a fire,"Open AEL HDF5, list channels, units, sample rates",3,Works-unchecked,,
 R02,Data reduction and comparison with a fire,"Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty",4,Verified,test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs,synthetic data with known inputs
 R03,Data reduction and comparison with a fire,Site ambient pressure from METAR,4,Verified,test:tests/test_reduce.py::test_qnh_to_site_and_metar,ICAO standard atmosphere value

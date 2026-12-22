@@ -168,7 +168,7 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.ox.collapse` | Gas drawn / gas needed with no heat loss to the propellant |  | `1` |
 | `feed_system.gas` | Gas that presses the tanks: `N2`, `HE` |  | `N2` |
 | `feed_system.bottle.volume` | Volume | m³ | **Needed** |
-| `feed_system.bottle.p` | Pa abs |  | **Needed** |
+| `feed_system.bottle.p` | Gas pressure in the full bottle at the start, Pa abs |  | **Needed** |
 | `feed_system.bottle.T` | Temperature | K | `293.15` |
 | `feed_system.gas_model` | Heat exchange of the stored and tank gas: none, or enough to hold the start temperature. The real case lies between: `adiabatic`, `isothermal` |  | `adiabatic` |
 | `feed_system.start.fuel.valve` | Index of the main valve in the line (None: the first ball, butterfly, gate or poppet valve) |  |  |

@@ -158,7 +158,7 @@ bsep sweep configs/demo_3kN_40bar.yaml --kind altitude
 | `burn` | tank volume | burn time |
 | `nested` | up to four at once | a table |
 
-The altitude sweep takes the outside pressure from the standard atmosphere [@coesa1976standard] and the point of separation from [@schmucker1974status].
+The altitude sweep takes the outside pressure from the standard atmosphere [@coesa1976standard] and the point of separation from [@schmucker1984flow].
 
 For the demo engine at 40 bar:
 
