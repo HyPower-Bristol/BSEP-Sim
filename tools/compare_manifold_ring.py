@@ -8,6 +8,7 @@ and prints the tables of docs/verification/manifold-cfd-results.md. The limits a
     python tools/compare_manifold_ring.py
 """
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "data/verification/manifold_ring"
@@ -26,7 +27,8 @@ def prediction(name):
 
 
 def compare(name):
-    """Every check of one run. Values are fractions, each with whether it is inside its limit."""
+    """Every check of one run. Values are fractions, each with whether it is inside its limit, or None for a run
+    that cannot be judged."""
     r, p = load(f"cfd/{name}.json"), prediction(name)
     mean = {k: sum(r[k]) / len(r[k]) for k in ("node_static", "open_static")}
     q, c0 = p["q_stub"], p["cases"][0]
@@ -45,7 +47,15 @@ def compare(name):
     else:
         s, t = max(r["halves_flow"]), r["halves_port_total"]
         out["settled"] = (s, s < 1e-3 and t < 5e-3)
+    if not judgeable(r):
+        out = {k: (v, None) for k, (v, _) in out.items()}
     return out
+
+
+def judgeable(r):
+    """A finished or converged run that filled the judged window and holds only finite numbers."""
+    numbers = [v for k, x in r.items() if k != "checks" for v in (x if isinstance(x, list) else [x]) if not isinstance(v, (str, bool, dict))]
+    return (r["state"] == "finished" or r["solver_converged"]) and r["iterations"] >= 200 and all(v is not None and math.isfinite(v) for v in numbers)
 
 
 def mesh_change(coarse, fine):
@@ -61,7 +71,7 @@ def main():
               f"highest {r['max_over_mean']:.4f}")
         for k, (v, ok) in compare(n).items():
             v = " / ".join(f"{x:+.4f}" for x in v) if isinstance(v, list) else f"{v:+.4f}"
-            print(f"  {k:22s} {v:20s} {'inside' if ok else 'OUTSIDE'}")
+            print(f"  {k:22s} {v:20s} {'NOT CHECKED' if ok is None else 'inside' if ok else 'OUTSIDE'}")
     print()
     for a, b in (("square_ring_medium", "square_ring_fine"), ("square_ring_coarse_time", "square_ring_medium_time"),
                  ("demo_ring_coarse", "demo_ring_medium"), ("demo_ring_coarse_time", "demo_ring_medium_time")):

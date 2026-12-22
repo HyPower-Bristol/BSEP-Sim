@@ -359,6 +359,7 @@ relaxationFactors { equations { U 0.8; ".*" 0.7; } fields { p 1.0; } }
     return of.Case(name, files, stages, cells, float(iterations), 1.0, meta=dict(kind="manifold_ring", cell=cell, ring=asdict(c)))
 
 
+WRITE, SWING = 10, 200      # steps between two history samples, and iterations over which a steady flow has to stand still
 START, HALF = 2, 4          # ring filling times left out at the start, and in each half of the average
 
 
@@ -395,16 +396,24 @@ relaxationFactors { equations { ".*" 1; } }
 def read(folder, window=None):
     """Results of a ring run beside the 1-D prediction. Steady: means over the last 1000 iterations and the per-stub flow
     swing over the last 200. Time-resolved: means over 2 x HALF filling times, and how far the two halves differ. `window`
-    changes the averaging length. pTot is in Pa, p from the solver is p/rho and is converted here."""
+    changes the averaging length. pTot is in Pa, p from the solver is p/rho and is converted here.
+
+    `not_checked` says why a run cannot be judged, and is None when it can. flow_settled is then None and every check reads
+    NOT CHECKED."""
     job = of.status(folder)
     c = RingCase(**job["meta"]["ring"])
-    end = of.history(folder, "q0")[-1][0]
+    names = ["port"] + [f"{k}{j}{s}" for j in range(c.n) for k, s in (("q", ""), ("entry", ""), ("open", ""), ("exit", ""), ("node", "a"), ("node", "b"))]
+    hist = {k: np.array(of.history(folder, k)) for k in names}
+    if not all(len(a) for a in hist.values()):
+        raise of.OpenFOAMError(f"no results yet in {folder}: a history is still empty")
+    end = min(a[-1, 0] for a in hist.values())
     timed = job["meta"]["kind"] == "manifold_ring_time"
     window = window or (2 * HALF * job["meta"]["fill_time"] if timed else 1000)
+    judged = 2 * HALF * job["meta"]["fill_time"] if timed else SWING
 
     def rows(name, last):
-        a = np.array(of.history(folder, name))
-        return a[a[:, 0] > end - last + 1e-9]
+        a = hist[name]
+        return a[(a[:, 0] > end - last + 1e-9) & (a[:, 0] <= end)]
 
     flow = np.array([rows(f"q{j}", window)[:, 1].mean() for j in range(c.n)]) * c.rho
     mean = c.mdot / c.n
@@ -436,14 +445,35 @@ def read(folder, window=None):
         half = lambda name, col: float(np.ptp([v[:, col].mean() for v in _halves(rows(name, window), end - window / 2)]))  # noqa: E731
         res["halves_flow"] = [half(f"q{j}", 1) * c.rho / mean for j in range(c.n)]
         res["halves_port_total"] = half("port", 2) / port[1]
-        res["flow_settled"] = max(res["halves_flow"]) < 1e-3 and res["halves_port_total"] < 5e-3 and end >= job["end"] - job["dt"]
+        settled = max(res["halves_flow"]) < 1e-3 and res["halves_port_total"] < 5e-3
     else:
-        res["swing_200"] = swing(200)
-        res["flow_settled"] = max(res["swing_200"]) < 1e-3
+        res["swing_200"] = swing(SWING)
+        settled = max(res["swing_200"]) < 1e-3
+    res["not_checked"] = _why_not(job, hist, end, judged, rows)
+    res["flow_settled"] = None if res["not_checked"] else settled
     res["prediction"] = predict(c)
     res["hand"] = hand_budget(c)
     res["checks"] = checks(res, c)
     return res
+
+
+def _why_not(job, hist, end, window, rows):
+    """Why a run cannot be judged, or None. A comparison with a value that is not a number is false in Python and max() can pass over
+    one, so every history is looked at before anything is compared."""
+    bad = [k for k, a in hist.items() if not np.isfinite(a).all()]
+    if bad:
+        return f"the solution has values that are not numbers ({', '.join(bad[:4])}{' and more' if len(bad) > 4 else ''})"
+    if job["state"] != "finished" and not (job.get("converged") and job["state"] != "running"):
+        return f"the run is {job['state']}, it has not finished"
+    if any(a[-1, 0] > end + 1e-9 for a in hist.values()):
+        return "the histories do not end at the same time"
+    need = math.floor(window / (WRITE * job["dt"]) + 1e-6)
+    have = min(len(rows(k, window)) for k in hist)
+    if have < need:
+        return f"the run holds {have} of the {need} samples of the window that is judged"
+    if job["meta"]["kind"] == "manifold_ring_time" and end < job["end"] - WRITE * job["dt"]:
+        return "the run did not reach its planned length"
+    return None
 
 
 def _halves(a, t):
@@ -451,7 +481,8 @@ def _halves(a, t):
 
 
 def checks(res, c):
-    """The limits of docs/verification/manifold-cfd-results.md, written before the runs, applied to one result."""
+    """The limits of docs/verification/manifold-cfd-results.md, written before the runs, applied to one result. Each has a value, a limit,
+    `ok` and a status: pass, fail, NOT CHECKED (the run cannot be judged, `ok` is None) or no limit."""
     pred, m0 = res["prediction"], c.mdot / c.n
     up = c.friction_dp(m0) * c.L_open / c.L
     head = (res["node_minus_open_static"] - 0.5 * c.q_stub - up) / c.q_stub
@@ -463,12 +494,18 @@ def checks(res, c):
     else:
         still = dict(halves_flow_max=dict(value=max(res["halves_flow"]), limit=1e-3, ok=max(res["halves_flow"]) < 1e-3),
                      halves_port_total=dict(value=res["halves_port_total"], limit=5e-3, ok=res["halves_port_total"] < 5e-3))
-    return dict(
+    out = dict(
         **still,
         exit_head_over_q=dict(value=head, limit=[0.7, 1.3], ok=0.7 < head < 1.3),
         open_to_exit_static=dict(value=rest, limit=0.03, ok=abs(rest) < 0.03),
         stub_flow_worst=dict(value=flow, limit=0.015, ok=flow < 0.015),
         port_total_over_1d=dict(value=port, ok=None))
+    for v in out.values():
+        if res.get("not_checked"):
+            v.update(ok=None, status="NOT CHECKED")
+        else:
+            v["status"] = "no limit" if v["ok"] is None else "pass" if v["ok"] else "fail"
+    return out
 
 
 # ---------------------------------------------------------------- from an engine config

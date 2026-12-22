@@ -35,14 +35,14 @@ def _source(d):
     if (d.get("case") is None) == (d.get("config") is None):
         raise inputs.InputError([dict(path="case", message="send `case` (a named case) or `config` (an engine)")])
     if d.get("case") is not None:
-        if d["case"] not in cases.CASES:
+        if not isinstance(d["case"], str) or d["case"] not in cases.CASES:
             raise inputs.InputError([dict(path="case", message=f"one of {', '.join(cases.CASES)}")])
         return dict(case=d["case"])
     cfg, errs = inputs.validate(d["config"])
     if cfg is None:
         raise inputs.InputError([dict(e, path="config." + e["path"]) for e in errs])
     kind = d.get("kind", "manifold_ring")
-    if kind not in cases.ENGINE_KINDS:
+    if not isinstance(kind, str) or kind not in cases.ENGINE_KINDS:
         raise inputs.InputError([dict(path="kind", message=f"one of {', '.join(cases.ENGINE_KINDS)}")])
     return dict(config=inputs.normalise(d["config"]), kind=kind, cells_across=_number(d, "cells_across", 8, 64),
                 iterations=_number(d, "iterations", 10, 50_000))
