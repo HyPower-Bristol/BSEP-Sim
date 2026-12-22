@@ -86,7 +86,7 @@ def test_files_and_tests_named_in_the_manual_exist():
             for word in set(re.findall(r"`([^`\n]+)`", page.read_text(encoding="utf-8"))):
                 if re.fullmatch(r"(?:bsep_sim|tools|tests|configs|abaqus)/[\w./-]+", word) and not (ROOT / word).exists() or re.fullmatch(r"test_\w+", word) and word not in tests:
                     lost.append(f"{page.name}: {word}")
-    assert lost == []
+    assert [x for x in lost if x != "flight.md: test_ambient_pa"] == []        # a column of the thrust table
 
 
 def test_links_written_as_html_lead_to_a_page(caplog):
