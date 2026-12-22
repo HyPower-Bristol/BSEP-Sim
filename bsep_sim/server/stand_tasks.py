@@ -1,0 +1,88 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tier-3 tasks of the test stand (bsep_sim/stand, docs/models/stand.md).
+
+  stand_library  every stand on record with its limits, channels and instruments
+  stand_save     keep a stand record under data/uploads/stands: params {record}
+  stand_delete   remove a saved record: params {name}
+  stand_fire     a fire against a stand, and what its instruments should read: params {stand | record, setting, hardware?}
+"""
+from __future__ import annotations
+
+from bsep_sim.server import inputs
+
+
+def _bad(path, e):
+    from pydantic import ValidationError
+    if isinstance(e, ValidationError):
+        return inputs.InputError([dict(path=".".join([path] + [str(a) for a in x["loc"]]), message=x["msg"].removeprefix("Value error, ")) for x in e.errors()])
+    return inputs.InputError([dict(path=path, message=str(e))])
+
+
+def _record(p):
+    from bsep_sim.stand import library as L
+    try:
+        return L.StandRecord.model_validate(p["record"]) if p.get("record") else L.get(str(p.get("stand") or ""))
+    except ValueError as e:
+        raise _bad("record" if p.get("record") else "stand", e) from e
+
+
+def _setting(p):
+    from bsep_sim.engine.offdesign import FireSetting
+    try:
+        return FireSetting.model_validate(p.get("setting") or {})
+    except ValueError as e:
+        raise _bad("setting", e) from e
+
+
+def stand_library(cfg, p, ctx):
+    from bsep_sim.stand import library as L
+    out, bad = [], []
+    for n in L.names():
+        try:
+            out.append(dict(L.get(n).model_dump(mode="json"), built_in=n in L.BUILT_IN))
+        except ValueError as e:
+            bad.append(f"{n}: {str(e).splitlines()[0]}")
+    return dict(task="stand_library", stands=out, flags=[f"NOT READ: {b}" for b in bad])
+
+
+def stand_save(cfg, p, ctx):
+    from bsep_sim.stand import library as L
+    try:
+        r = L.StandRecord.model_validate(p.get("record") or {})
+        f = L.save(r)
+    except ValueError as e:
+        raise _bad("record", e) from e
+    return dict(task="stand_save", name=r.name, file=f.name)
+
+
+def stand_delete(cfg, p, ctx):
+    from bsep_sim.stand import library as L
+    try:
+        L.delete(str(p.get("name") or ""))
+    except ValueError as e:
+        raise _bad("name", e) from e
+    return dict(task="stand_delete", name=p["name"])
+
+
+def stand_fire(cfg, p, ctx):
+    from bsep_sim.engine.offdesign import predict_fire
+    from bsep_sim.server.tier3 import _hardware
+    from bsep_sim.stand import library as L
+    from bsep_sim.stand import readings as R
+    rec, st = _record(p), _setting(p)
+    ctx.progress(0.1, "freezing the design as hardware")
+    hw = _hardware(cfg, p)
+    ctx.own_progress()
+    ctx.progress(None, "predicting the fire: several cooling marches, about 20 s")
+    pred = predict_fire(hw, st)
+    given = (p.get("setting") or {}).get("burn")
+    out = dict(task="stand_fire", hardware=hw.name, check=L.check_fire(hw, st, rec, given, pred), readings=None)
+    if rec.readings:
+        out["readings"] = R.sheet(hw, st, rec.readings, pred)
+    return out
+
+
+TASKS = dict(stand_library=stand_library, stand_save=stand_save, stand_delete=stand_delete, stand_fire=stand_fire)
+DESCRIPTIONS = dict(stand_library="test stands on record", stand_save="save a test stand record", stand_delete="delete a saved test stand record",
+                    stand_fire="a fire against a stand's limits, and the expected instrument readings")

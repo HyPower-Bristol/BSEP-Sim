@@ -158,6 +158,8 @@ const WIKIMAP = {
   'calibration': ['models/test-day/#calibration-and-the-inbox', 'Inferred values from a measured fire: accept or reject each.'],
   'calibration-inbox': ['models/test-day/#calibration-and-the-inbox', 'Calibration inbox: items sent from Test mode; nothing changes until Accept.'],
   'sensors': ['models/test-day/#sensors', 'Expected sensor readings and ranges.'],
+  'stand-library': ['models/stand/#library', 'A fire against the limits, flows, tanks and channels of a stand.'],
+  'stand-readings': ['models/stand/#readings', 'Expected readings and how well the results of the fire will be known.'],
   'stand-limits': ['models/test-day/', 'AEL ICD AEDN-1904 issue 2 stand limits.'],
   'test-safety': ['models/test-day/#safety-on-the-stand', 'Trapped IPA, proof pressure and the jacket after cut-off.'],
   'prefire-sheet': ['models/test-day/#pre-fire-sheet', 'The one-page pre-fire sheet.'],

@@ -19,6 +19,8 @@ functions as the UI and the Python API.
   manifold   smallest jacket ring manifold that keeps the channel flows even (docs/models/manifold-shape.md)
   igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
   orifice    plain orifice sizing for any fluid (no config)
+  stand      test stands on record, and a planned fire against their limits (docs/models/stand.md)
+  readings   expected instrument readings of a fire and the errors of its results (docs/models/stand.md)
   throttle   fixed hardware at other chamber pressures
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
@@ -336,6 +338,8 @@ def parser():
     _add_feed(sub)
     from bsep_sim.feed.manifold_cli import add_cli as _add_manifold
     _add_manifold(sub)
+    from bsep_sim.stand.cli import add_cli as _add_stand
+    _add_stand(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
@@ -577,6 +581,16 @@ def main(argv=None):
         from bsep_sim.engine.offdesign import cli_main
         try:
             return cli_main(a)
+        except (ValueError, RuntimeError) as e:
+            if a.debug:
+                raise
+            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
+    from bsep_sim.stand.cli import CMDS as _STAND
+    if a.cmd in _STAND:
+        from bsep_sim.stand.cli import cli_main as _stand
+        try:
+            return _stand(a)
         except (ValueError, RuntimeError) as e:
             if a.debug:
                 raise
