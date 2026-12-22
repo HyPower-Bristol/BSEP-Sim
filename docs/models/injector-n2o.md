@@ -6,7 +6,7 @@ facts:
   Known error: On the one point held, the default model is 14 % high. Its authors state ±15 %
   Not covered: UNVALIDATED for your injector. The discharge coefficient is an input
   Used in: "[Injector stage](../guide/injector.md) with nitrous oxide, `bsep injector`"
-  Code: "`bsep_sim/injector/n2o.py`, `bsep_sim/injector/orifice.py`, `bsep_sim/props/n2o.py`, tests in `tests/test_injector_n2o.py`"
+  Code: "`bsep_sim/injector/n2o.py`, `bsep_sim/injector/orifice.py`, `bsep_sim/injector/boiling.py`, `bsep_sim/props/n2o.py`, tests in `tests/test_injector_n2o.py` and `tests/test_injector_boiling.py`"
 ---
 # Orifices and nitrous oxide
 
@@ -76,6 +76,30 @@ A tank of nitrous oxide pushes itself out at its vapour pressure, 45 bar at 15 �
 
 The [propellant card](propellants.md) gives CEA the enthalpy of the liquid at the temperature you set.
 
+<a id="boiling"></a>
+## Boiling at the injector
+
+Every injector result compares the vapour pressure at the injection temperature with the pressure before the holes and in the chamber. This holds for any propellant and any element type. The code is in `bsep_sim/injector/boiling.py`.
+
+| Vapour pressure | State | Result |
+|---|---|---|
+| below the chamber pressure | liquid all the way | holds |
+| between chamber and injector pressure | boils in the holes | NOT CHECKED for a liquid formula, because less flows. Nitrous oxide uses Eq. (3), which covers it, UNVALIDATED for the holes at hand |
+| at or above the injector pressure | has boiled before the holes | NOT CHECKED: a mixture arrives and no model held here covers it |
+| none, above the critical temperature | gas | isentropic gas flow for plain orifices and the element types with gas passages. The swirl model needs a liquid and says so |
+
+The vapour pressures come from the IPA equation of state of this project and from CoolProp. None is held for blends of fuel and water, so they read NOT CHECKED.
+
+A loss between the tank and the holes takes nitrous oxide below its vapour pressure, and part of it boils before it arrives. The pressure falls from the tank state to \(p_1\) at constant enthalpy. The liquid left is saturated at \(p_1\), at a lower temperature, and the share of the mass that is vapour is
+
+\[
+x = \frac{h_l(T_1) - h_l(p_1)}{h_v(p_1) - h_l(p_1)} \tag{4}
+\]
+
+The flow given is that of the liquid alone. At 15 °C and 36 bar, 10 % of the mass and half of the volume is vapour, so holes sized this way are too small. Raise the tank pressure with another gas, cool the nitrous oxide, or cold-flow the injector.
+
+[Fixed hardware](test-day.md) takes both propellants as liquids. A fire where one boils or is a gas reads NOT CHECKED. Earlier versions used the density of the vapour for nitrous oxide below its vapour pressure there, 91 instead of 877 kg/m³ at 36 bar. That made the frozen injector area three times too large.
+
 <a id="hazards-and-warnings-every-n2o-run"></a>
 !!! danger "Nitrous oxide can decompose violently"
     It releases heat as it breaks down, and the reaction has burst tanks. Clean every part as for oxygen, keep vapour out of the lines before the injector, and do not compress the gas quickly. The software prints this warning and does not calculate whether it can happen.
@@ -85,6 +109,8 @@ Nitrous oxide is not offered as a coolant, because no conductivity data are held
 ## Verification
 
 `bsep handcalc configs/example_2kN_30bar_n2o_ipa.yaml` works out Eq. (1) and the feed margin by hand and compares them.
+
+`tests/test_injector_boiling.py` checks the boiling states at 1.1, 1.0 and 0.8 times the vapour pressure at 293.15 K, with the vapour share of Eq. (4) worked by hand from the saturation enthalpies.
 
 <a id="held-out-check-one-point-residuals-recorded-nothing-tuned"></a>
 ## Validation

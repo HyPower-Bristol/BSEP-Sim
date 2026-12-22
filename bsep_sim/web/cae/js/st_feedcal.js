@@ -53,7 +53,7 @@
     if (e.target.closest('#fcRun')) { C.task('feed-cal', 'feed_calibrate', {}, { run: true, label: 'Feed calibration', stage: 'feed' }); M.draw(); }
     if (e.target.closest('#fcUse')) {
       const d = (A.tk['feed-cal'] || {}).d, ed = {}; if (!d) return;
-      Object.keys(d.sides).forEach(s => { const r = d.sides[s], p = 'feed_system.' + s + '.'; if (r.factor == null) return; ed[p + 'line_factor'] = +r.factor.toPrecision(5); ed[p + 'line_factor_source'] = r.source; if (r.cda != null) { ed[p + 'line.' + r.orifice + '.cda'] = +r.cda.toPrecision(5); ed[p + 'line.' + r.orifice + '.source'] = r.source; } });
+      Object.keys(d.sides).forEach(s => { const r = d.sides[s], p = 'feed_system.' + s + '.'; if (r.factor == null) return; ed[p + 'line_factor'] = +r.factor.toPrecision(5); ed[p + 'line_factor_source'] = r.source; ed[p + 'line_factor_flow'] = r.flow; if (r.cda != null) { ed[p + 'line.' + r.orifice + '.cda'] = +r.cda.toPrecision(5); ed[p + 'line.' + r.orifice + '.source'] = r.source; } });
       engine.edit(ed); C.noteChange(); C.log('The feed system now uses the measured line loss.', 'k'); C.pageRefresh();
     }
   });

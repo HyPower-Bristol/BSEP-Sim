@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
-from bsep_sim.feed.spec import FeedSystem, ManifoldShape
+from bsep_sim.feed.spec import FeedSystem, LineNote, ManifoldShape, SupplyPath
 from bsep_sim.igniter.spec import IgniterStage
 from bsep_sim.injector.external import External
 from bsep_sim.injector.layout import Layout
@@ -119,7 +119,8 @@ class Operating(_M):
     def prop(self):
         from bsep_sim.thermochem.cea import fuel_spec
         return dict(fuel=self.user_fuel.spec if self.user_fuel else fuel_spec(self.fuel, self.fuel_water),
-                    ox=self.user_oxidizer.spec if self.user_oxidizer else self.oxidizer, ox_T=self.ox_T, ox_p=self.ox_p)
+                    ox=self.user_oxidizer.spec if self.user_oxidizer else self.oxidizer, ox_T=self.ox_T,
+                    ox_p=1.2 * self.pc if self.ox_p is None and self.ox_T is not None and self.oxidizer == "LOX" else self.ox_p)
 
 
 class Chamber(_M):
@@ -379,16 +380,21 @@ class Structures(_M):
 
 class Feed(_M):
     """Feed-pressure budget at the stand interface (absolute pressures). Engine-side line/valve losses are inputs:
-    no default value is assumed; the budget reports the margin left for them when they are zero."""
+    no default value is assumed; the budget reports the margin left for them when they are zero. Losses of the inlet
+    fitting, the manifolds and the turns that are blank in path_fuel and path_ox are listed as not included."""
     p_fuel_delivery: float = Field(gt=0, description="max fuel delivery pressure at the interface, Pa abs")
     p_ox_delivery: float = Field(gt=0, description="max oxidiser delivery pressure at the interface, Pa abs")
     dp_inj_over_pc_fuel: float = Field(gt=0)
     dp_inj_over_pc_ox: float = Field(gt=0)
     dp_lines_fuel: float = Field(0.0, ge=0)
     dp_lines_ox: float = Field(0.0, ge=0)
+    dp_lines_note_fuel: LineNote | None = Field(None, description="what is not checked about dp_lines_fuel, set with a loss taken from the feed system")
+    dp_lines_note_ox: LineNote | None = Field(None, description="same, oxidiser")
     dp_orifice_fuel: float = Field(0.0, ge=0, description="drop across an orifice between jacket outlet and injector, "
                                                           "Pa (raises jacket pressure, e.g. to keep IPA supercritical)")
     dp_orifice_ox: float = Field(0.0, ge=0)
+    path_fuel: SupplyPath | None = Field(None, description="fuel losses in the inlet fitting, manifolds and turns (docs/models/supply-losses.md)")
+    path_ox: SupplyPath | None = Field(None, description="same, oxidiser")
     mdot_fuel_max: float | None = Field(None, gt=0)
     mdot_ox_max: float | None = Field(None, gt=0)
 
@@ -731,6 +737,10 @@ class EngineConfig(_M):
                 raise ValueError("ETHANOL coolant needs operating.fuel ETHANOL")
             if k.coolant == "IPA" and self.operating.fuel != "IPA":
                 raise ValueError("IPA coolant needs operating.fuel IPA")
+            path = None if self.feed is None or k.coolant == "WATER" else self.feed.path_ox if k.coolant == "LOX" else self.feed.path_fuel
+            twice = [n for n in ("inlet_manifold", "turn_in", "turn_out") if getattr(path, n, None) is not None]
+            if k.manifold is not None and twice:
+                raise ValueError(f"the cooling.manifold block already works out {', '.join(twice)}: leave them blank in the feed path")
             if k.coolant == "LOX" and self.operating.oxidizer != "LOX":
                 raise ValueError("LOX coolant needs operating.oxidizer LOX")
             if k.coolant in ("METHANE", "RP1") and self.operating.fuel != k.coolant:

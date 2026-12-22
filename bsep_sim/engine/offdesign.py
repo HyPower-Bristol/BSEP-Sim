@@ -327,7 +327,7 @@ class LimitCheck:
     caution: float | None
     unit: str
     kind: str                       # 'max' (value must stay below) or 'min'
-    status: str                     # ok | caution | fail | unvalidated | n/a
+    status: str                     # ok | caution | fail | not checked | unvalidated | n/a
     margin: float | None            # limit - value for max, value - limit for min (same unit)
     util: float | None              # value/limit for max, limit/value for min; > 1 = beyond the limit
     source: str = ""
@@ -375,6 +375,10 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         v = None if v is None else float(v) * scale
         st, m, u = _status(v, None if limit is None else float(limit) * scale,
                            None if caution is None else float(caution) * scale, kind)
+        side = {"p_fuel_req": "fuel", "p_ox_req": "ox"}.get(key)
+        miss = (q.get("supply_missing") or {}).get(side)
+        if miss and st == "ok":                     # what is left out can only raise the pressure, so an "over" stands
+            st, note = "not checked", "not included: " + ", ".join(w.lower() for w in miss)
         out.append(LimitCheck(name, v, None if limit is None else limit * scale,
                               None if caution is None else caution * scale, unit, kind, st, m, u, source, note))
 
@@ -406,6 +410,10 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         add("nozzle separation (pe / p_sep)", "pe_over_psep", 1.0, "min", "-",
             "Schmucker criterion (docs/models/nozzle-separation.md): below 1 the nozzle separates", L.separation_margin,
             note=ls.get("separation_margin", ""))
+    for side, b in (q.get("boiling") or {}).items():
+        out.append(LimitCheck(f"{'fuel' if side == 'fuel' else 'oxidiser'} boiling at the injector", None if b["p_vap"] is None else b["p_vap"] / BAR, b["pc"] / BAR, None, "bar", "max",
+                              "ok" if b["state"] == "liquid" else "not checked", None if b["p_vap"] is None else (b["pc"] - b["p_vap"]) / BAR, None if b["p_vap"] is None else b["p_vap"] / b["pc"],
+                              "vapour pressure at the injection temperature against the chamber pressure (docs/models/injector-n2o.md)", "" if b["state"] == "liquid" else b["text"]))
     cs = q.get("chug_state")
     if cs is not None:
         st = CHUG_STATUS[int(cs)]
@@ -420,15 +428,15 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
     return out
 
 
-RANK = {"ok": 0, "caution": 1, "unvalidated": 2, "fail": 3}
+RANK = {"ok": 0, "caution": 1, "unvalidated": 2, "not checked": 3, "fail": 4}
 
 
 def verdict(checks: list[LimitCheck]) -> str:
-    """fail | unvalidated | caution | ok. unvalidated: nothing fails, but stability against chugging is not shown (no gain sum at or below 1 and no lag of
+    """fail | not checked | unvalidated | caution | ok. not checked: a supply loss with no input, or a propellant that boils at the injector. unvalidated: nothing fails, but stability against chugging is not shown (no gain sum at or below 1 and no lag of
     this propellant and injector type), or the coolant is below the Reynolds number range of its correlation, so the fire is not called a pass. Limits with no value held keep their own row and do not enter."""
     st = {c.status for c in checks}
     open_ = any(c.name in (CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a") for c in checks)
-    return "fail" if "fail" in st else "unvalidated" if open_ else "caution" if "caution" in st else "ok"
+    return "fail" if "fail" in st else "not checked" if "not checked" in st else "unvalidated" if open_ else "caution" if "caution" in st else "ok"
 
 
 # --- the prediction --------------------------------------------------------------------------------------------------
@@ -438,7 +446,7 @@ class FirePrediction:
     label: str
     mode: str
     ok: bool
-    status: str                                    # ok | caution | fail | infeasible
+    status: str                                    # ok | caution | not checked | fail | infeasible
     infeasible: str = ""                           # reason when the models could not solve the point
     setting: dict = field(default_factory=dict)
     performance: dict = field(default_factory=dict)
@@ -566,8 +574,12 @@ class _Ctx:
         return self._dpf
 
     # pieces of the hydraulic model ------------------------------------------------------------------------------
+    @property
+    def T_ox(self):
+        return self.S.ox_T or self.hw.config.operating.ox_T or 90.17
+
     def rho_o(self, p):
-        T = self.S.ox_T if self.S.ox_T is not None else 90.17
+        T = self.T_ox
         return density("LOX" if self.hw.config.operating.oxidizer == "LOX" else "N2O", T, p)
 
     def dp_jac(self, mf):
@@ -586,7 +598,30 @@ class _Ctx:
             jout = pc + orifice_dp(self.cda_fuel, self.jm["rho"], mf)
             if self.orif_f:
                 jout += orifice_dp(self.orif_f, self.jm["rho"], mf)
-        return jout + self.dp_jac(mf) + self.k_f * mf ** 2
+        p = jout + self.dp_jac(mf) + self.k_f * mf ** 2
+        if self.water or not self.cooled:           # with a fuel-cooled jacket the march holds these losses (jm dp0)
+            p += self._uncooled_path("fuel", mf, self.jm["rho"])
+        return p
+
+    def feed_path(self, side):
+        """SupplyPath of the frozen design. A measured jacket outlet pressure already holds what the injector manifold takes."""
+        path = getattr(self.hw.config.feed, f"path_{side}", None)
+        if side == "fuel" and self.S.p_jacket_out is not None:
+            from bsep_sim.feed.spec import PathLoss, SupplyPath
+            path = (path or SupplyPath()).model_copy(update=dict(injector_manifold=PathLoss(
+                K=0.0, bore=1.0, source="inside the measured jacket outlet pressure")))
+        return path
+
+    def line_note(self, side, dp):
+        """What is not checked about the line loss of the frozen design, on the loss at this flow."""
+        from bsep_sim.engine import supply
+        doubt = supply.line_doubt(self.hw.config, side)
+        return dict(dp=dp, text=doubt) if doubt and dp > 0 else None
+
+    def _uncooled_path(self, side, m, rho):
+        from bsep_sim.engine import supply
+        path = self.feed_path(side)
+        return sum(supply.drop(v, m, rho) for v in (getattr(path, "inlet_fitting", None), getattr(path, "injector_manifold", None)) if v is not None)
 
     def ox_req(self, pc, mo):
         if self.cda_ox is None:
@@ -594,7 +629,7 @@ class _Ctx:
         p = pc + orifice_dp(self.cda_ox, self.rho_ox or self.rho_o(1.2 * pc), mo) + self.k_o * mo ** 2
         if self.orif_o:
             p += orifice_dp(self.orif_o, self.rho_ox or self.rho_o(1.2 * pc), mo)
-        return p
+        return p + self._uncooled_path("ox", mo, self.rho_ox or self.rho_o(1.2 * pc))
 
     def valve_dp(self, side, m, p_at_valve):
         v = getattr(self.S, f"valve_cda_{side}")
@@ -795,6 +830,8 @@ class _Ctx:
                          dp_inj_over_pc_fuel=max(dp_inj_f / pc, 1e-6), dp_inj_over_pc_ox=max(dpo / pc, 1e-6),
                          dp_lines_fuel=self.k_f * mf ** 2, dp_lines_ox=self.k_o * mo ** 2,
                          dp_orifice_fuel=max(dp_orif_f, 0.0), dp_orifice_ox=dpo_orif,
+                         path_fuel=self.feed_path("fuel"), path_ox=self.feed_path("ox"),
+                         dp_lines_note_fuel=self.line_note("fuel", self.k_f * mf ** 2), dp_lines_note_ox=self.line_note("ox", self.k_o * mo ** 2),
                          mdot_fuel_max=hw.stand.mdot_fuel_max, mdot_ox_max=hw.stand.mdot_ox_max)
         if d.get("cooling"):
             k = d["cooling"][0]
@@ -1217,6 +1254,12 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                          velocity_ox=None if not ctx.cda_ox else mo / (ctx.rho_ox * ctx.cda_ox))
     # feed
     jac_dp = ctx.dp_jac(mf)
+    from bsep_sim.engine import supply
+    miss = {s: supply.missing(res.config, s) for s in ("fuel", "ox")}
+    cooled_f = ctx.cooled and not ctx.water and "fuel_p_required" in sm
+    path_f = supply.path_drop(res.feed_budget["fuel"]) if cooled_f else ctx._uncooled_path("fuel", mf, ctx.jm["rho"])
+    path_o = ctx._uncooled_path("ox", mo, ctx.rho_ox)
+    pred.flags += [x for x in (supply.missing_flag(s, w) for s, w in miss.items()) if x]
     ox_req = ctx.ox_req(pc, mo) if ctx.cda_ox else None
     fuel_req = float(sm["fuel_p_required"]) + ctx.jac_extra if ctx.cooled and "fuel_p_required" in sm else (
         ctx.fuel_req(pc, mf) if (ctx.cda_fuel or S.p_jacket_out) else None)
@@ -1226,14 +1269,21 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                      p_ox_supply_required=ox_sup, p_fuel_limit=hw.stand.p_fuel_max, p_ox_limit=hw.stand.p_ox_max,
                      p_fuel_margin=None if fuel_sup is None else hw.stand.p_fuel_max - fuel_sup,
                      p_ox_margin=None if ox_sup is None else hw.stand.p_ox_max - ox_sup,
-                     dp_jacket=jac_dp, dp_lines_fuel=ctx.k_f * mf ** 2, dp_lines_ox=ctx.k_o * mo ** 2,
+                     dp_jacket=jac_dp - (path_f if cooled_f else 0.0), dp_path_fuel=path_f, dp_path_ox=path_o, not_included=miss, dp_lines_fuel=ctx.k_f * mf ** 2, dp_lines_ox=ctx.k_o * mo ** 2,
                      p_fuel_gauge_bar=None if fuel_sup is None else (fuel_sup - S.p_amb) / BAR,
                      p_ox_gauge_bar=None if ox_sup is None else (ox_sup - S.p_amb) / BAR)
     for side, given, req in (("fuel", S.p_fuel_delivery or S.p_fuel_supply, fuel_sup), ("ox", S.p_ox_delivery or S.p_ox_supply, ox_sup)):
         if given is not None and req is not None:
             pred.feed[f"p_{side}_balance_error"] = req - given
     # thermal
-    q = dict(pc=pc, mdot_fuel=mf, mdot_ox=mo, thrust=F, p_fuel_req=fuel_sup, p_ox_req=ox_sup)
+    q = dict(pc=pc, mdot_fuel=mf, mdot_ox=mo, thrust=F, p_fuel_req=fuel_sup, p_ox_req=ox_sup, supply_missing=miss)
+    if dp_o is not None and dp_f is not None and not hw.config.operating.fuel_water:
+        from bsep_sim.injector import boiling
+        T_f = S.fuel_T if cr is None or ctx.water else S.fuel_T + ctx.fj * (cr["T_out"] - S.fuel_T)
+        q["boiling"] = pred.injector["boiling"] = boiling.injector(res, ctx.T_ox, T_f, pc + dp_o, pc + dp_f)
+        for b in pred.injector["boiling"].values():
+            if b["state"] != boiling.LIQUID:             # the fixed hardware takes both as liquids
+                pred.flags.append(b["text"] if b["text"].startswith("NOT CHECKED") else "NOT CHECKED: the flow of the fixed hardware uses the liquid formula. " + b["text"])
     if cr is not None:
         st = stations(res)
         i, j = int(np.argmax(st["T_wg"])), int(np.argmax(st["T_wc"]))
@@ -1527,7 +1577,8 @@ def envelope_grid(hw: Hardware, pc, of, base: dict | None = None, workers: int =
         from bsep_sim.nozzle.extension import NozzleSwap, change_from_dict
         nz = change_from_dict(nozzle)
         nz = {"swap": nz.model_dump(mode="json")} if isinstance(nz, NozzleSwap) else nz.model_dump(mode="json")
-    key = hashlib_sha(json.dumps([list(NODE_KEYS), hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else []), sort_keys=True, default=str))
+    key = hashlib_sha(json.dumps([list(NODE_KEYS), hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else [])
+                                 + (["ring loss from port to port"] if any(k.manifold for k in hw.config.cooling or []) else []), sort_keys=True, default=str))
     f = CACHE_DIR / f"envelope_{key}.npz"
     if cache and f.exists():
         return EnvelopeGrid.load(f)
@@ -1577,11 +1628,12 @@ class EnvelopeMap:
     fields: dict
     sources: dict
     points: list = field(default_factory=list)
+    not_checked: list = field(default_factory=list)     # why a limit of the map is not a pass even where the map says ok
 
     def to_dict(self):
         return _jsonable(dict(axis=self.axis, x=self.x, of=self.of, pc_bar=self.pc / BAR, allowed=self.allowed.astype(int),
                               status=self.status, limiting=self.limiting, util=self.util, sources=self.sources,
-                              points=self.points, fields={k: v for k, v in self.fields.items()}))
+                              points=self.points, not_checked=self.not_checked, fields={k: v for k, v in self.fields.items()}))
 
 
 def _limit_defs(hw: Hardware, burn):
@@ -1742,7 +1794,32 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     status = np.where(bad, "infeasible", status)
     worst_name = np.where(bad, why, worst_name)
     allowed = (status == "ok") | (status == "caution")
-    return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []))
+    return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []),
+                       supply_not_checked(hw, water=(g.base or {}).get("coolant") == "WATER") + _boiling_on_map(hw, g))
+
+
+def _boiling_on_map(hw: Hardware, g) -> list:
+    """Flags for a map whose lower part has a propellant boiling, or entering as a gas: the fixed hardware takes both as liquids."""
+    from bsep_sim.injector import boiling
+    o, out = hw.config.operating, []
+    if o.fuel_water:
+        return ["NOT CHECKED: no vapour pressure is held for the fuel and water blend, so boiling at the injector is not checked on this map"]
+    hot = g.fields["T_out"][np.isfinite(g.fields["T_out"])]
+    water = (g.base or {}).get("coolant") == "WATER"
+    for name, fluid, T in (("oxidiser", o.oxidizer, (g.base or {}).get("ox_T") or o.ox_T or 90.17), ("fuel", o.fuel, float(hot.max()) if len(hot) and not water else (g.base or {}).get("fuel_T") or o.fuel_T)):
+        pv, _ = boiling.vapour_pressure(fluid, T)
+        if pv is None:
+            out.append(f"NOT CHECKED: the {name} enters as a gas at {T:.0f} K, and this map uses the liquid formula for its flow")
+        elif pv >= g.pc.min():
+            out.append(f"NOT CHECKED: the {name} boils at the injector below a chamber pressure of {pv / BAR:.1f} bar (its vapour pressure at {T:.0f} K), and this map uses the liquid formula for its flow")
+    return out
+
+
+def supply_not_checked(hw: Hardware, water=False) -> list:
+    """Flags for the supply-pressure limits of a map or a plan on this hardware: losses with no input (engine/supply.py)."""
+    from bsep_sim.engine import supply
+    cfg = hw.config.model_copy(update=dict(cooling=None)) if water else hw.config
+    return supply.missing_flags(cfg)
 
 
 # --- test plan -------------------------------------------------------------------------------------------------------
@@ -1886,7 +1963,7 @@ class TestPlan:
              "<th>LOx p bar(g)</th><th>fuel p bar(g)</th><th>burn s</th><th>thrust N</th><th>Isp s</th>"
              "<th>coolant out K</th><th>jacket dp bar</th><th>back-face T_wc K</th><th>T_wg max K</th><th>status</th></tr>"]
         for r in self.fires:
-            cls = r["status"] if r["status"] in ("fail", "unvalidated", "caution") else ""
+            cls = "unvalidated" if r["status"] == "not checked" else r["status"] if r["status"] in ("fail", "unvalidated", "caution") else ""
             h.append(f"<tr class='{cls}'><td class='l'>{e(str(r['label']))}</td><td>{f2(r['pc_bar'])}</td><td>{f2(r['of'], 2)}</td>"
                      f"<td>{f2(r['mdot_ox'], 3)}</td><td>{f2(r['mdot_fuel'], 3)}</td><td>{f2(r['p_ox_set_barg'])}</td>"
                      f"<td>{f2(r['p_fuel_set_barg'])}</td><td>{f2(r['burn_s'])}</td><td>{f2(r['thrust_N'], 0)}</td>"
@@ -1956,7 +2033,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         dpj = rg([c["dp_total"] / BAR for c in coolant])
         tc = rg([t["T_wc_max"] for t in th])
         tg = rg([t["T_wg_max"] for t in th])
-        worst = max((r["status"] for r in okr), key=lambda s: RANK.get(s, 3))
+        worst = max((r["status"] for r in okr), key=lambda s: RANK.get(s, 4))
         if len(okr) < nf:
             worst = "fail" if worst != "fail" else worst
         row.update(status=worst, pc_bar=pf["pc_bar"], of=pf["of"], mdot_ox=pf["mdot_ox"], mdot_fuel=pf["mdot_fuel"],
@@ -2527,6 +2604,8 @@ def cli_main(a) -> int:
                 st = m.status[i, j]
                 line += "." if st == "ok" else "+" if st == "caution" else sym.get(str(m.limiting[i, j]), "?")
             print(f"{m.of[j]:5.2f} {line}")
+        for w in m.not_checked:
+            print(f"  ! {w}")
         for n, s_ in sym.items():
             print(f"  {s_} = {n[:100]}" + (f"  [{m.sources.get(n, '')[:80]}]" if n in m.sources else ""))
         if a.out:

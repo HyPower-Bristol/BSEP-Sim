@@ -91,7 +91,8 @@ cooling:
 | `post_cutoff_Twc_max_K`, `post_cutoff_Tb_max_K` | highest channel wall and coolant temperature after the fire |
 | `closeout_mismatch_peak_K` | largest difference between liner and closeout |
 | `manifold_min_over_mean`, `manifold_max_over_mean` | least and most flow in a channel over the mean |
-| `manifold_dp_entry_exit_bar` | pressure lost in the rings and at the channel ends, which is added to the fuel pressure needed |
+| `manifold_dp_entry_exit_bar` | pressure lost in the rings and at the channel ends |
+| `manifold_dp_ports_bar` | total pressure before the inlet ports less the static pressure at the outlet ports, beyond the drop of the channel itself. This is added to the fuel pressure needed |
 | `manifold_dT_wg_K` | how much hotter the channel with the least flow gets |
 
 In Python, `analysis.transient(result)` returns the same names in `summary`.

@@ -62,6 +62,19 @@ class StudyResult:
         vals = {p: (design[p].item() if hasattr(design[p], "item") else design[p]) for p in self.variable_names}
         return self._prob().design(vals, case)
 
+    def not_checked(self):
+        """What the pressure limits and objectives of this study leave out: losses the base design has no input for (engine/supply.py)."""
+        base = self._prob().base
+        used = " ".join([o.metric for o in self.spec.objectives] + [c.metric for c in self.spec.constraints] + list(self.spec.record))
+        if base is None or not base.get("feed"):
+            return []
+        from bsep_sim.engine import supply
+        from bsep_sim.engine.config import EngineConfig
+        cfg = EngineConfig.model_validate(base)
+        return [f for side, words in (("fuel", ("fuel_p_", "pressure_margin_bar", "pressure_margin_stacked_bar")), ("ox", ("ox_p_", "ox_pressure_margin_bar")))
+                if any(w in used.replace("ox_pressure_margin_bar", "" if side == "fuel" else "ox_pressure_margin_bar") for w in words)
+                for f in [supply.missing_flag(side, supply.missing(cfg, side))] if f]
+
     def summary(self):
         i, b = self.info, self.best
         lines = [f"study {self.spec.name}: {i.get('status')}, {i.get('n_designs')} designs ({i.get('n_ok')} ok, {i.get('n_not_checked', 0)} within the limits but NOT CHECKED, {i.get('n_infeasible')} infeasible, {i.get('n_failed')} failed), "
@@ -75,6 +88,7 @@ class StudyResult:
             lines.append("no feasible design found")
         if len(self.pareto):
             lines.append(f"Pareto set: {len(self.pareto)} designs")
+        lines += self.not_checked()
         return "\n".join(lines)
 
     def save(self, folder=None):

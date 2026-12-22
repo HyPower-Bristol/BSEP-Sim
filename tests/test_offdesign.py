@@ -348,7 +348,8 @@ def test_envelope_limits_and_reasons(hw):
     assert (m.status[10] == "infeasible").all()   # cells touching the unsolved node
     # fine grid at a node equals the prediction there (bilinear interpolation is exact at nodes)
     p = predict_fire(hw, FireSetting(pc=40 * BAR, of=1.1, eta_cstar=ETA), fast=True)
-    assert m.status[-1, 0] == p.status == "unvalidated"          # the held combustion lag is not one of this engine
+    assert m.status[-1, 0] == "unvalidated" and {c.name: c.status for c in p.checks}[od.CHUG] == "unvalidated"          # the held combustion lag is not one of this engine
+    assert p.status == "not checked" and m.not_checked                                                                   # and the supply losses are blank, which the map lists
     assert m.fields["T_wg_max"][-1, 0] == pytest.approx(p.quantities["T_wg_max"], abs=1e-6)
     assert m.fields["p_fuel_req"][-1, 0] == pytest.approx(p.quantities["p_fuel_req"], rel=1e-9)
     # the map applies the same limits as the single prediction

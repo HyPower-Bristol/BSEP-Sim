@@ -212,6 +212,9 @@ def size_orifice(p_up, p_down, fluid=None, T=None, mdot=None, d=None, n=1, cd=No
         flags.append("gas: isentropic flow with the real properties of the fluid; "
                      + (f"choked at {p_hole / 1e5:.3g} bar in the hole" if choked else "subsonic") + ". UNVALIDATED: no measured "
                      "flow is compared")
+        if st["p_vap"] is not None:
+            flags.append(f"NOT CHECKED: the vapour pressure of {fluid} at {T:g} K is {st['p_vap'] / 1e5:.2f} bar, not below the {p_up / 1e5:.2f} bar ahead of the hole. The flow is that of pure vapour. "
+                         "A liquid that boils on the way brings a mixture, which passes more")
         if two_phase:
             flags.append("the expansion reaches the two-phase region in the hole: equilibrium between liquid and vapour is assumed, "
                          "and a real hole passes more when condensation or boiling is late")
@@ -221,7 +224,7 @@ def size_orifice(p_up, p_down, fluid=None, T=None, mdot=None, d=None, n=1, cd=No
     else:
         pv = st["p_vap"]
         if pv is not None and p_up <= pv:
-            raise ValueError("upstream pressure is at or below the vapour pressure: the inlet is not a liquid")
+            raise ValueError(f"the vapour pressure is {pv / 1e5:.2f} bar, not below the {p_up / 1e5:.2f} bar ahead of the hole: the inlet is not a liquid")
         v_ideal = math.sqrt(2.0 * dp / r)
         G1 = r * v_ideal
         K = None if pv is None else cavitation_number(p_up, p_down, pv)
@@ -248,10 +251,10 @@ def size_orifice(p_up, p_down, fluid=None, T=None, mdot=None, d=None, n=1, cd=No
         out.update(K=K, velocity_ideal=v_ideal)
         flags.append("no measured flow is compared with this result: UNVALIDATED")
         if pv is None:
-            flags.append("no vapour pressure held: cavitation not checked")
+            flags.append("NOT CHECKED: no vapour pressure is held, so boiling and cavitation are not checked")
         elif p_down <= pv:
-            flags.append("downstream pressure is at or below the vapour pressure: the liquid flashes and the "
-                         "single-phase formula does not hold")
+            flags.append(f"NOT CHECKED: the downstream pressure is not above the vapour pressure of {pv / 1e5:.2f} bar. The liquid boils in the hole and "
+                         "less flows than the liquid formula gives")
         elif out["cavitating"]:
             flags.append(f"cavitating: K = {K:.3g}, flow set by Cc sqrt(K) and insensitive to the downstream pressure")
         elif K < K_INCEPTION_SHARP:
@@ -268,13 +271,13 @@ def size_orifice(p_up, p_down, fluid=None, T=None, mdot=None, d=None, n=1, cd=No
 def _size_n2o(p_up, p_down, T, mdot, d, n, cd, model):
     if cd is None:
         raise ValueError("give Cd for N2O: the single-phase orifice correlation does not apply to two-phase flow")
-    G = float(n2o.flux(model, T, p_up, p_down))
+    G = float(n2o.flux(model, T, p_up, p_down, boil=True))
     a = n2o.all_models(T, p_up, p_down)
     s = _solve(mdot, d, n, G, lambda dd, c: cd)
     flags = [f"N2O two-phase flux from the {model.upper()} model (docs/models/injector-n2o.md); "
              "UNVALIDATED beyond the source-stated scatter"]
-    if p_up <= a["p_sat"]:
-        flags.append("inlet at or below the vapour pressure: saturated liquid properties used")
+    if a["note"]:
+        flags.append(a["note"])
     if d is None and s["d"] < 0.2e-3:
         flags.append("hole diameter below 0.2 mm")
     return dict(fluid="N2O", T=T, p_up=p_up, p_down=p_down, dp=p_up - p_down, n_holes=n, regime="two-phase N2O",

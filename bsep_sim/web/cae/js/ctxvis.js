@@ -136,7 +136,7 @@
     draw(host) {
       const t = T1(), f = t && t.feed, fv = C.feedViz; if (!f || !f.fuel || !fv) return wait(host); const t2 = T2(), jdp = t2 && t2.summary ? t2.summary.jacket_dp : null, pc = t.perf.pc;
       host.innerHTML = '<div class="sub2">Fuel side</div><div id="cvwf1"></div><div class="sub2">Oxidiser side</div><div id="cvwf2"></div>';
-      fv.waterfall(q('#cvwf1', host), fv.budgetItems(f.fuel, jdp, pc).items, { unit: ku('P') + ' abs', h: 150 }); fv.waterfall(q('#cvwf2', host), fv.budgetItems(f.ox, null, pc).items, { unit: ku('P') + ' abs', h: 150 });
+      fv.waterfall(q('#cvwf1', host), fv.budgetItems(f.fuel, jdp, pc, C.supplyBudget('fuel')).items, { unit: ku('P') + ' abs', h: 150 }); fv.waterfall(q('#cvwf2', host), fv.budgetItems(f.ox, null, pc, C.supplyBudget('ox')).items, { unit: ku('P') + ' abs', h: 150 });
     }
   });
 

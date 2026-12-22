@@ -211,6 +211,7 @@ nav:
           - Lines, tanks and burn: models/feed-system.md
           - Start, stop and shut-in liquid: models/feed-transient.md
           - Test sequence: models/sequence.md
+          - Fittings, manifolds and turns: models/supply-losses.md
           - Feed calibration from a fire: models/feed-calibration.md
           - Test stand: models/stand.md
           - Jacket manifold shape: models/manifold-shape.md

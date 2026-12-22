@@ -150,8 +150,108 @@ Pressures of the supply and losses on the way to the engine. See [Feed](../guide
 | `feed.dp_inj_over_pc_ox` | Oxidiser injector pressure drop over chamber pressure |  | **Needed** |
 | `feed.dp_lines_fuel` | Pressure lost in the fuel lines | Pa | `0` |
 | `feed.dp_lines_ox` | Pressure lost in the oxidiser lines | Pa | `0` |
+| `feed.dp_lines_note_fuel.dp` | The line loss it belongs to, Pa |  | **Needed** |
+| `feed.dp_lines_note_fuel.text` | Text |  | **Needed** |
+| `feed.dp_lines_note_ox.dp` | The line loss it belongs to, Pa |  | **Needed** |
+| `feed.dp_lines_note_ox.text` | Text |  | **Needed** |
 | `feed.dp_orifice_fuel` | Fuel orifice drop. Drop across an orifice between jacket outlet and injector, Pa (raises jacket pressure, e.g. to keep IPA supercritical) | Pa | `0` |
 | `feed.dp_orifice_ox` | Pressure lost in an oxidiser orifice | Pa | `0` |
+| `feed.path_fuel.inlet_fitting.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.inlet_fitting.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.inlet_fitting.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.inlet_fitting.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.inlet_fitting.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.inlet_fitting.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.inlet_fitting.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.inlet_fitting.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.inlet_manifold.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.inlet_manifold.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.inlet_manifold.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.inlet_manifold.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.inlet_manifold.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.inlet_manifold.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.inlet_manifold.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.inlet_manifold.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.turn_in.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.turn_in.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.turn_in.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.turn_in.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.turn_in.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.turn_in.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.turn_in.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.turn_in.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.pass_turn.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.pass_turn.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.pass_turn.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.pass_turn.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.pass_turn.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.pass_turn.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.pass_turn.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.pass_turn.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.turn_out.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.turn_out.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.turn_out.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.turn_out.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.turn_out.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.turn_out.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.turn_out.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.turn_out.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_fuel.injector_manifold.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_fuel.injector_manifold.K` | Loss coefficient from another source |  |  |
+| `feed.path_fuel.injector_manifold.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_fuel.injector_manifold.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_fuel.injector_manifold.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_fuel.injector_manifold.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_fuel.injector_manifold.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_fuel.injector_manifold.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.inlet_fitting.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.inlet_fitting.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.inlet_fitting.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.inlet_fitting.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.inlet_fitting.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.inlet_fitting.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.inlet_fitting.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.inlet_fitting.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.inlet_manifold.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.inlet_manifold.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.inlet_manifold.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.inlet_manifold.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.inlet_manifold.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.inlet_manifold.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.inlet_manifold.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.inlet_manifold.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.turn_in.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.turn_in.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.turn_in.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.turn_in.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.turn_in.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.turn_in.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.turn_in.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.turn_in.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.pass_turn.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.pass_turn.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.pass_turn.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.pass_turn.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.pass_turn.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.pass_turn.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.pass_turn.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.pass_turn.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.turn_out.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.turn_out.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.turn_out.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.turn_out.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.turn_out.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.turn_out.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.turn_out.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.turn_out.source` | Where K or dp comes from (needed with K and dp) |  |  |
+| `feed.path_ox.injector_manifold.fitting` | Published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head: `entrance`, `elbow_90`, `elbow_90_medium`, `elbow_90_long`, `elbow_45`, `tee`, `exit` |  |  |
+| `feed.path_ox.injector_manifold.K` | Loss coefficient from another source |  |  |
+| `feed.path_ox.injector_manifold.dp` | Measured total pressure drop at mdot_ref, Pa |  |  |
+| `feed.path_ox.injector_manifold.mdot_ref` | Flow dp was measured at, kg/s |  |  |
+| `feed.path_ox.injector_manifold.rho_ref` | Density of the test liquid, kg/m3 (None: the propellant) |  |  |
+| `feed.path_ox.injector_manifold.bore` | Bore the coefficient refers to, m (a passage of another shape: the round bore of the same area) |  |  |
+| `feed.path_ox.injector_manifold.paths` | Equal passages side by side that share the flow, for example 2 for the two arms of a ring |  | `1` |
+| `feed.path_ox.injector_manifold.source` | Where K or dp comes from (needed with K and dp) |  |  |
 | `feed.mdot_fuel_max` | Largest fuel flow of the supply | kg/s |  |
 | `feed.mdot_ox_max` | Largest oxidiser flow of the supply | kg/s |  |
 
@@ -177,6 +277,7 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.fuel.collapse` | Gas drawn / gas needed with no heat loss to the propellant |  | `1` |
 | `feed_system.fuel.line_factor` | Measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out |  | `1` |
 | `feed_system.fuel.line_factor_source` | The fire or test the factor comes from |  | `` |
+| `feed_system.fuel.line_factor_flow` | Lowest and highest flow the factor was measured at, kg/s |  |  |
 | `feed_system.ox.tank.volume` | Total tank volume, m3 |  | **Needed** |
 | `feed_system.ox.tank.liquid` | Liquid volume at the start, m3 |  | **Needed** |
 | `feed_system.ox.tank.p` | Gas pressure at the start (the regulator set pressure when regulated), Pa abs |  | **Needed** |
@@ -193,6 +294,7 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.ox.collapse` | Gas drawn / gas needed with no heat loss to the propellant |  | `1` |
 | `feed_system.ox.line_factor` | Measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out |  | `1` |
 | `feed_system.ox.line_factor_source` | The fire or test the factor comes from |  | `` |
+| `feed_system.ox.line_factor_flow` | Lowest and highest flow the factor was measured at, kg/s |  |  |
 | `feed_system.gas` | Gas that presses the tanks: `N2`, `HE` |  | `N2` |
 | `feed_system.bottle.volume` | Volume | m³ | **Needed** |
 | `feed_system.bottle.p` | Gas pressure in the full bottle at the start, Pa abs |  | **Needed** |
