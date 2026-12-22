@@ -77,6 +77,7 @@ def test_skin_friction_and_drag_breakdown():
     assert db.total == pytest.approx(db.total_without_base + db.base)
 
 
+@pytest.mark.needs_data
 def test_arcas_heldout_regression_lock():
     # statistics of the held-out wind-tunnel comparison (docs/models/flight.md); locks the implementation, not a claim
     import validate_flight_aero as v

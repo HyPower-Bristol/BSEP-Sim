@@ -28,7 +28,7 @@ def data():
 
 
 def test_every_branch_has_a_page(data):
-    ids = {k["id"] for g in data["tree"] for k in g["kids"] if g["stage"] != "igniter"}      # the igniter has no model yet
+    ids = {k["id"] for g in data["tree"] for k in g["kids"]}
     more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
     assert {"2.7", "6.5", "6.6", "6.7"} <= more
     ids |= more
@@ -49,7 +49,7 @@ def test_every_branch_heads_a_section_of_the_results(data):
     js = (f"const {{heads}} = require({json.dumps(str(JS / 'results_tree.js'))}), d = {json.dumps(data)};"
           "console.log(JSON.stringify(d.tree.map(g => heads(g.kids, d.view).map(([k, s]) => [k.id, s]))))")
     got = [x for g in json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout) for x in g]
-    ids = {k["id"] for g in data["tree"] for k in g["kids"] if g["stage"] != "igniter"} - {"9.6"}      # 9.6 opens its own page
+    ids = {k["id"] for g in data["tree"] for k in g["kids"]} - {"9.6"}      # 9.6 opens its own page
     assert {k for k, _ in got} == ids and all(s for _, s in got)
     shared = [s for s in {s for _, s in got} if s != "results" and sum(x == s for _, x in got) > 3]
     assert shared == []
@@ -63,3 +63,23 @@ def test_results_pages_show_the_field_of_their_stage():
     first = dict(re.findall(r"^    (\w+): \[\['(\w+)'", SRC["view.js"], re.M))
     assert (first["cooling"], first["structure"], first["nozzle"], first["feed"]) == ("wall_t", "mises", "mach", "press")
     assert "if (n.stage &&" in SRC["studies.js"] and "A.stage = n.stage" in SRC["studies.js"]
+
+
+
+def test_a_branch_page_opens_at_the_top():
+    """A branch page holds only its own cards. Scrolling to the card pushed the menus out of the window."""
+    assert "C.branchShown = () => !!css.textContent" in SRC["branch.js"]
+    goto = SRC["main.js"][SRC["main.js"].index("C.gotoStage = "):]
+    assert "if (sec && !(C.branchShown && C.branchShown())) setTimeout" in goto[:goto.index("\n  };")]
+
+
+def test_feed_branches_say_what_they_need():
+    """7.4 to 7.7 were blank on their own while the design had no feed system."""
+    feed = SRC["st_feed.js"]
+    empty = feed[feed.index("if (!fs) {"):feed.index("q('#fsRun').disabled = false")]
+    for host in ("g", "q('#fsBurn')", "q('#fsEv')", "q('#fsTrap')"):
+        assert host in empty[empty.index("[g,"):empty.index("].forEach")], host
+    assert "x.innerHTML = C.needFeed()" in empty
+    assert "#fsAdd, [data-fsadd]" in feed
+    for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
+        assert re.search(r"if \(!fs\) (return off\(|\{ \w\.innerHTML = )C\.needFeed\(", SRC[name]), name

@@ -4,7 +4,7 @@ import math
 import pytest
 
 from bsep_sim.engine import analysis
-from bsep_sim.injector import design
+from bsep_sim.injector import design, drops
 from test_injector_geometry import _config
 
 
@@ -15,6 +15,7 @@ def res():
 
 def _rows(res, resize):
     d = design.size(res, res.config.injector.model_copy(update=dict(resize_to_friction=resize)))
+    assert d["pressure_drops"] == drops.table(d)
     return d, {r["key"]: r for r in d["pressure_drops"]}
 
 

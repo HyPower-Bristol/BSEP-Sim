@@ -21,9 +21,10 @@
     { id: 'T4', label: 'Pre-fire sheet', kids: [] },
     { id: 'T5', label: 'Cold flow', kids: [['T5.1', 'Predicted flow', 'sec-cfp'], ['T5.2', 'Measured', 'sec-cfm']] },
     { id: 'T6', label: 'After the fire', kids: [['T6.1', 'File', 'sec-file'], ['T6.2', 'Verdict', 'sec-verdict'], ['T6.3', 'Traces', 'sec-traces']] },
-    { id: 'T7', label: 'Calibration', kids: [['T7.1', 'Inferred items', 'sec-items'], ['T7.2', 'Before and after', 'sec-ba']] }
+    { id: 'T7', label: 'Calibration', kids: [['T7.1', 'Inferred items', 'sec-items'], ['T7.2', 'Before and after', 'sec-ba']] },
+    { id: 'T8', label: 'Stand', kids: [['T8.1', 'Limits', 'sec-stlim'], ['T8.2', 'Expected readings', 'sec-stread'], ['T8.3', 'Water in the jacket', 'sec-stwater'], ['T8.4', 'Safe distances', 'sec-sthaz']] }
   ];
-  const ICON = { T0: 'part', T1: 'flame', T2: 'xy', T3: 'list', T4: 'print', T5: 'drop', T6: 'chart', T7: 'check' };
+  const ICON = { T0: 'part', T1: 'flame', T2: 'xy', T3: 'list', T4: 'print', T5: 'drop', T6: 'chart', T7: 'check', T8: 'load' };
   const taskOf = id => { const t = A.tk[id]; return t && t.d ? t.d : null; };
   TM.taskOf = taskOf;
   const nodeStatus = id => {
@@ -31,7 +32,7 @@
     const hasAb = A.frozen.as_built && Object.keys(A.frozen.as_built).length;
     switch (id) {
       case 'T0': return hasAb ? 'pass' : 'idle';
-      case 'T1': { const d = taskOf('t1fire'); return !d ? 'idle' : d.status === 'ok' ? 'pass' : d.status === 'caution' ? 'warn' : 'fail'; }
+      case 'T1': { const d = taskOf('t1fire'); return !d ? 'idle' : d.status === 'ok' ? 'pass' : d.status === 'caution' || d.status === 'unvalidated' ? 'warn' : 'fail'; }
       case 'T2': { const d = taskOf('t2env'); return d ? 'pass' : 'idle'; }
       case 'T3': return taskOf('t3plan') ? 'pass' : 'idle';
       case 'T4': return TM.sheetStale && TM.sheetStale() ? 'stale' : 'idle';
@@ -102,7 +103,7 @@
   TM.hw = () => (A.frozen && A.frozen.hw ? { hardware: A.frozen.hw } : {});
   TM.run = (id, name, params, label) => C.task(id, name, Object.assign({}, TM.hw(), params), { run: true, label: label || name, stage: A.stage });
   TM.get = (id, params) => { const t = A.tk[id]; if (!t) return null; const k = engine.key() + JSON.stringify(Object.assign({}, TM.hw(), params || {})); return t.key === k ? t : Object.assign({}, t, { old: true }); };
-  TM.status = s => { const m = { ok: ['pass', 'Within every limit'], caution: ['warn', 'Close to a limit'], fail: ['fail', 'Over a limit'], infeasible: ['fail', 'Cannot be solved'] }[s] || ['idle', s || '']; return m; };
+  TM.status = s => { const m = { ok: ['pass', 'Within every limit'], caution: ['warn', 'Close to a limit'], unvalidated: ['warn', 'No limit exceeded, but a check is open'], fail: ['fail', 'Over a limit'], infeasible: ['fail', 'Cannot be solved'] }[s] || ['idle', s || '']; return m; };
   TM.dl = (name, text) => saveText(text, name);
 
   /* ---------------- frozen copies ---------------- */

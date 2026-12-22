@@ -11,7 +11,7 @@ import yaml
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.migrate import notice, upgrade
-from bsep_sim.textio import blank, no_nan, read_user_text
+from bsep_sim.textio import csv_cell, no_nan, read_user_text
 
 
 class ConfigError(ValueError):
@@ -82,7 +82,7 @@ def write_run(res, out_dir) -> Path:
         with open(out / "stations.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.writer(f)
             w.writerow(keys)
-            w.writerows(blank(zip(*[a[k].tolist() for k in keys])))
+            w.writerows(map(csv_cell, r) for r in zip(*[a[k].tolist() for k in keys]))
     return out
 
 
@@ -98,7 +98,17 @@ def write_transient(run, out_dir) -> Path:
     with open(out / "transient.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(list(cols))
-        w.writerows(blank(zip(*[v.tolist() for v in cols.values()])))
+        w.writerows(map(csv_cell, r) for r in zip(*[v.tolist() for v in cols.values()]))
+    if getattr(run, "soak", None) is not None:          # soak-back after the flow has stopped: both boiling bounds
+        f, s = run.soak["fast"], run.soak["slow"]
+        soak = {"t_after_flow_stop": s.t}
+        for b, v in (("fast", f), ("slow", s)):
+            soak.update({f"{b}_T_wc_max": v.T_wc.max(axis=1), f"{b}_T_closeout_max": v.T_closeout.max(axis=1), f"{b}_T_b_max": v.T_b.max(axis=1),
+                         f"{b}_liquid_fraction": v.liquid @ v.m0 / v.m0.sum()})
+        with open(out / "soak_back.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(list(soak))
+            w.writerows(zip(*[v.tolist() for v in soak.values()]))
     (out / "transient_summary.json").write_text(json.dumps(no_nan(run.summary), indent=2), encoding="utf-8")
     (out / "transient_flags.txt").write_text("\n".join(run.flags) + "\n", encoding="utf-8")
     return out

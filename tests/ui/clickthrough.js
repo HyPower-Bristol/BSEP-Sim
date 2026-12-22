@@ -115,6 +115,11 @@
     window.__ct.done = true;
   };
 
+  /* cards in view that hold a title and nothing else */
+  const blankCards = () => [...document.querySelectorAll('#body [id^="sec-"]')].filter(c => c.offsetParent && c.querySelector(':scope > .cap')).filter(c => {
+    const body = [...c.children].filter(e => !e.classList.contains('cap')); return !body.some(e => e.offsetParent && (e.innerText.trim() || e.querySelector('svg,canvas,input,select,button')));
+  }).map(c => c.id);
+
   /* every tree row of the given tabs (Model, Studies, Results, Test, and 'Test, frozen' with a frozen copy open) opens without an error and leaves a page on screen */
   window.__pages = async names => {
     const nodes = [], rows = () => [...document.querySelectorAll('#tree .n')], tab = name => { const b = document.getElementById('tab' + name); if (b && !b.disabled) b.click(); };
@@ -132,11 +137,14 @@
         if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
           if (!location.hash.endsWith('node=' + id)) note('ADDRESS is ' + location.hash);
 if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
+          if (window.scrollY > 0) note('BRANCH does not open at the top');
+          let empty = blankCards(); for (let i = 0; i < 80 && (empty.length || document.querySelector('#body .skelw')); i++) { await sleep(100); empty = blankCards(); }
+          if (empty.length && !document.querySelector('.skelw')) note('BRANCH shows a card with only its title: ' + empty);
           const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
         }
         if (/^r:\d+\.\d+$/.test(id) && CAE.BRANCH_VIEW[id.slice(2)]) {
           const h = [...document.querySelectorAll('.rsec')].find(x => x.dataset.kids.split(' ').includes(id.slice(2))), y = h && h.getBoundingClientRect().top;
-          if (!h || !h.offsetParent) note('RESULTS branch has no section'); else if (y < 0 || (y > innerHeight * 0.7 && window.scrollY + innerHeight < document.documentElement.scrollHeight - 4)) note('RESULTS section is not on screen: ' + Math.round(y));
+          if (!h && CAE.state.stages[CAE.A.stage].status === 'off') { /* an optional stage that is off has its switch only */ } else if (!h || !h.offsetParent) note('RESULTS branch has no section'); else if (y < 0 || (y > innerHeight * 0.7 && window.scrollY + innerHeight < document.documentElement.scrollHeight - 4)) note('RESULTS section is not on screen: ' + Math.round(y));
           if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
           if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
         }
@@ -192,7 +200,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
   window.__units = async () => {
     const seen = [], was = Object.assign({}, U), found = {};
     /* names of inputs, sensors and file columns, which are not values */
-    const names = /x_a -> x_b mm|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|kg\/s and N|JPL|TR 32/;
+    const names = /x_a -> x_b mm|x and r \(mm unless|\bx in mm\b|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|kg\/s and N|JPL|TR 32/;
     const scan = () => {
       const page = document.querySelector('#page'), w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
       for (let n; (n = w.nextNode());) {
@@ -231,19 +239,22 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
 
   /* every number field of every page refuses a value far outside its range, says so, and goes back to the value it had */
   window.__ranges = async () => {
-    const seen = [], text = /^(ab|f|sw|e|pl|sq|sn|sf|cf|cm|af|ms)\./, sel = '#page input[data-core],#page input[data-multi],#page input[data-p],#page input[data-rk],#page input[data-tm],#page input[data-tcf],#page input[data-nz]';
+    const seen = [],  sel = '#page input[data-core],#page input[data-multi],#page input[data-p],#page input[data-rk],#page input[data-tm],#page input[data-tcf],#page input[data-nz],#page input[data-ex],#page input[data-fe],#page input[data-fo],#page input[data-fl],#page input[data-fc],#page input[data-fp],#page input[data-sz],#page input[data-xh],#page input[data-ori],#page input[data-pfc]';
     const page = async name => {
       step = 'ranges: ' + name; seen.push('Ranges: ' + name); let n = 0;
       for (let i = 0; i < document.querySelectorAll(sel).length; i++) for (const bad of ['1e12', '-1e12']) {
-        const el = document.querySelectorAll(sel)[i], id = el && (el.dataset.tm || ''); if (!el || !el.offsetParent || el.disabled || /checkbox|radio/.test(el.type) || (id && !text.test(id)) || id === 'af.name' || id === 'af.tid') continue;
-        const lab = ((el.closest('tr') && el.closest('tr').querySelector('.sy')) || { textContent: el.getAttribute('aria-label') || '' }).textContent.trim(), was = el.value, cfg = JSON.stringify(engine.cfg); n++;
+        const el = document.querySelectorAll(sel)[i], id = el && (el.dataset.tm || ''); if (!el || !el.offsetParent || el.disabled || /checkbox|radio/.test(el.type) || ((CAE.TM.specs[id] || {}).text_in && !/^(f\.eta|cf\.d)$/.test(id)) || el.dataset.fc === 'name' || el.dataset.fk === 's' || /(Source|name)$/i.test(el.getAttribute('aria-label') || '')) continue;
+        const lab = ((el.closest('tr') && el.closest('tr').querySelector('.sy')) || { textContent: el.getAttribute('aria-label') || Object.values(el.dataset).join(' ') }).textContent.trim(), was = el.value, cfg = JSON.stringify(engine.cfg); n++;
         el.focus(); el.value = bad; ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true })));
-        if (!el.classList.contains('bad') || !document.querySelector('#page tr.ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
+        if (!el.classList.contains('bad') || !document.querySelector('#page .ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
         el.blur(); await sleep(15); const now = document.querySelectorAll(sel)[i]; if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
       }
-      if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration/.test(name)) note('RANGE found no field');
+      seen[seen.length - 1] += ', ' + n / 2 + ' fields'; if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration/.test(name)) note('RANGE found no field');
     };
-    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400); await page(st.name); }
+    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400);
+      /* the optional parts, so that their fields are there too */
+      for (const b of ['#exOn', '#vehOn', '#fsAdd', '[data-fsadd]', '#igAdd']) { const e = document.querySelector('#page ' + b); if (e && e.offsetParent && !e.disabled) { e.click(); await settle(); await sleep(700); } }
+      await page(st.name); }
     await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
     for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await sleep(900); await page(n.label); }
     return seen;

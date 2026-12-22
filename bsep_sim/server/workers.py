@@ -28,8 +28,8 @@ class Cancelled(Exception):
 
 # ------------------------------------------------------------------------------------------------ worker process side
 def _worker_main(conn, cancel):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.server import perf
     perf.install()
     from bsep_sim.heat import regen

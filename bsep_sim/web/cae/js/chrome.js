@@ -139,7 +139,7 @@
       h += row({ id: 'root', t: H(((engine.cfg || {}).name || 'model')), ico: 'box', d: 0, has: 1, open: 1 });
       ST.TREE.forEach(g => {
         const s = ST.SID[g.stage], sg = S.stages[g.stage], open = A.open.has(g.stage) || (g.stage === A.stage && !A.collapsed), cur = g.stage === A.stage;
-        h += row({ id: g.stage, t: s.n + '  ' + s.name, ico: { combustion: 'flame', nozzle: 'sketch', material: 'mat', cooling: 'drop', structure: 'sec', injector: 'elem', feed: 'load', igniter: 'bc', make: 'part', vehicle: 'rot' }[g.stage], d: 1, has: 1, open, sel: cur && A.node === g.stage, here: cur, dim: s.optional, acc: cur ? s.accent : '', u: sg.status === 'stale', st: sg.status, why: sg.status === 'stale' ? (sg.cause ? 'edit: ' + sg.cause.label : '') : (sg.status === 'fail' || sg.status === 'warn' || sg.status === 'need') ? (sg.why || '') : '' });
+        h += row({ id: g.stage, t: s.n + '  ' + s.name, ico: { combustion: 'flame', nozzle: 'sketch', material: 'mat', cooling: 'drop', structure: 'sec', injector: 'elem', feed: 'load', igniter: 'bc', make: 'part', vehicle: 'rot', extension: 'cont' }[g.stage], d: 1, has: 1, open, sel: cur && A.node === g.stage, here: cur, dim: s.optional, acc: cur ? s.accent : '', u: sg.status === 'stale', st: sg.status, why: sg.status === 'stale' ? (sg.cause ? 'edit: ' + sg.cause.label : '') : (sg.status === 'fail' || sg.status === 'warn' || sg.status === 'need') ? (sg.why || '') : '' });
         if (open) g.kids.forEach(k => { const st = nodeSt(k, g.stage, S); h += row({ id: k.id, t: k.id + '  ' + k.label, ico: k.input ? 'edit' : k.emb ? 'out' : k.coming ? 'info' : 'xy', d: 2, sel: A.node === k.id, acc: A.node === k.id ? ST.SID[g.stage].accent : '', dim: k.coming, meta: META[k.id] ? META[k.id]() : '', st, u: st === 'stale', why: st === 'fail' || st === 'warn' || st === 'need' ? (S.stages[g.stage].why || '') : '' }); });
       });
     } else if (A.tab === 'model') {
@@ -262,7 +262,6 @@
     A.helpFrom = { stage: A.stage, node: A.node, scroll: window.scrollY, mode: A.mode, emb: A.emb };
     p.innerHTML = '<header><span>Help: wiki</span><b id="hx" title="Back to the page">&#10005;</b></header><div class="hb"><button class="bt sm" id="hback">&#8249; Back to ' + H(A.mode === 'test' ? 'the page' : stageName(A.stage)) + '</button><button class="bt sm" id="hhome">Wiki home</button><span class="t">' + H(id && WIKIMAP[id] ? WIKIMAP[id][1] : 'BSEP-Sim wiki') + '</span></div><iframe id="hfr" title="Wiki"></iframe>';
     const fr = q('#hfr', p); fr.src = '/wiki/' + path;
-    fr.onload = () => { try { const d = fr.contentDocument; if (d && !d.getElementById('bsepWikiLook')) { const l = d.createElement('link'); l.id = 'bsepWikiLook'; l.rel = 'stylesheet'; l.href = '/web/css/wiki.css'; d.head.appendChild(l); } } catch (e) { } };
     const close = () => { p.remove(); const f = A.helpFrom; if (f) window.scrollTo(0, f.scroll); };
     q('#hx', p).onclick = q('#hback', p).onclick = close; q('#hhome', p).onclick = () => { fr.src = '/wiki/'; };
   };

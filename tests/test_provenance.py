@@ -27,7 +27,7 @@ def test_config_hash_follows_the_inputs():
 
 def test_data_hash_follows_names_and_content_and_ignores_line_endings(tmp_path, monkeypatch):
     monkeypatch.setattr(V, "ROOT", tmp_path)
-    d = tmp_path / "data/extracted"
+    d = tmp_path / V.DATA[0]
     d.mkdir(parents=True)
 
     def now():

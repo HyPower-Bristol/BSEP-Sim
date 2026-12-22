@@ -52,8 +52,8 @@ def _pool():
 
 
 def _transient_job(res, tc):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine.analysis import transient
     try:
         return transient(res, tc), None
@@ -64,8 +64,8 @@ def _transient_job(res, tc):
 def _threshold_job(cfg_dict, scale, tc):
     """Transient at the threshold gas scale: its start-up overshoot (firing peak minus steady T_wg) is added to the
     steady threshold."""
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine.analysis import analyze, transient
     from bsep_sim.engine.config import EngineConfig
     try:

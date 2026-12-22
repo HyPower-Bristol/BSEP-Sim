@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 262" font-family="Helvetica Neue,Arial,sans-serif"><title>Where the feed pressure goes on the demo engine</title>
+<text x="8.0" y="61.0" text-anchor="start" style="fill:var(--a-feed,#31783d);font-size:12.5px;font-weight:600">Fuel</text>
+<path d="M82.0,57.0L790.0,57.0" style="fill:none;stroke:var(--a-feed,#31783d);stroke-width:3"/>
+<path d="M96.0,34.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-feed,#31783d);stroke-width:1.2"/>
+<text x="148.0" y="53.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Delivery</text>
+<text x="148.0" y="70.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">72.0 bar</text>
+<text x="148.0" y="97.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">p_fuel_delivery</text>
+<path d="M236.0,34.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-feed,#31783d);stroke-width:1.2"/>
+<text x="288.0" y="53.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Lines</text>
+<text x="288.0" y="70.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">−1.5 bar</text>
+<text x="288.0" y="97.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">dp_lines_fuel</text>
+<path d="M376.0,34.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-feed,#31783d);stroke-width:1.2"/>
+<text x="428.0" y="53.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Jacket</text>
+<text x="428.0" y="70.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">−7.4 bar</text>
+<text x="428.0" y="97.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">Cooling stage</text>
+<path d="M516.0,34.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-feed,#31783d);stroke-width:1.2"/>
+<text x="568.0" y="53.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Orifice</text>
+<text x="568.0" y="70.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">0</text>
+<text x="568.0" y="97.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">dp_orifice_fuel</text>
+<path d="M656.0,34.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-feed,#31783d);stroke-width:1.2"/>
+<text x="708.0" y="53.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Injector</text>
+<text x="708.0" y="70.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">−8.0 bar</text>
+<text x="708.0" y="97.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">dp_inj_over_pc_fuel</text>
+<path d="M790,57l-9,-5v10Z" style="fill:var(--a-feed,#31783d);stroke:none;stroke-width:1"/>
+<text x="8.0" y="177.0" text-anchor="start" style="fill:var(--a-nozzle,#2b66c9);font-size:12.5px;font-weight:600">LOx</text>
+<path d="M82.0,173.0L790.0,173.0" style="fill:none;stroke:var(--a-nozzle,#2b66c9);stroke-width:3"/>
+<path d="M96.0,150.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-nozzle,#2b66c9);stroke-width:1.2"/>
+<text x="148.0" y="169.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Delivery</text>
+<text x="148.0" y="186.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">72.0 bar</text>
+<text x="148.0" y="213.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">p_ox_delivery</text>
+<path d="M236.0,150.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-nozzle,#2b66c9);stroke-width:1.2"/>
+<text x="288.0" y="169.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Lines</text>
+<text x="288.0" y="186.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">0</text>
+<text x="288.0" y="213.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">dp_lines_ox</text>
+<path d="M516.0,150.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-nozzle,#2b66c9);stroke-width:1.2"/>
+<text x="568.0" y="169.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Orifice</text>
+<text x="568.0" y="186.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">0</text>
+<text x="568.0" y="213.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">dp_orifice_ox</text>
+<path d="M656.0,150.0h104.0v46.0h-104.0Z" style="fill:var(--head,#eef0f4);stroke:var(--a-nozzle,#2b66c9);stroke-width:1.2"/>
+<text x="708.0" y="169.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Injector</text>
+<text x="708.0" y="186.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">−8.0 bar</text>
+<text x="708.0" y="213.0" text-anchor="middle" style="fill:var(--a-feed,#31783d);font-size:10.5px;font-weight:400">dp_inj_over_pc_ox</text>
+<path d="M790,173l-9,-5v10Z" style="fill:var(--a-nozzle,#2b66c9);stroke:none;stroke-width:1"/>
+<path d="M794.0,34.0h30.0v162.0h-30.0Z" style="fill:var(--a-combustion,#a15424);stroke:var(--ink2,#444);stroke-width:0.8;opacity:0.3"/>
+<text transform="translate(813 115) rotate(-90)" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">chamber, 40 bar</text>
+<text x="8.0" y="16.0" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:400">Fuel needs 56.9 bar at the stand and has 72.0, so 15.1 bar is spare. LOx needs 48.0 bar and has 24.0 bar spare.</text>
+<text x="8.0" y="252.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Pressures are absolute. The names under the boxes are the fields of the feed block.</text>
+</svg>

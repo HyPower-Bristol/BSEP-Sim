@@ -1,0 +1,7 @@
+# bsep_sim.cfd.euler2d, fine grid, against the characteristic net. lambda = (F_vac - p_e A_e) / (mdot u_e). Written by tools/validate_optimum_bell.py
+case,contour,gamma,area_ratio,length_fraction,cd_euler,cf_vac_euler,cf_vac_net,lambda_euler,lambda_net
+rao_1958_B,optimum,1.23,4.973,0.6323,0.99438,1.55853,1.55939,0.95512,0.95564
+demo,optimum,1.2115,6.0,0.8500,0.99442,1.63835,1.63881,0.98624,0.98648
+demo,"ideal, cut",1.2115,6.0,0.8500,0.99442,1.63755,,0.98571,0.98590
+demo,parabola 24 / 9,1.2115,6.0,0.8500,0.99442,1.63806,,0.98605,
+demo,"parabola, chart",1.2115,6.0,0.8500,0.99442,1.63763,,0.98576,

@@ -96,11 +96,6 @@ class Engine:
             f += (self.test_ambient_pa - p_ambient) * self.exit_area
         return max(f, 0.0)
 
-    def mdot_at(self, t: float) -> float:
-        if not self.active(t):
-            return 0.0
-        return float(np.interp(t, self.time, self.mdot))
-
     def thrust_direction(self) -> np.ndarray:
         d = self.misalign_angle
         a = self.misalign_azimuth
@@ -267,10 +262,3 @@ class MassModel:
     @property
     def mass0(self) -> float:
         return float(self._props.m[0])
-
-
-def cylinder_shell_inertia(mass: float, r_outer: float, r_inner: float, length: float):
-    """(axial, transverse-about-own-cg) of a hollow cylinder; helper for dry lumps."""
-    ia = 0.5 * mass * (r_outer ** 2 + r_inner ** 2)
-    it = mass * (3.0 * (r_outer ** 2 + r_inner ** 2) + length ** 2) / 12.0
-    return ia, it

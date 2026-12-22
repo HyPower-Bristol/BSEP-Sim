@@ -9,13 +9,13 @@ import numpy as np
 from bsep_sim.cad.checks import read_stl
 
 
-def raster(V, step, zr=None):
+def raster(V, step, zr=None, box=None):
     """(metal, origin): boolean cells [z, y, x] of size `step`, true where the cell centre is inside the closed surface V (n, 3, 3), with four empty cells all round.
     Even-odd rule along x: each triangle flips every cell beyond the point where the row through the cell centres meets it. `zr` = (z0, z1) keeps the layers between
-    two heights only, without empty cells above and below."""
+    two heights only, without empty cells above and below. `box` = (low, high) corners to use in place of those of V, so that two meshes share one grid."""
     if zr:
         V = V[(V[:, :, 2].max(axis=1) >= zr[0] - step) & (V[:, :, 2].min(axis=1) <= zr[1] + step)]
-    lo, hi = V.reshape(-1, 3).min(axis=0), V.reshape(-1, 3).max(axis=0)
+    lo, hi = box or (V.reshape(-1, 3).min(axis=0), V.reshape(-1, 3).max(axis=0))
     org = lo - 4 * step + 0.0137 * step                       # off the voxel planes of the mesh
     nx, ny, nz = (np.ceil((hi - org) / step).astype(int) + 4)
     if zr:
