@@ -303,7 +303,7 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     """Everything that needs no coolant march. The cooling, losses and structures blocks are not evaluated here."""
     t0 = time.perf_counter()
     lim = merged_limits(limits, cfg)
-    c1 = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None))
+    c1 = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None))
     res = an.analyze(c1)
     o, ch, s, con = cfg.operating, cfg.chamber, res.summary, res.contour
     p = res.perf

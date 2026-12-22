@@ -474,7 +474,7 @@ def _warm():
 
 def _export_geometry(cfg, fmt, what):
     from bsep_sim.geometry import export
-    res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)))
+    res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
     chs = [compute.an.build_channels(k, res.contour) for k in (cfg.cooling or [])]
     if fmt == "dxf":
         import numpy as np
