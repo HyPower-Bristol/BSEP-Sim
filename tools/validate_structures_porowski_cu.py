@@ -32,7 +32,7 @@ FAT = ROOT / "data/extracted/structures/19820013379_fatigue_curves_and_worked_ex
 
 def curve(section, material):
     pts = []
-    for l in open(FAT):
+    for l in open(FAT, encoding="utf-8"):
         if l.startswith("#") or l.startswith("section"):
             continue
         c = l.strip().split(",")
@@ -59,7 +59,7 @@ def main():
     for m, r in pred.items():
         print(f"{m}: life {r.life_cycles:.0f} cycles ({r.mode}); N_instability {r.N_instability:.0f}, N_T {r.N_T:.0f}")
     rows = []
-    for l in csv.DictReader(x for x in open(ROOT / "data/extracted/structures/19770024295_table1_cycles_to_failure.csv")
+    for l in csv.DictReader(x for x in open(ROOT / "data/extracted/structures/19770024295_table1_cycles_to_failure.csv", encoding="utf-8")
                             if not x.startswith("#")):
         mat = "OFHC" if l["liner_material"].startswith("OFHC") else "NARloy" if l["liner_material"].startswith("NARloy") else None
         if mat is None or l["failed"] != "yes":
@@ -68,7 +68,7 @@ def main():
         rows.append(dict(serial=l["serial_no"], material=mat, Nf_meas=N, Nf_pred=pred[mat].life_cycles,
                          log10_ratio=math.log10(pred[mat].life_cycles / N)))
     OUT.parent.mkdir(exist_ok=True)
-    with open(OUT, "w", newline="") as f:
+    with open(OUT, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)

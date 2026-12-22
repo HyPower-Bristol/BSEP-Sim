@@ -38,7 +38,7 @@ One element has several pressure drops at the same design flow, because they use
 
 | Row | Size | C_d | Used by |
 |---|---|---|---|
-| Design value | none | none | input `feed.dp_inj_over_pc_*`. Feed budget, chug screen, cold flow |
+| Design value | none | none | input `feed.dp_inj_over_pc_*`. Feed budget, stability stage, cold flow |
 | Listed element, with friction | the size in the element table | friction model, or the given value of an [external injector](injector-geometry.md) | what the element needs |
 | Listed element, no friction | the same | inviscid model | lower limit |
 | First size, with friction | before the re-size for friction | friction model | shown to explain the scale. Not the listed element |

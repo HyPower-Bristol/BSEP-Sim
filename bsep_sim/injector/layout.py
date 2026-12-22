@@ -59,8 +59,9 @@ class Layout(_M):
 
 
 def envelope_radius(row):
-    """Radius [mm] that holds a swirl stage: the far corner of a tangential inlet of length l_in at arm radius R_in."""
-    return math.hypot(row["R_in_mm"] + row["r_in_mm"], row["l_in_mm"])
+    """Radius [mm] that holds a swirl stage: the far corner of a tangential inlet of length l_in at arm radius R_in, or the
+    swirl chamber or nozzle bore when that is larger."""
+    return max(math.hypot(row["R_in_mm"] + row["r_in_mm"], row["l_in_mm"]), row.get("R_vc_mm", 0.0), row["R_n_mm"])
 
 
 def _xy(r, deg):
@@ -73,37 +74,65 @@ def ring_positions(rings):
     return [_xy(r, a0 + 360.0 * i / n) for n, r, a0 in rings for i in range(n)]
 
 
-def _min_gap(pts, r_body, r_bore, obstacles):
-    """Smallest of the element-element, element-wall and element-port gaps [mm]."""
-    p = np.asarray(pts)
-    gap = float(r_bore - r_body - np.hypot(p[:, 0], p[:, 1]).max())
-    if len(p) > 1:
-        d = np.hypot(*(p[:, None, :] - p[None, :, :]).transpose(2, 0, 1))
-        gap = min(gap, float(d[np.triu_indices(len(p), 1)].min()) - 2 * r_body)
+def _self_gap(n, r, r_body):
+    """Gap between neighbours on one ring of n elements, for radii r (array)."""
+    return np.full_like(r, np.inf) if n < 2 else 2 * r * math.sin(math.pi / n) - 2 * r_body
+
+
+def _port_gap(n, r, angle_deg, r_body, obstacles):
+    """Smallest gap from the elements of one ring to the ports, for radii r (array)."""
+    gap = np.full_like(r, np.inf)
+    a = np.radians(angle_deg + 360.0 * np.arange(n) / n)
     for x, y, rad in obstacles:
-        gap = min(gap, float(np.hypot(p[:, 0] - x, p[:, 1] - y).min()) - r_body - rad)
+        d = np.hypot(np.outer(r, np.cos(a)) - x, np.outer(r, np.sin(a)) - y).min(axis=1)
+        gap = np.minimum(gap, d - r_body - rad)
     return gap
 
 
 def auto_rings(n, r_body, r_bore, obstacles=(), steps=40):
-    """Ring arrangement with the largest smallest gap: one ring, one element at the centre and a ring, or two rings."""
+    """Ring arrangement with the largest smallest gap (element to element, wall or port): one ring, one element at the
+    centre and a ring, or two rings."""
     radii = np.linspace(0.0, max(r_bore - r_body, 0.0), steps)
-    families = []
-    if n == 1:
-        families.append([[(1, float(r), 0.0)] for r in radii])
-    else:
-        families.append([[(n, float(r), a)] for r in radii[1:] for a in (0.0, 180.0 / n)])
-    if n >= 3:
-        families.append([[(1, 0.0, 0.0), (n - 1, float(r), a)] for r in radii[1:] for a in (0.0, 180.0 / (n - 1))])
-    for k in range(3, n // 2 + 1) if n >= 7 else ():
-        families.append([[(k, float(a), 0.0), (n - k, float(b), ang)] for i, a in enumerate(radii[1:], 1)
-                         for b in radii[i + 1:] for ang in (0.0, 180.0 / (n - k))])
+    wall = r_bore - r_body - radii
     best, best_gap = None, -math.inf
-    for fam in families:                                     # simplest family first: a tie keeps it
-        for rings in fam:
-            gap = _min_gap(ring_positions(rings), r_body, r_bore, obstacles)
-            if gap > best_gap + 1e-6:
-                best, best_gap = rings, gap
+
+    def ports(k, angle):
+        return _port_gap(k, radii, angle, r_body, obstacles)
+
+    def offer(gaps, rings):                                  # simplest arrangement first: a tie keeps it
+        nonlocal best, best_gap
+        for i in np.flatnonzero(gaps > best_gap + 1e-6):
+            if gaps.flat[i] > best_gap + 1e-6:
+                best, best_gap = rings(int(i)), float(gaps.flat[i])
+
+    def pair(per_angle, rings):
+        """Radii first, then the two angles, as one flat list."""
+        offer(np.stack(per_angle, axis=-1), rings)
+
+    if n == 1:
+        offer(np.minimum(wall, ports(1, 0.0)), lambda i: [(1, float(radii[i]), 0.0)])
+    else:
+        ang = (0.0, 180.0 / n)
+        pair([np.minimum.reduce([wall, _self_gap(n, radii, r_body), ports(n, a)])[1:] for a in ang],
+             lambda i: [(n, float(radii[i // 2 + 1]), ang[i % 2])])
+    if n >= 3:
+        ang = (0.0, 180.0 / (n - 1))
+        centre = np.minimum(radii - 2 * r_body, ports(1, 0.0)[0])
+        pair([np.minimum.reduce([wall, _self_gap(n - 1, radii, r_body), centre, ports(n - 1, a)])[1:] for a in ang],
+             lambda i: [(1, 0.0, 0.0), (n - 1, float(radii[i // 2 + 1]), ang[i % 2])])
+    ia, ib = np.triu_indices(steps, 1)
+    keep = ia >= 1
+    ia, ib = ia[keep], ib[keep]
+    for k in range(3, n // 2 + 1) if n >= 7 else ():
+        m, ang = n - k, (0.0, 180.0 / (n - k))
+        inner, outer = np.minimum(_self_gap(k, radii, r_body), ports(k, 0.0)), np.minimum(wall, _self_gap(m, radii, r_body))
+        step = 360.0 / math.lcm(k, m)                       # the angles between the rings repeat with this step
+        gaps = []
+        for a in ang:
+            near = math.radians(min(a % step, step - a % step))
+            between = np.sqrt(np.maximum(radii[ia] ** 2 + radii[ib] ** 2 - 2 * radii[ia] * radii[ib] * math.cos(near), 0.0))
+            gaps.append(np.minimum.reduce([inner[ia], outer[ib], ports(m, a)[ib], between - 2 * r_body]))
+        pair(gaps, lambda i, k=k, m=m, ang=ang: [(k, float(radii[ia[i // 2]]), 0.0), (m, float(radii[ib[i // 2]]), ang[i % 2])])
     return best
 
 
@@ -187,6 +216,14 @@ def _result(lay, rings, pts, r_body, r_chamber_mm, port_xy, t_plate, d_plate, se
                 buildable=all(c["ok"] for c in checks), incomplete=missing, notes=notes, **more)
 
 
+def chamber_checks(name, r_chamber, r_arm, r_inlet, r_nozzle):
+    """Whether the swirl chamber [radii in mm] holds its inlets and is no narrower than the nozzle."""
+    return [_check(f"{name}: inlets inside the swirl chamber wall", round(r_chamber - r_arm - r_inlet, 9) + 0.0, 0.0,
+                   "larger chamber or smaller arm radius"),
+            _check(f"{name}: swirl chamber no narrower than the nozzle", round(r_chamber - r_nozzle, 9) + 0.0, 0.0,
+                   "larger chamber or smaller nozzle")]
+
+
 def face(rows, n_elements, r_chamber_mm, t_post_mm, layout=None, plate_thickness_mm=None):
     """Positions, checks and missing inputs for the sized elements. rows are the injector result rows (LOx, fuel)."""
     lay = layout or Layout()
@@ -208,6 +245,8 @@ def face(rows, n_elements, r_chamber_mm, t_post_mm, layout=None, plate_thickness
         n_in, d_in = row["n_inlets"], 2 * row["r_in_mm"]
         checks.append(_check(f"{row['circuit']}: inlets fit round the swirl chamber",
                              2 * math.pi * row["R_in_mm"] - n_in * d_in, 0.0, "fewer inlets or a larger arm radius"))
+        if "R_vc_mm" in row:                               # a finished element: the given dimensions must fit each other
+            checks += chamber_checks(row["circuit"], row["R_vc_mm"], row["R_in_mm"], row["r_in_mm"], row["R_n_mm"])
         if lay.min_hole is not None:
             checks.append(_check(f"{row['circuit']}: inlet hole diameter", d_in, lay.min_hole * 1e3))
     if lay.recess is not None:
@@ -304,6 +343,8 @@ def element_checks(kind, el, lay):
         if p["shape"] == "swirl":
             checks.append(_check(f"{names[k]}: inlets fit round the swirl chamber", 2 * math.pi * p["inlet_arm_radius_mm"]
                                  - p["inlet_count"] * p["inlet_hole_d_mm"], 0.0, "fewer inlets or a larger arm radius"))
+            checks += chamber_checks(names[k], p["swirl_chamber_d_mm"] / 2, p["inlet_arm_radius_mm"], p["inlet_hole_d_mm"] / 2,
+                                     p["nozzle_bore_d_mm"] / 2)
         d = {"round": p.get("hole_d_mm"), "swirl": p.get("inlet_hole_d_mm"), "port": p.get("port_d_mm")}.get(p["shape"])
         if lay.min_hole is not None and d is not None:
             checks.append(_check(f"{names[k]}: hole diameter", d, lay.min_hole * 1e3, "fewer elements or holes"))
@@ -312,7 +353,7 @@ def element_checks(kind, el, lay):
                                  "fewer elements or a smaller tolerance"))
     if kind in ("shear_coax", "single_swirl"):
         annulus = parts["fuel" if kind == "single_swirl" or el["center"] == "ox" else "ox"]
-        checks.append(_check("annulus clear of the post", (annulus["inner_d_mm"] - el["post_outer_d_mm"]) / 2, 0.0,
+        checks.append(_check("annulus clear of the post", round((annulus["inner_d_mm"] - el["post_outer_d_mm"]) / 2, 9) + 0.0, 0.0,
                              "larger annulus inner diameter"))
         if lay.min_post_wall is not None:
             checks.append(_check("post wall", el["post_wall_mm"], lay.min_post_wall * 1e3, "thicker layout.post_wall"))
@@ -323,6 +364,9 @@ def element_checks(kind, el, lay):
                              - envelope_of(parts["fuel"]), web, "larger element.spacing"))
     if kind == "pintle":
         port, bore = parts[el["center"]], el["pintle_bore_d_mm"]
+        annulus = parts["fuel" if el["center"] == "ox" else "ox"]
+        checks.append(_check("annulus clear of the pintle", round((annulus["inner_d_mm"] - el["pintle_d_mm"]) / 2, 9) + 0.0, 0.0,
+                             "larger annulus inner diameter"))
         if port["port"] != "gap":
             w = port["port_width_mm"] if port["port"] == "slot" else port["port_d_mm"]
             checks.append(_check("web between the pintle ports", math.pi * (bore or el["pintle_d_mm"]) / port["port_count"] - w,
@@ -335,7 +379,8 @@ def element_checks(kind, el, lay):
 
 def envelope_of(stage):
     """envelope_radius from the geometry block's entry of a swirl nozzle [mm]."""
-    return math.hypot(stage["inlet_arm_radius_mm"] + stage["inlet_hole_d_mm"] / 2, stage["inlet_length_mm"])
+    return max(math.hypot(stage["inlet_arm_radius_mm"] + stage["inlet_hole_d_mm"] / 2, stage["inlet_length_mm"]),
+               stage["swirl_chamber_d_mm"] / 2, stage["nozzle_bore_d_mm"] / 2)
 
 
 def body_radius(el):

@@ -39,7 +39,7 @@ def main():
     rows = []
     for name in ("ipa_thermoml_pure.csv", "ipa_density_extra.csv"):
         src = ROOT / "data/extracted/props" / name
-        rows += [r for r in csv.DictReader(l for l in open(src) if not l.startswith("#"))]
+        rows += [r for r in csv.DictReader(l for l in open(src, encoding="utf-8") if not l.startswith("#"))]
     # experimental phase-transition temperature of each isochore (saturated-density rows of the same
     # source): Cv points at or below it are two-phase and are not comparable with a one-phase EOS
     t_sat = {(r["doi"], round(float(r["value"]), 2)): float(r["T_K"]) for r in rows
@@ -86,7 +86,7 @@ def main():
                     "U_exp": U if U is not None else "",
                     "within_U": (abs(calc - val) <= U) if U is not None else "", "region": reg})
     dst = ROOT / "data/validation/ipa_eos_residuals.csv"
-    with open(dst, "w", newline="") as fh:
+    with open(dst, "w", encoding="utf-8", newline="") as fh:
         fh.write("# bsep_sim.props.ipa (Scalabrin and Stringari 2009) vs NIST TRC ThermoML 2-propanol data; "
                  "tools/validate_ipa_eos.py. dev = 100 (calc - exp) / exp.\n")
         w = csv.DictWriter(fh, fieldnames=list(out[0]))

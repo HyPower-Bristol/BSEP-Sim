@@ -104,7 +104,7 @@ def _haynes():
     if not HAY_CSV.exists():
         raise FileNotFoundError(HAY_CSV)
     ten, cte = {}, {}
-    with open(HAY_CSV) as f:
+    with open(HAY_CSV, encoding="utf-8") as f:
         for r in csv.DictReader(f):
             T, prop, v = float(r["T_K"]), r["property"], float(r["value_SI"])
             if prop == "CTE_mean_from_RT" and r["T_as_printed"].strip().endswith("C"):
@@ -123,7 +123,7 @@ def _bam_means():
     if not BAM_CSV.exists():
         raise FileNotFoundError(BAM_CSV)
     acc = {}
-    with open(BAM_CSV) as f:
+    with open(BAM_CSV, encoding="utf-8") as f:
         for r in csv.DictReader(l for l in f if not l.startswith("#")):
             if not r["T_C"]:
                 continue

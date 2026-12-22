@@ -38,7 +38,7 @@ RE_NUM = r"[0-9.]+e[+-]?[0-9]+"
 
 def declared():
     out = []
-    rd = csv.DictReader(l for l in open(NOZ / "cd_model_comparison_measured.csv") if not l.startswith("#"))
+    rd = csv.DictReader(l for l in open(NOZ / "cd_model_comparison_measured.csv", encoding="utf-8") if not l.startswith("#"))
     for r in rd:
         if r["case"] not in ("A", "B", "C") or r["primary_gamma"] != "1":
             continue
@@ -58,7 +58,7 @@ def supplementary():
 
 def tang_fenn():
     out = []
-    rd = csv.DictReader(l for l in open(NOZ / "tang_fenn1978_Fig3-8_cd_vs_Re_figure_digitised.csv") if not l.startswith("#"))
+    rd = csv.DictReader(l for l in open(NOZ / "tang_fenn1978_Fig3-8_cd_vs_Re_figure_digitised.csv", encoding="utf-8") if not l.startswith("#"))
     for r in rd:
         re = float(r["Re_star_D_figure_digitised"])
         heated = float(r["T0_K"]) > 400
@@ -93,7 +93,7 @@ def run(write=True):
     rows = [evaluate(c) for c in allc if c not in below]
     run.excluded_below_re200 = len(below)
     if write:
-        with open(ROOT / "data" / "validation" / "nozzle_discharge_residuals.csv", "w", newline="") as f:
+        with open(ROOT / "data" / "validation" / "nozzle_discharge_residuals.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)

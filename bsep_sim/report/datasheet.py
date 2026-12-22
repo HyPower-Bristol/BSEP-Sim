@@ -446,5 +446,5 @@ def write(ds, out):
     p = Path(out)
     p.parent.mkdir(parents=True, exist_ok=True)
     stem = p.with_suffix("") if p.suffix in (".pdf", ".html") else p
-    stem.with_suffix(".html").write_text(to_html(ds))
+    stem.with_suffix(".html").write_text(to_html(ds), encoding="utf-8")
     return {"html": stem.with_suffix(".html"), "pdf": to_pdf(ds, stem.with_suffix(".pdf"))}

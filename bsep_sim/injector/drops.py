@@ -26,7 +26,7 @@ def table(d):
         p = [r[dp] if isinstance(dp, str) else dp(r, r[cd], x) for r, x in zip(rows, rho)]
         return dict(key=key, name=name, note=note, cd_ox=c[0], cd_fuel=c[1], dp_ox_bar=p[0], dp_fuel_bar=p[1])
     what = "with its given or modelled Cd" if given else "with friction"
-    out = [row("design", "Design value", "input, pressure drop over chamber pressure. The feed budget, chug screen and cold flow use it",
+    out = [row("design", "Design value", "input, pressure drop over chamber pressure. The feed budget, the stability stage and cold flow use it",
                listed, None, "dp_design_bar"),
            row("friction", f"Listed element, {what}", "what the listed element needs" + (", equal to the design value" if met else ""),
                listed, "Cd_friction", "dp_friction_bar"),
@@ -41,19 +41,13 @@ def shortfall(rows, limit=0.02):
     """Flags for a circuit whose listed element needs more than the design pressure drop."""
     by = {r["key"]: r for r in rows}
     return [f"{'LOx' if s == 'ox' else 'fuel'} side: the element needs {by['friction'][f'dp_{s}_bar']:.1f} bar at the design flow, the feed "
-            f"budget and chug screen use {by['design'][f'dp_{s}_bar']:.1f} bar"
+            f"budget and the stability stage use {by['design'][f'dp_{s}_bar']:.1f} bar"
             for s in SIDES if by["friction"][f"dp_{s}_bar"] > by["design"][f"dp_{s}_bar"] * (1 + limit)]
 
 
-def apply(d, fuel_margin=None):
-    """Add 'pressure_drops' and its flags, and base the held Cd residual rows on what the listed element needs.
-    fuel_margin: spare fuel pressure [Pa] of the feed budget at the design pressure drop."""
+def apply(d):
+    """Add 'pressure_drops' and, for a sized element, its flags. A finished injector has the flags of external.feed_flags."""
     rows = d["pressure_drops"] = table(d)
-    d["flags"] += shortfall(rows)
-    by = {r["key"]: r for r in rows}
-    for r in d["residuals"]:
-        k = (1 + r["cd_over_pct"] / 100) ** 2
-        r.update(dp_ox_bar=by["friction"]["dp_ox_bar"] * k, dp_fuel_bar=by["friction"]["dp_fuel_bar"] * k)
-        if fuel_margin is not None:
-            r["fuel_margin_bar"] = fuel_margin / 1e5 - (r["dp_fuel_bar"] - by["design"]["dp_fuel_bar"])
+    if "sized" not in d:
+        d["flags"] += shortfall(rows)
     return d

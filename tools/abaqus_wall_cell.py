@@ -117,7 +117,7 @@ def geometry_sets(nodes, w, t, h, clo):
 
 def write_heat(path, nodes, conn, w, t, h, clo, k_tab, hg, T0, hc, Tb):
     hot, chan = geometry_sets(nodes, w, t, h, clo)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write("*Heading\nTC-A channel cell, steady conduction (BSEP-Sim tools/abaqus_wall_cell.py)\n")
         write_nodes_elems(fh, nodes, conn, "DC2D8")
         write_surface(fh, "HOT", faces_on(nodes, conn, hot))
@@ -137,7 +137,7 @@ def write_stress(path, nodes, conn, w, t, h, clo, E, nu, a_tab, T_start, dp, tem
     right = np.nonzero(np.abs(nodes[:, 0] - xmax) < 1e-12)[0]
     corner = int(np.argmin(nodes[:, 0] ** 2 + nodes[:, 1] ** 2))
     ref = len(nodes) + 1
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write("*Heading\nTC-A channel cell, generalized plane strain (BSEP-Sim tools/abaqus_wall_cell.py)\n")
         write_nodes_elems(fh, nodes, conn, "CPEG8")
         fh.write(f"*Node, nset=REF\n{ref}, 0., 0.\n")
@@ -274,16 +274,16 @@ def main(cfg="configs/demo_3kN_40bar.yaml", scale=0.271):
                              S33_MPa=-742.857 if k == "hot_mid" else 742.857))
     pd.DataFrame(exp_rows).to_csv(OUT / "expected.csv", index=False)
     par = dict(closeout=w2.CLOSEOUT, T_zero=T_start, k_tab=k_tab, a_tab=a_tab, stations=st_par,
-               expected_csv=(OUT / "expected.csv").read_text())
+               expected_csv=(OUT / "expected.csv").read_text(encoding="utf-8"))
     par = {k: v for k, v in par.items()}
-    src = (ROOT / "tools" / "abaqus_make_decks.py").read_text()
+    src = (ROOT / "tools" / "abaqus_make_decks.py").read_text(encoding="utf-8")
     src = src.replace("PARAMS = None  # filled by abaqus_wall_cell.py", "PARAMS = " + repr(_plain(par)))
-    (OUT / "make_decks.py").write_text(src)
-    (OUT / "extract.py").write_text(EXTRACT.replace("{PROBES}", repr(probes)).replace("{{", "{").replace("}}", "}"))
+    (OUT / "make_decks.py").write_text(src, encoding="utf-8")
+    (OUT / "extract.py").write_text(EXTRACT.replace("{PROBES}", repr(probes)).replace("{{", "{").replace("}}", "}"), encoding="utf-8")
     jobs = [f"{t}_heat" for t in picks] + [f"{t}_stress" for t in picks] + ["plate_stress"]
     bat = ["@echo off", "cd /d %~dp0"] + [f"call abaqus job={j} interactive" for j in jobs] + \
           ["call abaqus python extract.py", "echo done: abaqus_results.csv"]
-    (OUT / "run.bat").write_text("\r\n".join(bat) + "\r\n")
+    (OUT / "run.bat").write_text("\r\n".join(bat) + "\r\n", encoding="utf-8")
     print(pd.DataFrame(exp_rows).round(1).to_string())
 
 
