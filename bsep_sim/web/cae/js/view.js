@@ -170,7 +170,7 @@
     if (['plain', 'assign', 'elements'].includes(f)) return '';
     const [lo, hi] = m.ranges[f], c = cmapC(), lv = []; for (let i = 12; i >= 0; i--) lv.push(lo + (hi - lo) * i / 12);
     const unit = dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || '');
-    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:10px">' + unit + '</div></div>';
+    return '<div class="legend"><div class="lt">' + FNAME[f] + '</div><div style="display:flex;margin-top:3px"><div style="margin-top:5px">' + swatch(palN(NB())) + '</div><div>' + lv.map(v => '<div class="lr"><span>' + fmtv(f, v) + '</span></div>').join('') + '</div></div><div style="margin-top:3px;color:#444;font-size:11px">' + unit + '</div></div>';
   }
   function keyLegend(f, m) {
     if (f === 'assign') return '<div class="legend"><div class="lt">Material</div><div class="lr" style="height:14px"><i style="background:' + cv('--mat') + '"></i><span style="min-width:0;text-align:left">Liner, shell: ' + H(engine.cfg.liner || 'none') + '</span></div><div class="lr" style="height:14px"><i style="background:' + cv('--fluid') + '"></i><span style="min-width:0;text-align:left">Channels: ' + H(((engine.cfg.cooling || [])[0] || {}).coolant || 'none') + '</span></div><div class="lr" style="height:14px"><i style="background:' + cv('--warn-fill') + '"></i><span style="min-width:0;text-align:left">Injector plate: not assigned</span></div></div>';

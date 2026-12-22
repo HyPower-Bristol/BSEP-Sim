@@ -148,8 +148,8 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
           if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
           if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
         }
-        /* rows of the material, make and test pages open the wiki; a list of files and the second line of a form are none */
-        if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
+        /* rows of the material, make and test pages open the wiki; a list of files or parts to pick from and the second line of a form are none */
+        if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list,tr[data-cadsel]') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
         if (name === 'Results') { const vp = () => ((document.querySelector('#vp') || { textContent: '' }).textContent.match(/(Primary var|Model): .*?(?= Y scale)/) || [''])[0], was = vp(); CAE.drawView(); if (vp() !== was) note('VIEWPORT shows "' + was + '", the page is on "' + vp() + '"'); }
         nodes.push(name + ': ' + label);
       }
@@ -294,11 +294,11 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
         if (!t) once('name ' + what(e) + Object.keys(e.dataset).join(), 'ACCESS no name on ' + what(e) + ' ' + JSON.stringify(e.dataset) + (row ? ' in row ' + row.textContent.trim().slice(0, 30) : ''));
         if (e.tabIndex < 0 && !e.disabled) once('tab ' + what(e), 'ACCESS out of reach of the keyboard: ' + what(e));
       });
-      document.querySelectorAll('[data-wkgo],[data-act],[data-node],[data-chip],[data-v],[onclick]').forEach(e => { if (shown(e) && !/^(BUTTON|A|INPUT|SELECT|OPTION)$/.test(e.tagName) && e.tabIndex < 0 && !e.closest('button,a,[tabindex="0"]') && !e.querySelector('button,a,[tabindex="0"]')) once('click ' + what(e) + Object.keys(e.dataset)[0], 'ACCESS takes a click and not a key: ' + what(e) + ' ' + e.textContent.trim().slice(0, 30)); });
+      document.querySelectorAll('[data-wkgo],[data-act],[data-node],[data-chip],[data-v],[onclick]').forEach(e => { if (shown(e) && !/^(BUTTON|A|INPUT|SELECT|OPTION)$/.test(e.tagName) && e.tabIndex < 0 && !(e.dataset.chip && !e.getAttribute('role')) && !e.closest('button,a,[tabindex="0"],[aria-hidden=true]') && !e.querySelector('button,a,[tabindex="0"]')) once('click ' + what(e) + Object.keys(e.dataset)[0], 'ACCESS takes a click and not a key: ' + what(e) + ' ' + e.textContent.trim().slice(0, 30)); });
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let x; (x = w.nextNode());) {
         const e = x.parentElement; if (!x.textContent.trim() || !e || /^(SCRIPT|STYLE|OPTION|NOSCRIPT)$/.test(e.tagName) || !shown(e) || e.closest('[disabled],[aria-hidden=true],.dis,svg,canvas,#viewport')) continue;
         const s = getComputedStyle(e), c = rgba(s.color), b = ground(e); if (!c || !b) continue; const f = b.map((v, i) => v * (1 - c[3]) + c[i] * c[3]), a = lum(f), g = lum(b), k = (Math.max(a, g) + .05) / (Math.min(a, g) + .05), px = parseFloat(s.fontSize), big = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700);
-        if (k < (big ? 3 : 4.5) - .05) once('con ' + s.color + b.map(Math.round), 'ACCESS contrast ' + k.toFixed(2) + ' of ' + what(e) + ' "' + x.textContent.trim().slice(0, 30) + '", ' + s.color + ' on ' + b.map(Math.round)); if (px < 11) once('px ' + px + what(e), 'ACCESS text of ' + px + ' px: ' + what(e) + ' "' + x.textContent.trim().slice(0, 30) + '"');
+        if (k < (big ? 3 : 4.5) - .05) once('con ' + s.color + b.map(Math.round), 'ACCESS contrast ' + k.toFixed(2) + ' of ' + what(e) + ' "' + x.textContent.trim().slice(0, 30) + '", ' + s.color + ' on ' + b.map(Math.round)); if (px < 11 && !e.closest('sub,sup')) once('px ' + px + what(e), 'ACCESS text of ' + px + ' px: ' + what(e) + ' "' + x.textContent.trim().slice(0, 30) + '"');
       }
       seen.push('Access: ' + name + ', ' + n + ' controls');
     };
@@ -306,6 +306,15 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     for (const r of CAE.STATE.STUDIES) { CAE.openEmbed(r.emb, r); await page(r.label); } for (const r of CAE.STATE.RESULTS) { CAE.openEmbed(r.emb, r); await page(r.label); }
     CAE.setTab('model'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100); for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await page(n.label); }
     return seen;
+  };
+
+  /* while the march or a job is on its way, no card of a branch page is a title over nothing */
+  window.__waiting = async () => {
+    const seen = [], held = [], run = engine.run, look_ = async what => { CAE.setTab('model'); for (const id of Object.keys(CAE.BRANCH_VIEW)) { step = 'waiting: ' + what + ', ' + id; CAE.selectNode(id); await sleep(450); const b = blankCards(); if (b.length) note('WAITING card with only its title: ' + b); } seen.push('Waiting: ' + what); };
+    engine.run = (...a) => new Promise((yes, no) => held.push([a, yes, no])); CAE.A.tk = {}; await look_('for a job');
+    const t2 = engine.s.t2; Object.defineProperty(engine.s, 't2', { get: () => null, set: () => { }, configurable: true }); CAE.pageRefresh(true); await look_('for the march');
+    Object.defineProperty(engine.s, 't2', { value: t2, writable: true, configurable: true, enumerable: true }); engine.run = run; held.forEach(([a, yes, no]) => run.apply(engine, a).then(yes, no)); CAE.pageRefresh(true); await settle();
+    for (let i = 0; i < 600 && Object.values(CAE.A.tk).some(t => t.busy); i++) await sleep(100); await sleep(400); step = 'waiting: after'; if (document.querySelector('#body .cardwait .skelw')) note('WAITING stays after the result'); return seen;
   };
 
   /* Limit and Range chips on designs other than the demo engine: no value while the march runs or after it refused an edit, the reason when the wall

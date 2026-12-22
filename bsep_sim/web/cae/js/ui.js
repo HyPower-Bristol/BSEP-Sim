@@ -95,9 +95,9 @@ const CAE = window.CAE = {};
     [sub('B', 'f'), 'gain'], [sub('p', '2'), 'pdown'], [sub('ρ', '1'), 'rho'], [sub('ρ', 'liquid'), 'rho'], ['O/F', 'of'], ['c*', 'cstar'], ['L*', 'lstar'], ['Δp', 'dp'], ['ṁ', 'mdot'], ['ε', 'eps'], ['γ', 'gamma']];
   C.symLink = html => { let s = String(html); if (/<\w+ /.test(s)) return s; SYMS.forEach(([t, id], n) => { s = s.replace(new RegExp('(^|[\\s(>])' + t.replace(/[*/]/g, '\\$&') + '(?=$|[\\s,.)<])'), (m, a) => a + '\u0001' + n + '\u0002'); });
     return s.replace(/\u0001(\d+)\u0002/g, (m, n) => '<span class="syl" data-wkgo="sym-' + SYMS[n][1] + '" title="' + H(WIKIMAP['sym-' + SYMS[n][1]][1]) + '">' + SYMS[n][0] + '</span>'); };
-  const wk = (id, html) => (WIKIMAP[id] ? '<span class="wk" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + '">' + C.symLink(html) + WIKIG + '</span>' : html);
-  const wki = id => (WIKIMAP[id] ? '<span class="wki-b" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + ' Opens the wiki." style="display:inline-flex">' + WIKIG + '</span>' : '');
-  const cap = (id, title, subt, right) => '<div class="cap"><span data-wkgo="' + id + '" class="wk" style="cursor:pointer">' + title + '</span>' + wki(id) + (subt ? '<span class="sub">' + subt + '</span>' : '') + (right ? '<span class="right">' + right + '</span>' : '') + '</div>';
+  const wk = (id, html) => (WIKIMAP[id] ? '<span class="wk" tabindex="0" role="link" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + '">' + C.symLink(html) + WIKIG + '</span>' : html);
+  const wki = (id, twin) => (WIKIMAP[id] ? '<span class="wki-b"' + (twin ? ' aria-hidden="true"' : ' tabindex="0" role="link"') + ' data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + ' Opens the wiki." style="display:inline-flex">' + WIKIG + '</span>' : '');
+  const cap = (id, title, subt, right) => '<div class="cap"><span data-wkgo="' + id + '" class="wk" tabindex="0" role="link" style="cursor:pointer">' + title + '</span>' + wki(id, true) + (subt ? '<span class="sub">' + subt + '</span>' : '') + (right ? '<span class="right">' + right + '</span>' : '') + '</div>';
 
   /* ---- application state ---- */
   const A = C.A = {

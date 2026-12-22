@@ -70,7 +70,7 @@
   const val = v => (v === true ? 'Yes' : v === false ? 'No' : v == null ? '' : typeof v === 'number' ? String(+v.toFixed(3)) : H(v));
   const checks = () => {
     const n = nodeOf(S.sel), r = S.res[S.sel]; if (!n) return ''; if (off(n)) return '<div class="empty">' + H(off(n)) + '</div>'; if (!r) return '<div class="empty">Build the part to check it</div>';
-    return '<table class="q cad-c"><tr class="gh"><th>Check</th><th>Value</th><th>Limit</th><th></th></tr>' + r.checks.map(c => '<tr class="' + (c.ok ? '' : 'bad') + '"><td class="sy">' + H(c.name[0].toUpperCase() + c.name.slice(1)) + '<div class="hint">' + H(c.note || '') + '</div></td><td class="v"><b>' + val(c.value) + '</b></td><td class="v">' + val(c.limit) + '</td><td class="cad-st">' + (c.state === 'not checked' ? GL.warn + ' Not checked' : !c.ok ? GL.fail + ' Fail' : c.limit == null ? GL.idle + ' For information' : GL.pass + ' Pass') + '</td></tr>').join('') + '</table>';
+    return '<table class="q cad-c"><tr class="gh"><th>Check</th><th>Value</th><th>Limit</th><th></th></tr>' + r.checks.map(c => '<tr class="' + (c.ok ? '' : 'bad') + '"><td class="sy">' + C.wk('cad-parts', H(c.name[0].toUpperCase() + c.name.slice(1))) + '<div class="hint">' + H(c.note || '') + '</div></td><td class="v"><b>' + val(c.value) + '</b></td><td class="v">' + val(c.limit) + '</td><td class="cad-st">' + (c.state === 'not checked' ? GL.warn + ' Not checked' : !c.ok ? GL.fail + ' Fail' : c.limit == null ? GL.idle + ' For information' : GL.pass + ' Pass') + '</td></tr>').join('') + '</table>';
   };
   const facts = () => {
     const r = S.res[S.sel]; if (!r) return ''; const b = r.bbox, d = [0, 1, 2].map(i => kd('Lmm', (b[1][i] - b[0][i]) * 1e-3, U.l === 'in' ? 2 : 1));

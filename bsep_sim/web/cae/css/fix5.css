@@ -44,7 +44,7 @@ body{min-height:100%}
 div.ferr{color:var(--st-need)}
 table.q tr.ferr td{border-top:0;height:auto;padding:0 4px 4px;color:var(--st-need);font-size:11px;text-align:right}
 table.q td.v input.bad,table.q td.v input[aria-invalid=true]{border-color:var(--crit);background:#fff4f4;outline:1px solid var(--crit)}
-table.q td.v i.now{display:block;font-style:normal;color:var(--ink3);font-size:10.5px}
+table.q td.v i.now{display:block;font-style:normal;color:var(--ink3);font-size:11px}
 #sec-range .sub2{margin-top:6px}
 #sec-range .scrolly{overflow-x:auto}
 #sec-range .rg,#sec-range .bt,#sec-range td.n{white-space:nowrap}
@@ -76,7 +76,7 @@ table.q tr.rf-fail>td:first-child{box-shadow:inset 3px 0 0 var(--bad,#c0392b)}ta
 table.q tr[data-flag]>td:first-child,table.q tr.rfl>td{padding-left:8px}table.q tr.rfl>td{font-size:11.5px;white-space:normal;text-align:left}
 
 /* validation rank beside a result, a card and the colour field */
-.rk{display:inline-block;box-sizing:border-box;min-width:15px;height:15px;line-height:13px;margin-left:6px;padding:0 3px;border:1px solid #8a939f;font-size:10.5px;font-weight:600;text-align:center;color:#3d4855;background:#fff;cursor:pointer;vertical-align:1px;flex:none}
+.rk{display:inline-block;box-sizing:border-box;min-width:15px;height:15px;line-height:13px;margin-left:6px;padding:0 3px;border:1px solid #8a939f;font-size:11px;font-weight:600;text-align:center;color:#3d4855;background:#fff;cursor:pointer;vertical-align:1px;flex:none}
 .rk.r5{background:#2f3945;border-color:#2f3945;color:#fff}.rk.r4{background:#dfe4ea}.rk.r2{border-style:dashed}.rk.ri{border-color:transparent;font-weight:400;color:var(--ink3)}
 table.q td.s.rkd{white-space:nowrap}table.q td.s .rk{margin:0 0 0 4px}table.q tr:not([data-r])>td.s.s-solve.rkd>:not(.rk){display:none}table.q tr:not([data-r])>td.s.s-solve.rkd .rk{margin-left:0}
 
