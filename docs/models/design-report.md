@@ -143,7 +143,7 @@ rocketcea runs the Fortran CEA through files in one data directory. Processes th
 ## Exit codes
 
 <a id="exit-codes"></a>
-`bsep run`, `report`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
+`bsep run`, `report`, `safety-case`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
 
 | Code | Meaning |
 |---|---|

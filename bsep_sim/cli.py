@@ -6,6 +6,7 @@ functions as the UI and the Python API.
   check      validate a config and say what it will compute
   run        steady analysis -> run folder
   report     full design report (HTML + Markdown + data; --pdf adds a PDF) -> report folder
+  safety-case  the design checks sorted by what failed and what is open, for a review by people (docs/models/safety-case.md)
   datasheet  one-page datasheet (HTML + PDF): headline numbers with status, limit and source, drawings, wall-T chart
   sensitivity  one-at-a-time what-if sensitivity of the current design: dOutput/dInput table and tornado data (no uncertainty stated)
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
@@ -351,6 +352,12 @@ def parser():
     _add_orifice(sub)
     from bsep_sim.injector.cold_flow import add_cli as _add_cold_flow
     _add_cold_flow(sub)
+    sc = sub.add_parser("safety-case", help="the design checks sorted by what failed and what is still open, for a review by people (gives no approval)")
+    sc.add_argument("config")
+    sc.add_argument("-o", "--out", default=None, help="folder (default runs/<name>_safety_case)")
+    sc.add_argument("--quick", action="store_true", help="leave out the residual band and the transient. Their rows read NOT CHECKED")
+    sc.add_argument("--strict", action="store_true", help=STRICT)
+    sc.add_argument("--workers", type=int, default=None, help="worker processes for the band (default up to 6)")
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
     d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
@@ -712,6 +719,18 @@ def _dispatch(a, cfg):
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
               f"({d.timings['total_s']:.0f} s)")
         return table_code(d, a.strict)
+    elif a.cmd == "safety-case":
+        from bsep_sim.report import safety_case as sc
+        s = sc.build(cfg, config_path=a.config, quick=a.quick, workers=a.workers, progress=lambda t: print(f"  {t}", flush=True))
+        paths = sc.write(s, a.out or f"runs/{cfg.name}_safety_case")
+        print(f"\n{sc.STATEMENT}\n\n{s.headline()}")
+        for state, title in sc.STATES.items():
+            print(f"\n{title} ({len(s.of(state))})")
+            for r in s.of(state):
+                print(f"  {r['check']}: {r['result']}. {r['criterion']}")
+        print("\nNo check in the program\n" + "\n".join(f"  {x}: {why}" for x, why in sc.OUTSIDE))
+        print("".join(f"\n{k + ':':6s}{v}" for k, v in paths.items()))
+        return verdict_code([r["check"] for r in s.of(sc.FAILED)], [r["check"] for r in s.of(sc.OPEN) if r["status"] != "NOT RUN"], a.strict)
     elif a.cmd == "datasheet":
         from bsep_sim.report import datasheet as _ds
         ds = _ds.build(cfg, config_path=a.config, progress=lambda s: print(f"  {s}", flush=True))

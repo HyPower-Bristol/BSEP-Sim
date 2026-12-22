@@ -1,0 +1,54 @@
+# Safety case page
+
+`bsep safety-case CONFIG`, `bsep_sim/report/safety_case.py`, Results, Safety case in the app. Tests: `tests/test_safety_case.py`.
+
+!!! warning "This page gives no approval"
+    It lists what the program checked on a design, what failed and what is not checked, for a review by people who know the hardware. It has no signature field, no score and no verdict on the design. A page without a failed row does not say that the engine may be built, pressurised or fired.
+
+The page works nothing out. Each row is a row of the [design-checks table](design-report.md) of `bsep report`, with the same limit, value and status. The page sorts them by what is still open and adds what the table does not say.
+
+## Order of the page
+
+| Part | Status in the report | Meaning |
+|---|---|---|
+| Failed | FAIL | outside a limit |
+| Not checked | NOT CHECKED, NOT RUN, NO DATA, and any status the page does not know | no result, good or bad, with the reason |
+| Need a decision by a person | REVIEW | the program has a value and no rule for it |
+| Rest on an assumption | ASSUMED, RELIES ON LAYER, RELIES ON RESIDUAL | true only if the assumption is |
+| Have no limit to compare with | INFO | a value alone |
+| Inside their limit in the model | PASS | a statement about the model |
+
+Nothing is drawn in a pass colour, on the page, in the PDF or in the app.
+
+## What is added
+
+- **Checks without a row.** The report leaves some checks out when an input is missing. Here they are rows that read NOT CHECKED: the residual band without held residuals, wall life without the data or without `structures.required_cycles`, the flow limits without `feed.mdot_fuel_max` and `feed.mdot_ox_max`, and each subject for which the design has no check at all.
+- **Subjects without a check in the program.** Ten subjects are listed every time, for example ignition, joints and leaks, the part as made, and the people on site. The list is the program's own and is not complete. A hazard review has to add to it.
+- **The program itself.** Entries of the [verification registry](../verification/registry.md) that are failed, pending or blocked, and hand calculations that do not line up or were left out. Their number is in the first line.
+- **Record.** Hash of the config, version and revision of the code, hash of the data tables.
+
+## Hot-wall limit
+
+The limit is the one of the report (`engine/wall_limit.py`). A design's own `limits.T_wg_max` applies when it is stricter than the value held for the liner. Otherwise the value of the material applies and the row says so.
+
+## Options and exit code
+
+`--quick` leaves out the transient and the residual band. Their rows then read NOT CHECKED, and the first line names them, because a failure there would not be seen: the bulk boiling of the demo engine shows only in the full run. In the app this is the default, and a tick box adds them. The files are `safety_case.html`, `.md` and `.pdf`.
+
+The exit code is 3 when a row is failed and 0 otherwise ([exit codes](design-report.md#exit-codes)). Code 0 means that no check failed. It is no approval. With `--strict` an open row gives 3 as well, except rows left out with `--quick`.
+
+## Check
+
+The rows are compared with the written report by a separate path: for each example engine `tests/test_safety_case.py` reads the Markdown file of `bsep report` and the Markdown file of the safety case, and finds every check of the first in the second, once, with the same value, limit and status.
+
+| Demo engine, full run | Rows |
+|---|---|
+| Failed | 1 (bulk boiling in the transient) |
+| Not checked | 4 (residual band, wall life, two flow limits), and 10 subjects without a check |
+| Need a decision, or rest on an assumption | 5 and 3 |
+
+## Limits
+
+- The subject of each row is set by the name of the check.
+- Results of other pages, such as the high-frequency screen, the side loads and the feed system, are not carried here.
+- The page does not know what was tested. Measured results belong in the review beside it.

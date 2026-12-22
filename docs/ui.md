@@ -53,7 +53,7 @@ The left side has three tabs, Model, Studies and Results. The Model tab lists th
 
 Changing a stage marks the stages that depend on it as Stale. Each stage shows one of these words: Needs input, Running, Fail, Check, Pass, Not run, Stale, Coming or Off.
 
-The Studies tab holds Optimise, Sweeps, What-if sensitivity, Resize and the coupling between cooling and the O/F and chamber pressure. The Results tab holds Charts, Heatmaps and 3-D wall, CFD cross-checks, Compare designs, Report, Datasheet, Hand checks, Warnings, Station data and Verification.
+The Studies tab holds Optimise, Sweeps, What-if sensitivity, Resize and the coupling between cooling and the O/F and chamber pressure. The Results tab holds Charts, Heatmaps and 3-D wall, CFD cross-checks, Compare designs, Report, Datasheet, Safety case, Hand checks, Warnings, Station data and Verification.
 
 Test mode is for the day of a fire. It has As-built, Predict fire, Envelope, Test plan and red lines, Pre-fire sheet, Cold flow, After the fire and Calibration. Each page can use the design on screen or a saved as-built hardware file from `configs/hardware/`. The repository ships `demo_3kN_40bar.hardware.yaml` there. Freeze as built, on the Make stage, copies the design on screen into Test mode.
 

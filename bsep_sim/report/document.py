@@ -338,7 +338,7 @@ def checks(d):
             add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "PASS" if v >= 0 else "FAIL",
                 "Injector")
         ch = d.injector["chug"]
-        add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
+        add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "< 1, stable for every delay",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
     if d.registry:
         add("Verification registry", *registry_summary(d.registry), "Verification")
@@ -680,7 +680,11 @@ def _cell(v, i, status_col, num_cols):
     return f"<td>{e}</td>"
 
 
-def to_html(doc, d) -> str:
+FOOTER = ("Every number traces to a model page in the BSEP-Sim wiki and to the CSV files beside this report. Results\n"
+          "are UNVALIDATED for this engine unless the verification table says otherwise.")
+
+
+def to_html(doc, d, title="design report", footer=FOOTER) -> str:
     out, toc = [], []
     for b in doc.blocks:
         k = b[0]
@@ -703,6 +707,7 @@ def to_html(doc, d) -> str:
                                                       for f in b[1]) + "</ul>")
         elif k == "pre":
             out.append(f"<pre>{html.escape(b[1])}</pre>")
+    lead = next((i for i, b in enumerate(doc.blocks) if b[0] == "h2"), 0)             # text before the first section stands above the contents
     name = html.escape(d.cfg.name)
     when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     o = d.cfg.operating
@@ -710,15 +715,14 @@ def to_html(doc, d) -> str:
            f"{d.res.summary['thrust_sl']:.0f} N sea level &middot; liner {html.escape(d.cfg.liner)}")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{name}: BSEP-Sim design report</title><style>{CSS}</style></head>
+<title>{name}: BSEP-Sim {title}</title><style>{CSS}</style></head>
 <body><main>
-<header><div class="kicker">BSEP-Sim design report</div><h1>{name}</h1>
+<header><div class="kicker">BSEP-Sim {title}</div><h1>{name}</h1>
 <div class="meta">{sub}</div><div class="meta">Generated {when} from {html.escape(str(d.config_path or "(in memory)"))}</div>
 </header>
-<nav>{''.join(toc)}</nav>
-{''.join(out)}
-<footer>Every number traces to a model page in the BSEP-Sim wiki and to the CSV files beside this report. Results
-are UNVALIDATED for this engine unless the verification table says otherwise.</footer>
+{''.join(out[:lead])}<nav>{''.join(toc)}</nav>
+{''.join(out[lead:])}
+<footer>{footer}</footer>
 </main></body></html>
 """
 
@@ -727,9 +731,9 @@ def _md_escape(v):
     return str(v).replace("|", "\\|").replace("\n", " ")
 
 
-def to_markdown(doc, d) -> str:
+def to_markdown(doc, d, title="design report") -> str:
     o = d.cfg.operating
-    out = [f"# {d.cfg.name}: BSEP-Sim design report", "",
+    out = [f"# {d.cfg.name}: BSEP-Sim {title}", "",
            f"{o.oxidizer}/{o.fuel}, Pc {o.pc/1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, "
            f"liner {d.cfg.liner}. Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} from "
            f"`{d.config_path or '(in memory)'}`.", ""]

@@ -199,6 +199,28 @@
       body = '<div class="xyt"><div class="cbd scrolly">' + dt([['Quantity'], ['Value', 1], ['Status'], ['Limit'], ['Check'], ['Source']], rows) + '<div class="hint">' + H(d.legend || '') + '</div></div></div><div class="figrow">' + ['contour', 'section', 'wall'].map(k => '<div class="xyt"><div class="cbd dsfig">' + (d.figures[k] || '') + '</div></div>').join('') + '</div>'; }
     return { html: '<div class="xyt">' + cap('datasheet', 'Datasheet', 'one page: status, limit, check and source of each row') + '<div class="cbd">' + head + '</div></div>' + body };
   };
+  /* the safety case page: open points first, no pass colour, and the statement that it gives no approval */
+  const SF = { full: false };
+  const pgSafety = () => {
+    if (!T1()) return { html: wait('Waiting for the first calculation') };
+    const t = task('safety', 'safety_case', { full: SF.full }, false), d = t && !t.old ? t.d : null, f = d && d.files;
+    let h = '<div class="xyt">' + cap('safety-case', 'Safety case', 'the design checks, open points first') + '<div class="cbd"><div class="optrow"><label><input type="checkbox" id="sf-full"' + (SF.full ? ' checked' : '') + '> Include start-up, shutdown and the residual band (a few minutes)</label></div><div class="act"><button class="bt def" id="sf-run">Collect the checks</button>' + (f ? ['html', 'pdf', 'md'].filter(k => f[k]).map(k => '<a class="bt" href="/files/runs/' + H(f[k]) + '"' + (k === 'html' ? ' target="_blank" rel="noopener"' : ' download') + '>' + k.toUpperCase() + '</a>').join('') : '') + '</div>'
+      + (t && t.old && t.d ? '<div class="hint">The design has changed. Collect the checks again.</div>' : '') + taskBox(t && !t.old ? t : null, 'Collecting the checks') + '</div></div>';
+    if (d) {
+      h += '<div class="banner">' + GL.warn + '<span>' + H(d.statement) + '</span></div><div class="xyt"><div class="cbd"><b>' + H(d.headline) + '</b></div></div>';
+      const ST = { FAILED: 'bad', 'NOT CHECKED': 'warnrow' };
+      for (const [k, title] of Object.entries(d.titles)) {
+        const rows = d.rows.filter(r => r.state === k), out = k === 'NOT CHECKED' ? d.outside.map(o => ({ cells: [H(k), H(o.subject), 'No check in the program', H(o.why), ''] })) : [], mark = k in ST, cut = c => (mark ? c : c.slice(1));
+        h += '<div class="xyt">' + cap('safety-case', H(title) + ' (' + rows.length + (out.length ? ' and ' + out.length + ' subjects without a check' : '') + ')', '') + '<div class="cbd" style="overflow-x:auto">' + (rows.length || out.length ? dt(cut([['State'], ['Subject'], ['Check'], ['Required, or why it is open'], ['Result']]), rows.map(r => ({ cls: ST[k] || '', cells: cut([H(k), H(r.subject), H(r.check), H(r.criterion), H(r.result)]) })).concat(out)) : '<div class="hint">None.</div>') + (out.length ? '<div class="hint">The subjects without a check are the program\'s own list, which is not complete.</div>' : '') + '</div></div>';
+      }
+      if (d.registry.length || d.hand.length) h += '<div class="xyt">' + cap('registry', 'Checks of the program that are open', '') + '<div class="cbd" style="overflow-x:auto">' + dt([['Entry'], ['Status'], ['Result']], d.registry.map(r => ({ cls: r.status === 'FAILED' ? 'bad' : '', cells: [H(r.title), H(r.status), H(r.headline)] })).concat(d.hand.map(x => ({ cells: [H(x[0]), 'Hand calculation', H(x[1])] })))) + '</div></div>';
+    }
+    return { html: h };
+  };
+  const wireSafety = root => {
+    const c = q('#sf-full', root), b = q('#sf-run', root); if (c) c.onchange = () => { SF.full = c.checked; };
+    if (b) b.onclick = () => { delete A.tk.safety; C.task('safety', 'safety_case', { full: SF.full }, { run: true, label: 'Safety case', stage: 'cooling', done: () => render() }); render(); };
+  };
   const RP = { res: null, err: null, busy: false, band: false, tr: false, name: '' };
   const pgReport = () => {
     const o = RP.res && RP.res.urls;
@@ -248,14 +270,14 @@
   };
 
   /* ================================================================== registration and wiring ================================================================== */
-  const PG = { 'r:charts': pgCharts, 'r:heat': pgHeat, 'r:wall3d': pgWall3d, 'r:cfd': pgCfd, 'r:compare': pgCompare, 'r:report': pgReport, 'r:datasheet': pgDatasheet, 'r:hand': pgHand, 'r:warn': pgWarn, 'r:station': pgStation, 'r:verify': pgVerify };
+  const PG = { 'r:charts': pgCharts, 'r:heat': pgHeat, 'r:wall3d': pgWall3d, 'r:cfd': pgCfd, 'r:compare': pgCompare, 'r:report': pgReport, 'r:datasheet': pgDatasheet, 'r:safety': pgSafety, 'r:hand': pgHand, 'r:warn': pgWarn, 'r:station': pgStation, 'r:verify': pgVerify };
   const pid = () => (A.emb && PG[A.emb.page] ? A.emb.page : null);
   let busy = false;
   const render = C.renderResults = () => {
     const id = pid(); if (!id || A.tab !== 'results') return; const c = q('#content'), nat = q('#nat'); if (!c || !nat) return; if (!T1()) { nat.innerHTML = '<div class="natpage">' + wait('Waiting for the first calculation') + '</div>'; return; }
     const ae = document.activeElement; if (ae && nat.contains(ae) && ae.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(ae.type)) return;
     const st = window.scrollY; C.clearCharts(); C.onCursor(C.natCursor); let p; try { p = PG[id](); } catch (e) { console.error(e); p = { html: '<div class="banner bad">' + GL.fail + '<span>' + H(e.message) + '</span></div>' }; }
-    nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + p.html + '</div>'; wire(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
+    nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + p.html + '</div>'; wire(nat); if (id === 'r:safety') wireSafety(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
   };
   const dbRender = (() => { let t; return () => { clearTimeout(t); t = setTimeout(render, 140); }; })();
   const segs = (root, sel, f) => qa('[' + sel + ']', root).forEach(sg => qa('button', sg).forEach(b => b.onclick = () => f(b.dataset.v)));
@@ -279,10 +301,10 @@
     const f = q('#impFile', root); if (f) f.onchange = () => { const file = f.files[0]; if (!file) return; const rd = new FileReader(); rd.onload = () => { const rows = String(rd.result).split(/\r?\n/).map(l => l.split(/[,;\t]+/).map(num)).filter(r => r.length >= 2 && isNum(r[0]) && isNum(r[1])); if (rows.length < 2) { C.log('The file has no two numeric columns.', 'e'); return; } rows.sort((a, b) => a[0] - b[0]); C.resFig.imp.name = file.name.replace(/\.[^.]+$/, ''); C.resFig.imp.x = rows.map(r => r[0]); C.resFig.imp.y = rows.map(r => r[1]); render(); }; rd.readAsText(file); };
     const ic = q('#impClr', root); if (ic) ic.onclick = () => { C.resFig.imp.x = C.resFig.imp.y = null; render(); };
   };
-  const TITLES = { 'r:charts': 'Results: Charts', 'r:heat': 'Results: Heatmaps', 'r:wall3d': 'Results: 3-D wall', 'r:cfd': 'Results: CFD gallery', 'r:compare': 'Results: Compare designs', 'r:report': 'Results: Report', 'r:datasheet': 'Results: Datasheet', 'r:hand': 'Results: Hand checks', 'r:warn': 'Results: Warnings', 'r:station': 'Results: Station data', 'r:verify': 'Results: Verification' };
+  const TITLES = { 'r:charts': 'Results: Charts', 'r:heat': 'Results: Heatmaps', 'r:wall3d': 'Results: 3-D wall', 'r:cfd': 'Results: CFD gallery', 'r:compare': 'Results: Compare designs', 'r:report': 'Results: Report', 'r:datasheet': 'Results: Datasheet', 'r:safety': 'Results: Safety case', 'r:hand': 'Results: Hand checks', 'r:warn': 'Results: Warnings', 'r:station': 'Results: Station data', 'r:verify': 'Results: Verification' };
   Object.keys(PG).forEach(p => { C.natPages[p] = { title: TITLES[p], mount: () => render(), after: () => dbRender() }; });
   ST.RESULTS.length = 0;
-  [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
+  [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.5c', 'Safety case', 'r:safety'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
   ['tier1', 'tier2', 'hand', 'losses', 'load'].forEach(e => engine.on(e, () => { if (pid()) dbRender(); }));
   document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.wi !== undefined) return; });
   window.addEventListener('resize', () => { if (pid()) dbRender(); });

@@ -121,6 +121,7 @@ nav:
       - Contour and channel export: models/geometry-export.md
       - Printable CAD parts: models/cad-parts.md
       - Design report (bsep report): models/design-report.md
+      - Safety case page: models/safety-case.md
       - Flight and vehicle: models/flight.md
   - Source notes:
       - Overview: sources/index.md

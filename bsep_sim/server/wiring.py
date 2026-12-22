@@ -173,6 +173,16 @@ def datasheet(cfg, p, ctx):
                 status_class=ds.STATUS_CLASS, check_class=ds.CHECK_CLASS)
 
 
+def safety_case(cfg, p, ctx):
+    """The design checks sorted by what is open (report/safety_case.py), as rows and as files."""
+    from bsep_sim.report import safety_case as sc
+    ctx.own_progress()
+    s = sc.build(cfg, quick=not p.get("full", False), workers=1, progress=lambda t: (ctx.check(), ctx.progress(None, t)))
+    out = inputs.RUNS / (re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60] + "_safety_case")
+    paths = sc.write(s, out)
+    return dict(sc.to_dict(s), task="safety_case", full=bool(p.get("full", False)), files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()})
+
+
 # --- contour and as-built hardware --------------------------------------------------------------------------------------
 def _upload_dir(kind):
     d = _data() / "uploads" / kind
@@ -346,10 +356,10 @@ def hardware_save(cfg, p, ctx):
                 notes=[h.effective_cda("fuel")[1], h.effective_cda("ox")[1]], has_contour=h.config.chamber.contour_xr is not None)
 
 
-TASKS = dict(sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
+TASKS = dict(sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, safety_case=safety_case, contour_import=contour_import,
              hardware_get=hardware_get, hardware_save=hardware_save)
 DESCRIPTIONS = dict(sensitivity="what-if sensitivity: each input moved by a stated step, outputs read back", resize="resize only: new thrust or Pc, shape ratios kept",
-                    reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML",
+                    reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML", safety_case="the design checks sorted by what failed and what is open",
                     contour_import="read an uploaded contour file (CSV or DXF)", hardware_get="as-built block of a saved hardware file",
                     hardware_save="freeze the design as hardware with as-built measurements and save it")
 
