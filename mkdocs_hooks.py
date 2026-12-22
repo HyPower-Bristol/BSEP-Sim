@@ -8,13 +8,14 @@
 3. `[@key]` becomes a citation of docs/references.bib, `<!-- references -->` the page's reference list and `<!-- bibliography -->` the full list.
 4. Colours, stage names, icons and the logo come from the app's own files through docs/tools/app_style.py. `stage: cooling` in the front
    matter gives a page that stage's accent, icon and the strip above its title. `:stage-cooling:`, `:mark-pass:` and `:icon-play:` place
-   the app's symbols in text.
+   the app's symbols in text, and `:rank-H01:` the rank of a feature.
 5. `moved:` in the front matter keeps the addresses of headings that a rewrite removed. A list leads to the top of the page, and
    `moved: {new-heading: [old, old]}` to a heading.
 6. An image with the class `diagram` is set into the page as SVG, so it follows the light and dark colours and its `page.md` links work.
    Pictures of the app get a link to the full-size file.
 7. The build warns, so `--strict` fails, when a page under docs/models has no rank or no source, a key or a feature id is unknown, a link
-   written as HTML goes nowhere, or an address that was published before (docs/tools/published.txt) or that the app links to no longer exists."""
+   written as HTML goes nowhere, or an address that was
+   published before (docs/tools/published.txt) or that the app links to no longer exists."""
 import csv
 import html
 import logging
@@ -41,7 +42,7 @@ _UNIT = re.compile(r"(?<=\d) (?=(?:%|K|N|s|m|mm|kg/s|kN|kW|bar|MPa|Hz|MW/m²|µm
 _ACCENTS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303", "c": "\u0327", "v": "\u030c", "=": "\u0304", ".": "\u0307"}
 _LETTERS = {r"\o": "ø", r"\O": "Ø", r"\ss": "ß", r"\ae": "æ", r"\aa": "å", r"\AA": "Å", r"\l": "ł", r"\i": "i"}
 
-_SYMBOL = re.compile(r":(stage|mark|icon)-(\w+):")
+_SYMBOL = re.compile(r":(stage|mark|icon|rank)-(\w+):")
 
 BIB, FEATURES, CITED, STAGES = {}, {}, {}, {}
 
@@ -119,6 +120,10 @@ def _blank_line_before_lists(markdown):
     return "\n".join(out)
 
 
+def _rank(f):
+    return f'<span class="rank r{f["rank"]}">{f["rank"]} {f["rank_name"].replace("-", ", ")}</span>'
+
+
 def _evidence(feature, up):
     """What a rank of 4 or 5 rests on, as links: the test, the entry of `bsep verify` or the section of the hand calculations."""
     out = []
@@ -146,7 +151,7 @@ def _facts(facts, page):
                     continue
                 f = FEATURES[i]
                 name = re.sub(r"([*_])", r"\\\1", html.escape(f["feature"]))
-                lines.append(f'<span class="rank r{f["rank"]}">{f["rank"]} {f["rank_name"].replace("-", ", ")}</span> {i}, {name}')
+                lines.append(f"{_rank(f)} {i}, {name}")
                 if _evidence(f, up):
                     proof.append(f"{i}: {_evidence(f, up)}")
             rows.append(("[Rank](" + up + "status/index.md)", "<br>".join(lines)))
@@ -189,6 +194,11 @@ def _symbols(text, src):
 
     def one(m):
         kind, name = m[1], m[2]
+        if kind == "rank":
+            if name not in FEATURES:
+                log.warning("%s: feature %s is not in docs/status/features.csv", src, name)
+                return m[0]
+            return _rank(FEATURES[name])
         if name not in dict(stage=STAGES, mark=marks, icon=icons)[kind]:
             log.warning("%s: the app has no %s called %s", src, kind, name)
             return m[0]

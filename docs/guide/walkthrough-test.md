@@ -14,9 +14,9 @@ In this walkthrough the demo engine is treated as built. You choose what the sta
 
 ## 1. Freeze the hardware
 
-A design can change. An engine on a stand cannot, so test mode works on a locked copy.
+The geometry of a built engine is fixed, so test mode works on a locked copy of the design.
 
-Open **9 Make**, find **As-built and Freeze** and press **Freeze as built**. The app switches to test mode, and the header changes colour and reads **Frozen**.
+Open **9 Make**, find **As-built and Freeze** and press **Freeze as built**. Then press **Test** in the bar at the top. The list on the left changes to the steps of a test, and the bar reads **Frozen**.
 
 <figure markdown>
 ![Test mode with the frozen copy of the demo engine and the as-built measurements](../img/app/test-as-built.webp)
@@ -68,7 +68,7 @@ Raising the pressure in the jacket fixes this without raising the chamber pressu
 
 ## 4. Map the envelope
 
-Open **T2 Envelope** to see every combination of chamber pressure and mixture ratio at once. Each point is marked as within limits, close to a limit or failing, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
+Open **T2 Envelope** and press **Draw the map** to see every combination of chamber pressure and mixture ratio at once. Each point is marked as within limits, close to a limit or failing, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
 
 The map fills in between the fires it has solved and can miss boiling there. At 38 bar it shows the demo engine as close to a limit, and a prediction of that fire fails. Predict every fire you plan on its own, as in step 2.
 

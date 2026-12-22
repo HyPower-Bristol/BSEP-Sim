@@ -80,7 +80,7 @@ The coefficients were compared with the authors' printed tables and with the fil
 |---|---:|---|---:|
 | [@ogiwara1982thermal], 298 to 323 K, 1 atm, without the anchor | 6 | +0.1 to +1.4 % | 2 % |
 
-The points come from the same paper as the anchor, so this tests the slope and not the level.
+The points come from the same paper as the anchor, so this tests only the slope.
 
 <a id="thermal-conductivity-hopp-gross-2019-group-contribution"></a>
 ## Methods that were not adopted

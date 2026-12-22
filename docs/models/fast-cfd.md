@@ -53,7 +53,7 @@ The flow is stepped in time until it stops changing, on a coarse grid first and 
 | One value of \(\gamma\) for the whole field | no reactions along the nozzle |
 | Supersonic at the exit | a result marked `SUBSONIC_EXIT` should not be used |
 | Throat wall radius up to about 4 throat radii | at 8 the solution did not converge |
-| The plume mixes with exhaust gas and not with air | use its shape as a picture only. It never settles, because its edges are unstable |
+| The plume mixes with exhaust gas, where a real one mixes with air | use its shape as a picture only. It never settles, because its edges are unstable |
 
 ## Use in the software
 

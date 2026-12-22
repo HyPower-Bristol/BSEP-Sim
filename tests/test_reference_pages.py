@@ -84,6 +84,8 @@ def test_files_and_tests_named_in_the_manual_exist():
     for folder in ("models", "guide", "verification", "reference"):
         for page in (ROOT / "docs" / folder).glob("*.md"):
             for word in set(re.findall(r"`([^`\n]+)`", page.read_text(encoding="utf-8"))):
+                if word.startswith("configs/my_"):                 # a file that the reader makes
+                    continue
                 if re.fullmatch(r"(?:bsep_sim|tools|tests|configs|abaqus)/[\w./-]+", word) and not (ROOT / word).exists() or re.fullmatch(r"test_\w+", word) and word not in tests:
                     lost.append(f"{page.name}: {word}")
     assert [x for x in lost if x != "flight.md: test_ambient_pa"] == []        # a column of the thrust table
