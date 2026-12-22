@@ -70,9 +70,9 @@ EXAMPLE = dict(err_throat=2.0e-5, err_baro=100.0, instruments=[
     dict(name="Load cell", kind="load_cell", measures="thrust", full_scale=5000.0, low=100.0, err_fs=0.001, offset=0.0, err_offset=10.0, source="made up"),
     dict(name="Fuel meter", kind="turbine", measures="mdot_fuel", full_scale=1.2e-3, low=1.2e-4, err_rd=0.005, err_T=1.0, k_factor=1.0e6, source="made up"),
     dict(name="LOx meter", kind="coriolis", measures="mdot_ox", full_scale=2.0, low=0.1, err_rd=0.005, source="made up"),
-    dict(name="Chamber pressure", kind="pressure", measures="pc", full_scale=60e5, err_fs=0.0025, source="made up"),
-    dict(name="Fuel delivery", kind="pressure", measures="p_fuel", full_scale=100e5, err_fs=0.0025, source="made up"),
-    dict(name="LOx delivery", kind="pressure", measures="p_ox", full_scale=100e5, err_fs=0.0025, source="made up")])
+    dict(name="Chamber pressure", kind="pressure", measures="pc", full_scale=60e5, low=1e5, err_fs=0.0025, source="made up"),
+    dict(name="Fuel delivery", kind="pressure", measures="p_fuel", full_scale=100e5, low=1e5, err_fs=0.0025, source="made up"),
+    dict(name="LOx delivery", kind="pressure", measures="p_ox", full_scale=100e5, low=1e5, err_fs=0.0025, source="made up")])
 
 
 def _rss(*v):
@@ -102,8 +102,11 @@ def one(i: Instrument, value, liq=None, p_amb=P_STD, err_baro=None):
         flags.append(f"NOT CHECKED {i.name}: no full scale is entered")
     elif share > 1.0:
         flags.append(f"READINGS {i.name}: over range, {100 * share:.0f} % of full scale")
-    if i.low is not None and read < i.low:
+    if i.low is None:
+        flags.append(f"NOT CHECKED {i.name}: no smallest calibrated reading is entered")
+    elif read < i.low:
         flags.append(f"READINGS {i.name}: the reading is below the smallest calibrated one")
+    outside = bool((share is not None and share > 1.0) or (i.low is not None and read < i.low))
     # error of the reading, then of the quantity
     if i.err_fs is None and i.err_rd is None:
         missing.append("a stated error")
@@ -130,9 +133,13 @@ def one(i: Instrument, value, liq=None, p_amb=P_STD, err_baro=None):
             err = _rss(er, err_baro)
         if not i.source:
             flags.append(f"NOT CHECKED {i.name}: its stated error has no source")
+        zero = [w for w, v, on in (("the instrument", er, True), ("the feed line force", i.err_offset, i.kind == "load_cell"), ("the orifice area", i.err_cda, i.kind == "orifice"),
+                                   ("the liquid temperature", i.err_T, i.kind in ("turbine", "orifice")), ("the barometer", err_baro, i.kind == "pressure")) if on and v == 0]
+        if zero:
+            flags.append(f"NOT CHECKED {i.name}: an error of 0 is entered for " + " and ".join(zero))
     else:
         flags.append(f"NOT CHECKED {i.name}: its error needs " + ", ".join(missing))
-    out = dict(name=i.name, kind=i.kind, measures=i.measures, value=value, reading=read, unit=UNIT[i.kind], share=share, err_reading=er, err=err,
+    out = dict(name=i.name, kind=i.kind, measures=i.measures, value=value, reading=read, unit=UNIT[i.kind], share=share, in_range=not outside, err_reading=er, err=err,
                rel=None if err is None else err / abs(value), source=i.source)
     if i.kind == "turbine" and i.k_factor:
         out["pulses"] = read * i.k_factor
@@ -198,14 +205,16 @@ def sheet(hw, setting, spec: Readings, pred=None):
         flags += f
     best = {}                                             # the most exact instrument of each quantity carries it into the results
     for r in rows:
-        if r["rel"] is not None and (r["measures"] not in best or r["rel"] < best[r["measures"]]):
+        if r["rel"] is not None and r["in_range"] and (r["measures"] not in best or r["rel"] < best[r["measures"]]):
             best[r["measures"]] = r["rel"]
     At = hw.throat_area
+    if spec.err_throat == 0:
+        flags.append("NOT CHECKED: an error of 0 is entered for the throat diameter")
     best["throat"] = None if spec.err_throat is None else spec.err_throat / (2.0 * math.sqrt(At / math.pi))
     res = derived(true, best, At)
     for r in res:
         if r["rel"] is None:
-            flags.append(f"NOT CHECKED {r['name']}: no error can be given without " + ", ".join(dict(throat="the throat diameter error").get(x, f"the error of the {WORD.get(x, x).lower()}") for x in r["missing"]))
+            flags.append(f"NOT CHECKED {r['name']}: no error can be given without " + ", ".join(dict(throat="the throat diameter error").get(x, f"a known error, in range, of the {WORD.get(x, x).lower()}") for x in r["missing"]))
     miss = [WORD[k] for k in WORD if not any(i.measures == k for i in spec.instruments)]
     if miss:
         flags.append("NOT CHECKED: nothing measures " + ", ".join(m.lower() for m in miss))

@@ -11,7 +11,7 @@ import csv
 import math
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 LB, FT = 0.45359237, 0.3048
 SOURCE = "NASA NSS 1740.15 (1996)"
@@ -35,6 +35,12 @@ class Site(BaseModel):
     spill: float | None = Field(None, gt=0, description="liquid oxygen spilt, kg")
     T_air: float = Field(288.15, gt=200, lt=340, description="K")
     p_air: float = Field(101325.0, gt=3e4, lt=1.2e5, description="Pa abs")
+
+    @model_validator(mode="after")
+    def _ok(self):
+        if self.spill is not None and self.ox_mass is not None and self.spill > self.ox_mass:
+            raise ValueError("the spill is more than all the oxygen on the stand")
+        return self
 
 
 EXAMPLE = dict(ox_mass=90.0, fuel_mass=25.0, people=250.0, road=150.0, store=60.0, spill=10.0)

@@ -70,6 +70,7 @@ def row(p, w: WaterRun, mdot):
     wallcheck = next((k for k in p.checks if k.name == "hot wall temperature"), None)
     if wallcheck is not None and wallcheck.status == "fail":
         r["why"].append("the hot wall is over its limit")
+    r["why"] += [f"{k.name} is over its limit" for k in p.checks if k.status == "fail" and k.name != "hot wall temperature"]
     if w.target is not None and r["error"] is not None and r["error"] > w.target:
         r["why"].append("the rise is too small to measure well")
     r["usable"] = not r["why"]
@@ -149,6 +150,11 @@ def _said(w, r, k, ref, setting):
                  + ", so how well the heat load will be known is not calculated")
     elif w.target is None:
         f.append("NOT CHECKED: no error is asked for on the heat load, so a flow with a small rise is not ruled out")
+    zero = [n for n, v in (("flow meter", w.err_mdot), ("temperature rise", w.err_dT)) if v == 0]
+    if zero:
+        f.append("NOT CHECKED: an error of 0 is entered for the " + " and the ".join(zero))
+    if "burn" not in setting.model_fields_set:
+        f.append(f"NOT CHECKED: no burn time is entered. {setting.burn:g} s is used for the water needed and the time to settle")
     if w.p_drain is None:
         f.append("NOT CHECKED: no drain pressure is entered, so whether the water still runs out is not known")
     if w.flow_max is None:

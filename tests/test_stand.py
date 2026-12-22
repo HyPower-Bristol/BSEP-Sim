@@ -114,6 +114,25 @@ def test_thrust_at_another_ambient_pressure(hw, fire):
     assert q.performance["thrust"] == pytest.approx(o["thrust"] + (0.9e5 - PA) / 100 * o["per_mbar"], rel=1e-3)
 
 
+def test_an_instrument_out_of_range_carries_nothing_into_the_results(hw, fire):
+    s, p = fire
+    for change in (dict(full_scale=2000.0), dict(low=4000.0)):
+        o = R.sheet(hw, s, spec(**{"Load cell": change}), p)
+        assert {r["key"] for r in o["results"] if r["rel"] is None} == {"isp", "cf"}, change
+    spare = R.Readings(**{**R.EXAMPLE, "instruments": R.EXAMPLE["instruments"] + [dict(R.EXAMPLE["instruments"][0], name="Small cell", full_scale=2000.0, err_fs=1e-5)]})
+    a, b = R.sheet(hw, s, spare, p), R.sheet(hw, s, spec(), p)
+    assert [r["rel"] for r in a["results"]] == [r["rel"] for r in b["results"]]                # the more exact cell is over range
+
+
+def test_an_error_of_zero_is_no_error_on_record(hw, fire):
+    s, p = fire
+    for change in ({"Load cell": dict(err_fs=0.0)}, {"Load cell": dict(err_offset=0.0)}, {"Fuel meter": dict(err_T=0.0)}, dict(err_baro=0.0), dict(err_throat=0.0)):
+        assert any(f.startswith("NOT CHECKED") and "an error of 0" in f for f in R.sheet(hw, s, spec(**change), p)["flags"]), change
+    f = R.sheet(hw, s, spec(), p)["flags"]
+    assert not any("error of 0" in x or "smallest calibrated reading" in x for x in f)
+    assert any("no smallest calibrated reading" in x for x in R.sheet(hw, s, spec(**{"LOx meter": dict(low=None)}), p)["flags"])
+
+
 # --- records ---------------------------------------------------------------------------------------------------------------------
 
 def test_built_in_records():
@@ -206,7 +225,7 @@ def water(**k):
 
 @pytest.fixture(scope="module")
 def swept(hw):
-    return W.plan(hw, od.FireSetting(**S5), water())
+    return W.plan(hw, od.FireSetting(**S5, burn=5.0), water())
 
 
 def test_water_window(swept):
@@ -250,6 +269,19 @@ def test_water_blanks_and_limits(hw):
     assert o["pick"] is None and "no solution at this flow" in o["rows"][0]["why"][0]
     with pytest.raises(ValueError):
         water(flow_low=2.0, flow_high=1.0)
+
+
+def test_water_burn_time_zero_error_and_other_limits(hw):
+    one_ = dict(flow_low=1.0, flow_high=1.0, points=1)
+    f = W.plan(hw, od.FireSetting(**S5), water(**one_, err_dT=0.0))["flags"]
+    assert any("no burn time is entered. 5 s" in x for x in f) and any("an error of 0 is entered for the temperature rise" in x for x in f)
+    assert not any("no burn time" in x for x in W.plan(hw, od.FireSetting(**S5, burn=5.0), water(**one_))["flags"])
+    p = od.predict_fire(hw, od.FireSetting(**S5, coolant="WATER", water_mdot=1.0, water_p_in=60e5), fast=True)
+    assert W.row(p, water(), 1.0)["usable"]
+    k = next(c for c in p.checks if c.name != "hot wall temperature")
+    k.status = "fail"
+    r = W.row(p, water(), 1.0)
+    assert not r["usable"] and r["why"] == [f"{k.name} is over its limit"]
 
 
 def test_water_task_and_cli(tmp_path, capsys):
@@ -340,7 +372,7 @@ def test_hazard_task_and_cli(tmp_path, capsys):
     from bsep_sim.server import inputs, tier3
     cfg = io.load(DEMO)
     assert tier3.TASKS["stand_hazard"](cfg, dict(example=True), None)["verdict"] == "ok" and tier3.TASKS["stand_hazard"](cfg, {}, None)["verdict"] == "not checked"
-    for bad in (dict(ox_mass=-1.0), dict(ox_mass=1e6, fuel_mass=1.0)):
+    for bad in (dict(ox_mass=-1.0), dict(ox_mass=1e6, fuel_mass=1.0), dict(ox_mass=5.0, spill=6.0)):
         with pytest.raises(inputs.InputError):
             tier3.TASKS["stand_hazard"](cfg, dict(site=bad), None)
     assert main(["hazard", str(DEMO), "--ox", "90", "--fuel", "25", "--people", "150", "-o", str(tmp_path)]) == 0
