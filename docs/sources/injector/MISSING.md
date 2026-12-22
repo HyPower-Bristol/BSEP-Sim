@@ -1,4 +1,4 @@
-# Injector domain — missing primaries
+# Injector domain, missing primaries
 
 Needed but not in the library (paywalled, not in NTRS catalogue, or only an abstract/slide set held). Order roughly by importance for TC-A (LOx inner swirl / IPA outer swirl, liquid-liquid, up to 80 bar).
 

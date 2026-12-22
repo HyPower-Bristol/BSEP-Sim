@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parents[1]
-SKIP = ("sources/", "status/", "plan/", "research/", "ui-concepts/", "tools/", "reference/commands.md", "reference/design-file.md", "verification/hand-calcs.md",
+SKIP = ("status/", "plan/", "research/", "ui-concepts/", "tools/", "reference/commands.md", "reference/design-file.md", "verification/hand-calcs.md",
         "references-audit.md")
 RULES = (
     ("long dash", re.compile("\u2014")),
@@ -38,6 +38,8 @@ def prose(text):
 
 def check(path):
     out = []
+    if (DOCS / "sources") in path.resolve().parents:                    # notes on what each source says, with quotations: long dashes only
+        return [(n, "long dash", line.strip()) for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1) if "\u2014" in line]
     for n, line in prose(path.read_text(encoding="utf-8")):
         out += [(n, name, line.strip()) for name, rule in RULES if rule.search(line)]
         if not line.lstrip().startswith("|"):

@@ -14,7 +14,7 @@ In this walkthrough the demo engine is treated as built. You choose what the sta
 
 ## 1. Freeze the hardware
 
-A design can change. An engine on a stand cannot, so test mode works on a locked copy.
+The geometry of a built engine is fixed, so test mode works on a locked copy of the design.
 
 Open **9 Make**, find **As-built and Freeze** and press **Freeze as built**. Then press **Test** in the bar at the top. The list on the left changes to the steps of a test, and the bar reads **Frozen**.
 

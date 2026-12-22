@@ -163,7 +163,7 @@ The engine gains 12 s and loses its cooling. The gas is hotter, and there is 13 
 
 Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall drops to 1,254 K, and the bar reads **Pass, 1 K under 1,255 K**. The spare fuel pressure falls to 13.4 bar.
 
-A pass by 1 K is no pass. The model is about 50 K low at the throat, and the silica layer may not form. Undo both changes with **Ctrl+Z** until the bar reads **Pass, 91 K under 1,255 K** again.
+Do not accept a pass by 1 K. The model is about 50 K low at the throat, and the silica layer may not form. Undo both changes with **Ctrl+Z** until the bar reads **Pass, 91 K under 1,255 K** again.
 
 ## 9. Build the design report
 
@@ -206,7 +206,7 @@ The section on the residual band says that it was not evaluated. It needs test d
 
 ## 10. Repair the failure in your own design
 
-A real design would not end with a FAIL. `bsep shutdown` compares ways to shut down. Here it tries four times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The eight cases take about four minutes.
+A real design would not end with a FAIL. `bsep shutdown` compares ways to shut down. Here it tries four times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The eight cases take one to four minutes, depending on the computer.
 
 ```bash
 bsep shutdown configs/demo_3kN_40bar.yaml --lag 0 0.5 1 2 --hold 1.013 20

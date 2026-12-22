@@ -102,7 +102,7 @@ bsep mass configs/demo_3kN_40bar.yaml --extra rings:20 --extra-kg "injector body
 | Cold fuel | handbook density with a correction for pressure | 0.985 to 1.015 | 0.999 |
 | Purge time | nitrogen as an ideal gas | 0.995 to 1.005 | 0.999 |
 
-The first two use the same contour as the software, so they test the sums and not the shape. The areas of a straight tube agree with the exact formula.
+The first two use the same contour as the software, so they test only the sums. The areas of a straight tube agree with the exact formula.
 
 ## Validation
 

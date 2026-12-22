@@ -1,4 +1,4 @@
-# Injector domain — Phase 0b full-text extraction index
+# Injector domain, Phase 0b full-text extraction index
 
 Target element: TC-A ox-centred coaxial swirl, LOx inner swirl / IPA outer swirl, liquid/liquid, Pc up to ~80 bar. E4 (same topology) reached eta_c* 0.61-0.73 at 12-20 bar.
 CSVs: `data/extracted/injector/`. Protocol: the Phase 0b extraction protocol (internal, not published). Missing primaries: `MISSING.md`.

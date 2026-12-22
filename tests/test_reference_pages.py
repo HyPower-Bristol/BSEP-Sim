@@ -84,6 +84,22 @@ def test_files_and_tests_named_in_the_manual_exist():
     for folder in ("models", "guide", "verification", "reference"):
         for page in (ROOT / "docs" / folder).glob("*.md"):
             for word in set(re.findall(r"`([^`\n]+)`", page.read_text(encoding="utf-8"))):
+                if word.startswith("configs/my_"):                 # a file that the reader makes
+                    continue
                 if re.fullmatch(r"(?:bsep_sim|tools|tests|configs|abaqus)/[\w./-]+", word) and not (ROOT / word).exists() or re.fullmatch(r"test_\w+", word) and word not in tests:
                     lost.append(f"{page.name}: {word}")
     assert lost == []
+
+
+def test_links_written_as_html_lead_to_a_page(caplog):
+    """mkdocs leaves <a href="page.md"> alone, so the hook turns it into the page's address, or warns."""
+    pytest.importorskip("mkdocs")
+    from types import SimpleNamespace as NS
+    sys.path.insert(0, str(ROOT))
+    import mkdocs_hooks as hooks
+    page = NS(meta={}, file=NS(src_uri="index.md", url="", use_directory_urls=True, name="index"))
+    files = NS(get_file_from_path=lambda p: NS(url_relative_to=lambda _: "guide/make/") if p == "guide/make.md" else None)
+    assert hooks.on_page_content('<a class="x" href="guide/make.md#mass">Make</a>', page, None, files) == '<a class="x" href="guide/make/#mass">Make</a>'
+    caplog.clear()
+    hooks.on_page_content('<a href="guide/none.md">?</a>', page, None, files)
+    assert "guide/none.md, which does not exist" in caplog.text
