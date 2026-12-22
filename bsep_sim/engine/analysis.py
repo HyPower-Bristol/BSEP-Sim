@@ -157,6 +157,23 @@ def build_contour(cfg: EngineConfig, r_t: float):
     return ct.build(l_cyl=ct.l_cyl_for_lstar(c.l_star, **geo), **geo)
 
 
+def chamber_contraction(cfg) -> float:
+    """Chamber to throat area ratio: of the imported contour when there is one, else the input."""
+    pts = cfg.chamber.contour_xr
+    return (pts[0][1] / min(r for _, r in pts)) ** 2 if pts else cfg.chamber.contraction
+
+
+def exit_pressure(res) -> float:
+    """Static pressure at the nozzle exit, Pa, of the full-flowing 1-D expansion, with the finite-area combustor and freeze point of the config."""
+    from bsep_sim.nozzle import performance
+    o, eps = res.config.operating, res.config.chamber.eps
+    pn = o.pc / getattr(res.perf, "pinj_over_pinf", 1.0)
+    if o.freeze_eps is not None:
+        from bsep_sim.thermochem import expansion
+        return pn / expansion.frozen_from(pn, o.of, o.freeze_eps, eps, o.ipa_dfh_source, 298.15, o.prop).pc_over_pe
+    return pn / performance.cea_pc_over_pe(pn, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop)
+
+
 def moc_gamma(cfg: EngineConfig) -> float:
     """Gamma for the MOC contour: the input, else CEA frozen chamber cp/(cp - R), as bsep_sim.cfd.euler2d.from_engine."""
     if cfg.chamber.moc_gamma is not None:
@@ -176,8 +193,10 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     if not gas_scale > 0:
         raise ValueError(f"gas_scale must be > 0, got {gas_scale}")
     o, c = cfg.operating, cfg.chamber
+    if cfg.film is not None and (o.finite_area or o.freeze_eps is not None):
+        raise ValueError("operating.finite_area and operating.freeze_eps are not available with a film block (its performance is two stream tubes)")
     perf = cea.performance(o.pc, o.of, c.eps, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb, fuel_T=o.fuel_T,
-                           **o.prop)
+                           finite_area_cr=chamber_contraction(cfg) if o.finite_area else None, freeze_eps=o.freeze_eps, **o.prop)
     if not (math.isfinite(perf.tc) and perf.tc >= MIN_FLAME_T):
         raise ValueError(f"O/F {o.of:g} for {o.oxidizer}/{o.fuel} at {o.pc / 1e5:g} bar gives a chamber temperature of "
                          f"{perf.tc:.0f} K: below {MIN_FLAME_T:.0f} K there is no sustained combustion and CEA returns only "
@@ -223,6 +242,12 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     res.summary.update(r_t_mm=r_t * 1e3, d_t_mm=2e3 * r_t, r_c_mm=float(con.r[0]) * 1e3, r_e_mm=float(con.r[-1]) * 1e3,
                        length_mm=(con.x_exit - con.x_injector) * 1e3, l_star_m=con.l_star(), mdot=mdot, mdot_fuel=mf,
                        mdot_ox=mo, thrust_sl=thrust, isp_sl=isp_sl, cstar=cstar, cf_amb=res.cf_amb, tc_ideal=perf.tc)
+    if o.finite_area:
+        res.summary.update(chamber_mach=perf.chamber_mach, p_inj_over_p_nozzle=perf.pinj_over_pinf, p_nozzle_stagnation=o.pc / perf.pinj_over_pinf)
+        res.flags.append(f"FINITE-AREA COMBUSTOR: gas leaves the cylinder at Mach {perf.chamber_mach:.3f}, the nozzle runs from {o.pc / perf.pinj_over_pinf / 1e5:.2f} bar for "
+                         f"{o.pc / 1e5:.2f} bar at the injector; c* and Cf are referred to the injector-end pressure (docs/models/thermochem-expansion.md)")
+    if o.freeze_eps is not None:
+        res.flags.append(f"FREEZE POINT: equilibrium to area ratio {o.freeze_eps:g}, composition held from there; the flow-field, kinetics and sweep tools keep their own expansion")
     from bsep_sim.engine import propellants
     propellants.assess(res)
     _nozzle(res)
@@ -247,9 +272,8 @@ def _losses(res):
     if sm.get("nozzle_separated"):
         ncf("not evaluated, the nozzle is separated at this point")
         return
-    pe_ratio = performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
-    gam = sep.gamma_equivalent(pe_ratio, cfg.chamber.eps)
-    pe = o.pc / pe_ratio
+    pe = exit_pressure(res)
+    gam = sep.gamma_equivalent(o.pc / res.perf.pinj_over_pinf / pe, cfg.chamber.eps)
     lam = sm.get("lambda_div")
     cf_mom_vac = (lam if lam is not None else 1.0) * (res.perf.cf_vac - pe * cfg.chamber.eps / o.pc)
     d_cf_bl = d_cf_kin = 0.0
@@ -298,12 +322,14 @@ def _nozzle(res):
     from bsep_sim.nozzle import discharge, performance
     cfg, o = res.config, res.config.operating
     try:
-        sl = performance.sea_level_performance(res.contour, o.pc, o.of, o.p_amb, criterion="schmucker",
+        pn = o.pc / res.perf.pinj_over_pinf
+        sl = performance.sea_level_performance(res.contour, pn, o.of, o.p_amb, criterion="schmucker",
                                                dfh_source=o.ipa_dfh_source, frozen=o.frozen, eta_cstar=o.eta_cstar,
                                                prop=o.prop)
         res.summary.update(nozzle_separated=float(sl.separated), psep_over_pa=sl.psep_over_pa,
-                           isp_sl_nozzle=sl.isp)
-        pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
+                           isp_sl_nozzle=sl.isp + (o.eta_cstar * (res.perf.isp_vac - cea.performance(pn, o.of, cfg.chamber.eps, o.ipa_dfh_source, fuel_T=o.fuel_T,
+                                                                                                      **o.prop).isp_vac) if o.freeze_eps is not None else 0.0))
+        pe = exit_pressure(res)
         res.summary["pe_over_psep"] = pe / (sl.psep_over_pa * o.p_amb)
         if sl.separated:
             res.flags.append(f"NOZZLE: separated at eps {sl.eps_sep:.2f} by Schmucker ({sl.status})")
@@ -319,7 +345,7 @@ def _nozzle(res):
         res.summary.update(moc_mach_design=moc_r[3], moc_theta_arc_deg=math.degrees(moc_r[4]), moc_lambda_div=moc_r[6])
     if cfg.chamber.lambda_div is not None:
         lam = cfg.chamber.lambda_div
-        pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
+        pe = exit_pressure(res)
         cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, cfg.chamber.eps, lam)
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} GIVEN for this contour (chamber.lambda_div: a modified nozzle, "
@@ -328,7 +354,7 @@ def _nozzle(res):
     elif moc_r is not None:
         c = cfg.chamber
         _, _, _, M_D, th_T, err, lam = moc_r
-        pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, c.eps, o.ipa_dfh_source, o.frozen, o.prop)
+        pe = exit_pressure(res)
         cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} from the MOC wall-pressure integral (truncated ideal contour, "
@@ -338,7 +364,7 @@ def _nozzle(res):
     elif cfg.chamber.divergent == "parabola":
         try:
             lam = performance.divergence_efficiency_sp125(cfg.chamber.l_frac, cfg.chamber.eps)
-            pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
+            pe = exit_pressure(res)
             cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, cfg.chamber.eps, lam)
             res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
             res.flags.append(f"divergence lambda {lam:.4f} (SP-125 Fig 4-12 node, +-0.0015 digitising)"

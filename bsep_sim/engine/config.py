@@ -37,6 +37,10 @@ class Operating(_M):
     ox_p: float | None = Field(None, gt=0, description="oxidiser injection pressure, Pa; N2O: None or below p_sat(ox_T) "
                                "= saturated liquid at ox_T (enthalpy of the CEA card)")
     frozen: bool = Field(False, description="CEA nozzle expansion: False = shifting equilibrium")
+    freeze_eps: float | None = Field(None, ge=1, description="freeze point: equilibrium to this area ratio, composition held from there on "
+                                     "(1 = throat; None = no freeze point; not with frozen)")
+    finite_area: bool = Field(False, description="finite-area combustor: the gas is heated while it moves, so the nozzle runs from a lower stagnation "
+                              "pressure than the injector end (CEA, at the contraction ratio of the chamber)")
 
     @model_validator(mode="after")
     def _ox_state(self):
@@ -47,6 +51,8 @@ class Operating(_M):
                 raise ValueError("oxidizer N2O: ox_T must be liquid, 182.4 K (triple point) < ox_T < 309.52 K (critical)")
         if self.fuel_water and self.fuel not in ("IPA", "ETHANOL"):
             raise ValueError("fuel_water is defined for IPA and ETHANOL only")
+        if self.frozen and self.freeze_eps is not None:
+            raise ValueError("choose frozen (at the chamber) or freeze_eps, not both")
         return self
 
     @property
