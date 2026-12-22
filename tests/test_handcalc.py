@@ -107,3 +107,6 @@ def test_demo_design_cooled_groups_have_hand_calcs_that_line_up():
     assert bad == [], bad
     q = [c for c in cs if c.quantity.startswith("Gas-side heat flux at the throat")][0]
     assert "q_rad" in q.formula and any("deposit" in k for k in q.inputs)
+    circ, st = H._circuit(res), H._st(res)          # the jacket-drop sum closes on the march as its segments are split
+    fine = H._segments(res, circ["cfg"], st, subdiv=8)[0] / (circ["p_in"] - circ["p_out"])
+    assert abs(fine - 1.0) < 0.02, fine
