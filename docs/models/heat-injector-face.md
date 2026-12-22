@@ -84,3 +84,32 @@ Six elements leave 9 mm of plate between passage and cell edge, so an IN718 plat
 ## Source
 
 Aerojet Liquid Rocket Company, *Space Shuttle Orbital Maneuvering Engine Platelet Injector Program*, final report 13133-F-1, NTRS 19770020235: Table IV (page 77), section XI.F and Figures 105 and 106 (pages 267 to 269).
+
+## Head-end wall
+
+**Code:** `bsep_sim/heat/head_end.py`. **Tests:** `tests/test_heat_head_end.py`. Config: `screens: {head_end: true}`. Off by default, and it changes no other result.
+
+The chamber wall near the injector sees what the injector does, and Bartz knows nothing about that. NASA CR-171714 measured one water-cooled LOx/ethanol chamber with two injectors at 13 to 26 bar ([gas-side page](heat-gas-side.md)). Measured flux over Bartz 1957, lowest / middle / highest run:
+
+| Distance from the face, chamber diameters | Triplet injector (4 runs) | Platelet injector (6 runs) |
+|---|---|---|
+| 0.15 | 0.68 / 0.93 / 1.06 | 0 / 0 / 0.06 |
+| 0.59 | 1.03 / 1.06 / 1.12 | 0 / 0.10 / 0.36 |
+| 1.18 | 0.96 / 1.03 / 1.17 | 0.20 / 0.36 / 0.45 |
+| 1.76 | 0.97 / 1.03 / 1.06 | 0.51 / 0.58 / 0.70 |
+
+Same chamber, same propellants: the injector alone moves the wall flux at half a diameter by a factor of ten. The source puts the low platelet values down to an oxidiser-rich, cold layer at the wall. A measured flux below zero counts as zero.
+
+The screen multiplies these ratios by the engine's own Bartz flux at the march's wall temperature, over the first 1.76 diameters or to the end of the cylinder, and sets the result beside the march. Demo engine (3 kN, 40 bar, made up, with its silica layer and gas radiation):
+
+| | Mean flux on the first 1.7 diameters | Change of the jacket heat |
+|---|---|---|
+| March | 4.4 MW/m² | 42 % of the jacket heat is taken here |
+| Triplet data | 4.4 to 5.4 MW/m² | +5 % (middle value) |
+| Platelet data | 0.7 to 1.8 MW/m² | −31 % (middle value) |
+
+The march is close to the triplet case. The coolant temperature rise and the wall temperature near the injector depend on the injector to this extent, and only a test of that injector settles it.
+
+**Limits.** Two injectors, neither of them a swirl element, ethanol, up to 26 bar. The ratios carry the regime of those runs, which laminarise at the throat by the SP-8124 criterion. The wall temperature stays that of the march. Hand calculation: Bartz at three stations times the printed ratios, within the 4 % band.
+
+Summary keys: `head_x_end_mm`, `head_q_march`, `head_heat_share`, and for `triplet` and `platelet` `head_…_q_low`, `_q_mid`, `_q_high`, `_Q_change_mid`.
