@@ -22,6 +22,7 @@ cfd/github.py,test_cfd_jobs.py,openfoam-runner.md,no-numbers,
 cfd/jobs.py,test_cfd_jobs.py,openfoam-runner.md,no-numbers,
 cfd/manifold_case.py,test_cfd_openfoam.py,openfoam-runner.md,test:tests/test_cfd_openfoam.py::test_hand_budget,
 cfd/openfoam.py,test_cfd_openfoam.py,openfoam-runner.md,no-numbers,
+cfd/plume_case.py,test_cfd_plume.py,openfoam-runner.md,test:tests/test_cfd_plume.py::test_exit_integrals_of_a_uniform_flow,
 data/ael.py,test_ael.py,test-day.md,,alpha
 data/ambient.py,test_reduce.py,,,alpha
 data/reduce.py,test_reduce.py,test-day.md,,alpha

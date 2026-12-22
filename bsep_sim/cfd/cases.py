@@ -10,7 +10,7 @@ from dataclasses import replace
 
 from bsep_sim.textio import EXAMPLES
 
-from . import duct_case, fields, manifold_case
+from . import duct_case, fields, manifold_case, plume_case
 from . import openfoam as of
 
 SMALL_SIDE = 7.10e-3           # header side of the smallest demo ring with two ports, 7.052 mm, rounded up to 0.05 mm
@@ -34,6 +34,15 @@ def _demo_shape(ports, side, cell):
     return manifold_case.build_time(replace(c, side=side, r_c=c.r_c + (side - c.side) / 2, ports=ports), cell * side / c.side)
 
 
+def _demo_plume(cells):
+    from bsep_sim.engine import io
+    from bsep_sim.engine.analysis import analyze
+    cfg = io.load(DEMO)
+    return plume_case.from_engine(analyze(cfg.model_copy(update=dict(structures=None, transient=None, losses=None))), cells, passes=6.0)
+
+
+# Mach number and pressure ratio of a measured point of NASA TR R-6 Fig 8
+SONIC, MACH15 = plume_case.Jet(1.0, 9.8), plume_case.Jet(1.5, 5.99)
 CASES = {
     "duct_coarse": lambda: duct_case.build(16),
     "duct_fine": lambda: duct_case.build(32),
@@ -50,6 +59,12 @@ CASES = {
     "demo_even_medium_time": lambda: _demo_shape(2, None, 0.44e-3),
     "demo_small_coarse_time": lambda: _demo_shape(2, SMALL_SIDE, 0.60e-3),
     "demo_small_medium_time": lambda: _demo_shape(2, SMALL_SIDE, 0.44e-3),
+    "jet_sonic_coarse": lambda: plume_case.build_jet(SONIC, 30),
+    "jet_sonic_medium": lambda: plume_case.build_jet(SONIC, 46),
+    "jet_mach15_coarse": lambda: plume_case.build_jet(MACH15, 30),
+    "jet_mach15_medium": lambda: plume_case.build_jet(MACH15, 46),
+    "demo_plume_coarse": lambda: _demo_plume(30),
+    "demo_plume_medium": lambda: _demo_plume(44),
 }
 TITLES = {
     "duct_coarse": "Square duct and porous block, exact answers, 16 cells across",
@@ -67,6 +82,12 @@ TITLES = {
     "demo_even_medium_time": "Demo engine ring optimised for even flow, time-resolved, medium mesh",
     "demo_small_coarse_time": "Demo engine ring optimised for small volume, time-resolved, coarse mesh",
     "demo_small_medium_time": "Demo engine ring optimised for small volume, time-resolved, medium mesh",
+    "jet_sonic_coarse": "Free jet from a sonic nozzle, measured shock position, coarse mesh",
+    "jet_sonic_medium": "Free jet from a sonic nozzle, measured shock position, medium mesh",
+    "jet_mach15_coarse": "Free jet at Mach 1.5, measured shock position, coarse mesh",
+    "jet_mach15_medium": "Free jet at Mach 1.5, measured shock position, medium mesh",
+    "demo_plume_coarse": "Nozzle and plume of the demo engine, coarse mesh",
+    "demo_plume_medium": "Nozzle and plume of the demo engine, medium mesh",
 }
 ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
                 "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved"}
@@ -94,7 +115,8 @@ def build_engine(config, kind="manifold_ring", cells_across=CELLS_ACROSS, iterat
     return manifold_case.build(ring, ring.side / cells_across, int(iterations), name=kind)
 
 
-_KINDS = {"duct": duct_case, "manifold_ring": manifold_case, "manifold_ring_time": manifold_case}
+_KINDS = {"duct": duct_case, "manifold_ring": manifold_case, "manifold_ring_time": manifold_case,
+          "jet": plume_case, "nozzle_plume": plume_case}
 
 
 def _module(folder):
@@ -129,6 +151,8 @@ def predict_case(case):
     """The 1-D or exact answer for a built case, available before the run."""
     if case.meta["kind"] == "duct":
         return dict(f_re=duct_case.exact_f_re(), porous_dp_pa=0.5 * duct_case.RHO * duct_case.F_POR * duct_case.U ** 2 * duct_case.L_POR)
+    if case.meta["kind"] in ("jet", "nozzle_plume"):
+        return plume_case.predict(case)
     ring = manifold_case.RingCase(**case.meta["ring"])
     return dict(ring=case.meta["ring"], q_stub=ring.q_stub, q_port=ring.q_port, cases=manifold_case.predict(ring))
 
