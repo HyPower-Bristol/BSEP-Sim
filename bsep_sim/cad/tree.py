@@ -139,7 +139,7 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
     pj.write_bytes(blob)
     res_f = d / "result.json"
     if res_f.exists() and not force and not recheck:
-        r = json.loads(res_f.read_text())
+        r = json.loads(res_f.read_text(encoding="utf-8"))
         if not deep or r.get("deep"):
             r["cached"] = True
             return r
@@ -181,6 +181,6 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
         tr = _build.run_part(pj, node.kind, d, voxel=voxel, tag=node.tag, ctx=ctx)
         out["tags"] = {node.tag: dict(stl=tr["stl"], volume_mm3=tr["volume_mm3"], z_c=P["finish"]["z_c"], skin_mm=P["finish"]["skin"])}
     out["seconds"] = round(time.time() - t0, 1)
-    res_f.write_text(json.dumps(out, indent=1))
+    res_f.write_text(json.dumps(out, indent=1), encoding="utf-8")
     ctx and ctx.progress(1.0, "done")
     return out

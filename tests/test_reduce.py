@@ -55,7 +55,7 @@ def synthetic(tmp_path):
                 "M801": ("M801 LOX Massflow", "kg/s", t, mo), "LC190": ("LC190 Thrust", "N", t, F)})
     cm = tmp_path / "x.yaml"
     cm.write_text(yaml.safe_dump({"test": "synthetic", "stand": "J1", "propellants": {"oxidiser": "LOx", "fuel": "IPA"},
-                                  "channels": {"pc": {"id": "PTX1"}}}))
+                                  "channels": {"pc": {"id": "PTX1"}}}), encoding="utf-8")
     return h5, cm
 
 
@@ -98,7 +98,7 @@ def test_transient_only(tmp_path):
                 "LC190": ("F", "N", t, pc * 100)})
     cm = tmp_path / "y.yaml"
     cm.write_text(yaml.safe_dump({"test": "y", "stand": "J1", "propellants": {"oxidiser": "LOx", "fuel": "IPA"},
-                                  "channels": {"pc": {"id": "PTX1"}}}))
+                                  "channels": {"pc": {"id": "PTX1"}}}), encoding="utf-8")
     r = reduce_test(h5, cm, 1e5, 30.0, 0.05)
     assert any(f.startswith("transient_only") for f in r["flags"])
 
@@ -136,7 +136,7 @@ def test_qnh_to_site_and_metar(tmp_path):
     f = tmp_path / "m.csv"
     f.write_text("station,valid,lon,lat,elevation,metar,alti\n"
                  "EGXX,2026-10-29 14:50,0,0,0,EGXX 291450Z 00000KT Q1028,0\n"
-                 "EGXX,2026-10-29 15:20,0,0,0,EGXX 291520Z 00000KT Q1029,0\n")
+                 "EGXX,2026-10-29 15:20,0,0,0,EGXX 291520Z 00000KT Q1029,0\n", encoding="utf-8")
     a = site_ambient([f], datetime(2026, 10, 29, 15, 0, tzinfo=timezone.utc), 0.0)
     assert a.p_pa == pytest.approx(102850.0)
     assert a.u_rounding_pa == pytest.approx(100 / math.sqrt(12))
@@ -154,7 +154,7 @@ def test_flow_sag_shortens_window(tmp_path):
                 "LC190": ("F", "N", t, _profile(t, 4000.0))})
     cm = tmp_path / "s.yaml"
     cm.write_text(yaml.safe_dump({"test": "s", "stand": "J1", "propellants": {"oxidiser": "LOx", "fuel": "IPA"},
-                                  "channels": {"pc": {"id": "PTX1"}}}))
+                                  "channels": {"pc": {"id": "PTX1"}}}), encoding="utf-8")
     r = reduce_test(h5, cm, 1e5, 30.0, 0.05)
     assert r["window_s"][1] < 4.3                     # Pc alone would allow the window to run to ~5.8 s
 

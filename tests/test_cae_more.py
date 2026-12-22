@@ -15,11 +15,11 @@ MINE = ["st_inj.js", "st_feed.js", "st_make.js", "st_vehicle.js", "st_nozzle_ext
 
 
 def _js(name):
-    return (CAE / "js" / name).read_text()
+    return (CAE / "js" / name).read_text(encoding="utf-8")
 
 
 def test_index_loads_the_round_two_files_after_chrome_and_before_main():
-    html = (CAE / "index.html").read_text()
+    html = (CAE / "index.html").read_text(encoding="utf-8")
     order = [m.group(1) for m in re.finditer(r'<script src="/cae/js/([\w.]+)"', html)]
     for f in MINE:
         assert f in order, f
@@ -58,7 +58,7 @@ def test_freeze_markup_is_unchanged_for_the_test_mode_code():
 
 
 def test_responsive_rules():
-    css = (CAE / "css" / "responsive.css").read_text()
+    css = (CAE / "css" / "responsive.css").read_text(encoding="utf-8")
     assert "container-type:inline-size" in css and "@container content" in css
     assert ".dock-off" in css and ".ovfp" in css and "max-width:1099px" in css
     assert "var(--mod" not in css and "--a-" not in css          # the stage accent stays out of chrome rules
@@ -77,7 +77,7 @@ def test_waterfall_hand_calc_closes_for_demo(server):
     # the page's own arithmetic: delivery - lines - jacket - orifice - injector dp - p_c = spare
     import yaml
     from bsep_sim.server import inputs, compute
-    cfg, _ = inputs.validate(yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text()))
+    cfg, _ = inputs.validate(yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8")))
     t1 = compute.tier1(cfg)
     f = t1["feed"]["fuel"]
     assert abs(f["delivery"] - f["lines"] - f["orifice"] - f["injector_dp"] - t1["perf"]["pc"] - f["available_for_jacket"]) < 1.0

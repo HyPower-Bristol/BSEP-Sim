@@ -50,7 +50,7 @@ def write_csv(path, rows):
     rows = list(rows)
     if not rows:
         raise ValueError("no rows to write")
-    with open(path, "w", newline="") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -91,13 +91,13 @@ def write_dxf(path, contour, channels=None, mirror=True, n_channel=200):
         rows = channel_rows(contour, channels, n=n_channel)
         layers["LINER_COLD"] = [(q["x_mm"], q["r_channel_floor_mm"]) for q in rows]
         layers["CHANNEL_TOP"] = [(q["x_mm"], q["r_channel_roof_mm"]) for q in rows]
-    Path(path).write_text(dxf_text(layers, mirror))
+    Path(path).write_text(dxf_text(layers, mirror), encoding="utf-8")
 
 
 def read_dxf_polylines(path):
     """Minimal reader for R12 POLYLINE files such as those written here: list of (layer, [(x, y), ...]) in file order.
     Used by the tests."""
-    lines = Path(path).read_text().splitlines()
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
     pairs = [(lines[i].strip(), lines[i + 1].strip()) for i in range(0, len(lines) - 1, 2)]
     out, cur, layer = [], None, None
     for code, val in pairs:

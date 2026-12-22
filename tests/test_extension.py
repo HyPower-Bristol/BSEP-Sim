@@ -552,7 +552,7 @@ def test_dxf_lines_arc_lwpolyline_and_spline(tmp_path):
     l2 = _line(p1, (80.0, p1[1] + 14.0))
     txt = _dxf([l1, a, l2])
     f = tmp_path / "a.dxf"
-    f.write_text(txt)
+    f.write_text(txt, encoding="utf-8")
     xr = read_contour_file(f, "auto")
     assert xr[:, 1].min() == pytest.approx(10e-3, rel=2e-4)
     assert abs(xr[int(np.argmin(xr[:, 1])), 0] - 50e-3) < 0.5e-3
@@ -567,7 +567,7 @@ def test_dxf_lines_arc_lwpolyline_and_spline(tmp_path):
     sp = ["0", "SPLINE", "8", "CONTOUR", "70", "8", "71", "3", "72", "8", "73", "4"] + sum([["40", str(k)] for k in (0, 0, 0, 0, 1, 1, 1, 1)], []) + \
         sum([["10", str(x), "20", str(y)] for x, y in cps], [])
     f2 = tmp_path / "s.dxf"
-    f2.write_text(_dxf([sp, _line((30.0, 12.0), (50.0, 30.0))]))
+    f2.write_text(_dxf([sp, _line((30.0, 12.0), (50.0, 30.0))]), encoding="utf-8")
     pts2 = export._spline_points(export._dxf_entities(export._dxf_pairs(f2))[0][1], "test")
     mid2 = pts2[len(pts2) // 2]
     hand = np.array([sum(w * c[0] for w, c in zip((1, 3, 3, 1), cps)) / 8, sum(w * c[1] for w, c in zip((1, 3, 3, 1), cps)) / 8])
@@ -578,7 +578,7 @@ def test_dxf_lines_arc_lwpolyline_and_spline(tmp_path):
 def test_dxf_errors_are_clear(tmp_path):
     def w(name, txt):
         p = tmp_path / name
-        p.write_text(txt)
+        p.write_text(txt, encoding="utf-8")
         return p
     good = [_line((0, 30), (40, 30)), _arc((50, 30), 20, 240, 300), _line((50 + 20 * math.cos(D(300)), 30 + 20 * math.sin(D(300))), (90, 30))]
     with pytest.raises(ValueError, match="unsupported entity"):
@@ -679,8 +679,8 @@ def test_plan_time_traces(hw, tmp_path):
     assert max(s["T_wg_max"]) > 800.0 and max(s["T_coolant_out"]) > 293.15
     pl.to_csv(tmp_path / "p.csv")
     pl.to_html(tmp_path / "p.html")
-    assert "<svg" in (tmp_path / "p.html").read_text() and "Predicted time traces" in (tmp_path / "p.html").read_text()
-    assert pl.traces_csv(tmp_path / "t.csv").read_text().startswith("fire,t_s,pc_bar")
+    assert "<svg" in (tmp_path / "p.html").read_text(encoding="utf-8") and "Predicted time traces" in (tmp_path / "p.html").read_text(encoding="utf-8")
+    assert pl.traces_csv(tmp_path / "t.csv").read_text(encoding="utf-8").startswith("fire,t_s,pc_bar")
 
 
 # --- one IPA table ----------------------------------------------------------------------------------------------------------------
@@ -711,7 +711,7 @@ def test_optimiser_macro_exposes_extension_variables():
     from bsep_sim.optimise import macros
     assert "extension" in macros.MACROS
     macros.check_macros({"extension": {"shape": "conical"}}, ["@extension.eps"])
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     base = analyze(EngineConfig.model_validate(d), run_regen=False)
     macros.apply_macros(d, {"extension": {"shape": "conical"}}, {"extension.eps": 20.0})
     r = analyze(EngineConfig.model_validate(d), run_regen=False)
@@ -720,10 +720,10 @@ def test_optimiser_macro_exposes_extension_variables():
     assert r.summary["length_mm"] > base.summary["length_mm"]
     assert r.summary["nozzle_separated"] == 1.0                                              # eps 20 at 60 bar, sea level
     # length instead of area ratio
-    d2 = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d2 = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     macros.apply_macros(d2, {"extension": {"shape": "conical"}}, {"extension.length": 0.04})
     assert d2["chamber"]["eps"] > base.config.chamber.eps
-    d3 = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d3 = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match="does not exceed"):
         macros.apply_macros(d3, {"extension": {"shape": "conical"}}, {"extension.eps": 5.0})
 
