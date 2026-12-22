@@ -99,12 +99,12 @@ T10,Test day (fixed hardware),"Fuel or oxidiser temperature different from desig
 T11,Test day (fixed hardware),"Different ambient pressure on the day (site elevation, weather)",4,Verified,test:tests/test_offdesign.py::test_case16_and_30_ambient_pressure,thrust change vs (p0-pa)Ae hand number
 T12,Test day (fixed hardware),"Different nozzle on the day (shorter nozzle, no nozzle) with the same chamber",4,Verified,test:tests/test_extension.py::test_extension_thrust_changes_by_the_hand_formula; test:tests/test_extension.py::test_cut_back_geometry_hand; test:tests/test_extension.py::test_conical_extension_geometry_hand,
 T13,Test day (fixed hardware),Red lines and abort criteria table for the stand crew,3,Works-unchecked,,
-T14,Test day (fixed hardware),"Stand library (AEL J1/J2 limits, channels, delivery pressures and flows)",2,Partial,,Stand values are per-config text
+T14,Test day (fixed hardware),"Stand library (AEL J1/J2 limits, channels, delivery pressures and flows)",4,Verified,test:tests/test_stand.py::test_built_in_records; test:tests/test_stand.py::test_j1_by_hand,J1 limits from the published interface document. J2 has channel names only
 T15,Test day (fixed hardware),Ignition and start-up pressure spike; hard-start screen,3,Works-unchecked,,Pressure waves agree with exact solutions in tests. The hard-start pressure is an upper bound and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED
 T16,Test day (fixed hardware),"Pre-fire sheet (one printable page: expected numbers, limits, sensor map)",3,Works-unchecked,,view only
-T17,Test day (fixed hardware),Cooling-water or external calorimetric run (WATER coolant) planning,2,Partial,,Not in the app
+T17,Test day (fixed hardware),Cooling-water or external calorimetric run (WATER coolant) planning,4,Verified,test:tests/test_stand.py::test_wall_against_the_boiling_point,UNVALIDATED until such a run is made
 T18,Test day (fixed hardware),"Live compare during a run (stream data, overlay prediction, flag deviations)",1,Not-built,,No live stream
-T19,Test day (fixed hardware),"Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty)",2,Partial,,The Test plan gives the thrust and the LOx and fuel flow to expect in each fire. No error of the flow meters or the load cell
+T19,Test day (fixed hardware),"Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty)",4,Verified,test:tests/test_stand.py::test_readings_by_hand; test:tests/test_stand.py::test_errors_against_random_draws,The errors of the instruments are the user's own
 R01,Data reduction and comparison with a fire,"Open AEL HDF5, list channels, units, sample rates",3,Works-unchecked,,
 R02,Data reduction and comparison with a fire,"Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty",4,Verified,test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs,synthetic data with known inputs
 R03,Data reduction and comparison with a fire,Site ambient pressure from METAR,4,Verified,test:tests/test_reduce.py::test_qnh_to_site_and_metar,ICAO standard atmosphere value
@@ -112,7 +112,7 @@ R04,Data reduction and comparison with a fire,Generic CSV or other-DAQ import wi
 R05,Data reduction and comparison with a fire,Compare a reduced fire with the prediction and show residuals,3,Works-unchecked,,
 R06,Data reduction and comparison with a fire,Infer gas-side heat-load scale from coolant rise or back-face TC,3,Works-unchecked,,
 R07,Data reduction and comparison with a fire,Measured CdA from a fire or cold flow,3,Works-unchecked,,
-R08,Data reduction and comparison with a fire,"Feed model calibration from a fire (line loss, orifice) as labelled inputs",2,Partial,,Feed-line calibration missing
+R08,Data reduction and comparison with a fire,"Feed model calibration from a fire (line loss, orifice) as labelled inputs",3,Works-unchecked,,Checked on made-up readings only. No fire measured on a real feed system is held
 R09,Data reduction and comparison with a fire,"Calibrate eta_c*, CdA, roughness from a fire and carry as 'inferred' inputs",2,Partial,,Roughness not inferred
 R10,Data reduction and comparison with a fire,"Plot time series with event markers, zoom, steady-window selection",2,Partial,,No event markers
 R11,Data reduction and comparison with a fire,"Export reduced results (CSV/xlsx) with provenance (file hash, channel map)",2,Partial,,No export button in the app
@@ -255,7 +255,7 @@ T20,Test day (fixed hardware),"Chill-down, prime and purge sequence timing (valv
 E25,"Engine designer: sizing, contour, performance","High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling",3,Works-unchecked,,"Cavities and the published baffle rules. The needed response agrees with the full equations, and with published limits within 0.75 to 1.35. No coupling criterion for this injector type"
 F08,Vehicle and flight,"Pressure-fed feed components: lines, valves, regulators, filters, cavitating venturis, pressurant mass",4,Verified,test:tests/test_feed_system.py::test_sp125_bottle_example_5_2; test:tests/test_feed_system.py::test_sp125_venturi_and_valve_examples_7_1_and_7_2; test:tests/test_feed_system.py::test_regulator_area_against_ideal_choked_flow,"Lines, valves, venturi, bottle and regulator against printed examples and closed forms. No built system compared"
 D07,CFD and FEA,"Plume radiation, base heating and stand impingement (flame trench, deflector)",4,Verified,test:tests/test_nozzle_exhaust.py::test_the_published_saturn_deflector; test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand,"UNVALIDATED for a small engine. No soot, base heating by turned-back gas or water cooling"
-V10,"Reports, review, sponsor","Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances",1,Not-built,,Range-safety submission needs numbers
+V10,"Reports, review, sponsor","Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances",4,Verified,test:tests/test_stand.py::test_distances_against_the_printed_tables,Up to 45 kg of explosive equivalent the standard gives no distance and the rows read NOT CHECKED
 O14,Optimisation and studies,Surrogate or response-surface model for fast what-if on cooling results,1,Not-built,,
 X22,Cross-cutting,Scripting and automation API (RPA scripting equivalent),3,Works-unchecked,,
 X23,Cross-cutting,Click-test of every page and control with a recorded result,2,Partial,,No stored run

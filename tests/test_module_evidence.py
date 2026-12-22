@@ -14,7 +14,7 @@ from bsep_sim.validation.registry import REGISTRY
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ("cad", "cfd", "data", "engine", "feed", "flight", "geometry", "heat", "igniter", "injector", "materials", "nozzle", "optimise", "props",
-            "stability", "structures", "thermochem")
+            "stability", "stand", "structures", "thermochem")
 D = pd.read_csv(ROOT / "docs/status/modules.csv", keep_default_na=False)
 CHECKS = {c.id for c in REGISTRY}
 HOW = """

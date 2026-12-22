@@ -175,6 +175,8 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.fuel.gas_T` | Gas temperature in the tank at the start, K |  | `293.15` |
 | `feed_system.fuel.rating` | Pressure rating of the line, Pa abs. Checked against the start and stop peaks |  |  |
 | `feed_system.fuel.collapse` | Gas drawn / gas needed with no heat loss to the propellant |  | `1` |
+| `feed_system.fuel.line_factor` | Measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out |  | `1` |
+| `feed_system.fuel.line_factor_source` | The fire or test the factor comes from |  | `` |
 | `feed_system.ox.tank.volume` | Total tank volume, m3 |  | **Needed** |
 | `feed_system.ox.tank.liquid` | Liquid volume at the start, m3 |  | **Needed** |
 | `feed_system.ox.tank.p` | Gas pressure at the start (the regulator set pressure when regulated), Pa abs |  | **Needed** |
@@ -189,6 +191,8 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.ox.gas_T` | Gas temperature in the tank at the start, K |  | `293.15` |
 | `feed_system.ox.rating` | Pressure rating of the line, Pa abs. Checked against the start and stop peaks |  |  |
 | `feed_system.ox.collapse` | Gas drawn / gas needed with no heat loss to the propellant |  | `1` |
+| `feed_system.ox.line_factor` | Measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out |  | `1` |
+| `feed_system.ox.line_factor_source` | The fire or test the factor comes from |  | `` |
 | `feed_system.gas` | Gas that presses the tanks: `N2`, `HE` |  | `N2` |
 | `feed_system.bottle.volume` | Volume | m³ | **Needed** |
 | `feed_system.bottle.p` | Gas pressure in the full bottle at the start, Pa abs |  | **Needed** |
@@ -230,6 +234,25 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.sequence.purge_ox.volumes` | Volumes of gas passed before the start and after the liquid is out |  | **Needed** |
 | `feed_system.sequence.hold` | Wait between the end of the chill and purge and the start command, s |  | **Needed** |
 | `feed_system.sequence.burn` | Burn time. Start command to stop command, s | s | **Needed** |
+| `feed_system.fires[].name` | Name of the design, used for the result folders |  | **Needed** |
+| `feed_system.fires[].fuel.mdot` | Mdot | kg/s | **Needed** |
+| `feed_system.fires[].fuel.p_tank` | Gas pressure in the tank, Pa abs |  | **Needed** |
+| `feed_system.fires[].fuel.p_engine` | Static pressure at the engine inlet, in the bore of the last part, Pa abs |  | **Needed** |
+| `feed_system.fires[].fuel.T` | Liquid temperature, K (None: the tank liquid) |  |  |
+| `feed_system.fires[].fuel.head` | Height of the liquid surface above the first part at that time, m (None: the height at the start) |  |  |
+| `feed_system.fires[].fuel.p_orifice_in` | Pressure ahead of the orifice, Pa abs |  |  |
+| `feed_system.fires[].fuel.p_orifice_out` | Pressure behind the orifice once it has settled, same bore, Pa abs |  |  |
+| `feed_system.fires[].fuel.err_mdot` | Stated error of the flow, share of it |  |  |
+| `feed_system.fires[].fuel.err_p` | Stated error of each pressure, Pa |  |  |
+| `feed_system.fires[].ox.mdot` | Mdot | kg/s | **Needed** |
+| `feed_system.fires[].ox.p_tank` | Gas pressure in the tank, Pa abs |  | **Needed** |
+| `feed_system.fires[].ox.p_engine` | Static pressure at the engine inlet, in the bore of the last part, Pa abs |  | **Needed** |
+| `feed_system.fires[].ox.T` | Liquid temperature, K (None: the tank liquid) |  |  |
+| `feed_system.fires[].ox.head` | Height of the liquid surface above the first part at that time, m (None: the height at the start) |  |  |
+| `feed_system.fires[].ox.p_orifice_in` | Pressure ahead of the orifice, Pa abs |  |  |
+| `feed_system.fires[].ox.p_orifice_out` | Pressure behind the orifice once it has settled, same bore, Pa abs |  |  |
+| `feed_system.fires[].ox.err_mdot` | Stated error of the flow, share of it |  |  |
+| `feed_system.fires[].ox.err_p` | Stated error of each pressure, Pa |  |  |
 | `feed_system.trapped[].name` | Name of the line segment |  | `Segment` |
 | `feed_system.trapped[].side` | Propellant in the segment: `fuel`, `ox` |  | **Needed** |
 | `feed_system.trapped[].volume` | Volume | m³ | **Needed** |

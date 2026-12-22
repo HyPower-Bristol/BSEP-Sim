@@ -41,6 +41,7 @@ engine/provenance.py,test_provenance.py,design-report.md,,alpha
 engine/rules.py,test_rules_of_thumb.py,rules-of-thumb.md,test:tests/test_rules_of_thumb.py::test_demo_rows_by_hand,
 engine/screens.py,,heat-survival-screens.md,,alpha
 engine/size_limits.py,test_contour_import.py,size-limits.md,test:tests/test_contour_import.py::test_fit_by_hand,
+feed/calibrate.py,test_feed_calibrate.py,feed-calibration.md,test:tests/test_feed_calibrate.py::test_a_fire_left_out_by_hand,
 feed/chill.py,test_sequence.py,sequence.md,test:tests/test_sequence.py::test_worked_example_of_the_report,
 feed/example.py,test_feed_system.py,feed-system.md,UNVALIDATED,
 feed/gas.py,test_feed_system.py,feed-system.md,test:tests/test_feed_system.py::test_sp125_bottle_example_5_2,
@@ -151,6 +152,10 @@ props/oxygen.py,test_props_oxygen.py,props-oxygen.md,,alpha
 stability/acoustics.py,test_stability_acoustics.py,stability.md,test:tests/test_stability_acoustics.py::test_bessel_roots,alpha
 stability/chug.py,test_stability_chug.py,stability.md,test:tests/test_stability_chug.py::test_single_lag_closed_form_vs_nyquist,alpha
 stability/high_frequency.py,test_stability_high_frequency.py,stability-high-frequency.md,test:tests/test_stability_high_frequency.py::test_needed_response_against_the_full_equations,
+stand/hazard.py,test_stand.py,stand.md,test:tests/test_stand.py::test_distances_against_the_printed_tables,
+stand/library.py,test_stand.py,stand.md,test:tests/test_stand.py::test_j1_by_hand,
+stand/readings.py,test_stand.py,stand.md,test:tests/test_stand.py::test_readings_by_hand,
+stand/water.py,test_stand.py,stand.md,test:tests/test_stand.py::test_wall_against_the_boiling_point,
 structures/allowables.py,test_structures_allowables.py,,,alpha
 structures/chamber_wall.py,test_structures_chamber_wall_mismatch.py,,test:tests/test_structures_wall.py::test_thin_cylinder_hoop_analytic,alpha
 structures/creep.py,test_structures_survival.py,,,alpha

@@ -22,19 +22,19 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 12 | 4 | 0 |
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
-| Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
+| Data reduction and comparison with a fire | 0 | 2 | 6 | 5 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 16 | 6 | 1 | 2 |
 | Injector and stability | 1 | 9 | 4 | 0 | 0 |
 | Learning and basic performance | 0 | 6 | 8 | 3 | 1 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
-| Reports, review, sponsor | 0 | 0 | 7 | 2 | 1 |
+| Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
-| Test day (fixed hardware) | 0 | 6 | 10 | 3 | 1 |
+| Test day (fixed hardware) | 0 | 9 | 10 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **73** | **124** | **54** | **14** |
+| **All** | **3** | **77** | **125** | **50** | **13** |
 
 ## Learning and basic performance
 
@@ -194,12 +194,12 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T11 | Different ambient pressure on the day (site elevation, weather) | 4 Verified | test:tests/test_offdesign.py::test_case16_and_30_ambient_pressure | thrust change vs (p0-pa)Ae hand number |
 | T12 | Different nozzle on the day (shorter nozzle, no nozzle) with the same chamber | 4 Verified | test:tests/test_extension.py::test_extension_thrust_changes_by_the_hand_formula<br>test:tests/test_extension.py::test_cut_back_geometry_hand<br>test:tests/test_extension.py::test_conical_extension_geometry_hand |  |
 | T13 | Red lines and abort criteria table for the stand crew | 3 Works, unchecked |  |  |
-| T14 | Stand library (AEL J1/J2 limits, channels, delivery pressures and flows) | 2 Partial |  | Stand values are per-config text |
+| T14 | Stand library (AEL J1/J2 limits, channels, delivery pressures and flows) | 4 Verified | test:tests/test_stand.py::test_built_in_records<br>test:tests/test_stand.py::test_j1_by_hand | J1 limits from the published interface document. J2 has channel names only |
 | T15 | Ignition and start-up pressure spike; hard-start screen | 3 Works, unchecked |  | Pressure waves agree with exact solutions in tests. The hard-start pressure is an upper bound and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED |
 | T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
-| T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 2 Partial |  | Not in the app |
+| T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 4 Verified | test:tests/test_stand.py::test_wall_against_the_boiling_point | UNVALIDATED until such a run is made |
 | T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 1 Not built |  | No live stream |
-| T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 2 Partial |  | The Test plan gives the thrust and the LOx and fuel flow to expect in each fire. No error of the flow meters or the load cell |
+| T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 4 Verified | test:tests/test_stand.py::test_readings_by_hand<br>test:tests/test_stand.py::test_errors_against_random_draws | The errors of the instruments are the user's own |
 | T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 3 Works, unchecked |  | Filling and ignition times come from the start run. The chill-down time is a lower bound. UNVALIDATED as a whole sequence |
 
 ## Data reduction and comparison with a fire
@@ -213,7 +213,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | R05 | Compare a reduced fire with the prediction and show residuals | 3 Works, unchecked |  |  |
 | R06 | Infer gas-side heat-load scale from coolant rise or back-face TC | 3 Works, unchecked |  |  |
 | R07 | Measured CdA from a fire or cold flow | 3 Works, unchecked |  |  |
-| R08 | Feed model calibration from a fire (line loss, orifice) as labelled inputs | 2 Partial |  | Feed-line calibration missing |
+| R08 | Feed model calibration from a fire (line loss, orifice) as labelled inputs | 3 Works, unchecked |  | Checked on made-up readings only. No fire measured on a real feed system is held |
 | R09 | Calibrate eta_c*, CdA, roughness from a fire and carry as 'inferred' inputs | 2 Partial |  | Roughness not inferred |
 | R10 | Plot time series with event markers, zoom, steady-window selection | 2 Partial |  | No event markers |
 | R11 | Export reduced results (CSV/xlsx) with provenance (file hash, channel map) | 2 Partial |  | No export button in the app |
@@ -233,7 +233,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | V07 | Reproducibility record: inputs, code version, data and model versions, registry status | 3 Works, unchecked |  | manifest.json of every written run, and the last section of the report |
 | V08 | Trust label on every number (validated / cross-checked / UNVALIDATED / input) rather than only flags | 2 Partial |  | No per-number label on every value |
 | V09 | Safety case page assembled from results | 2 Partial |  | partly built |
-| V10 | Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances | 1 Not built |  | Range-safety submission needs numbers |
+| V10 | Hazard numbers for the stand: blast and fragment distances, LOx spill, safe distances | 4 Verified | test:tests/test_stand.py::test_distances_against_the_printed_tables | Up to 45 kg of explosive equivalent the standard gives no distance and the rows read NOT CHECKED |
 
 ## Vehicle and flight
 

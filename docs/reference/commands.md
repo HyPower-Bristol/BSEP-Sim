@@ -154,6 +154,13 @@ bsep feed CONFIG [options]
 | `--no-march` | Budget and sizes only |  |
 | `--transient start\|stop\|both` | Also run the start or stop with pressure waves in the lines |  |
 | `--sequence` | Also plan the test order: purge, chill-down, start, stop and purge |  |
+| `--calibrate FIRES.yaml` | Line loss factor and orifice area from measured fires: a file with a list called fires, or none for the ones in the feed system. Writes the feed system with both as labelled inputs |  |
+| `--fire-csv FILE.csv` | With --calibrate: a reduced fire. Needs --p-amb, and --tank-fuel or --tank-ox |  |
+| `--p-amb BAR` | Ambient pressure of --fire-csv |  |
+| `--tank-fuel BAR` | Gas pressure in the fuel tank in --fire-csv, abs |  |
+| `--tank-ox BAR` | Gas pressure in the oxidiser tank in --fire-csv, abs |  |
+| `--err-flow PCT` | Stated error of the flows in --fire-csv |  |
+| `--err-p BAR` | Stated error of the pressures in --fire-csv |  |
 | `--gas-model adiabatic\|isothermal` | Override the heat-exchange limit of the gas |  |
 | `-o, --out OUT` | Folder for feed.json and feed_burn.csv (default runs/&lt;name>_feed) |  |
 
@@ -780,6 +787,85 @@ bsep compare-fire HARDWARE MEASURED [options]
 | `--eta ETA` | C\* efficiency for the blind prediction |  |
 | `--json JSON` | Write the result to this JSON file |  |
 | `--save-inferred SAVE_INFERRED` | Write the inferred values (labelled) to JSON |  |
+
+### bsep stand
+
+Test stands on record: list, show, or check a planned fire against limits, flows, tanks and channels.
+
+```bash
+bsep stand ACTION HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | Check: as-built engine file (.yaml) or an engine config | |
+| `--stand NAME` | A stand on record, or a stand file (.yaml) |  |
+| `--pc PC` | Chamber pressure, bar abs (default: the design point) |  |
+| `--of OF` | O/F (default: the design point) |  |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
+| `--eta ETA` | C\* efficiency |  |
+| `--burn BURN` | Burn time, s |  |
+| `-o, --out OUT` | Folder for stand.json (default runs/&lt;name>_stand) |  |
+
+### bsep readings
+
+Expected load cell, flow meter and pressure readings of a planned fire, and how well the results will be known.
+
+```bash
+bsep readings HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | As-built engine file (.yaml) or an engine config | |
+| `--pc PC` | Chamber pressure, bar abs (default: the design point) |  |
+| `--of OF` | O/F (default: the design point) |  |
+| `--p-amb P_AMB` | Ambient pressure at the site, bar abs (default 1.01325) |  |
+| `--eta ETA` | C\* efficiency |  |
+| `--instruments FILE.yaml` | Instrument list with ranges and stated errors |  |
+| `--example` | Use a made-up instrument list |  |
+| `-o, --out OUT` | Folder for readings.json and readings.csv (default runs/&lt;name>_readings) |  |
+
+### bsep water
+
+Plan a run with water in the jacket: which flow gives a well measured heat load, no boiling and enough pressure.
+
+```bash
+bsep water HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | As-built engine file (.yaml) or an engine config | |
+| `--pc PC` | Chamber pressure, bar abs (default: the design point) |  |
+| `--of OF` | O/F (default: the design point) |  |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
+| `--eta ETA` | C\* efficiency |  |
+| `--burn BURN` | Burn time, s (default 5) |  |
+| `--run FILE.yaml` | Water supply, instruments and wanted error (class WaterRun) |  |
+| `--example` | Use a made-up water supply |  |
+| `-o, --out OUT` | Folder for water.json and water.csv (default runs/&lt;name>_water) |  |
+
+### bsep hazard
+
+Separation distances of a stand with liquid oxygen and fuel, and the size of an oxygen spill.
+
+```bash
+bsep hazard CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Engine config (.yaml), for the propellants | |
+| `--ox OX` | All liquid oxygen on the stand, kg |  |
+| `--fuel FUEL` | All fuel on the stand, kg |  |
+| `--people PEOPLE` | Distance to the nearest unprotected person or building in use, m |  |
+| `--road ROAD` | Distance to the nearest public road or path, m |  |
+| `--store STORE` | Distance to the next stand or propellant store, m |  |
+| `--spill SPILL` | Liquid oxygen spilt, kg |  |
+| `--no-fragments` | Propellants held by thin casings or none: blast distance only |  |
+| `--barricade` | A barricade stands between this stand and the next |  |
+| `-o, --out OUT` | Folder for hazard.json (default runs/&lt;name>_hazard) |  |
 
 ## Check the software
 

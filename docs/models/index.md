@@ -21,11 +21,14 @@ Each page here describes one model. It says what the model predicts, gives the e
 | Model | Predicts |
 |---|---|
 | [Ideal performance (CEA)](thermochem-cea.md) | c\*, specific impulse, chamber temperature and gas properties |
+| [Gas composition and freezing](thermochem-expansion.md) | exhaust composition, a chamber of finite area, and the loss when the gas freezes |
 | [Delivered Isp losses](nozzle-losses.md) | specific impulse lost to divergence, the boundary layer and finite reaction rates |
 | [Throat discharge coefficient](nozzle-discharge.md) | real mass flow through the throat against the one-dimensional value |
-| [Bell contour by characteristics](nozzle-moc.md) | shape of a truncated ideal bell |
+| [Bell contours](nozzle-moc.md) | shape of the optimum bell and of a cut ideal bell, and the angles of a parabola |
 | [Flow separation and side loads](nozzle-separation.md) | where the flow leaves the wall at sea level, and the force it makes |
 | [2-D nozzle flow (Euler)](fast-cfd.md) | wall pressure, thrust and flow field without viscosity |
+| [Streamlines and the sonic line](flow-lines.md) | where the gas goes, and where it reaches the speed of sound |
+| [Exhaust on the stand](exhaust-loads.md) | force and heat on a deflector, and plume radiation |
 
 ## Propellants and properties
 
@@ -42,20 +45,26 @@ Each page here describes one model. It says what the model predicts, gives the e
 |---|---|
 | [Gas-side convection (Bartz)](heat-gas-side.md) | heat flux from the gas to the wall. The default |
 | [Integral boundary layer](heat-gas-integral.md) | the same, with the history of the boundary layer from the injector |
+| [Laminar flow in the convergent](heat-laminarisation.md) | how far a strong acceleration lowers the heat flux |
 | [Euler-edge wall heat flux](fast-gas-wall.md) | the same, with the pressure from the 2-D flow |
 | [Gas radiation](heat-radiation.md) | radiation from water vapour and carbon dioxide |
 | [Hot-wall roughness](heat-roughness.md) | extra heat into a rough wall |
 | [Fuel film cooling](heat-film.md) | effect of a fuel film. Failed its validation as a wall-temperature credit |
+| [Injector face](heat-injector-face.md) | heat flux and temperature of the face plate |
+| [Chambers without a jacket](heat-uncooled.md) | heat-sink, radiation-cooled and ablative walls in a short fire |
 
 ## Cooling jacket
 
 | Model | Predicts |
 |---|---|
 | [Regenerative cooling march](regen-cooling.md) | wall and coolant temperature and pressure along the engine |
+| [Hot wall from a 2-D section](heat-wall-section.md) | the hot face with the heat that spreads sideways to the ribs |
+| [Coolant in curved channels](heat-coolant-curvature.md) | effect of a bend on heat transfer and friction |
 | [Supercritical oxygen coolant](heat-coolant-oxygen.md) | coolant-side heat transfer for LOx |
 | [Boiling and critical heat flux](heat-boiling.md) | margin to burn-out below the critical pressure |
 | [Channel roughness by orientation](heat-roughness-orientation.md) | friction of a printed channel from the angle of each face |
 | [Start-up and shutdown](transient-regen.md) | wall and coolant temperature against time |
+| [Heat after shutdown](heat-soak-back.md) | metal temperature and boil-off once the coolant has stopped |
 | [Survival screens](heat-survival-screens.md) | effect of a blocked channel, a coating, axial conduction and IPA decomposition |
 | [3-D channel sector](fast-cht-sector.md) | temperature in the metal around one channel |
 | [Coupled gas side and sector](fast-coupled.md) | the sector with a gas side that responds to it |
@@ -75,6 +84,11 @@ Each page here describes one model. It says what the model predicts, gives the e
 |---|---|
 | [Lines, tanks and burn](feed-system.md) | line losses, pressurant bottle, and how the engine drifts as the tanks empty |
 | [Start, stop and shut-in liquid](feed-transient.md) | pressure waves in the lines, hard starts, and liquid shut between valves |
+| [Test sequence](sequence.md) | order and times of purge, chill-down, start and stop |
+| [Jacket manifold shape](manifold-shape.md) | smallest ring that keeps the channel flows even |
+| [Igniter](igniter.md) | size of a torch, margin at the spark, and timing |
+| [Feed calibration from a fire](feed-calibration.md) | line loss and orifice area from measured fires |
+| [Test stand](stand.md) | a fire against the limits of a stand, instrument readings and safe distances |
 
 ## Injector and stability
 

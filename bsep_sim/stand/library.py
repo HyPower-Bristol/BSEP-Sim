@@ -221,9 +221,13 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
         flags.append("NOT CHECKED: no channel is on record for " + ", ".join(none))
     if rec.name.startswith("AEL") and fluids[0] != "IPA":
         flags.append(f"NOT CHECKED: the fuel limits and channels of {rec.name} are for IPA, this engine burns {fluids[0]}")
-    if pred.status in ("fail", "caution"):
-        over = [c.name for c in pred.checks if c.status == "fail"]
-        flags.append("The fire itself is " + ("over a limit of the engine: " + ", ".join(over) if over else "close to a limit of the engine") + ". See Predict fire")
+    if pred.status not in ("ok", "infeasible"):
+        over, near = ([c.name for c in pred.checks if c.status == k] for k in ("fail", "caution"))
+        open_ = [c.name for c in pred.checks if c.limit is not None and c.status not in ("ok", "fail", "caution")]          # unvalidated or not checked
+        said = ["over a limit of the engine: " + ", ".join(over)] if over else ["close to a limit of the engine: " + ", ".join(near)] if near else []
+        if open_:
+            said.append("not shown to be safe, with open checks: " + ", ".join(open_))
+        flags.append("The fire itself is " + (", and ".join(said) or pred.status) + ". See Predict fire")
     n = sum(r["status"] == "fail" for r in rows)
     verdict = "fail" if n else "not checked" if any(f.startswith("NOT CHECKED") for f in flags) else "ok"
     return dict(stand=rec.name, changed=rec.changed, verdict=verdict, rows=rows, channels={k: chan.get(k) for k in want}, flags=flags)

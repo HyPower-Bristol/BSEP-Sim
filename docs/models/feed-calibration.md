@@ -1,8 +1,18 @@
+---
+stage: feed
+facts:
+  Gives: A factor on the loss of a feed line and the flow area of its orifice, from measured fires or flow tests
+  features: [R08]
+  Known error: Not known. No fire measured on a real feed system is held
+  Not covered: UNVALIDATED with one fire. Lines with a cavitating venturi are not calibrated
+  Used in: "[Feed stage](../guide/feed.md), `bsep feed --calibrate`"
+  Code: "`bsep_sim/feed/calibrate.py`, tests in `tests/test_feed_calibrate.py`"
+---
 # Feed calibration from a fire
 
-The losses of a [feed line](feed-system.md) come from table coefficients. A fire or a flow test shows what the real line does. This page turns steady readings into two inputs of the feed system: a factor on the line loss and the flow area of the orifice. Each carries the name of the fire it came from.
+The losses of a [feed line](feed-system.md) come from the table coefficients of [@huzel1967design]. A fire or a flow test shows what the real line does. This page turns steady readings into two inputs of the feed system: a factor on the line loss and the flow area of the orifice. Each carries the name of the fire it came from.
 
-Code: `bsep_sim/feed/calibrate.py`, CLI `bsep feed --calibrate`, server task `feed_calibrate`, card Calibrate from a fire on the Feed page.
+In the app this is the card **Calibrate from a fire** on the Feed page.
 
 ```bash
 bsep feed configs/demo_3kN_40bar.yaml --example --calibrate fires.yaml
@@ -15,7 +25,8 @@ The second form takes flow, delivery pressure and temperature from a reduced fir
 
 For each line: the flow, the gas pressure in the tank and the static pressure at the engine inlet, all over the same steady window and absolute. Optional: the pressures on both sides of the orifice, the liquid temperature, the liquid height, and the stated errors of the flow and the pressures.
 
-## <a id="factor"></a>Factor and orifice area
+<a id="factor"></a>
+## Factor and orifice area
 
 \[ C_d A = \frac{\dot m}{\sqrt{2 \rho\, (p_1 - p_2)}} \]
 
@@ -32,7 +43,8 @@ The factor acts on pipes, fittings, valves and filters. Height, orifices and ven
 - The errors move each reading by its stated error and add the changes as squares. Line losses are small next to the pressures, so ordinary transducers give a wide error. A factor closer to 1 than its error does not show that the calculated loss is wrong, and the page says that too.
 - In the app, typing over a calibrated value removes its source.
 
-## <a id="left-out"></a>How well it predicts
+<a id="left-out"></a>
+## How well it predicts
 
 With two fires or more, each fire is left out in turn. The mean of the others predicts its inlet pressure, and the page gives the rms of the differences. This is the only uncertainty given for the calibrated line. With one fire nothing is left to test the factor with, and it is UNVALIDATED. Fires within 10 % of one flow do not test how the loss changes with flow.
 
@@ -49,3 +61,7 @@ No fire measured on a real feed system is held, so the method is checked on made
 | Errors | 4000 random draws, 6 % |
 | Error left out | worked by hand for two fires |
 | A factor of 1 | same numbers as before in the budget, the burn and the start |
+
+## References
+
+<!-- references -->

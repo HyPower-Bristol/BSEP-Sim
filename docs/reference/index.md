@@ -65,6 +65,10 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep plan` | test plan with expected readings and abort limits |
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
 | `bsep compare-fire` | compares a fire with its prediction |
+| `bsep stand` | test stands on record, and a planned fire against their limits |
+| `bsep readings` | instrument readings to expect, and the errors of the results |
+| `bsep water` | plan of a run with water in the jacket |
+| `bsep hazard` | separation distances of a stand and the size of an oxygen spill |
 | `bsep handcalc` | hand calculations beside the simulation |
 | `bsep verify` | verification registry |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |

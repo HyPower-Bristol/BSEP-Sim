@@ -1,8 +1,18 @@
+---
+stage: test
+facts:
+  Gives: A planned fire against the limits of a stand, the instrument readings to expect, a water run and safe distances
+  features: [T14, T17, T19, V10]
+  Known error: Not known. No instrument errors of a real stand are on record
+  Not covered: UNVALIDATED. The safety authority of the site decides the distances. Fire heat, gas bottles and noise are left out
+  Used in: "[Test mode](test-day.md), T8 Stand. `bsep stand`, `bsep readings`, `bsep water`, `bsep hazard`"
+  Code: "`bsep_sim/stand/library.py`, `bsep_sim/stand/readings.py`, `bsep_sim/stand/water.py`, `bsep_sim/stand/hazard.py`, tests in `tests/test_stand.py`"
+---
 # Test stand
 
 A planned fire on a given stand: is it inside the limits, what should the instruments read, and how well will the fire be known afterwards.
 
-Code in `bsep_sim`: `stand/library.py` (records and limits), `stand/readings.py` (instruments and errors), `stand/water.py` (water in the jacket), `stand/hazard.py` (safe distances), CLI `bsep stand`, `bsep readings`, `bsep water` and `bsep hazard`, server tasks in `bsep_sim/server/stand_tasks.py`, page T8 Stand in Test mode. The fire itself comes from [test-day mode](test-day.md).
+In the app this is the page **T8 Stand** in Test mode. The fire itself comes from [test-day mode](test-day.md).
 
 ```bash
 bsep stand list
@@ -12,9 +22,10 @@ bsep water configs/demo_3kN_40bar.yaml --example
 bsep hazard configs/demo_3kN_40bar.yaml --ox 90 --fuel 25 --people 250 --road 150 --store 60 --spill 10
 ```
 
-A value that is not on record, or an input left blank, is reported as NOT CHECKED. A stand passes only when nothing is listed that way.
+A value that is not on record, or an input left blank, is reported as NOT CHECKED. A stand passes only when nothing is listed that way. The verdict is about the stand. When the fire itself is over a limit of the engine, close to one, or has checks that are open, the page says so beside it.
 
-## <a id="library"></a>Stand library
+<a id="library"></a>
+## Stand library
 
 A record holds limits, the source of each limit, the channels of the stand and its instruments. Built in:
 
@@ -39,7 +50,8 @@ Further stands are saved from the page, or with `bsep stand save --stand file.ya
 
 `bsep_sim/engine/hardware.py` keeps its own `Stand` block for the limits used by Predict fire. The J1 record is made from it, so the two agree.
 
-## <a id="readings"></a>Expected readings
+<a id="readings"></a>
+## Expected readings
 
 | Instrument | Reads | Error of the quantity |
 |---|---|---|
@@ -64,7 +76,8 @@ The thrust falls by the exit area times any rise of the ambient pressure. The pa
 
 The expected values are predictions. Their own error is not known until a fire is compared, and is not in these figures. Response time, temperature drift and mounting are not covered.
 
-## <a id="water"></a>Water in the jacket
+<a id="water"></a>
+## Water in the jacket
 
 Water in place of the fuel measures the heat load: Q = ṁ (h_out - h_in). `bsep water` runs the fire of [test-day mode](test-day.md) with water at a range of flows and marks the ones that work:
 
@@ -80,19 +93,26 @@ Of the flows that work it takes the largest, which has the coolest wall. Without
 
 A wet wall above the boiling point is ruled out because the water side of the model has no boiling. Predict fire does not make this check for water.
 
-**Time to settle.** Three times the sum of: one jacket volume over the flow, the heat stored in the wall over the heat load, and the time constant of the thermometer. The whole shell is taken at the mean wall temperature, which makes the time long.
+### Time to settle
 
-**Heat load factor.** The measured heat over the predicted one gives the multiplier on the gas side. The wall temperature moves with it, so 10 % more gas-side heat transfer gives less than 10 % more heat. The page works out that share and turns the error of the heat load into the error of the factor.
+Three times the sum of: one jacket volume over the flow, the heat stored in the wall over the heat load, and the time constant of the thermometer. The whole shell is taken at the mean wall temperature, which makes the time long.
+
+### Heat load factor
+
+The measured heat over the predicted one gives the multiplier on the gas side. The wall temperature moves with it, so 10 % more gas-side heat transfer gives less than 10 % more heat. The page works out that share and turns the error of the heat load into the error of the factor.
 
 The fuel goes to the injector cold, so its injector pressure drop is lower than in a fuel-cooled fire. Both are shown.
 
-## <a id="hazard"></a>Safe distances
+<a id="hazard"></a>
+## Safe distances
 
-A first layout of a site from the tables of the NASA oxygen safety standard NSS 1740.15 (1996, [NTRS 19960021046](https://ntrs.nasa.gov/citations/19960021046)), which takes them from DOD 6055.9 (1992). The rules in force at the site come first, and its safety authority decides.
+A first layout of a site from the tables of the NASA oxygen safety standard NSS 1740.15 ([@nasa1996oxygen]), which takes them from DOD 6055.9 (1992). The rules in force at the site come first, and its safety authority decides.
 
 Count all the propellant on the stand. The tanks usually hold more than one burn uses.
 
-**Explosive equivalent.** W = factor × (oxygen + fuel). Table 7-2, static test stands: 10 % for RP-1, alcohols and other hydrocarbons, 60 % for hydrogen. The standard calls the factors very conservative. It has no factor for N₂O, so nothing is given for it.
+### Explosive equivalent
+
+W = factor × (oxygen + fuel). Table 7-2, static test stands: 10 % for RP-1, alcohols and other hydrocarbons, 60 % for hydrogen. The standard calls the factors very conservative. It has no factor for N₂O, so nothing is given for it.
 
 | Distance to | Rule, W in lb and distance in ft | From |
 |---|---|---|
@@ -101,13 +121,15 @@ Count all the propellant on the stand. The tanks usually hold more than one burn
 | next stand or propellant store | 18 W^(1/3), or 9 W^(1/3) behind a barricade | Table 7-5 |
 | any of these, from the oxygen alone | the next larger entry of the oxygen storage table | Table 7-1 |
 
-- **Up to 100 lb (45 kg) of equivalent the standard gives no distance.** It has to be set for the site by its safety authority (Table 7-2 note f, Table 7-3 note e). With oxygen and a hydrocarbon that is up to 454 kg of propellant, so most student stands are in this range. These distances always read NOT CHECKED. The table values are shown as a guide.
+- Up to 100 lb (45 kg) of equivalent the standard gives no distance. It has to be set for the site by its safety authority (Table 7-2 note f, Table 7-3 note e). With oxygen and a hydrocarbon that is up to 454 kg of propellant, so most student stands are in this range. These distances always read NOT CHECKED. The table values are shown as a guide.
 - The oxygen storage table holds for more than one shipping container, a 55 gal drum or a 227 kg (500 lb) cylinder (Table 7-1 note e). A smaller amount is reported as out of range and NOT CHECKED.
 - The text of the standard gives 600 ft for fragments in this range and its table 670 ft. The larger is used.
 - The distance to the next store limits an explosion being passed on. People there can be badly hurt.
 - The fragment distance may be left out only for propellants held by thin casings or by none.
 
-**Oxygen spill.** The gas from the spill at air temperature, and the air it can bring to 23.5 % oxygen when mixed evenly: V_mix = V (1 - 0.2095) / (0.235 - 0.2095). The standard allows free entrance to a space between 19.5 and 23.5 %. The half ball on the page only shows the size of that volume. A real cloud is cold, stays low and drifts with the wind, so it reaches further, and where it goes is reported as NOT CHECKED. Clothing holds oxygen: the standard asks for 30 minutes away from ignition sources after exposure. Oxygen on asphalt can explode when struck.
+### Oxygen spill
+
+The gas from the spill at air temperature, and the air it can bring to 23.5 % oxygen when mixed evenly: V_mix = V (1 - 0.2095) / (0.235 - 0.2095). The standard allows free entrance to a space between 19.5 and 23.5 %. The half ball on the page only shows the size of that volume. A real cloud is cold, stays low and drifts with the wind, so it reaches further, and where it goes is reported as NOT CHECKED. Clothing holds oxygen: the standard asks for 30 minutes away from ignition sources after exposure. Oxygen on asphalt can explode when struck.
 
 Not covered: heat from a fire, the burst of gas bottles and pressurant tanks, noise and toxic products.
 
@@ -128,3 +150,7 @@ Not covered: heat from a fire, the burst of gas bottles and pressurant tanks, no
 | Blast and store distances | the printed distances of Tables 7-3 and 7-5, scaled with the cube root of the mass, 1 % |
 | Store distance | the entries of Table 7-5 up to 14 000 lb, within its rounding (3.5 ft, and 7 ft without a barricade) |
 | Gas from a spill, oxygen in the mixed air | ideal gas and an oxygen balance, 0.2 % |
+
+## References
+
+<!-- references -->
