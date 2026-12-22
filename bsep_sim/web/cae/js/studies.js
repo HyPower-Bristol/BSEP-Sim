@@ -64,7 +64,7 @@
   };
   C.rowKeyOf = rowKey; C.rowKindOf = kindFor; C.rowUnitOf = unitOf; C.chipText = fmtv;
   C.chipExtra = (r, s, sp, kk, u) => {
-    if (r.core) return null;
+    if (r.core && s !== 'range') return null;      /* a core quantity offers its Range span here, like every other input */
     if (r.asLimit) return '<span></span>';
     const inp = (nm, val) => '<input type="text" data-mm="' + nm + '" style="width:70px" value="' + H(val == null ? '' : sig(kk ? KIND[kk].to(val) : val, 4)) + '">';
     if (s === 'range') { if (r.type === 'choice') return '<span style="margin-left:auto;color:#666">all choices</span>'; const d = defRange(r) || []; return '<span style="margin-left:auto">' + inp('min', sp.min != null ? sp.min : d[0]) + ' to ' + inp('max', sp.max != null ? sp.max : d[1]) + ' ' + H(u) + '</span>'; }
