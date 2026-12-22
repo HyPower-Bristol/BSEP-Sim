@@ -243,38 +243,53 @@ def manifold_cfd(root):
     return "CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det
 
 
+CHT_RUNS = (("tca_split_2p3x", "fine", "a", "coolant_cht_tca_a/results/scalars_tca_split_fine.csv"),
+            ("tca_b_r2_silica30", "fine", "b", "coolant_cht_tca_b/run_P2_fine/data/coolant_cht_scalars_tca_b_r2_silica30_fine.csv"),
+            ("tca_split_jpl_silica30", "coarse", "a", "coolant_cht_tca_a/results/scalars_tca_split_jpl_silica30_coarse.csv"))
+
+
 def coolant_cht(root):
-    f = Path(root) / "data/verification/coolant_cht_comparison_scalars.csv"
-    if not f.is_file():
-        return "PENDING", "no comparison in data/verification/coolant_cht_comparison_scalars.csv", \
-            {"missing": ["data/verification/coolant_cht_comparison_scalars.csv"]}
-    c = read_csv(f)
-    have = sorted(set(zip(c.case, c.mesh)))
-    parts = []
-    for case, label in (("resid2p3", "2.3x"), ("asbuilt", "as built")):
-        sub = c[(c.case == case) & (c.mesh == "fine")].set_index("quantity")
-        if sub.empty:
-            return "PENDING", f"{label} fine-mesh CFD not yet in the comparison; have {have}", {"cases": have}
-        r = sub.loc["throat_h_c_floor_basis_W_m2K"]
-        parts.append(f"{label} fine: throat h_c (floor basis) CFD/BSEP {r.cfd / r.bsep:.2f}, "
-                     f"peak T_wg {sub.loc['T_wg_peak_K', 'cfd']:.0f} vs {sub.loc['T_wg_peak_K', 'bsep']:.0f} K")
-    return "PENDING", ("withdrawn 2026-12-16, corrected runs queued: the CFD created heat at the coolant wall (p/rho term in the tabulated fluid) and ran "
-                       "a turbulent Prandtl number of 1.0 (0.85 applies). Withdrawn numbers: " + "; ".join(parts)), {"cases": have}
+    """1-D cooling march, frozen before the runs, against the corrected channel CHT with the same imposed gas side."""
+    base = "data/verification/"
+    pred = {c: f"{base}coolant_cht_tca_{c}/bsep_predictions_FROZEN.csv" for c in "ab"}
+    r = _need(root, [base + f for *_, f in CHT_RUNS] + list(pred.values()))
+    if r:
+        return r
+    rows = []
+    for case, mesh, c, f in CHT_RUNS:
+        s = read_csv(Path(root) / (base + f)).drop_duplicates("quantity").set_index("quantity").value.astype(float)
+        m = read_csv(Path(root) / pred[c])
+        m = m[_col(m, "case", pred[c]) == case]
+        if m.empty:
+            raise ValueError(f"{pred[c]}: no rows for {case}")
+        rows.append(dict(case=case, mesh=mesh, dT_wg_max_K=float(m.T_wg.max() - s["T_wg_max_K"]),
+                         dp_pct=float(100 * (abs(m.p.iloc[0] - m.p.iloc[-1]) / s["dp_window_Pa"] - 1)),
+                         rise_pct=float(100 * ((m.T_b.max() - m.T_b.min()) / (s["T_out_massavg_K"] - s["T_in_massavg_K"]) - 1)),
+                         h_c_cfd_over_bsep=float(s["throat_h_c_floor_basis_W_m2K"] / m.h_c.iloc[int(m.x.abs().argmin())]),
+                         balance_pct=float(100 * max(abs(s["energy_balance_residual"]), abs(s["wall_balance_residual"])))))
+    d = pd.DataFrame(rows)
+    return ("CROSS-CHECKED", f"1-D march, frozen before the runs, vs corrected channel CHT ({', '.join(d.case + ' ' + d.mesh)}): peak hot wall {d.dT_wg_max_K.min():+.0f} to {d.dT_wg_max_K.max():+.0f} K, "
+            f"pressure drop {d.dp_pct.min():+.0f} to {d.dp_pct.max():+.0f} %, coolant temperature rise {d.rise_pct.min():+.1f} to {d.rise_pct.max():+.1f} %. "
+            f"Not in agreement: throat h_c of the CFD is {d.h_c_cfd_over_bsep.min():.2f} to {d.h_c_cfd_over_bsep.max():.2f} times the march. Gas side imposed, IPA properties outside their data at the wall, no measurement. "
+            "The runs before 2026-12-16 stay withdrawn", dict(runs=rows))
 
 
 def gas_side_cfd(root):
-    d = Path(root) / "data/verification/gas_side_2d"
-    if not (d / "comparison.csv").is_file() or not (d / "march_with_cfd_hg.csv").is_file():
-        return "PENDING", "no comparison in data/verification/gas_side_2d/ (tools/compare_gas_side.py)", {"missing": ["comparison.csv"]}
-    c, m = read_csv(d / "comparison.csv"), read_csv(d / "march_with_cfd_hg.csv").set_index("case")
-    t, b = c[c.x_mm.between(-3, 0)], c[c.x_mm.between(-200, -40)]
-    s, a = m.loc["CFD gas side, SST"], m.loc["CFD gas side, SA"]
-    return "PENDING", (
-        "withdrawn 2026-12-16, rerun queued: turbulent Prandtl number was 1.0 (0.85 applies; heat transfer too low) and the gas constant was wrong. "
-        f"Withdrawn numbers: 2-D RANS, burnt gas, no combustion: h/Bartz throat {t.SST_over_bartz.mean():.2f} (SST), {t.SA_over_bartz.mean():.2f} (SA), "
-        f"barrel {b.SST_over_bartz.mean():.2f}, {b.SA_over_bartz.mean():.2f}; march on it: peak T_wg {s.T_wg_max_K:.0f} / {a.T_wg_max_K:.0f} K, "
-        f"coolant rise only {s.bartz_dT_over_this:.2f}x below Bartz (R2S fires 1.3-3.1x); model vs model, flow-corrected for a spec error"), \
-        {"cases": ["SST", "SA"]}
+    """Gas-side RANS against measured heat flux in the three hold-out runs of the JPL nozzle, and its ratio to Bartz in the TC-A barrel."""
+    fs = ["data/verification/external_benchmarks/a2_cfd_vs_measured_q.csv", "data/verification/external_benchmarks/tca_b1_barrel_ratio.csv"]
+    r = _need(root, fs)
+    if r:
+        return r
+    q, b = (read_csv(Path(root) / f) for f in fs)
+    res = 100 * (_col(q, "cfd_over_meas", fs[0]) - 1)
+    med = res.groupby([q.model, q.region]).median()
+    n = q.groupby("model").size()
+    band = b[b.x_mm.between(-230, -80)]
+    bartz = dict(SA=float(_col(band, "ratio_SA_T0", fs[1]).mean()), SST=float(_col(band, "ratio_SST_T0", fs[1]).mean()))
+    part = "; ".join(f"{m} " + ", ".join(f"{g} {med[m, g]:+.0f} %" for g in ("convergent", "throat", "divergent")) for m in ("SA", "SST"))
+    return ("VALIDATED-WITH-RESIDUAL", f"RANS vs JPL TR 32-415 heat flux, heated air, hold-out runs {', '.join(str(k) for k in sorted(q.run.unique()))}, coarse mesh, median by region: {part} "
+            f"(n={n['SA']} each). Burnt gas has no measurement: TC-A barrel h/Bartz 1957 {bartz['SA']:.2f} (SA), {bartz['SST']:.2f} (SST). The runs before 2026-12-16 stay withdrawn",
+            dict(median_pct={m: {g: float(med[m, g]) for g in ("convergent", "throat", "divergent")} for m in ("SA", "SST")}, n=int(n["SA"]), barrel_over_bartz=bartz))
 
 
 def fast_nozzle(root):
@@ -532,10 +547,10 @@ REGISTRY = (
           ("data/verification/tca_transient_steady_check.csv",), tca_steady_limit),
     Check("manifold_tests", "Manifold network model", "verification", ("tests/test_manifold.py",), manifold_tests),
     Check("manifold_cfd", "Manifold OpenFOAM CFD", "cross-code", ("data/verification/manifold_cfd/",), manifold_cfd),
-    Check("coolant_cht", "TC-A coolant conjugate CFD (one channel)", "cross-code",
-          ("data/verification/coolant_cht_comparison_scalars.csv",), coolant_cht),
-    Check("gas_side_cfd", "TC-A gas-side 2-D CFD vs Bartz", "cross-code",
-          ("data/verification/gas_side_2d/comparison.csv",), gas_side_cfd),
+    Check("coolant_cht", "1-D cooling march vs channel conjugate CFD (TC-A)", "cross-code",
+          ("data/verification/coolant_cht_tca_a/", "data/verification/coolant_cht_tca_b/"), coolant_cht),
+    Check("gas_side_cfd", "Gas-side 2-D CFD vs JPL measured heat flux", "validation",
+          ("data/verification/external_benchmarks/a2_cfd_vs_measured_q.csv", "data/verification/external_benchmarks/tca_b1_barrel_ratio.csv"), gas_side_cfd),
     Check("fast_nozzle", "Fast CFD, nozzle flow vs JPL wall pressures and OpenFOAM", "validation",
           ("data/verification/euler2d/jpl_wall_pressure.csv", "data/verification/euler2d/tca_vs_openfoam.csv"), fast_nozzle),
     Check("fast_gas_wall", "Fast gas-side heat flux vs JPL heated air and RANS", "validation",

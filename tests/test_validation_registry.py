@@ -152,3 +152,21 @@ def test_fast_gas_wall_averages(tmp_path):
     d = entry("fast_gas_wall", tmp_path)[2]
     assert d["n"] == 3 and d["mean_pct"] == pytest.approx(20 / 3) and d["mae_pct"] == pytest.approx(20) and d["mean_pct_by_region"] == pytest.approx({"divergent": -20, "throat": 20})
     assert set(d["vs_rans_pct"].values()) == {-20.0}
+
+
+def test_corrected_cfd_rows_hold_their_residuals():
+    """The corrected channel and gas-side runs, values of docs/verification/external-benchmark-checks.md sections 8, 13 and 18."""
+    s, h, d = entry("coolant_cht")
+    b = next(r for r in d["runs"] if r["case"] == "tca_b_r2_silica30")
+    assert s == "CROSS-CHECKED" and "Not in agreement: throat h_c" in h and b["dT_wg_max_K"] == pytest.approx(34.8, abs=0.1) and b["dp_pct"] == pytest.approx(-2.0, abs=0.1)
+    assert all(r["balance_pct"] < 1.0 for r in d["runs"])
+    s, _, d = entry("gas_side_cfd")
+    assert s == "VALIDATED-WITH-RESIDUAL" and d["n"] == 63 and d["barrel_over_bartz"] == pytest.approx({"SA": 0.84, "SST": 0.94}, abs=0.005)
+    assert abs(d["median_pct"]["SA"]["throat"]) < abs(d["median_pct"]["SST"]["throat"])
+
+
+def test_corrected_cfd_rows_are_pending_when_one_run_is_missing(tmp_path):
+    for _, _, _, f in rg.CHT_RUNS[1:]:
+        write(tmp_path, "data/verification/" + f, "quantity,value\n")
+    s, h, d = entry("coolant_cht", tmp_path)
+    assert s == "PENDING" and any("coolant_cht_tca_a/results" in f for f in d["missing"])

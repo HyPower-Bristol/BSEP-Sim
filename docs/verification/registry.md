@@ -24,6 +24,8 @@ Headlines are statistics of residual columns already in the files (max, median, 
 | `tca_steady_limit` | `data/verification/tca_transient_steady_check.csv` | max abs dT_wg at the last time per scale |
 | `manifold_tests` | `tests/test_manifold.py` | tests present |
 | `manifold_cfd` | `data/verification/manifold_cfd/` | flow split and pressure budget against the CFD ([manifold CFD](manifold-cfd-results.md)) |
+| `coolant_cht` | `data/verification/coolant_cht_tca_a/`, `_tca_b/` | cooling march, frozen before the runs, against three corrected channel CHT runs ([external checks](external-benchmark-checks.md), sections 12 and 18) |
+| `gas_side_cfd` | `data/verification/external_benchmarks/` | RANS heat flux against three measured JPL runs held out, and TC-A barrel against Bartz ([external checks](external-benchmark-checks.md), sections 8 and 13) |
 | `fast_nozzle` | `data/verification/euler2d/` | wall pressure against 283 JPL taps, mass flow and thrust against OpenFOAM ([fast CFD](../models/fast-cfd.md)) |
 | `fast_gas_wall` | `data/verification/gas_wall/` | heat flux against 700 JPL heated-air points and against RANS of burnt gas ([gas-side wall](gas-wall-validation.md)) |
 | `fast_cht_sector` | `data/verification/cht_sector/scalars.csv` | peak wall temperature, heat and pressure drop against three channel CHT runs ([channel solver](../models/fast-cht-sector.md)) |
@@ -34,7 +36,7 @@ Headlines are statistics of residual columns already in the files (max, median, 
 | `abaqus_3d` | `data/verification/abaqus3d_sector_*.csv` | 3-D vs 2-D throat dT and Mises; m vs f PEEQ; stabilised plastic strain range and rib hoop drift |
 | `aerojet_bartz` | `data/validation/bartz_aerojet_ethanol_residuals.csv` | median, range and per-region median of q_pred/q_meas - 1 |
 
-## Snapshot, 2026-12-17, with the `fast_` rows of 2026-12-22
+## Snapshot, 2026-12-17, with the `fast_`, `coolant_cht` and `gas_side_cfd` rows of 2026-12-22
 
 Output of `python -m bsep_sim.validation.registry` on this day (the live list is on the app's Verification page). Entries marked PENDING are withdrawn, waiting for results or without enough evidence. None has passed.
 
@@ -50,8 +52,8 @@ Output of `python -m bsep_sim.validation.registry` on this day (the live list is
 | `tca_steady_limit` | CROSS-CHECKED |
 | `manifold_tests` | VERIFIED |
 | `manifold_cfd` | CROSS-CHECKED |
-| `coolant_cht` | PENDING |
-| `gas_side_cfd` | PENDING |
+| `coolant_cht` | CROSS-CHECKED |
+| `gas_side_cfd` | VALIDATED-WITH-RESIDUAL |
 | `fast_nozzle` | VALIDATED-WITH-RESIDUAL |
 | `fast_gas_wall` | VALIDATED-WITH-RESIDUAL |
 | `fast_cht_sector` | CROSS-CHECKED |
@@ -68,3 +70,5 @@ Output of `python -m bsep_sim.validation.registry` on this day (the live list is
 | `injector_cfd` | PENDING |
 
 Test entries check that the named tests exist in the test file; they do not run them (the transient tests take minutes). Pass/fail of the tests is the test suite's job.
+
+`coolant_cht` and `gas_side_cfd` were PENDING from 2026-12-16 to 2026-12-22, because the first runs had two setup errors. They now read the corrected runs of 17 to 19 December. The first runs stay withdrawn. The c* efficiency model does not enter these comparisons: the march and the channel CFD share an imposed gas side, and the JPL runs are heated air. Only the TC-A barrel ratio to Bartz contains it, through the assumed 94 % c* efficiency.
