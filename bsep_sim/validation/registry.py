@@ -3,7 +3,8 @@
 """Verification / validation registry: one entry per cross-check, status read from the data files and test files.
 
 Statuses: VERIFIED (solves its equations right: analytic / test-locked), VALIDATED-WITH-RESIDUAL (compared with measurement,
-residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent), BLOCKED.
+residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent), BLOCKED,
+FAILED (compared with measurement and does no better than a fixed assumed value: not for design use).
 Nothing here computes physics or sets an uncertainty: headlines are statistics of residual columns already in the files.
 `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]`.
 """
@@ -19,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-STATUSES = ("VERIFIED", "VALIDATED-WITH-RESIDUAL", "CROSS-CHECKED", "PENDING", "BLOCKED")
+STATUSES = ("VERIFIED", "VALIDATED-WITH-RESIDUAL", "CROSS-CHECKED", "PENDING", "BLOCKED", "FAILED")
 KINDS = ("verification", "validation", "cross-code")
 CFD_DIR = "data/verification/nozzle_cfd"
 P_BANDS = (("<75", 0.0, 75.0), ("75-150", 75.0, 150.0), (">150", 150.0, np.inf))
@@ -388,6 +389,29 @@ def swirl_angle(root):
                  kenny_exit=float(k.angle_exit_resid_deg)))
 
 
+ETA_ASSUMED = 0.94      # the fixed c* efficiency a design would assume without the model
+
+
+def injector_cstar(root):
+    f = "data/validation/injector_cstar_e4.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    d = d[_col(d, "scored", f).astype(str) == "True"]
+    if d.empty:
+        return "PENDING", f"no scored fire in {f}", {}
+    res = _col(d, "resid_points", f)
+    base = 100.0 * (ETA_ASSUMED - _col(d, "eta_meas", f))
+    failed = res.abs().mean() >= base.abs().mean()
+    head = (f"held engine E4, n={len(d)} scored fires: predicted {d.eta_pred.min():.3f} to {d.eta_pred.max():.3f}, measured "
+            f"{d.eta_meas.min():.3f} to {d.eta_meas.max():.3f}, residual {res.min():+.1f} to {res.max():+.1f} points; a fixed "
+            f"{ETA_ASSUMED:g} misses by {base.abs().mean():.1f}")
+    return ("FAILED" if failed else "VALIDATED-WITH-RESIDUAL",
+            head + ("; the model adds no information, not for design use" if failed else ""),
+            dict(residual_points=res.tolist(), fixed_value_residual_points=base.tolist(), n=len(d)))
+
+
 def injector_cfd(root):
     d = Path(root) / "data/verification/injector_cfd"
     res = sorted(p.name for p in d.glob("cfd_*")) if d.is_dir() else []
@@ -449,6 +473,8 @@ REGISTRY = (
     Check("swirl_angle", "Swirl spray cone angle vs Ahn & Lee, Kenny", "validation",
           ("data/verification/injector_cfd/caseA_cone_angle_residuals.csv",
            "data/validation/injector_swirl_kenny_residuals.csv"), swirl_angle),
+    Check("injector_cstar", "Predicted c* efficiency of the swirl-coax injector vs E4", "validation",
+          ("data/validation/injector_cstar_e4.csv",), injector_cstar),
     Check("injector_cfd", "Injector VOF CFD and FJSPH sheet", "cross-code", ("data/verification/injector_cfd/",),
           injector_cfd),
 )
