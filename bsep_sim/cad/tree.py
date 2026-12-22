@@ -127,6 +127,11 @@ def liner_row(P, node, stl, ctx=None, voxel=0.2):
         z0, z1, what = zc0 + xt + 1.5, zc0 + w["L"] - 1.5, "whole part"
     else:
         return None
+    e = w["ends"]
+    if e and node.kind != "assembly":      # over the slots the closeout is open, and the ring that covers them is not part of this body
+        lo, hi = z0, z1
+        z0, z1 = max(z0, zc0 + e["head_z"] + 1.0), min(z1, zc0 + e["exit_floor"] - 1.0)
+        what = "whole part" if (lo, hi) == (z0, z1) else "whole part except the slots into the ring"
     ctx and ctx.progress(0.85, "liner thickness on the mesh")
     r = _checks.liner_check(stl, P, z0, z1)
     lim = P["limits"]["min_wall"]

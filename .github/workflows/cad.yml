@@ -29,7 +29,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "9.0.x"
-      - run: pip install -e ".[ui,dev]"
+      - name: Install (rocketcea is compiled here, with the Fortran compiler of the image)
+        run: |
+          export FC=$(ls /opt/homebrew/bin/gfortran* | head -1)
+          "$FC" --version | head -1
+          pip install -e ".[ui,dev]"
       - name: CAD tests with real builds, three times
         run: for i in 1 2 3; do python -m pytest -q tests/test_cad.py -rs || exit 1; done
       - name: Every part of the demo engine at its default voxel size
