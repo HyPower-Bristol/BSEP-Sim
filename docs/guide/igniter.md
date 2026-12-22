@@ -19,6 +19,11 @@ Stage 8 sizes a spark-lit torch and shows how it fits into the start of the engi
 
 The demo torch burns 18 g/s of oxygen and IPA at 10 bar and has a 4.76 mm throat. Its margin at the spark is 3.7. The ignition limit comes from tests with ethanol, so for IPA it is UNVALIDATED.
 
+<figure markdown>
+![The igniter card with the inputs of the torch, its sizes, the margin at the spark and the comparison with the engine](../img/app/igniter.webp)
+<figcaption>The made-up torch of the demo engine.</figcaption>
+</figure>
+
 ## Check it against the engine
 
 The second card compares the torch with the engine flow. The demo torch gives 27 kW and is 1.4 % of the engine flow. The card lists two published igniters that lit an engine, at 0.15 to 0.40 % and at 1.6 to 2.3 %. No published rule for the smallest torch was found.

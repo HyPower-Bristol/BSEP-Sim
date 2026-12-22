@@ -18,7 +18,7 @@ This stage flies a rocket with the engine you designed. It is optional and start
 ## Fly a design
 
 1. Press **Switch the vehicle on**. The stage loads an example vehicle with made-up masses.
-2. Press **Take the engine from this design**. Thrust, flow, mixture ratio and exit area are copied from the other stages. Burn time and the position of the nozzle stay as they were.
+2. Under **Engine and tanks**, set **Thrust** to **Design point held**. Thrust, flow, mixture ratio and exit area then come from the other stages, and the tanks are sized for the burn. **Start and shutdown** and **Throttled** follow the engine through a changing burn.
 3. Change the airframe to yours.
 4. Press **Fly**. The answer takes about five seconds.
 
@@ -56,7 +56,7 @@ Lower stages, parachutes and your own limits can be added to the vehicle. Each l
 
 <figure markdown>
 ![Flight results and the altitude, Mach number and dynamic pressure against time](../img/app/vehicle-flight.webp)
-<figcaption>The flight up to apogee. The kink is engine cut-off.</figcaption>
+<figcaption>The flight from the rail to the ground, without a parachute. The kink is engine cut-off.</figcaption>
 </figure>
 
 | Result | What to look for |
@@ -66,20 +66,20 @@ Lower stages, parachutes and your own limits can be added to the vehicle. Each l
 | Speed leaving the rail | the fins need air speed to steer. Compare it with the wind |
 | Static margin at lift-off | distance from the centre of gravity to the centre of pressure, in body diameters. It must be positive |
 
-These flights show how much each input matters. The first row is the example vehicle with the demo engine, burning for 8 s.
+These flights show how much each input matters. The first row is the example vehicle with the demo engine, its design point held for 8 s. The tanks follow the burn time.
 
 | Change | Apogee | Maximum Mach | Rail speed | Static margin |
 |---|---:|---:|---:|---:|
-| **None** | **6,665 m** | **1.40** | **27.1 m/s** | **5.8** |
-| Burn time 6 s | 4,965 m | 1.15 | 28.1 m/s | 6.0 |
-| Burn time 10 s | 8,637 m | 1.62 | 26.2 m/s | 5.7 |
-| 5 kg lighter | 7,256 m | 1.58 | 29.1 m/s | 5.5 |
-| 5 kg heavier | 6,113 m | 1.25 | 25.4 m/s | 6.1 |
-| Body radius 100 mm in place of 76 mm | 5,280 m | 1.24 | 27.1 m/s | 2.9 |
-| Fin span 100 mm in place of 150 mm | 7,080 m | 1.43 | 27.1 m/s | 2.9 |
-| Rail 3 m in place of 6 m | 6,656 m | 1.40 | 19.1 m/s | 5.8 |
-| Elevation 80° in place of 85° | 6,394 m | 1.40 | 27.1 m/s | 5.8 |
-| Wind 6 m/s in place of 3 m/s | 6,597 m | 1.40 | 27.1 m/s | 5.8 |
+| **None** | **6,481 m** | **1.36** | **26.8 m/s** | **5.8** |
+| Burn time 6 s | 4,859 m | 1.13 | 27.8 m/s | 6.0 |
+| Burn time 10 s | 8,378 m | 1.58 | 25.8 m/s | 5.7 |
+| 5 kg lighter | 7,059 m | 1.54 | 28.8 m/s | 5.5 |
+| 5 kg heavier | 5,959 m | 1.22 | 25.1 m/s | 6.1 |
+| Body radius 100 mm in place of 76 mm | 5,182 m | 1.22 | 26.8 m/s | 2.9 |
+| Fin span 100 mm in place of 150 mm | 6,873 m | 1.39 | 26.8 m/s | 2.9 |
+| Rail 3 m in place of 6 m | 6,471 m | 1.36 | 18.9 m/s | 5.8 |
+| Elevation 80° in place of 85° | 6,214 m | 1.36 | 26.8 m/s | 5.8 |
+| Wind 6 m/s in place of 3 m/s | 6,413 m | 1.36 | 26.8 m/s | 5.8 |
 
 ## How far to trust the flight
 

@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, window, design, vehicle, studies, changed, walkthrough, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, igniter, vehicle, extension, studies, changed, walkthrough, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -200,7 +200,8 @@ def vehicle(b, url):
     press = "[...document.querySelectorAll('#page button')].find(e=>e.offsetParent&&e.textContent.includes(%s)).click()"
     b.js(press % "'Switch the vehicle on'")
     time.sleep(1.5)
-    b.js(press % "'Take the engine'")
+    b.js("""(()=>{const s=[...document.querySelectorAll('#page select')].find(x=>/Design point held/.test(x.textContent));s.value='steady';
+            s.dispatchEvent(new Event('change',{bubbles:true}))})()""")
     time.sleep(1)
     b.js(press % "'Fly'")
     b.wait("/Apogee/.test(document.querySelector('#vehOut').innerText)")
@@ -213,6 +214,36 @@ def vehicle(b, url):
     time.sleep(1.5)
     b.shot(OUT / "vehicle-flight.webp", "#sec-veh,#sec-flight")
     b.js(press % "'Switch the vehicle off'")
+
+
+def igniter(b, url):
+    """The Igniter stage with the made-up torch of the demo engine."""
+    open_demo(b, url)
+    stage(b, "igniter")
+    b.js("document.querySelector('#igAdd').click()")
+    b.wait(SETTLED + " && /Throat/.test(document.querySelector('#igOut').innerText)")
+    b.size(1440, 3000, 2)
+    time.sleep(1.5)
+    b.shot(OUT / "igniter.webp", "#sec-ign,#sec-igeng")
+
+
+def extension(b, url):
+    """The Nozzle extension stage with a cone of bare C-103 to an area ratio of 12."""
+    open_demo(b, url)
+    stage(b, "extension")
+    b.js("document.querySelector('#exOn').click()")
+    time.sleep(1.5)
+    for key, value in (("material", "C103"), ("val", "12"), ("ring", "yes")):
+        b.js(f"""(()=>{{const e=document.querySelector('[data-ex={key}]');e.value='{value}';e.dispatchEvent(new Event('input',{{bubbles:true}}));
+                e.dispatchEvent(new Event('change',{{bubbles:true}}))}})()""")
+        time.sleep(0.7)
+    b.js("document.querySelector('#exRun').click()")
+    time.sleep(1)
+    b.wait(SETTLED, 120)
+    b.size(1440, 3000, 2)
+    time.sleep(2)
+    print(b.js("document.querySelector('#page').innerText.slice(-3000)"))
+    b.shot(OUT / "extension.webp", "#sec-extdef,#sec-extperf,#sec-exttemp,#sec-extchecks")
 
 
 def changed(b, url):
@@ -299,12 +330,12 @@ def plan(b, url):
     b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
 
 
-GROUPS = dict(home=home, window=window, design=design, vehicle=vehicle, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, results=results, test=test, plan=plan)
+GROUPS = dict(home=home, window=window, design=design, igniter=igniter, vehicle=vehicle, extension=extension, feed=feed, studies=studies, changed=changed, walkthrough=walkthrough, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, vehicle, feed, studies, changed, walkthrough, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, igniter, vehicle, extension, feed, studies, changed, walkthrough, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

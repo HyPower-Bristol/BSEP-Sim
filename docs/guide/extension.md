@@ -28,6 +28,11 @@ Cut-backs and swaps are on the [Nozzle stage](nozzle.md), because they change th
 | Wall temperature | the hottest wall against the limit of the material |
 | Structure and joint | strength, buckling, bolts and seal, each with a margin |
 
+<figure markdown>
+![The cards of the Nozzle extension stage after a run, with a failed temperature check](../img/app/extension.webp)
+<figcaption>The demo engine with a cone of bare C-103 to an area ratio of 12.</figcaption>
+</figure>
+
 The demo engine with a cone to an area ratio of 12 loses 5.4 % of its thrust at sea level and gains above 5.8 km. The exit pressure there is only 1.06 times the separation pressure, so the flow separates below a chamber pressure of 38 bar.
 
 A radiation-cooled wall of bare C-103 on this extension reaches 1,897 K, and the strength data end at 1,366 K. The temperature check fails, and the strength and buckling checks read **NOT CHECKED**, because there are no data to check against.
