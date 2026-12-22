@@ -64,9 +64,10 @@ The report adds no physics. Each section calls the product function that owns it
 9. **Transient:**
     - start-up, firing and shutdown of circuit 0 ([transient regen](transient-regen.md), [sequence API](engine-sequence-api.md)), then the start-up stress (below);
     - with no `transient` block, the schema-default ramp, stated in the report.
-10. **Verification status:** the whole [registry](../verification/registry.md).
-11. **All flags:** sorted red, then amber, then information.
-12. **Inputs and provenance:** config path, Python version, time, the record below and the full validated config.
+10. **What-if sensitivity:** derivatives of the main results by each input, and bars over the ranges that have a source ([stated ranges](sensitivity-presets.md#stated-ranges)). Left out with `--quick` or `--no-sensitivity`.
+11. **Verification status:** the whole [registry](../verification/registry.md).
+12. **All flags:** sorted red, then amber, then information.
+13. **Inputs and provenance:** config path, Python version, time, the record below and the full validated config.
 
 ## Record kept with each result
 

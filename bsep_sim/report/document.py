@@ -262,6 +262,37 @@ def _other_injector(doc, inj):
     doc.flags(inj["flags"])
 
 
+SENS_OUT = ("T_wg_max_K", "isp_delivered_s", "isp_ideal_s", "pressure_margin_bar")
+
+
+def sensitivity_section(doc, d):
+    """Derivatives of the main results by each input, and a tornado over the ranges that have a source."""
+    r = d.sens
+    if r is None:
+        doc.p(d.sens_note or "Not run for this report.")
+        return
+    doc.p("A what-if, with no uncertainty stated: one input is moved at a time and the others are held. The derivatives come from a small step. "
+          "The bars use only ranges with a source, listed below. An input without one is held.")
+    outs = [o for o in SENS_OUT if o in r.outputs]
+    doc.table(["input", "value", "unit", *[f"d({r.outputs[o]['label'].split(',')[0].split(' (')[0]})/d(input), {r.outputs[o]['unit']} per unit" for o in outs]],
+              [[i["label"].split(" (")[0], num(i["x0"]), i["unit"], *[num(next(x["dydx"] for x in r.rows if x["input"] == i["name"] and x["output"] == o), 3) for o in outs]] for i in r.inputs],
+              num_cols=[1, *range(3, 3 + len(outs))], cls="small")
+    if not r.ranges:
+        doc.p("No input of this design has a stated range, so no bars are drawn.")
+    for o in outs if r.ranges else []:
+        if any(x["r_swing"] > 1e-3 * abs(r.base[o]) for x in r.tornado(o, True)):          # a chart of changes below 0.1 % shows nothing
+            doc.fig(f"tornado_{o}", fg.tornado(r, o, True), f"{r.outputs[o]['label']}: each input over its stated range, the others held. A what-if. No uncertainty is stated.")
+    if r.ranges:
+        doc.table(["input", "from", "to", "unit", "source"], [[x["label"].split(" (")[0], num(x["lo"]), num(x["hi"]), x["unit"], x["source"] + (f" ({x['note']})" if x["note"] else "")] for x in r.ranges],
+                  num_cols=[1, 2], cls="small")
+    if r.held:
+        label = {i["name"]: i["label"].split(" (")[0] for i in r.inputs}
+        doc.p("Held: " + "; ".join(f"{label.get(n, n)} ({why})" for n, why in r.held) + ".")
+    for i in r.inputs:
+        for w in i["failed"]:
+            doc.p(f"{i['label'].split(' (')[0]}: {w}")
+
+
 def layout(d) -> Doc:
     res, cfg, sm = d.res, d.cfg, d.res.summary
     o, c = cfg.operating, cfg.chamber
@@ -483,6 +514,9 @@ def layout(d) -> Doc:
                 first = next(r for r in d.stress if r["status"] != "ok")
                 doc.p(f"From t = {first['t']:.2f} s the wall is outside the material tables "
                       f"({first['status'].removeprefix('outside material tables: ')}).")
+
+    doc.h("What-if sensitivity", "sensitivity")
+    sensitivity_section(doc, d)
 
     doc.h("Verification status", "verification")
     if not d.registry:

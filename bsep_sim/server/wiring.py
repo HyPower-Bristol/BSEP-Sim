@@ -88,21 +88,24 @@ def sensitivity(cfg, p, ctx):
     if outs is not None and (not isinstance(outs, list) or not 1 <= len(outs) <= 12):
         raise inputs.InputError([dict(path="outputs", message="1 to 12 output names")])
     step = p.get("step", 0.05)
+    if p.get("stations") is not None and not (isinstance(p["stations"], int) and inputs.STATIONS[0] <= p["stations"] <= inputs.STATIONS[1]):
+        raise inputs.InputError([dict(path="stations", message=f"a whole number from {inputs.STATIONS[0]} to {inputs.STATIONS[1]}")])
     n_jobs = 1 + 2 * len(ins)
     ctx.own_progress()
-    ctx.progress(0.02, f"{n_jobs} analyses, one input at a time")
+    ctx.progress(0.02, f"at least {n_jobs} analyses, one input at a time")
 
     def prog(done, total):
         ctx.check()
         ctx.progress(0.03 + 0.95 * done / total, f"analysis {done} of {total}")
 
     try:
-        r = sv.sensitivity(cfg, inputs=ins, step=step, outputs=outs, ipa_table=bool(p.get("ipa_table", False)), workers=1, progress=prog)
+        r = sv.sensitivity(cfg, inputs=ins, step=step, outputs=outs, ipa_table=bool(p.get("ipa_table", False)), workers=1, progress=prog, ranges=bool(p.get("ranges", False)), stations=p.get("stations"))
     except ValueError as e:
         raise inputs.InputError([dict(path="inputs", message=str(e))]) from e
     d = r.to_dict()
     d["task"] = "sensitivity"
     d["tornado"] = {o: [x["input"] for x in r.tornado(o)] for o in r.outputs}
+    d["stated"] = {o: [x["input"] for x in r.tornado(o, True)] for o in r.outputs}
     return d
 
 

@@ -7,7 +7,8 @@ the outputs read through `optimise.metrics`. Result: a table of central differen
 output at the low and high step (tornado data).
 
 This is a WHAT-IF sensitivity, NOT an uncertainty: the step is the caller's, no input here has a stated error, and the table says what the
-model does for that step, nothing about how wrong an input may be. Design semantics: the thrust target is held, so a change of Pc re-sizes
+model does for that step, nothing about how wrong an input may be. With `ranges=True` each input that has a range with a source (optimise/stated.py) is also moved to the
+ends of that range, and only those inputs are in the tornado. The others are held and listed. Design semantics: the thrust target is held, so a change of Pc re-sizes
 the throat (fixed hardware at another Pc is `bsep throttle`)."""
 from __future__ import annotations
 
@@ -150,14 +151,20 @@ class SensitivityResult:
     notes: list = field(default_factory=list)
     label: str = LABEL
     seconds: float = 0.0
+    ranges: list | None = None                       # inputs with a stated range (stated.Range as dict), None when not asked for
+    held: list = field(default_factory=list)         # [(input, why it has no stated range)]
 
-    def tornado(self, output):
+    def tornado(self, output, stated=False):
+        """Rows of one output, widest first: over the step, or over the stated ranges."""
+        if stated:
+            r = [x for x in self.rows if x["output"] == output and x.get("r_swing") is not None and x["r_swing"] == x["r_swing"]]
+            return sorted(r, key=lambda x: -x["r_swing"])
         r = [x for x in self.rows if x["output"] == output and x["swing"] == x["swing"]]
         return sorted(r, key=lambda x: -abs(x["swing"]))
 
     def to_dict(self):
         return dict(label=self.label, config=self.config_name, tier=self.tier, ipa_table=self.ipa_table, outputs=self.outputs, base=self.base,
-                    inputs=self.inputs, rows=self.rows, skipped=self.skipped, notes=self.notes, seconds=self.seconds)
+                    inputs=self.inputs, rows=self.rows, ranges=self.ranges, held=self.held, skipped=self.skipped, notes=self.notes, seconds=self.seconds)
 
 
 def _job(args):
@@ -181,9 +188,10 @@ def _job(args):
     return vals, ""
 
 
-def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, workers=4, progress=None) -> SensitivityResult:
+def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, workers=4, progress=None, ranges=False, stations=None) -> SensitivityResult:
     """cfg: EngineConfig (or dict). inputs: names or 'name=step' strings (default DEFAULT_INPUTS); step: relative default (0.05) or '5%'.
-    outputs: metric names (default DEFAULT_OUTPUTS, those the config can supply). workers: processes (1 = in this process)."""
+    outputs: metric names (default DEFAULT_OUTPUTS, those the config can supply). workers: processes (1 = in this process).
+    ranges: also run the ends of every stated range. stations: cooling stations of every run (default the design's own)."""
     import time
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.optimise import metrics as mt
@@ -207,6 +215,13 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
             meta[n] = dict(label=m.label, unit=m.unit)
     if not outs:
         raise ValueError("no output can be computed from this config: " + "; ".join(f"{a}: {b}" for a, b in skipped))
+    if not any(n.startswith("summary:") for n in outs):                 # parts of the analysis that no output reads are left out
+        needs = {k for n in outs for k in mt.get(n).needs}
+        base.update({k: None for k in ("losses", "structures") if k not in needs})
+    if stations and base.get("cooling"):
+        for k in base["cooling"]:
+            k["n_stations"] = int(stations)
+        notes.append(f"Run with {int(stations)} cooling stations.")
     regen = not all(n in FAST_OK for n in outs)
     tier = "full analysis (cooling march)" if regen else "fast (no cooling march)"
     sel = []
@@ -233,11 +248,26 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
                 skipped.append((inp.name, "the low step takes the channel count below 1"))
                 continue
         sel.append(dict(inp=inp, x0=x0, lo=lo, hi=hi, text=text))
+    names = {s["inp"].name for s in sel}
     if not sel:
         raise ValueError("no input can be perturbed: " + "; ".join(f"{a}: {b}" for a, b in skipped))
     jobs = [(base, regen, ipa_table, outs)]
     for s in sel:
         jobs += [(perturb(base, s["inp"], s["lo"]), regen, ipa_table, outs), (perturb(base, s["inp"], s["hi"]), regen, ipa_table, outs)]
+    spans, held = [], []
+    if ranges:
+        from bsep_sim.optimise.stated import stated_ranges
+        have, none = stated_ranges(c)
+        held = [(n, w) for n, w in none.items() if n in names]
+        for s in sel:
+            r = have.get(s["inp"].name)
+            if r is None:
+                continue
+            if r.lo <= 0:
+                held.append((r.input, f"its stated range starts at {r.lo:g} {s['inp'].unit}"))
+                continue
+            spans.append((s, r))
+            jobs += [(perturb(base, s["inp"], x / s["inp"].unit_scale), regen, ipa_table, outs) for x in (r.lo, r.hi)]
     results = []
     if workers <= 1 or len(jobs) == 1:
         for j in jobs:
@@ -275,9 +305,17 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
             rows.append(dict(input=inp.name, input_label=inp.label, input_unit=inp.unit, x0=s["x0"] * k, x_lo=s["lo"] * k, x_hi=s["hi"] * k, step=s["text"],
                              output=o, output_label=meta[o]["label"], output_unit=meta[o]["unit"], y0=y0, y_lo=a, y_hi=z, dydx=dydx, elasticity=el,
                              swing=(z - a) if a == a and z == z else math.nan, curvature=(z - 2 * y0 + a) if a == a and z == z else math.nan, basis=basis))
+    for j, (s, r) in enumerate(spans):
+        (ylo, wlo), (yhi, whi) = results[1 + 2 * len(sel) + 2 * j], results[2 + 2 * len(sel) + 2 * j]
+        ins[sel.index(s)]["failed"] += [w for w in (wlo and f"low end of the range: {wlo}", whi and f"high end of the range: {whi}") if w]
+        for x in rows:
+            if x["input"] == r.input:
+                a, z = (ylo or {}).get(x["output"], math.nan), (yhi or {}).get(x["output"], math.nan)
+                ends = [q for q in (a, z, x["y0"]) if q == q]
+                x.update(r_lo=r.lo, r_hi=r.hi, ry_lo=a, ry_hi=z, r_kind=r.kind, r_source=r.source, r_swing=max(ends) - min(ends) if a == a and z == z else math.nan)
     if ipa_table:
         notes.append("IPA property table used (`ipa_table`): the wall differs from the direct-property run by about 0.1 K; see docs/models/optimise.md.")
     if "pc" in [s["inp"].name for s in sel]:
         notes.append("Pc: the thrust target is held, so the throat is re-sized; channel dimensions stay as built. The gas-side ratio table is carried by x/r_t and is "
                      "extrapolated away from the Pc it was run for. For fixed hardware at another Pc use `bsep throttle`.")
-    return SensitivityResult(c.name, tier, ipa_table, meta, b, rows, ins, skipped, notes, seconds=time.time() - t0)
+    return SensitivityResult(c.name, tier, ipa_table, meta, b, rows, ins, skipped, notes, seconds=time.time() - t0, ranges=[dict(r.to_dict(), label=s["inp"].label, unit=s["inp"].unit) for s, r in spans] if ranges else None, held=held)

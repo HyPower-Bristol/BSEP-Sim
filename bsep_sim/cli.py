@@ -230,9 +230,9 @@ def _sweep_kind(a, cfg):
 
 def _sensitivity(a, cfg):
     from bsep_sim.optimise.sensitivity import sensitivity
-    r = sensitivity(cfg, inputs=a.inputs, step=a.step, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers,
+    r = sensitivity(cfg, inputs=a.inputs, step=a.step, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers, ranges=a.ranges,
                     progress=lambda i, n: print(f"  analysis {i}/{n}", file=sys.stderr, flush=True))
-    print(f"{r.label}\n\ndesign {r.config_name}; tier: {r.tier}; {1 + 2 * len(r.inputs)} analyses in {r.seconds:.0f} s" + ("; IPA property table" if r.ipa_table else "") + "\n")
+    print(f"{r.label}\n\ndesign {r.config_name}; tier: {r.tier}; {1 + 2 * len(r.inputs) + 2 * len(r.ranges or [])} analyses in {r.seconds:.0f} s" + ("; IPA property table" if r.ipa_table else "") + "\n")
     _table([dict(input=i["name"], unit=i["unit"], base=i["x0"], step=i["step"], low=i["x_lo"], high=i["x_hi"]) for i in r.inputs], fmt=".5g")
     for i in r.inputs:
         for w in i["failed"]:
@@ -241,6 +241,15 @@ def _sensitivity(a, cfg):
         print(f"\n{m['label']} [{m['unit']}]: base {r.base[o]:.6g}   (sorted by swing = output at the high step minus the low step)")
         _table([dict(input=x["input"], step=x["step"], y_low=x["y_lo"], y_high=x["y_hi"], swing=x["swing"], dY_dX=x["dydx"], per=x["input_unit"], elasticity=x["elasticity"], basis=x["basis"])
                 for x in r.tornado(o)], fmt=".5g")
+        if r.ranges:
+            print("over the stated ranges:")
+            _table([dict(input=x["input"], low=x["r_lo"], high=x["r_hi"], unit=x["input_unit"], y_low=x["ry_lo"], y_high=x["ry_hi"], kind=x["r_kind"]) for x in r.tornado(o, True)], fmt=".5g")
+    if r.ranges is not None:
+        print("\nstated ranges:" + ("" if r.ranges else " none"))
+        for x in r.ranges:
+            print(f"  {x['input']} {x['lo']:.4g} to {x['hi']:.4g} {x['unit']}: {x['source']} ({x['note']})")
+        for k, why in r.held:
+            print(f"  {k} held: {why}")
     for k, why in r.skipped:
         print(f"skipped {k}: {why}")
     for n in r.notes:
@@ -262,6 +271,8 @@ def _sensitivity(a, cfg):
         Path(a.svg).mkdir(parents=True, exist_ok=True)
         for o in r.outputs:
             (Path(a.svg) / f"tornado_{o}.svg").write_text(fg.tornado(r, o), encoding="utf-8")
+            if r.tornado(o, True):
+                (Path(a.svg) / f"tornado_stated_{o}.svg").write_text(fg.tornado(r, o, True), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -282,10 +293,11 @@ def parser():
     p.add_argument("-o", "--out", default=None, help="report folder (default runs/<name>_report)")
     p.add_argument("--format", default="html,md", help="comma list of html, md, pdf (default html,md)")
     p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4; text and tables vector, figures 300 dpi)")
-    p.add_argument("--quick", action="store_true", help="skip the residual band and the transient")
+    p.add_argument("--quick", action="store_true", help="skip the residual band, the transient and the what-if sensitivity")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
     p.add_argument("--workers", type=int, default=None, help="worker processes for the band (default up to 6)")
+    p.add_argument("--no-sensitivity", action="store_true")
     t = sub.add_parser("transient", help="start-up/firing/shutdown of cooling circuit 0 (config transient block, "
                                          "else schema defaults)")
     t.add_argument("config")
@@ -352,6 +364,7 @@ def parser():
     se.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_sensitivity.csv)")
     se.add_argument("--json", default=None, help="also write the full result as JSON")
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
+    se.add_argument("--ranges", action="store_true", help="also move each input over its stated range: stated_errors of the design, held residuals, published ranges")
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
     from bsep_sim.engine.presets import add_cli as _add_presets
     _add_presets(sub)
@@ -719,7 +732,7 @@ def _dispatch(a, cfg):
         if bad or not fmts:
             raise ValueError(f"--format: unknown {sorted(bad)} (html, md, pdf)")
         d = build(cfg, config_path=a.config, band=not (a.quick or a.no_band),
-                  transient=not (a.quick or a.no_transient), workers=a.workers,
+                  transient=not (a.quick or a.no_transient), sensitivity=not (a.quick or a.no_sensitivity), workers=a.workers,
                   progress=lambda s: print(f"  {s}", flush=True))
         paths = write(d, a.out or f"runs/{cfg.name}_report", formats=fmts)
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "

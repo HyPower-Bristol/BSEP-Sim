@@ -16,6 +16,37 @@ Design semantics: the thrust target is held, so a Pc step re-sizes the throat wh
 
 Outputs: console table per output (sorted by swing), CSV (`--out`, long format, one row per input and output), `--json`, `--svg DIR` (one tornado SVG per output, `figures.tornado`), `--handcheck`.
 
+<a id="stated-ranges"></a>
+
+### Stated ranges (`--ranges`, `bsep_sim/optimise/stated.py`)
+
+The equal step above compares inputs, but no input moves by exactly 5 %. With `--ranges` each input that has a range with a source is also moved to the ends of that range, and a second tornado shows only those inputs. The others are held and listed with the reason. The derivatives still come from the small step. Three kinds of range are used and no others:
+
+| Kind | Inputs | Range | Source |
+|---|---|---|---|
+| Measurement | any input in `stated_errors` of the design file | value $\pm$ `plus_minus` | the `source` text of the entry, which is required |
+| Held residual | gas-side scale | measured over predicted heat flux, $1/(1 + d)$, middle 80 % of the 80 nozzle stations: 0.540 to 0.951 | `data/validation/bartz_aerojet_ethanol_residuals.csv`, NASA CR-171714 |
+| Published | channel roughness of a printed IN718 jacket | 5.3 to 33 um over all print angles | Stimpson et al. 2016, Raeymaekers and Berfield 2025 |
+
+```yaml
+stated_errors:
+- {input: coolant_T_in, plus_minus: 2.2, kind: limit, source: "thermocouple data sheet"}
+- {input: pc, plus_minus: 0.5, percent: true, kind: standard, source: "calibration certificate"}
+```
+
+`limit` means the value is inside the span, `standard` means one standard uncertainty. The heat-flux residuals apply to alcohol fuel and to Bartz 1957 as published. A design with a ratio table, another scale or the integral model gets no range for the gas side. The tests ran at 6 to 26 bar, and a design outside that is marked EXTRAPOLATED. The barrel stations are left out because some sit in the cold film near the injector, where the measured flux is close to zero (ratio down to 0.01).
+
+In the app: Results, What-if sensitivity. It runs again by itself when the design changes, with 40 cooling stations and the IPA property table (demo engine: 14 s). In the report: section What-if sensitivity, left out with `--quick` or `--no-sensitivity`.
+
+Demo engine (`demo_3kN_40bar`), peak hot wall 1163.5 K:
+
+| Input | Range | Peak hot wall, K | Jacket pressure drop, bar |
+|---|---|---|---|
+| Gas-side scale | 0.540 to 0.951 | 1023 to 1153 | 7.23 to 7.35 |
+| Channel roughness | 5.3 to 33 um | 1163.5 to 1163.5 | 3.61 to 20.0 |
+
+Checks (`tests/test_sensitivity.py`): the residual range against a separate sort of the file, the ends of a stated chamber pressure against two direct CEA calls, and the wall slope of the 40-station run against the full run (within 4 %).
+
 ### Hand checks (`validation/handcalc.sensitivity_checks`)
 
 Bands are written in the code before the comparison and not changed. TC-A design, step 5 %, direct IPA properties (`--handcheck`):

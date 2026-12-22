@@ -154,6 +154,8 @@ const WIKIMAP = {
   'orifice': ['models/injector-n2o/#sizing', 'Orifice injector sizing from flow, pressure drop and C_d.'],
   'sens': ['models/sensitivity-presets/#sensitivity', 'What-if sensitivity: one input moved by a stated step.'],
   'sens-tornado': ['models/sensitivity-presets/#sensitivity', 'Tornado: output at the low and high step of each input.'],
+  'stated-ranges': ['models/sensitivity-presets/#stated-ranges', 'Ranges that a source states: errors saved with the design, held residuals and published spans.'],
+  'stated-errors': ['models/sensitivity-presets/#stated-ranges', 'Measurement and manufacturing errors of the inputs, each with its source.'],
   'sens-table': ['models/sensitivity-presets/#sensitivity', 'Central differences and elasticities.'],
   'preset-resize': ['models/sensitivity-presets/#preset-resize', 'Resize only: new thrust or chamber pressure, shape ratios kept.'],
   'preset-reuse': ['models/sensitivity-presets/#preset-reuse', 'Hold the injector flow area and predict a fire.'],

@@ -823,7 +823,7 @@ def report(cfg, p, ctx):
     from bsep_sim.report.document import write
     name = re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60]
     out = inputs.RUNS / f"{name}_report"
-    d = build(cfg, band=bool(p.get("band", False)), transient=bool(p.get("transient", False)), workers=1,
+    d = build(cfg, band=bool(p.get("band", False)), transient=bool(p.get("transient", False)), sensitivity=bool(p.get("sensitivity", False)), workers=1,
               progress=lambda s: (ctx.check(), ctx.progress(None, s)))
     paths = write(d, out, formats=("html", "md", "pdf") if p.get("pdf") else ("html", "md"))
     return dict(task="report", files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}, folder=str(out.relative_to(inputs.ROOT)),

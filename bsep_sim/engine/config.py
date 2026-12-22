@@ -562,6 +562,24 @@ class NozzleLosses(_M):
                                          "layer when there is no cooling block (with a regen march its T_wg is used)")
 
 
+class StatedError(_M):
+    """Error of one measured or manufactured input, as its source states it. Carried by `bsep sensitivity` and `bsep uncertainty` only."""
+    input: str = Field(description="input name of the what-if table: pc, of, eta_cstar, channel_width, ...")
+    plus_minus: float = Field(gt=0, description="half width, in the unit of the what-if table (bar, mm, um, K, N), or in percent of the value")
+    percent: bool = Field(False, description="plus_minus is in percent of the value")
+    kind: Literal["standard", "limit"] = Field("limit", description="standard: one standard uncertainty. limit: the value is inside +- plus_minus")
+    source: str = Field(min_length=4, description="where the number is stated: data sheet, calibration certificate, inspection report")
+
+    @model_validator(mode="after")
+    def _known(self):
+        from bsep_sim.optimise.sensitivity import INPUTS
+        if self.input not in INPUTS:
+            raise ValueError(f"unknown input '{self.input}'; choose from {', '.join(INPUTS)}")
+        if INPUTS[self.input].integer:
+            raise ValueError(f"{self.input} is a count and has no measurement error")
+        return self
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -586,6 +604,7 @@ class EngineConfig(_M):
                                        "None = no limits beyond the feed margin")
     limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}; "
                                 "overrides the profile; a null entry removes one")
+    stated_errors: list[StatedError] | None = Field(None, description="errors of the inputs with their source; no error is assumed for an input that is not listed")
     liner: Literal[LINERS] = Field("IN718", description="liner material CONDITION (bsep_sim.materials.liner names; "
                                    "properties and sources in bsep_sim.materials.registry). IN718 conditions use the "
                                    "structures.*_condition tables; every other condition takes its structural properties "
@@ -600,6 +619,13 @@ class EngineConfig(_M):
         if isinstance(d, dict) and isinstance(d.get("cooling"), dict):
             d = {**d, "cooling": [d["cooling"]]}
         return d
+
+    @model_validator(mode="after")
+    def _one_error_each(self):
+        n = [e.input for e in self.stated_errors or []]
+        if len(set(n)) != len(n):
+            raise ValueError("stated_errors: " + ", ".join(sorted({x for x in n if n.count(x) > 1})) + " is listed more than once")
+        return self
 
     @model_validator(mode="after")
     def _size_limits(self):

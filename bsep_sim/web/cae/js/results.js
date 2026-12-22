@@ -201,14 +201,14 @@
       body = '<div class="xyt"><div class="cbd scrolly">' + dt([['Quantity'], ['Value', 1], ['Status'], ['Limit'], ['Check'], ['Source']], rows) + '<div class="hint">' + H(d.legend || '') + '</div></div></div><div class="figrow">' + ['contour', 'section', 'wall'].map(k => '<div class="xyt"><div class="cbd dsfig">' + (d.figures[k] || '') + '</div></div>').join('') + '</div>'; }
     return { html: '<div class="xyt">' + cap('datasheet', 'Datasheet', 'one page: status, limit, check and source of each row') + '<div class="cbd">' + head + '</div></div>' + body };
   };
-  const RP = { res: null, err: null, busy: false, band: false, tr: false, name: '' };
+  const RP = { res: null, err: null, busy: false, band: false, tr: false, sens: true, name: '' };
   const pgReport = () => {
     const o = RP.res && RP.res.urls;
-    return { html: '<div class="xyt">' + cap('report', 'Design report', 'HTML, Markdown, data and PDF for the design on screen') + '<div class="cbd"><div class="optrow"><label><input type="checkbox" data-rpo="band"' + (RP.band ? ' checked' : '') + '> Include the residual band (slow)</label><label><input type="checkbox" data-rpo="tr"' + (RP.tr ? ' checked' : '') + '> Include start-up and shutdown (slow)</label></div><div class="act"><button class="bt def" id="rp-go">Build the report</button><button class="bt" id="rp-pdf">Build the report with a PDF</button><button class="bt" id="rp-zip">Download the data (zip)</button></div>'
+    return { html: '<div class="xyt">' + cap('report', 'Design report', 'HTML, Markdown, data and PDF for the design on screen') + '<div class="cbd"><div class="optrow"><label><input type="checkbox" data-rpo="band"' + (RP.band ? ' checked' : '') + '> Include the residual band (slow)</label><label><input type="checkbox" data-rpo="sens"' + (RP.sens ? ' checked' : '') + '> Include the what-if sensitivity (about 30 s)</label><label><input type="checkbox" data-rpo="tr"' + (RP.tr ? ' checked' : '') + '> Include start-up and shutdown (slow)</label></div><div class="act"><button class="bt def" id="rp-go">Build the report</button><button class="bt" id="rp-pdf">Build the report with a PDF</button><button class="bt" id="rp-zip">Download the data (zip)</button></div>'
       + (RP.busy ? '<div class="hint">' + GL.running + ' Building the report. This takes from about 10 seconds to a few minutes.</div>' : '') + (RP.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(RP.err) + '</span></div>' : '')
       + (RP.res ? '<div class="banner ok">' + GL.pass + '<span>Report built in ' + fmt(RP.res.seconds, 1) + ' s for ' + H(RP.name) + '. ' + Object.entries(o || {}).filter(([k]) => ['html', 'md'].includes(k)).map(([k, u]) => '<a href="' + H(u) + '" target="_blank" rel="noopener">Open ' + k.toUpperCase() + '</a>').join(' ') + (RP.res.files && RP.res.files.pdf ? ' <a href="/files/runs/' + H(RP.res.files.pdf) + '" download>Download the PDF</a>' : '') + '</span></div>' + (o && o.html ? '<iframe class="rpframe" title="Report preview" src="' + H(o.html) + '"></iframe>' : '') : '') + '</div></div>' };
   };
-  const rpGo = async pdf => { RP.busy = true; RP.err = null; RP.name = engine.cfg.name; render(); try { RP.res = await api('POST', '/api/export/report', Object.assign(engine.body(), { params: { band: RP.band, transient: RP.tr, pdf: !!pdf } })); } catch (e) { RP.err = e.message; RP.res = null; } RP.busy = false; render(); };
+  const rpGo = async pdf => { RP.busy = true; RP.err = null; RP.name = engine.cfg.name; render(); try { RP.res = await api('POST', '/api/export/report', Object.assign(engine.body(), { params: { band: RP.band, transient: RP.tr, sensitivity: RP.sens, pdf: !!pdf } })); } catch (e) { RP.err = e.message; RP.res = null; } RP.busy = false; render(); };
 
   /* ================================================================== checks and trust ================================================================== */
   const VERD = { 'lines up': ['ok', 'Lines up'], 'explained difference': ['warn', 'Explained difference'], 'does not line up': ['fail', 'Does not line up'] };
@@ -240,6 +240,45 @@
     const r = stationRows(); if (!r.length) return { html: '<div class="xyt"><div class="cbd">' + (cool() ? wait('The cooling march is running') : needCool()) + '</div></div>' };
     return { html: '<div class="xyt">' + cap('wall-temp', 'Solver stations', r.length + ' rows; click a row to set the station', csvBtn('stations', 'Export CSV')) + '<div class="cbd scrolly tall">' + dt([['x, mm', 1], ['Hot wall, ' + ku('T'), 1], ['Coolant-side wall, ' + ku('T'), 1], ['Coolant, ' + ku('T'), 1], ['Heat flux, MW/m²', 1], ['Pressure, ' + ku('P') + '(abs)', 1], ['Speed, m/s', 1], ['Coefficient, W/(m² K)', 1]], r.map((s, i) => ({ cls: A.cursor != null && Math.abs(s[0] - A.cursor) < 0.6 ? 'sel' : '', cells: [fmt(s[0], 1) + '<i data-x="' + s[0] + '"></i>', fmt(kT(s[1]), 1), fmt(kT(s[2]), 1), fmt(kT(s[3]), 1), fmt(s[4], 3), fmt(kB(s[5]), 2), fmt(s[6], 1), fmt(s[7])] }))) + '</div></div>' };
   };
+  /* What-if sensitivity of the open design: runs by itself when the design has settled. */
+  const SE = { out: null, by: 'stated', add: false };
+  const SEP = { ranges: true, ipa_table: true, step: 0.05, stations: 40, outputs: ['T_wg_max_K', 'isp_ideal_s', 'T_coolant_out_K', 'jacket_dp_bar', 'pressure_margin_bar'] };
+  const unit_ = u => (u === '-' ? '' : u === 'um' ? 'µm' : H(u));
+  const short = s => H(String(s).replace(/ \(.*/, ''));
+  const pgSens = () => {
+    const ready = !engine.blocked() && !engine.stale1() && (!cool() || engine.ready2()), t = C.task('sens', 'sensitivity', cool() ? SEP : Object.assign({}, SEP, { outputs: ['isp_ideal_s', 'cstar_m_s', 'mdot_kg_s', 'r_t_mm'] }), { run: ready, label: 'What-if sensitivity', stage: 'cooling' }), d = t && !t.old ? t.d : null, pr = engine.s.tprog.sensitivity || {};
+    if (!SE.meta) api('GET', '/api/sensitivity/meta').then(m => { SE.meta = m; render(); }, () => { SE.meta = { inputs: [] }; });
+    let h = '';
+    if (t && t.err && !t.old) h += '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>';
+    else if (!d) h += '<div class="xyt"><div class="cbd">' + (ready || !cool() ? C.waitBox(GL.running + ' <span id="se-msg">' + H(pr.msg || 'One input at a time') + '</span>') : wait('The cooling march is running')) + '</div></div>';
+    else {
+      const outs = Object.keys(d.outputs); SE.out = outs.includes(SE.out) ? SE.out : outs.includes('T_wg_max_K') ? 'T_wg_max_K' : outs[0]; const o = d.outputs[SE.out], u = o.unit === '-' ? '' : ' ' + H(o.unit), st = SE.by === 'stated';
+      const rows = d.rows.filter(r => r.output === SE.out), bars = (st ? d.stated : d.tornado)[SE.out].map(n => rows.find(r => r.input === n)).filter(r => (st ? r.r_swing : Math.abs(r.swing)) > 0);
+      const svg = bars.length ? C.tornado(bars.map(r => st ? { label: r.input_label, unit: r.input_unit, x_lo: r.r_lo, x_hi: r.r_hi, y_lo: r.ry_lo, y_hi: r.ry_hi, y0: r.y0 } : { label: r.input_label, unit: r.input_unit, x_lo: r.x_lo, x_hi: r.x_hi, y_lo: r.y_lo, y_hi: r.y_hi, y0: r.y0 }), st) : '<div class="empty">' + (st && !d.ranges.length ? 'No input of this design has a stated range.' : 'No input moves this result.') + '</div>';
+      h += '<div class="xyt">' + cap('sens-tornado', 'What-if: ' + H(o.label), st ? 'each input over its stated range, the others held' : 'each input moved by 5 %, the channel count by 1, the others held', '<select id="se-out">' + outs.map(k => '<option value="' + k + '"' + (k === SE.out ? ' selected' : '') + '>' + H(d.outputs[k].label) + '</option>').join('') + '</select>')
+        + '<div class="cbd"><div class="seg" data-seby="1">' + [['stated', 'Stated ranges'], ['step', 'Equal steps']].map(v => '<button data-v="' + v[0] + '" class="' + (SE.by === v[0] ? 'on' : '') + '">' + v[1] + '</button>').join('') + '</div><div class="hint">A what-if. No uncertainty is stated.' + (cool() ? ' Run with 40 cooling stations.' : '') + '</div><div class="key2">' + (st ? '<span><i class="kf"></i>low to high end of the range</span>' : '<span><i class="kf"></i>input lower</span><span><i class="kg"></i>input higher</span>') + '<span>this design ' + fmt(d.base[SE.out], dig(d.base[SE.out])) + u + '</span></div><div style="overflow-x:auto">' + svg + '</div></div></div>';
+      h += '<div class="xyt">' + cap('sens-table', 'Derivatives of ' + H(o.label), 'central differences') + '<div class="cbd" style="overflow-x:auto">' + dt([['Input'], ['Derivative,' + (u || ' 1') + ' per unit', 1], ['Value', 1], ['Unit'], ['% per %', 1]], rows.map(r => ({ cells: [short(r.input_label), r.dydx == null || !isFinite(r.dydx) ? 'not solved' : r.dydx === 0 ? '0' : fmt(r.dydx, dig(r.dydx) + 1), fmt(r.x0, dig(r.x0)), unit_(r.input_unit), r.elasticity == null || !isFinite(r.elasticity) ? '' : fmt(r.elasticity, 3)] }))) + d.inputs.filter(i => i.failed.length).map(i => '<div class="hint">' + short(i.label) + ': ' + H(CAE_FIX.plain(i.failed.join('. ').replace(/\b[A-Z]\w*Error: /g, ''))) + '</div>').join('') + '</div></div>';
+      const lab = Object.fromEntries(d.inputs.map(i => [i.name, i.label]));
+      h += '<div class="xyt">' + cap('stated-ranges', 'Stated ranges', 'what the bars use') + '<div class="cbd" style="overflow-x:auto">' + dt([['Input'], ['From', 1], ['To', 1], ['Unit'], ['Source']], d.ranges.map(r => ({ cells: [short(r.label), fmt(r.lo, dig(r.lo)), fmt(r.hi, dig(r.hi)), unit_(r.unit), H(r.source) + (r.note ? '<div class="hint" style="padding:0">' + H(r.note) + '</div>' : '')] })).concat(d.held.map(x => ({ cells: [short(lab[x[0]] || x[0]), '', '', '', 'Held: ' + H(x[1])] })))) + '</div></div>';
+    }
+    return { html: h + errorsCard() };
+  };
+  const errorsCard = () => {
+    const L = engine.cfg.stated_errors || [], ins = ((SE.meta || {}).inputs || []).filter(i => !i.integer), by = Object.fromEntries(ins.map(i => [i.name, i])), free = ins.filter(i => !L.some(e => e.input === i.name));
+    return '<div class="xyt">' + cap('stated-errors', 'Errors of the inputs', 'saved with the design, each with its source') + '<div class="cbd" style="overflow-x:auto">' + (L.length ? dt([['Input'], ['±', 1], ['Unit'], ['Meaning'], ['Source'], ['']], L.map((e, i) => ({ cells: [short((by[e.input] || {}).label || e.input), fmt(e.plus_minus, dig(e.plus_minus)), e.percent ? '%' : unit_((by[e.input] || {}).unit || ''), e.kind === 'standard' ? 'Standard uncertainty' : 'Limits', H(e.source), '<button class="bt sm" data-sedel="' + i + '">Remove</button>'] }))) : '<div class="hint">None stated.</div>')
+      + (SE.add ? '<div class="rowf"><label>Input</label><select id="se-in">' + free.map(i => '<option value="' + i.name + '">' + short(i.label) + (i.unit === '-' ? '' : ', ' + unit_(i.unit)) + '</option>').join('') + '</select><label>±</label><input id="se-pm" size="7" inputmode="decimal"><select id="se-pc"><option value="">in its unit</option><option value="1">%</option></select><select id="se-kind"><option value="limit">Limits</option><option value="standard">Standard uncertainty</option></select></div><div class="rowf"><label>Source</label><input id="se-src" size="34" placeholder="data sheet, certificate, report"><button class="bt def" id="se-ok">Add</button><button class="bt sm" id="se-no">Close</button></div>' : '<div class="act"><button class="bt sm" id="se-add">Add an error...</button></div>') + (SE.msg ? '<div class="banner bad">' + GL.fail + '<span>' + H(SE.msg) + '</span></div>' : '') + '</div></div>';
+  };
+  const wireSens = root => {
+    segs(root, 'data-seby', v => { SE.by = v; render(); }); const s = q('#se-out', root); if (s) s.onchange = () => { SE.out = s.value; render(); };
+    const set = L => { SE.msg = ''; engine.edit({ stated_errors: L.length ? L : null }); render(); };
+    qa('[data-sedel]', root).forEach(b => b.onclick = () => set((engine.cfg.stated_errors || []).filter((_, i) => i !== +b.dataset.sedel)));
+    const a = q('#se-add', root); if (a) a.onclick = () => { SE.add = true; render(); }; const n = q('#se-no', root); if (n) n.onclick = () => { SE.add = false; SE.msg = ''; render(); };
+    const ok = q('#se-ok', root); if (ok) ok.onclick = () => {
+      const pm = num(q('#se-pm', root).value), src = q('#se-src', root).value.trim(); if (!isNum(pm) || pm <= 0) { SE.msg = 'Give a value above 0.'; ok.blur(); return render(); } if (src.length < 4) { SE.msg = 'Give the source of the number.'; ok.blur(); return render(); }
+      SE.add = false; ok.blur(); set((engine.cfg.stated_errors || []).concat([{ input: q('#se-in', root).value, plus_minus: pm, percent: !!q('#se-pc', root).value, kind: q('#se-kind', root).value, source: src }]));
+    };
+  };
+  engine.on('taskprog', () => { const m = q('#se-msg'), p = engine.s.tprog.sensitivity; if (m && p && p.msg) m.textContent = p.msg; });
   const VF = { rows: null, err: null, busy: false, tab: null };
   const VSTAT = { VERIFIED: ['pass', 'Verified'], 'VALIDATED-WITH-RESIDUAL': ['pass', 'Validated, with a residual'], 'CROSS-CHECKED': ['idle', 'Cross-checked'], PENDING: ['warn', 'Pending'], BLOCKED: ['fail', 'Blocked'] };
   const pgVerify = () => {
@@ -250,14 +289,14 @@
   };
 
   /* ================================================================== registration and wiring ================================================================== */
-  const PG = { 'r:charts': pgCharts, 'r:heat': pgHeat, 'r:wall3d': pgWall3d, 'r:cfd': pgCfd, 'r:compare': pgCompare, 'r:report': pgReport, 'r:datasheet': pgDatasheet, 'r:hand': pgHand, 'r:warn': pgWarn, 'r:station': pgStation, 'r:verify': pgVerify };
+  const PG = { 'r:charts': pgCharts, 'r:heat': pgHeat, 'r:wall3d': pgWall3d, 'r:cfd': pgCfd, 'r:compare': pgCompare, 'r:report': pgReport, 'r:datasheet': pgDatasheet, 'r:hand': pgHand, 'r:warn': pgWarn, 'r:station': pgStation, 'r:sens': pgSens, 'r:verify': pgVerify };
   const pid = () => (A.emb && PG[A.emb.page] ? A.emb.page : null);
   let busy = false;
   const render = C.renderResults = () => {
     const id = pid(); if (!id || A.tab !== 'results') return; const c = q('#content'), nat = q('#nat'); if (!c || !nat) return; if (!T1()) { nat.innerHTML = '<div class="natpage">' + wait('Waiting for the first calculation') + '</div>'; return; }
     const ae = document.activeElement; if (ae && nat.contains(ae) && ae.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(ae.type)) return;
     const st = window.scrollY; C.clearCharts(); C.onCursor(C.natCursor); let p; try { p = PG[id](); } catch (e) { console.error(e); p = { html: '<div class="banner bad">' + GL.fail + '<span>' + H(e.message) + '</span></div>' }; }
-    nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + p.html + '</div>'; wire(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
+    nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + p.html + '</div>'; wire(nat); if (id === 'r:sens') wireSens(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
   };
   const dbRender = (() => { let t; return () => { clearTimeout(t); t = setTimeout(render, 140); }; })();
   const segs = (root, sel, f) => qa('[' + sel + ']', root).forEach(sg => qa('button', sg).forEach(b => b.onclick = () => f(b.dataset.v)));
@@ -281,10 +320,10 @@
     const f = q('#impFile', root); if (f) f.onchange = () => { const file = f.files[0]; if (!file) return; const rd = new FileReader(); rd.onload = () => { const rows = String(rd.result).split(/\r?\n/).map(l => l.split(/[,;\t]+/).map(num)).filter(r => r.length >= 2 && isNum(r[0]) && isNum(r[1])); if (rows.length < 2) { C.log('The file has no two numeric columns.', 'e'); return; } rows.sort((a, b) => a[0] - b[0]); C.resFig.imp.name = file.name.replace(/\.[^.]+$/, ''); C.resFig.imp.x = rows.map(r => r[0]); C.resFig.imp.y = rows.map(r => r[1]); render(); }; rd.readAsText(file); };
     const ic = q('#impClr', root); if (ic) ic.onclick = () => { C.resFig.imp.x = C.resFig.imp.y = null; render(); };
   };
-  const TITLES = { 'r:charts': 'Results: Charts', 'r:heat': 'Results: Heatmaps', 'r:wall3d': 'Results: 3-D wall', 'r:cfd': 'Results: CFD gallery', 'r:compare': 'Results: Compare designs', 'r:report': 'Results: Report', 'r:datasheet': 'Results: Datasheet', 'r:hand': 'Results: Hand checks', 'r:warn': 'Results: Warnings', 'r:station': 'Results: Station data', 'r:verify': 'Results: Verification' };
+  const TITLES = { 'r:charts': 'Results: Charts', 'r:heat': 'Results: Heatmaps', 'r:wall3d': 'Results: 3-D wall', 'r:cfd': 'Results: CFD gallery', 'r:compare': 'Results: Compare designs', 'r:sens': 'Results: What-if sensitivity', 'r:report': 'Results: Report', 'r:datasheet': 'Results: Datasheet', 'r:hand': 'Results: Hand checks', 'r:warn': 'Results: Warnings', 'r:station': 'Results: Station data', 'r:verify': 'Results: Verification' };
   Object.keys(PG).forEach(p => { C.natPages[p] = { title: TITLES[p], mount: () => render(), after: () => dbRender() }; });
   ST.RESULTS.length = 0;
-  [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
+  [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.4b', 'What-if sensitivity', 'r:sens'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
   ['tier1', 'tier2', 'hand', 'losses', 'load'].forEach(e => engine.on(e, () => { if (pid()) dbRender(); }));
   document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.wi !== undefined) return; });
   window.addEventListener('resize', () => { if (pid()) dbRender(); });
