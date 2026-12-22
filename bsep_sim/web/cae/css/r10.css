@@ -37,6 +37,7 @@
 .skel{background:linear-gradient(90deg,#e8eaee 25%,#f3f4f6 45%,#e8eaee 65%);background-size:300% 100%;animation:skshim 1.3s linear infinite}
 @keyframes skshim{0%{background-position:100% 0}100%{background-position:-100% 0}}
 .skelw{padding:8px 0}
+.cardwait{padding:0 10px}
 .skelw .skl{font-size:12px;color:#6b7280;margin-bottom:8px}
 .skelw .skl svg.g{width:14px;height:14px;vertical-align:-2px}
 .skel.chart{height:150px;border-bottom:1px solid #c9ccd2;border-left:1px solid #c9ccd2}

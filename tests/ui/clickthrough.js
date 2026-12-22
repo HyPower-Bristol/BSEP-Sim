@@ -148,8 +148,8 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
           if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
           if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
         }
-        /* rows of the material, make and test pages open the wiki; a list of files and the second line of a form are none */
-        if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
+        /* rows of the material, make and test pages open the wiki; a list of files or parts to pick from and the second line of a form are none */
+        if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list,tr[data-cadsel]') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
         if (name === 'Results') { const vp = () => ((document.querySelector('#vp') || { textContent: '' }).textContent.match(/(Primary var|Model): .*?(?= Y scale)/) || [''])[0], was = vp(); CAE.drawView(); if (vp() !== was) note('VIEWPORT shows "' + was + '", the page is on "' + vp() + '"'); }
         nodes.push(name + ': ' + label);
       }
@@ -278,6 +278,15 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     CAE.setTab('model'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
     for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await page(n.label); }
     return seen;
+  };
+
+  /* while the march or a job is on its way, no card of a branch page is a title over nothing */
+  window.__waiting = async () => {
+    const seen = [], held = [], run = engine.run, look_ = async what => { CAE.setTab('model'); for (const id of Object.keys(CAE.BRANCH_VIEW)) { step = 'waiting: ' + what + ', ' + id; CAE.selectNode(id); await sleep(450); const b = blankCards(); if (b.length) note('WAITING card with only its title: ' + b); } seen.push('Waiting: ' + what); };
+    engine.run = (...a) => new Promise((yes, no) => held.push([a, yes, no])); CAE.A.tk = {}; await look_('for a job');
+    const t2 = engine.s.t2; Object.defineProperty(engine.s, 't2', { get: () => null, set: () => { }, configurable: true }); CAE.pageRefresh(true); await look_('for the march');
+    Object.defineProperty(engine.s, 't2', { value: t2, writable: true, configurable: true, enumerable: true }); engine.run = run; held.forEach(([a, yes, no]) => run.apply(engine, a).then(yes, no)); CAE.pageRefresh(true); await settle();
+    for (let i = 0; i < 600 && Object.values(CAE.A.tk).some(t => t.busy); i++) await sleep(100); await sleep(400); step = 'waiting: after'; if (document.querySelector('#body .cardwait .skelw')) note('WAITING stays after the result'); return seen;
   };
 
   /* Limit and Range chips on designs other than the demo engine: no value while the march runs or after it refused an edit, the reason when the wall
