@@ -159,6 +159,7 @@ nav:
           - Streamlines and the sonic line: models/flow-lines.md
           - Exhaust on the stand: models/exhaust-loads.md
           - Bell contours: models/nozzle-moc.md
+          - Bell inside a length: models/nozzle-optimise.md
           - Flow separation and side loads: models/nozzle-separation.md
           - 2-D nozzle flow (Euler): models/fast-cfd.md
       - Propellants and properties:

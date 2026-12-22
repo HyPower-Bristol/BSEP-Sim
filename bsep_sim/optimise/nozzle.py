@@ -34,10 +34,11 @@ class _Rater:
 
     def __init__(self, cfg, res):
         from bsep_sim.engine.analysis import moc_gamma, stations
+        from bsep_sim.nozzle import performance
         from bsep_sim.thermochem import cea
         o = cfg.operating
         self.cfg, self.o, self.r_t, self.r1 = cfg, o, float(res.contour.r_t), cfg.chamber.r1_over_rt
-        self.gamma, self.cstar = moc_gamma(cfg), float(res.cstar)
+        self.gamma, self.cstar, self.expansion = moc_gamma(cfg), float(res.cstar), performance.expansion_of(cfg)
         self.mu = cea.chamber_transport(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop).mu
         self.wall, self.wall_note = None, "no wall temperature: the design has no cooling circuit and no losses.t_wall_over_t0"
         if res.regen is not None:
@@ -55,7 +56,7 @@ class _Rater:
 
         from bsep_sim.nozzle import performance
         o = self.o
-        f = lambda e: performance.cea_pc_over_pe(o.pc, o.of, float(e), o.ipa_dfh_source, o.frozen, o.prop) * o.p_amb - o.pc  # noqa: E731
+        f = lambda e: performance.pc_over_pe(o.pc, o.of, float(e), o.ipa_dfh_source, o.frozen, o.prop, **self.expansion) * o.p_amb - o.pc  # noqa: E731
         return EPS_HIGH if f(EPS_HIGH) <= 0 else EPS_LOW if f(EPS_LOW) >= 0 else float(brentq(f, EPS_LOW, EPS_HIGH, xtol=1e-3))
 
     def analyse(self, **chamber):
@@ -95,7 +96,7 @@ class _Rater:
         from bsep_sim.engine.analysis import G0
         o, con = self.o, res.contour
         eps = float((con.radius(con.x_exit) / con.r_t) ** 2)
-        ratio = performance.cea_pc_over_pe(o.pc, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop)
+        ratio = performance.pc_over_pe(o.pc, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop, **self.expansion)
         cf_div = performance.delivered_cf(res.perf.cf_vac, o.pc, o.pc / ratio, o.p_amb, eps, lam)
         drag = None
         if self.wall is not None:

@@ -45,7 +45,7 @@ class Plain(N._Rater):
     count = 0
 
     def __init__(self, cfg, res):
-        self.cfg, self.o, self.r_t, self.gamma, self.wall_note, self.seen = cfg, cfg.operating, float(res.contour.r_t), 1.236, "made up", {}
+        self.cfg, self.o, self.r_t, self.gamma, self.wall_note, self.seen, self.expansion = cfg, cfg.operating, float(res.contour.r_t), 1.236, "made up", {}, {}
 
     def one(self, eps, length):
         o, c = self.o, self.cfg.chamber
@@ -145,7 +145,7 @@ def test_the_bell_beats_its_neighbours_and_the_design_reproduces_it(cfg, res, mo
 
 def test_hand_calculation():
     """Kept result of the demo engine against the one-dimensional thrust coefficient at one gamma. With the divergence factor of the net the hand gain
-    is 0.71 %, the optimiser has 0.74 %. The adapted area ratio by hand is within 5 %."""
+    is 0.71 %, the optimiser has 0.74 %. The adapted area ratio is 5.58 by hand and 5.52 in the software."""
     o = json.loads((KEPT / "demo_length_259.8.json").read_text(encoding="utf-8"))
     pa = 101325 / 40e5
     cf = {}
@@ -155,7 +155,7 @@ def test_hand_calculation():
         assert cf[k] == pytest.approx(o[k]["cf_inviscid"], rel=5e-3)
     hand, tool = cf["best"] / cf["start"] - 1, o["best"]["cf_inviscid"] / o["start"]["cf_inviscid"] - 1
     assert hand == pytest.approx(0.0071, abs=1e-4) and tool == pytest.approx(0.0074, abs=1e-4)
-    assert brentq(lambda e: ideal(e, o["gamma"])[0] - pa, 2, 20) == pytest.approx(o["adapted_eps"], rel=0.05)
+    assert brentq(lambda e: ideal(e, o["gamma"])[0] - pa, 2, 20) == pytest.approx(5.577, abs=2e-3) and o["adapted_eps"] == pytest.approx(5.522, abs=2e-3)
 
 
 def test_kept_results(cfg):
@@ -195,7 +195,7 @@ def test_command_and_server_task(cfg, tmp_path, monkeypatch, capsys):
     assert cli.main(["nozzle", str(DEMO), "--max-length", "259.8", "-o", str(out), "--save", str(new)]) == 0
     text, o = capsys.readouterr().out, json.loads(out.read_text(encoding="utf-8"))
     assert "Best at each length" in text and o["limits"]["length"] == pytest.approx(0.2598) and io.load(new).chamber.eps == pytest.approx(o["best"]["eps"], abs=1e-4)
-    assert cli.main(["nozzle", str(DEMO)]) == 2 and "largest length" in capsys.readouterr().out
+    assert cli.main(["nozzle", str(DEMO)]) != 0 and "largest length" in capsys.readouterr().err
     from bsep_sim.server import inputs, tier3
     seen = []
 
@@ -208,3 +208,18 @@ def test_command_and_server_task(cfg, tmp_path, monkeypatch, capsys):
     for bad in ({}, dict(max_length="a"), dict(max_length=0.2598, flow="yes"), dict(length=1)):
         with pytest.raises(inputs.InputError):
             tier3.TASKS["nozzle_optimise"](cfg, bad, Ctx())
+
+
+@pytest.mark.parametrize("option", [dict(), dict(finite_area=True), dict(freeze_eps=2.0), dict(frozen=True)])
+def test_the_rating_has_the_expansion_of_the_design(cfg, option):
+    """Finite-area chamber, freeze point and frozen flow change the exit pressure. The thrust coefficient before friction is that of the ordinary analysis."""
+    c = cfg.model_copy(update=dict(operating=cfg.operating.model_copy(update=option), cooling=None, structures=None, transient=None, injector=None, losses=None))
+    res = analyze(c, run_regen=False)
+    rater = N._Rater(c, res)
+    d = rater.bell(4.6, 0.0591)
+    a = analyze(N._bare(c, r_t=rater.r_t, divergent="toc", eps=4.6, l_frac=d["l_frac"], theta_n_deg=None, theta_e_deg=None, alpha_deg=None), run_regen=False)
+    assert d["cf_inviscid"] == pytest.approx(a.summary["cf_sl_div"], rel=1e-6)
+    e = rater.adapted()
+    b = analyze(N._bare(c, r_t=rater.r_t, divergent="toc", eps=e, l_frac=1.0, theta_n_deg=None, theta_e_deg=None, alpha_deg=None), run_regen=False)
+    from bsep_sim.engine.analysis import exit_pressure
+    assert exit_pressure(b) == pytest.approx(c.operating.p_amb, rel=2e-3)

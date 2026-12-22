@@ -401,6 +401,8 @@ def parser():
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
     from bsep_sim.cad.cli import add_cli as _add_cad
     _add_cad(sub)
+    from bsep_sim.optimise.nozzle_cli import add_cli as _add_nozzle
+    _add_nozzle(sub)
     pp = sub.add_parser("propellants", help="propellant pairs side by side at their best O/F: Isp, c*, Tc, densities")
     pp.add_argument("config", nargs="?", default=None, help="take Pc, area ratio, ambient pressure and a user-defined propellant from this config")
     pp.add_argument("--pairs", nargs="+", default=None, metavar="OX/FUEL", help="for example LOX/IPA N2O/ETHANOL LOX/ETHANOL:w=0.1 (default: all six pairs)")
@@ -462,7 +464,6 @@ def parser():
     from bsep_sim.flight.cli import add_cli as _add_flight
     _add_flight(sub)
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
-    sub.add_parser("nozzle", help="bell with the highest delivered thrust at sea level inside a length; `bsep nozzle --help`")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
     mg = sub.add_parser("migrate", help="upgrade an older design or as-built engine file to the current schema: shows the diff, "
@@ -681,9 +682,6 @@ def main(argv=None):
     if argv[:1] == ["cfd"]:
         from bsep_sim.cfd.__main__ import main as _cfd
         return _cfd(argv[1:])
-    if argv[:1] == ["nozzle"]:
-        from bsep_sim.optimise.nozzle_cli import main as _nozzle
-        return _nozzle(argv[1:])
     a = parser().parse_args(argv)
     if not a.debug:
         from bsep_sim import quiet
@@ -878,6 +876,9 @@ def _dispatch(a, cfg):
     elif a.cmd == "manifold":
         from bsep_sim.feed.manifold_cli import cli_main as _manifold
         return _manifold(a, cfg)
+    elif a.cmd == "nozzle":
+        from bsep_sim.optimise.nozzle_cli import cli_main as _nozzle
+        return _nozzle(a, cfg)
     elif a.cmd == "igniter":
         from bsep_sim.igniter.cli import cli_main as _igniter
         return _igniter(a, cfg)
