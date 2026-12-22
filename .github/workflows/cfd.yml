@@ -1,0 +1,132 @@
+name: cfd
+
+# Runs named OpenFOAM cases (python -m bsep_sim.cfd list) on hosted runners. Started by hand with a case name, or by a push
+# to a cfd-run/... branch that changes .github/cfd-run.txt (one case name per line). It has no pull request trigger and
+# does not start on other pushes. Logs and artifacts are public: demo, made-up and published geometry only.
+#
+# The solver stops itself after TIME_LIMIT seconds and writes its fields. Part 2 picks them up and carries on.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: "case names, separated by spaces"
+        required: true
+        default: duct_coarse
+  push:
+    branches: ["cfd-run/**"]
+    paths: [".github/cfd-run.txt"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cfd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: opencfd/openfoam-run:2606@sha256:4229997e74defb81548222d511b8e3b95b98305e5df41b8e88b031813fe47eeb
+  TIME_LIMIT: "18000"
+
+jobs:
+  pick:
+    if: github.repository == 'HyPower-Bristol/BSEP-Sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      cases: ${{ steps.list.outputs.cases }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: list
+        env:
+          ASKED: ${{ inputs.cases }}
+        run: |
+          [ -n "$ASKED" ] || ASKED=$(cat .github/cfd-run.txt)
+          for c in $ASKED; do [[ "$c" =~ ^[a-z0-9_]+$ ]] || { echo "bad case name"; exit 1; }; done
+          echo "cases=$(printf '%s\n' $ASKED | jq -Rnc '[inputs | select(length > 0)]')" >> "$GITHUB_OUTPUT"
+
+  part1:
+    needs: pick
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        case: ${{ fromJSON(needs.pick.outputs.cases) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PART: "1"
+      CASE: ${{ matrix.case }}
+    steps: &steps
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: restart
+        if: env.PART == '2'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: restart-${{ matrix.case }}
+          path: restart
+      - id: go
+        run: |
+          if [ "$PART" = 1 ] || [ -f restart/case.tar.zst ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "nothing left to run"; fi
+      - if: steps.go.outputs.go == 'yes'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Set up
+        if: steps.go.outputs.go == 'yes'
+        run: |
+          pip install -q -e .
+          mkdir -p run
+          if [ "$PART" = 2 ]; then tar -C run --zstd -xf restart/case.tar.zst && rm -r restart; fi
+          docker run -d --name foam -v "$PWD/run:$PWD/run" --entrypoint sleep "$IMAGE" infinity
+          lscpu | grep -E "Model name|^CPU\(s\)|Thread|L3"
+          free -g
+      - name: Run
+        if: steps.go.outputs.go == 'yes'
+        run: |
+          export BSEP_OPENFOAM="docker exec -u $(id -u):$(id -g) -e HOME=/tmp -e OMPI_MCA_rmaps_base_oversubscribe=1 -w {cwd} foam openfoam2606"
+          python -m bsep_sim.cfd run "run/$CASE" --case "$CASE" --nprocs 4 --time-limit "$TIME_LIMIT"
+      - name: Results
+        if: always() && steps.go.outputs.go == 'yes'
+        run: |
+          mkdir -p out && cd "run/$CASE"
+          python -m bsep_sim.cfd results . > ../../out/results.json || true
+          tar -czf ../../out/history.tar.gz --ignore-failed-read job.json system/controlDict log.* postProcessing
+          grep -E "cells:|Mesh OK|Failed|non-orthogonality|skewness" log.checkMesh || true
+          cat ../../out/results.json
+          state=$(python -c "import json; print(json.load(open('job.json'))['state'])")
+          if [ "$state" = stopped ]; then tar -C .. --zstd -cf ../../case.tar.zst "$CASE"; fi
+      - if: always() && steps.go.outputs.go == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.case }}-part${{ env.PART }}
+          path: out
+          retention-days: 7
+      - if: always() && env.PART == '1' && hashFiles('case.tar.zst') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: restart-${{ matrix.case }}
+          path: case.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  part2:
+    needs: [pick, part1]
+    if: ${{ !cancelled() && needs.pick.result == 'success' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        case: ${{ fromJSON(needs.pick.outputs.cases) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PART: "2"
+      CASE: ${{ matrix.case }}
+    steps: *steps
