@@ -98,4 +98,5 @@ Each page here describes one model. It says what the model predicts, gives the e
 
 | Model | Predicts |
 |---|---|
-| [Flight and vehicle](flight.md) | trajectory, stability, flutter and dispersion |
+| [Flight and vehicle](flight.md) | trajectory, stability, staging, descent, flutter and dispersion |
+| [Vehicle files](vehicle-import.md) | airframes from OpenRocket and RASAero |

@@ -18,6 +18,7 @@ NOTE = "The page is written from the code by `docs/tools/reference_tables.py`, s
 GROUPS = (
     ("Start the app", "app serve ui"),
     ("Design an engine", "check run report datasheet injector orifice feed igniter manifold mass export cad extension throttle transient shutdown tc gas uncooled rules"),
+    ("Fly it", "flight vehicle apogee"),
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire"),
     ("Check the software", "verify handcalc band cfd"),
@@ -26,6 +27,7 @@ GROUPS = (
 
 # Texts for options and fields that carry no help of their own in the code.
 OPTION = {
+    "--mode": "motion with six degrees of freedom, or of a point that flies into the wind", "--eps": "range of area ratios to search", "--ullage": "share of the tank volume left for gas",
     "--ring": "ring to size, the one at the inlet or the one at the outlet of the jacket", "--concept": "how the wall survives the fire", "--emissivity": "emissivity of the outer surface, needed for radiation",
     "--T-limit": "highest wall temperature allowed. Left out, it is the end of the conductivity data", "--frozen": "hold the composition of the chamber through the nozzle",
     "--port": "port on this computer", "--workers": "number of processes to use", "--seed": "start value of the random search",

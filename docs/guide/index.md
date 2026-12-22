@@ -22,7 +22,8 @@ New users should start with the [design walkthrough](walkthrough.md).
 | :stage-feed: 7 Feed | delivery pressures, line losses | pressure left over | [Feed](feed.md) |
 | :stage-igniter: 8 Igniter | how to light it | torch size, spark margin, timing | [Igniter](igniter.md) |
 | :stage-make: 9 Make | print direction, channel roof | print checks, mass, files for CAD | [Make](make.md) |
-| :stage-vehicle: 10 Vehicle | vehicle masses and shape | flight and apogee | [Vehicle](vehicle.md) |
+| :stage-vehicle: 10 Vehicle | vehicle masses and shape | flight, descent and apogee | [Vehicle](vehicle.md) |
+| :stage-extension: 11 Nozzle extension | length, material and joint of an extension | gain with altitude, separation, wall and joint checks | [Nozzle extension](extension.md) |
 
 ## What the marks mean
 

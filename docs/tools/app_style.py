@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The app's own style, read from its source, for the wiki and its figures.
 
-Colours, fonts and borders come from the `:root` block of bsep_sim/web/cae/css/cae.css, the ten stages from state.js, their icons from chrome.js
+Colours, fonts and borders come from the `:root` block of bsep_sim/web/cae/css/cae.css, the eleven stages from state.js, their icons from chrome.js
 and ui.js, and the logo from cae/img. Nothing is copied by hand, so a change in the app reaches the wiki at the next build. The app has no dark
 theme. The dark version of each accent, chart and status colour is worked out here from the light one, and the dark greys are in docs/assets/wiki.css."""
 import re
@@ -39,7 +39,7 @@ def stages():
     icons = _need(re.search(r"ico: (\{[^}]*\})\[g\.stage\]", _read("js/chrome.js")), "the stage icons")[1]
     icon = dict(re.findall(r"(\w+): '(\w+)'", icons))
     found = re.findall(r"\{ id: '(\w+)', n: (\d+), name: '([^']+)', accent: '--a-(\w+)'", _read("js/state.js"))
-    _need(len(found) == 10 and all(i == a and i in icon for i, _, _, a in found), "ten stages, each with an accent and an icon")
+    _need(len(found) == 11 and all(i == a and i in icon for i, _, _, a in found), "eleven stages, each with an accent and an icon")
     return [(i, n, name, icon[i]) for i, n, name, _ in found] + [("test", "", "Test mode", "lock")]
 
 

@@ -276,6 +276,8 @@ bsep extension HARDWARE [options]
 | `--extend SPEC` | E.g. eps=25,shape=conical,cooling=radiation,emissivity=0.85,thickness_mm=1.5 |  |
 | `--cut SPEC` | Cut back: eps=6 \| pe_bar=0.9 \| length_mm=40 |  |
 | `--swap SPEC` | Eps=6,divergent=cone,alpha_deg=15 \| eps=9,throat_mm=17,divergent=parabola,... \| file=nozzle.dxf,unit=mm |  |
+| `--checks SPEC` | Extension structure: fs_strength=, fs_buckling=, fs_joint= (required factors, default 1), exit_ring=yes (exit held round) |  |
+| `--joint SPEC` | Extension flange: n_bolts=12,bolt_stress_area_mm2=14.2,bolt_proof_strength_MPa=580,bolt_uts_MPa=800,preload_stress_MPa=150,seal_diameter_mm=74,bolt_circle_mm=86,outer_diameter_mm=98,thickness_mm=6,gasket_load_kN=2,T_flange=600,T_bolt=500,T_seal_max=700 |  |
 | `--option NAME=KIND:SPEC` | Family mode: a nozzle option, e.g. 'ext25=extend:eps=25' or 'existing=existing' (repeat). Use with --pcs |  |
 | `--pcs PCS` | Family: chamber pressures, bar, comma list |  |
 | `--flight FLIGHT` | Family: a flight config YAML. Mean Isp along its trajectory |  |
@@ -395,6 +397,65 @@ bsep rules CONFIG [options]
 |---|---|---|
 | `--no-jacket` | Skip the cooling march (and its rows) |  |
 | `-o, --out OUT` | CSV path |  |
+
+## Fly it
+
+### bsep flight
+
+Fly a vehicle to apogee and down: constant thrust, an engine design with its start and shutdown, a throttle schedule or a thrust table.
+
+```bash
+bsep flight FLIGHT [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FLIGHT` | Flight config YAML (configs/flight_example.yaml) | |
+| `--engine CONFIG` | Engine config: its thrust and flows replace the engine block |  |
+| `--burn S` | With --engine: burn time (default: that of the flight config) |  |
+| `--profile steady\|transient` | With --engine: design point held, or its start, burn and shutdown profile | `steady` |
+| `--schedule CSV` | With --engine: throttle plan with columns t_s, pc_bar and optionally of |  |
+| `--thrust CSV` | Thrust table with columns t_s, thrust_N, mdot_ox, mdot_fuel |  |
+| `--size-tanks ULLAGE` | Set the tank lengths for the burn with this ullage share (default 0.05) |  |
+| `--mode 6dof\|3dof` | Motion with six degrees of freedom, or of a point that flies into the wind |  |
+| `-o, --out CSV` | Time history |  |
+| `--save YAML` | Write the flight config that was flown |  |
+
+### bsep vehicle
+
+Read the airframe, dry mass and parachutes of an OpenRocket (.ork) or RASAero (.CDX1) file into a flight config.
+
+```bash
+bsep vehicle FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--base YAML` | Flight config that gives the engine, tanks and launch (default configs/flight_example.yaml) |  |
+| `-o, --out YAML` | Write the flight config |  |
+
+### bsep apogee
+
+O/F, chamber pressure and area ratio for the highest apogee of a vehicle with fixed tanks.
+
+```bash
+bsep apogee CONFIG FLIGHT [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Engine config | |
+| `FLIGHT` | Flight config YAML | |
+| `--of LO:HI` | Mixture ratio of the planned fires |  |
+| `--pc LO:HI` | Bar |  |
+| `--eps LO:HI` | Range of area ratios to search |  |
+| `--ullage ULLAGE` | Share of the tank volume left for gas | `0.05` |
+| `--sigma-over-rho M2/S2` | Working stress over density of the tank wall: adds the tank mass 2 p V / (sigma / rho) |  |
+| `--tank-p-over-pc TANK_P_OVER_PC` | Tank pressure over chamber pressure (with --sigma-over-rho) | `1.5` |
+| `--full` | Run the cooling march and the losses for every design (slower) |  |
+| `--workers WORKERS` | Number of processes to use | `4` |
+| `--seed SEED` | Start value of the random search | `1` |
+| `-o, --out OUT` | Study folder (default runs/studies/apogee_&lt;name>) |  |
 
 ## Studies
 

@@ -88,7 +88,7 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | :stage-igniter: 8 [Igniter](guide/igniter.md) | size the torch, check the spark and time the start |
 | :stage-make: 9 [Make](guide/make.md) | check the print and export files |
 | :stage-vehicle: 10 [Vehicle](guide/vehicle.md) | fly it. Optional and off at first |
-| 11 Nozzle extension | add a bolt-on extension with its own material, cooling and flange. Optional and off at first |
+| :stage-extension: 11 [Nozzle extension](guide/extension.md) | add a bolt-on extension with its own material, cooling and flange. Optional and off at first |
 
 ## Studies and results
 

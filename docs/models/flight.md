@@ -6,7 +6,7 @@ facts:
   Known error: "Centre of pressure 3 % of the body length too far aft on average below Mach 0.8, and 7 % at most. Drag 17 % too low on average with fins"
   Not covered: UNVALIDATED for the flight of a liquid-propellant rocket. No apogee has been compared
   Used in: "[Vehicle stage](../guide/vehicle.md), `bsep flight`, `bsep vehicle`, `bsep apogee`, `bsep_sim.flight` from Python"
-  Code: "`bsep_sim/flight/`, tests in `tests/test_flight_*.py` and `tests/test_vehicle_import.py`"
+  Code: "`bsep_sim/flight/trajectory.py`, `bsep_sim/flight/engine_history.py`, `bsep_sim/flight/recovery.py`, `bsep_sim/flight/apogee.py`, tests in `tests/test_flight_*.py` and `tests/test_vehicle_import.py`"
 moved:
   validation: [held-out-wind-tunnel-validation-toolsvalidate_flight_aeropy]
   verification: [verification-teststest_flight_trajectorypy]

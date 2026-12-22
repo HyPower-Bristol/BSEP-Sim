@@ -1,5 +1,5 @@
 ---
-stage: nozzle
+stage: extension
 facts:
   Decides: Whether to bolt a longer nozzle onto a finished engine, cut its nozzle back, or fit a different one
   Gives: Thrust and specific impulse against altitude, separation, side load, wall temperature, mass and the load on the joint
@@ -19,7 +19,7 @@ This study changes the nozzle of an engine that already exists. The chamber, thr
 
 ## Run it
 
-In the app, stage 11 **Nozzle extension** adds a bolt-on extension. Cut-backs and swaps are under **Extension and swap** on the [Nozzle stage](../guide/nozzle.md). From the command line, say how the engine runs and what changes.
+In the app, stage 11 [Nozzle extension](../guide/extension.md) adds a bolt-on extension. Cut-backs and swaps are under **Extension and swap** on the [Nozzle stage](../guide/nozzle.md). From the command line, say how the engine runs and what changes.
 
 ```bash
 bsep extension configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 \
@@ -136,7 +136,7 @@ The pressure formula needs both ends held round. Tick the exit ring only when a 
 
 ### Flange
 
-Bolt load F/n + 4 M/(n D) on a rigid flange, where F includes the wall pressure acting on the face inside the seal. The preload changes with temperature by E_b (e_flange - e_bolt), with free thermal strains and a rigid joint. The checks are the bolt stress against its proof strength, the clamp stress left against the external load plus the gasket load, and the hoop bending stress of a loose ring flange, Y M / (h^2 B), with the factor Y of ASME VIII-1 Appendix 2. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
+Bolt load F/n + 4 M/(n D) on a rigid flange, where F includes the wall pressure acting on the face inside the seal. The preload changes with temperature by E_b (e_flange - e_bolt), with free thermal strains and a rigid joint. The checks are the bolt stress against its proof strength, and the clamp stress left against the external load plus the gasket load. The third is the hoop bending stress of a loose ring flange, Y M / (h^2 B), with the factor Y of ASME VIII-1 Appendix 2. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
 
 ### Seal
 

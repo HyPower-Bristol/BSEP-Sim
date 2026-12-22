@@ -110,6 +110,7 @@ extra:
     make: {guide: guide/make.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
     test: {guide: models/test-day.md, validation: verification/index.md}
     vehicle: {guide: guide/vehicle.md, theory: models/index.md#vehicle, validation: verification/index.md}
+    extension: {guide: guide/extension.md, theory: models/nozzle-extension.md, validation: verification/index.md}
 nav:
   - Home: index.md
   - Getting started:
@@ -130,6 +131,7 @@ nav:
           - 8 Igniter: guide/igniter.md
           - 9 Make: guide/make.md
           - 10 Vehicle: guide/vehicle.md
+          - 11 Nozzle extension: guide/extension.md
       - Studies:
           - Nozzle extension and swap: models/nozzle-extension.md
           - Optimiser, trades and sweeps: models/optimise.md

@@ -3,7 +3,7 @@ stage: vehicle
 facts:
   Decides: Airframe, fins, masses, tanks and launch setting
   Gives: Apogee, speed, dynamic pressure, speed off the rail and static margin
-  Command line: none. Use the app or `bsep_sim.flight` in Python
+  Command line: "`bsep flight`, `bsep vehicle`, `bsep apogee`"
   Theory: "[Flight and vehicle](../models/flight.md)"
 ---
 # Vehicle
@@ -40,6 +40,18 @@ The Inputs card at the top right of this stage repeats the inputs of the Combust
 | Engine | thrust at sea level, flow, O/F, burn time, exit area | |
 | Launch | elevation, rail length, wind | A steady wind from one direction |
 
+## An airframe from OpenRocket or RASAero
+
+**Open a vehicle file** reads the airframe from an `.ork` or `.CDX1` file. The motors in the file are not taken. [Vehicle files](../models/vehicle-import.md) lists what is read and what is left out.
+
+## Stages, parachutes and limits
+
+Lower stages, parachutes and your own limits can be added to the vehicle. Each limit gives a row that passes, fails or reads **NOT CHECKED** with the reason. No launch site's rule is built in. The [flight page](../models/flight.md#staging-and-recovery) describes the descent.
+
+## The engine that flies highest
+
+**Highest apogee** searches the mixture ratio, chamber pressure and area ratio with the tanks and airframe held. Give a tank material as well, or the chamber pressure runs to the end of its range. See [how it is worked out](../models/flight.md#engine-for-the-highest-apogee).
+
 ## Results
 
 <figure markdown>
@@ -73,8 +85,8 @@ These flights show how much each input matters. The first row is the example veh
 
 - **Centre of pressure.** On a sounding rocket in a wind tunnel the model put it too far aft by up to 7.3 % of the body length below Mach 0.8. The real static margin is then smaller than the one shown.
 - **Near Mach 1.** The fin and body equations do not hold between about Mach 0.8 and 1.2. The model joins the two sides with a straight line there and marks the result.
-- **Not modelled.** Propellant moving in the tanks, drag at the base while the engine burns, roll, and any parachute.
-- **Thrust.** It is taken as steady for the whole burn, with a correction for falling air pressure.
+- **Not modelled.** Propellant moving in the tanks, drag at the base while the engine burns and roll. Parachutes open at once, and swinging is left out.
+- **Thrust.** It is steady for the whole burn unless you give a [start, shutdown or throttle plan](../models/flight.md#engine-history). It is corrected for falling air pressure.
 
 ## When a flight fails
 
@@ -85,6 +97,12 @@ Make the fins larger or move mass forward. The margin changes during the burn as
 ### The rocket leaves the rail too slowly
 
 Lengthen the rail, lighten the vehicle, or raise the thrust. A slow rocket turns into the wind.
+
+## From the command line
+
+```bash
+bsep flight configs/flight_example.yaml --engine configs/demo_3kN_40bar.yaml --burn 8 --size-tanks 0.05
+```
 
 ## From Python
 

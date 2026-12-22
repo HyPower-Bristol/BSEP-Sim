@@ -1,6 +1,14 @@
+---
+stage: vehicle
+facts:
+  Gives: The airframe of an OpenRocket or RASAero file as a flight design
+  features: [F06]
+  Known error: "Against OpenRocket: top speed within 1.7 %, apogee within 3.9 %"
+  Not covered: UNVALIDATED on files saved by RASAero itself. Motors in the file are not taken
+  Used in: "[Vehicle stage](../guide/vehicle.md), `bsep vehicle`"
+  Code: "`bsep_sim/flight/vehicle_import.py`, tests in `tests/test_vehicle_import.py`"
+---
 # Vehicle files from OpenRocket and RASAero
-
-**Code:** `bsep_sim/flight/vehicle_import.py`. **Command:** `bsep vehicle FILE --base FLIGHT.yaml -o OUT.yaml`. **App:** stage 10, Open a vehicle file. **Tests:** `tests/test_vehicle_import.py`. **Comparison with OpenRocket:** `tools/validate_vehicle_import.py`, results in `data/validation/flight_openrocket_cross_code.csv`.
 
 A vehicle file gives the airframe, and where it holds them the dry masses and the parachutes. The engine, its tanks, the launch and the limits come from the flight config it is put into. The motors in the file are not taken. Anything that has no counterpart here is left out and named in the notes.
 
@@ -49,4 +57,10 @@ The apogee row counts only flights whose parachute opened at or after apogee. On
 
 The eighth rocket is not in the lower four rows. Its body steps from 28.3 to 25.0 mm radius and back. Taken as short cones, the steps add a drag coefficient of 0.13 to 0.26 here and about 0.02 in OpenRocket, and the apogee comes out 2 to 18 percent lower. The size of the drag of such a step was not checked against a measurement, so treat a vehicle with steps with care.
 
-Both codes use the drag method of Niskanen (2013). The comparison checks the import, the masses, the equations of motion, staging and descent. It does not test the drag method against real flights.
+The comparison is made by `tools/validate_vehicle_import.py`, with its results in `data/validation/flight_openrocket_cross_code.csv`.
+
+Both codes use the drag method of [@niskanen2013openrocket]. The comparison checks the import, the masses, the equations of motion, staging and descent. It does not test the drag method against real flights.
+
+## References
+
+<!-- references -->
