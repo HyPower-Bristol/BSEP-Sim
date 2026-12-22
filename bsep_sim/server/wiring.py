@@ -358,7 +358,7 @@ def size_fit(cfg, p, ctx):
 def side_load(cfg, p, ctx):
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.nozzle import sideload
-    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)), run_regen=False)
+    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)), run_regen=False)
     try:
         return dict(task="side_load", **sideload.start_ramp(res.contour, cfg.operating.pc, cfg.operating.p_amb, res.perf.gamma_chamber))
     except ValueError as e:

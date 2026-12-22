@@ -212,7 +212,7 @@ def analyse(cfg, *, distance, angle_deg, shape="plate", plate=None, target=None)
     for name, v in dict(distance=distance, target=target, **{f"plate {k}": v for k, v in (plate or {}).items()}).items():
         if v is not None and not 0 < float(v) < math.inf:
             raise ValueError(f"{name} must be a finite number above 0")
-    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, feed=None)), run_regen=False)
+    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, feed=None)), run_regen=False)
     if res.summary.get("nozzle_separated"):
         raise ValueError(f"the nozzle is separated at {cfg.operating.pc / 1e5:.1f} bar, so its exit flow and thrust are not those of a full nozzle. The exhaust loads are NOT CHECKED: "
                          "raise the chamber pressure or lower the area ratio")
