@@ -349,3 +349,80 @@ def test_page_takes_every_result_from_the_check_list():
     assert "sv.checklist.rows" in s and "'NOT CHECKED': 'idle'" in s and "sv.load_split.rows" in s and "sv.sizing.map" in s
     for raw in ("min_MS_proof >= 0", "min_MS_burst >= 0", ".MS < 0 ?", "MS) >= 0"):
         assert raw not in s, raw
+
+
+# ---------- every failure reaches the stage and the reports ----------
+WEAK = dict(flange=dict(seal_diameter=0.12, n_bolts=2, bolt_stress_area=5e-6, bolt_proof_strength=640e6, bolt_uts=800e6, gasket_load=0.0, preload_stress=400e6),
+            injector_plate=dict(radius=0.05, thickness=0.5e-3, T=293.15, material="IN718_wrought_Haynes"))
+
+
+@pytest.fixture(scope="module")
+def weak():
+    """The case of issue 276: two small bolts and a thin plate, both far too weak."""
+    return _run(**WEAK)
+
+
+def _stage(tasks):
+    """(status, text) of the Structure stage in the app, from the results its tasks give."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not installed")
+    js = ROOT / "bsep_sim/web/cae/js"
+    code = f"""const S=require({json.dumps(str(js / 'state.js'))}),F=require({json.dumps(str(js / 'fix5.js'))});const t={json.dumps(tasks)};
+const cfg={{liner:'IN718',cooling:[{{coolant:'IPA',n_channels:9}}],operating:{{}},chamber:{{eps:9}},injector:{{}},feed:{{}},structures:{{}}}},t1={{within_limits:true,limits:[]}},t2={{summary:{{T_wg_max:1}}}};
+const o=S.computeState({{cfg,valid:{{ok:true}},t1,t2,stress:t.stress,ran:{{}},sig:{{}},materials:[],reasons:F.reasons({{t1,t2,stress:t.stress,surv:t.surv}})}}).stages.structure;
+console.log(JSON.stringify([o.status,o.why]));"""
+    r = subprocess.run([node, "-e", code], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def _report(res):
+    """{check: row} of the check table in the engine report."""
+    from types import SimpleNamespace
+
+    from bsep_sim.report import document
+    return {r[0]: r for r in document.checks(SimpleNamespace(cfg=res.config, res=res, band=None, run=None, stress=None, injector=None, registry=[]))}
+
+
+GOOD = dict(summary=dict(min_sf_yield=1.5, max_melan_hot=0.5, max_shakedown_ratio=0.5, structures_ok=1.0), conditions={})
+
+
+@pytest.mark.parametrize("name", [*JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF])
+def test_any_failed_check_fails_the_stage_and_is_named(name):
+    rows = [ck._row(name, ck.FAIL, -0.5, "margin at least 0"), ck._row(SURGE, ck.NOT, why="x")]
+    status, why = _stage(dict(stress=GOOD, surv=dict(assessed=True, checklist=ck.summarise(rows))))
+    assert status == "fail" and name[1:] in why and "-0.50" in why.replace("\u2212", "-")
+
+
+def test_many_failures_are_all_named_beside_others():
+    names = [*JACKET, *WALL, *JOINTS]
+    bad = dict(summary=dict(GOOD["summary"], min_sf_yield=0.5, min_life=1.0), conditions=dict(required_sf_yield=1.0, required_cycles=5))
+    status, why = _stage(dict(stress=bad, surv=dict(assessed=True, checklist=ck.summarise([ck._row(n, ck.FAIL) for n in names]))))
+    assert status == "fail" and all(n[1:] in why for n in names)
+
+
+def test_no_survival_result_is_not_a_pass():
+    for surv in (None, dict(assessed=False, why="no MEOP", checklist=ck.not_run("no MEOP"))):
+        status, why = _stage(dict(stress=GOOD, surv=surv))
+        assert status == "warn" and "NOT CHECKED" in why
+    every = ck.summarise([ck._row(n, ck.PASS) for n in JACKET])
+    assert _stage(dict(stress=GOOD, surv=dict(assessed=True, checklist=every)))[0] == "pass"
+
+
+def test_weak_bolts_and_plate_are_named_in_flags_report_and_datasheet(weak):
+    """Issue 276. At proof and burst the margins are lower than the two of the issue, which were taken at the expected pressure."""
+    rows = {r["name"]: r for r in weak.survival["checklist"]["rows"]}
+    assert weak.survival["optional"]["flange"]["MS_uts"] < -0.8 and rows[JOINTS[0]]["value"] < -0.9 and rows[JOINTS[2]]["value"] < -0.97
+    assert rows[JOINTS[0]]["status"] == rows[JOINTS[2]]["status"] == ck.FAIL
+    flag = next(f for f in weak.flags if f.startswith("SURVIVAL: FAIL"))
+    assert "flange bolts" in flag and "injector plate" in flag
+    table = _report(weak)
+    for n in (JOINTS[0], JOINTS[2]):
+        assert table[n][3] == "FAIL"
+    assert table[SURGE][3] == table[MANIFOLD[0]][3] == "NOT CHECKED"
+    from bsep_sim.report import datasheet
+    row = next(r for r in datasheet.build(weak.config, res=weak, bare=weak).rows if r.quantity == "Pressure-part checks")
+    assert row.check == "OUTSIDE" and all(n in row.source for n in (JOINTS[0], JOINTS[2])) and "not checked" in row.value

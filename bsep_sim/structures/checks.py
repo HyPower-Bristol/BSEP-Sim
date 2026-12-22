@@ -172,11 +172,12 @@ def creep_row(creep):
     return _row(name, PASS, f, limit, "", "life")
 
 
+FATIGUE = "Low-cycle fatigue"
 LCF_TOP = 1033.0        # K, the hottest fatigue test held for IN718 (docs/sources/structures/in718-failure-data-2026-12-16.md)
 
 
 def fatigue_row(res, o):
-    s, name = res.config.structures, "Low-cycle fatigue"
+    s, name = res.config.structures, FATIGUE
     life, need, T = res.summary.get("min_life"), s.required_cycles or s.n_fires, o["creep"]["T_max"]
     limit = "" if need is None else f"at least {need:g} fires"
     if life is None or not math.isfinite(life):
@@ -247,6 +248,20 @@ def summarise(rows):
     bad = [r["name"] for r in rows if r["status"] == FAIL]
     left = [r["name"] for r in rows if r["status"] == NOT]
     return dict(rows=rows, verdict=FAIL if bad else "INCOMPLETE" if left else PASS, failed=bad, not_checked=left)
+
+
+def said(row):
+    """A row in one phrase: its name, value and what was wanted."""
+    v = "" if row["value"] is None else f" {row['value']:.3g}"
+    return row["name"][0].lower() + row["name"][1:] + v + (f" ({row['limit']})" if row["limit"] else "")
+
+
+def of(res):
+    """The check list of an engine result, or the reason why there is none."""
+    o = getattr(res, "survival", None)
+    if o is not None:
+        return o["checklist"]
+    return not_run(next((f for f in res.flags if f.startswith(("SURVIVAL", "STRUCTURES: no "))), "set structures.closeout_thickness, and meop_g or a feed block"))
 
 
 def not_run(why):

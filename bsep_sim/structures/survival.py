@@ -645,6 +645,8 @@ def flags(o):
         f.append(f"SURVIVAL: creep screen: hot wall {c['T_max']:.0f} K is {c['above_data_K']:.0f} K above the highest held rupture "
                  "test (1173 K, wrought, 25-150 MPa); rupture life is an Arrhenius extrapolation")
     k = o["checklist"]
+    if k["failed"]:
+        f.append("SURVIVAL: FAIL: " + ", ".join(checks.said(r) for r in k["rows"] if r["status"] == checks.FAIL))
     if k["not_checked"]:
         f.append("SURVIVAL: NOT CHECKED: " + ", ".join(q[0].lower() + q[1:] for q in k["not_checked"]))
     t = o["trapped"]

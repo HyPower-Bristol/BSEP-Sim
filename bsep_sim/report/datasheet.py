@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn"}
-CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info"}
+CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "NOT": "warn", "above": "warn", "n/a": "info", "none": "info"}
 LEGEND = ("input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
           "validated: compared with a measurement of this engine, residual stated (none yet).  UNVALIDATED: model result with no such comparison.")
 
@@ -218,6 +218,11 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
                 add("Structures", "Wall LCF life, minimum", None, "", "UNVALIDATED", "none set", "n/a", next((x for x in res.flags if "LCF life not assessed" in x), "not assessed").replace("STRUCTURES: ", ""))
         else:
             add("Structures", "Minimum yield safety factor, steady", None, "", "UNVALIDATED", "-", "n/a", "wall temperature outside the material tables")
+        from bsep_sim.structures import checks as parts
+        cl = parts.of(res)
+        bad, left = cl["failed"], len(cl["not_checked"])
+        add("Structures", "Pressure-part checks", f"{len(bad)} failed, {left} not checked", "", "UNVALIDATED", "none failed", "OUTSIDE" if bad else parts.NOT if left else "inside",
+            "FAIL: " + ", ".join(bad) if bad else "listed by bsep checks")
     if cooled:
         cmin, rmin = metric("channel_min_mm"), metric("rib_min_mm")
         tmin = min(float(ci["channels"].wall(x)) for ci in res.circuits for lg in ci["legs"] for x in lg.arrays()["x"]) * 1e3

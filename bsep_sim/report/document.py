@@ -19,7 +19,7 @@ from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
 STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
-                "INFO": "info", "NOT RUN": "info"}
+                "INFO": "info", "NOT RUN": "info", "NOT CHECKED": "warn"}
 REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED": "ok", "PENDING": "warn",
              "BLOCKED": "bad", "FAILED": "bad"}
 
@@ -176,6 +176,10 @@ def checks(d):
         else:
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")
+        from bsep_sim.structures import checks as parts
+        for r in parts.of(res)["rows"]:
+            if r["name"] != parts.FATIGUE:                      # its row stands above
+                add(r["name"], "-" if r["value"] is None else num(r["value"], 3), ". ".join(q for q in (r["limit"], r["why"]) if q) or "-", r["status"], "Structures")
     if cfg.feed is not None:
         for prop in ("fuel", "ox"):
             m = sm.get(f"{prop}_p_margin")
