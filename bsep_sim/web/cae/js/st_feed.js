@@ -86,8 +86,9 @@
   const least = z => (!z ? '' : z.d_min != null ? '<span title="Bore that leaves no spare pressure, other parts unchanged">least ' + kd('Lmm', z.d_min, 2) + ' ' + ku('Lmm') + '</span>' : z.kv_min != null ? '<span title="K_v that leaves no spare pressure, other parts unchanged. Now ' + fmt(z.kv, 2) + '">least K<sub>v</sub> ' + fmt(z.kv_min, 2) + '</span>' : '');
   const SD = () => [['fuel', mx.prop().fuelName], ['ox', mx.prop().oxName]];
   const burnS = () => +A.feedBurn || 5;
-  /* what a card shows while the design has no feed system: each one can be open on its own, as a branch of the tree */
-  C.needFeed = t => '<div class="empty">' + (t || 'Needs a feed system.') + '</div><div class="act"><button class="bt sm" data-fsadd="1">Start from the demo system</button></div>';
+  /* what a card shows while the design has no feed system: each one can be open on its own, as a branch of the tree.
+     On the whole Feed page the button of the first card is enough, so the others are hidden (st_more.css) and a branch shows its own (branch.js) */
+  C.needFeed = t => '<div class="empty">' + (t || 'Needs a feed system.') + '</div><div class="act needfeed"><button class="bt sm" data-fsadd="1">Start from the demo system</button></div>';
 
   const sys = {
     draw() {

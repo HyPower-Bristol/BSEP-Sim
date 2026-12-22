@@ -50,7 +50,7 @@
     '6.7': V('n rec pw plt pld', 'sec-face', false, [['injector-layout', 'Face layout']]),
     '6.8': V('n dpf dpo', 'sec-cstar', false, [['injector-cstar', 'c* efficiency']]),
     '6.9': V('n', 'sec-wallgas', false, [['injector-wall', 'Gas at the wall']]),
-    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', true, [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']]),
+    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-supply sec-stand', true, [['feed', 'Pressure budget'], ['supply-losses', 'Fittings and manifolds'], ['stand-limits', 'Stand limits']]),
     '7.2': V('pf po mf mo', 'sec-tanks', true, [['feed', 'Tanks']]),
     '7.3': V('lf lo of oo', 'sec-lines', true, [['feed', 'Feed']]),
     '7.4': V('', 'sec-gas', false, [['feed-gas', 'Tanks and gas']]),
@@ -88,6 +88,7 @@
     if (v.secs.length) out.push(L + '>*' + not(v.secs.concat('sec-range'), k => '#' + k) + '{display:none}'); else out.push(L + '{display:none}');
     if (v.side === false) out.push(R + '{display:none}'); else if (Array.isArray(v.side)) out.push(R + '>*' + not(v.side, x => x) + '{display:none}');
     if (v.side === false || !v.secs.length) out.push('#body>.xy{grid-template-columns:minmax(0,1fr)}');
+    out.push('#content:has(#fsAdd) .act.needfeed{display:flex}');
     return out.join('\n');
   };
   /* the line over the page: where this is, the way back, the wiki pages of the topic */

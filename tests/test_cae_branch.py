@@ -59,5 +59,7 @@ def test_feed_branches_say_what_they_need():
         assert host in empty[empty.index("[g,"):empty.index("].forEach")], host
     assert "x.innerHTML = C.needFeed()" in empty
     assert "#fsAdd, [data-fsadd]" in feed
+    assert 'class="act needfeed"' in feed and "#content:has(#fsAdd) .needfeed{display:none}" in (WEB / "cae/css/st_more.css").read_text(encoding="utf-8")     # one button on the whole page
+    assert "#content:has(#fsAdd) .act.needfeed{display:flex}" in SRC["branch.js"]                                                                       # and one on a branch
     for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
         assert re.search(r"if \(!fs\) (return off\(|\{ \w\.innerHTML = )C\.needFeed\(", SRC[name]), name
