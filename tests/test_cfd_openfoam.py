@@ -191,6 +191,15 @@ def test_branch_law_carries_the_exit_head():
     assert with_head["port_total"] - without["port_total"] == pytest.approx(c.q_stub, rel=1e-3)
 
 
+def test_hand_budget():
+    """Worked by hand for the square ring: q_port 0.5 x 792 x 9.679^2 = 37.1 kPa, f 0.0246 over 30 / 6.4 port sides 4.28 kPa,
+    porous 418.7, friction 25.1, entry 19.0 and exit head 37.9 kPa."""
+    h = mc.hand_budget(mc.SQUARE_RING)
+    assert h["port_to_node"] == pytest.approx(37.1e3 + 4.28e3, rel=1e-3)
+    assert h["node_to_exit"] == pytest.approx((418.7 + 25.1 + 19.0 + 37.9) * 1e3, rel=1e-3)
+    assert h["port_total"] == pytest.approx(542.1e3, rel=1e-3)
+
+
 def test_ring_input_checks():
     with pytest.raises(ValueError, match="overlap"):
         mc.RingCase(200, 6.4e-3, 30e-3, 1.0, 30e-3, 1.5e-3, 3e-3, 40e-3, 10e-3, 300.0, 790.0, 2e-3, 0.3)

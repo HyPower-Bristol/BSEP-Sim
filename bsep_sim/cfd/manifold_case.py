@@ -112,6 +112,16 @@ def predict(c, gammas=(0.0, 1.0), K_in=0.5, K_out=1.0):
     return rows
 
 
+def hand_budget(c):
+    """Port total pressure by hand for equal stub flows, Pa above the exits, without the network solution. The port loses its
+    wall friction and its whole dynamic head where the jet meets the inner ring wall. Each stub loses the sharp-entry loss
+    (K = 0.5), wall friction, the porous drop and its exit head."""
+    m0 = c.mdot / c.n
+    port = c.q_port * (1.0 + colebrook(c.rho * math.sqrt(2 * c.q_port / c.rho) * c.side / c.mu, 0.0) * c.port_len / c.side)
+    stub = c.porous_dp(m0) + c.friction_dp(m0) + 1.5 * c.q_stub
+    return dict(port_to_node=port, node_to_exit=stub, port_total=port + stub)
+
+
 # ---------------------------------------------------------------- mesh
 
 def _stations(c):
@@ -431,6 +441,7 @@ def read(folder, window=None):
         res["swing_200"] = swing(200)
         res["flow_settled"] = max(res["swing_200"]) < 1e-3
     res["prediction"] = predict(c)
+    res["hand"] = hand_budget(c)
     res["checks"] = checks(res, c)
     return res
 
