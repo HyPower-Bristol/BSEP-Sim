@@ -119,9 +119,8 @@ class Stream:
         if st["kind"] == "gas":
             if st["kappa"] is None:
                 raise ValueError(f"no gas model is held for {self.name} at this state")
-            k = st["kappa"]
-            crit = (2.0 / (k + 1.0)) ** (k / (k - 1.0))
-            return po.gas_flux(p, self.pc, st["rho"], k)[0], st["rho"] * max(self.pc / p, crit) ** (1.0 / k)
+            flux, _, _, rho, _ = po.real_gas_flux(po.gas_name(self.name), self.T, p, self.pc)
+            return flux, rho
         return math.sqrt(2.0 * st["rho"] * dp), st["rho"]
 
     def dp_for(self, mdot, cda):
@@ -196,7 +195,7 @@ def _size_circuit(inj, e, key, stream, mdot, dp, n_el, inner_d, flags):
         row = _swirl_stage(inj, key, cone, st, m, dp)
         return dict(shape=s, row=row, cd=row["Cd_friction"], dp=row["dp_friction_bar"] * 1e5, dp_design=dp, m=m,
                     area=math.pi * (row["R_n_mm"] * 1e-3) ** 2, rho=st["rho"], mu=st["mu"], kind=st["kind"])
-    cd_in = _ext(x, key, "cd") or getattr(e, "cd_" + key)
+    cd_in, cd_meas = getattr(e, "cd_" + key), _ext(x, key, "cd")          # sized with the first, the second is of what was made
     ld = getattr(e, "l_over_d_" + key) if s == "round" else None
     n = 1
     if s == "round":
@@ -205,12 +204,23 @@ def _size_circuit(inj, e, key, stream, mdot, dp, n_el, inner_d, flags):
             n = ty.OUTER[kind]
     elif s == "port":
         n = _ext(x, key, "hole_count") or e.n_ports or 1
-    q = po.size_orifice(stream.pc + dp, stream.pc, mdot=mdot, n=n * n_el if s == "round" else 1, cd=cd_in,
-                        l_over_d=ld if cd_in is None else None, n2o_model=stream.model,
-                        **(dict(rho=st["rho"], mu=st["mu"], p_vap=st["p_vap"]) if st["kind"] == "liquid"
-                           else dict(fluid=stream.name, T=stream.T)))
-    flags += [f"{'LOx' if stream.name == 'LOX' else stream.name}: {f}" for f in q["flags"]]
-    cd, area = q["Cd"], q["area_total"] / n_el
+
+    def sized(cd):
+        return po.size_orifice(stream.pc + dp, stream.pc, mdot=mdot, n=n * n_el if s == "round" else 1, cd=cd,
+                               l_over_d=ld if cd is None else None, n2o_model=stream.model,
+                               **(dict(rho=st["rho"], mu=st["mu"], p_vap=st["p_vap"]) if st["kind"] == "liquid"
+                                  else dict(fluid=stream.name, T=stream.T)))
+
+    for _ in range(30):
+        q = sized(cd_in)
+        length, old = _ext(x, key, "hole_length") if s == "round" else None, ld
+        if length is None or cd_in is not None or cd_meas is not None:
+            break
+        ld = length / (_ext(x, key, "hole_diameter") or q["d_hole"])       # the correlation at the given hole's own l/d
+        if abs(ld / old - 1) < 1e-6:
+            break
+    flags += [f"{'LOx' if stream.name == 'LOX' else stream.name}: {f}" for f in (q if cd_meas is None else sized(cd_meas))["flags"]]
+    cd, area = cd_meas or q["Cd"], q["area_total"] / n_el
     c = dict(shape=s, n=n, cd=cd, m=m, mu=st["mu"], kind=st["kind"], K=q["K"], dp_design=dp, length=None)
     given = False
     if s == "round":
@@ -240,10 +250,10 @@ def _size_circuit(inj, e, key, stream, mdot, dp, n_el, inner_d, flags):
             w = w or e.blockage * math.pi * D / n
             c.update(port="slot", w=w, h=h or area / (n * w), blockage=n * w / (math.pi * D))
             area = n * w * c["h"]
-    if given or _ext(x, key, "cd"):
+    if given or cd_meas is not None:
         dp = stream.dp_for(m, cd * area)
     c.update(area=area, dp=dp, rho=stream.state(stream.pc + dp)["rho"], V=m / (stream.flux(dp)[1] * area),
-             cd_measured=_ext(x, key, "cd") is not None)
+             cd_measured=cd_meas is not None)
     return c
 
 
@@ -358,7 +368,8 @@ def _tolerance(c, tol, of):
         if p["shape"] == "swirl":
             from bsep_sim.injector import coax_swirl
             g = coax_swirl.geometry_of(p["row"])
-            e = sum(abs(s) * tol for s in coax_swirl.flow_sensitivity(g, p["rho"], p["dp"], p["mu"]).values())
+            e = sum(abs(s) * tol for s in coax_swirl.flow_sensitivity(
+                g, p["rho"], p["row"].get("dp_model_bar", p["dp"] / 1e5) * 1e5, p["mu"]).values())
         elif p["shape"] == "annulus":
             e = math.pi * (p["do"] + p["di"]) * tol / 2 / p["area"]
         elif "d" in p:
@@ -421,8 +432,7 @@ def size(res, inj, root=None):
         if c[k]["shape"] == "swirl":
             from bsep_sim.injector import coax_swirl
             row = c[k]["row"]
-            s = coax_swirl.nozzle_state(coax_swirl.geometry_of(row), c[k]["rho"], c[k]["dp"], c[k]["mu"],
-                                        cone_deg=row.get("measured_cone_deg"))
+            s = coax_swirl.sheet_of(row, c[k]["rho"], c[k]["mu"])
             c[k]["V"], swirl_jets[k] = math.hypot(s["U"], s["V"]), s
     M = {k: c[k]["m"] * c[k]["V"] for k in KEYS}
     if kind in ty.IMPINGING:
@@ -459,7 +469,7 @@ def size(res, inj, root=None):
         flags.append("simplex swirl: mixing between the two cones is not modelled")
     if kind in ty.COAXIAL:
         g, m = order[1], order[0]                                # annulus, middle
-        el = dict(post_outer=c[g]["di"], post_wall=post["wall"], recess=recess)
+        el = dict(post_outer=post["outer"], post_wall=post["wall"], recess=recess)
         rel = c[g]["V"] - c[m]["V"] if m not in swirl_jets else None
         sig = stream[m].sigma()
         mixing["coaxial"] = dict(
@@ -514,6 +524,7 @@ def size(res, inj, root=None):
         elif kind == "unlike_doublet" and k == "fuel" and c["ox"]["kind"] == "liquid":
             q = c["ox"]
             p["drop"] = drop_unlike_fuel(p["V"], p["d"], q["d"], p["rho"], q["rho"], q["V"], p["mu"], p["sigma"])
+    flags.append("jet velocities, momentum ratios and discharge coefficients that are not measured are UNVALIDATED")
     if any(c[k]["drop"] for k in KEYS):
         flags.append("drop size is the wax correlation of SP-8089 Eqs 2 to 7 with its property correction and a flat jet "
                      "profile: UNVALIDATED for these propellants")
@@ -561,11 +572,16 @@ def size(res, inj, root=None):
               rho_fuel=rho[1], mu_ox=c["ox"]["mu"], mu_fuel=c["fuel"]["mu"])
     modelled = [k for k in swirl_jets if not c[k]["row"].get("cd_measured")]
     residuals = design.held_cd_residuals(root) if modelled else {}
+    margin = res.summary.get("fuel_p_margin")               # the feed budget holds the design drop
+    margin = None if margin is None else (margin + dp["fuel"] - c["fuel"]["dp"]) / 1e5
+    if x is not None:
+        from bsep_sim.injector import external
+        flags += external.feed_flags([(label[k], c[k]["dp"] / 1e5, dp[k] / 1e5) for k in KEYS], pc)
     out = dict(kind=kind, name=ty.NAMES[kind], n_elements=n_el, fluids=fl, elements=rows, resized=[], residuals=[
         dict(residual=r, cd_over_pct=100 * v, **{f"dp_{k}_bar": c[k]["dp"] * (1 + v) ** 2 / 1e5 if k in modelled else
                                                  c[k]["dp"] / 1e5 for k in KEYS}) for r, v in residuals.items()],
         chug=design.chug_screen(res, c["ox"]["dp"] / pc, c["fuel"]["dp"] / pc, flags), jets=jets_out,
-        tolerance=_tolerance(c, lay.tolerance, o.of) if lay.tolerance is not None else None, flags=flags)
+        fuel_margin_bar=margin, tolerance=_tolerance(c, lay.tolerance, o.of) if lay.tolerance is not None else None, flags=flags)
     if x is not None:
         out["source"] = x.source
     out["_design"] = dict(circuits=c, holes=holes, points=points, element=el, order=order, swirl=swirl_jets,

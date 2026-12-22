@@ -32,7 +32,7 @@ EPS_E4 = 3.81
 
 
 def e4_chamber():
-    rows = [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/r2s/e4_cad_channels.csv") if not l.startswith("#"))]
+    rows = [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/r2s/e4_cad_channels.csv", encoding="utf-8") if not l.startswith("#"))]
     y = np.array([float(r["y_mm"]) for r in rows])
     r = np.array([float(r["r_hot_mm"]) for r in rows])
     o = np.argsort(y)
@@ -57,9 +57,9 @@ def run(write=True):
     V, At, rt = e4_chamber()
     Lst = chug.lstar(V, At)
     rows = []
-    with open(E4 / "E4_hotfire_results.csv") as f:
+    with open(E4 / "E4_hotfire_results.csv", encoding="utf-8") as f:
         hf = {r["name"]: r for r in csv.DictReader(f)}
-    with open(E4 / "E4_stability.csv") as f:
+    with open(E4 / "E4_stability.csv", encoding="utf-8") as f:
         st = {r["fire"]: r for r in csv.DictReader(f)}
     for fire in ("Fire 1", "Fire 2", "Fire 3", "Fire 4"):
         r = hf[fire]
@@ -107,7 +107,7 @@ def run(write=True):
 def main():
     rows, Lst, At = run()
     keys = sorted({k for r in rows for k in r}, key=lambda k: ["case"].index(k) if k == "case" else 1)
-    with open(OUT, "w", newline="") as f:
+    with open(OUT, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["case"] + [k for k in keys if k != "case"])
         w.writeheader()
         w.writerows(rows)

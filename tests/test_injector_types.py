@@ -52,7 +52,7 @@ ELEMENT = dict(
 
 
 def _config(kind, name="demo_3kN_40bar", **extra):
-    d = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text(encoding="utf-8"))
     d.pop("orifice_injector", None)
     block = json.loads(json.dumps(CASES[kind]))
     for k, v in extra.items():
@@ -63,7 +63,7 @@ def _config(kind, name="demo_3kN_40bar", **extra):
 
 @pytest.fixture(scope="module")
 def res():
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     return analysis.analyze(EngineConfig.model_validate(d))
 
 
@@ -378,7 +378,7 @@ def test_a_saved_config_loads_again(kind):
 
 
 def test_bi_swirl_still_needs_its_post_and_refuses_an_element_block():
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     for block in (dict(n_elements=6), dict(n_elements=6, t_post=5e-4, element=dict(cd_ox=0.7))):
         with pytest.raises(ValueError):
             EngineConfig.model_validate(dict(d, injector=block))
@@ -406,12 +406,12 @@ def test_cli_prints_and_writes_every_type_of_output(tmp_path, capsys):
     from bsep_sim import cli
     cfg = _config("like_doublet")
     path = tmp_path / "engine.yaml"
-    path.write_text(yaml.safe_dump(cfg.model_dump(mode="json")))
+    path.write_text(yaml.safe_dump(cfg.model_dump(mode="json")), encoding="utf-8")
     assert not cli.main(["injector", str(path), "-o", str(tmp_path / "i.json"), "--svg", str(tmp_path / "i.svg")])
     text = capsys.readouterr().out
     assert "like-impinging doublet pair" in text and "momentum ratio" in text and "layout:" in text
-    assert json.loads((tmp_path / "i.json").read_text())["4"]["geometry"]["type"] == "like_doublet"
-    assert (tmp_path / "i.svg").read_text().startswith("<svg")
+    assert json.loads((tmp_path / "i.json").read_text(encoding="utf-8"))["4"]["geometry"]["type"] == "like_doublet"
+    assert (tmp_path / "i.svg").read_text(encoding="utf-8").startswith("<svg")
 
 
 def test_independent_hand_calculation_of_every_type():

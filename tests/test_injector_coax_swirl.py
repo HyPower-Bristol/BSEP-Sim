@@ -21,7 +21,7 @@ OUTER = sw.SwirlGeometry(R_n=3.75e-3, R_in=3.25e-3, r_in=0.43e-3, n=4)
 
 
 def _config(**injector):
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["injector"].update(injector)
     return EngineConfig.model_validate(d)
 
@@ -36,7 +36,7 @@ def _size(res, **injector):
 
 
 def _published(swirler):
-    with open(ROOT / "data" / "extracted" / "injector" / "yoon_ahn2018_reference_model_lines.csv") as f:
+    with open(ROOT / "data" / "extracted" / "injector" / "yoon_ahn2018_reference_model_lines.csv", encoding="utf-8") as f:
         return sorted(float(r["level_deg"]) for r in csv.DictReader(f) if r["fig"] == "Fig7a" and r["swirler"] == swirler)
 
 

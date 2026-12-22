@@ -114,6 +114,30 @@ def test_bad_inputs(kw, match):
         po.size_orifice(40e5, 30e5, **kw)
 
 
+@pytest.mark.parametrize("fluid,T,p1,p2,constant_k_over_real", [
+    ("CO2", 310.0, 100e5, 60e5, 1.137), ("N2", 140.0, 60e5, 20e5, 1.131), ("methane", 220.0, 80e5, 30e5, 1.060),
+    ("N2", 300.0, 20e5, 1e5, 1.002)])
+def test_gas_near_the_critical_point_follows_the_real_isentrope(fluid, T, p1, p2, constant_k_over_real):
+    """Against the largest rho sqrt(2 dh) of a fine pressure sweep written here, and the size of the error that the closed form
+    with a constant exponent makes at the same state."""
+    import CoolProp.CoolProp as CP
+    name = {"methane": "Methane"}.get(fluid, fluid)
+    h0, s0 = (CP.PropsSI(k, "T", T, "P", p1, name) for k in ("Hmass", "Smass"))
+    G = max(CP.PropsSI("Dmass", "P", p, "Smass", s0, name) * math.sqrt(2 * (h0 - CP.PropsSI("Hmass", "P", p, "Smass", s0, name)))
+            for p in [p2 + (0.999 * p1 - p2) * i / 3000 for i in range(3001)])
+    o = po.size_orifice(p1, p2, fluid=fluid, T=T, d=1e-3, cd=1.0)
+    assert -1e-8 < o["G"] / G - 1 < 1e-4                         # the sweep can only miss the peak from below
+    st = po.properties(fluid, T, p1)
+    assert po.gas_flux(p1, p2, st["rho"], st["kappa"])[0] / G == pytest.approx(constant_k_over_real, abs=2e-3)
+    assert any("UNVALIDATED" in f for f in o["flags"])
+
+
+def test_long_tubes_are_refused_with_a_reason():
+    with pytest.raises(ValueError, match="twice the range"):
+        po.size_orifice(20e5, 10e5, rho=800.0, mu=1e-3, mdot=0.01, l_over_d=100)
+    assert any("UNVALIDATED" in f for f in po.size_orifice(20e5, 10e5, rho=800.0, mu=1e-3, mdot=0.01, l_over_d=5)["flags"])
+
+
 def test_pressures_must_fall():
     with pytest.raises(ValueError, match="upstream > downstream"):
         po.size_orifice(30e5, 30e5, fluid="water", T=293.0, mdot=1.0, cd=0.7)
@@ -124,7 +148,7 @@ def test_cli(tmp_path, capsys):
     rc = cli.main(["orifice", "--fluid", "water", "--T", "293.15", "--p-up", "40", "--dp", "10", "--mdot", "0.5",
                    "--n", "24", "--l-over-d", "5", "--json", str(out)])
     assert rc == 0 and "hole diameter" in capsys.readouterr().out
-    assert json.loads(out.read_text())["d_hole"] == pytest.approx(0.87e-3, rel=0.01)
+    assert json.loads(out.read_text(encoding="utf-8"))["d_hole"] == pytest.approx(0.87e-3, rel=0.01)
     assert cli.main(["orifice", "--fluid", "water", "--p-up", "40", "--dp", "10", "--mdot", "0.5", "--cd", "0.7"]) != 0
 
 

@@ -74,7 +74,7 @@ def main(stl):
                          r_shell_mm=round(rs, 4), n_channels=n, w_circ_mm=round(w, 4),
                          dtheta_dy_deg_per_mm=round(dth, 5) if dth != "" else ""))
     out = ROOT / "data/extracted/r2s/e4_cad_channels.csv"
-    with open(out, "w") as f:
+    with open(out, "w", encoding="utf-8") as f:
         f.write("# E4 liner/channel geometry measured from 'Engine 4.0 AEL Assembly.stl' (BSEP-Engine-4 CAD)"
                 " by tools/extract_e4_cad_channels.py. As-designed CAD, not as-built. y: CAD axis, injector face y = 0,"
                 " negative toward the exit. w_circ: circumferential channel width at the half-rib-height radius."

@@ -75,7 +75,7 @@ def load_config(cfg):
     p = Path(cfg)
     if not p.is_absolute():
         p = ROOT / p
-    return EngineConfig.model_validate(yaml.safe_load(p.read_text())), str(p)
+    return EngineConfig.model_validate(yaml.safe_load(p.read_text(encoding="utf-8"))), str(p)
 
 
 def shape_split(w_mm, pitch18_mm, L=10.0, b0=0.9, rn=0.25):
@@ -294,6 +294,8 @@ def injector_legacy(cfgo, tab, flange, p, res):
     n_el = int(cfgo.injector.n_elements)
     t_post = float(cfgo.injector.t_post) * 1e3
     d = inj_design.size(res, inj=cfgo.injector)
+    if cfgo.injector.external is not None and cfgo.injector.external.post_wall is not None:
+        t_post = cfgo.injector.external.post_wall * 1e3
     rows = {r["circuit"]: r for r in (d["resized"] or d["elements"])}
 
     def row(c):
@@ -301,8 +303,8 @@ def injector_legacy(cfgo, tab, flange, p, res):
         return dict(R_n=float(r["R_n_mm"]), R_in=float(r["R_in_mm"]), r_in=float(r["r_in_mm"]), n_in=int(r["n_inlets"]), A=float(r["A"]),
                     CdA_mm2=float(r["CdA_friction_mm2"]), film_mm=float(r["film_mm"]))
     lox, ipa = row("LOx (inner)"), row("fuel (outer)")
-    lox.update(R_vc=lox["R_in"] + lox["r_in"], l_in=float(rows["LOx (inner)"]["l_in_mm"]), l_n=float(rows["LOx (inner)"]["l_n_mm"]))
-    ipa.update(R_vc=ipa["R_in"] + ipa["r_in"], l_in=float(rows["fuel (outer)"]["l_in_mm"]), l_n=float(rows["fuel (outer)"]["l_n_mm"]))
+    lox.update(R_vc=float(rows["LOx (inner)"].get("R_vc_mm", lox["R_in"] + lox["r_in"])), l_in=float(rows["LOx (inner)"]["l_in_mm"]), l_n=float(rows["LOx (inner)"]["l_n_mm"]))
+    ipa.update(R_vc=float(rows["fuel (outer)"].get("R_vc_mm", ipa["R_in"] + ipa["r_in"])), l_in=float(rows["fuel (outer)"]["l_in_mm"]), l_n=float(rows["fuel (outer)"]["l_n_mm"]))
     r_c = float(tab["r"][0])
     pcd_r = 22.0 / 59.8 * r_c                      # E4 INJ s14: 44 mm PCD in a 119.6 mm bore
     plenum_R = round(min(pcd_r + ipa["R_vc"] + 2.5, flange["R"] - 6.0), 3)
@@ -386,7 +388,7 @@ def write(cfg, path, **over):
     d = build_params(cfg, **over)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(d, separators=(",", ":")))
+    path.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
     return d, hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 

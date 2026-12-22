@@ -159,7 +159,7 @@
     if (!j) return ''; const sw = j.kind === 'swirl', cones = !sw && j.circuits.some(e => isNum(e.full_cone_deg)), drops = j.circuits.some(e => isNum(e.drop_mass_median_um)), n = (v, dp) => (isNum(v) ? fmt(v, dp) : '-');
     const head = sw ? ['Circuit', 'Velocity m/s', 'Axial m/s', 'Tangential m/s', 'Cone at exit °', 'Momentum N'] : ['Circuit', 'Velocity m/s', 'Ideal velocity m/s', 'Momentum N'].concat(cones ? ['Cone at exit °'] : [], drops ? ['Mass median drop µm, unvalidated'] : []);
     const rows = j.circuits.map(e => [H(e.circuit), fmt(e.velocity, 1)].concat(sw ? [fmt(e.velocity_axial, 1), fmt(e.velocity_tangential, 1), n(e.full_cone_deg, 1)] : [fmt(e.velocity_ideal, 1)], [fmt(e.momentum_rate_N, 3)], cones ? [n(e.full_cone_deg, 1)] : [], drops ? [n(e.drop_mass_median_um, 0)] : []));
-    return mx.table(head, rows) + rTable('Between the circuits', [['Momentum ratio, ox over fuel', fmt(j.momentum_ratio_ox_fuel, 3), '', 'injector-jets'], ['Momentum flux ratio, fuel over ox', fmt(j.momentum_flux_ratio_fuel_ox, 3), '', 'injector-jets'], ['Velocity ratio, fuel over ox', fmt(j.velocity_ratio_fuel_ox, 3), '', 'injector-jets']]
+    return mx.table(head, rows) + rTable('Between the circuits', [['Momentum ratio, ox over fuel', fmt(j.momentum_ratio_ox_fuel, 3), '', 'injector-jets']].concat(sw ? [['Axial momentum ratio, ox over fuel', fmt(j.momentum_ratio_axial_ox_fuel, 3), '', 'injector-jets']] : [], [['Momentum flux ratio, fuel over ox', fmt(j.momentum_flux_ratio_fuel_ox, 3), '', 'injector-jets'], ['Velocity ratio, fuel over ox', fmt(j.velocity_ratio_fuel_ox, 3), '', 'injector-jets']])
       .concat(isNum(j.combined_half_angle_deg) ? [['Combined sheet half-angle, unvalidated', fmt(j.combined_half_angle_deg, 1), '°', 'injector-jets']] : [], isNum(j.resultant_angle_deg) ? [['Resultant of the jets from the axis', fmt(j.resultant_angle_deg, 1), '°', 'injector-types']] : [])) + mixTables(j.mixing) + mx.flags(j.flags);
   }
 
@@ -207,7 +207,7 @@
       } else {
         const rows = d.resized && d.resized.length ? d.resized : d.elements;
         q('#injTbl').innerHTML = mx.table(['Circuit', 'Nozzle R ' + mx.umm(), 'Inlets', 'Inlet r ' + mx.umm(), 'C<sub>d</sub>', SY.dp + ' ' + ku('P'), 'Cone °', SY.md + ' g/s'], rows.map(e => [H(e.circuit), mx.mm(e.R_n_mm, 3), e.n_inlets, mx.mm(e.r_in_mm, 3), fmt(e.Cd_friction, 3), kd('P', (e.dp_friction_bar || e.dp_design_bar) * 1e5, 2), fmt(e.full_cone_deg, 1), fmt(e.mdot_element * 1e3, 1)]))
-          + '<div class="hint">' + d.n_elements + ' elements. ' + (d.resized && d.resized.length ? 'Sized with the friction model, so the delivered Δp equals the design Δp.' : 'Design Δp, no friction re-size.') + '</div>';
+          + '<div class="hint">' + d.n_elements + ' elements. ' + (d.source ? 'A finished injector, source: ' + H(d.source) + '. Measured values are used where they are given.' : d.resized && d.resized.length ? 'Sized with the friction model, so the delivered Δp equals the design Δp.' : 'Design Δp, no friction re-size.') + '</div>';
         const w = q('#injDraw'); if (w) { w.innerHTML = elementDrawing(d); }
         if (q('#injJets')) q('#injJets').innerHTML = jetTables(d.jets);
         if (q('#injSheets')) q('#injSheets').innerHTML = sheetTables(d);
@@ -219,14 +219,14 @@
           + (d.residuals && d.residuals.length ? mx.table(['Held cold-flow residual', 'C<sub>d</sub> above the model %', p.oxName + ' ' + SY.dp + ' ' + ku('P'), 'Fuel ' + SY.dp + ' ' + ku('P'), 'Spare fuel ' + ku('P')], d.residuals.map(x => [H(x.residual), fmt(x.cd_over_pct, 1), kd('P', x.dp_ox_bar * 1e5, 2), kd('P', x.dp_fuel_bar * 1e5, 2), x.fuel_margin_bar != null ? kd('P', x.fuel_margin_bar * 1e5, 2) : '-'])) : '');
       }
       q('#results').innerHTML = rTable('Fluids at the injector', [[SY.pc, kd('P', fl.pc, 1), ku('P') + '(abs)', 'perf'], [SY.dp + ' ' + p.oxName, kd('P', fl.dp_ox, 2), ku('P'), 'injector'], [SY.dp + ' fuel', kd('P', fl.dp_fuel, 2), ku('P'), 'injector'], [p.oxName + ' T', kd('T', fl.T_ox, 0), ku('T'), 'injector'], ['Fuel T', kd('T', fl.T_fuel, 0), ku('T'), 'injector'], [p.oxName + ' density', fmt(fl.rho_ox, 0), 'kg/m³', 'injector'], ['Fuel density', fmt(fl.rho_fuel, 0), 'kg/m³', 'injector']])
-        + rTable('Feed the injector needs', [['Fuel pressure', kd('P', f1.fuel.injector_requirement, 1), ku('P') + '(abs)', 'feed'], [p.oxName + ' pressure', kd('P', f1.ox.injector_requirement, 1), ku('P') + '(abs)', 'feed']]);
+        + rTable('Feed the injector needs', [['Fuel pressure' + (d.source ? ', from the feed block' : ''), kd('P', f1.fuel.injector_requirement, 1), ku('P') + '(abs)', 'feed'], [p.oxName + ' pressure' + (d.source ? ', from the feed block' : ''), kd('P', f1.ox.injector_requirement, 1), ku('P') + '(abs)', 'feed']].concat(d.source && d.geometry ? [['Fuel manifold with this injector', kd('P', d.geometry.circuits.fuel.manifold_pressure_bar * 1e5, 1), ku('P') + '(abs)', 'feed'], [p.oxName + ' manifold with this injector', kd('P', d.geometry.circuits.ox.manifold_pressure_bar * 1e5, 1), ku('P') + '(abs)', 'feed']] : []));
       q('#flags').innerHTML = mx.flags(d.flags);
       q('#injBanner').innerHTML = busy ? '<div class="hint">Sizing again</div>' : '';
     },
     fillTyped(d) {
       const n = (v, dp) => (isNum(v) ? fmt(v, dp) : '-'), t = d.tolerance, SHAPE = { round: 'round holes', swirl: 'swirl nozzle', annulus: 'annulus', port: 'radial ports' };
       q('#injTbl').innerHTML = mx.table(['Circuit', 'Passage', 'Holes', 'Hole ' + mx.umm(), 'Area mm²', 'C<sub>d</sub>', SY.dp + ' ' + ku('P'), SY.md + ' g/s'], d.elements.map(e => [H(e.circuit), SHAPE[e.passage] || e.passage, e.passage === 'round' ? e.n_holes : '-', isNum(e.d_hole_mm) ? mx.mm(e.d_hole_mm, 3) : '-', fmt(e.A_total_mm2, 2), fmt(e.Cd, 3) + (e.cd_measured ? ' measured' : ''), kd('P', e.dp_bar * 1e5, 2), fmt(e.mdot * 1e3, 1)]))
-        + '<div class="hint">' + d.n_elements + (d.n_elements === 1 ? ' element, ' : ' elements, ') + H(d.name) + '.</div>'
+        + '<div class="hint">' + d.n_elements + (d.n_elements === 1 ? ' element, ' : ' elements, ') + H(d.name) + '.' + (d.source ? ' A finished injector, source: ' + H(d.source) + '. Measured values are used where they are given.' : '') + '</div>'
         + (t ? mx.table(['With ' + mx.mm(t.tolerance_mm, 3) + ' ' + mx.umm() + ' on every dimension', 'Flow %', SY.dp + ' ' + ku('P')], t.circuits.map(c => [c.circuit === 'ox' ? oxN() : 'Fuel', '±' + fmt(c.flow_pct, 1), kd('P', c.dp_low_bar * 1e5, 2) + ' to ' + kd('P', c.dp_high_bar * 1e5, 2)])) : '')
         + (d.residuals && d.residuals.length ? mx.table(['Held cold-flow residual of the swirl model', oxN() + ' ' + SY.dp + ' ' + ku('P'), 'Fuel ' + SY.dp + ' ' + ku('P')], d.residuals.map(x => [H(x.residual), kd('P', x.dp_ox_bar * 1e5, 2), kd('P', x.dp_fuel_bar * 1e5, 2)])) : '');
       if (q('#injDraw')) q('#injDraw').innerHTML = elementDrawing(d); if (q('#injJets')) q('#injJets').innerHTML = jetTables(d.jets);
@@ -244,10 +244,11 @@
     chug(t1, k) {
       const r = mx.auto('stab', 'stability', {}, 'Chug screen', 'injector'), d = r.d, host = q('#ch-chug'); if (!host) return;
       if (!d) { host.innerHTML = mx.note(r); return; }
-      const gm = d.gain_map || [], cur = d.dp_fuel_over_pc, xs = gm.map(g => g.dp_over_pc), ys = gm.map(g => Math.min(g.gain_sum, 12));
-      C.chart(host, { h: 150, series: [{ n: 'Gain sum', c: '--s5', x: xs, y: ys }], xlo: xs[0], xhi: xs[xs.length - 1], ylo: 0, yhi: 12, limit: { y: 1, label: 'Gain sum 1' }, mark: { x: cur, y: Math.min(d.gain_sum, 12), label: fmt(d.gain_sum, 2) + ' now' }, dec: 1, xlab: 'Δp / pc', tipTitle: x => 'Δp/pc ' + fmt(x, 2), right: 24 });
+      const it = A.tk.injector, ic = it && it.d && it.d.chug, s = ic && isNum(ic.dp_fuel_over_pc) ? ic : d;           /* the injector's own pressure drops */
+      const gm = d.gain_map || [], cur = s.dp_fuel_over_pc, xs = gm.map(g => g.dp_over_pc), ys = gm.map(g => Math.min(g.gain_sum, 12));
+      C.chart(host, { h: 150, series: [{ n: 'Gain sum', c: '--s5', x: xs, y: ys }], xlo: xs[0], xhi: xs[xs.length - 1], ylo: 0, yhi: 12, limit: { y: 1, label: 'Gain sum 1' }, mark: { x: cur, y: Math.min(s.gain_sum, 12), label: fmt(s.gain_sum, 2) + ' now' }, dec: 1, xlab: 'Δp / pc', tipTitle: x => 'Δp/pc ' + fmt(x, 2), right: 24 });
       const a = d.acoustics || {};
-      q('#chugTbl').innerHTML = rTable('Screen', [['Gain sum', fmt(d.gain_sum, 2), '', 'stability', d.unconditionally_stable ? 'solve' : 'warn'], [sub_('A', 'o') + ' (oxidiser)', fmt(d.A_o, 2), '', 'stability'], [sub_('B', 'f') + ' (fuel)', fmt(d.B_f, 2), '', 'stability'], ['Unconditionally stable', d.unconditionally_stable ? 'yes' : 'no', '', 'stability', d.unconditionally_stable ? 'solve' : 'warn']])
+      q('#chugTbl').innerHTML = rTable('Screen', [['Gain sum', fmt(s.gain_sum, 2), '', 'stability', s.unconditionally_stable ? 'solve' : 'warn'], [sub_('A', 'o') + ' (oxidiser)', fmt(s.A_o, 2), '', 'stability'], [sub_('B', 'f') + ' (fuel)', fmt(s.B_f, 2), '', 'stability'], ['Unconditionally stable', s.unconditionally_stable ? 'yes' : 'no', '', 'stability', s.unconditionally_stable ? 'solve' : 'warn']])
         + (a.modes ? mx.table(['Chamber mode', 'Hz'], Object.keys(a.modes).map(m => [m, fmt(a.modes[m], 0)])) + '<div class="hint">' + H(a.note || '') + '</div>' : '') + mx.flags(d.flags);
       const t = A.tk.injector; if (t && t.d) this.margin(t.d);
     },

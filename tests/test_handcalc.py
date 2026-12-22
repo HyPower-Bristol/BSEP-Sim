@@ -54,7 +54,7 @@ def test_to_rows_and_summary():
 
 def test_flight_checks_example():
     from bsep_sim.flight.config import FlightConfig
-    cfg = FlightConfig.model_validate(yaml.safe_load(open(ROOT / "configs/flight_example.yaml")))
+    cfg = FlightConfig.model_validate(yaml.safe_load(open(ROOT / "configs/flight_example.yaml", encoding="utf-8")))
     cs = {c.quantity: c for c in H.flight_checks(cfg)}
     rail = cs["Rail exit speed"]
     assert rail.status == "lines up" and rail.ratio == pytest.approx(1.0, abs=0.05)
@@ -92,7 +92,7 @@ def test_engine_checks_on_demo_and_cli(tmp_path):
     assert all(c.inputs and c.expected and c.formula for c in cs)
     out = tmp_path / "h.csv"
     assert cli.main(["handcalc", str(ROOT / "configs/flight_example.yaml"), "--out", str(out)]) == 0
-    assert out.read_text().startswith("sim,quantity,hand")
+    assert out.read_text(encoding="utf-8").startswith("sim,quantity,hand")
 
 
 @pytest.mark.slow
@@ -107,3 +107,6 @@ def test_demo_design_cooled_groups_have_hand_calcs_that_line_up():
     assert bad == [], bad
     q = [c for c in cs if c.quantity.startswith("Gas-side heat flux at the throat")][0]
     assert "q_rad" in q.formula and any("deposit" in k for k in q.inputs)
+    circ, st = H._circuit(res), H._st(res)          # the jacket-drop sum closes on the march as its segments are split
+    fine = H._segments(res, circ["cfg"], st, subdiv=8)[0] / (circ["p_in"] - circ["p_out"])
+    assert abs(fine - 1.0) < 0.02, fine
