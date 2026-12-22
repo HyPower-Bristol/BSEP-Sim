@@ -2,7 +2,7 @@
 
 **Question:** does the gas side of the suite give the measured heat flux of a published sub-scale copper chamber?
 
-**Status:** plan written, comparison not done yet.
+**Answer:** with the default clean wall, the throat heat flux of the NASA Lewis LOx/RP-1 calorimeter is predicted 19 % high in the mean, −3 to +43 % over six runs. That agreement is partly luck: the real wall was sooted, and the suite has no model for how thick the soot is. With the soot thickness published for the same hardware the prediction is 57 % low and **fails** the limit written beforehand. The two NASA reports contradict each other on that thickness.
 
 ## Test 1: NASA Lewis water-cooled calorimeter, LOx/RP-1
 
@@ -16,12 +16,35 @@
 - **Prediction:** the gas side of the engine analysis, Bartz 1957 with frozen CEA properties and T0 = Tc × 0.995², at the mean pressure of the runs (4.33 MPa) and the O/F of each point.
 - **Case A, clean wall:** the default. The report calculates that soot takes about 40 % off a clean wall, so this case should read high. No limit.
 - **Case B, sooted wall:** a layer of 2.1 mil (53 µm) with 0.00125 cal/(cm s °C) (0.523 W/(m K)), the values of NASA TM-88805 (Price and Masters, 1986, Fig 13a) for the throat of a chamber of the same size, injector, pressure and propellants. **Limit: between −13 and +35 %**, the range already held for the throat of the Aerojet LOx/ethanol calorimeter ([gas side](../models/heat-gas-side.md)).
-- **Assumed:** wall temperature 555 K (1000 °R, as in the Aerojet comparison), tried from 450 to 700 K. Throat radius of curvature equal to the throat radius, tried from 0.5 to 2, because the report prints none.
+- **Assumed:** wall temperature 555 K (1000 °R, as in the Aerojet comparison), tried from 450 to 700 K. Throat radius of curvature equal to the throat radius, tried from 0.5 to 2 (0.7 was used, Bartz 1957 does not allow less than 0.67), because the report prints none.
 - The thickness in TM-88805 was not measured. Its authors found it by matching a thermocouple in the rib with their own heat transfer calculation, so case B leans on another gas-side model.
+
+### Result (2026-12-22)
+
+`python tools/check_copper_chamber.py`. Heat flux at the throat in MW/m².
+
+| O/F | Measured | A, clean wall | B, soot of 53 µm |
+|---|---|---|---|
+| 2.39 | 31.8 | 45.5 (+43 %) | 16.1 (−50 %) |
+| 2.63 | 38.3 | 45.4 (+19 %) | 16.2 (−58 %) |
+| 2.66 | 33.8 | 45.3 (+34 %) | 16.2 (−52 %) |
+| 2.79 | 42.0 | 45.1 (+7 %) | 16.2 (−61 %) |
+| 2.99 | 39.2 | 44.6 (+14 %) | 16.1 (−59 %) |
+| 3.01 | 46.0 | 44.5 (−3 %) | 16.1 (−65 %) |
+| **Mean** | | **+19 %**, no limit | **−57 %**, limit −13 to +35 %: **FAIL** |
+| 3.32, 8.87 MPa, not scored | 79.5 | 80.4 (+1 %) | 20.4 (−74 %) |
+
+The assumptions move the clean mean between +10 % (wall at 700 K) and +25 % (450 K), and between +23 and +11 % for a throat radius of 0.7 to 2. None of them rescues case B.
+
+- **The published soot layer cannot apply to these runs, whatever the gas side.** 53 µm at 0.523 W/(m K) is 1.02 × 10⁻⁴ m² K/W. With 3590 K on one side and 555 K on the other, it lets through at most 29.8 MW/m² even if the gas side had no resistance at all. The measured values are 32 to 46 MW/m². The thickness in TM-88805 came out of a heat transfer calculation, and that calculation does not fit this calorimeter.
+- **The trend is missed.** The measured flux rises by 45 % from O/F 2.39 to 3.01 and the prediction falls by 2 %. The authors explain the rise by less soot at higher O/F.
+- **The clean wall should have read higher.** The report calculates 1.64 to 2.87 W/(cm² K) for a wall without soot and measures 1.09 to 1.65 with it. Bartz gives 1.46 to 1.53 for the clean wall, about what was measured on the sooted one. An LOx/RP-1 design that adds a soot layer on top of Bartz can end up on the unsafe side.
+
+**Hand calculation, O/F 2.8, clean wall:** G = 8.394 / (π × 0.03295²) = 2461 kg/(m² s). h = 0.026 / 0.0659^0.2 × (1.127 × 10⁻⁴)^0.2 × 1994.5 / 0.6547^0.6 × 2461^0.8 × 2^0.1 × σ, with σ = 1.433 for a wall at 0.1545 T0. That is 14,830 W/(m² K), and times 3592.5 − 555 K it is 45.0 MW/m². The tool gives 45.1 at O/F 2.79.
 
 ## Tests that cannot be compared
 
 | Test | Why |
 |---|---|
-| Price and Masters, NASA TM-88805, 1986. LOx/RP-1, copper liner with 100 channels cooled by LOx, rib temperatures at four stations | The channel width, height and wall thickness are only in AIAA paper 78-1035 (Spencer, Rousar and Price, 1978, DOI 10.2514/6.1978-1035), which has no open copy. With them, this would be the best test of the whole cooling march |
+| Price and Masters, NASA TM-88805, 1986. LOx/RP-1, copper liner with 100 channels cooled by LOx, rib temperatures at four stations | The channel width, height and wall thickness are only in AIAA paper 78-1035 (Spencer, Rousar and Price, 1978, NTRS record 19780059655, probably DOI 10.2514/6.1978-1035, not confirmed), which has no open copy. With them, this would be the best test of the whole cooling march |
 | Marshall, Pal, Woodward and Santoro, AIAA 2005-3572, Penn State. Copper heat-sink chamber with wall temperatures | The propellants are gaseous oxygen and hydrogen. The suite has no hydrogen fuel. The chamber is not cooled, so there is no coolant outlet temperature either |

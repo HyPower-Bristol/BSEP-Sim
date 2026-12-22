@@ -27,6 +27,7 @@ Per-source notes: docs/sources/coolant/<id>.md. CSVs: data/extracted/coolant/. I
 | ipa-pyrolysis | Trenwith 1975 and Heyne 2015 IPA decomposition rate expressions (abstracts), TC-A exposure | rate constants, ranges, extrapolation limits | Y (CSV `ipa_pyrolysis_kinetics.csv`; abstracts only) |
 | lopata-mit | Lopata, MIT SM 1998, supercritical ethanol in 95-100 micrometre tubes (300 and 100 atm, to 125 MW/m2) | rig, ranges, Eq 1.4.4-1.4.8/4.1-4.5, uncertainty, SEM coking check, Table 3-3 + raw Tables D-1..D-9 CSV x10 (row checks pass) | Y (tables, equations); N (Tables 3-1, 3-2, figures) |
 | 19840003251 | Aerojet LOX/hydrocarbon | ALRC supercritical Nu, burnout, coking limits | Y |
+| [19870004993](19870004993.md) | Price and Masters, LOX-cooled LOX/RP-1 copper chambers | test conditions, soot thickness at the throat (Fig 13) | P (Fig 13) |
 
 Not extracted (flagged inside each note): Roback and Giovanetti data tables and Appendix A; Hendricks TN D-3095 data tables and Appendix B; Huzel and Huang gas-side and structural chapters; GFSSP appendices B, C and conjugate-heat-transfer inputs; Aerojet tables II-XI; Spencer-Rousar Table VII sheets 2 to about 13 (about 600 cards, incl. the 17-34 MPa Inconel 625 data) and Table VIII; Lopata Tables 3-1, 3-2 and figure data (Nu, Re vs flux).
 
