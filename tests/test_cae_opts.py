@@ -22,7 +22,7 @@ ON = {"gas_side.roughness": {"ks": 25e-6, "finished_from": -0.05, "finished_to":
 
 def _node(expr):
     code = f"const P=require({json.dumps(str(JS / 'opts_pure.js'))});console.log(JSON.stringify({expr}))"
-    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True)
+    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr[:400]
     return json.loads(r.stdout)
 
@@ -42,48 +42,59 @@ def test_pure_helpers():
 @pytest.mark.skipif(NODE is None, reason="node not installed")
 def test_js_parses():
     for f in ("opts.js", "opts_pure.js", "ctxvis.js", "inputs.js", "stages2.js", "results.js", "chrome.js", "main.js", "test_plan.js", "fix5.js", "state.js"):
-        r = subprocess.run([NODE, "--check", str(JS / f)], capture_output=True, text=True)
+        r = subprocess.run([NODE, "--check", str(JS / f)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, f"{f}: {r.stderr[:300]}"
 
 
 def test_options_are_wired_into_the_cooling_page_and_off_by_default():
-    o = (JS / "opts.js").read_text()
+    o = (JS / "opts.js").read_text(encoding="utf-8")
     for key in ("gas_side.roughness", "'coating'", "'screens'", "finished_from", "finished_to", "smooth_below", "skewness", "bond_T_limit", "surface_T_limit", "axial_conduction", "ipa_decomposition"):
         assert key in o, key
     assert "onOff('rough.on', !!rg())" in o and "onOff('coat.on', !!ct())" in o        # off unless the config carries the block
-    s2 = (JS / "stages2.js").read_text()
+    s2 = (JS / "stages2.js").read_text(encoding="utf-8")
     assert "C.optsCards()" in s2 and "C.OPTS.update()" in s2
-    html = (ROOT / "bsep_sim/web/cae/index.html").read_text()
+    html = (ROOT / "bsep_sim/web/cae/index.html").read_text(encoding="utf-8")
     assert html.index("opts_pure.js") < html.index("opts.js") < html.index("main.js") and html.index("ctxvis.js") < html.index("opts.js")
-    tree = (JS / "state.js").read_text()
+    tree = (JS / "state.js").read_text(encoding="utf-8")
     for sec in ("sec-rough", "sec-coat", "sec-screens", "sec-fault"):
         assert sec in tree and f"'{sec}'" in o
 
 
 def test_wiki_ids_of_the_options_resolve_to_the_two_model_pages():
-    src = (ROOT / "bsep_sim/web/js/wikimap.js").read_text()
+    src = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
     for k, page in (("rough", "heat-roughness"), ("rough-inputs", "heat-roughness"), ("rough-smooth", "heat-roughness"), ("tbc", "heat-survival-screens"), ("fault", "heat-survival-screens"),
                     ("axial", "heat-survival-screens"), ("ipa-decomp", "heat-survival-screens"), ("screens", "heat-survival-screens")):
         assert re.search(rf"'{k}': \['[^']*{page}", src), k
-    o = (JS / "opts.js").read_text()
+    o = (JS / "opts.js").read_text(encoding="utf-8")
     used = set(re.findall(r"wk: '([a-z0-9-]+)'", o)) | set(re.findall(r"wk\('([a-z0-9-]+)'", o)) | set(re.findall(r"card\('[\w-]+', '([a-z0-9-]+)'", o))
     assert used and all(re.search(rf"'{u}': \[", src) for u in used), used
 
 
 def test_material_visualiser_reads_the_curves_endpoint():
-    c = (JS / "ctxvis.js").read_text()
+    c = (JS / "ctxvis.js").read_text(encoding="utf-8")
     assert "/api/materials/" in c and "/curves?n=60" in c and "T_wg_caution" in c and "T_wg_limit" in c and "melt" in c and "T_wg_max" in c
     assert "thermal_strain" in c and "'yield'" in c and "'uts'" in c and "'E'" in c
 
 
 def test_whole_page_scroll_references_and_loose_ends():
-    assert "c.scrollTop" not in (JS / "results.js").read_text() and "q('#content').scrollTop" not in (JS / "chrome.js").read_text()
-    assert "→" not in (JS / "chrome.js").read_text()                                            # "9 to 18", not an arrow
-    tp = (JS / "test_plan.js").read_text()
+    assert "c.scrollTop" not in (JS / "results.js").read_text(encoding="utf-8") and "q('#content').scrollTop" not in (JS / "chrome.js").read_text(encoding="utf-8")
+    assert "→" not in (JS / "chrome.js").read_text(encoding="utf-8")                                            # "9 to 18", not an arrow
+    tp = (JS / "test_plan.js").read_text(encoding="utf-8")
     assert "t4Banner" not in tp and "TM.fv" in tp and "<th>Predicted</th>" in tp                 # one frozen banner, red lines with value and state
-    assert "stalep" in (JS / "main.js").read_text() and ".page.stalep" in (ROOT / "bsep_sim/web/cae/css/opts.css").read_text()
-    v3 = (JS / "view3d.js").read_text()
+    assert "stalep" in (JS / "main.js").read_text(encoding="utf-8") and ".page.stalep" in (ROOT / "bsep_sim/web/cae/css/opts.css").read_text(encoding="utf-8")
+    v3 = (JS / "view3d.js").read_text(encoding="utf-8")
     assert "addEventListener('wheel'" in v3 and "preventDefault()" in v3.split("addEventListener('wheel'")[1][:120]       # wheel zooms the 3-D only
+
+
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_cold_flow_table_shows_a_dash_for_an_unsolved_row():
+    tp = (JS / "test_plan.js").read_text(encoding="utf-8")
+    line = next(x for x in tp.splitlines() if x.strip().startswith("const cfNum ="))
+    code = ("const isNum=v=>typeof v==='number'&&Number.isFinite(v),fmt=(v,d)=>v.toFixed(d),KIND={M:{to:v=>v*1},P:{to:v=>v/1e5}};" + line
+            + "console.log(JSON.stringify([cfNum('M',null,4),cfNum('M',undefined,4),cfNum('M',0.6358,4),cfNum('P',597900,2)]))")
+    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, encoding="utf-8")
+    assert json.loads(r.stdout) == ["-", "-", "0.6358", "5.98"], r.stderr[:300]
+    assert "KIND.M.to(r.fuel_jacket" not in tp and "r.jacket_ok === false" in tp and "H(r.reason)" in tp
 
 
 def test_opts_results_carry_the_option_keys_and_profiles(server):

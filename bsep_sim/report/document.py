@@ -21,7 +21,7 @@ from bsep_sim.report import figures as fg
 STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
                 "INFO": "info", "NOT RUN": "info"}
 REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED": "ok", "PENDING": "warn",
-             "BLOCKED": "bad"}
+             "BLOCKED": "bad", "FAILED": "bad"}
 
 
 def severity(flag):
@@ -108,6 +108,29 @@ def threshold_text(b):
                                   "(start-up overshoot not evaluated)")
 
 
+def layer_basis(cfg):
+    """Where the silica layer comes from. The config holds a thickness and a conductivity and has no field for a test."""
+    return (f"config input (deposit block, k {cfg.deposit.conductivity:g} W/(m K)) with no test of this engine behind it; the hot-wall "
+            "result above depends on it, and the bare wall is not in this report")
+
+
+def heat_load_basis(cfg):
+    """Where the gas-side heat load comes from, read from the gas_side block. The config has no field for a heat load
+    measured on the engine it describes, so the text always ends by saying that none is held."""
+    g = cfg.gas_side
+    parts = ["integral boundary-layer model" if g is not None and g.model == "integral" else "Bartz correlation"]
+    if g is not None:
+        if g.ratio_table:
+            parts.append(f"ratio table {Path(g.ratio_table).name} carried to this engine by x/r_t")
+        if g.scale != 1.0:
+            parts.append(f"assumed factor {g.scale:g} from the config")
+        if g.roughness is not None:
+            parts.append("rough-wall factor")
+        if g.radiation:
+            parts.append("gas radiation added")
+    return ", ".join(parts) + "; the config holds no heat load measured on this engine"
+
+
 def checks(d):
     res, cfg, sm = d.res, d.cfg, d.res.summary
     rows = []
@@ -128,8 +151,8 @@ def checks(d):
             add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K", f"below the end of the strength data ({end:.0f} K); life is a separate check",
                 "FAIL" if sm["T_wg_max"] > end else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
         if cfg.deposit is not None:
-            add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", "shown on this engine by test; the hot-wall result above depends on it, and the bare wall is not in this report", "ASSUMED", "Cooling")
-        add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), "measured on this engine", "ASSUMED", "Cooling")
+            add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
+        add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")
         if "chf_margin_min" in sm:
             add("Coolant CHF margin", num(sm["chf_margin_min"], 3), "> 1 (Meyer 1998, +/-20 % in-sample scatter)",
                 "PASS" if sm["chf_margin_min"] > 1 else "FAIL", "Cooling")
@@ -196,15 +219,24 @@ def checks(d):
                 add("Fuel margin if the printed swirler Cd is low", f"{num(r['fuel_margin_bar'], 3)} bar",
                     f">= 0 at held Cd residual {r['cd_over_pct']:+.0f} %", "PASS" if r["fuel_margin_bar"] >= 0
                     else "FAIL", "Injector")
+        if d.injector.get("source") and d.injector.get("fuel_margin_bar") is not None:
+            v = d.injector["fuel_margin_bar"]
+            add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "PASS" if v >= 0 else "FAIL",
+                "Injector")
         ch = d.injector["chug"]
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
     if d.registry:
-        from collections import Counter
-        c = Counter(r["status"] for r in d.registry)
-        add("Verification registry", ", ".join(f"{v} {k}" for k, v in c.items()), "no BLOCKED entries",
-            "REVIEW" if c.get("PENDING") or c.get("BLOCKED") else "PASS", "Verification")
+        add("Verification registry", *registry_summary(d.registry), "Verification")
     return rows
+
+
+def registry_summary(rows):
+    """(result, criterion, status) of the registry line in the checks table."""
+    from collections import Counter
+    c = Counter(r["status"] for r in rows)
+    open_ = any(c.get(k) for k in ("FAILED", "BLOCKED", "PENDING"))
+    return ", ".join(f"{v} {k}" for k, v in c.items()), "no FAILED, BLOCKED or PENDING entries", "REVIEW" if open_ else "PASS"
 
 
 # --- layout --------------------------------------------------------------------------------------------------------
@@ -217,7 +249,8 @@ def layout(d) -> Doc:
     doc.p("Each row compares a result with a limit stated by the config or by the model that produced it; the "
           "rightmost column names the section with the detail. PASS means inside that limit under the model as "
           "built (no validation implied). RELIES ON RESIDUAL means the design only works if the model over-predicts as much as "
-          "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms.")
+          "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms. "
+          "ASSUMED marks an input taken from the config or a model with no measurement on this engine behind it.")
     doc.table(["check", "result", "criterion", "status", "section"], checks(d), status_col=3)
 
     doc.h("Performance", "performance")
@@ -364,9 +397,17 @@ def layout(d) -> Doc:
             return [r["circuit"], num(r["R_n_mm"], 4), num(r["r_in_mm"], 4), str(r["n_inlets"]), num(r["A"], 3),
                     num(r["Cd_inviscid"], 3), num(r["Cd_friction"], 3), num(r["dp_friction_bar"], 3),
                     num(r["full_cone_deg"], 3), num(r["film_mm"], 3)]
+        if inj.get("source"):
+            doc.p(f"A finished injector is used in place of the sized one. Source: {inj['source']}. Every injector result "
+                  "below, the sized table excepted, is for the finished injector.")
         doc.h3("Sized (inviscid)")
         doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)))
-        if inj["resized"]:
+        if inj.get("source"):
+            doc.h3("Finished injector")
+            doc.table(cols[:6] + ["Cd", "dP bar", "full cone deg", "film mm", "Cd measured", "cone measured"],
+                      [er(r) + ["yes" if r["cd_measured"] else "no", "yes" if "measured_cone_deg" in r else "no"]
+                       for r in inj["resized"]], num_cols=list(range(1, 10)))
+        elif inj["resized"]:
             doc.h3("Re-sized so the friction model gives the design dP")
             doc.table(cols + ["scale"], [er(r) + [num(r["scale"], 4)] for r in inj["resized"]],
                       num_cols=list(range(1, 11)))
@@ -438,6 +479,14 @@ def layout(d) -> Doc:
     m = res.manifest
     doc.p(f"Config: {d.config_path or '(in memory)'}; Python {m['python']}; revision {m['git']}; analysed "
           f"{m['created']}. Run time {d.timings.get('total_s', 0):.0f} s.")
+    code, dat = m["code"], m["data"]
+    doc.table(["item", "value"], [
+        ["BSEP-Sim version", code["version"]],
+        ["code revision", m["git"] + (" with local changes to code or data" if code["changed"] else "")],
+        ["config hash (SHA-256)", m["config_sha256"]],
+        [f"data tables hash (SHA-256, {dat['files']} files)", dat["sha256"]],
+        *[[f"input file {k}: {v['name']}", v["sha256"] or "not found"] for k, v in m["input_files"].items()],
+        ["packages", ", ".join(f"{k} {v}" for k, v in m["packages"].items())]], cls="small")
     doc.pre(yaml.safe_dump(json.loads(cfg.model_dump_json()), sort_keys=False))
     return doc
 
@@ -575,7 +624,7 @@ def _csv(path, rows):
     if not rows:
         return
     keys = list(dict.fromkeys(k for r in rows for k in r if not isinstance(r[k], (list, dict))))
-    with open(path, "w", newline="") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
         w.writerows({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()} for r in rows)
@@ -606,10 +655,10 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     if d.stress:
         _csv(data / "startup_stress.csv", d.stress)
     if d.injector is not None:
-        (data / "injector.json").write_text(json.dumps(d.injector, indent=2, default=_json_default))
+        (data / "injector.json").write_text(json.dumps(d.injector, indent=2, default=_json_default), encoding="utf-8")
     if d.registry:
         _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
-    (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False))
+    (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False), encoding="utf-8")
     if "pdf" in formats:
         fg.KEEP_FIG = True
     try:
@@ -618,7 +667,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
         fg.KEEP_FIG = False
     for b in doc.blocks:
         if b[0] == "fig":
-            (out / "figures" / f"{b[1]}.svg").write_text(b[2])
+            (out / "figures" / f"{b[1]}.svg").write_text(b[2], encoding="utf-8")
     paths = {"dir": out, "data": data}
     if "pdf" in formats:
         import matplotlib.pyplot as plt
@@ -627,10 +676,10 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
         plt.close("all")
     if "html" in formats:
         p = out / "report.html"
-        p.write_text(to_html(doc, d))
+        p.write_text(to_html(doc, d), encoding="utf-8")
         paths["html"] = p
     if "md" in formats:
         p = out / "report.md"
-        p.write_text(to_markdown(doc, d))
+        p.write_text(to_markdown(doc, d), encoding="utf-8")
         paths["md"] = p
     return paths

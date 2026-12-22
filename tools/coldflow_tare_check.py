@@ -22,7 +22,7 @@ from bsep_sim.data.stand_maps import STANDS  # noqa: E402
 
 rows = []
 for p in sorted(glob(str(ROOT / "channel_maps/*/*.yaml"))):
-    d = yaml.safe_load(open(p))
+    d = yaml.safe_load(open(p, encoding="utf-8"))
     with AELFile(ROOT / d["file"]) as f:
         tname = (f.meta.get("template") or {}).get("name", "")
         if "cold" not in tname.lower():
@@ -64,7 +64,7 @@ for p in sorted(glob(str(ROOT / "channel_maps/*/*.yaml"))):
                      "dF_flow_N": round(float(np.nanmean(x[on]) - np.nanmean(x[pre])), 1),
                      "sd_F_flow_N": round(float(np.nanstd(x[on])), 1)})
         print(rows[-1])
-with open(ROOT / "data/reduced/coldflow_tare.csv", "w", newline="") as fh:
+with open(ROOT / "data/reduced/coldflow_tare.csv", "w", encoding="utf-8", newline="") as fh:
     fh.write("# Thrust-channel change over the flow interval of cold flows (no combustion): feed-line/hose load check, protocol s4a. Not a correction.\n")
     w = csv.DictWriter(fh, fieldnames=list(rows[0]))
     w.writeheader()

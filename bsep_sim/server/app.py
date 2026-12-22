@@ -386,7 +386,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
     # ---- pages -------------------------------------------------------------------------------------------------------------
     @app.get("/dev", response_class=HTMLResponse)
     async def dev():
-        return HTMLResponse((STATIC / "dev.html").read_text())
+        return HTMLResponse((STATIC / "dev.html").read_text(encoding="utf-8"))
 
     @app.get("/")
     async def index():
@@ -457,6 +457,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
     materials_curves.add_routes(app, JSON)
     from bsep_sim.server import cae_fix
     cae_fix.add_routes(app, JSON, body)
+    from bsep_sim.server import cad_tasks
+    cad_tasks.add_routes(app)
     return app
 
 

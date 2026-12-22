@@ -27,7 +27,7 @@ G_ENG = 32.174                            # lbm ft / (lbf s2)
 
 
 def rows(name):
-    with open(HG / name) as f:
+    with open(HG / name, encoding="utf-8") as f:
         return list(csv.DictReader(line for line in f if not line.startswith("#")))
 
 

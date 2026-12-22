@@ -1,0 +1,59 @@
+name: cad
+
+# The real PicoGK builds. PicoGK has no Linux library, so the main test job skips them. Runs when the CAD code changes.
+
+on:
+  push:
+    paths: ["bsep_sim/cad/**", "tests/test_cad.py", ".github/workflows/cad.yml"]
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: how many times to run the CAD tests
+        default: "3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  picogk:
+    runs-on: macos-latest    # Apple silicon, which PicoGK needs
+    timeout-minutes: 60
+    env:
+      BSEP_CAD_BUILD: /tmp/picogk-build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - name: Install (rocketcea is compiled here, with the Fortran compiler of the image)
+        run: |
+          export FC=$(ls /opt/homebrew/bin/gfortran* | head -1)
+          "$FC" --version | head -1
+          pip install -e ".[ui,dev]"
+      - name: Download PicoGK and compile the generator (the tests skip the builds without it)
+        run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part plate --voxel 0.3
+      - name: CAD tests with real builds
+        env:
+          REPEATS: ${{ inputs.repeats || 1 }}
+        run: for i in $(seq "$REPEATS"); do python -m pytest -q tests/test_cad.py -rs | tee out.txt; [ ${PIPESTATUS[0]} -eq 0 ] || exit 1; if grep -q SKIPPED out.txt; then echo 'a CAD test was skipped'; exit 1; fi; done
+      - name: Every part of the demo engine at its default voxel size
+        if: ${{ !cancelled() }}
+        run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part all --json parts.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-parts
+          path: |
+            *.json
+            /tmp/picogk-build/out/**/result.json
+            /tmp/picogk-build/out/**/preview.mesh
+          if-no-files-found: ignore
+          retention-days: 14

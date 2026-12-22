@@ -60,6 +60,20 @@ If the design has no limit for something, the check says so and gives no verdict
 | `data/startup_stress.csv` | stress at each moment of the start |
 | `data/injector.json` | element sizes and the errors held for them |
 | `data/verification.csv` | the verification registry on that day |
+| `data/manifest.json` | the record below |
+
+## Record kept with each result
+
+`manifest.json` lets you repeat a result later, or find out why it changed. `bsep run` writes it too.
+
+| Key | What it holds |
+|---|---|
+| `code` | version of the software, git revision, and whether the code or data had been changed since that revision |
+| `data` | a checksum of every data table the software reads |
+| `config`, `config_sha256` | the design with every default filled in, and its checksum |
+| `input_files` | checksums of a heat-load table or measured start profile that the design uses |
+| `packages` | versions of the numerical packages |
+| `registry` | status of every verification check on that day |
 
 ## PDF and datasheet
 

@@ -91,7 +91,7 @@ extra:
     cooling: {guide: guide/cooling.md, theory: models/index.md#cooling-jacket, validation: verification/index.md}
     structure: {guide: guide/structure.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
     injector: {guide: guide/injector.md, theory: models/index.md#injector-and-stability, validation: verification/index.md}
-    feed: {guide: guide/feed.md, theory: models/index.md, validation: verification/index.md}
+    feed: {guide: guide/feed.md, theory: models/index.md#feed-system, validation: verification/index.md}
     igniter: {guide: guide/igniter.md, theory: models/index.md}
     make: {guide: guide/make.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
     test: {guide: models/test-day.md, validation: verification/index.md}
@@ -125,6 +125,7 @@ nav:
           - Figures and animations: models/figures.md
           - Design report: models/design-report.md
           - Contour and channel export: models/geometry-export.md
+          - Printable CAD parts: models/cad-parts.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
   - Theory:
@@ -165,8 +166,16 @@ nav:
       - Injector and stability:
           - Swirl element hydraulics: models/injector-swirl.md
           - Predicted c* efficiency: models/injector-cstar-model.md
+          - Coaxial swirl sheets: models/injector-coax-swirl.md
+          - Jets and spray angle: models/injector-spray.md
+          - Face layout: models/injector-layout.md
+          - Finished injectors and output: models/injector-geometry.md
+          - Plain orifices, any fluid: models/injector-orifice.md
           - Orifices and N2O two-phase flow: models/injector-n2o.md
           - Combustion stability: models/stability.md
+      - Feed system:
+          - Lines, tanks and burn: models/feed-system.md
+          - Start, stop and shut-in liquid: models/feed-transient.md
       - Vehicle:
           - Flight and vehicle: models/flight.md
   - Validation:

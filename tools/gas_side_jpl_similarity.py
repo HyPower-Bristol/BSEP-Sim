@@ -20,7 +20,7 @@ def main():
     v = pd.read_csv(ROOT / "data/validation/bartz_bmg_TR32-415.csv")
     v = v[v.run.isin(RUNS)].assign(r=lambda d: d.q_meas / d.q_pred)
     g = v.groupby(["z_over_L", "A_over_Astar"]).r.agg(["median", "max", "min", "count"]).reset_index()
-    con = analyze(EngineConfig.model_validate(yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml"))), run_regen=False).contour
+    con = analyze(EngineConfig.model_validate(yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))), run_regen=False).contour
     xs = np.linspace(con.x_injector, con.x_exit, 6001)
     ar = np.array([float(con.area_ratio(x)) for x in xs])
     up, dn = (xs < 0) & (ar < 4.99), xs > 0
@@ -34,7 +34,7 @@ def main():
     barrel = 0.5 * (np.interp(xb, sst.x_over_rt, sst.h_ratio) + np.interp(xb, sa.x_over_rt, sa.h_ratio))
     print(g.round(3).to_string())
     for k, lab in (("median", "Clean gas, JPL measured (median)"), ("max", "Clean gas, JPL measured (highest run)")):
-        with open(ROOT / f"data/gas_side/jpl_matched_{'highest' if k == 'max' else k}_2026-12-16.csv", "w") as f:
+        with open(ROOT / f"data/gas_side/jpl_matched_{'highest' if k == 'max' else k}_2026-12-16.csv", "w", encoding="utf-8") as f:
             f.write(f"# label: {lab}\n# source: JPL TR 32-415 runs {RUNS}, measured h / Bartz 1957 at equal area ratio; barrel from the 2-D CFD (tools/gas_side_jpl_similarity.py)\n"
                     "# heated air, throat curvature 2 r_t (TC-A: 4 r_t), 18 in cooled approach; matched on throat Re_D, acceleration parameter and T_w/T_0, not on chemistry\nx_over_rt,h_ratio\n")
             for a, b in [*zip(xb, barrel), *zip(g.x_over_rt, g[k])]:

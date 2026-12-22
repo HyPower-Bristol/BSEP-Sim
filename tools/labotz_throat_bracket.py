@@ -41,7 +41,7 @@ def run(write=True):
                 out.append(dict(transport="frozen" if frozen else "equilibrium", T0_K=t0, cp=cp, mu=mu, Pr=pr,
                                 rc_over_rt=rc, Tw_K=tw, q_bartz_MW_m2=h * (t0 - tw) / 1e6))
     if write:
-        with open(ROOT / "data/validation/labotz084_throat_bracket.csv", "w", newline="") as f:
+        with open(ROOT / "data/validation/labotz084_throat_bracket.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)

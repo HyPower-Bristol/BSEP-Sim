@@ -39,7 +39,7 @@ def cases():
 
 def run(args):
     cfgfile, name, ro = args
-    d = yaml.safe_load(open(cfgfile))
+    d = yaml.safe_load(open(cfgfile, encoding="utf-8"))
     if ro is not None:
         d["cooling"][0]["roughness_orientation"] = ro
     res = analyze(EngineConfig.model_validate(d))

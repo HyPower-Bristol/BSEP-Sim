@@ -48,11 +48,11 @@ def test_sizing_bookkeeping_matches_cea():
 def test_cli_run_writes_folder(tmp_path):
     from bsep_sim import cli
     p = tmp_path / "c.json"
-    p.write_text(_cfg().model_dump_json())
+    p.write_text(_cfg().model_dump_json(), encoding="utf-8")
     assert cli.main(["run", str(p), "-o", str(tmp_path / "run"), "--no-regen"]) == 0
-    s = json.loads((tmp_path / "run" / "summary.json").read_text())
+    s = json.loads((tmp_path / "run" / "summary.json").read_text(encoding="utf-8"))
     assert s["thrust_sl"] == pytest.approx(5000.0)
-    assert json.loads((tmp_path / "run" / "manifest.json").read_text())["config"]["name"] == "e4_like"
+    assert json.loads((tmp_path / "run" / "manifest.json").read_text(encoding="utf-8"))["config"]["name"] == "e4_like"
 
 
 def test_up_and_back_auto_inlet_and_budget():

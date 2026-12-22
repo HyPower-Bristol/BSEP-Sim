@@ -77,7 +77,7 @@ def main():
     out = Path(sys.argv[2] if len(sys.argv) > 2 else ROOT / "runs" / cfg0.name / "liner_material_trade.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     rows = []
-    with open(out, "w", newline="") as f:
+    with open(out, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, COLS)
         w.writeheader()
         for name in lm.LINERS:
