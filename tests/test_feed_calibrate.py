@@ -154,7 +154,7 @@ def test_cli_tasks_and_a_reduced_fire(tmp_path, capsys):
     cfg = io.load(DEMO)
     fires = tier3.TASKS["feed_fires_example"](cfg, {}, Ctx())["fires"]
     o = tier3.TASKS["feed_calibrate"](type(cfg)(**{**cfg.model_dump(), "feed_system": {**copy.deepcopy(EXAMPLE), "fires": fires}}), {}, Ctx())
-    assert set(o["sides"]) == {"fuel", "ox"} and o["sides"]["ox"]["held_out"] > 0 and o["verdict"] in ("ok", "not checked", "fail")
+    assert set(o["sides"]) == {"fuel", "ox"} and o["sides"]["ox"]["held_out"] > 0 and o["verdict"] == "fail" and o["why"].startswith("FEED")
     (tmp_path / "f.yaml").write_text(yaml.safe_dump(dict(fires=FIRES)), encoding="utf-8")
     assert main(["feed", str(DEMO), "--example", "--calibrate", str(tmp_path / "f.yaml"), "-o", str(tmp_path)]) == 0
     new = FeedSystem(**yaml.safe_load((tmp_path / "feed_system_calibrated.yaml").read_text(encoding="utf-8"))["feed_system"])

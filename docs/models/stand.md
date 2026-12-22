@@ -2,7 +2,7 @@
 
 A planned fire on a given stand: is it inside the limits, what should the instruments read, and how well will the fire be known afterwards.
 
-Code: `bsep_sim/stand`, CLI `bsep stand`, `bsep readings`, `bsep water` and `bsep hazard`, server tasks in `bsep_sim/server/stand_tasks.py`, page T8 Stand in Test mode. The fire itself comes from [test-day mode](test-day.md).
+Code in `bsep_sim`: `stand/library.py` (records and limits), `stand/readings.py` (instruments and errors), `stand/water.py` (water in the jacket), `stand/hazard.py` (safe distances), CLI `bsep stand`, `bsep readings`, `bsep water` and `bsep hazard`, server tasks in `bsep_sim/server/stand_tasks.py`, page T8 Stand in Test mode. The fire itself comes from [test-day mode](test-day.md).
 
 ```bash
 bsep stand list

@@ -77,7 +77,7 @@
     const now = (id, name, must) => { const k = kept[id]; return { name, must: !!must, run: k && k.base === base && (k.burn == null || k.burn === burn) ? k : null }; }, fs = c.feed_system, st = fs && fs.start;
     return { igniter: [now('igniter', 'igniter', true)].concat(st ? [now('igniter-start', 'start with this igniter')] : []),
       feed: (fs ? [now('feed-sys', 'line budget', true), now('feed-burn', 'burn')] : []).concat(fs && (fs.trapped || []).length ? [now('feed-trap', 'shut-in liquid', true)] : [], st ? [now('feed-start', 'start'), now('feed-stop', 'stop')] : [],
-        fs && fs.sequence ? [now('feed-sequence', 'test sequence')] : [], c.manifold_shape && (c.cooling || []).length ? [now('manifold-shape', 'jacket manifold', true)] : []) };
+        fs && fs.sequence ? [now('feed-sequence', 'test sequence')] : [], fs && (fs.fires || []).length ? [now('feed-cal', 'calibration')] : [], c.manifold_shape && (c.cooling || []).length ? [now('manifold-shape', 'jacket manifold', true)] : []) };
   }
   function ownChecks(x) {
     const st = (status, why, word) => ({ status, why, word }), done = (x || []).filter(k => k.run && !k.run.busy), bad = done.find(k => k.run.err || k.run.verdict === 'fail');
