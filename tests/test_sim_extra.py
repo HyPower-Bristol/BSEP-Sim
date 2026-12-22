@@ -3,7 +3,6 @@
 """Engine mass and volumes, thermocouple placement, user-drawn transient profile (docs/models/mass-volumes.md, thermocouple.md,
 engine-sequence-api.md) and their server tasks. One demo engine analysis (40 march stations) is shared by the module."""
 import math
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
