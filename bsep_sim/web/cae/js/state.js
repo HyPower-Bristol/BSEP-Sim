@@ -242,7 +242,7 @@
   /* Test mode (FINAL.md section 5): native pages in js/test_*.js */
   const TEST = [
     T('T0', 'As-built'), T('T1', 'Predict fire'), T('T2', 'Envelope'), T('T3', 'Test plan and red lines'),
-    T('T4', 'Pre-fire sheet'), T('T5', 'Cold flow'), T('T6', 'After the fire'), T('T7', 'Calibration'), T('T8', 'Stand')
+    T('T4', 'Pre-fire sheet'), T('T5', 'Cold flow'), T('T6', 'After the fire'), T('T7', 'Calibration'), T('T8', 'Stand'), T('T9', 'Test data')
   ];
   const STUDIES = [
     T('ST.opt', 'Optimise', { emb: 'optimise' }), T('ST.sweep', 'Sweeps', { emb: 'sweep' }), T('ST.sens', 'What-if sensitivity', { emb: 'sens' }), T('ST.pre', 'Resize', { emb: 'st:resize' }),

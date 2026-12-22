@@ -114,6 +114,7 @@ nav:
       - Throttle map and sweep: models/engine-throttle.md
       - Test day on fixed hardware: models/test-day.md
       - Test stand (limits, expected readings): models/stand.md
+      - Test data from any logger: models/test-data.md
       - Feed system (lines, tanks, pressurant, burn): models/feed-system.md
       - Feed start, stop and shut-in liquid: models/feed-transient.md
       - Jacket manifold shape: models/manifold-shape.md

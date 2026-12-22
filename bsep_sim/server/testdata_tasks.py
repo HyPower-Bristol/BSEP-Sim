@@ -1,0 +1,126 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tier-3 tasks of the test data page (bsep_sim/data/daq.py and export.py, docs/models/test-data.md). Files are read from the data folder only.
+
+  testdata_example  store the made-up logger file and return its map: params {}
+  testdata_peek     describe a file and propose a map: params {path}
+  testdata_read     series, steady window, events and results: params {path, map, p_amb?, window?, throat_d?, lo?, hi?}
+  testdata_export   the results with their source: params as testdata_read, and format: csv | xlsx | series
+  testdata_maps     maps kept under data/uploads/maps: params {} | {save: map} | {delete: name}
+"""
+from __future__ import annotations
+
+import base64
+import json
+import re
+
+from bsep_sim.server import inputs
+from bsep_sim.server.stand_tasks import _bad
+
+_CACHE = {}                          # the last file read
+SUFFIX = (".csv", ".txt", ".tsv", ".dat")
+
+
+def file_in_data(p):
+    f = (inputs.ROOT / str(p.get("path") or "")).resolve()
+    if inputs.DATA.resolve() not in f.parents or not f.is_file() or f.suffix.lower() not in SUFFIX:
+        raise inputs.InputError([dict(path="path", message=f"choose a text file ({', '.join(SUFFIX)}) inside the data folder")])
+    return f
+
+
+def channel_map(p):
+    from bsep_sim.data.daq import ChannelMap
+    try:
+        return ChannelMap.model_validate(p.get("map") or {})
+    except ValueError as e:
+        raise _bad("map", e) from e
+
+
+def _analyse(p):
+    from bsep_sim.data import daq
+    f, m = file_in_data(p), channel_map(p)
+    win = p.get("window")
+    if win is not None and not (isinstance(win, (list, tuple)) and len(win) == 2 and all(isinstance(x, (int, float)) for x in win)):
+        raise inputs.InputError([dict(path="window", message="two times, the start and the end")])
+    key = json.dumps([str(f), f.stat().st_mtime_ns, m.model_dump(mode="json"), p.get("p_amb"), win, p.get("throat_d")], sort_keys=True)
+    if key not in _CACHE:                                   # a zoom asks for the same file again
+        try:
+            got = daq.analyse(f, m, None if p.get("p_amb") is None else float(p["p_amb"]), win, None if p.get("throat_d") is None else float(p["throat_d"]))
+        except ValueError as e:
+            raise _bad("path", e) from e
+        _CACHE.clear()
+        _CACHE[key] = got
+    return _CACHE[key]
+
+
+def testdata_example(cfg, p, ctx):
+    from bsep_sim.data import example_log as X
+    d = inputs.DATA / "uploads"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / X.NAME
+    f.write_text(X.text(), encoding="utf-8")
+    from bsep_sim.data.daq import ChannelMap
+    return dict(task="testdata_example", path=f"data/uploads/{X.NAME}", map=ChannelMap(**X.MAP).model_dump(mode="json"), p_amb=X.P_AMB, throat_d=X.THROAT)
+
+
+def testdata_peek(cfg, p, ctx):
+    from bsep_sim.data import daq
+    from bsep_sim.data.daq_cli import proposed
+    try:
+        look = daq.peek(file_in_data(p))
+    except ValueError as e:
+        raise _bad("path", e) from e
+    return dict(task="testdata_peek", **look, map=proposed(look), units=daq.UNITS, quantities={k: dict(label=v[0], kind=v[1]) for k, v in daq.QUANTITIES.items()}, volume=list(daq.VOLUME))
+
+
+def testdata_read(cfg, p, ctx):
+    from bsep_sim.data import daq
+    ctx.progress(0.1, "reading the file")
+    rec, res = _analyse(p)
+    ctx.progress(0.8, "thinning the traces")
+    try:
+        tr = daq.series(rec, 700, p.get("lo"), p.get("hi"))
+    except ValueError as e:
+        raise _bad("lo", e) from e
+    return dict(task="testdata_read", file=rec.file, sha256=rec.sha256, rows_read=rec.rows, span=[float(rec.t[0]), float(rec.t[-1])], dt=float(rec.t[1] - rec.t[0]), tare=rec.tare, series=tr, **res)
+
+
+def testdata_export(cfg, p, ctx):
+    from bsep_sim.data import export
+    kind = p.get("format")
+    if kind not in ("csv", "xlsx", "series"):
+        raise inputs.InputError([dict(path="format", message="csv, xlsx or series")])
+    rec, res = _analyse(p)
+    stem = re.sub(r"[^A-Za-z0-9._-]", "_", rec.file.rsplit(".", 1)[0])
+    if kind == "xlsx":
+        return dict(task="testdata_export", name=f"{stem}_results.xlsx", base64=base64.b64encode(export.to_xlsx(rec, res)).decode("ascii"))
+    return dict(task="testdata_export", name=f"{stem}_{'results' if kind == 'csv' else 'series'}.csv", text=export.to_csv(rec, res) if kind == "csv" else export.series_csv(rec))
+
+
+def testdata_maps(cfg, p, ctx):
+    from bsep_sim.data.daq_cli import read_map, write_map
+    d = inputs.DATA / "uploads" / "maps"
+    d.mkdir(parents=True, exist_ok=True)
+
+    def path(name):
+        base = re.sub(r"[^A-Za-z0-9 ._-]", "_", str(name or "")).strip(" .")
+        if not base:
+            raise inputs.InputError([dict(path="map.name", message="the map needs a name made of letters and digits")])
+        return d / f"{base}.map.yaml"
+    if p.get("save"):
+        m = channel_map(dict(map=p["save"]))
+        write_map(path(m.name), m)
+    if p.get("delete"):
+        path(p["delete"]).unlink(missing_ok=True)
+    out, bad = [], []
+    for f in sorted(d.glob("*.map.yaml")):
+        try:
+            out.append(dict(name=f.name[:-len(".map.yaml")], map=read_map(f).model_dump(mode="json")))
+        except ValueError as e:
+            bad.append(f"NOT READ: {f.name}: {str(e).splitlines()[0]}")
+    return dict(task="testdata_maps", maps=out, flags=bad)
+
+
+TASKS = dict(testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps)
+DESCRIPTIONS = dict(testdata_example="a made-up logger file and its channel map", testdata_peek="columns of a logger file and a proposed channel map", testdata_read="test data through a channel map: series, steady window, events, results",
+                    testdata_export="reduced results with their source as CSV or a workbook", testdata_maps="channel maps kept for later files")

@@ -2092,7 +2092,7 @@ def load_measured_csv(path, p_amb, *, label=None, window=None, roles=None, tcs=N
     import pandas as pd
     df = pd.read_csv(path)
     if "t_s" not in df:
-        raise ValueError(f"{path}: no t_s column")
+        raise ValueError(f"{path}: no t_s column. A file of another logger needs a channel map: bsep testdata, or the Test data page")
     rf = dict(ROLE_FIELDS)
     rf.update({"fuel_manifold_p": "p_jacket_out", "fuel_manifold_T": "T_jacket_out"})
     rf.update(roles or {})

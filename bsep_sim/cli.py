@@ -23,6 +23,7 @@ functions as the UI and the Python API.
   hazard     separation distances of a stand and the size of an oxygen spill (docs/models/stand.md)
   water      plan of a run with water in the jacket to measure the heat load (docs/models/stand.md)
   readings   expected instrument readings of a fire and the errors of its results (docs/models/stand.md)
+  testdata   test data of any logger through a channel map: steady window, events, results with their source (docs/models/test-data.md)
   throttle   fixed hardware at other chamber pressures
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
@@ -363,6 +364,8 @@ def parser():
     _add_manifold(sub)
     from bsep_sim.stand.cli import add_cli as _add_stand
     _add_stand(sub)
+    from bsep_sim.data.daq_cli import add_cli as _add_testdata
+    _add_testdata(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
@@ -614,8 +617,11 @@ def main(argv=None):
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     from bsep_sim.stand.cli import CMDS as _STAND
-    if a.cmd in _STAND:
-        from bsep_sim.stand.cli import cli_main as _stand
+    if a.cmd in _STAND or a.cmd == "testdata":
+        if a.cmd == "testdata":
+            from bsep_sim.data.daq_cli import cli_main as _stand
+        else:
+            from bsep_sim.stand.cli import cli_main as _stand
         try:
             return _stand(a)
         except (ValueError, RuntimeError) as e:

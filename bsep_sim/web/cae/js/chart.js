@@ -56,6 +56,7 @@
     if (cfg.shade) { const s = cfg.shade, x0 = sx(Math.max(xlo, s.x0 == null ? xlo : s.x0)), x1 = sx(Math.min(xhi, s.x1 == null ? xhi : s.x1)); svg.appendChild(el('rect', { x: x0, y: sy(s.y1 == null ? yhi : s.y1), width: Math.max(0, x1 - x0), height: Math.abs(sy(s.y0 == null ? ylo : s.y0) - sy(s.y1 == null ? yhi : s.y1)), fill: cv(s.c || '--crit'), opacity: s.op || 0.08 })); }
     if (cfg.limit && isFinite(cfg.limit.y)) { const y = sy(cfg.limit.y); svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: cv('--crit'), 'stroke-width': 1.25, 'stroke-dasharray': '5 4' })); svg.appendChild(el('text', { x: W - m.r - 6, y: y - 6, 'text-anchor': 'end', class: 'lab', fill: ink2 }, cfg.limit.label || 'Limit')); }
     if (cfg.vline && cfg.vline.x != null) { const x = sx(cfg.vline.x); svg.appendChild(el('line', { x1: x, x2: x, y1: m.t, y2: hh - m.b, stroke: cv('--crit'), 'stroke-width': 1.25, 'stroke-dasharray': '5 4' })); svg.appendChild(el('text', { x: x + 6, y: hh - m.b - 8, class: 'lab', fill: ink2 }, cfg.vline.label || '')); }
+    (cfg.vlines || []).forEach((l, i) => { const x = sx(l.x); svg.appendChild(el('line', { x1: x, x2: x, y1: m.t, y2: hh - m.b, stroke: cv(l.c || '--ink2'), 'stroke-width': 1.1, 'stroke-dasharray': '3 3' })); if (l.label) svg.appendChild(el('text', { x: x + (x > W - m.r - 90 ? -4 : 4), y: m.t + 10 + 13 * (i % 3), 'text-anchor': x > W - m.r - 90 ? 'end' : 'start', class: 'lab', fill: ink2 }, l.label)); });
     const labPos = (x, t) => { const w = String(t == null ? '' : t).length * 6.4 / 2 + 2; return x - w < m.l + 2 ? { x: m.l + 4, 'text-anchor': 'start' } : x + w > W - m.r ? { x: W - m.r - 2, 'text-anchor': 'end' } : { x, 'text-anchor': 'middle' }; };
     const ends = [];
     cfg.series.forEach(s => {
@@ -86,6 +87,13 @@
     const xOf = e => { const r = svg.getBoundingClientRect(); return xlo + ((e.clientX - r.left) * W / (r.width || W) - m.l) / (W - m.l - m.r) * (xhi - xlo); };
     hit.addEventListener('mousemove', e => { const x = Math.max(xlo, Math.min(xhi, xOf(e))); if (cfg.sync) C.setCursor(x, host); else upd(x, host, true); });
     hit.addEventListener('mouseleave', () => { if (cfg.sync) C.setCursor(C.A.cursor, null); else upd(null); });
+    if (cfg.onspan) {                                       // drag across the chart: onspan(from, to)
+      let x0 = null; const box = el('rect', { y: m.t, height: hh - m.t - m.b, fill: cv('--s1'), opacity: 0.15, display: 'none', 'pointer-events': 'none' }), lim = e => Math.max(xlo, Math.min(xhi, xOf(e))); svg.appendChild(box); hit.style.touchAction = 'pan-y';
+      hit.addEventListener('pointerdown', e => { x0 = lim(e); hit.setPointerCapture(e.pointerId); });
+      hit.addEventListener('pointermove', e => { if (x0 == null) return; const a = Math.min(x0, lim(e)), b = Math.max(x0, lim(e)); box.setAttribute('display', ''); box.setAttribute('x', sx(a)); box.setAttribute('width', sx(b) - sx(a)); });
+      hit.addEventListener('pointerup', e => { if (x0 == null) return; const a = Math.min(x0, lim(e)), b = Math.max(x0, lim(e)); x0 = null; box.setAttribute('display', 'none'); if (sx(b) - sx(a) > 6) cfg.onspan(a, b); });
+      hit.addEventListener('pointercancel', () => { x0 = null; box.setAttribute('display', 'none'); });
+    }
     hit.addEventListener('click', e => { if (cfg.onclick) cfg.onclick(Math.max(xlo, Math.min(xhi, xOf(e)))); });
     if (cfg.sync) { const f = (x, src) => { if (!host.isConnected) return; upd(x, src, src === host); }; cursorListeners.push(f); f(C.A.cursor, null); }
     else if (cfg.rest != null) upd(cfg.rest, null, false);
