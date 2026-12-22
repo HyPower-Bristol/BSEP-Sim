@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Pressure drop of printed channels by the cooling march's roughness path against measured water flow (docs/verification/printed-channel-friction.md).
 
+Writes data/validation/printed_channel_friction_residuals.csv, which the verification registry reads.
+
     python tools/check_printed_friction.py
 """
 import math
@@ -12,34 +14,39 @@ import pandas as pd
 
 from bsep_sim.heat.regen import Channels, colebrook
 
-DATA = Path(__file__).resolve().parents[1] / "data/extracted/coolant/20250001477_printed_channel_friction.csv"
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data/extracted/coolant/20250001477_printed_channel_friction.csv"
+OUT = ROOT / "data/validation/printed_channel_friction_residuals.csv"
 FLOWS = (0.069, 0.095, 0.13)            # kg/s, the three fixed flows behind each measured value
 MU = 1.002e-3                           # Pa s, water at 20 degC (IAPWS). The source gives no temperature
 LIMIT = 0.20                            # as-built channels, median, written before the comparison
+# the arithmetic mean roughnesses of Table 7.6, the closest to the areal Ra behind Eq 9 first
+MEASURES = {"Sa_primary": "areal, no filter", "Sa_filtered": "areal, 0.8 mm filter", "Ra_line": "along lines, 0.8 mm filter"}
 
 
-def eq9(ra, dh):
+def march(ra, dh):
     """Friction of the cooling march at one Ra."""
     ch = Channels(n=1, width=lambda x: dh, height=lambda x: dh, wall=lambda x: 1e-3, ra=ra)
     return lambda re: ch.friction(re, dh)
 
 
-RULES = {"march (Eq 9)": eq9,
-         "author's fit": lambda ra, dh: lambda re: colebrook(re, max(0.0, 10.535 * ra / dh - 0.0169)),
-         "ks = 5.863 Ra": lambda ra, dh: lambda re: colebrook(re, 5.863 * ra / dh),
-         "smooth": lambda ra, dh: lambda re: colebrook(re, 0.0)}
+def authors_fit(ra, dh):
+    return lambda re: colebrook(re, max(0.0, 10.535 * ra / dh - 0.0169))
 
 
 def table(mu=MU):
-    """The data with predicted over measured pressure drop for every rule."""
+    """The data with predicted over measured pressure drop for each roughness measure (columns named after it), and for the author's fit."""
     d = pd.read_csv(DATA, comment="#")
     area = d.area_mm2 * 1e-6
     d["dh"] = np.where(d["shape"] == "round", np.sqrt(4 * area / math.pi), np.sqrt(area))
-    d["ra_over_dh"] = d.Ra_um * 1e-6 / d.dh
     measured = d.f_darcy / np.where(d["shape"] == "round", d.dh, np.sqrt(area) - 2e-6 * d.Sk_um)       # round: plain diameter, see measured_drop
-    for name, rule in RULES.items():
-        f = [np.mean([rule(r * 1e-6, dh)(m * dh / (a * mu)) for m in FLOWS]) for r, dh, a in zip(d.Ra_um, d.dh, area)]
-        d[name] = np.array(f) / d.dh / measured
+
+    def ratio(rule, col):
+        f = [np.mean([rule(r * 1e-6, dh)(m * dh / (a * mu)) for m in FLOWS]) for r, dh, a in zip(d[f"{col}_um"], d.dh, area)]
+        return np.array(f) / d.dh / measured
+    for col in MEASURES:
+        d[col] = ratio(march, col)
+    d["fit"] = ratio(authors_fit, "Ra_line")
     return d
 
 
@@ -53,26 +60,25 @@ def measured_drop(channel, flow, length=0.5618, rho=998.2):
 
 
 def summary(d):
-    built = d.surface == "as built"
-    groups = {"as built": built, "as built, square": built & (d["shape"] == "square"), "abrasive flow": d.surface == "abrasive flow",
-              "chemical milling": d.surface == "chemical milling", "chemical mechanical polishing": d.surface == "chemical mechanical polishing"}
-    return {g: dict(n=int(k.sum()), ra_over_dh=(float(d.ra_over_dh[k].min()), float(d.ra_over_dh[k].max())),
-                    **{r: tuple(float(v) for v in d[r][k].quantile([0.5, 0.0, 1.0])) for r in RULES}) for g, k in groups.items()}
+    """{surface: {measure: (median, lowest, highest)}}"""
+    return {s: dict(n=len(g), **{c: tuple(float(v) for v in g[c].quantile([0.5, 0.0, 1.0])) for c in (*MEASURES, "fit")}) for s, g in d.groupby("surface", sort=False)}
 
 
 def main():
-    for g, s in summary(table()).items():
-        print(f"{g} (n={s['n']}, Ra/Dh {s['ra_over_dh'][0]:.4f} to {s['ra_over_dh'][1]:.4f})")
-        for r in RULES:
-            m, lo, hi = s[r]
-            print(f"   {r:16s} predicted/measured: median {m:.2f}, range {lo:.2f} to {hi:.2f}")
     d = table()
-    print("by relative roughness, march (Eq 9):")
-    for lo, hi in ((0, 0.0028), (0.0028, 0.0044), (0.0044, 0.0085)):
-        q = d["march (Eq 9)"][(d.ra_over_dh >= lo) & (d.ra_over_dh < hi)]
-        print(f"   Ra/Dh {lo:.4f} to {hi:.4f} (n={len(q)}): median {q.median():.2f}, range {q.min():.2f} to {q.max():.2f}")
-    ok = abs(summary(table())["as built"]["march (Eq 9)"][0] - 1) <= LIMIT
-    print("as-built median within 20 %:", "pass" if ok else "FAIL")
+    keep = d[["channel", "surface", "Ra_line_um", "Sa_filtered_um", "Sa_primary_um", *MEASURES]].copy()
+    keep[list(MEASURES)] = keep[list(MEASURES)].round(4)
+    with OUT.open("w", encoding="utf-8", newline="\n") as f:
+        f.write("# Predicted over measured pressure drop of 45 printed channels, cooling march with Stimpson Eq 9, for three roughness measures of NTRS 20250001477 Table 7.6.\n# Written by tools/check_printed_friction.py\n")
+        keep.to_csv(f, index=False, lineterminator="\n")
+    s = summary(d)
+    for name, g in s.items():
+        print(f"{name} (n={g['n']})")
+        for c, text in (*MEASURES.items(), ("fit", "the author's own fit, on Ra_line")):
+            m, lo, hi = g[c]
+            print(f"   {c:12s} {text:34s} predicted/measured: median {m:.2f}, range {lo:.2f} to {hi:.2f}")
+    for c, text in MEASURES.items():
+        print(f"as built, {c} ({text}): median within 20 %:", "pass" if abs(s["as built"][c][0] - 1) <= LIMIT else "FAIL")
 
 
 if __name__ == "__main__":

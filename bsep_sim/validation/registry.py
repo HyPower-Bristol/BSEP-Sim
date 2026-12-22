@@ -4,7 +4,8 @@
 
 Statuses: VERIFIED (solves its equations right: analytic / test-locked), VALIDATED-WITH-RESIDUAL (compared with measurement,
 residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent), BLOCKED,
-FAILED (compared with measurement and does no better than a fixed assumed value: not for design use).
+FAILED (compared with measurement and does no better than a fixed assumed value, or a compared quantity is outside the limit written
+before the comparison. The headline names it: that quantity is not for design use).
 Nothing here computes physics or sets an uncertainty: headlines are statistics of residual columns already in the files.
 `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]`.
 """
@@ -437,6 +438,21 @@ class Check:
         return status, head, det
 
 
+def printed_channel_friction(root):
+    """Roughness path of the cooling march (Stimpson Eq 9) against measured water flow. Judged with the areal, unfiltered roughness."""
+    f = "data/validation/printed_channel_friction_residuals.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    built = d[_col(d, "surface", f) == "as built"]
+    med = {c: float(_col(built, c, f).median()) for c in ("Sa_primary", "Sa_filtered", "Ra_line")}
+    ok = abs(med["Sa_primary"] - 1) <= 0.20                         # limit written before the comparison (docs/verification/printed-channel-friction.md)
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"predicted/measured pressure drop of {len(built)} as-built printed channels, median {med['Sa_primary']:.2f} with Sa unfiltered, the closest to the Ra of Eq 9, limit 0.80 to 1.20. "
+            f"The choice of roughness decides it: {med['Sa_filtered']:.2f} with Sa filtered, {med['Ra_line']:.2f} with Ra along lines. Laser powder DED channels, water", dict(median=med, n=len(built)))
+
+
 REGISTRY = (
     Check("wall_fe_matlab", "Wall FE vs MATLAB PDE Toolbox", "cross-code", ("data/verification/wall_cell_bsep_vs_matlab.csv",
           "data/verification/wall_cell_matlab_pde.csv"), wall_fe_vs_matlab),
@@ -450,6 +466,8 @@ REGISTRY = (
           r2s26_steady),
     Check("ipsa_transient", "IPSA transient blind (wall rise)", "validation", ("data/validation/r2s26_ipsa_transient.csv",),
           ipsa_transient),
+    Check("printed_channel_friction", "Printed-channel friction vs measured water flow", "validation",
+          ("data/validation/printed_channel_friction_residuals.csv", "docs/verification/printed-channel-friction.md"), printed_channel_friction),
     Check("transient_model", "Transient model: slab series, steady limit, energy closure", "verification",
           ("tests/test_transient.py",), transient_model),
     Check("tca_steady_limit", "TC-A transient steady limit vs march", "verification",

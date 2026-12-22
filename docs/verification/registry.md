@@ -20,6 +20,7 @@ Headlines are statistics of residual columns already in the files (max, median, 
 | `bartz_jpl` | `data/validation/bartz_bmg_TR32-415.csv` | median q_pred/q_meas by region and p_t band (<75, 75-150, >150 psia) |
 | `r2s26_steady` | `data/validation/r2s26_*_blind.csv` | dT_pred/dT_meas range over solved rows |
 | `ipsa_transient` | `data/validation/r2s26_ipsa_transient.csv` | pred/meas wall-rise ratio range; PENDING while the file is absent |
+| `printed_channel_friction` | `data/validation/printed_channel_friction_residuals.csv` | predicted over measured pressure drop for three roughness measures ([printed channels](printed-channel-friction.md)) |
 | `transient_model` | `tests/test_transient.py` | slab series, steady limit vs march, energy closure |
 | `tca_steady_limit` | `data/verification/tca_transient_steady_check.csv` | max abs dT_wg at the last time per scale |
 | `manifold_tests` | `tests/test_manifold.py` | tests present |
@@ -41,6 +42,7 @@ Output of `python -m bsep_sim.validation.registry` on this day (the live list is
 | `bartz_jpl` | VALIDATED-WITH-RESIDUAL |
 | `r2s26_steady` | VALIDATED-WITH-RESIDUAL |
 | `ipsa_transient` | VALIDATED-WITH-RESIDUAL |
+| `printed_channel_friction` | FAILED (2026-12-22) |
 | `transient_model` | VERIFIED |
 | `tca_steady_limit` | CROSS-CHECKED |
 | `manifold_tests` | VERIFIED |

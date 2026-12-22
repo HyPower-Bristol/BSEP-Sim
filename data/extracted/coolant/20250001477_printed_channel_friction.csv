@@ -1,48 +1,50 @@
-# P. R. Gradl, dissertation, TU Delft and NASA MSFC, 2025, NTRS 20250001477. Area, perimeter: Table 7.5 (averages). Sk [P], Sa [P], Ra [R]: Table 7.6.
-# f_darcy: Fig 12.3 (figure-digitised from the bar tops at 400 dpi, reading error about 0.0003), mean of three fixed flows 0.069, 0.095, 0.13 kg/s, defined with Dh2 = sqrt(A) - 2 Sk for square channels (Eqs 7.8, 7.17). For the round ones the plain diameter reproduces the raw pressures of Fig 7.21, the text does not say which was used.
-channel,surface,shape,area_mm2,perimeter_mm,Sk_um,Sa_um,Ra_um,f_darcy
-AB-51,as built,square,6.20,12.81,71.3,23.3,15.3,0.0791
-AB-53,as built,square,6.17,13.02,55.8,17.4,11.3,0.074
-AB-57,as built,square,5.92,12.08,99.8,31.6,19.3,0.0857
-AB-A2,as built,square,6.31,12.80,85.0,28.4,16.4,0.0793
-AB-A3,as built,square,6.31,13.04,89.2,29.2,18.3,0.0785
-AB-A4,as built,square,6.28,13.27,94.9,31.2,16.1,0.0811
-AB-B1,as built,square,6.25,13.27,87.2,28.2,18.9,0.0797
-AB-54-L,as built,square,8.37,14.38,57.9,18.1,11.8,0.0676
-AB-55-R,as built,round,6.05,11.73,46.3,15.5,9.8,0.0754
-AB-56-R,as built,round,5.62,11.85,83.7,28.2,18.4,0.0938
-AB-58-R,as built,round,5.50,10.85,96.9,32.3,18.3,0.0975
-AFM-A1,abrasive flow,square,6.34,12.44,90.9,29.0,15.4,0.08
-AFM-A2,abrasive flow,square,6.40,12.42,83.7,26.6,15.5,0.0761
-AFM-A3,abrasive flow,square,6.42,12.17,80.3,25.8,15.6,0.0671
-AFM-A4,abrasive flow,square,6.33,12.00,79.8,26.3,14.9,0.06
-AFM-A6,abrasive flow,square,6.40,11.65,73.2,27.6,9.7,0.0507
-AFM-B1,abrasive flow,square,6.34,13.28,81.9,26.9,17.1,0.078
-AFM-B2,abrasive flow,square,6.37,12.50,76.6,25.3,16.0,0.0737
-AFM-B3,abrasive flow,square,6.44,12.17,70.0,22.5,13.2,0.0676
-AFM-B4,abrasive flow,square,6.40,11.81,63.8,20.9,11.7,0.0571
-AFM-B5,abrasive flow,square,6.39,11.92,66.1,22.6,11.9,0.0569
-AFM-B6,abrasive flow,square,6.45,11.39,62.7,21.4,11.7,0.0516
-CM-A2,chemical milling,square,10.25,13.82,39.0,12.4,4.2,0.0233
-CM-A4,chemical milling,square,8.81,12.38,39.9,13.5,6.0,0.0277
-CM-A6,chemical milling,square,7.16,11.41,47.4,15.1,9.0,0.0416
-CM-B1,chemical milling,square,9.75,12.88,43.5,14.3,4.9,0.0267
-CM-B2,chemical milling,square,9.81,13.02,37.2,12.2,4.4,0.0264
-CM-B3,chemical milling,square,8.51,12.26,33.9,11.3,5.7,0.0269
-CM-B4,chemical milling,square,8.51,12.34,37.6,12.6,5.4,0.0273
-CM-B5,chemical milling,square,7.35,11.41,40.5,13.1,7.3,0.0375
-CM-B6,chemical milling,square,7.37,11.54,42.7,13.7,7.2,0.0376
-CMP-A2,chemical mechanical polishing,square,7.07,11.23,41.0,12.7,5.1,0.0286
-CMP-A3,chemical mechanical polishing,square,7.06,10.92,35.8,11.8,3.6,0.0243
-CMP-A4,chemical mechanical polishing,square,6.57,10.85,44.9,14.0,6.7,0.0368
-CMP-A5,chemical mechanical polishing,square,6.77,10.91,41.0,13.0,5.7,0.0334
-CMP-A6,chemical mechanical polishing,square,7.07,11.01,38.8,12.8,4.8,0.0302
-CMP-A7,chemical mechanical polishing,square,6.55,11.00,59.6,18.6,8.3,0.0478
-CMP-A8,chemical mechanical polishing,square,6.87,10.78,52.1,17.0,5.1,0.0311
-CMP-B1,chemical mechanical polishing,square,6.74,10.85,52.1,16.4,6.8,0.0354
-CMP-B3,chemical mechanical polishing,square,7.40,11.30,48.3,15.6,3.7,0.0274
-CMP-B4,chemical mechanical polishing,square,6.77,10.87,48.8,15.6,7.5,0.0375
-CMP-B5,chemical mechanical polishing,square,6.82,10.94,43.4,14.1,5.8,0.0311
-CMP-B6,chemical mechanical polishing,square,7.28,11.36,48.8,15.3,4.6,0.0292
-CMP-B7,chemical mechanical polishing,square,6.95,10.87,36.2,11.9,5.4,0.0302
-CMP-B8,chemical mechanical polishing,square,6.74,10.91,48.6,15.7,7.3,0.0379
+# P. R. Gradl, dissertation, TU Delft and NASA MSFC, 2025, NTRS 20250001477. Area, perimeter and their printed differences from the design: Table 7.5 (averages). Roughness: Table 7.6.
+# Sk, Sa_primary: areal, form removed, no filter [P]. Sa_filtered: areal, 0.8 mm filter [R]. Pa: along lines, no filter. Ra_line: along lines, 0.8 mm filter [R].
+# f_darcy: Fig 12.3 (figure-digitised from the bar tops at 400 dpi), mean of three fixed flows 0.069, 0.095, 0.13 kg/s. f_second: second reading at 260 dpi, scale from all six grid lines. They differ by at most 0.0007.
+# f is defined with Dh2 = sqrt(A) - 2 Sk for square channels (Eqs 7.8, 7.17). For the round ones the plain diameter reproduces the raw pressures of Fig 7.21, the text does not say which was used.
+channel,surface,shape,area_mm2,perimeter_mm,area_diff_pct,perimeter_diff_pct,Sk_um,Sa_primary_um,Sa_filtered_um,Pa_um,Ra_line_um,f_darcy,f_second
+AB-51,as built,square,6.20,12.81,-3.9,26.1,71.3,23.3,18.6,22.7,15.3,0.0791,0.079
+AB-53,as built,square,6.17,13.02,-4.3,28.1,55.8,17.4,12.5,16.2,11.3,0.074,0.074
+AB-57,as built,square,5.92,12.08,-8.2,18.9,99.8,31.6,22.2,31.4,19.3,0.0857,0.0857
+AB-A2,as built,square,6.31,12.80,-2.2,26.0,85.0,28.4,20.4,23.7,16.4,0.0793,0.0794
+AB-A3,as built,square,6.31,13.04,-2.2,28.4,89.2,29.2,22.3,24.3,18.3,0.0785,0.0785
+AB-A4,as built,square,6.28,13.27,-2.6,30.6,94.9,31.2,20.4,23.2,16.1,0.0811,0.0808
+AB-B1,as built,square,6.25,13.27,-3.2,30.6,87.2,28.2,21.8,26.0,18.9,0.0797,0.0799
+AB-54-L,as built,square,8.37,14.38,-3.6,22.0,57.9,18.1,12.7,17.5,11.8,0.0676,0.0679
+AB-55-R,as built,round,6.05,11.73,-11.2,26.7,46.3,15.5,11.3,14.2,9.8,0.0754,0.0757
+AB-56-R,as built,round,5.62,11.85,-17.6,28.0,83.7,28.2,22.1,28.1,18.4,0.0938,0.0938
+AB-58-R,as built,round,5.50,10.85,-19.3,17.2,96.9,32.3,26.1,30.7,18.3,0.0975,0.0976
+AFM-A1,abrasive flow,square,6.34,12.44,-1.8,22.4,90.9,29.0,20.1,22.6,15.4,0.08,0.0801
+AFM-A2,abrasive flow,square,6.40,12.42,-0.9,22.2,83.7,26.6,19.3,23.3,15.5,0.0761,0.0763
+AFM-A3,abrasive flow,square,6.42,12.17,-0.5,19.8,80.3,25.8,19.5,22.6,15.6,0.0671,0.0671
+AFM-A4,abrasive flow,square,6.33,12.00,-1.9,18.1,79.8,26.3,19.1,22.0,14.9,0.06,0.0601
+AFM-A6,abrasive flow,square,6.40,11.65,-0.9,14.7,73.2,27.6,14.1,17.0,9.7,0.0507,0.0509
+AFM-B1,abrasive flow,square,6.34,13.28,-1.7,30.7,81.9,26.9,20.4,25.0,17.1,0.078,0.078
+AFM-B2,abrasive flow,square,6.37,12.50,-1.3,23.1,76.6,25.3,20.4,22.2,16.0,0.0737,0.0735
+AFM-B3,abrasive flow,square,6.44,12.17,-0.1,19.8,70.0,22.5,18.3,19.4,13.2,0.0676,0.0679
+AFM-B4,abrasive flow,square,6.40,11.81,-0.8,16.2,63.8,20.9,16.5,17.5,11.7,0.0571,0.0572
+AFM-B5,abrasive flow,square,6.39,11.92,-1.0,17.4,66.1,22.6,16.8,18.8,11.9,0.0569,0.0569
+AFM-B6,abrasive flow,square,6.45,11.39,-0.1,12.1,62.7,21.4,16.1,17.0,11.7,0.0516,0.0518
+CM-A2,chemical milling,square,10.25,13.82,58.9,36.0,39.0,12.4,6.7,10.0,4.2,0.0233,0.023
+CM-A4,chemical milling,square,8.81,12.38,36.5,21.9,39.9,13.5,8.8,12.7,6.0,0.0277,0.0279
+CM-A6,chemical milling,square,7.16,11.41,11.0,12.3,47.4,15.1,11.6,14.0,9.0,0.0416,0.0417
+CM-B1,chemical milling,square,9.75,12.88,51.1,26.8,43.5,14.3,7.0,12.1,4.9,0.0267,0.0267
+CM-B2,chemical milling,square,9.81,13.02,52.0,28.2,37.2,12.2,6.3,9.1,4.4,0.0264,0.0263
+CM-B3,chemical milling,square,8.51,12.26,31.9,20.7,33.9,11.3,7.6,10.2,5.7,0.0269,0.0266
+CM-B4,chemical milling,square,8.51,12.34,31.8,21.5,37.6,12.6,7.4,10.5,5.4,0.0273,0.0273
+CM-B5,chemical milling,square,7.35,11.41,13.9,12.3,40.5,13.1,8.9,12.2,7.3,0.0375,0.0368
+CM-B6,chemical milling,square,7.37,11.54,14.2,13.5,42.7,13.7,9.1,13.0,7.2,0.0376,0.0371
+CMP-A2,chemical mechanical polishing,square,7.07,11.23,9.5,10.5,41.0,12.7,6.8,11.9,5.1,0.0286,0.0286
+CMP-A3,chemical mechanical polishing,square,7.06,10.92,9.5,7.5,35.8,11.8,5.3,9.9,3.6,0.0243,0.0244
+CMP-A4,chemical mechanical polishing,square,6.57,10.85,1.8,6.8,44.9,14.0,8.6,12.4,6.7,0.0368,0.0367
+CMP-A5,chemical mechanical polishing,square,6.77,10.91,4.9,7.4,41.0,13.0,10.3,11.7,5.7,0.0334,0.0334
+CMP-A6,chemical mechanical polishing,square,7.07,11.01,9.5,8.3,38.8,12.8,6.5,10.1,4.8,0.0302,0.0301
+CMP-A7,chemical mechanical polishing,square,6.55,11.00,1.5,8.3,59.6,18.6,10.6,16.5,8.3,0.0478,0.0478
+CMP-A8,chemical mechanical polishing,square,6.87,10.78,6.4,6.1,52.1,17.0,7.1,12.2,5.1,0.0311,0.031
+CMP-B1,chemical mechanical polishing,square,6.74,10.85,4.4,6.8,52.1,16.4,9.4,15.2,6.8,0.0354,0.0354
+CMP-B3,chemical mechanical polishing,square,7.40,11.30,14.7,11.2,48.3,15.6,6.5,12.1,3.7,0.0274,0.0275
+CMP-B4,chemical mechanical polishing,square,6.77,10.87,4.9,7.0,48.8,15.6,9.9,15.5,7.5,0.0375,0.0376
+CMP-B5,chemical mechanical polishing,square,6.82,10.94,5.7,7.7,43.4,14.1,8.5,13.0,5.8,0.0311,0.031
+CMP-B6,chemical mechanical polishing,square,7.28,11.36,12.8,11.8,48.8,15.3,6.5,13.2,4.6,0.0292,0.0292
+CMP-B7,chemical mechanical polishing,square,6.95,10.87,7.8,7.0,36.2,11.9,7.1,10.8,5.4,0.0302,0.0301
+CMP-B8,chemical mechanical polishing,square,6.74,10.91,4.5,7.4,48.6,15.7,10.2,14.4,7.3,0.0379,0.038
