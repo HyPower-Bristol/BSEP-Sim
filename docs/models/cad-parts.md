@@ -27,7 +27,7 @@ The page says which of these is missing and what to install. The rest of the app
 | Head manifold | 0.2 | ring that collects the coolant at the injector end, with its bore through the flange |
 | Inlet manifold | 0.2 | ring that feeds the channels at the nozzle end, with the inlet boss |
 | Flange | 0.15 | disc, piston bore, bolt circle, coolant outlet and the lower ends of the channels |
-| Injector base, mid and top plates | 0.1 | machined plates for swirl elements |
+| Injector face plate, LOx post plate | 0.1 | initial design of a coaxial swirl injector, from the [structured injector output](injector-geometry.md) |
 | Engine assembly | 0.25 | the printed bodies carved together |
 
 Each part builds on its own from the design. A result is kept for that exact design, voxel size and generator version, so opening the page again shows it without a new build. Any change to a parameter that the drawing uses gives a new build.
@@ -57,7 +57,7 @@ On the 3 kN example the `liner` style leaves 39.5 mm of the hot wall without rib
 
 Sizes the design does not carry, such as the flange thickness and the bolt size, are in `DEFAULTS` in `bsep_sim/cad/params.py`, each with its source.
 
-A design is refused, with the reason on the page, when it has no `cooling` block, no closeout thickness, more than one cooling circuit, a layout other than `single`, or a jacket that does not run from the injector to the exit. A design without a swirl `injector` block, or whose elements do not fit the bore, builds every part except the injector plates.
+A design is refused, with the reason on the page, when it has no `cooling` block, no closeout thickness, more than one cooling circuit, a layout other than `single`, or a jacket that does not run from the injector to the exit. A design whose injector plates cannot be drawn builds every other part, and the page gives the reason.
 
 ## Checks
 
@@ -69,7 +69,7 @@ A design is refused, with the reason on the page, when it has no `cooling` block
 | Min liner | shortest distance between the hot wall and the channel surfaces, from every mesh vertex on both, over the whole cooled length | 0.8 mm |
 | Min closeout | the same between the channels and the outer surface, away from the ring slots | 0.8 mm |
 | Min rib | metal between neighbouring channels, on cuts a third of a voxel apart, each followed round 8 circles between the floor and the roof of the channels | 0.8 mm |
-| Channels open at every height | channels counted on those cuts | the design's channel count |
+| Channels open at every height | channels counted on those cuts. Where a channel divides, the count must double at the drawn tip of the divider and stay doubled | the design's channel count |
 | Narrowest channel | largest ball that fits in each channel at each cut | 1.0 mm |
 | Hot wall with no ribs, with no coolant | assembly: the section every 0.5 mm followed round a circle just outside the liner. A height fails where coolant, or metal, runs on for a whole channel pitch | 0 mm, and 2.5 mm of solid end at the exit |
 | Coolant sealed | assembly: the coolant space followed on a 0.5 mm grid with both port bores plugged. It must not reach the gas or the outside | sealed |
@@ -77,7 +77,7 @@ A design is refused, with the reason on the page, when it has no `cooling` block
 | Support needed | straight columns under the largest overhang patches, down to the plate or the part | for information |
 | Min wall by construction | from the parameters, not from the mesh | 0.8 mm |
 
-Each row reads Pass, Fail, Not checked or For information. A part passes only when no row fails and none is Not checked.
+Each row reads Pass, Fail, Not checked or For information. A row For information has no limit and is not counted among the checks that pass. A part passes only when no row fails and none is Not checked.
 
 - **Fail** at any voxel size when the measured size is under the limit. There is no allowance for the voxel size.
 - **Not checked** when the size could not be measured, or when the mesh is too coarse to show the limit. A size limit needs at least three voxels across it, so the 0.8 mm walls need 0.26 mm voxels or finer and the 1.0 mm channels 0.33 mm. The overhang row needs 0.3 mm. The 0.3 and 0.4 mm settings are for a quick look and cannot pass a part with channels.
@@ -111,6 +111,70 @@ A mesh can be watertight and still leak, because its surface simply carries on t
 
 Lengths are in mm with z = 0 at the injector face, rising toward the exit. Where a channel divides in two, each stretch stops 1.5 mm short of the change.
 
+## Injector plates
+
+The two plates are an initial design. They are drawn from the `geometry` block of the injector output and from no other source, so a finished injector given under `injector.external` is drawn the same way. `configs/example_3kN_40bar_injector_cad.yaml` has every size that is needed. Only the bi-swirl coaxial type (`coax_swirl`) is drawn. Every other [injector type](injector-types.md) is refused by name, and the other parts of the engine are still built.
+
+| Plate | Content |
+|---|---|
+| Face plate | fuel nozzles, swirl chambers and inlets, the fuel manifold (open at the back), seal grooves in the hot face, port bores |
+| LOx post plate | posts that pass through the face plate, LOx nozzles, swirl chambers and inlets, the LOx manifold (open at the back), port bores |
+
+Sizes the block does not carry follow these rules.
+
+| Size | Rule |
+|---|---|
+| Swirl chamber length | 2 inlet hole diameters, with the inlets at the closed end |
+| Step from swirl chamber to nozzle | 45 degree cone, above the nozzle length of the block |
+| Body round an element | the body circle of the [layout checks](injector-layout.md), so each inlet has the length in the block |
+| Gap round a post in the face plate | 0.05 mm on the radius |
+| Manifold radius | outermost element body plus 2 fuel inlet diameters |
+| Wall round a port, roof over the LOx swirl chamber | the smallest web of the layout |
+| Direction of the inlets | the first inlet of each element lies on the radius through the element, and both stages swirl the same way |
+
+The plates are refused when a size is missing, when a layout check fails, or when one of these gaps is too small.
+
+| Gap | Least value |
+|---|---|
+| Roof over the fuel swirl chamber, land outside the manifolds, metal between the two manifolds, metal between the fuel manifold and the hot face | smallest web |
+| LOx nozzle against the face plate: the swirl chamber is wider than the post, so the nozzle must reach the back of the face plate | 0 mm |
+| Seal groove to the chamber bore, the plate edge and the fuel manifold | smallest web |
+| Igniter and pressure passages to each seal groove and to each other | smallest web |
+| Flow width between elements, and between an element and the wall round a port | 1 fuel inlet diameter |
+| Wall round each swirl chamber, out to the element body | smallest web |
+
+The sized injector of the 3 kN example fails two rows with a 12 mm face plate. Its LOx nozzle is 9.36 mm long and needs 11.0 mm. Its inlets leave 0.46 mm (LOx) and 0.48 mm (fuel) of wall round the swirl chambers, where the smallest web is 1.0 mm. The example gives a longer nozzle and longer inlets.
+
+Plates wider than 300 mm, or taller than 100 mm together, are refused before anything is built.
+
+Each build also makes the other plate, at 0.2 mm voxels or the voxel size asked for if that is coarser, so that the two can be checked together. `bsep_sim/cad/injector.py` makes the drawing and `bsep_sim/cad/plates.py` checks the plates. These checks are made on the mesh. When the mesh of either plate is not closed, all of them read Not checked.
+
+| Check | What is measured | Passes when |
+|---|---|---|
+| Nozzle bores, swirl chamber bores, inlet holes, port bores | every one, on the triangles: nothing inside the hole from end to end and past its open ends, and solid metal round it. The value shown is the one farthest from the drawing, with its element and position | within 0.07 mm of the drawing on the diameter |
+| Holes for the posts in the face plate | every one, in the same way | within 0.07 mm |
+| LOx post outer diameter | every post: solid from its bore to its outside, and nothing round it down to its tip | within 0.07 mm |
+| Annulus width | every element, fuel nozzle bore less post outside, both on the same axis | within 0.07 mm |
+| LOx post tip height | every post, at 12 places round the middle of its wall | within 0.1 mm |
+| Seal groove depth | every groove, at 72 places along its middle | within 0.1 mm |
+| Surface farthest from the drawing | the whole surface of the mesh, in pieces of 0.3 mm or less, against the drawing written out a second time in Python | no piece is more than 0.1 mm from the drawn surface |
+| Openings, LOx posts | the separate holes in a cut just under each face, and the posts | each one is where it is drawn, and there is no other |
+| Shape different from the drawing | metal and void of the whole plate in cells of 0.2 mm or less, against the same drawing | no cell differs more than 0.15 mm (or one voxel) from the drawn surface |
+| Fuel side closed, LOx side closed | the void of one plate followed from cell to cell | that side does not reach the other faces, the ports, the seal grooves or the outside |
+| LOx side and fuel side separate | the same with both plates in place | the two sides, and everything else, are three separate volumes |
+
+What these checks cannot see:
+
+- The seals. The joint between the plates with the gap round each post, the seal grooves and the cover over the LOx manifold are taken as closed. No check covers them.
+- A fault that moves the surface by less than 0.1 mm. On exact meshes a pit, a groove or a post tip that was 0.09 mm out passed and one that was 0.11 mm out failed. On a bore, a post or an annulus the limit is 0.07 mm on the diameter.
+- A hole, crack or skin too thin for the voxels to show. On exact meshes a skin of 0.02 mm over a nozzle, a hole of 0.05 mm between the fuel manifold and the hot face, and a bridge 0.05 mm wide across the annulus all failed. A built mesh shows nothing much thinner than one voxel, 0.1 mm by default.
+- Porosity in the metal.
+- Whether the drawing itself is right. The sizes come from the injector output, and flow, stress and machining tolerances are not checked.
+
+On voxels coarser than 0.2 mm a bore, post or annulus reads Not checked, and it fails when it is out by more than one voxel. A voxel mesh runs straight across the corner of a cell. On three plates from the generator it cut up to 0.57 of a voxel off a right-angled edge. The surface check therefore needs voxels of 0.125 mm or finer and reads Not checked above that.
+
+Not drawn, because the block does not describe them: the feeds into the manifolds, the cover over the LOx manifold, bolts, a seal between the two plates, the fit to the chamber flange, and port threads. Without the seal and the cover the plates are not ready to make.
+
 ## Command line
 
 | Command | What it does |
@@ -143,6 +207,8 @@ For the 3 kN example, with 24 channels 2.0 mm by 2.0 mm at 30 degrees, a horizon
 `test_surface_stl_volumes_match_the_hand_integrals` compares the three surface files with integrals along the contour: `pi r^2` for the gas, `2 pi (r t + t^2 / 2q)` along the wall for the liner, and channel count x normal width x height / cos(helix at mid depth) for the coolant. They agree within 0.01 %, 0.2 % and 0.5 %.
 
 `test_bare_hot_wall_is_flagged_where_ribs_or_coolant_are_missing` and `test_raster_volume_and_a_leak_that_a_watertight_check_misses` use hand-made shapes with a known fault. The real builds run on a Mac runner in the `cad` workflow.
+
+`test_built_plate_matches_the_block_and_the_hand_volume` compares each injector plate with a volume worked out from discs, cones and cylinders, within 0.3 %. `test_a_bad_plate_fails` puts 17 faults into exact meshes of the plates, such as a solid nozzle, a missing post and a 1 mm hole between the manifolds, and each must fail the row that names it. It needs `manifold3d` from the `cad` extra.
 
 ## Not done
 
