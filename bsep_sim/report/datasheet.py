@@ -80,6 +80,8 @@ def _lim(v, lo=None, hi=None, unit="", scale=1.0, ok_label="inside"):
         t.append(f">= {_g(lo * scale)} {unit}")
     if hi is not None:
         t.append(f"<= {_g(hi * scale)} {unit}")
+    if not t:
+        return ("none held", "NOT CHECKED")
     if lo is not None and v < lo:
         return (" and ".join(t), f"OUTSIDE by {_g((lo - v) * scale, 3)} {unit}")
     if hi is not None and v > hi:

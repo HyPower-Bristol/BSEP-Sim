@@ -84,12 +84,17 @@
       const pr = t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
       if (pr) {
         (pr.checks || []).forEach(c => { if (c.ok === false) { const tx = limText(c, true); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+        if (!(pr.checks || []).length) add('make', 'warn', 'Print NOT CHECKED: the design has no print limits');
         (pr.problems || []).forEach(s => { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); });
       }
       (t1.flags || []).forEach(s => { if (/exceeds the pitch/.test(s)) { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
       (t1.flags || []).forEach(s => { const g = /^throat Cd ([\d.]+).*unvalidated/i.exec(s); if (g) add('combustion', 'warn', 'Throat Cd ' + g[1] + ' is not validated'); });
       if (t1.perf && t1.perf.separated) add('nozzle', 'fail', 'Flow separates: exit p / separation p ' + nf(t1.perf.pe_over_psep, 2) + ' < 1');
-      if (t1.feed && t1.feed.fuel && t1.feed.fuel.mdot_ok === false) add('feed', 'fail', 'Fuel flow above the stand limit');
+      ['fuel', 'ox'].forEach(k => {
+        const f = t1.feed && t1.feed[k], nm = k === 'fuel' ? 'Fuel' : 'Oxidiser'; if (!f) return;
+        if (f.mdot_ok === false) add('feed', 'fail', nm + ' flow ' + nf(f.mdot, 3) + ' kg/s > ' + nf(f.mdot_max, 3) + ' kg/s stand limit');
+        if (k === 'ox' && typeof f.available_for_jacket === 'number' && f.available_for_jacket < 0 && !(t2 && t2.summary && typeof t2.summary.ox_p_margin === 'number')) add('feed', 'fail', 'Spare oxidiser pressure ' + nf(f.available_for_jacket / 1e5, 1) + ' bar < 0 bar');
+      });
       if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); add('combustion', 'fail', first.length ? first[0].text : 'A limit is exceeded'); }
     }
     if (t2 && t2.summary) {
@@ -97,6 +102,12 @@
       if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmax, 0) + ' K limit');
       if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmelt, 0) + ' K melting');
       if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + nf(s.fuel_p_margin / 1e5, 1) + ' bar < 0 bar'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
+      if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) add('feed', 'fail', 'Spare oxidiser pressure ' + nf(s.ox_p_margin / 1e5, 1) + ' bar < 0 bar');
+      /* a design with no hot-wall limit of its own is held to the strength data of its liner, as in the studies and the report */
+      if (typeof tmax !== 'number') {
+        const sl = (t1 && t1.study_limits) || {}, w = (sl.limits || []).find(x => x.kind === 'wall'), only = w && sl.melting && w.limit === sl.melting.limit;
+        if (!w || only) add('cooling', 'warn', 'Hot wall NOT CHECKED: no strength limit is set or held for this liner' + (only ? ', only its melting point' : '')); else if (s.T_wg_max > w.limit && !(s.T_wg_max > tmelt)) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(w.limit, 0) + ' K, ' + w.source);
+      }
     }
     const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
     if (sd) {
