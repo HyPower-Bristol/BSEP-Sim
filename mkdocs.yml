@@ -231,6 +231,7 @@ nav:
           - CFD of a cooled nozzle: verification/gas-side-cfd.md
       - Cooling:
           - Engine 4 hot fires: verification/e4-regen.md
+          - Printed channels: verification/printed-channel-friction.md
           - Flow between channels: verification/manifold-distribution.md
           - Manifold CFD: verification/manifold-cfd-results.md
       - Structures:
