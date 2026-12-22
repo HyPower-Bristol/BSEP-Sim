@@ -87,9 +87,9 @@
         CAE.editRow(stage, i, 1);
         const radio = document.querySelector('input[name=st][value="' + st + '"]'); if (!radio) continue;
         radio.click();
-        /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered (blank boxes get 1 to 2) */
+        /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered */
         const boxes = [...radio.closest('.rad').querySelectorAll('[data-mm]')], key = CAE.rowKeyOf(r), kind = CAE.rowKindOf(r);
-        boxes.forEach(b => { if (st !== 'range' || !b.value) b.value = b.dataset.mm === 'max' ? '2' : '1'; });
+        boxes.forEach(b => { if (st === 'range') { if (!b.value) note('RANGE offers no span'); } else b.value = b.dataset.mm === 'max' ? '2' : '1'; });
         const typed = boxes.map(b => [b.dataset.mm, num(b.value)]);
         const ok = button('OK'); if (!ok) continue;
         ok.click(); await settle(); done.states++;
