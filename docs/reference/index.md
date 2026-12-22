@@ -66,12 +66,16 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
 | `bsep compare-fire` | compares a fire with its prediction |
 | `bsep testdata` | reads the file of any data logger, finds the steady window and exports the results |
+| `bsep heatflux` | heat flux at the hot wall from thermocouples in the wall |
+| `bsep firefilter` | flows and c* efficiency through a burn, with the noise filtered out |
+| `bsep clip` | puts a camera clip on the clock of the test record |
 | `bsep stand` | test stands on record, and a planned fire against their limits |
 | `bsep readings` | instrument readings to expect, and the errors of the results |
 | `bsep water` | plan of a run with water in the jacket |
 | `bsep hazard` | separation distances of a stand and the size of an oxygen spill |
 | `bsep handcalc` | hand calculations beside the simulation |
 | `bsep verify` | verification registry |
+| `bsep fires` | every value measured in a held fire beside its prediction |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |

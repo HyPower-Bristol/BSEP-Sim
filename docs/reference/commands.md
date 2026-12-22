@@ -970,7 +970,7 @@ bsep fires [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--group gas_flux\|zoned_flux\|film_flux\|film_cstar\|separation\|wall_pressure\|side_load\|acoustic\|cda\|eta_cstar\|coolant_rise` | List the rows of one quantity |  |
+| `--group gas_flux\|zoned_flux\|film_flux\|film_cstar\|separation\|wall_pressure\|side_load\|thrust_coefficient\|throat_clean\|throat_soot\|acoustic\|cda\|eta_cstar\|coolant_rise` | List the rows of one quantity |  |
 | `--csv PATH` | Write every row |  |
 | `--png PATH` | Draw predicted over measured for every row |  |
 
