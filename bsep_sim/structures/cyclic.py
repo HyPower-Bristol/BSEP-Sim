@@ -32,11 +32,12 @@ Model (every item is a stated choice):
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import spsolve
+from scipy.sparse.linalg import MatrixRankWarning, spsolve
 from skfem import Basis, BilinearForm, ElementQuadS2, FacetBasis, LinearForm, MeshQuad1, asm
 
 from . import allowables as al
@@ -268,7 +269,7 @@ class Slice:
             cols = np.broadcast_to(ed[i][:, None], (self.nel, self.nq))
             Gx_.append((rows.ravel(), cols.ravel(), g[0].ravel()))
             Gy_.append((rows.ravel(), cols.ravel(), g[1].ravel()))
-            Nm.append((rows.ravel(), cols.ravel(), ib.basis[i][0].value.ravel()))
+            Nm.append((rows.ravel(), cols.ravel(), np.asarray(ib.basis[i][0]).ravel()))
         mk = lambda L: sp.csr_matrix((np.concatenate([a[2] for a in L]),  # noqa: E731
                                       (np.concatenate([a[0] for a in L]), np.concatenate([a[1] for a in L]))),
                                      shape=(self.ngp, self.N))
@@ -483,7 +484,9 @@ class Slice:
             else:
                 Kb, rhs = Kr.tocsc(), -R
             try:
-                dz = spsolve(Kb, rhs)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", MatrixRankWarning)       # a collapse load: the check below returns False
+                    dz = spsolve(Kb, rhs)
             except Exception:
                 return False, z, e0, sig, epn, bkn, dp, u, it
             if not np.all(np.isfinite(dz)):

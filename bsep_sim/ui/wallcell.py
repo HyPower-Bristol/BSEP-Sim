@@ -107,8 +107,8 @@ def stress_fields(m, T1, E, nu, eth, w, b, t, h, dp):
 def solve_station(res, x_mm, channels_shown=3, closeout=None):
     """Worker: 2-D temperature (and stress where the liner's data allow) at the circuit-0 station nearest x_mm [mm from the throat].
     Returns picklable data including the rendered PNG."""
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     if res.regen is None or getattr(res, "gas", None) is None:
         raise ValueError("no cooling result: add a cooling circuit and analyse first")
     w2, _ = _tools()

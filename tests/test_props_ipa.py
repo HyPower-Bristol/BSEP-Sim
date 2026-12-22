@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import csv
 import math
-import warnings
 from pathlib import Path
 
 import pytest
@@ -10,7 +9,6 @@ import pytest
 from bsep_sim.props import ipa
 
 ROOT = Path(__file__).resolve().parents[1]
-warnings.simplefilter("ignore", RuntimeWarning)
 
 
 def _rows(name):

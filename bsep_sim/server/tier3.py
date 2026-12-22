@@ -878,8 +878,8 @@ def stability(cfg, p, ctx):
 
 def flight(cfg, p, ctx):
     """Vehicle flight to apogee (flight.config.fly) on the flight config given in params.flight; independent of the engine config."""
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.flight.config import FlightConfig, fly
     from pydantic import ValidationError
     try:
