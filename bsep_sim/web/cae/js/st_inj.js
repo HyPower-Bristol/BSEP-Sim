@@ -247,8 +247,8 @@
       const fl = d.fluids, f1 = T1_().feed;
       if (d.boiling && q('#injBoil')) {
         const W = { liquid: ['pass', 'Liquid all the way'], 'boils in the holes': [null, 'Boils in the holes'], 'boils before the holes': [null, 'Has boiled before the holes'], gas: [null, 'Enters as a gas'], 'not known': [null, 'No vapour pressure held'] };
-        q('#injBoil').innerHTML = mx.table(['', C.sub('p', 'vapour') + ' ' + ku('P'), 'Ahead of the holes', 'Chamber', 'State'], [['ox', p.oxName], ['fuel', p.fuelName]].map(([s, n]) => { const b = d.boiling[s], w = W[b.state]; return [n + ', ' + kd('T', b.T, 0) + ' ' + ku('T'), b.p_vap == null ? '-' : kd('P', b.p_vap, 1), kd('P', b.p_in, 1), kd('P', b.pc, 1), GL[b.ok ? 'pass' : 'need'] + ' ' + w[1] + (b.ok ? '' : ', not checked')]; }))
-          + (d.verdict === 'not checked' ? '<div class="hint">' + H(C.unitText(d.why)) + '</div>' : '');
+        q('#injBoil').innerHTML = '<div style="overflow-x:auto">' + mx.table(['', C.sub('p', 'vapour') + ' ' + ku('P'), 'Ahead of the holes', 'Chamber', 'State'], [['ox', p.oxName], ['fuel', p.fuelName]].map(([s, n]) => { const b = d.boiling[s], w = W[b.state]; return [n + ', ' + kd('T', b.T, 0) + ' ' + ku('T'), b.p_vap == null ? '-' : kd('P', b.p_vap, 1), kd('P', b.p_in, 1), kd('P', b.pc, 1), '<span class="st-pill">' + GL[b.ok ? 'pass' : 'need'] + w[1] + (b.ok ? '' : ', not checked') + '</span>']; })) + '</div>'
+          + (d.verdict === 'not checked' ? '<div class="hint">' + H(C.unitText(CAE_FIX.plain(d.why))) + '</div>' : '');
       }
       if (k === 'orifice') {
         q('#injTbl').innerHTML = mx.table(['Circuit', 'Holes', 'Hole ' + mx.umm(), 'Area mm²', 'C<sub>d</sub>', 'G kg/(m² s)', SY.dp + ' ' + ku('P'), SY.md + ' g/s'], d.elements.map(e => [H(e.circuit), e.n_holes, mx.mm(e.d_hole_mm, 3), fmt(e.A_total_mm2, 2), fmt(e.Cd, 2), fmt(e.G_kg_m2s, 0), kd('P', e.dp_design_bar * 1e5, 2), fmt(e.mdot * 1e3, 1)]));

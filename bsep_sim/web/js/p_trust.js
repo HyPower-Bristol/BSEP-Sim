@@ -56,7 +56,7 @@ async function hwFill() { const s0 = $('hwSel'); if (s0 && !s0.options.length) s
 document.addEventListener('change', e => { if (e.target.id === 'hwSel') { HW.name = e.target.value; hwFill(); if (S.page === 'after') PAGES.after.pick() } });
 document.addEventListener('click', e => { if (e.target.closest('#hwReset')) { HW.name = ''; hwFill(); if (S.page === 'after') PAGES.after.pick() } });
 const FIRE = { orif: null, pjo: null, mode: 'c', pc: null, of: null, pf: null, po: null, mf: null, mo: null, burn: 5, fuelT: null, eta: '', pdms: 'design' };
-const FWORD = { ok: ['ok', 'Within every limit'], caution: ['warn', 'Close to a limit'], 'not checked': ['warn', 'Not checked: losses are missing from the supply pressure'], fail: ['err', 'Over a limit'], infeasible: ['err', 'Cannot be solved'] };
+const FWORD = { ok: ['ok', 'Within every limit'], caution: ['warn', 'Close to a limit'], 'not checked': ['warn', 'Not fully checked, see the checks'], fail: ['err', 'Over a limit'], infeasible: ['err', 'Cannot be solved'] };
 function fireOutHTML(d) {
   const w = FWORD[d.status] || ['info', d.status], pf = d.performance || {}, fd = d.feed || {}, th = d.thermal || {};
     return '<div class="alert ' + (w[0] === 'ok' ? 'ok' : w[0] === 'warn' ? 'warn' : 'err') + ' block">' + ic(w[0]) + '<b class="t-' + w[0] + '">' + w[1] + '.</b> ' + esc(d.infeasible || '') + (d.status === 'infeasible' && /coolant|saturation|two-phase|boil/i.test(d.infeasible || '') ? ' <button class="btn sm" id="fsRes">Add a restrictor</button>' : '') + (FIRE.resMsg ? ' <span class="cap block">' + esc(FIRE.resMsg) + '</span>' : '') + (d.status === 'infeasible' ? '' : ' Hardware: ' + esc(d.hardware) + '.') + '</div>'
