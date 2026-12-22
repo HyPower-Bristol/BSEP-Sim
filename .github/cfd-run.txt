@@ -1,0 +1,3 @@
+# square ring with slip walls in its porous blocks, docs/verification/manifold-cfd-results.md
+square_ring_slip_coarse_time
+square_ring_slip_medium_time
