@@ -171,6 +171,13 @@ def size(res, fs: FeedSystem, burn=5.0):
                 p_dn = req[s] + sum(r["dp"] for r in st.rows[i + 1:])
                 d["venturis"].append(dict(part=row["part"], flow=cav, throat_for_design=L.venturi_throat(m, part.cd, p, q.p_vap, q.rho),
                                           ratio=p_dn / p, recovery=part.recovery, cavitating=p_dn / p <= part.recovery and cav <= m * 1.02))
+                v = d["venturis"][-1]
+                if v["ratio"] > part.recovery:
+                    flags.append(f"FEED {s}: the venturi does not cavitate. Its outlet / inlet pressure is {v['ratio']:.2f}, above its limit of {part.recovery:g}, "
+                                 "so it does not hold the flow when the chamber pressure changes")
+                elif cav > m * 1.02:
+                    flags.append(f"FEED {s}: the venturi does not hold the design flow. Its throat passes {cav:.4g} kg/s, the design flow {m:.4g} kg/s needs "
+                                 f"{v['throat_for_design'] * 1e3:.2f} mm")
                 if cav < m * 0.999:
                     flags.append(f"FEED {s}: the venturi passes {cav:.4g} kg/s, below the design flow {m:.4g} kg/s")
             p -= row["dp"]
@@ -450,7 +457,7 @@ def _collect(eng, fs, liq, run, start, end, duration):
             chk("Bottle pressure at the end, ideal gas", run["p_bottle"][-1],
                 b.p - (1.0 if iso else G.GAMMA[fs.gas]) * sum(x[4] * x[3] for x in tk) / b.volume, "Pa",
                 "V (p0 - p) = " + ("" if iso else "gamma ") + "p_tank dV")
-    flags += list(dict.fromkeys(eng.ctx.flags))
+    flags += list(dict.fromkeys(eng.ctx.flags)) + not_checked(fs)
     flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn, see the start run")
     flags.append(f"gas model {fs.gas_model}: the real tank gas lies between the adiabatic and isothermal limits (UNVALIDATED against a measured burn)")
     ser = {k: v for k, v in run.items() if k not in ("t", "why", "held_until", "limited")}
