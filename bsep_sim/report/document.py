@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from bsep_sim import ranks
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
@@ -73,12 +74,18 @@ class Doc:
     def p(self, text):
         self.blocks.append(("p", text))
 
-    def table(self, cols, rows, status_col=None, cls=None, num_cols=None):
+    def table(self, cols, rows, status_col=None, cls=None, num_cols=None, topic=None):
+        """topic: the wiki topic of every row, or one per row. It adds the validation rank of the results as the last column."""
+        if topic is not None:
+            tt = [topic] * len(rows) if isinstance(topic, str) else topic
+            if len(tt) != len(rows):
+                raise ValueError("one topic per row")
+            cols, rows = [*cols, "rank"], [[*r, ranks.text(t)] for r, t in zip(rows, tt)]
         self.blocks.append(("table", cols, rows, status_col, cls, num_cols))
 
-    def fig(self, name, svg, caption):
+    def fig(self, name, svg, caption, topic):
         if svg:
-            self.blocks.append(("fig", name, svg, caption))
+            self.blocks.append(("fig", name, svg, f"{caption} Rank: {ranks.text(topic)}."))
 
     def flags(self, flags):
         if flags:
@@ -246,14 +253,22 @@ def layout(d) -> Doc:
     doc = Doc()
 
     doc.h("Design checks", "checks")
+    doc.p("The rank column gives how well each result has been checked: "
+          + ", ".join(f"{r} {n[0].lower() + n[1:]}" for r, n in sorted(ranks.NAMES.items(), reverse=True) if r > 1)
+          + ". Input marks a value that was entered or taken from a source.")
     doc.p("Each row compares a result with a limit stated by the config or by the model that produced it; the "
           "rightmost column names the section with the detail. PASS means inside that limit under the model as "
           "built (no validation implied). RELIES ON RESIDUAL means the design only works if the model over-predicts as much as "
           "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms. "
           "ASSUMED marks an input taken from the config or a model with no measurement on this engine behind it.")
-    doc.table(["check", "result", "criterion", "status", "section"], checks(d), status_col=3)
+    rows = checks(d)
+    topics = {"Performance": "separation", "Cooling": "wall-temp", "Residual band": "wall-temp", "Structures": "stress", "Feed": "feed", "Transient": "transient",
+              "Injector": "injector", "Verification": "registry"}
+    doc.table(["check", "result", "criterion", "status", "section"], rows, status_col=3,
+              topic=["limit-defs" if r[3] == "ASSUMED" else "stability" if r[0].startswith("Chug") else topics[r[4]] for r in rows])
 
     doc.h("Performance", "performance")
+    perf_t = ["limit-defs"] * 3 + (["delivered"] * 2 if "isp_sl_delivered" in sm else []) + ["perf"] * 2
     perf = [["chamber pressure Pc", num(o.pc / 1e5), "bar"], ["O/F", num(o.of), "-"],
             ["c* efficiency (input)", num(o.eta_cstar), "-"], *([["thrust, sea level, delivered", num(sm["isp_sl_delivered"] * res.mdot * 9.80665), "N"],
                ["Isp, sea level, delivered (divergence, boundary layer, kinetics)", num(sm["isp_sl_delivered"]), "s"]] if "isp_sl_delivered" in sm else []),
@@ -265,15 +280,17 @@ def layout(d) -> Doc:
                       ("pe_over_psep", "p_e / p_sep (Schmucker)", "-"), ("cd_inviscid", "throat Cd (inviscid)", "-")):
         if k in sm:
             perf.append([lab, num(sm[k]), u])
-    doc.table(["quantity", "value", "unit"], perf, num_cols=[1], cls="kv")
+            perf_t.append(ranks.topic_of_key(k))
+    doc.table(["quantity", "value", "unit"], perf, num_cols=[1], cls="kv", topic=perf_t)
 
     doc.h("Geometry", "geometry")
-    doc.fig("contour", fg.contour(res), "Chamber and nozzle contour (axisymmetric, x = 0 at the throat).")
+    doc.fig("contour", fg.contour(res), "Chamber and nozzle contour (axisymmetric, x = 0 at the throat).", "contour")
     geo = [["throat radius", num(sm["r_t_mm"]), "mm"], ["chamber radius", num(sm["r_c_mm"]), "mm"],
            ["exit radius", num(sm["r_e_mm"]), "mm"], ["injector face to exit", num(sm["length_mm"]), "mm"],
            ["L*", num(sm["l_star_m"]), "m"], ["expansion ratio", num(c.eps), "-"],
            ["contraction ratio", num(c.contraction), "-"], ["divergent", c.divergent, ""]]
-    doc.table(["quantity", "value", "unit"], geo, num_cols=[1], cls="kv")
+    doc.table(["quantity", "value", "unit"], geo, num_cols=[1], cls="kv",
+              topic=["contour"] * 5 + ["limit-defs"] * 3)
 
     doc.h("Cooling", "cooling")
     if res.regen is None:
@@ -286,23 +303,25 @@ def layout(d) -> Doc:
                          num(ci["p_in"] / 1e5), num(ci["p_out"] / 1e5), num((ci["p_in"] - ci["p_out"]) / 1e5, 3),
                          num(k.T_in), num(ci["T_out"]), num(ci["Q"] / 1e3)])
         doc.table(["circuit", "coolant", "channels", "layout", "direction", "mdot kg/s", "p in bar", "p out bar",
-                   "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)))
+                   "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)), topic="wall-temp")
         from bsep_sim.materials import registry
         lim = registry.strength_end(cfg)
         doc.fig("wall_temperatures", fg.wall_temperatures(res, d.band, lim),
                 "Wall and coolant temperatures along the wall (model as built). The shaded band is the hot-wall "
                 "temperature at the held R2S 2026 residuals (section 5): what the model implies if it over-predicts "
-                "this engine as it did engines that fired.")
-        doc.fig("flux_pressure", fg.flux_pressure(res), "Gas-side heat flux and coolant pressure along the wall.")
+                "this engine as it did engines that fired.", "wall-temp")
+        doc.fig("flux_pressure", fg.flux_pressure(res), "Gas-side heat flux and coolant pressure along the wall.", "heat-load")
         kk = [["q max", num(sm["q_max"] / 1e6), "MW/m²"], ["T_wg max", num(sm["T_wg_max"]), "K"],
               ["T_wc max", num(sm["T_wc_max"]), "K"], ["heat into the jacket", num(sm["Q_jacket"] / 1e3), "kW"],
               ["coolant velocity max", num(sm["u_max"]), "m/s"], ["Bartz driving T0", num(sm["T0_gas"]), "K"]]
+        kk_t = ["wall-temp"] * len(kk)
         for k, lab, u, f in (("manifold_min_over_mean", "manifold channel flow min/mean", "-", 1),
                              ("manifold_dp_entry_exit_bar", "manifold entry/exit dp", "bar", 1),
                              ("chf_margin_min", "CHF margin min", "-", 1)):
             if k in sm:
                 kk.append([lab, num(sm[k] * f), u])
-        doc.table(["quantity", "value", "unit"], kk, num_cols=[1], cls="kv")
+                kk_t.append(ranks.topic_of_key(k))
+        doc.table(["quantity", "value", "unit"], kk, num_cols=[1], cls="kv", topic=kk_t)
 
     doc.h("Residual band", "band")
     b = d.band
@@ -318,7 +337,7 @@ def layout(d) -> Doc:
                  num(r.get("T_wg_max")), num(r.get("T_wc_max")), num(r.get("min_sf_yield"), 3),
                  r.get("structures", r.get("note", ""))] for r in b.rows]
         doc.table(["held residual", "pred/meas", "gas scale", "coolant rise K", "T_wg max K", "T_wc max K",
-                   "min yield SF", "structures"], rows, num_cols=[1, 2, 3, 4, 5, 6])
+                   "min yield SF", "structures"], rows, num_cols=[1, 2, 3, 4, 5, 6], topic="wall-temp")
         th = threshold_text(b)
         if th is not None:
             t0 = b.threshold
@@ -339,7 +358,7 @@ def layout(d) -> Doc:
                                 f"(gas scale {nd['scale_from']:g}-{nd['scale_to']:g})."
                                 if "pred_over_meas_from" in nd else "."))
         doc.fig("band", fg.band_curve(b), "Hot-wall temperature against the coolant-rise over-prediction it would "
-                                          "take, with the ranges held per team.")
+                                          "take, with the ranges held per team.", "wall-temp")
         doc.flags(b.flags)
 
     doc.h("Structures", "structures")
@@ -356,8 +375,8 @@ def layout(d) -> Doc:
                 ("min_sf_rib", "min rib SF", "-"), ("max_melan_hot", "hot-face Melan ratio max", "-"),
                 ("max_shakedown_ratio", "shakedown ratio max", "-"), ("min_life", "LCF life min", "cycles"))
                 if k in sm]
-            doc.table(["quantity", "value", "unit"], rows, num_cols=[1], cls="kv")
-            doc.fig("structures", fg.structures(res), "Yield safety factor and shakedown ratio along the wall.")
+            doc.table(["quantity", "value", "unit"], rows, num_cols=[1], cls="kv", topic=["life" if r[0].startswith("LCF") else "stress" for r in rows])
+            doc.fig("structures", fg.structures(res), "Yield safety factor and shakedown ratio along the wall.", "stress")
         else:
             doc.p("The wall temperature is outside the material tables, so there is no margin to report "
                   "(see the STRUCTURES flag below). Section 5 shows the residual it would take to bring it inside.")
@@ -379,7 +398,7 @@ def layout(d) -> Doc:
               "Pc (1 + dP_inj/Pc), plus the engine line losses entered in the feed block. The margin is what is left "
               "for unlisted line and valve losses.")
         doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar"], rows,
-                  num_cols=[1, 2, 3, 4])
+                  num_cols=[1, 2, 3, 4], topic="feed")
         doc.flags([x for x in res.flags if x.startswith("FEED")])
 
     doc.h("Injector", "injector")
@@ -401,24 +420,24 @@ def layout(d) -> Doc:
             doc.p(f"A finished injector is used in place of the sized one. Source: {inj['source']}. Every injector result "
                   "below, the sized table excepted, is for the finished injector.")
         doc.h3("Sized (inviscid)")
-        doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)))
+        doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)), topic="injector")
         if inj.get("source"):
             doc.h3("Finished injector")
             doc.table(cols[:6] + ["Cd", "dP bar", "full cone deg", "film mm", "Cd measured", "cone measured"],
                       [er(r) + ["yes" if r["cd_measured"] else "no", "yes" if "measured_cone_deg" in r else "no"]
-                       for r in inj["resized"]], num_cols=list(range(1, 10)))
+                       for r in inj["resized"]], num_cols=list(range(1, 10)), topic="injector")
         elif inj["resized"]:
             doc.h3("Re-sized so the friction model gives the design dP")
             doc.table(cols + ["scale"], [er(r) + [num(r["scale"], 4)] for r in inj["resized"]],
-                      num_cols=list(range(1, 11)))
+                      num_cols=list(range(1, 11)), topic="injector")
         if inj["residuals"]:
             doc.h3("If the printed swirlers' Cd is below the model by a held residual")
             doc.table(["held residual", "Cd over-predicted by %", "dP LOx bar", "dP fuel bar", "fuel feed margin bar"],
                       [[r["residual"], num(r["cd_over_pct"], 3), num(r["dp_ox_bar"], 4), num(r["dp_fuel_bar"], 4),
-                        num(r.get("fuel_margin_bar"), 3)] for r in inj["residuals"]], num_cols=[1, 2, 3, 4])
+                        num(r.get("fuel_margin_bar"), 3)] for r in inj["residuals"]], num_cols=[1, 2, 3, 4], topic="injector")
         ch = inj["chug"]
         doc.p(f"Chug (Wenzel-Szuch): d ln c*/d ln O/F = {ch['nu_dlncstar_dlnOF']:.3f}, gains A_o {ch['A_o']:.3f}, "
-              f"B_f {ch['B_f']:.3f}; unconditionally stable: {'yes' if ch['unconditionally_stable'] else 'no'}.")
+              f"B_f {ch['B_f']:.3f}; unconditionally stable: {'yes' if ch['unconditionally_stable'] else 'no'}. Rank: {ranks.text('stability')}.")
         doc.flags(inj["flags"])
 
     doc.h("Transient: start-up and shutdown", "transient")
@@ -428,7 +447,7 @@ def layout(d) -> Doc:
         doc.p("Circuit 0 from the cold wall through start-up, firing and shutdown (analysis.transient). Profile: "
               + d.transient_note + ".")
         doc.fig("transient", fg.transient(d.run), "Normalised chamber pressure and coolant flow (top); wall, "
-                                                   "closeout and coolant outlet temperatures (bottom).")
+                                                   "closeout and coolant outlet temperatures (bottom).", "transient")
         s = d.run.summary
         lab = {"t_Twg95_s": ("hot wall reaches 95 % of steady", "s"), "Twg_peak_K": ("T_wg peak", "K"),
                "Twg_steady_K": ("T_wg steady (march)", "K"), "Twg_overshoot_K": ("T_wg overshoot", "K"),
@@ -439,7 +458,8 @@ def layout(d) -> Doc:
                "post_cutoff_Twc_max_K": ("T_wc max after cut-off", "K"),
                "post_cutoff_Tb_max_K": ("coolant T max after cut-off", "K")}
         doc.table(["quantity", "value", "unit"], [[lab.get(k, (k, ""))[0], num(v), lab.get(k, (k, ""))[1]]
-                                                  for k, v in s.items()], num_cols=[1], cls="kv")
+                                                  for k, v in s.items()], num_cols=[1], cls="kv",
+                  topic=[ranks.topic_of_key(k) or "transient" for k in s])
         doc.flags(d.run.flags)
         doc.h3("Start-up stress")
         if d.stress is None:
@@ -450,11 +470,11 @@ def layout(d) -> Doc:
                   f"({len(d.stress)} snapshots, {len(ok)} inside the material tables), using the transient's own "
                   "closeout temperature. Full table: startup_stress.csv.")
             doc.fig("startup_stress", fg.startup_stress(d.stress), "Minimum yield SF and hot-face Melan ratio "
-                                                                   "through start-up (snapshots inside the tables).")
+                                                                   "through start-up (snapshots inside the tables).", "stress")
             if ok:
                 w = min(ok, key=lambda r: r["min_sf_yield"])
                 doc.p(f"Lowest yield SF inside the tables: {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, "
-                      f"x = {w['x_min_sf_mm']:.1f} mm; max Melan ratio {max(r['max_melan_hot'] for r in ok):.3f}.")
+                      f"x = {w['x_min_sf_mm']:.1f} mm; max Melan ratio {max(r['max_melan_hot'] for r in ok):.3f}. Rank: {ranks.text('stress')}.")
             if len(ok) < len(d.stress):
                 first = next(r for r in d.stress if r["status"] != "ok")
                 doc.p(f"From t = {first['t']:.2f} s the wall is outside the material tables "

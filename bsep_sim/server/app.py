@@ -21,6 +21,7 @@ import yaml
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
+from bsep_sim import ranks
 from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
 from bsep_sim.server.jsonio import clean, dumps
 from bsep_sim.server.workers import JobError, Pool, code_stamp
@@ -342,6 +343,10 @@ def create_app(workers=2, warm=True) -> FastAPI:
         d = await body(request)
         cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("task", dict(config=cd, task="surface", params=d.get("params") or {})))
+
+    @app.get("/api/ranks")
+    async def ranks_table():
+        return JSON(ranks.table())
 
     @app.get("/api/verify")
     async def verify():
