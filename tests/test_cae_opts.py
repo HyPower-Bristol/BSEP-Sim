@@ -22,7 +22,7 @@ ON = {"gas_side.roughness": {"ks": 25e-6, "finished_from": -0.05, "finished_to":
 
 def _node(expr):
     code = f"const P=require({json.dumps(str(JS / 'opts_pure.js'))});console.log(JSON.stringify({expr}))"
-    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True)
+    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr[:400]
     return json.loads(r.stdout)
 
@@ -42,7 +42,7 @@ def test_pure_helpers():
 @pytest.mark.skipif(NODE is None, reason="node not installed")
 def test_js_parses():
     for f in ("opts.js", "opts_pure.js", "ctxvis.js", "inputs.js", "stages2.js", "results.js", "chrome.js", "main.js", "test_plan.js", "fix5.js", "state.js"):
-        r = subprocess.run([NODE, "--check", str(JS / f)], capture_output=True, text=True)
+        r = subprocess.run([NODE, "--check", str(JS / f)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, f"{f}: {r.stderr[:300]}"
 
 

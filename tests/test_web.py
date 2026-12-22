@@ -56,7 +56,7 @@ def test_js_parses():
     for p in sorted((WEB / "js").glob("*.js")):
         if p.name.startswith("._"):
             continue
-        r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True)
+        r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, f"{p.name}: {r.stderr[:300]}"
 
 
@@ -123,7 +123,7 @@ def test_plain_words_replace_identifiers_and_nan():
     prog = ("global.MutationObserver = class { observe() {} }; global.requestAnimationFrame = f => f(); global.document = { getElementById: () => null };\n"
             "global.$ = () => null;\n" + js + "\nconst cases = " + repr(cases).replace("'", '"') + ";\nconst out = {};\nfor (const k in cases) out[k] = plain(k);\n"
             "out.keep = plain(" + repr(keep).replace("'", '"') + ");\nconsole.log(JSON.stringify(out));")
-    r = subprocess.run(["node", "-e", prog], capture_output=True, text=True)
+    r = subprocess.run(["node", "-e", prog], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr[:400]
     import json
     out = json.loads(r.stdout)
@@ -225,7 +225,7 @@ def _pure(js_name, *names):
 
 def _node(prog):
     import json
-    r = subprocess.run(["node", "-e", prog], capture_output=True, text=True)
+    r = subprocess.run(["node", "-e", prog], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr[:500]
     return json.loads(r.stdout)
 
@@ -436,7 +436,7 @@ console.log(JSON.stringify(out));
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_a_plot_with_every_series_off_draws_no_nan_and_zoom_clips():
     import json
-    r = subprocess.run(["node", "-e", _CHART_HARNESS, str(WEB)], capture_output=True, text=True)
+    r = subprocess.run(["node", "-e", _CHART_HARNESS, str(WEB)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr[:600]
     o = json.loads(r.stdout)
     assert o["empty"] == {"bad": False, "says": True}

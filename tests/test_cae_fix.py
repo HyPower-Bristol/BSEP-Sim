@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="node not installed")
 
 def _js(expr):
     code = f"const F=require({json.dumps(str(FIXJS))});console.log(JSON.stringify({expr}))"
-    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True)
+    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr[:400]
     return json.loads(r.stdout)
 
@@ -70,7 +70,7 @@ const m={{cfg:{{liner:'IN718',cooling:[{{coolant:'IPA',n_channels:9}}],operating
 reasons:{{structure:[{{st:'fail',text:'Proof margin -0.46 < 0'}},{{st:'warn',text:'x'}}]}}}};
 const o=S.computeState(m);console.log(JSON.stringify([o.stages.structure.status,o.stages.structure.why]));
 m.cfg.cooling=null;const p=S.computeState(m);console.log(JSON.stringify([p.stages.cooling.status,p.stages.cooling.word]));"""
-    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True)
+    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, encoding="utf-8")
     a, b = r.stdout.strip().splitlines()
     assert json.loads(a) == ["fail", "Proof margin -0.46 < 0"]
     assert json.loads(b) == ["off", "Not cooled"]

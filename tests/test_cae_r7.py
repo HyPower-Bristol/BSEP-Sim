@@ -22,7 +22,7 @@ def _node(code):
     node = shutil.which("node")
     if not node:
         pytest.skip("node not available")
-    return subprocess.run([node, "-e", code], capture_output=True, text=True, check=True).stdout
+    return subprocess.run([node, "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
 
 def test_changed_js_parses():

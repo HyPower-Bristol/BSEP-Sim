@@ -18,7 +18,7 @@ MIN_CHARS = 200  # a page with fewer extracted characters is treated as image-on
 
 
 def run(cmd):
-    return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
 
 
 def n_pages(pdf):

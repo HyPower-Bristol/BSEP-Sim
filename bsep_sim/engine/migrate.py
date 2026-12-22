@@ -16,6 +16,8 @@ from pathlib import Path
 
 import yaml
 
+from bsep_sim.textio import read_user_text
+
 CONFIG_VERSION = 1
 HARDWARE_VERSION = 1
 HARDWARE_FORMAT = "bsep-as-built-engine/1"
@@ -113,7 +115,7 @@ def migrate_file(path, write: bool = False) -> tuple[str, list[str], bool]:
     p = Path(path)
     if not p.is_file():
         raise ValueError(f"{path}: no such file")
-    text = p.read_text(encoding="utf-8")
+    text = read_user_text(p)
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as e:

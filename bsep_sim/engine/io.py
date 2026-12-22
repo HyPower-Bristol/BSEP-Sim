@@ -11,6 +11,7 @@ import yaml
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.migrate import notice, upgrade
+from bsep_sim.textio import read_user_text
 
 
 class ConfigError(ValueError):
@@ -39,9 +40,12 @@ def load(path, model=EngineConfig):
     if not p.is_file():
         raise ConfigError(f"{path}: no such file")
     try:
-        text = p.read_text(encoding="utf-8")
+        text = read_user_text(p)
+    except ValueError as e:
+        raise ConfigError(str(e)) from e
+    try:
         data = yaml.safe_load(text) if p.suffix in (".yaml", ".yml") else json.loads(text)
-    except (yaml.YAMLError, json.JSONDecodeError, UnicodeDecodeError) as e:
+    except (yaml.YAMLError, json.JSONDecodeError) as e:
         raise ConfigError(f"{path}: not valid {'YAML' if p.suffix in ('.yaml', '.yml') else 'JSON'}: {e}") from e
     if not isinstance(data, dict):
         raise ConfigError(f"{path}: expected a mapping of config blocks at the top level, got {type(data).__name__}")
@@ -64,9 +68,7 @@ def write_run(res, out_dir) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     from bsep_sim.engine.provenance import registry_status
     (out / "summary.json").write_text(json.dumps(res.summary, indent=2), encoding="utf-8")
-    (out / "flags.txt").write_text("
-".join(res.flags) + "
-", encoding="utf-8")
+    (out / "flags.txt").write_text("\n".join(res.flags) + "\n", encoding="utf-8")
     (out / "manifest.json").write_text(json.dumps(dict(res.manifest, registry=registry_status()), indent=2), encoding="utf-8")
     con = res.contour
     with open(out / "contour.csv", "w", encoding="utf-8", newline="") as f:

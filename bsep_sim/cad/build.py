@@ -32,7 +32,7 @@ def dotnet() -> str:
 def doctor() -> dict:
     """What is installed: SDKs, runtimes, the PicoGK package, the built dll."""
     d = dotnet()
-    run = lambda *a: subprocess.run([d, *a], capture_output=True, text=True, timeout=60).stdout.strip().splitlines()
+    run = lambda *a: subprocess.run([d, *a], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout.strip().splitlines()
     pk = Path.home() / ".nuget" / "packages" / "picogk"
     return dict(dotnet=d, sdks=run("--list-sdks"), runtimes=[r for r in run("--list-runtimes") if "NETCore" in r],
                 picogk_packages=sorted(x.name for x in pk.iterdir()) if pk.exists() else [], target="net9.0", picogk_used="2.3.0",
@@ -62,7 +62,7 @@ def build(force=False) -> Path:
             stale.unlink()
     dll = BUILD / "bin" / "bsepcad.dll"
     if force or not dll.exists() or dll.stat().st_mtime < max(f.stat().st_mtime for f in proj.glob("*")):
-        r = subprocess.run([dotnet(), "build", str(proj / "Bsep.csproj"), "-c", "Release", "-o", str(BUILD / "bin"), "-v", "q", "--nologo"], capture_output=True, text=True, timeout=900)
+        r = subprocess.run([dotnet(), "build", str(proj / "Bsep.csproj"), "-c", "Release", "-o", str(BUILD / "bin"), "-v", "q", "--nologo"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
         if r.returncode:
             raise ToolchainError((r.stdout + r.stderr)[-3000:])
     return dll

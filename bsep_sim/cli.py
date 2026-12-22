@@ -488,7 +488,8 @@ def _handcalc(a):
     if not p.is_file():
         print(f"bsep handcalc: {a.config}: no such file", file=sys.stderr)
         return EXIT_CONFIG
-    data = yaml.safe_load(p.read_text(encoding="utf-8")) if p.suffix in (".yaml", ".yml") else json.loads(p.read_text(encoding="utf-8"))
+    from bsep_sim.textio import read_user_text
+    data = yaml.safe_load(read_user_text(p)) if p.suffix in (".yaml", ".yml") else json.loads(read_user_text(p))
     if isinstance(data, dict) and "body" in data:
         from bsep_sim.flight.config import FlightConfig
         try:

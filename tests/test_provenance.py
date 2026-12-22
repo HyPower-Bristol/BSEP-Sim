@@ -49,7 +49,7 @@ def test_data_hash_follows_names_and_content_and_ignores_line_endings(tmp_path, 
 def test_revision_is_the_packages_own_wherever_it_is_run_from(tmp_path, monkeypatch):
     if not (ROOT / ".git").exists():
         pytest.skip("not a git checkout")
-    want = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    want = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     monkeypatch.chdir(tmp_path)                                     # a folder that is no git checkout
     V.code_version.cache_clear()
     assert want and V.code_version()["git"] == want

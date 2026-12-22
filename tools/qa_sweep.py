@@ -972,7 +972,7 @@ def run_paths(workers):
                 argv = [py, "-m", "bsep_sim.cli", cmd, str(cf), *a]
             t0 = time.time()
             try:
-                pr = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=600)
+                pr = subprocess.run([argv[0], "-X", "utf8", *argv[1:]], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
                 rc, so, se = pr.returncode, pr.stdout, pr.stderr
             except subprocess.TimeoutExpired as e:
                 rc, so, se = -9, "", f"TIMEOUT 600 s {e}"

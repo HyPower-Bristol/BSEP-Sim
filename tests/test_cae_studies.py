@@ -13,7 +13,7 @@ JS = [ROOT / "bsep_sim" / "web" / "cae" / "js" / n for n in ("studies.js", "resu
 
 def test_studies_results_js_parse():
     for p in JS:
-        r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True)
+        r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, f"{p.name}: {r.stderr[:300]}"
 
 

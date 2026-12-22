@@ -24,7 +24,7 @@ def test_files_are_linked_in_index_after_the_stage_pages():
 @pytest.mark.skipif(NODE is None, reason="node not installed")
 def test_js_parses():
     for p in MINE:
-        r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True)
+        r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, r.stderr[:300]
 
 
