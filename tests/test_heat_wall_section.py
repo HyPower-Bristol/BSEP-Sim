@@ -194,7 +194,6 @@ CELLS = {"demo_3kN_40bar": (1210.8, 1191.4), "example_1kN_50bar": (1829.5, 1784.
          "example_2kN_30bar_n2o_ethanol": (1215.6, 1197.0), "example_2kN_30bar_n2o_ipa": (1175.7, 1158.2)}
 
 
-@pytest.mark.slow
 @pytest.mark.parametrize("psi", [0.8, 1.25])
 def test_the_curvature_factor_reaches_the_section(psi):
     """The factor of heat.curvature acts on the channel floor and its reciprocal on the closeout, in this section as in the app's cell."""
@@ -210,6 +209,7 @@ def test_the_curvature_factor_reaches_the_section(psi):
     assert here(psi) == pytest.approx(fe["T_wg_max"], abs=1.0) and abs(here(psi) - here(1.0)) > 5.0
 
 
+@pytest.mark.slow
 def test_public_designs_and_the_stated_shortfall_of_the_1d_wall():
     from bsep_sim.engine import io
     from bsep_sim.server import tier3
