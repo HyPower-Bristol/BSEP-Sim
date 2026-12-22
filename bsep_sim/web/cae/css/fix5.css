@@ -67,3 +67,9 @@ body.transient-case #inpcol::after{content:"Steady values. The time bar shows th
 .ne .em{color:var(--st-need);font-size:11px;padding:2px 0 0 138px;min-height:15px}
 table.q td.s-warn{color:#9a5b00;font-weight:600}table.q td.s-assumed{color:var(--ink3)}
 .brbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:-2px 0 8px;font-size:12px}.brbar .sp{flex:1}.brbar .wk{color:var(--ink2);cursor:pointer}
+
+/* flags beside the affected rows */
+.rfi{display:inline-flex;vertical-align:-2px;margin-right:5px}.rfi svg{width:12px;height:12px}
+table.q tr.rf-fail>td{background:#fdeeec}table.q tr.rf-warn>td{background:#fff6e5}
+table.q tr.rf-fail>td:first-child{box-shadow:inset 3px 0 0 var(--bad,#c0392b)}table.q tr.rf-warn>td:first-child{box-shadow:inset 3px 0 0 var(--warn,#d98200)}
+table.q tr[data-flag]>td:first-child,table.q tr.rfl>td{padding-left:8px}table.q tr.rfl>td{font-size:11.5px;white-space:normal;text-align:left}
