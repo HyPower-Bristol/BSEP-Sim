@@ -306,10 +306,13 @@ def checks(d):
             "no bulk boiling (boiling is not modelled)", "PASS" if boil != boil else "FAIL", "Transient")
         add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "reported (onset of nucleate boiling)",
             "INFO" if s["superheat_time_s"] == 0 else "REVIEW", "Transient")
-    elif cfg.cooling is not None:
-        add("Transient: coolant bulk boiling", "-", d.transient_note or "the transient was not run for this report", _open(d.transient_note), "Transient")
+    note = lambda part: getattr(d, part + "_note", "")                                                       # noqa: E731
+    left = note("transient")
+    if d.run is None and cfg.cooling is not None:
+        add("Transient: coolant bulk boiling", "-", left or "the transient was not run for this report", _open(left), "Transient")
     if not d.stress and cfg.cooling is not None and cfg.structures is not None:
-        add("Start-up wall yield", "-", d.stress_note or d.transient_note or "the transient was not run for this report", _open(d.stress_note or d.transient_note), "Transient")
+        left = note("stress") or left
+        add("Start-up wall yield", "-", left or "the transient was not run for this report", _open(left), "Transient")
     if d.stress:
         ok = [r for r in d.stress if r["status"] == "ok"]
         out = len(d.stress) - len(ok)
@@ -318,7 +321,7 @@ def checks(d):
             "tables cover every snapshot", "NO DATA" if out else ("REVIEW" if ok and min(
                 r["min_sf_yield"] for r in ok) < 1 else "INFO"), "Transient")
     if d.injector is None and cfg.injector is not None:
-        add("Injector", "-", d.injector_note or "the injector was not sized for this report", _open(d.injector_note), "Injector")
+        add("Injector", "-", note("injector") or "the injector was not sized for this report", _open(note("injector")), "Injector")
     if d.injector is not None:
         for r in d.injector["residuals"]:
             if "fuel_margin_bar" in r and r["residual"].startswith("Ahn & Lee max"):
@@ -335,7 +338,7 @@ def checks(d):
     if d.registry:
         add("Verification registry", *registry_summary(d.registry), "Verification")
     else:
-        add("Verification registry", "-", d.registry_note or "the registry was not read for this report", _open(d.registry_note), "Verification")
+        add("Verification registry", "-", note("registry") or "the registry was not read for this report", _open(note("registry")), "Verification")
     return rows
 
 

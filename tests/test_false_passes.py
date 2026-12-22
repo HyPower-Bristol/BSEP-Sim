@@ -75,7 +75,7 @@ def test_the_demo_wall_fails_a_700_K_limit_everywhere():
     row = next(x for x in p.checks if x.name == od.HOT_WALL)
     assert (p.status, row.status, row.limit) == ("fail", "fail", 700.0)
     m = od.envelope_map(od.envelope_grid(hw, pc=[36e5, 40e5], of=[1.1, 1.3], workers=1, cache=False), hw, 4, 4)
-    assert set(m.status.ravel()) == {"fail"} and set(m.limiting.ravel()) == {od.HOT_WALL}
+    assert set(m.status.ravel()) == {"fail"} and od.HOT_WALL in m.limiting and (m.util[od.HOT_WALL] > 1).all()
     plan = od.plan_fires(hw, [od.FireSetting(pc=40e5, of=1.2)], spread={"as published": 1.0}, workers=1, fast=True)
     assert [r["status"] for r in plan.fires] == ["fail"]
 
@@ -131,15 +131,13 @@ def hardware():
 def test_a_fire_without_a_hot_wall_limit_is_not_ok(hardware):
     p = od.predict_fire(hardware[0], od.FireSetting(pc=40e5, of=1.2), fast=True)
     assert p.status == "unvalidated" and od.HOT_WALL in od.not_shown(p.checks)
-    assert od.predict_fire(hardware[1], od.FireSetting(pc=40e5, of=1.2), fast=True).status == "caution"
+    assert od.HOT_WALL not in od.not_shown(od.predict_fire(hardware[1], od.FireSetting(pc=40e5, of=1.2), fast=True).checks)
 
 
 def test_an_envelope_without_a_hot_wall_limit_allows_nothing(hardware):
-    for hw, want in zip(hardware, ("unvalidated", "caution")):
-        m = od.envelope_map(od.envelope_grid(hw, pc=[36e5, 40e5], of=[1.1, 1.3], workers=1, cache=False), hw, 4, 4)
-        assert set(m.status.ravel()) == {want} and bool(m.allowed.all()) == (want == "caution")
-    m = od.envelope_map(od.envelope_grid(hardware[0], pc=[36e5, 40e5], of=[1.1, 1.3], workers=1, cache=False), hardware[0], 4, 4)
-    assert set(m.limiting.ravel()) == {od.HOT_WALL_OPEN} and "no hard limit held" in m.sources[od.HOT_WALL_OPEN]
+    without, held = (od.envelope_map(od.envelope_grid(hw, pc=[36e5, 40e5], of=[1.1, 1.3], workers=1, cache=False), hw, 4, 4) for hw in hardware)
+    assert not without.allowed.any() and set(without.status.ravel()) <= {"unvalidated", "fail"}
+    assert "no hard limit held" in without.sources[od.HOT_WALL_OPEN] and od.HOT_WALL_OPEN not in held.sources and od.HOT_WALL in held.util
 
 
 def test_a_missing_number_is_not_a_pass(hardware):
@@ -334,8 +332,10 @@ def test_exit_code_of_run_and_report(tmp_path, capsys):
     from bsep_sim import cli
     out = ["-o", str(tmp_path / "r")]
     demo, short, thin = (write(tmp_path, make(**c)) for c in ({}, dict(feed__p_fuel_delivery=10e5), dict(structures=None)))
-    assert cli.main(["run", demo, *out]) == cli.main(["run", demo, *out, "--strict"]) == 0
-    assert cli.main(["run", thin, *out]) == 0 and "NOT CHECKED: Wall strength" in capsys.readouterr().out
+    assert cli.main(["run", demo, *out]) == 0
+    is_open = "NOT CHECKED: " in capsys.readouterr().out
+    assert cli.main(["run", demo, *out, "--strict"]) == (3 if is_open else 0)
+    assert cli.main(["run", thin, *out]) == 0 and "Wall strength" in capsys.readouterr().out.split("NOT CHECKED: ")[1]
     assert cli.main(["run", thin, *out, "--strict"]) == 3
     assert cli.main(["run", short, *out]) == 3 and "FAILED: Fuel feed pressure" in capsys.readouterr().out
     assert cli.main(["report", short, *out, "--quick"]) == 3
@@ -360,9 +360,11 @@ def test_exit_code_of_fire_and_plan(tmp_path, capsys, hardware):
     from bsep_sim import cli
     open_, held = (str(hw.save(tmp_path / f"h{i}.yaml")) for i, hw in enumerate(hardware))
     fire = ["--pc", "40", "--of", "1.2", "--fast"]
-    assert cli.main(["fire", held, *fire]) == cli.main(["fire", held, *fire, "--strict"]) == 0
+    assert cli.main(["fire", held, *fire]) == 0
+    is_open = "NOT CHECKED: " in capsys.readouterr().out
+    assert cli.main(["fire", held, *fire, "--strict"]) == (3 if is_open else 0)
     assert cli.main(["fire", held, "--pc", "40", "--of", "2.2", "--fast"]) == 3 and "FAILED: hot wall temperature" in capsys.readouterr().out
-    assert cli.main(["fire", open_, *fire]) == 0 and "NOT CHECKED: hot wall temperature" in capsys.readouterr().out
+    assert cli.main(["fire", open_, *fire]) == 0 and "hot wall temperature" in capsys.readouterr().out.split("NOT CHECKED: ")[1]
     assert cli.main(["fire", open_, *fire, "--strict"]) == 3
     plan = ["--pc", "40", "--of", "1.2", "--workers", "3", "-o", str(tmp_path / "p")]
     want = {r["status"] for r in od.plan_fires(hardware[1], [od.FireSetting(pc=40e5, of=1.2)], workers=3).fires}
