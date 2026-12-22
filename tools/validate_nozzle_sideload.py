@@ -5,6 +5,9 @@
 (1) Shi 2005 (NTRS 20050204019) Table 1: SSME hatband/actuator hot-fire 3-sigma peak loads vs the Boeing-Rocketdyne
     prediction (J-2S-derived forcing, scaling factor 0.13). Statistics of printed predicted/measured only: that
     method has no equations in the source, so it cannot be recomputed here.
+(3) Readings at their own pressure ratio: every held reading of the two Stark nozzles, and the side thrust of Lawrence's 9 deg cone A-1
+    (NTRS 19680006505, air, 0.157 of the ideal momentum, about the largest seen), against Eq (21) and against the ceiling of one-sided
+    separation. Writes data/validation/nozzle_sideload_readings.csv.
 (2) Schmucker TM-77395 Eq (20)-(21) (K_fl = 0.05, K_g = 1 maximum, as published) against the two coarse envelope values
     in Stark 2010 Figs 4.22 and 4.74. The nozzle contours are NOT tabulated in the source: parabola bells are built from
     Tab 3.1 (alpha, beta, L, eps) with a downstream throat arc of 0.5 r* (the value the survey quotes for the DLR TIC; a
@@ -64,7 +67,43 @@ def run(write=True):
     return out
 
 
+READINGS = [("Stark cold TIC (GN2)", 35.0, 51.0), ("Stark cold TIC (GN2)", 26.0, 40.0), ("Stark cold TIC (GN2)", 5.0, 25.0), ("Stark cold TIC (GN2)", 55.0, 10.0),
+            ("Stark hot CALO config C (LOX/GH2)", 55.0, 830.0), ("Stark hot CALO config C (LOX/GH2)", 10.0, 250.0), ("Stark hot CALO config C (LOX/GH2)", 80.0, 200.0)]
+
+
+def readings(write=True):
+    """Upper readings of data/extracted/nozzle/stark2010_fig4.22_4.74_side_loads.csv and the A-1 example, at the pressure ratio read."""
+    out = []
+    for name, q, m in READINGS:
+        rt, eps, a, b, L, g = CASES[name][:6]
+        c = bell(rt, eps, a, b, L)
+        out.append((name, rt, q, m, sl.side_load_at(c, q * PA, PA, g).force, sl.side_load_ceiling(c, q * PA, PA, g)))
+    # A-1: throat 0.204 in, exit 0.548 in, 9 deg. The pressure ratio is not printed. The ideal momentum of 6.18 lbf gives it
+    from scipy.optimize import brentq
+
+    from bsep_sim.nozzle import separation as sep
+    i, g, lbf = 0.0254, 1.4, 4.4482216
+    c = C.build(r_t=0.204 * i, r_c=0.612 * i, l_cyl=0.0, theta_conv=math.radians(30), r_cu=0.0, r1=0.204 * i, r2=0.0102 * i, eps=(0.548 / 0.204) ** 2,
+                divergent="cone", alpha=math.radians(9))
+
+    def momentum(q):
+        M = sep.separation_location(c, q * PA, PA, g, "schmucker").mach_sep
+        return g * (2 / (g + 1)) ** ((g + 1) / (2 * (g - 1))) * M / math.sqrt(1 + (g - 1) / 2 * M * M) * q * PA * math.pi * c.r_t ** 2
+    q = brentq(lambda z: momentum(z) - 6.18 * lbf, 2.4, 6.0)
+    out.append(("Lawrence cone A-1 (air)", c.r_t, q, 0.97 * lbf, sl.side_load_at(c, q * PA, PA, g).force, sl.side_load_ceiling(c, q * PA, PA, g)))
+    rows = [dict(case=n, throat_radius_mm=f"{rt * 1e3:.2f}", pc_over_pa=f"{q:.2f}", measured_N=f"{m:.2f}", screen_N=f"{s:.2f}", ceiling_N=f"{c_:.1f}",
+                 measured_over_screen=f"{m / s:.2f}", measured_over_ceiling=f"{m / c_:.3f}") for n, rt, q, m, s, c_ in out]
+    if write:
+        with open(ROOT / "data" / "validation" / "nozzle_sideload_readings.csv", "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+    return rows
+
+
 if __name__ == "__main__":
+    for o in readings():
+        print(o)
     r = shi()
     print("Shi Table 1 pred/meas: n=%d mean %.3f min %.2f max %.2f (all >= 1: conservative)" % (len(r), r.mean(), r.min(), r.max()))
     for o in run():

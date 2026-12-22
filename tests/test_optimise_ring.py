@@ -129,7 +129,7 @@ def test_command_and_server_task(tmp_path, capsys, monkeypatch):
         def check(self): pass
     monkeypatch.setattr(mc, "from_config", lambda *a, **k: START)
     runs = [str(DATA / f"cfd/demo_ring_{m}_time.json") for m in ("coarse", "medium")]
-    assert cli.main(["manifold", str(DEMO), "--goal", "small", "--cfd", *runs, *runs, "-o", str(tmp_path / "r.json")]) == 0
+    assert cli.main(["ring", str(DEMO), "--goal", "small", "--cfd", *runs, *runs, "-o", str(tmp_path / "r.json")]) == 0
     text, out = capsys.readouterr().out, json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
     assert "NOT CHECKED" in text and "another ring: chosen ring" in text and out["best"]["side"] == pytest.approx(cases.SMALL_SIDE)
     task, cfg = tier3.TASKS["manifold_optimise"], io.load(DEMO)

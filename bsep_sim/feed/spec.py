@@ -93,6 +93,7 @@ class Orifice(_M):
     kind: Literal["orifice"] = "orifice"
     name: str = ""
     cda: float = Field(gt=0, description="discharge coefficient times area, m2")
+    source: str = Field("", max_length=200, description="where the area comes from: a drawing, a water test or a fire")
 
 
 class Venturi(_M):
@@ -135,11 +136,13 @@ class Side(_M):
     gas_T: float = Field(293.15, gt=0, description="gas temperature in the tank at the start, K")
     rating: float | None = Field(None, gt=0, description="pressure rating of the line, Pa abs; checked against the start and stop peaks")
     collapse: float = Field(1.0, ge=1.0, description="gas drawn / gas needed with no heat loss to the propellant")
+    line_factor: float = Field(1.0, gt=0, le=20, description="measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out")
+    line_factor_source: str = Field("", max_length=200, description="the fire or test the factor comes from")
 
 
 class Bottle(_M):
     volume: float = Field(gt=0, description="m3")
-    p: float = Field(gt=0, description="Pa abs")
+    p: float = Field(gt=0, description="gas pressure in the full bottle at the start, Pa abs")
     T: float = Field(293.15, gt=0, description="K")
 
 
@@ -191,6 +194,95 @@ class Trapped(_M):
         return self
 
 
+class ManifoldShape(_M):
+    """Ring manifold at one end of a single-pass jacket (docs/models/manifold-shape.md). Square section, widest at the ports."""
+    ring: Literal["inlet", "outlet"] = "inlet"
+    target: float = Field(0.02, gt=0, lt=1, description="largest (max - min) / mean of the channel flows")
+    side_max: float = Field(0.015, gt=0, description="largest side of the section, m")
+    side_min: float = Field(0.0015, gt=0, description="smallest side of the section, m")
+    ports_max: int = Field(2, ge=1, le=6, description="ring sizes are found for 1 port up to this many")
+    side_port: float | None = Field(None, gt=0, description="side at a port, m (None: find the smallest ring)")
+    side_end: float | None = Field(None, gt=0, description="side midway between ports, m (None: constant section)")
+    ports: int = Field(1, ge=1, le=6, description="number of ports when side_port is given")
+    gammas: list[float] = Field([0.0, 1.0], min_length=1, max_length=5, description="share of the ring speed the channel flow keeps, 0 to 1. Every value is run")
+    K_in: float = Field(0.5, ge=0, description="channel entry loss on its dynamic head (sharp edge)")
+    K_out: float = Field(1.0, ge=0, description="channel exit loss on its dynamic head")
+    roughness: float = Field(0.0, ge=0, description="sand-grain roughness of the ring, m")
+
+    @model_validator(mode="after")
+    def _ok(self):
+        if self.side_min >= self.side_max:
+            raise ValueError("the smallest side must be below the largest side")
+        if any(not 0.0 <= g <= 1.0 for g in self.gammas):
+            raise ValueError("gammas must lie between 0 and 1")
+        if self.side_end is not None and (self.side_port is None or self.side_end > self.side_port):
+            raise ValueError("the ring is widest at its ports: side_end must not be above side_port")
+        return self
+
+
+class Metal(_M):
+    """A lump of metal that the chill-down has to cool: a valve body, a filter housing or a manifold."""
+    name: str = ""
+    at: int = Field(ge=0, description="index of the line part it sits at")
+    mass: float = Field(gt=0, description="kg")
+    material: Literal["SS304", "AL6061"] = "SS304"
+
+
+class Chill(_M):
+    """Chill-down of the oxidiser line with its own liquid, boiled off through a vent."""
+    p: float = Field(gt=0, description="line pressure while it chills, Pa abs")
+    vent_cda: float = Field(gt=0, description="effective area the gas leaves through, m2")
+    past_valve: bool = Field(False, description="false: up to the main valve, with a bleed there. true: the whole line, gas leaves through the engine")
+    wall: float | None = Field(None, gt=0, description="wall of the pipes that hold no wall thickness of their own, m")
+    material: Literal["SS304", "AL6061"] = Field("SS304", description="material of the pipes")
+    metal: list[Metal] = Field(default_factory=list)
+    T_start: float = Field(293.15, gt=100, lt=350, description="temperature of the metal before the chill, K")
+    time: float | None = Field(None, gt=0, le=86400, description="planned chill time, s (None: only the lower bound is known, and the chill is reported as not checked)")
+
+
+class Purge(_M):
+    p: float = Field(gt=0, description="purge supply pressure, Pa abs")
+    cda: float = Field(gt=0, description="effective area of the purge line, m2")
+    T: float = Field(293.15, gt=0, description="K")
+    volumes: float = Field(gt=0, le=1000, description="volumes of gas passed before the start and after the liquid is out")
+
+
+class Sequence(_M):
+    """Order of a test around the start block. Times count from the start command. docs/models/sequence.md"""
+    chill: Chill | None = None
+    purge_fuel: Purge | None = None
+    purge_ox: Purge | None = None
+    hold: float = Field(ge=0, le=36000, description="wait between the end of the chill and purge and the start command, s")
+    burn: float = Field(gt=0, le=36000, description="start command to stop command, s")
+
+
+class FirePoint(_M):
+    """Steady readings of one propellant line in a fire or a flow test. Blank errors leave the result without an uncertainty."""
+    mdot: float = Field(gt=0, description="kg/s")
+    p_tank: float = Field(gt=0, description="gas pressure in the tank, Pa abs")
+    p_engine: float = Field(gt=0, description="static pressure at the engine inlet, in the bore of the last part, Pa abs")
+    T: float | None = Field(None, gt=0, description="liquid temperature, K (None: the tank liquid)")
+    head: float | None = Field(None, description="height of the liquid surface above the first part at that time, m (None: the height at the start)")
+    p_orifice_in: float | None = Field(None, gt=0, description="pressure ahead of the orifice, Pa abs")
+    p_orifice_out: float | None = Field(None, gt=0, description="pressure behind the orifice once it has settled, same bore, Pa abs")
+    err_mdot: float | None = Field(None, ge=0, lt=1, description="stated error of the flow, share of it")
+    err_p: float | None = Field(None, ge=0, description="stated error of each pressure, Pa")
+
+    @model_validator(mode="after")
+    def _ok(self):
+        if (self.p_orifice_in is None) != (self.p_orifice_out is None):
+            raise ValueError("give both orifice pressures or none")
+        if self.p_orifice_in is not None and self.p_orifice_in <= self.p_orifice_out:
+            raise ValueError("the pressure ahead of the orifice must be above the one behind it")
+        return self
+
+
+class Fire(_M):
+    name: str = Field(min_length=1, max_length=120, description="test and window the readings come from. It becomes the source of the calibrated inputs")
+    fuel: FirePoint | None = None
+    ox: FirePoint | None = None
+
+
 class FeedSystem(_M):
     fuel: Side
     ox: Side
@@ -199,5 +291,7 @@ class FeedSystem(_M):
     gas_model: Literal["adiabatic", "isothermal"] = Field("adiabatic", description="heat exchange of the stored and tank gas: none, or "
                                                           "enough to hold the start temperature. The real case lies between")
     start: Start | None = Field(None, description="valve times for the start and stop transients")
+    sequence: Sequence | None = Field(None, description="purge, chill-down, start and shutdown order")
+    fires: list[Fire] = Field(default_factory=list, max_length=50, description="measured fires to calibrate the lines from")
     trapped: list[Trapped] = Field(default_factory=list, description="segments that can be shut in full of liquid")
     accel: float = Field(9.80665, ge=0, description="acceleration along the thrust axis, m/s2")

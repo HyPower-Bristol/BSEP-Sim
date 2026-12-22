@@ -1,0 +1,86 @@
+# The demo engine without its silica layer and without gas radiation, for tools/verify_wall2d.py and tools/verify_wall_fea.py,
+# which have neither. Results: wall2d_demo_bare_s1.000.csv and wall_fea_demo_bare_s1.000.csv.
+chamber:
+  contraction: 6.0
+  divergent: parabola
+  eps: 6.0
+  l_frac: 0.85
+  l_star: 1.1
+  r1_over_rt: 1.5
+  r2_over_rt: 0.8
+  r_cu_over_rt: 1.0
+  theta_conv_deg: 35.0
+  theta_e_deg: 9.0
+  theta_n_deg: 24.0
+  thrust: 3000.0
+cooling:
+- T_in: 293.15
+  coolant: IPA
+  correlation: dittus_boelter
+  direction: counter
+  height:
+    chamber: 0.002
+    exit: 0.002
+    throat: 0.0014
+  helix_deg: 30.0
+  layout: single
+  n_channels: 24
+  n_stations: 120
+  p_in: null
+  ra: 1.0e-05
+  wall:
+    chamber: 0.0008
+    exit: 0.0008
+    throat: 0.0008
+  width:
+    chamber: 0.002
+    exit: 0.0024
+    throat: 0.0014
+  x_from: injector
+  x_to: exit
+feed:
+  dp_inj_over_pc_fuel: 0.2
+  dp_inj_over_pc_ox: 0.2
+  dp_lines_fuel: 1.5e5
+  p_fuel_delivery: 7.2e6
+  p_ox_delivery: 7.2e6
+gas_side:
+  radiation: false
+  scale: 1.0
+injector:
+  n_elements: 6
+  t_post: 0.0005
+limits:
+  T_wg_max:
+    label: Peak hot-wall temperature
+    max: 1255.0
+    source: end of the held IN718 tensile data
+    unit: K
+  channel_min:
+    label: Smallest channel dimension
+    min: 0.001
+    source: typical LPBF powder-removal limit
+    unit: m
+  liner_min:
+    label: Liner thickness
+    min: 0.0008
+    source: typical LPBF minimum wall
+    unit: m
+liner: IN718_wrought_Haynes
+name: demo_bare
+operating:
+  eta_cstar: 0.93
+  of: 1.2
+  pc: 4.0e6
+schema_version: 1
+structures:
+  closeout_thickness: 0.0015
+  expansion_condition: wrought_Haynes
+  meop_g: 6.0e6
+  modulus_condition: wrought_SM_T4
+  skip_life_without_ra: true
+  tensile_condition: wrought_Haynes_plate
+transient:
+  burn: 5.0
+  n_stations: 40
+  profile: ramp

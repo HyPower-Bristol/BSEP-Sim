@@ -19,3 +19,4 @@ table.ot td.n,table.ot th:not(:first-child){text-align:right;font-variant-numeri
 .flash{outline:2px solid var(--mod,#2a7ca8);outline-offset:-2px;animation:flashO 1.6s ease-out forwards}
 /* results and visualisers go pale at once on an edit, until the recalculation lands */
 .page.stalep #body .xyt .cbd,.page.stalep #cvis .cvb{opacity:.5;transition:opacity .12s}
+.rgt .rg.fail{color:var(--st-fail);font-weight:600;margin-left:4px}

@@ -137,6 +137,5 @@ if __name__ == "__main__":
     for s in summarize(rows):
         print(s)
     for r in rows:
-        if r["quantity"] == "xcp_pct" or True:
-            print(f"{r['source'][:8]} {r['model']:5s} {r['fins']:8s} M={r['M']:4.2f} {r['quantity']:8s} data={r['data']:7.3f} "
-                  f"pred={r['pred_alpha0']:7.3f} res={r['resid_alpha0']:+7.3f}")
+        print(f"{r['source'][:8]} {r['model']:5s} {r['fins']:8s} M={r['M']:4.2f} {r['quantity']:8s} data={r['data']:7.3f} "
+              f"pred={r['pred_alpha0']:7.3f} res={r['resid_alpha0']:+7.3f}")

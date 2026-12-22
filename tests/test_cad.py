@@ -208,8 +208,8 @@ def test_missing_injector_refuses_the_plates_only():
     cfg = EngineConfig.model_validate(d)
     P = params.build_params(cfg)
     assert P["injector"] is None and P["parts"]["head_ring"]["area"] > 0
-    with pytest.raises(params.CadInputError, match="no swirl injector block"):
-        tree.build_node(cfg, "injector_base")
+    with pytest.raises(params.CadInputError, match="no injector block"):
+        tree.build_node(cfg, "injector_face")
 
 
 # ---- the PicoGK build itself (needs .NET 9 and the PicoGK package) --------------------------------------------------------------------------------------------
@@ -294,6 +294,22 @@ def test_built_chamber_is_sealed_and_backed_by_ribs_and_coolant(picogk):
     r = tree.build_node(_demo(), "assembly", voxel=0.4, over=dict(ring_style="liner"))
     # the two cavities are 19.2 and 21.2 mm tall by design, and the outlet bore passes behind the first 3.5 mm
     assert r["cover"]["no_rib_mm"] == pytest.approx(39.5, abs=2.0)
+
+
+@pytest.mark.slow
+def test_channels_that_split_toward_the_exit_are_counted_on_a_built_nozzle(picogk, tca_split):
+    """9 channels that divide in two 2.7 throat radii past the throat. The built nozzle has 9 holes in a cut before the split and 18 in one after it, and the count passes."""
+    P = params.build_params(EngineConfig.model_validate(tca_split()))
+    sp, zc0 = P["wall"]["split_exit"], P["frame"]["zc0"]
+    assert P["wall"]["n9"] == 9 and P["wall"]["branches"][1] == 2 and sp["x_c"] > P["wall"]["x_throat_c"]
+    d = tree.OUT / "exit_split"
+    d.mkdir()
+    (d / "params.json").write_text(json.dumps(P), encoding="utf-8")
+    stl = build.run_part(d / "params.json", "jacket_nozzle", d, voxel=0.2)["stl"]
+    assert [len(_section(stl, zc0 + sp["x_c"] + dx)) - 2 for dx in (-5.0, 12.0)] == [9, 18]
+    rows, sizes = tree.size_rows(P, tree.BY_NAME["nozzle"], stl, 0.2)
+    r = next(c for c in rows if c["name"] == "channels open at every height")
+    assert r["state"] == "pass", r
 
 
 # ---- the mesh folder ------------------------------------------------------------------------------------------------------------------------------------------
@@ -477,10 +493,11 @@ def test_bare_hot_wall_is_flagged_where_ribs_or_coolant_are_missing(tmp_path):
 LAYER = 0.4      # mm between the vertex rows of _cooled, one voxel layer of a 0.4 mm build
 
 
-def _cooled(path, floor=None, roof=None, width=None, skin=None):
+def _cooled(path, floor=None, roof=None, width=None, skin=None, closeout=1.2):
     """A cooled wall in the form a voxel build has: bore 20 mm, liner 1.0, 16 straight channels 1.6 mm wide and 2.0 mm deep, closeout 1.2, 40 mm tall, with a row of vertices
-    every 0.4 mm. Each argument is (layer, change in mm) for one row of channel 5: the floor or roof moved outward, the width changed, or the outer surface moved outward there."""
-    n = int(40 / LAYER) + 1
+    every 0.4 mm. Each argument is (layer, change in mm) for one row of channel 5: the floor or roof moved outward, the width changed, or the outer surface moved outward there.
+    `closeout` sets the closeout of the whole wall."""
+    n, R = int(40 / LAYER) + 1, 23.0 + closeout
     zs = np.arange(n) * LAYER
     tris = []
 
@@ -496,10 +513,10 @@ def _cooled(path, floor=None, roof=None, width=None, skin=None):
         tris.append(T if up else T[:, ::-1])
     th = np.linspace(0, 2 * np.pi, 720, endpoint=False)
     circ = lambda R, z: np.column_stack([R * np.cos(th), R * np.sin(th), np.full(len(th), z)])
-    out = np.stack([np.stack([circ(24.2, z)]) for z in zs])[:, 0]
+    out = np.stack([np.stack([circ(R, z)]) for z in zs])[:, 0]
     if skin:
         k = np.abs(np.angle(np.exp(1j * (th - 2 * np.pi * 5 / 16)))) < 0.03
-        out[skin[0], k, :2] *= (24.2 + skin[1]) / 24.2
+        out[skin[0], k, :2] *= (R + skin[1]) / R
     bore = np.stack([circ(20.0, z) for z in zs])
     grid(out, False)
     grid(bore, True)
@@ -527,7 +544,7 @@ def _cooled(path, floor=None, roof=None, width=None, skin=None):
         cap(Q[0], Q[0].mean(axis=0), False)
         cap(Q[-1], Q[-1].mean(axis=0), True)
     m = trimesh.Trimesh(**trimesh.triangles.to_kwargs(np.concatenate(tris)))
-    assert m.is_watertight and m.volume == pytest.approx(math.pi * (24.2 ** 2 - 20.0 ** 2) * 40 - 16 * 1.6 * 2.0 * 36, rel=2e-3)
+    assert m.is_watertight and m.volume == pytest.approx(math.pi * (R ** 2 - 20.0 ** 2) * 40 - 16 * 1.6 * 2.0 * 36, rel=2e-3)
     m.export(path)
     return path
 
@@ -573,6 +590,64 @@ def test_a_thin_rib_and_a_blocked_channel_one_layer_long_are_found(tmp_path):
     assert rows["narrowest channel"]["state"] == "fail" and rows["narrowest channel"]["value"] < 0.3
 
 
+def test_a_closeout_thin_everywhere_fails(tmp_path):
+    """A closeout of 0.25 mm in place of 1.2 mm over the whole wall is measured and fails. By hand 0.24 mm, at the corners of the flat channel roof."""
+    r = _cooled_rows(_cooled(tmp_path / "w.stl", closeout=0.25), 0.25)["min closeout"]
+    assert r["state"] == "fail" and r["value"] == pytest.approx(23.25 - math.hypot(23.0, 0.8), abs=5e-3)
+
+
+def _split_wall(path, side, closed=None):
+    """A wall of bore 20, liner 1.0, 2.0 mm deep channels and closeout 1.2, 34 mm tall, in layers of 0.25 mm. Eight straight channels 3.6 mm wide divide in two at 17 mm, toward
+    the exit (side 1) or the injector (-1): a divider starts 0.4 mm on and widens from 0.5 to 2.4 mm over 10 mm. `closed` = (from, to), mm past the station, over which one
+    branch of every pair is solid."""
+    from shapely.geometry import Point, Polygon
+    from shapely.ops import unary_union
+    circ = lambda r: Point(0, 0).buffer(r, 60)
+    tube = circ(24.2).difference(circ(20))
+
+    def slot(a, y0, y1):
+        c, s = math.cos(a), math.sin(a)
+        return Polygon([(x * c - y * s, x * s + y * c) for x, y in ((21, y0), (23, y0), (23, y1), (21, y1))])
+    layers = []
+    for i in range(136):
+        s = side * ((i + 0.5) * 0.25 - 17.0)                   # past the station
+        half = 0.5 * float(np.interp(s, [0.4, 10.4], [0.5, 2.4])) if s > 0.4 else 0.0
+        wide = 1.8 + float(np.interp(s, [0.0, 10.0], [0.0, 1.2]))
+        shut = closed is not None and closed[0] < s < closed[1]
+        if layers and layers[-1][1:] == (half, wide, shut):
+            layers[-1][0].append(i)
+        else:
+            layers.append(([i], half, wide, shut))
+    tris = []
+    for rows, half, wide, shut in layers:
+        void = [slot(2 * math.pi * c / 8, *y) for c in range(8) for y in (((-wide, -half), (half, wide)) if half else ((-wide, wide),))[:1 if shut else 2]]
+        sec = tube.difference(unary_union(void))
+        for g in getattr(sec, "geoms", [sec]):
+            m = _extrude(g, 0.25 * len(rows))
+            m.apply_translation([0, 0, 0.25 * rows[0]])
+            tris.append(m)
+    trimesh.util.concatenate(tris).export(path)
+    return path
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+@pytest.mark.parametrize("closed", [None, (2.0, 9.0), (0.0, 17.0), (6.0, 6.5)])
+def test_blocked_branches_of_split_channels_are_counted(tmp_path, side, closed):
+    """The count expects 8 channels before the dividers and 16 after them. With one branch of every pair closed it fails, also where the closed stretch lies inside the 10 mm
+    over which the dividers grow."""
+    z = np.linspace(0, 34, 69)
+    one = np.ones(69)
+    wall = dict(z=z, m=z, L=34.0, x_throat_c=34.0, n9=8, clo=1.2, r=20 * one, t=one, h=2 * one, rl=21 * one, tb=0 * one, ends=None, split=None, split_exit=None,
+                branches=[2 if side < 0 else 1, 2 if side > 0 else 1])
+    wall["split" if side < 0 else "split_exit"] = dict(W=3.6, P=2.4, L=10.0, b0=1.2, rn=0.25, sn=0.4, x_c=17.0, m0=17.0)
+    P = dict(frame=dict(zc0=0.0), wall=wall, limits=dict(min_wall=0.8, min_channel=1.0))
+    rows = {r["name"]: r for r in tree.size_rows(P, tree.BY_NAME["chamber"], _split_wall(tmp_path / "s.stl", side, closed), 0.25)[0]}
+    r = rows["channels open at every height"]
+    assert r["state"] == ("fail" if closed else "pass"), r
+    if closed:
+        assert "8 channels" in r["note"] and "where 16 are drawn" in r["note"]
+
+
 def test_a_coarse_mesh_is_not_checked_and_never_passes(tmp_path):
     f = _cooled(tmp_path / "w.stl")
     for voxel, wall, channel in ((0.25, "pass", "pass"), (0.3, "not checked", "pass"), (0.4, "not checked", "not checked"), (1.0, "not checked", "not checked")):
@@ -597,7 +672,26 @@ def test_verdict_of_a_part_with_rows_not_checked():
     from bsep_sim.cad import cli
     rows = [checks.row("a", 1, 1, True), checks.row("b", None, 1, None)]
     assert cli.verdict(dict(checks=rows)) == "1 NOT CHECKED" and not all(r["ok"] for r in rows)
-    assert cli.verdict(dict(checks=rows + [checks.row("c", 0, 1, False)])) == "1 CHECK FAILS, 1 NOT CHECKED" and cli.verdict(dict(checks=rows[:1])) == "every check passes"
+    assert cli.verdict(dict(checks=rows + [checks.row("c", 0, 1, False)])) == "1 CHECK FAILS, 1 NOT CHECKED"
+    info = checks.row("overhang", 8156.94, None, True)         # no limit: nothing to pass, and not one of the checks that pass
+    assert info["state"] == "for information" and info["ok"]
+    assert cli.verdict(dict(checks=rows[:1] + [info])) == "every check passes (1)" and cli.verdict(dict(checks=[info])) == "nothing to check"
+
+
+def test_a_deleted_mesh_is_built_again(tmp_path, monkeypatch):
+    """A stand-in for the generator writes a report and a mesh. The report is used again only while its mesh is there."""
+    gen = tmp_path / "gen.py"
+    gen.write_text("import json, pathlib, sys\na = dict(zip(sys.argv[1::2], sys.argv[2::2]))\nd = pathlib.Path(a['--out'])\n(d / 'plate.stl').write_bytes(b'mesh')\n"
+                   "n = d / 'runs'\nn.write_text(n.read_text() + 'x' if n.exists() else 'x')\n(d / 'plate.json').write_text(json.dumps(dict(stl=str(d / 'plate.stl'))))\n", encoding="utf-8")
+    monkeypatch.setattr(build, "build", lambda: gen)
+    monkeypatch.setattr(build, "dotnet", lambda: sys.executable)
+    d = tmp_path / "out"
+    runs = lambda: len((d / "runs").read_text(encoding="utf-8"))
+    for _ in range(2):
+        rep = build.run_part(tmp_path / "p.json", "plate", d, reuse=True)
+    assert runs() == 1
+    Path(rep["stl"]).unlink()
+    assert Path(build.run_part(tmp_path / "p.json", "plate", d, reuse=True)["stl"]).is_file() and runs() == 2
 
 
 def test_empty_mesh_and_small_overhangs_fail(tmp_path):

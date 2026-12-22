@@ -5,7 +5,7 @@ using Bsep;
 using PicoGK;
 
 // bsepcad --params P.json --part NAME --out DIR --voxel 0.1 [--window a,b] [--tag finish]
-//   parts: coupon_ring, plate, jacket_chamber, jacket_nozzle, head_ring, exit_ring, flange, injector_base, injector_mid, injector_top, assembly
+//   parts: coupon_ring, plate, jacket_chamber, jacket_nozzle, head_ring, exit_ring, flange, injector_face, injector_posts, assembly
 string paramsPath = "", part = "", outDir = "out", tag = "", withParts = ""; float voxel = 0.2f; float wlo = 0.01f, whi = 20.01f;
 for (int i = 0; i < args.Length; i++)
 {
@@ -46,12 +46,8 @@ IPart[] Parts(Model M, Wall W, string name, bool asm = false)
         case "head_ring": return new IPart[] { new RingPart(name, M, W, "head_ring", zc0, o && !asm) };
         case "exit_ring": return new IPart[] { new RingPart(name, M, W, "exit_ring", zc0, o && !asm) };
         case "flange": return new IPart[] { new Flange(M, W) };
-        case "injector_base": case "injector_mid": case "injector_top":
-        {
-            var P = new Params(M.Get("injector")); var st = new Stack(P, W.Rh(0f) + 0.1f);
-            return new IPart[] { name == "injector_base" ? new ImplicitPart(name, new BasePlate(P, st), new BasePlate(P, st).Bounds)
-                : name == "injector_mid" ? new ImplicitPart(name, new MidPlate(P, st), new MidPlate(P, st).Bounds) : new ImplicitPart(name, new TopPlate(P, st), new TopPlate(P, st).Bounds) };
-        }
+        case "injector_face": { var q = new FacePlate(new InjectorPlan(M)); return new IPart[] { new ImplicitPart(name, q, q.Bounds) }; }
+        case "injector_posts": { var q = new PostPlate(new InjectorPlan(M)); return new IPart[] { new ImplicitPart(name, q, q.Bounds) }; }
         case "assembly":
             return new IPart[] { new Flange(M, W), new Jacket("jacket_chamber", M, W, 0f, xt, zc0, chLo, chHi, true, Seam, Seam, o), new Jacket("jacket_nozzle", M, W, xt, L, zc0, chLo, chHi, true, Seam, 0f, o),
                 new RingPart("head_ring", M, W, "head_ring", zc0), new RingPart("exit_ring", M, W, "exit_ring", zc0) };

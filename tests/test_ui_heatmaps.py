@@ -15,6 +15,7 @@ from nicegui import Client, ui
 from bsep_sim.engine.analysis import analyze
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.ui import app, common, form, heatmaps, options, wallcell
+from bsep_sim.textio import TABLES, input_file
 
 ROOT = options.ROOT
 
@@ -82,10 +83,10 @@ def test_heat_load_options_list_folder_and_scales():
     o = options.heat_load_options()
     assert o["Bartz as published"] == dict(scale=1.0, ratio_table=None)
     assert o["2.3x case (injector / near-wall assumption)"]["scale"] == 0.247
-    csvs = sorted((ROOT / "data" / "gas_side").glob("*.csv"))
+    csvs = sorted((TABLES / "gas_side").glob("*.csv"))
     tabled = [v for v in o.values() if v["ratio_table"]]
     assert len(tabled) == len([c for c in csvs if not c.name.startswith("._")])
-    assert all((ROOT / v["ratio_table"]).exists() and v["scale"] == 1.0 for v in tabled)
+    assert all(input_file(v["ratio_table"], working_dir=False).exists() and v["scale"] == 1.0 for v in tabled)
     for label, block in o.items():
         assert options.heat_load_label(block, o) == label
     assert options.heat_load_label(None, o) == "Bartz as published"
