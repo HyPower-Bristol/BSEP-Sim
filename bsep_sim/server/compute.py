@@ -60,6 +60,8 @@ def lenient(d):
     """A validated config even when chamber.thrust / chamber.r_t is not yet settled (quantity states decide it)."""
     probe = inputs.normalise(d)
     ch = probe.setdefault("chamber", {})
+    if not isinstance(ch, dict):
+        raise inputs.InputError([dict(path="chamber", message="expected an object")])
     if ch.get("thrust") is None and ch.get("r_t") is None:
         ch["thrust"] = 1.0
     elif ch.get("thrust") is not None and ch.get("r_t") is not None:
@@ -89,6 +91,8 @@ def split_states(states):
 
 def resolve_states(d, quant):
     """Apply quantity states to the config dict. -> (config dict, info | None). Raises quantities.StateError."""
+    if quant is not None and not isinstance(quant, dict):
+        raise inputs.InputError([dict(path="states", message="expected an object of quantity states")])
     core, other, report = split_states(quant)
     if not core:
         return d, (dict(values={}, states={}, patch={}, unknown=[], equations=[], solved={}, limits=[], other=report) if report else None)
@@ -203,6 +207,8 @@ def study_melt_guard(base, constraints):
 
 def merged_limits(opt, cfg=None):
     """Limits of this design: the feed margin always, then its named profile, then its own `limits`, then the request's."""
+    if opt is not None and not isinstance(opt, dict):
+        raise inputs.InputError([dict(path="options.limits", message="expected an object")])
     lim = copy.deepcopy(BASE_LIMITS)
     prof = getattr(cfg, "limits_profile", None)
     if prof:
@@ -224,6 +230,9 @@ def merged_limits(opt, cfg=None):
         elif v is None:
             lim.pop(k, None)
     for k, v in (opt or {}).items():
+        for side in ("min", "max") if isinstance(v, dict) else ():
+            if v.get(side) is not None and (isinstance(v[side], bool) or not isinstance(v[side], (int, float))):
+                raise inputs.InputError([dict(path=f"options.limits.{k}.{side}", message="expected a number")])
         if isinstance(v, dict):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:
