@@ -260,3 +260,15 @@ def test_the_burn_time_has_a_bound():
         eh.schedule(r, [0, 1e9], [40e5, 40e5])
     with pytest.raises(ValueError):
         cfg(engine=dict(RAW["engine"], burn_time=1e9))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_each_limit_row_shows_its_result_under_the_result_heading():
+    js = (ROOT / "bsep_sim/web/cae/js/st_vehicle.js").read_text(encoding="utf-8")
+    line = re.search(r"ch\.innerHTML = d\.checks\.length.*", js).group()
+    pre = "const ch={},H=x=>x,fmt=(v)=>String(v),sig=v=>String(v),GL={pass:'',fail:'',warn:''},mx={table:(h,r)=>JSON.stringify([h,r])},d={checks:[" \
+          "{name:'a',value:1,min:0,max:null,unit:'m',status:'pass'},{name:'b',value:null,min:null,max:3,unit:'m',status:'not_checked',note:'why'}]};"
+    out = subprocess.run(["node", "-e", pre + line + "console.log(ch.innerHTML)"], capture_output=True, text=True, encoding="utf-8")
+    head, body = json.loads(out.stdout)
+    assert head == ["Limit", "Result", "Value", "Allowed"] and all(len(r) == 4 for r in body)
+    assert "Pass" in body[0][1] and "NOT CHECKED" in body[1][1] and "why" in body[1][2] and body[1][3] == "to 3"
