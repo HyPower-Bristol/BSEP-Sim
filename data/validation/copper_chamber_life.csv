@@ -1,0 +1,6 @@
+# Predicted and measured fires to failure of the cylinders of NASA TM X-73665. tools/validate_copper_chambers.py, plan and limits in docs/verification/copper-chamber-life.md
+metal,law,fires,converged,T_hot_K,strain_range_pct,thinning_um_per_fire,t_end_mm,N_fatigue,N_thinning,N_predicted,tests,N_min,N_median,N_max,ratio,inside,order_right,verdict
+OFHC copper,epp,10,True,828.53,2.47535,5.54258,0.210936,75.2666,122.337,75.2666,11,56,177,817,0.425235,False,True,FAILED
+NARloy-Z,epp,10,True,846.574,1.75696,1.28152,0.132729,1239.85,590.134,590.134,3,556,679,688,0.869122,True,True,FAILED
+OFHC copper,kin,10,True,828.53,1.45208,0.604162,0.210936,266.954,1122.32,266.954,11,56,177,817,1.50821,True,True,FAILED
+NARloy-Z,kin,10,True,846.574,1.61586,0.260723,0.132729,1475.49,2900.66,1475.49,3,556,679,688,2.17303,False,True,FAILED

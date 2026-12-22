@@ -68,15 +68,7 @@ def cycle():
 
 def fatigue(section, name):
     pts = sorted((float(r["cycles_to_fracture"]), float(r["total_strain_range_percent"]) / 100) for r in rows(FATIGUE) if r["section"] == section and r["material"].startswith(name))
-    return life.LogLogCurve([p[0] for p in pts], [p[1] for p in pts])
-
-
-def cycles(curve, e):
-    """Cycles at a total strain range, the end slopes carried on. curve: life.LogLogCurve."""
-    N, E = np.log(np.asarray(curve.N, float)), np.log(np.asarray(curve.eps, float))
-    x = math.log(e)
-    i = int(np.clip(np.searchsorted(-E, -x) - 1, 0, len(N) - 2))
-    return float(np.exp(N[i] + (x - E[i]) * (N[i + 1] - N[i]) / (E[i + 1] - E[i])))
+    return life.LogLogCurve([p[0] for p in pts], [p[1] for p in pts], allow_extrapolation=True)          # the end slopes are carried on
 
 
 def predict(name, law, fires, mesh=(6, 4, 6, 6, 3)):
@@ -89,7 +81,7 @@ def predict(name, law, fires, mesh=(6, 4, 6, 6, 3)):
     e = last["dEps_p_eq"] + last["dSigma_eq_MPa"] * 1e6 / float(m.E(0.5 * (T_hot + T_COLD)))
     thin = -(last["thinning_um"] - prev["thinning_um"]) * 1e-6
     t_end = W * math.sqrt((P_HOT - P_GAS) / (4.0 * float(m.su(T_hot))))
-    n_f = cycles(fatigue(*METALS[name][2]), e)
+    n_f = fatigue(*METALS[name][2]).life(e)
     n_t = (WALL - t_end) / thin if thin > 0 else math.inf
     return dict(metal=name, law=law, fires=len(q), converged=all(f["ok"] for f in out["fires"]), T_hot_K=T_hot, strain_range_pct=100 * e, thinning_um_per_fire=1e6 * thin, t_end_mm=1e3 * t_end,
                 N_fatigue=n_f, N_thinning=n_t, N_predicted=min(n_f, n_t))
