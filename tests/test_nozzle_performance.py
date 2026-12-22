@@ -5,6 +5,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,3 +131,35 @@ def test_divergence_efficiency_nodes_only():
         pf.divergence_efficiency_sp125(0.6, 8.0)
     # lambda = 1 recovers the 1-D ambient thrust coefficient
     assert pf.delivered_cf(1.6, 50e5, 0.9e5, 1.01325e5, 8.0, 1.0) == pytest.approx(1.6 - 1.01325e5 * 8.0 / 50e5)
+
+
+def test_side_load_ceiling_by_hand(monkeypatch):
+    """15 deg cone from 10 to 20 mm radius, separation at the throat and no wall pressure: p_a x 2 x mean radius x length."""
+    from types import SimpleNamespace
+    x = np.linspace(0, 0.01 / math.tan(math.radians(15)), 400)
+    c = SimpleNamespace(x=x, r=0.01 + x * math.tan(math.radians(15)), r_t=0.01, x_exit=float(x[-1]))
+    monkeypatch.setattr(sl.sep, "separation_location", lambda *a: SimpleNamespace(separated=True, x_sep=0.0))
+    monkeypatch.setattr(sl.sep, "wall_pressure_ratio", lambda a, g: 0.0)
+    assert sl.side_load_ceiling(c, 1e6, 101325.0, 1.2) == pytest.approx(101325.0 * 2 * 0.015 * 0.0373205, rel=1e-5)
+
+
+def test_side_load_against_every_held_reading():
+    """The ceiling lies above all eight readings of three small nozzles. The screen lies below seven of them, which is why it is not the load."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    from validate_nozzle_sideload import readings
+    rows = readings(write=False)
+    assert len(rows) == 8 and all(float(r["measured_over_ceiling"]) < 0.25 for r in rows)
+    assert sum(float(r["measured_over_screen"]) > 1 for r in rows) == 7
+
+
+def test_side_load_over_a_start():
+    from bsep_sim.engine import io
+    from bsep_sim.engine.analysis import analyze
+    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    res = analyze(cfg, run_regen=False)
+    r = sl.start_ramp(res.contour, 40e5, 101325.0, res.perf.gamma_chamber)
+    c = [x["ceiling"] for x in r["rows"]]
+    assert all(b <= a + 1e-9 for a, b in zip(c, c[1:])) and c[-1] == 0 and r["full_flow_pc"] == pytest.approx(16.2e5, rel=0.01)
+    assert all(x["screen"] is None or x["screen"] <= x["ceiling"] + 1e-9 for x in r["rows"] if x["pc"] < 0.95 * r["full_flow_pc"])

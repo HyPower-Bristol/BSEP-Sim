@@ -1,80 +1,102 @@
-# Test day: a built engine, other flows
+---
+stage: test
+facts:
+  Decides: How to set the stand for each fire, when to abort and whether to go on to the next one
+  features: [T01, T04, T05, T06, T13]
+  Gives: Prediction of one fire, map of safe settings, test plan, pre-fire sheet and comparison with a recorded fire
+  Command line: "`bsep fire`, `bsep envelope`, `bsep plan`, `bsep compare-fire`"
+  Known error: Wall and coolant temperatures are UNVALIDATED for your engine until one of its fires has been compared
+  Code: "`bsep_sim/engine/hardware.py`, `bsep_sim/engine/offdesign.py`, `bsep_sim/data/ael.py`, `bsep_sim/data/reduce.py`, tests in `tests/test_offdesign.py`"
+---
+# Test mode
 
-**Code:** `engine/hardware.py` (as-built engine file), `engine/offdesign.py` (predict, envelope, plan, compare). **Commands:** `bsep fire`, `bsep envelope`, `bsep plan`, `bsep compare-fire`. **Tests:** `tests/test_offdesign.py`. **Examples:** any design config such as `configs/demo_3kN_40bar.yaml`, or an as-built hardware file made by `tools/testday_hardware.py`.
+<a id="in-one-paragraph"></a>
+Design mode sizes an engine to reach a thrust. Test mode takes an engine that has been built and asks what it will do at the settings you choose. After the fire it compares the prediction with the data and uses what it learns for the next one.
 
-**Status:** the chamber balance, injector law, delivery pressures and limit checks are exact algebra (hand-checked, tested). Wall temperature, jacket dP and coolant state are the 1-D regen march: UNVALIDATED for TC-A until a fire is compared. c* efficiency is not predicted; it is given or comes from a fire.
+The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign from start to finish. This page is the reference.
 
-## In one paragraph
-
-The engine is built. You have a file that says what it is (contour, channels, injector CdA of each side, line losses, the silica-layer assumption, the stand limits). Tell the code any two things you will set on the stand and it works out the rest: Pc, O/F, thrust, what the delivery pressures must be, how hot the wall and the coolant get, which limit bites. After the fire, give it the data. It shows what it got wrong, works out the c* efficiency you actually got and how much of the predicted heat load you really saw, and re-predicts the next fire with those numbers, labelled with the fire they came from.
-
-## What to enter
-
-Give **exactly two** of these (pressures absolute in the API, bar(g) on the command line):
-
-| You set | Name |
+| Page | What you do there |
 |---|---|
-| chamber pressure, O/F | `pc`, `of` |
-| oxidiser and fuel flow | `mdot_ox`, `mdot_fuel` (or `mdot_total` with one of them, or with `of`) |
-| delivery pressures at the engine interface | `p_ox_delivery`, `p_fuel_delivery` |
-| tank-side pressure and a valve in series | `p_*_supply` with `valve_cda_*` |
-| any mix, e.g. Pc and fuel flow, or ox flow and fuel pressure | any two |
+| T0 As-built | enter what was measured on the finished part |
+| T1 Predict fire | predict one fire |
+| T2 Envelope | map every setting the engine can run at |
+| T3 Test plan and red lines | plan several fires with abort values |
+| T4 Pre-fire sheet | print the settings and checks for one fire |
+| T5 Cold flow | predict a water flow test |
+| T6 After the fire | compare the data with the prediction |
+| T7 Calibration | choose which measured values the next prediction uses |
 
-Other knobs: `fuel_T`, `ox_T`, `p_amb` (site weather), `eta_cstar` (a number, or points against Pc), `pdms` on or off (silica layer), `coolant_fraction` (share of fuel through the jacket), `coolant="WATER"` with `water_mdot`, `water_p_in` (water in the jacket), `heat_factor`, `jacket_orifice_cda` (an outlet orifice or back-pressure plate), `p_jacket_out` (impose a measured jacket outlet pressure), `burn`, `sequence` (start ramp, oxidiser lead, fuel lag, jacket hold). `cd_throat` (default 1) is the throat discharge coefficient; the c* efficiency absorbs it, as in the reduction protocol.
+<a id="frozen-copy-in-test-mode"></a>
+<a id="as-built-hardware-in-the-app"></a>
+## The frozen engine
 
-If `eta_cstar` is not given the design assumption of the file is used and the result says so in capitals.
+**Freeze as built** on the [Make stage](../guide/make.md) copies the design into test mode and locks its geometry. The copy is stored under a name that ends in a code made from the design, so the same design always gives the same file.
 
-```
-bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93     # exit code 3: the burnout margin is 0.63, below 1
-bsep fire HW --mdot-fuel 0.25 --mdot-ox 0.45 --eta 0.94 --startup
-bsep fire HW --p-fuel 70 --p-ox 60 --eta 0.94          # delivery pressures bar(g)
-bsep fire HW --pc 45 --mdot-fuel 0.25 --fuel-T-c 10 --p-amb 0.85
-```
-
-## What comes out
-
-Pc, O/F, flows, thrust and Isp (and which losses are in it), c*; injector dP and fluid density at each injector; the delivery pressures to set (bar(g)) and the margin to each stand limit; jacket inlet and outlet pressure and temperature, jacket dP, coolant state (liquid, supercritical, margin to saturation, margin to the IPA critical pressure 47.6 bar, critical-heat-flux margin); the hot-wall and coolant-side-wall temperature along the engine and their maxima; the chug screen; nozzle separation margin and side load (steady, and the peak while Pc ramps up); propellant used for the burn and the burn time the tanks allow; optionally the start-up peak wall temperature. Every limit is a row with its value, limit, status and **source**. A point the models cannot solve (for example the IPA reaches saturation in the jacket) is returned as `infeasible` with the reason and, for a jacket that boils, the lowest jacket outlet pressure that keeps it liquid.
-
-<a id="balance"></a>
-
-## The balance (hand checks, all in the tests)
-
-| Mode | Hand calculation | Test |
-|---|---|---|
-| chamber | Pc = mdot eta c*(Pc, O/F) / (A_t Cd) | `test_mode_a_flows_hand`, `test_mode_c_pc_of_hand` |
-| thrust | F = Pc A_t Cf | `test_mode_c_pc_of_hand` |
-| orifice | mdot = CdA sqrt(2 rho dP), dP = (mdot/CdA)^2/(2 rho) | `test_orifice_hand`, `test_mode_b_pressures_balance` |
-| delivery | p_deliv = Pc + dP_inj + dP_jacket + k mdot^2 | `test_mode_b_pressures_balance` |
-| chug | A_o + B_f = a/x (equal dP/Pc = x; c* terms cancel) | `test_mode_c_pc_of_hand` |
-| gas blowdown | p2 = p1 (V1/V2)^n | `test_cold_flow_and_blowdown_hand` |
-
-The fuel injector sees the **hot** fuel from the jacket outlet, so its density (and dP) comes from the march. At 60 bar TC-A fuel leaves at 495 K and 512 kg/m3, against 786 for cold IPA; at 20 bar it leaves at 553 K and 113 kg/m3. The outer loop re-marches until flows, Pc and jacket state stop changing (2-3 passes).
-
-## The file (`Hardware`)
-
-`freeze(config_or_result)` makes it: contour (the config's parametric one, or an imported `x, r` CSV: `freeze(cfg, contour_csv=..., contour_unit="mm")`), channels, liner, gas-side basis, injector CdA of each side (designed: design flow over sqrt(2 rho dP) at the design point), line and orifice losses, silica assumption, stand and limits with sources. `Hardware.save/load` are YAML. Edit the `as_built` block after measuring:
-
-- `throat_diameter`: measured throat; sets A_t for Pc.
-- `cda_fuel`, `cda_ox`: measured cold-flow CdA with fluid and temperature. A water CdA goes to the propellant through F = 1 (`cda_water_to_propellant`, held model: 1.000-1.003). Hot-flow Reynolds and back-pressure effects are not modelled.
-- `jacket_dp`: measured jacket dP against flow; the mean measured/modelled ratio multiplies the jacket dP.
-
-The frozen design is never edited; `hw.with_as_built(...)` returns a copy.
-
-Imported contour: the throat is the minimum radius, re-zeroed to x = 0; area ratio, contraction and L* come from the table, the throat curvature (Bartz r1) is a parabola fit upstream of the throat. The divergence efficiency (needs the parametric bell) is not applied.
-
-## As-built hardware in the app
-
-<a id="contour-import"></a>
-**Contour.** The As-built hardware page uploads a CSV (x, r) or an ASCII DXF to `data/uploads/contour/`, reads it with the same code as `freeze(contour_csv=...)` and shows the throat radius, area ratio, contraction ratio and L* read from the table. Deleting a file moves it to `data/uploads/.trash`.
+You can still change the settings of the stand, the fluid temperatures, the outside pressure, the nozzle and the measurements of the part. **Fork design** turns the frozen copy back into a design.
 
 <a id="as-built-file"></a>
-**As-built record.** The form sets the `as_built` block: throat diameter, liner wall, channel width and height, Ra and the injector CdA of each side. Blank values come from the design. The file is saved as `data/uploads/hardware/<name>.hardware.yaml` and is offered on the Test day pages as `upload:<name>`.
+### Measurements
 
-## Cold flow
+| Measurement | What it changes |
+|---|---|
+| Throat diameter | the flow and chamber pressure for every fire. Measure this one first |
+| CdA of each injector side | the delivery pressure to set. Take it from a water flow test |
+| Liner wall, channel width and height, Ra | the wall temperature and the jacket pressure drop |
+| Jacket pressure drop against flow | scales the predicted jacket pressure drop |
 
-Test points are reduced to a measured CdA on [their own page](injector-cold-flow.md). This section is the prediction.
+A blank field keeps the design value.
 
-`cold_flow(hw, ...)` gives injector flow against dP for each circuit and the jacket-plus-injector flow for a fluid such as water; `jacket_dp_isothermal` is the unheated friction dP of the jacket (no headers). Case 20 of the capability list quotes 0.354 kg/s of water at 12 bar from a 786 kg/m3 fuel density; the file's CdA is sized on the hot fuel (512 kg/m3), so the water flow at 12 bar is 0.438 kg/s. That is the intended difference, not an error: a cold-flow CdA measured in water is the number to put in `as_built`.
+<a id="contour-import"></a>
+A measured contour can be loaded as a CSV with x and radius, or as an ASCII DXF. The throat is taken as the smallest radius, and the area ratio, contraction and L\* are worked out from the points.
+
+<a id="the-file-hardware"></a>
+### The hardware file
+
+The command line uses the same record as a YAML file. `configs/hardware/demo_3kN_40bar.hardware.yaml` is an example. Every command below takes either a hardware file or a design.
+
+<a id="what-to-enter"></a>
+<a id="what-comes-out"></a>
+## Predict a fire
+
+```bash
+bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
+bsep fire configs/demo_3kN_40bar.yaml --p-fuel 55 --p-ox 47 --eta 0.93
+bsep fire configs/demo_3kN_40bar.yaml --mdot-fuel 0.55 --mdot-ox 0.66 --eta 0.93 --startup
+```
+
+Give exactly two of these. The rest is solved.
+
+| Setting | On the command line |
+|---|---|
+| Chamber pressure and O/F | `--pc` in bar absolute, `--of` |
+| Flows | `--mdot-fuel`, `--mdot-ox`, `--mdot-total` in kg/s |
+| Delivery pressures | `--p-fuel`, `--p-ox` in bar gauge |
+
+| Other option | What it does |
+|---|---|
+| `--eta` | c\* efficiency. Without it the design value is used and the result says so |
+| `--p-amb`, `--fuel-T-c`, `--ox-T-c` | outside pressure in bar absolute, fluid temperatures in °C |
+| `--jacket-orifice-mm2` | an orifice between the jacket and the injector |
+| `--heat-factor` | scales the heat load, for a value found on an earlier fire |
+| `--pdms off` | leaves out the silica layer |
+| `--water` | cools the jacket with water, given as flow, pressure and temperature |
+| `--startup` | also runs the start, which is slow |
+
+The result gives thrust, flows, the pressures to set, wall and coolant temperature, separation, chug and the propellant used. Each limit is a row with its value and its source. The margin to the critical heat flux is the critical heat flux over the heat flux into the coolant. It fails below 1.0, which leaves nothing for the error of the correlation. Between 1.0 and 1.2 it is marked close to a limit, because the tests of [@meyer1998forced] scatter by 20 % about it.
+
+| Verdict | Meaning |
+|---|---|
+| ok | every limit that exists is met |
+| caution | a limit is close, or the wall is above 1,033 K where creep data end |
+| unvalidated | no limit is passed, and at least one check has no data that fit this engine or was not made |
+| fail | a limit is passed |
+| infeasible | the engine cannot run there, for example because the fuel boils in the jacket |
+
+## When several mixture ratios fit
+
+If you set the chamber pressure and one flow or one delivery pressure, the mixture ratio follows. Near O/F 0.85 the ideal c\* of LOx and IPA has a kink, so up to three mixture ratios can fit the same settings.
+
+The software returns the one nearest the design O/F and lists the others in a note. To choose another one, set the O/F itself or both flows.
 
 ## Status of a fire
 
@@ -103,84 +125,167 @@ An unvalidated envelope cell is not counted as allowed. The names of the open ch
 
 ## Envelope
 
-`envelope_grid(hw, pc, of, base)` solves a coarse (Pc, O/F) node grid (3 workers, fast mode; 25 nodes took 59 s). `envelope_map(grid, hw, n_pc, n_of, axis)` interpolates to a fine grid and applies the limits in **milliseconds** (0.07 s for 3000 cells), so changing a stand limit or a hardware limit needs no new run. Each cell has a status (ok, caution, fail, infeasible), the limiting reason, and a utilisation per limit (above 1 = beyond). A cell that touches an unsolved node is infeasible with that node's reason. `axis="mdot"` plots against total flow. The map is only as fine as the nodes: the boundary is known to within a node spacing.
+The envelope shows every setting at once, so you can see how far a planned fire is from trouble. It solves a coarse grid of fires and fills in the cells between them, so an edge is known to within one grid step. In the app the grid lines nearest to the design point are moved onto it, so the map shows the solved fire there.
 
-```
-bsep envelope HW --pc 20:60:5 --of 1.2:1.8:5 --eta 0.94 --jacket-orifice-mm2 6.3 --points 40:1.5 50:1.5 -o runs/env.csv
+- Cells above the rated chamber pressure fail, as the single fire does.
+- A cell with a chug gain sum above 1 and no delay measured on its own propellants and injector type reads unvalidated. Only ok and caution count as allowed.
+- The margin to the critical heat flux is infinite above the critical pressure of the coolant, so it cannot be blended with a finite one. A cell with grid fires on both sides takes the lowest margin of its corners. If that one still passes, the cell reads unvalidated until you add a chamber pressure between them.
+
+At O/F 1.2 the fuel can boil in the jacket of the demo engine at 38 bar and below. With an orifice of 14 mm² after the jacket, 35 bar becomes possible and 30 bar still fails. At 40 bar the orifice leaves 1.5 bar of spare fuel pressure.
+
+<figure markdown>
+![Two maps of chamber pressure and O/F with the limit reached first in each cell](../img/figures/envelope.svg){.diagram}
+<figcaption>Where the demo engine can run, without and with an orifice after the jacket. Each cell is a fire of its own. The circle is the design point.</figcaption>
+</figure>
+
+```bash
+bsep envelope configs/demo_3kN_40bar.yaml --pc 25:45:5 --of 1.0:1.6:4
 ```
 
-TC-A result (fixed 6.3 mm2 outlet orifice, c* efficiency 0.94): above 50 bar the hot wall is the limit at O/F above about 1.6 (1255 K), and everything is in caution (above 1033 K) over most of the 50-60 bar range; at 1.2-1.8 O/F and 20-40 bar the jacket boils unless the orifice holds the outlet above about 49 bar; the fuel delivery limit (91 bar abs) binds in a small high-O/F region (78 of 3000 cells).
+`25:45:5` means five values from 25 to 45. The software solves those settings and fills in the ones between. `--points 40:1.2 35:1.2` marks the fires you plan.
+
+!!! warning "Check each planned fire on its own"
+    The map can miss boiling between two grid points. If one point is above the critical pressure of the fuel and the next is below it, the whole gap is shown without the boiling limit. For the demo engine the map marks 36 and 38 bar at O/F 1.2 as close to a limit, and `bsep fire` fails both with a critical heat flux margin of 0.6. Run `bsep fire` for every setting you intend to use.
+
+To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` works for `bsep fire` and has no effect on `bsep envelope`.
 
 ## Test plan
 
-`plan_fires(hw, [FireSetting, ...])` or `bsep plan HW --pc 20,30,40,50,60 --of 1.5 --of-offset 0.1 --jacket-hold 55` writes a CSV and a one-page printable HTML: what to set (flows, delivery pressures bar(g), burn), the expected sensor values as a range over a heat-load spread, abort limits per fire, and go / stop rules against the previous fire.
+```bash
+bsep plan configs/demo_3kN_40bar.yaml --pc 35,40 --of 1.2 --jacket-hold 55 -o my_plan
+```
 
-The spread is what other engines showed: coolant pickup lower than the march by 1.3-3.1x on four R2S 2026 regen engines (never higher; per-engine values are not published). Each ratio is turned into a heat-load factor (multiplier on the gas-side heat transfer coefficient) by matching the predicted coolant rise; the factor is lower than 1/ratio because a cooler wall also raises the heat flux. It is a spread of other engines, not an uncertainty of this one.
+This writes a CSV and a page to print. `--jacket-hold 55` works out, for each fire, the orifice that keeps the jacket outlet at 55 bar.
 
-Abort limits: Pc above the rated pressure, delivery above the stand limit, coolant outlet above the value at the full published heat load (the model has not been seen to under-predict), jacket dP above the largest predicted, a back-face wall TC above the value at the full load. Go rule for fire k: fire k-1 reached its burn without an abort and its data are reduced; the heat-load factor inferred from fire k-1 (and the equivalent measured coolant rise at fire k-1 conditions) is at most the factor at which fire k reaches the hot-wall limit; the c* efficiency of fire k-1 is carried and the set-points are re-solved if Pc moved; no sign of boiling. Stop if the coolant rise exceeds the published prediction.
+### Expected readings
 
-### Demo engine worked example (`configs/demo_3kN_40bar.yaml`)
+The plan gives a range for each reading. It comes from the errors of the [cooling march](regen-cooling.md) on other engines, where the coolant warmed up less than predicted by 1.3 to 3.1 times. The range shows what has happened elsewhere. It does not state an uncertainty for your engine.
 
-Fires at 40, 35 and 30 bar at O/F 1.2, c* efficiency 0.93 (the design assumption, replace it with the first fire's value), delivery set by the model. Wall values are the 1-D march (UNVALIDATED). Each row is one `bsep fire` call.
+### Red lines
 
-| Fire | Pc bar | LOx / IPA kg/s | LOx / IPA set bar(g) | thrust N | coolant out K | jacket dP bar | T_wc max K | T_wg max K | status |
-|---|---|---|---|---|---|---|---|---|---|
-| 40 bar | 40 | 0.722 / 0.602 | 47.0 / 55.9 | 2933 | 404 | 7.4 | 886 | 1164 | caution |
-| 35 bar | 35 | 0.632 / 0.526 | 40.1 / 47.0 | 2528 | 410 | 5.7 | 891 | 1154 | fail |
-| 30 bar | 30 | 0.541 / 0.451 | 33.5 / 38.7 | 2123 | 416 | 4.2 | 896 | 1142 | fail |
+| Reading | Abort when it passes |
+|---|---|
+| Chamber pressure | the rated pressure of the engine |
+| Delivery pressure | the limit of the stand |
+| Coolant outlet temperature | the prediction at the full heat load, because no engine has been hotter than predicted |
+| Jacket pressure drop | the largest value predicted |
+| Wall thermocouple | the prediction at the full heat load |
 
-The 40 bar fire is in caution because the hot wall is at 1164 K against the 1255 K end of the held IN718 tensile data. At 35 and 30 bar the jacket pressure falls below the IPA critical pressure of 47.6 bar and the critical heat flux margin drops below 1 (0.63 at 35 bar, 0.67 at 30 bar), so both fail. Raising the jacket back pressure with a plate or a valve would keep the IPA above its critical pressure, at the cost of delivery pressure.
+### Going on to the next fire
+
+Go on when all of these hold.
+
+1. The last fire ran its full time without an abort, and its data have been compared.
+2. The heat load found from it would keep the next fire under the hot-wall limit.
+3. The next settings have been worked out again with the c\* efficiency it reached.
+4. Nothing in the data looks like boiling.
+
+Stop if the coolant warmed up by more than the prediction.
+
+<a id="demo-engine-worked-example-configsdemo_3kn_40baryaml"></a>
+### Worked example
+
+Three fires of the demo engine at O/F 1.2, without and with an orifice of 14 mm² after the jacket.
+
+| Setting | Fuel to set | LOx to set | Thrust | Peak hot wall | Jacket outlet | Critical heat flux margin | Verdict |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 40 bar | 55.9 bar(g) | 47.0 bar(g) | 2,933 N | 1,164 K | 48.0 bar | not needed | unvalidated |
+| 35 bar | 47.0 bar(g) | 40.1 bar(g) | 2,528 N | 1,154 K | 41.2 bar | 0.63 | **fail** |
+| 30 bar | 38.7 bar(g) | 33.5 bar(g) | 2,123 N | 1,142 K | 34.6 bar | 0.67 | **fail** |
+| 40 bar, orifice | 69.5 bar(g) | 47.0 bar(g) | 2,933 N | 1,164 K | 61.6 bar | not needed | unvalidated |
+| 35 bar, orifice | 57.6 bar(g) | 40.1 bar(g) | 2,528 N | 1,154 K | 51.8 bar | not needed | unvalidated |
+| 30 bar, orifice | 46.6 bar(g) | 33.5 bar(g) | 2,123 N | 1,143 K | 42.6 bar | 0.62 | **fail** |
+
+The fires that pass no limit read unvalidated for two reasons. The chug gain sum is above 1, and the only delay held was measured with ethanol and another injector. The coolant flow at the cold inlet is also below the range of its correlation.
+
+IPA cannot boil above 47.6 bar. At 40 bar the jacket outlet of the demo engine is only 0.4 bar above that. With the orifice a first fire at 35 bar becomes possible, and 1.5 bar of fuel pressure is left at 40 bar.
+
+## Cold flow
+
+A water test before the first fire finds the flow area of the injector. **T5 Cold flow** predicts the flow of each side against pressure drop. Flow each side at several pressures and enter the measured CdA under As-built.
+
+[Reduce a cold-flow test](injector-cold-flow.md) turns your readings into the CdA of each side.
+
+The fuel injector is sized for hot fuel from the jacket, which has a lower density than cold fuel. Water at the same pressure drop therefore flows faster than the design fuel flow. Compare the CdA and leave the flows aside.
 
 ## After the fire
 
+```bash
+bsep compare-fire my_engine.hardware.yaml fire.csv --p-amb 1.013 --label "fire 1"
+bsep compare-fire my_engine.hardware.yaml fire.h5 --channels pc=PT1,p_jacket_in=PT4,T_jacket_in=TC1
 ```
-bsep compare-fire HW data/validation/<fire>_timeseries.csv --label "<fire>" --p-amb 1.01325 --json out.json --save-inferred inf.json
-bsep compare-fire HW fire.h5 --channels pc=PTX101,p_jacket_in=PTX104,T_jacket_in=TCX101,p_jacket_out=PTX105,T_jacket_out=TCX106 --p-amb 1.0132
-```
 
-Measured data come from an AEL HDF5 file (`data/ael.py`, stand channels from `stand_maps.J1`, your engine channels by name), a 100 Hz reduction CSV, or a row of a reduced tests CSV. The steady window is the reduction protocol's (`data/reduce.py`). The ambient pressure is required: gauge channels need it and no default is assumed (the command line says which it used).
+The data can be a CSV of the time series, an HDF5 file with the channels named, or a row of a results table. Give the outside pressure on the day, because gauge readings need it.
 
-Output, in two blocks:
-1. **Blind**: the prediction at the measured flows, temperatures and ambient pressure with the hardware's own assumptions: residual of Pc, thrust, O/F, coolant outlet and rise, jacket dP, delivery pressures, wall TCs (liner cold-face temperature at the TC's x if given).
-2. **Re-predicted with values inferred from this fire**: c* efficiency achieved (Pc A_t / (mdot c*_CEA)), hot-fire CdA of each injector from the manifold pressures (if measured), and the heat-load factor that makes the predicted coolant rise equal the measured one (secant on the factor; a coolant rise above 5 K is needed). Pc and the coolant rise match by construction; thrust, jacket dP, delivery pressures and wall TCs do not, so they remain a check.
+| Comparison | What it uses | What it tells you |
+|---|---|---|
+| Blind | the measured flows and temperatures, with the assumptions made before the fire | how good the prediction was |
+| With inferred values | c\* efficiency, injector CdA and heat-load factor found from this fire | whether one set of values explains all the readings |
 
-The inferred values are an `Inferred` object with `source = "inferred from <fire>"`. `repredict(hw, next_setting, inferred)` applies them and writes the label into the provenance and flags. They are not written into the hardware or a model constant. Heat-load factor from one fire at one Pc is carried to other Pc unchanged (assumption); the c* efficiency is held constant (a map needs two or more fires).
+In the second comparison the chamber pressure and the coolant temperature rise match by definition, because they were used to find the values. Thrust, pressure drops and wall temperatures were not, so they are the check.
 
-### Worked example
+A heat-load factor needs a coolant temperature rise above 5 K. One fire gives one value, and it is assumed to hold at other pressures.
 
-A worked example with measured numbers needs hardware and fire data we may publish. The R2S 2026 hardware and fire records belong to other teams and are not included. An example on BSEP's own engine (E4) will be added once its hardware file and reduced fires are in the repo.
+<a id="worked-example"></a>
+No worked example with measured data is given yet, because no fire record with its hardware file is public.
 
-## Frozen copy in Test mode
+<a id="calibration-and-the-inbox"></a>
+## Calibration
 
-Freeze as built (9 Make) writes the design, with its as-built record, to `data/uploads/frozen/<name>-<hash>.yaml`. The hash is the SHA-256 of the design as sorted JSON, so the same design always gives the same file. Test mode opens the latest copy; the geometry is locked and only operating conditions, fluid temperatures, delivery pressures, ambient pressure, a nozzle swap and the as-built measurements change. "Fork design" saves the copy as a new Design version. The as-built record (throat, wall, channel section, Ra, CdA of each side, tank volumes) can be updated without changing the hash; it is written to a hardware file that the predictions then use.
+Each value found from a fire can be accepted or rejected in **T7 Calibration**. An accepted value is used for the next prediction and carries the name of its fire. **Send to Design** offers it to the design as well, where it has to be accepted again. No measured value is ever written into a model.
 
 ## Sensors
 
-The thermocouple reading is the steady design-point wall profile read at the thermocouple depth, linear through the liner (a hand calculation). The load cell reads the predicted thrust and the flow meters read the predicted flows, each shown as a share of its full scale; above 80 % of a full scale is a poor range.
+T4 compares each reading with the range of its sensor. A reading above 80 % of full scale is marked. The thermocouple reading is the wall temperature at the depth of its tip. [Thermocouple placement](thermocouple.md) covers where to put it.
 
 ## Safety on the stand
 
-Never close the fuel jacket in after cut-off. Trapped IPA gains about 10 bar per K: 0.9 K of heating from the delivery pressure reaches MEOP (90 bar(g)) and 5.4 K reaches the proof test pressure, 135 bar(g). Soak-back would heat it by 210 K or more. The sequence needs a vent, a relief valve or a flowing purge on the fuel jacket after cut-off. LOx closes at cut-off and IPA flow is held for at least 2 s after it.
+Never close the fuel jacket after cut-off. Liquid trapped in a hot jacket gains about 10 bar for every kelvin and passes its proof pressure within a few kelvin. The sequence needs a vent, a relief valve or a flowing purge. Keep the fuel flowing for a while after the LOx valve closes, and use `bsep shutdown` to see for how long.
 
 ## Pre-fire sheet
 
-One printed page built from the fire prediction and the plan: settings, expected numbers, red lines, sensors, sequence, stand limits, the safety items and sign-off lines.
+One page to print, with the settings, expected readings, red lines, sensor ranges, sequence, safety notes and lines to sign.
 
-## Calibration and the inbox
+<a id="balance"></a>
+<a id="the-balance-hand-checks-all-in-the-tests"></a>
+## How it works
 
-A measured fire gives inferred values: c* efficiency, heat-load factor and, when the manifold pressures were recorded, the CdA of each side. Accepting one in Test mode changes the next prediction in the frozen copy at once, labelled with the file it came from. "Send to Design" posts the accepted items to a Calibration inbox in Design mode, where each is accepted or rejected again; nothing in Design changes without an Accept. Uncertainty is shown only from held-out residuals or a source-stated measurement error, otherwise it reads UNVALIDATED.
+The chamber pressure follows from the flow, the throat area \(A_t\) and the discharge coefficient \(C_d\).
 
-## Hand checks in Test mode
+\[
+p_c = \frac{\dot m \, \eta_{c^*} \, c^*(p_c, O/F)}{A_t C_d} \tag{1}
+\]
 
-Every Test result carries a hand check built from numbers printed in the result: flow from p<sub>c</sub> A<sub>t</sub> / (η c*), I<sub>sp</sub> from F / (ṁ g<sub>0</sub>), the fuel pressure as the sum of the drops, the square-root law for cold flow, the thrust scaling along the envelope, c* efficiency from the measured pressure and flows.
+Each injector side passes
 
-## Limits and what is missing
+\[
+\dot m = C_d A \sqrt{2 \rho \, \Delta p_{inj}} \tag{2}
+\]
 
-- The wall model is 1-D. TC-A's 2-D section runs 27 K hotter at the hot spot at 60 bar. `Limits.wall_2d_offset` takes it, default 0.
-- The fuel is run through CEA at its supply temperature (the design analyses' convention), not at the jacket-outlet enthalpy.
-- The IPA table covers 280-600 K and 10-150 bar, liquid only below the critical pressure; the coolant leaving above 600 K, or reaching saturation, is infeasible, and within 5 K of saturation the table is coarse.
-- Jacket headers and manifolds are in the hot prediction only if the config has a manifold block; the cold-flow dP has none.
-- Chug: the unconditional criterion needs no dead time; otherwise only the Matthews LOX/ethanol lag (21-41 bar) is held, so most points read "unvalidated". Side load is UNVALIDATED for small engines.
-- A fixed number of start-up cases is not mapped: `startup=True` runs the transient for the fire itself (slow, IPA single-pass hardware with a closeout thickness only).
-- Tank blowdown (`tank_blowdown`) steps the delivery pressure of one tank, no regulator, other side as given; it takes a few seconds per point.
-- No hot-flow CdA correction (Reynolds, back pressure), no ignition model, no film flow knob (use `coolant_fraction` for the film share).
+and the pressure to set at the stand is the sum of the losses, where \(k\) is the loss coefficient of the lines.
+
+\[
+p_{delivery} = p_c + \Delta p_{inj} + \Delta p_{jacket} + k \dot m^2 \tag{3}
+\]
+
+The fuel density in Eq. (2) is that of the hot fuel leaving the jacket. The [cooling march](regen-cooling.md) is repeated until the flows, the chamber pressure and the jacket agree, which takes two or three passes.
+
+<a id="hand-checks-in-test-mode"></a>
+## Checks
+
+Every result in test mode has a hand check beside it, built from the numbers on the screen. The equations above are checked in `tests/test_offdesign.py`.
+
+<a id="limits-and-what-is-missing"></a>
+## Not covered
+
+- Ignition, and the c\* efficiency, which is an input
+- Hot spots. The wall model is 1-D, and the [2-D section](../guide/structure.md#a-closer-look-at-one-section) of the demo engine is 28 K hotter
+- A change of injector CdA between cold and hot flow
+- The heat that the fuel brings back to the chamber from the jacket
+- Tank pressure falling through the burn
+- Fuel above 600 K, below 280 K, or outside 10 to 150 bar
+- Chug, beyond the [screen](../guide/injector.md#stability) on the Injector stage
+
+## References
+
+<!-- references -->

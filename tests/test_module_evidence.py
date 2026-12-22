@@ -14,8 +14,8 @@ import pytest
 from bsep_sim.validation.registry import REGISTRY
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("cad", "cfd", "data", "engine", "feed", "flight", "geometry", "heat", "injector", "materials", "nozzle", "optimise", "props",
-            "report", "server", "stability", "structures", "thermochem", "ui", "validation")
+PACKAGES = ("cad", "cfd", "data", "engine", "feed", "flight", "geometry", "heat", "igniter", "injector", "materials", "nozzle", "optimise", "props",
+            "report", "server", "stability", "stand", "structures", "thermochem", "ui", "validation")
 D = pd.read_csv(ROOT / "docs/status/modules.csv", keep_default_na=False)
 CHECKS = {c.id for c in REGISTRY}
 HOW = """
@@ -37,7 +37,7 @@ MAX_GAPS = 121
 
 def modules():
     return sorted(p.relative_to(ROOT / "bsep_sim").as_posix() for k in PACKAGES for p in (ROOT / "bsep_sim" / k).rglob("*.py")
-                  if p.name not in ("__init__.py", "__main__.py", "cli.py") and not p.name.startswith("."))      # those only parse a command
+                  if p.name not in ("__init__.py", "__main__.py") and not p.name.endswith("cli.py") and not p.name.startswith("."))      # those only parse a command
 
 
 def imported(path):

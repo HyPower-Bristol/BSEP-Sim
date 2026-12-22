@@ -1,65 +1,64 @@
-# Gas-side 2-D CFD of TC-A vs Bartz
+---
+stage: cooling
+facts:
+  Compares: CFD of a cooled nozzle on heated air with the measured heat flux and wall pressure
+  Result: Spalart-Allmaras is 7 to 26 % low at the throat. k-omega SST is 34 to 51 % low
+  Not covered: Combustion gas. No CFD of a rocket chamber is published here
+  Code: "`tools/jpl_holdout_compare.py`, results in `data/verification/external_benchmarks/`"
+moved:
+  heat-flux: [coefficient-against-bartz-at-the-same-wall-temperature]
+  what-the-comparison-shows: [bseps-march-with-the-cfd-gas-side, what-it-means]
+  the-case: [is-this-kind-of-cfd-any-good-jpls-measured-nozzle]
+  set-up-checks: [limits]
+---
+# CFD of a cooled nozzle
 
-!!! note "Status"
-    The warning below stands. The first CFD barrel values are withdrawn; inlet-turbulence runs on the barrel heat load are summarised on 60 bar design. The choice of turbulence model waits for the JPL model study (item A5 on the GitHub issue tracker).
+CFD can stand in for the [Bartz equation](../models/heat-gas-side.md) if it has been shown to work on a nozzle with measurements. This page gives that test for two turbulence models. Use it to choose a model for your own CFD.
 
-!!! warning "Withdrawn 2026-12-16: the CFD heat transfer on this page is too low"
-    the CFD team found that every run here used a turbulent Prandtl number of 1.0 instead of the stated 0.85, because OpenFOAM takes it from the turbulence model and the wall setting does nothing on a wall-resolved mesh. That makes heat transfer too low, by an amount not yet measured. Mass flow and wall pressure barely change. The runs also used the wrong gas constant (below). A corrected study is running: four turbulence models on JPL nozzle runs that match TC-A's throat Reynolds number and acceleration, then TC-A again. Also withdrawn: the statement that SA is the better guide because its overall JPL median is 1.04. By region, SA read 1.5-2.0x the measured flux through the convergent of run 262 and about 1.0 from the throat on.
+!!! warning "CFD of a rocket chamber withdrawn"
+    An earlier version of this page had CFD of a rocket chamber. The turbulent Prandtl number was 1.0 where 0.85 applies, and the gas constant was wrong, so its heat transfer should not be used. The files are still in `data/verification/gas_side_2d/`. The nozzle below was solved again after the fault was found.
 
-The first corrected runs on TC-A (SA and SST, 2026-12-17) are in [external benchmark checks, section 8](external-benchmark-checks.md), and their effect on TC-A is in survival at 60 bar.
+## The case
 
-Status 2026-12-16: compared. Model against model; no validation.
+[@back1965convective] measured the heat flux and wall pressure on a water-cooled nozzle with heated air. Five of the runs were solved with OpenFOAM, from 5 to 10 bar and up to 1,115 K. The CFD was given the shape, the gas and the measured wall temperature. It was not given the heat flux.
 
-Axisymmetric RANS of already-burnt gas through the TC-A contour onto a cooled wall (CFD, OpenFOAM v2312, two turbulence models, two meshes, 8 runs). There is **no combustion, injector, film or PDMS** in it. The CFD side never saw BSEP's numbers. Inputs, results and the README are in `data/verification/gas_side_2d/`; the comparison is `tools/compare_gas_side.py`.
+The first two runs were used to look at the models. The rule for judging them was then written down and applied to the other three.
 
-![Overlay](img/gas_side/overlay.png)
+## Heat flux
 
-## Coefficient against Bartz, at the same wall temperature
+CFD over measured, median of the plugs in each part.
 
-| Region | SST / Bartz | SA / Bartz | 2.3x basis / Bartz |
-|---|---|---|---|
-| Barrel (−200 to −40 mm) | 0.82 | 0.77 | 0.247 |
-| Convergent (−20 to −5 mm) | 0.54 | 0.78 | 0.247 |
-| Throat (−3 to 0 mm) | 0.41 | 0.56 | 0.247 |
-| Divergent (+3 to +30 mm) | 0.47 | 0.63 | 0.247 |
+| Run | Pressure | Before the throat, SA | SST | Throat, SA | SST | After the throat, SA | SST |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 262 | 5.2 bar | 1.53 | 1.09 | 0.92 | 0.65 | 0.95 | 0.70 |
+| 296 | 7.0 bar | 1.24 | 0.83 | 0.75 | 0.51 | 0.84 | 0.61 |
+| 290, held out | 5.2 bar | 1.51 | 1.03 | 0.93 | 0.64 | 0.81 | 0.60 |
+| 298, held out | 8.7 bar | 1.01 | 0.73 | 0.74 | 0.49 | 0.80 | 0.58 |
+| 268, held out | 10.4 bar | 0.96 | 0.66 | 0.90 | 0.66 | 0.95 | 0.73 |
 
-Mesh change is at most 0.7 % (SST) and 4.5 % (SA) near the throat. The two turbulence models differ by about 38 % there.
+The authors give an error of about 8 % at the throat and up to 21 % elsewhere. The Bartz equation is 1.6 to 1.9 times the measurement on the first two runs.
 
-## BSEP's march with the CFD gas side
+## What the comparison shows
 
-| Gas side | Peak T_wg (K) | Coolant rise (K) | Bartz rise / this rise |
-|---|---|---|---|
-| Bartz as published | 1626 | 248 | 1.00 |
-| 2.3x basis (design) | 1070 | 109 | 2.28 |
-| CFD, SST | 1263 | 225 | 1.10 |
-| CFD, SA | 1401 | 224 | 1.11 |
+- Spalart-Allmaras (SA) is the better of the two at the throat and after it, in every run.
+- It is low there in every run, so its wall temperature is on the unsafe side.
+- Before the throat it is too high at low pressure. A layer that turns laminar under strong acceleration would do that, and neither model can represent it. This has not been tested.
 
-## Is this kind of CFD any good? JPL's measured nozzle
+## Set-up checks
 
-The same solver and SA model, run blind on the JPL TR 32-415 heated-air nozzle (`tools/compare_a2_rerun.py`, fine mesh), against measured wall heat flux:
+| Check | Result |
+|---|---|
+| Wall pressure against the taps, before the throat and at it | median within 0.3 % and 2 % |
+| Mass flow over the ideal value | 1.013 to 1.015. Measured 0.962 to 0.990 |
+| Mesh 1.5 times finer each way, run 262 with SA | heat flux in each part within 0.7 % |
+| Started from still gas, run 262 | within 0.1 % |
 
-| Run | CFD / measured, all stations | CFD / measured, throat | Bartz / measured, all stations | Bartz / measured, throat |
-|---|---|---|---|---|
-| 262 (75 psia) | 1.04 | 0.99 | 1.88 | 1.83 |
-| 275 (254 psia) | 0.86 | 0.60 | 1.58 | 1.94 |
+Set the turbulent Prandtl number in the turbulence model. On a mesh that resolves the wall, OpenFOAM ignores the value set at the wall, and the default of 1.0 gives too little heat.
 
-Medians. Single stations scatter from 0.47 to 1.96 because the measured wall temperatures are joined by straight lines. Run 275 is provisional: its printed mass flow (9.165 lb/s) is 4.8 % above the ideal maximum for its printed pressure, temperature and throat. SST was not usable on this nozzle, and read 0.4-0.8 of SA. On this evidence SA is the better guide for TC-A, which points at the hotter end of the range below.
+## Rough walls
 
-## What it means
+The same CFD was tried on a nozzle with sandblasted walls [@boldman1970heat]. On the smooth wall only three of 14 stations came within 10 % of the measurement, so nothing can be concluded about roughness. The rise at the throat was 129 to 166 %, against a measured 31 %. The [roughness model](../models/heat-roughness.md) does not use these results.
 
-- **Bartz is too high at the throat by 1.8-2.4x for this contour,** from boundary-layer physics alone. That agrees in direction and size with the JPL heated-air data held in the registry (throat median 1.93x).
-- **The barrel is only about 20 % below Bartz,** and most of the jacket heat is picked up there. So clean burnt gas gives a coolant rise only 1.1x below Bartz, against the 2.3x carried over.
-- **The R2S residual therefore does not come from a Bartz boundary-layer error.** Whatever cut the measured coolant rise by 2.3-3.1x on R2S 2026 engines is something this model leaves out: cooler or fuel-rich gas near the wall, incomplete combustion in the barrel, film, or a silica deposit. That depends on the injector and the propellant additive, so it does not transfer to TC-A automatically.
-- **If TC-A's wall saw clean, fully burnt gas, the hot wall would be about 1260-1400 K,** above the 1255 K end of the held IN718 tensile data and below the 1533 K solidus.
+## References
 
-## Limits
-
-- **Spec error (ours).** The input pack mixed a frozen cp with an equilibrium gamma, so R was 325.6 instead of 392.5 J/(kg K) and the CFD passed about 10 % too much flow. h is scaled here by (0.7846/0.8602)^0.8 = 0.93. That corrects mass flux only; the gamma that goes with the right R (1.21, not 1.17) also shifts Mach, pressure and recovery temperature, so treat the scaled h as an estimate, least reliable downstream of the throat. `tools/gas_side_2d_pack.py` is fixed; the runs have not been repeated.
-- Inlet turbulence (2 %) was a choice and its effect was not tested. The boundary layer starts at the injector face, which is not how a real injector-fed chamber behaves.
-- **The test that would settle it:** a fire of a LOx/IPA water-cooled copper-alloy R2S engine run with no PDMS and no film. We do not hold its files or the water flow, so the measured heat load cannot be computed yet.
-- h is rescaled with Bartz's own wall-temperature factor when the march wall differs from the CFD wall.
-- The march here uses BSEP's coolant side, which the [coolant CHT](coolant-cht.md) finds pessimistic at a 500-660 K floor and optimistic at 840-1190 K. The floor here reaches 915-990 K.
-
-![Gas temperature](img/gas_side/map_T.png)
-
-![Mach number](img/gas_side/map_Mach.png)
+<!-- references -->

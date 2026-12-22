@@ -23,11 +23,11 @@ class LineState:
         return self.p_in - self.p_out
 
 
-def walk(line, liq: L.Liquid, mdot, p_in, accel=9.80665, rows=False) -> LineState:
+def walk(line, liq: L.Liquid, mdot, p_in, accel=9.80665, rows=False, factor=1.0) -> LineState:
     """Total pressure through the parts in order. Bore changes between parts are not added: put a `change` part where the bore changes."""
     p, out, lim, d = p_in, [], None, None
     for part in line:
-        dp = L.part_dp(part, mdot, liq, p, accel)
+        dp = L.part_dp(part, mdot, liq, p, accel, factor)
         if part.kind == "venturi":
             m = L.venturi_flow(part.d_throat, part.cd, p, liq.p_vap, liq.rho)
             lim = m if lim is None else min(lim, m)
@@ -48,7 +48,7 @@ def line_inlet(side, liq, accel, p_gas):
 def tank_pressure_needed(side, liq, mdot, p_engine, accel=9.80665):
     """Gas pressure in the tank that delivers p_engine (total) at the engine inlet at mdot."""
     head = liq.rho * accel * side.tank.head
-    f = lambda p: walk(side.line, liq, mdot, p + head, accel).p_out - p_engine      # noqa: E731
+    f = lambda p: walk(side.line, liq, mdot, p + head, accel, factor=side.line_factor).p_out - p_engine      # noqa: E731
     lo = max(p_engine * 0.2, 1e3)
     hi = p_engine * 2.0 + 1e5
     for _ in range(12):
@@ -62,7 +62,7 @@ def flow(side, liq, p_gas, demand, accel=9.80665, m_max=None):
     """(mdot, LineState) of a side: the flow at which the line delivers exactly what the engine asks for, demand(mdot) [Pa, total, at the
     engine inlet], or the cavitating-venturi flow when that is lower. (0, None) when the tank cannot push any flow."""
     p0 = line_inlet(side, liq, accel, p_gas)
-    f = lambda m: walk(side.line, liq, m, p0, accel).p_out - demand(m)      # noqa: E731
+    f = lambda m: walk(side.line, liq, m, p0, accel, factor=side.line_factor).p_out - demand(m)      # noqa: E731
     lo = 1e-6
     if f(lo) <= 0:
         return 0.0, None
@@ -72,13 +72,13 @@ def flow(side, liq, p_gas, demand, accel=9.80665, m_max=None):
             break
         hi *= 2.0
     m = brentq(f, lo, hi, xtol=1e-9, rtol=1e-10)
-    st = walk(side.line, liq, m, p0, accel)
+    st = walk(side.line, liq, m, p0, accel, factor=side.line_factor)
     if st.limit is not None:
         # the venturi inlet pressure itself depends on the flow through the parts before it
-        g = lambda x: walk(side.line, liq, x, p0, accel).limit - x      # noqa: E731
+        g = lambda x: walk(side.line, liq, x, p0, accel, factor=side.line_factor).limit - x      # noqa: E731
         if g(m) < 0:
             m = brentq(g, lo, m, xtol=1e-9)
-            st = walk(side.line, liq, m, p0, accel)
+            st = walk(side.line, liq, m, p0, accel, factor=side.line_factor)
             st.p_out = demand(m)          # the venturi takes the rest of the drop
             return m, st
     return m, st

@@ -243,10 +243,18 @@ def checks(d):
         lo, hi = res.liner.T_range
         add("Hot-wall conductivity data", f"T_wg max {num(sm['T_wg_max'])} K", f"inside {res.liner.name} conductivity data "
             f"({hi:.0f} K); says nothing about strength", "INFO" if sm["T_wg_max"] <= hi else "NO DATA", "Cooling")
-        w = wall_limit(cfg, tensile_table=True)
-        st = w.judge(sm["T_wg_max"])
-        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K", wall_criterion(w, sm["T_wg_max"]),
-            "RELIES ON LAYER" if st == "PASS" and cfg.deposit is not None else st, "Cooling")
+        from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
+        w, (two, one_d) = wall_limit(cfg, tensile_table=True), section_value(res)
+        top = max(sm["T_wg_max"], two or 0.0)
+        st = w.judge(top)
+        if st == "PASS":
+            st = "REVIEW" if one_d and w.limit - sm["T_wg_max"] < ONE_D_LOW else "RELIES ON LAYER" if cfg.deposit is not None else "PASS"
+        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low in the example designs and more in another" if two is None else f", 2-D section {num(two)} K"),
+            wall_criterion(w, top), st, "Cooling")
+        if "coolant_Re_min" in sm:
+            from bsep_sim.report.datasheet import coolant_range
+            v, crit, why = coolant_range(res)
+            add("Coolant side", f"lowest Reynolds number {v}" + (f", {why[12:]}" if why else ""), f"{crit}, the range of the correlation", "NOT CHECKED" if why else "INFO", "Cooling")
         if cfg.deposit is not None:
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")
@@ -760,6 +768,7 @@ def to_markdown(doc, d) -> str:
 
 
 def _csv(path, rows):
+    from bsep_sim.textio import csv_row
     rows = list(rows)
     if not rows:
         return
@@ -767,7 +776,7 @@ def _csv(path, rows):
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
-        w.writerows({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()} for r in rows)
+        w.writerows(csv_row({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()}) for r in rows)
 
 
 def _json_default(v):
