@@ -21,7 +21,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
 | CFD and FEA | 0 | 2 | 0 | 3 | 2 |
 | Cooling and thermal | 2 | 6 | 7 | 5 | 1 |
-| Cross-cutting | 0 | 0 | 8 | 15 | 1 |
+| Cross-cutting | 0 | 0 | 9 | 14 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 8 | 5 | 4 | 8 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
 | tools/ scripts that should become features | 2 | 1 | 2 | 5 | 0 |
-| **All** | **5** | **47** | **96** | **75** | **38** |
+| **All** | **5** | **47** | **97** | **74** | **38** |
 
 ## Learning and basic performance
 
@@ -357,7 +357,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 2 Partial |  | No global job list or notify |
 | X19 | Console script `bsep` installed; one-command start for new users | 2 Partial |  | Install editable again to get the script |
 | X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | partly built |
-| X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 2 Partial |  | Not run today |
+| X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 3 Works, unchecked |  | docs/status/modules.csv, enforced for new modules. Older ones have gaps, mostly in the check column |
 | X22 | Scripting and automation API (RPA scripting equivalent) | 3 Works, unchecked |  |  |
 | X23 | Click-test of every page and control with a recorded result | 2 Partial |  | No stored run |
 | X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |

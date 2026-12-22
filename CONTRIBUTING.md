@@ -43,6 +43,20 @@ Every feature has a rank in `docs/status/features.csv`, shown in the README and 
 
 New features land at 3 or below. Raising a feature to 4 or 5 needs the evidence in the same PR: a `bsep verify` registry check, a test against an independent or exact value, or a hand calculation. `tests/test_feature_status.py` fails if a rank-4 or rank-5 row names evidence that does not exist. After editing the CSV run `python tools/status_table.py`.
 
+## New modules
+
+A new module in a model package (`heat`, `structures`, `injector` and so on) needs a row in `docs/status/modules.csv` in the same PR:
+
+| Column | Content |
+|---|---|
+| `module` | Path below `bsep_sim/`, for example `heat/bartz.py`. Rows are sorted by it. |
+| `test` | A file in `tests/` that imports the module. |
+| `page` | A page in `docs/models/` that names the module. |
+| `check` | A hand calculation or independent check, written as in `features.csv` (`registry:`, `test:` or `handcalc:`), or `UNVALIDATED` when there is none yet. |
+| `since` | Empty. `alpha` marks a module older than this rule. |
+
+`tests/test_module_evidence.py` checks the rows. The older modules still have gaps. When you fill one, lower `MAX_GAPS` in that file.
+
 ## Issues
 
 Anyone can open an issue. Issues from people without maintainer rights get `needs-triage`. A maintainer adds `approved` once it is accepted. Only `approved` issues are scheduled work. The `approved` label is removed automatically if anyone else adds it.
