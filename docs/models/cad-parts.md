@@ -1,6 +1,6 @@
 # Printable CAD parts (PicoGK)
 
-**Code:** `bsep_sim/cad/` (parameters, build, checks, mesh folder), `bsep_sim/cad/picogk/` (the C# generator), `bsep_sim/server/cad_tasks.py`, `bsep_sim/web/cae/js/cad.js`. **Tests:** `tests/test_cad.py`.
+**Code:** `bsep_sim/cad/` (parameters, build, checks, surfaces, command line, mesh folder), `bsep_sim/cad/picogk/` (the C# generator), `bsep_sim/server/cad_tasks.py`, `bsep_sim/web/cae/js/cad.js`. **Tests:** `tests/test_cad.py`.
 
 **Status: geometry checked against hand figures. No part has been printed from it.**
 
@@ -26,7 +26,7 @@ The page says which of these is missing and what to install. The rest of the app
 | Nozzle jacket | 0.2 | throat to exit plane |
 | Head manifold | 0.2 | ring that collects the coolant at the injector end, with its bore through the flange |
 | Inlet manifold | 0.2 | ring that feeds the channels at the nozzle end, with the inlet boss |
-| Flange | 0.15 | disc, piston bore, bolt circle, coolant outlet, igniter and pressure passages |
+| Flange | 0.15 | disc, piston bore, bolt circle, coolant outlet and the lower ends of the channels |
 | Injector base, mid and top plates | 0.1 | machined plates for swirl elements |
 | Engine assembly | 0.25 | the printed bodies carved together |
 
@@ -42,6 +42,19 @@ The channel count, width, height, liner thickness, helix angle and roof shape ar
 - The closeout is `structures.closeout_thickness`.
 - Each manifold ring has 1.12 times the flow area of the channels at its own end.
 
+## Ring manifolds
+
+`ring_style` in `DEFAULTS` sets how the two rings meet the channels.
+
+| Style | Layout |
+|---|---|
+| `outer` (default) | Both cavities lie outside the closeout. Ribs and channels run on underneath, and each channel opens into the ring through its own slot in the closeout |
+| `liner` | The cavities open on the liner. The ribs stop at each ring, so the hot wall there has no ribs behind it |
+
+With `outer`, each channel starts 1.0 mm below the injector face, inside the flange, and ends 1.0 mm short of the exit plane, where solid metal closes it. A slot has 1.5 times the flow area of its channel. The slot ceilings and the ring roofs fall outward at 50 degrees, so they print without support. The igniter and pressure passages of the `liner` style would cut the channel ends in the flange, so they are left out and belong to the injector.
+
+On the 3 kN example the `liner` style leaves 39.5 mm of the hot wall without ribs, 22.0 mm of it at the injector end. The `outer` style leaves none.
+
 Sizes the design does not carry, such as the flange thickness and the bolt size, are in `DEFAULTS` in `bsep_sim/cad/params.py`, each with its source.
 
 A design is refused, with the reason on the page, when it has no `cooling` block, no closeout thickness, more than one cooling circuit, a layout other than `single`, or a jacket that does not run from the injector to the exit. A design without a swirl `injector` block, or whose elements do not fit the bore, builds every part except the injector plates.
@@ -55,9 +68,42 @@ A design is refused, with the reason on the page, when it has no `cooling` block
 | Overhang area | down-facing faces more than 3 degrees under the limit, in patches wider than 0.6 mm | 45 degrees from horizontal |
 | Min liner | shortest distance from the hot wall to a channel surface on the mesh | 0.8 mm |
 | Min rib and closeout | rays from sampled channel faces into the metal | 0.8 mm, less half a voxel |
+| Channels open at every height | separate passages counted in cuts through the wall at 12 or 13 heights | the design's channel count |
+| Narrowest channel | largest ball that fits in the channel at those heights, on a 0.15 mm grid | 1.0 mm, less one grid cell |
+| Hot wall with no ribs, with no coolant | assembly: the section every 0.5 mm followed round a circle just outside the liner. A height fails where coolant, or metal, runs on for a whole channel pitch | 0 mm, and 2.5 mm of solid end at the exit |
+| Coolant sealed | assembly: the coolant space followed on a 0.5 mm grid with both port bores plugged. It must not reach the gas or the outside | sealed |
+| Powder can leave | assembly: volume of any space that neither ring reaches | 0 mm3 |
+| Support needed | straight columns under the largest overhang patches, down to the plate or the part | for information |
 | Min wall by construction | from the parameters, not from the mesh | 0.8 mm |
 
 A row marked For information has no limit. A coarse build carries more surface noise, so use the default voxel size for a result that will be reported or printed. The 0.3 and 0.4 mm settings are for a quick look.
+
+A mesh can be watertight and still leak, because its surface simply carries on through a hole. The sealed row is the one that finds this. It misses a gap narrower than its grid.
+
+**Overhangs** in the 3-D view colours every down-facing face by its angle from horizontal, from cool at 90 degrees to hot at 45 degrees and under.
+
+## STL of the design surfaces
+
+`bsep export CONFIG` and the Design surfaces card write three STL files straight from the analytic surfaces. They need no PicoGK.
+
+| File | Content |
+|---|---|
+| `gas.stl` | the hot-gas volume, injector face to exit plane |
+| `liner.stl` | the wall between the gas and the coolant |
+| `channels.stl` | the coolant volume, one closed body per channel |
+
+Lengths are in mm with z = 0 at the injector face, rising toward the exit. Where a channel divides in two, each stretch stops 1.5 mm short of the change.
+
+## Command line
+
+| Command | What it does |
+|---|---|
+| `bsep cad CONFIG` | lists the parts and says what is missing |
+| `bsep cad CONFIG --part chamber nozzle` | builds and checks parts. `--part all` builds every part |
+| `bsep cad CONFIG --part chamber --voxel 0.4` | uses another voxel size |
+| `bsep cad CONFIG --set ring_style=liner --params FILE` | writes the parameter JSON the generator reads and stops |
+
+The exit code is 0 when every check passes, 1 when one fails and 2 when the part could not be built.
 
 ## Mesh folder
 
@@ -76,6 +122,10 @@ These are environment variables, read when the app starts. After each build, the
 For the 3 kN example, with 24 channels 2.0 mm by 2.0 mm at 30 degrees, a horizontal cut through the barrel must show 24 holes. The normal width is `2.0 cos 30 = 1.732 mm`. The channels keep a constant pitch, so at mid height, 1 mm outside the liner face at radius `R`, `tan(b) = tan 30 x (R + 1) / R`. Each hole then has an area of `2.0 x 1.732 / cos(b) = 4.03 mm2`. `test_built_ring_has_the_channels_of_the_config` builds the ring at 0.2 mm and finds the holes within 3 %, and does the same for straight channels. It is a slow test and is skipped when .NET or PicoGK is missing.
 
 `test_no_split_engine_has_plain_channels` checks the widths at both ends and the throat and the ring areas. `test_cache_removes_the_oldest_builds_and_nothing_else` checks that unmarked folders, links, running builds and files outside the folder survive.
+
+`test_surface_stl_volumes_match_the_hand_integrals` compares the three surface files with integrals along the contour: `pi r^2` for the gas, `2 pi (r t + t^2 / 2q)` along the wall for the liner, and channel count x normal width x height / cos(helix at mid depth) for the coolant. They agree within 0.01 %, 0.2 % and 0.5 %.
+
+`test_bare_hot_wall_is_flagged_where_ribs_or_coolant_are_missing` and `test_raster_volume_and_a_leak_that_a_watertight_check_misses` use hand-made shapes with a known fault. The real builds run on a Mac runner in the `cad` workflow.
 
 ## Not done
 

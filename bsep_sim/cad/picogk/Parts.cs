@@ -39,12 +39,13 @@ public sealed class Prims
 /// <summary>Jacket segment of the wall between x_c = a and b: solid between the hot wall and the closeout envelope, channels and the gas bore as voids.</summary>
 public sealed class Jacket : IPart
 {
-    readonly Wall W; readonly float a, b, shift, ca, cb, ovLo, ovHi; readonly bool channels;
+    readonly Wall W; readonly float a, b, shift, ca, cb, ovLo, ovHi; readonly bool channels, slots;
     public string Name { get; }
     public BBox3 Bounds { get; }
     public readonly float FinishLo, FinishHi, Skin;
-    public Jacket(string name, Model M, Wall wall, float a, float b, float shift, float chLo, float chHi, bool channels = true, float ovLo = 0f, float ovHi = 0f)
+    public Jacket(string name, Model M, Wall wall, float a, float b, float shift, float chLo, float chHi, bool channels = true, float ovLo = 0f, float ovHi = 0f, bool slots = false)
     {
+        this.slots = slots;
         this.ovLo = ovLo; this.ovHi = ovHi;
         Name = name; W = wall; this.a = a; this.b = b; this.shift = shift; ca = chLo; cb = chHi; this.channels = channels;
         float rmax = 0f;
@@ -65,7 +66,7 @@ public sealed class Jacket : IPart
         float zc = Zc(p), r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
         float rh = W.Rh(zc);
         float v = (r - rh) * 0.97f;                                   // gas bore (slope factor is small: the contour half angle is at most 30 deg)
-        if (channels && zc >= ca && zc <= cb) v = MathF.Min(v, MathF.Max(W.Channels(p.X, p.Y, zc), MathF.Max(ca - zc, zc - cb)));
+        if (channels && zc >= ca && zc <= cb) v = MathF.Min(v, MathF.Max(W.Channels(p.X, p.Y, zc, slots), MathF.Max(ca - zc, zc - cb)));
         return v;
     }
     /// <summary>The finished hot-wall skin (Skin mm deep) over the finished zone: a tag body.</summary>
@@ -108,8 +109,10 @@ public sealed class RingPart : IPart
     readonly Vector2[] shell, cav; readonly float shift, r0, r1, z0, z1; readonly Prims solids, voids; readonly Wall W;
     public string Name { get; }
     public BBox3 Bounds { get; }
-    public RingPart(string name, Model M, Wall wall, string key, float shift)
+    readonly bool slots;                                              // cut the channel slots too: a ring built on its own, whose jacket is not there to cut them
+    public RingPart(string name, Model M, Wall wall, string key, float shift, bool slots = false)
     {
+        this.slots = slots;
         Name = name; W = wall; this.shift = shift;
         shell = M.Poly("parts", key, "shell"); cav = M.Poly("parts", key, "cavity");
         solids = new Prims(M, "parts", key, "solids"); voids = new Prims(M, "parts", key, "voids");
@@ -134,6 +137,7 @@ public sealed class RingPart : IPart
         float bx = Box(r, zc);
         float v = bx > BoxFar ? bx : Polygon(cav, new Vector2(r, zc));
         v = MathF.Min(v, voids.Eval(p));
+        if (slots) v = MathF.Min(v, W.Channels(p.X, p.Y, zc, true));
         return MathF.Min(v, (r - W.Rh(zc)) * 0.97f);                  // the gas bore cuts every body it touches
     }
 }
@@ -141,15 +145,20 @@ public sealed class RingPart : IPart
 /// <summary>Chamber flange: disc, piston bore and the bolt circle; solid from the plate to the injector face.</summary>
 public sealed class Flange : IPart
 {
-    readonly Plate P; readonly Prims voids, solids;
+    readonly Plate P; readonly Prims voids, solids; readonly Wall W; readonly float t;
     public string Name => "flange";
     public BBox3 Bounds => P.Bounds;
     public Flange(Model M, Wall W)
     {
-        float R = M.F("flange", "R"), t = M.F("flange", "t");
+        this.W = W;
+        float R = M.F("flange", "R"); t = M.F("flange", "t");
         P = new Plate("flange", R, t, W.Rh(0f) + M.F("flange", "bore_clear"), M.F("flange", "pcd"), M.F("flange", "bolt_d"), M.I("flange", "n"), M.F("flange", "phase"));
         voids = new Prims(M, "flange", "voids"); solids = new Prims(M, "flange", "solids");
     }
     public float Solid(in Vector3 p) => MathF.Min(P.Solid(p), solids.Eval(p));
-    public float Void(in Vector3 p) => MathF.Min(P.Void(p), voids.Eval(p));
+    public float Void(in Vector3 p)
+    {
+        float v = MathF.Min(P.Void(p), voids.Eval(p));
+        return W.Outer && p.Z > t - W.Past - 1f ? MathF.Min(v, W.Channels(p.X, p.Y, p.Z - t, true)) : v;      // the channels start below the face, inside the flange
+    }
 }

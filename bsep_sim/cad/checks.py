@@ -139,6 +139,27 @@ def overhang(V, limit=45.0, bed_tol=0.12, noise=3.0, min_span=0.6, top=6, z_from
     return out
 
 
+def support(stl, oh):
+    """Support each overhang patch of overhang() would need: a straight column from the patch down to the metal or the plate below it. Returns dict(area_mm2, volume_mm3,
+    patches: [dict(at_xyz, height_mm, volume_mm3, on)]). `on` is 'plate' or 'part'. A column standing on the part has to be cut out of it, which is not possible inside a channel."""
+    out = dict(area_mm2=0.0, volume_mm3=0.0, patches=[])
+    if not oh["patches"]:
+        return out
+    zmin = z_range(stl)[0]
+    for q in oh["patches"]:
+        p = np.array(q["at_xyz"], dtype=np.float64)
+        near = [B[(B[:, :, 0].min(1) <= p[0]) & (B[:, :, 0].max(1) >= p[0]) & (B[:, :, 1].min(1) <= p[1]) & (B[:, :, 1].max(1) >= p[1])] for B in blocks(stl)]
+        T = np.concatenate(near).astype(np.float64)
+        start = p - [0.0, 0.0, 0.3]                           # below the patch itself, whose centre can sit just inside the metal
+        t = _ray_tri(start, np.array([0.0, 0.0, -1.0]), T) if len(T) else np.inf
+        h = 0.3 + (t if np.isfinite(t) else start[2] - zmin)
+        plan = q["area_mm2"] * math.cos(math.radians(q["min_angle_deg"]))
+        out["area_mm2"] += q["area_mm2"]
+        out["volume_mm3"] += plan * h
+        out["patches"].append(dict(at_xyz=q["at_xyz"], height_mm=round(float(h), 2), volume_mm3=round(plan * h, 2), on="part" if np.isfinite(t) else "plate"))
+    return out
+
+
 def run_deep(stl, out_prefix, *, limit=45.0, axis="-z", samples=6000, reach=6.0, extra=()):
     """tools/printability_check.py: thin walls, narrow gaps, closed voids. Returns its summary JSON."""
     cmd = [sys.executable, "-I", str(ROOT / "tools/printability_check.py"), str(stl), "--build", "nozzle_up", f"--axis={axis}", "--limit", str(limit), "--out", str(out_prefix),
@@ -156,9 +177,9 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
     add = lambda name, value, lim, ok, note="": rows.append(dict(name=name, value=value, limit=lim, ok=bool(ok), note=note))
     add("watertight", topo.get("watertight"), True, topo.get("watertight") is True, f"open edges {topo.get('open_edges')}, non-manifold {topo.get('nonmanifold_edges')}")
     vols = topo.get("component_volumes_mm3") or []
-    specks = sum(1 for v in vols if abs(v) < 0.01)
-    bodies = topo.get("components") - specks if vols and topo.get("components") is not None else topo.get("components")
-    inner = sum(1 for v in vols if v < -0.01) if vols else topo.get("inner_shells")
+    specks = topo.get("specks", 0)
+    bodies = topo.get("components") - specks if topo.get("components") is not None else None
+    inner = topo.get("inner_shells")
     sn = f"; {specks} zero-volume mesher speck(s) (under 0.01 mm3) ignored" if specks else ""
     add("one body", bodies, 1, bodies == 1, "separate bodies are listed in component_volumes_mm3" + sn)
     add("closed internal voids (trapped powder)", inner, 0, inner == 0, "shells with negative volume" + sn)
@@ -171,6 +192,10 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
         add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), None, True, "machined part, not printed: informational. " + n_)
     else:
         add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), 0.0, oh["significant_mm2"] < 1.0, n_ + (f"; {oh_note}" if oh_note else ""))
+    if not machined:
+        oh["support"] = sp = support(oh_stl or report["stl"], oh)
+        on = sum(q["on"] == "part" for q in sp["patches"])
+        add("support needed, mm3", round(sp["volume_mm3"], 1), None, True, f"informational: straight columns under the {len(sp['patches'])} largest overhang patches, {on} of them standing on the part itself" if sp["patches"] else "no overhang patch needs support")
     if oh["down_area_mm2"] > 0:
         add("down-facing area under 35 deg, % of down-facing", round(100 * oh["under_35_mm2"] / oh["down_area_mm2"], 2), None, True,
             f"{oh['under_35_mm2']:.0f} of {oh['down_area_mm2']:.0f} mm2; informational (the usual LPBF limit is 35 deg); includes the 0.2 mm fillets and voxel normal noise")
@@ -352,3 +377,72 @@ def wall_check(stl, P, z0, z1, n_band=500, band=10.0, seed=0, noses=()):
     nv = nv[np.isfinite(nv)]
     out["nose"] = dict(min=float(nv.min()), n=int(len(nv)), z=[list(q) for q in noses]) if len(nv) else None
     return out
+
+
+def _slice(V, z):
+    """Segments (n, 2, 2) in (x, y) where the triangles cross the plane at height z. A vertex on the plane counts as above it, so every edge is cut once."""
+    up = V[:, :, 2] >= z
+    n = up.sum(axis=1)
+    T = V[(n == 1) | (n == 2)].astype(np.float64)
+    if not len(T):
+        return np.zeros((0, 2, 2))
+    up = T[:, :, 2] >= z
+    lone = np.where(up.sum(axis=1) == 1, up.argmax(axis=1), (~up).argmax(axis=1))      # the vertex alone on its side
+    i = np.arange(len(T))
+    a = T[i, lone]
+    ends = []
+    for k in (1, 2):
+        b = T[i, (lone + k) % 3]
+        ends.append(a[:, :2] + ((z - a[:, 2]) / (b[:, 2] - a[:, 2]))[:, None] * (b - a)[:, :2])
+    return np.stack(ends, axis=1)
+
+
+def arcs(V, z, R):
+    """Widest arc of metal and widest arc of void (deg) along the circle of radius R at height z of the triangles V, from the points where the section crosses it."""
+    s = _slice(V, z)
+    if not len(s):
+        return 0.0, 360.0
+    r = np.linalg.norm(s, axis=2) - R
+    k = (r[:, 0] >= 0) != (r[:, 1] >= 0)
+    f = (r[k, 0] / (r[k, 0] - r[k, 1]))[:, None]
+    q = s[k, 0] + f * (s[k, 1] - s[k, 0])
+    th = np.sort(np.arctan2(q[:, 1], q[:, 0]))
+
+    def metal(a):      # even-odd count of the section's crossings with the ray outward from the circle at angle a
+        c, sn = np.cos(a), np.sin(a)
+        u, v = s[:, :, 0] * c + s[:, :, 1] * sn, -s[:, :, 0] * sn + s[:, :, 1] * c
+        x = (v[:, 0] >= 0) != (v[:, 1] >= 0)
+        return int((u[x, 0] + v[x, 0] / (v[x, 0] - v[x, 1]) * (u[x, 1] - u[x, 0]) > R).sum()) % 2 == 1
+    if len(th) < 2:
+        return (360.0, 0.0) if metal(0.1) else (0.0, 360.0)
+    gap = np.diff(np.append(th, th[0] + 2 * np.pi))
+    i = int(gap.argmax())
+    first = metal(th[i] + 0.5 * gap[i])
+    mine = np.arange(len(gap)) % 2 == i % 2              # gaps alternate between metal and void round the circle
+    a, b = np.degrees(gap[mine].max()), np.degrees(gap[~mine].max())
+    return (float(a), float(b)) if first else (float(b), float(a))
+
+
+def cover_check(stl, P, step=0.5, bare_end=2.5):
+    """Is every part of the hot wall backed by ribs and coolant? The mesh is cut at each height from the injector face to the exit plane, and the section followed round a
+    circle just outside the liner (a quarter of the channel depth). A height has no rib where coolant runs on for a whole channel pitch or more, and no coolant where
+    metal does. The last `bare_end` mm before the exit plane may be solid, because the channels have to be closed there. Returns dict(no_rib_mm, no_coolant_mm, ...)."""
+    w, zc0 = P["wall"], P["frame"]["zc0"]
+    pitch = 360.0 / w["n9"]
+    zc = np.arange(0.5 * step, w["L"], step) + 0.0137        # off the voxel planes
+    R = np.interp(zc, w["z"], np.array(w["rl"]) + 0.25 * np.array(w["h"]))
+    z = zc + zc0
+    V = read_stl(stl)
+    lo, hi = V[:, :, 2].min(axis=1), V[:, :, 2].max(axis=1)
+    o = np.argsort(lo)
+    V, lo, hi = V[o], lo[o], hi[o]
+    tall = float((hi - lo).max())
+    A = np.array([arcs(V[np.searchsorted(lo, a - tall):np.searchsorted(lo, a, side="right")], a, b) for a, b in zip(z, R)])
+    dry, bare = A[:, 0] >= pitch, A[:, 1] >= pitch
+    end = zc > w["L"] - bare_end
+
+    def spans(m):
+        e = np.flatnonzero(np.diff(np.concatenate([[0], m.astype(int), [0]])))
+        return [(round(float(zc[a] - 0.5 * step), 1), round(float(zc[b - 1] + 0.5 * step), 1)) for a, b in e.reshape(-1, 2)]
+    return dict(pitch_deg=pitch, no_rib_mm=float(bare.sum() * step), no_coolant_mm=float((dry & ~end).sum() * step), solid_end_mm=float((dry & end).sum() * step),
+                no_rib_at=spans(bare), no_coolant_at=spans(dry & ~end), widest_void_deg=float(A[:, 1].max()), widest_metal_deg=float(A[~end, 0].max()))

@@ -28,6 +28,7 @@ from pathlib import Path
 from bsep_sim.cad import build as _build
 from bsep_sim.cad import cache as _cache
 from bsep_sim.cad import checks as _checks
+from bsep_sim.cad import flow as _flow
 from bsep_sim.cad import params as _params
 
 OUT = Path(os.environ.get("BSEP_CAD_OUT") or _build.BUILD / "out")
@@ -155,6 +156,59 @@ def liner_row(P, node, stl, ctx=None, voxel=0.2):
     return dict(rows=rows, detail=dict(liner=r, wall=q))
 
 
+def cover_rows(P, stl):
+    """Check rows for hot wall with no rib or no coolant behind it, from checks.cover_check on the whole chamber."""
+    q = _checks.cover_check(stl, P)
+    at = lambda v: "x_c " + ", ".join(f"{a:g} to {b:g}" for a, b in v) + " mm" if v else "none"
+    note = "sections of the mesh every 0.5 mm from the injector face, followed round a circle a quarter of the channel depth outside the liner"
+    return [dict(name="hot wall with no ribs mm", value=round(q["no_rib_mm"], 1), limit=0.0, ok=q["no_rib_mm"] == 0.0,
+                 note=f"{at(q['no_rib_at'])}; length where coolant runs on for a whole channel pitch ({q['pitch_deg']:.1f} deg) or more, widest {q['widest_void_deg']:.1f} deg; {note}"),
+            dict(name="hot wall with no coolant mm", value=round(q["no_coolant_mm"], 1), limit=0.0, ok=q["no_coolant_mm"] == 0.0,
+                 note=f"{at(q['no_coolant_at'])}; length where metal runs on for a whole channel pitch or more, widest {q['widest_metal_deg']:.1f} deg; the closed channel ends at the exit plane ({q['solid_end_mm']:.1f} mm) are allowed up to 2.5 mm; {note}")], q
+
+
+def coolant_rows(P, stl):
+    """Check rows for coolant that leaks through a wall and channels that do not connect the two rings, from flow.coolant_check on the whole chamber."""
+    q = _flow.coolant_check(stl, P)
+    note = f"void of the mesh followed on a {q['step']:g} mm grid with both port bores plugged, so a gap narrower than that can be missed"
+    where = f"; way out near x, y, z = {q['leak_at']} mm" if q["leak_at"] else ""
+    d = [P["parts"][k]["port"]["d"] for k in ("exit_ring", "head_ring")]
+    return [dict(name="coolant sealed from gas and outside", value=q["sealed"], limit=True, ok=q["sealed"], note=note + where),
+            dict(name="powder can leave (mm3 left behind)", value=q["stranded_mm3"], limit=0.0, ok=bool(q["joined"] and q["stranded_mm3"] == 0.0),
+                 note=f"the way out of every channel is through the rings and their bores, {d[0]:.1f} mm and {d[1]:.1f} mm across; the two rings are " + ("" if q["joined"] else "not ")
+                 + "connected through the channels; volume of any space neither ring reaches; " + note)], q
+
+
+def passage_rows(P, node, stl, window=None):
+    """Check rows for the number and the narrowest width of the channels, from flow.passages at 13 heights."""
+    w, zc0 = P["wall"], P["frame"]["zc0"]
+    lo, hi = {"assembly": (3.0, w["L"] - 6.0), "jacket_chamber": (3.0, w["x_throat_c"] - 3.0), "jacket_nozzle": (w["x_throat_c"] + 3.0, w["L"] - 6.0)}.get(node.kind, (None, None))
+    if node.kind == "coupon_ring":
+        lo, hi = window[0] + 3.0, window[1] - 3.0
+        zc0 = -window[0]
+    if lo is None:
+        return [], None
+    xt = w["x_throat_c"]
+    at = np.unique(np.concatenate([np.linspace(lo, hi, 12), [xt] if lo < xt < hi else []]))
+    for sp in (w["split"], w["split_exit"]):                  # where a channel divides, the count is between the two values
+        if sp:
+            at = at[np.abs(at - sp["x_c"]) > sp["L"] + 3.0]
+    q = _flow.passages(stl, dict(P, frame=dict(P["frame"], zc0=zc0)), at + zc0)
+    want = [w["n9"] * _branches(w, x) for x in at]
+    bad = [f"{a['n']} at z = {a['z']:g} mm, {n} expected" for a, n in zip(q, want) if a["n"] != n]
+    thin = min(q, key=lambda a: a["narrowest"])
+    lim = P["limits"]["min_channel"]
+    note = f"cut through the wall at {len(q)} heights on a 0.15 mm grid"
+    return [dict(name="channels open at every height", value=not bad, limit=True, ok=not bad, note=("; ".join(bad) if bad else f"{want[0]} to {want[-1]} separate passages, as designed") + "; " + note),
+            dict(name="narrowest channel mm (mesh)", value=thin["narrowest"], limit=lim, ok=bool(thin["narrowest"] >= lim - 0.15),
+                 note=f"largest ball that fits in the channel, least value at z = {thin['z']:g} mm; the limit is the usual one for getting powder out; passes at one grid cell (0.15 mm) under it; " + note)], q
+
+
+def _branches(w, x):
+    lo, hi = w["split"], w["split_exit"]
+    return w["branches"][0] if lo and x < lo["x_c"] else w["branches"][1] if hi and x > hi["x_c"] else 1
+
+
 def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, ctx=None, over=None, recheck=False):
     """Build one node from a config (path or EngineConfig) and check it. Returns the result dict (also written next to the mesh)."""
     node = BY_NAME[name]
@@ -203,11 +257,24 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
                 c["ok"] = bool(c["value"] <= c["limit"])
                 c["note"] += f"; plus {P['defaults']['base_h']:g} mm sacrificial base and {P['defaults']['stock_h']:g} mm stock"
         out["ok"] = all(c["ok"] for c in out["checks"])
+    rows, q = passage_rows(P, node, rep["stl"], window)
+    if rows:
+        out["checks"] += rows
+        out["passages"] = q
+        out["ok"] = out["ok"] and all(c["ok"] for c in rows)
     lr = liner_row(P, node, rep["stl"], ctx, voxel)
     if lr:
         out["checks"] += lr["rows"]
         out["liner"] = lr["detail"]
         out["ok"] = out["ok"] and all(c["ok"] for c in lr["rows"])
+    if node.kind == "assembly":
+        ctx and ctx.progress(0.95, "ribs and coolant behind the hot wall")
+        rows, out["cover"] = cover_rows(P, rep["stl"])
+        ctx and ctx.progress(0.97, "following the coolant space")
+        more, out["coolant"] = coolant_rows(P, rep["stl"])
+        rows += more
+        out["checks"] += rows
+        out["ok"] = out["ok"] and all(c["ok"] for c in rows)
     wr = wall_row(P, node)
     if wr:
         out["checks"].append(wr)
