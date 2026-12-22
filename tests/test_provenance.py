@@ -1,9 +1,11 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The record of inputs, code, data and registry status written with each result."""
+import hashlib
 import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -83,4 +85,44 @@ def test_written_run_and_report_carry_the_record(tmp_path):
 def test_registry_failure_is_recorded(monkeypatch):
     from bsep_sim.validation import registry
     monkeypatch.setattr(registry, "run_all", lambda: 1 / 0)
-    assert V.registry_status() == {"error": "ZeroDivisionError: division by zero"}
+    assert V.registry_status() == {"error": "ZeroDivisionError"}
+    monkeypatch.setattr(registry, "run_all", lambda: open("/home/someone/private/rpa.csv", encoding="utf-8"))
+    assert V.registry_status() == {"error": "FileNotFoundError: rpa.csv"}
+
+
+def _transient_file(field, value):
+    cfg = io.load(DEMO)
+    return V.input_files(cfg.model_copy(update=dict(transient=cfg.transient.model_copy(update={field: value}))))[f"transient.{field}"]
+
+
+def test_transient_files_are_found_as_the_model_finds_them(tmp_path, monkeypatch):
+    """The working directory comes first, then the repository, for the record as for the model."""
+    from bsep_sim import textio
+    repo, work = tmp_path / "repo", tmp_path / "work"
+    for d, pc in ((repo, 1.0), (work, 0.5)):
+        d.mkdir()
+        (d / "both.csv").write_text(f"t,pc\n0,0\n0.5,{pc}\n3,{pc}\n3.2,0\n", encoding="utf-8")
+    (work / "mine.csv").write_text("t,pc\n0,0\n1,1\n3,1\n", encoding="utf-8")
+    (repo / "theirs.csv").write_text("t,pc\n0,0\n2,1\n3,1\n", encoding="utf-8")
+    monkeypatch.setattr(textio, "ROOT", repo)
+    monkeypatch.chdir(work)
+    for name, where in (("both.csv", work), ("mine.csv", work), ("theirs.csv", repo)):
+        assert _transient_file("table_file", name) == dict(name=name, sha256=hashlib.sha256((where / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest())
+    assert _transient_file("table_file", "none.csv") == dict(name="none.csv", sha256=None)
+
+    seen = []                                                          # what the model itself opens
+    from bsep_sim.engine import analysis, profile
+    monkeypatch.setattr(profile, "read_csv", lambda p: seen.append(Path(p).resolve()) or {})
+    monkeypatch.setattr(profile, "resolve", lambda *a: None)
+    cfg = io.load(DEMO)
+    res = SimpleNamespace(config=cfg, mdot_fuel=1.0, mdot_ox=1.0)
+    for name in ("both.csv", "theirs.csv"):
+        analysis._table_profiles(SimpleNamespace(table=None, table_file=name), res)
+    assert seen == [(work / "both.csv").resolve(), (repo / "theirs.csv").resolve()]
+
+
+def test_binary_file_is_hashed_as_it_is(tmp_path, monkeypatch):
+    raw = b"\x89HDF\r\n\x1a\n" + bytes(range(256))
+    (tmp_path / "fire.h5").write_bytes(raw)
+    monkeypatch.chdir(tmp_path)
+    assert _transient_file("ael_file", "fire.h5")["sha256"] == hashlib.sha256(raw).hexdigest()

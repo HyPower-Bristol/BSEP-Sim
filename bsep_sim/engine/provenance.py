@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from importlib import metadata
 from pathlib import Path
 
+from bsep_sim.textio import input_file
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ("data/extracted", "data/gas_side", "data/external")          # the tables the models read
 PACKAGES = ("numpy", "scipy", "CoolProp", "rocketcea", "feos", "scikit-fem")
@@ -63,14 +65,15 @@ def data_version() -> dict:
 
 
 def input_files(cfg) -> dict:
-    """{field: {name, sha256}} of the files the config points to."""
+    """{field: {name, sha256}} of the files the config points to, found the way the model finds them."""
+    g, t = cfg.gas_side, cfg.transient
     out = {}
-    for field, v in (("gas_side.ratio_table", getattr(cfg.gas_side, "ratio_table", None)),
-                     ("transient.ael_file", getattr(cfg.transient, "ael_file", None)),
-                     ("transient.table_file", getattr(cfg.transient, "table_file", None))):
+    for field, v, working_dir, read in (("gas_side.ratio_table", getattr(g, "ratio_table", None), False, _text),
+                                        ("transient.ael_file", getattr(t, "ael_file", None), True, Path.read_bytes),      # binary HDF5
+                                        ("transient.table_file", getattr(t, "table_file", None), True, _text)):
         if v:
-            p = Path(v) if Path(v).is_absolute() else ROOT / v
-            out[field] = dict(name=p.name, sha256=_sha(_text(p)) if p.is_file() else None)
+            p = input_file(v, working_dir)
+            out[field] = dict(name=p.name, sha256=_sha(read(p)) if p.is_file() else None)
     return out
 
 
@@ -88,4 +91,5 @@ def registry_status(rows=None) -> dict:
         from bsep_sim.validation import registry
         return {r["id"]: r["status"] for r in (registry.run_all() if rows is None else rows)}
     except Exception as e:                      # the run is still written, with the reason in place of the statuses
-        return {"error": f"{type(e).__name__}: {e}"}
+        name = getattr(e, "filename", None)     # the message can hold a local path, so only the file name is kept
+        return {"error": type(e).__name__ + (f": {Path(name).name}" if isinstance(name, (str, Path)) else "")}
