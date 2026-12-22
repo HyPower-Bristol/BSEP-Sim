@@ -30,6 +30,7 @@ DRIFT = 0.02                    # third against fourth quarter of a series, as f
 MAX_ROWS = 2_000_000
 CEILING = 0.25                  # a wider limit says nothing, so it is no pass criterion
 BINS, COVER = 10, 0.9           # parts of the compared wall, and the share of them that need a point
+SHARE = 0.2                     # least share of the calculated wall for a profile to pass. BINS, COVER and SHARE are rules of this suite, from no source
 TEXT = 120                      # characters of a free entry
 
 UNITS = {"-": (1.0, "-"), "%": (0.01, "-"),
@@ -63,6 +64,7 @@ KINDS = {
     "wall_fe": {**_WALL, "mises_hot": ("Pa", "elastic von Mises stress of pressure and temperature in the hot face midway between two ribs, along x"),
                 "mises_cold": ("Pa", "the same in the channel floor midway between two ribs, along x")},
 }
+KINDS["coolant"].update({f"{q}_throat": (KINDS["coolant"][q][0], f"{q} at the throat, x = 0. For a run or a test of the throat alone") for q in ("T_hot", "T_cold", "h_wetted", "h_floor")})
 ALONG_X = {("coolant", q) for q in ("T_hot", "T_cold", "q", "T_bulk", "h_wetted", "h_floor")} | {("gas_side", "q")} | {("wall_fe", q) for q in KINDS["wall_fe"]}
 
 
@@ -71,8 +73,14 @@ class ResultError(ValueError):
 
 
 def design_of(cfg):
-    """Name and key of a design. The key changes with every input that can change a prediction, and not with the name."""
+    """Name and key of a design. The key changes with every input that can change a prediction, and not with the name. A table the config points
+    to counts by its content."""
+    from bsep_sim.engine.provenance import input_files
     d = cfg.model_dump(mode="json", exclude_defaults=True, exclude={"name", "schema_version", "transient", "limits"})
+    for field, f in input_files(cfg).items():
+        block, name = field.split(".")
+        if block in d:
+            d[block][name] = f["sha256"] or f"missing: {f['name']}"
     return dict(name=one_line(cfg.name, TEXT), key=hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16])
 
 
@@ -353,6 +361,13 @@ def _legs(res):
     return [(i, j, leg) for i, c in enumerate(res.circuits, 1) for j, leg in enumerate(c["legs"], 1)]
 
 
+def _at_throat(x, y):
+    """y at x = 0, or None when the leg does not reach the throat."""
+    o = np.argsort(x)
+    x, y = np.asarray(x, float)[o], np.asarray(y, float)[o]
+    return float(np.interp(0.0, x, y)) if x[0] <= 1e-9 and x[-1] >= -1e-9 else None
+
+
 def _coolant(kind, want, res):
     m, out = "1-D cooling march", {}
     put = lambda q, **k: out.setdefault(q, []).append(dict(k, model=m))  # noqa: E731
@@ -362,6 +377,11 @@ def _coolant(kind, want, res):
         for q, k in (("T_hot", "T_wg"), ("T_cold", "T_wc"), ("q", "q"), ("T_bulk", "T_b"), ("h_wetted", "h_c")):
             put(q, circuit=i, leg=j, x=x, y=np.asarray(a[k], float))
         put("h_floor", circuit=i, leg=j, x=x, y=np.asarray(a["q"], float) / np.maximum(np.asarray(a["T_wc"], float) - np.asarray(a["T_b"], float), 1e-9))
+    for q in ("T_hot", "T_cold", "h_wetted", "h_floor"):
+        for p in list(out[q]):
+            v = _at_throat(p["x"], p["y"])
+            if v is not None:
+                put(f"{q}_throat", circuit=p["circuit"], leg=p["leg"], low=v, high=v)
     for i, c in enumerate(res.circuits, 1):
         a = [leg.arrays() for leg in c["legs"]]
         for q, v in (("T_hot_max", max(max(b["T_wg"]) for b in a)), ("T_cold_max", max(max(b["T_wc"]) for b in a)), ("dp", a[0]["p"][0] - a[-1]["p"][-1]), ("T_out", a[-1]["T_b"][-1]),
@@ -373,12 +393,7 @@ def _coolant(kind, want, res):
 def _gas_side(kind, want, res):
     m, legs = f"1-D cooling march, gas side {res.gas_side_label}", [(i, j, leg.arrays()) for i, j, leg in _legs(res)]
     out = dict(q=[dict(circuit=i, leg=j, x=np.asarray(a["x"], float), y=np.asarray(a["q"], float), model=m) for i, j, a in legs], q_max=_one(max(max(a["q"]) for _, _, a in legs), m))
-    at = []
-    for _, _, a in legs:
-        o = np.argsort(a["x"])
-        x, q = np.asarray(a["x"], float)[o], np.asarray(a["q"], float)[o]
-        if x[0] <= 1e-9 and x[-1] >= -1e-9:
-            at.append(float(np.interp(0.0, x, q)))
+    at = [v for v in (_at_throat(a["x"], a["q"]) for _, _, a in legs) if v is not None]
     if at:                                      # two legs side by side at the throat give two values: a range
         out["q_throat"] = dict(low=min(at), high=max(at), model=m)
     return out
@@ -440,7 +455,10 @@ def _along(v, p):
     a, b = (px[0], px[-1]) if v["ends"][0] is None else v["ends"]
     k = np.clip(((v["x"][use] - a) / (b - a) * BINS).astype(int), 0, BINS - 1)[(v["x"][use] >= a - slack) & (v["x"][use] <= b + slack)]
     cover = len(set(k.tolist())) / BINS
-    facts = dict(points=int(use.sum()), outside_range=int((~use).sum()), x_from=float(a), x_to=float(b), coverage=cover, share_of_wall=float((b - a) / (px[-1] - px[0])))
+    share = float((b - a) / (px[-1] - px[0]))
+    t = -a / (b - a) * BINS                             # where the throat is, counted in pieces. On an edge both neighbours will do
+    throat = not -1e-6 <= t <= BINS + 1e-6 or any(j - 1e-6 <= t <= j + 1 + 1e-6 for j in set(k.tolist()))
+    facts = dict(points=int(use.sum()), outside_range=int((~use).sum()), x_from=float(a), x_to=float(b), coverage=cover, share_of_wall=share)
     if not use.any():
         return None, facts, "no point lies on the part of the wall the suite calculates"
     d = v["y"][use] / np.interp(v["x"][use], px, py) - 1
@@ -448,7 +466,9 @@ def _along(v, p):
     facts.update(mean_difference=float(d.mean()), x_of_largest=float(v["x"][use][n]))
     why = (f"{facts['outside_range']} points lie outside the engine, check x_unit and the origin at the throat" if facts["outside_range"] else
            "x_from and x_to lie outside the engine" if a < px[0] - slack or b > px[-1] + slack else
-           f"the points cover {100 * cover:.0f} % of the compared part of the wall, {100 * COVER:.0f} % is needed. State the part with x_from and x_to" if cover < COVER - 1e-9 else None)
+           f"the points cover {100 * cover:.0f} % of the compared part of the wall, {100 * COVER:.0f} % is needed. State the part with x_from and x_to" if cover < COVER - 1e-9 else
+           "no point lies in the piece of the wall that holds the throat" if not throat else
+           f"the compared part is {100 * share:.2g} % of the calculated wall, {100 * SHARE:.0f} % is needed. For the throat alone use the quantity of that name" if share < SHARE - 1e-9 else None)
     return float(d[n]), facts, why
 
 

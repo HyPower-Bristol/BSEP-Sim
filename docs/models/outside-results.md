@@ -30,7 +30,7 @@ values:
 
 | Entry | Meaning |
 |---|---|
-| `design` | name and key of the engine the run was made for. The key changes with every input that can change a prediction, and stays when only the name changes |
+| `design` | name and key of the engine the run was made for. The key changes with every input that can change a prediction, and stays when only the name changes. A ratio table of the gas side counts by its content |
 | `limits_set_by`, `limits_before_run`, `settled` | what only the user can know. The template leaves them blank, and the limits as well |
 | `value` or `file` with `column` | a number, or a column of a table in the same folder |
 | `reduce` | `last` (default), `max`, `min`, or `mean_second_half`, which needs 20 rows |
@@ -38,7 +38,7 @@ values:
 | `unit` | Pa, kPa, MPa, bar, psi, K, degC, m, mm, in, kg/s, g/s, N, kN, W, kW, W/m2, kW/m2, MW/m2, W/m2K, deg, `-`, `%`. A unit of the wrong sort is refused |
 | `limit_percent`, `mesh_limit_percent` | limits on the difference from the prediction and from the coarser mesh |
 
-Quantities along the wall take `x_column` and `x_unit` as well, and both are required. x is measured from the throat, positive toward the exit. The largest difference at any point is judged, and the mean is shown. The compared part of the wall is cut into ten equal pieces, and at least nine of them need a point. A run over a part of the wall states that part with `x_from` and `x_to`, and the result then shows how much of the wall it is. With points outside the engine nothing is judged, because the usual reason is a wrong unit or origin. `coarse` is `{file, column, x_column}` of the coarser mesh, which is compared at the points of the fine one.
+Quantities along the wall take `x_column` and `x_unit` as well, and both are required. x is measured from the throat, positive toward the exit. The largest difference at any point is judged, and the mean is shown. The compared part of the wall is cut into ten equal pieces, and at least nine of them need a point. A run over a part of the wall states that part with `x_from` and `x_to`, and the result then shows how much of the wall it is. That part has to be at least 20 % of the wall the suite calculates for the leg, and when the throat lies in it, the piece with the throat needs a point. The ten pieces, the nine and the 20 % are rules of this suite and come from no source. A run or a test of the throat alone is compared as `T_hot_throat`, `T_cold_throat`, `h_wetted_throat`, `h_floor_throat` or, for the gas side, `q_throat`, and the verdict then carries the name of the place. With points outside the engine nothing is judged, because the usual reason is a wrong unit or origin. `coarse` is `{file, column, x_column}` of the coarser mesh, which is compared at the points of the fine one.
 
 A design with several circuits, or with legs that run back along the wall, has a value for each. Name them with `circuit: 1` and `leg: 1`, counted along the coolant, and give a list of entries for several:
 
@@ -55,7 +55,7 @@ A design with several circuits, or with legs that run back along the wall, has a
 | `nozzle` | mdot, thrust_vac, thrust_sl | [fast 2-D flow solver](fast-cfd.md), no boundary layer |
 | `plume` | shock_over_d and those of the nozzle | the same with its plume, indicative only |
 | `manifold` | lowest_over_mean, highest_over_mean, port_total | 1-D ring network with straight stubs, both momentum bounds, inlet ring of circuit 0 |
-| `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, and along x: T_hot, T_cold, q, T_bulk, h_wetted, h_floor | [cooling march](regen-cooling.md), circuit by circuit, along x leg by leg |
+| `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, T_hot_throat, T_cold_throat, h_wetted_throat, h_floor_throat, and along x: T_hot, T_cold, q, T_bulk, h_wetted, h_floor | [cooling march](regen-cooling.md), circuit by circuit, along x leg by leg |
 | `gas_side` | q_max, q_throat, and q along x | the gas side of the march, q along x leg by leg. With two legs at the throat q_throat is a range |
 | `injector` | cd, dp, film and cone, each `_inner` and `_outer` | injector sizing with friction, first and second circuit |
 | `wall_fe` | along x: T_hot, T_cold, mises_hot, mises_cold | wall stress model, elastic, between two ribs |
@@ -98,7 +98,7 @@ In all but the `.csv` files only lines that hold nothing but numbers are read, a
 - the run did not settle or the file does not say so
 - the limits were written after the run, or the file does not say that or who set them
 - no limit was given, or the difference is inside a limit above 25 %, which is too wide to pass anything
-- a profile covers less than 90 % of the compared part of the wall, or has points outside the engine
+- a profile covers less than 90 % of the compared part of the wall, leaves out the piece with the throat, takes in less than 20 % of the wall, or has points outside the engine
 - the design has several circuits or legs and the file does not say which
 - there is one mesh only (a test needs no second mesh)
 - an average still moves by more than 2 % between the last two quarters of the series

@@ -238,3 +238,73 @@ def test_a_kept_record_is_not_overwritten(demo, tmp_path, monkeypatch):
     with pytest.raises(inputs.InputError, match="exists"):
         tier3.TASKS["outside_compare"](cfg, dict(result=d, record=True), Ctx())
     assert demo_file.read_bytes() == kept
+
+
+def near(cfg, res, x, **more):
+    a = res.circuits[0]["legs"][0].arrays()
+    k = np.argsort(a["x"])
+    e = dict(file="w.csv", x_column="x", x_unit="m", column="T", unit="K", limit_percent=5, **more)
+    out = o.compare(o.parse(dict(head(cfg, T_hot=e), source=dict(program="Rig 1", measured=True)), {"w.csv": wall(x, np.interp(x, a["x"][k], a["T_wg"][k]))}), cfg, res)
+    return out["rows"][0], out["checks"][0]
+
+
+def test_a_sliver_of_the_wall_does_not_pass(demo):
+    """A tenth of a millimetre at the throat, measured, with the right values."""
+    cfg, res = demo
+    r, c = near(cfg, res, np.linspace(0, 1e-4, 9), x_from=0.0, x_to=1e-4)
+    assert r["coverage"] == pytest.approx(0.9) and r["share_of_wall"] < 1e-3
+    assert c["status"] == "NOT CHECKED" and "20 %" in c["why"]
+    a = res.circuits[0]["legs"][0].arrays()["x"]
+    length = a.max() - a.min()
+    for share, want in ((0.19, "NOT CHECKED"), (0.21, "pass")):
+        w = share * length / 2
+        assert near(cfg, res, np.linspace(-w, w, 30), x_from=-w, x_to=w)[1]["status"] == want
+
+
+def test_the_throat_has_to_be_among_the_points(demo):
+    """Nine of ten pieces have points and the one with the throat has none. A part of the wall away from the throat needs none there."""
+    cfg, res = demo
+    a = res.circuits[0]["legs"][0].arrays()["x"]
+    lo, hi = float(a.min()), float(a.max())
+    x = lo + (np.arange(10) + 0.5) * (hi - lo) / 10
+    k = int((0 - lo) / (hi - lo) * 10)
+    assert near(cfg, res, x)[1]["status"] == "pass"
+    r, c = near(cfg, res, np.delete(x, k))
+    assert r["coverage"] == pytest.approx(0.9) and c["status"] == "NOT CHECKED" and "throat" in c["why"]
+    assert near(cfg, res, np.delete(x, 0))[1]["status"] == "pass"
+    y = np.linspace(lo, lo + 0.5 * (hi - lo), 20)
+    assert y[-1] < 0 and near(cfg, res, y, x_from=lo, x_to=float(y[-1]))[1]["status"] == "pass"
+
+
+@pytest.mark.parametrize("kind", ["single", "up_and_back"])
+def test_the_throat_alone_is_a_quantity_of_its_own(kind):
+    """Run or test of the throat only. The name of the place is in the quantity, the check and the headline."""
+    cfg = variant(kind)
+    res = analyze(cfg)
+    vals = {}
+    for j, leg in enumerate(res.circuits[0]["legs"], 1):
+        a = leg.arrays()
+        k = np.argsort(a["x"])
+        for q, key in (("T_hot_throat", "T_wg"), ("T_cold_throat", "T_wc"), ("h_wetted_throat", "h_c")):
+            v = float(np.interp(0.0, a["x"][k], a[key][k]))
+            vals.setdefault(q, []).append(dict(circuit=1, leg=j, value=v, coarse=v, unit=o.KINDS["coolant"][q][0], limit_percent=1, mesh_limit_percent=1))
+    out = o.compare(o.parse(head(cfg, **vals)), cfg, res)
+    assert out["status"] == "pass" and all(abs(r["difference"]) < 1e-9 for r in out["rows"]) and "T_hot_throat" in o.registry_row_of(out)[1]
+    tw, tb = (float(np.interp(0.0, a["x"][k], a[n][k])) for n in ("T_wc", "T_b"))
+    f = o.predict("coolant", ["h_floor_throat"], cfg, res)["h_floor_throat"][-1]
+    assert f["low"] == f["high"] == pytest.approx(float(np.interp(0.0, a["x"][k], a["q"][k])) / (tw - tb), rel=2e-3)
+
+
+def test_the_design_key_follows_the_content_of_its_table(tmp_path):
+    """The same path with other numbers is another design, and a copy under another path is the same one."""
+    from bsep_sim.engine.config import GasSide
+    p, q = tmp_path / "r.csv", tmp_path / "s.csv"
+    p.write_text("x_over_rt,h_ratio\n-1,1.0\n1,1.0\n", encoding="utf-8", newline="\n")
+    q.write_text("x_over_rt,h_ratio\r\n-1,1.0\r\n1,1.0\r\n", encoding="utf-8", newline="")
+    cfg = lambda f: variant("single").model_copy(update=dict(gas_side=GasSide(ratio_table=str(f))))  # noqa: E731
+    first = o.design_of(cfg(p))["key"]
+    assert o.design_of(cfg(q))["key"] == first
+    p.write_text("x_over_rt,h_ratio\n-1,1.0\n1,1.2\n", encoding="utf-8", newline="\n")
+    assert o.design_of(cfg(p))["key"] != first
+    p.unlink()
+    assert o.design_of(cfg(p))["key"] != first
