@@ -143,7 +143,7 @@ class Jobs:
                 raise Busy(f"{busy[0]} is running on this computer. Wait for it, or stop it first")
             of.require_install()
             n = int(job.get("nprocs") or nprocs or min(4, os.cpu_count() or 1))
-            of.check_machine(of.estimate(job["cells"], max(1, job["end"] / job["dt"]), n))
+            of.check_machine(of.job_estimate(job, n))
             cmd = [sys.executable, "-m", "bsep_sim.cfd", "run", str(folder), "--nprocs", str(n)]
             if time_limit:
                 cmd += ["--time-limit", str(float(time_limit))]

@@ -349,18 +349,52 @@ relaxationFactors { equations { U 0.8; ".*" 0.7; } fields { p 1.0; } }
     return of.Case(name, files, stages, cells, float(iterations), 1.0, meta=dict(kind="manifold_ring", cell=cell, ring=asdict(c)))
 
 
+START, HALF = 2, 4          # ring filling times left out at the start, and in each half of the average
+
+
+def build_time(c, cell, courant=1.5):
+    """Time-resolved version of the same ring (pimpleFoam, second order in time) for a flow that does not settle in the steady
+    solver. Same mesh, turbulence model, space schemes and boundaries, started from rest. The step moves the port flow
+    `courant` header cells. The run lasts START + 2 x HALF filling times of the ring (ring volume over volume flow)."""
+    fill = 2 * math.pi * c.r_c * c.side ** 2 * c.rho / c.mdot
+    dt = float(f"{courant * cell * c.rho * c.side ** 2 / c.mdot:.2g}")
+    steps = math.ceil((START + 2 * HALF) * fill / dt / 10) * 10
+    case = build(c, cell, name="ring_time")
+    ctl = case.files["system/controlDict"]
+    for old, new in (("application simpleFoam;", "application pimpleFoam;"), ("endTime 3000;", f"endTime {steps * dt:.9g};"),
+                     ("deltaT 1;", f"deltaT {dt:.9g};"), ("writePrecision 8;", "writePrecision 8;\ntimePrecision 9;")):
+        assert ctl.count(old) == 1
+        ctl = ctl.replace(old, new)
+    case.files["system/controlDict"] = ctl
+    case.files["system/fvSchemes"] = case.files["system/fvSchemes"].replace("steadyState", "backward").replace("bounded Gauss", "Gauss")
+    case.files["system/fvSolution"] = of.foam_header("fvSolution") + """solvers {
+  "(p|pFinal)" { solver GAMG; smoother GaussSeidel; tolerance 1e-7; relTol 0.01; }
+  "(U|k|omega)(|Final)" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-8; relTol 0.01; }
+}
+PIMPLE { nOuterCorrectors 2; nCorrectors 1; nNonOrthogonalCorrectors 1; consistent yes; }
+relaxationFactors { equations { ".*" 1; } }
+"""
+    case.stages[-1] = of.Stage(["pimpleFoam"], parallel=True, solver=True)
+    case.dt, case.end, case.passes = dt, steps * dt, 2.0
+    case.meta.update(kind="manifold_ring_time", fill_time=fill)
+    return case
+
+
 # ---------------------------------------------------------------- read back
 
-def read(folder, window=1000):
-    """Results of a ring run: means over the last `window` iterations, the per-stub flow swing over the last 200, and the
-    1-D prediction beside them. pTot is in Pa, p from the solver is p/rho and is converted here."""
+def read(folder, window=None):
+    """Results of a ring run beside the 1-D prediction. Steady: means over the last 1000 iterations and the per-stub flow
+    swing over the last 200. Time-resolved: means over 2 x HALF filling times, and how far the two halves differ. `window`
+    changes the averaging length. pTot is in Pa, p from the solver is p/rho and is converted here."""
     job = of.status(folder)
     c = RingCase(**job["meta"]["ring"])
     end = of.history(folder, "q0")[-1][0]
+    timed = job["meta"]["kind"] == "manifold_ring_time"
+    window = window or (2 * HALF * job["meta"]["fill_time"] if timed else 1000)
 
     def rows(name, last):
         a = np.array(of.history(folder, name))
-        return a[a[:, 0] > end - last]
+        return a[a[:, 0] > end - last + 1e-9]
 
     flow = np.array([rows(f"q{j}", window)[:, 1].mean() for j in range(c.n)]) * c.rho
     mean = c.mdot / c.n
@@ -376,11 +410,11 @@ def read(folder, window=1000):
     node = np.array([0.5 * (avg(f"node{j}a", 1) + avg(f"node{j}b", 1)) for j in range(c.n)])
     port = (avg("port", 1), avg("port", 2))
     res = dict(
-        name=job["name"], cells=job["cells"], cell=job["meta"]["cell"], iterations=end, window=min(window, end),
+        name=job["name"], cells=job["cells"], cell=job["meta"]["cell"], iterations=round(end / job["dt"]), end=end, window=min(window, end),
         state=job["state"], solver_converged=job.get("converged", False), residuals=job["residuals"],
         flow_over_mean=[float(v) for v in flow / mean], sum_over_total=float(flow.sum() / c.mdot),
         min_over_mean=float(flow.min() / mean), max_over_mean=float(flow.max() / mean),
-        swing_200=swing(200), swing_window=swing(window),
+        swing_window=swing(window),
         port_static=port[0], port_total=port[1], node_static=[float(v) for v in node],
         entry_static=per["entry"][:, 0].tolist(), entry_total=per["entry"][:, 1].tolist(),
         open_static=per["open"][:, 0].tolist(), open_total=per["open"][:, 1].tolist(), exit_total=per["exit"][:, 1].tolist(),
@@ -388,10 +422,21 @@ def read(folder, window=1000):
         node_minus_open_static=float((node - per["open"][:, 0]).mean()),
         q_stub=c.q_stub, q_port=c.q_port, solver_seconds=job["solver_seconds"], nprocs=job["nprocs"],
         core_seconds_per_cell_iteration=of.measured_rate(job), peak_rss_gb=job.get("peak_rss_gb"))
-    res["flow_settled"] = max(res["swing_200"]) < 1e-3
+    if timed:
+        half = lambda name, col: float(np.ptp([v[:, col].mean() for v in _halves(rows(name, window), end - window / 2)]))  # noqa: E731
+        res["halves_flow"] = [half(f"q{j}", 1) * c.rho / mean for j in range(c.n)]
+        res["halves_port_total"] = half("port", 2) / port[1]
+        res["flow_settled"] = max(res["halves_flow"]) < 1e-3 and res["halves_port_total"] < 5e-3 and end >= job["end"] - job["dt"]
+    else:
+        res["swing_200"] = swing(200)
+        res["flow_settled"] = max(res["swing_200"]) < 1e-3
     res["prediction"] = predict(c)
     res["checks"] = checks(res, c)
     return res
+
+
+def _halves(a, t):
+    return a[a[:, 0] <= t], a[a[:, 0] > t]
 
 
 def checks(res, c):
@@ -402,8 +447,13 @@ def checks(res, c):
     rest = float(np.mean(res["open_static"])) / (c.porous_dp(m0) + c.friction_dp(m0) - up) - 1.0
     flow = max(abs(a / b - 1.0) for r in pred for a, b in zip(res["flow_over_mean"], r["flow"]))
     port = [res["port_total"] / r["port_total"] - 1.0 for r in pred]
+    if "swing_200" in res:
+        still = dict(swing_200_max=dict(value=max(res["swing_200"]), limit=1e-3, ok=max(res["swing_200"]) < 1e-3))
+    else:
+        still = dict(halves_flow_max=dict(value=max(res["halves_flow"]), limit=1e-3, ok=max(res["halves_flow"]) < 1e-3),
+                     halves_port_total=dict(value=res["halves_port_total"], limit=5e-3, ok=res["halves_port_total"] < 5e-3))
     return dict(
-        swing_200_max=dict(value=max(res["swing_200"]), limit=1e-3, ok=max(res["swing_200"]) < 1e-3),
+        **still,
         exit_head_over_q=dict(value=head, limit=[0.7, 1.3], ok=0.7 < head < 1.3),
         open_to_exit_static=dict(value=rest, limit=0.03, ok=abs(rest) < 0.03),
         stub_flow_worst=dict(value=flow, limit=0.015, ok=flow < 0.015),

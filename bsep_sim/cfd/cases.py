@@ -31,6 +31,10 @@ CASES = {
     "square_ring_fine": lambda: manifold_case.build(manifold_case.SQUARE_RING, 0.21e-3, 3000),
     "demo_ring_coarse": lambda: _demo_ring(0.60e-3, 3000),
     "demo_ring_medium": lambda: _demo_ring(0.44e-3, 3000),
+    "square_ring_coarse_time": lambda: manifold_case.build_time(manifold_case.SQUARE_RING, 0.40e-3),
+    "square_ring_medium_time": lambda: manifold_case.build_time(manifold_case.SQUARE_RING, 0.29e-3),
+    "demo_ring_coarse_time": lambda: manifold_case.build_time(_demo(), 0.60e-3),
+    "demo_ring_medium_time": lambda: manifold_case.build_time(_demo(), 0.44e-3),
 }
 TITLES = {
     "duct_coarse": "Square duct and porous block, exact answers, 16 cells across",
@@ -40,6 +44,10 @@ TITLES = {
     "square_ring_fine": "Square ring manifold, nine stubs, fine mesh",
     "demo_ring_coarse": "Inlet ring of the demo engine, coarse mesh",
     "demo_ring_medium": "Inlet ring of the demo engine, medium mesh",
+    "square_ring_coarse_time": "Square ring manifold, time-resolved, coarse mesh",
+    "square_ring_medium_time": "Square ring manifold, time-resolved, medium mesh",
+    "demo_ring_coarse_time": "Inlet ring of the demo engine, time-resolved, coarse mesh",
+    "demo_ring_medium_time": "Inlet ring of the demo engine, time-resolved, medium mesh",
 }
 ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine"}
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
@@ -63,7 +71,7 @@ def build_engine(config, kind="manifold_ring", cells_across=CELLS_ACROSS, iterat
     return manifold_case.build(ring, ring.side / cells_across, int(iterations), name=kind)
 
 
-_KINDS = {"duct": duct_case, "manifold_ring": manifold_case}
+_KINDS = {"duct": duct_case, "manifold_ring": manifold_case, "manifold_ring_time": manifold_case}
 
 
 def _module(folder):
@@ -109,4 +117,4 @@ def predict(name):
 def describe(case, nprocs=4):
     """Size of a built case and what it needs, for a list or a form."""
     return dict(name=case.name, title=TITLES.get(case.name) or ENGINE_KINDS.get(case.name, case.name), kind=case.meta["kind"], cells=case.cells,
-                iterations=case.end / case.dt, estimate=of.estimate(case.cells, case.end / case.dt, nprocs))
+                iterations=case.end / case.dt, estimate=of.job_estimate(vars(case), nprocs))

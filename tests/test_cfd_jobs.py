@@ -1,0 +1,349 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""CFD jobs: the `bsep cfd` command, the /api/cfd routes, GitHub runs, histories and field pictures. No OpenFOAM and no
+network: a stand-in program plays the solver and a stand-in function plays GitHub."""
+import io
+import json
+import math
+import sys
+import tarfile
+import time
+import zipfile
+
+import numpy as np
+import pytest
+from test_cfd_openfoam import FAKE, small
+
+from bsep_sim import cli
+from bsep_sim.cfd import cases, github
+from bsep_sim.cfd import jobs as cj
+from bsep_sim.cfd import manifold_case as mc
+from bsep_sim.cfd import openfoam as of
+
+
+def table(folder, name, rows, start="0"):
+    p = folder / "postProcessing" / name / start
+    p.mkdir(parents=True, exist_ok=True)
+    (p / "surfaceFieldValue.dat").write_text("# Time v\n" + "".join("\t".join(f"{v:.10g}" for v in r) + "\n" for r in rows))
+
+
+def ring_history(folder, c, times, flow, port_total=5.5e5):
+    """Write the tables of a ring run. flow(j, t) is the stub flow over the mean, pressures are constant."""
+    q = c.mdot / c.rho / c.n
+    for j in range(c.n):
+        table(folder, f"q{j}", [(t, q * flow(j, t)) for t in times])
+        for k in ("entry", "open", "exit"):
+            table(folder, f"{k}{j}", [(t, 1.0, 2.0) for t in times])
+        for k in "ab":
+            table(folder, f"node{j}{k}", [(t, 1.0) for t in times])
+    table(folder, "port", [(t, 1.0, port_total) for t in times])
+
+
+# ------------------------------------------------------------ state of a job
+
+def test_a_dead_runner_is_reported_as_interrupted(tmp_path):
+    d = of.write_case(small(), tmp_path / "c")
+    job = of.status(d)
+    of._save(d, dict(job, state="running", pid=2 ** 22 + 1, stage="simpleFoam"))
+    if sys.platform != "win32":
+        assert of.status(d)["state"] == "interrupted"
+    text = json.loads((d / "job.json").read_text())
+    text.update(updated=time.time() - 2 * of.STALE_S)
+    (d / "job.json").write_text(json.dumps(text))
+    assert of.status(d)["state"] == "interrupted"
+
+
+def test_a_running_case_is_not_started_twice(tmp_path):
+    d = of.write_case(small(), tmp_path / "c")
+    import os
+    of._save(d, dict(of.status(d), state="running", pid=os.getpid()))
+    with pytest.raises(of.OpenFOAMError, match="already running"):
+        of.run(d, of.Install([], "x"), check_memory=False)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the solver of a closed runner is looked up with ps")
+def test_stop_reaches_a_solver_whose_runner_is_gone(tmp_path):
+    import subprocess
+    d = of.write_case(small(), tmp_path / "c")
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "simpleFoam"])
+    try:
+        of._save(d, dict(of.status(d), state="running", pid=2 ** 22 + 1, solver_pid=p.pid, stage="simpleFoam"))
+        with pytest.raises(of.OpenFOAMError, match="still going"):
+            of.run(d, of.Install([], "x"), check_memory=False)
+        of.stop(d)
+        assert "stopAt writeNow" in (d / "system/controlDict").read_text()
+    finally:
+        p.kill()
+        p.wait()
+
+
+def test_a_refused_start_leaves_its_reason(tmp_path, monkeypatch):
+    monkeypatch.setattr(of, "find_install", lambda env=None: None)
+    d = of.write_case(small(), tmp_path / "c")
+    with pytest.raises(of.OpenFOAMError):
+        of.run(d)
+    assert of.status(d)["state"] == "written" and "openfoam.com" in of.status(d)["error"]
+
+
+# ------------------------------------------------------------ histories and fields
+
+def test_half_written_line_is_dropped(tmp_path):
+    f = tmp_path / "a.dat"
+    f.write_text("# t v\n10 1.5\n20 2.")
+    assert of.read_table(f) == [[10.0, 1.5]]
+
+
+def test_thin_keeps_the_ends():
+    assert of.thin(list(range(1000)), 5)[::4] == [0, 999] and len(of.thin(list(range(1000)), 5)) == 5
+    assert of.thin([1, 2], 5) == [1, 2]
+
+
+def test_residuals_and_monitor(tmp_path):
+    c = mc.SQUARE_RING
+    d = of.write_case(cases.build("square_ring_coarse"), tmp_path / "c")
+    assert of.residuals(d) == dict(iteration=[], fields={})
+    with pytest.raises(of.OpenFOAMError, match="no results yet"):
+        cases.monitor(d)
+    (d / "log.simpleFoam").write_text("".join(
+        f"Time = {t}\n\nGAMG:  Solving for p, Initial residual = {1 / t}, Final residual = 0, No Iterations 1\n"
+        f"GAMG:  Solving for p, Initial residual = 9, Final residual = 0, No Iterations 1\nExecutionTime = 1 s\n" for t in range(1, 101))
+        + "Time = 101\n\nGAMG:  Solving for p, Initial residual = 5, Final")
+    r = of.residuals(d, 10)
+    assert len(r["iteration"]) == 10 and r["iteration"][-1] == 100 and r["fields"]["p"][-1] == pytest.approx(0.01)
+    ring_history(d, c, range(10, 1010, 10), lambda j, t: 1.0 + 0.001 * j)
+    m = cases.monitor(d, 20)
+    assert len(m["iteration"]) == 20 and len(m["series"]) == c.n + 1
+    assert m["series"][3]["values"][-1] == pytest.approx(1.003) and m["series"][-1]["values"][0] == pytest.approx(5.5)
+
+
+def ring_picture(folder, t, c, n=240):
+    """A mid-plane picture with p/rho = x and speed 2, on a polar grid of the ring."""
+    a, r = np.meshgrid(np.linspace(0, 2 * math.pi, n, endpoint=False), np.linspace(c.r_c - 0.45 * c.side, c.r_c + 0.45 * c.side, 8))
+    x, y = (r * np.cos(a)).ravel(), (r * np.sin(a)).ravel()
+    p = folder / "postProcessing/pictures" / str(t)
+    p.mkdir(parents=True)
+    for name, cols in (("p", [x]), ("U", [0 * x, 2 + 0 * x, 0 * x])):
+        rows = np.column_stack([x, y, 0 * x, *cols])
+        (p / f"{name}_ring.raw").write_text(f"# {name}  FACE_DATA {len(x)}\n# x y z  v\n" + "".join(" ".join(f"{v:.9g}" for v in q) + "\n" for q in rows))
+    return p
+
+
+def test_field_picture(tmp_path):
+    c = mc.SQUARE_RING
+    d = of.write_case(cases.build("square_ring_coarse"), tmp_path / "c")
+    with pytest.raises(of.OpenFOAMError, match="no field pictures"):
+        cases.field(d, "ring")
+    ring_picture(d, 500, c)
+    newest = ring_picture(d, 1000, c)
+    f = newest / "U_ring.raw"
+    f.write_text(f.read_text()[:-200])                                  # still being written: the older pair is used
+    r = cases.field(d, "ring")
+    assert r["iteration"] == 500 and r["speed"] == pytest.approx(2.0)
+    assert r["p"] == pytest.approx(r["x"] * 1e-3 * c.rho / 1e5)
+    x, y = r["x"][r["triangles"]], r["y"][r["triangles"]]
+    area = abs((x[:, 1] - x[:, 0]) * (y[:, 2] - y[:, 0]) - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0])).sum() / 2
+    assert area == pytest.approx(math.pi * 4 * c.r_c * 0.45 * c.side * 1e6, rel=0.01)      # the annulus, with its hole left open
+    assert cli.main(["cfd", "status", str(d)]) == 0
+    from bsep_sim.cfd import fields
+    assert fields.png(r, io.BytesIO()).getvalue()[:4] == b"\x89PNG"
+    with pytest.raises(of.OpenFOAMError, match="unknown plane"):
+        cases.field(d, "nope")
+
+
+# ------------------------------------------------------------ time-resolved ring
+
+def test_time_resolved_ring(tmp_path):
+    c = mc.SQUARE_RING
+    case = mc.build_time(c, 0.4e-3)
+    # by hand: ring volume 2 pi 30.1 x 6.4^2 = 7746.6 mm3, flow 0.314 / 792 = 396.5 cm3/s, 19.54 ms to fill, port speed 9.68 m/s
+    assert case.meta["fill_time"] == pytest.approx(19.54e-3, rel=1e-3)
+    assert case.dt == pytest.approx(1.5 * 0.4e-3 / 9.68, rel=0.02)
+    assert case.end == pytest.approx(10 * 19.54e-3, rel=0.01) and case.stages[-1].argv == ["pimpleFoam"]
+    ctl = case.files["system/controlDict"]
+    assert "pimpleFoam" in ctl and "simpleFoam" not in ctl and "steadyState" not in case.files["system/fvSchemes"]
+    d = of.write_case(case, tmp_path / "c")
+    times = [10 * case.dt * i for i in range(1, round(case.end / case.dt / 10) + 1)]
+    # a fast ripple of 1 % that averages out, and a slow start that lies outside the average
+    ring_history(d, c, times, lambda j, t: 1.0 + 0.005 * math.sin(2 * math.pi * t / (20 * case.dt)) + (0.1 if t < 0.03 else 0.0))
+    of._save(d, dict(of.status(d), state="finished", time=case.end, solver_seconds=100.0, nprocs=2))
+    r = mc.read(d)
+    assert r["flow_settled"] and max(r["halves_flow"]) < 1e-4 and r["min_over_mean"] == pytest.approx(1.0, abs=1e-3)
+    ring_history(d, c, times, lambda j, t: 1.0 + 0.1 * t)               # still drifting
+    assert not mc.read(d)["flow_settled"]
+
+
+# ------------------------------------------------------------ command line
+
+def test_bsep_cfd_command(tmp_path, capsys):
+    assert cli.main(["cfd", "write", str(tmp_path / "c"), "--case", "duct_coarse"]) == 0
+    assert cli.main(["cfd", "status", str(tmp_path / "c")]) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "written"
+    assert cli.main(["cfd", "results", str(tmp_path / "c")]) == 1
+    assert "no results yet" in capsys.readouterr().err
+    assert cli.main(["cfd", "predict", "--case", "duct_coarse"]) == 0
+    assert json.loads(capsys.readouterr().out)["prediction"]["f_re"] == pytest.approx(56.908, abs=1e-3)
+    assert cli.main(["cfd", "write", str(tmp_path / "d"), "--engine", str(tmp_path / "missing.yaml")]) == 1
+
+
+# ------------------------------------------------------------ server
+
+@pytest.fixture
+def api(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from bsep_sim.server.app import create_app
+    f = tmp_path / "fake.py"
+    f.write_text(FAKE)
+    monkeypatch.setenv(of.ENV, f'"{sys.executable}" "{f}"'.replace("\\", "/"))
+    app = create_app(workers=1, warm=False)
+    app.state.cfd.root = tmp_path / "jobs"
+    with_jobs = TestClient(app)                 # the calculation workers are not started, these routes do not use them
+    yield with_jobs
+    for j in app.state.cfd.procs.values():
+        j.kill()
+        j.wait()
+
+
+def wait(api, jid, states, seconds=40):
+    for _ in range(seconds * 5):
+        j = api.get(f"/api/cfd/jobs/{jid}").json()
+        if j["state"] in states:
+            return j
+        time.sleep(0.2)
+    raise AssertionError(f"still {j['state']}")
+
+
+def test_job_through_the_server(api):
+    o = api.get("/api/cfd").json()
+    assert o["openfoam"] == dict(found=True, source=of.ENV, message=None) and o["engine_kinds"][0]["kind"] == "manifold_ring"
+    j = api.post("/api/cfd/jobs", json=dict(case="duct_coarse", nprocs=1)).json()
+    assert j["started"] and j["cells"] == 34816 and [p["name"] for p in j.get("planes", [])] == []
+    second = api.post("/api/cfd/jobs", json=dict(case="duct_coarse", nprocs=1)).json()
+    assert not second["started"] and "is running on this computer" in second["not_started"] and second["state"] == "written"
+    assert api.post(f"/api/cfd/jobs/{second['id']}/start", json={}).status_code == 409
+    wait(api, j["id"], ["running"])
+    for _ in range(100):                        # let the solver make some iterations
+        if api.get(f"/api/cfd/jobs/{j['id']}").json()["time"] > 3:
+            break
+        time.sleep(0.2)
+    api.post(f"/api/cfd/jobs/{j['id']}/stop")
+    done = wait(api, j["id"], ["stopped"])
+    assert done["can_start"] and not done["can_stop"] and 3 < done["time"] < 1000 and done["planes"][0]["name"] == "duct"
+    h = api.get(f"/api/cfd/jobs/{j['id']}/history").json()
+    assert h["residuals"]["iteration"][-1] == done["time"] and h["monitor"] == dict(iteration=[], series=[])
+    assert "Time = 1" in api.get(f"/api/cfd/jobs/{j['id']}/log").json()["text"]
+    assert [x["id"] for x in api.get("/api/cfd/jobs").json()["jobs"]][-1] == j["id"]
+    z = zipfile.ZipFile(io.BytesIO(api.get(f"/api/cfd/jobs/{j['id']}/case.zip").content))
+    assert f"{j['id']}/system/controlDict" in z.namelist()
+    r = api.get(f"/api/cfd/jobs/{j['id']}/results")
+    assert r.status_code == 422 and "no results yet" in r.json()["error"]["message"]
+
+
+def test_server_refuses_bad_requests(api, monkeypatch):
+    from bsep_sim.server import inputs
+    cfg = inputs.load_yaml_file(cases.DEMO)
+    paths = lambda d: [e["path"] for e in api.post("/api/cfd/jobs", json=d).json()["error"]["errors"]]     # noqa: E731
+    assert paths({}) == ["case"] and paths(dict(case="nope")) == ["case"]
+    assert paths(dict(config=cfg, cells_across=500)) == ["cells_across"]
+    assert paths(dict(config=cfg, where="github")) == ["where"]
+    assert paths(dict(case="duct_coarse", nprocs=0)) == ["nprocs"]
+    assert paths(dict(config=dict(cfg, name=3)))[0].startswith("config.")
+    for bad in ("nope", "a..b", "a-20260101-000000"):
+        assert api.get(f"/api/cfd/jobs/{bad}").status_code == 404
+    monkeypatch.setattr(of, "find_install", lambda env=None: None)
+    j = api.post("/api/cfd/jobs", json=dict(case="duct_coarse")).json()
+    assert not j["started"] and "BSEP_OPENFOAM" in j["not_started"]
+
+
+def test_job_from_an_engine(api):
+    from bsep_sim.server import inputs
+    j = api.post("/api/cfd/jobs", json=dict(config=inputs.load_yaml_file(cases.DEMO), cells_across=8, iterations=50, start=False)).json()
+    assert j["state"] == "written" and j["end"] == 50 and j["meta"]["ring"]["n"] == 24 and not j["started"]
+    assert (api.app.state.cfd.folder(j["id"]) / "engine.yaml").is_file()
+
+
+# ------------------------------------------------------------ GitHub
+
+class GitHub:
+    """Answers like api.github.com for one run."""
+
+    def __init__(self, result):
+        self.result, self.calls, self.run, self.job = result, [], None, None
+
+    def __call__(self, *args):
+        self.calls.append(args)
+        path = next(a for a in args if a.startswith("repos/"))
+        if path.endswith("/dispatches"):
+            tag = next(a for a in args if a.startswith("inputs[tag]=")).split("=")[1]
+            self.run = dict(id=77, html_url="https://github.com/x/actions/runs/77", display_title=f"cfd duct_coarse {tag}", status="queued", conclusion=None)
+            return b""
+        if "/runs?" in path:
+            return json.dumps(dict(workflow_runs=[dict(self.run, id=1, display_title="cfd duct_coarse other"), self.run])).encode()
+        if "/jobs?" in path:
+            return json.dumps(dict(jobs=[self.job] if self.job else [])).encode()
+        if "/artifacts?" in path:
+            return json.dumps(dict(artifacts=[dict(id=i, name=n, expired=False) for i, n in enumerate(
+                ("results-duct_coarse-part1", "results-duct_coarse-part2", "results-duct_coarse_x-part3"))])).encode()
+        if path.endswith("/zip"):
+            assert "/artifacts/1/" in path                              # the last part of this case
+            return self.result
+        return json.dumps(self.run).encode()
+
+
+def result_zip(folder, **job):
+    of.write_case(cases.build("duct_coarse"), folder)
+    of._save(folder, dict(of.status(folder), **job))
+    table(folder, "p1", [(10, 3.0)])
+    tar, z = io.BytesIO(), io.BytesIO()
+    with tarfile.open(fileobj=tar, mode="w:gz") as t:
+        t.add(folder / "job.json", "job.json")
+        t.add(folder / "postProcessing", "postProcessing")
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("history.tar.gz", tar.getvalue())
+    return z.getvalue()
+
+
+def test_github_run(tmp_path, monkeypatch):
+    gh = GitHub(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4))
+    monkeypatch.setattr(github, "_api", gh)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    assert github.start(d)["state"] == "queued" and of.status(d)["where"] == "github"
+    with pytest.raises(of.OpenFOAMError, match="not been run"):
+        github.start(d)
+    n = len(gh.calls)
+    gh.run["status"], gh.job = "in_progress", dict(name="part1 (duct_coarse)", status="in_progress")
+    j = github.sync(d)
+    assert j["state"] == "running" and j["run_id"] == 77 and j["stage"] == "part1 (duct_coarse)"
+    n = len(gh.calls)
+    assert github.sync(d)["state"] == "running" and len(gh.calls) == n          # not asked again within CHECK_S
+    gh.run.update(status="completed", conclusion="success")
+    j = github.sync(d, force=True)
+    assert j["state"] == "finished" and j["time"] == 113 and j["where"] == "github" and "77" in j["url"]
+    assert of.history(d, "p1") == [[10.0, 3.0]]
+
+
+def test_github_takes_named_cases_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(github, "_api", lambda *a: pytest.fail("nothing may be sent"))
+    d = of.write_case(small(), tmp_path / "c")
+    with pytest.raises(of.OpenFOAMError, match="public"):
+        github.start(d)
+
+
+def test_github_message_hides_signed_addresses(monkeypatch):
+    class R:
+        returncode, stdout, stderr = 1, b"", b'Get "https://store.example/x?sig=SECRET&se=1": Forbidden'
+    monkeypatch.setattr(github.shutil, "which", lambda n: "gh")
+    monkeypatch.setattr(github.subprocess, "run", lambda *a, **k: R)
+    with pytest.raises(of.OpenFOAMError) as e:
+        github._api("x")
+    assert "SECRET" not in str(e.value) and "store.example" in str(e.value)
+
+
+def test_job_ids_are_unique_and_checked(tmp_path, monkeypatch):
+    monkeypatch.setattr(cj, "_cli", lambda cmd, folder, *a, **k: of.write_case(small(), folder) and "")
+    jobs = cj.Jobs(tmp_path)
+    a, b = jobs.create(case="duct_coarse"), jobs.create(case="duct_coarse")
+    assert a != b and cj.ID.fullmatch(a) and cj.ID.fullmatch(b)
+    with pytest.raises(cj.NotFound):
+        jobs.folder("../" + a)

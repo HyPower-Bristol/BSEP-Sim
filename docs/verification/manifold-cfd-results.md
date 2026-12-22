@@ -108,7 +108,26 @@ If the flow does not settle on a mesh, that is recorded as not converged and the
 
 **Runner check, run first.** Laminar flow in a square duct has the exact value f Re = 56.908, and a slip-walled porous block has the exact drop ½ρfu²L. Limits at 32 cells across: f Re within 1 %, porous drop within 0.5 %, and the finer mesh closer than the coarser one. Speed is compared with m1 above, which took 3195 s for 3000 iterations on 6 processes (15.6 µs per cell, iteration and core). Result: passed, see [OpenFOAM runner](../models/openfoam-runner.md).
 
-**State:** the ring runs were started on 2026-12-22 (UTC) and their results are not in this page yet.
+## Time-resolved plan, written before those runs (2026-12-22)
+
+The steady runs of both coarse meshes ended without settling: the stub flows still moved by 0.32 % (square ring) and 0.20 % (demo ring) over the last 200 iterations, against the limit of 0.1 %. A steady solver has no physical time, so its average over a moving solution is not a time average. The same rings are therefore run again time-resolved (`pimpleFoam`, second order in time) on the same meshes, with the same turbulence model, space schemes and boundaries. Named cases: `square_ring_coarse_time`, `square_ring_medium_time`, `demo_ring_coarse_time`, `demo_ring_medium_time`.
+
+| Setting | Value | Reason |
+|---|---|---|
+| Ring filling time (ring volume over volume flow) | 19.5 ms square, 33.1 ms demo | the slowest time in the flow: port 0.7 ms per side, stub 4 ms |
+| Start | from rest, first 2 filling times left out | |
+| Average | the next 8 filling times, in two halves of 4 | |
+| Step | the port flow moves 1.5 header cells | 62 and 45 µs square, 120 and 87 µs demo |
+
+| Check | Limit |
+|---|---|
+| Averaged long enough: mean of the first half against the second, every stub flow | below 0.1 % of the mean flow |
+| Same, port total pressure | below 0.5 % |
+| All other checks | the limits of the rerun plan, applied to the time averages |
+
+The length was chosen on a 24,484-cell test mesh of the square ring, where the stub flows swing by 0.5 to 2.3 % and two halves of 2 filling times differed by up to 0.24 %. That mesh is too coarse to be compared with the 1-D values.
+
+**State:** the finer steady meshes and the time-resolved runs are not in this page yet.
 
 ## Fields (mesh m1)
 
