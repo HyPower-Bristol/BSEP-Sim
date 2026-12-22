@@ -2,7 +2,7 @@
 
 **Question:** does a ring shape chosen with the 1-D model feed the channels more evenly in a 3-D flow solution, by more than the solution changes with the mesh?
 
-**Status:** plan and 1-D answers written. The 3-D runs of the chosen rings are NOT CHECKED yet.
+**Status:** answered for the demo engine's inlet ring, 2026-12-22. **Even ring: yes.** Two ports in place of one bring the spread of the channel flows from 2.03 to 0.50 % on the medium mesh, a gain of 1.53 points against a mesh difference of 0.43. **Small ring: no.** It halves the volume and is more even, but it needs more port pressure than the start, so it fails its limit. No measured flow is involved.
 
 The optimiser is described in [manifold optimisation](../models/manifold-optimise.md). The 3-D cases, their settings and the results of the starting ring are in [manifold CFD cross-check](manifold-cfd-results.md).
 
@@ -43,3 +43,55 @@ These two figures are estimates and carry no limit.
 | Port total pressure against the 1-D rows | within 5 % |
 | Head beyond friction and entry loss | 0.7 to 1.3 q. The starting ring misses this (1.42 to 1.48) |
 | Mesh change of each chosen ring | port total below 2 %, lowest channel flow below 0.3 % |
+
+## Results (2026-12-22)
+
+GitHub Actions run 51012190993. One record per run in `data/verification/manifold_ring/cfd/`, checked again by `python tools/compare_manifold_ring.py`. All four runs reached their planned length and met the averaging limits. **Outside** marks a missed limit.
+
+| | Start, coarse | Start, medium | Even, coarse | Even, medium | Small, coarse | Small, medium |
+|---|---|---|---|---|---|---|
+| Cells | 207,866 | 494,088 | 225,748 | 536,160 | 326,148 | 823,938 |
+| Halves differ by, channel flow. Limit 0.1 % | 0.05 % | 0.07 % | 0.07 % | 0.05 % | 0.07 % | 0.08 % |
+| Spread of the channel flows | 2.46 % | 2.03 % | 0.59 % | 0.50 % | 1.71 % | 1.08 % |
+| Lowest channel flow over the mean | 0.9803 | 0.9839 | 0.9963 | 0.9965 | 0.9882 | 0.9932 |
+| Port total pressure, bar | 8.057 | 8.113 | 7.814 | 7.872 | 8.118 | 8.164 |
+| Largest difference to the 1-D channel flows. Limit 1.5 % | 1.78 % **outside** | 1.42 % | 0.32 % | 0.30 % | 1.01 % | 0.52 % |
+| Port total over the 1-D rows. Limit 5 % | +2.4 / +1.9 % | +3.1 / +2.6 % | +0.8 / +0.7 % | +1.5 / +1.4 % | +3.2 / +2.7 % | +3.8 / +3.3 % |
+| Head beyond friction and entry loss, over q. Limit 0.7 to 1.3 | 1.48 **outside** | 1.42 **outside** | 1.33 **outside** | 1.31 **outside** | 1.42 **outside** | 1.36 **outside** |
+
+**Even ring against the start**
+
+| | Coarse | Medium | Mesh difference | Reported |
+|---|---|---|---|---|
+| Spread, lower by | 1.87 points | 1.53 points | 0.43 points | yes |
+| Port total pressure, lower by | 24.4 kPa | 24.2 kPa | 5.8 kPa | yes, 3.0 % |
+
+The spread estimated before the runs from the port dynamic head was 0.6 % (coarse) and 0.5 % (medium). The runs gave 0.59 and 0.50 %. The hand calculation of the port pressure gave 19.3 kPa less than the start.
+
+**Small ring against the start**
+
+| | Coarse | Medium | Mesh difference | Inside the limit |
+|---|---|---|---|---|
+| Spread, lower by | 0.76 points | 0.95 points | 0.62 points | yes |
+| Port total pressure, **higher** by | 6.1 kPa | 5.0 kPa | 5.6 kPa | no, the coarse mesh is over |
+
+The limit had to hold on both meshes, so the volume saving of 51 % is not claimed. The medium mesh is also above the start, by less than the mesh difference. The 1-D model gave the small ring 0.5 kPa less than the start. It leaves out the port friction and the lost port head. The hand calculation that counts them gave 1.0 kPa more, 7.981 bar against 7.971 bar, and was in the plan. The optimiser now carries that sum as a check of its own, and the small ring fails it before any 3-D run. The spread estimated for the small ring, 2.0 to 2.4 %, was too high.
+
+**Mesh change, coarse to medium**
+
+| | Port total, limit 2 % | Lowest channel flow, limit 0.3 % |
+|---|---|---|
+| Even ring | +0.74 % | +0.02 % |
+| Small ring | +0.56 % | +0.50 % **outside** |
+
+![Start: pressure and speed at mid height, medium mesh](img/manifold_optimise/start_ring.png)
+
+![Even ring with two ports: pressure and speed at mid height, medium mesh](img/manifold_optimise/even_ring.png)
+
+One jet at 7.6 m/s strikes the inner wall of the starting ring and runs along it past the first channels. With two ports each jet has half the speed and a quarter of the dynamic head. The colour scales of the two pictures differ. The pictures show the last written time and no average.
+
+## What this does not show
+
+- The outlet ring is not in the 3-D cases. With an outlet ring the best inlet can be another one, see [manifold optimisation](../models/manifold-optimise.md).
+- Two ports with equal flow need a feed line that splits evenly. That split is an input here.
+- One engine, one flow, straight stubs with a porous zone in place of the channels, and no measurement.

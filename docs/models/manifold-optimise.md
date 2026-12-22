@@ -30,9 +30,13 @@ Demo ring, γ = 0: u0 = 3.814 m/s, ρu0² = 11.50 kPa, M = 12, rise 10.54 kPa, f
 
 For the same port count the spread goes as 1 / side⁴, and for the same side as 1 / ports².
 
+## Port pressure by hand
+
+The network leaves out the wall friction of the port and gives part of the port head back to the ring. Every result therefore also carries the port total pressure by hand with the port friction and the whole port head lost, for the starting and the chosen inlet ring. The check fails when the chosen ring needs more. The ring of least volume fails it on the demo engine, as it did in the 3-D runs.
+
 ## What it leaves out
 
-The 1-D model has no port jet. In the 3-D runs of the demo ring the spread is about four times the 1-D value, and the channels beside the port are the lowest. An optimum of the 1-D model is therefore a proposal until the 3-D check has run. That check compares the starting and the chosen ring on two meshes and reports a gain only when it is larger than the change between the meshes. A run that is missing, belongs to another ring, did not finish or did not settle makes it NOT CHECKED.
+The 1-D model has no port jet. In the 3-D runs of the demo ring the spread is about four times the 1-D value, and the channels beside the port are the lowest. An optimum of the 1-D model is therefore a proposal until the 3-D check has run. For the demo engine it has run: two ports passed, with the spread down from 2.03 to 0.50 %, and the ring of least volume failed because it needs more port pressure than the start. That check compares the starting and the chosen ring on two meshes and reports a gain only when it is larger than the change between the meshes. A run that is missing, belongs to another ring, did not finish or did not settle makes it NOT CHECKED.
 
 It covers the inlet ring only. The outlet ring, swirl from helical channels, and rings of changing section are not modelled in 3-D here.
 
