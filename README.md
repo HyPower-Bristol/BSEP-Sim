@@ -81,8 +81,8 @@ pip install -e ".[ui,desktop,docs,dev]"
 mkdocs build
 ```
 
-The last line builds the wiki that the app opens from its Wiki button (about 5 s). The install is editable (`-e`)
-because the models read their tables from `data/` in the clone.
+The last line builds the wiki that the app opens from its Wiki button (about 5 s). The install is editable (`-e`),
+so changes you make in the clone take effect at once.
 
 This installs the latest version on `main`. To install a release, clone its tag. The releases are listed on the
 [releases page](https://github.com/HyPower-Bristol/BSEP-Sim/releases).
