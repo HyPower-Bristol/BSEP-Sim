@@ -80,3 +80,19 @@ Not modelled:
 - non-ideal-gas effects on the products;
 - condensed carbon at low O/F;
 - kinetic or two-phase losses.
+
+## Shifting and frozen expansion side by side
+
+`bsep sweep of CONFIG --frozen both` and the O/F study in the app give both. Shifting lets the composition follow equilibrium all the way to the exit and is the upper bound. Frozen keeps the chamber composition and is the lower one. The [reaction-rate loss](nozzle-losses.md) places a real nozzle between them.
+
+**Independent check.** The same 39 cases were solved again with Cantera 3.2.0, a separate equilibrium solver with its own property file (`nasa_gas.yaml`, NASA TM-4513 polynomials, where CEA uses the later nine-term fits). Both start from the same reactant enthalpies. LOx with IPA, methane and RP-1, two or three mixture ratios each, 20 to 80 bar, area ratio 4 to 60. `tools/validate_expansion.py`, stored in `data/validation/expansion_shifting_frozen.csv`.
+
+| Quantity | Mean difference | Largest difference |
+|---|---|---|
+| vacuum Isp, shifting | +0.012 % | +0.032 % |
+| vacuum Isp, frozen | +0.035 % | +0.056 % |
+| c*, shifting | +0.022 % | +0.035 % |
+| c*, frozen | +0.031 % | +0.047 % |
+| shifting Isp less frozen Isp | | 0.16 s |
+
+Cantera solves the chamber at fixed enthalpy and pressure, expands at fixed entropy, finds the throat as the greatest mass flux, and finds the exit from the area ratio. None of that code is shared with CEA. The check covers the solver and the property data. It does not cover the assumption of chemical equilibrium or a real engine. Cantera is needed only to repeat the check and is not a dependency.
