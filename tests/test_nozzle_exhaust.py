@@ -22,7 +22,7 @@ R = math.radians
 # --- jet and plate -------------------------------------------------------------------------------------------------------------------------
 
 def test_axis_velocity_is_on_the_high_side_of_two_measured_engines():
-    rows = list(csv.DictReader(x for x in (ROOT / "data/extracted/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv").read_text(encoding="utf-8").splitlines() if x[0] != "#"))
+    rows = list(csv.DictReader(x for x in (ROOT / "bsep_sim/tables/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv").read_text(encoding="utf-8").splitlines() if x[0] != "#"))
     assert len(rows) == 10
     for r in rows:
         xd = float(r["distance_ft"]) * 12 / float(r["exit_diameter_in"])

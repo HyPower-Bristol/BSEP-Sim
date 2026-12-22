@@ -153,6 +153,7 @@ def test_helix_pressure_drop_and_bulk_temperature():
     assert np.max(np.abs(np.asarray(res.T_b) - exact)) < 1e-4 * (exact[-1] - TIN)
 
 
+@pytest.mark.needs_data
 def test_e4_cad_table_matches_cdr_table3():
     import csv, pathlib
     p = pathlib.Path(__file__).resolve().parents[1] / "data/extracted/r2s/e4_cad_channels.csv"

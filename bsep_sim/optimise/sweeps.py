@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 import numpy as np
-import pandas as pd
 
 from bsep_sim.engine.config import EngineConfig
 
@@ -59,9 +58,6 @@ class SweepResult:
     current: dict | None = None
     notes: list = field(default_factory=list)
     hand: dict | None = None
-
-    def dataframe(self):
-        return pd.DataFrame(self.rows)
 
     def to_dict(self):
         return dict(kind=self.kind, title=self.title, axes=self.axes, columns=self.columns, rows=self.rows, optimum=self.optimum,
@@ -109,12 +105,28 @@ def _perf1(pid, pc, of, eps, frozen, pa, dfh, fuel_T, prop):
     mw, gam = c.get_Chamber_MolWt_gamma(Pc=pp, MR=of, eps=eps)
     isp_amb, _ = c.estimate_Ambient_Isp(Pc=pp, MR=of, eps=eps, Pamb=pa * cea.PSIA_PER_PA, frozen=fz)
     cstar = cs * cea.FT
-    p = SimpleNamespace(cstar=cstar, isp_vac=isp_vac, isp_amb=isp_amb, cf_amb=isp_amb * G0 / cstar, tc=tc * 5.0 / 9.0, mw_chamber=mw, gamma_chamber=gam)
-    return p, pc / c.get_PcOvPe(Pc=pp, MR=of, eps=eps, frozen=fz)
+    with np.errstate(divide="ignore", invalid="ignore"):           # CEA returns zeros where it finds no solution, point() refuses them
+        p = SimpleNamespace(cstar=cstar, isp_vac=isp_vac, isp_amb=isp_amb, cf_amb=isp_amb * G0 / cstar, tc=tc * 5.0 / 9.0, mw_chamber=mw, gamma_chamber=gam)
+        return p, pc / c.get_PcOvPe(Pc=pp, MR=of, eps=eps, frozen=fz)
+
+
+@lru_cache(maxsize=8192)
+def _perf_options(pid, pc, of, eps, frozen, pa, dfh, fuel_T, prop, finite_area_cr, freeze_eps):
+    """(performance, exit pressure) with the finite-area combustor and the freeze point, on the path of the engine calculation."""
+    from bsep_sim.nozzle import performance
+    from bsep_sim.thermochem import cea
+    ex = dict(finite_area_cr=finite_area_cr, freeze_eps=freeze_eps)
+    return (cea.performance(pc, of, eps, dfh, frozen=frozen, p_amb_pa=pa, fuel_T=fuel_T, **ex, **dict(prop)),
+            pc / performance.pc_over_pe(pc, of, eps, dfh, frozen, dict(prop), **ex))
 
 
 def _cea(cfg, pc, of, eps, frozen, pa):
-    o = cfg.operating
+    from bsep_sim.nozzle.performance import expansion_of
+    o, ex = cfg.operating, expansion_of(cfg)
+    if frozen:
+        ex["freeze_eps"] = None                        # frozen at the chamber leaves no later freeze point
+    if any(v is not None for v in ex.values()):
+        return _perf_options(os.getpid(), float(pc), float(of), float(eps), bool(frozen), float(pa), o.ipa_dfh_source, o.fuel_T, tuple(sorted(o.prop.items())), **ex)
     return _perf(os.getpid(), float(pc), float(of), float(eps), bool(frozen), float(pa), o.ipa_dfh_source, o.fuel_T, tuple(sorted(o.prop.items())))
 
 
@@ -189,11 +201,17 @@ def _separation(cfg, pc, of, eps, frozen, pa, mdot, eta, pe):
     from bsep_sim.nozzle import performance
     o = cfg.operating
     try:
-        con = _contour(cfg, math.sqrt(mdot * _cea(cfg, pc, of, eps, frozen, o.p_amb)[0].cstar * eta / pc / math.pi), cfg.chamber.l_star, eps)
-        sl = performance.sea_level_performance(con, pc, of, pa, dfh_source=o.ipa_dfh_source, frozen=frozen, eta_cstar=eta, prop=o.prop)
+        p = _cea(cfg, pc, of, eps, frozen, o.p_amb)[0]
+        con = _contour(cfg, math.sqrt(mdot * p.cstar * eta / pc / math.pi), cfg.chamber.l_star, eps)
+        pn = pc / getattr(p, "pinj_over_pinf", 1.0)
+        sl = performance.sea_level_performance(con, pn, of, pa, dfh_source=o.ipa_dfh_source, frozen=frozen, eta_cstar=eta, prop=o.prop)
     except ValueError:
         return dict(separated=float("nan"), pe_over_psep=float("nan"), isp_sep_s=float("nan"), thrust_sep_N=float("nan"))
-    return dict(separated=float(sl.separated), pe_over_psep=pe / (sl.psep_over_pa * pa), isp_sep_s=sl.isp, thrust_sep_N=mdot * sl.isp * G0)
+    isp = sl.isp
+    if getattr(p, "freeze_eps", None) is not None:                     # as engine.analysis: the separated value less what the held composition costs
+        from bsep_sim.thermochem import cea
+        isp += eta * (p.isp_vac - cea.performance(pn, of, eps, o.ipa_dfh_source, frozen=frozen, fuel_T=o.fuel_T, **o.prop).isp_vac)
+    return dict(separated=float(sl.separated), pe_over_psep=pe / (sl.psep_over_pa * pa), isp_sep_s=isp, thrust_sep_N=mdot * isp * G0)
 
 
 def _meta(key):
@@ -359,7 +377,11 @@ def sweep_burn(cfg, v_fuel_l=None, v_ox_l=None, usable=1.0, p_tank=None, T_fuel=
     tf = T_fuel or (cfg.cooling[0].T_in if cfg.cooling and cfg.cooling[0].coolant == o.fuel else 293.15)
     to = T_ox or o.ox_T or 90.17
     pt = p_tank or (cfg.feed.p_ox_delivery if cfg.feed else 10e5)
-    rf, ro = _density(o.fuel, tf, pt), _density(o.oxidizer, to, pt)
+    for u in (o.user_fuel, o.user_oxidizer):
+        if u is not None and u.density is None:
+            raise ValueError(f"burn time needs the density of {u.name}")
+    rf = o.user_fuel.density if o.user_fuel else _density(o.fuel, tf, pt)
+    ro = o.user_oxidizer.density if o.user_oxidizer else _density(o.oxidizer, to, pt)
     if v_fuel_l is None:
         v_fuel_l = [t * p0["mdot_fuel"] / rf / usable * 1e3 for t in (5, 10, 15, 20, 30, 45, 60)]
     rows = []

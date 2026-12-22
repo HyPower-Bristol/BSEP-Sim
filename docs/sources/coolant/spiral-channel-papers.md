@@ -12,7 +12,7 @@ Bottom line: neither paper supplies a curvature/Dean correlation or any measured
 
 ## 1. Paper summaries
 
-### 1.1 Lv, Du, Jin, Li (2023) — spiral channels
+### 1.1 Lv, Du, Jin, Li (2023), spiral channels
 
 **Citation.** Junjie Lv, Guanquan Du, Ping Jin, Ruizhi Li (School of Astronautics, Beihang University). "Heat Transfer Analysis and Structural Optimization for Spiral Channel Regenerative Cooling Thrust Chamber." International Journal of Aerospace Engineering (Hindawi/Wiley), vol. 2023, Article ID 8628107, 17 pp. DOI 10.1155/2023/8628107. Received 22 Nov 2022, published 14 Jun 2023. CC-BY. "Data Availability: No underlying data was collected or produced in this study."
 
@@ -43,7 +43,7 @@ Bottom line: neither paper supplies a curvature/Dean correlation or any measured
 
 **Curvature / helical enhancement correlation.** None. The only spiral-specific physics is Eq 12.
 
-### 1.2 Atefi and Naraghi (2019) — straight-channel dimension optimisation
+### 1.2 Atefi and Naraghi (2019), straight-channel dimension optimisation
 
 **Citation.** Ehsan Atefi, Mohammad H. Naraghi (Manhattan College). "Optimization of Regeneratively Cooled Rocket Engines Cooling Channel Dimensions." AIAA Propulsion and Energy 2019 Forum, 19-22 Aug 2019, Indianapolis; AIAA 2019-3938; DOI 10.2514/6.2019-3938. (13 pp.)
 
@@ -130,7 +130,7 @@ Lv holds the axial pitch constant, so the angle falls toward the throat (about 2
 ### 3.6 Roughness on h_c, rib shadow
 Neither paper treats them (Atefi uses roughness in the Swamee-Jain friction only, which BSEP already does via Colebrook). Nothing to add from these sources.
 
-### 3.7 Optimisation formulation (Atefi) — process, not physics
+### 3.7 Optimisation formulation (Atefi), process, not physics
 R_th minimisation at the throat subject to a dP' limit, then dP minimisation upstream subject to a T_wg ceiling relative to the throat. For TC-A the manufacturing limits (width/height >= 1.5 mm, liner >= 0.8 mm) pin the throat at the 1.5 x 1.5 mm corner, so the Atefi optimum (0.3 x 3.5 mm) is infeasible; the transferable idea is the R_th-versus-dP' trade curve and the continuous dimension blend. Lv's result is also a bound-corner optimum. Neither suggests TC-A's helix angle or channel count is wrong.
 
 ---

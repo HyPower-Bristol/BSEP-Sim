@@ -5,10 +5,10 @@ engine for the highest apogee. Everything is computed by bsep_sim.flight."""
 from __future__ import annotations
 
 import math
-import warnings
 
 import numpy as np
 
+from bsep_sim import quiet
 from bsep_sim.server import inputs
 
 
@@ -75,7 +75,7 @@ def engine_history(cfg, p, ctx):
 def flight(cfg, p, ctx):
     """Vehicle flight to apogee and down. params.flight = flight config. params.thrust (optional) = the thrust history of the current engine
     design, with ullage to size the tanks for it."""
-    warnings.filterwarnings("ignore")
+    quiet.known()
     from bsep_sim.flight import engine_history as eh
     from bsep_sim.flight.config import simulate_flight
     fc, h = _config(p.get("flight")), None
@@ -118,7 +118,7 @@ def flight(cfg, p, ctx):
 
 def flight_apogee(cfg, p, ctx):
     """O/F, Pc and area ratio for the highest apogee. params: flight, of / pc_bar / eps = [low, high] or absent, sigma_over_rho, ullage."""
-    warnings.filterwarnings("ignore")
+    quiet.known()
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.flight import apogee as ap

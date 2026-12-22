@@ -6,7 +6,6 @@ import csv
 import math
 import runpy
 import threading
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +19,6 @@ from bsep_sim.optimise.study import read_designs
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = "configs/demo_3kN_40bar.yaml"
-warnings.filterwarnings("ignore")
 
 
 def spec(study, variables, objectives, constraints=(), **method):
@@ -607,6 +605,17 @@ def test_a_stop_while_stored_designs_are_read_back_keeps_them(tmp_path, quick, m
     assert len(read_designs(tmp_path / "designs.csv")) == n
 
 
+def test_a_design_that_is_not_checked_stays_so_when_it_is_used_again(tmp_path):
+    """The verdict of the demo wall rests on the 2-D value and on the Reynolds number of the coolant, which are no metrics. Read back from the file they must still count."""
+    s = StudySpec.model_validate(dict(name="w", base=str(ROOT / DEMO), variables=[dict(path="cooling.0.helix_deg", low=28, high=32)], objectives=[dict(metric="jacket_dp_bar")],
+                                      constraints=[dict(metric="T_wg_max_K", op="<=", limit=1180.0)], method=dict(name="grid", levels=2), ipa_table=True,
+                                      set={"cooling.0.n_stations": 40, "losses": None, "structures": None, "transient": None, "injector": None}))
+    a = run_study(s, tmp_path, workers=1)
+    b = run_study(s, tmp_path, workers=1)
+    assert set(a.designs["status"]) == {"not checked"} and b.designs["cached"].all()
+    assert b.designs[["status", "reason"]].equals(a.designs[["status", "reason"]]) and b.info["n_ok"] == 0 and b.info["n_not_checked"] == a.info["n_not_checked"]
+
+
 def test_the_same_study_resumes_with_a_function_as_the_engine(tmp_path, quick, capsys):
     whole = Study(_xy(), evaluator=P.quadratic, workers=0).run().designs
     assert quick(_xy(), tmp_path, cancel=_stop_after(9)).info["status"] == "cancelled"
@@ -654,7 +663,7 @@ def test_the_page_resumes_a_study_with_no_life(tmp_path, monkeypatch):
             self.n += 1
             return self.n > 2
     part = tier3.optimise(cfg, dict(spec=_demo_study()), Two())
-    assert part["info"]["status"] == "cancelled" and len(part["designs"]) == 2 and all(d["life_fires@base"] in (None, "") or math.isnan(d["life_fires@base"]) for d in part["designs"]) and {d["status"] for d in part["designs"]} <= {"ok", "infeasible"}
+    assert part["info"]["status"] == "cancelled" and len(part["designs"]) == 2 and all(d["life_fires@base"] in (None, "") or math.isnan(d["life_fires@base"]) for d in part["designs"]) and {d["status"] for d in part["designs"]} <= {"ok", "infeasible", "not checked"}
     seen = tier3.optimise(cfg, dict(spec=_demo_study(), saved_only=True), tier3.Ctx())
     assert len(seen["designs"]) == 2 and not seen["info"]["note"]
     r = tier3.optimise(cfg, dict(spec=_demo_study()), tier3.Ctx())

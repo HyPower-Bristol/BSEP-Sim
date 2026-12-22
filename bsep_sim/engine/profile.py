@@ -105,7 +105,7 @@ def read_csv(source):
     return check_columns(cols)
 
 
-def resolve(cols, pc_nominal, mdot_fuel, mdot_ox, of_nominal=None):
+def resolve(cols, pc_nominal, mdot_fuel, mdot_ox):
     """(tt, {"pc", "fuel", "ox"} fractions of nominal on the 5 ms grid, notes). Nominal values from the engine."""
     c = check_columns(cols)
     t = np.asarray(c["t"])

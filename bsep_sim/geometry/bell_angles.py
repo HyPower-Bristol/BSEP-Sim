@@ -11,11 +11,12 @@ from __future__ import annotations
 import csv
 import functools
 import math
-from pathlib import Path
 
 import numpy as np
 
-CHART = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19710019929_Fig4-14_parabola_wall_angles_traced.csv"
+from bsep_sim.textio import TABLES
+
+CHART = TABLES / "nozzle/19710019929_Fig4-14_parabola_wall_angles_traced.csv"
 
 
 @functools.lru_cache(maxsize=1)

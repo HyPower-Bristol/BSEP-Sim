@@ -340,9 +340,8 @@ def predict(*, of, mdot_ox, mdot_fuel, ox: Liquid, fuel: Liquid, film_ox, film_f
 def element_geometries(res, inj=None):
     """The delivered swirler geometry of injector/design.size steps 1-3 (sized, then re-sized to the friction model
     when inj.resize_to_friction): (fluids, g_ox, g_fuel, mdot_el_ox, mdot_el_fuel)."""
-    from scipy.optimize import brentq
-
     from bsep_sim.injector import design as dz
+    from bsep_sim.injector.layout import Layout
     inj = inj or res.config.injector
     if inj is None:
         raise ValueError("no injector block in the config")
@@ -355,16 +354,12 @@ def element_geometries(res, inj=None):
     gi, _ = sw.size(mo, fl["dp_ox"], fl["rho_ox"], inj.cone_ox_deg / 2, inj.n_inlets_ox, inj.rbar_in_ox)
     go, _ = sw.size_outer_stage_fixed_core(mf, fl["dp_fuel"], fl["rho_fuel"], gi.R_n + inj.t_post, inj.n_inlets_fuel,
                                            inj.rbar_in_fuel)
+    web = (inj.layout or Layout()).min_web
     if inj.resize_to_friction:
-        out = []
-        for g, mdot, rho, mu, dp in ((gi, mo, fl["rho_ox"], fl["mu_ox"], fl["dp_ox"]),
-                                     (go, mf, fl["rho_fuel"], fl["mu_fuel"], fl["dp_fuel"])):
-            fn = lambda s, g=g, rho=rho, mu=mu, mdot=mdot, dp=dp: dz._dp_friction(dz._scaled(g, s), rho, mu, mdot) - dp  # noqa
-            if fn(0.7) * fn(1.6) > 0:
-                out.append(g)
-            else:
-                out.append(dz._scaled(g, brentq(fn, 0.7, 1.6, xtol=1e-6)))
-        gi, go = out
+        gi, go = (dz.to_friction(g, rho, mu, mdot, dp, web)[0] for g, mdot, rho, mu, dp in (
+            (gi, mo, fl["rho_ox"], fl["mu_ox"], fl["dp_ox"]), (go, mf, fl["rho_fuel"], fl["mu_fuel"], fl["dp_fuel"])))
+    else:
+        gi, go = dz._fit(gi, 1.0, web), dz._fit(go, 1.0, web)
     return fl, gi, go, mo, mf
 
 

@@ -16,19 +16,23 @@
     o = o || {}; const key = tkey() + JSON.stringify(params || {}); let t = A.tk[id];
     if (t && t.key === key && (t.busy || t.d || t.err)) return t;
     if (!o.run) return t && t.key === key ? t : (t ? Object.assign({}, t, { old: true }) : null);
-    const mine = A.tk[id] = { key, busy: true, d: null, err: null, name, id, label: o.label || name, stage: o.stage || A.stage, t0: Date.now(), prev: t && t.d };
+    const base = tkey(), mine = A.tk[id] = { key, busy: true, d: null, err: null, name, id, label: o.label || name, stage: o.stage || A.stage, t0: Date.now(), prev: t && t.d };
     const job = C.jobStart(mine.label, mine.stage, () => engine.cancel(name), name);
     const prior = chain[name] || Promise.resolve();
     const go = prior.catch(() => { }).then(() => {
       if (A.tk[id] !== mine) { mine.busy = false; C.jobEnd(job, 'Aborted'); return; }
       return engine.run(name, params || {}).then(d => { mine.d = d; mine.busy = false; C.jobEnd(job, 'Completed'); }, e => { mine.busy = false; if (e && e.superseded) { mine.superseded = true; C.jobEnd(job, 'Aborted'); } else { mine.err = CAE_FIX.plain(e.message); C.jobEnd(job, 'Aborted', mine.err); C.log('Job "' + mine.label + '" did not finish: ' + mine.err, 'e'); } });
-    }).then(() => { if (A.tk[id] === mine) { if (mine.d && o.done) o.done(mine.d); C.afterTask(id); } });
+    }).then(() => { if (!mine.superseded) C.keepVerdict(id, base, mine, params); if (A.tk[id] === mine) { if (mine.d && o.done) o.done(mine.d); C.afterTask(id); } });
     chain[name] = go;
     return mine;
   };
   C.taskData = id => { const t = A.tk[id]; return t && t.key === tkey() + JSON.stringify(t.params || {}) ? t.d : (t && t.d && t.key.startsWith(tkey()) ? t.d : null); };
   const fresh = (id, params) => { const t = A.tk[id]; return t && t.key === tkey() + JSON.stringify(params || {}) ? t : null; };
   C.fresh = fresh;
+  /* The last finished verdict of every task, for the inputs it ran on. A repeat that is running, stopped or lost leaves it in place. Only the same run can replace it */
+  C.keepVerdict = (id, base, t, params) => { if (t.d || t.err) (A.verdicts = A.verdicts || {})[id] = { base, burn: (params || {}).burn_s, err: t.err, verdict: t.d && t.d.verdict, why: t.d && t.d.why }; };
+  /* results of the checks the feed and igniter blocks run on themselves, for the stage badges: ST.ownRuns lists them */
+  C.ownRuns = () => C.STATE.ownRuns(engine.cfg || {}, A.verdicts || {}, tkey(), +A.feedBurn || 5);
 
   /* ---- layout helpers ---- */
   const card = (id, wkid, title, subt, body, right) => '<div class="xyt" id="' + id + '">' + cap(wkid, title, subt, right) + '<div class="cbd">' + body + '</div></div>';
@@ -41,6 +45,7 @@
     else if (st.cause && st.status === 'stale') h += '<div class="banner stl">' + GL.stale + '<span>Stale. Cause: ' + H(st.cause.label) + '.</span><button class="bt sm" data-act="run">Run</button></div>';
     else if (st.status === 'fail') h += '<div class="banner bad">' + GL.fail + '<span>' + H(st.why) + '.</span></div>';
     const v = engine.s.valid; if (!v.ok && v.v === engine.s.v) h += '<div class="banner bad">' + GL.fail + '<span>' + H((v.errors[0] || {}).message || 'These values do not fit together') + '</span></div>';
+    const er = C.serverMessage(); if (er) h += '<div class="banner bad" id="serverr">' + GL.fail + '<span>Not calculated: ' + H(er) + '. The figures below are from the last valid values.</span></div>';
     return h;
   };
   C.banner = banner;
@@ -75,7 +80,7 @@
       const p = t.perf, eta = p.eta_cstar, tb = C.deliveredIsp(), wm = C.wallMargin && C.wallMargin();
       q('#results').innerHTML = rTable('Results', [
         tb.full ? [SY.isp + ' delivered, sea level', fmt(tb.v, 1), 's', 'delivered'] : [SY.isp + ' delivered, sea level', tb.pending ? 'calculating' : 'not stated', '', 'delivered'], [SY.isp + ' ideal, sea level', fmt(p.isp_sl / eta, 1), 's', 'perf'], [SY.isp + ' with c* eff. ' + fmt(eta, 2) + ', 1-D', fmt(p.isp_sl, 1), 's', 'perf'],
-        [SY.cs + ' delivered', fmt(p.cstar, 0), 'm/s', 'perf'], [SY.Tc + ' ideal', kd('T', p.tc, 0), ku('T'), 'perf'], [SY.md, fmt(p.mdot, 4), 'kg/s', 'perf'], ['Fuel ' + SY.md.toLowerCase(), fmt(p.mdot_fuel, 4), 'kg/s', 'perf'], ['LOx ' + SY.md.toLowerCase(), fmt(p.mdot_ox, 4), 'kg/s', 'perf'], ['Thrust, ideal Isp (sizing)', fmt(p.thrust, 0), 'N', 'perf']].concat(tb.full && isNum(p.mdot) ? [['Thrust, delivered', fmt(tb.v * p.mdot * 9.80665, 0), 'N', 'delivered']] : []).concat(wm ? [['Hot wall against its limit', (wm.margin >= 0 ? '' : '\u2212') + fmt(Math.abs(wm.margin), 0), 'K ' + (wm.margin >= 0 ? 'under' : 'over') + ' ' + kd('T', wm.limit, 0) + ' ' + ku('T'), 'wall-limit']] : []))
+        [SY.cs + ' delivered', fmt(p.cstar, 0), 'm/s', 'perf'], [SY.Tc + ' ideal', kd('T', p.tc, 0), ku('T'), 'perf'], [SY.md, fmt(p.mdot, 4), 'kg/s', 'perf'], ['Fuel ' + SY.md.toLowerCase(), fmt(p.mdot_fuel, 4), 'kg/s', 'perf'], ['LOx ' + SY.md.toLowerCase(), fmt(p.mdot_ox, 4), 'kg/s', 'perf'], ['Thrust delivered, sea level', tb.full && isNum(p.mdot) ? kd('F', tb.v * p.mdot * 9.80665, 0) : tb.pending ? 'calculating' : 'not stated', tb.full ? ku('F') : '', 'delivered']].concat(wm ? [C.wallMarginRow(wm)] : []))
         + '<div class="sub2">' + wk('delivered', SY.isp + ', where it goes') + '</div>' + C.ispHTML();
       q('#gasTbl').innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th></th><th></th></tr>' + [['Chamber ' + SY.Tc, kd('T', p.tc, 0), ku('T')], ['Chamber γ', fmt(p.gamma, 3), ''], ['Molar mass', fmt(p.mw, 2), 'g/mol'], ['Ideal ' + SY.cs, fmt(p.cstar_ideal, 0), 'm/s'], ['Throat Cd', fmt(p.cd_throat, 4), ''], ['Vacuum ' + SY.isp + ', ideal', fmt(p.isp_vac_ideal, 1), 's'], ['Exit pressure', kd('P', p.pe, 3), uP() + '(abs)']].map(r => '<tr><td class="sy">' + wk('perf', r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + r[2] + '</u></td><td></td></tr>').join('') + '</table>';
       this.sweep(); this.win();
@@ -173,14 +178,14 @@
       const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
       const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
       const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep', stage: 'nozzle' }), te = C.task('sw-eps', 'sweep', { name: 'eps' }, { run: true, label: 'Area-ratio sweep', stage: 'nozzle' });
-      this.swc('#ch-alt', ta, 'alt_km', ['alt', 'alt_km'], 'isp_amb_eff', 'altitude, m');
-      this.swc('#ch-eps', te, 'eps', ['eps'], 'isp_amb_eff', 'area ratio ε');
+      this.swc('#ch-alt', ta, 1e-3, ['alt'], 'isp_amb_eff', 'altitude, km');
+      this.swc('#ch-eps', te, 1, ['eps'], 'isp_amb_eff', 'area ratio ε');
     },
-    swc(sel, t, _x, xkeys, yk, xl) {
+    swc(sel, t, xs, xkeys, yk, xl) { // xs: chart unit over the unit of the sweep, 1e-3 for m to km
       const host = q(sel); if (!host) return; if (!t || !t.d) { host.innerHTML = emptyMsg(t && t.err ? H(t.err) : 'Calculating') + busyNote(t); return; }
       const d = t.d, xk = xkeys.find(k => d.rows[0] && k in d.rows[0]) || (d.axes[0] || {}).key, g = (d.axes.find(a => a.key !== xk && a.key !== 'frozen') || {}).key || 'pc_bar';
-      const gk = g === 'pc' ? 'pc_bar' : g, ser = sweepSeries(d, xk, yk, SCOL, gk in d.rows[0] ? gk : 'pc_bar').map(s => ({ n: gk === 'pc_bar' ? kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)' : fmt(s.k, 0), c: s.c, x: s.x, y: s.y }));
-      const cur = d.current || {}; const marks = isNum(cur[xk]) ? [{ x: cur[xk], y: cur[yk], label: engine.cfg.name || 'design' }] : [];
+      const gk = g === 'pc' ? 'pc_bar' : g, ser = sweepSeries(d, xk, yk, SCOL, gk in d.rows[0] ? gk : 'pc_bar').map(s => ({ n: gk === 'pc_bar' ? kd('P', s.k * 1e5, 0) + ' ' + ku('P') + '(abs)' : fmt(s.k, 0), c: s.c, x: s.x.map(v => v * xs), y: s.y }));
+      const cur = d.current || {}; const marks = isNum(cur[xk]) ? [{ x: cur[xk] * xs, y: cur[yk], label: engine.cfg.name || 'design' }] : [];
       C.chart(host, { h: 150, series: ser, unit: 's', xlab: xl, dec: 0, marks, tipTitle: x => fmt(x, 2) });
     }
   };

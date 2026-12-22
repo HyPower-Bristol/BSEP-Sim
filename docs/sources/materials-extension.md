@@ -1,6 +1,6 @@
 # Nozzle extension wall materials: sources, spans, gaps
 
-Tables: `data/extracted/materials/`, the same layout as the [liner tables](materials-liners.md). Code: `bsep_sim/materials/extension.py`. Each row of a table names its source, page and reading method. Curves were read by eye from the page image, with the reading precision in the row. That precision is not a source-stated uncertainty.
+Tables: `bsep_sim/tables/materials/`, the same layout as the [liner tables](materials-liners.md). Code: `bsep_sim/materials/extension.py`. Each row of a table names its source, page and reading method. Curves were read by eye from the page image, with the reading precision in the row. That precision is not a source-stated uncertainty.
 
 No table comes from an extension that was built and tested here, so every use is **UNVALIDATED**.
 

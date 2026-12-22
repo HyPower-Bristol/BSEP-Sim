@@ -1,6 +1,19 @@
+---
+no_source: "the page describes how stated errors are carried, and names their sources"
+facts:
+  Gives: The part of the uncertainty of each result that has a source, and the inputs that have none
+  features: [O13]
+  Command line: "`bsep uncertainty`"
+  Known error: The answer is always partial. Errors of the models are in it only where a held residual exists
+  Code: "`bsep_sim/optimise/uncertainty.py`, `bsep_sim/optimise/stated.py`, tests in `tests/test_uncertainty.py`"
+---
 # Known uncertainty
 
-`bsep uncertainty CONFIG`, `bsep_sim/optimise/uncertainty.py`, Results page What-if sensitivity in the app, section What-if sensitivity of the report. Tests: `tests/test_uncertainty.py`.
+```bash
+bsep uncertainty configs/demo_3kN_40bar.yaml --ipa-table
+```
+
+In the app it is on **What-if sensitivity** of the Results tab, and in the report in the section of the same name.
 
 **What it gives.** The part of the uncertainty of each result that has a source. Two sources are used and no others:
 

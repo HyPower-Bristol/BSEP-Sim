@@ -10,16 +10,17 @@ from __future__ import annotations
 import csv
 import functools
 import math
-from pathlib import Path
 
 import numpy as np
 from scipy.optimize import brentq, minimize_scalar
 
+from bsep_sim.textio import TABLES
+
 G0, SIGMA = 9.80665, 5.670374e-8
 CORE_EQ1 = 0.5 / 0.053             # Eq 1: length of undiminished velocity, exit diameters
 CORE = 52.5 * 12 / 43.14           # the longer core of the two engines measured in Fig 1 and 2 (12.5 and 14.6), above Eq 1
-MEASURED = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv"
-EMISSIVITY = Path(__file__).resolve().parents[2] / "data/extracted/hotgas/19730019075_Fig6-33_total_emissivity_water_vapour.csv"
+MEASURED = TABLES / "nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv"
+EMISSIVITY = TABLES / "hotgas/19730019075_Fig6-33_total_emissivity_water_vapour.csv"
 RE_TRANSITION = (1e5, 2e6)         # TN D-1275 p. 10: where the film coefficient peaks
 
 
@@ -181,7 +182,8 @@ def exit_gas(cfg, res) -> dict:
     o = cfg.operating
     p = {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **(o.prop or {})}
     c, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
-    kw = dict(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=cfg.chamber.eps, frozen=1 if o.frozen else 0)
+    pn = o.pc / getattr(res.perf, "pinj_over_pinf", 1.0)          # the nozzle of a finite-area combustor runs from a lower pressure
+    kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=cfg.chamber.eps, frozen=1 if o.frozen else 0)
     Te = c.get_Temperatures(**kw)[2] * 5 / 9 * o.eta_cstar ** 2
     mw, g = c.get_exit_MolWt_gamma(**kw)
     M = c.get_MachNumber(**kw)
@@ -189,7 +191,14 @@ def exit_gas(cfg, res) -> dict:
     sp = c.get_SpeciesMoleFractions(**{**kw, "frozen": 0})[1]
     x = lambda *n: next((float(sp[q][3]) for q in n if q in sp), 0.0)
     R = 8314.462618 / mw
-    pe = o.pc / c.get_PcOvPe(**kw)
+    pe = pn / c.get_PcOvPe(**kw)
+    if o.freeze_eps is not None and o.freeze_eps < cfg.chamber.eps:          # composition held from the freeze point. Viscosity, conductivity and Pr stay those above
+        from bsep_sim.thermochem import expansion
+        f = expansion.frozen_from(pn, o.of, o.freeze_eps, cfg.chamber.eps, o.ipa_dfh_source, o.fuel_T, o.prop)
+        mw, cp, _, _ = expansion.mixture(f.x, f.T_e)
+        R = 8314.462618 / mw
+        g, pe, Te = cp / (cp - R), pn / f.pc_over_pe, f.T_e * o.eta_cstar ** 2
+        M, x = f.u_e / math.sqrt(g * R * f.T_e), lambda *n: next((f.x[q.lstrip("*")] for q in n if q.lstrip("*") in f.x), 0.0)
     return dict(p=pe, T=Te, mach=M, gamma=g, R=R, rho=pe / (R * Te), V=M * math.sqrt(g * R * Te), mu=mu * 1e-4, k=k * 0.4184, pr=pr, x_h2o=x("H2O"), x_co2=x("*CO2", "CO2"),
                 x_co=x("*CO", "CO"), x_h2=x("*H2", "H2"), T_chamber=float(res.perf.tc) * o.eta_cstar ** 2)
 

@@ -7,6 +7,8 @@ import csv
 import sys
 from pathlib import Path
 
+from bsep_sim.textio import EXAMPLES
+
 COMMANDS = ("flight", "vehicle", "apogee")
 
 
@@ -141,7 +143,7 @@ def _vehicle(a):
     from bsep_sim.flight import vehicle_import as vi
     from bsep_sim.flight.config import FlightConfig
     imp = vi.read(a.file)
-    base = load_flight(a.base or Path(__file__).resolve().parents[2] / "configs" / "flight_example.yaml")
+    base = load_flight(a.base or EXAMPLES / "flight_example.yaml")
     d, notes = vi.merge(imp, base.model_dump(mode="json"))
     cfg = FlightConfig.model_validate(d)
     print(f"{imp.name} ({imp.source}): {len(imp.stages)} stage(s), length {imp.stages[-1].x_aft:.3f} m, body radius {imp.nose['radius'] * 1e3:.1f} mm")

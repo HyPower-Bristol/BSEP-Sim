@@ -70,11 +70,13 @@ class StudyResult:
 
     def summary(self):
         i, b = self.info, self.best
-        lines = [f"study {self.spec.name}: {i.get('status')}, {i.get('n_designs')} designs ({i.get('n_ok')} ok, {i.get('n_infeasible')} infeasible, {i.get('n_failed')} failed), "
+        lines = [f"study {self.spec.name}: {i.get('status')}, {i.get('n_designs')} designs ({i.get('n_ok')} ok, {i.get('n_not_checked', 0)} within the limits but NOT CHECKED, {i.get('n_infeasible')} infeasible, {i.get('n_failed')} failed), "
                  f"{i.get('elapsed_s', 0):.0f} s, method {self.spec.method.name}"]
         if b:
             lines.append("best (id %d): " % b["id"] + ", ".join(f"{p} = {b[p]:.5g}" if isinstance(b[p], float) else f"{p} = {b[p]}" for p in self.variable_names))
             lines.append("  " + ", ".join(f"{c} = {b[c]:.5g}" for c in self.designs.columns if c.startswith("obj:")))
+            if b.get("status") == "not checked":
+                lines.append(f"  {b['reason']}")
         else:
             lines.append("no feasible design found")
         if len(self.pareto):
@@ -144,7 +146,8 @@ def _g(v):
     return f"{v:.5g}" if isinstance(v, float) else str(v)
 
 
-COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study")
+COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study", "basis")
+BASIS = ("not_checked", "wall_2d")                 # what the verdict of a design rests on besides its numbers (evaluate.Problem.score)
 STORED = ("designs.csv", "spec.yaml", "base.yaml", "result.json", "pareto.csv", "sensitivity.csv", "best_config.yaml", "study.svg")
 
 
@@ -160,7 +163,7 @@ def read_designs(path):
         raise StoredDesigns(f"{path}: the file is empty")
     rows = list(csv.reader(io.StringIO(text)))
     lost = [c for c in COLUMNS if c not in rows[0]]
-    if lost and set(lost) <= {"code", "study"}:
+    if lost and set(lost) <= {"code", "study", "basis"}:
         raise StoredDesigns(f"{path}: the designs do not say which version of the code they came from")
     if lost:
         raise StoredDesigns(f"{path}: this is not a table of study designs (no column {', '.join(lost)})")
@@ -254,7 +257,7 @@ class Study:
         for _, r in df.iterrows():
             if isinstance(r.get("hash"), str):
                 self.cache[r["hash"]] = dict(tag=str(r.get("tag", "")).replace(" (cached)", ""), status="failed" if r["status"] == "failed" and all(r[c] != r[c] for c in need) else "ok", scored=r["status"], reason=r["reason"] if isinstance(r["reason"], str) and r["status"] == "failed" else "", elapsed_s=r["elapsed_s"],
-                                             metrics={c: float(r[c]) for c in df.columns if "@" in c and not c.startswith(("obj:", "con:", "spread:")) and (r[c] == r[c] or c in need)})
+                                             metrics={c: float(r[c]) for c in df.columns if "@" in c and not c.startswith(("obj:", "con:", "spread:")) and (r[c] == r[c] or c in need)}, **(json.loads(r["basis"]) if isinstance(r.get("basis"), str) else {}))
 
     # -- evaluation ---------------------------------------------------------------------------------------------------
     def _cancelled(self):
@@ -314,7 +317,7 @@ class Study:
         sc = self.problem.score(rec)
         o, c = self.spec.objectives, self.spec.constraints
         row = dict(id=len(self.rows), hash=k, tag=rec.get("tag") or tag, cached=bool(rec.get("tag")) and rec.get("tag") != tag or k in self._warm_keys, status=sc["status"], reason=sc["reason"] or rec["reason"], feasible=sc["feasible"], violation=sc["violation"],
-                   scalar=self.problem.scalar(sc), elapsed_s=rec["elapsed_s"], code=self.code, study=self.id)
+                   scalar=self.problem.scalar(sc), elapsed_s=rec["elapsed_s"], code=self.code, study=self.id, basis=json.dumps({b: rec[b] for b in BASIS if rec.get(b)}))
         row.update({p: v[p] for p in self.vn})
         row.update(rec["metrics"])
         row.update({f"obj:{x.metric}@{x.case}": y for x, y in zip(o, sc["objs"])})
@@ -483,7 +486,7 @@ class Study:
         par = pd.DataFrame(self._pareto_rows())
         res = StudyResult(sp, df, None if b is None else b["id"], par, getattr(self, "sens", pd.DataFrame()), None, base=self.problem.base, _problem=self.problem)
         n = lambda s: int((df["status"] == s).sum()) if len(df) else 0  # noqa: E731
-        res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
+        res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_not_checked=n("not checked"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
                         elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, code=self.code, method=sp.method.name, seed=sp.method.seed, closest=self.closest_info())
         if b is not None and sp.verify and status == "done":
             res.verified = self._verify(b)

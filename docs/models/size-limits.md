@@ -1,9 +1,17 @@
+---
+stage: nozzle
+facts:
+  Gives: The throat, exit and length against what can be made, and the thrust, area ratio and pressure that would fit
+  features: [E12]
+  Known error: Agrees with hand values
+  Not covered: Wall, flange and jacket thickness
+  Used in: "[Nozzle stage](../guide/nozzle.md), Size limits. Config `limits`, `bsep size`"
+  Code: "`bsep_sim/engine/size_limits.py`, tests in `tests/test_contour_import.py`"
+no_source: "it compares sizes with the user's own limits"
+---
 # Size limits
 
-**What it does:** compares the throat, the exit and the length with what can be machined, printed or measured, and works out what would fit.
-**Code:** `bsep_sim/engine/size_limits.py`. **Tests:** `tests/test_contour_import.py`.
-
-**Status:** geometry and ideal sizing only. Checked by hand below.
+A design can be right on paper and too small to bore or too long for the machine. This check compares the throat, the exit and the length with your own limits, and works out what would fit.
 
 ## Use
 

@@ -1,0 +1,48 @@
+# Predicted over measured pressure drop of 45 printed channels, cooling march with Stimpson Eq 9, for three roughness measures of NTRS 20250001477 Table 7.6.
+# Written by tools/check_printed_friction.py
+channel,surface,Ra_line_um,Sa_filtered_um,Sa_primary_um,Sa_primary,Sa_filtered,Ra_line
+AB-51,as built,15.3,18.6,23.3,1.3385,1.1114,0.9411
+AB-53,as built,11.3,12.5,17.4,1.1404,0.849,0.7672
+AB-57,as built,19.3,22.2,31.6,1.5787,1.1782,1.0499
+AB-A2,as built,16.4,20.4,28.4,1.5432,1.1752,0.9785
+AB-A3,as built,18.3,22.3,29.2,1.5896,1.2729,1.0808
+AB-A4,as built,16.1,20.4,31.2,1.6211,1.1414,0.9355
+AB-B1,as built,18.9,21.8,28.2,1.5291,1.2371,1.0994
+AB-54-L,as built,11.8,12.7,18.1,1.1404,0.8146,0.75
+AB-55-R,as built,9.8,11.3,15.5,0.9608,0.6955,0.5741
+AB-56-R,as built,18.4,22.1,28.2,1.32,1.08,0.9268
+AB-58-R,as built,18.3,26.1,32.3,1.4343,1.2021,0.8956
+AFM-A1,abrasive flow,15.4,20.1,29.0,1.5459,1.1429,0.9121
+AFM-A2,abrasive flow,15.5,19.3,26.6,1.5169,1.1647,0.9667
+AFM-A3,abrasive flow,15.6,19.5,25.8,1.6805,1.3345,1.1043
+AFM-A4,abrasive flow,14.9,19.1,26.3,1.9203,1.4755,1.1933
+AFM-A6,abrasive flow,9.7,14.1,27.6,2.3682,1.3453,0.9069
+AFM-B1,abrasive flow,17.1,20.4,26.9,1.5013,1.1958,1.0318
+AFM-B2,abrasive flow,16.0,20.4,25.3,1.5147,1.269,1.0342
+AFM-B3,abrasive flow,13.2,18.3,22.5,1.5018,1.2657,0.9491
+AFM-B4,abrasive flow,11.7,16.5,20.9,1.686,1.3829,1.0059
+AFM-B5,abrasive flow,11.9,16.8,22.6,1.802,1.4076,1.0258
+AFM-B6,abrasive flow,11.7,16.1,21.4,1.8984,1.495,1.1099
+CM-A2,chemical milling,4.2,6.7,12.4,2.0817,0.9894,0.9894
+CM-A4,chemical milling,6.0,8.8,13.5,2.0932,1.0717,0.8155
+CM-A6,chemical milling,9.0,11.6,15.1,1.6985,1.3104,0.9327
+CM-B1,chemical milling,4.9,7.0,14.3,2.1867,0.8553,0.8553
+CM-B2,chemical milling,4.4,6.3,12.2,1.8505,0.8693,0.8693
+CM-B3,chemical milling,5.7,7.6,11.3,1.8012,0.8395,0.8395
+CM-B4,chemical milling,5.4,7.4,12.6,2.0116,0.825,0.825
+CM-B5,chemical milling,7.3,8.9,13.1,1.6371,0.9965,0.588
+CM-B6,chemical milling,7.2,9.1,13.7,1.7007,1.0306,0.5856
+CMP-A2,chemical mechanical polishing,5.1,6.8,12.7,2.1192,0.7667,0.7667
+CMP-A3,chemical mechanical polishing,3.6,5.3,11.8,2.3227,0.9059,0.9059
+CMP-A4,chemical mechanical polishing,6.7,8.6,14.0,1.8638,1.0486,0.5883
+CMP-A5,chemical mechanical polishing,5.7,10.3,13.0,1.8952,1.4742,0.6528
+CMP-A6,chemical mechanical polishing,4.8,6.5,12.8,2.0262,0.7273,0.7273
+CMP-A7,chemical mechanical polishing,8.3,10.6,18.6,1.8181,1.07,0.7486
+CMP-A8,chemical mechanical polishing,5.1,7.1,17.0,2.556,0.6963,0.6963
+CMP-B1,chemical mechanical polishing,6.8,9.4,16.4,2.194,1.2243,0.6101
+CMP-B3,chemical mechanical polishing,3.7,6.5,15.6,2.6165,0.8007,0.8007
+CMP-B4,chemical mechanical polishing,7.5,9.9,15.6,1.9841,1.2408,0.6997
+CMP-B5,chemical mechanical polishing,5.8,8.5,14.1,2.1864,1.176,0.7004
+CMP-B6,chemical mechanical polishing,4.6,6.5,15.3,2.4287,0.7494,0.7494
+CMP-B7,chemical mechanical polishing,5.4,7.1,11.9,1.9003,0.7272,0.7272
+CMP-B8,chemical mechanical polishing,7.3,10.2,15.7,1.9783,1.2792,0.6158

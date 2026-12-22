@@ -35,7 +35,7 @@ def demo(chamber=None, operating=None, **kw):
 
 def _tips():
     out = {}
-    for r in csv.DictReader(x for x in (ROOT / "data/extracted/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv").read_text(encoding="utf-8").splitlines() if x[0] != "#"):
+    for r in csv.DictReader(x for x in (ROOT / "bsep_sim/tables/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv").read_text(encoding="utf-8").splitlines() if x[0] != "#"):
         out.setdefault(r["engine"], []).append((float(r["distance_ft"]) * 12 / float(r["exit_diameter_in"]), float(r["velocity_ft_s"]) / float(r["exit_velocity_ft_s"])))
     return out
 

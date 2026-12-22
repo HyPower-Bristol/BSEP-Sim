@@ -52,7 +52,7 @@
       + TM.card('sec-verdict', 'after-fire', 'Verdict', 'with the inferred values, against the measurement', '<div id="t6Verd"></div><div id="t6Hand"></div>') + TM.card('sec-traces', 'after-fire', 'Traces against the prediction', 'measured, with the steady window and the predicted values', '<div id="t6Pl"></div><div id="t6Tr"></div>') + TM.card('sec-res', 'after-fire', 'Prediction against the measurement', 'blind, then with the inferred values', '<div id="t6Res"></div>'),
       '<div class="panelbox"><div id="t6In"></div><div class="act" style="padding:6px 0"><button class="bt sm def" id="afRun">Compare with the prediction</button><span class="hint" id="t6Msg"></span></div></div>'),
     async after() {
-      this.fillIn(); const a = TM.af;
+      this.fillIn(); const a = TM.af; if (!a) return;                    /* no frozen copy is open yet */
       if (!a.fires) { try { a.fires = (await engine.run('datafiles', { fires: true })).files.map(f => Object.assign({ path: f }, fireInfo(f))).filter(x => x.kind); } catch (e) { if (!e.superseded) C.log('Fires: ' + e.message, 'w'); a.fires = []; } }
       if (!a.files) { try { a.files = (await engine.run('datafiles', { q: 'uploads/' })).files; } catch (e) { a.files = []; } }
       if (!a.hwfiles) { try { a.hwfiles = (await engine.run('hardware_files', {})).files; } catch (e) { a.hwfiles = []; } }

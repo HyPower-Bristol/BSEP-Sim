@@ -17,7 +17,7 @@ from pathlib import Path
 from bsep_sim.textio import input_file
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ("data/extracted", "data/gas_side", "data/external")          # the tables the models read
+DATA = ("bsep_sim/tables",)          # the tables the models read
 PACKAGES = ("numpy", "scipy", "CoolProp", "rocketcea", "feos", "scikit-fem")
 
 

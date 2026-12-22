@@ -1,9 +1,16 @@
+---
+stage: nozzle
+facts:
+  Predicts: Force, pressure and heating of the exhaust on a deflector or the ground, and the plume radiation on a surface nearby
+  features: [D07]
+  Known error: Shock on a published deflector within 2 %. The axis velocity is at or above every reading of two large engines
+  Not covered: UNVALIDATED for a small engine. No soot, no base heating by turned-back gas, no water cooling
+  Used in: "[Nozzle stage](../guide/nozzle.md), Exhaust on the stand. `bsep exhaust`"
+  Code: "`bsep_sim/nozzle/exhaust.py`, tests in `tests/test_nozzle_exhaust.py`"
+---
 # Exhaust on the stand
 
-**What it does:** gives the force, pressure and heating of one engine's exhaust on a deflector or on the ground, and the plume radiation on a surface beside the plume or in the exit plane.
-**Code:** `bsep_sim/nozzle/exhaust.py`. **Tests:** `tests/test_nozzle_exhaust.py`.
-
-**Status: UNVALIDATED.** No measured deflector or plume of a small engine is held. Each part is checked by hand or against a published case below.
+This page gives the loads that one engine puts on its test stand. The exhaust pushes on a deflector and heats it, and the plume radiates to the surfaces beside it.
 
 ## Use
 
@@ -23,23 +30,39 @@ bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 
 
 ## Method
 
-**Force.** The jet carries the momentum of the thrust F at any distance. A plate at angle δ takes F sin²δ along the jet and F sin δ cos δ across it. A curve behind the plate that turns the gas to 90° brings these to F and F cos δ. A wedge splits the jet and the forces across it cancel (TN D-1275, Eq. 10 to 14).
+### Force
 
-**Jet.** The report plots the velocity contours of two LOx/RP-1 engines. They kept their exit velocity on the axis for 12.5 and 14.6 exit diameters, where Eq. 1 gives 9.4. The longer is used here. Past it the velocity is the highest of three: the straight line between the contour tips of each engine, and 6.17 D / x (Eq. 2).
+The jet carries the momentum of the thrust F at any distance. A plate at angle δ takes F sin²δ along the jet and F sin δ cos δ across it. A curve behind the plate that turns the gas to 90° brings these to F and F cos δ. A wedge splits the jet and the forces across it cancel ([@evans1963deflector], Eq. 10 to 14).
 
-**Separated nozzle.** The loads need a nozzle that flows full. When the nozzle is separated the calculation stops and says NOT CHECKED.
+### Jet
 
-**Pressure.** The exit flow passes an oblique shock that turns it along the plate. If the plate is too steep for that, the shock stands off and the pressure is the stagnation pressure behind a normal shock. Past the core the pressure above ambient falls with velocity squared. Later shocks along the plate can locally be stronger than the first.
+The report plots the velocity contours of two LOx/RP-1 engines. They kept their exit velocity on the axis for 12.5 and 14.6 exit diameters, where Eq. 1 gives 9.4. The longer is used here. Past it the velocity is the highest of three: the straight line between the contour tips of each engine, and 6.17 D / x (Eq. 2).
 
-**Heat.** The film coefficient behind the shock is that of a turbulent layer on a flat plate, Nu = 0.0296 Re^0.8 Pr^⅓ (Eq. 3). The report places its peak where the layer turns turbulent, at a Reynolds number of 10⁵ to 2 x 10⁶. Those two give the range. **With the shock standing off, the heat is reported as NOT CHECKED**, since the relation has no stagnation point.
+### Separated nozzle
 
-**Plate.** The time to the highest temperature is the exact solution for a plate insulated behind it, with constant properties.
+The loads need a nozzle that flows full. When the nozzle is separated the calculation stops and says NOT CHECKED.
 
-**Radiation.** The plume is a cylinder of the exit radius, as long as the core. Water vapour has the emissivity of NASA SP-3080, Fig. 6-33, at 1 atm. Carbon dioxide has the relation of the [gas radiation](heat-radiation.md) model. The low value takes the gas at its exit temperature. The high value takes it at the chamber temperature, which stands in for burning with the outside air.
+### Pressure
+
+The exit flow passes an oblique shock that turns it along the plate. If the plate is too steep for that, the shock stands off and the pressure is the stagnation pressure behind a normal shock. Past the core the pressure above ambient falls with velocity squared. Later shocks along the plate can locally be stronger than the first.
+
+### Heat
+
+The film coefficient behind the shock is that of a turbulent layer on a flat plate, Nu = 0.0296 Re^0.8 Pr^⅓ (Eq. 3). The report places its peak where the layer turns turbulent, at a Reynolds number of 10⁵ to 2 x 10⁶. Those two give the range. **With the shock standing off, the heat is reported as NOT CHECKED**, since the relation has no stagnation point.
+
+### Plate
+
+The time to the highest temperature is the exact solution for a plate insulated behind it, with constant properties.
+
+### Radiation
+
+The plume is a cylinder of the exit radius, as long as the core. Water vapour has the emissivity of [@ludwig1973handbook], Fig. 6-33, at 1 atm. Carbon dioxide has the relation of the [gas radiation](heat-radiation.md) model. The low value takes the gas at its exit temperature. The high value takes it at the chamber temperature, which stands in for burning with the outside air.
 
 ## Checks
 
-**The Saturn C-1 deflector** (TN D-1275: Mach 3.12, γ 1.2, 30°, 9.3 psia, 3260 °R):
+### The Saturn C-1 deflector
+
+The report is [@evans1963deflector] ( Mach 3.12, γ 1.2, 30°, 9.3 psia, 3260 °R):
 
 | Behind the shock | Published | Here |
 |---|---|---|
@@ -50,7 +73,9 @@ bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 
 
 The report does not print its steel properties. With room-temperature values the time here is about a quarter shorter, on the safe side.
 
-**Measured exhaust velocity.** Two LOx/RP-1 engines at sea level (Figs 1 and 2, `data/extracted/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv`), as a share of exit velocity. The first two rows are read between the contour tips on logarithmic scales, the rest at the tips:
+### Measured exhaust velocity
+
+Two LOx/RP-1 engines at sea level (Figs 1 and 2, `bsep_sim/tables/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv`), as a share of exit velocity. The first two rows are read between the contour tips on logarithmic scales, the rest at the tips:
 
 | Exit diameters | Engine | Measured | Here |
 |---|---|---|---|
@@ -63,7 +88,7 @@ The report does not print its steel properties. With room-temperature values the
 
 The value used is at or above every tip and every reading between them. Far from the nozzle it is several times higher, because a hot jet slows sooner than the cold jets behind Eq. 2. Both engines are far larger than the ones here and burn another fuel, so another exhaust can lie higher. **UNVALIDATED.**
 
-**By hand**
+### By hand
 
 - 1000 N at 30°: 1000 x 0.25 = 250 N along and 1000 x 0.5 x 0.866 = 433 N across.
 - Exit flow of the demo engine: ρ V² A = 0.1928 x 2291.9² x 0.002995 = 3033 N, less 33 N for the exit pressure below ambient, is 3000 N, the thrust.
@@ -72,11 +97,11 @@ The value used is at or above every tip and every reading between them. Far from
 
 ## Limits
 
-- **Soot is not in it.** A kerosene exhaust radiates far more than its gas. The result says so when the fuel is RP-1.
-- **No convective base heating.** One engine at sea level draws cold air past its base. Several engines, or altitude, can turn hot gas back onto it, and that is not covered.
+- Soot is not in it. A kerosene exhaust radiates far more than its gas. The result says so when the fuel is RP-1.
+- There is no convective base heating. One engine at sea level draws cold air past its base. Several engines, or altitude, can turn hot gas back onto it, and that is not covered.
 - Water cooling, ablation, concrete spalling, noise and gas reflected back to the engine are not covered.
 - Emissivity is for a dilute gas at 1 atm. A higher water content raises it by up to about 15 %.
 
-## Sources
+## References
 
-R. L. Evans and O. L. Sparks, *Launch deflector design criteria and their application to the Saturn C-1 deflector*, [NASA TN D-1275](https://ntrs.nasa.gov/citations/19630004149), 1963. C. B. Ludwig, W. Malkmus, J. E. Reardon and J. A. L. Thomson, *Handbook of infrared radiation from combustion gases*, [NASA SP-3080](https://ntrs.nasa.gov/citations/19730019075), 1973. Ames Research Staff, NACA Report 1135, 1953.
+<!-- references -->

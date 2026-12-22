@@ -34,6 +34,23 @@ def cea_pc_over_pe(pc_pa, of, eps, dfh_source, frozen=False, prop=None):
     return c.get_PcOvPe(Pc=pc_pa * cea.PSIA_PER_PA, MR=of, eps=eps, frozen=1 if frozen else 0)
 
 
+def expansion_of(cfg) -> dict:
+    """The options of an engine config that change its expansion: contraction ratio of a finite-area combustor and freeze point. None where they are off."""
+    from bsep_sim.engine.analysis import chamber_contraction
+    o = cfg.operating
+    return dict(finite_area_cr=chamber_contraction(cfg) if o.finite_area else None, freeze_eps=o.freeze_eps)
+
+
+def pc_over_pe(pc_pa, of, eps, dfh_source, frozen=False, prop=None, finite_area_cr=None, freeze_eps=None):
+    """Injector-end pressure over the static pressure at area ratio eps, with the finite-area combustor and the freeze point of thermochem/expansion.py."""
+    from bsep_sim.thermochem import expansion
+    loss = expansion.finite_area(pc_pa, of, finite_area_cr, dfh_source, 298.15, prop).pinj_over_pinf if finite_area_cr else 1.0
+    pn = pc_pa / loss
+    if freeze_eps is not None:
+        return loss * expansion.frozen_from(pn, of, freeze_eps, eps, dfh_source, 298.15, prop).pc_over_pe
+    return loss * cea_pc_over_pe(pn, of, eps, dfh_source, frozen, prop)
+
+
 def kalt_badal_thrust_coefficient(pc, p_amb, p_i, eps_i, eps_e, cf_vac_i):
     """Kalt-Badal Eq (6) divided by p_c A_t. Returns (CF, case, eps_0.95). Requires 1 < eps_i <= eps_e."""
     if not 1.0 < eps_i <= eps_e:

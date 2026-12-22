@@ -104,7 +104,8 @@ def _row(row, ec, rho, mu):
                    cd_measured=True)
     if ec.cone_deg is not None:
         new["measured_cone_deg"] = new["full_cone_deg"] = ec.cone_deg
-    new.pop("scale", None)
+    for k in ("scale", "resized", "inlet_usual_length_mm"):
+        new.pop(k, None)
     return new
 
 

@@ -13,7 +13,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
-from bsep_sim.feed.spec import FeedSystem
+from bsep_sim.feed.spec import FeedSystem, ManifoldShape
+from bsep_sim.igniter.spec import IgniterStage
 from bsep_sim.injector.external import External
 from bsep_sim.injector.layout import Layout
 from bsep_sim.injector.types import Element, ElementType, check as _check_injector
@@ -28,6 +29,52 @@ class _M(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
+class PropellantComponent(_M):
+    """One component of a user-defined propellant: formula with its assigned enthalpy, or the name of a record in CEA's thermo.inp."""
+    formula: str | None = Field(None, description="chemical formula, for example C3H8O")
+    enthalpy: float | None = Field(None, description="assigned enthalpy at T_ref, J/mol (enthalpy of formation plus the sensible part)")
+    T_ref: float = Field(298.15, gt=0, description="temperature of that enthalpy, K")
+    thermo_name: str | None = Field(None, description="record of CEA's thermo.inp in place of formula and enthalpy, for example CH3OH(L)")
+    cp: float | None = Field(None, gt=0, description="liquid heat capacity, J/(kg K): carries the enthalpy from T_ref to the injection temperature")
+    mass_fraction: float = Field(1.0, gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _source(self):
+        if self.thermo_name is None and (self.formula is None or self.enthalpy is None):
+            raise ValueError("give formula and enthalpy, or thermo_name")
+        if self.thermo_name is not None and (self.formula is not None or self.enthalpy is not None):
+            raise ValueError("thermo_name replaces formula and enthalpy: give one or the other")
+        return self
+
+    def component(self, i=0):
+        from bsep_sim.thermochem import userprop as up
+        if self.thermo_name is not None:
+            c = up.from_thermo(self.thermo_name)
+        else:
+            c = dict(name=f"component {i + 1}", formula=up.parse_formula(self.formula), h=self.enthalpy, T_ref=self.T_ref)
+        return dict(c, w=self.mass_fraction, cp=self.cp)
+
+
+class UserPropellant(_M):
+    """A propellant that is not in the list: components, or the reactant lines of a CEA input (docs/models/propellants.md)."""
+    name: str = Field(min_length=1, max_length=40)
+    components: list[PropellantComponent] | None = Field(None, min_length=1, max_length=8)
+    card: str | None = Field(None, description="CEA reactant lines (fuel/oxid NAME formula wt%= h,cal= t(k)=) in place of components")
+    density: float | None = Field(None, gt=0, description="liquid density at the injector, kg/m3 (needed for injector sizing and tank volumes)")
+
+    @model_validator(mode="after")
+    def _check(self):
+        if (self.components is None) == (self.card is None):
+            raise ValueError("user propellant: give components or a card")
+        self.spec
+        return self
+
+    @property
+    def spec(self):
+        from bsep_sim.thermochem import userprop as up
+        return up.spec(self.name, up.from_card(self.card) if self.card is not None else [c.component(i) for i, c in enumerate(self.components)])
+
+
 class Operating(_M):
     pc: float = Field(gt=0, description="chamber pressure, Pa (injector-end stagnation)")
     of: float = Field(gt=0, description="oxidiser/fuel mass ratio")
@@ -35,16 +82,22 @@ class Operating(_M):
     p_amb: float = Field(101325.0, gt=0, description="ambient pressure, Pa")
     ipa_dfh_source: Literal["chao_rossini_1965", "snelson_skinner_1961", "parks_1950"] = "chao_rossini_1965"
     fuel_T: float = Field(293.15, gt=0, description="fuel injection temperature, K (after the jacket if fuel-cooled)")
-    fuel: Literal["IPA", "ETHANOL", "METHANE", "RP1"] = Field("IPA", description="RP1: CEA RP-1 card, coolant properties "
+    fuel: Literal["IPA", "ETHANOL", "METHANE", "RP1", "USER"] = Field("IPA", description="USER: the block user_fuel. RP1: CEA RP-1 card, coolant properties "
                                                               "from an n-dodecane surrogate (UNVALIDATED)")
     fuel_water: float = Field(0.0, ge=0, lt=0.5, description="water mass fraction of the fuel stream (IPA or ETHANOL "
                               "blends): performance, sizing and feed only; cooling unavailable (docs/models/propellants.md)")
-    oxidizer: Literal["LOX", "N2O"] = Field("LOX", description="N2O: self-pressurised, injected as saturated liquid at ox_T")
+    user_fuel: UserPropellant | None = Field(None, description="user-defined fuel, used when fuel is USER")
+    user_oxidizer: UserPropellant | None = Field(None, description="user-defined oxidiser, used when oxidizer is USER")
+    oxidizer: Literal["LOX", "N2O", "USER"] = Field("LOX", description="USER: the block user_oxidizer. N2O: self-pressurised, injected as saturated liquid at ox_T")
     ox_T: float | None = Field(None, gt=0, description="oxidiser injection temperature, K; None = CEA LOx at 90.17 K; "
                                                        "required for N2O (tank temperature, below 309.5 K)")
     ox_p: float | None = Field(None, gt=0, description="oxidiser injection pressure, Pa; N2O: None or below p_sat(ox_T) "
                                "= saturated liquid at ox_T (enthalpy of the CEA card)")
     frozen: bool = Field(False, description="CEA nozzle expansion: False = shifting equilibrium")
+    freeze_eps: float | None = Field(None, ge=1, description="freeze point: equilibrium to this area ratio, composition held from there on "
+                                     "(1 = throat; None = no freeze point; not with frozen)")
+    finite_area: bool = Field(False, description="finite-area combustor: the gas is heated while it moves, so the nozzle runs from a lower stagnation "
+                              "pressure than the injector end (CEA, at the contraction ratio of the chamber)")
 
     @model_validator(mode="after")
     def _ox_state(self):
@@ -53,14 +106,20 @@ class Operating(_M):
                 raise ValueError("oxidizer N2O needs ox_T (tank temperature)")
             if not 182.4 < self.ox_T < 309.52:
                 raise ValueError("oxidizer N2O: ox_T must be liquid, 182.4 K (triple point) < ox_T < 309.52 K (critical)")
+        for sel, blk in (("fuel", "user_fuel"), ("oxidizer", "user_oxidizer")):
+            if (getattr(self, sel) == "USER") != (getattr(self, blk) is not None):
+                raise ValueError(f"{sel} USER and the block {blk} go together")
         if self.fuel_water and self.fuel not in ("IPA", "ETHANOL"):
             raise ValueError("fuel_water is defined for IPA and ETHANOL only")
+        if self.frozen and self.freeze_eps is not None:
+            raise ValueError("choose frozen (at the chamber) or freeze_eps, not both")
         return self
 
     @property
     def prop(self):
         from bsep_sim.thermochem.cea import fuel_spec
-        return dict(fuel=fuel_spec(self.fuel, self.fuel_water), ox=self.oxidizer, ox_T=self.ox_T, ox_p=self.ox_p)
+        return dict(fuel=self.user_fuel.spec if self.user_fuel else fuel_spec(self.fuel, self.fuel_water),
+                    ox=self.user_oxidizer.spec if self.user_oxidizer else self.oxidizer, ox_T=self.ox_T, ox_p=self.ox_p)
 
 
 class Chamber(_M):
@@ -243,6 +302,9 @@ class Cooling(_M):
     T_in: float = Field(gt=0, description="coolant inlet temperature, K")
     flow_fraction: float = Field(1.0, gt=0, le=1.0, description="fraction of that propellant's flow through the jacket")
     correlation: Literal["dittus_boelter", "spencer_rousar"] = "dittus_boelter"
+    curvature: Literal["none", "taylor"] = Field("none", description="path-curvature factor of a helical or contoured channel on the coolant h at "
+                                                 "the liner face and on friction (Taylor 1968 and 1970 after Ito, bsep_sim.heat.curvature); UNVALIDATED for "
+                                                 "liquid coolants")
     n_stations: int = Field(150, ge=20)
     manifold: Manifold | None = Field(None, description="ring inlet/outlet headers (single layout only)")
 
@@ -419,6 +481,10 @@ class Screens(_M):
     """Optional survival screens in analyze(); each off by default."""
     axial_conduction: bool = Field(False, description="axial conduction fin screen at the throat (bsep_sim.heat.axial)")
     ipa_decomposition: bool = Field(False, description="IPA decomposition exposure along the jacket (bsep_sim.heat.decomposition)")
+    supercritical_regime: bool = Field(False, description="buoyancy and acceleration groups of the coolant above its critical pressure "
+                                       "(bsep_sim.heat.curvature)")
+    wall_section: bool = Field(False, description="hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the "
+                               "march (bsep_sim.heat.wall_section)")
 
 
 class Film(_M):
@@ -469,6 +535,8 @@ class Transient(_M):
                                                       "the chamber; higher = a back-pressure (relief) element at the "
                                                       "jacket outlet that keeps the coolant pressurised at shutdown")
     t_after: float = Field(6.0, gt=0, le=MAX_TIME, description="time simulated after cut-off, s")
+    soak_time: float | None = Field(None, gt=0, le=3600, description="heat soak-back and boil-off of the coolant left in the jacket: seconds "
+                                    "simulated after the coolant flow has stopped, at the pressure p_hold (None = off)")
     ael_file: str | None = Field(None, description="ael: HDF5 path")
     channels: dict[str, str] = Field({"pc": "PTX101", "fuel_mdot": "M730", "ox_mdot": "M801", "inj_p": "PTX105"},
                                      description="ael: channel ids for pc, fuel_mdot, ox_mdot (inj_p is not used)")
@@ -552,6 +620,48 @@ class OrificeInjector(_M):
     n2o_model: Literal["nhne", "spi", "hem"] = "nhne"
 
 
+class InjectorFace(_M):
+    """Injector face heat flux and steady face-plate temperature (bsep_sim.heat.injector_face; docs/models/heat-injector-face.md). Needs an
+    injector or orifice_injector block and a feed block. The fuel stands behind the plate."""
+    thickness: float = Field(gt=0, le=0.1, description="face plate thickness between the fuel gallery and the chamber, m")
+    material: Literal[LINERS] | None = Field(None, description="plate material condition (None = the liner)")
+    gallery_height: float | None = Field(None, gt=0, description="height of the fuel gallery behind the plate, m (sets the back-face coefficient)")
+    h_back: float | None = Field(None, gt=0, description="back-face coefficient, W/(m2 K), in place of gallery_height")
+    heat_flux: float | None = Field(None, gt=0, description="gas-side heat flux on the face, W/m2 (None = range from the OMS platelet injector data)")
+    T_limit: float | None = Field(None, gt=0, description="plate temperature limit, K (the user's, none assumed)")
+
+    @model_validator(mode="after")
+    def _one_back(self):
+        if (self.gallery_height is None) == (self.h_back is None):
+            raise ValueError("injector_face needs exactly one of gallery_height and h_back")
+        return self
+
+
+class Uncooled(_M):
+    """Chamber without a coolant jacket, for short fires (bsep_sim.heat.uncooled; docs/models/heat-uncooled.md). Replaces the cooling block. With a film
+    block the heat sink is film-cooled only."""
+    concept: Literal["heat_sink", "radiation", "ablative"]
+    thickness: Station3 = Field(description="wall thickness at the chamber, throat and exit, m")
+    material: Literal[LINERS] | None = Field(None, description="wall material condition (None = the liner); not for ablative")
+    conductivity: float | None = Field(None, gt=0, description="another material: conductivity, W/(m K), with cp and density")
+    cp: float | None = Field(None, gt=0, description="another material: heat capacity, J/(kg K)")
+    density: float | None = Field(None, gt=0, description="another material: density, kg/m3")
+    burn: float = Field(5.0, gt=0, le=600, description="burn time, s (heat sink and ablative)")
+    T_start: float = Field(293.15, gt=0, description="wall temperature before the fire, K")
+    emissivity: float | None = Field(None, gt=0, le=1, description="outer surface emissivity (needed for radiation, optional for the heat sink)")
+    T_limit: float | None = Field(None, gt=0, description="wall temperature limit, K (None = end of the material data)")
+    n_stations: int = Field(41, ge=10, le=400)
+
+    @model_validator(mode="after")
+    def _check(self):
+        user = [self.conductivity, self.cp, self.density]
+        if any(v is not None for v in user) and (None in user or self.material is not None):
+            raise ValueError("another material needs conductivity, cp and density together, and no material name")
+        if self.concept == "radiation" and self.emissivity is None:
+            raise ValueError("a radiation-cooled wall needs the emissivity of its outer surface (no default assumed)")
+        return self
+
+
 class NozzleLosses(_M):
     """Delivered-Isp losses beyond divergence (bsep_sim.nozzle.losses, bsep_sim.nozzle.kinetics; docs/models/nozzle-losses.md).
     Off unless this block is present. Both losses are UNVALIDATED for LOx/IPA."""
@@ -591,6 +701,8 @@ class EngineConfig(_M):
     cooling: list[Cooling] | None = Field(None, min_length=1)
     feed: "Feed | None" = None
     feed_system: FeedSystem | None = Field(None, description="tanks, lines, valves and pressurant bottle (bsep_sim.feed); used by `bsep feed` only")
+    manifold_shape: ManifoldShape | None = Field(None, description="shape of the jacket ring manifold (bsep_sim.feed.manifold); used by `bsep manifold` only")
+    igniter: IgniterStage | None = Field(None, description="igniter and its timing (bsep_sim.igniter); used by `bsep igniter` only")
     structures: Structures | None = None
     film: Film | None = None
     deposit: Deposit | None = None
@@ -601,11 +713,14 @@ class EngineConfig(_M):
     transient: Transient | None = None
     injector: Injector | None = None
     orifice_injector: OrificeInjector | None = None
+    injector_face: InjectorFace | None = Field(None, description="injector face heat flux and plate temperature (off by default)")
     losses: NozzleLosses | None = None
+    uncooled: Uncooled | None = Field(None, description="chamber without a jacket: heat sink, radiation-cooled or ablative wall (in place of cooling)")
     limits_profile: str | None = Field(None, description="named set of design limits that travel with this design (server: lpbf_in718); "
                                        "None = no limits beyond the feed margin")
     limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}; "
-                                "overrides the profile; a null entry removes one")
+                                "overrides the profile; a null entry removes one. T_wg_max: `material` names the liner it was "
+                                "measured on; for another liner the limit held for that liner is used")
     stated_errors: list[StatedError] | None = Field(None, description="errors of the inputs with their source; no error is assumed for an input that is not listed")
     liner: Literal[LINERS] = Field("IN718", description="liner material CONDITION (bsep_sim.materials.liner names; "
                                    "properties and sources in bsep_sim.materials.registry). IN718 conditions use the "
@@ -637,6 +752,8 @@ class EngineConfig(_M):
 
     @model_validator(mode="after")
     def _liner(self):
+        if self.uncooled is not None and self.cooling:
+            raise ValueError("uncooled replaces the cooling block: give one or the other")
         for k in self.cooling or []:
             if k.coolant == "ETHANOL" and self.operating.fuel != "ETHANOL":
                 raise ValueError("ETHANOL coolant needs operating.fuel ETHANOL")
