@@ -374,7 +374,7 @@ def parser():
     h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
     h.add_argument("-o", "--out", default=None, help="CSV path")
     h.add_argument("--transient", action="store_true", help="also run the config transient block and check it")
-    h.add_argument("--cfd", action="store_true", help="also check the OpenFOAM/FE data files (tools/handcalc_cfd.py)")
+    h.add_argument("--cfd", action="store_true", help="also check the CFD and FE result files of the repository, and say which of them cannot be checked")
     th = sub.add_parser("throttle", help="fixed hardware at other chamber pressures (thrust, Isp, wall and coolant "
                                          "temperatures, separation flag)")
     th.add_argument("config")
@@ -562,7 +562,8 @@ def _handcalc(a):
             checks += hc.transient_checks(res, transient(res, cfg.transient or Transient(closeout_thickness=1e-3)))
             skipped = res.handcalc_skipped
     if a.cfd:
-        checks += hc._load_cfd_module().cfd_checks()
+        more, left = hc.cfd_checks()
+        checks, skipped = checks + more, [*skipped, *left]
     rows = hc.to_rows(checks)
     _table(rows, ["sim", "quantity", "hand", "sim_value", "unit", "ratio", "status"], fmt=".4g")
     n = hc.summarise(checks)

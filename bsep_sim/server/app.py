@@ -541,7 +541,7 @@ class Session:
 
     async def serve(self):
         await self.send(0, "hello", protocol=PROTOCOL, tiers=dict(tier1="performance, geometry, feed", tier2="cooling march"),
-                        stations=list(inputs.STATIONS), tasks=list(tier3.TASKS))
+                        stations=list(inputs.STATIONS), tasks=list(tier3.TASKS), unavailable=tier3.unavailable())
         try:
             while True:
                 text = await self.sock.receive_text()

@@ -2,7 +2,9 @@
 
 Every simulation here has a hand calculation next to it: one to a few lines of textbook formula that a student could do with a calculator, with the inputs listed. The hand value is worked out without calling the solver's own function for the quantity; shared inputs (chamber temperature, gamma, geometry, the coolant state at a station) come from the simulation and are listed. How close the two should be is written down before they are compared, and is never widened to pass.
 
-**Status:** 138 checks. 105 line up, 28 differ for a stated reason, 5 do not line up. Generated from `bsep_sim/validation/handcalc.py` and `tools/handcalc_cfd.py`; numbers are exactly what the code returns.
+**Status:** 138 checks. 105 line up, 28 differ for a stated reason, 5 do not line up. Generated from `bsep_sim/validation/handcalc.py` and `tools/handcalc_cfd.py`; numbers are exactly what the code returned.
+
+**Not in the repository:** `tools/handcalc_cfd.py`, which worked out the groups Gas-side CFD, Coolant CFD and Wall FE below, is not public. Those numbers stay as they were when the script was run. They cannot be worked out again from this repository, and `bsep handcalc CONFIG --cfd` lists them as NOT CHECKED. Every other group can be.
 
 Regenerate: `PYTHONPATH=. ~/.venvs/bsep-sim/bin/python -m bsep_sim.validation.handcalc docs` (about three minutes: it analyses the demo config, one transient, the flight example and the 2-D flow field). One config on the command line: `bsep handcalc configs/demo_3kN_40bar.yaml --out hand.csv`.
 

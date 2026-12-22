@@ -218,12 +218,24 @@ def stress(cfg, p, ctx):
                                 required_sf_yield=st.required_sf_yield, required_cycles=st.required_cycles))
 
 
+THREE_FIRES_TOOL = "tools/three_fires.py"
+NO_THREE_FIRES = ("The three-fire check is not part of this version, so the wall is not checked for repeated fires. It needs a design tool that is "
+                  "not in the public repository. The yield, shakedown, life, proof, burst, buckling and creep checks on this page do not need it.")
+
+
+def unavailable() -> dict:
+    """{task: reason} of the tasks whose code this copy does not hold. The pages show the reason in place of the run button."""
+    return {} if (prep.ROOT / THREE_FIRES_TOOL).is_file() else {"three_fires": NO_THREE_FIRES}
+
+
 def three_fires(cfg, p, ctx):
     """Three-fire survival check of the IN718 wall (tools/three_fires.py, structures/cyclic.py): a 2-D cyclic elastic-plastic
     slice at the throat and at the hottest station, five failure modes, a verdict per property bracket. Takes about 2 minutes per
     case per core. A 2-D slice cannot see the 3-D hot spot past the throat; the docs page says what that costs."""
     import sys
     import yaml
+    if "three_fires" in unavailable():
+        raise NotAvailable(NO_THREE_FIRES)
     _need_cooling(cfg)
     if cfg.structures is None:
         raise ValueError("no structures block in the config")

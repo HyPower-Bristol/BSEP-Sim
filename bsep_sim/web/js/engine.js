@@ -114,6 +114,8 @@ const engine = (() => {
 })();
 const ENG = () => engine.s;
 const T1 = () => engine.s.t1, T2 = () => engine.s.t2;
+/* why the server cannot run a task (its code is not in this copy), or '' */
+const noTask = name => ((engine.s.hello || {}).unavailable || {})[name] || '';
 const hasCooling = () => !!(engine.cfg && engine.cfg.cooling && engine.cfg.cooling.length);
 const coolIdx = () => 0;
 const designName = () => (engine.cfg && engine.cfg.name) || 'engine';

@@ -98,7 +98,7 @@
         sp('st-surv', 'survival', {}, 'Survival checks', () => { buildLife(); C.buildModel(); C.drawView(); });
         if (T2_() && T2_().summary && T2_().summary.T_wg_max_x_mm != null) sp('st-fe', 'wall2d', { x_mm: [SC.feX != null ? SC.feX : T2_().summary.T_wg_max_x_mm] }, 'Wall cell FE');
         if (t && t.d) sp('st-win', 'fig_sweep', { var: 'wall', values: [0.6, 0.8, 1, 1.2, 1.4, 1.7, 2] }, 'Liner thickness window');
-        sp('st-tfc', 'three_fires_cycles', { case: SC.tfCase || 'asis' }, 'Three-fire results on file');
+        if (!noTask('three_fires')) sp('st-tfc', 'three_fires_cycles', { case: SC.tfCase || 'asis' }, 'Three-fire results on file');
         if (kindCase() === 'startup' || kindCase() === 'shutdown') C.cases.ensure();
       }, 500);
       this.side(t);
@@ -141,7 +141,8 @@
           glance('idle', 'Throat growth, ring-restrained', 'st-throat-growth', nf(sv.throat_growth.eps_ring * 100, 2), '%', 'p_c ' + nf(sv.throat_growth.ring.dpc_frac * 100, 1) + ' %, thrust ' + nf(sv.throat_growth.ring.dthrust_frac * 100, 2) + ' %', 'sec-checks', 'Information'),
           tr ? glance(tr.over ? 'warn' : 'pass', 'Trapped liquid reaches MEOP after', 'st-trapped', nf(KIND.dT.to(tr.reach), 1), ku('dT'), tr.over ? 'Closed in after cut-off the jacket can pass MEOP: the soak-back bound is ' + nf(KIND.dT.to(tr.bound), 0) + ' ' + ku('dT') : '', 'sec-checks') : '');
       } else rows.push(glance(sv && sv.assessed === false ? 'idle' : 'idle', 'Survival checks', 'st-proof-burst', sv && sv.assessed === false ? 'not assessed' : 'running', '', sv && sv.assessed === false ? sv.why : '', 'sec-checks'));
-      if (tf) { const o = worstOverall(tf.rows); rows.push(glance(VERDICT[o][0], 'Three fires, as built', 'three-fires', VERDICT[o][1], '', 'Throat and hottest station, 2-D slice', 'sec-fires')); }
+      if (noTask('three_fires')) rows.push(glance('idle', 'Three fires, as built', 'three-fires', 'Not checked', '', 'The check is not part of this version', 'sec-fires'));
+      else if (tf) { const o = worstOverall(tf.rows); rows.push(glance(VERDICT[o][0], 'Three fires, as built', 'three-fires', VERDICT[o][1], '', 'Throat and hottest station, 2-D slice', 'sec-fires')); }
       h.innerHTML = '<table class="q">' + rows.join('') + '</table>';
     },
 
@@ -241,7 +242,7 @@
 
     /* ---------- three fires ---------- */
     tf() {
-      const o = q('#tfBody'); if (!o) return; const t = C.fresh('tf', { case: SC.tfCase || 'asis' }), disk = C.taskData('st-tfc');
+      const o = q('#tfBody'); if (!o) return; const gone = noTask('three_fires'); if (gone) { o.innerHTML = '<div class="banner stl">' + GL.idle + '<span><b>Not checked.</b> ' + H(gone) + '</span></div>'; return; } const t = C.fresh('tf', { case: SC.tfCase || 'asis' }), disk = C.taskData('st-tfc');
       const ctl = '<div class="act"><label>Heat-load case <select id="tfCase">' + [['asis', 'As in this design'], ['gas2.3x', '2.3x less heat'], ['JPLmed', 'JPL measured, median'], ['JPLhigh', 'JPL measured, highest'], ['JPLmed+PDMS', 'JPL median with silica layer'], ['JPLhigh+PDMS', 'JPL highest with silica layer']].map(c => '<option value="' + c[0] + '"' + (c[0] === (SC.tfCase || 'asis') ? ' selected' : '') + '>' + c[1] + '</option>').join('') + '</select></label><button class="bt sm def" id="tfRun">Run the three-fire check</button></div>';
       let rows = null, src = '';
       if (t && t.busy) { o.innerHTML = ctl + C.progBox('three_fires', 'Three fires'); return; }
@@ -254,7 +255,7 @@
         + '<div class="hint">The 2-D slice misses the 3-D hot spot past the throat; see the three-fire table for the verdict. ' + H(t && t.d ? (t.d.limits || []).slice(0, 1).join(' ') : 'Limit load, creep, low-cycle fatigue, ratchet and ductility, melting.') + '</div>';
     },
     tfCharts() {
-      const d = C.taskData('st-tfc'); if (!d || !d.found || !d.perfire.length) { ['#tf-c1', '#tf-c2'].forEach(i => { const e = q(i); if (e) e.innerHTML = emptyMsg(d && d.found === false ? 'No per-fire rows yet: run the three-fire check.' : 'Waiting'); }); return; }
+      const d = C.taskData('st-tfc'); if (!d || !d.found || !d.perfire.length) { ['#tf-c1', '#tf-c2'].forEach(i => { const e = q(i); if (e) e.innerHTML = emptyMsg(noTask('three_fires') ? 'Not checked: the three-fire check is not part of this version.' : d && d.found === false ? 'No per-fire rows yet: run the three-fire check.' : 'Waiting'); }); return; }
       const pf = d.perfire.filter(r => r.probe === 'hc' && r.hardening === 'kin'), groups = {}; pf.forEach(r => { (groups[r.station + ', ' + r.bracket] = groups[r.station + ', ' + r.bracket] || []).push(r); });
       const cols = ['--mod', '--s2', '--s1', '--s3', '--s4', '--s5'], mk = key => Object.keys(groups).map((k, i) => ({ n: k, c: cols[i % cols.length], x: groups[k].map(r => r.fire), y: groups[k].map(r => r[key]), dash: i % 2 ? '5 4' : null })), nfm = Math.max(...pf.map(r => r.fire));
       C.chart(q('#tf-c1'), { h: 150, series: mk('dEps_p_eq_pct'), xlo: 1, xhi: nfm, ylo: 0, xticks: Array.from({ length: nfm }, (_, i) => i + 1), unit: '%', dec: 2, xlab: 'Fire', xfmt: v => fmt(v, 0), tipTitle: x => 'Fire ' + fmt(x, 0), right: 150 });

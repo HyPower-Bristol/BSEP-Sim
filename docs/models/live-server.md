@@ -128,7 +128,7 @@ limits listed in `compute.DEFAULT_LIMITS` with their sources; override per reque
 
 ## Not wired yet
 
-States other than `fixed` on non-core inputs; `flow` needs `cfd.euler2d.from_engine` (reports `not_available` if missing). The three-fire check (`three_fires`) and the fixed-hardware off-design model (`engine/offdesign.py`, `engine/hardware.py`) are wired; this page used to list them as missing.
+States other than `fixed` on non-core inputs; `flow` needs `cfd.euler2d.from_engine` (reports `not_available` if missing). The three-fire check (`three_fires`) needs `tools/three_fires.py`, which is not in the public repository. Without it the task answers `not_available` with the reason, the `hello` message lists it under `unavailable`, and both apps show "Not checked" in place of the run button.
 
 `wall2d`, `engine_section`, `surface`, `flow` and the gallery use `bsep_sim/server/prep.py` (copied from `bsep_sim/ui`; the server no longer imports that package).
 

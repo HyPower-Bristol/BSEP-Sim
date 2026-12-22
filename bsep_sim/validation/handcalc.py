@@ -1762,13 +1762,25 @@ def manifold_cfd_checks(folder=None) -> list[HandCheck]:
     return out
 
 
-def _load_cfd_module():
+CFD_TOOL = "tools/handcalc_cfd.py"
+CFD_GROUPS = ("Gas-side CFD", "Coolant CFD", "Wall FE")          # worked out by CFD_TOOL, which is not in the public repository
+
+
+def cfd_checks() -> tuple[list[HandCheck], list[str]]:
+    """(hand checks of the CFD and FE result files, what could not be checked and why). The manifold CFD is checked by the code here. The
+    other groups need a script that is not in the public repository, and join in when a copy is there."""
     import importlib.util
-    path = _root() / "tools/handcalc_cfd.py"
-    spec = importlib.util.spec_from_file_location("handcalc_cfd", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    out = manifold_cfd_checks()
+    left = [] if out else ["Manifold CFD: its result files are in the repository (data/verification/manifold_cfd) and not in an installed copy"]
+    path = _root() / CFD_TOOL
+    if path.is_file():
+        spec = importlib.util.spec_from_file_location("handcalc_cfd", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        out += [k for k in mod.cfd_checks() if k.sim != "Manifold CFD"]
+    else:
+        left += [f"{g}: the script {CFD_TOOL} is not in the public repository" for g in CFD_GROUPS]
+    return out, left
 
 
 def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
@@ -1798,8 +1810,7 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
     fcfg = FlightConfig.model_validate(yaml.safe_load((root / flight_config).read_text(encoding="utf-8")))
     out += [(fcfg.name, k) for k in flight_checks(fcfg)]
     progress("OpenFOAM and FE data")
-    out += [("data/verification", k) for k in manifold_cfd_checks()]
-    out += [("data/verification", k) for k in _load_cfd_module().cfd_checks() if k.sim != "Manifold CFD"]
+    out += [("data/verification", k) for k in cfd_checks()[0]]
     return out
 
 
@@ -1811,8 +1822,8 @@ def _num(x, unit=""):
     return f"{x:.4g}" + (f" {unit}" if unit and unit != "-" else "")
 
 
-def render(items) -> str:
-    """Markdown page from collect()'s output."""
+def render(items, left=()) -> str:
+    """Markdown page from collect()'s output. left: the groups that could not be checked, with the reason."""
     checks = [c for _, c in items]
     n = summarise(checks)
     groups, order = {}, []
@@ -1827,7 +1838,7 @@ def render(items) -> str:
          "shared inputs (chamber temperature, gamma, geometry, the coolant state at a station) come from the simulation and are listed. "
          "How close the two should be is written down before they are compared, and is held fixed once the comparison is made.", "",
          f"**Status:** {len(checks)} checks. {n['lines up']} line up, {n['explained difference']} differ for a stated reason, "
-         f"{n['does not line up']} do not line up. Generated from `bsep_sim/validation/handcalc.py` and `tools/handcalc_cfd.py`; "
+         f"{n['does not line up']} do not line up. Generated from `bsep_sim/validation/handcalc.py`; "
          "numbers are exactly what the code returns.", "",
          "Regenerate: `PYTHONPATH=. ~/.venvs/bsep-sim/bin/python -m bsep_sim.validation.handcalc docs` (about three minutes: it analyses the demo "
          "config, one transient, the flight example and the 2-D flow field). One config on the command line: "
@@ -1865,7 +1876,8 @@ def render(items) -> str:
         for lab, c in rows:
             L += [f"- **{c.quantity}** [{lab}]. Expected: {c.expected} Inputs: " + "; ".join(f"{k} = {v}" for k, v in c.inputs.items()) + "."]
         L += ["", "</details>", ""]
-    L += ["## Not covered", "",
+    L += ["## Not covered", ""] + [f"- **Not checked.** {x}." for x in left] + ([""] if left else [])
+    L += [
           "Manifold ring velocity head for configs without a manifold block (the demo config has none; the manifold CFD data are covered instead), the 3-D Abaqus "
           "sector, the nozzle and plume CFD data, the injector CFD, and the plume shock-cell length (the plume solve of `euler2d` failed with a "
           "non-finite error when tried on 2026-12-16; the check is coded and runs when a plume block is present).", ""]
@@ -1876,7 +1888,7 @@ def write(path="docs/verification/hand-calcs.md", **kw):
     from pathlib import Path
     p = Path(path)
     p = p if p.is_absolute() else _root() / p
-    p.write_text(render(collect(**kw)), encoding="utf-8")
+    p.write_text(render(collect(**kw), cfd_checks()[1]), encoding="utf-8")
     return p
 
 

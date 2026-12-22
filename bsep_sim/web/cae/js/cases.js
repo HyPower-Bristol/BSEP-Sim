@@ -97,7 +97,7 @@
   const rc = C.renderCtx;
   C.renderCtx = () => {
     rc(); const el = q('#casesel'); if (!el) return; el.onclick = e => {
-      const r = e.currentTarget.getBoundingClientRect(), t = cs.task(), state = c => (c === 'Design point' ? '' : c === 'Three fires' ? '  (about 2 min when run)' : t && t.busy ? '  (calculating)' : cs.data() ? '  (ready)' : '  (about 1 min)');
+      const r = e.currentTarget.getBoundingClientRect(), t = cs.task(), state = c => (c === 'Design point' ? '' : c === 'Three fires' ? (noTask('three_fires') ? '  (not available)' : '  (about 2 min when run)') : t && t.busy ? '  (calculating)' : cs.data() ? '  (ready)' : '  (about 1 min)');
       C.menuAt(r.left, r.bottom, C.CASES.map(c => ({ t: c + state(c), f: () => cs.pick(c), cur: c === A.cs })));
     };
     cs.bar();
