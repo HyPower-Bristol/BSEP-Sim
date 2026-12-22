@@ -121,6 +121,11 @@ def estimate(cells, iterations, nprocs, s_per_cell_iter=SECONDS_PER_CELL_ITER, g
                 iterations=int(iterations))
 
 
+def job_estimate(job, nprocs):
+    """estimate() for a job.json: its iterations, or its time steps times the passes in each."""
+    return estimate(job["cells"], max(1, job["end"] / job["dt"] * job.get("passes", 1.0)), nprocs)
+
+
 def check_machine(est, mach=None, reserve_gb=RESERVE_GB):
     """Raises OpenFOAMError when the machine does not have the memory for the estimate."""
     m = mach or machine()
@@ -150,6 +155,7 @@ class Case:
     cells: int
     end: float                  # end time (iterations for a steady solver)
     dt: float = 1.0
+    passes: float = 1.0         # pressure-velocity passes per step, for the time estimate
     meta: dict = field(default_factory=dict)
 
 
@@ -218,7 +224,7 @@ def write_case(case, folder):
         with open(p, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
     _save(folder, dict(name=case.name, state="written", stages=[asdict(s) for s in case.stages], done=0, cells=case.cells,
-                       end=case.end, dt=case.dt, time=0.0, residuals={}, solver_seconds=0.0, created=time.time(), meta=case.meta))
+                       end=case.end, dt=case.dt, passes=case.passes, time=0.0, residuals={}, solver_seconds=0.0, created=time.time(), meta=case.meta))
     return folder
 
 
@@ -236,7 +242,7 @@ def _solver_alive(job):
     pid = job.get("solver_pid")
     if os.name == "nt" or not _pid_alive(pid):
         return False
-    out = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
     return bool(job.get("stage")) and job["stage"] in out
 
 
@@ -360,7 +366,7 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
     nprocs = int(job.get("nprocs", nprocs))
     try:
         inst = install or require_install()
-        est = estimate(job["cells"], max(1, job["end"] / job["dt"]), nprocs)
+        est = job_estimate(job, nprocs)
         if check_memory:
             job["machine"] = check_machine(est)
     except OpenFOAMError as e:
@@ -462,6 +468,6 @@ def _kill(proc):
 
 
 def measured_rate(job):
-    """Core-seconds per cell and iteration of a run, for estimate()."""
-    n = job["time"] / job["dt"]
+    """Core-seconds per cell and iteration (per pass, for a time-resolved run) of a run, for estimate()."""
+    n = job["time"] / job["dt"] * job.get("passes", 1.0)
     return job["solver_seconds"] * job["nprocs"] / (job["cells"] * n) if n > 0 else None

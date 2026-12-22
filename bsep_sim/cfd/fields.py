@@ -64,7 +64,9 @@ def load(folder, plane, rho):
     tri = Triangulation(a, b).triangles
     x, y = a[tri], b[tri]
     side = np.max(np.hypot(x - np.roll(x, 1, 1), y - np.roll(y, 1, 1)), axis=1)
-    keep = plane.inside(x.mean(1), y.mean(1)) & (side <= 8 * np.median(side))      # not across holes or outside the walls
+    height = abs((x[:, 1] - x[:, 0]) * (y[:, 2] - y[:, 0]) - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0])) / side
+    # not across holes, outside the walls, or along a curved wall (thin triangles that would cut its corner)
+    keep = plane.inside(x.mean(1), y.mean(1)) & (side <= 8 * np.median(side)) & (height > 0.1 * side)
     tri = tri[keep]
     used, tri = np.unique(tri, return_inverse=True)
     return dict(plane=plane.name, title=plane.title, labels=list(plane.labels), iteration=t, x=a[used], y=b[used],
@@ -79,11 +81,13 @@ def png(f, out):
     from matplotlib.tri import Triangulation
 
     tri = Triangulation(f["x"], f["y"], f["triangles"])
-    fig = Figure(figsize=(11, 5.2), dpi=110, layout="constrained")
+    tall = np.ptp(f["y"]) > 2 * np.ptp(f["x"])
+    fig = Figure(figsize=(6.5, 6) if tall else (11, 5.2), dpi=110, layout="constrained")
     FigureCanvasAgg(fig)
     for ax, (k, (label, unit)) in zip(fig.subplots(1, 2), QUANTITIES.items()):
         m = ax.tripcolor(tri, f[k], shading="gouraud", cmap="viridis")
         fig.colorbar(m, ax=ax, shrink=0.8)
+        ax.locator_params(axis="x", nbins=3 if tall else 7)
         ax.set(aspect="equal", xlabel=f["labels"][0], ylabel=f["labels"][1], title=f"{label}, {unit}")
     fig.savefig(out, format="png")
     return out
