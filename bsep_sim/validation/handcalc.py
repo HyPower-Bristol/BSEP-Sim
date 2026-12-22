@@ -1643,6 +1643,72 @@ def _root():
     return Path(__file__).resolve().parents[2]
 
 
+# Manifold CFD case (docs/verification/manifold-cfd-results.md): 9 stubs 1.5 x 3.0 x 40 mm, the last 30 mm a Darcy-Forchheimer
+# zone with f = 367.8 1/m, fed from a 6.4 mm square ring through a 6.4 mm square port 30 mm long.
+def _manifold_case():
+    rho, mu, n, a, b = 792.0, 2.0e-3, 9, 1.5e-3, 3.0e-3
+    mdot, side = 0.314, 6.4e-3
+    u = mdot / n / (rho * a * b)
+    dh = 2.0 * a * b / (a + b)
+    up = mdot / (rho * side ** 2)
+    q, qp = 0.5 * rho * u * u, 0.5 * rho * up * up
+    return dict(u=u, q=q, f=friction_factor(rho * u * dh / mu, 0.0), friction=friction_factor(rho * u * dh / mu, 0.0) * 0.040 / dh * q,
+                porous=0.5 * rho * 367.80 * 0.030 * u * u, up=up, qp=qp, fp=friction_factor(rho * up * side / mu, 0.0), side=side)
+
+
+MANIFOLD_CFD = _manifold_case()
+K_ENTRY = 0.5             # sharp-edged pipe entrance, on the pipe velocity head (textbook)
+
+
+def manifold_cfd_checks(folder=None) -> list[HandCheck]:
+    """Hand checks of the ring-manifold CFD pressures, coarse and fine mesh. `folder` holds coarse/ and fine/ summary.csv
+    (default data/verification/manifold_cfd)."""
+    import csv
+    from pathlib import Path
+    folder = Path(folder) if folder else _root() / "data/verification/manifold_cfd"
+    S, c = "Manifold CFD", MANIFOLD_CFD
+    q, qp = c["q"], c["qp"]
+    inp = {"fluid": "rho 792 kg/m3, mu 2e-3 Pa s", "stub": "1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m",
+           "flow": "0.314 kg/s over 9 stubs", "stub speed, head": f"{c['u']:.2f} m/s, {q / 1e3:.1f} kPa", "stub friction factor": _v(c["f"])}
+    out = []
+    for mesh in ("coarse", "fine"):
+        path = folder / mesh / "summary.csv"
+        if not path.is_file():
+            continue
+        with path.open(encoding="utf-8") as f:
+            sm = {r["quantity"]: float(r["value"]) for r in csv.DictReader(f)}
+        p_exit, p_in = sm["p_stub_exit_mean_Pa"], sm["p_stub_inlet_total_mean_Pa"]
+        cfd = (p_in - p_exit) / 1e5
+        out.append(_mk(S, f"Stub exit total pressure (= dynamic head), {mesh} mesh", "q = (1/2) rho u^2,  u = (mdot/9)/(rho A)", inp, q, p_exit,
+                       "Pa", "Within 5 %: static outlets at 0, so the exit total pressure is the dynamic head of a uniform stub flow.",
+                       (0.95, 1.05), why="non-uniform stub exit velocity"))
+        alpha = p_exit / q                 # <u^3>/<u>^3: the CFD's own flow-averaged exit head over the uniform one
+        bare = c["porous"] + c["friction"]
+        full = alpha * c["porous"] + c["friction"] + K_ENTRY * q
+        out.append(_mk(S, f"Stub inlet total to exit total (porous zone + wall friction), {mesh} mesh",
+                       "dp = (1/2) rho f_DF L u^2 (30 mm) + f (L/Dh)(rho u^2/2) over the full 40 mm",
+                       {**inp, "porous": _v(c["porous"] / 1e5, "bar"), "friction": _v(c["friction"] / 1e5, "bar")}, bare / 1e5, cfd, "bar",
+                       "Within 3 %: the porous coefficient was sized to 4.19 bar; wall friction adds about 0.25 bar.", (0.97, 1.03),
+                       why="two terms are missing. The flow separates at the sharp stub entry and mixes out downstream of the inlet plane "
+                           f"(K = 0.5, {K_ENTRY * q / 1e5:.2f} bar), and the porous loss goes with u^3 averaged over the section "
+                           f"(profile factor {alpha:.3f} from the exit head, {(alpha - 1) * c['porous'] / 1e5:.2f} bar). With both: "
+                           f"{full / 1e5:.3f} bar, ratio {full / 1e5 / cfd:.3f}"))
+        out.append(_mk(S, f"Stub loss with entry loss and velocity profile, {mesh} mesh",
+                       "dp = alpha (1/2) rho f_DF L u^2 + f (L/Dh) q + 0.5 q,  alpha = exit total pressure / q",
+                       {**inp, "alpha": _v(alpha), "K entry": "0.5 (sharp-edged entrance)"}, full / 1e5, cfd, "bar",
+                       "Within 3 %: every loss between the two planes is counted. alpha comes from the same CFD run (exit plane).", (0.97, 1.03)))
+        ring = c["qp"] * (1.0 + c["fp"] * 0.030 / c["side"]) + 0.25 * qp / 3.0
+        out.append(_mk(S, f"Port total to stub inlet total, {mesh} mesh",
+                       "dp = q_port (1 + f L/D) + (1/3) (q_port / 4)",
+                       {"port speed, head": f"{c['up']:.2f} m/s, {qp / 1e3:.1f} kPa", "port": "6.4 mm square, 30 mm long",
+                        "ring head": "half the flow each way, falling linearly to zero, lost at the turn into each stub: mean 1/3 of q_port/4"},
+                       ring / 1e5, sm["dp_ring_port_to_stub_inlet_mean_Pa"] / 1e5, "bar",
+                       "Within 20 %: the port jet head is taken as fully lost in the ring.", (0.8, 1.2)))
+        out.append(_mk(S, f"Total pressure from the port to the outlets, {mesh} mesh", "ring loss + stub loss + exit head", inp,
+                       (ring + full + alpha * q) / 1e5, sm["dp_total_port_to_outlet_Pa"] / 1e5, "bar", "Within 5 %.", (0.95, 1.05)))
+    return out
+
+
 def _load_cfd_module():
     import importlib.util
     path = _root() / "tools/handcalc_cfd.py"
@@ -1679,7 +1745,8 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
     fcfg = FlightConfig.model_validate(yaml.safe_load((root / flight_config).read_text(encoding="utf-8")))
     out += [(fcfg.name, k) for k in flight_checks(fcfg)]
     progress("OpenFOAM and FE data")
-    out += [("data/verification", k) for k in _load_cfd_module().cfd_checks()]
+    out += [("data/verification", k) for k in manifold_cfd_checks()]
+    out += [("data/verification", k) for k in _load_cfd_module().cfd_checks() if k.sim != "Manifold CFD"]
     return out
 
 
