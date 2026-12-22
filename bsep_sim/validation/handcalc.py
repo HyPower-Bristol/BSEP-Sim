@@ -580,6 +580,7 @@ def engine_checks(res) -> list[HandCheck]:
         out += _section(_n2o_feed, res)
     out += _section(_thermal_options, res)
     out += _section(_curved_and_supercritical, res)
+    out += _section(_uncooled, res)
     out += _section(_survival, res)
     out += _section(_injector_face, res)
     return out
@@ -1039,6 +1040,63 @@ def _structures(res, gas, st, circ):
                        "Within 5 %: same compatibility argument; this is the term that was left out of the plain gradient formula.",
                        (0.95, 1.05)))
     return out
+
+
+def slab_surface(Bi, Fo, terms=60):
+    """(T_surface - T0)/(T_gas - T0) of a plane wall heated by convection on one face and insulated on the other: series of zeta tan(zeta) = Bi."""
+    th = 0.0
+    for n in range(terms):
+        lo, hi = n * math.pi + 1e-12, (n + 0.5) * math.pi - 1e-12
+        for _ in range(80):
+            z = 0.5 * (lo + hi)
+            lo, hi = (z, hi) if z * math.tan(z) < Bi else (lo, z)
+        th += 4.0 * math.sin(z) / (2.0 * z + math.sin(2.0 * z)) * math.cos(z) * math.exp(-z * z * Fo)
+    return 1.0 - th
+
+
+def _uncooled(res):
+    """Chamber without a jacket (bsep_sim/heat/uncooled.py): plane-wall series, radiation balance by iteration, char depth in SI units."""
+    o = getattr(res, "uncooled", None)
+    if o is None:
+        return []
+    u, S = res.config.uncooled, "Chamber without a jacket"
+    if o["concept"] == "ablative":
+        # SP-125 equation 4-36 with its sample constants converted to SI beforehand: k 0.7327 W/(m K), rho 1688.5 kg/m3, cp 1591 J/(kg K), Lp 1.5956 MJ/kg, Td 811.1 K
+        g = 0.3 * 0.41 * 1591.0
+        hand = 1.05 * math.sqrt(2.0 * 0.7327 * u.burn / (g * 1688.5) * math.log(1.0 + g * (o["T_aw"] - 811.1) / 1.5956e6)) * (res.config.operating.pc / 6.894757e5) ** 0.4
+        return [_mk(S, "Char depth of the ablative wall", "a = 1.05 [2 k t/(Rr Rv cp rho) ln(1 + Rr Rv cp (Taw - Td)/Lp)]^0.5 (Pc/6.895 bar)^0.4 in SI units",
+                    {"T_aw": _v(o["T_aw"], "K"), "t": _v(u.burn, "s"), "Pc": _v(res.config.operating.pc / 1e5, "bar")}, hand * 1e3, o["char"] * 1e3, "mm",
+                    "Within 0.5 %: the same equation in other units.", (0.995, 1.005))]
+    if not _gas_hand_ok(res):
+        return []
+    gas = _Gas(res)
+    i = int(np.argmin(np.abs(o["x"])))
+    x, r, t, w = float(o["x"][i]), float(o["r"][i]), float(o["thickness"][i]), o["wall"]
+    if o["concept"] == "radiation":
+        T, sb = 1500.0, 5.670374e-8
+        for _ in range(400):                        # T_outer from the flux, T_bore from the wall drop, damped
+            q = gas.q(x, T)
+            To = (q * r / (r + t) / (u.emissivity * sb) + 293.15 ** 4) ** 0.25
+            T += 0.2 * (To + q * t / float(w.k(np.array(0.5 * (T + To)))) - T)
+        return [_mk(S, "Bore temperature of the radiation-cooled wall at the throat", "q(T) r/(r + t) = eps sigma (T_o^4 - T_amb^4), T = T_o + q t/k", {"eps": _v(u.emissivity), "q": _v(q / 1e6, "MW/m2"), "T_o": _v(To, "K")},
+                    T, float(o["T_hot"][i]), "K", "Within 2 %: plane wall in place of the cylinder.", (0.98, 1.02))]
+    Ts, T0 = 900.0, u.T_start
+    for _ in range(60):
+        Tm = 0.5 * (Ts + T0)
+        k, cp = float(w.k(np.array(Tm))), float(w.cp(np.array(Tm)))
+        Tq = T0 + 0.8 * (Ts - T0)                     # the surface spends most of the fire near its end temperature
+        h = gas.q(x, Tq) / (gas.T0 - Tq)
+        Ts += 0.5 * (T0 + (gas.T0 - T0) * slab_surface(h * t / k, k * u.burn / (w.rho * cp * t * t)) - Ts)
+    if u.emissivity:
+        return []
+    # the cylinder holds more metal per bore area than the plane wall: capacity factor 1 + t/(2 r) once the heat has crossed the wall
+    note = f"wall {t * 1e3:.1f} mm on a {r * 1e3:.1f} mm bore: a cylinder spreads the heat into {1 + t / (2 * r):.2f} times the metal of a plane wall, so the plane-wall value is high"
+    Fo = k * u.burn / (w.rho * cp * t * t)
+    c = 1.0 + min(math.sqrt(math.pi * Fo) * 0.5, 1.0) * t / (2.0 * r)          # share of the wall that has taken up heat
+    hand = T0 + (gas.T0 - T0) * slab_surface(h * t / k / math.sqrt(c), Fo)
+    return [_mk(S, "Bore temperature of the heat-sink wall at the throat at the end of the burn", "plane wall, convection on one face: series of zeta tan(zeta) = Bi, properties at the mean of start and end temperature, metal of the cylinder by a factor 1 + t/(2r) on (k rho cp)",
+                {"h": _v(h, "W/(m2 K)"), "k, cp at the mean T": f"{k:.1f}, {cp:.0f}", "Bi": _v(h * t / k), "Fo": _v(Fo)}, hand, float(o["T_hot"][i]), "K",
+                "Within 8 %: constant properties and coefficient, and the cylinder by one factor.", (0.92, 1.08), why=note)]
 
 
 def _thermal_options(res):

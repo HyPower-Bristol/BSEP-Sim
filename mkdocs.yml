@@ -110,6 +110,7 @@ nav:
       - Coolant curvature factor and supercritical regime check: models/heat-coolant-curvature.md
       - Survival screens (blocked channel, axial, TBC, decomposition): models/heat-survival-screens.md
       - Injector face heat flux and plate temperature: models/heat-injector-face.md
+      - Chambers without a jacket: models/heat-uncooled.md
       - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
       - Sizing checks against rules of thumb: models/rules-of-thumb.md
       - Throttle map and sweep: models/engine-throttle.md

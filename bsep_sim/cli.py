@@ -304,6 +304,15 @@ def parser():
                     help="infer T_wg and q from two liner readings")
     tk.add_argument("--tau", type=float, default=None, metavar="S", help="junction time constant: run the transient and report the lagged reading")
     tk.add_argument("--closeout-node", action="store_true", help="--tau: use the closeout node instead of a liner depth")
+    un = sub.add_parser("uncooled", help="the chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall (docs/models/heat-uncooled.md)")
+    un.add_argument("config", help="its cooling block is left out; its uncooled block is used when there is one")
+    un.add_argument("--concept", choices=["heat_sink", "radiation", "ablative"], default=None)
+    un.add_argument("--thickness", type=float, default=None, metavar="MM", help="one wall thickness")
+    un.add_argument("--material", default=None, help="liner condition name (default the config's liner)")
+    un.add_argument("--burn", type=float, default=None, metavar="S")
+    un.add_argument("--emissivity", type=float, default=None)
+    un.add_argument("--T-limit", type=float, default=None, metavar="K")
+    un.add_argument("-o", "--out", default=None, help="CSV path of the wall along the axis")
     s = sub.add_parser("shutdown", help="shutdown cases: fuel lag x jacket outlet back-pressure hold")
     s.add_argument("config")
     s.add_argument("--lag", type=float, nargs="+", default=[0.0], help="fuel lag(s), s")
@@ -780,6 +789,16 @@ def _dispatch(a, cfg):
         print("ranges from design handbooks: a value outside one is a reason to look, and no failure")
         if a.out:
             _write_csv(Path(a.out), rows)
+            print(f"written to {a.out}")
+    elif a.cmd == "uncooled":
+        from bsep_sim.engine.analysis import analyze
+        from bsep_sim.heat import uncooled as unc
+        res = analyze(unc.without_jacket(cfg, concept=a.concept, thickness=None if a.thickness is None else a.thickness * 1e-3, material=a.material, burn=a.burn,
+                                         emissivity=a.emissivity, T_limit=a.T_limit))
+        _print_kv({k: v for k, v in res.summary.items() if k.startswith("unc_")})
+        _flags([f for f in res.flags if f.startswith(("UNCOOLED", "FILM"))])
+        if a.out:
+            _write_csv(Path(a.out), unc.profile(res))
             print(f"written to {a.out}")
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study

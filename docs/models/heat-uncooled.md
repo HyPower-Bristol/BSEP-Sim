@@ -1,0 +1,75 @@
+# Chambers without a jacket for short fires
+
+Heat-sink, radiation-cooled, ablative and film-only chambers on the same engine and gas side as the cooled design.
+
+**Code:** `bsep_sim/heat/uncooled.py`. **Tests:** `tests/test_heat_uncooled.py`. **Hand calculations:** `bsep handcalc CONFIG`, group "Chamber without a jacket".
+
+**Status: UNVALIDATED.** No wall temperature or char depth of a chamber near this size and pressure is held. The gas side carries the known errors of [Bartz](heat-gas-side.md).
+
+## Use
+
+```
+bsep uncooled CONFIG --concept heat_sink --thickness 15 --burn 3 --material OFHC_wrought
+bsep uncooled CONFIG --concept radiation --thickness 1.5 --emissivity 0.8
+bsep uncooled CONFIG --concept ablative --thickness 12 --burn 5
+```
+
+The command leaves out the jacket of the config. A config can also carry the block, in place of `cooling`:
+
+```yaml
+uncooled:
+  concept: heat_sink            # heat_sink, radiation or ablative
+  thickness: {chamber: 15.0e-3, throat: 15.0e-3, exit: 8.0e-3}
+  material: OFHC_wrought        # or conductivity, cp and density of another material
+  burn: 3.0
+  emissivity: null              # outer surface, needed for radiation
+  T_limit: null                 # null = end of the material's conductivity data
+```
+
+The app task is `uncooled_chamber`. A film-only chamber is the heat sink with a `film` block. The film credit is not supported by the held data ([film page](heat-film.md)).
+
+## Models
+
+| Concept | Model |
+|---|---|
+| Heat sink | Radial transient conduction at each station: 24 cylindrical finite volumes, k(T) and c_p(T), implicit in time. The full heat flux acts from t = 0. The outer surface is insulated, or radiates when an emissivity is given |
+| Radiation-cooled | Steady balance: heat flux on the bore = ε σ (T_o⁴ − T_amb⁴) on the outer surface, with the conduction drop through the wall |
+| Ablative | Char depth of silica-phenolic, NASA SP-125 equation 4-36, with the constants of its sample calculation 4-6 |
+
+Char depth: a = c [2 k t/(R_r R_v C_p ρ) · ln(1 + R_r R_v C_p (T_aw − T_d)/L_p)]^½ (p_c/100 psia)^0.4, with c = 1.05, R_r = 0.3, R_v = 0.41, C_p = 0.38 Btu/(lb °F), ρ = 0.061 lb/in³, k = 9.8×10⁻⁶ Btu/(in² s °F/in), L_p = 686 Btu/lb, T_d = 1460 °R. SP-125 found it to agree closely with firings of such chambers. It holds for the chamber and throat. The code uses it at every station.
+
+**Left out:** conduction along the wall, start-up, thermal stress, oxidation, erosion of the throat (SP-125 gives 1.3 to 13 μm/s below 150 psia, listed as `unc_erosion_low` and `_high`), other ablative materials, throat inserts.
+
+## Results on the demo engine
+
+3 kN, 40 bar, made up, with its silica layer and gas radiation:
+
+| Concept | Result |
+|---|---|
+| Copper heat sink, 15 mm, 3 s | Throat bore 952 K, and past the end of the conductivity data (775 K) after 1.6 s. 793 K after the heat has spread |
+| IN718 heat sink, 15 mm, 3 s | Throat bore 1558 K, past the data (1273 K) after 0.7 s. The outer face is still cold |
+| Radiation-cooled IN718, 1.5 mm, ε 0.8 | 2119 K near the throat, 1915 K at the exit |
+| Silica-phenolic, 5 s | 4.0 mm of char. 40 bar is 580 psia, above the 300 psia of most ablative chambers |
+
+At this pressure a copper heat sink carries a fire of one to two seconds, a radiation-cooled metal wall is out of reach, and an ablative wall needs a throat insert or film by SP-125's own account.
+
+## Summary keys
+
+`unc_T_max`, `unc_x_T_max_mm`, `unc_T_outer_max`, `unc_time_to_limit`, `unc_T_equalised_max` (after the heat has spread through the wall without loss), `unc_heat_absorbed`, `unc_T_exit`, `unc_char_depth`, `unc_wall_min`, `unc_char_margin`.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| SP-125 sample calculation 4-6 | 0.826 in against the printed 0.828 in. The printed steps themselves give 0.825 in |
+| Thick wall against the exact solution of Carslaw and Jaeger, 0.5 to 3 s | Within 0.4 % |
+| Thin wall against the exponential of one lump | Within 0.5 % |
+| Heat taken in against heat stored | Within 0.1 % |
+| Finer grid and time step | Within 0.4 % |
+| Radiation balance | 10⁻⁶ |
+| Hand calculation of the heat sink: plane-wall series with one factor for the cylinder | Ratio 1.07 for copper and 1.03 for IN718, inside the 8 % band |
+| Hand calculation of the radiation-cooled wall and of the char depth in SI units | Ratio 1.00 and 1.00 |
+
+## Source
+
+D. K. Huzel and D. H. Huang, NASA SP-125, 1967 (NTRS 19710019929), printed pages 118 to 120. Equation 4-36 was read from the page image.
