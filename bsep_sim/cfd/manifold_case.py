@@ -491,14 +491,14 @@ def checks(res, c):
 
 # ---------------------------------------------------------------- from an engine config
 
-def from_config(path, area_ratio=1.0):
+def from_config(path, area_ratio=1.0, res=None):
     """Inlet ring of circuit 0 of an engine config (file path or EngineConfig), as a RingCase.
 
     Taken from the engine analysis: channel count, section at the inlet end, coolant density and viscosity, flow, and the
     jacket pressure drop. The header area is the config's manifold inlet_area, or area_ratio x the total channel area when
     the config has no manifold block. Stubs are straight, 20 hydraulic diameters long, and their porous zone starts after 5.
     It is sized so porous plus friction equals the jacket drop at the mean flow. The first port sits midway between two
-    channels."""
+    channels. `res`: an analysis of the same engine, when there is one already."""
     from pathlib import Path
 
     import yaml
@@ -509,7 +509,7 @@ def from_config(path, area_ratio=1.0):
     cfg = path if isinstance(path, EngineConfig) else EngineConfig.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
     if not cfg.cooling:
         raise ValueError("the engine has no cooling circuit, so it has no inlet ring")
-    res = analyze(cfg)
+    res = res or analyze(cfg)
     ci = res.circuits[0]
     a = ci["legs"][0].arrays()
     x = float(a["x"][0])

@@ -67,7 +67,8 @@ TITLES = {
     "demo_small_coarse_time": "Demo engine ring optimised for small volume, time-resolved, coarse mesh",
     "demo_small_medium_time": "Demo engine ring optimised for small volume, time-resolved, medium mesh",
 }
-ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine"}
+ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
+                "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved"}
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
 
 
@@ -80,12 +81,15 @@ def build(name):
 
 
 def build_engine(config, kind="manifold_ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS):
-    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side."""
+    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side. A time-resolved
+    case sets its own length, so `iterations` does not apply to it."""
     if kind not in ENGINE_KINDS:
         raise of.OpenFOAMError(f"unknown kind {kind!r}; known: {', '.join(ENGINE_KINDS)}")
     if not 8 <= cells_across <= 64 or not 10 <= iterations <= 50_000:
         raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
     ring = manifold_case.from_config(config)
+    if kind == "manifold_ring_time":
+        return manifold_case.build_time(ring, ring.side / cells_across)
     return manifold_case.build(ring, ring.side / cells_across, int(iterations), name=kind)
 
 
