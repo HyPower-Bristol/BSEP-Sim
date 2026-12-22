@@ -31,8 +31,8 @@ The LOx post is the tube between the two propellants. Its wall is an input. The 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
 | Elements | `injector.n_elements` | 6 | More elements give smaller holes and thinner films |
-| Δp/p<sub>c</sub> fuel | `feed.dp_inj_over_pc_fuel` | 0.2 | Injector pressure drop divided by chamber pressure |
-| Δp/p<sub>c</sub> LOx | `feed.dp_inj_over_pc_ox` | 0.2 | |
+| Fuel injector Δp / p<sub>c</sub> | `feed.dp_inj_over_pc_fuel` | 0.2 | Injector pressure drop divided by chamber pressure |
+| LOx injector Δp / p<sub>c</sub> | `feed.dp_inj_over_pc_ox` | 0.2 | |
 | LOx post wall | `injector.t_post` | 0.5 mm | No published value is held for this. Set it from what you can make |
 | LOx cone angle | `injector.cone_ox_deg` | 120.7° | Full angle from the free-surface formula |
 | LOx inlets | `injector.n_inlets_ox` | 2 | Tangential holes per element |

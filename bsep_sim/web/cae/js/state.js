@@ -147,7 +147,7 @@
             if (wl && wl.close) open.push('Hot wall only ' + Math.round(wl.max - wl.value) + ' K under its limit, and the 1-D value can read low');
             if (s.coolant_not_checked_stations > 0) open.push('Coolant side not checked at ' + s.coolant_not_checked_stations + ' of ' + s.coolant_stations + ' stations: Reynolds number down to ' + Math.round(s.coolant_Re_min));
             if (!num(tmax) && t1) open.push('Hot wall not checked: no strength limit for this material');
-            r = open.length ? st('warn', open.join('; ')) : st('pass', 'Run');
+            r = open.length ? Object.assign(st('warn', open.join('; ')), { open }) : st('pass', 'Run');
           }
         }
         break;
@@ -200,7 +200,7 @@
   function computeState(m) {
     const out = { stages: {}, stale: [], count: 0 };
     for (const s of STAGES) {
-      const base = stageStatus(s.id, m), nd = (m.needs || {})[s.id], rs = ((m.reasons || {})[s.id] || []);
+      const base = stageStatus(s.id, m), nd = (m.needs || {})[s.id], rs = ((m.reasons || {})[s.id] || []).concat((base.open || []).map(text => ({ st: 'warn', text })));      // open checks stand beside their rows too
       if (nd && nd.length && !['coming', 'off'].includes(base.status)) { base.status = 'need'; base.why = 'Needs ' + nd.join(', '); }
       /* a stage is as bad as its worst row: every Fail or Check row names its limit, value against limit */
       if (['pass', 'warn', 'fail'].includes(base.status) && rs.length) {

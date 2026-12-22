@@ -57,6 +57,12 @@ Click the state to change it. Ctrl+Z and Ctrl+Shift+Z undo and redo any edit.
 If a value cannot work, its field turns red with the reason under it. The results on screen are then those of the last good design, and a banner says so.
 
 <a id="how-a-calculation-reaches-the-screen"></a>
+## One part of a stage
+
+A click on a branch of the tree, such as **4.3 Channels**, leaves only its inputs and results on the page. **All of 4 Cooling** brings the whole stage back. The address holds the branch, so it can be sent to someone else, and the Back button of the browser returns to the one before.
+
+A failed limit or an open check stands beside the value it is about, with a link to the page that explains it.
+
 ## While it calculates
 
 Performance, geometry and the pressure budget follow in a fraction of a second. The wall temperatures take a few seconds more. Until they arrive the old numbers stay on screen, dimmed.

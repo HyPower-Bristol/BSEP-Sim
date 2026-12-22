@@ -20,8 +20,8 @@ This stage sets the operating point. Everything else in the design follows from 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
 | Thrust | `chamber.thrust` | 3000 N | Ideal thrust at the ambient pressure, used to size the throat. Delivered thrust is lower |
-| p<sub>c</sub> | `operating.pc` | 40 bar(abs) | Chamber pressure at the injector end. In Pa in the config file |
-| O/F | `operating.of` | 1.2 | LOx mass flow divided by fuel mass flow |
+| Chamber pressure, p<sub>c</sub> | `operating.pc` | 40 bar(abs) | At the injector end. In Pa in the config file |
+| Mixture ratio, O/F | `operating.of` | 1.2 | LOx mass flow divided by fuel mass flow |
 | c\* efficiency | `operating.eta_cstar` | 0.93 | Measured c\* divided by ideal. An assumption until a fire gives it |
 | Fuel | `operating.fuel` | IPA | IPA, ethanol, methane or RP-1. The app warns where cooling with the fuel is unvalidated |
 | Oxidiser | `operating.oxidizer` | LOx | LOx or nitrous oxide. Nitrous oxide needs its tank temperature |

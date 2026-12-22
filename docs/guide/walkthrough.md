@@ -145,7 +145,7 @@ The fuel stops while the wall is still hot. What is left in the jacket boils 0.1
 
 ## 8. Change one input and read what fails
 
-Go to **1 Combustion**. Change **O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** and **5 Structure** get a red cross. Open **4 Cooling**. The bar begins with **Fail, 43 K over 1,255 K**.
+Go to **1 Combustion**. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and **4 Cooling** and **5 Structure** get a red cross. Open **4 Cooling**. The bar begins with **Fail, 43 K over 1,255 K**.
 
 <figure markdown>
 ![Wall temperature after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)

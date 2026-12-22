@@ -6,8 +6,9 @@
   'use strict';
   /* reason -> input rows (keys of C.ROWS), result rows (their label), wiki page */
   const PLACES = [
-    [/^Hot wall .* melting/, [], /^Hot wall, peak$/, 'wall-limit'],
-    [/^Hot wall /, ['lim'], /^Hot wall, peak$|^Hot wall (under|over) its limit/, 'wall-limit'],
+    [/^Hot wall .* melting/, [], /^Hot wall, peak/, 'wall-limit'],
+    [/^Coolant side not checked/, [], /^Coolant Reynolds number/, 'coolant-range'],
+    [/^Hot wall/, ['lim'], /^Hot wall, (peak|2-D)|^Hot wall (under|over) its limit/, 'wall-limit'],
     [/^Spare fuel pressure/, ['sp'], /^Spare fuel pressure/, 'feed'],
     [/^Fuel flow above/, ['mf'], /^Stand flow limit/, 'feed'],
     [/^L\* /, ['ls'], /^L\*$/, 'contour'],

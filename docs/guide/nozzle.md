@@ -24,11 +24,11 @@ This stage draws the inside shape of the engine. The throat size comes from the 
 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
-| ε | `chamber.eps` | 6 | Exit area divided by throat area |
-| p<sub>e</sub> | solved | 0.90 bar | Exit pressure. Enter a value here to have ε solved for it |
-| L\* | `chamber.l_star` | 1.1 m | Chamber volume up to the throat, divided by throat area. The cylinder length is solved from it |
-| Contraction | `chamber.contraction` | 6 | Chamber area divided by throat area |
-| Ambient p | `operating.p_amb` | 1.0132 bar | Pressure outside the nozzle |
+| Area ratio, exit / throat, ε | `chamber.eps` | 6 | Exit area divided by throat area |
+| Exit pressure, p<sub>e</sub> | solved | 0.90 bar | Enter a value here to have ε solved for it |
+| Characteristic length, L\* | `chamber.l_star` | 1.1 m | Chamber volume up to the throat, divided by throat area. The cylinder length is solved from it |
+| Contraction ratio | `chamber.contraction` | 6 | Chamber area divided by throat area |
+| Ambient pressure | `operating.p_amb` | 1.0132 bar | Pressure outside the nozzle |
 | Nozzle shape | `chamber.divergent` | bell (parabola) | Parabola, cone, or an [ideal contour from characteristics](../models/nozzle-moc.md) |
 | Bell start angle | `chamber.theta_n_deg` | 24° | Wall angle just after the throat |
 | Bell exit angle | `chamber.theta_e_deg` | 9° | Wall angle at the exit |
