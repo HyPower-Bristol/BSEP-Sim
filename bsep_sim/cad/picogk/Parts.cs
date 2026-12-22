@@ -43,6 +43,11 @@ public sealed class ExtraPart : IPart
 {
     readonly Prims solids, voids; readonly Wall W; readonly float shift, gap; readonly bool clipV;
     readonly List<(Vector3 a, Vector3 dir, float len, float r, float deg)> tear = new();
+    // extruded polygon in its own frame, with two optional trims: keep only what stands above a cone round the engine axis, and keep outside a radius above a height
+    readonly List<(Vector3 o, Vector3 ex, Vector3 ey, Vector3 ez, Vector2[] poly, float w0, float w1, Vector3 cone, Vector2 above)> prisms = new();
+    // passage between two section planes: lower and upper edge linear along u, width linear between two stations, cross section a stadium (a circle where width = height)
+    readonly List<(Vector3 o, Vector3 eu, Vector3 en, Vector3 et, Vector2 lo, Vector2 hi, float u0, float w0, float u1, float w1, float a, float b)> lofts = new();
+    readonly float vgap;
     public string Name { get; }
     public BBox3 Bounds { get; }
     public ExtraPart(Model M, Wall wall, System.Text.Json.JsonElement e, float shift)
@@ -52,6 +57,20 @@ public sealed class ExtraPart : IPart
         solids = new Prims(e, "solids"); voids = new Prims(e, "voids");
         gap = e.TryGetProperty("wall_gap", out var g) ? g.GetSingle() : -1e3f;
         clipV = e.TryGetProperty("void_outside_wall", out var c) && c.GetBoolean();
+        vgap = e.TryGetProperty("void_gap", out var vg) ? vg.GetSingle() : 0f;
+        static float[] F(System.Text.Json.JsonElement q) => q.EnumerateArray().Select(v => v.GetSingle()).ToArray();
+        static Vector3 V3(System.Text.Json.JsonElement q) { var v = F(q); return new Vector3(v[0], v[1], v[2]); }
+        if (e.TryGetProperty("prisms", out var pl))
+            foreach (var q in pl.EnumerateArray())
+                prisms.Add((V3(q.GetProperty("o")), V3(q.GetProperty("ex")), V3(q.GetProperty("ey")), V3(q.GetProperty("ez")),
+                    q.GetProperty("poly").EnumerateArray().Select(v => { var a = F(v); return new Vector2(a[0], a[1]); }).ToArray(), q.GetProperty("w0").GetSingle(), q.GetProperty("w1").GetSingle(),
+                    q.TryGetProperty("cone", out var cn) ? V3(cn) : new Vector3(0, -1e4f, 0), q.TryGetProperty("above", out var ab) ? new Vector2(F(ab)[0], F(ab)[1]) : new Vector2(1e4f, 0)));
+        if (e.TryGetProperty("lofts", out var ll))
+            foreach (var q in ll.EnumerateArray())
+            {
+                var lo = F(q.GetProperty("lo")); var hi = F(q.GetProperty("hi")); var w = F(q.GetProperty("width")); var u = F(q.GetProperty("u"));
+                lofts.Add((V3(q.GetProperty("o")), V3(q.GetProperty("eu")), V3(q.GetProperty("en")), V3(q.GetProperty("et")), new Vector2(lo[0], lo[1]), new Vector2(hi[0], hi[1]), w[0], w[1], w[2], w[3], u[0], u[1]));
+            }
         var bb = e.GetProperty("bbox").EnumerateArray().Select(v => v.GetSingle()).ToArray();
         Bounds = new BBox3(new Vector3(bb[0], bb[1], bb[2]), new Vector3(bb[3], bb[4], bb[5]));
         if (e.TryGetProperty("tear", out var tl))
@@ -65,6 +84,16 @@ public sealed class ExtraPart : IPart
     public float Solid(in Vector3 p)
     {
         float d = solids.Eval(p);
+        float rr = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
+        foreach (var q in prisms)
+        {
+            var w = p - q.o;
+            float ww = Vector3.Dot(w, q.ez), c = MathF.Max(q.w0 - ww, ww - q.w1);
+            if (c < 2f) c = MathF.Max(c, Sdf.Polygon(q.poly, new Vector2(Vector3.Dot(w, q.ex), Vector3.Dot(w, q.ey))));
+            c = MathF.Max(c, (q.cone.Y + q.cone.Z * (rr - q.cone.X) - p.Z) / MathF.Sqrt(1f + q.cone.Z * q.cone.Z));      // cone = (r0, z0, slope)
+            c = MathF.Max(c, MathF.Min(q.above.Y - rr, p.Z - q.above.X));                                                  // above = (z, least radius)
+            d = MathF.Min(d, c);
+        }
         if (gap > -100f && d < 1f) d = MathF.Max(d, W.Ro(p.Z - shift) + gap - MathF.Sqrt(p.X * p.X + p.Y * p.Y));
         return d;
     }
@@ -80,7 +109,18 @@ public sealed class ExtraPart : IPart
             float c = MathF.Min(MathF.Sqrt(x * x + y * y) - r, Tri(x, y, new(r * MathF.Sin(al), r * MathF.Cos(al)), new(-r * MathF.Sin(al), r * MathF.Cos(al)), new(0f, r / MathF.Cos(al))));
             v = MathF.Min(v, MathF.Max(c, MathF.Max(-s, s - len)));
         }
-        if (clipV && v < 1f) v = MathF.Max(v, W.Ro(p.Z - shift) - MathF.Sqrt(p.X * p.X + p.Y * p.Y));
+        foreach (var q in lofts)
+        {
+            var w = p - q.o;
+            float u = Vector3.Dot(w, q.eu), c = MathF.Max(q.a - u, u - q.b);
+            if (c > 2f) { v = MathF.Min(v, c); continue; }
+            float n = Vector3.Dot(w, q.en), y = MathF.Abs(Vector3.Dot(w, q.et));
+            float lo = q.lo.X + q.lo.Y * u, hi = q.hi.X + q.hi.Y * u, k = Math.Clamp((u - q.u0) / (q.u1 - q.u0), 0f, 1f), wd = q.w0 + k * (q.w1 - q.w0);
+            float hh = 0.5f * MathF.Max(hi - lo, 0.01f), hw = 0.5f * wd, m = n - 0.5f * (lo + hi);
+            float s2 = hw >= hh ? MathF.Sqrt(MathF.Pow(MathF.Max(y - (hw - hh), 0f), 2) + m * m) - hh : MathF.Sqrt(MathF.Pow(MathF.Max(MathF.Abs(m) - (hh - hw), 0f), 2) + y * y) - hw;
+            v = MathF.Min(v, MathF.Max(c, s2));
+        }
+        if (clipV && v < 1f) v = MathF.Max(v, W.Ro(p.Z - shift) + vgap - MathF.Sqrt(p.X * p.X + p.Y * p.Y));
         return v;
     }
 }
