@@ -12,6 +12,7 @@ def write(root, rel, text):
     p.write_text(text, encoding="utf-8")
 
 
+@pytest.mark.needs_data
 def test_real_registry_runs_and_statuses_are_valid():
     rows = rg.run_all()
     assert len({r["id"] for r in rows}) == len(rows) == len(rg.REGISTRY) + len(rg.outside_rows())

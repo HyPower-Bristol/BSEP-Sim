@@ -7,9 +7,8 @@ import json
 from pathlib import Path
 
 
-def main(argv=None):
+def parser():
     import argparse
-
     from bsep_sim.validation import outside as o
     p = argparse.ArgumentParser(prog="bsep outside", description="compare the results of an outside CFD, FE or test program with the prediction for an engine")
     p.add_argument("result", nargs="?", help="result file (YAML or JSON), tables in the same folder. With --template: the engine config")
@@ -18,6 +17,14 @@ def main(argv=None):
     p.add_argument("--record", action="store_true", help=f"keep the comparison in {o.RECORDS}/, where the verification registry shows it")
     p.add_argument("--replace", action="store_true", help="with --record: replace a kept comparison of the same name")
     p.add_argument("-o", "--out", default=None, help="JSON path of the comparison")
+    return p
+
+
+def main(argv=None):
+    import argparse
+
+    from bsep_sim.validation import outside as o
+    p = parser()
     a = p.parse_args(argv)
     from bsep_sim.engine import io
     if a.template:

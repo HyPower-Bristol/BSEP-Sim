@@ -84,6 +84,8 @@ function messages() {
     if (!isNum(q.min_life)) push('info', 'Fatigue life is not shown: the tensile data for this material hold no reduction of area.', 'structures', 'fatigue life', 'Life not shown', true);
     for (const f of st.flags || []) push(/Melan|NaN/.test(f) ? 'skip' : 'warn', f, f)
   }
+  const w1 = engine.s.t2 && engine.s.t2.limits.find(l => l.name === 'T_wg_max'); if (w1 && w1.close) push('warn', 'Hot wall: ' + w1.note + '.', 'cooling', 'hot wall margin', 'Hot wall close to its limit');
+  const cr = engine.s.t2 && engine.s.t2.summary; if (cr && cr.coolant_not_checked_stations > 0) push('warn', 'Coolant side not checked at ' + cr.coolant_not_checked_stations + ' of ' + cr.coolant_stations + ' stations: the Reynolds number falls to ' + fmt(cr.coolant_Re_min, 0) + ', below the range of the correlation.', 'cooling', 'coolant range', 'Coolant side not checked (Re ' + fmt(cr.coolant_Re_min, 0) + ')');
   const sb = tkData('stability'); if (sb && !tkStale('stability') && sb.gain_sum > 1 && !sb.unconditionally_stable) push('warn', 'Chug screen: the gain sum is ' + fmt(sb.gain_sum, 2) + ', above 1, so stability depends on dead times that are not held for LOx and IPA. A screen, not a limit.', 'stability', 'chug', 'Chug not shown stable (gain ' + fmt(sb.gain_sum, 1) + ')');
   const seen = new Set(), o = { err: 0, warn: 1, info: 2 }; return out.filter(m => { const k = m.sev + m.text; if (seen.has(k)) return false; seen.add(k); return true }).sort((a, b) => o[a.sev] - o[b.sev])
 }

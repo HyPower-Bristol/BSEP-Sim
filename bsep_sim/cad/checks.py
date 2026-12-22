@@ -9,10 +9,7 @@ report gives the area below the limit and the area below the limit less 3 deg, s
 """
 from __future__ import annotations
 
-import json
 import math
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -161,19 +158,11 @@ def support(stl, oh):
     return out
 
 
-def run_deep(stl, out_prefix, *, limit=45.0, axis="-z", samples=6000, reach=6.0, extra=()):
-    """tools/printability_check.py: thin walls, narrow gaps, closed voids. Returns its summary JSON."""
-    cmd = [sys.executable, "-X", "utf8", "-I", str(ROOT / "tools/printability_check.py"), str(stl), "--build", "nozzle_up", f"--axis={axis}", "--limit", str(limit), "--out", str(out_prefix),
-           "--no-plot", "--samples", str(samples), "--reach", str(reach), *extra]
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode:
-        raise RuntimeError("printability_check failed:\n" + (r.stdout + r.stderr)[-1500:])
-    return json.loads(Path(str(out_prefix) + "_summary.json").read_text(encoding="utf-8"))
-
-
 def row(name, value, limit, ok, note=""):
-    """One check row. `ok` is True, False, or None where the check could not be made: that shows as NOT CHECKED and never counts as a pass."""
-    return dict(name=name, value=value, limit=limit, ok=ok is True or bool(ok), state="not checked" if ok is None else "pass" if ok else "fail", note=note)
+    """One check row. `ok` is True, False, or None where the check could not be made: that shows as NOT CHECKED and never counts as a pass. A row without a limit is for
+    information. It has nothing to pass."""
+    state = "not checked" if ok is None else "fail" if not ok else "for information" if limit is None else "pass"
+    return dict(name=name, value=value, limit=limit, ok=bool(ok), state=state, note=note)
 
 
 def size_row(name, value, limit, voxel, note="", digits=4):
@@ -265,6 +254,7 @@ def _ray_tri(o, d, T):
 
 def _slice(V, z):
     """Segments (n, 2, 2) in (x, y) where the triangles cross the plane at height z. A vertex on the plane counts as above it, so every edge is cut once."""
+    z = np.float64(z)                                         # a plain float would be rounded to the single precision of the mesh here and not below
     up = V[:, :, 2] >= z
     n = up.sum(axis=1)
     T = V[(n == 1) | (n == 2)].astype(np.float64)

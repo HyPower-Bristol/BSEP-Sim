@@ -1,6 +1,10 @@
+---
+facts:
+  Gives: The difference between an outside CFD, FE or test result and the prediction for the same engine
+  Not covered: It does not judge the outside result itself
+  Code: "`bsep_sim/validation/outside.py` and `outside_cli.py`, tests in `tests/test_outside_results.py` and `tests/test_outside_strict.py`"
+---
 # Outside CFD, FE and test results
-
-**Code:** `bsep_sim/validation/outside.py`, command in `outside_cli.py`, server task `bsep_sim/server/outside_tasks.py`. **Tests:** `tests/test_outside_results.py`, `tests/test_outside_strict.py`.
 
 `bsep outside` reads the results of a program outside BSEP-Sim (injector VOF or SPH, full plume CFD, 3-D manifold CFD, conjugate cooling CFD, wall FE) or of a test, works out the suite's own prediction for the same engine, and compares the two. A comparison can be kept as a row of the [verification registry](../verification/registry.md).
 
