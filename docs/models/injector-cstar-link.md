@@ -22,8 +22,8 @@ E_m splits the gas into a stream at O/F times E_m and a stream at O/F divided by
 | `coax_swirl` | 0.70 to 0.73 | E4, 5 elements, LOx/IPA, 14 to 20 bar, 2 fires. A LOx surge and a fuel-flow shortfall are on record |
 | `single_swirl` | 0.90 to 0.96, one gas-fuelled element 0.984 | Hulka and Jones 2010, LOx/methane. Also listed for `coax_swirl` as the nearest type |
 | `shear_coax` | 0.941 to 0.971 | same, Table I, gaseous methane, one element |
-| `like_doublet` | 0.956 | same, LOx/liquid methane, one value |
-| `unlike_triplet` | above 0.99 | Pavli 1979, LOx/RP-1, 41 bar, 14 in chamber |
+| `like_doublet` | 0.934 to 0.957 | Pavli 1979 Table III, LOx/RP-1, 41 bar. LOx/LNG 0.894 to 0.910. Hulka and Jones give 0.956 for LOx/liquid methane |
+| `unlike_triplet` | 0.991 to 1.004 | Pavli 1979 Table III, LOx/RP-1, 41 bar. LOx/ethanol, 14 to 27 bar: energy release efficiency 0.918 to 1.008 |
 | `pintle` | 0.83 to 0.95 | Calvignac et al., LOx/hydrogen, 13 bar |
 
 No held source reports the other types. None of these values is for LOx/IPA at a high chamber pressure except E4, so they are UNVALIDATED for a new engine.

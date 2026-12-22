@@ -81,7 +81,8 @@ def compare(res, inj=None, root=None):
     inj = inj or cfg.injector
     kind = inj.type if inj is not None else "orifice"
     eta, o = cfg.operating.eta_cstar, cfg.operating
-    rows = [dict(element=r.element, propellants=r.propellants, low=r.eta_low / 100, high=r.eta_high / 100,
+    rows = [dict(element=r.element + (" (energy release efficiency from thrust)" if "energy release" in r.caveat else ""),
+                 propellants=r.propellants, low=r.eta_low / 100, high=r.eta_high / 100,
                  pc_low_bar=r.pc_bar[0] if r.pc_bar else None, pc_high_bar=r.pc_bar[1] if r.pc_bar else None,
                  source=f"ntrs.nasa.gov {r.source}, {r.locator}", basis=r.basis, caveat=r.caveat)
             for r in efficiency.for_type(NEAREST.get(kind, kind))]

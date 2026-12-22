@@ -67,7 +67,7 @@ def test_server_task_and_cli(tmp_path, capsys):
     from bsep_sim.server import tier3
     cfg = _config("like_doublet")
     d = tier3.TASKS["injector_cstar"](cfg, {}, tier3.Ctx())
-    assert d["task"] == "injector_cstar" and d["literature"]["high"] == pytest.approx(0.956)
+    assert d["task"] == "injector_cstar" and d["literature"]["high"] == pytest.approx(0.957)
     path = tmp_path / "e.yaml"
     path.write_text(yaml.safe_dump(cfg.model_dump(mode="json")), encoding="utf-8")
     assert not cli.main(["injector", str(path), "--cstar", "-o", str(tmp_path / "o.json")])

@@ -82,6 +82,7 @@ nav:
       - Structures (chamber wall, life): models/structures-chamber.md
       - Structures survival (proof, burst, buckling, creep, throat growth): models/structures-survival.md
       - Injector element types: models/injector-types.md
+      - Injector features, independent checks: models/injector-checks.md
       - Injector swirl hydraulics: models/injector-swirl.md
       - Injector c* efficiency, input against sources: models/injector-cstar-link.md
       - Injector c* efficiency, predicted: models/injector-cstar-model.md
