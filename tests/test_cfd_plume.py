@@ -197,3 +197,18 @@ def test_the_extra_run_is_no_evidence():
     from pathlib import Path
     r = json.loads((Path(__file__).resolve().parents[1] / "data/verification/plume/jet_mach15_68_cells.json").read_text(encoding="utf-8"))
     assert r["checks"]["shock_position"]["status"] == "NOT CHECKED" and r["checks"]["shock_position"]["ok"] is None and "not part of the plan" in r["note"]
+
+
+@pytest.mark.parametrize("name", ["jet_sonic_coarse", "jet_sonic_medium", "jet_mach15_coarse", "jet_mach15_medium", "demo_plume_coarse", "demo_plume_medium"])
+def test_stored_records_hold_every_check_of_the_reader(name):
+    """Worked out from the numbers of the record itself, by the function that judges a run."""
+    import json
+    from pathlib import Path
+    r = json.loads((Path(__file__).resolve().parents[1] / f"data/verification/plume/{name}.json").read_text(encoding="utf-8"))
+    want = pc.checks(r)
+    assert set(r["checks"]) == set(want) == {"shock_in_every_sample", "averaged_long_enough", "mesh_change"} | ({"shock_position"} if name.startswith("jet") else set())
+    for k, c in want.items():
+        got = r["checks"][k]
+        assert {a: b for a, b in got.items() if a != "value"} == {a: b for a, b in c.items() if a != "value"}
+        assert got["value"] is None if c["value"] is None else got["value"] == pytest.approx(c["value"], abs=4e-6)      # six digits are stored
+    assert r["checks"]["mesh_change"]["status"] == "NOT CHECKED"

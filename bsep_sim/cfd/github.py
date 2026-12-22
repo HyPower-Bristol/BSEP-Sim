@@ -20,6 +20,7 @@ import subprocess
 import tarfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 from . import cases
@@ -29,6 +30,7 @@ REPO, WORKFLOW, BRANCH = "HyPower-Bristol/BSEP-Sim", "cfd.yml", "main"
 CHECK_S = 15.0              # seconds between two questions to GitHub about the same job
 LISTED_S = 120.0            # seconds after which a run that was asked for shows in GitHub's list
 LOCK = ".github.lock"
+PART = ".github.part"       # results on their way into the job folder
 MISSING = ("Running on GitHub needs the GitHub command-line program gh (cli.github.com), logged in with `gh auth login`, and write "
            f"access to {REPO}.")
 
@@ -126,15 +128,15 @@ def _sync(folder):
         return job
     job["checked"] = time.time()
     if "run_id" not in job:
-        runs = _get(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=workflow_dispatch&per_page=50")["workflow_runs"]
+        runs = _get(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=workflow_dispatch&per_page=100")["workflow_runs"]
         hit = next((r for r in runs if job["tag"] in r["display_title"]), None)
         if hit is None:
-            waited = time.time() - job.get("asked", time.time())
+            waited = time.time() - job.setdefault("asked", time.time())     # a job of the older code has no such time: count from now
             if not job.get("sent", True) and waited > LISTED_S:         # the program ended between writing this down and asking GitHub
                 job = {k: v for k, v in job.items() if k not in ("where", "tag", "checked", "asked", "sent")}
                 job.update(state="written", note="The last start did not reach GitHub. The case can be started again")
             elif waited > 10 * LISTED_S:
-                job.update(state="failed", error="GitHub took the request but never listed the run. Make a new job")
+                job.update(state="failed", error="GitHub never listed a run for this job. Make a new job")
             of._save(folder, job)
             return job
         job.update(run_id=hit["id"], url=hit["html_url"])
@@ -184,15 +186,23 @@ def _fetch(folder, run_id, case):
     hit = sorted((a for a in arts if re.fullmatch(rf"results-{case}-part\d+", a["name"]) and not a["expired"]), key=lambda a: a["name"])
     if not hit:
         raise of.OpenFOAMError(f"run {run_id} has no results for {case}. They are kept for 7 days")
-    blob = _api(f"repos/{REPO}/actions/artifacts/{hit[-1]['id']}/zip")
+    blob, part = _api(f"repos/{REPO}/actions/artifacts/{hit[-1]['id']}/zip"), Path(folder) / PART
     try:
         with zipfile.ZipFile(io.BytesIO(blob)) as z, tarfile.open(fileobj=io.BytesIO(z.read("history.tar.gz")), encoding="utf-8") as t:
             job = json.load(t.extractfile("job.json"))
             if job["name"] != case:
                 raise of.OpenFOAMError(f"the results of run {run_id} are for {job['name']}")
-            t.extractall(folder, members=[m for m in t.getmembers() if m.name != "job.json"], filter="data")
-    except (KeyError, ValueError, zipfile.BadZipFile, tarfile.TarError) as e:
+            shutil.rmtree(part, ignore_errors=True)         # left by a program that was ended while it unpacked
+            t.extractall(part, members=[m for m in t.getmembers() if m.name != "job.json"], filter="data")
+            for p in sorted(part.rglob("*")):               # all of it is good: into the job folder, beside what is there
+                if p.is_file():
+                    to = Path(folder) / p.relative_to(part)
+                    to.parent.mkdir(parents=True, exist_ok=True)
+                    os.replace(p, to)
+    except (KeyError, ValueError, TypeError, AttributeError, EOFError, OSError, zlib.error, zipfile.BadZipFile, tarfile.TarError) as e:
         raise of.OpenFOAMError(f"the results of run {run_id} could not be unpacked: {e}") from e
+    finally:
+        shutil.rmtree(part, ignore_errors=True)
     job.update(where="github", run_id=int(run_id), url=f"https://github.com/{REPO}/actions/runs/{run_id}")
     of._save(folder, job)
     return job

@@ -240,13 +240,16 @@ def compare_cfd(start, chosen, goal="even"):
     reported only when it is larger than the mesh difference on each mesh, and the port pressure must be no higher than that of the starting ring,
     within the mesh difference. Goal "small": the volume saved is reported only when the
     spread and the port pressure are no higher than those of the starting ring, within the mesh difference, on each mesh.
-    A run that is missing or did not settle makes the answer NOT CHECKED."""
+    A run that is missing or did not settle, or a medium mesh without more cells than the coarse one, makes the answer NOT CHECKED."""
     if goal not in GOALS:
         raise ValueError(f"goal must be one of {', '.join(GOALS)}")
     runs = {f"{who} ring, {mesh} mesh": (d or {}).get(mesh) for who, d in (("starting", start), ("chosen", chosen)) for mesh in MESHES}
     missing = [k for k, r in runs.items() if not r]
     if missing:
         return dict(status=NOT_CHECKED, detail="no run of the " + ", ".join(missing), gain=None)
+    alike = [who for who, d in (("starting", start), ("chosen", chosen)) if not (d["medium"].get("cells") or 0) > (d["coarse"].get("cells") or math.inf)]
+    if alike:
+        return dict(status=NOT_CHECKED, detail="the medium mesh needs more cells than the coarse one, which is not so for the " + " and the ".join(f"{w} ring" for w in alike), gain=None)
     moving = [f"{k} ({r.get('not_checked') or 'the flow has not settled'})" for k, r in runs.items() if r.get("flow_settled") is not True]
     if moving:
         return dict(status=NOT_CHECKED, detail="cannot be compared: " + ", ".join(moving), gain=None)
