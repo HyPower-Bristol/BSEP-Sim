@@ -114,7 +114,7 @@ def test_rib_conduction_couples_liner_and_closeout_after_dry_out():
 
 
 def _cfg(**t):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, injector=None, losses=None, transient={**SHORT, **t})
     d["cooling"][0]["n_stations"] = 40
     return EngineConfig.model_validate(d)
@@ -140,8 +140,8 @@ def test_demo_soak_back(demo, tmp_path):
     rows = [r for r in H.transient_checks(res, run) if "soak-back" in r.quantity or "Peak boiling" in r.quantity]
     assert len(rows) == 2 and all(r.status == "lines up" for r in rows), [(r.quantity, r.ratio) for r in rows]
     out = io.write_transient(run, tmp_path / "t")
-    head = (out / "soak_back.csv").read_text().splitlines()[0]
-    assert "slow_liquid_fraction" in head and "soak_boiled_max_g" in json.loads((out / "transient_summary.json").read_text())
+    head = (out / "soak_back.csv").read_text(encoding="utf-8").splitlines()[0]
+    assert "slow_liquid_fraction" in head and "soak_boiled_max_g" in json.loads((out / "transient_summary.json").read_text(encoding="utf-8"))
 
 
 

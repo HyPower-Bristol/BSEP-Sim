@@ -11,6 +11,7 @@ import yaml
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.migrate import notice, upgrade
+from bsep_sim.textio import read_user_text
 
 
 class ConfigError(ValueError):
@@ -39,9 +40,12 @@ def load(path, model=EngineConfig):
     if not p.is_file():
         raise ConfigError(f"{path}: no such file")
     try:
-        text = p.read_text()
+        text = read_user_text(p)
+    except ValueError as e:
+        raise ConfigError(str(e)) from e
+    try:
         data = yaml.safe_load(text) if p.suffix in (".yaml", ".yml") else json.loads(text)
-    except (yaml.YAMLError, json.JSONDecodeError, UnicodeDecodeError) as e:
+    except (yaml.YAMLError, json.JSONDecodeError) as e:
         raise ConfigError(f"{path}: not valid {'YAML' if p.suffix in ('.yaml', '.yml') else 'JSON'}: {e}") from e
     if not isinstance(data, dict):
         raise ConfigError(f"{path}: expected a mapping of config blocks at the top level, got {type(data).__name__}")
@@ -62,11 +66,12 @@ def load(path, model=EngineConfig):
 def write_run(res, out_dir) -> Path:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "summary.json").write_text(json.dumps(res.summary, indent=2))
-    (out / "flags.txt").write_text("\n".join(res.flags) + "\n")
-    (out / "manifest.json").write_text(json.dumps(res.manifest, indent=2))
+    from bsep_sim.engine.provenance import registry_status
+    (out / "summary.json").write_text(json.dumps(res.summary, indent=2), encoding="utf-8")
+    (out / "flags.txt").write_text("\n".join(res.flags) + "\n", encoding="utf-8")
+    (out / "manifest.json").write_text(json.dumps(dict(res.manifest, registry=registry_status()), indent=2), encoding="utf-8")
     con = res.contour
-    with open(out / "contour.csv", "w", newline="") as f:
+    with open(out / "contour.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["x_m", "r_m"])
         w.writerows(zip(con.x.tolist(), con.r.tolist()))
@@ -74,7 +79,7 @@ def write_run(res, out_dir) -> Path:
         from bsep_sim.engine.analysis import stations
         a = stations(res)
         keys = list(a)
-        with open(out / "stations.csv", "w", newline="") as f:
+        with open(out / "stations.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.writer(f)
             w.writerow(keys)
             w.writerows(zip(*[a[k].tolist() for k in keys]))
@@ -90,7 +95,7 @@ def write_transient(run, out_dir) -> Path:
             "T_b_out": r.T_b[:, -1], "p_in": r.p[:, 0], "Q_gas": r.Q_gas, "Q_coolant": r.Q_coolant,
             "superheat": r.wall_superheat.any(axis=1).astype(int), "bulk_boiling": r.boiling.any(axis=1).astype(int),
             "pc_n": i["pc_n"], "mdot": i["mdot"], "p_out": i["p_out"], "of": i["of"]}
-    with open(out / "transient.csv", "w", newline="") as f:
+    with open(out / "transient.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(list(cols))
         w.writerows(zip(*[v.tolist() for v in cols.values()]))
@@ -100,10 +105,10 @@ def write_transient(run, out_dir) -> Path:
         for b, v in (("fast", f), ("slow", s)):
             soak.update({f"{b}_T_wc_max": v.T_wc.max(axis=1), f"{b}_T_closeout_max": v.T_closeout.max(axis=1), f"{b}_T_b_max": v.T_b.max(axis=1),
                          f"{b}_liquid_fraction": v.liquid @ v.m0 / v.m0.sum()})
-        with open(out / "soak_back.csv", "w", newline="") as fh:
+        with open(out / "soak_back.csv", "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(list(soak))
             w.writerows(zip(*[v.tolist() for v in soak.values()]))
-    (out / "transient_summary.json").write_text(json.dumps(run.summary, indent=2))
-    (out / "transient_flags.txt").write_text("\n".join(run.flags) + "\n")
+    (out / "transient_summary.json").write_text(json.dumps(run.summary, indent=2), encoding="utf-8")
+    (out / "transient_flags.txt").write_text("\n".join(run.flags) + "\n", encoding="utf-8")
     return out

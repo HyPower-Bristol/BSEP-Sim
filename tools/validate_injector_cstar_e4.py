@@ -41,7 +41,7 @@ FLAGS = {"Fire 1": "IPA 15 % leak: mf, O/F wrong", "Fire 2": "window includes LO
 
 
 def rows():
-    return {r["name"]: r for r in csv.DictReader(open(v4.E4 / "E4_hotfire_results.csv"))}
+    return {r["name"]: r for r in csv.DictReader(open(v4.E4 / "E4_hotfire_results.csv", encoding="utf-8"))}
 
 
 def predict_fire(r, Em=cm.EM_COLD_FLOW, con=None, drop_scale=1.0):
@@ -95,7 +95,7 @@ def run(write=True, Em=cm.EM_COLD_FLOW):
                         L95_mm=(p.L95 * 1e3 if p.L95 is not None else float("nan")), L_eff_mm=p.L_eff * 1e3, L_star=p.L_star,
                         scored=name in SCORED, flag=FLAGS[name]))
     if write:
-        with open(OUT, "w", newline="") as f:
+        with open(OUT, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)

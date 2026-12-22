@@ -37,7 +37,7 @@ for gv in (1.2, 1.35, 1.4):
         rows.append(dict(gamma=gv, R=R, hall92=hall, kl13=kl13, kl14=kl14, derived_R=dR, derived_toroidal=dT,
                          kl13_minus_hall92=kl13 - hall, derivedR_minus_hall92=dR - hall, derivedR_minus_kl13=dR - kl13,
                          derivedT_minus_kl14=dT - kl14, derivedT_minus_derivedR=dT - dR, kl14_minus_kl13=kl14 - kl13))
-with open(out, 'w', newline='') as f:
+with open(out, 'w', encoding='utf-8', newline='') as f:
     f.write('# source: tools/derivations/transonic_throat_series.py + cd_series_numeric_check.py (sympy derivation, no fitting). Cd = 1 - deficit; hall92 = Hall 1962 Eq 92; kl13/kl14 = Kliegel-Levine 1969 Eqs 13/14 as printed; derived_R / derived_toroidal = this derivation (series in 1/R and 1/(1+R), O(R^-4) truncation). Derived coefficients: see docs/sources/nozzle/transonic-series-derivation.md\n')
     w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator='\n')
     w.writeheader()

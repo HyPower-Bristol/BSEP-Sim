@@ -23,7 +23,7 @@ def supports_gas_side():
 
 def table_label(path):
     """The text after '# label:' in a gas-side CSV, else the file stem."""
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         if line.startswith("#") and line[1:].strip().lower().startswith("label:"):
             return line.split(":", 1)[1].strip()
         if not line.startswith("#"):

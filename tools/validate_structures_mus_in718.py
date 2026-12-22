@@ -26,7 +26,7 @@ OUT = ROOT / "data/validation/structures_mus_in718_residuals.csv"
 
 def load():
     prop, dat = {}, []
-    for line in open(SRC):
+    for line in open(SRC, encoding="utf-8"):
         if line.startswith("#") or not line.strip():
             continue
         c = line.strip().split(",")
@@ -51,7 +51,7 @@ def main():
         rows.append(dict(T_K=T, Nf_meas=N, d_eps_meas=de, Nf_pred=Np, log10_ratio=math.log10(Np / N),
                          d_eps_pred_at_Nmeas=dep, strain_ratio=dep / de))
     OUT.parent.mkdir(exist_ok=True)
-    with open(OUT, "w", newline="") as f:
+    with open(OUT, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
