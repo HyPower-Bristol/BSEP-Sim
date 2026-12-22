@@ -6,7 +6,7 @@ the flows and pressures. A CAD generator draws from this block, so its field nam
 tests/test_injector_geometry.py. A dimension that is not known is null and is listed under 'incomplete'."""
 from __future__ import annotations
 
-from bsep_sim.injector import coax_swirl, external, layout
+from bsep_sim.injector import coax_swirl, layout
 from bsep_sim.stability import chug
 
 SCHEMA = "bsep-injector-1"
@@ -37,7 +37,6 @@ def _swirl(out, res, inj):
     ext = inj.external
     lay = inj.layout or layout.Layout()
     if ext is not None:
-        external.apply(out, ext)
         lay = lay.model_copy(update={k: v for k, v in (("recess", ext.recess), ("post_wall", ext.post_wall))
                                      if v is not None})
     o = res.config.operating

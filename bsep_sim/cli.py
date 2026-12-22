@@ -746,7 +746,11 @@ def _dispatch(a, cfg):
             print(f"\n{n} elements  (fuel {d['fluids']['T_fuel']:.1f} K, {d['fluids']['T_fuel_source']})")
             _table(d["elements"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_inviscid", "Cd_friction",
                                    "dp_design_bar", "dp_friction_bar", "full_cone_deg"])
-            if d["resized"]:
+            if d.get("source"):
+                print(f"finished injector, source: {d['source']}")
+                _table(d["resized"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_friction", "cd_measured", "dp_friction_bar",
+                                      "full_cone_deg"])
+            elif d["resized"]:
                 print("re-sized to the friction model:")
                 _table(d["resized"], ["circuit", "scale", "R_n_mm", "r_in_mm", "Cd_friction", "dp_friction_bar",
                                       "outer_air_core_minus_post_mm"])

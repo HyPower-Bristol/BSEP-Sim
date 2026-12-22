@@ -383,8 +383,16 @@ def predict_engine(res, n_elements=None, l_star=None, Em=EM_COLD_FLOW, inj=None,
     if n_elements is not None:
         inj = inj.model_copy(update=dict(n_elements=n_elements))
     fl, gi, go, mo, mf = element_geometries(res, inj)
-    ri = sw.analyze(gi, fl["rho_ox"], fl["dp_ox"], fl["mu_ox"], model="friction")
-    rf = sw.analyze(go, fl["rho_fuel"], fl["dp_fuel"], fl["mu_fuel"], model="friction")
+    if inj.external is None:
+        ri = sw.analyze(gi, fl["rho_ox"], fl["dp_ox"], fl["mu_ox"], model="friction")
+        rf = sw.analyze(go, fl["rho_fuel"], fl["dp_fuel"], fl["mu_fuel"], model="friction")
+        film, angle = (ri.film_thickness, rf.film_thickness), (ri.half_angle_exit_deg, rf.half_angle_exit_deg)
+    else:                                                  # the finished injector: its film, cone and pressure drop
+        from bsep_sim.injector import coax_swirl, design
+        rows = coax_swirl.design_rows(design.size(res, inj))
+        s = [coax_swirl.sheet_of(r, fl["rho_" + k], fl["mu_" + k]) for r, k in zip(rows, ("ox", "fuel"))]
+        film, angle = [x["film"] for x in s], [x["half_deg"] for x in s]
+        fl = dict(fl, dp_ox=rows[0]["dp_friction_bar"] * 1e5, dp_fuel=rows[1]["dp_friction_bar"] * 1e5)
     A_c, L_eff = _contour_lengths(res.contour)
     if l_star is not None:
         L_eff = L_eff * l_star / c.l_star if c.l_star else L_eff
@@ -403,8 +411,8 @@ def predict_engine(res, n_elements=None, l_star=None, Em=EM_COLD_FLOW, inj=None,
 
     gas = chamber_gas(res)
     mf_core = res.mdot_fuel * (1 - res.config.film.fraction) if res.config.film is not None else res.mdot_fuel
-    p = predict(of=o.of, mdot_ox=res.mdot_ox, mdot_fuel=mf_core, ox=ox, fuel=fu, film_ox=ri.film_thickness,
-                film_fuel=rf.film_thickness, angle_ox_deg=ri.half_angle_exit_deg, angle_fuel_deg=rf.half_angle_exit_deg,
+    p = predict(of=o.of, mdot_ox=res.mdot_ox, mdot_fuel=mf_core, ox=ox, fuel=fu, film_ox=film[0],
+                film_fuel=film[1], angle_ox_deg=angle[0], angle_fuel_deg=angle[1],
                 dp_ox=fl["dp_ox"], dp_fuel=fl["dp_fuel"], mdot_el_ox=mo, mdot_el_fuel=mf, gas=gas, A_c=A_c,
                 L_eff=L_eff, cstar_of=cstar_of, Em=Em, L_star=l_star or c.l_star, n_elements=inj.n_elements,
                 drop_scale=drop_scale)

@@ -21,12 +21,16 @@ CC_SHARP = 0.62            # contraction coefficient, square-edged inlet fed fro
 K_INCEPTION_SHARP = 2.6    # Nurick: cavitation observable below this K for a square-edged inlet
 LD_MIN, LD_SPLIT, LD_MAX = 1.5, 2.0, 10.0
 RE_MIN, RE_MAX = 10.0, 2.0e4
+LD_LIMIT = 2 * LD_MAX       # no Cd is given beyond twice the fitted range: the linear high-Re value reaches zero at l/d 97
 
 
 def cd_ultimate(l_over_d):
     """High-Re, non-cavitating Cd of a square-edged orifice (Lichtarowicz et al. 1965)."""
     if l_over_d < LD_MIN:
         raise ValueError(f"l/d = {l_over_d:g} is below {LD_MIN}: no Cd correlation is held for thin orifices; give Cd")
+    if l_over_d > LD_LIMIT:
+        raise ValueError(f"l/d = {l_over_d:g} is above {LD_LIMIT:g}, twice the range of the Cd correlation (2 to 10): the hole is a "
+                         "tube with wall friction; give Cd")
     if l_over_d < LD_SPLIT:
         return 0.810
     return 0.827 - 0.0085 * l_over_d
@@ -92,7 +96,7 @@ def properties(fluid, T, p):
     except ValueError:
         mu = None
     kappa = rho * st.speed_sound() ** 2 / p if kind == "gas" else None
-    return dict(rho=rho, mu=mu, p_vap=p_vap, kind=kind, kappa=kappa, source=f"CoolProp {name}")
+    return dict(rho=rho, mu=mu, p_vap=p_vap, kind=kind, kappa=kappa, source=f"CoolProp {name}", coolprop=name)
 
 
 def gas_flux(p_up, p_down, rho, kappa):
@@ -102,6 +106,34 @@ def gas_flux(p_up, p_down, rho, kappa):
     if r <= crit:
         return math.sqrt(kappa * p_up * rho * (2.0 / (kappa + 1.0)) ** ((kappa + 1.0) / (kappa - 1.0))), True
     return math.sqrt(2.0 * kappa / (kappa - 1.0) * p_up * rho * (r ** (2.0 / kappa) - r ** ((kappa + 1.0) / kappa))), False
+
+
+def real_gas_flux(name, T, p_up, p_down):
+    """Isentropic mass flux (Cd = 1) of a CoolProp fluid from the inlet state T, p_up with its real properties, whether the hole
+    is choked, the pressure and density in the hole, and whether part of it condenses there. The flux is the largest
+    rho sqrt(2 (h0 - h)) on the isentrope down to p_down. A two-phase state is taken in equilibrium."""
+    from scipy.optimize import minimize_scalar
+    st = CP.AbstractState("HEOS", name)
+    st.update(CP.PT_INPUTS, p_up, T)
+    h0, s0 = st.hmass(), st.smass()
+
+    def at(p):
+        st.update(CP.PSmass_INPUTS, p, s0)
+        return st.rhomass(), st.rhomass() * math.sqrt(max(2.0 * (h0 - st.hmass()), 0.0))
+
+    try:
+        grid = [p_down + (p_up - p_down) * i / 60 for i in range(61)]
+        G = [at(p)[1] for p in grid]
+        i = max(range(61), key=G.__getitem__)
+        lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, 60)]
+        r = minimize_scalar(lambda p: -at(p)[1], bounds=(lo, hi), method="bounded", options=dict(xatol=1e-7 * p_up))
+        p = r.x if -r.fun > G[0] * (1 + 1e-9) else p_down
+        rho, flux = at(p)
+        two_phase = st.phase() == CP.iphase_twophase
+    except ValueError:
+        raise ValueError(f"{name}: no properties are held along the expansion from {p_up / 1e5:g} to {p_down / 1e5:g} bar at "
+                         f"{T:g} K") from None
+    return flux, p > p_down, p, rho, two_phase
 
 
 def _solve(mdot, d, n, G1, cd_of):
@@ -158,11 +190,15 @@ def size_orifice(p_up, p_down, fluid=None, T=None, mdot=None, d=None, n=1, cd=No
             raise ValueError("the orifice Cd correlation is for liquids: give Cd for a gas")
         if st["kappa"] is None:
             raise ValueError("no gas model for this fluid at this state (supercritical IPA)")
-        G1, choked = gas_flux(p_up, p_down, r, st["kappa"])
+        G1, choked, p_hole, _, two_phase = real_gas_flux(st["coolprop"], T, p_up, p_down)
         s = _solve(mdot, d, n, G1, lambda dd, c: cd)
         out.update(choked=choked, Cd_source="input")
-        flags.append("gas: isentropic flow of an ideal-behaving gas with constant kappa from the inlet state; "
-                     + ("choked" if choked else "subsonic"))
+        flags.append("gas: isentropic flow with the real properties of the fluid; "
+                     + (f"choked at {p_hole / 1e5:.3g} bar in the hole" if choked else "subsonic") + ". UNVALIDATED: no measured "
+                     "flow is compared")
+        if two_phase:
+            flags.append("the expansion reaches the two-phase region in the hole: equilibrium between liquid and vapour is assumed, "
+                         "and a real hole passes more when condensation or boiling is late")
         if T is not None and T >= CP.PropsSI("Tcrit", "Oxygen" if fluid.upper() in ("LOX", "GOX", "O2", "OXYGEN")
                                              else COOLPROP.get(fluid.upper(), fluid)):
             flags.append("inlet is above the critical temperature: treated as a gas")
@@ -194,6 +230,7 @@ def size_orifice(p_up, p_down, fluid=None, T=None, mdot=None, d=None, n=1, cd=No
             flags.append("correlated Cd holds for a square-edged hole fed from a large plenum, with no crossflow at "
                          "the inlet; a rounded or chamfered inlet needs a measured Cd")
         out.update(K=K, velocity_ideal=v_ideal)
+        flags.append("no measured flow is compared with this result: UNVALIDATED")
         if pv is None:
             flags.append("no vapour pressure held: cavitation not checked")
         elif p_down <= pv:
@@ -274,7 +311,7 @@ def run_cli(a):
         import json
         from pathlib import Path
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json).write_text(json.dumps(out, indent=1))
+        Path(a.json).write_text(json.dumps(out, indent=1), encoding="utf-8")
     return 0
 
 
