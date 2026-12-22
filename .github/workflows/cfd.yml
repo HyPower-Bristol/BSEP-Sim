@@ -90,7 +90,8 @@ jobs:
       - name: Run
         if: steps.go.outputs.go == 'yes'
         run: |
-          export BSEP_OPENFOAM="docker exec -u $(id -u):$(id -g) -e HOME=/tmp -e OMPI_MCA_rmaps_base_oversubscribe=1 -w {cwd} foam openfoam2606"
+          MPI=$(python -c "from bsep_sim.cfd.openfoam import MPI_ENV; print(' '.join('-e ' + k for k in MPI_ENV))")
+          export BSEP_OPENFOAM="docker exec -u $(id -u):$(id -g) -e HOME=/tmp $MPI -w {cwd} foam openfoam2606"
           python -m bsep_sim.cfd run "run/$CASE" --case "$CASE" --nprocs 4 --time-limit "$TIME_LIMIT"
       - name: Results
         if: always() && steps.go.outputs.go == 'yes'

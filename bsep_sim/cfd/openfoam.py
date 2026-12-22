@@ -37,6 +37,9 @@ MISSING = (
 GB_PER_MCELL = 1.6
 GB_PER_RANK = 0.15
 SECONDS_PER_CELL_ITER = 8.0e-6      # one core
+# More processes than physical cores, no core binding: settings read by Open MPI 4 and by Open MPI 5. Other MPIs ignore them.
+MPI_ENV = {"OMPI_MCA_rmaps_base_oversubscribe": "1", "OMPI_MCA_hwloc_base_binding_policy": "none",
+           "PRTE_MCA_rmaps_default_mapping_policy": ":oversubscribe", "PRTE_MCA_hwloc_default_binding_policy": "none"}
 RESERVE_GB = 1.0                    # left for the rest of the machine
 
 
@@ -290,7 +293,7 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
     (folder / "system/decomposeParDict").write_text(decompose_dict(nprocs), newline="\n")
     _set_stop_at(folder, "endTime")
     t0 = time.monotonic()
-    env = dict(os.environ, OMPI_MCA_rmaps_base_oversubscribe="1")
+    env = dict(os.environ, **MPI_ENV)
 
     while job["done"] < len(job["stages"]):
         _run_stage(folder, job, Stage(**job["stages"][job["done"]]), inst, nprocs, env, t0, time_limit, progress, poll)
