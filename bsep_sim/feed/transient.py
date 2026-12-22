@@ -256,7 +256,7 @@ def run(hw, fs: FeedSystem, what="start", eta_cstar=None, progress=None, points=
         ke = (eng.demand(s, pc0)(m0[s]) - pc0) / m0[s] ** 2
         lines[s] = Line(side, q, m0[s], ke, fs.accel, idx[s], sound_speed(q.name, q.T, p_gas[s]))
         p0[s] = N.line_inlet(side, q, fs.accel, p_gas[s])
-        vol[s] = ev.volume + sum(L.area(x.d) * x.length for x in side.line[idx[s]:] if x.kind == "pipe")
+        vol[s] = (ev.volume or 0.0) + sum(L.area(x.d) * x.length for x in side.line[idx[s]:] if x.kind == "pipe")
     dt, err = time_step(list(lines.values()), reaches)
     for s, ln in lines.items():
         ln.grid(dt)
@@ -272,6 +272,7 @@ def run(hw, fs: FeedSystem, what="start", eta_cstar=None, progress=None, points=
     every = max(1, nst // points)
     keys = ["t", "pc"] + [f"{k}_{s}" for k in ("mdot", "p_valve", "p_engine", "open") for s in S.SIDES]
     out = {k: [] for k in keys}
+    lit_at, delay = st.ignition_at or 0.0, st.ignition_delay or 0.0
     pc, t_lit, held, arrive = (pa if what == "start" else pc0), None, dict(fuel=0.0, ox=0.0), dict(fuel=None, ox=None)
     peak = {s: dict(p=0.0, t=0.0, where="") for s in S.SIDES}
     back, of_out = dict(fuel=False, ox=False), False
@@ -295,9 +296,9 @@ def run(hw, fs: FeedSystem, what="start", eta_cstar=None, progress=None, points=
                 pm = float(x.p.max())
                 if pm > peak[s]["p"]:
                     peak[s] = dict(p=pm, t=t, where="tank side of the main valve" if j < ln.jv else "engine side of the main valve")
-        if not lit and t >= st.ignition_at and min(m.values()) > 0:
+        if not lit and t >= lit_at and min(m.values()) > 0:
             t_lit = t if t_lit is None else t_lit
-            lit = t >= t_lit + st.ignition_delay
+            lit = t >= t_lit + delay
             if lit:
                 t_lit = t
         if not lit:
@@ -367,15 +368,18 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
             d.update(length=Lu, sudden=ev.close_time <= t2, held_after=vol[s] * q.rho)
             if ev.close_time <= t2:
                 chk(f"Pressure rise at the shut valve, {s}", ser[f"p_valve_{s}"].max() - ln.before, d["joukowsky"], "Pa", "rho a v, valve shut within 2 L / a")
-        if back[s] and what == "start":
+        if back[s]:
             flags.append(f"{what.upper()} {s}: flow runs back from the chamber into the line")
         if ln.low:
-            flags.append(f"{what.upper()} {s}: the pressure falls to the vapour pressure in the line. The pressure when a vapour gap closes is not in this model")
+            flags.append(f"{what.upper()} {s}: the pressure falls to the vapour pressure in the line and is held there. A vapour gap that closes can give more than the "
+                         f"{d['peak'] / BAR:.0f} bar peak reported, which may be low")
         r = getattr(fs, s).rating
         if r is not None:
             d["rating"] = r
             if d["peak"] > r:
                 flags.append(f"{what.upper()} {s}: peak {d['peak'] / BAR:.0f} bar is above the line rating {r / BAR:.0f} bar")
+        else:
+            flags.append(f"NOT CHECKED {s}: no line rating is entered. The {what} peak is {d['peak'] / BAR:.0f} bar")
         if any(p.kind == "venturi" for p in getattr(fs, s).line):
             flags.append(f"{s}: the venturi is a plain loss here, so the start flow may pass its cavitating limit")
         sides[s] = d
@@ -387,8 +391,18 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
         V = Lst * eng.hw.throat_area
         out.update(t_ignition=t_lit, t_90=float(tt[hot[0]]) if len(hot) else None, held_fuel=held["fuel"], held_ox=held["ox"],
                    lead=None if None in arrive.values() else arrive["fuel"] - arrive["ox"])
+        missing = [k for k, v in (("igniter time", st.ignition_at), ("ignition delay above 0", st.ignition_delay or None),
+                                  ("fuel volume after the pipes", st.fuel.volume), ("oxidiser volume after the pipes", st.ox.volume)) if v is None]
         if t_lit is None:
+            missing.append("ignition in this run")
             flags.append("START: the engine does not light in this run: a propellant does not arrive, or the run is too short")
+        out.update(screened=not missing, screen_missing=missing, burns=None, p_bound=None, mass_at_pc=None)
+        for s, o in (("fuel", "ox"), ("ox", "fuel")):
+            if held[s] > 0 and burnable(held["fuel"], held["ox"])[0] < 0.5 * sum(held.values()) and held[s] > held[o]:
+                flags.append(f"START: {held[s] * 1e3:.0f} g of {liq[s].name} collects in the chamber before ignition and is more than can burn with the "
+                             f"{held[o] * 1e3:.1f} g of {liq[o].name} there. It burns later with the {liq[o].name} that follows, which is not in the hard-start screen")
+        if missing:
+            flags.append("NOT CHECKED hard start: the screen was not run. It needs " + ", ".join(missing))
         else:
             mass, of = burnable(held["fuel"], held["ox"])
             cst = eng.ctx.cs.cstar(min(max(pc0, 2e5), 140e5), of or m0["ox"] / m0["fuel"])
@@ -397,6 +411,7 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
             if out["p_bound"] > pc0:
                 flags.append(f"START hard start: {mass * 1e3:.1f} g of burnable propellant collects before ignition. Burnt at once it gives {out['p_bound'] / BAR:.0f} bar, "
                              f"above the {pc0 / BAR:.0f} bar chamber pressure (upper bound, UNVALIDATED)")
+        if t_lit is not None:
             if out["t_90"] is None:
                 flags.append("START: the chamber does not reach 90 % of its steady pressure in this run")
             else:

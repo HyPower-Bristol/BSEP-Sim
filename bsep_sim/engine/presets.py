@@ -49,7 +49,7 @@ class Resized:
         p.parent.mkdir(parents=True, exist_ok=True)
         d = json.loads(self.config.model_dump_json(exclude_none=True))
         p.write_text(f"# resize-only preset of {self.rule.split(':')[0]}; shape ratios kept, channels scaled x {self.factor:.5g} (docs/models/sensitivity-presets.md)\n"
-                     + yaml.safe_dump(d, sort_keys=False))
+                     + yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
         return p
 
 
@@ -191,6 +191,6 @@ def cli_main(a):
     _print_prediction(p)
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1))
+        Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1), encoding="utf-8")
         print(f"\nwritten to {a.json}")
     return 0 if p.ok else 1

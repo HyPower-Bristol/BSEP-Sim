@@ -53,7 +53,8 @@ def _transient(r):
                arrives_ms=None if d["arrives"] is None else d["arrives"] * 1e3) for k, d in s["sides"].items()])
     if s["what"] == "start" and s["t_ignition"] is not None:
         print(f"  burns at {s['t_ignition'] * 1e3:.1f} ms with {s['held_fuel'] * 1e3:.1f} g fuel and {s['held_ox'] * 1e3:.1f} g oxidiser collected, "
-              f"{s['burns'] * 1e3:.1f} g can burn: at most {s['p_bound'] / 1e5:.0f} bar if all at once. {s['mass_at_pc'] * 1e3:.2f} g gives the steady Pc")
+              + (f"{s['burns'] * 1e3:.1f} g can burn: at most {s['p_bound'] / 1e5:.0f} bar if all at once. {s['mass_at_pc'] * 1e3:.2f} g gives the steady Pc"
+                 if s["screened"] else "HARD-START SCREEN NOT RUN"))
         if s["t_90"] is not None:
             print(f"  90 % of {s['pc_steady'] / 1e5:.2f} bar at {s['t_90'] * 1e3:.1f} ms")
     if r.checks:
@@ -68,7 +69,8 @@ def _tbl(*a):
 def _trapped(rows):
     print("\nshut-in segments:")
     _tbl([dict(segment=o["name"], fluid=o["fluid"], bar_per_K=o["rate"] / 1e5, limit_bar=o["limit"] / 1e5, warming_K=o["rise_limit"], time_s=o.get("time_limit"),
-               relief_mm2=o["relief"]["cda_needed"] * 1e6 if o.get("relief") else None) for o in rows])
+               relief_mm2=o["relief"]["cda_needed"] * 1e6 if o.get("relief") else "not checked" if o.get("relief_missing") else None,
+               relief_case=o["relief"]["state"] if o.get("relief") else None) for o in rows])
 
 
 def cli_main(a, cfg):

@@ -76,7 +76,7 @@ At each step the chamber pressure and both flows are solved together: line, engi
 Pc A_t = eta c* mdot on the frozen hardware of [test-day mode](test-day.md). The gas is then stepped by the liquid that left. The full cooling march is run at the
 start and at the end tank pressures. Between them the jacket drop coefficient and the fuel density at the injector are linear in the fuel flow. The burn ends
 at the time asked for, when a propellant is used up, or when the tank pressure no longer runs the engine. Thrust uses the design vacuum thrust coefficient and
-the ambient pressure of the design. A regulated tank starts at the set pressure and drops by the droop once gas flows, so the first point of a burn is slightly high.
+the ambient pressure of the design. A regulated tank sits at the set pressure less the droop from the first point.
 
 The burn is quasi-steady. Line filling, valve opening, water hammer, start-up and shutdown are in [start, stop and shut-in liquid](feed-transient.md).
 
@@ -86,9 +86,9 @@ The example system is made up. Both tanks are 6 L at 57.5 bar with 1 bar of droo
 
 | 5 s burn | Regulated | Blowdown (15 L tanks, no bottle) |
 |---|---|---|
-| Pc, start to end | 40.6 to 40.0 bar | 40.6 to 30.5 bar |
-| O/F, start to end | 1.192 to 1.193 | 1.192 to 1.394 |
-| Thrust, start to end | 3047 to 3002 N | 3046 to 2217 N |
+| Pc, start to end | 40.0 to 40.0 bar | 40.6 to 30.5 bar |
+| O/F, start to end | 1.193 to 1.193 | 1.192 to 1.394 |
+| Thrust, start to end | 3002 to 3002 N | 3046 to 2217 N |
 | Hottest wall, start to end | 1158 to 1158 K | 1158 to 1276 K |
 | Injector drop / Pc, lowest, fuel and LOx | 0.202 and 0.200 | 0.135 and 0.159 |
 | Tank pressure at the end, fuel and LOx | 56.5 and 56.5 bar | 38.5 and 40.5 bar |
@@ -124,6 +124,8 @@ Source status of the constants:
 
 The checks cover the equations and their solution. No measured burn or measured line drop has been compared, so the drops, the bottle use and the drift in Pc and O/F
 are UNVALIDATED for a built system.
+
+Inputs left blank or at an ideal value (regulator area, `dp_min`, droop, `collapse`, usable liquid, filter dirt, bottle, bore changes) are listed in the output as NOT CHECKED.
 
 ## Limits
 

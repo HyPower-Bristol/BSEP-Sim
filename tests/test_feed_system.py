@@ -244,6 +244,7 @@ def test_size_flags_a_short_supply(demo):
 @pytest.mark.slow
 def test_regulated_burn_holds_the_engine(demo):
     b = S.burn(demo[1], FeedSystem(**EXAMPLE), 5.0)
+    assert b.series["pc"][0] == pytest.approx(b.series["pc"][1], rel=1e-4) and b.series["p_tank_fuel"][0] == pytest.approx(56.5 * BAR)      # the droop is there from the first point
     s = b.summary
     assert s["end"] == "burn time reached" and s["regulated_until"] is None
     assert abs(s["pc_drift"]) < 0.02 and s["of_end"] == pytest.approx(s["of_start"], rel=0.01)
@@ -311,7 +312,7 @@ def test_cli_and_server_tasks(demo, tmp_path, capsys):
     from bsep_sim.cli import main
     from bsep_sim.server import tier3
     assert main(["feed", str(DEMO), "--example", "--burn", "2", "-o", str(tmp_path)]) == 0
-    out = json.loads((tmp_path / "feed.json").read_text())
+    out = json.loads((tmp_path / "feed.json").read_text(encoding="utf-8"))
     assert out["burn"]["summary"]["end"] == "burn time reached" and (tmp_path / "feed_burn.csv").is_file()
     assert "tank pressure needed" in capsys.readouterr().out
 
@@ -341,12 +342,25 @@ def test_registered_and_does_not_rerun_the_cooling_march():
 
 def test_app_page_parses_and_links():
     js = ROOT / "bsep_sim/web/cae/js/st_feed.js"
-    src = js.read_text()
+    src = js.read_text(encoding="utf-8")
     for k in ("'feed_system'", "'feed_burn'", "'feed_example'", "sec-lines", "sec-gas", "sec-burn"):
         assert k in src
-    wm = (ROOT / "bsep_sim/web/js/wikimap.js").read_text()
-    doc = (ROOT / "docs/models/feed-system.md").read_text()
+    wm = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
+    doc = (ROOT / "docs/models/feed-system.md").read_text(encoding="utf-8")
     for a in re.findall(r"models/feed-system/#([\w-]+)", wm):
         assert f'id="{a}"' in doc
     if shutil.which("node"):
         subprocess.run(["node", "--check", str(js)], check=True)
+
+
+def test_blank_and_ideal_inputs_are_listed():
+    e = copy.deepcopy(EXAMPLE)
+    t = " ".join(S.not_checked(FeedSystem(**e)))
+    assert "no regulator area" in t and "filter is taken as clean" in t and "bore goes" not in t
+    e["bottle"] = None
+    e["fuel"]["tank"].pop("unusable")
+    e["fuel"]["regulator"] = {}
+    e["fuel"]["line"].insert(2, dict(kind="pipe", d=0.010, length=0.1))
+    t = " ".join(S.not_checked(FeedSystem(**e)))
+    for w in ("no pressurant bottle", "every drop", "dp_min 0", "no droop", "no bore change part"):
+        assert w in t

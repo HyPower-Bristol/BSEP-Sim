@@ -102,6 +102,34 @@ def bottle_volume_needed(fs: FeedSystem, volumes: dict, steps=30):
     return hi
 
 
+def not_checked(fs: FeedSystem):
+    """What a blank or ideal input leaves out of the budget. A result with one of these is no pass."""
+    out = []
+    for s in SIDES:
+        side, w = getattr(fs, s), []
+        if side.pressurisation == "regulated":
+            r = side.regulator
+            w += ["no regulator area is entered"] if r.cda is None else []
+            w += ["the regulator needs no pressure across it (dp_min 0)"] if r.dp_min == 0 else []
+            w += ["the regulator has no droop"] if r.droop == 0 else []
+            w += ["no extra gas for cooling by the liquid (collapse 1)"] if side.collapse == 1.0 else []
+        w += ["every drop of the tank is taken as usable"] if side.tank.unusable == 0 else []
+        w += ["the filter is taken as clean"] if any(p.kind == "filter" and p.dirt_factor == 1.0 for p in side.line) else []
+        d = None
+        for p in side.line:
+            if p.kind in ("pipe", "fitting"):
+                if d and abs(p.d / d - 1.0) > 0.02:
+                    w.append(f"the bore goes from {d * 1e3:g} to {p.d * 1e3:g} mm with no bore change part, so its loss is missing")
+                d = p.d
+            elif p.kind == "change":
+                d = p.d_out
+        if w:
+            out.append(f"NOT CHECKED {s}: " + ", ".join(w))
+    if fs.bottle is None and any(getattr(fs, s).pressurisation == "regulated" for s in SIDES):
+        out.append("NOT CHECKED: no pressurant bottle is entered, the gas supply is taken as unlimited")
+    return out
+
+
 # --- design point -----------------------------------------------------------------------------------------------------------
 
 def engine_inlet_required(res):
@@ -187,6 +215,7 @@ def size(res, fs: FeedSystem, burn=5.0):
                 if side.regulator.cda is not None and side.regulator.cda < a:
                     flags.append(f"FEED {s}: the regulator passes the gas through {side.regulator.cda * 1e6:.2f} mm2, it needs {a * 1e6:.2f} mm2 "
                                  "at the lowest bottle pressure")
+    flags += not_checked(fs)
     if any(p.kind in ("fitting", "valve", "change") for s in SIDES for p in getattr(fs, s).line):
         flags.append("fitting and valve losses use table coefficients and are UNVALIDATED: enter a supplier's K_v where there is one")
     if any(p.kind == "venturi" and p.recovery == VENTURI_RECOVERY for s in SIDES for p in getattr(fs, s).line):
@@ -304,7 +333,7 @@ def burn(hw, fs: FeedSystem, duration=5.0, steps=40, eta_cstar=None, progress=No
     say = progress or (lambda f, m: None)
     liq = liquids(cfg, fs)
     eng = EngineLoad(hw, eta_cstar, liq["fuel"].T, fs.ox.tank.T or cfg.operating.ox_T)
-    p0 = {s: getattr(fs, s).tank.p for s in SIDES}
+    p0 = {s: working_pressure(getattr(fs, s)) for s in SIDES}
     say(0.1, "engine at the start pressures")
     start = eng.anchor("start", fs, liq, p0)
     if not start["ok"]:
@@ -332,9 +361,10 @@ def _march(eng, fs, liq, duration, steps):
     d = eng.hw.design
     Ae = eng.hw.throat_area * eng.hw.config.chamber.eps
     pa = eng.S.p_amb
+    top = {s: working_pressure(getattr(fs, s)) for s in SIDES}        # with flow a regulated tank sits at the set pressure less the droop from the start
     last = False
     while True:
-        p_gas = {s: gs.tank[s].p for s in SIDES}
+        p_gas = {s: min(gs.tank[s].p, top[s]) for s in SIDES}
         b = eng.balance(fs, liq, p_gas)
         if b is None:
             why = "the tank pressure no longer runs the engine"

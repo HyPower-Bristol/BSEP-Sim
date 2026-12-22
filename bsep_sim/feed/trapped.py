@@ -6,53 +6,12 @@ from __future__ import annotations
 
 import math
 
-import CoolProp.CoolProp as CP
 import numpy as np
 from scipy.optimize import brentq
 
+from bsep_sim.feed.relief import NotCovered, expansion, fluid, relief
+
 P_TOP = 50e6            # IPA equation of state limit; the same ceiling is used for the other liquids
-
-
-class _IPA:
-    T_max = 599.0
-
-    @staticmethod
-    def pT(T, p):
-        from bsep_sim.props import ipa
-        s = ipa.state_Tp(T, p)
-        return s.rho, s.u, s.cp
-
-    @staticmethod
-    def p_of(T, rho):
-        from bsep_sim.props import ipa
-        return float(ipa.pressure(T, rho / ipa.M))
-
-    @staticmethod
-    def p_sat(T):
-        from bsep_sim.props import ipa
-        return float(ipa.saturation(T)[0]) if T < 508.0 else math.inf
-
-
-class _CP:
-    def __init__(self, name):
-        self.n = name
-        self.T_max = min(CP.PropsSI("Tmax", name), 600.0)
-
-    def pT(self, T, p):
-        return tuple(CP.PropsSI(k, "T", T, "P", p, self.n) for k in ("D", "Umass", "Cpmass"))
-
-    def p_of(self, T, rho):
-        return CP.PropsSI("P", "T", T, "Dmass", rho, self.n)
-
-    def p_sat(self, T):
-        return CP.PropsSI("P", "T", T, "Q", 0, self.n) if T < CP.PropsSI("Tcrit", self.n) else math.inf
-
-
-def fluid(name):
-    if name == "IPA":
-        return _IPA()
-    from bsep_sim.props.fluids import COOLPROP
-    return _CP("Oxygen" if name == "LOX" else COOLPROP[name])
 
 
 def volume_strain(dp, dT, d=None, wall=None, E=None, nu=0.3, alpha=0.0):
@@ -68,52 +27,11 @@ def pressure(f, T0, p0, T, gas_fraction=0.0, **pipe):
         grow = 1.0 + volume_strain(p - p0, T - T0, **pipe)
         liquid = grow - gas_fraction * p0 / p * T / T0
         return p - max(f.p_of(T, rho0 * (1.0 - gas_fraction) / liquid), 1.0) if liquid > 0 else -1e12
-    lo = 0.2 * p0
+    lo, floor = 0.2 * p0, f.p_sat(T)
     if g(P_TOP) < 0:
         return P_TOP
-    return brentq(g, lo, P_TOP, xtol=1.0) if g(lo) < 0 else p0
-
-
-def expansion(f, T, p):
-    """Volume expansion coefficient at constant pressure, 1/K."""
-    h = 0.05
-    a, b = f.pT(T - h, p)[0], f.pT(T + h, p)[0]
-    return -(b - a) / (2 * h) / (0.5 * (a + b))
-
-
-def _flux(n, p1, p2, **state):
-    """Largest isentropic mass flux from p1 to p2 or to the choked pressure, homogeneous equilibrium (two phases move together), kg/(s m2)."""
-    (k, x), = state.items()
-    h0, s0 = CP.PropsSI("H", "P", p1, k, x, n), CP.PropsSI("S", "P", p1, k, x, n)
-    best = 0.0
-    for p in np.linspace(p2, 0.995 * p1, 60):
-        h, r = CP.PropsSI("H", "P", p, "S", s0, n), CP.PropsSI("D", "P", p, "S", s0, n)
-        best = max(best, r * math.sqrt(max(2.0 * (h0 - h), 0.0)))
-    return best
-
-
-def relief(f, T0, T_env, p_set, heat, p_back, points=25):
-    """Relief that holds p_set with `heat` [W] going in while the liquid warms from T0 to T_env: the largest area over that range.
-    One phase: beta Q / cp leaves. Boiling: the vapour made, Q / h_fg, pushes its own volume of liquid or of vapour out, whichever needs more area."""
-    n, rows = getattr(f, "n", None), []
-    Tb = None
-    if n and p_set < CP.PropsSI("Pcrit", n):
-        Tb = CP.PropsSI("T", "P", p_set, "Q", 0, n)
-    for T in np.linspace(T0, max(T_env, T0), points if T_env > T0 else 1):
-        if Tb and abs(T - Tb) < 0.1:
-            continue
-        rho, _, cp = f.pT(T, p_set)
-        m = expansion(f, T, p_set) * heat / cp
-        g = _flux(n, p_set, p_back, T=T) if n else math.sqrt(2.0 * rho * (p_set - p_back))
-        rows.append(dict(T=float(T), flow=m, cda=m / g, state="one phase"))
-    if Tb and T0 < Tb <= T_env:
-        rl, rv = CP.PropsSI("D", "P", p_set, "Q", 0, n), CP.PropsSI("D", "P", p_set, "Q", 1, n)
-        hfg = CP.PropsSI("H", "P", p_set, "Q", 1, n) - CP.PropsSI("H", "P", p_set, "Q", 0, n)
-        V = heat / hfg * (1.0 / rv - 1.0 / rl)
-        for x, r, name in ((0, rl, "boiling, liquid leaves"), (1, rv, "boiling, vapour leaves")):
-            rows.append(dict(T=Tb, flow=V * r, cda=V * r / _flux(n, p_set, p_back, Q=x), state=name))
-    w = max(rows, key=lambda r: r["cda"])
-    return dict(flow_start=rows[0]["flow"], cda_start=rows[0]["cda"], T_worst=w["T"], flow=w["flow"], cda_needed=w["cda"], state=w["state"])
+    p = brentq(g, lo, P_TOP, xtol=1.0) if g(lo) < 0 else p0
+    return max(p, floor) if math.isfinite(floor) else p            # with liquid in it the segment cannot be below the vapour pressure
 
 
 def assess(seg, name, T0, p_amb=101325.0, points=40):
@@ -130,6 +48,8 @@ def assess(seg, name, T0, p_amb=101325.0, points=40):
     out["rate"] = (beta - 3.0 * seg.alpha) / (kT + grow)
     top = min(f.T_max, max(seg.T_env, T0 + 0.1))
     P = lambda T: pressure(f, T0, seg.p, T, seg.gas, **pipe)      # noqa: E731
+    if seg.T_env > top:
+        out["flags"].append(f"NOT CHECKED {seg.name}: nothing above {top:.0f} K is calculated, the surroundings are at {seg.T_env:.0f} K")
     T_lim = None
     if P(top) >= seg.limit:
         T_lim = brentq(lambda T: P(T) - seg.limit, T0, top, xtol=1e-4)
@@ -144,16 +64,30 @@ def assess(seg, name, T0, p_amb=101325.0, points=40):
         out["heat_limit"] = out["mass"] * (u1 - u0)
         if seg.heat:
             out["time_limit"] = out["heat_limit"] / seg.heat
+        else:
+            out["flags"].append(f"NOT CHECKED {seg.name}: no heat flow is entered, so the time to the limit is not calculated")
         if seg.relief is None:
             out["flags"].append(f"TRAPPED {seg.name}: no relief valve. {T_lim - T0:.1f} K of warming reaches the {seg.limit / 1e5:.0f} bar limit")
     if seg.relief is not None:
         if seg.relief >= seg.limit:
             out["flags"].append(f"TRAPPED {seg.name}: the relief opens at {seg.relief / 1e5:.0f} bar, at or above the {seg.limit / 1e5:.0f} bar limit")
+        if seg.relief <= seg.p:
+            out["flags"].append(f"TRAPPED {seg.name}: the relief opens at {seg.relief / 1e5:.0f} bar, at or below the {seg.p / 1e5:.0f} bar it is shut in at")
+        why = None if seg.heat else "no heat flow is entered"
         if seg.heat:
-            out["relief"] = dict(p_set=seg.relief, **relief(f, T0, top, seg.relief, seg.heat, p_amb))
-            r = out["relief"]
-            if seg.relief_cda is not None and seg.relief_cda < r["cda_needed"]:
-                out["flags"].append(f"TRAPPED {seg.name}: the relief passes through {seg.relief_cda * 1e6:.3g} mm2, it needs {r['cda_needed'] * 1e6:.3g} mm2")
+            try:
+                r = out["relief"] = dict(p_set=seg.relief, **relief(f, T0, max(seg.T_env, T0), seg.relief, seg.heat, p_amb))
+            except NotCovered as e:
+                why = str(e)
+        if why:
+            out["relief_missing"] = why
+            out["flags"].append(f"NOT CHECKED {seg.name}: the relief valve is not sized, {why}")
+        elif seg.relief_cda is None:
+            out["flags"].append(f"NOT CHECKED {seg.name}: no relief area is entered. It needs {r['cda_needed'] * 1e6:.3g} mm2 ({r['state']})")
+        elif seg.relief_cda < r["cda_needed"]:
+            out["flags"].append(f"TRAPPED {seg.name}: the relief passes through {seg.relief_cda * 1e6:.3g} mm2, it needs {r['cda_needed'] * 1e6:.3g} mm2 ({r['state']})")
+        if not why:
+            out["flags"].append("relief areas assume equilibrium flow with both phases at one speed, and are UNVALIDATED")
     out["flags"].append("trapped-liquid pressure is UNVALIDATED against a measured line")
     return out
 
