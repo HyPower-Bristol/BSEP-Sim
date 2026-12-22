@@ -46,11 +46,11 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
-| Test day (fixed hardware) | 0 | 9 | 10 | 0 | 1 |
+| Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **77** | **125** | **50** | **13** |
+| **All** | **3** | **76** | **126** | **50** | **13** |
 <!-- status:end -->
 
 ## Install

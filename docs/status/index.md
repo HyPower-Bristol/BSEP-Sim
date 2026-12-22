@@ -30,11 +30,11 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
-| Test day (fixed hardware) | 0 | 9 | 10 | 0 | 1 |
+| Test day (fixed hardware) | 0 | 8 | 11 | 0 | 1 |
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **77** | **125** | **50** | **13** |
+| **All** | **3** | **76** | **126** | **50** | **13** |
 
 ## Learning and basic performance
 
@@ -83,10 +83,10 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | E18 | Engine cycles (GG, staged, expander) | 1 Not built |  | Pressure-fed only |
 | E19 | Solid and hybrid motors | 1 Not built |  | Out |
 | E20 | Fast local sensitivity (dOutput/dInput table, tornado) | 4 Verified | test:tests/test_sensitivity.py::test_closed_form_derivatives_line_up | bsep sensitivity |
-| E21 | Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number | 4 Verified | test:tests/test_thermochem_expansion.py::test_finite_area_performance_is_ceas_own | Off by default. Not used by the sweeps and the transient |
+| E21 | Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number | 4 Verified | test:tests/test_thermochem_expansion.py::test_finite_area_combustor_momentum<br>test:tests/test_thermochem_expansion.py::test_engine_options | Off by default. Not used by the transient |
 | E22 | Freeze point: frozen from a chosen area ratio onward | 4 Verified | test:tests/test_thermochem_expansion.py::test_freeze_point_at_the_throat_is_ceas_own_throat_freeze | The freeze point is an input |
 | E23 | Throat area growth with wall temperature and pressure (hot throat is not the printed throat) | 3 Works, unchecked |  |  |
-| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 4 Verified | test:tests/test_heat_uncooled.py::test_sp125_sample_calculation | UNVALIDATED: no wall temperature or char depth near this size and pressure is held |
+| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 4 Verified | test:tests/test_heat_uncooled.py::test_sp125_sample_calculation<br>test:tests/test_heat_uncooled.py::test_semi_infinite_wall_with_convection<br>test:tests/test_heat_uncooled.py::test_radiation_balance | UNVALIDATED: no wall temperature or char depth near this size and pressure is held. The film-only chamber has no independent check |
 | E25 | High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling | 3 Works, unchecked |  | Cavities and the published baffle rules. The needed response agrees with the full equations, and with published limits within 0.75 to 1.35. No coupling criterion for this injector type |
 
 ## Cooling and thermal
@@ -194,10 +194,10 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T11 | Different ambient pressure on the day (site elevation, weather) | 4 Verified | test:tests/test_offdesign.py::test_case16_and_30_ambient_pressure | thrust change vs (p0-pa)Ae hand number |
 | T12 | Different nozzle on the day (shorter nozzle, no nozzle) with the same chamber | 4 Verified | test:tests/test_extension.py::test_extension_thrust_changes_by_the_hand_formula<br>test:tests/test_extension.py::test_cut_back_geometry_hand<br>test:tests/test_extension.py::test_conical_extension_geometry_hand |  |
 | T13 | Red lines and abort criteria table for the stand crew | 3 Works, unchecked |  |  |
-| T14 | Stand library (AEL J1/J2 limits, channels, delivery pressures and flows) | 4 Verified | test:tests/test_stand.py::test_built_in_records<br>test:tests/test_stand.py::test_j1_by_hand | J1 limits from the published interface document. J2 has channel names only |
+| T14 | Stand library (AEL J1/J2 limits, channels, delivery pressures and flows) | 4 Verified | test:tests/test_stand.py::test_j1_by_hand | J1 limits from the published interface document. J2 has channel names only |
 | T15 | Ignition and start-up pressure spike; hard-start screen | 3 Works, unchecked |  | Pressure waves agree with exact solutions in tests. The hard-start pressure is an upper bound and rests on the ignition delay that the user gives. Lighting of an engine is UNVALIDATED |
 | T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
-| T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 4 Verified | test:tests/test_stand.py::test_wall_against_the_boiling_point | UNVALIDATED until such a run is made |
+| T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 3 Works, unchecked |  | Heat into the water, its temperature rise and the boiling point agree with hand values. The choice of the flow has no independent check. UNVALIDATED until such a run is made |
 | T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 1 Not built |  | No live stream |
 | T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 4 Verified | test:tests/test_stand.py::test_readings_by_hand<br>test:tests/test_stand.py::test_errors_against_random_draws | The errors of the instruments are the user's own |
 | T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 3 Works, unchecked |  | Filling and ignition times come from the start run. The chill-down time is a lower bound. UNVALIDATED as a whole sequence |
