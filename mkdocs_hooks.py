@@ -13,8 +13,8 @@
    `moved: {new-heading: [old, old]}` to a heading.
 6. An image with the class `diagram` is set into the page as SVG, so it follows the light and dark colours and its `page.md` links work.
    Pictures of the app get a link to the full-size file.
-7. The build warns, so `--strict` fails, when a page under docs/models has no rank or no source, a key or a feature id is unknown, or an address that was
-   published before (docs/tools/published.txt) or that the app links to no longer exists."""
+7. The build warns, so `--strict` fails, when a page under docs/models has no rank or no source, a key or a feature id is unknown, a link
+   written as HTML goes nowhere, or an address that was published before (docs/tools/published.txt) or that the app links to no longer exists."""
 import csv
 import html
 import logging
@@ -270,6 +270,16 @@ def on_page_content(content, page, config, files):
         if new and not at:
             log.warning("%s: `moved` names the heading #%s, which is not on the page", src, new)
         content = content[:at.start()] + tags + content[at.start():] if at else tags + content
+
+    def raw_link(m):
+        """A link written as HTML is left alone by mkdocs, so its page.md is turned into the address of the page here."""
+        target = files.get_file_from_path(normpath(join(dirname(src), m[1])))
+        if target is None:
+            log.warning("%s: a link goes to %s, which does not exist", src, m[1])
+            return m[0]
+        return f'href="{target.url_relative_to(page.file)}{m[2] or ""}"'
+
+    content = re.sub(r'href="([\w./-]+\.md)(#[\w-]+)?"', raw_link, content)
 
     def diagram(m):
         tag = m[0]
