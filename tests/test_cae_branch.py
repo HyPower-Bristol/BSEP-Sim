@@ -28,7 +28,10 @@ def data():
 
 
 def test_every_branch_has_a_page(data):
-    ids = {k["id"] for g in data["tree"] for k in g["kids"] if g["stage"] != "igniter"} | {"2.7"}      # 2.7 is added by st_inj.js, the igniter has no model yet
+    ids = {k["id"] for g in data["tree"] for k in g["kids"] if g["stage"] != "igniter"}      # the igniter has no model yet
+    more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
+    assert {"2.7", "6.5", "6.6", "6.7"} <= more
+    ids |= more
     assert ids - {"9.6"} == set(data["view"])      # 9.6 CAD parts opens a page of its own (cad.js)
 
 
