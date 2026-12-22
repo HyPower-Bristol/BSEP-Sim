@@ -41,3 +41,17 @@ def test_the_wording_check_finds_each_fault(tmp_path, line, name):
     f = tmp_path / "page.md"
     f.write_text("---\nstage: feed\n---\n# Page\n\n" + line + "\n", encoding="utf-8")
     assert [x[1] for x in wording.check(f)] == [name]
+
+
+def test_links_written_as_html_lead_to_a_page(caplog):
+    """mkdocs leaves <a href="page.md"> alone, so the hook turns it into the page's address, or warns."""
+    pytest.importorskip("mkdocs")
+    from types import SimpleNamespace as NS
+    sys.path.insert(0, str(ROOT))
+    import mkdocs_hooks as hooks
+    page = NS(meta={}, file=NS(src_uri="index.md", url="", use_directory_urls=True, name="index"))
+    files = NS(get_file_from_path=lambda p: NS(url_relative_to=lambda _: "guide/make/") if p == "guide/make.md" else None)
+    assert hooks.on_page_content('<a class="x" href="guide/make.md#mass">Make</a>', page, None, files) == '<a class="x" href="guide/make/#mass">Make</a>'
+    caplog.clear()
+    hooks.on_page_content('<a href="guide/none.md">?</a>', page, None, files)
+    assert "guide/none.md, which does not exist" in caplog.text

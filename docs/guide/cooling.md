@@ -42,11 +42,18 @@ The heat from the gas is the least certain part of the calculation. **Heat-load 
 | Basis | Hot wall, peak | Use it to answer |
 |---|---|---|
 | As in this design | 1,164 K | does the design pass with its own assumptions |
-| No silica layer | 1,372 K | does it survive if the layer does not form |
+| No silica layer | 1,152 K | what a measured nozzle suggests for a clean wall. Not a test of the missing layer, see below |
 | 2.3x less heat | 895 K | what the wall may do if this engine behaves like others that fired |
 | Integral boundary layer | 1,041 K | does a different theory of the gas side agree |
 
-The values are for the demo engine. Design to the first two. The 2.3 times case comes from engines with their own injectors, and it cannot be counted on for a new one.
+The values are for the demo engine. Design to the first one, and check the engine without its silica layer as well. The 2.3 times case comes from engines with their own injectors, and it cannot be counted on for a new one.
+
+!!! warning "No silica layer also changes the gas side"
+    If the design has no heat-load table, this choice adds one from a measured nozzle, and that table lowers the heat. The demo engine then shows a pass at 1,152 K. With the layer taken out and nothing else changed, the wall reaches 1,373 K and fails. The field **Silica layer** does not accept 0, so use the command line:
+
+    ```bash
+    bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
+    ```
 
 ## Results
 
