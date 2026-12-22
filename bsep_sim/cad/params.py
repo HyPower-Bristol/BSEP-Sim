@@ -107,7 +107,7 @@ def load_config(cfg):
     p = Path(cfg)
     if not p.is_absolute():
         p = ROOT / p
-    return EngineConfig.model_validate(yaml.safe_load(p.read_text())), str(p)
+    return EngineConfig.model_validate(yaml.safe_load(p.read_text(encoding="utf-8"))), str(p)
 
 
 def shape_split(w_mm, pitch18_mm, L=10.0, b0=0.9, rn=0.25):
@@ -485,7 +485,7 @@ def write(cfg, path, **over):
     d = build_params(cfg, **over)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(d, separators=(",", ":")))
+    path.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
     return d, hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 

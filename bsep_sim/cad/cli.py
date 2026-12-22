@@ -78,5 +78,5 @@ def cli_main(a):
         print(f"bsep cad: {e}", file=sys.stderr)
         return 2
     if a.json:
-        Path(a.json).write_text(json.dumps(rows, indent=1, default=float))
+        Path(a.json).write_text(json.dumps(rows, indent=1, default=float), encoding="utf-8")
     return 0 if all(r["ok"] for r in rows) else 1

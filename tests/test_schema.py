@@ -46,16 +46,16 @@ def test_old_file_loads_with_one_line_notice(capsys):
 
 def test_old_and_stamped_files_give_identical_results(tmp_path):
     src = ROOT / "configs" / "example_1kN_50bar.yaml"
-    d = yaml.safe_load(src.read_text())
+    d = yaml.safe_load(src.read_text(encoding="utf-8"))
     assert "schema_version" not in d
     a = analyze(io.load(src), run_regen=False).summary
-    (tmp_path / "new.yaml").write_text(yaml.safe_dump({"schema_version": migrate.CONFIG_VERSION, **d}))
+    (tmp_path / "new.yaml").write_text(yaml.safe_dump({"schema_version": migrate.CONFIG_VERSION, **d}), encoding="utf-8")
     b = analyze(io.load(tmp_path / "new.yaml"), run_regen=False).summary
     assert a == b
 
 
 def test_single_cooling_mapping_becomes_a_list():
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.pop("schema_version")
     d["cooling"] = d["cooling"][0]
     new, changes = migrate.upgrade(d)
@@ -65,22 +65,22 @@ def test_single_cooling_mapping_becomes_a_list():
 
 
 def test_newer_version_is_refused(tmp_path):
-    d = yaml.safe_load((ROOT / "configs" / "example_1kN_50bar.yaml").read_text())
-    (tmp_path / "f.yaml").write_text(yaml.safe_dump({**d, "schema_version": migrate.CONFIG_VERSION + 1}))
+    d = yaml.safe_load((ROOT / "configs" / "example_1kN_50bar.yaml").read_text(encoding="utf-8"))
+    (tmp_path / "f.yaml").write_text(yaml.safe_dump({**d, "schema_version": migrate.CONFIG_VERSION + 1}), encoding="utf-8")
     with pytest.raises(io.ConfigError, match="newer"):
         io.load(tmp_path / "f.yaml")
 
 
 def test_migrate_dry_run_then_write_keeps_bak_and_comments(tmp_path, capsys):
     f = tmp_path / "c.yaml"
-    f.write_text("".join(ln for ln in (ROOT / "configs" / "demo_3kN_40bar.yaml").read_text().splitlines(keepends=True) if not ln.startswith("schema_version:")))
-    before = f.read_text()
+    f.write_text("".join(ln for ln in (ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8").splitlines(keepends=True) if not ln.startswith("schema_version:")), encoding="utf-8")
+    before = f.read_text(encoding="utf-8")
     assert cli.main(["migrate", str(f)]) == 0
-    assert f.read_text() == before and not (tmp_path / "c.yaml.bak").exists()
+    assert f.read_text(encoding="utf-8") == before and not (tmp_path / "c.yaml.bak").exists()
     assert "+schema_version: 1" in capsys.readouterr().out
     assert cli.main(["migrate", str(f), "--write"]) == 0
-    assert (tmp_path / "c.yaml.bak").read_text() == before
-    after = f.read_text()
+    assert (tmp_path / "c.yaml.bak").read_text(encoding="utf-8") == before
+    after = f.read_text(encoding="utf-8")
     assert after.startswith("# Demo engine") and sum(ln.startswith("schema_version:") for ln in after.splitlines()) == 1
     assert yaml.safe_load(after) == {**yaml.safe_load(before), "schema_version": 1}
     capsys.readouterr()
@@ -93,24 +93,24 @@ def test_migrate_hardware_stamps_file_and_nested_config(tmp_path):
     h = freeze(io.load(ROOT / "configs" / "demo_3kN_40bar.yaml"))
     f = tmp_path / "h.hardware.yaml"
     h.save(f)
-    d = yaml.safe_load(f.read_text())
+    d = yaml.safe_load(f.read_text(encoding="utf-8"))
     d.pop("schema_version"), d["config"].pop("schema_version")             # an old file, before the version stamps
-    f.write_text(yaml.safe_dump(d))
+    f.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["migrate", str(f), "--write"]) == 0
-    d = yaml.safe_load(f.read_text())
+    d = yaml.safe_load(f.read_text(encoding="utf-8"))
     assert d["schema_version"] == 1 and d["config"]["schema_version"] == 1
     assert Hardware.load(f).fingerprint() == h.fingerprint()
 
 
 def test_migrate_structural_change_rewrites_from_data(tmp_path, capsys):
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.pop("schema_version")
     d["cooling"] = d["cooling"][0]
     f = tmp_path / "c.yaml"
-    f.write_text("# note\n" + yaml.safe_dump(d))
+    f.write_text("# note\n" + yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["migrate", str(f), "--write"]) == 0
     assert "comments are not kept" in capsys.readouterr().out
-    assert isinstance(yaml.safe_load(f.read_text())["cooling"], list) and (tmp_path / "c.yaml.bak").exists()
+    assert isinstance(yaml.safe_load(f.read_text(encoding="utf-8"))["cooling"], list) and (tmp_path / "c.yaml.bak").exists()
     io.load(f)
 
 
@@ -123,5 +123,5 @@ def test_hardware_save_load_roundtrip_carries_version(tmp_path):
     from bsep_sim.engine.hardware import freeze
     h = freeze(io.load(ROOT / "configs" / "demo_3kN_40bar.yaml"))
     h.save(tmp_path / "x.yaml")
-    assert yaml.safe_load((tmp_path / "x.yaml").read_text())["schema_version"] == migrate.HARDWARE_VERSION
+    assert yaml.safe_load((tmp_path / "x.yaml").read_text(encoding="utf-8"))["schema_version"] == migrate.HARDWARE_VERSION
     assert Hardware.load(tmp_path / "x.yaml").fingerprint() == h.fingerprint()

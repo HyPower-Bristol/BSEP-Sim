@@ -55,7 +55,7 @@ def _safe(name: str, what: str = "name") -> str:
 def _atomic(path: Path, text: str) -> None:
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp_")
     try:
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
         os.replace(tmp, path)
     finally:
@@ -77,7 +77,7 @@ def _frozen_file(file: str) -> Path:
 
 def _load(f: Path) -> dict:
     import yaml
-    return yaml.safe_load(f.read_text())
+    return yaml.safe_load(f.read_text(encoding="utf-8"))
 
 
 def _summary(f: Path, d: dict) -> dict:
@@ -152,7 +152,7 @@ def _inbox_path() -> Path:
 
 def _inbox() -> list:
     p = _inbox_path()
-    return json.loads(p.read_text()) if p.is_file() else []
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else []
 
 
 def inbox() -> dict:

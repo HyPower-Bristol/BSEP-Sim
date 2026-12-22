@@ -31,7 +31,7 @@ MDOT = 0.09
 
 
 def rd(name):
-    with open(D / name) as f:
+    with open(D / name, encoding="utf-8") as f:
         return [r for r in csv.DictReader(l for l in f if not l.startswith("#"))]
 
 
@@ -90,7 +90,7 @@ def run(write=True):
     out["rows"] = rows
     if write:
         OUT.parent.mkdir(exist_ok=True)
-        with open(OUT, "w", newline="") as f:
+        with open(OUT, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)

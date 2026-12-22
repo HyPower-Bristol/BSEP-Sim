@@ -35,18 +35,18 @@ def test_cae_has_no_external_requests():
     pat = re.compile(r"https?://(?!www\.w3\.org)")
     for p in CAE.rglob("*"):
         if p.is_file() and p.suffix in (".html", ".js", ".css") and not p.name.startswith("._"):
-            assert not pat.search(p.read_text()), p.name
+            assert not pat.search(p.read_text(encoding="utf-8")), p.name
 
 
 @pytest.mark.skipif(NODE is None, reason="node not installed")
 def test_cae_js_parses():
     for p in JS:
-        r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True)
+        r = subprocess.run([NODE, "--check", str(p)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, f"{p.name}: {r.stderr[:300]}"
 
 
 def _wikimap_ids():
-    src = (ROOT / "bsep_sim" / "web" / "js" / "wikimap.js").read_text()
+    src = (ROOT / "bsep_sim" / "web" / "js" / "wikimap.js").read_text(encoding="utf-8")
     return set(re.findall(r"^\s*'([a-z0-9-]+)': \[", src, re.M))
 
 
@@ -58,7 +58,7 @@ def test_every_wikimap_id_the_cae_uses_resolves():
             r"(?:chartCard|card)\('[\w-]+', '([a-z0-9-]+)'", r"helpOpen\('([a-z0-9-]+)'"]
     loose = [r"'[^']*', '[^']*', '[^']*', '([a-z][a-z0-9-]+)'\]", r"'\s*,\s*'([a-z][a-z0-9-]+)'\]\)"]
     for p in JS:
-        t = p.read_text()
+        t = p.read_text(encoding="utf-8")
         for pat in pats + (loose if p.name.startswith("stages") else []):
             used |= set(re.findall(pat, t))
         for m in re.finditer(r"\{ combustion: '([\w-]+)'[^}]*\}", t):
@@ -81,7 +81,7 @@ console.log(JSON.stringify({ stages: Object.fromEntries(Object.entries(out.stage
 
 
 def _state(model):
-    r = subprocess.run([NODE, "-e", STATE_JS, str(CAE / "js" / "state.js"), json.dumps(model)], capture_output=True, text=True)
+    r = subprocess.run([NODE, "-e", STATE_JS, str(CAE / "js" / "state.js"), json.dumps(model)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 
@@ -137,11 +137,11 @@ def test_state_function_rules():
 
 @pytest.mark.skipif(NODE is None, reason="node not installed")
 def test_tree_follows_final_md_order_and_no_stage_colour_in_chrome():
-    t = subprocess.run([NODE, "-e", "const S=require(process.argv[1]);console.log(JSON.stringify([S.STAGES.map(s=>s.id),S.TREE.map(g=>g.kids.length)]))", str(CAE / "js" / "state.js")], capture_output=True, text=True)
+    t = subprocess.run([NODE, "-e", "const S=require(process.argv[1]);console.log(JSON.stringify([S.STAGES.map(s=>s.id),S.TREE.map(g=>g.kids.length)]))", str(CAE / "js" / "state.js")], capture_output=True, text=True, encoding="utf-8")
     ids, kids = json.loads(t.stdout)
     assert ids == ["combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle"]
     assert kids == [5, 6, 2, 12, 6, 4, 3, 2, 6, 3]      # cooling: 7 plus roughness, coating, screens, channel fault (round 6), thermocouple planning (round 8)
-    css = (CAE / "css" / "cae.css").read_text()
+    css = (CAE / "css" / "cae.css").read_text(encoding="utf-8")
     assert "--mod" in css
     for sel in (".tree", ".tabs", ".menubar", ".ctx", ".dd", ".tb", ".prompt"):
         for rule in re.findall(re.escape(sel) + r"[^{}]*\{[^}]*\}", css):

@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def CFG(tmp_path_factory, tca_split):
     """A layout whose channels split in two before both ends (the tca_split fixture), written to a file."""
     f = tmp_path_factory.mktemp("cad") / "tca_split.yaml"
-    f.write_text(yaml.safe_dump(tca_split()))
+    f.write_text(yaml.safe_dump(tca_split()), encoding="utf-8")
     return str(f)
 
 
@@ -136,7 +136,7 @@ def test_ring_shell_has_no_flat_underside_outside_the_jacket(P):
 
 
 # ---- engines without a channel split -------------------------------------------------------------------------------------------------------------------------
-DEMO = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+DEMO = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
 
 
 def _demo(**cooling):
@@ -280,8 +280,8 @@ def _fake_build(root, name, kb, used, pid=None):
     d = root / name
     cache.start(d)
     (d / "part.stl").write_bytes(b"0" * (kb * 1000))
-    m = json.loads((d / cache.MARK).read_text())
-    (d / cache.MARK).write_text(json.dumps(dict(m, used=used, pid=pid)))
+    m = json.loads((d / cache.MARK).read_text(encoding="utf-8"))
+    (d / cache.MARK).write_text(json.dumps(dict(m, used=used, pid=pid)), encoding="utf-8")
     return d
 
 
@@ -353,10 +353,10 @@ def test_file_route_serves_build_files_only(tmp_path, monkeypatch):
     from bsep_sim.server import cad_tasks, inputs
     monkeypatch.setattr(tree, "OUT", tmp_path / "out")
     d = _fake_build(tmp_path / "out", "one", 1, 1)
-    (d / "build.log").write_text("log")
+    (d / "build.log").write_text("log", encoding="utf-8")
     (tmp_path / "out" / "plain").mkdir()
-    (tmp_path / "out" / "plain" / "x.stl").write_text("x")
-    (tmp_path / "secret.stl").write_text("x")
+    (tmp_path / "out" / "plain" / "x.stl").write_text("x", encoding="utf-8")
+    (tmp_path / "secret.stl").write_text("x", encoding="utf-8")
     assert cad_tasks.cad_file("one", "part.stl") == d / "part.stl"
     for folder, name in (("one", "build.log"), ("one", cache.MARK), ("plain", "x.stl"), ("..", "secret.stl"), (".", "secret.stl"), ("one", "../../secret.stl"), ("one", "gone.stl"), ("", "x.stl")):
         with pytest.raises(inputs.InputError):
@@ -542,7 +542,7 @@ def test_cad_command_lists_writes_parameters_and_refuses_bad_input(tmp_path, cap
     assert main(["cad", demo]) == 0 and "exit_ring" in capsys.readouterr().out
     f = tmp_path / "p.json"
     assert main(["cad", demo, "--params", str(f), "--set", "flange_t=10", "ring_style=liner"]) == 0
-    P = json.loads(f.read_text())
+    P = json.loads(f.read_text(encoding="utf-8"))
     assert P["frame"]["zc0"] == 10.0 and P["wall"]["ends"] is None
     capsys.readouterr()
     for extra, words in ((["--part", "nope"], "unknown part nope"), (["--part", "plate", "--voxel", "9"], "0.04 to 1"), (["--part", "plate", "--set", "bogus=1"], "NAME=VALUE")):
@@ -569,7 +569,7 @@ def test_a_built_part_offers_its_generator_parameters(tmp_path, monkeypatch):
     d = _fake_build(tmp_path, "one", 1, 1)
     P, _ = params.write(_demo(), d / "params.json")
     u = cad_tasks._publish(dict(params_json=str(d / "params.json"), stl=str(d / "part.stl")))["urls"]["params"]
-    got = json.loads(cad_tasks.cad_file(*u.split("/")[-2:]).read_text())
+    got = json.loads(cad_tasks.cad_file(*u.split("/")[-2:]).read_text(encoding="utf-8"))
     assert got["wall"]["n9"] == 24 and got["name"] == P["name"]
 
 
@@ -577,13 +577,13 @@ def test_a_built_part_offers_its_generator_parameters(tmp_path, monkeypatch):
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_overhang_view_shows_bad_angles_hot():
     """The colour scale of the Make view runs from 90 deg (a vertical face, the coldest band) to the print limit (the hottest band), and flatter faces stay hottest."""
-    src = (ROOT / "bsep_sim" / "web" / "cae" / "js" / "view.js").read_text()
+    src = (ROOT / "bsep_sim" / "web" / "cae" / "js" / "view.js").read_text(encoding="utf-8")
     fn = next(ln for ln in src.splitlines() if ln.strip().startswith("C.overhangRange"))
     band = next(ln for ln in src.splitlines() if ln.strip().startswith("const band = "))
     code = ("const C={},NB=()=>12,palN=n=>Array.from({length:n},(_,i)=>i);" + fn + band +
             "const m={ranges:{roof:C.overhangRange({checks:[{name:'roof_min',min:35}]})}};"
             "console.log(JSON.stringify([m.ranges.roof,[90,60,45,35,20].map(a=>band('roof',a,m)),C.overhangRange(null)]))")
-    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     rng, bands, none = json.loads(out)
     # 12 bands over 55 deg: 60 deg is 30/55 of the way (band 6), 45 deg 45/55 (band 9)
     assert rng == [90, 35] and bands == [0, 6, 9, 11, 11] and none == [90, 35]
