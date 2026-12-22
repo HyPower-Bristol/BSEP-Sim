@@ -1,6 +1,16 @@
+---
+stage: cooling
+facts:
+  Predicts: How a bend in a channel changes heat transfer and friction, and whether supercritical coolant loses heat transfer
+  features: [H02]
+  Known error: Within 20 % on nitrogen in curved channels. Reads the loss on the convex face 6 to 16 % too large
+  Not covered: UNVALIDATED for liquid coolants. The demo engine lies outside the measured range
+  Used in: "Off by default. Config `cooling[].curvature` and `screens.supercritical_regime`, `bsep run`"
+  Code: "`bsep_sim/heat/curvature.py`, tests in `tests/test_heat_curvature.py`"
+---
 # Coolant curvature factor and supercritical regime check
 
-Both are off by default, and with them off no result changes. **Code:** `bsep_sim/heat/curvature.py`, used by `heat/regen.py`, `heat/transient.py`, `heat/thermocouple.py`, the 2-D wall cell and the isothermal jacket pressure drop of the test-day tools. **Tests:** `tests/test_heat_curvature.py`. **Hand calcs:** `validation/handcalc.py`, group "Cooling".
+Both are off by default, and with them off no result changes. The curvature factor is used by the cooling march, the transient, the thermocouple reading, the 2-D wall cell and the jacket pressure drop of the test-day tools. The hand calculations are in `bsep handcalc CONFIG`, group "Cooling".
 
 ## Use
 
@@ -32,7 +42,7 @@ With X = Re_b (r/R)^2, r = D_h/2 and R the radius of curvature of the path norma
 - convex face: h = h_straight X^-0.05
 - friction: f = f_straight X^0.05 for both senses of the bend
 
-Sources: Taylor, NASA TM X-52437 (1968), Eqs 4 and 5 for heat transfer, and Taylor, NASA TM X-52793 (1970) for friction, both after Ito (1959). X is held at 1 or above, so a nearly straight channel keeps the straight-channel values.
+The heat transfer is from [@taylor1968method], Eqs 4 and 5, and the friction from [@taylor1970applications], both after [@ito1959friction]. X is held at 1 or above, so a nearly straight channel keeps the straight-channel values.
 
 **Path curvature.** For a channel at angle b to the generatrix on the wall of revolution, k_n = cos(phi) sin²b / r_mid − k_m cos²b, with k_m = r''/(1 + r'²)^1.5, phi the wall slope and r_mid the radius at channel mid-height. This is the definition of the [sector solver](fast-cht-sector.md).
 
@@ -43,7 +53,7 @@ Sources: Taylor, NASA TM X-52437 (1968), Eqs 4 and 5 for heat transfer, and Tayl
 
 ### Check against curved-channel data
 
-Meyer, NASA TM-107426 (1997), Figs 4a and 4b: gaseous nitrogen in 45 degree bends, aspect ratios 1 and 10, Re 2.5e5 to 1.6e6, 2R/D_h 33 and 58. The values in `data/extracted/coolant/19970012643_fig4_curvature.csv` were read from the page image to about ±0.02. The model does not use them. Predicted factor over the middle of the measured range:
+[@meyer1997effect], Figs 4a and 4b, measured gaseous nitrogen in 45 degree bends, aspect ratios 1 and 10, Re 2.5e5 to 1.6e6, 2R/D_h 33 and 58. The values in `data/extracted/coolant/19970012643_fig4_curvature.csv` were read from the page image to about ±0.02. The model does not use them. Predicted factor over the middle of the measured range:
 
 | Face | From mid-bend to the end | First quarter of the bend |
 |---|---|---|
@@ -74,8 +84,8 @@ Seban and McLaughlin's and Mori and Nakayama's coil correlations give the mean o
 
 Above the critical pressure (47.6 bar for IPA) a heated wall layer is much lighter than the bulk. Two mechanisms can then weaken turbulence and heat transfer. This check reports their size at every station above the critical pressure. It changes no result.
 
-- **Buoyancy.** Gr/Re_b^2.7, with Gr = g ρ_b (ρ_b − ρ_m) D_h³/μ_b² and ρ_m the mean density between T_b and T_wc. The effect on heat transfer stays under about 5 % below 1e-5 (Jackson and Hall 1979, vertical tubes, taken from later papers that quote it). g is 1 g. In a tight helix the centrifugal acceleration is far larger than 1 g, and the curvature factor is the only account of it.
-- **Acceleration.** K = (ν/u)(1/u) du/ds along the channel path, in total and for heating alone (area change removed). **No verified limit for a heated channel is held**, so no verdict is given. NASA SP-8124 Eq 4 quotes 3.3e-6 for nozzle boundary layers, shown for scale.
+- **Buoyancy.** Gr/Re_b^2.7, with Gr = g ρ_b (ρ_b − ρ_m) D_h³/μ_b² and ρ_m the mean density between T_b and T_wc. The effect on heat transfer stays under about 5 % below 1e-5 ([@jackson1979influences], vertical tubes, taken from later papers that quote it). g is 1 g. In a tight helix the centrifugal acceleration is far larger than 1 g, and the curvature factor is the only account of it.
+- **Acceleration.** K = (ν/u)(1/u) du/ds along the channel path, in total and for heating alone (area change removed). **No verified limit for a heated channel is held**, so no verdict is given. [@ewen1977liquid] Eq 4 quotes 3.3e-6 for nozzle boundary layers, shown for scale.
 
 Demo engine: Gr/Re^2.7 is at most 5.6e-7, which is 6 % of the limit, at the coolant inlet. K is at most 2.9e-6 at x = 42 mm, nearly all from the narrowing channel. Heating alone gives 1.5e-7.
 
@@ -87,10 +97,14 @@ The bands were set before comparing. Demo engine with both options on (30 deg):
 
 | Quantity | Hand route | Hand / sim |
 |---|---|---|
-| Factor at the throat | arc radius from the config, not from the wall profile | 1.005 |
+| Factor at the throat | arc radius from the config in place of the wall profile | 1.005 |
 | Factor at mid barrel | sin²b/r_mid | 1.000 |
 | Jacket pressure drop | four segments with the friction factor by hand | 0.981 |
 | Buoyancy group | trapezium-rule mean density | 1.014 |
 | K from heating alone | expansion coefficient and heat uptake | 0.991 |
 
 Two first attempts at the hand values fell outside their bands, and the hand method was at fault both times. A three-point mean density gave 1.21 for the buoyancy group, because density falls steeply near the pseudo-critical temperature. Averaging the two throat arcs at a station 0.1 mm past their joint gave 0.969 for the factor. The bands were not changed.
+
+## References
+
+<!-- references -->

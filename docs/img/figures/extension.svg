@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" font-family="Helvetica Neue,Arial,sans-serif"><title>Specific impulse against altitude for the demo engine and three extensions</title>
+<path d="M54.0,280.0L590.0,280.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="284.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">200</text>
+<path d="M54.0,240.9L590.0,240.9" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="244.9" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">210</text>
+<path d="M54.0,201.8L590.0,201.8" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="205.8" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">220</text>
+<path d="M54.0,162.8L590.0,162.8" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="166.8" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">230</text>
+<path d="M54.0,123.7L590.0,123.7" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="127.7" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">240</text>
+<path d="M54.0,84.6L590.0,84.6" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="88.6" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">250</text>
+<path d="M54.0,45.5L590.0,45.5" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="49.5" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">260</text>
+<path d="M54.0,280.0L590.0,280.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<path d="M54.0,280.0L54.0,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="54.0" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0</text>
+<path d="M188.0,280.0L188.0,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="188.0" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">5</text>
+<path d="M322.0,280.0L322.0,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="322.0" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">10</text>
+<path d="M456.0,280.0L456.0,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="456.0" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">15</text>
+<path d="M590.0,280.0L590.0,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="590.0" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">20</text>
+<text x="322.0" y="315.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Altitude, km</text>
+<text x="2.0" y="12.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Delivered Isp, s</text>
+<path d="M54.0,178.3L60.7,175.7L67.4,173.1L74.1,170.5L80.8,168.0L87.5,165.6L94.2,163.2L100.9,160.9L107.6,158.7L114.3,156.5L121.0,154.3L127.7,152.2L134.4,150.2L141.1,148.2L147.8,146.3L154.5,144.4L161.2,142.6L167.9,140.8L174.6,139.1L181.3,137.4L188.0,135.7L194.7,134.1L201.4,132.5L208.1,131.0L214.8,129.6L221.5,128.1L228.2,126.7L234.9,125.4L241.6,124.0L248.3,122.8L255.0,121.5L261.7,120.3L268.4,119.1L275.1,118.0L281.8,116.9L288.5,115.8L295.2,114.7L301.9,113.7L308.6,112.7L315.3,111.8L322.0,110.9L328.7,110.0L335.4,109.1L342.1,108.3L348.8,107.4L355.5,106.7L362.2,105.9L368.9,105.2L375.6,104.5L382.3,103.8L389.0,103.1L395.7,102.5L402.4,101.9L409.1,101.3L415.8,100.8L422.5,100.3L429.2,99.7L435.9,99.3L442.6,98.8L449.3,98.3L456.0,97.9L462.7,97.5L469.4,97.1L476.1,96.7L482.8,96.3L489.5,95.9L496.2,95.6L502.9,95.3L509.6,95.0L516.3,94.6L523.0,94.3L529.7,94.1L536.4,93.8L543.1,93.5L549.8,93.3L556.5,93.0L563.2,92.8L569.9,92.6L576.6,92.4L583.3,92.2L590.0,92.0" style="fill:none;stroke:var(--s1,#257de0);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="590.0" cy="92.0" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,190.2L60.7,186.7L67.4,183.2L74.1,179.8L80.8,176.5L87.5,173.2L94.2,170.1L100.9,167.0L107.6,164.0L114.3,161.1L121.0,158.2L127.7,155.4L134.4,152.7L141.1,150.1L147.8,147.5L154.5,145.0L161.2,142.5L167.9,140.2L174.6,137.8L181.3,135.6L188.0,133.4L194.7,131.3L201.4,129.2L208.1,127.1L214.8,125.2L221.5,123.3L228.2,121.4L234.9,119.6L241.6,117.8L248.3,116.1L255.0,114.5L261.7,112.8L268.4,111.3L275.1,109.7L281.8,108.3L288.5,106.8L295.2,105.4L301.9,104.1L308.6,102.8L315.3,101.5L322.0,100.3L328.7,99.1L335.4,97.9L342.1,96.8L348.8,95.7L355.5,94.6L362.2,93.6L368.9,92.7L375.6,91.7L382.3,90.8L389.0,90.0L395.7,89.1L402.4,88.3L409.1,87.6L415.8,86.8L422.5,86.1L429.2,85.4L435.9,84.8L442.6,84.2L449.3,83.6L456.0,83.0L462.7,82.4L469.4,81.9L476.1,81.4L482.8,80.9L489.5,80.4L496.2,79.9L502.9,79.5L509.6,79.0L516.3,78.6L523.0,78.2L529.7,77.9L536.4,77.5L543.1,77.2L549.8,76.8L556.5,76.5L563.2,76.2L569.9,75.9L576.6,75.6L583.3,75.3L590.0,75.1" style="fill:none;stroke:var(--s2,#f47230);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="590.0" cy="75.1" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,228.2L60.7,222.8L67.4,217.6L74.1,212.5L80.8,207.5L87.5,202.7L94.2,198.0L100.9,193.3L107.6,188.8L114.3,184.4L121.0,180.2L127.7,176.0L134.4,171.9L141.1,167.9L147.8,164.1L154.5,160.3L161.2,156.6L167.9,153.1L174.6,149.6L181.3,146.2L188.0,142.9L194.7,139.7L201.4,136.6L208.1,133.6L214.8,130.6L221.5,127.7L228.2,124.9L234.9,122.2L241.6,119.6L248.3,117.0L255.0,114.5L261.7,112.1L268.4,109.7L275.1,107.5L281.8,105.2L288.5,103.1L295.2,101.0L301.9,99.0L308.6,97.0L315.3,95.1L322.0,93.2L328.7,91.4L335.4,89.7L342.1,88.0L348.8,86.4L355.5,84.8L362.2,83.3L368.9,81.8L375.6,80.4L382.3,79.1L389.0,77.8L395.7,76.5L402.4,75.3L409.1,74.2L415.8,73.1L422.5,72.0L429.2,71.0L435.9,70.0L442.6,69.1L449.3,68.2L456.0,67.3L462.7,66.4L469.4,65.6L476.1,64.9L482.8,64.1L489.5,63.4L496.2,62.7L502.9,62.0L509.6,61.4L516.3,60.8L523.0,60.2L529.7,59.6L536.4,59.1L543.1,58.6L549.8,58.1L556.5,57.6L563.2,57.1L569.9,56.7L576.6,56.2L583.3,55.8L590.0,55.4" style="fill:none;stroke:var(--s3,#00a884);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="590.0" cy="55.4" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,261.4L60.7,258.4L67.4,254.5L74.1,250.5L80.8,246.6L87.5,242.7L94.2,238.9L100.9,235.1L107.6,231.4L114.3,227.7L121.0,224.0L127.7,220.4L134.4,216.7L141.1,213.2L147.8,209.6L154.5,206.1L161.2,202.7L167.9,199.2L174.6,194.4" style="fill:none;stroke:var(--s5,#d0508e);stroke-width:1.75;stroke-dasharray:4 4"/>
+<path d="M174.6,194.4L181.3,188.8L188.0,183.3L194.7,177.9L201.4,172.7L208.1,167.7L214.8,162.7L221.5,158.0L228.2,153.3L234.9,148.8L241.6,144.4L248.3,140.1L255.0,135.9L261.7,131.9L268.4,128.0L275.1,124.2L281.8,120.5L288.5,116.9L295.2,113.4L301.9,110.0L308.6,106.7L315.3,103.6L322.0,100.5L328.7,97.5L335.4,94.6L342.1,91.8L348.8,89.0L355.5,86.4L362.2,83.9L368.9,81.5L375.6,79.1L382.3,76.9L389.0,74.7L395.7,72.6L402.4,70.6L409.1,68.7L415.8,66.9L422.5,65.1L429.2,63.4L435.9,61.8L442.6,60.2L449.3,58.7L456.0,57.2L462.7,55.8L469.4,54.5L476.1,53.2L482.8,51.9L489.5,50.7L496.2,49.6L502.9,48.5L509.6,47.4L516.3,46.4L523.0,45.4L529.7,44.5L536.4,43.5L543.1,42.7L549.8,41.8L556.5,41.0L563.2,40.2L569.9,39.5L576.6,38.8L583.3,38.1L590.0,37.4" style="fill:none;stroke:var(--s5,#d0508e);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="590.0" cy="37.4" r="3" style="fill:var(--s5,#d0508e);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M604.0,272.0L632.0,272.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1.75;stroke-dasharray:4 4"/>
+<text x="640.0" y="276.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">flow separated</text>
+<text x="599.0" y="41.4" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">extended to 20</text>
+<text x="599.0" y="59.4" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">extended to 12</text>
+<text x="599.0" y="79.1" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">extended to 8</text>
+<text x="599.0" y="96.0" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">as built, ε 6</text>
+</svg>

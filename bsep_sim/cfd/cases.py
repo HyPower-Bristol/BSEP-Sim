@@ -6,12 +6,13 @@ only, because GitHub runs are public) and ones built from an engine config, whic
 from __future__ import annotations
 
 import functools
-from pathlib import Path
+
+from bsep_sim.textio import EXAMPLES
 
 from . import duct_case, fields, manifold_case
 from . import openfoam as of
 
-DEMO = Path(__file__).resolve().parents[2] / "configs/demo_3kN_40bar.yaml"
+DEMO = EXAMPLES / "demo_3kN_40bar.yaml"
 
 
 @functools.lru_cache(1)

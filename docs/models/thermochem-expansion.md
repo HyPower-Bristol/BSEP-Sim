@@ -1,6 +1,16 @@
+---
+stage: combustion
+facts:
+  Predicts: Exhaust composition, the effect of a chamber of finite area, and the gain lost when the gas freezes
+  features: [E21, E22]
+  Known error: Within 0.02 % of the output of CEA
+  Not covered: The point where the gas freezes is an input. Neither option works with a fuel film
+  Used in: "Off by default. Config `operating.finite_area` and `operating.freeze_eps`, `bsep gas`"
+  Code: "`bsep_sim/thermochem/expansion.py`, tests in `tests/test_thermochem_expansion.py`"
+---
 # Combustion products, finite-area combustor and freeze point
 
-**Code:** `bsep_sim/thermochem/expansion.py`, on top of the [CEA layer](thermochem-cea.md). **Tests:** `tests/test_thermochem_expansion.py`. **Hand calculations:** `bsep handcalc CONFIG`, group "Performance".
+This page adds to the [CEA layer](thermochem-cea.md). The hand calculations are in `bsep handcalc CONFIG`, group "Performance".
 
 ## Use
 
@@ -18,7 +28,7 @@ CEA's mole fractions for the engine's Pc, O/F, area ratio and expansion setting.
 
 ## Finite-area combustor
 
-The standard CEA chamber has infinite area, so the gas burns at rest. In a real chamber the gas is heated while it moves, and that costs stagnation pressure. CEA's finite-area option (RP-1311 Part I) solves the equilibrium state at the end of a constant-area cylinder with p + ρu² constant.
+The standard CEA chamber has infinite area, so the gas burns at rest. In a real chamber the gas is heated while it moves, and that costs stagnation pressure. CEA's finite-area option [@gordon1994computer] solves the equilibrium state at the end of a constant-area cylinder with p + ρu² constant.
 
 With `finite_area: true` the config's `pc` stays the injector-end pressure:
 
@@ -60,7 +70,7 @@ The freeze area ratio is an input. This model does not predict it. The [kinetic 
 ## Limits
 
 - Neither option works with a film block.
-- The O/F and Pc sweeps, the transient, the kinetic loss and the flow-field solver keep their own infinite-area expansion. The gas-side heat transfer uses the mass flow of the engine, which includes the finite-area effect.
+- The transient, the kinetic loss and the flow-field solver keep their own infinite-area expansion. The gas-side heat transfer uses the mass flow of the engine, which includes the finite-area effect.
 - A freeze point with a condensed product (graphite in very rich mixtures) stops with a message.
 - Heat loss and friction in the chamber are not in the finite-area model.
 
@@ -80,6 +90,8 @@ The freeze area ratio is an input. This model does not predict it. The [kinetic 
 
 With a freeze point the constant-gamma hand value of the exit pressure reads 10 % high and is listed as an explained difference: it uses the chamber gamma for the whole nozzle.
 
-## Sources
+The species data are the `thermo.inp` shipped with RocketCEA [@mcbride1996computer], checked against `thermo30.dat` of [@smith1999gri].
 
-Gordon and McBride, NASA RP-1311 Parts I and II (1994, 1996), and the `thermo.inp` shipped with RocketCEA. Check of the species data: GRI-Mech 3.0 `thermo30.dat`.
+## References
+
+<!-- references -->

@@ -49,7 +49,7 @@ class Rocket:
     allow_transonic: bool = False
     pitch_damping: bool = True
     cf_model: str = "niskanen"
-    # optional user-supplied table CA(Mach) overriding the drag build-up (e.g. wind tunnel or CFD); powered flag ignored
+    # optional table (Mach, CA) or (Mach, CA engine off, CA engine on) used in place of the drag build-up (wind tunnel, CFD, RASAero)
     ca_table: Optional[tuple] = None
 
 
@@ -142,13 +142,15 @@ ALPHA_GUARD_MIN_SPEED = 3.0
 
 
 class _Sim:
-    def __init__(self, rocket: Rocket, launch: Launch, wind, gravity: str, alpha_max: float, aero_forces: bool = True):
+    def __init__(self, rocket: Rocket, launch: Launch, wind, gravity: str, alpha_max: float, aero_forces: bool = True,
+                 coast_guard_q: float = 0.0):
         self.aero_forces = aero_forces
         self.rk = rocket
         self.la = launch
         self.wind = wind
         self.gravity = gravity
         self.alpha_max = alpha_max
+        self.coast_guard_q = coast_guard_q
         self.mm = rocket.mass
         self.eng = rocket.mass.engine
         self.xref = rocket.mass.x_ref
@@ -162,7 +164,7 @@ class _Sim:
 
     # --- environment
     def env(self, z_agl: float):
-        zm = self.la.site_altitude + z_agl
+        zm = self.la.site_altitude + (0.0 if -1e-6 < z_agl < 0.0 else z_agl)      # round-off at the pad
         if not self.aero_forces:                      # vacuum: no atmosphere, ambient pressure 0, any altitude
             g = {"variable": lambda: atm.gravity(zm), "constant": lambda: atm.G0, "none": lambda: 0.0}[self.gravity]()
             return 0.0, 1.0, 0.0, 1.0, g
@@ -175,7 +177,8 @@ class _Sim:
 
     def _ca(self, mach, re, powered):
         if self.rk.ca_table is not None:
-            return float(np.interp(mach, self.rk.ca_table[0], self.rk.ca_table[1]))
+            tab = self.rk.ca_table
+            return float(np.interp(mach, tab[0], tab[2] if powered and len(tab) > 2 else tab[1]))
         return drag_coefficient(self.rk.aero, mach, re, powered, self.rk.cf_model).total
 
     # --- 6 DOF
@@ -201,11 +204,11 @@ class _Sim:
             mach = speed / a
             ul = math.hypot(u[0], u[1])
             alpha = math.atan2(ul, u[2])
-            if alpha > self.alpha_max and speed > ALPHA_GUARD_MIN_SPEED:
+            q_dyn = 0.5 * rho * speed * speed
+            if alpha > self.alpha_max and speed > ALPHA_GUARD_MIN_SPEED and not (t > self.eng.burn_end and q_dyn < self.coast_guard_q):
                 raise ValidityError(
                     f"t={t:.3f}s: angle of attack {math.degrees(alpha):.1f} deg exceeds alpha_max "
                     f"{math.degrees(self.alpha_max):.1f} deg (Barrowman small-alpha model; reverse flow if > 90)")
-            q_dyn = 0.5 * rho * speed * speed
             re = rho * speed * self.L / mu
             powered = self.eng.active(t) and self.eng.thrust_at(t) > 0
             ca = self._ca(mach, re, powered)
@@ -276,6 +279,21 @@ class _Sim:
             return np.concatenate([np.zeros(3), np.zeros(3)])      # pad supports the vehicle while T < W
         return np.concatenate([v, acc])
 
+    def liftoff_time(self, t_max):
+        """First time the thrust exceeds the weight along the launch axis (0 if it does at once), or None. The pad holds until then."""
+        p = 0.0 if not self.aero_forces else atm.pressure(self.la.site_altitude)
+        g = self.env(0.0)[4] * math.sin(self.la.elevation)
+        net = lambda t: self.eng.thrust_at(t, p) - self.mm.properties(t)[0] * g
+        grid = np.unique(np.concatenate([self.eng.time, np.linspace(0.0, min(self.eng.burn_end, t_max), 2001)]))
+        on = next((i for i, t in enumerate(grid) if net(t) > 0.0), None)
+        if on is None or on == 0:
+            return None if on is None else 0.0
+        a, b = float(grid[on - 1]), float(grid[on])
+        for _ in range(60):
+            m = 0.5 * (a + b)
+            a, b = (a, m) if net(m) > 0.0 else (m, b)
+        return b
+
     # --- rail (1-D along the launch axis, shared by both modes)
     def rhs_rail(self, t, y):
         s, v = y
@@ -337,13 +355,18 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
              dt: float = 0.01, rtol: float = 1e-9, atol: float = 1e-9, t_max: float = 300.0, stop: str = "apogee",
              gravity: str = "variable", alpha_max: float = math.radians(30.0), dt_out: float = 0.02,
              initial_attitude_perturbation: Optional[np.ndarray] = None, aero_forces: bool = True,
-             initial_omega: Optional[np.ndarray] = None) -> Trajectory:
+             initial_omega: Optional[np.ndarray] = None, resume: Optional[Trajectory] = None, max_step: float = 0.1,
+             coast_guard_q: float = 0.0) -> Trajectory:
     """Integrate the flight from ignition (t = 0) to `stop` in {'apogee', 'ground', 'time'}.
 
     mode '6dof': rigid body with the equations in the module docstring. mode '3dof': point mass, thrust and drag
     along the air-relative velocity (zero angle of attack, no lift) after rail exit, so weathercocking is implicit.
     The rail phase is 1-D in both modes; `launch.rail_length` is the vehicle travel before release; 0 skips it.
     integrator 'dop853' (adaptive, rtol/atol) or 'rk4' (fixed `dt`).
+    `coast_guard_q`: after burnout the angle-of-attack guard does not act below this dynamic pressure (Pa). A vehicle turning over at
+    apogee passes any angle, with next to no air force on it.
+    `resume`: start from the last state of another trajectory of the same mode, on the same clock, with this rocket's mass and
+    aerodynamics (stage separation). The rail is skipped, `t_max` stays the absolute end time, and both rockets need the same x_ref.
     """
     if mode not in ("6dof", "3dof"):
         raise ValueError(mode)
@@ -351,7 +374,7 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
         raise ValueError(stop)
     if gravity not in ("variable", "constant", "none"):
         raise ValueError(gravity)
-    sim = _Sim(rocket, launch, wind, gravity, alpha_max, aero_forces)
+    sim = _Sim(rocket, launch, wind, gravity, alpha_max, aero_forces, coast_guard_q)
     el, az = launch.elevation, launch.azimuth
     axis = np.array([math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el)])
     sim._axis0 = axis
@@ -368,30 +391,39 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
             Rp = np.eye(3) * math.cos(ang) + math.sin(ang) * _skew(k) + (1 - math.cos(ang)) * np.outer(k, k)
             q0 = R_to_quat(R0 @ Rp)
 
-    t_now = 0.0
+    t_now = t_hold = 0.0
+    if resume is None and not (launch.rail_length == 0.0 and launch.initial_speed > 0.0) and gravity != "none":
+        t_hold = sim.liftoff_time(t_max)
+        if t_hold is None and launch.rail_length > 0.0:
+            raise ValidityError("vehicle did not reach the end of the rail (the thrust never exceeds the weight)")
+        t_now = t_hold = t_hold or 0.0
     s_exit, v_exit = 0.0, launch.initial_speed if launch.rail_length == 0.0 else 0.0
-    if launch.rail_length > 0.0:
+    if resume is not None and (resume.mode != mode or resume.rocket.mass.x_ref != rocket.mass.x_ref):
+        raise ValueError("resume needs the same mode and reference point")
+    if launch.rail_length > 0.0 and resume is None:
         ev = lambda t, y: y[0] - launch.rail_length
         if integrator == "dop853":
             ev.terminal = True
             ev.direction = 1
-            sol = solve_ivp(sim.rhs_rail, (0.0, t_max), [0.0, 0.0], method="DOP853", events=ev, rtol=rtol, atol=atol,
-                            dense_output=True, max_step=0.05)
+            sol = solve_ivp(sim.rhs_rail, (t_hold, t_max), [0.0, 0.0], method="DOP853", events=ev, rtol=rtol, atol=atol,
+                            dense_output=True, max_step=0.5 * max_step)
             if sol.t_events[0].size == 0:
                 raise ValidityError("vehicle did not reach the end of the rail (thrust-to-weight too low or rail "
                                     "longer than the burn can cover)")
             t_now = float(sol.t_events[0][0])
             s_exit, v_exit = float(sol.y_events[0][0][0]), float(sol.y_events[0][0][1])
-            tr = np.arange(0.0, t_now, dt_out)
-            tr = np.append(tr, t_now)
+            tr = np.append(np.arange(t_hold, t_now, dt_out), t_now)
             yr = sol.sol(tr).T
         else:
-            tr, yr, hit = _rk4(sim.rhs_rail, 0.0, np.array([0.0, 0.0]), t_max, dt, [(ev, 1)])
+            tr, yr, hit = _rk4(sim.rhs_rail, t_hold, np.array([0.0, 0.0]), t_max, dt, [(ev, 1)])
             if hit is None:
                 raise ValidityError("vehicle did not reach the end of the rail")
             t_now = hit[1]
             s_exit, v_exit = float(yr[-1][0]), float(yr[-1][1])
         events["rail_exit"] = {"t": t_now, "v": v_exit, "s": s_exit}
+        if t_hold > 0.0:
+            tr, yr = np.append(0.0, tr), np.vstack([[0.0, 0.0], yr])
+            events["liftoff"] = {"t": t_hold}
         rail_info = {"t": tr, "s": yr[:, 0], "v": yr[:, 1]}
 
     pos0 = s_exit * axis
@@ -402,6 +434,12 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
     else:
         y0 = np.concatenate([pos0, v_exit * axis])
         f = sim.rhs3
+    if resume is not None:
+        t_now = float(resume.t[-1])
+        parts = [resume.pos[-1], resume.vel_b[-1]] + ([resume.quat[-1], resume.omega[-1]] if mode == "6dof" else [])
+        y0, q0 = np.concatenate(parts), resume.quat[-1]
+        if stop == "apogee" and _vz(y0, mode) <= 0.0:
+            raise ValidityError(f"t={t_now:.2f}s: the vehicle is already past apogee at the start of this phase")
 
     zidx = 2
     g_apo = lambda t, y: _vz(y, mode)
@@ -418,7 +456,7 @@ def simulate(rocket: Rocket, launch: Launch, wind=atm.CALM, mode: str = "6dof", 
             g.direction = d
             ev_list.append(g)
         sol = solve_ivp(f, (t_now, t_max), y0, method="DOP853", events=ev_list or None, rtol=rtol, atol=atol,
-                        dense_output=True, max_step=0.1)
+                        dense_output=True, max_step=max_step)
         if sol.status == -1:
             raise RuntimeError(sol.message)
         t_end = sol.t[-1]

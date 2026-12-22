@@ -1,47 +1,32 @@
-# TC-A performance and gas-side heat flux: RPA cross-check
+---
+stage: combustion
+facts:
+  Compares: Ideal performance from CEA with RPA 2.3.2
+  Result: Within 0.07 %
+  Code: "Results in `data/verification/tca_rpa_crosscheck.csv`"
+moved:
+  ideal-performance: [second-contour-2026-12-17]
+---
+# Ideal performance against RPA
 
-Test case A (TC-A) is a 2 kN LOx/IPA regen-cooled engine at 60 bar. The first run and its table below date from 2026-12-12 and use contraction 6.17 (L* 0.80 m) and a bell of area ratio 9.07. A second run on a later contour (contraction 5, L* 1.2 m, area ratio 7.5) is in the section "Second contour" below. RPA runs on the CFD host, so the first table cannot be recomputed here and its files stay there.
+RPA is an independent program for rocket performance. It was run for LOx and liquid IPA at 60 bar with an area ratio of 9.07, without sight of the results of this software. Both assume chemical equilibrium along the nozzle.
 
-RPA 2.3.2 Standard was run blind on the CFD host, through the `rpas.exe` scripting utility (first run, 2026-12-12):
-- LOx O2(L) at 90 K;
-- liquid IPA defined as a user species, Hf(298.15 K) = −318.10 kJ/mol (RPA's gas Hf minus ΔHvap 45.4 kJ/mol);
-- shifting equilibrium, finite-area combustor Ac/At 6.17;
-- TC-A contour (R_u 1.0 r_t, R1 4.0 r_t, R2 0.382 r_t, 30°, parabolic bell θN 25.15°, θE 10.29°, 0.85 length: area ratio 9.07).
-
-BSEP-Sim side: the TC-A config at the same contour (CEA through RocketCEA, Chao-Rossini 1965 dfH). The full table is `data/verification/tca_rpa_crosscheck.csv`.
+## Ideal performance
 
 | Quantity | RPA | BSEP-Sim | Difference |
-|---|---|---|---|
-| T_c | 3137.3 K | 3138.0 K | −0.02 % |
-| γ (chamber) | 1.16940 | 1.16936 | 0.004 % |
-| c* (ideal) | 1724.5 m/s | 1724.8 m/s | −0.01 % |
-| Isp vacuum (ideal) | 303.47 s | 303.52 s | −0.02 % |
-| Isp sea level (ideal) | 276.40 s | 276.58 s | −0.07 % |
-| h_g at the throat, T_wg 1100 K (Bartz) | 26 198 W/m² K | 22 912 W/m² K | +14 % |
-| q at the throat, T_wg 1100 K (Bartz) | 52.2 MW/m² | 38.3 MW/m² | +36 % |
-| q at the throat, RPA Ievlev method | 36.1 MW/m² | 38.3 MW/m² (Bartz) | −6 % |
+|---|---:|---:|---:|
+| Chamber temperature | 3,137.3 K | 3,138.0 K | 0.02 % |
+| \(\gamma\) in the chamber | 1.16940 | 1.16936 | 0.004 % |
+| Ideal c\* | 1,724.5 m/s | 1,724.8 m/s | 0.01 % |
+| Specific impulse, vacuum | 303.47 s | 303.52 s | 0.02 % |
+| Specific impulse, sea level | 276.40 s | 276.58 s | 0.07 % |
 
-**Thermochemistry and ideal performance agree to within 0.07 %.**
+This confirms the propellant data and the use of CEA. It says nothing about the efficiency of a real engine.
 
-**Gas-side heat flux differs, and the cause is identified.** Both use Bartz with C = 0.026. RPA drives with the adiabatic wall temperature at the ideal T_c (Taw 3094 K at the throat). BSEP-Sim drives with T_c η_c*² = 2773 K, which accounts for +19 %. RPA's property reference raises h by a further 10-15 %. RPA's own second method (Ievlev) lands within 6 % of BSEP-Sim.
+## Repeat it in RPA
 
-These are model choices and no code errors, so nothing in BSEP-Sim changes. The measured-data residual applies to them all. BSEP-Sim's Bartz already over-predicts measured coolant pickup in blind regen runs by 1.3-3.1×, so RPA-Bartz would over-predict by more.
+Define liquid IPA as a new species with an enthalpy of formation of −318.10 kJ/mol at 298.15 K. The 2-propanol built into RPA is a gas and gives a specific impulse about 2 % too high.
 
-The throat diameter differs by 1.6 % (16.70 vs 16.43 mm) only because each code sized the throat for 2 kN with its own delivered efficiency: RPA 0.959 overall, BSEP-Sim η_c* 0.94.
+## Heat flux
 
-## Second contour, 2026-12-17
-
-Run again for the later contour (area ratio 7.5, contraction 5) on the CFD host with the same liquid IPA species. Reported by message, and RPA files stay on the CFD host. No gas-side heat flux figures for this contour are held on this page.
-
-| Isp, s | RPA | BSEP-Sim |
-|---|---|---|
-| Ideal, sea level, shifting | 276.67 | 276.9 |
-| Ideal, sea level, frozen from the throat | 275.08 | 274.3 |
-| Ideal, sea level, frozen from the chamber | 274.30 | 272.0 |
-| Ideal, vacuum, shifting | 299.12 | 299.3 |
-| Delivered, sea level, RPA default efficiencies (reaction 0.983, nozzle 0.977) | 265.51 | 266.4 at the same 0.983 |
-| Delivered, sea level, an assumed 94 % c* efficiency | not run | 254.9 |
-
-The frozen figures differ by up to 2.3 s. The cause is not traced. RPA's efficiencies did not respond to bell angle, thrust or size in these runs, so its delivered figure is generic. RPA's only built-in 2-propanol is the gas: it gives 282.1 s ideal, about 2 % high for a liquid fuel.
-
-A separate RPA run gave 270.0 to 270.3 s for liquid ethanol at 60 bar and O/F 1.5 with its default losses. The last 1 s is not traced.
+RPA's Bartz equation gives 36 % more heat flux at the throat. Half of that comes from the gas temperature, which RPA takes as ideal and this software lowers by the square of the c\* efficiency. The rest comes from the temperature at which the gas properties are taken. The second method in RPA, by Ievlev, comes out 6 % below this software.

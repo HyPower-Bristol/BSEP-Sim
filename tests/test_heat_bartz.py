@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from bsep_sim.heat import bartz  # noqa: E402
 
 
+@pytest.mark.needs_data
 def test_sp125_worked_examples():
     import verify_bartz
     tol = {"A-1": 0.02, "A-2": 0.005}     # printed to 2 and 3 significant figures
@@ -41,6 +42,7 @@ def test_mach_area_round_trip(eps, sup):
     assert bartz.area_ratio(m, 1.22) == pytest.approx(eps, rel=1e-10)
 
 
+@pytest.mark.needs_data
 def test_fig1_curve_reproduced():
     import verify_bartz
     res = {s: dev for s, _, _, _, dev in verify_bartz.fig1()}
@@ -58,6 +60,7 @@ def test_acceleration_parameter_throat():
     assert bartz.acceleration_parameter_throat(1e6, 0.01, 0.01, 1.0) == pytest.approx(2e-6)
 
 
+@pytest.mark.needs_data
 def test_aerojet_validation_statistics_locked():
     import validate_bartz_aerojet as v
     res = v.run(write=False)

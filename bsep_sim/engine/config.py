@@ -13,12 +13,16 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
-from bsep_sim.feed.spec import FeedSystem
+from bsep_sim.feed.spec import FeedSystem, ManifoldShape
+from bsep_sim.igniter.spec import IgniterStage
 from bsep_sim.injector.external import External
 from bsep_sim.injector.layout import Layout
 from bsep_sim.injector.types import Element, ElementType, check as _check_injector
 from bsep_sim.materials.liner import LINERS
 from bsep_sim.stability.high_frequency import HighFrequency
+
+
+MAX_TIME = 3600.0            # s, the longest part of a transient profile: the profile is laid out on a fixed time step
 
 
 class _M(BaseModel):
@@ -128,13 +132,18 @@ class Chamber(_M):
     r_cu_over_rt: float = Field(ge=0, description="chamber-to-cone arc radius / r_t")
     r1_over_rt: float = Field(ge=0, description="upstream throat radius / r_t")
     r2_over_rt: float = Field(ge=0, description="downstream throat radius / r_t")
-    divergent: Literal["parabola", "cone", "tic"] = "parabola"
+    divergent: Literal["parabola", "cone", "tic", "toc"] = Field("parabola", description="parabola: Rao's parabolic bell. toc: thrust-optimised "
+                                                                  "contour. tic: truncated ideal contour. cone: straight cone")
     alpha_deg: float | None = Field(None, description="cone half-angle (cone only)")
-    theta_n_deg: float | None = None
-    theta_e_deg: float | None = None
+    theta_n_deg: float | None = Field(None, description="parabola: wall angle after the throat arc. Leave both angles out to take them "
+                                                        "from Rao's chart (SP-125 Fig 4-14)")
+    theta_e_deg: float | None = Field(None, description="parabola: wall angle at the exit")
     l_frac: float | None = Field(None, gt=0, le=1.2, description="bell length fraction of the 15 deg cone")
-    moc_gamma: float | None = Field(None, gt=1.0, lt=1.7, description="gamma for the MOC contour (tic only); None = CEA "
+    moc_gamma: float | None = Field(None, gt=1.0, lt=1.7, description="gamma for the MOC contour (tic and toc); None = CEA "
                                     "frozen chamber gamma, the value the 2-D Euler check uses")
+    moc_start: Literal["transonic", "uniform"] = Field("transonic", description="start of the characteristic net (tic): the curved "
+                                                       "transonic flow of the throat arc, or uniform flow at Mach 1.01")
+    contour_file: str | None = Field(None, description="name of the file contour_xr was read from (a record only)")
     lambda_div: float | None = Field(None, gt=0, le=1.0, description="divergence efficiency GIVEN for an imported or "
                                      "modified contour (bsep_sim.nozzle.extension sets it, with its basis, for a "
                                      "nozzle extension, cut-back or swap); None = the parabola Fig 4-12 node, or none")
@@ -147,12 +156,21 @@ class Chamber(_M):
     def _check(self):
         if (self.thrust is None) == (self.r_t is None):
             raise ValueError("give exactly one of thrust or r_t")
-        if self.divergent == "parabola" and None in (self.theta_n_deg, self.theta_e_deg, self.l_frac):
-            raise ValueError("parabola needs theta_n_deg, theta_e_deg, l_frac")
+        if self.divergent == "parabola" and not self.contour_xr:
+            if self.l_frac is None:
+                raise ValueError("parabola needs l_frac")
+            if (self.theta_n_deg is None) != (self.theta_e_deg is None):
+                raise ValueError("give both theta_n_deg and theta_e_deg, or neither to take them from the chart")
+            if self.theta_n_deg is None:
+                from bsep_sim.geometry.bell_angles import rao_chart
+                rao_chart(self.eps, self.l_frac)          # raises outside the chart
         if self.divergent == "cone" and self.alpha_deg is None:
             raise ValueError("cone needs alpha_deg")
-        if self.divergent == "tic" and (self.l_frac is None or not self.r2_over_rt > 0):
-            raise ValueError("tic needs l_frac and r2_over_rt > 0")
+        if self.divergent in ("tic", "toc") and (self.l_frac is None or not self.r2_over_rt > 0):
+            raise ValueError(f"{self.divergent} needs l_frac and r2_over_rt > 0")
+        if (self.divergent == "toc" or (self.divergent == "tic" and self.moc_start == "transonic")) and self.r1_over_rt < 0.6:
+            raise ValueError(f"{self.divergent} needs r1_over_rt of 0.6 or more: the transonic throat solution does not hold for a sharper throat"
+                             + (" (moc_start: uniform goes without it)" if self.divergent == "tic" else ""))
         if self.contour_xr is not None:
             xs = [p[0] for p in self.contour_xr]
             if any(not (math.isfinite(x) and math.isfinite(r)) for x, r in self.contour_xr):
@@ -165,6 +183,9 @@ class Chamber(_M):
             k = rs.index(min(rs))
             if k in (0, len(rs) - 1) or rs[0] <= rs[k] or rs[-1] <= rs[k]:
                 raise ValueError("contour_xr: the throat (minimum radius) must lie inside the contour, with a larger radius at both ends")
+            got = (rs[-1] / rs[k]) ** 2
+            if abs(self.eps / got - 1) > 0.02:
+                raise ValueError(f"eps {self.eps:g} does not match the imported contour, which has {got:.3f}")
         return self
 
 
@@ -463,6 +484,8 @@ class Screens(_M):
     supercritical_regime: bool = Field(False, description="buoyancy and acceleration groups of the coolant above its critical pressure "
                                        "(bsep_sim.heat.curvature)")
     head_end: bool = Field(False, description="wall heat flux near the injector from measured LOx/ethanol chambers, beside the march (bsep_sim.heat.head_end)")
+    wall_section: bool = Field(False, description="hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the "
+                               "march (bsep_sim.heat.wall_section)")
 
 
 class Film(_M):
@@ -503,16 +526,16 @@ class Transient(_M):
     the steady jacket-outlet pressure minus Pc (injector dP plus any orifice). The AEL injector-pressure channel
     (channels.inj_p) is deliberately NOT used for p_out, so start-up does not depend on another stand's plumbing."""
     profile: Literal["ramp", "ael", "table"] = "ramp"
-    ox_lead: float = Field(0.5, ge=0, description="ramp: oxidiser flow leads t = 0 by this, s")
-    pc_ramp: float = Field(0.25, gt=0, description="ramp: rise time of Pc and flows, s")
-    burn: float | None = Field(None, gt=0, description="ramp: time Pc starts to fall, s (default 5.0); ael: stretch "
+    ox_lead: float = Field(0.5, ge=0, le=MAX_TIME, description="ramp: oxidiser flow leads t = 0 by this, s")
+    pc_ramp: float = Field(0.25, gt=0, le=MAX_TIME, description="ramp: rise time of Pc and flows, s")
+    burn: float | None = Field(None, gt=0, le=MAX_TIME, description="ramp: time Pc starts to fall, s (default 5.0); ael: stretch "
                                                        "the steady part so cut-off is at this time, None = as measured")
-    shutdown_ramp: float = Field(0.1, gt=0)
-    fuel_lag: float = Field(0.0, ge=0, description="coolant flow held at nominal this long after Pc < 50 %, s")
+    shutdown_ramp: float = Field(0.1, gt=0, le=MAX_TIME)
+    fuel_lag: float = Field(0.0, ge=0, le=MAX_TIME, description="coolant flow held at nominal this long after Pc < 50 %, s")
     p_hold: float = Field(101325.0, gt=0, description="floor on the jacket outlet pressure, Pa abs: 1 atm = open to "
                                                       "the chamber; higher = a back-pressure (relief) element at the "
                                                       "jacket outlet that keeps the coolant pressurised at shutdown")
-    t_after: float = Field(6.0, gt=0, description="time simulated after cut-off, s")
+    t_after: float = Field(6.0, gt=0, le=MAX_TIME, description="time simulated after cut-off, s")
     soak_time: float | None = Field(None, gt=0, le=3600, description="heat soak-back and boil-off of the coolant left in the jacket: seconds "
                                     "simulated after the coolant flow has stopped, at the pressure p_hold (None = off)")
     ael_file: str | None = Field(None, description="ael: HDF5 path")
@@ -659,6 +682,8 @@ class EngineConfig(_M):
     cooling: list[Cooling] | None = Field(None, min_length=1)
     feed: "Feed | None" = None
     feed_system: FeedSystem | None = Field(None, description="tanks, lines, valves and pressurant bottle (bsep_sim.feed); used by `bsep feed` only")
+    manifold_shape: ManifoldShape | None = Field(None, description="shape of the jacket ring manifold (bsep_sim.feed.manifold); used by `bsep manifold` only")
+    igniter: IgniterStage | None = Field(None, description="igniter and its timing (bsep_sim.igniter); used by `bsep igniter` only")
     structures: Structures | None = None
     film: Film | None = None
     deposit: Deposit | None = None
@@ -675,7 +700,8 @@ class EngineConfig(_M):
     limits_profile: str | None = Field(None, description="named set of design limits that travel with this design (server: lpbf_in718); "
                                        "None = no limits beyond the feed margin")
     limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}; "
-                                "overrides the profile; a null entry removes one")
+                                "overrides the profile; a null entry removes one. T_wg_max: `material` names the liner it was "
+                                "measured on; for another liner the limit held for that liner is used")
     liner: Literal[LINERS] = Field("IN718", description="liner material CONDITION (bsep_sim.materials.liner names; "
                                    "properties and sources in bsep_sim.materials.registry). IN718 conditions use the "
                                    "structures.*_condition tables; every other condition takes its structural properties "
@@ -690,6 +716,12 @@ class EngineConfig(_M):
         if isinstance(d, dict) and isinstance(d.get("cooling"), dict):
             d = {**d, "cooling": [d["cooling"]]}
         return d
+
+    @model_validator(mode="after")
+    def _size_limits(self):
+        from bsep_sim.engine.size_limits import normalise
+        self.limits = normalise(self.limits)
+        return self
 
     @model_validator(mode="after")
     def _liner(self):
