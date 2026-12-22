@@ -34,15 +34,15 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 
 | Area | 5 | 4 | 3 | 2 | 1 |
 |---|---|---|---|---|---|
-| CAD and manufacturing | 0 | 2 | 9 | 1 | 1 |
-| CFD and FEA | 0 | 2 | 1 | 3 | 2 |
+| CAD and manufacturing | 0 | 3 | 8 | 1 | 1 |
+| CFD and FEA | 0 | 3 | 1 | 3 | 1 |
 | Cooling and thermal | 1 | 7 | 12 | 4 | 0 |
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
-| Engine designer: sizing, contour, performance | 0 | 14 | 6 | 3 | 2 |
+| Engine designer: sizing, contour, performance | 0 | 16 | 6 | 1 | 2 |
 | Injector and stability | 1 | 9 | 4 | 0 | 0 |
-| Learning and basic performance | 0 | 5 | 9 | 3 | 1 |
+| Learning and basic performance | 0 | 6 | 8 | 3 | 1 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 0 | 7 | 2 | 1 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
@@ -50,7 +50,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **68** | **126** | **56** | **15** |
+| **All** | **3** | **73** | **124** | **54** | **14** |
 <!-- status:end -->
 
 ## Install
@@ -171,6 +171,10 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep trade` | tabulates the designs of a study file |
 | `bsep extension` | nozzle extension, cut-back or swap |
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |
+| `bsep contour` | reads the chamber and nozzle wall from a file and analyses it |
+| `bsep size` | throat, exit and length against what can be made |
+| `bsep exhaust` | exhaust on a deflector, and plume radiation |
+| `bsep sideload` | side load of the nozzle over a start |
 | `bsep flight` | flies a vehicle, with the thrust of an engine design if you give one |
 | `bsep vehicle` | reads an OpenRocket or RASAero file |
 | `bsep apogee` | searches mixture ratio, chamber pressure and area ratio for the highest apogee |

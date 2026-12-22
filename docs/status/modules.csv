@@ -40,6 +40,7 @@ engine/propellants.py,,propellants.md,,alpha
 engine/provenance.py,test_provenance.py,design-report.md,,alpha
 engine/rules.py,test_rules_of_thumb.py,rules-of-thumb.md,test:tests/test_rules_of_thumb.py::test_demo_rows_by_hand,
 engine/screens.py,,heat-survival-screens.md,,alpha
+engine/size_limits.py,test_contour_import.py,size-limits.md,test:tests/test_contour_import.py::test_fit_by_hand,
 feed/chill.py,test_sequence.py,sequence.md,test:tests/test_sequence.py::test_worked_example_of_the_report,
 feed/example.py,test_feed_system.py,feed-system.md,UNVALIDATED,
 feed/gas.py,test_feed_system.py,feed-system.md,test:tests/test_feed_system.py::test_sp125_bottle_example_5_2,
@@ -64,10 +65,12 @@ flight/recovery.py,test_flight_vehicle_stage.py,flight.md,test:tests/test_flight
 flight/trajectory.py,test_flight_trajectory.py,,,alpha
 flight/vehicle.py,test_flight_trajectory.py,,,alpha
 flight/vehicle_import.py,test_vehicle_import.py,vehicle-import.md,UNVALIDATED,
+geometry/bell_angles.py,test_geometry_rao.py,nozzle-moc.md,test:tests/test_geometry_rao.py::test_chart_nodes_and_ends,
 geometry/contour.py,test_geometry_contour.py,engine-api.md,test:tests/test_geometry_contour.py::test_volume_analytic_sharp_corners,alpha
 geometry/export.py,test_geometry_export.py,geometry-export.md,,alpha
 geometry/moc.py,test_geometry_moc.py,nozzle-moc.md,,alpha
 geometry/printcheck.py,test_printcheck.py,,,alpha
+geometry/rao.py,test_geometry_rao.py,nozzle-moc.md,test:tests/test_geometry_rao.py::test_rao_1958_nozzles,
 heat/axial.py,test_heat_survival.py,heat-survival-screens.md,,alpha
 heat/bartz.py,test_heat_bartz.py,heat-gas-side.md,,alpha
 heat/boiling.py,test_heat_boiling.py,heat-boiling.md,,alpha
@@ -118,8 +121,10 @@ materials/in718.py,test_materials_in718.py,regen-cooling.md,,alpha
 materials/liner.py,test_materials.py,regen-cooling.md,,alpha
 materials/registry.py,test_materials.py,,,alpha
 nozzle/discharge.py,test_nozzle_discharge.py,nozzle-discharge.md,,alpha
+nozzle/exhaust.py,test_nozzle_exhaust.py,exhaust-loads.md,test:tests/test_nozzle_exhaust.py::test_plate_forces_by_hand,
 nozzle/extension.py,test_extension.py,nozzle-extension.md,,alpha
 nozzle/extension_structure.py,test_extension_structure.py,nozzle-extension.md,test:tests/test_extension_structure.py::test_cone_buckling_hand_calculation,
+nozzle/flow_lines.py,test_nozzle_flow_lines.py,flow-lines.md,test:tests/test_nozzle_flow_lines.py::test_mass_flow_of_source_flow_by_hand,
 nozzle/kinetics.py,test_nozzle_losses.py,nozzle-losses.md,,alpha
 nozzle/losses.py,test_nozzle_losses.py,nozzle-losses.md,,alpha
 nozzle/performance.py,test_nozzle_performance.py,engine-api.md,,alpha

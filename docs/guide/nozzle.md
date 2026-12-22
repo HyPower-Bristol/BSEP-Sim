@@ -3,7 +3,7 @@ stage: nozzle
 facts:
   Decides: Area ratio, chamber size, bell shape and length
   Gives: Throat and exit diameter, engine length, exit pressure, separation margin and delivered specific impulse
-  Command line: "`bsep run`, `bsep extension`, `bsep export`"
+  Command line: "`bsep run`, `bsep contour`, `bsep size`, `bsep sideload`, `bsep exhaust`, `bsep export`"
   Theory: "[Delivered Isp losses](../models/nozzle-losses.md), [Flow separation](../models/nozzle-separation.md), [Throat discharge](../models/nozzle-discharge.md)"
 ---
 # Nozzle and chamber
@@ -76,6 +76,16 @@ The contraction ratio sets the shape of that volume. A larger value makes the ch
 </figure>
 
 The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence takes 2.3 s, the boundary layer 2.1 s and reaction rates 0.7 s. [Delivered Isp losses](../models/nozzle-losses.md) gives the equations.
+
+### Other shapes and other checks
+
+| Entry | What it does |
+|---|---|
+| Shape of the bell | a parabola, the optimum bell, a cut ideal bell or a cone. Leave both angles of a parabola empty to take them from a [published chart](../models/nozzle-moc.md#bell-angles) |
+| Contour from a file | analyses the wall of a [CSV or DXF drawing](../models/contour-import.md) as the engine's own |
+| Size limits | compares throat, exit and length with [what you can make](../models/size-limits.md) |
+| Side load at start | the sideways force while the flow is separated. The published estimate [failed its comparison](../models/nozzle-separation.md#side-loads), so read the ceiling with it |
+| Exhaust on the stand | force and heat on a [deflector](../models/exhaust-loads.md) |
 
 ### Studies on this stage
 

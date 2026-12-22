@@ -1,10 +1,17 @@
+---
+stage: nozzle
+facts:
+  Gives: The analysis of a gas-side wall read from a CSV or DXF file
+  features: [C06]
+  Known error: The divergence efficiency agrees with the 2-D flow solver within 0.0007
+  Not covered: UNVALIDATED. No measurement of an imported wall is held
+  Used in: "[Nozzle stage](../guide/nozzle.md), Contour from a file. `bsep contour`"
+  Code: "`import_contour` in `bsep_sim/engine/hardware.py`, `bsep_sim/geometry/export.py`, `bsep_sim/geometry/rao.py`, tests in `tests/test_contour_import.py`"
+no_source: "the page describes a file import. The equations and their sources are on the [bell contours](nozzle-moc.md) page"
+---
 # Contour from a file
 
-**What it does:** reads a gas-side wall from a CSV or DXF file and analyses it as the engine's own chamber and nozzle.
-**Code:** `bsep_sim/engine/hardware.py` (`import_contour`), `bsep_sim/geometry/export.py` (DXF reading), `bsep_sim/geometry/rao.py` (`wall_flow`).
-**Tests:** `tests/test_contour_import.py`.
-
-**Status: CROSS-CHECKED** with the 2-D Euler solver, to 0.0007 on the walls below. No measurement is held, so the result is **UNVALIDATED**.
+This page takes the shape of the chamber and nozzle from a drawing. The software then treats it as the engine's own. The divergence efficiency is CROSS-CHECKED with the 2-D Euler solver, to 0.0007 on the walls below. No measurement is held, so the result is UNVALIDATED.
 
 ## Use
 

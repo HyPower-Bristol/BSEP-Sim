@@ -1,22 +1,29 @@
+---
+stage: nozzle
+facts:
+  Shows: Where the gas goes and where it passes the speed of sound, on the [2-D gas field](fast-cfd.md)
+  features: [D01]
+  Known error: Sonic point at the wall within 0.01 throat radii on a round throat, and 0.02 to 0.03 too far upstream on a sharp one
+  Not covered: Boundary layer and separation
+  Used in: "Flow field in Results, Streamlines and sonic line"
+  Code: "`bsep_sim/nozzle/flow_lines.py`, tests in `tests/test_nozzle_flow_lines.py`"
+---
 # Streamlines and the sonic line
 
-**What it does:** draws where the gas goes and where it passes the speed of sound on the [2-D gas field](fast-cfd.md).
-**Code:** `bsep_sim/nozzle/flow_lines.py`. **Tests:** `tests/test_nozzle_flow_lines.py`.
-
-**Status:** the sonic line is checked against two measured nozzles and against a separate series solution of the throat.
+The lines on the flow field show how the gas is spread over the nozzle and how the sonic line bends at the throat.
 
 In the app, open the flow field in Results and press **Streamlines and sonic line**. The thin lines hold 10, 25, 40, 55, 70, 85 and 95 % of the mass flow inside them. The thick line is Mach 1.
 
 ## Method
 
-- **Streamlines.** The mass flow is summed from the axis outwards across each radial grid line. A streamline joins the points with the same share inside. No path is followed step by step, so a line cannot drift out of the flow.
-- **Sonic line.** Along each lengthwise grid line, the first point where the Mach number passes 1. It is flat at the axis by symmetry and is carried on straight to the wall.
+- For the streamlines, the mass flow is summed from the axis outwards across each radial grid line. A streamline joins the points with the same share inside. No path is followed step by step, so a line cannot drift out of the flow.
+- The sonic line is the first point on each lengthwise grid line where the Mach number passes 1. It is flat at the axis by symmetry and is carried on straight to the wall.
 
 One-dimensional flow has Mach 1 on the throat plane. In a real throat the gas at the wall is turned hard and passes Mach 1 early, and the gas on the axis passes it late. That curve is why the throat passes a little less than the 1-D flow ([discharge coefficient](nozzle-discharge.md)).
 
 ## Checks
 
-Back, Massier and Gier (1965) found the sonic point at the wall of two cooled nozzles from the wall pressure. Distances are in throat radii from the throat plane, negative upstream. The series is the third-order throat solution used for the [bell contours](nozzle-moc.md), which shares nothing with the solver.
+[@back1965comparison] found the sonic point at the wall of two cooled nozzles from the wall pressure. Distances are in throat radii from the throat plane, negative upstream. The series is the third-order throat solution used for the [bell contours](nozzle-moc.md), which shares nothing with the solver.
 
 | Nozzle | Place | Measured | Series | Here, fast grid | Here, fine grid |
 |---|---|---|---|---|---|
@@ -27,7 +34,7 @@ Back, Massier and Gier (1965) found the sonic point at the wall of two cooled no
 
 On the sharp throat the line is 0.02 to 0.03 throat radii too far upstream at the wall. The measured point is read at the edge of the boundary layer and the solution has none.
 
-**By hand.** In source flow from a point, the share inside the ray at angle a is (1 − cos a) / (1 − cos 20°) for a 20° cone. The streamlines found are these rays to 0.05°, and the sonic line is an arc about the source.
+By hand, in source flow from a point, the share inside the ray at angle a is (1 − cos a) / (1 − cos 20°) for a 20° cone. The streamlines found are these rays to 0.05°, and the sonic line is an arc about the source.
 
 The mass flow summed across the grid lines varies by 1 to 2 % along the nozzle on the fast grid and under 1 % on the fine one. The solver's own balance is closer. The difference comes from averaging cell values to the grid lines.
 
@@ -35,4 +42,6 @@ The mass flow summed across the grid lines varies by 1 to 2 % along the nozzle o
 
 The field is inviscid with one γ. The boundary layer and flow separation are not in it.
 
-**Source:** L. H. Back, P. F. Massier and H. L. Gier, *AIAA J.* 3(9):1606, 1965 ([notes](../sources/nozzle/back-gier-massier1965.md)).
+## References
+
+<!-- references -->

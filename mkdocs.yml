@@ -134,6 +134,8 @@ nav:
           - 11 Nozzle extension: guide/extension.md
       - Studies:
           - Nozzle extension and swap: models/nozzle-extension.md
+          - Contour from a file: models/contour-import.md
+          - Size limits: models/size-limits.md
           - Optimiser, trades and sweeps: models/optimise.md
           - Sensitivity, presets and datasheet: models/sensitivity-presets.md
           - Throttle map: models/engine-throttle.md
@@ -154,8 +156,6 @@ nav:
           - Delivered Isp losses: models/nozzle-losses.md
           - Throat discharge coefficient: models/nozzle-discharge.md
           - Gas composition and freezing: models/thermochem-expansion.md
-          - Contour from a file: models/contour-import.md
-          - Size limits: models/size-limits.md
           - Streamlines and the sonic line: models/flow-lines.md
           - Exhaust on the stand: models/exhaust-loads.md
           - Bell contours: models/nozzle-moc.md

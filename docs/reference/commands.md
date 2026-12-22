@@ -222,6 +222,7 @@ bsep export CONFIG [options]
 | Option | Meaning | Default |
 |---|---|---|
 | `-o, --out OUT` | Output folder (default runs/&lt;name>_export) |  |
+| `--displacement` | Draw the wall outside the designed contour by the boundary-layer displacement thickness, so that the core flow sees the designed shape (runs the cooling march) |  |
 | `--no-mirror` | DXF: upper half only |  |
 | `--no-stl` | Leave out gas.stl, liner.stl and channels.stl |  |
 
@@ -397,6 +398,62 @@ bsep rules CONFIG [options]
 |---|---|---|
 | `--no-jacket` | Skip the cooling march (and its rows) |  |
 | `-o, --out OUT` | CSV path |  |
+
+### bsep contour
+
+Replace the gas-side wall of a design by one read from a CSV or DXF file, and analyse it.
+
+```bash
+bsep contour CONFIG FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | CSV (x, r) or ASCII DXF, injector face to exit | |
+| `--unit m\|mm\|in\|auto` | Unit of the file (default mm for a CSV, the header's unit for a DXF) |  |
+| `-o, --save YAML` | Save the design with this contour, for bsep run and the app |  |
+
+### bsep size
+
+Throat, exit and length against what can be made, and what would fit.
+
+```bash
+bsep size CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--min-throat MM` | Smallest throat diameter that can be made |  |
+| `--max-exit MM` | Largest exit diameter |  |
+| `--max-length MM` | Largest length from injector face to exit |  |
+
+### bsep exhaust
+
+Exhaust on a deflector or the ground, and plume radiation to a nearby surface.
+
+```bash
+bsep exhaust CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--distance M` | Nozzle exit to the plate along the jet, m |  |
+| `--angle DEG` | Angle between jet and plate, 90 = flat on |  |
+| `--shape plate\|bucket\|wedge` | Flat plate, a curve that turns the gas to 90 degrees, or a wedge that splits the jet | `plate` |
+| `--target M` | Distance from the jet axis of a surface that sees the plume, m |  |
+| `--plate MM,K,RHO,CP,TMAX` | Plate thickness mm, conductivity W/(m K), density kg/m3, specific heat J/(kg K), highest face temperature K |  |
+
+### bsep sideload
+
+Nozzle side load over a start: published screen and the ceiling of one-sided separation.
+
+```bash
+bsep sideload CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--p-amb BAR` | Ambient pressure (default: the design's) |  |
 
 ## Fly it
 

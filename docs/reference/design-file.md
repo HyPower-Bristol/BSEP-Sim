@@ -68,12 +68,14 @@ Size and shape of the chamber and nozzle. See [Nozzle](../guide/nozzle.md).
 | `chamber.r_cu_over_rt` | Chamber-to-cone arc radius / r_t |  | **Needed** |
 | `chamber.r1_over_rt` | Upstream throat radius / r_t |  | **Needed** |
 | `chamber.r2_over_rt` | Downstream throat radius / r_t |  | **Needed** |
-| `chamber.divergent` | Shape of the nozzle after the throat: `parabola`, `cone`, `tic` |  | `parabola` |
+| `chamber.divergent` | Shape of the nozzle after the throat: `parabola`, `cone`, `tic`, `toc` |  | `parabola` |
 | `chamber.alpha_deg` | Cone half-angle (cone only) | ° |  |
 | `chamber.theta_n_deg` | Angle of the bell just after the throat | ° |  |
 | `chamber.theta_e_deg` | Angle of the bell at the exit | ° |  |
 | `chamber.l_frac` | Bell length fraction of the 15 deg cone |  |  |
-| `chamber.moc_gamma` | Gamma for the MOC contour (tic only). None = CEA frozen chamber gamma, the value the 2-D Euler check uses |  |  |
+| `chamber.moc_gamma` | Gamma for the MOC contour (tic and toc). None = CEA frozen chamber gamma, the value the 2-D Euler check uses |  |  |
+| `chamber.moc_start` | Start of the characteristic net (tic): the curved transonic flow of the throat arc, or uniform flow at Mach 1.01: `transonic`, `uniform` |  | `transonic` |
+| `chamber.contour_file` | Name of the file contour_xr was read from (a record only) |  |  |
 | `chamber.lambda_div` | Divergence efficiency GIVEN for an imported or modified contour. None = the parabola Fig 4-12 node, or none |  |  |
 | `chamber.contour_xr` | Imported hot-wall contour [[x, r], ...] m, x increasing. Throat = minimum radius, re-zeroed to x = 0. Replaces the parametric contour (the parametric fields are then unused) |  |  |
 
