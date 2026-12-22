@@ -19,7 +19,13 @@ python -m pytest -q -m "not slow"
 
 ## Results-changing PRs
 
-If your change moves a result (Isp, c*, wall temperature, coolant rise, margins), say in the PR what moved, by how much and why, and add the `results-changing` label. Committed regression baselines that make CI catch this automatically are tracked in the issues.
+If your change moves a result (Isp, c*, wall temperature, coolant rise, margins), say in the PR what moved, by how much and why, and add the `results-changing` label.
+
+The `regression` job in CI runs every public config and compares its headline results with `tests/baselines/`. When a change is meant, update the baselines in the same PR:
+
+```bash
+python tools/regression_baselines.py
+```
 
 ## Validation rank (1-5)
 
