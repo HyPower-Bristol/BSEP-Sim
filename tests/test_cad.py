@@ -7,6 +7,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -309,6 +310,17 @@ def test_cache_removes_the_oldest_builds_and_nothing_else(tmp_path, monkeypatch)
     monkeypatch.setenv("BSEP_CAD_CACHE_GB", "0.0001")
     cache.used(b)
     assert cache.prune(root, keep=d) == ["b_running"] and d.exists()
+
+
+def test_a_running_process_is_told_from_an_ended_one():
+    """The size limit must never remove a build that another process is still writing."""
+    p = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+    try:
+        assert cache._alive(os.getpid()) and cache._alive(p.pid)
+    finally:
+        p.communicate(b"\n")
+    assert not cache._alive(p.pid)
+    assert not cache._alive(None) and not cache._alive(0)
 
 
 @pytest.mark.parametrize("v", ["0", "-1", "ten", "nan"])
