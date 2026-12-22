@@ -10,7 +10,7 @@
   const table = TM.standTable = (head, rows) => '<div class="tm-scroll"><table class="q tm-chk">' + th(head) + rows.map(td).join('') + '</table></div>';
   const blank = o => { const r = {}; Object.keys(o).forEach(k => { if (o[k] != null && o[k] !== '') r[k] = o[k]; }); return r; };
   /* the headline of a result: ok only when nothing in it was left unchecked */
-  const banner = TM.standBanner = (ok, text, l) => { const nc = (l || []).some(f => f.startsWith('NOT CHECKED')); return '<div class="banner' + (ok ? '' : ' bad') + '">' + (!ok ? GL.fail : nc ? GL.need : GL.pass) + '<span>' + text + (ok && nc ? '. Parts are not checked, see the list' : '') + '</span></div>'; };
+  const banner = TM.standBanner = (ok, text, l) => { const nc = (l || []).some(f => /^not checked/i.test(f)); return '<div class="banner' + (ok ? '' : ' bad') + '">' + (!ok ? GL.fail : nc ? GL.need : GL.pass) + '<span>' + text + (ok && nc ? '. Parts are not checked, see the list' : '') + '</span></div>'; };
   const checks = l => (l && l.length ? table(['Check', 'Model', 'Check value', 'Ratio'], l.map(k => ['<span title="' + H(k.method) + '">' + H(k.quantity) + '</span>', sig(k.sim, 4) + ' ' + k.unit, sig(k.hand, 4) + ' ' + k.unit, fmt(k.ratio, 3)])) : '');
   /* one card: key names the state TM.sr[key], rows() the inputs, show(result) the page of a result */
   const card = (key, sec, wiki, title, sub, task, param, o) => {
@@ -42,6 +42,20 @@
       return banner(!!k, k ? 'Use ' + fmt(k.mdot, 3) + ' kg/s, ' + fmt(k.water_used, 1) + ' kg for the burn' : 'No flow in this range works', d.flags)
         + table(['kg/s', 'Heat, kW', 'Rise, ' + ku('dT'), 'Out, ' + ku('P'), 'Hot wall, ' + ku('T'), 'Wet wall below boiling, ' + ku('dT'), 'Error', 'Use'], d.rows.map((r, i) => [fmt(r.mdot, 3), n(r.Q, v => fmt(v / 1e3, 0)), n(r.rise, v => fmt(KIND.dT.to(v), 1)), n(r.p_out, v => kd('P', v, 1)), n(r.T_wg, v => kd('T', v, 0)), n(r.wall_margin, v => fmt(KIND.dT.to(v), 0)), r.error == null ? 'not checked' : '±' + fmt(100 * r.error, 2) + ' %', k && k.index === i ? '<b>this one</b>' : r.usable ? 'yes' : H(r.why.join(', '))]))
         + (k ? TM.ro('This run', [['Reading settles in', k.settle == null ? 'not checked' : fmt(k.settle, 1), k.settle == null ? '' : 's', 'stand-water', k.settle == null ? 'need' : 'solve'], ['Heat load factor known within', k.factor_error == null ? 'not checked' : fmt(100 * k.factor_error, 1), k.factor_error == null ? '' : '%', 'stand-water', k.factor_error == null ? 'need' : 'solve'], ['Same fire cooled by its fuel', n(d.fuel.Q, v => fmt(v / 1e3, 0)), 'kW', 'stand-water', 'solve'], ['Fuel injector drop / p<sub>c</sub>, this run and the other', fmt(k.dp_fuel_over_pc, 3) + ', ' + n(d.fuel.dp_fuel_over_pc, v => fmt(v, 3)), '', 'stand-water', 'solve']]) : '');
+    }
+  });
+
+  /* ---------------- separation distances ---------------- */
+  card('hazard', 'sec-sthaz', 'stand-hazard', 'Safe distances', 'for the propellants held on the stand', 'stand_hazard', 'site', {
+    button: 'Work out the distances', setting: false, start: { fragments: true, barricade: false, T_air: 288.15, p_air: 101325 },
+    rows: v => { const f = F(v, 'sh.'), W = { wk: 'stand-hazard', ph: 'not entered' }, kg = Object.assign({ unit: 'kg' }, W), m = Object.assign({ unit: 'm' }, W), yn = (k, lab) => ({ id: 'sh.' + k, lab, sel: [['yes', 'Yes'], ['no', 'No']], get: () => (v[k] ? 'yes' : 'no'), set: y => { v[k] = y === 'yes'; }, wk: 'stand-hazard' });
+      return [f('ox_mass', 'All oxygen on the stand', kg), f('fuel_mass', 'All fuel on the stand', kg), yn('fragments', 'Tanks or chamber can throw fragments'), yn('barricade', 'Barricade to the next stand'), f('spill', 'Oxygen spilt', kg), f('people', 'Nearest person or building', m), f('road', 'Nearest public road', m), f('store', 'Next stand or store', m), f('T_air', 'Air temperature', { kind: 'T', opt: false }), f('p_air', 'Air pressure', { kind: 'P', basis: 'abs', opt: false })]; },
+    show: d => {
+      const n = (x, k) => (x == null ? '-' : fmt(x, k)), W = { ok: ['pass', 'Met'], fail: ['fail', 'Too close'], 'not checked': ['need', 'Not checked'] };
+      return (d.verdict === 'not checked' ? '<div class="banner">' + GL.need + '<span>Not fully checked, see the list</span></div>' : banner(d.verdict === 'ok', d.verdict === 'ok' ? 'The distances of the table are met' : 'Closer than the table allows', d.flags))
+        + '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>Distance to</th><th>State</th><th style="text-align:right">Entered, m</th><th style="text-align:right">Table, m</th></tr>' + d.rows.map(r => '<tr title="' + H(r.rule) + '"><td class="sy">' + H(r.name) + '</td><td class="tm-st">' + GL[W[r.status][0]] + '<span>' + W[r.status][1] + '</span></td><td class="v">' + n(r.have, 0) + '</td><td class="v">' + n(r.need, 0) + '</td></tr>').join('') + '</table></div>'
+        + (d.equivalent == null ? '' : TM.ro('Explosive equivalent', [['Of ' + fmt(d.total, 0) + ' kg of propellant, ' + fmt(100 * d.factor, 0) + ' %', fmt(d.equivalent, 1), 'kg', 'stand-hazard', 'solve'], ['Distance for blast alone', fmt(d.blast, 0), 'm', 'stand-hazard', 'solve']].concat(d.fragment ? [['Distance for fragments', fmt(d.fragment, 0), 'm', 'stand-hazard', 'solve']] : [])))
+        + (d.spill ? TM.ro('Oxygen spill', [['Gas', fmt(d.spill.gas, 1), 'm³', 'stand-hazard', 'solve'], ['Air it brings to 23.5 % oxygen', fmt(d.spill.mixed, 0), 'm³', 'stand-hazard', 'solve'], ['As a half ball of radius', fmt(d.spill.radius, 1), 'm', 'stand-hazard', 'solve']]) : '');
     }
   });
 })(CAE);

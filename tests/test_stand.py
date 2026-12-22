@@ -14,6 +14,7 @@ import pytest
 
 from bsep_sim.engine import io
 from bsep_sim.engine import offdesign as od
+from bsep_sim.stand import hazard as H
 from bsep_sim.stand import library as L
 from bsep_sim.stand import readings as R
 from bsep_sim.stand import water as W
@@ -271,9 +272,90 @@ def test_water_task_and_cli(tmp_path, capsys):
     assert "NOT CHECKED" in capsys.readouterr().out and main(["water", str(DEMO)]) != 0
 
 
+# --- safe distances --------------------------------------------------------------------------------------------------------------
+
+def site(**k):
+    return H.Site(**{**H.EXAMPLE, **k})
+
+
+def rows(o):
+    return {r["key"]: r for r in o["rows"]}
+
+
+def test_distances_against_the_printed_tables():
+    f = ROOT / "data/extracted/stand/19960021046_table7_5_intraline.csv"
+    printed = [tuple(map(float, l.split(","))) for l in f.read_text(encoding="utf-8").splitlines() if l[:1].isdigit()]
+    assert len(printed) == 25
+    for lb, near, far in printed:
+        m = lb / 0.10 * H.LB
+        for barricade, ft in ((True, near), (False, far)):
+            if 0.7 * m / H.LB <= 1e5:                                          # the oxygen storage table held here ends there
+                need = rows(H.distances("LOX", "IPA", site(ox_mass=0.7 * m, fuel_mass=0.3 * m, barricade=barricade)))["store"]["need"]
+                assert need / H.FT == pytest.approx(ft, abs=3.5 if barricade else 7.0), lb   # the standard rounds to 5 ft, then doubles
+    for lb, ft in ((35e3, 1310), (50e3, 1475), (75e3, 1685), (1e5, 1855), (15e4, 2350), (2e5, 2770), (3e5, 3345), (5e5, 3970)):   # Table 7-3, inhabited buildings
+        assert H.blast(lb) == pytest.approx(ft, rel=0.005)
+    assert H.lox_store(90.0) == pytest.approx(75 * H.FT) and H.lox_store(45.0) == pytest.approx(60 * H.FT) and H.lox_store(1000 * H.LB) == pytest.approx(120 * H.FT)
+    with pytest.raises(ValueError):
+        H.lox_store(1e6)
+
+
+def test_example_by_hand():
+    o = H.distances("LOX", "IPA", site())
+    assert o["equivalent"] == pytest.approx(11.5) and o["fragment"] == pytest.approx(204.2, abs=0.1) and o["blast"] == pytest.approx(40 * (11.5 / 0.4536) ** (1 / 3) * 0.3048, rel=1e-3)
+    r = rows(o)
+    assert o["verdict"] == "ok" and r["people"]["need"] == pytest.approx(204.2, abs=0.1) and r["road"]["need"] == pytest.approx(122.5, abs=0.1)
+    assert all(c["ratio"] == pytest.approx(1.0, abs=0.01) for c in o["checks"]) and len(o["checks"]) == 4
+    assert any(f.startswith("DECISION") for f in o["flags"]) and any(f.startswith("NOT CHECKED: where the cloud goes") for f in o["flags"])
+    big = H.distances("LOX", "IPA", site(ox_mass=900.0, fuel_mass=250.0))
+    assert big["fragment"] == pytest.approx(381.0) and big["verdict"] == "fail" and not any(f.startswith("DECISION") for f in big["flags"])
+    assert H.distances("LOX", "IPA", site(fragments=False))["rows"][0]["need"] == pytest.approx(o["blast"])
+    q = o["spill"]
+    assert q["gas"] == pytest.approx(10 / 0.032 * 8.314 * 288.15 / 101325, rel=2e-3) and (q["gas"] + 0.2095 * (q["mixed"] - q["gas"])) / q["mixed"] == pytest.approx(0.235)
+
+
+@pytest.mark.parametrize("blank", ["ox_mass", "fuel_mass", "people", "road", "store"])
+def test_a_blank_distance_or_mass_is_not_checked(blank):
+    o = H.distances("LOX", "IPA", site(**{blank: None}))
+    assert o["verdict"] == "not checked" and any(f.startswith("NOT CHECKED") and "where the cloud" not in f for f in o["flags"])
+    r = rows(o)
+    if blank.endswith("mass"):
+        assert {r[k]["status"] for k in ("people", "road", "store")} == {"not checked"} and o["equivalent"] is None
+    else:
+        assert r[blank]["status"] == "not checked" and r["lox"]["status"] == "not checked"
+
+
+def test_what_the_table_does_not_cover():
+    o = H.distances("N2O", "IPA", site())
+    assert o["verdict"] == "not checked" and o["spill"] is None and any("liquid oxygen only" in f for f in o["flags"]) and all(r["need"] is None for r in o["rows"])
+    o = H.distances("LOX", "SOMETHING", site())
+    assert o["verdict"] == "not checked" and any("no explosive equivalent" in f for f in o["flags"])
+    assert H.distances("LOX", "LH2", site())["equivalent"] == pytest.approx(0.6 * 115) and any("methane" in f for f in H.distances("LOX", "METHANE", site())["flags"])
+    assert any("no oxygen spill" in f for f in H.distances("LOX", "IPA", site(spill=None))["flags"])
+    o = H.distances("LOX", "IPA", site(people=20.0, road=None))                 # one distance too short, one blank
+    assert o["verdict"] == "fail" and rows(o)["lox"]["status"] == "fail" and rows(o)["road"]["status"] == "not checked"
+
+
+def test_hazard_task_and_cli(tmp_path, capsys):
+    from bsep_sim.cli import main
+    from bsep_sim.server import inputs, tier3
+    cfg = io.load(DEMO)
+    assert tier3.TASKS["stand_hazard"](cfg, dict(example=True), None)["verdict"] == "ok" and tier3.TASKS["stand_hazard"](cfg, {}, None)["verdict"] == "not checked"
+    for bad in (dict(ox_mass=-1.0), dict(ox_mass=1e6, fuel_mass=1.0)):
+        with pytest.raises(inputs.InputError):
+            tier3.TASKS["stand_hazard"](cfg, dict(site=bad), None)
+    assert main(["hazard", str(DEMO), "--ox", "90", "--fuel", "25", "--people", "150", "-o", str(tmp_path)]) == 0
+    assert json.loads((tmp_path / "hazard.json").read_text(encoding="utf-8"))["result"]["verdict"] == "fail" and "NOT CHECKED" in capsys.readouterr().out
+
+
+def test_the_page_looks_for_unchecked_parts_in_any_case():
+    """The flags reach the page in sentence case, so the headline must not test for capitals."""
+    js = (ROOT / "bsep_sim/web/cae/js/test_stand_runs.js").read_text(encoding="utf-8")
+    assert "/^not checked/i" in js and "startsWith('NOT CHECKED" not in js
+
+
 def test_registered_and_linked():
     from bsep_sim.server import tier3
-    for k in ("stand_library", "stand_save", "stand_delete", "stand_fire", "stand_examples", "stand_water"):
+    for k in ("stand_library", "stand_save", "stand_delete", "stand_fire", "stand_examples", "stand_water", "stand_hazard"):
         assert k in tier3.TASKS and k in tier3.DESCRIPTIONS
     wm = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
     doc = (ROOT / "docs/models/stand.md").read_text(encoding="utf-8")

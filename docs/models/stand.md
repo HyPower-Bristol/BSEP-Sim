@@ -2,13 +2,14 @@
 
 A planned fire on a given stand: is it inside the limits, what should the instruments read, and how well will the fire be known afterwards.
 
-Code: `bsep_sim/stand`, CLI `bsep stand`, `bsep readings` and `bsep water`, server tasks in `bsep_sim/server/stand_tasks.py`, page T8 Stand in Test mode. The fire itself comes from [test-day mode](test-day.md).
+Code: `bsep_sim/stand`, CLI `bsep stand`, `bsep readings`, `bsep water` and `bsep hazard`, server tasks in `bsep_sim/server/stand_tasks.py`, page T8 Stand in Test mode. The fire itself comes from [test-day mode](test-day.md).
 
 ```bash
 bsep stand list
 bsep stand check configs/demo_3kN_40bar.yaml --stand "AEL J1" --burn 5
 bsep readings configs/demo_3kN_40bar.yaml --example --p-amb 0.98
 bsep water configs/demo_3kN_40bar.yaml --example
+bsep hazard configs/demo_3kN_40bar.yaml --ox 90 --fuel 25 --people 250 --road 150 --store 60 --spill 10
 ```
 
 A value that is not on record, or an input left blank, is reported as NOT CHECKED. A stand passes only when nothing is listed that way.
@@ -81,6 +82,30 @@ A wet wall above the boiling point is ruled out because the water side of the mo
 
 The fuel goes to the injector cold, so its injector pressure drop is lower than in a fuel-cooled fire. Both are shown.
 
+## <a id="hazard"></a>Safe distances
+
+A first layout of a site from the tables of the NASA oxygen safety standard NSS 1740.15 (1996, [NTRS 19960021046](https://ntrs.nasa.gov/citations/19960021046)), which takes them from DOD 6055.9 (1992). The rules in force at the site come first, and its safety authority decides.
+
+Count all the propellant on the stand. The tanks usually hold more than one burn uses.
+
+**Explosive equivalent.** W = factor × (oxygen + fuel). Table 7-2, static test stands: 10 % for RP-1, alcohols and other hydrocarbons, 60 % for hydrogen. The standard calls the factors very conservative. It has no factor for N₂O, so nothing is given for it.
+
+| Distance to | Rule, W in lb and distance in ft | From |
+|---|---|---|
+| people without shelter, buildings in use | the larger of 40 W^(1/3) and the fragment distance: 670 ft up to 100 lb, 1250 ft up to 30 000 lb | Tables 7-3, 7-4 |
+| public road or path | 60 % of that | Table 7-3 |
+| next stand or propellant store | 18 W^(1/3), or 9 W^(1/3) behind a barricade | Table 7-5 |
+| any of these, from the oxygen alone | the next larger entry of the oxygen storage table | Table 7-1 |
+
+- Below 100 lb (45 kg) of equivalent the standard leaves the distance to the site's authority. Most student stands are in this range. The table value is shown as a guide and the page says so.
+- The text of the standard gives 600 ft for fragments in this range and its table 670 ft. The larger is used.
+- The distance to the next store limits an explosion being passed on. People there can be badly hurt.
+- The fragment distance may be left out only for propellants held by thin casings or by none.
+
+**Oxygen spill.** The gas from the spill at air temperature, and the air it can bring to 23.5 % oxygen when mixed evenly: V_mix = V (1 - 0.2095) / (0.235 - 0.2095). The standard allows free entrance to a space between 19.5 and 23.5 %. The half ball on the page only shows the size of that volume. A real cloud is cold, stays low and drifts with the wind, so it reaches further, and where it goes is reported as NOT CHECKED. Clothing holds oxygen: the standard asks for 30 minutes away from ignition sources after exposure. Oxygen on asphalt can explode when struck.
+
+Not covered: heat from a fire, the burst of gas bottles and pressurant tanks, noise and toxic products.
+
 ## Checks
 
 `tests/test_stand.py`:
@@ -94,4 +119,7 @@ The fuel goes to the injector cold, so its injector pressure drop is lower than 
 | J1 delivery pressure at a flow, run times | worked by hand |
 | Heat into the water | enthalpy rise from IAPWS-95, 0.1 % |
 | Temperature rise | heat over flow and c_p at the mean temperature, 2 % |
-| Boiling point at the wall | the water pressure curve at three stations |
+| Boiling point at the wall | steam table values at 200, 250 and 300 °C, 0.1 K |
+| Blast and store distances | the printed distances of Tables 7-3 and 7-5, scaled with the cube root of the mass, 1 % |
+| Store distance | the entries of Table 7-5 up to 14 000 lb, within its rounding (3.5 ft, and 7 ft without a barricade) |
+| Gas from a spill, oxygen in the mixed air | ideal gas and an oxygen balance, 0.2 % |

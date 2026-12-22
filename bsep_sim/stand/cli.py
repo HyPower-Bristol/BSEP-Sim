@@ -1,13 +1,13 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Commands of the test stand: `bsep stand`, `bsep readings` and `bsep water` (docs/models/stand.md)."""
+"""Commands of the test stand: `bsep stand`, `bsep readings`, `bsep water` and `bsep hazard` (docs/models/stand.md)."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 BAR = 1e5
-CMDS = ("readings", "stand", "water")
+CMDS = ("readings", "stand", "water", "hazard")
 
 
 def add_cli(sub):
@@ -42,6 +42,15 @@ def add_cli(sub):
     p.add_argument("--run", default=None, metavar="FILE.yaml", help="water supply, instruments and wanted error (class WaterRun)")
     p.add_argument("--example", action="store_true", help="use a made-up water supply")
     p.add_argument("-o", "--out", default=None, help="folder for water.json and water.csv (default runs/<name>_water)")
+
+    p = sub.add_parser("hazard", help="separation distances of a stand with liquid oxygen and fuel, and the size of an oxygen spill")
+    p.add_argument("config", help="engine config (.yaml), for the propellants")
+    for n, h in (("ox", "all liquid oxygen on the stand, kg"), ("fuel", "all fuel on the stand, kg"), ("people", "distance to the nearest unprotected person or building in use, m"), ("road", "distance to the nearest public road or path, m"),
+                 ("store", "distance to the next stand or propellant store, m"), ("spill", "liquid oxygen spilt, kg")):
+        p.add_argument(f"--{n}", type=float, default=None, help=h)
+    p.add_argument("--no-fragments", action="store_true", help="propellants held by thin casings or none: blast distance only")
+    p.add_argument("--barricade", action="store_true", help="a barricade stands between this stand and the next")
+    p.add_argument("-o", "--out", default=None, help="folder for hazard.json (default runs/<name>_hazard)")
 
 
 def _yaml(path, key):
@@ -175,5 +184,27 @@ def _water(a):
     return _finish(out, "water.json", dict(run=w.model_dump(mode="json"), result=o), o["flags"])
 
 
+def _hazard(a):
+    from bsep_sim.cli import _table
+    from bsep_sim.engine import io
+    from bsep_sim.stand import hazard as H
+    cfg = io.load(a.config)
+    s = H.Site(ox_mass=a.ox, fuel_mass=a.fuel, people=a.people, road=a.road, store=a.store, spill=a.spill, fragments=not a.no_fragments, barricade=a.barricade)
+    o = H.distances(cfg.operating.oxidizer, cfg.operating.fuel, s)
+    print(f"{cfg.name}: {o['oxidiser']} and {o['fuel']}, {o['source']}\n")
+    if o["equivalent"] is not None:
+        print(f"{o['total']:g} kg of propellant counts as {o['equivalent']:.1f} kg of explosive ({100 * o['factor']:g} %)")
+        print(f"distance for blast alone {o['blast']:.0f} m" + (f", for fragments {o['fragment']:.0f} m" if o["fragment"] else "") + "\n")
+    _table([dict(what=r["name"], needed_m=r["need"], entered_m=r["have"], state=r["status"]) for r in o["rows"]])
+    if o["spill"]:
+        q = o["spill"]
+        print(f"\n{q['mass']:g} kg of oxygen gives {q['gas']:.1f} m3 of gas, enough to bring {q['mixed']:.0f} m3 of air to 23.5 % oxygen (a half ball of {q['radius']:.1f} m)")
+    print("\nchecks:")
+    _table(o["checks"], ["quantity", "sim", "hand", "ratio", "method"])
+    out = Path(a.out or f"runs/{cfg.name.replace(' ', '_')}_hazard")
+    out.mkdir(parents=True, exist_ok=True)
+    return _finish(out, "hazard.json", dict(site=s.model_dump(mode="json"), result=o), o["flags"])
+
+
 def cli_main(a):
-    return dict(readings=_readings, stand=_stand, water=_water)[a.cmd](a)
+    return dict(readings=_readings, stand=_stand, water=_water, hazard=_hazard)[a.cmd](a)

@@ -6,6 +6,7 @@
   stand_save     keep a stand record under data/uploads/stands: params {record}
   stand_delete   remove a saved record: params {name}
   stand_water    water in the jacket over a range of flows: params {run | example: true, setting, hardware?}
+  stand_hazard   separation distances and an oxygen spill: params {site}
   stand_fire     a fire against a stand, and what its instruments should read: params {stand | record, setting, hardware?}
 """
 from __future__ import annotations
@@ -86,8 +87,18 @@ def stand_fire(cfg, p, ctx):
 
 def stand_examples(cfg, p, ctx):
     """Made-up inputs for the cards of the Stand page."""
+    from bsep_sim.stand import hazard as H
     from bsep_sim.stand import water as W
-    return dict(task="stand_examples", run_water=W.WaterRun(**W.EXAMPLE).model_dump(mode="json"))
+    return dict(task="stand_examples", site_hazard=H.Site(**H.EXAMPLE).model_dump(mode="json"), run_water=W.WaterRun(**W.EXAMPLE).model_dump(mode="json"))
+
+
+def stand_hazard(cfg, p, ctx):
+    from bsep_sim.stand import hazard as H
+    s = _spec(p, "site", H.Site, H.EXAMPLE)
+    try:
+        return dict(task="stand_hazard", site=s.model_dump(mode="json"), **H.distances(cfg.operating.oxidizer, cfg.operating.fuel, s))
+    except ValueError as e:                                     # more propellant than the tables cover
+        raise _bad("site", e) from e
 
 
 def _spec(p, key, cls, example):
@@ -114,7 +125,8 @@ def stand_water(cfg, p, ctx):
     return dict(task="stand_water", hardware=hw.name, run=w.model_dump(mode="json"), **W.plan(hw, st, w, progress=say))
 
 
-TASKS = dict(stand_examples=stand_examples, stand_water=stand_water, stand_library=stand_library, stand_save=stand_save, stand_delete=stand_delete, stand_fire=stand_fire)
-DESCRIPTIONS = dict(stand_examples="made-up inputs for the test stand page", stand_water="plan of a run with water in the jacket to measure the heat load",
+TASKS = dict(stand_examples=stand_examples, stand_water=stand_water, stand_hazard=stand_hazard, stand_library=stand_library, stand_save=stand_save, stand_delete=stand_delete, stand_fire=stand_fire)
+DESCRIPTIONS = dict(stand_hazard="separation distances of a stand and the size of an oxygen spill",
+                    stand_examples="made-up inputs for the test stand page", stand_water="plan of a run with water in the jacket to measure the heat load",
                     stand_library="test stands on record", stand_save="save a test stand record", stand_delete="delete a saved test stand record",
                     stand_fire="a fire against a stand's limits, and the expected instrument readings")

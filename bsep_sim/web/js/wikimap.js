@@ -161,6 +161,7 @@ const WIKIMAP = {
   'stand-library': ['models/stand/#library', 'A fire against the limits, flows, tanks and channels of a stand.'],
   'stand-readings': ['models/stand/#readings', 'Expected readings and how well the results of the fire will be known.'],
   'stand-water': ['models/stand/#water', 'Water in the jacket: which flow measures the heat load well.'],
+  'stand-hazard': ['models/stand/#hazard', 'Separation distances and the size of an oxygen spill.'],
   'stand-limits': ['models/test-day/', 'AEL ICD AEDN-1904 issue 2 stand limits.'],
   'test-safety': ['models/test-day/#safety-on-the-stand', 'Trapped IPA, proof pressure and the jacket after cut-off.'],
   'prefire-sheet': ['models/test-day/#pre-fire-sheet', 'The one-page pre-fire sheet.'],
