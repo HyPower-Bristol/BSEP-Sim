@@ -108,6 +108,10 @@ bsep cfd status my_case
 
 The run and its results are public. A case built from an engine file is refused for that reason. One case can take about 10 hours, and results stay for 7 days. A run that is stopped on GitHub cannot be carried on.
 
+One request at a time starts or fetches a GitHub job. The folder holds a lock file, `.github.lock`, that the system lifts when the program ends. A second start is refused, and a second look at the job gives the last known state. The start is written down before GitHub is asked, and taken back when GitHub refuses. If the program ends in between, the run is looked for by its tag, and after 2 minutes without one the case can be started again. Results are unpacked before the job is marked as ended.
+
+The actions of the workflow are pinned to the commits that ran on 2026-12-22, so an update of them is a change in this repository.
+
 ## Use it from Python
 
 ```python
