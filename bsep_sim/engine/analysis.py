@@ -17,6 +17,7 @@ import numpy as np
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.provenance import manifest
+from bsep_sim.geometry import bell_angles
 from bsep_sim.geometry import contour as ct
 from bsep_sim.heat import regen
 from bsep_sim.materials import liner as liner_mod
@@ -145,10 +146,11 @@ def build_contour(cfg: EngineConfig, r_t: float):
         x = x - x[i]
         return ct.Contour(x=x, r=r, r_t=float(r[i]), x_injector=float(x[0]), x_exit=float(x[-1]),
                           segments=(("imported contour", float(x[0]), float(x[-1])),))
+    tn, te = bell_angles.of_chamber(c)
     geo = dict(r_t=r_t, r_c=r_t * math.sqrt(c.contraction), theta_conv=math.radians(c.theta_conv_deg),
                r_cu=c.r_cu_over_rt * r_t, r1=c.r1_over_rt * r_t, r2=c.r2_over_rt * r_t, eps=c.eps,
-               divergent=c.divergent, alpha=cfg.deg(c.alpha_deg), theta_n=cfg.deg(c.theta_n_deg),
-               theta_e=cfg.deg(c.theta_e_deg), l_frac=c.l_frac, n=300, gamma=moc_gamma(cfg) if c.divergent == "tic" else None)
+               divergent=c.divergent, alpha=cfg.deg(c.alpha_deg), theta_n=cfg.deg(tn), theta_e=cfg.deg(te), l_frac=c.l_frac, n=300,
+               gamma=moc_gamma(cfg) if c.divergent in ("tic", "toc") else None, moc_start=c.moc_start)
     return ct.build(l_cyl=ct.l_cyl_for_lstar(c.l_star, **geo), **geo)
 
 
@@ -264,7 +266,8 @@ def _losses(res):
         d_cf_bl = d["dcf_vac"]
         sm.update(bl_theta_exit_mm=bl.theta_exit * 1e3, bl_delta_star_exit_mm=bl.delta_star_exit * 1e3,
                   bl_delta_star_throat_mm=bl.delta_star_throat * 1e3, bl_cd_displacement=d["cd_displacement"],
-                  d_cf_bl=d_cf_bl, d_isp_bl=res.cstar * d_cf_bl / G0)
+                  d_cf_bl=d_cf_bl, d_isp_bl=res.cstar * d_cf_bl / G0, eps_effective=d["eps_prime"])
+        res.boundary_layer = bl
         ncf(f"boundary layer {d_cf_bl / d['cf_vac_inv']:.2%} of vacuum CF (Bartz 1955 integral momentum thickness, Powell "
             f"TM 33-548 A-1; wall: {tw_note}; BL starts at the injector face; no measured LOx/IPA BL loss: UNVALIDATED)")
     if lc.kinetics:
@@ -310,8 +313,20 @@ def _nozzle(res):
     if cfg.chamber.divergent == "tic" and not cfg.chamber.contour_xr:
         from bsep_sim.geometry import moc
         c = cfg.chamber
-        moc_r = moc.tic(round(moc_gamma(cfg), 5), c.r2_over_rt, c.eps, c.l_frac)
+        moc_r = moc.tic(round(moc_gamma(cfg), 5), c.r2_over_rt, c.eps, c.l_frac, c.r1_over_rt if c.moc_start == "transonic" else None)
         res.summary.update(moc_mach_design=moc_r[3], moc_theta_arc_deg=math.degrees(moc_r[4]), moc_lambda_div=moc_r[6])
+    toc_r = None
+    if cfg.chamber.divergent == "toc" and not cfg.chamber.contour_xr:
+        from bsep_sim.geometry import rao
+        c = cfg.chamber
+        toc_r = rao.bell(*rao.key(moc_gamma(cfg), c.r1_over_rt, c.r2_over_rt, c.eps, c.l_frac))
+        res.summary.update(moc_theta_arc_deg=math.degrees(toc_r["theta_n"]), moc_theta_exit_deg=math.degrees(toc_r["theta_e"]), moc_mach_lip=toc_r["mach_e"],
+                           moc_lambda_div=toc_r["lambda_div"], moc_pa_optimum=toc_r["pa_opt"] * o.pc)
+    if cfg.chamber.divergent == "parabola" and not cfg.chamber.contour_xr:
+        tn, te = bell_angles.of_chamber(cfg.chamber)
+        res.summary.update(bell_theta_n_deg=tn, bell_theta_e_deg=te)
+        if cfg.chamber.theta_n_deg is None:
+            res.flags.append(f"bell angles {tn:.1f} and {te:.1f} deg from Rao's chart (SP-125 Fig 4-14, read to about 0.2 deg)")
     if cfg.chamber.lambda_div is not None:
         lam = cfg.chamber.lambda_div
         pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
@@ -320,6 +335,17 @@ def _nozzle(res):
         res.flags.append(f"divergence lambda {lam:.4f} GIVEN for this contour (chamber.lambda_div: a modified nozzle, "
                          "basis in the nozzle-change record)"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+    elif toc_r is not None:
+        c, lam = cfg.chamber, toc_r["lambda_div"]
+        pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, c.eps, o.ipa_dfh_source, o.frozen, o.prop)
+        cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
+        res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
+        pa = toc_r["pa_opt"] * o.pc
+        res.flags.append(f"divergence lambda {lam:.4f} of the thrust-optimised contour (Rao 1958), wall angles {math.degrees(toc_r['theta_n']):.1f} and "
+                         f"{math.degrees(toc_r['theta_e']):.1f} deg, mass check {toc_r['mass_err']:+.2%}. "
+                         + (f"This exit radius is the best one for the length at an ambient pressure of {pa / 1e5:.2f} bar" if pa > 0 else
+                            "A larger exit radius would give more thrust at this length, even in vacuum")
+                         + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
     elif moc_r is not None:
         c = cfg.chamber
         _, _, _, M_D, th_T, err, lam = moc_r
@@ -327,7 +353,7 @@ def _nozzle(res):
         cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} from the MOC wall-pressure integral (truncated ideal contour, "
-                         f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg; ideal-nozzle check 0.999 at this grid, "
+                         f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg; ideal-nozzle check 1.000 with the transonic start, 0.999 with the uniform one, "
                          f"mass check {err:+.2%})"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
     elif cfg.chamber.divergent == "parabola":

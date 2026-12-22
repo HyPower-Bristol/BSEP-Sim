@@ -146,7 +146,7 @@
   /* ===================================================== 2 Nozzle and chamber ===================================================== */
   ST.nozzle = {
     html: () => skeleton(
-      chartCard('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', 'ch-contour')
+      card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act" id="bellAct"></div><div id="ch-contour"></div>')
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
       + card('sec-losses', 'delivered', 'Performance and losses', '', '<div id="lossTbl"></div>')
@@ -159,14 +159,17 @@
       const g = t.geometry, p = t.perf, m = C.model || C.buildModel(); if (!m) return;
       q('#results').innerHTML = rTable('Geometry', [['Throat ' + SY.Dt.replace('D', 'Ø'), fmt(g.d_t * 1e3, 3), 'mm', 'discharge'], ['Throat area', fmt(g.A_t * 1e4, 3), 'cm²', 'discharge'], ['Exit Ø', fmt(g.d_e * 1e3, 2), 'mm', 'contour'], ['Exit area', fmt(g.A_e * 1e4, 2), 'cm²', 'contour'], ['Chamber Ø', fmt(g.d_c * 1e3, 2), 'mm', 'contour'], ['Chamber volume', fmt(g.v_chamber * 1e6, 1), 'cm³', 'contour'], ['Length', fmt(g.length * 1e3, 1), 'mm', 'contour'], [SY.Ls, fmt(g.l_star, 2), 'm', 'contour']])
         + rTable('Performance', [['Thrust coefficient, sea level', fmt(p.cf_amb, 3), '', 'perf'], ['Exit p / ambient', fmt(p.pe_over_pamb, 2), '', 'separation'], ['Exit p / separation p', fmt(p.pe_over_psep, 2), '', 'separation'], ['Divergence loss λ', fmt(p.lambda_div, 4), '', 'delivered']]);
-      const L = (engine.s.losses || {});
-      q('#lossTbl').innerHTML = C.ispHTML();
+      const dl = engine.s.losses && engine.s.vl === engine.s.v ? engine.s.losses.delivered || {} : {}, ch = engine.cfg.chamber;
+      q('#lossTbl').innerHTML = C.ispHTML() + (dl.eps_effective != null ? rTable('Boundary layer', [['Effective area ratio', fmt(dl.eps_effective, 3), '', 'bl-displacement'], ['Displacement at the exit', kd('Lmm', dl.bl_delta_star_exit_mm / 1e3, 3), ku('Lmm'), 'bl-displacement'], ['Displacement at the throat', kd('Lmm', dl.bl_delta_star_throat_mm / 1e3, 3), ku('Lmm'), 'bl-displacement']]) : '');
+      const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
+      ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
+      if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
       const xr = [m.xmin, m.xmax];
       C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
       const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
       const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
       const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep', stage: 'nozzle' }), te = C.task('sw-eps', 'sweep', { name: 'eps' }, { run: true, label: 'Area-ratio sweep', stage: 'nozzle' });
-      this.swc('#ch-alt', ta, 'alt_km', ['alt', 'alt_km'], 'isp_amb_eff', 'altitude, km');
+      this.swc('#ch-alt', ta, 'alt_km', ['alt', 'alt_km'], 'isp_amb_eff', 'altitude, m');
       this.swc('#ch-eps', te, 'eps', ['eps'], 'isp_amb_eff', 'area ratio ε');
     },
     swc(sel, t, _x, xkeys, yk, xl) {

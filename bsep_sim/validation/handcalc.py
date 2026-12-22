@@ -670,13 +670,16 @@ def _moc(res):
     from bsep_sim.geometry import moc
     S = "Nozzle (MOC bell)"
     g, M_D, th_T = round(moc_gamma(res.config), 5), float(sm["moc_mach_design"]), float(sm["moc_theta_arc_deg"])
-    x, r, _, _, _, _ = moc.ideal(g, ch.r2_over_rt, round(M_D, 6))
+    R1 = ch.r1_over_rt if ch.moc_start == "transonic" else None
+    x, r, _, _, _, _ = moc.ideal(g, ch.r2_over_rt, round(M_D, 6), R1=R1)
     eps_ideal = r[-1] ** 2
-    target = eps_ideal * moc.area_ratio(moc.M0, g)
+    # throat flow over the 1-D value: the leading term of the discharge series by hand, or uniform flow at Mach 1.01
+    cd = 1 - (g + 1) / (96 * (1 + R1) ** 2) if R1 else 1 / moc.area_ratio(moc.M0, g)
+    target = eps_ideal / cd
     M_hand = brentq(lambda M: moc.area_ratio(M, g) - target, 1.01, 30.0)
     out = [_mk(S, "Design Mach number of the ideal contour",
-               "A/A*(M) = (r_E/r_t)^2 x A/A*(1.01): uniform flow at M_D across the ideal exit carries the start-line mass flow",
-               {"gamma": _v(g), "ideal exit radius / r_t": _v(r[-1]), "start-line Mach": "1.01"},
+               "A/A*(M) = (r_E/r_t)^2 / Cd: uniform flow at M_D across the ideal exit carries the throat mass flow, Cd = 1 - (g+1)/(96 (1+R)^2)",
+               {"gamma": _v(g), "ideal exit radius / r_t": _v(r[-1]), "Cd at the start of the net": _v(cd)},
                M_hand, M_D, "-",
                "Within 0.3 %: the net's mass check is within 0.4 % in area, about 0.1 % in Mach at M 3.", (0.997, 1.003))]
     con = res.contour

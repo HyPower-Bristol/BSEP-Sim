@@ -65,13 +65,17 @@ class Chamber(_M):
     r_cu_over_rt: float = Field(ge=0, description="chamber-to-cone arc radius / r_t")
     r1_over_rt: float = Field(ge=0, description="upstream throat radius / r_t")
     r2_over_rt: float = Field(ge=0, description="downstream throat radius / r_t")
-    divergent: Literal["parabola", "cone", "tic"] = "parabola"
+    divergent: Literal["parabola", "cone", "tic", "toc"] = Field("parabola", description="parabola: Rao's parabolic bell. toc: thrust-optimised "
+                                                                  "contour. tic: truncated ideal contour. cone: straight cone")
     alpha_deg: float | None = Field(None, description="cone half-angle (cone only)")
-    theta_n_deg: float | None = None
-    theta_e_deg: float | None = None
+    theta_n_deg: float | None = Field(None, description="parabola: wall angle after the throat arc. Leave both angles out to take them "
+                                                        "from Rao's chart (SP-125 Fig 4-14)")
+    theta_e_deg: float | None = Field(None, description="parabola: wall angle at the exit")
     l_frac: float | None = Field(None, gt=0, le=1.2, description="bell length fraction of the 15 deg cone")
-    moc_gamma: float | None = Field(None, gt=1.0, lt=1.7, description="gamma for the MOC contour (tic only); None = CEA "
+    moc_gamma: float | None = Field(None, gt=1.0, lt=1.7, description="gamma for the MOC contour (tic and toc); None = CEA "
                                     "frozen chamber gamma, the value the 2-D Euler check uses")
+    moc_start: Literal["transonic", "uniform"] = Field("transonic", description="start of the characteristic net (tic): the curved "
+                                                       "transonic flow of the throat arc, or uniform flow at Mach 1.01")
     lambda_div: float | None = Field(None, gt=0, le=1.0, description="divergence efficiency GIVEN for an imported or "
                                      "modified contour (bsep_sim.nozzle.extension sets it, with its basis, for a "
                                      "nozzle extension, cut-back or swap); None = the parabola Fig 4-12 node, or none")
@@ -84,12 +88,21 @@ class Chamber(_M):
     def _check(self):
         if (self.thrust is None) == (self.r_t is None):
             raise ValueError("give exactly one of thrust or r_t")
-        if self.divergent == "parabola" and None in (self.theta_n_deg, self.theta_e_deg, self.l_frac):
-            raise ValueError("parabola needs theta_n_deg, theta_e_deg, l_frac")
+        if self.divergent == "parabola" and not self.contour_xr:
+            if self.l_frac is None:
+                raise ValueError("parabola needs l_frac")
+            if (self.theta_n_deg is None) != (self.theta_e_deg is None):
+                raise ValueError("give both theta_n_deg and theta_e_deg, or neither to take them from the chart")
+            if self.theta_n_deg is None:
+                from bsep_sim.geometry.bell_angles import rao_chart
+                rao_chart(self.eps, self.l_frac)          # raises outside the chart
         if self.divergent == "cone" and self.alpha_deg is None:
             raise ValueError("cone needs alpha_deg")
-        if self.divergent == "tic" and (self.l_frac is None or not self.r2_over_rt > 0):
-            raise ValueError("tic needs l_frac and r2_over_rt > 0")
+        if self.divergent in ("tic", "toc") and (self.l_frac is None or not self.r2_over_rt > 0):
+            raise ValueError(f"{self.divergent} needs l_frac and r2_over_rt > 0")
+        if (self.divergent == "toc" or (self.divergent == "tic" and self.moc_start == "transonic")) and self.r1_over_rt < 0.6:
+            raise ValueError(f"{self.divergent} needs r1_over_rt of 0.6 or more: the transonic throat solution does not hold for a sharper throat"
+                             + (" (moc_start: uniform goes without it)" if self.divergent == "tic" else ""))
         if self.contour_xr is not None:
             xs = [p[0] for p in self.contour_xr]
             if any(not (math.isfinite(x) and math.isfinite(r)) for x, r in self.contour_xr):

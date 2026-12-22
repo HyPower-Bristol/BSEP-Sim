@@ -767,36 +767,10 @@ def hardware_with_contour(hw, contour, *, lam: float | None, note: str = ""):
                                      frozen_from=hw.frozen_from + (f"; nozzle: {note}" if note else "")))
 
 
-_FIG414 = None
-
-
-def _fig414():
-    global _FIG414
-    if _FIG414 is None:
-        import csv
-        from pathlib import Path
-        p = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19710019929_Fig4-14_parabola_wall_angles.csv"
-        rows = [r for r in csv.reader(l for l in p.read_text(encoding="utf-8").splitlines() if not l.startswith("#"))]
-        _FIG414 = {(int(r[0]), float(r[1])): (float(r[2]), float(r[3])) for r in rows[1:]}
-    return _FIG414
-
-
 def rao_angles(eps, l_frac):
-    """(theta_n, theta_e) deg of the Rao parabola from SP-125 Fig 4-14 (printed p91), figure-digitised at eps 5, 20, 50 and
-    Lf 60-100 % (+-0.7 deg). Linear in eps between nodes and in Lf between the 10-point rows; outside eps 5-50 or Lf 60-100
-    ValueError. A coarse table, not a design rule."""
-    t = _fig414()
-    lfs = sorted({k[0] for k in t})
-    es = sorted({k[1] for k in t})
-    lf = 100.0 * l_frac
-    if not (es[0] <= eps <= es[-1]) or not (lfs[0] <= lf <= lfs[-1]):
-        raise ValueError(f"Fig 4-14 digitised nodes cover eps {es[0]:g}-{es[-1]:g} and Lf {lfs[0]}-{lfs[-1]} %; got eps {eps:.2f}, Lf {lf:.0f} %")
-    def at_lf(L):
-        return [np.interp(eps, es, [t[(L, e)][i] for e in es]) for i in (0, 1)]
-    i = max(j for j in range(len(lfs) - 1) if lfs[j] <= lf)
-    a, b = at_lf(lfs[i]), at_lf(lfs[i + 1])
-    w = (lf - lfs[i]) / (lfs[i + 1] - lfs[i])
-    return tuple(float((1 - w) * a[k] + w * b[k]) for k in (0, 1))
+    """(theta_n, theta_e) deg of the Rao parabola from SP-125 Fig 4-14 (geometry.bell_angles). ValueError outside eps 5-50 or Lf 60-100."""
+    from bsep_sim.geometry.bell_angles import rao_chart
+    return rao_chart(eps, l_frac)
 
 
 def new_bell_contour(hw, eps, l_frac, angles=None):
