@@ -309,7 +309,7 @@ def _read_ratio(path):
     from pathlib import Path
     p = Path(path)
     p = p if p.is_absolute() else Path(__file__).resolve().parents[2] / p
-    rows = [ln.split(",") for ln in p.read_text().splitlines() if ln.strip() and not ln.startswith("#")][1:]
+    rows = [ln.split(",") for ln in p.read_text(encoding="utf-8-sig").splitlines() if ln.strip() and not ln.startswith("#")][1:]
     a = np.array([[float(v) for v in r[:2]] for r in rows])
     return a[:, 0], a[:, 1]
 
@@ -1775,7 +1775,7 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
             field = euler2d.from_engine(res, plume=False)
             out += [(label, k) for k in flow_field_checks(field, res)]
     progress("flight")
-    fcfg = FlightConfig.model_validate(yaml.safe_load((root / flight_config).read_text()))
+    fcfg = FlightConfig.model_validate(yaml.safe_load((root / flight_config).read_text(encoding="utf-8")))
     out += [(fcfg.name, k) for k in flight_checks(fcfg)]
     progress("OpenFOAM and FE data")
     out += [("data/verification", k) for k in _load_cfd_module().cfd_checks()]
@@ -1855,7 +1855,7 @@ def write(path="docs/verification/hand-calcs.md", **kw):
     from pathlib import Path
     p = Path(path)
     p = p if p.is_absolute() else _root() / p
-    p.write_text(render(collect(**kw)))
+    p.write_text(render(collect(**kw)), encoding="utf-8")
     return p
 
 

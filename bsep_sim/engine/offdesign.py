@@ -1676,7 +1676,7 @@ class TestPlan:
             for i, t in enumerate(tr["t"]):
                 rows.append(dict(fire=lab, t_s=t, **{k: tr["series"][k][i] for k in tr["series"]}))
         keys = list(rows[0])
-        with open(path, "w", newline="") as f:
+        with open(path, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, keys)
             w.writeheader()
             w.writerows(rows)
@@ -1689,7 +1689,7 @@ class TestPlan:
     def to_csv(self, path):
         rows = [{k: (" | ".join(v) if isinstance(v, list) else v) for k, v in r.items() if not isinstance(v, dict) and not (isinstance(v, list) and v and isinstance(v[0], dict))} for r in self.rows()]
         keys = list(dict.fromkeys(k for r in rows for k in r))
-        with open(path, "w", newline="") as f:
+        with open(path, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, keys)
             w.writeheader()
             w.writerows(rows)
@@ -1739,7 +1739,7 @@ class TestPlan:
         if bad:
             h.append("<p class='note'>No trace: " + "; ".join(f"{e(str(k))}: {e(v)}" for k, v in bad.items()) + "</p>")
         h.append("</body></html>")
-        Path(path).write_text("\n".join(h))
+        Path(path).write_text("\n".join(h), encoding="utf-8")
         return Path(path)
 
 
@@ -2219,7 +2219,7 @@ def load_hardware(path) -> Hardware:
     p = Path(path)
     if not p.is_file():
         raise ValueError(f"{path}: no such file")
-    text = p.read_text()
+    text = p.read_text(encoding="utf-8")
     if "format: bsep-as-built-engine" in text[:2000] or '"format": "bsep-as-built-engine' in text[:2000]:
         return Hardware.load(p)
     return freeze(io.load(p))
@@ -2325,7 +2325,7 @@ def cli_main(a) -> int:
         _print_prediction(p)
         if a.json:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1))
+            Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1), encoding="utf-8")
             print(f"\nwritten to {a.json}")
         return 0 if p.ok else 1
     if a.cmd == "envelope":
@@ -2395,10 +2395,10 @@ def cli_main(a) -> int:
             print("  -", fl)
         if a.json:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(c.to_dict(), indent=1))
+            Path(a.json).write_text(json.dumps(c.to_dict(), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
         if a.save_inferred:
-            Path(a.save_inferred).write_text(i.model_dump_json(indent=1))
+            Path(a.save_inferred).write_text(i.model_dump_json(indent=1), encoding="utf-8")
             print(f"inferred values written to {a.save_inferred}")
         return 0
     if a.cmd == "plan":

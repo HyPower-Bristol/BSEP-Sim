@@ -47,7 +47,7 @@ def region(r):
 
 def load():
     src = ROOT / "data/extracted/props/ipa_transport_exp.csv"
-    rows = list(csv.DictReader(l for l in open(src) if not l.startswith("#")))
+    rows = list(csv.DictReader(l for l in open(src, encoding="utf-8") if not l.startswith("#")))
     for r in rows:
         for k in ("T_K", "value_SI", "U_rel_pct"):
             r[k] = float(r[k])
@@ -69,7 +69,7 @@ def run(write=True):
         out.append(rec)
     if write:
         (ROOT / "data/validation").mkdir(exist_ok=True)
-        with open(ROOT / "data/validation/ipa_transport_residuals.csv", "w", newline="") as f:
+        with open(ROOT / "data/validation/ipa_transport_residuals.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)

@@ -48,7 +48,7 @@ def run_engine(cfg_path, scale):
 
     analysis.regen.BartzGas = Cap
     try:
-        d = yaml.safe_load(open(cfg_path))
+        d = yaml.safe_load(open(cfg_path, encoding="utf-8"))
         d["structures"] = None
         res = analysis.analyze(EngineConfig.model_validate(d))
     finally:

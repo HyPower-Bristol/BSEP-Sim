@@ -10,21 +10,18 @@ here (docs/models/engine-api.md):
 """
 from __future__ import annotations
 
-import functools
-import json
 import math
-import platform
-import subprocess
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 
 import numpy as np
 
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.engine.provenance import manifest
 from bsep_sim.geometry import contour as ct
 from bsep_sim.heat import regen
 from bsep_sim.materials import liner as liner_mod
 from bsep_sim.props.fluids import COOLPROP, FUEL_COOLANTS
+from bsep_sim.textio import input_file, read_user_text
 from bsep_sim.thermochem import cea
 
 G0 = 9.80665
@@ -84,12 +81,10 @@ class _Helix:
 
 def gas_side_ratio(path):
     """(label, x/r_t, h/Bartz) from a CFD ratio table; '# label: ...' is its first comment line."""
-    from pathlib import Path
-    p = Path(path)
-    p = p if p.is_absolute() else Path(__file__).resolve().parents[2] / p
+    p = input_file(path, working_dir=False)
     if not p.exists():
         raise ValueError(f"gas_side.ratio_table {path} not found")
-    lines = p.read_text().splitlines()
+    lines = read_user_text(p).splitlines()
     label = next((ln.split(":", 1)[1].strip() for ln in lines if ln.lower().startswith("# label:")), p.stem)
     rows = [ln.split(",") for ln in lines if ln.strip() and not ln.startswith("#")]
     if [c.strip() for c in rows[0][:2]] != ["x_over_rt", "h_ratio"]:
@@ -1064,20 +1059,6 @@ def _screen_ipa(res, c, leg):
     return out
 
 
-@functools.lru_cache(maxsize=1)
-def _git_rev() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
-def manifest(cfg: EngineConfig) -> dict:
-    rev = _git_rev()
-    return dict(created=datetime.now(timezone.utc).isoformat(), python=platform.python_version(), git=rev or "no git",
-                config=json.loads(cfg.model_dump_json()))
-
-
 # --- transient (start-up, firing, shutdown of circuit 0; docs/models/engine-sequence-api.md) ----------------------
 
 @dataclass
@@ -1126,9 +1107,7 @@ def _ael_profiles(tc):
     from bsep_sim.data.ael import AELFile
     ch = tc.channels
     from pathlib import Path
-    path = Path(tc.ael_file)
-    if not path.is_absolute() and not path.exists():          # repository-relative path in a config
-        path = Path(__file__).resolve().parents[2] / path
+    path = input_file(tc.ael_file)
     if not path.exists():
         private = "r2s_drive" in Path(tc.ael_file).parts
         raise ValueError(f"transient: ael_file {tc.ael_file} not found"
@@ -1177,15 +1156,11 @@ def _ael_profiles(tc):
 
 def _table_profiles(tc, res):
     """User table (config.Transient.table or table_file) as fractions of nominal on the profile grid (engine/profile.py)."""
-    from pathlib import Path
     from bsep_sim.engine import profile as pf
     if tc.table is not None:
         cols = tc.table
     else:
-        path = Path(tc.table_file)
-        if not path.is_absolute() and not path.exists():          # repository-relative path in a config
-            path = Path(__file__).resolve().parents[2] / path
-        cols = pf.read_csv(path)
+        cols = pf.read_csv(input_file(tc.table_file))
     return pf.resolve(cols, res.config.operating.pc, res.mdot_fuel, res.mdot_ox)
 
 

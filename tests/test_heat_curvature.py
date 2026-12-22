@@ -58,7 +58,7 @@ def test_path_curvature_against_a_path_in_space(angle, x):
 def test_against_meyer_curved_channels():
     """Meyer 1997 Fig 4a and 4b, nitrogen in 45 deg bends, aspect ratios 1 and 10. Taylor's stated scatter is 20 %. The data are
     not used by the model. The factor is for a developed bend: over-prediction at bend entry is the source's own finding."""
-    rows = list(csv.DictReader(ln for ln in open(ROOT / "data/extracted/coolant/19970012643_fig4_curvature.csv") if ln[0] != "#"))
+    rows = list(csv.DictReader(ln for ln in open(ROOT / "data/extracted/coolant/19970012643_fig4_curvature.csv", encoding="utf-8") if ln[0] != "#"))
     ratio = {}
     for r in rows:
         k = (2.0 if r["face"] == "convex" else -2.0) / float(r["two_Rc_over_dh"])
@@ -121,7 +121,7 @@ def test_wall_cell_takes_the_floor_factor():
 
 
 def _demo(**cool):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.pop("transient", None)
     d["cooling"][0].update(n_stations=60, **cool)
     return d
@@ -183,7 +183,7 @@ def test_command_line_run(tmp_path):
     d["cooling"][0]["n_stations"] = 20
     d["screens"] = {"supercritical_regime": True}
     p = tmp_path / "c.yaml"
-    p.write_text(yaml.safe_dump(d))
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["run", str(p), "-o", str(tmp_path / "run")]) == 0
-    txt = "\n".join(f.read_text(errors="ignore") for f in (tmp_path / "run").rglob("*") if f.suffix in (".json", ".md", ".yaml", ".txt"))
+    txt = "\n".join(f.read_text(encoding="utf-8", errors="ignore") for f in (tmp_path / "run").rglob("*") if f.suffix in (".json", ".md", ".yaml", ".txt"))
     assert "c0_curv_h_factor_min" in txt and "sc_buoyancy_max" in txt and "COOLANT CURVATURE FACTOR" in txt
