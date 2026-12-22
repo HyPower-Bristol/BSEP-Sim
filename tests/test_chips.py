@@ -16,7 +16,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from bsep_sim.server import inputs, store, tier3  # noqa: E402
+from bsep_sim.server import compute, inputs, store, tier3  # noqa: E402
 from bsep_sim.server.app import create_app  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -299,3 +299,58 @@ def test_range_over_the_pintle_port_shape_gives_a_result_or_the_reason():
     """A slot needs its blockage and a round hole has none, so one of the two cannot run on a given pintle."""
     out = tier3.run_task("st_range", _typed("pintle"), dict(paths=["injector.element.port"], values=["slot", "hole"], stage="injector"))
     assert out["rows"][0]["port_w"] > 0 and "blockage" in out["rows"][1]["error"]
+
+
+def test_a_chip_has_no_value_while_the_march_runs_or_after_it_was_refused():
+    """The card kept "Now 1155, Within" of the design before when the march refused an edit, and an old Fail stayed the same way."""
+    out = node("""const P = require(process.argv[1]), s = {t1: {perf: {isp: 250}, circuits: [{printability: {min_rib: 1e-3}}]}, t2: {summary: {T_wg_max: 1155, jacket_dp: 7e5}}};
+      const m = (k, r, a, b) => P.measured(k, r, s, a, b, () => 40e5);
+      console.log(JSON.stringify([m('limit:T_wg_max', {}, true, true), m('limit:T_wg_max', {}, true, false), m('solved:jacket_dp', {}, true, false), m('limit:rib_min', {}, true, false), m('limit:rib_min', {}, false, false),
+        m('perf:isp', {perf: 'isp'}, false, false), m('operating.pc', {}, false, false), P.outside(m('limit:T_wg_max', {}, true, false), null, 1000)]));""", str(CHIPS_JS))
+    assert out == [1155, None, None, 1e-3, None, None, 40e5, False]
+
+
+def test_a_refused_march_drops_the_fails_of_the_design_before():
+    m = dict(t1=dict(limit_defs=dict(T_wg_max=dict(max=900))), t2=dict(summary=dict(T_wg_max=1155, fuel_p_margin=-1e5)), stress=dict(summary=dict(min_sf_yield=0.5), conditions={}))
+    js = f"const F = require({json.dumps(str(CHIPS_JS.parent / 'fix5.js'))}), m = {json.dumps(m)}; console.log(JSON.stringify([F.reasons(m), F.reasons(Object.assign({{refused: true}}, m))]));"
+    now, refused = node(js)
+    assert now["cooling"] and now["structure"] and refused == {}
+
+
+@pytest.mark.parametrize("preset,also,says", [("example_2kN_30bar_lox_methane", {}, "111.7 K outside the tabulated range"), ("demo_3kN_40bar", {"structures": None}, "no structures block")])
+def test_range_on_structure_gives_the_reason_when_the_wall_screen_did_not_run(preset, also, says):
+    """Every column was dropped and the page said that no result depends on the input."""
+    out = tier3.run_task("st_range", demo(also, preset), dict(paths=["operating.pc"], values=[2.5e6, 3.0e6], stage="structure"))
+    assert [c["key"] for c in out["columns"]] == ["T_wg"]
+    assert all(len(r["notes"]) == 1 and says in r["notes"][0] for r in out["rows"])
+    notes = node("const P = require(process.argv[1]); console.log(JSON.stringify(P.rangeNotes(JSON.parse(process.argv[2]))));", str(CHIPS_JS), json.dumps(out["rows"], default=float))
+    assert len(notes) == 1 and notes[0]["all"] and says in notes[0]["text"]
+    src = CHIPS_JS.read_text(encoding="utf-8")
+    assert "flat && d.columns.length && !notes ? 'No listed result depends" in src
+
+
+def test_range_marks_a_wall_above_the_strength_data_and_above_melting():
+    """Most designs set no hot-wall limit, so a wall above melting stood in the table as a plain number."""
+    cfg = demo({"limits": None, "limits_profile": None, "deposit": None}, "demo_3kN_40bar")
+    out = tier3.run_task("st_range", cfg, dict(paths=["gas_side.scale"], values=[0.5, 1.2, 3.0], stage="cooling"))
+    rows = out["rows"]
+    want = compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))
+    assert all(r["limit_K"] == want["limits"][0]["limit"] and r["melt_K"] == want["melting"]["limit"] for r in rows) and out["limit_K"] == rows[0]["limit_K"]
+    assert [r["wall"] for r in rows] == [None if r["T_wg"] <= r["limit_K"] else "melting" if r["T_wg"] > r["melt_K"] else "limit" for r in rows]
+    assert rows[0]["wall"] is None and rows[-1]["wall"] == "melting"
+    liners = tier3.run_task("st_range", cfg, dict(paths=["liner"], values=["IN718_wrought_Haynes", "CuCrZr_wrought_SAA", "AlSi10Mg_LPBF_asbuilt_0deg"], stage="material"))["rows"]
+    assert liners[1]["limit_K"] < liners[0]["limit_K"] and liners[1]["wall"] in ("limit", "melting")      # each liner against its own data
+    assert liners[2]["limit_K"] is None and liners[2]["wall"] is None and any("not checked" in n for n in liners[2]["notes"])
+
+
+def test_saving_keeps_the_chips():
+    """Save emits load, which cleared every Limit, so a failing one and its Fail disappeared."""
+    web = CHIPS_JS.parents[2]
+    src = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
+    handler = src[src.index("  engine.on('load', ") + len("  engine.on('load', "):]
+    handler = handler[:handler.index("\n\n")].rstrip().removesuffix(");")
+    save = re.search(r"async save\(name\) \{.*?\n", (web / "js" / "engine.js").read_text(encoding="utf-8"))[0].rstrip().rstrip(",")
+    out = node(f"""const A = {{}}, S = {{board: {{}}}}, STG = [], addVersion = () => 0, seen = [], load = {handler};
+      const E = {{cfg: {{}}}}, clone = x => x, normalise = x => x, key = () => '', send = () => 0, api = async () => 0, emit = (e, d) => {{ if (e === 'load') load(d); seen.push(e); }}, api_ = {{resolved: async () => ({{}}), {save}}};
+      (async () => {{ A.vars = {{k: {{state: 'limit', max: 1}}}}; await api_.save('n'); const kept = Object.keys(A.vars).length; load(); console.log(JSON.stringify([kept, Object.keys(A.vars).length, seen])); }})();""")
+    assert out == [1, 0, ["load", "saved"]]

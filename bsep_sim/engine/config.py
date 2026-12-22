@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
 from bsep_sim.feed.spec import FeedSystem
@@ -314,7 +314,7 @@ class Feed(_M):
 class Deposit(_M):
     """Silicone-additive (PDMS) SiO2 deposit as a gas-side series resistance (bsep_sim.heat.deposit). Uniform layer;
     UNVALIDATED for wall temperature (flagged). Published k 0.62 W/(m K) (Agena porous layer), thickness 30-140 um."""
-    thickness: float = Field(gt=0, le=1e-3, description="deposit thickness, m (published 30-140 um)")
+    thickness: float = Field(ge=0, le=1e-3, description="deposit thickness, m (published 30-140 um), 0 for no layer")
     conductivity: float = Field(0.62, gt=0, description="deposit conductivity, W/(m K) (Agena porous SiO2 0.62)")
 
 
@@ -542,6 +542,35 @@ class NozzleLosses(_M):
                                          "layer when there is no cooling block (with a regen march its T_wg is used)")
 
 
+# design limits by name, with the side each one needs ("either": a minimum, a maximum or both)
+LIMIT_SIDES = {"T_wg_max": "max", "T_wg_melt": "max", "fuel_p_margin": "min", "ox_p_margin": "min", "l_star": "either", "liner_min": "min", "channel_min": "min", "rib_min": "min", "roof_min": "min",
+               "print_height": "max"}
+
+
+def check_limits(limits):
+    """Refuse a limit that would never be checked: a name nothing reads, or an entry without its number. Returns the limits."""
+    import difflib
+    import math
+    for name, e in (limits or {}).items():
+        if name not in LIMIT_SIDES:
+            near = difflib.get_close_matches(str(name), LIMIT_SIDES, 1, 0.6)
+            raise ValueError(f"{name}: no such limit" + (f", did you mean {near[0]}?" if near else "") + " Known limits: " + ", ".join(LIMIT_SIDES))
+        if e is None:
+            continue            # takes a limit of the profile away
+        side = LIMIT_SIDES[name]
+        want = "a minimum or a maximum (min, max)" if side == "either" else f"a {side}imum ({side})"
+        if not isinstance(e, dict):
+            raise ValueError(f"{name}: write it as {{{'min' if side == 'either' else side}: number, unit: ..., source: ...}}, not as {e!r}")
+        given = {s: e.get(s) for s in ("min", "max") if e.get(s) is not None}
+        for s, v in given.items():
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                raise ValueError(f"{name}.{s}: expected a number")
+        if not given or (side != "either" and side not in given):
+            other = [k for k in e if k not in ("min", "max", "unit", "label", "source", "metric", "material", "allowance")]
+            raise ValueError(f"{name}: needs {want}" + (f", {', '.join(map(str, other))} is not read" if other else ""))
+    return limits
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -579,7 +608,14 @@ class EngineConfig(_M):
     def _one_circuit(cls, d):
         if isinstance(d, dict) and isinstance(d.get("cooling"), dict):
             d = {**d, "cooling": [d["cooling"]]}
+        if isinstance(d, dict) and isinstance(d.get("deposit"), dict) and isinstance(d["deposit"].get("thickness"), (int, float)) and d["deposit"]["thickness"] == 0:
+            d = {**d, "deposit": None}          # a layer of no thickness is no layer: nothing then relies on it
         return d
+
+    @field_validator("limits")
+    @classmethod
+    def _limits_are_checked(cls, v):
+        return check_limits(v)
 
     @model_validator(mode="after")
     def _liner(self):

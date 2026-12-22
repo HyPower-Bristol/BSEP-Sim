@@ -76,6 +76,7 @@ const engine = (() => {
       const ch = typeof changes === 'string' ? { [changes]: val } : Object.assign({}, changes);
       if (isNum(getPath(E.cfg, 'chamber.lambda_div')) && !('chamber.lambda_div' in ch) && !('chamber' in ch) && Object.keys(ch).some(p => /^chamber\.(eps|l_frac|theta_[ne]_deg|r2_over_rt|divergent|alpha_deg)$/.test(p) && ch[p] !== getPath(E.cfg, p))) { ch['chamber.lambda_div'] = null; log('info', 'The stored nozzle shape loss was for the earlier bell, so it was dropped. The chart value is used where the chart reaches this bell; otherwise Isp has no shape loss and says so.') }
       if ('operating.fuel' in ch) (E.cfg.cooling || []).forEach((k, i) => { const p = 'cooling.' + i + '.coolant'; if (k.coolant === E.cfg.operating.fuel && ch['operating.fuel'] !== k.coolant && !(p in ch)) { ch[p] = ch['operating.fuel']; log('info', 'The circuit is cooled by the fuel, so the coolant follows it.') } });
+      if ('deposit.thickness' in ch && !ch['deposit.thickness']) { delete ch['deposit.thickness']; ch.deposit = null }      // 0 or blank: no silica layer
       const ks = Object.keys(ch); if (!ks.length) return;
       if (!noUndo) pushUndo(ks.join('|'));
       for (const p of ks) setPath(E.cfg, p, clone(ch[p]));
@@ -110,7 +111,7 @@ const engine = (() => {
     },
     cancel(name) { const p = E.tasks[name]; if (p) { delete E.tasks[name]; p.reject(Object.assign(new Error('cancelled'), { superseded: true })) } if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cancel' })); delete E.tprog[name] },
     async resolved() { const r = await api('POST', '/api/validate', api_.body()); if (!r.ok) throw new ApiError(r.errors.map(e => e.message).join('; ')); return r.config },
-    async save(name) { const cfg = await api_.resolved(); cfg.name = name; await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: cfg }); E.cfg = normalise(cfg); E.states = {}; E.src = { kind: 'design', name }; E.saved = key(); E.base = clone(E.cfg); emit('load'); emit('saved'); send({ config: clone(E.cfg), states: {} }) },
+    async save(name) { const cfg = await api_.resolved(); cfg.name = name; await api('PUT', '/api/designs/' + encodeURIComponent(name), { config: cfg }); E.cfg = normalise(cfg); E.states = {}; E.src = { kind: 'design', name }; E.saved = key(); E.base = clone(E.cfg); emit('load', { saved: true }); emit('saved'); send({ config: clone(E.cfg), states: {} }) },
     markSaved(src) { E.src = src; E.saved = key(); emit('saved') }
   };
   return api_;

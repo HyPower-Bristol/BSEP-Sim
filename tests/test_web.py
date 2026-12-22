@@ -95,14 +95,14 @@ def test_old_ui_is_not_imported_by_the_server():
 
 
 def test_limits_travel_with_the_design(server, d):
-    """A design's limits come from its own limits block or its limits_profile; a design with neither has only the feed margin."""
+    """A design's limits come from its own limits block or its limits_profile; a design with neither has only the two feed margins."""
     code, j = call(server, "POST", "/api/tier1", dict(config=d))
     assert {"T_wg_max", "liner_min", "channel_min"} <= set(j["limit_defs"])
     bare = {k: v for k, v in d.items() if k not in ("limits", "limits_profile")}
     code, j = call(server, "POST", "/api/tier1", dict(config=dict(bare, limits_profile="lpbf_in718")))
     assert {"T_wg_max", "rib_min", "roof_min"} <= set(j["limit_defs"])
     code, j = call(server, "POST", "/api/tier1", dict(config=bare))
-    assert set(j["limit_defs"]) == {"fuel_p_margin", "T_wg_melt"}      # melting is material physics, always compared
+    assert set(j["limit_defs"]) == {"fuel_p_margin", "ox_p_margin", "T_wg_melt"}      # melting is material physics, always compared
     mine = dict(bare, limits={"T_wg_max": {"max": 1500.0, "unit": "K", "label": "mine", "source": "test"}})
     code, j = call(server, "POST", "/api/tier1", dict(config=mine))
     assert j["limit_defs"]["T_wg_max"]["max"] == 1500.0

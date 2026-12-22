@@ -52,7 +52,7 @@
     html: () => skeleton(
       chartCard('sec-wall', 'wall-temp', 'Wall temperature', 'hot wall, coolant wall and coolant along the engine' + ((engine.cfg.gas_side || {}).roughness ? '' : '; smooth wall, roughness off (4.8)'), 'ch-twall')
       + chartCard('sec-flux', 'heat-load', 'Heat flux', '', 'ch-flux') + chartCard('sec-press', 'cooling-layout', 'Coolant pressure', 'outlet at the injector end', 'ch-press')
-      + card('sec-fe', 'fig-xs-strip', 'Wall cell at the hottest station', 'FE strip, runs after each march', '<div id="feBody"></div>', '<span id="feLeg"></span>')
+      + card('sec-fe', 'fig-xs-strip', 'Wall cell at the hottest station', 'Finite-element section, updated after each cooling run', '<div id="feBody"></div>', '<span id="feLeg"></span>')
       + chartCard('sec-gas', 'fig-heat-split', 'Heat flux split', 'convective and radiative', 'ch-split')
       + chartCard('sec-margin', 'fig-coolant-margin', 'Coolant margin', 'coolant against the pseudo-critical temperature', 'ch-margin')
       + card('sec-trans', 'transient', 'Transient and sensitivity', '', '<div class="act"><button class="bt sm" data-case="Start-up">Start-up</button><button class="bt sm" data-case="Shutdown">Shutdown</button><button class="bt sm" data-open-emb="st:board" data-node="ST.sens">What-if sensitivity</button></div>')

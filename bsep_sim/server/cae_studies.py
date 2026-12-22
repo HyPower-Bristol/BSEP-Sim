@@ -11,6 +11,7 @@ All reuse compute.analyse_cooled (cached by the server) and the optimiser metric
 from __future__ import annotations
 
 import itertools
+import re
 
 from bsep_sim.server import compute, inputs
 
@@ -111,7 +112,7 @@ RANGE_COLUMNS = dict(
     nozzle=_SIZE[:2] + [("length", "Length", "Lmm", 1)] + _COOL,
     material=_COOL + [("sf_yield", "Yield factor", "", 3)],
     cooling=_COOL + [("T_out", "Coolant outlet", "T", None)],
-    structure=[("sf_yield", "Yield factor", "", 3), ("melan", "Melan ratio, hot face", "", 2), ("ms_proof", "Proof margin", "", 2),
+    structure=_COOL[:1] + [("sf_yield", "Yield factor", "", 3), ("melan", "Melan ratio, hot face", "", 2), ("ms_proof", "Proof margin", "", 2),
                ("ms_burst", "Burst margin", "", 2), ("creep", "Creep fraction, worst", "", 4)],
     injector=[("bore_ox", "Oxidiser bore", "Lmm", 3), ("film_ox", "Oxidiser film", "Lmm", 3), ("dp_ox", "Oxidiser pressure drop, with friction", "P", None),
               ("bore_fuel", "Fuel bore", "Lmm", 3), ("film_fuel", "Fuel film", "Lmm", 3), ("dp_fuel", "Fuel pressure drop, with friction", "P", None),
@@ -154,7 +155,7 @@ def _range_row(cfg, stage, ctx):
     """The RANGE_COLUMNS values of one design, in SI (deg for angles). None where the design cannot give one."""
     t1 = compute.tier1(cfg)
     perf, geo, fd = t1["perf"], t1["geometry"], t1.get("feed") or {}
-    row = dict(isp=perf["isp_sl"], d_t=geo["d_t"], mdot=perf["mdot"], length=geo["length"])
+    row = dict(notes=_missing(cfg, stage), isp=perf["isp_sl"], d_t=geo["d_t"], mdot=perf["mdot"], length=geo["length"])
     for k, name in (("fuel", "fuel_flow_spare"), ("ox", "ox_flow_spare")):
         f = fd.get(k) or {}
         row[name] = None if f.get("mdot_max") is None else f["mdot_max"] - f["mdot"]
@@ -168,12 +169,19 @@ def _range_row(cfg, stage, ctx):
                                                                          for a, b in (("jacket_dp", "jacket_dp_bar"), ("fuel_spare", "pressure_margin_bar"))})
     if stage in ("structure", "material") and cfg.structures is not None and cfg.cooling is not None:
         from bsep_sim.server import tier3
-        sm = tier3.stress(cfg, {}, ctx)["summary"]
+        scr = tier3.stress(cfg, {}, ctx)
+        sm = scr["summary"]
         row.update(sf_yield=sm.get("min_sf_yield"), melan=sm.get("max_melan_hot"))
-        if stage == "structure" and cfg.structures.closeout_thickness is not None:
+        if sm.get("structures_ok") == 0.0:
+            row["notes"].append(_screen_reason(scr["flags"]))          # the survival checks need the screen, so they have nothing to add
+        elif stage == "structure" and cfg.structures.closeout_thickness is None:
+            row["notes"].append("The survival checks did not run: the closeout thickness is not set.")
+        elif stage == "structure":
             from bsep_sim.server import st_tasks
             sv = st_tasks.survival(cfg, {}, ctx)
-            if sv["assessed"]:
+            if not sv["assessed"]:
+                row["notes"].append("The survival checks did not run: " + str(sv["why"]).removeprefix("SURVIVAL:").strip().rstrip(".") + ".")
+            else:
                 row.update(ms_proof=sv["min_MS_proof"], ms_burst=sv["min_MS_burst"], creep=max(sv["creep"]["fraction_hotface"], default=None))
     if stage == "injector" and (cfg.injector or cfg.orifice_injector) is not None:
         from bsep_sim.server import tier3
@@ -206,6 +214,38 @@ class _Quiet:
     own_progress = progress
 
 
+def _wall_state(cfg, T_wg):
+    """The hot-wall limit and the melting point of one design, and which of the two its wall is above ("melting", "limit" or None). They come from
+    compute.study_limit_defaults, so a design with no limit of its own is held to the strength data of its liner, as in the studies."""
+    d = compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))
+    limit = next((x["limit"] for x in d["limits"] if x["kind"] == "wall"), None)
+    melt = (d["melting"] or {}).get("limit")
+    over = None if T_wg is None else "melting" if melt is not None and T_wg > melt else "limit" if limit is not None and T_wg > limit else None
+    note = None if T_wg is None or not d["wall_note"] else d["wall_note"].split(":")[0].rstrip(".") + ", so this wall is not checked."
+    return dict(limit_K=limit, melt_K=melt, wall=over), [note] if note else []
+
+
+def _missing(cfg, stage):
+    """Why a stage has no result at all for this design, in words, or an empty list."""
+    out = []
+    if stage in ("cooling", "structure", "material", "make") and cfg.cooling is None:
+        out.append("The design has no cooling circuit.")
+    elif stage in ("structure", "material") and cfg.structures is None:
+        out.append("The wall screen did not run: the design has no structures block.")
+    if stage == "injector" and cfg.injector is None and cfg.orifice_injector is None:
+        out.append("The design has no injector.")
+    if stage == "feed" and cfg.feed is None:
+        out.append("The design has no feed pressures.")
+    return out
+
+
+def _screen_reason(flags):
+    """The engine's own words for a wall screen that could not run."""
+    text = next((f for f in flags if f.upper().startswith("STRUCTURES")), "the wall is outside the material tables")
+    text = re.sub(r"station x = [-\d.]+ mm: ", "", text.split(":", 1)[-1])      # the station moves with the design, the reason does not
+    return "The wall screen did not run: " + text.strip().rstrip(".") + "."
+
+
 def st_range(cfg, p, ctx):
     """One input moved over a span (the Range chip), everything else as the open design. p: paths (written together), values, stage."""
     paths, values, stage = p.get("paths"), p.get("values"), p.get("stage", "combustion")
@@ -230,12 +270,13 @@ def st_range(cfg, p, ctx):
         try:
             got = _range_row(c2, stage, _Quiet(ctx))
         except Exception as e:  # noqa: BLE001 - a point that has no solution is shown as such, the others still run
-            rows.append(dict(x=x, error=str(e)[:200]))
+            rows.append(dict(x=x, error=str(e) if len(str(e)) <= 500 else str(e)[:500].rsplit(" ", 1)[0] + " ..."))
             continue
-        rows.append(dict(x=x, **{k: got.get(k) for k in keys}))
+        wall, unchecked = _wall_state(c2, got.get("T_wg"))
+        rows.append(dict(x=x, notes=got["notes"] + unchecked, **wall, **{k: got.get(k) for k in keys}))
     cols = [dict(key=k, label=lab, kind=kind, dp=dp) for k, lab, kind, dp in RANGE_COLUMNS[stage] if any(r.get(k) is not None for r in rows)]
-    lim = compute.merged_limits(None, cfg)
-    return dict(task="st_range", stage=stage, paths=paths, columns=cols, rows=rows, limit_K=(lim.get("T_wg_max") or {}).get("max"),
+    walls = {r.get("limit_K") for r in rows if "error" not in r}
+    return dict(task="st_range", stage=stage, paths=paths, columns=cols, rows=rows, limit_K=walls.pop() if len(walls) == 1 else None,      # one line on the chart when every row has the same limit
                 throat_held=cfg.chamber.r_t is not None)
 
 

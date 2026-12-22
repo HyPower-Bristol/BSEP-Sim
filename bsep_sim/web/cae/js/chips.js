@@ -12,20 +12,30 @@
     return int ? [...new Set(v.map(Math.round))] : v.map(x => +x.toPrecision(8));
   };
   P.outside = (v, min, max) => typeof v === 'number' && ((min != null && v < min * (1 - 1e-9) - 1e-12) || (max != null && v > max * (1 + 1e-9) + 1e-12));
+  /* the value a Limit or Target chip is held against (SI). s: engine.s, fresh1 and fresh2: the tiers answer the inputs on the screen. null while a
+     calculation runs, and after one that was refused: a number of the design before is no answer for this one */
+  const MEASURED = P.MEASURED = { 'limit:T_wg_max': 'T_wg_max', 'solved:fuel_p_margin': 'fuel_p_margin', 'solved:jacket_dp': 'jacket_dp' };
+  const PRINTED = { 'limit:rib_min': 'min_rib', 'limit:roof_min': 'min_roof_deg', 'limit:channel_min': 'min_channel', 'limit:liner_min': 'min_liner' };
+  P.measured = (key, r, s, fresh1, fresh2, input) => {
+    const t1 = fresh1 ? s.t1 : null, t2 = fresh2 ? s.t2 : null, of = (o, k) => (o && typeof o[k] === 'number' ? o[k] : null);
+    if (MEASURED[key]) return of(t2 && t2.summary, MEASURED[key]);
+    if (PRINTED[key]) return of(t1 && t1.circuits[0] && t1.circuits[0].printability, PRINTED[key]);
+    return r.perf ? of(t1 && t1.perf, r.perf) : input(r);
+  };
+  /* what the Range table says when results are missing: the reason of each row, once, with the values it holds for */
+  P.rangeNotes = rows => { const by = new Map(); rows.forEach(x => (x.notes || []).forEach(n => by.set(n, (by.get(n) || []).concat([x.x])))); return [...by].map(([text, at]) => ({ text, all: at.length === rows.length, at })); };
+  /* the pressure parts (proof, burst, buckling, creep) count only once their check has run for the inputs on the screen: before that, and after an edit,
+     the Structure stage says so and does not go back to the wall screen alone */
+  P.pressureParts = (stress, surv, held) => {
+    if (!stress || !stress.summary || (held || []).some(r => /^Pressure parts NOT CHECKED/.test(r.text))) return null;
+    if (!surv) return { st: 'warn', text: 'Pressure parts NOT CHECKED: no result of the survival checks yet' };
+    return surv.assessed === false ? { st: 'warn', text: 'Pressure parts NOT CHECKED: ' + (surv.why || 'the survival checks gave no result') } : null;
+  };
   if (typeof module !== 'undefined' && module.exports) { module.exports = P; return; }
 
   const C = root.CAE, { q, H, A, wk, cap, SY } = C;
   const strip = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '');
-  const MEASURED = { 'limit:T_wg_max': 'T_wg_max', 'solved:fuel_p_margin': 'fuel_p_margin', 'solved:jacket_dp': 'jacket_dp' };
-
-  const PRINTED = { 'limit:rib_min': 'min_rib', 'limit:roof_min': 'min_roof_deg', 'limit:channel_min': 'min_channel', 'limit:liner_min': 'min_liner' };
-  /* the value a Limit or Target chip is held against (SI), null until it is worked out */
-  const measured = (key, r) => {
-    const t1 = engine.s.t1, t2 = engine.s.t2, of = (o, k) => (o && typeof o[k] === 'number' ? o[k] : null);
-    if (MEASURED[key]) return of(t2 && t2.summary, MEASURED[key]);
-    if (PRINTED[key]) return of(t1 && t1.circuits[0] && t1.circuits[0].printability, PRINTED[key]);
-    return r.perf ? of(t1 && t1.perf, r.perf) : C.rowVal(r);
-  };
+  const measured = (key, r) => key === 'limit:T_wg_max' && C.cases && C.cases.transient() ? C.cases.peak() : P.measured(key, r, engine.s, !engine.stale1(), !engine.stale2(), C.rowVal);
 
   /* every chip of one stage, with the value now (SI) */
   C.chipsOf = stage => Object.keys(A.vars || {}).map(key => {
@@ -55,12 +65,13 @@
     const t = rangeTask(c), head = '<div class="sub2">' + (c.r.wk ? wk(c.r.wk, c.r.lab + ' over its range') : c.r.lab + ' over its range') + '</div>';
     if (!t || !t.d) return head + (t && t.err ? '<div class="empty">' + H(t.err) + '</div>' : C.progBox('st_range', 'Range of ' + strip(c.r.lab)));
     const d = t.d, word = x => (c.r.type === 'choice' ? H(String(x).replace(/_/g, ' ')) : C.chipText(c.r, x)), unit = k => (KIND[k.kind] ? ku(k.kind) : k.kind === 'deg' ? '°' : k.kind);
-    const val = (k, v) => (v == null ? '-' : k.dp == null ? kd(k.kind, v) : fmt(to(k, v), k.dp)) + (k.key === 'T_wg' && d.limit_K && v > d.limit_K ? ' <span class="rg fail">over limit</span>' : '');
+    const val = (k, v, x) => (v == null ? '-' : k.dp == null ? kd(k.kind, v) : fmt(to(k, v), k.dp)) + (k.key === 'T_wg' && x.wall ? ' <span class="rg fail">' + (x.wall === 'melting' ? 'above melting at ' + kd('T', x.melt_K, 0) : 'over the limit of ' + kd('T', x.limit_K, 0)) + '</span>' : '');
     const table = '<div class="scrolly"><table class="dt rgt"><thead><tr><th>' + c.r.lab + (C.rowUnitOf(c.r) ? ', ' + H(C.rowUnitOf(c.r)) : '') + '</th>' + d.columns.map(k => '<th class="n">' + H(k.label) + (unit(k) ? ', ' + H(unit(k)) : '') + '</th>').join('') + '</tr></thead><tbody>'
-      + d.rows.map(x => '<tr><td>' + word(x.x) + '</td>' + (x.error ? '<td colspan="' + Math.max(1, d.columns.length) + '">' + H(CAE_FIX.plain(x.error)) + '</td>' : d.columns.map(k => '<td class="n">' + val(k, x[k.key]) + '</td>').join('')) + '</tr>').join('') + '</tbody></table></div>';
+      + d.rows.map(x => '<tr><td>' + word(x.x) + '</td>' + (x.error ? '<td colspan="' + Math.max(1, d.columns.length) + '">' + H(CAE_FIX.plain(x.error)) + '</td>' : d.columns.map(k => '<td class="n">' + val(k, x[k.key], x) + '</td>').join('')) + '</tr>').join('') + '</tbody></table></div>';
     const ok = d.rows.filter(x => !x.error), flat = ok.length > 1 && !d.columns.some(k => new Set(ok.map(x => x[k.key])).size > 1);
-    return head + table + (c.r.type === 'choice' || flat ? '' : '<div class="rgc" data-rgc="' + i + '"></div>')
-      + '<div class="hint">' + (flat ? 'No listed result depends on this input over the range.' : ['combustion', 'nozzle'].includes(c.v.stage) ? (d.throat_held ? 'Throat held.' : 'Thrust held, the throat is re-sized at each value.') : '') + '</div>';
+    const notes = P.rangeNotes(ok).map(n => '<div class="hint rgn">' + (n.all ? '' : 'At ' + n.at.map(word).join(', ') + (C.rowUnitOf(c.r) ? ' ' + H(C.rowUnitOf(c.r)) : '') + ': ') + H(C.unitText(CAE_FIX.plain(n.text))) + '</div>').join('');
+    return head + (d.columns.length || ok.length < d.rows.length ? table : '') + notes + (c.r.type === 'choice' || flat ? '' : '<div class="rgc" data-rgc="' + i + '"></div>')
+      + '<div class="hint">' + (flat && d.columns.length && !notes ? 'No listed result depends on this input over the range.' : !d.columns.length ? '' : ['combustion', 'nozzle'].includes(c.v.stage) ? (d.throat_held ? 'Throat held.' : 'Thrust held, the throat is re-sized at each value.') : '') + '</div>';
   };
   const to = (k, v) => (KIND[k.kind] ? KIND[k.kind].to(v) : v);
   /* the hot wall where it is listed and moves, else the first result that moves. C.chart takes kelvin and converts it. */
@@ -110,6 +121,8 @@
   const rs = C.reasons; C.reasons = () => {
     const out = rs ? rs() : {}, mine = C.chipFails();
     for (const s in mine) out[s] = (out[s] || []).concat(mine[s]);
+    if (C.cases && C.cases.reasons().length) out.cooling = C.cases.reasons().concat(out.cooling || []);      // the case on the screen first
+    const pp = C.coolFail() ? null : P.pressureParts(C.stress_(), C.surv_(), out.structure); if (pp) out.structure = [pp].concat(out.structure || []);      // first, so that it is never cut from the list
     return out;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

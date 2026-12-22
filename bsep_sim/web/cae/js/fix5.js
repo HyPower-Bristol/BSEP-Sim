@@ -81,17 +81,23 @@
   };
   FIX.reasons = m => {
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
+    if (m.refused) m = Object.assign({}, m, { t2: null, stress: null, surv: null, tf: null });      // the march has no answer: what stands is of the design before
     const t1 = m.t1, t2 = m.t2; if (t1) {
       (t1.limits || []).forEach(l => { if (l.ok === false) add(limStage(l.name), 'fail', limText(l, false)); });
       const pr = t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
       if (pr) {
         (pr.checks || []).forEach(c => { if (c.ok === false) { const tx = limText(c, true); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+        if (!(pr.checks || []).length) add('make', 'warn', 'Print NOT CHECKED: the design has no print limits');
         (pr.problems || []).forEach(s => { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); });
       }
       (t1.flags || []).forEach(s => { if (/exceeds the pitch/.test(s)) { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
       (t1.flags || []).forEach(s => { const g = /^throat Cd ([\d.]+).*unvalidated/i.exec(s); if (g) add('combustion', 'warn', 'Throat Cd ' + g[1] + ' is not validated'); });
       if (t1.perf && t1.perf.separated) add('nozzle', 'fail', 'Flow separates: exit p / separation p ' + nf(t1.perf.pe_over_psep, 2) + ' < 1');
-      if (t1.feed && t1.feed.fuel && t1.feed.fuel.mdot_ok === false) add('feed', 'fail', 'Fuel flow above the stand limit');
+      ['fuel', 'ox'].forEach(k => {
+        const f = t1.feed && t1.feed[k], nm = k === 'fuel' ? 'Fuel' : 'Oxidiser'; if (!f) return;
+        if (f.mdot_ok === false) add('feed', 'fail', nm + ' flow ' + nf(f.mdot, 3) + ' kg/s > ' + nf(f.mdot_max, 3) + ' kg/s stand limit');
+        if (k === 'ox' && typeof f.available_for_jacket === 'number' && f.available_for_jacket < 0 && !(t2 && t2.summary && typeof t2.summary.ox_p_margin === 'number')) add('feed', 'fail', 'Spare oxidiser pressure ' + FIX.bar(f.available_for_jacket / 1e5, 1) + ' < 0');
+      });
       if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); add('combustion', 'fail', first.length ? first[0].text : 'A limit is exceeded'); }
     }
     if (t2 && t2.summary) {
@@ -99,6 +105,12 @@
       if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmax) + ' limit');
       if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmelt) + ' melting');
       if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + FIX.bar(s.fuel_p_margin / 1e5, 1) + ' < 0'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
+      if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) add('feed', 'fail', 'Spare oxidiser pressure ' + FIX.bar(s.ox_p_margin / 1e5, 1) + ' < 0');
+      /* a design with no hot-wall limit of its own is held to the strength data of its liner, as in the studies and the report */
+      if (typeof tmax !== 'number') {
+        const sl = (t1 && t1.study_limits) || {}, w = (sl.limits || []).find(x => x.kind === 'wall'), only = w && sl.melting && w.limit === sl.melting.limit;
+        if (!w || only) add('cooling', 'warn', 'Hot wall NOT CHECKED: no strength limit is set or held for this liner' + (only ? ', only its melting point' : '')); else if (s.T_wg_max > w.limit && !(s.T_wg_max > tmelt)) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(w.limit) + ', ' + w.source);
+      }
     }
     const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
     if (sd) {
@@ -108,7 +120,7 @@
       const reqC = cond.required_cycles; if (typeof sd.min_life === 'number' && reqC && sd.min_life < reqC) add('structure', 'fail', 'Life ' + nf(sd.min_life, 0) + ' fires < ' + nf(reqC, 0) + ' required');
       if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result for this design');
     }
-    if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, not unconditionally stable');
+    if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
     const sv = m.surv; if (sv && sv.assessed) {
       if (typeof sv.min_MS_proof === 'number' && sv.min_MS_proof < 0) add('structure', 'fail', 'Proof margin ' + nf(sv.min_MS_proof, 2) + ' < 0');
       if (typeof sv.min_MS_burst === 'number' && sv.min_MS_burst < 0) add('structure', 'fail', 'Burst margin ' + nf(sv.min_MS_burst, 2) + ' < 0');
@@ -150,7 +162,7 @@
   /* ---------------- reasons into the state function ---------------- */
   C.surv_ = () => (C.taskData ? C.taskData('st-surv') : null);
   C.tfRows_ = () => { try { const t = C.fresh && C.fresh('tf', { case: (C.stx && C.stx.tfCase) || 'asis' }), d = C.taskData('st-tfc'); return (t && t.d && t.d.rows) || (d && d.found && d.rows) || null; } catch (e) { return null; } };
-  C.reasons = () => { try { const sr = C.stress_(); return FIX.reasons({ t1: engine.s.t1, t2: engine.s.t2, stress: sr, surv: C.surv_(), tf: C.tfRows_(), stab: (() => { try { return C.taskData('stab'); } catch (e) { return null; } })() }); } catch (e) { console.error(e); return {}; } };
+  C.reasons = () => { try { const sr = C.stress_(); return FIX.reasons({ refused: !!C.coolFail(), t1: engine.s.t1, t2: engine.s.t2, stress: sr, surv: C.surv_(), tf: C.tfRows_(), stab: (() => { try { return C.taskData('stab'); } catch (e) { return null; } })() }); } catch (e) { console.error(e); return {}; } };
   C.validWhy = () => {
     const v = engine.s.valid; if (!v || v.ok) return ''; const e = (v.errors || [])[0]; if (!e) return '';
     let nm = e.path || ''; try { nm = (typeof labelOf === 'function' && labelOf(e.path)) || e.path; } catch (x) { /* label unknown */ }
@@ -306,10 +318,10 @@
   };
   const guard = e => {
     const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p || el.dataset.rk)) return;
-    const m = check(el); msgRow(el, m); if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
+    const m = check(el); msgRow(el, m); el.dataset.why = m || ''; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
-  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused; the value is unchanged.', 'w'); setTimeout(() => C.refreshInputs(), 0); } });
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || ''), 'w'); setTimeout(() => C.refreshInputs(), 0); } });
 
   /* ---------------- start-up and shutdown case: the bar is always there, with progress, completion and a time-out ---------------- */
   (function () {

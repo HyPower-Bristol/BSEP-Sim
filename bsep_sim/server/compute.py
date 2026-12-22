@@ -21,7 +21,7 @@ from collections import OrderedDict
 import numpy as np
 
 from bsep_sim.engine import analysis as an
-from bsep_sim.engine.config import EngineConfig
+from bsep_sim.engine.config import EngineConfig, check_limits
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
@@ -29,7 +29,8 @@ warnings.filterwarnings("ignore")
 
 T_STRENGTH_END = 1255.0     # K, end of the held IN718 tensile data (docs/sources/structures/in718-above-1255K.md)
 T_MELT = 1533.0             # K, IN718 start of melting
-BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement")}
+BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement"),
+               "ox_p_margin": dict(min=0.0, unit="Pa", label="Oxidiser pressure to spare", source="feed budget: delivery minus requirement")}
 LPBF_IN718_LIMITS = {
     # Generic limits for a laser powder bed fused IN718 regen chamber: the profile `lpbf_in718`, carried only by designs that name it (limits_profile).
     # name: dict(max|min, unit, source). Editable per request through options.limits; not model outputs.
@@ -120,6 +121,8 @@ def evaluate_limits(values, limits):
         if v is None:
             continue
         lo, hi = lim.get("min"), lim.get("max")
+        if lo is None and hi is None:
+            continue        # no number, no check: a row here would read as passed
         tol = 1e-9      # float round-off only: a value that equals its limit to 9 digits is at the limit (L* 1.1999999999999997 against 1.2)
         ok = (lo is None or v >= lo - tol * max(1.0, abs(lo))) and (hi is None or v <= hi + tol * max(1.0, abs(hi)))
         out.append(dict(name=name, label=lim.get("label", name), value=float(v), min=lo, max=hi, unit=lim.get("unit", ""),
@@ -209,6 +212,10 @@ def merged_limits(opt, cfg=None):
     """Limits of this design: the feed margin always, then its named profile, then its own `limits`, then the request's."""
     if opt is not None and not isinstance(opt, dict):
         raise inputs.InputError([dict(path="options.limits", message="expected an object")])
+    try:
+        check_limits(opt)
+    except ValueError as e:
+        raise inputs.InputError([dict(path="options.limits", message=str(e))]) from e
     lim = copy.deepcopy(BASE_LIMITS)
     prof = getattr(cfg, "limits_profile", None)
     if prof:
@@ -534,8 +541,8 @@ def tier2(cfg: EngineConfig, options=None, quant_info=None):
     if getattr(res, "structures_missing", None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)
-    keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
-    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], fuel_p_margin=summ.get("fuel_p_margin")), keep)
+    keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin", "ox_p_margin")}
+    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], fuel_p_margin=summ.get("fuel_p_margin"), ox_p_margin=summ.get("ox_p_margin")), keep)
     out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None), flags=list(res.flags),
                properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",
                                table=bool(used_table), note=note),

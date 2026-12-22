@@ -200,7 +200,7 @@ def report_pdf(doc, d, path, severity, status_class, reg_class):
     pg.text(pg.m, pg.y, d.cfg.name, 17, "bold")
     pg.y += 0.33
     pg.paragraph(f"{o.oxidizer}/{o.fuel}, Pc {o.pc / 1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, liner {d.cfg.liner}. "
-                 f"Generated {when} from {d.config_path or '(in memory)'}.", 7.5, MUTED, gap=0.1)
+                 f"Generated {when} from {d.config_path or 'the design open in the app'}.", 7.5, MUTED, gap=0.1)
     pg.rule(pg.y, INK, 1.0)
     pg.y += 0.05
     smap = {**{k: v for k, v in status_class.items()}, **{k: v for k, v in reg_class.items()}}

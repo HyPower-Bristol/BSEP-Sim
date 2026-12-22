@@ -143,9 +143,10 @@
         if (!c.feed) r = st('need', 'No feed pressures');
         else if (!t1) r = st('idle', 'Not run');
         else {
-          const f = t1.feed && t1.feed.fuel, margin = t2 && t2.summary && t2.summary.fuel_p_margin;
-          if (f && f.mdot_ok === false) r = st('fail', 'Flow above the stand limit');
-          else if (num(margin) && margin < 0) r = st('fail', 'No spare fuel pressure');
+          const f = t1.feed || {}, s = (t2 && t2.summary) || {}, over = k => f[k] && f[k].mdot_ok === false;
+          if (over('fuel') || over('ox')) r = st('fail', 'Flow above the stand limit');
+          else if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) r = st('fail', 'No spare fuel pressure');
+          else if ((num(s.ox_p_margin) && s.ox_p_margin < 0) || (f.ox && num(f.ox.available_for_jacket) && f.ox.available_for_jacket < 0)) r = st('fail', 'No spare oxidiser pressure');
           else r = st(t2 ? 'pass' : 'idle', t2 ? 'Run' : 'Waiting for Cooling');
         }
         break;
@@ -157,6 +158,7 @@
         else if (!cool.n_channels) r = st('need', 'No channels');
         else if (!t1) r = st('idle', 'Not run');
         else if (pr && pr.within_limits === false) r = st('fail', 'Print limit');
+        else if (pr && !(pr.checks || []).length) r = st('warn', 'No print limits, so nothing was checked');
         else r = st('pass', 'Printable');
         break;
       }
