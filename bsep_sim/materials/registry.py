@@ -162,7 +162,7 @@ def _num(s):
 
 def _rows(fn, prop, src=None, page=None, where=None):
     out = []
-    with open(_DIR / fn, newline="") as f:
+    with open(_DIR / fn, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(l for l in f if not l.startswith("#")):
             if r["property"] != prop:
                 continue
@@ -404,7 +404,7 @@ def _alsi(name):
     elif name == "AlSi10Mg_LPBF_annealed500C":
         fn = "alsi10mg_lpbf_cycled500C_Yang2018.csv"
         props["rho"] = _prop("rho", "kg/m3", fn, "density", condition=desc, how="eye")
-        with open(_DIR / fn, newline="") as f:
+        with open(_DIR / fn, encoding="utf-8", newline="") as f:
             a = [float(r["value"]) for r in csv.DictReader(l for l in f if not l.startswith("#"))
                  if r["property"] == "CTE_mean_RT_to_350C"][0]
         props["thermal_strain"] = Prop(

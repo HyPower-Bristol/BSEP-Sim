@@ -174,7 +174,7 @@ class StudySpec(_M):
         if not p.is_file():
             raise ValueError(f"{path}: no such file")
         try:
-            d = yaml.safe_load(p.read_text())
+            d = yaml.safe_load(p.read_text(encoding="utf-8"))
         except yaml.YAMLError as e:
             raise ValueError(f"{path}: not valid YAML ({str(e).splitlines()[0] if str(e) else e}; quote text that contains a colon)") from None
         if not isinstance(d, dict):
@@ -202,7 +202,7 @@ class StudySpec(_M):
             p = p if p.is_absolute() else ROOT / p
             if not p.is_file():
                 raise ValueError(f"base config {self.base}: no such file")
-            d = yaml.safe_load(p.read_text())
+            d = yaml.safe_load(p.read_text(encoding="utf-8"))
         else:
             raise ValueError("the spec has no base config")
         for k, v in self.set.items():

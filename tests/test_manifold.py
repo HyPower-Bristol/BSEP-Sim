@@ -49,3 +49,26 @@ def test_ring_input_checks():
         ring(1e-5, gamma=1.5)
     with pytest.raises(ValueError):
         ring(1e-5, n_ports=0)
+
+
+def test_exit_head_needs_k_out_one_against_a_static_outlet():
+    """Large headers, one uniform branch flow: Bernoulli from a header at rest to a branch that ends at a fixed static pressure is
+    dp_static = dp_channel + (1 + K_in) rho u^2/2, which the model gives with K_out = 1."""
+    A, mt = 4.5e-6, 0.314
+    q = (mt / 9 / A) ** 2 / (2 * RHO)
+    level = lambda ko: -float(mf.distribute(9, mt, ring(1.0), ring(1.0), dp_lin, A, RHO, 0.5, ko).p_out.mean())   # noqa: E731
+    assert level(1.0) == pytest.approx(dp_lin(mt / 9) + 1.5 * q, rel=1e-6)
+    assert level(1.0) - level(0.0) == pytest.approx(q, rel=1e-6)
+
+
+def test_manifold_cfd_hand_checks_are_explained():
+    from bsep_sim.validation import handcalc as hc
+    cs = hc.manifold_cfd_checks()
+    assert len(cs) == 10 and not [c for c in cs if c.status == "does not line up"]
+    bare = [c for c in cs if c.status == "explained difference"]
+    assert [round(c.ratio, 3) for c in bare] == [0.956, 0.940]
+    full = [c for c in cs if c.quantity.startswith("Stub loss with entry")]
+    assert [c.ratio for c in full] == pytest.approx([1.003, 1.007], abs=1e-3)
+    # by hand: 0.5 rho u^2 = 37.95 kPa at 9.789 m/s, porous 4.187 bar, friction 0.25 bar, entry 0.190 bar
+    m = hc.MANIFOLD_CFD
+    assert (m["u"], m["q"], m["porous"]) == pytest.approx((9.789, 37948.0, 418723.0), rel=1e-4)

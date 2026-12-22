@@ -217,4 +217,4 @@ def safe_run_file(rel: str) -> Path:
 
 
 def load_yaml_file(p: Path):
-    return yaml.safe_load(p.read_text())
+    return yaml.safe_load(p.read_text(encoding="utf-8"))

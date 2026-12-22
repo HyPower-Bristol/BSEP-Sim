@@ -43,7 +43,7 @@ class FluidTable:
 
     @classmethod
     def from_csv(cls, path, p=None):
-        d = np.genfromtxt(path, delimiter=",", names=True)
+        d = np.genfromtxt(path, delimiter=",", names=True, encoding="utf-8")
         return cls(d["T_K"], d["rho_kg_m3"], d["cp_J_kgK"], d["k_W_mK"], d["mu_Pa_s"], d["h_J_kg"], p)
 
     @classmethod

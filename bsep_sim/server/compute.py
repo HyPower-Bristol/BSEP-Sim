@@ -446,7 +446,7 @@ def _feed_no_jacket(cfg, res):
 # --- tier 2 ---------------------------------------------------------------------------------------------------------
 def _march_key(cfg2):
     d = json.loads(cfg2.model_dump_json())
-    for k in ("name", "structures", "transient", "injector", "losses"):
+    for k in ("name", "structures", "transient", "injector", "losses", "feed_system"):
         d.pop(k, None)
     if d.get("feed"):
         for k in _FEED_ONLY:

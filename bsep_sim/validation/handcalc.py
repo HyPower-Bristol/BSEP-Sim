@@ -274,7 +274,7 @@ def _read_ratio(path):
     from pathlib import Path
     p = Path(path)
     p = p if p.is_absolute() else Path(__file__).resolve().parents[2] / p
-    rows = [ln.split(",") for ln in p.read_text().splitlines() if ln.strip() and not ln.startswith("#")][1:]
+    rows = [ln.split(",") for ln in p.read_text(encoding="utf-8-sig").splitlines() if ln.strip() and not ln.startswith("#")][1:]
     a = np.array([[float(v) for v in r[:2]] for r in rows])
     return a[:, 0], a[:, 1]
 
@@ -427,8 +427,10 @@ def _station_balance(res, gas, k, cool, st, i):
     return dict(x=x, Tb=Tb, p=p, Twg=Twg, Twc=Twc, q=q, hc=hc, hg=hg, re=re, pr=pr, eta=eta, k=km, sec=sec, b=b)
 
 
-def _segments(res, k, st):
-    """Darcy pressure drop in four segments (divergent, convergent+throat, half the cylinder twice), summed."""
+def _segments(res, k, st, subdiv=1):
+    """Darcy pressure drop in four segments (divergent, convergent+throat, half the cylinder twice), summed.
+    The friction gradient f G^2/(2 rho Dh) goes with about 1/area^2 and peaks at the throat, which is a segment end, so each
+    segment takes Simpson's rule over its two ends and its middle. subdiv splits every segment into equal parts."""
     con = res.contour
     x0, x1 = res.circuits[0]["x_range"]
     cyl_end = con.segments[0][2]
@@ -438,6 +440,7 @@ def _segments(res, k, st):
         cuts |= {k.split_outside[0] * con.r_t, k.split_outside[1] * con.r_t}
     edges = sorted(cuts, reverse=(k.direction == "counter"))
     edges = [e for e in edges if min(x0, x1) - 1e-12 <= e <= max(x0, x1) + 1e-12]
+    edges = [float(v) for a, b in zip(edges[:-1], edges[1:]) for v in np.linspace(a, b, subdiv + 1)[:-1]] + [edges[-1]]
     cool = res.circuits[0]["cool"]
     rows, dp_f, dp_a = [], 0.0, 0.0
     for xa, xb in zip(edges[:-1], edges[1:]):
@@ -445,16 +448,17 @@ def _segments(res, k, st):
         ds = math.hypot(xb - xa, rb - ra)
         pf = 0.5 * (1.0 / math.cos(_helix(k, con, xa)) + 1.0 / math.cos(_helix(k, con, xb)))
         L = ds * pf
-        sa, sb, sm = section(k, con, xa), section(k, con, xb), section(k, con, 0.5 * (xa + xb))
-        Ta, Tb_ = _interp_st(st, "T_b", xa), _interp_st(st, "T_b", xb)
-        pa_, pb_ = _interp_st(st, "p", xa), _interp_st(st, "p", xb)
-        A_, B_ = cool.state_Tp(Ta, pa_), cool.state_Tp(Tb_, pb_)
-        rho_m, mu_m = 0.5 * (A_.rho + B_.rho), 0.5 * (A_.mu + B_.mu)
-        mch = res.circuits[0]["mdot"] / (k.n_channels * _branches(k, con, 0.5 * (xa + xb)))
-        G = mch / sm["area"]
-        re = G * sm["dh"] / mu_m
-        f = _face_friction(k, con, 0.5 * (xa + xb), sm, re) if k.roughness_orientation else friction_factor(re, _rel_rough(k, sm["dh"]))
-        d_f = f * L / sm["dh"] * G * G / (2.0 * rho_m)
+        xm = 0.5 * (xa + xb)
+        sa, sb, sm = section(k, con, xa), section(k, con, xb), section(k, con, xm)
+        A_, B_, M_ = (cool.state_Tp(_interp_st(st, "T_b", x), _interp_st(st, "p", x)) for x in (xa, xb, xm))
+        mch = res.circuits[0]["mdot"] / (k.n_channels * _branches(k, con, xm))
+        grad = []
+        for x, s, b in ((xa, sa, A_), (xb, sb, B_), (xm, sm, M_)):
+            G = mch / s["area"]
+            re = G * s["dh"] / b.mu
+            f = _face_friction(k, con, x, s, re) if k.roughness_orientation else friction_factor(re, _rel_rough(k, s["dh"]))
+            grad.append(f / s["dh"] * G * G / (2.0 * b.rho))
+        d_f = L * (grad[0] + 4.0 * grad[2] + grad[1]) / 6.0
         Ga, Gb = mch / sa["area"], mch / sb["area"]
         d_a = 0.5 * (Ga + Gb) * (Gb / B_.rho - Ga / A_.rho)
         dp_f += d_f
@@ -873,19 +877,22 @@ def _cooling(res, gas, st, circ):
                        why="", guess="the code evaluates the fitted quadratic beyond its data (materials/liner.py Liner.conductivity "
                                      "passes allow_extrapolation=True for IN718) while the flag says the end value is held"))
     dp_h, dp_f, dp_a, srows = _segments(res, k, st)
+    dp_fine = _segments(res, k, st, subdiv=8)[0]
     dp_sim = circ["p_in"] - circ["p_out"]
     out.append(_mk(S, f"Jacket pressure drop ({len(srows)} segments)",
-                   "dp = sum [ f (L/Dh) G^2/(2 rho) + G (u_out - u_in) ], L = arc length / cos(helix), f from Haaland (rough: von Karman limit)",
-                   {"segments (x_a -> x_b mm: path L mm, Dh mm, Re, f)": "; ".join(
+                   "dp = sum [ L (g_a + 4 g_mid + g_b)/6 + G (u_out - u_in) ],  g = f G^2/(2 rho Dh),  L = arc length / cos(helix), f from Haaland "
+                   "(rough: von Karman limit)",
+                   {"segments (x_a -> x_b mm: path L mm, mid-segment Dh mm, Re, f)": "; ".join(
                        f"{r['xa'] * 1e3:.0f}->{r['xb'] * 1e3:.0f}: {r['L'] * 1e3:.0f}, {r['dh'] * 1e3:.2f}, {r['re']:.0f}, {r['f']:.4f}" for r in srows),
                     "helix angle": _v(math.degrees(_helix(k, res.contour, 0.0)), "deg"),
                     "roughness": ("Ra by print orientation (face angles by vectors) -> ks = 18 Ra - 0.05 Dh" if k.roughness_orientation else
                                   f"Ra {k.ra * 1e6:.1f} um -> ks = 18 Ra - 0.05 Dh" if k.ra is not None else f"{k.roughness * 1e6:.1f} um"),
                     "friction / acceleration parts": f"{dp_f / 1e5:.3f} / {dp_a / 1e5:.3f} bar"},
                    dp_h / 1e5, dp_sim / 1e5, "bar",
-                   f"Within 15 %: {len(srows)} segments with properties at segment ends, explicit friction law against "
+                   f"Within 15 %: Simpson's rule on {len(srows)} segments, explicit friction law against "
                    "Colebrook, straight chords for the arc length.", (0.85, 1.15),
-                   why="coarse segments and an explicit friction law on a channel whose density and area change strongly"))
+                   why="coarse segments and an explicit friction law on a channel whose density and area change strongly. The same "
+                       f"formula with each segment split in 8 gives {dp_fine / 1e5:.3f} bar (ratio {dp_fine / dp_sim:.3f})"))
     return out
 
 
@@ -1636,6 +1643,72 @@ def _root():
     return Path(__file__).resolve().parents[2]
 
 
+# Manifold CFD case (docs/verification/manifold-cfd-results.md): 9 stubs 1.5 x 3.0 x 40 mm, the last 30 mm a Darcy-Forchheimer
+# zone with f = 367.8 1/m, fed from a 6.4 mm square ring through a 6.4 mm square port 30 mm long.
+def _manifold_case():
+    rho, mu, n, a, b = 792.0, 2.0e-3, 9, 1.5e-3, 3.0e-3
+    mdot, side = 0.314, 6.4e-3
+    u = mdot / n / (rho * a * b)
+    dh = 2.0 * a * b / (a + b)
+    up = mdot / (rho * side ** 2)
+    q, qp = 0.5 * rho * u * u, 0.5 * rho * up * up
+    return dict(u=u, q=q, f=friction_factor(rho * u * dh / mu, 0.0), friction=friction_factor(rho * u * dh / mu, 0.0) * 0.040 / dh * q,
+                porous=0.5 * rho * 367.80 * 0.030 * u * u, up=up, qp=qp, fp=friction_factor(rho * up * side / mu, 0.0), side=side)
+
+
+MANIFOLD_CFD = _manifold_case()
+K_ENTRY = 0.5             # sharp-edged pipe entrance, on the pipe velocity head (textbook)
+
+
+def manifold_cfd_checks(folder=None) -> list[HandCheck]:
+    """Hand checks of the ring-manifold CFD pressures, coarse and fine mesh. `folder` holds coarse/ and fine/ summary.csv
+    (default data/verification/manifold_cfd)."""
+    import csv
+    from pathlib import Path
+    folder = Path(folder) if folder else _root() / "data/verification/manifold_cfd"
+    S, c = "Manifold CFD", MANIFOLD_CFD
+    q, qp = c["q"], c["qp"]
+    inp = {"fluid": "rho 792 kg/m3, mu 2e-3 Pa s", "stub": "1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m",
+           "flow": "0.314 kg/s over 9 stubs", "stub speed, head": f"{c['u']:.2f} m/s, {q / 1e3:.1f} kPa", "stub friction factor": _v(c["f"])}
+    out = []
+    for mesh in ("coarse", "fine"):
+        path = folder / mesh / "summary.csv"
+        if not path.is_file():
+            continue
+        with path.open(encoding="utf-8") as f:
+            sm = {r["quantity"]: float(r["value"]) for r in csv.DictReader(f)}
+        p_exit, p_in = sm["p_stub_exit_mean_Pa"], sm["p_stub_inlet_total_mean_Pa"]
+        cfd = (p_in - p_exit) / 1e5
+        out.append(_mk(S, f"Stub exit total pressure (= dynamic head), {mesh} mesh", "q = (1/2) rho u^2,  u = (mdot/9)/(rho A)", inp, q, p_exit,
+                       "Pa", "Within 5 %: static outlets at 0, so the exit total pressure is the dynamic head of a uniform stub flow.",
+                       (0.95, 1.05), why="non-uniform stub exit velocity"))
+        alpha = p_exit / q                 # <u^3>/<u>^3: the CFD's own flow-averaged exit head over the uniform one
+        bare = c["porous"] + c["friction"]
+        full = alpha * c["porous"] + c["friction"] + K_ENTRY * q
+        out.append(_mk(S, f"Stub inlet total to exit total (porous zone + wall friction), {mesh} mesh",
+                       "dp = (1/2) rho f_DF L u^2 (30 mm) + f (L/Dh)(rho u^2/2) over the full 40 mm",
+                       {**inp, "porous": _v(c["porous"] / 1e5, "bar"), "friction": _v(c["friction"] / 1e5, "bar")}, bare / 1e5, cfd, "bar",
+                       "Within 3 %: the porous coefficient was sized to 4.19 bar; wall friction adds about 0.25 bar.", (0.97, 1.03),
+                       why="two terms are missing. The flow separates at the sharp stub entry and mixes out downstream of the inlet plane "
+                           f"(K = 0.5, {K_ENTRY * q / 1e5:.2f} bar), and the porous loss goes with u^3 averaged over the section "
+                           f"(profile factor {alpha:.3f} from the exit head, {(alpha - 1) * c['porous'] / 1e5:.2f} bar). With both: "
+                           f"{full / 1e5:.3f} bar, ratio {full / 1e5 / cfd:.3f}"))
+        out.append(_mk(S, f"Stub loss with entry loss and velocity profile, {mesh} mesh",
+                       "dp = alpha (1/2) rho f_DF L u^2 + f (L/Dh) q + 0.5 q,  alpha = exit total pressure / q",
+                       {**inp, "alpha": _v(alpha), "K entry": "0.5 (sharp-edged entrance)"}, full / 1e5, cfd, "bar",
+                       "Within 3 %: every loss between the two planes is counted. alpha comes from the same CFD run (exit plane).", (0.97, 1.03)))
+        ring = c["qp"] * (1.0 + c["fp"] * 0.030 / c["side"]) + 0.25 * qp / 3.0
+        out.append(_mk(S, f"Port total to stub inlet total, {mesh} mesh",
+                       "dp = q_port (1 + f L/D) + (1/3) (q_port / 4)",
+                       {"port speed, head": f"{c['up']:.2f} m/s, {qp / 1e3:.1f} kPa", "port": "6.4 mm square, 30 mm long",
+                        "ring head": "half the flow each way, falling linearly to zero, lost at the turn into each stub: mean 1/3 of q_port/4"},
+                       ring / 1e5, sm["dp_ring_port_to_stub_inlet_mean_Pa"] / 1e5, "bar",
+                       "Within 20 %: the port jet head is taken as fully lost in the ring.", (0.8, 1.2)))
+        out.append(_mk(S, f"Total pressure from the port to the outlets, {mesh} mesh", "ring loss + stub loss + exit head", inp,
+                       (ring + full + alpha * q) / 1e5, sm["dp_total_port_to_outlet_Pa"] / 1e5, "bar", "Within 5 %.", (0.95, 1.05)))
+    return out
+
+
 def _load_cfd_module():
     import importlib.util
     path = _root() / "tools/handcalc_cfd.py"
@@ -1669,10 +1742,11 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
             field = euler2d.from_engine(res, plume=False)
             out += [(label, k) for k in flow_field_checks(field, res)]
     progress("flight")
-    fcfg = FlightConfig.model_validate(yaml.safe_load((root / flight_config).read_text()))
+    fcfg = FlightConfig.model_validate(yaml.safe_load((root / flight_config).read_text(encoding="utf-8")))
     out += [(fcfg.name, k) for k in flight_checks(fcfg)]
     progress("OpenFOAM and FE data")
-    out += [("data/verification", k) for k in _load_cfd_module().cfd_checks()]
+    out += [("data/verification", k) for k in manifold_cfd_checks()]
+    out += [("data/verification", k) for k in _load_cfd_module().cfd_checks() if k.sim != "Manifold CFD"]
     return out
 
 
@@ -1749,7 +1823,7 @@ def write(path="docs/verification/hand-calcs.md", **kw):
     from pathlib import Path
     p = Path(path)
     p = p if p.is_absolute() else _root() / p
-    p.write_text(render(collect(**kw)))
+    p.write_text(render(collect(**kw)), encoding="utf-8")
     return p
 
 
