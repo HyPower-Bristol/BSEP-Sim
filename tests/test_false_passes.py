@@ -529,7 +529,7 @@ def test_exit_code_of_run_and_report(tmp_path, capsys):
     assert cli.main(["run", demo, *out]) == 0
     is_open = "NOT CHECKED: " in capsys.readouterr().out
     assert cli.main(["run", demo, *out, "--strict"]) == (3 if is_open else 0)
-    assert cli.main(["run", thin, *out]) == 0 and "Wall strength" in capsys.readouterr().out.split("NOT CHECKED: ")[1]
+    assert cli.main(["run", thin, *out]) == 0 and "Wall strength" in capsys.readouterr().out.split("NOT CHECKED: ")[-1]
     assert cli.main(["run", thin, *out, "--strict"]) == 3
     assert cli.main(["run", short, *out]) == 3 and "FAILED: Fuel feed pressure" in capsys.readouterr().out
     assert cli.main(["report", short, *out, "--quick"]) == 3

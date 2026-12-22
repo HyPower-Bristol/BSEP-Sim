@@ -40,6 +40,7 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
+from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 from bsep_sim.textio import WORK
 
 G0 = 9.80665
@@ -347,8 +348,19 @@ def _status(value, limit, caution, kind):
     return st, margin, util
 
 
-CHUG_STATES = {0: "unconditionally stable", 1: "conditional: stable for the held lag", 2: "conditional: UNSTABLE for the held lag",
-               3: "conditional: no lag datum at this Pc (UNVALIDATED)", 4: "not evaluated (no injector CdA)"}
+CHUG_STATES = {0: "unconditionally stable", 1: "conditional: stable for the held lag, which belongs to another propellant or injector (UNVALIDATED)",
+               2: "conditional: UNSTABLE for the held lag", 3: "conditional: no lag datum at this Pc (UNVALIDATED)", 4: "NOT CHECKED (no injector CdA)",
+               5: "conditional: stable for the lag measured on this propellant and injector type"}
+# only a gain sum at or below 1 (any lag) or a lag of the same propellant and injector type is a pass
+CHUG_STATUS = {0: "ok", 1: "unvalidated", 2: "fail", 3: "unvalidated", 4: "n/a", 5: "ok"}
+CHUG = "chug (Wenzel-Szuch)"
+COOLANT_RE = "coolant side, lowest Reynolds number"
+
+
+def _wall_caution(L):
+    """Caution level of the hot wall, K: the held one, and at least the known shortfall of the 1-D wall below the limit unless the hardware carries a 2-D offset."""
+    v = [t for t in (L.T_wg_caution, None if L.T_wg_limit is None or L.wall_2d_offset else L.T_wg_limit - ONE_D_LOW) if t is not None]
+    return min(v) if v else None
 
 
 HOT_WALL = "hot wall temperature"
@@ -372,8 +384,9 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
 
     off = L.wall_2d_offset
     if q.get("T_wg_max") is not None:
-        add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution,
-            value=q["T_wg_max"] + off, note=(f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else ""))
+        caut = _wall_caution(L)
+        add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), caut,
+            value=q["T_wg_max"] + off, note="; ".join(v for v in (f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else "", "" if off else ONE_D_NOTE) if v))
         if L.T_wg_ceiling is not None:
             add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=q["T_wg_max"] + off)
         add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
@@ -384,6 +397,11 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         if q.get("chf_margin_min") is not None and math.isfinite(q["chf_margin_min"]):
             add("critical heat flux margin", "chf_margin_min", L.chf_margin_min, "min", "-",
                 ls.get("chf_margin_min", ""), L.chf_margin_caution)
+        re = q.get("coolant_re_min")
+        if re is not None:
+            lim = q["coolant_re_limit"]
+            out.append(LimitCheck(COOLANT_RE, re, lim, None, "-", "min", "ok" if re >= lim else "n/a", re - lim, lim / re,
+                                  "range of the coolant correlation (docs/models/regen-cooling.md)", q.get("coolant_re_note", "")))
     else:
         out.append(LimitCheck(HOT_WALL, None, L.T_wg_limit, L.T_wg_caution, "K", "max", "n/a", None, None, ls.get("T_wg_limit", ""),
                               "no wall temperature in this prediction"))
@@ -399,12 +417,12 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
             note=ls.get("separation_margin", ""))
     cs = q.get("chug_state")
     if cs is not None:
-        st = {0: "ok", 1: "ok", 2: "fail", 3: "unvalidated", 4: "n/a"}[int(cs)]
-        out.append(LimitCheck("chug (Wenzel-Szuch)", q.get("chug_sum"), 1.0, None, "|A|+|B|", "max", st,
+        st = CHUG_STATUS[int(cs)]
+        out.append(LimitCheck(CHUG, q.get("chug_sum"), 1.0, None, "|A|+|B|", "max", st,
                               None if q.get("chug_sum") is None else 1.0 - q["chug_sum"],
                               None if q.get("chug_sum") is None else q["chug_sum"],
                               "NASA TN D-3080; dead times have no first-principles value (docs/models/stability.md)",
-                              CHUG_STATES[int(cs)]))
+                              "; ".join(v for v in (CHUG_STATES[int(cs)], q.get("chug_note")) if v)))
     if q.get("burn_available") is not None and burn is not None:
         add("burn time available", "burn_available", burn, "min", "s", "tank volume / flow (Stand.fuel_tank_L, ox_tank_L), "
             "less start/stop use")
@@ -416,11 +434,12 @@ RANK = {"ok": 0, "caution": 1, "unvalidated": 2, "fail": 3}
 
 def not_shown(checks: list[LimitCheck]) -> list[str]:
     """Names of the checks that leave a prediction open: the hot wall without a strength limit or without a temperature, and any held
-    limit whose value is not known. A limit that is not held keeps its own row and does not enter, except the hot wall."""
+    limit whose value is not known, chugging without a lag of this propellant and injector type, and a coolant below the range of its
+    correlation. A limit that is not held keeps its own row and does not enter, except the hot wall."""
     if not checks:
         return ["no check was made"]
-    return [c.name for c in checks if (c.name == HOT_WALL and c.status in ("unvalidated", "n/a"))
-            or (c.status == "n/a" and c.limit is not None and not c.name.startswith("chug"))]
+    return [c.name for c in checks if (c.name in (HOT_WALL, CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a"))
+            or (c.status == "n/a" and c.limit is not None)]
 
 
 def verdict(checks: list[LimitCheck]) -> str:
@@ -783,7 +802,7 @@ class _Ctx:
         if S.ox_T is not None:
             o.update(ox_T=S.ox_T, ox_p=self.ox_p_cea)
         d["chamber"].update(thrust=None, r_t=hw.r_t)
-        d["structures"], d["transient"], d["injector"] = None, None, None
+        d["structures"], d["transient"], d["injector"], d["injector_face"] = None, None, None, None
         d["losses"] = None
         if S.p_jacket_out is not None:
             dp_inj_f, dp_orif_f = S.p_jacket_out - pc, 0.0
@@ -900,7 +919,9 @@ def _chug(ctx, pc, of, dp_f, dp_o, res):
     g = chug.gains(dp_o / pc, dp_f / pc, of, nu)
     sm = abs(g.A_o) + abs(g.B_f)
     out = dict(A_o=g.A_o, B_f=g.B_f, nu=nu, sum=sm, dp_ox_over_pc=dp_o / pc, dp_fuel_over_pc=dp_f / pc, a=0.5, b=0.5)
-    if chug.unconditionally_stable(g):
+    o, inj = ctx.hw.config.operating, ctx.hw.config.injector
+    same, about = chug.lag_match(o.oxidizer, o.fuel, o.fuel_water, None if inj is None else inj.type)
+    if sm <= 1.0:
         out.update(state=0, label=CHUG_STATES[0])
     else:
         lo, hi = chug.MATTHEWS_LOX_ETHANOL[0][0], chug.MATTHEWS_LOX_ETHANOL[-1][0]
@@ -909,11 +930,12 @@ def _chug(ctx, pc, of, dp_f, dp_o, res):
             theta = chug.gas_residence_time_gamma(ctx.hw.config.chamber.l_star if not ctx.hw.config.chamber.contour_xr
                                                   else res.contour.l_star(), res.cstar, res.perf.gamma_chamber)
             stable, tc = chug.stable_for_total_lag(g, theta, tau)
-            out.update(state=1 if stable else 2, label=CHUG_STATES[1 if stable else 2], tau_ms=tau * 1e3,
+            state = 2 if not stable else 5 if same else 1
+            out.update(state=state, label=CHUG_STATES[state], tau_ms=tau * 1e3, note=f"total lag {tau * 1e3:.2f} ms, {about}",
                        tau_crit_ms=None if math.isinf(tc) else tc * 1e3, theta_g_ms=theta * 1e3,
-                       lag_source="Matthews LOX/ethanol unlike doublet total lag, NASA SP-194 Fig 6.2.2a; no LOx/IPA swirl lag held")
+                       lag_source=about)
         else:
-            out.update(state=3, label=CHUG_STATES[3])
+            out.update(state=3, label=CHUG_STATES[3], note=f"{pc / BAR:.1f} bar is outside the {lo / BAR:.0f} to {hi / BAR:.0f} bar of the held data; {about}")
     return out, sm
 
 
@@ -929,11 +951,13 @@ def _side_load(res, pc, p_amb):
         out["steady_N"] = None
         out["steady_note"] = str(e)
     try:
-        pk = sideload.peak_side_load(res.contour, p_amb, g, list(np.linspace(2.0, max(pc / p_amb, 2.5), 60)))
+        pk = sideload.peak_side_load(res.contour, p_amb, g, sideload.ramp(pc, p_amb))
         out["start_peak_N"] = pk.force
         out["start_peak_at_pc_bar"] = pk.pc_over_pa * p_amb / BAR
         out["start_peak_note"] = ("largest Eq (21) load over the Pc ramp from 2 p_a to this Pc "
-                                  "(Schmucker separation; J-2S/J-2D qualitative basis, UNVALIDATED for small engines)")
+                                  "(Schmucker separation, UNVALIDATED). " + sideload.SCREEN_NOTE[0].upper() + sideload.SCREEN_NOTE[1:])
+        r = sideload.start_ramp(res.contour, pc, p_amb, g, 25)
+        out["start_ceiling_N"], out["start_ceiling_from_pc_bar"] = r["ceiling_peak"]["ceiling"], r["from_pc"] / BAR
     except ValueError as e:
         out["start_peak_N"] = None
         out["start_peak_note"] = str(e)
@@ -1236,6 +1260,12 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                             x_T_wc_max=float(st["x"][j]), q_max=float(st["q"].max()), Q_jacket=cr["Q"],
                             gas_side=getattr(res, "gas_side_label", ""), T0_gas=float(sm.get("T0_gas", float("nan"))))
         pred.stations = {k: st[k].tolist() for k in ("x", "q", "T_wg", "T_wc", "T_b", "p", "velocity", "h_c")}
+        from bsep_sim.engine import analysis as an
+        k = min(res.circuits, key=lambda c: min(leg.arrays()["Re"].min() for leg in c["legs"]))["cfg"]
+        n_low = int(sm["coolant_not_checked_stations"])
+        q.update(coolant_re_min=float(sm["coolant_Re_min"]), coolant_re_limit=an.RE_RANGE[k.correlation],
+                 coolant_re_note="" if not n_low else f"{n_low} of {int(sm['coolant_stations'])} stations are below the range of the correlation, lowest at x = {sm['coolant_Re_min_x_mm']:.0f} mm; "
+                 f"the hottest point is {'one of them' if sm['coolant_not_checked_at_hottest'] else 'not one of them'}")
         q.update(T_wg_max=pred.thermal["T_wg_max"], T_wc_max=pred.thermal["T_wc_max"], T_out=cr["T_out"],
                  tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"])
     # nozzle
@@ -1245,7 +1275,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     q["pe_over_psep"] = sm.get("pe_over_psep")
     # chug
     pred.chug, csum = _chug(ctx, pc, of, dp_f, dp_o, res)
-    q.update(chug_state=pred.chug["state"], chug_sum=csum)
+    q.update(chug_state=pred.chug["state"], chug_sum=csum, chug_note=pred.chug.get("note"))
     pred.propellant = _propellant(ctx, mf, mo)
     q["burn_available"] = pred.propellant["burn_available_s"]
     if startup and ctx.cooled:
@@ -1279,7 +1309,7 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
     with the march's own Colebrook friction, section and path length (heat/regen.py); constant properties at (T, p)
     from CoolProp (WATER, ETHANOL) or the IPA model. Header and manifold losses are not included."""
     from bsep_sim.engine import analysis as an
-    from bsep_sim.heat import regen
+    from bsep_sim.heat import curvature, regen
     cfg = hw.as_built_config()[0]
     if cfg.cooling is None:
         raise ValueError("hardware has no cooling jacket")
@@ -1307,6 +1337,8 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
             G = mdot / ch.n / m / area
             re = G * dh / mu
             fr = regen.colebrook(re, ch.rel_roughness(dh))
+            if ch.curvature is not None:
+                fr *= curvature.friction_factor_ratio(re, dh, ch.curvature(x))
             a.append(fr / dh * G * G / (2.0 * rho) * ch.path_factor(x))
         s = np.hypot(np.diff(xs), np.diff(rs))
         dp += float(np.sum(0.5 * (np.array(a[:-1]) + np.array(a[1:])) * s))
@@ -1448,7 +1480,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
 # --- envelope --------------------------------------------------------------------------------------------------------
 
 NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min",
-             "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available")
+             "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available", "coolant_re_min", "coolant_re_limit")
 
 
 def _node(args):
@@ -1513,7 +1545,7 @@ def envelope_grid(hw: Hardware, pc, of, base: dict | None = None, workers: int =
         from bsep_sim.nozzle.extension import NozzleSwap, change_from_dict
         nz = change_from_dict(nozzle)
         nz = {"swap": nz.model_dump(mode="json")} if isinstance(nz, NozzleSwap) else nz.model_dump(mode="json")
-    key = hashlib_sha(json.dumps([hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else []), sort_keys=True, default=str))
+    key = hashlib_sha(json.dumps([list(NODE_KEYS), hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else []), sort_keys=True, default=str))
     f = CACHE_DIR / f"envelope_{key}.npz"
     if cache and f.exists():
         return EnvelopeGrid.load(f)
@@ -1573,7 +1605,7 @@ class EnvelopeMap:
 def _limit_defs(hw: Hardware, burn):
     L, S = hw.limits, hw.stand
     ls, ss = L.source, S.source
-    d = [(HOT_WALL, "T_wg_max", L.T_wg_limit, L.T_wg_caution, "max", 1.0, ls.get("T_wg_limit", ""), L.wall_2d_offset),
+    d = [(HOT_WALL, "T_wg_max", L.T_wg_limit, _wall_caution(L), "max", 1.0, ls.get("T_wg_limit", ""), L.wall_2d_offset),
          (HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, None, "max", 1.0, ls.get("T_wg_ceiling", ""), L.wall_2d_offset),
          ("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, None, "max", 1.0, ls.get("T_wc_limit", ""), 0.0),
          ("coolant outlet temperature", "T_out", L.T_coolant_out_limit, None, "max", 1.0, ls.get("T_coolant_out_limit", ""), 0.0),
@@ -1601,17 +1633,59 @@ def _short_reason(r: str) -> str:
     return r[:90]
 
 
+CHUG_FAIL = "chug (conditional, held lag)"
+CHUG_OPEN = "chug not shown stable"
+COOLANT_OPEN = "coolant side not checked, low Reynolds number"
+BOIL_OPEN = "boiling not resolved between grid fires"
+
+
+def _corners(g, F, PC, OF):
+    """Over the grid nodes that carry weight at each fine point: (bilinear value, or the lowest one when a corner is infinite, any infinite, any finite)."""
+    def side(ax, v):
+        i = np.clip(np.searchsorted(ax, v, side="right") - 1, 0, len(ax) - 2)
+        f = (v - ax[i]) / (ax[i + 1] - ax[i])
+        return i, f
+    (i, a), (j, b) = side(g.pc, PC), side(g.of, OF)
+    low, mean, inf_, fin = np.full(PC.shape, np.inf), np.zeros(PC.shape), np.zeros(PC.shape, bool), np.zeros(PC.shape, bool)
+    for di, wa in ((0, 1.0 - a), (1, a)):
+        for dj, wb in ((0, 1.0 - b), (1, b)):
+            on = wa * wb > 1e-9
+            v = F[i + di, j + dj]
+            low = np.where(on & ~np.isnan(v), np.minimum(low, v), low)
+            mean = mean + np.where(on, wa * wb * np.where(np.isposinf(v), 0.0, v), 0.0)          # NaN when a corner that carries weight is not known
+            inf_ |= on & np.isposinf(v)
+            fin |= on & np.isfinite(v)
+    return np.where(inf_, low, mean), inf_, fin
+
+
+def grid_line(lo, hi, n, at=None):
+    """n even grid values from lo to hi. The inner one nearest to `at` (the design point) is moved onto it, so a fire is solved there and is not filled in."""
+    v = np.linspace(lo, hi, n)
+    if at is not None and n > 2 and v[0] < at < v[-1]:
+        v[1 + int(np.argmin(np.abs(v[1:-1] - at)))] = at
+    return v
+
+
+def _fine(ax, n):
+    """n map values over a grid axis, even but for the ones nearest to a grid value, which take that value: the map shows the solved fires themselves."""
+    v = np.linspace(ax[0], ax[-1], n)
+    if n >= 2 * len(ax):
+        for a in ax[1:-1]:
+            v[int(np.argmin(np.abs(v - a)))] = a
+    return v
+
+
 def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", burn: float | None = None,
                  points: list | None = None) -> EnvelopeMap:
     """Interpolate the node grid to a fine grid (bilinear; a fine cell touching an unsolved node is infeasible with that
-    node's reason) and apply the hardware's limits. axis 'pc' (x = Pc bar) or 'mdot' (x = total flow kg/s). Milliseconds."""
+    node's reason) and apply the hardware's limits. The two boiling margins are infinite above the critical pressure of the coolant and cannot be
+    blended across it: a cell with grid fires on both sides takes the lowest margin of its corners, and reads unvalidated when that one still passes. axis 'pc' (x = Pc bar) or 'mdot' (x = total flow kg/s). Milliseconds."""
     from scipy.interpolate import RegularGridInterpolator as RGI
     if hw.fingerprint() != g.fingerprint:
         raise ValueError("this node grid was computed for a different hardware (fingerprint differs); re-run envelope_grid")
     if len(g.pc) < 2 or len(g.of) < 2:
         raise ValueError("need at least 2 nodes in each of Pc and O/F")
-    pcf = np.linspace(g.pc[0], g.pc[-1], n_pc)
-    off = np.linspace(g.of[0], g.of[-1], n_of)
+    pcf, off = _fine(g.pc, n_pc), _fine(g.of, n_of)
     mt = g.fields["mdot_fuel"] + g.fields["mdot_ox"]
     interp = lambda F, pts: RGI((g.pc, g.of), F, method="linear", bounds_error=False, fill_value=np.nan)(pts)
     if axis == "pc":
@@ -1635,6 +1709,11 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     F = {k: interp(g.fields[k], pts).reshape(PC.shape) for k in NODE_KEYS if k != "chug_state"}
     cs = RGI((g.pc, g.of), np.nan_to_num(g.fields["chug_state"], nan=4.0), method="nearest")(pts).reshape(PC.shape)
     F["chug_state"] = cs
+    open_boil = np.zeros(PC.shape, bool)
+    for k in ("tsat_margin_min", "chf_margin_min"):
+        F[k], some_inf, some_fin = _corners(g, g.fields[k], PC, OF)
+        if k == "chf_margin_min":                        # a coolant that reaches saturation has already stopped the grid fire
+            open_boil = some_inf & some_fin
     F["pc"] = PC
     F["of"] = np.asarray(OF, float)
     bad = ~np.isfinite(interp(np.where(g.ok, 1.0, np.nan), pts)).reshape(PC.shape)
@@ -1652,20 +1731,23 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     worst = np.zeros(PC.shape)
     worst_name = np.full(PC.shape, "", dtype=object)
     status = np.full(PC.shape, "ok", dtype=object)
-    for name, key, lim, caut, kind, sc, src, off_ in _limit_defs(hw, burn):
+    rated = [("chamber pressure", "pc", hw.limits.pc_max, None, "max", 1.0, hw.limits.source.get("pc_max", "rated pressure"), 0.0)]          # as in limit_checks
+    for name, key, lim, caut, kind, sc, src, off_ in rated + _limit_defs(hw, burn):
         v = F[key] + off_
         if lim is None or not np.isfinite(v).any():
             continue
         with np.errstate(invalid="ignore", divide="ignore"):
             u = v / lim if kind == "max" else lim / np.where(v > 0, v, np.nan)
         util[name], sources[name] = u, src
-        beyond = np.nan_to_num(u, nan=0.0) > 1.0
+        tol = 1e-9 * abs(lim)                                          # a map point on the limit is at the limit
+        beyond = (v > lim + tol) if kind == "max" else (v < lim - tol)          # false where v is not known; a margin below a limit of 0 has no utilisation
         near = np.zeros_like(beyond)
         if caut is not None:
             near = (v > caut) if kind == "max" else (v < caut)
         status = np.where(beyond, "fail", np.where(near & (status != "fail"), "caution", status))
-        better = np.nan_to_num(u, nan=0.0) > worst
-        worst = np.where(better, np.nan_to_num(u, nan=0.0), worst)
+        u0 = np.where(beyond, np.maximum(np.nan_to_num(u, nan=0.0), 1.0 + 1e-9), np.nan_to_num(u, nan=0.0))
+        better = u0 > worst
+        worst = np.where(better, u0, worst)
         worst_name = np.where(better, name, worst_name)
     wall_open = (status != "fail") & (~np.isfinite(F["T_wg_max"]) | (hw.limits.T_wg_limit is None))
     status = np.where(wall_open, "unvalidated", status)
@@ -1674,7 +1756,16 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         sources[HOT_WALL_OPEN] = hw.limits.source.get("T_wg_limit", "") if hw.limits.T_wg_limit is None else "no wall temperature in these grid fires"
     chug_fail = F["chug_state"] == 2
     status = np.where(chug_fail, "fail", status)
-    worst_name = np.where(chug_fail, "chug (conditional, held lag)", worst_name)
+    worst_name = np.where(chug_fail, CHUG_FAIL, worst_name)
+    with np.errstate(invalid="ignore"):
+        slow = F["coolant_re_min"] < F["coolant_re_limit"]
+    for open_, name in ((slow, COOLANT_OPEN), (open_boil, BOIL_OPEN), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
+        here = open_ & (status != "fail")
+        status = np.where(here, "unvalidated", status)
+        worst_name = np.where(here, name, worst_name)
+    sources[CHUG_OPEN] = "gain sum above 1, and the held lag belongs to another propellant, injector or pressure (docs/models/stability.md)"
+    sources[COOLANT_OPEN] = "the lowest coolant Reynolds number is below the range of the correlation (docs/models/regen-cooling.md)"
+    sources[BOIL_OPEN] = "grid fires on both sides of the coolant's critical pressure: add chamber pressures between them"
     status = np.where(bad, "infeasible", status)
     worst_name = np.where(bad, why, worst_name)
     allowed = (status == "ok") | (status == "caution")
@@ -1795,12 +1886,13 @@ class TestPlan:
         return [dict(f) for f in self.fires]
 
     def to_csv(self, path):
+        from bsep_sim.textio import csv_row
         rows = [{k: (" | ".join(v) if isinstance(v, list) else v) for k, v in r.items() if not isinstance(v, dict) and not (isinstance(v, list) and v and isinstance(v[0], dict))} for r in self.rows()]
         keys = list(dict.fromkeys(k for r in rows for k in r))
         with open(path, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, keys)
             w.writeheader()
-            w.writerows(rows)
+            w.writerows(map(csv_row, rows))
         return Path(path)
 
     def to_html(self, path):
@@ -2383,7 +2475,8 @@ def _print_prediction(p: FirePrediction):
         print(f"  wall: T_wg max {t['T_wg_max']:.0f} K at x {t['x_T_wg_max'] * 1e3:.0f} mm; T_wc max {t['T_wc_max']:.0f} K; q max {t['q_max'] / 1e6:.1f} MW/m2")
     n = p.nozzle
     print(f"  nozzle: {'SEPARATED' if n['separated'] else 'full flow'}, pe/p_sep {g(n['pe_over_psep'])}; side load steady {g(n['side_load'].get('steady_N'), 0)} N, "
-          f"start-up peak {g(n['side_load'].get('start_peak_N'), 0)} N")
+          f"start-up peak {g(n['side_load'].get('start_peak_N'), 0)} N (published screen, up to 20 times below measured loads of small nozzles), ceiling {g(n['side_load'].get('start_ceiling_N'), 0)} N "
+          f"above {g(n['side_load'].get('start_ceiling_from_pc_bar'), 1)} bar, lower pressures NOT CHECKED. Side loads UNVALIDATED")
     print(f"  chug: {p.chug['label']}" + (f" (|A|+|B| {p.chug['sum']:.2f})" if p.chug.get('sum') else ""))
     pr = p.propellant
     print(f"  propellant for {pr['burn_s']:g} s: LOx {pr['ox_used_kg']:.2f} kg, fuel {pr['fuel_used_kg']:.2f} kg; burn time available {g(pr['burn_available_s'], 1)} s")
@@ -2396,7 +2489,12 @@ def _print_prediction(p: FirePrediction):
     for ck in p.checks:
         v = "-" if ck.value is None else f"{ck.value:.4g}"
         l = "none held" if ck.limit is None else f"{ck.limit:.4g}"
-        print(f"    {ck.status.upper():11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
+        word = "NOT CHECKED" if ck.status == "n/a" else ck.status.upper()
+        print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
+        if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:
+            print(f"{'':16s}{ONE_D_NOTE}")
+        if ck.name in (CHUG, COOLANT_RE) and ck.status != "ok" and ck.note:
+            print(f"{'':16s}{ck.note}")
     print("  flags:")
     for fl in p.flags:
         print("   -", fl)
@@ -2437,6 +2535,8 @@ def cli_main(a) -> int:
         if a.ox_T_c is not None:
             base["ox_T"] = a.ox_T_c + 273.15
         base["p_amb"] = a.p_amb * BAR if a.p_amb else P_STD
+        if a.jacket_orifice_mm2 is not None:
+            base["jacket_orifice_cda"] = a.jacket_orifice_mm2 * 1e-6
         g = envelope_grid(hw, [v * BAR for v in _span(a.pc)], _span(a.of), base, workers=a.workers, nozzle=nz)
         pts = []
         for s in (a.points or []):
@@ -2446,6 +2546,8 @@ def cli_main(a) -> int:
         names = sorted({str(x) for x in m.limiting.ravel() if x})
         sym = {n: chr(ord("A") + i) for i, n in enumerate(names)}
         print(f"envelope {hw.name}: {len(g.pc)} x {len(g.of)} nodes in {g.seconds:.0f} s; map in ms.   '.' = allowed, '+' = allowed with caution, letter = not allowed")
+        if a.jacket_orifice_mm2 is not None:
+            print(f"jacket outlet orifice CdA {a.jacket_orifice_mm2:g} mm2 on every grid fire")
         print(f"rows O/F (top = high), columns {'Pc bar' if a.axis == 'pc' else 'total flow kg/s'} {m.x[0]:.3g} to {m.x[-1]:.3g}")
         step_i = max(1, len(m.x) // 60)
         for j in range(len(m.of) - 1, -1, -max(1, len(m.of) // 20)):

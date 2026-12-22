@@ -133,7 +133,7 @@ def test_change_validation_errors():
     with pytest.raises(ValueError, match="theta_e_deg"):
         ex.NozzleChange(eps=15.0, shape="bell")
     with pytest.raises(ValueError, match="not held with a source"):
-        ex.NozzleChange(eps=15.0, material="C-103")
+        ex.NozzleChange(eps=15.0, material="steel")
     with pytest.raises(ValueError, match="key=value"):
         ex.spec_from_string("eps", "extend")
 
@@ -269,7 +269,7 @@ def test_lowest_chamber_pressure_that_flows_full(op, con, gas):
     pf = m.pc_over_pa_full_flow()
     assert 24.0 < pf < 30.0                                    # about 27 bar at sea level for the demo nozzle extended to 9
     for k, sepd in ((0.97, True), (1.03, False)):
-        op2 = ex.OpPoint.from_values(SimpleNamespace(config=SimpleNamespace(operating=SimpleNamespace(ipa_dfh_source=op.dfh, frozen=op.frozen, prop=op.prop),
+        op2 = ex.OpPoint.from_values(SimpleNamespace(config=SimpleNamespace(operating=SimpleNamespace(ipa_dfh_source=op.dfh, frozen=op.frozen, prop=op.prop, finite_area=False, freeze_eps=None),
                                                       chamber=SimpleNamespace(eps=6.0)), throat_area=op.A_t, r_t=op.r_t),
                                      k * pf * 101325.0, op.of, op.eta)
         m2 = ex.NozzleModel(geo.contour, op2, 0.99, losses=False)
@@ -330,8 +330,8 @@ def test_extension_cooling_modes_on_demo(hw, pred, op, con, gas):
 
 
 def test_unheld_materials_are_refused():
-    assert set(ex._materials()) == {"IN718", "CuCrZr"}
-    for m in ("C-103", "graphite", "titanium", "steel", "carbon-carbon"):
+    assert set(ex._materials()) == {"IN718", "CuCrZr", "C103", "Ti6Al4V", "Graphite_ATJS", "CarbonCarbon"}
+    for m in ("L605", "steel", "graphite"):
         with pytest.raises(ValueError, match="not held with a source"):
             ex.NozzleChange(eps=15.0, material=m)
 
@@ -384,7 +384,7 @@ def test_new_nozzle_comparison_uses_fig_4_14_angles(ev25):
     a, b = ex.rao_angles(6.0, 0.85), ex.rao_angles(9.069, 0.85)
     assert a[0] < b[0] < thn and a[1] > b[1] > the
     assert n["length"] < ev25.geometry["length_total"]           # the full new nozzle is shorter than the extended one
-    with pytest.raises(ValueError, match="digitised nodes"):
+    with pytest.raises(ValueError, match="covers area ratio"):
         ex.rao_angles(60.0, 0.85)
 
 

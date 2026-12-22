@@ -16,7 +16,7 @@ pytest.importorskip("uvicorn")
 websockets = pytest.importorskip("websockets")
 
 from bsep_sim.engine import analysis as an  # noqa: E402
-from bsep_sim.server import compute, inputs, jsonio, perf, quantities  # noqa: E402
+from bsep_sim.server import compute, inputs, jsonio, perf, quantities, workers  # noqa: E402
 
 DEMO = inputs.CONFIGS / "demo_3kN_40bar.yaml"
 
@@ -264,6 +264,90 @@ def test_ws_newer_patch_cancels_older(server, d):
     assert t2 == [2]
 
 
+@pytest.mark.parametrize("msg, says", [
+    (dict(states={"of": {"state": "fixed", "value": 100.0}}), "CEA returned no solution"),      # the first three got no answer at all (#10)
+    (dict(states={"eps": {"state": "fixed", "value": 5000.0}}), "far outside its usual range"),
+    (dict(states={"pc": {"state": "fixed", "value": 1000.0}}), "far outside its usual range"),
+    (dict(states={"d_t": {"state": "fixed", "value": 1e300}}), "far outside its usual range"),
+    (dict(states=3), "quantity states"),
+    (dict(patch={"chamber.eps.x": 1}), "has no fields"),
+    (dict(options=[1]), "expected an object"),
+    (dict(options=dict(limits={"l_star": {"min": "a"}})), "expected a number"),
+    (dict(preset="no_such_preset"), ""),
+])
+def test_ws_answers_every_patch_and_stays_open(server, d, msg, says):
+    """An input the model has no answer for is reported, and the same socket then serves the next good input."""
+    msgs = [dict(type="patch", v=1, **dict(dict(config=d) if "preset" not in msg else {}, **msg))]
+    out = asyncio.run(_collect(server, msgs, lambda m: m.get("v") == 1, timeout=30))
+    m = out[-1][1]
+    assert m["type"] in ("validation", "error"), m
+    text = m["error"]["message"] if m["type"] == "error" else m["errors"][0]["message"]
+    assert text and says.lower() in text.lower() and (m["type"] == "validation" or m["error"]["code"] != "server"), m
+    msgs.append(dict(type="patch", v=2, config=d, states={}, options=dict(tier2=False)))
+    out = asyncio.run(_collect(server, msgs, lambda m: m.get("v") == 2, timeout=30))
+    assert out[-1][1]["type"] == "tier1"
+
+
+NOZZLE_INPUTS = {"chamber.eps": (1.0001, 1e4), "chamber.contraction": (1.0001, 1e4), "chamber.l_star": (0.01, 1e300), "chamber.theta_conv_deg": (0.01, 89.99),
+                 "chamber.r_cu_over_rt": (0.0, 100.0), "chamber.r1_over_rt": (0.0, 100.0), "chamber.r2_over_rt": (0.0, 1e300), "chamber.theta_n_deg": (0.1, 120.0),
+                 "chamber.theta_e_deg": (0.01, 89.0), "chamber.l_frac": (0.01, 1.2), "chamber.alpha_deg": (1e-300, 90.0), "chamber.thrust": (1e-9, 1e300),
+                 "chamber.moc_gamma": (1.0, 1.7), "chamber.lambda_div": (1e-9, 1.1), "operating.p_amb": (1e-300, 1e9), "operating.pc": (1.0, 1e300)}
+CONTOURS = {"parabola": {}, "cone": {"chamber.alpha_deg": 15.0}, "tic": {}}
+
+
+@pytest.mark.parametrize("contour", CONTOURS)
+def test_nozzle_inputs_at_limits_and_invalid_give_results_or_a_message(d, contour):
+    """Every Nozzle and chamber input, for each contour option: a complete result or a message, never a server fault (#10)."""
+    from bsep_sim.server import app
+    base = inputs.apply_patch(d, {"cooling": None, "chamber.divergent": contour, **CONTOURS[contour]})
+    for path, ends in NOZZLE_INPUTS.items():
+        for v in (*ends, None, "", "abc", [], {}, float("nan"), float("inf"), -1.0, 0.0):
+            try:
+                cfg, errs = inputs.validate(inputs.apply_patch(base, {path: v}))
+                if cfg is None:
+                    assert errs and all(e["message"] for e in errs), (path, v)
+                    continue
+                r = json.loads(jsonio.dumps(compute.tier1(cfg)))
+            except Exception as e:      # noqa: BLE001 - sorted by the server's own rule
+                code, body = app.classify(e)
+                assert code == 422 and body["error"]["message"], (path, v, e)
+                continue
+            gaps = [k for k in ("isp_sl", "cstar", "thrust", "mdot", "pe") if r["perf"][k] is None]
+            assert not gaps and len(r["geometry"]["contour_x_mm"]) > 10 and None not in r["geometry"]["contour_r_mm"], (path, v, gaps)
+
+
+@pytest.mark.parametrize("contour", CONTOURS)
+def test_extreme_chamber_lengths_name_the_input(d, contour):
+    """L* of 1e300 m merged the whole throat into one point and the server failed with an IndexError."""
+    base = inputs.apply_patch(d, {"cooling": None, "chamber.divergent": contour, **CONTOURS[contour]})
+
+    def run(v):
+        cfg, errs = inputs.validate(inputs.apply_patch(base, {"chamber.l_star": v}))
+        assert cfg is not None, errs
+        return compute.tier1(cfg)
+
+    for v in (1e-300, 1e-3, 0.05, 1e5, 1e8, 1e16, 1e300, 1.7e308):
+        with pytest.raises(ValueError, match=r"chamber\.l_star.* too (short|long)"):
+            run(v)
+    usual = run(1.0)
+    for v in (0.3, 10.0, 1000.0):
+        r = run(v)
+        assert r["geometry"]["l_star"] == pytest.approx(v, rel=1e-3)
+        assert r["perf"]["pe_over_psep"] == pytest.approx(usual["perf"]["pe_over_psep"], rel=1e-9)
+        assert sum(x > 0 for x in r["geometry"]["contour_x_mm"]) == sum(x > 0 for x in usual["geometry"]["contour_x_mm"])
+
+
+@pytest.mark.parametrize("path,value,names", [("operating.pc", 1e30, "operating.pc"), ("chamber.thrust", 1e-9, "chamber.thrust"), ("chamber.thrust", 1e30, "chamber.thrust"),
+                                               ("chamber.r_t", 1e-12, "chamber.r_t"), ("chamber.r_t", 1e6, "chamber.r_t")])
+def test_an_input_that_leaves_no_throat_to_draw_is_named(d, path, value, names):
+    """operating.pc = 1e30 was answered with "L* of 1 m is too long"."""
+    cfg, errs = inputs.validate(inputs.apply_patch(d, {"cooling": None, path: value, **({"chamber.thrust": None} if path == "chamber.r_t" else {})}))
+    assert cfg is not None, errs
+    with pytest.raises(ValueError, match="throat radius") as e:
+        compute.tier1(cfg)
+    assert names in str(e.value) and "L*" not in str(e.value)
+
+
 def test_ws_validation_and_states_errors(server, d):
     out = asyncio.run(_collect(server, [dict(type="patch", v=1, config=d, patch={"operating.pc": -5})], lambda m: m["type"] in ("validation", "tier1")))
     assert out[-1][1]["type"] == "validation" and out[-1][1]["errors"][0]["path"] == "operating.pc"
@@ -273,3 +357,24 @@ def test_ws_validation_and_states_errors(server, d):
                                               options=dict(tier2=False))], lambda m: m["type"] in ("validation", "tier1")))
     q = out[-1][1]["data"]["quantities"]
     assert q["solved"]["d_t"] > 0 and out[-1][1]["data"]["perf"]["thrust"] == pytest.approx(1500.0)
+
+
+def test_code_stamp_never_walks_the_tree_in_the_caller_twice(monkeypatch):
+    """The walk took seconds on an external drive and ran on the event loop, so every solve waited for it."""
+    release = threading.Event()
+
+    def slow_walk():
+        release.wait(10.0)
+        return 2.0
+
+    monkeypatch.setattr(workers, "_stamp_cache", [time.monotonic() - 60.0, 1.0])
+    monkeypatch.setattr(workers, "_walk_stamp", slow_walk)
+    start = time.monotonic()
+    assert workers.code_stamp() == 1.0
+    assert time.monotonic() - start < 1.0
+    release.set()
+    for _ in range(100):
+        if workers._stamp_cache[1] == 2.0:
+            break
+        time.sleep(0.02)
+    assert workers.code_stamp() == 2.0
