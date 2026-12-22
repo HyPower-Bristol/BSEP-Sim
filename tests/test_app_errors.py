@@ -78,3 +78,24 @@ def test_channel_problem_shows_its_message():
     js = "const FIX = {}, nf = (v, d) => v.toFixed(d);" + body + "console.log(JSON.stringify([FIX.problem({x_mm: 1, message: 'no channel floor'}), FIX.problem('Circuit 1: no roof')]))"
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == ["No channel floor", "No roof"]
+
+
+def test_a_limit_table_that_fails_is_reported_and_logged(monkeypatch, caplog):
+    """The test plan dropped its red lines without a word when the table could not be built (issue #39)."""
+    from types import SimpleNamespace
+    from bsep_sim.engine import offdesign as od
+    from bsep_sim.server import tier3
+    plan = SimpleNamespace(notes=("a note",), spread={}, rows=lambda: [], to_html=lambda p: Path(p).write_text("<html></html>", encoding="utf-8"))
+    hw = SimpleNamespace(name="demo", config=SimpleNamespace(operating=SimpleNamespace(p_amb=101325.0)))
+    ctx = SimpleNamespace(own_progress=lambda: None, progress=lambda *a: None, check=lambda: None)
+    monkeypatch.setattr(tier3, "_hardware", lambda cfg, p: hw)
+    monkeypatch.setattr(tier3, "_setting", lambda *a: None)
+    monkeypatch.setattr(od, "plan_fires", lambda *a, **k: plan)
+
+    def broken(*a):
+        raise KeyError("T_wg_max")
+
+    monkeypatch.setattr(od, "_limit_defs", broken)
+    r = tier3.plan(None, dict(fires=[{}]), ctx)
+    assert r["real_limits"] == [] and "red-line limit table could not be built" in r["notes"][-1]
+    assert "red-line limit table" in caplog.text
