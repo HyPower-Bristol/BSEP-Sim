@@ -123,6 +123,29 @@ At `fine` the plume does not affect it, shown on the JPL 30-15 nozzle.
 
 The recorded value of the reference case in `data/verification/euler2d/jpl_summary.csv` is 0.00771.
 
+## Fast solver at exit Mach numbers 2 to 3
+
+### Plan
+
+This section was written on 2026-12-22, before Fig 8 of the report was read for these Mach numbers and before any run. The two points of the table above are at exit Mach number 1.5. A rocket nozzle at sea level has 2.5 to 3.
+
+| Choice | Value |
+|---|---|
+| Measured points | every readable open or half-filled symbol of [NASA TR R-6](../sources/nozzle/19980228067.md) Fig 8 at exit Mach numbers 2.0, 2.5 and 3.0 with a nozzle angle of 5 to 20°, for an exit pressure of 0.8 to 6 times ambient |
+| Left out | an angle of 0°, because the contour of those nozzles is not printed |
+| Quantity | distance on the axis from the exit to the normal shock, or to the point where the shocks cross when there is no normal shock, over the exit diameter |
+| Same quantity in the solver | the steepest point of the first main pressure rise on the axis |
+| Exit pressure | static pressure at the nozzle wall just before the exit, as in the report. The report works it out from the measured total pressure and the design Mach number, and so does the comparison |
+| Solver | `bsep_sim.cfd.euler2d` with its plume, quality `fine`, air. The last state of the iteration counts |
+| Nozzle | cone with the printed angle and the area ratio of the Mach number. The throat rounding is not printed, and 1.5 throat radii before and 0.4 after the throat are taken |
+
+| Check | Limit |
+|---|---|
+| Points within 10 % of the measured distance | at least 90 % of them |
+| Largest difference | 20 % |
+
+A point without a shock in the solver counts as outside. `fast` is worked out as well and has no limit. The gas is air with a ratio of heat capacities of 1.4, where exhaust gas has 1.2 to 1.25, so a pass covers the shock pattern and not the exhaust of a rocket.
+
 ## Is there thrust to gain by reshaping the demo nozzle?
 
 Fast solver without the plume, 34 shapes of the demo nozzle, `data/verification/plume/demo_nozzle_scan.csv` (2026-12-22). Change of thrust per mass flow against the start (24 and 9 deg, 85 % length, area ratio 6). Friction and the weight and heat load of a longer nozzle are left out, so a longer nozzle looks better here than it is.
