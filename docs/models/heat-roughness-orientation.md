@@ -109,6 +109,8 @@ The last check shows that the values were read correctly. Both numbers come from
 
 ## Validation
 
+Eq. (2) was compared with measured water flow in 45 printed channels of 2.5 to 3 mm, from another process and alloy. The answer is open, and it is read as a fail. Eq. (2) was fitted to a surface roughness with the waviness taken out by a fit of unstated cut-off. The two nearest roughness values of the source give 1.43 and 1.14 times the measured pressure drop in the median of the 11 as-built channels, against a limit of 20 %. With the filtered value 6 of the 45 channels read below 0.8, down to 0.70, which is the unsafe side for the feed pressure. [Printed channels](../verification/printed-channel-friction.md) has the comparison. The roughness by print angle stays UNVALIDATED.
+
 None. No pressure drop of a printed channel with known faces has been compared.
 
 ## References
