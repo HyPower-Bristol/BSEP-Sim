@@ -43,6 +43,7 @@ def _demo_plume(cells):
 
 # Mach number and pressure ratio of a measured point of NASA TR R-6 Fig 8
 SONIC, MACH15 = plume_case.Jet(1.0, 9.8), plume_case.Jet(1.5, 5.99)
+MACH20, MACH25, MACH30 = plume_case.Jet(2.0, 3.13), plume_case.Jet(2.5, 4.13), plume_case.Jet(3.0, 2.66)
 CASES = {
     "duct_coarse": lambda: duct_case.build(16),
     "duct_fine": lambda: duct_case.build(32),
@@ -63,6 +64,7 @@ CASES = {
     "jet_sonic_medium": lambda: plume_case.build_jet(SONIC, 46),
     "jet_mach15_coarse": lambda: plume_case.build_jet(MACH15, 30),
     "jet_mach15_medium": lambda: plume_case.build_jet(MACH15, 46),
+    **{f"jet_mach{m}_{n}": (lambda j=j, k=k: plume_case.build_jet(j, k)) for m, j in (("20", MACH20), ("25", MACH25), ("30", MACH30)) for n, k in (("medium", 46), ("fine", 68))},
     "demo_plume_coarse": lambda: _demo_plume(30),
     "demo_plume_medium": lambda: _demo_plume(44),
 }
@@ -86,6 +88,7 @@ TITLES = {
     "jet_sonic_medium": "Free jet from a sonic nozzle, measured shock position, medium mesh",
     "jet_mach15_coarse": "Free jet at Mach 1.5, measured shock position, coarse mesh",
     "jet_mach15_medium": "Free jet at Mach 1.5, measured shock position, medium mesh",
+    **{f"jet_mach{m}_{n}": f"Free air jet, exit Mach number {m[0]}.{m[1]}, {n} mesh" for m in ("20", "25", "30") for n in ("medium", "fine")},
     "demo_plume_coarse": "Nozzle and plume of the demo engine, coarse mesh",
     "demo_plume_medium": "Nozzle and plume of the demo engine, medium mesh",
 }

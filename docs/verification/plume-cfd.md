@@ -146,6 +146,26 @@ This section was written on 2026-12-22, before Fig 8 of the report was read for 
 
 A point without a shock in the solver counts as outside. `fast` is worked out as well and has no limit. The gas is air with a ratio of heat capacities of 1.4, where exhaust gas has 1.2 to 1.25, so a pass covers the shock pattern and not the exhaust of a rocket.
 
+## OpenFOAM at exit Mach numbers 2 to 3
+
+### Plan
+
+This section was written on 2026-12-22, before the runs. The Mach 1.5 jet above failed because its meshes were too coarse, so these runs start at the medium mesh of that plan.
+
+| Case | Exit pressure over ambient | Measured l/d, Fig 8 |
+|---|---:|---:|
+| `jet_mach20_medium`, `jet_mach20_fine` | 3.13 | 2.95 |
+| `jet_mach25_medium`, `jet_mach25_fine` | 4.13 | 4.28 |
+| `jet_mach30_medium`, `jet_mach30_fine` | 2.66 | 4.25 |
+
+The nozzles of these points end parallel to the axis, which is the even exit flow of the case. The points were read before the runs and are not part of the set for the fast solver. The meshes have 46 and 68 cells across the exit. Everything else is as in the plan of the first jets.
+
+| Check | Limit |
+|---|---|
+| Averaged long enough, and a shock in every sample | as before |
+| Shock position on the fine mesh | within 5 % of the measured value |
+| Change of the shock position from the medium to the fine mesh | below 3 % |
+
 ## Is there thrust to gain by reshaping the demo nozzle?
 
 Fast solver without the plume, 34 shapes of the demo nozzle, `data/verification/plume/demo_nozzle_scan.csv` (2026-12-22). Change of thrust per mass flow against the start (24 and 9 deg, 85 % length, area ratio 6). Friction and the weight and heat load of a longer nozzle are left out, so a longer nozzle looks better here than it is.
