@@ -34,6 +34,9 @@ VALIDATED-WITH-RESIDUAL does not mean that the model is accurate. Read the numbe
 | `rpa` | ideal performance with RPA | [RPA](tca-rpa-crosscheck.md) |
 | `bartz_jpl` | Bartz equation with a nozzle on heated air | [Gas-side convection](../models/heat-gas-side.md#validation) |
 | `aerojet_bartz` | Bartz equation with a chamber burning LOx and ethanol | [Calorimeter](bartz-calorimeter.md) |
+| `aerojet_nozzle` | Bartz equation with a nozzle of 13 mm throat burning LOx and RP-1 at 67 to 105 bar | [Copper chambers](copper-chamber-tests.md) |
+| `roughness_by_angle` | roughness curves by print angle with walls of another process. Failed | [Roughness by print angle](roughness-by-angle.md) |
+| `equilibrium` | propellant pairs and fuel with water with a second equilibrium solver | [A second solver](equilibrium-second-opinion.md) |
 | `copper_calorimeter` | Bartz equation with a copper chamber burning LOx and RP-1. The sooted case failed | [Copper chambers](copper-chamber-tests.md) |
 | `printed_channel_friction` | friction of printed channels with water tests. An open question, read as a fail | [Printed channels](printed-channel-friction.md) |
 | `transient_model` | start-up model with exact solutions | [Start-up and shutdown](../models/transient-regen.md#verification) |

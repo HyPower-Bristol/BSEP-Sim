@@ -51,7 +51,7 @@ Here \(H\) is the molar enthalpy in J/mol, \(\Delta_f H^\circ\) the enthalpy of 
 <a id="water-blends-fuel_water"></a>
 ## Fuel with water
 
-Water lowers the flame temperature and makes the wall easier to cool. CEA gets the fuel and the water as two liquids, each with its own enthalpy. The small heat of mixing is left out.
+Water lowers the highest flame temperature: at its best mixture ratio for c\*, IPA burns at 3341 K dry and at 3146 K with 30 % water. At a fixed mixture ratio on the fuel-rich side the opposite happens. The water takes the place of fuel that was left over, and at O/F 1.2 the gas goes from 2550 to 2934 K. Change the mixture ratio with the water if you want a cooler wall. CEA gets the fuel and the water as two liquids, each with its own enthalpy. The small heat of mixing is left out.
 
 Cooling and injector sizing are refused for blends. Both need the density and viscosity of the mixture, and no measured table is held. An estimate from the pure liquids would be wrong, because the viscosity of ethanol and water peaks between the two.
 
@@ -90,6 +90,7 @@ Available: performance, sizing, sweeps, feed budget, orifice injector (with a de
 
 | Check | Result |
 |---|---|
+| All six pairs and ten blends against a second equilibrium solver with other thermodynamic data ([comparison](../verification/equilibrium-second-opinion.md)) | c\* within 0.04 %, temperature within 0.12 % |
 | IPA typed in by hand against the built-in card, 298 K and 350 K | c\*, Isp, Tc within 10⁻⁵ |
 | `CH3OH(L)` against RocketCEA's own LOX/Methanol | Within 0.1 % |
 | 90 % peroxide from two components against RocketCEA's own 90_H2O2/RP1 | Within 0.3 % |

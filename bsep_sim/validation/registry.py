@@ -479,6 +479,45 @@ def copper_calorimeter(root):
             dict(clean_mean_pct=float(clean.mean()), sooted_mean_pct=float(soot.mean()), n=len(d)))
 
 
+def aerojet_nozzle(root):
+    """Bartz against the throat heat flux of the Aerojet LOx/RP-1 calorimeter nozzle, clean wall. The limit on the mean was written before the first run."""
+    f = "data/validation/aerojet_nozzle_residuals.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    e = 100 * (_col(d, "predicted", f) / _col(d, "measured", f) - 1)
+    ok = -13 <= e.mean() <= 35                                      # docs/verification/copper-chamber-tests.md
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"throat heat flux of a 13 mm nozzle at 67 to 105 bar, LOx/RP-1, {len(d)} tests, clean wall: {e.mean():+.0f} % in the mean, {e.min():+.0f} to {e.max():+.0f} %, limit -13 to +35 % on the mean. "
+            "Low is the unsafe side. The c* efficiency is not given, and 0.95 in place of 1 would put the mean outside", dict(mean_pct=float(e.mean()), n=len(d)))
+
+
+def roughness_by_angle(root):
+    """Roughness curves by print angle against walls by directed energy deposition. Factor of 1.5 and the same rougher side, written before the values were read."""
+    f = "data/validation/roughness_by_angle.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    q = _col(read_csv(Path(root) / f), "ratio", f)
+    ok = q.min() >= 1 / 1.5 and q.max() <= 1.5                      # docs/verification/roughness-by-angle.md
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"roughness curves for powder bed IN718 over measured roughness of walls by laser powder directed energy deposition: {q.min():.2f} to {q.max():.2f} over {len(q)} faces, limit 0.67 to 1.5. "
+            "They must not be used for that process. Nothing follows for powder bed IN718, which stays UNVALIDATED", dict(low=float(q.min()), high=float(q.max()), n=len(q)))
+
+
+def equilibrium(root):
+    """CEA against a second equilibrium solver with the thermodynamic data of GRI-Mech 3.0: six propellant pairs and ten blends with water."""
+    fs = [f"data/verification/equilibrium_{n}.csv" for n in ("pairs", "water")]
+    r = _need(root, fs)
+    if r:
+        return r
+    a, b = (read_csv(Path(root) / f) for f in fs)
+    c, t = (100 * max(d[k].abs().max() for d in (a, b)) for k in ("cstar_error", "T_error"))
+    return ("CROSS-CHECKED" if a.inside.all() and b.inside.all() else "FAILED", f"{len(a)} propellant pairs and {len(b)} blends with water: c* within {c:.2f} %, limit 0.5 %, temperature within {t:.2f} %, limit 1 %",
+            dict(cstar_pct=float(c), T_pct=float(t)))
+
+
 REGISTRY = (
     Check("wall_fe_matlab", "Wall FE vs MATLAB PDE Toolbox", "cross-code", ("data/verification/wall_cell_bsep_vs_matlab.csv",
           "data/verification/wall_cell_matlab_pde.csv"), wall_fe_vs_matlab),
@@ -492,6 +531,12 @@ REGISTRY = (
           ("data/validation/printed_channel_friction_residuals.csv", "docs/verification/printed-channel-friction.md"), printed_channel_friction),
     Check("copper_calorimeter", "Bartz vs NASA LOx/RP-1 copper calorimeter, throat", "validation",
           ("data/validation/copper_calorimeter_residuals.csv", "docs/verification/copper-chamber-tests.md"), copper_calorimeter),
+    Check("aerojet_nozzle", "Bartz vs Aerojet LOx/RP-1 calorimeter nozzle, 13 mm throat", "validation",
+          ("data/validation/aerojet_nozzle_residuals.csv", "docs/verification/copper-chamber-tests.md"), aerojet_nozzle),
+    Check("roughness_by_angle", "Roughness by print angle vs printed walls of another process", "validation",
+          ("data/validation/roughness_by_angle.csv", "docs/verification/roughness-by-angle.md"), roughness_by_angle),
+    Check("equilibrium", "Propellant pairs and fuel with water vs a second equilibrium solver", "cross-code",
+          ("data/verification/equilibrium_pairs.csv", "docs/verification/equilibrium-second-opinion.md"), equilibrium),
     Check("r2s26_steady", "R2S-26 steady blind regen coolant dT", "validation", ("data/validation/r2s26_*_blind.csv",),
           r2s26_steady),
     Check("ipsa_transient", "IPSA transient blind (wall rise)", "validation", ("data/validation/r2s26_ipsa_transient.csv",),

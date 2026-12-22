@@ -12,11 +12,11 @@ operating:
   eta_cstar: 1.0
 chamber:
   r_t: 0.006477
-  eps: 5.03
-  contraction: 5.57
+  eps: 5.40
+  contraction: 6.2
   l_star: 1.0
-  theta_conv_deg: 38.0
-  r_cu_over_rt: 0.5
+  theta_conv_deg: 30.0
+  r_cu_over_rt: 0.2
   r1_over_rt: 0.76
   r2_over_rt: 0.76
   divergent: cone

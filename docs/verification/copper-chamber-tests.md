@@ -1,10 +1,10 @@
 ---
 stage: cooling
 facts:
-  Compares: Throat heat flux of a published copper chamber burning LOx and RP-1 with the gas side of the software
-  Result: 19 % high on average for a clean wall, and 57 % low with a published soot layer, which fails the limit set beforehand
+  Compares: Throat heat flux of two published copper chambers burning LOx and RP-1 with the gas side of the software
+  Result: 19 % high on average for a clean wall, and 57 % low with a published soot layer, which fails the limit set beforehand. A nozzle with a 13 mm throat at 67 to 105 bar reads 7 % low, inside its limit
   Not covered: Coolant side and wall temperatures. The report does not give the water flow or the passages
-  Code: "`tools/check_copper_chamber.py`, results in `data/validation/copper_calorimeter_residuals.csv`, tests in `tests/test_copper_chamber.py`"
+  Code: "`tools/check_copper_chamber.py` and `tools/check_aerojet_nozzle.py`, results in `data/validation/copper_calorimeter_residuals.csv` and `data/validation/aerojet_nozzle_residuals.csv`, tests in `tests/test_copper_chamber.py` and `tests/test_published_round_4.py`"
 ---
 # Published copper chambers
 
@@ -71,7 +71,31 @@ The report prints no water flow and no channel height for the tests, so the cool
 
 ### Result
 
-Not run yet.
+`python tools/check_aerojet_nozzle.py`. Heat flux at the throat in MW/m².
+
+| Test | Pressure, bar | O/F | Measured | Predicted, clean wall |
+|---|---:|---:|---:|---:|
+| 107 | 68.3 | 3.8 | 70.6 | 74.5 (+6 %) |
+| 108 | 67.4 | 2.7 | 86.9 | 79.2 (−9 %) |
+| 116 | 66.9 | 3.3 | 86.8 | 76.1 (−12 %) |
+| 110 | 103.3 | 3.2 | 128.5 | 111.3 (−13 %) |
+| 111 | 103.4 | 3.2 | 132.8 | 111.5 (−16 %) |
+| 112 | 103.8 | 3.2 | 124.9 | 111.8 (−10 %) |
+| 113 | 104.7 | 2.8 | 123.8 | 115.2 (−7 %) |
+| 114 | 102.5 | 2.6 | 118.3 | 113.6 (−4 %) |
+| 115 | 102.5 | 3.8 | 104.3 | 105.7 (+1 %) |
+| 117 | 103.9 | 3.4 | 121.8 | 110.4 (−9 %) |
+| Mean | | | | −7 %, limit −13 to +35 %: inside |
+
+- It is inside the limit and on the unsafe side. A clean wall was expected to read high here, as in test 1, and it reads low in eight of the ten tests. At O/F 3.2 the flux is up to 16 % above the prediction.
+- The assumptions decide more than the margin that is left. With a c\* efficiency of 0.95 the mean is −17 % and outside the limit. With a wall at 600 K it is +8 %. A throat curvature of 0.67 or 2 throat radii gives −6 or −16 %.
+- Along the nozzle in test 112 the shape differs. The prediction is 1.4 to 1.7 times the measured flux in the first part of the convergent, 0.72 and 0.90 times just before the throat, and 1.3 to 2.2 times behind it. The report suspects fuel that burns only near the throat.
+
+For a small engine at high pressure this means: Bartz with a clean wall is no upper value at the throat, also with LOx and RP-1.
+
+The first run stopped with an error, because the engine analysis has no gas side without a cooling block. The convergent angle of the config was then corrected from 38 to 30°, the slope of the wall radii in Table 8. No flux had been calculated before that.
+
+By hand for test 112, D = 12.95 mm: G = 0.7815 / (π × 0.006477²) = 5930 kg/(m² s). h = 0.026 / 0.01295^0.2 × (1.173 × 10⁻⁴)^0.2 × 1941 / 0.670^0.6 × 5930^0.8 × (1/0.38)^0.1 × σ, with σ = 1.360 for a wall at 0.242 T0. That is 39,170 W/(m² K), and times 3764 − 910 K it is 111.8 MW/m², as the tool gives. The flow of 0.78 kg/s is 1.72 lb/s, and the report states about 1.7 lb/s at 1500 psia. That speaks for a c\* efficiency near 1, but the report rounds too much to decide it.
 
 ## Tests that cannot be compared
 
