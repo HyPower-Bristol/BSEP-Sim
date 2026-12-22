@@ -13,41 +13,53 @@ from pathlib import Path
 
 import numpy as np
 
-from bsep_sim.cad.checks import read_stl
+from bsep_sim.cad.checks import blocks
 
 MAGIC = b"BSEPMESH"
 TARGET = 900_000                 # triangles in the viewport mesh
 
 
 def cluster(V, cell):
-    """(vertices, faces, vertex normals) of triangles V (n, 3, 3) after merging the vertices of each grid cell. A face keeps the winding of its first source triangle."""
-    P = V.reshape(-1, 3).astype(np.float64)
-    q = np.floor((P - P.min(0)) / cell).astype(np.int64)
-    span = q.max(0) + 1
-    key = (q[:, 0] * span[1] + q[:, 1]) * span[2] + q[:, 2]
-    _, inv = np.unique(key, return_inverse=True)
-    inv = inv.ravel()
-    cnt = np.bincount(inv).astype(np.float64)
-    verts = np.stack([np.bincount(inv, weights=P[:, i]) / cnt for i in range(3)], axis=1)
-    # normals: area-weighted sum over the source triangles, so the merged surface is lit as the full mesh is
-    a = V.astype(np.float64)
-    fn = np.repeat(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), 3, axis=0)
-    nrm = np.stack([np.bincount(inv, weights=fn[:, i]) for i in range(3)], axis=1)
-    nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-20)[:, None]
-    f = inv.reshape(-1, 3)
-    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
-    _, first = np.unique(np.sort(f, axis=1), axis=0, return_index=True)
-    return verts, f[np.sort(first)], nrm
+    """(vertices, faces, vertex normals) of the triangles of an STL path or an (n, 3, 3) array after merging the vertices of each grid cell. A face keeps the winding
+    of its first source triangle. The source is read in blocks, so memory follows the size of the result."""
+    lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
+    for B in blocks(V):
+        lo, hi = np.minimum(lo, B.min((0, 1))), np.maximum(hi, B.max((0, 1)))
+    span = np.floor((hi - lo) / cell).astype(np.int64) + 1
+
+    def keys(B):
+        q = np.floor((B.reshape(-1, 3).astype(np.float64) - lo) / cell).astype(np.int64)
+        return (q[:, 0] * span[1] + q[:, 1]) * span[2] + q[:, 2]
+    ids = np.unique(np.concatenate([np.unique(keys(B)) for B in blocks(V)]))
+    n = len(ids)
+    cnt, pos, nrm, faces = np.zeros(n), np.zeros((n, 3)), np.zeros((n, 3)), []
+    for B in blocks(V):
+        inv = np.searchsorted(ids, keys(B))
+        a = B.astype(np.float64)
+        # normals: area-weighted sum over the source triangles, so the merged surface is lit as the full mesh is
+        fn = np.repeat(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), 3, axis=0)
+        cnt += np.bincount(inv, minlength=n)
+        for i in range(3):
+            pos[:, i] += np.bincount(inv, weights=a[:, :, i].ravel(), minlength=n)
+            nrm[:, i] += np.bincount(inv, weights=fn[:, i], minlength=n)
+        f = inv.reshape(-1, 3).astype(np.int32)
+        f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+        faces.append(f[np.sort(np.unique(np.sort(f, axis=1), axis=0, return_index=True)[1])])
+    f = np.concatenate(faces)
+    f = f[np.sort(np.unique(np.sort(f, axis=1), axis=0, return_index=True)[1])]
+    return pos / cnt[:, None], f, nrm / np.maximum(np.linalg.norm(nrm, axis=1), 1e-20)[:, None]
 
 
 def write(stl_in, out, cell=None):
     """Writes the viewport mesh and returns dict(vertices, triangles, cell_mm, bytes). The cell follows from the surface area so that about TARGET triangles are left
     (two per cell of surface); a mesh already smaller than that is only welded."""
-    V = read_stl(stl_in)
     if cell is None:
-        area = 0.5 * np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]).astype(np.float64), axis=1).sum()
-        cell = 1e-3 if len(V) <= TARGET else math.sqrt(2.0 * area / TARGET)
-    verts, f, nrm = cluster(V, cell)
+        area, n = 0.0, 0
+        for B in blocks(stl_in):
+            area += 0.5 * float(np.linalg.norm(np.cross(B[:, 1] - B[:, 0], B[:, 2] - B[:, 0]).astype(np.float64), axis=1).sum())
+            n += len(B)
+        cell = 1e-3 if n <= TARGET else math.sqrt(2.0 * area / TARGET)
+    verts, f, nrm = cluster(stl_in, cell)
     out = Path(out)
     with open(out, "wb") as fh:
         fh.write(MAGIC + struct.pack("<II", len(verts), len(f)))

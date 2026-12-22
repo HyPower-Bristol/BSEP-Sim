@@ -10,6 +10,7 @@ report gives the area below the limit and the area below the limit less 3 deg, s
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +27,35 @@ def read_stl(path):
         n = int(np.frombuffer(fh.read(4), "<u4")[0])
         raw = np.fromfile(fh, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), count=n)
     return raw["v"]
+
+
+def blocks(V, n=500_000):
+    """Triangles as (m, 3, 3) float32 blocks of at most n, from an array or an STL path. The file is mapped, so a mesh of any size needs one block of memory."""
+    if not isinstance(V, np.ndarray):
+        with open(V, "rb") as fh:
+            fh.seek(80)
+            m = int(np.frombuffer(fh.read(4), "<u4")[0])
+        if not m:
+            return
+        V = np.memmap(V, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), mode="r", offset=84, shape=(m,))["v"]
+    for i in range(0, len(V), n):
+        yield np.array(V[i:i + n], dtype=np.float32)
+
+
+def z_range(V):
+    lo, hi = np.inf, -np.inf
+    for B in blocks(V):
+        lo, hi = min(lo, float(B[:, :, 2].min())), max(hi, float(B[:, :, 2].max()))
+    return lo, hi
+
+
+def crop(V, z0, z1):
+    """The triangles whose centre lies in z0..z1."""
+    out = []
+    for B in blocks(V):
+        c = B[:, :, 2].mean(axis=1)
+        out.append(B[(c >= z0) & (c <= z1)])
+    return np.concatenate(out) if out else np.zeros((0, 3, 3), np.float32)
 
 
 def _patches(V, area, ang, mask, merge=1e-3):
@@ -67,43 +97,45 @@ def _patches(V, area, ang, mask, merge=1e-3):
 
 
 def overhang(V, limit=45.0, bed_tol=0.12, noise=3.0, min_span=0.6, top=6, z_from=None):
-    """Down-facing faces below `limit` deg from horizontal, excluding faces lying on the plate. A face counts as a failure when it is more than `noise` deg under
-    the limit (covers voxel normal noise and the 42.8 deg a constant-pitch helix leaves on a 45 deg gable) and its patch is wider than `min_span` mm
-    (hydraulic diameter of the plan view; a 0.2 mm corner fillet has a shallow arc about 0.3 mm wide that is not a bridge)."""
-    e1, e2 = V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]
-    nrm = np.cross(e1, e2)
-    a2 = np.linalg.norm(nrm, axis=1)
-    ok = a2 > 1e-12
-    area = 0.5 * a2
-    nz = np.where(ok, nrm[:, 2] / np.where(ok, a2, 1), 0.0)
-    zmin = float(V[:, :, 2].min())
-    on_bed = V[:, :, 2].max(axis=1) <= zmin + bed_tol
-    down = (nz < -1e-6) & ~on_bed
-    if z_from is not None:
-        down &= V[:, :, 2].min(axis=1) >= z_from          # faces of the neighbours below the part itself are not judged
-    ang = np.degrees(np.arccos(np.clip(-nz, -1, 1)))
-    bad = down & (ang < limit)
-    hard = down & (ang < limit - noise)
-    out = dict(limit_deg=limit, noise_deg=noise, down_area_mm2=float(area[down].sum()), under_35_mm2=float(area[down & (ang < 35.0)].sum()), below_limit_mm2=float(area[bad].sum()), below_limit_less_noise_mm2=float(area[hard].sum()),
-               min_angle_deg=float(ang[down].min()) if down.any() else None, significant_mm2=0.0, significant_min_angle_deg=None, patches=[])
-    if down.any():
-        w = area[down]
-        o = np.argsort(ang[down])
-        cw = np.cumsum(w[o]) / w.sum()
-        out["angle_p1_deg"] = float(ang[down][o][np.searchsorted(cw, 0.01)])
-        out["angle_p5_deg"] = float(ang[down][o][np.searchsorted(cw, 0.05)])
-        band = down & (ang >= limit - noise) & (ang < limit)
-        out["within_noise_band_mm2"] = float(area[band].sum())
-    if hard.any():
-        At, dh, amin, cx = _patches(V, area, ang, hard)
+    """Down-facing faces below `limit` deg from horizontal, excluding faces lying on the plate, of an STL path or a triangle array. A face counts as a failure when
+    it is more than `noise` deg under the limit (covers voxel normal noise and the 42.8 deg a constant-pitch helix leaves on a 45 deg gable) and its patch is wider
+    than `min_span` mm (hydraulic diameter of the plan view; a 0.2 mm corner fillet has a shallow arc about 0.3 mm wide that is not a bridge)."""
+    zmin = z_range(V)[0]
+    hist = np.zeros(9001)                    # down-facing area by angle, 0.01 deg bins
+    amin, below, hard = np.inf, 0.0, []
+    for B in blocks(V):
+        nrm = np.cross(B[:, 1] - B[:, 0], B[:, 2] - B[:, 0]).astype(np.float64)
+        a2 = np.linalg.norm(nrm, axis=1)
+        nz = np.divide(nrm[:, 2], a2, out=np.zeros(len(B)), where=a2 > 1e-12)
+        down = (nz < -1e-6) & (B[:, :, 2].max(axis=1) > zmin + bed_tol)
+        if z_from is not None:
+            down &= B[:, :, 2].min(axis=1) >= z_from          # faces of the neighbours below the part itself are not judged
+        if not down.any():
+            continue
+        ang, ar = np.degrees(np.arccos(np.clip(-nz[down], -1, 1))), 0.5 * a2[down]
+        hist += np.bincount(np.minimum((ang * 100).astype(int), 9000), weights=ar, minlength=9001)
+        amin = min(amin, float(ang.min()))
+        below += float(ar[ang < limit].sum())
+        k = ang < limit - noise
+        hard.append((B[down][k], ar[k], ang[k]))
+    total, cum = float(hist.sum()), np.cumsum(hist)
+    under = lambda a: float(cum[int(round(a * 100)) - 1])
+    out = dict(limit_deg=limit, noise_deg=noise, down_area_mm2=total, under_35_mm2=under(35.0), below_limit_mm2=below, below_limit_less_noise_mm2=float(sum(h[1].sum() for h in hard)),
+               min_angle_deg=amin if total > 0 else None, significant_mm2=0.0, significant_min_angle_deg=None, patches=[])
+    if total > 0:
+        out["angle_p1_deg"], out["angle_p5_deg"] = (float(np.searchsorted(cum, q * total) / 100) for q in (0.01, 0.05))
+        out["within_noise_band_mm2"] = out["below_limit_mm2"] - out["below_limit_less_noise_mm2"]
+    if out["below_limit_less_noise_mm2"] > 0:
+        H, area, ang = (np.concatenate([h[i] for h in hard]) for i in range(3))
+        At, dh, amn, cx = _patches(H, area, ang, np.ones(len(H), bool))
         sig = (dh >= min_span) & (At >= 0.05)
         out["significant_mm2"] = float(At[sig].sum())
         out["ignored_narrow_mm2"] = float(At[~sig].sum())
         if sig.any():
-            out["significant_min_angle_deg"] = float(amin[sig].min())
+            out["significant_min_angle_deg"] = float(amn[sig].min())
             for i in np.argsort(-At * sig)[:top]:
                 if sig[i]:
-                    out["patches"].append(dict(area_mm2=float(At[i]), span_mm=float(dh[i]), min_angle_deg=float(amin[i]), at_xyz=[float(v) for v in cx[i]]))
+                    out["patches"].append(dict(area_mm2=float(At[i]), span_mm=float(dh[i]), min_angle_deg=float(amn[i]), at_xyz=[float(v) for v in cx[i]]))
     return out
 
 
@@ -119,7 +151,6 @@ def run_deep(stl, out_prefix, *, limit=45.0, axis="-z", samples=6000, reach=6.0,
 
 def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False):
     """Checks for one built part (report = the build's JSON). Returns dict(ok, checks=[dict(name, value, limit, ok, note)])."""
-    V = read_stl(report["stl"])
     topo = report.get("topology", {})
     rows = []
     add = lambda name, value, lim, ok, note="": rows.append(dict(name=name, value=value, limit=lim, ok=bool(ok), note=note))
@@ -131,10 +162,10 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
     sn = f"; {specks} zero-volume mesher speck(s) (under 0.01 mm3) ignored" if specks else ""
     add("one body", bodies, 1, bodies == 1, "separate bodies are listed in component_volumes_mm3" + sn)
     add("closed internal voids (trapped powder)", inner, 0, inner == 0, "shells with negative volume" + sn)
-    zlo, zhi = float(V[:, :, 2].min()), float(V[:, :, 2].max())
+    zlo, zhi = z_range(report["stl"])
     add("build height mm", round(zhi - zlo, 2), limits["height"], zhi - zlo <= limits["height"], f"z {zlo:.2f} to {zhi:.2f}")
     bed = max(0.12, 0.75 * float(report.get("voxel_mm") or 0.0))      # the mesher bevels the edge on the plate within its first voxel layer
-    oh = overhang(read_stl(oh_stl) if oh_stl else V, limits["overhang_deg"], bed_tol=bed, z_from=(zlo - 0.1) if oh_stl else None)
+    oh = overhang(oh_stl or report["stl"], limits["overhang_deg"], bed_tol=bed, z_from=(zlo - 0.1) if oh_stl else None)
     n_ = f"{oh['significant_mm2']:.1f} mm2 more than {oh['noise_deg']:g} deg under the {limits['overhang_deg']:g} deg limit in patches wider than 0.6 mm; {oh.get('within_noise_band_mm2', 0):.0f} mm2 within the {oh['noise_deg']:g} deg band (gable roofs are 42.8 deg on a constant-pitch helix); shallowest face {oh['min_angle_deg'] if oh['min_angle_deg'] is None else round(oh['min_angle_deg'], 1)} deg"
     if machined:
         add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), None, True, "machined part, not printed: informational. " + n_)
@@ -151,44 +182,117 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
     return out
 
 
-def min_liner(mesh, zp, rp, z0, z1, n=6000, seed=0):
-    """Shortest distance from the hot wall to any non-bore surface of the STL (channel floors, fillets, split nose): the true minimum liner,
-    independent of how the channel is cut or tessellated. Samples n points on the bore surface in z0..z1, finds the closest point on the faces
-    whose three vertices all lie more than 0.3 mm from the hot profile. Returns (distances, z, points)."""
-    import trimesh
-    from scipy.interpolate import CubicSpline
+def _tri_dist(p, T):
+    """Distance from each point p (n, 3) to its own triangle T (n, 3, 3)."""
+    a, b, c = T[:, 0], T[:, 1], T[:, 2]
+    dot = lambda u, v: np.einsum("ij,ij->i", u, v)
+
+    def seg(u, v):
+        e = v - u
+        t = np.clip(dot(p - u, e) / np.maximum(dot(e, e), 1e-30), 0.0, 1.0)
+        return np.linalg.norm(p - (u + e * t[:, None]), axis=1)
+    d = np.minimum(np.minimum(seg(a, b), seg(b, c)), seg(c, a))
+    n = np.cross(b - a, c - a)
+    nn = np.maximum(dot(n, n), 1e-30)
+    q = p - a
+    inside = (dot(np.cross(b - a, q), n) >= 0) & (dot(np.cross(c - b, p - b), n) >= 0) & (dot(np.cross(a - c, p - c), n) >= 0)
+    return np.where(inside, np.minimum(d, np.abs(dot(q, n)) / np.sqrt(nn)), d)
+
+
+def _sample(T, n, rng):
+    """n points spread by area over triangles T, and the triangle of each."""
+    ar = 0.5 * np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
+    f = rng.choice(len(T), size=n, p=ar / ar.sum())
+    u = np.sqrt(rng.random(n))
+    v = rng.random(n)
+    w = np.column_stack([1 - u, u * (1 - v), u * v])
+    return np.einsum("ij,ijk->ik", w, T[f]), f
+
+
+class _Profile:
+    """Distance of mesh vertices from a (z, r) profile line."""
+
+    def __init__(self, z, r):
+        from scipy.interpolate import CubicSpline
+        from scipy.spatial import cKDTree
+        self.f = CubicSpline(z, r)
+        zz = np.linspace(z.min(), z.max(), 40001)
+        self.tree = cKDTree(np.column_stack([zz, self.f(zz)]))
+
+    def __call__(self, Q, cap=np.inf):
+        """Distances of points Q, inf beyond `cap` (a cap makes the search many times faster)."""
+        return self.tree.query(np.column_stack([Q[:, 2], np.hypot(Q[:, 0], Q[:, 1])]), distance_upper_bound=cap)[0]
+
+
+def _profiles(P):
+    z = np.array(P["wall"]["z"]) + P["frame"]["zc0"]
+    return _Profile(z, np.array(P["wall"]["r"])), _Profile(z, np.array(P["wall"]["ro"]))
+
+
+def liner_check(stl, P, z0, z1, n=5000, band=10.0, seed=0):
+    """Shortest distance from the hot wall to any channel surface (floors, fillets, split nose): the true minimum liner, independent of how the channel is cut or
+    tessellated. n points spread over the bore surface in z0..z1, each against the triangles round its nearest vertices on the faces whose three vertices lie more
+    than 0.3 mm from the hot profile. z0..z1 are build-frame z (mm) and must keep 1.5 mm clear of cut faces. Returns dict(min, p1, median, n, by_band)."""
     from scipy.spatial import cKDTree
-    zz = np.linspace(zp.min(), zp.max(), 40001)
-    tree = cKDTree(np.column_stack([zz, CubicSpline(zp, rp)(zz)]))
-    V = mesh.vertices
-    d, _ = tree.query(np.column_stack([V[:, 2], np.hypot(V[:, 0], V[:, 1])]))
-    keep = np.all(d[mesh.faces] > 0.3, axis=1)
-    sub = mesh.submesh([np.where(keep)[0]], append=True)
-    fb = np.where(np.all(d[mesh.faces] < 0.02, axis=1))[0]                   # bore triangles
-    bm = mesh.submesh([fb], append=True)
-    pts, _ = trimesh.sample.sample_surface(bm, 4 * n, seed=seed)
-    pts = pts[(pts[:, 2] >= z0) & (pts[:, 2] <= z1)][:n]
-    _, dist, _ = sub.nearest.on_surface(pts)
-    return dist, pts[:, 2], pts
-
-
-def liner_check(stl, P, z0, z1, n=5000, crop=4.0):
-    """Shortest distance from the hot wall to any channel surface (the 0.8 mm liner), measured on the mesh with `min_liner` below.
-    z0..z1 are build-frame z (mm) and must keep 1.5 mm clear of cut faces. Returns dict(min, p1, median, n, by_band)."""
-    import trimesh
-    V = read_stl(stl).astype(np.float64)
-    c = V[:, :, 2].mean(axis=1)
-    V = V[(c >= z0 - crop) & (c <= z1 + crop)]
-    m = trimesh.Trimesh(vertices=V.reshape(-1, 3), faces=np.arange(V.shape[0] * 3).reshape(-1, 3), process=False)
-    zp = np.array(P["wall"]["z"]) + P["frame"]["zc0"]
-    rp = np.array(P["wall"]["r"])
-    dist, zs, _ = min_liner(m, zp, rp, z0, z1, n=n)
-    bands = []
-    for lo in np.arange(z0, z1, 10.0):
-        k = (zs >= lo) & (zs < lo + 10.0)
-        if k.any():
-            bands.append((round(float(lo), 1), round(float(dist[k].min()), 4)))
+    hot = _profiles(P)[0]
+    V = crop(stl, z0 - 4.0, z1 + 4.0)
+    zc = V[:, :, 2].mean(axis=1)
+    rng = np.random.default_rng(seed)
+    dist, bands = [], []
+    for lo in np.arange(z0, z1, band):
+        hi = min(lo + band, z1)
+        W = V[(zc >= lo - 4.0) & (zc <= hi + 4.0)].astype(np.float64)
+        if not len(W):
+            continue
+        d = hot(W.reshape(-1, 3), 0.31).reshape(-1, 3)
+        far, bore = W[np.all(d > 0.3, axis=1)], W[np.all(d < 0.02, axis=1)]
+        c = bore[:, :, 2].mean(axis=1)
+        bore = bore[(c >= lo) & (c <= hi)]
+        if not len(far) or not len(bore):
+            continue
+        p, _ = _sample(bore, max(200, int(round(n * (hi - lo) / (z1 - z0)))), rng)
+        _, i = cKDTree(far.reshape(-1, 3), balanced_tree=False, compact_nodes=False).query(p, k=24)      # vertices are repeated per triangle, so 24 cover the few nearest ones with their faces
+        dd = np.min([_tri_dist(p, far[i[:, k] // 3]) for k in range(i.shape[1])], axis=0)
+        dist.append(dd)
+        bands.append((round(float(lo), 1), round(float(dd.min()), 4)))
+    dist = np.concatenate(dist)
     return dict(min=float(dist.min()), p1=float(np.quantile(dist, 0.01)), median=float(np.median(dist)), n=int(len(dist)), by_band=bands)
+
+
+def _first_hit(o, d, T, reach=12.0, step=0.5):
+    """Distance along each ray (origin o, unit direction d) to the first triangle of T within reach, nan where there is none."""
+    from scipy.spatial import cKDTree
+    c = T.mean(axis=1)
+    size = float(np.linalg.norm(T - c[:, None], axis=2).max())
+    tree = cKDTree(c, balanced_tree=False, compact_nodes=False)
+    out = np.full(len(o), np.nan)
+    along = np.arange(0.0, reach + step, step)
+    rad = step / 2 + size + 1e-6                            # a triangle the ray meets has its centre within `size` of the hit, so inside one of these balls
+    for i in range(len(o)):
+        for part in np.array_split(along, 4):               # near stretch first: most rays end there
+            k = np.unique(np.concatenate(tree.query_ball_point(o[i] + part[:, None] * d[i], rad)).astype(int))
+            t = _ray_tri(o[i], d[i], T[k]) if len(k) else np.inf
+            if t <= part[-1]:
+                break
+        if t <= reach:
+            out[i] = t
+    return out
+
+
+def _ray_tri(o, d, T):
+    """Distance along one ray to the nearest of the triangles T, inf where it meets none."""
+    v0 = T[:, 0]
+    e1, e2 = T[:, 1] - v0, T[:, 2] - v0
+    pv = np.cross(d, e2)
+    det = np.einsum("ij,ij->i", e1, pv)
+    inv = np.divide(1.0, det, out=np.zeros(len(T)), where=np.abs(det) > 1e-14)
+    s0 = o - v0
+    u = np.einsum("ij,ij->i", s0, pv) * inv
+    qv = np.cross(s0, e1)
+    v = (qv @ d) * inv
+    t = np.einsum("ij,ij->i", e2, qv) * inv
+    ok = (inv != 0) & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > 1e-7)
+    return float(t[ok].min()) if ok.any() else np.inf
 
 
 def wall_check(stl, P, z0, z1, n_band=500, band=10.0, seed=0, noses=()):
@@ -196,54 +300,37 @@ def wall_check(stl, P, z0, z1, n_band=500, band=10.0, seed=0, noses=()):
     (into the metal), distance to the first surface it meets. Floor faces (normal within 37 deg of the wall normal, nearer the bore) give the
     liner, closeout faces (same, nearer the outer skin) the closeout, the others (side walls, gable roofs, split nose) the rib.
     z0..z1 build-frame z, in bands of `band` mm with `n_band` samples each. Returns dict(liner, closeout, rib: dict(min, p1, n), ...)."""
-    import trimesh
-    from scipy.interpolate import CubicSpline
-    from scipy.spatial import cKDTree
-    V = read_stl(stl).astype(np.float64)
+    hot, skin = _profiles(P)
+    V = crop(stl, z0 - 3.0, z1 + 3.0)
     zc = V[:, :, 2].mean(axis=1)
-    zp = np.array(P["wall"]["z"]) + P["frame"]["zc0"]
-    rh = np.array(P["wall"]["r"]); ro = np.array(P["wall"]["ro"])
-    zz = np.linspace(zp.min(), zp.max(), 40001)
-    t_hot = cKDTree(np.column_stack([zz, CubicSpline(zp, rh)(zz)]))
-    t_out = cKDTree(np.column_stack([zz, CubicSpline(zp, ro)(zz)]))
-    rhz = CubicSpline(zp, rh)
     rng = np.random.default_rng(seed)
     res = dict(liner=[], closeout=[], rib=[])
     rib_z = []
     nose_v = []
     for lo in np.arange(z0, z1, band):
         hi = min(lo + band, z1)
-        k = (zc >= lo - 3.0) & (zc <= hi + 3.0)
-        W = V[k]
+        W = V[(zc >= lo - 3.0) & (zc <= hi + 3.0)].astype(np.float64)
         if len(W) < 100:
             continue
-        m = trimesh.Trimesh(vertices=W.reshape(-1, 3), faces=np.arange(len(W) * 3).reshape(-1, 3), process=False)
         Q = W.reshape(-1, 3)
-        dh, _ = t_hot.query(np.column_stack([Q[:, 2], np.hypot(Q[:, 0], Q[:, 1])]))
-        do, _ = t_out.query(np.column_stack([Q[:, 2], np.hypot(Q[:, 0], Q[:, 1])]))
-        fc = np.all(dh.reshape(-1, 3) > 0.3, axis=1) & np.all(do.reshape(-1, 3) > 0.3, axis=1)
-        ch = np.where(fc)[0]
+        fc = np.all(hot(Q, 0.31).reshape(-1, 3) > 0.3, axis=1) & np.all(skin(Q, 0.31).reshape(-1, 3) > 0.3, axis=1)
+        c = W[:, :, 2].mean(axis=1)
+        ch = W[fc & (c >= lo) & (c < hi)]
         if len(ch) < 50:
             continue
-        sub = trimesh.Trimesh(vertices=W[ch].reshape(-1, 3), faces=np.arange(len(ch) * 3).reshape(-1, 3), process=False)
-        pts, fid = trimesh.sample.sample_surface(sub, n_band * 6, seed=int(rng.integers(1 << 30)))
-        ok = (pts[:, 2] >= lo) & (pts[:, 2] < hi)
-        pts, fid = pts[ok][:n_band], fid[ok][:n_band]
-        nrm = sub.face_normals[fid]
+        pts, fid = _sample(ch, n_band, rng)
+        nrm = np.cross(ch[fid, 1] - ch[fid, 0], ch[fid, 2] - ch[fid, 0])
+        nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-30)[:, None]
         r = np.hypot(pts[:, 0], pts[:, 1])
         h = 1e-3
-        sl = rhz.derivative()(pts[:, 2])
+        sl = hot.f(pts[:, 2], 1)
         er = np.column_stack([pts[:, 0] / r, pts[:, 1] / r, -sl]) / np.sqrt(1 + sl ** 2)[:, None]
         cosn = np.einsum("ij,ij->i", nrm, er)
-        dpt, _ = t_hot.query(np.column_stack([pts[:, 2], r]))
-        dop, _ = t_out.query(np.column_stack([pts[:, 2], r]))
-        org = pts - nrm * h
-        loc, ir, _ = m.ray.intersects_location(org, -nrm, multiple_hits=False)
-        thick = np.full(len(pts), np.nan)
-        thick[ir] = np.linalg.norm(loc - org[ir], axis=1) + h
+        inner = hot(pts) < skin(pts)
+        thick = _first_hit(pts - nrm * h, -nrm, W) + h
         flat = np.abs(cosn) > 0.8
-        res["liner"] += list(thick[flat & (dpt < dop)])
-        res["closeout"] += list(thick[flat & (dpt >= dop)])
+        res["liner"] += list(thick[flat & inner])
+        res["closeout"] += list(thick[flat & ~inner])
         side = ~flat
         for a, b in noses:
             inn = side & (pts[:, 2] >= a) & (pts[:, 2] <= b)

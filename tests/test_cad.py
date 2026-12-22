@@ -346,3 +346,28 @@ def test_file_route_serves_build_files_only(tmp_path, monkeypatch):
     for folder, name in (("one", "build.log"), ("one", cache.MARK), ("plain", "x.stl"), ("..", "secret.stl"), (".", "secret.stl"), ("one", "../../secret.stl"), ("one", "gone.stl"), ("", "x.stl")):
         with pytest.raises(inputs.InputError):
             cad_tasks.cad_file(folder, name)
+
+
+def test_wall_and_liner_checks_on_a_tube_with_a_known_wall(tmp_path, monkeypatch):
+    """A plain tube with a ring-shaped void inside its wall: liner 1.2 mm, void 2.0 mm, closeout 1.5 mm, read back from the mesh. Reading in small blocks changes nothing."""
+    def tube(r0, r1, z0, z1):
+        m = trimesh.creation.annulus(r_min=r0, r_max=r1, height=z1 - z0, sections=720)
+        m.apply_translation([0, 0, 0.5 * (z0 + z1)])
+        return m.subdivide().subdivide()
+    outer, void = tube(20.0, 24.7, 0.0, 30.0), tube(21.2, 23.2, 5.0, 25.0)
+    void.invert()
+    f = tmp_path / "tube.stl"
+    trimesh.util.concatenate([outer, void]).export(f)
+    z = np.linspace(0, 30, 61)
+    par = dict(frame=dict(zc0=0.0), wall=dict(z=z, r=np.full(61, 20.0), ro=np.full(61, 24.7)))
+    # facets: 720 chords sit inside the circle by r (1 - cos(pi / 720)) = 0.0002 mm
+    assert checks.liner_check(f, par, 8.0, 22.0, n=600)["min"] == pytest.approx(1.2, abs=1e-3)
+    w = checks.wall_check(f, par, 8.0, 22.0, n_band=200)
+    assert w["liner"]["median"] == pytest.approx(1.2, abs=2e-3) and w["closeout"]["median"] == pytest.approx(1.5, abs=2e-3)
+    V = checks.read_stl(f)
+    whole = checks.overhang(V)
+    monkeypatch.setattr(checks.blocks, "__defaults__", (1000,))
+    small = checks.overhang(f)
+    for k in ("down_area_mm2", "below_limit_mm2", "significant_mm2", "min_angle_deg"):
+        assert small[k] == pytest.approx(whole[k])
+    assert small["patches"][0]["area_mm2"] == pytest.approx(math.pi * (23.2 ** 2 - 21.2 ** 2), rel=1e-3)      # the flat ceiling of the void
