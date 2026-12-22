@@ -49,7 +49,7 @@ def test_every_table_is_package_data():
     pats = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["setuptools"]["package-data"]["bsep_sim"]
     pkg = ROOT / "bsep_sim"
     got = {p for pat in pats for p in pkg.glob(pat) if p.is_file()}
-    want = {p for p in pkg.rglob("*") if p.is_file() and p.suffix not in (".py", ".pyc") and not any(q.startswith(".") for q in p.relative_to(pkg).parts)}
+    want = {p for p in pkg.rglob("*") if p.is_file() and p.suffix != ".py" and not any(q.startswith((".", "__pycache__")) for q in p.relative_to(pkg).parts)}
     assert want <= got, sorted(str(p) for p in want - got)[:5]
 
 
