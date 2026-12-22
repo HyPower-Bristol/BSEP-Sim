@@ -25,6 +25,7 @@ from bsep_sim.injector import swirl as sw
 NEAR_TIP = 0.1          # RN within 1 +- this is called out as sensitive (a screening band, not from the source)
 CD_ERROR_HELD = (0.06, 0.63)          # over-prediction of Cd against held water data, docs/verification/injector-cfd.md
 STEP_M = 1e-5
+EXCESS_MAX = 0.05       # sheet velocity over the Bernoulli value: the model itself reaches 3.5 % (docs/models/injector-spray.md)
 
 
 def design_rows(out):
@@ -56,9 +57,20 @@ def nozzle_state(g, rho, dP, mu=None, model="friction", cone_deg=None):
 def sheet_of(row, rho, mu):
     """nozzle_state of a built element at its design flow: the film the model gives on these dimensions at that flow, and
     the measured cone angle when there is one. A measured discharge coefficient changes the pressure drop, not the flow, so
-    the model is run at the drop where it passes the design flow."""
-    return nozzle_state(geometry_of(row), rho, row.get("dp_model_bar", row["dp_friction_bar"]) * 1e5, mu,
-                        cone_deg=row.get("measured_cone_deg"))
+    the model is run at the drop where it passes the design flow. 'excess' is the sheet velocity over the Bernoulli value of
+    the row's pressure drop, less 1. With a measured Cd and an excess above EXCESS_MAX the sheet cannot be real: 'withheld'
+    is set and no velocity, momentum or combined angle may be reported from it."""
+    s = nozzle_state(geometry_of(row), rho, row.get("dp_model_bar", row["dp_friction_bar"]) * 1e5, mu,
+                     cone_deg=row.get("measured_cone_deg"))
+    s["excess"] = math.hypot(s["U"], s["V"]) / math.sqrt(2 * row["dp_friction_bar"] * 1e5 / rho) - 1.0
+    s["withheld"] = bool(row.get("cd_measured") and s["excess"] > EXCESS_MAX)
+    return s
+
+
+def withheld_flag(name, s):
+    return (f"{name}: sheet velocity, momentum and the angles built on them are left out. The model's film on these dimensions would "
+            f"need {100 * s['excess']:.0f} % more than the Bernoulli velocity at the pressure drop of the measured Cd, so the Cd and "
+            "the dimensions do not belong together. Check the area the Cd is based on (pi R_n^2) and the dimensions")
 
 
 def _through(flow_volume, momentum_U, h, R_wall):
@@ -101,6 +113,8 @@ def sheets(inner, outer, recess=None):
                                     inner_through_outer_nozzle=None if inner_alone is None else 2 * inner_alone,
                                     combined_outside=2 * math.degrees(math.atan(combined_V / combined_U)),
                                     mixed_inside=None if mixed is None else 2 * mixed))
+    if inner.get("withheld") or outer.get("withheld"):
+        out["angles_full_deg"].update(inner_through_outer_nozzle=None, combined_outside=None, mixed_inside=None)
     if recess is not None:
         rn = recess / l_c
         out["recess_number"] = rn
@@ -201,7 +215,8 @@ def analyse(out, pc, of, recess=None, tol=None, theta_g=None):
     elif abs(s["recess_number"] - 1.0) <= NEAR_TIP:
         flags.append(f"recess number {s['recess_number']:.2f} is close to 1: tolerance can move the meeting point between "
                      "inside and outside the injector")
-    if s["angles_full_deg"]["mixed_inside"] is None:
+    flags += [withheld_flag(r["circuit"], n) for r, n in zip(rows, (inner, outer)) if n["withheld"]]
+    if s["angles_full_deg"]["mixed_inside"] is None and not (inner["withheld"] or outer["withheld"]):
         flags.append("both sheets together do not fit in the outer nozzle: no inside-mixed angle")
     if tol is None:
         flags.append("no tolerance given: sensitivities only")

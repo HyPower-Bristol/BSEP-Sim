@@ -15,7 +15,7 @@ The same sizing is the "Orifice calculator" card on the Injector page of the app
 | Case | Form | Source |
 |---|---|---|
 | Liquid | mdot = Cd A sqrt(2 rho (p1 - p2)), mean velocity V = mdot / (rho A) | Huzel and Huang, NASA SP-125 (`huzel1971design`), Eqs 4-39 and 4-40 |
-| Gas | mdot = Cd A max over p2 <= p <= p1 of rho(p, s1) sqrt(2 (h1 - h(p, s1))). Choked when the largest value is above p2 | isentropic nozzle flow with CoolProp properties |
+| Gas | mdot = Cd A max over p2 <= p <= p1 of rho(p, s1) sqrt(2 (h1 - h(p, s1))). The search starts at the inlet and stops past the throat. Choked when the largest value is above p2 | isentropic nozzle flow with CoolProp properties |
 | N2O | SPI, HEM or NHNE flux | [orifices and N2O](injector-n2o.md) |
 
 A state above the critical temperature is treated as a gas. Where the expansion crosses into the two-phase region the mixture is taken in equilibrium and the result says so. The closed form with a constant exponent k = rho a^2 / p is not used, because it reads high near the critical point:

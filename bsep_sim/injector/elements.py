@@ -435,6 +435,8 @@ def size(res, inj, root=None):
             s = coax_swirl.sheet_of(row, c[k]["rho"], c[k]["mu"])
             c[k]["V"], swirl_jets[k] = math.hypot(s["U"], s["V"]), s
     M = {k: c[k]["m"] * c[k]["V"] for k in KEYS}
+    withheld = [k for k, s in swirl_jets.items() if s["withheld"]]          # a sheet the measured Cd cannot give: no figure from it
+    flags += [coax_swirl.withheld_flag(label[k], swirl_jets[k]) for k in withheld]
     if kind in ty.IMPINGING:
         holes, points, el = _impinging(inj, e, c, web)
         el["included_angle_deg"] = e.included_angle_deg
@@ -477,6 +479,8 @@ def size(res, inj, root=None):
             weber=None if sig is None or rel is None else c[g]["rho"] * rel ** 2 * c[m]["d"] / sig,
             gap_over_bore=(c[g]["do"] - c[g]["di"]) / 2 / post["bore"], recess_over_bore=None if recess is None else recess / post["bore"],
             burick=None)
+        if withheld:
+            mixing["coaxial"].update(velocity_ratio=None, momentum_flux_ratio=None)
         if kind == "shear_coax" and c[g]["kind"] == "gas" and m == "ox":
             rho_e = c[g]["m"] / (c[g]["V"] * c[g]["area"])
             b = mixing["coaxial"]["burick"] = burick_parameter(rho_e, c[g]["V"], c["ox"]["m"] / c["fuel"]["m"], c[m]["V"])
@@ -547,19 +551,19 @@ def size(res, inj, root=None):
                          G_kg_m2s=mdot[k] / (p["area"] * n_el), dp_design_bar=p["dp_design"] / 1e5, dp_bar=p["dp"] / 1e5,
                          p_inlet_bar=(pc + p["dp"]) / 1e5, mdot=mdot[k], mdot_element=p["m"], rho=p["rho"],
                          cd_measured=bool(p.get("cd_measured") or p.get("row", {}).get("cd_measured"))))
-        s = swirl_jets.get(k)
-        jets.append(dict(circuit=label[k], mdot=p["m"], velocity=p["V"], velocity_axial=s["U"] if s else None,
-                         velocity_tangential=s["V"] if s else None,
+        s, known = swirl_jets.get(k), k not in withheld
+        jets.append(dict(circuit=label[k], mdot=p["m"], velocity=p["V"] if known else None,
+                         velocity_axial=s["U"] if s and known else None, velocity_tangential=s["V"] if s and known else None,
                          velocity_ideal=math.sqrt(2 * p["dp"] / p["rho"]) if p["kind"] != "gas" else stream[k].flux(p["dp"])[0]
-                         / stream[k].flux(p["dp"])[1], momentum_rate_N=M[k], full_cone_deg=2 * s["half_deg"] if s else None,
-                         full_cone_surface_deg=2 * s["free_half_deg"] if s else None, film_mm=s["film"] * 1e3 if s else None,
+                         / stream[k].flux(p["dp"])[1], momentum_rate_N=M[k] if known else None, full_cone_deg=2 * s["half_deg"] if s else None,
+                         full_cone_surface_deg=2 * s["free_half_deg"] if s else None, film_mm=s["film"] * 1e3 if s and known else None,
                          drop_mass_median_um=None if p["drop"] is None else p["drop"] * 1e6,
                          reynolds=p["m"] / p.get("n", 1) / (math.pi * p["d"] ** 2 / 4) * p["d"] / p["mu"]
                          if p.get("mu") and "d" in p else None))
     combined = None
     if kind == "single_swirl":
         s = swirl_jets["ox"]
-        combined = spray.resultant_angle_deg([(c["ox"]["m"], s["U"], s["V"]), (c["fuel"]["m"], c["fuel"]["V"], 0.0)])
+        combined = None if withheld else spray.resultant_angle_deg([(c["ox"]["m"], s["U"], s["V"]), (c["fuel"]["m"], c["fuel"]["V"], 0.0)])
         flags.append("combined cone from the momentum balance (Strakey et al. 1999 Eqs 7 and 8, written for a gas annulus): UNVALIDATED")
     elif kind == "pintle":
         combined = mixing["pintle"]["spray_half_angle_deg"]
@@ -591,16 +595,17 @@ def size(res, inj, root=None):
 
 def print_cli(d):
     """The sized passages, jets and mixing figures, as text."""
+    from bsep_sim.injector import spray
     print(f"\n{d['n_elements']} x {d['name']}  (fuel {d['fluids']['T_fuel']:.1f} K, {d['fluids']['T_fuel_source']})")
     for r, j in zip(d["elements"], d["jets"]["circuits"]):
         hole = "" if r["d_hole_mm"] is None else f", {r['n_holes']} holes of {r['d_hole_mm']:.3f} mm"
         drop = "" if j["drop_mass_median_um"] is None else f", mass median drop {j['drop_mass_median_um']:.0f} um (UNVALIDATED)"
         cone = "" if j["full_cone_deg"] is None else f", cone {j['full_cone_deg']:.1f} deg"
         print(f"  {r['circuit']:14s} {r['passage']:8s} A {r['A_total_mm2']:.2f} mm2, Cd {r['Cd']:.3f}, dP {r['dp_bar']:.2f} bar, "
-              f"V {j['velocity']:.1f} m/s{hole}{cone}{drop}")
+              f"V {spray._n(j['velocity'], 1)} m/s{hole}{cone}{drop}")
     j = d["jets"]
-    print(f"  momentum ratio ox/fuel {j['momentum_ratio_ox_fuel']:.3f}, momentum flux ratio fuel/ox "
-          f"{j['momentum_flux_ratio_fuel_ox']:.3f}, velocity ratio fuel/ox {j['velocity_ratio_fuel_ox']:.3f}")
+    print(f"  momentum ratio ox/fuel {spray._n(j['momentum_ratio_ox_fuel'], 3)}, momentum flux ratio fuel/ox "
+          f"{spray._n(j['momentum_flux_ratio_fuel_ox'], 3)}, velocity ratio fuel/ox {spray._n(j['velocity_ratio_fuel_ox'], 3)}")
     for name, m in j["mixing"].items():
         if m:
             print(f"  {name}: " + ", ".join(f"{k} {v:.4g}" for k, v in m.items() if v is not None))

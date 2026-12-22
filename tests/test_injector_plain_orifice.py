@@ -132,6 +132,28 @@ def test_gas_near_the_critical_point_follows_the_real_isentrope(fluid, T, p1, p2
     assert any("UNVALIDATED" in f for f in o["flags"])
 
 
+@pytest.mark.parametrize("p1", [30e5, 60e5])
+def test_choked_flow_needs_no_properties_below_the_throat(p1):
+    """CO2 has no fluid properties at 1 bar on this isentrope, and the throat is far above that. The flow equals the flow to a
+    back pressure that is still in range."""
+    a, b = (po.size_orifice(p1, p2, fluid="CO2", T=300.0, d=1e-3, cd=0.8) for p2 in (1e5, 0.3 * p1))
+    assert a["choked"] and b["choked"] and a["mdot"] == pytest.approx(b["mdot"], rel=1e-6)
+
+
+def test_a_throat_at_the_critical_pressure_is_solved():
+    a, b = (po.size_orifice(p1, 30e5, fluid="GOX", T=163.96, d=1e-3, cd=0.8)["mdot"] for p1 in (72.6126e5, 72.7e5))
+    assert b / a == pytest.approx(1.0, abs=5e-3)
+
+
+@pytest.mark.parametrize("p2", [1.0, 29.0])
+def test_gas_result_is_written_as_json(tmp_path, p2):
+    from bsep_sim import cli
+    path = tmp_path / "o.json"
+    assert not cli.main(["orifice", "--fluid", "N2", "--T", "293", "--p-up", "30", "--p-down", str(p2), "--d", "1", "--cd", "0.8",
+                         "--json", str(path)])
+    assert json.loads(path.read_text(encoding="utf-8"))["choked"] is (p2 == 1.0)
+
+
 def test_long_tubes_are_refused_with_a_reason():
     with pytest.raises(ValueError, match="twice the range"):
         po.size_orifice(20e5, 10e5, rho=800.0, mu=1e-3, mdot=0.01, l_over_d=100)
