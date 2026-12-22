@@ -2,17 +2,19 @@
 
 **Question:** does the roughness path of the cooling march (Ra, then ks/Dh = 18 Ra/Dh − 0.05 of Stimpson et al. 2016 Eq 9, then Colebrook) predict the pressure drop of printed channels that were not used to make it?
 
-**Answer: no.** Eq 9 was fitted to the mean roughness over the surface of printed channels, which here is closest to Sa without a filter. With it the predicted pressure drop of the 11 as-built channels is **1.43** times the measured one in the median (0.96 to 1.62), outside the limit of 20 % written beforehand: **FAIL**. The march then asks for more feed pressure than is needed.
+**Answer: open, and read as a FAIL until it is settled.** Eq 9 was fitted to the mean roughness over the surface of printed channels, with the waviness taken out by a fit whose order and cut-off the paper does not give. That lies between two columns of the source used here. With one of them the as-built channels are outside the limit of 20 % written beforehand, with the other they are inside:
 
-**The choice of roughness decides the verdict, and even its direction.** The same table of the source gives three mean roughnesses:
+| Mean roughness of Table 7.6 | As built (11), median and range | All 45 below 0.8 | Limit, 0.8 to 1.2 |
+|---|---|---|---|
+| Sa [P], over the surface, waviness left in, 38 mm long field | **1.43** (0.96 to 1.62) | none | **outside** |
+| Sa [R], over the surface, 0.8 mm filter | **1.14** (0.70 to 1.27) | 6, down to 0.70 | inside |
+| Ra [R], along lines, 0.8 mm filter. Named in the plan, not the kind Eq 9 uses | 0.94 (0.57 to 1.10) | 17, down to 0.57 | inside |
 
-| Roughness of Table 7.6 | As built, median | Verdict |
-|---|---|---|
-| Sa [P], over the surface, no filter. Closest to the quantity of Eq 9 | **1.43** (0.96 to 1.62) | **FAIL** |
-| Sa [R], over the surface, 0.8 mm filter | 1.14 (0.70 to 1.27) | inside |
-| Ra [R], along lines, 0.8 mm filter. The one named in the plan | 0.94 (0.57 to 1.10) | inside |
+The registry shows FAILED, which is the cautious reading of an open question.
 
-A design has to state which roughness its Ra is. An Ra from a stylus or from filtered lines is not the input of Eq 9. The change of roughness with print angle is still UNVALIDATED.
+**What it means for the feed pressure depends on the same choice.** With Sa [P] the march asks for more pressure than is needed. With Sa [R], 6 of the 45 channels need 1.30 to 1.44 times the predicted pressure drop, which is the unsafe side.
+
+A design has to state which roughness its Ra is, and how waviness was taken out. The change of roughness with print angle is still UNVALIDATED.
 
 **Data:** P. R. Gradl, dissertation, TU Delft and NASA Marshall, 2025, NTRS 20250001477, chapter 7. 45 straight channels of 600 mm, nominal 2.54 mm square (one 2.95 mm square, three 2.95 mm round), printed vertically by laser powder directed energy deposition in NASA HR-1, as built or smoothed inside by abrasive flow, chemical milling or chemical mechanical polishing. Deionised water, Reynolds number 17,000 to 123,000. Area, perimeter and roughness are tabulated for every channel (Tables 7.5 and 7.6). The measured Darcy friction factor, averaged over three fixed flows (0.069, 0.095 and 0.13 kg/s), is a bar chart (Fig 12.3).
 
@@ -32,11 +34,16 @@ Known beforehand: the bar chart had been looked at, and so had the author's own 
 - Smoothed channels are reported apart, with no limit.
 - The author's fit and ks = 5.863 Ra are listed for context. Neither is adopted here, whatever the outcome.
 
-## Correction after review (2026-12-22)
+## Corrections after review (2026-12-22)
 
-The plan named the column Ra [R], and the first version of this page answered "yes for rough as-built channels" from it. A reviewer pointed out that it is not the quantity Eq 9 was fitted to. That is right. Stimpson and others took Ra over the whole measured surface. The [model page](../models/heat-roughness-orientation.md#conversion-to-ks) says the same: Eq 9 rests on the Ra of the whole channel, compared with an area-weighted optical profilometer. The paper itself could not be opened from the machine this was done on, so whether it removed waviness first is not settled here. Without a filter is the closest reading, and both areal values are given.
+The plan named the column Ra [R], and the first version of this page answered "yes for rough as-built channels" from it. It is not the kind of roughness Eq 9 was fitted to. A reviewer read the paper (Stimpson and others 2016, J. Turbomachinery 139, 021003), which could not be opened from the machine this was done on, and reports:
 
-The first version also said that the march reads low on smooth channels, on the unsafe side. That holds for Ra [R] only. With Sa [P] the same channels read high by a factor of about two. The statement is withdrawn.
+- **Page 021003-7, Table 2:** area-weighted Ra of the surfaces, from an optical profilometer. Page 021003-8 puts that table into Eq 9.
+- **Page 021003-3:** a low-order polynomial fit was applied to "remove any waviness". No order and no cut-off are given. The field was about 1.7 mm across.
+
+A low-order fit over 1.7 mm should take out less than a 0.8 mm filter, and more than no filter on a 38 mm field. So the quantity of Eq 9 lies between Sa [R] and Sa [P]. Which one is nearer is not known. The second version of this page called Sa [P] the closest and gave a plain "no", which said too much.
+
+The first version also said that the march reads low on smooth channels. That holds for Ra [R], for some channels with Sa [R], and for none with Sa [P].
 
 ## Results (2026-12-22)
 
@@ -44,15 +51,15 @@ The first version also said that the march reads low on smooth channels, on the 
 
 | Channels | n | Sa [P] | Sa [R] | Ra [R] | Author's fit, on Ra [R] |
 |---|---|---|---|---|---|
-| **As built** | 11 | **1.43** (0.96 to 1.62) **FAIL** | 1.14 (0.70 to 1.27) | 0.94 (0.57 to 1.10) | 0.83 |
+| **As built** | 11 | **1.43** (0.96 to 1.62), outside | **1.14** (0.70 to 1.27), inside | 0.94 (0.57 to 1.10) | 0.83 |
 | Abrasive flow | 11 | 1.68 (1.50 to 2.37) | 1.33 (1.14 to 1.50) | 1.03 (0.91 to 1.19) | 0.98 |
 | Chemical milling | 9 | 1.85 (1.64 to 2.19) | 0.99 (0.83 to 1.31) | 0.84 (0.59 to 0.99) | 1.05 |
 | Chemical mechanical polishing | 14 | 2.07 (1.82 to 2.62) | 0.98 (0.70 to 1.47) | 0.71 (0.59 to 0.91) | 1.01 |
 
 The author's fit was made to these same channels, so its agreement is no test of it.
 
-- **Why Sa [P] reads high.** It includes the waviness of the bead layers, which is long compared with its height and drags less than grains of the same mean height. On the polished channels most of what is left is waviness.
-- **For a design.** Eq 9 with an unfiltered areal roughness asked for 1.4 times the measured pressure drop here on as-built walls and about twice on polished ones. That is on the safe side for the feed pressure and wastes margin. With a filtered line roughness it can be up to 43 % low. The process and alloy are not those of powder bed IN718, so neither figure is a correction to apply. No constant is changed.
+- **Why Sa [P] reads high (hypothesis, not tested).** It includes the waviness of the bead layers. Long shallow waves may drag less than grains of the same mean height. On the polished channels the waviness Wa of Table 7.6 is larger than the roughness Ra, and there Sa [P] reads highest.
+- **For a design.** With a roughness that still holds waviness, Eq 9 asked for 1.4 times the measured pressure drop here on as-built walls and about twice on polished ones, which wastes margin. With a filtered surface roughness it was right to about 14 % in the median as built, but 6 of the 45 channels, one as built and five polished, needed 1.30 to 1.44 times what it gave. With a filtered line roughness the shortfall reaches 43 %. So keep a margin on the jacket pressure drop when the roughness was filtered. The process and alloy are not those of powder bed IN718, so none of these figures is a correction to apply. No constant is changed.
 - **Temperature.** Water at 15 or 25 °C moves the as-built median by less than 0.01.
 
 **Hand calculation, channel AB-57 at 0.095 kg/s, Sa [P] = 31.6 µm:** Dh = 5.92^½ = 2.433 mm, ratio 31.6/2433 = 0.01299, ks/Dh = 18 × 0.01299 − 0.05 = 0.1838, Re = 39,000. Haaland gives f = 0.1478, speed 16.08 m/s, so 44.0 bar over 562 mm. The measured friction factor 0.0857 on Dh2 = 2.233 mm is 27.8 bar. Ratio 1.58.

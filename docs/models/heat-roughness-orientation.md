@@ -98,7 +98,7 @@ This checks the bar read-offs and the area weighting. It is not an independent v
 
 4. Jacket Δp hand calc (`handcalc.py`, four segments, Haaland friction): hand/sim ratio 1.092 with single Ra, 1.088 with face roughness (`ra`), against an offset that exists in the single-Ra case already. The hand calc gives +0.480 bar for the face model and the march +0.483 bar.
 
-5. Eq 9 against measured water flow in 45 printed channels of 2.5 to 3 mm from another process and alloy ([printed-channel friction](../verification/printed-channel-friction.md)): **fails** its limit of 20 %. With Sa over the surface and no filter, the closest quantity to the Ra behind Eq 9, the predicted pressure drop of the 11 as-built ones is 1.43 times the measured one (0.96 to 1.62). With the filtered Sa it is 1.14 and with a filtered line Ra 0.94, so the result depends on which roughness is put in. The tables of this page are areal values. The Ra by print angle stays unvalidated.
+5. Eq 9 against measured water flow in 45 printed channels of 2.5 to 3 mm from another process and alloy ([printed-channel friction](../verification/printed-channel-friction.md)): **open, read as a fail**. Eq 9 was fitted to a surface Ra with the waviness taken out by a fit of unstated cut-off. The two nearest values of the source give 1.43 (Sa without a filter) and 1.14 (Sa with a 0.8 mm filter) times the measured pressure drop in the median of the 11 as-built channels, against a limit of 20 %. With the filtered value 6 of the 45 channels read below 0.8, down to 0.70, which is the unsafe side for the feed pressure. The tables of this page are surface values from several instruments, with filters that are not all known. The Ra by print angle stays unvalidated.
 
 ## TC-A result
 

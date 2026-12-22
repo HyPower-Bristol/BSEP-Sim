@@ -20,7 +20,7 @@ OUT = ROOT / "data/validation/printed_channel_friction_residuals.csv"
 FLOWS = (0.069, 0.095, 0.13)            # kg/s, the three fixed flows behind each measured value
 MU = 1.002e-3                           # Pa s, water at 20 degC (IAPWS). The source gives no temperature
 LIMIT = 0.20                            # as-built channels, median, written before the comparison
-# the arithmetic mean roughnesses of Table 7.6, the closest to the areal Ra behind Eq 9 first
+# the arithmetic mean roughnesses of Table 7.6. The surface Ra behind Eq 9, waviness removed with an unstated cut-off, lies between the first two
 MEASURES = {"Sa_primary": "areal, no filter", "Sa_filtered": "areal, 0.8 mm filter", "Ra_line": "along lines, 0.8 mm filter"}
 
 

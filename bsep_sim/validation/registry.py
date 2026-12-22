@@ -439,7 +439,8 @@ class Check:
 
 
 def printed_channel_friction(root):
-    """Roughness path of the cooling march (Stimpson Eq 9) against measured water flow. Judged with the areal, unfiltered roughness."""
+    """Roughness path of the cooling march (Stimpson Eq 9) against measured water flow. The roughness of Eq 9 had its waviness removed with an unstated
+    cut-off, so it lies between Sa filtered and unfiltered. It passes only when both are inside the limit."""
     f = "data/validation/printed_channel_friction_residuals.csv"
     r = _need(root, [f])
     if r:
@@ -447,10 +448,12 @@ def printed_channel_friction(root):
     d = read_csv(Path(root) / f)
     built = d[_col(d, "surface", f) == "as built"]
     med = {c: float(_col(built, c, f).median()) for c in ("Sa_primary", "Sa_filtered", "Ra_line")}
-    ok = abs(med["Sa_primary"] - 1) <= 0.20                         # limit written before the comparison (docs/verification/printed-channel-friction.md)
+    low = d.Sa_filtered[d.Sa_filtered < 0.8]
+    ok = all(abs(med[c] - 1) <= 0.20 for c in ("Sa_primary", "Sa_filtered"))         # limit written before the comparison (docs/verification/printed-channel-friction.md)
     return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
-            f"predicted/measured pressure drop of {len(built)} as-built printed channels, median {med['Sa_primary']:.2f} with Sa unfiltered, the closest to the Ra of Eq 9, limit 0.80 to 1.20. "
-            f"The choice of roughness decides it: {med['Sa_filtered']:.2f} with Sa filtered, {med['Ra_line']:.2f} with Ra along lines. Laser powder DED channels, water", dict(median=med, n=len(built)))
+            f"{'' if ok else 'an open question, read as a fail: '}predicted/measured pressure drop of {len(built)} as-built printed channels, median {med['Sa_primary']:.2f} with Sa unfiltered and {med['Sa_filtered']:.2f} with Sa filtered at 0.8 mm, limit 0.80 to 1.20. "
+            f"The Ra of Eq 9 lies between them: waviness was removed, the cut-off is not given. With the filtered one {len(low)} of {len(d)} channels read below 0.8, down to {low.min():.2f}, the unsafe side for feed pressure. "
+            f"Line Ra, not the kind of Eq 9: {med['Ra_line']:.2f}. Laser powder DED channels, water", dict(median=med, n=len(built), below_limit=len(low)))
 
 
 REGISTRY = (

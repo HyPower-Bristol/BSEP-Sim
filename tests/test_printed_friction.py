@@ -61,11 +61,14 @@ def test_one_wrong_cell_is_found(col, step):
     assert faults(d)
 
 
-def test_verdict_with_the_closest_roughness_and_with_the_others():
+def test_verdict_with_each_roughness():
+    """The Ra of Eq 9 lies between Sa unfiltered (outside the limit) and Sa filtered (inside, with six channels on the unsafe side)."""
     s = tool.summary(tool.table())
     b = s["as built"]
     assert b["n"] == 11 and b["Sa_primary"] == pytest.approx((1.43, 0.96, 1.62), abs=0.005) and abs(b["Sa_primary"][0] - 1) > tool.LIMIT
     assert b["Sa_filtered"][0] == pytest.approx(1.14, abs=0.005) and b["Ra_line"] == pytest.approx((0.94, 0.57, 1.10), abs=0.006)
+    f = tool.table().Sa_filtered
+    assert (f < 0.8).sum() == 6 and f.min() == pytest.approx(0.70, abs=0.005) and (tool.table().Sa_primary < 0.8).sum() == 0 and (tool.table().Ra_line < 0.8).sum() == 17
     assert [s[k]["Sa_primary"][0] for k in s] == pytest.approx([1.43, 1.68, 1.85, 2.07], abs=0.006)
 
 
@@ -74,7 +77,7 @@ def test_kept_residuals_are_those_of_the_tool_and_the_registry_reads_them():
     for c in tool.MEASURES:
         assert kept[c].to_numpy() == pytest.approx(now[c].to_numpy(), abs=6e-5)
     s, h, d = next(c for c in rg.REGISTRY if c.id == "printed_channel_friction").compute()
-    assert s == "FAILED" and "median 1.43" in h and "1.14" in h and "0.94" in h and d["n"] == 11
+    assert s == "FAILED" and h.startswith("an open question") and "median 1.43" in h and "1.14" in h and "0.94" in h and "6 of 45" in h and d["n"] == 11
 
 
 def test_hand_calculation_of_one_channel():
