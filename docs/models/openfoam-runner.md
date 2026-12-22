@@ -127,8 +127,17 @@ Measured so far (hosted Linux machine, 4 processes on 2 physical cores, OpenFOAM
 |---|---|---|---|---|---|
 | `duct_coarse` | 34,816 | 113 | 3.2 s | 3.3 µs | 0.39 GB |
 | `duct_fine` | 278,528 | 108 | 28 s | 3.8 µs | 0.75 GB |
+| `square_ring_coarse` | 198,440 | 3000 | 877 s | 5.9 µs | 0.70 GB |
+| `square_ring_medium` | 552,764 | 3000 | 2369 s | 5.7 µs | 1.28 GB |
+| `square_ring_fine` | 1,437,912 | 3000 | 8322 s | 7.7 µs | 2.79 GB |
+| `demo_ring_coarse` | 207,866 | 3000 | 1160 s | 7.4 µs | 0.72 GB |
+| `demo_ring_medium` | 494,088 | 3000 | 2603 s | 7.0 µs | 1.16 GB |
+| `square_ring_coarse_time` | 198,440 | 3160 steps, 2 passes each | 1942 s | 6.2 µs | 0.73 GB |
+| `square_ring_medium_time` | 552,764 | 4350 steps, 2 passes each | 8709 s | 7.2 µs | 1.36 GB |
+| `demo_ring_coarse_time` | 207,866 | 2760 steps, 2 passes each | 1930 s | 6.7 µs | 0.75 GB |
+| `demo_ring_medium_time` | 494,088 | 3810 steps, 2 passes each | 5877 s | 6.2 µs | 1.25 GB |
 
-The duct is laminar on a uniform mesh, so it is cheaper than the turbulent ring. The planning rate is 8 µs. The archived ring run m1 took 15.6 µs on another machine and mesh. The ring rates are to be added when those runs end.
+The duct is laminar on a uniform mesh, so it is cheaper than the turbulent ring. The estimate uses 8 µs per cell, iteration and process, and 1.7 GB per million cells plus 0.10 GB per process. The ring times are 71 to 97 % of the estimate and the ring memory 93 to 102 %. A time step with two passes counts as two iterations. The archived ring run m1 took 15.6 µs on another machine and mesh, so expect a different time on your own computer. Once a case runs, `seconds_left` uses the rate of the run itself.
 
 ## Check against exact answers
 

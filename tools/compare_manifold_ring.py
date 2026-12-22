@@ -34,7 +34,7 @@ def compare(name):
     open_friction = c0["friction"] * ring["L_open"] / ring["L"]
     head = (mean["node_static"] - mean["open_static"] - c0["entry"] - open_friction) / q
     drop = mean["open_static"] / (c0["porous"] + c0["friction"] - open_friction) - 1
-    split = max(abs(f - g) for c in p["cases"] for f, g in zip(r["flow_over_mean"], c["flow"]))     # the worse of the two bounds
+    split = max(abs(f / g - 1) for c in p["cases"] for f, g in zip(r["flow_over_mean"], c["flow"]))     # the worse of the two bounds
     gap = [r["port_total"] / c["port_total"] - 1 for c in p["cases"]]
     out = dict(exit_head_over_q=(head, 0.7 <= head <= 1.3), open_to_exit_static=(drop, abs(drop) <= 0.03),
                stub_flow_worst=(split, split <= 0.015),

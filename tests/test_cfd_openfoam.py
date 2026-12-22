@@ -246,11 +246,11 @@ def test_recorded_ring_checks_follow_from_the_recorded_averages():
     tab = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tab)
     names = [n for n in tab.ORDER if (tab.ROOT / f"cfd/{n}.json").exists()]
-    assert len(names) >= 7
+    assert len(names) == 9
     for n in names:
         rec, new = tab.load(f"cfd/{n}.json"), tab.compare(n)
         for k in ("exit_head_over_q", "open_to_exit_static", "stub_flow_worst"):
-            assert new[k][0] == pytest.approx(rec["checks"][k]["value"], abs=2e-4), (n, k)
+            assert new[k][0] == pytest.approx(rec["checks"][k]["value"], abs=2e-5), (n, k)
             assert new[k][1] == rec["checks"][k]["ok"], (n, k)
-        assert new["port_total_over_1d"][0] == pytest.approx(rec["checks"]["port_total_over_1d"]["value"], abs=2e-4)
+        assert new["port_total_over_1d"][0] == pytest.approx(rec["checks"]["port_total_over_1d"]["value"], abs=2e-5)
         assert new["settled"][1] == rec["flow_settled"]
