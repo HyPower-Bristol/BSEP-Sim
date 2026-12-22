@@ -13,6 +13,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
+from bsep_sim.injector.external import External
+from bsep_sim.injector.layout import Layout
 from bsep_sim.materials.liner import LINERS
 
 
@@ -497,6 +499,9 @@ class Injector(_M):
                                             "heritage value, so no default)")
     resize_to_friction: bool = Field(True, description="also scale each swirler so the friction model gives the "
                                                        "design pressure drop")
+    layout: Layout | None = Field(None, description="face layout, recess, tolerance, seals and ports (injector/layout.py)")
+    external: External | None = Field(None, description="a finished injector to use in place of the sized one "
+                                                        "(injector/external.py)")
 
 
 class OrificeInjector(_M):

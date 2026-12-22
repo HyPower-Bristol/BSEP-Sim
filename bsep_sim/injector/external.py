@@ -1,0 +1,108 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A finished injector designed or measured elsewhere (config `injector.external`; docs/models/injector-geometry.md):
+its dimensions, measured discharge coefficients and measured cone angles replace the sized values, and its source is
+carried into every result. Lengths in the config are metres. The design flow stays the engine's, so a measured
+discharge coefficient gives the pressure drop that the injector needs at that flow."""
+from __future__ import annotations
+
+import math
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from bsep_sim.injector import swirl as sw
+
+
+class _M(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class ExternalCircuit(_M):
+    """One propellant side of a finished swirl element. Anything left out keeps the sized value."""
+    cd: float | None = Field(None, gt=0, le=1, description="measured discharge coefficient on the nozzle area pi R_n^2")
+    cone_deg: float | None = Field(None, gt=0, lt=180, description="measured full cone angle, deg")
+    nozzle_diameter: float | None = Field(None, gt=0, description="m")
+    nozzle_length: float | None = Field(None, gt=0, description="m")
+    chamber_diameter: float | None = Field(None, gt=0, description="swirl chamber diameter, m")
+    inlet_count: int | None = Field(None, ge=1)
+    inlet_diameter: float | None = Field(None, gt=0, description="tangential inlet hole diameter, m")
+    arm_radius: float | None = Field(None, gt=0, description="distance of the inlet axis from the element axis, m")
+    inlet_length: float | None = Field(None, gt=0, description="m")
+
+
+class External(_M):
+    source: str = Field(min_length=1, description="who designed or measured the injector, and where it is recorded")
+    measured_fluid: str | None = Field(None, description="fluid the discharge coefficient and cone angle were measured with")
+    ox: ExternalCircuit = Field(default_factory=ExternalCircuit)
+    fuel: ExternalCircuit = Field(default_factory=ExternalCircuit)
+    recess: float | None = Field(None, ge=0, description="LOx post recess, m")
+    post_wall: float | None = Field(None, gt=0, description="LOx post wall at the tip, m")
+
+    @model_validator(mode="after")
+    def _something(self):
+        if not (self.ox.model_fields_set or self.fuel.model_fields_set or self.recess is not None
+                or self.post_wall is not None):
+            raise ValueError("injector.external: give at least one dimension, discharge coefficient or cone angle")
+        return self
+
+
+DIMENSIONS = (("nozzle_diameter", "R_n_mm", 500.0), ("nozzle_length", "l_n_mm", 1e3), ("inlet_diameter", "r_in_mm", 500.0),
+              ("arm_radius", "R_in_mm", 1e3), ("inlet_length", "l_in_mm", 1e3))
+
+
+def _row(row, ec, rho, mu):
+    """The sized row with the external values in place of the sized ones."""
+    from bsep_sim.injector import design
+    new = dict(row)
+    for field, key, factor in DIMENSIONS:
+        v = getattr(ec, field)
+        if v is not None:
+            new[key] = v * factor
+    if ec.inlet_count is not None:
+        new["n_inlets"] = ec.inlet_count
+    R_in, r_in = new["R_in_mm"] * 1e-3, new["r_in_mm"] * 1e-3
+    g = sw.SwirlGeometry(R_n=new["R_n_mm"] * 1e-3, R_in=R_in, r_in=r_in, n=new["n_inlets"], l_in=new["l_in_mm"] * 1e-3,
+                         l_n=new["l_n_mm"] * 1e-3,
+                         R_vc=ec.chamber_diameter / 2 if ec.chamber_diameter else R_in + r_in)
+    dp, mdot = new["dp_design_bar"] * 1e5, new["mdot_element"]
+    inviscid = sw.analyze(g, rho, dp, mu, model="inviscid")
+    new.update(A=g.A, R_vc_mm=g.R_vc * 1e3, Cd_inviscid=inviscid.Cd, full_cone_deg=2 * inviscid.half_angle_deg,
+               film_mm=inviscid.film_thickness * 1e3, air_core_r_mm=inviscid.r_core_nozzle * 1e3)
+    if ec.cd is None:
+        rf = sw.analyze(g, rho, dp, mu, model="friction")
+        new.update(Cd_friction=rf.Cd, CdA_friction_mm2=sw.cda(rf, g) * 1e6,
+                   dp_friction_bar=design._dp_friction(g, rho, mu, mdot) / 1e5, cd_measured=False)
+    else:
+        area = ec.cd * g.area_nozzle
+        new.update(Cd_friction=ec.cd, CdA_friction_mm2=area * 1e6, dp_friction_bar=(mdot / area) ** 2 / (2 * rho) / 1e5,
+                   cd_measured=True)
+    if ec.cone_deg is not None:
+        new["measured_cone_deg"] = ec.cone_deg
+    new.pop("scale", None)
+    return new
+
+
+def apply(out, ext):
+    """Replace the built rows of a swirl injector result with the external ones. The sized rows stay under 'sized'."""
+    from bsep_sim.injector.coax_swirl import design_rows
+    fl = out["fluids"]
+    sized = design_rows(out)
+    rows = [_row(row, ec, fl["rho_" + k], fl["mu_" + k]) for row, ec, k in zip(sized, (ext.ox, ext.fuel), ("ox", "fuel"))]
+    clear = rows[1]["air_core_r_mm"] - rows[0]["R_n_mm"]
+    for r in rows:
+        r.pop("outer_air_core_minus_post_mm", None)
+    out.update(sized=sized, resized=rows, source=ext.source)
+    out["flags"] = [f for f in out["flags"] if not f.startswith("injector re-size")]
+    out["flags"].insert(0, f"external injector in place of the sized one, source: {ext.source}")
+    measured = [r["circuit"] for r in rows if r["cd_measured"]]
+    if measured:
+        out["flags"].append(f"measured Cd used for {' and '.join(measured)}; the sheet velocities and film come from the "
+                            "model on the supplied dimensions")
+        if ext.measured_fluid:
+            out["flags"].append(f"discharge coefficient measured with {ext.measured_fluid} and applied to the propellant: "
+                                "differences in viscosity and density are not corrected for")
+    if len(measured) == 2:
+        out["residuals"] = []
+    if not math.isfinite(clear) or clear < 0:
+        out["flags"].append("the fuel air core is smaller than the LOx nozzle bore")
+    return out
