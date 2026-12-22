@@ -27,6 +27,7 @@ T_AMB = 300.0
 DATA = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19980228067_Fig8_shock_position_figure_digitised.csv"
 COURANT = 0.2
 SAMPLES = 400               # axis profiles written over a run
+PLANES = 200                # samples of the exit plane and the wall in a run, half of them used
 MU = 1.8e-5                 # Pa s, air near 300 K. Only the eddy viscosity matters in the shear layer
 
 
@@ -203,7 +204,7 @@ def _case(m, gas, p_amb, T_amb, init, inlet, dt, end, axis_y, x_axis, name, meta
           f"    sets {{ line {{ type midPoint; axis x; start ({x_axis[0]:.9g} {axis_y:.9g} 0); end ({x_axis[1]:.9g} {axis_y:.9g} 0); }} }} }}\n"
         + "".join(f"  {n} {{ type surfaceFieldValue; libs (fieldFunctionObjects); writeControl timeStep; writeInterval {every}; log false; writeFields false; "
                   f"regionType patch; name {n}; operation sum; fields (phi); }}\n" for n in ("inlet",))
-        + planes + "\n}\n",
+        + planes.replace("@EVERY@", str(max(1, steps // PLANES))) + "\n}\n",
         "system/fvSchemes": of.foam_header("fvSchemes") + """fluxScheme Kurganov;
 ddtSchemes { default Euler; }
 gradSchemes { default Gauss linear; }
@@ -318,13 +319,18 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
     dt = float(f"{COURANT * min(dx, 1.5 * rt / cells) / top_speed(gamma, R, T0, 5.0):.2g}")
     meta = dict(kind="nozzle_plume", gas=dict(p0=p0, T0=T0, gamma=gamma, R=R, p_amb=p_amb), cells_across=2 * cells, x_exit=xe, d_exit=d, r_throat=rt,
                 x_start=x0, far=5 * d)
-    planes = _pictures() + "\n" + _exit_plane(xe - 0.25 * dx)
+    planes = _pictures() + "\n" + _exit_plane(xe - 0.25 * dx) + "\n" + WALL
     return _case(m, (gamma, R), p_amb, T_AMB, init, inlet, dt, passes * 10 * d / ue, 0.5 * dr, (x0, xe + 10 * d), name, meta, planes)
+
+
+# pressure on the nozzle wall, one value a face
+WALL = ("  wallRaw { type surfaces; libs (sampling); writeControl timeStep; writeInterval @EVERY@; surfaceFormat raw; interpolationScheme cell; fields (p);\n"
+        "    surfaces { wall { type patch; patches (nozzle); interpolate false; } } }")
 
 
 def _exit_plane(x):
     """Pressure, velocity and temperature on a plane just ahead of the exit, for the mass flow and thrust."""
-    return ("  exitRaw { type surfaces; libs (sampling); writeControl writeTime; surfaceFormat raw; interpolationScheme cell; fields (p U T);\n"
+    return ("  exitRaw { type surfaces; libs (sampling); writeControl timeStep; writeInterval @EVERY@; surfaceFormat raw; interpolationScheme cell; fields (p U T);\n"
             f"    surfaces {{ exit {{ type cuttingPlane; point ({x:.9g} 0 0); normal (1 0 0); interpolate false; }} }} }}")
 
 
@@ -408,6 +414,17 @@ def exit_integrals(folder, gas, r_exit, cells):
     return np.array(out)
 
 
+def wall_pressure(folder):
+    """(x, p) along the nozzle wall, a mean over the times kept in the second half of the run, or None for a run made without it."""
+    base = Path(folder) / "postProcessing/wallRaw"
+    times = sorted((d for d in base.iterdir() if d.is_dir()), key=lambda d: float(d.name)) if base.is_dir() else []
+    got = [a for d in times[len(times) // 2:] if (a := fields._raw(d / "p_wall.raw", 4)) is not None]
+    if not got:
+        return None
+    got = [a[np.argsort(a[:, 0], kind="stable")] for a in got if len(a) == len(got[0])]
+    return got[0][:, 0], np.mean([a[:, 3] for a in got], axis=0)
+
+
 def read(folder):
     """Shock position of a jet or plume over the second half of the run, with the measured value, and for a nozzle the mass flow and
     thrust. `not_checked` says why a run cannot be judged."""
@@ -444,6 +461,10 @@ def read(folder):
         q = exit_integrals(folder, meta["gas"], meta["d_exit"] / 2, meta["cells_across"] // 2)
         res.update(mdot=float(q[:, 0].mean()), thrust_vac=float(q[:, 1].mean()), thrust=float(q[:, 1].mean() - p_amb * math.pi * meta["d_exit"] ** 2 / 4),
                    mdot_swing=float(np.ptp(q[:, 0]) / q[:, 0].mean()))
+        g = [h[:, 1].mean() / h[:, 0].mean() for h in (q[:len(q) // 2], q[len(q) // 2:]) if len(h)]
+        w = wall_pressure(folder)
+        if w is not None:                               # sampled often enough to compare the halves
+            res.update(thrust_halves=float(abs(g[-1] / g[0] - 1)), plane_samples=len(q), wall_x=[float(v) for v in w[0]], wall_p_over_pc=[float(v) for v in w[1] / meta["gas"]["p0"]])
         res.update(axis_x_over_d=[float(v) for v in (x - meta["x_exit"]) / meta["d_exit"]], mean_axis_p=[float(v) for v in p[late].mean(0) / p_amb])
     res["not_checked"] = why
     return dict(res, checks=checks(res))
@@ -458,6 +479,8 @@ def checks(res):
     out["shock_in_every_sample"] = dict(value=res["shock_share"], limit=1.0, ok=res["shock_share"] == 1.0)
     if "halves_differ" in res:
         out["averaged_long_enough"] = dict(value=res["halves_differ"], limit=0.02, ok=res["halves_differ"] < 0.02)
+    if "thrust_halves" in res:
+        out["thrust_averaged_long_enough"] = dict(value=res["thrust_halves"], limit=0.001, ok=res["thrust_halves"] < 0.001)
     # a position is judged only when every sample has a shock and its average stands still
     loose = ("the shock is missing in some samples" if res["shock_share"] < 1.0 else
              None if out.get("averaged_long_enough", dict(ok=False))["ok"] else "the average has not settled")

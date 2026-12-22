@@ -171,13 +171,13 @@ def test_a_gain_below_the_mesh_change_fails(cfg, res, monkeypatch):
     from bsep_sim.cfd import euler2d
     monkeypatch.setattr(N, "_Rater", Plain)
 
-    def solver(gain, coarse=0.0):
+    def solver(gain, coarse=0.0, p_exit=1.4e5):
         n = []
 
         def f(r, p_amb, quality):
             n.append(1)
             v = 1000.0 * (1 + (gain if len(n) > 2 else 0)) * (1 + (coarse if quality == "fast" else 0))
-            return type("F", (), dict(summary=dict(thrust_amb=v, mdot=1.0)))()
+            return type("F", (), dict(summary=dict(thrust_amb=v, mdot=1.0), wall=dict(x=[0.0, 0.05], p=np.array([22e5, p_exit]), mach=np.array([1.0, 2.7]))))()
         return f
     base = N.optimise(cfg, max_length=0.2598, res=res)
     for gain, coarse, want in ((0.01, 0.001, "pass"), (0.01, 0.02, "FAIL"), (-0.01, 0.001, "FAIL")):
@@ -223,3 +223,27 @@ def test_the_rating_has_the_expansion_of_the_design(cfg, option):
     b = analyze(N._bare(c, r_t=rater.r_t, divergent="toc", eps=e, l_frac=1.0, theta_n_deg=None, theta_e_deg=None, alpha_deg=None), run_regen=False)
     from bsep_sim.engine.analysis import exit_pressure
     assert exit_pressure(b) == pytest.approx(c.operating.p_amb, rel=2e-3)
+
+
+def test_separation_is_checked_with_the_wall_pressure_of_the_solver(cfg, res, monkeypatch):
+    """Schmucker at Mach 2.7: (1.88 x 2.7 - 1)^-0.64 = 0.4068, so 41.2 kPa in air at sea level. An exit wall at 140 kPa is 3.40 times that, one at 45 kPa 1.09 times."""
+    from bsep_sim.cfd import euler2d
+    monkeypatch.setattr(N, "_Rater", Plain)
+    assert (1.88 * 2.7 - 1) ** -0.64 == pytest.approx(0.4068, abs=1e-4)
+    base = N.optimise(cfg, max_length=0.2598, res=res)
+    for p_exit, margin, want in ((1.4e5, 3.397, "pass"), (4.5e4, 1.092, "FAIL")):
+        n = []
+
+        def f(r, p_amb, quality):
+            n.append(1)
+            return type("F", (), dict(summary=dict(thrust_amb=1000.0 + 20 * (len(n) > 2), mdot=1.0), wall=dict(x=[0.0, 0.05], p=np.array([22e5, p_exit]), mach=np.array([1.0, 2.7]))))()
+        monkeypatch.setattr(euler2d, "from_engine", f)
+        out = N.check_flow(cfg, json.loads(json.dumps(base)))
+        assert out["flow"]["wall"]["best"]["margin"] == pytest.approx(margin, abs=2e-3) and out["flow"]["wall"]["best"]["p_over_pc"][0] == pytest.approx(0.55)
+        assert [c["status"] for c in out["checks"] if c["name"] == N.SEP2] == [want]
+
+
+def test_the_named_cfd_case_is_the_kept_bell():
+    from bsep_sim.cfd import cases
+    ch = json.loads((KEPT / "demo_length_290.json").read_text(encoding="utf-8"))["changes"]
+    assert {k.split(".")[1]: v for k, v in ch.items()} == cases.BELL

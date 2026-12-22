@@ -21,6 +21,7 @@ LENGTHS, REFINE = 6, 2      # lengths on the curve, and halvings around a best l
 TOL_EPS = 0.02
 OVER = 1.2                  # area ratios up to this many times the adapted one are searched
 FLOW = "gain in the 2-D flow solver"
+SEP2 = "separation with the wall pressure of the 2-D flow solver"
 
 
 def _bare(cfg, **chamber):
@@ -273,7 +274,8 @@ def _checks(out):
 
 
 def check_flow(cfg, out, progress=lambda f, text: None):
-    """Both nozzles in the 2-D flow solver on two meshes. The gain counts when it is larger than the change between the meshes."""
+    """Both nozzles in the 2-D flow solver on two meshes. The gain counts when it is larger than the change between the meshes. Keeps the wall
+    pressure of the finer mesh, and checks separation with it: the rating takes the exit pressure of one-dimensional flow."""
     from bsep_sim.cfd import euler2d
     from bsep_sim.engine.analysis import analyze
     out["checks"] = [c for c in out["checks"] if c["name"] != FLOW]
@@ -282,24 +284,41 @@ def check_flow(cfg, out, progress=lambda f, text: None):
         return out
     r_t = out["changes"]["chamber.r_t"]
     pair = dict(start=analyze(_bare(cfg, r_t=r_t), run_regen=False), best=analyze(_bare(apply(cfg, out), r_t=r_t), run_regen=False))
-    got = {}
+    got, walls = {}, {}
+    pc, pa = cfg.operating.pc, cfg.operating.p_amb
     for i, (who, res) in enumerate(pair.items()):
         for j, q in enumerate(("fast", "fine")):
             progress((2 * i + j) / 4, f"2-D flow, {who}, {q} mesh")
-            s = euler2d.from_engine(res, p_amb=cfg.operating.p_amb, quality=q).summary
-            got[who, q] = float(s["thrust_amb"] / s["mdot"])
+            f = euler2d.from_engine(res, p_amb=pa, quality=q)
+            got[who, q] = float(f.summary["thrust_amb"] / f.summary["mdot"])
+        w = f.wall
+        walls[who] = dict(x=[float(v) for v in w["x"]], p_over_pc=[float(v) for v in np.asarray(w["p"]) / pc], exit_p=float(w["p"][-1]), exit_mach=float(w["mach"][-1]))
+        walls[who]["margin"] = _margin(walls[who]["exit_p"], walls[who]["exit_mach"], pa)
     gain = {q: got["best", q] / got["start", q] - 1 for q in ("fast", "fine")}
     mesh = max(abs(got[w, "fine"] / got[w, "fast"] - 1) for w in pair)
     b, s = out["best"], out["start"]
     drag = 0.0 if b["d_cf_friction"] is None else (b["d_cf_friction"] - s["d_cf_friction"]) / s["cf"]
     net = gain["fine"] - drag
-    out["flow"] = dict(gain_fast=gain["fast"], gain_fine=gain["fine"], mesh=mesh, friction=drag, net=net, predicted=b["cf_inviscid"] / s["cf_inviscid"] - 1)
+    out["flow"] = dict(gain_fast=gain["fast"], gain_fine=gain["fine"], mesh=mesh, friction=drag, net=net, predicted=b["cf_inviscid"] / s["cf_inviscid"] - 1,
+                       thrust_per_mdot={who: got[who, "fine"] for who in pair}, wall=walls)
     text = f"{100 * net:+.2f} % after friction, change between the meshes {100 * mesh:.2f} %"
     if out["start_refused"]:                        # the new bell is there to meet a limit, so a loss against the start is no failure
         out["checks"].append(_c(FLOW, None, f"{text}. The starting nozzle was not allowed: {out['start_refused']}"))
     else:
         out["checks"].append(_c(FLOW, net > mesh, text))
+    m = walls["best"]["margin"]
+    out["checks"] = [c for c in out["checks"] if c["name"] != SEP2] + [_c(SEP2, None if m is None else m >= out["limits"]["margin"], "outside the range of the criterion" if m is None else
+                     f"exit wall at {walls['best']['exit_p'] / 1e5:.3f} bar, {m:.2f} times the separation pressure (Schmucker), limit {out['limits']['margin']:g}")]
     return out
+
+
+def _margin(p, mach, pa):
+    """Exit wall pressure over the Schmucker separation pressure, None outside its range of Mach number."""
+    from bsep_sim.nozzle import separation as sep
+    try:
+        return float(p / (sep.psep_over_pa("schmucker", mach=mach) * pa))
+    except ValueError:
+        return None
 
 
 def check_engine(cfg, out, res=None):
