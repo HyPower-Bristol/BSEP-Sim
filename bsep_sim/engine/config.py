@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
 from bsep_sim.feed.spec import FeedSystem
+from bsep_sim.injector.external import External
+from bsep_sim.injector.layout import Layout
 from bsep_sim.materials.liner import LINERS
 
 
@@ -488,7 +490,7 @@ class Injector(_M):
     """Ox-centred bi-swirl coaxial elements (injector/design.py): inner LOx swirler sized by swirl.size (inviscid),
     outer fuel swirler by swirl.size_outer_stage_fixed_core around the LOx post; the friction model is then run on the
     sized geometry. Element choices are inputs; the defaults are the E4 heritage values (E4 Test document Table 2)."""
-    n_elements: int = Field(ge=1, description="number of coaxial elements (no default: a design choice)")
+    n_elements: int = Field(ge=1, le=1000, description="number of coaxial elements (no default: a design choice)")
     cone_ox_deg: float = Field(120.7, gt=0, lt=180, description="inner (LOx) full spray cone angle, deg (E4: 120.7)")
     n_inlets_ox: int = Field(2, ge=1, description="LOx tangential inlets per element (E4: 2)")
     n_inlets_fuel: int = Field(3, ge=1, description="fuel tangential inlets per element (E4: 3)")
@@ -498,6 +500,9 @@ class Injector(_M):
                                             "heritage value, so no default)")
     resize_to_friction: bool = Field(True, description="also scale each swirler so the friction model gives the "
                                                        "design pressure drop")
+    layout: Layout | None = Field(None, description="face layout, recess, tolerance, seals and ports (injector/layout.py)")
+    external: External | None = Field(None, description="a finished injector to use in place of the sized one "
+                                                        "(injector/external.py)")
 
 
 class OrificeInjector(_M):

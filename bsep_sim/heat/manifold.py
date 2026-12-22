@@ -16,7 +16,8 @@ Elements (no fitted constants):
                    uncertainty). Ports: radial inflow gamma = 0; radial outflow uses the ring's branch gamma.
   branch           p_in_node - p_out_node = dp_channel(m) + (K_in + K_out) m|m| / (2 rho_b A_b^2); dp_channel from the
                    caller (the regen march at that channel flow); K_in, K_out given by the caller (Borda-Carnot
-                   K_out = 1 for a sudden expansion into the header is exact for uniform outflow).
+                   K_out = 1 for a sudden expansion into the header is exact for uniform outflow). The pressures are static, so
+                   K_out = 1 is also the exit head of a branch that ends at a fixed static pressure.
 Unmodelled: channel swirl entering the outlet header (helical channels), port jet impingement, header curvature
 loss, compressibility, heat pick-up in the headers.
 
