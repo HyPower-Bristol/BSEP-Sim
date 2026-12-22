@@ -150,6 +150,7 @@
       + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
+      + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
       + card('sec-losses', 'delivered', 'Performance and losses', '', '<div id="lossTbl"></div>')
       + chartCard('sec-alt', 'sweep', SY.isp + ' against altitude', 'sea level to vacuum', 'ch-alt')
       + chartCard('sec-sweeps', 'sweep', SY.isp + ', area-ratio sweep', 'c* efficiency applied', 'ch-eps')
@@ -165,7 +166,7 @@
       const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
       ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
       if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
-      C.sizeCard(g); C.contourFileRow();
+      C.sizeCard(g); C.contourFileRow(); C.sideCard();
       const xr = [m.xmin, m.xmax];
       C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
       const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
@@ -193,6 +194,13 @@
     const t = A.szFit; q('#szFit').disabled = !SZ.some(z => (L[z[0]] || {})[z[1]] != null) || !!(t && t.busy);
     o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out what fits') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : t.v !== engine.s.v ? '<div class="hint">The design changed. Press What would fit.</div>' : '<ul class="flags">' + t.d.advice.map(x => '<li>' + H(x) + '</li>').join('') + '</ul>';
   };
+  C.sideCard = () => {
+    const o = q('#sdOut'), h = q('#ch-side'), t = A.side; if (!o) return; h.innerHTML = '';
+    if (!t || t.busy || t.err || t.v !== engine.s.v) { o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out the side load') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : '<div class="hint">The design changed. Work it out again.</div>'; return; }
+    const d = t.d, F = r => kd('F', r, 0), sc = d.rows.filter(r => r.screen != null);
+    o.innerHTML = rTable('Over the start', [['Largest load, ceiling', F(d.ceiling_peak.ceiling), ku('F'), 'side-load'], ['Largest load, published screen', d.screen_peak ? F(d.screen_peak.screen) : '-', ku('F'), 'side-load'], ['Ceiling at this ' + SY.pc, F(d.at_pc.ceiling), ku('F'), 'side-load'], ['Flows full from', d.full_flow_pc ? kd('P', d.full_flow_pc, 1) : 'not checked', d.full_flow_pc ? ku('P') : '', 'separation']]);
+    C.chart(h, { h: 150, series: [{ n: 'Ceiling', c: '--s2', x: d.rows.map(r => KIND.P.to(r.pc)), y: d.rows.map(r => KIND.F.to(r.ceiling)) }, { n: 'Screen', c: '--s1', x: sc.map(r => KIND.P.to(r.pc)), y: sc.map(r => KIND.F.to(r.screen)) }], unit: ku('F'), ylo: 0, dec: 0, xlab: 'chamber pressure, ' + ku('P'), tipTitle: x => fmt(x, 1) + ' ' + ku('P') });
+  };
   C.contourFileRow = () => {
     const c = engine.cfg.chamber, m = q('#ctMsg'), b = q('#ctBack'); if (!m) return; b.hidden = !(c.contour_xr && A.drawn);
     if (A.ctErr) m.textContent = A.ctErr; else m.textContent = c.contour_xr ? 'From ' + (c.contour_file || 'a file') + ', ' + c.contour_xr.length + ' points. Throat, area ratio, contraction and L* are read from it.' : 'CSV with x and r (mm unless a unit is picked), or DXF';
@@ -214,6 +222,7 @@
     C.pageRefresh(true);
   });
   document.addEventListener('click', async e => {
+    if (e.target.closest('#sdRun')) { const v = engine.s.v; A.side = { busy: true }; C.pageRefresh(true); try { A.side = { d: await engine.run('side_load', {}), v }; } catch (er) { A.side = { err: er.message }; } C.pageRefresh(true); }
     if (e.target.closest('#ctUp')) q('#ctIn').click();
     if (e.target.closest('#ctBack') && A.drawn) { engine.edit('chamber', A.drawn); A.drawn = null; C.noteChange(); }
     if (e.target.closest('#szFit')) { const v = engine.s.v; A.szFit = { busy: true }; C.pageRefresh(true); try { A.szFit = { d: await engine.run('size_fit', {}), v }; } catch (er) { A.szFit = { err: er.message }; } C.pageRefresh(true); }

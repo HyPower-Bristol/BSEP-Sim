@@ -13,8 +13,11 @@ from Eq (16) with the correct chain rule, is used (see docs/models/nozzle-separa
 K_fl = 0.05 (+-20 percent, from J-2D start-transient wall-pressure fluctuations, Fig 22); K_g = 1 maximum,
 pi/4 inclined plane, 0.3-0.4 effective, 0 symmetric (all as printed). The source validates it only on J-2S and
 J-2D (qualitative, "agree rather well"), and states quantitative ratios are not reflected at low pressure ratio.
-Every result here is UNVALIDATED for small engines; the +-20 percent is the source's scatter on K_fl, not a model
-uncertainty band.
+The +-20 percent is the source's scatter on K_fl, not a model uncertainty band.
+
+Against three small nozzles (throat radius 5 to 25 mm, tools/validate_nozzle_sideload.py) Eq (21) gives the largest load of a start within
+a factor of about two, and is up to 20 times too low at the pressure ratios where the loads were measured. `side_load_ceiling` is the load
+with the flow attached to the exit on one side and separated on the other. It has no fitted constant and lies above every held reading.
 """
 
 from __future__ import annotations
@@ -39,7 +42,7 @@ class SideLoad:
     r_local: float
     dl_fl: float        # m
     force: float        # N
-    status: str = "UNVALIDATED (J-2S/J-2D qualitative only; no small-engine data)"
+    status: str = "UNVALIDATED: up to 20 times below the loads measured on small nozzles at the same pressure ratio, see side_load_ceiling"
 
 
 def side_load_at(contour, pc, p_amb, gamma, k_g=K_G_MAX, k_fl=K_FL):
@@ -63,6 +66,42 @@ def side_load_at(contour, pc, p_amb, gamma, k_g=K_G_MAX, k_fl=K_FL):
     dl = k_fl * contour.r_t * pw_i / (-dpw) / (1.0 - f)     # sign: pressure falls downstream
     r = float(contour.radius(s.x_sep))
     return SideLoad(pc / p_amb, m, s.eps_sep, s.x_sep, r, dl, 2.0 * r * k_g * dl * p_amb * (1.0 - s.psep_over_pa))
+
+
+def side_load_ceiling(contour, pc, p_amb, gamma, n=300):
+    """Largest side load [N] that one-sided separation can give: from the separation point to the exit one half of the circumference is at
+    ambient pressure and the other still has the attached 1-D wall pressure, F = integral of 2 r (p_a - p_w) dx. 0 when the nozzle flows full."""
+    s = sep.separation_location(contour, pc, p_amb, gamma, "schmucker")
+    if not s.separated:
+        return 0.0
+    x = np.linspace(s.x_sep, contour.x_exit, n)
+    r = np.interp(x, contour.x, contour.r)
+    pw = pc * np.array([sep.wall_pressure_ratio(max(a, 1.0), gamma) for a in (r / contour.r_t) ** 2])
+    return float(np.trapezoid(2 * r * np.maximum(p_amb - pw, 0.0), x))
+
+
+def start_ramp(contour, pc, p_amb, gamma, n=60) -> dict:
+    """Both loads over the chamber pressures of a start up to pc. Rows (pc, screen, ceiling) from where the criterion holds. full_flow_pc = the
+    pressure at which the nozzle flows full, None if that is above the range of the criterion."""
+    rows = []
+    for q in np.linspace(2.0, max(pc / p_amb, 2.5), n):
+        try:
+            c = side_load_ceiling(contour, q * p_amb, p_amb, gamma)
+        except ValueError:
+            continue
+        try:
+            f = side_load_at(contour, q * p_amb, p_amb, gamma).force if c > 0 else 0.0
+        except ValueError:
+            f = None
+        rows.append(dict(pc=float(q * p_amb), screen=f, ceiling=c))
+    if not rows:
+        raise ValueError("no chamber pressure of this start lies inside the range of the separation criterion")
+    try:
+        ff = full_flow_pc_over_pa(contour, gamma) * p_amb
+    except ValueError:
+        ff = None
+    top = lambda k: max((r for r in rows if r[k] is not None), key=lambda r: r[k], default=None)
+    return dict(rows=rows, screen_peak=top("screen"), ceiling_peak=top("ceiling"), at_pc=rows[-1], full_flow_pc=ff, p_amb=p_amb)
 
 
 def side_load_sweep(contour, p_amb, gamma, pc_over_pa, **kw):

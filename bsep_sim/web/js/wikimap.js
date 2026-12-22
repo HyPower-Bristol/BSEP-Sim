@@ -46,6 +46,7 @@ const WIKIMAP = {
   'bell-angles': ['models/nozzle-moc/#bell-angles', "Start and exit wall angles of the parabolic bell: given, or from Rao's chart."],
   'bl-displacement': ['models/nozzle-moc/#boundary-layer-allowance', 'What the boundary layer takes from the area ratio, and the wall drawn outside the designed contour.'],
   'contour-file': ['models/contour-import/', 'A gas-side wall from a CSV or DXF file, analysed as the engine.'],
+  'side-load': ['models/nozzle-separation/#side-load-screening', 'Side load of a separated nozzle: the published screen and the ceiling of one-sided separation.'],
   'size-limits': ['models/size-limits/', 'Throat, exit and length against what can be made, and what would fit.'],
   'moc': ['models/nozzle-moc/', 'Bell contour by the method of characteristics: method, hand checks, against the parabola.'],
   'liner': ['models/regen-cooling/#wall-material-in718', 'Wall material, liner and strength data.'],

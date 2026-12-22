@@ -355,10 +355,21 @@ def size_fit(cfg, p, ctx):
     return dict(task="size_fit", advice=sl.advice(r), **r)
 
 
-TASKS = dict(size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
+def side_load(cfg, p, ctx):
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.nozzle import sideload
+    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)), run_regen=False)
+    try:
+        return dict(task="side_load", **sideload.start_ramp(res.contour, cfg.operating.pc, cfg.operating.p_amb, res.perf.gamma_chamber))
+    except ValueError as e:
+        raise inputs.InputError([dict(path="operating.pc", message=str(e))]) from e
+
+
+TASKS = dict(side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
              hardware_get=hardware_get, hardware_save=hardware_save)
 DESCRIPTIONS = dict(sensitivity="what-if sensitivity: each input moved by a stated step, outputs read back", resize="resize only: new thrust or Pc, shape ratios kept",
                     reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML",
+                    side_load="nozzle side load over a start, screen and ceiling",
                     size_fit="thrust, area ratio and chamber pressure that meet the throat, exit and length limits",
                     contour_import="read an uploaded contour file (CSV or DXF)", hardware_get="as-built block of a saved hardware file",
                     hardware_save="freeze the design as hardware with as-built measurements and save it")

@@ -9,7 +9,7 @@
 - **Adopted criterion: Schmucker, `p_i/p_a = (1.88 M_i - 1)^-0.64`.** It had the lowest AAD on the pre-declared selection subset, which makes it the default of `sea_level_performance`. It errs toward earlier separation on the small-model tables (A-7, A-10), see below.
 - **No criterion is validated better than about ±20 % in p_i/p_a on bell nozzles.** The pre-declared held-out bell tables give AAD 23-26 % for every criterion in the full test. This is consistent with the 20 % margin rule of SP-8120.
 - Separated-flow thrust (Kalt-Badal) has no data in the repository: **UNVALIDATED**.
-- Side loads (Schmucker quasi-static model): **UNVALIDATED**. There are no small-engine data. Two coarse Stark envelope values are the only check and the peak location is not reproduced.
+- Side loads: **UNVALIDATED**. Against three small nozzles the published screen (Schmucker) is up to 20 times too low at the pressure ratio of the measurement. The ceiling of one-sided separation lies above all eight held readings and is a bound, never an estimate.
 - No uncertainty bands are issued. The scatter in the tables below is held-out residual spread, reported as such.
 
 ## Criteria
@@ -67,7 +67,39 @@ Schmucker TM-77396 notes the same thing: 2-D MOC wall pressure for the SSME is 2
 - The ±20 % is the source's scatter on K_fl, not a model uncertainty band.
 - `side_load_sweep`, `peak_side_load` and `full_flow_pc_over_pa` support start-up screening.
 
-Checks, none of which is validation:
+### Ceiling of one-sided separation
+
+`side_load_ceiling` takes the worst case the pressures allow. From the separation point to the exit, one half of the wall is at ambient pressure and the other half still has the attached flow, at the 1-D wall pressure p_w:
+
+F = ∫ 2 r (p_a − p_w) dx, from x_sep to x_exit
+
+The factor 2 r is the projected width of half the circumference. No constant is fitted. `start_ramp` gives both loads over the chamber pressures of a start.
+
+**Use.** `bsep sideload CONFIG`, or **Side load at start** on the Nozzle page. For the demo engine at sea level the ceiling is 230 N at 2 bar, 101 N at 9.7 bar and zero from 16.2 bar, where the nozzle flows full. The criterion does not hold below about 2 times ambient, so the first moments of a start are not covered.
+
+Just before the nozzle flows full the screen is above the ceiling: Eq. 21 moves the separation point by a length that no longer fits inside the nozzle.
+
+**Hand check.** A 15° cone from a 10 mm to a 20 mm radius with p_w = 0 is 37.32 mm long, so F = p_a × 2 × 15 mm × 37.32 mm = 113.4 N at 101325 Pa. The test takes the wall pressure away and gets the same.
+
+### Against small nozzles
+
+Every held reading, at its own pressure ratio (`tools/validate_nozzle_sideload.py`, stored in `data/validation/nozzle_sideload_readings.csv`). The first two nozzles are from Stark 2010, the third is cone A-1 of [Lawrence](../sources/nozzle/19680006505.md).
+
+| Nozzle | Throat radius | p_c/p_a | Measured | Screen, Eq. 21 | Ceiling |
+|---|---|---|---|---|---|
+| ideal contour, cold nitrogen | 10 mm | 5 | 25 N | 1.3 N | 821 N |
+| | | 26 | 40 N | 6.7 N | 603 N |
+| | | 35 | 51 N | 9.0 N | 530 N |
+| | | 55 | 10 N | 15 N | 383 N |
+| ideal contour, LOx and hydrogen | 25.3 mm | 10 | 250 N | 15 N | 6255 N |
+| | | 55 | 830 N | 100 N | 3576 N |
+| | | 80 | 200 N | 169 N | 2301 N |
+| 9° cone, air | 5.2 mm | 2.95 | 4.3 N | 0.33 N | 88 N |
+
+**What this settles.** The screen must not be used as the load at a given pressure: seven of eight readings are above it. Its largest value over a start is within a factor of about two for the two Stark nozzles. The measured load is 3 to 23 % of the ceiling. Eight readings from three nozzles give no factor to design with, and none is offered. Stark's cold stand pressure is not stated and is taken as 1 atm. The pressure ratio of the cone is worked back from the printed momentum.
+
+### Earlier checks, none of which is validation
+
 - **Shi 2005 (NTRS 20050204019) Table 1:** SSME hatband and actuator loads, predicted/measured 1.19, 1.29, 1.26, 1.05, 1.00 (mean 1.16, all ≥ 1, conservative). That method has no equations in the source, so it cannot be recomputed. It says only that the Boeing-Rocketdyne method with J-2S forcing scaled by 0.13 was conservative for the SSME.
 - **Stark 2010 envelope values** (parabola bells built from Tab. 3.1 with an assumed 0.5 r* downstream arc; p_a = 101325 Pa assumed): cold TIC peak 51 N measured, 55 N predicted (ratio 1.07); hot CALO config. C 0.83 kN measured, 0.40 kN predicted (ratio 0.48). **The peak pressure ratio is not reproduced.** Eq. 21 rises up to the full-flow pressure ratio (about 105-120), whereas Stark measures the peaks at p_c/p_a of 35 and 45-60. The Schmucker text itself says the computed loads are considerably above measured effective values. Two points with a ratio of 0.5-1.1 give no band and show the magnitude is plausible, nothing more.
 - Rocketdyne's empirical model and the maximum-at-half-separated rule (TM-77395 appendix) are not transcribed.

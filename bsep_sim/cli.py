@@ -358,6 +358,9 @@ def parser():
     sz.add_argument("--min-throat", type=float, metavar="MM", help="smallest throat diameter that can be made")
     sz.add_argument("--max-exit", type=float, metavar="MM", help="largest exit diameter")
     sz.add_argument("--max-length", type=float, metavar="MM", help="largest length from injector face to exit")
+    sd = sub.add_parser("sideload", help="nozzle side load over a start: published screen and the ceiling of one-sided separation")
+    sd.add_argument("config")
+    sd.add_argument("--p-amb", type=float, default=None, metavar="BAR", help="ambient pressure (default: the design's)")
     ex = sub.add_parser("export", help="contour (CSV, DXF), cooling channels (CSV, DXF layers) and STL of the gas volume, liner and channels")
     ex.add_argument("config")
     ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
@@ -838,6 +841,16 @@ def _dispatch(a, cfg):
             Path(a.save).parent.mkdir(parents=True, exist_ok=True)
             Path(a.save).write_text(yaml.safe_dump(new.model_dump(mode="json"), sort_keys=False), encoding="utf-8")
             print(f"\nsaved {a.save}")
+    elif a.cmd == "sideload":
+        from bsep_sim.nozzle import sideload
+        res = _analyze(cfg, run_regen=False)
+        r = sideload.start_ramp(res.contour, cfg.operating.pc, a.p_amb * 1e5 if a.p_amb else cfg.operating.p_amb, res.perf.gamma_chamber)
+        print(f"  {'Pc, bar':>9}{'screen, N':>12}{'ceiling, N':>12}")
+        for x in r["rows"][:: max(1, len(r["rows"]) // 14)]:
+            print(f"  {x['pc'] / 1e5:9.1f}{'-' if x['screen'] is None else format(x['screen'], '.0f'):>12}{x['ceiling']:12.0f}")
+        print(f"flows full from {r['full_flow_pc'] / 1e5:.1f} bar" if r["full_flow_pc"] else "full-flow pressure: NOT CHECKED, above the range of the criterion")
+        print(f"largest ceiling {r['ceiling_peak']['ceiling']:.0f} N at {r['ceiling_peak']['pc'] / 1e5:.1f} bar. Size mounts and gimbals below this only with a measured load")
+        print("UNVALIDATED: the ceiling lies above every held reading of three small nozzles, the screen is up to 20 times below them")
     elif a.cmd == "size":
         from bsep_sim.engine import size_limits as sl
         lim = {k: {side: v / 1e3} for k, side, v in (("throat_diameter", "min", a.min_throat), ("exit_diameter", "max", a.max_exit), ("length", "max", a.max_length)) if v is not None}
