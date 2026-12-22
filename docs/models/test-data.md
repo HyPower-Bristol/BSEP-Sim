@@ -105,7 +105,7 @@ The CSV holds the source in lines that start with `#`, then one table. The workb
 
 That is enough to work the result out again: `channel_map_json` is the map that `--map` takes. A test does so from each of the three.
 
-Text that a spreadsheet would run as a formula is written as text, also in the lines that start with `#`.
+Text that a spreadsheet would run as a formula is written as text, also in the lines that start with `#` and in column names that hold a comma, semicolon, tab or bar.
 
 ## Checks
 
