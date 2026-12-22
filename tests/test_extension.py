@@ -384,7 +384,7 @@ def test_new_nozzle_comparison_uses_fig_4_14_angles(ev25):
     a, b = ex.rao_angles(6.0, 0.85), ex.rao_angles(9.069, 0.85)
     assert a[0] < b[0] < thn and a[1] > b[1] > the
     assert n["length"] < ev25.geometry["length_total"]           # the full new nozzle is shorter than the extended one
-    with pytest.raises(ValueError, match="digitised nodes"):
+    with pytest.raises(ValueError, match="covers area ratio"):
         ex.rao_angles(60.0, 0.85)
 
 

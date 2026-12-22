@@ -80,7 +80,7 @@ def dxf_text(layers, mirror=True):
     tbl += ["0", "ENDTAB", "0", "ENDSEC"]
     head = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "0", "ENDSEC"]
     body = ["0", "SECTION", "2", "ENTITIES"] + ent + ["0", "ENDSEC", "0", "EOF"]
-    return "\n".join(["999", UNIT_NOTE] + head + tbl + body) + "\n"
+    return "\n".join(head + ["999", UNIT_NOTE] + tbl + body) + "\n"
 
 
 def write_dxf(path, contour, channels=None, mirror=True, n_channel=200):
