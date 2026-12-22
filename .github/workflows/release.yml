@@ -57,7 +57,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'          # a manual run can also be started on a tag
     runs-on: ubuntu-latest
     permissions:
       contents: write
