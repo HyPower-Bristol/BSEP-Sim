@@ -14,6 +14,7 @@ from bsep_sim import cli
 from bsep_sim.engine import io
 from bsep_sim.engine.analysis import analyze
 from bsep_sim.validation import outside as o
+from bsep_sim.validation.cells import csv_cell, markdown_cell, one_line
 from bsep_sim.validation import registry as rg
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -199,6 +200,12 @@ def test_free_text_is_harmless_in_every_output(demo, tmp_path, monkeypatch, text
     assert len(cells) == 12 and not any(c[:1] in "=+-@\t\r\n" for c in cells if c) and not any("\n" in c or "\r" in c for c in cells)
     lines = (tmp_path / "r.md").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 3 and all(line.count("|") == 6 for line in lines) and len(lines[2]) < 2500
+
+
+def test_cells_keep_plain_text_and_guard_the_rest():
+    assert csv_cell("ring at 40 bar") == "ring at 40 bar" and csv_cell("=1+1") == "'=1+1"
+    assert "|" not in markdown_cell("a|b\nc").replace("\\|", "") and "\n" not in markdown_cell("a|b\nc")
+    assert one_line("a\n b") == "a b"
 
 
 def test_csv_cells_of_the_registry_are_guarded(tmp_path, monkeypatch):

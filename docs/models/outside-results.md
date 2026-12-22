@@ -2,7 +2,7 @@
 facts:
   Gives: The difference between an outside CFD, FE or test result and the prediction for the same engine
   Not covered: It does not judge the outside result itself
-  Code: "`bsep_sim/validation/outside.py` and `outside_cli.py`, tests in `tests/test_outside_results.py` and `tests/test_outside_strict.py`"
+  Code: "`bsep_sim/validation/outside.py` and `outside_cli.py`, safe table cells in `bsep_sim/validation/cells.py`, the app task in `bsep_sim/server/outside_tasks.py`, tests in `tests/test_outside_results.py` and `tests/test_outside_strict.py`"
 ---
 # Outside CFD, FE and test results
 
