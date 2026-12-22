@@ -50,8 +50,10 @@ The textbook formula with one constant exponent reads too high near the critical
 Give `Cd` if you have measured it. Without it, a square-edged hole fed from a large space is estimated from [@lichtarowicz1965discharge].
 
 \[
-\frac{1}{C_d} = \frac{1}{C_{d,u}} + \frac{20 (1 + 2.25 \, l/d)}{Re} - \frac{0.005 \, l/d}{1 + 7.5 \left( \log_{10} 0.00015 \, Re \right)^2}, \qquad C_{d,u} = 0.827 - 0.0085 \, \frac{l}{d} \tag{3}
+\frac{1}{C_d} = \frac{1}{C_{d,u}} + \frac{20 (1 + 2.25 \, l/d)}{Re} - \frac{0.005 \, l/d}{1 + 7.5 \left( \log_{10} 0.00015 \, Re \right)^2} \tag{3}
 \]
+
+with \(C_{d,u} = 0.827 - 0.0085 \, l/d\).
 
 If the liquid cavitates the value is lower [@nurick1976orifice].
 

@@ -271,6 +271,12 @@ def on_page_markdown(markdown, page, config, files):
     return _blank_line_before_lists(_outside_code(markdown, swap))
 
 
+def _breaks(cell):
+    """Places where a long name in a table cell may be broken, after _ / : , or =. Copied text is not changed."""
+    out = re.sub(r'(<span class="arithmatex">.*?</span>|<[^>]*>|&#?\w+;)|[^\s<&]{25,}', lambda w: w[0] if w[1] else re.sub(r"(?<=[_/:,=])(?=[^_/:,=])", "<wbr>", w[0]), cell[0], flags=re.S)
+    return re.sub(r"<code>(?=[^<]* )(?=[^<]{45})", '<code class="long">', out)
+
+
 def on_page_content(content, page, config, files):
     src = page.file.src_uri
     moved = page.meta.get("moved") or {}
@@ -310,6 +316,7 @@ def on_page_content(content, page, config, files):
         alt = re.search(r'alt="([^"]*)"', tag)[1]
         return f'<span class="dia" role="img" aria-label="{alt}" tabindex="0">{svg}</span>' if "<a " not in svg else f'<span class="dia">{svg}</span>'
 
+    content = re.sub(r"<td.*?</td>", _breaks, content, flags=re.S)
     content = re.sub(r'<img [^>]*class="diagram"[^>]*>', diagram, content)
     return re.sub(r'(?<!">)(<img [^>]*src="([^"]*/?img/app/[^"]+)"[^>]*>)', r'<a class="full" href="\2" title="Open full size">\1</a>', content)
 

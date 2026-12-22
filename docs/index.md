@@ -73,19 +73,27 @@ Find the model behind a number, its equations and how it compares with measureme
 <div class="shots" markdown>
 <figure markdown>
 ![Mach number in the nozzle from the 2-D solver](img/figures/mach.svg){.diagram}
-<figcaption>[2-D flow](models/fast-cfd.md) in the nozzle, solved in seconds.</figcaption>
+<figcaption markdown>[2-D flow](models/fast-cfd.md) in the nozzle, solved in seconds</figcaption>
 </figure>
 <figure markdown>
 ![Map of chamber pressure and mixture ratio with the cells that are over a limit](img/app/test-envelope.webp)
-<figcaption>[Envelope](models/test-day.md#envelope) of the engine as built, with the limit in every cell.</figcaption>
+<figcaption markdown>[Envelope](models/test-day.md#envelope) of the engine as built, with the limit in every cell</figcaption>
 </figure>
 <figure markdown>
-![Temperature and stress in a section of the cooled wall](img/app/structure-fe.webp)
-<figcaption>[Finite elements](models/heat-wall-section.md) in the cooled wall.</figcaption>
+![Temperature and stress in a section of the cooled wall](img/app/cooling-cell.webp)
+<figcaption markdown>[Finite elements](models/heat-wall-section.md) in the cooled wall</figcaption>
 </figure>
 <figure markdown>
-![Altitude, Mach number and dynamic pressure of a flight](img/app/vehicle-flight.webp)
-<figcaption>[Flight](guide/vehicle.md) of a vehicle with the engine.</figcaption>
+![Every station of the engine on the Bree diagram](img/app/structure-bree.webp)
+<figcaption markdown>[Repeated fires](models/structures-chamber.md) on the Bree diagram</figcaption>
+</figure>
+<figure markdown>
+![Pressure waves in both lines and the chamber pressure at start](img/app/feed-start.webp)
+<figcaption markdown>[Start and stop](models/feed-transient.md) of the feed system</figcaption>
+</figure>
+<figure markdown>
+![The Vehicle stage after a flight](img/app/vehicle.webp)
+<figcaption markdown>[Flight](guide/vehicle.md) of a vehicle with the engine</figcaption>
 </figure>
 </div>
 

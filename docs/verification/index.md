@@ -14,7 +14,7 @@ A model can pass the first and fail the second. No constant in the software has 
 
 <figure markdown>
 ![Predicted divided by measured for every model with test data, grouped by stage](../img/figures/validation.svg){.diagram}
-<figcaption>Comparisons with measurements, grouped by stage. The [copper chamber](copper-chamber-tests.md), [printed channels](printed-channel-friction.md), [delivered thrust coefficient](performance-checks.md), [gas at the wall](../models/injector-wall-mixture.md) and [side loads](../models/nozzle-separation.md#side-loads) are not in the plot. A bar covers the 10th to 90th percentile of the points, or the full range when there are fewer than 20. The dot is the median. A red cross marks a model that failed and should not be used for a design.</figcaption>
+<figcaption markdown>Comparisons with measurements, grouped by stage. The [copper chamber](copper-chamber-tests.md), [printed channels](printed-channel-friction.md), [delivered thrust coefficient](performance-checks.md), [gas at the wall](../models/injector-wall-mixture.md) and [side loads](../models/nozzle-separation.md#side-loads) are not in the plot. A bar covers the 10th to 90th percentile of the points, or the full range when there are fewer than 20. The dot is the median. A red cross marks a model that failed and should not be used for a design.</figcaption>
 </figure>
 
 A model that agrees with its data sits on the line at 1. The scale is logarithmic, so twice too high and twice too low are the same distance from the line.

@@ -260,6 +260,7 @@ dialog.zoom img{display:block;max-width:none;width:min(96vw,1440px);height:auto}
 [data-md-color-scheme] .md-typeset :is(.admonition,details) p{margin:.3rem 0 .5rem}
 
 [data-md-color-scheme] .md-typeset :is(td,th) code{white-space:nowrap;word-break:normal}
+[data-md-color-scheme] .md-typeset td code.long{white-space:normal}
 
 /* references */
 [data-md-color-scheme] .md-typeset ul.refs{list-style:none;margin:0;padding:0;font-size:.65rem;line-height:1.5}
@@ -287,9 +288,12 @@ dialog.zoom img{display:block;max-width:none;width:min(96vw,1440px);height:auto}
 [data-md-color-scheme] .md-typeset .tiles b{display:flex;align-items:center;gap:.25rem;color:var(--mod);font-weight:600;font-size:.66rem;margin-bottom:.1rem}
 [data-md-color-scheme] .md-typeset .tiles svg{width:.9rem;height:.9rem;flex:none}
 [data-md-color-scheme] .md-typeset p>a.full{margin:.4rem 0}
-[data-md-color-scheme] .md-typeset .shots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:.6rem 0 1.4rem}
+[data-md-color-scheme] .md-typeset .shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem .6rem;margin:.6rem 0 1.4rem}
 [data-md-color-scheme] .md-typeset .shots figure{margin:0;width:auto;max-width:none}
-[data-md-color-scheme] .md-typeset .shots :is(img,svg){width:100%;height:8.4rem;object-fit:cover;object-position:left top;display:block}
+[data-md-color-scheme] .md-typeset .shots p>a.full{width:100%;margin:0}
+[data-md-color-scheme] .md-typeset .shots :is(img,.dia){width:100%;height:9.5rem;object-fit:cover;object-position:left top;overflow:hidden;display:block;box-sizing:border-box}
+[data-md-color-scheme] .md-typeset .shots img[src*="feed-start"]{object-position:left bottom}
+[data-md-color-scheme] .md-typeset .shots .dia svg{width:100%;min-width:0;height:100%}
 [data-md-color-scheme] .md-typeset .shots figcaption{font-size:.6rem;margin:.25rem 0 0}
 
 /* search results: a floating window of the app */
@@ -319,6 +323,7 @@ dialog.zoom img{display:block;max-width:none;width:min(96vw,1440px);height:auto}
   [data-md-color-scheme] .md-typeset :is(.hero,.panels){grid-template-columns:minmax(0,1fr)}
   [data-md-color-scheme] .md-typeset .tiles{grid-template-columns:repeat(auto-fill,minmax(8.4rem,1fr))}
   [data-md-color-scheme] .md-typeset .shots{grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-md-color-scheme] .md-typeset .shots :is(img,.dia){height:6rem}
 }
 @media (max-width:44.9844em){
   [data-md-color-scheme] .md-content__inner{padding:0 .8rem}
