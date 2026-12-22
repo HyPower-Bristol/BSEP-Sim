@@ -194,6 +194,18 @@
       .concat(isNum(j.combined_half_angle_deg) ? [['Combined sheet half-angle, unvalidated', fmt(j.combined_half_angle_deg, 1), '°', 'injector-jets']] : [], isNum(j.resultant_angle_deg) ? [['Resultant of the jets from the axis', fmt(j.resultant_angle_deg, 1), '°', 'injector-types']] : [])) + mixTables(j.mixing) + mx.flags(j.flags);
   }
 
+  /* ---------- cold-flow test points to measured CdA (injector/cold_flow.py) ---------- */
+  const CF_EXAMPLE = '# made-up example: 0.12 bar zero offset, line loss measured without the injector\ncircuit,kind,p_up_bar,mdot_kg_s,T_C\nfuel,zero,0.12,,20\nfuel,line,0.37,0.50,20\nfuel,test,4.23,0.50,20\nfuel,test,8.20,0.70,20\nfuel,test,12.55,0.87,20\n';
+  const coldForm = () => '<div class="hint">One row for each point. <b>zero</b> is the reading without flow, <b>line</b> the flow without the injector, <b>test</b> the flow through it. Columns: circuit, kind, p_up_bar, p_down_bar, mdot_kg_s or mass_kg with tare_kg and time_s, T_C, thrust_N, and instrument uncertainties u_mdot_kg_s, u_mass_kg, u_time_s, u_p_bar.</div>'
+    + '<textarea class="txt" id="cfText" rows="8" style="width:100%;font-family:var(--mono);box-sizing:border-box" aria-label="Cold-flow test points, CSV" placeholder="circuit,kind,p_up_bar,mdot_kg_s,T_C">' + H(A.cfText || '') + '</textarea>'
+    + '<div class="act"><label>Fluid <select id="cfFluid">' + [['WATER', 'Water'], ['IPA', 'IPA'], ['ETHANOL', 'Ethanol'], ['LOX', 'LOx'], ['RP1', 'RP-1']].map(o => '<option value="' + o[0] + '"' + (o[0] === (A.cfFluid || 'WATER') ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label><label>Test <input class="txt" id="cfSource" value="' + H(A.cfSource || '') + '" placeholder="name of the test" style="width:150px"></label><label class="bt sm">Load a CSV file<input type="file" id="cfFile" accept=".csv,.txt" style="position:absolute;opacity:0;width:1px;height:1px"></label><button class="bt sm" id="cfExample">Made-up example</button><button class="bt sm def" id="cfRun">Reduce the test</button><span class="hint" id="cfMsg"></span></div><div id="cfOut"></div>';
+  const coldResult = d => { const n = (v, dp) => (isNum(v) ? fmt(v, dp) : '-'), name = k => (k === 'ox' ? oxN() : 'Fuel'), ks = Object.keys(d.circuits);
+    return mx.table(['Circuit', 'Points', 'Measured CdA mm²', 'Design CdA mm²', 'Measured over design', 'C<sub>d</sub> measured', 'Scatter %'], ks.map(k => { const r = d.circuits[k]; return [name(k), r.n, fmt(r.cda_mm2, 2), fmt(r.design_cda_mm2, 2), fmt(r.ratio, 3), fmt(r.cd, 4), n(r.scatter_pct, 2)]; }))
+      + mx.table(['At the design flow', SY.dp + ' with this CdA ' + ku('P'), 'Design ' + SY.dp + ' ' + ku('P')], ks.filter(k => isNum(d.circuits[k].dp_at_design_flow_bar)).map(k => [name(k), kd('P', d.circuits[k].dp_at_design_flow_bar * 1e5, 2), kd('P', d.circuits[k].dp_design_bar * 1e5, 2)]))
+      + ks.map(k => { const th = d.circuits[k].points.some(p => isNum(p.thrust_change_N)); return mx.table([name(k) + ' points, flow kg/s', 'Sensor ' + SY.dp + ' ' + ku('P'), 'Line loss ' + ku('P'), 'Injector ' + SY.dp + ' ' + ku('P'), 'CdA mm²', 'From the fit %', 'Instrument %'].concat(th ? ['Thrust reading change N'] : []), d.circuits[k].points.map(p => [fmt(p.mdot, 4), kd('P', p.dp_raw_bar * 1e5, 3), kd('P', p.dp_line_bar * 1e5, 3), kd('P', p.dp_bar * 1e5, 3), fmt(p.cda_mm2, 2), fmt(p.residual_pct, 2), n(p.instrument_pct, 2)].concat(th ? [n(p.thrust_change_N, 1)] : []))); }).join('')
+      + (isNum(d.of_shift) ? '<div class="hint">O/F at the design pressure drops: ×' + fmt(d.of_shift, 3) + '.</div>' : '') + mx.flags(d.flags)
+      + (d.external ? '<div class="act"><button class="bt sm" id="cfUse">Use the measured C<sub>d</sub> in the design</button></div>' : ''); };
+
   /* ---------- page ---------- */
   const oxN = () => mx.prop().oxName;
   ST.injector = {
@@ -213,7 +225,8 @@
         + chartCard('sec-trade', 'feed', 'Δp/p<sub>c</sub> trade', 'fuel pressure the stand must give, with the highest Δp/p<sub>c</sub> it can', 'ch-trade')
         + card('sec-sweeps', 'injector', 'Element count', 'sizes the injector again for each count', '<div class="act"><label>Counts <input class="txt" id="injCounts" value="' + H((A.injCounts || [2, 3, 4, 6, 8]).join(', ')) + '" style="width:130px"></label><button class="bt sm def" id="injScan">Compare counts</button><span class="hint" id="injScanMsg"></span></div><div id="injScanOut"></div>')
         + card('sec-orifice', 'orifice-tool', 'Orifice calculator', 'any fluid, any pressure drop; independent of the design', '<div id="oriIn"></div><div id="oriOut"></div>')
-        + card('sec-cold', 'cold-flow', 'Cold flow', 'water through each circuit, predicted for the stand test', '<div id="ch-cold"></div><div class="act"><button class="bt sm" id="injToCold">Open Cold flow in Test mode</button><span class="hint" id="coldNote"></span></div>'),
+        + card('sec-cold', 'cold-flow', 'Cold flow', 'water through each circuit, predicted for the stand test', '<div id="ch-cold"></div><div class="act"><button class="bt sm" id="injToCold">Open Cold flow in Test mode</button><span class="hint" id="coldNote"></span></div>')
+        + card('sec-coldred', 'cold-flow-reduction', 'Cold-flow test', 'measured against design CdA, with the zero reading and the line loss taken off', coldForm()),
         '<div id="injBanner"></div>' + inspector() + '<div class="panelbox"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:4px 0"></div></div>');
     },
     update() {
@@ -223,7 +236,7 @@
       if (k === 'none') { q('#injTbl').innerHTML = '<div class="empty">This design has no injector block.</div><div class="act"><button class="bt sm def" id="addSwirl">Add a swirl injector</button><button class="bt sm" id="addOri">Add an orifice injector</button></div>'; return; }
       const r = mx.auto('injector', 'injector', {}, 'Injector sizing', 'injector'), d = r.d;
       if (!d) { q('#injTbl').innerHTML = mx.note(r); } else if ((d.kind === 'orifice') !== (k === 'orifice') || (d.kind || 'coax_swirl') !== (typeOf() || 'coax_swirl')) { q('#injTbl').innerHTML = '<div class="empty">Calculating the injector</div>'; } else this.fill(d, k, p, r.busy);
-      this.chug(t1, k); this.cstar(); this.trade(t1); this.cold(); this.scan();
+      this.chug(t1, k); this.cstar(); this.trade(t1); this.cold(); this.coldTest(); this.scan();
     },
     fill(d, k, p, busy) {
       const fl = d.fluids, f1 = T1_().feed;
@@ -308,6 +321,10 @@
       C.chart(host, { h: 160, series: s, unit: 'kg/s', xlab: 'water, Δp ' + ku('P'), dec: 2, tipTitle: x => 'Δp ' + fmt(x, 1) + ' ' + ku('P'), right: 96 });
       q('#coldNote').textContent = 'Water, ' + kd('T', r.d.T, 0) + ' ' + ku('T') + '. ' + (A.frozen ? 'The Test mode Cold flow node compares it with the stand.' : 'Freeze as built (Make) to compare it with the stand in Test mode.');
     },
+    coldTest() {
+      const host = q('#cfOut'), t = A.tk.cfred; if (!host) return; if (!t) { host.innerHTML = ''; return; }
+      host.innerHTML = t.busy ? emptyMsg('Reducing the test') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : t.d ? coldResult(t.d) : '';
+    },
     scan() {
       const host = q('#injScanOut'); if (!host) return; const t = A.tk.injscan; if (!t) { host.innerHTML = '<div class="hint">Not run.</div>'; return; }
       if (t.busy) { host.innerHTML = emptyMsg('Sizing each count'); return; } if (t.err) { host.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
@@ -318,7 +335,10 @@
   };
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
 
+  document.addEventListener('input', e => { if (e.target.id === 'cfText') A.cfText = e.target.value; if (e.target.id === 'cfSource') A.cfSource = e.target.value; });
   document.addEventListener('change', e => {
+    if (e.target.id === 'cfFluid') { A.cfFluid = e.target.value; return; }
+    if (e.target.id === 'cfFile') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 200000) { q('#cfMsg').textContent = 'The file is over 200 kB.'; return; } f.text().then(t => { q('#cfText').value = A.cfText = t; q('#cfSource').value = A.cfSource = f.name; }); return; }
     if (e.target.id === 'injType') { delete A.tk.injscan; engine.edit(typeBlock(e.target.value)); C.noteChange(); C.log('Injector type set to ' + TYPES[e.target.value] + ' with start values'); return; }
     const id = e.target.id; if (id !== 'oriFluid' && id !== 'oriSolve' && id !== 'oriCdm') return;
     const s = oriVal(); for (const i of qa('[data-ori]')) { const f = OF.find(x => x[0] === i.dataset.ori), v = Number(i.value); if (Number.isFinite(v)) s.v[f[0]] = f[2] ? KIND[f[2]].from(v) : v; }
@@ -340,6 +360,13 @@
     }
     if (e.target.closest('#addSwirl')) { engine.edit('injector', { n_elements: 4, t_post: 0.0005 }); C.noteChange(); }
     if (e.target.closest('#addOri')) { const n2o = mx.prop().ox === 'N2O'; engine.edit('orifice_injector', { n_holes_ox: 24, n_holes_fuel: 24, cd_ox: n2o ? 0.66 : 0.7, cd_fuel: 0.7, n2o_model: 'nhne' }); C.noteChange(); }
+    if (e.target.closest('#cfExample')) { q('#cfText').value = A.cfText = CF_EXAMPLE; q('#cfSource').value = A.cfSource = 'Made-up example'; delete A.tk.cfred; ST.injector.coldTest(); }
+    if (e.target.closest('#cfRun')) { const text = q('#cfText').value, m = q('#cfMsg'); if (!text.trim()) { m.textContent = 'Paste or load the test points first.'; return; } m.textContent = '';
+      delete A.tk.cfred; C.task('cfred', 'cold_flow_reduction', { points: text, fluid: q('#cfFluid').value, source: q('#cfSource').value.trim() || 'cold-flow test' }, { run: true, label: 'Cold-flow test', stage: 'injector' }); ST.injector.coldTest(); }
+    if (e.target.closest('#cfUse')) { const x = (A.tk.cfred && A.tk.cfred.d || {}).external; if (!x) return;
+      if (engine.cfg.orifice_injector) { ['ox', 'fuel'].filter(k => x[k]).forEach(k => engine.edit('orifice_injector.cd_' + k, x[k].cd)); }
+      else { const old = engine.cfg.injector.external || {}, next = Object.assign({}, old, { source: x.source, measured_fluid: x.measured_fluid }); ['ox', 'fuel'].filter(k => x[k]).forEach(k => { next[k] = Object.assign({}, old[k] || {}, x[k]); }); engine.edit('injector.external', next); }
+      C.noteChange(); C.log('Measured discharge coefficients are in the design, source: ' + x.source); }
     if (e.target.closest('#injToCold')) { if (!A.frozen) { C.log('Cold flow in Test mode needs a frozen copy. Use Freeze as built on the Make page.', 'w'); return; } C.setMode('test'); C.selectNode('T5'); }
   });
   C.injViz = { elementSVG, data: () => mx.auto('injector', 'injector', {}, 'Injector sizing', 'injector').d };

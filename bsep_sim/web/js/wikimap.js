@@ -72,6 +72,7 @@ const WIKIMAP = {
   'optimise': ['models/optimise/#the-three-studies', 'The optimiser and its studies.'],
   'test-plan': ['models/test-day/#test-plan', 'Test plan: what to expect on each fire.'],
   'envelope': ['models/test-day/#envelope', 'Operating envelope.'],
+  'cold-flow-reduction': ['models/injector-cold-flow/#the-table', 'Cold-flow test points to measured CdA, with the zero reading and the line loss taken off.'],
   'cold-flow': ['models/test-day/#cold-flow', 'Cold-flow test of the injector.'],
   'after-fire': ['models/test-day/#after-the-fire', 'Comparing a measured fire with the prediction.'],
   'balance': ['models/test-day/#balance', 'The flow and pressure balance behind the fire set-up.'],
