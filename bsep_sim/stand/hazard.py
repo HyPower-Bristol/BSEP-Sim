@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import csv
 import math
-from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from bsep_sim.textio import TABLES
 
 LB, FT = 0.45359237, 0.3048
 SOURCE = "NASA NSS 1740.15 (1996)"
@@ -23,7 +24,7 @@ O2_AIR, O2_LIMIT = 0.2095, 0.235                                    # dry air; s
 GUIDE_LB = 100.0                                                    # Tables 7-2 note f and 7-3 note e: up to here the distance is set case by case
 STORE_LB = 500.0                                                    # Table 7-1 note e: only for more than one shipping container, 55 gal or 500 lb
 AUTHORITY = "the site's safety authority"
-TABLE = Path(__file__).resolve().parents[2] / "data" / "extracted" / "stand" / "19960021046_table7_1_lox_storage.csv"
+TABLE = TABLES / "stand/19960021046_table7_1_lox_storage.csv"
 
 
 class Site(BaseModel):

@@ -47,6 +47,7 @@
     start() {
       const o = q('#igSt'), b = q('#igRun'), fs = engine.cfg.feed_system, t = A.tk['igniter-start'], ch = q('#ch-igst'); if (!o) return;
       const ok = !!(fs && fs.start); b.disabled = !ok; ch.hidden = !(ok && t && t.d && !t.busy && !t.err);
+      if (!fs) { o.innerHTML = C.needFeed('Needs a feed system with valve times.'); return; }
       if (!ok) { o.innerHTML = '<div class="hint">Needs a feed system with valve times, on the Feed page.</div>'; return; }
       if (t && t.busy) { o.innerHTML = C.progBox('igniter_start', 'Start'); return; } if (t && t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
       if (!t || !t.d) { o.innerHTML = '<div class="hint">Not run. About 15 s.</div>'; return; }

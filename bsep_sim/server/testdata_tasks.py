@@ -16,14 +16,15 @@ import re
 
 from bsep_sim.server import inputs
 from bsep_sim.server.stand_tasks import _bad
+from bsep_sim.textio import in_data, input_file
 
 _CACHE = {}                          # the last file read
 SUFFIX = (".csv", ".txt", ".tsv", ".dat")
 
 
 def file_in_data(p):
-    f = (inputs.ROOT / str(p.get("path") or "")).resolve()
-    if inputs.DATA.resolve() not in f.parents or not f.is_file() or f.suffix.lower() not in SUFFIX:
+    f = input_file(str(p.get("path") or ""), working_dir=False)
+    if not in_data(f) or not f.is_file() or f.suffix.lower() not in SUFFIX:
         raise inputs.InputError([dict(path="path", message=f"choose a text file ({', '.join(SUFFIX)}) inside the data folder")])
     return f
 

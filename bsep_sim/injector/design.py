@@ -18,18 +18,56 @@ LOx/IPA only (the property models of the injection states). UNVALIDATED at hot-f
 """
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 from scipy.optimize import brentq
 
-from bsep_sim.injector import boiling, coax_swirl, external, geometry, spray, swirl as sw
+from bsep_sim.injector import boiling, coax_swirl, external, geometry, layout, spray, swirl as sw
 
 T_LOX_CEA = 90.17
+N_MAX = 1000                    # elements of one injector, the limit of injector.n_elements
 
 
 def _scaled(g, s):
     return replace(g, R_n=g.R_n * s, R_in=g.R_in * s, r_in=g.r_in * s, l_in=g.l_in * s, l_n=g.l_n * s,
                    R_vc=g.R_vc * s)
+
+
+def wall_length(R_vc, web):
+    """Shortest tangential inlet [m] that leaves `web` of metal round a swirl chamber of radius R_vc: the body of a stage reaches to
+    the far corner of its inlets, sqrt(R_vc^2 + l_in^2), so l_in = sqrt(web (web + 2 R_vc))."""
+    return math.sqrt(web * (web + 2 * R_vc))
+
+
+def _fit(g, s, web):
+    """The geometry scaled by s, with inlets long enough to keep the wall round its swirl chamber."""
+    g = _scaled(g, s)
+    return replace(g, l_in=max(g.l_in, wall_length(g.R_vc, web)))
+
+
+def to_friction(g, rho, mu, mdot, dp, web):
+    """(geometry, scale) of a stage that passes mdot at dp in the friction model, scale None when 0.7 to 1.6 does not hold it. The inlets
+    are lengthened inside the search, so their friction is in the pressure drop."""
+    def f(s):
+        return _dp_friction(_fit(g, s, web), rho, mu, mdot) - dp
+    if f(0.7) * f(1.6) > 0:
+        return _fit(g, 1.0, web), None
+    s = brentq(f, 0.7, 1.6, xtol=1e-6)
+    return _fit(g, s, web), s
+
+
+def lengthened(row, g0, scale):
+    """Note in the row that the inlets are longer than the usual ratio of the sizing."""
+    usual = g0.l_in * (scale or 1.0) * 1e3
+    if row["l_in_mm"] > usual * (1 + 1e-6):
+        row["inlet_usual_length_mm"] = usual
+
+
+def wall_flags(rows, web):
+    return [f"{r['circuit']}: inlets lengthened from {r['inlet_usual_length_mm']:.2f} to {r['l_in_mm']:.2f} mm "
+            f"({r['l_in_mm'] / (2 * r['r_in_mm']):.1f} diameters) to leave {web * 1e3:.2f} mm of wall round the swirl chamber"
+            for r in rows if "inlet_usual_length_mm" in r]
 
 
 def _dp_friction(g, rho, mu, mdot):
@@ -142,6 +180,8 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
     inj = inj or res.config.injector
     if inj is None:
         raise ValueError("no injector block in the config")
+    if not 1 <= inj.n_elements <= N_MAX:
+        raise ValueError(f"injector: {inj.n_elements} elements, the count must be 1 to {N_MAX}")
     if inj.type != "coax_swirl":
         from bsep_sim.injector import elements as other
         if cstar_model:
@@ -149,6 +189,7 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
         return geometry.report(other.size(res, inj, root), res, inj)
     fl = _fluids(res)
     o = res.config.operating
+    web = (inj.layout or layout.Layout()).min_web
     mf_core = res.mdot_fuel * (1 - res.config.film.fraction) if res.config.film is not None else res.mdot_fuel
     n = inj.n_elements
     mo, mf = res.mdot_ox / n, mf_core / n
@@ -156,8 +197,12 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
     r_post = gi.R_n + inj.t_post
     go, ro = sw.size_outer_stage_fixed_core(mf, fl["dp_fuel"], fl["rho_fuel"], r_post, inj.n_inlets_fuel,
                                             inj.rbar_in_fuel)
+    base = {"LOx (inner)": gi, "fuel (outer)": go}
+    gi, go = _fit(gi, 1.0, web), _fit(go, 1.0, web)                        # the inviscid result does not depend on the inlet length
     elements = [_row("LOx (inner)", gi, ri, mo, fl["rho_ox"], fl["mu_ox"], fl["dp_ox"]),
                 _row("fuel (outer)", go, ro, mf, fl["rho_fuel"], fl["mu_fuel"], fl["dp_fuel"])]
+    for row in elements:
+        lengthened(row, base[row["circuit"]], 1.0)
     flags = ["swirl theory: incompressible liquid, ambient-pressure free surface; back-pressure effect not modelled",
              f"t_post {inj.t_post*1e3:.2f} mm is an input (no heritage value)",
              "friction model (E4 port) is the delivered Cd; it still over-predicts Cd on held swirlers (residuals "
@@ -170,16 +215,14 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
         new = {}
         for name, g, mdot, rho, mu, dp in (("LOx (inner)", gi, mo, fl["rho_ox"], fl["mu_ox"], fl["dp_ox"]),
                                            ("fuel (outer)", go, mf, fl["rho_fuel"], fl["mu_fuel"], fl["dp_fuel"])):
-            fn = lambda s, g=g, rho=rho, mu=mu, mdot=mdot, dp=dp: _dp_friction(_scaled(g, s), rho, mu, mdot) - dp  # noqa
-            a, b = 0.7, 1.6
-            if fn(a) * fn(b) > 0:
+            g2, s = to_friction(base[name], rho, mu, mdot, dp, web)
+            if s is None:
                 flags.append(f"injector re-size: {name} friction dP not bracketed by a scale 0.7-1.6; not re-sized")
                 continue
-            s = brentq(fn, a, b, xtol=1e-6)
-            g2 = _scaled(g, s)
             r2 = sw.analyze(g2, rho, dp, mu, model="inviscid")
             row = _row(name, g2, r2, mdot, rho, mu, dp)
             row["scale"] = s
+            lengthened(row, base[name], s)
             new[name] = (g2, sw.analyze(g2, rho, dp, mu, model="friction"))
             resized.append(row)
         if len(new) == 2:
@@ -194,6 +237,9 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
         external.apply(out, inj.external)
     boiling.apply(out, res)
     rows = coax_swirl.design_rows(out)
+    out["flags"] += wall_flags(rows, web)
+    if inj.external is None:
+        out["flags"] += external.feed_flags([(r["circuit"], r["dp_friction_bar"], r["dp_design_bar"]) for r in rows], fl["pc"])
     out["residuals"] = residual_rows(res, rows, root)
     margin = res.summary.get("fuel_p_margin")               # the feed budget holds the design drop
     out["fuel_margin_bar"] = None if margin is None else margin / 1e5 - (rows[1]["dp_friction_bar"] - rows[1]["dp_design_bar"])
@@ -207,4 +253,7 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
 def element_count_scan(res, counts, inj=None):
     """Re-run size() for several element counts (the design study's sensitivity rows)."""
     inj = inj or res.config.injector
+    wrong = [n for n in counts if not 1 <= n <= N_MAX]
+    if wrong:
+        raise ValueError(f"injector: {', '.join(map(str, wrong))} elements, the count must be 1 to {N_MAX}")
     return {n: size(res, inj.model_copy(update=dict(n_elements=n))) for n in counts}

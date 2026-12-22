@@ -1,14 +1,25 @@
+---
+stage: feed
+facts:
+  Gives: The order and times of purge, chill-down, start, burn and stop
+  features: [T20]
+  Known error: The chill-down time is a lower bound. Measured times are 0.9 to 3.1 times it
+  Not covered: UNVALIDATED as a whole sequence
+  Used in: "[Feed stage](../guide/feed.md), `bsep feed --sequence`. Config `feed_system.sequence`"
+  Code: "`bsep_sim/feed/sequence.py`, `bsep_sim/feed/chill.py`, `bsep_sim/feed/verdict.py`, tests in `tests/test_sequence.py`"
+---
 # Test sequence
 
 Lays out a test in time: purge, chill-down of the LOx line, start, burn, stop and purge. Times count in seconds from the start command.
 
-Code: `bsep_sim/feed/sequence.py` and `bsep_sim/feed/chill.py`, CLI `bsep feed --sequence`, server task `feed_sequence`, Feed stage in the app. Inputs: the `sequence` part of the [feed system](feed-system.md), next to `start`.
+The inputs are the `sequence` part of the [feed system](feed-system.md), next to `start`.
 
 ```bash
 bsep feed configs/demo_3kN_40bar.yaml --example --no-march --sequence
 ```
 
-## <a id="order"></a>Order
+<a id="order"></a>
+## Order
 
 | Step | Time |
 |---|---|
@@ -29,11 +40,19 @@ Flagged as a failed check:
 
 The fuel should end last. When it ends more than 0.05 s after the oxidiser, the time and an upper estimate of the fuel that leaves in it are given as a note.
 
-Listed as NOT CHECKED: any of these that a blank input leaves open, every such line of the igniter's own checks, a planned chill time that is above the lower bound but below the slowest measured line, and the liquid that runs out of the vent once the line is cold. Metal that starts at or below the boiling point needs no chill-down, and none is drawn.
+These are listed as NOT CHECKED:
 
-## <a id="chill"></a>Chill-down
+- any of the checks above that a blank input leaves open
+- every such line of the igniter's own checks
+- a planned chill time above the lower bound and below the slowest measured line
+- the liquid that runs out of the vent once the line is cold
 
-The model is the flow-limited one of Steward, Smith and Brennan (NASA CR-91256, 1967). A cold front moves along the line. Behind it the wall and the liquid are at the boiling point. Ahead of it the wall and the gas are warm. The front moves only as fast as the boiled gas can leave through the rest of the line and the vent:
+Metal that starts at or below the boiling point needs no chill-down, and none is drawn.
+
+<a id="chill"></a>
+## Chill-down
+
+The model is the flow-limited one of [@steward1967cooldown]. A cold front moves along the line. Behind it the wall and the liquid are at the boiling point. Ahead of it the wall and the gas are warm. The front moves only as fast as the boiled gas can leave through the rest of the line and the vent:
 
 - Gas made per metre: (wall heat - what warms the liquid) / (enthalpy from boiling liquid to warm gas).
 - Gas flow: adiabatic pipe flow with friction from the front to the vent, then the vent area, choked where it chokes. Ratio of specific heats 1.4.
@@ -52,11 +71,12 @@ Rocket feed lines are shorter still. No factor is applied. Enter a planned time 
 
 The liquid used lies between two bounds: gas that leaves at the wall temperature takes up the most heat, gas that leaves at the boiling point the least. The liquid that fills the line is added.
 
-Heat capacities: SS-304 from NASA CR-184774 (Figure 20 and its function `SSCP`), 6061-T6 from NASA CR-162508 (equation 10). Densities are rounded handbook values, 7900 and 2700 kg/m³.
+Heat capacities: SS-304 from [@varghese1989investigation] (Figure 20 and its function `SSCP`), 6061-T6 from [@balakrishna1979synthesis] (equation 10). Densities are rounded handbook values, 7900 and 2700 kg/m³.
 
 LOx has no boiling point above 50.4 bar, so the line has to chill below that.
 
-## <a id="purge"></a>Purge
+<a id="purge"></a>
+## Purge
 
 - Before the start: gas passes `volumes` times the volume between the main valve and the chamber. The air left is exp(-volumes), for gas that mixes fully.
 - After the stop: the gas flow and the liquid flow fill the same volume, which sets the line pressure. The liquid leaves as one plug through the injector and jacket, with their drop scaled from the design flow. Films and dead ends take longer.
@@ -77,3 +97,7 @@ LOx has no boiling point above 50.4 bar, so the line has to chill below that.
 The worked example uses the enthalpy ratio printed in the report. The copper heat for the other pressures is scaled from it. The driving pressure is taken as gauge above 12 psia, for the altitude of Boulder. That pressure is an assumption.
 
 The sequence as a whole has not been compared with a test: UNVALIDATED.
+
+## References
+
+<!-- references -->

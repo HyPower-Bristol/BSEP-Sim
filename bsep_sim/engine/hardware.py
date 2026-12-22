@@ -345,10 +345,10 @@ def _check_contour(a: np.ndarray, path) -> np.ndarray:
 
 def read_contour_csv(path, unit: str = "m") -> np.ndarray:
     """Hot-wall contour from a CSV with columns x, r (any header names containing x and r; or two bare columns).
-    unit: 'm' or 'mm'. Returns an (n, 2) array, x increasing. The throat (minimum radius) is re-zeroed to x = 0 later."""
-    scale = {"m": 1.0, "mm": 1e-3}.get(unit)
+    unit: 'm', 'mm' or 'in'. Returns an (n, 2) array, x increasing. The throat (minimum radius) is re-zeroed to x = 0 later."""
+    scale = {"m": 1.0, "mm": 1e-3, "in": 0.0254}.get(unit)
     if scale is None:
-        raise ValueError("unit must be 'm' or 'mm'")
+        raise ValueError("unit of a CSV must be 'm', 'mm' or 'in'")
     rows = []
     for ln in csv.reader(io.StringIO(read_user_text(path))):
         if not ln or ln[0].lstrip().startswith("#"):
@@ -364,14 +364,14 @@ def read_contour_csv(path, unit: str = "m") -> np.ndarray:
 def read_contour_file(path, unit: str = "m", **dxf_kw) -> np.ndarray:
     """Hot-wall contour from a CSV (x, r) or an ASCII DXF (LINE, LWPOLYLINE, POLYLINE, ARC, SPLINE; see
     bsep_sim.geometry.export.read_dxf_contour for what it accepts and the errors it gives), by the file suffix. unit: 'm',
-    'mm' (CSV) or 'm', 'mm', 'in', 'auto' (DXF; auto reads $INSUNITS and fails if the header has none)."""
+    'mm', 'in' (CSV) or 'm', 'mm', 'in', 'auto' (DXF; auto reads $INSUNITS and fails if the header has none)."""
     p = Path(path)
     if not p.is_file():
         raise ValueError(f"{path}: no such file")
     if p.suffix.lower() == ".dxf":
         from bsep_sim.geometry.export import read_dxf_contour
         return _check_contour(read_dxf_contour(p, unit=unit, **dxf_kw), path)
-    return read_contour_csv(p, unit if unit in ("m", "mm") else "m")
+    return read_contour_csv(p, unit)
 
 
 def throat_curvature_radius(xr: np.ndarray) -> float:
@@ -406,6 +406,16 @@ def _imported_chamber(xr: np.ndarray, base: Chamber | None) -> Chamber:
                    r_cu_over_rt=0.0, r1_over_rt=throat_curvature_radius(xr) / rt, r2_over_rt=0.382,
                    divergent="cone", alpha_deg=min(max(alpha, 1.0), 60.0),
                    contour_xr=[(float(a), float(b)) for a, b in xr])
+
+
+def import_contour(cfg: EngineConfig, path, unit: str | None = None, **dxf_kw) -> EngineConfig:
+    """The design with its gas-side wall replaced by the one in a CSV or DXF file. Throat, area ratio, contraction and L* are read from the file
+    and thrust follows from them. unit None: millimetres for a CSV, the drawing's own unit for a DXF."""
+    unit = unit or ("auto" if Path(path).suffix.lower() == ".dxf" else "mm")
+    ch = _imported_chamber(read_contour_file(path, unit, **dxf_kw), cfg.chamber)
+    d = cfg.model_dump()
+    d["chamber"] = {**ch.model_dump(), "contour_file": Path(path).name}
+    return EngineConfig.model_validate(d)
 
 
 # --- freeze -----------------------------------------------------------------------------------------------------
@@ -452,6 +462,8 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
     p_out = T_out = dpj = rho_f = None
     if o.fuel_water:
         raise ValueError("fixed-hardware models are not available for water-blend fuels (no honest blend density)")
+    if "USER" in (o.fuel, o.oxidizer):
+        raise ValueError("fixed-hardware models are not available for user-defined propellants (no density model over temperature and pressure)")
     if c0 is not None and c0["cfg"].coolant in ("IPA", "ETHANOL", "METHANE", "RP1"):
         p_out, T_out, dpj = float(c0["p_out"]), float(c0["T_out"]), float(c0["p_in"] - c0["p_out"])
         rho_f = density(o.fuel, T_out, p_out)

@@ -14,7 +14,7 @@ Sources (all page/table cited; room temperature entries "Room" are taken as 70 F
   BAM Rehmer et al., BAM reference data, Zenodo 10.5281/zenodo.14617176 (CC BY 4.0): E_mean vs T, 24-800 C,
       dynamic resonance, wrought bar and LPBF (SLM 280 HL) towers in 3 build directions, LPBF heat treated
       1065C/1.5h AC + 965C/1h + 720C/8h FC 620C/8h AC (no HIP stated). Means over the specimens in the sheet
-      (4 wrought, 2 per orientation); read from data/extracted/structures/BAM_IN718_zenodo14617176_E_G_vs_T.csv.
+      (4 wrought, 2 per orientation); read from bsep_sim/tables/structures/BAM_IN718_zenodo14617176_E_G_vs_T.csv.
   LI24 Li, Wang & Li, Materials 17(15):3735 (2024), PMC11312763, LPBF IN718 EOS M290, load parallel to the build
        (Tables 3-4 values verified verbatim against the paper 2026-12-12; n = 3 per point)
       direction, tensile at 25 and 650 C; +- are the paper's stated standard deviations. Conditions AB (as-built),
@@ -23,7 +23,7 @@ Sources (all page/table cited; room temperature entries "Room" are taken as 70 F
   HAY  Haynes International, HAYNES 718 alloy brochure H-3055D (2020), wrought, vendor typical, public:
       p.3 mean linear expansion from 25 C (metric column), 100-900 C; physical-property heat treatment NOT stated
       tensile vs T, plate and sheet, mill annealed + 1325F/8h FC to 1150F/8h AC, RT-1800 F (to 1255 K); no RA
-      read from data/extracted/structures/IN718_hiT_Haynes_H3055D.csv (docs/sources/structures/in718-high-temperature.md).
+      read from bsep_sim/tables/structures/IN718_hiT_Haynes_H3055D.csv (docs/sources/structures/in718-high-temperature.md).
       Haynes UTS falls 64 % between 1400 and 1600 F with no point between: interpolation there is a straight line
       across the gamma-double-prime loss (UNVALIDATED between the points).
 Not available in any held source: LPBF IN718 yield/UTS between 25 and 650 C other than a 2-point line, LPBF
@@ -35,15 +35,14 @@ from __future__ import annotations
 
 import csv
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 
 from bsep_sim.materials import registry as _reg
+from bsep_sim.textio import TABLES
 
-ROOT = Path(__file__).resolve().parents[2]
-BAM_CSV = ROOT / "data/extracted/structures/BAM_IN718_zenodo14617176_E_G_vs_T.csv"
-HAY_CSV = ROOT / "data/extracted/structures/IN718_hiT_Haynes_H3055D.csv"
+BAM_CSV = TABLES / "structures/BAM_IN718_zenodo14617176_E_G_vs_T.csv"
+HAY_CSV = TABLES / "structures/IN718_hiT_Haynes_H3055D.csv"
 
 F2K = lambda f: (f - 32.0) / 1.8 + 273.15          # noqa: E731
 T_REF = F2K(70.0)                                   # 294.26 K, reference of the SM mean-expansion table

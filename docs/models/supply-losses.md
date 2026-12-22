@@ -1,3 +1,13 @@
+---
+stage: feed
+facts:
+  Predicts: Pressure lost in the inlet fitting, the ring manifolds and the turns between the delivery point and the injector holes
+  features: [E14, T03]
+  Known error: Not known. No supply pressure measured on an engine with known fittings is held
+  Not covered: UNVALIDATED for a printed manifold. The table coefficients are for pipe fittings
+  Used in: "[Feed stage](../guide/feed.md), `bsep run`, [test day](test-day.md)"
+  Code: "`bsep_sim/engine/supply.py`, tests in `tests/test_supply.py`"
+---
 # Supply pressure: fittings, manifolds and turns
 
 The supply pressure is what the propellant needs at the delivery point. The jacket march gives the drop inside the channels and the injector model the drop of the holes. Between them and the delivery point sit the inlet fitting, the ring manifolds and the turns into and out of the channels. Leaving one out makes the supply pressure too low, which is the unsafe side.
@@ -19,9 +29,12 @@ feed:
     injector_manifold: {fitting: tee, bore: 0.020}
 ```
 
-## <a id="losses"></a>The losses
+<a id="losses"></a>
+## Equations
 
-\[ \Delta p = K\,\tfrac12 \rho v^2, \qquad v = \frac{\dot m / n}{\rho\,\pi d^2 / 4} \]
+\[
+\Delta p = K\,\tfrac12 \rho v^2, \qquad v = \frac{\dot m / n}{\rho\,\pi d^2 / 4} \tag{1}
+\]
 
 | Input | Where | Flow and density |
 |---|---|---|
@@ -45,19 +58,29 @@ Give one of these for each:
 
 The table coefficients are for pipe fittings. A printed manifold is another shape, so a result with them is UNVALIDATED until the engine is flowed. A measured `dp` is better.
 
-**Velocity head.** The march runs from static to static pressure inside the channels, so the liquid must first be brought up to the channel speed. With both turns entered the budget adds the head at the inlet less the head at the outlet, and the sum is a total pressure from the delivery point to the injector holes.
+### Velocity head
 
-**Ring model.** A `cooling[].manifold` block works out the inlet ring, both turns and the outlet ring itself. Those inputs are then left blank and one row, Ring manifolds and turns, takes their place. It goes from ahead of the inlet port to the outlet port: the flow round both rings, the head that sets it moving, and the entry and exit of the channels. Earlier versions counted only the difference between the mean ring pressures, which for a small ring was far too low (0.4 instead of 3.3 bar for a 20 mm² ring on the demo engine).
+The march runs from static to static pressure inside the channels, so the liquid must first be brought up to the channel speed. With both turns entered the budget adds the head at the inlet less the head at the outlet, and the sum is a total pressure from the delivery point to the injector holes.
+
+### Ring model
+
+A `cooling[].manifold` block works out the inlet ring, both turns and the outlet ring itself. Those inputs are then left blank and one row, Ring manifolds and turns, takes their place. It goes from ahead of the inlet port to the outlet port: the flow round both rings, the head that sets it moving, and the entry and exit of the channels. Earlier versions counted only the difference between the mean ring pressures, which for a small ring was far too low (0.4 instead of 3.3 bar for a 20 mm² ring on the demo engine).
 
 The jacket itself is marched without the losses behind it, so its pressures are low by the turn out of the channels and the injector manifold.
 
-**Jacket with a set inlet pressure.** With `cooling[].p_in` entered, the supply covers what the injector needs and the jacket drop. When the jacket outlet is above that need, the difference is added, so the sum is the set inlet pressure.
+### Jacket with a set inlet pressure
 
-**N2O under its vapour pressure.** It boils in the fitting and the manifold, and a boiling passage has no single density. The loss is counted with the density of the liquid, which is the least it can be, and the supply pressure reads NOT CHECKED. The margin to the vapour pressure uses the same sum. A measured `dp` is taken as it is. For a fuel with water no density is held, so only a `dp` measured with the blend can be counted.
+With `cooling[].p_in` entered, the supply covers what the injector needs and the jacket drop. When the jacket outlet is above that need, the difference is added, so the sum is the set inlet pressure.
 
-**Lines.** A line loss taken over from the [feed system](feed-system.md) brings along what is not checked about its [calibration](feed-calibration.md) (`dp_lines_note_fuel`, `dp_lines_note_ox`). The loss is counted and the supply pressure reads NOT CHECKED.
+### N2O under its vapour pressure
 
-## Where it shows
+It boils in the fitting and the manifold, and a boiling passage has no single density. The loss is counted with the density of the liquid, which is the least it can be, and the supply pressure reads NOT CHECKED. The margin to the vapour pressure uses the same sum. A measured `dp` is taken as it is. For a fuel with water no density is held, so only a `dp` measured with the blend can be counted.
+
+### Lines
+
+A line loss taken over from the [feed system](feed-system.md) brings along what is not checked about its [calibration](feed-calibration.md) (`dp_lines_note_fuel`, `dp_lines_note_ox`). The loss is counted and the supply pressure reads NOT CHECKED.
+
+## Use in the software
 
 | Place | What a missing loss does |
 |---|---|
@@ -71,7 +94,10 @@ The jacket itself is marched without the losses behind it, so its pressures are 
 
 With fixed hardware the losses follow the flow of each fire. In a fire with a measured jacket outlet pressure the injector manifold is inside that reading and is not added again.
 
-## <a id="by-hand"></a>One path by hand
+<a id="by-hand"></a>
+## Verification
+
+### One path by hand
 
 Demo engine, 0.6016 kg/s of IPA, the inputs above, 24 channels.
 
@@ -90,7 +116,7 @@ Demo engine, 0.6016 kg/s of IPA, the inputs above, 24 channels.
 
 `bsep handcalc` repeats this for any engine.
 
-## Checks
+### Other checks
 
 `tests/test_supply.py`:
 
@@ -103,4 +129,10 @@ Demo engine, 0.6016 kg/s of IPA, the inputs above, 24 channels.
 | Losses at another flow | flow squared |
 | Ring model, large ring | equals entered turns with the same K |
 
+## Validation
+
 No supply pressure measured on an engine with known fittings is held, so the result is UNVALIDATED.
+
+## References
+
+<!-- references -->

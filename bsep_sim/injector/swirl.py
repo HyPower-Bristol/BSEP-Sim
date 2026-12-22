@@ -279,7 +279,7 @@ def cda(result: SwirlResult, geom: SwirlGeometry):
 # sizing
 # ----------------------------------------------------------------------------------------------------------
 
-def size(mdot, dP, rho, half_angle_deg, n, Rbar_in, lbar_in=2.0, lbar_n=4.0, lbar_s=2.0, tilt_deg=0.0,
+def size(mdot, dP, rho, half_angle_deg, n, Rbar_in, lbar_in=2.0, lbar_n=4.0, tilt_deg=0.0,
          model="inviscid", mu_visc=None, tol=1e-12, max_iter=500):
     """Size a swirl element for a target mass flow, pressure drop and (inviscid) spray half-angle.
 

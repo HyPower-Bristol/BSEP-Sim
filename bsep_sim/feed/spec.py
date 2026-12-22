@@ -194,7 +194,7 @@ class Side(_M):
 
 class Bottle(_M):
     volume: float = Field(gt=0, description="m3")
-    p: float = Field(gt=0, description="Pa abs")
+    p: float = Field(gt=0, description="gas pressure in the full bottle at the start, Pa abs")
     T: float = Field(293.15, gt=0, description="K")
 
 
