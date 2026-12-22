@@ -47,7 +47,7 @@ def molar_mass(formula):
 def _records():
     """{name: (formula, enthalpy J/mol, T_ref K, condensed)} of thermo.inp: products at 298.15 K, reactants with one tabulated temperature at that one."""
     import rocketcea
-    lines = (Path(rocketcea.__file__).parent / "thermo.inp").read_text(errors="replace").splitlines()
+    lines = (Path(rocketcea.__file__).parent / "thermo.inp").read_text(encoding="utf-8", errors="replace").splitlines()
     out, i = {}, 0
     while i < len(lines) - 2:
         head = lines[i + 1]

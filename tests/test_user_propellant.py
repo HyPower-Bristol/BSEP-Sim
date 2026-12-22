@@ -93,7 +93,7 @@ def test_block_checks():
 
 
 def _cfg(**op):
-    d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_n2o_ethanol.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_n2o_ethanol.yaml").read_text(encoding="utf-8"))
     d.update(cooling=None, structures=None, transient=None)
     d["operating"].update(dict(oxidizer="LOX", ox_T=None, ox_p=None, fuel="USER", of=1.3), **op)
     return d
@@ -115,7 +115,7 @@ def test_engine_with_a_user_fuel(tmp_path):
     with pytest.raises(ValueError, match="density of methanol"):
         orifice.size(r2)
     p = tmp_path / "u.yaml"
-    p.write_text(yaml.safe_dump(cfg.model_dump(mode="json")))
+    p.write_text(yaml.safe_dump(cfg.model_dump(mode="json")), encoding="utf-8")
     assert io.load(p).operating.prop == cfg.operating.prop
 
 
@@ -163,10 +163,10 @@ def test_cli_and_server(capsys, tmp_path):
     from bsep_sim.server import inputs, sim_extra
     d = _cfg(user_fuel=dict(name="methanol", components=[dict(thermo_name="CH3OH(L)")], density=791.0))
     p = tmp_path / "u.yaml"
-    p.write_text(yaml.safe_dump(d))
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["propellants", str(p), "--pairs", "LOX/IPA", "-o", str(tmp_path / "o.csv")]) == 0
     out = capsys.readouterr().out
-    assert "LOX/IPA" in out and "LOX/methanol" in out and (tmp_path / "o.csv").read_text().startswith("pair,of")
+    assert "LOX/IPA" in out and "LOX/methanol" in out and (tmp_path / "o.csv").read_text(encoding="utf-8").startswith("pair,of")
     assert cli.main(["propellants", "--pairs", "IPA/LOX"]) != 0
 
     class Ctx:
