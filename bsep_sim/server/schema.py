@@ -33,7 +33,7 @@ _L = {
     "chamber": ("at chamber", "m", "mm", 1e3), "throat": ("at throat", "m", "mm", 1e3), "exit": ("at exit", "m", "mm", 1e3),
     "points": ("Profile points [x / r_t, value]", "", "", 1.0),
     "helix_deg": ("Channel angle to the axis", "deg", "deg", 1.0), "helix_points": ("Channel angle profile [x / r_t, deg]", "", "", 1.0),
-    "roughness": ("Roughness (sand-grain)", "m", "um", 1e6), "ra": ("Measured roughness Ra", "m", "um", 1e6),
+    "roughness": ("Roughness (sand-grain)", "m", "um", 1e6), "ra": ("Measured roughness Ra", "m", "um", 1e6), "ra_kind": ("That roughness was measured as", "", "", 1.0),
     "roof_gable_deg": ("Printed roof gable angle", "deg", "deg", 1.0), "roof_overhang_deg": ("Shallowest channel roof allowed, from horizontal", "deg", "deg", 1.0),
     "build": ("Print direction", "", "", 1.0), "corner_fillet": ("Channel corner radius", "m", "mm", 1e3),
     "p_in": ("Coolant inlet pressure", "Pa", "bar", 1e-5), "T_in": ("Coolant inlet temperature", "K", "K", 1.0),

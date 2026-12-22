@@ -591,7 +591,7 @@ def cold_flow(cfg, p, ctx):
         raise inputs.InputError([dict(path="dp_bar", message="1 to 20 pressure drops between 0 and 400 bar")])
     T = float(p.get("T", 293.15))
     rows = od.cold_flow(h, fl[0], fl[1], T, [float(v) * 1e5 for v in dps])
-    return dict(task="cold_flow", hardware=h.name, fluids=fl, T=T, rows=rows, injector_cda=dict(fuel=h.effective_cda("fuel")[0], ox=h.effective_cda("ox")[0]),
+    return dict(task="cold_flow", jacket_dp_note=od.jacket_dp_text(h) or None, hardware=h.name, fluids=fl, T=T, rows=rows, injector_cda=dict(fuel=h.effective_cda("fuel")[0], ox=h.effective_cda("ox")[0]),
                 note="Each circuit alone, discharging to ambient. A water CdA is carried to the propellant by the held factor (1.000 to 1.003); no hot-flow effects.")
 
 
@@ -948,7 +948,7 @@ def fixes(cfg, p, ctx):
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
-    start, notes = pr.start(), []
+    start, notes, low = pr.start(), [], []
 
     def ev(over):
         ctx.check()
@@ -959,6 +959,7 @@ def fixes(cfg, p, ctx):
             return None
         if rec.get("not_checked"):
             notes.append(rec["not_checked"])
+        low.extend(rec["jacket_dp_low"][:1] if rec.get("jacket_dp_low") else [])
         m = rec["metrics"]
         return {k.split("@")[0]: x for k, x in m.items()}
 
@@ -1024,7 +1025,7 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", wall_1d_note=f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_1d_note=(f"{compute.an.SOOT_TEXT}. " if compute.an.soot_layer(cfg) else "") + f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
 
 

@@ -42,7 +42,7 @@ Three things to know when reading it:
 
 - **The step is your choice.** The bars show what a change of that size does. They do not say how uncertain the input is.
 - **The thrust is held.** A step in chamber pressure changes the throat size while the channels stay as they are. To run one finished engine at another pressure, use the [throttle map](engine-throttle.md).
-- **A failed step is reported.** On the demo engine the colder coolant inlet falls below the 280 K where the fuel data start, so that input is judged from one side only.
+- **A failed step is reported.** An input with one failed step is judged from the other side only. Fuel colder than 278.15 K is such a step, because the fuel data start there.
 
 ### Results for the demo engine
 

@@ -92,7 +92,8 @@
     return st('pass', 'Checked');
   }
   function stageStatus(id, m) {
-    const c = m.cfg || {}, t1 = m.t1, t2 = m.t2, reasons = [];
+    const c = Object.assign({ liner: 'IN718' }, m.cfg),          /* a design that names no liner is computed with the default of the engine file */
+      t1 = m.t1, t2 = m.t2, reasons = [];
     const cool = Array.isArray(c.cooling) && c.cooling.length ? c.cooling[0] : null;
     const st = (status, why, word) => ({ status, why, word });
     let r;
@@ -144,8 +145,10 @@
           r = bad.length ? st('fail', bad.join('; ')) : null;
           if (!r) {
             const open = [], wl = (t2.limits || []).find(l => l.name === 'T_wg_max');
+            if (s.soot_note) open.push('Soot layer on LOX/RP-1: the wall temperature and the heat flux can be on the unsafe side');
             if (wl && wl.close) open.push('Hot wall only ' + Math.round(wl.max - wl.value) + ' K under its limit, and the 1-D value can read low');
             if (s.coolant_not_checked_stations > 0) open.push('Coolant side not checked at ' + s.coolant_not_checked_stations + ' of ' + s.coolant_stations + ' stations: Reynolds number down to ' + Math.round(s.coolant_Re_min));
+            { const fm = (t2.limits || []).find(l => l.name === 'fuel_p_margin'); if (fm && fm.close) open.push('Spare fuel pressure not a clear pass: the jacket pressure drop can read low by more than it'); }
             if (!num(tmax) && t1) open.push('Hot wall not checked: no strength limit for this material');
             r = open.length ? Object.assign(st('warn', open.join('; ')), { open }) : st('pass', 'Run');
           }

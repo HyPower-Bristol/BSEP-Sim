@@ -621,6 +621,15 @@ def tier2(cfg: EngineConfig, options=None):
     w = next((r for r in limits if r["name"] == "T_wg_max"), None)
     if w is not None and w["max"] is not None and one_d:
         w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low
+    summ.update({k: v for k, v in s.items() if "_jacket_dp_add_" in k})
+    if an.soot_layer(cfg):
+        summ["soot_note"] = an.SOOT_SHORT
+        if w is not None:
+            w.update(note=an.SOOT_SHORT + (f". {w['note']}" if w.get("note") else ""), soot=True)
+    pm = next((r for r in limits if r["name"] == "fuel_p_margin"), None)
+    low = an.jacket_dp_short(s, "fuel")
+    if pm is not None and low:
+        pm.update(note=f"jacket drop can read low, {low}", close=bool(pm["ok"] and pm["value"] - pm["min"] < s["fuel_jacket_dp_add_max"]))          # inside, by less than the worst measured ratio would take
     out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
                flags=[f for f in [wall_limit_flag(cfg, lim)] if f] + list(res.flags),
                properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",

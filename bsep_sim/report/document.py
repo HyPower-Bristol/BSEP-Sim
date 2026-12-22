@@ -149,12 +149,15 @@ def checks(d):
         end, held = registry.strength_end(cfg), registry.get(cfg.liner).T_wg_limit
         end = held if end is None and not cfg.liner.startswith("IN718") else end if held is None or end is None else min(end, held)
         if end is not None:
-            from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
+            from bsep_sim.heat.wall_section import ONE_D_HIGH, ONE_D_LOW, section_value
             two, one_d = section_value(res)
             top, close = max(sm["T_wg_max"], two or 0.0), one_d and end - sm["T_wg_max"] < ONE_D_LOW
-            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low in the example designs and more in another" if two is None else f", 2-D section {num(two)} K"),
+            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, from {ONE_D_HIGH:.0f} K high to {ONE_D_LOW:.0f} K low at the hottest point of the example designs, no bound for another design" if two is None else f", 2-D section {num(two)} K"),
                 f"below the end of the strength data ({end:.0f} K); life is a separate check",
                 "FAIL" if top > end else "REVIEW" if close else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
+        from bsep_sim.engine.analysis import SOOT_TEXT, soot_layer
+        if soot_layer(cfg):
+            add("Soot layer on LOX/RP-1", f"q max {num(sm['q_max'] / 1e6)} MW/m2, T_wg max {num(sm['T_wg_max'])} K", SOOT_TEXT, "REVIEW", "Cooling")
         if "coolant_Re_min" in sm:
             from bsep_sim.report.datasheet import coolant_range
             v, crit, why = coolant_range(res)
@@ -182,11 +185,14 @@ def checks(d):
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")
     if cfg.feed is not None:
+        from bsep_sim.engine.analysis import jacket_dp_short
+        low = {p: jacket_dp_short(sm, p) for p in ("fuel", "ox")}
         for prop in ("fuel", "ox"):
             m = sm.get(f"{prop}_p_margin")
             if m is not None:
                 add(f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure", f"margin {num(m / 1e5, 3)} bar",
-                    ">= 0 at the delivery limit (feed block)", "PASS" if m >= 0 else "FAIL", "Feed")
+                    ">= 0 at the delivery limit (feed block)" + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
+                    "FAIL" if m < 0 else "REVIEW" if low[prop] and m < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:
@@ -318,6 +324,7 @@ def layout(d) -> Doc:
                          num(k.T_in), num(ci["T_out"]), num(ci["Q"] / 1e3)])
         doc.table(["circuit", "coolant", "channels", "layout", "direction", "mdot kg/s", "p in bar", "p out bar",
                    "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)))
+        doc.flags([x for x in res.flags if x.startswith("JACKET PRESSURE DROP")])
         from bsep_sim.materials import registry
         lim = registry.strength_end(cfg)
         doc.fig("wall_temperatures", fg.wall_temperatures(res, d.band, lim),
@@ -411,7 +418,7 @@ def layout(d) -> Doc:
               "for unlisted line and valve losses.")
         doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar"], rows,
                   num_cols=[1, 2, 3, 4])
-        doc.flags([x for x in res.flags if x.startswith("FEED")])
+        doc.flags([x for x in res.flags if x.startswith(("FEED", "JACKET PRESSURE DROP"))])
 
     doc.h("Injector", "injector")
     if d.injector is None:

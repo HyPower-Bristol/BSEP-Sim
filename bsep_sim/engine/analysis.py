@@ -196,6 +196,7 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     if not gas_scale > 0:
         raise ValueError(f"gas_scale must be > 0, got {gas_scale}")
     o, c = cfg.operating, cfg.chamber
+    cold = _cold_ipa(cfg)
     if cfg.film is not None and (o.finite_area or o.freeze_eps is not None):
         raise ValueError("operating.finite_area and operating.freeze_eps are not available with a film block (its performance is two stream tubes)")
     perf = cea.performance(o.pc, o.of, c.eps, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb, fuel_T=o.fuel_T,
@@ -229,6 +230,8 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     mf, mo = mdot / (1 + o.of), mdot * o.of / (1 + o.of)
     res = EngineResult(cfg, perf, cstar, isp_sl, isp_sl * G0 / cstar, mdot, mf, mo, thrust, con)
     res.gas_scale, res.ipa_table = gas_scale, ipa_table
+    if cold:
+        res.flags.append(cold)
     if gas_scale != 1.0:
         res.flags.append(f"GAS SIDE SCALED x{gas_scale:.4g} on the Bartz constant: residual-band evaluation only; "
                          "excluded from design values")
@@ -441,7 +444,7 @@ def build_channels(k, con):
     hx = _Helix(k.helix_points, con.r_t) if k.helix_points else _Const(helix) if helix else None
     ch = regen.Channels(n=k.n_channels // nl, width=_Station3(k.width, con),
                         height=_Station3(k.height, con), wall=_Station3(k.wall, con), roughness=k.roughness,
-                        ra=k.ra, gable_deg=k.roof_gable_deg, fillet=k.corner_fillet, roof_shape=k.roof_shape,
+                        ra=k.ra, ra_kind=k.ra_kind, gable_deg=k.roof_gable_deg, fillet=k.corner_fillet, roof_shape=k.roof_shape,
                         roof=_Roof(k, con, hx) if k.roof_overhang_deg and hx else None, helix=hx, n_circ=k.n_channels if nl > 1 else None,
                         branch=_Split(k.split_outside, con.r_t) if k.split_outside else None)
     ro = k.roughness_orientation
@@ -630,6 +633,113 @@ def _coolant_reynolds(res):
                          + ("; the hottest point of the wall is one of these stations" if hot_low and hot[0] == k else ""))
 
 
+COLD_IPA = "IPA below 280 K"
+
+
+def _cold_ipa(cfg):
+    """COLD_NOTE when the design uses IPA below the stated range of its equation of state, else None. Refuses IPA colder than the held data."""
+    from bsep_sim.props import ipa
+    T = [cfg.operating.fuel_T] if cfg.operating.fuel == "IPA" else []
+    T += [k.T_in for k in cfg.cooling or [] if k.coolant == "IPA"]
+    for t in T:
+        ipa.check_cold(t)
+    return ipa.COLD_NOTE if any(t < ipa.T_MIN for t in T) else None
+
+
+# Gas side with a soot layer against the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (docs/verification/copper-chamber-tests.md). The layer was inferred on another chamber, cooled with LOX
+# (NASA TM-88805). docs/models/heat-gas-side.md
+SOOT = "SOOT LAYER"
+SOOT_TEXT = (f"{SOOT}: a layer on the wall of a LOX/RP-1 chamber can put the wall temperature and the heat flux on the unsafe side. Against the water-cooled calorimeter of NASA TP-2862 the throat "
+             "heat flux was 57 % low in the mean with a soot layer that had been inferred on another chamber, cooled with LOX (NASA TM-88805), outside the limit of -13 to +35 % set beforehand. "
+             "With the clean wall, the default, it was 19 % high in the mean. No soot thickness measured on the calorimeter is held (UNVALIDATED)")
+SOOT_SHORT = "a soot layer inferred on another chamber read the throat heat flux 57 % low against NASA TP-2862, so this value can be on the unsafe side"
+
+
+def soot_layer(cfg):
+    """Whether the wall results of this design rest on a layer on a LOX/RP-1 chamber wall."""
+    return cfg.deposit is not None and cfg.cooling is not None and cfg.operating.fuel == "RP1" and cfg.operating.oxidizer == "LOX"
+
+
+# Pressure drop of the roughness model (ks/Dh = 18 Ra/Dh - 0.05, Stimpson 2016 Eq 9) against water flow in 45 printed channels of P. R. Gradl's dissertation (NTRS 20250001477,
+# Tables 7.5 and 7.6, Fig 12.3), predicted over measured: (median, lowest). Eq 9 was fitted to a roughness of the surface with the waviness removed and no cut-off given, so it is open
+# which mean roughness of these channels it takes, and with it whether the pressure drop reads low or high. docs/models/regen-cooling.md
+RA_OVER_DH_HELD = 0.0044
+DP_RATIO = {"none": (0.45, 0.22),                       # no roughness set, a smooth wall: all 45 channels (highest 0.99, the 11 as-built ones 0.26 in the median)
+            "line": (0.75, 0.57),                       # Ra along a line, Ra/Dh below the limit: 26 channels, highest 0.99
+            "areal_filtered": (0.91, 0.70)}             # Sa after a 0.8 mm filter, Sa/Dh below the limit: 25 channels, highest 1.47. Sa without a filter: 0.96 to 2.62, no entry
+JACKET_DP_LOW = "JACKET PRESSURE DROP CAN READ LOW"
+
+
+def _dp_ratio(ch):
+    """Ratios for the roughness of these channels. A kind that is not known takes those of the line roughness, the lowest of the three kinds."""
+    if ch.ra_faces is None and not ch.ra:
+        return DP_RATIO["none"]
+    return DP_RATIO[ch.ra_kind if ch.ra_faces is None and ch.ra_kind in DP_RATIO else "line"]
+
+
+def smooth_channels(ch, con, xs):
+    """Ra/Dh at the stations xs, or None when the design gives a sand-grain roughness, which does not go through the Ra model, or an areal roughness without a
+    filter, with which no channel was below 0.96. No roughness at all counts as Ra = 0."""
+    if ch.ra_faces is None and (ch.ra is None and ch.roughness > 0 or ch.ra and ch.ra_kind == "areal"):
+        return None
+    ra = [sum(r * w for r, w, *_ in ch.ra_faces(float(x))) if ch.ra_faces is not None else ch.ra or 0.0 for x in xs]
+    return np.array([r / ch.section(float(x), float(con.radius(float(x))))[6] for r, x in zip(ra, xs)])
+
+
+def smooth_channel_text(q, ch):
+    """Why the jacket pressure drop can read low, for Ra/Dh values q (smooth_channels), or an empty text when it does not."""
+    if q is None or not (q < RA_OVER_DH_HELD).any():
+        return ""
+    end = ". The supply pressure to set can be short by the same amount (UNVALIDATED, docs/models/regen-cooling.md)"
+    if ch.ra_faces is None and not ch.ra:
+        return (f"{JACKET_DP_LOW}: no channel roughness is set, so the friction is that of a smooth wall. Against water flow in 45 printed channels a smooth wall gave 0.22 to 0.99 of the "
+                f"measured pressure drop, 0.45 in the median and 0.26 for the 11 as-built ones{end}")
+    where = f"the channel is smooth for the roughness model at {int((q < RA_OVER_DH_HELD).sum())} of {len(q)} stations, Ra/Dh down to {q.min():.4f}"
+    kind = ch.ra_kind if ch.ra_faces is None else None
+    if kind == "line":
+        return (f"{JACKET_DP_LOW}: {where}. Its roughness was measured along a line, and the model takes one of the surface. Below Ra/Dh = {RA_OVER_DH_HELD:g} it gave 0.57 to 0.99 of the pressure "
+                f"drop measured in 26 printed channels, 0.75 in the median{end}")
+    return (f"{JACKET_DP_LOW} OR HIGH: {where}. The model was fitted to a surface roughness with the waviness removed and no cut-off given, so it is open which measured roughness it takes. "
+            "Over 45 printed channels it gave from 0.70 of the measured pressure drop (lowest channel, 0.8 mm filter) to 2.07 times it (median of the polished ones, no filter)"
+            + ("" if kind else ". The design does not say how its roughness was measured (cooling.ra_kind). With one along a line it gave down to 0.57") + end)
+
+
+def jacket_dp_notes(res):
+    """The flags of a result that say that its jacket pressure drop can read low."""
+    return [f for f in res.flags if f.startswith(JACKET_DP_LOW)]
+
+
+def jacket_dp_short(sm, prop):
+    """Short form for a table row: what the jacket drop of the fuel or the oxidiser would add at the median and at the lowest ratio, or an empty text."""
+    a = sm.get(f"{prop}_jacket_dp_add_median")
+    return "" if a is None else f"channel too smooth for the roughness model: {a / 1e5:.2g} bar more at the median of the measured channels, {sm[f'{prop}_jacket_dp_add_max'] / 1e5:.2g} bar at the worst"
+
+
+def _smooth_channel_flag(res):
+    """Flag for channels below the roughness where the pressure drop of the march holds. No number of the march changes."""
+    add = {}
+    for i, c in enumerate(res.circuits):
+        ch, low, dp, qs = c["channels"], 0.0, 0.0, []
+        for leg in c["legs"]:
+            a = leg.arrays()
+            q = smooth_channels(ch, res.contour, a["x"])
+            if q is None:
+                break
+            w, d = (q < RA_OVER_DH_HELD).astype(float), -np.diff(a["p"])
+            low, dp = low + float(np.sum(d * 0.5 * (w[:-1] + w[1:]))), dp + float(d.sum())
+            qs.append(q)
+        text = smooth_channel_text(np.concatenate(qs), ch) if qs else ""
+        if not text:
+            continue
+        med, top = (low * (1.0 / v - 1.0) for v in _dp_ratio(ch))
+        prop = "fuel" if c["cfg"].coolant in FUEL_COOLANTS else "ox" if c["cfg"].coolant == "LOX" else "water"
+        old = add.get(prop, (0.0, 0.0))
+        add[prop] = (max(old[0], med), max(old[1], top))
+        res.flags.append(text + f". Circuit {i + 1}: {dp / 1e5:.2f} bar here, {(dp + med) / 1e5:.2f} bar at the median ratio and {(dp + top) / 1e5:.2f} bar at the lowest")
+    for prop, (med, top) in add.items():
+        res.summary.update({f"{prop}_jacket_dp_add_median": med, f"{prop}_jacket_dp_add_max": top})
+
+
 def _orientation_roughness(res):
     """Summary and flag for coolant-channel roughness by print orientation (heat.roughness_orientation), when a circuit uses it."""
     for i, c in enumerate(res.circuits):
@@ -720,6 +830,8 @@ def _regen(res: EngineResult):
         gas = DepositGas(gas, cfg.deposit.thickness, cfg.deposit.conductivity)
         res.flags.append(f"PDMS SiO2 deposit: uniform {cfg.deposit.thickness * 1e6:.0f} um at k {cfg.deposit.conductivity:.2f} "
                          "W/(m K) as a gas-side series resistance; UNVALIDATED (real deposits uneven, grow with burn time)")
+        if soot_layer(cfg):
+            res.flags.append(SOOT_TEXT)
     if cfg.gas_side is not None and cfg.gas_side.radiation:
         from bsep_sim.heat import radiation as rad
         xw, xc = rad.chamber_mole_fractions(o.pc, of_core, o.ipa_dfh_source, o.fuel_T, o.prop)
@@ -781,6 +893,7 @@ def _regen(res: EngineResult):
     from bsep_sim.heat import curvature as cv
     cv.report(res)
     _coolant_reynolds(res)
+    _smooth_channel_flag(res)
     st = stations(res)
     from collections import Counter
     n_flag = Counter(f for c in res.circuits for leg in c["legs"] for fl in leg.flags for f in fl)
@@ -1669,7 +1782,7 @@ def throttle_map(cfg: EngineConfig, pcs, workers=None) -> list[dict]:
             fl.append("SEPARATED (Schmucker)")
         elif "pe_over_psep" in s and s["pe_over_psep"] < 1.2:
             fl.append("exit wall pressure within 20 % of the separation pressure (SP-8120 sec 3.1.2.1.3 margin rule)")
-        fl += [f for f in out.flags if f.startswith(("FEED", "STRUCTURES: min", "STRUCTURES: hot-face", "NOZZLE"))]
+        fl += [f for f in out.flags if f.startswith((COLD_IPA, SOOT, "FEED", JACKET_DP_LOW, "STRUCTURES: min", "STRUCTURES: hot-face", "NOZZLE"))]
         row["flags"] = "; ".join(fl)
         rows.append(row)
     return rows

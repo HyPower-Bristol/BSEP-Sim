@@ -280,6 +280,9 @@ class Cooling(_M):
     roughness: float = Field(0.0, ge=0, description="equivalent sand-grain roughness, m")
     ra: float | None = Field(None, ge=0, le=50e-6, description="measured arithmetic roughness Ra, m: ks from Stimpson "
                              "2016 Eq 9 (LPBF channels); replaces roughness")
+    ra_kind: Literal["line", "areal_filtered", "areal"] | None = Field(None, description="what `ra` was measured as: line (Ra along a line), areal_filtered (Sa of a scanned "
+                                                                       "surface after a waviness filter) or areal (Sa without a filter, closest to the quantity of Eq 9); None = not "
+                                                                       "known. It decides the flag of a smooth channel, the march does not depend on it")
     roof_gable_deg: float = Field(0.0, ge=0, lt=60, description="printed-roof gable angle, deg (teardrop channel); "
                                   "steady march only, the transient and wall-stress models keep the rectangle")
     roof_overhang_deg: float | None = Field(None, gt=0, lt=80, description="channel roof shaped along the engine so that no "

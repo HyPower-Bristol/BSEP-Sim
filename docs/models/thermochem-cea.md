@@ -81,7 +81,7 @@ Each of these two rests on a single source and has not been compared with other 
 
 | Condition | Limit | What the software does |
 |---|---|---|
-| IPA injection state | 280 to 600 K, up to 50 MPa | raises an error outside it |
+| IPA injection state | 278.15 to 600 K, up to 50 MPa | raises an error outside it, and a flag [below 280 K](props-ipa.md#cold-ipa) |
 | LOx injection state | up to 300 K and 80 MPa | raises an error outside it |
 | Combustion | complete, at equilibrium | losses enter through the c* efficiency |
 | Combustion gas | mixture of ideal gases | real-gas effects at 50 to 80 bar are not captured |
