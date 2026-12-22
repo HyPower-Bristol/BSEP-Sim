@@ -192,7 +192,7 @@ def test_demo_composite_raises_dp_not_wall_temperature(demo_runs):
 
 
 def test_demo_hand_calc_tracks_the_march(demo_runs):
-    """The jacket dp hand calc (face angles by vectors, Haaland friction, a few segments) moves with the march: the hand/sim ratio
+    """The jacket dp hand calc (face angles by vectors, Haaland friction, four segments) moves with the march: the hand/sim ratio
     with face roughness stays within 1 % of its single-Ra value."""
     from bsep_sim.validation import handcalc as hc
 
