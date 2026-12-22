@@ -1,20 +1,26 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Named OpenFOAM cases that `python -m bsep_sim.cfd` and the CFD workflow can run. Published, made-up or demo geometry only."""
+"""The OpenFOAM cases that `bsep cfd`, the app and the CFD workflow can run: named ones (published, made-up or demo geometry
+only, because GitHub runs are public) and ones built from an engine config, which run on the user's own computer."""
 
 from __future__ import annotations
 
+import functools
 from pathlib import Path
 
-from . import duct_case, manifold_case
+from . import duct_case, fields, manifold_case
 from . import openfoam as of
 
 DEMO = Path(__file__).resolve().parents[2] / "configs/demo_3kN_40bar.yaml"
 
 
+@functools.lru_cache(1)
+def _demo():
+    return manifold_case.from_config(DEMO)
+
+
 def _demo_ring(cell, iterations):
-    ring = manifold_case.from_config(DEMO)
-    return manifold_case.build(ring, cell, iterations)
+    return manifold_case.build(_demo(), cell, iterations)
 
 
 CASES = {
@@ -26,6 +32,17 @@ CASES = {
     "demo_ring_coarse": lambda: _demo_ring(0.60e-3, 3000),
     "demo_ring_medium": lambda: _demo_ring(0.44e-3, 3000),
 }
+TITLES = {
+    "duct_coarse": "Square duct and porous block, exact answers, 16 cells across",
+    "duct_fine": "Square duct and porous block, exact answers, 32 cells across",
+    "square_ring_coarse": "Square ring manifold, nine stubs, coarse mesh",
+    "square_ring_medium": "Square ring manifold, nine stubs, medium mesh",
+    "square_ring_fine": "Square ring manifold, nine stubs, fine mesh",
+    "demo_ring_coarse": "Inlet ring of the demo engine, coarse mesh",
+    "demo_ring_medium": "Inlet ring of the demo engine, medium mesh",
+}
+ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine"}
+CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
 
 
 def build(name):
@@ -36,16 +53,60 @@ def build(name):
     return case
 
 
+def build_engine(config, kind="manifold_ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS):
+    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side."""
+    if kind not in ENGINE_KINDS:
+        raise of.OpenFOAMError(f"unknown kind {kind!r}; known: {', '.join(ENGINE_KINDS)}")
+    if not 8 <= cells_across <= 64 or not 10 <= iterations <= 50_000:
+        raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
+    ring = manifold_case.from_config(config)
+    return manifold_case.build(ring, ring.side / cells_across, int(iterations), name=kind)
+
+
+_KINDS = {"duct": duct_case, "manifold_ring": manifold_case}
+
+
+def _module(folder):
+    return _KINDS[of.status(folder)["meta"]["kind"]]
+
+
 def read(folder):
     """Results of a finished or stopped run, by the kind written in job.json."""
-    kind = of.status(folder)["meta"]["kind"]
-    return {"duct": duct_case.read, "manifold_ring": manifold_case.read}[kind](folder)
+    return _module(folder).read(folder)
+
+
+def monitor(folder, points=400):
+    """The quantities to watch while a case runs: {iteration: [...], series: [{name, quantity, unit, values}]}."""
+    return _module(folder).monitor(folder, points)
+
+
+def planes(folder):
+    """Names and titles of the field pictures a case writes."""
+    return [dict(name=p.name, title=p.title) for p in _module(folder).planes(folder)[0]]
+
+
+def field(folder, plane):
+    """Pressure and speed on one plane at the last written iteration (bsep_sim.cfd.fields.load)."""
+    ps, rho = _module(folder).planes(folder)
+    for p in ps:
+        if p.name == plane:
+            return fields.load(folder, p, rho)
+    raise of.OpenFOAMError(f"unknown plane {plane!r}; known: {', '.join(p.name for p in ps)}")
+
+
+def predict_case(case):
+    """The 1-D or exact answer for a built case, available before the run."""
+    if case.meta["kind"] == "duct":
+        return dict(f_re=duct_case.exact_f_re(), porous_dp_pa=0.5 * duct_case.RHO * duct_case.F_POR * duct_case.U ** 2 * duct_case.L_POR)
+    ring = manifold_case.RingCase(**case.meta["ring"])
+    return dict(ring=case.meta["ring"], q_stub=ring.q_stub, q_port=ring.q_port, cases=manifold_case.predict(ring))
 
 
 def predict(name):
-    """The 1-D or exact answer for a named case, available before the run."""
-    meta = build(name).meta
-    if meta["kind"] == "duct":
-        return dict(f_re=duct_case.exact_f_re(), porous_dp_pa=0.5 * duct_case.RHO * duct_case.F_POR * duct_case.U ** 2 * duct_case.L_POR)
-    ring = manifold_case.RingCase(**meta["ring"])
-    return dict(ring=meta["ring"], q_stub=ring.q_stub, q_port=ring.q_port, cases=manifold_case.predict(ring))
+    return predict_case(build(name))
+
+
+def describe(case, nprocs=4):
+    """Size of a built case and what it needs, for a list or a form."""
+    return dict(name=case.name, title=TITLES.get(case.name) or ENGINE_KINDS.get(case.name, case.name), kind=case.meta["kind"], cells=case.cells,
+                iterations=case.end / case.dt, estimate=of.estimate(case.cells, case.end / case.dt, nprocs))

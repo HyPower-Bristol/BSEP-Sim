@@ -41,6 +41,7 @@ SECONDS_PER_CELL_ITER = 8.0e-6      # one core
 MPI_ENV = {"OMPI_MCA_rmaps_base_oversubscribe": "1", "OMPI_MCA_hwloc_base_binding_policy": "none",
            "PRTE_MCA_rmaps_default_mapping_policy": ":oversubscribe", "PRTE_MCA_hwloc_default_binding_policy": "none"}
 RESERVE_GB = 1.0                    # left for the rest of the machine
+STALE_S = 60.0                      # a running job writes job.json every few seconds, older than this means its process is gone
 
 
 class OpenFOAMError(RuntimeError):
@@ -165,6 +166,7 @@ def _job(folder):
 
 
 def _save(folder, job):
+    job["updated"] = time.time()
     tmp = _job(folder).with_suffix(".tmp")
     tmp.write_text(json.dumps(job, indent=1), encoding="utf-8")
     for _ in range(20):                     # Windows refuses the swap while a reader has the file open
@@ -176,12 +178,31 @@ def _save(folder, job):
     os.replace(tmp, _job(folder))
 
 
+def _pid_alive(pid):
+    if not pid:
+        return False
+    if os.name == "nt":                     # os.kill(pid, 0) sends Ctrl+C there. job.json's age decides on Windows
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def status(folder):
-    """Last recorded state of the job in `folder` (dict; keys in docs/models/openfoam-runner.md)."""
+    """Last recorded state of the job in `folder` (dict; keys in docs/models/openfoam-runner.md). A job recorded as running
+    whose process is gone is reported as `interrupted`. It can be resumed."""
     f = _job(folder)
     if not f.is_file():
         raise OpenFOAMError(f"no job.json in {folder}")
-    return json.loads(f.read_text(encoding="utf-8"))
+    job = json.loads(f.read_text(encoding="utf-8"))
+    if job["state"] == "running" and job.get("where") != "github" and not (
+            _pid_alive(job.get("pid")) and time.time() - job.get("updated", 0.0) < STALE_S):
+        job["state"] = "interrupted"
+    return job
 
 
 def write_case(case, folder):
@@ -197,13 +218,26 @@ def write_case(case, folder):
         with open(p, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
     _save(folder, dict(name=case.name, state="written", stages=[asdict(s) for s in case.stages], done=0, cells=case.cells,
-                       end=case.end, dt=case.dt, time=0.0, residuals={}, solver_seconds=0.0, meta=case.meta))
+                       end=case.end, dt=case.dt, time=0.0, residuals={}, solver_seconds=0.0, created=time.time(), meta=case.meta))
     return folder
 
 
 def stop(folder):
-    """Ask a running job to write its fields and end."""
+    """Ask a running job to write its fields and end. Where the runner is gone and its solver is still going, the request goes
+    to the solver directly."""
+    job = status(folder)
+    if job["state"] == "interrupted" and _solver_alive(job):
+        _set_stop_at(folder, "writeNow")
     (Path(folder) / "STOP").touch()
+
+
+def _solver_alive(job):
+    """Whether the solver of an interrupted job is still going (macOS and Linux)."""
+    pid = job.get("solver_pid")
+    if os.name == "nt" or not _pid_alive(pid):
+        return False
+    out = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
+    return bool(job.get("stage")) and job["stage"] in out
 
 
 # ---------------------------------------------------------------- log parsing
@@ -235,9 +269,9 @@ def _tail(path, n=200_000):
 
 
 def read_table(path):
-    """Rows of an OpenFOAM postProcessing .dat file (scalars and vectors flattened), comments dropped."""
-    rows = []
-    for line in Path(path).read_text().splitlines():
+    """Rows of an OpenFOAM postProcessing .dat file (scalars and vectors flattened), comments and a half-written last line dropped."""
+    rows, text = [], Path(path).read_text()
+    for line in text[:text.rfind("\n") + 1].splitlines():
         if line.strip() and not line.startswith("#"):
             rows.append([float(v) for v in line.replace("(", " ").replace(")", " ").split()])
     return rows
@@ -246,6 +280,8 @@ def read_table(path):
 def history(folder, function, file="surfaceFieldValue.dat"):
     """All rows of one function object over every start time, in time order. A resumed run replaces the overlapped rows."""
     base = Path(folder) / "postProcessing" / function
+    if not base.is_dir():
+        raise OpenFOAMError(f"no results yet in {folder}: {function} has not been written")
     rows = {}
     for d in sorted((p for p in base.iterdir() if p.is_dir()), key=lambda p: float(p.name)):
         start = float(d.name)
@@ -253,6 +289,36 @@ def history(folder, function, file="surfaceFieldValue.dat"):
         for f in sorted(d.glob(Path(file).stem + "*.dat")):
             rows.update({r[0]: r for r in read_table(f)})
     return [rows[t] for t in sorted(rows)]
+
+
+def thin(rows, n):
+    """At most n of the rows, evenly spaced, the last one kept."""
+    if len(rows) <= n:
+        return rows
+    step = (len(rows) - 1) / (n - 1)
+    return [rows[round(i * step)] for i in range(n)]
+
+
+def residuals(folder, points=400):
+    """Initial residual of every field against the iteration, from the solver log: {iteration: [...], fields: {name: [...]}}."""
+    job = status(folder)
+    solver = next((s["argv"][0] for s in job["stages"] if s["solver"]), None)
+    log = Path(folder) / f"log.{solver}"
+    rows, now, res = {}, None, {}
+    if log.is_file():
+        with open(log, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                m = _TIME.match(line)
+                if m:
+                    now, res = float(m.group(1)), {}
+                elif now is not None and "Solving for" in line:
+                    for name, v in _RES.findall(line):
+                        res.setdefault(name, float(v))
+                elif now is not None and line.startswith("ExecutionTime"):
+                    rows[now] = res
+    keep = thin([(t, rows[t]) for t in sorted(rows)], points)
+    names = sorted({k for _, r in keep for k in r})
+    return dict(iteration=[t for t, _ in keep], fields={k: [r.get(k) for _, r in keep] for k in names})
 
 
 # ---------------------------------------------------------------- running
@@ -284,12 +350,26 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
     job = status(folder)
     if job["state"] == "finished":
         return job
-    inst = install or require_install()
-    nprocs = job.setdefault("nprocs", int(nprocs))
+    if job.get("where") == "github":
+        raise OpenFOAMError("this case ran on GitHub and only its results are here. Start it again to run it on this machine")
+    if job["state"] == "running":
+        raise OpenFOAMError(f"this case is already running (process {job['pid']})")
+    if job["state"] == "interrupted" and _solver_alive(job):
+        raise OpenFOAMError(f"the runner of this case was closed and its solver is still going (process {job['solver_pid']}). "
+                            "Ask it to stop, wait for it to end, then resume")
+    nprocs = int(job.get("nprocs", nprocs))
+    try:
+        inst = install or require_install()
+        est = estimate(job["cells"], max(1, job["end"] / job["dt"]), nprocs)
+        if check_memory:
+            job["machine"] = check_machine(est)
+    except OpenFOAMError as e:
+        _save(folder, dict(job, error=str(e)))
+        raise
+    job.update(nprocs=nprocs, estimate=est, pid=os.getpid())
+    for k in ("error", "stop_reason"):
+        job.pop(k, None)
     (folder / "STOP").unlink(missing_ok=True)
-    est = job["estimate"] = estimate(job["cells"], max(1, job["end"] / job["dt"]), nprocs)
-    if check_memory:
-        job["machine"] = check_machine(est)
     (folder / "system/decomposeParDict").write_text(decompose_dict(nprocs), newline="\n")
     _set_stop_at(folder, "endTime")
     t0 = time.monotonic()
@@ -302,6 +382,7 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
         job["done"] += 1
         _save(folder, job)
     job["state"] = "finished"
+    job.pop("seconds_left", None)
     _save(folder, job)
     if progress:
         progress(job)
@@ -323,6 +404,7 @@ def _run_stage(folder, job, st, inst, nprocs, env, t0, time_limit, progress, pol
         offset = fh.tell()
         proc = subprocess.Popen(inst.command(argv, folder), cwd=folder, stdout=fh, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, env=env, start_new_session=os.name != "nt")
+        job["solver_pid"] = proc.pid
         try:
             while True:
                 with contextlib.suppress(subprocess.TimeoutExpired):

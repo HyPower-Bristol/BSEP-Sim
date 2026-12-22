@@ -25,6 +25,7 @@ import numpy as np
 from bsep_sim.heat import manifold as mf
 from bsep_sim.heat.regen import colebrook
 
+from . import fields
 from . import openfoam as of
 
 
@@ -254,7 +255,6 @@ def _functions(c, cell):
                 f"writeFields false; regionType patch; name {patch_name}; operation {op}; {weight}fields {fields}; }}")
 
     out.append(patch("port", "inlet", "weightedAverage", "(p pTot)", "weightField phi; "))
-    r1, r2 = c.r_c - c.h / 2, c.r_c + c.h / 2
     half = 0.5 * math.hypot(c.h, c.w) + 0.2 * min(c.w, c.h)
     for j in range(c.n):
         t = 2 * math.pi * j / c.n
@@ -272,9 +272,7 @@ def _functions(c, cell):
                               (px + b, py + b, c.side), fields="(p)", op="areaAverage", weight=""))
     out.append("  yPlus { type yPlus; libs (fieldFunctionObjects); writeControl writeTime; }")
     mid = c.side / 2 + 0.1 * cell
-    out.append("  pictures { type surfaces; libs (sampling); writeControl onEnd; surfaceFormat raw; interpolationScheme cell; "
-               f"fields (p U); surfaces {{ ring {{ type cuttingPlane; point (0 0 {mid:.9g}); normal (0 0 1); interpolate false; }} "
-               "stub0 { type cuttingPlane; point (0 0.00005 0); normal (0 1 0); interpolate false; } } }")
+    out.append(fields.surfaces([("ring", (0, 0, mid), (0, 0, 1)), ("stub0", (0, 5e-5, 0), (0, 1, 0))]))
     return "functions\n{\n" + "\n".join(out) + "\n}\n"
 
 
@@ -415,7 +413,7 @@ def checks(res, c):
 # ---------------------------------------------------------------- from an engine config
 
 def from_config(path, area_ratio=1.0):
-    """Inlet ring of circuit 0 of an engine config, as a RingCase.
+    """Inlet ring of circuit 0 of an engine config (file path or EngineConfig), as a RingCase.
 
     Taken from the engine analysis: channel count, section at the inlet end, coolant density and viscosity, flow, and the
     jacket pressure drop. The header area is the config's manifold inlet_area, or area_ratio x the total channel area when
@@ -428,7 +426,9 @@ def from_config(path, area_ratio=1.0):
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
 
-    cfg = EngineConfig.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+    cfg = path if isinstance(path, EngineConfig) else EngineConfig.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+    if not cfg.cooling:
+        raise ValueError("the engine has no cooling circuit, so it has no inlet ring")
     res = analyze(cfg)
     ci = res.circuits[0]
     a = ci["legs"][0].arrays()
@@ -455,47 +455,32 @@ def from_config(path, area_ratio=1.0):
     return ring
 
 
-# ---------------------------------------------------------------- pictures
+# ---------------------------------------------------------------- following a run
 
-def plot(folder, out):
-    """Pressure and speed on the header mid-plane (ring.png) and on the axial plane through stub 0 (stub0.png), from the
-    last sampled planes of a run. Returns the file paths."""
-    from pathlib import Path
-
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    from matplotlib.figure import Figure
-    from matplotlib.tri import Triangulation
-
+def monitor(folder, points=400):
+    """Flow of every stub over the mean and the port total pressure against the iteration, from the run so far."""
     c = RingCase(**of.status(folder)["meta"]["ring"])
-    base = Path(folder) / "postProcessing/pictures"
-    d = max((p for p in base.iterdir() if p.is_dir()), key=lambda p: float(p.name))
-    Path(out).mkdir(parents=True, exist_ok=True)
-    paths = []
-    for name, cols, labels in (("ring", (0, 1), ("x, mm", "y, mm")), ("stub0", (0, 2), ("x, mm", "z, mm"))):
-        p, u = (np.loadtxt(d / f"{q}_{name}.raw", comments="#") for q in ("p", "U"))
-        a, b = p[:, cols[0]] * 1e3, p[:, cols[1]] * 1e3
-        keep = a > 0 if name == "stub0" else np.ones(len(a), bool)
-        a, b = a[keep], b[keep]
-        tri = Triangulation(a, b)
-        x, y = a[tri.triangles], b[tri.triangles]
-        side = np.max(np.hypot(x - np.roll(x, 1, 1), y - np.roll(y, 1, 1)), axis=1)
-        if name == "ring":                                       # drop triangles across the hole and outside the walls
-            xm, ym = x.mean(1), y.mean(1)
-            tp = math.radians(c.port_deg)
-            along, across = xm * math.cos(tp) + ym * math.sin(tp), -xm * math.sin(tp) + ym * math.cos(tp)
-            r, half = np.hypot(xm, ym), c.side * 5e2
-            inside = (abs(r - c.r_c * 1e3) < half) | ((along > c.r_c * 1e3) & (abs(across) < half))
-        else:
-            xm, ym = x.mean(1), y.mean(1)
-            inside = (ym < c.side * 1e3) & (abs(xm - c.r_c * 1e3) < c.side * 5e2) | (abs(xm - c.r_c * 1e3) < c.h * 5e2)
-        tri.set_mask(~inside | (side > 8 * np.median(side)))
-        fig = Figure(figsize=(11, 5.2) if name == "ring" else (8, 6), dpi=110, layout="constrained")
-        FigureCanvasAgg(fig)
-        for ax, v, title in zip(fig.subplots(1, 2), (p[keep, 3] * c.rho / 1e5, np.linalg.norm(u[keep, 3:6], axis=1)),
-                                ("static pressure above the exits, bar", "speed, m/s")):
-            m = ax.tripcolor(tri, v, shading="gouraud", cmap="viridis")
-            fig.colorbar(m, ax=ax, shrink=0.8)
-            ax.set(aspect="equal", xlabel=labels[0], ylabel=labels[1], title=title)
-        paths.append(Path(out) / f"{name}.png")
-        fig.savefig(paths[-1])
-    return paths
+    q = [of.history(folder, f"q{j}") for j in range(c.n)]
+    port = of.history(folder, "port")
+    n = min(len(port), *(len(v) for v in q))                    # the files are written one after the other
+    keep = of.thin(list(range(n)), points)
+    flow = [dict(name=f"stub {j}", quantity="flow over the mean", unit="-", values=[v[i][1] * c.rho * c.n / c.mdot for i in keep])
+            for j, v in enumerate(q)]
+    return dict(iteration=[port[i][0] for i in keep], series=flow + [
+        dict(name="port total", quantity="pressure above the exits", unit="bar", values=[port[i][2] / 1e5 for i in keep])])
+
+
+def planes(folder):
+    """(planes, density) of the field pictures of a run."""
+    c = RingCase(**of.status(folder)["meta"]["ring"])
+    tp, r_c, half = math.radians(c.port_deg), c.r_c * 1e3, c.side * 5e2
+
+    def ring(x, y):
+        along, across = x * math.cos(tp) + y * math.sin(tp), -x * math.sin(tp) + y * math.cos(tp)
+        return (abs(np.hypot(x, y) - r_c) < half) | ((along > r_c) & (abs(across) < half))
+
+    def stub(x, z):
+        return ((z < c.side * 1e3) & (abs(x - r_c) < half)) | ((x > 0) & (abs(x - r_c) < c.h * 5e2))
+
+    return [fields.Plane("ring", "Ring, plane at mid height", (0, 1), ("x, mm", "y, mm"), ring),
+            fields.Plane("stub0", "Ring and stub 0, plane through the axis", (0, 2), ("x, mm", "z, mm"), stub)], c.rho

@@ -1,0 +1,37 @@
+name: cfd-read
+
+# Temporary, on this branch only: reads the results of an earlier CFD run and shows the numbers as notices.
+
+on:
+  push:
+    branches: ["cfd-run/read-results"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: got
+          run-id: 50966415953
+          github-token: ${{ github.token }}
+      - run: pip install -q -e .
+      - run: |
+          for d in got/results-*; do
+            n=$(basename "$d"); mkdir -p "work/$n"; tar -xzf "$d/history.tar.gz" -C "work/$n"
+            python -m bsep_sim.cfd results "work/$n" --short > "$n.txt" || true
+            fold -w 3500 "$n.txt" | while IFS= read -r part || [ -n "$part" ]; do echo "::notice title=$n::$part"; done
+          done
