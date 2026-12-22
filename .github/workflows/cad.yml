@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   picogk:
-    runs-on: macos-14
+    runs-on: macos-latest    # Apple silicon, which PicoGK needs
     timeout-minutes: 60
     env:
       BSEP_CAD_BUILD: ${{ github.workspace }}/../picogk-build
