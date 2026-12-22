@@ -152,7 +152,8 @@ class IPATableWide:
 
 class Cstar:
     """Ideal CEA c*(Pc, O/F) for the fixed hardware and propellant states; direct CEA calls (30 ms) with a cache, or a
-    cubic spline on a grid after `build_map()` (used where Pc and O/F are both unknowns)."""
+    cubic spline on a grid after `build_map()` (gives the starting point where Pc or O/F is unknown; up to 2 % out near the
+    kink at O/F 0.85)."""
 
     def __init__(self, cfg: EngineConfig, p_amb, fuel_T, ox_T, ox_p):
         o = cfg.operating
@@ -177,6 +178,10 @@ class Cstar:
     def cstar(self, pc, of):
         if self._spl is not None and self._lo[0] <= pc <= self._hi[0] and self._lo[1] <= of <= self._hi[1]:
             return float(self._spl(math.log(pc), of)[0, 0])
+        return self.direct(pc, of)
+
+    def direct(self, pc, of):
+        """c* of one CEA call at this point, map or no map."""
         return float(self.perf(pc, of, self.eps).cstar)
 
     def build_map(self, pc_lo=2e5, pc_hi=140e5, of_lo=0.7, of_hi=3.6, n_pc=9, n_of=11):
@@ -463,6 +468,7 @@ class _Ctx:
         cfg = hw.config
         o = cfg.operating
         self.flags, self.prov = [], {}
+        self.of_note = ""
         self.cfg0, ab_notes = hw.as_built_config()
         if ab_notes:
             self.flags += ab_notes
@@ -642,10 +648,38 @@ class _Ctx:
         target = {k: (getattr(S, k) if k in ("pc", "of", "mdot_ox", "mdot_fuel", "mdot_total") else
                       (getattr(S, f"{k}_delivery") or getattr(S, f"{k}_supply"))) for k in g}
 
-        def res(u):
+        def res(u, cs):
             pc, mf, mo = np.exp(u)
-            e1 = math.log(pc * self.At / (self.eta_val(pc) * self.cs.cstar(pc, min(max(mo / mf, 0.71), 3.59)) * (mf + mo)))
-            return [e1] + [math.log(model(k, pc, mf, mo) / target[k]) for k in g]
+            e1 = math.log(pc * self.At / (self.eta_val(pc) * cs(pc, mo / mf) * (mf + mo)))
+            return np.array([e1] + [math.log(model(k, pc, mf, mo) / target[k]) for k in g])
+
+        def on_map(u):
+            return res(u, lambda pc, of: self.cs.cstar(pc, min(max(of, 0.71), 3.59)))
+
+        def close(u):
+            """Newton steps on direct CEA c* from u, None if they stall. Its slopes come from +-0.5 % steps: a direct call
+            steps by about 3e-7, which swamps the small steps of a library root finder. A step must shrink the residual."""
+            r, h = res(u, self.cs.direct), 0.005
+            for _ in range(40):
+                worst = max(abs(r))
+                if worst < 2e-7:
+                    break
+                pc, of = math.exp(u[0]), math.exp(u[2] - u[1])
+                c0, up, dn = self.cs.direct(pc, of), math.exp(h), math.exp(-h)
+                a = math.log(self.cs.direct(pc * up, of) / self.cs.direct(pc * dn, of)) / (2 * h)
+                b = math.log(self.cs.direct(pc, of * up) / self.cs.direct(pc, of * dn)) / (2 * h)
+                near = lambda p, q: c0 * (p / pc) ** a * (q / of) ** b       # noqa: E731, B023
+                J = np.column_stack([(res(u + d, near) - res(u - d, near)) / 2e-5 for d in 1e-5 * np.eye(3)])
+                du = np.linalg.solve(J, -r)
+                du *= min(1.0, 0.2 / max(abs(du)))
+                for t in (1.0, 0.5, 0.25, 0.1, 0.03, 0.01):
+                    r_new = res(u + t * du, self.cs.direct)
+                    if max(abs(r_new)) < worst:
+                        u, r = u + t * du, r_new
+                        break
+                else:
+                    break
+            return u if max(abs(r)) < 1e-6 and 0.7 < math.exp(u[2] - u[1]) < 3.6 else None
 
         best = None
         for sc in (1.0, 0.6, 1.6, 0.35, 2.5):
@@ -658,26 +692,63 @@ class _Ctx:
                 elif k == "mdot_ox":
                     x0[2] = math.log(v)
             try:
-                sol = root(res, x0, method="hybr", tol=1e-11)
+                sol = root(on_map, x0, method="hybr", tol=1e-11)
             except (ValueError, ZeroDivisionError):
                 continue
-            if sol.success and max(abs(np.array(res(sol.x)))) < 1e-7:
-                pc, mf, mo = np.exp(sol.x)
-                if 0.7 < mo / mf < 3.6:
-                    best = (pc, mf, mo)
-                    break
-        if best is not None:
-            self.cs._spl = None                       # polish with direct CEA (the spline is good to ~0.1 %)
-            try:
-                sol = root(res, np.log(best), method="hybr", tol=1e-12)
-                if sol.success and max(abs(np.array(res(sol.x)))) < 1e-5:
-                    best = tuple(np.exp(sol.x))
-            except (ValueError, ZeroDivisionError):
-                pass
+            if sol.success and max(abs(on_map(sol.x))) < 1e-7 and 0.7 < math.exp(sol.x[2] - sol.x[1]) < 3.6:
+                best = sol.x
+                break
         if best is None:
             raise Infeasible("the balance equations have no solution in the c* map range for these settings "
                              "(delivery pressure too low to flow, or O/F outside 0.7-3.6)")
-        return best
+        # The map is good to 0.05 % above O/F 1.3 and to 2 % at the c* kink near O/F 0.85, so the answer is closed on direct
+        # CEA. At the kink the flow balance is flat or turns over: if the map answer stalls, start from other O/F values.
+        mt = math.exp(best[1]) + math.exp(best[2])
+        for of0 in (None, 0.72, 0.8, 0.9, 1.0, 1.15, 1.5, 2.2, 3.2):
+            try:
+                u = close(best if of0 is None else np.array([best[0], math.log(mt / (1 + of0)), math.log(mt * of0 / (1 + of0))]))
+            except (ValueError, ZeroDivisionError, np.linalg.LinAlgError):
+                continue
+            if u is not None:
+                break
+        else:
+            raise Infeasible("no solution of the balance equations was found on the direct CEA c* with O/F between 0.7 and 3.6")
+        self.cs._spl = None                       # later calls at the solution use direct CEA
+        pc, mf, mo = (float(v) for v in np.exp(u))
+        return self._pick_of(g, pc, mf, mo)
+
+    def _pick_of(self, g, pc, mf, mo):
+        """The solution nearest the design O/F when the givens fix Pc and one flow but are met at several O/F values. c* has a
+        maximum and a kink near O/F 0.85, so there can be up to three. The others are listed in of_note. Pc and the fixed flow
+        are the same for all of them, so every O/F follows from the one chamber balance, bracketed on direct CEA."""
+        self.of_note = ""
+        rest = set(g) - {"pc"}
+        if all(k.endswith("ox") for k in rest):                  # mdot_ox or p_ox: the LOx flow is fixed
+            flows = lambda q: (mo / q, mo)                       # noqa: E731
+        elif all(k.endswith("fuel") for k in rest):
+            flows = lambda q: (mf, mf * q)                       # noqa: E731
+        elif rest == {"mdot_total"} and "pc" in g:
+            flows = lambda q: ((mf + mo) / (1 + q), (mf + mo) * q / (1 + q))      # noqa: E731
+        else:
+            return pc, mf, mo
+        bal = lambda q: sum(flows(q)) * self.eta_val(pc) * self.cs.direct(pc, q) / (pc * self.At) - 1.0     # noqa: E731
+        ofs = [*np.arange(0.70, 1.2, 0.025), *np.arange(1.2, 3.61, 0.1)]
+        f = [bal(q) for q in ofs]
+        for i in range(1, len(ofs) - 1):                         # a turning point near zero can hide two solutions
+            if (f[i] - f[i - 1]) * (f[i + 1] - f[i]) < 0 and abs(f[i]) < 5e-3:
+                ofs += [*np.linspace(ofs[i - 1], ofs[i + 1], 21)[1:-1]]
+        ofs = sorted(set(ofs))
+        f = [bal(q) for q in ofs]
+        sols = [brentq(bal, ofs[i], ofs[i + 1], xtol=1e-9) for i in range(len(ofs) - 1) if f[i] * f[i + 1] < 0]
+        if not sols:
+            return pc, mf, mo
+        d_of = self.hw.design.of
+        of = min(sols, key=lambda q: abs(q - d_of))
+        if len(sols) > 1:
+            self.of_note = (f"O/F is not unique: these settings are met at O/F {of:.3f}, used because it is nearest the design "
+                            f"O/F {d_of:.3g}, and also at " + ", ".join(f"{q:.3f}" for q in sols if q != of)
+                            + ". Give O/F, or both flows, to choose another")
+        return (pc, *flows(of))
 
     # thermal ----------------------------------------------------------------------------------------------------
     def config_at(self, pc, of, mf, mo, dp_inj_f, dp_orif_f, fast=False):
@@ -1101,6 +1172,8 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     eta_v, eta_note = eta_at(ctx.eta, pc)
     if eta_note:
         pred.flags.append(eta_note)
+    if ctx.of_note:
+        pred.flags.append(ctx.of_note)
     pred.performance = dict(pc=pc, pc_bar=pc / BAR, of=of, mdot_total=mf + mo, mdot_fuel=mf, mdot_ox=mo, thrust=F,
                             isp_sl=isp, isp_basis=basis, cstar_ideal=float(res.perf.cstar), cstar=float(res.cstar),
                             eta_cstar=eta_v, cf_amb=float(res.cf_amb), thrust_ideal_1d=float(res.perf.cf_amb * res.cstar * res.mdot),
@@ -1219,7 +1292,9 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
 def cold_flow(hw: Hardware, fluid_fuel="WATER", fluid_ox="WATER", T=293.15, dps=(4e5, 6e5, 8e5, 10e5, 12e5, 16e5, 20e5)):
     """Predicted cold-flow table, each circuit alone and discharging to ambient: flow through the injector at each dP
     (CdA from the hardware, propellant CdA divided by F for water), and the jacket+injector series flow at each fuel
-    delivery pressure. Rows: dP, injector flow, jacket+injector flow, jacket dP. Hand check: mdot = CdA sqrt(2 rho dP)."""
+    delivery pressure. Rows: dP, injector flow, jacket+injector flow, jacket dP. Hand check: mdot = CdA sqrt(2 rho dP).
+    With a jacket every row carries jacket_ok; where the series flow has no solution jacket_ok is False, the two jacket
+    values are None and `reason` says why."""
     fac = hw.as_built.cda_water_to_propellant
     rows = []
     cf, nf = hw.effective_cda("fuel")
@@ -1233,13 +1308,15 @@ def cold_flow(hw: Hardware, fluid_fuel="WATER", fluid_ox="WATER", T=293.15, dps=
             r["ox_injector_kg_s"] = orifice_flow(co / (fac if fluid_ox.upper() == "WATER" else 1.0), rho_o, dp)
         if cf and hw.config.cooling is not None:
             c = cf / (fac if fluid_fuel.upper() == "WATER" else 1.0)
+            hi = orifice_flow(c, rho_f, dp)              # injector alone: the series flow cannot exceed it
             try:
                 m = brentq(lambda m: orifice_dp(c, rho_f, m) + jacket_dp_isothermal(hw, fluid_fuel, m, T, 5e5) - dp,
-                           1e-4, 5.0)
-                r["fuel_jacket_plus_injector_kg_s"] = m
-                r["jacket_dp_bar"] = jacket_dp_isothermal(hw, fluid_fuel, m, T, 5e5) / BAR
-            except ValueError:
-                pass
+                           1e-6 * hi, hi)
+                r.update(fuel_jacket_plus_injector_kg_s=m, jacket_dp_bar=jacket_dp_isothermal(hw, fluid_fuel, m, T, 5e5) / BAR,
+                         jacket_ok=True)
+            except (ValueError, RuntimeError) as e:
+                r.update(fuel_jacket_plus_injector_kg_s=None, jacket_dp_bar=None, jacket_ok=False,
+                         reason=f"jacket plus injector flow not solved: {e}")
         rows.append(r)
     return rows
 

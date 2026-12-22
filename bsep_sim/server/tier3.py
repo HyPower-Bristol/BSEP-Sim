@@ -1039,8 +1039,11 @@ DESCRIPTIONS = {
 
 from bsep_sim.server import figures as _figures  # noqa: E402  (figure tasks: additive)
 from bsep_sim.server import wiring as _wiring  # noqa: E402  (wiring round: sensitivity, presets, datasheet, contour and as-built files)
+from bsep_sim.injector import plain_orifice as _orifice  # noqa: E402  (orifice sizing)
 TASKS.update(_wiring.TASKS)
 DESCRIPTIONS.update(_wiring.DESCRIPTIONS)
+TASKS.update(_orifice.TASKS)
+DESCRIPTIONS.update(_orifice.DESCRIPTIONS)
 TASKS.update(_figures.FIG_TASKS)
 DESCRIPTIONS.update(_figures.FIG_DESCRIPTIONS)
 from bsep_sim.server import st_tasks as _st_tasks  # noqa: E402  (Structure stage of the CAE front end: survival checks, printed conditions, per-fire rows)
@@ -1061,6 +1064,8 @@ from bsep_sim.server import cfd_tasks as _cfd_tasks  # noqa: E402  (fast built-i
 TASKS.update(_cfd_tasks.TASKS); DESCRIPTIONS.update(_cfd_tasks.DESCRIPTIONS)
 from bsep_sim.server import cad_tasks as _cad_tasks  # noqa: E402  (printable CAD from the config: PicoGK parts and checks, additive)
 TASKS.update(_cad_tasks.TASKS); DESCRIPTIONS.update(_cad_tasks.DESCRIPTIONS)
+from bsep_sim.server import feed_tasks as _feed_tasks  # noqa: E402  (Feed stage: line budget, part sizes, tank blowdown)
+TASKS.update(_feed_tasks.TASKS); DESCRIPTIONS.update(_feed_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):

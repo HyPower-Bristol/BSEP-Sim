@@ -37,14 +37,17 @@ from typing import Callable
 
 import numpy as np
 from scipy.optimize import brentq
+from scipy.special import wrightomega
 
 
 def colebrook(re, rel_rough):
-    """Darcy friction factor, Colebrook equation 1/sqrt(f) = -2 log10(e/(3.7 D) + 2.51/(Re sqrt f))."""
+    """Darcy friction factor, Colebrook equation 1/sqrt(f) = -2 log10(e/(3.7 D) + 2.51/(Re sqrt f)).
+    Solved in closed form with y = e/(3.7 D) + 2.51 x/Re, x = 1/sqrt(f) and c = 2 (2.51/Re)/ln 10: the equation becomes
+    y/c + ln(y/c) = e/(3.7 D)/c - ln c, so y/c is the Wright omega function of the right-hand side. One root, any Re > 0."""
     if not re > 0 or rel_rough < 0:
         raise ValueError("need Re > 0 and roughness >= 0")
-    g = lambda x: x + 2.0 * math.log10(rel_rough / 3.7 + 2.51 * x / re)   # x = 1/sqrt(f)
-    x = brentq(g, 0.5, 50.0)
+    c = 2.0 * 2.51 / re / math.log(10.0)
+    x = -2.0 * math.log10(c * float(wrightomega(rel_rough / 3.7 / c - math.log(c))))
     return 1.0 / (x * x)
 
 
