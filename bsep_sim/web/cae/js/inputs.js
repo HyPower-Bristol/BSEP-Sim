@@ -159,7 +159,7 @@
   C.editRow = (stage, i, tab) => {
     const r = (OPTS[stage] || [])[i]; if (!r || r.head || r.html) return; let ti = tab || 0;
     if (r.prof) return C.profileDialog && C.profileDialog(r.prof);
-    if (r.text) { C.log(String(r.lab).replace(/<[^>]+>/g, '') + ': ' + r.text() + '. Assumed value; there is no input for it yet.', 'w'); return; }
+    if (r.text) { C.log(String(r.lab).replace(/<[^>]+>/g, '') + ': ' + r.text() + '. Assumed value. There is no input for it yet.', 'w'); return; }
     if ((r.limit || r.solved) && !(C.rowAllowed && C.rowAllowed(r))) { C.log('This quantity is worked out from the others (' + String(r.lab).replace(/<[^>]+>/g, '') + ')', 'w'); return; }
     const nm = String(r.lab).replace(/<[^>]+>/g, ''), cur = C.rowState(r), allowed = r.core ? CORE_STATES[r.core] : ((C.rowAllowed && C.rowAllowed(r)) || ['fixed']);
     const kk = r.core ? CORE_K[r.core] : kindOf(r), u = kk ? ku(kk) : unitTxt(r);

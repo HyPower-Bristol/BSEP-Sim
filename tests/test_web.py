@@ -558,7 +558,7 @@ def test_wiki_staleness_ignores_design_screenshots_and_review_notes(server, fake
 def test_optimiser_reasons_and_objective_names_are_plain():
     prog = _pure("p_opt.js", "reasonText") + "\nconst pretty = s => String(s).replace(/_/g, ' '), fmt = (v, d) => String(+v.toFixed(d));\nconsole.log(JSON.stringify([reasonText('pressure_margin_bar -4.7516 >= 0 violated'), reasonText('wall 1300 <= 1255 violated; rib 0.9 >= 1.1 violated'), reasonText(null)]));"
     o = _node(prog)
-    assert o[0] == "Pressure margin bar is -4.752; it must be at least 0"
+    assert o[0] == "Pressure margin bar is -4.752. It must be at least 0"
     assert "at most 1255" in o[1] and "at least 1.1" in o[1] and o[2] is None
     src = _js("p_opt.js")
     assert "not evaluated" in src and "@worst" in src and "id=\"opCancel2\"" in src and "so far" in src

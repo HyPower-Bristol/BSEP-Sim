@@ -8,7 +8,7 @@
   const { q, H, A, GL, wk, wki } = C;
   const JPL = 'data/gas_side/jpl_throat_sa_barrel_2026-12-17.csv', SCALE_23 = 0.247;
   /* heat tables carried to another chamber: shown beside the basis while the table is in use */
-  const TABLE_NOTES = [['tca_cfd_B', 'UNVALIDATED for combustion gas. SA CFD on the contraction 7 chamber, injector face to cylinder end, then the carried JPL measured throat rows; first 4 mm mesh-dependent.'], ['tca/', 'UNVALIDATED off the contraction 5 chamber (carried by position).']];
+  const TABLE_NOTES = [['tca_cfd_B', 'UNVALIDATED for combustion gas. SA CFD on the contraction 7 chamber, injector face to cylinder end, then the carried JPL measured throat rows. First 4 mm mesh-dependent.'], ['tca/', 'UNVALIDATED off the contraction 5 chamber (carried by position).']];
   const H_ = A.hl = { base: null, patch: null, name: null };
   const grab = cfg => { const g = cfg.gas_side || {}; return { scale: g.scale == null ? 1 : g.scale, table: g.ratio_table || null, model: g.model || 'bartz', deposit: cfg.deposit ? JSON.parse(JSON.stringify(cfg.deposit)) : null }; };
   const design = () => { if (H_.base !== engine.base) { H_.base = engine.base; H_.patch = grab(engine.base || {}); H_.name = null; } return H_.patch; };

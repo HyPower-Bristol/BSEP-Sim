@@ -451,7 +451,7 @@ def from_engine(res, window_mm=(-22.5, 20.5), circuit=0, closeout=None, p_ref=No
     m_br = {int(ch.branches(float(v))) for v in np.linspace(x_lo + 1e-6, x_hi - 1e-6, 41)}
     if len(m_br) != 1:
         s1, s2 = cfg.split_outside[0] * float(res.contour.r_t), cfg.split_outside[1] * float(res.contour.r_t)
-        raise ValueError(f"window crosses a channel split at {s1 * 1e3:.1f} or {s2 * 1e3:.1f} mm; solve each side separately (solve_jacket does)")
+        raise ValueError(f"window crosses a channel split at {s1 * 1e3:.1f} or {s2 * 1e3:.1f} mm. Solve each side separately (solve_jacket does)")
     m_br = m_br.pop()
     sel = (xa["x"] >= x_lo - 3e-3) & (xa["x"] <= x_hi + 3e-3)
     x = xa["x"][sel]
@@ -460,7 +460,7 @@ def from_engine(res, window_mm=(-22.5, 20.5), circuit=0, closeout=None, p_ref=No
     xc = 0.5 * (x_lo + x_hi)
     helix = float(ch.helix(xc)) if ch.helix else 0.0
     if ch.helix and abs(float(ch.helix(x_lo)) - helix) > 1e-3 or ch.helix and abs(float(ch.helix(x_hi)) - helix) > 1e-3:
-        raise ValueError("channel angle varies along the window; the sector solver takes one angle to the generatrix")
+        raise ValueError("channel angle varies along the window. The sector solver takes one angle to the generatrix")
     walls = [float(ch.wall(v)) for v in (x_lo, xc, x_hi)]
     if max(walls) - min(walls) > 1e-6:
         raise ValueError("liner thickness varies along the window")

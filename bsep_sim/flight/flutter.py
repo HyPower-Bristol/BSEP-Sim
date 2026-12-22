@@ -71,7 +71,7 @@ class FlutterScreen:
     ratio: float                    # ordinate / band centre; > 1 is toward the flutter region
     status: str                     # 'below band (no flutter in the data)', 'inside band (marginal)', 'above band (flutter region)'
     vf_over_a: float                # sqrt(G_E / ordinate), eq (18)
-    notes: str = ("Martin 1958 bending-torsion criterion only; crude empirical band, no flutter speed. "
+    notes: str = ("Martin 1958 bending-torsion criterion only. Crude empirical band, no flutter speed. "
                   "Independent aeroelastic check required near or above the band.")
 
 

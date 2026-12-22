@@ -87,7 +87,7 @@ def split_states(states):
             other[k] = spec
             s = spec.get("state", "fixed")
             report.append(dict(key=k, state=s, applied=s == "fixed",
-                               message=None if s == "fixed" else f"state {s} on {k} is not wired yet in the live server; the value is held fixed"))
+                               message=None if s == "fixed" else f"state {s} on {k} is not wired yet in the live server. The value is held fixed"))
     return core, other, report
 
 
@@ -195,10 +195,10 @@ def typed_wall_limit(cfg):
     if held:
         if e["max"] <= held[0]:
             return True, None
-        return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner}, not to {liner}" if owner and owner != _family(liner) else f"is above the {held[0]:g} K held for {liner}")
+        return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner} and the liner is {liner}" if owner and owner != _family(liner) else f"is above the {held[0]:g} K held for {liner}")
     if (owner or "IN718") == _family(liner):
         return True, None
-    return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner}, not to {liner}" if owner else f"names no material, add `material` to it if it was measured on {liner}")
+    return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner} and the liner is {liner}" if owner else f"names no material, add `material` to it if it was measured on {liner}")
 
 
 def wall_limit_flag(cfg, lim):
@@ -277,7 +277,7 @@ def merged_limits(opt, cfg=None):
     prof = getattr(cfg, "limits_profile", None)
     if prof:
         if prof not in PROFILES:
-            raise ValueError(f"unknown limits profile {prof!r}; one of {sorted(PROFILES)}")
+            raise ValueError(f"unknown limits profile {prof!r}. One of {sorted(PROFILES)}")
         lim.update(copy.deepcopy(PROFILES[prof]))
     liner = getattr(cfg, "liner", None)
     if liner is not None and not str(liner).startswith("IN718"):

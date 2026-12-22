@@ -23,7 +23,7 @@ ROOM_ONLY_NOTE = ("Conductivity for this condition is held at room temperature o
                   "it is used at every wall temperature, so hot-wall results for this alloy are screening values.")
 ALSI_NOTE = ("AlSi10Mg: strength falls steeply with temperature (stress-relieved UTS 280 MPa at room temperature, 34 MPa at 450 C, "
              "Materials 2022) and no held table covers the wall temperatures of a regenerative jacket. Treat any result as a screen.")
-AL_OXYGEN = ("Aluminium alloys burn in gaseous oxygen. A LOx-wetted aluminium part is an ignition hazard; this app does not offer "
+AL_OXYGEN = ("Aluminium alloys burn in gaseous oxygen. A LOx-wetted aluminium part is an ignition hazard. This app does not offer "
              "titanium for the same reason.")
 
 
@@ -332,7 +332,7 @@ def hardware_save(cfg, p, ctx):
         h = hw.Hardware.load(f).model_copy(update=dict(as_built=built))
     else:
         if f.is_file() and not p.get("overwrite"):
-            raise inputs.InputError([dict(path="name", message=f"a hardware file called {name} already exists; pick another name or update it")])
+            raise inputs.InputError([dict(path="name", message=f"a hardware file called {name} already exists. Pick another name or update it")])
         ctx.progress(0.1, "freezing the design as hardware (one analysis)")
         cs = p.get("contour")
         cpath = upload_path("contour", cs["file"]) if isinstance(cs, dict) and cs.get("file") else None

@@ -142,18 +142,18 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
 
     eta = o.eta_cstar
     st, src = hand("Thrust", "thrust")
-    add("Performance", "Thrust, sea level, ideal 1-D (design target)", _g(sm["thrust_sl"]), "N", "input", "none held", "n/a", "config chamber.thrust; " + src)
+    add("Performance", "Thrust, sea level, ideal 1-D (design target)", _g(sm["thrust_sl"]), "N", "input", "none held", "n/a", "config chamber.thrust. " + src)
     if "isp_sl_delivered" in sm:
         add("Performance", "Thrust, sea level, delivered", _g(sm["isp_sl_delivered"] * res.mdot * 9.80665), "N", "UNVALIDATED", "none held", "n/a",
-            "ideal less divergence, boundary layer, kinetics; UNVALIDATED")
+            "ideal less divergence, boundary layer, kinetics. UNVALIDATED")
     st, src = hand("Sea-level specific impulse", "Isp")
     add("Performance", "Isp, sea level, ideal (CEA, c* eff. 1)", _g(sm["isp_sl"] / eta), "s", st, "none held", "n/a",
-        "CEA shifting 1-D at c* efficiency 1; " + src)
+        "CEA shifting 1-D at c* efficiency 1. " + src)
     add("Performance", f"Isp, sea level, 1-D at c* eff. {eta:g} (no nozzle losses)", _g(sm["isp_sl"]), "s", st, "none held", "n/a",
-        src + ("; CEA vs RPA " + reg["rpa"]["headline"].split(";")[0].replace("thermochem max |diff| ", "") if "rpa" in reg else ""))
+        src + (", CEA vs RPA " + reg["rpa"]["headline"].split(". Bartz")[0].replace("thermochem max |diff| ", "") if "rpa" in reg else ""))
     if "isp_sl_delivered" in sm:
         add("Performance", f"Isp, sea level, delivered (c* eff. {eta:g}, input)", _g(sm["isp_sl_delivered"]), "s", "UNVALIDATED", "none held", "n/a",
-            "ideal less divergence, BL, kinetics; mixing in c* input")
+            "ideal less divergence, BL, kinetics. Mixing in c* input")
     add("Performance", "Chamber pressure Pc", _g(o.pc / 1e5), "bar", "input", "design value", "n/a", "config operating.pc")
     add("Performance", "O/F (oxidiser / fuel mass)", _g(o.of), "-", "input", "none held", "n/a", "config operating.of")
     st, src = hand("Propellant mass flow", "flow")
@@ -188,30 +188,30 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
             if lim_h is None:
                 lt, ck = "no hard limit held", "n/a"
             elif lim_c is not None and v > lim_c and ck.startswith("inside"):
-                ck = ck + f"; above caution {lim_c:.0f} K"
+                ck = ck + f". Above caution {lim_c:.0f} K"
             two, one_d = section_value(of)
             if ck.startswith("inside") and two is not None and two > lim_h:
                 ck = f"OUTSIDE by {_g(two - lim_h, 3)} K in the 2-D section"
             elif ck.startswith("inside") and one_d and lim_h - v < ONE_D_LOW:
                 ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low ({ONE_D_LOW_DEMO:.0f} K on the demo engine, {ONE_D_LOW:.0f} K on the LOX/methane example, no bound for other designs)"
             if two is not None:
-                extra += f"; 2-D wall section {_g(two)} K"
+                extra += f", 2-D wall section {_g(two)} K"
             add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)
         if has_dep:
-            wall_row(f"Peak hot-wall T, WITH the assumed {cfg.deposit.thickness * 1e6:.0f} um silica layer", tw, f"1-D march, gas side {gas[:60]}; layer assumed")
+            wall_row(f"Peak hot-wall T, WITH the assumed {cfg.deposit.thickness * 1e6:.0f} um silica layer", tw, f"1-D march, gas side {gas[:60]}. Layer assumed")
             if bare is not None:
                 wall_row("Peak hot-wall T, bare wall, NO silica layer", bare.summary["T_wg_max"], "same model, deposit block removed", bare)
         else:
             wall_row("Peak hot-wall T (no silica layer in this design)", tw, f"1-D march, gas side {gas[:60]}")
         if "coolant_Re_min" in sm:
             v, crit, n = coolant_range(res)
-            add("Thermal", "Coolant Reynolds number, lowest", v, "-", "UNVALIDATED", crit, n or "inside at every station", f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm; range: NACA Report 1020 for Dittus-Boelter"
-                if "Dittus" in crit else f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm; range: the held oxygen tests")
+            add("Thermal", "Coolant Reynolds number, lowest", v, "-", "UNVALIDATED", crit, n or "inside at every station", f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm. Range: NACA Report 1020 for Dittus-Boelter"
+                if "Dittus" in crit else f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm. Range: the held oxygen tests")
         tout = metric("T_coolant_out_K")
         lt = lim.source.get("T_coolant_out_limit", "none held")
         add("Thermal", "Coolant outlet temperature", _g(tout), "K", "UNVALIDATED", "none held" if lim.T_coolant_out_limit is None else f"<= {lim.T_coolant_out_limit:.0f} K", "n/a",
-            "1-D march; " + blind)
-        add("Thermal", "Jacket pressure drop", _g(metric("jacket_dp_bar")), "bar", "UNVALIDATED", "none held", "n/a", "Darcy march; no measurement on this engine")
+            "1-D march. " + blind)
+        add("Thermal", "Jacket pressure drop", _g(metric("jacket_dp_bar")), "bar", "UNVALIDATED", "none held", "n/a", "Darcy march. No measurement on this engine")
         add("Thermal", "Peak hot-wall heat flux", _g(sm["q_max"] / 1e6), "MW/m2", "UNVALIDATED", "none held", "n/a", "Bartz-based gas side, UNVALIDATED")
     if f is not None and "fuel_p_margin" in sm:
         lt, ck = _lim(sm["fuel_p_margin"], lo=0.0, unit="bar", scale=1e-5)
@@ -225,14 +225,14 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         if sm.get("structures_ok") == 1.0:
             lt, ck = _lim(sm["min_sf_yield"], lo=s.required_sf_yield, unit="") if s.required_sf_yield else ("none set (structures.required_sf_yield)", "n/a")
             add("Structures", "Min yield safety factor, steady (hot face)", _g(sm["min_sf_yield"], 3), "-", "UNVALIDATED", lt, ck,
-                "station screen, held IN718 data" + ("; wall above the held creep data" if tw > 1033 else ""))
+                "station screen, held IN718 data" + (". Wall above the held creep data" if tw > 1033 else ""))
             if "max_melan_hot" in sm:
                 add("Structures", "Hot-face Melan ratio (>1 = cyclic plasticity)", _g(sm["max_melan_hot"], 3), "-", "UNVALIDATED", "<= 1", "inside" if sm["max_melan_hot"] <= 1 else f"OUTSIDE by {sm['max_melan_hot'] - 1:.3g}",
                     "shakedown screen")
             life = sm.get("min_life", float("nan"))
             if life == life:
                 lt, ck = _lim(life, lo=s.required_cycles, unit="cycles") if s.required_cycles else ("none set (structures.required_cycles)", "n/a")
-                add("Structures", "Wall LCF life, minimum", _g(life), "cycles", "UNVALIDATED", lt, ck, "LCF method; UNVALIDATED")
+                add("Structures", "Wall LCF life, minimum", _g(life), "cycles", "UNVALIDATED", lt, ck, "LCF method. UNVALIDATED")
             else:
                 add("Structures", "Wall LCF life, minimum", None, "", "UNVALIDATED", "none set", "n/a", next((x for x in res.flags if "LCF life not assessed" in x), "not assessed").replace("STRUCTURES: ", ""))
         else:
@@ -255,7 +255,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         else:
             ss = mr["summary"]
             add("Mass", "Dry mass of the cooled shell, lower bound", _g(ss["mass_shell_kg"], 4), "kg", "input", "none held", "n/a",
-                f"liner/ribs/closeout {ss['mass_liner_kg']:.3f}/{ss['mass_ribs_kg']:.3f}/{ss.get('mass_closeout_kg', 0):.3f} kg, geometry x density; no rings, injector body or bolts")
+                f"liner/ribs/closeout {ss['mass_liner_kg']:.3f}/{ss['mass_ribs_kg']:.3f}/{ss.get('mass_closeout_kg', 0):.3f} kg, geometry x density. No rings, injector body or bolts")
             add("Mass", "Jacket volume, this model (channels)", _g(ss["jacket_volume_mL"], 3), "mL", "input", "none held", "n/a",
                 "channel section integrated over the cooled span, split channels as configured")
     return Datasheet(cfg, res, bare, R, notes, config_path, datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
@@ -406,10 +406,10 @@ def caveats(ds):
     out = []
     if ds.cfg.deposit is not None:
         d = ds.cfg.deposit
-        out.append(f"Silica caveat: the cooled-wall numbers assume a uniform {d.thickness * 1e6:.0f} um silica layer (k {d.conductivity:g} W/(m K)) on the gas side; real deposits are uneven and grow with burn time. "
+        out.append(f"Silica caveat: the cooled-wall numbers assume a uniform {d.thickness * 1e6:.0f} um silica layer (k {d.conductivity:g} W/(m K)) on the gas side. Real deposits are uneven and grow with burn time. "
                    "The bare-wall row is the same model without it. Both are UNVALIDATED.")
-    out.append("Peak wall temperature, coolant outlet and jacket pressure drop come from a 1-D march whose gas-side basis is not validated on this engine; "
-               "on engines that fired the model over-predicted coolant pickup (registry r2s26_steady).")
+    out.append("Peak wall temperature, coolant outlet and jacket pressure drop come from a 1-D march whose gas-side basis is not validated on this engine. "
+               "On engines that fired the model over-predicted coolant pickup (registry r2s26_steady).")
     return out + list(ds.notes)
 
 

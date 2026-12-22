@@ -592,7 +592,7 @@ def doc_page(row):
 
 def verification_tab():
     ui.label("Every cross-check, with its status read from the data and test files (bsep verify). Headlines are "
-             "residuals as the data give them; no uncertainties are stated.").classes("text-sm text-gray-600")
+             "residuals as the data give them. No uncertainties are stated.").classes("text-sm text-gray-600")
     refresh = ui.button("Refresh", icon="refresh")
     status = Status()
     cols = [{"name": c, "label": l, "field": c, "align": "left",
@@ -715,7 +715,7 @@ def sweep_tab(shared):
                     state["rows"].append(dict(x=float(x), summary={}, flags=[f"FAILED: {short_error(ex)}"]))
                 prog.value = (i + 1) / len(xs)
                 draw()
-            status.ok("done" if all(r["summary"] for r in state["rows"]) else "done; failed points are listed below")
+            status.ok("done" if all(r["summary"] for r in state["rows"]) else "done. Failed points are listed below")
         except Exception as ex:
             status.error(short_error(ex))
         finally:
@@ -884,8 +884,8 @@ def build():
                          ("Verification", verification_tab)):
             with ui.tab_panel(t[name]):
                 fn()
-    ui.label("Every number traces to a cited model page (mkdocs wiki). Flags: red = constraint violated or no data; "
-             "amber = UNVALIDATED / extrapolated / not modelled.").classes("text-xs text-gray-500 mt-4")
+    ui.label("Every number traces to a cited model page (mkdocs wiki). Flags: red = constraint violated or no data. "
+             "Amber = UNVALIDATED / extrapolated / not modelled.").classes("text-xs text-gray-500 mt-4")
 
 
 def run(port=8080):

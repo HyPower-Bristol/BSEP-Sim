@@ -110,7 +110,7 @@ def threshold_text(b):
 
 def layer_basis(cfg):
     """Where the silica layer comes from. The config holds a thickness and a conductivity and has no field for a test."""
-    return (f"config input (deposit block, k {cfg.deposit.conductivity:g} W/(m K)) with no test of this engine behind it; the hot-wall "
+    return (f"config input (deposit block, k {cfg.deposit.conductivity:g} W/(m K)) with no test of this engine behind it. The hot-wall "
             "result above depends on it, and the bare wall is not in this report")
 
 
@@ -128,7 +128,7 @@ def heat_load_basis(cfg):
             parts.append("rough-wall factor")
         if g.radiation:
             parts.append("gas radiation added")
-    return ", ".join(parts) + "; the config holds no heat load measured on this engine"
+    return ", ".join(parts) + ". The config holds no heat load measured on this engine"
 
 
 def checks(d):
@@ -219,7 +219,7 @@ def checks(d):
         ok = [r for r in d.stress if r["status"] == "ok"]
         out = len(d.stress) - len(ok)
         v = f"min SF {num(min(r['min_sf_yield'] for r in ok), 3)}" if ok else "-"
-        add("Start-up wall yield", v + (f"; {out}/{len(d.stress)} times outside tables" if out else ""),
+        add("Start-up wall yield", v + (f", {out}/{len(d.stress)} times outside tables" if out else ""),
             "tables cover every snapshot", "NO DATA" if out else ("REVIEW" if ok and min(
                 r["min_sf_yield"] for r in ok) < 1 else "INFO"), "Transient")
     if d.injector is not None:
@@ -266,7 +266,7 @@ def _other_injector(doc, inj):
         f"{c['name']} {c['value']:.2f} against {c['limit']:.2f} {c['unit']}" for c in bad) + "."))
     doc.fig("injector", drawing.sheet(inj["geometry"]), "Element section and injector face, drawn from the geometry block.")
     ch = inj["chug"]
-    doc.p(f"Chug (Wenzel-Szuch): gain sum {ch['gain_sum']:.3f}; unconditionally stable: "
+    doc.p(f"Chug (Wenzel-Szuch): gain sum {ch['gain_sum']:.3f}. Unconditionally stable: "
           f"{'yes' if ch['unconditionally_stable'] else 'no'}.")
     doc.flags(inj["flags"])
 
@@ -277,7 +277,7 @@ def layout(d) -> Doc:
     doc = Doc()
 
     doc.h("Design checks", "checks")
-    doc.p("Each row compares a result with a limit stated by the config or by the model that produced it; the "
+    doc.p("Each row compares a result with a limit stated by the config or by the model that produced it. The "
           "rightmost column names the section with the detail. PASS means inside that limit under the model as "
           "built (no validation implied). RELIES ON RESIDUAL means the design only works if the model over-predicts as much as "
           "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms. "
@@ -340,10 +340,10 @@ def layout(d) -> Doc:
     if b is None or not b.applicable:
         doc.p("Not evaluated: " + (d.band_note or "no band") + ".")
     else:
-        doc.p("The regen march has been run blind on engines that fired at R2S 2026; it over-predicted their coolant "
+        doc.p("The regen march has been run blind on engines that fired at R2S 2026. It over-predicted their coolant "
               "temperature rise on every fire with a measurement (registry entry r2s26_steady: " + html.escape(b.source)
               + "). Here the gas side is scaled until this engine's predicted coolant rise falls by each held "
-              "residual, and the wall is read at that scale. This shows what the held data imply; it applies "
+              "residual, and the wall is read at that scale. This shows what the held data imply. It applies "
               "no correction. An engine that needs it to survive has no support from the unmodified model.")
         rows = [[r["residual"], num(r["pred_over_meas"], 3), num(r.get("scale"), 3), num(r.get("dT_coolant")),
                  num(r.get("T_wg_max")), num(r.get("T_wc_max")), num(r.get("min_sf_yield"), 3),
@@ -362,7 +362,7 @@ def layout(d) -> Doc:
                 tr = ts["transient"]
                 msg += (f" The start-up overshoot is the firing peak minus steady T_wg of a transient run at the "
                         f"steady-threshold scale s = {tr['scale']:.3f} ({tr['Twg_peak_K']:.0f} K peak, "
-                        f"{tr['Twg_steady_K']:.0f} K steady; profile: {ts['profile']}).")
+                        f"{tr['Twg_steady_K']:.0f} K steady, profile: {ts['profile']}).")
             doc.p(msg)
         elif b.needed:
             nd = b.needed
@@ -379,7 +379,7 @@ def layout(d) -> Doc:
     else:
         s = cfg.structures
         doc.p(f"Station screen (structures/station.py) on every leg: tensile {s.tensile_condition}, modulus "
-              f"{s.modulus_condition}, expansion {s.expansion_condition}; cycle from a uniform {s.T_start:.1f} K "
+              f"{s.modulus_condition}, expansion {s.expansion_condition}. Cycle from a uniform {s.T_start:.1f} K "
               "start to steady firing. UNVALIDATED for this chamber.")
         if sm.get("structures_ok") == 1.0:
             rows = [[lab, num(sm.get(k), 3), u] for k, lab, u in (
@@ -451,7 +451,7 @@ def layout(d) -> Doc:
                         num(r.get("fuel_margin_bar"), 3)] for r in inj["residuals"]], num_cols=[1, 2, 3, 4])
         ch = inj["chug"]
         doc.p(f"Chug (Wenzel-Szuch): d ln c*/d ln O/F = {ch['nu_dlncstar_dlnOF']:.3f}, gains A_o {ch['A_o']:.3f}, "
-              f"B_f {ch['B_f']:.3f}; unconditionally stable: {'yes' if ch['unconditionally_stable'] else 'no'}.")
+              f"B_f {ch['B_f']:.3f}. Unconditionally stable: {'yes' if ch['unconditionally_stable'] else 'no'}.")
         doc.flags(inj["flags"])
 
     doc.h("Transient: start-up and shutdown", "transient")
@@ -487,7 +487,7 @@ def layout(d) -> Doc:
             if ok:
                 w = min(ok, key=lambda r: r["min_sf_yield"])
                 doc.p(f"Lowest yield SF inside the tables: {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, "
-                      f"x = {w['x_min_sf_mm']:.1f} mm; max Melan ratio {max(r['max_melan_hot'] for r in ok):.3f}.")
+                      f"x = {w['x_min_sf_mm']:.1f} mm. Max Melan ratio {max(r['max_melan_hot'] for r in ok):.3f}.")
             if len(ok) < len(d.stress):
                 first = next(r for r in d.stress if r["status"] != "ok")
                 doc.p(f"From t = {first['t']:.2f} s the wall is outside the material tables "
@@ -498,7 +498,7 @@ def layout(d) -> Doc:
         doc.p(d.registry_note or "Registry not run.")
     else:
         doc.p("Every model cross-check and validation held, read from its data files at report time "
-              "(bsep verify). Residuals are reported as the data give them; none sets an uncertainty here.")
+              "(bsep verify). Residuals are reported as the data give them. None sets an uncertainty here.")
         doc.table(["id", "title", "kind", "status", "headline"],
                   [[r["id"], r["title"], r["kind"], r["status"], r["headline"]] for r in d.registry], status_col=3,
                   cls="small")
@@ -510,7 +510,7 @@ def layout(d) -> Doc:
 
     doc.h("Inputs and provenance", "inputs")
     m = res.manifest
-    doc.p(f"Config: {d.config_path or '(in memory)'}; Python {m['python']}; revision {m['git']}; analysed "
+    doc.p(f"Config: {d.config_path or '(in memory)'}. Python {m['python']}. Revision {m['git']}. Analysed "
           f"{m['created']}. Run time {d.timings.get('total_s', 0):.0f} s.")
     code, dat = m["code"], m["data"]
     doc.table(["item", "value"], [

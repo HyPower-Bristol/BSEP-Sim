@@ -24,7 +24,7 @@ def format_validation_error(e) -> str:
         loc = ".".join(str(x) for x in err["loc"]) or "(top level)"
         msg = err["msg"]
         if err["type"] == "extra_forbidden":
-            msg = "unknown key (not in the schema; check spelling, `bsep schema` lists every key)"
+            msg = "unknown key (not in the schema, check spelling, `bsep schema` lists every key)"
         elif err["type"] == "missing":
             msg = "required key missing"
         lines.append(f"  {loc}: {msg}" + (f" (got {err['input']!r})" if err["type"] not in

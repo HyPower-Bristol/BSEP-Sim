@@ -31,7 +31,7 @@ SAFETY = dict(
              source="trapped-liquid pressure rise, hand calculation"),
         dict(id="vent", text="After cut-off the fuel jacket needs a vent, a relief valve or a flowing purge. The AEL sequence has to provide one.", source="AEL sequence requirement"),
         dict(id="proof", text="Proof test pressure 135 bar(g).", source="AEL stand limits"),
-        dict(id="lox", text="LOx closes at cut-off; IPA flow is held for at least 2 s after it.", source="AEL stand limits"),
+        dict(id="lox", text="LOx closes at cut-off. IPA flow is held for at least 2 s after it.", source="AEL stand limits"),
     ])
 
 

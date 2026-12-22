@@ -9,7 +9,7 @@
   ST.material = {
     html: () => skeleton(
       card('sec-assign', 'liner', 'Assigned materials', 'what each part is made of', '<div id="assignTbl"></div>')
-      + card('sec-library', 'liner-registry', 'Library', 'held property sets; a click assigns the liner', '<div id="libTbl" style="max-height:330px;overflow:auto"></div>'),
+      + card('sec-library', 'liner-registry', 'Library', 'held property sets. A click assigns the liner', '<div id="libTbl" style="max-height:330px;overflow:auto"></div>'),
       inspector() + '<div class="panelbox"><div id="results"></div></div>'),
     update() {
       q('#banner').innerHTML = C.banner(); C.fillInspector('material');
@@ -50,7 +50,7 @@
 
   ST.cooling = {
     html: () => skeleton(
-      chartCard('sec-wall', 'wall-temp', 'Wall temperature', 'hot wall, coolant wall and coolant along the engine' + ((engine.cfg.gas_side || {}).roughness ? '' : '; smooth wall, roughness off (4.8)'), 'ch-twall')
+      chartCard('sec-wall', 'wall-temp', 'Wall temperature', 'hot wall, coolant wall and coolant along the engine' + ((engine.cfg.gas_side || {}).roughness ? '' : '. Smooth wall, roughness off (4.8)'), 'ch-twall')
       + chartCard('sec-flux', 'heat-load', 'Heat flux', '', 'ch-flux') + chartCard('sec-press', 'cooling-layout', 'Coolant pressure', 'outlet at the injector end', 'ch-press')
       + card('sec-fe', 'fig-xs-strip', 'Wall cell at the hottest station', 'FE strip, runs after each march', '<div id="feBody"></div>', '<span id="feLeg"></span>')
       + chartCard('sec-gas', 'fig-heat-split', 'Heat flux split', 'convective and radiative', 'ch-split')

@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 LABEL = ("WHAT-IF SENSITIVITY, no uncertainty stated: the change of each output for a stated one-at-a-time step of one input, all others held. "
-         "The step is the caller's choice; no input here carries a measured or stated error.")
+         "The step is the caller's choice. No input here carries a measured or stated error.")
 
 DEFAULT_OUTPUTS = ("isp_ideal_s", "isp_delivered_s", "thrust_delivered_N", "T_wg_max_K", "T_coolant_out_K", "jacket_dp_bar", "pressure_margin_bar", "min_sf_yield")
 FALLBACK = {"thrust_delivered_N": "thrust_N"}
@@ -42,10 +42,10 @@ INPUTS = {i.name: i for i in (
     Input("of", "O/F mass ratio", "-", "operating.of"),
     Input("eta_cstar", "c* efficiency", "-", "operating.eta_cstar", note="an input value"),
     Input("thrust", "Thrust target", "N", "chamber.thrust"),
-    Input("channel_width", "Channel width (all stations scaled; throat value shown)", "mm", "cooling.0.width", "station3", 1e3),
-    Input("channel_height", "Channel height (all stations scaled; throat value shown)", "mm", "cooling.0.height", "station3", 1e3),
+    Input("channel_width", "Channel width (all stations scaled, throat value shown)", "mm", "cooling.0.width", "station3", 1e3),
+    Input("channel_height", "Channel height (all stations scaled, throat value shown)", "mm", "cooling.0.height", "station3", 1e3),
     Input("n_channels", "Channel count", "-", "cooling.0.n_channels", integer=True, absolute_step=1.0),
-    Input("liner_thickness", "Liner thickness (all stations scaled; throat value shown)", "mm", "cooling.0.wall", "station3", 1e3),
+    Input("liner_thickness", "Liner thickness (all stations scaled, throat value shown)", "mm", "cooling.0.wall", "station3", 1e3),
     Input("roughness", "Channel roughness Ra", "um", "cooling.0.ra", unit_scale=1e6),
     Input("coolant_T_in", "Coolant inlet temperature", "K", "cooling.0.T_in"),
     Input("gas_scale", "Gas-side heat-load scale (multiplier on the held gas-side model)", "-", "gas_side.scale"),
@@ -79,7 +79,7 @@ def base_value(inp: Input, d: dict):
             k = d["cooling"][0]
             return (k["ra"], "") if k.get("ra") is not None else (None, "the cooling circuit has no Ra (it uses `roughness` in m); set cooling.0.ra")
         if inp.name == "thrust" and d["chamber"].get("thrust") is None:
-            return None, "the chamber is sized from r_t; thrust is an output"
+            return None, "the chamber is sized from r_t. Thrust is an output"
         if inp.name == "delivery_pressure" and not d.get("feed"):
             return None, "no feed block"
         if inp.name == "coolant_T_in" and d["cooling"][0].get("T_in") is None:
@@ -196,7 +196,7 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
         m = mt.get(n)
         why = mt.why_not(m, base, {})
         if why and outputs is None and n in FALLBACK:
-            skipped.append((n, why + f"; using {FALLBACK[n]}"))
+            skipped.append((n, why + f". Using {FALLBACK[n]}"))
             m = mt.get(FALLBACK[n])
             n, why = m.name, mt.why_not(m, base, {})
         if why:
@@ -276,8 +276,8 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
                              output=o, output_label=meta[o]["label"], output_unit=meta[o]["unit"], y0=y0, y_lo=a, y_hi=z, dydx=dydx, elasticity=el,
                              swing=(z - a) if a == a and z == z else math.nan, curvature=(z - 2 * y0 + a) if a == a and z == z else math.nan, basis=basis))
     if ipa_table:
-        notes.append("IPA property table used (`ipa_table`): the wall differs from the direct-property run by about 0.1 K; see docs/models/optimise.md.")
+        notes.append("IPA property table used (`ipa_table`): the wall differs from the direct-property run by about 0.1 K. See docs/models/optimise.md.")
     if "pc" in [s["inp"].name for s in sel]:
-        notes.append("Pc: the thrust target is held, so the throat is re-sized; channel dimensions stay as built. The gas-side ratio table is carried by x/r_t and is "
+        notes.append("Pc: the thrust target is held, so the throat is re-sized. Channel dimensions stay as built. The gas-side ratio table is carried by x/r_t and is "
                      "extrapolated away from the Pc it was run for. For fixed hardware at another Pc use `bsep throttle`.")
     return SensitivityResult(c.name, tier, ipa_table, meta, b, rows, ins, skipped, notes, seconds=time.time() - t0)

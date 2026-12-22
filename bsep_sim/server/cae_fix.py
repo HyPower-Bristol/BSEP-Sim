@@ -43,7 +43,7 @@ def new_engine(spec: dict) -> dict:
         raise inputs.InputError([dict(path="", message="expected an object")])
     ox, fuel = str(spec.get("oxidizer", "")).upper(), str(spec.get("fuel", "")).upper()
     if (ox, fuel) not in EXAMPLES:
-        raise inputs.InputError([dict(path="fuel", message="no example holds this propellant pair; choose one from the list")])
+        raise inputs.InputError([dict(path="fuel", message="no example holds this propellant pair. Choose one from the list")])
     thrust, pc_bar, of = _num(spec, "thrust_N"), _num(spec, "pc_bar"), _num(spec, "of")
     name = inputs.safe_name(str(spec.get("name") or f"new_{ox.lower()}_{fuel.lower()}"))
     d = store.get_preset(EXAMPLES[(ox, fuel)])

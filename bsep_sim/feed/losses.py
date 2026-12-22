@@ -40,7 +40,7 @@ def liquid(fluid: str, T: float, p: float) -> Liquid:
     """Density, viscosity and vapour pressure of a propellant at T, p (the models the engine analysis uses)."""
     f = fluid.upper()
     if f == "N2O":
-        raise ValueError("the feed system model is for liquids held below their boiling point; self-pressurised N2O flows as two phases "
+        raise ValueError("the feed system model is for liquids held below their boiling point. Self-pressurised N2O flows as two phases "
                          "and is not modelled here (docs/models/injector-n2o.md)")
     rho = density(f, T, p)
     if f == "IPA":

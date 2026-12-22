@@ -227,7 +227,7 @@ def header_checks(res, P, meop, proof_f, burst_f_line, burst_f_comp, T_start):
             out[f"c{ic}_{name}_header"] = dict(proof=dict(MS=sy0 / sp - 1.0, x=float("nan"), stress=sp, allow=sy0,
                                                           p_yield=proof_f * meop * sy0 / sp),
                                                burst=dict(MS=su / sb - 1.0, x=float("nan"), stress=sb, allow=su),
-                                               burst_factor=bf, note="round-tube equivalent of the header area; square "
+                                               burst_factor=bf, note="round-tube equivalent of the header area. Square "
                                                "headers bend at the flats and are worse (UNVALIDATED)")
     return out
 
@@ -565,7 +565,7 @@ def flags(o):
                  "differ (bsep_sim.structures.printed): no wrought allowable is a printed allowable")
     else:
         f.append(f"SURVIVAL: printed condition {o['printed']}: Sy, Su, elongation scaled by held LPBF/wrought ratios, capped at "
-                 "1; no RA, LCF, creep or build-direction strength is held for it")
+                 "1. No RA, LCF, creep or build-direction strength is held for it")
     if o["min_MS_proof"] < 0 or o["min_MS_burst"] < 0:
         f.append(f"SURVIVAL: NEGATIVE margin on proof or burst ({gov_p}, {gov_b})")
     b = o["buckling"]
@@ -583,6 +583,6 @@ def flags(o):
     t = o["trapped"]
     if "heating_to_reach" in t:
         f.append(f"SURVIVAL: closed-in IPA reaches MEOP after {t['heating_to_reach']['MEOP']:.1f} K of heating (isochoric, EoS): a "
-                 "jacket closed at both ends after cut-off needs relief or an open outlet; soak-back heating bound in "
+                 "jacket closed at both ends after cut-off needs relief or an open outlet. Soak-back heating bound in "
                  "docs/models/structures-survival.md")
     return f

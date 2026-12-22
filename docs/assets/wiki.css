@@ -261,6 +261,7 @@ dialog.zoom img{display:block;max-width:none;width:min(96vw,1440px);height:auto}
 
 [data-md-color-scheme] .md-typeset :is(td,th) code{white-space:nowrap;word-break:normal}
 [data-md-color-scheme] .md-typeset td code.long{white-space:normal}
+[data-md-color-scheme] .md-typeset wbr.narrow{display:none}
 
 /* references */
 [data-md-color-scheme] .md-typeset ul.refs{list-style:none;margin:0;padding:0;font-size:.65rem;line-height:1.5}
@@ -324,6 +325,7 @@ dialog.zoom img{display:block;max-width:none;width:min(96vw,1440px);height:auto}
   [data-md-color-scheme] .md-typeset .tiles{grid-template-columns:repeat(auto-fill,minmax(8.4rem,1fr))}
   [data-md-color-scheme] .md-typeset .shots{grid-template-columns:repeat(2,minmax(0,1fr))}
   [data-md-color-scheme] .md-typeset .shots :is(img,.dia){height:6rem}
+  [data-md-color-scheme] .md-typeset wbr.narrow{display:inline}
 }
 @media (max-width:44.9844em){
   [data-md-color-scheme] .md-content__inner{padding:0 .8rem}

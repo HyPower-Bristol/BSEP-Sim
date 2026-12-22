@@ -89,7 +89,7 @@ def wall2d(cfg, p, ctx):
                         fe=fe, points=prep.points_table(m, T, stress, w, t),
                         mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=tri, T=T,
                                   vm_MPa=None if stress is None else stress["vm"],
-                                  note="half cell about the channel centre line (x = 0), mirror for the full cell; hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
+                                  note="half cell about the channel centre line (x = 0), mirror for the full cell. Hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
                         outline_mm=prep.channel_outline(w, h, cfg.cooling[0].roof_gable_deg, cfg.cooling[0].corner_fillet,
                                                          roof=(res.channels.apex(x, h), res.channels.roof_facets(x)[2] * h))
                         if prep.printed_differs(cfg.cooling[0]) else None))
@@ -298,7 +298,7 @@ def envelope(cfg, p, ctx):
     n_pc, n_of = int(min(max(p.get("n_pc_nodes", 6), 2), 12)), int(min(max(p.get("n_of_nodes", 5), 2), 10))
     if not (0 < pc_lo < pc_hi and 0 < of_lo < of_hi):
         raise inputs.InputError([dict(path="pc_bar", message="lowest must be below highest, both positive")])
-    ctx.progress(0.05, f"freezing the design; {n_pc * n_of} fixed-hardware points (cached after the first run)")
+    ctx.progress(0.05, f"freezing the design. {n_pc * n_of} fixed-hardware points (cached after the first run)")
     h = _hardware(cfg, p)
     g = od.envelope_grid(h, od.grid_line(pc_lo * 1e5, pc_hi * 1e5, n_pc, o.pc), od.grid_line(of_lo, of_hi, n_of, o.of), workers=1, cache=True)
     ctx.progress(0.95, "applying the limits")
@@ -735,7 +735,7 @@ def optimise(cfg, p, ctx):
     spec.setdefault("name", "study")
     spec.setdefault("base", cfg.model_dump(mode="json"))
     if isinstance(spec.get("base"), str):
-        raise inputs.InputError([dict(path="spec.base", message="a file name is not accepted here; omit it to use the current config")])
+        raise inputs.InputError([dict(path="spec.base", message="a file name is not accepted here. Omit it to use the current config")])
     guard = compute.study_melt_guard(spec["base"], spec.get("constraints"))
     if guard:
         spec["constraints"] = list(spec.get("constraints") or []) + [guard]
@@ -900,7 +900,7 @@ def stability(cfg, p, ctx):
     c = acoustics.sound_speed_gamma(pf.gamma_chamber, pf.mw_chamber * 1e-3, pf.tc)
     D, L = 2 * float(res.contour.r[0]), float(-res.contour.x_injector)
     out["acoustics"] = dict(c=c, D_mm=D * 1e3, L_mm=L * 1e3, modes=acoustics.all_modes(c, D, L),
-                            note="gas at the ideal chamber temperature; the length is injector face to throat")
+                            note="gas at the ideal chamber temperature. The length is injector face to throat")
     out["flags"] = ["screening check: no dead time is held for LOX/IPA or for a swirl element (stability/chug.py)"]
     return out
 
@@ -1031,7 +1031,7 @@ def fixes(cfg, p, ctx):
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
     return dict(task="fixes", wall_1d_note=f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
-                basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
+                basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed. Nothing is extrapolated.")
 
 
 TASKS = dict(wall2d=wall2d, engine_section=engine_section, flow=flow, surface=surface, transient=transient, throttle=throttle,
@@ -1096,7 +1096,7 @@ TASKS.update(_stand_tasks.TASKS); DESCRIPTIONS.update(_stand_tasks.DESCRIPTIONS)
 
 def run_task(name, cfg, params, ctx=None):
     if name not in TASKS:
-        raise inputs.InputError([dict(path="task", message=f"unknown task {name!r}; one of {sorted(TASKS)}")])
+        raise inputs.InputError([dict(path="task", message=f"unknown task {name!r}. One of {sorted(TASKS)}")])
     ctx = ctx or Ctx()
     t0 = time.perf_counter()
     out = TASKS[name](cfg, params or {}, ctx)

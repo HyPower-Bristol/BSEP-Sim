@@ -143,7 +143,7 @@ def distribute(n, mdot_total, inlet: Ring, outlet: Ring, dp_channel, A_branch, r
 
     sol = root(resid, np.append(np.ones(n), branch(m0) / scale), method="hybr", tol=1e-10)
     worst = float(np.max(np.abs(resid(sol.x))))    # judged on the residual: hybr also stops on slow progress
-    flags = [] if worst < 1e-8 else [f"manifold: not converged (max residual {worst:.1e}; {sol.message})"]
+    flags = [] if worst < 1e-8 else [f"manifold: not converged (max residual {worst:.1e}, {sol.message})"]
     m, dc = sol.x[:n] * m0, sol.x[n] * scale
     pi, ppi = _walk(inlet, n, m, pin_port, True)
     po, ppo = _walk(outlet, n, -m, pout_port, False)

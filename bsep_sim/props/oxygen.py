@@ -54,7 +54,7 @@ def _check(T, p, allow):
     out = not (T_TRIPLE <= T <= T_MAX_EOS) or p > P_MAX_EOS
     if out and not allow:
         raise ValueError(f"O2 state T={T} K, p={p} Pa outside Schmidt-Wagner validity "
-                         f"({T_TRIPLE}-{T_MAX_EOS} K, <= {P_MAX_EOS / 1e6:g} MPa; Stewart et al. 1991 s7)")
+                         f"({T_TRIPLE}-{T_MAX_EOS} K, <= {P_MAX_EOS / 1e6:g} MPa, Stewart et al. 1991 s7)")
     return out
 
 

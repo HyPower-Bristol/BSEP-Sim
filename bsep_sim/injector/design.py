@@ -101,8 +101,8 @@ def _fluids(res):
     from bsep_sim.props import ipa_transport, oxygen
     o, f = res.config.operating, res.config.feed
     if o.fuel not in ("IPA", "ETHANOL") or o.oxidizer != "LOX" or o.fuel_water:
-        raise ValueError(f"swirl injector sizing is coded for LOx with neat IPA or ETHANOL, config is {o.oxidizer}/{o.fuel}; "
-                         "use an orifice_injector block")
+        raise ValueError(f"swirl injector sizing is coded for LOx with neat IPA or ETHANOL, config is {o.oxidizer}/{o.fuel}. "
+                         "Use an orifice_injector block")
     if f is None:
         raise ValueError("injector sizing needs a feed block (dp_inj_over_pc_ox/fuel)")
     pc = o.pc
@@ -200,13 +200,13 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
                 _row("fuel (outer)", go, ro, mf, fl["rho_fuel"], fl["mu_fuel"], fl["dp_fuel"])]
     for row in elements:
         lengthened(row, base[row["circuit"]], 1.0)
-    flags = ["swirl theory: incompressible liquid, ambient-pressure free surface; back-pressure effect not modelled",
+    flags = ["swirl theory: incompressible liquid, ambient-pressure free surface. Back-pressure effect not modelled",
              f"t_post {inj.t_post*1e3:.2f} mm is an input (no heritage value)",
-             "friction model (E4 port) is the delivered Cd; it still over-predicts Cd on held swirlers (residuals "
+             "friction model (E4 port) is the delivered Cd. It still over-predicts Cd on held swirlers (residuals "
              "below)"]
     if fl["T_fuel"] > 400:
         flags.append(f"fuel injected hot ({fl['T_fuel']:.0f} K, rho {fl['rho_fuel']:.0f} kg/m3): outside the cold-flow "
-                     "data of the swirl validation; IPA viscosity extrapolated above 403 K (UNVALIDATED)")
+                     "data of the swirl validation. IPA viscosity extrapolated above 403 K (UNVALIDATED)")
     resized = []
     if inj.resize_to_friction:
         new = {}
@@ -214,7 +214,7 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
                                            ("fuel (outer)", go, mf, fl["rho_fuel"], fl["mu_fuel"], fl["dp_fuel"])):
             g2, s = to_friction(base[name], rho, mu, mdot, dp, web)
             if s is None:
-                flags.append(f"injector re-size: {name} friction dP not bracketed by a scale 0.7-1.6; not re-sized")
+                flags.append(f"injector re-size: {name} friction dP not bracketed by a scale 0.7-1.6. Not re-sized")
                 continue
             r2 = sw.analyze(g2, rho, dp, mu, model="inviscid")
             row = _row(name, g2, r2, mdot, rho, mu, dp)

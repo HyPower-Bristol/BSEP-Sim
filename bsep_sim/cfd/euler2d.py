@@ -682,7 +682,7 @@ def plot(field, quantity, path, title=None, dpi=220, xlim=None, rmax=None):
     ax.set_ylabel("r [mm]")
     s = field.summary
     ax.set_title(title or f"{label.split(' [')[0]}: mdot {s['mdot']:.4g} kg/s, F_vac {s['thrust_vac']:.5g} N, "
-                 f"Isp_vac {s['isp_vac']:.1f} s; white/black line: M = 1", fontsize=9)
+                 f"Isp_vac {s['isp_vac']:.1f} s. white/black line: M = 1", fontsize=9)
     cb = fig.colorbar(im, ax=ax, orientation="horizontal", pad=0.18, fraction=0.06, aspect=45)
     cb.set_label(label)
     fig.savefig(path, bbox_inches="tight")

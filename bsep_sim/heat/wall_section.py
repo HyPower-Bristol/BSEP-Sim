@@ -193,5 +193,5 @@ def run(res, n=N_STATIONS):
                        wall2d_over_march_max_x_mm=float(A["x"][m] * 1e3), wall2d_heat_change=float(heat[0] / heat[1] - 1.0))
     res.flags.append(f"WALL SECTION: 2-D conduction gives a hot wall of {A['T_max'][p]:.0f} K at x = {A['x'][p] * 1e3:.0f} mm, against {A['T_march'][h]:.0f} K from the 1-D march. At the march's "
                      f"hottest point the difference is {d[h]:+.0f} K, and the largest one is {d[m]:+.0f} K at x = {A['x'][m] * 1e3:.0f} mm. The march, its heat and its limits are unchanged"
-                     + ("" if closeout else "; no closeout thickness is given, so the rib tip is taken as insulated, the hotter case"))
+                     + ("" if closeout else ". No closeout thickness is given, so the rib tip is taken as insulated, the hotter case"))
     return res.wall_section

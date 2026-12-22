@@ -88,7 +88,7 @@
       const ix = [0, idxNear(s.x_mm, 0), n - 1], names = ['Injector end', 'Throat', 'Exit end'];
       host.innerHTML = ix.map((i, k) => '<div class="secp" data-six="' + i + '">' + sectionSVG(s, i, names[k], W, Hh, co, gab, fil) + '</div>').join('') + '<div class="secp cur" id="secCur">' + sectionSVG(s, cur, 'Cursor', W, Hh, co, gab, fil) + '</div>';
       const sp = ci.split_outside, nmin = Math.min(...s.n_channels), nmax = Math.max(...s.n_channels);
-      q('#secNote').textContent = (sp ? 'Channels split in two between x ' + fmt(sp[0], 1) + ' and ' + fmt(sp[1], 1) + ' mm: ' + fmt(nmin, 0) + ' channels become ' + fmt(nmax, 0) + '. ' : 'No split. ') + 'The cursor panel follows the station cursor; hover a chart or the viewport.';
+      q('#secNote').textContent = (sp ? 'Channels split in two between x ' + fmt(sp[0], 1) + ' and ' + fmt(sp[1], 1) + ' mm: ' + fmt(nmin, 0) + ' channels become ' + fmt(nmax, 0) + '. ' : 'No split. ') + 'The cursor panel follows the station cursor. Hover a chart or the viewport.';
       this._s = s;
     },
     cursor() {

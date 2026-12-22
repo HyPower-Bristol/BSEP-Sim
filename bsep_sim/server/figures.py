@@ -177,8 +177,8 @@ def fig_stress(cfg, p, ctx):
         raise ValueError("the structures screen gave no stations for this liner (no data for it)")
     return dict(task="fig_stress", stations=_stress_cols(rows), required_cycles=cfg.structures.required_cycles, required_sf_yield=cfg.structures.required_sf_yield,
                 flags=[f for f in r.flags if f.startswith("STRUCTURES")][:6],
-                bree_note="Bree boundaries as coded in tools/three_fires.py (Bree 1967): elastic Y = 1 - X; shakedown limit Y = 2 for X <= 0.5; ratchet Y = 1/X (X <= 0.5), 4 (1 - X) above. "
-                          "X and Y use the pressure hoop and thermal-gradient stress only; the closeout mismatch is not in them.")
+                bree_note="Bree boundaries as coded in tools/three_fires.py (Bree 1967): elastic Y = 1 - X. Shakedown limit Y = 2 for X <= 0.5. Ratchet Y = 1/X (X <= 0.5), 4 (1 - X) above. "
+                          "X and Y use the pressure hoop and thermal-gradient stress only. The closeout mismatch is not in them.")
 
 
 def fig_cases(cfg, p, ctx):
@@ -298,7 +298,7 @@ def fig_sweep(cfg, p, ctx):
                 pass
         pts.append(pt)
     return dict(task="fig_sweep", var=var, label=SWEEP_VARS[var], current=cur, points=pts,
-                basis="Each point is a full cooling march (150 stations) of this design with that one input changed; nothing is extrapolated or fitted.")
+                basis="Each point is a full cooling march (150 stations) of this design with that one input changed. Nothing is extrapolated or fitted.")
 
 
 def transient_frames(run, max_frames=120):
@@ -309,7 +309,7 @@ def transient_frames(run, max_frames=120):
     return dict(t=_lst(r.t[idx], 3), x_mm=_lst(np.asarray(r.x) * 1e3, 3), T_wg=[_lst(r.T_wg[i], 1) for i in idx], T_wc=[_lst(r.T_wc[i], 1) for i in idx],
                 T_b=[_lst(r.T_b[i], 1) for i in idx], T_co=[_lst(r.T_closeout[i], 1) for i in idx], p_bar=[_lst(r.p[i] * 1e-5, 2) for i in idx],
                 pc_n=_lst(np.asarray(run.inputs["pc_n"])[idx], 3), mdot=_lst(np.asarray(run.inputs["mdot"])[idx], 5),
-                note="Wall temperatures from the 1-D-in-x transient solver: hot face, coolant-side face, bulk coolant and closeout; the section between faces is the solver's liner (conduction), drawn as a straight line.")
+                note="Wall temperatures from the 1-D-in-x transient solver: hot face, coolant-side face, bulk coolant and closeout. The section between faces is the solver's liner (conduction), drawn as a straight line.")
 
 
 FIG_TASKS = dict(fig_cooling=fig_cooling, fig_stress=fig_stress, fig_cases=fig_cases, fig_sweep=fig_sweep)

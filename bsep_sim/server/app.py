@@ -396,7 +396,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
                                limits=t1["limits"], cooling=None if r2 is None else dict(summary=r2["summary"], limits=r2["limits"]), flags=t1["flags"] + ([] if r2 is None else r2["flags"]))
                 z.writestr("summary.json", dumps(summary))
                 z.writestr("README.txt", "BSEP-Sim data export. All values SI unless a column name says otherwise (x and r in mm, pressures in bar where the column says bar). "
-                           "design.yaml is the full engine file; summary.json holds the headline numbers, limits in force and flags; the CSV files are the contour, the channel "
+                           "design.yaml is the full engine file. The file summary.json holds the headline numbers, limits in force and flags. The CSV files are the contour, the channel "
                            "sections and the cooling-march stations.\n")
             return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}_data.zip"'})
         if fmt == "report":
@@ -634,7 +634,7 @@ class Session:
             self.tasks3[str(m.get("task"))] = task
             task.add_done_callback(lambda _t, k=str(m.get("task")): self.tasks3.get(k) is _t and self.tasks3.pop(k, None))
         else:
-            await self.send(v, "error", where="request", error=err_body("invalid_input", f"unknown message type {t!r}; use patch, run, cancel, ping")["error"])
+            await self.send(v, "error", where="request", error=err_body("invalid_input", f"unknown message type {t!r}. Use patch, run, cancel, ping")["error"])
 
     def spawn(self, coro):
         t = asyncio.create_task(coro)

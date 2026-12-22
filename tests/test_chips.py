@@ -147,7 +147,7 @@ RANGE = {
     "operating.fuel_T": ("combustion", [283.0, 293.15, 303.0], "T_wg"),
     "chamber.eps": ("nozzle", [4.0, 6.0, 8.0], "isp"), "chamber.l_star": ("nozzle", [1.0, 1.1, 1.2], "length"), "chamber.contraction": ("nozzle", [5.0, 6.0, 7.0], "length"),
     "operating.p_amb": ("nozzle", [8e4, 101325.0], "isp"), "chamber.divergent": ("nozzle", ["parabola", "tic"], "T_wg"), "chamber.theta_n_deg": ("nozzle", [22.0, 26.0], "T_wg"),
-    "chamber.theta_e_deg": ("nozzle", [8.0, 10.0], "T_wg"), "chamber.l_frac": ("nozzle", [0.8, 0.9], "length"), "chamber.theta_conv_deg": ("nozzle", [30.0, 40.0], "length"),
+    "chamber.theta_e_deg": ("nozzle", [8.0, 10.0], "T_wg"), "chamber.l_frac": ("nozzle", [0.8, 0.9], "length"), "chamber.theta_conv_deg": ("nozzle", [30.0, 40.0], "length"), "chamber.alpha_deg": ("nozzle", [12.0, 18.0], "length"),
     "liner": ("material", ["IN718_wrought_Haynes", "AlSi10Mg_LPBF_asbuilt_0deg"], "T_wg"),
     "cooling.0.T_in": ("cooling", [283.0, 293.15, 303.0], "T_wg"), "cooling.0.n_channels": ("cooling", [20, 24, 28], "jacket_dp"), "cooling.0.helix_deg": ("cooling", [20.0, 30.0], "T_wg"),
     "cooling.0.wall.throat": ("cooling", [0.8e-3, 1.0e-3], "T_wg"), "deposit.thickness": ("cooling", [2e-5, 3e-5], "T_wg"), "cooling.0.ra": ("cooling", [8e-6, 1.2e-5], "jacket_dp"),
@@ -167,7 +167,8 @@ RANGE = {
     "orifice_injector.n_holes_ox": ("injector", [24, 30], "hole_ox"), "orifice_injector.n_holes_fuel": ("injector", [24, 30], "hole_fuel"), "orifice_injector.cd_ox": ("injector", [0.6, 0.66], "hole_ox"),
     "orifice_injector.cd_fuel": ("injector", [0.65, 0.7], "hole_fuel"), "orifice_injector.n2o_model": ("injector", ["nhne", "hem"], "hole_ox"),
 }
-ALSO = {"cooling.0.build": {"cooling.0.roof_overhang_deg": 62.0}}        # the print direction acts on a shaped roof
+ALSO = {"cooling.0.build": {"cooling.0.roof_overhang_deg": 62.0},        # the print direction acts on a shaped roof
+        "chamber.alpha_deg": {"chamber.divergent": "cone", "chamber.alpha_deg": 15.0}}
 RANGE["cooling.0.build"] = ("make", ["nozzle_up", "nozzle_down"], "rib_tip")
 # one other choice of these two cannot run on the demo engine: the row says why (N2O needs a tank temperature, a coolant other than the fuel its own supply)
 CHOICE_WITH_REASON = {"operating.oxidizer": ["LOX", "N2O"], "cooling.0.coolant": ["IPA", "WATER"]}

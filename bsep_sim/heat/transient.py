@@ -312,8 +312,8 @@ class TransientCircuit:
         if arr["superheat"].any():
             on = arr["superheat"].any(axis=1)
             flags.append(f"WALL SUPERHEAT: T_wc above T_sat(p) during {on.sum()} of {len(on)} output times, first at "
-                         f"t = {sol.t[np.argmax(on)]:.3f} s (subcooled nucleate boiling onset; single-phase h_c "
-                         "conservative; CHF not checked)")
+                         f"t = {sol.t[np.argmax(on)]:.3f} s (subcooled nucleate boiling onset, single-phase h_c "
+                         "conservative, CHF not checked)")
         if arr["boiling"].any():
             i0 = int(np.argmax(arr["boiling"].any(axis=1)))
             flags.append(f"BULK BOILING: coolant at saturation from t = {sol.t[i0]:.3f} s (results after that are not "

@@ -125,7 +125,7 @@ class Tank(_M):
 class Regulator(_M):
     dp_min: float = Field(0.0, ge=0, description="smallest inlet minus outlet pressure at which it still holds its set pressure, Pa")
     droop: float = Field(0.0, ge=0, description="fall of the outlet pressure below the set pressure while flowing, Pa")
-    cda: float | None = Field(None, gt=0, description="effective flow area (Cd A) fully open, m2; checked against the area needed")
+    cda: float | None = Field(None, gt=0, description="effective flow area (Cd A) fully open, m2. Checked against the area needed")
 
 
 class Side(_M):
@@ -134,7 +134,7 @@ class Side(_M):
     pressurisation: Literal["regulated", "blowdown"] = "regulated"
     regulator: Regulator = Field(default_factory=Regulator)
     gas_T: float = Field(293.15, gt=0, description="gas temperature in the tank at the start, K")
-    rating: float | None = Field(None, gt=0, description="pressure rating of the line, Pa abs; checked against the start and stop peaks")
+    rating: float | None = Field(None, gt=0, description="pressure rating of the line, Pa abs. Checked against the start and stop peaks")
     collapse: float = Field(1.0, ge=1.0, description="gas drawn / gas needed with no heat loss to the propellant")
     line_factor: float = Field(1.0, gt=0, le=20, description="measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out")
     line_factor_source: str = Field("", max_length=200, description="the fire or test the factor comes from")
@@ -150,7 +150,7 @@ class SideEvent(_M):
     """Main valve of one side. Times in s from the start (or stop) command."""
     valve: int | None = Field(None, ge=0, description="index of the main valve in the line (None: the first ball, butterfly, gate or poppet valve)")
     open_at: float = Field(0.0, ge=0)
-    open_time: float = Field(0.05, ge=0, description="stroke time, shut to open; the effective area is linear in time")
+    open_time: float = Field(0.05, ge=0, description="stroke time, shut to open. The effective area is linear in time")
     close_at: float = Field(0.0, ge=0)
     close_time: float = Field(0.05, ge=0, description="stroke time, open to shut")
     volume: float | None = Field(None, ge=0, description="volume to fill after the listed pipes: jacket, manifold and dome, m3 (None: not counted, and the "

@@ -68,9 +68,12 @@ def _read_bib(path):
             while depth:
                 depth += {"{": 1, "}": -1}.get(text[i], 0)
                 i += 1
-            fields[f[1].lower()], pos = _plain(text[f.end():i - 1]), i
+            raw, pos = text[f.end():i - 1], i
+            fields[f[1].lower()] = _plain(raw)
+            if f[1].lower() == "author" and re.fullmatch(r"\{[^{}]*\}", raw.strip()):          # {{NASA}}: a body, in one piece
+                fields["body"] = [_plain(raw)]
         names = [n.strip() for n in fields.get("author", "").split(" and ") if n.strip()]
-        fields["surnames"] = [n.split(",")[0] if "," in n else n.split()[-1] for n in names]
+        fields["surnames"] = fields.pop("body", None) or [n.split(",")[0] if "," in n else n.split()[-1] for n in names]
         out[m[1]] = fields
     return out
 
@@ -272,8 +275,11 @@ def on_page_markdown(markdown, page, config, files):
 
 
 def _breaks(cell):
-    """Places where a long name in a table cell may be broken, after _ / : , or =. Copied text is not changed."""
-    out = re.sub(r'(<span class="arithmatex">.*?</span>|<[^>]*>|&#?\w+;)|[^\s<&]{25,}', lambda w: w[0] if w[1] else re.sub(r"(?<=[_/:,=])(?=[^_/:,=])", "<wbr>", w[0]), cell[0], flags=re.S)
+    """Places where a long name in a table cell may be broken, after _ / : , or =. A name of 14 to 24 letters is broken on a narrow
+    screen only. Copied text is not changed."""
+    cell = [re.sub(r"<code>[^<]*</code>", lambda c: c[0].replace("\\|", "|"), cell[0])]              # the bar is escaped in the source, for GitHub
+    out = re.sub(r'(<span class="arithmatex">.*?</span>|<[^>]*>|&#?\w+;)|[^\s<&]{14,}',
+                 lambda w: w[0] if w[1] else re.sub(r"(?<=[_/:,=])(?=[^_/:,=])|(?<=\w\.)(?=[a-z]{4})", "<wbr>" if len(w[0]) > 24 else '<wbr class="narrow">', w[0]), cell[0], flags=re.S)
     return re.sub(r"<code>(?=[^<]* )(?=[^<]{45})", '<code class="long">', out)
 
 

@@ -253,7 +253,7 @@ class SchemaForm:
             except ValueError as ex:
                 self._set(p, e.value)           # invalid text stays in the config so the run reports it
                 err.text = str(ex)
-        w = ui.textarea(label, value=format_points(value), placeholder="x_over_rt, value  (one per line; empty = none)",
+        w = ui.textarea(label, value=format_points(value), placeholder="x_over_rt, value  (one per line, empty = none)",
                         on_change=change).props("dense autogrow outlined").classes("w-full text-xs")
         w.tooltip(f"{path[-1]}: {sch.get('description', '') or 'table of [x / throat radius, value] pairs, linear between'}")
 

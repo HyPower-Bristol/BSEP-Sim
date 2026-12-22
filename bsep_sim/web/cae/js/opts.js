@@ -110,7 +110,7 @@
       else {
         const c = d.coating, row = (lab, v, lim, id) => ['<span class="sy">' + wk('tbc', lab) + '</span>', fmt(v, 0) + ' ' + KU(), lim == null ? 'no limit given' : fmt(lim, 0) + ' ' + KU(), lim == null ? chip('idle', 'No limit') : v <= lim ? chip('pass', 'Within') : chip('fail', 'Over by ' + fmt(v - lim, 0) + ' ' + KU())];
         h = ot(['Quantity', 'Peak', 'Limit', ''], [row('Coating surface', S.tbc_T_surface_max, c.surface_T_limit), row('Bond line', S.tbc_T_bond_max, c.bond_T_limit)])
-          + '<div class="hint">Bond line peak at x ' + fmt(S.tbc_T_bond_x * 1e3, 1) + ' mm. The limits are the ones given in the inputs; none is assumed. Not in the wall stress model.</div><div id="coat-ch"></div>' + flags(d, /tbc/i);
+          + '<div class="hint">Bond line peak at x ' + fmt(S.tbc_T_bond_x * 1e3, 1) + ' mm. The limits are the ones given in the inputs. None is assumed. Not in the wall stress model.</div><div id="coat-ch"></div>' + flags(d, /tbc/i);
         cb.innerHTML = h; OP.drawCoat(q('#coat-ch'), c); return OP.rest(d, wait);
       }
       cb.innerHTML = h;

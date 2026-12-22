@@ -130,6 +130,12 @@ python docs/tools/wording.py
 
 This lists long dashes, semicolons, bold words that stand in for a heading, "X, not Y" phrases and sentences of more than 45 words. A test runs it on every page. Source notes are checked for long dashes only, and the pages written from the code are skipped.
 
+```bash
+python docs/tools/app_wording.py
+```
+
+This does the same for the text of the program: labels, messages, warnings, option help and the report. It reads the strings of the Python and JavaScript files and leaves out comments, docstrings and code. Write two sentences where a semicolon would go.
+
 ## What the build checks
 
 The build fails when it finds any of these.

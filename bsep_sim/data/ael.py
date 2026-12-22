@@ -201,7 +201,7 @@ def to_si(values: np.ndarray, units: str, p_atm_pa: float | None = None) -> np.n
     v = np.asarray(values, dtype=float)
     if units == "bar(g)":
         if p_atm_pa is None:
-            raise ValueError("bar(g) to absolute needs p_atm_pa; no default ambient pressure is assumed")
+            raise ValueError("bar(g) to absolute needs p_atm_pa. No default ambient pressure is assumed")
         return v * 1e5 + p_atm_pa
     if units == "degC":
         return v + 273.15

@@ -197,7 +197,7 @@ def _prop(name, unit, fn, prop, *, scale=1.0, src=None, page=None, where=None, c
     for T, v, r in rows:
         acc.setdefault(T, []).append(v * scale)
     if any(len(x) > 1 for x in acc.values()) and agg != "mean":
-        raise ValueError(f"{fn}: duplicate temperatures in {prop}; pick one series or agg='mean'")
+        raise ValueError(f"{fn}: duplicate temperatures in {prop}. Pick one series or agg='mean'")
     Ts = sorted(acc)
     vs = [float(np.mean(acc[T])) for T in Ts]
     if extra:
@@ -253,9 +253,9 @@ _MIN = "Minneci et al. Int Mater Rev 66 (2021) review (NSF PAR 10234873)"
 BORROWED = {
     "CuCrZr_wrought_SAA": dict(
         thermal_strain="de Groh 2007 (NASA, NTRS 20070026245) cold-drawn as-received Cu-1Cr-0.1Zr rod: the only measured "
-                       "CuCrZr expansion held; the SAA condition's own expansion curve is a plot in Zhang 2019 "
+                       "CuCrZr expansion held. The SAA condition's own expansion curve is a plot in Zhang 2019 "
                        "(untabulated)",
-        nu="Coatings 16:705 (2026) model input 0.34, secondary; the ITER handbook paper states Poisson's ratio is "
+        nu="Coatings 16:705 (2026) model input 0.34, secondary. The ITER handbook paper states Poisson's ratio is "
            "missing from the CuCrZr database"),
 }
 
@@ -290,10 +290,10 @@ def _in718(name):
     return Material(
         name, L.description, props, T_melt=1533.0, T_melt_kind="solidus (structures/cyclic.py T_SOLIDUS)",
         T_wg_limit=1255.0, T_wg_caution=1033.0,
-        T_wg_limit_basis="1255 K end of the held IN718 tensile data; 1033 K caution "
+        T_wg_limit_basis="1255 K end of the held IN718 tensile data. 1033 K caution "
                          "= top of the held IN718 creep/rupture/LCF data (docs/sources/structures/in718-failure-data-2026-12-16.md)",
         oxygen_note="GOX promoted combustion: Inconel 718 burns from 2.8 MPa (400 psia), no burn at 2.1 MPa "
-                    "(NTRS 20100021068 Table 3; NTRS 19920013202 Table 2: threshold 6.9 MPa). 0.32 cm rods, GOX; no LOX-wetted chamber data",
+                    "(NTRS 20100021068 Table 3, NTRS 19920013202 Table 2: threshold 6.9 MPa). 0.32 cm rods, GOX. No LOX-wetted chamber data",
         legacy=True)
 
 
@@ -304,18 +304,18 @@ def _grcop42():
         "cp": _chen_cp(f42, c, "calculated"),
         "rho": _single("rho", "kg/m3", 8885.0, 293.15, f"{_MIN} Table 5 (extruded GRCop-42, theoretical 8.88-8.89 g/cm3 from "
                        "powder composition)", "theoretical, extruded GRCop-42", "single value",
-                       "theoretical density of the extruded alloy, midpoint of the printed range 8880-8890; no LPBF measured density held"),
+                       "theoretical density of the extruded alloy, midpoint of the printed range 8880-8890. No LPBF measured density held"),
         "thermal_strain": _prop("thermal_strain", "strain", "grcop42_lpbf_HIP_thermalstrain_Chen2023_eq9.csv", "thermal_strain_ref293K",
                                 condition=c, T_ref=293.15),
     }
-    props["rho"].borrowed = "extruded GRCop-42 theoretical density (same composition; measured LPBF density not held)"
+    props["rho"].borrowed = "extruded GRCop-42 theoretical density (same composition, measured LPBF density not held)"
     return Material("GRCop42_LPBF_HIP", lm.TABLES["GRCop42_LPBF_HIP"][2], props, T_melt=1313.15,
                     T_melt_kind="solidus, CALPHAD computed (Chen 2023 Sec.4.1); no measurement",
                     T_wg_caution=973.15,
-                    T_wg_limit_basis="no source held: no LPBF GRCop-42 strength or modulus vs temperature is held; the "
+                    T_wg_limit_basis="no source held: no LPBF GRCop-42 strength or modulus vs temperature is held. The "
                                      "conductivity data end at 973 K",
                     oxygen_note="Copper alloys are rated low-hazard in GOX promoted combustion (Copper 12200: no burn below "
-                                "68.9 MPa, NTRS 20120015993 Table 4; Cu is 'oxygen-compatible' in NASA practice): alloy-family "
+                                "68.9 MPa, NTRS 20120015993 Table 4, Cu is 'oxygen-compatible' in NASA practice): alloy-family "
                                 "note, GRCop itself not in the held tables")
 
 
@@ -325,7 +325,7 @@ def _grcop84():
         "k": _k_prop("GRCop84_wrought"),
         "cp": _prop("cp", "J/(kg K)", fn, "specific_heat", scale=1000.0, condition=c, how="evaluated"),
         "rho": _prop("rho", "kg/m3", fn, "density", condition=c, how="calculated",
-                     note="theoretical 8.81-8.83 g/cm3 from powder composition; measured not available"),
+                     note="theoretical 8.81-8.83 g/cm3 from powder composition. Measured not available"),
         "thermal_strain": _prop("thermal_strain", "strain", fn, "thermal_expansion_percent", scale=0.01, condition=c,
                                 T_ref=299.0, how="evaluated",
                                 note="Eq.22 total expansion, reference temperature not stated (about 293 K)"),
@@ -333,7 +333,7 @@ def _grcop84():
                    condition="extruded GRCop-84, tensile loading modulus at ~1e-4 1/s (rate dependent)"),
         "nu": _prop("nu", "-", "grcop84_wrought_extruded_E_nu_Lerch2017.csv", "poisson_ratio",
                     condition="extruded GRCop-84, 20 C, elastic regime, measured on 2 samples",
-                    note="0.40 is high against the 0.34 of pure Cu; stated as measured; one temperature"),
+                    note="0.40 is high against the 0.34 of pure Cu. Stated as measured. One temperature"),
         "yield": _prop("yield", "MPa", fn, "yield_0.2", condition=c, how="secondary"),
         "uts": _prop("uts", "MPa", fn, "UTS", condition=c, how="secondary"),
         "elongation": _prop("elongation", "percent", fn, "elongation", condition=c, how="secondary"),
@@ -366,7 +366,7 @@ def _cucrzr(name):
         props["thermal_strain"] = _prop("thermal_strain", "strain", "cucrzr_wrought_colddrawn_asreceived_deGroh2007.csv",
                                         "thermal_strain", condition="cold-drawn as-received Cu-1Cr-0.1Zr rod",
                                         borrowed=BORROWED[name]["thermal_strain"], T_ref=293.15,
-                                        note="reference temperature not stated in the source; only differences are used")
+                                        note="reference temperature not stated in the source. Only differences are used")
         props["nu"] = _prop("nu", "-", "cucrzr_poisson_modelinput_Coatings2026.csv", "poisson_ratio",
                             condition="not stated (model input)", borrowed=BORROWED[name]["nu"], how="secondary")
         return Material(name, desc, props, T_melt=1348.15,
@@ -462,11 +462,11 @@ def _haynes(name, fn, tag, ref, melt_kind, ox):
     return Material(name, desc, props, T_melt=Tm, T_melt_kind=melt_kind,
                     T_wg_limit=min(props["yield"].span[1], props["E"].span[1]),
                     T_wg_limit_basis="end of the held tensile and modulus data (vendor table), the same basis as the IN718 "
-                                     "1255 K limit; no service limit stated (yield is already low at the end)",
+                                     "1255 K limit. No service limit stated (yield is already low at the end)",
                     T_wg_caution=props["k"].span[1], oxygen_note=ox)
 
 
-_NI_OX = ("Not in the held GOX promoted-combustion tables; nearest nickel superalloys there: Waspaloy burns from 6.9 MPa, "
+_NI_OX = ("Not in the held GOX promoted-combustion tables. Nearest nickel superalloys there: Waspaloy burns from 6.9 MPa, "
           "Inconel 718 from 2.8 MPa, Haynes 214 <=6.9 MPa (NTRS 20100021068 Table 3). Test before any LOX-wetted use")
 
 _BUILD = {
@@ -494,7 +494,7 @@ _CACHE = {}
 
 def get(name: str) -> Material:
     if name not in _BUILD:
-        raise ValueError(f"unknown liner {name!r}; one of {NAMES}")
+        raise ValueError(f"unknown liner {name!r}. One of {NAMES}")
     if name not in _CACHE:
         _CACHE[name] = _BUILD[name]()
     return _CACHE[name]

@@ -5,7 +5,7 @@
 const LIST = { presets: [], designs: [], loaded: false, err: null };
 async function loadLists() { try { LIST.presets = (await api('GET', '/api/presets')).presets; LIST.designs = (await api('GET', '/api/designs')).designs; LIST.err = null } catch (e) { LIST.err = e.message } try { LIST.liners = (await api('GET', '/api/liners')).liners } catch (e) { LIST.err = e.message } LIST.loaded = true }
 const nameOk = n => /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(n) && !n.endsWith('.');
-const NAME_HELP = 'Use letters, digits, dot, dash and underscore; start with a letter or digit.';
+const NAME_HELP = 'Use letters, digits, dot, dash and underscore. Start with a letter or digit.';
 const agoTxt = t => { const d = (Date.now() / 1000 - t); return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' min ago' : d < 172800 ? Math.round(d / 3600) + ' h ago' : Math.round(d / 86400) + ' days ago' };
 PAGES.designs = {
   n: 'Designs', kw: 'open save duplicate rename presets saved engine undo history',
@@ -128,7 +128,7 @@ function newEngineHTML() {
     + '<div id="neN2o">' + neN2oHTML() + '</div>'
     + (NE.fuel === 'RP1' ? '<div class="hint">' + IC.warn + ' RP-1 uses n-dodecane as a surrogate. Cooling is unvalidated.</div>' : '')
     + '<div class="pr"><label id="l-necool">Add a fuel-cooled jacket as a starting layout</label>' + (blend ? '<span class="cap">Not available with water in the fuel</span>' : '<button class="sw" id="neCool" role="switch" aria-checked="' + NE.cool + '" aria-labelledby="l-necool"></button>') + '</div>'
-    + '<p class="hint">' + sym('η', 'c*') + ' = 0.94. ' + (neOrifice() ? 'Orifice injector: 24 holes per side, ' + sym('C', 'd') + ' 0.66 (N2O, Dyer) or 0.7. ' : '') + infoBtn('The sizing uses the ideal chamber model; every number is yours to change. The jacket layout is scaled from the 1 kN example and needs tuning (Cooling page). The new design starts with a hot-wall limit' + (LIST.liners && LIST.liners.IN718 && LIST.liners.IN718.strength_end ? ' of ' + kv('T', LIST.liners.IN718.strength_end.value, 0) + ' (the end of the held IN718 strength data)' : '') + '; change it under Limits of this design.') + '</p><div class="btnrow"><button class="btn prom" id="neGo">Create the engine</button></div><div class="hint bad" id="neErr" hidden></div>'
+    + '<p class="hint">' + sym('η', 'c*') + ' = 0.94. ' + (neOrifice() ? 'Orifice injector: 24 holes per side, ' + sym('C', 'd') + ' 0.66 (N2O, Dyer) or 0.7. ' : '') + infoBtn('The sizing uses the ideal chamber model. Every number is yours to change. The jacket layout is scaled from the 1 kN example and needs tuning (Cooling page). The new design starts with a hot-wall limit' + (LIST.liners && LIST.liners.IN718 && LIST.liners.IN718.strength_end ? ' of ' + kv('T', LIST.liners.IN718.strength_end.value, 0) + ' (the end of the held IN718 strength data)' : '') + '. Change it under Limits of this design.') + '</p><div class="btnrow"><button class="btn prom" id="neGo">Create the engine</button></div><div class="hint bad" id="neErr" hidden></div>'
 }
 function newEngineConfig() {
   const th = NE.thrust, pc = NE.pc * 1e5, s = Math.sqrt(th / 1000 * 50e5 / pc), name = NE.name.trim(), cool = NE.cool && !neWater();
@@ -141,7 +141,7 @@ function newEngineConfig() {
     c.feed = { p_fuel_delivery: pc * 1.5, p_ox_delivery: pox, dp_inj_over_pc_fuel: 0.2, dp_inj_over_pc_ox: NE.ox === 'N2O' ? NE.dpOx : 0.2 }
   }
   if (neOrifice()) c.orifice_injector = { n_holes_ox: 24, n_holes_fuel: 24, cd_ox: NE.ox === 'N2O' ? 0.66 : 0.7, cd_fuel: 0.7, n2o_model: 'nhne' };
-  const se = LIST.liners && LIST.liners.IN718 && LIST.liners.IN718.strength_end; if (se && cool) c.limits = { T_wg_max: { max: se.value, unit: 'K', label: 'Hot wall, end of strength data', source: se.source + '; the starting value for a new design', material: 'IN718' } };
+  const se = LIST.liners && LIST.liners.IN718 && LIST.liners.IN718.strength_end; if (se && cool) c.limits = { T_wg_max: { max: se.value, unit: 'K', label: 'Hot wall, end of strength data', source: se.source + '. The starting value for a new design', material: 'IN718' } };
   return c
 }
 document.addEventListener('input', e => { const el = e.target, id = el.dataset && el.dataset.ne; if (!id) return; if (id === 'name') NE.name = el.value; else { const v = num(el.value); if (id === 'water') { if (isNum(v) && v >= 0 && v < 50) { NE.water = v / 100; $('neGo') && $('neGo').closest('#newEng') && neRe() } } else if (isNum(v) && v > 0) { NE[id] = id === 'thrust' ? KIND.F.from(v) : id === 'pc' ? KIND.P.from(v) / 1e5 : id === 'oxT' ? KIND.T.from(v) : v; if (NE.ox === 'N2O' && (id === 'oxT' || id === 'pc' || id === 'dpOx')) debN2o() } } });
@@ -152,6 +152,6 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#neCool')) { NE.cool = !NE.cool; $('neCool').setAttribute('aria-checked', NE.cool) }
   if (e.target.closest('#neGo')) { const er = $('neErr'); if (!nameOk(NE.name.trim())) { er.hidden = false; er.textContent = NAME_HELP; return } er.hidden = true; const go = async () => {
       await neN2o(); let cfg = newEngineConfig(), note = '';
-      if (NE.cool) { er.hidden = false; er.className = 'hint'; er.textContent = 'Checking that the jacket can be solved at these values...'; try { await api('POST', '/api/tier2', { config: cfg }) } catch (x) { delete cfg.cooling; delete cfg.feed; delete cfg.structures; note = 'The jacket could not be solved at these values (' + x.message + '). The engine was created without one; add a jacket on the Cooling page once the chamber pressure and thrust are settled.' } er.hidden = true; er.className = 'hint bad' }
+      if (NE.cool) { er.hidden = false; er.className = 'hint'; er.textContent = 'Checking that the jacket can be solved at these values...'; try { await api('POST', '/api/tier2', { config: cfg }) } catch (x) { delete cfg.cooling; delete cfg.feed; delete cfg.structures; note = 'The jacket could not be solved at these values (' + x.message + '). The engine was created without one. Add a jacket on the Cooling page once the chamber pressure and thrust are settled.' } er.hidden = true; er.className = 'hint bad' }
       engine.load(cfg, { kind: 'new', name: NE.name.trim() }); log('ok', 'New engine ' + NE.name); if (note) log('warn', note); NE.note = note; setPage('sizing') }; if (engine.dirty()) { modal('<h2>Discard unsaved changes?</h2><p>The current design has changes that are not saved.</p><div class="btnrow"><button class="btn prom" id="neDsc">Create anyway</button><button class="btn" data-close="1">Cancel</button></div>'); $('neDsc').onclick = () => { $('modal').hidden = true; go() } } else go() }
 });

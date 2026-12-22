@@ -122,7 +122,7 @@ def test_which_engine_the_held_lag_belongs_to():
     for a in (("LOX", "IPA", 0.0, "unlike_doublet"), ("LOX", "ETHANOL", 0.0, "coax_swirl"), ("LOX", "ETHANOL", 0.1, "unlike_doublet"), ("N2O", "ETHANOL", 0.0, "unlike_doublet"),
               ("LOX", "ETHANOL", 0.0, None)):
         ok, text = chug.lag_match(*a)
-        assert not ok and "LOX/ethanol, unlike doublet" in text and "this engine: " in text
+        assert not ok and "LOX/ethanol, unlike doublet" in text and "This engine: " in text
 
 
 @pytest.mark.parametrize("state,status,overall", [(0, "ok", "ok"), (1, "unvalidated", "unvalidated"), (2, "fail", "fail"), (3, "unvalidated", "unvalidated"),

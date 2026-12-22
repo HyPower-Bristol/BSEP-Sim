@@ -239,7 +239,7 @@ def _sensitivity(a, cfg):
     from bsep_sim.optimise.sensitivity import sensitivity
     r = sensitivity(cfg, inputs=a.inputs, step=a.step, outputs=a.outputs, ipa_table=a.ipa_table, workers=a.workers,
                     progress=lambda i, n: print(f"  analysis {i}/{n}", file=sys.stderr, flush=True))
-    print(f"{r.label}\n\ndesign {r.config_name}; tier: {r.tier}; {1 + 2 * len(r.inputs)} analyses in {r.seconds:.0f} s" + ("; IPA property table" if r.ipa_table else "") + "\n")
+    print(f"{r.label}\n\ndesign {r.config_name}. Tier: {r.tier}. {1 + 2 * len(r.inputs)} analyses in {r.seconds:.0f} s" + (", IPA property table" if r.ipa_table else "") + "\n")
     _table([dict(input=i["name"], unit=i["unit"], base=i["x0"], step=i["step"], low=i["x_lo"], high=i["x_hi"]) for i in r.inputs], fmt=".5g")
     for i in r.inputs:
         for w in i["failed"]:
@@ -280,7 +280,7 @@ def parser():
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="command")
     c = sub.add_parser("check", help="validate a config and list what it will compute")
     c.add_argument("config")
-    r = sub.add_parser("run", help="steady analysis; writes a run folder")
+    r = sub.add_parser("run", help="steady analysis. Writes a run folder")
     r.add_argument("config")
     r.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>)")
     r.add_argument("--no-regen", action="store_true")
@@ -288,7 +288,7 @@ def parser():
     p.add_argument("config")
     p.add_argument("-o", "--out", default=None, help="report folder (default runs/<name>_report)")
     p.add_argument("--format", default="html,md", help="comma list of html, md, pdf (default html,md)")
-    p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4; text and tables vector, figures 300 dpi)")
+    p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4, text and tables vector, figures 300 dpi)")
     p.add_argument("--quick", action="store_true", help="skip the residual band and the transient")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
@@ -300,7 +300,7 @@ def parser():
     t.add_argument("--stress", action="store_true", help="also the structures screen at each start-up snapshot")
     t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
-                   "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
+                   "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept)")
     gs = sub.add_parser("gas", help="combustion products (mole fractions) at chamber, throat and exit, chamber Mach number, freeze point against frozen and equilibrium flow")
     gs.add_argument("config")
     gs.add_argument("--freeze", type=float, nargs="*", default=None, metavar="EPS", help="also the performance for these freeze area ratios (1 = throat)")
@@ -321,7 +321,7 @@ def parser():
     tk.add_argument("--x", type=float, required=True, metavar="MM", help="axial position from the throat, mm (nearest march station)")
     tk.add_argument("--depth", type=float, nargs="+", required=True, metavar="MM", help="depth(s) from the hot wall, mm")
     tk.add_argument("--angle", type=float, default=None, metavar="DEG", help="circumferential angle from a channel centreline "
-                    "(0 = under a channel, half the channel pitch = rib centre; default rib centre)")
+                    "(0 = under a channel, half the channel pitch = rib centre, default rib centre)")
     tk.add_argument("--model", choices=("auto", "2d", "1d"), default="auto")
     tk.add_argument("--gas-scale", type=float, default=1.0, help="multiplier on the gas-side heat transfer (scenario)")
     tk.add_argument("--reading", type=float, default=None, metavar="K", help="infer T_wg and q from this reading at the first --depth")
@@ -330,7 +330,7 @@ def parser():
     tk.add_argument("--tau", type=float, default=None, metavar="S", help="junction time constant: run the transient and report the lagged reading")
     tk.add_argument("--closeout-node", action="store_true", help="--tau: use the closeout node instead of a liner depth")
     un = sub.add_parser("uncooled", help="the chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall (docs/models/heat-uncooled.md)")
-    un.add_argument("config", help="its cooling block is left out; its uncooled block is used when there is one")
+    un.add_argument("config", help="its cooling block is left out. Its uncooled block is used when there is one")
     un.add_argument("--concept", choices=["heat_sink", "radiation", "ablative"], default=None)
     un.add_argument("--thickness", type=float, default=None, metavar="MM", help="one wall thickness")
     un.add_argument("--material", default=None, help="liner condition name (default the config's liner)")
@@ -361,7 +361,7 @@ def parser():
     _add_cold_flow(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
-    d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
+    d.add_argument("-o", "--out", default=None, help="output path or stem. Writes .pdf and .html (default runs/<name>_datasheet.pdf)")
     se = sub.add_parser("sensitivity", help="one-at-a-time what-if sensitivity of the design: dOutput/dInput and tornado data (no uncertainty stated)")
     se.add_argument("config")
     se.add_argument("--step", default="5%", help="default step, relative ('5%%'); each input may carry its own: pc=2%%, n_channels=1, coolant_T_in=10 (input's unit)")
@@ -369,7 +369,7 @@ def parser():
     se.add_argument("--inputs", nargs="+", default=None, help="inputs, or name=step (default all that the config has): " + ", ".join(_SENS_INPUTS))
     se.add_argument("--outputs", nargs="+", default=None, help="metric names (default: ideal and delivered Isp, delivered thrust, peak hot wall, coolant out T, jacket dp, fuel pressure margin, min yield SF)")
     se.add_argument("--workers", type=int, default=4, help="worker processes (1 = in this process)")
-    se.add_argument("--ipa-table", action="store_true", help="IPA property table (about 20x faster; wall differs by about 0.1 K)")
+    se.add_argument("--ipa-table", action="store_true", help="IPA property table (about 20x faster, wall differs by about 0.1 K)")
     se.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_sensitivity.csv)")
     se.add_argument("--json", default=None, help="also write the full result as JSON")
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
@@ -443,7 +443,7 @@ def parser():
                     help="grid = O/F x Pc x eps table; others = standard sweeps (docs/models/optimise.md); nested = up to 4 of the value flags")
     for f, h in (("of", "mixture ratio(s)"), ("pc", "bar"), ("eps", "area ratio(s)"), ("alt", "altitude(s), m"), ("lstar", "L*, m"),
                  ("thrust", "thrust target(s), N"), ("rt", "throat radius, mm"), ("tank-l", "fuel tank volume(s), L (burn)"), ("ox-tank-l", "oxidiser tank volume(s), L (burn)")):
-        sw.add_argument(f"--{f}", nargs="+", default=None, help=h + "; values or lo:hi:n")
+        sw.add_argument(f"--{f}", nargs="+", default=None, help=h + ". Values or lo:hi:n")
     sw.add_argument("--frozen", choices=["shifting", "frozen", "both"], default=None, help="expansion for of/nested sweeps (of: both)")
     sw.add_argument("--usable", type=float, default=1.0, help="burn: usable fraction of tank volume")
     sw.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_sweep.csv)")
@@ -464,7 +464,7 @@ def parser():
     ex = sub.add_parser("examples", help="worked examples from books and reports, with the printed answer beside the program's own")
     ex.add_argument("id", nargs="?", help="one example, in full. Left out, all are listed")
     ex.add_argument("--csv", help="write every answer to this file")
-    sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
+    sub.add_parser("verify", help="verification registry. Further arguments go to it (--csv, --md)")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
     mg = sub.add_parser("migrate", help="upgrade an older design or as-built engine file to the current schema: shows the diff, "
@@ -495,7 +495,7 @@ def _check(a, cfg):
     for name, on in parts:
         print(f"  [{'x' if on else ' '}] {name}")
     if cfg.cooling is not None and cfg.cooling[0].p_in is None and cfg.feed is None:
-        print("  note: cooling p_in is null but there is no feed block; the analysis will stop (needs dP_inj/Pc)")
+        print("  note: cooling p_in is null but there is no feed block. The analysis will stop (needs dP_inj/Pc)")
     return 0
 
 
@@ -553,8 +553,8 @@ def _tc(a, cfg):
         r = T.forward(res, a.x, d, a.angle, a.gas_scale, a.model)
         flags += [f for f in r.pop("flags") if f not in flags]
         rows.append(r)
-    print(f"station x = {rows[0]['x_mm']:.3f} mm, {rows[0]['model']} model; liner {rows[0]['liner_mm']:.2f} mm, channel layer "
-          f"{rows[0]['channel_height_mm']:.2f} mm, closeout {rows[0]['closeout_mm']:.2f} mm; march T_wg {rows[0]['march_T_wg_K']:.1f} K, "
+    print(f"station x = {rows[0]['x_mm']:.3f} mm, {rows[0]['model']} model. Liner {rows[0]['liner_mm']:.2f} mm, channel layer "
+          f"{rows[0]['channel_height_mm']:.2f} mm, closeout {rows[0]['closeout_mm']:.2f} mm. March T_wg {rows[0]['march_T_wg_K']:.1f} K, "
           f"q {rows[0]['march_q_W_m2'] / 1e6:.3f} MW/m2, T_b {rows[0]['T_b_K']:.1f} K")
     _table(rows, ["depth_mm", "component", "s_mm", "reading_K", "reading_1d_K", "T_wg_K", "q_W_m2"])
     if a.reading is not None:
@@ -844,7 +844,7 @@ def _dispatch(a, cfg):
         from bsep_sim.engine.analysis import startup_stress, transient
         from bsep_sim.engine.config import Transient
         if cfg.transient is None:
-            print("bsep transient: no transient block; using the schema-default ramp profile", file=sys.stderr)
+            print("bsep transient: no transient block. Using the schema-default ramp profile", file=sys.stderr)
         res = _analyze(cfg)
         tcfg = cfg.transient or Transient()
         if a.profile:
@@ -865,8 +865,8 @@ def _dispatch(a, cfg):
             print(f"\nstart-up stress: {len(rows)} snapshots, {len(ok)} inside the material tables")
             if ok:
                 w = min(ok, key=lambda r: r["min_sf_yield"])
-                print(f"  min yield SF {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, x = {w['x_min_sf_mm']:.1f} mm; "
-                      f"max hot-face Melan {max(r['max_melan_hot'] for r in ok):.3f}")
+                print(f"  min yield SF {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, x = {w['x_min_sf_mm']:.1f} mm. "
+                      f"Max hot-face Melan {max(r['max_melan_hot'] for r in ok):.3f}")
         print(f"\nwritten to {out}")
     elif a.cmd == "mass":
         return _mass(a, cfg)
@@ -943,8 +943,8 @@ def _dispatch(a, cfg):
     elif a.cmd == "injector":
         from bsep_sim.injector import design
         if cfg.injector is None and cfg.orifice_injector is None:
-            raise ValueError("no injector block in the config (injector: n_elements and t_post; or orifice_injector: "
-                             "hole counts and Cd; see `bsep schema`)")
+            raise ValueError("no injector block in the config (injector: n_elements and t_post, or orifice_injector: "
+                             "hole counts and Cd, see `bsep schema`)")
         res = _analyze(cfg)
         cstar = None
         if a.cstar:

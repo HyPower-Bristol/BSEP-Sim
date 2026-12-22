@@ -79,7 +79,7 @@ bsep report CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Report folder (default runs/&lt;name>_report) |  |
 | `--format FORMAT` | Comma list of html, md, pdf (default html,md) |  |
-| `--pdf` | Also write report.pdf (A4. Text and tables vector, figures 300 dpi) |  |
+| `--pdf` | Also write report.pdf (A4, text and tables vector, figures 300 dpi) |  |
 | `--quick` | Skip the residual band and the transient |  |
 | `--no-band` | Leave out the residual band |  |
 | `--no-transient` | Leave out the start-up and shutdown |  |
@@ -353,7 +353,7 @@ bsep tc CONFIG [options]
 |---|---|---|
 | `--x MM` | Axial position from the throat, mm (nearest march station) |  |
 | `--depth MM` | Depth(s) from the hot wall, mm |  |
-| `--angle DEG` | Circumferential angle from a channel centreline (0 = under a channel, half the channel pitch = rib centre. Default rib centre) |  |
+| `--angle DEG` | Circumferential angle from a channel centreline (0 = under a channel, half the channel pitch = rib centre, default rib centre) |  |
 | `--model auto\|2d\|1d` | Wall model for the reading | `auto` |
 | `--gas-scale GAS_SCALE` | Multiplier on the gas-side heat transfer (scenario) | `1` |
 | `--reading K` | Infer T_wg and q from this reading at the first --depth |  |
@@ -562,7 +562,7 @@ bsep sensitivity CONFIG [options]
 | `--inputs INPUTS` | Inputs, or name=step (default all that the config has): pc, of, eta_cstar, thrust, channel_width, channel_height, n_channels, liner_thickness, roughness, coolant_T_in, gas_scale, delivery_pressure |  |
 | `--outputs OUTPUTS` | Metric names (default: ideal and delivered Isp, delivered thrust, peak hot wall, coolant out T, jacket dp, fuel pressure margin, min yield SF) |  |
 | `--workers WORKERS` | Worker processes (1 = in this process) | `4` |
-| `--ipa-table` | IPA property table (about 20x faster. Wall differs by about 0.1 K) |  |
+| `--ipa-table` | IPA property table (about 20x faster, wall differs by about 0.1 K) |  |
 | `-o, --out OUT` | CSV path (default runs/&lt;name>_sensitivity.csv) |  |
 | `--json JSON` | Also write the full result as JSON |  |
 | `--svg SVG` | Folder for one tornado SVG per output |  |
@@ -689,7 +689,7 @@ bsep fire HARDWARE [options]
 | `--label LABEL` | Name to print with the result | `` |
 | `--extend SPEC` | Bolt-on nozzle extension from the existing exit, 'key=value,...': eps= \| pe_bar= \| length_mm= . Shape=conical\|parabola\|bell. Alpha_deg=. Theta_e_deg=. Cooling=radiation\|heat_sink\|regen. Emissivity=. Thickness_mm=. Burn=. T_sink=. Material=IN718\|CuCrZr |  |
 | `--cut SPEC` | Nozzle cut back: eps= \| pe_bar= \| length_mm= (divergent length from the throat) |  |
-| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter. Omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
+| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter, omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
 | `--startup` | Also the start-up transient (slow) |  |
 | `--fast` | Skip the boundary-layer and kinetics loss models |  |
 | `--json JSON` | Write the full prediction (with station arrays) as JSON |  |
@@ -713,7 +713,7 @@ bsep envelope HARDWARE [options]
 | `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
 | `--extend SPEC` | Bolt-on nozzle extension from the existing exit, 'key=value,...': eps= \| pe_bar= \| length_mm= . Shape=conical\|parabola\|bell. Alpha_deg=. Theta_e_deg=. Cooling=radiation\|heat_sink\|regen. Emissivity=. Thickness_mm=. Burn=. T_sink=. Material=IN718\|CuCrZr |  |
 | `--cut SPEC` | Nozzle cut back: eps= \| pe_bar= \| length_mm= (divergent length from the throat) |  |
-| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter. Omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
+| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter, omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
 | `--pc PC` | Node Pc, bar: lo:hi:n or a comma list | `20:60:5` |
 | `--of OF` | Node O/F: lo:hi:n or a comma list | `1.2:1.9:4` |
 | `--axis pc\|mdot` | Vertical axis of the map, chamber pressure or fuel flow | `pc` |
@@ -780,7 +780,7 @@ bsep compare-fire HARDWARE MEASURED [options]
 | `MEASURED` | .h5 (needs --channels), a 100 Hz reduction CSV, or a tests CSV with --test-id | |
 | `--test-id TEST_ID` | Row of the tests file to use |  |
 | `--channels CHANNELS` | h5: 'pc=PTX101,p_jacket_in=PTX104,T_jacket_in=TCX101,p_jacket_out=PTX105,T_jacket_out=TCX106' |  |
-| `--p-amb P_AMB` | Ambient pressure, bar abs (REQUIRED in practice: gauge channels. Default 1.01325 is a stated value) |  |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (REQUIRED in practice: gauge channels, default 1.01325 is a stated value) |  |
 | `--label LABEL` | Name to print with the result |  |
 | `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
 | `--coolant-fraction COOLANT_FRACTION` | Fraction of the fuel through the jacket (film routing) |  |

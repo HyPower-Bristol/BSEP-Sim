@@ -132,7 +132,7 @@ def restore_design(token):
         raise InputError([dict(path="token", message="that design is not in the trash")])
     dst = safe_child(DESIGNS, m.group(1))
     if dst.exists():
-        raise InputError([dict(path="name", message=f"design {m.group(1)!r} exists; rename it first")])
+        raise InputError([dict(path="name", message=f"design {m.group(1)!r} exists. Rename it first")])
     src.rename(dst)
     return dict(name=m.group(1), restored=True)
 

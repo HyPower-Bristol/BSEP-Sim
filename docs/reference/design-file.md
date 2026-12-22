@@ -50,7 +50,7 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | `operating.ox_T` | Oxidiser injection temperature, K. None = CEA LOx at 90.17 K. Required for N2O (tank temperature, below 309.5 K) | K |  |
 | `operating.ox_p` | Oxidiser injection pressure, Pa. N2O: None or below p_sat(ox_T) = saturated liquid at ox_T (enthalpy of the CEA card) | Pa |  |
 | `operating.frozen` | CEA nozzle expansion: False = shifting equilibrium |  | no |
-| `operating.freeze_eps` | Freeze point: equilibrium to this area ratio, composition held from there on (1 = throat. None = no freeze point. Not with frozen) |  |  |
+| `operating.freeze_eps` | Freeze point: equilibrium to this area ratio, composition held from there on (1 = throat, None = no freeze point, not with frozen) |  |  |
 | `operating.finite_area` | Finite-area combustor: the gas is heated while it moves, so the nozzle runs from a lower stagnation pressure than the injector end (CEA, at the contraction ratio of the chamber) |  | no |
 
 ## `chamber`
@@ -116,7 +116,7 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].roof_helix_at` | Radius at which the roof angle sees the helix: a constant-pitch helix is steeper at the closeout than at the liner, so 'closeout' sizes the roof for the steeper angle: `liner`, `closeout` |  | `liner` |
 | `cooling[].build` | Print direction, used with roof_overhang_deg and roughness_orientation: `nozzle_up`, `nozzle_down` |  | `nozzle_up` |
 | `cooling[].roughness_orientation.curve` | Published Ra(xi) table: `composite`, `stimpson2016`, `raeymaekers2025_2c`, `kasperovich2021_lsm`, `kasperovich2021_lsm_opt` |  | `composite` |
-| `cooling[].roughness_orientation.points` | Profile points [x / r_t, value]. [[xi deg, Ra m], ...] replaces curve. Xi is the angle between the outward face normal and the build direction |  |  |
+| `cooling[].roughness_orientation.points` | Profile points [x / r_t, value]. [[xi deg, Ra m], ...] replaces curve. xi is the angle between the outward face normal and the build direction |  |  |
 | `cooling[].roughness_orientation.mix` | Ra: Eq 9 of the perimeter-weighted Ra (basis of Eq 9). Ks: mean of per-face ks. F: mean of per-face friction factors: `ra`, `ks`, `f` |  | `ra` |
 | `cooling[].corner_fillet` | Channel corner radius, m (steady march only) | m | `0` |
 | `cooling[].direction` | Against the gas or with it: `counter`, `co` |  | `counter` |
@@ -370,8 +370,8 @@ A ceramic coating on the hot wall. See [Extra cooling checks](../models/heat-sur
 | `coating.conductivity` | Conductivity of the coating | W/(m K) | **Needed** |
 | `coating.bond_thickness` | Bond coat thickness, m (0 = bond line at the metal) |  | `0` |
 | `coating.bond_conductivity` | Bond coat conductivity, W/(m K). Needed if bond_thickness > 0 |  |  |
-| `coating.bond_T_limit` | Bond-line temperature limit, K (user's. None assumed) |  |  |
-| `coating.surface_T_limit` | Coating surface temperature limit, K (user's. None assumed) |  |  |
+| `coating.bond_T_limit` | Bond-line temperature limit, K (user's, none assumed) |  |  |
+| `coating.surface_T_limit` | Coating surface temperature limit, K (user's, none assumed) |  |  |
 
 ## `channel_fault`
 
@@ -412,8 +412,8 @@ Heat transfer from the gas. See [Gas-side convection](../models/heat-gas-side.md
 | `gas_side.roughness.smooth_below` | Hydraulically smooth criterion: ks+ &lt; 5 (Nikuradse), ks+ &lt; 20 (sublayer height, Boldman 1970) or none: `nikuradse_5`, `boldman_20`, `none` |  | `nikuradse_5` |
 | `gas_side.model` | Gas-side model: Bartz Eq 7 (default) or the integral boundary-layer march from the injector face (Elliott, Bartz and Silver method as described in Bartz 1965): `bartz`, `integral` |  | `bartz` |
 | `gas_side.integral_cf` | Integral model skin-friction property basis: adiabatic-wall (JPL TR 32-415 'properties as in Ref. 11') or film temperature: `adiabatic`, `film` |  | `adiabatic` |
-| `gas_side.integral_n` | Integral model Stanton interaction exponent n (Bartz 1965 selected 0.1. Limits 0 and 0.25) |  | `0.1` |
-| `gas_side.integral_re_theta0` | Integral model: momentum-thickness Reynolds number at the injector face (425 = start of the Coles table. An assumption for a combustor face) |  | `425` |
+| `gas_side.integral_n` | Integral model Stanton interaction exponent n (Bartz 1965 selected 0.1, limits 0 and 0.25) |  | `0.1` |
+| `gas_side.integral_re_theta0` | Integral model: momentum-thickness Reynolds number at the injector face (425 = start of the Coles table, an assumption for a combustor face) |  | `425` |
 
 ## `transient`
 

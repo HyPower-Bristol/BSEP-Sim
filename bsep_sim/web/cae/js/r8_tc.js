@@ -142,7 +142,7 @@
     return stl(t, pRead()) + tbl + line + info + flags(d);
   };
   const readHTML = (t, host) => {
-    if (!t) return '<div class="hint">Press Predict readings. Each depth takes about 1 s; the heat-load bands re-run the cooling march once per basis.</div>';
+    if (!t) return '<div class="hint">Press Predict readings. Each depth takes about 1 s. The heat-load bands re-run the cooling march once per basis.</div>';
     if (t.busy && !t.d) return busy(t); if (t.err) return err(t); const d = t.d; if (!d) return '';
     if (d.stations || d.bands) return multiHTML(t);
     const rd = d.readings.slice().sort((a, b) => a.depth_mm - b.depth_mm), r0 = rd[0], comp = { liner: 'Liner', rib: 'Rib', closeout: 'Closeout' };
@@ -165,7 +165,7 @@
     const r = d.inverse_single, p = d.inverse_pair, ref = d.readings && d.readings[0], rows = [];
     if (r) { rows.push(row('Hot wall inferred from the reading', kd('T', r.T_wg_K, 0), ku('T'), 'tc-inverse'), row('Heat flux inferred', fmt(r.q_W_m2 / 1e6, 2), 'MW/m²', 'tc-inverse'), row('Gas-side scale implied', fmt(r.gas_scale, 2), '', 'tc-inverse')); if (ref) rows.push(row('Design march, hot wall', kd('T', ref.march_T_wg_K, 0), ku('T'), 'wall-temp', 'idle'), row('Design march, heat flux', fmt(ref.march_q_W_m2 / 1e6, 2), 'MW/m²', 'heat-load', 'idle')); }
     if (p) rows.push(row('Hot wall inferred from the pair', kd('T', p.T_wg_K, 0), ku('T'), 'tc-inverse'), row('Heat flux inferred', fmt(p.q_W_m2 / 1e6, 2), 'MW/m²', 'tc-inverse'));
-    return stl(t, pInv()) + tab('Inferred at x ' + fmt((r || p || {}).x_mm != null ? (r || p).x_mm : xNow(), 2) + ' mm', rows) + (r ? '<div class="hint">The implied gas-side scale depends on the model; it does not measure the gas side.</div>' : '') + flags(r || p);
+    return stl(t, pInv()) + tab('Inferred at x ' + fmt((r || p || {}).x_mm != null ? (r || p).x_mm : xNow(), 2) + ' mm', rows) + (r ? '<div class="hint">The implied gas-side scale depends on the model. It does not measure the gas side.</div>' : '') + flags(r || p);
   };
   const lagHTML = (t, host) => {
     if (!t) return ''; if (t.busy && !t.d) return busy(t); if (t.err) return err(t); const d = t.d && t.d.response; if (!d) return '';

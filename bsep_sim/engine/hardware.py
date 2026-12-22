@@ -111,14 +111,14 @@ class AsBuilt(_M):
     channel_height: ChannelValue = Field(None, description="measured channel height (radial depth), m, as channel_width")
     wall_thickness: ChannelValue = Field(None, description="measured hot-wall (liner) thickness between gas and channel, m, "
                                          "as channel_width")
-    roughness_ra: ChannelValue = Field(None, description="measured channel-surface Ra, m (not um), as channel_width; the "
+    roughness_ra: ChannelValue = Field(None, description="measured channel-surface Ra, m (not um), as channel_width. The "
                                        "march takes one Ra, so a per-station list is averaged (flagged)")
     channel_circuit: int = Field(0, ge=0, description="which cooling circuit the channel measurements belong to")
     channel_source: str = ""
     cda_fuel: CdAValue | None = None
     cda_ox: CdAValue | None = None
     cda_water_to_propellant: float = Field(1.0, gt=0, description="F: propellant CdA = F x water CdA (held model, "
-                                           "1.000-1.003; no hot-flow test of it)")
+                                           "1.000-1.003, no hot-flow test of it)")
     jacket_dp: list[JacketDpPoint] = Field(default_factory=list, description="measured jacket dp against flow")
     notes: str = ""
 
@@ -174,7 +174,7 @@ class Limits(_M):
     chf_margin_min: float = Field(1.0, gt=0, description="minimum CHF / coolant heat flux (Meyer 1998)")
     chf_margin_caution: float = Field(1.2, gt=0, description="Meyer 1998 in-sample scatter +-20 %")
     separation_margin: float = Field(1.2, gt=0, description="pe / p_sep: SP-8120 sec 3.1.2.1.3 margin rule (20 %)")
-    wall_2d_offset: float = Field(0.0, description="K added to the 1-D hot-wall result (2-D section offset; 0 = none)")
+    wall_2d_offset: float = Field(0.0, description="K added to the 1-D hot-wall result (2-D section offset, 0 = none)")
     source: dict[str, str] = Field(default_factory=dict)
 
 
@@ -297,7 +297,7 @@ class Hardware(_M):
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("# BSEP-Sim as-built engine file (bsep_sim.engine.hardware). Edit the as_built block after\n"
-                     "# measuring; the frozen design block is the record of what was built.\n"
+                     "# measuring. The frozen design block is the record of what was built.\n"
                      + yaml.safe_dump(self.model_dump(mode="json"), sort_keys=False, default_flow_style=None,
                                       width=120), encoding="utf-8")
         return p
@@ -334,7 +334,7 @@ def _check_contour(a: np.ndarray, path) -> np.ndarray:
         raise ValueError(f"{path}: r must be > 0")
     i = int(np.argmin(a[:, 1]))
     if i in (0, len(a) - 1):
-        raise ValueError(f"{path}: minimum radius at an end point; the contour must run injector to exit through a throat")
+        raise ValueError(f"{path}: minimum radius at an end point. The contour must run injector to exit through a throat")
     if a[0, 1] < a[i, 1] * 1.05 or a[-1, 1] < a[i, 1] * 1.05:
         raise ValueError(f"{path}: chamber and exit radii must exceed the throat radius")
     return a
@@ -491,7 +491,7 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
         if f is not None:
             st = Stand(name="from the config feed block", p_fuel_max=f.p_fuel_delivery, p_ox_max=f.p_ox_delivery,
                        mdot_fuel_max=f.mdot_fuel_max, mdot_ox_max=f.mdot_ox_max,
-                       source={"p_fuel_max": "config feed.p_fuel_delivery (design delivery pressure; stand confirmation "
+                       source={"p_fuel_max": "config feed.p_fuel_delivery (design delivery pressure, stand confirmation "
                                              "may be pending)",
                                "p_ox_max": "config feed.p_ox_delivery",
                                "mdot_fuel_max": "config feed.mdot_fuel_max", "mdot_ox_max": "config feed.mdot_ox_max",
@@ -519,8 +519,8 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
                     k_lines_fuel=k_lf, k_lines_ox=k_lo, orifice_cda_fuel=orif_f, orifice_cda_ox=orif_o,
                     silica_thickness=sil, silica_conductivity=cfg.deposit.conductivity if cfg.deposit else 0.62,
                     closeout_thickness=co_t, stand=st, limits=lim, as_built=as_built or AsBuilt(), notes=notes,
-                    frozen_from=(f"{cfg.name}; design point Pc {o.pc / 1e5:g} bar, O/F {o.of:g}"
-                                 + ("; imported contour" if contour_csv else "")))
+                    frozen_from=(f"{cfg.name}. Design point Pc {o.pc / 1e5:g} bar, O/F {o.of:g}"
+                                 + (". Imported contour" if contour_csv else "")))
 
 
 def default_limits(cfg: EngineConfig) -> Limits:

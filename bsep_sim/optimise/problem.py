@@ -242,7 +242,7 @@ class Problem:
                 return [c[n] / v - 1.0 for n, v in todo]
             r = root(res, np.log(start), method="hybr", tol=1e-12)
             if len(keys) < len(todo) or not r.success or max(abs(np.array(r.fun))) > 1e-8:
-                raise StateError(f"no solution for {', '.join(n for n, _ in todo)} with {', '.join(keys) or 'nothing'} free; loosen one of them", [n for n, _ in todo])
+                raise StateError(f"no solution for {', '.join(n for n, _ in todo)} with {', '.join(keys) or 'nothing'} free. Loosen one of them", [n for n, _ in todo])
             x.update(dict(zip(keys, np.exp(r.x))))
         return x
 
@@ -266,7 +266,7 @@ class Problem:
         if n == "thrust" and "d_t" in x and "pc" in x and k != "pc":
             cf = v / (x["pc"] * math.pi * (x["d_t"] / 2) ** 2)
             cmax = max(self._eval_chain({**x, k: t})["cf"] for t in np.geomspace(lo, hi, 200))
-            msg += f" Thrust {v:.5g} N on this throat and Pc needs Cf {cf:.4g}; the highest Cf in the range is {cmax:.4g}. Raise Pc or the throat."
+            msg += f" Thrust {v:.5g} N on this throat and Pc needs Cf {cf:.4g}. The highest Cf in the range is {cmax:.4g}. Raise Pc or the throat."
         return msg
 
     # -- solve -------------------------------------------------------------------------------------------------------------
@@ -388,7 +388,7 @@ class Problem:
         tm = [n for n in self.eq if self.kind[n] == "metric"]
         rm = [n for n in self.eq if self.kind[n] == "result"]
         if rm:
-            raise StateError(f"results {rm} cannot be mixed with full-analysis metrics here; use the metric names (thrust_N, mdot_kg_s, isp_ideal_s)", rm)
+            raise StateError(f"results {rm} cannot be mixed with full-analysis metrics here. Use the metric names (thrust_N, mdot_kg_s, isp_ideal_s)", rm)
         patch = {**patch, **self.extra.get("set", {})}
         spec_kw = dict(name="problem", base=base, set={**patch}, cases=self.extra.get("cases", {}), macros=self.extra.get("macros", {}),
                        metric_params=self.extra.get("metric_params", {}), variables=vs or [Variable(path="operating.of", low=0.1, high=9.0)], ipa_table=self.ipa_table)

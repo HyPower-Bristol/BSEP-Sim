@@ -11,7 +11,7 @@ N2O_HAZARD = ("N2O DECOMPOSITION HAZARD: positive heat of formation (+81.6 kJ/mo
               "exothermically (2 N2O -> 2 N2 + O2) and runaway decomposition has burst vessels in hybrid-rocket systems "
               "(Waxman et al. 2013, NASA NTRS 20190001326, citing Karabeyoglu et al. 2008): clean to oxygen-system standard, "
               "keep vapour out of lines upstream of the injector, avoid adiabatic compression of the ullage. Hazard "
-              "screen only; no ignition or decomposition-propagation limit is computed")
+              "screen only. No ignition or decomposition-propagation limit is computed")
 
 
 def assess(res):
@@ -27,8 +27,8 @@ def assess(res):
             flags.append(f"N2O tank {o.ox_T:.1f} K is within {100 * (1 - N2O_NEAR_CRITICAL_TR):.0f} % of the critical "
                          f"temperature {n2o.T_CRIT:.2f} K: liquid density and vapour pressure change steeply "
                          "(p_sat and rho_l are EOS values, Lemmon & Span 2006)")
-        flags.append(f"N2O feed: self-pressurised, saturated liquid at {o.ox_T:.1f} K, p_sat {ps / 1e5:.1f} bar; "
-                     "N2O is not offered as a regen coolant (CoolProp has no N2O conductivity model; no sourced "
+        flags.append(f"N2O feed: self-pressurised, saturated liquid at {o.ox_T:.1f} K, p_sat {ps / 1e5:.1f} bar. "
+                     "N2O is not offered as a regen coolant (CoolProp has no N2O conductivity model, no sourced "
                      "heat-transfer properties)")
         if f is not None:
             p_req = o.pc * (1 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox
@@ -39,10 +39,10 @@ def assess(res):
                              "pressurant/supercharge or a warmer tank, which raises p_sat steeply)")
             if f.p_ox_delivery > ps * 1.001:
                 flags.append(f"FEED: p_ox_delivery {f.p_ox_delivery / 1e5:.1f} bar exceeds p_sat {ps / 1e5:.1f} bar: "
-                             "supercharged tank; liquid is subcooled by the excess")
+                             "supercharged tank. Liquid is subcooled by the excess")
     if o.fuel_water:
         flags.append(f"fuel is {100 * (1 - o.fuel_water):.0f} % {o.fuel} / {100 * o.fuel_water:.0f} % water by mass: CEA "
-                     "mixture card exact by composition, excess enthalpy of mixing neglected; cooling, injector and "
+                     "mixture card exact by composition, excess enthalpy of mixing neglected. Cooling, injector and "
                      "fixed-hardware models unavailable (no blend transport/density data held)")
     for side, u, T in (("fuel", o.user_fuel, o.fuel_T), ("oxidiser", o.user_oxidizer, o.ox_T)):
         if u is not None:
@@ -50,13 +50,13 @@ def assess(res):
             comp = userprop.decode(u.spec)["comp"]
             still = [c for c in comp if c["c"] is None and T is not None and abs(T - c["t"]) > 1.0]
             flags.append(f"USER PROPELLANT ({side}): {u.name}, enthalpy and formula are the user's input" + (", heat capacity not given: the enthalpy stays at its reference temperature "
-                         f"although the injection temperature is {T:.0f} K" if still else "") + "; no cooling properties, no hazard screen")
+                         f"although the injection temperature is {T:.0f} K" if still else "") + ". No cooling properties, no hazard screen")
     if o.fuel == "RP1":
         flags.append("RP1: CEA RP-1 card (C1H1.9423); fuel enthalpy off 298 K and any coolant properties use n-dodecane as "
                      "a surrogate: UNVALIDATED")
     if o.fuel == "METHANE":
-        flags.append("METHANE: liquid card from the Setzmann-Wagner EOS anchored to the CEA gas dfH; agrees with CEA's own "
+        flags.append("METHANE: liquid card from the Setzmann-Wagner EOS anchored to the CEA gas dfH. Agrees with CEA's own "
                      "CH4(L) card to 18 J/mol at 111.64 K (tests/test_propellants.py)")
     if (o.fuel, o.oxidizer) != ("IPA", "LOX"):
-        flags.append(f"propellants {o.oxidizer}/{o.fuel}: CEA cards in thermochem/cea.py; design results are LOx/IPA "
-                     "only; c* efficiency is an input value")
+        flags.append(f"propellants {o.oxidizer}/{o.fuel}: CEA cards in thermochem/cea.py. Design results are LOx/IPA "
+                     "only. c* efficiency is an input value")

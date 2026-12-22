@@ -56,7 +56,7 @@ CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coa
 
 def build(name):
     if name not in CASES:
-        raise of.OpenFOAMError(f"unknown case {name!r}; known: {', '.join(CASES)}")
+        raise of.OpenFOAMError(f"unknown case {name!r}. Known: {', '.join(CASES)}")
     case = CASES[name]()
     case.name = name
     return case
@@ -65,7 +65,7 @@ def build(name):
 def build_engine(config, kind="manifold_ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS):
     """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side."""
     if kind not in ENGINE_KINDS:
-        raise of.OpenFOAMError(f"unknown kind {kind!r}; known: {', '.join(ENGINE_KINDS)}")
+        raise of.OpenFOAMError(f"unknown kind {kind!r}. Known: {', '.join(ENGINE_KINDS)}")
     if not 8 <= cells_across <= 64 or not 10 <= iterations <= 50_000:
         raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
     ring = manifold_case.from_config(config)
@@ -100,7 +100,7 @@ def field(folder, plane):
     for p in ps:
         if p.name == plane:
             return fields.load(folder, p, rho)
-    raise of.OpenFOAMError(f"unknown plane {plane!r}; known: {', '.join(p.name for p in ps)}")
+    raise of.OpenFOAMError(f"unknown plane {plane!r}. Known: {', '.join(p.name for p in ps)}")
 
 
 def predict_case(case):

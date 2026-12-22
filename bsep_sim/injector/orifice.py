@@ -66,20 +66,20 @@ def size(res):
         label = f"N2O ({oi.n2o_model.upper()}, T {T1:.1f} K)"
         if p1o <= allm["p_sat"]:
             flags.append(f"N2O inlet {p1o / 1e5:.1f} bar is at or below p_sat {allm['p_sat'] / 1e5:.1f} bar: two-phase "
-                         "approach flow is possible; liquid properties are the saturated liquid at the tank temperature")
+                         "approach flow is possible. Liquid properties are the saturated liquid at the tank temperature")
         if allm["p2_over_psat"] < 0.8:
             flags.append(f"Pc/p_sat = {allm['p2_over_psat']:.2f} < ~0.8: critical (choked) flow expected, mass flow "
-                         "insensitive to Pc (Waxman et al. 2013 Fig 21; shown for orifices of large L/D; thin plates excluded)")
+                         "insensitive to Pc (Waxman et al. 2013 Fig 21, shown for orifices of large L/D, thin plates excluded)")
         elif allm["p2_over_psat"] >= 1.0:
             flags.append("Pc above p_sat: single-phase flow, all three models equal SPI")
         else:
             flags.append(f"Pc/p_sat = {allm['p2_over_psat']:.2f}: transition between single-phase and two-phase flow, "
                          "mass flow sensitive to Pc")
         spread = max(allm[m] for m in ("spi", "hem", "nhne")) / min(allm[m] for m in ("spi", "hem", "nhne")) - 1
-        flags.append(f"N2O model spread (SPI, HEM, NHNE) {100 * spread:.0f} % in mass flux at this state; NHNE source-stated "
+        flags.append(f"N2O model spread (SPI, HEM, NHNE) {100 * spread:.0f} % in mass flux at this state. NHNE source-stated "
                      "accuracy +-15 % (Dyer 2007, Cd 0.66) / +-10 % (Waxman 2013, Cd per injector): cold-flow the "
                      "injector at the design Pc/p_sat before trusting the area")
-        flags.append(f"Waxman 2013: Cd = {oi.cd_ox:g} here; measured SPI Cd 0.6-0.8 depends on hole diameter (falls with "
+        flags.append(f"Waxman 2013: Cd = {oi.cd_ox:g} here. Measured SPI Cd 0.6-0.8 depends on hole diameter (falls with "
                      "diameter) and inlet geometry, and the effective Cd falls in the two-phase regime")
     else:
         from bsep_sim.props import oxygen

@@ -97,7 +97,7 @@ def wall_fe_solver(root):
     det = dict(slab_fe_K=float(slab[1]), slab_exact_K=float(slab[2]), mesh_T_wg_K=m, mesh_96_minus_48_K=m[2] - m[1],
                plate_fe_MPa=plate[1], plate_exact_MPa=plate[2], source=f,
                locking_tests="none: numbers are from tools/verify_wall2d.py and tools/verify_wall_fea.py runs recorded in the doc")
-    return ("VERIFIED", f"slab {slab[1]} vs exact {slab[2]} K; mesh 24/48/96 {m[0]}/{m[1]}/{m[2]} K; plate {plate[1]} vs "
+    return ("VERIFIED", f"slab {slab[1]} vs exact {slab[2]} K. Mesh 24/48/96 {m[0]}/{m[1]}/{m[2]} K. Plate {plate[1]} vs "
             f"{plate[2]} MPa (doc-cited, no test locks them)", det)
 
 
@@ -113,7 +113,7 @@ def rpa_crosscheck(root):
     if len(t) != len(thermo):
         raise ValueError(f"{f}: thermochemistry rows missing: {sorted(set(thermo) - set(t.quantity))}")
     b = d[d.quantity.str.startswith(("h_g_", "q_"))].dropna(subset=["diff"])
-    return ("CROSS-CHECKED", f"thermochem max |diff| {t['diff'].abs().max():.3f} %; Bartz h/q max |diff| "
+    return ("CROSS-CHECKED", f"thermochem max |diff| {t['diff'].abs().max():.3f} %. Bartz h/q max |diff| "
             f"{b['diff'].abs().max():.1f} % (RPA vs BSEP)",
             dict(thermochem_max_abs_pct=float(t["diff"].abs().max()), thermochem=dict(zip(t.quantity, t["diff"])),
                  bartz_max_abs_pct=float(b["diff"].abs().max()), bartz=dict(zip(b.quantity, b["diff"]))))
@@ -134,7 +134,7 @@ def bartz_jpl(root):
     grid = {rg: {n: float(g[(g.p_t_psia >= lo) & (g.p_t_psia < hi)].ratio.median()) for n, lo, hi in P_BANDS}
             for rg, g in d.groupby("region")}
     head = ("median q_pred/q_meas by region " + ", ".join(f"{k} {v:.2f}" for k, v in reg["median"].items())
-            + "; by p_t (psia) " + ", ".join(f"{k} {v:.2f}" for k, v in band.items()) + f" (n={len(d)})")
+            + ". By p_t (psia) " + ", ".join(f"{k} {v:.2f}" for k, v in band.items()) + f" (n={len(d)})")
     return ("VALIDATED-WITH-RESIDUAL", head,
             dict(median_by_region=reg["median"].to_dict(), n_by_region=reg["size"].to_dict(),
                  median_by_band=band.to_dict(), n_by_band=nb, median_region_x_band=grid, n=len(d)))
@@ -226,7 +226,7 @@ def manifold_cfd(root):
     head = (f"{m} mesh: min/mean CFD {q.loc['min_over_mean', 'cfd']:.4f} vs BSEP {q.loc['min_over_mean', 'bsep_gamma0']:.4f}"
             f"/{q.loc['min_over_mean', 'bsep_gamma1']:.4f} (gamma 0/1)")
     if "fine" not in meshes:
-        return "PENDING", head + "; fine mesh not yet returned, mesh change unknown", {"meshes": meshes}
+        return "PENDING", head + ". Fine mesh not yet returned, mesh change unknown", {"meshes": meshes}
     tail = ""
     det = {"meshes": meshes}
     if "dp_total_port_to_outlet_Pa" in q.index:
@@ -245,9 +245,9 @@ def manifold_cfd(root):
         tail = (f"; pressure: CFD port-to-outlet total dp {min(r0, r1):+.1f} to {max(r0, r1):+.1f} % vs the blind BSEP run, which left out "
                 f"the exit head (K_out 0 where a static-pressure outlet needs 1), {min(fix):+.1f} to {max(fix):+.1f} % with it. "
                 f"{word} (hand/CFD {', '.join(f'{c.ratio:.3f}' for c in bare)}) left out the "
-                "sharp-entry loss downstream of the inlet plane and the velocity-profile factor; with both, "
+                "sharp-entry loss downstream of the inlet plane and the velocity-profile factor. With both, "
                 f"{', '.join(f'{c.ratio:.3f}' for c in full)}. The CFD did not meet its convergence criterion")
-    return "CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det
+    return "CROSS-CHECKED", head + f" (flow split){tail}. Meshes {', '.join(meshes)}", det
 
 
 def coolant_cht(root):
@@ -261,7 +261,7 @@ def coolant_cht(root):
     for case, label in (("resid2p3", "2.3x"), ("asbuilt", "as built")):
         sub = c[(c.case == case) & (c.mesh == "fine")].set_index("quantity")
         if sub.empty:
-            return "PENDING", f"{label} fine-mesh CFD not yet in the comparison; have {have}", {"cases": have}
+            return "PENDING", f"{label} fine-mesh CFD not yet in the comparison. Have {have}", {"cases": have}
         r = sub.loc["throat_h_c_floor_basis_W_m2K"]
         parts.append(f"{label} fine: throat h_c (floor basis) CFD/BSEP {r.cfd / r.bsep:.2f}, "
                      f"peak T_wg {sub.loc['T_wg_peak_K', 'cfd']:.0f} vs {sub.loc['T_wg_peak_K', 'bsep']:.0f} K")
@@ -298,7 +298,7 @@ def _cfd_group(prefix):
             parts.append(f"|CFD {lab}| median {v.median():.2f} %, max {v.max():.2f} % (n={len(v)})" if len(v)
                          else f"no {lab} rows")
         status = "CROSS-CHECKED" if len(have) == len(cases) else "PENDING"
-        return status, f"{len(have)}/{len(cases)} cases; " + "; ".join(parts), dict(cases=have, missing=sorted(set(cases) - set(have)))
+        return status, f"{len(have)}/{len(cases)} cases. " + "; ".join(parts), dict(cases=have, missing=sorted(set(cases) - set(have)))
     return fn
 
 
@@ -393,8 +393,8 @@ def swirl_angle(root):
         raise ValueError(f"{fa}: no exit_angle_residual column")
     return ("VALIDATED-WITH-RESIDUAL",
             f"full cone angle, free-surface formula: Ahn & Lee {a.residual_deg.min():+.0f} to {a.residual_deg.max():+.0f} deg, "
-            f"Kenny {k.angle_resid_deg:+.1f}; exit angle (Yoon & Ahn Eq 8): Ahn & Lee {a[ex[0]].min():+.1f} to "
-            f"{a[ex[0]].max():+.1f}, Kenny {k.angle_exit_resid_deg:+.1f} (chosen after Ahn & Lee seen; not blind)",
+            f"Kenny {k.angle_resid_deg:+.1f}. Exit angle (Yoon & Ahn Eq 8): Ahn & Lee {a[ex[0]].min():+.1f} to "
+            f"{a[ex[0]].max():+.1f}, Kenny {k.angle_exit_resid_deg:+.1f} (chosen after Ahn & Lee seen, not blind)",
             dict(ahn_free=a.residual_deg.tolist(), ahn_exit=a[ex[0]].tolist(), kenny_free=float(k.angle_resid_deg),
                  kenny_exit=float(k.angle_exit_resid_deg)))
 
@@ -415,10 +415,10 @@ def injector_cstar(root):
     base = 100.0 * (ETA_ASSUMED - _col(d, "eta_meas", f))
     failed = res.abs().mean() >= base.abs().mean()
     head = (f"held engine E4, n={len(d)} scored fires: predicted {d.eta_pred.min():.3f} to {d.eta_pred.max():.3f}, measured "
-            f"{d.eta_meas.min():.3f} to {d.eta_meas.max():.3f}, residual {res.min():+.1f} to {res.max():+.1f} points; a fixed "
+            f"{d.eta_meas.min():.3f} to {d.eta_meas.max():.3f}, residual {res.min():+.1f} to {res.max():+.1f} points. A fixed "
             f"{ETA_ASSUMED:g} misses by {base.abs().mean():.1f}")
     return ("FAILED" if failed else "VALIDATED-WITH-RESIDUAL",
-            head + ("; the model adds no information, not for design use" if failed else ""),
+            head + (". The model adds no information, not for design use" if failed else ""),
             dict(residual_points=res.tolist(), fixed_value_residual_points=base.tolist(), n=len(d)))
 
 
@@ -460,7 +460,7 @@ def printed_channel_friction(root):
     return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
             f"{'' if ok else 'an open question, read as a fail: '}predicted/measured pressure drop of {len(built)} as-built printed channels, median {med['Sa_primary']:.2f} with Sa unfiltered and {med['Sa_filtered']:.2f} with Sa filtered at 0.8 mm, limit 0.80 to 1.20. "
             f"The Ra of Eq 9 lies between them: waviness was removed, the cut-off is not given. With the filtered one {len(low)} of {len(d)} channels read below 0.8, down to {low.min():.2f}, the unsafe side for feed pressure. "
-            f"Line Ra, not the kind of Eq 9: {med['Ra_line']:.2f}. Laser powder DED channels, water", dict(median=med, n=len(built), below_limit=len(low)))
+            f"Line Ra, which Eq 9 does not use: {med['Ra_line']:.2f}. Laser powder DED channels, water", dict(median=med, n=len(built), below_limit=len(low)))
 
 
 def copper_calorimeter(root):

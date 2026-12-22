@@ -34,7 +34,7 @@ COLS = {"tc_K": ("Chamber temperature (ideal)", "K"), "gamma": ("Chamber gamma",
         "mdot_fuel": ("Fuel flow", "kg/s"), "mdot_ox": ("Oxidiser flow", "kg/s"), "r_t_mm": ("Throat radius", "mm"),
         "d_t_mm": ("Throat diameter", "mm"), "at_cm2": ("Throat area", "cm2"),
         "cstar_hand": ("c* by hand from Tc, M, gamma", "m/s"), "cstar_hand_ratio": ("hand / CEA", "-"),
-        "separated": ("Flow separated (Schmucker; 1 = yes)", "-"), "pe_over_psep": ("Exit pressure / separation pressure", "-"),
+        "separated": ("Flow separated (Schmucker, 1 = yes)", "-"), "pe_over_psep": ("Exit pressure / separation pressure", "-"),
         "isp_sep_s": ("Isp with separation handled", "s"), "thrust_sep_N": ("Thrust with separation handled", "N"),
         "v_chamber_cm3": ("Chamber volume to the throat (L* x A_t)", "cm3"), "l_cyl_mm": ("Cylinder length", "mm"),
         "l_chamber_mm": ("Injector to throat length", "mm"), "t_res_ms": ("Gas residence time L*/(Gamma^2 c*)", "ms"),
@@ -225,7 +225,7 @@ def sweep(cfg: EngineConfig, axes: dict, optimum=(), columns=None, kind="nested"
         raise ValueError("a sweep needs 1 to 4 variables")
     bad = [k for k in axes if k not in AXES or k in ("v_fuel", "v_ox")]
     if bad:
-        raise ValueError(f"unknown sweep variable {bad}; choose from {[k for k in AXES if not k.startswith('v_')]}")
+        raise ValueError(f"unknown sweep variable {bad}. Choose from {[k for k in AXES if not k.startswith('v_')]}")
     vals = {k: [v if k == "frozen" else float(v) for v in vs] for k, vs in axes.items()}
     if any(not len(v) for v in vals.values()):
         raise ValueError("every sweep variable needs at least one value")
@@ -237,7 +237,7 @@ def sweep(cfg: EngineConfig, axes: dict, optimum=(), columns=None, kind="nested"
         except ValueError as e:
             skipped.append(str(e))
     if not rows:
-        raise ValueError(f"every point of the sweep failed; the first: {skipped[0]}")
+        raise ValueError(f"every point of the sweep failed. The first: {skipped[0]}")
     cols = [k for k in (columns or DEFAULT_COLS) if k in rows[0]] + [k for k in rows[0] if k in COLS and k not in (columns or DEFAULT_COLS)
                                                                     and k in ("separated", "isp_sep_s", "thrust_sep_N", *GEOM)]
     if check and "cstar_ideal" in cols:
@@ -262,8 +262,8 @@ def sweep(cfg: EngineConfig, axes: dict, optimum=(), columns=None, kind="nested"
             rows[j].setdefault("optimum", []).append(col)
     cur = point(cfg, geometry=geometry, **({"alt": 0.0} if "alt" in names else {}), **({"l_star": cfg.chamber.l_star} if "l_star" in names else {}))
     return SweepResult(kind, title, [dict(_meta(n), values=vals[n]) for n in names], [_meta(k) for k in cols], rows, opt, cur,
-                       ["ideal 1-D performance; delivered figures are on Sizing"]
-                       + ([f"{len(skipped)} point(s) left out, no valid CEA solution there; the first: {skipped[0]}"] if skipped else []))
+                       ["ideal 1-D performance. Delivered figures are on Sizing"]
+                       + ([f"{len(skipped)} point(s) left out, no valid CEA solution there. The first: {skipped[0]}"] if skipped else []))
 
 
 def _refine(cfg, rows, idx, j, x, names, g, col, sense, geometry):
@@ -290,7 +290,7 @@ def sweep_of(cfg, of=None, pc=None, frozen=(False, True), eps=None):
     if eps is not None:
         axes["eps"] = eps
     r = sweep(cfg, axes, [("cstar_eff", "max"), ("isp_vac_eff", "max"), ("isp_amb_eff", "max")], kind="of", title="Mixture ratio sweep", check=True)
-    r.notes.append("c* hand check: sqrt(R_u Tc / M) / Gamma(gamma) with CEA's Tc, M and gamma; the column 'hand / CEA' gives the ratio")
+    r.notes.append("c* hand check: sqrt(R_u Tc / M) / Gamma(gamma) with CEA's Tc, M and gamma. The column 'hand / CEA' gives the ratio")
     return r
 
 
@@ -322,7 +322,7 @@ def sweep_eps(cfg, eps=None, pc=None, of=None):
         e_cea = float("nan")
     r.hand = dict(eps_pe_equals_pa_CEA=e_cea, eps_pe_equals_pa_hand=eps_for_exit_pressure_hand(float(p.gamma_chamber), o.p_amb / pc_),
                   gamma_chamber=float(p.gamma_chamber), pc_bar=pc_ / 1e5, of=of_,
-                  note="hand: isentropic area ratio for pe/pc = pa/pc at the CEA chamber gamma; gamma falls along a real nozzle")
+                  note="hand: isentropic area ratio for pe/pc = pa/pc at the CEA chamber gamma. Gamma falls along a real nozzle")
     return r
 
 
@@ -333,7 +333,7 @@ def sweep_altitude(cfg, alt=None, pc=None, of=None):
         if v is not None:
             axes[k] = v
     r = sweep(cfg, axes, [("thrust_N", "max")], kind="altitude", title="Altitude sweep", columns=("p_amb_bar", "pe_over_pa", "isp_amb_eff", "thrust_N", "mdot"))
-    r.notes.append("separation: Schmucker criterion on the config contour; separated-flow thrust is the Kalt-Badal estimate, UNVALIDATED; NaN where the criterion does not apply")
+    r.notes.append("separation: Schmucker criterion on the config contour. Separated-flow thrust is the Kalt-Badal estimate, UNVALIDATED. NaN where the criterion does not apply")
     return r
 
 
@@ -342,7 +342,7 @@ def sweep_lstar(cfg, l_star=None, pc=None):
     if pc is not None:
         axes["pc"] = pc
     r = sweep(cfg, axes, (), kind="lstar", title="L* sweep", columns=("cstar_eff", "mdot", "at_cm2"), geometry=True)
-    r.notes.append("contour rebuilt per L* with the config's convergent and contraction; chamber length is injector to throat")
+    r.notes.append("contour rebuilt per L* with the config's convergent and contraction. Chamber length is injector to throat")
     return r
 
 
@@ -396,8 +396,8 @@ def sweep_burn(cfg, v_fuel_l=None, v_ox_l=None, usable=1.0, p_tank=None, T_fuel=
     axes = [dict(_meta("v_fuel"), values=list(map(float, v_fuel_l)))] + ([dict(_meta("v_ox"), values=list(map(float, v_ox_l)))] if v_ox_l is not None else [])
     cols = ["t_fuel_s", "t_ox_s", "burn_s", "limiting", "m_fuel_kg", "m_ox_kg", "v_ox_balanced_l"]
     return SweepResult("burn", "Burn time from tank volume", axes, [_meta(k) for k in cols], rows, [], None,
-                       [f"design flow {p0['mdot_fuel']:.4g} kg/s fuel, {p0['mdot_ox']:.4g} kg/s oxidiser; liquid density {rf:.1f} (fuel, {tf:.1f} K) and {ro:.1f} kg/m3 "
-                        f"(oxidiser, {to:.1f} K) at {pt / 1e5:.1f} bar; usable fraction {usable:g}"])
+                       [f"design flow {p0['mdot_fuel']:.4g} kg/s fuel, {p0['mdot_ox']:.4g} kg/s oxidiser. Liquid density {rf:.1f} (fuel, {tf:.1f} K) and {ro:.1f} kg/m3 "
+                        f"(oxidiser, {to:.1f} K) at {pt / 1e5:.1f} bar. Usable fraction {usable:g}"])
 
 
 SWEEPS = {"of": sweep_of, "pc": sweep_pc, "eps": sweep_eps, "altitude": sweep_altitude, "lstar": sweep_lstar, "throat": sweep_throat, "burn": sweep_burn}

@@ -94,7 +94,7 @@ class IPATableWide:
             IPATableWide._load()
         self.extrapolated_calls = 0
         self.flags = {"IPA properties from a 5 K x 5 bar table of the direct model, liquid only below 47.6 bar "
-                      "(test-day option; bulk saturation reported as infeasible)"}
+                      "(test-day option, bulk saturation reported as infeasible)"}
 
     @classmethod
     def _load(cls):
@@ -210,7 +210,7 @@ def eta_at(eta, pc):
     v = float(np.interp(pc, x, y))
     note = ""
     if not x[0] <= pc <= x[-1]:
-        note = (f"c* efficiency map covers {x[0] / BAR:.3g}-{x[-1] / BAR:.3g} bar; end value held at "
+        note = (f"c* efficiency map covers {x[0] / BAR:.3g}-{x[-1] / BAR:.3g} bar. End value held at "
                 f"{pc / BAR:.3g} bar (extrapolation, UNVALIDATED)")
     return v, note
 
@@ -259,9 +259,9 @@ class FireSetting(_M):
     fuel_T: float = Field(293.15, gt=0, description="fuel supply temperature = jacket inlet, K")
     ox_T: float | None = Field(None, gt=0, description="oxidiser temperature at the injector inlet, K (None: LOx 90.17 K)")
     p_amb: float = Field(P_STD, gt=0)
-    eta_cstar: float | list[tuple[float, float]] | None = Field(None, description="number, or (Pc Pa, eta) points; "
+    eta_cstar: float | list[tuple[float, float]] | None = Field(None, description="number, or (Pc Pa, eta) points. "
                                                                "None = inferred, else the hardware design value (flagged)")
-    cd_throat: float = Field(1.0, gt=0, le=1.0, description="throat discharge coefficient inside A_t Cd; 1 = the repo's "
+    cd_throat: float = Field(1.0, gt=0, le=1.0, description="throat discharge coefficient inside A_t Cd. 1 = the repo's "
                              "and the reduction protocol's convention (the efficiency absorbs it)")
     pdms: bool | None = Field(None, description="silica layer: None = as the frozen design, True/False forces")
     silica_thickness: float | None = Field(None, gt=0, description="m, overrides the hardware assumption when pdms is on")
@@ -412,7 +412,7 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         out.append(LimitCheck(CHUG, q.get("chug_sum"), 1.0, None, "|A|+|B|", "max", st,
                               None if q.get("chug_sum") is None else 1.0 - q["chug_sum"],
                               None if q.get("chug_sum") is None else q["chug_sum"],
-                              "NASA TN D-3080; dead times have no first-principles value (docs/models/stability.md)",
+                              "NASA TN D-3080. Dead times have no first-principles value (docs/models/stability.md)",
                               "; ".join(v for v in (CHUG_STATES[int(cs)], q.get("chug_note")) if v)))
     if q.get("burn_available") is not None and burn is not None:
         add("burn time available", "burn_available", burn, "min", "s", "tank volume / flow (Stand.fuel_tank_L, ox_tank_L), "
@@ -562,7 +562,7 @@ class _Ctx:
                 r = [p.dp / jacket_dp_isothermal(self.hw, p.fluid, p.mdot, p.T, p.p) for p in pts]
                 self._dpf = float(np.mean(r))
                 self.flags.append(f"jacket dP x{self._dpf:.3f}: measured / modelled over {len(r)} as-built cold-flow "
-                                  "point(s) (a measurement carried to the hot fire; the heating effect on dP is not scaled separately)")
+                                  "point(s) (a measurement carried to the hot fire, the heating effect on dP is not scaled separately)")
         return self._dpf
 
     # pieces of the hydraulic model ------------------------------------------------------------------------------
@@ -886,7 +886,7 @@ def _coolant_report(res, ctx):
                         "compressed liquid at supercritical pressure (crosses the critical temperature)"
                         if out["T_b_max"] > out["T_crit"] else "compressed liquid at supercritical pressure")
     else:
-        out["state"] = f"subcritical pressure, liquid; bulk {tsat_margin:.1f} K below saturation at its closest"
+        out["state"] = f"subcritical pressure, liquid. Bulk {tsat_margin:.1f} K below saturation at its closest"
     chf = res.summary.get("chf_margin_min")
     out["chf_margin_min"] = float(chf) if chf is not None else math.inf
     out["wall_boiling_flag"] = any(f.startswith("subcooled boiling") for f in res.flags)
@@ -917,7 +917,7 @@ def _chug(ctx, pc, of, dp_f, dp_o, res):
                        tau_crit_ms=None if math.isinf(tc) else tc * 1e3, theta_g_ms=theta * 1e3,
                        lag_source=about)
         else:
-            out.update(state=3, label=CHUG_STATES[3], note=f"{pc / BAR:.1f} bar is outside the {lo / BAR:.0f} to {hi / BAR:.0f} bar of the held data; {about}")
+            out.update(state=3, label=CHUG_STATES[3], note=f"{pc / BAR:.1f} bar is outside the {lo / BAR:.0f} to {hi / BAR:.0f} bar of the held data. {about}")
     return out, sm
 
 
@@ -1010,7 +1010,7 @@ def fire_trace(hw: Hardware, setting: FireSetting, pred: "FirePrediction | None"
                   T_coolant_out=r.T_b[:, -1])
     return dict(ok=True, t=t.tolist(), series={k: np.asarray(v).tolist() for k, v in series.items()}, summary=run.summary,
                 flags=list(run.flags), sequence=q.model_dump(),
-                note="start-up transient model (heat.transient) on the frozen jacket; thrust = steady thrust x Pc(t)/Pc; UNVALIDATED")
+                note="start-up transient model (heat.transient) on the frozen jacket. Thrust = steady thrust x Pc(t)/Pc. UNVALIDATED")
 
 
 def _propellant(ctx, mf, mo):
@@ -1054,7 +1054,7 @@ def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, f
         msg = str(e)
         if any(k in msg for k in ("two-phase", "saturation", "no steady solution", "cannot pass", "IPA table", "choking")):
             pred.infeasible = (f"coolant: {msg}  [the jacket reaches saturation or cannot pass this flow at this "
-                               "jacket pressure; raise the jacket outlet pressure (outlet orifice / back-pressure) "
+                               "jacket pressure. Raise the jacket outlet pressure (outlet orifice / back-pressure) "
                                "or lower the heat load]")
         elif S.p_fuel_delivery is not None or S.p_ox_delivery is not None:
             raise
@@ -1064,7 +1064,7 @@ def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, f
             and ctx.cooled and not ctx.water):
         pb = min_jacket_backpressure(hw, setting)
         pred.infeasible += ("  Lowest jacket outlet pressure that keeps the coolant liquid: "
-                            + (f"{pb / BAR:.1f} bar abs (fit an outlet orifice or back-pressure element; the fuel then needs "
+                            + (f"{pb / BAR:.1f} bar abs (fit an outlet orifice or back-pressure element, the fuel then needs "
                                "that plus the jacket dP at the delivery)" if pb else "none found below 140 bar"))
     pred.timing_s = time.time() - t0
     return pred
@@ -1246,8 +1246,8 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
         k = min(res.circuits, key=lambda c: min(leg.arrays()["Re"].min() for leg in c["legs"]))["cfg"]
         n_low = int(sm["coolant_not_checked_stations"])
         q.update(coolant_re_min=float(sm["coolant_Re_min"]), coolant_re_limit=an.RE_RANGE[k.correlation],
-                 coolant_re_note="" if not n_low else f"{n_low} of {int(sm['coolant_stations'])} stations are below the range of the correlation, lowest at x = {sm['coolant_Re_min_x_mm']:.0f} mm; "
-                 f"the hottest point is {'one of them' if sm['coolant_not_checked_at_hottest'] else 'not one of them'}")
+                 coolant_re_note="" if not n_low else f"{n_low} of {int(sm['coolant_stations'])} stations are below the range of the correlation, lowest at x = {sm['coolant_Re_min_x_mm']:.0f} mm. "
+                 f"The hottest point is {'one of them' if sm['coolant_not_checked_at_hottest'] else 'not one of them'}")
         q.update(T_wg_max=pred.thermal["T_wg_max"], T_wc_max=pred.thermal["T_wc_max"], T_out=cr["T_out"],
                  tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"])
     # nozzle
@@ -1272,15 +1272,15 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
         pred.flags.append("no hard hot-wall limit is held for this liner: wall result UNVALIDATED as a pass/fail")
     if S.pdms is None and hw.config.deposit is not None:
         pred.flags.append(f"silica layer {hw.config.deposit.thickness * 1e6:.0f} um in the frozen design basis "
-                          "(an assumption; set pdms false to see the bare wall)")
+                          "(an assumption, set pdms false to see the bare wall)")
     if S.pdms:
         pred.flags.append("PDMS on: uniform silica layer is an ASSUMPTION (UNVALIDATED, grows with burn time)")
-    pred.flags.append("Pc, O/F, flows and the chamber balance are exact for the stated c* efficiency; wall temperatures "
+    pred.flags.append("Pc, O/F, flows and the chamber balance are exact for the stated c* efficiency. Wall temperatures "
                       "are the 1-D march on the frozen heat-load basis (UNVALIDATED against this engine until a fire is compared)")
     if S.cd_throat == 1.0:
         pred.flags.append("A_t Cd with Cd = 1: the c* efficiency absorbs the throat discharge coefficient (as the "
                           "reduction protocol does)")
-    pred.flags.append("CEA runs with the fuel at its supply temperature (the design analyses' convention; the "
+    pred.flags.append("CEA runs with the fuel at its supply temperature (the design analyses' convention, the "
                       "jacket-outlet enthalpy is unused)")
 
 
@@ -1597,7 +1597,7 @@ def _limit_defs(hw: Hardware, burn):
          ("fuel flow", "mdot_fuel", S.mdot_fuel_max, None, "max", 1.0, ss.get("mdot_fuel_max", ""), 0.0),
          ("oxidiser flow", "mdot_ox", S.mdot_ox_max, None, "max", 1.0, ss.get("mdot_ox_max", ""), 0.0),
          ("thrust", "thrust", S.thrust_max, None, "max", 1.0, ss.get("thrust_max", ""), 0.0),
-         ("nozzle separation", "pe_over_psep", 1.0, L.separation_margin, "min", 1.0, "Schmucker criterion; SP-8120 20 % margin", 0.0)]
+         ("nozzle separation", "pe_over_psep", 1.0, L.separation_margin, "min", 1.0, "Schmucker criterion. SP-8120 20 % margin", 0.0)]
     if burn:
         d.append(("burn time available", "burn_available", burn, None, "min", 1.0, "tank volume / flow", 0.0))
     return d
@@ -1880,7 +1880,7 @@ class TestPlan:
              "</style></head><body>",
              f"<h1>Test plan: {e(self.hw_name)}</h1>",
              "<p class='note'>Predictions by BSEP-Sim on the frozen hardware. Pressures bar(g) at the engine interface. "
-             "Sensor ranges span the heat-load factors listed below (values other engines showed; no uncertainty of this "
+             "Sensor ranges span the heat-load factors listed below (values other engines showed, no uncertainty of this "
              "engine). Wall values are the 1-D march: UNVALIDATED until compared with a fire.</p>",
              "<table><tr><th class='l'>Fire</th><th>Pc bar</th><th>O/F</th><th>LOx kg/s</th><th>IPA kg/s</th>"
              "<th>LOx p bar(g)</th><th>fuel p bar(g)</th><th>burn s</th><th>thrust N</th><th>Isp s</th>"
@@ -1904,7 +1904,7 @@ class TestPlan:
         ok = {k: v for k, v in self.traces.items() if v.get("ok")}
         if ok:
             h.append("<h1>Predicted time traces (as-published heat load)</h1><p class='note'>Start-up transient model on the frozen "
-                     "jacket; thrust = steady thrust x Pc(t)/Pc. UNVALIDATED against measured start-up temperatures. Time from the start "
+                     "jacket. Thrust = steady thrust x Pc(t)/Pc. UNVALIDATED against measured start-up temperatures. Time from the start "
                      "of the Pc rise.</p>")
             for lab, tr in ok.items():
                 h.append(f"<h1 style='font-size:10pt'>{e(str(lab))}</h1>" + _svg_traces(tr))
@@ -1972,8 +1972,8 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
                 ab.append(f"Pc above {L.pc_max / BAR:.1f} bar ({L.source.get('pc_max', 'rated pressure')}); no closer limit is held for this {pf['pc_bar']:.0f} bar set-point")
                 abl.append(dict(name="chamber pressure", key="pc", limit=L.pc_max / BAR, unit="bar(abs)", source=L.source.get("pc_max", "rated pressure")))
             else:
-                ab.append(f"no abort limit held for chamber pressure above the set-point: the rated pressure ({L.pc_max / BAR:.1f} bar) is the set-point; "
-                          "set limits.pc_max to the proof-test pressure")
+                ab.append(f"no abort limit held for chamber pressure above the set-point: the rated pressure ({L.pc_max / BAR:.1f} bar) is the set-point. "
+                          "Set limits.pc_max to the proof-test pressure")
         for name, key, lim, caut, kind, _sc, src, off in _limit_defs(hw, f.burn):
             if lim is None:
                 if key in ("T_wc_max", "T_out", "chf_margin_min", "thrust"):
@@ -1986,7 +1986,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
             (ab if read else model).append(txt if read else f"design check, the stand cannot read it: {txt}")
             abl.append(dict(name=name, key=key, limit=v, unit=unit.get(key, ""), kind=kind, source=src, readable=read))
         ab.append("no abort limit held for the jacket pressure drop or the back-face wall thermocouples: compare the stand readings with the expected range")
-        ab.append("chamber pressure oscillation (chug) visible on the Pc channel; thrust or Pc falling more than the "
+        ab.append("chamber pressure oscillation (chug) visible on the Pc channel. Thrust or Pc falling more than the "
                   "flow set-point error: stop, do not diagnose live")
         row["abort_limits"] = abl
         row["abort"] = ab = ab + model
@@ -2001,7 +2001,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
             bf = sorted((r["heat_factor_used"], r["thermal"]["T_wc_max"]) for r in runs if r.get("ok") and r.get("thermal"))
             row["T_wc_at_wall_limit_K"] = float(np.interp(thr_f, *zip(*bf)))
             row["abort"].append(f"what the stand can read for the hot-wall limit: coolant-side wall about {row['T_wc_at_wall_limit_K']:.0f} K when the hot wall "
-                                f"is at {limit_wall:.0f} K (model, hottest station; thermocouple position not included)")
+                                f"is at {limit_wall:.0f} K (model, hottest station, thermocouple position not included)")
         thr.append(dict(f=thr_f, runs=runs))
         rows.append(row)
     for i, row in enumerate(rows):
@@ -2024,8 +2024,8 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
                         if len(xs2) >= 2:
                             dT = float(np.interp(t["f"], xs2, ys2))
                     gr.append(f"heat-load factor inferred from fire {i} (compare_fire) is at most {t['f']:.3f} "
-                              f"(factor at which this fire's hot wall reaches {limit_wall:.0f} K; interpolated between the spread points)"
-                              + (f"; in fire {i} terms: measured coolant temperature rise at most {dT:.0f} K" if dT else ""))
+                              f"(factor at which this fire's hot wall reaches {limit_wall:.0f} K, interpolated between the spread points)"
+                              + (f". In fire {i} terms: measured coolant temperature rise at most {dT:.0f} K" if dT else ""))
                     row["go_heat_factor_max"] = t["f"]
                     if dT:
                         row["go_prev_coolant_rise_max_K"] = dT
@@ -2041,8 +2041,8 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         gr.append("STOP and review if: the measured coolant rise is above the as-published prediction (the model has not "
                   "been seen to under-predict), or the heat-load factor cannot be inferred")
         row["go_rules"] = gr
-    notes = ["Heat-load factors multiply the frozen gas-side basis; they are not applied to any model constant.",
-             "Thresholds are interpolated between the spread points; re-predict the next fire after each fire with compare_fire."]
+    notes = ["Heat-load factors multiply the frozen gas-side basis. They are not applied to any model constant.",
+             "Thresholds are interpolated between the spread points. Re-predict the next fire after each fire with compare_fire."]
     tr = {}
     if traces:
         for i, f in enumerate(fires):
@@ -2322,7 +2322,7 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
     eta, cs_ideal = eta_achieved(hw, m, S0.cd_throat)
     src = f"inferred from {fire_label}"
     inf = Inferred(source=src, eta_cstar=eta, flags=[f"eta_c* {eta:.4f} measured at Pc {m.pc / BAR:.1f} bar, O/F "
-                                                      f"{m.mdot_ox / m.mdot_fuel:.2f}; held constant when re-predicting "
+                                                      f"{m.mdot_ox / m.mdot_fuel:.2f}. Held constant when re-predicting "
                                                       "(a map needs two or more fires)"])
     if hot_cda and m.p_fuel_manifold is not None and m.pc is not None and blind.injector.get("rho_fuel"):
         dp = m.p_fuel_manifold - m.pc
@@ -2444,15 +2444,15 @@ def _print_prediction(p: FirePrediction):
           f"LOx {g(None if f['p_ox_margin'] is None else f['p_ox_margin'] / BAR)}, fuel {g(None if f['p_fuel_margin'] is None else f['p_fuel_margin'] / BAR)}")
     if c:
         print(f"  coolant: {c['T_in']:.0f} -> {c['T_out']:.0f} K  p {c['p_in'] / BAR:.1f} -> {c['p_out'] / BAR:.1f} bar  dP {c['dp_total'] / BAR:.2f} bar  "
-              f"state: {c['state']}; critical-pressure margin {g(None if c['pcrit_margin'] is None else c['pcrit_margin'] / BAR)} bar")
-        print(f"  wall: T_wg max {t['T_wg_max']:.0f} K at x {t['x_T_wg_max'] * 1e3:.0f} mm; T_wc max {t['T_wc_max']:.0f} K; q max {t['q_max'] / 1e6:.1f} MW/m2")
+              f"state: {c['state']}. Critical-pressure margin {g(None if c['pcrit_margin'] is None else c['pcrit_margin'] / BAR)} bar")
+        print(f"  wall: T_wg max {t['T_wg_max']:.0f} K at x {t['x_T_wg_max'] * 1e3:.0f} mm. T_wc max {t['T_wc_max']:.0f} K. q max {t['q_max'] / 1e6:.1f} MW/m2")
     n = p.nozzle
-    print(f"  nozzle: {'SEPARATED' if n['separated'] else 'full flow'}, pe/p_sep {g(n['pe_over_psep'])}; side load steady {g(n['side_load'].get('steady_N'), 0)} N, "
+    print(f"  nozzle: {'SEPARATED' if n['separated'] else 'full flow'}, pe/p_sep {g(n['pe_over_psep'])}. Side load steady {g(n['side_load'].get('steady_N'), 0)} N, "
           f"start-up peak {g(n['side_load'].get('start_peak_N'), 0)} N (published screen, up to 20 times below measured loads of small nozzles), ceiling {g(n['side_load'].get('start_ceiling_N'), 0)} N "
           f"above {g(n['side_load'].get('start_ceiling_from_pc_bar'), 1)} bar, lower pressures NOT CHECKED. Side loads UNVALIDATED")
     print(f"  chug: {p.chug['label']}" + (f" (|A|+|B| {p.chug['sum']:.2f})" if p.chug.get('sum') else ""))
     pr = p.propellant
-    print(f"  propellant for {pr['burn_s']:g} s: LOx {pr['ox_used_kg']:.2f} kg, fuel {pr['fuel_used_kg']:.2f} kg; burn time available {g(pr['burn_available_s'], 1)} s")
+    print(f"  propellant for {pr['burn_s']:g} s: LOx {pr['ox_used_kg']:.2f} kg, fuel {pr['fuel_used_kg']:.2f} kg. Burn time available {g(pr['burn_available_s'], 1)} s")
     if p.startup and "Twg_peak_K" in p.startup:
         s = p.startup
         print(f"  start-up: T_wg peak {s['Twg_peak_K']:.0f} K vs steady {s['Twg_steady_K']:.0f} K (+{s['Twg_overshoot_K']:.0f} K)")
@@ -2516,7 +2516,7 @@ def cli_main(a) -> int:
         m = envelope_map(g, hw, n_pc=a.n, n_of=max(a.n // 2, 10), axis=a.axis, burn=a.burn, points=pts)
         names = sorted({str(x) for x in m.limiting.ravel() if x})
         sym = {n: chr(ord("A") + i) for i, n in enumerate(names)}
-        print(f"envelope {hw.name}: {len(g.pc)} x {len(g.of)} nodes in {g.seconds:.0f} s; map in ms.   '.' = allowed, '+' = allowed with caution, letter = not allowed")
+        print(f"envelope {hw.name}: {len(g.pc)} x {len(g.of)} nodes in {g.seconds:.0f} s. Map in ms.   '.' = allowed, '+' = allowed with caution, letter = not allowed")
         if a.jacket_orifice_mm2 is not None:
             print(f"jacket outlet orifice CdA {a.jacket_orifice_mm2:g} mm2 on every grid fire")
         print(f"rows O/F (top = high), columns {'Pc bar' if a.axis == 'pc' else 'total flow kg/s'} {m.x[0]:.3g} to {m.x[-1]:.3g}")
@@ -2625,7 +2625,7 @@ def add_cli(sub):
                        "pe_bar= | length_mm= ; shape=conical|parabola|bell; alpha_deg=; theta_e_deg=; cooling=radiation|heat_sink|regen; "
                        "emissivity=; thickness_mm=; burn=; T_sink=; material=IN718|CuCrZr")
         g.add_argument("--cut", default=None, metavar="SPEC", help="nozzle cut back: eps= | pe_bar= | length_mm= (divergent length from the throat)")
-        g.add_argument("--swap", default=None, metavar="SPEC", help="different nozzle on the same chamber: eps=, throat_mm= (diameter; omit = same "
+        g.add_argument("--swap", default=None, metavar="SPEC", help="different nozzle on the same chamber: eps=, throat_mm= (diameter, omit = same "
                        "throat), divergent=cone|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour)")
 
     f = sub.add_parser("fire", help="predict a fire on fixed hardware: give any two of Pc, O/F, flows, delivery pressures")
@@ -2646,12 +2646,12 @@ def add_cli(sub):
     e.add_argument("--points", nargs="*", default=None, help="planned fires 'bar:OF'")
     e.add_argument("--workers", type=int, default=3)
     e.add_argument("-o", "--out", default=None, help="CSV of the fine grid")
-    c = sub.add_parser("compare-fire", help="compare a fire (AEL .h5, reduced CSV, or a tests-CSV row) with the prediction; infer eta_c*, CdA, heat factor")
+    c = sub.add_parser("compare-fire", help="compare a fire (AEL .h5, reduced CSV, or a tests-CSV row) with the prediction. Infer eta_c*, CdA, heat factor")
     c.add_argument("hardware")
     c.add_argument("measured", help=".h5 (needs --channels), a 100 Hz reduction CSV, or a tests CSV with --test-id")
     c.add_argument("--test-id", default=None)
     c.add_argument("--channels", default=None, help="h5: 'pc=PTX101,p_jacket_in=PTX104,T_jacket_in=TCX101,p_jacket_out=PTX105,T_jacket_out=TCX106'")
-    c.add_argument("--p-amb", type=float, default=None, help="ambient pressure, bar abs (REQUIRED in practice: gauge channels; default 1.01325 is a stated value)")
+    c.add_argument("--p-amb", type=float, default=None, help="ambient pressure, bar abs (REQUIRED in practice: gauge channels, default 1.01325 is a stated value)")
     c.add_argument("--label", default=None)
     c.add_argument("--pdms", choices=["on", "off"], default=None)
     c.add_argument("--coolant-fraction", type=float, default=None, help="fraction of the fuel through the jacket (film routing)")
@@ -2671,7 +2671,7 @@ def add_cli(sub):
     pl.add_argument("-o", "--out", default=None, help="output stem (writes .csv and .html)")
     from bsep_sim.nozzle import extension as _ex
     x = sub.add_parser("extension", help="nozzle extension, cut-back or swap on fixed hardware: thrust and Isp against altitude, separation, "
-                       "side loads, joint conditions, mass; or a family of nozzles over altitude and Pc")
+                       "side loads, joint conditions, mass. Or a family of nozzles over altitude and Pc")
     fire_args(x)
     _ex.add_cli(x)
     return sub

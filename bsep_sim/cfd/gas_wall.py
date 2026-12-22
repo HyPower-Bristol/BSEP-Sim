@@ -28,7 +28,7 @@ PT_FLAG = 0.03                 # flag the isentropic wall-edge assumption when t
 SMOOTH_RT = 1.0                # Gaussian width of the displacement applied to the inviscid wall, in throat radii
 P_RATIO_MAX = 0.9999           # wall p / p0 above this is clipped (M about 0.015): a stagnation-pressure spike would otherwise give M -> 0
 MESH_FAST_FLAG = ("FAST_MESH: at quality 'fast' q changed by up to 17 % within 5 mm downstream of a 0.38 r_t throat arc and by up to 10 % at the barrel-to-convergent "
-                  "junction against 'fine' on the test case (2 % or less elsewhere; docs/models/fast-gas-wall.md)")
+                  "junction against 'fine' on the test case (2 % or less elsewhere, docs/models/fast-gas-wall.md)")
 
 
 class GasWallCancelled(RuntimeError):
@@ -85,7 +85,7 @@ def _check_gas(gas):
     need = ("p0", "T0", "gamma", "R", "mu0", "pr")
     miss = [k for k in need if k not in gas]
     if miss:
-        raise ValueError(f"gas lacks {miss}; needs p0, T0, gamma, R, mu0, pr (cp optional)")
+        raise ValueError(f"gas lacks {miss}. Needs p0, T0, gamma, R, mu0, pr (cp optional)")
     gas = dict(gas)
     gas.setdefault("cp", gas["gamma"] * gas["R"] / (gas["gamma"] - 1.0))
     gas.setdefault("p_amb", 101325.0)
@@ -259,11 +259,11 @@ def solve_gas_wall(source, tw=None, *, gas=None, flow=None, re_theta0=gi.RE_THET
     pt1, tt1, pt_dev, tt_dev = _wall_cell_check(fl, gas)
     flags += [f"EULER: {m}" for m in fl.flags]
     if pt_dev > PT_FLAG:
-        flags.append(f"WALL_ENTROPY: total pressure one row off the wall departs from p0 by {pt_dev:.1%}; the isentropic edge from the wall pressure is not exact")
+        flags.append(f"WALL_ENTROPY: total pressure one row off the wall departs from p0 by {pt_dev:.1%}. The isentropic edge from the wall pressure is not exact")
     if tw_kind == "assumed":
-        flags.append(f"WALL_ASSUMED: no wall temperature given and no cooling march in the source; T_w = {T_WALL_DEFAULT:g} T0 everywhere")
+        flags.append(f"WALL_ASSUMED: no wall temperature given and no cooling march in the source. T_w = {T_WALL_DEFAULT:g} T0 everywhere")
     flags.append(f"START_ASSUMED: the layer starts at Re_theta {re_theta0:g} at the injector face (assumption, docs/models/heat-gas-integral.md)")
-    flags.append("UNVALIDATED: held out against JPL TR 32-415 heated air and against the RANS of test case A only; no combustion-gas heat-flux measurement "
+    flags.append("UNVALIDATED: held out against JPL TR 32-415 heated air and against the RANS of test case A only. No combustion-gas heat-flux measurement "
                  "(docs/verification/gas-wall-validation.md)")
     if quality == "fast":
         flags.append(MESH_FAST_FLAG)

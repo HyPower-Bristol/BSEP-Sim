@@ -71,7 +71,7 @@
   ST.combustion = {
     html: () => skeleton(
       chartCard('sec-sweeps', 'sweep', SY.isp + ', O/F sweep', 'sea level, c* efficiency ' + (engine.cfg.operating.eta_cstar || ''), 'ch-isp', '<span id="isp-leg"></span>')
-      + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied; wall limit shaded',
+      + card('sec-window', 'optimise', 'With this cooling jacket', 'hardware fixed, O/F varied. Wall limit shaded',
         '<div class="act"><button class="bt sm def" id="winrun">Run the jacket curves</button><button class="bt sm" id="winapply" disabled>Apply best point</button><span id="winmsg" class="hint"></span></div><div id="ch-win-w"></div><div id="ch-win-c"></div><div id="ch-win-s"></div>')
       + card('sec-gas', 'perf', 'Propellant flow and gas', '', '<div id="gasTbl"></div>'),
       inspector() + '<div class="panelbox" id="sec-prop"><div id="results"></div></div>'),
@@ -95,7 +95,7 @@
       let shade = null, vline = null;
       if (w && w.pts.length) { const f = w.pts.filter(x => x.ok); const first = w.pts.find(x => !x.ok && x.wall); if (w.limitOf != null) { vline = { x: w.limitOf, label: 'Wall limit, this jacket' }; shade = { x0: w.limitOf, c: '--crit', op: 0.07 }; } if (w.best) marks.push({ x: w.best.of, y: w.best.isp, label: 'Best feasible', fill: '--ink', dy: 16 }); if (w.opt) marks.push({ x: w.opt.of, y: w.opt.isp, label: 'I_sp optimum', dy: -10 }); }
       C.chart(host, { h: 168, series: ser.concat(idl), xlo: 0.9, xhi: 2.4, unit: 's', xlab: 'O/F', dec: 0, marks, vline, shade, sync: false, tipTitle: x => 'O/F ' + fmt(x, 2), xticks: [1, 1.25, 1.5, 1.75, 2, 2.25] });
-      q('#isp-leg').innerHTML = 'solid: with c* efficiency; dashed: ideal';
+      q('#isp-leg').innerHTML = 'solid: with c* efficiency. Dashed: ideal';
     },
     win() {
       const w = A.win && A.win.key === tkey() ? A.win : null, msg = q('#winmsg'), ap = q('#winapply'), rn = q('#winrun'); if (!rn) return; if (!(A.win && A.win.busy)) delete C.extProg.win;

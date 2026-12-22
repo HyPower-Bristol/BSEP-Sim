@@ -316,7 +316,7 @@ def saturation(T, allow_extrapolation=False, _start=None):
     _check(T, None, allow_extrapolation)
     if T >= 507.0 and not allow_extrapolation:
         raise ValueError("saturation not computed within 1.5 K of the EOS critical point "
-                         "(508.52 K; EOS not recommended there, paper s6.2)")
+                         "(508.52 K, EOS not recommended there, paper s6.2)")
 
     def ar(r):
         return alpha_r(T, r)

@@ -90,7 +90,7 @@ def st_materials(cfg, p, ctx):
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
                 coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),
-                basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material.")
+                basis="Each row is a full cooling march of this design with only the liner material changed. Limits come from the registry entry of that material.")
 
 
 def st_opmap(cfg, p, ctx):

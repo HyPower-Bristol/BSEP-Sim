@@ -312,7 +312,7 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
             if k.startswith(("p_manifold", "p_inj")) and isinstance(v, dict) and v.get("id") in f.channel_ids:
                 manifolds[f"{k} ({v['id']})"] = get(v["id"])[1]
     if any(len(x) != len(t) or np.max(np.abs(x - t)) > 1e-9 for x in times):
-        out["flags"].append("timebase: channels not on one time vector; no reduction (protocol s8.6)")
+        out["flags"].append("timebase: channels not on one time vector. No reduction (protocol s8.6)")
         return out
     dt = float(np.median(np.diff(t)))
     if np.max(np.abs(np.diff(t) - dt)) > 1e-3 * dt:
@@ -375,7 +375,7 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
         out["thrust_axis_check_N"] = {"thrust": float(dF), **{k: float(v) for k, v in d_side.items()}}
         worst = max(d_side, key=d_side.get)
         if d_side[worst] >= dF:
-            out["flags"].append(f"thrust axis ambiguous: {worst} changes {d_side[worst]:.0f} N vs thrust channel {dF:.0f} N; thrust not reduced")
+            out["flags"].append(f"thrust axis ambiguous: {worst} changes {d_side[worst]:.0f} N vs thrust channel {dF:.0f} N. Thrust not reduced")
             F = None
 
     # Pc consistency (protocol s2): a tap reading at or above an injector manifold pressure is not forward flow.
@@ -470,7 +470,7 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
             qq.u_other["ambient_rounding"] = abs(qq.mean) * rel
             qq.unknown.append("site elevation (ambient reduction)")
         if k in ("cstar_tap", "cf_tap", "cf_vac_tap"):
-            qq.unknown.append(f"throat area ({throat_basis}; no stated measurement uncertainty)")
+            qq.unknown.append(f"throat area ({throat_basis}, no stated measurement uncertainty)")
         if k in ("isp_vac_s", "cf_vac_tap"):
             qq.unknown.append(f"exit area (as-designed, from {ae_src})")
         if k in ("thrust_N", "isp_s", "isp_vac_s", "cf_tap", "cf_vac_tap"):
@@ -483,5 +483,5 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
     out["validation_use"] = {"isp_s": "allowed", "of": "allowed", "mdot": "allowed", "pc_abs_pa": "allowed (tap-referenced)",
                              "cstar_tap": "allowed" if measured_At else "tabulate only (At not measured)",
                              "cf_tap": "allowed" if measured_At else "tabulate only (At not measured)",
-                             "partial_uncertainty": "lower bound only; no 'within measurement uncertainty' statements"}
+                             "partial_uncertainty": "lower bound only. No 'within measurement uncertainty' statements"}
     return out

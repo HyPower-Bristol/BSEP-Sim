@@ -89,7 +89,7 @@ def test_a_stage_that_cannot_be_resized_says_so(res, monkeypatch):
     monkeypatch.setattr(design, "to_friction", lambda g, rho, mu, mdot, dp, web: (design._fit(g, 1.0, web), None))
     for inj in (res.config.injector, _config("single_swirl").injector):
         d = design.size(res, inj)
-        assert any("not re-sized" in f for f in d["flags"]) and any("this injector needs" in f for f in d["flags"])
+        assert any("Not re-sized" in f for f in d["flags"]) and any("this injector needs" in f for f in d["flags"])
 
 
 def test_friction_model_accepts_the_longer_inlet(res):

@@ -39,7 +39,7 @@ def _canon(cols):
     for k, v in cols.items():
         key = _ALIASES.get(str(k).strip().lower())
         if key is None:
-            raise ValueError(f"transient table: unknown column {k!r}; use t and any of pc, pc_bar, fuel, fuel_kg_s, ox, ox_kg_s")
+            raise ValueError(f"transient table: unknown column {k!r}. Use t and any of pc, pc_bar, fuel, fuel_kg_s, ox, ox_kg_s")
         if key in out:
             raise ValueError(f"transient table: column {k!r} repeats {key!r}")
         out[key] = [float(x) for x in v]

@@ -96,7 +96,7 @@ def get(name: str) -> Liner:
         T = np.array([lo, hi]) + 273.15
         return Liner(name, "wrought aged IN718, Sweet et al. 1987 (298-993 K)", T, np.full(2, np.nan))
     if name not in TABLES:
-        raise ValueError(f"unknown liner {name!r}; one of {LINERS}")
+        raise ValueError(f"unknown liner {name!r}. One of {LINERS}")
     fn, prop, desc, *src = TABLES[name]
     rows = []
     with open(_DIR / fn, encoding="utf-8", newline="") as f:
@@ -111,7 +111,7 @@ def get(name: str) -> Liner:
     rows.sort()
     T, k = map(np.array, zip(*rows))
     if len(set(T)) != len(T):
-        raise ValueError(f"{fn}: duplicate temperatures in {prop}; pick a single series")
+        raise ValueError(f"{fn}: duplicate temperatures in {prop}. Pick a single series")
     return Liner(name, desc, T, k)
 
 
