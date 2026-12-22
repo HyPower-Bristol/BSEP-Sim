@@ -46,7 +46,7 @@ def run(write=True):
     if write:
         out = ROOT / "data/validation/flight_atmosphere_us76_residuals.csv"
         out.parent.mkdir(parents=True, exist_ok=True)
-        with open(out, "w", newline="") as f:
+        with open(out, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
             w.writeheader()
             w.writerows(rows)

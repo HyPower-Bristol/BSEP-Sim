@@ -34,11 +34,11 @@ def test_rank_4_and_5_name_real_evidence(row):
             assert ref in CHECKS, f"{row.id}: unknown registry check {ref}"
         elif kind == "test":
             path, _, name = ref.partition("::")
-            src = (ROOT / path).read_text()
+            src = (ROOT / path).read_text(encoding="utf-8")
             assert re.search(rf"def {re.escape(name)}\b", src), f"{row.id}: no test {ref}"
         elif kind == "handcalc":
             path, _, section = ref.partition("#")
-            assert section.lower() in (ROOT / path).read_text().lower(), f"{row.id}: no section {ref}"
+            assert section.lower() in (ROOT / path).read_text(encoding="utf-8").lower(), f"{row.id}: no section {ref}"
         else:
             assert kind == "checked-column", f"{row.id}: unknown evidence kind {kind}"
 

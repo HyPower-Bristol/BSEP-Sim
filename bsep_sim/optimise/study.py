@@ -78,24 +78,24 @@ class StudyResult:
     def save(self, folder=None):
         f = Path(folder) if folder else STUDIES / self.spec.name
         f.mkdir(parents=True, exist_ok=True)
-        (f / "spec.yaml").write_text(self.spec.to_yaml())
+        (f / "spec.yaml").write_text(self.spec.to_yaml(), encoding="utf-8")
         if self.base is not None or self._problem is not None and self._problem.base is not None:
-            (f / "base.yaml").write_text(yaml.safe_dump(self._prob().base, sort_keys=False))
+            (f / "base.yaml").write_text(yaml.safe_dump(self._prob().base, sort_keys=False), encoding="utf-8")
         self.designs.to_csv(f / "designs.csv", index=False)
         self.pareto.to_csv(f / "pareto.csv", index=False)
         self.sensitivity.to_csv(f / "sensitivity.csv", index=False)
-        (f / "result.json").write_text(json.dumps(dict(best_id=self.best_id, info=self.info, verified=self.verified), indent=1, default=_js))
+        (f / "result.json").write_text(json.dumps(dict(best_id=self.best_id, info=self.info, verified=self.verified), indent=1, default=_js), encoding="utf-8")
         if self.best_id is not None and (f / "base.yaml").exists():
-            (f / "best_config.yaml").write_text(yaml.safe_dump(_plain(self.apply(self.best_id)), sort_keys=False))
+            (f / "best_config.yaml").write_text(yaml.safe_dump(_plain(self.apply(self.best_id)), sort_keys=False), encoding="utf-8")
         return f
 
     @classmethod
     def load(cls, folder):
         f = Path(folder)
-        spec = StudySpec.model_validate(yaml.safe_load((f / "spec.yaml").read_text()))
-        r = json.loads((f / "result.json").read_text())
+        spec = StudySpec.model_validate(yaml.safe_load((f / "spec.yaml").read_text(encoding="utf-8")))
+        r = json.loads((f / "result.json").read_text(encoding="utf-8"))
         rd = lambda n: pd.read_csv(f / n) if (f / n).stat().st_size > 2 else pd.DataFrame()  # noqa: E731
-        return cls(spec, pd.read_csv(f / "designs.csv"), r["best_id"], rd("pareto.csv"), rd("sensitivity.csv"), r["verified"], r["info"], yaml.safe_load((f / "base.yaml").read_text()) if (f / "base.yaml").exists() else None)
+        return cls(spec, pd.read_csv(f / "designs.csv"), r["best_id"], rd("pareto.csv"), rd("sensitivity.csv"), r["verified"], r["info"], yaml.safe_load((f / "base.yaml").read_text(encoding="utf-8")) if (f / "base.yaml").exists() else None)
 
 
 def _js(o):
