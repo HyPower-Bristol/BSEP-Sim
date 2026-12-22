@@ -7,10 +7,13 @@
   feed_burn     tank and bottle pressures, flows, Pc and O/F over the burn: params {burn_s?, steps?}
   feed_transient  start or stop with pressure waves in the lines: params {what: start | stop}
   feed_trapped    liquid shut in between closed valves: pressure against temperature, time to the limit, relief area
-All but feed_example work on the config's feed_system block.
+  feed_sequence   purge, chill-down, start, stop and purge against time (sequence block)
+  manifold_shape  smallest jacket ring manifold that keeps the channel flows even (manifold_shape block, or its defaults)
+The feed tasks except feed_example work on the config's feed_system block.
 """
 from __future__ import annotations
 
+from bsep_sim.feed.verdict import verdict
 from bsep_sim.server import compute, inputs
 
 
@@ -27,6 +30,11 @@ def _system(cfg):
     return cfg.feed_system
 
 
+def _judged(**d):
+    """The result with the verdict of its own flags, which the stage badge of the app shows."""
+    return dict(d, **verdict(d["flags"]))
+
+
 def feed_example(cfg, p, ctx):
     from bsep_sim.feed.example import EXAMPLE
     from bsep_sim.feed.spec import FeedSystem
@@ -39,7 +47,7 @@ def feed_system(cfg, p, ctx):
     ctx.progress(0.05, "cooling march")
     res = compute.analyse_cooled(cfg)[0]
     ctx.progress(0.8, "feed budget")
-    return dict(task="feed_system", **S.size(res, fs, float(_num(p, "burn_s", 0.1, 600, 5.0))))
+    return _judged(task="feed_system", **S.size(res, fs, float(_num(p, "burn_s", 0.1, 600, 5.0))))
 
 
 def feed_burn(cfg, p, ctx):
@@ -55,7 +63,7 @@ def feed_burn(cfg, p, ctx):
         ctx.check()
         ctx.progress(f, m)
     b = S.burn(hw, fs, dur, steps, progress=say)
-    return dict(task="feed_burn", t=b.t, series=b.series, summary=b.summary, checks=b.checks, flags=b.flags)
+    return _judged(task="feed_burn", t=b.t, series=b.series, summary=b.summary, checks=b.checks, flags=b.flags)
 
 
 def feed_transient(cfg, p, ctx):
@@ -72,16 +80,41 @@ def feed_transient(cfg, p, ctx):
         ctx.check()
         ctx.progress(f, m)
     r = transient.run(hw, fs, what, progress=say)
-    return dict(task="feed_transient", t=r.t, series=r.series, summary=r.summary, checks=r.checks, flags=r.flags)
+    return _judged(task="feed_transient", t=r.t, series=r.series, summary=r.summary, checks=r.checks, flags=r.flags)
 
 
 def feed_trapped(cfg, p, ctx):
     from bsep_sim.feed import trapped
-    return dict(task="feed_trapped", segments=trapped.assess_all(cfg, _system(cfg)))
+    seg = trapped.assess_all(cfg, _system(cfg))
+    return dict(task="feed_trapped", segments=seg, **verdict([f for s in seg for f in s["flags"]]))
 
 
-TASKS = dict(feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)
-DESCRIPTIONS = dict(feed_transient="start or stop of the engine with pressure waves in the feed lines",
+def feed_sequence(cfg, p, ctx):
+    from bsep_sim.feed import sequence
+    fs = _system(cfg)
+    ctx.progress(0.02, "cooling march")
+    ctx.own_progress()
+    res = compute.analyse_cooled(cfg)[0]
+
+    def say(f, m):
+        ctx.check()
+        ctx.progress(f, m)
+    return _judged(task="feed_sequence", **sequence.plan(res, fs, cfg.igniter, progress=say))
+
+
+def manifold_shape(cfg, p, ctx):
+    from bsep_sim.feed import manifold
+    from bsep_sim.feed.spec import ManifoldShape
+    ctx.progress(0.05, "cooling march")
+    res = compute.analyse_cooled(cfg)[0]
+    ctx.progress(0.6, "ring sizes")
+    return _judged(task="manifold_shape", **manifold.design(res, cfg.manifold_shape or ManifoldShape()))
+
+
+TASKS = dict(feed_sequence=feed_sequence, manifold_shape=manifold_shape, feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)
+DESCRIPTIONS = dict(feed_sequence="order and times of a test: purge, chill-down, start, burn, stop and purge",
+                    manifold_shape="smallest jacket ring manifold that keeps the channel flows even",
+                    feed_transient="start or stop of the engine with pressure waves in the feed lines",
                     feed_trapped="liquid shut in a line: pressure rise and relief",
                     feed_example="made-up feed system of the demo engine, a starting point",
                     feed_system="feed line pressure budget, valve, venturi, regulator and bottle sizes",
