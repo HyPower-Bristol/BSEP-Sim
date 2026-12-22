@@ -34,15 +34,17 @@ IPart[] Parts(Model M, Wall W, string name, bool asm = false)
     // channels end inside the ring cavities (the middle of each ring) when the rings are present; a standalone jacket lets them run out of both cut faces
     float chLo = rings && asm ? 0.5f * (M.F("parts", "head_ring", "za") + M.F("parts", "head_ring", "zb")) : -1f;
     float chHi = rings && asm ? 0.5f * (M.F("parts", "exit_ring", "za") + M.F("parts", "exit_ring", "zb")) : L + 1f;
+    bool o = W.Outer;      // rings outside the closeout: the channels end by themselves (Wall.Channels) and open into the rings through slots
+    if (o) { chLo = -2f * W.Past - 1f; chHi = L + 1f; }
     switch (name)
     {
         case "coupon_ring": return new IPart[] { new Jacket("coupon_ring", M, W, wlo, whi, -wlo, wlo, whi) };
         case "plate": return new IPart[] { new Plate("plate", M.F("parts", "plate", "R"), M.F("parts", "plate", "t"), M.F("parts", "plate", "bore_r"), M.F("parts", "plate", "pcd"),
             M.F("parts", "plate", "hole_d"), M.I("parts", "plate", "n"), M.F("parts", "plate", "phase")) };
-        case "jacket_chamber": return new IPart[] { new Jacket(name, M, W, 0f, xt, zc0, chLo, chHi, true, asm ? Seam : 0f, asm ? Seam : 0f) };
-        case "jacket_nozzle": return new IPart[] { new Jacket(name, M, W, xt, L, zc0, chLo, chHi, true, asm ? Seam : 0f) };
-        case "head_ring": return new IPart[] { new RingPart(name, M, W, "head_ring", zc0) };
-        case "exit_ring": return new IPart[] { new RingPart(name, M, W, "exit_ring", zc0) };
+        case "jacket_chamber": return new IPart[] { new Jacket(name, M, W, 0f, xt, zc0, chLo, chHi, true, asm ? Seam : 0f, asm ? Seam : 0f, o) };
+        case "jacket_nozzle": return new IPart[] { new Jacket(name, M, W, xt, L, zc0, chLo, chHi, true, asm ? Seam : 0f, 0f, o) };
+        case "head_ring": return new IPart[] { new RingPart(name, M, W, "head_ring", zc0, o && !asm) };
+        case "exit_ring": return new IPart[] { new RingPart(name, M, W, "exit_ring", zc0, o && !asm) };
         case "flange": return new IPart[] { new Flange(M, W) };
         case "injector_base": case "injector_mid": case "injector_top":
         {
@@ -51,7 +53,7 @@ IPart[] Parts(Model M, Wall W, string name, bool asm = false)
                 : name == "injector_mid" ? new ImplicitPart(name, new MidPlate(P, st), new MidPlate(P, st).Bounds) : new ImplicitPart(name, new TopPlate(P, st), new TopPlate(P, st).Bounds) };
         }
         case "assembly":
-            return new IPart[] { new Flange(M, W), new Jacket("jacket_chamber", M, W, 0f, xt, zc0, chLo, chHi, true, Seam, Seam), new Jacket("jacket_nozzle", M, W, xt, L, zc0, chLo, chHi, true, Seam),
+            return new IPart[] { new Flange(M, W), new Jacket("jacket_chamber", M, W, 0f, xt, zc0, chLo, chHi, true, Seam, Seam, o), new Jacket("jacket_nozzle", M, W, xt, L, zc0, chLo, chHi, true, Seam, 0f, o),
                 new RingPart("head_ring", M, W, "head_ring", zc0), new RingPart("exit_ring", M, W, "exit_ring", zc0) };
         default: throw new ArgumentException($"unknown part {name}");
     }
@@ -71,7 +73,7 @@ void Task()
         string suffix = "";
         var all = ps.ToList();
         if (withParts != "") { foreach (var n in withParts.Split(',')) all.AddRange(Parts(M, W, n, true)); suffix = "_ctx"; }   // supporting neighbours, meshed inside this part's box only: for the overhang check
-        IImplicit f = new Carved(all.ToArray());
+        IImplicit f = new Carved(all.ToArray(), 5f * voxel);
         if (tag == "finish")
         {
             var j = ps.OfType<Jacket>().First();
@@ -92,7 +94,7 @@ void Task()
         string path = Path.Combine(outDir, $"{part}{suffix}.stl");
         msh.SaveToStlFile(path);
         double secs = (DateTime.Now - t0).TotalSeconds;
-        Library.Log($"{part}{suffix}: {msh.nTriangleCount()} triangles, volume {vol / 1000:F3} cm3, {secs:F0} s");
+        Console.WriteLine($"{part}{suffix}: {msh.nTriangleCount()} triangles, volume {vol / 1000:F3} cm3, {secs:F0} s");
         var rep = new Dictionary<string, object> { ["part"] = part + suffix, ["voxel_mm"] = voxel, ["stl"] = path, ["volume_mm3"] = vol, ["triangles"] = msh.nTriangleCount(),
             ["bbox_min"] = new[] { mb.vecMin.X, mb.vecMin.Y, mb.vecMin.Z }, ["bbox_max"] = new[] { mb.vecMax.X, mb.vecMax.Y, mb.vecMax.Z }, ["seconds"] = secs, ["topology"] = topo };
         File.WriteAllText(Path.Combine(outDir, $"{part}{suffix}.json"), JsonSerializer.Serialize(rep, new JsonSerializerOptions { WriteIndented = true }));
@@ -100,12 +102,18 @@ void Task()
     catch (Exception e)
     {
         exitCode = 1;
-        Library.Log("BUILD FAILED");
-        Library.Log(e.ToString());
+        Console.WriteLine("BUILD FAILED");
+        Console.WriteLine(e.ToString());
     }
 }
 
-Library.Go(voxel, Task, bEndAppWithTask: true);
+// the library on its own, without its viewer window: less memory, and it runs where there is no screen
+using (var lib = new Library(voxel))
+{
+    Library.RegisterGlobalLibrary(lib);
+    try { Task(); }
+    finally { Library.UnregisterGlobalLibrary(); }
+}
 return exitCode;
 
 sealed class ImplicitPart(string name, IImplicit f, BBox3 bb) : IPart
@@ -160,8 +168,9 @@ public static Dictionary<string, object> Topology(Mesh msh)
         vol[r] = vol.GetValueOrDefault(r) + Vector3.Dot(pa, Vector3.Cross(pb, pc)) / 6.0; cnt[r] = cnt.GetValueOrDefault(r) + 1;
     }
     var comps = vol.Select(kv => new { v = kv.Value, n = cnt[kv.Key] }).OrderByDescending(x => Math.Abs(x.v)).ToList();
-    int inner = comps.Count(x => x.v < 0);
-    return new Dictionary<string, object> { ["open_edges"] = open, ["nonmanifold_edges"] = nonman, ["components"] = comps.Count, ["inner_shells"] = inner,
+    const double Speck = 0.01;                                    // mm3: a body this small is a mesher artefact, not a part or a void
+    int inner = comps.Count(x => x.v < -Speck), specks = comps.Count(x => Math.Abs(x.v) < Speck);
+    return new Dictionary<string, object> { ["open_edges"] = open, ["nonmanifold_edges"] = nonman, ["components"] = comps.Count, ["inner_shells"] = inner, ["specks"] = specks,
         ["component_volumes_mm3"] = comps.Take(8).Select(x => Math.Round(x.v, 3)).ToList(), ["watertight"] = open == 0 && nonman == 0 };
 }
 }
