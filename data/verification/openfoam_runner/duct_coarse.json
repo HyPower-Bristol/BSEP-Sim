@@ -1,0 +1,14 @@
+{
+ "name": "duct_coarse",
+ "cells": 34816,
+ "iterations": 113.0,
+ "solver_converged": true,
+ "f_re": 56.0933022,
+ "f_re_exact": 56.90830748810034,
+ "f_re_error": -0.014321376334567093,
+ "porous_error": -0.000877835000000049,
+ "solver_seconds": 3.236071827999993,
+ "nprocs": 4,
+ "core_seconds_per_cell_iteration": 3.29018885427511e-06,
+ "peak_rss_gb": 0.38904571533203125
+}

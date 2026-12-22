@@ -44,6 +44,7 @@ ALPHA_CONE_MIN = math.radians(10.0)
 
 class ExtensionJoint(Flange):
     """Bolted flange between the old nozzle exit and the extension."""
+    gasket_load: float | None = Field(None, ge=0, description="seal compression load, N. None = separation is not checked, 0 = a seal that needs no load")
     bolt_circle: float = Field(gt=0, description="bolt circle diameter, m")
     outer_diameter: float = Field(gt=0, description="flange outer diameter, m")
     thickness: float = Field(gt=0, description="flange ring thickness, m")
@@ -179,9 +180,10 @@ def strength_margin(mat, T, hoop, m1, m2, fs):
 
 
 def assess(mat, s: ExtensionStructure, *, contour, xs, T_w, t, p_wall, p_amb, x_sep=None, psep_over_pa=None, side_steady=0.0, side_peak=0.0,
-           x_side_peak=None) -> dict:
+           x_side_peak=None, gaps=None) -> dict:
     """All checks of one extension. mat: a materials Material; xs from the joint to the exit; T_w and p_wall (full flow) at xs;
-    x_sep: separation point at p_amb (None = flows full); side loads in N acting at x_sep and x_side_peak."""
+    x_sep: separation point at p_amb (None = flows full); side loads in N acting at x_sep and x_side_peak. gaps: {case: reason} for a case whose
+    loads could not be worked out. Its rows read unknown."""
     from bsep_sim.materials import registry
     xs, T_w, p_wall = (np.asarray(v, float) for v in (xs, T_w, p_wall))
     r1, r2, L = float(contour.radius(xs[0])), float(contour.radius(xs[-1])), float(xs[-1] - xs[0])
@@ -217,13 +219,31 @@ def assess(mat, s: ExtensionStructure, *, contour, xs, T_w, t, p_wall, p_amb, x_
             R = buckling_ratio(crit, float(F.max()), float(M[0]), ext)
             checks.append(_row("buckling", "Buckling", nm, s.fs_buckling * R, 1.0, (1.0 / (s.fs_buckling * R) - 1.0) if R > 0 else math.inf, "",
                                ("" if R > 0 else "no compressive load") if mat.has("nu") else "Poisson ratio not held, 0 used (lower bound)", "NASA SP-8019, sum of load ratios"))
+    for nm, why in (gaps or {}).items():
+        checks[:] = [c for c in checks if c["case"] != nm or c["status"] == "fail"]
+        checks += [_row(i, lab, nm, None, None, None, note=why) for i, lab in (("strength", "Wall strength"), ("buckling", "Buckling"))
+                   if not any(c["case"] == nm and c["id"] == i for c in checks)]
     out = dict(checks=checks, loads=loads, critical=crit, alpha_deg=math.degrees(alpha), E=E, nu=nu, T=Tmax, joint=None)
     if s.joint is not None:
         jt, rows = joint_checks(mat, registry.get(s.joint.bolt_material), s, loads, r1, float(T_w[0]), float(p_wall[0]), p_amb)
+        if gaps:                                                  # the worst joint load may be in the case that is missing
+            for c in rows:
+                if c["status"] == "pass" and c["id"] in ("bolt", "separation", "flange"):
+                    c.update(status="unknown", margin=None, note="loads of the " + " and ".join(gaps) + " case not worked out")
         out["joint"] = jt
         checks += rows
+    else:
+        checks.append(_row("joint", "Joint to the nozzle", "all", None, None, None, note="no flange given"))
     out["status"] = "fail" if any(c["status"] == "fail" for c in checks) else "unknown" if any(c["status"] == "unknown" for c in checks) else "pass"
     return out
+
+
+def _flange_row(rows, mat, s, j, n, A, P, preload, Tf, d_in, worst):
+    W = n * (preload * A + P)
+    sf = flange_ring_stress(W, j.bolt_circle, j.seal_diameter, d_in, j.outer_diameter, j.thickness)
+    ms, v, a, w = strength_margin(mat, Tf, sf, 0.0, 0.0, s.fs_strength)
+    rows.append(_row("flange", "Flange ring", worst, v, a, ms, "Pa", w, "loose ring flange, ASME VIII-1 Appendix 2 factor Y"))
+    return W, sf
 
 
 def joint_checks(mat, bolt, s: ExtensionStructure, loads, r_bore, T_wall, p_joint, p_amb):
@@ -256,9 +276,8 @@ def joint_checks(mat, bolt, s: ExtensionStructure, loads, r_bore, T_wall, p_join
     jt.update(bolt_load=ext, preload_stress=pre, preload_change=dsig)
     src = "rigid flange, F/n + 4 M/(n D)"
     if pre is None:
-        sb = P / A
-        rows.append(_row("bolt", "Bolt stress", worst, sb, j.bolt_proof_strength, j.bolt_proof_strength / sb - 1.0 if sb > 0 else math.inf, "Pa",
-                         "no preload given", src))
+        # the outside load alone is a few MPa: a margin on it would leave out nearly all of the bolt stress
+        rows.append(_row("bolt", "Bolt stress", worst, None, j.bolt_proof_strength, None, "Pa", "no preload given", src))
         rows.append(_row("separation", "Joint separation", worst, None, None, None, "Pa", "no preload given", src))
     elif dsig is None:
         rows += [_row("bolt", "Bolt stress", worst, None, j.bolt_proof_strength, None, "Pa", why, src),
@@ -268,16 +287,18 @@ def joint_checks(mat, bolt, s: ExtensionStructure, loads, r_bore, T_wall, p_join
         jt["preload_hot"] = hot
         top = max(pre, hot) + P / A
         rows.append(_row("bolt", "Bolt stress", worst, top, j.bolt_proof_strength, j.bolt_proof_strength / top - 1.0, "Pa",
-                         "preload, thermal change and full external load", src))
-        need = s.fs_joint * (P * n + j.gasket_load) / (n * A)
+                         "preload, thermal change and full external load" + ("" if j.T_bolt else ". Bolt temperature taken as the flange temperature"), src))
+        need = s.fs_joint * (P * n + (j.gasket_load or 0.0)) / (n * A)
         low = min(pre, hot)
-        rows.append(_row("separation", "Joint separation", worst, need, max(low, 0.0), low / need - 1.0 if need > 0 else (math.inf if low > 0 else -1.0),
+        rows.append(_row("separation", "Joint separation", worst, None, max(low, 0.0), None, "Pa", "no seal load given", src) if j.gasket_load is None else
+                    _row("separation", "Joint separation", worst, need, max(low, 0.0), low / need - 1.0 if need > 0 else (math.inf if low > 0 else -1.0),
                          "Pa", "bolts slack when hot" if low <= 0 else "clamp stress left against load and seal", src))
-    W = n * (max(pre or 0.0, jt.get("preload_hot") or 0.0) * A + P)
-    sf = flange_ring_stress(W, j.bolt_circle, j.seal_diameter, d_in, j.outer_diameter, j.thickness)
-    ms, v, a, w = strength_margin(mat, Tf, sf, 0.0, 0.0, s.fs_strength)
-    rows.append(_row("flange", "Flange ring", worst, v, a, ms, "Pa", w, "loose ring flange, ASME VIII-1 Appendix 2 factor Y"))
+    if pre is None or dsig is None:
+        rows.append(_row("flange", "Flange ring", worst, None, None, None, "Pa", why or "no preload given", "loose ring flange, ASME VIII-1 Appendix 2 factor Y"))
+        jt.update(bolt_total=None, flange_stress=None)
+    else:
+        jt.update(zip(("bolt_total", "flange_stress"), _flange_row(rows, mat, s, j, n, A, P, max(pre, jt["preload_hot"]), Tf, d_in, worst)))
     rows.append(_row("seal", "Seal temperature", "hottest", Tf, j.T_seal_max, None if j.T_seal_max is None else j.T_seal_max / Tf - 1.0, "K",
                      "no seal limit given" if j.T_seal_max is None else "", "seal limit is an input"))
-    jt.update(bolt_total=W, flange_stress=sf, Y=flange_y(j.outer_diameter / d_in))
+    jt["Y"] = flange_y(j.outer_diameter / d_in)
     return jt, rows

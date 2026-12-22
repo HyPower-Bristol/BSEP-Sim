@@ -4,6 +4,7 @@
 engine for the highest apogee. Everything is computed by bsep_sim.flight."""
 from __future__ import annotations
 
+import math
 import warnings
 
 import numpy as np
@@ -24,10 +25,21 @@ def _bad(path, message):
     return inputs.InputError([dict(path=path, message=message)])
 
 
-def _number(p, k, lo=0.0):
+def _finite(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _number(p, k, lo=0.0, path=None):
     v = p.get(k)
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > lo:
-        raise _bad(k, f"give a number above {lo:g}")
+    if not _finite(v) or not v > lo:
+        raise _bad(path or k, f"give a number above {lo:g}")
+    return float(v)
+
+
+def _ullage(p, path="ullage"):
+    v = p.get("ullage")
+    if not _finite(v) or not 0 <= v < 1:
+        raise _bad(path, "give the ullage share, a number from 0 up to 1")
     return float(v)
 
 
@@ -41,7 +53,7 @@ def engine_history(cfg, p, ctx):
     try:
         if mode == "schedule":
             rows = p.get("rows")
-            if not isinstance(rows, list) or len(rows) < 2 or not all(isinstance(r, list) and len(r) in (2, 3) and all(isinstance(x, (int, float)) for x in r) for r in rows):
+            if not isinstance(rows, list) or len(rows) < 2 or not all(isinstance(r, list) and len(r) in (2, 3) and all(_finite(x) for x in r) for r in rows):
                 raise _bad("thrust.rows", "at least two rows of time and chamber pressure")
             if len({len(r) for r in rows}) > 1:
                 raise _bad("thrust.rows", "give O/F in every row or in none")
@@ -49,7 +61,7 @@ def engine_history(cfg, p, ctx):
             return eh.schedule(res, c[0], np.asarray(c[1]) * 1e5, c[2] if len(c) > 2 else None)
         if mode == "transient" and cfg.transient is not None and cfg.transient.profile == "table":
             return eh.transient(res)
-        burn = _number(p, "burn")
+        burn = _number(p, "burn", path="thrust.burn")
         return eh.steady(res, burn) if mode == "steady" else eh.transient(res, burn=burn)
     except ValueError as e:
         if isinstance(e, inputs.InputError):
@@ -64,17 +76,21 @@ def flight(cfg, p, ctx):
     from bsep_sim.flight import engine_history as eh
     from bsep_sim.flight.config import simulate_flight
     fc, h = _config(p.get("flight")), None
-    if p.get("thrust"):
+    th = p.get("thrust")
+    if th is not None and not isinstance(th, dict):
+        raise _bad("thrust", "thrust must be an object with a mode")
+    if th:
+        ull = None if th.get("ullage") is None else _ullage(th, "thrust.ullage")
         ctx.progress(0.1, "engine thrust history")
-        h = engine_history(cfg, p["thrust"], ctx)
+        h = engine_history(cfg, th, ctx)
         try:
-            fc = eh.apply(fc, h, ullage=p["thrust"].get("ullage"))
+            fc = eh.apply(fc, h, ullage=ull)
         except ValueError as e:
             raise _bad("flight", str(e)) from e
     ctx.progress(0.3, "flight")
     try:
         f = simulate_flight(fc)
-    except ValueError as e:
+    except (ValueError, RuntimeError) as e:
         raise _bad("flight", str(e)) from e
     tr, dg = f.trajectory, f.diagnostics
     down = np.hypot(tr.pos[:, 0], tr.pos[:, 1])
@@ -111,12 +127,13 @@ def flight_apogee(cfg, p, ctx):
         v = p.get(k)
         if v is None:
             continue
-        if not isinstance(v, list) or len(v) != 2 or not all(isinstance(x, (int, float)) for x in v) or not 0 < v[0] < v[1]:
+        if not isinstance(v, list) or len(v) != 2 or not all(_finite(x) for x in v) or not 0 < v[0] < v[1]:
             raise _bad(k, "a low and a higher value above zero")
         rng[k] = tuple(v)
-    par = dict(ullage=float(p.get("ullage", 0.05)))
-    if p.get("sigma_over_rho"):
-        par.update(sigma_over_rho=_number(p, "sigma_over_rho"), tank_p_over_pc=float(p.get("tank_p_over_pc", 1.5)))
+    par = dict(ullage=_ullage(p) if "ullage" in p else 0.05)
+    ratio = _number(p, "tank_p_over_pc") if "tank_p_over_pc" in p else 1.5
+    if p.get("sigma_over_rho") is not None:
+        par.update(sigma_over_rho=_number(p, "sigma_over_rho"), tank_p_over_pc=ratio)
     try:
         spec = StudySpec.model_validate(ap.study(cfg.model_dump(mode="json"), fc.model_dump(mode="json"), rng.get("of"), tuple(1e5 * x for x in rng["pc_bar"]) if "pc_bar" in rng else None,
                                                  rng.get("eps"), params=par, method=dict(popsize=5, maxiter=8, refine_evals=20)))

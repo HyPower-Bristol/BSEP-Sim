@@ -20,6 +20,10 @@ Left out: motors, pods, parallel stages, tube fins, fin cant, fin sets of fewer 
 
 Dry lumps of the base config named `engine` or `tanks` are kept beside the imported airframe, because the file knows nothing of them. Lower stages are taken when the base config has a `boosters` entry for each one, which gives its engine and propellant. Otherwise only the top stage is used.
 
+The tanks and the engine and tank dry masses keep the stations of the base config, and its parachutes are kept when the file has none. The notes say when this happens.
+
+A file is refused when it has a document type or entities, unpacks to more than 20 MB, has more than 300 000 elements or nests them more than 200 deep, or when the nose has no length or aft radius.
+
 A sudden change of body radius becomes a cone 1 mm long, because the aerodynamic model needs a continuous body.
 
 ## Where the formats come from

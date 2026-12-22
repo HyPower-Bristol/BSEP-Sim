@@ -19,11 +19,13 @@ import zipfile
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
+from xml.parsers import expat
 
 import numpy as np
 
 IN, FT, LB, MPH = 0.0254, 0.3048, 0.45359237, 0.44704
 MAX_BYTES = 50_000_000
+MAX_XML, MAX_ELEMENTS, MAX_DEPTH = 20_000_000, 300_000, 200      # a file comes from outside: unpacked size, parts and nesting it may have
 FINISH = dict(rough=500e-6, roughunfinished=250e-6, unfinished=150e-6, normal=60e-6, smooth=20e-6, optimum=5e-6, polished=2e-6,
               finishpolished=0.5e-6, mirror=0.0)
 RASAERO_FINISH = {"Smooth (Zero Roughness)": "mirror", "Polished": "finishpolished", "Sheet Metal": "optimum", "Smooth Paint": "optimum",
@@ -83,13 +85,36 @@ def _unpack(data):
                 raise ValueError("the zip file holds no rocket.ork")
             entry = next((i for i in names if i.filename.lower().endswith("rocket.ork")), names[0])
             with z.open(entry) as f:
-                data = f.read(MAX_BYTES + 1)
+                data = f.read(MAX_XML + 1)
     elif data[:2] == b"\x1f\x8b":
         with gzip.GzipFile(fileobj=io.BytesIO(data)) as g:
-            data = g.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise ValueError("the design inside the file is larger than 50 MB")
+            data = g.read(MAX_XML + 1)
+    if len(data) > MAX_XML:
+        raise ValueError(f"the design inside the file is larger than {MAX_XML // 1_000_000} MB")
     return data
+
+
+def _screen(data):
+    """Refuse document types and entities in any encoding, and files with too many or too deeply nested parts, before a tree is built."""
+    p, depth, n = expat.ParserCreate(), 0, 0
+
+    def no(*_):
+        raise ValueError("files with a document type or entities are not read")
+
+    def start(*_):
+        nonlocal depth, n
+        depth, n = depth + 1, n + 1
+        if depth > MAX_DEPTH:
+            raise ValueError(f"the parts of the file are nested more than {MAX_DEPTH} deep")
+        if n > MAX_ELEMENTS:
+            raise ValueError(f"the file has more than {MAX_ELEMENTS} elements")
+
+    def end(*_):
+        nonlocal depth
+        depth -= 1
+    p.StartDoctypeDeclHandler = p.EntityDeclHandler = no
+    p.StartElementHandler, p.EndElementHandler = start, end
+    p.Parse(data, True)
 
 
 def loads(data: bytes, name: str = "") -> Imported:
@@ -101,16 +126,17 @@ def loads(data: bytes, name: str = "") -> Imported:
         data = _unpack(data)
     except (zipfile.BadZipFile, EOFError, OSError, zlib.error, NotImplementedError, RuntimeError) as e:
         raise ValueError(f"the file is damaged ({e})") from None
-    if re.search(rb"<!(DOCTYPE|ENTITY)", data[:4096] + data[-4096:], re.I) or b"<!ENTITY" in data:
-        raise ValueError("files with a document type or entities are not read")
     try:
+        _screen(data)
         root = ET.fromstring(data)
-    except ET.ParseError as e:
+    except (ET.ParseError, expat.ExpatError, LookupError) as e:
         raise ValueError(f"{name or 'file'}: not an OpenRocket or RASAero file ({e})") from None
-    if root.tag == "openrocket":
-        return _openrocket(root, name)
-    if root.tag == "RASAeroDocument":
-        return _rasaero(root, name)
+    reader = {"openrocket": _openrocket, "RASAeroDocument": _rasaero}.get(root.tag)
+    if reader:
+        try:
+            return reader(root, name)
+        except (ArithmeticError, LookupError, TypeError, AttributeError, RecursionError) as e:
+            raise ValueError(f"{name or 'file'}: a part has a missing or impossible value ({type(e).__name__})") from None
     raise ValueError(f"{name or 'file'}: root element {root.tag!r} is neither openrocket nor RASAeroDocument")
 
 
@@ -461,6 +487,8 @@ def _openrocket(root, name):
                         continue
                     if _txt(c, "isflipped") == "true":
                         raise ValueError("a flipped nose cone cannot be used as the nose")
+                    if not r1 or r1 <= 0 or L <= 0:
+                        raise ValueError("the nose cone needs a length and an aft radius above zero")
                     if shape == "tangent_ogive" and k < 0.999:
                         W.note("secant ogive nose taken as a tangent ogive")
                     nose = dict(nose_shape=shape, nose_length=L, radius=r1, nose_parameter=k if shape in ("haack", "power", "parabolic") else None)
@@ -643,7 +671,11 @@ def merge(imp: Imported, base: dict) -> tuple[dict, list]:
         d["dry"] = [_lump(top)] + [l for l in base.get("dry", []) if str(l.get("name", "")).lower() in ("engine", "tanks")]
     else:
         notes.append("dry masses kept from the flight config")
+    if not top.recovery:
+        notes.append("the file holds no recovery device for the top stage" + (": those of the flight config are kept" if base.get("recovery") else ""))
     d["engine"] = dict(base["engine"], nozzle_station=top.x_aft)
+    if abs(base["engine"]["nozzle_station"] - top.x_aft) > 1e-6:
+        notes.append(f"the nozzle exit is put at the aft end of the airframe, {top.x_aft:.3f} m. The tanks and the engine and tank dry masses keep their stations: check them")
     low, have = imp.stages[1:], base.get("boosters") or []
     if low and len(have) != len(low):
         notes.append(f"{len(low)} lower stage(s) left out: the flight config has {len(have)} booster entries to take their engines from")
@@ -653,6 +685,8 @@ def merge(imp: Imported, base: dict) -> tuple[dict, list]:
         sec, r = _sections(st.parts, r, notes)
         q = dict(b, name=st.name, sections=sec, fins=_fin_dicts(st), engine=dict(b["engine"], nozzle_station=st.x_aft), recovery=st.recovery or b.get("recovery") or [],
                  separation_delay=st.separation_delay)
+        if not st.recovery:
+            notes.append(f"the file holds no recovery device for {st.name}" + (": those of the flight config are kept" if b.get("recovery") else ""))
         if st.lumps:
             q["dry"] = [_lump(st)]
         d["boosters"].append(q)

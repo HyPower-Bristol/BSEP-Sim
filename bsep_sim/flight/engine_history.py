@@ -28,6 +28,14 @@ import numpy as np
 P_STD = 101325.0
 
 
+def _burn(v) -> float:
+    from bsep_sim.flight.config import MAX_BURN
+    v = float(v)
+    if not 0 < v <= MAX_BURN:
+        raise ValueError(f"the burn time must be above 0 and up to {MAX_BURN:g} s")
+    return v
+
+
 @dataclass
 class History:
     """Vacuum thrust (N) and tank outflows (kg/s) against time from the first flow (s)."""
@@ -138,8 +146,9 @@ def _separation_flag(q, t, pc, p_pad):
 
 def steady(res, burn: float) -> History:
     """The design point held for `burn` seconds."""
+    burn = _burn(burn)
     q = QuasiSteady(res)
-    t, one = np.array([0.0, float(burn)]), np.ones(2)
+    t, one = np.array([0.0, burn]), np.ones(2)
     f = q.thrust_vac(q.o.pc)
     return History(t, f * one, res.mdot_ox * one, res.mdot_fuel * one, q.Ae, f"design point held for {burn:g} s, {q.basis} thrust",
                    pc=q.o.pc * one, flags=_separation_flag(q, t, q.o.pc * one, P_STD))
@@ -153,7 +162,9 @@ def transient(res, tcfg=None, burn: float | None = None) -> History:
     if burn is not None:
         if tc.profile == "table":
             raise ValueError("a burn time cannot be given for a table profile: the table sets it")
-        tc = tc.model_copy(update=dict(burn=float(burn)))
+        tc = tc.model_copy(update=dict(burn=_burn(burn)))
+    if tc.burn is not None:
+        _burn(tc.burn)
     if tc.profile == "table":
         tt, prof, notes = an._table_profiles(tc, res)
     else:
@@ -178,8 +189,11 @@ def schedule(res, t, pc, of=None, dt: float = 0.1) -> History:
     of = np.full(len(t), res.config.operating.of) if of is None else np.asarray(of, float)
     if len(t) < 2 or not (len(t) == len(pc) == len(of)) or np.any(np.diff(t) <= 0):
         raise ValueError("a schedule needs at least two rows with increasing time and equal column lengths")
-    if np.any(pc < 0) or np.any(of <= 0):
-        raise ValueError("a schedule needs Pc at or above zero and O/F above zero")
+    if not (np.all(np.isfinite(t)) and np.all(np.isfinite(pc)) and np.all(np.isfinite(of))):
+        raise ValueError("every value of a schedule must be a finite number")
+    _burn(t[-1] - t[0])
+    if t[0] < 0 or np.any(pc < 0) or np.any(of <= 0):
+        raise ValueError("a schedule needs time and Pc at or above zero and O/F above zero")
     q = QuasiSteady(res)
     floor = 0.02 * q.o.pc
     varies = np.ptp(of) > 1e-9
