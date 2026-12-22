@@ -36,6 +36,7 @@ from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import params as _params
 from bsep_sim.cad import walls as _walls
 
+TIP_ROOM = 0.4                # mm either side of the drawn tip of a divider within which the mesh may first show the channel as divided
 OUT = Path(os.environ.get("BSEP_CAD_OUT") or _build.BUILD / "out")
 
 
@@ -152,14 +153,48 @@ def _reach(P, node, voxel, window):
     return dict(zc0=zc0, **{k: (zc0 + v[0], zc0 + v[1]) for k, v in (("liner", liner), ("closeout", clo), ("channels", ch))})
 
 
+def _tip(w, sp, side):
+    """(lowest, highest) x_c at which the divider of a split starts, over the depths at which channels are counted. It is the end of the rounded tip, `sn` along the channel from
+    the split station (shape_split, drawn by Wall.Void1). On a sloping wall a point deeper in the wall is at another height."""
+    tb = float(np.interp(sp["x_c"], w["z"], w["tb"]))
+    cb = 1.0 / math.sqrt(1.0 + tb * tb)
+    centre = -0.5 * sp["P"] * min(max(sp["sn"] / sp["L"], 0.0), 1.0)          # of the tip across the channel, which a helix turns into height
+    foot = float(np.interp(sp["m0"] + side * cb * (sp["sn"] + sp["rn"]) + centre * tb * cb, w["m"], w["z"])) - side * sp["rn"]
+    slope = float(np.interp(foot, w["z"], np.gradient(np.array(w["r"], float), np.array(w["z"], float))))
+    f = _walls.DEPTHS[_walls.COUNT]
+    t, h = (float(np.interp(foot, w["z"], w[k])) for k in ("t", "h"))
+    x = [foot - (t + v * h) * slope / math.sqrt(1.0 + slope * slope) for v in (f[0], f[-1])]
+    return min(x), max(x)
+
+
+def _count_faults(w, counts, noses, voxel, zc0):
+    """[(x_c, channels counted, channels drawn)] of every cut with the wrong number of channels. Where a channel divides, each cut must show the undivided number before the
+    divider's tip and twice that after it. At the tip itself some may divide a cut before others, but once all have divided they must stay divided."""
+    n, bad = w["n9"], []
+    at = []
+    for a, b, _, (lo, hi), side in noses:
+        lo, hi = lo - TIP_ROOM - voxel, hi + TIP_ROOM + voxel
+        split = [side * z for z, *c in counts if lo <= z <= hi and c == [2 * n, 2 * n]]
+        at.append((min(a, lo), max(b, hi), lo, hi, side, min(split) if split else math.inf))
+    for z, *c in counts:
+        ok = {n * _branches(w, z - zc0)}
+        for a, b, lo, hi, side, first in at:
+            if a <= z <= b:
+                ok = (set(range(n, 2 * n + 1)) if side * z < first else {2 * n}) if lo <= z <= hi else {2 * n if side * (z - lo) > 0 else n}
+        if not set(c) <= ok:
+            want = max(ok)
+            bad.append((z - zc0, c[0] if c[0] not in ok else c[1], want))
+    return bad
+
+
 def _noses(w, zc0):
-    """(z0, z1, tip width) of the stretch where the divider of each split channel grows from its rounded tip, toward the injector or toward the exit."""
+    """(z0, z1, tip width, (lowest, highest) z of the tip, side) of the stretch where the divider of each split channel grows from its rounded tip, toward the injector (side -1) or the exit (+1)."""
     out = []
     for sp, side in ((w["split"], -1), (w["split_exit"], 1)):
         if sp:
             cb = 1.0 / math.sqrt(1.0 + float(np.interp(sp["x_c"], w["z"], w["tb"])) ** 2)
             a, b = sorted((sp["x_c"] - side * 1.0, sp["x_c"] + side * (sp["L"] * cb + 1.0)))
-            out.append((zc0 + a, zc0 + b, 2 * sp["rn"]))
+            out.append((zc0 + a, zc0 + b, 2 * sp["rn"], tuple(zc0 + v for v in _tip(w, sp, side)), side))
     return out
 
 
@@ -187,13 +222,9 @@ def size_rows(P, node, stl, voxel, window=None, ctx=None):
     rows.append(_checks.size_row("min rib mm (mesh)", s["rib"], lim["min_wall"], voxel, f"{cuts}, each followed round {len(_walls.DEPTHS)} circles between the floor and the roof of the channels"
                                  + (f"; thinnest at x_c {s['rib_z'] - zc0:.1f} mm" if s["rib_z"] is not None else "")))
     if s["nose"] is not None:
-        rows.append(_checks.row("split nose rib mm (mesh)", round(s["nose"], 4), None, True, "informational: divider of the split, x_c " + ", ".join(f"{a - zc0:.1f} to {b - zc0:.1f}" for a, b, _ in noses)
+        rows.append(_checks.row("split nose rib mm (mesh)", round(s["nose"], 4), None, True, "informational: divider of the split, x_c " + ", ".join(f"{a - zc0:.1f} to {b - zc0:.1f}" for a, b, *_ in noses)
                                 + f" mm; it grows from a {noses[0][2]:g} mm rounded tip, so it is under the limit for its first stretch; left out of the rib row"))
-    bad = []
-    for z, lo, hi in s["count"]:
-        want = {w["n9"] * _branches(w, z - zc0)} if not any(a <= z <= b for a, b, _ in noses) else {w["n9"], 2 * w["n9"]}
-        if not {lo, hi} <= want:
-            bad.append((z - zc0, lo if lo not in want else hi, max(want)))
+    bad = _count_faults(w, s["count"], noses, voxel, zc0)
     rows.append(_checks.row("channels open at every height", not bad if s["count"] else None, True, (not bad) if s["count"] else None,
                             (f"{bad[0][1]} channels at x_c {bad[0][0]:.1f} mm where {bad[0][2]} are drawn, wrong at {len(bad)} heights; " if bad else "as many as drawn at every height; ") + cuts))
     rows.append(_checks.size_row("narrowest channel mm (mesh)", s["width"], lim["min_channel"], voxel, "largest ball that fits in each channel at each height, which is what loose powder has to pass"

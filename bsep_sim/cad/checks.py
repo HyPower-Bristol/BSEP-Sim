@@ -172,8 +172,10 @@ def run_deep(stl, out_prefix, *, limit=45.0, axis="-z", samples=6000, reach=6.0,
 
 
 def row(name, value, limit, ok, note=""):
-    """One check row. `ok` is True, False, or None where the check could not be made: that shows as NOT CHECKED and never counts as a pass."""
-    return dict(name=name, value=value, limit=limit, ok=ok is True or bool(ok), state="not checked" if ok is None else "pass" if ok else "fail", note=note)
+    """One check row. `ok` is True, False, or None where the check could not be made: that shows as NOT CHECKED and never counts as a pass. A row without a limit is for
+    information. It has nothing to pass."""
+    state = "not checked" if ok is None else "fail" if not ok else "for information" if limit is None else "pass"
+    return dict(name=name, value=value, limit=limit, ok=bool(ok), state=state, note=note)
 
 
 def size_row(name, value, limit, voxel, note="", digits=4):

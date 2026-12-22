@@ -69,7 +69,7 @@ A design is refused, with the reason on the page, when it has no `cooling` block
 | Min liner | shortest distance between the hot wall and the channel surfaces, from every mesh vertex on both, over the whole cooled length | 0.8 mm |
 | Min closeout | the same between the channels and the outer surface, away from the ring slots | 0.8 mm |
 | Min rib | metal between neighbouring channels, on cuts a third of a voxel apart, each followed round 8 circles between the floor and the roof of the channels | 0.8 mm |
-| Channels open at every height | channels counted on those cuts | the design's channel count |
+| Channels open at every height | channels counted on those cuts. Where a channel divides, the count must double at the drawn tip of the divider and stay doubled | the design's channel count |
 | Narrowest channel | largest ball that fits in each channel at each cut | 1.0 mm |
 | Hot wall with no ribs, with no coolant | assembly: the section every 0.5 mm followed round a circle just outside the liner. A height fails where coolant, or metal, runs on for a whole channel pitch | 0 mm, and 2.5 mm of solid end at the exit |
 | Coolant sealed | assembly: the coolant space followed on a 0.5 mm grid with both port bores plugged. It must not reach the gas or the outside | sealed |
@@ -77,7 +77,7 @@ A design is refused, with the reason on the page, when it has no `cooling` block
 | Support needed | straight columns under the largest overhang patches, down to the plate or the part | for information |
 | Min wall by construction | from the parameters, not from the mesh | 0.8 mm |
 
-Each row reads Pass, Fail, Not checked or For information. A part passes only when no row fails and none is Not checked.
+Each row reads Pass, Fail, Not checked or For information. A row For information has no limit and is not counted among the checks that pass. A part passes only when no row fails and none is Not checked.
 
 - **Fail** at any voxel size when the measured size is under the limit. There is no allowance for the voxel size.
 - **Not checked** when the size could not be measured, or when the mesh is too coarse to show the limit. A size limit needs at least three voxels across it, so the 0.8 mm walls need 0.26 mm voxels or finer and the 1.0 mm channels 0.33 mm. The overhang row needs 0.3 mm. The 0.3 and 0.4 mm settings are for a quick look and cannot pass a part with channels.
