@@ -57,6 +57,7 @@ nav:
       - External benchmark datasets: verification/external-benchmarks.md
       - External benchmark checks: verification/external-benchmark-checks.md
       - Verification registry: verification/registry.md
+      - Independent checks of the performance features: verification/performance-checks.md
       - Hand calculations: verification/hand-calcs.md
       - Nozzle CFD return format: verification/nozzle-cfd.md
       - Injector CFD and SPH: verification/injector-cfd.md
@@ -69,11 +70,13 @@ nav:
       - Regenerative cooling (contour, wall, march): models/regen-cooling.md
       - Figures and animations in the app: models/figures.md
       - Transient regen (start-up, shutdown): models/transient-regen.md
+      - Heat soak-back after cut-off: models/heat-soak-back.md
       - Engine sequence API (transient, manifold): models/engine-sequence-api.md
       - Engine mass, volumes, trapped coolant, purge: models/mass-volumes.md
       - Thermocouple placement and inversion: models/thermocouple.md
       - Oxygen properties: models/props-oxygen.md
       - Ideal performance (CEA): models/thermochem-cea.md
+      - Combustion products, finite-area combustor, freeze point: models/thermochem-expansion.md
       - Subcooled boiling / CHF (alcohol): models/heat-boiling.md
       - Fuel film cooling: models/heat-film.md
       - Nozzle separation and side loads: models/nozzle-separation.md
@@ -108,9 +111,14 @@ nav:
       - Gas radiation: models/heat-radiation.md
       - Hot-gas wall roughness: models/heat-roughness.md
       - Gas-side integral boundary layer: models/heat-gas-integral.md
+      - Laminarisation in the convergent: models/heat-laminarisation.md
       - Coolant-channel roughness by print orientation: models/heat-roughness-orientation.md
+      - Coolant curvature factor and supercritical regime check: models/heat-coolant-curvature.md
       - Survival screens (blocked channel, axial, TBC, decomposition): models/heat-survival-screens.md
+      - Injector face heat flux and plate temperature: models/heat-injector-face.md
+      - Chambers without a jacket: models/heat-uncooled.md
       - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
+      - Sizing checks against rules of thumb: models/rules-of-thumb.md
       - Throttle map and sweep: models/engine-throttle.md
       - Test day on fixed hardware: models/test-day.md
       - Feed system (lines, tanks, pressurant, burn): models/feed-system.md

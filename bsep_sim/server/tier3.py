@@ -73,7 +73,7 @@ def wall2d(cfg, p, ctx):
         hc, Tb, pc = float(st["h_c"][i]), float(st["T_b"][i]), float(st["p"][i])
         s = cfg.structures
         closeout = s.closeout_thickness if s is not None and s.closeout_thickness else w2.CLOSEOUT
-        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout)
+        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, psi=float(st["psi_floor"][i]))
         try:
             stress = prep._stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st)
         except NoData as e:
@@ -115,7 +115,7 @@ def flow(cfg, p, ctx):
     quality = p.get("quality", "fast")
     if quality not in ("fast", "fine"):
         raise inputs.InputError([dict(path="quality", message="fast or fine")])
-    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)))
+    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
     ctx.progress(0.05, "gas-flow solve" + (" with plume" if plume else ""))
     field = prep.solve_flow(res, plume, quality, progress=lambda *a, **k: ctx.check())
     ctx.progress(0.9, "resampling")
@@ -169,6 +169,9 @@ def transient(cfg, p, ctx):
                mdot=run.inputs["mdot"][::step])
     from bsep_sim.server import figures
     out["frames"] = figures.transient_frames(run)
+    if run.soak is not None:                       # soak-back after the flow has stopped (transient.soak_time), both boiling bounds
+        out["soak"] = {b: dict(t=v.t, T_wc_max=v.T_wc.max(axis=1), T_closeout_max=v.T_closeout.max(axis=1), T_b_max=v.T_b.max(axis=1),
+                               liquid_fraction=v.liquid @ v.m0 / v.m0.sum(), summary=v.summary()) for b, v in run.soak.items()}
     if p.get("stress"):
         ctx.progress(0.8, "start-up stress")
         r2 = copy.copy(res)
@@ -551,7 +554,7 @@ def problem(cfg, p, ctx):
     q = p.get("quantities")
     if not isinstance(q, dict) or not 1 <= len(q) <= 12:
         raise inputs.InputError([dict(path="quantities", message="give 1 to 12 quantities with their states")])
-    c2 = cfg.model_copy(update=dict(structures=None, transient=None, injector=None)) if cfg.cooling else cfg
+    c2 = cfg.model_copy(update=dict(structures=None, transient=None, injector=None, injector_face=None)) if cfg.cooling else cfg
     try:
         pr = pb.Problem(c2, q)
         d = pr.dof()
@@ -852,7 +855,7 @@ def stability(cfg, p, ctx):
     from bsep_sim.thermochem import cea
     if cfg.feed is None:
         raise ValueError("no feed block in the config: the injector pressure drops (dP / Pc) set the chug gains")
-    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)))
+    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
     o, f, pf = cfg.operating, cfg.feed, res.perf
     nu = chug.dlncstar_dlnR(o.of, lambda of: cea.performance(o.pc, of, cfg.chamber.eps, o.ipa_dfh_source, frozen=o.frozen, fuel_T=o.fuel_T,
                                                           **o.prop).cstar)
@@ -946,7 +949,7 @@ def fixes(cfg, p, ctx):
     side = [m for m in ("isp_ideal_s", "thrust_N", "pressure_margin_bar") if m != metric]
     try:
         spec = StudySpec.model_validate(dict(name="fixes", base=base, variables=vs, objectives=[dict(metric=metric, sense="min" if op == "<=" else "max")], record=side,
-                                             ipa_table=True, set={"cooling.0.n_stations": 40, "structures": None, "transient": None, "injector": None}))
+                                             ipa_table=True, set={"cooling.0.n_stations": 40, "structures": None, "transient": None, "injector": None, "injector_face": None}))
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
@@ -1091,3 +1094,14 @@ def run_task(name, cfg, params, ctx=None):
     out = TASKS[name](cfg, params or {}, ctx)
     out["timing_ms"] = round((time.perf_counter() - t0) * 1e3, 1)
     return out
+
+
+def rules_of_thumb(cfg, p, ctx):
+    """Sizing checks against published rules of thumb (engine/rules.py), with the coolant rows when the design has a jacket."""
+    from bsep_sim.engine import rules
+    res = _res(cfg, ctx) if cfg.cooling is not None else an.analyze(cfg)
+    return dict(task="rules_of_thumb", rows=rules.check(res))
+
+
+TASKS["rules_of_thumb"] = rules_of_thumb
+DESCRIPTIONS["rules_of_thumb"] = "sizing checks against published rules of thumb"

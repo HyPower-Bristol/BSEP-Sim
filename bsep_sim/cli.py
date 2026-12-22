@@ -11,6 +11,7 @@ functions as the UI and the Python API.
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
   transient  start-up / firing / shutdown of cooling circuit 0 (--stress adds the start-up structures screen)
   shutdown   shutdown cases: fuel lag x jacket outlet back-pressure
+  gas        combustion products at chamber, throat and exit, chamber Mach number, freeze point (docs/models/thermochem-expansion.md)
   mass       dry mass, metal and jacket volumes, trapped coolant, fill and purge time (docs/models/mass-volumes.md)
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
   band       held-out residual band on the cooling result
@@ -20,6 +21,7 @@ functions as the UI and the Python API.
   igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
   orifice    plain orifice sizing for any fluid (no config)
   throttle   fixed hardware at other chamber pressures
+  propellants  propellant pairs side by side at their best O/F (docs/models/propellants.md)
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
   optimise   design optimiser from a study YAML (bsep_sim.optimise)
@@ -288,8 +290,13 @@ def parser():
     t.add_argument("config")
     t.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>_transient)")
     t.add_argument("--stress", action="store_true", help="also the structures screen at each start-up snapshot")
+    t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
                    "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
+    gs = sub.add_parser("gas", help="combustion products (mole fractions) at chamber, throat and exit, chamber Mach number, freeze point against frozen and equilibrium flow")
+    gs.add_argument("config")
+    gs.add_argument("--freeze", type=float, nargs="*", default=None, metavar="EPS", help="also the performance for these freeze area ratios (1 = throat)")
+    gs.add_argument("-o", "--out", default=None, help="CSV path of the mole fractions")
     ms = sub.add_parser("mass", help="dry mass, metal and jacket volumes, trapped coolant, fill and purge time from the geometry")
     ms.add_argument("config")
     ms.add_argument("-o", "--out", default=None, help="CSV of the parts (default none)")
@@ -314,6 +321,15 @@ def parser():
                     help="infer T_wg and q from two liner readings")
     tk.add_argument("--tau", type=float, default=None, metavar="S", help="junction time constant: run the transient and report the lagged reading")
     tk.add_argument("--closeout-node", action="store_true", help="--tau: use the closeout node instead of a liner depth")
+    un = sub.add_parser("uncooled", help="the chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall (docs/models/heat-uncooled.md)")
+    un.add_argument("config", help="its cooling block is left out; its uncooled block is used when there is one")
+    un.add_argument("--concept", choices=["heat_sink", "radiation", "ablative"], default=None)
+    un.add_argument("--thickness", type=float, default=None, metavar="MM", help="one wall thickness")
+    un.add_argument("--material", default=None, help="liner condition name (default the config's liner)")
+    un.add_argument("--burn", type=float, default=None, metavar="S")
+    un.add_argument("--emissivity", type=float, default=None)
+    un.add_argument("--T-limit", type=float, default=None, metavar="K")
+    un.add_argument("-o", "--out", default=None, help="CSV path of the wall along the axis")
     s = sub.add_parser("shutdown", help="shutdown cases: fuel lag x jacket outlet back-pressure hold")
     s.add_argument("config")
     s.add_argument("--lag", type=float, nargs="+", default=[0.0], help="fuel lag(s), s")
@@ -363,6 +379,10 @@ def parser():
     h.add_argument("-o", "--out", default=None, help="CSV path")
     h.add_argument("--transient", action="store_true", help="also run the config transient block and check it")
     h.add_argument("--cfd", action="store_true", help="also check the OpenFOAM/FE data files (tools/handcalc_cfd.py)")
+    ru = sub.add_parser("rules", help="sizing checks against published rules of thumb: injector drop, L*, stay time, contraction, angles, coolant Re")
+    ru.add_argument("config")
+    ru.add_argument("--no-jacket", action="store_true", help="skip the cooling march (and its rows)")
+    ru.add_argument("-o", "--out", default=None, help="CSV path")
     th = sub.add_parser("throttle", help="fixed hardware at other chamber pressures (thrust, Isp, wall and coolant "
                                          "temperatures, separation flag)")
     th.add_argument("config")
@@ -371,6 +391,15 @@ def parser():
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
     from bsep_sim.cad.cli import add_cli as _add_cad
     _add_cad(sub)
+    pp = sub.add_parser("propellants", help="propellant pairs side by side at their best O/F: Isp, c*, Tc, densities")
+    pp.add_argument("config", nargs="?", default=None, help="take Pc, area ratio, ambient pressure and a user-defined propellant from this config")
+    pp.add_argument("--pairs", nargs="+", default=None, metavar="OX/FUEL", help="for example LOX/IPA N2O/ETHANOL LOX/ETHANOL:w=0.1 (default: all six pairs)")
+    pp.add_argument("--pc", type=float, default=None, help="bar (default 40, or the config)")
+    pp.add_argument("--eps", type=float, default=None, help="area ratio (default 6, or the config)")
+    pp.add_argument("--of", type=float, default=None, help="one O/F for every pair in place of the best one")
+    pp.add_argument("--basis", choices=["isp_amb", "isp_vac", "cstar"], default="isp_amb", help="what the best O/F maximises")
+    pp.add_argument("--frozen", action="store_true")
+    pp.add_argument("-o", "--out", default=None, help="CSV path")
     ex = sub.add_parser("export", help="contour (CSV, DXF), cooling channels (CSV, DXF layers) and STL of the gas volume, liner and channels")
     ex.add_argument("config")
     ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
@@ -516,6 +545,55 @@ def _tc(a, cfg):
     return 0
 
 
+def _gas(a, cfg):
+    from bsep_sim.thermochem import expansion
+    r = expansion.products(cfg)
+    _table([dict(station=s["name"], T_K=s["T_K"], p_bar=s["p_Pa"] / 1e5, mach=s["mach"]) for s in r["stations"]], ["station", "T_K", "p_bar", "mach"], fmt=".5g")
+    rows = [dict(species=k, chamber=v[0], throat=v[1], exit=v[2]) for k, v in r["species"].items()]
+    print(f"\nmole fractions, {r['basis']}")
+    _table(rows, ["species", "chamber", "throat", "exit"], fmt=".5f")
+    f = r["finite_area"]
+    print(f"\nfinite-area combustor at contraction ratio {f['contraction']:g}: Mach {f['mach']:.4f} at the end of the cylinder, injector-end pressure / nozzle stagnation pressure "
+          f"{f['pinj_over_pinf']:.5f}" + ("" if f["applied"] else " (not applied: set operating.finite_area)"))
+    if a.freeze is not None:
+        print()
+        _table(expansion.freeze_table(cfg, a.freeze or (1.0, 1.5, 2.0, 3.0)), ["expansion", "isp_vac_s", "isp_amb_s", "T_exit_K"], fmt=".5g")
+    if a.out:
+        _write_csv(Path(a.out), rows)
+        print(f"written to {a.out}")
+    return 0
+
+
+def _propellants(a):
+    from bsep_sim.engine import io
+    from bsep_sim.optimise import propellants as pr
+    cfg = None
+    if a.config:
+        try:
+            cfg = io.load(a.config)
+        except (io.ConfigError, FileNotFoundError) as e:
+            print(f"bsep propellants: {e}", file=sys.stderr)
+            return EXIT_CONFIG
+    o = cfg.operating if cfg else None
+    try:
+        r = pr.compare(a.pairs or pr.DEFAULT_PAIRS, pc=(a.pc * 1e5 if a.pc is not None else o.pc if o else 40e5), eps=a.eps if a.eps is not None else (cfg.chamber.eps if cfg else 6.0), p_amb=o.p_amb if o else 101325.0,
+                       frozen=a.frozen, basis=a.basis, of=a.of, users=pr.user_pairs(cfg) if cfg else ())
+    except ValueError as e:
+        print(f"bsep propellants: {e}", file=sys.stderr)
+        return EXIT_CONFIG
+    ok = [x for x in r["rows"] if "error" not in x]
+    if ok:
+        _table(ok, ["pair"] + [k for k, _ in pr.COLUMNS], fmt=".4g")
+    for x in r["rows"]:
+        if "error" in x:
+            print(f"{x['pair']}: {x['error']}")
+    print("\n" + "\n".join(r["notes"]))
+    if a.out:
+        _write_csv(Path(a.out), r["rows"])
+        print(f"written to {a.out}")
+    return 0 if ok else EXIT_MODEL
+
+
 def _handcalc(a):
     import yaml
     from bsep_sim.engine import io
@@ -571,6 +649,8 @@ def main(argv=None):
     a = parser().parse_args(argv)
     if not a.debug:
         warnings.filterwarnings("ignore")
+    if a.cmd == "propellants":
+        return _propellants(a)
     if a.cmd == "handcalc":
         try:
             return _handcalc(a)
@@ -711,6 +791,8 @@ def _dispatch(a, cfg):
             _pf.read_csv(a.profile)                                    # fail early with the reason
             keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
             tcfg = Transient(**keep, profile="table", table_file=str(Path(a.profile).resolve()))
+        if a.soak is not None:
+            tcfg = Transient(**{**tcfg.model_dump(), "soak_time": a.soak})
         run = transient(res, tcfg)
         out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient")
         _print_kv(run.summary)
@@ -727,6 +809,8 @@ def _dispatch(a, cfg):
         print(f"\nwritten to {out}")
     elif a.cmd == "mass":
         return _mass(a, cfg)
+    elif a.cmd == "gas":
+        return _gas(a, cfg)
     elif a.cmd == "tc":
         return _tc(a, cfg)
     elif a.cmd == "feed":
@@ -738,6 +822,29 @@ def _dispatch(a, cfg):
     elif a.cmd == "igniter":
         from bsep_sim.igniter.cli import cli_main as _igniter
         return _igniter(a, cfg)
+    elif a.cmd == "rules":
+        from bsep_sim.engine import rules
+        from bsep_sim.engine.analysis import analyze
+        rows = rules.check(analyze(cfg.model_copy(update=dict(losses=None)), run_regen=False) if a.no_jacket else _analyze(cfg))
+        _table([dict(r, low="" if r["low"] is None else f"{r['low']:.4g}", high="" if r["high"] is None else f"{r['high']:.4g}") for r in rows], ["check", "value", "unit", "low", "high", "status"], fmt=".4g")
+        print()
+        for r in rows:
+            if r["status"] in ("below", "above"):
+                print(f"{r['status']}: {r['check']} ({r['source']})" + (f". {r['note']}" if r["note"] else ""))
+        print("ranges from design handbooks: a value outside one is a reason to look, and no failure")
+        if a.out:
+            _write_csv(Path(a.out), rows)
+            print(f"written to {a.out}")
+    elif a.cmd == "uncooled":
+        from bsep_sim.engine.analysis import analyze
+        from bsep_sim.heat import uncooled as unc
+        res = analyze(unc.without_jacket(cfg, concept=a.concept, thickness=None if a.thickness is None else a.thickness * 1e-3, material=a.material, burn=a.burn,
+                                         emissivity=a.emissivity, T_limit=a.T_limit))
+        _print_kv({k: v for k, v in res.summary.items() if k.startswith("unc_")})
+        _flags([f for f in res.flags if f.startswith(("UNCOOLED", "FILM"))])
+        if a.out:
+            _write_csv(Path(a.out), unc.profile(res))
+            print(f"written to {a.out}")
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)

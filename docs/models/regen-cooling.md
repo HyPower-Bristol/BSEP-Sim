@@ -104,7 +104,7 @@ Each station solves the wall heat balance, in W per metre per channel. Gas side 
 - Conduction is radial only; no circumferential or axial conduction.
 - 1-D fin.
 - Friction is fully developed.
-- No curvature or rib-shadow effect on h_c.
+- No rib-shadow effect on h_c. Channel curvature is an option, off by default ([curvature factor](heat-coolant-curvature.md)).
 - No radiation; no film cooling.
 - Steady state only.
 
@@ -218,3 +218,13 @@ Fires 1-3 ran 2 % PDMS, which left a silica deposit; no new PDMS was added for F
   - **A2 may read low.** Insertion depth is unconfirmed (Test Report §12).
 - These are listed as published values; none is fitted.
 - **What this means.** E4 cannot validate the gas side or the march. It shows that a core-flow Bartz prediction is not usable for an E4-type injector, and it bounds nothing for TC-A with a better injector.
+
+## Finding the inlet pressure, and refusing a jacket that cannot work
+
+With `p_in: null` the jacket inlet pressure is found from the injector requirement. The search tries 5, 10, 20 and so on to 320 bar above it until the march passes the flow, then closes on the required outlet pressure. A jacket that cannot work is refused in three stages (`engine/analysis.py`, `_first_inlet`, tests in `tests/test_fast_reject.py`):
+
+1. **Fit.** Channels wider than their pitch are named with the station, before any march.
+2. **Friction floor.** The drop cannot be lower than the friction of a straight channel at an infinite Reynolds number and the density of the cold coolant at the highest pressure, less the dynamic pressure at the inlet, ½ G²/ρ, which is the most that a widening channel can win back. Curvature only adds friction and is left out. If the floor uses up the highest pressure the design is refused with the number. Lower steps whose whole pressure it uses up are skipped, since a march would fail there. The floor lies below the march's own drop in 400 random channels, some of which gain pressure along the way (`tests/test_review_round2.py`).
+3. **Coarse marches.** After a first failed march the next steps run on 30 stations. The full march runs at the step they find, or once more at the highest step before the design is refused.
+
+The steps are the same as before, so an engine that solved before gives the same result to the last digit (checked on the demo, LOx/methane and N₂O/ethanol examples). Without these stages a refusal took up to seven full marches of 2 to 7 s each.

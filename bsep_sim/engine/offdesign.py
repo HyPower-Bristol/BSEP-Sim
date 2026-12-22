@@ -760,7 +760,7 @@ class _Ctx:
         if S.ox_T is not None:
             o.update(ox_T=S.ox_T, ox_p=self.ox_p_cea)
         d["chamber"].update(thrust=None, r_t=hw.r_t)
-        d["structures"], d["transient"], d["injector"] = None, None, None
+        d["structures"], d["transient"], d["injector"], d["injector_face"] = None, None, None, None
         d["losses"] = None
         if S.p_jacket_out is not None:
             dp_inj_f, dp_orif_f = S.p_jacket_out - pc, 0.0
@@ -1255,7 +1255,7 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
     with the march's own Colebrook friction, section and path length (heat/regen.py); constant properties at (T, p)
     from CoolProp (WATER, ETHANOL) or the IPA model. Header and manifold losses are not included."""
     from bsep_sim.engine import analysis as an
-    from bsep_sim.heat import regen
+    from bsep_sim.heat import curvature, regen
     cfg = hw.as_built_config()[0]
     if cfg.cooling is None:
         raise ValueError("hardware has no cooling jacket")
@@ -1283,6 +1283,8 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
             G = mdot / ch.n / m / area
             re = G * dh / mu
             fr = regen.colebrook(re, ch.rel_roughness(dh))
+            if ch.curvature is not None:
+                fr *= curvature.friction_factor_ratio(re, dh, ch.curvature(x))
             a.append(fr / dh * G * G / (2.0 * rho) * ch.path_factor(x))
         s = np.hypot(np.diff(xs), np.diff(rs))
         dp += float(np.sum(0.5 * (np.array(a[:-1]) + np.array(a[1:])) * s))

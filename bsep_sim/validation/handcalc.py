@@ -222,6 +222,41 @@ def _branches(k, con, x):
     return 1 if k.split_outside[0] * con.r_t <= x <= k.split_outside[1] * con.r_t else 2
 
 
+def _bend(res, k, x):
+    """Curvature of the channel path normal to the wall [1/m] by hand, positive with its centre on the gas side: the helix on a
+    cylinder of the channel's mean radius, sin^2(b)/r_mid, less cos^2(b)/R of the contour arc that x lies on, R from the config."""
+    con, c = res.contour, res.config.chamber
+    arcs = {"chamber arc": -1.0 / (c.r_cu_over_rt * con.r_t) if c.r_cu_over_rt else 0.0, "throat arc R1": 1.0 / (c.r1_over_rt * con.r_t) if c.r1_over_rt else 0.0,
+            "throat arc R2": 1.0 / (c.r2_over_rt * con.r_t) if c.r2_over_rt else 0.0}
+    near = [s for s in con.segments if s[1] <= x <= s[2]]              # two at a joint: their mean
+    km = []
+    for name, x0, x1 in near:
+        if name in arcs:
+            km.append(arcs[name])
+        elif name.startswith(("cyl", "cone")):
+            km.append(0.0)
+        else:                                       # bell: turning of the wall over its arc length, +-1 mm
+            a, b = max(x - 2e-3, x0), min(x + 2e-3, x1)
+            p = [(v, float(con.radius(v))) for v in (a, 0.5 * (a + b), b)]
+            f = [math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]) for i in (0, 1)]
+            km.append((f[1] - f[0]) / (0.5 * math.dist(p[0], p[2])))
+    e = 1e-5
+    lo, hi = max(x - e, con.x_injector), min(x + e, con.x_exit)
+    cphi = math.cos(math.atan((float(con.radius(hi)) - float(con.radius(lo))) / (hi - lo)))
+    b = _helix(k, con, x)
+    r_mid = float(con.radius(x)) + (_stat(k.wall, con, x) + 0.5 * _stat(k.height, con, x)) * cphi
+    return math.sin(b) ** 2 * cphi / r_mid - math.cos(b) ** 2 * sum(km) / len(km)
+
+
+def _bend_factors(res, k, x, re, dh):
+    """(factor on h at the liner face, factor on friction) of a curved channel, X = Re (r/R)^2 to the power 0.05 (Taylor, after Ito)."""
+    if k.curvature == "none":
+        return 1.0, 1.0
+    kn = _bend(res, k, x)
+    f = max(re * (0.5 * dh * kn) ** 2, 1.0) ** 0.05
+    return (1.0 / f if kn > 0 else f), f
+
+
 def _rel_rough(k, dh):
     if k.ra is not None:
         return max(0.0, 18.0 * k.ra - 0.05 * dh) / dh          # Stimpson 2016 Eq 9: ks/Dh = 18 Ra/Dh - 0.05
@@ -398,6 +433,7 @@ def _station_balance(res, gas, k, cool, st, i):
     G = mch / sec["area"]
     re, pr = G * sec["dh"] / b.mu, b.cp * b.mu / b.k
     hc = nu_dittus_boelter(re, pr) * b.k / sec["dh"]
+    psi = _bend_factors(res, k, x, re, sec["dh"])[0]
     pg = 2.0 * math.pi * sec["r"] / (k.n_channels * _branches(k, res.contour, x))
 
     def wall(Twg):
@@ -405,7 +441,7 @@ def _station_balance(res, gas, k, cool, st, i):
         km = res.liner.conductivity(Twg)
         for _ in range(60):
             eta = fin_eff(hc, km, sec["land_n"], sec["h"])
-            a_ratio = hc * (sec["floor"] + eta * sec["sides"]) * sec["pf"] / pg
+            a_ratio = hc * (psi * sec["floor"] + eta * sec["sides"]) * sec["pf"] / pg
             qc = (Twg - Tb) / (sec["t"] / km + 1.0 / a_ratio)
             km_new = res.liner.conductivity(Twg - 0.5 * qc * sec["t"] / km)
             if abs(km_new - km) < 1e-9 * km:
@@ -424,7 +460,7 @@ def _station_balance(res, gas, k, cool, st, i):
     q, km, eta = wall(Twg)
     hg = gas.h(x, Twg)
     Twc = Twg - q * sec["t"] / km
-    return dict(x=x, Tb=Tb, p=p, Twg=Twg, Twc=Twc, q=q, hc=hc, hg=hg, re=re, pr=pr, eta=eta, k=km, sec=sec, b=b)
+    return dict(x=x, Tb=Tb, p=p, Twg=Twg, Twc=Twc, q=q, hc=hc, hg=hg, re=re, pr=pr, eta=eta, k=km, sec=sec, b=b, psi=psi)
 
 
 def _segments(res, k, st, subdiv=1):
@@ -457,6 +493,7 @@ def _segments(res, k, st, subdiv=1):
             G = mch / s["area"]
             re = G * s["dh"] / b.mu
             f = _face_friction(k, con, x, s, re) if k.roughness_orientation else friction_factor(re, _rel_rough(k, s["dh"]))
+            f *= _bend_factors(res, k, x, re, s["dh"])[1]
             grad.append(f / s["dh"] * G * G / (2.0 * b.rho))
         d_f = L * (grad[0] + 4.0 * grad[2] + grad[1]) / 6.0
         Ga, Gb = mch / sa["area"], mch / sb["area"]
@@ -542,7 +579,11 @@ def engine_checks(res) -> list[HandCheck]:
     if cfg.operating.oxidizer == "N2O" and cfg.feed is not None and cfg.orifice_injector is None:
         out += _section(_n2o_feed, res)
     out += _section(_thermal_options, res)
+    out += _section(_curved_and_supercritical, res)
+    out += _section(_uncooled, res)
+    out += _section(_fault_and_coating, res)
     out += _section(_survival, res)
+    out += _section(_injector_face, res)
     return out
 
 
@@ -559,11 +600,26 @@ def _performance(res):
     cf_formula(g, ch.eps, pe_pc, 0.0)
     cf_sl = cf_formula(g, ch.eps, pe_pc, pa_pc)
     cs = cstar_formula(g, R, Tc)
-    from bsep_sim.nozzle import performance as nperf
-    pe_sim = o.pc / nperf.cea_pc_over_pe(o.pc, o.of, ch.eps, o.ipa_dfh_source, o.frozen, o.prop)
+    fac = []
+    if o.finite_area:                       # heating the moving gas: momentum p + rho u^2 is constant along the cylinder, then isentropic
+        from bsep_sim.engine.analysis import chamber_contraction
+        Mc = mach_from_eps(chamber_contraction(res.config), g, False)
+        r_p = (1.0 + g * Mc * Mc) * p_over_p0(Mc, g)
+        cs, cf_sl, pe_pc = cs * r_p, cf_formula(g, ch.eps, pe_pc, pa_pc * r_p) / r_p, pe_pc / r_p
+        fac = [_mk("Performance", "Mach number at the end of the chamber cylinder", "A/A* of the contraction ratio, subsonic root", {"contraction ratio": _v(chamber_contraction(res.config)), "gamma": _v(g)},
+                   Mc, float(perf.chamber_mach), "-", "Within 2 %: chamber gamma held constant.", (0.98, 1.02)),
+               _mk("Performance", "Stagnation-pressure loss of the finite-area combustor", "p_inj/p_0 - 1 = (1 + g M^2) (1 + (g-1)/2 M^2)^(-g/(g-1)) - 1", {"M": _v(Mc), "gamma": _v(g)},
+                   r_p - 1.0, float(perf.pinj_over_pinf) - 1.0, "-", "Within 4 %: goes with the square of the Mach number above.", (0.96, 1.04))]
+    if o.freeze_eps is not None and o.freeze_eps < ch.eps:
+        fac += _frozen_part(res)
+    from bsep_sim.engine.analysis import exit_pressure
+    pe_sim = exit_pressure(res)
     from bsep_sim.thermochem import cea
-    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, o.fuel, o.oxidizer)
+    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, o.prop["fuel"], o.prop["ox"])
     M_sim = float(cobj.get_MachNumber(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=ch.eps, frozen=1 if o.frozen else 0))
+    if o.freeze_eps is not None:
+        from bsep_sim.thermochem import expansion
+        M_sim = expansion.products(res.config)["stations"][2]["mach"]
     lo_, hi_ = 1.02, 1.6                    # constant gamma that reproduces CEA's pe/pc at this area ratio (bisection)
     for _ in range(100):
         gm = 0.5 * (lo_ + hi_)
@@ -619,7 +675,33 @@ def _performance(res):
             "Within 2 %: same gamma sensitivity, weaker than pressure.", (0.98, 1.02),
             why=f"constant chamber gamma; at the effective gamma {g_eff:.4f} the hand Mach is {mach_from_eps(ch.eps, g_eff, True):.3f}"),
     ]
-    return chk
+    return chk + fac
+
+
+def _frozen_part(res):
+    """Vacuum Isp with a freeze point: constant-gamma flow of the frozen gas from the freeze area ratio to the exit."""
+    from bsep_sim.thermochem import cea, expansion
+    o, ch, perf = res.config.operating, res.config.chamber, res.perf
+    pn = o.pc / perf.pinj_over_pinf
+    f = expansion.frozen_from(pn, o.of, o.freeze_eps, ch.eps, o.ipa_dfh_source, o.fuel_T, o.prop)
+    c = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, *(o.prop[k] for k in ("fuel", "ox")))[0]
+    kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=max(o.freeze_eps, 1.01))
+    cp = float((c.get_Throat_Transport if o.freeze_eps == 1.0 else c.get_Exit_Transport)(**kw, frozen=1)[0]) * 4186.8      # CEA frozen cp at the freeze point
+    mw = float((c.get_Throat_MolWt_gamma if o.freeze_eps == 1.0 else c.get_exit_MolWt_gamma)(**kw)[0])
+    R = RU / mw
+    g = cp / (cp - R)
+    G = pn / (float(perf.cstar) / perf.pinj_over_pinf)                  # throat mass flux
+    p_f = pn / float(c.get_Throat_PcOvPe(Pc=kw["Pc"], MR=o.of) if o.freeze_eps == 1.0 else c.get_PcOvPe(**kw))
+    u_f = G / o.freeze_eps * R * f.T_f / p_f
+    M_f = max(u_f / math.sqrt(g * R * f.T_f), 1.0 + 1e-9)
+    M_e = mach_from_eps(ch.eps / o.freeze_eps * _area_mach(M_f, g), g, True)
+    T0 = f.T_f * (1 + 0.5 * (g - 1) * M_f ** 2)
+    T_e = T0 / (1 + 0.5 * (g - 1) * M_e ** 2)
+    u_e = M_e * math.sqrt(g * R * T_e)
+    p_e = p_f * (T_e / f.T_f) ** (g / (g - 1))
+    return [_mk("Performance", f"Vacuum specific impulse with the composition held from area ratio {o.freeze_eps:g}", "u_e and p_e of a constant-gamma gas from the freeze point;  Isp = u_e/g0 + p_e eps c*/(pc g0)",
+                {"T at the freeze point": _v(f.T_f, "K"), "frozen gamma there (CEA)": _v(g), "M_f": _v(M_f), "M_e": _v(M_e), "T_e": _v(T_e, "K")},
+                u_e / G0 + p_e * ch.eps / G / G0, float(perf.isp_vac), "s", "Within 1.5 %: the heat capacity of the frozen gas is held at its value at the freeze point.", (0.985, 1.015))]
 
 
 def _geometry(res):
@@ -961,6 +1043,112 @@ def _structures(res, gas, st, circ):
     return out
 
 
+def slab_surface(Bi, Fo, terms=60):
+    """(T_surface - T0)/(T_gas - T0) of a plane wall heated by convection on one face and insulated on the other: series of zeta tan(zeta) = Bi."""
+    th = 0.0
+    for n in range(terms):
+        lo, hi = n * math.pi + 1e-12, (n + 0.5) * math.pi - 1e-12
+        for _ in range(80):
+            z = 0.5 * (lo + hi)
+            lo, hi = (z, hi) if z * math.tan(z) < Bi else (lo, z)
+        th += 4.0 * math.sin(z) / (2.0 * z + math.sin(2.0 * z)) * math.cos(z) * math.exp(-z * z * Fo)
+    return 1.0 - th
+
+
+def _uncooled(res):
+    """Chamber without a jacket (bsep_sim/heat/uncooled.py): plane-wall series, radiation balance by iteration, char depth in SI units."""
+    o = getattr(res, "uncooled", None)
+    if o is None:
+        return []
+    u, S = res.config.uncooled, "Chamber without a jacket"
+    if o["concept"] == "ablative":
+        # SP-125 equation 4-36 with its sample constants converted to SI beforehand: k 0.7327 W/(m K), rho 1688.5 kg/m3, cp 1591 J/(kg K), Lp 1.5956 MJ/kg, Td 811.1 K
+        g = 0.3 * 0.41 * 1591.0
+        hand = 1.05 * math.sqrt(2.0 * 0.7327 * u.burn / (g * 1688.5) * math.log(1.0 + g * (o["T_aw"] - 811.1) / 1.5956e6)) * (res.config.operating.pc / 6.894757e5) ** 0.4
+        return [_mk(S, "Char depth of the ablative wall", "a = 1.05 [2 k t/(Rr Rv cp rho) ln(1 + Rr Rv cp (Taw - Td)/Lp)]^0.5 (Pc/6.895 bar)^0.4 in SI units",
+                    {"T_aw": _v(o["T_aw"], "K"), "t": _v(u.burn, "s"), "Pc": _v(res.config.operating.pc / 1e5, "bar")}, hand * 1e3, o["char"] * 1e3, "mm",
+                    "Within 0.5 %: the same equation in other units.", (0.995, 1.005))]
+    if not _gas_hand_ok(res):
+        return []
+    gas = _Gas(res)
+    i = int(np.argmin(np.abs(o["x"])))
+    x, r, t, w = float(o["x"][i]), float(o["r"][i]), float(o["thickness"][i]), o["wall"]
+    if o["concept"] == "radiation":
+        T, sb = 1500.0, 5.670374e-8
+        for _ in range(400):                        # T_outer from the flux, T_bore from the wall drop, damped
+            q = gas.q(x, T)
+            To = (q * r / (r + t) / (u.emissivity * sb) + 293.15 ** 4) ** 0.25
+            T += 0.2 * (To + q * t / float(w.k(np.array(0.5 * (T + To)))) - T)
+        return [_mk(S, "Bore temperature of the radiation-cooled wall at the throat", "q(T) r/(r + t) = eps sigma (T_o^4 - T_amb^4), T = T_o + q t/k", {"eps": _v(u.emissivity), "q": _v(q / 1e6, "MW/m2"), "T_o": _v(To, "K")},
+                    T, float(o["T_hot"][i]), "K", "Within 2 %: plane wall in place of the cylinder.", (0.98, 1.02))]
+    Ts, T0 = 900.0, u.T_start
+    for _ in range(60):
+        Tm = 0.5 * (Ts + T0)
+        k, cp = float(w.k(np.array(Tm))), float(w.cp(np.array(Tm)))
+        Tq = T0 + 0.8 * (Ts - T0)                     # the surface spends most of the fire near its end temperature
+        h = gas.q(x, Tq) / (gas.T0 - Tq)
+        Ts += 0.5 * (T0 + (gas.T0 - T0) * slab_surface(h * t / k, k * u.burn / (w.rho * cp * t * t)) - Ts)
+    if u.emissivity:
+        return []
+    # the cylinder holds more metal per bore area than the plane wall: capacity factor 1 + t/(2 r) once the heat has crossed the wall
+    note = f"wall {t * 1e3:.1f} mm on a {r * 1e3:.1f} mm bore: a cylinder spreads the heat into {1 + t / (2 * r):.2f} times the metal of a plane wall, so the plane-wall value is high"
+    Fo = k * u.burn / (w.rho * cp * t * t)
+    c = 1.0 + min(math.sqrt(math.pi * Fo) * 0.5, 1.0) * t / (2.0 * r)          # share of the wall that has taken up heat
+    hand = T0 + (gas.T0 - T0) * slab_surface(h * t / k / math.sqrt(c), Fo)
+    return [_mk(S, "Bore temperature of the heat-sink wall at the throat at the end of the burn", "plane wall, convection on one face: series of zeta tan(zeta) = Bi, properties at the mean of start and end temperature, metal of the cylinder by a factor 1 + t/(2r) on (k rho cp)",
+                {"h": _v(h, "W/(m2 K)"), "k, cp at the mean T": f"{k:.1f}, {cp:.0f}", "Bi": _v(h * t / k), "Fo": _v(Fo)}, hand, float(o["T_hot"][i]), "K",
+                "Within 8 %: constant properties and coefficient, and the cylinder by one factor.", (0.92, 1.08), why=note)]
+
+
+def _fault_and_coating(res):
+    """One channel with less flow, and the coated wall solved from the gas to the coolant, each without the run's own heat flux."""
+    from types import SimpleNamespace
+    circ = _circuit(res)
+    cfg = res.config
+    if circ is None or cfg.film is not None or (cfg.gas_side is not None and cfg.gas_side.model != "bartz"):
+        return []
+    S, out, k, cool, st = "Survival options", [], circ["cfg"], circ["cool"], _st(res)
+
+    def balance(m_ratio, i, Tb):
+        like = SimpleNamespace(contour=res.contour, liner=res.liner, circuits=[{**circ, "mdot": circ["mdot"] * m_ratio}])
+        g = _Gas(res)
+        if cfg.coating is not None:
+            g.R_dep += cfg.coating.thickness / cfg.coating.conductivity
+        return g, _station_balance(like, g, k, cool, dict(x=[float(st["x"][i])], T_b=[Tb], p=[float(st["p"][i])]), 0)
+    if cfg.coating is not None:
+        i = int(np.argmax(st["T_wg"]))
+        g, b = balance(1.0, i, float(st["T_b"][i]))
+        R = cfg.coating.thickness / cfg.coating.conductivity
+        out.append(_mk(S, f"Metal hot face under the coating, hottest station (x = {b['x'] * 1e3:.1f} mm)", "series from gas to coolant: Bartz at the surface the gas touches, deposit, coating t/k, wall, fin and Dittus-Boelter, solved by bisection",
+                       {"coating t/k": _v(R * 1e6, "mm2 K/W"), "T0": _v(g.T0, "K"), "q (hand)": _v(b["q"] / 1e6, "MW/m2")}, b["Twg"], float(st["T_wg"][i]), "K",
+                       "Within 4 %: plane layers in place of cylinders, and no use of the run's heat flux.", (0.96, 1.04)))
+        ts_sim = float(np.max(st["T_wg"] + st["q"] * R))
+        j = int(np.argmax(st["T_wg"] + st["q"] * R))
+        _, b = balance(1.0, j, float(st["T_b"][j]))
+        out.append(_mk(S, "Coating surface temperature from the same series", "T_s = T_wg + q t/k, both from the hand balance", {"T_wg (hand)": _v(b["Twg"], "K"), "q (hand)": _v(b["q"] / 1e6, "MW/m2")},
+                       b["Twg"] + b["q"] * R, ts_sim, "K", "Within 4 %: as above.", (0.96, 1.04)))
+    rows = [r for r in getattr(res, "fault_rows", None) or [] if r["case"].startswith("flow loss") and r["faulty"]["T_wg_max"] == r["faulty"]["T_wg_max"]]
+    if rows and cfg.channel_fault.circuit == 0:
+        r, n = rows[-1], k.n_channels
+        f = 1.0 - r["m_faulty_over_nom"] / r["m_others_over_nom"]
+        m = n * (1.0 - f) / (n - f)
+        out.append(_mk(S, f"Flow of the starved channel over the mean ({r['case'].split(' (')[0]})", "m_f/m = n (1 - f)/(n - f) from (1 - f) of the others and a fixed total", {"n": str(n), "f": _v(f)}, m, r["m_faulty_over_nom"], "-",
+                       "Within 0.5 %: mass balance.", (0.995, 1.005)))
+        i = int(np.argmin(np.abs(st["x"] - r["faulty"]["x_at_max"])))
+        Tb = float(st["T_b"][i])
+        g0, b0 = balance(1.0, i, Tb)
+        q_ratio = 1.0
+        for _ in range(8):                          # bulk temperature there: heat upstream over the smaller flow, heat scaled by the local flux
+            g, b = balance(m, i, k.T_in + (Tb - k.T_in) * q_ratio / m)
+            q_ratio = b["q"] / b0["q"]
+        out.append(_mk(S, f"Hottest wall of the starved channel ({r['case'].split(' (')[0]}, x = {b['x'] * 1e3:.1f} mm)", "three series resistances with h_c ~ m^0.8 and T_b - T_in ~ q/m",
+                       {"m_f/m": _v(m), "T_b": _v(b["Tb"], "K"), "q/q healthy": _v(q_ratio)}, b["Twg"], r["faulty"]["T_wg_max"], "K", "Within 4 %: one station, with the heat upstream scaled as the local flux.", (0.96, 1.04)))
+        dT = (circ["T_out"] - k.T_in) * q_ratio / m
+        out.append(_mk(S, f"Coolant temperature rise of the starved channel ({r['case'].split(' (')[0]})", "dT = dT healthy x (q/q healthy)/(m_f/m)", {"dT healthy": _v(circ["T_out"] - k.T_in, "K")}, dT, r["faulty"]["T_out"] - k.T_in, "K",
+                       "Within 12 %: constant heat capacity between the two outlet temperatures.", (0.88, 1.12), why="the heat capacity of the coolant rises towards its critical point"))
+    return out
+
+
 def _thermal_options(res):
     """Hand calcs for the optional survival models (roughness, axial conduction screen, IPA decomposition, TBC). Each band is
     written before the comparison. Only rows whose option is on appear."""
@@ -1052,6 +1240,111 @@ def _thermal_options(res):
             out.append(_mk(S, "TBC bond-line temperature", "T_bond = T_wg + q t_bond / k_bond, maximum over stations",
                            {"t_bond, k_bond": f"{cg.bond_thickness * 1e6:.0f} um, {cg.bond_conductivity:g} W/(m K)"},
                            hb, res.summary["tbc_T_bond_max"], "K", "Within 0.1 %: one line of arithmetic.", (0.999, 1.001)))
+    return out
+
+
+def _curved_and_supercritical(res):
+    """Hand calcs of the coolant curvature factor and of the buoyancy and acceleration groups (bsep_sim/heat/curvature.py)."""
+    out = []
+    if not getattr(res, "circuits", None):              # analysed without the cooling march
+        return out
+    k, st = res.circuits[0]["cfg"], res.circuits[0]["legs"][0].arrays()
+    if k.curvature != "none":
+        cool, mdot = res.circuits[0]["cool"], res.circuits[0]["mdot"]
+        cyl = res.contour.segments[0]
+        xs = [("throat", 0.0)] + ([("mid barrel", 0.5 * (cyl[1] + cyl[2]))] if cyl[0] == "cylinder" else [])
+        for tag, x0 in xs:
+            i = _station_idx(st, x0)
+            x = float(st["x"][i])
+            sec, b = section(k, res.contour, x), cool.state_Tp(float(st["T_b"][i]), float(st["p"][i]))
+            re = mdot / (k.n_channels * _branches(k, res.contour, x)) / sec["area"] * sec["dh"] / b.mu
+            kn = _bend(res, k, x)
+            out.append(_mk("Cooling", f"Curvature factor on h at the channel's liner face, {tag} station (x = {x * 1e3:.1f} mm)",
+                           "X = Re (Dh/2 k_n)^2, factor X^-0.05 (centre on the gas side) or X^0.05;  k_n = sin^2(b)/r_mid - cos^2(b)/R_arc",
+                           {"k_n": _v(kn, "1/m"), "Re": _v(re), "Dh": _v(sec["dh"] * 1e3, "mm"), "X": _v(re * (0.5 * sec["dh"] * kn) ** 2)},
+                           _bend_factors(res, k, x, re, sec["dh"])[0], float(st["psi_floor"][i]), "-",
+                           "Within 3 %: the arc radii come from the config here and from the wall profile in the code, and the power 0.05 shrinks "
+                           "a 30 % curvature difference at an arc joint to 3 %.", (0.97, 1.03)))
+    rows = getattr(res, "supercritical", None)
+    if rows:
+        def leg_of(r):
+            c = res.circuits[r["circuit"]]
+            a = c["legs"][r["leg"]].arrays()
+            return c, a, int(np.argmin(np.abs(a["x"] - r["x"])))
+        r = max(rows, key=lambda v: v["buoyancy"])
+        c, a, i = leg_of(r)
+        Tb, Tw, p = float(a["T_b"][i]), float(a["T_wc"][i]), float(a["p"][i])
+        sec = section(c["cfg"], res.contour, r["x"])
+        rho = [c["cool"].state_Tp(Tb + (Tw - Tb) * j / 8.0, p).rho for j in range(9)]
+        b = c["cool"].state_Tp(Tb, p)
+        rm = (0.5 * rho[0] + sum(rho[1:8]) + 0.5 * rho[8]) / 8.0
+        gr = 9.80665 * b.rho * (b.rho - rm) * sec["dh"] ** 3 / b.mu ** 2
+        re = float(a["velocity"][i]) * b.rho * sec["dh"] / b.mu
+        out.append(_mk("Cooling", f"Buoyancy group Gr/Re^2.7 of the coolant, largest station (x = {r['x'] * 1e3:.1f} mm)",
+                       "Gr = g rho_b (rho_b - rho_m) Dh^3/mu_b^2,  rho_m by the trapezium rule on 8 equal temperature steps",
+                       {"rho_b, rho_mid, rho_w": f"{rho[0]:.0f}, {rho[4]:.0f}, {rho[8]:.0f} kg/m3", "Gr": _v(gr), "Re": _v(re), "limit": "1e-5 (Jackson and Hall)"},
+                       gr / re ** 2.7, res.summary["sc_buoyancy_max"], "-",
+                       "Within 20 %: a mean density by the trapezium rule in place of Gauss points, on a density that falls steeply near the "
+                       "pseudo-critical temperature.", (0.8, 1.2)))
+        r = max(rows, key=lambda v: v["K_heating"])
+        c, a, i = leg_of(r)
+        T, p = float(a["T_b"][i]), float(a["p"][i])
+        b, lo, hi = (c["cool"].state_Tp(v, p) for v in (T, T - 5.0, T + 5.0))
+        beta = (lo.rho - hi.rho) / (10.0 * b.rho)
+        n_ch = c["cfg"].n_channels // c["cfg"].n_legs * _branches(c["cfg"], res.contour, r["x"])
+        sec = section(c["cfg"], res.contour, r["x"])
+        dHds = float(a["Qp"][i]) / (c["mdot"] / n_ch) / sec["pf"]
+        K = b.mu / (b.rho * float(a["velocity"][i])) * beta / b.cp * dHds
+        out.append(_mk("Cooling", f"Coolant acceleration parameter from heating alone, largest station (x = {r['x'] * 1e3:.1f} mm)",
+                       "K = nu/u (beta/cp) dH/ds,  beta = -(d rho/dT)/rho over +-5 K,  dH/ds = Q' cos(b)/mdot_channel",
+                       {"nu": _v(b.mu / b.rho, "m2/s"), "u": _v(float(a["velocity"][i]), "m/s"), "beta": _v(beta, "1/K"), "dH/ds": _v(dHds / 1e3, "kJ/kg per m")},
+                       K, res.summary["sc_K_heating_max"], "-",
+                       "Within 15 %: expansion by heat uptake at constant pressure against the velocity gradient of the march, which also holds "
+                       "the pressure effect on density.", (0.85, 1.15)))
+    return out
+
+
+def _injector_face(res):
+    """Injector face plate as a thin annular fin in closed form (Bessel functions), against the 2-D finite-volume cell."""
+    f = getattr(res, "injector_face", None)
+    if f is None:
+        return []
+    from scipy.special import i0, i1, k0, k1
+    S = "Injector face"
+    tag = "given" if "given" in f["cells"] else "mid"
+    c, fc = f["cells"][tag], res.config.injector_face
+    a, b, t, hb, hh, Tb = f["r_hole"], f["r_cell"], fc.thickness, f["h_back"], f["h_bore"], f["T_cool"]
+    q = c.Q / (math.pi * (b * b - a * a))                         # mean gas flux of the run
+    k = res.liner.conductivity(float(np.mean(c.T))) if fc.material is None and res.liner is not None else None
+    if k is None:
+        from bsep_sim.materials import liner as lm
+        k = lm.get(f["material"]).conductivity(float(np.mean(c.T)))
+    U = 1.0 / (1.0 / hb + t / (2.0 * k))                           # mid-plane to the coolant behind the plate
+    m = math.sqrt(U / (k * t))
+    # theta = q/U + C1 I0(m r) + C2 K0(m r), theta' = 0 at b, k theta' = hh theta at a
+    M = np.array([[m * i1(m * b), -m * k1(m * b)], [k * m * i1(m * a) - hh * i0(m * a), -k * m * k1(m * a) - hh * k0(m * a)]])
+    C = np.linalg.solve(M, [0.0, hh * q / U])
+    th = lambda r: q / U + C[0] * i0(m * r) + C[1] * k0(m * r)          # noqa: E731
+    hand = Tb + th(b) + q * t / (2.0 * k)
+    out = [_mk(S, "Hottest point of the injector face plate (between the passages)",
+               "annular fin: T = Tb + q/U + C1 I0(m r) + C2 K0(m r) + q t/(2k), m = sqrt(U/(k t)), 1/U = 1/h_back + t/(2k), insulated at the cell edge, h_bore at the passage",
+               {"q (mean of the run)": _v(q / 1e6, "MW/m2"), "k at the mean plate T": _v(k, "W/(m K)"), "t": _v(t * 1e3, "mm"), "passage and cell radius": f"{a * 1e3:.2f}, {b * 1e3:.2f} mm",
+                "h_back, h_bore": f"{hb:.0f}, {hh:.0f} W/(m2 K)", "Tb": _v(Tb, "K"), "m b": _v(m * b)},
+               hand, float(c.T_face.max()), "K", "Within 7 %: one conductivity, one mean flux and a thin plate in place of the 2-D field.", (0.93, 1.07))]
+    n = f["n"]
+    dT = q * f["solid"] * n / (f["mdot"] * f["state"].cp)
+    if tag == "given":
+        out.append(_mk(S, "Fuel temperature rise behind the face", "dT = q x solid face area / (mdot cp)", {"solid face area": _v(f["solid"] * n * 1e4, "cm2"), "mdot": _v(f["mdot"], "kg/s")},
+                       fc.heat_flux * f["solid"] * n / (f["mdot"] * f["state"].cp), res.summary["face_fuel_rise"], "K", "Within 0.5 %: the plate is steady, so all the heat reaches the fuel.", (0.995, 1.005)))
+    else:
+        x0 = res.contour.x_injector
+        g = _Gas(res)
+        Tf = float(np.sum(c.T_face * c.r) / np.sum(c.r))                 # area mean: equal steps in r, area goes with r
+        qB = bartz_h(g.D, g.Rc, g.mu, g.cp, g.pr, g.G, (float(res.contour.radius(x0)) / res.contour.r_t) ** 2, mach_from_eps((float(res.contour.radius(x0)) / res.contour.r_t) ** 2, g.g, False),
+                     g.g, Tf / g.T0, 0.026) * (g.T0 - Tf)
+        out.append(_mk(S, "Mean heat flux on the injector face (middle of the range)", "0.51 x Bartz 1957 at the barrel area ratio and the mean face temperature",
+                       {"q Bartz": _v(qB / 1e6, "MW/m2"), "mean face T (by area)": _v(Tf, "K"), "fuel rise": _v(dT, "K")}, 0.51 * qB / 1e6, q / 1e6, "MW/m2",
+                       "Within 3 %: Bartz by hand at one mean temperature.", (0.97, 1.03)))
     return out
 
 
@@ -1352,12 +1645,62 @@ def _orifice(res):
 # transient
 # --------------------------------------------------------------------------------------------------------------
 
+def _soak_rows(res, run, k):
+    """Soak-back after the flow has stopped: end temperature by one energy balance, peak boiling flux from handbook properties."""
+    if getattr(run, "soak", None) is None:
+        return []
+    from bsep_sim.materials import liner as lm
+    w, S, out = run.soak["slow"], "Transient", []
+    cp_f, rho_w = lm.thermal_mass(res.config.liner)
+    s = w.sat
+    # station that ends hottest
+    j = int(np.argmax(w.T_wc[-1]))
+    x = float(w.x[j])
+    sec = section(k, res.contour, x)
+    n, r = k.n_channels * _branches(k, res.contour, x), sec["r"]
+    r1, r2 = r + sec["t"], r + sec["t"] + sec["h"]
+    tc = run.circuit.t_closeout
+    ring = lambda a, b: math.pi * (b * b - a * a) / n          # noqa: E731
+    A_l, A_rib, A_c = ring(r, r1), ring(r1, r2) - sec["w_n"] * sec["h"] * sec["pf"], ring(r2, r2 + tc)
+    Tl, Tc = 0.5 * (float(w.T_wg[0, j]) + float(w.T_wc[0, j])), float(w.T_closeout[0, j])
+    Tr = 0.5 * (float(w.T_wc[0, j]) + Tc)
+    m = float(w.m0[j]) / (n * run.circuit.g[j]["L"])
+    # heat to warm and boil the liquid of this station: handbook heat of vaporisation (Perry's, Table 2-150) and cp (Table 2-153)
+    tq = s["T"] / 508.3
+    hfg = 72542e3 * (1 - tq) ** (0.79137 - 0.66092 * tq + 0.34223 * tq * tq) / 60.096
+    Tb0 = float(np.interp(0.0, w.t, w.T_b[:, j])) if w.liquid[0, j] >= 1.0 else s["T"]
+    Tm = min(0.5 * (Tb0 + s["T"]), 355.0)
+    cpl = (471710.0 - 4172.1 * Tm + 14.745 * Tm ** 2 - 0.0144 * Tm ** 3) / 60.096
+    E = m * (cpl * (s["T"] - Tb0) + float(w.liquid[0, j] - w.liquid[-1, j]) * hfg)
+    Te = Tl
+    for _ in range(50):
+        parts = [(A, T, cp_f(0.5 * (T + Te))) for A, T in ((A_l, Tl), (A_rib, Tr), (A_c, Tc))]
+        Te = (sum(A * rho_w * c * T for A, T, c in parts) - E) / sum(A * rho_w * c for A, _, c in parts)
+    if float(np.ptp([w.T_wg[-1, j], w.T_wc[-1, j], w.T_closeout[-1, j]])) < 10.0:
+        out.append(_mk(S, f"Metal temperature at the end of the soak-back, hottest station (x = {x * 1e3:.1f} mm)",
+                       "T_end = [sum(rho A c T) of liner, rib, closeout - m (cp (T_sat - T_b) + boiled fraction x h_fg)] / sum(rho A c)",
+                       {"liner, rib, closeout per channel": f"{A_l * 1e6:.2f}, {A_rib * 1e6:.2f}, {A_c * 1e6:.2f} mm2", "start T": f"{Tl:.0f}, {Tr:.0f}, {Tc:.0f} K",
+                        "coolant per metre": _v(m, "kg/m"), "h_fg (Perry)": _v(hfg / 1e3, "kJ/kg")}, Te, float(w.T_wc[-1, j]), "K",
+                       "Within 4 %: mean temperatures and specific heats of three lumps in place of the liner nodes.", (0.96, 1.04)))
+    if w.p <= 10e5:
+        sig = 1e-3 * (22.9 - 0.0789 * (s["T"] - 273.15))
+        rv, rl = w.p * 60.096e-3 / (8.314462618 * s["T"]), 1179.9 / 0.2644 ** (1 + (1 - tq) ** 0.24653) * 60.096e-3
+        hand = math.pi / 24 * hfg * math.sqrt(rv) * (sig * G0 * (rl - rv)) ** 0.25
+        from bsep_sim.heat import soakback as sb
+        out.append(_mk(S, "Peak boiling heat flux of the standing coolant", "Zuber: (pi/24) h_fg rho_v^0.5 [sigma g (rho_l - rho_v)]^0.25 with ideal-gas vapour and handbook liquid properties",
+                       {"T_sat": _v(s["T"], "K"), "rho_v": _v(rv, "kg/m3"), "rho_l": _v(rl, "kg/m3"), "sigma (Jasper)": _v(sig * 1e3, "mN/m"), "h_fg (Perry)": _v(hfg / 1e3, "kJ/kg")},
+                       hand / 1e3, sb.q_peak(s) / 1e3, "kW/m2", "Within 8 %: the vapour is up to 15 % denser than an ideal gas at 10 bar, and the flux goes with its square root.", (0.92, 1.08)))
+    return out
+
+
 def transient_checks(res, run) -> list[HandCheck]:
     """Hand calcs for a transient run (analysis.transient) against its steady engine result."""
     from bsep_sim.materials import liner as lm
     circ = _circuit(res)
-    if circ is None or not _gas_is_plain(res):
+    if circ is None:
         return []
+    if not _gas_is_plain(res):
+        return _soak_rows(res, run, circ["cfg"])       # after cut-off the gas side plays no part
     k, cool = circ["cfg"], circ["cool"]
     st = _st(res)
     gas = _Gas(res)
@@ -1368,7 +1711,7 @@ def transient_checks(res, run) -> list[HandCheck]:
     Tm = 0.5 * (b["Twg"] + b["Twc"])
     cp_w = cp_f(Tm)
     pg = 2.0 * math.pi * sec["r"] / (k.n_channels * _branches(k, res.contour, b["x"]))
-    hc_eff = b["hc"] * (sec["floor"] + b["eta"] * sec["sides"]) * sec["pf"] / pg
+    hc_eff = b["hc"] * (b["psi"] * sec["floor"] + b["eta"] * sec["sides"]) * sec["pf"] / pg
     h_tot = b["hg"] + hc_eff
     tau = rho_w * cp_w * sec["t"] / h_tot
     Bi = h_tot * sec["t"] / b["k"]
@@ -1412,6 +1755,7 @@ def transient_checks(res, run) -> list[HandCheck]:
                    rho_m * area_m * Lpath / m_ch, t_res_sim, "s",
                    "Within 10 %: the sim integrates ds/u station by station; the hand value uses one mean density and area.",
                    (0.9, 1.1), why="density falls by 20-30 % along the jacket and the section area changes strongly, so a single mean is only approximate"))
+    out += _soak_rows(res, run, k)
     Tcl_hand = (b["Twg"] + b["Twc"]) / 2.0 - b["Tb"]
     out.append(_mk(S, "Steady closeout-to-liner temperature mismatch at the throat",
                    "dT = mean liner T - closeout T, closeout taken at the local coolant bulk T",
