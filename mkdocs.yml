@@ -57,6 +57,7 @@ nav:
       - External benchmark datasets: verification/external-benchmarks.md
       - External benchmark checks: verification/external-benchmark-checks.md
       - Verification registry: verification/registry.md
+      - Independent checks of the performance features: verification/performance-checks.md
       - Hand calculations: verification/hand-calcs.md
       - Nozzle CFD return format: verification/nozzle-cfd.md
       - Injector CFD and SPH: verification/injector-cfd.md

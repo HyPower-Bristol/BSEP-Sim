@@ -5,7 +5,7 @@
 
 **Code:** `bsep_sim/nozzle/losses.py` (boundary layer), `bsep_sim/nozzle/kinetics.py` (finite-rate chemistry), wired in `engine/analysis.py` (`_losses`), switched on by a `losses: {}` block in the config. **Tests:** `tests/test_nozzle_losses.py`. **Sources:** [Powell TM 33-548](../sources/nozzle/powell-tm33-548-and-gri-mech30.md), Bartz 1955 ([source note](../sources/hotgas/bartz1955.md)), GRI-Mech 3.0.
 
-**Status: off by default (results unchanged without the block). Code VERIFIED against hand values and limits. UNVALIDATED for LOx/IPA: there is no measured boundary-layer or kinetic loss for this propellant in the repository. Both numbers are model estimates with stated limits, not uncertainties.**
+**Status: off by default (results unchanged without the block). Code VERIFIED against hand values and limits. UNVALIDATED for LOx/IPA: there is no measured boundary-layer or kinetic loss for this propellant in the repository. The vacuum thrust coefficient with all three losses is within 1 % of measured LOx/ethanol tests at 13 to 27 bar and area ratio 2 ([check](../verification/performance-checks.md)). Both numbers are model estimates with stated limits, not uncertainties.**
 
 ## What the delivered number is
 
