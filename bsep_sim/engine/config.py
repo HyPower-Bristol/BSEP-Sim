@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
+from bsep_sim.feed.spec import FeedSystem
 from bsep_sim.injector.external import External
 from bsep_sim.injector.layout import Layout
 from bsep_sim.injector.types import Element, ElementType, check as _check_injector
@@ -548,6 +549,7 @@ class EngineConfig(_M):
     chamber: Chamber
     cooling: list[Cooling] | None = Field(None, min_length=1)
     feed: "Feed | None" = None
+    feed_system: FeedSystem | None = Field(None, description="tanks, lines, valves and pressurant bottle (bsep_sim.feed); used by `bsep feed` only")
     structures: Structures | None = None
     film: Film | None = None
     deposit: Deposit | None = None

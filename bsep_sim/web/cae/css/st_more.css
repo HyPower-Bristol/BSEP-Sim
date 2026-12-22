@@ -22,3 +22,12 @@ table.q td.v select{max-width:170px}
 table.q td.v input.bad,.xyt .act .txt.bad{border-color:var(--crit);background:#fff4f4}
 .panelbox .coming{padding:10px 8px}
 .xyt .cbd .chart{min-width:0}
+.fsin{display:flex;flex-wrap:wrap;gap:3px 10px;padding:2px 0 4px;color:var(--ink2);font-size:11px}
+.two[hidden],.two>[hidden]{display:none}
+.fsin span{white-space:nowrap}
+#fsLines table.mt td.n,#fsLines table.mt th.n{padding-left:6px}
+#fsLines table.mt td.sy{width:62%}
+@container content (max-width: 480px){#fsLines table.mt td,#fsLines table.mt th,#fsTrap table.mt td,#fsTrap table.mt th{padding-left:3px;padding-right:3px}#fsLines table.mt .bt,#fsTrap table.mt .bt{padding:0 4px;min-width:0}}
+.fsin input,.mt td.n input.txt{height:20px;border:1px solid #8e8f94;padding:0 5px;background:#fff}
+.fsin input.bad,.mt td.n input.bad{border-color:var(--crit);background:#fff4f4}
+#fsTrap table.mt tr:has(+.fsrow) td{border-bottom:0}

@@ -16,10 +16,10 @@
     injector: [['elements', 'Elements', ''], ['plain', 'Plain', '']],
     feed: [['press', 'Pressure', 'bar(abs)'], ['plain', 'Plain', '']],
     igniter: [['plain', 'Plain', '']],
-    make: [['roof', 'Roof angle', '°'], ['plain', 'Plain', '']],
+    make: [['roof', 'Overhang angle', '°'], ['plain', 'Plain', '']],
     vehicle: [['plain', 'Plain', '']]
   };
-  const FNAME = { life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Roof angle', plain: 'Plain' };
+  const FNAME = { life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Overhang angle', plain: 'Plain' };
   const PLAIN = { liner: '#c4c9d3', coolant: '#aeb6c4', shell: '#b3b8c3', inj: '#bcc1cc' }, STEEL = { liner: '#8d97a6', coolant: '#7c8696', shell: '#9aa3b2', inj: '#a3abb8' };
   const REGNAME = { liner: 'Liner', coolant: 'Coolant', shell: 'Shell', inj: 'Injector' };
   const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -27,6 +27,9 @@
 
   /* ---- model: everything the viewport needs, rebuilt after each result ---- */
   C.model = null;
+  /* overhang angle from horizontal: a vertical face is 90 and the coldest colour, the print limit and anything flatter is the hottest */
+  C.overhangRange = pr => { const k = ((pr && pr.checks) || []).find(c => c.name === 'roof_min'); return [90, k && k.min != null ? Math.min(k.min, 85) : 35]; };
+
   C.buildModel = () => {
     const t1 = engine.s.t1, t2 = engine.s.t2; if (!t1 || !t1.geometry) { C.model = null; return null; }
     const g = t1.geometry, stride = Math.max(1, Math.floor(g.contour_x_mm.length / 380));
@@ -64,7 +67,7 @@
     m.ranges.mises = m.F ? nice(0, Math.max(...m.F.vm)) : [0, 1];
     m.ranges.util = m.F ? nice(0, Math.max(...m.F.util)) : [0, 1];
     m.ranges.press = L ? nice(Math.min(pc * 0.98, ...L.p_bar), Math.max(...L.p_bar, pc)) : [0, pc];
-    m.ranges.roof = S ? [Math.floor(Math.min(...S.roof) / 5) * 5, 90] : [0, 90];
+    m.ranges.roof = C.overhangRange(c0 && c0.printability);
     return (C.model = m);
   };
 
