@@ -152,7 +152,8 @@
       gridIdx(p.fine, b0, NTH, strided(n, 1), strided(NTH + 1, 1)); gridIdx(p.coarse, b0, NTH, strided(n, 3), strided(NTH + 1, Math.max(1, Math.round(NTH / 48)))); return p;
     };
     rev('hot', 'liner', 'liner', 1, 0, 1, Array.from(g.r), 0);
-    rev('gas', 'gas', 'coolant', 0, 0, 5, Array.from(g.r, v => v - 0.15), 0);
+    { const p = rev('gas', 'gas', 'coolant', 0, 0, 5, Array.from(g.r, v => v - 0.15), 0), b0 = revolve(vb, [g.x1, g.x1], [g.r[n - 1] - 0.15, 0], [n - 1, n - 1], 0, 0, NTH);      // the exit plane closes the gas body
+      gridIdx(p.fine, b0, NTH, [0, 1], strided(NTH + 1, 1)); gridIdx(p.coarse, b0, NTH, [0, 1], strided(NTH + 1, Math.max(1, Math.round(NTH / 48)))); }
     if (g.nb > 0) rev('cli', 'closeout', 'shell', 3, 0, 4, Array.from(g.rtop), 0);
     rev('clo', 'closeout', 'shell', 3, 1, 4, Array.from(g.rout), 1);
     if (g.nb === 0) { parts.clo.group = 'closeout'; }
@@ -429,10 +430,10 @@
   VP.drawList = function () {  // [{mesh, ib, n, base, id, alpha, group}]
     const L = [], s = this.st, coarse = performance.now() < this.lodUntil, wire = A.wire, a = wire ? 0.13 : 1;
     const fc = this.faultCh;
-    for (const nm in this.part) { const p = this.part[nm]; if (!partVisible(this, p)) continue; if (/^chh\d+$/.test(nm) && +nm.slice(3) !== fc) continue; const tr = (p.group === 'closeout' && (s.alpha < 0.98)) || p.group === 'gas' || (this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib')); let alpha = p.group === 'gas' ? (this.gasOnly ? 0.9 : 0.3) : p.group === 'closeout' ? s.alpha : 1; const ghost = this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib'); if (ghost) alpha = Math.min(alpha, 0.16);
-      L.push({ mesh: p.mesh, ib: coarse ? p.ibC : p.ibF, n: coarse ? p.nC : p.nF, base: p.base, id: p.id, alpha: alpha * a, tr: tr || wire, off: p.name === 'cli' || p.name === 'gas' ? 1 : /^chh/.test(nm) ? -1 : 0, hi: /^chh/.test(nm) ? 1 : 0, reg: p.reg, t: p.t, name: p.name, group: p.group }); }
+    for (const nm in this.part) { const p = this.part[nm]; if (!partVisible(this, p)) continue; if (/^chh\d+$/.test(nm) && +nm.slice(3) !== fc) continue; const tr = (p.group === 'closeout' && (s.alpha < 0.98)) || (p.group === 'gas' && !this.gasOnly) || (this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib')); let alpha = p.group === 'gas' ? (this.gasOnly ? 1 : 0.3) : p.group === 'closeout' ? s.alpha : 1; const ghost = this.chanOnly && (p.name === 'hot' || p.group === 'closeout' || p.name === 'rib'); if (ghost) alpha = Math.min(alpha, 0.16);
+      L.push({ mesh: p.mesh, ib: coarse ? p.ibC : p.ibF, n: coarse ? p.nC : p.nF, base: p.base, id: p.id, alpha: alpha * a, tr: tr || wire, off: p.name === 'cli' || p.name === 'gas' ? 1 : /^chh/.test(nm) ? -1 : 0, hi: /^chh/.test(nm) ? 1 : 0, reg: p.reg, t: p.t, name: p.name, group: p.group, whole: p.group === 'gas' && this.gasOnly }); }      // a field of the gas is drawn on the whole gas body, inside the cut wall
     const mapk = { liner: 'liner', rib: 'liner', cl: 'shell', gas: 'coolant' }, SUBS = ['liner', 'rib', 'cl', 'gas'];
-    for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 0.95 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: k === 'gas' || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
+    for (const kind of ['axial', 'cross']) { const c = this.caps[kind]; if (!c) continue; for (const k in c.ibs) { const grp = k === 'gas' ? 'gas' : k === 'cl' ? 'closeout' : 'liner'; if (k === 'gas' && this.gasOnly && kind === 'axial') continue; if (!s[grp] && !(grp === 'gas' && this.gasOnly)) continue; const alpha = k === 'gas' ? (this.gasOnly ? 1 : 0.55) : k === 'cl' ? Math.max(s.alpha, 0.55) : 1; L.push({ mesh: c.mesh, ib: c.ibs[k].buf, n: c.ibs[k].n, base: k === 'gas' ? 'coolant' : mapk[k], id: 10 + (kind === 'axial' ? 0 : 4) + SUBS.indexOf(k), alpha: alpha * a, tr: (k === 'gas' && !this.gasOnly) || alpha < 0.98 || wire, off: 0, cap: 1, name: 'cap_' + k, group: grp, capKey: k }); } }
     return L;
   };
   VP.drawSet = function (P, list, m, pick) {
@@ -440,6 +441,7 @@
     for (const d of list) {
       if (!d.n) continue; this.bindMesh(d.mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib);
       if (pick) gl.uniform1f(u.uId, d.id); else { const mode = this.mode === 'field' ? 'field' : this.mode; const col = baseColour(d.cap && !this.F ? 'cut' : d.base, this.opts.test ? 'steel' : (mode === 'assign' || mode === 'elements') ? mode : mode === 'field' ? 'field' : 'plain'); gl.uniform3fv(u.uBase, col); gl.uniform1f(u.uAlpha, d.alpha); gl.uniform1f(u.uBright, d.cap ? 1.12 : 1); gl.uniform1f(u.uFlatOn, d.hi ? 1 : 0); if (d.hi) gl.uniform3f(u.uFlat, 0.86, 0.12, 0.12); }
+      gl.uniform1f(u.uAxOn, this.st.axial && !d.whole ? 1 : 0);
       if (d.off) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(d.off * 1, d.off * 1); } else if (!d.cap) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(0.5, 0.5); } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.drawElements(gl.TRIANGLES, d.n, gl.UNSIGNED_INT, 0);
     }
@@ -538,7 +540,7 @@
     const gl = this.gl, g = this.g; if (!gl || this.lost || !g || !this.mainMesh) return null; const dpr = this.canvas.width / this.size()[0], cx = Math.floor(px * dpr), cy = Math.floor(this.canvas.height - py * dpr - 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.pk.fbo); gl.viewport(-cx, -cy, this.canvas.width, this.canvas.height); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     const P = this.P.pick, m = this.matrices(); gl.useProgram(P.p); this.setUniforms(P, m); gl.uniform1f(P.u.uX0, g.x0); gl.uniform1f(P.u.uX1, g.x1);
-    const list = this.drawList().filter(d => d.id !== 5 && d.id !== 13 && d.id !== 17 && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
+    const list = this.drawList().filter(d => (this.gasOnly || d.id !== 5 && d.id !== 13 && d.id !== 17) && !(d.group === 'closeout' && d.alpha < 0.5)); this.drawSet(P, list, m, true);
     const o = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, o); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     if (!o[3]) return null; const x = g.x0 + (o[0] * 256 + o[1]) / 65535 * (g.x1 - g.x0), ang = ((o[2] / 255 - 0.5) * 360 + 360) % 360; return { x, ang, id: o[3], list };
   };
