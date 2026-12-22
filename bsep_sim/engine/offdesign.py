@@ -2449,7 +2449,7 @@ def _print_prediction(p: FirePrediction):
     n = p.nozzle
     print(f"  nozzle: {'SEPARATED' if n['separated'] else 'full flow'}, pe/p_sep {g(n['pe_over_psep'])}; side load steady {g(n['side_load'].get('steady_N'), 0)} N, "
           f"start-up peak {g(n['side_load'].get('start_peak_N'), 0)} N (published screen, up to 20 times below measured loads of small nozzles), ceiling {g(n['side_load'].get('start_ceiling_N'), 0)} N "
-          f"above {g(n['side_load'].get('start_ceiling_from_pc_bar'), 1)} bar, lower pressures NOT CHECKED. Side loads UNVALIDATED")
+          f"above {g(n['side_load'].get('start_ceiling_from_pc_bar'), 1)} bar, no bound for a bell where the flow comes back to the wall, lower pressures NOT CHECKED. Side loads UNVALIDATED")
     print(f"  chug: {p.chug['label']}" + (f" (|A|+|B| {p.chug['sum']:.2f})" if p.chug.get('sum') else ""))
     pr = p.propellant
     print(f"  propellant for {pr['burn_s']:g} s: LOx {pr['ox_used_kg']:.2f} kg, fuel {pr['fuel_used_kg']:.2f} kg; burn time available {g(pr['burn_available_s'], 1)} s")

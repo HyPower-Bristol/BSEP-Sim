@@ -4,7 +4,7 @@ facts:
   Predicts: Whether the flow leaves the nozzle wall at a given outside pressure, where, and the thrust and side load that follow
   features: [E08, E09]
   Known error: Separation pressure within 4.5 % on cones and 26 % on bells, on average
-  Not covered: UNVALIDATED for thrust with separated flow, for side loads, where the published screen is up to 20 times too low, and for small cooled bells with LOx and IPA
+  Not covered: UNVALIDATED for thrust with separated flow, for side loads, where the published screen is up to 20 times too low and the ceiling was exceeded on one nozzle, and for small cooled bells with LOx and IPA
   Used in: "[Nozzle stage](../guide/nozzle.md), [throttle map](engine-throttle.md), [test mode](test-day.md)"
   Code: "`bsep_sim/nozzle/separation.py`, `performance.py` and `sideload.py`, tests in `tests/test_nozzle_separation.py`"
 moved:
@@ -76,7 +76,7 @@ F = p_c A_t C_{F,i} + 0.55 \, (p_i + p_{0.95}) (A_{0.95} - A_i) - p_a (0.975 A_{
 
 ### Ceiling of one-sided separation
 
-`side_load_ceiling` takes the worst case the pressures allow. From the separation point to the exit, one half of the wall is at ambient pressure and the other half still has the attached flow, at the 1-D wall pressure p_w:
+`side_load_ceiling` takes one-sided separation at its worst. It is [no bound](#more-nozzles). From the separation point to the exit, one half of the wall is at ambient pressure and the other half still has the attached flow, at the 1-D wall pressure p_w:
 
 F = ∫ 2 r (p_a − p_w) dx, from x_sep to x_exit
 
@@ -140,7 +140,7 @@ Nine firings at sea level at area ratios of 4 to 10.7 all flowed full, and no cr
 
 ### Side loads
 
-The published screen, Eq. (4), failed this comparison. Against three small nozzles it is up to 20 times too low at the pressure ratio of the measurement. The ceiling lies above all eight held readings. It is a bound, and it must not be read as an estimate.
+The published screen, Eq. (4), failed this comparison. Against three small nozzles it is up to 20 times too low at the pressure ratio of the measurement. The ceiling lies above all eight of these readings. It was then [exceeded on a fourth nozzle](#more-nozzles).
 
 Every held reading, at its own pressure ratio (`tools/validate_nozzle_sideload.py`, stored in `data/validation/nozzle_sideload_readings.csv`). The first two nozzles are from Stark 2010, the third is cone A-1 of [Lawrence](../sources/nozzle/19680006505.md).
 
@@ -159,9 +159,11 @@ The screen must not be used as the load at a given pressure: seven of eight read
 
 The largest load of the screen over a whole start was 1.07 and 0.48 times the largest one measured by [@stark2010beitrag], at the wrong pressure ratio.
 
-### Side loads on more nozzles, planned
+<a id="more-nozzles"></a>
 
-This section was written on 2026-12-22, before any load was read from the reports below. The three nozzles above were known when the ceiling was built, so they do not test it.
+### Side loads on more nozzles
+
+The plan was written on 2026-12-22, before any load was read from the reports below. The three nozzles above were known when the ceiling was built, so they do not test it.
 
 | Choice | Value |
 |---|---|
@@ -173,6 +175,21 @@ This section was written on 2026-12-22, before any load was read from the report
 |---|---|
 | Ceiling of one-sided separation against each measured load, at the same pressure ratio | the ceiling is above every load |
 | Largest value of the published screen over a start against the largest measured load | between 0.5 and 2 times, for every nozzle |
+
+One nozzle has a scale. It is a [thrust-optimised bell](../sources/nozzle/20120014182.md) in cold gas with a throat radius of 19 mm and an area ratio of 38. The first report divides its loads by their own maximum. The second prints no nozzle size. The bell was measured with a bending moment 280 mm ahead of the throat, so the moments of the calculated loads about that point are compared. The wall angles are not printed, and a wide range of them gives the two ends of the ceiling.
+
+| p_c/p_a | Flow behind the separation | Largest measured moment | Ceiling | Measured over ceiling |
+|---|---|---:|---:|---:|
+| 25 | free | 708 N m | 832 to 957 N m | 0.74 to 0.85 |
+| 30 | back on the wall | 324 N m | 675 to 783 N m | 0.41 to 0.48 |
+| 40 | back on the wall | 327 N m | 479 to 565 N m | 0.58 to 0.68 |
+| 50 | back on the wall | 602 N m | 362 to 435 N m | 1.38 to 1.66, **outside** |
+
+The first check **failed**. At a pressure ratio of 50 the measured moment is above the ceiling, and above the 479 N m of a wall with ambient pressure on one half and none on the other. No pressure up to ambient can give it. On this kind of bell the flow comes back to the wall behind the separation and presses on it harder than ambient air does, and the ceiling leaves that out. The strain gauges also show how the tube responds, and the authors filter out its resonance only.
+
+The second check is NOT CHECKED, because the report holds the pressure ratio still and has no start. At its four pressure ratios the screen gives less than 5 N m, which is about 70 to 150 times too low.
+
+A parabolic bell, the default shape of a design, is of the kind that failed. Size a mount or a gimbal with a measured load.
 
 ## What is missing
 

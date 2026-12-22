@@ -144,7 +144,7 @@ def test_side_load_ceiling_by_hand(monkeypatch):
 
 
 def test_side_load_against_every_held_reading():
-    """The ceiling lies above all eight readings of three small nozzles. The screen lies below seven of them, which is why it is not the load."""
+    """The ceiling lies above all eight readings of these three small nozzles. The screen lies below seven of them, which is why it is not the load."""
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
@@ -152,6 +152,20 @@ def test_side_load_against_every_held_reading():
     rows = readings(write=False)
     assert len(rows) == 8 and all(float(r["measured_over_ceiling"]) < 0.25 for r in rows)
     assert sum(float(r["measured_over_screen"]) > 1 for r in rows) == 7
+
+
+def test_the_ceiling_is_no_bound():
+    """Thrust-optimised bell of NTRS 20120014182, moments about its strain gauges. At p_c/p_a = 50 the measured one is above the ceiling, and above a half of the wall with
+    ambient pressure and the other with none, so the note has to stay. By hand for the last: p_a = 932190 / 50 = 18644 Pa, and 479 N m."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    from validate_nozzle_sideload import moments
+    r = {x["pc_over_pa"]: x for x in moments(write=False)}
+    assert float(r[50.0]["measured_over_ceiling_low"]) == pytest.approx(1.38, abs=0.02) and float(r[50.0]["measured_over_ceiling_high"]) == pytest.approx(1.66, abs=0.02)
+    assert r[50.0]["measured_Nm"] > float(r[50.0]["half_empty_Nm"]) and all(float(r[q]["measured_over_ceiling_high"]) < 1 for q in (25.0, 30.0, 40.0))
+    assert "no bound" in sl.CEILING_NOTE and "1.4 to 1.7" in sl.CEILING_NOTE
+    assert "The ceiling is no bound" in (ROOT / "bsep_sim/web/cae/js/stages.js").read_text(encoding="utf-8")
 
 
 def test_side_load_over_a_start():

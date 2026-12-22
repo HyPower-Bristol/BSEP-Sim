@@ -84,7 +84,7 @@ The nozzle accounts for 5.1 s of the 22.5 s lost on the demo engine. Divergence 
 | Shape of the bell | a parabola, the optimum bell, a cut ideal bell or a cone. Leave both angles of a parabola empty to take them from a [published chart](../models/nozzle-moc.md#bell-angles) |
 | Contour from a file | analyses the wall of a [CSV or DXF drawing](../models/contour-import.md) as the engine's own |
 | Size limits | compares throat, exit and length with [what you can make](../models/size-limits.md) |
-| Side load at start | the sideways force while the flow is separated. The published estimate [failed its comparison](../models/nozzle-separation.md#side-loads), so read the ceiling with it |
+| Side load at start | the sideways force while the flow is separated. The published estimate [failed its comparison](../models/nozzle-separation.md#side-loads), and the ceiling beside it was [exceeded on one nozzle](../models/nozzle-separation.md#more-nozzles) |
 | Exhaust on the stand | force and heat on a [deflector](../models/exhaust-loads.md) |
 
 ### Studies on this stage

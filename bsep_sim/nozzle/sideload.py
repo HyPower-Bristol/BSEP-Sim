@@ -17,7 +17,9 @@ The +-20 percent is the source's scatter on K_fl, not a model uncertainty band.
 
 Against three small nozzles (throat radius 5 to 25 mm, tools/validate_nozzle_sideload.py) Eq (21) gives the largest load of a start within
 a factor of about two, and is up to 20 times too low at the pressure ratios where the loads were measured. `side_load_ceiling` is the load
-with the flow attached to the exit on one side and separated on the other. It has no fitted constant and lies above every held reading.
+with the flow attached to the exit on one side and separated on the other. It has no fitted constant and lies above the readings of those three. It is
+no bound: a thrust-optimised bell (throat radius 19 mm, NTRS 20120014182) gave 1.4 to 1.7 times its moment at p_c/p_a = 50, where the flow comes back
+to the wall behind the separation and presses on it above ambient pressure. The ceiling has no such pressure in it.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ import numpy as np
 from bsep_sim.nozzle import separation as sep
 
 SCREEN_NOTE = "the published screen failed its comparison: up to 20 times below the loads measured on three small nozzles at the same pressure ratio"
+CEILING_NOTE = "the ceiling is no bound: on a fourth nozzle, a thrust-optimised bell, the largest measured side moment was 1.4 to 1.7 times the ceiling at pressure ratio 50"
 RANGE_FROM = 2.0        # p_c / p_a a start is followed from. The separation criterion does not hold much below
 
 K_FL = 0.05
@@ -72,7 +75,7 @@ def side_load_at(contour, pc, p_amb, gamma, k_g=K_G_MAX, k_fl=K_FL):
 
 
 def side_load_ceiling(contour, pc, p_amb, gamma, n=300):
-    """Largest side load [N] that one-sided separation can give: from the separation point to the exit one half of the circumference is at
+    """Side load [N] of one-sided separation, no bound (CEILING_NOTE): from the separation point to the exit one half of the circumference is at
     ambient pressure and the other still has the attached 1-D wall pressure, F = integral of 2 r (p_a - p_w) dx. 0 when the nozzle flows full."""
     s = sep.separation_location(contour, pc, p_amb, gamma, "schmucker")
     if not s.separated:
