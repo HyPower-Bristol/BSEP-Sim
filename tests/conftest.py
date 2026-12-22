@@ -18,7 +18,7 @@ def tca_split():
     import copy
 
     import yaml
-    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     k = d["cooling"][0]
     k.update(n_channels=9, helix_deg=65.0, passes=2, split_outside=[-2.9, 2.7], corner_fillet=0.0002,
              width=dict(chamber=3.5e-3, throat=3.5e-3, exit=3.5e-3), height=dict(chamber=3.0e-3, throat=1.5e-3, exit=3.0e-3))

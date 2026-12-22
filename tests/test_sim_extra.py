@@ -219,7 +219,7 @@ def test_a_slower_drawn_start_is_slower(res):
 
 def test_cli_transient_profile(res, cfg, monkeypatch, capsys, tmp_path):
     t = [0.0, 0.3, 2.0, 2.1]
-    (tmp_path / "p.csv").write_text("t,pc\n" + "\n".join(f"{a},{b}" for a, b in zip(t, [0, 1, 1, 0])))
+    (tmp_path / "p.csv").write_text("t,pc\n" + "\n".join(f"{a},{b}" for a, b in zip(t, [0, 1, 1, 0])), encoding="utf-8")
     c2 = cfg.model_copy(update=dict(transient=Transient(profile="ramp", **FAST)))
     monkeypatch.setattr(cli, "_analyze", lambda c, **kw: res)
     monkeypatch.setattr(io, "load", lambda p, *a: c2)

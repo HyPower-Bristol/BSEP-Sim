@@ -32,7 +32,7 @@ def dotnet() -> str:
 def doctor() -> dict:
     """What is installed: SDKs, runtimes, the PicoGK package, the built dll."""
     d = dotnet()
-    run = lambda *a: subprocess.run([d, *a], capture_output=True, text=True, timeout=60).stdout.strip().splitlines()
+    run = lambda *a: subprocess.run([d, *a], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout.strip().splitlines()
     pk = Path.home() / ".nuget" / "packages" / "picogk"
     return dict(dotnet=d, sdks=run("--list-sdks"), runtimes=[r for r in run("--list-runtimes") if "NETCore" in r],
                 picogk_packages=sorted(x.name for x in pk.iterdir()) if pk.exists() else [], target="net9.0", picogk_used="2.3.0",
@@ -62,7 +62,7 @@ def build(force=False) -> Path:
             stale.unlink()
     dll = BUILD / "bin" / "bsepcad.dll"
     if force or not dll.exists() or dll.stat().st_mtime < max(f.stat().st_mtime for f in proj.glob("*")):
-        r = subprocess.run([dotnet(), "build", str(proj / "Bsep.csproj"), "-c", "Release", "-o", str(BUILD / "bin"), "-v", "q", "--nologo"], capture_output=True, text=True, timeout=900)
+        r = subprocess.run([dotnet(), "build", str(proj / "Bsep.csproj"), "-c", "Release", "-o", str(BUILD / "bin"), "-v", "q", "--nologo"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
         if r.returncode:
             raise ToolchainError((r.stdout + r.stderr)[-3000:])
     return dll
@@ -84,9 +84,9 @@ def run_part(params_json, part, out_dir, voxel=0.2, window=None, tag=None, with_
         suffix = "_ctx"
     log = out_dir / f"{part}{suffix}.log"
     if reuse and (out_dir / f"{part}{suffix}.json").exists() and (out_dir / f"{part}{suffix}.json").stat().st_mtime >= dll.stat().st_mtime:
-        return json.loads((out_dir / f"{part}{suffix}.json").read_text())      # the mesh of an earlier build with this exact params file and generator
+        return json.loads((out_dir / f"{part}{suffix}.json").read_text(encoding="utf-8"))      # the mesh of an earlier build with this exact params file and generator
     t0 = time.time()
-    with open(log, "w") as fh:
+    with open(log, "w", encoding="utf-8") as fh:
         pr = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT)
         try:
             while pr.poll() is None:
@@ -100,5 +100,5 @@ def run_part(params_json, part, out_dir, voxel=0.2, window=None, tag=None, with_
                 pr.kill()
                 pr.wait()
     if pr.returncode:
-        raise ToolchainError(f"{part} build failed (exit {pr.returncode}); log {log}:\n" + log.read_text()[-1500:])
-    return json.loads((out_dir / f"{part}{suffix}.json").read_text())
+        raise ToolchainError(f"{part} build failed (exit {pr.returncode}); log {log}:\n" + log.read_text(encoding="utf-8")[-1500:])
+    return json.loads((out_dir / f"{part}{suffix}.json").read_text(encoding="utf-8"))

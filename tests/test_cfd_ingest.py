@@ -27,14 +27,14 @@ def root(tmp_path):
                      (ci.JPL + "wall_pressure.csv", WP), (ci.JPL + "heat_transfer.csv", HT)):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(txt)
+        p.write_text(txt, encoding="utf-8")
     d = tmp_path / "cfd"
     d.mkdir()
     return tmp_path
 
 
 def put(root, name, text):
-    (root / "cfd" / name).write_text(text)
+    (root / "cfd" / name).write_text(text, encoding="utf-8")
 
 
 def test_scalars_join_bsep_mesh_change_and_separation(root):
@@ -78,7 +78,7 @@ def test_registry_group_reads_cfd_dir(root):
     d = root / ci.CFD_DIR.relative_to(ci.ROOT)
     d.mkdir(parents=True)
     for c in ("A_250psia", "A_75psia"):
-        (d / f"{c}_scalars.csv").write_text("quantity,value,unit,mesh\nCd,0.995,-,fine\n")
+        (d / f"{c}_scalars.csv").write_text("quantity,value,unit,mesh\nCd,0.995,-,fine\n", encoding="utf-8")
     s, h, det = rg._cfd_group("A")(root)
     assert s == "CROSS-CHECKED"
     assert det["cases"] == ["A_250psia", "A_75psia"] and "vs BSEP" in h
@@ -112,4 +112,4 @@ def test_main_writes_csv(root, tmp_path):
     put(root, "A_250psia_scalars.csv", "quantity,value,unit,mesh\nCd,0.995,-,fine\n")
     out = tmp_path / "o.csv"
     assert ci.main(["--dir", str(root / "cfd"), "--out", str(out)]) == 0
-    assert out.read_text().splitlines()[0] == ",".join(ci.COLS)
+    assert out.read_text(encoding="utf-8").splitlines()[0] == ",".join(ci.COLS)

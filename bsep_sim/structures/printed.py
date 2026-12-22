@@ -49,7 +49,7 @@ def measured(cond):
                     elong=np.array([x["elong_pct"] for x in v]))
     if cond == "lpbf_HIP_HT_Sufiiarov2022":
         acc = {}
-        with open(SUF_CSV) as f:
+        with open(SUF_CSV, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 acc.setdefault(float(r["T_K"]), {})[r["property"]] = float(r["value_SI"])
         T = np.array(sorted(acc))
@@ -122,7 +122,7 @@ def e_ratio(T, orientation, allow_extrapolation=False):
 @lru_cache(maxsize=None)
 def _hcf_rows():
     rows = []
-    with open(HCF_CSV) as f:
+    with open(HCF_CSV, encoding="utf-8") as f:
         for line in f:
             if line.startswith("#") or line.startswith("table,"):
                 continue
