@@ -149,6 +149,9 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep shutdown CONFIG --lag 0 2 --hold 1 20 40` | Shutdown cases: fuel lag (s) × jacket-outlet back-pressure hold (bar abs). |
 | `bsep band CONFIG` | Held-out residual band on the cooling result. |
 | `bsep injector CONFIG [--elements 3 4 6]` | Swirl injector sizing at the design point, the re-size to the friction model, and the held Cd residuals. |
+| `bsep orifice [options]` | Plain orifice sizing for any fluid. Needs no config. |
+| `bsep feed CONFIG` | Pressure-fed supply: line, valve and bottle sizes, pressure budget and burn. |
+| `bsep cad CONFIG` | Lists, builds and checks the printable parts. Building needs .NET and PicoGK. |
 | `bsep datasheet CONFIG` | One-page datasheet as HTML and PDF. |
 | `bsep handcalc CONFIG` | Hand calculations beside the simulation: hand value, simulated value, ratio and status. |
 | `bsep mass CONFIG` | Dry mass, metal and jacket volumes, trapped coolant, fill and purge time. |

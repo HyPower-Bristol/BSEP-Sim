@@ -150,3 +150,7 @@ For the 3 kN example, with 24 channels 2.0 mm by 2.0 mm at 30 degrees, a horizon
 - Channel roofs just above the throat can fall under the limit where the wall turns.
 - STEP output. PicoGK works on voxels, so the output is a mesh.
 - Structural and thermal results are not mapped onto these meshes.
+
+## Code
+
+In `bsep_sim/`: `cad/cache.py` (size limit on built meshes), `cad/flow.py` (where the coolant space leads), `cad/surfaces.py` (STL from the design surfaces) and `cad/walls.py` (thinnest metal and narrowest channel).

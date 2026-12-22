@@ -13,7 +13,7 @@ import pytest
 from bsep_sim.validation.registry import REGISTRY
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("cad", "cfd", "data", "engine", "flight", "geometry", "heat", "injector", "materials", "nozzle", "optimise", "props",
+PACKAGES = ("cad", "cfd", "data", "engine", "feed", "flight", "geometry", "heat", "injector", "materials", "nozzle", "optimise", "props",
             "stability", "structures", "thermochem")
 D = pd.read_csv(ROOT / "docs/status/modules.csv", keep_default_na=False)
 CHECKS = {c.id for c in REGISTRY}
@@ -22,7 +22,7 @@ MAX_GAPS = 127
 
 def modules():
     return sorted(p.relative_to(ROOT / "bsep_sim").as_posix() for k in PACKAGES for p in (ROOT / "bsep_sim" / k).rglob("*.py")
-                  if p.name != "__init__.py" and not p.name.startswith("."))
+                  if p.name not in ("__init__.py", "cli.py") and not p.name.startswith("."))      # a cli.py only parses its command
 
 
 def imported(path):
@@ -56,6 +56,11 @@ def problem(row):
         if not ok:
             return f"no such check: {row.check}"
     return None
+
+
+def test_every_package_is_a_model_package_or_named_here():
+    have = {p.parent.name for p in (ROOT / "bsep_sim").glob("*/*.py")}
+    assert have == set(PACKAGES) | {"report", "server", "ui", "validation"}, "add a new model package to PACKAGES"
 
 
 def test_every_module_has_one_row():
