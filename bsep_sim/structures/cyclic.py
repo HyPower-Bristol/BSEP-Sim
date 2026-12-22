@@ -167,6 +167,8 @@ class Material:
 
     def E(self, T):
         T = np.asarray(T, float)
+        if callable(self._E_c):
+            return np.asarray(self._E_c(T), float)
         return np.full_like(T, self._E_c) if self._E_c is not None else np.interp(T, self._Tg, self._Eg)
 
     def nu(self, T):
