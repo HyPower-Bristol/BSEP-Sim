@@ -1,13 +1,13 @@
 name: cfd-read
 
-# Temporary, on this branch only: reads the results of earlier CFD runs again, shows the numbers as notices and keeps the field pictures. Read 10.
+# Temporary, on this branch only: reads the results of earlier CFD runs again, shows the numbers as notices. Read 11.
 
 on:
   push:
     branches: ["cfd-run/read-results"]
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 jobs:
@@ -29,10 +29,5 @@ jobs:
           for d in got/*/results-*; do
             n=$(basename "$d"); mkdir -p "work/$n"; tar -xzf "$d/history.tar.gz" -C "work/$n"
             python -m bsep_sim.cfd results "work/$n" --short > "$n.txt" || true
-            fold -w 3500 "$n.txt" | while IFS= read -r part || [ -n "$part" ]; do echo "::notice title=$n::$part"; done
-            python -m bsep_sim.cfd fields "work/$n" "../keep/$n" || true
+            fold -w 3500 "$n.txt" | { i=0; while IFS= read -r part || [ -n "$part" ]; do i=$((i+1)); echo "::notice title=$n $i::$part"; done; }
           done
-          git config user.name "Ethan Sheehan"
-          git config user.email "174215275+EthanSheehan@users.noreply.github.com"
-          git checkout -q --orphan keep && git rm -rfq . && rm -rf got work ./*.txt
-          cp -r ../keep/. . && git add -- results-* && git commit -qm "CFD field pictures of the plume runs" && git push -q origin HEAD:refs/heads/cfd-run/pictures-plume
