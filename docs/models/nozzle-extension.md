@@ -3,7 +3,7 @@
 !!! note "Status, 2026-12-17"
     The worked examples were run on TC-A with a bell of area ratio 9.07. A `lambda_div` given in the config takes priority over the SP-125 chart in the engine analysis ([nozzle losses](nozzle-losses.md)). `extension.swap_nozzle` re-solves the engine on the new throat and contour with full boundary-layer and kinetics losses unless `fast=True` is passed.
 
-**Code:** `nozzle/extension.py` (all of it), `engine/hardware.py` (as-built channels, contour files), `geometry/export.py` (DXF import), `engine/offdesign.py` (traces, regulated tank, one IPA table). **Commands:** `bsep extension`, and `--extend / --cut / --swap` on `bsep fire` and `bsep envelope`. **Tests:** `tests/test_extension.py`. **Examples:** `tools/nozzle_extension_examples.py` (numbers in `docs/data/nozzle-extension-tca.json`).
+**Code:** `nozzle/extension.py` (all of it), `nozzle/extension_structure.py` (wall, buckling, flange and seal checks), `materials/extension.py` (wall materials), `engine/hardware.py` (as-built channels, contour files), `geometry/export.py` (DXF import), `engine/offdesign.py` (traces, regulated tank, one IPA table). **Commands:** `bsep extension`, and `--extend / --cut / --swap` on `bsep fire` and `bsep envelope`. In the app: stage 11, Nozzle extension. Cut-backs and swaps are in stage 2. **Tests:** `tests/test_extension.py`, `tests/test_extension_structure.py`. **Examples:** `tools/nozzle_extension_examples.py` (numbers in `docs/data/nozzle-extension-tca.json`).
 
 **Status:** the geometry, the thrust bookkeeping, the heat-sink and radiation balances, the joint loads and the hand checks below are exact algebra and tested. Separation, side loads and the divergence loss of a modified nozzle are **UNVALIDATED** (no small-engine data; the divergence loss is an estimate checked against the 2-D Euler solver). Wall temperatures are the engine's 1-D gas-side model on a surface it was not calibrated for. Nothing here is fitted.
 
@@ -18,10 +18,13 @@ The chamber, injector, throat and nozzle are frozen. You say what you bolt on (a
 | the engine and the fire | a hardware file or config, and any two of Pc, O/F, flows, delivery pressures (as `bsep fire`) |
 | the change | `--extend eps=25` (or `pe_bar=0.3`, or `length_mm=90`), `--cut eps=6`, `--swap eps=6,divergent=cone,alpha_deg=15` |
 | shape of an extension | `shape=conical` (default, tangent to the exit angle, or `alpha_deg=`), `parabola` (the existing Rao parabola continued), `bell` (new section from the exit angle to `theta_e_deg=`) |
-| how it is cooled | `cooling=radiation` (needs `emissivity=`), `heat_sink` (needs `thickness_mm=` and `burn=`), `regen` (the frozen jacket continued) |
-| wall | `material=IN718` or `CuCrZr`, `thickness_mm=` for mass, heat sink and joint stress |
+| how it is cooled | `cooling=radiation` (`emissivity=`, needed unless the material has a held value), `heat_sink` (needs `thickness_mm=` and `burn=`), `regen` (the frozen jacket continued) |
+| wall | `material=` one of `IN718`, `CuCrZr`, `C103`, `Ti6Al4V`, `Graphite_ATJS`, `CarbonCarbon`, and `thickness_mm=` for mass, heat sink and the structural checks |
+| structural checks | `--checks fs_strength=1.25,fs_buckling=1.5,exit_ring=yes` and `--joint n_bolts=12,bolt_circle_mm=85,...` (see [Structural checks](#structural-checks)) |
 
-Materials are only those held in the repo with a source (IN718, CuCrZr with a flagged proxy c_p). Niobium C-103, graphite, carbon-carbon, steel and titanium are **not offered**: SP-8120 sec 2.2.4 (printed p40-41) names C-103 (with the NAA-85 coating above 2000 F), L-605, N-155 and titanium AMS 4917, but gives no density, heat capacity or emissivity, and no other cited table is held. Emissivity has no value for oxidised IN718 in the repo, so you give it. The held reference numbers are 0.85 (a coated wall, "typical": Gross, NASA CR-160874 p15; Hart, CR-167714 p108) and 0.86 (ZrC coating, NASA SP-8124 PDF p39). They are printed in the error if you leave it out.
+Materials are only those held in the repo with a source. The four extension materials, their spans and their gaps are in [Nozzle extension wall materials](../sources/materials-extension.md). CuCrZr uses a flagged proxy for c_p. Steel and L-605 are not offered.
+
+Emissivity is held for bare C-103 (0.28 to 0.40) and uncoated carbon-carbon (0.76), and is used when you leave it out. For the other materials you give it. Reference values: 0.70 for silicide-coated C-103 (Materion), 0.85 for a coated wall, "typical" (Gross, NASA CR-160874 p15, and Hart, CR-167714 p108), and 0.86 for a ZrC coating (NASA SP-8124 PDF p39).
 
 ## What comes out
 
@@ -52,11 +55,58 @@ The wall-pressure step across a joint is the isentropic Prandtl-Meyer turning th
 
 **Radiation-cooled.** Each station solves h (T_aw - T_w) = sigma eps (1 + f_i)(T_w^4 - T_sink^4), the balance of Gross (CR-160874 p15) and Hart (CR-167714 p108), with h from the engine's Bartz basis at that wall temperature and the adiabatic wall temperature as driving potential. f_i (view factor to the end planes) has no held value, so it defaults to 0. The sink defaults to 0 K as in the source; give `T_sink=300` for a ground stand. No axial conduction, no flange, no gas radiation, no silica deposit (conservative).
 
-**Heat sink.** A thin wall with lumped capacity: rho c delta dT/dt = h (T_aw - T). c_p and density are the held IN718 table. The result is the temperature against burn time at each station and the time at which IN718's 1255 K limit (1033 K caution) is reached.
+**Heat sink.** A thin wall with lumped capacity: rho c delta dT/dt = h (T_aw - T). c_p and density are the held tables of the wall material. The result is the temperature against burn time at each station and the time at which the material's limit is reached (1255 K for IN718, 1033 K caution). The Biot number is reported with the held conductivity. Above 0.1 the gas-side face is hotter than the lumped temperature.
 
 **Regen.** The frozen jacket is continued over the extension: same flows, injector and channel dimensions (held at their old exit values), coolant entering at the new exit. The engine march is re-run on the whole jacket, so coolant outlet temperature, jacket dP and wall temperature of the whole engine are reported. This is a new jacket section, not something already built.
 
 Film dump is out of scope.
+
+## Structural checks
+
+These run when a wall thickness is given. Each check has a margin, limit / (factor x value) - 1, and reads Pass, Fail or Unknown. Unknown means that an input is missing or the wall is outside the held material data. The factors on strength, buckling and joint are inputs and default to 1. No standard's factor is assumed.
+
+**Status: UNVALIDATED.** No buckling, flange or seal test of an extension is held. The formulas are checked by hand and against independent derivations.
+
+Three load cases are used.
+
+| Case | Wall pressure | Ambient | Side load |
+|---|---|---|---|
+| vacuum | 1-D, full flow | 0 | none |
+| ambient | 1-D up to separation, ambient after it | set value | steady |
+| start-up | the separation pressure up to the peak side-load station | set value | peak |
+
+**Force direction.** Gas pressure on a diverging wall pushes the extension forward, onto the engine. The joint is then in compression. When ambient pressure is above the wall pressure the force is aft and the bolts carry it. The axial force in the results is positive forward.
+
+**Wall.** Hoop stress (p_w - p_a) r / (t cos a). Meridional stress (-F +- 2 M / r) / (2 pi r t cos a), with F and M the force and moment aft of the station. Metals use von Mises against yield at the wall temperature. Graphite and carbon-carbon use the largest tension and compression against their ultimate strengths.
+
+**Buckling.** NASA SP-8019 for a truncated cone of half-angle a, thickness t and radii r1 and r2:
+
+| Load | Critical value | Factor |
+|---|---|---|
+| axial | 0.33 x 2 pi E t^2 cos^2 a / sqrt(3 (1 - nu^2)) | eqs 1 and 2, 10 to 75 degrees |
+| bending | 0.41 x pi r1 E t^2 cos^2 a / sqrt(3 (1 - nu^2)) | eqs 5 and 6, 10 to 60 degrees |
+| external pressure | 0.75 x 0.92 E / ((L / rho)(rho / t)^2.5) | eqs 7 and 8, L the slant length, rho the mean radius of curvature |
+
+The check adds the three load ratios. SP-8019 gives this straight line for axial load with bending (eq 17) and for axial load with pressure (eq 19). Using it for all three together is an extension made here. Below 10 degrees the axial and bending factors are those of the equivalent cylinder (SP-8007 eqs 45 and 47, with data for r/t up to 1500).
+
+The pressure formula needs both ends held round. Tick the exit ring only when a stiffening ring is fitted. Without it the oval collapse of a long tube is used (SP-8007 eq 19), which is a lower bound for any length. The modulus is taken at the hottest station. Plasticity is not included, so read this check with the wall strength.
+
+**Flange.** Bolt load F/n + 4 M/(n D) on a rigid flange, where F includes the wall pressure acting on the face inside the seal. The preload changes with temperature by E_b (e_flange - e_bolt), with free thermal strains and a rigid joint. The checks are the bolt stress against its proof strength, the clamp stress left against the external load plus the gasket load, and the hoop bending stress of a loose ring flange, Y M / (h^2 B), with the factor Y of ASME VIII-1 Appendix 2.
+
+**Seal.** The seal temperature against the limit you give. The seating load is part of the separation check. Leakage is not calculated.
+
+| Quantity | Independent check | Test (`tests/test_extension_structure.py`) |
+|---|---|---|
+| cone buckling | hand values for a 20 degree cone | `test_cone_buckling_hand_calculation` |
+| small angle | the classical cylinder load 2 pi E t^2 / sqrt(3 (1 - nu^2)) | `test_shallow_cone_uses_the_equivalent_cylinder` |
+| no exit ring | long tube, E / (4 (1 - nu^2)) (t/r)^3 | `test_buckling_without_a_ring_is_the_long_tube_value` |
+| force and its direction | p pi (r2^2 - r1^2) | `test_wall_force_sign_and_balance_on_a_cone` |
+| flange factor Y | annular plate theory, both edges free, within 0.2 percent at K = 1.2, 1.5 and 2 | `test_flange_factor_from_plate_theory` |
+| bolt load | sum over the bolts, M y / sum(y^2) | `test_bolt_tension_matches_the_bolt_by_bolt_sum` |
+| preload change | strains of the two tables by hand | `test_joint_thermal_preload_and_separation` |
+| whole chain | vacuum joint force equals the thrust-coefficient integral, wall heat balance closes | `test_extension_of_the_demo_engine_end_to_end` |
+
+Not included: thermal stress at the joint, conduction into the flange, creep, oxidation, vibration, vehicle acceleration, and the bending of the shell where it meets the flange.
 
 ## Worked example (a): TC-A with a conical extension to 15, 25 and 40
 
@@ -83,7 +133,7 @@ Sea-level thrust and pe/p_sep at the other pressures:
 
 What this says: TC-A is already close to the sea-level optimum, so any extension costs thrust on the stand (3 to 9 per cent). Only the extension to 15 flows full, and only above about 47 bar; at 40-50 bar it is at or below the SP-8120 20 per cent margin. Throttling an extended TC-A on the stand separates the flow: area ratio 25 needs 85 bar to flow full, 40 needs 146 bar, beyond what the stand gives. Per SP-8120 sec 2.2.4 (p41), little sea-level testing is done with an extension fitted, and the steady wall temperatures differ from space. Above 6 to 10 km the extension wins: +7.5 s at 20 km for area ratio 15, +16 s for 40, up to +8 / +15 / +21 s in vacuum (3.0, 5.5, 7.5 per cent).
 
-The sea-level shell is also at **external pressure**: at the joint the wall pressure is 0.83 bar against 1.01 bar ambient, so the thin shell is in hoop compression. Buckling is not assessed.
+The sea-level shell is also at **external pressure**: at the joint the wall pressure is 0.83 bar against 1.01 bar ambient, so the thin shell is in hoop compression. The buckling check of the next section covers this case.
 
 Cooling of the extension at 60 bar: a radiation-cooled IN718 wall settles at 2006 K at the joint (1916-1966 K at 40-50 bar), far above IN718's 1255 K limit, so IN718 cannot be radiation-cooled here. As a heat sink (1.5 mm, 5 s) the joint wall reaches 1816 K at the end of the fire and passes 1255 K after 2.1 s. A regen-cooled extension to 15 solves: the extension wall peaks at 840 K, the coolant leaves 13 K hotter and the jacket dP rises 0.44 bar.
 
@@ -157,10 +207,10 @@ A convex kink (cone at 18 degrees to area ratio 15, 7.7 degrees steeper than the
 - Separation uses the 1-D wall pressure (biased low for bells) and the Schmucker criterion (held-out error 23-26 %). Separated thrust is Kalt-Badal (cones only) with the full-flow loss decrement scaled by the attached momentum thrust, an assumption for continuity at the onset.
 - The divergence loss of a modified nozzle is an exit-angle estimate (SP-125 Eq 4-8 as a difference), conservative against Euler by 0.1 to 1 point. Euler is inviscid and perfect-gas: no separation, no kinetics.
 - The wall temperature of an extension uses the engine's Bartz basis; the CFD ratio table ends at x/r_t = 1.3 and its end value is held. No axial conduction, flange heat path, gas radiation or silica deposit.
-- Joint: force, stress and mass are for the shell only. No flange, bolts, seal, buckling or thermal stress. The side-load bending uses the unvalidated side-load model at K_g = 1.
+- Mass is for the shell only, without flange, bolts, seal or ring. The structural checks list what they leave out in their own section. The side-load bending uses the unvalidated side-load model at K_g = 1.
 - A swapped throat copies the jacket channels by position: a real throat insert would be built with its own.
-- Not available: C-103, graphite, carbon-carbon, steel, titanium (no cited property table held); an emissivity of oxidised IN718; f_i; a flange and seal model; transient radiation + heat-sink conduction through the wall thickness; a measured extension case to compare with.
+- Not available: L-605 and steel (no cited property table held), an emissivity of oxidised IN718, titanium or graphite, f_i, seal leakage, transient conduction through the wall thickness, a measured extension case to compare with.
 
 ## Sources
 
-NASA SP-8120 (nozzles) sec 2.1.2.1.4 p19, sec 2.2.4 p40-41, sec 3.2.4 p77; Huzel & Huang SP-125 Eqs 1-18 to 1-20 (p7), 4-7 and 4-8 (p89-90), Figs 4-12 and 4-14 (p90-91); Gross, NASA CR-160874, p15; Hart, NASA CR-167714, p108; NASA SP-8124 PDF p39; Kalt and Badal 1965; Schmucker, NASA TM-77395; Bartz 1955 and 1957; Powell, NASA TM 33-548; Agazhanov et al. 2019 (IN718 c_p and density). The models underneath are described in [test day](test-day.md), [nozzle separation](nozzle-separation.md), [nozzle losses](nozzle-losses.md) and [fast CFD](fast-cfd.md).
+NASA SP-8120 (nozzles) sec 2.1.2.1.4 p19, sec 2.2.4 p40-41, sec 3.2.4 p77; Huzel & Huang SP-125 Eqs 1-18 to 1-20 (p7), 4-7 and 4-8 (p89-90), Figs 4-12 and 4-14 (p90-91); Gross, NASA CR-160874, p15; Hart, NASA CR-167714, p108; NASA SP-8124 PDF p39; Kalt and Badal 1965; Schmucker, NASA TM-77395; Bartz 1955 and 1957; Powell, NASA TM 33-548; Agazhanov et al. 2019 (IN718 c_p and density); Seide and Weingarten, NASA SP-8019 (1968), secs 4.2.1 to 4.2.5; NASA SP-8007 (1968); material sources in [Nozzle extension wall materials](../sources/materials-extension.md). The models underneath are described in [test day](test-day.md), [nozzle separation](nozzle-separation.md), [nozzle losses](nozzle-losses.md) and [fast CFD](fast-cfd.md).

@@ -74,12 +74,14 @@
     if (live.includes(id)) { engine.recalc(); C.log('The job "' + ST.SID[id].name + '" has been submitted for analysis.'); }
     if (id === 'structure') { delete A.tk.stress; delete A.tk['fig-stress']; delete A.tk.fe; C.log('The job "Structural wall screen" has been submitted for analysis.'); }
     if (id === 'combustion') { delete A.tk['sw-of']; C.runWindow(); }
+    if (ST_[id].run) ST_[id].run();
     C.pageRefresh(true);
   };
   C.runStale = all => {
     const s = (all ? ST.STAGES.map(x => x.id) : C.state.stale).filter(id => !ST.SID[id].coming); if (!s.length) { C.log('No stale stages.'); return; }
     if (s.some(id => id !== 'structure')) { engine.recalc(); C.log('Recalculating the live stages.'); }
     if (s.includes('structure') || all) { delete A.tk.stress; delete A.tk['fig-stress']; delete A.tk.fe; C.log('The job "Structural wall screen" has been submitted for analysis.'); }
+    s.forEach(id => { if (ST_[id].run) ST_[id].run(); });
     C.pageRefresh(true);
   };
 

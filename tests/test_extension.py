@@ -133,7 +133,7 @@ def test_change_validation_errors():
     with pytest.raises(ValueError, match="theta_e_deg"):
         ex.NozzleChange(eps=15.0, shape="bell")
     with pytest.raises(ValueError, match="not held with a source"):
-        ex.NozzleChange(eps=15.0, material="C-103")
+        ex.NozzleChange(eps=15.0, material="steel")
     with pytest.raises(ValueError, match="key=value"):
         ex.spec_from_string("eps", "extend")
 
@@ -330,8 +330,8 @@ def test_extension_cooling_modes_on_demo(hw, pred, op, con, gas):
 
 
 def test_unheld_materials_are_refused():
-    assert set(ex._materials()) == {"IN718", "CuCrZr"}
-    for m in ("C-103", "graphite", "titanium", "steel", "carbon-carbon"):
+    assert set(ex._materials()) == {"IN718", "CuCrZr", "C103", "Ti6Al4V", "Graphite_ATJS", "CarbonCarbon"}
+    for m in ("L605", "steel", "graphite"):
         with pytest.raises(ValueError, match="not held with a source"):
             ex.NozzleChange(eps=15.0, material=m)
 

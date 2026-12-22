@@ -17,7 +17,7 @@
     feed: [['press', 'Pressure', 'bar(abs)'], ['plain', 'Plain', '']],
     igniter: [['plain', 'Plain', '']],
     make: [['roof', 'Overhang angle', '°'], ['plain', 'Plain', '']],
-    vehicle: [['plain', 'Plain', '']]
+    vehicle: [['plain', 'Plain', '']], extension: [['plain', 'Plain', '']]
   };
   const FNAME = { life: 'Life used', mach: 'Mach', gas_t: 'Gas T', wall_p: 'Wall p', assign: 'Material', wall_t: 'Wall T', mises: 'S, Mises', util: 'Utilisation', elements: 'Elements', press: 'Pressure', roof: 'Overhang angle', plain: 'Plain' };
   const PLAIN = { liner: '#c4c9d3', coolant: '#aeb6c4', shell: '#b3b8c3', inj: '#bcc1cc' }, STEEL = { liner: '#8d97a6', coolant: '#7c8696', shell: '#9aa3b2', inj: '#a3abb8' };

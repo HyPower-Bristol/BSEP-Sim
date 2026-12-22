@@ -203,3 +203,4 @@ Verification reports and lists of missing papers come first in each folder.
 Cross-topic notes.
 
 - [Liner alloy property tables: sources, spans, gaps](materials-liners.md)
+- [Nozzle extension wall materials: sources, spans, gaps](materials-extension.md)

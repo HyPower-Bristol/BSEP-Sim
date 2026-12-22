@@ -170,6 +170,7 @@ const WIKIMAP = {
   'study-solve': ['models/optimise/#study-solve', 'Solve to a target: one unknown over a Range, one Target on a result.'],
   'study-versions': ['models/optimise/#study-versions', 'Design versions: one per use of a study result, each one undoable edit.'],
   'nozzle-ext': ['models/nozzle-extension/#in-one-paragraph', 'Extending or cutting back the nozzle on the frozen hardware: thrust, Isp, separation, joint and cooling.'],
+  'nozzle-ext-structure': ['models/nozzle-extension/#structural-checks', 'Extension wall materials, strength, buckling, flange and seal checks.'],
   'geo-export': ['models/geometry-export/', 'Contour and channel export as CSV and DXF.'],
   'cad-parts': ['models/cad-parts/', 'The printable parts built from the design with PicoGK, and their checks.'],
   'picogk': ['models/geometry-export/', 'PicoGK parameter files.'],
