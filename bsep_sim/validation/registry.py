@@ -11,6 +11,7 @@ Nothing here computes physics or sets an uncertainty: headlines are statistics o
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -276,6 +277,81 @@ def gas_side_cfd(root):
         {"cases": ["SST", "SA"]}
 
 
+def fast_nozzle(root):
+    fs = ["data/verification/euler2d/jpl_wall_pressure.csv", "data/verification/euler2d/tca_vs_openfoam.csv"]
+    r = _need(root, fs)
+    if r:
+        return r
+    d, o = (read_csv(Path(root) / f) for f in fs)
+    v = _col(d, "residual_same_z", fs[0]).dropna()
+    rel = 100 * _col(o.set_index("quantity"), "fine_over_of_mean_minus_1", fs[1])
+    rms = float((v ** 2).mean() ** 0.5)
+    return ("VALIDATED-WITH-RESIDUAL", f"wall p/p_t vs JPL TR 32-415 taps, fine: rms {rms:.4f}, mean {v.mean():+.4f}, max {v.abs().max():.4f} (n={len(v)}); "
+            f"vs OpenFOAM: mass flow {rel['mdot']:+.1f} %, vacuum thrust {rel['thrust_vac']:+.1f} %, mean exit pressure {rel['p_exit_mean']:+.1f} % (no boundary layer in the fast solver)",
+            dict(rms=rms, mean=float(v.mean()), max=float(v.abs().max()), n=len(v), vs_openfoam_pct=rel.to_dict()))
+
+
+def fast_gas_wall(root):
+    fs = ["data/verification/gas_wall/jpl_stations.csv", "data/verification/gas_wall/b1_tca_summary.csv"]
+    r = _need(root, fs)
+    if r:
+        return r
+    d, b = (read_csv(Path(root) / f) for f in fs)
+    v = 100 * _col(d, "diff_euler", fs[0]).dropna()
+    region = v.groupby(d.region).mean()
+    b = b[b.edge == "euler fast"].set_index(["band", "reference"]).mean_diff
+    rans = {f"{band} {m}": float(100 * b[band, m]) for band in ("barrel", "all faces") for m in ("SA", "SST")}
+    return ("VALIDATED-WITH-RESIDUAL", f"q_pred/q_meas - 1 vs JPL TR 32-415, heated air: mean {v.mean():+.0f} %, mean absolute {v.abs().mean():.0f} % (n={len(v)}), "
+            + ", ".join(f"{k} {x:+.0f} %" for k, x in region.items())
+            + f". Burnt gas has no measurement: vs archived RANS (SA / SST) barrel {rans['barrel SA']:+.0f} / {rans['barrel SST']:+.0f} %, "
+              f"all faces {rans['all faces SA']:+.0f} / {rans['all faces SST']:+.0f} %",
+            dict(mean_pct=float(v.mean()), mae_pct=float(v.abs().mean()), n=len(v), mean_pct_by_region=region.to_dict(), vs_rans_pct=rans))
+
+
+def fast_cht_sector(root):
+    f = "data/verification/cht_sector/scalars.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    dT = _col(d, "d_T_wg_max", f)
+    q = 100 * (_col(d, "Q_hot_code", f) / _col(d, "Q_hot_cfd", f) - 1)
+    dp, fl = _col(d, "d_dp_pct", f), _col(d, "d_T_floor_max", f)
+    return ("CROSS-CHECKED", f"vs archived channel CHT ({len(d)} runs, same inputs, turbulent Prandtl number 0.85): peak hot wall {dT.min():+.0f} to {dT.max():+.0f} K, "
+            f"hot-face heat {q.min():+.1f} to {q.max():+.1f} %, pressure drop {dp.min():+.1f} to {dp.max():+.1f} %; "
+            f"highest channel floor {fl.min():+.0f} to {fl.max():+.0f} K is the weak part. No measurement",
+            dict(d_T_wg_max_K=dT.tolist(), d_Q_hot_pct=q.tolist(), d_dp_pct=dp.tolist(), d_T_floor_max_K=fl.tolist(), cases=(d.case + " " + d.mesh).tolist()))
+
+
+def fast_coupled(root):
+    f = "data/verification/cht_sector/coupled_tca_history.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    left = float(_col(d, "max_change_K", f).iloc[-1])
+    return ("PENDING", f"no reference: no archived run solves the gas, the wall and the coolant together. The iteration closes to {left:.1f} K. "
+            "Its two parts are fast_gas_wall and fast_cht_sector", dict(last_change_K=left, passes=len(d)))
+
+
+def fast_plume(root):
+    """Stays PENDING whatever the numbers: two points at one Mach number, and the OpenFOAM reference fails its own limits on a measured jet."""
+    base = "data/verification/plume/"
+    fs = [base + f for f in ("fast_solver_cone.csv", "demo_fast_solver.json", "demo_plume_medium.json", "jet_mach15_medium.json")]
+    r = _need(root, fs)
+    if r:
+        return r
+    c = read_csv(Path(root) / fs[0])
+    fast, demo, jet = (json.loads((Path(root) / f).read_text(encoding="utf-8")) for f in fs[1:])
+    lo, hi = 100 * (c.fast_low / c.measured - 1).min(), 100 * (c.fast_high / c.measured - 1).max()
+    fine = 100 * (c.fine / c.measured - 1)
+    of = 100 * (fast["fast"]["shock_over_d"] / demo["shock_over_d"] - 1)
+    ref = 100 * (jet["shock_over_d"] / jet["measured_over_d"] - 1)
+    return ("PENDING", f"INDICATIVE ONLY. First shock vs NASA TR R-6, exit Mach number 1.5 (n={len(c)}): fast {lo:+.0f} to {hi:+.0f} %, fine {fine.min():+.1f} to {fine.max():+.1f} %; "
+            f"demo plume vs OpenFOAM {of:+.0f} %, which is itself {ref:+.0f} % off a measured jet and fails its limit. The plume iteration does not settle",
+            dict(fast_pct=[float(lo), float(hi)], fine_pct=fine.tolist(), demo_vs_openfoam_pct=of, openfoam_vs_measured_pct=ref, n=len(c)))
+
+
 def _cfd_group(prefix):
     def fn(root):
         from bsep_sim.validation import cfd_ingest as ci
@@ -460,6 +536,14 @@ REGISTRY = (
           ("data/verification/coolant_cht_comparison_scalars.csv",), coolant_cht),
     Check("gas_side_cfd", "TC-A gas-side 2-D CFD vs Bartz", "cross-code",
           ("data/verification/gas_side_2d/comparison.csv",), gas_side_cfd),
+    Check("fast_nozzle", "Fast CFD, nozzle flow vs JPL wall pressures and OpenFOAM", "validation",
+          ("data/verification/euler2d/jpl_wall_pressure.csv", "data/verification/euler2d/tca_vs_openfoam.csv"), fast_nozzle),
+    Check("fast_gas_wall", "Fast gas-side heat flux vs JPL heated air and RANS", "validation",
+          ("data/verification/gas_wall/jpl_stations.csv", "data/verification/gas_wall/b1_tca_summary.csv"), fast_gas_wall),
+    Check("fast_cht_sector", "Fast conjugate channel solver vs OpenFOAM", "cross-code", ("data/verification/cht_sector/scalars.csv",), fast_cht_sector),
+    Check("fast_coupled", "Fast coupled gas, wall and coolant solve", "cross-code", ("data/verification/cht_sector/coupled_tca_history.csv",), fast_coupled),
+    Check("fast_plume", "Fast CFD, plume and shock diamonds (indicative)", "validation",
+          ("data/verification/plume/fast_solver_cone.csv", "docs/verification/plume-cfd.md"), fast_plume),
     Check("nozzle_cfd_A", "Nozzle CFD case A (Cd, sonic line)", "cross-code", (CFD_DIR + "/A_*",), _cfd_group("A")),
     Check("nozzle_cfd_A2", "Nozzle CFD case A2 (JPL runs 275, 262)", "cross-code", (CFD_DIR + "/A2_*",), _cfd_group("A2")),
     Check("nozzle_cfd_B", "Nozzle CFD case B (performance, separation)", "cross-code", (CFD_DIR + "/B_*",), _cfd_group("B")),

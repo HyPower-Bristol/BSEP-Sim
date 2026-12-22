@@ -121,3 +121,34 @@ def test_report_line_does_not_pass_with_an_open_entry(status, want):
     from bsep_sim.report import document
     assert document.registry_summary([{"status": "VERIFIED"}, {"status": status}])[2] == want
     assert set(document.REG_CLASS) == set(rg.STATUSES) and document.REG_CLASS["FAILED"] == "bad"
+
+
+def entry(name, root=rg.ROOT):
+    return next(c for c in rg.REGISTRY if c.id == name).compute(root)
+
+
+def test_fast_solver_rows_hold_their_residuals():
+    """Residuals of the fast in-app solvers against the archived runs and measurements, as recorded. A changed record shows here."""
+    s, _, d = entry("fast_nozzle")
+    assert s == "VALIDATED-WITH-RESIDUAL" and d["n"] == 283 and d["rms"] == pytest.approx(0.0077, abs=1e-4) and d["vs_openfoam_pct"]["thrust_vac"] == pytest.approx(2.0, abs=0.1)
+    s, _, d = entry("fast_gas_wall")
+    assert s == "VALIDATED-WITH-RESIDUAL" and d["n"] == 700 and d["mae_pct"] == pytest.approx(19.0, abs=0.1)
+    assert d["vs_rans_pct"]["barrel SA"] == pytest.approx(-25.3, abs=0.1) and d["vs_rans_pct"]["barrel SST"] == pytest.approx(-33.1, abs=0.1)
+    s, _, d = entry("fast_cht_sector")
+    assert s == "CROSS-CHECKED" and max(map(abs, d["d_T_wg_max_K"])) == pytest.approx(33.8, abs=0.1) and max(map(abs, d["d_Q_hot_pct"])) < 1
+
+
+def test_plume_and_coupled_solve_do_not_pass():
+    s, h, d = entry("fast_plume")
+    assert s == "PENDING" and h.startswith("INDICATIVE ONLY") and d["n"] == 2 and d["openfoam_vs_measured_pct"] == pytest.approx(9.9, abs=0.1)
+    s, h, _ = entry("fast_coupled")
+    assert s == "PENDING" and "no reference" in h
+
+
+def test_fast_gas_wall_averages(tmp_path):
+    write(tmp_path, "data/verification/gas_wall/jpl_stations.csv", "region,diff_euler\nthroat,0.3\nthroat,0.1\ndivergent,-0.2\ndivergent,\n")
+    write(tmp_path, "data/verification/gas_wall/b1_tca_summary.csv", "band,edge,reference,mean_diff\n"
+          + "".join(f"{b},{e},{m},{v}\n" for e, v in (("1-D edge", 9), ("euler fast", -0.2)) for b in ("barrel", "all faces") for m in ("SA", "SST")))
+    d = entry("fast_gas_wall", tmp_path)[2]
+    assert d["n"] == 3 and d["mean_pct"] == pytest.approx(20 / 3) and d["mae_pct"] == pytest.approx(20) and d["mean_pct_by_region"] == pytest.approx({"divergent": -20, "throat": 20})
+    assert set(d["vs_rans_pct"].values()) == {-20.0}

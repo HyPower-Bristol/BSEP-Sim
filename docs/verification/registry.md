@@ -7,7 +7,7 @@
 | VERIFIED | the code solves its equations right: analytic or test-locked |
 | VALIDATED-WITH-RESIDUAL | compared with measurement; the residual is reported as the data give it |
 | CROSS-CHECKED | agrees with an independent code, or with another model path in this code |
-| PENDING | input files absent (or incomplete) |
+| PENDING | input files absent or incomplete, or the evidence is too thin to judge (the headline says which) |
 | BLOCKED | cannot be run. Nothing is blocked at present: Abaqus was, until the runs on the university remote desktop |
 
 Headlines are statistics of residual columns already in the files (max, median, range). No uncertainty is derived from them, and nothing is tuned. A file that exists but is malformed raises.
@@ -24,14 +24,19 @@ Headlines are statistics of residual columns already in the files (max, median, 
 | `tca_steady_limit` | `data/verification/tca_transient_steady_check.csv` | max abs dT_wg at the last time per scale |
 | `manifold_tests` | `tests/test_manifold.py` | tests present |
 | `manifold_cfd` | `data/verification/manifold_cfd/` | flow split and pressure budget against the CFD ([manifold CFD](manifold-cfd-results.md)) |
+| `fast_nozzle` | `data/verification/euler2d/` | wall pressure against 283 JPL taps, mass flow and thrust against OpenFOAM ([fast CFD](../models/fast-cfd.md)) |
+| `fast_gas_wall` | `data/verification/gas_wall/` | heat flux against 700 JPL heated-air points and against RANS of burnt gas ([gas-side wall](gas-wall-validation.md)) |
+| `fast_cht_sector` | `data/verification/cht_sector/scalars.csv` | peak wall temperature, heat and pressure drop against three channel CHT runs ([channel solver](../models/fast-cht-sector.md)) |
+| `fast_coupled` | `data/verification/cht_sector/coupled_tca_history.csv` | PENDING, no reference exists for the combined solve ([coupled solve](../models/fast-coupled.md)) |
+| `fast_plume` | `data/verification/plume/` | PENDING, indicative only: two measured shock positions and one OpenFOAM plume ([plume CFD](plume-cfd.md)) |
 | `nozzle_cfd_A`, `_A2`, `_B` | `data/verification/nozzle_cfd/` | see [nozzle CFD](nozzle-cfd.md) |
 | `abaqus` | `abaqus/wall_cell/`, `data/verification/` | Abaqus against the BSEP wall FE: max abs dT and Mises difference ([wall cell](abaqus-wall-cell.md)) |
 | `abaqus_3d` | `data/verification/abaqus3d_sector_*.csv` | 3-D vs 2-D throat dT and Mises; m vs f PEEQ; stabilised plastic strain range and rib hoop drift |
 | `aerojet_bartz` | `data/validation/bartz_aerojet_ethanol_residuals.csv` | median, range and per-region median of q_pred/q_meas - 1 |
 
-## Snapshot, 2026-12-17
+## Snapshot, 2026-12-17, with the `fast_` rows of 2026-12-22
 
-Output of `python -m bsep_sim.validation.registry` on this day (the live list is on the app's Verification page). Entries marked PENDING are withdrawn or waiting for results; none has passed.
+Output of `python -m bsep_sim.validation.registry` on this day (the live list is on the app's Verification page). Entries marked PENDING are withdrawn, waiting for results or without enough evidence. None has passed.
 
 | id | status |
 |---|---|
@@ -47,6 +52,11 @@ Output of `python -m bsep_sim.validation.registry` on this day (the live list is
 | `manifold_cfd` | CROSS-CHECKED |
 | `coolant_cht` | PENDING |
 | `gas_side_cfd` | PENDING |
+| `fast_nozzle` | VALIDATED-WITH-RESIDUAL |
+| `fast_gas_wall` | VALIDATED-WITH-RESIDUAL |
+| `fast_cht_sector` | CROSS-CHECKED |
+| `fast_coupled` | PENDING |
+| `fast_plume` | PENDING |
 | `nozzle_cfd_A` | PENDING |
 | `nozzle_cfd_A2` | PENDING |
 | `nozzle_cfd_B` | PENDING |
