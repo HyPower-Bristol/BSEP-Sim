@@ -1,0 +1,23 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Example feed system for the demo engine (configs/demo_3kN_40bar.yaml). Made up: not a team design and no supplier's parts."""
+
+EXAMPLE = dict(
+    start=dict(fuel=dict(open_at=0.10, open_time=0.05, close_at=0.02, close_time=0.02, volume=1.0e-4),
+               ox=dict(open_at=0.0, open_time=0.05, close_at=0.0, close_time=0.02, volume=0.5e-4), ignition_at=0.0, ignition_delay=0.01, duration=0.6),
+    trapped=[dict(name="LOx run", side="ox", volume=1.2e-4, p=48e5, T_env=300.0, limit=100e5, heat=200.0, relief=70e5),
+             dict(name="Fuel run", side="fuel", volume=1.6e-4, p=55e5, T_env=320.0, limit=100e5, heat=20.0)],
+    gas="N2", gas_model="adiabatic", bottle=dict(volume=0.010, p=300e5, T=293.15),
+    fuel=dict(tank=dict(volume=6.0e-3, liquid=5.0e-3, p=57.5e5, unusable=0.03, head=0.4), pressurisation="regulated",
+              regulator=dict(dp_min=10e5, droop=1.0e5),
+              line=[dict(kind="fitting", type="entrance", d=15.75e-3), dict(kind="pipe", name="Tank outlet", d=15.75e-3, length=0.4, dz=-0.4),
+                    dict(kind="valve", name="Main fuel valve", type="ball", d=12.7e-3), dict(kind="fitting", type="elbow_90", d=15.75e-3, count=2),
+                    dict(kind="filter", name="Fuel filter", dp_ref=0.5e5, mdot_ref=0.6, rho_ref=998.0),
+                    dict(kind="pipe", name="Run to the engine", d=15.75e-3, length=0.8)]),
+    ox=dict(tank=dict(volume=6.0e-3, liquid=4.6e-3, p=57.5e5, unusable=0.03, head=0.4), pressurisation="regulated",
+            regulator=dict(dp_min=10e5, droop=1.0e5),
+            line=[dict(kind="fitting", type="entrance", d=15.75e-3), dict(kind="pipe", name="Tank outlet", d=15.75e-3, length=0.4, dz=-0.4),
+                  dict(kind="valve", name="Main LOx valve", type="ball", d=12.7e-3), dict(kind="fitting", type="elbow_90", d=15.75e-3, count=2),
+                  dict(kind="filter", name="LOx filter", dp_ref=0.5e5, mdot_ref=0.72, rho_ref=998.0),
+                  dict(kind="pipe", name="Run to the engine", d=15.75e-3, length=0.6),
+                  dict(kind="orifice", name="Trim orifice", cda=1.70e-5)]))
