@@ -78,7 +78,7 @@ start and at the end tank pressures. Between them the jacket drop coefficient an
 at the time asked for, when a propellant is used up, or when the tank pressure no longer runs the engine. Thrust uses the design vacuum thrust coefficient and
 the ambient pressure of the design. A regulated tank starts at the set pressure and drops by the droop once gas flows, so the first point of a burn is slightly high.
 
-The burn is quasi-steady. Line filling, valve opening, water hammer, start-up and shutdown are not in it.
+The burn is quasi-steady. Line filling, valve opening, water hammer, start-up and shutdown are in [start, stop and shut-in liquid](feed-transient.md).
 
 ## Demo engine (`configs/demo_3kN_40bar.yaml` with `--example`)
 

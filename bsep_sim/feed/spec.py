@@ -22,6 +22,15 @@ class Pipe(_M):
     length: float = Field(gt=0, description="m")
     roughness: float = Field(DRAWN_TUBE_ROUGHNESS, ge=0, description="absolute roughness, m")
     dz: float = Field(0.0, description="outlet height minus inlet height along the thrust axis, m")
+    wall: float | None = Field(None, gt=0, description="wall thickness, m, for the wave speed (None: rigid wall, the highest wave speed)")
+    E: float | None = Field(None, gt=0, description="Young's modulus of the wall, Pa (needed with wall)")
+    nu: float = Field(0.3, ge=0, lt=0.5, description="Poisson's ratio of the wall")
+
+    @model_validator(mode="after")
+    def _wall(self):
+        if self.wall is not None and self.E is None:
+            raise ValueError("a pipe with a wall thickness needs E")
+        return self
 
 
 class Fitting(_M):
@@ -124,6 +133,7 @@ class Side(_M):
     pressurisation: Literal["regulated", "blowdown"] = "regulated"
     regulator: Regulator = Field(default_factory=Regulator)
     gas_T: float = Field(293.15, gt=0, description="gas temperature in the tank at the start, K")
+    rating: float | None = Field(None, gt=0, description="pressure rating of the line, Pa abs; checked against the start and stop peaks")
     collapse: float = Field(1.0, ge=1.0, description="gas drawn / gas needed with no heat loss to the propellant")
 
 
@@ -133,6 +143,52 @@ class Bottle(_M):
     T: float = Field(293.15, gt=0, description="K")
 
 
+class SideEvent(_M):
+    """Main valve of one side. Times in s from the start (or stop) command."""
+    valve: int | None = Field(None, ge=0, description="index of the main valve in the line (None: the first ball, butterfly, gate or poppet valve)")
+    open_at: float = Field(0.0, ge=0)
+    open_time: float = Field(0.05, ge=0, description="stroke time, shut to open; the effective area is linear in time")
+    close_at: float = Field(0.0, ge=0)
+    close_time: float = Field(0.05, ge=0, description="stroke time, open to shut")
+    volume: float = Field(0.0, ge=0, description="volume to fill after the listed pipes: jacket, manifold and dome, m3")
+
+
+class Start(_M):
+    fuel: SideEvent = Field(default_factory=SideEvent)
+    ox: SideEvent = Field(default_factory=SideEvent)
+    ignition_at: float = Field(0.0, ge=0, description="igniter lit, s from the start command")
+    ignition_delay: float = Field(0.0, ge=0, description="time both propellants are in the chamber with the igniter lit before they burn, s")
+    duration: float = Field(1.0, gt=0, le=20, description="length of the start run, and of the stop run after the last valve is shut, s")
+
+
+class Trapped(_M):
+    """Line segment that can be shut in full of liquid between two closed valves."""
+    name: str = "Segment"
+    side: Literal["fuel", "ox"]
+    volume: float = Field(gt=0, description="m3")
+    p: float = Field(gt=0, description="pressure when shut in, Pa abs")
+    T: float | None = Field(None, gt=0, description="liquid temperature when shut in, K (None: the tank liquid)")
+    T_env: float = Field(gt=0, description="hottest the segment can get, K")
+    limit: float = Field(gt=0, description="highest pressure the segment may see, Pa abs")
+    heat: float | None = Field(None, gt=0, description="heat flow into the segment, W")
+    gas: float = Field(0.0, ge=0, lt=1, description="share of the volume that is gas when shut in")
+    relief: float | None = Field(None, gt=0, description="opening pressure of the relief valve, Pa abs (None: no relief)")
+    relief_cda: float | None = Field(None, gt=0, description="effective area of the relief valve, m2")
+    d: float | None = Field(None, gt=0, description="inside diameter, m (for the growth of the wall)")
+    wall: float | None = Field(None, gt=0, description="wall thickness, m (None: rigid wall)")
+    E: float | None = Field(None, gt=0, description="Young's modulus of the wall, Pa")
+    nu: float = Field(0.3, ge=0, lt=0.5)
+    alpha: float = Field(0.0, ge=0, description="linear thermal expansion of the wall, 1/K")
+
+    @model_validator(mode="after")
+    def _ok(self):
+        if self.wall is not None and (self.E is None or self.d is None):
+            raise ValueError("a segment with a wall thickness needs d and E")
+        if self.limit <= self.p:
+            raise ValueError("the limit must be above the pressure when shut in")
+        return self
+
+
 class FeedSystem(_M):
     fuel: Side
     ox: Side
@@ -140,4 +196,6 @@ class FeedSystem(_M):
     bottle: Bottle | None = Field(None, description="pressurant bottle shared by the regulated tanks (None: unlimited supply)")
     gas_model: Literal["adiabatic", "isothermal"] = Field("adiabatic", description="heat exchange of the stored and tank gas: none, or "
                                                           "enough to hold the start temperature. The real case lies between")
+    start: Start | None = Field(None, description="valve times for the start and stop transients")
+    trapped: list[Trapped] = Field(default_factory=list, description="segments that can be shut in full of liquid")
     accel: float = Field(9.80665, ge=0, description="acceleration along the thrust axis, m/s2")

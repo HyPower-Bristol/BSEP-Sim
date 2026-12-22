@@ -3,6 +3,10 @@
 """Example feed system for the demo engine (configs/demo_3kN_40bar.yaml). Made up: not a team design and no supplier's parts."""
 
 EXAMPLE = dict(
+    start=dict(fuel=dict(open_at=0.10, open_time=0.05, close_at=0.02, close_time=0.02, volume=1.0e-4),
+               ox=dict(open_at=0.0, open_time=0.05, close_at=0.0, close_time=0.02, volume=0.5e-4), ignition_at=0.0, ignition_delay=0.01, duration=0.6),
+    trapped=[dict(name="LOx run", side="ox", volume=1.2e-4, p=48e5, T_env=300.0, limit=100e5, heat=200.0, relief=70e5),
+             dict(name="Fuel run", side="fuel", volume=1.6e-4, p=55e5, T_env=320.0, limit=100e5, heat=20.0)],
     gas="N2", gas_model="adiabatic", bottle=dict(volume=0.010, p=300e5, T=293.15),
     fuel=dict(tank=dict(volume=6.0e-3, liquid=5.0e-3, p=57.5e5, unusable=0.03, head=0.4), pressurisation="regulated",
               regulator=dict(dp_min=10e5, droop=1.0e5),

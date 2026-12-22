@@ -55,7 +55,7 @@
   }
 
   /* ---------- feed system: parts of each line, tanks and gas, the burn ---------- */
-  { const g = C.STATE.TREE.find(x => x.stage === 'feed'), k = g && g.kids.find(x => x.id === '7.3'), t = g && g.kids.find(x => x.id === '7.2'); if (t) t.label = 'Stand tanks'; if (k) { delete k.coming; k.sec = 'sec-lines'; g.kids.push({ id: '7.4', label: 'Tanks and pressurant gas', sec: 'sec-gas' }, { id: '7.5', label: 'Burn', sec: 'sec-burn' }); } }
+  { const g = C.STATE.TREE.find(x => x.stage === 'feed'), k = g && g.kids.find(x => x.id === '7.3'), t = g && g.kids.find(x => x.id === '7.2'); if (t) t.label = 'Stand tanks'; if (k) { delete k.coming; k.sec = 'sec-lines'; g.kids.push({ id: '7.4', label: 'Tanks and pressurant gas', sec: 'sec-gas' }, { id: '7.5', label: 'Burn', sec: 'sec-burn' }, { id: '7.6', label: 'Start and stop', sec: 'sec-start' }, { id: '7.7', label: 'Shut-in liquid', sec: 'sec-trap' }); } }
   const VALVES = { ball: 'Ball', butterfly: 'Butterfly', gate: 'Gate', poppet: 'Poppet', venturi: 'Venturi', check_poppet: 'Check, poppet', check_swing: 'Check, swing' };
   const FITS = { entrance: 'Entrance', elbow_90: '90° elbow', elbow_90_medium: '90° elbow, medium', elbow_90_long: '90° elbow, long', elbow_45: '45° elbow', tee: 'Tee' };
   /* key inputs of each kind of part: [field, label, unit kind] */
@@ -67,7 +67,7 @@
   const NEWP = { pipe: { kind: 'pipe', d: 0.0157, length: 0.5 }, fitting: { kind: 'fitting', type: 'elbow_90', d: 0.0157 }, valve: { kind: 'valve', type: 'ball', d: 0.0127 }, change: { kind: 'change', d_in: 0.0157, d_out: 0.0127 },
     loss: { kind: 'loss', kv: 5 }, filter: { kind: 'filter', dp_ref: 5e4, mdot_ref: 0.6, rho_ref: 998 }, orifice: { kind: 'orifice', cda: 2e-5 }, venturi: { kind: 'venturi', d_throat: 0.005, cd: 0.95 } };
   const KNAME = { pipe: 'Pipe', fitting: 'Fitting', valve: 'Valve', change: 'Bore change', loss: 'Part with a K<sub>v</sub>', filter: 'Filter', orifice: 'Orifice', venturi: 'Cavitating venturi' };
-  const XK = { L: { to: v => v * 1e3, from: v => v / 1e3, u: () => 'L' }, mm2: { to: v => v * 1e6, from: v => v / 1e6, u: () => 'mm²' }, pct: { to: v => v * 100, from: v => v / 100, u: () => '%' }, '': { to: v => v, from: v => v, u: () => '' } };
+  const XK = { mL: { to: v => v * 1e6, from: v => v / 1e6, u: () => 'mL' }, L: { to: v => v * 1e3, from: v => v / 1e3, u: () => 'L' }, mm2: { to: v => v * 1e6, from: v => v / 1e6, u: () => 'mm²' }, ms: { to: v => v * 1e3, from: v => v / 1e3, u: () => 'ms' }, W: { to: v => v, from: v => v, u: () => 'W' }, pct: { to: v => v * 100, from: v => v / 100, u: () => '%' }, '': { to: v => v, from: v => v, u: () => '' } };
   const kn = k => XK[k] || KIND[k];
   const at = path => path.split('.').reduce((o, k) => (o == null ? o : o[k]), engine.cfg);
   const show = (v, k) => (v == null ? '' : String(+kn(k).to(v).toPrecision(5)));
@@ -75,7 +75,9 @@
   const sel = (path, ch) => '<select data-fp="' + path + '" data-fk="s">' + Object.keys(ch).map(c => '<option value="' + c + '"' + (at(path) === c ? ' selected' : '') + '>' + ch[c] + '</option>').join('') + '</select>';
   const sysCards = () => card('sec-lines', 'feed-line', 'Lines and valves', 'pressure from the tank to the engine inlet at the design flow', '<div id="fsLines"></div>')
     + card('sec-gas', 'feed-gas', 'Tanks and pressurant gas', 'what the tanks and bottle hold, and what the burn needs', '<div id="fsGas"></div><div id="fsSize"></div>')
-    + card('sec-burn', 'feed-burn', 'Burn', 'pressures, p<sub>c</sub> and O/F with time', '<div class="act"><button class="bt sm def" id="fsRun">Run the burn</button><span class="hint" id="fsMsg"></span></div><div class="two" id="fsCh" hidden><div id="ch-fsp"></div><div id="ch-fsg"></div><div id="ch-fspc"></div><div id="ch-fsof"></div></div><div id="fsBurn"></div>');
+    + card('sec-burn', 'feed-burn', 'Burn', 'pressures, p<sub>c</sub> and O/F with time', '<div class="act"><button class="bt sm def" id="fsRun">Run the burn</button><span class="hint" id="fsMsg"></span></div><div class="two" id="fsCh" hidden><div id="ch-fsp"></div><div id="ch-fsg"></div><div id="ch-fspc"></div><div id="ch-fsof"></div></div><div id="fsBurn"></div>')
+    + card('sec-start', 'feed-start', 'Start and stop', 'pressure waves in the lines and the chamber pressure', '<div id="fsEv"></div><div class="two" id="fsTrCh" hidden><div id="ch-fstp"></div><div id="ch-fstc"></div></div><div id="fsTr"></div>')
+    + card('sec-trap', 'feed-trapped', 'Shut-in liquid', 'line segments closed at both ends', '<div id="fsTrap"></div>');
   /* size of this part alone that leaves no spare pressure */
   const least = z => (!z ? '' : z.d_min != null ? '<span title="Bore that leaves no spare pressure, other parts unchanged">least ' + kd('Lmm', z.d_min, 2) + ' ' + ku('Lmm') + '</span>' : z.kv_min != null ? '<span title="K_v that leaves no spare pressure, other parts unchanged. Now ' + fmt(z.kv, 2) + '">least K<sub>v</sub> ' + fmt(z.kv_min, 2) + '</span>' : '');
   const SD = () => [['fuel', mx.prop().fuelName], ['ox', mx.prop().oxName]];
@@ -86,13 +88,13 @@
       const L = q('#fsLines'), g = q('#fsGas'); if (!L || !g) return; const fs = engine.cfg.feed_system;
       if (!fs) {
         L.innerHTML = '<div class="empty">This design has no feed system.</div><div class="act"><button class="bt sm def" id="fsAdd">Start from the demo system</button></div>';
-        g.innerHTML = q('#fsSize').innerHTML = q('#fsBurn').innerHTML = ''; q('#fsCh').hidden = true; q('#fsMsg').textContent = ''; q('#fsRun').disabled = true; return;
+        g.innerHTML = q('#fsSize').innerHTML = q('#fsBurn').innerHTML = ''; q('#fsEv').innerHTML = q('#fsTr').innerHTML = q('#fsTrap').innerHTML = ''; q('#fsTrCh').hidden = true; q('#fsCh').hidden = true; q('#fsMsg').textContent = ''; q('#fsRun').disabled = true; return;
       }
       q('#fsRun').disabled = false;
       const r = mx.auto('feed-sys', 'feed_system', { burn_s: burnS() }, 'Feed line budget', 'feed'), d = r.t && r.t.err ? null : r.d, note = d ? '' : mx.note(Object.assign({}, r, { d: null }));
       const busy = document.activeElement && document.activeElement.closest('#fsLines, #fsGas') && document.activeElement.dataset.fp;
       if (!busy) { L.innerHTML = '<div class="two">' + SD().map(s => '<div>' + this.line(s[0], s[1], fs[s[0]], d && d.sides[s[0]]) + '</div>').join('') + '</div>' + note; g.innerHTML = this.gas(fs); }
-      q('#fsSize').innerHTML = d ? this.size(d) : note; this.burn();
+      q('#fsSize').innerHTML = d ? this.size(d) : note; this.burn(); this.tr(fs); this.trap(fs);
     },
     line(s, name, side, d) {
       const n = d && d.rows.length === side.line.length ? d.rows : null, b = 'feed_system.' + s + '.line.';
@@ -137,6 +139,47 @@
         + mx.table(['Check', 'Model', 'Check value', 'Ratio'], d.checks.map(c => ['<span title="' + H(c.method) + '">' + H(c.quantity) + '</span>', kd('P', c.sim, 2), kd('P', c.hand, 2), fmt(c.ratio, 3)])) + mx.flags(d.flags);
     }
   };
+  Object.assign(sys, {
+    editing(id) { const a = document.activeElement; return a && a.closest(id) && a.dataset.fp; },
+    /* valve times and the start or stop run */
+    tr(fs) {
+      const e = q('#fsEv'), o = q('#fsTr'); if (!e) return; const S = SD(), what = A.feedWhat || 'start', t = A.tk['feed-tr'];
+      if (!fs.start) { e.innerHTML = '<div class="act"><button class="bt sm def" data-fs="times">Add valve times</button></div>'; o.innerHTML = ''; q('#fsTrCh').hidden = true; return; }
+      const row = (lab, f, k) => [lab].concat(S.map(s => inp('feed_system.start.' + s[0] + '.' + f, k)));
+      if (!this.editing('#fsEv')) e.innerHTML = mx.table(['Main valve', S[0][1], S[1][1]], [row('Starts to open', 'open_at', 'ms'), row('Opening stroke', 'open_time', 'ms'), row('Starts to shut', 'close_at', 'ms'), row('Shutting stroke', 'close_time', 'ms'), row('Volume after the pipes', 'volume', 'mL')])
+        + '<div class="act"><label>Igniter on ' + inp('feed_system.start.ignition_at', 'ms') + '</label><label>Delay to burning ' + inp('feed_system.start.ignition_delay', 'ms') + '</label><label>Run ' + inp('feed_system.start.duration', 'ms') + '</label></div>'
+        + '<div class="act"><button class="bt sm def" data-fs="start">Run the start</button><button class="bt sm" data-fs="stop">Run the stop</button></div>';
+      q('#fsTrCh').hidden = !(t && t.d && !t.busy && !t.err);
+      if (t && t.busy) { o.innerHTML = C.progBox('feed_transient', what === 'start' ? 'Start' : 'Stop'); return; } if (t && t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
+      if (!t || !t.d) { o.innerHTML = '<div class="hint">Not run. About 15 s.</div>'; return; }
+      const d = t.d, s = d.series, u = d.summary, x = d.t.map(v => v * 1e3), P = a => a.map(v => KIND.P.to(v)), com = { xlab: 'time, ms', xlo: 0, xhi: x[x.length - 1], tipTitle: v => fmt(v, 1) + ' ms', h: 180, unit: ku('P') + '(abs)', dec: 0, zero: true };
+      C.chart(q('#ch-fstp'), Object.assign({ series: [{ n: S[0][1] + ' at the valve', c: '--s1', x, y: P(s.p_valve_fuel) }, { n: S[1][1] + ' at the valve', c: '--s3', x, y: P(s.p_valve_ox) }, { n: S[0][1] + ' at the engine', c: '--s1', x, y: P(s.p_engine_fuel), dash: '4 3' }, { n: S[1][1] + ' at the engine', c: '--s3', x, y: P(s.p_engine_ox), dash: '4 3' }] }, com));
+      C.chart(q('#ch-fstc'), Object.assign({ series: [{ n: 'Chamber', c: '--s2', x, y: P(s.pc) }] }, com));
+      const ms = v => (v == null ? '-' : fmt(v * 1e3, 1)), f = (lab, g) => [lab].concat(S.map(k => g(u.sides[k[0]]))), st = u.what === 'start';
+      o.innerHTML = '<div class="hint">Lines: ' + S[0][1] + ' blue, ' + S[1][1] + ' green. Solid at the main valve, dashed at the engine.</div>' + (C.fresh('feed-tr', { what: u.what }) ? '' : '<div class="hint">Inputs changed since this run</div>') + mx.table([st ? 'Start' : 'Stop', S[0][1], S[1][1]], [f('Highest line pressure, ' + ku('P') + '(abs)', k => kd('P', k.peak, 0)), f('at, ms', k => ms(k.peak_t)), f('Sudden-stop rise, ' + ku('P'), k => kd('P', k.joukowsky, 0)), f('Wave speed, m/s', k => fmt(k.wave_speed, 0))]
+        .concat(st ? [f('Reaches the chamber, ms', k => ms(k.arrives)), ['Collected before burning, g', fmt(u.held_fuel * 1e3, 1), fmt(u.held_ox * 1e3, 1)]] : [f('Left after the valve, g', k => fmt(k.held_after * 1e3, 0))]))
+        + (st && u.t_ignition != null ? rTable('Ignition', [['Burning starts', ms(u.t_ignition), 'ms', 'feed-start'], ['90 % of steady p<sub>c</sub>', ms(u.t_90), 'ms', 'feed-start'], ['Can burn at once', fmt(u.burns * 1e3, 1), 'g', 'feed-hardstart'], ['Upper bound if it does', kd('P', u.p_bound, 0), ku('P') + '(abs)', 'feed-hardstart', u.p_bound > u.pc_steady ? 'need' : 'solve'], ['Mass that gives steady p<sub>c</sub>', fmt(u.mass_at_pc * 1e3, 2), 'g', 'feed-hardstart']]) : '')
+        + (d.checks.length ? mx.table(['Check', 'Model', 'Check value', 'Ratio'], d.checks.map(c => ['<span title="' + H(c.method) + '">' + H(c.quantity) + '</span>', kd('P', c.sim, 2), kd('P', c.hand, 2), fmt(c.ratio, 3)])) : '') + mx.flags(d.flags);
+    },
+    trap(fs) {
+      const o = q('#fsTrap'), L = fs.trapped || []; if (!o || this.editing('#fsTrap')) return;
+      const add = '<div class="act">' + SD().map(s => '<button class="bt sm" data-fs="seg:' + s[0] + '">Add ' + s[1] + ' segment</button>').join('') + '</div>';
+      if (!L.length) { o.innerHTML = add; return; }
+      const r = mx.auto('feed-trap', 'feed_trapped', {}, 'Shut-in liquid', 'feed'), d = r.t && r.t.err ? null : r.d, g = d && d.segments.length === L.length ? d.segments : null, b = 'feed_system.trapped.';
+      const F = [['p', 'shut in at', 'P'], ['limit', 'limit', 'P'], ['volume', '', 'mL'], ['heat', 'heat', 'W', 1], ['T_env', 'warms to', 'T'], ['relief', 'relief at', 'P', 1]];
+      o.innerHTML = '<table class="q mt"><tr class="gh"><th>Segment</th><th class="n">' + ku('P') + '/K</th><th class="n">K to<br>the limit</th><th class="n">s to<br>the limit</th><th class="n">relief<br>mm²</th><th></th></tr>' + L.map((x, i) => { const v = g && g[i]; return '<tr><td class="sy">' + H(x.name) + ', ' + SD().find(s => s[0] === x.side)[1]
+        + '<div class="fsin">' + F.map(f => '<span>' + f[1] + ' ' + inp(b + i + '.' + f[0], f[2], { opt: f[3], ph: 'none', lab: x.name + ' ' + f[0] }) + '</span>').join('') + '</div></td><td class="n">' + (v ? kd('P', v.rate, 1) : '-') + '</td><td class="n">' + (v && v.rise_limit != null ? fmt(v.rise_limit, 1) : '-') + '</td><td class="n">' + (v && v.time_limit != null ? fmt(v.time_limit, 1) : '-') + '</td><td class="n">' + (v && v.relief ? fmt(v.relief.cda_needed * 1e6, 3) : '-') + '</td><td class="n"><button class="bt sm" data-fs="cut:' + i + '" aria-label="Remove">✕</button></td></tr>'; }).join('') + '</table>' + add
+        + (g ? mx.flags([...new Set([].concat(...g.map(v => v.flags)))]) : d ? '' : mx.note(Object.assign({}, r, { d: null })));
+    },
+    async act(k) {
+      const ed = (p, v) => { engine.edit(p, v); C.noteChange(); this.draw(); };
+      if (k === 'times') { try { ed('feed_system.start', (await engine.run('feed_example', {})).system.start); } catch (e) { C.log(e.message, 'e'); } return; }
+      if (k === 'start' || k === 'stop') { A.feedWhat = k; C.task('feed-tr', 'feed_transient', { what: k }, { run: true, label: k === 'start' ? 'Start' : 'Stop', stage: 'feed' }); this.tr(engine.cfg.feed_system); return; }
+      const [a, v] = k.split(':'), L = at('feed_system.trapped') || [];
+      if (a === 'cut') ed('feed_system.trapped', L.filter((_, j) => j !== +v));
+      if (a === 'seg') { const p = at('feed_system.' + v + '.tank.p'); ed('feed_system.trapped', L.concat([{ name: 'Segment ' + (L.length + 1), side: v, volume: 1e-4, p, limit: 2 * p, T_env: 300 }])); }
+    }
+  });
   const parseF = e => { const k = e.dataset.fk, v = e.value.trim(); if (k === 's') return v; if (!v && e.dataset.opt) return null; const x = num(v); return isNum(x) ? kn(k).from(x) : undefined; };
   document.addEventListener('change', e => {
     const t = e.target; if (!t.dataset) return;
@@ -148,6 +191,7 @@
     if (x) { const [s, i] = x.dataset.fdel.split(':'), p = 'feed_system.' + s + '.line', l = at(p); if (l.length > 1) { engine.edit(p, l.filter((_, j) => j !== +i)); C.noteChange(); sys.draw(); } }
     if (u) { const s = u.dataset.fuse, d = (C.taskData('feed-sys') || {}).sides; if (d) { engine.edit({ ['feed.dp_lines_' + s]: Math.max(0, d[s].dp_line), ['feed.p_' + s + '_delivery']: d[s].p_tank + d[s].head }); C.noteChange(); } }
     if (e.target.closest('#fsAdd')) { try { const d = await engine.run('feed_example', {}); engine.edit('feed_system', d.system); C.noteChange(); C.pageRefresh(); } catch (er) { C.log(er.message, 'e'); } }
+    const a = e.target.closest('[data-fs]'); if (a) sys.act(a.dataset.fs);
     if (e.target.closest('#fsRun')) { C.task('feed-burn', 'feed_burn', { burn_s: burnS() }, { run: true, label: 'Burn, ' + burnS() + ' s', stage: 'feed' }); sys.burn(); }
   });
 

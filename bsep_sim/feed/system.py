@@ -8,7 +8,6 @@ config's feed block replaced by the parts given here.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -422,7 +421,7 @@ def _collect(eng, fs, liq, run, start, end, duration):
                 b.p - (1.0 if iso else G.GAMMA[fs.gas]) * sum(x[4] * x[3] for x in tk) / b.volume, "Pa",
                 "V (p0 - p) = " + ("" if iso else "gamma ") + "p_tank dV")
     flags += list(dict.fromkeys(eng.ctx.flags))
-    flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn")
+    flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn, see the start run")
     flags.append(f"gas model {fs.gas_model}: the real tank gas lies between the adiabatic and isothermal limits (UNVALIDATED against a measured burn)")
     ser = {k: v for k, v in run.items() if k not in ("t", "why", "held_until", "limited")}
     return Burn(t, ser, s_, checks, flags)

@@ -14,6 +14,8 @@ def add_cli(sub):
     p.add_argument("--example", action="store_true", help="use the made-up feed system of the demo engine")
     p.add_argument("--burn", type=float, default=5.0, metavar="S", help="burn time for the sizes and the burn march (default 5)")
     p.add_argument("--no-march", action="store_true", help="budget and sizes only")
+    p.add_argument("--transient", choices=("start", "stop", "both"), default=None, help="also run the start or stop with pressure waves in the lines "
+                   "(docs/models/feed-transient.md)")
     p.add_argument("--gas-model", choices=("adiabatic", "isothermal"), default=None, help="override the heat-exchange limit of the gas")
     p.add_argument("-o", "--out", default=None, help="folder for feed.json and feed_burn.csv (default runs/<name>_feed)")
 
@@ -42,6 +44,31 @@ def _smallest(z):
     if "d_min" in z:
         return f"{z['d_min'] * 1e3:.2f} mm"
     return f"Kv {z['kv_min']:.2f}" if "kv_min" in z else "-"
+
+
+def _transient(r):
+    s = r.summary
+    print(f"\n{s['what']}:")
+    _tbl([dict(side=k, wave_m_s=d["wave_speed"], peak_bar=d["peak"] / 1e5, at_ms=d["peak_t"] * 1e3, sudden_stop_bar=d["joukowsky"] / 1e5,
+               arrives_ms=None if d["arrives"] is None else d["arrives"] * 1e3) for k, d in s["sides"].items()])
+    if s["what"] == "start" and s["t_ignition"] is not None:
+        print(f"  burns at {s['t_ignition'] * 1e3:.1f} ms with {s['held_fuel'] * 1e3:.1f} g fuel and {s['held_ox'] * 1e3:.1f} g oxidiser collected, "
+              f"{s['burns'] * 1e3:.1f} g can burn: at most {s['p_bound'] / 1e5:.0f} bar if all at once. {s['mass_at_pc'] * 1e3:.2f} g gives the steady Pc")
+        if s["t_90"] is not None:
+            print(f"  90 % of {s['pc_steady'] / 1e5:.2f} bar at {s['t_90'] * 1e3:.1f} ms")
+    if r.checks:
+        _tbl(r.checks, ["quantity", "sim", "hand", "ratio", "method"])
+
+
+def _tbl(*a):
+    from bsep_sim.cli import _table
+    _table(*a)
+
+
+def _trapped(rows):
+    print("\nshut-in segments:")
+    _tbl([dict(segment=o["name"], fluid=o["fluid"], bar_per_K=o["rate"] / 1e5, limit_bar=o["limit"] / 1e5, warming_K=o["rise_limit"], time_s=o.get("time_limit"),
+               relief_mm2=o["relief"]["cda_needed"] * 1e6 if o.get("relief") else None) for o in rows])
 
 
 def cli_main(a, cfg):
@@ -83,7 +110,21 @@ def cli_main(a, cfg):
         flags += b.flags
         _write_csv(out / "feed_burn.csv", rows)
         data["burn"] = dict(t=b.t, series=b.series, summary=b.summary, checks=b.checks)
-    _flags(flags)
+    if fs.trapped:
+        from bsep_sim.feed import trapped
+        data["trapped"] = trapped.assess_all(cfg, fs)
+        _trapped(data["trapped"])
+        flags += [f for o in data["trapped"] for f in o["flags"]]
+    if a.transient:
+        from bsep_sim.feed import transient
+        hw = freeze(res)
+        for w in ("start", "stop") if a.transient == "both" else (a.transient,):
+            r = transient.run(hw, fs, w)
+            _transient(r)
+            flags += r.flags
+            _write_csv(out / f"feed_{w}.csv", [dict(t_s=float(t), **{k: float(v[i]) for k, v in r.series.items()}) for i, t in enumerate(r.t)])
+            data[w] = dict(t=r.t, series=r.series, summary=r.summary, checks=r.checks)
+    _flags(list(dict.fromkeys(flags)))
     (out / "feed.json").write_text(json.dumps(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
