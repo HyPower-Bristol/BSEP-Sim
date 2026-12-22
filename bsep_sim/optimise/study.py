@@ -148,25 +148,29 @@ COLUMNS = ("id", "hash", "tag", "status", "reason", "elapsed_s", "code", "study"
 STORED = ("designs.csv", "spec.yaml", "base.yaml", "result.json", "pareto.csv", "sensitivity.csv", "best_config.yaml", "study.svg")
 
 
+class StoredDesigns(ValueError):
+    """The stored designs of a study cannot be used."""
+
+
 def read_designs(path):
-    """designs.csv with every number as it was written: a resumed study must see the same values. ValueError says what is wrong with a file
+    """designs.csv with every number as it was written: a resumed study must see the same values. StoredDesigns says what is wrong with a file
     that is not a whole table of designs."""
     text = Path(path).read_text(encoding="utf-8")
     if not text.strip():
-        raise ValueError(f"{path}: the file is empty")
+        raise StoredDesigns(f"{path}: the file is empty")
     rows = list(csv.reader(io.StringIO(text)))
     lost = [c for c in COLUMNS if c not in rows[0]]
     if lost and set(lost) <= {"code", "study"}:
-        raise ValueError(f"{path}: the designs do not say which version of the code they came from")
+        raise StoredDesigns(f"{path}: the designs do not say which version of the code they came from")
     if lost:
-        raise ValueError(f"{path}: this is not a table of study designs (no column {', '.join(lost)})")
+        raise StoredDesigns(f"{path}: this is not a table of study designs (no column {', '.join(lost)})")
     cut = next((i for i, r in enumerate(rows[1:], 2) if len(r) != len(rows[0])), None if text.endswith("\n") else len(rows))
     if cut:
-        raise ValueError(f"{path}: row {cut} is cut off")
+        raise StoredDesigns(f"{path}: row {cut} is cut off")
     d = pd.read_csv(io.StringIO(text), engine="python")          # reads floats exactly, which the default reader does not in older pandas
     for c in d.columns:
         if ("@" in c or c == "elapsed_s") and not pd.api.types.is_numeric_dtype(d[c]):
-            raise ValueError(f"{path}: column {c} holds text where a number belongs")
+            raise StoredDesigns(f"{path}: column {c} holds text where a number belongs")
     return d
 
 
@@ -200,10 +204,10 @@ def stored_designs(folder, study, fresh=False, say=print):
     try:
         d = read_designs(f / "designs.csv")
     except ValueError as e:
-        raise ValueError(f"{e}. {again}") from None
+        raise StoredDesigns(f"{e}. {again}") from None
     now, was = results_version(), sorted(set(d["code"].astype(str)))
     if was and was != [now]:
-        raise ValueError(f"{f / 'designs.csv'}: the designs were calculated with another version of the code ({', '.join(was)}, now {now}) and are not mixed with new ones. {again}")
+        raise StoredDesigns(f"{f / 'designs.csv'}: the designs were calculated with another version of the code ({', '.join(was)}, now {now}) and are not mixed with new ones. {again}")
     if set(d["study"].astype(str)) - {study}:
         say(f"another study was in this folder. Its files are kept in {keep_old(f)}, and its designs are used where they fit")
         d.attrs["other"] = True
@@ -234,16 +238,23 @@ class Study:
         self.rows, self.cache, self.pool, self.t0, self.n_hit, self._warm_keys = [], {}, None, time.time(), 0, set()
         self.n_req, self.checkpoint_s, self.code, self.id = 0, 5.0, results_version(), study_id(spec, self.problem.base)
         self.vn = [v.path for v in spec.variables]
+        self._stored = None
+        self.use(warm)
+
+    def use(self, warm):
+        """Go on from these designs (a table of `read_designs`)."""
         self._stored = None if warm is None or warm.attrs.get("other") else warm
         if warm is not None and len(warm):
             self._warm(warm)
 
     def _warm(self, df):
+        """A value that is not a number is kept as it is: a metric can have none, such as the life of a wall whose screen gives no life."""
+        need = [c for c in (f"{n}@{k}" for n in self.problem.needed for k in self.problem.cases) if c in df.columns]
         self._warm_keys = set(df["hash"].dropna())
         for _, r in df.iterrows():
             if isinstance(r.get("hash"), str):
-                self.cache[r["hash"]] = dict(tag=str(r.get("tag", "")).replace(" (cached)", ""), status="failed" if r["status"] == "failed" else "ok", reason=r["reason"] if isinstance(r["reason"], str) else "", elapsed_s=r["elapsed_s"],
-                                             metrics={c: float(r[c]) for c in df.columns if "@" in c and not c.startswith(("obj:", "con:", "spread:")) and r[c] == r[c]})
+                self.cache[r["hash"]] = dict(tag=str(r.get("tag", "")).replace(" (cached)", ""), status="failed" if r["status"] == "failed" and all(r[c] != r[c] for c in need) else "ok", scored=r["status"], reason=r["reason"] if isinstance(r["reason"], str) and r["status"] == "failed" else "", elapsed_s=r["elapsed_s"],
+                                             metrics={c: float(r[c]) for c in df.columns if "@" in c and not c.startswith(("obj:", "con:", "spread:")) and (r[c] == r[c] or c in need)})
 
     # -- evaluation ---------------------------------------------------------------------------------------------------
     def _cancelled(self):
@@ -290,11 +301,14 @@ class Study:
         return [idx[k] for k in keys]
 
     def _whole(self, k):
-        """A stored design must hold every number that this study reads."""
+        """A stored design must hold every number that this study reads. A goal or limit without a number, in a design that this study scored, is a damaged row."""
         rec = self.cache[k]
-        gone = [f"{n}@{c}" for n in self.problem.needed for c in self.problem.cases if f"{n}@{c}" not in rec["metrics"]] if k in self._warm_keys and rec["status"] != "failed" else []
+        if k not in self._warm_keys or rec["status"] == "failed":
+            return
+        m, scored = rec["metrics"], {x.metric for x in [*self.spec.objectives, *self.spec.constraints]} if self._stored is not None and rec["scored"] != "failed" else set()
+        gone = [f"{n}@{c}" for n in self.problem.needed for c in self.problem.cases if f"{n}@{c}" not in m or (n in scored and m[f"{n}@{c}"] != m[f"{n}@{c}"])]
         if gone:
-            raise ValueError(f"stored design {k} has no value for {', '.join(gone)}. Start again with --fresh, or give another folder with -o")
+            raise StoredDesigns(f"stored design {k} has no value for {', '.join(gone)}. Start again with --fresh, or give another folder with -o")
 
     def _record(self, k, v, rec, tag):
         sc = self.problem.score(rec)
@@ -398,6 +412,9 @@ class Study:
             self._finish()
         except (Cancelled, KeyboardInterrupt):
             status = "cancelled"
+        except StoredDesigns:
+            self.checkpoint = None                            # the file is left as it was found
+            raise
         finally:
             if self.pool:
                 self.pool.shutdown(cancel_futures=True)
@@ -486,11 +503,11 @@ def run_study(spec, folder=None, save=True, fresh=False, **kw):
     unless fresh, so running a stopped study again resumes it. See `stored_designs` for what is refused and what is kept."""
     spec = StudySpec.from_yaml(spec) if isinstance(spec, (str, Path)) else spec
     f = Path(folder) if folder else STUDIES / spec.name
+    st = Study(spec, checkpoint=f / "designs.csv" if save else None, **kw)
     if save:
-        warm = stored_designs(f, study_id(spec, spec.base_dict()), fresh, say=lambda s: print(s, file=sys.stderr))
-    else:
-        warm = None if fresh or not (f / "designs.csv").is_file() else read_designs(f / "designs.csv")
-    st = Study(spec, warm=warm, checkpoint=f / "designs.csv" if save else None, **kw)
+        st.use(stored_designs(f, st.id, fresh, say=lambda s: print(s, file=sys.stderr)))
+    elif not fresh and (f / "designs.csv").is_file():
+        st.use(read_designs(f / "designs.csv"))
     r = st.run()
     if save:
         r.save(f)

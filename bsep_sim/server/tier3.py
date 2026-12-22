@@ -9,7 +9,9 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -746,30 +748,33 @@ def study_limits_check(sp):
 
 
 def _memory_mb():
-    """Memory of this process in MB, None where the system does not give it (Windows)."""
+    """Present memory of this process in MB, None where the system does not give it (Windows)."""
     try:
-        import resource
-        with open("/proc/self/statm", encoding="ascii") as f:
-            return int(f.read().split()[1]) * resource.getpagesize() / 1e6
-    except (ImportError, OSError, ValueError):
+        with open("/proc/self/status", encoding="ascii", errors="replace") as f:
+            return next(int(x.split()[1]) / 1e3 for x in f if x.startswith("VmRSS:"))
+    except (OSError, ValueError, StopIteration):
         pass
-    try:
-        import resource
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6                 # macOS: bytes, the highest so far
-    except ImportError:
+    if os.name != "posix":
+        return None
+    try:                                                                        # macOS
+        r = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, encoding="ascii", errors="replace", timeout=5)
+        return int(r.stdout) / 1e3
+    except (OSError, ValueError, subprocess.SubprocessError):
         return None
 
 
 class Stopper:
-    """Ends a study of the page when the user stops it, or at the time or memory limit. `why` holds the limit that was met."""
+    """Ends a study of the page when the user stops it, or at the time or memory limit. The memory is what the run has added since it began, so
+    an earlier task of the same process does not count. `why` holds the limit that was met."""
 
     def __init__(self, ctx, limits=None, clock=time.monotonic, memory=_memory_mb):
         self.ctx, self.L, self.clock, self.memory, self.t0, self.why = ctx, limits or STUDY_LIMITS, clock, memory, clock(), ""
+        self.m0 = memory()
 
     def __call__(self):
         if self.clock() - self.t0 > 60 * self.L["minutes"]:
             self.why = f"the time limit of {self.L['minutes']} minutes"
-        elif (self.memory() or 0) > self.L["memory_mb"]:
+        elif self.m0 is not None and (self.memory() or 0) - self.m0 > self.L["memory_mb"]:
             self.why = f"the memory limit of {self.L['memory_mb'] / 1000:g} GB"
         return bool(self.why) or self.ctx.cancelled()
 
@@ -791,7 +796,7 @@ def optimise(cfg, p, ctx):
     feasible and the front points, so the browser can load one."""
     try:
         from bsep_sim.optimise import Study, StudySpec
-        from bsep_sim.optimise.study import read_designs
+        from bsep_sim.optimise.study import StoredDesigns, read_designs
     except ImportError as e:
         raise NotAvailable(f"optimiser not available in this build ({e})") from e
     spec = dict(p.get("spec") or {})
@@ -820,16 +825,17 @@ def optimise(cfg, p, ctx):
 
     # a stopped run leaves its designs in a file named after the study and the code, and the same study goes on from it
     saved, only = _unfinished(sp), bool(p.get("saved_only"))
-    warm, note = None, ""
-    if saved.is_file():
-        try:
-            warm = read_designs(saved)
-        except ValueError as e:
-            note = f"The designs of the stopped run could not be read, so the study began again ({str(e).split(': ', 1)[-1]})."
-    stop = Stopper(ctx)
-    st = Study(sp, workers=1, progress=prog, cancel=(lambda: True) if only else stop, warm=warm, checkpoint=None if only else saved)
-    st.checkpoint_s = 0.0
-    r = st.run()
+    stop, note = Stopper(ctx), ""
+
+    def go(warm):
+        st = Study(sp, workers=1, progress=prog, cancel=(lambda: True) if only else stop, warm=warm, checkpoint=None if only else saved)
+        st.checkpoint_s = 0.0
+        return st.run()
+    try:
+        r = go(read_designs(saved) if saved.is_file() else None)
+    except StoredDesigns as e:
+        note = f"The designs of the stopped run could not be used, so the study began again ({str(e).removeprefix(f'{saved}: ').split('. Start again')[0]})."
+        r = go(None)
     if r.info["status"] == "done":
         saved.unlink(missing_ok=True)
     r.info.update(stopped_by=stop.why, note=note)

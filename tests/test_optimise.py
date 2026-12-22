@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 import yaml
 
-from bsep_sim.optimise import Constraint, Method, Objective, Study, StudySpec, Variable, list_metrics, list_macros, sweeps
+from bsep_sim.optimise import Constraint, Method, Objective, Study, StudySpec, Variable, list_metrics, list_macros, run_study, sweeps
 from bsep_sim.optimise import problems as P
 from bsep_sim.optimise.evaluate import Problem
 from bsep_sim.optimise.study import read_designs
@@ -515,12 +515,9 @@ def test_the_example_study_loads_and_holds_only_the_demo_engine():
 # --- what a study folder refuses and keeps ----------------------------------------------------------------------------------------------------------------------------
 
 @pytest.fixture
-def quick(monkeypatch):
-    """run_study on the analytic problem: the engine is replaced, the files are not."""
-    from bsep_sim.optimise import study
-    monkeypatch.setattr(study.StudySpec, "base_dict", lambda self: None)
-    monkeypatch.setattr(study, "Study", lambda s, **kw: Study(s, evaluator=P.quadratic, **{**kw, "workers": 0}))
-    return study.run_study
+def quick():
+    """run_study on the analytic problem, with nothing replaced."""
+    return lambda s, folder, **kw: run_study(s, folder, **{**dict(evaluator=P.quadratic, workers=0), **kw})
 
 
 def _stop_after(n):
@@ -610,6 +607,91 @@ def test_a_stop_while_stored_designs_are_read_back_keeps_them(tmp_path, quick, m
     assert len(read_designs(tmp_path / "designs.csv")) == n
 
 
+def test_the_same_study_resumes_with_a_function_as_the_engine(tmp_path, quick, capsys):
+    whole = Study(_xy(), evaluator=P.quadratic, workers=0).run().designs
+    assert quick(_xy(), tmp_path, cancel=_stop_after(9)).info["status"] == "cancelled"
+    r = quick(_xy(), tmp_path)
+    assert r.designs[SAME].equals(whole[SAME]) and r.designs["cached"].sum() == 9
+    assert "another study" not in capsys.readouterr().err and not (tmp_path / "before_1").exists()
+
+
+def _no_life(v):
+    """The analytic problem with a life that the screen gives only on one side."""
+    return dict(P.quadratic(v), life=v["x"] if v["x"] > 0 else math.nan)
+
+
+@pytest.mark.parametrize("goal", [False, True])
+def test_a_metric_that_is_not_a_number_survives_a_resume(tmp_path, quick, goal):
+    """life_fires is NaN where the wall screen gives no life. Recorded it is kept, as a goal the design counts as failed. Both resume."""
+    s = _xy()
+    s = s.model_copy(update=dict(record=["life"]) if not goal else dict(objectives=[Objective(metric="life", sense="max")], constraints=[]))
+    whole = Study(s, evaluator=_no_life, workers=0).run().designs
+    gone = whole["life@base"].isna()
+    assert 3 < gone.sum() < len(whole) - 3 and set(whole["status"][gone]) == ({"failed"} if goal else {"ok", "infeasible"})
+    n = int(np.flatnonzero(gone)[2]) + 2
+    assert quick(s, tmp_path, evaluator=_no_life, cancel=_stop_after(n)).info["status"] == "cancelled"
+    r = quick(s, tmp_path, evaluator=_no_life)
+    cols = [c for c in whole.columns if c not in ("cached", "elapsed_s")]
+    assert r.info["status"] == "done" and r.designs["cached"].sum() == n and r.designs[cols].equals(whole[cols])
+
+
+def _demo_study(**kw):
+    return dict(variables=[dict(path="cooling.0.helix_deg", low=20, high=35)], objectives=[dict(metric="T_wg_max_K")], record=["life_fires"], method=dict(name="lhs", samples=3, seed=1), ipa_table=True,
+                set={"cooling.0.n_stations": 20, "losses": None, "transient": None, "injector": None}, **kw)
+
+
+def test_the_page_resumes_a_study_with_no_life(tmp_path, monkeypatch):
+    """The demo engine has no life, so life_fires is NaN in every design."""
+    from bsep_sim.engine import io
+    from bsep_sim.server import inputs, tier3
+    monkeypatch.setattr(inputs, "RUNS", tmp_path)
+    cfg = io.load(ROOT / DEMO)
+
+    class Two(tier3.Ctx):
+        n = 0
+
+        def cancelled(self):
+            self.n += 1
+            return self.n > 2
+    part = tier3.optimise(cfg, dict(spec=_demo_study()), Two())
+    assert part["info"]["status"] == "cancelled" and len(part["designs"]) == 2 and all(d["life_fires@base"] in (None, "") or math.isnan(d["life_fires@base"]) for d in part["designs"]) and {d["status"] for d in part["designs"]} <= {"ok", "infeasible"}
+    seen = tier3.optimise(cfg, dict(spec=_demo_study(), saved_only=True), tier3.Ctx())
+    assert len(seen["designs"]) == 2 and not seen["info"]["note"]
+    r = tier3.optimise(cfg, dict(spec=_demo_study()), tier3.Ctx())
+    assert r["info"]["status"] == "done" and not r["info"]["note"] and [d["cached"] for d in r["designs"]][:3] == [True, True, False]
+
+
+@pytest.mark.parametrize("damage", [lambda t: "", lambda t: t.replace("T_wg_max_K@base", "T_x@base")])
+def test_the_page_begins_again_when_its_store_is_damaged(tmp_path, monkeypatch, damage):
+    from bsep_sim.engine import io
+    from bsep_sim.server import inputs, tier3
+    monkeypatch.setattr(inputs, "RUNS", tmp_path)
+    cfg = io.load(ROOT / DEMO)
+    stop = _stop_after(1)
+
+    class One(tier3.Ctx):
+        def cancelled(self):
+            return stop()
+    tier3.optimise(cfg, dict(spec=_demo_study()), One())
+    f = next(tmp_path.rglob("*.csv"))
+    f.write_text(damage(f.read_text(encoding="utf-8")), encoding="utf-8")
+    empty = tier3.optimise(cfg, dict(spec=_demo_study(), saved_only=True), tier3.Ctx())
+    assert empty["designs"] == [] and f.is_file()
+    r = tier3.optimise(cfg, dict(spec=_demo_study()), tier3.Ctx())
+    assert r["info"]["status"] == "done" and "began again" in r["info"]["note"] and str(tmp_path) not in r["info"]["note"] and not any(d["cached"] for d in r["designs"])
+
+
+def test_the_present_memory_is_read():
+    from bsep_sim.server import tier3
+    m = tier3._memory_mb()
+    if m is None:
+        pytest.skip("this system does not give the memory of a process")
+    block = np.ones(40_000_000)                                                                # 320 MB, given back below
+    assert tier3._memory_mb() - m > 250
+    del block
+    assert tier3._memory_mb() - m < 100
+
+
 # --- limits of a study started from the page ------------------------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("method,msg", [(dict(maxiter=10**9), "maxiter 1000000000, the limit is 200"), (dict(popsize=10**12), "popsize"), (dict(name="lhs", samples=10**9), "samples"),
@@ -637,9 +719,13 @@ def test_time_and_memory_end_a_run_with_their_name():
     t[0] = 3601.0
     r = Study(_xy(), evaluator=P.quadratic, workers=0, cancel=s).run()
     assert r.info["status"] == "cancelled" and s.why == "the time limit of 60 minutes"
-    m = tier3.Stopper(tier3.Ctx(), memory=lambda: 1600.0)
+    mb = iter([100.0, 1550.0, 1650.0])
+    m = tier3.Stopper(tier3.Ctx(), memory=lambda: next(mb))
+    assert not m()
     assert m() and m.why == "the memory limit of 1.5 GB"
     assert not tier3.Stopper(tier3.Ctx(), memory=lambda: None)()
+    after_a_heavy_task = tier3.Stopper(tier3.Ctx(), memory=lambda: 4000.0)
+    assert not after_a_heavy_task()                                                            # only what this run adds counts
     doc = (ROOT / "docs/models/optimise.md").read_text(encoding="utf-8")
     part = doc[doc.index('<a id="study-limits">'):doc.index('<a id="study-closest">')]
     assert all(f"| {v} " in part for k, v in tier3.STUDY_LIMITS.items() if k not in ("minutes", "memory_mb")) and "60 min" in part and "1.5 GB" in part

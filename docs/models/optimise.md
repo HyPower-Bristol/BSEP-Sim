@@ -173,7 +173,8 @@ All in `bsep_sim.optimise`; every object pickles.
 | Designs of another version of the code, or without a version | refused with both versions. `--fresh` starts again |
 | Another study, for example another method or other limits | its files are moved to `before_1` (then `before_2` and so on). Its designs are used where they fit |
 | `--fresh` | the earlier files are moved to a `before_` folder in the same way |
-| An empty file, a file that is not a table of designs, a row that is cut off, or a missing number | refused with the reason |
+| An empty file, a file that is not a table of designs, a row that is cut off, or a goal or limit without its number | refused with the reason. In the app the study begins again and says so |
+| A recorded metric that is not a number, such as the life of a wall whose screen gives none | kept as it is |
 
 No designs are written over in any of these cases. The hash covers the Python code of the package without its pages, server and report, and the data tables.
 
@@ -184,14 +185,14 @@ No designs are written over in any of these cases. The hash covers the Python co
 |---|---|---|---|
 | Designs in all | 3000 | DE generations (`maxiter`) | 200 |
 | Time of one run | 60 min | NSGA-II generations | 200 |
-| Memory of the process (Linux and macOS) | 1.5 GB | Population factor (`popsize`) | 50 |
+| Memory that the run adds (Linux and macOS) | 1.5 GB | Population factor (`popsize`) | 50 |
 | Variables | 12 | Samples (`lhs`) | 1000 |
 | Goals | 4 | Grid levels | 50 |
 | Limits | 20 | Refinement designs | 500 |
 | Heat-load cases | 5 | Closest-design search | 300 |
 | Points of a fast sweep | 5000 | | |
 
-Windows does not give the memory of the process to this check, so only the other limits hold there.
+The memory is the present size of the process less its size when the run began, so an earlier task does not count. Windows does not give it to this check, so only the other limits hold there.
 
 <a id="study-closest"></a>
 **Closest feasible design.** When the starting design breaks a limit, the study names the feasible design with the least change from it,
