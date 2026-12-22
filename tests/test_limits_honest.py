@@ -149,7 +149,8 @@ def fire(h, pc, of, **kw):
 def test_a_fire_on_a_borrowed_lag_is_not_a_pass(hw, capsys):
     p = fire(hw, 40, 1.2)
     row = next(c for c in p.checks if c.name == od.CHUG)
-    assert row.value > 1 and row.status == "unvalidated" and p.status == "unvalidated"
+    assert row.value > 1 and row.status == "unvalidated"
+    assert p.status == "not checked" and od.verdict([c for c in p.checks if c.status != "not checked"]) == "unvalidated"        # the supply losses of this engine are blank
     for word in ("LOX/ethanol", "unlike doublet", "LOX/IPA", "coax swirl"):
         assert word in row.note
     od._print_prediction(p)
@@ -232,7 +233,8 @@ def test_the_design_point_on_the_map_is_a_solved_fire(hw):
     i, j = int(np.argmin(abs(m.x - 40))), int(np.argmin(abs(m.of - 1.2)))
     p = fire(hw, 40, 1.2)
     assert (m.x[i], m.of[j]) == pytest.approx((40, 1.2)) and (np.diff(m.x) > 0).all() and (np.diff(m.of) > 0).all()
-    assert m.status[i, j] == p.status == "unvalidated" and not [c.name for c in p.checks if c.status == "fail"]
+    assert m.status[i, j] == od.verdict([c for c in p.checks if c.status != "not checked"]) == "unvalidated" and not [c.name for c in p.checks if c.status == "fail"]
+    assert p.status == "not checked" and any("supply pressure" in x for x in m.not_checked)               # the blank supply losses: the map lists them beside it
     assert m.status[i - 1, j] == "fail" and m.limiting[i - 1, j] == "critical heat flux margin"          # below it the boiling fire still counts
 
 
