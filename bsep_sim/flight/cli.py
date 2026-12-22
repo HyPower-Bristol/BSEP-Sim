@@ -132,7 +132,8 @@ def _flight(a):
         print(f"\nwritten to {a.out}")
     if a.save:
         _dump(cfg, a.save)
-    return 1 if any(c["status"] != "pass" for c in f.checks) else 0
+    # a limit that was set and not worked out counts as not met. The flutter screen without a stiffness is only reported
+    return 1 if any(c["status"] == "fail" or (c["status"] != "pass" and (c["min"] is not None or c["max"] is not None)) for c in f.checks) else 0
 
 
 def _vehicle(a):

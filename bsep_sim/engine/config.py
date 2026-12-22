@@ -21,6 +21,9 @@ from bsep_sim.materials.liner import LINERS
 from bsep_sim.stability.high_frequency import HighFrequency
 
 
+MAX_TIME = 3600.0            # s, the longest part of a transient profile: the profile is laid out on a fixed time step
+
+
 class _M(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -439,16 +442,16 @@ class Transient(_M):
     the steady jacket-outlet pressure minus Pc (injector dP plus any orifice). The AEL injector-pressure channel
     (channels.inj_p) is deliberately NOT used for p_out, so start-up does not depend on another stand's plumbing."""
     profile: Literal["ramp", "ael", "table"] = "ramp"
-    ox_lead: float = Field(0.5, ge=0, description="ramp: oxidiser flow leads t = 0 by this, s")
-    pc_ramp: float = Field(0.25, gt=0, description="ramp: rise time of Pc and flows, s")
-    burn: float | None = Field(None, gt=0, description="ramp: time Pc starts to fall, s (default 5.0); ael: stretch "
+    ox_lead: float = Field(0.5, ge=0, le=MAX_TIME, description="ramp: oxidiser flow leads t = 0 by this, s")
+    pc_ramp: float = Field(0.25, gt=0, le=MAX_TIME, description="ramp: rise time of Pc and flows, s")
+    burn: float | None = Field(None, gt=0, le=MAX_TIME, description="ramp: time Pc starts to fall, s (default 5.0); ael: stretch "
                                                        "the steady part so cut-off is at this time, None = as measured")
-    shutdown_ramp: float = Field(0.1, gt=0)
-    fuel_lag: float = Field(0.0, ge=0, description="coolant flow held at nominal this long after Pc < 50 %, s")
+    shutdown_ramp: float = Field(0.1, gt=0, le=MAX_TIME)
+    fuel_lag: float = Field(0.0, ge=0, le=MAX_TIME, description="coolant flow held at nominal this long after Pc < 50 %, s")
     p_hold: float = Field(101325.0, gt=0, description="floor on the jacket outlet pressure, Pa abs: 1 atm = open to "
                                                       "the chamber; higher = a back-pressure (relief) element at the "
                                                       "jacket outlet that keeps the coolant pressurised at shutdown")
-    t_after: float = Field(6.0, gt=0, description="time simulated after cut-off, s")
+    t_after: float = Field(6.0, gt=0, le=MAX_TIME, description="time simulated after cut-off, s")
     ael_file: str | None = Field(None, description="ael: HDF5 path")
     channels: dict[str, str] = Field({"pc": "PTX101", "fuel_mdot": "M730", "ox_mdot": "M801", "inj_p": "PTX105"},
                                      description="ael: channel ids for pc, fuel_mdot, ox_mdot (inj_p is not used)")
