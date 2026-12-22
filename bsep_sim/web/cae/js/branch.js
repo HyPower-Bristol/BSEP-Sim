@@ -41,6 +41,8 @@
     '5.4': V('fires nf bt pr cond', 'sec-fires sec-life', true, [['three-fires', 'Three fires'], ['life', 'Life']]),
     '5.5': V('meop pf bf co', 'sec-checks', true, [['allowables', 'Strength data']]),
     '5.6': V('', 'sec-3d', false, [['stress', 'Wall stress']]),
+    '5.9': V('meop pf bf', 'sec-joints', false, [['st-joints', 'Bolted joints']]),
+    '5.10': V('fires ts', 'sec-flaw', false, [['st-flaw', 'Flaw in the wall']]),
     '6.1': V('n dpf dpo tp cone nio nif rbo rbf', 'sec-els sec-cold sec-coldred', true, [['injector', 'Injector']]),
     '6.2': V('n tp cone', 'sec-spray', true, [['injector', 'Injector']]),
     '6.3': V('dpf dpo', 'sec-stab sec-hf sec-trade', true, [['stability', 'Stability']]),

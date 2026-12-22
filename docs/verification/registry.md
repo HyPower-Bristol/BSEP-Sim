@@ -34,6 +34,7 @@ VALIDATED-WITH-RESIDUAL does not mean that the model is accurate. Read the numbe
 | `rpa` | ideal performance with RPA | [RPA](tca-rpa-crosscheck.md) |
 | `bartz_jpl` | Bartz equation with a nozzle on heated air | [Gas-side convection](../models/heat-gas-side.md#validation) |
 | `aerojet_bartz` | Bartz equation with a chamber burning LOx and ethanol | [Calorimeter](bartz-calorimeter.md) |
+| `structures_checks` | start-up stress and fatigue strain against finite elements, printed strength against NASA tests | [Second opinions on three wall checks](structures-checks.md) |
 | `copper_chamber_life` | fires to failure of NASA copper chambers against the cyclic wall section. Failed for both hardening laws | [Copper chambers fired to failure](copper-chamber-life.md) |
 | `copper_calorimeter` | Bartz equation with a copper chamber burning LOx and RP-1. The sooted case failed | [Copper chambers](copper-chamber-tests.md) |
 | `printed_channel_friction` | friction of printed channels with water tests. An open question, read as a fail | [Printed channels](printed-channel-friction.md) |
