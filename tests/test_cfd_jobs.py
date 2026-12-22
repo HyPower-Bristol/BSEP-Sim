@@ -24,7 +24,7 @@ from bsep_sim.cfd import openfoam as of
 def table(folder, name, rows, start="0"):
     p = folder / "postProcessing" / name / start
     p.mkdir(parents=True, exist_ok=True)
-    (p / "surfaceFieldValue.dat").write_text("# Time v\n" + "".join("\t".join(f"{v:.10g}" for v in r) + "\n" for r in rows))
+    (p / "surfaceFieldValue.dat").write_text("# Time v\n" + "".join("\t".join(f"{v:.10g}" for v in r) + "\n" for r in rows), encoding="utf-8")
 
 
 def ring_history(folder, c, times, flow, port_total=5.5e5):
@@ -47,9 +47,9 @@ def test_a_dead_runner_is_reported_as_interrupted(tmp_path):
     of._save(d, dict(job, state="running", pid=2 ** 22 + 1, stage="simpleFoam"))
     if sys.platform != "win32":
         assert of.status(d)["state"] == "interrupted"
-    text = json.loads((d / "job.json").read_text())
+    text = json.loads((d / "job.json").read_text(encoding="utf-8"))
     text.update(updated=time.time() - 2 * of.STALE_S)
-    (d / "job.json").write_text(json.dumps(text))
+    (d / "job.json").write_text(json.dumps(text), encoding="utf-8")
     assert of.status(d)["state"] == "interrupted"
 
 
@@ -71,7 +71,7 @@ def test_stop_reaches_a_solver_whose_runner_is_gone(tmp_path):
         with pytest.raises(of.OpenFOAMError, match="still going"):
             of.run(d, of.Install([], "x"), check_memory=False)
         of.stop(d)
-        assert "stopAt writeNow" in (d / "system/controlDict").read_text()
+        assert "stopAt writeNow" in (d / "system/controlDict").read_text(encoding="utf-8")
     finally:
         p.kill()
         p.wait()
@@ -89,7 +89,7 @@ def test_a_refused_start_leaves_its_reason(tmp_path, monkeypatch):
 
 def test_half_written_line_is_dropped(tmp_path):
     f = tmp_path / "a.dat"
-    f.write_text("# t v\n10 1.5\n20 2.")
+    f.write_text("# t v\n10 1.5\n20 2.", encoding="utf-8")
     assert of.read_table(f) == [[10.0, 1.5]]
 
 
@@ -107,7 +107,7 @@ def test_residuals_and_monitor(tmp_path):
     (d / "log.simpleFoam").write_text("".join(
         f"Time = {t}\n\nGAMG:  Solving for p, Initial residual = {1 / t}, Final residual = 0, No Iterations 1\n"
         f"GAMG:  Solving for p, Initial residual = 9, Final residual = 0, No Iterations 1\nExecutionTime = 1 s\n" for t in range(1, 101))
-        + "Time = 101\n\nGAMG:  Solving for p, Initial residual = 5, Final")
+        + "Time = 101\n\nGAMG:  Solving for p, Initial residual = 5, Final", encoding="utf-8")
     r = of.residuals(d, 10)
     assert len(r["iteration"]) == 10 and r["iteration"][-1] == 100 and r["fields"]["p"][-1] == pytest.approx(0.01)
     ring_history(d, c, range(10, 1010, 10), lambda j, t: 1.0 + 0.001 * j)
@@ -124,7 +124,7 @@ def ring_picture(folder, t, c, n=240):
     p.mkdir(parents=True)
     for name, cols in (("p", [x]), ("U", [0 * x, 2 + 0 * x, 0 * x])):
         rows = np.column_stack([x, y, 0 * x, *cols])
-        (p / f"{name}_ring.raw").write_text(f"# {name}  FACE_DATA {len(x)}\n# x y z  v\n" + "".join(" ".join(f"{v:.9g}" for v in q) + "\n" for q in rows))
+        (p / f"{name}_ring.raw").write_text(f"# {name}  FACE_DATA {len(x)}\n# x y z  v\n" + "".join(" ".join(f"{v:.9g}" for v in q) + "\n" for q in rows), encoding="utf-8")
     return p
 
 
@@ -136,7 +136,7 @@ def test_field_picture(tmp_path):
     ring_picture(d, 500, c)
     newest = ring_picture(d, 1000, c)
     f = newest / "U_ring.raw"
-    f.write_text(f.read_text()[:-200])                                  # still being written: the older pair is used
+    f.write_text(f.read_text(encoding="utf-8")[:-200], encoding="utf-8")                                  # still being written: the older pair is used
     r = cases.field(d, "ring")
     assert r["iteration"] == 500 and r["speed"] == pytest.approx(2.0)
     assert r["p"] == pytest.approx(r["x"] * 1e-3 * c.rho / 1e5)
@@ -194,7 +194,7 @@ def api(tmp_path, monkeypatch):
 
     from bsep_sim.server.app import create_app
     f = tmp_path / "fake.py"
-    f.write_text(FAKE)
+    f.write_text(FAKE, encoding="utf-8")
     monkeypatch.setenv(of.ENV, f'"{sys.executable}" "{f}"'.replace("\\", "/"))
     app = create_app(workers=1, warm=False)
     app.state.cfd.root = tmp_path / "jobs"

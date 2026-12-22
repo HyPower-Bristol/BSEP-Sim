@@ -34,8 +34,8 @@ MISSING = (
 
 # Memory and speed used by estimate(). Planning figures for incompressible steady k-omega SST with a GAMG pressure solve,
 # measured on the runs listed in docs/models/openfoam-runner.md. They set no physical result.
-GB_PER_MCELL = 1.6
-GB_PER_RANK = 0.15
+GB_PER_MCELL = 1.7
+GB_PER_RANK = 0.10
 SECONDS_PER_CELL_ITER = 8.0e-6      # one core
 # More processes than physical cores, no core binding: settings read by Open MPI 4 and by Open MPI 5. Other MPIs ignore them.
 MPI_ENV = {"OMPI_MCA_rmaps_base_oversubscribe": "1", "OMPI_MCA_hwloc_base_binding_policy": "none",
@@ -92,11 +92,11 @@ def machine():
     cores = os.cpu_count() or 1
     if sys.platform.startswith("linux"):
         kb = {k: float(v.split()[0]) for k, v in
-              (line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines() if ":" in line)}
+              (line.split(":", 1) for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines() if ":" in line)}
         return dict(cores=cores, total_gb=kb["MemTotal"] / 1048576, available_gb=kb["MemAvailable"] / 1048576)
     if sys.platform == "darwin":
-        total = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, check=True).stdout)
-        out = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True).stdout
+        total = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+        out = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True, encoding="utf-8").stdout
         page = int(re.search(r"page size of (\d+)", out).group(1))
         n = {k: int(v) for k, v in re.findall(r"Pages ([a-z ]+):\s+(\d+)", out)}
         free = sum(n.get(k, 0) for k in ("free", "inactive", "speculative", "purgeable"))
@@ -242,7 +242,7 @@ def _solver_alive(job):
     pid = job.get("solver_pid")
     if os.name == "nt" or not _pid_alive(pid):
         return False
-    out = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     return bool(job.get("stage")) and job["stage"] in out
 
 
@@ -276,7 +276,7 @@ def _tail(path, n=200_000):
 
 def read_table(path):
     """Rows of an OpenFOAM postProcessing .dat file (scalars and vectors flattened), comments and a half-written last line dropped."""
-    rows, text = [], Path(path).read_text()
+    rows, text = [], Path(path).read_text(encoding="utf-8")
     for line in text[:text.rfind("\n") + 1].splitlines():
         if line.strip() and not line.startswith("#"):
             rows.append([float(v) for v in line.replace("(", " ").replace(")", " ").split()])
@@ -331,14 +331,14 @@ def residuals(folder, points=400):
 
 def _set_stop_at(folder, value):
     f = Path(folder) / "system/controlDict"
-    f.write_text(re.sub(r"\bstopAt\s+\w+;", f"stopAt {value};", f.read_text()), newline="\n")
+    f.write_text(re.sub(r"\bstopAt\s+\w+;", f"stopAt {value};", f.read_text(encoding="utf-8")), newline="\n", encoding="utf-8")
 
 
 def _rss_gb(program):
     """Resident memory of every process running `program`, GB. 0 where ps is missing."""
     if os.name == "nt":
         return 0.0
-    out = subprocess.run(["ps", "-axo", "rss=,comm="], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-axo", "rss=,comm="], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     kb = 0
     for line in out.splitlines():
         rss, _, comm = line.strip().partition(" ")
@@ -376,7 +376,7 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
     for k in ("error", "stop_reason"):
         job.pop(k, None)
     (folder / "STOP").unlink(missing_ok=True)
-    (folder / "system/decomposeParDict").write_text(decompose_dict(nprocs), newline="\n")
+    (folder / "system/decomposeParDict").write_text(decompose_dict(nprocs), newline="\n", encoding="utf-8")
     _set_stop_at(folder, "endTime")
     t0 = time.monotonic()
     env = dict(os.environ, **MPI_ENV)

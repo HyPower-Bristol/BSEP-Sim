@@ -37,7 +37,7 @@ def surfaces(names_points, every="writeControl writeTime"):
 def _raw(path, columns):
     """Rows of a raw surface file, or None while it is missing or half written. The first line states the face count."""
     try:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         rows = np.array([line.split() for line in text.splitlines()[2:]], float)
         ok = text.endswith("\n") and rows.shape == (int(text.split("\n", 1)[0].split()[-1]), columns)
     except (FileNotFoundError, ValueError, IndexError):
