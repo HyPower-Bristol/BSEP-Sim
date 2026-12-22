@@ -40,7 +40,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 6 | 5 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
-| Engine designer: sizing, contour, performance | 0 | 16 | 6 | 1 | 2 |
+| Engine designer: sizing, contour, performance | 0 | 15 | 7 | 1 | 2 |
 | Injector and stability | 1 | 9 | 4 | 0 | 0 |
 | Learning and basic performance | 0 | 6 | 8 | 3 | 1 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
@@ -50,7 +50,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **76** | **126** | **50** | **13** |
+| **All** | **3** | **75** | **127** | **50** | **13** |
 <!-- status:end -->
 
 ## Install

@@ -25,7 +25,7 @@ Cut-backs and swaps are on the [Nozzle stage](nozzle.md), because they change th
 | Card | What to look for |
 |---|---|
 | Thrust and separation | the altitude above which the extension pays, and whether it flows full on the ground |
-| Wall temperature | the hottest wall against the limit of the material |
+| Wall temperature | the hottest wall against the limit of the material. For IN718 that is 1,255 K. Take care above 1,033 K, where its creep and fatigue data end |
 | Structure and joint | strength, buckling, bolts and seal, each with a margin |
 
 <figure markdown>

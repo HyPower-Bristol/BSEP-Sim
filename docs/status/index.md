@@ -24,7 +24,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 6 | 5 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
-| Engine designer: sizing, contour, performance | 0 | 16 | 6 | 1 | 2 |
+| Engine designer: sizing, contour, performance | 0 | 15 | 7 | 1 | 2 |
 | Injector and stability | 1 | 9 | 4 | 0 | 0 |
 | Learning and basic performance | 0 | 6 | 8 | 3 | 1 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **76** | **126** | **50** | **13** |
+| **All** | **3** | **75** | **127** | **50** | **13** |
 
 ## Learning and basic performance
 
@@ -86,7 +86,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | E21 | Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number | 4 Verified | test:tests/test_thermochem_expansion.py::test_finite_area_combustor_momentum<br>test:tests/test_thermochem_expansion.py::test_engine_options | Off by default. Not used by the transient |
 | E22 | Freeze point: frozen from a chosen area ratio onward | 4 Verified | test:tests/test_thermochem_expansion.py::test_freeze_point_at_the_throat_is_ceas_own_throat_freeze | The freeze point is an input |
 | E23 | Throat area growth with wall temperature and pressure (hot throat is not the printed throat) | 3 Works, unchecked |  |  |
-| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 4 Verified | test:tests/test_heat_uncooled.py::test_sp125_sample_calculation<br>test:tests/test_heat_uncooled.py::test_semi_infinite_wall_with_convection<br>test:tests/test_heat_uncooled.py::test_radiation_balance | UNVALIDATED: no wall temperature or char depth near this size and pressure is held. The film-only chamber has no independent check |
+| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 3 Works, unchecked |  | Heat sink, radiation and ablative agree with hand calculations (tests/test_heat_uncooled.py). The film-only chamber has no independent check, and the rank covers all four. UNVALIDATED: no wall temperature or char depth near this size and pressure is held |
 | E25 | High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling | 3 Works, unchecked |  | Cavities and the published baffle rules. The needed response agrees with the full equations, and with published limits within 0.75 to 1.35. No coupling criterion for this injector type |
 
 ## Cooling and thermal
@@ -166,7 +166,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | C01 | Contour CSV and DXF | 3 Works, unchecked |  |  |
 | C02 | Channel path CSV and DXF layers | 3 Works, unchecked |  |  |
 | C03 | PicoGK parameter JSON for the printed build | 3 Works, unchecked |  | bsep cad --params |
-| C04 | STEP or STL of the hot-gas contour, liner, channels | 4 Verified | test:tests/test_cad.py::test_surface_stl_volumes_match_the_hand_integrals | STL only, no STEP |
+| C04 | STL of the hot-gas contour, liner, channels | 4 Verified | test:tests/test_cad.py::test_surface_stl_volumes_match_the_hand_integrals | STEP is not built |
 | C05 | Printability checks (overhang angle, min wall, min channel, powder escape) | 3 Works, unchecked |  | Overhang along the engine is checked against a hand value in a test |
 | C06 | Import a contour (DXF or CSV) and analyse it as the hardware | 4 Verified | test:tests/test_contour_import.py::test_cone_by_hand<br>test:tests/test_contour_import.py::test_wall_flow_against_the_euler_record | CSV or DXF as a design or as finished hardware. UNVALIDATED |
 | C07 | Import as-built measurements (throat diameter, wall, channel section, Ra) | 3 Works, unchecked |  | As-built measurements in Test mode |
@@ -354,7 +354,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X09 | Import: AEL HDF5 (works), CSV (missing), DXF/CSV contour (missing), STL/STEP (missing), xlsx (missing), OpenFOAM results (works), RPA/RPL project (... | 2 Partial |  | No STL/STEP |
 | X10 | Export: CSV, DXF, YAML, JSON, report; PicoGK JSON and xlsx (tools only); Abaqus decks (tools only); STEP (missing); RPA/RPL-readable inputs (missing) | 3 Works, unchecked |  |  |
 | X11 | API and CLI parity: every capability reachable from Python, CLI and UI | 2 Partial |  | Parity not yet checked for every capability |
-| X12 | Docs: CLI list in README and `engine-api.md` complete | 4 Verified | test:tests/test_cli_docs.py::test_the_command_lists_match_the_program | docs/reference/commands.md is written from the parser, and a test keeps it, the README and the reference index complete |
+| X12 | Docs: CLI list in README and `docs/reference/commands.md` complete | 4 Verified | test:tests/test_cli_docs.py::test_the_command_lists_match_the_program | docs/reference/commands.md is written from the parser, and a test keeps it, the README and the reference index complete |
 | X13 | Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement | 3 Works, unchecked |  |  |
 | X14 | Warnings and trust labels: status per number, severity, source | 2 Partial |  | No status on every number |
 | X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
