@@ -25,17 +25,19 @@ from bsep_sim.injector import swirl as sw
 NEAR_TIP = 0.1          # RN within 1 +- this is called out as sensitive (a screening band, not from the source)
 CD_ERROR_HELD = (0.06, 0.63)          # over-prediction of Cd against held water data, docs/verification/injector-cfd.md
 STEP_M = 1e-5
+EXCESS_MAX = 0.05       # sheet velocity over the Bernoulli value: the model itself reaches 3.5 % (docs/models/injector-spray.md)
 
 
 def design_rows(out):
-    """The sized elements that are built: the re-sized pair when both were re-sized."""
+    """The elements that are built, which every result reads: the external pair, else the re-sized pair when both were
+    re-sized, else the sized pair."""
     return out["resized"] if len(out.get("resized") or []) == 2 else out["elements"]
 
 
 def geometry_of(row):
     R_in, r_in = row["R_in_mm"] * 1e-3, row["r_in_mm"] * 1e-3
     return sw.SwirlGeometry(R_n=row["R_n_mm"] * 1e-3, R_in=R_in, r_in=r_in, n=row["n_inlets"], l_in=row["l_in_mm"] * 1e-3,
-                            l_n=row["l_n_mm"] * 1e-3, R_vc=R_in + r_in)
+                            l_n=row["l_n_mm"] * 1e-3, R_vc=row["R_vc_mm"] * 1e-3 if "R_vc_mm" in row else R_in + r_in)
 
 
 def nozzle_state(g, rho, dP, mu=None, model="friction", cone_deg=None):
@@ -49,7 +51,26 @@ def nozzle_state(g, rho, dP, mu=None, model="friction", cone_deg=None):
     V = U * math.tan(math.radians(half))
     return dict(R_n=g.R_n, rho=rho, mdot=r.mdot, phi=r.phi, phi_exit=phi_e, U=U, V=V,
                 h=V * g.R_n * math.sqrt((2.0 - phi_e) / 2.0), half_deg=half,
-                free_half_deg=r.half_angle_deg, film=r.film_thickness, r_core=r.r_core_nozzle)
+                free_half_deg=r.half_angle_deg if cone_deg is None else half, film=r.film_thickness, r_core=r.r_core_nozzle)
+
+
+def sheet_of(row, rho, mu):
+    """nozzle_state of a built element at its design flow: the film the model gives on these dimensions at that flow, and
+    the measured cone angle when there is one. A measured discharge coefficient changes the pressure drop, not the flow, so
+    the model is run at the drop where it passes the design flow. 'excess' is the sheet velocity over the Bernoulli value of
+    the row's pressure drop, less 1. With a measured Cd and an excess above EXCESS_MAX the sheet cannot be real: 'withheld'
+    is set and no velocity, momentum or combined angle may be reported from it."""
+    s = nozzle_state(geometry_of(row), rho, row.get("dp_model_bar", row["dp_friction_bar"]) * 1e5, mu,
+                     cone_deg=row.get("measured_cone_deg"))
+    s["excess"] = math.hypot(s["U"], s["V"]) / math.sqrt(2 * row["dp_friction_bar"] * 1e5 / rho) - 1.0
+    s["withheld"] = bool(row.get("cd_measured") and s["excess"] > EXCESS_MAX)
+    return s
+
+
+def withheld_flag(name, s):
+    return (f"{name}: sheet velocity, momentum and the angles built on them are left out. The model's film on these dimensions would "
+            f"need {100 * s['excess']:.0f} % more than the Bernoulli velocity at the pressure drop of the measured Cd, so the Cd and "
+            "the dimensions do not belong together. Check the area the Cd is based on (pi R_n^2) and the dimensions")
 
 
 def _through(flow_volume, momentum_U, h, R_wall):
@@ -92,6 +113,8 @@ def sheets(inner, outer, recess=None):
                                     inner_through_outer_nozzle=None if inner_alone is None else 2 * inner_alone,
                                     combined_outside=2 * math.degrees(math.atan(combined_V / combined_U)),
                                     mixed_inside=None if mixed is None else 2 * mixed))
+    if inner.get("withheld") or outer.get("withheld"):
+        out["angles_full_deg"].update(inner_through_outer_nozzle=None, combined_outside=None, mixed_inside=None)
     if recess is not None:
         rn = recess / l_c
         out["recess_number"] = rn
@@ -120,7 +143,8 @@ def tolerance(rows, fluids, of, tol=None):
     table, worst, errors = [], {}, []
     for row, key in zip(rows, ("ox", "fuel")):
         g = geometry_of(row)
-        sens = flow_sensitivity(g, fluids["rho_" + key], row["dp_friction_bar"] * 1e5, fluids["mu_" + key])
+        sens = flow_sensitivity(g, fluids["rho_" + key], row.get("dp_model_bar", row["dp_friction_bar"]) * 1e5,
+                                fluids["mu_" + key])
         table += [dict(circuit=row["circuit"], dimension=k, flow_pct_per_0p01mm=100 * s * 1e-5) for k, s in sens.items()]
         if tol is None:
             continue
@@ -136,13 +160,6 @@ def tolerance(rows, fluids, of, tol=None):
         eo, ef = errors
         out["of_low"], out["of_high"] = of * (1 - eo) / (1 + ef), of * (1 + eo) / (1 - ef)
     return out
-
-
-def _with_residual(row, residual, key):
-    """Pressure drop [bar] of one circuit with a held Cd residual. A measured Cd carries no model residual."""
-    if row.get("cd_measured"):
-        return row["dp_friction_bar"]
-    return row["dp_friction_bar"] * residual[key] / row["dp_design_bar"]
 
 
 def chug_margin(rows, pc, of, nu, tol_out=None, residuals=(), theta_g=None):
@@ -163,8 +180,7 @@ def chug_margin(rows, pc, of, nu, tol_out=None, residuals=(), theta_g=None):
     if tol_out and tol_out["worst_case"]:
         w = tol_out["worst_case"]
         cases.append(case("tolerance, both circuits open", w["ox"]["dp_low_bar"], w["fuel"]["dp_low_bar"]))
-    cases += [case("Cd low by " + r["residual"], _with_residual(rows[0], r, "dp_ox_bar"),
-                   _with_residual(rows[1], r, "dp_fuel_bar")) for r in residuals]
+    cases += [case("Cd low by " + r["residual"], r["dp_ox_bar"], r["dp_fuel_bar"]) for r in residuals]
     k = cases[0]["gain_sum"]           # both gains scale with 1/(dP/Pc), so this factor on both drops gives a sum of 1
     return dict(cases=cases, margin=cases[0]["margin"], max_total_lag_ms=cases[0]["max_total_lag_ms"],
                 theta_g_ms=None if theta_g is None else 1e3 * theta_g, nu_dlncstar_dlnOF=nu,
@@ -176,7 +192,7 @@ def pressure_drops(rows, residuals):
     out = []
     for row, key in zip(rows, ("dp_ox_bar", "dp_fuel_bar")):
         dp = row["dp_friction_bar"]
-        scaled = [] if row.get("cd_measured") else [_with_residual(row, r, key) for r in residuals]
+        scaled = [] if row.get("cd_measured") else [r[key] for r in residuals]
         out.append(dict(circuit=row["circuit"], design_bar=dp, with_error_low_bar=min(scaled) if scaled else None,
                         with_error_high_bar=max(scaled) if scaled else None))
     return out
@@ -186,8 +202,7 @@ def analyse(out, pc, of, recess=None, tol=None, theta_g=None):
     """The 'coax' block of a swirl injector result (injector.design.size output)."""
     rows = design_rows(out)
     fl = out["fluids"]
-    inner, outer = (nozzle_state(geometry_of(r), fl["rho_" + k], r["dp_friction_bar"] * 1e5, fl["mu_" + k],
-                                 cone_deg=r.get("measured_cone_deg")) for r, k in zip(rows, ("ox", "fuel")))
+    inner, outer = (sheet_of(r, fl["rho_" + k], fl["mu_" + k]) for r, k in zip(rows, ("ox", "fuel")))
     s = sheets(inner, outer, recess)
     t = tolerance(rows, fl, of, tol)
     flags = [f"the swirl models over-predict discharge coefficient by {100 * CD_ERROR_HELD[0]:.0f} to "
@@ -200,7 +215,8 @@ def analyse(out, pc, of, recess=None, tol=None, theta_g=None):
     elif abs(s["recess_number"] - 1.0) <= NEAR_TIP:
         flags.append(f"recess number {s['recess_number']:.2f} is close to 1: tolerance can move the meeting point between "
                      "inside and outside the injector")
-    if s["angles_full_deg"]["mixed_inside"] is None:
+    flags += [withheld_flag(r["circuit"], n) for r, n in zip(rows, (inner, outer)) if n["withheld"]]
+    if s["angles_full_deg"]["mixed_inside"] is None and not (inner["withheld"] or outer["withheld"]):
         flags.append("both sheets together do not fit in the outer nozzle: no inside-mixed angle")
     if tol is None:
         flags.append("no tolerance given: sensitivities only")

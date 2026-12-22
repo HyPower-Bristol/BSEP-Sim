@@ -65,7 +65,7 @@ def test_stand_and_safety_items():
 
 
 def test_test_mode_has_no_iframe_embeds():
-    st = (JS / "state.js").read_text()
+    st = (JS / "state.js").read_text(encoding="utf-8")
     assert not re.search(r"T\('T\d', '[^']+', \{ emb", st)
     for n in ("test_mode", "test_fire", "test_plan", "test_after"):
-        assert "iframe" not in (JS / f"{n}.js").read_text()
+        assert "iframe" not in (JS / f"{n}.js").read_text(encoding="utf-8")

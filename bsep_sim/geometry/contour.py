@@ -60,6 +60,15 @@ def _arc(cx, cy, R, a0, a1, n, below=True):
     return cx + R * np.sin(a), (cy - R * np.cos(a)) if below else (cy + R * np.cos(a))
 
 
+def _join(pts):
+    """One x-ordered wall from the segments. Neighbouring segments both hold their joint, and the two copies can differ by
+    a rounding step (about 1e-18 m), so points closer than 1e-9 of the wall length count as one."""
+    x, idx = np.unique(np.concatenate([p[0] for p in pts]), return_index=True)
+    r = np.concatenate([p[1] for p in pts])[idx]
+    keep = np.append(True, np.diff(x) > 1e-9 * (x[-1] - x[0]))
+    return x[keep], r[keep]
+
+
 def build(r_t, r_c, l_cyl, theta_conv, r_cu, r1, r2, eps, divergent="parabola", alpha=None,
           theta_n=None, theta_e=None, l_frac=None, n=200, gamma=None):
     """Angles in radians. r_c chamber radius, l_cyl cylindrical length, r_cu chamber-to-cone arc radius,
@@ -112,10 +121,8 @@ def build(r_t, r_c, l_cyl, theta_conv, r_cu, r1, r2, eps, divergent="parabola", 
         pts.append((mx * r_t, mr * r_t))
         segs.append(("throat arc R2", 0.0, xT))
         segs.append(("ideal contour (MOC, truncated)", xT, float(mx[-1] * r_t)))
-        x = np.concatenate([p[0] for p in pts])
-        r = np.concatenate([p[1] for p in pts])
-        x, idx = np.unique(x, return_index=True)
-        return Contour(x=x, r=r[idx], r_t=r_t, x_injector=x_inj, x_exit=float(mx[-1] * r_t), segments=tuple(segs))
+        x, r = _join(pts)
+        return Contour(x=x, r=r, r_t=r_t, x_injector=x_inj, x_exit=float(mx[-1] * r_t), segments=tuple(segs))
     if divergent == "cone":
         if alpha is None or not 0 < alpha < math.pi / 2:
             raise ValueError("cone divergent needs 0 < alpha < pi/2")
@@ -154,10 +161,8 @@ def build(r_t, r_c, l_cyl, theta_conv, r_cu, r1, r2, eps, divergent="parabola", 
         pts.append(((1 - t) ** 2 * xn + 2 * t * (1 - t) * qx + t ** 2 * xe,
                     (1 - t) ** 2 * yn + 2 * t * (1 - t) * qy + t ** 2 * r_e))
         segs.append(("parabola", xn, xe))
-    x = np.concatenate([p[0] for p in pts])
-    r = np.concatenate([p[1] for p in pts])
-    x, idx = np.unique(x, return_index=True)
-    return Contour(x=x, r=r[idx], r_t=r_t, x_injector=x_inj, x_exit=xe, segments=tuple(segs))
+    x, r = _join(pts)
+    return Contour(x=x, r=r, r_t=r_t, x_injector=x_inj, x_exit=xe, segments=tuple(segs))
 
 
 def l_cyl_for_lstar(l_star, **kw):

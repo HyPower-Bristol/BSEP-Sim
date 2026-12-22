@@ -3,7 +3,12 @@
 """A finished injector designed or measured elsewhere (config `injector.external`; docs/models/injector-geometry.md):
 its dimensions, measured discharge coefficients and measured cone angles replace the sized values, and its source is
 carried into every result. Lengths in the config are metres. The design flow stays the engine's, so a measured
-discharge coefficient gives the pressure drop that the injector needs at that flow."""
+discharge coefficient gives the pressure drop that the injector needs at that flow.
+
+This module is the one place that decides between a measured and a modelled value. It writes the choice into the built rows
+(coax_swirl.design_rows), and the jets, sheets, chug screen, residuals, layout, geometry block, report and app read those
+rows: Cd_friction and dp_friction_bar are the measured ones when a Cd is given, full_cone_deg the measured cone, R_vc_mm the
+given swirl chamber. dp_model_bar keeps the drop at which the model passes the design flow."""
 from __future__ import annotations
 
 import math
@@ -82,19 +87,27 @@ def _row(row, ec, rho, mu):
     dp, mdot = new["dp_design_bar"] * 1e5, new["mdot_element"]
     inviscid = sw.analyze(g, rho, dp, mu, model="inviscid")
     new.update(A=g.A, R_vc_mm=g.R_vc * 1e3, Cd_inviscid=inviscid.Cd, full_cone_deg=2 * inviscid.half_angle_deg,
-               film_mm=inviscid.film_thickness * 1e3, air_core_r_mm=inviscid.r_core_nozzle * 1e3)
+               film_mm=inviscid.film_thickness * 1e3, air_core_r_mm=inviscid.r_core_nozzle * 1e3,
+               dp_model_bar=design._dp_friction(g, rho, mu, mdot) / 1e5)
     if ec.cd is None:
         rf = sw.analyze(g, rho, dp, mu, model="friction")
-        new.update(Cd_friction=rf.Cd, CdA_friction_mm2=sw.cda(rf, g) * 1e6,
-                   dp_friction_bar=design._dp_friction(g, rho, mu, mdot) / 1e5, cd_measured=False)
+        new.update(Cd_friction=rf.Cd, CdA_friction_mm2=sw.cda(rf, g) * 1e6, dp_friction_bar=new["dp_model_bar"],
+                   cd_measured=False)
     else:
         area = ec.cd * g.area_nozzle
         new.update(Cd_friction=ec.cd, CdA_friction_mm2=area * 1e6, dp_friction_bar=(mdot / area) ** 2 / (2 * rho) / 1e5,
                    cd_measured=True)
     if ec.cone_deg is not None:
-        new["measured_cone_deg"] = ec.cone_deg
+        new["measured_cone_deg"] = new["full_cone_deg"] = ec.cone_deg
     new.pop("scale", None)
     return new
+
+
+def feed_flags(circuits, pc):
+    """What to enter in the feed block for [(circuit, needed bar, design bar)] (oxidiser, fuel) that need another pressure drop."""
+    return [f"{name}: this injector needs {dp:.2f} bar at the design flow, the feed block has {design:.2f} bar. Set "
+            f"feed.dp_inj_over_pc_{side} to {dp * 1e5 / pc:.3f} for the feed budget to use it"
+            for (name, dp, design), side in zip(circuits, ("ox", "fuel")) if abs(dp / design - 1) > 0.02]
 
 
 def apply(out, ext):
@@ -111,13 +124,12 @@ def apply(out, ext):
     out["flags"].insert(0, f"external injector in place of the sized one, source: {ext.source}")
     measured = [r["circuit"] for r in rows if r["cd_measured"]]
     if measured:
-        out["flags"].append(f"measured Cd used for {' and '.join(measured)}; the sheet velocities and film come from the "
-                            "model on the supplied dimensions")
+        out["flags"].append(f"measured Cd used for {' and '.join(measured)}. It sets the pressure drop at the design flow. The "
+                            "sheet velocities and film come from the model on the supplied dimensions at that flow")
         if ext.measured_fluid:
             out["flags"].append(f"discharge coefficient measured with {ext.measured_fluid} and applied to the propellant: "
                                 "differences in viscosity and density are not corrected for")
-    if len(measured) == 2:
-        out["residuals"] = []
+    out["flags"] += feed_flags([(r["circuit"], r["dp_friction_bar"], r["dp_design_bar"]) for r in rows], fl["pc"])
     if not math.isfinite(clear) or clear < 0:
         out["flags"].append("the fuel air core is smaller than the LOx nozzle bore")
     return out

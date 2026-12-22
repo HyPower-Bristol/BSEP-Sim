@@ -77,4 +77,17 @@ Anything left out keeps the sized value.
 
 The design flow stays the engine's. With a measured Cd the pressure drop is the one needed at that flow, dp = (mdot / (Cd A))^2 / (2 rho), and the model's Cd error range is dropped for that circuit. Without it the models run on the supplied dimensions and the error range stays.
 
-A Cd measured with water is applied to the propellant unchanged, and the result says so. Sheet velocities and film thickness still come from the model. The sized rows are kept in the result under `sized`.
+A Cd measured with water is applied to the propellant unchanged, and the result says so. The sized rows are kept in the result under `sized`.
+
+`external.apply` is the one place that chooses between a measured and a modelled value. Every other result reads its rows:
+
+| Given | Replaces | Read by |
+|---|---|---|
+| `cd` | the model's Cd and pressure drop. The flow stays the design flow | geometry block, tolerance, residual table, chug screens, fuel margin, report, app |
+| `cone_deg` | the exit cone angle and the free-surface angle | jets, sheets, combined and mixed angles, geometry block, report, app |
+| `chamber_diameter` | arm radius plus inlet radius as the swirl chamber radius | element body in the layout checks, geometry block, CAD |
+| other dimensions | the sized dimension | all of them |
+
+The table holds for every element type. For holes, slots and annuli a given `cd` also sets only the pressure drop, because the jet velocity follows from the design flow and the given area. A given `hole_length` sets the length over diameter of the square-edged Cd correlation when no `cd` is given or entered. The post outer diameter is the middle bore plus two walls, and a given annulus inner diameter smaller than that fails the layout.
+
+Sheet film and axial velocity come from the model on the given dimensions at the design flow, so a measured Cd does not move the momentum ratio. A sheet cannot leave faster than the Bernoulli velocity of its pressure drop. The model itself exceeds it by up to 3.5 %, so with a measured Cd and an excess above 5 % the Cd and the dimensions do not belong together. The velocities, film, momentum ratios and combined angles are then left out and the reason is given. The feed budget and the stability stage keep the pressure drops of the feed block, and a flag gives the value to enter there when the finished injector needs a different one.
