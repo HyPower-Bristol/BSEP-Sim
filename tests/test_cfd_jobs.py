@@ -601,7 +601,7 @@ def test_a_refused_start_can_be_tried_again(tmp_path, monkeypatch):
 
 def test_the_claim_of_an_ended_program_is_lifted(tmp_path):
     code = f"from bsep_sim.cfd import github\nimport os\nc = github._claim({str(tmp_path)!r})\nprint(c.__enter__(), flush=True)\nos._exit(1)"
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1])
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", cwd=Path(__file__).resolve().parents[1])
     assert r.stdout.strip() == "True"
     with github._claim(tmp_path) as mine, github._claim(tmp_path) as other:
         assert mine and not other
