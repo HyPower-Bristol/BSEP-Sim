@@ -56,10 +56,10 @@ def verdict_code(failed, open_, strict=False) -> int:
     return EXIT_FAILED if failed or (strict and open_) else 0
 
 
-def table_code(d, strict=False) -> int:
-    """verdict_code of the design-checks table of a ReportData."""
+def table_code(d, strict=False, where=None) -> int:
+    """verdict_code of the design-checks table of a ReportData. where: only the rows of this part of the table."""
     from bsep_sim.report.document import checks
-    rows = checks(d)
+    rows = [r for r in checks(d) if where in (None, r[4])]
     return verdict_code([r[0] for r in rows if r[3] == "FAIL"], [r[0] for r in rows if r[3] in ("NOT CHECKED", "NO DATA")], strict)
 
 
@@ -303,6 +303,7 @@ def parser():
                                          "else schema defaults)")
     t.add_argument("config")
     t.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>_transient)")
+    t.add_argument("--strict", action="store_true", help=STRICT)
     t.add_argument("--stress", action="store_true", help="also the structures screen at each start-up snapshot")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
                    "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
@@ -354,6 +355,7 @@ def parser():
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
     d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
+    d.add_argument("--strict", action="store_true", help=STRICT)
     se = sub.add_parser("sensitivity", help="one-at-a-time what-if sensitivity of the design: dOutput/dInput and tornado data (no uncertainty stated)")
     se.add_argument("config")
     se.add_argument("--step", default="5%", help="default step, relative ('5%%'); each input may carry its own: pc=2%%, n_channels=1, coolant_T_in=10 (input's unit)")
@@ -672,6 +674,9 @@ def main(argv=None):
     from bsep_sim.engine import io
     try:
         cfg = io.load(a.config)
+        if a.cmd in RESULT_FOLDERS:
+            end, inside = RESULT_FOLDERS[a.cmd]
+            io.check_folder(a.out or f"runs/{cfg.name}{end}", *inside)
     except io.ConfigError as e:
         print(f"bsep {a.cmd}: {e}", file=sys.stderr)
         return EXIT_CONFIG
@@ -682,6 +687,9 @@ def main(argv=None):
             raise
         print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
         return EXIT_MODEL
+
+
+RESULT_FOLDERS = {"run": ("", ()), "report": ("_report", ("data", "figures")), "transient": ("_transient", ())}     # end of the default name, folders inside
 
 
 def _dispatch(a, cfg):
@@ -719,6 +727,8 @@ def _dispatch(a, cfg):
         for r in ds.rows:
             print(f"{r.quantity[:62]:62s} {r.value:>16s}  {r.status:13s} {r.limit.splitlines()[0] if r.limit else ''}")
         print(f"\npdf:  {paths['pdf']}\nhtml: {paths['html']}")
+        from bsep_sim.report.collect import ReportData
+        return table_code(ReportData(cfg, ds.res), a.strict)            # the verdict of `bsep run` on the same design
     elif a.cmd == "sensitivity":
         return _sensitivity(a, cfg)
     elif a.cmd == "transient":
@@ -737,6 +747,7 @@ def _dispatch(a, cfg):
         out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient", res.manifest)
         _print_kv(run.summary)
         _flags(run.flags)
+        rows = None
         if a.stress:
             rows = startup_stress(res, run)
             _write_csv(Path(out) / "startup_stress.csv", rows)
@@ -747,6 +758,8 @@ def _dispatch(a, cfg):
                 print(f"  min yield SF {w['min_sf_yield']:.3f} at t = {w['t']:.2f} s, x = {w['x_min_sf_mm']:.1f} mm; "
                       f"max hot-face Melan {max(r['max_melan_hot'] for r in ok):.3f}")
         print(f"\nwritten to {out}")
+        from bsep_sim.report.collect import ReportData
+        return table_code(ReportData(cfg, res, run=run, stress=rows), a.strict, where="Transient")
     elif a.cmd == "mass":
         return _mass(a, cfg)
     elif a.cmd == "tc":

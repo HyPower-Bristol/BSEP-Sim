@@ -241,7 +241,7 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     if cfg.cooling is not None and run_regen:
         _regen(res)
         res.flags.extend(wall_limit.flags(cfg))
-    elif cfg.cooling is None and cfg.feed is not None:
+    elif cfg.feed is not None:
         _budget(res)
     if cfg.losses is not None:
         if run_regen or cfg.losses.t_wall_over_t0 is not None:
@@ -944,13 +944,19 @@ BUDGET_FLAGS = tuple(f"FEED: {p} {w}" for p in ("fuel", "ox") for w in ("needs",
 
 
 def _budget(res):
-    """Feed pressure and flow against the delivery limits. Without cooling circuits the requirement holds no jacket drop."""
+    """Feed pressure and flow against the delivery limits. Without cooling circuits the requirement holds no jacket drop. When the cooling march
+    was left out, the side that feeds a jacket has no margin, since its jacket drop is not known."""
     o, f = res.config.operating, res.config.feed
     for prop, deliv, dpi, lines, orf, mmax, mdot in (
             ("fuel", f.p_fuel_delivery, f.dp_inj_over_pc_fuel, f.dp_lines_fuel, f.dp_orifice_fuel, f.mdot_fuel_max,
              res.mdot_fuel),
             ("ox", f.p_ox_delivery, f.dp_inj_over_pc_ox, f.dp_lines_ox, f.dp_orifice_ox, f.mdot_ox_max, res.mdot_ox)):
         cool = FUEL_COOLANTS if prop == "fuel" else ("LOX",)
+        if mmax is not None and mdot > mmax:
+            res.flags.append(f"FEED: {prop} flow {mdot:.3f} kg/s exceeds the {mmax:.3f} kg/s limit")
+        if res.regen is None and any(k.coolant in cool for k in res.config.cooling or []):
+            res.flags.append(f"FEED: {prop} pressure not checked: it needs the pressure drop of the jacket, and the cooling march was left out")
+            continue
         need = o.pc * (1 + dpi) + orf
         jac = [c for c in getattr(res, "circuits", []) if c["cfg"].coolant in cool]
         p_req = max([c["p_in"] + c.get("dp_manifold", 0.0) + (need - c["p_out"] if c["p_out"] < need else 0.0)
@@ -959,8 +965,6 @@ def _budget(res):
         res.summary[f"{prop}_p_margin"] = deliv - p_req
         if res.summary[f"{prop}_p_margin"] < 0:
             res.flags.append(f"FEED: {prop} needs {p_req/1e5:.1f} bar abs, delivery limit {deliv/1e5:.1f} bar abs")
-        if mmax is not None and mdot > mmax:
-            res.flags.append(f"FEED: {prop} flow {mdot:.3f} kg/s exceeds the {mmax:.3f} kg/s limit")
 
 
 def stations(res):

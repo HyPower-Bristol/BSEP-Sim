@@ -186,7 +186,7 @@ def test_survival_checks_that_did_not_run_read_not_checked():
 # ---------- the design's other limits, and the feed budget ----------
 def test_the_design_print_limits_are_in_the_report():
     rows = table(make(limits=dict(liner_min=dict(min=2e-3, unit="m", source="my printer"), channel_min=dict(min=1e-3, unit="m", source="x"),
-                                  rib_mn=dict(min=1e-3), rib_min=dict(minimum=1e-3))))[1]
+                                  rib_mn=dict(min=1e-3), rib_min=dict(unit="m"))))[1]
     assert rows["liner_min"][3] == "FAIL" and "2 mm" in rows["liner_min"][2] and rows["channel_min"][3] == "PASS"
     assert rows["Design limit rib_mn"][3] == rows["Design limit rib_min"][3] == "NOT CHECKED"
 
@@ -267,6 +267,89 @@ def test_a_limits_profile_counts_in_every_tool(tmp_path):
     assert default_limits(other).T_wg_limit < 700 and not wall_limit(other).note                 # the 1255 K of the profile is for IN718
     with pytest.raises(ValueError, match="unknown limits profile 'lpbf'"):
         make(limits_profile="lpbf")
+
+
+@pytest.mark.parametrize("profile", [None, "lpbf_in718"])
+def test_a_misspelt_key_of_a_limit_is_refused_with_its_name(tmp_path, capsys, profile):
+    """#312: {maxx: 900} over a profile kept the 1255 K of the profile without a word, in the commands and in the app."""
+    import yaml
+
+    from bsep_sim import cli
+    from bsep_sim.server import inputs
+    d = {**raw(), "limits_profile": profile, "limits": {"T_wg_max": {"maxx": 900.0, "unit": "K"}}}
+    f = tmp_path / "d.yaml"
+    f.write_text(yaml.safe_dump(d), encoding="utf-8")
+    for cmd in ("check", "run"):
+        assert cli.main([cmd, str(f)]) == 2 and "T_wg_max: unknown key 'maxx', one of min, max" in capsys.readouterr().err
+    cfg, errs = inputs.validate(d)
+    assert cfg is None and "maxx" in str(errs)
+
+
+def test_run_without_the_march_says_that_the_fuel_supply_is_not_checked(tmp_path, capsys):
+    """#312: the jacket drop is not known then, so a supply that is far too low left no row at all. The oxidiser side needs no jacket."""
+    from bsep_sim import cli
+    out = ["-o", str(tmp_path / "r")]
+    short = write(tmp_path, make(feed__p_fuel_delivery=45e5))
+    assert cli.main(["run", short, *out]) == 3 and "FAILED: Fuel feed pressure" in capsys.readouterr().out
+    assert cli.main(["run", short, *out, "--no-regen"]) == 0 and "NOT CHECKED: Fuel feed pressure" in capsys.readouterr().out
+    assert cli.main(["run", short, *out, "--no-regen", "--strict"]) == 3
+    ox = make(feed__p_ox_delivery=20e5)
+    full, bare = analysis.analyze(ox, ipa_table=True), analysis.analyze(ox, run_regen=False)
+    assert bare.summary["ox_p_margin"] == full.summary["ox_p_margin"] < 0 and "fuel_p_margin" not in bare.summary
+    rows = {r[0]: r for r in D.checks(ReportData(ox, bare))}
+    assert rows["Oxidiser feed pressure"][3] == "FAIL" and rows["Fuel feed pressure"][3] == "NOT CHECKED"
+
+
+@pytest.mark.parametrize("cmd, where", [("run", ""), ("transient", ""), ("report", ""), ("report", "data"), ("report", "figures")])
+def test_a_linked_output_folder_is_refused_before_the_work(tmp_path, monkeypatch, capsys, cmd, where):
+    """#312: the first run into a link was written, the second stopped with code 1, and the report stopped after all its work."""
+    from bsep_sim import cli
+    (tmp_path / "elsewhere").mkdir()
+    x = tmp_path / "x"
+    if where:
+        x.mkdir()
+    link = x / where if where else x
+    try:
+        link.symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    except OSError:
+        pytest.skip("this account may not make links")
+
+    def work(*a, **k):
+        raise AssertionError("the work has started")
+    monkeypatch.setattr(cli, "_dispatch", work)
+    f = write(tmp_path, make())
+    assert cli.main([cmd, f, "-o", str(x)]) == 2
+    err = capsys.readouterr().err
+    assert f"{link} is a link to" in err and "choose another one" in err and not list((tmp_path / "elsewhere").iterdir())
+    (tmp_path / "file").write_text("mine", encoding="utf-8")
+    assert cli.main([cmd, f, "-o", str(tmp_path / "file")]) == 2 and "is a file" in capsys.readouterr().err
+    with pytest.raises(AssertionError, match="work has started"):               # a plain folder goes on
+        cli.main([cmd, f, "-o", str(tmp_path / "plain")])
+
+
+def test_exit_code_of_datasheet_and_transient(tmp_path, monkeypatch, capsys):
+    """#286: both ended with 0 whatever they found."""
+    from bsep_sim import cli
+    from bsep_sim.report import datasheet
+    monkeypatch.setattr(datasheet, "write", lambda ds, out: dict(pdf=out, html=out))
+    good, short, thin = (write(tmp_path, make(**c)) for c in ({}, dict(feed__p_fuel_delivery=10e5), dict(structures=None)))
+    assert cli.main(["datasheet", good]) == cli.main(["run", good, "-o", str(tmp_path / "r")]) == 0
+    capsys.readouterr()
+    assert cli.main(["datasheet", short]) == 3 and "FAILED: Fuel feed pressure" in capsys.readouterr().out
+    assert cli.main(["datasheet", thin]) == 0 and "NOT CHECKED: " in capsys.readouterr().out
+    assert cli.main(["datasheet", thin, "--strict"]) == 3
+    from bsep_sim.engine import analysis as an
+    real, boil = an.transient, {}
+
+    def run(res, tcfg):
+        r = real(res, tcfg.model_copy(update=dict(burn=1.0, n_stations=12, t_post=0.05)))
+        r.summary["bulk_boiling_t_s"] = boil.get("t", math.nan)
+        return r
+    monkeypatch.setattr(an, "transient", run)
+    out = ["-o", str(tmp_path / "t")]
+    assert cli.main(["transient", good, *out, "--strict"]) == 0 and "FAILED" not in capsys.readouterr().out
+    boil["t"] = 0.4
+    assert cli.main(["transient", good, *out]) == 3 and "FAILED: Transient: coolant bulk boiling" in capsys.readouterr().out
 
 
 def test_feed_pressure_is_checked_without_cooling():

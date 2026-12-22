@@ -542,6 +542,9 @@ class NozzleLosses(_M):
                                          "layer when there is no cooling block (with a regen march its T_wg is used)")
 
 
+LIMIT_KEYS = ("min", "max", "unit", "label", "source", "metric", "material")          # of one entry of EngineConfig.limits
+
+
 class EngineConfig(_M):
     schema_version: int = Field(CONFIG_VERSION, ge=1, le=CONFIG_VERSION, description="file schema version (bsep_sim.engine.migrate); "
                                 "older files are upgraded on load, `bsep migrate FILE` shows how")
@@ -577,10 +580,14 @@ class EngineConfig(_M):
     @field_validator("limits")
     @classmethod
     def _limit_numbers(cls, v):
-        """min and max of every entry as numbers. The entries are free-form, so nothing else reads `1e-3` (text in YAML 1.1) as the number it is."""
+        """min and max of every entry as numbers, and no key that nothing reads. The entries are free-form, so nothing else reads `1e-3` (text in
+        YAML 1.1) as the number it is, or finds a misspelt key."""
         out = {}
         for name, e in (v or {}).items():
             e = dict(e) if isinstance(e, dict) else e
+            odd = [k for k in e if k not in LIMIT_KEYS] if isinstance(e, dict) else []
+            if odd:
+                raise ValueError(f"{name}: unknown key {', '.join(map(repr, odd))}, one of {', '.join(LIMIT_KEYS)}")
             for k in ("min", "max") if isinstance(e, dict) else ():
                 x = e.get(k)
                 if x is None:
