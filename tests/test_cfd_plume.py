@@ -170,3 +170,30 @@ def test_recorded_runs_give_the_verdicts_of_the_page():
     for name in ("jet_sonic", "jet_mach15"):
         r = tool.load(f"{name}_medium")
         assert pc.shock_position(np.array(r["axis_x_over_d"]), np.array(r["mean_axis_p"]), 0.0, 1.0) == pytest.approx(r["shock_over_d"], rel=0.02)
+
+
+def test_a_shock_in_some_samples_only_does_not_pass(tmp_path):
+    """The plan asks for a shock in every sample. Here two of three samples have none, and the rest sit on the measured value."""
+    none = lambda x: 5e5 * np.exp(-x)  # noqa: E731
+    r = cases.read(run_folder(tmp_path, pc.build_jet(pc.Jet(1.0, 9.8), 12), shape=lambda x, i: profile(x, 2.9) if i % 3 == 0 else none(x)))
+    assert r["shock_share"] == pytest.approx(1 / 3, abs=0.03) and r["shock_over_d"] == pytest.approx(2.9, abs=0.1)
+    assert r["checks"]["shock_in_every_sample"]["status"] == "fail" and r["checks"]["shock_position"]["status"] == "NOT CHECKED" and r["checks"]["shock_position"]["ok"] is None
+
+
+def test_a_mean_that_still_moves_does_not_pass(tmp_path):
+    """The shock moves by a fifth between the halves of the judged time and the mean happens to be the measured value."""
+    r = cases.read(run_folder(tmp_path, pc.build_jet(pc.Jet(1.0, 9.8), 12), at=lambda s: 2.6 if s <= 0.75 else 3.2))
+    assert abs(r["shock_over_d"] / 2.9 - 1) < 0.05 and r["halves_differ"] > 0.15
+    assert r["checks"]["averaged_long_enough"]["status"] == "fail" and r["checks"]["shock_position"]["status"] == "NOT CHECKED"
+
+
+def test_one_run_is_never_a_mesh_check(tmp_path):
+    r = cases.read(run_folder(tmp_path, pc.build_jet(pc.Jet(1.0, 9.8), 12)))
+    assert r["checks"]["shock_position"]["status"] == "pass" and r["checks"]["mesh_change"]["status"] == "NOT CHECKED" and "one mesh" in r["checks"]["mesh_change"]["why"]
+
+
+def test_the_extra_run_is_no_evidence():
+    import json
+    from pathlib import Path
+    r = json.loads((Path(__file__).resolve().parents[1] / "data/verification/plume/jet_mach15_68_cells.json").read_text(encoding="utf-8"))
+    assert r["checks"]["shock_position"]["status"] == "NOT CHECKED" and r["checks"]["shock_position"]["ok"] is None and "not part of the plan" in r["note"]

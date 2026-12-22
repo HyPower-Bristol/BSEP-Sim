@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Shape of the ring inlet manifold (bsep_sim/optimise/ring.py): hand calculation, a brute-force search, engines with an outlet ring,
 and the rules for reporting a gain from 3-D runs."""
+import copy
 import json
 import math
 from pathlib import Path
@@ -186,3 +187,40 @@ def test_named_cases_are_the_chosen_rings():
         rec = json.loads((DATA / f"demo_{goal}_prediction.json").read_text(encoding="utf-8"))
         assert rec["ring"] == pytest.approx(cases.build(f"demo_{goal}_coarse_time").meta["ring"], rel=1e-6)
         assert R.same_ring(START, record("demo_ring_coarse_time")) and not R.same_ring(c, record("demo_ring_coarse_time"))
+
+
+@pytest.mark.parametrize("change", [dict(f_porous=3.0), dict(L=1.2), dict(w=1.05), dict(r_c=1.05), dict(mu=1.3)])
+def test_runs_of_another_design_are_not_taken(change):
+    """Another jacket resistance or channel gives another spread at the same port and channel head. Those runs say nothing about this ring."""
+    runs = lambda k: {m: record(f"demo_{k}_{m}_time") for m in ("coarse", "medium")}  # noqa: E731
+    out = R.optimise(START, "even")
+    assert status(R.check_cfd(copy.deepcopy(out), runs("ring"), runs("even")), "3-D") == "pass"
+    for key in ("start_ring", "ring"):
+        o = copy.deepcopy(out)
+        for k, f in change.items():
+            o[key][k] *= f
+        if "w" in change:                           # the same channel head, so only the width tells them apart
+            o[key]["mdot"] *= change["w"]
+        r = R.check_cfd(o, runs("ring"), runs("even"))
+        assert status(r, "3-D") == "NOT CHECKED" and "another ring" in next(c for c in r["checks"] if "3-D" in c["name"])["detail"]
+
+
+def test_a_record_without_its_ring_does_not_match():
+    r = record("demo_ring_medium_time")
+    assert R.same_ring(START, r)
+    del r["ring"]
+    assert not R.same_ring(START, r)
+    r = record("demo_ring_medium_time")
+    r["q_port"] *= 1.1                              # the ring in the file and its results have to belong together
+    assert not R.same_ring(START, r)
+
+
+def test_even_flow_bought_with_port_pressure_fails():
+    start = dict(coarse=run(0.0246), medium=run(0.0203))
+    r = R.compare_cfd(start, dict(coarse=run(0.006, 9e5), medium=run(0.005, 9e5)))
+    assert r["status"] == "fail" and r["spread"]["gain_shown"] and not r["port_total"]["no_worse"] and "port pressure" in r["detail"]
+
+
+def test_the_records_hold_the_rings_of_their_cases():
+    for name in ("demo_ring_coarse_time", "demo_ring_medium_time", "demo_even_coarse_time", "demo_even_medium_time", "demo_small_coarse_time", "demo_small_medium_time"):
+        assert vars(mc.RingCase(**record(name)["ring"])) == pytest.approx(cases.build(name).meta["ring"], rel=1e-6)

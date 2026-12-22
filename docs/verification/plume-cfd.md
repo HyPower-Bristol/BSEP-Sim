@@ -53,7 +53,7 @@ GitHub Actions run 51024379836, OpenFOAM v2606. Records in `data/verification/pl
 | Thrust in vacuum, N | 3271.6 | 3266.4 | 3245.7 | 3291 | +0.6 % (1 %) **pass** | −0.2 % **pass** |
 | First shock, l/d | 0.535 | 0.507 | 0.474 | none | fast solver −6.4 % (10 %) **pass** | −5.4 % (no limit set) |
 
-All six runs were averaged long enough (halves within 1.4 %, limit 2 %) and had a shock in every sample.
+All six runs were averaged long enough (halves within 1.4 %, limit 2 %) and had a shock in every sample. The reading function now insists on both: a position from a run with a shock in only some samples, or with an average that still moves, reads NOT CHECKED. Every single run also shows its mesh check as NOT CHECKED, because one run is one mesh.
 
 **Hand calculations.** Mach disc of a sonic jet at 0.67 (p0/p_amb)^0.5 exit diameters (Ashkenas and Sherman 1966): p0/p_amb = 9.80 × 1.893 = 18.55, so 0.67 × 4.307 = 2.89 d. For Mach 1.5 the exit is replaced by its sonic throat at the same place, p0/p_amb = 22.0 and area ratio 1.176, which gives 2.90 d. That is a rough estimate, 6 % below the measured value. Demo nozzle: 1-D choked mass flow, and 1-D thrust with the loss for an exit angle of 9.03 deg, 1.3272 × 2287.6 × 0.9938 + 274.1 = 3291 N. The medium run is 0.1 % above the first and 0.8 % below the second, and the 1-D values leave out the curved sonic line and the uneven exit flow.
 
@@ -73,9 +73,9 @@ The meshes of the plan are too coarse for it. The shock moves upstream with ever
 |---|---|---|
 | 30 | 3.61 | +17.5 % |
 | 46 | 3.38 | +9.9 % |
-| 68 (extra) | 3.21 | +4.6 % |
+| 68 (extra) | 3.21 | +4.6 %, NOT CHECKED |
 
-The last step is still −4.8 %, so the 68-cell value is no evidence of agreement. A straight line through the last two points against cell size reaches 2.87 d for a very fine mesh, 7 % below the measured value, and the differences shrink more slowly than a straight line would have them. The case may therefore pass the measured value and end up short of it. The sonic jet, drawn out in the same way from its two meshes, reaches 2.78 d, 4 % below measured, so its pass holds for the medium mesh and is not a mesh-independent result. Which part comes from the shear layer model and which from the numerical scheme is not known.
+The last step is still −4.9 %, so the 68-cell value is no evidence of agreement. A straight line through the last two points against cell size reaches 2.87 d for a very fine mesh, 7 % below the measured value, and the differences shrink more slowly than a straight line would have them. The case may therefore pass the measured value and end up short of it. The sonic jet, drawn out in the same way from its two meshes, reaches 2.78 d, 4 % below measured, so its pass holds for the medium mesh and is not a mesh-independent result. Which part comes from the shear layer model and which from the numerical scheme is not known.
 
 **Use:** take shock positions from this case as good to about 10 %. Mass flow and thrust hardly depend on the mesh.
 
