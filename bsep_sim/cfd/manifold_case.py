@@ -3,7 +3,8 @@
 """3-D RANS case of a square ring inlet header feeding N axial stubs, written for OpenFOAM, and the 1-D prediction for the
 same geometry (bsep_sim.heat.manifold). SI units.
 
-Geometry: ring of square section `side`, centreline radius r_c, z = 0 to side. One square radial port of the same side.
+Geometry: ring of square section `side`, centreline radius r_c, z = 0 to side. One square radial port of the same side, or
+several at equal angles that share the flow equally.
 N stubs of w (tangential) x h (radial) rise from the ring top face for L. From z = side + L_open on, each stub is a
 Darcy-Forchheimer zone with no viscous part: dp/dz = 0.5 rho f_porous u^2. Every stub ends at static pressure 0.
 
@@ -34,7 +35,7 @@ class RingCase:
     n: int                  # stubs
     side: float             # header side and port side, m
     r_c: float              # header centreline radius, m
-    port_deg: float         # port axis angle from stub 0, deg
+    port_deg: float         # axis angle of the first port from stub 0, deg
     port_len: float         # from the ring outer wall to the inlet plane, m
     w: float                # stub tangential width, m
     h: float                # stub radial height, m
@@ -44,16 +45,21 @@ class RingCase:
     rho: float
     mu: float
     mdot: float             # total, kg/s
+    ports: int = 1          # at equal angles, equal flow in each
 
     def __post_init__(self):
         if min(self.n, self.side, self.r_c, self.port_len, self.w, self.h, self.L, self.rho, self.mu, self.mdot) <= 0:
             raise ValueError("ring case dimensions, properties and flow must be positive")
+        if self.ports < 1 or self.ports != int(self.ports):
+            raise ValueError("the ring needs one or more whole ports")
         if not 0 < self.L_open < self.L or self.f_porous < 0:
             raise ValueError("need 0 < L_open < L and f_porous >= 0")
         if self.h >= self.side or self.side >= 2 * self.r_c:
             raise ValueError("the stub must be shorter than the header side, and the header must fit its radius")
         if self.n * 2 * self._half(self.r_c - self.h / 2, self.w) >= 2 * math.pi:
             raise ValueError("the stubs overlap on the ring")
+        if self.ports * 2 * self._half(self.r_c + self.side / 2, self.side) >= 2 * math.pi:
+            raise ValueError("the ports overlap on the ring")
 
     @staticmethod
     def _half(r, w):
@@ -69,7 +75,16 @@ class RingCase:
 
     @property
     def q_port(self):
-        return 0.5 * self.rho * (self.mdot / (self.rho * self.side ** 2)) ** 2
+        return 0.5 * self.rho * (self.mdot / self.ports / (self.rho * self.side ** 2)) ** 2
+
+    @property
+    def port_angles(self):
+        return [math.radians(self.port_deg) + 2 * math.pi * k / self.ports for k in range(self.ports)]
+
+    @property
+    def volume(self):
+        """Inside volume of the ring without its ports and stubs, m3."""
+        return 2 * math.pi * self.r_c * self.side ** 2
 
     def porous_dp(self, m):
         u = m / (self.rho * self.a_stub)
@@ -97,7 +112,7 @@ def predict(c, gammas=(0.0, 1.0), K_in=0.5, K_out=1.0):
     m0 = c.mdot / c.n
     rows = []
     for g in gammas:
-        inlet = mf.Ring(area=c.side ** 2, dh=c.side, radius=c.r_c, rho=c.rho, mu=c.mu, n_ports=1, gamma=g,
+        inlet = mf.Ring(area=c.side ** 2, dh=c.side, radius=c.r_c, rho=c.rho, mu=c.mu, n_ports=c.ports, gamma=g,
                         port_offset=math.radians(c.port_deg))
         far = mf.Ring(area=1.0, dh=1.0, radius=1.0, rho=c.rho, mu=c.mu, n_ports=c.n, gamma=0.0,
                       port_offset=math.pi / (2 * c.n))
@@ -128,12 +143,11 @@ def _stations(c):
     """Angles of the block faces round the ring: [(angle, stub index or None)] with the stub and port edges. The second
     entry says which stub the segment after the angle lies in."""
     ds, dp = c._half(c.r_c, c.w), c._half(c.r_c + c.side / 2, c.side)
-    tp = math.radians(c.port_deg)
     edges = []
     for j in range(c.n):
         t = 2 * math.pi * j / c.n
         edges += [t - ds, t + ds]
-    for t in (tp - dp, tp + dp):
+    for t in [tp + d for tp in c.port_angles for d in (-dp, dp)]:
         t = (t + ds) % (2 * math.pi) - ds
         if min(abs(t - e) for e in edges) < 0.05 * ds:
             raise ValueError("a port edge falls on a stub edge, move the port")
@@ -146,8 +160,8 @@ def _stations(c):
         mid = 0.5 * (a + b)
         stub = round(mid * c.n / (2 * math.pi)) % c.n
         off = (mid - 2 * math.pi * stub / c.n + math.pi) % (2 * math.pi) - math.pi
-        off_p = (mid - tp + math.pi) % (2 * math.pi) - math.pi
-        seg.append(dict(a=a, b=b, stub=stub if abs(off) < ds else None, port=abs(off_p) < dp))
+        port = [k for k, tp in enumerate(c.port_angles) if abs((mid - tp + math.pi) % (2 * math.pi) - math.pi) < dp]
+        seg.append(dict(a=a, b=b, stub=stub if abs(off) < ds else None, port=port[0] if port else None))
     return seg
 
 
@@ -162,7 +176,6 @@ def block_mesh(c, cell):
     ns = len(seg)
     ri, ro = c.r_c - c.side / 2, c.r_c + c.side / 2
     r1, r2 = c.r_c - c.h / 2, c.r_c + c.h / 2
-    tp = math.radians(c.port_deg)
     z = [0.0, c.side, c.side + c.L_open, c.side + c.L]
     fine = 0.6 * cell
     n_r = [_count(r1 - ri, cell), _count(c.h, fine), _count(ro - r2, cell)]
@@ -207,11 +220,12 @@ def block_mesh(c, cell):
 
     r_end = ro + c.port_len
 
-    def pv(i, m):
+    def pv(p, i, m):
         i %= ns
+        tp = c.port_angles[p]
         x, y = ring_xy(3, i)
         lat = -x * math.sin(tp) + y * math.cos(tp)
-        return vid(("p", i, m), (r_end * math.cos(tp) - lat * math.sin(tp), r_end * math.sin(tp) + lat * math.cos(tp), z[m]))
+        return vid(("p", p, i, m), (r_end * math.cos(tp) - lat * math.sin(tp), r_end * math.sin(tp) + lat * math.cos(tp), z[m]))
 
     for i, s in enumerate(seg):
         n_t = _count((s["b"] - s["a"]) * c.r_c, fine if s["stub"] is not None else cell)
@@ -231,10 +245,11 @@ def block_mesh(c, cell):
                 hi = [rv(1, i, m + 1), rv(2, i, m + 1), rv(2, i + 1, m + 1), rv(1, i + 1, m + 1)]
                 hexa(lo + hi, (n_r[1], n_t, nz), zone)
             outlets[s["stub"]].append(hi)
-        if s["port"]:
-            hexa([rv(3, i, 0), pv(i, 0), pv(i + 1, 0), rv(3, i + 1, 0), rv(3, i, 1), pv(i, 1), pv(i + 1, 1), rv(3, i + 1, 1)],
+        if s["port"] is not None:
+            p = s["port"]
+            hexa([rv(3, i, 0), pv(p, i, 0), pv(p, i + 1, 0), rv(3, i + 1, 0), rv(3, i, 1), pv(p, i, 1), pv(p, i + 1, 1), rv(3, i + 1, 1)],
                  (n_port, n_t, n_z))
-            inlet.append([pv(i, 0), pv(i + 1, 0), pv(i + 1, 1), pv(i, 1)])
+            inlet.append([pv(p, i, 0), pv(p, i + 1, 0), pv(p, i + 1, 1), pv(p, i, 1)])
 
     def patch(name, faces):
         return f"  {name} {{ type patch; faces ({' '.join('(' + ' '.join(map(str, f)) + ')' for f in faces)}); }}"
@@ -290,7 +305,7 @@ def build(c, cell, iterations=3000, name="ring", write_interval=500):
     """The OpenFOAM case (openfoam.Case) for ring `c` at header cell size `cell` (m), steady simpleFoam."""
     mesh, cells = block_mesh(c, cell)
     nu = c.mu / c.rho
-    u_in = c.mdot / (c.rho * c.side ** 2)
+    u_in = c.mdot / (c.rho * c.ports * c.side ** 2)
     k = 1.5 * (0.05 * u_in) ** 2
     length = 0.07 * c.side
     omega = math.sqrt(k) / (0.09 ** 0.25 * length)
@@ -366,9 +381,12 @@ START, HALF = 2, 4          # ring filling times left out at the start, and in e
 def build_time(c, cell, courant=1.5):
     """Time-resolved version of the same ring (pimpleFoam, second order in time) for a flow that does not settle in the steady
     solver. Same mesh, turbulence model, space schemes and boundaries, started from rest. The step moves the port flow
-    `courant` header cells. The run lasts START + 2 x HALF filling times of the ring (ring volume over volume flow)."""
+    `courant` header cells, or the stub flow when there are several ports and it is the faster. The run lasts START + 2 x HALF filling times of the ring (ring volume over volume flow)."""
     fill = 2 * math.pi * c.r_c * c.side ** 2 * c.rho / c.mdot
-    dt = float(f"{courant * cell * c.rho * c.side ** 2 / c.mdot:.2g}")
+    speed = c.mdot / c.ports / (c.rho * c.side ** 2)
+    if c.ports > 1:
+        speed = max(speed, c.mdot / c.n / (c.rho * c.a_stub))
+    dt = float(f"{courant * cell / speed:.2g}")
     steps = math.ceil((START + 2 * HALF) * fill / dt / 10) * 10
     case = build(c, cell, name="ring_time")
     ctl = case.files["system/controlDict"]
@@ -429,7 +447,7 @@ def read(folder, window=None):
     node = np.array([0.5 * (avg(f"node{j}a", 1) + avg(f"node{j}b", 1)) for j in range(c.n)])
     port = (avg("port", 1), avg("port", 2))
     res = dict(
-        name=job["name"], cells=job["cells"], cell=job["meta"]["cell"], iterations=round(end / job["dt"]), end=end, window=min(window, end),
+        name=job["name"], ring=dict(job["meta"]["ring"]), cells=job["cells"], cell=job["meta"]["cell"], iterations=round(end / job["dt"]), end=end, window=min(window, end),
         state=job["state"], solver_converged=job.get("converged", False), residuals=job["residuals"],
         flow_over_mean=[float(v) for v in flow / mean], sum_over_total=float(flow.sum() / c.mdot),
         min_over_mean=float(flow.min() / mean), max_over_mean=float(flow.max() / mean),
@@ -471,7 +489,7 @@ def _why_not(job, hist, end, window, rows):
     have = min(len(rows(k, window)) for k in hist)
     if have < need:
         return f"the run holds {have} of the {need} samples of the window that is judged"
-    if job["meta"]["kind"] == "manifold_ring_time" and end < job["end"] - WRITE * job["dt"]:
+    if job["meta"]["kind"] == "manifold_ring_time" and end < job["end"] - (WRITE - 0.5) * job["dt"]:      # a whole sample is missing
         return "the run did not reach its planned length"
     return None
 
@@ -510,13 +528,14 @@ def checks(res, c):
 
 # ---------------------------------------------------------------- from an engine config
 
-def from_config(path, area_ratio=1.0):
+def from_config(path, area_ratio=1.0, res=None):
     """Inlet ring of circuit 0 of an engine config (file path or EngineConfig), as a RingCase.
 
     Taken from the engine analysis: channel count, section at the inlet end, coolant density and viscosity, flow, and the
     jacket pressure drop. The header area is the config's manifold inlet_area, or area_ratio x the total channel area when
     the config has no manifold block. Stubs are straight, 20 hydraulic diameters long, and their porous zone starts after 5.
-    It is sized so porous plus friction equals the jacket drop at the mean flow. The port sits midway between two channels."""
+    It is sized so porous plus friction equals the jacket drop at the mean flow. The first port sits midway between two
+    channels. `res`: an analysis of the same engine, when there is one already."""
     from pathlib import Path
 
     import yaml
@@ -527,7 +546,7 @@ def from_config(path, area_ratio=1.0):
     cfg = path if isinstance(path, EngineConfig) else EngineConfig.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
     if not cfg.cooling:
         raise ValueError("the engine has no cooling circuit, so it has no inlet ring")
-    res = analyze(cfg)
+    res = res or analyze(cfg)
     ci = res.circuits[0]
     a = ci["legs"][0].arrays()
     x = float(a["x"][0])
@@ -537,12 +556,14 @@ def from_config(path, area_ratio=1.0):
     st = ci["cool"].state_Tp(float(a["T_b"][0]), float(a["p"][0]))
     man = ci["cfg"].manifold
     side = math.sqrt(man.inlet_area if man else area_ratio * n * area)
+    if man and abs(man.inlet_dh / side - 1.0) > 0.01:
+        raise ValueError("the ring case needs a square inlet header, and this engine gives a hydraulic diameter of another shape")
     if side <= h:
         raise ValueError("the header side is not larger than the channel height")
     dh = 2 * w * h / (w + h)
     t_close = (cfg.structures.closeout_thickness or 0.0) if cfg.structures else 0.0
     ring = RingCase(n=n, side=side, r_c=r_wall + t + h + t_close + side / 2, port_deg=180.0 / n, port_len=5 * side, w=w, h=h,
-                    L=20 * dh, L_open=5 * dh, f_porous=0.0, rho=st.rho, mu=st.mu, mdot=ci["mdot"])
+                    L=20 * dh, L_open=5 * dh, f_porous=0.0, rho=st.rho, mu=st.mu, mdot=ci["mdot"], ports=man.ports_in if man else 1)
     m0 = ring.mdot / ring.n
     left = float(a["p"][0] - a["p"][-1]) - ring.friction_dp(m0)
     if left <= 0:
@@ -571,11 +592,14 @@ def monitor(folder, points=400):
 def planes(folder):
     """(planes, density) of the field pictures of a run."""
     c = RingCase(**of.status(folder)["meta"]["ring"])
-    tp, r_c, half = math.radians(c.port_deg), c.r_c * 1e3, c.side * 5e2
+    r_c, half = c.r_c * 1e3, c.side * 5e2
 
     def ring(x, y):
-        along, across = x * math.cos(tp) + y * math.sin(tp), -x * math.sin(tp) + y * math.cos(tp)
-        return (abs(np.hypot(x, y) - r_c) < half) | ((along > r_c) & (abs(across) < half))
+        inside = abs(np.hypot(x, y) - r_c) < half
+        for tp in c.port_angles:
+            along, across = x * math.cos(tp) + y * math.sin(tp), -x * math.sin(tp) + y * math.cos(tp)
+            inside = inside | ((along > r_c) & (abs(across) < half))
+        return inside
 
     def stub(x, z):
         return ((z < c.side * 1e3) & (abs(x - r_c) < half)) | ((x > 0) & (abs(x - r_c) < c.h * 5e2))

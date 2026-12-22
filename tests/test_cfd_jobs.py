@@ -9,12 +9,13 @@ import os
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import zipfile
 
 import numpy as np
 import pytest
-from test_cfd_openfoam import FAKE, small
+from test_cfd_openfoam import FAKE, fake, small  # noqa: F401
 
 from bsep_sim import cli
 from bsep_sim.cfd import cases, github
@@ -116,6 +117,25 @@ def test_stop_leaves_a_process_that_got_the_old_number(tmp_path):
 
 
 @posix
+def test_a_deaf_solver_without_its_runner_is_killed(tmp_path, monkeypatch):
+    monkeypatch.setattr(of, "KILL_S", 0.5)
+    d = of.write_case(small(), tmp_path / "c")
+    p = subprocess.Popen([sys.executable, "-c", "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print(1, flush=True); time.sleep(60)",
+                          "simpleFoam"], start_new_session=True, stdout=subprocess.PIPE)
+    try:
+        p.stdout.readline()
+        of._save(d, dict(of.status(d), state="running", pid=2 ** 22 + 1, solver_pid=p.pid, solver_started=of._started(p.pid), stage="simpleFoam"))
+        of.stop(d)
+        assert p.poll() is None                             # only asked to write and end
+        os.utime(d / "STOP", (1, 1))
+        of.stop(d)
+        assert p.wait(5) == -9
+    finally:
+        p.kill()
+        p.wait()
+
+
+@posix
 def test_a_killed_runner_leaves_the_number_of_its_solver(tmp_path):
     """The runner dies before its first look at the solver (2 s): job.json already has the solver, not the stage before it."""
     f = tmp_path / "fake.py"
@@ -148,6 +168,28 @@ def test_a_solver_that_does_not_answer_is_ended(tmp_path, monkeypatch):
     d = of.write_case(small(), tmp_path / "c")
     j = of.run(d, of.Install([sys.executable, str(f)], "deaf"), poll=0.05, time_limit=0.5, check_memory=False)
     assert j["state"] == "stopped" and "did not answer" in j["stop_reason"] and not of._pid_alive(j["solver_pid"])
+
+
+def test_a_stop_early_in_a_run_is_not_lost(tmp_path, fake, monkeypatch):  # noqa: F811
+    """OpenFOAM ignores a control file changed within 5 s of the change before, so a request has to be dated later than that. A
+    request seen between two stages does not start the next one."""
+    d = of.write_case(small(400), tmp_path / "a")
+    threading.Timer(0.5, of.stop, [d]).start()
+    before = time.time()
+    assert of.run(d, fake, poll=0.05, check_memory=False)["state"] == "stopped"
+    assert (d / "system/controlDict").stat().st_mtime > before + 5.5
+    d = of.write_case(small(5, [of.Stage(["blockMesh"]), of.Stage(["checkMesh"]), of.Stage(["simpleFoam"], solver=True)]), tmp_path / "c")
+    keep = of._save
+
+    def save(folder, job):
+        keep(folder, job)
+        if job["done"] == 1:
+            of.stop(d)
+    with monkeypatch.context() as m:
+        m.setattr(of, "_save", save)
+        j = of.run(d, fake, poll=0.05, check_memory=False)
+    assert j["state"] == "stopped" and j["done"] == 1 and not (d / "log.checkMesh").exists()
+    assert of.run(d, fake, poll=0.05, check_memory=False)["state"] == "finished"
 
 
 def test_stop_while_the_mesh_is_made(tmp_path):
@@ -250,6 +292,7 @@ def test_time_resolved_ring(tmp_path):
     ring_history(d, c, times, lambda j, t: 1.0 + 0.005 * math.sin(2 * math.pi * t / (20 * case.dt)) + (0.1 if t < 0.03 else 0.0))
     of._save(d, dict(of.status(d), state="finished", time=case.end, solver_seconds=100.0, nprocs=2))
     r = mc.read(d)
+    assert r["ring"] == of.status(d)["meta"]["ring"]                 # says which ring it is of
     assert r["flow_settled"] and max(r["halves_flow"]) < 1e-4 and r["min_over_mean"] == pytest.approx(1.0, abs=1e-3)
     ring_history(d, c, times, lambda j, t: 1.0 + 0.1 * t)               # still drifting
     assert not mc.read(d)["flow_settled"]
@@ -303,7 +346,7 @@ def test_a_time_resolved_run_cut_short_is_not_settled(tmp_path):
     case = mc.build_time(c, 0.4e-3)
     d = of.write_case(case, tmp_path / "c")
     times = [10 * case.dt * i for i in range(1, round(case.end / case.dt / 10) + 1)]
-    for part, why in ((times[:200], "of the 252 samples"), (times[:-10], "planned length")):
+    for part, why in ((times[:200], "of the 252 samples"), (times[:-10], "planned length"), (times[:-1], "planned length")):
         ring_history(d, c, part, lambda j, t: 1.0)
         of._save(d, dict(of.status(d), state="finished", time=part[-1], solver_seconds=1.0, nprocs=1))
         assert not_judged(mc.read(d), why)

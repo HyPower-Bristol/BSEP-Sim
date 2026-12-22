@@ -43,7 +43,7 @@ bsep cfd results my_case                                  # beside the predictio
 bsep cfd fields my_case my_pictures                       # pressure and speed as PNG
 ```
 
-An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. The named cases are ducts with an exact answer and the two rings of [Manifold CFD](../verification/manifold-cfd-results.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
+An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. `--kind manifold_ring_time` solves it step by step in time. The named cases are ducts with an exact answer and the two rings of [Manifold CFD](../verification/manifold-cfd-results.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
 
 ### Stop and carry on
 
@@ -65,6 +65,23 @@ The need is estimated before the run. The run is refused if the estimate and 1 G
 | `square_ring_fine` | 1,437,912 | 2 h 19 min | 2.79 GB |
 | `demo_ring_medium` | 494,088 | 43 min | 1.16 GB |
 | `demo_ring_medium_time` | 494,088 | 1 h 38 min | 1.25 GB |
+| `demo_even_medium_time` | 536,160 | 1 h 50 min | 1.34 GB |
+| `demo_small_medium_time` | 823,938 | 2 h 12 min | 1.82 GB |
+
+### Stop and crash, tried with the real solver
+
+This was done on 2026-12-22 with OpenFOAM v2606 on the coarse square ring, with 2 processes on a Linux machine.
+
+| What was done | Result |
+|---|---|
+| Stop while the solver runs | `stopped` after 3.8 s with the fields written, and carried on from there |
+| Stop while the mesh is made | `stopped` after 1.0 s, and starts again |
+| Stop in the first second of the solver | `stopped` after 3.2 s |
+| Runner killed, then stop | `interrupted` with the solver still going. It ended 1.4 s after the stop with the fields written |
+| Solver held still so that it cannot answer, then stop | ended by the runner after the waiting time, no process left |
+| The same without a runner, stop twice | ended by the second stop, no process left |
+
+OpenFOAM ignores a change of `controlDict` made less than 5 s after the change before. A stop early in a run was lost for that reason, so the request is now dated 10 s ahead.
 
 ## Read the result
 

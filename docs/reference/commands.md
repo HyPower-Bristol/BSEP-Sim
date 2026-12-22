@@ -198,6 +198,26 @@ bsep manifold CONFIG [options]
 | `--shape PORT_MM END_MM PORTS` | Check this ring and do no search |  |
 | `-o, --out OUT` | Folder for manifold.json and ring_section.csv (default runs/&lt;name>_manifold) |  |
 
+### bsep ring
+
+Ring inlet manifold: port count and header size for even channel flow, with a check against 3-D runs.
+
+```bash
+bsep ring CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--goal even\|small` | Even: smallest spread within the volume limit. small: smallest ring within the spread limit | `even` |
+| `--ports PORTS` | Inlet port counts allowed (default 1 2) |  |
+| `--ports-out PORTS_OUT` | Outlet port counts allowed (default: as in the config) |  |
+| `--volume-max CM3` | Largest ring volume (default: the starting ring's) |  |
+| `--spread-max PCT` | Largest (highest - lowest) / mean channel flow, percent |  |
+| `--side-max MM` | Largest header side |  |
+| `--quick` | Leave out the full analysis with both rings (reported as NOT CHECKED) |  |
+| `--cfd START_COARSE START_MEDIUM CHOSEN_COARSE CHOSEN_MEDIUM` | Job folders or result files of the 3-D runs of both rings |  |
+| `-o, --out OUT` | JSON path of the whole result (default none) |  |
+
 ### bsep mass
 
 Dry mass, metal and jacket volumes, trapped coolant, fill and purge time from the geometry.

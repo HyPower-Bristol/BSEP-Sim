@@ -38,6 +38,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep orifice` | sizes plain holes for any liquid or gas |
 | `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
 | `bsep manifold` | smallest jacket ring that keeps the channel flows even |
+| `bsep ring` | port count and header size of the jacket ring, checked with 3-D runs |
 | `bsep igniter` | torch size, spark margin, heat and start timing |
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
