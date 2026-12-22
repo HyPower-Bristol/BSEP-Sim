@@ -113,7 +113,7 @@ Lengths are in mm with z = 0 at the injector face, rising toward the exit. Where
 
 ## Injector plates
 
-The two plates are an initial design. They are drawn from the `geometry` block of the injector output and from no other source, so a finished injector given under `injector.external` is drawn the same way. `configs/example_3kN_40bar_injector_cad.yaml` has every size that is needed.
+The two plates are an initial design. They are drawn from the `geometry` block of the injector output and from no other source, so a finished injector given under `injector.external` is drawn the same way. `configs/example_3kN_40bar_injector_cad.yaml` has every size that is needed. Only the bi-swirl coaxial type (`coax_swirl`) is drawn. Every other [injector type](injector-types.md) is refused by name, and the other parts of the engine are still built.
 
 | Plate | Content |
 |---|---|

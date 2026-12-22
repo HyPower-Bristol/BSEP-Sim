@@ -44,7 +44,7 @@ def plan(g):
     if g.get("schema") != SCHEMA:
         raise ValueError(f"the injector output has schema {g.get('schema')}, and {SCHEMA} is drawn")
     if g["type"] != "coax_swirl":
-        raise ValueError(f"only the coaxial swirl type is drawn, and this is type {g['type']}. Its output does not give: " + ", ".join(g["incomplete"]))
+        raise ValueError(f"the plates are drawn for the bi-swirl coaxial type (coax_swirl) only, and this injector is of type {g['type']}. Its sizes are on the Injector page")
     gone = [k for k in NEEDED if k in g["incomplete"]]
     if gone:
         raise ValueError("not given: " + ", ".join(gone) + ". Set them under injector.layout")

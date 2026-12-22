@@ -346,6 +346,8 @@ def element_geometries(res, inj=None):
     inj = inj or res.config.injector
     if inj is None:
         raise ValueError("no injector block in the config")
+    if inj.type != "coax_swirl":
+        raise ValueError(f"the c* efficiency model covers coax_swirl elements only, this injector is {inj.type}")
     fl = dz._fluids(res)
     mf_core = res.mdot_fuel * (1 - res.config.film.fraction) if res.config.film is not None else res.mdot_fuel
     n = inj.n_elements

@@ -117,10 +117,26 @@ def test_orifice_injector_is_refused_with_what_it_lacks():
     P = params.build_params(CONFIGS / "demo_3kN_40bar.yaml")
     assert P["injector"] is None
     g = dict(schema="bsep-injector-1", type="orifice", incomplete=["element positions", "hole length"])
-    with pytest.raises(ValueError, match="type orifice.*element positions, hole length"):
+    with pytest.raises(ValueError, match="bi-swirl coaxial type .coax_swirl. only, and this injector is of type orifice"):
         injector.drawing(g)
     with pytest.raises(ValueError, match="bsep-injector-2"):
         injector.drawing(dict(g, schema="bsep-injector-2"))
+
+
+def test_every_other_injector_type_is_refused_by_name(engine):
+    """The plates are drawn for one type. The other ten are refused with their name, and the rest of the engine is still drawn."""
+    from typing import get_args
+
+    from bsep_sim.injector.types import ElementType
+    from test_injector_types import CASES as OTHERS, _config
+    assert set(get_args(ElementType)) == {"coax_swirl", *OTHERS}
+    for kind in OTHERS:
+        with pytest.raises(ValueError, match=f"bi-swirl coaxial type .coax_swirl. only, and this injector is of type {kind}\\b"):
+            injector.drawing(design.size(engine, inj=_config(kind).injector)["geometry"])
+    d = copy.deepcopy(EXAMPLE)
+    d["injector"] = _config("showerhead").injector.model_dump(exclude_none=True)
+    P = params.build_params(EngineConfig.model_validate(d))
+    assert P["injector"] is None and "of type showerhead" in P["injector_note"] and P["parts"]["head_ring"]["area"] > 0
 
 
 def test_seal_groove_room(block):
