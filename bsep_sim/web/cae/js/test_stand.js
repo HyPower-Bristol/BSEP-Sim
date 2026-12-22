@@ -15,11 +15,13 @@
   const same = (a, b) => (a == null || b == null ? a == null && b == null : typeof a === 'object' ? Object.keys(b).every(k => same(a[k], b[k])) : sig(a, 5) === sig(b, 5));      // to the digits shown
   const touch = k => {
     const r = ofRec(), was = (S().list || []).find(x => x.name === S().pick); if (!was) return; r.source = r.source || {}; const rest = (r.changed || []).filter(x => x !== k), back = same(L()[k], (was.limits || {})[k]);
-    if (back) { L()[k] = clone((was.limits || {})[k]); if ((was.source || {})[k]) r.source[k] = was.source[k]; r.changed = (was.changed || []).includes(k) ? rest.concat([k]) : rest; } else { if (S().src) r.source[k] = S().src; else delete r.source[k]; r.changed = rest.concat([k]).sort(); }
+    if (back) { L()[k] = clone((was.limits || {})[k]); if ((was.source || {})[k]) r.source[k] = was.source[k]; r.changed = (was.changed || []).includes(k) ? rest.concat([k]) : rest; } else { delete r.source[k]; r.changed = rest.concat([k]).sort(); }
     if (was.built_in && !back && r.name === was.name) r.name = was.name + ', changed'; else if (was.built_in && !r.changed.length && r.name === was.name + ', changed') r.name = was.name;
-    const el = q('[data-tm="st.name"]'); if (el) el.value = r.name;
+    const el = q('[data-tm="st.name"]'); if (el) el.value = r.name; srcRows();
   };
-  const lim = (k, lab, o) => Object.assign({ id: 'st.' + k, lab, opt: true, ph: 'not known', get: () => L()[k], set: v => { L()[k] = v; touch(k); }, wk: 'stand-library' }, o);
+  /* one source for each limit that was changed: a source belongs to the limit it was typed for */
+  const LAB = { fuel_curve: 'Fuel pressure against flow', ox_curve: 'Oxidiser pressure against flow' }, srcRows = () => { const b = q('#t8Src'), ch = (ofRec().changed || []).filter(k => L()[k] != null); if (b) b.innerHTML = ch.length ? TM.tbl('Sources of the limits you changed', ch.map(k => ({ id: 'ss.' + k, lab: LAB[k] || k, text_in: true, ph: 'none', wk: 'stand-library', get: () => (ofRec().source || {})[k] || '', set: v => { if (v.trim()) ofRec().source[k] = v.trim(); else delete ofRec().source[k]; } }))) : ''; };
+  const lim = (k, lab, o) => Object.assign({ id: 'st.' + (LAB[k] = lab, k), lab, opt: true, ph: 'not known', get: () => L()[k], set: v => { L()[k] = v; touch(k); }, wk: 'stand-library' }, o);
   const curve = (s, k, lab, o) => Object.assign({ id: 'st.' + s + k, lab, opt: true, ph: 'not known', wk: 'stand-library', get: () => (L()[s + '_curve'] || S()['c' + s] || {})[k], set: v => {
     const c = Object.assign({}, S()['c' + s] || L()[s + '_curve'] || {}, { [k]: v }); S()['c' + s] = c; L()[s + '_curve'] = c.p0 && c.mdot0 ? { p0: c.p0, mdot0: c.mdot0 } : null; touch(s + '_curve'); } }, o);
   const limRows = () => [lim('p_fuel_max', 'Fuel pressure, most', { kind: 'P', basis: 'abs' }), curve('fuel', 'p0', 'Fuel pressure, no flow', { kind: 'P', basis: 'g' }), curve('fuel', 'mdot0', 'Fuel flow, no pressure', { kind: 'M' }), lim('mdot_fuel_max', 'Fuel flow, most', { kind: 'M' }),
@@ -37,7 +39,7 @@
   const genRows = () => [{ id: 'sr.thr', lab: 'Throat diameter error', kind: 'Lmm', opt: true, ph: 'not known', zero: true, dp: 3, get: () => R().err_throat, set: v => { R().err_throat = v; }, wk: 'stand-readings' }, { id: 'sr.baro', lab: 'Barometer error', scale: 0.01, unit: 'mbar', opt: true, ph: 'not known', zero: true, get: () => R().err_baro, set: v => { R().err_baro = v; }, wk: 'stand-readings' }];
   const clean = () => { const r = clone(ofRec()); delete r.built_in; if (r.readings && !r.readings.instruments.length) r.readings = null; (r.readings ? r.readings.instruments : []).forEach(i => Object.keys(i).forEach(k => { if (i[k] == null) delete i[k]; })); return r; };
   const load = async keep => {
-    const d = await engine.run('stand_library', {}), s = S(); s.list = d.stands; d.flags.forEach(f => C.log(f, 'w')); const r = d.stands.find(x => x.name === s.pick) || d.stands[0]; if (!keep || !s.rec) { s.rec = clone(r); s.pick = r.name; s.i = 0; s.cfuel = s.cox = null; s.src = ''; }
+    const d = await engine.run('stand_library', {}), s = S(); s.list = d.stands; d.flags.forEach(f => C.log(f, 'w')); const r = d.stands.find(x => x.name === s.pick) || d.stands[0]; if (!keep || !s.rec) { s.rec = clone(r); s.pick = r.name; s.i = 0; s.cfuel = s.cox = null; }
   };
   const params = () => ({ record: clean(), setting: TM.setting() });
   TM.nodes.T8 = {
@@ -47,9 +49,9 @@
     run() { this.go(); },
     fillIn() {
       const b = q('#t8In'), s = S(); if (!b || !s.rec) return;
-      b.innerHTML = TM.tbl('Stand', [{ id: 'st.pick', lab: 'On record', wk: 'stand-library', sel: s.list.map(x => [x.name, x.name]), get: () => s.pick, set: v => { s.pick = v; s.rec = clone(s.list.find(x => x.name === v)); s.i = 0; s.cfuel = s.cox = null; s.src = ''; }, after: () => { this.fillIn(); this.update(); } }, { id: 'st.name', lab: 'Name to save as', text_in: true, get: () => s.rec.name, set: v => { s.rec.name = v; } }])
-        + TM.tbl('Limits', limRows().concat([{ id: 'st.src', lab: 'Source of limits you change', text_in: true, ph: 'none', wk: 'stand-library', get: () => s.src || '', set: v => { s.src = v.trim(); (s.rec.changed || []).forEach(k => { if (s.src) s.rec.source[k] = s.src; else delete s.rec.source[k]; }); } }])) + TM.tbl('Instruments', insRows().concat(R().instruments.length ? genRows() : []));
-      q('#t8Del').disabled = !!(s.list.find(x => x.name === s.pick) || {}).built_in; q('#t8Rm').disabled = !R().instruments.length;
+      b.innerHTML = TM.tbl('Stand', [{ id: 'st.pick', lab: 'On record', wk: 'stand-library', sel: s.list.map(x => [x.name, x.name]), get: () => s.pick, set: v => { s.pick = v; s.rec = clone(s.list.find(x => x.name === v)); s.i = 0; s.cfuel = s.cox = null; }, after: () => { this.fillIn(); this.update(); } }, { id: 'st.name', lab: 'Name to save as', text_in: true, get: () => s.rec.name, set: v => { s.rec.name = v; } }])
+        + TM.tbl('Limits', limRows()) + '<div id="t8Src"></div>' + TM.tbl('Instruments', insRows().concat(R().instruments.length ? genRows() : []));
+      srcRows(); q('#t8Del').disabled = !!(s.list.find(x => x.name === s.pick) || {}).built_in; q('#t8Rm').disabled = !R().instruments.length;
     },
     go() { const m = q('#t8Msg'); let p; try { p = params(); } catch (e) { m.textContent = e.message; return; } m.textContent = ''; S().last = p; TM.run('t8fire', 'stand_fire', p, 'Stand check'); this.update(); },
     update() {

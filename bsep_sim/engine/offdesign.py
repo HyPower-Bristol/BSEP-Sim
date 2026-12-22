@@ -587,6 +587,12 @@ class _Ctx:
                 K=0.0, bore=1.0, source="inside the measured jacket outlet pressure")))
         return path
 
+    def line_note(self, side, dp):
+        """What is not checked about the line loss of the frozen design, on the loss at this flow."""
+        from bsep_sim.engine import supply
+        doubt = supply.line_doubt(self.hw.config, side)
+        return dict(dp=dp, text=doubt) if doubt and dp > 0 else None
+
     def _uncooled_path(self, side, m, rho):
         from bsep_sim.engine import supply
         path = self.feed_path(side)
@@ -800,6 +806,7 @@ class _Ctx:
                          dp_lines_fuel=self.k_f * mf ** 2, dp_lines_ox=self.k_o * mo ** 2,
                          dp_orifice_fuel=max(dp_orif_f, 0.0), dp_orifice_ox=dpo_orif,
                          path_fuel=self.feed_path("fuel"), path_ox=self.feed_path("ox"),
+                         dp_lines_note_fuel=self.line_note("fuel", self.k_f * mf ** 2), dp_lines_note_ox=self.line_note("ox", self.k_o * mo ** 2),
                          mdot_fuel_max=hw.stand.mdot_fuel_max, mdot_ox_max=hw.stand.mdot_ox_max)
         if d.get("cooling"):
             k = d["cooling"][0]
