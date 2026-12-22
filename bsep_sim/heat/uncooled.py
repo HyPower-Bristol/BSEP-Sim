@@ -206,9 +206,14 @@ def run(res):
         F.append(f"UNCOOLED CHAMBER, heat sink{' with film' if cfg.film is not None else ''}: hottest bore {hot[i]:.0f} K at x = {x[i] * 1e3:.1f} mm after {u.burn:g} s, {wall.name}. Full heat flux from t = 0. UNVALIDATED")
         if lim is not None:
             tl, j = time_to(sol, lim)
-            S["unc_time_to_limit"] = tl
-            if j is not None:
+            if j is None:
+                S["unc_limit_margin"] = float(lim - hot[i])
+                F.append(f"UNCOOLED CHAMBER: the bore stays {lim - hot[i]:.0f} K below the {'user limit' if u.T_limit is not None else 'end of the material data'} {lim:.0f} K through the {u.burn:g} s burn")
+            else:
+                S["unc_time_to_limit"] = tl
                 F.append(f"UNCOOLED CHAMBER: the bore reaches the {'user limit' if u.T_limit is not None else 'end of the material data'} {lim:.0f} K after {tl:.2f} s at x = {x[j] * 1e3:.1f} mm")
+    if lim is None:
+        F.append("UNCOOLED CHAMBER: wall temperature NOT CHECKED against a limit: this material has none. Give uncooled.T_limit")
     res.uncooled = out
     return out
 

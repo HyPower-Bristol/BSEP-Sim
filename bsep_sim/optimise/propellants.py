@@ -74,7 +74,10 @@ def compare(pairs=DEFAULT_PAIRS, *, pc=40e5, eps=6.0, p_amb=101325.0, frozen=Fal
     sweep: number of O/F points per pair for a curve (0 = none). Returns dict(rows, curves, basis, notes)."""
     if basis not in ("isp_amb", "isp_vac", "cstar"):
         raise ValueError("basis must be isp_amb, isp_vac or cstar")
-    if not (pc > 0 and eps > 1 and p_amb > 0):
+    for name, v in (("O/F", of), ("fuel temperature", fuel_T), ("N2O temperature", n2o_T)):
+        if v is not None and not (math.isfinite(v) and v > 0):
+            raise ValueError(f"{name} must be a finite number above 0, got {v}")
+    if not (all(math.isfinite(v) for v in (pc, eps, p_amb)) and pc > 0 and eps > 1 and p_amb > 0):
         raise ValueError("chamber pressure and ambient pressure must be above 0 and the area ratio above 1")
     jobs = []
     for text in pairs:

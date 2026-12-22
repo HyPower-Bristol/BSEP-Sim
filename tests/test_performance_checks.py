@@ -21,8 +21,9 @@ from bsep_sim.validation import handcalc as H
 
 ROOT = Path(__file__).resolve().parents[1]
 G0 = 9.80665
-# US Standard Atmosphere 1976, tables at geometric altitude, Pa
-USSA = {0.0: 101325.0, 5e3: 54048.0, 10e3: 26500.0, 20e3: 5529.3, 30e3: 1197.0}
+# US Standard Atmosphere 1976 (NASA TM-X-74335), Table I, geopotential altitude H in m and pressure in mb, as read in tools/validate_flight_atmosphere.py
+# from the page images. The sweep takes geometric altitude Z = r0 H/(r0 - H).
+USSA = {6356766.0 * h / (6356766.0 - h): 100.0 * p for h, p in ((0, 1013.25), (11000, 226.32), (20000, 54.748), (32000, 8.6801))}
 
 
 def cfg(chamber=None, cooling=None, **top):

@@ -23,6 +23,8 @@ One table that puts a design beside the ranges a design handbook gives. A value 
 
 **L\* for alcohols.** Table 4-1 has no row for alcohol, methane or N₂O. The LOx/RP-1 row stands in and the note says so. The same page says that the least L\* that works can only be found by firing.
 
+**Imported contour.** L\*, stay time and contraction come from the contour itself when the config carries one.
+
 **Without a range.** The chamber Mach number and the highest coolant velocity are listed with their values. No published limit is held for them.
 
 ## Demo engine

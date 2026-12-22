@@ -31,6 +31,7 @@ functions as the UI and the Python API.
   plan       test plan CSV + printable HTML
   handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
   verify     verification registry
+  cfd        OpenFOAM cases: list, predict, write, run, follow, read (docs/models/openfoam-runner.md)
   schema     config JSON schema
   ui         browser UI
   serve      live calculation server for the new front end (bsep_sim.server; docs/models/live-server.md)
@@ -402,6 +403,7 @@ def parser():
     from bsep_sim.engine.offdesign import add_cli as _add_testday
     _add_testday(sub)
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
+    sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
     mg = sub.add_parser("migrate", help="upgrade an older design or as-built engine file to the current schema: shows the diff, "
                         "writes only with --write (keeps FILE.bak)")
@@ -549,7 +551,7 @@ def _propellants(a):
             return EXIT_CONFIG
     o = cfg.operating if cfg else None
     try:
-        r = pr.compare(a.pairs or pr.DEFAULT_PAIRS, pc=(a.pc * 1e5 if a.pc else o.pc if o else 40e5), eps=a.eps or (cfg.chamber.eps if cfg else 6.0), p_amb=o.p_amb if o else 101325.0,
+        r = pr.compare(a.pairs or pr.DEFAULT_PAIRS, pc=(a.pc * 1e5 if a.pc is not None else o.pc if o else 40e5), eps=a.eps if a.eps is not None else (cfg.chamber.eps if cfg else 6.0), p_amb=o.p_amb if o else 101325.0,
                        frozen=a.frozen, basis=a.basis, of=a.of, users=pr.user_pairs(cfg) if cfg else ())
     except ValueError as e:
         print(f"bsep propellants: {e}", file=sys.stderr)
@@ -616,6 +618,9 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["verify"]:
         return _verify(argv[1:])
+    if argv[:1] == ["cfd"]:
+        from bsep_sim.cfd.__main__ import main as _cfd
+        return _cfd(argv[1:])
     a = parser().parse_args(argv)
     if not a.debug:
         warnings.filterwarnings("ignore")

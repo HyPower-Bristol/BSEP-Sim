@@ -1,6 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Combustion products, finite-area combustor and freeze point (bsep_sim/thermochem/expansion.py, docs/models/thermochem-expansion.md)."""
+import math
 import re
 from pathlib import Path
 
@@ -32,12 +33,19 @@ def cea_obj():
     return cea._obj(DFH, 298.15, 0.101325e6, None, None)[0]
 
 
-def test_species_data_against_janaf_values():
-    """JANAF (Chase 1998): CO2 H(2000)-H(298) 91.439 kJ/mol, S(2000) 309.293; H2O 72.790 and 264.769 (kJ/mol, J/(mol K))."""
-    for name, dh, s in (("CO2", 91.439e6, 309.293e3), ("H2O", 72.790e6, 264.769e3)):
-        _, _, h1, s1 = ex.species(name, 2000.0)
-        assert h1 - ex.species(name, 298.15)[2] == pytest.approx(dh, rel=5e-3) and s1 == pytest.approx(s, rel=2e-3)
-    assert ex.species("CO", 298.15)[2] == pytest.approx(-110.53e6, rel=1e-3)
+def test_species_data_against_gri_mech():
+    """The held GRI-Mech 3.0 file thermo30.dat (NASA-7 polynomials, another fit): enthalpy rise and entropy of the main products, 600 to 3000 K."""
+    from bsep_sim.nozzle import kinetics
+    R, data = 8314.462618, kinetics._thermo()
+    for name in ("CO2", "H2O", "CO", "H2", "OH"):
+        d = data[name]
+        for T in (600.0, 1500.0, 2000.0, 3000.0):
+            h = lambda t: R * t * (lambda a: a[0] + a[1] * t / 2 + a[2] * t ** 2 / 3 + a[3] * t ** 3 / 4 + a[4] * t ** 4 / 5 + a[5] / t)(d["lo"] if t < d["tm"] else d["hi"])          # noqa: B023, E731
+            a = d["lo"] if T < d["tm"] else d["hi"]
+            s = R * (a[0] * math.log(T) + a[1] * T + a[2] * T ** 2 / 2 + a[3] * T ** 3 / 3 + a[4] * T ** 4 / 4 + a[6])
+            _, _, h1, s1 = ex.species(name, T)
+            assert h1 - ex.species(name, 298.15)[2] == pytest.approx(h(T) - h(298.15), rel=0.01), (name, T)
+            assert s1 == pytest.approx(s + R * math.log(1.01325), rel=3e-3), (name, T)          # 1 atm there, 1 bar here
     with pytest.raises(ValueError, match="below the species data"):
         ex.species("CO", 100.0)
 

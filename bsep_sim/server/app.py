@@ -457,6 +457,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
     materials_curves.add_routes(app, JSON)
     from bsep_sim.server import cae_fix
     cae_fix.add_routes(app, JSON, body)
+    from bsep_sim.server import cfd_jobs
+    cfd_jobs.add_routes(app, body)
     from bsep_sim.server import cad_tasks
     cad_tasks.add_routes(app)
     return app
@@ -474,7 +476,7 @@ def _warm():
 
 def _export_geometry(cfg, fmt, what):
     from bsep_sim.geometry import export
-    res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)))
+    res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
     chs = [compute.an.build_channels(k, res.contour) for k in (cfg.cooling or [])]
     if fmt == "dxf":
         import numpy as np

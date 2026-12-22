@@ -130,7 +130,7 @@ class FrozenFrom:
 
 def frozen_from(pc, of, eps_f, eps, dfh="chao_rossini_1965", fuel_T=298.15, prop=None):
     """Equilibrium to area ratio eps_f (1 = throat), frozen from there to eps. pc: nozzle stagnation pressure, Pa."""
-    if not 1.0 <= eps_f:
+    if not (math.isfinite(eps_f) and eps_f >= 1.0):
         raise ValueError("freeze point: the area ratio must be at least 1 (the throat)")
     c = _obj(dfh, fuel_T, prop)
     ps = pc * cea.PSIA_PER_PA
@@ -189,9 +189,10 @@ def cea_mass(name):
 def products(cfg):
     """Combustion products of an engine config: dict(stations=[...], species={name: [x at each station]}, basis, finite_area, freeze).
     Species below 1e-5 at every station are left out."""
+    from bsep_sim.engine.analysis import chamber_contraction
     o, ch = cfg.operating, cfg.chamber
     kw = dict(dfh=o.ipa_dfh_source, fuel_T=o.fuel_T, prop=o.prop)
-    fa = finite_area(o.pc, o.of, ch.contraction, **kw)
+    fa = finite_area(o.pc, o.of, chamber_contraction(cfg), **kw)
     pn = o.pc / fa.pinj_over_pinf if o.finite_area else o.pc
     c = _obj(o.ipa_dfh_source, o.fuel_T, o.prop)
     ps, fz = pn * cea.PSIA_PER_PA, 1 if o.frozen else 0
@@ -215,8 +216,11 @@ def products(cfg):
 
 def freeze_table(cfg, eps_f):
     """Ideal vacuum and ambient Isp (no c* efficiency) and exit temperature: equilibrium, each freeze area ratio, frozen at the chamber."""
+    from bsep_sim.engine.analysis import chamber_contraction
     o, ch = cfg.operating, cfg.chamber
-    r = finite_area(o.pc, o.of, ch.contraction, o.ipa_dfh_source, o.fuel_T, o.prop).pinj_over_pinf if o.finite_area else 1.0
+    if not len(eps_f) or any(not (math.isfinite(float(v)) and float(v) >= 1.0) for v in eps_f):
+        raise ValueError("freeze point: give area ratios from 1 (the throat), each a finite number")
+    r = finite_area(o.pc, o.of, chamber_contraction(cfg), o.ipa_dfh_source, o.fuel_T, o.prop).pinj_over_pinf if o.finite_area else 1.0
     pn, rows = o.pc / r, []
     perf = lambda fz: cea.performance(pn, o.of, ch.eps, o.ipa_dfh_source, frozen=fz, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop)          # noqa: E731
     c = _obj(o.ipa_dfh_source, o.fuel_T, o.prop)

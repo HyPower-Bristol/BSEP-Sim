@@ -208,6 +208,9 @@ def run(res):
     rng = (f"{S['face_low_T_max']:.0f} to {S['face_high_T_max']:.0f} K for 0.30 to 0.78 of the Bartz barrel flux (N2O4/MMH platelet injector data carried over)"
            if fc.heat_flux is None else f"{S['face_T_max']:.0f} K at the given {fc.heat_flux / 1e6:.3g} MW/m2")
     F.append(f"INJECTOR FACE: hottest steady plate temperature {rng}; {name}, {fc.thickness * 1e3:.3g} mm, {n} fuel passages. UNVALIDATED for this injector (docs/models/heat-injector-face.md)")
+    lo_p, hi_p = OMS_PC
+    if fc.heat_flux is None and not lo_p <= cfg.operating.pc <= hi_p:
+        F.append(f"INJECTOR FACE: OUTSIDE THE DATA RANGE: the face-flux data are from {lo_p / 1e5:.1f} to {hi_p / 1e5:.1f} bar with N2O4/MMH, this engine runs at {cfg.operating.pc / 1e5:.0f} bar")
     ts = getattr(cool, "t_sat", lambda _: None)(p)
     if ts is not None and max(float(main.T_back.max()), float(main.T_bore.max())) > ts:
         F.append(f"INJECTOR FACE: the wetted side of the plate reaches {max(float(main.T_back.max()), float(main.T_bore.max())):.0f} K, above the fuel's saturation temperature {ts:.0f} K: "
