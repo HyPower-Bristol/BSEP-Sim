@@ -22,7 +22,7 @@ from dataclasses import replace
 
 from scipy.optimize import brentq
 
-from bsep_sim.injector import geometry, spray, swirl as sw
+from bsep_sim.injector import coax_swirl, external, geometry, spray, swirl as sw
 
 T_LOX_CEA = 90.17
 
@@ -98,6 +98,21 @@ def _row(name, g, r, mdot, rho, mu, dp_design):
                 air_core_r_mm=r.r_core_nozzle * 1e3, mdot_element=mdot)
 
 
+def residual_rows(res, rows, root=None):
+    """Pressure drops of the built elements if the model's Cd is too high by each held residual, and the fuel feed margin
+    left. A circuit with a measured Cd has no model residual, and with two of them there are no rows."""
+    if all(r.get("cd_measured") for r in rows):
+        return []
+    margin, out = res.summary.get("fuel_p_margin"), []
+    for k, r in held_cd_residuals(root).items():
+        dp = [e["dp_friction_bar"] * (1.0 if e.get("cd_measured") else (1 + r) ** 2) for e in rows]
+        row = dict(residual=k, cd_over_pct=100 * r, dp_ox_bar=dp[0], dp_fuel_bar=dp[1])
+        if margin is not None:                              # the feed budget holds the design drop
+            row["fuel_margin_bar"] = margin / 1e5 - (dp[1] - rows[1]["dp_design_bar"])
+        out.append(row)
+    return out
+
+
 def chug_screen(res, dp_ox_over_pc, dp_fuel_over_pc, flags):
     """Wenzel-Szuch gains and the unconditional criterion at these pressure drops. A failed screen is added to flags."""
     from bsep_sim.stability import chug
@@ -106,8 +121,8 @@ def chug_screen(res, dp_ox_over_pc, dp_fuel_over_pc, flags):
     nu = chug.dlncstar_dlnR(o.of, lambda of: cea.performance(o.pc, of, res.config.chamber.eps, o.ipa_dfh_source,
                                                              frozen=o.frozen, fuel_T=o.fuel_T, **o.prop).cstar)
     g = chug.gains(dp_ox_over_pc, dp_fuel_over_pc, o.of, nu=nu)
-    ch = dict(nu_dlncstar_dlnOF=nu, A_o=g.A_o, B_f=g.B_f, gain_sum=abs(g.A_o) + abs(g.B_f),
-              unconditionally_stable=bool(chug.unconditionally_stable(g)))
+    ch = dict(dp_ox_over_pc=dp_ox_over_pc, dp_fuel_over_pc=dp_fuel_over_pc, nu_dlncstar_dlnOF=nu, A_o=g.A_o, B_f=g.B_f,
+              gain_sum=abs(g.A_o) + abs(g.B_f), unconditionally_stable=bool(chug.unconditionally_stable(g)))
     if not ch["unconditionally_stable"]:
         flags.append("CHUG: not unconditionally stable (Wenzel-Szuch); stability then depends on dead times, which "
                      "are not held for LOx/IPA")
@@ -170,18 +185,15 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
                 row["outer_air_core_minus_post_mm"] = clear * 1e3
             if clear < 0:
                 flags.append(f"injector re-size: outer air core {clear*1e3:.2f} mm inside the scaled LOx post")
-    resid = []
-    margin = res.summary.get("fuel_p_margin")
-    for k, r in held_cd_residuals(root).items():
-        row = dict(residual=k, cd_over_pct=100 * r, dp_ox_bar=fl["dp_ox"] * (1 + r) ** 2 / 1e5,
-                   dp_fuel_bar=fl["dp_fuel"] * (1 + r) ** 2 / 1e5)
-        if margin is not None:
-            row["fuel_margin_bar"] = (margin - fl["dp_fuel"] * ((1 + r) ** 2 - 1)) / 1e5
-        resid.append(row)
-    f = res.config.feed
-    ch = chug_screen(res, f.dp_inj_over_pc_ox, f.dp_inj_over_pc_fuel, flags)
     fl = {k: (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for k, v in fl.items()}
-    out = dict(n_elements=n, fluids=fl, elements=elements, resized=resized, residuals=resid, chug=ch, flags=flags)
+    out = dict(n_elements=n, fluids=fl, elements=elements, resized=resized, residuals=[], chug=None, flags=flags)
+    if inj.external is not None:
+        external.apply(out, inj.external)
+    rows = coax_swirl.design_rows(out)
+    out["residuals"] = residual_rows(res, rows, root)
+    margin = res.summary.get("fuel_p_margin")               # the feed budget holds the design drop
+    out["fuel_margin_bar"] = None if margin is None else margin / 1e5 - (rows[1]["dp_friction_bar"] - rows[1]["dp_design_bar"])
+    out["chug"] = chug_screen(res, *(r["dp_friction_bar"] * 1e5 / o.pc for r in rows), out["flags"])
     if cstar_model:
         from bsep_sim.injector import cstar_model as cm
         out["cstar_model"] = cm.predict_engine(res, inj=inj).as_dict()

@@ -492,7 +492,7 @@ class Injector(_M):
     coax_swirl: ox-centred bi-swirl coaxial elements (injector/design.py): inner LOx swirler sized by swirl.size (inviscid),
     outer fuel swirler by swirl.size_outer_stage_fixed_core around the LOx post; the friction model is then run on the
     sized geometry. Element choices are inputs; the defaults are the E4 heritage values (E4 Test document Table 2)."""
-    n_elements: int = Field(ge=1, description="number of elements (no default: a design choice)")
+    n_elements: int = Field(ge=1, le=1000, description="number of elements (no default: a design choice)")
     type: ElementType = Field("coax_swirl", description="element type")
     element: Element | None = Field(None, description="inputs of the types other than coax_swirl")
     cone_ox_deg: float = Field(120.7, gt=0, lt=180, description="inner (LOx) full spray cone angle, deg (E4: 120.7)")

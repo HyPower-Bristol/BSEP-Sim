@@ -31,14 +31,14 @@ COLS = ["pc_abs_pa", "mdot_ox", "mdot_fu", "mdot", "of", "cstar_tap", "thrust_N"
 
 def maps():
     for p in sorted(glob(str(ROOT / "channel_maps/*/*.yaml"))):
-        d = yaml.safe_load(open(p))
+        d = yaml.safe_load(open(p, encoding="utf-8"))
         if d.get("reduction_readiness", {}).get("c_star_reducible"):
             yield Path(p), d
 
 
 def main(only=None):
-    excl_all = yaml.safe_load(open(EXCLUSIONS)) or {}
-    split = yaml.safe_load(open(SPLIT))
+    excl_all = yaml.safe_load(open(EXCLUSIONS, encoding="utf-8")) or {}
+    split = yaml.safe_load(open(SPLIT, encoding="utf-8"))
     holdout_teams = set(split["holdout"]["r2s_team_folders"])
     rows, full = [], []
     for p, d in maps():
@@ -91,18 +91,18 @@ def main(only=None):
     out = ROOT / "data/reduced"
     out.mkdir(exist_ok=True)
     suffix = "" if not only else "_partial"
-    with open(out / f"campaign{suffix}.csv", "w", newline="") as fh:
+    with open(out / f"campaign{suffix}.csv", "w", encoding="utf-8", newline="") as fh:
         fh.write("# Reduced with bsep_sim.data.reduce. SI units except p_amb_bar, throat_mm.\n")
         fh.write("# c*_tap, CF_tap are referenced to the recorded Pc tap (tap_type), not throat stagnation. Uncertainty PARTIAL (lower bound): u_stat only; instrument UNKNOWN; throat as-designed. _sens = window-rule spread, not an uncertainty. Full provenance in campaign.json.\n")
         w = csv.DictWriter(fh, fieldnames=keys)
         w.writeheader()
         w.writerows(rows)
-    json.dump(full, open(out / f"campaign{suffix}.json", "w"), indent=1, default=str)
+    json.dump(full, open(out / f"campaign{suffix}.json", "w", encoding="utf-8"), indent=1, default=str)
     code = ["bsep_sim/data/reduce.py", "bsep_sim/data/ambient.py", "bsep_sim/data/ael.py", "bsep_sim/data/stand_maps.py",
             "tools/reduce_campaign.py", "data/reduced/exclusions.yaml", "data/validation/split.yaml"]
     prov = {"run_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "python": sys.version.split()[0],
             "sha256": {c: hashlib.sha256((ROOT / c).read_bytes()).hexdigest() for c in code}}
-    json.dump(prov, open(out / f"campaign{suffix}_provenance.json", "w"), indent=1)
+    json.dump(prov, open(out / f"campaign{suffix}_provenance.json", "w", encoding="utf-8"), indent=1)
 
 
 if __name__ == "__main__":

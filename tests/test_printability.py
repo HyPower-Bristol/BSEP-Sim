@@ -26,7 +26,7 @@ def run(mesh, tmp_path, *extra, build="+z", axis="+z", limit=35.0, name="m"):
                  "--samples", "4000", "--cache-dir", str(tmp_path / "cache"), *extra])
     patches = []
     import csv
-    with open(str(out) + "_patches.csv") as f:
+    with open(str(out) + "_patches.csv", encoding="utf-8") as f:
         patches = list(csv.DictReader(f))
     return s, patches
 

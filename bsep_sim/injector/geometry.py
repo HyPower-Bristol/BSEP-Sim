@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from bsep_sim.injector import coax_swirl, drops, external, layout, types
+from bsep_sim.injector import coax_swirl, drops, layout, types
 from bsep_sim.stability import chug
 
 SCHEMA = "bsep-injector-1"
@@ -39,10 +39,9 @@ def _swirl(out, res, inj):
     ext = inj.external
     lay = inj.layout or layout.Layout()
     if ext is not None:
-        external.apply(out, ext)
         lay = lay.model_copy(update={k: v for k, v in (("recess", ext.recess), ("post_wall", ext.post_wall))
                                      if v is not None})
-    drops.apply(out, res.summary.get("fuel_p_margin"))
+    drops.apply(out)
     o = res.config.operating
     theta = chug.gas_residence_time_gamma(res.contour.l_star(), res.cstar, res.perf.gamma_chamber)
     coax = out["coax"] = coax_swirl.analyse(out, o.pc, o.of, lay.recess, lay.tolerance, theta)

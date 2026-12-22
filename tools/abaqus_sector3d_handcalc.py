@@ -73,7 +73,7 @@ def collapse(params, xs=(-3.0, 0.0, 2.0, 3.0)):
 
 
 if __name__ == "__main__":
-    P = json.load(open(sys.argv[1]))
+    P = json.load(open(sys.argv[1], encoding="utf-8"))
     xs = [float(v) for v in sys.argv[2:]] or [-3.0, 0.0]
     for r in run(P, xs):
         print("x %5.1f mm  Twg %.1f K  Twc %.1f K  Tb %.1f K  q %.2f MW/m2  sy %.0f MPa  range %.2f to %.2f %%" % (

@@ -10,6 +10,7 @@ Every sized injector (`bsep injector CONFIG`, the server task `injector`, the In
 |---|---|---|
 | Plain jet velocity | V = mdot / (rho A), mean over the hole area | Huzel and Huang SP-125 (`huzel1971design`) Eq 4-39 |
 | Momentum ratio | R = (mdot V)_ox / (mdot V)_fuel | SP-125 Eq 4-42 |
+| Axial momentum ratio | the same with the axial velocity of each swirled sheet | definition |
 | Momentum flux ratio | J = (rho V^2)_fuel / (rho V^2)_ox | definition |
 | Swirl exit filling | phi_e = phi / sqrt(3 - 2 phi) | Yoon and Ahn 2018 Eqs 4-8 |
 | Swirl axial velocity | Vx = mdot / (rho phi_e pi R_n^2) | same |

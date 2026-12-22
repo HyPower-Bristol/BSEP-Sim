@@ -268,6 +268,7 @@ def _draw_section(g, axis, only, width, height, notes, title):
             if L is not None:
                 v.dim_u(z0, 0.0, f"annulus {_mm(L)}")
             v.dim_w(-ro, ro, f"annulus outer {_mm(outer['outer_d_mm'], 3)}")
+            _annulus_core(v, z0, outer, el["post_outer_d_mm"])
         post = el["post_outer_d_mm"]
         if post is None:
             notes.append("post wall is not given: only its bore is drawn")
@@ -326,13 +327,21 @@ def _draw_section(g, axis, only, width, height, notes, title):
     cones = [f"{SIDE[k]} {g['circuits'][k]['cone_full_deg']:.1f}°" for k in keys if g["circuits"][k]["cone_full_deg"] is not None]
     if cones:
         v.caption("full cone angle at exit: " + ", ".join(cones))
-    if kind == "single_swirl":
+    if kind == "single_swirl" and el["combined_half_angle_deg"] is not None:
         v.caption(f"both streams together: half-angle {el['combined_half_angle_deg']:.1f}° (momentum balance, UNVALIDATED)")
     open_r = el[("fuel" if mid == "ox" else "ox")]["outer_d_mm"] / 2 if kind == "pintle" else 0.0
     for side in (1, -1):
         v.line((0.0, side * open_r), (0.0, side * r), width=1.6)
     v.text(0.0, -r, "face", dx=4, dy=-4)
     return v
+
+
+def _annulus_core(v, z0, annulus, inside_d):
+    """Metal between a post or pintle and an annulus whose given inner diameter is larger than it."""
+    d = annulus["inner_d_mm"]
+    if d > inside_d + 1e-6:
+        v.rect(z0, 0.0, -d / 2, d / 2, fill="metal", stroke="ink")
+        v.dim_w(-d / 2, d / 2, f"annulus inner {_mm(d, 3)}")
 
 
 def _draw_pintle(v, g, back, notes):
@@ -351,6 +360,7 @@ def _draw_pintle(v, g, back, notes):
     z0 = -(L if L is not None else back)
     for st in (dict(fill="paper"), dict(fill=out, stroke=out, opacity=0.5, dash="4 3" if L is None else None)):
         v.rect(z0, 0.0, -ro, ro, **st)
+    _annulus_core(v, z0, ann, D)
     w, s = wall if wall is not None else D / 8, skip if skip is not None else D / 2
     h = port["port_d_mm"] or port["port_height_mm"]
     a = math.radians(port["port_angle_deg"])
