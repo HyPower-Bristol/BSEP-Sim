@@ -245,7 +245,7 @@ def fit(clip: Clip, pairs, slow=None) -> Fit:
     if len(c) == 1:
         rate = 1.0 if slow is None else 1.0 / slow
         offset, free = float(r[0] - rate * c[0]), False
-        flags.append("NOT CHECKED: one event fixes the offset and not the speed. " + ("The clip is taken to play at the speed of life" if slow is None else f"The clip is taken to play {slow:g} times slower than life, as entered") + ". Add an event near the end")
+        flags.append("NOT CHECKED: one event fixes the offset and not the speed. " + ("The clip is taken to play at real speed" if slow is None else f"The clip is taken to play {slow:g} times slower than life, as entered") + ". Add an event near the end")
     else:
         m, n = np.sum(w * c) / np.sum(w), np.sum(w * r) / np.sum(w)
         rate = float(np.sum(w * (c - m) * (r - n)) / np.sum(w * (c - m) ** 2))
