@@ -220,6 +220,7 @@ nav:
           - Feed calibration from a fire: models/feed-calibration.md
           - Test stand: models/stand.md
           - Jacket manifold shape: models/manifold-shape.md
+          - Ports and header size of the ring: models/manifold-optimise.md
           - Igniter: models/igniter.md
       - Vehicle:
           - Flight and vehicle: models/flight.md
@@ -242,6 +243,7 @@ nav:
           - Printed channels: verification/printed-channel-friction.md
           - Flow between channels: verification/manifold-distribution.md
           - Manifold CFD: verification/manifold-cfd-results.md
+          - Ring shape checked with 3-D flow: verification/manifold-optimisation.md
       - Structures:
           - Wall in two dimensions: verification/wall-2d-conduction.md
           - Repeated fires with plastic strain: verification/cyclic-fea.md

@@ -4,6 +4,7 @@
 import importlib.util
 import json
 import math
+import re
 import sys
 import threading
 from pathlib import Path
@@ -162,7 +163,9 @@ def _hex_volume(p):
 
 
 @pytest.mark.parametrize("ring", [mc.SQUARE_RING, mc.RingCase(24, 10e-3, 40e-3, 7.5, 50e-3, 2.08e-3, 2e-3, 40e-3, 10e-3, 900.0,
-                                                              790.0, 2.5e-3, 0.6)])
+                                                              790.0, 2.5e-3, 0.6),
+                                  mc.RingCase(24, 10e-3, 40e-3, 7.5, 50e-3, 2.08e-3, 2e-3, 40e-3, 10e-3, 900.0, 790.0, 2.5e-3, 0.6, ports=2),
+                                  mc.RingCase(24, 7e-3, 40e-3, 7.5, 50e-3, 2.08e-3, 2e-3, 40e-3, 10e-3, 900.0, 790.0, 2.5e-3, 0.6, ports=3)])
 def test_ring_mesh(ring):
     text, cells = mc.block_mesh(ring, 0.4e-3)
     v, blocks = _vertices(text), _blocks(text)
@@ -172,6 +175,12 @@ def test_ring_mesh(ring):
     # stub volume is exact: straight walls on the drawn corners
     porous = sum(_hex_volume([v[i] for i in ids]) for ids, _, p in blocks if p)
     assert porous == pytest.approx(ring.n * ring.a_stub * (ring.L - ring.L_open), rel=1e-6)
+    # the inlet patch holds one flat face of side x side for every port
+    faces = [[v[int(i)] for i in f.split()] for f in re.findall(r"\((\d+ \d+ \d+ \d+)\)", text.split("inlet {")[1].split("}")[0])]
+    area = sum(math.dist(f[0], f[1]) * math.dist(f[1], f[2]) for f in faces)
+    assert area == pytest.approx(ring.ports * ring.side ** 2, rel=1e-6)
+    centres = {round(math.degrees(math.atan2(sum(p[1] for p in f), sum(p[0] for p in f))) % (360 / ring.ports) / 5) for f in faces}
+    assert max(centres) - min(centres) <= 3                 # every port at the same angle after a turn of one port pitch
     # blocks that share an edge must carry the same count along it
     count = {}
     for ids, n, _ in blocks:
@@ -246,7 +255,7 @@ def test_recorded_ring_checks_follow_from_the_recorded_averages():
     tab = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tab)
     names = [n for n in tab.ORDER if (tab.ROOT / f"cfd/{n}.json").exists()]
-    assert len(names) == 9
+    assert len(names) == 13
     for n in names:
         rec, new = tab.load(f"cfd/{n}.json"), tab.compare(n)
         for k in ("exit_head_over_q", "open_to_exit_static", "stub_flow_worst"):
