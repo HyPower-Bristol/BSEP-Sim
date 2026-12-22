@@ -40,12 +40,13 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
+from bsep_sim.textio import WORK
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 
 G0 = 9.80665
 P_STD = 101325.0
 BAR = 1e5
-CACHE_DIR = Path(__file__).resolve().parents[2] / "runs" / "cache"
+CACHE_DIR = WORK / "runs" / "cache"
 
 
 class _M(BaseModel):
@@ -813,7 +814,7 @@ class _Ctx:
         if S.ox_T is not None:
             o.update(ox_T=S.ox_T, ox_p=self.ox_p_cea)
         d["chamber"].update(thrust=None, r_t=hw.r_t)
-        d["structures"], d["transient"], d["injector"] = None, None, None
+        d["structures"], d["transient"], d["injector"], d["injector_face"] = None, None, None, None
         d["losses"] = None
         if S.p_jacket_out is not None:
             dp_inj_f, dp_orif_f = S.p_jacket_out - pc, 0.0
@@ -961,11 +962,13 @@ def _side_load(res, pc, p_amb):
         out["steady_N"] = None
         out["steady_note"] = str(e)
     try:
-        pk = sideload.peak_side_load(res.contour, p_amb, g, list(np.linspace(2.0, max(pc / p_amb, 2.5), 60)))
+        pk = sideload.peak_side_load(res.contour, p_amb, g, sideload.ramp(pc, p_amb))
         out["start_peak_N"] = pk.force
         out["start_peak_at_pc_bar"] = pk.pc_over_pa * p_amb / BAR
         out["start_peak_note"] = ("largest Eq (21) load over the Pc ramp from 2 p_a to this Pc "
-                                  "(Schmucker separation; J-2S/J-2D qualitative basis, UNVALIDATED for small engines)")
+                                  "(Schmucker separation, UNVALIDATED). " + sideload.SCREEN_NOTE[0].upper() + sideload.SCREEN_NOTE[1:])
+        r = sideload.start_ramp(res.contour, pc, p_amb, g, 25)
+        out["start_ceiling_N"], out["start_ceiling_from_pc_bar"] = r["ceiling_peak"]["ceiling"], r["from_pc"] / BAR
     except ValueError as e:
         out["start_peak_N"] = None
         out["start_peak_note"] = str(e)
@@ -1342,7 +1345,7 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
     with the march's own Colebrook friction, section and path length (heat/regen.py); constant properties at (T, p)
     from CoolProp (WATER, ETHANOL) or the IPA model. Header and manifold losses are not included."""
     from bsep_sim.engine import analysis as an
-    from bsep_sim.heat import regen
+    from bsep_sim.heat import curvature, regen
     cfg = hw.as_built_config()[0]
     if cfg.cooling is None:
         raise ValueError("hardware has no cooling jacket")
@@ -1370,6 +1373,8 @@ def jacket_dp_isothermal(hw: Hardware, fluid: str, mdot: float, T: float, p: flo
             G = mdot / ch.n / m / area
             re = G * dh / mu
             fr = regen.colebrook(re, ch.rel_roughness(dh))
+            if ch.curvature is not None:
+                fr *= curvature.friction_factor_ratio(re, dh, ch.curvature(x))
             a.append(fr / dh * G * G / (2.0 * rho) * ch.path_factor(x))
         s = np.hypot(np.diff(xs), np.diff(rs))
         dp += float(np.sum(0.5 * (np.array(a[:-1]) + np.array(a[1:])) * s))
@@ -1689,6 +1694,23 @@ def _corners(g, F, PC, OF):
     return np.where(inf_, low, mean), inf_, fin
 
 
+def grid_line(lo, hi, n, at=None):
+    """n even grid values from lo to hi. The inner one nearest to `at` (the design point) is moved onto it, so a fire is solved there and is not filled in."""
+    v = np.linspace(lo, hi, n)
+    if at is not None and n > 2 and v[0] < at < v[-1]:
+        v[1 + int(np.argmin(np.abs(v[1:-1] - at)))] = at
+    return v
+
+
+def _fine(ax, n):
+    """n map values over a grid axis, even but for the ones nearest to a grid value, which take that value: the map shows the solved fires themselves."""
+    v = np.linspace(ax[0], ax[-1], n)
+    if n >= 2 * len(ax):
+        for a in ax[1:-1]:
+            v[int(np.argmin(np.abs(v - a)))] = a
+    return v
+
+
 def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", burn: float | None = None,
                  points: list | None = None) -> EnvelopeMap:
     """Interpolate the node grid to a fine grid (bilinear; a fine cell touching an unsolved node is infeasible with that
@@ -1700,8 +1722,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         raise ValueError("this node grid was computed for a different hardware (fingerprint differs); re-run envelope_grid")
     if len(g.pc) < 2 or len(g.of) < 2:
         raise ValueError("need at least 2 nodes in each of Pc and O/F")
-    pcf = np.linspace(g.pc[0], g.pc[-1], n_pc)
-    off = np.linspace(g.of[0], g.of[-1], n_of)
+    pcf, off = _fine(g.pc, n_pc), _fine(g.of, n_of)
     mt = g.fields["mdot_fuel"] + g.fields["mdot_ox"]
     interp = lambda F, pts: RGI((g.pc, g.of), F, method="linear", bounds_error=False, fill_value=np.nan)(pts)
     if axis == "pc":
@@ -1904,12 +1925,13 @@ class TestPlan:
         return [dict(f) for f in self.fires]
 
     def to_csv(self, path):
+        from bsep_sim.textio import csv_row
         rows = [{k: (" | ".join(v) if isinstance(v, list) else v) for k, v in r.items() if not isinstance(v, dict) and not (isinstance(v, list) and v and isinstance(v[0], dict))} for r in self.rows()]
         keys = list(dict.fromkeys(k for r in rows for k in r))
         with open(path, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, keys)
             w.writeheader()
-            w.writerows(rows)
+            w.writerows(map(csv_row, rows))
         return Path(path)
 
     def to_html(self, path):
@@ -2427,17 +2449,6 @@ def repredict(hw: Hardware, setting: FireSetting, inferred: Inferred, **kw) -> F
     return pred
 
 
-def combine_inferred(items: list[Inferred]) -> Inferred:
-    """Several single-fire inferences -> one: eta_c* as (Pc not stored: use the per-fire values) mean; heat factor from
-    the latest fire. Kept simple on purpose: the source label lists every fire."""
-    if not items:
-        raise ValueError("nothing to combine")
-    last = items[-1]
-    return Inferred(source=" + ".join(i.source for i in items), heat_factor=last.heat_factor, heat_method=last.heat_method,
-                    eta_cstar=float(np.mean([i.eta_cstar for i in items if i.eta_cstar])) if any(i.eta_cstar for i in items) else None,
-                    cda_fuel=last.cda_fuel, cda_ox=last.cda_ox, flags=sum((i.flags for i in items), []))
-
-
 # --- command line (bsep fire | envelope | compare-fire | plan) --------------------------------------------------------
 
 def load_hardware(path) -> Hardware:
@@ -2514,7 +2525,8 @@ def _print_prediction(p: FirePrediction):
         print(f"  wall: T_wg max {t['T_wg_max']:.0f} K at x {t['x_T_wg_max'] * 1e3:.0f} mm; T_wc max {t['T_wc_max']:.0f} K; q max {t['q_max'] / 1e6:.1f} MW/m2")
     n = p.nozzle
     print(f"  nozzle: {'SEPARATED' if n['separated'] else 'full flow'}, pe/p_sep {g(n['pe_over_psep'])}; side load steady {g(n['side_load'].get('steady_N'), 0)} N, "
-          f"start-up peak {g(n['side_load'].get('start_peak_N'), 0)} N")
+          f"start-up peak {g(n['side_load'].get('start_peak_N'), 0)} N (published screen, up to 20 times below measured loads of small nozzles), ceiling {g(n['side_load'].get('start_ceiling_N'), 0)} N "
+          f"above {g(n['side_load'].get('start_ceiling_from_pc_bar'), 1)} bar, lower pressures NOT CHECKED. Side loads UNVALIDATED")
     print(f"  chug: {p.chug['label']}" + (f" (|A|+|B| {p.chug['sum']:.2f})" if p.chug.get('sum') else ""))
     pr = p.propellant
     print(f"  propellant for {pr['burn_s']:g} s: LOx {pr['ox_used_kg']:.2f} kg, fuel {pr['fuel_used_kg']:.2f} kg; burn time available {g(pr['burn_available_s'], 1)} s")
@@ -2672,7 +2684,7 @@ def cli_main(a) -> int:
 
 def add_cli(sub):
     """Register the test-day subcommands on a bsep argparse subparsers object."""
-    def common(p, press=True):
+    def common(p):
         p.add_argument("hardware", help="as-built engine file (.yaml) or an engine config (frozen on the spot)")
         p.add_argument("--p-amb", type=float, default=None, help="ambient pressure, bar abs (default 1.01325)")
         p.add_argument("--fuel-T-c", type=float, default=None, help="fuel temperature, degC")

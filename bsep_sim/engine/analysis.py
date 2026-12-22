@@ -17,6 +17,7 @@ import numpy as np
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.provenance import manifest
+from bsep_sim.geometry import bell_angles
 from bsep_sim.geometry import contour as ct
 from bsep_sim.heat import regen
 from bsep_sim.materials import liner as liner_mod
@@ -137,19 +138,43 @@ class _Const:
 
 
 
+R_T_DRAWN = (1e-5, 100.0)     # throat radius a contour is drawn for, m: far wider than any engine, to catch a slip in the inputs that set it
+
+
 def build_contour(cfg: EngineConfig, r_t: float):
     c = cfg.chamber
+    if not c.contour_xr and not R_T_DRAWN[0] <= r_t <= R_T_DRAWN[1]:      # said here, or the chamber length gets the blame
+        raise ValueError(f"the throat radius {'is' if c.r_t is not None else 'comes out at'} {r_t:.3g} m, outside {R_T_DRAWN[0]:g} to {R_T_DRAWN[1]:g} m: check "
+                         + ("the throat radius (chamber.r_t)" if c.r_t is not None else "the chamber pressure (operating.pc) and the thrust (chamber.thrust)"))
     if c.contour_xr:
         x, r = np.asarray(c.contour_xr, dtype=float).T
         i = int(np.argmin(r))
         x = x - x[i]
         return ct.Contour(x=x, r=r, r_t=float(r[i]), x_injector=float(x[0]), x_exit=float(x[-1]),
                           segments=(("imported contour", float(x[0]), float(x[-1])),))
+    tn, te = bell_angles.of_chamber(c)
     geo = dict(r_t=r_t, r_c=r_t * math.sqrt(c.contraction), theta_conv=math.radians(c.theta_conv_deg),
                r_cu=c.r_cu_over_rt * r_t, r1=c.r1_over_rt * r_t, r2=c.r2_over_rt * r_t, eps=c.eps,
-               divergent=c.divergent, alpha=cfg.deg(c.alpha_deg), theta_n=cfg.deg(c.theta_n_deg),
-               theta_e=cfg.deg(c.theta_e_deg), l_frac=c.l_frac, n=300, gamma=moc_gamma(cfg) if c.divergent == "tic" else None)
+               divergent=c.divergent, alpha=cfg.deg(c.alpha_deg), theta_n=cfg.deg(tn), theta_e=cfg.deg(te), l_frac=c.l_frac, n=300,
+               gamma=moc_gamma(cfg) if c.divergent in ("tic", "toc") else None, moc_start=c.moc_start)
     return ct.build(l_cyl=ct.l_cyl_for_lstar(c.l_star, **geo), **geo)
+
+
+def chamber_contraction(cfg) -> float:
+    """Chamber to throat area ratio: of the imported contour when there is one, else the input."""
+    pts = cfg.chamber.contour_xr
+    return (pts[0][1] / min(r for _, r in pts)) ** 2 if pts else cfg.chamber.contraction
+
+
+def exit_pressure(res) -> float:
+    """Static pressure at the nozzle exit, Pa, of the full-flowing 1-D expansion, with the finite-area combustor and freeze point of the config."""
+    from bsep_sim.nozzle import performance
+    o, eps = res.config.operating, res.config.chamber.eps
+    pn = o.pc / getattr(res.perf, "pinj_over_pinf", 1.0)
+    if o.freeze_eps is not None:
+        from bsep_sim.thermochem import expansion
+        return pn / expansion.frozen_from(pn, o.of, o.freeze_eps, eps, o.ipa_dfh_source, 298.15, o.prop).pc_over_pe
+    return pn / performance.cea_pc_over_pe(pn, o.of, eps, o.ipa_dfh_source, o.frozen, o.prop)
 
 
 def moc_gamma(cfg: EngineConfig) -> float:
@@ -172,8 +197,10 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
         raise ValueError(f"gas_scale must be > 0, got {gas_scale}")
     o, c = cfg.operating, cfg.chamber
     cold = _cold_ipa(cfg)
+    if cfg.film is not None and (o.finite_area or o.freeze_eps is not None):
+        raise ValueError("operating.finite_area and operating.freeze_eps are not available with a film block (its performance is two stream tubes)")
     perf = cea.performance(o.pc, o.of, c.eps, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb, fuel_T=o.fuel_T,
-                           **o.prop)
+                           finite_area_cr=chamber_contraction(cfg) if o.finite_area else None, freeze_eps=o.freeze_eps, **o.prop)
     if not (math.isfinite(perf.tc) and perf.tc >= MIN_FLAME_T):
         raise ValueError(f"O/F {o.of:g} for {o.oxidizer}/{o.fuel} at {o.pc / 1e5:g} bar gives a chamber temperature of "
                          f"{perf.tc:.0f} K: below {MIN_FLAME_T:.0f} K there is no sustained combustion and CEA returns only "
@@ -221,11 +248,27 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     res.summary.update(r_t_mm=r_t * 1e3, d_t_mm=2e3 * r_t, r_c_mm=float(con.r[0]) * 1e3, r_e_mm=float(con.r[-1]) * 1e3,
                        length_mm=(con.x_exit - con.x_injector) * 1e3, l_star_m=con.l_star(), mdot=mdot, mdot_fuel=mf,
                        mdot_ox=mo, thrust_sl=thrust, isp_sl=isp_sl, cstar=cstar, cf_amb=res.cf_amb, tc_ideal=perf.tc)
-    from bsep_sim.engine import propellants
+    if o.finite_area:
+        res.summary.update(chamber_mach=perf.chamber_mach, p_inj_over_p_nozzle=perf.pinj_over_pinf, p_nozzle_stagnation=o.pc / perf.pinj_over_pinf)
+        res.flags.append(f"FINITE-AREA COMBUSTOR: gas leaves the cylinder at Mach {perf.chamber_mach:.3f}, the nozzle runs from {o.pc / perf.pinj_over_pinf / 1e5:.2f} bar for "
+                         f"{o.pc / 1e5:.2f} bar at the injector; c* and Cf are referred to the injector-end pressure (docs/models/thermochem-expansion.md)")
+    if o.freeze_eps is not None:
+        res.flags.append(f"FREEZE POINT: equilibrium to area ratio {o.freeze_eps:g}, composition held from there; the flow-field and kinetics tools keep their own expansion")
+    from bsep_sim.engine import propellants, size_limits
     propellants.assess(res)
+    res.flags += ["SIZE: " + size_limits.text(r) for r in size_limits.check(con, cfg.limits) if not r["ok"]]
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+    if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
+        from bsep_sim.heat import injector_face as _face
+        _face.run(res)
+    if cfg.uncooled is not None:
+        if cfg.gas_side is not None and cfg.gas_side.model == "integral":
+            raise ValueError("uncooled chamber: the integral gas side needs the wall temperatures of a cooling march, use the Bartz model")
+        from bsep_sim.heat import uncooled
+        _regen(res)
+        uncooled.run(res)
     if cfg.losses is not None:
         if run_regen or cfg.losses.t_wall_over_t0 is not None:
             _losses(res)
@@ -245,9 +288,8 @@ def _losses(res):
     if sm.get("nozzle_separated"):
         ncf("not evaluated, the nozzle is separated at this point")
         return
-    pe_ratio = performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
-    gam = sep.gamma_equivalent(pe_ratio, cfg.chamber.eps)
-    pe = o.pc / pe_ratio
+    pe = exit_pressure(res)
+    gam = sep.gamma_equivalent(o.pc / res.perf.pinj_over_pinf / pe, cfg.chamber.eps)
     lam = sm.get("lambda_div")
     cf_mom_vac = (lam if lam is not None else 1.0) * (res.perf.cf_vac - pe * cfg.chamber.eps / o.pc)
     d_cf_bl = d_cf_kin = 0.0
@@ -267,7 +309,8 @@ def _losses(res):
         d_cf_bl = d["dcf_vac"]
         sm.update(bl_theta_exit_mm=bl.theta_exit * 1e3, bl_delta_star_exit_mm=bl.delta_star_exit * 1e3,
                   bl_delta_star_throat_mm=bl.delta_star_throat * 1e3, bl_cd_displacement=d["cd_displacement"],
-                  d_cf_bl=d_cf_bl, d_isp_bl=res.cstar * d_cf_bl / G0)
+                  d_cf_bl=d_cf_bl, d_isp_bl=res.cstar * d_cf_bl / G0, eps_effective=d["eps_prime"])
+        res.boundary_layer = bl
         ncf(f"boundary layer {d_cf_bl / d['cf_vac_inv']:.2%} of vacuum CF (Bartz 1955 integral momentum thickness, Powell "
             f"TM 33-548 A-1; wall: {tw_note}; BL starts at the injector face; no measured LOx/IPA BL loss: UNVALIDATED)")
     if lc.kinetics:
@@ -296,12 +339,14 @@ def _nozzle(res):
     from bsep_sim.nozzle import discharge, performance
     cfg, o = res.config, res.config.operating
     try:
-        sl = performance.sea_level_performance(res.contour, o.pc, o.of, o.p_amb, criterion="schmucker",
+        pn = o.pc / res.perf.pinj_over_pinf
+        sl = performance.sea_level_performance(res.contour, pn, o.of, o.p_amb, criterion="schmucker",
                                                dfh_source=o.ipa_dfh_source, frozen=o.frozen, eta_cstar=o.eta_cstar,
                                                prop=o.prop)
         res.summary.update(nozzle_separated=float(sl.separated), psep_over_pa=sl.psep_over_pa,
-                           isp_sl_nozzle=sl.isp)
-        pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
+                           isp_sl_nozzle=sl.isp + (o.eta_cstar * (res.perf.isp_vac - cea.performance(pn, o.of, cfg.chamber.eps, o.ipa_dfh_source, fuel_T=o.fuel_T,
+                                                                                                      **o.prop).isp_vac) if o.freeze_eps is not None else 0.0))
+        pe = exit_pressure(res)
         res.summary["pe_over_psep"] = pe / (sl.psep_over_pa * o.p_amb)
         if sl.separated:
             res.flags.append(f"NOZZLE: separated at eps {sl.eps_sep:.2f} by Schmucker ({sl.status})")
@@ -313,33 +358,70 @@ def _nozzle(res):
     if cfg.chamber.divergent == "tic" and not cfg.chamber.contour_xr:
         from bsep_sim.geometry import moc
         c = cfg.chamber
-        moc_r = moc.tic(round(moc_gamma(cfg), 5), c.r2_over_rt, c.eps, c.l_frac)
+        moc_r = moc.tic(round(moc_gamma(cfg), 5), c.r2_over_rt, c.eps, c.l_frac, c.r1_over_rt if c.moc_start == "transonic" else None)
         res.summary.update(moc_mach_design=moc_r[3], moc_theta_arc_deg=math.degrees(moc_r[4]), moc_lambda_div=moc_r[6])
+    toc_r = None
+    if cfg.chamber.divergent == "toc" and not cfg.chamber.contour_xr:
+        from bsep_sim.geometry import rao
+        c = cfg.chamber
+        toc_r = rao.bell(*rao.key(moc_gamma(cfg), c.r1_over_rt, c.r2_over_rt, c.eps, c.l_frac))
+        res.summary.update(moc_theta_arc_deg=math.degrees(toc_r["theta_n"]), moc_theta_exit_deg=math.degrees(toc_r["theta_e"]), moc_mach_lip=toc_r["mach_e"],
+                           moc_lambda_div=toc_r["lambda_div"], moc_pa_optimum=toc_r["pa_opt"] * o.pc)
+    if cfg.chamber.divergent == "parabola" and not cfg.chamber.contour_xr:
+        tn, te = bell_angles.of_chamber(cfg.chamber)
+        res.summary.update(bell_theta_n_deg=tn, bell_theta_e_deg=te)
+        if cfg.chamber.theta_n_deg is None:
+            res.flags.append(f"bell angles {tn:.1f} and {te:.1f} deg from Rao's chart (SP-125 Fig 4-14, read to about 0.2 deg)")
     if cfg.chamber.lambda_div is not None:
         lam = cfg.chamber.lambda_div
-        pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
+        pe = exit_pressure(res)
         cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, cfg.chamber.eps, lam)
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} GIVEN for this contour (chamber.lambda_div: a modified nozzle, "
                          "basis in the nozzle-change record)"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+    elif cfg.chamber.contour_xr:
+        from bsep_sim.geometry import rao
+        c, con = cfg.chamber, res.contour
+        i = int(np.argmin(con.r))
+        try:
+            w = rao.wall_flow_cached(round(moc_gamma(cfg), 5), round(c.r1_over_rt, 6), tuple((con.x[i:] / con.r_t).tolist()), tuple((con.r[i:] / con.r_t).tolist()))
+            lam = min(w["lambda_div"], 1.0)
+            pe = exit_pressure(res)
+            cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
+            res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0, wall_flow_mass_err=w["mass_err"], wall_flow_force_err=w["force_err"])
+            res.flags.append(f"divergence lambda {lam:.4f} from the characteristics along the imported wall, mass check {w['mass_err']:+.2%}, force check {w['force_err']:+.2%}. UNVALIDATED: agrees with the 2-D Euler solver to 0.0007, no measurement held"
+                             + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
+        except ValueError as e:
+            res.flags.append(f"divergence loss of the imported contour not worked out: {e}. The 2-D Euler solver gives it")
+    elif toc_r is not None:
+        c, lam = cfg.chamber, toc_r["lambda_div"]
+        pe = exit_pressure(res)
+        cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
+        res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
+        pa = toc_r["pa_opt"] * o.pc
+        res.flags.append(f"divergence lambda {lam:.4f} of the thrust-optimised contour (Rao 1958), wall angles {math.degrees(toc_r['theta_n']):.1f} and "
+                         f"{math.degrees(toc_r['theta_e']):.1f} deg, mass check {toc_r['mass_err']:+.2%}. UNVALIDATED: agrees with the 2-D Euler solver to 0.0005, no measurement held. "
+                         + (f"This exit radius is the best one for the length at an ambient pressure of {pa / 1e5:.2f} bar" if pa > 0 else
+                            "A larger exit radius would give more thrust at this length, even in vacuum")
+                         + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
     elif moc_r is not None:
         c = cfg.chamber
         _, _, _, M_D, th_T, err, lam = moc_r
-        pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, c.eps, o.ipa_dfh_source, o.frozen, o.prop)
+        pe = exit_pressure(res)
         cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} from the MOC wall-pressure integral (truncated ideal contour, "
-                         f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg; ideal-nozzle check 0.999 at this grid, "
-                         f"mass check {err:+.2%})"
+                         f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg; ideal-nozzle check 1.000 with the transonic start, 0.999 with the uniform one, "
+                         f"mass check {err:+.2%}). UNVALIDATED: no measurement held"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
     elif cfg.chamber.divergent == "parabola":
         try:
             lam = performance.divergence_efficiency_sp125(cfg.chamber.l_frac, cfg.chamber.eps)
-            pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
+            pe = exit_pressure(res)
             cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, cfg.chamber.eps, lam)
             res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
-            res.flags.append(f"divergence lambda {lam:.4f} (SP-125 Fig 4-12 node, +-0.0015 digitising)"
+            res.flags.append(f"divergence lambda {lam:.4f} (SP-125 Fig 4-12 node, +-0.0015 digitising): {performance.SP125_NOTE}"
                              + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
         except ValueError as e:
             res.flags.append(f"divergence efficiency not applied: {e}")
@@ -370,6 +452,9 @@ def build_channels(k, con):
         from bsep_sim.heat import roughness_orientation as rori
         ch.ra_faces = rori.make(ch, con, hx, k.build == "nozzle_up", ro.curve, ro.points)
         ch.ra_mix = ro.mix
+    if k.curvature == "taylor":
+        from bsep_sim.heat import curvature as cv
+        ch.curvature = cv.PathCurvature(con, ch.wall, ch.height, hx)
     return ch
 
 
@@ -398,6 +483,82 @@ def _ipa_table_class():
     code share one table. heat.regen.IPATableCoolant is kept only for the live server's own comparison."""
     from bsep_sim.engine.offdesign import IPATableWide
     return IPATableWide
+
+
+JACKET_DP_STEPS = tuple(5e5 * 2 ** i for i in range(7))          # Pa above the injector requirement: 5 to 320 bar, tried in turn
+COARSE_STATIONS = 30
+
+
+def leg_dp_floor(ch, con, xs, mdot, rho) -> float:
+    """Pressure drop, Pa, that one pass of a jacket cannot go below: friction less the largest possible recovery of dynamic pressure.
+
+    ch: Channels, xs: the march's own stations in flow order, mdot: flow of one channel, rho: density at the start of the pass, the highest in it (the
+    coolant warms and its pressure falls). Each factor is a bound on what the march uses between two stations:
+      friction   f at infinite Reynolds number for a straight channel (a curved one only adds), the smaller mass flux, the larger hydraulic diameter,
+                 the shorter path and the start density
+      momentum   the march adds (G_a + G_b)/2 (u_b - u_a). With u = G/rho this is [G_b^2/rho_b - G_a^2/rho_a]/2 + G_a G_b (1/rho_b - 1/rho_a)/2. The
+                 second part is not negative while the density falls, and the first adds up to its end values, so the sum is at least -G_in^2/(2 rho_in)."""
+    G, f, dh, pf = [], [], [], []
+    for x in xs:
+        *_, area, d = ch.section(float(x), float(con.radius(float(x))))
+        G.append(mdot / ch.branches(float(x)) / area)
+        f.append(ch._friction_straight(1e9, d, float(x)))
+        dh.append(d)
+        pf.append(ch.path_factor(float(x)))
+    G, f, dh, pf = (np.array(v) for v in (G, f, dh, pf))
+    ds = np.hypot(np.diff(xs), np.diff(con.radius(xs)))
+    lo, hi = (lambda v: np.minimum(v[1:], v[:-1])), (lambda v: np.maximum(v[1:], v[:-1]))
+    return float((np.sum(lo(f) * lo(G) ** 2 / hi(dh) * lo(pf) * ds) - G[0] ** 2) / (2.0 * rho))
+
+
+def jacket_dp_floor(res, k, p_max) -> float:
+    """Pressure drop, Pa, that this jacket cannot go below at any inlet pressure up to p_max (leg_dp_floor per pass, at the density of the cold coolant at
+    p_max). 0 when the bound says nothing. Raises ValueError when the channels do not fit on the wall."""
+    con, ch = res.contour, build_channels(k, res.contour)
+    lo, hi = sorted((_where(k.x_from, con), _where(k.x_to, con)))
+    xs = np.linspace(lo, hi, k.n_stations)
+    try:
+        for x in xs:
+            ch.section(float(x), float(con.radius(float(x))))
+    except ValueError as e:
+        raise ValueError(f"cooling channels do not fit: {e}") from e
+    m = k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction
+    cool = regen.IPACoolant() if k.coolant == "IPA" else regen.OxygenCoolant() if k.coolant == "LOX" else regen.CoolPropCoolant(COOLPROP[k.coolant])
+    rho = cool.state_Tp(k.T_in, p_max).rho
+    first = xs if k.direction == "co" else xs[::-1]
+    legs = [leg_dp_floor(ch, con, first if i % 2 == 0 else first[::-1], m / ch.n, rho) for i in range(k.n_legs)]
+    return sum(legs) if min(legs) > 0 else 0.0
+
+
+def _first_inlet(res, k, gas, need):
+    """(p_in, circuit) of the first inlet pressure, in steps above the injector requirement, at which the jacket passes the flow. Steps whose
+    whole pressure friction would use up are skipped: the march cannot succeed there, so the step found is the same as without the skip. After a first failure a coarse march finds the step, so that a jacket that never passes the flow is refused quickly."""
+    top = need + JACKET_DP_STEPS[-1]
+    floor = jacket_dp_floor(res, k, top)
+    head = f"jacket cannot pass the flow at any inlet pressure up to Pc-req + {JACKET_DP_STEPS[-1] / 1e5:.0f} bar"
+    if floor >= top:
+        raise ValueError(f"{head}: friction alone needs at least {floor / 1e5:.0f} bar with these channels; use more, wider or deeper channels, a shorter cooled length or less coolant")
+    steps = [s for s in JACKET_DP_STEPS if need + s > floor]          # at the others the pressure falls to zero inside the jacket
+    first, coarse = None, k.model_copy(update=dict(n_stations=min(COARSE_STATIONS, k.n_stations)))
+
+    def attempt(cfg_k, s):
+        nonlocal first
+        try:
+            return _march_circuit(res, cfg_k, gas, need + s)
+        except (ValueError, RuntimeError) as e:
+            first = first or f"{e} (inlet {(need + s) / 1e5:.1f} bar)"
+            return None
+
+    c = attempt(k, steps[0])
+    if c is not None:
+        return need + steps[0], c
+    rest = steps[1:]                       # the first step has failed on the full march
+    i = next((j for j, s in enumerate(rest) if attempt(coarse, s) is not None), len(rest) - 1)
+    for s in rest[max(i, 0):]:
+        c = attempt(k, s)
+        if c is not None:
+            return need + s, c
+    raise ValueError(f"{head}; first failure: {first}")
 
 
 def _march_circuit(res, k, gas, p_in):
@@ -485,7 +646,7 @@ def _cold_ipa(cfg):
     return ipa.COLD_NOTE if any(t < ipa.T_MIN for t in T) else None
 
 
-# Gas side with a soot layer against the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (branch feat/copper-chamber-tests). The layer was inferred on another chamber, cooled with LOX
+# Gas side with a soot layer against the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (docs/verification/copper-chamber-tests.md). The layer was inferred on another chamber, cooled with LOX
 # (NASA TM-88805). docs/models/heat-gas-side.md
 SOOT = "SOOT LAYER"
 SOOT_TEXT = (f"{SOOT}: a layer on the wall of a LOX/RP-1 chamber can put the wall temperature and the heat flux on the unsafe side. Against the water-cooled calorimeter of NASA TP-2862 the throat "
@@ -689,6 +850,9 @@ def _regen(res: EngineResult):
     res.gas = gas
     if integral:
         _integral_wall(res, gas, core_gas)
+    if cfg.cooling is None:                          # chamber without a jacket: only the gas side is needed
+        res.summary["T0_gas"] = t0
+        return
     res.circuits = []
     for k in cfg.cooling:
         if k.p_in is not None:
@@ -701,17 +865,7 @@ def _regen(res: EngineResult):
             fu = k.coolant in FUEL_COOLANTS
             need = o.pc * (1 + (f.dp_inj_over_pc_fuel if fu else f.dp_inj_over_pc_ox)) + \
                 (f.dp_orifice_fuel if fu else f.dp_orifice_ox)
-            add, c, first = 5e5, None, None
-            while c is None:                    # bracket: raise the inlet until the jacket can pass the flow
-                try:
-                    c = _march_circuit(res, k, gas, need + add)
-                except (ValueError, RuntimeError) as e:
-                    first = first or f"{e} (inlet {(need + add) / 1e5:.1f} bar)"
-                    if add > 300e5:
-                        raise ValueError(f"jacket cannot pass the flow at any inlet pressure up to Pc-req + 300 bar; "
-                                         f"first failure: {first}") from e
-                    add *= 2.0
-            p_in = need + add
+            p_in, c = _first_inlet(res, k, gas, need)          # bracket: raise the inlet until the jacket can pass the flow
             prev = None
             for _ in range(25):                 # secant on the outlet-pressure miss (the jacket drop depends on the inlet state)
                 err = c["p_out"] - need
@@ -736,6 +890,8 @@ def _regen(res: EngineResult):
     res.channels = res.circuits[0]["channels"]
     res.coolant_mdot = res.circuits[0]["mdot"]
     _orientation_roughness(res)
+    from bsep_sim.heat import curvature as cv
+    cv.report(res)
     _coolant_reynolds(res)
     _smooth_channel_flag(res)
     st = stations(res)
@@ -1175,7 +1331,8 @@ def _screen_ipa(res, c, leg):
                 out.append(f"bulk IPA saturated at x = {a['x'][i]:.3f} m: two-phase flow not modelled")
                 break
             w_n, h, *_ = c["channels"].section(a["x"][i], float(res.contour.radius(a["x"][i])))
-            qc = leg.Qp[i] / ((w_n + 2 * a["eta"][i] * h) * c["channels"].path_factor(a["x"][i]))
+            psi = a["psi_floor"][i]                      # curved channel: the floor flux is psi times the rib-root flux
+            qc = max(psi, 1.0) * leg.Qp[i] / ((psi * w_n + 2 * a["eta"][i] * h) * c["channels"].path_factor(a["x"][i]))
             try:
                 chf, tag = boiling.chf_meyer1998(p[i], a["velocity"][i], Tsat, Tb[i]), ""
             except ValueError:
@@ -1212,6 +1369,7 @@ class TransientRun:
     inputs: dict             # numpy arrays on result.t: t, pc_n, mdot, p_out, of (nan before ignition / after cut-off)
     circuit: object = None   # heat.transient.TransientCircuit that produced it (liner node geometry for thermocouple readings)
     boiling_check: dict | None = None        # the one place for "does the coolant boil": status PASS, FAIL or NOT CHECKED, text, window (_boiling_check)
+    soak: dict | None = None  # {'fast', 'slow'}: heat.soakback.SoakBack after the flow has stopped (Transient.soak_time)
 
 
 _IPA_TABLE = None
@@ -1236,7 +1394,7 @@ def _ramp_profiles(tc):
         raise ValueError(f"transient: burn {burn} s must exceed pc_ramp {pr} s")
     t0 = -tc.ox_lead - 0.25
     t_half = burn + 0.5 * sr
-    t_end = burn + sr + min(tc.t_after, T_AFTER_MAX) if tc.t_after is not None else max(burn + sr + T_AFTER_MIN, t_half + tc.fuel_lag + sr)
+    t_end = max(burn + sr + (T_AFTER_MIN if tc.t_after is None else min(tc.t_after, T_AFTER_MAX)), t_half + tc.fuel_lag + sr)          # past the end of the flow, also when t_after is shorter
     tt = np.arange(t0, t_end + DT_PROFILE, DT_PROFILE)
     v = [0.0, 0.0, 1.0, 1.0, 0.0]
     prof = dict(pc=np.interp(tt, [t0, 0.0, pr, burn, burn + sr], v),
@@ -1410,7 +1568,7 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     n_extrap = res.liner.extrapolated_calls
     t_eval = np.arange(tt[0], t_end, DT_OUT)
     r = circ.run(tr.Inputs(mdot=mdot, p_out=p_out, T_in=lambda t: T_in, gas_q=q), (float(tt[0]), t_end),
-                 circ.initial(T_in), t_eval, max_step=0.01, keep_nodes=keep_nodes, t_cut=t_cut_prof if cuts else None, t_max=t_max, t_quiet=t_quiet,
+                 circ.initial(T_in), t_eval, max_step=0.01, keep_nodes=keep_nodes or tc.soak_time is not None, t_cut=t_cut_prof if cuts else None, t_max=t_max, t_quiet=t_quiet,
                  until_settled=tc.t_after is None)
     # steady references: the march on the transient's own stations
     ref = _march_circuit(res, k.model_copy(update=dict(n_stations=tc.n_stations)), res.gas, c["p_in"])
@@ -1475,7 +1633,31 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     inputs = dict(t=t, pc_n=pcn, mdot=np.array([mdot(x) for x in t]), p_out=np.array([p_out(x) for x in t]),
                   of=np.where(pcn > GAS_ON[0], np.array([of_at(x) for x in t]), np.nan))
     circ.inp = None                      # the profile closures are local functions: keep the run picklable (report workers)
-    return TransientRun(r, s, flags, inputs, circ, check)
+    run = TransientRun(r, s, flags, inputs, circ, boiling_check=check)
+    if tc.soak_time is not None:
+        _soak_back(run, tc)
+    return run
+
+
+def _soak_back(run, tc):
+    """Heat soak-back after the flow has stopped (heat/soakback.py): both boiling bounds, summary keys soak_* and a flag."""
+    from bsep_sim.heat import soakback as sb
+    run.soak = sb.from_transient(run, tc.p_hold, tc.soak_time)
+    f, w = run.soak["fast"], run.soak["slow"]
+    a, b = f.summary(), w.summary()
+    lo = lambda k: float(np.nanmin([a[k], b[k]])) if not (np.isnan(a[k]) and np.isnan(b[k])) else float("nan")          # noqa: E731
+    run.summary.update(soak_start_s=f.t0, soak_T_wc_max_K=max(a["T_wc_max_K"], b["T_wc_max_K"]), soak_T_closeout_max_K=max(a["T_closeout_max_K"], b["T_closeout_max_K"]),
+                       soak_T_sat_K=f.sat["T"], soak_boil_start_s=lo("boil_start_s"), soak_dry_start_s=lo("dry_start_s"),
+                       soak_coolant_g=float(f.m0.sum() * 1e3), soak_boiled_min_g=min(a["boiled_g"], b["boiled_g"]), soak_boiled_max_g=max(a["boiled_g"], b["boiled_g"]),
+                       soak_vapour_rate_max_g_s=max(a["vapour_rate_max_g_s"], b["vapour_rate_max_g_s"]),
+                       soak_T_end_max_K=max(a["T_metal_end_max_K"], b["T_metal_end_max_K"]))
+    note = f"SOAK-BACK: {a['boiled_fraction']:.0%} of the {f.m0.sum() * 1e3:.0f} g of coolant left in the jacket boils off within {tc.soak_time:g} s at {f.p / 1e5:.3g} bar abs" \
+        if a["boiled_fraction"] > 1e-3 else f"SOAK-BACK: the coolant left in the jacket does not boil within {tc.soak_time:g} s at {f.p / 1e5:.3g} bar abs"
+    run.flags.append(note + "; two bounds on the boiling flux, open jacket with nothing flowing, no heat to the surroundings: UNVALIDATED (docs/models/heat-soak-back.md)")
+    i = int(np.argmin(np.abs(run.result.t - f.t0)))
+    if run.result.boiling[:i + 1].any():
+        run.flags.append("SOAK-BACK: the coolant reached saturation while it was still flowing: the transient carries it on as a liquid, and the soak-back "
+                         "march turns the heat above saturation into vapour at its start")
 
 
 def _cut_note(tc):
@@ -1620,7 +1802,8 @@ def shutdown_study(res: EngineResult, lags=(0.0,), holds=(P_ATM,), workers=None)
         rows.append(dict(fuel_lag_s=lag, p_hold_bar=ph / 1e5, boiling_check=c["status"], after_cutoff_s=c["after_cutoff_s"], post_cutoff_Twc_max_K=s["post_cutoff_Twc_max_K"],
                          post_cutoff_Tb_max_K=s["post_cutoff_Tb_max_K"], bulk_boiling_t_s=s["bulk_boiling_t_s"],
                          superheat_time_s=s["superheat_time_s"], Twg_peak_K=s["Twg_peak_K"],
-                         flags="; ".join(f for f in run.flags if f.startswith(("BOILING", "BULK", "WALL", "PROPERTIES")))))
+                         **{k: v for k, v in s.items() if k.startswith("soak_")},
+                         flags="; ".join(f for f in run.flags if f.startswith(("BOILING", "BULK", "WALL", "PROPERTIES", "SOAK")))))
     return rows
 
 

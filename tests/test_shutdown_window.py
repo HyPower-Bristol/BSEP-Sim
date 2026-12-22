@@ -136,6 +136,16 @@ def test_the_energy_bound_by_hand():
     assert tr.highest_coolant_T([290.0], [1.0], t, 300.0, [200.0, 700.0], [2e6, 2e6], 1e-3) == 300.0
 
 
+def test_a_typed_window_shorter_than_the_fuel_lag_does_not_pass(res):
+    """The profile holds the whole shutdown, so the run knows that the flow still stops after its end."""
+    for lag, after in ((3.0, 1.0), (5.0, 3.0), (10.0, 9.0)):
+        tc = res.config.transient.model_copy(update=dict(fuel_lag=lag, t_after=after, n_stations=12, p_hold=20 * BAR))
+        tt, prof = an._ramp_profiles(tc)
+        assert prof["fuel"][-1] == 0.0
+        b = an.transient(res, tc).boiling_check
+        assert b["status"] == "NOT CHECKED" and "the flow still changes" in b["text"] and b["after_cutoff_s"] == pytest.approx(after, abs=0.1), b["text"]
+
+
 def table(**kw):
     n = dict(n_stations=12, closeout_thickness=1.5e-3)
     n.update({k: kw.pop(k) for k in list(kw) if k in ("p_hold", "t_after", "n_stations")})

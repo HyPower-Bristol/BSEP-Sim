@@ -93,7 +93,8 @@ def test_measured_ports_without_a_sized_count(res):
 def test_unsized_friction_is_flagged(res):
     for kind, need in (("simplex_swirl", dict(ox=11.38, fuel=8.73)), ("single_swirl", dict(ox=11.38))):
         element = dict(cone_fuel_deg=80.0) if kind == "simplex_swirl" else {}
-        d = design.size(res, _config(kind, resize_to_friction=False, element=element).injector)
+        # the figures of the review were for the usual inlet length, before the wall round the swirl chamber was kept
+        d = design.size(res, _config(kind, resize_to_friction=False, element=element, layout=dict(min_web=1e-6)).injector)
         for row in d["elements"]:
             said = [f for f in d["flags"] if f.startswith(f"{row['circuit']}: this injector needs")]
             if row["key"] in need:

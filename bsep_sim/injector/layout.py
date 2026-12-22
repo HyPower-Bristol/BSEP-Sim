@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class _M(BaseModel):
@@ -44,7 +44,7 @@ class Layout(_M):
     post_wall: float | None = Field(None, gt=0, description="LOx post wall at the tip, m")
     tolerance: float | None = Field(None, gt=0, description="machining tolerance, plus and minus, on bores, holes and "
                                                             "inlet arm, m")
-    min_web: float = Field(1.0e-3, gt=0, description="smallest wall or web left between features, m (assumed 1 mm: a "
+    min_web: float = Field(1.0e-3, gt=0, le=0.05, description="smallest wall or web left between features, m (assumed 1 mm: a "
                                                      "design choice, check it against the process)")
     min_hole: float | None = Field(None, gt=0, description="smallest hole the process can make, m")
     min_post_wall: float | None = Field(None, gt=0, description="thinnest LOx post wall the process can make, m")
@@ -56,6 +56,14 @@ class Layout(_M):
     seals: list[Seal] | None = Field(None, max_length=50)
     igniter: Port | None = None
     pressure_port: Port | None = None
+
+    @field_validator("rings")
+    @classmethod
+    def _ring_total(cls, v):
+        total = sum(r.n for r in v or [])
+        if total > 1000:
+            raise ValueError(f"the rings hold {total} elements together, at most 1000 are allowed")
+        return v
 
 
 def envelope_radius(row):
@@ -224,6 +232,12 @@ def chamber_checks(name, r_chamber, r_arm, r_inlet, r_nozzle):
                    "larger chamber or smaller nozzle")]
 
 
+def wall_check(name, r_chamber, r_arm, r_inlet, length, web):
+    """Metal between the swirl chamber and the outside of the element body [mm], where the inlets start."""
+    return _check(f"{name}: wall round the swirl chamber", math.hypot(r_arm + r_inlet, length) - r_chamber, web,
+                  f"inlets at least {math.sqrt(max((web + r_chamber) ** 2 - (r_arm + r_inlet) ** 2, 0.0)):.2f} mm long, or a smaller swirl chamber")
+
+
 def face(rows, n_elements, r_chamber_mm, t_post_mm, layout=None, plate_thickness_mm=None):
     """Positions, checks and missing inputs for the sized elements. rows are the injector result rows (LOx, fuel)."""
     lay = layout or Layout()
@@ -245,6 +259,7 @@ def face(rows, n_elements, r_chamber_mm, t_post_mm, layout=None, plate_thickness
         n_in, d_in = row["n_inlets"], 2 * row["r_in_mm"]
         checks.append(_check(f"{row['circuit']}: inlets fit round the swirl chamber",
                              2 * math.pi * row["R_in_mm"] - n_in * d_in, 0.0, "fewer inlets or a larger arm radius"))
+        checks.append(wall_check(row["circuit"], row.get("R_vc_mm", row["R_in_mm"] + row["r_in_mm"]), row["R_in_mm"], row["r_in_mm"], row["l_in_mm"], web))
         if "R_vc_mm" in row:                               # a finished element: the given dimensions must fit each other
             checks += chamber_checks(row["circuit"], row["R_vc_mm"], row["R_in_mm"], row["r_in_mm"], row["R_n_mm"])
         if lay.min_hole is not None:
@@ -343,6 +358,7 @@ def element_checks(kind, el, lay):
         if p["shape"] == "swirl":
             checks.append(_check(f"{names[k]}: inlets fit round the swirl chamber", 2 * math.pi * p["inlet_arm_radius_mm"]
                                  - p["inlet_count"] * p["inlet_hole_d_mm"], 0.0, "fewer inlets or a larger arm radius"))
+            checks.append(wall_check(names[k], p["swirl_chamber_d_mm"] / 2, p["inlet_arm_radius_mm"], p["inlet_hole_d_mm"] / 2, p["inlet_length_mm"], web))
             checks += chamber_checks(names[k], p["swirl_chamber_d_mm"] / 2, p["inlet_arm_radius_mm"], p["inlet_hole_d_mm"] / 2,
                                      p["nozzle_bore_d_mm"] / 2)
         d = {"round": p.get("hole_d_mm"), "swirl": p.get("inlet_hole_d_mm"), "port": p.get("port_d_mm")}.get(p["shape"])

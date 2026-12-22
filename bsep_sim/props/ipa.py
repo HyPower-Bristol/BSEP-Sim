@@ -344,7 +344,8 @@ def saturation(T, allow_extrapolation=False, _start=None):
         return [(pl - pv) / (R * T * rl), gl - gv]
 
     rl0, rv0 = _start if _start is not None else rhosat_ancillary(T)
-    x = fsolve(res, [math.log(rl0), math.log(rv0)], xtol=1e-13)
+    with np.errstate(invalid="ignore"):                    # a trial density past the co-volume, the residual check below decides
+        x = fsolve(res, [math.log(rl0), math.log(rv0)], xtol=1e-13, full_output=True)[0]
     rl, rv = math.exp(x[0]), math.exp(x[1])
     ok = max(abs(v) for v in res(x)) < 1e-9 and rl / rv > 1.01 \
         and dp_drho(T, rl) > 0 and dp_drho(T, rv) > 0

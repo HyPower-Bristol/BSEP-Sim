@@ -89,7 +89,7 @@ def _state(model):
 DEMO = dict(operating=dict(fuel="IPA", oxidizer="LOX", pc=4e6, of=1.2), chamber=dict(eps=6.0), liner="IN718", cooling=[dict(coolant="IPA", n_channels=24)], feed={}, injector=dict(n_elements=6))
 T1 = dict(within_limits=True, flags=[], perf=dict(separated=False), limits=[], limit_defs=dict(T_wg_max=dict(max=1255.0)), circuits=[dict(printability=dict(within_limits=True))], feed=dict(fuel=dict(mdot_ok=True)))
 T2 = dict(summary=dict(T_wg_max=1244.0, fuel_p_margin=4.7e5))
-SIG = {s: "x" for s in ("combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle")}
+SIG = {s: "x" for s in ("combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle", "extension")}
 
 
 @pytest.mark.skipif(NODE is None, reason="node not installed")
@@ -99,11 +99,38 @@ def test_state_function_rules():
     base["ran"] = {s: dict(sig=dict(SIG)) for s in SIG}
     o = _state(base)
     st = {k: v[0] for k, v in o["stages"].items()}
-    assert st["combustion"] == "pass" and st["cooling"] == "pass" and st["igniter"] == "coming" and st["vehicle"] == "off"
+    assert st["combustion"] == "pass" and st["cooling"] == "pass" and st["igniter"] == "off" and st["vehicle"] == "off"
     assert st["structure"] == "warn"                                  # Melan ratio above 1
     assert o["stale"] == [] and o["next"] == "injector"
     assert o["down"] == ["nozzle", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle"] or set(o["down"]) >= {"nozzle", "cooling", "structure", "injector", "feed", "make"}
     assert o["path"] == ["cooling", "material", "nozzle", "combustion", "nozzle", "feed", "combustion"]
+
+    # the igniter and the feed system pass on their own checks, never on being present
+    ok, bad, nc = dict(verdict="ok"), dict(verdict="fail", why="SPARK: below the limit"), dict(verdict="not checked", why="NOT CHECKED spark: no limit is held")
+    for block, stage in (("igniter", "igniter"), ("feed_system", "feed")):
+        cfg = dict(DEMO, **{block: dict(device=dict(kind="torch", spark_energy=1e-3))})
+        run = lambda *x: _state(dict(base, cfg=cfg, own={stage: [dict(name=n, must=m, run=r) for n, m, r in x]}))["stages"][stage][0]  # noqa: E731,B023
+        assert _state(dict(base, cfg=cfg))["stages"][stage][0] == "idle" and run(("a", True, None)) == "idle" and run(("a", True, dict(busy=True))) == "idle"
+        assert run(("a", True, ok)) == "pass" and run(("a", True, nc)) == "warn" and run(("a", True, bad)) == "fail" and run(("a", True, dict(err="no solution"))) == "fail"
+        assert run(("a", True, ok), ("start", False, None)) == "warn" and run(("a", True, ok), ("start", False, bad)) == "fail" and run(("a", True, dict(busy=False))) == "warn"
+
+    # one verdict for each run: a stop that passes does not clear a start that failed, and the burn and the ring count
+    js = "const S=require(process.argv[1]),[c,k,b]=JSON.parse(process.argv[2]);const r=S.ownRuns(c,k,'now',b);console.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([n,x])=>[n,S.ownChecks(x).status]))))"
+    def badge(kept, burn=5, **cfg):
+        r = subprocess.run([NODE, "-e", js, str(CAE / "js" / "state.js"), json.dumps([cfg, kept, burn])], capture_output=True, text=True, encoding="utf-8")
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout)["feed"]
+    now = lambda v, **k: dict(base="now", verdict=v, **k)  # noqa: E731
+    fs, every = dict(start=dict()), {k: now("ok") for k in ("feed-sys", "feed-burn", "feed-start", "feed-stop")}
+    assert badge(every, feed_system=fs) == "pass"
+    assert badge({**every, "feed-start": now("fail")}, feed_system=fs) == "fail" and badge({**every, "feed-stop": now("fail")}, feed_system=fs) == "fail"
+    assert badge({**every, "feed-start": dict(base="before", verdict="fail")}, feed_system=fs) == "warn"               # an input changed: not run for these inputs
+    assert badge({**every, "feed-burn": now("fail", burn=5)}, feed_system=fs) == "fail" and badge({**every, "feed-burn": now("fail", burn=30)}, feed_system=fs) == "warn"
+    ring = dict(manifold_shape=dict(), cooling=[dict()])
+    assert badge(every, feed_system=fs, **ring) == "idle" and badge({**every, "manifold-shape": now("fail")}, feed_system=fs, **ring) == "fail"
+    assert badge({"manifold-shape": now("not checked")}, **ring) == "warn"
+    stages, feed = ((CAE / "js" / n).read_text(encoding="utf-8") for n in ("stages.js", "st_feed.js"))
+    assert "if (!mine.superseded) C.keepVerdict(id, base, mine, params)" in stages and "C.task('feed-' + k, 'feed_transient'" in feed and "'feed-tr'" not in feed
 
     # an upstream edit marks the stages downstream of it stale, with the cause; material and vehicle are not downstream of combustion's cooling edit
     sig2 = dict(SIG, cooling="y")
@@ -144,8 +171,8 @@ def test_state_function_rules():
 def test_tree_follows_final_md_order_and_no_stage_colour_in_chrome():
     t = subprocess.run([NODE, "-e", "const S=require(process.argv[1]);console.log(JSON.stringify([S.STAGES.map(s=>s.id),S.TREE.map(g=>g.kids.length)]))", str(CAE / "js" / "state.js")], capture_output=True, text=True, encoding="utf-8")
     ids, kids = json.loads(t.stdout)
-    assert ids == ["combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle"]
-    assert kids == [5, 6, 2, 12, 6, 4, 3, 2, 6, 3]      # cooling: 7 plus roughness, coating, screens, channel fault (round 6), thermocouple planning (round 8)
+    assert ids == ["combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle", "extension"]
+    assert kids == [5, 6, 2, 12, 6, 4, 3, 3, 6, 5, 4]      # cooling: 7 plus roughness, coating, screens, channel fault (round 6), thermocouple planning (round 8)
     css = (CAE / "css" / "cae.css").read_text(encoding="utf-8")
     assert "--mod" in css
     for sel in (".tree", ".tabs", ".menubar", ".ctx", ".dd", ".tb", ".prompt"):
