@@ -447,7 +447,7 @@ def read(folder, window=None):
     node = np.array([0.5 * (avg(f"node{j}a", 1) + avg(f"node{j}b", 1)) for j in range(c.n)])
     port = (avg("port", 1), avg("port", 2))
     res = dict(
-        name=job["name"], cells=job["cells"], cell=job["meta"]["cell"], iterations=round(end / job["dt"]), end=end, window=min(window, end),
+        name=job["name"], ring=dict(job["meta"]["ring"]), cells=job["cells"], cell=job["meta"]["cell"], iterations=round(end / job["dt"]), end=end, window=min(window, end),
         state=job["state"], solver_converged=job.get("converged", False), residuals=job["residuals"],
         flow_over_mean=[float(v) for v in flow / mean], sum_over_total=float(flow.sum() / c.mdot),
         min_over_mean=float(flow.min() / mean), max_over_mean=float(flow.max() / mean),

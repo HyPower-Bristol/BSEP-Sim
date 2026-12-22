@@ -37,7 +37,7 @@ These two figures are estimates and carry no limit.
 | Averaged long enough | as in the time-resolved plan: halves within 0.1 % per channel flow and 0.5 % for the port total. A run outside this makes the comparison NOT CHECKED |
 | Mesh difference | the largest change of a quantity between the two meshes, of either ring being compared |
 | **Even ring: gain in spread** | reported only if it is larger than the mesh difference on both meshes |
-| Even ring: gain in port total pressure | same rule |
+| Even ring: gain in port total pressure | same rule. Since a review on 2026-12-22 the check in the suite also fails an even ring whose port pressure is higher than at the start by more than the mesh difference. The ring here needs less |
 | **Small ring: volume saved** | reported only if the spread and the port total pressure are no higher than those of the start, within the mesh difference, on both meshes |
 | Channel flows against the 1-D rows | within 1.5 % |
 | Port total pressure against the 1-D rows | within 5 % |
