@@ -23,6 +23,7 @@ import io
 import json
 import math
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import yaml
@@ -47,6 +48,7 @@ def density(fluid: str, T: float, p: float) -> float:
     f = fluid.upper()
     if f == "IPA":
         from bsep_sim.props import ipa
+        ipa.check_cold(T)
         return float(ipa.state_Tp(T, p, allow_extrapolation=True).rho)
     if f in ("LOX", "O2", "OXYGEN"):
         from bsep_sim.props import oxygen
@@ -113,6 +115,7 @@ class AsBuilt(_M):
                                          "as channel_width")
     roughness_ra: ChannelValue = Field(None, description="measured channel-surface Ra, m (not um), as channel_width; the "
                                        "march takes one Ra, so a per-station list is averaged (flagged)")
+    roughness_kind: Literal["line", "areal_filtered", "areal"] | None = Field(None, description="what roughness_ra was measured as, see cooling.ra_kind; None = not known")
     channel_circuit: int = Field(0, ge=0, description="which cooling circuit the channel measurements belong to")
     channel_source: str = ""
     cda_fuel: CdAValue | None = None
@@ -281,7 +284,7 @@ class Hardware(_M):
         if ab.roughness_ra is not None:
             v = ab.roughness_ra
             ra = float(np.mean([y for _, y in v])) if isinstance(v, list) else float(v)
-            k["ra"] = ra
+            k["ra"], k["ra_kind"] = ra, ab.roughness_kind
             notes.append(f"as-built Ra {ra * 1e6:.2f} um" + (" (mean of the per-station list: the march takes one Ra)" if isinstance(v, list) else "") + src)
         return EngineConfig.model_validate(d), notes
 

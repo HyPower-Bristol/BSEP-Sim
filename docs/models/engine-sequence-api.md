@@ -34,7 +34,7 @@ transient:
 | `shutdown_ramp` | 0.1 s | time for the pressure and the flows to fall |
 | `fuel_lag` | 0 s | time the fuel keeps flowing after the chamber pressure has halved |
 | `p_hold` | 1 atm | lowest pressure at the jacket outlet. The calculation does not say what holds it |
-| `t_after` | 6.0 s | time calculated after the end of the fire. Use 30 s or more to look for [boiling after a shutdown](transient-regen.md#shutdown-of-the-demo-engine) |
+| `t_after` | not set | time calculated after the end of the fire. Not set, the run goes on [until the coolant cannot get hotter](transient-regen.md#shutdown-window), from 6 to 60 s. Above 60 s it is cut to 60 s |
 | `closeout_thickness` | from `structures` | needed, because the closeout stores heat |
 | `n_stations`, `n_liner` | 40, 5 | stations along the engine and rings through the liner |
 | `re_turb` | 10,000 | Reynolds number above which the flow is fully turbulent |
@@ -94,7 +94,7 @@ cooling:
 | `manifold_dp_entry_exit_bar` | pressure lost in the rings and at the channel ends, which is added to the fuel pressure needed |
 | `manifold_dT_wg_K` | how much hotter the channel with the least flow gets |
 
-In Python, `analysis.transient(result)` returns the same names in `summary`.
+In Python, `analysis.transient(result)` returns the same names in `summary`. `boiling_check` says whether the coolant boils, with [the window that was run](transient-regen.md#shutdown-window).
 
 ```python
 from bsep_sim.engine import analysis, io

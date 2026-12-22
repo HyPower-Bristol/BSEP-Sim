@@ -97,9 +97,29 @@ After the fire the hot metal warms the fuel that is still in the jacket. The tab
 | 3 s | 8.3 s | none | none |
 | 4 s | none | none | none |
 
-"None" covers the 60 s that were calculated for this table with `transient.t_after: 60`. The default is 6 s, which is too short here. With 1 s of flow at 20 bar it stops 0.6 s before the coolant boils and shows no boiling. Set `t_after` to 30 s or more before you rely on a shutdown.
+"None" means that the coolant peaked below its boiling point. The run goes on until that is certain, as described [below](#shutdown-window). A run that stops 6 s after the fire ends 0.6 s before the coolant boils in the case with 1 s of flow at 20 bar.
 
 Let the fuel run on after the LOx closes, or push it out with nitrogen.
+
+<a id="shutdown-window"></a>
+### How long the run goes on after the fire
+
+The coolant left in the jacket heats for longer than the wall takes to cool. A run that stops while it still heats says nothing about boiling. With `transient.t_after` not set, the run therefore goes on until no station can get hotter.
+
+- It covers at least 6 s and at most 60 s after the fire.
+- It goes on until the coolant flow and the pressure at the jacket outlet have their last values. That pressure sets the boiling point.
+- A station is settled when the heat left in its liner and ribs cannot take its coolant to the boiling point, nor past the highest temperature seen. This is an energy balance in which the metal and the coolant come to one temperature. While coolant flows, the heat of the stations upstream is added. It is an upper bound, so it can only make the run longer.
+- A `t_after` that you set is kept, with the same rule for the verdict. Above 60 s it is cut to 60 s, and the result says so.
+
+| Boiling check | When |
+|---|---|
+| PASS | no boiling, and no station can get hotter |
+| FAIL | the coolant reaches its boiling point, with the time and the place |
+| NOT CHECKED | the run ends before that is settled, with the temperature, its rate and the margin to boiling. Also when the integrator stops, and when the design has a second cooling circuit, because only the first one is run |
+
+`TransientRun.boiling_check` holds the result. The server returns it under the same name, `bsep transient` prints it, `bsep shutdown` has it as a column and the report shows it in the check table.
+
+**The held pressure is an assumption.** `p_hold` is a floor on the pressure at the jacket outlet, and the result says so. It needs hardware that is not modelled. A relief valve alone does not do it. The outlet runs above the held pressure during the fire, and afterwards the jacket drains through the injector.
 
 ## Verification
 
@@ -108,6 +128,13 @@ Let the fuel run on after the LOx closes, or push it out with nitrogen.
 | Sudden heating of a slab against the exact series | within 0.5 % |
 | Steady state against the cooling march on the same stations | wall within 1.2 K, coolant within 0.07 K |
 | Heat into the coolant against heat from the gas | 1 part in 10,000 |
+| Steps of 0.01 s to the end against the longer steps used after the first 6 s, at 20 bar with 1 or 2 s of flow | coolant within 0.02 K, wall within 0.005 K, same time of boiling |
+| Bound on the coolant temperature, two stations with 500 J/K of metal at 600 K and 2,000 J/K of coolant at 300 K, by hand | 360 K each without flow, 360 and 408 K with flow, same |
+| Heat left in the wall against the rise of the coolant at one station, by hand | hand over software 0.96 to 0.99 |
+
+The hand calculation takes the station at x = 59 mm with 1 s of flow at 20 bar, from 6.20 s to 11.55 s. Per metre and channel the liner gives 1,207 J and half the rib 1,121 J, and the closeout takes 437 J. The coolant, 4.80 mm² at 701 kg/m³ and 3,596 J/(kg K), rises by 156 K. The software gives 163 K. `bsep handcalc --transient` prints this check for any run.
+
+Natural convection in the standing coolant would raise the heat transfer. With 2, 5 and 20 times the coefficient after the flow has stopped, at 20 bar with 2 s of flow, the highest temperature is 436.8, 436.2 and 433.4 K against 437.0 K, because the closeout takes the heat faster too.
 
 ## Validation
 

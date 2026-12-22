@@ -280,6 +280,9 @@ class Cooling(_M):
     roughness: float = Field(0.0, ge=0, description="equivalent sand-grain roughness, m")
     ra: float | None = Field(None, ge=0, le=50e-6, description="measured arithmetic roughness Ra, m: ks from Stimpson "
                              "2016 Eq 9 (LPBF channels); replaces roughness")
+    ra_kind: Literal["line", "areal_filtered", "areal"] | None = Field(None, description="what `ra` was measured as: line (Ra along a line), areal_filtered (Sa of a scanned "
+                                                                       "surface after a waviness filter) or areal (Sa without a filter, closest to the quantity of Eq 9); None = not "
+                                                                       "known. It decides the flag of a smooth channel, the march does not depend on it")
     roof_gable_deg: float = Field(0.0, ge=0, lt=60, description="printed-roof gable angle, deg (teardrop channel); "
                                   "steady march only, the transient and wall-stress models keep the rectangle")
     roof_overhang_deg: float | None = Field(None, gt=0, lt=80, description="channel roof shaped along the engine so that no "
@@ -534,7 +537,8 @@ class Transient(_M):
     p_hold: float = Field(101325.0, gt=0, description="floor on the jacket outlet pressure, Pa abs: 1 atm = open to "
                                                       "the chamber; higher = a back-pressure (relief) element at the "
                                                       "jacket outlet that keeps the coolant pressurised at shutdown")
-    t_after: float = Field(6.0, gt=0, le=MAX_TIME, description="time simulated after cut-off, s")
+    t_after: float | None = Field(None, gt=0, le=MAX_TIME, description="time simulated after cut-off, s; None = until the coolant left in the jacket "
+                                                          "cannot get hotter or boils, at least 6 s. The longest run is 60 s in both cases")
     soak_time: float | None = Field(None, gt=0, le=3600, description="heat soak-back and boil-off of the coolant left in the jacket: seconds "
                                     "simulated after the coolant flow has stopped, at the pressure p_hold (None = off)")
     ael_file: str | None = Field(None, description="ael: HDF5 path")

@@ -213,18 +213,7 @@ A real design would not end with a FAIL. The coolant can be kept from boiling by
 
 1. Copy the file `configs/demo_3kN_40bar.yaml` to `configs/my_engine.yaml` and open the copy in a text editor.
 2. Change the name in it to `name: my_engine`, so that the results get their own folder.
-3. Add one line to the `transient` block, with the same indent as the others.
-
-    ```yaml
-    transient:
-      profile: ramp
-      burn: 5.0
-      t_after: 30.0        # calculate 30 s after the fire
-    ```
-
-    Without it the calculation stops 6 s after the fire. The hot metal can take longer than that to boil the coolant, and a run that stops too early shows no boiling.
-
-4. Compare shutdowns. This tries three times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The six cases take a few minutes.
+3. Compare shutdowns. This tries three times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The six cases take a few minutes.
 
     ```bash
     bsep shutdown configs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
@@ -238,21 +227,21 @@ A real design would not end with a FAIL. The coolant can be kept from boiling by
 
     Times count from the start and the fire ends at 5 s. At 20 bar the coolant boils at 460 K, so the last case has 23 K to spare. A run of 60 s gives the same highest temperature.
 
-5. Put that case into the design, with two more lines in the `transient` block.
+4. Put that case into the design, with two more lines in the `transient` block and the same indent as the others.
 
     ```yaml
       fuel_lag: 2.0        # the fuel flows on for 2 s
       p_hold: 20.0e5       # the jacket outlet is held at 20 bar, in Pa
     ```
 
-6. Check the file and build its report.
+5. Check the file and build its report.
 
     ```bash
     bsep check configs/my_engine.yaml
     bsep report configs/my_engine.yaml
     ```
 
-A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS for the 30 s that were calculated, and the table has no FAIL left. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
+A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS, because the calculation goes on until the coolant cannot get hotter, and the table has no FAIL left. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
 
 !!! warning "This engine still cannot be made"
     The table in the report has no row for the face layout of the injector. Step 6 showed that the fuel inlets cut into the LOx post, so this injector cannot be built. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them. Always look at the Injector stage as well as the report.

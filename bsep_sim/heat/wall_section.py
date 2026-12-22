@@ -22,6 +22,7 @@ from scipy.sparse.linalg import spsolve
 # K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py): the demo
 # engine and the largest one. Another design can differ by more
 ONE_D_LOW_DEMO, ONE_D_LOW = 28.0, 80.0
+ONE_D_HIGH = 13.0                       # K, the other way round on the LOX/RP-1 example, where the march is hotter
 ONE_D_NOTE = (f"one-dimensional value, can read low: 2-D conduction is {ONE_D_LOW_DEMO:.0f} K hotter at the hottest point of the demo engine and {ONE_D_LOW:.0f} K on the LOX/methane example, "
               f"the largest of the example designs and no bound for another design, so a margin under {ONE_D_LOW:.0f} K is not a clear pass")
 ONE_D_FLAG = f"HOT WALL: {ONE_D_NOTE}. screens.wall_section gives the 2-D value of this design"

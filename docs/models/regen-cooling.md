@@ -92,6 +92,37 @@ The march runs on a contour made of a cylinder, a chamber arc, a convergent cone
 
 The two parabola angles are inputs. Fig. 4-14 of the book gives them for area ratios of 5 and above, digitised to ±0.7° in `data/extracted/nozzle/`. The cylinder length is solved so that the chamber volume matches `l_star`.
 
+<a id="smooth-channels"></a>
+### Channel roughness and the pressure drop
+
+Roughness Ra becomes friction through ks/D_h = 18 Ra/D_h − 0.05 (Stimpson et al. 2016, Eq. 9). Below Ra/D_h = 0.0028 this gives a perfectly smooth wall. Compared with water flow measured in 45 printed channels of 2.5 to 3 mm (P. R. Gradl, dissertation, TU Delft and NASA MSFC, 2025, [NTRS 20250001477](https://ntrs.nasa.gov/citations/20250001477), Tables 7.5 and 7.6, Fig 12.3), the pressure drop reads low or high depending on which roughness is entered:
+
+| Roughness entered (`cooling.ra_kind`) | Channels | Pressure drop, predicted over measured |
+|---|---|---|
+| Sa over the surface, no filter (`areal`) | 45 | from 0.96 to 2.62, medians 1.43 as built to 2.07 polished |
+| Sa over the surface, 0.8 mm filter (`areal_filtered`) | 45 | from 0.70 to 1.50, 1.14 in the median as built, 6 channels below 0.8 |
+| the same, Sa/D_h below 0.0044 | 25 | median 0.91, from 0.70 to 1.47 |
+| Ra along a line, 0.8 mm filter (`line`), Ra/D_h below 0.0044 | 26 | median 0.75, from 0.57 to 0.99 |
+| the same, above 0.0044 | 19 | median 1.01, from 0.77 to 1.19 |
+| none, a smooth wall | 45 | median 0.45, from 0.22 to 0.99, 0.26 in the median as built |
+
+- **Which one the model takes is open.** Stimpson fitted Eq. 9 to a roughness of the surface from an optical profilometer, with the waviness removed and no cut-off given. That lies between the two areal values, so the drop can read low or high: from 0.70 for the lowest channel with the filter to 2.07 in the median of the polished ones without it. Ra along a line is 1.5 to 4.2 times smaller than the unfiltered Sa on these channels, and with it the drop reads lower still.
+- **The flag.** A circuit with a station below Ra/D_h = 0.0044 gets the flag "JACKET PRESSURE DROP CAN READ LOW OR HIGH". The flag gives the pressure drop of the circuit, and what it would be at the median and at the lowest ratio of its kind of roughness. A kind that is not given takes the ratios of the line roughness, the lowest. A line roughness, or no roughness at all, reads "CAN READ LOW". An areal roughness without a filter gets no flag, because no channel was below 0.96. A sand-grain `roughness` in the config does not go through Eq. 9 and gets no flag.
+- **`as_built.roughness_kind`** says the same for a measured engine. The march does not depend on either.
+- **Where it goes.** The report, the datasheet, the cooling page, studies, sensitivity, throttle map, fire, plan, envelope, cold flow and feed budget. A measured jacket pressure drop in the as-built hardware file replaces the model's, and then the test-day results carry no flag.
+- **Spare pressure.** `fuel_jacket_dp_add_median` and `fuel_jacket_dp_add_max` (`ox_…` for a LOX jacket) hold the pressure that the median and the lowest ratio would add. A spare supply pressure smaller than the second is not a clear pass:
+
+| Where | A smaller spare pressure reads |
+|---|---|
+| Cooling page | Check |
+| `bsep fire`, plan, envelope | caution |
+| Study, optimiser | within the limits but NOT CHECKED |
+| Report | REVIEW |
+| Datasheet | NOT A CLEAR PASS |
+
+- **By hand**, LOX/methane example, no roughness set: 17.7 bar at the lowest ratio is 17.7/0.22 = 80.5 bar, 63 bar more. The spare fuel pressure is 6.3 bar. As-built channel AB-57 at 0.095 kg/s: Re = 39,000, Haaland gives f = 0.0219 for a smooth wall against 0.0857 measured on a size of 2.233 mm, so the ratio is 0.0219/2.433 × 2.233/0.0857 = 0.23.
+- **What the source does not cover.** The channels were built vertically by powder-fed deposition in NASA HR-1, and the flow was water at Reynolds numbers of 17 000 to 123 000. A machined channel is smooth, and the comparison says nothing about it. No constant of the model is changed. The [comparison](../verification/printed-channel-friction.md) has its own page.
+
 <a id="coolant-reynolds-number"></a>
 ### Coolant Reynolds number
 

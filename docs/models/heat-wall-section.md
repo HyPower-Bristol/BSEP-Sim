@@ -49,12 +49,13 @@ Difference to the march, K:
 | 2 kN LOX/RP-1 | -13 | +111 | injector end |
 | 2 kN N2O/ethanol | +15 | +114 | injector end |
 | 2 kN N2O/IPA | +3 | +102 | injector end |
+| `e4_like`, no closeout thickness | +38 | +66 | injector end |
 
 The gap at the hottest point is large where the coolant coefficient is high (methane, 49 kW/m²K). Under wide ribs in the chamber it is 100 to 235 K, at places that stay cooler than the throat in these designs.
 
 ### While the option is off
 
-The hot wall is then a one-dimensional value, and the result says so. It reads 28 K low at the hottest point of the demo engine and 80 K low on the LOX/methane example. 80 K is the largest gap among the example designs. It is no bound for another design, which can differ by more, so a design with a wall margin near 80 K needs the option on. A margin under 80 K to the limit is not a clear pass:
+The hot wall is then a one-dimensional value, and the result says so. At the hottest point it reads from 13 K high (LOX/RP-1) to 80 K low (LOX/methane) in the example designs, and 28 K low on the demo engine. 80 K is the largest gap among the example designs. It is no bound for another design, which can differ by more, so a design with a wall margin near 80 K needs the option on. A margin under 80 K to the limit is not a clear pass:
 
 | Where | A smaller margin reads |
 |---|---|

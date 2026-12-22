@@ -338,6 +338,7 @@ def test_the_report_does_not_pass_a_small_margin():
         d = SimpleNamespace(res=res, cfg=c, injector=None, registry=None, stress=None, band=None, run=None)
         return next(r for r in document.checks(d) if r[0] == "Hot-wall temperature")
     assert row()[3] == "REVIEW" and "one-dimensional" in row()[1]
+    assert "from 13 K high to 80 K low" in row()[1] and "28" not in row()[1]             # the span of the example designs at their hottest point
     assert row(T_wg_max=1100.0)[3] == "PASS"
     assert row(T_wg_max=1200.0, wall2d_T_wg_max=1230.0)[3] == "PASS" and row(wall2d_T_wg_max=1260.0)[3] == "FAIL"
 

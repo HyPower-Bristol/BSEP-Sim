@@ -850,6 +850,8 @@ def _dispatch(a, cfg):
         run = transient(res, tcfg)
         out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient")
         _print_kv(run.summary)
+        b = run.boiling_check
+        print(f"\nboiling: {b['status']}. {b['text']}" + (f"\n  {b['hold']}" if b["hold"] else ""))
         _flags(run.flags)
         if a.stress:
             rows = startup_stress(res, run)

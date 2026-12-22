@@ -149,12 +149,15 @@ def checks(d):
         end, held = registry.strength_end(cfg), registry.get(cfg.liner).T_wg_limit
         end = held if end is None and not cfg.liner.startswith("IN718") else end if held is None or end is None else min(end, held)
         if end is not None:
-            from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
+            from bsep_sim.heat.wall_section import ONE_D_HIGH, ONE_D_LOW, section_value
             two, one_d = section_value(res)
             top, close = max(sm["T_wg_max"], two or 0.0), one_d and end - sm["T_wg_max"] < ONE_D_LOW
-            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low in the example designs and more in another" if two is None else f", 2-D section {num(two)} K"),
+            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, from {ONE_D_HIGH:.0f} K high to {ONE_D_LOW:.0f} K low at the hottest point of the example designs, no bound for another design" if two is None else f", 2-D section {num(two)} K"),
                 f"below the end of the strength data ({end:.0f} K); life is a separate check",
                 "FAIL" if top > end else "REVIEW" if close else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
+        from bsep_sim.engine.analysis import SOOT_TEXT, soot_layer
+        if soot_layer(cfg):
+            add("Soot layer on LOX/RP-1", f"q max {num(sm['q_max'] / 1e6)} MW/m2, T_wg max {num(sm['T_wg_max'])} K", SOOT_TEXT, "REVIEW", "Cooling")
         if "coolant_Re_min" in sm:
             from bsep_sim.report.datasheet import coolant_range
             v, crit, why = coolant_range(res)
@@ -182,11 +185,14 @@ def checks(d):
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")
     if cfg.feed is not None:
+        from bsep_sim.engine.analysis import jacket_dp_short
+        low = {p: jacket_dp_short(sm, p) for p in ("fuel", "ox")}
         for prop in ("fuel", "ox"):
             m = sm.get(f"{prop}_p_margin")
             if m is not None:
                 add(f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure", f"margin {num(m / 1e5, 3)} bar",
-                    ">= 0 at the delivery limit (feed block)", "PASS" if m >= 0 else "FAIL", "Feed")
+                    ">= 0 at the delivery limit (feed block)" + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
+                    "FAIL" if m < 0 else "REVIEW" if low[prop] and m < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:
@@ -209,10 +215,9 @@ def checks(d):
             add("Cooling relies on the model's over-prediction", nd["note"], held,
                 "PASS" if "no residual needed" in nd["note"] else "NO DATA", "Residual band")
     if d.run is not None:
-        s = d.run.summary
-        boil = s["bulk_boiling_t_s"]
-        add("Transient: coolant bulk boiling", "none" if boil != boil else f"from t = {boil:.2f} s",
-            "no bulk boiling (boiling is not modelled)", "PASS" if boil != boil else "FAIL", "Transient")
+        s, b = d.run.summary, d.run.boiling_check
+        add("Transient: coolant bulk boiling", f"from t = {b['t_boil_s']:.2f} s" if b["status"] == "FAIL" else "none" if b["status"] == "PASS" else "not decided",
+            f"no bulk boiling until the coolant left in the jacket cannot get hotter. {b['text']}" + (f". Note that {b['hold']}" if b["hold"] else ""), b["status"], "Transient")
         add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "reported (onset of nucleate boiling)",
             "INFO" if s["superheat_time_s"] == 0 else "REVIEW", "Transient")
     if d.stress:
@@ -318,6 +323,7 @@ def layout(d) -> Doc:
                          num(k.T_in), num(ci["T_out"]), num(ci["Q"] / 1e3)])
         doc.table(["circuit", "coolant", "channels", "layout", "direction", "mdot kg/s", "p in bar", "p out bar",
                    "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)))
+        doc.flags([x for x in res.flags if x.startswith("JACKET PRESSURE DROP")])
         from bsep_sim.materials import registry
         lim = registry.strength_end(cfg)
         doc.fig("wall_temperatures", fg.wall_temperatures(res, d.band, lim),
@@ -411,7 +417,7 @@ def layout(d) -> Doc:
               "for unlisted line and valve losses.")
         doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar"], rows,
                   num_cols=[1, 2, 3, 4])
-        doc.flags([x for x in res.flags if x.startswith("FEED")])
+        doc.flags([x for x in res.flags if x.startswith(("FEED", "JACKET PRESSURE DROP"))])
 
     doc.h("Injector", "injector")
     if d.injector is None:
@@ -458,6 +464,7 @@ def layout(d) -> Doc:
     if d.run is None:
         doc.p("Not run: " + d.transient_note.removeprefix("not run: ") + ".")
     else:
+        from bsep_sim.engine.analysis import T_AFTER_MIN as an_min
         doc.p("Circuit 0 from the cold wall through start-up, firing and shutdown (analysis.transient). Profile: "
               + d.transient_note + ".")
         doc.fig("transient", fg.transient(d.run), "Normalised chamber pressure and coolant flow (top); wall, "
@@ -473,6 +480,11 @@ def layout(d) -> Doc:
                "post_cutoff_Tb_max_K": ("coolant T max after cut-off", "K")}
         doc.table(["quantity", "value", "unit"], [[lab.get(k, (k, ""))[0], num(v), lab.get(k, (k, ""))[1]]
                                                   for k, v in s.items()], num_cols=[1], cls="kv")
+        b = d.run.boiling_check
+        if b["after_cutoff_s"] is not None:
+            doc.p(f"Window: the run ends {b['after_cutoff_s']:.1f} s after cut-off" + (", as set in the config." if b["t_after_typed_s"] is not None else
+                  f". It goes on until the coolant left in the jacket cannot get hotter or has boiled, at least {an_min:.0f} s and at most {b['longest_s']:.0f} s.")
+                  + f" Boiling: {b['status']}. {b['text']}." + (f" Note that {b['hold']}." if b["hold"] else ""))
         doc.flags(d.run.flags)
         doc.h3("Start-up stress")
         if d.stress is None:

@@ -110,5 +110,6 @@ def write_transient(run, out_dir) -> Path:
             w.writerow(list(soak))
             w.writerows(zip(*[v.tolist() for v in soak.values()]))
     (out / "transient_summary.json").write_text(json.dumps(run.summary, indent=2), encoding="utf-8")
+    (out / "transient_boiling.json").write_text(json.dumps(run.boiling_check, indent=2), encoding="utf-8")
     (out / "transient_flags.txt").write_text("\n".join(run.flags) + "\n", encoding="utf-8")
     return out

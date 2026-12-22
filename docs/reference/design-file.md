@@ -109,6 +109,7 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].split_outside` | Channel split span [x1, x2] / r_t. [x1, x2] / throat radius: each channel is split in two upstream of x1 and downstream of x2 (n_channels counts them unsplit, at the throat). Single layout only |  |  |
 | `cooling[].roughness` | Equivalent sand-grain roughness | m | `0` |
 | `cooling[].ra` | Measured arithmetic roughness Ra, m: ks from Stimpson 2016 Eq 9 (LPBF channels). Replaces roughness | m |  |
+| `cooling[].ra_kind` | That roughness was measured as. What `ra` was measured as: line (Ra along a line), areal_filtered (Sa of a scanned surface after a waviness filter) or areal (Sa without a filter, closest to the quantity of Eq 9). None = not known. It decides the flag of a smooth channel, the march does not depend on it |  |  |
 | `cooling[].roof_gable_deg` | Printed-roof gable angle, deg (teardrop channel). Steady march only, the transient and wall-stress models keep the rectangle | ° | `0` |
 | `cooling[].roof_overhang_deg` | Shallowest channel roof allowed, from horizontal. Channel roof shaped along the engine so that no roof face is closer than this to horizontal, deg. Replaces roof_gable_deg | ° |  |
 | `cooling[].roof_overhang_points` | [[x / throat radius, deg], ...]: the roof overhang limit varying along the axis (the printed 3-D channel needs more than the slope rule gives where the wall curves). Replaces the number in roof_overhang_deg, which stays the switch |  |  |
@@ -428,7 +429,7 @@ Start and shutdown. See [Transient and manifold settings](../models/engine-seque
 | `transient.shutdown_ramp` | Time for the pressure and flows to fall |  | `0.1` |
 | `transient.fuel_lag` | Coolant flow held at nominal this long after Pc &lt; 50 %, s |  | `0` |
 | `transient.p_hold` | Floor on the jacket outlet pressure, Pa abs: 1 atm = open to the chamber. Higher = a back-pressure (relief) element at the jacket outlet that keeps the coolant pressurised at shutdown |  | `101325` |
-| `transient.t_after` | Time simulated after cut-off, s |  | `6` |
+| `transient.t_after` | Time simulated after cut-off, s. None = until the coolant left in the jacket cannot get hotter or boils, at least 6 s. The longest run is 60 s in both cases |  |  |
 | `transient.soak_time` | Heat soak-back and boil-off of the coolant left in the jacket: seconds simulated after the coolant flow has stopped, at the pressure p_hold (None = off) |  |  |
 | `transient.ael_file` | Ael: HDF5 path |  |  |
 | `transient.channels` | Ael: channel ids for pc, fuel_mdot, ox_mdot (inj_p is not used) |  | `{"pc": "PTX101", "fuel_mdot": "M730", "ox_mdot": "M801", "inj_p": "PTX105"}` |
