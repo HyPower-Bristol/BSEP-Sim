@@ -56,7 +56,7 @@ Find the model behind a number, its equations and how it compares with measureme
 <a class="st-material" href="guide/material.md"><b>:stage-material: 3 Material</b>Liner alloy and its temperature limit</a>
 <a class="st-cooling" href="guide/cooling.md"><b>:stage-cooling: 4 Cooling</b>Wall and coolant temperature, pressure drop</a>
 <a class="st-structure" href="guide/structure.md"><b>:stage-structure: 5 Structure</b>Yield, ratcheting, life, proof and burst</a>
-<a class="st-injector" href="guide/injector.md"><b>:stage-injector: 6 Injector</b>Swirl elements, face layout, chug screen</a>
+<a class="st-injector" href="guide/injector.md"><b>:stage-injector: 6 Injector</b>Element types, face layout, stability screens</a>
 <a class="st-feed" href="guide/feed.md"><b>:stage-feed: 7 Feed</b>Pressure to spare, lines, tanks, start and stop</a>
 <a class="st-igniter" href="guide/igniter.md"><b>:stage-igniter: 8 Igniter</b>No calculation yet</a>
 <a class="st-make" href="guide/make.md"><b>:stage-make: 9 Make</b>Print checks, contour and channels for CAD</a>
