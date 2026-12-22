@@ -1092,6 +1092,9 @@ TASKS.update(_igniter_tasks.TASKS); DESCRIPTIONS.update(_igniter_tasks.DESCRIPTI
 from bsep_sim.server import stand_tasks as _stand_tasks  # noqa: E402  (test stand: records, limits, expected readings)
 TASKS.update(_stand_tasks.TASKS); DESCRIPTIONS.update(_stand_tasks.DESCRIPTIONS)
 
+from bsep_sim.server import result_view_tasks as _result_view_tasks  # noqa: E402  (wall map, heat balance, cooling circuit, map over two inputs)
+TASKS.update(_result_view_tasks.TASKS); DESCRIPTIONS.update(_result_view_tasks.DESCRIPTIONS)
+
 
 def run_task(name, cfg, params, ctx=None):
     if name not in TASKS:

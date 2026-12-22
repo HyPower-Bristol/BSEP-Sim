@@ -24,6 +24,7 @@ functions as the UI and the Python API.
   hazard     separation distances of a stand and the size of an oxygen spill (docs/models/stand.md)
   water      plan of a run with water in the jacket to measure the heat load (docs/models/stand.md)
   readings   expected instrument readings of a fire and the errors of its results (docs/models/stand.md)
+  view       wall temperature map, heat balance, cooling circuit by station, map over two inputs (docs/models/result-views.md)
   throttle   fixed hardware at other chamber pressures
   propellants  propellant pairs side by side at their best O/F (docs/models/propellants.md)
   export     contour and channel CSV and DXF
@@ -375,6 +376,8 @@ def parser():
     se.add_argument("--json", default=None, help="also write the full result as JSON")
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
+    from bsep_sim.engine.result_views import add_cli as _add_view
+    _add_view(sub)
     from bsep_sim.engine.presets import add_cli as _add_presets
     _add_presets(sub)
     from bsep_sim.feed.cli import add_cli as _add_feed
@@ -891,6 +894,9 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), rows)
             print(f"written to {a.out}")
+    elif a.cmd == "view":
+        from bsep_sim.engine.result_views import cli_main as _view
+        return _view(a, cfg)
     elif a.cmd == "uncooled":
         from bsep_sim.engine.analysis import analyze
         from bsep_sim.heat import uncooled as unc

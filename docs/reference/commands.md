@@ -393,6 +393,23 @@ bsep uncooled CONFIG [options]
 | `--T-limit K` | Highest wall temperature allowed. Left out, it is the end of the conductivity data |  |
 | `-o, --out OUT` | CSV path of the wall along the axis |  |
 
+### bsep view
+
+A finished result as a wall map, a heat balance, the cooling circuit by station or a map over two inputs.
+
+```bash
+bsep view CONFIG SHOW [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--circuit N` | Cooling circuit, from 1 | `1` |
+| `--fire` | Heat-balance: also the heat of the whole transient, with what the wall keeps |  |
+| `--x NAME FROM TO N` | Map: first input, one of pc, of, eps, l_star, contraction, helix, height, width, wall |  |
+| `--y NAME FROM TO N` | Map: second input |  |
+| `--result isp\|thrust\|T_wg\|dp\|T_out` | Map: the result shown | `isp` |
+| `-o, --out OUT` | CSV path |  |
+
 ### bsep rules
 
 Sizing checks against published rules of thumb: injector drop, L\*, stay time, contraction, angles, coolant Re.

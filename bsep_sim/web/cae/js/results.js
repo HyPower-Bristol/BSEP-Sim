@@ -257,7 +257,7 @@
     const id = pid(); if (!id || A.tab !== 'results') return; const c = q('#content'), nat = q('#nat'); if (!c || !nat) return; if (!T1()) { nat.innerHTML = '<div class="natpage">' + wait('Waiting for the first calculation') + '</div>'; return; }
     const ae = document.activeElement; if (ae && nat.contains(ae) && ae.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(ae.type)) return;
     const st = window.scrollY; C.clearCharts(); C.onCursor(C.natCursor); let p; try { p = PG[id](); } catch (e) { console.error(e); p = { html: '<div class="banner bad">' + GL.fail + '<span>' + H(e.message) + '</span></div>' }; }
-    nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + p.html + '</div>'; wire(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
+    nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + p.html + '</div>'; wire(nat); if (p.wire) p.wire(nat); if (p.draw) { try { p.draw(); } catch (e) { console.error(e); } } window.scrollTo(0, st); C.natCursor(A.cursor);
   };
   const dbRender = (() => { let t; return () => { clearTimeout(t); t = setTimeout(render, 140); }; })();
   const segs = (root, sel, f) => qa('[' + sel + ']', root).forEach(sg => qa('button', sg).forEach(b => b.onclick = () => f(b.dataset.v)));
@@ -283,7 +283,11 @@
   };
   const TITLES = { 'r:charts': 'Results: Charts', 'r:heat': 'Results: Heatmaps', 'r:wall3d': 'Results: 3-D wall', 'r:cfd': 'Results: CFD gallery', 'r:compare': 'Results: Compare designs', 'r:report': 'Results: Report', 'r:datasheet': 'Results: Datasheet', 'r:hand': 'Results: Hand checks', 'r:warn': 'Results: Warnings', 'r:station': 'Results: Station data', 'r:verify': 'Results: Verification' };
   const SHOWS = { 'r:charts': 'cooling', 'r:heat': 'cooling', 'r:wall3d': 'cooling', 'r:compare': 'cooling', 'r:station': 'cooling', 'r:cfd': 'nozzle' };      // wall temperature on the wall pages, Mach on the gas pages, else the stage in use
-  Object.keys(PG).forEach(p => { C.natPages[p] = { title: TITLES[p], stage: SHOWS[p], mount: () => render(), after: () => dbRender() }; });
+  const register = p => { C.natPages[p] = { title: TITLES[p], stage: SHOWS[p], mount: () => render(), after: () => dbRender() }; };
+  Object.keys(PG).forEach(register);
+  /* more pages of this tab from other files (result_views.js): id, title, page() -> { html, draw, wire }, the stage whose field the viewport shows */
+  C.resPage = (id, title, page, stage) => { PG[id] = page; TITLES[id] = title; SHOWS[id] = stage; register(id); };
+  C.resKit = { task, taskBox, legendBar, dt, kv_, needCool, cool, lutAt, render, xr };
   ST.RESULTS.length = 0;
   [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
   ['tier1', 'tier2', 'hand', 'losses', 'load'].forEach(e => engine.on(e, () => { if (pid()) dbRender(); }));
