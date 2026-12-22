@@ -1,0 +1,7 @@
+# jets at Mach 2 to 3, docs/verification/plume-cfd.md
+jet_mach20_medium
+jet_mach20_fine
+jet_mach25_medium
+jet_mach25_fine
+jet_mach30_medium
+jet_mach30_fine
