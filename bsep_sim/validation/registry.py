@@ -264,16 +264,20 @@ def coolant_cht(root):
         m = m[_col(m, "case", pred[c]) == case]
         if m.empty:
             raise ValueError(f"{pred[c]}: no rows for {case}")
+        t = m.iloc[int(m.x.abs().argmin())]
         rows.append(dict(case=case, mesh=mesh, dT_wg_max_K=float(m.T_wg.max() - s["T_wg_max_K"]),
                          dp_pct=float(100 * (abs(m.p.iloc[0] - m.p.iloc[-1]) / s["dp_window_Pa"] - 1)),
                          rise_pct=float(100 * ((m.T_b.max() - m.T_b.min()) / (s["T_out_massavg_K"] - s["T_in_massavg_K"]) - 1)),
-                         h_c_cfd_over_bsep=float(s["throat_h_c_floor_basis_W_m2K"] / m.h_c.iloc[int(m.x.abs().argmin())]),
+                         # Dittus-Boelter gives the mean over the wetted wall. The floor value also holds the ribs: hot-face heat flux over floor minus bulk temperature
+                         h_wetted_cfd_over_march=float(s["throat_h_c_W_m2K"] / t.h_c), h_floor_cfd_over_march=float(s["throat_h_c_floor_basis_W_m2K"] / (t.q / (t.T_wc - t.T_b))),
                          balance_pct=float(100 * max(abs(s["energy_balance_residual"]), abs(s["wall_balance_residual"])))))
     d = pd.DataFrame(rows)
-    out = [r["case"] for r in rows if not CHT_H_BAND[0] <= r["h_c_cfd_over_bsep"] <= CHT_H_BAND[1]]
-    h = f"{d.h_c_cfd_over_bsep.min():.2f} to {d.h_c_cfd_over_bsep.max():.2f} times the march"
-    head = (f"throat h_c does not agree: the CFD gives {h}, limit {CHT_H_BAND[0]} to {CHT_H_BAND[1]}, outside for {', '.join(out)}. " if out
-            else f"throat h_c of the CFD {h}, inside the limit {CHT_H_BAND[0]} to {CHT_H_BAND[1]}. ")
+    lo, hi = CHT_H_BAND
+    out = [r["case"] for r in rows if not lo <= r["h_wetted_cfd_over_march"] <= hi]
+    span = lambda c: f"{d[c].min():.2f} to {d[c].max():.2f}"  # noqa: E731
+    head = (f"throat coolant coefficient over the wetted wall, the quantity of Dittus-Boelter: the CFD gives {span('h_wetted_cfd_over_march')} times the march, limit {lo} to {hi}, "
+            + (f"outside for {len(out)} of {len(rows)} runs. " if out else "inside. ")
+            + f"With the ribs, on the channel floor, both on the same basis: {span('h_floor_cfd_over_march')}. ")
     return ("FAILED" if out else "CROSS-CHECKED", head + f"1-D march, frozen before the runs, vs corrected channel CHT ({', '.join(d.case + ' ' + d.mesh)}): peak hot wall {d.dT_wg_max_K.min():+.0f} to {d.dT_wg_max_K.max():+.0f} K, "
             f"pressure drop {d.dp_pct.min():+.0f} to {d.dp_pct.max():+.0f} %, coolant temperature rise {d.rise_pct.min():+.1f} to {d.rise_pct.max():+.1f} %. "
             "Gas side imposed, IPA properties outside their data at the wall, no measurement. "
