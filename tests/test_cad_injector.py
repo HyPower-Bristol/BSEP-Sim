@@ -18,7 +18,7 @@ from bsep_sim.engine.config import EngineConfig  # noqa: E402
 from bsep_sim.injector import design  # noqa: E402
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
-EXAMPLE = yaml.safe_load((CONFIGS / "example_3kN_40bar_injector_cad.yaml").read_text())
+EXAMPLE = yaml.safe_load((CONFIGS / "example_3kN_40bar_injector_cad.yaml").read_text(encoding="utf-8"))
 
 
 def _cfg(change=lambda i: None):
