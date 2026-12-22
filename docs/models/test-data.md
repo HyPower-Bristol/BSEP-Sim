@@ -63,6 +63,7 @@ The proposed map goes by the headers only. Nothing is guessed when the file is r
 | Rows with the same time stamp | averaged, so every row counts. The note says how many rows gave how many values |
 | A time stamp that stretches the record to more than 10 steps per sample | refused, with its row in the file |
 | Time that runs backwards | refused, with the place |
+| A long file | read in pieces, and only the columns of the map. A file of 97 MB with a million rows needs 0.46 GB |
 | A channel that goes below absolute zero | NOT CHECKED: the unit, scale or offset is wrong |
 
 <a id="window"></a>
@@ -100,6 +101,12 @@ The ± is the 95 % scatter of the mean, from the standard deviation about a stra
 
 Compare with the prediction needs the ambient pressure, because the predicted thrust depends on it. It sends the file, its map and the window to After the fire, which gives the residuals and the inferred values ([test day](test-day.md)).
 
+Thermocouples in the wall can be turned into a heat flux, and the burn can be filtered for flows and c\* efficiency: see [heat flux from wall thermocouples](inverse-heat-flux.md).
+
+What a camera saw can be added as markers: see [camera clip](camera-clip.md).
+
+A position along the wall (`x`) in the map means a thermocouple on the cold face of the liner: After the fire compares it with that temperature. Leave it out for one inside the wall.
+
 <a id="overlay"></a>
 ## Prediction over the record
 
@@ -136,7 +143,7 @@ The CSV holds the source in lines that start with `#`, then one table. The workb
 
 That is enough to work the result out again: `channel_map_json` is the map that `--map` takes. A test does so from each of the three.
 
-Text that a spreadsheet would run as a formula is written as text, also in the lines that start with `#`.
+Text that a spreadsheet would run as a formula is written as text, also in the lines that start with `#` and in column names that hold a comma, semicolon, tab or bar.
 
 ## Verification
 

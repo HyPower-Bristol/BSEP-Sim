@@ -44,4 +44,6 @@ VALIDATED-WITH-RESIDUAL does not mean that the model is accurate. Read the numbe
 
 The command lists more names. Those on CFD of nozzles, coolant channels and injectors are PENDING. Those on fires of other teams are PENDING in the public version, because the data are not in it. The rest compare a test case that this manual does not describe.
 
+Every single value measured in a fire, next to its prediction, is on [held fires](fires.md).
+
 A test entry only looks for the test in the test file. Run `pytest` to know that it passes.

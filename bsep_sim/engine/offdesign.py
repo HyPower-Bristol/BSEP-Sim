@@ -39,7 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
+from bsep_sim.engine.hardware import Hardware, density, n2o_model, orifice_dp, orifice_flow
 from bsep_sim.textio import WORK
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 
@@ -159,6 +159,8 @@ class Cstar:
 
     def __init__(self, cfg: EngineConfig, p_amb, fuel_T, ox_T, ox_p):
         o = cfg.operating
+        if ox_T is None and o.oxidizer == "N2O":                     # CEA has no default state for it: the one of the design
+            ox_T, ox_p = o.ox_T, o.ox_p
         self.kw = dict(dfh_source=o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=p_amb, fuel_T=fuel_T,
                        fuel=o.fuel, ox=o.oxidizer, ox_T=ox_T, ox_p=ox_p)
         self.eps = cfg.chamber.eps if not cfg.chamber.contour_xr else None
@@ -410,9 +412,11 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         add("nozzle separation (pe / p_sep)", "pe_over_psep", 1.0, "min", "-",
             "Schmucker criterion (docs/models/nozzle-separation.md): below 1 the nozzle separates", L.separation_margin,
             note=ls.get("separation_margin", ""))
+    for x in q.get("old_area") or []:
+        out.append(LimitCheck("area of the " + x.split("the ", 1)[1].split(" area")[0], None, None, None, "mm2", "max", "not checked", None, None, "the hardware file against the area the code gives now", x))
     for side, b in (q.get("boiling") or {}).items():
         out.append(LimitCheck(f"{'fuel' if side == 'fuel' else 'oxidiser'} boiling at the injector", None if b["p_vap"] is None else b["p_vap"] / BAR, b["pc"] / BAR, None, "bar", "max",
-                              "ok" if b["state"] == "liquid" else "not checked", None if b["p_vap"] is None else (b["pc"] - b["p_vap"]) / BAR, None if b["p_vap"] is None else b["p_vap"] / b["pc"],
+                              "ok" if b["held"] else "not checked", None if b["p_vap"] is None else (b["pc"] - b["p_vap"]) / BAR, None if b["p_vap"] is None else b["p_vap"] / b["pc"],
                               "vapour pressure at the injection temperature against the chamber pressure (docs/models/injector-n2o.md)", "" if b["state"] == "liquid" else b["text"]))
     cs = q.get("chug_state")
     if cs is not None:
@@ -539,6 +543,9 @@ class _Ctx:
                 v, note = getattr(inf, f"cda_{side}"), inf.source + " (hot-fire injector dP)"
             setattr(self, f"cda_{side}", v)
             self.prov[f"cda_{side}"] = note
+        self.old_area = hw.old_n2o_area(injector=inf is None or not inf.cda_ox)
+        self.flags += self.old_area
+        self.n2o = n2o_model(cfg) if cfg.operating.oxidizer == "N2O" else None
         self.k_f, self.k_o = hw.k_lines_fuel, hw.k_lines_ox
         self.orif_f = S.jacket_orifice_cda or hw.orifice_cda_fuel
         self.orif_o = hw.orifice_cda_ox
@@ -581,6 +588,13 @@ class _Ctx:
     def rho_o(self, p):
         T = self.T_ox
         return density("LOX" if self.hw.config.operating.oxidizer == "LOX" else "N2O", T, p)
+
+    def dp_inj_ox(self, pc, mo, rho=None):
+        """Drop over the oxidiser injector holes: the liquid formula, or the two-phase flux of the injector sizing for N2O."""
+        if self.n2o:
+            from bsep_sim.injector import n2o
+            return n2o.drop(mo / self.cda_ox, self.T_ox, pc, self.n2o)
+        return orifice_dp(self.cda_ox, rho or self.rho_ox or self.rho_o(1.2 * pc), mo)
 
     def dp_jac(self, mf):
         if self.water or not self.cooled:
@@ -626,7 +640,7 @@ class _Ctx:
     def ox_req(self, pc, mo):
         if self.cda_ox is None:
             raise ValueError("this hardware has no oxidiser CdA (none designed or measured)")
-        p = pc + orifice_dp(self.cda_ox, self.rho_ox or self.rho_o(1.2 * pc), mo) + self.k_o * mo ** 2
+        p = pc + self.dp_inj_ox(pc, mo) + self.k_o * mo ** 2
         if self.orif_o:
             p += orifice_dp(self.orif_o, self.rho_ox or self.rho_o(1.2 * pc), mo)
         return p + self._uncooled_path("ox", mo, self.rho_ox or self.rho_o(1.2 * pc))
@@ -824,7 +838,7 @@ class _Ctx:
         d["losses"] = None
         if S.p_jacket_out is not None:
             dp_inj_f, dp_orif_f = S.p_jacket_out - pc, 0.0
-        dpo = orifice_dp(self.cda_ox, self.rho_ox or self.rho_o(1.2 * pc), mo) if self.cda_ox else 0.15 * pc
+        dpo = self.dp_inj_ox(pc, mo) if self.cda_ox else 0.15 * pc
         dpo_orif = orifice_dp(self.orif_o, self.rho_ox or self.rho_o(1.2 * pc), mo) if self.orif_o else 0.0
         d["feed"] = dict(p_fuel_delivery=hw.stand.p_fuel_max, p_ox_delivery=hw.stand.p_ox_max,
                          dp_inj_over_pc_fuel=max(dp_inj_f / pc, 1e-6), dp_inj_over_pc_ox=max(dpo / pc, 1e-6),
@@ -1180,7 +1194,7 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
     for it in range(max_iter):
         pc, mf, mo = ctx.algebra()
         of = mo / mf
-        ctx.rho_ox = ctx.rho_o(pc + (orifice_dp(ctx.cda_ox, ctx.rho_o(1.2 * pc), mo) if ctx.cda_ox else 0.2 * pc))
+        ctx.rho_ox = ctx.rho_o(pc + (ctx.dp_inj_ox(pc, mo, ctx.rho_o(1.2 * pc)) if ctx.cda_ox else 0.2 * pc))
         if S.p_jacket_out is not None:
             dp_inj_f = S.p_jacket_out - pc
             if dp_inj_f <= 0:
@@ -1245,7 +1259,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                             isp_sl=isp, isp_basis=basis, cstar_ideal=float(res.perf.cstar), cstar=float(res.cstar),
                             eta_cstar=eta_v, cf_amb=float(res.cf_amb), thrust_ideal_1d=float(res.perf.cf_amb * res.cstar * res.mdot),
                             tc_ideal=float(res.perf.tc), A_t_m2=ctx.At)
-    dp_o = orifice_dp(ctx.cda_ox, ctx.rho_ox, mo) if ctx.cda_ox else None
+    dp_o = ctx.dp_inj_ox(pc, mo) if ctx.cda_ox else None
     dp_f = dp_inj_f if (ctx.cda_fuel or S.p_jacket_out) else None
     pred.injector = dict(dp_fuel=dp_f, dp_ox=dp_o, dp_fuel_over_pc=None if dp_f is None else dp_f / pc,
                          dp_ox_over_pc=None if dp_o is None else dp_o / pc, rho_fuel=ctx.jm["rho"], rho_ox=ctx.rho_ox,
@@ -1276,13 +1290,16 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
         if given is not None and req is not None:
             pred.feed[f"p_{side}_balance_error"] = req - given
     # thermal
-    q = dict(pc=pc, mdot_fuel=mf, mdot_ox=mo, thrust=F, p_fuel_req=fuel_sup, p_ox_req=ox_sup, supply_missing=miss)
+    q = dict(old_area=ctx.old_area, pc=pc, mdot_fuel=mf, mdot_ox=mo, thrust=F, p_fuel_req=fuel_sup, p_ox_req=ox_sup, supply_missing=miss)
     if dp_o is not None and dp_f is not None and not hw.config.operating.fuel_water:
         from bsep_sim.injector import boiling
         T_f = S.fuel_T if cr is None or ctx.water else S.fuel_T + ctx.fj * (cr["T_out"] - S.fuel_T)
         q["boiling"] = pred.injector["boiling"] = boiling.injector(res, ctx.T_ox, T_f, pc + dp_o, pc + dp_f)
         for b in pred.injector["boiling"].values():
-            if b["state"] != boiling.LIQUID:             # the fixed hardware takes both as liquids
+            b["held"] = boiling.held(b)
+            if b["held"] and b["state"] != boiling.LIQUID:
+                pred.flags.append(b["text"])
+            elif not b["held"]:                          # the fixed hardware takes LOx and the fuel as liquids
                 pred.flags.append(b["text"] if b["text"].startswith("NOT CHECKED") else "NOT CHECKED: the flow of the fixed hardware uses the liquid formula. " + b["text"])
     if cr is not None:
         st = stations(res)
@@ -1382,7 +1399,9 @@ def cold_flow(hw: Hardware, fluid_fuel="WATER", fluid_ox="WATER", T=293.15, dps=
     (CdA from the hardware, propellant CdA divided by F for water), and the jacket+injector series flow at each fuel
     delivery pressure. Rows: dP, injector flow, jacket+injector flow, jacket dP. Hand check: mdot = CdA sqrt(2 rho dP).
     With a jacket every row carries jacket_ok; where the series flow has no solution jacket_ok is False, the two jacket
-    values are None and `reason` says why."""
+    values are None and `reason` says why. The liquid formula is used, so N2O is refused."""
+    if "N2O" in (fluid_fuel.upper(), fluid_ox.upper()):
+        raise ValueError("the cold-flow table is for liquids. N2O boils on the way to ambient pressure: use bsep injector, or cold-flow with water")
     fac = hw.as_built.cda_water_to_propellant
     rows = []
     cf, nf = hw.effective_cda("fuel")
@@ -1578,7 +1597,8 @@ def envelope_grid(hw: Hardware, pc, of, base: dict | None = None, workers: int =
         nz = change_from_dict(nozzle)
         nz = {"swap": nz.model_dump(mode="json")} if isinstance(nz, NozzleSwap) else nz.model_dump(mode="json")
     key = hashlib_sha(json.dumps([list(NODE_KEYS), hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else [])
-                                 + (["ring loss from port to port"] if any(k.manifold for k in hw.config.cooling or []) else []), sort_keys=True, default=str))
+                                 + (["ring loss from port to port"] if any(k.manifold for k in hw.config.cooling or []) else [])
+                                 + (["two-phase N2O injector"] if hw.config.operating.oxidizer == "N2O" else []), sort_keys=True, default=str))
     f = CACHE_DIR / f"envelope_{key}.npz"
     if cache and f.exists():
         return EnvelopeGrid.load(f)
@@ -1799,7 +1819,8 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
 
 
 def _boiling_on_map(hw: Hardware, g) -> list:
-    """Flags for a map whose lower part has a propellant boiling, or entering as a gas: the fixed hardware takes both as liquids."""
+    """Flags for a map whose lower part has a propellant boiling, or entering as a gas: the fixed hardware takes LOx and the fuel as liquids. N2O
+    may boil in the holes, and is flagged where it has boiled before them."""
     from bsep_sim.injector import boiling
     o, out = hw.config.operating, []
     if o.fuel_water:
@@ -1808,10 +1829,26 @@ def _boiling_on_map(hw: Hardware, g) -> list:
     water = (g.base or {}).get("coolant") == "WATER"
     for name, fluid, T in (("oxidiser", o.oxidizer, (g.base or {}).get("ox_T") or o.ox_T or 90.17), ("fuel", o.fuel, float(hot.max()) if len(hot) and not water else (g.base or {}).get("fuel_T") or o.fuel_T)):
         pv, _ = boiling.vapour_pressure(fluid, T)
-        if pv is None:
+        if fluid == "N2O" and pv is not None:
+            early = _n2o_boiled_nodes(hw, g, T, pv)
+            if early:
+                out.append(f"NOT CHECKED: N2O at {T:.0f} K has boiled before the injector holes at chamber pressures up to {max(early) / BAR:.1f} bar on this map. The flow is that of the liquid left, and a mixture needs larger holes")
+        elif pv is None:
             out.append(f"NOT CHECKED: the {name} enters as a gas at {T:.0f} K, and this map uses the liquid formula for its flow")
         elif pv >= g.pc.min():
             out.append(f"NOT CHECKED: the {name} boils at the injector below a chamber pressure of {pv / BAR:.1f} bar (its vapour pressure at {T:.0f} K), and this map uses the liquid formula for its flow")
+    return out
+
+
+def _n2o_boiled_nodes(hw, g, T, pv) -> list:
+    """Chamber pressures of the solved nodes where the pressure ahead of the holes is below the vapour pressure."""
+    from bsep_sim.injector import n2o
+    cda, out = hw.effective_cda("ox")[0], []
+    for i, pc in enumerate(g.pc):
+        for mo in g.fields["mdot_ox"][i]:
+            if cda and np.isfinite(mo) and pc + n2o.drop(float(mo) / cda, float(T), float(pc), n2o_model(hw.config)) < pv * (1 - 1e-5):
+                out.append(float(pc))
+                break
     return out
 
 
@@ -1819,7 +1856,7 @@ def supply_not_checked(hw: Hardware, water=False) -> list:
     """Flags for the supply-pressure limits of a map or a plan on this hardware: losses with no input (engine/supply.py)."""
     from bsep_sim.engine import supply
     cfg = hw.config.model_copy(update=dict(cooling=None)) if water else hw.config
-    return supply.missing_flags(cfg)
+    return supply.missing_flags(cfg) + hw.old_n2o_area()
 
 
 # --- test plan -------------------------------------------------------------------------------------------------------
@@ -2236,6 +2273,20 @@ def load_measured_csv(path, p_amb, *, label=None, window=None, roles=None, tcs=N
     return m
 
 
+def _tare_thrust(m, t, sig):
+    """Takes off what the load cell reads in the half second before the flows start, as data/reduce.py does. The reason is noted when there is no such time."""
+    from bsep_sim.data import reduce as rd
+    mm = {k: rd.moving_mean(t, sig[k], rd.MOVING_MEAN_S) for k in ("pc", "mdot_ox", "mdot_fuel")}
+    cand = rd.candidate_interval(t, mm["pc"], [mm["mdot_ox"], mm["mdot_fuel"]])
+    q = rd.preflow(t, cand, rd.no_flow(cand, mm["mdot_ox"], mm["mdot_fuel"])) if cand.any() else None
+    z = np.nan if q is None else np.nanmean(sig["thrust"][(t > q[0]) & (t <= q[1])])
+    if np.isfinite(z):
+        m.thrust -= float(z)
+        m.notes.append(f"thrust: {z:.1f} N read by the load cell from {q[0]:.2f} to {q[1]:.2f} s, before the flows start, are taken off")
+    else:
+        m.notes.append("NOT CHECKED: the record has no time before the flows start, so the zero reading of the load cell is still in the thrust")
+
+
 def load_measured_h5(path, p_amb, channels: dict, *, label=None, window=None, tcs=None) -> Measured:
     """AEL DAQ HDF5 via bsep_sim.data.ael. `channels`: Measured field -> channel id for this engine's instruments, e.g.
     {'pc': 'PTX101', 'p_jacket_in': 'PTX104', 'T_jacket_in': 'TCX101', 'p_jacket_out': 'PTX105', 'T_jacket_out': 'TCX106'}.
@@ -2272,6 +2323,8 @@ def load_measured_h5(path, p_amb, channels: dict, *, label=None, window=None, tc
     for k, v in sig.items():
         setattr(m, k, float(np.nanmean(v[sel])))
         m.sd[k] = float(np.nanstd(v[sel], ddof=1))
+    if m.thrust is not None:
+        _tare_thrust(m, t, sig)
     for name, (tt, v, x) in tc_series.items():
         m.tcs[name] = (float(np.nanmean(np.interp(t, tt, v)[sel])), x)
     if m.p_jacket_out is not None and m.p_fuel_manifold is None:
@@ -2375,6 +2428,41 @@ class Comparison:
                               blind=self.blind.to_dict(), posterior=None if self.posterior is None else self.posterior.to_dict()))
 
 
+RISE_TOL = 0.3                   # K, how close the predicted coolant rise has to come to the measured one
+
+
+def match_heat(rise, target, f_lo=1e-3, f_hi=50.0, n=14):
+    """The heat-load factor f at which rise(f) equals target: dict(factor or None, rise, why). rise(f) grows with f and may return None where no prediction is
+    possible. The step follows rise ~ f^m through the last two points, inside the bracket once there is one."""
+    f, lo, hi, last, best, m = 1.0, None, None, None, None, 1.0
+    for _ in range(n):
+        r = rise(f)
+        if r is None or not r > 0:
+            hi, f = (f, None if hi is None or hi[1] is not None else 0.0), 0.7 * f if lo is None else math.sqrt(f * lo[0])
+            continue
+        if best is None or abs(r - target) < abs(best[1] - target):
+            best = (f, r)
+        if abs(r - target) <= RISE_TOL:
+            return dict(factor=float(f), rise=float(r), why="")
+        if last is not None and last[0] != f and last[1] != r:
+            m = min(max(math.log(r / last[1]) / math.log(f / last[0]), 0.05), 2.0)
+        last = (f, r)
+        if r < target:
+            lo = (f, r)
+        else:
+            hi = (f, r)
+        g = f * (target / r) ** (1.0 / m)
+        if lo is not None and hi is not None and not lo[0] < g < hi[0]:
+            g = math.sqrt(lo[0] * hi[0])
+        g = min(max(g, f_lo), f_hi)
+        if g == f:                                        # at the end of the range and still off
+            break
+        f = g
+    if best is None:
+        return dict(factor=None, rise=None, why="every trial point was infeasible")
+    return dict(factor=None, rise=float(best[1]), why=f"no factor from {f_lo:g} to {f_hi:g} gives the measured rise of {target:.1f} K. The nearest prediction is {best[1]:.1f} K at a factor of {best[0]:.3g}")
+
+
 def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: dict | None = None,
                  infer_heat: bool = True, hot_cda: bool = True, startup: bool = False) -> Comparison:
     """Compare a fire with the prediction at its measured conditions and infer what the fire says.
@@ -2388,7 +2476,7 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
                    thrust, jacket dP, delivery pressure and wall TC residuals are not fitted and remain a check.
     The hardware and the model constants are never changed."""
     knobs = dict(knobs or {})
-    notes = []
+    notes = list(m.notes)
     S0 = setting_from_measured(m, **knobs)
     if hw.cda_fuel is None and hw.as_built.cda_fuel is None and m.p_jacket_out is not None and S0.p_jacket_out is None:
         S0 = S0.model_copy(update=dict(p_jacket_out=m.p_jacket_out))
@@ -2404,30 +2492,32 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
     if hot_cda and m.p_fuel_manifold is not None and m.pc is not None and blind.injector.get("rho_fuel"):
         dp = m.p_fuel_manifold - m.pc
         if dp > 0:
-            inf.cda_fuel = m.mdot_fuel / math.sqrt(2.0 * blind.injector["rho_fuel"] * dp)
+            rho = blind.injector["rho_fuel"]
+            if blind.coolant and m.T_jacket_out is not None:                       # the fuel as it was measured ahead of the injector
+                rho = density(hw.config.operating.fuel, m.T_jacket_out, m.p_fuel_manifold)
+            elif blind.coolant:
+                notes.append("NOT CHECKED: the fuel temperature ahead of the injector was not measured. The fuel CdA uses the predicted one")
+            inf.cda_fuel = m.mdot_fuel / math.sqrt(2.0 * rho * dp)
     if hot_cda and m.p_ox_manifold is not None and m.pc is not None and blind.injector.get("rho_ox"):
         dp = m.p_ox_manifold - m.pc
         if dp > 0:
-            inf.cda_ox = m.mdot_ox / math.sqrt(2.0 * blind.injector["rho_ox"] * dp)
+            if hw.config.operating.oxidizer == "N2O":
+                from bsep_sim.injector import n2o
+                inf.cda_ox = m.mdot_ox / n2o.flux(n2o_model(hw.config), S0.ox_T or hw.config.operating.ox_T, m.p_ox_manifold, m.pc, boil=True)
+            else:
+                inf.cda_ox = m.mdot_ox / math.sqrt(2.0 * blind.injector["rho_ox"] * dp)
     S1 = S0.model_copy(update=dict(eta_cstar=eta))
     rise_m = None if m.T_jacket_out is None or m.T_jacket_in is None else m.T_jacket_out - m.T_jacket_in
     if infer_heat and rise_m is not None and rise_m > 5.0 and blind.coolant:
-        f, last = 1.0, None
-        for it in range(7):
+        def rise(f):
             pr = predict_fire(hw, S1.model_copy(update=dict(heat_factor=f)), fast=True, suggest_backpressure=False)
-            if not pr.ok:
-                f *= 0.7
-                continue
-            last = pr
-            r = pr.coolant["rise"]
-            if abs(r - rise_m) < 0.3:
-                break
-            f = f * rise_m / r
-        if last is None:
-            notes.append("heat-load factor not inferred: every trial point was infeasible")
+            return pr.coolant["rise"] if pr.ok else None
+        h = match_heat(rise, rise_m)
+        if h["factor"] is None:
+            notes.append("NOT CHECKED: heat-load factor not inferred, " + h["why"] + ". The factor scales convection only: gas radiation stays as it is")
         else:
-            inf.heat_factor, inf.heat_method = float(f), f"coolant temperature rise {rise_m:.1f} K matched (predicted {last.coolant['rise']:.1f} K)"
-            if f > 1.0:
+            inf.heat_factor, inf.heat_method = h["factor"], f"coolant temperature rise {rise_m:.1f} K matched (predicted {h['rise']:.1f} K)"
+            if h["factor"] > 1.0:
                 inf.flags.append("inferred heat-load factor above 1: the model under-predicts this fire (not seen in the held fires)")
     elif infer_heat:
         notes.append("heat-load factor not inferred: no measured coolant temperature rise above 5 K")

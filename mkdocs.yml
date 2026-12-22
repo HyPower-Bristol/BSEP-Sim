@@ -151,6 +151,8 @@ nav:
           - Measurements of the finished part: models/as-built.md
           - Watch a running test: models/live-test.md
           - Test data from any logger: models/test-data.md
+          - Heat flux from wall thermocouples: models/inverse-heat-flux.md
+          - Camera clip on the clock of the record: models/camera-clip.md
           - Reduce a cold-flow test: models/injector-cold-flow.md
   - Theory:
       - models/index.md
@@ -226,7 +228,9 @@ nav:
       - verification/index.md
       - Verification registry: verification/registry.md
       - Hand calculations: verification/hand-calcs.md
+      - "Held fires: prediction against measurement": verification/fires.md
       - Performance features: verification/performance-checks.md
+      - Data features: verification/data-checks.md
       - Performance and gas side:
           - Ideal performance against RPA: verification/tca-rpa-crosscheck.md
           - Bartz against calorimeter data: verification/bartz-calorimeter.md

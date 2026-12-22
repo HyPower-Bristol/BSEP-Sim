@@ -63,6 +63,8 @@ bsep tc configs/demo_3kN_40bar.yaml --x 0 --depth 0.8 --reading 850
 
 The Thermocouples card can show the reading for several assumptions about the heat load, such as with and without silica. Two assumptions can be told apart when their readings differ by more than the tolerance of both. The tolerance is the class 2 limit for a type K sensor, the larger of 2.5 K and 0.75 % of the reading in °C, unless you enter your own. Enter a tolerance for the depth as well, or it is left out.
 
+The methods above hold for a steady wall. For a heat flux through a whole burn see [heat flux from wall thermocouples](inverse-heat-flux.md).
+
 <a id="junction-lag"></a>
 ## Delay of the sensor
 

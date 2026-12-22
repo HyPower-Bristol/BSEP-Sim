@@ -62,6 +62,11 @@ def _reading(m):
             ("decimal_mark", WORD[m.decimal]), ("header_line", "none" if m.header is None else m.header), ("first_data_line", m.first or (m.header or 0) + 1), ("tare_start_s", tare[0]), ("tare_end_s", tare[1])]
 
 
+def _name(v):
+    """A column name as one cell. It is made safe at every separator, because a spreadsheet set to another one would cut it there."""
+    return csv_cell(_plain(v)) if isinstance(v, str) else v
+
+
 def _head(rec, res):
     """The lines above the table of a CSV file: provenance, the whole channel map, events and notes."""
     out = [f"{k}: {v}" for k, v in provenance(rec, res)]
@@ -93,7 +98,7 @@ def to_csv(rec, res) -> str:
     out.write(_head(rec, res))
     w = csv.writer(out, lineterminator="\n")
     for r in t["Results"]:
-        w.writerow([csv_cell("" if v is None else repr(float(v)) if isinstance(v, float) else v) for v in r])
+        w.writerow([_name("" if v is None else repr(float(v)) if isinstance(v, float) else v) for v in r])
     return out.getvalue()
 
 
@@ -104,7 +109,7 @@ def series_csv(rec, res) -> str:
     out = io.StringIO()
     out.write(_head(rec, res))
     w = csv.writer(out, lineterminator="\n")
-    w.writerow(["t [s]"] + [csv_cell(n) for n, _ in cols])
+    w.writerow(["t [s]"] + [_name(n) for n, _ in cols])
     for i, t in enumerate(rec.t):
         w.writerow([f"{t:.6g}" if abs(t) < 1e3 else f"{t:.6f}"] + ["" if not math.isfinite(v[i]) else f"{v[i]:.7g}" for _, v in cols])
     return out.getvalue()

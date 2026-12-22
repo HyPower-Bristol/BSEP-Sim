@@ -122,7 +122,101 @@ def test_fixed_hardware_never_uses_vapour_for_liquid_n2o():
     assert rho == pytest.approx(CP.PropsSI("D", "P", 36e5, "Q", 0, "NitrousOxide")) and rho > 800
     res = engine("example_2kN_30bar_n2o_ipa", cooled=True)
     hw = H.freeze(res.config)
-    assert hw.cda_ox.value == pytest.approx(float(res.mdot_ox) / math.sqrt(2 * rho * 6e5), rel=1e-6)
+    assert hw.design.rho_ox_inj == pytest.approx(rho, rel=1e-9)
+
+
+def by_hand(T, p1, p2, n=4000):
+    """NHNE mass flux from the saturation tables alone: Waxman 2013 Eqs 3, 4, 8 and 9, the largest of n outlet pressures."""
+    f = "NitrousOxide"
+    sat = lambda out, q, p: CP.PropsSI(out, "P", p, "Q", q, f)                                          # noqa: E731
+    if CP.PropsSI("P", "T", T, "Q", 0, f) > p1:                                                          # the liquid left after boiling down to p1
+        h1, s1, r1, pv = sat("H", 0, p1), sat("S", 0, p1), sat("D", 0, p1), p1
+    else:
+        (h1, s1, r1), pv = (CP.PropsSI(k, "T", T, "P", p1, f) for k in "HSD"), CP.PropsSI("P", "T", T, "Q", 0, f)
+    best = 0.0
+    for i in range(n):
+        p = p2 + (min(p1, pv) - p2) * i / n
+        x = (s1 - sat("S", 0, p)) / (sat("S", 1, p) - sat("S", 0, p))
+        h = sat("H", 0, p) + x * (sat("H", 1, p) - sat("H", 0, p))
+        r = 1 / (x / sat("D", 1, p) + (1 - x) / sat("D", 0, p))
+        best = max(best, r * math.sqrt(max(0.0, 2 * (h1 - h))))
+    k = math.sqrt((p1 - p2) / (pv - p2))
+    return k / (1 + k) * math.sqrt(2 * r1 * (p1 - p2)) + best / (1 + k)
+
+
+@pytest.mark.parametrize("ox_T", [288.15, 278.15])                                                       # boiled before the holes, and in them
+def test_one_n2o_injector_has_one_area(ox_T):
+    res = engine("example_2kN_30bar_n2o_ipa", cooled=True, ox_T=ox_T)
+    hw, inj = H.freeze(res.config), design.size(res)
+    holes = inj["elements"][0]
+    drilled = holes["n_holes"] * math.pi / 4 * (holes["d_hole_mm"] * 1e-3) ** 2
+    assert hw.cda_ox.value == pytest.approx(0.66 * drilled, rel=1e-6)
+    assert hw.cda_ox.value == pytest.approx(float(res.mdot_ox) / by_hand(ox_T, 36e5, 30e5), rel=2e-3)
+    assert hw.cda_ox.value > 1.1 * float(res.mdot_ox) / math.sqrt(2 * hw.design.rho_ox_inj * 6e5)         # the liquid formula gives too little area
+    p = od.predict_fire(hw, od.FireSetting(pc=30e5, of=3.0), fast=True, suggest_backpressure=False)        # no oxidiser temperature typed: the design's
+    assert p.injector["dp_ox"] == pytest.approx(6e5, rel=1e-3)
+    row = {c.name: c for c in p.checks}["oxidiser boiling at the injector"]
+    assert row.status == ("not checked" if ox_T > 280 else "ok") and "boil" in row.note
+    more = od.predict_fire(hw, od.FireSetting(pc=30e5, of=3.4), fast=True, suggest_backpressure=False)
+    P = more.performance
+    assert P["mdot_ox"] / by_hand(ox_T, 30e5 + more.injector["dp_ox"], 30e5) == pytest.approx(hw.cda_ox.value, rel=2e-3)
+    fires = od.compare_fire(hw, od.Measured(label="made up", source="", window=(0, 1), p_amb=101325.0, pc=30e5, mdot_ox=P["mdot_ox"], mdot_fuel=P["mdot_fuel"], p_ox_manifold=38e5), infer_heat=False, startup=False)
+    assert fires.inferred.cda_ox == pytest.approx(P["mdot_ox"] / by_hand(ox_T, 38e5, 30e5), rel=2e-3)
+
+
+OLD = {"vapour": (7.627592e-05, "rho 90.7 kg/m3"), "liquid": (2.452786e-05, "rho 877.1 kg/m3")}         # as saved by the two earlier versions
+
+
+@pytest.mark.parametrize("which", OLD)
+def test_a_file_with_an_earlier_n2o_area_says_so(which, tmp_path):
+    v, rho = OLD[which]
+    hw = H.freeze(engine("example_2kN_30bar_n2o_ipa", cooled=True).config)
+    old = hw.model_copy(update=dict(cda_ox=H.CdAValue(value=v, kind="designed", fluid="N2O", dp=6e5, source=f"design flow 0.7957 kg/s, dp 6 bar = 0.2 Pc, {rho}")))
+    f = old.save(tmp_path / "old.hardware.yaml")
+    text = f.read_bytes()
+    h = od.load_hardware(f)
+    say = h.old_n2o_area()
+    assert len(say) == 1 and say[0].startswith("NOT CHECKED") and "Freeze it again" in say[0] and f"{v * 1e6:.2f}" in say[0] and f"{hw.cda_ox.value * 1e6:.2f}" in say[0]
+    p = od.predict_fire(h, od.FireSetting(pc=30e5, of=3.0), fast=True, suggest_backpressure=False)
+    assert say[0] in p.flags and {c.name: c.status for c in p.checks}["area of the oxidiser injector"] == "not checked" and p.status in ("not checked", "fail")
+    assert say[0] in od.supply_not_checked(h) and "freeze it again" in h.effective_cda("ox")[1]           # maps, plans and every place that names the area
+    assert h.cda_ox.value == v and f.read_bytes() == text                                                 # shown, never changed
+    assert hw.old_n2o_area() == [] and "NOT CHECKED" not in hw.effective_cda("ox")[1]
+    measured = h.with_as_built(cda_ox=H.CdAValue(value=2.7e-5, kind="measured", fluid="WATER"))
+    assert measured.old_n2o_area() == []                                                                  # the old area is not used any more
+    assert h.model_copy(update=dict(cda_ox=H.CdAValue(value=v, source="given"))).old_n2o_area() == []
+
+
+def test_an_earlier_n2o_line_orifice_says_so_and_lox_never_does():
+    cfg = engine("example_2kN_30bar_n2o_ipa", cooled=True).config
+    cfg = cfg.model_copy(update=dict(feed=cfg.feed.model_copy(update=dict(dp_orifice_ox=3e5))))
+    hw = H.freeze(cfg)
+    assert hw.orifice_cda_ox and hw.old_n2o_area() == []
+    say = hw.model_copy(update=dict(orifice_cda_ox=3.1 * hw.orifice_cda_ox)).old_n2o_area()
+    assert len(say) == 1 and "oxidiser orifice" in say[0]
+    lox = H.freeze(engine("demo_3kN_40bar", cooled=True).config)
+    assert lox.model_copy(update=dict(cda_ox=lox.cda_ox.model_copy(update=dict(value=1e-4)))).old_n2o_area() == []
+
+
+def test_the_saved_hardware_page_and_the_cold_flow_table_say_so(tmp_path, monkeypatch):
+    from bsep_sim.server import tier3, wiring
+    v, rho = OLD["vapour"]
+    cfg = engine("example_2kN_30bar_n2o_ipa", cooled=True).config
+    f = H.freeze(cfg).model_copy(update=dict(cda_ox=H.CdAValue(value=v, kind="designed", fluid="N2O", dp=6e5, source=f"design flow, {rho}"))).save(tmp_path / "old.hardware.yaml")
+    monkeypatch.setattr(wiring, "_hw_file", lambda name, must=True: f)
+    assert "Freeze it again" in wiring.hardware_get(cfg, dict(name="upload:old"), None)["flags"][0]
+    assert "Freeze it again" in tier3.cold_flow(cfg, dict(hardware="upload:old"), None)["flags"][0]
+    with pytest.raises(ValueError, match="N2O boils"):
+        od.cold_flow(od.load_hardware(f), fluid_ox="N2O")
+
+
+def test_n2o_pressure_drop_turns_the_flux_round():
+    from bsep_sim.injector import n2o
+    for T, p1, p2 in ((288.15, 36e5, 30e5), (288.15, 60e5, 30e5), (278.15, 36e5, 30e5), (265.0, 36e5, 30e5), (288.15, 31e5, 30.5e5)):
+        for m in n2o.MODELS:
+            assert n2o.drop(n2o.flux(m, T, p1, p2, boil=True), T, p2, m) == pytest.approx(p1 - p2, rel=1e-4)
+    with pytest.raises(ValueError, match="no inlet pressure"):
+        n2o.drop(1e6, 288.15, 30e5)
 
 
 @pytest.mark.parametrize("ox_T,state", [(None, "ok"), (151.0, "not checked"), (200.0, "not checked")])

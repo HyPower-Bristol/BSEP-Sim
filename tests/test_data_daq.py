@@ -386,6 +386,24 @@ def test_no_cell_of_an_export_is_a_formula(tmp_path, sep):
         assert D.ChannelMap(**json.loads(line.split(":", 1)[1])) == rec.map                       # still the same map
 
 
+@pytest.mark.parametrize("sep", [",", ";", "\t", "|"])
+def test_no_column_name_becomes_a_formula(tmp_path, sep):
+    """The names of the columns stand in the results table and in the header of the samples."""
+    names = ("Pc;=1+1", "a\t@SUM(1)", "b| +2+2", " =3+3", "-4+4|=5")
+    t = np.arange(200) / 100
+    f = tmp_path / "f.csv"
+    f.write_text("Time," + ",".join(names) + "\n" + "\n".join(",".join(f"{v:.6g}" for v in (a, *[5.0] * 5)) for a in t) + "\n", encoding="utf-8")
+    m = D.ChannelMap(time="Time", channels=dict(pc=dict(column=names[0], unit="bar(a)")), other={n: dict(column=n, unit="V;=9+9") for n in names[1:]})
+    rec, res = D.analyse(f, m, win=(0.5, 1.5))
+    for text in (E.to_csv(rec, res), E.series_csv(rec, res)):
+        table = "\n".join(q for q in text.splitlines() if not q.startswith("#"))
+        cells = [c.strip().strip('"').strip() for row in csv.reader(io.StringIO(table), delimiter=sep) for c in row]
+        for c in cells:
+            if c[:1] in tuple("=+-@"):
+                float(c)
+        assert any("SUM(1)" in c for c in cells)
+
+
 def _sheet(data, name):
     z = zipfile.ZipFile(io.BytesIO(data))
     names = re.findall(r'<sheet name="([^"]+)"', z.read("xl/workbook.xml").decode())

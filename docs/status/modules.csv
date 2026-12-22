@@ -25,9 +25,12 @@ cfd/openfoam.py,test_cfd_openfoam.py,openfoam-runner.md,no-numbers,
 data/ael.py,test_ael.py,test-day.md,,alpha
 data/ambient.py,test_reduce.py,,,alpha
 data/asbuilt.py,test_data_asbuilt.py,as-built.md,test:tests/test_data_asbuilt.py::test_means_and_deviations_by_hand,
+data/camera.py,test_data_camera.py,camera-clip.md,test:tests/test_data_camera.py::test_offset_and_speed_by_hand,
 data/daq.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_the_known_values_come_back,
 data/example_log.py,test_data_daq.py,test-data.md,no-numbers,
 data/export.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_export_names_its_source,
+data/inverse.py,test_data_inverse.py,inverse-heat-flux.md,test:tests/test_data_inverse.py::test_published_case_of_beck_method,
+data/kalman.py,test_data_inverse.py,inverse-heat-flux.md,test:tests/test_data_inverse.py::test_filter_bands_hold_the_truth,
 data/live.py,test_data_live.py,live-test.md,test:tests/test_data_live.py::test_the_time_of_a_deviation_by_hand,
 data/overlay.py,test_data_overlay.py,test-data.md,test:tests/test_data_overlay.py::test_a_record_made_from_a_prediction,
 data/recorded.py,test_data_recorded.py,engine-sequence-api.md,test:tests/test_data_recorded.py::test_the_shape_is_the_one_put_in,
@@ -224,5 +227,6 @@ ui/options.py,test_ui_heatmaps.py,,no-numbers,alpha
 ui/theme.py,,,no-numbers,alpha
 ui/wallcell.py,test_ui_heatmaps.py,,,alpha
 validation/cfd_ingest.py,test_cfd_ingest.py,verification/nozzle-cfd.md,,alpha
+validation/fires.py,test_validation_fires.py,verification/fires.md,test:tests/test_validation_fires.py::test_by_hand,
 validation/handcalc.py,test_handcalc.py,engine-api.md,test:tests/test_handcalc.py::test_demo_design_cooled_groups_have_hand_calcs_that_line_up,alpha
 validation/registry.py,test_validation_registry.py,engine-api.md,no-numbers,alpha

@@ -55,7 +55,7 @@ A measured contour can be loaded as a CSV with x and radius, or as an ASCII DXF.
 <a id="the-file-hardware"></a>
 ### The hardware file
 
-The command line uses the same record as a YAML file. `configs/hardware/demo_3kN_40bar.hardware.yaml` is an example. Every command below takes either a hardware file or a design.
+The command line uses the same record as a YAML file. `configs/hardware/demo_3kN_40bar.hardware.yaml` is an example. Every command below takes either a hardware file or a design. In Python, `freeze(config)` makes the record from a design. The CdA of each side is then the design flow over the mass flux of the injector sizing: that of a liquid, or the [two-phase flux](injector-n2o.md#one-area) for nitrous oxide.
 
 <a id="what-to-enter"></a>
 <a id="what-comes-out"></a>
@@ -204,7 +204,9 @@ The data can be a CSV of the time series, an HDF5 file with the channels named, 
 
 In the second comparison the chamber pressure and the coolant temperature rise match by definition, because they were used to find the values. Thrust, pressure drops and wall temperatures were not, so they are the check.
 
-A heat-load factor needs a coolant temperature rise above 5 K. One fire gives one value, and it is assumed to hold at other pressures.
+A heat-load factor needs a coolant temperature rise above 5 K. One fire gives one value, and it is assumed to hold at other pressures. The factor scales convection only. Gas radiation stays, so a very low rise has no factor and the note says so. It is searched between 0.001 and 50.
+
+The fuel CdA uses the fuel temperature measured at the jacket outlet. The thrust of an AEL file is tared over the half second before the flows start. A wall thermocouple is compared with the cold face of the liner at its position, if one is given.
 
 <a id="worked-example"></a>
 No worked example with measured data is given yet, because no fire record with its hardware file is public.

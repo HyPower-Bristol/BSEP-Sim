@@ -828,7 +828,7 @@ bsep testdata FILE [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `FILE` | Delimited text file or .xlsx workbook, one row per sample | |
+| `FILE` | Delimited text file or .xlsx workbook, one row per sample. For an AEL .h5 file the channels are listed | |
 | `--sheet SHEET` | Sheet of a workbook (default: the one of the map, or the first) |  |
 | `--map MAP.yaml` | Channel map. Without it the file is described and a map is proposed |  |
 | `--propose MAP.yaml` | Write the proposed map here, to be checked and completed |  |
@@ -841,6 +841,68 @@ bsep testdata FILE [options]
 | `--overlay` | With --compare: also write the predicted traces over the measured ones, overlay.csv and overlay.png (about 20 s) |  |
 | `--inferred` | With --overlay: predict with the c\* efficiency and heat load found from this fire |  |
 | `-o, --out OUT` | Folder for results.csv, results.xlsx and map.yaml (default runs/&lt;file>_testdata) |  |
+
+### bsep heatflux
+
+Heat flux at the hot wall from thermocouples inside it (inverse conduction).
+
+```bash
+bsep heatflux FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | Data file of a logger, read through its channel map | |
+| `--map MAP.yaml` | Channel map, see bsep testdata |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs |  |
+| `--from START` | Start of the stretch, s |  |
+| `--to STOP` | End of the stretch, s |  |
+| `-o, --out CSV` | Write the result against time |  |
+| `--tc NAME:DEPTH_MM[:LAG_MS]` | Thermocouple of the map, its depth from the hot wall and the time constant of its junction. Give it twice for two |  |
+| `--material MATERIAL` | Liner condition of the materials library, for example IN718 |  |
+| `--radius-mm RADIUS_MM` | Hot wall radius of a round chamber (default: flat) |  |
+| `--thickness-mm THICKNESS_MM` | Wall thickness, needed with --far |  |
+| `--far insulated | H:T` | Far side of the wall: insulated, or the coolant's coefficient in W/(m2 K) and temperature in K. Not needed with two thermocouples |  |
+| `--share SHARE` | 2 sigma of the flux over its peak that is accepted (default 0.05) |  |
+
+### bsep firefilter
+
+Flows and c\* efficiency through a burn, filtered from pressure and feed readings.
+
+```bash
+bsep firefilter FILE ENGINE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | Data file of a logger, read through its channel map | |
+| `ENGINE` | Engine config or as-built hardware file, for the ideal c\* and the injector | |
+| `--map MAP.yaml` | Channel map, see bsep testdata |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs |  |
+| `--from START` | Start of the stretch, s |  |
+| `--to STOP` | End of the stretch, s |  |
+| `-o, --out CSV` | Write the result against time |  |
+| `--throat-mm THROAT_MM` | Measured throat diameter (default: of the engine file) |  |
+| `--injector` | Also use the pressures ahead of the injector with the CdA of the engine file |  |
+
+### bsep clip
+
+Tie a camera clip to the test record by shared events, and turn what it shows into event markers.
+
+```bash
+bsep clip CLIP RECORD [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CLIP` | MP4, MOV or AVI file. Without --pair only its frame times are listed | |
+| `RECORD` | Data file of the test, read through --map. Needed for events by name | |
+| `--map MAP.yaml` | Channel map of the record, see bsep testdata |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs |  |
+| `--pair CLIP_S:EVENT` | Clip time of the first frame that shows an event, and its time in the record or the start of its name, for example 3.21:Ignition or 8.3:8.005. May be repeated |  |
+| `--slow SLOW` | How many times slower than life the clip plays, for a slow-motion clip |  |
+| `--mark CLIP_S:NAME` | Clip time of the first frame that shows something new, and what it is. May be repeated |  |
+| `--write-map MAP.yaml` | Write the channel map with the marks as event markers |  |
 
 ### bsep asbuilt
 
@@ -946,6 +1008,20 @@ Verification registry. Further arguments go to it (--csv, --md).
 ```bash
 bsep verify
 ```
+
+### bsep fires
+
+Prediction against every fire that is held, the misses included.
+
+```bash
+bsep fires [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--group gas_flux\|zoned_flux\|film_flux\|film_cstar\|separation\|wall_pressure\|side_load\|thrust_coefficient\|throat_clean\|throat_soot\|acoustic\|cda\|eta_cstar\|coolant_rise` | List the rows of one quantity |  |
+| `--csv PATH` | Write every row |  |
+| `--png PATH` | Draw predicted over measured for every row |  |
 
 ### bsep handcalc
 
