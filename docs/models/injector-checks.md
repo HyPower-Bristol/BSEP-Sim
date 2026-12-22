@@ -1,45 +1,54 @@
-# Independent checks of the injector features
+---
+stage: injector
+facts:
+  Compares: Four injector results with a script that has its own equations
+  features: [I01, I02, I04, I11]
+  Result: Sizes and pressures agree to the printed digits. The effect of cold fuel agrees within 0.005 points
+  Code: "`tools/injector_checks_handcalc.py`, tests in `tests/test_injector_checks.py`"
+moved:
+  cold-fuel: [reported-c-efficiency]
+---
+# Injector results by hand
 
-**Code:** `tools/injector_checks_handcalc.py`. **Tests:** `tests/test_injector_checks.py`.
-
-The tool repeats four injector results with its own equations and prints them beside BSEP-Sim. Its hand side imports nothing from `bsep_sim`. It holds its own swirl equations, inlet friction iteration, chug gains and pressure balance. Both sides use the same demo engine, the same ideal c* from CEA and, for the element sizes, the same densities and viscosities.
+The script works out swirl elements, the chug screen and the feed pressures a second time. It uses nothing from the software. The chug screen follows [@szuch1965analysis]. Both take the same demo engine, the same ideal c\* and the same densities.
 
 ```bash
 python tools/injector_checks_handcalc.py
 ```
 
-## Element-count scan
+<a id="element-count-scan"></a>
+## Number of elements
 
-Three, 6 and 12 elements at an injector drop of 0.2 Pc on both sides, and again at 0.3 Pc (LOx) and 0.25 Pc (fuel). The inviscid nozzle and inlet radii of both swirlers agree to every printed digit. The hand friction iteration passes the design flow through each final size at the design drop, to 0.001 %.
+With 3, 6 and 12 elements, at two pressure drops, the nozzle and inlet radii of both swirlers agree to every printed digit. The flow through each finished size is the design flow within 0.001 %.
 
-## Changing the injector pressure drop
+<a id="changing-the-injector-pressure-drop"></a>
+## Pressure drop
 
-The same runs give the discharge coefficient, chug gain sum and feed margins.
+| Pressure drop over \(p_c\), LOx and fuel | Quantity | By hand | Software |
+|---|---|---:|---:|
+| 0.20 and 0.20 | Chug gain sum | 2.500 | 2.500 |
+| 0.20 and 0.20 | Spare fuel pressure | 15.13 bar | 15.13 bar |
+| 0.30 and 0.25 | Discharge coefficient, fuel | 0.0852 | 0.0852 |
+| 0.30 and 0.25 | Chug gain sum | 1.697 | 1.697 |
+| 0.30 and 0.25 | Spare fuel pressure | 13.13 bar | 13.13 bar |
+| 0.30 and 0.25 | Spare LOx pressure | 20.00 bar | 20.00 bar |
 
-| Drop, LOx and fuel | Quantity | Hand | BSEP-Sim |
-|---|---|---|---|
-| 0.2 and 0.2 Pc | chug gain sum | 2.500 | 2.500 |
-| 0.2 and 0.2 Pc | fuel feed margin, bar | 15.13 | 15.13 |
-| 0.3 and 0.25 Pc | fuel C_d, 6 elements | 0.0852 | 0.0852 |
-| 0.3 and 0.25 Pc | chug gain sum | 1.697 | 1.697 |
-| 0.3 and 0.25 Pc | fuel feed margin, bar | 13.13 | 13.13 |
-| 0.3 and 0.25 Pc | LOx feed margin, bar | 20.00 | 20.00 |
-
-The jacket pressure drop in the fuel margin is taken from the cooling model. It has its own checks.
+The jacket pressure drop is taken from the software in both.
 
 ## Cold fuel
 
-The demo engine without its cooling jacket, fixed hardware, 60 bar fuel and 50 bar LOx delivery. The hand side uses measured IPA densities (Kerscher et al. 2024, Moreau et al. 2021).
+The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses the densities of IPA measured by [@kerscher2024viscosity] at 1 bar, raised to the pressure of the injector with the measurements of [@moreau2021viscosities].
 
-| Change from 20 C to 10 C fuel | Hand | BSEP-Sim |
-|---|---|---|
-| fuel flow | +0.499 % | +0.494 % |
-| O/F | -0.365 % | -0.360 % |
+| Fuel at 10 °C in place of 20 °C | By hand | Software |
+|---|---:|---:|
+| Fuel flow | +0.499 % | +0.494 % |
+| O/F | −0.365 % | −0.360 % |
 
-With the cooling jacket the injector sees the heated fuel. BSEP-Sim then gives +0.64 % fuel flow and -0.60 % O/F for the same change. The hand calculation does not cover that case.
+With the jacket the software gives +0.64 % and −0.60 %, because the injector then gets heated fuel. The hand value does not cover that.
 
-**IPA at 5 C is the coldest that runs.** The equation of state is stated from 280 K, which is 7 C. The property model runs to 278.15 K, where the coldest measured density is held, flags a result below 280 K and [refuses anything colder](props-ipa.md#cold-ipa). At 278.15 K it is 0.13 % above the measured density of 797.37 kg/m³, the same error as at 283 K and 293 K.
+!!! note "Fuel below 5 °C is refused"
+    The equation of state of IPA is stated from 280 K, which is 7 °C. The software runs down to 278.15 K, where the coldest measured density is held, flags a result below 280 K and [refuses anything colder](props-ipa.md#cold-ipa). At 278.15 K the density is 0.13 % above the measured 797.37 kg/m³.
 
-## Reported c* efficiency
+## References
 
-The values of `injector/efficiency.py` were read again from the source reports (NTRS 20100034924 Table I and pages 11 to 13, 19840003250 Tables XIII and XVIII, 20030067582 page 8). They agree. Pavli's Table III (NTRS 19800004908) was read from the page image into `data/extracted/injector/19800004908_table3_cstar_efficiency.csv`, and the test compares the stored ranges with it. See [c* efficiency: the input against sources](injector-cstar-link.md).
+<!-- references -->

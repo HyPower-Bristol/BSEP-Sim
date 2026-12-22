@@ -97,7 +97,8 @@ def fig_cooling(cfg, p, ctx):
                     if pp < ipa.PC:
                         tsat = ipa.t_sat(pp)
                         if Twc > tsat > Tb:
-                            qc = float(leg.Qp[i]) / ((w + 2 * float(a["eta"][i]) * h) * ch.path_factor(x))
+                            psi = float(a["psi_floor"][i])
+                            qc = max(psi, 1.0) * float(leg.Qp[i]) / ((psi * w + 2 * float(a["eta"][i]) * h) * ch.path_factor(x))
                             try:
                                 chf = boiling.chf_meyer1998(pp, float(a["velocity"][i]), tsat, Tb)
                             except ValueError:

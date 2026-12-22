@@ -79,11 +79,11 @@ class Line:
         for i, part in enumerate(side.line):
             if part.kind == "pipe":
                 a = wave_speed(c, liq.rho, part.d, part.wall, part.E, part.nu)
-                fr = L.pipe_dp(m_ref, part.d, part.length, liq.rho, liq.mu, part.roughness) / m_ref ** 2
+                fr = side.line_factor * L.pipe_dp(m_ref, part.d, part.length, liq.rho, liq.mu, part.roughness) / m_ref ** 2
                 self.pipes.append(Pipe(part.d, part.length, a, a, 0.0, fr, liq.rho * accel * part.dz))
                 self.k.append(0.0)
                 continue
-            r = L.part_dp(part, m_ref, liq, side.tank.p, accel) / m_ref ** 2
+            r = L.part_dp(part, m_ref, liq, side.tank.p, accel, side.line_factor) / m_ref ** 2
             if i == valve_index:
                 self.jv, self.kv, self.valve_name = len(self.pipes), r, L.describe(part)
             else:
@@ -335,6 +335,19 @@ def run(hw, fs: FeedSystem, what="start", eta_cstar=None, progress=None, points=
                     arrive, t_lit, back, of_out, Lst)
 
 
+def stop_order(st):
+    """What the valve times of a stop do to the O/F: the oxidiser must not outlast the fuel. `st` is the start block."""
+    f, o = st.fuel, st.ox
+    f1, o1 = f.close_at + f.close_time, o.close_at + o.close_time
+    if o1 > f1 + 1e-9:
+        return [f"the oxidiser valve is shut {1e3 * (o1 - f1):.0f} ms after the fuel valve. The chamber runs oxidiser rich as it stops and can burn"]
+    marks = sorted({f.close_at, f1, o.close_at, o1})
+    for t in [0.5 * (a + b) for a, b in zip(marks, marks[1:])]:
+        if _tau(t, o.close_at, o.close_time, False) > _tau(t, f.close_at, f.close_time, False) + 1e-9:
+            return ["the fuel valve closes ahead of the oxidiser valve, so O/F rises while they shut"]
+    return []
+
+
 def ignition_bound(mass, cstar, gamma, volume, p_amb):
     """Pressure if `mass` of collected propellant burns at constant volume before any gas leaves: p_amb + m gamma (Gamma c*)^2 / V.
     R T_c = (Gamma c*)^2 at constant pressure and the constant-volume flame temperature is gamma T_c for a perfect gas."""
@@ -373,7 +386,7 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
         if back[s]:
             flags.append(f"{what.upper()} {s}: flow runs back from the chamber into the line")
         if ln.low:
-            flags.append(f"{what.upper()} {s}: the pressure falls to the vapour pressure in the line and is held there. A vapour gap that closes can give more than the "
+            flags.append(f"NOT CHECKED {s}: in the {what} the pressure falls to the vapour pressure in the line and is held there. A vapour gap that closes can give more than the "
                          f"{d['peak'] / BAR:.0f} bar peak reported, which may be low")
         r = getattr(fs, s).rating
         if r is not None:
@@ -418,6 +431,9 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
                 flags.append("START: the chamber does not reach 90 % of its steady pressure in this run")
             else:
                 chk("Chamber pressure at the end of the run", pcs[-1], pc0, "Pa", "steady balance of engine and lines, solved without time steps")
+    if what == "stop":
+        flags += [f"STOP: {x}" for x in stop_order(st)]
+        flags.append("NOT CHECKED stop: the liquid left between the main valves and the chamber is not followed here, so which side ends last is not known. The test sequence works it out for purged lines")
     if of_out and what == "start":
         flags.append("O/F passes outside 0.7 to 3.6 with flow in the chamber: c* is held at the limit")
     flags += [n for n in [eng.od.jacket_dp_text(eng.hw)] if n]
