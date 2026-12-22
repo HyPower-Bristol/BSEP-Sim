@@ -174,6 +174,16 @@ def test_flags_and_other_igniters(engine):
     assert o["engine"]["power"] == pytest.approx(40e3) and o["ready"] == pytest.approx(0.12) and o["torch"] is None and any("no source" in x for x in o["flags"])
 
 
+def test_a_blank_input_never_reads_as_a_pass(engine):
+    for d in (None, 0.0):
+        o = M.assess(engine, stage().model_copy(update=dict(delay=d)))
+        assert o["delay"]["checked"] is False and o["delay"]["p_bound"] is None and any("late ignition was not checked" in f for f in o["flags"])
+    assert IgniterStage(device=EXAMPLE["device"]).delay is None
+    assert any("no volume is entered for the torch oxygen and fuel" in f for f in M.assess(engine, stage(fill_ox=None, fill_fuel=None))["flags"])
+    o = M.assess(engine, IgniterStage(device=dict(kind="spark", energy=1.0, duration=0.5, source="test")))
+    assert any("no charge mass" in f for f in o["flags"])
+
+
 def test_bad_inputs():
     for k in (dict(of_core=1.0), dict(p_ox=5e5), dict(off=0.0001, fuel_open=0.1), dict(fuel="RP1"), dict(mdot=0)):
         with pytest.raises(ValueError):

@@ -60,7 +60,8 @@ def cli_main(a, cfg):
           + ("" if e["heat_share"] is None else f", heats {100 * e['heat_share']:.1f} % of the engine flow to {e['T_ignite']:.0f} K"))
     print("\nigniters that lit an engine:")
     _table([dict(igniter=x["name"], flow_share_pct=" to ".join(f"{100 * v:.2f}" for v in dict.fromkeys((x["share_lo"], x["share_hi"]))), source=x["source"]) for x in o["published"]])
-    print(f"\ndelay: {d['collect'] * d['delay'] * 1e3:.1f} g collects in {d['delay'] * 1e3:.1f} ms at full flow, bound {d['p_bound'] / 1e5:.0f} bar if burnt at once. "
+    print("\ndelay: " + (f"{d['mass'] * 1e3:.1f} g collects in {d['delay'] * 1e3:.1f} ms at full flow, bound {d['p_bound'] / 1e5:.0f} bar if burnt at once. "
+                         if d["checked"] else "LATE IGNITION NOT CHECKED, no delay entered. ") +
           f"{d['delay_limit'] * 1e3:.2f} ms keeps it at {d['p_limit'] / 1e5:.0f} bar")
     if o["checks"]:
         print("\nchecks:")
