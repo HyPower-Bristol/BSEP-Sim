@@ -46,7 +46,7 @@ The result is the plastic strain in each fire, the strain that remains, the resi
 <figcaption>The points from the model on the exact lines of the Bree diagram.</figcaption>
 </figure>
 
-**Other programs.** The section was also compared with Abaqus, in 2-D and in 3-D, on a design that is not published. Those write-ups were removed. The files and the registry entries are still there for the [wall section](abaqus-wall-cell.md) and the [3-D sector](abaqus-3d-sector.md), whose first runs are partly withdrawn. `test_wall_cell_matches_abaqus_at_throat` repeats the 2-D comparison within 0.1 K and 0.2 %.
+**Other programs.** The section was also compared with Abaqus, in 2-D and in 3-D, on a test case that this manual does not describe. Those write-ups were taken out when the manual moved to the demo engine. The files and the registry entries are still there for the [wall section](abaqus-wall-cell.md) and the [3-D sector](abaqus-3d-sector.md), whose first runs are partly withdrawn. `test_wall_cell_matches_abaqus_at_throat` repeats the 2-D comparison within 0.1 K and 0.2 %.
 
 ## Limits
 

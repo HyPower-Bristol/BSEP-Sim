@@ -49,7 +49,7 @@ The authors give a spread of 2 to 10° between photographs. The exit formula was
 
 ## CFD of an element
 
-One CFD run of element 1, inner, is held, in `data/verification/injector_cfd/caseA_cfd_vs_bsep.csv`. Its discharge coefficient is 0.440. That is 0.7 % below the model without friction and 23 % above the measurement. The run is a slice around the axis on one coarse mesh, without the inlet holes, so it cannot show the loss in them. CFD of elements for a design that is not published was removed with that design.
+One CFD run of element 1, inner, is held, in `data/verification/injector_cfd/caseA_cfd_vs_bsep.csv`. Its discharge coefficient is 0.440. That is 0.7 % below the model without friction and 23 % above the measurement. The run is a slice around the axis on one coarse mesh, without the inlet holes, so it cannot show the loss in them. CFD of the elements of a test case that this manual does not describe was taken out when the manual moved to the demo engine.
 
 **Particle methods failed.** The break-up of the liquid sheet was to be solved by smoothed particle hydrodynamics (SPH). Each program first had to give the pressure inside a still drop within 10 %.
 

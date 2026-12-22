@@ -60,7 +60,7 @@ The cold closeout holds the hot liner back through the ribs, and that causes mos
 
 ## Against other programs
 
-The finite-element wall was also compared with Abaqus and MATLAB, on a design that is not published. That write-up was removed. [Wall section in Abaqus](abaqus-wall-cell.md) gives the result and the files that are left.
+The finite-element wall was also compared with Abaqus and MATLAB, on a test case that this manual does not describe. That write-up was taken out when the manual moved to the demo engine. [Wall section in Abaqus](abaqus-wall-cell.md) gives the result and the files that are left.
 
 ## Limits
 
