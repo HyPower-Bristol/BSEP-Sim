@@ -1,16 +1,35 @@
 # Verification and validation registry
 
-**Tool:** `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]` (also `bsep verify`). One entry per cross-check; the status and headline come from the data files and test files at run time, so nothing here is typed in by hand.
+**Tool:** `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]` (also `bsep verify`). One entry per cross-check; the status and headline come from the data files and test files at run time, so no result here is typed in by hand.
 
 | Status | Meaning |
 |---|---|
 | VERIFIED | the code solves its equations right: analytic or test-locked |
 | VALIDATED-WITH-RESIDUAL | compared with measurement; the residual is reported as the data give it |
 | CROSS-CHECKED | agrees with an independent code, or with another model path in this code |
-| PENDING | input files absent (or incomplete) |
+| PENDING | input files absent, incomplete or without numbers |
+| FAILED | a number is above its limit (below), a residual does not follow from the two values in its own row, the check stopped on its data, or a prediction does no better than a fixed assumed value |
 | BLOCKED | cannot be run. Nothing is blocked at present: Abaqus was, until the runs on the university remote desktop |
 
-Headlines are statistics of residual columns already in the files (max, median, range). No uncertainty is derived from them, and nothing is tuned. A file that exists but is malformed raises.
+Headlines are statistics of residual columns already in the files (max, median, range). No uncertainty is derived from them, and nothing is tuned. A file that exists but is malformed reads FAILED with the reason, and the other checks still run.
+
+## Limits
+
+The limits were set on 2026-12-22 from the results held on that day, rounded up. They catch a result that has changed. They are no accuracy requirement for a design: Bartz against measured heat flux may be a factor of 5 off and keep its status, because the status only says that the residual is stated.
+
+| Check | Held result | Limit |
+|---|---|---|
+| Wall cell against MATLAB and Abaqus | 0.22 K, 0.51 % | 1 K, 1 % |
+| Wall solver: exact slab, mesh change, plate | 0, 0.04 K, 0 % | 0.5 K, 1 K, 0.5 % |
+| RPA: thermochemistry, Bartz | 0.066 %, 36.5 % | 0.5 %, 50 % |
+| Transient at its steady limit | 11.8 K | 20 K |
+| Transient, run at each call: slab series, energy balance | see the headline | 0.5 %, 0.01 % |
+| Manifold model, run at each call: uneven flow, symmetry | see the headline | 1e-4, 1e-6 |
+| Manifold CFD: lowest over mean channel flow | 1.3 % | 3 % |
+| 3-D sector: temperature, stress, mesh | 4.5 K, 15 %, 1.1 % | 20 K, 25 %, 5 % |
+| Bartz against JPL and Aerojet, median | factor 1.8 and 1.3 | factor 5 |
+| Swirl discharge coefficient | 63 % | 100 % |
+| Spray angle | 36 deg | 60 deg |
 
 | id | source | headline metric |
 |---|---|---|
@@ -57,4 +76,4 @@ Output of `python -m bsep_sim.validation.registry` on this day (the live list is
 | `swirl_angle` | VALIDATED-WITH-RESIDUAL |
 | `injector_cfd` | PENDING |
 
-Test entries check that the named tests exist in the test file; they do not run them (the transient tests take minutes). Pass/fail of the tests is the test suite's job.
+The two test entries check that the named tests exist in the test file, and run a short case of the model themselves: the slab series and the energy balance for the transient model, uniform and symmetric flow for the manifold model. The other named tests are not run here, and the headline says which.

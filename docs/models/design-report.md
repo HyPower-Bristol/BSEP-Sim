@@ -139,3 +139,20 @@ Element choices are inputs (`injector` block). The cone angle and inlet counts d
 ## Parallel CEA
 
 rocketcea runs the Fortran CEA through files in one data directory. Processes that ran CEA at the same time overwrote each other's files, and the error was "Fortran runtime error: End of file". `thermochem/cea.py` now gives each process its own copy under the temp directory and removes those of processes that have exited. This fixes the band, the report and any study script that uses a process pool.
+
+## Exit codes
+
+<a id="exit-codes"></a>
+`bsep run`, `report`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
+
+| Code | Meaning |
+|---|---|
+| 0 | Solved, and no check failed. Open checks are listed under NOT CHECKED |
+| 1 | The model could not solve the case |
+| 2 | The config is not valid. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
+| 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
+
+- `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
+- Parts that were left out on purpose, for example with `--quick`, read NOT RUN and do not count as open.
+- Code 3 is new. Before it, these commands gave 0 when a check failed, so a script that stops on any code but 0 now stops there. To keep the old behaviour in a shell: `bsep report CONFIG || [ $? -eq 3 ]`.
+- `bsep cad` keeps its own codes ([CAD parts](cad-parts.md)).

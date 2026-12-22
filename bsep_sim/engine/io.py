@@ -63,9 +63,34 @@ def load(path, model=EngineConfig):
                           + format_validation_error(e)) from e
 
 
+RUN_FILES = ("summary.json", "flags.txt", "manifest.json", "contour.csv", "stations.csv")
+TRANSIENT_FILES = ("transient.csv", "transient_summary.json", "transient_flags.txt")
+
+
+def clear(folder, names) -> list[str]:
+    """Remove the files of `names` that an earlier run left in `folder`, so that a result is never read beside another one's. Only these
+    names are touched. Returns what was removed."""
+    gone = [n for n in names if (Path(folder) / n).is_file()]
+    for n in gone:
+        (Path(folder) / n).unlink()
+    return gone
+
+
+def _same_design(folder, res) -> bool:
+    """True when the manifest in `folder` is of the same config and code as `res`: a transient beside it still belongs to it."""
+    try:
+        old = json.loads((Path(folder) / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return all(old.get(k) == res.manifest.get(k) for k in ("config_sha256", "code"))
+
+
 def write_run(res, out_dir) -> Path:
+    """Write the result files of a run. Files of an earlier run in the same folder go first. A transient written there by `bsep transient`
+    stays when it is of the same config and code."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    clear(out, RUN_FILES + (() if _same_design(out, res) else TRANSIENT_FILES))
     from bsep_sim.engine.provenance import registry_status
     (out / "summary.json").write_text(json.dumps(res.summary, indent=2), encoding="utf-8")
     (out / "flags.txt").write_text("\n".join(res.flags) + "\n", encoding="utf-8")

@@ -393,7 +393,7 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
     add("fuel flow", "mdot_fuel", S.mdot_fuel_max, "max", "kg/s", ss.get("mdot_fuel_max", ""))
     add("oxidiser flow", "mdot_ox", S.mdot_ox_max, "max", "kg/s", ss.get("mdot_ox_max", ""))
     add("thrust", "thrust", S.thrust_max, "max", "N", ss.get("thrust_max", ""))
-    if q.get("pe_over_psep") is not None:
+    if "pe_over_psep" in q:
         add("nozzle separation (pe / p_sep)", "pe_over_psep", 1.0, "min", "-",
             "Schmucker criterion (docs/models/nozzle-separation.md): below 1 the nozzle separates", L.separation_margin,
             note=ls.get("separation_margin", ""))
@@ -842,7 +842,8 @@ class _Ctx:
 
 def _isp_basis(sm):
     if "isp_sl_delivered" in sm:
-        return sm["isp_sl_delivered"], "delivered (divergence, boundary layer, kinetics)"
+        from bsep_sim.engine.analysis import delivered_losses
+        return sm["isp_sl_delivered"], f"delivered ({delivered_losses(sm)})"
     if "isp_sl_div" in sm:
         return sm["isp_sl_div"], "divergence-corrected (no boundary-layer or kinetic loss)"
     return sm["isp_sl"], "ideal 1-D CEA, no nozzle losses"
@@ -2370,8 +2371,6 @@ def _print_prediction(p: FirePrediction):
     P, f, c, t = p.performance, p.feed, p.coolant, p.thermal
     g = lambda v, d=2: "-" if v is None else f"{v:.{d}f}"
     print(f"{p.label or 'fire'}  [{p.status.upper()}]  mode {p.mode}")
-    if p.checks and not_shown(p.checks):
-        print("  NOT CHECKED: " + ", ".join(not_shown(p.checks)))
     print(f"  Pc {P['pc_bar']:.2f} bar   O/F {P['of']:.3f}   mdot {P['mdot_total']:.4f} kg/s (LOx {P['mdot_ox']:.4f}, fuel {P['mdot_fuel']:.4f})")
     print(f"  thrust {P['thrust']:.0f} N   Isp {P['isp_sl']:.1f} s  ({P['isp_basis']})   c* {P['cstar']:.0f} m/s (eta {P['eta_cstar']:.3f})")
     i = p.injector
@@ -2404,7 +2403,7 @@ def _print_prediction(p: FirePrediction):
 
 
 def cli_main(a) -> int:
-    from bsep_sim.cli import _write_csv
+    from bsep_sim.cli import _write_csv, verdict_code
     hw = load_hardware(a.hardware)
     if a.cmd == "extension":
         from bsep_sim.nozzle import extension as _ex
@@ -2425,7 +2424,9 @@ def cli_main(a) -> int:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
             Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1), encoding="utf-8")
             print(f"\nwritten to {a.json}")
-        return 0 if p.ok else 1
+        if not p.ok:
+            return 1
+        return verdict_code([c.name for c in p.checks if c.status == "fail"], not_shown(p.checks), a.strict)
     if a.cmd == "envelope":
         base = {}
         for src, dst in (("eta", "eta_cstar"), ("heat_factor", "heat_factor"), ("pdms", "pdms")):
@@ -2520,11 +2521,13 @@ def cli_main(a) -> int:
         print(f"written: {pl.to_csv(out.with_suffix('.csv'))}, {pl.to_html(out.with_suffix('.html'))}")
         if a.traces and any(t.get("ok") for t in pl.traces.values()):
             print(f"traces: {pl.traces_csv(out.with_name(out.stem + '_traces.csv'))}")
-        return 0
+        by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated",))}
+        return verdict_code(*by.values(), a.strict)
     raise ValueError(f"unknown command {a.cmd}")
 
 
 def add_cli(sub):
+    from bsep_sim.cli import STRICT
     """Register the test-day subcommands on a bsep argparse subparsers object."""
     def common(p):
         p.add_argument("hardware", help="as-built engine file (.yaml) or an engine config (frozen on the spot)")
@@ -2559,6 +2562,7 @@ def add_cli(sub):
     nozzle_args(f)
     f.add_argument("--startup", action="store_true", help="also the start-up transient (slow)")
     f.add_argument("--fast", action="store_true", help="skip the boundary-layer and kinetics loss models")
+    f.add_argument("--strict", action="store_true", help=STRICT)
     f.add_argument("--json", default=None, help="write the full prediction (with station arrays) as JSON")
     e = sub.add_parser("envelope", help="map of what the fixed hardware allows over Pc (or total flow) and O/F")
     common(e)
@@ -2590,6 +2594,7 @@ def add_cli(sub):
     pl.add_argument("--of", default="1.5")
     pl.add_argument("--of-offset", type=float, default=None, help="add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %%)")
     pl.add_argument("--burn", type=float, default=5.0)
+    pl.add_argument("--strict", action="store_true", help=STRICT)
     pl.add_argument("--workers", type=int, default=3)
     pl.add_argument("--traces", action="store_true", help="predicted time traces (Pc, flows, thrust, wall and coolant temperatures) of each fire, as "
                     "<out>_traces.csv and in the HTML (start-up transient model, slow)")

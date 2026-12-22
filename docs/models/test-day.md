@@ -99,6 +99,7 @@ An unvalidated envelope cell is not counted as allowed. The names of the open ch
 - Some liners have no strength limit. Their wall reads NOT CHECKED, and it fails above the melting temperature or above the design's own number.
 - A limit that was measured on such a liner is used as its strength limit when the entry names the material in `material` or `source`: `T_wg_max: {max: 500, unit: K, material: AlSi10Mg_LPBF_asbuilt_0deg, source: ...}`.
 - An entry without a usable number leaves the wall NOT CHECKED.
+- Test data of your own that reach a higher temperature go into the materials registry (`bsep_sim/materials/registry.py`) with their source, and the limit follows from there.
 
 ## Envelope
 

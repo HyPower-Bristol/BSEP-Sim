@@ -82,6 +82,7 @@ def wall_limit(cfg, tensile_table=False) -> WallLimit:
             owner = _owner(entry)
             note, unused = f"the design file's {own:g} K " + (f"belongs to {owner}, not to {cfg.liner}" if owner and owner != _family(cfg.liner) else
                                                               f"is above the {held:g} K held for {cfg.liner}") + " and was not used", True
+            note += "" if "belongs" in note else ". Test data that reach higher go into the materials registry, with their source"
     elif own is not None:
         if _owner(entry) == _family(cfg.liner) and (ceiling is None or own <= ceiling):
             limit, src = own, own_src

@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from bsep_sim.engine.analysis import delivered_losses
 from bsep_sim.engine.wall_limit import wall_limit
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
@@ -172,6 +173,33 @@ def survival_rows(res, cfg):
     return out
 
 
+def _open(note):
+    """Status of a check with no result: NOT RUN when the user left it out, NOT CHECKED when it could not run."""
+    return "NOT CHECKED" if note and not note.startswith("skipped") else "NOT RUN"
+
+
+def chf_row(res):
+    """The burnout row of a cooled engine. Without a margin it says why: no model for the coolant, or nothing boils."""
+    sm, flags = res.summary, res.flags
+    name, crit = "Coolant CHF margin", "> 1 (Meyer 1998, +/-20 % in-sample scatter)"
+    row = lambda v, c, st: [name, v, c, st, "Cooling"]                                                       # noqa: E731
+    m = sm.get("chf_margin_min")
+    if any(f.startswith("bulk IPA saturated") for f in flags):
+        return row(num(m, 3), "the coolant reaches saturation in the jacket, and two-phase flow is not modelled", "FAIL")
+    if m is not None and not m > 1:
+        return row(num(m, 3), crit, "FAIL")
+    none = [k["cfg"].coolant for k in res.circuits if k["cfg"].coolant != "IPA"]
+    if none:
+        return row(num(m, 3), f"boiling and burnout are not modelled for {', '.join(sorted(set(none)))}", "NOT CHECKED")
+    if any("boiling screen not computed" in f for f in flags):
+        return row(num(m, 3), "part of the jacket is too close to critical saturation for the boiling screen", "NOT CHECKED")
+    if m is None:
+        return row("-", "no boiling: the coolant is above its critical pressure or the wall is below saturation", "INFO")
+    if any("Meyer extrapolated" in f for f in flags):
+        return row(num(m, 3), crit + ", used outside its data", "REVIEW")
+    return row(num(m, 3), crit, "PASS")
+
+
 SHOWN = {"m": (1e3, "mm")}
 
 
@@ -208,6 +236,9 @@ def checks(d):
     if "nozzle_separated" in sm:
         add("Nozzle flow at sea level", f"p_e/p_sep {num(sm.get('pe_over_psep'), 3)}", "attached (Schmucker)",
             "FAIL" if sm["nozzle_separated"] else "PASS", "Performance")
+    else:
+        why = next((f.split("not applicable: ", 1)[1] for f in res.flags if f.startswith("nozzle separation check not applicable")), "no result")
+        add("Nozzle flow at sea level", "-", f"attached (Schmucker): {why}", "NOT CHECKED", "Performance")
     if res.regen is not None:
         lo, hi = res.liner.T_range
         add("Hot-wall conductivity data", f"T_wg max {num(sm['T_wg_max'])} K", f"inside {res.liner.name} conductivity data "
@@ -219,9 +250,9 @@ def checks(d):
         if cfg.deposit is not None:
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")
-        if "chf_margin_min" in sm:
-            add("Coolant CHF margin", num(sm["chf_margin_min"], 3), "> 1 (Meyer 1998, +/-20 % in-sample scatter)",
-                "PASS" if sm["chf_margin_min"] > 1 else "FAIL", "Cooling")
+        rows.append(chf_row(res))
+    if cfg.structures is None and res.regen is not None:
+        add("Wall strength", "-", "the design has no structures block: yield, life, proof, burst and buckling have no result", "NOT CHECKED", "Structures")
     if cfg.structures is not None and res.regen is not None:
         s = cfg.structures
         if sm.get("structures_ok") == 1.0:
@@ -275,6 +306,10 @@ def checks(d):
             "no bulk boiling (boiling is not modelled)", "PASS" if boil != boil else "FAIL", "Transient")
         add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "reported (onset of nucleate boiling)",
             "INFO" if s["superheat_time_s"] == 0 else "REVIEW", "Transient")
+    elif cfg.cooling is not None:
+        add("Transient: coolant bulk boiling", "-", d.transient_note or "the transient was not run for this report", _open(d.transient_note), "Transient")
+    if not d.stress and cfg.cooling is not None and cfg.structures is not None:
+        add("Start-up wall yield", "-", d.stress_note or d.transient_note or "the transient was not run for this report", _open(d.stress_note or d.transient_note), "Transient")
     if d.stress:
         ok = [r for r in d.stress if r["status"] == "ok"]
         out = len(d.stress) - len(ok)
@@ -282,6 +317,8 @@ def checks(d):
         add("Start-up wall yield", v + (f"; {out}/{len(d.stress)} times outside tables" if out else ""),
             "tables cover every snapshot", "NO DATA" if out else ("REVIEW" if ok and min(
                 r["min_sf_yield"] for r in ok) < 1 else "INFO"), "Transient")
+    if d.injector is None and cfg.injector is not None:
+        add("Injector", "-", d.injector_note or "the injector was not sized for this report", _open(d.injector_note), "Injector")
     if d.injector is not None:
         for r in d.injector["residuals"]:
             if "fuel_margin_bar" in r and r["residual"].startswith("Ahn & Lee max"):
@@ -297,6 +334,8 @@ def checks(d):
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
     if d.registry:
         add("Verification registry", *registry_summary(d.registry), "Verification")
+    else:
+        add("Verification registry", "-", d.registry_note or "the registry was not read for this report", _open(d.registry_note), "Verification")
     return rows
 
 
@@ -341,13 +380,14 @@ def layout(d) -> Doc:
           "rightmost column names the section with the detail. PASS means inside that limit under the model as "
           "built (no validation implied). RELIES ON RESIDUAL means the design only works if the model over-predicts as much as "
           "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms. "
+          "NOT CHECKED means that nothing shows whether the limit is met, and the criterion says why. NOT RUN marks a part left out of this report. "
           "ASSUMED marks an input taken from the config or a model with no measurement on this engine behind it.")
     doc.table(["check", "result", "criterion", "status", "section"], checks(d), status_col=3)
 
     doc.h("Performance", "performance")
     perf = [["chamber pressure Pc", num(o.pc / 1e5), "bar"], ["O/F", num(o.of), "-"],
             ["c* efficiency (input)", num(o.eta_cstar), "-"], *([["thrust, sea level, delivered", num(sm["isp_sl_delivered"] * res.mdot * 9.80665), "N"],
-               ["Isp, sea level, delivered (divergence, boundary layer, kinetics)", num(sm["isp_sl_delivered"]), "s"]] if "isp_sl_delivered" in sm else []),
+               [f"Isp, sea level, delivered ({delivered_losses(sm)})", num(sm["isp_sl_delivered"]), "s"]] if "isp_sl_delivered" in sm else []),
             ["thrust, sea level, ideal (the size it was drawn for)", num(sm["thrust_sl"]), "N"],
             ["Isp, sea level, ideal (CEA 1-D x c* efficiency)", num(sm["isp_sl"]), "s"]]
     for k, lab, u in (("isp_sl_div", "Isp, sea level with divergence loss", "s"), ("cstar", "c* delivered", "m/s"),
@@ -378,7 +418,6 @@ def layout(d) -> Doc:
                          num(k.T_in), num(ci["T_out"]), num(ci["Q"] / 1e3)])
         doc.table(["circuit", "coolant", "channels", "layout", "direction", "mdot kg/s", "p in bar", "p out bar",
                    "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)))
-        from bsep_sim.materials import registry
         lim = wall_limit(cfg, tensile_table=True).limit
         doc.fig("wall_temperatures", fg.wall_temperatures(res, d.band, lim),
                 "Wall and coolant temperatures along the wall (model as built). The shaded band is the hot-wall "
@@ -733,12 +772,19 @@ def _json_default(v):
     raise TypeError(type(v))
 
 
+DATA_FILES = ("band_grid.csv", "band.csv", "startup_stress.csv", "injector.json", "verification.csv")
+FIGURES = ("injector", "contour", "wall_temperatures", "flux_pressure", "band", "structures", "transient", "startup_stress")
+
+
 def write(d, out_dir, formats=("html", "md")) -> dict:
     """Write the report and its data files (formats: html, md, pdf). Returns {kind: path}."""
     from bsep_sim.engine import io
     out = Path(out_dir)
     (out / "figures").mkdir(parents=True, exist_ok=True)
     data = out / "data"
+    io.clear(out, ("report.html", "report.md", "report.pdf", "config.yaml"))          # a report in this folder from an earlier run
+    io.clear(out / "figures", [f"{n}.svg" for n in FIGURES])
+    io.clear(data, DATA_FILES + io.TRANSIENT_FILES)
     io.write_run(d.res, data)
     if d.run is not None:
         io.write_transient(d.run, data)

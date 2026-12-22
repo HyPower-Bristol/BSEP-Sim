@@ -202,7 +202,7 @@ document.addEventListener('click', async e => {
 PAGES.hand = {
   n: 'Hand checks', kw: 'verification ratio hand calculation simulation lines up',
   html: () => '<div class="stack"><p class="lead">Hand calculation beside each simulated quantity. Ratio is simulation over hand, against the stated band.</p><div class="card"><div class="ch"><h2>Summary</h2></div><div id="hdSum"></div></div><div class="card" id="handBox"></div></div>',
-  update() { if (!$('handBox')) return; const h = engine.s.hand; $('handBox').classList.toggle('busy', engine.s.vh !== engine.s.v); $('handBox').innerHTML = handTable(h && h.rows); $('hdSum').innerHTML = h ? Object.entries(h.summary).map(([k, v]) => '<span class="vd t-' + (VERD[k] || ['info'])[0] + '">' + IC[(VERD[k] || ['info'])[0]] + fmt(v) + ' ' + k + '</span>').join(' ') : '<span class="cap">Waiting for the cooling march.</span>' }
+  update() { if (!$('handBox')) return; const h = engine.s.hand; $('handBox').classList.toggle('busy', engine.s.vh !== engine.s.v); $('handBox').innerHTML = handTable(h && h.rows); $('hdSum').innerHTML = h ? Object.entries(h.summary).map(([k, v]) => '<span class="vd t-' + (VERD[k] || ['info'])[0] + '">' + IC[(VERD[k] || ['info'])[0]] + fmt(v) + ' ' + k + '</span>').join(' ') + ((h.skipped || []).length ? '<div class="hint">' + IC.warn + ' Not checked: ' + esc(h.skipped.join('; ')) + '.</div>' : '') : '<span class="cap">Waiting for the cooling march.</span>' }
 };
 PAGES.warnings = {
   n: 'Warnings', kw: 'flags notes limits unvalidated',

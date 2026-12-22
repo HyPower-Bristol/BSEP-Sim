@@ -274,7 +274,7 @@ def test_severity_classes():
 @pytest.mark.slow
 def test_cli_report_demo_complete(tmp_path):
     out = tmp_path / "demo"
-    assert cli.main(["report", DEMO, "-o", str(out)]) == 0
+    assert cli.main(["report", DEMO, "-o", str(out)]) == cli.EXIT_FAILED          # solved, and the coolant boils after cut-off
     html = (out / "report.html").read_text(encoding="utf-8")
     has_band = bool(band.held_residuals()[0])               # the residual band needs the held team residuals, which a clean clone lacks
     for fig in ("contour", "wall_temperatures", "flux_pressure", "transient") + (("band",) if has_band else ()):

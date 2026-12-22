@@ -95,6 +95,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
     """cfg: EngineConfig. res / bare: results of analyze(cfg) and of analyze(cfg without the deposit) if already run (else run here, in parallel)."""
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.optimise import metrics as mt
+    from bsep_sim.engine.analysis import delivered_losses
     from bsep_sim.validation import handcalc as hc, registry
     say = progress or (lambda s: None)
     pool = fut = None
@@ -146,7 +147,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         src + ("; CEA vs RPA " + reg["rpa"]["headline"].split(";")[0].replace("thermochem max |diff| ", "") if "rpa" in reg else ""))
     if "isp_sl_delivered" in sm:
         add("Performance", f"Isp, sea level, delivered (c* eff. {eta:g}, input)", _g(sm["isp_sl_delivered"]), "s", "UNVALIDATED", "none held", "n/a",
-            "ideal less divergence, BL, kinetics; mixing in c* input")
+            f"ideal less {delivered_losses(sm)}; mixing in c* input")
     add("Performance", "Chamber pressure Pc", _g(o.pc / 1e5), "bar", "input", "design value", "n/a", "config operating.pc")
     add("Performance", "O/F (oxidiser / fuel mass)", _g(o.of), "-", "input", "none held", "n/a", "config operating.of")
     st, src = hand("Propellant mass flow", "flow")

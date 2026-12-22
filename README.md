@@ -181,7 +181,9 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 
 A config error (a misspelt key, a missing required key or a bad value) prints one line per problem and exits with
 code 2. A model that cannot solve (a jacket that cannot pass the flow, for example) prints its own message and exits
-with code 1. Add `--debug` for the traceback.
+with code 1. `run`, `report`, `fire`, `plan` and `verify` exit with code 3 when the case was solved and a check failed.
+Checks that could not run are listed and keep code 0, or give 3 with `--strict`
+([exit codes](docs/models/design-report.md#exit-codes)). Add `--debug` for the traceback.
 
 ## Writing a config
 
