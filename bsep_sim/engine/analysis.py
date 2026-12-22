@@ -257,6 +257,9 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+    if cfg.cooling is None and cfg.screens is not None and cfg.screens.head_end:
+        from bsep_sim.heat import head_end
+        head_end.run(res)                          # says that it was not checked
     if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
         from bsep_sim.heat import injector_face as _face
         _face.run(res)

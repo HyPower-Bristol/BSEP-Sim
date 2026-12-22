@@ -483,6 +483,7 @@ class Screens(_M):
     ipa_decomposition: bool = Field(False, description="IPA decomposition exposure along the jacket (bsep_sim.heat.decomposition)")
     supercritical_regime: bool = Field(False, description="buoyancy and acceleration groups of the coolant above its critical pressure "
                                        "(bsep_sim.heat.curvature)")
+    head_end: bool = Field(False, description="wall heat flux near the injector from a chamber measured with LOx/ethanol and GOx/ethanol, beside the march (bsep_sim.heat.head_end)")
     wall_section: bool = Field(False, description="hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the "
                                "march (bsep_sim.heat.wall_section)")
 

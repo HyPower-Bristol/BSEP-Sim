@@ -81,6 +81,7 @@ heat/decomposition.py,test_heat_survival.py,heat-survival-screens.md,test:tests/
 heat/deposit.py,test_heat_regen.py,heat-survival-screens.md,test:tests/test_heat_regen.py::test_deposit_series_resistance,alpha
 heat/film.py,test_heat_film.py,heat-film.md,test:tests/test_heat_film.py::test_liquid_energy_balance,alpha
 heat/gas_integral.py,test_heat_gas_integral.py,heat-gas-integral.md,test:tests/test_heat_gas_integral.py::test_flat_plate_limit_against_colburn,alpha
+heat/head_end.py,test_heat_head_end.py,heat-injector-face.md,test:tests/test_heat_head_end.py::test_flux_through_silica_and_radiation_by_hand,
 heat/injector_face.py,test_heat_injector_face.py,heat-injector-face.md,test:tests/test_heat_injector_face.py::test_plate_without_passage_is_a_slab,
 heat/laminar.py,test_heat_laminar.py,heat-laminarisation.md,test:tests/test_heat_laminar.py::test_flat_plate_limit,
 heat/manifold.py,test_manifold.py,,registry:manifold_cfd,alpha

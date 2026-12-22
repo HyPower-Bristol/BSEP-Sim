@@ -507,7 +507,7 @@ def _export_geometry(cfg, fmt, what):
             raise inputs.InputError([dict(path="what", message="no boundary layer worked out: the nozzle is separated at this point")])
         res.contour, what = displaced_contour(res.contour, res.boundary_layer), "contour"
     else:
-        res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
+        res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None)))
     chs = [compute.an.build_channels(k, res.contour) for k in (cfg.cooling or [])]
     if fmt == "dxf":
         import numpy as np

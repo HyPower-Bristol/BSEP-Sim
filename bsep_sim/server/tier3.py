@@ -119,7 +119,7 @@ def flow(cfg, p, ctx):
     quality = p.get("quality", "fast")
     if quality not in ("fast", "fine"):
         raise inputs.InputError([dict(path="quality", message="fast or fine")])
-    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
+    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None)))
     ctx.progress(0.05, "gas-flow solve" + (" with plume" if plume else ""))
     field = prep.solve_flow(res, plume, quality, progress=lambda *a, **k: ctx.check())
     ctx.progress(0.9, "resampling")
@@ -868,7 +868,7 @@ def stability(cfg, p, ctx):
     from bsep_sim.thermochem import cea
     if cfg.feed is None:
         raise ValueError("no feed block in the config: the injector pressure drops (dP / Pc) set the chug gains")
-    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
+    res = an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None, screens=None)))
     o, f, pf = cfg.operating, cfg.feed, res.perf
     nu = chug.dlncstar_dlnR(o.of, lambda of: cea.performance(o.pc, of, cfg.chamber.eps, o.ipa_dfh_source, frozen=o.frozen, fuel_T=o.fuel_T,
                                                           **o.prop).cstar)

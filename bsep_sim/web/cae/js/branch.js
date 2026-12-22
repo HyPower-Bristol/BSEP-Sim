@@ -40,6 +40,7 @@
     '4.12': V('', 'sec-tc', false, [['tc-placement', 'Thermocouples']]),
     '4.13': V('', 'sec-soak', false, [['soak-back', 'Soak-back']]),
     '4.14': V('', 'sec-uncooled', false, [['uncooled', 'Chamber without a jacket']]),
+    '4.15': V('o_she', 'sec-headend', false, [['head-end', 'Wall near the injector']]),
     '5.1': V('fires sf meop pf bf pr nf bt co ts cond', 'sec-glance', true, [['limit-defs', 'Limits']]),
     '5.2': V('sf co ts pr cond', 'sec-stress sec-util sec-bree sec-printed', true, [['stress', 'Wall stress']]),
     '5.3': V('co ts cond', 'sec-fe sec-window', false, [['stress', 'Wall stress']]),

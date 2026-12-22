@@ -25,6 +25,7 @@ const WIKIMAP = {
   'wall-section': ['models/heat-wall-section/#model', 'Hot-wall temperature from 2-D conduction in the wall section, beside the 1-D march.'],
   'wall-temp': ['models/regen-cooling/#march', 'Hot-wall temperature along the engine, from the cooling march.'],
   'wall-limit': ['models/structures-chamber/', 'The hot-wall limit: where the held strength data end.'],
+  'head-end': ['models/heat-injector-face/#head-end-wall', 'Heat flux on the wall near the injector from a chamber measured with LOx/ethanol and GOx/ethanol. UNVALIDATED.'],
   'silica': ['models/heat-survival-screens/', 'The silica layer and its effect on the hot-wall temperature. UNVALIDATED.'],
   'heat-load': ['models/heat-gas-side/#model', 'Gas-side heat flux: Bartz-type correlation and the heat-load basis.'],
   'heat-valid': ['models/heat-gas-side/#verification', 'How the gas-side heat transfer was checked.'],

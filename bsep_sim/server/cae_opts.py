@@ -17,8 +17,8 @@ import numpy as np
 
 from bsep_sim.server import compute, inputs
 
-KEYS = ("gas_rough_", "tbc_", "axial_", "ipa_decomp_", "sc_", "face_")
-FLAG_WORDS = ("gas wall roughness", "tbc", "axial conduction", "ipa decomposition", "channel fault", "coolant curvature", "supercritical regime", "injector face")
+KEYS = ("gas_rough_", "tbc_", "axial_", "ipa_decomp_", "sc_", "face_", "head_")
+FLAG_WORDS = ("gas wall roughness", "tbc", "axial conduction", "ipa decomposition", "channel fault", "coolant curvature", "supercritical regime", "injector face", "wall near injector:")
 MAX_CASES = 6
 
 
@@ -56,6 +56,9 @@ def opts_results(cfg, p, ctx):
         Ts = [g.surface_temperature(float(xi), float(t)) for xi, t in zip(x, Tw)]
         Tb = Tw + (q * cg.bond_thickness / cg.bond_conductivity if cg.bond_thickness > 0 else 0.0)
         out["coating"] = dict(x_mm=_arr(x, 1e3), T_surface=_arr(Ts), T_bond=_arr(Tb), T_metal=_arr(Tw), surface_T_limit=cg.surface_T_limit, bond_T_limit=cg.bond_T_limit)
+    he = getattr(res, "head_end", None)
+    if he is not None:
+        out["head"] = dict(x_mm=_arr(he["x"], 1e3), x_over_d=_arr(he["x_over_d"]), q_march=_arr(he["q_march"]), **{k: [_arr(v) for v in b] for k, b in he["bands"].items()})
     ax = getattr(res, "axial", None)
     if ax is not None:
         out["axial"] = dict(x_mm=_arr(ax["x"], 1e3), T1=_arr(ax["T1"]), T2=_arr(ax["T2"]))
