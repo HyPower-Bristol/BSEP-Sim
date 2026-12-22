@@ -246,6 +246,8 @@ p_{delivery} = p_c + \Delta p_{inj} + \Delta p_{jacket} + k \dot m^2 \tag{3}
 The fuel density in Eq. (2) is that of the hot fuel leaving the jacket. The [cooling march](regen-cooling.md) is repeated until the flows, the chamber pressure and the jacket agree, which takes two or three passes.
 
 <a id="hand-checks-in-test-mode"></a>
+## Checks
+
 Every result in test mode has a hand check beside it, built from the numbers on the screen. The equations above are checked in `tests/test_offdesign.py`.
 
 <a id="limits-and-what-is-missing"></a>
