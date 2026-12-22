@@ -255,7 +255,7 @@ def slots(tab, p):
     def height(z):      # the slot crosses the closeout with the channel's normal width, over H / cos(beta) of its length
         tb = f("tb", z) * f("ro", z) / f("rl", z)
         return p["ring_slot_factor"] * f("h", z) / math.sqrt(1.0 + tb * tb)
-    tip = 0.4                                                                  # mm the pointed end of each channel is cut back: a flat 0.34 mm wide, narrow enough to bridge
+    tip = 0.2                                                                  # mm the pointed end of each channel is cut back: a flat about 0.2 mm wide, narrow enough to bridge
     ze = L - p["ring_cap"] + tip
     exit_top = (f("rl", ze), ze)                                               # on the liner face; the cavity roof is the same cone, further out
     zo = ze
