@@ -116,10 +116,9 @@ def _commands(parser):
     return {n: (about.get(n), p) for n, p in sub.choices.items()}
 
 
-def _cfd():
-    """`bsep cfd` has a parser of its own with commands below it."""
-    from bsep_sim.cfd.__main__ import parser
-    sub = _commands(parser())
+def _below(parser):
+    """Tables for a command that has commands of its own below it."""
+    sub = _commands(parser)
     L = ["| Command | Meaning | Options |", "|---|---|---|"]
     for n, (about, p) in sub.items():
         args = " ".join(str(a.metavar or a.dest).upper() for a in p._actions if not a.option_strings)
@@ -129,6 +128,18 @@ def _cfd():
     for name, a in opts.items():
         L.append(f"| `{name}` | {_text((a.help or ('print the result as JSON' if name == '--json' else OPTION.get(name))).replace('%(default)s', str(a.default)))} |")
     return L
+
+
+def _cfd():
+    from bsep_sim.cfd.__main__ import parser
+    return parser()
+
+
+# Commands with commands below them: how to type them, what they do, and where the parser is if it is not in bsep_sim/cli.py.
+NESTED = {
+    "cfd": (" COMMAND [FOLDER] [options]", "Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md)", _cfd),
+    "preset": (" COMMAND CONFIG [options]", "Make a new design from a finished one. See [Sensitivity, presets and datasheet](../models/sensitivity-presets.md)", None),
+}
 
 
 def commands():
@@ -148,9 +159,9 @@ def commands():
             pos = [a for a in p._actions if not a.option_strings]
             opt = [a for a in p._actions if a.option_strings and a.dest != "help"]
             use = "".join(f" {str(a.metavar or a.dest).upper()}" for a in pos)
-            if n == "cfd":
-                use, about = " COMMAND [FOLDER] [options]", "Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md)"
-                L += [f"### bsep {n}", "", about + ".", "", "```bash", f"bsep {n}{use}", "```", ""] + _cfd() + [""]
+            if n in NESTED:
+                use, about, find = NESTED[n]
+                L += [f"### bsep {n}", "", about + ".", "", "```bash", f"bsep {n}{use}", "```", ""] + _below(find() if find else p) + [""]
                 continue
             L += [f"### bsep {n}", "", _text(about).rstrip(".") + ".", "", "```bash", f"bsep {n}{use}{' [options]' if opt else ''}", "```", ""]
             if opt or any(a.help for a in pos):

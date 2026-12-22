@@ -214,6 +214,7 @@ html{font-size:125%}
 [data-md-color-scheme] .md-typeset .facts table:not([class]){display:table}
 [data-md-color-scheme] .md-typeset .facts table:not([class]) td{border:0;border-top:1px solid var(--td-line)}
 [data-md-color-scheme] .md-typeset .facts tr:first-child td{border-top:0!important}
+[data-md-color-scheme] .md-typeset .facts table:not([class]) td code{white-space:normal;word-break:break-word;overflow-wrap:anywhere}
 [data-md-color-scheme] .md-typeset .facts td:first-child{width:6.4rem;color:var(--mod);font-weight:600;white-space:nowrap}
 [data-md-color-scheme] .md-typeset .facts td:first-child a{color:inherit}
 [data-md-color-scheme] .md-typeset .rank{display:inline-block;font-size:.58rem;font-weight:600;line-height:1.45;padding:0 .3rem;border:1px solid currentColor;background:var(--surf);white-space:nowrap;margin-right:.15rem}

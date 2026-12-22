@@ -21,7 +21,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | CAD and manufacturing | 0 | 2 | 9 | 1 | 1 |
 | CFD and FEA | 0 | 2 | 1 | 3 | 2 |
 | Cooling and thermal | 1 | 7 | 10 | 5 | 1 |
-| Cross-cutting | 0 | 0 | 10 | 14 | 1 |
+| Cross-cutting | 0 | 0 | 11 | 13 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 10 | 6 | 4 | 5 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 4 | 1 | 0 | 3 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **59** | **121** | **61** | **24** |
+| **All** | **3** | **59** | **122** | **60** | **24** |
 
 ## Learning and basic performance
 
@@ -199,7 +199,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
 | T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 2 Partial |  | Not in the app |
 | T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 1 Not built |  | No live stream |
-| T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 2 Partial |  | No flow-meter or load-cell expectation sheet |
+| T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 2 Partial |  | The Test plan gives the expected load-cell reading. Nothing for the flow meters |
 | T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 2 Partial |  | Filling and ignition times come from bsep feed --transient. No chill-down |
 
 ## Data reduction and comparison with a fire
@@ -322,7 +322,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | W20 | Cooling-circuit schematic and channel table by station (velocity, Re, dP share) | 2 Partial |  | No circuit schematic |
 | W21 | Channel section drawing at a station (rectangle, teardrop, fillet; true shape) | 3 Works, unchecked |  | view only |
 | W22 | Unrolled wall map (T_wg vs x and channel-to-rib position) | 1 Not built |  | No unrolled wall map |
-| W23 | Energy balance diagram (heat in from gas, radiation, coolant pickup, wall storage) | 1 Not built |  | No diagram |
+| W23 | Energy balance diagram (heat in from gas, radiation, coolant pickup, wall storage) | 1 Not built |  | The heat split of the Cooling results shows gas and radiation. No diagram with coolant and wall |
 | W24 | Property plots (coolant cp, rho, k, mu vs T and p; material curves) | 3 Works, unchecked |  | Liner curves on the Material stage, coolant curve at the pressure of the design |
 | W25 | Stability map (chug gains vs dP/Pc and lag; acoustic modes) | 3 Works, unchecked |  | view only |
 | W26 | Injector element drawing and section; spray cone | 3 Works, unchecked |  | view only |
@@ -354,7 +354,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X09 | Import: AEL HDF5 (works), CSV (missing), DXF/CSV contour (missing), STL/STEP (missing), xlsx (missing), OpenFOAM results (works), RPA/RPL project (... | 2 Partial |  | No STL/STEP |
 | X10 | Export: CSV, DXF, YAML, JSON, report; PicoGK JSON and xlsx (tools only); Abaqus decks (tools only); STEP (missing); RPA/RPL-readable inputs (missing) | 3 Works, unchecked |  |  |
 | X11 | API and CLI parity: every capability reachable from Python, CLI and UI | 2 Partial |  | Parity not yet checked for every capability |
-| X12 | Docs: CLI list in README and `engine-api.md` complete | 2 Partial |  | README and engine-api.md not re-checked against fire, envelope, plan, compare-fire, extension, optimise, trade, serve |
+| X12 | Docs: CLI list in README and `engine-api.md` complete | 3 Works, unchecked |  | docs/reference/commands.md is written from the parser and a test keeps it, the README and the reference index complete |
 | X13 | Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement | 3 Works, unchecked |  |  |
 | X14 | Warnings and trust labels: status per number, severity, source | 2 Partial |  | No status on every number |
 | X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
@@ -363,7 +363,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 2 Partial |  | No global job list or notify |
 | X19 | Console script `bsep` installed; one-command start for new users | 2 Partial |  | Install editable again to get the script |
 | X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | partly built |
-| X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 2 Partial |  | Not run today |
+| X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 2 Partial |  | The wiki build checks that every model page has a rank and a source. Few models have a registry entry |
 | X22 | Scripting and automation API (RPA scripting equivalent) | 3 Works, unchecked |  |  |
 | X23 | Click-test of every page and control with a recorded result | 2 Partial |  | No stored run |
 | X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |

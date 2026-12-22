@@ -76,3 +76,14 @@ def test_a_model_page_without_a_rank_or_a_source_fails_the_build(caplog):
     assert "not in docs/status/features.csv" in build(facts={"features": ["Z99"]}, no_source="a file")[1]
     assert "cite at least one source" in build(facts={"features": ["E06"]})[1]
     assert "cite at least one source" in build("Theory", facts={"features": ["E06"]}, no_source="a file")[1]
+
+
+def test_files_and_tests_named_in_the_manual_exist():
+    code = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "tests").glob("*.py"))
+    tests, lost = set(re.findall(r"def (test_\w+)", code)) | {p.stem for p in (ROOT / "tests").glob("*.py")}, []
+    for folder in ("models", "guide", "verification", "reference"):
+        for page in (ROOT / "docs" / folder).glob("*.md"):
+            for word in set(re.findall(r"`([^`\n]+)`", page.read_text(encoding="utf-8"))):
+                if re.fullmatch(r"(?:bsep_sim|tools|tests|configs|abaqus)/[\w./-]+", word) and not (ROOT / word).exists() or re.fullmatch(r"test_\w+", word) and word not in tests:
+                    lost.append(f"{page.name}: {word}")
+    assert lost == []

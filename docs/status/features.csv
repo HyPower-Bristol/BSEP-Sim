@@ -104,7 +104,7 @@ T15,Test day (fixed hardware),Ignition and start-up pressure spike; hard-start s
 T16,Test day (fixed hardware),"Pre-fire sheet (one printable page: expected numbers, limits, sensor map)",3,Works-unchecked,,view only
 T17,Test day (fixed hardware),Cooling-water or external calorimetric run (WATER coolant) planning,2,Partial,,Not in the app
 T18,Test day (fixed hardware),"Live compare during a run (stream data, overlay prediction, flag deviations)",1,Not-built,,No live stream
-T19,Test day (fixed hardware),"Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty)",2,Partial,,No flow-meter or load-cell expectation sheet
+T19,Test day (fixed hardware),"Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty)",2,Partial,,The Test plan gives the expected load-cell reading. Nothing for the flow meters
 R01,Data reduction and comparison with a fire,"Open AEL HDF5, list channels, units, sample rates",3,Works-unchecked,,
 R02,Data reduction and comparison with a fire,"Find the steady interval and reduce Pc, mdot, thrust, c*, eta_c* with uncertainty",4,Verified,test:tests/test_reduce.py::test_reduce_synthetic_recovers_inputs,synthetic data with known inputs
 R03,Data reduction and comparison with a fire,Site ambient pressure from METAR,4,Verified,test:tests/test_reduce.py::test_qnh_to_site_and_metar,ICAO standard atmosphere value
@@ -186,7 +186,7 @@ W19,Views of results,"Isp loss waterfall (ideal, divergence, boundary layer, kin
 W20,Views of results,"Cooling-circuit schematic and channel table by station (velocity, Re, dP share)",2,Partial,,No circuit schematic
 W21,Views of results,"Channel section drawing at a station (rectangle, teardrop, fillet; true shape)",3,Works-unchecked,,view only
 W22,Views of results,Unrolled wall map (T_wg vs x and channel-to-rib position),1,Not-built,,No unrolled wall map
-W23,Views of results,"Energy balance diagram (heat in from gas, radiation, coolant pickup, wall storage)",1,Not-built,,No diagram
+W23,Views of results,"Energy balance diagram (heat in from gas, radiation, coolant pickup, wall storage)",1,Not-built,,The heat split of the Cooling results shows gas and radiation. No diagram with coolant and wall
 W24,Views of results,"Property plots (coolant cp, rho, k, mu vs T and p; material curves)",3,Works-unchecked,,"Liner curves on the Material stage, coolant curve at the pressure of the design"
 W25,Views of results,Stability map (chug gains vs dP/Pc and lag; acoustic modes),3,Works-unchecked,,view only
 W26,Views of results,Injector element drawing and section; spray cone,3,Works-unchecked,,view only
@@ -213,7 +213,7 @@ X08,Cross-cutting,"Share: self-contained report HTML, zip of project, read-only 
 X09,Cross-cutting,"Import: AEL HDF5 (works), CSV (missing), DXF/CSV contour (missing), STL/STEP (missing), xlsx (missing), OpenFOAM results (works), RPA/RPL project (...",2,Partial,,No STL/STEP
 X10,Cross-cutting,"Export: CSV, DXF, YAML, JSON, report; PicoGK JSON and xlsx (tools only); Abaqus decks (tools only); STEP (missing); RPA/RPL-readable inputs (missing)",3,Works-unchecked,,
 X11,Cross-cutting,"API and CLI parity: every capability reachable from Python, CLI and UI",2,Partial,,Parity not yet checked for every capability
-X12,Cross-cutting,Docs: CLI list in README and `engine-api.md` complete,2,Partial,,"README and engine-api.md not re-checked against fire, envelope, plan, compare-fire, extension, optimise, trade, serve"
+X12,Cross-cutting,Docs: CLI list in README and `engine-api.md` complete,3,Works-unchecked,,"docs/reference/commands.md is written from the parser and a test keeps it, the README and the reference index complete"
 X13,Cross-cutting,"Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement",3,Works-unchecked,,
 X14,Cross-cutting,"Warnings and trust labels: status per number, severity, source",2,Partial,,No status on every number
 X15,Cross-cutting,"Offline use at a test site (no internet, laptop only)",3,Works-unchecked,,
@@ -222,7 +222,7 @@ X17,Cross-cutting,"Live recalculation from any input, including station count, n
 X18,Cross-cutting,"Job queue: cancel, background, notify, cached results keyed by config hash",2,Partial,,No global job list or notify
 X19,Cross-cutting,Console script `bsep` installed; one-command start for new users,2,Partial,,Install editable again to get the script
 X20,Cross-cutting,"Windows/Mac/Linux, ARM and x86 parity",2,Partial,,partly built
-X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",2,Partial,,Not run today
+X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",2,Partial,,The wiki build checks that every model page has a rank and a source. Few models have a registry entry
 K01,tools/ scripts that should become features,"Transient, start-up stress, shutdown back-pressure",4,Verified,registry:transient_model,same as H10
 K02,tools/ scripts that should become features,Injector sizing and re-size,5,Validated,registry:swirl_cd; registry:swirl_angle,same as I01
 K03,tools/ scripts that should become features,Layout studies,2,Partial,,Reports and figures stay tools
