@@ -14,7 +14,7 @@ from test_injector_types import CASES, _config as typed_config
 
 OX = dict(cd=0.12, cone_deg=90.0, nozzle_diameter=7.0e-3, nozzle_length=8.0e-3, chamber_diameter=11.0e-3, inlet_count=4,
           inlet_diameter=1.8e-3, arm_radius=4.2e-3, inlet_length=3.0e-3)
-FUEL = dict(cd=0.20, cone_deg=70.0, nozzle_diameter=10.0e-3, nozzle_length=7.0e-3, chamber_diameter=14.0e-3, inlet_count=5,
+FUEL = dict(cd=0.06, cone_deg=70.0, nozzle_diameter=10.0e-3, nozzle_length=7.0e-3, chamber_diameter=14.0e-3, inlet_count=5,
             inlet_diameter=1.4e-3, arm_radius=5.9e-3, inlet_length=3.5e-3)
 EVERY = dict(source="made-up bench report 12", measured_fluid="water", recess=2.0e-3, post_wall=0.6e-3, ox=OX, fuel=FUEL)
 
@@ -115,6 +115,18 @@ def test_a_measured_cd_alone_keeps_the_sized_passages(res, kind):
     assert b["jets"]["momentum_ratio_ox_fuel"] == pytest.approx(a["jets"]["momentum_ratio_ox_fuel"], rel=1e-2)
 
 
+@pytest.mark.parametrize("kind", ["single_swirl", "simplex_swirl"])
+def test_an_impossible_cd_gives_no_velocities_for_the_swirl_types(res, kind, capsys):
+    from bsep_sim.injector import elements
+    out = design.size(res, typed_config(kind, external=dict(source="x", ox=dict(cd=0.9))).injector)
+    j = out["jets"]
+    assert [j["circuits"][0][k] for k in ("velocity", "momentum_rate_N", "film_mm")] == [None] * 3
+    assert j["momentum_ratio_ox_fuel"] is None and j["combined_half_angle_deg"] is None and j["circuits"][1]["velocity"] > 0
+    assert any("do not belong together" in f for f in out["flags"])
+    elements.print_cli(out)
+    assert "V - m/s" in capsys.readouterr().out and "<svg" in drawing.sheet(out["geometry"])
+
+
 def test_a_wide_swirl_chamber_widens_the_body_of_the_other_types(res):
     out = design.size(res, typed_config("single_swirl", external=dict(source="x", ox=dict(chamber_diameter=40e-3))).injector)
     assert out["face"]["body_radius_mm"] == pytest.approx(20.0) and out["geometry"]["buildable"] is False
@@ -175,10 +187,28 @@ def test_every_result_uses_the_measured_values(res):
 
 
 def test_a_measured_cd_leaves_the_flow_and_the_momentum_ratio(res):
-    a, b = _size(res)["jets"], _size(res, dict(source="x", ox=dict(cd=0.12), fuel=dict(cd=0.20)))["jets"]
+    a, b = _size(res)["jets"], _size(res, dict(source="x", ox=dict(cd=0.12), fuel=dict(cd=0.08)))["jets"]
     assert [c["mdot"] for c in b["circuits"]] == pytest.approx([c["mdot"] for c in a["circuits"]], rel=1e-5)
     for k in ("momentum_ratio_ox_fuel", "momentum_ratio_axial_ox_fuel", "combined_half_angle_deg"):
         assert b[k] == pytest.approx(a[k], rel=1e-4)
+
+
+@pytest.mark.parametrize("cd,left_out", [(0.9, True), (0.08, False)])
+def test_a_measured_cd_that_no_sheet_can_have_gives_no_velocities(res, cd, left_out, capsys):
+    from bsep_sim.injector import geometry, spray
+    out = _size(res, dict(source="x", fuel=dict(cd=cd)))
+    j, a = out["jets"], out["coax"]["sheets"]["angles_full_deg"]
+    ox, fuel = j["circuits"]
+    gone = [fuel[k] for k in ("velocity", "velocity_axial", "velocity_tangential", "momentum_rate_N", "film_mm")] + [
+        j[k] for k in ("momentum_ratio_ox_fuel", "momentum_ratio_axial_ox_fuel", "momentum_flux_ratio_fuel_ox",
+                       "velocity_ratio_fuel_ox", "combined_half_angle_deg")] + [a["combined_outside"], a["mixed_inside"]]
+    assert all((v is None) == left_out for v in gone) and ox["velocity"] is not None
+    for flags in (j["flags"], out["coax"]["flags"]):
+        assert any("do not belong together" in f for f in flags) == left_out
+    assert out["geometry"]["circuits"]["fuel"]["cd"] == cd and fuel["mdot"] == pytest.approx(res.mdot_fuel / 6)
+    spray.print_cli(out)
+    geometry.print_cli(out)
+    assert ("V - m/s" in capsys.readouterr().out) == left_out
 
 
 def test_one_measured_circuit_keeps_the_model_error_of_the_other(res):
@@ -247,7 +277,7 @@ def test_report_and_cli_use_it(res, tmp_path, capsys):
     out = data.injector
     assert "Finished injector" in md and EVERY["source"] in md and "Fuel margin with the finished injector" in md
     line = next(x for x in md.split("### Finished injector")[1].splitlines() if x.startswith("| fuel (outer)"))
-    assert document.num(out["geometry"]["circuits"]["fuel"]["dp_bar"], 3) in line and re.search(r"\b0\.2\b|\b0\.200\b", line)
+    assert document.num(out["geometry"]["circuits"]["fuel"]["dp_bar"], 3) in line and re.search(r"\b0\.060?\b", line)
     assert "| 70 |" in line and line.count("yes") == 2
     path = tmp_path / "e.yaml"
     path.write_text(yaml.safe_dump(d), encoding="utf-8")

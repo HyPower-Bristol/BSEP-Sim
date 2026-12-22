@@ -327,7 +327,7 @@ def _draw_section(g, axis, only, width, height, notes, title):
     cones = [f"{SIDE[k]} {g['circuits'][k]['cone_full_deg']:.1f}°" for k in keys if g["circuits"][k]["cone_full_deg"] is not None]
     if cones:
         v.caption("full cone angle at exit: " + ", ".join(cones))
-    if kind == "single_swirl":
+    if kind == "single_swirl" and el["combined_half_angle_deg"] is not None:
         v.caption(f"both streams together: half-angle {el['combined_half_angle_deg']:.1f}° (momentum balance, UNVALIDATED)")
     open_r = el[("fuel" if mid == "ox" else "ox")]["outer_d_mm"] / 2 if kind == "pintle" else 0.0
     for side in (1, -1):
