@@ -95,14 +95,15 @@ def test_old_ui_is_not_imported_by_the_server():
 
 
 def test_limits_travel_with_the_design(server, d):
-    """A design's limits come from its own limits block or its limits_profile; a design with neither has only the feed margin."""
+    """A design's limits come from its own limits block or its limits_profile; a design with neither has the feed margin and the limits of its liner."""
     code, j = call(server, "POST", "/api/tier1", dict(config=d))
     assert {"T_wg_max", "liner_min", "channel_min"} <= set(j["limit_defs"])
     bare = {k: v for k, v in d.items() if k not in ("limits", "limits_profile")}
     code, j = call(server, "POST", "/api/tier1", dict(config=dict(bare, limits_profile="lpbf_in718")))
     assert {"T_wg_max", "rib_min", "roof_min"} <= set(j["limit_defs"])
     code, j = call(server, "POST", "/api/tier1", dict(config=bare))
-    assert set(j["limit_defs"]) == {"fuel_p_margin", "T_wg_melt"}      # melting is material physics, always compared
+    assert set(j["limit_defs"]) == {"fuel_p_margin", "T_wg_melt", "T_wg_max"}      # melting and the end of the strength data belong to the liner, always compared
+    assert j["limit_defs"]["T_wg_max"]["max"] == 1255.0 and "own limit" not in j["study_limits"]["limits"][0]["source"]
     mine = dict(bare, limits={"T_wg_max": {"max": 1500.0, "unit": "K", "label": "mine", "source": "test"}})
     code, j = call(server, "POST", "/api/tier1", dict(config=mine))
     assert j["limit_defs"]["T_wg_max"]["max"] == 1255.0 and "1500 K" in j["limit_defs"]["T_wg_max"]["source"]          # looser than the material: the material's holds
@@ -235,10 +236,11 @@ def _node(prog):
 
 def test_new_study_carries_a_wall_limit_and_feed_limit(d):
     """Problem 1: every cooled design gets a hot-wall limit with its source: its own, else the end of the held strength data of its liner,
-    else the liner's melting point; plus fuel pressure to spare when it has a feed block."""
+    else the melting point of a liner without strength data; plus fuel pressure to spare when it has a feed block."""
     from bsep_sim.server import compute, inputs
     base = {k: v for k, v in d.items() if k not in ("limits", "limits_profile")}
-    for liner, want, word in (("IN718", compute.strength_end("IN718")[0], "tensile data"), ("IN718_wrought_Haynes", compute.melting_data("IN718_wrought_Haynes")[0], "melting")):
+    for liner, want, word in (("IN718", compute.strength_end("IN718")[0], "tensile data"), ("IN718_wrought_Haynes", 1255.0, "tensile data"),
+                              ("GRCop42_LPBF_HIP", compute.melting_data("GRCop42_LPBF_HIP")[0], "GRCop42")):
         cfg, errs = inputs.validate(dict(base, liner=liner))
         assert not errs
         sd = compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))

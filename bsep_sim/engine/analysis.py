@@ -436,9 +436,11 @@ def _march_circuit(res, k, gas, p_in):
                 Q=sum(r.Q_total for r in legs), x_range=xr)
 
 
-# lowest coolant Reynolds number each correlation is for. Dittus-Boelter: fully turbulent flow, the limit the transient model uses too. Spencer-Rousar: the lowest
+# lowest coolant Reynolds number each correlation is for. Dittus-Boelter: Humble, Lowdermilk and Desmon, NACA Report 1020 (1951), pages 349 and 350: 0.023 Re^0.8 Pr^0.4
+# represents their tube data above about 10,000, and below it no single line does (air, surface properties). The transient model leaves it there too. Spencer-Rousar: the lowest
 # Reynolds number of the held oxygen tests (data/validation/sc_oxygen_spencer_residuals.csv).
 RE_RANGE = {"dittus_boelter": 1.0e4, "spencer_rousar": 1.8e5}
+RE_NAME = {"dittus_boelter": "Dittus-Boelter", "spencer_rousar": "Spencer-Rousar"}
 RE_LAMINAR = 2300.0
 
 
@@ -460,9 +462,9 @@ def _coolant_reynolds(res):
         mine = [r for r in low if r[0] == k]
         q, xs, lim = mine[0][1], [r[2] * 1e3 for r in mine], RE_RANGE[mine[0][1]["cfg"].correlation]
         re = min(r[3] for r in mine)
-        name = {"dittus_boelter": "Dittus-Boelter", "spencer_rousar": "Spencer-Rousar"}[q["cfg"].correlation]
+        name = RE_NAME[q["cfg"].correlation]
         res.flags.append(f"COOLANT SIDE: NOT CHECKED at {len(mine)} of {sum(len(b['Re']) for kk, _, b in rows if kk == k)} stations of circuit {k + 1}, between x = {min(xs):.0f} and {max(xs):.0f} mm: "
-                         f"the Reynolds number falls to {re:.0f}, below the {lim:g} that {name} is for" + (", and the flow is laminar there" if re < RE_LAMINAR else "")
+                         f"the Reynolds number falls to {re:.0f}, below the {lim:.0f} that {name} is for" + (", and the flow is laminar there" if re < RE_LAMINAR else "")
                          + ". The coefficient and the wall and coolant temperatures there are not supported"
                          + ("; the hottest point of the wall is one of these stations" if hot_low and hot[0] == k else ""))
 

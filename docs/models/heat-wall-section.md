@@ -46,7 +46,7 @@ The gap at the hottest point is large where the coolant coefficient is high (met
 
 ### While the option is off
 
-The hot wall is then a one-dimensional value, and the result says so. It can read low by up to 80 K at the hottest point (LOX/methane), 28 K on the demo engine. A margin under 80 K to the limit is not a clear pass:
+The hot wall is then a one-dimensional value, and the result says so. It reads 28 K low at the hottest point of the demo engine and 80 K low on the LOX/methane example. 80 K is the largest gap among the example designs. It is no bound for another design, which can differ by more, so a design with a wall margin near 80 K needs the option on. A margin under 80 K to the limit is not a clear pass:
 
 | Where | A smaller margin reads |
 |---|---|
@@ -54,8 +54,9 @@ The hot wall is then a one-dimensional value, and the result says so. It can rea
 | `bsep fire`, plan, envelope | caution |
 | Study, optimiser | within the limits but NOT CHECKED |
 | Report | REVIEW |
+| Datasheet | NOT A CLEAR PASS, with the margin |
 
-With the option on, the 2-D value is compared with the limit instead.
+With the option on, the 2-D value is compared with the limit as well, and the wall fails when either value is above it. A circuit that the section cannot solve keeps the rule above.
 
 ### The wall cell of the app
 

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Limits that passed when they should not: a hot-wall limit typed for another liner, chugging on a borrowed combustion lag, and boiling between the grid fires
 of an envelope."""
+import copy
 import math
 from pathlib import Path
 
@@ -66,6 +67,28 @@ def test_a_liner_without_a_limit_reads_not_checked():
 def test_whose_limit_it_is(liner, entry, want):
     got = wall(cfg(liner=liner, limits=dict(T_wg_max=entry)))
     assert got == (pytest.approx(want) if want else want)
+
+
+@pytest.mark.parametrize("name", ["example_2kN_30bar_lox_rp1", "example_1kN_50bar"])
+def test_in718_with_no_typed_limit_is_held_to_its_material(name):
+    """Both designs type no hot-wall limit. Their walls are far above the 1255 K held for IN718, and bsep fire fails them against it."""
+    d = yaml.safe_load((ROOT / f"configs/{name}.yaml").read_text(encoding="utf-8"))
+    assert "T_wg_max" not in (d.get("limits") or {})
+    d.update(structures=None, transient=None, losses=None)
+    d["cooling"][0]["n_stations"] = 40
+    c = EngineConfig.model_validate(d)
+    t1, t2 = compute.tier1(c), compute.tier2(c, dict(hand_checks=False))
+    row = next(r for r in t2["limits"] if r["name"] == "T_wg_max")
+    assert row["max"] == 1255.0 and row["value"] > 1500 and row["ok"] is False and "tensile data" in row["source"]
+    assert t1["limit_defs"]["T_wg_max"]["max"] == 1255.0                                 # the app's cooling page reads this one
+    assert not any("none is held" in f for f in t1["flags"] + t2["flags"])
+
+
+def test_no_entry_and_no_request_takes_the_material_limit_away():
+    for own in (None, dict(T_wg_max=None), dict(T_wg_max=dict(label="Hot wall"))):
+        assert wall(cfg(limits=own)) == 1255.0
+    lim = lambda v: compute.merged_limits(dict(T_wg_max=v), cfg(limits=None))["T_wg_max"]["max"]          # noqa: E731  a limit sent with the request
+    assert lim(None) == 1255.0 and lim(dict(max=1500.0)) == 1255.0 and lim(dict(max=1100.0)) == 1100.0
 
 
 def test_a_design_made_in_the_app_follows_its_liner_too():
@@ -304,3 +327,65 @@ def test_the_report_does_not_pass_a_small_margin():
     assert row()[3] == "REVIEW" and "one-dimensional" in row()[1]
     assert row(T_wg_max=1100.0)[3] == "PASS"
     assert row(T_wg_max=1200.0, wall2d_T_wg_max=1230.0)[3] == "PASS" and row(wall2d_T_wg_max=1260.0)[3] == "FAIL"
+
+
+def _sheet(res, c):
+    from bsep_sim.report import datasheet
+    return {r.quantity: r for r in datasheet.build(c, res=res).rows}
+
+
+@pytest.fixture(scope="module")
+def plain():
+    """The demo without its silica layer, and its result."""
+    from bsep_sim.engine import analysis
+    c = cfg(losses=None, transient=None, deposit=None, injector=None, structures=None)
+    c.cooling[0].n_stations = 40
+    return c, analysis.analyze(c)
+
+
+def test_the_datasheet_does_not_pass_a_small_margin(plain):
+    c, res = plain
+    name = "Peak hot-wall T (no silica layer in this design)"
+
+    def row(T, *flags, **s):
+        r = copy.copy(res)
+        r.summary, r.flags = dict(res.summary, T_wg_max=T, **s), list(res.flags) + list(flags)
+        return _sheet(r, c)[name]
+    near = row(1200.0)
+    assert near.check.startswith("NOT A CLEAR PASS: inside by 55 K") and "no bound for other designs" in near.check
+    assert row(1100.0).check.startswith("inside") and row(1300.0).check.startswith("OUTSIDE by 45")
+    assert row(1200.0, wall2d_T_wg_max=1228.0).check.startswith("inside")                    # the 2-D value is known and holds
+    two = row(1200.0, wall2d_T_wg_max=1280.0)
+    assert two.check == "OUTSIDE by 25 K in the 2-D section" and "1280 K" in two.source
+    assert row(1200.0, "WALL SECTION: NOT CHECKED for circuit 2: x", wall2d_T_wg_max=1228.0).check.startswith("NOT A CLEAR PASS")          # one circuit has only its 1-D value
+
+
+def test_datasheet_and_report_have_a_coolant_row(plain):
+    from types import SimpleNamespace
+    from bsep_sim.report import datasheet, document
+    c, res = plain
+    n = int(res.summary["coolant_not_checked_stations"])
+    assert n > 0
+
+    def rows(r):
+        d = SimpleNamespace(res=r, cfg=c, band=None, run=None, stress=None, injector=None, registry=None)
+        return _sheet(r, c)["Coolant Reynolds number, lowest"], next(x for x in document.checks(d) if x[0] == "Coolant side")
+    sheet, rep = rows(res)
+    assert sheet.check.startswith(f"NOT CHECKED at {n} of 40 stations") and "10000 (Dittus-Boelter)" in sheet.limit and "NACA Report 1020" in sheet.source
+    assert datasheet.CHECK_CLASS[sheet.check.split()[0]] == "warn"
+    assert rep[3] == "NOT CHECKED" and f"{n} of 40" in rep[1] and document.STATUS_CLASS[rep[3]] == "warn"
+    ok = copy.copy(res)
+    ok.summary = dict(res.summary, coolant_Re_min=2e4, coolant_not_checked_stations=0.0)
+    sheet, rep = rows(ok)
+    assert sheet.check == "inside at every station" and rep[3] == "INFO"
+
+
+def test_the_message_does_not_give_80_K_as_a_bound():
+    from bsep_sim.heat import wall_section as ws
+    assert "largest of the example designs and no bound for another design" in ws.ONE_D_NOTE and ws.ONE_D_NOTE in ws.ONE_D_FLAG
+    assert "no bound for another design" in (ROOT / "docs/models/heat-wall-section.md").read_text(encoding="utf-8")
+
+
+def test_the_reynolds_limit_has_a_source():
+    page = (ROOT / "docs/models/regen-cooling.md").read_text(encoding="utf-8")
+    assert "NACA Report 1020" in page and "humble1951measurements" in (ROOT / "docs/references.bib").read_text(encoding="utf-8")

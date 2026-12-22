@@ -132,12 +132,13 @@ limits listed in `compute.DEFAULT_LIMITS` with their sources; override per reque
 |---|---|---|
 | Yes | at or below the held one | the design's own |
 | Yes | above it | the held one, with a note |
+| Yes | none typed, or `null` | the held one |
 | No | given for this material | the design's own |
 | No | given for another material | none: the flags read NOT CHECKED |
 
 `limits.T_wg_max.material` names the material, and the app writes it when you type a limit. Without it the material named in `source` counts, else IN718, the default liner.
 
-The cooling page, the studies, the fixes task, the operating map and the report use this value. A study or fixes run that works to a higher limit than the one held returns `wall_note`.
+The cooling page, the studies, the fixes task, and the operating map use this value. A limit in a request follows the same rule for a cooled design. A study or fixes run that works to a higher limit than the one held returns `wall_note`.
 
 ## Not wired yet
 

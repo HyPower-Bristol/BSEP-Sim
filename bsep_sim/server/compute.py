@@ -22,7 +22,7 @@ import numpy as np
 
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
+from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE, section_value
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
@@ -131,7 +131,7 @@ SOLIDUS = {"IN718": (1533.0, "IN718 start of melting (solidus 1533 to 1570 K, do
 
 
 # end of the held strength (tensile) data of a liner: a hot-wall limit a new design can start from (kept with its source)
-STRENGTH_END = {"IN718": (T_STRENGTH_END, "end of the held IN718 tensile data")}
+STRENGTH_END = {k: (T_STRENGTH_END, "end of the held IN718 tensile data") for k in ("IN718", "IN718_wrought_Haynes")}
 
 
 def _registry(liner):
@@ -145,8 +145,8 @@ def _registry(liner):
 def strength_end(liner):
     """(K, source) hot-wall limit of a liner material with its basis, or None when none is held (IN718: end of the held tensile data;
     any other condition: the sourced T_wg_limit of its registry entry)."""
-    if str(liner).startswith("IN718"):
-        return STRENGTH_END.get(liner)          # the IN718 entries keep their held tensile-data limit (the Haynes plate has none of its own)
+    if liner in STRENGTH_END:
+        return STRENGTH_END[liner]
     m = _registry(liner)
     return (float(m.T_wg_limit), m.T_wg_limit_basis) if m is not None and m.T_wg_limit is not None else None
 
@@ -229,7 +229,7 @@ def study_limit_defaults(cfg, lim):
     liner = getattr(cfg, "liner", None)
     se, md = strength_end(liner), melting_data(liner)
     if own.get("max") is not None:
-        mine = typed_wall_limit(cfg)[0]
+        mine = ((getattr(cfg, "limits", None) or {}).get("T_wg_max") or {}).get("max") is not None and typed_wall_limit(cfg)[0]
         out.append(dict(metric="T_wg_max_K", op="<=", limit=float(own["max"]), kind="wall", label="Peak hot-wall temperature (K)",
                         source=("this design's own limit: " if mine else "") + str(own.get("source") or "set for this design")))
     elif se:
@@ -260,7 +260,8 @@ def study_melt_guard(base, constraints):
 
 
 def merged_limits(opt, cfg=None):
-    """Limits of this design: the feed margin always, then its named profile, then its own `limits`, then the request's."""
+    """Limits of this design: the feed margin always, then its named profile, then its own `limits`, then the request's. The hot wall of a cooled design is
+    always held to the limit of its liner, where one is held: a stricter number replaces it, a looser or missing one does not."""
     lim = copy.deepcopy(BASE_LIMITS)
     prof = getattr(cfg, "limits_profile", None)
     if prof:
@@ -292,6 +293,10 @@ def merged_limits(opt, cfg=None):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:
             lim.pop(k, None)
+    held = held_wall_limit(liner) if getattr(cfg, "cooling", None) is not None else None
+    mine = (lim.get("T_wg_max") or {}).get("max")
+    if held and (mine is None or mine > held[0]):
+        lim["T_wg_max"] = dict(max=held[0], unit="K", label="Peak hot-wall temperature", source=(strength_end(liner) or held)[1])
     return lim
 
 
@@ -597,11 +602,12 @@ def tier2(cfg: EngineConfig, options=None, quant_info=None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)
     keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
-    if "wall2d_T_wg_max" in summ and (keep.get("T_wg_max") or {}).get("max") is not None:
+    two, one_d = section_value(res)
+    if two is not None and (keep.get("T_wg_max") or {}).get("max") is not None:
         keep["wall2d_T_wg_max"] = dict(keep["T_wg_max"], label="Peak hot-wall temperature, 2-D section")
     limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin")), keep)
     w = next((r for r in limits if r["name"] == "T_wg_max"), None)
-    if w is not None and w["max"] is not None and "wall2d_T_wg_max" not in summ:
+    if w is not None and w["max"] is not None and one_d:
         w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low
     out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
                flags=[f for f in [wall_limit_flag(cfg, lim)] if f] + list(res.flags),

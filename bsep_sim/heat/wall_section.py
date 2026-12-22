@@ -19,11 +19,19 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
-# K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py)
+# K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py): the demo
+# engine and the largest one. Another design can differ by more
 ONE_D_LOW_DEMO, ONE_D_LOW = 28.0, 80.0
 ONE_D_NOTE = (f"one-dimensional value, can read low: 2-D conduction is {ONE_D_LOW_DEMO:.0f} K hotter at the hottest point of the demo engine and {ONE_D_LOW:.0f} K on the LOX/methane example, "
-              f"so a margin under {ONE_D_LOW:.0f} K is not a clear pass")
+              f"the largest of the example designs and no bound for another design, so a margin under {ONE_D_LOW:.0f} K is not a clear pass")
 ONE_D_FLAG = f"HOT WALL: {ONE_D_NOTE}. screens.wall_section gives the 2-D value of this design"
+
+
+def section_value(res):
+    """(peak hot-wall temperature of the 2-D section [K] or None, whether part of the wall still has only its 1-D value)."""
+    two = res.summary.get("wall2d_T_wg_max")
+    return two, two is None or any(f.startswith("WALL SECTION: NOT CHECKED") for f in res.flags)
+
 
 NX, NL, NR, NC = 12, 12, 20, 6          # elements: across half a channel and half a rib each, through the liner, along the rib, through the closeout
 _G = 1.0 / np.sqrt(3.0)
