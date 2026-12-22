@@ -489,7 +489,7 @@ def _why_not(job, hist, end, window, rows):
     have = min(len(rows(k, window)) for k in hist)
     if have < need:
         return f"the run holds {have} of the {need} samples of the window that is judged"
-    if job["meta"]["kind"] == "manifold_ring_time" and end < job["end"] - WRITE * job["dt"]:
+    if job["meta"]["kind"] == "manifold_ring_time" and end < job["end"] - (WRITE - 0.5) * job["dt"]:      # a whole sample is missing
         return "the run did not reach its planned length"
     return None
 
