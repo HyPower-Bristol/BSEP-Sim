@@ -21,9 +21,10 @@ facts:
 
 An ideal nozzle turns the gas until it leaves straight and even. It is very long, and its last part adds almost no thrust. A truncated ideal contour is that nozzle cut to a useful length. The optimum contour turns harder at the throat and spreads what is left over its last wave in the way that costs the least thrust. The method of characteristics finds both shapes by following pressure waves through the supersonic gas.
 
-![Characteristic nets of the cut ideal bell and of the optimum bell](img/bell_net.png)
-
-Grey lines leave the throat arc, where the gas is turned outwards. Blue lines carry the turn back towards the axis. `tools/plot_bell_net.py` draws the figure, and the app draws the same net over the nozzle section.
+<figure markdown>
+![Characteristic nets of the cut ideal bell and of the optimum bell](../img/figures/bell-net.svg){.diagram}
+<figcaption>Grey lines leave the throat arc, where the gas is turned outwards. Blue lines carry the turn back towards the axis. The app draws the same net over the nozzle section.</figcaption>
+</figure>
 
 ## Equations
 

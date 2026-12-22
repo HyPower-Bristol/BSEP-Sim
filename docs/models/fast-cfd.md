@@ -100,8 +100,8 @@ The [discharge coefficient](nozzle-discharge.md) agrees with a series solution f
 | All | 283 | −0.30 % | 0.77 % | 2.8 % |
 
 <figure markdown>
-![Wall pressure from the solver and the measured taps along the nozzle](img/fast_cfd/jpl_wall_pressure.png)
-<figcaption>Wall pressure along the test nozzle.</figcaption>
+![Wall pressure from the solver and the measured taps along the nozzle](../img/figures/jpl-wall-pressure.svg){.diagram}
+<figcaption>Wall pressure along the test nozzle. All nine runs are drawn on one scale.</figcaption>
 </figure>
 
 The measured discharge coefficient of that nozzle is 0.987, and the solver gives 0.996. The boundary layer makes up the difference.

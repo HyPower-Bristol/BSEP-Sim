@@ -89,15 +89,21 @@ An uncooled extension of this engine needs a refractory metal or a composite, or
 
 ## Extensions to area ratios of 10, 15 and 25
 
-The public demo engine (`configs/demo_3kN_40bar.yaml`, 40 bar, area ratio 6) with a tangent-cone extension to area ratio 10, 15 and 25. Both figures hold the divergence loss and leave out the boundary-layer and kinetic losses. `python tools/plot_nozzle_extension.py` draws them and prints the numbers.
+The public demo engine (`configs/demo_3kN_40bar.yaml`, 40 bar, area ratio 6) with a tangent-cone extension to area ratio 10, 15 and 25. Both figures hold the divergence loss and leave out the boundary-layer and kinetic losses. `python tools/plot_nozzle_extension.py` prints the numbers.
 
-![Isp gain of an extension against altitude](img/nozzle_extension/isp_gain.png)
+<figure markdown>
+![Isp gain of an extension against altitude](../img/figures/extension-gain.svg){.diagram}
+<figcaption>Gain in specific impulse over the nozzle as built, at 40 bar.</figcaption>
+</figure>
 
 At sea level every extension costs Isp: 6, 14 and 19 s. It pays above 4.0, 6.2 and 8.8 km. At 40 km the gain is 9.5, 15.9 and 22.9 s. Below the bend in the curves for 15 and 25 the flow in the extension has separated, and the thrust there is the Kalt-Badal estimate (**UNVALIDATED**).
 
-![Separation margin on the stand against chamber pressure](img/nozzle_extension/separation_margin.png)
+<figure markdown>
+![Separation margin on the stand against chamber pressure](../img/figures/extension-separation.svg){.diagram}
+<figcaption>Exit wall pressure over the Schmucker separation pressure, at sea level.</figcaption>
+</figure>
 
-Exit wall pressure over the Schmucker separation pressure, at sea level. Below 1 the nozzle separates. The existing nozzle flows full above 16.8 bar. The extensions need 30.8, 49.4 and about 89 bar, so at 40 bar only the one to area ratio 10 can be fired on the stand without separation. The line of the existing nozzle ends where its exit pressure reaches ambient, above which it cannot separate.
+Below 1 the nozzle separates. The existing nozzle flows full above 16.8 bar. The extensions need 30.8, 49.4 and about 89 bar, so at 40 bar only the one to area ratio 10 can be fired on the stand without separation. The line of the existing nozzle ends where its exit pressure reaches ambient, above which it cannot separate.
 
 ## Structural checks
 

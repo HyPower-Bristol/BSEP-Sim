@@ -32,7 +32,7 @@ Two ring manifolds were solved in OpenFOAM with the [runner in BSEP-Sim](../mode
 Most of each branch is a porous zone that stands for the cooling channel. The branches end in the open at the same pressure. The turbulence model is k-omega SST with wall functions.
 
 <figure markdown>
-![Speed in the plane of the square ring, with the jet from the port striking the inner wall](img/manifold_cfd/ring_midplane_U.png)
+![Speed in the plane of the square ring, with the jet from the port striking the inner wall](../img/figures/ring-speed.webp)
 <figcaption>Speed in the plane of the square ring, from the older case. The jet from the port hits the inner wall and splits.</figcaption>
 </figure>
 

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" font-family="Helvetica Neue,Arial,sans-serif"><title>Separation margin on the stand against chamber pressure</title>
+<path d="M54.0,280.0L595.0,280.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="284.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0</text>
+<path d="M54.0,195.3L595.0,195.3" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="199.3" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">1</text>
+<path d="M54.0,110.7L595.0,110.7" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="114.7" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">2</text>
+<path d="M54.0,26.0L595.0,26.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="30.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">3</text>
+<path d="M54.0,280.0L595.0,280.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<path d="M114.1,280.0L114.1,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="114.1" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">20</text>
+<path d="M234.3,280.0L234.3,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="234.3" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">30</text>
+<path d="M354.6,280.0L354.6,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="354.6" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">40</text>
+<path d="M474.8,280.0L474.8,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="474.8" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">50</text>
+<path d="M595.0,280.0L595.0,284.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="595.0" y="297.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">60</text>
+<text x="324.5" y="315.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Chamber pressure, bar</text>
+<text x="2.0" y="12.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Exit pressure over separation pressure, sea level</text>
+<path d="M54.0,195.3h541.0v84.7h-541.0Z" style="fill:var(--crit,#dc3c3d);stroke:none;stroke-width:0;opacity:0.07"/>
+<path d="M54.0,195.3L595.0,195.3" style="fill:none;stroke:var(--crit,#dc3c3d);stroke-width:1.25;stroke-dasharray:5 4"/>
+<text x="60.0" y="189.3" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400"></text>
+<text x="587.0" y="272.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">the flow separates</text>
+<path d="M54.0,205.8L84.1,191.1L114.1,176.1L144.2,161.0L174.2,145.6L204.3,130.0L234.3,114.3L264.4,98.4L294.4,82.4L324.5,66.2L354.6,49.9L384.6,33.5" style="fill:none;stroke:var(--s5,#d0508e);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="384.6" cy="33.5" r="3" style="fill:var(--s5,#d0508e);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,243.1L84.1,235.8L114.1,228.4L144.2,220.9L174.2,213.2L204.3,205.5L234.3,197.7L264.4,189.8L294.4,181.8L324.5,173.8L354.6,165.7L384.6,157.6L414.7,149.4L444.7,141.1L474.8,132.8L504.8,124.5L534.9,116.1L564.9,107.6L595.0,99.1" style="fill:none;stroke:var(--s1,#257de0);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="595.0" cy="99.1" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,258.5L84.1,254.3L114.1,249.9L144.2,245.5L174.2,241.1L204.3,236.6L234.3,232.0L264.4,227.4L294.4,222.8L324.5,218.1L354.6,213.4L384.6,208.6L414.7,203.8L444.7,199.0L474.8,194.1L504.8,189.2L534.9,184.3L564.9,179.4L595.0,174.4" style="fill:none;stroke:var(--s2,#f47230);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="595.0" cy="174.4" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,268.9L84.1,266.7L114.1,264.5L144.2,262.2L174.2,259.9L204.3,257.6L234.3,255.2L264.4,252.8L294.4,250.4L324.5,247.9L354.6,245.4L384.6,243.0L414.7,240.4L444.7,237.9L474.8,235.4L504.8,232.8L534.9,230.2L564.9,227.7L595.0,225.0" style="fill:none;stroke:var(--s3,#00a884);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="595.0" cy="225.0" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="393.6" y="37.5" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">area ratio 6, as built</text>
+<text x="604.0" y="103.1" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">area ratio 10</text>
+<text x="604.0" y="178.4" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">area ratio 15</text>
+<text x="604.0" y="229.0" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">area ratio 25</text>
+</svg>
