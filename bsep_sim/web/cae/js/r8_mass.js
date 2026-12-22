@@ -36,10 +36,11 @@
 
   const inputsHTML = () => {
     const TM = C.TM, R = (id, lab, unit, k, o) => Object.assign({ id: 'ms.' + id, lab, unit, get: () => S[k], set: v => { S[k] = v; }, opt: true, dp: 5, after: deb, wk: 'mass-purge' }, o || {});
-    const rows = [R('md', 'N2 purge flow', 'kg/s', 'mdot', { ph: 'required', chip: 'need' }), R('p', 'Jacket pressure during the purge', '', 'p', { ph: 'required', chip: 'need', kind: 'P', basis: 'abs', get: () => (S.p == null || S.p === '' ? S.p : S.p * 1e5), set: v => { S.p = v == null ? v : v / 1e5; } }), R('T', 'N2 temperature', '', 'T', { ph: kd('T', 293.15, 2), kind: 'T' }), R('nv', 'Jacket volumes purged', '', 'nv', { ph: '1' }),
-      R('fq', 'IPA fill flow at the stand', 'kg/s', 'fillQ', { ph: 'design flow', wk: 'mass-fill' })];
+    const rows = [R('md', 'N2 purge flow', '', 'mdot', { ph: 'required', chip: 'need', kind: 'M' }), R('p', 'Jacket pressure during the purge', '', 'p', { ph: 'required', chip: 'need', kind: 'P', basis: 'abs', get: () => (S.p == null || S.p === '' ? S.p : S.p * 1e5), set: v => { S.p = v == null ? v : v / 1e5; } }), R('T', 'N2 temperature', '', 'T', { ph: kd('T', 293.15, 2), kind: 'T' }), R('nv', 'Jacket volumes purged', '', 'nv', { ph: '1' }),
+      R('fq', 'IPA fill flow at the stand', '', 'fillQ', { ph: 'design flow', kind: 'M', wk: 'mass-fill' })];
     return TM.tbl('Purge and fill', rows) + '<div class="hint">No stand value is assumed for the N2 flow or the jacket pressure: give both to get a purge time. The IPA fill flow is optional.</div>';
   };
+  C.unitForms.push(() => { const e = q('#msIn'); if (e) e.innerHTML = inputsHTML(); });
   const extrasHTML = () => '<table class="q ms-x"><tr class="gh"><th colspan="3">Extra parts outside the geometry</th></tr>' + S.extras.map((e, i) => '<tr data-xi="' + i + '"><td class="sy"><input data-xf="name" value="' + H(e.name) + '" placeholder="name, e.g. inlet ring" aria-label="Part name"></td><td class="v"><input data-xf="val" inputmode="decimal" value="' + (e.val > 0 ? H(String(e.val)) : '') + '" aria-label="Value"><select data-xf="basis" aria-label="Basis"><option value="kg"' + (e.basis === 'kg' ? ' selected' : '') + '>kg</option><option value="cm3"' + (e.basis === 'cm3' ? ' selected' : '') + '>cm³</option></select></td><td class="s"><button class="bt sm" data-xdel="' + i + '">Remove</button></td></tr>').join('')
     + '</table><div class="act"><button class="bt sm" id="msAdd">Add a part</button><span class="hint">A part given by volume takes the liner density. Give its mass to use another material.</span></div>';
 

@@ -132,9 +132,9 @@
   const metricsList = () => (A.metrics || []);
   const loadMetrics = async () => { if (A.metrics) return; try { A.metrics = (await api('GET', '/api/metrics')).optimiser.filter(m => !m.name.includes('<')); } catch (e) { A.metrics = []; } render(); };
   const UDISP = { K: () => ku('T'), bar: () => ku('P'), Pa: () => ku('P') };
-  const mlabel = n => { const m = metricsList().find(x => x.name === n); return m ? m.label + (m.unit && m.unit !== '-' ? ' (' + (UDISP[m.unit] ? UDISP[m.unit]() : m.unit) + ')' : '') : String(n).replace(/_K$/, '').replace(/_bar$/, '').replace(/_/g, ' '); };
+  const mlabel = n => { const m = metricsList().find(x => x.name === n); return m ? m.label + (m.unit && m.unit !== '-' ? ' (' + (UDISP[m.unit] ? UDISP[m.unit]() : (C.conv(m.unit) || { u: m.unit }).u) + ')' : '') : String(n).replace(/_K$/, '').replace(/_bar$/, '').replace(/_/g, ' '); };
   /* a metric value in the display unit (K and bar and Pa metrics follow the unit settings) */
-  const mval = (n, v) => { if (v == null || !isFinite(v)) return v; const u = munit(n); return u === 'K' ? KIND.T.to(v) : u === 'bar' ? KIND.P.to(v * 1e5) : u === 'Pa' ? KIND.P.to(v) : v; };
+  const mval = (n, v) => { if (v == null || !isFinite(v)) return v; const u = munit(n); return u === 'K' ? KIND.T.to(v) : u === 'bar' ? KIND.P.to(v * 1e5) : u === 'Pa' ? KIND.P.to(v) : C.conv(u) ? C.conv(u).f(v) : v; };
   const munit = n => { const m = metricsList().find(x => x.name === n); return m && m.unit !== '-' ? m.unit : ''; };
 
   /* ================================================================== runs ================================================================== */

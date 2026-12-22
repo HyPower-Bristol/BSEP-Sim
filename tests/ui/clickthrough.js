@@ -189,13 +189,13 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
   window.__units = async () => {
     const seen = [], was = Object.assign({}, U), found = {};
     /* names of inputs, sensors and file columns, which are not values */
-    const names = /type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|kg\/s and N|JPL|TR 32/;
+    const names = /x_a -> x_b mm|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|kg\/s and N|JPL|TR 32/;
     const scan = () => {
       const page = document.querySelector('#page'), w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
       for (let n; (n = w.nextNode());) {
-        const p = n.parentElement, t = n.textContent.replace(/\s+/g, ' ').trim(); if (!t || !p.getClientRects().length || p.closest('script,style,textarea,details:not([open]) > :not(summary),.flagl,.tm-flags,.hint.src')) continue;
-        const m = /(^|[\s\d(,])(mm|µm|bar(\((abs|g)\))?|kg\/s|K|N)(?![\w²³/(-])/.exec(t); if (!m || names.test(t)) continue;
-        const key = m[2] + ' | ' + t.slice(0, 90); if (!found[key]) { found[key] = 1; note('UNIT ' + key); }
+        const p = n.parentElement, raw = n.textContent.replace(/\s+/g, ' ').trim(), t = raw.replace(/\S*_\S*/g, '').replace(/\d+kN \d+bar/g, '').replace(/[WJ]\/\([^)]*K\)/g, '').replace(/Case bar/g, '').replace(/h K-type|type K/g, ''); if (!t || !p.getClientRects().length || p.closest('script,style,textarea,details:not([open]) > :not(summary),.rec,.tm-src')) continue;
+        const m = /(^|[\s\d(,])(mm|µm|bar(\((abs|g)\))?|kg\/s|K|N)(?![\w²³/(-])/.exec(t); if (!m || names.test(raw)) continue;
+        const key = step + m[2] + ' | ' + raw.slice(Math.max(0, m.index - 60), m.index + 60); if (!found[key]) { found[key] = 1; note('UNIT ' + key.slice(step.length)); }
       }
     };
     ['p:psi', 't:C', 'l:in', 'f:lbf', 'm:lb/s'].forEach(x => setUnit(...x.split(':'))); CAE.renderToolbar(); CAE.pageRefresh(true);

@@ -57,13 +57,13 @@
   };
   const list = () => {
     const d = info(); if (!d) return ''; const no = S.now || !ready() ? ' disabled' : '';
-    const vx = [['', 'Default for each part'], ['0.3', '0.3 mm'], ['0.4', '0.4 mm, quick look']];
+    const vx = [['', 'Default for each part'], ['0.3', C.mmT(0.3, 1)], ['0.4', C.mmT(0.4, 1) + ', quick look']];
     let h = '<div class="act"><button class="bt sm def" data-cad="all"' + no + '>Build all</button><button class="bt sm" data-cad="one"' + no + '>Build selected</button><label class="cad-vx">Voxel size <select id="cadVx"' + (S.now ? ' disabled' : '') + '>' + vx.map(v => '<option value="' + v[0] + '"' + (v[0] === S.voxel ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select></label></div>';
     if (S.now) h += C.progBox(TASK, (nodeOf(S.now) || {}).label + (S.queue.length ? ', then ' + S.queue.length + ' more' : ''));
     h += '<table class="q cad-t">';
     d.groups.forEach(g => {
       h += '<tr class="gh"><th>' + H(g.label) + '</th><th>Voxel</th><th>State</th></tr>';
-      d.nodes.filter(n => n.group === g.name).forEach(n => { h += '<tr data-cadsel="' + n.name + '" tabindex="0" class="' + (n.name === S.sel ? 'on' : '') + '"' + (n.name === S.sel ? ' aria-current="true"' : '') + ' title="' + H(n.what) + '"><td class="sy">' + H(n.label) + '</td><td class="v">' + fmt(S.voxel ? +S.voxel : n.voxel_mm, 2) + '<u>mm</u></td><td class="cad-st">' + state(n) + '</td></tr>'; });
+      d.nodes.filter(n => n.group === g.name).forEach(n => { h += '<tr data-cadsel="' + n.name + '" tabindex="0" class="' + (n.name === S.sel ? 'on' : '') + '"' + (n.name === S.sel ? ' aria-current="true"' : '') + ' title="' + H(n.what) + '"><td class="sy">' + H(n.label) + '</td><td class="v">' + C.mmT(S.voxel ? +S.voxel : n.voxel_mm, 2) + '<u></u></td><td class="cad-st">' + state(n) + '</td></tr>'; });
     });
     return h + '</table>';
   };
@@ -73,8 +73,8 @@
     return '<table class="q cad-c"><tr class="gh"><th>Check</th><th>Value</th><th>Limit</th><th></th></tr>' + r.checks.map(c => '<tr class="' + (c.ok ? '' : 'bad') + '"><td class="sy">' + H(c.name[0].toUpperCase() + c.name.slice(1)) + '<div class="hint">' + H(c.note || '') + '</div></td><td class="v"><b>' + val(c.value) + '</b></td><td class="v">' + val(c.limit) + '</td><td class="cad-st">' + (c.state === 'not checked' ? GL.warn + ' Not checked' : !c.ok ? GL.fail + ' Fail' : c.limit == null ? GL.idle + ' For information' : GL.pass + ' Pass') + '</td></tr>').join('') + '</table>';
   };
   const facts = () => {
-    const r = S.res[S.sel]; if (!r) return ''; const b = r.bbox, d = [0, 1, 2].map(i => fmt(b[1][i] - b[0][i], 1));
-    return '<div class="ro"><span>Size, x by y by z</span><b>' + d.join(' x ') + '</b><u>mm</u></div><div class="ro"><span>Metal volume</span><b>' + fmt(r.volume_mm3 / 1000, 2) + '</b><u>cm³</u></div><div class="ro"><span>Voxel size</span><b>' + fmt(r.voxel_mm, 2) + '</b><u>mm</u></div>'
+    const r = S.res[S.sel]; if (!r) return ''; const b = r.bbox, d = [0, 1, 2].map(i => kd('Lmm', (b[1][i] - b[0][i]) * 1e-3, U.l === 'in' ? 2 : 1));
+    return '<div class="ro"><span>Size, x by y by z</span><b>' + d.join(' x ') + '</b><u>' + ku('Lmm') + '</u></div><div class="ro"><span>Metal volume</span><b>' + fmt(r.volume_mm3 / 1000, 2) + '</b><u>cm³</u></div><div class="ro"><span>Voxel size</span><b>' + kd('Lmm', r.voxel_mm * 1e-3, 3) + '</b><u>' + ku('Lmm') + '</u></div>'
       + '<div class="act"><a class="bt sm" href="' + H(r.urls.stl) + '" download>Download STL</a><a class="bt sm" href="' + H(r.urls.result) + '" download="' + H(r.config + '_' + r.node) + '_checks.json">Checks JSON</a><a class="bt sm" href="' + H(r.urls.params) + '" download="' + H(r.config) + '_picogk.json">Parameters JSON</a></div>';
   };
   const store = () => {
@@ -147,7 +147,7 @@
   const show = () => {
     const h = q('#cadView'); if (!h) return; if (!S.view || S.view.host !== h) { if (S.view) { S.view.free(); if (S.view.ro) S.view.ro.disconnect(); const x = S.view.gl && S.view.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } S.view = new Mesh(h); }
     const r = S.res[S.sel]; S.view.load(r && r.urls ? r.urls.preview : null, r);
-    const o = q('#cadZo'), v = S.view; if (o) o.textContent = S.zc >= 1 || !v.b ? 'Off' : fmt(v.lo[2] + S.zc * (v.hi[2] - v.lo[2]), 1) + ' mm'; const ao = q('#cadAo'); if (ao) ao.textContent = S.ang + '°';
+    const o = q('#cadZo'), v = S.view; if (o) o.textContent = S.zc >= 1 || !v.b ? 'Off' : C.mmT(v.lo[2] + S.zc * (v.hi[2] - v.lo[2]), 1); const ao = q('#cadAo'); if (ao) ao.textContent = S.ang + '°';
   };
 
   const load = () => { C.task(TID, 'cad_tree', prm(), { run: true, label: 'CAD parts list', stage: 'make', done: render }); };

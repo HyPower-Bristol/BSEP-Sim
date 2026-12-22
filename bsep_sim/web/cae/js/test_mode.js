@@ -87,7 +87,7 @@
   document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.tm && el.tagName === 'SELECT') commit(el); });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.tm) e.target.blur(); });
   /* read-only table; chip is Locked unless given */
-  TM.ro = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.filter(Boolean).map(r => { const st = r[4] || 'locked', ch = CHIPS[st] || CHIPS.solve; return '<tr><td class="sy">' + (r[3] ? wk(r[3], r[0]) : r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + (r[2] || '') + '</u></td><td class="s s-' + st + (st === 'locked' ? ' tm-lk' : '') + '">' + ch[0] + '<span>' + ch[1] + '</span></td></tr>'; }).join('') + '</table>';
+  TM.ro = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.filter(Boolean).map(r => [r[0], ...C.unitPair(r[1], r[2]), r[3], r[4]]).map(r => { const st = r[4] || 'locked', ch = CHIPS[st] || CHIPS.solve; return '<tr><td class="sy">' + (r[3] ? wk(r[3], r[0]) : r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + (r[2] || '') + '</u></td><td class="s s-' + st + (st === 'locked' ? ' tm-lk' : '') + '">' + ch[0] + '<span>' + ch[1] + '</span></td></tr>'; }).join('') + '</table>';
 
   /* ---------------- page pieces ---------------- */
   TM.card = (id, wkid, title, subt, body, right) => '<div class="xyt" id="' + id + '">' + cap(wkid, title, subt, right) + '<div class="cbd">' + body + '</div></div>';
@@ -220,10 +220,10 @@
       const L = q('#frzList'); if (L) L.innerHTML = '<table class="q tm-list"><tr class="gh"><th>Design</th><th>Frozen</th><th>SHA-256</th><th></th></tr>' + (TM.list.length ? TM.list.map(s => '<tr' + (A.frozen && A.frozen.file === s.file ? ' class="tm-cur"' : '') + '><td class="sy">' + H(s.name || s.file) + (s.damaged ? ' (damaged file)' : '') + '</td><td>' + H(fmtWhen(s.created)) + '</td><td class="tm-mono">' + H(String(s.sha256 || '').slice(0, 16)) + '</td><td class="v">' + (A.frozen && A.frozen.file === s.file ? '<b>Open</b>' : s.damaged ? '' : '<button class="bt sm" data-tmopen="' + H(s.file) + '">Open</button>') + '</td></tr>').join('') : '<tr><td colspan="4" class="hint">No frozen copy yet.</td></tr>') + '</table>';
       if (!A.frozen) return;
       const dv = designVals(), ab = AB(), g = (k, f) => (isNum(dv[k]) ? f(dv[k]) : '-'), gv = (k, d) => (isNum(ab[k]) ? d(ab[k]) : '');
-      const mm = v => fmt(v * 1e3, 3), row = (lab, k, des, asb) => '<tr><td class="sy">' + wk('after-fire', lab) + '</td><td class="v"><b>' + des + '</b></td><td class="v"><b>' + asb + '</b></td><td class="v tm-dev">' + devCell(dv[k], ab[k]) + '</td></tr>';
+      const mm = v => kd('Lmm', v, 3), um = v => kd('Lum', v, 2), row = (lab, k, des, asb) => '<tr><td class="sy">' + wk('after-fire', lab) + '</td><td class="v"><b>' + des + '</b></td><td class="v"><b>' + asb + '</b></td><td class="v tm-dev">' + devCell(dv[k], ab[k]) + '</td></tr>';
       const T = q('#abTbl'); if (T) T.innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th style="text-align:right">Design</th><th style="text-align:right">As built</th><th style="text-align:right">Deviation</th></tr>'
-        + row('Throat diameter, mm', 'throat_diameter', g('throat_diameter', mm), gv('throat_diameter', mm)) + row('Liner wall, mm', 'wall_thickness', g('wall_thickness', mm), gv('wall_thickness', mm)) + row('Channel width, mm', 'channel_width', g('channel_width', mm), gv('channel_width', mm))
-        + row('Channel height, mm', 'channel_height', g('channel_height', mm), gv('channel_height', mm)) + row('Roughness Ra, µm', 'roughness_ra', g('roughness_ra', v => fmt(v * 1e6, 2)), gv('roughness_ra', v => fmt(v * 1e6, 2)))
+        + row('Throat diameter, ' + ku('Lmm'), 'throat_diameter', g('throat_diameter', mm), gv('throat_diameter', mm)) + row('Liner wall, ' + ku('Lmm'), 'wall_thickness', g('wall_thickness', mm), gv('wall_thickness', mm)) + row('Channel width, ' + ku('Lmm'), 'channel_width', g('channel_width', mm), gv('channel_width', mm))
+        + row('Channel height, ' + ku('Lmm'), 'channel_height', g('channel_height', mm), gv('channel_height', mm)) + row('Roughness Ra, ' + ku('Lum'), 'roughness_ra', g('roughness_ra', um), gv('roughness_ra', um))
         + row('Fuel CdA, mm²', 'cda_fuel', g('cda_fuel', v => fmt(v * 1e6, 3)), gv('cda_fuel', v => fmt(v * 1e6, 3))) + row('LOx CdA, mm²', 'cda_ox', g('cda_ox', v => fmt(v * 1e6, 3)), gv('cda_ox', v => fmt(v * 1e6, 3)))
         + row('Fuel tank, L', 'tank_fuel_L', fmt(dv.tank_fuel_L, 1), gv('tank_fuel_L', v => fmt(v, 1))) + row('LOx tank, L', 'tank_ox_L', fmt(dv.tank_ox_L, 0), gv('tank_ox_L', v => fmt(v, 0))) + '</table>'
         + '<div class="hint">Design CdA appears after Predict fire has run. ' + (A.frozen.hw ? 'Predictions use the saved hardware file ' + H(A.frozen.hw) + '.' : 'No hardware file saved yet: predictions use the frozen design values.') + (A.frozen.as_built_updated ? ' Recorded ' + H(fmtWhen(A.frozen.as_built_updated)) + '.' : '') + '</div>';
@@ -264,6 +264,7 @@
   /* ---------------- Design mode: Calibration inbox ---------------- */
   const CALSTAGE = { eta_cstar: 'combustion', heat_factor: 'cooling', cda_fuel: 'injector', cda_ox: 'injector' };
   const CALROW = { eta_cstar: ['combustion', 'eta'], heat_factor: ['cooling', 'sc'] };
+  C.unitForms.push(() => { const n = A.mode === 'test' && TM.nodes[A.node]; if (n && n.fillIn) n.fillIn(); });
   TM.refreshInbox = async () => { try { TM.inbox = (await api('GET', '/api/cae/calibration')).items; } catch (e) { TM.inbox = []; } };
   TM.afterDesign = () => {
     const c = q('#content'); if (!c || A.mode !== 'design') return;

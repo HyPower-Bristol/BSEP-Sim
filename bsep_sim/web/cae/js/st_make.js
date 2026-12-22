@@ -56,7 +56,7 @@
     html() {
       rowsMake();
       return skeleton(
-        card('sec-print', 'fig-printability', 'Printability', 'along the engine, against each print limit', '<div class="sub2">Roof angle, degrees</div><div id="ch-roof"></div><div class="sub2">Rib between channels, mm</div><div id="ch-rib"></div><div class="sub2">Channel width and height, mm</div><div id="ch-chw"></div><div class="sub2">Liner thickness, mm</div><div id="ch-lin"></div>', '<span id="prnWord"></span>')
+        card('sec-print', 'fig-printability', 'Printability', 'along the engine, against each print limit', '<div class="sub2">Roof angle, degrees</div><div id="ch-roof"></div><div class="sub2">Rib between channels, ' + ku('Lmm') + '</div><div id="ch-rib"></div><div class="sub2">Channel width and height, ' + ku('Lmm') + '</div><div id="ch-chw"></div><div class="sub2">Liner thickness, ' + ku('Lmm') + '</div><div id="ch-lin"></div>', '<span id="prnWord"></span>')
         + card('sec-hist', 'fig-printability', 'Overhang by area', 'share of the roof area at each angle', '<div id="roofHist"></div><div class="hint" id="roofHistH"></div>')
         + card('sec-sections', 'fig-xs-strip', 'Channel sections', 'true shape: gable roof, corner fillet, the split span', '<div class="secs" id="secStrip"></div><div class="hint" id="secNote"></div>')
         + card('sec-geo', 'hand-geometry', 'Geometry', 'sections, volumes', '<div id="geoTbl"></div>')

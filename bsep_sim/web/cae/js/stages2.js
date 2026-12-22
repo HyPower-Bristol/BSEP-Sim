@@ -92,7 +92,7 @@
     },
     cursor() {
       const m = C.model, x = A.cursor; if (!m || !m.L || x == null) return; const L = m.L, g = k => C.interp(L.x, L[k], x), ro = (a, v, u) => '<div class="ro"><span>' + a + '</span><b>' + v + '</b><u>' + u + '</u></div>';
-      const rd = q('#rdo'); if (rd) rd.innerHTML = ro('x', fmt(x, 1), 'mm') + ro('Hot wall', kd('T', g('T_wg'), 0), ku('T')) + ro('Coolant', kd('T', g('T_b'), 0), ku('T')) + ro('Heat flux', fmt(g('q_MW_m2'), 2), 'MW/m²') + ro('Pressure', kd('P', g('p_bar') * 1e5, 1), ku('P') + '(abs)');
+      const rd = q('#rdo'); if (rd) rd.innerHTML = ro('x', kd('Lmm', x * 1e-3, U.l === 'in' ? 2 : 1), ku('Lmm')) + ro('Hot wall', kd('T', g('T_wg'), 0), ku('T')) + ro('Coolant', kd('T', g('T_b'), 0), ku('T')) + ro('Heat flux', fmt(g('q_MW_m2'), 2), 'MW/m²') + ro('Pressure', kd('P', g('p_bar') * 1e5, 1), ku('P') + '(abs)');
       const sv = q('#secSvg'); if (sv) sv.innerHTML = sectionSVG(x) + '';
     }
   };
