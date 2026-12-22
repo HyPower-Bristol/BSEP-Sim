@@ -98,6 +98,8 @@ This checks the bar read-offs and the area weighting. It is not an independent v
 
 4. Jacket Δp hand calc (`handcalc.py`, four segments, Haaland friction): hand/sim ratio 1.092 with single Ra, 1.088 with face roughness (`ra`), against an offset that exists in the single-Ra case already. The hand calc gives +0.480 bar for the face model and the march +0.483 bar.
 
+5. Eq 9 against measured water flow in 45 printed channels of 2.5 to 3 mm from another process and alloy ([printed-channel friction](../verification/printed-channel-friction.md)): predicted over measured pressure drop 0.94 (0.57 to 1.10) for the 11 as-built ones, and 0.75 in the median below Ra/Dh = 0.0044. This tests the step from Ra to pressure drop. The Ra by print angle stays unvalidated.
+
 ## TC-A result
 
 TC-A, 60 bar, IPA delivery 90 bar(g), counter-flow jacket, 150 stations.
