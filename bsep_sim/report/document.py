@@ -173,6 +173,11 @@ def survival_rows(res, cfg):
     return out
 
 
+def _config_name(d) -> str:
+    """The config file as a report names it: without its folder, since a report is passed on."""
+    return Path(d.config_path).name if d.config_path else "(in memory)"
+
+
 def _open(note):
     """Status of a check with no result: NOT RUN when the user left it out, NOT CHECKED when it could not run."""
     return "NOT CHECKED" if note and not note.startswith("skipped") else "NOT RUN"
@@ -626,7 +631,7 @@ def layout(d) -> Doc:
 
     doc.h("Inputs and provenance", "inputs")
     m = res.manifest
-    doc.p(f"Config: {d.config_path or '(in memory)'}; Python {m['python']}; revision {m['git']}; analysed "
+    doc.p(f"Config: {_config_name(d)}; Python {m['python']}; revision {m['git']}; analysed "
           f"{m['created']}. Run time {d.timings.get('total_s', 0):.0f} s.")
     code, dat = m["code"], m["data"]
     doc.table(["item", "value"], [
@@ -722,7 +727,7 @@ def to_html(doc, d) -> str:
 <title>{name}: BSEP-Sim design report</title><style>{CSS}</style></head>
 <body><main>
 <header><div class="kicker">BSEP-Sim design report</div><h1>{name}</h1>
-<div class="meta">{sub}</div><div class="meta">Generated {when} from {html.escape(str(d.config_path or "(in memory)"))}</div>
+<div class="meta">{sub}</div><div class="meta">Generated {when} from {html.escape(_config_name(d))}</div>
 </header>
 <nav>{''.join(toc)}</nav>
 {''.join(out)}
@@ -741,7 +746,7 @@ def to_markdown(doc, d) -> str:
     out = [f"# {d.cfg.name}: BSEP-Sim design report", "",
            f"{o.oxidizer}/{o.fuel}, Pc {o.pc/1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, "
            f"liner {d.cfg.liner}. Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} from "
-           f"`{d.config_path or '(in memory)'}`.", ""]
+           f"`{_config_name(d)}`.", ""]
     for b in doc.blocks:
         k = b[0]
         if k == "h2":

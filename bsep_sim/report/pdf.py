@@ -193,6 +193,7 @@ class Pages:
 
 def report_pdf(doc, d, path, severity, status_class, reg_class):
     """Render a document.Doc of design report `d` (collect.ReportData) to `path`."""
+    from bsep_sim.report.document import _config_name
     when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     o = d.cfg.operating
     pg = Pages(d.cfg.name, f"{d.cfg.name}: BSEP-Sim design report, {when}. UNVALIDATED for this engine unless the verification table says otherwise.")
@@ -201,7 +202,7 @@ def report_pdf(doc, d, path, severity, status_class, reg_class):
     pg.text(pg.m, pg.y, d.cfg.name, 17, "bold")
     pg.y += 0.33
     pg.paragraph(f"{o.oxidizer}/{o.fuel}, Pc {o.pc / 1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, liner {d.cfg.liner}. "
-                 f"Generated {when} from {d.config_path or '(in memory)'}.", 7.5, MUTED, gap=0.1)
+                 f"Generated {when} from {_config_name(d)}.", 7.5, MUTED, gap=0.1)
     pg.rule(pg.y, INK, 1.0)
     pg.y += 0.05
     smap = {**{k: v for k, v in status_class.items()}, **{k: v for k, v in reg_class.items()}}

@@ -12,6 +12,7 @@ import html
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 
 import numpy as np
 
@@ -255,7 +256,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
                 f"liner/ribs/closeout {ss['mass_liner_kg']:.3f}/{ss['mass_ribs_kg']:.3f}/{ss.get('mass_closeout_kg', 0):.3f} kg, geometry x density; no rings, injector body or bolts")
             add("Mass", "Jacket volume, this model (channels)", _g(ss["jacket_volume_mL"], 3), "mL", "input", "none held", "n/a",
                 "channel section integrated over the cooled span, split channels as configured")
-    return Datasheet(cfg, res, bare, R, notes, config_path, datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+    return Datasheet(cfg, res, bare, R, notes, Path(config_path).name if config_path else None, datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
 
 
 # --- drawings (matplotlib axes; the same functions feed the HTML svg and the PDF page) ---------------------------------
@@ -461,7 +462,6 @@ def to_pdf(ds, path):
 
 def write(ds, out):
     """out: path with or without .pdf / .html; writes <stem>.pdf and <stem>.html. Returns {kind: path}."""
-    from pathlib import Path
     p = Path(out)
     p.parent.mkdir(parents=True, exist_ok=True)
     stem = p.with_suffix("") if p.suffix in (".pdf", ".html") else p

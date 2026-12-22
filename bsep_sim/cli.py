@@ -307,6 +307,7 @@ def parser():
     p.add_argument("--format", default="html,md", help="comma list of html, md, pdf (default html,md)")
     p.add_argument("--pdf", action="store_true", help="also write report.pdf (A4; text and tables vector, figures 300 dpi)")
     p.add_argument("--quick", action="store_true", help="skip the residual band and the transient")
+    p.add_argument("--zip", action="store_true", help="also write the report folder as one zip to send, without folders of this computer in it")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
     p.add_argument("--strict", action="store_true", help=STRICT)
@@ -481,6 +482,8 @@ def parser():
     _add_testday(sub)
     from bsep_sim.flight.cli import add_cli as _add_flight
     _add_flight(sub)
+    from bsep_sim.project.cli import add_cli as _add_project
+    _add_project(sub)
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
@@ -771,6 +774,18 @@ def main(argv=None):
                 raise
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    if a.cmd in ("project", "versions", "diff"):
+        from bsep_sim.engine.io import ConfigError
+        from bsep_sim.project.cli import cli_main as _project
+        from bsep_sim.project.bundle import ProjectError
+        from bsep_sim.server.inputs import InputError
+        try:
+            return _project(a)
+        except (ValueError, RuntimeError, OSError) as e:
+            if a.debug:
+                raise
+            print(f"bsep {a.cmd}: {e}", file=sys.stderr)
+            return EXIT_CONFIG if isinstance(e, (ConfigError, ProjectError, InputError, OSError)) else EXIT_MODEL
     if a.cmd in ("optimise", "trade"):
         return _study(a)
     if a.cmd == "preset":
@@ -860,6 +875,12 @@ def _dispatch(a, cfg):
         paths = write(d, a.out or f"runs/{cfg.name}_report", formats=fmts)
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
               f"({d.timings['total_s']:.0f} s)")
+        if a.zip:
+            from bsep_sim.project import bundle
+            folder = Path(paths["data"]).parent
+            z = folder.with_name(folder.name + ".zip")
+            z.write_bytes(bundle.zip_folder(folder))
+            print(f"zip:    {z}")
         return table_code(d, a.strict)
     elif a.cmd == "datasheet":
         from bsep_sim.report import datasheet as _ds
