@@ -325,6 +325,8 @@ def parser():
                    help="element count(s) (overrides injector.n_elements)")
     i.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_injector.json)")
     i.add_argument("--svg", default=None, help="also write the element section and face drawing to this SVG file")
+    i.add_argument("--cstar", action="store_true", help="also compare the c* efficiency input with reported values and the "
+                                                        "prediction")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
@@ -735,6 +737,10 @@ def _dispatch(a, cfg):
             raise ValueError("no injector block in the config (injector: n_elements and t_post; or orifice_injector: "
                              "hole counts and Cd; see `bsep schema`)")
         res = _analyze(cfg)
+        cstar = None
+        if a.cstar:
+            from bsep_sim.injector import cstar_link
+            cstar = cstar_link.compare(res)
         if cfg.orifice_injector is not None:
             d = design.size(res)
             _table(d["elements"], ["circuit", "n_holes", "d_hole_mm", "A_total_mm2", "Cd", "G_kg_m2s", "dp_design_bar",
@@ -748,6 +754,10 @@ def _dispatch(a, cfg):
             spray.print_cli(d)
             geometry.print_cli(d)
             _flags(d["flags"])
+            if cstar:
+                cstar_link.print_cli(cstar)
+                _flags(cstar["flags"])
+                d["cstar"] = cstar
             out = Path(a.out or f"runs/{cfg.name}_injector.json")
             out.parent.mkdir(parents=True, exist_ok=True)
             from bsep_sim.report.document import _json_default
@@ -778,6 +788,11 @@ def _dispatch(a, cfg):
             spray.print_cli(d)
             geometry.print_cli(d)
         _flags(next(iter(out_all.values()))["flags"])
+        if cstar:
+            cstar_link.print_cli(cstar)
+            _flags(cstar["flags"])
+            for d in out_all.values():
+                d["cstar"] = cstar
         out = Path(a.out or f"runs/{cfg.name}_injector.json")
         out.parent.mkdir(parents=True, exist_ok=True)
         from bsep_sim.report.document import _json_default

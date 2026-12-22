@@ -126,6 +126,7 @@ const WIKIMAP = {
   'injector-jets': ['models/injector-spray/#equations', 'Injection velocity, momentum ratio and spray angle of the sized injector.'],
   'injector-coax': ['models/injector-coax-swirl/#equations', 'Where the two sheets meet, their cone angles, the effect of tolerance and the chugging margin.'],
   'injector-layout': ['models/injector-layout/#checks', 'Element positions on the face and the checks that decide whether the layout can be built.'],
+  'injector-cstar': ['models/injector-cstar-link/#what-is-compared', 'The c* efficiency input beside reported values for the element type, the mixing it needs and the prediction with its failed engine test.'],
   'injector-types': ['models/injector-types/#sizing', 'Impinging, showerhead, shear coaxial, single swirl, simplex swirl and pintle elements: sizing, mixing and spray relations with their limits.'],
   'orifice-tool': ['models/injector-orifice/#equations', 'Plain orifice sizing for any fluid: flow, hole size, C_d and cavitation.'],
   'orifice': ['models/injector-n2o/#sizing', 'Orifice injector sizing from flow, pressure drop and C_d.'],

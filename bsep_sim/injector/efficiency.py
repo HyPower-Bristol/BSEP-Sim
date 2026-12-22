@@ -31,15 +31,16 @@ class EtaRecord:
     eta_high: float
     basis: str             # table / text / abstract
     caveat: str
+    types: tuple = ()      # injector.type values this element is an example of
 
 
 RECORDS = (
     EtaRecord("20100034924", "p.12-13 (Figs 20-22)", "LOx/LCH4", "40-element ox-centred swirl coax, large fuel gap",
               True, True, False, (18.0, 26.0), 90.0, 91.0, "text",
-              "fuel film coolant included; Pc/MR not given for these tests; L' 21 and 25 in"),
+              "fuel film coolant included; Pc/MR not given for these tests; L' 21 and 25 in", ("single_swirl",)),
     EtaRecord("20100034924", "p.12-13 (Figs 20-22)", "LOx/LCH4", "40-element ox-centred swirl coax, reduced fuel gap",
               True, True, False, (18.0, 26.0), 95.0, 96.0, "text",
-              "gap reduction raised c* ~5 points; fuel gap values not given; vaporisation limited"),
+              "gap reduction raised c* ~5 points; fuel gap values not given; vaporisation limited", ("single_swirl",)),
     EtaRecord("20130014167", "abstract", "LOx/RP-1", "existing MSFC swirl-coax injector (topology not stated)",
               False, True, False, None, 95.0, 97.0, "abstract", "abstract only; Pc not stated"),
     EtaRecord("19840003250", "Table XVIII (PDF 207), 12 rows", "LOx/ethanol", "45-element PAT platelet (fuel vortex centre)",
@@ -50,7 +51,19 @@ RECORDS = (
               False, False, True, (13.9, 27.0), 91.8, 100.8, "table",
               "energy release efficiency (thrust-based; distinct from c* efficiency); 24 rows, 0-14.6 % film; 100.8 is a film-off row (test 159)"),
     EtaRecord("20100034924", "Table I case 4", "LOx/GCH4", "single-element swirl coax, flush, LOx swirled",
-              False, True, False, (70.1, 70.1), 98.4, 98.4, "table", "gaseous fuel; no heat-loss correction, authors call >98 % suspect"),
+              False, True, False, (70.1, 70.1), 98.4, 98.4, "table", "gaseous fuel; no heat-loss correction, authors call >98 % suspect",
+              ("single_swirl",)),
+    EtaRecord("20100034924", "Table I cases 1 to 3, 9 to 12", "LOx/GCH4", "single-element shear coax, flush and recessed",
+              False, False, False, (20.1, 82.7), 94.1, 97.1, "table",
+              "gaseous fuel; one element in a 1 in chamber; no heat-loss correction; recess of 0.225 in gave about 3 points",
+              ("shear_coax",)),
+    EtaRecord("20100034924", "p. 11", "LOx/LCH4", "like-on-like doublet, multi-element", False, False, False, None, 95.6, 95.6,
+              "text", "one value; Pc, mixture ratio and chamber length not given in the pages read", ("like_doublet",)),
+    EtaRecord("19800004908", "text", "LOx/RP-1", "37-element O-F-O unlike triplet", False, False, False, (41.4, 41.4),
+              99.0, 100.0, "text", "printed as above 99 % at 14 in chamber length; 100 stands for the missing upper value", ("unlike_triplet",)),
+    EtaRecord("20030067582", "p. 2, 3 and 8", "LOx/LH2", "ox-centred liquid-liquid coaxial pintle, 7 configurations",
+              False, False, False, (12.8, 12.8), 83.0, 95.0, "text",
+              "hydrogen fuel; which configuration gave which value was not read", ("pintle",)),
 )
 
 
@@ -60,6 +73,11 @@ def select(ox_centred_liqliq=None, swirl_coax=None, alcohol=None, bases=("table"
            and (swirl_coax is None or r.swirl_coax == swirl_coax)
            and (alcohol is None or r.alcohol == alcohol) and r.basis in bases]
     return out
+
+
+def for_type(kind):
+    """Records of the same element type as injector.type `kind`. Empty when no held source has one."""
+    return [r for r in RECORDS if kind in r.types]
 
 
 def literature_range(records):

@@ -44,4 +44,4 @@ The flow sensitivities of the inviscid model match its analytic derivative, d ln
 
 ## Not covered
 
-Self-pulsation, atomisation, mixing efficiency and heating of the post are not modelled. The exit angle is within 7.2 degrees of the held cold-flow data. The merged and mixed angles have no held data and are UNVALIDATED.
+Self-pulsation, atomisation and heating of the post are not modelled. The c* efficiency of the element is compared with [reported values and the prediction](injector-cstar-link.md). The exit angle is within 7.2 degrees of the held cold-flow data. The merged and mixed angles have no held data and are UNVALIDATED.

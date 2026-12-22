@@ -26,7 +26,7 @@
   const kid = (stage, id, patch) => { const g = SS.TREE.find(x => x.stage === stage), k = g && g.kids.find(x => x.id === id); if (k) { delete k.emb; Object.assign(k, patch); } };
   kid('injector', '6.1', { sec: 'sec-els' });
   { const g = SS.TREE.find(x => x.stage === 'injector'), k = g && g.kids.find(x => x.id === '6.1'); if (k) Object.defineProperty(k, 'input', { enumerable: true, configurable: true, get: () => (engine.cfg && engine.cfg.orifice_injector && !engine.cfg.injector ? ['orifice_injector.n_holes_ox'] : ['injector.n_elements']) }); } kid('injector', '6.2', { sec: 'sec-spray' }); kid('injector', '6.3', { sec: 'sec-stab' }); kid('injector', '6.4', { sec: 'sec-sweeps' });
-  { const g = SS.TREE.find(x => x.stage === 'injector'); if (g && !g.kids.some(k => k.id === '6.5')) g.kids.push({ id: '6.5', label: 'Orifice calculator', sec: 'sec-orifice' }, { id: '6.6', label: 'Sheets and recess', sec: 'sec-sheets' }, { id: '6.7', label: 'Face layout', sec: 'sec-face' }); }
+  { const g = SS.TREE.find(x => x.stage === 'injector'); if (g && !g.kids.some(k => k.id === '6.5')) g.kids.push({ id: '6.5', label: 'Orifice calculator', sec: 'sec-orifice' }, { id: '6.6', label: 'Sheets and recess', sec: 'sec-sheets' }, { id: '6.7', label: 'Face layout', sec: 'sec-face' }, { id: '6.8', label: 'c* efficiency', sec: 'sec-cstar' }); }
   kid('feed', '7.1', { sec: 'sec-budget' }); kid('feed', '7.2', { sec: 'sec-tanks' });
   kid('vehicle', '10.1', { sec: 'sec-veh' }); kid('vehicle', '10.2', { sec: 'sec-flight' });
   { const g = SS.TREE.find(x => x.stage === 'nozzle'); if (g && !g.kids.some(k => k.id === '2.7')) g.kids.push({ id: '2.7', label: 'Extension and swap', sec: 'sec-ext' }); }
@@ -175,6 +175,7 @@
       const coax = k === 'orifice' ? '' : (typed() ? '' : card('sec-sheets', 'injector-coax', 'Sheets and recess', 'where the two sheets meet, cone angles, tolerance and pressure drop', '<div id="injSheets"></div>'))
         + card('sec-face', 'injector-layout', 'Face layout', 'element positions, clearances and what cannot be built', '<div id="injFaceDraw"></div><div id="injFace"></div>');
       return skeleton(els + spray + coax
+        + (k === 'swirl' || k === 'orifice' ? card('sec-cstar', 'injector-cstar', '<span class="i">c</span>* efficiency', 'the input against reported values and the prediction', '<div id="injCstar"></div>') : '')
         + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>; below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
         + chartCard('sec-trade', 'feed', 'Δp/p<sub>c</sub> trade', 'fuel pressure the stand must give, with the highest Δp/p<sub>c</sub> it can', 'ch-trade')
         + card('sec-sweeps', 'injector', 'Element count', 'sizes the injector again for each count', '<div class="act"><label>Counts <input class="txt" id="injCounts" value="' + H((A.injCounts || [2, 3, 4, 6, 8]).join(', ')) + '" style="width:130px"></label><button class="bt sm def" id="injScan">Compare counts</button><span class="hint" id="injScanMsg"></span></div><div id="injScanOut"></div>')
@@ -189,7 +190,7 @@
       if (k === 'none') { q('#injTbl').innerHTML = '<div class="empty">This design has no injector block.</div><div class="act"><button class="bt sm def" id="addSwirl">Add a swirl injector</button><button class="bt sm" id="addOri">Add an orifice injector</button></div>'; return; }
       const r = mx.auto('injector', 'injector', {}, 'Injector sizing', 'injector'), d = r.d;
       if (!d) { q('#injTbl').innerHTML = mx.note(r); } else if ((d.kind === 'orifice') !== (k === 'orifice') || (d.kind || 'coax_swirl') !== (typeOf() || 'coax_swirl')) { q('#injTbl').innerHTML = '<div class="empty">Calculating the injector</div>'; } else this.fill(d, k, p, r.busy);
-      this.chug(t1, k); this.trade(t1); this.cold(); this.scan();
+      this.chug(t1, k); this.cstar(); this.trade(t1); this.cold(); this.scan();
     },
     fill(d, k, p, busy) {
       const fl = d.fluids, f1 = T1_().feed;
@@ -231,6 +232,14 @@
       if (q('#injDraw')) q('#injDraw').innerHTML = elementDrawing(d); if (q('#injJets')) q('#injJets').innerHTML = jetTables(d.jets);
       if (d.face && q('#injFace')) { q('#injFaceDraw').innerHTML = drawn(d.drawing && d.drawing.face); q('#injFace').innerHTML = faceTables(d.face); }
       if (q('#coaxChug')) q('#coaxChug').innerHTML = '';
+    },
+    cstar() {
+      const host = q('#injCstar'); if (!host) return; const r = mx.auto('injcstar', 'injector_cstar', {}, 'Efficiency comparison', 'injector'), d = r.d; if (!d) { host.innerHTML = mx.note(r); return; }
+      const e = v => (isNum(v) ? fmt(v, 3) : '-'), m = d.model, l = d.literature, rows = [['Input', e(d.eta_input), '', 'injector-cstar']];
+      if (isNum(d.mixing_efficiency_for_input)) rows.push(['Mixing efficiency that alone gives the input', fmt(d.mixing_efficiency_for_input, 2), '', 'injector-cstar']);
+      if (m) rows.push(['Predicted, fails its engine tests', e(m.eta_cstar), '', 'cstar-model-valid', 'warn'], ['Vaporisation part', e(m.eta_vap), '', 'cstar-model'], ['Mixing part, at an assumed mixing efficiency of ' + fmt(m.Em, 3), e(m.eta_mix), '', 'cstar-model']);
+      host.innerHTML = rTable('Efficiency', rows) + (l ? mx.table(['Reported for this element type', 'Propellants', 'Efficiency', SY.pc + ' ' + ku('P'), 'Source'], l.records.map(x => [H(x.element), H(x.propellants), e(x.low) + (x.high > x.low ? ' to ' + e(x.high) : ''), isNum(x.pc_low_bar) ? kd('P', x.pc_low_bar * 1e5, 0) + (x.pc_high_bar > x.pc_low_bar ? ' to ' + kd('P', x.pc_high_bar * 1e5, 0) : '') : '-', H(x.source)])) : '')
+        + (m ? '' : '<div class="hint">No prediction: ' + H(d.model_missing) + '.</div>') + mx.flags(d.flags);
     },
     chug(t1, k) {
       const r = mx.auto('stab', 'stability', {}, 'Chug screen', 'injector'), d = r.d, host = q('#ch-chug'); if (!host) return;
