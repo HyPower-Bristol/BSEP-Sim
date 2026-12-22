@@ -1029,7 +1029,7 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", wall_1d_note=f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_1d_note=(f"{compute.an.SOOT_TEXT}. " if compute.an.soot_layer(cfg) else "") + f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, jacket_dp_note=low[0] if low else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
 
 

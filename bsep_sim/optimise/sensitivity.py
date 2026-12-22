@@ -178,8 +178,8 @@ def _job(args):
             vals[n] = mt.compute([n], res, {})[n]
         except Exception:  # noqa: BLE001
             vals[n] = float("nan")
-    from bsep_sim.engine.analysis import jacket_dp_notes
-    return dict(vals, _jacket_dp=jacket_dp_notes(res) if regen else []), ""
+    from bsep_sim.engine.analysis import SOOT_TEXT, jacket_dp_notes, soot_layer
+    return dict(vals, _jacket_dp=jacket_dp_notes(res) if regen else [], _soot=[SOOT_TEXT] if regen and soot_layer(res.config) else []), ""
 
 
 def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, workers=4, progress=None) -> SensitivityResult:
@@ -276,6 +276,7 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
             rows.append(dict(input=inp.name, input_label=inp.label, input_unit=inp.unit, x0=s["x0"] * k, x_lo=s["lo"] * k, x_hi=s["hi"] * k, step=s["text"],
                              output=o, output_label=meta[o]["label"], output_unit=meta[o]["unit"], y0=y0, y_lo=a, y_hi=z, dydx=dydx, elasticity=el,
                              swing=(z - a) if a == a and z == z else math.nan, curvature=(z - 2 * y0 + a) if a == a and z == z else math.nan, basis=basis))
+    notes += b.pop("_soot", [])
     low = b.pop("_jacket_dp", [])
     if low and any(o in ("jacket_dp_bar", "pressure_margin_bar") for o in outs):
         notes.append(low[0])

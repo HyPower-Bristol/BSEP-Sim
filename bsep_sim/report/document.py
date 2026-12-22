@@ -155,6 +155,9 @@ def checks(d):
             add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, from {ONE_D_HIGH:.0f} K high to {ONE_D_LOW:.0f} K low at the hottest point of the example designs, no bound for another design" if two is None else f", 2-D section {num(two)} K"),
                 f"below the end of the strength data ({end:.0f} K); life is a separate check",
                 "FAIL" if top > end else "REVIEW" if close else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
+        from bsep_sim.engine.analysis import SOOT_TEXT, soot_layer
+        if soot_layer(cfg):
+            add("Soot layer on LOX/RP-1", f"q max {num(sm['q_max'] / 1e6)} MW/m2, T_wg max {num(sm['T_wg_max'])} K", SOOT_TEXT, "REVIEW", "Cooling")
         if "coolant_Re_min" in sm:
             from bsep_sim.report.datasheet import coolant_range
             v, crit, why = coolant_range(res)

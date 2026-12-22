@@ -152,6 +152,31 @@ Not covered:
 - At TC-A conditions (Pc 30-80 bar, larger G\*), the throat K is well below 3.3e-6, so laminarisation does not apply. Turbulent-regime accuracy for LOx/alcohol is untested. The clean-nozzle turbulent data above (TR 32-415) show Eq. 7 over-predicting by about 1.8× at the throat at an acceleration parameter matching TC-A's. Wall-temperature margins computed with Eq. 7 at full C are therefore conservative, by an amount that is not established for LOx/alcohol.
 - The data show over-prediction in the divergent section and at the convergent entry. Using Eq. 7 there is conservative for wall temperature and non-conservative for coolant-side heat-pickup budgets. At the throat circuit both signs occur.
 
+<a id="soot-layer"></a>
+
+## Soot layer on LOX/RP-1
+
+A `deposit` layer adds a series resistance under the Bartz coefficient, so the wall reads cooler. On a LOX/RP-1 chamber that can be the unsafe side. Six runs of a water-cooled copper calorimeter at 4.3 MPa, with a uniform injector ([@masters1988high], NASA TP-2862), against the gas side of the suite, throat heat flux:
+
+| Wall | Predicted against measured |
+|---|---|
+| Clean, the default | +19 % in the mean, from -3 to +43 % |
+| Soot of 53 µm at 0.523 W/(m K), published for a chamber of the same size (NASA TM-88805) | -57 % in the mean, outside the limit of -13 to +35 % set before the comparison |
+
+- **By hand.** 53 µm / 0.523 W/(m K) = 1.01 × 10⁻⁴ m² K/W. With 3590 K on one side and 555 K on the other it lets 30 MW/m² through at most. The runs measured 32 to 46 MW/m².
+- **The clean result is partly luck.** The real wall was sooted, and the prediction misses the rise of the flux with O/F.
+- **The caution.** A design with fuel RP-1, oxidiser LOX and a `deposit` gets the flag "SOOT LAYER" with these numbers. No number changes and the clean wall stays the default.
+
+| Where | A soot layer on LOX/RP-1 reads |
+|---|---|
+| Cooling page | Check |
+| `bsep fire`, plan, envelope | caution on the hot wall |
+| Study, optimiser | within the limits but NOT CHECKED |
+| Report | a REVIEW row |
+| Datasheet | NOT A CLEAR PASS on the wall, NOT CHECKED on the heat flux |
+
+The comparison was made on the branch `feat/copper-chamber-tests`.
+
 ## Leads for turbulent-regime validation
 
 - **LaBotz, Rousar & Valler, NASA CR-165177: throat check done, not discriminating** (`tools/labotz_throat_bracket.py`, `data/validation/labotz084_throat_bracket.csv`).

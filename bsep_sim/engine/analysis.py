@@ -469,6 +469,19 @@ def _coolant_reynolds(res):
                          + ("; the hottest point of the wall is one of these stations" if hot_low and hot[0] == k else ""))
 
 
+# Gas side with a soot layer against six runs of the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (branch feat/copper-chamber-tests): docs/models/heat-gas-side.md
+SOOT = "SOOT LAYER"
+SOOT_TEXT = (f"{SOOT}: a layer on the wall of a LOX/RP-1 chamber can put the wall temperature and the heat flux on the unsafe side. Against six runs of the calorimeter of NASA TP-2862 the throat heat flux "
+             "was 57 % low in the mean with the published soot layer, outside the limit of -13 to +35 % set beforehand. With the clean wall, the default, it was 19 % high (-3 to +43 %). "
+             "The published layer alone would pass at most 30 MW/m2, and 32 to 46 MW/m2 were measured (UNVALIDATED)")
+SOOT_SHORT = "a soot layer on LOX/RP-1 read the throat heat flux 57 % low against NASA TP-2862, so this value can be on the unsafe side"
+
+
+def soot_layer(cfg):
+    """Whether the wall results of this design rest on a layer on a LOX/RP-1 chamber wall."""
+    return cfg.deposit is not None and cfg.cooling is not None and cfg.operating.fuel == "RP1" and cfg.operating.oxidizer == "LOX"
+
+
 # Pressure drop of the roughness model (ks/Dh = 18 Ra/Dh - 0.05, Stimpson 2016 Eq 9) against water flow in 45 printed channels of P. R. Gradl's dissertation (NTRS 20250001477,
 # Tables 7.5 and 7.6, Fig 12.3): predicted over measured. Below Ra/Dh = 0.0044 it is low (26 channels), above it holds (19 channels, median 1.01). docs/models/regen-cooling.md
 RA_OVER_DH_HELD = 0.0044
@@ -621,6 +634,8 @@ def _regen(res: EngineResult):
         gas = DepositGas(gas, cfg.deposit.thickness, cfg.deposit.conductivity)
         res.flags.append(f"PDMS SiO2 deposit: uniform {cfg.deposit.thickness * 1e6:.0f} um at k {cfg.deposit.conductivity:.2f} "
                          "W/(m K) as a gas-side series resistance; UNVALIDATED (real deposits uneven, grow with burn time)")
+        if soot_layer(cfg):
+            res.flags.append(SOOT_TEXT)
     if cfg.gas_side is not None and cfg.gas_side.radiation:
         from bsep_sim.heat import radiation as rad
         xw, xc = rad.chamber_mole_fractions(o.pc, of_core, o.ipa_dfh_source, o.fuel_T, o.prop)
@@ -1549,7 +1564,7 @@ def throttle_map(cfg: EngineConfig, pcs, workers=None) -> list[dict]:
             fl.append("SEPARATED (Schmucker)")
         elif "pe_over_psep" in s and s["pe_over_psep"] < 1.2:
             fl.append("exit wall pressure within 20 % of the separation pressure (SP-8120 sec 3.1.2.1.3 margin rule)")
-        fl += [f for f in out.flags if f.startswith(("FEED", JACKET_DP_LOW, "STRUCTURES: min", "STRUCTURES: hot-face", "NOZZLE"))]
+        fl += [f for f in out.flags if f.startswith((SOOT, "FEED", JACKET_DP_LOW, "STRUCTURES: min", "STRUCTURES: hot-face", "NOZZLE"))]
         row["flags"] = "; ".join(fl)
         rows.append(row)
     return rows

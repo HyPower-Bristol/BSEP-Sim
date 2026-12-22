@@ -191,6 +191,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         lim_h, lim_c = lim.T_wg_limit, lim.T_wg_caution
         tw = sm["T_wg_max"]
         has_dep = cfg.deposit is not None
+        from bsep_sim.engine.analysis import SOOT_SHORT, soot_layer
         from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
 
         def wall_row(label, v, extra, of=res):
@@ -204,6 +205,8 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
                 ck = f"OUTSIDE by {_g(two - lim_h, 3)} K in the 2-D section"
             elif ck.startswith("inside") and one_d and lim_h - v < ONE_D_LOW:
                 ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low ({ONE_D_LOW_DEMO:.0f} K on the demo engine, {ONE_D_LOW:.0f} K on the LOX/methane example, no bound for other designs)"
+            if soot_layer(of.config) and not ck.startswith("OUTSIDE"):
+                ck = f"NOT A CLEAR PASS: {SOOT_SHORT}" + (f". {ck}" if ck != "n/a" else "")
             if two is not None:
                 extra += f"; 2-D wall section {_g(two)} K"
             add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)
@@ -224,7 +227,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         from bsep_sim.engine.analysis import jacket_dp_short
         low = jacket_dp_short(sm, "fuel") or jacket_dp_short(sm, "ox")
         add("Thermal", "Jacket pressure drop", _g(metric("jacket_dp_bar")), "bar", "UNVALIDATED", "none held", f"NOT CHECKED, reads low, {low}" if low else "n/a", "Darcy march; no measurement on this engine")
-        add("Thermal", "Peak hot-wall heat flux", _g(sm["q_max"] / 1e6), "MW/m2", "UNVALIDATED", "none held", "n/a", "Bartz-based gas side, UNVALIDATED")
+        add("Thermal", "Peak hot-wall heat flux", _g(sm["q_max"] / 1e6), "MW/m2", "UNVALIDATED", "none held", f"NOT CHECKED: {SOOT_SHORT}" if soot_layer(cfg) else "n/a", "Bartz-based gas side, UNVALIDATED")
     if f is not None and "fuel_p_margin" in sm:
         lt, ck = _lim(sm["fuel_p_margin"], lo=0.0, unit="bar", scale=1e-5)
         ck = _low_drop(sm, "fuel", ck)

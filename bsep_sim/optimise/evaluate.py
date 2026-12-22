@@ -17,6 +17,7 @@ from bsep_sim.optimise.spec import StudySpec, check_variable_path, get_path, set
 BIG = 1e9
 FEED_METRICS = {"pressure_margin_bar": "fuel", "ox_pressure_margin_bar": "ox"}
 PRESSURE_METRICS = (*FEED_METRICS, "pressure_margin_stacked_bar", "jacket_dp_bar")          # what a jacket drop that reads low goes into
+WALL_METRICS = ("T_wg_max_K", "T_wc_max_K", "T_coolant_out_K", "q_max_MW_m2", "Q_jacket_kW", "min_sf_yield", "max_melan_hot", "max_shakedown_ratio")          # what the gas-side heat flux goes into
 CRASH = (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError, TypeError, mt.MetricError)
 
 
@@ -117,6 +118,9 @@ class Problem:
                         rec["jacket_dp_low"] = jacket_dp_notes(res)
                         for p in ("fuel", "ox"):
                             rec.setdefault("dp_add", {})[p] = max(rec.get("dp_add", {}).get(p, 0.0), res.summary.get(f"{p}_jacket_dp_add_max", 0.0) / 1e5)
+                    from bsep_sim.engine.analysis import SOOT_SHORT, soot_layer
+                    if soot_layer(res.config) and any(n in WALL_METRICS for n in self.needed):
+                        rec["soot"] = SOOT_SHORT
                     low = res.summary.get("coolant_not_checked_stations")
                     if low and any("cooling" in mt.get(n).needs for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
@@ -157,7 +161,7 @@ class Problem:
             if short > 1e-9 * max(1.0, abs(c.limit)):
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
-        open_ = "; ".join(v for v in (rec.get("not_checked"), None if bad else self._wall_open(rec, cons), None if bad else self._feed_open(rec, cons)) if v)
+        open_ = "; ".join(v for v in (rec.get("soot"), rec.get("not_checked"), None if bad else self._wall_open(rec, cons), None if bad else self._feed_open(rec, cons)) if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
 
     def _wall_open(self, rec, cons):

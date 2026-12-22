@@ -50,14 +50,14 @@ def _jacket_note(rows):
         f" In {n} of them the worst ratio would use up the spare fuel pressure." if n else "")
 
 
-def _wall_note(rows, limit):
+def _wall_note(rows, limit, cfg):
     """limit(row): the hot-wall limit of that row, K, or None."""
     from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
     for r in rows:
         lim, tw = limit(r), r.get("T_wg_max_K")
         r["wall_close"] = bool(lim is not None and tw is not None and 0 <= lim - tw < ONE_D_LOW)
     n = sum(r["wall_close"] for r in rows)
-    return f"Hot wall: {ONE_D_NOTE}." + (f" {n} of {len(rows)} rows are that close to their limit." if n else "")
+    return (f"{an.SOOT_TEXT}. " if an.soot_layer(cfg) else "") + f"Hot wall: {ONE_D_NOTE}." + (f" {n} of {len(rows)} rows are that close to their limit." if n else "")
 
 
 def _variant(cfg, patch):
@@ -102,7 +102,7 @@ def st_materials(cfg, p, ctx):
         row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
-                coolant_note=_coolant_note(rows), jacket_dp_note=_jacket_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),
+                coolant_note=_coolant_note(rows), jacket_dp_note=_jacket_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K"), cfg),
                 basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material.")
 
 
@@ -133,7 +133,7 @@ def st_opmap(cfg, p, ctx):
         pts.append(dict(pt, **_metrics(res)))
     lim = compute.merged_limits(None, cfg)
     return dict(task="st_opmap", points=pts, limit_K=(lim.get("T_wg_max") or {}).get("max"), limit_source=(lim.get("T_wg_max") or {}).get("source"),
-                coolant_note=_coolant_note(pts), jacket_dp_note=_jacket_note(pts), wall_1d_note=_wall_note(pts, lambda r: (lim.get("T_wg_max") or {}).get("max")),
+                coolant_note=_coolant_note(pts), jacket_dp_note=_jacket_note(pts), wall_1d_note=_wall_note(pts, lambda r: (lim.get("T_wg_max") or {}).get("max"), cfg),
                 basis="Fixed hardware: each point is a full cooling march at that chamber pressure and O/F with the throat, channels and nozzle unchanged.")
 
 

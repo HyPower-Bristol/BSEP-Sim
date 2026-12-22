@@ -610,6 +610,10 @@ def tier2(cfg: EngineConfig, options=None, quant_info=None):
     if w is not None and w["max"] is not None and one_d:
         w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low
     summ.update({k: v for k, v in s.items() if "_jacket_dp_add_" in k})
+    if an.soot_layer(cfg):
+        summ["soot_note"] = an.SOOT_SHORT
+        if w is not None:
+            w.update(note=an.SOOT_SHORT + (f". {w['note']}" if w.get("note") else ""), soot=True)
     pm = next((r for r in limits if r["name"] == "fuel_p_margin"), None)
     low = an.jacket_dp_short(s, "fuel")
     if pm is not None and low:

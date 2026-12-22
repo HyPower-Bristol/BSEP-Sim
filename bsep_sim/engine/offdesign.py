@@ -382,6 +382,11 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         caut = _wall_caution(L)
         add("hot wall temperature", "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), caut,
             value=q["T_wg_max"] + off, note="; ".join(v for v in (f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else "", "" if off else ONE_D_NOTE) if v))
+        if q.get("soot"):
+            from bsep_sim.engine.analysis import SOOT_SHORT
+            ck = out[-1]
+            ck.note = "; ".join(v for v in (SOOT_SHORT, ck.note) if v)
+            ck.status = "caution" if ck.status == "ok" else ck.status
         add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
         add("coolant outlet temperature", "T_out", L.T_coolant_out_limit, "max", "K", ls.get("T_coolant_out_limit", ""))
         if q.get("tsat_margin_min") is not None and math.isfinite(q["tsat_margin_min"]):
@@ -1237,7 +1242,8 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     from bsep_sim.engine import analysis as an
     measured = bool(hw.as_built.jacket_dp) and ctx.cooled and not ctx.water          # dp_factor() already carries the jacket drop to the measured one
     low = [] if measured else an.jacket_dp_notes(res)
-    pred.flags += low + [f for f in ctx.flags if f not in pred.flags]          # the measured jacket drop is noted on first use, after the flags were copied
+    q["soot"] = float(an.soot_layer(res.config))
+    pred.flags += [f for f in res.flags if f.startswith(an.SOOT)] + low + [f for f in ctx.flags if f not in pred.flags]          # the measured jacket drop is noted on first use, after the flags were copied
     for side, v in (("fuel", fuel_sup), ("ox", ox_sup)):
         q[f"p_{side}_req_worst"] = None if v is None else v + (sm.get(f"{side}_jacket_dp_add_max", 0.0) if low else 0.0)
     if low:
@@ -1487,7 +1493,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
 # --- envelope --------------------------------------------------------------------------------------------------------
 
 NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min",
-             "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available", "coolant_re_min", "coolant_re_limit", "p_fuel_req_worst", "p_ox_req_worst")
+             "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available", "coolant_re_min", "coolant_re_limit", "p_fuel_req_worst", "p_ox_req_worst", "soot")
 
 
 def _node(args):
@@ -1668,6 +1674,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     node's reason) and apply the hardware's limits. The two boiling margins are infinite above the critical pressure of the coolant and cannot be
     blended across it: a cell with grid fires on both sides takes the lowest margin of its corners, and reads unvalidated when that one still passes. axis 'pc' (x = Pc bar) or 'mdot' (x = total flow kg/s). Milliseconds."""
     from scipy.interpolate import RegularGridInterpolator as RGI
+    from bsep_sim.engine.analysis import SOOT_TEXT
     if hw.fingerprint() != g.fingerprint:
         raise ValueError("this node grid was computed for a different hardware (fingerprint differs); re-run envelope_grid")
     if len(g.pc) < 2 or len(g.of) < 2:
@@ -1742,6 +1749,8 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
             with np.errstate(invalid="ignore"):
                 near = (F[f"p_{side}_req_worst"] > top) & (status == "ok")
             status, worst_name = np.where(near, "caution", status), np.where(near, name, worst_name)
+    soot = (F["soot"] > 0) & (status == "ok")
+    status, worst_name = np.where(soot, "caution", status), np.where(soot, "hot wall temperature", worst_name)
     chug_fail = F["chug_state"] == 2
     status = np.where(chug_fail, "fail", status)
     worst_name = np.where(chug_fail, CHUG_FAIL, worst_name)
@@ -1757,7 +1766,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     status = np.where(bad, "infeasible", status)
     worst_name = np.where(bad, why, worst_name)
     allowed = (status == "ok") | (status == "caution")
-    return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []), [n for n in [jacket_dp_text(hw)] if n])
+    return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []), [n for n in [SOOT_TEXT if np.nanmax(np.nan_to_num(F["soot"])) > 0 else "", jacket_dp_text(hw)] if n])
 
 
 # --- test plan -------------------------------------------------------------------------------------------------------
@@ -2057,6 +2066,11 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         row["go_rules"] = gr
     notes = ["Heat-load factors multiply the frozen gas-side basis; they are not applied to any model constant.",
              "Thresholds are interpolated between the spread points; re-predict the next fire after each fire with compare_fire."]
+    from bsep_sim.engine import analysis as an
+    if any(r["quantities"].get("soot") for r in outs if r.get("ok")):
+        notes.insert(0, an.SOOT_TEXT + ".")
+        for r in rows:
+            r["soot_note"] = an.SOOT_SHORT
     low = jacket_dp_text(hw)
     if low:
         notes.insert(0, low + ".")
@@ -2494,6 +2508,8 @@ def _print_prediction(p: FirePrediction):
         l = "none held" if ck.limit is None else f"{ck.limit:.4g}"
         word = "NOT CHECKED" if ck.status == "n/a" else ck.status.upper()
         print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
+        if ck.name == "hot wall temperature" and ck.note.startswith("a soot layer"):
+            print(f"{'':16s}{ck.note.split('; ')[0]}")
         if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:
             print(f"{'':16s}{ONE_D_NOTE}")
         if (ck.name in (CHUG, COOLANT_RE) and ck.status != "ok" or "jacket drop reads low" in ck.note) and ck.note:
