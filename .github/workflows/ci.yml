@@ -9,9 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  PYTHONUTF8: "1"   # Windows runners default to cp1252; the code reads UTF-8 text without naming it (see issues)
-
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -26,6 +23,17 @@ jobs:
           python-version: "3.12"
       - run: pip install ruff
       - run: ruff check --select E9,F63,F7,F82 bsep_sim tests tools
+
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - run: python tools/regression_baselines.py --check
 
   test:
     name: test (${{ matrix.os }})
@@ -42,4 +50,7 @@ jobs:
           cache: pip
       - run: pip install -e ".[ui,dev]"
       - run: python tools/status_table.py --check
-      - run: python -m pytest -q -m "not slow"
+      - run: python -m pytest -q -n auto --durations=25 -m "not slow"
+        env:
+          OMP_NUM_THREADS: "1"        # one test process per core, so the maths libraries stay on one thread each
+          OPENBLAS_NUM_THREADS: "1"

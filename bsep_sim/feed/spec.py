@@ -150,14 +150,16 @@ class SideEvent(_M):
     open_time: float = Field(0.05, ge=0, description="stroke time, shut to open; the effective area is linear in time")
     close_at: float = Field(0.0, ge=0)
     close_time: float = Field(0.05, ge=0, description="stroke time, open to shut")
-    volume: float = Field(0.0, ge=0, description="volume to fill after the listed pipes: jacket, manifold and dome, m3")
+    volume: float | None = Field(None, ge=0, description="volume to fill after the listed pipes: jacket, manifold and dome, m3 (None: not counted, and the "
+                                 "hard-start screen is not run)")
 
 
 class Start(_M):
     fuel: SideEvent = Field(default_factory=SideEvent)
     ox: SideEvent = Field(default_factory=SideEvent)
-    ignition_at: float = Field(0.0, ge=0, description="igniter lit, s from the start command")
-    ignition_delay: float = Field(0.0, ge=0, description="time both propellants are in the chamber with the igniter lit before they burn, s")
+    ignition_at: float | None = Field(None, ge=0, description="igniter lit, s from the start command (None: taken as lit from 0, and the hard-start screen is not run)")
+    ignition_delay: float | None = Field(None, ge=0, description="time both propellants are in the chamber with the igniter lit before they burn, s (None or 0: "
+                                         "taken as 0, and the hard-start screen is not run)")
     duration: float = Field(1.0, gt=0, le=20, description="length of the start run, and of the stop run after the last valve is shut, s")
 
 

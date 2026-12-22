@@ -72,7 +72,7 @@ def test_config_validation():
         GasRoughness(ks=1e-5, ra=1e-5)
     with pytest.raises(ValidationError):
         GasRoughness(ks=1e-5, finished_from=-0.01)
-    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml"))
+    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))
     for k in ("coating", "channel_fault", "screens"):
         assert k not in d
     d["gas_side"]["roughness"] = {"ra": 1.0e-5, "finished_from": "injector", "finished_to": 0.02}
@@ -132,7 +132,7 @@ def test_distribute_per_branch_characteristic_conserves_mass_and_starves_one():
 @pytest.fixture(scope="module")
 def demo_options():
     from bsep_sim.engine.analysis import analyze
-    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml"))
+    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))
     d["cooling"][0]["n_stations"] = 40
     d.pop("transient", None)
     d["gas_side"].pop("roughness", None)                # off = no option at all (the design itself carries a finished wall)
@@ -174,7 +174,7 @@ def test_handcalc_rows_line_up(demo_options):
 
 def test_channel_fault_through_analyze_and_function():
     from bsep_sim.engine.analysis import analyze
-    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml"))
+    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))
     d["cooling"][0]["n_stations"] = 40
     d.pop("transient", None)
     d["channel_fault"] = {"flow_loss": [0.25]}

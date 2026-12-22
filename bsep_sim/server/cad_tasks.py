@@ -48,7 +48,7 @@ def _publish(res):
     import json
     d = inputs.RUNS / "cad" / Path(res["params_json"]).parent.name
     d.mkdir(parents=True, exist_ok=True)
-    (d / "result.json").write_text(json.dumps(res, indent=1))
+    (d / "result.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     res["urls"] = dict(result=f"/files/runs/cad/{d.name}/result.json")
     try:
         from bsep_sim.cad import preview
@@ -58,7 +58,7 @@ def _publish(res):
     except Exception as e:      # noqa: BLE001 - the check result is still valid; the failure is reported in the payload
         res["preview_url"] = None
         res["preview_error"] = f"{type(e).__name__}: {e}"
-    (d / "result.json").write_text(json.dumps(res, indent=1))
+    (d / "result.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
 
 

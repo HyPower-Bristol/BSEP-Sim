@@ -71,9 +71,9 @@ def run(write=True):
     rows.append(dict(case="Hulka-Jones 40-el 1T unstable", mode="1T", a_ms=a, f_pred=p1t, f_meas=4500.0,
                      ratio=4500.0 / p1t, note="paper: ~90 % of its equilibrium 1T; 4490-4550 Hz"))
     # ---- E4
-    with open(E4 / "E4_stability.csv") as f:
+    with open(E4 / "E4_stability.csv", encoding="utf-8") as f:
         st = {r["fire"]: r for r in csv.DictReader(f)}
-    with open(E4 / "E4_hotfire_results.csv") as f:
+    with open(E4 / "E4_hotfire_results.csv", encoding="utf-8") as f:
         hf = {r["name"]: r for r in csv.DictReader(f)}
     D = 0.11782
     for fire in ("Fire 3", "Fire 4"):
@@ -101,7 +101,7 @@ def run(write=True):
                          note="candidate only: core gas temperature and length not measured"))
     if write:
         OUT.parent.mkdir(exist_ok=True)
-        with open(OUT, "w", newline="") as f:
+        with open(OUT, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)

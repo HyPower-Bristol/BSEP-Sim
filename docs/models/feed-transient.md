@@ -41,7 +41,10 @@ propellant at O/F 0.7 to 3.6, the range of the c* map. If it all burns at consta
 p = p_amb + m gamma (Γ c*)² / V
 
 because R T = (Γ c*)² at constant pressure and a perfect gas is gamma times hotter at constant volume. It is an upper bound: liquid that has not evaporated burns
-slowly and gas leaves through the throat. The mass that gives the steady p_c by this equation is shown beside it. A bound above the steady p_c is flagged. No published
+slowly and gas leaves through the throat. It covers the moment of ignition only: a surplus of one propellant burns later with what follows, and is flagged with its mass.
+
+The screen runs only when the igniter time, a delay above 0 and the volume after the pipes of both sides are entered. Without them the result says that it was not run.
+A delay of 0 would find nothing to burn. The mass that gives the steady p_c by this equation is shown beside it. A bound above the steady p_c is flagged. No published
 limit on the collected mass is applied.
 
 ## <a id="trapped"></a>Shut-in liquid
@@ -50,13 +53,18 @@ A line segment closed at both ends and warmed holds its mass. Its pressure follo
 Δp (d / (E t))(5/4 - nu) + 3 alpha ΔT for a thin pipe with closed ends. Gas in the segment is squeezed as an ideal gas at the liquid temperature. The first-order rise
 is (beta - 3 alpha) / (kappa + wall growth). Reported: the warming and heat that reach the limit, and the time at a given heat flow.
 
-The relief has to pass, at its opening pressure:
+The relief has to hold its opening pressure in every state between the shut-in temperature and `T_env`:
 
-- One phase: beta Q / c_p. This is the mass that leaves a fixed volume held at constant pressure.
-- Boiling (opening pressure below critical): the vapour made, Q / h_fg, pushes out its own volume of liquid or of vapour.
+- One phase: beta Q / c_p leaves, the mass that leaves a fixed volume held at constant pressure. This covers the liquid, the vapour once all the liquid is gone, and
+  the fluid above its critical pressure.
+- Boiling (opening pressure below critical): the vapour made, Q / h_fg, pushes out its own volume. What reaches the valve may be liquid, vapour or any mixture, and all are tried.
 
-The area is the largest over the range from the shut-in temperature to `T_env`, with the isentropic mass flux of a mixture whose phases move together. IPA uses the flux
-of an incompressible liquid. LOX needs far more area warm than cold. A hot jacket is a separate case: see [structural survival checks](structures-survival.md).
+The area is the largest of these, and the result names the state that sets it. Liquid reaching the valve while the segment boils is usually the worst, because it flashes on
+the way through. The mass flux is the largest along the isentrope with both phases in equilibrium and at one speed (homogeneous equilibrium). The isentrope is built from
+the saturation line, in the same way for IPA and the CoolProp fluids.
+
+The relief is not sized, and the result says why, when no heat flow is entered, when `T_env` is above the range of the property model, or when the opening pressure is
+within about 2 % of the critical pressure. A relief with no area entered is reported as not checked. A hot jacket is a separate case: see [structural survival checks](structures-survival.md).
 
 ## Demo engine
 
@@ -71,7 +79,7 @@ The example system is made up: LOx valve at 0 ms, fuel valve at 100 ms, 50 ms st
 | Highest pressure, stop in 20 ms | 73 bar | 72 bar |
 | Collected before ignition at 168 ms | 12.1 g | 134.8 g |
 | Shut-in segment, warming to 100 bar | 4.6 K | 2.3 K |
-| Relief area at 70 bar and 200 W | | 0.068 mm² at 169 K, 0.004 mm² cold |
+| Relief area at 70 bar and 200 W | | 0.069 mm² at 172 K, 0.004 mm² cold |
 
 90 % of p_c is reached at 170 ms. 55 g can burn, with a bound of 1295 bar. 1.7 g gives the steady p_c.
 
@@ -92,7 +100,10 @@ trim orifice. Both are more than three times the tank pressure. A slower valve, 
 | Shut-in IPA | separate routine of the structural checks, and beta / kappa | within 0.01 % and 2 % |
 | Wall growth, gas cushion | first-order balance, volume left by the liquid | within 3 % and 0.1 % |
 | Relief flow | mass and energy balance of a small warming from the property tables | within 0.2 % |
+| Boiling relief flow | mass and energy balance of a boiling volume that loses liquid | within 1 % |
 | Choked flux | ideal gas | within 0.5 % |
+| Flashing flux | CoolProp's own isentropic flash, LOX, ethanol and methane | within 1 % |
+| Flashing flux of boiling IPA | equilibrium rate, (h_fg / v_fg) / sqrt(T c_p) | within 25 % |
 
 No measured start, stop or shut-in line has been compared. All results on this page are UNVALIDATED for a built system.
 
@@ -101,6 +112,6 @@ No measured start, stop or shut-in line has been compared. All results on this p
 - Tank pressures are held.
 - Gas ahead of the liquid leaves freely. Trapped gas would soften the spike or, in a dead end, raise it.
 - LOx does not boil in a warm line. Chill-down is not modelled.
-- Where the pressure falls to the vapour pressure it is held there and flagged. The pressure rise when the gap closes is not modelled.
+- Where the pressure falls to the vapour pressure it is held there and flagged. The pressure rise when the gap closes is not modelled, so the peak reported may be low.
 - Friction of the steady flow damps waves too little, so ringing after a stop lasts longer than in a real line.
 - A venturi is a plain loss, without its cavitating limit.
