@@ -73,7 +73,7 @@
         this.figs(); this.fe(); this.cursor();
       }
       const mm = (A.materials || []).find(x => x.name === engine.cfg.liner), lm = t1.limit_defs && t1.limit_defs.T_wg_max;
-      q('#linerCard').innerHTML = rTable('Liner', [['Material', H((engine.cfg.liner || 'none').replace(/_/g, ' ')), '', 'liner'], ['Hot-wall limit', lm && isNum(lm.max) ? kd('T', lm.max, 0) : 'none', ku('T'), 'wall-limit'], ['Melting', mm && mm.T_melt ? kd('T', mm.T_melt, 0) : '-', ku('T'), 'liner-limit'], ['Silica layer', fmt((engine.cfg.deposit || {}).thickness * 1e6, 0), 'µm', 'silica'], ['Gas side basis', H((t2 && t2.summary && t2.summary.gas_side) || '-'), '', 'heat-load']]).replace(/<td class="s s-solve">.*?<\/td>/g, '<td></td>');
+      q('#linerCard').innerHTML = rTable('Liner', [['Material', H((engine.cfg.liner || 'none').replace(/_/g, ' ')), '', 'liner', 'fixed'], ['Hot-wall limit', lm && isNum(lm.max) ? kd('T', lm.max, 0) : 'none', ku('T'), 'wall-limit', 'fixed'], ['Melting', mm && mm.T_melt ? kd('T', mm.T_melt, 0) : '-', ku('T'), 'liner-limit', 'fixed'], ['Silica layer', fmt((engine.cfg.deposit || {}).thickness * 1e6, 0), 'µm', 'silica', 'fixed'], ['Gas side basis', H((t2 && t2.summary && t2.summary.gas_side) || '-'), '', 'heat-load', 'fixed']]);
     },
     figs() {
       const f = C.task('fig-cool', 'fig_cooling', {}, { run: true, label: 'Cooling figures', stage: 'cooling' }), t2 = T2_(), m = C.model; if (!f || !f.d || !m) { q('#ch-split').innerHTML = emptyMsg('Calculating'); q('#ch-margin').innerHTML = emptyMsg('Calculating'); return; }

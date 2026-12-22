@@ -77,4 +77,4 @@ table.q tr[data-flag]>td:first-child,table.q tr.rfl>td{padding-left:8px}table.q 
 /* validation rank beside a result, a card and the colour field */
 .rk{display:inline-block;box-sizing:border-box;min-width:15px;height:15px;line-height:13px;margin-left:6px;padding:0 3px;border:1px solid #8a939f;font-size:10.5px;font-weight:600;text-align:center;color:#3d4855;background:#fff;cursor:pointer;vertical-align:1px;flex:none}
 .rk.r5{background:#2f3945;border-color:#2f3945;color:#fff}.rk.r4{background:#dfe4ea}.rk.r2{border-style:dashed}.rk.ri{border-color:transparent;font-weight:400;color:var(--ink3)}
-table.q td.s .rk{float:right;margin:0 0 0 4px}
+table.q td.s.rkd{white-space:nowrap}table.q td.s .rk{margin:0 0 0 4px}table.q tr:not([data-r])>td.s.s-solve.rkd>:not(.rk){display:none}table.q tr:not([data-r])>td.s.s-solve.rkd .rk{margin-left:0}

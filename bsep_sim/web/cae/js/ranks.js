@@ -18,8 +18,9 @@
     if (!R) return; const page = q('#page'); if (!page) return;
     qa('.cap', page).forEach(c => own(c, topicOf(c), b => { const at = [...c.children].filter(x => x.matches('[data-wkgo]')).pop(); if (at) at.after(b); else c.append(b); }));
     qa('table.q tr', page).forEach(tr => {
-      if (tr.dataset.r || tr.classList.contains('rfl') || tr.closest('table[data-inp]')) return;
-      const s = tr.querySelector(':scope > td.s'), t = s && topicOf(tr); if (t) own(s, t, b => s.append(b));
+      if (tr.classList.contains('rfl')) return;
+      const s = tr.querySelector(':scope > td.s'); if (!s) return; const t = tr.dataset.r && !s.classList.contains('s-solve') ? null : topicOf(tr);      // an input that is solved for is a result
+      own(s, t, b => s.append(b)); s.classList.toggle('rkd', !!t);
     });
     const on = q('#fseg button.on'); if (on) { const f = FIELD.find(x => x[0].test(on.textContent)), seg = on.closest('.seg'); own(seg.parentElement, f ? f[1] : null, b => seg.after(b)); }
   };

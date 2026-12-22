@@ -23,9 +23,20 @@
     if (!c || c.innerText.trim().length < 60) note('EMPTY page (' + (c ? c.innerText.length : 0) + ' characters)');
     const m = t.match(/.{0,30}(\bNaN\b|\bundefined\b|\[object|Infinity).{0,30}/);
     if (m) note('TEXT ' + m[0].replace(/\n/g, ' '));
+    CAE.markRanks(); ranked();
     /* a value the model cannot solve is answered by the banner on the page. Anything else from the server is a fault. */
     const er = engine.s.serverError;
     if (er && (er.code === 'server' || unshown())) note('SERVER ' + JSON.stringify(er).slice(0, 200));
+  };
+  /* every card and result row has its validation rank, on its own line or on the card it stands in */
+  const ranked = () => {
+    const seen = e => e.offsetParent, name = e => e.innerText.replace(/\s+/g, ' ').trim().slice(0, 40); if (!CAE.rankOf('perf')) return;
+    document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
+    document.querySelectorAll('#page table.q tr').forEach(t => {
+      if (!seen(t) || t.dataset.r || !t.querySelector('td.v') || t.querySelector('.rk, td.v input, td.v select, td.v button')) return;
+      const chip = t.querySelector('td.s'); if (chip && !chip.classList.contains('s-solve') && /Fixed|Limit|Input|Assumed/.test(chip.innerText)) return;      // labelled as an input
+      const card = t.closest('.xyt, .card, .panelbox'); if (!card || !card.querySelector('.cap .rk')) note('RANK missing on the row ' + name(t));
+    });
   };
   const closeDialogs = () => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Cancel' && b.offsetParent).forEach(b => b.click());
   const button = text => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text && b.offsetParent);
