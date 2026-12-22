@@ -325,7 +325,8 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
         ctx and ctx.progress(0.85, "building the other plate for the checks of the two together")
         mate = _build.run_part(pj, _plates.MATE[node.kind], d, voxel=max(voxel, _plates.VOXEL), ctx=ctx, reuse=recheck)
         ctx and ctx.progress(0.9, "bores, posts and the two propellant sides on the mesh")
-        rows = _plates.rows(P["injector"], node.kind, rep["stl"], voxel, mate=mate["stl"])
+        rows = _plates.rows(P["injector"], node.kind, rep["stl"], voxel, mate=mate["stl"],
+                            open_=[k for k, q in ((node.kind, rep), (_plates.MATE[node.kind], mate)) if q.get("topology", {}).get("watertight") is False])
         out["status"] = P["injector"]["status"]
         out["checks"] += rows
     wr = wall_row(P, node)

@@ -3,10 +3,13 @@
 """Checks of the built injector plates against their drawing (injector.drawing), on the mesh.
 
   bores and posts   exact on the triangles: nothing inside the drawn radius less the tolerance, and solid metal outside it plus the tolerance, for every element
+  heights           the tip of every post and the floor of every seal groove
   openings          the number and place of the holes in each face
+  surface           the distance of the whole mesh surface from the drawn surface
   shape             metal and void of the whole plate, cell by cell, against the drawing
   separation        the LOx side, the fuel side and everything else followed as volumes, in one plate and in the two plates put together
 
+None of them means anything on a mesh that is not closed, so on an open mesh, of either plate, every row reads Not checked.
 The drawing is written out here a second time, apart from Injector.cs, so a fault in the generator shows as a difference."""
 from __future__ import annotations
 
@@ -20,7 +23,27 @@ TOL = 0.07               # mm on the diameter, for every bore and post measured 
 VOXEL = 0.2              # mm, coarsest mesh on which a bore or a post is judged
 STEP = 0.2               # mm, largest cell of the volume checks
 CELLS = 60e6             # most cells of the volume checks
+OFF = 0.1                # mm, most that the surface, a post tip or a groove floor may lie from where it is drawn
+BEVEL = 0.6              # voxels, most that a voxel mesh cuts off a right-angled edge, measured square to the faces (0.57 on three plates from the generator)
+PIECE = 0.3              # mm, longest edge of the pieces the surface is cut into for that
 MATE = dict(injector_face="injector_posts", injector_posts="injector_face")
+
+
+def closed(V):
+    """True when every edge of the mesh is run once each way by the triangles beside it, so that the surface has an inside. Each directed edge adds a 64-bit number made from its two
+    corners and takes away the number of the edge run backwards: the sum is zero only when they pair off."""
+    def mix(h):
+        h = (h ^ (h >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        h = (h ^ (h >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        return h ^ (h >> np.uint64(31))
+    total = np.uint64(0)
+    K = np.array([0x9E3779B97F4A7C15, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9], np.uint64)
+    with np.errstate(over="ignore"):
+        for T in checks.blocks(V):
+            h = mix((mix((T + 0.0).astype(np.float32).view(np.uint32).astype(np.uint64) + K)* K).sum(axis=2))
+            a, b = h, np.roll(h, -1, axis=1)
+            total += (mix(a * K[0] + b) - mix(b * K[0] + a)).sum(dtype=np.uint64)
+    return len(V) > 0 and int(total) == 0
 
 
 # ---- exact sizes on the triangles -----------------------------------------------------------------------------------------------------------------------------
@@ -88,14 +111,29 @@ class Solid:
         s = s[(s[:, 0, 1] > y) != (s[:, 1, 1] > y)]
         return int((s[:, 0, 0] + (y - s[:, 0, 1]) / (s[:, 1, 1] - s[:, 0, 1]) * (s[:, 1, 0] - s[:, 0, 0]) > x).sum()) % 2 == 1
 
-    def hole(self, V, a, b, R, shells):
+    def first(self, V, x, y):
+        """Height at which a line rising at (x, y) first meets the surface, or None."""
+        T = V[(V[:, :, 0].min(axis=1) <= x) & (V[:, :, 0].max(axis=1) >= x) & (V[:, :, 1].min(axis=1) <= y) & (V[:, :, 1].max(axis=1) >= y)].astype(np.float64)
+        u, v, w = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0], np.array([x, y]) - T[:, 0, :2]
+        det = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+        k = np.abs(det) > 1e-14
+        u, v, w, det, z = u[k], v[k], w[k], det[k], T[k, 0, 2]
+        a, b = (w[:, 0] * v[:, 1] - w[:, 1] * v[:, 0]) / det, (u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0]) / det
+        k = (a >= -1e-9) & (b >= -1e-9) & (a + b <= 1 + 1e-9)
+        return float((z + a * u[:, 2] + b * v[:, 2])[k].min()) if k.any() else None
+
+    def hole(self, V, a, b, R, shells, through=None, bevel=0.0):
         """Diameter of the hole along a to b, drawn with radius R, from the triangles V round it: the value farthest from the drawing found anywhere on it. 0 when metal lies on its axis.
-        Each shell (a, b, w, side, point) is a stretch where the drawing has solid metal for w mm round the hole, and `point` lies in the middle of that metal."""
+        Each shell (a, b, w, side, point) is a stretch where the drawing has solid metal for w mm round the hole, and `point` lies in the middle of that metal. `through` = (a, b, R)
+        is a longer line, past the open ends, along which nothing may come nearer than R, less `bevel` for the edges the mesher rounds."""
         t = TOL / 2
         if self.metal((np.asarray(a, float) + b) / 2):
             return 0.0
         near, _ = spread(V, a, b, R + t)
         got = [float(near.min())] if len(near) else [R + t]
+        if through:
+            near, _ = spread(V, *through[:2], through[2] - max(t, bevel))
+            got += [float(near.min())] if len(near) else []
         for a2, b2, w, side, point in shells:
             near, far = spread(V, a2, b2, R + t + w, side)
             if (far > R + t).any():
@@ -104,8 +142,9 @@ class Solid:
                 got.append(R + t + w)
         return 2 * max(got, key=lambda v: abs(v - R))
 
-    def post(self, V, a, b, Rn, R, w):
-        """Outer diameter of a post along a to b with bore radius Rn, drawn with radius R and void for w mm round it: the value farthest from the drawing. 0 with no post."""
+    def post(self, V, a, b, Rn, R, w, tip=None):
+        """Outer diameter of a post along a to b with bore radius Rn, drawn with radius R and void for w mm round it: the value farthest from the drawing. 0 with no post.
+        `tip` is a point on the axis below the tip. Nothing may stand out from the post between there and b."""
         t, m = TOL / 2, (np.asarray(a, float) + b) / 2
         if not self.metal(m + [(Rn + R) / 2, 0.0, 0.0]):
             return 0.0
@@ -113,7 +152,11 @@ class Solid:
         k = far > Rn + t                                      # not the bore
         if not k.any():
             return 2 * (R + t + w)
-        return 2 * max((float(near[k].min()), min(float(far[k].max()), R + t + w)), key=lambda v: abs(v - R))
+        got = [float(near[k].min()), min(float(far[k].max()), R + t + w)]
+        if tip is not None:
+            _, far = spread(V, tip, b, R + t + w)
+            got.append(min(float(far.max()), R + t + w) if (far > R + t).any() else R)
+        return 2 * max(got, key=lambda v: abs(v - R))
 
 
 def _span(lo, hi, inset):
@@ -123,7 +166,7 @@ def _span(lo, hi, inset):
 
 
 def inlet(q, xy, k, inset):
-    """(a, b, shells) of inlet k of the element at xy for Solid.hole. Inlets are counted from the radial direction of the element. The hole leaves the swirl chamber and the
+    """(a, b, shells, through) of inlet k of the element at xy for Solid.hole. Inlets are counted from the radial direction of the element. The hole leaves the swirl chamber and the
     element body at a slant, so the metal round it is judged in two sectors of 60 degrees, away from the element axis and toward it, each over the length where the drawing has
     metal there. A sector is left out when the wall is too thin for the mesh to show it."""
     ang = math.atan2(xy[1], xy[0]) + 2 * math.pi * k / q["n_in"]
@@ -136,16 +179,16 @@ def inlet(q, xy, k, inset):
     for way, lo, hi in ((c, leg(q["R_vc"], q["R_in"] + near), leg(q["R_b"], q["R_in"] + far)), (-c, leg(q["R_vc"], q["R_in"] - far), leg(q["R_b"], q["R_in"] - near))):
         if hi - lo - 2 * inset > 0.05:
             shells.append((at(lo + inset), at(hi - inset), w, (0.5 * way + h * up, 0.5 * way - h * up), at((lo + hi) / 2) + (far - w / 2) * way))
-    return at(0.2 * leg(q["R_b"], q["R_in"])), at(leg(q["R_b"], q["R_in"])), shells
+    a = at(0.2 * leg(q["R_b"], q["R_in"]))
+    return a, at(leg(q["R_b"], q["R_in"])), shells, (a, at(leg(q["R_b"], q["R_in"] - q["r_in"]) + 0.3), 0.8 * q["r_in"])
 
 
 # ---- the drawing as a solid -----------------------------------------------------------------------------------------------------------------------------------
 class Drawn:
-    """The drawing over the points (x, y) of one horizontal grid. Every function of the height z gives a distance to the surface that is never too large, negative inside."""
+    """The drawing over the points (X, Y). Every function of the height z, one number or one for each point, gives a distance to the surface that is never too large, negative inside."""
 
-    def __init__(self, d, x, y):
+    def __init__(self, d, X, Y):
         self.d = d
-        X, Y = np.meshgrid(x, y)
         self.r = np.hypot(X, Y)
         best = np.full(X.shape, np.inf)
         self.lx, self.ly = np.zeros(X.shape), np.zeros(X.shape)
@@ -166,10 +209,10 @@ class Drawn:
     def _side(self, q, z):
         rho = self.rho
         v = np.maximum(rho - q["R_n"], z - q["n1"])
-        if q["n1"] <= z <= q["c0"] and q["c0"] > q["n1"]:
-            v = np.minimum(v, (rho - q["R_n"] - (q["R_vc"] - q["R_n"]) * (z - q["n1"]) / (q["c0"] - q["n1"])) * math.sqrt(0.5))
-        v = np.minimum(v, np.maximum(rho - q["R_vc"], max(q["c0"] - z, z - q["c1"])))
-        if abs(z - q["w_in"]) < q["r_in"] + 1.0:
+        if q["c0"] > q["n1"]:
+            v = np.minimum(v, np.maximum((rho - q["R_n"] - (q["R_vc"] - q["R_n"]) * (z - q["n1"]) / (q["c0"] - q["n1"])) * math.sqrt(0.5), np.maximum(q["n1"] - z, z - q["c0"])))
+        v = np.minimum(v, np.maximum(rho - q["R_vc"], np.maximum(q["c0"] - z, z - q["c1"])))
+        if np.ndim(z) or abs(z - q["w_in"]) < q["r_in"] + 1.0:
             for k in range(q["n_in"]):
                 a = 2 * math.pi * k / q["n_in"]
                 c, s = math.cos(a), math.sin(a)
@@ -186,7 +229,13 @@ class Drawn:
     def ox(self, z):
         """Void of the LOx side: inside the posts under the post plate, and inside the plate."""
         q = self.d["ox"]
-        return self._side(q, z) if z > self.d["T"] else self.rho - q["R_n"]
+        return self._pick(z, lambda: self._side(q, z), lambda: self.rho - q["R_n"])
+
+    def _pick(self, z, above, below):
+        """`above` over the joint between the plates and `below` under it."""
+        if np.ndim(z):
+            return np.where(z > self.d["T"], above(), below())
+        return above() if z > self.d["T"] else below()
 
     def grooves(self, z):
         v = np.full(self.r.shape, np.inf)
@@ -198,12 +247,43 @@ class Drawn:
         """Metal of one plate."""
         d = self.d
         if kind == "injector_face":
-            return np.maximum(np.maximum(self.r - d["R"], max(-z, z - d["T"])), -np.minimum(np.minimum(self.fuel(z), self.ports), self.grooves(z)))
-        plate = np.maximum(self.r - d["R"], max(d["T"] - z, z - d["top"]))
-        if z > d["T"]:
-            return np.maximum(plate, -np.minimum(self.ox(z), self.ports))
+            return np.maximum(np.maximum(self.r - d["R"], np.maximum(-z, z - d["T"])), -np.minimum(np.minimum(self.fuel(z), self.ports), self.grooves(z)))
+        plate = np.maximum(self.r - d["R"], np.maximum(d["T"] - z, z - d["top"]))
         post = np.maximum(self.rho - d["ox"]["R_post"], d["ox"]["tip"] - z)
-        return np.maximum(np.minimum(post, plate), -self.ox(z))
+        return self._pick(z, lambda: np.maximum(plate, -np.minimum(self.ox(z), self.ports)), lambda: np.maximum(np.minimum(post, plate), -self.ox(z)))
+
+
+def _pieces(V, size, most=200_000):
+    """Middle points of the triangles V cut in two across their longest edge until no edge is longer than `size`, a block at a time."""
+    todo = [np.array(T, np.float32) for T in checks.blocks(V, most)]
+    while todo:
+        T = todo.pop()
+        if len(T) > most:
+            todo += [T[most:], T[:most]]
+            continue
+        e = ((np.roll(T, -1, axis=1) - T) ** 2).sum(axis=2)
+        k = e.max(axis=1) > size * size
+        if (~k).any():
+            yield T[~k].mean(axis=1, dtype=np.float64)
+        T, i = T[k], e[k].argmax(axis=1)
+        if len(T):
+            n = np.arange(len(T))
+            a, b, c = T[n, i], T[n, (i + 1) % 3], T[n, (i + 2) % 3]
+            m = 0.5 * (a + b)
+            todo.append(np.concatenate([np.stack([a, m, c], axis=1), np.stack([m, b, c], axis=1)]))
+
+
+def surface(V, d, kind):
+    """(farthest distance of the mesh surface from the drawn one, where, the share of it that is more than OFF away, the error that 99.9 % of it stays under)."""
+    worst, at, n, far, hist = 0.0, None, 0, 0, np.zeros(1000)
+    for p in _pieces(V, PIECE):
+        e = np.abs(Drawn(d, p[:, 0], p[:, 1]).solid(kind, p[:, 2]))
+        i = int(e.argmax())
+        if e[i] > worst:
+            worst, at = float(e[i]), tuple(round(float(v), 1) for v in p[i])
+        n, far = n + len(p), far + int((e > OFF).sum())
+        hist += np.histogram(np.minimum(e, 0.9995), 1000, (0.0, 1.0))[0]
+    return worst, at, far / max(n, 1), float(np.searchsorted(np.cumsum(hist), 0.999 * n) + 1) / 1000
 
 
 # ---- volumes --------------------------------------------------------------------------------------------------------------------------------------------------
@@ -222,7 +302,7 @@ class Grid:
         n, org = self._cells(np.zeros((0, 3, 3), np.float32), 0, 1)
         x, y = (org[i] + (np.arange(n.shape[2 - i]) + 0.5) * s for i in (0, 1))
         self.x, self.y = x, y
-        self.drawn = Drawn(d, x, y)
+        self.drawn = Drawn(d, *np.meshgrid(x, y))
 
     def _cells(self, V, i, n):
         z0 = self.d["T"] + (i - self.below) * self.step
@@ -270,7 +350,7 @@ def openings(V, d, kind, z, metal=False, step=0.1):
     R = d["R"]
     M, org = flow.raster(V, step, zr=(z - 0.5137 * step, z + 0.4863 * step), box=(np.array([-R, -R, 0.0]), np.array([R, R, 1.0])))
     x, y = (org[i] + (np.arange(M.shape[2 - i]) + 0.5) * step for i in (0, 1))
-    want = Drawn(d, x, y).solid(kind, z) < 0
+    want = Drawn(d, *np.meshgrid(x, y)).solid(kind, z) < 0
     a, b = (M[0], want) if metal else (~M[0], ~want)
     la, na = ndimage.label(a)
     lb, nb = ndimage.label(b)
@@ -292,45 +372,56 @@ def enclosed(V, x, y, r, heights, n=36):
     return min(float(np.mean([s.metal((x + r * math.cos(a), y + r * math.sin(a), z)) for a in t])) for z in heights)
 
 
-def rows(d, kind, stl, voxel, mate=None):
-    """Check rows of one built plate. `mate` is the mesh of the other plate, for the checks of the two put together."""
-    V = checks.read_stl(stl)
+def rows(d, kind, stl, voxel, mate=None, open_=()):
+    """Check rows of one built plate. `mate` is the mesh of the other plate, for the checks of the two put together. `open_` names the plates the generator found open."""
+    V, W = checks.read_stl(stl), None if mate is None else checks.read_stl(mate)
+    names = dict(injector_face="face plate", injector_posts="post plate")
+    torn = [names[k] for k, T in ((kind, V), (MATE[kind], W)) if k in open_ or T is not None and not closed(T)]
     face = kind == "injector_face"
     q, side = d["fuel" if face else "ox"], "fuel" if face else "LOx"
-    S, out, inset = Solid(V), [], max(0.3, 3 * voxel)
+    S, out, inset, bevel = Solid(V), [], max(0.3, 3 * voxel), BEVEL * voxel
     coarse = f"{voxel:g} mm voxels are too coarse to show this: build at {VOXEL:g} mm or finer; " if voxel > VOXEL + 1e-9 else ""
 
-    def size(label, want, got, what, check=True):
+    def size(label, want, got, what, check=True, tol=TOL):
         """`got` holds (diameter, name of the place). The one farthest from the drawing is shown."""
         v, where = max(got, key=lambda g: abs(g[0] - want))
-        bad = sum(abs(g[0] - want) > (voxel if coarse else TOL) for g in got)              # a coarse mesh is itself out by more than the tolerance
+        bad = sum(abs(g[0] - want) > (voxel if coarse else tol) for g in got)              # a coarse mesh is itself out by more than the tolerance
         note = (f"{bad} of {len(got)} are wrong, the worst at {where}; " if bad else f"all {len(got)} measured, the farthest from the drawing at {where}; " if len(got) > 1 else "")
         ok = False if bad else None if coarse or not check else True
-        out.append(checks.row(label + " mm (mesh)", round(v, 3), round(want, 3), ok, f"{coarse if ok is None else ''}{note}{what}; passes within {TOL:g} mm of the drawing"))
+        out.append(checks.row(label + " mm (mesh)", round(v, 3), round(want, 3), ok, f"{coarse if ok is None else ''}{note}{what}; passes within {tol:g} mm of the drawing"))
 
     reach = q["R_b"] + 1.0                                    # round an element, all that its checks look at
-    def upright(x, y, lo, hi, R, w):
+    def upright(x, y, lo, hi, R, w, through):
+        """`through` = (z0, z1), the length over which the hole must be clear, past its open ends."""
         lo, hi = _span(lo, hi, inset)
         a, b = (x, y, lo), (x, y, hi)
-        return S.hole(S.about((x, y), max(reach, R + w + 1.0)), a, b, R, [(a, b, w, (), (x + R + TOL / 2 + w / 2, y, (lo + hi) / 2))])
+        return S.hole(S.about((x, y), max(reach, R + w + 1.0)), a, b, R, [(a, b, w, (), (x + R + TOL / 2 + w / 2, y, (lo + hi) / 2))], ((x, y, through[0]), (x, y, through[1]), R), bevel)
     el = [(i + 1, x, y, f"element {i + 1} (x {x:.1f}, y {y:.1f} mm)") for i, (x, y) in enumerate(d["elements"])]
     wall = 0.5 * d["web"] if face else d["ox"]["R_post"] - q["R_n"] - TOL
     clear = "nothing inside the hole and solid metal round it"
-    size(f"{side} nozzle bore", 2 * q["R_n"], [(upright(x, y, q["tip"], q["n1"], q["R_n"], wall), at) for _, x, y, at in el], clear)
-    size(f"{side} swirl chamber bore", 2 * q["R_vc"], [(upright(x, y, q["c0"], q["floor"], q["R_vc"], 0.5 * d["web"]), at) for _, x, y, at in el], clear + ", between its cone and its inlets")
+    size(f"{side} nozzle bore", 2 * q["R_n"], [(upright(x, y, q["tip"], q["n1"], q["R_n"], wall, (q["tip"] - 0.5, q["c1"] - inset)), at) for _, x, y, at in el], clear + ", open from below its exit up into the swirl chamber")
+    size(f"{side} swirl chamber bore", 2 * q["R_vc"], [(upright(x, y, q["c0"], q["floor"], q["R_vc"], 0.5 * d["web"], (q["c0"] + inset, q["c1"] - inset)), at) for _, x, y, at in el], clear + ", between its cone and its inlets")
     got, both = [], True
     for _, x, y, at in el:
         for k in range(q["n_in"]):
-            a, b, shells = inlet(q, (x, y), k, 2.5 * voxel)
+            a, b, shells, through = inlet(q, (x, y), k, 2.5 * voxel)
             both &= len(shells) == 2
-            got.append((S.hole(S.about((x, y), reach), a, b, q["r_in"], shells), f"inlet {k + 1} of {at}"))
+            got.append((S.hole(S.about((x, y), reach), a, b, q["r_in"], shells, through, bevel), f"inlet {k + 1} of {at}"))
     size(f"{side} inlet hole", 2 * q["r_in"], got, clear if both else "the wall is too thin for these voxels to show whether metal surrounds it", both)
-    if not face:
+    if face:
+        size("hole for the post", 2 * (d["ox"]["R_post"] + d["post_fit"]), [(upright(x, y, q["c1"], d["T"], d["ox"]["R_post"] + d["post_fit"], 0.5 * d["web"], (q["c1"] - 0.5, d["T"] + 0.5)), at) for _, x, y, at in el], clear)
+        for g in d["grooves"]:
+            m = 0.5 * (g["r0"] + g["r1"])
+            t = np.radians(np.arange(0.5, 360.0, 5.0))
+            size(f"seal {g['name']}: groove depth", g["depth"], [(S.first(V, m * math.cos(a), m * math.sin(a)) or 0.0, f"{math.degrees(a):.0f} deg") for a in t], "floor of the groove along its middle", tol=OFF)
+    else:
         lo, hi = _span(q["tip"], d["T"], inset)
-        size("LOx post outer diameter", 2 * q["R_post"], [(S.post(S.about((x, y), reach), (x, y, lo), (x, y, hi), q["R_n"], q["R_post"], 0.5 * d["web"]), at) for _, x, y, at in el], "solid from its bore to its outside, and nothing round it")
+        size("LOx post outer diameter", 2 * q["R_post"], [(S.post(S.about((x, y), reach), (x, y, lo), (x, y, hi), q["R_n"], q["R_post"], 0.5 * d["web"], (x, y, q["tip"] - 0.5)), at) for _, x, y, at in el], "solid from its bore to its outside, and nothing round it down to its tip")
+        m = 0.5 * (q["R_n"] + q["R_post"])
+        size("LOx post tip height", q["tip"], [(S.first(S.about((x, y), reach), x + m * math.cos(a), y + m * math.sin(a)) or 0.0, at) for _, x, y, at in el for a in np.arange(0.2, 6.2, 0.5)], "above the injector face, at 12 places round the middle of the wall", tol=OFF)
     lo, hi = (0.0, d["T"]) if face else (d["T"], d["top"])
     for p in d["ports"]:
-        size(f"{p['name']} passage bore", 2 * p["r"], [(upright(p["x"], p["y"], lo, hi, p["r"], 0.5 * d["web"]), p["name"])], clear)
+        size(f"{p['name']} passage bore", 2 * p["r"], [(upright(p["x"], p["y"], lo, hi, p["r"], 0.5 * d["web"], (lo - 0.5, hi + 0.5)), p["name"])], clear)
         s = enclosed(V, p["x"], p["y"], p["r"] + 0.5 * d["web"], np.arange(lo + 0.35, hi - 0.3, 0.5))
         out.append(checks.row(f"{p['name']} passage: metal all round %", round(100 * s, 1), 100.0, s == 1.0, f"sampled {0.5 * d['web']:g} mm outside the bore every 0.5 mm of height"))
 
@@ -350,6 +441,10 @@ def rows(d, kind, stl, voxel, mate=None):
         count("openings in the front of the post plate", d["T"] + min(inset, 0.5 * (q["floor"] - d["T"])))
         count("openings in the back of the post plate", d["top"] - roof)
 
+    v, where, share, most = surface(V, d, kind)
+    rough = "" if bevel <= 0.75 * OFF + 1e-9 else f"{voxel:g} mm voxels cut up to {bevel:.2g} mm off a sharp edge: build at {0.75 * OFF / BEVEL:.3g} mm or finer; "
+    out.append(checks.row("surface farthest from the drawing mm", round(v, 3), OFF, False if v > (voxel if rough else OFF) else None if rough else True,
+                          f"{rough}at (x, y, z) {where} mm; {100 * share:.2g} % of the surface is more than {OFF:g} mm away and 99.9 % is within {most:.3f} mm; surface cut into pieces of {PIECE:g} mm or less"))
     g = Grid(d)
     M, band = g.metal(V), max(0.15, voxel)
     v, where, what = g.differences(M, kind, band)
@@ -373,7 +468,6 @@ def rows(d, kind, stl, voxel, mate=None):
         out.append(checks.row("LOx side and fuel side separate, plates together", None, True, None, "the other plate was not built"))
         out.append(checks.row("annulus width mm (mesh)", None, round(d["fuel"]["R_n"] - d["ox"]["R_post"], 3), None, "the other plate was not built"))
     else:
-        W = checks.read_stl(mate)
         M |= g.metal(W)
         apart("LOx side and fuel side separate, plates together", M, {"LOx side": D.ox, "fuel side": lambda z: np.maximum(D.fuel(z), d["ox"]["R_post"] - D.rho),
               "outside, ports or seal grooves": lambda z: np.minimum(rest, D.grooves(z))}, "the joint between the plates with the gap round each post, the seal grooves and the cover over the LOx manifold are taken as closed")
@@ -388,6 +482,8 @@ def rows(d, kind, stl, voxel, mate=None):
             bore = 0.0 if F.metal((x, y, (lo + hi) / 2)) else float(near.min()) if len(near) else fu["R_b"]
             got.append((max(bore - P.post(P.about((x, y), fu["R_b"]), a, b, ox["R_n"], ox["R_post"], w) / 2, 0.0), at))
         size("annulus width", want, got, "fuel nozzle bore less the outside of the post, on one axis, half the difference of the diameters")
+    if torn:
+        out = [checks.row(c["name"], None, c["limit"], None, f"the mesh of the {' and the '.join(torn)} is not closed, so it has no inside to measure") for c in out]
     out += [checks.row(c["name"] + " mm", c["value"], c["limit"], c["ok"], "from the drawing, not the mesh") for c in d["room"]]
     out.append(checks.row("not drawn", len(d["not_drawn"]), None, True, "; ".join(d["not_drawn"])))
     return out

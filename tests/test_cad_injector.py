@@ -271,11 +271,11 @@ def plates_ok():
     return P, _good(P)
 
 
-def _checked(P, meshes, name, out, monkeypatch, voxel=0.1):
-    """build_node with only the generator replaced: it hands over the given meshes."""
+def _checked(P, meshes, name, out, monkeypatch, voxel=0.1, torn=None):
+    """build_node with only the generator replaced: it hands over the given meshes. The plate `torn` loses one triangle."""
     def run_part(pj, part, d, voxel=0.2, **k):
         m = meshes[part].to_mesh()
-        t = trimesh.Trimesh(np.asarray(m.vert_properties)[:, :3], np.asarray(m.tri_verts), process=False)
+        t = trimesh.Trimesh(np.asarray(m.vert_properties)[:, :3], np.asarray(m.tri_verts)[part == torn:], process=False)
         t.export(Path(d) / f"{part}.stl")
         return dict(part=part, stl=str(Path(d) / f"{part}.stl"), volume_mm3=float(t.volume), voxel_mm=voxel, seconds=0.0, bbox_min=t.bounds[0].tolist(), bbox_max=t.bounds[1].tolist(),
                     topology=dict(watertight=bool(t.is_watertight), open_edges=0, nonmanifold_edges=0, components=1, inner_shells=0))
@@ -308,6 +308,8 @@ def _bad(d):
     a = math.radians(30.0)
     free = (13.0 * math.cos(a), 13.0 * math.sin(a))            # between two elements, inside both manifolds, clear of every wall
     BOTH = "LOx side and fuel side separate, plates together"
+    g, wide = d["grooves"][0], fu["R_n"] - ox["R_post"] + 0.04                        # the bridge runs 0.02 mm into both walls
+    bridge = _cyl(0, 0, 0, 0.25, 1.0, n=4).rotate((0, 0, 45)).scale((wide / math.sqrt(2), 0.15 / math.sqrt(2), 1.0)).translate((el[0][0] + (fu["R_n"] + ox["R_post"]) / 2, el[0][1], ox["tip"]))
     return {
         "5 of 6 LOx nozzles solid": (L, [], [_cyl(x, y, ox["tip"], ox["n1"], ox["R_n"] + 0.05) for x, y in el[:5]], ["LOx nozzle bore mm (mesh)", "open LOx posts"]),
         "one fuel nozzle solid": (F, [], [_cyl(*el[3], 0.0, fu["n1"], fu["R_n"] + 0.05)], ["fuel nozzle bore mm (mesh)", "openings in the hot face"]),
@@ -325,13 +327,58 @@ def _bad(d):
         "1 mm hole between the two manifolds": (L, [_cyl(*free, 0, 40, 0.5)], [], ["openings in the front of the post plate", "LOx side closed in this plate", BOTH, "shape different from the drawing mm3"]),
         "1 mm hole from the LOx manifold to the igniter passage": (L, [_cyl(0, 0, 0, 8, 0.5).rotate((0, 90, 0)).translate((0, 0, ox["floor"] + 1.0))], [], ["LOx side closed in this plate", BOTH, "igniter passage bore mm (mesh)"]),
         "1 mm hole from the fuel manifold to the hot face": (F, [_cyl(*free, -1, T + 1, 0.5)], [], ["openings in the hot face", "shape different from the drawing mm3"]),
+        "0.1 mm skin over one fuel nozzle exit": (F, [], [_cyl(*el[3], 0.0, 0.1, fu["R_n"] + 0.05)], ["fuel nozzle bore mm (mesh)", "surface farthest from the drawing mm"]),
+        "0.1 mm skin over one LOx nozzle tip": (L, [], [_cyl(*el[2], ox["tip"], ox["tip"] + 0.1, ox["R_n"] + 0.05)], ["LOx nozzle bore mm (mesh)", "surface farthest from the drawing mm"]),
+        "all posts 0.25 mm short": (L, [ring(x, y, 0, ox["tip"] + 0.25, 0.0001, 4.0) for x, y in el], [], ["LOx post tip height mm (mesh)", "surface farthest from the drawing mm"]),
+        "seal groove 0.3 mm too deep": (F, [ring(0, 0, -1, g["depth"] + 0.3, g["r0"], g["r1"])], [], ["seal chamber: groove depth mm (mesh)", "surface farthest from the drawing mm"]),
+        "seal groove 0.25 mm too shallow": (F, [], [ring(0, 0, g["depth"] - 0.25, g["depth"] + 0.1, g["r0"] - 0.05, g["r1"] + 0.05)], ["seal chamber: groove depth mm (mesh)", "surface farthest from the drawing mm"]),
+        "an extra groove 0.5 mm wide and 0.25 mm deep": (F, [ring(0, 0, -1, 0.25, 47.0, 47.5)], [], ["surface farthest from the drawing mm"]),
+        "a bridge of 0.15 by 0.25 mm from a post to the nozzle wall": (L, [], [bridge], ["LOx post outer diameter mm (mesh)", "surface farthest from the drawing mm"]),
         "1 mm hole through one post wall": (L, [_cyl(0, 0, 0, 4, 0.5).rotate((0, 90, 0)).translate((*el[0], 9.0))], [], ["LOx nozzle bore mm (mesh)", "LOx side closed in this plate", BOTH]),
     }
 
 
 CASES = ["5 of 6 LOx nozzles solid", "one fuel nozzle solid", "thin plug in one LOx nozzle", "5 of 6 fuel nozzles 2 mm oversize", "one LOx nozzle 0.2 mm oversize", "one LOx inlet 0.2 mm oversize",
          "one fuel inlet solid", "no posts", "a seventh through-bore", "no seal groove", "seal groove 0.6 mm too shallow", "posts 0.2 mm thinner", "posts fill the annulus",
-         "1 mm hole between the two manifolds", "1 mm hole from the LOx manifold to the igniter passage", "1 mm hole from the fuel manifold to the hot face", "1 mm hole through one post wall"]
+         "1 mm hole between the two manifolds", "1 mm hole from the LOx manifold to the igniter passage", "1 mm hole from the fuel manifold to the hot face",
+         "0.1 mm skin over one fuel nozzle exit", "0.1 mm skin over one LOx nozzle tip", "all posts 0.25 mm short", "seal groove 0.3 mm too deep", "seal groove 0.25 mm too shallow",
+         "an extra groove 0.5 mm wide and 0.25 mm deep", "a bridge of 0.15 by 0.25 mm from a post to the nozzle wall", "1 mm hole through one post wall"]
+
+
+@pytest.mark.parametrize("name", ["injector_face", "injector_posts"])
+@pytest.mark.parametrize("torn", ["injector_face", "injector_posts"])
+def test_with_one_open_mesh_no_plate_row_is_a_result(plates_ok, name, torn, tmp_path, monkeypatch):
+    """One triangle missing from either plate. Rows on the mesh of the plates read Not checked, and the rows from the drawing stay."""
+    P, good = plates_ok
+    r, c = _checked(P, good, name, tmp_path, monkeypatch, torn=torn)
+    room = {k["name"] + " mm" for k in P["injector"]["room"]}
+    whole = {"watertight", "one body", "closed internal voids (trapped powder)", "build height mm"}
+    mesh = [k for k in r["checks"] if k["name"] not in room | whole and k["limit"] is not None]
+    assert len(mesh) > 12 and {k["state"] for k in mesh} == {"not checked"} and all("is not closed" in k["note"] for k in mesh)
+    assert all(c[k]["state"] == "pass" for k in room) and not r["ok"]
+    assert (c["watertight"]["state"] == "fail") == (name == torn)
+
+
+def test_an_open_mesh_is_found_from_its_triangles():
+    V = np.array(trimesh.creation.annulus(r_min=2.0, r_max=5.0, height=10.0, sections=60).triangles, np.float32)
+    flipped = V.copy()
+    flipped[7] = flipped[7][::-1]
+    moved = V.copy()
+    moved[3, 0, 0] = np.nextafter(moved[3, 0, 0], np.float32(9.0))
+    assert plates.closed(V) and plates.closed(V[::-1]) and plates.closed(np.concatenate([V, V + 20.0]))
+    assert not any(plates.closed(T) for T in (V[1:], V[:-1], flipped, moved, np.concatenate([V, V[:1]]), V[:0]))
+
+
+@pytest.mark.parametrize("off, ok", [(0.09, True), (0.11, False)])
+def test_the_surface_may_lie_a_tenth_of_a_millimetre_off(plates_ok, off, ok, tmp_path):
+    """A 0.3 mm wide pit in the hot face, a plate that much smaller in radius and one that much thinner: the distance is read to 0.005 mm."""
+    d = plates_ok[0]["injector"]
+    f = math.radians(30.0)
+    for cut in (_cyl(13.0 * math.cos(f), 13.0 * math.sin(f), -1, off, 0.15, n=24), _cyl(0, 0, -1, 40, 60.0, n=360) - _cyl(0, 0, -2, 41, d["R"] - off, n=360), _cyl(0, 0, d["T"] - off, 40, 60.0)):
+        m = _plate(d, "injector_face", [cut]).to_mesh()
+        V = np.asarray(m.vert_properties)[:, :3][np.asarray(m.tri_verts)].astype(np.float32)
+        v = plates.surface(V, d, "injector_face")[0]
+        assert v == pytest.approx(off, abs=5e-3) and (v <= plates.OFF) == ok
 
 
 @pytest.mark.parametrize("change, want", [(0.0, "pass"), (-0.1, "fail"), (0.1, "fail"), (-6.4, "fail")])
@@ -352,7 +399,7 @@ def test_coarse_voxels_and_a_missing_plate_read_not_checked(plates_ok, tmp_path,
     """0.4 mm voxels cannot show a bore within 0.07 mm, and a bore that is wrong still fails."""
     P, good = plates_ok
     r, c = _checked(P, good, "injector_face", tmp_path, monkeypatch, voxel=0.4)
-    assert not r["ok"] and {c[k]["state"] for k in ("fuel nozzle bore mm (mesh)", "fuel inlet hole mm (mesh)", "annulus width mm (mesh)")} == {"not checked"}
+    assert not r["ok"] and {c[k]["state"] for k in ("fuel nozzle bore mm (mesh)", "fuel inlet hole mm (mesh)", "annulus width mm (mesh)", "surface farthest from the drawing mm")} == {"not checked"}
     alone = {k["name"]: k["state"] for k in plates.rows(P["injector"], "injector_face", r["stl"], 0.1)}
     assert alone["LOx side and fuel side separate, plates together"] == "not checked" and alone["fuel side closed in this plate"] == "pass"
 
@@ -375,7 +422,7 @@ def test_built_plate_matches_the_block_and_the_hand_volume(name, tmp_path, monke
     if not d["ok"] or d["note"]:
         pytest.skip("the PicoGK toolchain is not installed")
     monkeypatch.setattr(tree, "OUT", tmp_path)
-    r = tree.build_node(_cfg(), name, voxel=0.2)
+    r = tree.build_node(_cfg(), name, voxel=0.1)          # 0.2 mm voxels cut 0.1 mm or more off a sharp edge, which is the whole tolerance of the surface check
     assert r["ok"], [c for c in r["checks"] if not c["ok"]]
     assert r["status"] == "initial design"
     assert _row(r["checks"], "igniter passage: metal all round %")["value"] == 100.0

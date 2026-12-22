@@ -147,27 +147,31 @@ The sized injector of the 3 kN example fails two rows with a 12 mm face plate. I
 
 Plates wider than 300 mm, or taller than 100 mm together, are refused before anything is built.
 
-Each build also makes the other plate, at 0.2 mm voxels or the voxel size asked for if that is coarser, so that the two can be checked together. These checks are made on the mesh.
+Each build also makes the other plate, at 0.2 mm voxels or the voxel size asked for if that is coarser, so that the two can be checked together. `bsep_sim/cad/injector.py` makes the drawing and `bsep_sim/cad/plates.py` checks the plates. These checks are made on the mesh. When the mesh of either plate is not closed, all of them read Not checked.
 
 | Check | What is measured | Passes when |
 |---|---|---|
-| Nozzle bores, swirl chamber bores, inlet holes, port bores | every one, on the triangles: nothing inside the hole, and solid metal round it. The value shown is the one farthest from the drawing, with its element and position | within 0.07 mm of the drawing on the diameter |
-| LOx post outer diameter | every post: solid from its bore to its outside, and nothing round it | within 0.07 mm |
+| Nozzle bores, swirl chamber bores, inlet holes, port bores | every one, on the triangles: nothing inside the hole from end to end and past its open ends, and solid metal round it. The value shown is the one farthest from the drawing, with its element and position | within 0.07 mm of the drawing on the diameter |
+| Holes for the posts in the face plate | every one, in the same way | within 0.07 mm |
+| LOx post outer diameter | every post: solid from its bore to its outside, and nothing round it down to its tip | within 0.07 mm |
 | Annulus width | every element, fuel nozzle bore less post outside, both on the same axis | within 0.07 mm |
+| LOx post tip height | every post, at 12 places round the middle of its wall | within 0.1 mm |
+| Seal groove depth | every groove, at 72 places along its middle | within 0.1 mm |
+| Surface farthest from the drawing | the whole surface of the mesh, in pieces of 0.3 mm or less, against the drawing written out a second time in Python | no piece is more than 0.1 mm from the drawn surface |
 | Openings, LOx posts | the separate holes in a cut just under each face, and the posts | each one is where it is drawn, and there is no other |
-| Shape different from the drawing | metal and void of the whole plate in cells of 0.2 mm or less, against the drawing written out a second time in Python | no cell differs more than 0.15 mm (or one voxel) from the drawn surface |
+| Shape different from the drawing | metal and void of the whole plate in cells of 0.2 mm or less, against the same drawing | no cell differs more than 0.15 mm (or one voxel) from the drawn surface |
 | Fuel side closed, LOx side closed | the void of one plate followed from cell to cell | that side does not reach the other faces, the ports, the seal grooves or the outside |
 | LOx side and fuel side separate | the same with both plates in place | the two sides, and everything else, are three separate volumes |
 
 What these checks cannot see:
 
 - The seals. The joint between the plates with the gap round each post, the seal grooves and the cover over the LOx manifold are taken as closed. No check covers them.
-- A leak path narrower than one cell, 0.2 mm on the example, and porosity in the metal.
-- A fault smaller than 0.15 mm that is not on a bore, a post or an annulus.
-- Metal missing round an inlet hole on the sides above and below it, unless it is larger than 0.15 mm. The mesh shows the wall there in two sectors of 60 degrees.
+- A fault that moves the surface by less than 0.1 mm. On exact meshes a pit, a groove or a post tip that was 0.09 mm out passed and one that was 0.11 mm out failed. On a bore, a post or an annulus the limit is 0.07 mm on the diameter.
+- A hole, crack or skin too thin for the voxels to show. On exact meshes a skin of 0.02 mm over a nozzle, a hole of 0.05 mm between the fuel manifold and the hot face, and a bridge 0.05 mm wide across the annulus all failed. A built mesh shows nothing much thinner than one voxel, 0.1 mm by default.
+- Porosity in the metal.
 - Whether the drawing itself is right. The sizes come from the injector output, and flow, stress and machining tolerances are not checked.
 
-On voxels coarser than 0.2 mm a bore, post or annulus reads Not checked, and it fails when it is out by more than one voxel.
+On voxels coarser than 0.2 mm a bore, post or annulus reads Not checked, and it fails when it is out by more than one voxel. A voxel mesh runs straight across the corner of a cell. On three plates from the generator it cut up to 0.57 of a voxel off a right-angled edge. The surface check therefore needs voxels of 0.125 mm or finer and reads Not checked above that.
 
 Not drawn, because the block does not describe them: the feeds into the manifolds, the cover over the LOx manifold, bolts, a seal between the two plates, the fit to the chamber flange, and port threads. Without the seal and the cover the plates are not ready to make.
 
