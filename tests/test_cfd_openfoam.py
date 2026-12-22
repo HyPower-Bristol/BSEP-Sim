@@ -263,3 +263,38 @@ def test_recorded_ring_checks_follow_from_the_recorded_averages():
             assert new[k][1] == rec["checks"][k]["ok"], (n, k)
         assert new["port_total_over_1d"][0] == pytest.approx(rec["checks"]["port_total_over_1d"]["value"], abs=2e-5)
         assert new["settled"][1] == rec["flow_settled"]
+
+
+def test_porous_block_with_slip_walls():
+    """The block takes the drop of the porous zone and the wall friction of its length: 418.72 + 0.75 x 25.10 = 437.55 kPa. rho u^2 / 2 is 37.95 kPa over
+    30 mm, so f = 437.55 / 37.95 / 0.03 = 384.3 per metre. Only the case with slip walls has the patch, and the ring it is of stays the same."""
+    from bsep_sim.cfd import manifold_case as mc
+    c = mc.SQUARE_RING
+    assert mc.slip_block(c) == pytest.approx(437.55 / 37.948 / 0.03, rel=1e-4)
+    a, b = mc.build(c, 0.6e-3), mc.build(c, 0.6e-3, slip=True)
+    assert a.cells == b.cells and a.meta["ring"] == b.meta["ring"] and "block" not in a.meta and b.meta["block"] == "slip"
+    assert "slip" not in "".join(a.files.values()) and "f (367.8 " in a.files["constant/fvOptions"] and "f (384.3" in b.files["constant/fvOptions"]
+    faces = re.search(r"slip \{ type patch; faces \((.*)\); \}", b.files["system/blockMeshDict"])[1]
+    assert faces.count("(") == 4 * b.files["system/blockMeshDict"].count(") porous (")
+    assert all("slip {" in b.files[f] for f in ("0/U", "0/p", "0/k", "0/omega", "0/nut"))
+    t = mc.build_time(c, 0.6e-3, slip=True)
+    assert t.meta["kind"] == "manifold_ring_time" and t.meta["block"] == "slip"
+
+
+def test_wall_layer_of_a_porous_passage():
+    """By hand, tools/ring_branch_study.py: nu u'' = f/2 (u^2 - Uc^2) has the displacement 2 sqrt(3) (sqrt(3) - sqrt(2)) lengths of (nu / (f Uc))^0.5. Checked by solving it."""
+    from scipy.integrate import quad
+    from tools import ring_branch_study as b
+    d, _ = quad(lambda u: (1 - u) / ((1 - u) * math.sqrt((u + 2) / 3)), 0, 1)
+    assert d == pytest.approx(b.LAYER) == pytest.approx(1.1010, abs=1e-4)
+    from bsep_sim.cfd import manifold_case as mc
+    r = b.thin_layer(mc.SQUARE_RING)
+    assert r["displacement"] == pytest.approx(28.3e-6, rel=2e-3) and r["drop"] == pytest.approx(470.5e3, rel=1e-3) and r["formula"] == pytest.approx(437.55e3, rel=1e-4)
+
+
+def test_the_gap_of_the_ring_is_the_sum_of_its_parts():
+    import json
+    from tools import ring_branch_study as b
+    for f in b.RUNS:
+        p, gap = b.parts(json.loads((b.ROOT / f"data/verification/manifold_ring/cfd/{f}.json").read_text(encoding="utf-8")))
+        assert sum(p.values()) == pytest.approx(gap, abs=20)                    # the stored numbers have six digits

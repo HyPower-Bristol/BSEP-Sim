@@ -38,6 +38,23 @@ def parts(r, c=mc.SQUARE_RING):
                 porous=m("open_static") - (c.porous_dp(m0) + c.friction_dp(m0) * (1 - up))), r["port_total"] - p["port_total"]
 
 
+LAYER = 2 * math.sqrt(3) * (math.sqrt(3) - math.sqrt(2))
+
+
+def thin_layer(c):
+    """Pressure drop of the porous part by hand with the layer on its walls, laminar. The resistance 0.5 rho f u^2 holds the core at one speed Uc, and the
+    wall slows a layer in which nu u'' = f/2 (u^2 - Uc^2). Its first integral is u' = (1 - u) ((u + 2) / 3)^0.5 in speeds of Uc and lengths of
+    (nu / (f Uc))^0.5, which gives the displacement LAYER. The shear on the wall is the resistance that the layer saves, so the whole drop is that of
+    the core, 0.5 rho f Uc^2 L, with nothing to add. The formula of the case adds the friction of a developed pipe flow to an even flow."""
+    m0 = c.mdot / c.n
+    u = m0 / (c.rho * c.a_stub)
+    core, wet = u, 2 * (c.w + c.h) / c.a_stub
+    for _ in range(60):
+        d = LAYER * math.sqrt(c.mu / c.rho / (c.f_porous * core))
+        core = u / (1 - d * wet)
+    return dict(displacement=d, core_over_mean=core / u, drop=c.porous_dp(m0) * (core / u) ** 2, formula=c.porous_dp(m0) + c.friction_dp(m0) * (1 - c.L_open / c.L))
+
+
 def branch(c, mesh, porous=True):
     """OpenFOAM case of one straight branch of ring `c`: open part, porous part, even inflow. Same solver, schemes and wall treatment as the ring."""
     nx, ny, n1, n2, g = MESHES[mesh]
@@ -95,6 +112,8 @@ def main():
     for f in RUNS:
         p, gap = parts(json.loads((ROOT / f"data/verification/manifold_ring/cfd/{f}.json").read_text(encoding="utf-8")))
         print(f"{f:26s}" + "".join(f"{v / 1e3:8.2f}" for v in (*p.values(), sum(p.values()), gap)))
+    h = thin_layer(mc.SQUARE_RING)
+    print(f"\nporous part by hand with its wall layer ({h['displacement'] * 1e6:.0f} um thick): {h['drop'] / 1e3:.1f} kPa. Formula of the case: {h['formula'] / 1e3:.1f} kPa")
     if STORE.exists():
         print("\none branch by itself, second part of it, kPa: calculated, by hand, difference")
         for k, r in json.loads(STORE.read_text(encoding="utf-8")).items():
