@@ -21,7 +21,7 @@ def test_a_close_during_start_up_leaves_no_semaphores(after):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    p = subprocess.Popen([sys.executable, "-m", "bsep_sim.cli", "serve", "--port", str(port), "--workers", "2"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    p = subprocess.Popen([sys.executable, "-m", "bsep_sim.cli", "serve", "--port", str(port), "--workers", "2"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", start_new_session=True)
     try:
         for _ in range(600):
             with socket.socket() as s:
