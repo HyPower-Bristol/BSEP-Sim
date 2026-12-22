@@ -1,0 +1,160 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Flaw growth in the hot wall (bsep_sim/structures/crack.py, docs/models/structures-crack.md)."""
+import json
+import math
+import shutil
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+from bsep_sim import cli
+from bsep_sim.engine import analysis
+from bsep_sim.engine.config import EngineConfig
+from bsep_sim.structures import allowables as al, crack as C
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data/extracted/structures/19940020242_IN718_crack_growth.csv"
+
+
+def test_lines_are_those_of_the_held_data():
+    d = pd.read_csv(DATA, comment="#")
+    for name, ends in C.LINES.items():
+        assert d[d.line == name][["x", "y"]].values == pytest.approx(np.array(ends))
+        for x, y in ends:
+            assert 1e3 * C.line(name, x * 1e6) == pytest.approx(y, rel=1e-9)
+
+
+def test_measured_growth_at_low_strain_lies_between_the_two_ways_to_count():
+    """Fig 9, 0.50 % strain, fully reversed: with the whole range the line is 4 to 15 times faster than the test (a bound), with the tensile half 0.5 to 1.8 times."""
+    d, E = pd.read_csv(DATA, comment="#"), al.youngs_modulus(811.0, "wrought_SM_T4", True)
+    d = d[d.figure == 9]
+    half, full = (np.array([1e3 * C.line(C.COOL, (k * x * 1e6) ** 2 / E) / y for x, y in d[["x", "y"]].values]) for k in (1.0, 2.0))
+    assert len(d) == 8 and 0.5 < half.min() < 1 < half.max() < 1.8 and full.min() > 4.0
+
+
+def test_stress_intensity_limits():
+    """Shallow long crack: 1.13, the edge crack 1.12 within 1 %. Small half circle: 1.04/sqrt(2.464) = 0.663 at the deepest point and 1.1 times that at the surface."""
+    assert math.sqrt(C.shape(1e-9, 0.0)) == pytest.approx(1.13)
+    assert math.sqrt(C.shape(1.0, 0.0)) == pytest.approx(1.1 * 1.04 / math.sqrt(2.464))
+    assert math.sqrt(C.shape(1.0, 0.8)) > math.sqrt(C.shape(1.0, 0.0))
+
+
+def test_the_elastic_factor_agrees_with_dowlings():
+    """dJ = 3.2 dW a for a half circle. Newman and Raju give 2 pi F^2/Q = 2.76 at the deepest point and 3.34 at the surface."""
+    q = 2.464
+    deep, surf = 2 * math.pi * 1.04 ** 2 / q, 2 * math.pi * (1.1 * 1.04) ** 2 / q
+    assert deep < 3.2 < surf and C.driving(1e-6, 1.0, 1.0, 1e9, 0.0, 2e11) == pytest.approx(surf * 1e18 / 4e11 * 1e-6, rel=1e-6)
+
+
+def test_life_against_the_closed_form():
+    """A small crack in a thick wall: dJ = B a, da/dN = k (B a)^n, so N = [a0^(1-n) - a1^(1-n)] / (k B^n (n-1))."""
+    ds, E, T, t = 1.0e9, 2.0e11, 700.0, 1.0
+    B = C.driving(1e-5, 1.0, t, ds, 0.0, E) / 1e-5
+    n = math.log(1.18e-1 / 3.72e-4) / math.log(1.096e-1 / 2.61e-3)
+    k = 3.72e-7 / (2.61e3) ** n
+    a0, a1 = 1e-4, 2e-3
+    a = np.geomspace(a0, a1, 4000)
+    r = np.array([1 / C.rate(C.driving(x, 1.0, t, ds, 0.0, E), T) for x in a])
+    num = float(np.sum(0.5 * (r[1:] + r[:-1]) * np.diff(a)))
+    assert num == pytest.approx((a0 ** (1 - n) - a1 ** (1 - n)) / (k * B ** n * (n - 1)), rel=2e-3)
+
+
+def test_growth_law_follows_temperature():
+    assert C.rate(1e4, 300.0) == C.rate(1e4, C.T_COOL) == pytest.approx(C.line(C.COOL, 1e4))
+    assert C.rate(1e4, 900.0) == pytest.approx(C.line(C.SLOW, 1e4)) and C.rate(1e4, 900.0) > 5 * C.rate(1e4, 800.0)
+    assert C.rate(1e4, 923.0) is None
+    assert [C.held(x, 700.0) for x in (1e3, 1e4, 2e5)] == [-1, 0, 1]
+
+
+def test_allowable_is_the_inverse_of_fires_and_moves_the_right_way():
+    kw = dict(a_c=1.0, t=0.8e-3, T=900.0, ds=1.9e9, dep=0.0, E=1.7e11)
+    a = C.allowable(5, **kw)
+    assert C.fires(a, **kw)[0] == pytest.approx(5.0, rel=1e-3)
+    assert C.allowable(20, **kw) < a and C.allowable(5, **dict(kw, ds=1.0e9)) > a and C.allowable(5, **dict(kw, dep=2e-3)) < a and C.allowable(5, **dict(kw, a_c=0.3)) < a
+    assert C.allowable(10 ** 6, **kw) == 0.0 and C.fires(0.7e-3, **kw)[0] == 0.0 and C.fires(1e-4, **dict(kw, ds=0.0))[0] == math.inf
+
+
+def test_the_count_stops_where_the_data_end():
+    kw = dict(a_c=1.0, t=20e-3, T=700.0, ds=2.0e9, dep=5e-3, E=1.7e11)
+    n, beyond = C.fires(1e-4, **kw)
+    a_end = next(a for a in np.geomspace(1e-4, 16e-3, 4000) if C.held(C.driving(a, 1.0, 20e-3, 2.0e9, 5e-3, 1.7e11), 700.0) > 0)
+    assert a_end < 5e-3 and beyond > 0 and C.fires(1.01 * a_end, **kw)[0] == 0.0 and n > 0
+
+
+def test_cycle():
+    ds, dep = C.cycle(0.004, 2e11, 0.3, 9e8, 1.1e9)
+    assert ds == pytest.approx(2e11 * 0.004 / 0.7) and dep == 0.0
+    ds, dep = C.cycle(0.012, 2e11, 0.3, 9e8, 1.1e9)
+    assert ds == 2.0e9 and dep == pytest.approx(0.012 - 0.7 * 2.0e9 / 2e11)
+    assert C.cycle(0.012, 2e11, 0.3, 9e8, 1.1e9, "tension")[0] == pytest.approx(1.1e9) and C.cycle(0.001, 2e11, 0.3, 9e8, 1.1e9, "tension")[0] == 0.0
+
+
+def design(**s):
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d["cooling"][0]["n_stations"] = 40
+    d.update(losses=None, transient=None)
+    d["structures"].update(s)
+    return d
+
+
+@pytest.fixture(scope="module")
+def res():
+    return analysis.analyze(EngineConfig.model_validate(design()))
+
+
+def test_demo_engine(res):
+    o = C.assess(res)
+    assert o["status"] == "NOT CHECKED" and "no flaw depth" in o["why"] and "above 922 K" in o["why"] and 0 < o["allowable"] < o["allowable_tension"] < 0.8 * o["worst"]["t"]
+    assert o["not_covered"] == sum(r["T_wg"] > C.T_END for r in o["rows"]) > 0 and o["K_end"] < C.K_IC
+    assert C.assess(res, 0.05e-3)["status"] == "NOT CHECKED"                                     # it survives where there are data, and the hottest wall has none
+    bad = C.assess(res, 0.05e-3, n_fires=500)
+    assert bad["status"] == "FAIL" and bad["fires"] < 500 and bad["fires"] < bad["fires_tension"]
+    with pytest.raises(ValueError, match="aspect"):
+        C.assess(res, 1e-4, aspect=1.5)
+
+
+def test_a_cool_wall_can_pass_and_other_liners_are_not_checked(res):
+    cool = [SimpleNamespace(x=r.x, T_wg=min(r.T_wg, 800.0), T_wc=min(r.T_wc, 700.0), stress=r.stress) for r in res.structures]
+    fake = SimpleNamespace(config=res.config, structures=cool, circuits=res.circuits, contour=res.contour)
+    assert C.assess(fake, 0.05e-3)["status"] == "PASS" and C.assess(fake)["status"] == "NOT CHECKED"
+    cu = SimpleNamespace(config=res.config.model_copy(update=dict(liner="GRCop84_wrought")), structures=cool, circuits=res.circuits, contour=res.contour)
+    assert C.assess(cu, 0.05e-3)["status"] == "NOT CHECKED" and "IN718 only" in C.assess(cu, 0.05e-3)["why"]
+
+
+def test_command_line_hand_calculation_and_card(res, tmp_path, capsys):
+    from bsep_sim.server import st_tasks
+    from bsep_sim.validation import handcalc
+
+    class Ctx:
+        def progress(self, *a):
+            pass
+    cfg = EngineConfig.model_validate(design(flaw=dict(depth=5e-5)))
+    r = analysis.analyze(cfg)
+    rows = [x for x in handcalc.engine_checks(r) if x.sim == "Flaw growth"]
+    assert len(rows) == 1 and rows[0].status == "lines up", rows[0].ratio
+    f = tmp_path / "d.yaml"
+    f.write_text(yaml.safe_dump(design(flaw=dict(depth=5e-5))), encoding="utf-8")
+    assert cli.main(["flaw", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "NOT CHECKED" in out and "survives 3 fires" in out and "UNVALIDATED" in out
+    assert cli.main(["flaw", str(f), "--fires", "500"]) == 1 and "FAIL" in capsys.readouterr().out
+    d = json.loads(json.dumps(st_tasks.flaw(cfg, {}, Ctx())))
+    assert d["status"] == "NOT CHECKED" and d["fires"] > 3
+    if shutil.which("node") is None:
+        pytest.skip("node not installed")
+
+    def show(ans):
+        job = dict(script="r15_joints.js", cfg=json.loads(cfg.model_dump_json()), tasks={"st-flaw": ans}, ids=["flawBody"], steps=[{"card": "flaw"}, {"stage": "structure"}])
+        p = subprocess.run([shutil.which("node"), str(ROOT / "tests/cae_cards.js")], input=json.dumps(job), capture_output=True, text=True, encoding="utf-8")
+        assert p.returncode == 0, p.stderr[-500:]
+        return json.loads(p.stdout)
+    o = show(d)
+    assert "Not checked" in o["html"]["flawBody"] and "922 K" in o["html"]["flawBody"] and 'id="flawBody"' in o["stage"] and 'class="rg pass"' not in o["html"]["flawBody"]
+    assert 'class="rg fail"' in show(dict(d, status="FAIL"))["html"]["flawBody"] and 'class="rg pass"' in show(dict(d, status="PASS", why=""))["html"]["flawBody"]
+    assert "went wrong" in show(dict(error="went wrong"))["html"]["flawBody"]

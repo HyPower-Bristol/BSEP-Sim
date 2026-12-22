@@ -386,6 +386,12 @@ class Joint(_M):
         return self
 
 
+class Flaw(_M):
+    """Flaw in the hot face of the liner (bsep_sim.structures.crack, docs/models/structures-crack.md)."""
+    depth: float | None = Field(None, gt=0, description="depth, m: the largest that your inspection can miss, or that your prints have")
+    aspect: float = Field(1.0, gt=0, le=1, description="depth over half the surface length (1 = half circle)")
+
+
 class InjectorPlate(_M):
     """Clamped circular injector face plate under the propellant dome pressure (survival.clamped_plate)."""
     radius: float = Field(gt=0, description="clamped radius, m")
@@ -420,6 +426,7 @@ class Structures(_M):
     flange: "Flange | None" = None
     joints: list[Joint] | None = Field(None, min_length=1, description="bolted joints to check and size")
     injector_plate: "InjectorPlate | None" = None
+    flaw: "Flaw | None" = None
 
 
 class Feed(_M):

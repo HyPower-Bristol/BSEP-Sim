@@ -40,6 +40,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep manifold` | smallest jacket ring that keeps the channel flows even |
 | `bsep igniter` | torch size, spark margin, heat and start timing |
 | `bsep joints` | bolts, flange thickness, joint opening and O-ring |
+| `bsep flaw` | growth of a flaw in the hot wall over the fires |
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep rules` | sizing checks against published rules of thumb |

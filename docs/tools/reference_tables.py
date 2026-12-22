@@ -17,7 +17,7 @@ OUT = ROOT / "docs" / "reference"
 NOTE = "The page is written from the code by `docs/tools/reference_tables.py`, so it matches the version it came with."
 GROUPS = (
     ("Start the app", "app serve ui"),
-    ("Design an engine", "check run report datasheet injector orifice feed igniter joints manifold mass export cad extension throttle transient shutdown tc gas uncooled rules contour size exhaust sideload"),
+    ("Design an engine", "check run report datasheet injector orifice feed igniter joints flaw manifold mass export cad extension throttle transient shutdown tc gas uncooled rules contour size exhaust sideload"),
     ("Fly it", "flight vehicle apogee"),
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),

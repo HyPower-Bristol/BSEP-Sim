@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import math
 
 import numpy as np
 
@@ -170,6 +171,17 @@ def joints(cfg, p, ctx):
     return dict(task="joints", joints=r.joints, flags=J.flags(r.joints))
 
 
-TASKS = dict(joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
-DESCRIPTIONS = dict(joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
+def flaw(cfg, p, ctx):
+    """Growth of the design's flaw in the hot wall, and the largest that survives the fires (structures/crack.py)."""
+    from bsep_sim.structures import crack
+    if cfg.structures is None or cfg.cooling is None:
+        raise ValueError("the flaw check needs a cooling and a structures block")
+    o = crack.assess(_screen(cfg, ctx))
+    num = lambda v: None if isinstance(v, float) and not math.isfinite(v) else v          # noqa: E731
+    clean = lambda r: {k: num(v) for k, v in r.items()}          # noqa: E731
+    return dict(task="flaw", **{**clean(o), "rows": [clean(r) for r in o["rows"]], "worst": None if o["worst"] is None else clean(o["worst"])})
+
+
+TASKS = dict(flaw=flaw, joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
+DESCRIPTIONS = dict(flaw="growth of a flaw in the hot wall and the largest that survives the fires", joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
                     three_fires_cycles="per-fire rows of the last three-fire run")

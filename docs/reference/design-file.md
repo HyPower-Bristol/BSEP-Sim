@@ -358,6 +358,8 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.injector_plate.radius` | Clamped radius, m |  | **Needed** |
 | `structures.injector_plate.thickness` | Thickness | m | **Needed** |
 | `structures.injector_plate.T` | Plate temperature for the allowables, K (None = T_start) |  |  |
+| `structures.flaw.depth` | Depth, m: the largest that your inspection can miss, or that your prints have |  |  |
+| `structures.flaw.aspect` | Depth over half the surface length (1 = half circle) |  | `1` |
 
 ## `film`
 

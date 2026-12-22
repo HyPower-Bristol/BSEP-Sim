@@ -193,6 +193,21 @@ bsep joints CONFIG [options]
 | `CONFIG` | Design file with a structures.joints list | |
 | `-o, --out OUT` | Also write the checks as CSV |  |
 
+### bsep flaw
+
+Growth of a flaw in the hot wall over the fires, and the largest flaw that survives them.
+
+```bash
+bsep flaw CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures | |
+| `--depth DEPTH` | Depth of the flaw, mm (default structures.flaw.depth) |  |
+| `--aspect ASPECT` | Depth over half the surface length, up to 1 for a half circle | `1` |
+| `--fires FIRES` | Fires to survive (default structures.n_fires) |  |
+
 ### bsep manifold
 
 Jacket ring manifold: the smallest tapered or constant ring that keeps the channel flows even.

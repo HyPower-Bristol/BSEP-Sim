@@ -77,6 +77,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Chamber wall stress and life](structures-chamber.md) | yield, ratcheting and fires to failure |
 | [Proof, burst, buckling and creep](structures-survival.md) | margins at pressure test and in service |
 | [Bolted joints and seals](structures-joints.md) | bolts, flange thickness, joint opening and O-ring |
+| [Flaws in the hot wall](structures-crack.md) | fires that a flaw lasts, and the largest one that survives |
 | [Mass, volumes and purge](mass-volumes.md) | dry mass, trapped coolant, fill and purge time |
 
 ## Feed system

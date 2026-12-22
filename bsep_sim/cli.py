@@ -19,6 +19,7 @@ functions as the UI and the Python API.
   feed       pressure-fed supply: line, valve and bottle sizes, budget, burn with blowdown or regulated tanks (docs/models/feed-system.md)
   manifold   smallest jacket ring manifold that keeps the channel flows even (docs/models/manifold-shape.md)
   igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
+  flaw       growth of a flaw in the hot wall over the fires, and the largest that survives (docs/models/structures-crack.md)
   joints     bolts, flange thickness, joint separation and O-ring of the chamber joints (docs/models/structures-joints.md)
   orifice    plain orifice sizing for any fluid (no config)
   stand      test stands on record, and a planned fire against their limits (docs/models/stand.md)
@@ -386,6 +387,8 @@ def parser():
     _add_igniter(sub)
     from bsep_sim.structures.joints import add_cli as _add_joints
     _add_joints(sub)
+    from bsep_sim.structures.crack import add_cli as _add_flaw
+    _add_flaw(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
     h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
     h.add_argument("-o", "--out", default=None, help="CSV path")
@@ -882,6 +885,9 @@ def _dispatch(a, cfg):
     elif a.cmd == "joints":
         from bsep_sim.structures.joints import run_cli as _joints
         return _joints(a, cfg)
+    elif a.cmd == "flaw":
+        from bsep_sim.structures.crack import run_cli as _flaw
+        return _flaw(a, cfg)
     elif a.cmd == "rules":
         from bsep_sim.engine import rules
         from bsep_sim.engine.analysis import analyze

@@ -1,0 +1,20 @@
+# source: NTRS 19940020242, "Elevated Temperature Crack Propagation": Fig 12 (trend lines, PDF page 11) and Fig 9 (0.50 % strain test, PDF page 10). Wrought IN718, single edge crack
+# transcription: read off 300 dpi page images. Fig 12: 267 pixels a decade in x, 282 in y, both ends of each line. Fig 9: 816 and 284 pixels a decade. Tilt of the scan taken out. Reading error 3 pixels: 3 % (Fig 12), 1 % in K and 3 % in da/dN (Fig 9)
+# figure 12: x = delta J* [MPa m], figure 9: x = Kmax [MPa m^0.5]. y = da/dN [mm/cycle]
+figure,line,x,y
+12,"538C, 0.6 cycles/min",0.00261,0.000372
+12,"538C, 0.6 cycles/min",0.1096,0.118
+12,"593C, 10 cycles/min",0.00434,0.00101
+12,"593C, 10 cycles/min",0.0518,0.0183
+12,"649C, 10 cycles/min",0.00423,0.00167
+12,"649C, 10 cycles/min",0.0550,0.0231
+12,650 to 480C gradient,0.00728,0.0196
+12,650 to 480C gradient,0.0693,0.194
+9,538C 0.50 %,15.7,0.000256
+9,538C 0.50 %,16.9,0.000358
+9,538C 0.50 %,20.2,0.000453
+9,538C 0.50 %,23.2,0.000584
+9,538C 0.50 %,26.8,0.000800
+9,538C 0.50 %,29.1,0.000920
+9,538C 0.50 %,38.1,0.00153
+9,538C 0.50 %,43.9,0.00200

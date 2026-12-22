@@ -192,6 +192,7 @@ const WIKIMAP = {
   'engine-sequence': ['models/engine-sequence-api/', 'Start-up and shutdown sequence settings.'],
   'fig-anim-export': ['models/figures/#fig-anim-export', 'Saving an animation as a WebM video.'],
   'st-joints': ['models/structures-joints/#equations', 'Bolts, flange ring, joint separation and O-ring of the chamber joints. UNVALIDATED.'],
+  'st-flaw': ['models/structures-crack/#equations', 'Growth of a flaw in the hot wall over the fires, and the largest one that survives. UNVALIDATED.'],
   'st-proof-burst': ['models/structures-survival/#1-s10-proof-and-burst', 'Proof and burst pressure of each pressure-bearing member, with the factors and the standard they come from.'],
   'st-buckling': ['models/structures-survival/#2-s11-buckling-under-coolant-over-pressure', 'Liner buckling under coolant over-pressure at start-up, shutdown and steady running.'],
   'st-printed': ['models/structures-survival/#3-s16-printed-lpbf-in718', 'Printed (LPBF) IN718 conditions: strength ratios to the wrought table; missing data listed.'],

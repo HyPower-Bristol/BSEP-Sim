@@ -195,6 +195,7 @@ stand/readings.py,test_stand.py,stand.md,test:tests/test_stand.py::test_readings
 stand/water.py,test_stand.py,stand.md,test:tests/test_stand.py::test_wall_against_the_boiling_point,
 structures/allowables.py,test_structures_allowables.py,,test:tests/test_structures_allowables.py::test_tensile_table19_nodes,alpha
 structures/chamber_wall.py,test_structures_chamber_wall_mismatch.py,,test:tests/test_structures_wall.py::test_thin_cylinder_hoop_analytic,alpha
+structures/crack.py,test_structures_crack.py,structures-crack.md,test:tests/test_structures_crack.py::test_life_against_the_closed_form,
 structures/creep.py,test_structures_survival.py,,test:tests/test_structures_survival.py::test_rupture_anchors_reproduce_printed_tests,alpha
 structures/cyclic.py,test_cyclic_fea.py,structures-survival.md,test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat,alpha
 structures/joints.py,test_structures_joints.py,structures-joints.md,test:tests/test_structures_joints.py::test_plate_stiffness_against_finite_elements,
