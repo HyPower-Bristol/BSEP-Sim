@@ -116,6 +116,7 @@ nav:
       - Printable CAD parts: models/cad-parts.md
       - Design report (bsep report): models/design-report.md
       - Flight and vehicle: models/flight.md
+      - Vehicle files from OpenRocket and RASAero: models/vehicle-import.md
   - Source notes:
       - Overview: sources/index.md
       - Conflicts between sources: sources/conflicts.md

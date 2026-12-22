@@ -1,7 +1,7 @@
 # Vehicle and flight: atmosphere, aerodynamics, equations of motion, flutter, dispersion
 
-**Code:** `bsep_sim/flight/` (`atmosphere.py`, `aero.py`, `vehicle.py`, `trajectory.py`, `flutter.py`, `dispersion.py`).
-**Tests:** `tests/test_flight_{atmosphere,aero,trajectory,flutter,dispersion}.py` (42 tests).
+**Code:** `bsep_sim/flight/` (`atmosphere.py`, `aero.py`, `vehicle.py`, `trajectory.py`, `flutter.py`, `dispersion.py`, `config.py`, `engine_history.py`, `recovery.py`, `apogee.py`). Vehicle files: [vehicle import](vehicle-import.md). **Commands:** `bsep flight`, `bsep vehicle`, `bsep apogee`. **App:** stage 10, Vehicle.
+**Tests:** `tests/test_flight_{atmosphere,aero,trajectory,flutter,dispersion}.py`, `tests/test_flight_vehicle_stage.py`, `tests/test_vehicle_import.py`.
 **Validation tools:** `tools/validate_flight_atmosphere.py`, `tools/validate_flight_aero.py`, `tools/validate_flight_apogee.py`; outputs in `data/validation/flight_*.csv`.
 **Source extraction notes:** `docs/sources/flight/` (incl. `VERIFICATION.md`).
 
@@ -21,7 +21,7 @@ All equations are from Barrowman (1967, NASA/TM-2001-209983) and Niskanen (2013,
 * Fins: Barrowman Eq 3-6 (Diederich) `CNa_1 = 2 pi AR/(2 + sqrt(4 + (AR beta/cos Gc)^2))` with `AR = 2 s^2/A_fin`, times `N/2` (Eq 3.53) and the multi-fin multiplier (Niskanen 3.54); body interference `K_T = 1 + r_t/(s + r_t)` (Niskanen 3.56). Barrowman's printed Eq 3-96 is non-physical as transcribed (`VERIFICATION.md`), so it is not used. Fin CP at the quarter-MAC point for subsonic flow; for `0.5 <= M <= 2` Niskanen's quintic (Eqs 3.35-3.36) shifts it, solved from its constraint set.
 * Supersonic fins: Busemann third-order strip theory with tip Mach-cone halving, valid only when the leading edge is supersonic (raises otherwise). The thesis expression for K3 conflicts on a `-12 M^2` term between sources (open item); the coded form follows the one consistent with the Busemann limit tested in `test_supersonic_fin_slope_approaches_ackeret` for K1 only. Supersonic body CP is taken equal to the subsonic one (Niskanen).
 * Body lift at angle of attack: Galejs `K = 1.1` crossflow term, on by default, off at `alpha = 0` (slopes only).
-* Validity: Barrowman is subsonic. Mach 0.8 to max(1.2, leading-edge-supersonic Mach) raises `ValidityError` unless `allow_transonic=True`, which linearly interpolates and sets `transonic_interpolated` (UNVALIDATED regime). Angle-of-attack guard `alpha_max` (default 30 deg) raises in flight.
+* Validity: Barrowman is subsonic. Mach 0.8 to max(1.2, leading-edge-supersonic Mach) raises `ValidityError` unless `allow_transonic=True`, which linearly interpolates and sets `transonic_interpolated` (UNVALIDATED regime). Angle-of-attack guard `alpha_max` (default 30 deg) raises in flight. After burnout, a vehicle flight lets it pass below 300 Pa of dynamic pressure, because a vehicle turning over at apogee passes any angle with next to no air force on it. The result says when that happened.
 * Drag (Niskanen 3.4, App. B): skin friction `Cf = 1/(1.5 ln Re - 5.6)^2` (fully turbulent default, declared a priori; roughness-limited and compressibility corrections 3.78-3.84; Barrowman Cf optional), nose pressure drag (cone and ogive correlations), boattail (3.88), fin leading/trailing-edge and thickness drag (3.89-3.93), base drag (3.94, exit area subtracted while powered), parasitic (3.95-3.96). Barrowman uses 0.09 as the subsonic compressibility coefficient and Niskanen 0.1 (a genuine source difference, Niskanen is the default). Alpha dependence of axial force is not modelled (the polynomial coefficients are not printed in the text read).
 * Pitch damping: Barrowman-style rotary damping moment coefficient from body and fins (`pitch_damping_moment_coeff`).
 
@@ -40,6 +40,71 @@ The subsonic over-prediction (CP too far aft, i.e. optimistic static margin) is 
 ## 3. Mass and engine coupling (`vehicle.py`)
 
 `Engine(time, thrust, mdot, exit_area, nozzle_station, ...)` takes user or engine-module arrays (piecewise linear; zero outside the table). `Tank` (cylindrical, liquid settled at the aft outlet under axial acceleration, no slosh), `Grain`, `Lump` and `MassModel` build total mass, CG, and axial/transverse inertia about the reference point `O` (parallel-axis theorem, thin-shell and solid-cylinder inertias) with exact time derivatives; propellant outflow must equal the engine mass flow (else it raises). Not modelled: pressurant mass, feed-line propellant momentum, slosh coupling (NASA SP-106 pendulum/spring models exist in the sources but are not coupled; UNVALIDATED for a pressure-fed vehicle).
+
+<a id="engine-history"></a>
+
+## Engine history (`engine_history.py`)
+
+`bsep flight FLIGHT.yaml --engine ENGINE.yaml` flies the vehicle on an engine design. The thrust and the two tank outflows against time come from one of these:
+
+| Source | Command | What it is |
+|---|---|---|
+| design point held | `--burn 8` | constant for the burn time |
+| start, burn and shutdown | `--profile transient` | the Pc and flow curves of the engine's `transient` block (ramp, table or measured shape), the same ones the start-up cooling run is given |
+| throttle plan | `--schedule plan.csv` | columns `t_s`, `pc_bar` and optionally `of`, straight lines between rows. A tank blow-down table can be given this way |
+| outside table | `--thrust table.csv` (no `--engine`) | columns `t_s`, `thrust_N`, `mdot_ox`, `mdot_fuel` and optionally `test_ambient_pa` |
+
+Thrust is quasi-steady. At each instant F_vac = k CF_vac(Pc, O/F) Pc A_t, with CF_vac from CEA on the fixed nozzle. k is the delivered over ideal vacuum thrust coefficient of the design point and is held. In flight the thrust is F_vac - p_a A_e, not below zero. In a throttle plan the flow is Pc A_t / c*, with c* scaled from the design point by CEA. In a start-up the flows are those of the profile, so oxidiser that leads the ignition leaves the tank without thrust.
+
+The clock starts at the first propellant flow. The vehicle stays on the pad until the thrust exceeds its weight along the rail.
+
+**UNVALIDATED.** No measured flight and no throttled thrust history is held. Not included: the extra thrust of a separated nozzle (the time spent below full flow at the pad is printed), filling of the chamber, and a c* efficiency that changes with Pc.
+
+## Tank sizing
+
+`--size-tanks 0.05` loads and sizes the two tanks for the burn: mass = the integral of the flow, volume = mass / density / (1 - ullage), length = volume / (pi r^2) for a flat-ended cylinder. Radii and outlet stations stay as given. Tanks that overlap, reach outside the body or are wider than it are named in the notes. Without sizing, a burn that needs more than a tank holds is refused.
+
+## Staging and recovery
+
+The top-level blocks of a flight config are the top stage. `boosters` lists the stages below it from the top down, so the last one fires first. Each has body sections, fins, dry masses, two tanks or a solid `grain`, an engine, and the delays from burnout to separation and from separation to the next ignition. The whole stack flies with its own mass, centre of gravity and aerodynamics. At separation the state of the upper vehicle carries on unchanged and the empty stage is taken away. There is no separation impulse, and the air load while the stages part is not modelled.
+
+`recovery` lists drag devices with a diameter, a drag coefficient and an opening event: apogee, an altitude on the way down, or separation (for a lower stage). The descent is a point mass with gravity, wind and the drag of the body and every open device:
+
+`m dv/dt = -m g - (rho / 2) |v - w| (v - w) sum(Cd A)`
+
+A device opens at once. Its opening load is X q Cd A with q just before opening, and X is an opening factor you give (1 = none). Inflation time and swinging are not modelled. The body's own drag area is its nose-first value at Mach 0.3, so a body that tumbles falls slower than shown before the first device opens.
+
+`checks` holds limits you set: speed off the rail, static margin up to burnout, acceleration, first descent rate, landing speed and landing distance. No launch site's rule is built in. Take the numbers from the rules in force where you launch.
+
+`drag` replaces the drag build-up by a table of drag coefficient against Mach, with one column for engine off and one for engine on.
+
+<a id="engine-for-the-highest-apogee"></a>
+
+## Engine for the highest apogee (`apogee.py`)
+
+`bsep apogee ENGINE.yaml FLIGHT.yaml --of 1.0:2.2 --pc 25:45 --eps 4:12` searches O/F, chamber pressure and area ratio for the highest apogee, through the [optimiser](optimise.md) (metric `apogee_m`). The airframe, the dry masses, the two tank volumes and the launch are held. The engine sets the thrust, the flow, the propellant load and the burn time. Both tanks are filled for the same burn, so the tank that runs out first sets it and the other is part filled. An engine whose nozzle would separate on the pad is refused.
+
+Two things decide the answer. O/F moves towards the ratio at which both tanks are full, against the ratio of best specific impulse. Chamber pressure costs nothing in mass by itself, so without a tank mass it runs to the end of its range. `--sigma-over-rho` adds the wall of a thin cylinder, 2 p V / (sigma / rho), at a tank pressure of 1.5 Pc unless `--tank-p-over-pc` says otherwise. Leave the tank walls out of the dry masses when you use it.
+
+For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 8.8 to 15.5 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
+
+The search flies the 3-DOF model and leaves out the cooling march and the boundary-layer and kinetic losses. `--full` runs them for every design.
+
+## Checks on the vehicle stage
+
+| Quantity | Independent calculation | Test (`tests/test_flight_vehicle_stage.py`) |
+|---|---|---|
+| start-up impulse and propellant | areas of the trapezoids by hand | `test_transient_impulse_by_the_trapezoid_areas` |
+| start-up curve | the Pc and fuel flow the cooling transient was given | `test_transient_history_is_the_curve_the_jacket_march_uses` |
+| throttled thrust and flow | a full analysis at 24 bar (`throttle_map`), within 0.5 and 0.2 percent | `test_schedule_against_the_throttle_map` |
+| lift-off time | root of T(t) = m(t) g sin(elevation) | `test_pad_hold_until_thrust_exceeds_weight` |
+| tank sizes | the separate burn-time sweep gives the burn back, and hand numbers | `test_tank_sizing_against_the_burn_sweep`, `test_tank_sizing_hand_numbers` |
+| two stages | rocket equation with gravity and a dropped mass, no air | `test_two_stages_in_vacuum_by_the_rocket_equation` |
+| separation | state unchanged, mass falls by the empty stage | `test_separation_keeps_the_state_and_drops_the_mass` |
+| descent | terminal speed, the tanh fall, drift = wind x time | `test_descent_reaches_the_terminal_speed`, `test_fall_with_drag_against_the_closed_form`, `test_drift_is_wind_times_time` |
+| apogee of a design | rocket equation without air | `test_apogee_without_air_is_the_rocket_equation` |
+| best O/F | a scan of the hand formula | `test_best_mixture_agrees_with_a_scan_of_the_hand_formula` |
+| whole flight, two stages, descent | OpenRocket on its own example rockets ([vehicle import](vehicle-import.md#against-openrocket)) | `test_openrocket_cross_code_record` |
 
 ## 4. Equations of motion (`trajectory.py`)
 

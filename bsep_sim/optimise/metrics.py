@@ -65,6 +65,13 @@ def _chug(c):
     return 1.0 - (abs(g.A_o) + abs(g.B_f))
 
 
+def _flight(name):
+    def fn(c):
+        from bsep_sim.flight.apogee import metric
+        return metric(name)(c)
+    return fn
+
+
 def _isp_delivered(c):
     return c.s("isp_sl_delivered")
 
@@ -104,6 +111,10 @@ M = [
     Metric("min_sf_yield", "Minimum yield safety factor (wall screen)", "-", lambda c: c.s("min_sf_yield"), ("cooling", "structures")),
     Metric("max_melan_hot", "Peak hot-face Melan ratio (> 1 = cyclic plasticity)", "-", lambda c: c.s("max_melan_hot"), ("cooling", "structures")),
     Metric("max_shakedown_ratio", "Peak shakedown ratio", "-", lambda c: c.s("max_shakedown_ratio"), ("cooling", "structures")),
+    Metric("apogee_m", "Apogee of the vehicle with this engine and full tanks (3-DOF)", "m", _flight("apogee_m"), (), ("flight",), "flight = a flight config"),
+    Metric("flight_burn_s", "Burn time from the vehicle's tanks", "s", _flight("flight_burn_s"), (), ("flight",)),
+    Metric("liftoff_mass_kg", "Lift-off mass of the vehicle", "kg", _flight("liftoff_mass_kg"), (), ("flight",)),
+    Metric("rail_exit_m_s", "Speed leaving the launch rail", "m/s", _flight("rail_exit_m_s"), (), ("flight",)),
 ]
 METRICS = {m.name: m for m in M}
 
