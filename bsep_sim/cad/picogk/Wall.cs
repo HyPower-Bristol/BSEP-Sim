@@ -21,12 +21,21 @@ public sealed class Wall
     /// <summary>Channel ends and slots of rings outside the closeout (params.slots): heights x_c, ceilings as cones through (r, z) falling outward with slope Tan.</summary>
     sealed record Ends(float Past, float Tan, float Clear, float ExitR, float ExitZ, float ExitTop, float ExitFloor, float HeadFloor, float HeadR, float HeadZ);
     readonly Ends? ends;
-    public bool Outer => ends is not null;
-    public float Past => ends?.Past ?? 0f;
+    /// <summary>Rings outside the closeout reached by a passage with two parallel faces (params.wall.passage). Channel head ends level at HeadEnd; the head slot's upper end
+    /// is cut square to the channel where its centreline passes HeadTop. At the exit the channels end under a pointed roof rising at atan(T) from the liner face and the
+    /// outer wall, the slot's ends fall outward at the same angle, and a cap (Cap on the liner side, CapOut on the outer side, at most Top above the exit plane) closes them.</summary>
+    public sealed record Passage(float HeadEnd, float HeadTop, float ChamHead, float ChamExit, float ExitSlot, float T, float Into, float Cap, float CapOut, float Top);
+    public readonly Passage? Pass;
+    readonly float z0, z1, mTop;
+    public readonly float BoreStock;
+    public bool Outer => ends is not null || Pass is not null;
+    public float Past => Pass is not null ? -Pass.HeadEnd : ends?.Past ?? 0f;
     public readonly float Zc0, Length, XThroat;
     public float Rh(float zc) => At(r, zc);
     public float Ro(float zc) => At(ro, zc);
     public float RlAt(float zc) => At(rl, zc);
+    /// <summary>Gas bore radius as printed: undersize by BoreStock below the injector face (reamed after printing).</summary>
+    public float Bore(float zc) => At(r, zc) - (zc < 0f ? BoreStock : 0f);
 
     public Wall(Model M)
     {
@@ -48,6 +57,14 @@ public sealed class Wall
         }
         phase = M.Has("frame", "phase_deg") ? M.F("frame", "phase_deg") * Deg : 0f; left = M.LeftHand; screw = M.Screw; Zc0 = M.Zc0; Length = L; XThroat = M.F("wall", "x_throat_c");
         lean = M.Has("wall", "lean") && M.Get("wall", "lean").GetBoolean();
+        z0 = M.Has("wall", "z0") ? M.F("wall", "z0") : 0f; z1 = z0 + (r.Length - 1) * dz;
+        BoreStock = M.Has("wall", "bore_stock") ? M.F("wall", "bore_stock") : 0f;
+        if (M.Has("wall", "passage"))
+        {
+            float E(string k) => M.F("wall", "passage", k);
+            Pass = new Passage(E("head_end"), E("head_top"), E("cham_head"), E("cham_exit"), E("exit_slot"), E("tan"), E("into"), E("cap"), E("cap_out"), E("top"));
+            mTop = At(m, Pass.HeadTop);
+        }
         if (M.Has("wall", "ends"))
         {
             float E(string k) => M.F("wall", "ends", k);
@@ -67,7 +84,7 @@ public sealed class Wall
 
     public float At(float[] a, float zc)
     {
-        float f = zc / dz;
+        float f = (zc - z0) / dz;
         if (f <= 0f) return a[0];
         int n = a.Length - 1;
         if (f >= n) return a[n];
@@ -98,9 +115,9 @@ public sealed class Wall
     }
     /// <summary>Margin inside one channel in its own frame (s along the channel from the split station toward the branches, n across, depth = margin across the wall),
     /// positive inside the coolant. W is the local width normal to the channel; q is null for a channel that does not split there.</summary>
-    float Void1(Split? q, float s, float n, float depth, float W, float lift, float P, float rf)
+    float Void1(Split? q, float s, float n, float depth, float W, float lift, float P, float rf, float drop = 0f)
     {
-        float floor = lean ? lift : 0f;                               // the down-side wall leans with the roof in a parallelogram, stays put under a gable
+        float floor = (lean ? lift : 0f) - drop;                      // the down-side wall leans with the roof in a parallelogram, stays put under a gable; a slot's floor is dropped
         float side = MathF.Min(n - Low(q, s, W, P) - floor, W / 2 + lift - n);
         float inside = RoundedAnd(side, depth, rf);
         if (q is null) return inside;
@@ -114,7 +131,7 @@ public sealed class Wall
     /// <summary>Foot point on the contour: height s (x_c), depth d from the hot face along the normal.</summary>
     void Project(float zq, float rq, out float s, out float d)
     {
-        s = Math.Clamp(zq, 0f, L);
+        s = Math.Clamp(zq, z0, z1);
         for (int it = 0; it < 8; it++)
         {
             float rs = At(r, s), ps = At(rp, s), pp = At(rpp, s);
@@ -122,7 +139,7 @@ public sealed class Wall
             float df = -1f - ps * ps + (rq - rs) * pp;
             if (MathF.Abs(df) < 0.05f) df = df < 0 ? -0.05f : 0.05f;
             float step = Math.Clamp(f / df, -1f, 1f);
-            s = Math.Clamp(s - step, 0f, L);
+            s = Math.Clamp(s - step, z0, z1);
             if (MathF.Abs(step) < 1e-4f) break;
         }
         float rs2 = At(r, s), ps2 = At(rp, s);
@@ -138,6 +155,7 @@ public sealed class Wall
         float rq = MathF.Sqrt(x * x + y * y);
         float rh = At(r, zc), rout = At(ro, zc);
         const float Into = 0.6f;                                      // mm the slots reach into the ring cavity
+        if (slots && Pass is not null) return Passages(x, y, rq, zc, rh, rout);
         if (rq < rh - 0.5f || rq > rout + 0.5f + (e is null ? 0f : Into)) return 1e3f;
         Project(zc, rq, out float s, out float d);
         float tt = At(t, s), hh = At(h, s);
@@ -176,5 +194,69 @@ public sealed class Wall
             if (sl > -0.5f) v = MathF.Max(v, Void1(q, sA, n, sl, ww, liftS, pitch, 0f));
         }
         return -MathF.Min(v, end);
+    }
+
+    /// <summary>Channels and passage slots (void SDF, negative inside) for the passage layout.</summary>
+    float Passages(float x, float y, float rq, float zc, float rh, float rout)
+    {
+        var p = Pass!;
+        if (rq < rh - 0.5f || rq > rout + 0.5f + p.Into) return 1e3f;
+        Project(zc, rq, out float s, out float d);
+        float tt = At(t, s), hh = At(h, s), yy = d - tt;
+        float cosT = 1f / MathF.Sqrt(1f + p.T * p.T);
+        bool atExit = zc > L - 15f, atHead = zc < 15f;
+        float cham = atHead ? p.ChamHead : p.ChamExit;
+        // margins across the wall
+        float ch = MathF.Min(yy, hh - yy);
+        float sd0 = hh - MathF.Max(cham, 0.3f);                        // the slot starts inside the channel so the two voids overlap
+        float sl = (atHead || atExit) ? MathF.Min(yy - sd0, hh + clo + p.Into - yy) : -1e3f;
+        // channel ends: level at the head, a pointed roof across the depth at the exit
+        float endC = zc - p.HeadEnd;
+        float ceil = 1e3f, u = 0f;
+        if (atExit)
+        {
+            u = rq - At(rl, zc);
+            float hr = At(h, L) * (At(rl, L) - At(r, L)) / At(t, L);
+            ceil = (L + MathF.Min(u, hr - u) * p.T - zc) * cosT;
+            endC = MathF.Min(endC, ceil);
+        }
+        if (MathF.Max(ch, sl) < -0.6f) return 1e3f;
+        float g1 = At(t1, s), g2 = At(t2, s);
+        float lift = LiftAt(Math.Clamp(yy, 0f, hh), hh, g1, g2, lean);
+        float liftS = lift - MathF.Max(yy - hh, 0f) * g2;              // the roof face carries on through the outer wall
+        float drop = MathF.Max(yy - (hh - cham), 0f) * g2;             // the floor face runs parallel to it
+        float th = MathF.Atan2(y, x) - At(phi, s) - phase;
+        float rlq = At(rl, s);
+        float tH = At(tbl, s), tb = screw ? rq * tH / rlq : tH;
+        float cb = 1f / MathF.Sqrt(1f + tb * tb), sb = tb * cb;
+        float mm = At(m, s), ww = At(w, s);
+        Split? q = up is null ? down : down is null ? up : mm < 0.5f * (up.M0 + down.M0) ? up : down;
+        int j = (int)MathF.Floor(th / cell + 0.5f);
+        float v = -1e9f;
+        for (int jj = j - 1; jj <= j + 1; jj++)
+        {
+            float dc = (th - jj * cell) * rq;
+            float n = -dc * cb;
+            float sA = q is null ? 0f : -q.Side * ((mm - q.M0) / cb + dc * sb);
+            float pitch = 0.5f * cell * rq * cb;
+            v = MathF.Max(v, MathF.Min(Void1(q, sA, n, ch, ww, lift, pitch, rf), endC));
+            if (sl > -0.6f)
+            {
+                float endS = 1e3f;
+                if (atHead) endS = MathF.Min(zc - p.HeadEnd, -((mm - mTop) / cb + dc * sb));
+                else if (atExit) endS = MathF.Min((zc - (L - p.ExitSlot - MathF.Max(yy - hh, 0f) * (At(rl, L) - At(r, L)) / At(t, L) * p.T)) * cosT, ceil);
+                v = MathF.Max(v, MathF.Min(Void1(q, sA, n, sl, ww, liftS, pitch, 0f, drop), endS));
+            }
+        }
+        return -v;
+    }
+    /// <summary>Signed distance (negative below) of the cap over the channel ends at the exit: the part ends on it.</summary>
+    public float CapTop(float rq, float zc)
+    {
+        var p = Pass!;
+        float u = rq - At(rl, zc), k = (At(rl, L) - At(r, L)) / At(t, L), hr = At(h, L) * k;
+        float slant = MathF.Sqrt(1f + p.T * p.T);
+        float roof = u <= 0.5f * hr ? L + u * p.T + p.Cap * slant : L + (hr - u) * p.T + p.CapOut * slant;
+        return zc - MathF.Min(L + p.Top, roof);
     }
 }

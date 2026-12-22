@@ -8,10 +8,11 @@ namespace Bsep;
 public sealed class Prims
 {
     readonly List<(string kind, Vector3 a, Vector3 b, float r0, float r1, Vector3 cn, Vector3 cp, bool clip, Vector3 cn2, Vector3 cp2, bool clip2)> L = new();
-    public Prims(Model M, params string[] keys)
+    public Prims(Model M, params string[] keys) { if (M.Has(keys)) Add(M.Get(keys)); }
+    public Prims(System.Text.Json.JsonElement part, string key) { if (part.TryGetProperty(key, out var a)) Add(a); }
+    void Add(System.Text.Json.JsonElement list)
     {
-        if (!M.Has(keys)) return;
-        foreach (var e in M.Get(keys).EnumerateArray())
+        foreach (var e in list.EnumerateArray())
         {
             Vector3 v(string k) { var q = e.GetProperty(k); return new Vector3(q[0].GetSingle(), q[1].GetSingle(), q[2].GetSingle()); }
             string kind = e.GetProperty("kind").GetString()!;
@@ -36,6 +37,54 @@ public sealed class Prims
     }
 }
 
+/// <summary>A part made of primitives only (params.parts.extra[i]): solids and voids. `wall_gap` keeps the solids that far outside the jacket's outer wall;
+/// `void_outside_wall` keeps the voids out of the jacket; `tear` are horizontal bores (a, b, r) with a pointed roof at tear_deg from horizontal.</summary>
+public sealed class ExtraPart : IPart
+{
+    readonly Prims solids, voids; readonly Wall W; readonly float shift, gap; readonly bool clipV;
+    readonly List<(Vector3 a, Vector3 dir, float len, float r, float deg)> tear = new();
+    public string Name { get; }
+    public BBox3 Bounds { get; }
+    public ExtraPart(Model M, Wall wall, System.Text.Json.JsonElement e, float shift)
+    {
+        W = wall; this.shift = shift;
+        Name = e.GetProperty("name").GetString()!;
+        solids = new Prims(e, "solids"); voids = new Prims(e, "voids");
+        gap = e.TryGetProperty("wall_gap", out var g) ? g.GetSingle() : -1e3f;
+        clipV = e.TryGetProperty("void_outside_wall", out var c) && c.GetBoolean();
+        var bb = e.GetProperty("bbox").EnumerateArray().Select(v => v.GetSingle()).ToArray();
+        Bounds = new BBox3(new Vector3(bb[0], bb[1], bb[2]), new Vector3(bb[3], bb[4], bb[5]));
+        if (e.TryGetProperty("tear", out var tl))
+            foreach (var t in tl.EnumerateArray())
+            {
+                Vector3 v(string k) { var q = t.GetProperty(k); return new Vector3(q[0].GetSingle(), q[1].GetSingle(), q[2].GetSingle()); }
+                var d = v("b") - v("a");
+                tear.Add((v("a"), Vector3.Normalize(d), d.Length(), t.GetProperty("r").GetSingle(), t.GetProperty("deg").GetSingle()));
+            }
+    }
+    public float Solid(in Vector3 p)
+    {
+        float d = solids.Eval(p);
+        if (gap > -100f && d < 1f) d = MathF.Max(d, W.Ro(p.Z - shift) + gap - MathF.Sqrt(p.X * p.X + p.Y * p.Y));
+        return d;
+    }
+    public float Void(in Vector3 p)
+    {
+        float v = voids.Eval(p);
+        foreach (var (a, dir, len, r, deg) in tear)
+        {
+            var w = p - a;
+            float s = Vector3.Dot(w, dir);
+            var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, dir));
+            float x = Vector3.Dot(w, side), y = w.Z - s * dir.Z, al = deg * Deg;
+            float c = MathF.Min(MathF.Sqrt(x * x + y * y) - r, Tri(x, y, new(r * MathF.Sin(al), r * MathF.Cos(al)), new(-r * MathF.Sin(al), r * MathF.Cos(al)), new(0f, r / MathF.Cos(al))));
+            v = MathF.Min(v, MathF.Max(c, MathF.Max(-s, s - len)));
+        }
+        if (clipV && v < 1f) v = MathF.Max(v, W.Ro(p.Z - shift) - MathF.Sqrt(p.X * p.X + p.Y * p.Y));
+        return v;
+    }
+}
+
 /// <summary>Jacket segment of the wall between x_c = a and b: solid between the hot wall and the closeout envelope, channels and the gas bore as voids.</summary>
 public sealed class Jacket : IPart
 {
@@ -51,7 +100,7 @@ public sealed class Jacket : IPart
         float rmax = 0f;
         for (float z = a; z <= b; z += 1f) rmax = MathF.Max(rmax, W.Ro(z));
         rmax += 2f;
-        Bounds = new BBox3(new Vector3(-rmax, -rmax, a + shift - 0.5f), new Vector3(rmax, rmax, b + shift + 0.5f));
+        Bounds = new BBox3(new Vector3(-rmax, -rmax, a + shift - 0.5f), new Vector3(rmax, rmax, b + shift + (W.Pass is not null && b >= W.Length ? W.Pass.Top + 0.5f : 0.5f)));
         FinishLo = FinishHi = 0f; Skin = 0f;
         if (M.Has("finish", "z_c")) { var f = M.Arr("finish", "z_c"); FinishLo = f[0]; FinishHi = f[1]; Skin = M.F("finish", "skin"); }
     }
@@ -59,13 +108,14 @@ public sealed class Jacket : IPart
     public float Solid(in Vector3 p)
     {
         float zc = Zc(p), r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
-        return MathF.Max(MathF.Max(W.Rh(zc) - r, r - W.Ro(zc)), MathF.Max(a - ovLo - zc, zc - b - ovHi));
+        bool capped = W.Pass is not null && b >= W.Length;           // the exit end is closed by the cap over the channels
+        float top = capped ? (zc > b - 15f ? W.CapTop(r, zc) : -1e3f) : zc - b - ovHi;
+        return MathF.Max(MathF.Max(W.Rh(zc) - r, r - W.Ro(zc)), MathF.Max(a - ovLo - zc, top));
     }
     public float Void(in Vector3 p)
     {
         float zc = Zc(p), r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
-        float rh = W.Rh(zc);
-        float v = (r - rh) * 0.97f;                                   // gas bore (slope factor is small: the contour half angle is at most 30 deg)
+        float v = (r - W.Bore(zc)) * 0.97f;                                   // gas bore (slope factor is small: the contour half angle is at most 30 deg)
         if (channels && zc >= ca && zc <= cb) v = MathF.Min(v, MathF.Max(W.Channels(p.X, p.Y, zc, slots), MathF.Max(ca - zc, zc - cb)));
         return v;
     }
@@ -138,7 +188,7 @@ public sealed class RingPart : IPart
         float v = bx > BoxFar ? bx : Polygon(cav, new Vector2(r, zc));
         v = MathF.Min(v, voids.Eval(p));
         if (slots) v = MathF.Min(v, W.Channels(p.X, p.Y, zc, true));
-        return MathF.Min(v, (r - W.Rh(zc)) * 0.97f);                  // the gas bore cuts every body it touches
+        return MathF.Min(v, (r - W.Bore(zc)) * 0.97f);                // the gas bore cuts every body it touches
     }
 }
 
