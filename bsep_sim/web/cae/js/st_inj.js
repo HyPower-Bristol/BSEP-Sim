@@ -94,7 +94,15 @@
     return { injector: b, orifice_injector: null };
   }
   C.injTypeBlock = typeBlock;
-  const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>'; };
+  /* inputs of a type that still hold the start value the type list gave them, by comparison with a fresh start block */
+  const START = { cd_ox: 'C<sub>d</sub> oxidiser', cd_fuel: 'C<sub>d</sub> fuel', pintle_diameter: 'pintle diameter', n_ports: 'ports', blockage: 'slot blockage', n_holes_ox: 'oxidiser holes', n_holes_fuel: 'fuel holes', cone_fuel_deg: 'fuel cone angle', post_wall: 'post wall' };
+  const startsLeft = () => {
+    if (!typed()) return []; const i = engine.cfg.injector, s = Object.assign({}, typeBlock(typeOf()).injector.element, /^(shear_coax|single_swirl)$/.test(typeOf()) ? { post_wall: 0.0005 } : {}), now = Object.assign({}, i.element || {}, { post_wall: (i.layout || {}).post_wall });
+    return Object.keys(START).filter(k => isNum(s[k]) && isNum(now[k]) && Math.abs(s[k] - now[k]) < 1e-9);
+  };
+  C.injStartsLeft = startsLeft;
+  const startNote = () => { const l = startsLeft(); return l.length ? '<div class="note warn" id="injStarts">Start values, not design values: ' + l.map(k => START[k]).join(', ') + '. Replace them with your own.</div>' : ''; };
+  const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>' + startNote(); };
 
   /* ---------- plain orifice calculator (task 'orifice'): any fluid, needs no injector block ---------- */
   const OF = [['mdot', 'Total flow', 'M', '0.5'], ['d', 'Hole diameter', 'Lmm', '1'], ['n', 'Holes', '', '24'], ['p_up', 'Inlet pressure, abs', 'P', '40e5'], ['p_down', 'Outlet pressure, abs', 'P', '30e5'], ['T', 'Inlet temperature', 'T', '293.15'], ['cd', '<span>C<sub>d</sub></span>', '', '0.7'], ['l_over_d', 'Length / diameter', '', '5']];

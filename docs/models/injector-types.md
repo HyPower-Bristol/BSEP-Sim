@@ -23,7 +23,7 @@ injector:
   layout: {min_web: 1.0e-3}
 ```
 
-`bsep injector CONFIG --svg out.svg` prints the sizing and draws the element. The Injector page of the app has a type list. Its Cd of 0.7 and pintle diameter are start values to replace.
+`bsep injector CONFIG --svg out.svg` prints the sizing and draws the element. The Injector page of the app has a type list. A type opens with start values, such as a Cd of 0.7 and a pintle diameter of a quarter of the chamber bore. The page names the ones still in use until they are changed.
 
 ## Sizing
 

@@ -83,3 +83,17 @@ def test_face_shows_every_element_and_port(blocks):
 def test_other_schema_is_refused(blocks):
     with pytest.raises(ValueError):
         drawing.sheet(dict(blocks["pintle"], schema="bsep-injector-9"))
+
+
+@pytest.mark.parametrize("kind", ["pintle", "single_swirl"])
+def test_momentum_balance_angles_are_marked_unvalidated(blocks, kind):
+    assert "(momentum balance, UNVALIDATED)" in drawing.sheet(blocks[kind])
+
+
+def test_app_marks_start_values_and_unvalidated_results():
+    """The page names the start values that are still in use and marks every unvalidated spray result beside its number."""
+    from pathlib import Path
+    s = (Path(drawing.__file__).parents[1] / "web/cae/js/st_inj.js").read_text(encoding="utf-8")
+    assert "Start values, not design values: " in s and "startNote(); };" in s
+    for label in ("Spray half-angle, unvalidated", "Combined sheet half-angle, unvalidated", "Mass median drop µm, unvalidated"):
+        assert label in s

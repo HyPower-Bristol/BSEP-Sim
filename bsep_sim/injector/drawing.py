@@ -327,7 +327,7 @@ def _draw_section(g, axis, only, width, height, notes, title):
     if cones:
         v.caption("full cone angle at exit: " + ", ".join(cones))
     if kind == "single_swirl":
-        v.caption(f"both streams together: half-angle {el['combined_half_angle_deg']:.1f}° (momentum balance)")
+        v.caption(f"both streams together: half-angle {el['combined_half_angle_deg']:.1f}° (momentum balance, UNVALIDATED)")
     open_r = el[("fuel" if mid == "ox" else "ox")]["outer_d_mm"] / 2 if kind == "pintle" else 0.0
     for side in (1, -1):
         v.line((0.0, side * open_r), (0.0, side * r), width=1.6)
@@ -369,7 +369,7 @@ def _draw_pintle(v, g, back, notes):
     n = min(reach, (v.box[3] - D / 2) / t if t > 1e-9 else reach)
     for side in (1, -1):
         v.line((s + span / 2, side * D / 2), (s + span / 2 + n, side * (D / 2 + n * t)), dash="5 3", stroke=mid, width=1.4)
-    v.caption(f"spray half-angle {half:.1f}° (momentum balance)")
+    v.caption(f"spray half-angle {half:.1f}° (momentum balance, UNVALIDATED)")
     v.dim_w(-ro, ro, f"annulus outer {_mm(ann['outer_d_mm'], 3)}")
     v.dim_w(-D / 2, D / 2, f"pintle {_mm(D, 3)}")
     if wall is not None:
