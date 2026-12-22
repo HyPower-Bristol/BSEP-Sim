@@ -27,7 +27,7 @@ def liquids(cfg, fs: FeedSystem):
     o = cfg.operating
     if o.fuel_water:
         raise ValueError("the feed system needs a neat fuel: no viscosity is held for water blends")
-    T = dict(fuel=fs.fuel.tank.T or o.fuel_T, ox=fs.ox.tank.T or o.ox_T or LOX_T)
+    T = dict(fuel=fs.fuel.tank.T or cfg.fuel_supply_T, ox=fs.ox.tank.T or o.ox_T or LOX_T)
     names = dict(fuel=o.fuel, ox=o.oxidizer)
     return {s: L.liquid(names[s], T[s], getattr(fs, s).tank.p) for s in SIDES}
 
@@ -254,8 +254,8 @@ class EngineLoad:
         if eta_cstar is not None:
             kw["eta_cstar"] = eta_cstar
         self.hw = hw.model_copy(update=dict(k_lines_fuel=0.0, k_lines_ox=0.0))
-        self.S = od.FireSetting(**kw)
-        self.ctx = od._Ctx(self.hw, self.S)
+        self.ctx = od._Ctx(self.hw, od.FireSetting(**kw))
+        self.S = self.ctx.S
         self.ctx.cs.build_map()
         self.ctx.rho_ox = self.ctx.rho_o(1.2 * hw.design.pc)
         self.anchors = {}                                 # full march -> (fuel flow, jacket drop coefficient, injector fuel density)

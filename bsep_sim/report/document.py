@@ -19,6 +19,7 @@ from bsep_sim.engine.analysis import delivered_losses
 from bsep_sim.engine.wall_limit import design_limits, wall_limit
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
+from bsep_sim.textio import dump_json
 
 STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "NOT CHECKED": "warn", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
                 "INFO": "info", "NOT RUN": "info"}
@@ -817,7 +818,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     if d.stress:
         _csv(data / "startup_stress.csv", d.stress)
     if d.injector is not None:
-        (data / "injector.json").write_text(json.dumps(d.injector, indent=2, default=_json_default), encoding="utf-8")
+        (data / "injector.json").write_text(dump_json(d.injector, indent=2, default=_json_default), encoding="utf-8")
     if d.registry:
         _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
     (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False), encoding="utf-8")

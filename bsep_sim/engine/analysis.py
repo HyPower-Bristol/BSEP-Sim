@@ -49,6 +49,7 @@ class EngineResult:
     gas: object | None = None
     rough_gas: object | None = None
     coating_gas: object | None = None
+    circuits: list = field(default_factory=list)          # analysed cooling circuits, empty without cooling or without its march
     summary: dict = field(default_factory=dict)
     flags: list = field(default_factory=list)
     manifest: dict = field(default_factory=dict)

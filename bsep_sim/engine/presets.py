@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.textio import dump_json
 
 RULES = {
     "geometric": "channel width and height x (throat radius new / old): the section grows with the engine, rib and aspect ratio kept",
@@ -191,6 +192,6 @@ def cli_main(a):
     _print_prediction(p)
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1), encoding="utf-8")
+        Path(a.json).write_text(dump_json(p.to_dict(stations=True), indent=1), encoding="utf-8")
         print(f"\nwritten to {a.json}")
     return 0 if p.ok else 1

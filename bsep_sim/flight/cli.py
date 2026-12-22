@@ -197,6 +197,8 @@ def _apogee(a):
     for k, lab, u in (("apogee_m", "Apogee", "m"), ("flight_burn_s", "Burn time", "s"), ("liftoff_mass_kg", "Lift-off mass", "kg"), ("rail_exit_m_s", "Speed off the rail", "m/s")):
         print(f"{lab:22s}{now[k]:14.4g}{b.get(k + '@base', float('nan')):14.4g} {u}")
     print("\n3-DOF flight with full tanks, UNVALIDATED. " + ("" if a.sigma_over_rho else "Tank mass does not change with pressure here (--sigma-over-rho adds it)."))
+    if cfg.cooling and not a.full:
+        print("NOT CHECKED: whether the wall of the best design survives. This search leaves the cooling out. Put its values into the design and use `bsep run`")
     print(f"written to {res.save(out)}")
     return 0
 

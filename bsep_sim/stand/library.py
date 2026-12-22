@@ -235,8 +235,9 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
 
 def check_fire(hw, setting, rec: StandRecord, burn=None, pred=None):
     """check() with the prediction and the tank densities worked out here."""
-    from bsep_sim.engine.offdesign import density, predict_fire
+    from bsep_sim.engine.offdesign import density, predict_fire, settled
     o = hw.config.operating
+    setting = settled(hw, setting)
     p = pred or predict_fire(hw, setting)
     rho = (density(o.fuel, setting.fuel_T, 1e6), density(o.oxidizer, setting.ox_T or o.ox_T or (90.17 if o.oxidizer == "LOX" else 293.15), 1e6 if o.oxidizer == "LOX" else 6e6))
     return check(rec, p, setting.p_amb, burn, (o.fuel, o.oxidizer), rho)

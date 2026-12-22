@@ -2,7 +2,7 @@
 
 The tests are in `tests/test_app_checks.py` and `tests/test_schema.py`. A feature reaches rank 4 when its result agrees with a hand calculation, an exact answer or another program. The ranks are kept in `docs/status/features.csv`. This page holds the evidence for them.
 
-The other side of each comparison is worked out in the test from a published constant, a closed form, or the raw CEA and CoolProp programs. It does not call the function that is checked. Bands were written down before the comparison, and a comparison that failed is listed as failed. Its test is marked as an expected failure and turns red when the fault is fixed, so that the row here is updated.
+The other side of each comparison is worked out in the test from a published constant, a closed form, or the raw CEA and CoolProp programs. It does not call the function that is checked. Bands were written down before the comparison. Four comparisons failed at first, and they are listed with what was wrong.
 
 ## Agree
 
@@ -25,14 +25,14 @@ The other side of each comparison is worked out in the test from a published con
 | X07 Undo and redo | 600 random steps against a plain list of states. The page code runs in node | exact |
 | X17 Live recalculation | The live result, which uses a table of the coolant, against the property model itself for five designs, one with twice the stations | 0.5 K hot wall, 0.02 bar margin |
 
-## Failed
+## Failed at first, and corrected
 
-| Feature | Independent answer | Result |
+| Feature | Independent answer | What was wrong |
 |---|---|---|
-| M08 Match a measured fire | The same made-up record | The fuel injector CdA comes back as 1.114 for a true 1.080. `compare_fire` takes the fuel density at the coolant outlet temperature it predicted before the heat load was inferred, and not at the measured one. The c* efficiency, oxidiser CdA and heat load come back right |
-| T10 Other propellant temperatures, gaseous fuel | Raw CEA and CoolProp in two orifice equations and the throat equation, methane gas at 298 K | The injector density of an uncooled engine's fuel is taken at 40 bar, whatever the supply pressure. The fuel flow of methane gas is 5 % low at 45 bar supply, 17 % low at 60 bar and 4 % high at 36 bar. Liquid propellants agree within 1 % between 90 and 110 K of oxidiser and 100 and 112 K of fuel |
-| T05 Test plan, a cold fuel with no temperature given | Raw CEA, the throat equation and one orifice equation for each propellant, liquid methane at 111.6 K | A fire without a fuel temperature takes 293.15 K, whatever the design file says. The plan asks for a fuel supply of 106 bar(g), and the hand calculation gives 32. With the temperature given, flows agree within 0.3 % and supply pressures within 1 % |
-| W32 Data table as CSV, column names | The saved text, read by another CSV reader | A column name with a comma, such as `x, mm`, is not in quotes. The header then has one name more than the rows have cells, and the names shift. The numbers, texts and empty cells of the rows come back right |
+| M08 Match a measured fire | A made-up record with 1.080 times the fuel injector CdA | It came back as 1.114, because the fuel density was taken at the predicted jacket outlet temperature. It is now taken at the measured one, and 1.080 comes back |
+| T10 Other propellant temperatures, gaseous fuel | Raw CEA and CoolProp in two orifice equations and the throat equation, methane gas at 298 K | The injector density of an engine without a jacket was that of 40 bar. The fuel flow was 5 % low at 45 bar supply and 17 % low at 60 bar. It now follows the injector pressure, and flows agree within 1 % |
+| T05 Test plan, a cold fuel with no temperature given | Raw CEA, the throat equation and one orifice equation for each propellant, liquid methane at 111.6 K | A fire without a fuel temperature took 293.15 K. The plan asked for a fuel supply of 106 bar(g), and the hand calculation gives 32. The temperature of the design is now used. Flows agree within 0.3 % and supply pressures within 1 % |
+| W32 Data table as CSV, column names | The saved text, read by another CSV reader | A column name with a comma, such as `x, mm`, was not in quotes, and the names shifted. They are now |
 
 ## In part
 
@@ -47,7 +47,3 @@ T05 Test plan: what to set was compared for two fires. The expected sensor range
 ## Not compared yet
 
 T16, M04, M05, W02 to W12, W14, W15, W21, W27, W29 to W31, W37, X22, K05 and K06.
-
-## Found on the way
-
-An engine file with `operating.ox_T` for LOX and no `operating.ox_p` passes `bsep check`, and `bsep run` then stops with a Python error.

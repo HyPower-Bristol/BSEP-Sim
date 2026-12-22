@@ -3,8 +3,9 @@
 """`bsep feed`: pressure budget, part sizes and burn of a pressure-fed system (docs/models/feed-system.md)."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from bsep_sim.textio import dump_json
 
 
 def add_cli(sub):
@@ -135,7 +136,7 @@ def _calibrate(a, cfg, fs):
     _flags(o["flags"])
     out = Path(a.out or f"runs/{cfg.name}_feed")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "feed_calibration.json").write_text(json.dumps(o, indent=1, default=_json_default), encoding="utf-8")
+    (out / "feed_calibration.json").write_text(dump_json(o, indent=1, default=_json_default), encoding="utf-8")
     (out / "feed_system_calibrated.yaml").write_text(yaml.safe_dump(dict(feed_system=o["system"]), sort_keys=False, allow_unicode=True), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
@@ -168,6 +169,8 @@ def cli_main(a, cfg):
               f"(ideal gas {b['volume_ideal'][fs.gas_model] * 1e3:.2f} L)")
     flags, out = list(o["flags"]), Path(a.out or f"runs/{cfg.name}_feed")
     out.mkdir(parents=True, exist_ok=True)
+    for n in ("feed_burn.csv", "feed_start.csv", "feed_stop.csv"):          # of an earlier run, which may have been of another design
+        (out / n).unlink(missing_ok=True)
     data = dict(system=fs.model_dump(mode="json"), size=o)
     if not a.no_march:
         b = S.burn(freeze(res), fs, a.burn)
@@ -208,6 +211,6 @@ def cli_main(a, cfg):
         _table(o["checks"], ["quantity", "sim", "hand", "ratio", "method"])
         flags += o["flags"]
     _flags(list(dict.fromkeys(flags)))
-    (out / "feed.json").write_text(json.dumps(data, indent=1, default=_json_default), encoding="utf-8")
+    (out / "feed.json").write_text(dump_json(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0

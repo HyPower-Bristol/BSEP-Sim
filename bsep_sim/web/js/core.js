@@ -132,8 +132,9 @@ async function download(url, body, name) {
 }
 function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500) }
 const saveText = (text, name, type) => saveBlob(new Blob([text], { type: type || 'text/csv' }), name);
+const fuelSupplyT = c => { const o = c.operating || {}, k = (c.cooling || []).find(k => k.coolant === o.fuel); return k ? k.T_in : o.fuel_T || 293.15 };          // where the fuel reaches the engine: the inlet of the jacket it cools
 const csvSafe = v => (/^[=+\-@\t\r]/.test(v) && !isFinite(v) ? "'" + v : v);                     // text a spreadsheet would run as a formula
-const csvOf = (head, rows) => head.join(',') + '\n' + rows.map(r => r.map(v => isNum(v) ? v : '"' + csvSafe(String(v == null ? '' : v)).replace(/"/g, '""') + '"').join(',')).join('\n') + '\n';
+const csvOf = (head, rows) => head.map(h => /[",\n]/.test(h) ? '"' + h.replace(/"/g, '""') + '"' : h).join(',') + '\n' + rows.map(r => r.map(v => isNum(v) ? v : '"' + csvSafe(String(v == null ? '' : v)).replace(/"/g, '""') + '"').join(',')).join('\n') + '\n';
 
 /* ============ generic chart (SVG) ============ */
 const CHARTS = {}, ZOOM = {}; let DRAG = null;

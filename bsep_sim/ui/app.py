@@ -354,7 +354,7 @@ def engine_tab(shared):
             status.error("nothing to save: analyse first")
             return
         try:
-            p = io.write_run(state["res"], ROOT / "runs" / state["res"].config.name)
+            p = io.write_run(state["res"], WORK / "runs" / state["res"].config.name)
             status.ok(f"saved to {p}")
         except Exception as ex:
             status.error(short_error(ex))
@@ -504,7 +504,7 @@ def transient_tab(shared):
 
 
 # --- report tab ---------------------------------------------------------------------------------------------------
-RUNS = ROOT / "runs"
+RUNS = WORK / "runs"
 
 
 def _report(data, band, transient):
