@@ -14,7 +14,7 @@ def write(root, rel, text):
 
 def test_real_registry_runs_and_statuses_are_valid():
     rows = rg.run_all()
-    assert len({r["id"] for r in rows}) == len(rows) == len(rg.REGISTRY)
+    assert len({r["id"] for r in rows}) == len(rows) == len(rg.REGISTRY) + len(rg.outside_rows())
     assert all(r["status"] in rg.STATUSES and r["kind"] in rg.KINDS for r in rows)
     by = {r["id"]: r for r in rows}
     assert by["abaqus"]["status"] == "CROSS-CHECKED"
@@ -89,7 +89,7 @@ def test_manifold_cfd_ignores_predictions_only(tmp_path):
 def test_main_writes_csv_and_md(tmp_path, capsys):
     assert rg.main(["--csv", str(tmp_path / "r.csv"), "--md", str(tmp_path / "r.md")]) == 0
     assert "abaqus" in capsys.readouterr().out
-    assert list(pd.read_csv(tmp_path / "r.csv").id) == [c.id for c in rg.REGISTRY]
+    assert list(pd.read_csv(tmp_path / "r.csv").id) == [c.id for c in rg.REGISTRY] + [r["id"] for r in rg.outside_rows()]
     assert (tmp_path / "r.md").read_text(encoding="utf-8").startswith("| id |")
 
 

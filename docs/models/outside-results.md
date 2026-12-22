@@ -1,0 +1,96 @@
+# Outside CFD, FE and test results
+
+**Code:** `bsep_sim/validation/outside.py`, command in `outside_cli.py`, server task `bsep_sim/server/outside_tasks.py`. **Tests:** `tests/test_outside_results.py`.
+
+`bsep outside` reads the results of a program outside BSEP-Sim (injector VOF or SPH, full plume CFD, 3-D manifold CFD, conjugate cooling CFD, wall FE) or of a test, works out the suite's own prediction for the same engine, and compares the two. A comparison can be kept as a row of the [verification registry](../verification/registry.md).
+
+```
+bsep outside --template manifold > my_run.yaml           # example file of one kind
+bsep outside my_run.yaml engine.yaml                     # compare
+bsep outside my_run.yaml engine.yaml --record            # and keep it for the registry
+bsep outside my_run.yaml engine.yaml -o comparison.json
+```
+
+The command ends with 0, with 1 when a check fails and with 2 when the file cannot be read.
+
+## Result file
+
+```yaml
+kind: manifold
+name: ring_medium                  # small letters, digits and _
+source: {program: OpenFOAM v2606, by: name, date: 2026-01-31}      # measured: true for a test
+limits_before_run: true
+settled: true
+values:
+  lowest_over_mean: {value: 0.9839, coarse: 0.9803, unit: '-', limit_percent: 1.5, mesh_limit_percent: 0.3}
+  port_total: {file: port.dat, column: 2, reduce: mean_second_half, coarse: {file: port_coarse.dat, column: 2, reduce: mean_second_half}, unit: bar, limit_percent: 5, mesh_limit_percent: 2}
+```
+
+| Entry | Meaning |
+|---|---|
+| `value` or `file` with `column` | a number, or a column of a table in the same folder |
+| `reduce` | `last` (default), `max`, `min`, or `mean_second_half`, which needs 20 rows |
+| `coarse` | the same quantity on a coarser mesh |
+| `unit` | Pa, kPa, MPa, bar, psi, K, degC, m, mm, in, kg/s, g/s, N, kN, W, kW, W/m2, kW/m2, MW/m2, W/m2K, deg, `-`, `%`. A unit of the wrong sort is refused |
+| `limit_percent`, `mesh_limit_percent` | limits on the difference from the prediction and from the coarser mesh |
+
+Quantities along the wall take `x_column` and `x_unit` as well. x is measured from the throat, positive toward the exit. The largest difference at any point is judged, and the mean is shown. Points beyond the part of the wall the suite calculates are counted and left out.
+
+## Kinds and predictions
+
+| Kind | Quantities | Prediction |
+|---|---|---|
+| `nozzle` | mdot, thrust_vac, thrust_sl | [fast 2-D flow solver](fast-cfd.md), no boundary layer |
+| `plume` | shock_over_d and those of the nozzle | the same with its plume, indicative only |
+| `manifold` | lowest_over_mean, highest_over_mean, port_total | 1-D ring network with straight stubs, both momentum bounds, inlet ring of circuit 0 |
+| `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, and along x: T_hot, T_cold, q, T_bulk, h_coolant | [cooling march](regen-cooling.md), circuit 0 |
+| `gas_side` | q_max, q_throat, and q along x | the gas side of the march |
+| `injector` | cd, dp, film and cone, each `_inner` and `_outer` | injector sizing with friction, first and second circuit |
+| `wall_fe` | along x: T_hot, T_cold, mises_hot, mises_cold | wall stress model, elastic, between two ribs |
+
+A prediction can be a range, as for the ring. The difference is then taken from the nearer end, and is zero inside.
+
+## Tables of other programs
+
+| Program | File | How it is read |
+|---|---|---|
+| any | `.csv` | first line holds the column names. Lines that start with `#` are left out |
+| OpenFOAM | `postProcessing/.../surfaceFieldValue.dat`, `forces.dat` and similar | columns counted from 1, brackets of vectors dropped, a last line without an end left out |
+| Fluent | report files `.out` | columns counted from 1, header lines left out |
+| Abaqus | report `.rpt` with one table | columns counted from 1. The frame and the summary lines are left out |
+
+In all but the `.csv` files only lines that hold nothing but numbers are read, and all of them need the same number of columns. A file with two different tables is refused. Binary files (`.odb`, `.cas`, `.vtu`) are not read, so export a table from the program first.
+
+## Verdicts
+
+**pass**, **FAIL**, or **NOT CHECKED**. A check reads NOT CHECKED when
+
+- the run did not settle or the file does not say so
+- the limits were written after the run or the file does not say
+- no limit was given
+- there is one mesh only (a test needs no second mesh)
+- an average still moves by more than 2 % between the last two quarters of the series
+- the suite has no prediction for the design.
+
+The result as a whole fails with one failed check, and passes only when every check passed. In the registry a pass reads CROSS-CHECKED, or VALIDATED-WITH-RESIDUAL for a test, a fail reads FAILED, and anything else PENDING. The file is trusted for `settled` and `limits_before_run`. The suite cannot see the run.
+
+A difference is no uncertainty of the model. When both sides are calculations, agreement does not show that either is right.
+
+## In the app
+
+Two tasks of the server, for the page of the app: `outside_form` gives kinds, quantities, units and example files. `outside_compare` takes `{result, tables, record}`, where `tables` holds the text of the files chosen in the browser. It reads no path on the computer. An existing record of the same name is replaced.
+
+## Independent check
+
+Two finished OpenFOAM runs of the demo engine are kept in `data/verification/outside/`, with the limits of their own pages.
+
+| Record | Result | Checked against |
+|---|---|---|
+| `demo_plume` | mass flow +0.71 %, vacuum thrust +0.64 %, first shock +6.8 %, all inside. NOT CHECKED as a whole, because no mesh limit was written for the shock | `tools/compare_plume.py`, which works from the same runs on its own: +0.71, +0.64 and, seen from the other side, −6.4 % |
+| `demo_ring` | lowest channel flow −1.21 %, port pressure +2.57 %, both inside. FAIL, because the lowest flow changes by 0.37 % between the meshes against 0.3 % | `tools/compare_manifold_ring.py`: 0.9839 lowest flow, mesh change +0.0037, outside |
+
+By hand for the ring: 0.98393 / 0.99594 − 1 = −1.21 %, and 8.1133 / 7.9101 − 1 = +2.57 %.
+
+## Limits
+
+One engine per file. The ring prediction covers the inlet ring only. Injector results are compared with the sizing of the injector block, with no statement about sprays under chamber pressure. Plastic strain and life from an FE run have no counterpart here, see [3-D sector](../verification/abaqus-3d-sector.md).

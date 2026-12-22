@@ -593,6 +593,17 @@ def run_all(root=ROOT):
     for c in REGISTRY:
         s, h, d = c.compute(root)
         out.append(dict(id=c.id, title=c.title, kind=c.kind, status=s, headline=h, sources="; ".join(c.sources), details=d))
+    return out + outside_rows(root)
+
+
+def outside_rows(root=ROOT):
+    """One row per comparison kept by `bsep outside --record`."""
+    from bsep_sim.validation import outside
+    out = []
+    for p in sorted((Path(root) / outside.RECORDS).glob("*.json")):
+        s, h, d = outside.registry_row(p)
+        out.append(dict(id=f"outside_{p.stem}", title=f"Outside result: {d['kind']}, {d['name']}", kind="validation" if d["measured"] else "cross-code", status=s, headline=h,
+                        sources=f"{outside.RECORDS}/{p.name}", details=d))
     return out
 
 

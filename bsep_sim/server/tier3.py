@@ -1081,6 +1081,8 @@ from bsep_sim.server import feed_tasks as _feed_tasks  # noqa: E402  (Feed stage
 TASKS.update(_feed_tasks.TASKS); DESCRIPTIONS.update(_feed_tasks.DESCRIPTIONS)
 from bsep_sim.server import manifold_tasks as _manifold_tasks  # noqa: E402  (Feed stage: shape of the ring inlet manifold)
 TASKS.update(_manifold_tasks.TASKS); DESCRIPTIONS.update(_manifold_tasks.DESCRIPTIONS)
+from bsep_sim.server import outside_tasks as _outside_tasks  # noqa: E402  (outside CFD, FE and test results beside the prediction)
+TASKS.update(_outside_tasks.TASKS); DESCRIPTIONS.update(_outside_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):

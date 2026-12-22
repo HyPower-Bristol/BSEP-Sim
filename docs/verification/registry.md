@@ -32,6 +32,7 @@ Headlines are statistics of residual columns already in the files (max, median, 
 | `fast_cht_sector` | `data/verification/cht_sector/scalars.csv` | peak wall temperature, heat and pressure drop against three channel CHT runs ([channel solver](../models/fast-cht-sector.md)) |
 | `fast_coupled` | `data/verification/cht_sector/coupled_tca_history.csv` | PENDING, no reference exists for the combined solve ([coupled solve](../models/fast-coupled.md)) |
 | `fast_plume` | `data/verification/plume/` | PENDING, indicative only: two measured shock positions and one OpenFOAM plume ([plume CFD](plume-cfd.md)) |
+| `outside_...` | `data/verification/outside/` | one row per comparison kept with `bsep outside --record` ([outside results](../models/outside-results.md)) |
 | `nozzle_cfd_A`, `_A2`, `_B` | `data/verification/nozzle_cfd/` | see [nozzle CFD](nozzle-cfd.md) |
 | `abaqus` | `abaqus/wall_cell/`, `data/verification/` | Abaqus against the BSEP wall FE: max abs dT and Mises difference ([wall cell](abaqus-wall-cell.md)) |
 | `abaqus_3d` | `data/verification/abaqus3d_sector_*.csv` | 3-D vs 2-D throat dT and Mises; m vs f PEEQ; stabilised plastic strain range and rib hoop drift |
