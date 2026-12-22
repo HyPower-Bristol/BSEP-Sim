@@ -1218,7 +1218,7 @@ _IPA_TABLE = None
 P_ATM = 101325.0
 DT_PROFILE = 0.005
 DT_OUT = 0.05
-T_AFTER_MIN, T_AFTER_MAX = 6.0, 60.0      # s after cut-off: shortest and longest run when t_after is not given
+T_AFTER_MIN, T_AFTER_MAX = 6.0, 60.0      # s after cut-off: shortest run when t_after is not given, and the longest run in any case
 GAS_ON = (0.1, 0.2)          # gas heat flux ramped smoothstep between these Pc/Pc_nominal (numerical: no RHS step)
 
 
@@ -1236,7 +1236,7 @@ def _ramp_profiles(tc):
         raise ValueError(f"transient: burn {burn} s must exceed pc_ramp {pr} s")
     t0 = -tc.ox_lead - 0.25
     t_half = burn + 0.5 * sr
-    t_end = burn + sr + tc.t_after if tc.t_after is not None else max(burn + sr + T_AFTER_MIN, t_half + tc.fuel_lag + sr)
+    t_end = burn + sr + min(tc.t_after, T_AFTER_MAX) if tc.t_after is not None else max(burn + sr + T_AFTER_MIN, t_half + tc.fuel_lag + sr)
     tt = np.arange(t0, t_end + DT_PROFILE, DT_PROFILE)
     v = [0.0, 0.0, 1.0, 1.0, 0.0]
     prof = dict(pc=np.interp(tt, [t0, 0.0, pr, burn, burn + sr], v),
@@ -1386,13 +1386,15 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     q, of_at = _gas_model(res, tt, prof)
     t_cut_prof = float(tt[np.nonzero(prof["pc"] > 0.5)[0][-1]])
     cuts = bool(prof["pc"][-1] <= GAS_ON[0])                     # the profile ends with the gas heat off
-    if tc.t_after is not None or not cuts:
-        t_end, t_max = min(t_cut_prof + (tc.t_after or T_AFTER_MIN), float(tt[-1])), None
-    else:                                                        # fine steps until the gas heat is off and the flow has its last value, then on until it is settled
-        flow = np.nonzero(np.abs(prof["fuel"] - prof["fuel"][-1]) > 0.01)[0]
-        quiet = float(tt[max(np.nonzero(prof["pc"] > GAS_ON[0])[0][-1], flow[-1] if len(flow) else 0)]) + DT_PROFILE
-        t_max = t_cut_prof + T_AFTER_MAX
-        t_end = min(max(min(t_cut_prof + T_AFTER_MIN, float(tt[-1])), quiet), t_max)
+    t_quiet = None
+    if not cuts:
+        t_end, t_max = min(t_cut_prof + min(tc.t_after or T_AFTER_MIN, T_AFTER_MAX), float(tt[-1])), None
+    else:                                                        # fine steps until the gas heat is off and flow and outlet pressure have their last values, then on until it is settled
+        po = np.maximum(o.pc * np.maximum(prof["pc"], 0.0) + dp_inj * np.maximum(prof["fuel"], 0.0) ** 2, tc.p_hold)
+        late = [np.nonzero(prof["pc"] > GAS_ON[0])[0], np.nonzero(np.abs(prof["fuel"] - prof["fuel"][-1]) > 0.01)[0], np.nonzero(np.abs(po - po[-1]) > 0.005 * po[-1])[0]]
+        t_quiet = float(tt[max(int(i[-1]) for i in late if len(i))]) + DT_PROFILE
+        t_max = t_cut_prof + T_AFTER_MAX if tc.t_after is None else min(t_cut_prof + min(tc.t_after, T_AFTER_MAX), float(tt[-1]))
+        t_end = min(max(min(t_cut_prof + T_AFTER_MIN, float(tt[-1])), t_quiet), t_max)
 
     def mdot(t):
         return m0 * max(float(np.interp(t, tt, prof["fuel"])), 0.0)
@@ -1408,7 +1410,8 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     n_extrap = res.liner.extrapolated_calls
     t_eval = np.arange(tt[0], t_end, DT_OUT)
     r = circ.run(tr.Inputs(mdot=mdot, p_out=p_out, T_in=lambda t: T_in, gas_q=q), (float(tt[0]), t_end),
-                 circ.initial(T_in), t_eval, max_step=0.01, keep_nodes=keep_nodes, t_cut=t_cut_prof if cuts else None, t_max=t_max)
+                 circ.initial(T_in), t_eval, max_step=0.01, keep_nodes=keep_nodes, t_cut=t_cut_prof if cuts else None, t_max=t_max, t_quiet=t_quiet,
+                 until_settled=tc.t_after is None)
     # steady references: the march on the transient's own stations
     ref = _march_circuit(res, k.model_copy(update=dict(n_stations=tc.n_stations)), res.gas, c["p_in"])
     a = ref["legs"][0].arrays()
@@ -1440,9 +1443,11 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
              post_cutoff_Twc_max_K=float(r.T_wc[post].max()) if i_cut + 1 < len(t) else float("nan"),
              post_cutoff_Tb_max_K=float(r.T_b[post].max()) if i_cut + 1 < len(t) else float("nan"))
     flags = list(r.flags)
-    check = _boiling_check(tc, circ, r, t_cut_prof if cuts else None, p_out0)
+    check = _boiling_check(res, tc, circ, r, t_cut_prof if cuts else None, p_out0, t_quiet)
     if check["status"] != "PASS":
         flags.insert(0, f"BOILING CHECK: {check['status']}. {check['text']}")
+    if tc.t_after is not None and tc.t_after > T_AFTER_MAX:
+        flags.append(f"TRANSIENT: {_cut_note(tc)}")
     if s["t_Tout95_s"] != s["t_Tout95_s"]:
         flags.append(f"TRANSIENT: burn too short for T_out to reach 95 % of steady ({Tout_ss:.1f} K) before cut-off "
                      f"(T_out {Tout[i_cut]:.1f} K at cut-off, t = {t[i_cut]:.2f} s)")
@@ -1473,7 +1478,25 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     return TransientRun(r, s, flags, inputs, circ, check)
 
 
-def _boiling_check(tc, circ, r, t_cut, p_out0):
+def _cut_note(tc):
+    return f"The {tc.t_after:g} s set for t_after were cut to {T_AFTER_MAX:g} s, the longest run"
+
+
+def _boiling_check(res, tc, circ, r, t_cut, p_out0, t_quiet):
+    """The boiling check of circuit 0, the one that was run (_boiling_of_the_run), with what it does not cover: every other cooling circuit reads NOT CHECKED, and
+    then the check as a whole does not pass."""
+    out = _boiling_of_the_run(tc, circ, r, t_cut, p_out0, t_quiet)
+    if tc.t_after is not None and tc.t_after > T_AFTER_MAX:
+        out["text"] += f". {_cut_note(tc)}"
+    names = [f"circuit {i} ({c['cfg'].coolant}, x = {min(c['x_range']) * 1e3:.0f} to {max(c['x_range']) * 1e3:.0f} mm)" for i, c in enumerate(res.circuits)]
+    out["circuits"] = [dict(circuit=i, coolant=c["cfg"].coolant, status=out["status"] if i == 0 else "NOT CHECKED") for i, c in enumerate(res.circuits)]
+    if len(names) > 1:
+        out["text"] += f". This is {names[0]}. NOT CHECKED: {', '.join(names[1:])}, because the transient runs the first circuit only"
+        out.update({k: "NOT CHECKED" for k in ("status", "before_cutoff", "after_cutoff") if out[k] == "PASS"})
+    return out
+
+
+def _boiling_of_the_run(tc, circ, r, t_cut, p_out0, t_quiet):
     """Whether the bulk coolant boils in a transient, with the window that was run. status and after_cutoff: PASS only when the coolant left in the jacket cannot get
     hotter any more (heat/transient.py is_settled), FAIL when it reaches saturation, else NOT CHECKED with the temperature, the rate and the margin at the end."""
     t_end = float(r.t[-1])
@@ -1500,6 +1523,10 @@ def _boiling_check(tc, circ, r, t_cut, p_out0):
         out["text"] = "No boiling up to the end of the profile, which has no cut-off, so the coolant left in the jacket afterwards is not covered"
         return out
     window = f"The run ends {t_end - t_cut:.1f} s after cut-off"
+    if r.stopped:
+        early = t_end < t_cut
+        out["before_cutoff"] = "NOT CHECKED" if early else "PASS"
+        window = f"The integrator stopped at t = {t_end:.2f} s, {abs(t_end - t_cut):.1f} s {'before' if early else 'after'} cut-off ({r.stopped.rstrip('.')}), so what follows is not covered"
     if r.settled:
         i, j = np.unravel_index(int(np.argmax(np.where((r.t > t_cut + DT_OUT)[:, None], r.T_b, 0.0))), r.T_b.shape)
         ts = float(circ.props.tsat_at(r.p[i, j]))
@@ -1508,16 +1535,20 @@ def _boiling_check(tc, circ, r, t_cut, p_out0):
         return out
     look = getattr(circ, "end", None)
     if look is None:
-        out["text"] = f"{window} because the integrator stopped"
+        out["text"] = window
         return out
     gap = look["T_sat"] - look["T_b"]
     j = int(np.argmin(np.where((look["rate"] > 0) | (look["flow"] > 0), gap, np.inf)))
     fin = math.isfinite(float(gap[j]))
     out.update(x_mm=float(r.x[j] * 1e3), T_K=float(look["T_b"][j]), rate_K_s=float(look["rate"][j]), T_boil_K=float(look["T_sat"][j]) if fin else None, margin_K=float(gap[j]) if fin else None,
                T_most_K=float(look["T_most"][j]))
-    out["text"] = (f"{window} while the coolant still " + ("heats" if look["rate"][j] > 0 else "flows") + f": {look['T_b'][j]:.0f} K at x = {r.x[j] * 1e3:.0f} mm, {look['rate'][j]:+.1f} K/s"
+    changing = t_quiet is not None and t_end + DT_OUT < t_quiet          # the energy bound does not cover inputs that still change
+    if changing:
+        out["T_most_K"] = None
+    why = "" if r.stopped else " while the outlet pressure or the flow still changes" if changing else " while the coolant still " + ("heats" if look["rate"][j] > 0 else "flows")
+    out["text"] = (f"{window}{why}: {look['T_b'][j]:.0f} K at x = {r.x[j] * 1e3:.0f} mm, {look['rate'][j]:+.1f} K/s"
                    + (f", {gap[j]:.0f} K below boiling at {look['T_sat'][j]:.0f} K" if fin else ", above the critical pressure")
-                   + f". The heat left in the wall there can take it to {look['T_most'][j]:.0f} K at most")
+                   + ("" if changing else f". The heat left in the wall there{' and upstream' if look['flow'] > 0 else ''} can take it to {look['T_most'][j]:.0f} K at most"))
     return out
 
 

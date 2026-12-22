@@ -66,18 +66,20 @@ Not covered:
 
 The coolant that is left in the jacket heats for longer than the wall takes to cool. A run that stops while it still heats says nothing about boiling. So the run goes on until no station can get hotter (`transient.t_after` not set):
 
-- at least 6 s and at most 60 s after cut-off, and at least until the coolant flow has stopped;
+- at least 6 s and at most 60 s after cut-off;
+- at least until the gas heat is off and the coolant flow and the jacket outlet pressure have their last values. The outlet pressure sets the boiling point, so a chamber pressure that tails off slowly is followed to its end;
 - up to there, steps of 0.01 s at most. After it, steps of up to 0.2 s.
-- **The rule.** A station whose coolant still heats is settled when the heat left in its liner and rib cannot take the coolant to its boiling point, nor past the highest temperature seen. That is an energy balance: the metal and the coolant come to one temperature, and a colder closeout takes nothing. It is an upper bound, so it can only make the run longer.
-- A `t_after` that is set is kept, with the same rule for the verdict.
+- **The rule.** A station whose coolant still heats is settled when the heat left in its liner and rib cannot take the coolant to its boiling point, nor past the highest temperature seen. That is an energy balance: the metal and the coolant come to one temperature, and a colder closeout takes nothing. It is an upper bound, so it can only make the run longer. While coolant still flows, it takes the heat of one station to the next, so the bound of a station starts from the bound of the one before it. Two stations with 500 J/K of metal at 600 K and 2000 J/K of coolant at 300 K: 360 K each without flow, 360 and 408 K with flow.
+- A `t_after` that is set is kept, with the same rule for the verdict. Above 60 s it is cut to 60 s, and the result says so. After the first 6 s it runs with the longer steps too.
+- **One circuit.** The transient runs the first cooling circuit. With more than one, the text names the circuit that was run, the others read NOT CHECKED in `circuits`, and the check as a whole does not pass.
 
 | Boiling check | When |
 |---|---|
 | PASS | no boiling, and no station can get hotter |
 | FAIL | the coolant reaches saturation, with the time and the place |
-| NOT CHECKED | the run ends while the coolant still heats, with its temperature, rate, margin to boiling and the highest temperature it can reach |
+| NOT CHECKED | the run ends while the coolant still heats, with its temperature, rate, margin to boiling and the highest temperature it can reach. Also when the outlet pressure or the flow still changes at the end, when the integrator stopped (with its message), and for a cooling circuit that was not run |
 
-`TransientRun.boiling_check` holds the result: `status`, `before_cutoff`, `after_cutoff`, `text`, `t_cutoff_s`, `t_end_s`, `after_cutoff_s`, `settled`, `t_boil_s`, `x_mm`, `T_K`, `T_boil_K`, `rate_K_s`, `margin_K`, `T_most_K`, `p_hold_bar`, `hold`. The server payload of the `transient` task carries it under the same name, `bsep transient` prints it, `bsep shutdown` has it as a column and the report shows it in the check table and beside the results.
+`TransientRun.boiling_check` holds the result: `status`, `before_cutoff`, `after_cutoff`, `text`, `t_cutoff_s`, `t_end_s`, `after_cutoff_s`, `settled`, `t_boil_s`, `x_mm`, `T_K`, `T_boil_K`, `rate_K_s`, `margin_K`, `T_most_K`, `p_hold_bar`, `hold`, `circuits`. The server payload of the `transient` task carries it under the same name, `bsep transient` prints it, `bsep shutdown` has it as a column and the report shows it in the check table and beside the results.
 
 **The held outlet pressure is an assumption.** `p_hold` is a floor on the jacket outlet pressure. The result says so, because it needs hardware that is not modelled. A relief valve alone does not do it: the outlet runs above the held pressure during the fire, and after it the jacket drains through the injector.
 
@@ -105,7 +107,6 @@ How much of the coolant boils away after that, and how hot the closeout gets, is
 
 !!! warning "These cases ran for a fixed time"
     The tables below were made with a run that stopped 10 s after cut-off. "None within 10 s" says nothing about later. See [the window](#shutdown-window) for the rule that is used now.
-
 
 **Layout note.** The TC-A numbers in this section and the two shutdown sections below were computed on a 0.80 m L* and contraction 6.17 chamber at gas scale 0.271. This page's tables are not regenerated for other chambers.
 
