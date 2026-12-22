@@ -351,6 +351,8 @@ def parser():
     ex = sub.add_parser("export", help="contour (CSV, DXF), cooling channels (CSV, DXF layers) and STL of the gas volume, liner and channels")
     ex.add_argument("config")
     ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
+    ex.add_argument("--displacement", action="store_true", help="draw the wall outside the designed contour by the boundary-layer displacement "
+                    "thickness, so that the core flow sees the designed shape (runs the cooling march)")
     ex.add_argument("--no-mirror", action="store_true", help="DXF: upper half only")
     ex.add_argument("--no-stl", action="store_true", help="leave out gas.stl, liner.stl and channels.stl")
     sw = sub.add_parser("sweep", help="ideal CEA sweeps: O/F, Pc, area ratio grids (default) or a named kind with optimum and current point")
@@ -812,9 +814,17 @@ def _dispatch(a, cfg):
     elif a.cmd == "export":
         from bsep_sim.engine.analysis import _where, build_channels
         from bsep_sim.geometry import export
-        res = _analyze(cfg, run_regen=False)
+        res = _analyze(cfg, run_regen=a.displacement)
         out = Path(a.out or f"runs/{cfg.name}_export")
         out.mkdir(parents=True, exist_ok=True)
+        if a.displacement:
+            from bsep_sim.nozzle.losses import displaced_contour
+            if getattr(res, "boundary_layer", None) is None:
+                raise ValueError("--displacement needs a losses block with boundary_layer on, and a nozzle that flows full")
+            s = res.summary
+            print(f"boundary layer: displacement {s['bl_delta_star_throat_mm']:.3f} mm at the throat, {s['bl_delta_star_exit_mm']:.3f} mm at the exit. Without the "
+                  f"allowance the area ratio {cfg.chamber.eps:.3f} works as {s['eps_effective']:.3f}")
+            res.contour = displaced_contour(res.contour, res.boundary_layer)
         export.write_csv(out / "contour.csv", export.contour_rows(res.contour))
         chs = [build_channels(k, res.contour) for k in (cfg.cooling or [])]
         export.write_dxf(out / "contour.dxf", res.contour, chs[0] if chs else None, mirror=not a.no_mirror)

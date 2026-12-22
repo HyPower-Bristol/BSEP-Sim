@@ -147,7 +147,7 @@
       const pm = engine.s.t1.perf || {};
       g += '<g class="moc-net" pointer-events="none">' + L(net.arc, '#ffffff') + L(net.turning, '#ffe9a8') + (net.ae && net.ae.length ? '<path d="' + net.ae.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('') + '" fill="none" stroke="#ffd25a" stroke-width="1.1" stroke-dasharray="5 3"/>' : '') + '</g>'  + '</g>';
       netMarks = (net.T ? pt(net.T, 'T', 'End of the throat arc' + (isNum(pm.moc_theta_arc_deg) ? ', wall angle ' + fmt(pm.moc_theta_arc_deg, 2) + '°' : '')) : '')
-        + (net.A ? pt(net.A, 'A', 'On the axis at the design Mach number' + (isNum(pm.moc_mach_design) ? ' ' + fmt(pm.moc_mach_design, 3) : '') + '; the A-E line leaves here at the Mach angle ' + fmt(net.mu_deg, 1) + '°') : '') ;
+        + (net.A ? net.kind === 'toc' ? pt(net.A, 'D', 'Start of the control surface D-E that fixes the greatest thrust') : pt(net.A, 'A', 'On the axis at the design Mach number' + (isNum(pm.moc_mach_design) ? ' ' + fmt(pm.moc_mach_design, 3) : '') + '. The A-E line leaves here at the Mach angle ' + fmt(net.mu_deg, 1) + '°') : '') ;
     }
     const half = '<g id="half">' + g + '</g>';
     const axisL = '<line x1="' + (X(xa) - 14) + '" x2="' + (X(xb) + 14) + '" y1="' + cy + '" y2="' + cy + '" stroke="#fff" stroke-width=".7" stroke-dasharray="14 3 2 3" opacity=".6"/>';
@@ -194,7 +194,7 @@
     const z = A.vz || (A.vz = { k: 1, x: 0, y: 0 });
     { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + dims(e, m, W) + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
     C.vpE = e;
-    const tb = [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + (e ? e.vs.toFixed(1) : '1') + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(e && st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', 'Dashed A-E line; T end of throat arc, A axis point'] : []).join('\n');
+    const tb = [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? 'Frozen copy, geometry locked' : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + (e ? e.vs.toFixed(1) : '1') + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(e && st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
     vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + (test ? '' : (legend(f, m) || keyLegend(f, m))) + (test ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock">' + tb + '</div><div class="probe" id="probe" hidden></div>';
     C.wireView(m, e, o);
     C.updateViewCursor();

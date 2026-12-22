@@ -43,6 +43,8 @@ const WIKIMAP = {
   'boiling': ['models/heat-boiling/#source', 'Boiling of the coolant at the wall.'],
   'coolant-props': ['models/props-ipa/#model', 'Isopropanol properties used for the coolant.'],
   'contour': ['models/regen-cooling/#contour', 'Chamber and nozzle contour used by the march.'],
+  'bell-angles': ['models/nozzle-moc/#bell-angles', "Start and exit wall angles of the parabolic bell: given, or from Rao's chart."],
+  'bl-displacement': ['models/nozzle-moc/#boundary-layer-allowance', 'What the boundary layer takes from the area ratio, and the wall drawn outside the designed contour.'],
   'moc': ['models/nozzle-moc/', 'Bell contour by the method of characteristics: method, hand checks, against the parabola.'],
   'liner': ['models/regen-cooling/#wall-material-in718', 'Wall material, liner and strength data.'],
   'channels': ['models/regen-cooling/', 'Channel shape, rib and roof limits for printing.'],
