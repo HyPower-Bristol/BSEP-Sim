@@ -449,11 +449,18 @@ def read(folder):
         res.update(mdot=float(q[:, 0].mean()), thrust_vac=float(q[:, 1].mean()), thrust=float(q[:, 1].mean() - p_amb * math.pi * meta["d_exit"] ** 2 / 4),
                    mdot_swing=float(np.ptp(q[:, 0]) / q[:, 0].mean()))
         res.update(axis_x_over_d=[float(v) for v in (x - meta["x_exit"]) / meta["d_exit"]], mean_axis_p=[float(v) for v in p[late].mean(0) / p_amb])
+    checks["shock_in_every_sample"] = dict(value=res["shock_share"], limit=1.0, ok=res["shock_share"] == 1.0)
     if "halves_differ" in res:
         checks["averaged_long_enough"] = dict(value=res["halves_differ"], limit=0.02, ok=res["halves_differ"] < 0.02)
-    for c in checks.values():
-        c["status"] = "NOT CHECKED" if why else "pass" if c["ok"] else "fail"
-        c["ok"] = None if why else c["ok"]
+    # a position is judged only when every sample has a shock and its average stands still
+    loose = ("the shock is missing in some samples" if res["shock_share"] < 1.0 else
+             None if checks.get("averaged_long_enough", dict(ok=False))["ok"] else "the average has not settled")
+    for k, c in checks.items():
+        stop = why or (loose if k == "shock_position" else None)
+        c["status"] = "NOT CHECKED" if stop else "pass" if c["ok"] else "fail"
+        if stop:
+            c.update(ok=None, why=stop)
+    checks["mesh_change"] = dict(value=None, limit=0.03 if jet else 0.01, ok=None, status="NOT CHECKED", why="one run is one mesh. Compare two with tools/compare_plume.py")
     return dict(res, not_checked=why, checks=checks)
 
 

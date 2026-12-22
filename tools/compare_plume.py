@@ -35,8 +35,12 @@ def checks():
     fast = load("demo_fast_solver")["fast"]
     out = {}
 
+    def loose(n):
+        """A shock position counts only from a run with a shock in every sample and an average that stands still."""
+        return r[n]["shock_share"] < 1.0 or r[n]["halves_differ"] >= 0.02
+
     def add(key, value, limit, *runs):
-        out[key] = (value, limit, None if any(r[n]["not_checked"] for n in runs) else abs(value) < limit)
+        out[key] = (value, limit, None if any(r[n]["not_checked"] or ("shock" in key and "samples" not in key and loose(n)) for n in runs) else abs(value) < limit)
     for n in r:
         add(f"{n} averaged long enough", r[n]["halves_differ"], 0.02, n)
         add(f"{n} samples without a shock", 1 - r[n]["shock_share"], 1e-9, n)
@@ -56,6 +60,8 @@ def checks():
 def main():
     for k, (v, lim, ok) in checks().items():
         print(f"{k:55s} {100 * v:+7.2f} %  limit {100 * lim:.0f} %  {'NOT CHECKED' if ok is None else 'pass' if ok else 'FAIL'}")
+    x, b = load("jet_mach15_68_cells"), load("jet_mach15_medium")
+    print(f"{'extra run, jet_mach15 with 68 cells':55s} {100 * (x['shock_over_d'] / MEASURED['jet_mach15'] - 1):+7.2f} %  not part of the plan, {100 * (x['shock_over_d'] / b['shock_over_d'] - 1):+.1f} % from the medium mesh, so NOT CHECKED")
     for k, (m, ratio) in EXIT.items():
         print(f"{k:55s} measured {MEASURED[k]:.2f} d, hand calculation {mach_disc(m, ratio):.2f} d")
 

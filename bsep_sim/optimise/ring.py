@@ -220,15 +220,25 @@ MESHES = ("coarse", "medium")
 
 
 def same_ring(c, r, tol=5e-3):
-    """Whether result `r` of a 3-D run belongs to ring `c`: same number of channels, port head and channel head."""
-    return len(r["flow_over_mean"]) == c.n and abs(r["q_port"] / c.q_port - 1) < tol and abs(r["q_stub"] / c.q_stub - 1) < tol
+    """Whether result `r` of a 3-D run belongs to ring `c`. The result holds the ring it was made for (`ring`, from manifold_case.read), and every
+    size, property and flow of it has to be that of `c`, with the pressure drop of the channels that follows from them. The port and channel head
+    in the results have to belong to that ring as well. A record without its ring does not match."""
+    try:
+        d = mc.RingCase(**r["ring"])
+        near = [(getattr(d, k), getattr(c, k)) for k in ("side", "r_c", "port_len", "w", "h", "L", "L_open", "f_porous", "rho", "mu", "mdot")]
+        near.append(tuple(x.porous_dp(x.mdot / x.n) + x.friction_dp(x.mdot / x.n) for x in (d, c)))
+        near += [(r["q_port"], c.q_port), (r["q_stub"], c.q_stub)]
+        return (d.n, d.ports) == (c.n, c.ports) and len(r["flow_over_mean"]) == c.n and abs(d.port_deg - c.port_deg) < 0.05 and all(abs(a - b) <= tol * abs(b) for a, b in near)
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def compare_cfd(start, chosen, goal="even"):
     """3-D runs of the starting and the chosen ring, each as {"coarse": result, "medium": result} from manifold_case.read.
 
     The mesh difference is the largest change of a quantity between the two meshes of either ring. Goal "even": the gain in evenness is
-    reported only when it is larger than the mesh difference on each mesh. Goal "small": the volume saved is reported only when the
+    reported only when it is larger than the mesh difference on each mesh, and the port pressure must be no higher than that of the starting ring,
+    within the mesh difference. Goal "small": the volume saved is reported only when the
     spread and the port pressure are no higher than those of the starting ring, within the mesh difference, on each mesh.
     A run that is missing or did not settle makes the answer NOT CHECKED."""
     if goal not in GOALS:
@@ -246,10 +256,13 @@ def compare_cfd(start, chosen, goal="even"):
         out[name] = dict(start=s, chosen=b, less={m: s[m] - b[m] for m in MESHES}, mesh_difference=max(abs(d["coarse"] - d["medium"]) for d in (s, b)))
         out[name]["gain_shown"] = min(out[name]["less"].values()) > out[name]["mesh_difference"]
         out[name]["no_worse"] = min(out[name]["less"].values()) >= -out[name]["mesh_difference"]
-    ok = out["spread"]["gain_shown"] if goal == "even" else out["spread"]["no_worse"] and out["port_total"]["no_worse"]
+    ok = out["spread"]["gain_shown" if goal == "even" else "no_worse"] and out["port_total"]["no_worse"]
     v = out["spread"]
     detail = (f"spread {v['start']['medium']:.2%} to {v['chosen']['medium']:.2%} on the medium mesh, {v['start']['coarse']:.2%} to "
               f"{v['chosen']['coarse']:.2%} on the coarse one, mesh difference {v['mesh_difference']:.2%}")
+    p = out["port_total"]
+    if not p["no_worse"]:
+        detail += f". The chosen ring needs {-min(p['less'].values()) / 1e5:.3f} bar more port pressure, mesh difference {p['mesh_difference'] / 1e5:.3f} bar"
     return dict(status=PASS if ok else FAIL, goal=goal, detail=detail, gain=v["less"] if v["gain_shown"] else None, **out)
 
 
@@ -257,7 +270,7 @@ def check_cfd(out, start, chosen):
     """Put compare_cfd() into the checks of an optimise() result, after making sure that the runs are of these two rings."""
     other = [f"{who} ring, {mesh} mesh" for who, key, d in (("starting", "start_ring", start), ("chosen", "ring", chosen)) for mesh in MESHES
              if (d or {}).get(mesh) and not same_ring(mc.RingCase(**out[key]), d[mesh])]
-    r = dict(status=NOT_CHECKED, detail="these runs are of another ring: " + ", ".join(other), gain=None) if other else compare_cfd(start, chosen, out["goal"])
+    r = dict(status=NOT_CHECKED, detail="these runs do not say which ring they are of, or are of another ring: " + ", ".join(other), gain=None) if other else compare_cfd(start, chosen, out["goal"])
     if out["outlet"] and r["status"] != NOT_CHECKED:
         r["detail"] += ". The outlet ring is not in the 3-D case"
     out["checks"] = [k for k in out["checks"] if k["name"] != CFD_CHECK] + [dict(name=CFD_CHECK, **r)]
