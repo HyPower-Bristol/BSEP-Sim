@@ -13,7 +13,7 @@ public sealed class Wall
 {
     readonly float dz, L, clo, rf, tanH, cell;
     readonly int n9;
-    readonly float[] r, rp, rpp, m, t, h, w, t1, t2, fap, rl, phi, ro, tbl;
+    readonly float[] r, rp, rpp, kap, m, t, h, w, t1, t2, fap, rl, phi, ro, tbl;
     readonly bool left, screw, lean; readonly float phase;
     /// <summary>One split station: shape constants, arc length m0 of the station and the end the branches lie on (+1 injector, -1 exit).</summary>
     sealed record Split(float Ls, float B0, float Rn, float Sn, float Cn, float M0, float Side);
@@ -58,6 +58,16 @@ public sealed class Wall
         phase = M.Has("frame", "phase_deg") ? M.F("frame", "phase_deg") * Deg : 0f; left = M.LeftHand; screw = M.Screw; Zc0 = M.Zc0; Length = L; XThroat = M.F("wall", "x_throat_c");
         lean = M.Has("wall", "lean") && M.Get("wall", "lean").GetBoolean();
         z0 = M.Has("wall", "z0") ? M.F("wall", "z0") : 0f; z1 = z0 + (r.Length - 1) * dz;
+        kap = new float[r.Length];
+        int half = (int)MathF.Round(1f / dz);                      // smoothed over 1 mm each way, so that a channel wall takes no step where two arcs of the contour meet
+        for (int i = 0; i < r.Length; i++)
+        {
+            int a = Math.Max(i - half, 0), b = Math.Min(i + half, r.Length - 1);
+            float sum = 0f;
+            for (int j = a; j <= b; j++) sum += rpp[j] / MathF.Pow(1f + rp[j] * rp[j], 1.5f);
+            kap[i] = sum / (b - a + 1);
+            if (kap[i] * (t[i] + h[i] + clo) > 0.9f) throw new InvalidOperationException($"wall: the meridian curves tighter than the jacket is thick near x_c {z0 + i * dz}");
+        }
         BoreStock = M.Has("wall", "bore_stock") ? M.F("wall", "bore_stock") : 0f;
         if (M.Has("wall", "passage"))
         {
@@ -146,6 +156,14 @@ public sealed class Wall
         d = ((rq - rs2) - ps2 * (zq - s)) / MathF.Sqrt(1f + ps2 * ps2);
     }
 
+    /// <summary>Tangent of the channel's angle to the meridian at depth d. The centreline is set in (meridian length on the hot face, angle round the engine), and where
+    /// the meridian is curved a length of it at depth d is (1 - d curvature) as long, so the channel lies flatter or steeper there than on the face.</summary>
+    float Lead(float s, float d, float rq)
+    {
+        float tH = At(tbl, s);
+        return (screw ? rq * tH / At(rl, s) : tH) / (1f - d * At(kap, s));
+    }
+
     /// <summary>Coolant void SDF (negative inside) of the channels at world point (x, y) and height zc = x_c. With `slots` the channels end inside the wall and open
     /// through the closeout into the rings (only for rings outside the closeout); without, they run on through both ends.</summary>
     public float Channels(float x, float y, float zc, bool slots = false)
@@ -176,8 +194,7 @@ public sealed class Wall
         float lift = LiftAt(Math.Clamp(yy, 0f, hh), hh, g1, g2, lean);
         float liftS = yy <= hh ? lift : LiftAt(Math.Clamp(yy - hh, 0f, clo), clo, g1, g2, lean);      // the slot repeats the channel's roof shape over the closeout
         float th = MathF.Atan2(y, x) - At(phi, s) - phase;
-        float rlq = At(rl, s);
-        float tH = At(tbl, s), tb = screw ? rq * tH / rlq : tH;
+        float tb = Lead(s, d, rq);
         float cb = 1f / MathF.Sqrt(1f + tb * tb), sb = tb * cb;
         float mm = At(m, s), ww = At(w, s);
         // the split whose branches this height belongs to: the injector-side one below the midpoint of the two stations
@@ -226,8 +243,7 @@ public sealed class Wall
         float liftS = lift - MathF.Max(yy - hh, 0f) * g2;              // the roof face carries on through the outer wall
         float drop = MathF.Max(yy - (hh - cham), 0f) * g2;             // the floor face runs parallel to it
         float th = MathF.Atan2(y, x) - At(phi, s) - phase;
-        float rlq = At(rl, s);
-        float tH = At(tbl, s), tb = screw ? rq * tH / rlq : tH;
+        float tb = Lead(s, d, rq);
         float cb = 1f / MathF.Sqrt(1f + tb * tb), sb = tb * cb;
         float mm = At(m, s), ww = At(w, s);
         Split? q = up is null ? down : down is null ? up : mm < 0.5f * (up.M0 + down.M0) ? up : down;

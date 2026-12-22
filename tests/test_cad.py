@@ -867,3 +867,59 @@ def test_overhang_view_shows_bad_angles_hot():
     rng, bands, none = json.loads(out)
     # 12 bands over 55 deg: 60 deg is 30/55 of the way (band 6), 45 deg 45/55 (band 9)
     assert rng == [90, 35] and bands == [0, 6, 9, 11, 11] and none == [90, 35]
+
+
+# ---- channels on a curved wall, and one slot for each branch ------------------------------------------------------------------------------------------------
+def _built(P, name, part, voxel=0.2):
+    d = tree.OUT / name
+    d.mkdir()
+    (d / "params.json").write_text(json.dumps(P), encoding="utf-8")
+    return build.run_part(d / "params.json", part, d, voxel=voxel)["stl"]
+
+
+def _arcs(seg, R, voxel=0.2):
+    """Angles (rad) covered by each stretch of a circle of radius R that lies outside the metal, without the crumbs under half a voxel."""
+    th, metal_first = walls._clean(*checks.crossings(seg, R), 0.5 * voxel / R)
+    if not len(th):
+        return th
+    gap = np.diff(np.append(th, th[0] + 2 * np.pi))
+    return gap[np.arange(len(gap)) % 2 == (1 if metal_first else 0)]
+
+
+def _mean_width(V, P, x_c, n):
+    """Mean width of n channels over their depth, square to the channel, from one level cut at x_c."""
+    W = walls.Wall(P)
+    z = x_c + P["frame"]["zc0"]
+    rl, h, q = (float(v) for v in W.at(z, "rl", "h", "q"))
+    seg = checks._slice(V, z)
+    out = []
+    for f in 0.1 + 0.8 * (np.arange(20) + 0.5) / 20:          # short of the floor and the ceiling, where the corners break up
+        R = rl + f * h * q
+        a = _arcs(seg, R)
+        assert len(a) == n
+        out.append(a.mean() * R * float(W.cos_channel(z, R)))
+    return float(np.mean(out))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("change, n", [({}, 24), (dict(helix_deg=60.0, n_channels=16), 16)], ids=["demo", "demo_60deg"])
+def test_channel_width_square_to_the_channel_at_the_throat(picogk, change, n):
+    """The config's width is measured square to the channel where the wall is curved along the meridian too."""
+    P = params.build_params(_demo(**change))
+    w = P["wall"]
+    V = checks.read_stl(_built(P, f"throat_width_{n}", "jacket_nozzle"))
+    x_c = w["x_throat_c"] + 0.5
+    assert _mean_width(V, P, x_c, n) == pytest.approx(float(np.interp(x_c, w["z"], w["w"])), abs=0.05)
+
+
+@pytest.mark.slow
+def test_every_branch_has_its_own_passage_slot(picogk):
+    """12 channels that divide in two toward the injector, ending on the face and opening through passage slots 0 to 3 above it: 24 openings."""
+    P = params.build_params(_demo(helix_deg=60.0, n_channels=12, split_outside=[-2.9, 2.7]))
+    w = P["wall"]
+    assert w["branches"][0] == 2
+    w["passage"] = dict(head_end=0.0, head_top=3.0, cham_head=0.45, cham_exit=0.0, exit_slot=2.5, tan=math.tan(math.radians(50.0)), into=0.6, cap=1.0, cap_out=2.0, top=2.8)
+    V = checks.read_stl(_built(P, "passage_slots", "jacket_chamber"))
+    z = 1.8 + P["frame"]["zc0"]
+    rl, h, q = (float(v) for v in walls.Wall(P).at(z, "rl", "h", "q"))
+    assert len(_arcs(checks._slice(V, z), rl + (h + w["clo"]) * q - 0.2)) == 24
