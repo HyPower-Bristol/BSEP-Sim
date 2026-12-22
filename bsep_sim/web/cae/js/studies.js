@@ -242,7 +242,7 @@
     if (!r.ok) { const e = (r.errors || [])[0] || {}, nm = e.path ? ((typeof labelOf === 'function' && labelOf(e.path)) || e.path) : ''; S.useErr = (e.path ? e.path + ': ' : '') + CAE_FIX.plain(e.message).replace(/\.$/, '') + '. The open design is unchanged.'; C.log('Design not applied. ' + S.useErr, 'e'); render(); return false; }
     usePatch(ch, label, source); return true;
   };
-  C.useStudyDesign = use; C.usePatchChecked = usePatchChecked;
+  C.usePatchChecked = usePatchChecked;
   engine.on('load', d => { if (d && d.saved) return;      /* the same design under its saved name: its chips, versions and studies stay */
     A.vars = {}; A.versions = []; A.ghost = null; S.runs = []; S.sel = null; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); setTimeout(() => { addVersion('Opened', 'design'); }, 0); });
 
@@ -473,7 +473,6 @@
     c.scrollTop = st;
   };
   const cursorGlobal_ = C.natCursor = x => { C.updateViewCursor(); const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + fmt(x, 1) + ' mm'; };
-  C.renderStudies = render;
 
   const wire = root => {
     qa('[data-tpl]', root).forEach(b => b.onclick = () => applyTpl(TPL.find(t => t.id === b.dataset.tpl)));

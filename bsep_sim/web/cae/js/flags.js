@@ -61,7 +61,6 @@
     });
   };
   const clear = tr => { delete tr.dataset.flag; tr.classList.remove('rf-fail', 'rf-warn'); qa('.rfi', tr).forEach(x => x.remove()); const n = tr.nextElementSibling; if (n && n.classList.contains('rfl')) n.remove(); };
-  C.markFlags = mark;
   let due = 0; const later = () => { if (due) return; due = requestAnimationFrame(() => { due = 0; mark(); }); };
   const cs = C.computeState; C.computeState = () => { const r = cs(); later(); return r; };
   const page = q('#page'); if (page) new MutationObserver(later).observe(page, { childList: true, subtree: true });

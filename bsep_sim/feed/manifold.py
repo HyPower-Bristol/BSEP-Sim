@@ -17,7 +17,6 @@ from dataclasses import dataclass, replace
 import numpy as np
 from scipy.optimize import brentq, minimize_scalar
 
-from bsep_sim.heat import manifold as mf
 
 
 @dataclass(frozen=True)

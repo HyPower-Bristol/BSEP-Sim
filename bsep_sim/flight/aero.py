@@ -197,12 +197,6 @@ class FinSet:
         cr, ct = self.root_chord, self.tip_chord
         return self.sweep_x / 3.0 * (cr + 2 * ct) / (cr + ct)               # [N13 3.34] first term
 
-    @property
-    def y_mac(self) -> float:
-        cr, ct = self.root_chord, self.tip_chord
-        return self.semispan / 3.0 * (cr + 2 * ct) / (cr + ct)              # [B67 3-26]
-
-
 @dataclass
 class Vehicle:
     """Aerodynamic geometry: body components in order from the nose, plus fin sets."""

@@ -81,7 +81,6 @@ def axial_conduction(res, n=401):
     w = np.abs(xu) <= 0.01 + 0.0                       # throat window, +-10 mm
     jw1, jw2 = int(np.argmax(np.where(w, Tu, -np.inf))), int(np.argmax(np.where(w, T2, -np.inf)))
     ds_w = float(np.max(np.diff(s)[np.abs(x[1:]) <= 0.01])) if np.any(np.abs(x[1:]) <= 0.01) else float("nan")
-    res.axial_ds_throat = ds_w
     res.axial = dict(s=su, x=xu, T1=Tu, T2=T2, d=d, lam=lam, B=B, kt=k * t_liner, h_g=h_g, U=U)
     res.summary.update(axial_T_peak_1d=float(Tu[i1]), axial_T_peak_screen=float(T2[i2]), axial_peak_drop=float(Tu[i1] - T2[i2]),
                        axial_peak_x=float(xu[i2]), axial_fin_length_throat=float(np.interp(0.0, xu, lam)),

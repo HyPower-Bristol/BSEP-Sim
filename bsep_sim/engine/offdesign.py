@@ -979,7 +979,6 @@ def _startup(ctx, res):
                 basis="heat.transient: UNVALIDATED against measured start-up temperatures")
 
 
-TRACE_KEYS = ("pc_bar", "thrust_N", "mdot_ox", "mdot_fuel", "p_jacket_out_bar", "T_wg_max", "T_wc_max", "T_coolant_out")
 
 
 def fire_trace(hw: Hardware, setting: FireSetting, pred: "FirePrediction | None" = None) -> dict:
@@ -1380,40 +1379,6 @@ def gas_pressure_after(p1, vg1, vg2, n=1.0):
     """Pressurant gas pressure after its volume goes vg1 -> vg2: p2 = p1 (vg1/vg2)^n (n = 1 isothermal, n = gamma
     adiabatic: 1.4 for N2)."""
     return p1 * (vg1 / vg2) ** n
-
-
-def tank_blowdown(hw: Hardware, setting: FireSetting, *, side="fuel", p_tank0, v_tank, v_liquid0, n=1.0,
-                  dp_feed=0.0, v_end=None, points=5, fast=True):
-    """Pc and O/F drifting as one propellant tank blows down (no regulator): the tank gas expands as liquid leaves,
-    the delivery pressure p = p_gas - dp_feed falls, the other side stays as `setting` gives it (a flow or a pressure).
-    `setting` must hold the other side only (e.g. mdot_ox, or p_ox_delivery); this side's delivery pressure is imposed
-    at each point. Volumes in m3; liquid expelled up to v_end (default 85 % of the initial liquid). Time from the
-    liquid volume flow mdot / rho between points (trapezoid). n: 1.0 isothermal, 1.4 adiabatic N2."""
-    setting = settled(hw, setting)
-    rho = density(hw.config.operating.fuel if side == "fuel" else hw.config.operating.oxidizer,
-                  setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
-    vg0 = v_tank - v_liquid0
-    if vg0 <= 0:
-        raise ValueError("tank has no gas volume (v_tank <= v_liquid0)")
-    v_end = v_end if v_end is not None else 0.85 * v_liquid0
-    rows, t, prev = [], 0.0, None
-    key = "p_fuel_delivery" if side == "fuel" else "p_ox_delivery"
-    for ve in np.linspace(0.0, v_end, points):
-        pg = gas_pressure_after(p_tank0, vg0, vg0 + ve, n)
-        pr = predict_fire(hw, setting.model_copy(update={key: pg - dp_feed}), fast=fast, suggest_backpressure=False)
-        row = dict(v_expelled_L=ve * 1e3, p_tank_bar=pg / BAR, p_delivery_bar=(pg - dp_feed) / BAR, ok=pr.ok)
-        if pr.ok:
-            m = pr.performance["mdot_fuel" if side == "fuel" else "mdot_ox"]
-            if prev is not None and prev[1] is not None:
-                t += (ve - prev[0]) / (0.5 * (m + prev[1]) / rho)
-            prev = (ve, m)
-            row.update(t_s=t, pc_bar=pr.performance["pc_bar"], of=pr.performance["of"], mdot_total=pr.performance["mdot_total"],
-                       thrust=pr.performance["thrust"], status=pr.status)
-        else:
-            row.update(t_s=None, reason=pr.infeasible)
-            prev = None
-        rows.append(row)
-    return rows
 
 
 R_UNIVERSAL = 8.314462618

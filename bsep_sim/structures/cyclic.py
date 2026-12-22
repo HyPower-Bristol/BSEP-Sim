@@ -819,30 +819,6 @@ def damage_summary(rows, mat: Material, probe="hc", ratchet_limit="hot"):
 
 
 # ------------------------------------------------------------------------------------------------ limit load
-def limit_load(s: Slice, T_nodal, pc, pg, hoop=0.0, lam_max=400.0, tol=2e-3):
-    """Collapse load factor: from the stress-free state apply the temperature field, then scale the pressure (and
-    hoop force) by lam until Newton cannot find equilibrium. Use an elastic-perfectly-plastic Material. Returns
-    (lam_collapse or inf if lam_max is reached, converged-up-to lam). Collapse is reported as the last equilibrated
-    lam to within tol (relative)."""
-    ok = s.advance(T_nodal, 0.0, 0.0, 0.0, 0.0)
-    if not ok:
-        return 0.0
-    lam, dlam = 0.0, 1.0
-    while lam < lam_max:
-        saved = (s.u.copy(), s.e0, s.sig.copy(), s.ep.copy(), s.bk.copy(), s.peeq.copy(), s.T.copy(), dict(s.load))
-        ok = s.advance(T_nodal, lam * 0 + (lam + dlam) * pc, (lam + dlam) * pg, (lam + dlam) * hoop, 0.0,
-                       max_dpeeq=1.0, min_frac=0.05)
-        if ok:
-            lam += dlam
-            dlam = min(dlam * 1.5, 0.25 * max(lam, 1.0) + 1.0)
-        else:
-            s.u, s.e0, s.sig, s.ep, s.bk, s.peeq, s.T, s.load = saved
-            dlam *= 0.5
-            if dlam < tol * max(lam, 1.0):
-                return lam
-    return math.inf
-
-
 # ------------------------------------------------------------------------------------------------ hand calc
 def hand_calc(mat: Material, T_hot_face, T_liner_mean, T_ring_mean, T_start=T0_STRESS_FREE, biaxial=True,
               sy_state=None):
@@ -956,35 +932,6 @@ def wall_cell_elastic(w, b, t, h, clo, hg, T0, hc, Tb, dp, E, nu, k_table, T_sta
         vm = math.sqrt(0.5 * ((sx - sy_) ** 2 + (sy_ - sz) ** 2 + (sz - sx) ** 2) + 3 * sxy ** 2)
         out[k] = (float(Tn[j]), float(sx), float(sz), vm)
     return out
-
-
-def cell_hand_calc(s: Slice, T_hot_state, T_cold=T0_STRESS_FREE, biaxial=True):
-    """Hand calculation for one cell at a hot state, from its temperature field only (no stress solve).
-    ring mean strain eps_bar = sum(w E eps_th) / sum(w E) over the whole cell (plane section, zero net force: the
-    mean strain the cell settles at); T_liner_mean = area mean over the liner strip; T_hot_face = hot-face centre.
-    Strain-range terms as in hand_calc(); elastic range = sy_cold (1-nu)/E_cold + sy_hot (1-nu)/E_hot (equibiaxial),
-    the stress range being the yield at the two ends of the cycle (perfectly plastic estimate)."""
-    mat, g = s.mat, s.geom
-    Tgp = s.Nmat @ T_hot_state
-    Eg = mat.E(Tgp)
-    eps_bar = float((s.w * Eg * mat.eth(Tgp)).sum() / (s.w * Eg).sum())
-    ygp = (s.ib.global_coordinates()[1]).ravel() if hasattr(s.ib, "global_coordinates") else None
-    liner = ygp < g["t"] + 1e-12
-    T_lin = float((s.w[liner] * Tgp[liner]).sum() / s.w[liner].sum())
-    Th = float(T_hot_state[s.node_dof(0.0, 0.0)])
-    et = lambda T: float(mat.eth(np.array(T)))      # noqa: E731
-    d_mm = et(T_lin) - eps_bar
-    d_wall = et(Th) - et(T_lin)
-    total = d_mm + d_wall
-    nu = lambda T: float(mat.nu(np.array(T)))        # noqa: E731
-    Ee = lambda T: float(mat.E(np.array(T)))         # noqa: E731
-    sy_h, sy_c = float(mat.sy(np.array(Th))), float(mat.sy(np.array(T_cold)))
-    f = (1.0 - nu(Th)) if biaxial else 1.0
-    el = sy_h * f / Ee(Th) + sy_c * ((1.0 - nu(T_cold)) if biaxial else 1.0) / Ee(T_cold)
-    plastic = max(total - el, 0.0)
-    return dict(T_hot_face=Th, T_liner_mean=T_lin, eps_bar=eps_bar, d_mm=d_mm, d_wall=d_wall, total=total,
-                elastic=el, plastic_inplane=plastic, plastic_eq=(2.0 if biaxial else 1.0) * plastic,
-                elastic_user_form=2.0 * 0.5 * (sy_h + sy_c) / (0.5 * (Ee(Th) + Ee(T_cold))))
 
 
 def parse_abaqus_k(inp_path):

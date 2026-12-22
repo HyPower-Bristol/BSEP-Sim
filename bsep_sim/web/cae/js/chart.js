@@ -7,7 +7,7 @@
 (function (C) {
   const { el, cv, interp, H } = C;
   C.charts = [];
-  C.cursorX = null; const cursorListeners = [];
+  const cursorListeners = [];
   C.onCursor = f => cursorListeners.push(f);
   C.setCursor = (x, src) => { C.A.cursor = x; cursorListeners.forEach(f => { try { f(x, src); } catch (e) { console.error(e); } }); };
   C.clearCharts = () => { C.charts.length = 0; cursorListeners.length = 0; };

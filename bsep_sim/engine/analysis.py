@@ -279,7 +279,7 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
 def _losses(res):
     """Boundary-layer and kinetic decrements of the delivered sea-level Isp (docs/models/nozzle-losses.md). Applied to
     the divergence-corrected thrust coefficient: CF = CF_div - dCF_kin - dCF_BL, Isp = c* CF / g0 with the delivered c*."""
-    from bsep_sim.nozzle import kinetics, losses, performance, separation as sep
+    from bsep_sim.nozzle import kinetics, losses, separation as sep
     cfg, o, lc = res.config, res.config.operating, res.config.losses
     ncf = lambda m: res.flags.append(f"delivered Isp: {m}")
     sm = res.summary

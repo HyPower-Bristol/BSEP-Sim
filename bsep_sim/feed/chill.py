@@ -14,7 +14,6 @@ from dataclasses import dataclass
 
 import CoolProp.CoolProp as CP
 from scipy.integrate import quad
-from scipy.optimize import brentq
 
 R_U = 8.314462618
 K_GAS = 1.4                                   # diatomic gas

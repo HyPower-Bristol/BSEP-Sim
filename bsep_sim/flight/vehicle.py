@@ -77,14 +77,6 @@ class Engine:
     def burn_end(self) -> float:
         return float(self.time[-1])
 
-    @property
-    def total_impulse(self) -> float:
-        return float(np.trapezoid(self.thrust, self.time))
-
-    @property
-    def propellant_mass(self) -> float:
-        return float(np.trapezoid(self.mdot, self.time))
-
     def active(self, t: float) -> bool:
         return self.time[0] <= t <= self.time[-1]
 

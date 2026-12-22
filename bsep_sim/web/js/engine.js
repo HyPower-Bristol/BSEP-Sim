@@ -118,5 +118,4 @@ const engine = (() => {
 const ENG = () => engine.s;
 const T1 = () => engine.s.t1, T2 = () => engine.s.t2;
 const hasCooling = () => !!(engine.cfg && engine.cfg.cooling && engine.cfg.cooling.length);
-const coolIdx = () => 0;
 const designName = () => (engine.cfg && engine.cfg.name) || 'engine';

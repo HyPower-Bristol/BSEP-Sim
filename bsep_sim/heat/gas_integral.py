@@ -263,7 +263,6 @@ class IntegralGas:
                                 for e, xx in zip(eps, self.x)])
         self.rho_u = self.g / eps
         self.tw_guess = 0.25 * t0 if tw_guess is None else tw_guess
-        self._tw_x, self._tw = None, None
         self.bl = None
         self.set_wall(None, None)
 
@@ -276,7 +275,6 @@ class IntegralGas:
             x, tw = np.asarray(x, float), np.asarray(tw, float)
             o = np.argsort(x)
             tw_grid = np.interp(self.x, x[o], tw[o])
-        self._tw_grid = tw_grid
         self._tw_raw = None if x is None else (x[o], tw[o])
         f0 = 1.0 + 0.5 * (self.gamma - 1.0) * self.mach_g[0] ** 2
         mu_e0 = self.mu0 * f0 ** (-self.omega)

@@ -11,7 +11,6 @@ at the same pressure and place: h ~ mu^0.2 cp Pr^-0.6 (pc / c*)^0.8 sigma, drive
 Nothing here is fitted. Held test: tools/validate_wall_mixture.py."""
 from __future__ import annotations
 
-import math
 
 FUEL_OUTSIDE = ("coax_swirl", "shear_coax", "single_swirl")        # element types whose fuel surrounds the oxidiser
 

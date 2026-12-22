@@ -17,7 +17,6 @@ from scipy.optimize import brentq, minimize_scalar
 from bsep_sim.textio import TABLES
 
 G0, SIGMA = 9.80665, 5.670374e-8
-CORE_EQ1 = 0.5 / 0.053             # Eq 1: length of undiminished velocity, exit diameters
 CORE = 52.5 * 12 / 43.14           # the longer core of the two engines measured in Fig 1 and 2 (12.5 and 14.6), above Eq 1
 MEASURED = TABLES / "nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv"
 EMISSIVITY = TABLES / "hotgas/19730019075_Fig6-33_total_emissivity_water_vapour.csv"

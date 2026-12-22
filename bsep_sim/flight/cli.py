@@ -9,7 +9,6 @@ from pathlib import Path
 
 from bsep_sim.textio import EXAMPLES
 
-COMMANDS = ("flight", "vehicle", "apogee")
 
 
 def add_cli(sub):

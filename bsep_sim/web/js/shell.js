@@ -95,10 +95,6 @@ const worst = a => a.includes('err') ? 'err' : a.includes('warn') ? 'warn' : 'ok
 SEG.sidetab = v => { S.sideTab = v; renderSide(); syncSegs() };
 for (const k of ['p', 't', 'l', 'f', 'm']) SEG['u-' + k] = v => { setUnit(k, v) };
 SEG.den = v => setDensity(v);
-function unitsBox() {
-  return '<div class="card unitsbox"><h2>Units</h2>' + [['p', 'Pressure', [['bar', 'bar'], ['psi', 'psi']]], ['t', 'Temperature', [['K', 'K'], ['C', '°C']]], ['l', 'Length', [['mm', 'mm'], ['in', 'in']]], ['f', 'Force', [['N', 'N'], ['lbf', 'lbf']]], ['m', 'Flow', [['kg/s', 'kg/s'], ['lb/s', 'lb/s']]]]
-    .map(([k, l, o]) => '<div class="pr"><span>' + l + '</span>' + segHTML('u-' + k, o, U[k]) + '</div>').join('') + '</div>'
-}
 function saveNavOpen() { ls.set('navOpen', JSON.stringify(S.navOpen)) }
 function renderSide() { if (S.sideTab === 'nav') renderNav(); else renderModel(); syncSegs() }
 function renderNav() {

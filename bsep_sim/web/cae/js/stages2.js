@@ -46,7 +46,6 @@
   C.drawMesh = drawMesh;
   const legBar = (lo, hi, unit) => { if (unit === 'K') { lo = KIND.T.to(lo); hi = KIND.T.to(hi); unit = ku('T'); } const c = C.palN(C.NB()); return '<span class="lgb"><b>' + fmt(lo, 0) + '</b><span class="sw">' + c.map(k => '<i style="background:' + k + '"></i>').join('') + '</span><b>' + fmt(hi, 0) + '</b><em>' + unit + '</em></span>'; };
   C.legBar = legBar;
-  const leg0 = () => { const t2 = T2_(); return t2 && t2.circuits && t2.circuits[0] && t2.circuits[0].legs && t2.circuits[0].legs[0]; };
 
   ST.cooling = {
     html: () => skeleton(

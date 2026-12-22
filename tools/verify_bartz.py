@@ -23,7 +23,6 @@ BTU_LB_F = 4186.8                         # J/(kg K) per Btu/(lb F) (IT Btu)
 H_SI_PER_ENG = 1055.05585262 / (IN * IN) * 1.8   # W/(m2 K) per Btu/(in2 s F)
 PSI = 6894.757293168
 FT = 0.3048
-G_ENG = 32.174                            # lbm ft / (lbf s2)
 
 
 def rows(name):

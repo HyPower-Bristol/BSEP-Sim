@@ -99,7 +99,6 @@ def rename_design(name, new):
 
 
 
-TRASH = "designs/.trash"
 
 
 def _trash_dir():

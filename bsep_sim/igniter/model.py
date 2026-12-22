@@ -12,7 +12,7 @@ import math
 
 from bsep_sim.igniter import data as D
 from bsep_sim.igniter import gas as G
-from bsep_sim.igniter.spec import Charge, IgniterStage, Torch
+from bsep_sim.igniter.spec import IgniterStage, Torch
 
 BAR = 1e5
 T95 = 3.0                                    # time constants to 95 % of a first-order rise: 1 - exp(-3) = 0.950

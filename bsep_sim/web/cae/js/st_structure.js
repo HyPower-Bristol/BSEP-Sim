@@ -307,5 +307,4 @@
     }
   });
   /* the three-fire results (disk or run) refresh the page and take the same task slot after a run */
-  C.STRUCT_KIND = kindCase;
 })(CAE);

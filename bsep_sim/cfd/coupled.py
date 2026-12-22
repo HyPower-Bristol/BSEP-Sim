@@ -55,6 +55,3 @@ def coupled_solve(res, window_mm=(-22.5, 20.5), quality="fast", circuit=0, itera
         if d < tol_K:
             break
     return g, sec, hist
-
-
-solve_coupled = coupled_solve

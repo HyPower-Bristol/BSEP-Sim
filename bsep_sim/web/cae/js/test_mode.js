@@ -270,7 +270,6 @@
     const c = q('#content'); if (!c || A.mode !== 'design') return;
     TM.refreshInbox().then(() => { TM.drawInbox(); TM.tagInferred(); C.renderTree(); });
   };
-  const decideTxt = it => (it.status === 'accepted' ? 'Accepted' : it.status === 'rejected' ? 'Rejected' : 'Pending');
   TM.drawInbox = () => {
     const c = q('#content'); if (!c || A.mode !== 'design') return; const old = q('#calInbox'); if (old) old.remove();
     const mine = TM.inbox.filter(i => i.status === 'pending' && CALSTAGE[i.kind] === A.stage); if (!mine.length) return;
