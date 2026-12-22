@@ -11,8 +11,10 @@ only: 2-D spreading in liner and rib instead of 1-D radial conduction plus fin e
 Domain (half cell, symmetric about the channel centre line x=0 and the rib centre line x=p_n/2):
     liner 0 <= x <= p_n/2, 0 <= y <= t ;  rib w_n/2 <= x <= p_n/2, t <= y <= t + h
     hot face y=0: q = h_g(T)(T0 - T) (Bartz, Picard on h_g);  channel floor and rib side: h_c (T - T_b)
-    rib top: adiabatic (variant A, the march's fin tip assumption) or a 1.0 mm closeout whose channel-side face is
-    cooled and outer face adiabatic (variant B, physical; the closeout thickness is an assumption of this check)
+    rib top: adiabatic (variant A, the march's fin tip assumption) or a closeout whose channel-side face is cooled and
+    outer face adiabatic (variant B). Its thickness is structures.closeout_thickness, or 1.0 mm where the design has none
+A silica layer, a coating, radiation, a film, wall roughness and a heat-load table are part of the march and not of this check. The
+result names the ones the design has in its column `left_out`, and a note is printed, because the two sides then differ in the gas side too.
 Planar: the liner curvature (log factor) is not represented; the march uses ln((r+t)/r) (about 4 % at the throat).
 
 Outputs data/verification/wall2d_<config>.csv and prints the comparison.
@@ -28,7 +30,7 @@ import numpy as np
 import pandas as pd
 import yaml
 from skfem import Basis, BilinearForm, ElementQuad1, FacetBasis, LinearForm, MeshQuad1, asm, solve
-from skfem.helpers import dot, grad
+from skfem.helpers import grad
 
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
@@ -71,8 +73,14 @@ def mesh_halfcell(w, b, t, h, closeout, nx=48, ny_l=16, ny_r=40):
     return m.remove_elements(np.nonzero(~keep)[0]), half_p
 
 
-def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
+def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout, r=None, psi=1.0):
+    """r: radius of the hot face. With it the cell is a sector of the ring, solved in ring coordinates: x is the arc at the channel floor (radius r + t), lengths
+    across scale with J = (r + y)/(r + t), and the channel walls are parallel in space (docs/models/heat-wall-section.md). The mesh returned is the unrolled one,
+    with the temperatures on its nodes. Without r the cell is flat, as in docs/verification/wall-2d-conduction.md: its hot face is (r + t)/r too wide.
+    psi: factor on hc at the channel floor of a curved channel, 1/psi on the closeout face (bsep_sim.heat.curvature)."""
     m, half_p = mesh_halfcell(w, b, t, h, closeout)
+    flat, J0 = m, 1.0 if r is None else r / (r + t)
+    J = (lambda y: 1.0 + 0.0 * y) if r is None else (lambda y: (r + y) / (r + t))
     eps = 1e-12
     f = m.facets_satisfying
     hot = f(lambda X: np.abs(X[1]) < eps, boundaries_only=True)
@@ -82,8 +90,16 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
     if closeout:
         cool.append(f(lambda X: (np.abs(X[1] - (t + h)) < eps) & (X[0] < 0.5 * w + eps), boundaries_only=True))
     cool = np.concatenate(cool)
+    if r is not None and b > 0:                       # facets are found on the unrolled mesh; the solve is on the mapped one with the same numbering
+        X, Y = m.p
+        c = (r + t) * np.arcsin(np.sin(0.5 * w / (r + t)) * (r + t) / (r + np.maximum(Y, t)))
+        X = np.where(X <= 0.5 * w + eps, X * c / (0.5 * w), c + (X - 0.5 * w) * (half_p - c) / (half_p - 0.5 * w))
+        m = MeshQuad1(np.vstack([X, Y]), m.t)
     ib = Basis(m, ElementQuad1())
     fb_hot, fb_cool = FacetBasis(m, ElementQuad1(), facets=hot), FacetBasis(m, ElementQuad1(), facets=cool)
+    yc = np.asarray(fb_cool.global_coordinates())[1]
+    hc = hc * np.where(np.abs(yc - t) < eps, psi, np.where(np.abs(yc - t - h) < eps, 1.0 / psi, 1.0))
+    edge = lambda z: np.sqrt((J(z.x[1]) * z.n[1]) ** 2 + z.n[0] ** 2)          # noqa: E731  true length of an edge over its length in x and y
     T = np.full(ib.N, 0.5 * (gas.t0 + Tb)) * 0 + Tb + 300.0
     for it in range(60):
         Tq = ib.interpolate(T)
@@ -93,15 +109,16 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
 
         @BilinearForm
         def a(u, v, w_):
-            return w_["k"] * dot(grad(u), grad(v))
+            s, a, c = J(w_.x[1]), grad(u), grad(v)
+            return w_["k"] * (a[0] * c[0] / s + a[1] * c[1] * s)
 
         @BilinearForm
         def rob(u, v, w_):
-            return w_["hh"] * u * v
+            return w_["hh"] * u * v * edge(w_)
 
         @LinearForm
         def l_rob(v, w_):
-            return w_["hh"] * w_["Tinf"] * v
+            return w_["hh"] * w_["Tinf"] * v * edge(w_)
 
         K = (asm(a, ib, k=kq) + asm(rob, fb_hot, hh=hg) + asm(rob, fb_cool, hh=hc))
         F = asm(l_rob, fb_hot, hh=hg, Tinf=gas.t0) + asm(l_rob, fb_cool, hh=hc, Tinf=Tb)
@@ -118,16 +135,41 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
 
     @LinearForm
     def flux(v, w_):
-        return w_["hh"] * (w_["Tinf"] - w_["T"]) * v
+        return w_["hh"] * (w_["Tinf"] - w_["T"]) * v * edge(w_)
 
     Q_half = float(asm(flux, fb_hot, hh=hg, Tinf=gas.t0, T=fb_hot.interpolate(T)).sum())
     return dict(T_wg_max=float(Thot.max()), T_wg_mean=float(np.average(Thot)), T_wg_at_channel=float(Thot[np.argmin(xh)]),
                 T_wg_at_rib=float(Thot[np.argmax(xh)]), T_floor_mean=float(T[nf].mean()), T_max=float(T.max()),
-                q_mean=Q_half / half_p, iterations=it + 1, n_nodes=int(ib.N)), T, m
+                q_mean=Q_half / (half_p * J0), iterations=it + 1, n_nodes=int(ib.N)), T, flat
+
+
+def design(cfg_path):
+    """(closeout thickness [m], names of the parts of the design's gas side that the finite-element cell leaves out)."""
+    d = yaml.safe_load(open(cfg_path, encoding="utf-8"))
+    gs = d.get("gas_side") or {}
+    out = [n for k, n in (("deposit", "silica layer"), ("coating", "coating"), ("film", "fuel film")) if d.get(k)]
+    out += [n for k, n in (("radiation", "radiation"), ("roughness", "hot-wall roughness"), ("ratio_table", "heat-load table")) if gs.get(k)]
+    out += ["integral gas side"] if gs.get("model", "bartz") != "bartz" else []
+    return float((d.get("structures") or {}).get("closeout_thickness") or CLOSEOUT), out
+
+
+def note(left_out):
+    """Printed before the result, so that a comparison of unlike walls is not read as an error of the march."""
+    if left_out:
+        print(f"NOTE: this design has {', '.join(left_out)}, which the finite-element wall leaves out. The march includes them, so the two "
+              "do not have the same heat load. Take them out of the design to compare the wall models.", file=sys.stderr)
+
+
+def shown(path):
+    """The name of a design in the results: its path in the repository, or the file name alone when it lies outside."""
+    p = (ROOT / path).resolve()
+    return p.relative_to(ROOT.resolve()).as_posix() if p.is_relative_to(ROOT.resolve()) else p.name
 
 
 def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0):
     cfg_path = ROOT / cfg
+    closeout, left_out = design(cfg_path)
+    note(left_out)
     res, gas = run_engine(cfg_path, scale)
     st = res.regen.arrays()
     ch, con = res.channels, res.contour
@@ -140,10 +182,10 @@ def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0):
         r = float(con.radius(x))
         w, h, t, pitch, b, area, dh = ch.section(x, r)
         hc, Tb = float(st["h_c"][i]), float(st["T_b"][i])
-        row = dict(config=cfg, gas_scale=scale, station=name, x_mm=x * 1e3, w_n_mm=w * 1e3, rib_n_mm=b * 1e3,
+        row = dict(config=shown(cfg), left_out=", ".join(left_out), closeout_mm=closeout * 1e3, gas_scale=scale, station=name, x_mm=x * 1e3, w_n_mm=w * 1e3, rib_n_mm=b * 1e3,
                    t_mm=t * 1e3, h_mm=h * 1e3, h_c=hc, T_b=Tb, march_T_wg=float(st["T_wg"][i]),
                    march_T_wc=float(st["T_wc"][i]), march_q=float(st["q"][i]), march_eta=float(st["eta"][i]))
-        for tag, clo in (("A_fin_tip", 0.0), ("B_closeout", CLOSEOUT)):
+        for tag, clo in (("A_fin_tip", 0.0), ("B_closeout", closeout)):
             out, _, _ = solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, clo)
             row.update({f"{tag}_{k}": v for k, v in out.items()})
         rows.append(row)

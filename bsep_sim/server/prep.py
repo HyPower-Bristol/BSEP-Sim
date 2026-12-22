@@ -227,7 +227,7 @@ def engine_section(res, exaggerate=1.0, show_gas=True, nx=480, ny=420):
                 zmin=float(np.nanmin(Z)), zmax=float(np.nanmax(Z)))
 
 
-def channel_paths(res, xs, ci=0, n_theta_max=64):
+def channel_paths(res, xs, ci=0):
     """(x, y, z) polylines (None-separated) of every channel of circuit ci on its channel-centre radius, spiralling by
     dtheta/dx = tan(helix) / r with the model's own helix function; straight lines when the circuit has no helix."""
     c = res.circuits[ci]

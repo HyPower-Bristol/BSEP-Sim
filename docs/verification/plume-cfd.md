@@ -1,10 +1,21 @@
-# Nozzle and plume CFD, checked against measured free jets
+---
+stage: nozzle
+facts:
+  Compares: "OpenFOAM and the [2-D nozzle flow](../models/fast-cfd.md) with measured free jets, and with each other on the demo nozzle"
+  Result: First shock of a sonic jet 1.3 % from the measurement. A Mach 1.5 jet misses its limits, 9.9 % too far downstream
+  Not covered: UNVALIDATED for a rocket plume. The jets are air, and no measurement of a demo plume exists
+  Command line: "`bsep cfd run DIR --case jet_sonic_medium`"
+  Code: "`bsep_sim/cfd/plume_case.py`, `tools/compare_plume.py`, results in `data/verification/plume/`"
+---
+# Nozzle and plume CFD
 
-**Question:** does the OpenFOAM plume case put the first shock of a jet where it was measured, and how close is the fast plume solver of the app?
+## Question and answer
 
-**Answer:** for a sonic jet, yes, 1.3 % from the measured position on the medium mesh. For a Mach 1.5 jet, no: 9.9 % too far downstream, and still moving as the mesh gets finer. Two limits written before the runs are failed there. For the demo nozzle the OpenFOAM case and the fast solver agree on mass flow and vacuum thrust within 0.8 % and on the first shock within 7 %, with no measurement to compare. The plume stays an indicative result.
+Does the OpenFOAM plume case put the first shock of a jet where it was measured, and how close is the fast plume solver of the app?
 
-**Case:** `bsep_sim/cfd/plume_case.py`, solver `rhoCentralFoam` (OpenFOAM v2606), axisymmetric wedge, time-resolved, one perfect gas, k-omega SST in the free shear layer. Solid walls are frictionless, so the nozzle has no boundary layer. **Data:** [NASA TR R-6](../sources/nozzle/19980228067.md) (1959), distance l on the axis from the exit to the first normal shock.
+For a sonic jet it does, 1.3 % from the measured position on the medium mesh. For a Mach 1.5 jet it does not. The shock is 9.9 % too far downstream, and it still moves as the mesh gets finer. Two limits written before the runs are failed there. For the demo nozzle the OpenFOAM case and the fast solver agree on mass flow and vacuum thrust within 0.8 % and on the first shock within 7 %, with no measurement to compare. The plume stays an indicative result.
+
+The case is written by `bsep_sim/cfd/plume_case.py` for the solver `rhoCentralFoam` (OpenFOAM v2606), axisymmetric wedge, time-resolved, one perfect gas, k-omega SST in the free shear layer. Solid walls are frictionless, so the nozzle has no boundary layer. The data are from [NASA TR R-6](../sources/nozzle/19980228067.md) (1959), distance l on the axis from the exit to the first normal shock.
 
 ## Known before this plan (2026-12-22)
 
@@ -55,7 +66,9 @@ GitHub Actions run 51024379836, OpenFOAM v2606. Records in `data/verification/pl
 
 All six runs were averaged long enough (halves within 1.4 %, limit 2 %) and had a shock in every sample. The reading function now insists on both: a position from a run with a shock in only some samples, or with an average that still moves, reads NOT CHECKED. Every single run also shows its mesh check as NOT CHECKED, because one run is one mesh.
 
-**Hand calculations.** Mach disc of a sonic jet at 0.67 (p0/p_amb)^0.5 exit diameters (Ashkenas and Sherman 1966): p0/p_amb = 9.80 × 1.893 = 18.55, so 0.67 × 4.307 = 2.89 d. For Mach 1.5 the exit is replaced by its sonic throat at the same place, p0/p_amb = 22.0 and area ratio 1.176, which gives 2.90 d. That is a rough estimate, 6 % below the measured value. Demo nozzle: 1-D choked mass flow, and 1-D thrust with the loss for an exit angle of 9.03 deg, 1.3272 × 2287.6 × 0.9938 + 274.1 = 3291 N. The medium run is 0.1 % above the first and 0.8 % below the second, and the 1-D values leave out the curved sonic line and the uneven exit flow.
+### Hand calculations
+
+Mach disc of a sonic jet at 0.67 (p0/p_amb)^0.5 exit diameters (Ashkenas and Sherman 1966): p0/p_amb = 9.80 × 1.893 = 18.55, so 0.67 × 4.307 = 2.89 d. For Mach 1.5 the exit is replaced by its sonic throat at the same place, p0/p_amb = 22.0 and area ratio 1.176, which gives 2.90 d. That is a rough estimate, 6 % below the measured value. Demo nozzle: 1-D choked mass flow, and 1-D thrust with the loss for an exit angle of 9.03 deg, 1.3272 × 2287.6 × 0.9938 + 274.1 = 3291 N. The medium run is 0.1 % above the first and 0.8 % below the second, and the 1-D values leave out the curved sonic line and the uneven exit flow.
 
 ![Demo nozzle and plume, medium mesh](img/plume/demo_plume_medium.png)
 
@@ -77,7 +90,7 @@ The meshes of the plan are too coarse for it. The shock moves upstream with ever
 
 The last step is still −4.9 %, so the 68-cell value is no evidence of agreement. A straight line through the last two points against cell size reaches 2.87 d for a very fine mesh, 7 % below the measured value, and the differences shrink more slowly than a straight line would have them. The case may therefore pass the measured value and end up short of it. The sonic jet, drawn out in the same way from its two meshes, reaches 2.78 d, 4 % below measured, so its pass holds for the medium mesh and is not a mesh-independent result. Which part comes from the shear layer model and which from the numerical scheme is not known.
 
-**Use:** take shock positions from this case as good to about 10 %. Mass flow and thrust hardly depend on the mesh.
+Take shock positions from this case as good to about 10 %. Mass flow and thrust hardly depend on the mesh.
 
 ### Reading function changed once more
 
@@ -94,9 +107,13 @@ The result files were read again after the correction described below, and the c
 
 The `fast` values are three states of the iteration, taken after different numbers of steps, because the plume does not settle. `fine` is one state. The reading error of the two measured points is about ±0.05, or 2.5 %. `fine` is the better setting for the shock position.
 
-**Correction.** The first version of this page, and the report made with it, said that `fine` puts the first shock at 0.84 d and is wrong by more than half. That was a fault of the reading function `shock_position` and the solver was right. There are two pressure rises on the axis. A weak one at 0.84 d belongs to the internal shock of a conical nozzle: it starts where the throat arc meets the cone (x/d = −0.21), runs in a straight line to the axis, and is present in all three solutions, as a factor of 1.17 at `fast`, 2.05 at `fine` and 1.15 in the OpenFOAM time average, at 0.82, 0.84 and 0.87 d. The normal shock is the rise by a factor of about 15 behind it. The function took the first rise above a factor of two, which only `fine` reached. It now takes the first rise with at least half of the largest rise of ln p. The rule for the free jets gives the same values as before, because a uniform exit flow has no internal shock.
+### Correction to the reading function
 
-**Flow inside the nozzle at `fine` is not affected by the plume.** JPL 30-15 nozzle:
+The first version of this page, and the report made with it, said that `fine` puts the first shock at 0.84 d and is wrong by more than half. That was a fault of the reading function `shock_position` and the solver was right. There are two pressure rises on the axis. A weak one at 0.84 d belongs to the internal shock of a conical nozzle. It starts where the throat arc meets the cone (x/d = −0.21) and runs in a straight line to the axis. It is present in all three solutions, as a factor of 1.17 at `fast`, 2.05 at `fine` and 1.15 in the OpenFOAM time average. Those lie at 0.82, 0.84 and 0.87 d. The normal shock is the rise by a factor of about 15 behind it. The function took the first rise above a factor of two, which only `fine` reached. It now takes the first rise with at least half of the largest rise of ln p. The rule for the free jets gives the same values as before, because a uniform exit flow has no internal shock.
+
+### Flow inside the nozzle
+
+At `fine` the plume does not affect it, shown on the JPL 30-15 nozzle.
 
 | | Nozzle only | With plume |
 |---|---|---|

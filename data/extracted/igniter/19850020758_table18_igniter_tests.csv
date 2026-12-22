@@ -1,0 +1,24 @@
+# source: Lawver, Rousar and Wong, "Ignition Characterization of LOX/Hydrocarbon Propellants", NASA CR-171884, Aerojet TechSystems, 30 April 1985, NTRS 19850020758
+# page: PDF p.116 (printed p.107), Table XVIII "Task III Igniter Test Results". Oxygen gas / ethanol torch, chamber and throat diameter 0.200 in (printed p.23 and Table VI)
+# method: typed from 260 dpi page image, rotated. Test 113 has no ignition asterisk in the table but a hot chamber pressure and a c*, so it is entered as lit
+# units: supply pressures and pc psia, temperatures F, flows lb/s, pd_cold lbf/in, ffc % of the fuel used as film coolant, cstar ft/s. pc is the cold-flow pressure where lit = 0
+# spark energy 50 mJ. The table prints a spark rate of 30 per second, the text (printed p.79) 300 per second
+test,p_ox,p_fuel,T_ox,T_fuel,pc,mdot_ox,mdot_fuel,mdot_fuel_core,mr_overall,mr_core_hot,mr_core_cold,pd_cold,ffc,cstar,lit
+101,334,,78,,29.8,0.0213,,,,,,6.0,,,
+103,335,219,74,57,31.5,0.0214,0.0426,0.00142,0.502,,15.0,6.3,96.7,,0
+104,335,219,74,57,31.0,0.0214,0.0423,0.00142,0.505,,15.0,6.3,96.6,,0
+105,329,223,61,52,32.0,0.0213,0.0430,0.00145,0.495,,14.7,6.4,96.7,,0
+106,334,222,61,52,32.7,0.0216,0.0438,0.00143,0.493,,15.0,6.5,96.7,,0
+107,203,224,59,51,88.5,0.0131,0.0323,0.00129,0.405,10.0,8.28,3.95,96.0,1971,1
+108,308,304,61,51,32.1,0.0199,0.0521,0.00175,0.381,,11.3,6.4,96.6,,0
+109,336,229,66,56,32.7,0.0217,0.0410,0.00146,0.529,,14.8,6.5,96.4,,0
+110,349,328,66,56,135,0.0226,0.0391,0.00154,0.577,14.5,11.8,6.8,96.0,2212,1
+111,354,289,66,56,35.0,0.0228,0.0426,0.00168,0.534,,13.6,7.0,96.0,,0
+112,339,317,64,56,138,0.0219,0.0372,0.00148,0.588,14.7,11.6,6.4,96.0,2361,1
+113,335,228,63,55,130,0.0216,0.0221,0.00156,0.979,13.8,9.8,6.5,92.9,3014,1
+114,328,225,63,55,131,0.0211,0.0213,0.00152,0.992,13.8,9.7,6.4,92.8,3129,1
+115,193,226,61,55,110,0.0125,0.0229,0.00169,0.545,7.4,5.6,4.7,92.6,3117,1
+116,444,226,64,55,153,0.0287,0.0193,0.00134,1.48,21.3,13.5,8.6,93.0,3223,1
+117,331,309,63,56,161,0.0214,0.0258,0.00189,0.829,11.3,8.25,6.2,92.7,3456,1
+118,333,139,64,56,31.9,0.0215,0.0198,0.00161,1.086,,13.4,6.3,91.9,,0
+119,329,139,63,56,109,0.0213,0.0129,0.000853,1.65,24.9,13.4,6.3,93.4,3226,1
