@@ -13,7 +13,7 @@ Joint model of NASA TM-106943 (Chambers 1995), with its equation numbers:
   temperature   preload change K_b K_j/(K_b + K_j) L (e_flange - e_bolt) (Eq 10, with the thermal strains of both)
 The pressure load is p pi/4 D_seal^2, the end load of a closed vessel. It is an upper value for a joint in front of an open nozzle.
 Factors on the pressure: proof 1.5 against yield, burst 2.5 against ultimate (NASA JSC 65828, as in survival.py).
-Flange ring: loose ring under the bolt load at the bolt circle and its reaction at the seal, ASME VIII-1 Appendix 2 factor Y (nozzle/extension_structure.py).
+Flange ring: flat free ring under the bolt load at the bolt circle and its reaction at the seal, exact plate solution (`ring_stress`, derived on the page).
 O-ring: squeeze 8 to 32 % (NASA SP-8119, section 2.5.1.1.1), groove fill below 100 % because rubber does not compress.
 
 Not modelled: prying and rotation of the flange, shear, bending and fatigue of the bolts, uneven heating, leak rate, creep. UNVALIDATED: no joint test is held."""
@@ -26,17 +26,18 @@ NUT_FACTOR = (0.11, 0.15)
 SF_SEPARATION = 1.4
 SQUEEZE = (0.08, 0.32)
 HEAD = 1.5                      # bearing diameter of a typical aerospace bolt head over its nominal diameter, TM-106943 page 13
-PITCH = {"M3": 0.5e-3, "M4": 0.7e-3, "M5": 0.8e-3, "M6": 1.0e-3, "M8": 1.25e-3, "M10": 1.5e-3, "M12": 1.75e-3, "M16": 2.0e-3}      # ISO 261 coarse
+PITCH = {"M3": 0.5e-3, "M4": 0.7e-3, "M5": 0.8e-3, "M6": 1.0e-3, "M8": 1.25e-3, "M10": 1.5e-3, "M12": 1.75e-3, "M16": 2.0e-3}      # coarse sizes of ISO 4014, 4017 and 4762, checked against the tables of the open part library bd_warehouse 0.4.0
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
 
 
-def tensile_area(d, pitch, k=0.9382):
-    """Tensile stress area of a thread: pi/4 (d - k p)^2, k = 0.9382 for ISO metric threads (ISO 898-1), 0.9743 for inch threads (TM-106943 Eq 4)."""
+def tensile_area(d, pitch, k=0.9743):
+    """Tensile stress area of a thread: pi/4 (d - 0.9743 p)^2, TM-106943 Eq 4. Printed for inch threads. Metric threads have a rounder root and about 1 % more area, so this is the safe side."""
     return math.pi / 4.0 * (d - k * pitch) ** 2
 
 
 def joint_stiffness(E, d, L, angle=45.0):
-    """Clamped plates of one bolt, two cones from a head of 1.5 d. 45 degrees is Eq 33."""
+    """Clamped plates of one bolt, two cones from a head of 1.5 d: NASA/TM-20250005284 Eq F.27, twice in series. 45 degrees is Eq 33 of TM-106943. 30 is "the popular value" (page 20
+    of TM-20250005284, which gives 21.8 to 36 degrees for measured joints)."""
     a = math.tan(math.radians(angle))
     return math.pi * E * d * a / (2.0 * math.log(5.0 * (a * L + 0.5 * d) / (a * L + 2.5 * d)))
 
@@ -57,10 +58,16 @@ def torque_preload(T, d, spread=PRELOAD_SPREAD, relaxation=RELAXATION, nut=NUT_F
     return preload(T / (nut[1] * d), spread, relaxation)[0], preload(T / (nut[0] * d), spread, relaxation)[1]
 
 
+def ring_stress(W, d_bc, d_reaction, d_in, d_out, h, nu=0.3):
+    """Hoop bending stress at the bore of a flat ring, free at both edges, with the load W on the bolt circle and its reaction on the seal circle. Thin plate, exact:
+    s = 3 W/(2 pi h^2) (1 + nu) [2 K^2/(K^2 - 1) ln(r2/r1) + (1 - nu)/(1 + nu) (r2^2 - r1^2)/(r_o^2 - r_i^2)] with K = r_o/r_i. Bolts between the seal and the rim."""
+    a, b, r1, r2 = 0.5 * d_in, 0.5 * d_out, *sorted((0.5 * d_reaction, 0.5 * d_bc))
+    return 3.0 * W / (2.0 * math.pi * h * h) * (2.0 * (1.0 + nu) * b * b * math.log(r2 / r1) + (1.0 - nu) * (r2 * r2 - r1 * r1)) / (b * b - a * a)
+
+
 def ring_thickness(W, d_bc, d_reaction, d_in, d_out, allow):
-    """Thickness at which the ring stress of flange_ring_stress equals `allow`."""
-    from bsep_sim.nozzle.extension_structure import flange_ring_stress
-    return math.sqrt(flange_ring_stress(W, d_bc, d_reaction, d_in, d_out, 1.0) / allow)
+    """Thickness at which `ring_stress` equals `allow`."""
+    return math.sqrt(ring_stress(W, d_bc, d_reaction, d_in, d_out, 1.0) / allow)
 
 
 def _row(id, label, status, margin=None, value=None, limit=None, unit="", why=""):
@@ -109,9 +116,8 @@ def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, 
     rows.append(_row("temperature", "Preload change when hot", PASS if dstrain is not None else NOT, why="" if dstrain is not None else "T_flange and T_bolt are not given, so the margins are those of a cold joint"))
     if hot:
         rows[-1].update(status=NOT, why=hot)
-    from bsep_sim.nozzle.extension_structure import flange_ring_stress
     W = n * max(hi + proof * q * F, proof * F)
-    s = flange_ring_stress(W, j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, min(t1, j.mate_thickness or t1))
+    s = ring_stress(W, j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, min(t1, j.mate_thickness or t1))
     rows.append(_ms("flange", "Flange ring, yield at proof pressure", Sy, s, "Pa"))
     rows.append(_ms("spacing", "Bolt heads fit round the circle", math.pi * j.bolt_circle, n * HEAD * d, "m"))
     edge = min(j.outer_diameter - j.bolt_circle, j.bolt_circle - j.seal_diameter)

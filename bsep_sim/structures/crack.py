@@ -6,8 +6,8 @@ Flaw       half ellipse, depth a, half length c, a/c fixed, at the hot face, ope
            limit of the stress-intensity equation, which is close to a leak.
 Load       strain range of the hot face eps_th(T_wg) - eps_th(T_coolant), both in-plane directions held by the closeout (the cycle of station.py at the surface).
            Stress range E de/(1 - nu), at most S_y hot + S_y cold. The rest of the strain is plastic.
-Driving    dJ = 2 pi F^2/Q a [ds^2/(2 E) + (5.0/3.2) ds de_p]. F and Q of Newman and Raju for tension (NASA TM-85793, Eqs 2, 13 to 19). 3.2 and 5.0 are the elastic and
-           plastic factors of Dowling for a half circle. Full range = bound. `tension` counts only the part of the cycle above zero stress, S_y cold.
+Driving    dJ = 2 pi F^2/Q a [ds^2/(2 E) + h0 ds de_p]. F and Q of Newman and Raju for tension (NASA TM-85793, Eqs 2, 13 to 19). h0 = 3 sqrt(n)/4 of Dowling (NASA
+           CR-179474, Eqs 41b and 42, page 18 for a half-circular surface crack), with the effective plastic strain 2 de_p of equal strain in both directions. Full range = bound. `tension` counts only the part of the cycle above zero stress, S_y cold.
 Growth     trend lines of da/dN against dJ for wrought IN718, Fig 12 of Orange (NASA TM-106490), read off the figure, 538 to 649 C. Up to 538 C the line at
            538 C. Above, the faster of it and the line of slow cycles near 650 C, because slow cycles let the crack grow with time. No data above 649 C.
 Fracture   K at the end depth under S_y cold against 93 MPa m^0.5, wrought sheet at room temperature (NASA CR-101942, Table 22: 84.9 ksi in^0.5).
@@ -24,7 +24,6 @@ LINES = {"538C, 0.6 cycles/min": ((2.61e-3, 3.72e-4), (1.096e-1, 1.18e-1)), "593
          "649C, 10 cycles/min": ((4.23e-3, 1.67e-3), (5.50e-2, 2.31e-2)), "650 to 480C gradient": ((7.28e-3, 1.96e-2), (6.93e-2, 1.94e-1))}
 COOL, SLOW = "538C, 0.6 cycles/min", "650 to 480C gradient"
 T_COOL, T_END = 811.15, 922.15
-PLASTIC = 5.0 / 3.2
 A_END = 0.8
 K_IC = 84.9 * 1.0988 * 1e6                    # Pa m^0.5
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
@@ -60,8 +59,22 @@ def held(dJ, T):
     return 1 if x > min(LINES[n][1][0] for n in names) else -1 if x < max(LINES[n][0][0] for n in names) else 0
 
 
-def driving(a, a_c, t, ds, dep, E):
-    return 2.0 * math.pi * shape(a_c, min(a / t, A_END)) * a * (ds * ds / (2.0 * E) + PLASTIC * ds * dep)
+def exponent(Sy, Su):
+    """n of e_p ~ s^n through the 0.2 % yield strength and the tensile strength, reached at the true plastic strain 1/n (Considere): (ln(500/n) - 1)/n = ln(Su/Sy)."""
+    from scipy.optimize import brentq
+    if not Su > Sy:
+        raise ValueError("the tensile strength must be above the yield strength")
+    return brentq(lambda n: (math.log(500.0 / n) - 1.0) / n - math.log(Su / Sy), 1.0, 183.0)
+
+
+def plastic_factor(n):
+    """h0 of NASA CR-179474 Eq 41b, plane strain. For a half-circular surface crack it met finite elements at n = 10 and was 8 % above them at n = 20."""
+    return 0.75 * math.sqrt(n)
+
+
+def driving(a, a_c, t, ds, dep, E, n=15.0):
+    """dJ, J/m2. Eq 42: J/Je = 1 + h0 (E'/E)(effective plastic / effective elastic strain) with Je = K^2/E', the elastic part taken without the (1 - nu^2) of plane strain."""
+    return 2.0 * math.pi * shape(a_c, min(a / t, A_END)) * a * (ds * ds / (2.0 * E) + plastic_factor(n) * ds * dep)
 
 
 def cycle(deps, E, nu, Sy_hot, Sy_cold, part="full"):
@@ -73,15 +86,15 @@ def cycle(deps, E, nu, Sy_hot, Sy_cold, part="full"):
     return ds, dep
 
 
-def fires(a0, a_c, t, T, ds, dep, E, n=400):
+def fires(a0, a_c, t, T, ds, dep, E, n=15.0, steps=400):
     """(fires from depth a0 to 0.8 t, share of the growth beyond the data). inf when nothing drives it."""
     end = A_END * t
     if a0 >= end:
         return 0.0, 0.0
     if ds <= 0.0:
         return math.inf, 0.0
-    a = np.geomspace(a0, end, n)
-    J = [driving(x, a_c, t, ds, dep, E) for x in a]
+    a = np.geomspace(a0, end, steps)
+    J = [driving(x, a_c, t, ds, dep, E, n) for x in a]
     g = np.array([rate(j, T) for j in J])
     w = np.array([held(j, T) for j in J])
     f = 1.0 / g
@@ -90,14 +103,14 @@ def fires(a0, a_c, t, T, ds, dep, E, n=400):
     return float(N[up[0]] if len(up) else N[-1]), float(np.mean(w != 0))
 
 
-def allowable(n_fires, a_c, t, T, ds, dep, E, a_min=1e-6):
+def allowable(n_fires, a_c, t, T, ds, dep, E, n=15.0, a_min=1e-6):
     """Largest starting depth that takes at least n_fires to 0.8 t. 0 when even a_min does not."""
-    if fires(a_min, a_c, t, T, ds, dep, E)[0] < n_fires:
+    if fires(a_min, a_c, t, T, ds, dep, E, n)[0] < n_fires:
         return 0.0
     lo, hi = a_min, A_END * t
     for _ in range(50):
         m = math.sqrt(lo * hi)
-        lo, hi = (m, hi) if fires(m, a_c, t, T, ds, dep, E)[0] >= n_fires else (lo, m)
+        lo, hi = (m, hi) if fires(m, a_c, t, T, ds, dep, E, n)[0] >= n_fires else (lo, m)
     return lo
 
 
@@ -117,6 +130,7 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
     if not cfg.liner.startswith("IN718"):
         return dict(out, status=NOT, why=f"growth data are held for IN718 only, the liner is {cfg.liner}", worst=None)
     Sc, st = al.yield_strength(s.T_start, s.tensile_condition, True), {}
+    cold = al.tensile(s.T_start, s.tensile_condition, True)
     for c in res.circuits:
         for leg in c["legs"]:
             st.update({round(float(x), 9): (float(b), float(c["channels"].section(float(x), float(res.contour.radius(float(x))))[2])) for x, b in zip(leg.x, leg.T_b)})
@@ -127,13 +141,15 @@ def assess(res, depth=None, aspect=1.0, n_fires=None):
         E, nu = al.youngs_modulus(0.5 * (r.T_wg + r.T_wc), s.modulus_condition, True), r.stress.nu
         row = dict(x=float(r.x), T_wg=float(r.T_wg), t=t, strain=deps)
         if r.T_wg <= T_END:
-            Sh = al.tensile(r.T_wg, s.tensile_condition, True)["Sy"]
+            hot = al.tensile(r.T_wg, s.tensile_condition, True)
+            Sh = hot["Sy"]
+            m = row["exponent"] = max(exponent(q["Sy"], q["Su"]) for q in (cold, hot))          # the larger one drives the crack harder
             for part in ("full", "tension"):
                 ds, dep = cycle(deps, E, nu, Sh, Sc, part)
                 k = "" if part == "full" else "_tension"
-                row["allowable" + k] = allowable(n, aspect, t, r.T_wg, ds, dep, E)
+                row["allowable" + k] = allowable(n, aspect, t, r.T_wg, ds, dep, E, m)
                 if depth is not None:
-                    row["fires" + k], row["beyond" + k] = fires(depth, aspect, t, r.T_wg, ds, dep, E)
+                    row["fires" + k], row["beyond" + k] = fires(depth, aspect, t, r.T_wg, ds, dep, E, m)
                 if part == "full":
                     row.update(stress=ds, plastic=dep)
             row["K_end"] = Sc * math.sqrt(math.pi * A_END * t * shape(aspect, A_END))

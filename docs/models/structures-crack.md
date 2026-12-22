@@ -23,18 +23,26 @@ The flaw is half an ellipse at the hot face, with depth \(a\) and half length \(
 What drives a crack in metal that yields is the range of the J-integral.
 
 \[
-\Delta J = 2 \pi \frac{F^2}{Q} \, a \left( \frac{\Delta\sigma^2}{2 E} + \frac{5.0}{3.2} \, \Delta\sigma \, \Delta\varepsilon_p \right) \tag{2}
+\Delta J = 2 \pi \frac{F^2}{Q} \, a \left( \frac{\Delta\sigma^2}{2 E} + h_0 \, \Delta\sigma \, \Delta\varepsilon_p \right), \qquad h_0 = \frac{3 \sqrt{n}}{4} \tag{2}
 \]
 
-\(F\) and \(Q\) are the equations of [@newman1984stress] for a surface crack in tension. The worse of the deepest point and the surface is taken. The ratio 5.0/3.2 is the factor of Dowling for the plastic part over the one for the elastic part, for a half circle ([@dowling1977crack]).
+\(F\) and \(Q\) are the equations of [@newman1984stress] for a surface crack in tension. The worse of the deepest point and the surface is taken. The plastic part is Eq. 42 with Eq. 41b of [@dowling1986jintegral], which the report compares with finite elements for a half-circular surface crack. The equation asks for the effective plastic strain. In a wall held in both directions that is twice \(\Delta\varepsilon_p\), and the 2 is already in Eq. (2).
+
+The exponent \(n\) says how the metal hardens, \(\varepsilon_p \propto \sigma^n\). It follows from the yield strength at 0.2 % and the tensile strength \(S_u\), which a bar reaches when its plastic strain is \(1/n\).
+
+\[
+\frac{1}{n} \left( \ln \frac{500}{n} - 1 \right) = \ln \frac{S_u}{S_y} \tag{3}
+\]
+
+The larger value of the cold and the hot wall is taken. IN718 has 13 to 18.
 
 The growth in one fire follows from lines through tests on wrought IN718 ([@orange1994elevated], Fig. 12), each of the form
 
 \[
-\frac{da}{dN} = r_0 \left( \frac{\Delta J}{J_0} \right)^{n} \tag{3}
+\frac{da}{dN} = r_0 \left( \frac{\Delta J}{J_0} \right)^{m} \tag{4}
 \]
 
-| Line | \(J_0\), MPa m | \(r_0\), mm | \(n\) | Used |
+| Line | \(J_0\), MPa m | \(r_0\), mm | \(m\) | Used |
 |---|---:|---:|---:|---|
 | 538 °C, 0.6 cycles a minute | 0.00261 | 0.000372 | 1.54 | up to 538 °C |
 | 650 to 480 °C along the crack, slow cycles | 0.00728 | 0.0196 | 1.02 | above 538 °C, when it is the faster of the two |
@@ -56,6 +64,8 @@ Near 650 °C slow cycles let the crack grow about seven times faster than quick 
 | No growth data above 922 K | hotter stations read NOT CHECKED. The wall there is weaker and the crack grows faster |
 | The whole cycle opens the crack | a bound. The hot half of the cycle presses the crack shut |
 | Only the tensile part opens it | given beside the bound, for comparison |
+| The exponent comes from a single pull, and cycles can change it | not known by how much |
+| The report asks for care when the metal is also pulled along the crack, as here | no finite-element result for that case is held |
 | The closeout does not give way | the strain is on the high side for a thin closeout |
 | Below the lowest measured growth the line is carried on | the share of the depths where this happens is printed. Very small cracks can grow faster than such a line |
 | Above the highest measured growth the count stops | the flaw counts as through the wall there |
@@ -92,7 +102,8 @@ The demo engine, 3 fires:
 | Check | Result |
 |---|---|
 | Shape factors for a long shallow crack and a small half circle, by hand | 1.13 and 0.73, same |
-| Elastic part of Eq. (2) against Dowling's 3.2 for a half circle | 2.76 at the deepest point, 3.34 at the surface |
+| Eq. (2) against the five finite-element points of Fig. 9 of [@dowling1986jintegral], half circle, \(n\) = 10 | 3 to 5 % below them |
+| Elastic part against Table and Eq. 29 of the same report, deepest point | 0.439 against 0.434 |
 | Fires for a power law without thickness, against the closed form | within 0.2 % |
 | Hand calculation in four steps (`bsep handcalc`) | lines up |
 
@@ -110,5 +121,3 @@ The points belong to the same tests as the line, so this does not confirm the li
 ## References
 
 <!-- references -->
-
-Dowling's factors are from memory and the paper was not read again.

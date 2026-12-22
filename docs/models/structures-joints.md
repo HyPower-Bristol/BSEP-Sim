@@ -52,7 +52,19 @@ where 1.4 is the value of the report for pressure joints. A difference in temper
 \Delta P = \frac{K_b K_j}{K_b + K_j} L \, (\varepsilon_{flange} - \varepsilon_{bolt}) \tag{6}
 \]
 
-and each check takes it only where it hurts. The flange is a loose ring that the bolts pull down outside the seal. Its hoop stress is \(Y M / (h^2 B)\) with the factor \(Y\) of ASME VIII-1 Appendix 2, as for the [nozzle extension](nozzle-extension.md#structural-checks).
+and each check takes it only where it hurts. The flange is a flat ring that the bolts pull down outside the seal. Thin-plate theory gives the hoop stress at its bore. Between the seal and the bolts each metre of circle carries the shear \(W / (2 \pi r)\), so the slope \(\varphi\) of the ring follows
+
+\[
+\varphi'' + \frac{\varphi'}{r} - \frac{\varphi}{r^2} = - \frac{W}{2 \pi r D}, \qquad M_r = D \left( \varphi' + \nu \frac{\varphi}{r} \right) \tag{7}
+\]
+
+and elsewhere the same with no load. With \(M_r = 0\) at the bore \(r_i\) and the rim \(r_o\), and \(\varphi\) and \(M_r\) continuous at the seal \(r_1\) and the bolts \(r_2\), the stress at the bore is
+
+\[
+\sigma = \frac{3 W}{2 \pi h^2} \, \frac{2 (1 + \nu) \, r_o^2 \ln (r_2 / r_1) + (1 - \nu) (r_2^2 - r_1^2)}{r_o^2 - r_i^2} \tag{8}
+\]
+
+with \(W\) the load of all bolts and \(h\) the thickness.
 
 | Symbol | Meaning | Unit |
 |---|---|---|
@@ -72,7 +84,8 @@ and each check takes it only where it hurts. The flange is a loose ring that the
 |---|---|
 | The pressure is the highest the jacket can see, unless `pressure` is given | on the safe side for a joint that only sees the chamber |
 | End load of a closed vessel | too high for a joint in front of an open nozzle |
-| The report takes \(\alpha\) = 45°, which makes the plates too stiff | the bolts use 30° ([@shigley2015mechanical]). Separation and heat use 45°, the unsafe side for them |
+| The report takes \(\alpha\) = 45°, which makes the plates too stiff | the bolts use 30°, "the popular value" of [@nasa2025preloaded], page 20, which quotes 21.8 to 36° from tests. Separation and heat use 45°, the unsafe side for them |
+| Metric threads take the stress area of inch threads, 0.9743 pitches off the diameter | about 1 to 2 % too small, the safe side |
 | The flange ring is loaded evenly round the circle | few bolts far apart let it bow between them, and that is not calculated. NASA advises many bolts ([@nasa1976couplings]) |
 | Bolt head 1.5 times the bolt diameter | heads must fit round the circle, and between the seal and the rim |
 | Bolt strength is your input | it is used at the temperature you had in mind when you gave it |
@@ -114,7 +127,7 @@ The joint above on the demo engine, with a made-up flange, at 60 bar:
 |---|---:|
 | Bolt, yield at proof pressure | +0.08 |
 | Bolt, ultimate at burst pressure | +0.34 |
-| Joint stays closed | +3.39 |
+| Joint stays closed | +3.34 |
 | Flange ring, yield at proof pressure | +0.05 |
 
 ## Verification
@@ -122,7 +135,9 @@ The joint above on the demo engine, with a made-up flange, at 60 bar:
 | Check | Result |
 |---|---|
 | Stress area, nominal, smallest and largest preload of 13 bolt sizes in two steels, Tables I and II of the report | within 0.8 % |
-| Metric stress areas against the values of ISO 898-1 | within 0.5 % |
+| Stiffness of the plates against Eq. F.27 of [@nasa2025preloaded] for two cones in series | same |
+| Ring stress, Eq. (8), against a numerical solution of Eq. (7) for five rings | same |
+| Eq. (8) with the loads at the two edges against the constants 0.66845 and 5.71690 of the loose ring flange in the [nozzle extension](nozzle-extension.md#structural-checks) | same to five digits |
 | Stiffness of the plates against a finite-element solution, grips of 1.5, 3 and 5 diameters. The limit of 30 % was written beforehand | 45°: 1.61, 1.69 and 1.70 times the solution, **FAILED**. 30°: 1.20, 1.16 and 1.11 times, inside |
 | Hand calculation of the pressure load, the share on the bolt and the ring stress (`bsep handcalc`) | lines up |
 
@@ -135,5 +150,3 @@ None. No test of a joint with known bolt loads or a known opening pressure is he
 ## References
 
 <!-- references -->
-
-The stiffness formula with 30° and the ASME factor \(Y\) are from memory of the books and were not read again. The formula is checked by the finite-element solution above, and \(Y\) by a plate solution in the tests of the nozzle extension.

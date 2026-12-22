@@ -45,11 +45,38 @@ def test_stress_intensity_limits():
     assert math.sqrt(C.shape(1.0, 0.8)) > math.sqrt(C.shape(1.0, 0.0))
 
 
-def test_the_elastic_factor_agrees_with_dowlings():
-    """dJ = 3.2 dW a for a half circle. Newman and Raju give 2 pi F^2/Q = 2.76 at the deepest point and 3.34 at the surface."""
+def test_plastic_part_against_the_finite_elements_in_the_report():
+    """NASA CR-179474 Fig 9, half-circular surface crack, uniaxial, n = 10, alpha = 0.25, nu = 0.3: J/Je at five strains, read off the figure to about 0.02."""
+    from scipy.optimize import brentq
+    for x, fe in ((0.72, 1.08), (0.78, 1.11), (0.85, 1.16), (1.07, 1.43), (1.33, 1.85)):
+        s = brentq(lambda s: s + 0.25 * s ** 10 - x, 0.0, 3.0)
+        assert 1.0 + C.plastic_factor(10.0) / (1 - 0.3 ** 2) * 0.25 * s ** 9 == pytest.approx(fe, rel=0.05)
+    assert C.plastic_factor(16.0) == 3.0
+
+
+def test_plastic_part_uses_the_effective_strain_of_a_biaxial_wall():
+    """J/Je = 1 + h0 (2 de_p)/(ds/E) with Je = K^2/E."""
+    kw = (1e-4, 1.0, 1e-3, 1.8e9)
+    J0, J1 = C.driving(*kw, 0.0, 1.8e11, 16.0), C.driving(*kw, 2e-3, 1.8e11, 16.0)
+    assert J1 / J0 == pytest.approx(1.0 + 3.0 * 2 * 2e-3 / 0.01)
+
+
+def test_exponent_from_the_strengths():
+    """A bar of true stress K e^(1/n): its largest load is at the strain 1/n."""
+    n, K = 12.0, 2.0e9
+    e = np.linspace(0.002, 0.3, 200001)
+    load = K * e ** (1 / n) * np.exp(-e)
+    assert e[load.argmax()] == pytest.approx(1 / n, abs=1e-4) and C.exponent(K * 0.002 ** (1 / n), load.max()) == pytest.approx(n, rel=1e-6)
+    with pytest.raises(ValueError):
+        C.exponent(1e9, 1e9)
+
+
+def test_the_elastic_part_agrees_with_dowlings():
+    """F^2/Q at the deepest point of a half circle: 0.439, and 0.434 in NASA CR-179474 page 12. The surface point is the worse one."""
     q = 2.464
-    deep, surf = 2 * math.pi * 1.04 ** 2 / q, 2 * math.pi * (1.1 * 1.04) ** 2 / q
-    assert deep < 3.2 < surf and C.driving(1e-6, 1.0, 1.0, 1e9, 0.0, 2e11) == pytest.approx(surf * 1e18 / 4e11 * 1e-6, rel=1e-6)
+    surf = 2 * math.pi * (1.1 * 1.04) ** 2 / q
+    assert 1.04 ** 2 / q == pytest.approx(0.434, rel=0.015)
+    assert C.driving(1e-6, 1.0, 1.0, 1e9, 0.0, 2e11) == pytest.approx(surf * 1e18 / 4e11 * 1e-6, rel=1e-6)
 
 
 def test_life_against_the_closed_form():

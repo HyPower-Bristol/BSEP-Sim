@@ -1365,7 +1365,7 @@ def _flaw(res):
     r = next(q for q in o["rows"] if q["x"] == o["x_fires"])
     from bsep_sim.structures import allowables as al_
     E = al_.youngs_modulus(r["T_wg"] - 20.0, s.modulus_condition, True)
-    W = r["stress"] ** 2 / (2.0 * E) + 5.0 / 3.2 * r["stress"] * r["plastic"]
+    W = r["stress"] ** 2 / (2.0 * E) + 0.75 * math.sqrt(r["exponent"]) * r["stress"] * r["plastic"]
     a0, a1, m, N, q = s.flaw.depth, 0.8 * r["t"], 4, 0.0, 1.0 + 1.464 * s.flaw.aspect ** 1.65
     k = (a1 / a0) ** (1.0 / m)
     for i in range(m):
@@ -1377,8 +1377,8 @@ def _flaw(res):
         if r["T_wg"] > 811.15:
             g = max(g, 1.96e-2 * (J / 7.28e-3) ** 1.017)
         N += a * 1e3 * math.log(k) / g
-    return [_mk("Flaw growth", f"Fires from {1e3 * a0:.3g} mm to 0.8 of the wall, x = {1e3 * r['x']:.0f} mm", "four steps in ln(a): dN = a dln(a)/(C dJ^n), dJ = 2 pi F^2/Q a [ds^2/2E + (5.0/3.2) ds de_p]",
-                {"stress range": _v(r["stress"] / 1e6, "MPa"), "plastic strain range": _v(100 * r["plastic"], "%"), "wall": _v(1e3 * r["t"], "mm"), "hot face": _v(r["T_wg"], "K")}, N, o["fires"], "fires",
+    return [_mk("Flaw growth", f"Fires from {1e3 * a0:.3g} mm to 0.8 of the wall, x = {1e3 * r['x']:.0f} mm", "four steps in ln(a): dN = a dln(a)/(C dJ^n), dJ = 2 pi F^2/Q a [ds^2/2E + 0.75 sqrt(n) ds de_p]",
+                {"stress range": _v(r["stress"] / 1e6, "MPa"), "plastic strain range": _v(100 * r["plastic"], "%"), "hardening exponent": _v(r["exponent"]), "wall": _v(1e3 * r["t"], "mm"), "hot face": _v(r["T_wg"], "K")}, N, o["fires"], "fires",
                 "Within 10 %: four steps for a curve, and the exponents to three digits.", (0.9, 1.1))]
 
 
