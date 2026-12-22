@@ -109,8 +109,8 @@ _FIG412_LF60 = ((10.0, 0.962), (20.0, 0.967), (30.0, 0.971), (40.0, 0.9725))
 _FIG412_MERGED = {85: 0.990, 100: 0.9915}
 
 
-SP125_NOTE = ("against the 2-D Euler solver the chart reads 0.004 high at 85 % length and area ratio 6, 0.002 low at area ratio 20, and 0.003 to 0.004 low at "
-              "100 % length. UNVALIDATED")       # data/validation/wall_flow_euler.csv
+SP125_NOTE = ("against the 2-D Euler solver the chart reads 0.004 high at 85 % length and area ratio 6, 0.002 low at area ratio 20, 0.003 to 0.004 low at "
+              "100 % length, and at 60 % length equal at area ratio 10 and 0.002 low at 20. UNVALIDATED")       # data/validation/wall_flow_euler.csv
 
 
 def divergence_efficiency_sp125(l_frac, eps):
