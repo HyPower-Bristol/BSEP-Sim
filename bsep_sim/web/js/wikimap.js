@@ -145,6 +145,7 @@ const WIKIMAP = {
   'sens-table': ['models/sensitivity-presets/#sensitivity', 'Central differences and elasticities.'],
   'preset-resize': ['models/sensitivity-presets/#preset-resize', 'Resize only: new thrust or chamber pressure, shape ratios kept.'],
   'preset-reuse': ['models/sensitivity-presets/#preset-reuse', 'Hold the injector flow area and predict a fire.'],
+  'design-diff': ['models/design-report/#design-diff', 'Every input that differs between two designs, after both are read with their defaults.'],
   'safety-case': ['models/safety-case/', 'The design checks sorted by what failed and what is still open. It gives no approval.'],
   'datasheet': ['models/sensitivity-presets/#datasheet', 'One-page datasheet: status, limit, check and source of each row.'],
   'report-pdf': ['models/sensitivity-presets/#report-pdf', 'Report as a PDF.'],

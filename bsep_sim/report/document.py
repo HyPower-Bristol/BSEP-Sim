@@ -21,7 +21,7 @@ from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
 STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "NOT CHECKED": "warn", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
-                "INFO": "info", "NOT RUN": "info"}
+                "INFO": "info", "NOT RUN": "info", "CHANGED": "warn"}
 REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED": "ok", "PENDING": "warn",
              "BLOCKED": "bad", "FAILED": "bad"}
 
@@ -606,8 +606,8 @@ def layout(d) -> Doc:
     else:
         doc.p("Every model cross-check and validation held, read from its data files at report time "
               "(bsep verify). Residuals are reported as the data give them; none sets an uncertainty here.")
-        doc.table(["id", "title", "kind", "status", "headline"],
-                  [[r["id"], r["title"], r["kind"], r["status"], r["headline"]] for r in d.registry], status_col=3,
+        doc.table(["id", "title", "kind", "status", "headline", "page"],
+                  [[r["id"], r["title"], r["kind"], r["status"], r["headline"], r["doc"]] for r in d.registry], status_col=3,
                   cls="small")
 
     doc.h("All flags", "flags")
@@ -684,7 +684,7 @@ FOOTER = ("Every number traces to a model page in the BSEP-Sim wiki and to the C
           "are UNVALIDATED for this engine unless the verification table says otherwise.")
 
 
-def to_html(doc, d, title="design report", footer=FOOTER) -> str:
+def to_html(doc, d, title="design report", footer=FOOTER, meta=None) -> str:
     out, toc = [], []
     for b in doc.blocks:
         k = b[0]
@@ -713,6 +713,7 @@ def to_html(doc, d, title="design report", footer=FOOTER) -> str:
     o = d.cfg.operating
     sub = (f"{o.oxidizer}/{o.fuel} &middot; Pc {o.pc/1e5:.0f} bar &middot; O/F {o.of:g} &middot; "
            f"{d.res.summary['thrust_sl']:.0f} N sea level &middot; liner {html.escape(d.cfg.liner)}")
+    sub = sub if meta is None else html.escape(meta)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name}: BSEP-Sim {title}</title><style>{CSS}</style></head>
@@ -731,11 +732,11 @@ def _md_escape(v):
     return str(v).replace("|", "\\|").replace("\n", " ")
 
 
-def to_markdown(doc, d, title="design report") -> str:
+def to_markdown(doc, d, title="design report", meta=None) -> str:
     o = d.cfg.operating
     out = [f"# {d.cfg.name}: BSEP-Sim {title}", "",
-           f"{o.oxidizer}/{o.fuel}, Pc {o.pc/1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, "
-           f"liner {d.cfg.liner}. Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} from "
+           (f"{meta}. " if meta else f"{o.oxidizer}/{o.fuel}, Pc {o.pc/1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, liner {d.cfg.liner}. ") +
+           f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} from "
            f"`{d.config_path or '(in memory)'}`.", ""]
     for b in doc.blocks:
         k = b[0]
@@ -795,7 +796,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     (out / "figures").mkdir(parents=True, exist_ok=True)
     data = out / "data"
     io.clear(out, ("report.html", "report.md", "report.pdf", "config.yaml"))          # a report in this folder from an earlier run
-    io.clear(out / "figures", [f"{n}.svg" for n in FIGURES])
+    io.clear(out / "figures", [f"{n}.{x}" for n in FIGURES for x in ("svg", "png", "csv")])
     io.clear(data, DATA_FILES + io.TRANSIENT_FILES)
     io.write_run(d.res, data)
     if d.run is not None:
@@ -810,8 +811,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     if d.registry:
         _csv(data / "verification.csv", [{k: v for k, v in r.items() if k != "details"} for r in d.registry])
     (out / "config.yaml").write_text(yaml.safe_dump(json.loads(d.cfg.model_dump_json()), sort_keys=False), encoding="utf-8")
-    if "pdf" in formats:
-        fg.KEEP_FIG = True
+    fg.KEEP_FIG = True
     try:
         doc = layout(d)
     finally:
@@ -819,12 +819,13 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     for b in doc.blocks:
         if b[0] == "fig":
             (out / "figures" / f"{b[1]}.svg").write_text(b[2], encoding="utf-8")
+            fg.export(b[2], out / "figures" / b[1])
     paths = {"dir": out, "data": data}
+    import matplotlib.pyplot as plt
     if "pdf" in formats:
-        import matplotlib.pyplot as plt
         from bsep_sim.report.pdf import report_pdf
         paths["pdf"] = report_pdf(doc, d, out / "report.pdf", severity, STATUS_CLASS, REG_CLASS)
-        plt.close("all")
+    plt.close("all")
     if "html" in formats:
         p = out / "report.html"
         p.write_text(to_html(doc, d), encoding="utf-8")

@@ -662,8 +662,22 @@ REGISTRY = (
 )
 
 
+# wiki page of each check, under docs/
+PAGES = {"wall_fe_matlab": "docs/verification/wall-2d-conduction.md", "wall_fe_solver": "docs/verification/wall-2d-conduction.md",
+         "rpa": "docs/verification/tca-rpa-crosscheck.md", "bartz_jpl": "docs/models/heat-gas-side.md",
+         "r2s26_steady": "docs/models/design-report.md", "ipsa_transient": "docs/verification/registry.md",
+         "transient_model": "docs/models/transient-regen.md", "tca_steady_limit": "docs/models/transient-regen.md",
+         "manifold_tests": "docs/verification/manifold-distribution.md", "manifold_cfd": "docs/verification/manifold-cfd-results.md",
+         "coolant_cht": "docs/verification/coolant-cht.md", "gas_side_cfd": "docs/verification/gas-side-cfd.md",
+         "nozzle_cfd_A": "docs/verification/nozzle-cfd.md", "nozzle_cfd_A2": "docs/verification/nozzle-cfd.md",
+         "nozzle_cfd_B": "docs/verification/nozzle-cfd.md", "abaqus": "docs/verification/abaqus-wall-cell.md",
+         "abaqus_3d": "docs/verification/abaqus-3d-sector.md", "aerojet_bartz": "docs/models/heat-gas-side.md",
+         "swirl_cd": "docs/verification/injector-cfd.md", "swirl_angle": "docs/verification/injector-cfd.md",
+         "injector_cstar": "docs/models/injector-cstar-model.md", "injector_cfd": "docs/verification/injector-cfd.md"}
+
+
 def run_all(root=ROOT):
-    """List of dicts: id, title, kind, status, headline, sources, details. A check that stops on its data reads FAILED with the reason, and
+    """List of dicts: id, title, kind, status, headline, sources, doc, details. A check that stops on its data reads FAILED with the reason, and
     the other checks still run."""
     out = []
     for c in REGISTRY:
@@ -671,7 +685,7 @@ def run_all(root=ROOT):
             s, h, d = c.compute(root)
         except Exception as e:  # noqa: BLE001  the row says what stopped it
             s, h, d = "FAILED", f"the check stopped: {type(e).__name__}: {e}", {"error": type(e).__name__}
-        out.append(dict(id=c.id, title=c.title, kind=c.kind, status=s, headline=h, sources="; ".join(c.sources), details=d))
+        out.append(dict(id=c.id, title=c.title, kind=c.kind, status=s, headline=h, sources="; ".join(c.sources), doc=PAGES[c.id], details=d))
     return out
 
 
@@ -684,8 +698,8 @@ def no_files(root=ROOT) -> bool:
 
 
 def to_markdown(rows):
-    lines = ["| id | title | kind | status | headline |", "|---|---|---|---|---|"]
-    lines += [f"| {r['id']} | {r['title']} | {r['kind']} | {r['status']} | {r['headline'].replace('|', '/')} |" for r in rows]
+    lines = ["| id | title | kind | status | headline | page |", "|---|---|---|---|---|---|"]
+    lines += [f"| {r['id']} | {r['title']} | {r['kind']} | {r['status']} | {r['headline'].replace('|', '/')} | {r['doc']} |" for r in rows]
     return "\n".join(lines) + "\n"
 
 

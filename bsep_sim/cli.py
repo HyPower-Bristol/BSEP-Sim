@@ -6,6 +6,7 @@ functions as the UI and the Python API.
   check      validate a config and say what it will compute
   run        steady analysis -> run folder
   report     full design report (HTML + Markdown + data; --pdf adds a PDF) -> report folder
+  diff       two designs side by side: inputs that differ and the main results
   safety-case  the design checks sorted by what failed and what is open, for a review by people (docs/models/safety-case.md)
   datasheet  one-page datasheet (HTML + PDF): headline numbers with status, limit and source, drawings, wall-T chart
   sensitivity  one-at-a-time what-if sensitivity of the current design: dOutput/dInput table and tornado data (no uncertainty stated)
@@ -352,6 +353,10 @@ def parser():
     _add_orifice(sub)
     from bsep_sim.injector.cold_flow import add_cli as _add_cold_flow
     _add_cold_flow(sub)
+    df = sub.add_parser("diff", help="two designs side by side: every input that differs, and the main results")
+    df.add_argument("config", help="design A")
+    df.add_argument("other", help="design B")
+    df.add_argument("-o", "--out", default=None, help="folder for design_diff.html and .md (default: print only)")
     sc = sub.add_parser("safety-case", help="the design checks sorted by what failed and what is still open, for a review by people (gives no approval)")
     sc.add_argument("config")
     sc.add_argument("-o", "--out", default=None, help="folder (default runs/<name>_safety_case)")
@@ -719,6 +724,17 @@ def _dispatch(a, cfg):
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
               f"({d.timings['total_s']:.0f} s)")
         return table_code(d, a.strict)
+    elif a.cmd == "diff":
+        from bsep_sim.report import diff as df
+        b = io.load(a.other)
+        ra, rb = _analyze(cfg), _analyze(b)
+        rows = df.changed(cfg, b)
+        print(f"A: {cfg.name}\nB: {b.name}\n\n{len(rows)} inputs differ")
+        _table([dict(input=r["path"], A=r["a"], B=r["b"]) for r in rows], fmt=".7g") if rows else None
+        print("\nresults, difference is B less A")
+        _table([dict(quantity=q, unit=u, A="-" if x is None else x, B="-" if y is None else y, difference="-" if z is None else z) for q, u, x, y, z in df.results(ra, rb)], fmt=".5g")
+        if a.out:
+            print("".join(f"\n{k + ':':6s}{v}" for k, v in df.write(cfg, b, ra, rb, a.out, (a.config, a.other)).items()))
     elif a.cmd == "safety-case":
         from bsep_sim.report import safety_case as sc
         s = sc.build(cfg, config_path=a.config, quick=a.quick, workers=a.workers, progress=lambda t: print(f"  {t}", flush=True))

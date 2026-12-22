@@ -1,0 +1,34 @@
+# Report, verification table, design comparison and figures of the demo engine against independent answers. Written by tools/validate_report.py.
+feature,check,unit,reference,result,tolerance,status,reference_from
+V01,"report, Isp, sea level, ideal (CEA 1-D x c* efficiency)",,231.15073,231.2,0.0005 relative,PASS,"hand arithmetic on CEA values, four figures shown"
+V01,"report, total mass flow",,1.3234432,1.323,0.0005 relative,PASS,"hand arithmetic on CEA values, four figures shown"
+V01,"report, fuel flow",,0.60156509,0.6016,0.0005 relative,PASS,"hand arithmetic on CEA values, four figures shown"
+V01,"report, oxidiser flow",,0.72187811,0.7219,0.0005 relative,PASS,"hand arithmetic on CEA values, four figures shown"
+V01,"report, c* delivered",,1508.7519,1509,0.0005 relative,PASS,"hand arithmetic on CEA values, four figures shown"
+V01,"report, Tc ideal",,2550.2407,2550,0.0005 relative,PASS,"hand arithmetic on CEA values, four figures shown"
+V01,"report, throat radius",,12.6054,12.61,0.0005 relative,PASS,"hand arithmetic on CEA values, four figures shown"
+V01,L* from contour.csv,m,1.1,1.1,0.002 relative,PASS,"cones between the points of the file, over the throat area"
+V01,peak hot wall of the checks table,K,1163.4592,1163,0.0005 relative,PASS,largest value in stations.csv
+V01,fuel margin of the checks table,bar,15.12931,15.1,0.005 relative,PASS,delivery less line loss less the highest pressure in stations.csv
+V01,table cells that differ between HTML and Markdown,,0,1,equal,FAIL,424 cells read from both files
+V01,figures named in the report without a file,,0,0,equal,PASS,4 links
+V01,summary values that change when config.yaml of the report is run again,,0,0,equal,PASS,"79 values, a new process"
+V04,checks of the registry,,22,22,equal,PASS,entries counted in the source file
+V04,rows whose status differs from bsep verify,,0,0,equal,PASS,output of the command in a new process
+V04,rows without a wiki page,,0,0,equal,PASS,the page is a file under docs/
+V04,"aerojet_bartz, median",,0.323,0.323,equal,PASS,median of the raw column
+V04,"wall_fe_matlab, largest temperature difference",K,0.17,0.17,equal,PASS,largest of the raw column dT_K
+V04,"abaqus, largest temperature difference",K,0.22,0.22,equal,PASS,largest of the raw column dT_K
+V04,"injector_cstar, largest residual",points,28.1,28.1,equal,PASS,largest scored row of the raw column
+V04,entries with absent files that are not PENDING,,0,0,equal,PASS,2 entries
+V05,exit code of bsep diff,,0,0,equal,PASS,command line
+V05,inputs marked as changed,,"[('cooling.0.width.throat', '0.0014', '0.0015'), ('deposit.conductivity', '0.62', 'not set'), ('deposit.thickness', '2.5e-05', 'not set'), ('feed.mdot_fuel_max'","[('cooling.0.width.throat', '0.0014', '0.0015'), ('deposit.conductivity', '0.62', 'not set'), ('deposit.thickness', '2.5e-05', 'not set'), ('feed.mdot_fuel_max'",equal,PASS,the five changes made to the file
+V05,changed inputs with the mark in the HTML,,10,10,equal,PASS,each one in the first and in the full table
+V05,Peak hot wall of the changed design,,1467.7406,1468,0.0005 relative,PASS,"bsep run of that file alone, four figures shown"
+V05,Total flow of the changed design,,1.2851628,1.285,0.0005 relative,PASS,"bsep run of that file alone, four figures shown"
+V05,inputs marked when a design is compared with itself,,0,0,equal,PASS,the same file twice
+V06,plots without a PNG or a CSV,,0,0,equal,PASS,4 plots in the folder
+V06,largest difference of the hot-wall line in the figure's CSV,K and mm,0,0,equal,PASS,stations.csv of the same report
+V06,"the hot-wall line drawn in the SVG, largest distance from the data",points of 1/72 inch,0,8.81e-07,0.01,PASS,stations.csv scaled to the two ends of the line
+V06,width of the PNG at 300 dpi,pixels,1870.0833,1870,0.005 relative,PASS,width of the SVG
+V06,pixels of the hot-wall colour in the PNG,,2000,10357,at least,PASS,a line across the picture

@@ -4,8 +4,10 @@
 Each function returns an SVG string or None when its data are absent. Nothing here computes physics."""
 from __future__ import annotations
 
+import csv
 import io
 import math
+from pathlib import Path
 
 import matplotlib
 
@@ -33,7 +35,7 @@ STYLE = {
 W = 7.2        # inches, full report column
 
 
-KEEP_FIG = False        # True while a PDF is being built: each SVG string then carries its matplotlib figure in `.fig`
+KEEP_FIG = False        # True while a report is written: each SVG string then carries its matplotlib figure in `.fig`
 
 
 class Svg(str):
@@ -50,6 +52,40 @@ def _svg(fig):
     else:
         plt.close(fig)
     return s
+
+
+def data(fig):
+    """[(panel, line, x, y)] of every line of a figure as it is drawn. A level across the whole panel, such as a limit, has no x."""
+    rows = []
+    for ax in fig.axes:
+        name = ax.get_ylabel() or ax.get_title()
+        for n, ln in enumerate(ax.get_lines(), 1):
+            x, y = (np.atleast_1d(np.asarray(v, float)) for v in (ln.get_xdata(), ln.get_ydata()))
+            label = ln.get_label() if not str(ln.get_label()).startswith("_") else f"line {n}"
+            if not len(x):
+                continue                                                # a line that is only in the legend
+            if ln.get_transform() == ax.get_yaxis_transform(which="grid"):
+                rows.append((name, label, "", y[0]))
+            elif ln.get_transform() == ax.get_xaxis_transform(which="grid"):
+                rows.append((name, label, x[0], ""))
+            else:
+                rows += [(name, label, a, b) for a, b in zip(x.tolist(), y.tolist())]
+    return rows
+
+
+def export(svg, stem):
+    """<stem>.png (300 dpi) and <stem>.csv (the numbers behind each line) of a figure made while KEEP_FIG was on. Returns the paths. A drawing
+    that is not a plot has neither."""
+    fig = getattr(svg, "fig", None)
+    if fig is None:
+        return []
+    png, table = Path(f"{stem}.png"), Path(f"{stem}.csv")
+    fig.savefig(png, dpi=300, bbox_inches="tight", pad_inches=0.05)
+    with table.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["panel", "line", fig.axes[-1].get_xlabel() or "x", "y"])
+        w.writerows(data(fig))
+    return [png, table]
 
 
 def _fig(h=2.6, ncols=1, nrows=1, **kw):

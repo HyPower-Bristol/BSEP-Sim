@@ -377,6 +377,18 @@ def add_routes(app, JSON, body):
     async def get_sens_meta():
         return JSON(sensitivity_meta())
 
+    @app.post("/api/design-diff")
+    async def design_diff(request: Request):
+        """{a: config, b: config} -> the inputs that differ (report/diff.py)."""
+        from bsep_sim.report import diff
+        d, got = await body(request), []
+        for k in ("a", "b"):
+            cfg, errs = inputs.validate(d.get(k) or {})
+            if cfg is None:
+                raise inputs.InputError([dict(e, path=f"{k}.{e['path']}") for e in errs])
+            got.append(cfg)
+        return JSON(dict(rows=diff.changed(*got), n=len(diff.inputs(*got))))
+
     @app.post("/api/upload/{kind}")
     async def upload_kind(kind: str, request: Request, name: str = ""):
         return JSON(save_upload_kind(kind, name, await request.body()))
