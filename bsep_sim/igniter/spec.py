@@ -34,8 +34,8 @@ class Torch(_M):
     ox_open: float = Field(0.0, ge=0, description="torch oxygen valve opens")
     fuel_open: float = Field(0.0, ge=0, description="torch fuel valve opens")
     spark_on: float = Field(0.0, ge=0)
-    fill_ox: float = Field(0.0, ge=0, description="volume between the oxygen valve and the torch chamber, m3")
-    fill_fuel: float = Field(0.0, ge=0, description="volume between the fuel valve and the torch chamber, m3")
+    fill_ox: float | None = Field(None, ge=0, description="volume between the oxygen valve and the torch chamber, m3 (None: not counted, and said so)")
+    fill_fuel: float | None = Field(None, ge=0, description="volume between the fuel valve and the torch chamber, m3 (None: not counted, and said so)")
     off: float = Field(1.0, gt=0, description="torch valves shut")
 
     @model_validator(mode="after")
@@ -65,6 +65,7 @@ Igniter = Annotated[Union[Torch, Charge], Field(discriminator="kind")]
 
 class IgniterStage(_M):
     device: Igniter
-    delay: float = Field(0.01, ge=0, le=5, description="time both propellants are in the main chamber with the igniter lit before they burn, s")
+    delay: float | None = Field(None, ge=0, le=5, description="time both propellants are in the main chamber with the igniter lit before they burn, s (None or 0: the "
+                                "late-ignition check is not run)")
     T_ignite: float | None = Field(None, gt=200, lt=1500, description="temperature the main propellants must reach, K (None: published autoignition temperature in air)")
     p_limit: float | None = Field(None, gt=0, description="highest main chamber pressure allowed at ignition, Pa abs (None: the steady chamber pressure)")

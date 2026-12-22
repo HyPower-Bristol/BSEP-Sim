@@ -90,10 +90,13 @@ def torch(t: Torch, p_amb=101325.0):
     tau_cold = V / (At * G.vdk(1.4) * math.sqrt(cold["R"] * t.T_ox))
     rho_ox = G.CP.PropsSI("Dmass", "T", t.T_ox, "P", t.p_ox, "Oxygen")
     rho_f = G.density(t.fuel, t.T_fuel, t.p_fuel)
-    arrive = dict(ox=t.ox_open + t.fill_ox * rho_ox / cold["ox"], fuel=t.fuel_open + t.fill_fuel * rho_f / (cold["core"] * (1.0 + cda["coolant"] / cda["core"])))
+    arrive = dict(ox=t.ox_open + (t.fill_ox or 0.0) * rho_ox / cold["ox"], fuel=t.fuel_open + (t.fill_fuel or 0.0) * rho_f / (cold["core"] * (1.0 + cda["coolant"] / cda["core"])))
     mixed = max(arrive.values()) + T95 * tau_cold
     lights = max(mixed, t.spark_on) + 1.0 / t.spark_rate
     ready = lights + T95 * tau_hot
+    blank = [n for n, v in (("oxygen", t.fill_ox), ("fuel", t.fill_fuel)) if v is None]
+    if blank:
+        flags.append(f"NOT CHECKED: no volume is entered for the torch {' and '.join(blank)} line, so the torch is ready later than shown")
     if t.off <= ready:
         flags.append("TIMING: the torch shuts before it reaches its pressure")
     out = dict(kind="torch", fuel=t.fuel, flows=w, mdot=t.mdot, throat=dict(area=At, d=math.sqrt(4.0 * At / math.pi), mdot=m_thr, cstar=cs, cstar_ideal=thr.cstar, T=thr.T),
@@ -145,6 +148,8 @@ def assess(res, stage: IgniterStage):
     eng = dict(mdot=m, mdot_fuel=mf, mdot_ox=mo, T_ignite=T_ig, T_source="entered" if stage.T_ignite else "autoignition in air at 1 atm, NASA/TM-2020-5004683 Table 7.0-1" if ait else None,
                T_oxygen=[list(x) for x in D.AIT_OXYGEN.get(o.fuel, ())], heat_need=need, power=power, heat_per_kg=heat, flow_share=None if mdot is None else mdot / m,
                heat_share=None if None in (need, power) else power / (need * m), energy=power * (off - ready) if power else None)
+    if mdot is None:
+        flags.append("NOT CHECKED: no charge mass is entered, so its flow is not compared with igniters that lit an engine")
     if tor and mdot / m < D.LIT_LOWEST:
         flags.append(f"Torch flow is {100 * mdot / m:.2f} % of the engine flow, below the smallest published share that lit an engine ({100 * D.LIT_LOWEST:.2f} %)")
     # collected propellant per second of delay at the full flow, and the delay that reaches a pressure if it all burns at once
@@ -153,10 +158,14 @@ def assess(res, stage: IgniterStage):
     per_kg = ignition_bound(1.0, float(res.perf.cstar), g, V, 0.0)
     lim = stage.p_limit or o.pc
     late = dict(collect=burn, volume=V, bound_per_kg=per_kg, p_limit=lim, mass_limit=(lim - o.p_amb) / per_kg, delay_limit=(lim - o.p_amb) / per_kg / burn,
-                delay=stage.delay, mass=burn * stage.delay, p_bound=o.p_amb + burn * stage.delay * per_kg)
+                delay=stage.delay, checked=bool(stage.delay), mass=None, p_bound=None)
     if lim <= o.p_amb:
         raise ValueError("the pressure limit at ignition is not above the ambient pressure")
-    if stage.delay > late["delay_limit"]:
+    if stage.delay:
+        late.update(mass=burn * stage.delay, p_bound=o.p_amb + burn * stage.delay * per_kg)
+    else:
+        flags.append(f"NOT CHECKED: no ignition delay above 0 is entered, so late ignition was not checked. {late['delay_limit'] * 1e3:.2f} ms at full flow reaches the limit")
+    if stage.delay and stage.delay > late["delay_limit"]:
         flags.append(f"HARD START: {stage.delay * 1e3:.1f} ms at full flow collects {late['mass'] * 1e3:.1f} g. Burnt at once it gives {late['p_bound'] / BAR:.0f} bar, above the "
                      f"{lim / BAR:.0f} bar limit (upper bound, UNVALIDATED)")
     if tor and dev.pc < o.pc:
@@ -193,7 +202,7 @@ def start(hw, fs, stage: IgniterStage, progress=None):
         ready, off, p_no = tor["times"]["ready"], dev.off, tor["p_unchoke"]
     else:
         ready, off, p_no = dev.fire_at + dev.delay, dev.fire_at + dev.delay + dev.duration, None
-    st = fs.start.model_copy(update=dict(ignition_at=ready, ignition_delay=stage.delay))
+    st = fs.start.model_copy(update=dict(ignition_at=ready, ignition_delay=stage.delay or None))
     r = X.run(hw, fs.model_copy(update=dict(start=st)), "start", progress=progress)
     s, flags = r.summary, []
     first = [d["arrives"] for d in s["sides"].values()]

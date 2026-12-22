@@ -19,7 +19,7 @@
       hide(false);
       const r = mx.auto('igniter', 'igniter', {}, 'Igniter', 'igniter'), d = r.t && r.t.err ? null : r.d, tor = g.device.kind === 'torch', a = document.activeElement;
       if (!(a && a.closest('#igIn') && a.dataset.fp)) o.innerHTML = this.inputs(g, tor);
-      if (!(a && a.closest('#igLate') && a.dataset.fp)) q('#igLate').innerHTML = '<div class="act"><label>Delay to burning ' + inp('igniter.delay', 'ms') + '</label><label>Pressure limit ' + inp('igniter.p_limit', 'P', { opt: 1, ph: 'steady' }) + '</label><label>Heat to ' + inp('igniter.T_ignite', 'T', { opt: 1, ph: 'auto' }) + '</label></div>';
+      if (!(a && a.closest('#igLate') && a.dataset.fp)) q('#igLate').innerHTML = '<div class="act"><label>Delay to burning ' + inp('igniter.delay', 'ms', { opt: 1, ph: 'none' }) + '</label><label>Pressure limit ' + inp('igniter.p_limit', 'P', { opt: 1, ph: 'steady' }) + '</label><label>Heat to ' + inp('igniter.T_ignite', 'T', { opt: 1, ph: 'auto' }) + '</label></div>';
       if (!d || d.kind !== g.device.kind) { q('#igOut').innerHTML = mx.note(Object.assign({}, r, { d: null })); q('#igEng').innerHTML = ''; } else { q('#igOut').innerHTML = this.out(d); q('#igEng').innerHTML = this.eng(d); }
       this.start();
     },
@@ -27,7 +27,7 @@
       const kind = '<div class="act"><label>Type <select id="igKind">' + Object.keys(KINDS).map(k => '<option value="' + k + '"' + (k === g.device.kind ? ' selected' : '') + '>' + KINDS[k] + '</option>').join('') + '</select></label></div>';
       if (!tor) return kind + two('Igniter', [['Heat released', inp(D + 'energy', 'kJ')], ['Burn time', inp(D + 'duration', 's')], ['Charge mass', inp(D + 'mass', 'g', { opt: 1, ph: 'none' })], ['Fired at', inp(D + 'fire_at', 'ms')], ['Command to full output', inp(D + 'delay', 'ms')], ['Source of the heat', '<input class="txt" style="width:170px" data-fp="' + D + 'source" data-fk="s" value="' + H(g.device.source || '') + '" aria-label="Source">']]);
       return kind + '<div class="two"><div>' + two('Torch design', [['Fuel', sel(D + 'fuel', FUEL)], ['Flow', inp(D + 'mdot', 'gs')], ['O/F, all fuel', inp(D + 'of', '')], ['O/F at the spark', inp(D + 'of_core', '')], ['Cooling fuel joins', sel(D + 'coolant_joins', { chamber: 'Before the throat', outlet: 'At the outlet' })], ['Torch pressure', inp(D + 'pc', 'P')], ['c* efficiency', inp(D + 'eta_cstar', 'pct')], ['Chamber bore', inp(D + 'd_chamber', 'Lmm')], ['Chamber volume', inp(D + 'volume', 'mL')]])
-        + '</div><div>' + two('Supply, spark and times', [['Oxygen supply', inp(D + 'p_ox', 'P')], ['Fuel supply', inp(D + 'p_fuel', 'P')], ['Spark energy', inp(D + 'spark_energy', 'mJ')], ['Spark rate', inp(D + 'spark_rate', 'hz')], ['Oxygen opens', inp(D + 'ox_open', 'ms')], ['Fuel opens', inp(D + 'fuel_open', 'ms')], ['Spark on', inp(D + 'spark_on', 'ms')], ['Torch off', inp(D + 'off', 'ms')], ['Oxygen line to fill', inp(D + 'fill_ox', 'mL')], ['Fuel line to fill', inp(D + 'fill_fuel', 'mL')]]) + '</div></div>';
+        + '</div><div>' + two('Supply, spark and times', [['Oxygen supply', inp(D + 'p_ox', 'P')], ['Fuel supply', inp(D + 'p_fuel', 'P')], ['Spark energy', inp(D + 'spark_energy', 'mJ')], ['Spark rate', inp(D + 'spark_rate', 'hz')], ['Oxygen opens', inp(D + 'ox_open', 'ms')], ['Fuel opens', inp(D + 'fuel_open', 'ms')], ['Spark on', inp(D + 'spark_on', 'ms')], ['Torch off', inp(D + 'off', 'ms')], ['Oxygen line to fill', inp(D + 'fill_ox', 'mL', { opt: 1, ph: 'none' })], ['Fuel line to fill', inp(D + 'fill_fuel', 'mL', { opt: 1, ph: 'none' })]]) + '</div></div>';
     },
     out(d) {
       const t = d.torch; if (!t) return mx.flags(d.flags);
@@ -41,7 +41,7 @@
     eng(d) {
       const e = d.engine, l = d.delay;
       return rTable('Igniter', [['Heat output', e.power == null ? '-' : fmt(e.power / 1e3, 1), 'kW', 'igniter-engine'], ['Share of the engine flow', pc1(e.flow_share), '%', 'igniter-engine'], ['Engine flow it can heat', pc1(e.heat_share), e.T_ignite ? '% to ' + kd('T', e.T_ignite, 0) + ' ' + ku('T') : '%', 'igniter-engine']])
-        + rTable('Late ignition', [['Collected in the delay', fmt(l.mass * 1e3, 1), 'g', 'igniter-delay'], ['Upper bound if it burns at once', kd('P', l.p_bound, 0), ku('P') + '(abs)', 'igniter-delay'], ['Delay that stays at the limit', fmt(l.delay_limit * 1e3, 2), 'ms', 'igniter-delay', 'limit']])
+        + rTable('Late ignition', (l.checked ? [['Collected in the delay', fmt(l.mass * 1e3, 1), 'g', 'igniter-delay'], ['Upper bound if it burns at once', kd('P', l.p_bound, 0), ku('P') + '(abs)', 'igniter-delay']] : [['Late-ignition check', 'not run', '', 'igniter-delay', 'need']]).concat([['Delay that stays at the limit', fmt(l.delay_limit * 1e3, 2), 'ms', 'igniter-delay', 'limit']]))
         + mx.table(['Igniters that lit an engine', '% of engine flow'], d.published.map(x => ['<span title="' + H(x.source) + '">' + H(x.name) + '</span>', pc1(x.share_lo) + (x.share_hi > x.share_lo ? ' to ' + pc1(x.share_hi) : '')]));
     },
     start() {
