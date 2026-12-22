@@ -89,6 +89,10 @@ The ± is the 95 % scatter of the mean, from the standard deviation about a stra
 
 Thermocouples in the wall can be turned into a heat flux, and the burn can be filtered for flows and c\* efficiency: see [heat flux from wall thermocouples](inverse-heat-flux.md).
 
+What a camera saw can be added as markers: see [camera clip](camera-clip.md).
+
+A position along the wall (`x`) in the map means a thermocouple on the cold face of the liner: After the fire compares it with that temperature. Leave it out for one inside the wall.
+
 ## <a id="export"></a>Export
 
 The CSV holds the source in lines that start with `#`, then one table. The workbook holds the same on five sheets: Results, Provenance, Channel map, Events, Notes. The file of every sample carries the same lines as the CSV. All three name

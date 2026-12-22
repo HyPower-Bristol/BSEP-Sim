@@ -138,7 +138,7 @@ def restore_design(token):
 
 
 UPLOAD_MAX = 600 * 1024 * 1024
-UPLOAD_EXT = (".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat")
+UPLOAD_EXT = (".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat", ".clip")
 
 
 def save_upload(name, data):

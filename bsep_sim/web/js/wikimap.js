@@ -102,6 +102,7 @@ const WIKIMAP = {
   'inverse-heat-flux': ['models/inverse-heat-flux/#method', 'Heat flux at the hot wall from thermocouples inside it.'],
   'inverse-resolution': ['models/inverse-heat-flux/#resolution', 'How fast a change of the heat flux may be and still be seen.'],
   'fire-filter': ['models/inverse-heat-flux/#filter', 'Flows and c* efficiency through a burn, filtered.'],
+  'camera-clip': ['models/camera-clip/#fit', 'A camera clip on the clock of the test record.'],
   'supply-losses': ['models/supply-losses/#losses', 'Inlet fitting, manifolds and turns: what the jacket and injector drops leave out.'],
   'feed-calibration': ['models/feed-calibration/#factor', 'Line loss factor and orifice area from measured fires.'],
   'feed-calibration-test': ['models/feed-calibration/#left-out', 'How well the calibrated line predicts a fire that was left out.'],

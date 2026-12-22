@@ -16,7 +16,7 @@ MAP = dict(name="Made-up logger", time="Time", time_unit="ms", delimiter=";", he
            channels=dict(pc=dict(column="PT-01 chamber", unit="bar(g)"), mdot_ox=dict(column="FM-LOX flow", unit="kg/s"), mdot_fuel=dict(column="FM-IPA flow", unit="L/min", density=785.0),
                          thrust=dict(column="LC-01 thrust", unit="kN", tare=True), p_fuel_delivery=dict(column="PT-02 IPA delivery", unit="bar(g)"),
                          p_ox_delivery=dict(column="PT-03 LOX delivery", unit="bar(g)"), T_jacket_in=dict(column="TC-01 jacket in", unit="degC"), T_jacket_out=dict(column="TC-02 jacket out", unit="degC")),
-           thermocouples={"Wall 1": dict(column="TC-11 wall", unit="degC", x=-0.05), "Wall 2": dict(column="TC-12 wall", unit="degC", x=-0.05)},
+           thermocouples={"Wall 1": dict(column="TC-11 wall", unit="degC"), "Wall 2": dict(column="TC-12 wall", unit="degC")},
            other={"Valve current": dict(column="Valve", unit="A")})
 
 

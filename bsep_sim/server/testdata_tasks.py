@@ -7,6 +7,7 @@
   testdata_read     series, steady window, events and results: params {path, map, p_amb?, window?, throat_d?, lo?, hi?}
   testdata_export   the results with their source: params as testdata_read, and format: csv | xlsx | series
   testdata_heatflux heat flux from wall thermocouples: params as testdata_read, and tcs [{name, depth, lag?}], material, radius?, thickness?, far? ("insulated" or [h, T]), start?, stop?
+  testdata_clip     a camera clip on the clock of the record: params as testdata_read, and clip (stored file with the moov box of an MP4 or the start of an AVI), pairs [{clip, record, name}], slow?, marks [{clip, name}]
   testdata_filter   flows and c* efficiency through the burn: params as testdata_read, and injector?, hardware?, start?, stop?
   testdata_maps     maps kept under data/uploads/maps: params {} | {save: map} | {delete: name}
 """
@@ -14,7 +15,9 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import re
+import struct
 
 from bsep_sim.server import inputs
 from bsep_sim.server.stand_tasks import _bad
@@ -188,6 +191,32 @@ def testdata_filter(cfg, p, ctx):
     return dict(task="testdata_filter", hardware=hw.name, **_thin(d, ("eta", "mdot_ox", "mdot_fuel", "sd_ox", "sd_fuel", "sd_eta")))
 
 
-TASKS = dict(testdata_heatflux=testdata_heatflux, testdata_filter=testdata_filter, testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps)
-DESCRIPTIONS = dict(testdata_heatflux="heat flux at the hot wall from thermocouples inside it", testdata_filter="flows and c* efficiency through a burn, filtered", testdata_example="a made-up logger file and its channel map", testdata_peek="columns of a logger file and a proposed channel map", testdata_read="test data through a channel map: series, steady window, events, results",
+def testdata_clip(cfg, p, ctx):
+    from bsep_sim.data import camera as cm
+    bad = lambda path, m: inputs.InputError([dict(path=path, message=m)])                                      # noqa: E731
+    f = (inputs.ROOT / str(p.get("clip") or "")).resolve()
+    if inputs.DATA.resolve() not in f.parents or not f.is_file() or f.suffix != ".clip":
+        raise bad("clip", "send the header of the clip first")
+    try:
+        c = cm.read_header(f.read_bytes())
+    except (ValueError, IndexError, struct.error) as e:
+        raise bad("clip", str(e) if type(e) is ValueError else "the header of the clip cannot be read") from e
+    rec, res = _analyse(p)
+    known = lambda l, keys: isinstance(l, list) and len(l) <= 100 and all(isinstance(x, dict) and all(isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) and math.isfinite(x[k]) for k in keys) for x in l)              # noqa: E731, E741
+    pairs, marks = p.get("pairs") or [], p.get("marks") or []
+    if not known(pairs, ("clip", "record")) or not known(marks, ("clip",)):
+        raise bad("pairs", "each event needs its time in the clip and in the record")
+    out = dict(task="testdata_clip", frames=len(c.t), step=c.step, length=float(c.t[-1]), codec=c.codec, size=list(c.size), created=c.created, t=[round(float(x), 6) for x in c.t[:40000]], events=cm.record_events(rec, res["window"]), fit=None, marks=[], flags=c.flags)
+    if pairs:
+        try:
+            f = cm.fit(c, [(x["clip"], x["record"], str(x.get("name") or "event")[:80]) for x in pairs], _num(p, "slow"))
+            out["marks"] = cm.markers(f, [(*cm.frame_event(c.t, x["clip"]), str(x.get("name") or "")[:80]) for x in marks])
+        except ValueError as e:
+            raise bad("pairs", str(e)) from e
+        out.update(fit=dict(offset=f.offset, rate=f.rate, pairs=[dict(name=n, clip=float(a), record=float(b), left=float(v), error=float(e)) for n, a, b, v, e in zip(f.names, f.clip, f.record, f.left, f.error)]), flags=f.flags)
+    return out
+
+
+TASKS = dict(testdata_clip=testdata_clip, testdata_heatflux=testdata_heatflux, testdata_filter=testdata_filter, testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps)
+DESCRIPTIONS = dict(testdata_clip="a camera clip on the clock of the test record", testdata_heatflux="heat flux at the hot wall from thermocouples inside it", testdata_filter="flows and c* efficiency through a burn, filtered", testdata_example="a made-up logger file and its channel map", testdata_peek="columns of a logger file and a proposed channel map", testdata_read="test data through a channel map: series, steady window, events, results",
                     testdata_export="reduced results with their source as CSV or a workbook", testdata_maps="channel maps kept for later files")

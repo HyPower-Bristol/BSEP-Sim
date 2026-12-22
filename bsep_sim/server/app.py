@@ -555,7 +555,8 @@ class Session:
                         raise ValueError("expected an object")
                     inputs.check_size(m)
                 except (ValueError, inputs.InputError) as e:
-                    await self.send(self.v, "error", where="request", error=err_body("invalid_input", str(e))["error"])
+                    task = m.get("task") if isinstance(m, dict) and m.get("type") == "run" and isinstance(m.get("task"), str) else None        # so that the page does not wait for a task that was refused
+                    await self.send(self.v, "error", where=f"task:{task[:80]}" if task else "request", error=err_body("invalid_input", str(e))["error"])
                     continue
                 await self.handle(m)
         except WebSocketDisconnect:
