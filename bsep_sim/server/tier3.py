@@ -827,7 +827,8 @@ def table_check(cfg, p, ctx):
 
 # --- injector, stability, flight, gallery ---------------------------------------------------------------------------------
 def injector(cfg, p, ctx):
-    """Swirl injector sizing at the design point (injector.design.size) for the config's element count, or a list of counts."""
+    """Injector sizing at the design point (injector.design.size) for the config's element type and count, with its drawings,
+    or a list of counts."""
     if cfg.injector is None and cfg.orifice_injector is None:
         raise ValueError("no injector block in the config (add the number of elements and the LOx post wall, or orifice_injector for N2O, methane and RP1)")
     from bsep_sim.injector import design
@@ -837,7 +838,13 @@ def injector(cfg, p, ctx):
         if not isinstance(counts, list) or not 1 <= len(counts) <= 8 or not all(isinstance(n, int) and 1 <= n <= 200 for n in counts):
             raise inputs.InputError([dict(path="elements", message="a list of 1 to 8 whole element counts")])
         return dict(task="injector", scan={str(n): d for n, d in design.element_count_scan(res, counts).items()})
-    return dict(task="injector", **design.size(res))
+    from bsep_sim.injector import drawing, wall_mixture
+    from bsep_sim.stability import high_frequency
+    out = design.size(res)
+    if cfg.injector is not None:
+        out["wall_gas"] = wall_mixture.analyse(res, out, cfg.injector)
+        out["high_frequency"] = high_frequency.screen(res, out, cfg.injector)
+    return dict(task="injector", drawing=drawing.views(out["geometry"]), **out)
 
 
 def stability(cfg, p, ctx):
@@ -1036,17 +1043,23 @@ DESCRIPTIONS = {
     "envelope": "allowed (Pc, O/F) region of the fixed hardware", "plan": "test plan: predicted fires with sensor ranges and abort limits", "restrictor": "jacket outlet restrictor that keeps the fuel liquid in one fire", "fixes": "what would fix a failing quantity: one-input-at-a-time solves", "after_fire": "compare a measured fire with the prediction and infer", "ael_channels": "channels recorded in one AEL file, for mapping to this engine's instruments", "datafiles": "measured-fire files under data/", "hardware_files": "saved as-built hardware files", "nozzle": "nozzle extension, cut-back or swap on frozen hardware", "heat_spread": "peak wall under each published heat load and without the silica layer", "cold_flow": "predicted cold-flow table of the injectors and jacket", "problem": "solve for any input against any target (fixed, solve, range, target, limit)", "fire": "one fire on fixed hardware: performance, feed, wall and limit checks", "optimise": "optimiser study on the current design", "studies": "saved optimiser studies in runs/studies",
     "sweep": "standard sweeps (O/F, Pc, eps, altitude, L*, throat, burn)", "report": "design report files into runs/",
     "handcalc": "hand calculation next to every simulation quantity", "verify": "verification registry",
-    "table_check": "IPA property table against the direct model", "injector": "swirl injector sizing at the design point",
+    "table_check": "IPA property table against the direct model", "injector": "injector sizing and drawings at the design point, every element type",
     "stability": "chug gains, gain map and acoustic modes", "flight": "vehicle flight to apogee", "gallery": "CFD gallery with withdrawn tags"}
 
 
 from bsep_sim.server import figures as _figures  # noqa: E402  (figure tasks: additive)
 from bsep_sim.server import wiring as _wiring  # noqa: E402  (wiring round: sensitivity, presets, datasheet, contour and as-built files)
 from bsep_sim.injector import plain_orifice as _orifice  # noqa: E402  (orifice sizing)
+from bsep_sim.injector import cstar_link as _cstar_link  # noqa: E402  (c* efficiency beside the injector)
+from bsep_sim.injector import cold_flow as _cold_flow  # noqa: E402  (cold-flow test reduction)
 TASKS.update(_wiring.TASKS)
 DESCRIPTIONS.update(_wiring.DESCRIPTIONS)
 TASKS.update(_orifice.TASKS)
 DESCRIPTIONS.update(_orifice.DESCRIPTIONS)
+TASKS.update(_cstar_link.TASKS)
+DESCRIPTIONS.update(_cstar_link.DESCRIPTIONS)
+TASKS.update(_cold_flow.TASKS)
+DESCRIPTIONS.update(_cold_flow.DESCRIPTIONS)
 TASKS.update(_figures.FIG_TASKS)
 DESCRIPTIONS.update(_figures.FIG_DESCRIPTIONS)
 from bsep_sim.server import st_tasks as _st_tasks  # noqa: E402  (Structure stage of the CAE front end: survival checks, printed conditions, per-fire rows)

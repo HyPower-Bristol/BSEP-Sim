@@ -1,0 +1,12 @@
+# source: NASA SP-194, Harrje and Reardon (eds.) 1972 (NTRS 19720026079). Lowest point of the published n(tau) limit curves
+# method: read from page images. Reading resolution about 0.02 in n and 3 % in tau
+# fig 4.2.2f: longitudinal, short nozzle, all combustion at the injector, tau over (chamber length / sound speed), u = mean velocity over sound speed
+# fig 6.3.4a: chamber diameter 16 in, contraction ratio 2.56, nozzle half-angle 30 deg, length 10 in. tau_ratio = tau of the first tangential mode over tau of this mode
+figure,mode,velocity,n_min,tau_min,tau_ratio
+4.2.2f,1L,0.2,0.45,1.1,
+4.2.2f,1L,0.6,0.42,1.6,
+6.3.4a,1T,,0.63,,1.0
+6.3.4a,2T,,0.63,,1.59
+6.3.4a,1R,,0.63,,2.08
+6.3.4a,3T,,0.62,,2.52
+6.3.4a,1L,,1.52,,
