@@ -48,7 +48,7 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | `operating.user_oxidizer.density` | Liquid density at the injector, kg/m3 (needed for injector sizing and tank volumes) |  |  |
 | `operating.oxidizer` | USER: the block user_oxidizer. N2O: self-pressurised, injected as saturated liquid at ox_T: `LOX`, `N2O`, `USER` |  | `LOX` |
 | `operating.ox_T` | Oxidiser injection temperature, K. None = CEA LOx at 90.17 K. Required for N2O (tank temperature, below 309.5 K) | K |  |
-| `operating.ox_p` | Oxidiser injection pressure, Pa. N2O: None or below p_sat(ox_T) = saturated liquid at ox_T (enthalpy of the CEA card) | Pa |  |
+| `operating.ox_p` | Oxidiser injection pressure, Pa. N2O: None or below p_sat(ox_T) = saturated liquid at ox_T (enthalpy of the CEA card). LOX with ox_T: None = chamber pressure | Pa |  |
 | `operating.frozen` | CEA nozzle expansion: False = shifting equilibrium |  | no |
 | `operating.freeze_eps` | Freeze point: equilibrium to this area ratio, composition held from there on (1 = throat. None = no freeze point. Not with frozen) |  |  |
 | `operating.finite_area` | Finite-area combustor: the gas is heated while it moves, so the nozzle runs from a lower stagnation pressure than the injector end (CEA, at the contraction ratio of the chamber) |  | no |

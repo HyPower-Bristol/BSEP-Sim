@@ -92,7 +92,7 @@ class Operating(_M):
     ox_T: float | None = Field(None, gt=0, description="oxidiser injection temperature, K; None = CEA LOx at 90.17 K; "
                                                        "required for N2O (tank temperature, below 309.5 K)")
     ox_p: float | None = Field(None, gt=0, description="oxidiser injection pressure, Pa; N2O: None or below p_sat(ox_T) "
-                               "= saturated liquid at ox_T (enthalpy of the CEA card)")
+                               "= saturated liquid at ox_T (enthalpy of the CEA card); LOX with ox_T: None = chamber pressure")
     frozen: bool = Field(False, description="CEA nozzle expansion: False = shifting equilibrium")
     freeze_eps: float | None = Field(None, ge=1, description="freeze point: equilibrium to this area ratio, composition held from there on "
                                      "(1 = throat; None = no freeze point; not with frozen)")
@@ -118,8 +118,9 @@ class Operating(_M):
     @property
     def prop(self):
         from bsep_sim.thermochem.cea import fuel_spec
+        ox_p = self.pc if self.oxidizer == "LOX" and self.ox_T is not None and self.ox_p is None else self.ox_p
         return dict(fuel=self.user_fuel.spec if self.user_fuel else fuel_spec(self.fuel, self.fuel_water),
-                    ox=self.user_oxidizer.spec if self.user_oxidizer else self.oxidizer, ox_T=self.ox_T, ox_p=self.ox_p)
+                    ox=self.user_oxidizer.spec if self.user_oxidizer else self.oxidizer, ox_T=self.ox_T, ox_p=ox_p)
 
 
 class Chamber(_M):
@@ -708,6 +709,12 @@ class EngineConfig(_M):
     gas_side_constant: Literal["bartz_1957", "bartz_1965"] = Field(
         "bartz_1957", description="Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615); "
                                   "published alternatives, neither tuned (docs/models/heat-gas-side.md)")
+
+    @property
+    def fuel_supply_T(self) -> float:
+        """Temperature at which the fuel reaches the engine, K: the inlet of the jacket that it cools, else its injection temperature."""
+        k = next((k for k in self.cooling or [] if k.coolant == self.operating.fuel), None)
+        return float(k.T_in if k is not None else self.operating.fuel_T)
 
     @model_validator(mode="before")
     @classmethod

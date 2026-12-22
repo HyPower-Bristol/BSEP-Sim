@@ -17,6 +17,7 @@ import yaml
 from bsep_sim.optimise import evaluate as ev
 from bsep_sim.optimise import methods as me
 from bsep_sim.optimise.spec import ROOT, StudySpec
+from bsep_sim.textio import dump_json
 
 STUDIES = ROOT / "runs" / "studies"
 CORES = 4
@@ -86,7 +87,7 @@ class StudyResult:
         self.designs.to_csv(f / "designs.csv", index=False)
         self.pareto.to_csv(f / "pareto.csv", index=False)
         self.sensitivity.to_csv(f / "sensitivity.csv", index=False)
-        (f / "result.json").write_text(json.dumps(dict(best_id=self.best_id, info=self.info, verified=self.verified), indent=1, default=_js), encoding="utf-8")
+        (f / "result.json").write_text(dump_json(dict(best_id=self.best_id, info=self.info, verified=self.verified), indent=1, default=_js), encoding="utf-8")
         if self.best_id is not None and (f / "base.yaml").exists():
             (f / "best_config.yaml").write_text(yaml.safe_dump(_plain(self.apply(self.best_id)), sort_keys=False), encoding="utf-8")
         return f

@@ -305,22 +305,23 @@ class Hardware(_M):
     @classmethod
     def load(cls, path) -> "Hardware":
         from pydantic import ValidationError
+
+        from bsep_sim.engine.io import ConfigError, format_validation_error
         p = Path(path)
         if not p.is_file():
-            raise ValueError(f"{path}: no such file")
+            raise ConfigError(f"{path}: no such file")
         try:
             data = yaml.safe_load(read_user_text(p))
         except yaml.YAMLError as e:
-            raise ValueError(f"{path}: not valid YAML: {e}") from e
+            raise ConfigError(f"{path}: not valid YAML: {e}") from e
         if not isinstance(data, dict) or data.get("format") != FORMAT:
-            raise ValueError(f"{path}: not an as-built engine file (format {FORMAT!r} missing)")
+            raise ConfigError(f"{path}: not an as-built engine file (format {FORMAT!r} missing)")
         data, changes = upgrade(data)
         notice(p, changes)
         try:
             return cls.model_validate(data)
         except ValidationError as e:
-            from bsep_sim.engine.io import format_validation_error
-            raise ValueError(f"{path}: {e.error_count()} problem(s)\n{format_validation_error(e)}") from e
+            raise ConfigError(f"{path}: {e.error_count()} problem(s)\n{format_validation_error(e)}") from e
 
 
 # --- contour import ----------------------------------------------------------------------------------------------

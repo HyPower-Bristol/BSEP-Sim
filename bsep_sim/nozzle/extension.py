@@ -52,6 +52,7 @@ from bsep_sim.heat import bartz
 from bsep_sim.nozzle import performance as perf_mod
 from bsep_sim.nozzle.sideload import SCREEN_NOTE
 from bsep_sim.nozzle import separation as sep
+from bsep_sim.textio import dump_json
 from bsep_sim.nozzle.extension_structure import ExtensionJoint, ExtensionStructure
 
 G0 = 9.80665
@@ -1874,7 +1875,6 @@ def plot_extension(r: ExtensionResult, path):
 
 
 def cli_main(a, hw) -> int:
-    import json
     from pathlib import Path
     from bsep_sim.engine.offdesign import setting_from_args
     S = setting_from_args(a)
@@ -1911,7 +1911,7 @@ def cli_main(a, hw) -> int:
         if a.json:
             from bsep_sim.engine.offdesign import _jsonable
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(_jsonable({k: v for k, v in fam.items() if k != "models"}), indent=1), encoding="utf-8")
+            Path(a.json).write_text(dump_json(_jsonable({k: v for k, v in fam.items() if k != "models"}), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
         return 0
     ch = change_from_args(a)
@@ -1933,7 +1933,7 @@ def cli_main(a, hw) -> int:
         if a.json:
             from bsep_sim.engine.offdesign import _jsonable
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(_jsonable({k: v for k, v in r.items() if k != "hardware"}), indent=1), encoding="utf-8")
+            Path(a.json).write_text(dump_json(_jsonable({k: v for k, v in r.items() if k != "hardware"}), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
         return 0
     thr = None if not a.throttle else [float(v) * 1e5 for v in a.throttle.split(",")]
@@ -1942,7 +1942,7 @@ def cli_main(a, hw) -> int:
     print_extension(r)
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1), encoding="utf-8")
+        Path(a.json).write_text(dump_json(r.to_dict(), indent=1), encoding="utf-8")
         print(f"written to {a.json}")
     if a.csv:
         from bsep_sim.cli import _write_csv

@@ -3,6 +3,8 @@
 """Find and read the files that users and configs name."""
 from __future__ import annotations
 
+import json
+import math
 import os
 from pathlib import Path
 
@@ -12,6 +14,18 @@ CHECKOUT = (ROOT / "pyproject.toml").is_file()                             # Fal
 WORK = ROOT if CHECKOUT else Path.cwd()     # holds runs/, designs/ and data/: the clone, or the folder a wheel is started in
 EXAMPLES = ROOT / "configs" if CHECKOUT else ROOT / "bsep_sim/examples"     # the example engines (setup.py copies them into the wheel)
 GAS_SIDE = "data/gas_side/"                 # how configs name the heat-load tables in TABLES / "gas_side"
+
+
+def dump_json(o, **kw) -> str:
+    """json.dumps with null for a number that is not finite. `NaN` is no JSON, and most programs refuse a file that holds it."""
+    def plain(v):
+        if isinstance(v, dict):
+            return {k: plain(x) for k, x in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [plain(x) for x in v]
+        return None if isinstance(v, float) and not math.isfinite(v) else v
+    default = kw.pop("default", None)
+    return json.dumps(plain(o), default=None if default is None else lambda v: plain(default(v)), allow_nan=False, **kw)
 
 
 def read_user_text(path) -> str:

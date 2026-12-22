@@ -40,7 +40,7 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
-from bsep_sim.textio import WORK
+from bsep_sim.textio import WORK, dump_json
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 
 G0 = 9.80665
@@ -256,7 +256,7 @@ class FireSetting(_M):
     valve_cda_ox: float | None = Field(None, gt=0, description="m2, series throttle valve or orifice, oxidiser")
     valve_cda_fuel: float | None = Field(None, gt=0)
     # knobs
-    fuel_T: float = Field(293.15, gt=0, description="fuel supply temperature = jacket inlet, K")
+    fuel_T: float | None = Field(None, gt=0, description="fuel supply temperature = jacket inlet, K (None: the one of the design)")
     ox_T: float | None = Field(None, gt=0, description="oxidiser temperature at the injector inlet, K (None: LOx 90.17 K)")
     p_amb: float = Field(P_STD, gt=0)
     eta_cstar: float | list[tuple[float, float]] | None = Field(None, description="number, or (Pc Pa, eta) points; "
@@ -489,6 +489,7 @@ class _Ctx:
     """Resolved inputs of one fire on one Hardware: effective values with their provenance."""
 
     def __init__(self, hw: Hardware, S: FireSetting):
+        S = settled(hw, S)
         self.hw, self.S = hw, S
         cfg = hw.config
         o = cfg.operating
@@ -1035,6 +1036,11 @@ def _propellant(ctx, mf, mo):
     return out
 
 
+def settled(hw: Hardware, setting: FireSetting) -> FireSetting:
+    """The setting with the design's fuel temperature where none is given."""
+    return setting if setting.fuel_T is not None else setting.model_copy(update=dict(fuel_T=hw.config.fuel_supply_T))
+
+
 def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, fast: bool = False,
                  max_iter: int = 8, suggest_backpressure: bool = True) -> FirePrediction:
     """Predict one fire on fixed hardware. Never raises for a point the models cannot solve: the returned prediction
@@ -1042,7 +1048,7 @@ def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, f
     fast: drop the nozzle-loss models (boundary layer, kinetics) for speed; thrust is then divergence-corrected only."""
     t0 = time.time()
     ctx = _Ctx(hw, setting)
-    S = setting
+    setting = S = ctx.S
     pred = FirePrediction(label=S.label, mode=S.mode, ok=False, status="infeasible", setting=S.model_dump(mode="json"))
     pred.flags = list(ctx.flags)
     pred.provenance = dict(ctx.prov, hardware=hw.name, hardware_fingerprint=hw.fingerprint(), frozen_from=hw.frozen_from)
@@ -1074,6 +1080,7 @@ def size_outlet_orifice(hw: Hardware, setting: FireSetting, p_jacket_out: float)
     """CdA [m2] of the orifice between jacket outlet and injector that holds the jacket outlet at `p_jacket_out` (Pa abs)
     for this fire: dP_orifice = p_jacket_out - Pc - dP_inj at the fire's fuel flow, CdA = mdot / sqrt(2 rho dP).
     None if the natural jacket outlet pressure (Pc + injector dP) is already at or above it."""
+    setting = settled(hw, setting)
     if setting.pc is not None and p_jacket_out <= 1.15 * setting.pc:
         return None
     pr = predict_fire(hw, setting.model_copy(update=dict(p_jacket_out=p_jacket_out)), fast=True, suggest_backpressure=False)
@@ -1179,6 +1186,8 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
             new = dict(m0=mf * ctx.fj, dp0=0.0 if ctx.water else max(dp_eff, 1.0), T_out=cr["T_out"], rho=rho_new)
         else:
             cr, new = None, dict(ctx.jm)
+            if not ctx.water:                       # no jacket: the fuel meets the injector at its supply temperature and the pressure there
+                new["rho"] = density(ctx.fuel_name, S.fuel_T, pc + dp_inj_f)
         state = np.array([pc, mf, mo, new["rho"], new["dp0"]])
         done = prev is not None and np.all(np.abs(state - prev) <= 2e-4 * np.abs(prev) + [1.0, 1e-7, 1e-7, 0.3, 3e3])
         ctx.jm = new
@@ -1372,6 +1381,7 @@ def tank_blowdown(hw: Hardware, setting: FireSetting, *, side="fuel", p_tank0, v
     `setting` must hold the other side only (e.g. mdot_ox, or p_ox_delivery); this side's delivery pressure is imposed
     at each point. Volumes in m3; liquid expelled up to v_end (default 85 % of the initial liquid). Time from the
     liquid volume flow mdot / rho between points (trapezoid). n: 1.0 isothermal, 1.4 adiabatic N2."""
+    setting = settled(hw, setting)
     rho = density(hw.config.operating.fuel if side == "fuel" else "LOX",
                   setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
     vg0 = v_tank - v_liquid0
@@ -1413,6 +1423,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
     Gas used between volumes: m = p dV / (R_u T / M) (hand check, tests). The ullage is isothermal: expansion cooling of a real
     ullage (adiabatic, polytropic) needs more gas and is NOT modelled; regulator droop and lock-up are NOT modelled.
     Rows: expelled volume, time, tank and delivery pressure, bottle pressure, pressurant mass used, Pc, O/F, thrust, status."""
+    setting = settled(hw, setting)
     rho = density(hw.config.operating.fuel if side == "fuel" else "LOX", setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
     vg0 = v_tank - v_liquid0
     if vg0 <= 0:
@@ -2327,7 +2338,11 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
     if hot_cda and m.p_fuel_manifold is not None and m.pc is not None and blind.injector.get("rho_fuel"):
         dp = m.p_fuel_manifold - m.pc
         if dp > 0:
-            inf.cda_fuel = m.mdot_fuel / math.sqrt(2.0 * blind.injector["rho_fuel"] * dp)
+            rho = blind.injector["rho_fuel"]
+            if m.T_jacket_out is not None and blind.coolant and S0.coolant != "WATER":          # the measured state, since the predicted one has the heat load to be inferred
+                T0, share = blind.setting["fuel_T"], S0.coolant_fraction or hw.config.cooling[0].flow_fraction
+                rho = density(hw.config.operating.fuel, T0 + share * (m.T_jacket_out - T0), m.p_fuel_manifold)
+            inf.cda_fuel = m.mdot_fuel / math.sqrt(2.0 * rho * dp)
     if hot_cda and m.p_ox_manifold is not None and m.pc is not None and blind.injector.get("rho_ox"):
         dp = m.p_ox_manifold - m.pc
         if dp > 0:
@@ -2380,7 +2395,7 @@ def load_hardware(path) -> Hardware:
     from bsep_sim.engine.hardware import freeze
     p = Path(path)
     if not p.is_file():
-        raise ValueError(f"{path}: no such file")
+        raise io.ConfigError(f"{path}: no such file")
     text = p.read_text(encoding="utf-8")
     if "format: bsep-as-built-engine" in text[:2000] or '"format": "bsep-as-built-engine' in text[:2000]:
         return Hardware.load(p)
@@ -2493,7 +2508,7 @@ def cli_main(a) -> int:
         _print_prediction(p)
         if a.json:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1), encoding="utf-8")
+            Path(a.json).write_text(dump_json(p.to_dict(stations=True), indent=1), encoding="utf-8")
             print(f"\nwritten to {a.json}")
         return 0 if p.ok else 1
     if a.cmd == "envelope":
@@ -2567,7 +2582,7 @@ def cli_main(a) -> int:
             print("  -", fl)
         if a.json:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(c.to_dict(), indent=1), encoding="utf-8")
+            Path(a.json).write_text(dump_json(c.to_dict(), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
         if a.save_inferred:
             Path(a.save_inferred).write_text(i.model_dump_json(indent=1), encoding="utf-8")

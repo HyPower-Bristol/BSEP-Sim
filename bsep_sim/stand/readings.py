@@ -184,7 +184,8 @@ def liquid(fluid, T, p):
 
 def sheet(hw, setting, spec: Readings, pred=None):
     """Expected readings of a fire on frozen hardware. setting: FireSetting."""
-    from bsep_sim.engine.offdesign import predict_fire
+    from bsep_sim.engine.offdesign import predict_fire, settled
+    setting = settled(hw, setting)
     p = pred or predict_fire(hw, setting)
     if not p.ok:
         raise ValueError(f"this fire has no solution: {p.infeasible}")

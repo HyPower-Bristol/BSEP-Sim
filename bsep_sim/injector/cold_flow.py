@@ -18,6 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
+from bsep_sim.textio import dump_json
+
 KINDS, CIRCUITS = ("zero", "line", "test"), ("ox", "fuel")
 NUMBERS = ("mdot_kg_s", "mass_kg", "tare_kg", "time_s", "p_up_bar", "p_down_bar", "T_C", "thrust_N", "u_mdot_kg_s", "u_mass_kg",
            "u_time_s", "u_p_bar")
@@ -297,7 +299,6 @@ def add_cli(sub):
 
 
 def run_cli(a):
-    import json
     from bsep_sim.engine import io as eio
     cfg = eio.load(a.config)
     try:
@@ -310,7 +311,7 @@ def run_cli(a):
         print(f"  ! {f}")
     out = Path(a.out or f"runs/{cfg.name}_coldflow.json")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(d, indent=1), encoding="utf-8")
+    out.write_text(dump_json(d, indent=1), encoding="utf-8")
     print(f"\nwritten to {out}")
     if a.write_config:
         import yaml

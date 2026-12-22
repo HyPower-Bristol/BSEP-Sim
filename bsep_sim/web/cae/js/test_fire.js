@@ -8,7 +8,7 @@
   const G0 = 9.80665;
   const defaults = () => {
     const c = A.frozen.cfg, o = c.operating || {}, f = c.feed || {};
-    return { mode: 'c', pc: o.pc, of: o.of, pf: f.p_fuel_delivery || o.pc * 1.5, po: f.p_ox_delivery || o.pc * 1.5, mf: null, mo: null, burn: 5, fuelT: o.fuel_T || 293.15, oxT: o.ox_T || null, pamb: o.p_amb || 101325,
+    return { mode: 'c', pc: o.pc, of: o.of, pf: f.p_fuel_delivery || o.pc * 1.5, po: f.p_ox_delivery || o.pc * 1.5, mf: null, mo: null, burn: 5, fuelT: fuelSupplyT(c), oxT: o.ox_T || null, pamb: o.p_amb || 101325,
       eta: '', cf: null, hf: null, water: 'no', wm: null, wp: null, wt: 293.15, orif: null, pjo: null,
       sw: { eps: null, div: 'parabola', alpha: 15, tn: (c.chamber || {}).theta_n_deg, te: (c.chamber || {}).theta_e_deg, lf: (c.chamber || {}).l_frac } };
   };
