@@ -19,7 +19,7 @@ jobs:
     runs-on: macos-latest    # Apple silicon, which PicoGK needs
     timeout-minutes: 60
     env:
-      BSEP_CAD_BUILD: ${{ github.workspace }}/../picogk-build
+      BSEP_CAD_BUILD: /tmp/picogk-build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -49,7 +49,7 @@ jobs:
           path: |
             parts.json
             injector.json
-            ${{ github.workspace }}/../picogk-build/out/**/result.json
-            ${{ github.workspace }}/../picogk-build/out/**/preview.mesh
+            /tmp/picogk-build/out/**/result.json
+            /tmp/picogk-build/out/**/preview.mesh
           if-no-files-found: ignore
           retention-days: 14
