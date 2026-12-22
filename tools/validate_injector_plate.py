@@ -48,7 +48,7 @@ def run(xy, hold, n, m, folder):
     bc = "\n".join(f"{ids[i, j]}, {d}, {d}" for i, j, d in hold)
     (folder / "job.inp").write_text(f"*NODE, NSET=ALL\n{nodes}\n*ELEMENT, TYPE=CAX8R, ELSET=EL\n" + "\n".join(els) + f"\n*MATERIAL, NAME=M\n*ELASTIC\n{E:.6g}, {NU}\n*SOLID SECTION, ELSET=EL, MATERIAL=M\n"
                                     f"*STEP\n*STATIC\n*BOUNDARY\n{bc}\n*DLOAD\n" + "\n".join(load) + "\n*NODE FILE, OUTPUT=2D\nU\n*EL FILE, OUTPUT=2D\nS\n*END STEP\n", encoding="utf-8")
-    r = subprocess.run([calculix(), "-i", "job"], cwd=folder, capture_output=True, text=True, timeout=600)
+    r = subprocess.run([calculix(), "-i", "job"], cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     if "*ERROR" in r.stdout or not (folder / "job.frd").is_file():
         raise RuntimeError(r.stdout[-800:])
     f = read_frd(folder / "job.frd")
