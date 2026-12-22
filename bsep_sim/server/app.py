@@ -386,7 +386,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
     # ---- pages -------------------------------------------------------------------------------------------------------------
     @app.get("/dev", response_class=HTMLResponse)
     async def dev():
-        return HTMLResponse((STATIC / "dev.html").read_text())
+        return HTMLResponse((STATIC / "dev.html").read_text(encoding="utf-8"))
 
     @app.get("/")
     async def index():
