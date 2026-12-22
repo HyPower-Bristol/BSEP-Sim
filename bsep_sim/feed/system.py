@@ -93,11 +93,11 @@ def bottle_volume_needed(fs: FeedSystem, volumes: dict, steps=30):
             return -need
         return g.bottle.p - need
     v0 = sum(G.bottle_volume_ideal(working_pressure(getattr(fs, s)), volumes[s], fs.bottle.p, need, fs.gas, fs.gas_model) for s in reg)
-    lo, hi = 0.3 * v0, 4.0 * v0
+    lo, hi = 0.0, 4.0 * v0
     while over(hi) < 0:
         hi *= 2.0
     # bisection: the early exit makes `over` monotonic in sign only
-    for _ in range(18):
+    for _ in range(20):
         mid = 0.5 * (lo + hi)
         lo, hi = (lo, mid) if over(mid) >= 0 else (mid, hi)
     return hi
@@ -137,10 +137,11 @@ def size(res, fs: FeedSystem, burn=5.0):
                  liquid=side.tank.liquid, burn_available=usable * q.rho / m, gas_fraction=1.0 - side.tank.liquid / side.tank.volume,
                  pressurisation=side.pressurisation, venturis=[], kv_line=L.kv_needed(m, q.rho, max(st.dp, 1.0)))
         p = p0
-        for part, row in zip(side.line, st.rows):
+        for i, (part, row) in enumerate(zip(side.line, st.rows)):
+            row["size"] = L.smallest(part, m, q, row["dp"], d["margin"])
             if part.kind == "venturi":
                 cav = L.venturi_flow(part.d_throat, part.cd, p, q.p_vap, q.rho)
-                p_dn = req[s] + sum(r["dp"] for r in st.rows[st.rows.index(row) + 1:])
+                p_dn = req[s] + sum(r["dp"] for r in st.rows[i + 1:])
                 d["venturis"].append(dict(part=row["part"], flow=cav, throat_for_design=L.venturi_throat(m, part.cd, p, q.p_vap, q.rho),
                                           ratio=p_dn / p, recovery=part.recovery, cavitating=p_dn / p <= part.recovery and cav <= m * 1.02))
                 if cav < m * 0.999:
@@ -171,9 +172,13 @@ def size(res, fs: FeedSystem, burn=5.0):
             for s in reg:
                 side = getattr(fs, s)
                 pw = working_pressure(side)
-                Tg = b.T if fs.gas_model == "isothermal" else G.isentropic_state(fs.gas, b.p, b.T, p2=p_end)[1]
-                h = G.CP.PropsSI("H", "P", p_end, "T", Tg, G.FLUID[fs.gas])              # throttling at constant enthalpy into the tank
-                mg = side.collapse * mdot[s] / liq[s].rho * G.CP.PropsSI("D", "P", pw, "H", h, G.FLUID[fs.gas])
+                fl = G.FLUID[fs.gas]
+                if fs.gas_model == "isothermal":
+                    Tg, rho_t = b.T, G.CP.PropsSI("D", "P", pw, "T", side.gas_T, fl)
+                else:                                                                    # throttling at constant enthalpy into the tank
+                    Tg = G.isentropic_state(fs.gas, b.p, b.T, p2=p_end)[1]
+                    rho_t = G.CP.PropsSI("D", "P", pw, "H", G.CP.PropsSI("H", "P", p_end, "T", Tg, fl), fl)
+                mg = side.collapse * mdot[s] / liq[s].rho * rho_t
                 if p_end <= pw:
                     flags.append(f"FEED {s}: no regulator area can be found, set dp_min (the pressure the regulator needs across it)")
                     continue
@@ -197,7 +202,7 @@ class EngineLoad:
     def __init__(self, hw, eta_cstar=None, fuel_T=None, ox_T=None):
         from bsep_sim.engine import offdesign as od
         self.od = od
-        kw = dict(p_fuel_delivery=hw.design.pc * 1.5, p_ox_delivery=hw.design.pc * 1.5)
+        kw = dict(p_fuel_delivery=hw.design.pc * 1.5, p_ox_delivery=hw.design.pc * 1.5, p_amb=hw.config.operating.p_amb)
         if fuel_T:
             kw["fuel_T"] = fuel_T
         if ox_T:
@@ -412,6 +417,7 @@ def _collect(eng, fs, liq, run, start, end, duration):
             chk("Bottle pressure at the end, ideal gas", run["p_bottle"][-1],
                 b.p - (1.0 if iso else G.GAMMA[fs.gas]) * sum(x[4] * x[3] for x in tk) / b.volume, "Pa",
                 "V (p0 - p) = " + ("" if iso else "gamma ") + "p_tank dV")
+    flags += list(dict.fromkeys(eng.ctx.flags))
     flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn")
     flags.append(f"gas model {fs.gas_model}: the real tank gas lies between the adiabatic and isothermal limits (UNVALIDATED against a measured burn)")
     ser = {k: v for k, v in run.items() if k not in ("t", "why", "held_until", "limited")}

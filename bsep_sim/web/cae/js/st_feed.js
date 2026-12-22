@@ -76,6 +76,8 @@
   const sysCards = () => card('sec-lines', 'feed-line', 'Lines and valves', 'pressure from the tank to the engine inlet at the design flow', '<div id="fsLines"></div>')
     + card('sec-gas', 'feed-gas', 'Tanks and pressurant gas', 'what the tanks and bottle hold, and what the burn needs', '<div id="fsGas"></div><div id="fsSize"></div>')
     + card('sec-burn', 'feed-burn', 'Burn', 'pressures, p<sub>c</sub> and O/F with time', '<div class="act"><button class="bt sm def" id="fsRun">Run the burn</button><span class="hint" id="fsMsg"></span></div><div class="two"><div id="ch-fsp"></div><div id="ch-fsg"></div><div id="ch-fspc"></div><div id="ch-fsof"></div></div><div id="fsBurn"></div>');
+  /* size of this part alone that leaves no spare pressure */
+  const least = z => (!z ? '' : z.d_min != null ? '<span title="Bore that leaves no spare pressure, other parts unchanged">least ' + kd('Lmm', z.d_min, 2) + ' ' + ku('Lmm') + '</span>' : z.kv_min != null ? '<span title="K_v that leaves no spare pressure, other parts unchanged. Now ' + fmt(z.kv, 2) + '">least K<sub>v</sub> ' + fmt(z.kv_min, 2) + '</span>' : '');
   const SD = () => [['fuel', mx.prop().fuelName], ['ox', mx.prop().oxName]];
   const burnS = () => +A.feedBurn || 5;
 
@@ -95,7 +97,7 @@
     line(s, name, side, d) {
       const n = d && d.rows.length === side.line.length ? d.rows : null, b = 'feed_system.' + s + '.line.';
       const rows = side.line.map((p, i) => '<tr><td class="sy">' + H(p.name || (p.kind === 'fitting' ? FITS[p.type] : p.kind === 'valve' ? VALVES[p.type] + ' valve' : '')) + (p.name || p.kind === 'fitting' || p.kind === 'valve' ? '' : KNAME[p.kind])
-        + '<div class="fsin">' + PF[p.kind].map(f => (f[1] ? '<span>' + f[1] + ' ' : '<span>') + (typeof f[2] === 'object' ? sel(b + i + '.' + f[0], f[2]) : inp(b + i + '.' + f[0], f[2], { opt: f[3], ph: f[3] ? 'open' : '', lab: KNAME[p.kind].replace(/<[^>]+>/g, '') + ' ' + f[0] })) + '</span>').join('') + '</div></td>'
+        + '<div class="fsin">' + PF[p.kind].map(f => (f[1] ? '<span>' + f[1] + ' ' : '<span>') + (typeof f[2] === 'object' ? sel(b + i + '.' + f[0], f[2]) : inp(b + i + '.' + f[0], f[2], { opt: f[3], ph: f[3] ? 'open' : '', lab: KNAME[p.kind].replace(/<[^>]+>/g, '') + ' ' + f[0] })) + '</span>').join('') + (n ? least(n[i].size) : '') + '</div></td>'
         + '<td class="n">' + (n && n[i].v != null ? fmt(n[i].v, 1) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].dp, 2) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].p_out, 1) : '-') + '</td><td class="n"><button class="bt sm" data-fdel="' + s + ':' + i + '" aria-label="Remove">✕</button></td></tr>').join('');
       return '<div class="sub2">' + name + ' line</div><table class="q mt"><tr class="gh"><th>Part</th><th class="n">m/s</th><th class="n">' + SY.dp + ' ' + ku('P') + '</th><th class="n">p after ' + ku('P') + '(abs)</th><th></th></tr>' + rows + '</table><div class="act"><select data-fnew="' + s + '"><option value="">Add a part</option>'
         + Object.keys(NEWP).map(k => '<option value="' + k + '">' + KNAME[k].replace(/<[^>]+>/g, '') + '</option>').join('') + '</select></div>'

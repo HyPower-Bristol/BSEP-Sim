@@ -144,7 +144,10 @@ def bottle_end_state(gas, bottle, tanks, isothermal=False):
         m = b0.m - dm
         st.update(CP.DmassSmass_INPUTS, m / Vb, s0)
         Ub = m * st.umass()
-        st.update(CP.DmassUmass_INPUTS, (mt + dm) / V1, (Ut + b0.U - Ub - W) / (mt + dm))
+        try:
+            st.update(CP.DmassUmass_INPUTS, (mt + dm) / V1, (Ut + b0.U - Ub - W) / (mt + dm))
+        except ValueError:                          # too little gas to do the work: colder than any fluid state, so the pressure is short
+            return -pm
         return st.p() - pm
     dm = brentq(f, 0.0, 0.95 * b0.m, xtol=1e-12)
     return isentropic_state(gas, pb, Tb, rho=(b0.m - dm) / Vb)[0]

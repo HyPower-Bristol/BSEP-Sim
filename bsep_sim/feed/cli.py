@@ -24,7 +24,7 @@ def load_system(cfg, path=None, example=False, gas_model=None):
         raise ValueError("give --system or --example, not both")
     if path:
         import yaml
-        d = yaml.safe_load(Path(path).read_text())
+        d = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         if not isinstance(d, dict):
             raise ValueError(f"{path}: expected a mapping with fuel and ox")
         fs = FeedSystem(**d.get("feed_system", d))
@@ -38,6 +38,12 @@ def load_system(cfg, path=None, example=False, gas_model=None):
     return fs.model_copy(update=dict(gas_model=gas_model)) if gas_model else fs
 
 
+def _smallest(z):
+    if "d_min" in z:
+        return f"{z['d_min'] * 1e3:.2f} mm"
+    return f"Kv {z['kv_min']:.2f}" if "kv_min" in z else "-"
+
+
 def cli_main(a, cfg):
     from bsep_sim.cli import _flags, _table, _write_csv
     from bsep_sim.engine.hardware import freeze
@@ -49,8 +55,8 @@ def cli_main(a, cfg):
     o = S.size(res, fs, a.burn)
     for s, d in o["sides"].items():
         print(f"\n{s}: {d['fluid']} {d['mdot']:.4f} kg/s, tank {d['p_tank'] / 1e5:.2f} bar")
-        _table([dict(part=r["part"], v_m_s=r["v"], dp_bar=r["dp"] / 1e5, p_out_bar=r["p_out"] / 1e5, above_vapour_bar=r["vapour_margin"] / 1e5)
-                for r in d["rows"]])
+        _table([dict(part=r["part"], v_m_s=r["v"], dp_bar=r["dp"] / 1e5, p_out_bar=r["p_out"] / 1e5, above_vapour_bar=r["vapour_margin"] / 1e5,
+                     smallest=_smallest(r["size"])) for r in d["rows"]])
         print(f"  line {d['dp_line'] / 1e5:.2f} bar, delivered {d['p_delivered'] / 1e5:.2f} bar, engine needs {d['p_required'] / 1e5:.2f} bar, "
               f"margin {d['margin'] / 1e5:+.2f} bar, tank pressure needed {d['p_tank_needed'] / 1e5:.2f} bar")
         print(f"  liquid for {a.burn:g} s {d['liquid_needed'] * 1e3:.2f} L of {d['liquid'] * 1e3:.2f} L, longest burn {d['burn_available']:.1f} s")
@@ -78,6 +84,6 @@ def cli_main(a, cfg):
         _write_csv(out / "feed_burn.csv", rows)
         data["burn"] = dict(t=b.t, series=b.series, summary=b.summary, checks=b.checks)
     _flags(flags)
-    (out / "feed.json").write_text(json.dumps(data, indent=1, default=_json_default))
+    (out / "feed.json").write_text(json.dumps(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0

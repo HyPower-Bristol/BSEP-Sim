@@ -102,6 +102,25 @@ def test_line_walk_and_tank_pressure_agree():
     assert s2.p_out == pytest.approx(demand(m), rel=1e-6)
 
 
+def test_smallest_part_leaves_no_spare():
+    """Each part set to its smallest size, the others unchanged, brings the delivered pressure down to what the engine needs."""
+    side = FeedSystem(**EXAMPLE).fuel
+    p0 = N.line_inlet(side, WATER, G0, 56 * BAR)
+    st = N.walk(side.line, WATER, 0.6, p0, G0, rows=True)
+    need = st.p_out - 0.4 * BAR
+    for i, (part, row) in enumerate(zip(side.line, st.rows)):
+        z = L.smallest(part, 0.6, WATER, row["dp"], 0.4 * BAR)
+        if part.kind == "pipe":
+            new = part.model_copy(update=dict(d=z["d_min"]))
+            assert z["d_min"] < part.d
+        else:
+            new = _parts(dict(kind="loss", kv=z["kv_min"]))[0]
+            assert z["kv_min"] < z["kv"]
+        line = [new if j == i else x for j, x in enumerate(side.line)]
+        assert N.walk(line, WATER, 0.6, p0, G0).p_out == pytest.approx(need, abs=20.0)
+    assert L.smallest(side.line[0], 0.6, WATER, 3e3, -1 * BAR).keys() == {"kv"}      # short by more than this part drops: no size helps
+
+
 def test_cavitating_venturi_holds_the_flow():
     """Below the recovery limit the flow is Cd A sqrt(2 rho (p0 - pv)) whatever the engine pressure; above it the line and engine set it."""
     d = copy.deepcopy(EXAMPLE["fuel"])
@@ -142,11 +161,12 @@ def test_blowdown_follows_the_real_gas_isentrope():
     assert v.p == pytest.approx(G.isentropic_state("N2", 60 * BAR, 293.15, rho=v.m / v.V)[0], rel=1e-4)
 
 
+@pytest.mark.parametrize("gas", ["N2", "HE"])
 @pytest.mark.parametrize("model", ["adiabatic", "isothermal"])
-def test_bottle_against_closed_form_and_end_state(model):
-    """5 L of each liquid out of tanks. Low pressure against V (p0 - p) = [gamma] p_tank dV, 300 bar against the end-state balance."""
+def test_bottle_against_closed_form_and_end_state(model, gas):
+    """4 L of each liquid out of tanks. Low pressure against V (p0 - p) = [gamma] p_tank dV, 300 bar against the end-state balance."""
     def run(p_bottle, p_tank, V):
-        d = example(gas_model=model, bottle=dict(volume=V, p=p_bottle))
+        d = example(gas=gas, gas_model=model, bottle=dict(volume=V, p=p_bottle))
         for s in ("fuel", "ox"):
             d[s] = copy.deepcopy(d[s])
             d[s]["tank"].update(p=p_tank)
@@ -157,11 +177,11 @@ def test_bottle_against_closed_form_and_end_state(model):
             g.step(dict(fuel=4e-3 / 60, ox=4e-3 / 60))
         return fs, g
     fs, g = run(8 * BAR, 1.0 * BAR, 10e-3)
-    hand = G.bottle_end_pressure_ideal(1.0 * BAR, 8e-3, 8 * BAR, 10e-3, "N2", model)
+    hand = G.bottle_end_pressure_ideal(1.0 * BAR, 8e-3, 8 * BAR, 10e-3, gas, model)
     assert 8 * BAR - g.bottle.p == pytest.approx(8 * BAR - hand, rel=0.02)
     fs, g = run(300 * BAR, 55 * BAR, 10e-3)
     tanks = [(55 * BAR, 293.15, x.tank.volume - x.tank.liquid, 4e-3, 55 * BAR) for x in (fs.fuel, fs.ox)]
-    assert g.bottle.p == pytest.approx(G.bottle_end_state("N2", (300 * BAR, 293.15, 10e-3), tanks, model == "isothermal"), rel=3e-3)
+    assert g.bottle.p == pytest.approx(G.bottle_end_state(gas, (300 * BAR, 293.15, 10e-3), tanks, model == "isothermal"), rel=3e-3)
 
 
 def test_bottle_volume_needed_ends_at_the_limit():
@@ -172,6 +192,22 @@ def test_bottle_volume_needed_ends_at_the_limit():
     for _ in range(30):
         g.step({s: v / 30 for s, v in vol.items()})
     assert g.bottle.p == pytest.approx(66.5 * BAR, rel=2e-3)              # 57.5 - 1.0 droop + 10 across the regulator
+
+
+def test_bottle_volume_needed_is_not_floored():
+    """A large droop and a short burn need almost no gas: the answer may be far below the ideal-gas volume."""
+    d = example()
+    for s in ("fuel", "ox"):
+        d[s] = copy.deepcopy(d[s])
+        d[s]["regulator"] = dict(dp_min=10e5, droop=3e5)
+    fs = FeedSystem(**d)
+    vol = dict(fuel=5e-5, ox=5e-5)
+    V = S.bottle_volume_needed(fs, vol)
+    ideal = sum(G.bottle_volume_ideal(54.5 * BAR, v, 300 * BAR, 64.5 * BAR, "N2", "adiabatic") for v in vol.values())
+    g = S.GasSystem(fs, V)
+    for _ in range(30):
+        g.step({s: v / 30 for s, v in vol.items()})
+    assert V < 0.3 * ideal and g.bottle.p == pytest.approx(64.5 * BAR, rel=1e-2)
 
 
 def test_regulator_area_against_ideal_choked_flow():
@@ -215,6 +251,22 @@ def test_regulated_burn_holds_the_engine(demo):
     assert r["Bottle pressure at the end"] == pytest.approx(1.0, abs=5e-3)
     rho = L.liquid("IPA", 293.15, 57.5e5).rho                                      # liquid out of the tank = integral of the flow
     assert (5.0e-3 - s["liquid_left_fuel"]) * rho == pytest.approx(s["used_fuel"], rel=2e-3)
+
+
+@pytest.mark.slow
+def test_helium_burn_at_another_ambient_pressure(demo):
+    """Helium runs to the end with its end-state check, and the thrust at the design Pc is the design thrust at the design's own p_amb."""
+    hw = demo[1]
+    b = S.burn(hw, FeedSystem(**example(gas="HE")), 5.0, steps=10)
+    r = {c["quantity"]: c["ratio"] for c in b.checks}
+    assert r["Bottle pressure at the end"] == pytest.approx(1.0, abs=5e-3)
+    d, pa = hw.design, hw.config.operating.p_amb
+    Ae = hw.throat_area * hw.config.chamber.eps
+    cf_vac = (d.thrust + pa * Ae) / (d.pc * hw.throat_area)
+    assert b.series["thrust"][-1] == pytest.approx(cf_vac * b.series["pc"][-1] * hw.throat_area - pa * Ae, rel=1e-9)
+    assert any("DESIGN ASSUMPTION" in f for f in b.flags)
+    low = hw.model_copy(update=dict(config=hw.config.model_copy(update=dict(operating=hw.config.operating.model_copy(update=dict(p_amb=8e4))))))
+    assert S.EngineLoad(low).S.p_amb == 8e4
 
 
 @pytest.mark.slow

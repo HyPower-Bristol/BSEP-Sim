@@ -149,7 +149,7 @@ def pipe_diameter(mdot, length, rho, mu, roughness, dp):
     """Smallest inside diameter that keeps the friction drop of a pipe at dp."""
     if not (mdot > 0 and dp > 0):
         raise ValueError("pipe_diameter needs mdot > 0 and dp > 0")
-    return brentq(lambda d: pipe_dp(mdot, d, length, rho, mu, roughness) - dp, 1e-3, 1.0, xtol=1e-9)
+    return brentq(lambda d: pipe_dp(mdot, d, length, rho, mu, roughness) - dp, 1e-4, 1.0, xtol=1e-9)
 
 
 def kv_needed(mdot, rho, dp):
@@ -157,6 +157,20 @@ def kv_needed(mdot, rho, dp):
     if not (mdot > 0 and rho > 0 and dp > 0):
         raise ValueError("kv_needed needs mdot, rho and dp > 0")
     return mdot / math.sqrt(2.0 * rho * dp) / KV_TO_CDA
+
+
+def smallest(part, mdot, liq: Liquid, dp, margin):
+    """Size of one part that uses up the spare pressure `margin`, the other parts unchanged. dp is the part's own drop now. A pipe gives
+    dict(d_min); a part with a loss coefficient gives dict(kv, kv_min). Empty when no size of this part alone is enough."""
+    if part.kind == "pipe":
+        allow = pipe_dp(mdot, part.d, part.length, liq.rho, liq.mu, part.roughness) + margin
+        return dict(d_min=pipe_diameter(mdot, part.length, liq.rho, liq.mu, part.roughness, allow)) if allow > 0 else {}
+    if part.kind in ("change", "venturi") or dp <= 0:
+        return {}
+    o = dict(kv=kv_needed(mdot, liq.rho, dp))
+    if dp + margin > 0:
+        o["kv_min"] = kv_needed(mdot, liq.rho, dp + margin)
+    return o
 
 
 def venturi_throat(mdot, cd, p_in, p_vap, rho):
