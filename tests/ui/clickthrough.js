@@ -176,7 +176,8 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
       step_(name + ', limit'); await open_(name, 'cooling'); const T = engine.s.t2.summary.T_wg_max, n = engine.cfg.cooling[0].n_channels;
       for (const [d, word] of [[40, 'Within'], [-40, 'Outside']]) {
         set('cooling', 'lim', { state: 'limit', min: null, max: T + d }); await sleep(400); if (!card().includes(word) || fails() !== (d < 0 ? 1 : 0)) note('LIMIT reads ' + card()); look();
-        engine.edit('cooling.0.n_channels', 2000); await sleep(100); if (!engine.s.serverError && !card().includes('no value yet')) note('LIMIT while the march runs: ' + card());
+        engine.edit('cooling.0.n_channels', 2000); for (let i = 0; i < 20 && !engine.s.serverError && !card().includes('no value yet'); i++) await sleep(50);      /* one second to redraw */
+        if (!engine.s.serverError && !card().includes('no value yet')) note('LIMIT while the march runs: ' + card());
         await answered(); await sleep(500); if (!engine.s.serverError) note('LIMIT the march took the edit'); if (!card().includes('no value yet') || fails()) note('LIMIT after a refused march: ' + card()); look();
         engine.edit('cooling.0.n_channels', n); await answered(); await sleep(400);
       }
