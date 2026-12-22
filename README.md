@@ -36,7 +36,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
 | CFD and FEA | 0 | 2 | 0 | 3 | 2 |
 | Cooling and thermal | 2 | 6 | 7 | 5 | 1 |
-| Cross-cutting | 0 | 0 | 9 | 14 | 1 |
+| Cross-cutting | 0 | 0 | 10 | 13 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 8 | 5 | 4 | 8 |
@@ -49,7 +49,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
 | tools/ scripts that should become features | 2 | 1 | 2 | 5 | 0 |
-| **All** | **5** | **47** | **97** | **74** | **38** |
+| **All** | **5** | **47** | **98** | **73** | **38** |
 <!-- status:end -->
 
 ## Install
