@@ -59,3 +59,15 @@ def test_guards():
     with pytest.raises(ValueError):
         ct.build(r_t=0.01, r_c=0.025, l_cyl=0.05, theta_conv=D(30), r_cu=0.01, r1=0.015, r2=0.004, eps=4,
                  divergent="parabola", theta_n=D(10), theta_e=D(20), l_frac=0.8)
+
+
+@pytest.mark.parametrize("div", [dict(divergent="cone", alpha=D(15)), dict(divergent="parabola", theta_n=D(24), theta_e=D(9), l_frac=0.85),
+                                 dict(divergent="tic", gamma=1.2, l_frac=0.8)], ids=lambda d: d["divergent"])
+def test_segment_joints_hold_one_point(div):
+    """The two copies of a joint can differ by a rounding step, depending on the last digits of r_t. The wall keeps one of them."""
+    r_t = 0.012605399928387068                              # the demo engine's throat, which gave two points 3.5e-18 m apart
+    for _ in range(100):
+        c = ct.build(r_t, r_t * math.sqrt(6.0), 0.05, D(35), r_t, 1.5 * r_t, 0.8 * r_t, 6.0, **div)
+        assert np.diff(c.x).min() > 1e-9 * (c.x[-1] - c.x[0])
+        assert c.x[-1] == c.x_exit and c.r.min() == r_t
+        r_t = float(np.nextafter(r_t, 1.0))
