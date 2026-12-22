@@ -29,7 +29,7 @@ P_BANDS = (("<75", 0.0, 75.0), ("75-150", 75.0, 150.0), (">150", 150.0, np.inf))
 def read_csv(path):
     """CSV with leading '#' comment lines skipped (a '#' inside a field is kept)."""
     path = Path(path)
-    with path.open() as f:
+    with path.open(encoding="utf-8") as f:
         n = 0
         for line in f:
             if not line.startswith("#"):
@@ -57,7 +57,7 @@ def _tests(root, rel, names, headline):
     miss = _missing(root, [rel])
     if miss:
         return "PENDING", f"files absent: {rel}", {"missing": miss}
-    text = (Path(root) / rel).read_text()
+    text = (Path(root) / rel).read_text(encoding="utf-8")
     absent = [n for n in names if not re.search(rf"^def {n}\(", text, re.M)]
     if absent:
         return "PENDING", "test(s) absent: " + ", ".join(absent), {"missing_tests": absent}
@@ -84,7 +84,7 @@ def wall_fe_solver(root):
     r = _need(root, [f])
     if r:
         return r
-    t = (Path(root) / f).read_text()
+    t = (Path(root) / f).read_text(encoding="utf-8")
     slab = re.search(r"FE T_wg ([\d.]+) K against an exact ([\d.]+) K", t)
     mesh = re.search(r"T_wg max ([\d.]+) / ([\d.]+) / ([\d.]+) K at 24 / 48 / 96", t)
     plate = re.search(r"FE hot-face hoop and axial stress (\S+) MPa against the exact \S+ = (\S+) MPa", t)
@@ -513,7 +513,7 @@ def main(argv=None) -> int:
     if a.csv:
         pd.DataFrame(rows).drop(columns="details").to_csv(a.csv, index=False)
     if a.md:
-        a.md.write_text(to_markdown(rows))
+        a.md.write_text(to_markdown(rows), encoding="utf-8")
     return 0
 
 

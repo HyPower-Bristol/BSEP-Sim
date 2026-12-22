@@ -776,7 +776,7 @@ def _fig414():
         import csv
         from pathlib import Path
         p = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19710019929_Fig4-14_parabola_wall_angles.csv"
-        rows = [r for r in csv.reader(l for l in p.read_text().splitlines() if not l.startswith("#"))]
+        rows = [r for r in csv.reader(l for l in p.read_text(encoding="utf-8").splitlines() if not l.startswith("#"))]
         _FIG414 = {(int(r[0]), float(r[1])): (float(r[2]), float(r[3])) for r in rows[1:]}
     return _FIG414
 
@@ -1827,7 +1827,7 @@ def cli_main(a, hw) -> int:
         if a.flight:
             from bsep_sim.flight import config as fc
             import yaml
-            fcfg = fc.FlightConfig.model_validate(yaml.safe_load(Path(a.flight).read_text()))
+            fcfg = fc.FlightConfig.model_validate(yaml.safe_load(Path(a.flight).read_text(encoding="utf-8")))
             traj = fc.fly(fcfg)[0]
         fam = family(hw, opts, pcs, of, eta, alt, trajectory=traj, losses=not a.no_losses)
         for pc in fam["pcs"]:
@@ -1844,7 +1844,7 @@ def cli_main(a, hw) -> int:
         if a.json:
             from bsep_sim.engine.offdesign import _jsonable
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(_jsonable({k: v for k, v in fam.items() if k != "models"}), indent=1))
+            Path(a.json).write_text(json.dumps(_jsonable({k: v for k, v in fam.items() if k != "models"}), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
         return 0
     ch = change_from_args(a)
@@ -1866,7 +1866,7 @@ def cli_main(a, hw) -> int:
         if a.json:
             from bsep_sim.engine.offdesign import _jsonable
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-            Path(a.json).write_text(json.dumps(_jsonable({k: v for k, v in r.items() if k != "hardware"}), indent=1))
+            Path(a.json).write_text(json.dumps(_jsonable({k: v for k, v in r.items() if k != "hardware"}), indent=1), encoding="utf-8")
             print(f"written to {a.json}")
         return 0
     thr = None if not a.throttle else [float(v) * 1e5 for v in a.throttle.split(",")]
@@ -1875,7 +1875,7 @@ def cli_main(a, hw) -> int:
     print_extension(r)
     if a.json:
         Path(a.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1))
+        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1), encoding="utf-8")
         print(f"written to {a.json}")
     if a.csv:
         from bsep_sim.cli import _write_csv

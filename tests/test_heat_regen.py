@@ -156,7 +156,7 @@ def test_helix_pressure_drop_and_bulk_temperature():
 def test_e4_cad_table_matches_cdr_table3():
     import csv, pathlib
     p = pathlib.Path(__file__).resolve().parents[1] / "data/extracted/r2s/e4_cad_channels.csv"
-    rows = [r for r in csv.DictReader(l for l in open(p) if not l.startswith("#")) if r["n_channels"] == "48"]
+    rows = [r for r in csv.DictReader(l for l in open(p, encoding="utf-8") if not l.startswith("#")) if r["n_channels"] == "48"]
     y = np.array([float(r["y_mm"]) for r in rows])
     w = np.array([float(r["w_circ_mm"]) for r in rows])
     h = np.array([float(r["r_shell_mm"]) - float(r["r_floor_mm"]) for r in rows])
@@ -254,7 +254,7 @@ def test_split_channels_match_doubled_count_and_conserve_energy():
     from pathlib import Path
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["structures"] = None
     d["gas_side"] = {"scale": 0.247}
     c = d["cooling"][0]

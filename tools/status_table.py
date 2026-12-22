@@ -71,18 +71,18 @@ def main(argv=None):
     a = ap.parse_args(argv)
     d = pd.read_csv(CSV)
     new_page = page(d)
-    text = README.read_text()
+    text = README.read_text(encoding="utf-8")
     i, j = text.find(BEGIN), text.find(END)
     if i < 0 or j < 0:
         sys.exit(f"README.md needs the markers {BEGIN} and {END}")
     new_readme = text[:i] + readme_block(d) + text[j + len(END):]
     if a.check:
-        stale = [p.name for p, new in ((PAGE, new_page), (README, new_readme)) if not p.exists() or p.read_text() != new]
+        stale = [p.name for p, new in ((PAGE, new_page), (README, new_readme)) if not p.exists() or p.read_text(encoding="utf-8") != new]
         if stale:
             sys.exit(f"out of date: {', '.join(stale)}; run python tools/status_table.py")
         return 0
-    PAGE.write_text(new_page)
-    README.write_text(new_readme)
+    PAGE.write_text(new_page, encoding="utf-8")
+    README.write_text(new_readme, encoding="utf-8")
     return 0
 
 

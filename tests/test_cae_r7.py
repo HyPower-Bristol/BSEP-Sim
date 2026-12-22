@@ -15,14 +15,14 @@ CAE = WEB / "cae"
 
 
 def _js(name):
-    return (CAE / "js" / name).read_text()
+    return (CAE / "js" / name).read_text(encoding="utf-8")
 
 
 def _node(code):
     node = shutil.which("node")
     if not node:
         pytest.skip("node not available")
-    return subprocess.run([node, "-e", code], capture_output=True, text=True, check=True).stdout
+    return subprocess.run([node, "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
 
 def test_changed_js_parses():
@@ -37,7 +37,7 @@ def test_changed_js_parses():
 def test_test_node_inputs_sit_beside_the_viewport():
     assert 'id="tmSide"' in _js("test_mode.js") and 'id="tmXY"' in _js("test_mode.js")
     assert "#body #tmSide" in _js("main.js")
-    assert ".page.tm .inpcol{display:none}" not in (CAE / "css" / "cae.css").read_text()
+    assert ".page.tm .inpcol{display:none}" not in (CAE / "css" / "cae.css").read_text(encoding="utf-8")
 
 
 def test_pressure_labels_state_the_basis():
@@ -77,11 +77,11 @@ def test_unvalidated_is_a_tag_and_is_never_lowercased():
     o = _js("opts.js")
     assert "C.tagUnv" in o and "textContent = 'UNVALIDATED'" in o
     for f in [x for x in CAE.glob("js/*.js") if not x.name.startswith(".")]:
-        assert not re.search(r"replace\([^)]*UNVALIDATED[^)]*,\s*'unvalidated'", f.read_text()), f.name
+        assert not re.search(r"replace\([^)]*UNVALIDATED[^)]*,\s*'unvalidated'", f.read_text(encoding="utf-8")), f.name
 
 
 def test_channel_fault_block_is_not_sent_with_live_runs():
-    eng = (WEB / "js" / "engine.js").read_text()
+    eng = (WEB / "js" / "engine.js").read_text(encoding="utf-8")
     m = re.search(r"const noFault = .*", eng).group(0)
     out = json.loads(_node(m.rstrip(";") + ";console.log(JSON.stringify([noFault({a:1,channel_fault:{flow_loss:[0.1]}}),noFault({a:2})]));"))
     assert out == [{"a": 1}, {"a": 2}]

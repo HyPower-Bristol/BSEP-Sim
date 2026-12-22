@@ -75,7 +75,7 @@ def main():
         except Exception as e:
             rows.append((str(p.relative_to(ROOT)), "UNREADABLE", repr(e), "", "", "", ""))
             continue
-        (OUT / (p.name + ".json")).write_text(json.dumps(r, indent=1, default=str))
+        (OUT / (p.name + ".json")).write_text(json.dumps(r, indent=1, default=str), encoding="utf-8")
         a = r["attrs"]
         tmpl = a.get("template")
         tname = tmpl.get("name") if isinstance(tmpl, dict) else ""
@@ -84,7 +84,7 @@ def main():
         dur = max((c.get("t1", 0) for c in r["channels"].values()), default=0)
         rows.append((r["file"], a.get("name", ""), a.get("summary", ""), tname, f"{dur:.1f}",
                      str(len(r["channels"])), f"{len(r['errors'])} errors" if r["errors"] else "", tv))
-    with open(OUT / "SUMMARY.tsv", "w") as fh:
+    with open(OUT / "SUMMARY.tsv", "w", encoding="utf-8") as fh:
         fh.write("file\tname\tsummary\ttemplate\tt_end_s\tn_channels\terrors\ttemplate_variables\n")
         for row in rows:
             fh.write("\t".join(str(x).replace("\t", " ").replace("\n", " ") for x in row) + "\n")
