@@ -69,12 +69,15 @@
 
   /* ---------------- reasons: every Fail and Check says which limit, value against limit ---------------- */
   const SHORT = { rib_tip_min: 'Rib at the roof tip', rib_min: 'Rib', liner_min: 'Liner', channel_min: 'Channel', roof_min: 'Roof angle', l_star: 'L*' };
+  /* a number with its unit. The app replaces these with the units on the screen. */
+  Object.assign(FIX, { T: v => nf(v, 0) + ' K', mm: (v, dp) => nf(v, dp) + ' mm', bar: (v, dp) => nf(v, dp) + ' bar' });
   const limStage = n => (n === 'l_star' ? 'nozzle' : /^T_wg|^fuel_p/.test(n) ? 'cooling' : 'make');
   const limText = (l, printLimit) => {
     const mm = l.unit === 'm' && l.name !== 'l_star', k = mm ? 1000 : 1, u = mm ? 'mm' : l.unit === 'deg' ? '°' : l.unit || '', dp = mm ? 2 : l.unit === 'deg' ? 0 : l.name === 'l_star' ? 3 : 2;
     const below = typeof l.min === 'number' && l.value < l.min; const lim = below ? l.min : l.max;
     const lim0 = below ? l.min : l.max; while (dp < 6 && nf(l.value * k, dp) === nf(lim0 * k, dp)) dp++;   // a failing value must not print equal to its limit
-    return (SHORT[l.name] || l.label || l.name) + ' ' + nf(l.value * k, dp) + ' ' + u + ' ' + (below ? '<' : '>') + ' ' + nf(lim * k, dp) + ' ' + u + (printLimit ? ' print limit' : ' limit');
+    const val = v => (mm ? FIX.mm(v * k, dp) : nf(v * k, dp) + ' ' + u);
+    return (SHORT[l.name] || l.label || l.name) + ' ' + val(l.value) + ' ' + (below ? '<' : '>') + ' ' + val(lim) + (printLimit ? ' print limit' : ' limit');
   };
   FIX.reasons = m => {
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
@@ -93,9 +96,9 @@
     }
     if (t2 && t2.summary) {
       const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
-      if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmax, 0) + ' K limit');
-      if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmelt, 0) + ' K melting');
-      if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + C.barT(s.fuel_p_margin / 1e5, 1) + ' < 0 bar'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
+      if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmax) + ' limit');
+      if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmelt) + ' melting');
+      if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + FIX.bar(s.fuel_p_margin / 1e5, 1) + ' < 0'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
     }
     const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
     if (sd) {
@@ -117,7 +120,7 @@
   };
   FIX.problem = s => {
     s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
-    if (g) return 'Channel width ' + C.mmT(+g[1] * 1000, 2) + ' > ' + C.mmT(+g[2] * 1000, 2) + ' pitch at x = ' + C.mmT(+g[3], 1);
+    if (g) return 'Channel width ' + FIX.mm(+g[1] * 1000, 2) + ' > ' + FIX.mm(+g[2] * 1000, 2) + ' pitch at x = ' + FIX.mm(+g[3], 1);
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
 
@@ -142,6 +145,7 @@
 
   /* ===================================================================================================================== browser part */
   const C = window.CAE, { q, qa, H, A, GL, CHIPG, CHIPW } = C, ST = C.STATE, SS = C.STAGE;
+  Object.assign(FIX, { T: v => C.T(v, 0), mm: C.mmT, bar: C.barT });
 
   /* ---------------- reasons into the state function ---------------- */
   C.surv_ = () => (C.taskData ? C.taskData('st-surv') : null);
@@ -316,7 +320,7 @@
       if (!d && t && t.busy) { const p = cs.prog(), s = Math.round((Date.now() - t.t0) / 1000); b.innerHTML = '<span class="cbl">' + H(A.cs) + '</span><span class="cbm" style="min-width:0">Running the transient solver' + (p ? ', ' + Math.round((p.frac || 0) * 100) + ' %' : '') + ', ' + s + ' s of about 60 s</span><div class="pbar" style="flex:1;max-width:260px"><i style="width:' + Math.round(((p && p.frac) || Math.min(0.9, s / 70)) * 100) + '%"></i></div>' + (s > TMO / 1000 ? '<span class="cbm" style="color:var(--st-need)">Taking longer than expected. Cancel and run again.</span>' : '') + '<button class="bt sm" id="cbCancel">Cancel</button>'; return; }
       if (!d && t && t.err) { b.innerHTML = '<span class="cbl">' + H(A.cs) + '</span><span class="cbm" style="color:var(--st-need)">' + H(FIX.plain(t.err)) + '</span><button class="bt sm" id="cbRetry">Run again</button>'; return; }
       if (d && !q('#cbNum', b)) { const i = cs.idx(); b.insertAdjacentHTML('beforeend', '<span class="cbm" id="cbNum" style="min-width:0"></span>'); }
-      const n = q('#cbNum', b); if (d && n) { const i = cs.idx(), f = d.frames; n.innerHTML = 'Hot wall <b>' + nf(f.T_wg[i] ? Math.max(...f.T_wg[i].filter(v => typeof v === 'number')) : NaN, 0) + ' K</b>, coolant <b>' + nf(f.T_b[i] ? Math.max(...f.T_b[i].filter(v => typeof v === 'number')) : NaN, 0) + ' K</b>'; }
+      const n = q('#cbNum', b); if (d && n) { const i = cs.idx(), f = d.frames; n.innerHTML = 'Hot wall <b>' + (f.T_wg[i] ? C.T(Math.max(...f.T_wg[i].filter(v => typeof v === 'number')), 0) : '-') + '</b>, coolant <b>' + (f.T_b[i] ? C.T(Math.max(...f.T_b[i].filter(v => typeof v === 'number')), 0) : '-') + '</b>'; }
     };
     document.addEventListener('click', e => {
       if (e.target.closest('#cbCancel')) { const t = cs.task(); try { engine.cancel(cs.tname()); } catch (x) { /* already gone */ } if (t) { t.busy = false; t.err = 'Cancelled.'; } C.log('The start-up job was cancelled.', 'w'); cs.bar(); }

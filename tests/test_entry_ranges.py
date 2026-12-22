@@ -17,6 +17,9 @@ JS = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "bsep_sim/w
 def test_every_input_row_has_a_range():
     names = set(re.findall(r"(?:\bpath|\brp): '([\w.]+)'", JS)) | set(re.findall(r"\bR\('\w+', .*?, '((?:injector|orifice_injector|feed)\.\w+)'", JS))
     names |= {f"cooling.0.{a}.{b}" for a in ("width", "height", "wall") for b in ("chamber", "throat", "exit")} | {"gas_side.roughness." + b for b in ("ks", "k_rms", "ra")}
+    where = dict(E="injector.element.", L="injector.layout.", F="injector.high_frequency.")      # built by st_inj.js
+    names |= {where[f] + p for f, p in re.findall(r"\b([ELF])\('\w+', [^,]+(?:\([^()]*\)[^,]*)?, '([\w.]+)'", JS)}
+    assert "injector.element.pintle_wall" in names and "injector.high_frequency.cavity.depth" in names
     paths = {re.sub(r"\.0\.", "[].", n) for n in names}
     numbers = paths & set(FIELDS)
     assert len(numbers) > 55

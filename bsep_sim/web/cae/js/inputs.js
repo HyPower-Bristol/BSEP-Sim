@@ -121,7 +121,7 @@
     const rows = OPTS[stage] || []; if (!rows.length) return '';
     return '<table class="q" data-inp="' + stage + '">' + (title === '' ? '' : '<tr class="gh"><th colspan="3">' + (title || 'Inputs') + '</th></tr>') + rows.map((r, i) => C.rowHTML(r, i)).join('') + '</table>';
   };
-  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v' + (/^(calculating|not stated|none|n\/a|no data|held|missing|[-\u2212+]?[\d.,]+)$/.test(r[1]) ? ' num1' : '') + '"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
+  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => { const p = C.unitPair(r[1], r[2]); return [r[0], p[0], p[1], r[3], r[4]]; }).map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v' + (/^(calculating|not stated|none|n\/a|no data|held|missing|[-\u2212+]?[\d.,]+)$/.test(r[1]) ? ' num1' : '') + '"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
 
   /* ---- committing edits ---- */
   const debCore = debounce(el => {

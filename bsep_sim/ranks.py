@@ -22,8 +22,8 @@ _BY_FEATURE = {
     "H02": "coolant-props prop-coolants fig-coolant-props", "H03": "cooling-layout fig-cool-sweep", "H04": "film", "H05": "radiation silica",
     "H06": "heat-load heat-valid fig-heat-cases", "H07": "channels", "H09": "fault", "H10": "transient fig-anim-startup", "H11": "profile-table engine-sequence",
     "H12": "boiling", "H13": "ipa-decomp screens", "H15": "thermocouple tc-placement tc-model tc-lag", "H14": "tc-inverse", "H16": "mass-trapped mass-purge mass-fill",
-    "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I05": "cold-flow", "I07": "stability", "I08": "acoustics",
-    "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
+    "H18": "tbc", "H19": "axial", "I01": "injector injector-friction injector-valid", "I05": "cold-flow", "I06": "cold-flow-reduction", "I07": "stability", "I08": "acoustics",
+    "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
     "S15": "st-trapped", "S16": "st-printed", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability",
     "C06": "contour-import", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext fig-anim-separation",
@@ -35,8 +35,8 @@ _BY_FEATURE = {
 _INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
            "rough-orient-sources")
 # models with no row of their own in features.csv: the rank their wiki page states (UNVALIDATED models that run are rank 3)
-_BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result",      # registry status FAILED: it does no better than a fixed value
-            3: "rough rough-smooth gas-integral gas-integral-valid gas-integral-result gas-wall gas-wall-model gas-wall-valid gas-wall-validation gas-wall-hand gas-wall-limits "
+_BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar",      # registry status FAILED: it does no better than a fixed value
+            3: "high-frequency injector-wall rough rough-smooth gas-integral gas-integral-valid gas-integral-result gas-wall gas-wall-model gas-wall-valid gas-wall-validation gas-wall-hand gas-wall-limits "
                "cht-sector cht-sector-valid cht-sector-hand cht-sector-limits cht-jacket cht-curvature coupled-cht coupled-cht-result rough-orient rough-orient-angles rough-orient-result feed-trapped discharge"}
 
 TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for r, ts in _BY_RANK.items() for t in ts.split()} | {t: INPUT for t in _INPUTS.split()}

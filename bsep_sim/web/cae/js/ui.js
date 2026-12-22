@@ -65,6 +65,20 @@ const CAE = window.CAE = {};
 
   /* ---- wiki affordance: a label that opens the matching section through wikimap.js ---- */
   /* free text from the server and the docs-derived notes quotes bar and K; pressures convert directly, temperatures only after a word that makes them absolute (a temperature difference would shift in degC) */
+  /* ---- the unit switch for numbers the pages hold in mm, µm, bar, kg/s and N: C.conv(unit) gives the unit on the screen, null when it is the same ---- */
+  const CONV = { mm: ['Lmm', 1e-3, 1], 'µm': ['Lum', 1e-6, 1], bar: ['P', 1e5, -1], 'kg/s': ['M', 1, 0], N: ['F', 1, 0] };
+  C.conv = unit => {
+    const m = /^(mm|µm|bar|kg\/s|N)(\((?:abs|g)\))?$/.exec(unit || ''); if (!m) return null; const [k, si, d] = CONV[m[1]], u = ku(k); if (u === m[1]) return null;
+    return { u: u + (m[2] || ''), f: v => KIND[k].to(v * si), dp: n => Math.max(0, n + d) };
+  };
+  const valueText = (v, dp, unit) => { const c = C.conv(unit); return c && isNum(v) ? fmt(c.f(v), c.dp(dp)) + ' ' + c.u : fmt(v, dp) + ' ' + unit; };
+  C.T = (v, dp) => kd('T', v, dp) + ' ' + ku('T'); C.dT = (v, dp) => kd('dT', v, dp) + ' ' + ku('dT');      /* a temperature, and a difference of temperatures */
+  C.mmT = (v, dp) => valueText(v, dp, 'mm'); C.umT = (v, dp) => valueText(v, dp, 'µm'); C.flowT = (v, dp) => valueText(v, dp, 'kg/s'); C.forceT = (v, dp) => valueText(v, dp, 'N'); C.barT = (v, dp, kind) => valueText(v, dp, 'bar' + (kind || ''));
+  /* a printed number and its unit, for a table row: [number, unit] in the units on the screen. Text that is not one number stays as it is. */
+  C.unitPair = (text, unit) => {
+    const c = C.conv(unit), m = c && /^([-+\u2212]?)([\d,]*\.?\d+)$/.exec(String(text)); if (!m) return [text, unit];
+    const v = parseFloat(m[2].replace(/,/g, '')) * (m[1] === '-' || m[1] === '\u2212' ? -1 : 1), dp = (m[2].split('.')[1] || '').length; return [fmt(c.f(v), c.dp(dp)), c.u];
+  };
   C.unitText = t => {
     t = String(t == null ? '' : t); if (U.p === 'bar' && U.t === 'K') return t;
     if (U.p !== 'bar') t = t.replace(/(^|[^\d.,-])(\d[\d,]*(?:\.\d+)?)(\s?)bar(\((?:abs|g)\))?(?![\w(])/g, (m, a, v, sp, b) => { const x = parseFloat(v.replace(/,/g, '')); return isFinite(x) ? a + kd('P', x * 1e5, x >= 100 ? 0 : 1) + sp + ku('P') + (b || '') : m; });

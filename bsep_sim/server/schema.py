@@ -72,6 +72,10 @@ RANGE = {
     "T_start": (50.0, 1200.0), "closeout_thickness": (1e-4, 0.05), "required_sf_yield": (0.1, 10.0), "required_cycles": (1, 1e6), "meop_g": (1e4, 1e8), "proof_factor": (1.0, 5.0), "burst_factor": (1.0, 10.0),
     "n_fires": (1, 10000), "burn_time": (0.01, 3600.0), "thickness": (0.0, 1e-3), "conductivity": (0.01, 500.0), "bond_thickness": (0.0, 5e-4), "bond_conductivity": (0.01, 500.0), "bond_T_limit": (300.0, 3000.0),
     "surface_T_limit": (300.0, 4000.0), "scale": (0.05, 10.0), "ks": (0.0, 5e-4), "k_rms": (0.0, 2e-4), "skewness": (-0.99, 10.0), "finished_from": (-5.0, 5.0), "finished_to": (-5.0, 5.0),
+    "l_over_d_ox": (0.5, 100.0), "l_over_d_fuel": (0.5, 100.0), "spacing": (2e-4, 0.1), "included_angle_deg": (10.0, 150.0), "free_length_over_d": (1.0, 30.0), "angle_ox_deg": (0.0, 85.0), "cant_deg": (0.0, 85.0),
+    "cone_fuel_deg": (10.0, 179.0), "annulus_length": (2e-4, 0.1), "pintle_diameter": (1e-3, 0.3), "pintle_wall": (1e-4, 0.05), "n_ports": (1, 400), "blockage": (0.02, 0.98), "port_angle_deg": (10.0, 90.0), "skip_distance": (0.0, 0.3),
+    "recess": (0.0, 0.05), "post_wall": (5e-5, 0.01), "tolerance": (1e-6, 1e-3), "min_hole": (5e-5, 0.01), "mixing_efficiency": (0.1, 1.0), "plate_outer_diameter": (5e-3, 1.0), "plate_thickness": (1e-3, 0.3),
+    "high_frequency.n": (0.05, 10.0), "tau": (1e-6, 0.05), "area_fraction": (0.005, 0.6), "cavity.depth": (1e-3, 1.0), "sound_speed": (100.0, 2500.0), "blades": (1, 12), "baffle.length": (1e-3, 0.5),
     "n_elements": (1, 1000), "cone_ox_deg": (10.0, 179.0), "n_inlets_ox": (1, 50), "n_inlets_fuel": (1, 50), "rbar_in_ox": (0.05, 20.0), "rbar_in_fuel": (0.05, 20.0), "t_post": (5e-5, 0.01),
     "injector_plate.thickness": None, "n_holes_ox": (1, 5000), "n_holes_fuel": (1, 5000), "cd_ox": (0.05, 1.0), "cd_fuel": (0.05, 1.0),
 }

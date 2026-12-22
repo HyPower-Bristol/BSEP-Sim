@@ -258,7 +258,7 @@ def _other_injector(doc, inj):
     doc.table(["circuit", "passage", "area mm²", "Cd", "dP bar", "flow kg/s", "velocity m/s", "momentum rate N per element", "full cone deg"],
               [[r["circuit"], r["passage"], num(r["A_total_mm2"], 4), num(r["Cd"], 3), num(r["dp_bar"], 4), num(r["mdot"], 4),
                 num(j["velocity"], 4), num(j["momentum_rate_N"], 4), num(j["full_cone_deg"], 3)] for r, j in zip(inj["elements"], inj["jets"]["circuits"])],
-              num_cols=list(range(2, 9)))
+              num_cols=list(range(2, 9)), topic="injector-types")
     bad = [c for c in inj["geometry"]["checks"] if not c["ok"]]
     doc.p("Face layout: " + ("the checks held pass." if not bad else "cannot be built: " + "; ".join(
         f"{c['name']} {c['value']:.2f} against {c['limit']:.2f} {c['unit']}" for c in bad) + "."))

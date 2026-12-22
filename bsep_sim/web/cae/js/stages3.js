@@ -47,7 +47,7 @@
       const o = q('#tfOut'); if (!o) return; const t = A.tk['tf']; if (!t) { o.innerHTML = '<div class="hint">Not run. It takes about 2 minutes and runs as a job.</div>'; return; }
       if (t.busy) { o.innerHTML = C.progBox('three_fires', 'Three fires'); return; } if (t.err) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
       const d = t.d, V = { yes: 'pass', no: 'fail', 'cannot say': 'warn' }, vd = v => '<span class="st-pill">' + GL[V[v] || 'idle'] + H(v == null ? '-' : v) + '</span>';
-      o.innerHTML = '<table class="q"><tr class="gh"><th>Station</th><th>Limit load</th><th>Creep</th><th>Fatigue</th><th>Ratchet</th><th>Overall</th></tr>' + d.rows.map(r => '<tr><td class="sy">' + H(r.station) + ' <span class="hint" style="padding:0">x ' + C.mmT(r.x_mm, 1) + ', ' + fmt(r.T_peak_K, 0) + ' K</span></td><td>' + vd(r.a_verdict) + '</td><td>' + vd(r.b_verdict) + '</td><td>' + vd(r.c_verdict) + '</td><td>' + vd(r.d_verdict) + '</td><td>' + vd(r.overall_asbuilt) + '</td></tr>').join('') + '</table><div class="hint">' + H((d.limits || []).join('. ')) + '</div>';
+      o.innerHTML = '<table class="q"><tr class="gh"><th>Station</th><th>Limit load</th><th>Creep</th><th>Fatigue</th><th>Ratchet</th><th>Overall</th></tr>' + d.rows.map(r => '<tr><td class="sy">' + H(r.station) + ' <span class="hint" style="padding:0">x ' + C.mmT(r.x_mm, 1) + ', ' + C.T(r.T_peak_K, 0) + '</span></td><td>' + vd(r.a_verdict) + '</td><td>' + vd(r.b_verdict) + '</td><td>' + vd(r.c_verdict) + '</td><td>' + vd(r.d_verdict) + '</td><td>' + vd(r.overall_asbuilt) + '</td></tr>').join('') + '</table><div class="hint">' + H((d.limits || []).join('. ')) + '</div>';
     }
   };
   document.addEventListener('click', e => {
