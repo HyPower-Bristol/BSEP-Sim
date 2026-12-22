@@ -37,6 +37,8 @@ The demo engine with a cone to an area ratio of 12 loses 5.4 % of its thrust at 
 
 A radiation-cooled wall of bare C-103 on this extension reaches 1,897 K, and the strength data end at 1,366 K. The temperature check fails, and the strength and buckling checks read **NOT CHECKED**, because there are no data to check against.
 
+IN718 passes up to 1,255 K, but its creep and fatigue data end at 1,033 K. The stage gives no warning between the two.
+
 ## When a check reads NOT CHECKED
 
 | Reason | What to do |

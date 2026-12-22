@@ -185,6 +185,8 @@ Not included: thermal stress at the joint, conduction into the flange, creep, ox
 | Wall temperature | against the limit of the material |
 | Loss change | the change in divergence, boundary-layer and kinetic loss |
 
+For IN718 the limit is 1,255 K, where the strength data end. Creep and fatigue data end at 1,033 K already. The extension check gives no warning between the two, so read a wall above 1,033 K as **not checked** for creep and life.
+
 `--euler` also solves the 2-D flow in both nozzles, which takes about 20 s, and compares the two answers.
 
 <a id="which-contours-are-poor-and-what-is-flagged"></a>
