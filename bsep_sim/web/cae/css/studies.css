@@ -108,3 +108,4 @@ td.mc.na{background:#f1f2f4;color:#999}
 .vers{margin-top:0}
 .wk[data-wkgo]{cursor:pointer}
 @media (max-width:1250px){.tpls{grid-template-columns:repeat(3,minmax(0,1fr))}.kstrip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.vftable{overflow-x:auto}

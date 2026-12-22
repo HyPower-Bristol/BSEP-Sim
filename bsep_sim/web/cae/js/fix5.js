@@ -321,7 +321,7 @@
     const m = check(el); msgRow(el, m); el.dataset.why = m || ''; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
-  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || ''), 'w'); setTimeout(() => C.refreshInputs(), 0); } });
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w'); setTimeout(() => C.refreshInputs(), 0); } });
 
   /* ---------------- start-up and shutdown case: the bar is always there, with progress, completion and a time-out ---------------- */
   (function () {
