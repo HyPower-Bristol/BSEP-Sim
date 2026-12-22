@@ -26,6 +26,7 @@
   const kid = (stage, id, patch) => { const g = SS.TREE.find(x => x.stage === stage), k = g && g.kids.find(x => x.id === id); if (k) { delete k.emb; Object.assign(k, patch); } };
   kid('injector', '6.1', { sec: 'sec-els' });
   { const g = SS.TREE.find(x => x.stage === 'injector'), k = g && g.kids.find(x => x.id === '6.1'); if (k) Object.defineProperty(k, 'input', { enumerable: true, configurable: true, get: () => (engine.cfg && engine.cfg.orifice_injector && !engine.cfg.injector ? ['orifice_injector.n_holes_ox'] : ['injector.n_elements']) }); } kid('injector', '6.2', { sec: 'sec-spray' }); kid('injector', '6.3', { sec: 'sec-stab' }); kid('injector', '6.4', { sec: 'sec-sweeps' });
+  { const g = SS.TREE.find(x => x.stage === 'injector'); if (g && !g.kids.some(k => k.id === '6.5')) g.kids.push({ id: '6.5', label: 'Orifice calculator', sec: 'sec-orifice' }); }
   kid('feed', '7.1', { sec: 'sec-budget' }); kid('feed', '7.2', { sec: 'sec-tanks' });
   kid('vehicle', '10.1', { sec: 'sec-veh' }); kid('vehicle', '10.2', { sec: 'sec-flight' });
   { const g = SS.TREE.find(x => x.stage === 'nozzle'); if (g && !g.kids.some(k => k.id === '2.7')) g.kids.push({ id: '2.7', label: 'Extension and swap', sec: 'sec-ext' }); }
@@ -73,6 +74,33 @@
     return mx.svg(W, H_, g);
   }
 
+  /* ---------- plain orifice calculator (task 'orifice'): any fluid, needs no injector block ---------- */
+  const OF = [['mdot', 'Total flow', 'M', '0.5'], ['d', 'Hole diameter', 'Lmm', '1'], ['n', 'Holes', '', '24'], ['p_up', 'Inlet pressure, abs', 'P', '40e5'], ['p_down', 'Outlet pressure, abs', 'P', '30e5'], ['T', 'Inlet temperature', 'T', '293.15'], ['cd', '<span>C<sub>d</sub></span>', '', '0.7'], ['l_over_d', 'Length / diameter', '', '5']];
+  const oriVal = () => A.ori || (A.ori = { fluid: 'water', solve: 'd', cdm: 'l_over_d', v: Object.fromEntries(OF.map(f => [f[0], +f[3]])) });
+  const oriShow = f => { const v = oriVal().v[f[0]]; return !isNum(v) ? '' : String(+(f[2] ? KIND[f[2]].to(v) : v).toPrecision(6)); };
+  function oriForm() {
+    const s = oriVal(), sel = (id, opts, cur) => '<select class="txt" id="' + id + '">' + opts.map(o => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    const skip = [s.solve === 'd' ? 'd' : 'mdot', s.cdm === 'cd' ? 'l_over_d' : 'cd'];
+    return '<div class="act"><label>Fluid ' + sel('oriFluid', ['water', 'IPA', 'ethanol', 'LOX', 'N2O', 'methane', 'RP1', 'Nitrogen', 'Helium'].map(x => [x, x]), s.fluid) + '</label><label>Find ' + sel('oriSolve', [['d', 'hole diameter'], ['mdot', 'mass flow']], s.solve) + '</label><label><span>C<sub>d</sub></span> ' + sel('oriCdm', [['l_over_d', 'from length / diameter'], ['cd', 'given']], s.cdm) + '</label></div>'
+      + '<div class="act">' + OF.filter(f => !skip.includes(f[0])).map(f => '<label>' + f[1] + (f[2] ? ' ' + ku(f[2]) : '') + ' <input class="txt" data-ori="' + f[0] + '" value="' + oriShow(f) + '" style="width:80px"></label>').join('') + '<button class="bt sm def" id="oriRun">Size</button><span class="hint" id="oriMsg"></span></div>';
+  }
+  function oriOut() {
+    const host = q('#oriOut'); if (!host) return; const t = A.tk.orifice; if (!t) { host.innerHTML = '<div class="hint">Not run.</div>'; return; }
+    if (t.busy) { host.innerHTML = emptyMsg('Sizing the orifice'); return; } if (t.err) { host.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
+    const d = t.d; if (!d) return; const n = (v, dp) => (isNum(v) ? fmt(v, dp) : '-');
+    host.innerHTML = rTable(d.fluid + ', ' + d.regime, [['Hole diameter', mx.mm(d.d_hole * 1e3, 3), mx.umm(), 'orifice-tool'], ['Total flow area', fmt(d.area_total * 1e6, 3), 'mm²', 'orifice-tool'], ['C<sub>d</sub>', fmt(d.Cd, 3), '', 'orifice-tool'], ['C<sub>d</sub> from', H(d.Cd_source), '', 'orifice-tool'], [SY.md, kd('M', d.mdot, 4), ku('M'), 'orifice-tool'], ['Mass flux', fmt(d.G, 0), 'kg/(m² s)', 'orifice-tool'], ['Mean velocity', n(d.velocity, 1), 'm/s', 'orifice-tool'], ['Density', fmt(d.rho, 1), 'kg/m³', 'orifice-tool'], ['Reynolds number', n(d.Re, 0), '', 'orifice-tool'], ['Cavitation number K', n(d.K, 2), '', 'orifice-tool']]) + mx.flags(d.flags);
+  }
+  function oriRun() {
+    const s = oriVal(), m = q('#oriMsg'), p = { fluid: s.fluid }, skip = [s.solve === 'd' ? 'd' : 'mdot', s.cdm === 'cd' ? 'l_over_d' : 'cd'];
+    for (const i of qa('[data-ori]')) {
+      const f = OF.find(x => x[0] === i.dataset.ori), v = Number(i.value);
+      if (i.value.trim() === '' || !Number.isFinite(v)) { m.textContent = 'Every field needs a number.'; return; }
+      s.v[f[0]] = f[2] ? KIND[f[2]].from(v) : v;
+    }
+    OF.forEach(f => { if (!skip.includes(f[0])) p[f[0]] = s.v[f[0]]; });
+    m.textContent = ''; delete A.tk.orifice; C.task('orifice', 'orifice', p, { run: true, label: 'Orifice sizing', stage: 'injector' }); oriOut();
+  }
+
   /* ---------- page ---------- */
   const oxN = () => mx.prop().oxName;
   ST.injector = {
@@ -85,11 +113,12 @@
         + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>; below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div>')
         + chartCard('sec-trade', 'feed', 'Δp/p<sub>c</sub> trade', 'fuel pressure the stand must give, with the highest Δp/p<sub>c</sub> it can', 'ch-trade')
         + card('sec-sweeps', 'injector', 'Element count', 'sizes the injector again for each count', '<div class="act"><label>Counts <input class="txt" id="injCounts" value="' + H((A.injCounts || [2, 3, 4, 6, 8]).join(', ')) + '" style="width:130px"></label><button class="bt sm def" id="injScan">Compare counts</button><span class="hint" id="injScanMsg"></span></div><div id="injScanOut"></div>')
+        + card('sec-orifice', 'orifice-tool', 'Orifice calculator', 'any fluid, any pressure drop; independent of the design', '<div id="oriIn"></div><div id="oriOut"></div>')
         + card('sec-cold', 'cold-flow', 'Cold flow', 'water through each circuit, predicted for the stand test', '<div id="ch-cold"></div><div class="act"><button class="bt sm" id="injToCold">Open Cold flow in Test mode</button><span class="hint" id="coldNote"></span></div>'),
         '<div id="injBanner"></div>' + inspector() + '<div class="panelbox"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:4px 0"></div></div>');
     },
     update() {
-      syncRows(); q('#banner').innerHTML = C.banner(); C.fillInspector('injector'); const t1 = T1_(); if (!t1) return; const k = kindOfInj(), p = mx.prop();
+      syncRows(); q('#banner').innerHTML = C.banner(); C.fillInspector('injector'); const oi = q('#oriIn'); if (oi && !oi.firstChild) oi.innerHTML = oriForm(); oriOut(); const t1 = T1_(); if (!t1) return; const k = kindOfInj(), p = mx.prop();
       if (k === 'blend') { q('#injTbl').innerHTML = '<div class="hint">No injector sizing with water in the fuel. Remove the water on the Combustion page to size an injector.</div>'; return; }
       if (k === 'none') { q('#injTbl').innerHTML = '<div class="empty">This design has no injector block.</div><div class="act"><button class="bt sm def" id="addSwirl">Add a swirl injector</button><button class="bt sm" id="addOri">Add an orifice injector</button></div>'; return; }
       const r = mx.auto('injector', 'injector', {}, 'Injector sizing', 'injector'), d = r.d;
@@ -155,7 +184,13 @@
   };
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
 
+  document.addEventListener('change', e => {
+    const id = e.target.id; if (id !== 'oriFluid' && id !== 'oriSolve' && id !== 'oriCdm') return;
+    const s = oriVal(); for (const i of qa('[data-ori]')) { const f = OF.find(x => x[0] === i.dataset.ori), v = Number(i.value); if (Number.isFinite(v)) s.v[f[0]] = f[2] ? KIND[f[2]].from(v) : v; }
+    s[{ oriFluid: 'fluid', oriSolve: 'solve', oriCdm: 'cdm' }[id]] = e.target.value; delete A.tk.orifice; q('#oriIn').innerHTML = oriForm(); oriOut();
+  });
   document.addEventListener('click', e => {
+    if (e.target.closest('#oriRun')) oriRun();
     if (e.target.closest('#injScan')) {
       const counts = q('#injCounts').value.split(/[,\s]+/).filter(Boolean).map(Number), m = q('#injScanMsg');
       if (!counts.length || counts.length > 8 || counts.some(n => !Number.isInteger(n) || n < 1 || n > 200)) { m.textContent = 'Give up to 8 whole numbers, for example 2, 3, 4, 6.'; return; }

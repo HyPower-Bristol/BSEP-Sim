@@ -123,6 +123,7 @@ const WIKIMAP = {
   'n2o-feed': ['models/injector-n2o/#feed-side-self-pressurised-n2o', 'Self-pressurised N2O: vapour pressure and the delivery limit.'],
   'n2o-eq': ['models/injector-n2o/#equations-per-unit-flow-area-cd-1-mdot-cd-a-g', 'SPI, HEM and NHNE mass flux equations.'],
   'n2o-hazard': ['models/injector-n2o/#hazards-and-warnings-every-n2o-run', 'N2O decomposition and near-critical warnings.'],
+  'orifice-tool': ['models/injector-orifice/#equations', 'Plain orifice sizing for any fluid: flow, hole size, C_d and cavitation.'],
   'orifice': ['models/injector-n2o/#sizing', 'Orifice injector sizing from flow, pressure drop and C_d.'],
   'sens': ['models/sensitivity-presets/#sensitivity', 'What-if sensitivity: one input moved by a stated step.'],
   'sens-tornado': ['models/sensitivity-presets/#sensitivity', 'Tornado: output at the low and high step of each input.'],

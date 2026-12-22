@@ -15,6 +15,7 @@ functions as the UI and the Python API.
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
   band       held-out residual band on the cooling result
   injector   swirl injector sizing at the design point
+  orifice    plain orifice sizing for any fluid (no config)
   throttle   fixed hardware at other chamber pressures
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
@@ -309,6 +310,8 @@ def parser():
     i.add_argument("--elements", type=int, nargs="+", default=None,
                    help="element count(s) (overrides injector.n_elements)")
     i.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_injector.json)")
+    from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
+    _add_orifice(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
     d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
@@ -577,6 +580,15 @@ def main(argv=None):
             if a.debug:
                 raise
             print(f"bsep preset: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
+    if a.cmd == "orifice":
+        from bsep_sim.injector.plain_orifice import run_cli
+        try:
+            return run_cli(a)
+        except (ValueError, RuntimeError) as e:
+            if a.debug:
+                raise
+            print(f"bsep orifice: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     if a.cmd == "serve":
         from bsep_sim.server.app import serve
