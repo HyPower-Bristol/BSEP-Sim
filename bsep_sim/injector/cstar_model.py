@@ -383,6 +383,7 @@ def predict_engine(res, n_elements=None, l_star=None, Em=EM_COLD_FLOW, inj=None,
     if n_elements is not None:
         inj = inj.model_copy(update=dict(n_elements=n_elements))
     fl, gi, go, mo, mf = element_geometries(res, inj)
+    notes = []
     if inj.external is None:
         ri = sw.analyze(gi, fl["rho_ox"], fl["dp_ox"], fl["mu_ox"], model="friction")
         rf = sw.analyze(go, fl["rho_fuel"], fl["dp_fuel"], fl["mu_fuel"], model="friction")
@@ -392,6 +393,7 @@ def predict_engine(res, n_elements=None, l_star=None, Em=EM_COLD_FLOW, inj=None,
         rows = coax_swirl.design_rows(design.size(res, inj))
         s = [coax_swirl.sheet_of(r, fl["rho_" + k], fl["mu_" + k]) for r, k in zip(rows, ("ox", "fuel"))]
         film, angle = [x["film"] for x in s], [x["half_deg"] for x in s]
+        notes = [coax_swirl.withheld_flag(r["circuit"], x) + ". The drop sizes here use that film" for r, x in zip(rows, s) if x["withheld"]]
         fl = dict(fl, dp_ox=rows[0]["dp_friction_bar"] * 1e5, dp_fuel=rows[1]["dp_friction_bar"] * 1e5)
     A_c, L_eff = _contour_lengths(res.contour)
     if l_star is not None:
@@ -417,6 +419,7 @@ def predict_engine(res, n_elements=None, l_star=None, Em=EM_COLD_FLOW, inj=None,
                 L_eff=L_eff, cstar_of=cstar_of, Em=Em, L_star=l_star or c.l_star, n_elements=inj.n_elements,
                 drop_scale=drop_scale)
     p.eta_input = o.eta_cstar
+    p.flags += notes
     if res.config.film is not None:
         p.flags.append("film flow is excluded from the vaporising spray; film performance penalty is not in this value")
     return p

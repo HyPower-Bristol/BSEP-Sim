@@ -111,29 +111,37 @@ def gas_flux(p_up, p_down, rho, kappa):
 def real_gas_flux(name, T, p_up, p_down):
     """Isentropic mass flux (Cd = 1) of a CoolProp fluid from the inlet state T, p_up with its real properties, whether the hole
     is choked, the pressure and density in the hole, and whether part of it condenses there. The flux is the largest
-    rho sqrt(2 (h0 - h)) on the isentrope down to p_down. A two-phase state is taken in equilibrium."""
+    rho sqrt(2 (h0 - h)) on the isentrope down to p_down. The search starts at the inlet and stops past the throat, so no
+    properties are needed below it. A two-phase state is taken in equilibrium."""
     from scipy.optimize import minimize_scalar
     st = CP.AbstractState("HEOS", name)
     st.update(CP.PT_INPUTS, p_up, T)
     h0, s0 = st.hmass(), st.smass()
 
     def at(p):
-        st.update(CP.PSmass_INPUTS, p, s0)
+        try:
+            st.update(CP.PSmass_INPUTS, p, s0)
+        except ValueError:                                   # CoolProp's flash fails within about 100 Pa of the critical pressure
+            st.update(CP.PSmass_INPUTS, p * (1 - 2e-4), s0)
         return st.rhomass(), st.rhomass() * math.sqrt(max(2.0 * (h0 - st.hmass()), 0.0))
 
     try:
-        grid = [p_down + (p_up - p_down) * i / 60 for i in range(61)]
-        G = [at(p)[1] for p in grid]
-        i = max(range(61), key=G.__getitem__)
-        lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, 60)]
-        r = minimize_scalar(lambda p: -at(p)[1], bounds=(lo, hi), method="bounded", options=dict(xatol=1e-7 * p_up))
-        p = r.x if -r.fun > G[0] * (1 + 1e-9) else p_down
+        grid, G = [p_up], [0.0]
+        while grid[-1] > p_down and G[-1] >= max(G):         # the flux rises to the throat and falls after it
+            grid.append(max(p_up - (p_up - p_down) * len(grid) / 60, p_down) if len(grid) < 60 else p_down)
+            G.append(at(grid[-1])[1])
+        p = p_down
+        if len(grid) > 2 or G[-1] < max(G):
+            r = minimize_scalar(lambda x: -at(x)[1], bounds=(grid[-1], grid[max(len(grid) - 3, 0)]), method="bounded",
+                                options=dict(xatol=1e-7 * p_up))
+            if grid[-1] > p_down or -r.fun > G[-1] * (1 + 1e-9):
+                p = float(r.x)
         rho, flux = at(p)
         two_phase = st.phase() == CP.iphase_twophase
     except ValueError:
-        raise ValueError(f"{name}: no properties are held along the expansion from {p_up / 1e5:g} to {p_down / 1e5:g} bar at "
-                         f"{T:g} K") from None
-    return flux, p > p_down, p, rho, two_phase
+        raise ValueError(f"{name}: no properties are held between the inlet and the throat of the expansion from {p_up / 1e5:g} "
+                         f"to {p_down / 1e5:g} bar at {T:g} K") from None
+    return flux, bool(p > p_down), p, rho, bool(two_phase)
 
 
 def _solve(mdot, d, n, G1, cd_of):

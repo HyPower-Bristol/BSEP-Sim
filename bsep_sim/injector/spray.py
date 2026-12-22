@@ -14,6 +14,8 @@ from bsep_sim.injector import coax_swirl
 
 
 def momentum_ratio(mdot_ox, v_ox, mdot_fuel, v_fuel):
+    if v_ox is None or v_fuel is None:
+        return None
     return (mdot_ox * v_ox) / (mdot_fuel * v_fuel)
 
 
@@ -38,24 +40,29 @@ def sheet(geom, rho, dP, mu=None, model="friction"):
 def _pair(rows, rho):
     """Ratios between the two circuits (rows[0] oxidiser, rows[1] fuel; mdot is per element or per side)."""
     o, f = rows
+    known = o["velocity"] is not None and f["velocity"] is not None
     axial = [r["velocity"] if r["velocity_axial"] is None else r["velocity_axial"] for r in rows]
     return dict(momentum_ratio_ox_fuel=momentum_ratio(o["mdot"], o["velocity"], f["mdot"], f["velocity"]),
                 momentum_ratio_axial_ox_fuel=momentum_ratio(o["mdot"], axial[0], f["mdot"], axial[1]),
-                momentum_flux_ratio_fuel_ox=rho[1] * f["velocity"] ** 2 / (rho[0] * o["velocity"] ** 2),
-                velocity_ratio_fuel_ox=f["velocity"] / o["velocity"])
+                momentum_flux_ratio_fuel_ox=rho[1] * f["velocity"] ** 2 / (rho[0] * o["velocity"] ** 2) if known else None,
+                velocity_ratio_fuel_ox=f["velocity"] / o["velocity"] if known else None)
 
 
 def _swirl(out):
     fl = out["fluids"]
     src = coax_swirl.design_rows(out)
-    rows, rho = [], (fl["rho_ox"], fl["rho_fuel"])
+    rows, states, rho = [], [], (fl["rho_ox"], fl["rho_fuel"])
     for e, rh, mu in zip(src, rho, (fl["mu_ox"], fl["mu_fuel"])):
-        s = _sheet(coax_swirl.sheet_of(e, rh, mu), e["dp_friction_bar"] * 1e5)
-        s.update(circuit=e["circuit"], momentum_rate_N=s["mdot"] * s["velocity"],
+        state = coax_swirl.sheet_of(e, rh, mu)
+        s = _sheet(state, e["dp_friction_bar"] * 1e5)
+        states.append(state)
+        if state["withheld"]:
+            s.update(velocity=None, velocity_axial=None, velocity_tangential=None, film_mm=None)
+        s.update(circuit=e["circuit"], momentum_rate_N=None if state["withheld"] else s["mdot"] * s["velocity"],
                  full_cone_deg=2 * s.pop("half_angle_deg"), full_cone_surface_deg=e["full_cone_deg"])
         rows.append(s)
     jets = dict(kind="swirl", circuits=rows, **_pair(rows, rho))
-    jets["combined_half_angle_deg"] = resultant_angle_deg(
+    jets["combined_half_angle_deg"] = None if any(s["withheld"] for s in states) else resultant_angle_deg(
         [(r["mdot"], r["velocity_axial"], r["velocity_tangential"]) for r in rows])
     jets["flags"] = [
         "cone angle is the exit angle (Yoon and Ahn Eq 8); the wider free-surface angle used to size the element is "
@@ -64,14 +71,14 @@ def _swirl(out):
         "completely outside the injector; UNVALIDATED",
         "swirl velocities carry the swirl model's Cd over-prediction (docs/verification/injector-cfd.md)",
         "jet velocities and momentum ratios are not compared with measurements: UNVALIDATED"]
-    for r, e in zip(rows, src):
+    for r, e, s in zip(rows, src, states):
         if "measured_cone_deg" in e:
             jets["flags"].append(f"{r['circuit']}: the cone angle is the measured one, for the exit and the free surface")
-        over = r["velocity"] / r["velocity_ideal"] - 1.0
-        if over > 0:
-            jets["flags"].append(f"{r['circuit']}: sheet velocity is {100 * over:.1f} % above the Bernoulli value: " + (
-                "the measured Cd and the film the model gives on these dimensions do not fit together"
-                if e.get("cd_measured") else "the sheet model does not conserve energy at the nozzle exit"))
+        if s["withheld"]:
+            jets["flags"].append(coax_swirl.withheld_flag(r["circuit"], s))
+        elif s["excess"] > 0:
+            jets["flags"].append(f"{r['circuit']}: sheet velocity is {100 * s['excess']:.1f} % above the Bernoulli value: the "
+                                 "sheet model does not conserve energy at the nozzle exit")
     return jets
 
 
@@ -101,15 +108,19 @@ def report(out):
     return out
 
 
+def _n(v, digits):
+    return "-" if v is None else f"{v:.{digits}f}"
+
+
 def print_cli(out):
     j = out["jets"]
     print("jets:")
     for r in j["circuits"]:
-        cone = "" if r["full_cone_deg"] is None else f", cone {r['full_cone_deg']:.1f} deg, film {r['film_mm']:.3f} mm"
-        print(f"  {r['circuit']:24s} V {r['velocity']:.1f} m/s (axial {r['velocity_axial']:.1f}), "
-              f"momentum rate {r['momentum_rate_N']:.3f} N{cone}")
-    print(f"  momentum ratio ox/fuel {j['momentum_ratio_ox_fuel']:.3f} (axial {j['momentum_ratio_axial_ox_fuel']:.3f}), momentum flux ratio fuel/ox "
-          f"{j['momentum_flux_ratio_fuel_ox']:.3f}, velocity ratio fuel/ox {j['velocity_ratio_fuel_ox']:.3f}"
+        cone = "" if r["full_cone_deg"] is None else f", cone {r['full_cone_deg']:.1f} deg, film {_n(r['film_mm'], 3)} mm"
+        print(f"  {r['circuit']:24s} V {_n(r['velocity'], 1)} m/s (axial {_n(r['velocity_axial'], 1)}), "
+              f"momentum rate {_n(r['momentum_rate_N'], 3)} N{cone}")
+    print(f"  momentum ratio ox/fuel {_n(j['momentum_ratio_ox_fuel'], 3)} (axial {_n(j['momentum_ratio_axial_ox_fuel'], 3)}), momentum "
+          f"flux ratio fuel/ox {_n(j['momentum_flux_ratio_fuel_ox'], 3)}, velocity ratio fuel/ox {_n(j['velocity_ratio_fuel_ox'], 3)}"
           + ("" if j["combined_half_angle_deg"] is None else
              f", combined half-angle {j['combined_half_angle_deg']:.1f} deg (UNVALIDATED)"))
     for f in j["flags"]:
