@@ -125,7 +125,7 @@ def optimise(c0, goal="even", ports=(1, 2), volume_max=None, spread_max=None, po
     ring = resize(c0, best["side"], best["ports"], best["port_deg"])
     return dict(goal=goal, limits=lim, start=start, designs=rows, best=best, better=best[key] < start[key] * (1 - 1e-6), ring=asdict(ring), start_ring=asdict(c0), outlet=outlet,
                 change={k: best[k] / start[k] - 1 for k in ("spread", "volume", "port_total", "outer_radius")},
-                checks=[_hand_check("start", c0), _hand_check("chosen", ring),
+                checks=[_hand_check("start", c0), _hand_check("chosen", ring), _pressure_check(c0, ring),
                         dict(name=CFD_CHECK, status=NOT_CHECKED, detail="run both rings as time-resolved CFD cases on two meshes, then compare them")])
 
 
@@ -189,6 +189,14 @@ def _hand_check(which, c, limit=0.05):
     ok = all(abs(r["ratio"] - 1) <= limit for r in rows)
     return dict(name=name, status=PASS if ok else FAIL, rows=rows, limit=limit,
                 detail=", ".join(f"gamma {r['gamma']:g}: {r['hand']:.3%} by hand, {r['model']:.3%} in the model" for r in rows))
+
+
+def _pressure_check(c0, ring):
+    """Port pressure of both inlet rings by hand with the port friction and the whole port head lost, which the 1-D network leaves out
+    (manifold_case.hand_budget). The 3-D run of the small demo ring went over its pressure limit in the way this sum shows."""
+    a, b = (mc.hand_budget(c)["port_total"] for c in (c0, ring))
+    return dict(name="Port pressure by hand with the port head lost", status=PASS if b <= a * (1 + 1e-6) else FAIL, start=a, chosen=b,
+                detail=f"{a / 1e5:.3f} bar at the start, {b / 1e5:.3f} bar with the chosen inlet ring")
 
 
 def curve(c0, ports=(1, 2), points=25, side_max=None, outlet=None):
@@ -305,5 +313,5 @@ def for_engine(cfg, res=None, full_check=True, **options):
         ok = s[1] <= max(s[0], out["limits"].get("spread", 0.0)) * (1 + 1e-6)
         chk = dict(name=name, status=PASS if ok else FAIL, start=s[0], chosen=s[1], detail=f"spread {s[0]:.3%} at the start, {s[1]:.3%} with the "
                    f"chosen ring. The optimiser has {out['start']['spread']:.3%} and {b['spread']:.3%}")
-    out["checks"].insert(2, chk)
+    out["checks"].insert(3, chk)
     return out

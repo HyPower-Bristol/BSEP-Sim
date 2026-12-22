@@ -139,6 +139,11 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
     inj = inj or res.config.injector
     if inj is None:
         raise ValueError("no injector block in the config")
+    if inj.type != "coax_swirl":
+        from bsep_sim.injector import elements as other
+        if cstar_model:
+            raise ValueError(f"the c* efficiency model covers coax_swirl elements only, this injector is {inj.type}")
+        return geometry.report(other.size(res, inj, root), res, inj)
     fl = _fluids(res)
     o = res.config.operating
     mf_core = res.mdot_fuel * (1 - res.config.film.fraction) if res.config.film is not None else res.mdot_fuel
