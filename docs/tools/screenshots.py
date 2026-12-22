@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, design, vehicle, changed, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, vehicle, studies, changed, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -112,6 +112,48 @@ def design(b, url):
     cards(b)
 
 
+BADGES = {1: "#menubar", 2: "#tb1", 3: "#ctx", 4: "#tree", 5: "#toolbox", 6: "#page svg", 7: "#inspector", 8: "#page [id^=sec-]:not(#sec-inputs)", 9: "#prompt"}
+
+
+def window(b, url):
+    """The window with its parts numbered, for the page about the app."""
+    open_demo(b, url)
+    b.size(1440, 900, 1.5)
+    stage(b, "nozzle")
+    print(b.js("""(m=>Object.entries(m).map(([n,s])=>{const e=[...document.querySelectorAll(s)].find(x=>x.getBoundingClientRect().height>12&&x.getBoundingClientRect().width>12);
+        if(!e)return n+' missing';const r=e.getBoundingClientRect(),d=document.createElement('div');d.textContent=n;const thin=r.height<60;
+        d.style.cssText='position:fixed;z-index:99999;width:24px;height:24px;border-radius:12px;background:#c8102e;color:#fff;font:600 14px/24px Arial;text-align:center;box-shadow:0 0 0 2px #fff;'
+        +'left:'+(n==5?r.left+r.width/2-12:thin?r.left+r.width*0.74:r.right-34)+'px;top:'+(thin?r.top+r.height/2-12:n==5||n==4?r.top+r.height*0.75:r.top+8)+'px';document.body.appendChild(d);return n+' ok'}))(%s)""" % json.dumps(BADGES)))
+    b.shot(OUT / "window.webp")
+
+
+def entry(b, tab, name):
+    """Open an entry of the Studies or Results tab, in a window tall enough for all its cards."""
+    b.js(f"CAE.setTab({json.dumps(tab)})")
+    time.sleep(0.5)
+    b.js(f"[...document.querySelectorAll('#tree *')].find(e=>!e.children.length&&e.textContent.trim().startsWith({json.dumps(name)})).click()")
+    time.sleep(2)
+    b.wait(SETTLED, 300)
+    time.sleep(1.5)
+
+
+def titled(b, *titles):
+    """Marks the cards with these titles and returns a selector for them."""
+    b.js("""(ts=>{document.querySelectorAll('[data-shot]').forEach(e=>delete e.dataset.shot);
+        for(const e of document.querySelectorAll('#page .xyt,#page .panelbox'))if(e.offsetParent&&ts.some(t=>e.innerText.trim().startsWith(t)))e.dataset.shot=1})(%s)""" % json.dumps(titles))
+    return "[data-shot]"
+
+
+def studies(b, url):
+    """The Studies and Results tabs: the charts and the study board."""
+    open_demo(b, url)
+    b.size(1440, 4600, 2)
+    entry(b, "results", "Charts")
+    b.shot(OUT / "charts.webp", titled(b, "Cause and effect"))
+    entry(b, "studies", "Study board")
+    b.shot(OUT / "study-board.webp", titled(b, "Templates", "Board", "Method", "Goals", "Limits"))
+
+
 def vehicle(b, url):
     """The example vehicle, flown with the engine of the design."""
     open_demo(b, url)
@@ -166,6 +208,14 @@ def results(b, url):
         b.shot(OUT / "report.webp")
     else:
         print("no report found, run: bsep report configs/demo_3kN_40bar.yaml")
+    sheet = ROOT / "runs" / "demo_3kN_40bar_datasheet.html"
+    if sheet.is_file():
+        b.size(1200, 1400, 1.5)
+        b.goto(sheet.as_uri())
+        time.sleep(1)
+        b.shot(OUT / "datasheet.webp", "body")
+    else:
+        print("no datasheet found, run: bsep datasheet configs/demo_3kN_40bar.yaml")
 
 
 def test(b, url):
@@ -210,12 +260,12 @@ def plan(b, url):
     b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
 
 
-GROUPS = dict(home=home, design=design, vehicle=vehicle, changed=changed, results=results, test=test, plan=plan)
+GROUPS = dict(home=home, window=window, design=design, vehicle=vehicle, studies=studies, changed=changed, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, design, vehicle, changed, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, vehicle, studies, changed, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

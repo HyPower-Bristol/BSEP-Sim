@@ -208,7 +208,7 @@ def on_page_markdown(markdown, page, config, files):
         if k not in BIB:
             log.warning("%s: citation [@%s] is not in docs/references.bib", src, k)
     if "facts" in page.meta:
-        if src.startswith("models/") and not keys:
+        if page.ancestors and page.ancestors[-1].title == "Theory" and not keys:
             log.warning("%s: a theory page has to cite at least one source", src)
         if keys and "<!-- references -->" not in markdown:
             log.warning("%s: cites sources but has no <!-- references --> list", src)

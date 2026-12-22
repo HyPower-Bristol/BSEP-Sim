@@ -51,6 +51,9 @@ The proof and burst margins fall with copper because the closeout is copper too.
 
 The roughness has a large effect on the jacket pressure drop. On the demo engine it is 3.3 bar at 5 µm, 7.4 bar at 10 µm and 12.9 bar at 20 µm. The wall temperature does not change, because the coolant correlation has no roughness term.
 
+!!! warning "The hot-wall limit does not follow the material"
+    A design keeps its own hot-wall limit when you change the liner. The demo engine stays at 1,255 K, so with CuCrZr at 900 K the app shows a pass, although the limit held for that alloy is 673 K. The liner comparison under Studies uses the same number for every row. After changing the liner, set **Hot-wall limit** to the T<sub>wg</sub> limit in the library.
+
 ## The library
 
 <figure markdown>

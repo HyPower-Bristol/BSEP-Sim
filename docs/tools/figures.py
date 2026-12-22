@@ -6,7 +6,8 @@
 
 The charts follow the app's own (`cae/js/chart.js`): 1 px rules, the unit above the axis, line names at the line ends, colours from the app's
 variables. One file serves light and dark. `regen-demo` and `nozzle-area-ratio` read runs/demo_3kN_40bar/, so run `bsep run
-configs/demo_3kN_40bar.yaml` first. `validation` also prints the table that stands under it on docs/verification/index.md."""
+configs/demo_3kN_40bar.yaml` first. `tornado` reads runs/demo_3kN_40bar_sensitivity.csv from `bsep sensitivity configs/demo_3kN_40bar.yaml
+--ipa-table`, and `envelope` two maps from `bsep envelope` (the options are on docs/models/test-day.md). `validation` also prints the table that stands under it on docs/verification/index.md."""
 import math
 import sys
 from pathlib import Path
@@ -119,6 +120,92 @@ def liner_strength():
     c.save("liner-strength")
 
 
+def extension():
+    from bsep_sim.engine import hardware, io
+    from bsep_sim.nozzle import extension as ex
+    hw = hardware.freeze(io.load(str(ROOT / "configs/demo_3kN_40bar.yaml")))
+    o = {"existing": None} | {f"ext{e}": ex.spec_from_string(f"eps={e}", "extend") for e in (8, 12, 20)}
+    m = ex.family_models(hw, o, 40e5, 1.2, 0.93, losses=True)
+    alt = [0.25 * i for i in range(81)]
+    m = m[0] if isinstance(m, tuple) else m
+    c = Chart("Specific impulse against altitude for the demo engine and three extensions", "Altitude, km", "Delivered Isp, s", (0, 20), (200, 265), range(0, 21, 5), range(200, 261, 10), h=320, r=170)
+    rows = ex.altitude_table(m, [a * 1e3 for a in alt])
+    for (k, name), col in zip((("existing", "as built, ε 6"), ("ext8", "extended to 8"), ("ext12", "extended to 12"), ("ext20", "extended to 20")), ("s1", "s2", "s3", "s5")):
+        q = rows[k][:len(alt)]
+        ys, sep = [r["isp"] for r in q], [bool(r["separated"]) for r in q]
+        n = sum(sep)
+        if n:
+            c.s.path("M" + "L".join(f"{c.sx(a):.1f},{c.sy(y):.1f}" for a, y in zip(alt[:n + 1], ys[:n + 1])), stroke=col, w=1.75, dash="4 4")
+        c.series(alt[n:], ys[n:], name, col)
+    c.s.line(c.w - 156, c.bot - 8, c.w - 128, c.bot - 8, "ink2", 1.75, "4 4"), c.s.text(c.w - 120, c.bot - 4, "flow separated", "ink2", 11.5)
+    c.save("extension")
+
+
+def tornado():
+    d = pd.read_csv(ROOT / "runs/demo_3kN_40bar_sensitivity.csv", comment="#")
+    names = {"eta_cstar": "c* efficiency", "of": "O/F", "gas_scale": "heat-load scale", "liner_thickness": "liner thickness", "pc": "chamber pressure", "channel_height": "channel height",
+             "channel_width": "channel width", "n_channels": "channel count, ±1", "roughness": "roughness Ra", "delivery_pressure": "delivery pressure"}
+    s = Svg(830, 246, "Change of the peak hot wall and the jacket pressure drop for a 5 % step of each input")
+    for x0, out, title, k in ((0, "T_wg_max_K", "Peak hot wall, K", 1.0), (430, "jacket_dp_bar", "Jacket pressure drop, bar", 1.0)):
+        g = d[d.output == out].copy()
+        g["swing"] = (g.y_hi - g.y_lo).abs()
+        g = g.dropna(subset=["swing"]).sort_values("swing", ascending=False).head(7)
+        m = max((g.y_hi - g.y0).abs().max(), (g.y_lo - g.y0).abs().max())
+        c, w = x0 + 254, 100
+        s.text(x0 + 4, 14, title, "ink", 12, weight=600)
+        s.text(c, 34, f"{g.y0.iloc[0]:,.0f}" if out[0] == "T" else f"{g.y0.iloc[0]:.1f}", "ink2", 11.5, "middle")
+        for i, r in enumerate(g.itertuples()):
+            y = 44 + i * 25
+            s.text(x0 + 142, y + 13, names.get(r.input, r.input), "ink", 11.5, "end")
+            for v, col in ((r.y_lo, "s1"), (r.y_hi, "s2")):
+                q = (v - r.y0) / m * w
+                s.rect(min(c, c + q), y + 3, abs(q), 14, col, "surf", 0.5)
+                if abs(q) > 5 or i < 3:
+                    t = f"{v - r.y0:+.0f}" if out[0] == "T" else f"{v - r.y0:+.1f}"
+                    s.text(c + q + (4 if q > 0 else -4), y + 14, t.replace("-", "−"), "ink2", 11, "start" if q > 0 else "end")
+        s.line(c, 40, c, 44 + 25 * len(g), "ink2")
+    s.rect(4, 228, 12, 12, "s1", "surf", 0.5), s.text(21, 238, "input 5 % lower", "ink2", 11.5), s.rect(134, 228, 12, 12, "s2", "surf", 0.5), s.text(151, 238, "input 5 % higher", "ink2", 11.5)
+    save(s, "tornado")
+
+
+def envelope():
+    s = Svg(830, 326, "Where the demo engine can run, without and with an orifice after the jacket")
+    for x0, f, title in ((44, "", "as designed"), (444, "_orifice", "orifice of 14 mm² after the jacket")):
+        d = pd.read_csv(ROOT / f"runs/demo_3kN_40bar_envelope{f}.csv")
+        X, Y = sorted(d.pc_bar.unique()), sorted(d["of"].unique())
+        w, h, y0 = 340, 226, 34
+        sx, sy = lambda v: x0 + (v - X[0]) / (X[-1] - X[0]) * w, lambda v: y0 + h - (v - Y[0]) / (Y[-1] - Y[0]) * h
+        dx, dy = w / (len(X) - 1), h / (len(Y) - 1)
+        kind = {"critical heat flux margin": ("s1", 0.55), "hot wall temperature": ("crit", 0.5), "fuel delivery pressure": ("s4", 0.6)}
+        for of in Y:                                   # runs of equal state in each row, clipped to the frame
+            row = d[d["of"] == of].sort_values("pc_bar")
+            st = [("ok" if a == "ok" else "caution" if a == "caution" else b) for a, b in zip(row.status, row.limiting)]
+            i = 0
+            while i < len(st):
+                j = i
+                while j + 1 < len(st) and st[j + 1] == st[i]:
+                    j += 1
+                a, b = max(sx(X[i]) - dx / 2, x0), min(sx(X[j]) + dx / 2, x0 + w)
+                t, q = max(sy(of) - dy / 2, y0), min(sy(of) + dy / 2, y0 + h)
+                col, op = ("st-ok", 0.28) if st[i] == "ok" else ("st-warn", 0.3) if st[i] == "caution" else kind.get(st[i], ("ink3", 0.5))
+                s.path(f"M{a:.1f},{t:.1f}H{b:.1f}V{q + 0.3:.1f}H{a:.1f}Z", col, op=op)
+                i = j + 1
+        s.path(f"M{x0},{y0}h{w}v{h}h{-w}Z", stroke="card-line")
+        s.text(x0, 18, title, "ink", 12, weight=600)
+        for v in range(25, 46, 5):
+            s.line(sx(v), y0 + h, sx(v), y0 + h + 4, "axis"), s.text(sx(v), y0 + h + 17, str(v), "ink2", 11, "middle")
+        for v in (1.0, 1.2, 1.4, 1.6):
+            s.text(x0 - 7, sy(v) + 4, f"{v:g}", "ink2", 11, "end")
+        s.text(x0 + w / 2, y0 + h + 33, "Chamber pressure, bar", "ink2", 11.5, "middle")
+        s.circle(sx(40), sy(1.2), 5, "surf", "ink", 2), s.text(sx(40) + 9, sy(1.2) + 4, "design", "ink", 11.5, weight=600)
+    s.text(2, 18, "O/F", "ink2", 11.5)
+    x = 44
+    for c, op, n, wd in (("st-ok", 0.28, "allowed", 82), ("st-warn", 0.3, "close to a limit", 118), ("s1", 0.55, "fuel can boil", 106), ("crit", 0.5, "hot wall over 1,255 K", 156), ("s4", 0.6, "not enough fuel pressure", 170)):
+        s.path(f"M{x},309h12v12h-12Z", c, "card-line", 0.6, op=op), s.text(x + 18, 319, n, "ink2", 11.5)
+        x += wd + 20
+    save(s, "envelope")
+
+
 # ---- predicted against measured, every held case ----
 
 def cases():
@@ -228,7 +315,7 @@ def validation():
         print(f"| {':mark-fail: ' if bad else ''}{st[stage][1]} | [{what}]({rel}) | {data} | {cnt or ''} | {fmt(a)} | {fmt(m) if m is not None else ''} | {fmt(b)} |".replace("c* ", r"c\* "))
 
 
-FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "liner-strength": liner_strength}
+FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "liner-strength": liner_strength, "extension": extension, "tornado": tornado, "envelope": envelope}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or FIGS:
