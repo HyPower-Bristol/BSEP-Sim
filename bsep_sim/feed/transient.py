@@ -327,6 +327,8 @@ def run(hw, fs: FeedSystem, what="start", eta_cstar=None, progress=None, points=
             top = {}                                    # the pressures stored are the highest since the last stored point
         if i % 2000 == 0:
             say(0.3 + 0.65 * i / nst, what)
+    if not lit:                                         # the delay was still running at the end: nothing burnt in this run
+        t_lit = None
     ser = {k: np.array(v, float) for k, v in out.items()}
     t = ser.pop("t")
     return _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, np.array(pcs), dt, err, pc0, m0, p_gas, pa, tau_c, gam, perf, peak, held,
@@ -395,7 +397,7 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
                                   ("fuel volume after the pipes", st.fuel.volume), ("oxidiser volume after the pipes", st.ox.volume)) if v is None]
         if t_lit is None:
             missing.append("ignition in this run")
-            flags.append("START: the engine does not light in this run: a propellant does not arrive, or the run is too short")
+            flags.append("START: the engine does not light in this run: a propellant does not arrive, or the run ends before the ignition delay is over")
         out.update(screened=not missing, screen_missing=missing, burns=None, p_bound=None, mass_at_pc=None)
         for s, o in (("fuel", "ox"), ("ox", "fuel")):
             if held[s] > 0 and burnable(held["fuel"], held["ox"])[0] < 0.5 * sum(held.values()) and held[s] > held[o]:

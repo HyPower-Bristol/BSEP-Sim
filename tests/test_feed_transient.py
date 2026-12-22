@@ -288,6 +288,16 @@ def test_the_hard_start_screen_never_passes_on_a_blank(hw, drop, word):
 
 
 @pytest.mark.slow
+def test_no_screen_when_the_run_ends_before_ignition(hw):
+    """Both propellants are in the chamber but the delay is still running: 18 bar here would be 5900 bar in a longer run."""
+    short, full = (X.run(hw, system(ignition_delay=0.05, duration=d), "start") for d in (0.15835, 0.3))
+    s = short.summary
+    assert s["screened"] is False and s["p_bound"] is None and s["t_ignition"] is None and "ignition in this run" in s["screen_missing"]
+    assert any(f.startswith("NOT CHECKED hard start") for f in short.flags) and any("does not light" in f for f in short.flags)
+    assert full.summary["screened"] and full.summary["p_bound"] > 1000 * BAR and any("START hard start" in f for f in full.flags)
+
+
+@pytest.mark.slow
 def test_stop_flags_reversed_flow_and_missing_rating(hw):
     r = X.run(hw, system(duration=0.1), "stop")
     assert r.series["mdot_ox"].min() < 0 and any("runs back" in f for f in r.flags) and any("no line rating" in f for f in r.flags)
