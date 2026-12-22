@@ -108,6 +108,10 @@ class Problem:
                     res = analyze(EngineConfig.model_validate(dc), ipa_table=self.spec.ipa_table if ipa_table is None else ipa_table)
                     for n, v in mt.compute(self.needed, res, self.spec.metric_params).items():
                         rec["metrics"][f"{n}@{cname}"] = v
+                    low = res.summary.get("coolant_not_checked_stations")
+                    if low and any("cooling" in mt.get(n).needs for n in self.needed):
+                        rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
+                                              f"{res.summary['coolant_Re_min']:.0f}")
         except CRASH as e:
             txt = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'config'}: {x['msg']}" for x in e.errors()) if hasattr(e, "errors") else (str(e).splitlines() or [""])[0]
             rec.update(status="failed", reason=f"{type(e).__name__}: {txt[:300]}", metrics={})
@@ -124,7 +128,9 @@ class Problem:
         return vals[rule]
 
     def score(self, rec):
-        """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/ok."""
+        """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
+        not checked: every limit is met by the numbers, but the coolant is below the Reynolds number range of its correlation. It keeps feasible True, which
+        steers the search, and is not counted as ok."""
         if rec["status"] == "failed":
             return dict(status="failed", reason=rec["reason"], objs=[math.nan] * len(self.spec.objectives), cons=[math.nan] * len(self.spec.constraints),
                         spread=[math.nan] * len(self.spec.objectives), violation=BIG, feasible=False)
@@ -141,7 +147,8 @@ class Problem:
             if short > 1e-9 * max(1.0, abs(c.limit)):
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
-        return dict(status="infeasible" if bad else "ok", reason="; ".join(bad), objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
+        open_ = rec.get("not_checked")
+        return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_ or "", objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
 
     def scalar(self, sc):
         """Single-objective figure to minimise: weighted sum (max objectives negated); infeasible designs rank behind every feasible one by violation."""

@@ -67,19 +67,24 @@ def test_whose_limit_it_is(liner, entry, want):
     assert got == (pytest.approx(want) if want else want)
 
 
+def test_a_design_made_in_the_app_follows_its_liner_too():
+    """The app writes the IN718 value into a new design with its own source text."""
+    e = dict(max=1255.0, unit="K", source=compute.STRENGTH_END["IN718"][1] + "; the starting value for a new design")
+    assert wall(cfg(limits=dict(T_wg_max=e))) == 1255.0
+    assert wall(cfg(liner="CuCrZr_wrought_SAA", limits=dict(T_wg_max=e))) == pytest.approx(673.15)
+
+
 def test_studies_and_fixes_say_when_the_limit_is_above_the_materials():
     note = compute.study_wall_note(dict(liner="CuCrZr_wrought_SAA"), 1255.0)
     assert "673" in note and "1255" in note
     assert compute.study_wall_note(dict(liner="CuCrZr_wrought_SAA"), 673.0) is None and compute.study_wall_note(dict(liner="IN718"), 1255.0) is None
 
 
-def test_the_report_and_the_datasheet_use_the_liners_limit():
+def test_the_report_uses_the_liners_limit():
     from bsep_sim.engine import analysis
-    from bsep_sim.report import datasheet, document
+    from bsep_sim.report import document
     c = cfg(liner="CuCrZr_wrought_SAA", losses=None, transient=None)
     c.cooling[0].n_stations = 40
-    _, prof, _ = datasheet._limits(c)
-    assert "T_wg_max" not in prof and "T_wg_max" in datasheet._limits(cfg())[1]
     res = analysis.analyze(c.model_copy(update=dict(structures=None)))
     from types import SimpleNamespace
     row = next(r for r in document.checks(SimpleNamespace(res=res, cfg=c, injector=None, registry=None, transient=None, stress=None, band=None, run=None, injector_design=None, losses=None, struct=None)) if r[0] == "Hot-wall temperature")
@@ -196,7 +201,7 @@ def test_a_passing_margin_beside_an_infinite_one_is_not_resolved(hw, grid):
 
 def test_chug_open_cells_are_not_allowed(hw, grid):
     f = {k: v.copy() for k, v in grid.fields.items()}
-    f["chf_margin_min"][:], f["T_wg_max"][:] = np.inf, 900.0                             # nothing else limits below the rated pressure
+    f["chf_margin_min"][:], f["T_wg_max"][:], f["coolant_re_min"][:] = np.inf, 900.0, 2e4                             # nothing else limits below the rated pressure
     g = od.EnvelopeGrid(grid.hw_name, grid.fingerprint, grid.pc, grid.of, grid.base, f, grid.ok, grid.reason)
     m = od.envelope_map(g, hw, n_pc=7, n_of=3)
     f["chug_state"][:] = 0

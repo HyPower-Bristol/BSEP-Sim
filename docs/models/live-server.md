@@ -135,7 +135,7 @@ limits listed in `compute.DEFAULT_LIMITS` with their sources; override per reque
 | Given for another material | the one held for the liner (`T_wg_limit` in the material registry) |
 | Nothing held for the liner | none: the flags read NOT CHECKED |
 
-The cooling page, the studies, the fixes task, the operating map, the report and the datasheet use this value. A study or fixes run that works to a higher limit than the one held returns `wall_note`.
+The cooling page, the studies, the fixes task, the operating map and the report use this value. A study or fixes run that works to a higher limit than the one held returns `wall_note`.
 
 ## Not wired yet
 

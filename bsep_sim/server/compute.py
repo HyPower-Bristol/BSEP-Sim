@@ -585,7 +585,7 @@ def tier2(cfg: EngineConfig, options=None, quant_info=None):
               "n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin"):
         if k in s:
             summ[k] = s[k]
-    summ.update({k: v for k, v in s.items() if k.startswith("wall2d_")})
+    summ.update({k: v for k, v in s.items() if k.startswith(("wall2d_", "coolant_Re_", "coolant_not_checked", "coolant_stations"))})
     if getattr(res, "structures_missing", None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)

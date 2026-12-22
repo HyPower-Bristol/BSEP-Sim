@@ -100,6 +100,20 @@ Each station solves the wall heat balance, in W per metre per channel. Gas side 
   - If the coolant reaches a two-phase state, the run stops with an error.
   - If the momentum balance has no root at the finest sub-step (pressure collapse or choking), the run stops with an error naming the local p, T, ρ and u.
 
+<a id="coolant-reynolds-number"></a>
+
+**Coolant Reynolds number.** The coolant correlations are for turbulent flow. The march uses them at any Reynolds number, and below their range the coolant side reads NOT CHECKED.
+
+| Correlation | Lowest Reynolds number | Basis |
+|---|---|---|
+| Dittus-Boelter | 10 000 | fully turbulent flow, the limit where the [transient model](transient-regen.md) leaves the correlation |
+| Spencer-Rousar | 180 000 | lowest of the held oxygen tests |
+
+- The result gives the lowest value, its station and the number of stations below the range: `coolant_Re_min`, `coolant_Re_min_x_mm`, `coolant_not_checked_stations`, `coolant_not_checked_at_hottest`.
+- A fire, a plan or an envelope cell with such a station reads unvalidated. A study counts such a design as "within the limits but NOT CHECKED".
+- No number changes. Below 2300 the flow is laminar, and the march can be several times too high in the coefficient. The transient model has the laminar and transition branches.
+- The cold inlet of a jacket is where this happens: IPA at 293 K is 4.7 times as viscous as at 350 K. In the public designs with IPA, ethanol or RP-1 the lowest value is 2600 to 5300, over 13 to 28 % of the stations. The hottest point of the wall is above 10 000 in all but one.
+
 **Model-form limits.** These are not uncertainties.
 - Conduction is radial only; no circumferential or axial conduction.
 - 1-D wall and fin: the hot face reads low where ribs are wide or the coolant coefficient is high. [Wall section](heat-wall-section.md) gives the 2-D value beside it.

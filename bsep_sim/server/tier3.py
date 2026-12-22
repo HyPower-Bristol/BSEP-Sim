@@ -682,10 +682,11 @@ def study_payload(r, name=None, mtime=None):
         for rec in recs:     # a design above melting is never feasible, whatever limits the study carried (older saved studies had none)
             top = max((rec[c] for c in wall_cols if isinstance(rec.get(c), (int, float))), default=None)
             if rec.get("feasible") and top is not None and top > md[0]:
+                was = "n_not_checked" if rec.get("status") == "not checked" else "n_ok"
+                info[was] = max(0, int(info.get(was, 0)) - 1)
                 rec.update(feasible=False, status="infeasible", reason=f"peak hot wall {top:,.0f} K is above melting ({md[0]:,.0f} K)")
                 melted.add(rec["id"])
         if melted:
-            info["n_ok"] = max(0, int(info.get("n_ok", 0)) - len(melted))
             info["n_infeasible"] = int(info.get("n_infeasible", 0)) + len(melted)
             if best_id is not None and int(best_id) in melted:
                 best_id = None
@@ -951,7 +952,7 @@ def fixes(cfg, p, ctx):
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
-    start = pr.start()
+    start, notes = pr.start(), []
 
     def ev(over):
         ctx.check()
@@ -960,6 +961,8 @@ def fixes(cfg, p, ctx):
         rec = pr.evaluate(v)
         if rec["status"] != "ok":
             return None
+        if rec.get("not_checked"):
+            notes.append(rec["not_checked"])
         m = rec["metrics"]
         return {k.split("@")[0]: x for k, x in m.items()}
 
@@ -1025,7 +1028,7 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
 
 

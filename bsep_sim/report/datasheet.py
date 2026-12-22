@@ -55,11 +55,6 @@ def _g(v, sig=4):
     return num(v, sig)
 
 
-def _typed_wall_limit(cfg):
-    from bsep_sim.server.compute import typed_wall_limit
-    return typed_wall_limit(cfg)[0]
-
-
 def _limits(cfg):
     """(T_wg caution, T_wg limit, their sources, profile limits dict, notes)."""
     from bsep_sim.engine.hardware import default_limits
@@ -71,7 +66,7 @@ def _limits(cfg):
         except Exception as e:  # noqa: BLE001  stated on the sheet, not hidden
             notes.append(f"profile limits '{cfg.limits_profile}' not read ({type(e).__name__}: {e}); printability limits show as none held")
     for k, v in (cfg.limits or {}).items():
-        if isinstance(v, dict) and not (k == "T_wg_max" and not _typed_wall_limit(cfg)):
+        if isinstance(v, dict):
             prof[k] = {**prof.get(k, {}), **v}
     return lim, prof, notes
 

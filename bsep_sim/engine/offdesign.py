@@ -352,6 +352,7 @@ CHUG_STATES = {0: "unconditionally stable", 1: "conditional: stable for the held
 # only a gain sum at or below 1 (any lag) or a lag of the same propellant and injector type is a pass
 CHUG_STATUS = {0: "ok", 1: "unvalidated", 2: "fail", 3: "unvalidated", 4: "n/a", 5: "ok"}
 CHUG = "chug (Wenzel-Szuch)"
+COOLANT_RE = "coolant side, lowest Reynolds number"
 
 
 def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[LimitCheck]:
@@ -381,6 +382,11 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         if q.get("chf_margin_min") is not None and math.isfinite(q["chf_margin_min"]):
             add("critical heat flux margin", "chf_margin_min", L.chf_margin_min, "min", "-",
                 ls.get("chf_margin_min", ""), L.chf_margin_caution)
+        re = q.get("coolant_re_min")
+        if re is not None:
+            lim = q["coolant_re_limit"]
+            out.append(LimitCheck(COOLANT_RE, re, lim, None, "-", "min", "ok" if re >= lim else "n/a", re - lim, lim / re,
+                                  "range of the coolant correlation (docs/models/regen-cooling.md)", q.get("coolant_re_note", "")))
     add("chamber pressure", "pc", L.pc_max, "max", "bar", ls.get("pc_max", ""), scale=1e-5)
     add("fuel delivery pressure needed", "p_fuel_req", S.p_fuel_max, "max", "bar", ss.get("p_fuel_max", ""), scale=1e-5)
     add("oxidiser delivery pressure needed", "p_ox_req", S.p_ox_max, "max", "bar", ss.get("p_ox_max", ""), scale=1e-5)
@@ -410,9 +416,9 @@ RANK = {"ok": 0, "caution": 1, "unvalidated": 2, "fail": 3}
 
 def verdict(checks: list[LimitCheck]) -> str:
     """fail | unvalidated | caution | ok. unvalidated: nothing fails, but stability against chugging is not shown (no gain sum at or below 1 and no lag of
-    this propellant and injector type), so the fire is not called a pass. Limits with no value held keep their own row and do not enter."""
+    this propellant and injector type), or the coolant is below the Reynolds number range of its correlation, so the fire is not called a pass. Limits with no value held keep their own row and do not enter."""
     st = {c.status for c in checks}
-    open_ = any(c.name == CHUG and c.status in ("unvalidated", "n/a") for c in checks)
+    open_ = any(c.name in (CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a") for c in checks)
     return "fail" if "fail" in st else "unvalidated" if open_ else "caution" if "caution" in st else "ok"
 
 
@@ -1225,6 +1231,12 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                             x_T_wc_max=float(st["x"][j]), q_max=float(st["q"].max()), Q_jacket=cr["Q"],
                             gas_side=getattr(res, "gas_side_label", ""), T0_gas=float(sm.get("T0_gas", float("nan"))))
         pred.stations = {k: st[k].tolist() for k in ("x", "q", "T_wg", "T_wc", "T_b", "p", "velocity", "h_c")}
+        from bsep_sim.engine import analysis as an
+        k = min(res.circuits, key=lambda c: min(leg.arrays()["Re"].min() for leg in c["legs"]))["cfg"]
+        n_low = int(sm["coolant_not_checked_stations"])
+        q.update(coolant_re_min=float(sm["coolant_Re_min"]), coolant_re_limit=an.RE_RANGE[k.correlation],
+                 coolant_re_note="" if not n_low else f"{n_low} of {int(sm['coolant_stations'])} stations are below the range of the correlation, lowest at x = {sm['coolant_Re_min_x_mm']:.0f} mm; "
+                 f"the hottest point is {'one of them' if sm['coolant_not_checked_at_hottest'] else 'not one of them'}")
         q.update(T_wg_max=pred.thermal["T_wg_max"], T_wc_max=pred.thermal["T_wc_max"], T_out=cr["T_out"],
                  tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"])
     # nozzle
@@ -1437,7 +1449,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
 # --- envelope --------------------------------------------------------------------------------------------------------
 
 NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min",
-             "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available")
+             "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available", "coolant_re_min", "coolant_re_limit")
 
 
 def _node(args):
@@ -1502,7 +1514,7 @@ def envelope_grid(hw: Hardware, pc, of, base: dict | None = None, workers: int =
         from bsep_sim.nozzle.extension import NozzleSwap, change_from_dict
         nz = change_from_dict(nozzle)
         nz = {"swap": nz.model_dump(mode="json")} if isinstance(nz, NozzleSwap) else nz.model_dump(mode="json")
-    key = hashlib_sha(json.dumps([hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else []), sort_keys=True, default=str))
+    key = hashlib_sha(json.dumps([list(NODE_KEYS), hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else []), sort_keys=True, default=str))
     f = CACHE_DIR / f"envelope_{key}.npz"
     if cache and f.exists():
         return EnvelopeGrid.load(f)
@@ -1588,6 +1600,7 @@ def _short_reason(r: str) -> str:
 
 CHUG_FAIL = "chug (conditional, held lag)"
 CHUG_OPEN = "chug not shown stable"
+COOLANT_OPEN = "coolant side not checked, low Reynolds number"
 BOIL_OPEN = "boiling not resolved between grid fires"
 
 
@@ -1688,11 +1701,14 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     chug_fail = F["chug_state"] == 2
     status = np.where(chug_fail, "fail", status)
     worst_name = np.where(chug_fail, CHUG_FAIL, worst_name)
-    for open_, name in ((open_boil, BOIL_OPEN), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
+    with np.errstate(invalid="ignore"):
+        slow = F["coolant_re_min"] < F["coolant_re_limit"]
+    for open_, name in ((slow, COOLANT_OPEN), (open_boil, BOIL_OPEN), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
         here = open_ & (status != "fail")
         status = np.where(here, "unvalidated", status)
         worst_name = np.where(here, name, worst_name)
     sources[CHUG_OPEN] = "gain sum above 1, and the held lag belongs to another propellant, injector or pressure (docs/models/stability.md)"
+    sources[COOLANT_OPEN] = "the lowest coolant Reynolds number is below the range of the correlation (docs/models/regen-cooling.md)"
     sources[BOIL_OPEN] = "grid fires on both sides of the coolant's critical pressure: add chamber pressures between them"
     status = np.where(bad, "infeasible", status)
     worst_name = np.where(bad, why, worst_name)
@@ -2428,7 +2444,7 @@ def _print_prediction(p: FirePrediction):
         l = "none held" if ck.limit is None else f"{ck.limit:.4g}"
         word = "NOT CHECKED" if ck.status == "n/a" else ck.status.upper()
         print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
-        if ck.name == CHUG and ck.status != "ok":
+        if ck.name in (CHUG, COOLANT_RE) and ck.status != "ok" and ck.note:
             print(f"{'':16s}{ck.note}")
     print("  flags:")
     for fl in p.flags:

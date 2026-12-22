@@ -120,7 +120,7 @@
           if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) bad.push('No spare fuel pressure');
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
           if (pr && pr.within_limits === false) bad.push('Print limit');
-          r = bad.length ? st('fail', bad.join('; ')) : num(tmax) || !t1 ? st('pass', 'Run') : st('warn', 'Hot wall not checked: no strength limit for this material');
+          r = bad.length ? st('fail', bad.join('; ')) : s.coolant_not_checked_stations > 0 ? st('warn', 'Coolant side not checked at ' + s.coolant_not_checked_stations + ' of ' + s.coolant_stations + ' stations: Reynolds number down to ' + Math.round(s.coolant_Re_min)) : num(tmax) || !t1 ? st('pass', 'Run') : st('warn', 'Hot wall not checked: no strength limit for this material');
         }
         break;
       }

@@ -102,7 +102,7 @@
   TM.hw = () => (A.frozen && A.frozen.hw ? { hardware: A.frozen.hw } : {});
   TM.run = (id, name, params, label) => C.task(id, name, Object.assign({}, TM.hw(), params), { run: true, label: label || name, stage: A.stage });
   TM.get = (id, params) => { const t = A.tk[id]; if (!t) return null; const k = engine.key() + JSON.stringify(Object.assign({}, TM.hw(), params || {})); return t.key === k ? t : Object.assign({}, t, { old: true }); };
-  TM.status = s => { const m = { ok: ['pass', 'Within every limit'], caution: ['warn', 'Close to a limit'], unvalidated: ['warn', 'Not shown stable against chugging'], fail: ['fail', 'Over a limit'], infeasible: ['fail', 'Cannot be solved'] }[s] || ['idle', s || '']; return m; };
+  TM.status = s => { const m = { ok: ['pass', 'Within every limit'], caution: ['warn', 'Close to a limit'], unvalidated: ['warn', 'No limit exceeded, but a check is open'], fail: ['fail', 'Over a limit'], infeasible: ['fail', 'Cannot be solved'] }[s] || ['idle', s || '']; return m; };
   TM.dl = (name, text) => saveText(text, name);
 
   /* ---------------- frozen copies ---------------- */
