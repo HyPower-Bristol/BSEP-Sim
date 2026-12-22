@@ -2,7 +2,7 @@
 
 Every command of `bsep` with its options. Type `bsep COMMAND --help` for the same list in the terminal. The page is written from the code by `docs/tools/reference_tables.py`, so it matches the version it came with.
 
-`CONFIG` is a design file, such as `configs/demo_3kN_40bar.yaml`. Pressures are absolute and in bar unless the option says otherwise. Add `--debug` before the command to see the full error message.
+`CONFIG` is a design file, such as `configs/demo_3kN_40bar.yaml`. Pressures are absolute and in bar unless the option says otherwise. Add `--debug` before the command to see the full error message. Exit code 3 means that the case was solved and a check failed ([exit codes](../models/design-report.md#exit-codes)).
 
 ## Start the app
 
@@ -66,6 +66,7 @@ bsep run CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Run folder (default runs/&lt;name>) |  |
 | `--no-regen` | Leave out the cooling march |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 
 ### bsep report
 
@@ -83,6 +84,7 @@ bsep report CONFIG [options]
 | `--quick` | Skip the residual band and the transient |  |
 | `--no-band` | Leave out the residual band |  |
 | `--no-transient` | Leave out the start-up and shutdown |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 | `--workers WORKERS` | Worker processes for the band (default up to 6) |  |
 
 ### bsep datasheet
@@ -692,6 +694,7 @@ bsep fire HARDWARE [options]
 | `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter. Omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
 | `--startup` | Also the start-up transient (slow) |  |
 | `--fast` | Skip the boundary-layer and kinetics loss models |  |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 | `--json JSON` | Write the full prediction (with station arrays) as JSON |  |
 
 ### bsep envelope
@@ -745,6 +748,7 @@ bsep plan HARDWARE [options]
 | `--of OF` | Mixture ratio of the planned fires | `1.5` |
 | `--of-offset OF_OFFSET` | Add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %) |  |
 | `--burn BURN` | Length of each fire, s | `5` |
+| `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
 | `--workers WORKERS` | Number of processes to use | `3` |
 | `--traces` | Predicted time traces (Pc, flows, thrust, wall and coolant temperatures) of each fire, as &lt;out>_traces.csv and in the HTML (start-up transient model, slow) |  |
 | `--jacket-hold JACKET_HOLD` | Size a jacket outlet orifice per Pc so the outlet holds this, bar abs (keeps IPA liquid at low Pc) |  |

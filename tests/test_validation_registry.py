@@ -88,7 +88,7 @@ def test_manifold_cfd_ignores_predictions_only(tmp_path):
 
 
 def test_main_writes_csv_and_md(tmp_path, capsys):
-    assert rg.main(["--csv", str(tmp_path / "r.csv"), "--md", str(tmp_path / "r.md")]) == 0
+    assert rg.main(["--csv", str(tmp_path / "r.csv"), "--md", str(tmp_path / "r.md")]) == 3          # injector_cstar reads FAILED
     assert "abaqus" in capsys.readouterr().out
     assert list(pd.read_csv(tmp_path / "r.csv").id) == [c.id for c in rg.REGISTRY]
     assert (tmp_path / "r.md").read_text(encoding="utf-8").startswith("| id |")

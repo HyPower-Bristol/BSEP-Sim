@@ -21,7 +21,7 @@ The report writes up a finished design. It collects what the stages show into on
 In the app, open **Report** on the Results tab and press **Build the report**. From the command line:
 
 ```bash
-bsep report configs/demo_3kN_40bar.yaml            # full report
+bsep report configs/demo_3kN_40bar.yaml            # full report, exit code 3: the coolant boils after shutdown
 bsep report configs/demo_3kN_40bar.yaml --quick    # without the heat-load band and the start-up
 bsep report configs/demo_3kN_40bar.yaml --pdf      # also as PDF
 ```
@@ -128,3 +128,20 @@ The second runs the shutdown for each delay in closing the fuel, in seconds, and
 | `plain.py` | turns code names in the warnings into plain words |
 
 The CEA program reads and writes files in one folder. `thermochem/cea.py` gives each process its own copy, so several can run at once.
+
+## Exit codes
+
+<a id="exit-codes"></a>
+`bsep run`, `report`, `fire`, `plan` and `verify` end with one of these codes. The failed and the open checks are listed at the end of the output.
+
+| Code | Meaning |
+|---|---|
+| 0 | Solved, and no check failed. Open checks are listed under NOT CHECKED |
+| 1 | The model could not solve the case |
+| 2 | The config is not valid. `bsep check` also gives 2 when the config alone shows that the analysis will stop |
+| 3 | Solved, and at least one check failed: a FAIL row of the design-checks table, a limit passed in a fire, a failed or unsolved fire of a plan, or a FAILED registry entry |
+
+- `--strict` gives 3 for open checks as well: NOT CHECKED and NO DATA rows, an unvalidated fire, or a PENDING or BLOCKED registry entry.
+- Parts that were left out on purpose, for example with `--quick`, read NOT RUN and do not count as open.
+- Code 3 is new. Before it, these commands gave 0 when a check failed, so a script that stops on any code but 0 now stops there. To keep the old behaviour in a shell: `bsep report CONFIG || [ $? -eq 3 ]`.
+- `bsep cad` keeps its own codes ([CAD parts](cad-parts.md)).

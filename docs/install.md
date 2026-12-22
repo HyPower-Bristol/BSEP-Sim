@@ -92,7 +92,7 @@ The commands below work as written once the environment is active: run `source .
 | `bsep app` | App window with BSEP-Sim/CAE |
 | `bsep app --page /` | App window with the older interface |
 | `bsep serve --port 8765` | Server only. Open http://localhost:8765/cae/ in a browser |
-| `bsep run CONFIG` | Command-line run of one design |
+| `bsep run CONFIG` | Command-line run of one design. Exit code 3 means that it was solved and a check failed ([exit codes](models/design-report.md#exit-codes)) |
 | `bsep --help` | All commands |
 
 ## Wiki inside the app

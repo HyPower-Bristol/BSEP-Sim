@@ -40,8 +40,8 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
-from bsep_sim.textio import WORK
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
+from bsep_sim.textio import WORK
 
 G0 = 9.80665
 P_STD = 101325.0
@@ -363,6 +363,10 @@ def _wall_caution(L):
     return min(v) if v else None
 
 
+HOT_WALL = "hot wall temperature"
+HOT_WALL_CEILING = "hot wall below melting or the design's number"
+
+
 def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[LimitCheck]:
     """Every limit against the quantities `q` of one prediction (keys as FirePrediction.quantities). Sources are those
     stored in the hardware file."""
@@ -381,8 +385,10 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
     off = L.wall_2d_offset
     if q.get("T_wg_max") is not None:
         caut = _wall_caution(L)
-        add("hot wall temperature", "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), caut,
+        add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), caut,
             value=q["T_wg_max"] + off, note="; ".join(v for v in (f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else "", "" if off else ONE_D_NOTE) if v))
+        if L.T_wg_ceiling is not None:
+            add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=q["T_wg_max"] + off)
         add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
         add("coolant outlet temperature", "T_out", L.T_coolant_out_limit, "max", "K", ls.get("T_coolant_out_limit", ""))
         if q.get("tsat_margin_min") is not None and math.isfinite(q["tsat_margin_min"]):
@@ -396,13 +402,16 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
             lim = q["coolant_re_limit"]
             out.append(LimitCheck(COOLANT_RE, re, lim, None, "-", "min", "ok" if re >= lim else "n/a", re - lim, lim / re,
                                   "range of the coolant correlation (docs/models/regen-cooling.md)", q.get("coolant_re_note", "")))
+    else:
+        out.append(LimitCheck(HOT_WALL, None, L.T_wg_limit, L.T_wg_caution, "K", "max", "n/a", None, None, ls.get("T_wg_limit", ""),
+                              "no wall temperature in this prediction"))
     add("chamber pressure", "pc", L.pc_max, "max", "bar", ls.get("pc_max", ""), scale=1e-5)
     add("fuel delivery pressure needed", "p_fuel_req", S.p_fuel_max, "max", "bar", ss.get("p_fuel_max", ""), scale=1e-5)
     add("oxidiser delivery pressure needed", "p_ox_req", S.p_ox_max, "max", "bar", ss.get("p_ox_max", ""), scale=1e-5)
     add("fuel flow", "mdot_fuel", S.mdot_fuel_max, "max", "kg/s", ss.get("mdot_fuel_max", ""))
     add("oxidiser flow", "mdot_ox", S.mdot_ox_max, "max", "kg/s", ss.get("mdot_ox_max", ""))
     add("thrust", "thrust", S.thrust_max, "max", "N", ss.get("thrust_max", ""))
-    if q.get("pe_over_psep") is not None:
+    if "pe_over_psep" in q:
         add("nozzle separation (pe / p_sep)", "pe_over_psep", 1.0, "min", "-",
             "Schmucker criterion (docs/models/nozzle-separation.md): below 1 the nozzle separates", L.separation_margin,
             note=ls.get("separation_margin", ""))
@@ -423,12 +432,20 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
 RANK = {"ok": 0, "caution": 1, "unvalidated": 2, "fail": 3}
 
 
+def not_shown(checks: list[LimitCheck]) -> list[str]:
+    """Names of the checks that leave a prediction open: the hot wall without a strength limit or without a temperature, and any held
+    limit whose value is not known, chugging without a lag of this propellant and injector type, and a coolant below the range of its
+    correlation. A limit that is not held keeps its own row and does not enter, except the hot wall."""
+    if not checks:
+        return ["no check was made"]
+    return [c.name for c in checks if (c.name in (HOT_WALL, CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a"))
+            or (c.status == "n/a" and c.limit is not None)]
+
+
 def verdict(checks: list[LimitCheck]) -> str:
-    """fail | unvalidated | caution | ok. unvalidated: nothing fails, but stability against chugging is not shown (no gain sum at or below 1 and no lag of
-    this propellant and injector type), or the coolant is below the Reynolds number range of its correlation, so the fire is not called a pass. Limits with no value held keep their own row and do not enter."""
+    """fail | unvalidated | caution | ok. unvalidated: nothing fails, but a check of not_shown() is open, so it is not called a pass."""
     st = {c.status for c in checks}
-    open_ = any(c.name in (CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a") for c in checks)
-    return "fail" if "fail" in st else "unvalidated" if open_ else "caution" if "caution" in st else "ok"
+    return "fail" if "fail" in st else "unvalidated" if not_shown(checks) else "caution" if "caution" in st else "ok"
 
 
 # --- the prediction --------------------------------------------------------------------------------------------------
@@ -844,7 +861,8 @@ class _Ctx:
 
 def _isp_basis(sm):
     if "isp_sl_delivered" in sm:
-        return sm["isp_sl_delivered"], "delivered (divergence, boundary layer, kinetics)"
+        from bsep_sim.engine.analysis import delivered_losses
+        return sm["isp_sl_delivered"], f"delivered ({delivered_losses(sm)})"
     if "isp_sl_div" in sm:
         return sm["isp_sl_div"], "divergence-corrected (no boundary-layer or kinetic loss)"
     return sm["isp_sl"], "ideal 1-D CEA, no nozzle losses"
@@ -1587,7 +1605,8 @@ class EnvelopeMap:
 def _limit_defs(hw: Hardware, burn):
     L, S = hw.limits, hw.stand
     ls, ss = L.source, S.source
-    d = [("hot wall temperature", "T_wg_max", L.T_wg_limit, _wall_caution(L), "max", 1.0, ls.get("T_wg_limit", ""), L.wall_2d_offset),
+    d = [(HOT_WALL, "T_wg_max", L.T_wg_limit, _wall_caution(L), "max", 1.0, ls.get("T_wg_limit", ""), L.wall_2d_offset),
+         (HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, None, "max", 1.0, ls.get("T_wg_ceiling", ""), L.wall_2d_offset),
          ("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, None, "max", 1.0, ls.get("T_wc_limit", ""), 0.0),
          ("coolant outlet temperature", "T_out", L.T_coolant_out_limit, None, "max", 1.0, ls.get("T_coolant_out_limit", ""), 0.0),
          ("coolant margin to saturation", "tsat_margin_min", 0.0, None, "min", 1.0, "bulk saturation = two-phase, not modelled", 0.0),
@@ -1601,6 +1620,9 @@ def _limit_defs(hw: Hardware, burn):
     if burn:
         d.append(("burn time available", "burn_available", burn, None, "min", 1.0, "tank volume / flow", 0.0))
     return d
+
+
+HOT_WALL_OPEN = "hot wall not checked"
 
 
 def _short_reason(r: str) -> str:
@@ -1727,6 +1749,11 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         better = u0 > worst
         worst = np.where(better, u0, worst)
         worst_name = np.where(better, name, worst_name)
+    wall_open = (status != "fail") & (~np.isfinite(F["T_wg_max"]) | (hw.limits.T_wg_limit is None))
+    status = np.where(wall_open, "unvalidated", status)
+    worst_name = np.where(wall_open, HOT_WALL_OPEN, worst_name)
+    if wall_open.any():
+        sources[HOT_WALL_OPEN] = hw.limits.source.get("T_wg_limit", "") if hw.limits.T_wg_limit is None else "no wall temperature in these grid fires"
     chug_fail = F["chug_state"] == 2
     status = np.where(chug_fail, "fail", status)
     worst_name = np.where(chug_fail, CHUG_FAIL, worst_name)
@@ -2474,7 +2501,7 @@ def _print_prediction(p: FirePrediction):
 
 
 def cli_main(a) -> int:
-    from bsep_sim.cli import _write_csv
+    from bsep_sim.cli import _write_csv, verdict_code
     hw = load_hardware(a.hardware)
     if a.cmd == "extension":
         from bsep_sim.nozzle import extension as _ex
@@ -2495,7 +2522,9 @@ def cli_main(a) -> int:
             Path(a.json).parent.mkdir(parents=True, exist_ok=True)
             Path(a.json).write_text(json.dumps(p.to_dict(stations=True), indent=1), encoding="utf-8")
             print(f"\nwritten to {a.json}")
-        return 0 if p.ok else 1
+        if not p.ok:
+            return 1
+        return verdict_code([c.name for c in p.checks if c.status == "fail"], not_shown(p.checks), a.strict)
     if a.cmd == "envelope":
         base = {}
         for src, dst in (("eta", "eta_cstar"), ("heat_factor", "heat_factor"), ("pdms", "pdms")):
@@ -2594,11 +2623,13 @@ def cli_main(a) -> int:
         print(f"written: {pl.to_csv(out.with_suffix('.csv'))}, {pl.to_html(out.with_suffix('.html'))}")
         if a.traces and any(t.get("ok") for t in pl.traces.values()):
             print(f"traces: {pl.traces_csv(out.with_name(out.stem + '_traces.csv'))}")
-        return 0
+        by = {s: [str(r["label"]) for r in pl.fires if r["status"] in s] for s in (("fail", "infeasible"), ("unvalidated",))}
+        return verdict_code(*by.values(), a.strict)
     raise ValueError(f"unknown command {a.cmd}")
 
 
 def add_cli(sub):
+    from bsep_sim.cli import STRICT
     """Register the test-day subcommands on a bsep argparse subparsers object."""
     def common(p):
         p.add_argument("hardware", help="as-built engine file (.yaml) or an engine config (frozen on the spot)")
@@ -2633,6 +2664,7 @@ def add_cli(sub):
     nozzle_args(f)
     f.add_argument("--startup", action="store_true", help="also the start-up transient (slow)")
     f.add_argument("--fast", action="store_true", help="skip the boundary-layer and kinetics loss models")
+    f.add_argument("--strict", action="store_true", help=STRICT)
     f.add_argument("--json", default=None, help="write the full prediction (with station arrays) as JSON")
     e = sub.add_parser("envelope", help="map of what the fixed hardware allows over Pc (or total flow) and O/F")
     common(e)
@@ -2664,6 +2696,7 @@ def add_cli(sub):
     pl.add_argument("--of", default="1.5")
     pl.add_argument("--of-offset", type=float, default=None, help="add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %%)")
     pl.add_argument("--burn", type=float, default=5.0)
+    pl.add_argument("--strict", action="store_true", help=STRICT)
     pl.add_argument("--workers", type=int, default=3)
     pl.add_argument("--traces", action="store_true", help="predicted time traces (Pc, flows, thrust, wall and coolant temperatures) of each fire, as "
                     "<out>_traces.csv and in the HTML (start-up transient model, slow)")

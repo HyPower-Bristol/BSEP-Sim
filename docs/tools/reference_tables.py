@@ -160,7 +160,7 @@ def commands():
     L = ["# Commands", "",
          "Every command of `bsep` with its options. Type `bsep COMMAND --help` for the same list in the terminal. " + NOTE, "",
          "`CONFIG` is a design file, such as `configs/demo_3kN_40bar.yaml`. Pressures are absolute and in bar unless the option says otherwise. "
-         "Add `--debug` before the command to see the full error message.", ""]
+         "Add `--debug` before the command to see the full error message. Exit code 3 means that the case was solved and a check failed ([exit codes](../models/design-report.md#exit-codes)).", ""]
     for title, names in GROUPS:
         L += [f"## {title}", ""]
         for n in names.split():

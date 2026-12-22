@@ -98,6 +98,31 @@ If you set the chamber pressure and one flow or one delivery pressure, the mixtu
 
 The software returns the one nearest the design O/F and lists the others in a note. To choose another one, set the O/F itself or both flows.
 
+## Status of a fire
+
+A fire, a plan row and an envelope cell read one of these.
+
+| Status | Meaning |
+|---|---|
+| ok | Every held limit is met and the hot wall was checked |
+| caution | Every held limit is met and one is close |
+| unvalidated | Nothing is over a limit, and a check is open: no hot-wall strength limit is held for the liner, or a number that a limit needs is missing |
+| fail | A limit is passed |
+| infeasible | The models could not solve the point |
+
+An unvalidated envelope cell is not counted as allowed. The names of the open checks are printed under NOT CHECKED.
+
+<a id="hot-wall-limit"></a>
+**Hot-wall limit.** One rule serves the app, the report, the datasheet and the test-day tools (`bsep_sim/engine/wall_limit.py`).
+
+- The limit is the highest temperature the strength of the liner is held for. For IN718 that is 1255 K.
+- `limits.T_wg_max.max` in the design file replaces it when it is stricter.
+- When the design's number is looser, the value held for the material stays. The fire, the report, the datasheet and a flag say that the design's number was not used.
+- Some liners have no strength limit. Their wall reads NOT CHECKED, and it fails above the melting temperature or above the design's own number.
+- A limit that was measured on such a liner is used as its strength limit when the entry names the material in `material` or `source`: `T_wg_max: {max: 500, unit: K, material: AlSi10Mg_LPBF_asbuilt_0deg, source: ...}`.
+- An entry without a usable number leaves the wall NOT CHECKED.
+- Test data of your own that reach a higher temperature go into the materials registry (`bsep_sim/materials/registry.py`) with their source, and the limit follows from there.
+
 ## Envelope
 
 The envelope shows every setting at once, so you can see how far a planned fire is from trouble. It solves a coarse grid of fires and fills in the cells between them, so an edge is known to within one grid step. In the app the grid lines nearest to the design point are moved onto it, so the map shows the solved fire there.

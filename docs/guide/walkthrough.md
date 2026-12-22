@@ -104,7 +104,7 @@ The result at the throat rests on one assumption. The design counts on a 25 µm 
 bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
 ```
 
-The list of limits then has `FAIL hot wall temperature: 1373 K`. The choice **No silica layer** in the app does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
+The list of limits then has `FAIL hot wall temperature: 1373 K`, and the command ends with [exit code 3](../models/design-report.md#exit-codes). The choice **No silica layer** in the app does not show this, because it changes the heat load at the same time. [Cooling](cooling.md#choosing-the-heat-load-basis) explains it.
 
 !!! note "Not checked"
     No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. At the hottest point it also reads 28 K below a [finer calculation](../models/heat-wall-section.md) of the same wall, which you can switch on under **2-D wall section**.
@@ -175,7 +175,7 @@ The full report comes from the command line. It takes about half a minute.
 bsep report configs/demo_3kN_40bar.yaml
 ```
 
-Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its own figures, so you can send it to someone as it is.
+Open `runs/demo_3kN_40bar_report/report.html` in a browser. The file holds its own figures, so you can send it to someone as it is. The command ends with exit code 3, solved with a failed check: the fuel left in the jacket boils after shutdown.
 
 <figure markdown>
 ![The first page of the report with the design checks table](../img/app/report.webp)

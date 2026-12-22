@@ -128,7 +128,9 @@ def test_which_engine_the_held_lag_belongs_to():
 @pytest.mark.parametrize("state,status,overall", [(0, "ok", "ok"), (1, "unvalidated", "unvalidated"), (2, "fail", "fail"), (3, "unvalidated", "unvalidated"),
                                                   (4, "n/a", "unvalidated"), (5, "ok", "ok")])
 def test_row_and_verdict_of_each_chug_state(hw, state, status, overall):
-    checks = od.limit_checks(hw, dict(chug_state=state, chug_sum=0.8 if state == 0 else 2.5, chug_note="total lag 0.12 ms, lag measured on X"))
+    # a complete fire with a cool wall, in which only the chugging row differs
+    q = dict(fire(hw, 40, 1.2).quantities, T_wg_max=900.0, coolant_re_min=2e4)
+    checks = od.limit_checks(hw, dict(q, chug_state=state, chug_sum=0.8 if state == 0 else 2.5, chug_note="total lag 0.12 ms, lag measured on X"))
     row = next(c for c in checks if c.name == od.CHUG)
     assert row.status == status and od.verdict(checks) == overall
     assert "lag measured on X" in row.note

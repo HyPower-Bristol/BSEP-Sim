@@ -57,17 +57,12 @@ def _g(v, sig=4):
 
 def _limits(cfg):
     """(T_wg caution, T_wg limit, their sources, profile limits dict, notes)."""
+    from bsep_sim.engine import wall_limit
     from bsep_sim.engine.hardware import default_limits
-    lim, notes, prof = default_limits(cfg), [], {}
-    if cfg.limits_profile:
-        try:
-            from bsep_sim.server.compute import PROFILES
-            prof = dict(PROFILES[cfg.limits_profile])
-        except Exception as e:  # noqa: BLE001  stated on the sheet, not hidden
-            notes.append(f"profile limits '{cfg.limits_profile}' not read ({type(e).__name__}: {e}); printability limits show as none held")
-    for k, v in (cfg.limits or {}).items():
-        if isinstance(v, dict):
-            prof[k] = {**prof.get(k, {}), **v}
+    lim, notes = default_limits(cfg), []
+    if cfg.cooling is not None:
+        notes += wall_limit.flags(cfg)
+    prof = {k: v for k, v in wall_limit.design_limits(cfg).items() if isinstance(v, dict)}
     return lim, prof, notes
 
 
@@ -102,6 +97,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
     """cfg: EngineConfig. res / bare: results of analyze(cfg) and of analyze(cfg without the deposit) if already run (else run here, in parallel)."""
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.optimise import metrics as mt
+    from bsep_sim.engine.analysis import delivered_losses
     from bsep_sim.validation import handcalc as hc, registry
     say = progress or (lambda s: None)
     pool = fut = None
@@ -153,7 +149,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         src + ("; CEA vs RPA " + reg["rpa"]["headline"].split(";")[0].replace("thermochem max |diff| ", "") if "rpa" in reg else ""))
     if "isp_sl_delivered" in sm:
         add("Performance", f"Isp, sea level, delivered (c* eff. {eta:g}, input)", _g(sm["isp_sl_delivered"]), "s", "UNVALIDATED", "none held", "n/a",
-            "ideal less divergence, BL, kinetics; mixing in c* input")
+            f"ideal less {delivered_losses(sm)}; mixing in c* input")
     add("Performance", "Chamber pressure Pc", _g(o.pc / 1e5), "bar", "input", "design value", "n/a", "config operating.pc")
     add("Performance", "O/F (oxidiser / fuel mass)", _g(o.of), "-", "input", "none held", "n/a", "config operating.of")
     st, src = hand("Propellant mass flow", "flow")
@@ -186,7 +182,8 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         def wall_row(label, v, extra, of=res):
             lt, ck = _lim(v, hi=lim_h, unit="K")
             if lim_h is None:
-                lt, ck = "no hard limit held", "n/a"
+                lt, ck = _lim(v, hi=lim.T_wg_ceiling, unit="K") if lim.T_wg_ceiling is not None else ("no hard limit held", "")
+                ck = ck if ck.startswith("OUTSIDE") else "NOT CHECKED"
             elif lim_c is not None and v > lim_c and ck.startswith("inside"):
                 ck = ck + f"; above caution {lim_c:.0f} K"
             two, one_d = section_value(of)

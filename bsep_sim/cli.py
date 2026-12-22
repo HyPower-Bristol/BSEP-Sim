@@ -54,7 +54,24 @@ import json
 import sys
 from pathlib import Path
 
-EXIT_CONFIG, EXIT_MODEL = 2, 1
+EXIT_CONFIG, EXIT_MODEL, EXIT_FAILED = 2, 1, 3          # docs/models/design-report.md#exit-codes
+STRICT = "exit 3 also when a check is open (NOT CHECKED or NO DATA)"
+
+
+def verdict_code(failed, open_, strict=False) -> int:
+    """Print the failed and the open checks of a solved case and return the exit code: 3 when one failed (with strict: or is open), else 0."""
+    if failed:
+        print("\nFAILED: " + "; ".join(failed))
+    if open_:
+        print(("" if failed else "\n") + "NOT CHECKED: " + "; ".join(open_))
+    return EXIT_FAILED if failed or (strict and open_) else 0
+
+
+def table_code(d, strict=False) -> int:
+    """verdict_code of the design-checks table of a ReportData."""
+    from bsep_sim.report.document import checks
+    rows = checks(d)
+    return verdict_code([r[0] for r in rows if r[3] == "FAIL"], [r[0] for r in rows if r[3] in ("NOT CHECKED", "NO DATA")], strict)
 
 
 def _verify(rest):
@@ -283,6 +300,7 @@ def parser():
     r.add_argument("config")
     r.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>)")
     r.add_argument("--no-regen", action="store_true")
+    r.add_argument("--strict", action="store_true", help=STRICT)
     p = sub.add_parser("report", help="full design report (HTML + Markdown + data files)")
     p.add_argument("config")
     p.add_argument("-o", "--out", default=None, help="report folder (default runs/<name>_report)")
@@ -291,6 +309,7 @@ def parser():
     p.add_argument("--quick", action="store_true", help="skip the residual band and the transient")
     p.add_argument("--no-band", action="store_true")
     p.add_argument("--no-transient", action="store_true")
+    p.add_argument("--strict", action="store_true", help=STRICT)
     p.add_argument("--workers", type=int, default=None, help="worker processes for the band (default up to 6)")
     t = sub.add_parser("transient", help="start-up/firing/shutdown of cooling circuit 0 (config transient block, "
                                          "else schema defaults)")
@@ -490,9 +509,11 @@ def _check(a, cfg):
              ("injector sizing", cfg.injector is not None or cfg.orifice_injector is not None)]
     for name, on in parts:
         print(f"  [{'x' if on else ' '}] {name}")
-    if cfg.cooling is not None and cfg.cooling[0].p_in is None and cfg.feed is None:
-        print("  note: cooling p_in is null but there is no feed block; the analysis will stop (needs dP_inj/Pc)")
-    return 0
+    from bsep_sim.engine.analysis import certain_stops
+    stops = certain_stops(cfg)
+    for s in stops:
+        print(f"  the analysis will stop: {s}")
+    return EXIT_CONFIG if stops else 0
 
 
 def _mass(a, cfg):
@@ -636,7 +657,7 @@ def _handcalc(a):
         print(f"bsep handcalc: {a.config}: no such file", file=sys.stderr)
         return EXIT_CONFIG
     from bsep_sim.textio import read_user_text
-    data = yaml.safe_load(read_user_text(p)) if p.suffix in (".yaml", ".yml") else json.loads(read_user_text(p))
+    data, skipped = yaml.safe_load(read_user_text(p)) if p.suffix in (".yaml", ".yml") else json.loads(read_user_text(p)), []
     if isinstance(data, dict) and "body" in data:
         from bsep_sim.flight.config import FlightConfig
         try:
@@ -652,10 +673,12 @@ def _handcalc(a):
             return EXIT_CONFIG
         res = _analyze(cfg)
         checks = hc.engine_checks(res)
+        skipped = res.handcalc_skipped
         if a.transient:
             from bsep_sim.engine.analysis import transient
             from bsep_sim.engine.config import Transient
             checks += hc.transient_checks(res, transient(res, cfg.transient or Transient(closeout_thickness=1e-3)))
+            skipped = res.handcalc_skipped
     if a.cfd:
         checks += hc._load_cfd_module().cfd_checks()
     rows = hc.to_rows(checks)
@@ -666,6 +689,8 @@ def _handcalc(a):
     for c in checks:
         if c.status == "does not line up":
             print(f"  does not line up: {c.quantity}: {c.note}")
+    for s in skipped:
+        print(f"  NOT CHECKED: {s}")
     if a.out:
         _write_csv(a.out, rows)
         print(f"written to {a.out}")
@@ -809,6 +834,8 @@ def _dispatch(a, cfg):
         _print_kv(res.summary, 20)
         _flags(res.flags)
         print(f"\nwritten to {out}")
+        from bsep_sim.report.collect import ReportData
+        return table_code(ReportData(cfg, res), a.strict)
     elif a.cmd == "report":
         from bsep_sim.report import build
         from bsep_sim.report.document import write
@@ -824,6 +851,7 @@ def _dispatch(a, cfg):
         paths = write(d, a.out or f"runs/{cfg.name}_report", formats=fmts)
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
               f"({d.timings['total_s']:.0f} s)")
+        return table_code(d, a.strict)
     elif a.cmd == "datasheet":
         from bsep_sim.report import datasheet as _ds
         ds = _ds.build(cfg, config_path=a.config, progress=lambda s: print(f"  {s}", flush=True))
@@ -848,7 +876,7 @@ def _dispatch(a, cfg):
         if a.soak is not None:
             tcfg = Transient(**{**tcfg.model_dump(), "soak_time": a.soak})
         run = transient(res, tcfg)
-        out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient")
+        out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient", res.manifest)
         _print_kv(run.summary)
         _flags(run.flags)
         if a.stress:

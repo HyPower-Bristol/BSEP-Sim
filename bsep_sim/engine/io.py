@@ -63,9 +63,45 @@ def load(path, model=EngineConfig):
                           + format_validation_error(e)) from e
 
 
+RUN_FILES = ("summary.json", "flags.txt", "manifest.json", "contour.csv", "stations.csv")
+TRANSIENT_FILES = ("transient.csv", "transient_summary.json", "transient_flags.txt", "transient_manifest.json", "startup_stress.csv")
+
+
+def clear(folder, names) -> list[str]:
+    """Remove the files of `names` that an earlier run left in `folder`, so that a result is never read beside another one's. Only these
+    names are touched. Returns what was removed. Raises ValueError when the folder is a link: its target may belong to something else."""
+    gone = [n for n in names if (Path(folder) / n).is_file()]
+    if gone and Path(folder).is_symlink():
+        raise ValueError(f"{folder} is a link to {Path(folder).resolve()} and holds {gone[0]} of an earlier run. Files behind a link are not removed: "
+                         "remove the link or choose another folder")
+    for n in gone:
+        (Path(folder) / n).unlink()
+    return gone
+
+
+SAME = ("config_sha256", "code")
+
+
+def _same_design(folder, name, manifest) -> bool | None:
+    """True when the manifest file `name` in `folder` is of the same config and code as `manifest`, False when it is of another, None when it is not there."""
+    try:
+        old = json.loads((Path(folder) / name).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return False
+    return all(old.get(k) == manifest.get(k) for k in SAME)
+
+
 def write_run(res, out_dir) -> Path:
+    """Write the result files of a run. Files of an earlier run in the same folder go first. A transient written there by `bsep transient`
+    stays when it is of the same config and code, and also when nothing in the folder says what it is of."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    same = _same_design(out, "transient_manifest.json", res.manifest)
+    if same is None:                    # written by an older version, which kept no manifest with a transient
+        same = _same_design(out, "manifest.json", res.manifest)
+    clear(out, RUN_FILES + (TRANSIENT_FILES if same is False else ()))
     from bsep_sim.engine.provenance import registry_status
     (out / "summary.json").write_text(json.dumps(res.summary, indent=2), encoding="utf-8")
     (out / "flags.txt").write_text("\n".join(res.flags) + "\n", encoding="utf-8")
@@ -86,9 +122,16 @@ def write_run(res, out_dir) -> Path:
     return out
 
 
-def write_transient(run, out_dir) -> Path:
+def write_transient(run, out_dir, manifest=None) -> Path:
+    """Write the files of a transient, with the config and code it is of (`manifest` of its steady result). An earlier transient in the folder
+    goes first, and so do the files of a steady run of another design."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    clear(out, TRANSIENT_FILES)
+    if manifest is not None:
+        if _same_design(out, "manifest.json", manifest) is False:
+            clear(out, RUN_FILES)
+        (out / "transient_manifest.json").write_text(json.dumps({k: manifest.get(k) for k in SAME}, indent=2), encoding="utf-8")
     r, i = run.result, run.inputs
     cols = {"t": r.t, "T_wg_max": r.T_wg.max(axis=1), "T_wc_max": r.T_wc.max(axis=1),
             "T_closeout_min": r.T_closeout.min(axis=1), "T_closeout_max": r.T_closeout.max(axis=1),

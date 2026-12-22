@@ -71,6 +71,8 @@ bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
 | Critical heat flux margin | not needed | 0.63, below 1 |
 | Verdict | a check is open | **fail** |
 
+A fire that fails a limit ends the command with [exit code 3](../models/design-report.md#exit-codes).
+
 The lower pressure is worse. At 40 bar the IPA stays above its critical pressure of 47.6 bar all through the jacket and cannot boil. At 35 bar it falls below, and the heat flux is higher than the wall can pass into a boiling liquid without burning out.
 
 Raising the pressure in the jacket fixes this without raising the chamber pressure. **Jacket restrictor** adds an orifice at the jacket outlet, at the cost of more delivery pressure. The low-pressure fires of a real campaign should be checked this way before anyone plans to start gently.
