@@ -88,6 +88,19 @@ Two LOx/RP-1 engines at sea level (Figs 1 and 2, `bsep_sim/tables/nozzle/1963000
 
 The value used is at or above every tip and every reading between them. Far from the nozzle it is several times higher, because a hot jet slows sooner than the cold jets behind Eq. 2. Both engines are far larger than the ones here and burn another fuel, so another exhaust can lie higher. **UNVALIDATED.**
 
+### Exhaust of the demo engine in OpenFOAM
+
+This section was written on 2026-12-22, before any speed was read from the runs. The two engines above have several hundred times the thrust of the demo engine, and no measured exhaust of a small one is held. The runs `demo_plume_medium` and `demo_bell_medium` of [Chosen bell in OpenFOAM](../verification/bell-cfd.md) reach 10 exit diameters behind the exit, which lies inside the core that this page takes.
+
+The quantity is the speed on the axis over the speed at the exit of one-dimensional flow, both with the gas of the run, at the last time of the run. The gas around the plume is exhaust gas in the runs, where a real one mixes with air.
+
+| Check, from 1 to 10 exit diameters | Limit |
+|---|---|
+| Speed on the axis in OpenFOAM, where this page takes 1.00 | at most 1.05 |
+| Lowest speed on the axis, away from the subsonic pocket behind a normal shock | at least 0.80 |
+
+The first limit says whether the page is on the safe side. The second says whether a core exists at all.
+
 ### By hand
 
 - 1000 N at 30°: 1000 x 0.25 = 250 N along and 1000 x 0.5 x 0.866 = 433 N across.
