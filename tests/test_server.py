@@ -344,6 +344,17 @@ def test_extreme_chamber_lengths_name_the_input(d, contour):
         assert sum(x > 0 for x in r["geometry"]["contour_x_mm"]) == sum(x > 0 for x in usual["geometry"]["contour_x_mm"])
 
 
+@pytest.mark.parametrize("path,value,names", [("operating.pc", 1e30, "operating.pc"), ("chamber.thrust", 1e-9, "chamber.thrust"), ("chamber.thrust", 1e30, "chamber.thrust"),
+                                               ("chamber.r_t", 1e-12, "chamber.r_t"), ("chamber.r_t", 1e6, "chamber.r_t")])
+def test_an_input_that_leaves_no_throat_to_draw_is_named(d, path, value, names):
+    """operating.pc = 1e30 was answered with "L* of 1 m is too long"."""
+    cfg, errs = inputs.validate(inputs.apply_patch(d, {"cooling": None, path: value, **({"chamber.thrust": None} if path == "chamber.r_t" else {})}))
+    assert cfg is not None, errs
+    with pytest.raises(ValueError, match="throat radius") as e:
+        compute.tier1(cfg)
+    assert names in str(e.value) and "L*" not in str(e.value)
+
+
 def test_ws_validation_and_states_errors(server, d):
     out = asyncio.run(_collect(server, [dict(type="patch", v=1, config=d, patch={"operating.pc": -5})], lambda m: m["type"] in ("validation", "tier1")))
     assert out[-1][1]["type"] == "validation" and out[-1][1]["errors"][0]["path"] == "operating.pc"
