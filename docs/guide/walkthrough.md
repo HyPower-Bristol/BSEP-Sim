@@ -5,7 +5,7 @@ This walkthrough takes the demo engine from a fresh install to a finished design
 | At a glance | |
 |---|---|
 | Time | about 30 minutes |
-| You need | Python 3.12, git and a laptop. No engine of your own |
+| You need | Python 3.12, git and a laptop |
 | Engine | `configs/demo_3kN_40bar.yaml`, a made-up 3 kN LOx and IPA engine at 40 bar |
 | You will have | a design report as one HTML file, and an idea of which checks matter |
 | Next | [Predict a test](walkthrough-test.md) on the same engine |
