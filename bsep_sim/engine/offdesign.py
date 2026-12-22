@@ -257,7 +257,7 @@ class FireSetting(_M):
     valve_cda_fuel: float | None = Field(None, gt=0)
     # knobs
     fuel_T: float | None = Field(None, gt=0, description="fuel supply temperature = jacket inlet, K (None: the one of the design)")
-    ox_T: float | None = Field(None, gt=0, description="oxidiser temperature at the injector inlet, K (None: LOx 90.17 K)")
+    ox_T: float | None = Field(None, gt=0, description="oxidiser temperature at the injector inlet, K (None: the one of the design, or LOx at 90.17 K)")
     p_amb: float = Field(P_STD, gt=0)
     eta_cstar: float | list[tuple[float, float]] | None = Field(None, description="number, or (Pc Pa, eta) points; "
                                                                "None = inferred, else the hardware design value (flagged)")
@@ -540,7 +540,7 @@ class _Ctx:
         if self.water and not self.cooled:
             raise ValueError("coolant WATER needs a cooling circuit in the hardware")
         self.fj = 1.0 if self.water else (S.coolant_fraction or (cfg.cooling[0].flow_fraction if self.cooled else 1.0))
-        self.ox_p_cea = 70e5
+        self.ox_p_cea = 70e5 if o.oxidizer == "LOX" else o.ox_p
         self.cs = Cstar(cfg, S.p_amb, S.fuel_T, S.ox_T, self.ox_p_cea if S.ox_T is not None else None).bind(self.eps)
         self.rho_ox = None
         # jacket model (updated by each march)
@@ -877,6 +877,9 @@ def _coolant_report(res, ctx):
         f = COOLPROP[c["cfg"].coolant]
         pcrit = CP.PropsSI("Pcrit", f)
         out["T_crit"] = CP.PropsSI("Tcrit", f)
+        boils = (st["p"] < pcrit) & (st["T_b"] < out["T_crit"])
+        if boils.any():
+            tsat_margin = float(np.min(CP.PropsSI("T", "P", st["p"][boils], "Q", 0, f) - st["T_b"][boils]))
     out["p_crit"] = pcrit
     out["pcrit_margin"] = None if pcrit is None else out["p_min"] - pcrit
     out["tsat_margin_min"] = tsat_margin
@@ -886,6 +889,10 @@ def _coolant_report(res, ctx):
         out["state"] = ("supercritical" if out["T_out"] > out["T_crit"] else
                         "compressed liquid at supercritical pressure (crosses the critical temperature)"
                         if out["T_b_max"] > out["T_crit"] else "compressed liquid at supercritical pressure")
+    elif out["T_out"] > out["T_crit"]:
+        out["state"] = "gas at the outlet: above the critical temperature, below the critical pressure"
+    elif not math.isfinite(tsat_margin):
+        out["state"] = "subcritical pressure at the outlet"
     else:
         out["state"] = f"subcritical pressure, liquid; bulk {tsat_margin:.1f} K below saturation at its closest"
     chf = res.summary.get("chf_margin_min")
@@ -1037,8 +1044,9 @@ def _propellant(ctx, mf, mo):
 
 
 def settled(hw: Hardware, setting: FireSetting) -> FireSetting:
-    """The setting with the design's fuel temperature where none is given."""
-    return setting if setting.fuel_T is not None else setting.model_copy(update=dict(fuel_T=hw.config.fuel_supply_T))
+    """The setting with the propellant temperatures of the design where none is given."""
+    own = dict(fuel_T=hw.config.fuel_supply_T, ox_T=hw.config.operating.ox_T)
+    return setting.model_copy(update={k: v for k, v in own.items() if getattr(setting, k) is None})
 
 
 def predict_fire(hw: Hardware, setting: FireSetting, *, startup: bool = False, fast: bool = False,
@@ -1382,7 +1390,7 @@ def tank_blowdown(hw: Hardware, setting: FireSetting, *, side="fuel", p_tank0, v
     at each point. Volumes in m3; liquid expelled up to v_end (default 85 % of the initial liquid). Time from the
     liquid volume flow mdot / rho between points (trapezoid). n: 1.0 isothermal, 1.4 adiabatic N2."""
     setting = settled(hw, setting)
-    rho = density(hw.config.operating.fuel if side == "fuel" else "LOX",
+    rho = density(hw.config.operating.fuel if side == "fuel" else hw.config.operating.oxidizer,
                   setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
     vg0 = v_tank - v_liquid0
     if vg0 <= 0:
@@ -1424,7 +1432,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
     ullage (adiabatic, polytropic) needs more gas and is NOT modelled; regulator droop and lock-up are NOT modelled.
     Rows: expelled volume, time, tank and delivery pressure, bottle pressure, pressurant mass used, Pc, O/F, thrust, status."""
     setting = settled(hw, setting)
-    rho = density(hw.config.operating.fuel if side == "fuel" else "LOX", setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
+    rho = density(hw.config.operating.fuel if side == "fuel" else hw.config.operating.oxidizer, setting.fuel_T if side == "fuel" else (setting.ox_T or 90.17), 20e5)
     vg0 = v_tank - v_liquid0
     if vg0 <= 0:
         raise ValueError("tank has no gas volume (v_tank <= v_liquid0)")
@@ -2618,8 +2626,8 @@ def add_cli(sub):
     def common(p):
         p.add_argument("hardware", help="as-built engine file (.yaml) or an engine config (frozen on the spot)")
         p.add_argument("--p-amb", type=float, default=None, help="ambient pressure, bar abs (default 1.01325)")
-        p.add_argument("--fuel-T-c", type=float, default=None, help="fuel temperature, degC")
-        p.add_argument("--ox-T-c", type=float, default=None, help="oxidiser temperature at the injector, degC (default LOx 90.17 K)")
+        p.add_argument("--fuel-T-c", type=float, default=None, help="fuel temperature, degC (default: the design's)")
+        p.add_argument("--ox-T-c", type=float, default=None, help="oxidiser temperature at the injector, degC (default: the design's, or LOx at 90.17 K)")
         p.add_argument("--eta", type=float, default=None, help="c* efficiency (default: the hardware's design value, flagged)")
         p.add_argument("--pdms", choices=["on", "off"], default=None)
         p.add_argument("--jacket-orifice-mm2", type=float, default=None, help="outlet orifice CdA between jacket and injector, mm2")

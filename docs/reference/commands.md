@@ -262,8 +262,8 @@ bsep extension HARDWARE [options]
 |---|---|---|
 | `HARDWARE` | As-built engine file (.yaml) or an engine config (frozen on the spot) | |
 | `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
-| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC |  |
-| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default LOx 90.17 K) |  |
+| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC (default: the design's) |  |
+| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default: the design's, or LOx at 90.17 K) |  |
 | `--eta ETA` | C\* efficiency (default: the hardware's design value, flagged) |  |
 | `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
 | `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
@@ -668,8 +668,8 @@ bsep fire HARDWARE [options]
 |---|---|---|
 | `HARDWARE` | As-built engine file (.yaml) or an engine config (frozen on the spot) | |
 | `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
-| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC |  |
-| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default LOx 90.17 K) |  |
+| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC (default: the design's) |  |
+| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default: the design's, or LOx at 90.17 K) |  |
 | `--eta ETA` | C\* efficiency (default: the hardware's design value, flagged) |  |
 | `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
 | `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
@@ -706,8 +706,8 @@ bsep envelope HARDWARE [options]
 |---|---|---|
 | `HARDWARE` | As-built engine file (.yaml) or an engine config (frozen on the spot) | |
 | `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
-| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC |  |
-| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default LOx 90.17 K) |  |
+| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC (default: the design's) |  |
+| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default: the design's, or LOx at 90.17 K) |  |
 | `--eta ETA` | C\* efficiency (default: the hardware's design value, flagged) |  |
 | `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
 | `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
@@ -736,8 +736,8 @@ bsep plan HARDWARE [options]
 |---|---|---|
 | `HARDWARE` | As-built engine file (.yaml) or an engine config (frozen on the spot) | |
 | `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
-| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC |  |
-| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default LOx 90.17 K) |  |
+| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC (default: the design's) |  |
+| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default: the design's, or LOx at 90.17 K) |  |
 | `--eta ETA` | C\* efficiency (default: the hardware's design value, flagged) |  |
 | `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
 | `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |

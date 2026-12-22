@@ -689,7 +689,7 @@ def _stop(cmd, e) -> int:
     return EXIT_MODEL
 
 
-OPTIONAL = {**dict.fromkeys(("trimesh", "shapely", "rtree", "manifold3d"), ("printable parts", "trimesh shapely rtree manifold3d")),
+OPTIONAL = {**dict.fromkeys(("trimesh", "shapely", "rtree", "manifold3d"), ("the printable parts", "trimesh shapely rtree manifold3d")),
             **dict.fromkeys(("nicegui", "plotly"), ("the older interface", "nicegui plotly")), "webview": ("the app window", "pywebview")}
 
 
@@ -700,7 +700,7 @@ def main(argv=None):
         what, packages = OPTIONAL.get((e.name or "").split(".")[0], (None, None))
         if what is None:
             raise
-        print(f"bsep: {what} needs the package {e.name}, which is not installed. Install it with: pip install {packages}"
+        print(f"bsep: {what} cannot start without the package {e.name}, which is not installed. Install it with: pip install {packages}"
               + ("\nWithout it, run `bsep serve` and open http://127.0.0.1:8765/cae/ in a browser" if e.name.startswith("webview") else ""), file=sys.stderr)
         return EXIT_MODEL
 

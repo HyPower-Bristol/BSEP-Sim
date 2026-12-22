@@ -225,6 +225,9 @@ def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
         line = f"fuel EtOH-liq-bsep C 2 H 6 O 1 wt%={wt} h,cal={hf / CAL:.4f} t(k)={tf:.3f}"
         tag = "ETOHL"
     elif fuel == "METHANE":
+        import CoolProp.CoolProp as CP
+        if fuel_p == 0.101325e6 and 90.7 < tf < 190.5:          # 1 atm stands for `no pressure given`, where cold methane may boil
+            fuel_p = max(fuel_p, 1.001 * CP.PropsSI("P", "T", tf, "Q", 0, "Methane"))
         hf = methane_card_enthalpy(tf, fuel_p)
         line, tag = f"fuel CH4-liq-bsep C 1 H 4 wt%=100. h,cal={hf / CAL:.4f} t(k)={tf:.3f}", "CH4L"
     else:

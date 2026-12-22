@@ -82,7 +82,7 @@ def test_a_package_that_the_wheel_does_not_bring_is_named(monkeypatch, capsys, p
         monkeypatch.setattr(d, "free_port", lambda *a: 1, raising=False)
     assert cli.main(args) == 1
     err = capsys.readouterr().err
-    assert f"needs the package {package}" in err and says in err
+    assert f"without the package {package}" in err and says in err
 
 
 def test_result_files_hold_no_number_that_json_does_not_know(tmp_path):
@@ -184,6 +184,30 @@ def test_a_fire_uses_the_fuel_temperature_of_the_design():
     assert a.setting["fuel_T"] == 111.6 and a.feed == b.feed and a.performance["mdot_fuel"] == b.performance["mdot_fuel"]
     assert a.injector["rho_fuel"] == pytest.approx(density("METHANE", 111.6, a.feed["p_fuel_required"]), rel=2e-3)
     assert od.predict_fire(hw, od.FireSetting(**kw, fuel_T=300.0), fast=True).setting["fuel_T"] == 300.0
+
+
+@pytest.mark.parametrize("name, pc, of", [("example_2kN_30bar_lox_methane", 30, 3.0), ("example_2kN_30bar_n2o_ethanol", 30, 4.0), ("example_2kN_30bar_n2o_ipa", 30, 4.5)])
+def test_every_example_can_be_fired_at_its_design_point(name, pc, of):
+    """These three stopped: cold methane was called a gas, and the temperature of the N2O in the design was not used."""
+    hw = freeze(config(str(ROOT / f"configs/{name}.yaml")))
+    o = hw.config.operating
+    p = od.predict_fire(hw, od.FireSetting(pc=o.pc, of=o.of, eta_cstar=0.9), fast=True)
+    assert p.setting["ox_T"] == o.ox_T and p.setting["fuel_T"] == hw.config.fuel_supply_T
+    assert p.ok or p.infeasible.startswith("coolant")
+    if p.ok:
+        assert p.performance["mdot_ox"] / p.performance["mdot_fuel"] == pytest.approx(o.of, rel=1e-6)
+
+
+def test_the_coolant_state_of_a_fire_is_checked_for_every_fuel():
+    """Ethanol at 36 bar read `liquid, inf K below saturation`, with no row for it among the limits, and hot methane gas read `liquid`."""
+    import CoolProp.CoolProp as CP
+    hw = freeze(config(str(ROOT / "configs/example_2kN_30bar_n2o_ethanol.yaml")))
+    p = od.predict_fire(hw, od.FireSetting(pc=30e5, of=3.0, eta_cstar=0.9), fast=True)
+    c, row = p.coolant, next(k for k in p.checks if k.name == "coolant bulk margin to saturation")
+    assert p.ok and c["state"].startswith("subcritical pressure, liquid; bulk ") and "inf" not in c["state"]
+    assert 0 < row.value <= CP.PropsSI("T", "P", c["p_out"], "Q", 0, "Ethanol") - c["T_out"] + 1.0
+    m = od.predict_fire(freeze(config(METHANE)), od.FireSetting(pc=30e5, of=3.0, eta_cstar=0.9), fast=True)
+    assert m.coolant["T_out"] > m.coolant["T_crit"] and m.coolant["state"].startswith("gas at the outlet")
 
 
 def test_a_gaseous_fuel_has_the_density_of_its_injector_pressure():
