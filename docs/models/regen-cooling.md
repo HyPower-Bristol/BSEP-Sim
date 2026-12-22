@@ -104,7 +104,7 @@ Each station solves the wall heat balance, in W per metre per channel. Gas side 
 - Conduction is radial only; no circumferential or axial conduction.
 - 1-D fin.
 - Friction is fully developed.
-- No curvature or rib-shadow effect on h_c.
+- No rib-shadow effect on h_c. Channel curvature is an option, off by default ([curvature factor](heat-coolant-curvature.md)).
 - No radiation; no film cooling.
 - Steady state only.
 

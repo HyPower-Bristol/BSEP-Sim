@@ -222,6 +222,41 @@ def _branches(k, con, x):
     return 1 if k.split_outside[0] * con.r_t <= x <= k.split_outside[1] * con.r_t else 2
 
 
+def _bend(res, k, x):
+    """Curvature of the channel path normal to the wall [1/m] by hand, positive with its centre on the gas side: the helix on a
+    cylinder of the channel's mean radius, sin^2(b)/r_mid, less cos^2(b)/R of the contour arc that x lies on, R from the config."""
+    con, c = res.contour, res.config.chamber
+    arcs = {"chamber arc": -1.0 / (c.r_cu_over_rt * con.r_t) if c.r_cu_over_rt else 0.0, "throat arc R1": 1.0 / (c.r1_over_rt * con.r_t) if c.r1_over_rt else 0.0,
+            "throat arc R2": 1.0 / (c.r2_over_rt * con.r_t) if c.r2_over_rt else 0.0}
+    near = [s for s in con.segments if s[1] <= x <= s[2]]              # two at a joint: their mean
+    km = []
+    for name, x0, x1 in near:
+        if name in arcs:
+            km.append(arcs[name])
+        elif name.startswith(("cyl", "cone")):
+            km.append(0.0)
+        else:                                       # bell: turning of the wall over its arc length, +-1 mm
+            a, b = max(x - 2e-3, x0), min(x + 2e-3, x1)
+            p = [(v, float(con.radius(v))) for v in (a, 0.5 * (a + b), b)]
+            f = [math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]) for i in (0, 1)]
+            km.append((f[1] - f[0]) / (0.5 * math.dist(p[0], p[2])))
+    e = 1e-5
+    lo, hi = max(x - e, con.x_injector), min(x + e, con.x_exit)
+    cphi = math.cos(math.atan((float(con.radius(hi)) - float(con.radius(lo))) / (hi - lo)))
+    b = _helix(k, con, x)
+    r_mid = float(con.radius(x)) + (_stat(k.wall, con, x) + 0.5 * _stat(k.height, con, x)) * cphi
+    return math.sin(b) ** 2 * cphi / r_mid - math.cos(b) ** 2 * sum(km) / len(km)
+
+
+def _bend_factors(res, k, x, re, dh):
+    """(factor on h at the liner face, factor on friction) of a curved channel, X = Re (r/R)^2 to the power 0.05 (Taylor, after Ito)."""
+    if k.curvature == "none":
+        return 1.0, 1.0
+    kn = _bend(res, k, x)
+    f = max(re * (0.5 * dh * kn) ** 2, 1.0) ** 0.05
+    return (1.0 / f if kn > 0 else f), f
+
+
 def _rel_rough(k, dh):
     if k.ra is not None:
         return max(0.0, 18.0 * k.ra - 0.05 * dh) / dh          # Stimpson 2016 Eq 9: ks/Dh = 18 Ra/Dh - 0.05
@@ -398,6 +433,7 @@ def _station_balance(res, gas, k, cool, st, i):
     G = mch / sec["area"]
     re, pr = G * sec["dh"] / b.mu, b.cp * b.mu / b.k
     hc = nu_dittus_boelter(re, pr) * b.k / sec["dh"]
+    psi = _bend_factors(res, k, x, re, sec["dh"])[0]
     pg = 2.0 * math.pi * sec["r"] / (k.n_channels * _branches(k, res.contour, x))
 
     def wall(Twg):
@@ -405,7 +441,7 @@ def _station_balance(res, gas, k, cool, st, i):
         km = res.liner.conductivity(Twg)
         for _ in range(60):
             eta = fin_eff(hc, km, sec["land_n"], sec["h"])
-            a_ratio = hc * (sec["floor"] + eta * sec["sides"]) * sec["pf"] / pg
+            a_ratio = hc * (psi * sec["floor"] + eta * sec["sides"]) * sec["pf"] / pg
             qc = (Twg - Tb) / (sec["t"] / km + 1.0 / a_ratio)
             km_new = res.liner.conductivity(Twg - 0.5 * qc * sec["t"] / km)
             if abs(km_new - km) < 1e-9 * km:
@@ -424,7 +460,7 @@ def _station_balance(res, gas, k, cool, st, i):
     q, km, eta = wall(Twg)
     hg = gas.h(x, Twg)
     Twc = Twg - q * sec["t"] / km
-    return dict(x=x, Tb=Tb, p=p, Twg=Twg, Twc=Twc, q=q, hc=hc, hg=hg, re=re, pr=pr, eta=eta, k=km, sec=sec, b=b)
+    return dict(x=x, Tb=Tb, p=p, Twg=Twg, Twc=Twc, q=q, hc=hc, hg=hg, re=re, pr=pr, eta=eta, k=km, sec=sec, b=b, psi=psi)
 
 
 def _segments(res, k, st, subdiv=1):
@@ -457,6 +493,7 @@ def _segments(res, k, st, subdiv=1):
             G = mch / s["area"]
             re = G * s["dh"] / b.mu
             f = _face_friction(k, con, x, s, re) if k.roughness_orientation else friction_factor(re, _rel_rough(k, s["dh"]))
+            f *= _bend_factors(res, k, x, re, s["dh"])[1]
             grad.append(f / s["dh"] * G * G / (2.0 * b.rho))
         d_f = L * (grad[0] + 4.0 * grad[2] + grad[1]) / 6.0
         Ga, Gb = mch / sa["area"], mch / sb["area"]
@@ -542,6 +579,7 @@ def engine_checks(res) -> list[HandCheck]:
     if cfg.operating.oxidizer == "N2O" and cfg.feed is not None and cfg.orifice_injector is None:
         out += _section(_n2o_feed, res)
     out += _section(_thermal_options, res)
+    out += _section(_curved_and_supercritical, res)
     out += _section(_survival, res)
     return out
 
@@ -1055,6 +1093,67 @@ def _thermal_options(res):
     return out
 
 
+def _curved_and_supercritical(res):
+    """Hand calcs of the coolant curvature factor and of the buoyancy and acceleration groups (bsep_sim/heat/curvature.py)."""
+    out = []
+    if not res.circuits:
+        return out
+    k, st = res.circuits[0]["cfg"], res.circuits[0]["legs"][0].arrays()
+    if k.curvature != "none":
+        cool, mdot = res.circuits[0]["cool"], res.circuits[0]["mdot"]
+        cyl = res.contour.segments[0]
+        xs = [("throat", 0.0)] + ([("mid barrel", 0.5 * (cyl[1] + cyl[2]))] if cyl[0] == "cylinder" else [])
+        for tag, x0 in xs:
+            i = _station_idx(st, x0)
+            x = float(st["x"][i])
+            sec, b = section(k, res.contour, x), cool.state_Tp(float(st["T_b"][i]), float(st["p"][i]))
+            re = mdot / (k.n_channels * _branches(k, res.contour, x)) / sec["area"] * sec["dh"] / b.mu
+            kn = _bend(res, k, x)
+            out.append(_mk("Cooling", f"Curvature factor on h at the channel's liner face, {tag} station (x = {x * 1e3:.1f} mm)",
+                           "X = Re (Dh/2 k_n)^2, factor X^-0.05 (centre on the gas side) or X^0.05;  k_n = sin^2(b)/r_mid - cos^2(b)/R_arc",
+                           {"k_n": _v(kn, "1/m"), "Re": _v(re), "Dh": _v(sec["dh"] * 1e3, "mm"), "X": _v(re * (0.5 * sec["dh"] * kn) ** 2)},
+                           _bend_factors(res, k, x, re, sec["dh"])[0], float(st["psi_floor"][i]), "-",
+                           "Within 3 %: the arc radii come from the config here and from the wall profile in the code, and the power 0.05 shrinks "
+                           "a 30 % curvature difference at an arc joint to 3 %.", (0.97, 1.03)))
+    rows = getattr(res, "supercritical", None)
+    if rows:
+        def leg_of(r):
+            c = res.circuits[r["circuit"]]
+            a = c["legs"][r["leg"]].arrays()
+            return c, a, int(np.argmin(np.abs(a["x"] - r["x"])))
+        r = max(rows, key=lambda v: v["buoyancy"])
+        c, a, i = leg_of(r)
+        Tb, Tw, p = float(a["T_b"][i]), float(a["T_wc"][i]), float(a["p"][i])
+        sec = section(c["cfg"], res.contour, r["x"])
+        rho = [c["cool"].state_Tp(Tb + (Tw - Tb) * j / 8.0, p).rho for j in range(9)]
+        b = c["cool"].state_Tp(Tb, p)
+        rm = (0.5 * rho[0] + sum(rho[1:8]) + 0.5 * rho[8]) / 8.0
+        gr = 9.80665 * b.rho * (b.rho - rm) * sec["dh"] ** 3 / b.mu ** 2
+        re = float(a["velocity"][i]) * b.rho * sec["dh"] / b.mu
+        out.append(_mk("Cooling", f"Buoyancy group Gr/Re^2.7 of the coolant, largest station (x = {r['x'] * 1e3:.1f} mm)",
+                       "Gr = g rho_b (rho_b - rho_m) Dh^3/mu_b^2,  rho_m by the trapezium rule on 8 equal temperature steps",
+                       {"rho_b, rho_mid, rho_w": f"{rho[0]:.0f}, {rho[4]:.0f}, {rho[8]:.0f} kg/m3", "Gr": _v(gr), "Re": _v(re), "limit": "1e-5 (Jackson and Hall)"},
+                       gr / re ** 2.7, res.summary["sc_buoyancy_max"], "-",
+                       "Within 20 %: a mean density by the trapezium rule in place of Gauss points, on a density that falls steeply near the "
+                       "pseudo-critical temperature.", (0.8, 1.2)))
+        r = max(rows, key=lambda v: v["K_heating"])
+        c, a, i = leg_of(r)
+        T, p = float(a["T_b"][i]), float(a["p"][i])
+        b, lo, hi = (c["cool"].state_Tp(v, p) for v in (T, T - 5.0, T + 5.0))
+        beta = (lo.rho - hi.rho) / (10.0 * b.rho)
+        n_ch = c["cfg"].n_channels // c["cfg"].n_legs * _branches(c["cfg"], res.contour, r["x"])
+        sec = section(c["cfg"], res.contour, r["x"])
+        dHds = float(a["Qp"][i]) / (c["mdot"] / n_ch) / sec["pf"]
+        K = b.mu / (b.rho * float(a["velocity"][i])) * beta / b.cp * dHds
+        out.append(_mk("Cooling", f"Coolant acceleration parameter from heating alone, largest station (x = {r['x'] * 1e3:.1f} mm)",
+                       "K = nu/u (beta/cp) dH/ds,  beta = -(d rho/dT)/rho over +-5 K,  dH/ds = Q' cos(b)/mdot_channel",
+                       {"nu": _v(b.mu / b.rho, "m2/s"), "u": _v(float(a["velocity"][i]), "m/s"), "beta": _v(beta, "1/K"), "dH/ds": _v(dHds / 1e3, "kJ/kg per m")},
+                       K, res.summary["sc_K_heating_max"], "-",
+                       "Within 15 %: expansion by heat uptake at constant pressure against the velocity gradient of the march, which also holds "
+                       "the pressure effect on density.", (0.85, 1.15)))
+    return out
+
+
 def _survival(res):
     """Hand calcs of the survival checks (bsep_sim/structures/survival.py): each uses a different route to the number than the code."""
     sv = getattr(res, "survival", None)
@@ -1340,7 +1439,7 @@ def transient_checks(res, run) -> list[HandCheck]:
     Tm = 0.5 * (b["Twg"] + b["Twc"])
     cp_w = cp_f(Tm)
     pg = 2.0 * math.pi * sec["r"] / (k.n_channels * _branches(k, res.contour, b["x"]))
-    hc_eff = b["hc"] * (sec["floor"] + b["eta"] * sec["sides"]) * sec["pf"] / pg
+    hc_eff = b["hc"] * (b["psi"] * sec["floor"] + b["eta"] * sec["sides"]) * sec["pf"] / pg
     h_tot = b["hg"] + hc_eff
     tau = rho_w * cp_w * sec["t"] / h_tot
     Bi = h_tot * sec["t"] / b["k"]

@@ -98,6 +98,7 @@ nav:
       - Hot-gas wall roughness: models/heat-roughness.md
       - Gas-side integral boundary layer: models/heat-gas-integral.md
       - Coolant-channel roughness by print orientation: models/heat-roughness-orientation.md
+      - Coolant curvature factor and supercritical regime check: models/heat-coolant-curvature.md
       - Survival screens (blocked channel, axial, TBC, decomposition): models/heat-survival-screens.md
       - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
       - Throttle map and sweep: models/engine-throttle.md

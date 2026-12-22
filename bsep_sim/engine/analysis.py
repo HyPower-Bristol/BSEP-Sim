@@ -372,6 +372,9 @@ def build_channels(k, con):
         from bsep_sim.heat import roughness_orientation as rori
         ch.ra_faces = rori.make(ch, con, hx, k.build == "nozzle_up", ro.curve, ro.points)
         ch.ra_mix = ro.mix
+    if k.curvature == "taylor":
+        from bsep_sim.heat import curvature as cv
+        ch.curvature = cv.PathCurvature(con, ch.wall, ch.height, hx)
     return ch
 
 
@@ -596,6 +599,8 @@ def _regen(res: EngineResult):
     res.channels = res.circuits[0]["channels"]
     res.coolant_mdot = res.circuits[0]["mdot"]
     _orientation_roughness(res)
+    from bsep_sim.heat import curvature as cv
+    cv.report(res)
     st = stations(res)
     from collections import Counter
     n_flag = Counter(f for c in res.circuits for leg in c["legs"] for fl in leg.flags for f in fl)
@@ -1031,7 +1036,8 @@ def _screen_ipa(res, c, leg):
                 out.append(f"bulk IPA saturated at x = {a['x'][i]:.3f} m: two-phase flow not modelled")
                 break
             w_n, h, *_ = c["channels"].section(a["x"][i], float(res.contour.radius(a["x"][i])))
-            qc = leg.Qp[i] / ((w_n + 2 * a["eta"][i] * h) * c["channels"].path_factor(a["x"][i]))
+            psi = a["psi_floor"][i]                      # curved channel: the floor flux is psi times the rib-root flux
+            qc = max(psi, 1.0) * leg.Qp[i] / ((psi * w_n + 2 * a["eta"][i] * h) * c["channels"].path_factor(a["x"][i]))
             try:
                 chf, tag = boiling.chf_meyer1998(p[i], a["velocity"][i], Tsat, Tb[i]), ""
             except ValueError:

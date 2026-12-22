@@ -46,6 +46,7 @@ from scipy.sparse import lil_matrix
 
 from bsep_sim.fastinterp import interp as _interp
 
+from . import curvature
 from .regen import colebrook, fin_efficiency
 
 RE_TURB = 1.0e4
@@ -181,7 +182,7 @@ class TransientCircuit:
             Vn[-1] += V_rib / 2
             V_out = math.pi * ((r1 + h + t_closeout) ** 2 - (r1 + h) ** 2) / n + V_rib / 2
             g.append(dict(n=n, r=r, w=w, h=h, t=t, land=land, area=area, dh=dh, pf=pf, G=G, Vn=Vn, V_out=V_out,
-                          pg=2 * math.pi * r / n, L=Li, A_out=(w + h) * pf))
+                          pg=2 * math.pi * r / n, k_n=channels.curvature(xi) if channels.curvature else None, L=Li, A_out=(w + h) * pf))
         self.g = g
         self.nw = n_liner + 2                                        # wall unknowns per station
         self.ny = self.N * self.nw + self.N                          # + coolant temperature per station
@@ -222,6 +223,8 @@ class TransientCircuit:
             G = m / (gj["n"] * gj["area"])
             re = max(abs(G) * gj["dh"] / s["mu"], 1.0)
             f = _friction(re, self.ch.rel_roughness(gj["dh"]))
+            if gj["k_n"] is not None and re >= self.re_turb:
+                f *= curvature.friction_factor_ratio(re, gj["dh"], gj["k_n"])
             dsp = self.seg[j] * 0.5 * (gj["pf"] + self.g[j]["pf"])
             p[j] = p[j + 1] + f * dsp / gj["dh"] * G * abs(G) / (2.0 * s["rho"])
         return p
@@ -244,7 +247,10 @@ class TransientCircuit:
             k = np.array([self.k(0.5 * (T[i] + T[i + 1])) for i in range(nl)])
             Qcond = k * gj["G"] * (T[:nl] - T[1:nl + 1])           # W/m between liner nodes
             eta = fin_efficiency(hc, self.k(Twc), gj["land"], gj["h"])
-            Qc = hc * (Twc - Tb[j]) * (gj["w"] + 2 * eta * gj["h"]) * gj["pf"]
+            psi = 1.0
+            if gj["k_n"] is not None and reg == 2:
+                psi = curvature.face_factor(m / (gj["n"] * gj["area"]) * gj["dh"] / s["mu"], gj["dh"], gj["k_n"])
+            Qc = hc * (Twc - Tb[j]) * (psi * gj["w"] + 2 * eta * gj["h"]) * gj["pf"]
             Qo = hc * (Tc - Tb[j]) * gj["A_out"]
             net = np.zeros(nl + 1)
             net[0] += q * gj["pg"]
