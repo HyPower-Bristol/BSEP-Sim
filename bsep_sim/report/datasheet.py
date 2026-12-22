@@ -44,8 +44,8 @@ class Datasheet:
 
 
 def _bare_job(cfg):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine.analysis import analyze
     return analyze(cfg.model_copy(update=dict(deposit=None)))
 
