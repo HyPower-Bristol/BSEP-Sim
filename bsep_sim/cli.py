@@ -16,6 +16,7 @@ functions as the UI and the Python API.
   band       held-out residual band on the cooling result
   injector   swirl injector sizing at the design point
   feed       pressure-fed supply: line, valve and bottle sizes, budget, burn with blowdown or regulated tanks (docs/models/feed-system.md)
+  manifold   smallest jacket ring manifold that keeps the channel flows even (docs/models/manifold-shape.md)
   igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
   throttle   fixed hardware at other chamber pressures
   export     contour and channel CSV and DXF
@@ -330,6 +331,8 @@ def parser():
     _add_presets(sub)
     from bsep_sim.feed.cli import add_cli as _add_feed
     _add_feed(sub)
+    from bsep_sim.feed.manifold_cli import add_cli as _add_manifold
+    _add_manifold(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
@@ -677,6 +680,9 @@ def _dispatch(a, cfg):
     elif a.cmd == "feed":
         from bsep_sim.feed.cli import cli_main as _feed
         return _feed(a, cfg)
+    elif a.cmd == "manifold":
+        from bsep_sim.feed.manifold_cli import cli_main as _manifold
+        return _manifold(a, cfg)
     elif a.cmd == "igniter":
         from bsep_sim.igniter.cli import cli_main as _igniter
         return _igniter(a, cfg)

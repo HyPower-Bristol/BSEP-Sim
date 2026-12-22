@@ -1,0 +1,52 @@
+# Jacket manifold shape
+
+Finds the smallest ring manifold that keeps the flows of the cooling channels even.
+
+Code: `bsep_sim/feed/manifold.py`, CLI `bsep manifold`, server task `manifold_shape`, Feed stage in the app. Inputs: the `manifold_shape` block of the config, or its defaults.
+
+```bash
+bsep manifold configs/demo_3kN_40bar.yaml                       # smallest ring for a 2 % spread
+bsep manifold configs/demo_3kN_40bar.yaml --shape 6.3 1.75 2    # check one ring: side at a port, side midway, ports
+```
+
+## <a id="shape"></a>Shape
+
+The ring has a square section on the wall of the jacket end it feeds. Its area is largest at each port and falls linearly with angle to the point midway between ports. Ports sit midway between two channels. Three numbers fix a ring: the side at a port, the side midway and the number of ports.
+
+The search takes each number of ports in turn. For a given ratio of the two sides it finds the smallest ring whose flow spread meets the target. It then moves the ratio to the smallest volume. Limits on the largest and smallest side hold throughout. The same target is also solved for a constant section, for comparison.
+
+The flow spread is (max - min) / mean of the channel flows, the larger of the two tee bounds below. The default target of 2 % is a choice and has no source.
+
+The result is a list of side against angle, saved as `ring_section.csv` for CAD.
+
+## <a id="spread"></a>Flow spread
+
+The network is the one of the [manifold flow distribution](../verification/manifold-distribution.md), with a term for the changing section:
+
+- At a channel the static pressure steps by rho (u₁² - u₂²)(1 - γ/2). γ is the share of the ring speed that the channel flow keeps. It is not known for a given corner, so 0 and 1 are both run. They are bounds and no uncertainty.
+- Between channels the static pressure follows Bernoulli with the change of area, less Colebrook friction.
+- A channel takes its jacket drop, from marches at 0.9, 1 and 1.1 times the flow, plus an entry loss of 0.5 and an exit loss of 1 dynamic head.
+
+The far end of every channel is taken at one pressure, so one ring is sized at a time.
+
+Slowing flow raises the pressure towards the far side of a constant ring. A taper holds the speed up and takes that rise away, and friction then works the other way.
+
+## Checks
+
+`tests/test_manifold_shape.py`:
+
+| Check | Agreement |
+|---|---|
+| Constant ring against `heat/manifold.py`, 9 channels, both γ | 1e-9 of the mean flow |
+| Constant ring without friction against rho v² (1 - γ/2)(1 - 1/N) over the slope of the channel loss, N channels from a port to the far side | 1 % |
+| Tapered rings, γ = 1, no friction: p + rho u²/2 is the same at every channel | 0.4 % of rho v² |
+| Smallest ring against a brute-force search of sides | no smaller ring found |
+
+`heat/manifold.py` was compared with 3-D CFD of one constant ring: lowest channel flow 0.984 of the mean in CFD against 0.991 ([results](../verification/manifold-cfd-results.md)). The CFD spread there was 2.3 % and the model gave 1.5 % at γ = 0. No tapered ring has been compared with CFD or a test, so the spread is UNVALIDATED. A target with room to spare is advised.
+
+## Limits
+
+- Port jets, swirl left in the ring by helical channels and the curvature of the ring are not modelled.
+- Single-pass jackets only.
+- The cooling march uses its own `cooling.manifold` block with constant sections. It does not read this shape.
+- Wall thickness, print angle and weld access are not checked.

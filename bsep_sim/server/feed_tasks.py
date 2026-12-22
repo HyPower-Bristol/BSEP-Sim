@@ -7,7 +7,8 @@
   feed_burn     tank and bottle pressures, flows, Pc and O/F over the burn: params {burn_s?, steps?}
   feed_transient  start or stop with pressure waves in the lines: params {what: start | stop}
   feed_trapped    liquid shut in between closed valves: pressure against temperature, time to the limit, relief area
-All but feed_example work on the config's feed_system block.
+  manifold_shape  smallest jacket ring manifold that keeps the channel flows even (manifold_shape block, or its defaults)
+The feed tasks except feed_example work on the config's feed_system block.
 """
 from __future__ import annotations
 
@@ -80,8 +81,18 @@ def feed_trapped(cfg, p, ctx):
     return dict(task="feed_trapped", segments=trapped.assess_all(cfg, _system(cfg)))
 
 
-TASKS = dict(feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)
-DESCRIPTIONS = dict(feed_transient="start or stop of the engine with pressure waves in the feed lines",
+def manifold_shape(cfg, p, ctx):
+    from bsep_sim.feed import manifold
+    from bsep_sim.feed.spec import ManifoldShape
+    ctx.progress(0.05, "cooling march")
+    res = compute.analyse_cooled(cfg)[0]
+    ctx.progress(0.6, "ring sizes")
+    return dict(task="manifold_shape", **manifold.design(res, cfg.manifold_shape or ManifoldShape()))
+
+
+TASKS = dict(manifold_shape=manifold_shape, feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)
+DESCRIPTIONS = dict(manifold_shape="smallest jacket ring manifold that keeps the channel flows even",
+                    feed_transient="start or stop of the engine with pressure waves in the feed lines",
                     feed_trapped="liquid shut in a line: pressure rise and relief",
                     feed_example="made-up feed system of the demo engine, a starting point",
                     feed_system="feed line pressure budget, valve, venturi, regulator and bottle sizes",

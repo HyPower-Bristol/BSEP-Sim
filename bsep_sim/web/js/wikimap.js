@@ -92,6 +92,8 @@ const WIKIMAP = {
   'feed-start': ['models/feed-transient/#start', 'Start and stop: pressure waves in the lines, filling and the chamber pressure rise.'],
   'feed-hardstart': ['models/feed-transient/#hard-start', 'Propellant collected before ignition and the pressure if it burns at once.'],
   'feed-trapped': ['models/feed-transient/#trapped', 'Liquid shut in between closed valves: pressure rise and relief.'],
+  'manifold-shape': ['models/manifold-shape/#shape', 'Tapered ring manifold sized for even channel flows.'],
+  'manifold-spread': ['models/manifold-shape/#spread', 'How ring pressure turns into uneven channel flows.'],
   'igniter': ['models/igniter/#torch', 'Torch size, orifices and heat output.'],
   'igniter-spark': ['models/igniter/#spark', 'Pressure and mixture at the spark against published ignition limits.'],
   'igniter-engine': ['models/igniter/#engine', 'Heat and flow of the igniter against the engine flow.'],

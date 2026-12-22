@@ -189,6 +189,32 @@ class Trapped(_M):
         return self
 
 
+class ManifoldShape(_M):
+    """Ring manifold at one end of a single-pass jacket (docs/models/manifold-shape.md). Square section, widest at the ports."""
+    ring: Literal["inlet", "outlet"] = "inlet"
+    target: float = Field(0.02, gt=0, lt=1, description="largest (max - min) / mean of the channel flows")
+    side_max: float = Field(0.015, gt=0, description="largest side of the section, m")
+    side_min: float = Field(0.0015, gt=0, description="smallest side of the section, m")
+    ports_max: int = Field(2, ge=1, le=6, description="ring sizes are found for 1 port up to this many")
+    side_port: float | None = Field(None, gt=0, description="side at a port, m (None: find the smallest ring)")
+    side_end: float | None = Field(None, gt=0, description="side midway between ports, m (None: constant section)")
+    ports: int = Field(1, ge=1, le=6, description="number of ports when side_port is given")
+    gammas: list[float] = Field([0.0, 1.0], min_length=1, max_length=5, description="share of the ring speed the channel flow keeps, 0 to 1. Every value is run")
+    K_in: float = Field(0.5, ge=0, description="channel entry loss on its dynamic head (sharp edge)")
+    K_out: float = Field(1.0, ge=0, description="channel exit loss on its dynamic head")
+    roughness: float = Field(0.0, ge=0, description="sand-grain roughness of the ring, m")
+
+    @model_validator(mode="after")
+    def _ok(self):
+        if self.side_min >= self.side_max:
+            raise ValueError("the smallest side must be below the largest side")
+        if any(not 0.0 <= g <= 1.0 for g in self.gammas):
+            raise ValueError("gammas must lie between 0 and 1")
+        if self.side_end is not None and (self.side_port is None or self.side_end > self.side_port):
+            raise ValueError("the ring is widest at its ports: side_end must not be above side_port")
+        return self
+
+
 class FeedSystem(_M):
     fuel: Side
     ox: Side
