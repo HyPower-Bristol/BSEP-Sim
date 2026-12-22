@@ -15,6 +15,7 @@ functions as the UI and the Python API.
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
   band       held-out residual band on the cooling result
   injector   swirl injector sizing at the design point
+  orifice    plain orifice sizing for any fluid (no config)
   throttle   fixed hardware at other chamber pressures
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
@@ -309,6 +310,8 @@ def parser():
     i.add_argument("--elements", type=int, nargs="+", default=None,
                    help="element count(s) (overrides injector.n_elements)")
     i.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_injector.json)")
+    from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
+    _add_orifice(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
     d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
@@ -579,6 +582,15 @@ def main(argv=None):
                 raise
             print(f"bsep preset: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    if a.cmd == "orifice":
+        from bsep_sim.injector.plain_orifice import run_cli
+        try:
+            return run_cli(a)
+        except (ValueError, RuntimeError) as e:
+            if a.debug:
+                raise
+            print(f"bsep orifice: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
     if a.cmd == "serve":
         from bsep_sim.server.app import serve
         serve(port=a.port, workers=a.workers)
@@ -718,6 +730,9 @@ def _dispatch(a, cfg):
                 _table([dict(model=m, G_kg_m2s=v["G"], ratio_to_chosen=v.get("mdot_ratio_to_chosen"))
                         for m, v in d["n2o_models"].items()])
                 print("  " + ", ".join(f"{k} {v:.4g}" for k, v in d["n2o_state"].items()))
+            from bsep_sim.injector import geometry, spray
+            spray.print_cli(d)
+            geometry.print_cli(d)
             _flags(d["flags"])
             out = Path(a.out or f"runs/{cfg.name}_injector.json")
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -731,7 +746,11 @@ def _dispatch(a, cfg):
             print(f"\n{n} elements  (fuel {d['fluids']['T_fuel']:.1f} K, {d['fluids']['T_fuel_source']})")
             _table(d["elements"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_inviscid", "Cd_friction",
                                    "dp_design_bar", "dp_friction_bar", "full_cone_deg"])
-            if d["resized"]:
+            if d.get("source"):
+                print(f"finished injector, source: {d['source']}")
+                _table(d["resized"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_friction", "cd_measured", "dp_friction_bar",
+                                      "full_cone_deg"])
+            elif d["resized"]:
                 print("re-sized to the friction model:")
                 _table(d["resized"], ["circuit", "scale", "R_n_mm", "r_in_mm", "Cd_friction", "dp_friction_bar",
                                       "outer_air_core_minus_post_mm"])
@@ -739,6 +758,9 @@ def _dispatch(a, cfg):
                 print("held Cd residuals:")
                 _table(d["residuals"])
             print(f"chug unconditionally stable: {d['chug']['unconditionally_stable']}")
+            from bsep_sim.injector import geometry, spray
+            spray.print_cli(d)
+            geometry.print_cli(d)
         _flags(next(iter(out_all.values()))["flags"])
         out = Path(a.out or f"runs/{cfg.name}_injector.json")
         out.parent.mkdir(parents=True, exist_ok=True)

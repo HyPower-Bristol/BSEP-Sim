@@ -219,6 +219,10 @@ def checks(d):
                 add("Fuel margin if the printed swirler Cd is low", f"{num(r['fuel_margin_bar'], 3)} bar",
                     f">= 0 at held Cd residual {r['cd_over_pct']:+.0f} %", "PASS" if r["fuel_margin_bar"] >= 0
                     else "FAIL", "Injector")
+        if d.injector.get("source") and d.injector.get("fuel_margin_bar") is not None:
+            v = d.injector["fuel_margin_bar"]
+            add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "PASS" if v >= 0 else "FAIL",
+                "Injector")
         ch = d.injector["chug"]
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")
@@ -393,9 +397,17 @@ def layout(d) -> Doc:
             return [r["circuit"], num(r["R_n_mm"], 4), num(r["r_in_mm"], 4), str(r["n_inlets"]), num(r["A"], 3),
                     num(r["Cd_inviscid"], 3), num(r["Cd_friction"], 3), num(r["dp_friction_bar"], 3),
                     num(r["full_cone_deg"], 3), num(r["film_mm"], 3)]
+        if inj.get("source"):
+            doc.p(f"A finished injector is used in place of the sized one. Source: {inj['source']}. Every injector result "
+                  "below, the sized table excepted, is for the finished injector.")
         doc.h3("Sized (inviscid)")
         doc.table(cols, [er(r) for r in inj["elements"]], num_cols=list(range(1, 10)))
-        if inj["resized"]:
+        if inj.get("source"):
+            doc.h3("Finished injector")
+            doc.table(cols[:6] + ["Cd", "dP bar", "full cone deg", "film mm", "Cd measured", "cone measured"],
+                      [er(r) + ["yes" if r["cd_measured"] else "no", "yes" if "measured_cone_deg" in r else "no"]
+                       for r in inj["resized"]], num_cols=list(range(1, 10)))
+        elif inj["resized"]:
             doc.h3("Re-sized so the friction model gives the design dP")
             doc.table(cols + ["scale"], [er(r) + [num(r["scale"], 4)] for r in inj["resized"]],
                       num_cols=list(range(1, 11)))
