@@ -34,7 +34,7 @@ Geometry per station: liner thickness t, channel width l (ligament span, normal 
 | Rib tension | \(\sigma_{rib} = \Delta p \, (l + w)/w\) | static equilibrium of one pitch |
 | Jacket hoop | \(\sigma = p_c r_j / t_j\) (optional) | thin cylinder |
 | Closeout mismatch (when `Structures.closeout_thickness` is set) | liner, ribs and closeout share one mean strain (hoop and axial); \(\varepsilon_0 = \sum A_i \varepsilon_i / \sum A_i\) over liner \(t(l+w)\) at \((T_{wg}+T_{wc})/2\), ribs \(w h\) at \((T_{wc}+T_{closeout})/2\) (assumption) and closeout \(t_c(l+w)\) at \(T_{closeout} = T_b\). \(\sigma_{mm} = \frac{E}{1-\nu}(\varepsilon_0 - \varepsilon_{liner})\), equibiaxial, uniform through the liner | compatibility + force balance (closed ring, long cylinder) |
-| Combined | biaxial von Mises at hot/cold face × rib root/midspan; hoop = bending ± thermal + \(\sigma_{mm}\), axial = ± thermal + \(\sigma_{mm}\) | — |
+| Combined | biaxial von Mises at hot/cold face × rib root/midspan; hoop = bending ± thermal + \(\sigma_{mm}\), axial = ± thermal + \(\sigma_{mm}\) | none |
 | Hot-face Melan ratio | largest hot-face von Mises stress over \(S_y(T_{wg}) + S_y(T_{start})\). Above 1 means cyclic plasticity at the hot face | elastic shakedown, stress-free uniform start |
 
 Sign pattern: coolant pressure pushes the ligament toward the gas side, so the rib root is in tension on the coolant face and compression on the hot face, and midspan is in tension on the hot face. Thermal stress is compressive on the hot face. Yield is evaluated with Sy at each face's own temperature.
@@ -46,7 +46,8 @@ Sign pattern: coolant pressure pushes the ligament toward the gas side, so the r
 - **With it, on 1-D march temperatures:** the hot-face hoop stress is within −9 % of the FE at the TC-A throat, −11 % in the chamber, and +15 % (conservative) at the exit, where the ribs are wide.
 - **With it, on the FE temperature field:** within −4 % at the throat.
 - **If `closeout_thickness` is left None:** the term is omitted and the analysis flags it.
-**Cross-check, not validation:** the E4 team script (Hot Fire Test Report, table 14) gives a 110 MPa wall hoop at 35/20 bar and 0.8 mm; the tube form gives 110.6 MPa at r = 59 mm. The team's 394 MPa thermal term needs their heat-flux and k inputs and was not reproduced.
+
+**Cross-check.** This is a comparison with another calculation. The E4 team script (Hot Fire Test Report, table 14) gives a 110 MPa wall hoop at 35/20 bar and 0.8 mm; the tube form gives 110.6 MPa at r = 59 mm. The team's 394 MPa thermal term needs their heat-flux and k inputs and was not reproduced.
 
 <a id="allowables"></a>
 

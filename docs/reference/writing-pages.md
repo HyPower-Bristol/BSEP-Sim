@@ -50,6 +50,8 @@ facts:
 ---
 ```
 
+Pages that have not been rewritten to this layout use `about:` in place of `facts:`. It gives the same table, with rows such as Code, Tests and Scripts, and the build does not check the page for sources. Replace it with `facts:` when you rewrite the page.
+
 ## Equations, sources and figures
 
 Write inline maths as `\( ... \)` and displayed maths as `\[ ... \]` with a `\tag{1}` for its number.
