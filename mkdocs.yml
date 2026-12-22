@@ -85,16 +85,22 @@ nav:
       - Size limits: models/size-limits.md
       - Structures (chamber wall, life): models/structures-chamber.md
       - Structures survival (proof, burst, buckling, creep, throat growth): models/structures-survival.md
+      - Injector element types: models/injector-types.md
+      - Injector features, independent checks: models/injector-checks.md
       - Injector swirl hydraulics: models/injector-swirl.md
+      - Injector c* efficiency, input against sources: models/injector-cstar-link.md
       - Injector c* efficiency, predicted: models/injector-cstar-model.md
       - Injector orifices, N2O two-phase flow: models/injector-n2o.md
       - Plain orifice sizing, any fluid: models/injector-orifice.md
       - Injection velocity, momentum ratio and spray angle: models/injector-spray.md
       - Coaxial swirl sheets, recess, tolerance and chugging: models/injector-coax-swirl.md
       - Injector face layout and buildability: models/injector-layout.md
+      - Cold-flow test against design CdA: models/injector-cold-flow.md
+      - Near-wall mixture ratio from the element layout: models/injector-wall-mixture.md
       - Structured injector output and external injectors: models/injector-geometry.md
       - Propellants (N2O, ethanol, blends, methane, RP-1): models/propellants.md
       - Combustion stability screening: models/stability.md
+      - High-frequency stability, cavities and baffles: models/stability-high-frequency.md
       - Engine API, CLI and UI: models/engine-api.md
       - Schema versions and migration of old files: models/schema.md
       - Browser app guide: ui.md
