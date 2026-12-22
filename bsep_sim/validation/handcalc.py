@@ -581,6 +581,7 @@ def engine_checks(res) -> list[HandCheck]:
     out += _section(_thermal_options, res)
     out += _section(_curved_and_supercritical, res)
     out += _section(_uncooled, res)
+    out += _section(_fault_and_coating, res)
     out += _section(_survival, res)
     out += _section(_injector_face, res)
     return out
@@ -1097,6 +1098,55 @@ def _uncooled(res):
     return [_mk(S, "Bore temperature of the heat-sink wall at the throat at the end of the burn", "plane wall, convection on one face: series of zeta tan(zeta) = Bi, properties at the mean of start and end temperature, metal of the cylinder by a factor 1 + t/(2r) on (k rho cp)",
                 {"h": _v(h, "W/(m2 K)"), "k, cp at the mean T": f"{k:.1f}, {cp:.0f}", "Bi": _v(h * t / k), "Fo": _v(Fo)}, hand, float(o["T_hot"][i]), "K",
                 "Within 8 %: constant properties and coefficient, and the cylinder by one factor.", (0.92, 1.08), why=note)]
+
+
+def _fault_and_coating(res):
+    """One channel with less flow, and the coated wall solved from the gas to the coolant, each without the run's own heat flux."""
+    from types import SimpleNamespace
+    circ = _circuit(res)
+    cfg = res.config
+    if circ is None or cfg.film is not None or (cfg.gas_side is not None and cfg.gas_side.model != "bartz"):
+        return []
+    S, out, k, cool, st = "Survival options", [], circ["cfg"], circ["cool"], _st(res)
+
+    def balance(m_ratio, i, Tb):
+        like = SimpleNamespace(contour=res.contour, liner=res.liner, circuits=[{**circ, "mdot": circ["mdot"] * m_ratio}])
+        g = _Gas(res)
+        if cfg.coating is not None:
+            g.R_dep += cfg.coating.thickness / cfg.coating.conductivity
+        return g, _station_balance(like, g, k, cool, dict(x=[float(st["x"][i])], T_b=[Tb], p=[float(st["p"][i])]), 0)
+    if cfg.coating is not None:
+        i = int(np.argmax(st["T_wg"]))
+        g, b = balance(1.0, i, float(st["T_b"][i]))
+        R = cfg.coating.thickness / cfg.coating.conductivity
+        out.append(_mk(S, f"Metal hot face under the coating, hottest station (x = {b['x'] * 1e3:.1f} mm)", "series from gas to coolant: Bartz at the surface the gas touches, deposit, coating t/k, wall, fin and Dittus-Boelter, solved by bisection",
+                       {"coating t/k": _v(R * 1e6, "mm2 K/W"), "T0": _v(g.T0, "K"), "q (hand)": _v(b["q"] / 1e6, "MW/m2")}, b["Twg"], float(st["T_wg"][i]), "K",
+                       "Within 4 %: plane layers in place of cylinders, and no use of the run's heat flux.", (0.96, 1.04)))
+        ts_sim = float(np.max(st["T_wg"] + st["q"] * R))
+        j = int(np.argmax(st["T_wg"] + st["q"] * R))
+        _, b = balance(1.0, j, float(st["T_b"][j]))
+        out.append(_mk(S, "Coating surface temperature from the same series", "T_s = T_wg + q t/k, both from the hand balance", {"T_wg (hand)": _v(b["Twg"], "K"), "q (hand)": _v(b["q"] / 1e6, "MW/m2")},
+                       b["Twg"] + b["q"] * R, ts_sim, "K", "Within 4 %: as above.", (0.96, 1.04)))
+    rows = [r for r in getattr(res, "fault_rows", None) or [] if r["case"].startswith("flow loss") and r["faulty"]["T_wg_max"] == r["faulty"]["T_wg_max"]]
+    if rows and cfg.channel_fault.circuit == 0:
+        r, n = rows[-1], k.n_channels
+        f = 1.0 - r["m_faulty_over_nom"] / r["m_others_over_nom"]
+        m = n * (1.0 - f) / (n - f)
+        out.append(_mk(S, f"Flow of the starved channel over the mean ({r['case'].split(' (')[0]})", "m_f/m = n (1 - f)/(n - f) from (1 - f) of the others and a fixed total", {"n": str(n), "f": _v(f)}, m, r["m_faulty_over_nom"], "-",
+                       "Within 0.5 %: mass balance.", (0.995, 1.005)))
+        i = int(np.argmin(np.abs(st["x"] - r["faulty"]["x_at_max"])))
+        Tb = float(st["T_b"][i])
+        g0, b0 = balance(1.0, i, Tb)
+        q_ratio = 1.0
+        for _ in range(8):                          # bulk temperature there: heat upstream over the smaller flow, heat scaled by the local flux
+            g, b = balance(m, i, k.T_in + (Tb - k.T_in) * q_ratio / m)
+            q_ratio = b["q"] / b0["q"]
+        out.append(_mk(S, f"Hottest wall of the starved channel ({r['case'].split(' (')[0]}, x = {b['x'] * 1e3:.1f} mm)", "three series resistances with h_c ~ m^0.8 and T_b - T_in ~ q/m",
+                       {"m_f/m": _v(m), "T_b": _v(b["Tb"], "K"), "q/q healthy": _v(q_ratio)}, b["Twg"], r["faulty"]["T_wg_max"], "K", "Within 4 %: one station, with the heat upstream scaled as the local flux.", (0.96, 1.04)))
+        dT = (circ["T_out"] - k.T_in) * q_ratio / m
+        out.append(_mk(S, f"Coolant temperature rise of the starved channel ({r['case'].split(' (')[0]})", "dT = dT healthy x (q/q healthy)/(m_f/m)", {"dT healthy": _v(circ["T_out"] - k.T_in, "K")}, dT, r["faulty"]["T_out"] - k.T_in, "K",
+                       "Within 12 %: constant heat capacity between the two outlet temperatures.", (0.88, 1.12), why="the heat capacity of the coolant rises towards its critical point"))
+    return out
 
 
 def _thermal_options(res):

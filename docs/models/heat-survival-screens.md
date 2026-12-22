@@ -25,3 +25,18 @@ Config `coating: {thickness, conductivity, bond_thickness, bond_conductivity, bo
 ## H13 IPA decomposition exposure
 
 Config `screens: {ipa_decomposition: true}`. First-order rate laws held in `data/extracted/coolant/ipa_pyrolysis_kinetics.csv`: Trenwith 1975 (log10 k = 14.0 - 57700/theta, H2 + acetone; log10 k = 13.1 - 58200/theta, propene + water, 721-801 K, 10-100 Torr) and Heyne et al. 2015 (k = 8.52e6 T^2.12 exp(-30667/T), 976-1000 K, 12.5 atm, units assumed s^-1). Conversion X = 1 - exp(-sum k dt) along the jacket at the bulk temperature, and the upper bound with the whole stream at the coolant-side wall temperature. Keys `ipa_decomp_conv_bulk`, `ipa_decomp_conv_wall_film`, `ipa_decomp_T_wc_max`, `ipa_decomp_residence_s`; per law in `EngineResult.decomposition`. **No coking or decomposition wall limit is held**: this is an exposure number, not a pass or fail, and the existing flag "IPA coking/decomposition wall limit: no source held" stays. Every law is extrapolated in pressure (76 to 90 bar) and, for the wall film, in temperature; the chain mechanism, time fall-off and any catalytic IN718 wall effect are not modelled. Hand check (8 blocks, k at the block-mean wall temperature, band 0.2 to 1.05 declared first): 0.87 to 0.90, lines up.
+
+## Independent checks
+
+Tests: `tests/test_cooling_screens.py`. The rows for an engine are in `bsep handcalc CONFIG`, group "Survival options".
+
+| Screen | Independent route | Result |
+|---|---|---|
+| Starved channel, flow | Mass balance n(1 − f)/(n − f) | Within 0.5 % |
+| Starved channel, hottest wall at 20 % and 40 % flow loss | Three series resistances with h_c ∝ m^0.8 and the bulk temperature rise ∝ q/m | Ratio 1.00 at 40 %, both inside the 4 % band |
+| Starved channel, coolant temperature rise | Healthy rise × flux ratio / flow ratio | Ratio 1.08 at 40 %, inside the 12 % band |
+| Coating, metal and surface temperature | One series from the gas to the coolant, without the run's own heat flux | Ratios 1.00 to 1.01 for 50 and 200 μm |
+| Axial conduction | Exact solution for a cosine wall temperature: change = −a (ωλ)²/(1 + (ωλ)²) | Within 0.1 % |
+| IPA decomposition | Adaptive quadrature of the rate law on a stream that warms from 600 K to 800 K | Within 0.2 % |
+
+These check the arithmetic and the method. None of the screens has been compared with a measurement: a blocked channel, a coated chamber and IPA pyrolysis at jacket pressure all lack held data. The coating has no spall limit beyond the user's own bond-line and surface temperature limits, because no sourced limit is held.
