@@ -1,3 +1,6 @@
+---
+stage: nozzle
+---
 # Nozzle CFD: return format and comparison
 
 !!! note "Status"

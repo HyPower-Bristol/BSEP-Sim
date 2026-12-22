@@ -1,4 +1,5 @@
 ---
+stage: cooling
 facts:
   Predicts: Convective heat flux from the combustion gas to the chamber and nozzle wall, station by station
   features: [H01, H06]

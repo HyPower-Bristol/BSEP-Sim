@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Engine 4 hot fires against the cooling march
 
 BSEP's Engine 4 fired on LOx and IPA at the AEL stand. This page compares its coolant temperature rise with the [cooling march](../models/regen-cooling.md). The comparison cannot validate the march, for the reasons given at the end. The calculation is `tools/e4_regen_case.py` and the rows are in `data/validation/e4_regen_case.csv`.

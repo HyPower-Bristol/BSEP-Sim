@@ -18,3 +18,16 @@ if (window.self !== window.top) {
     } catch (e) { /* another site has framed the page, so its colours cannot be read */ }
   });
 }
+/* A picture of the app opens at full size over the page. Without this script the link opens the file. */
+document.addEventListener('click', e => {
+  const a = e.target.closest('a.full');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || !window.HTMLDialogElement) return;
+  e.preventDefault();
+  const img = a.querySelector('img'), d = document.createElement('dialog'), h = document.createElement('header'), b = document.createElement('button'), big = new Image();
+  d.className = 'zoom'; h.textContent = img.alt; b.type = 'button'; b.title = 'Close'; b.setAttribute('aria-label', 'Close'); b.textContent = '\u2715'; big.src = a.href; big.alt = img.alt;
+  h.append(b); d.append(h, big); document.body.append(d);
+  b.onclick = big.onclick = () => d.close();
+  d.onclick = ev => { if (ev.target === d) d.close(); };
+  d.onclose = () => { d.remove(); a.focus(); };
+  d.showModal();
+});

@@ -1,3 +1,6 @@
+---
+stage: nozzle
+---
 # Throat discharge coefficient
 
 **Code:** `bsep_sim/nozzle/discharge.py`.

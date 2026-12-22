@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Coolant-side heat transfer: supercritical oxygen
 
 **Code:** `bsep_sim/heat/coolant.py`.

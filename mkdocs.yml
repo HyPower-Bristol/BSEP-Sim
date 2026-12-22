@@ -1,4 +1,4 @@
-site_name: BSEP-Sim
+site_name: BSEP-Sim/CAE
 site_url: https://hypower-bristol.github.io/BSEP-Sim/
 repo_url: https://github.com/HyPower-Bristol/BSEP-Sim
 repo_name: HyPower-Bristol/BSEP-Sim
@@ -18,6 +18,9 @@ exclude_docs: |
   references-removed.bib
   ._*
 hooks:
+  - mkdocs_hooks.py
+watch:
+  - bsep_sim/web/cae/css/cae.css
   - mkdocs_hooks.py
 validation:
   links:
@@ -72,12 +75,27 @@ markdown_extensions:
       generic: true
   - pymdownx.superfences
   - pymdownx.details
-# assets/wiki-workbench.css is the app's help-panel style. The app loads its own copy, so the site does not.
+# assets/app-style.css and assets/bsep-mark.svg are written at each build from the app's own files, see docs/tools/app_style.py.
 extra_css:
+  - assets/app-style.css
   - assets/wiki.css
 extra_javascript:
   - assets/wiki.js
   - assets/mathjax/es5/tex-mml-chtml.js
+# Where the bar above a stage's pages leads. The names, numbers, icons and accents come from the app.
+extra:
+  stages:
+    combustion: {guide: guide/combustion.md, theory: models/index.md#performance-and-nozzle, validation: verification/index.md}
+    nozzle: {guide: guide/nozzle.md, theory: models/index.md#performance-and-nozzle, validation: verification/index.md}
+    material: {theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    cooling: {guide: guide/cooling.md, theory: models/index.md#cooling-jacket, validation: verification/index.md}
+    structure: {theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    injector: {guide: guide/injector.md, theory: models/index.md#injector-and-stability, validation: verification/index.md}
+    feed: {theory: models/index.md, validation: verification/index.md}
+    igniter: {theory: models/index.md}
+    make: {guide: models/geometry-export.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    test: {guide: models/test-day.md, validation: verification/index.md}
+    vehicle: {theory: models/index.md#vehicle, validation: verification/index.md}
 nav:
   - Home: index.md
   - Getting started:
@@ -89,10 +107,12 @@ nav:
       - The app: ui.md
       - Design stages:
           - 1 Combustion: guide/combustion.md
-          - 2 Nozzle and chamber: models/nozzle-extension.md
+          - 2 Nozzle and chamber: guide/nozzle.md
           - 4 Cooling: guide/cooling.md
+          - 6 Injector: guide/injector.md
           - 9 Make, contour and channel export: models/geometry-export.md
       - Studies:
+          - Nozzle extension and swap: models/nozzle-extension.md
           - Optimiser, trades and sweeps: models/optimise.md
           - Sensitivity, presets and datasheet: models/sensitivity-presets.md
           - Throttle map: models/engine-throttle.md

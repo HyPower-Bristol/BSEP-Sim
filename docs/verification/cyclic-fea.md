@@ -1,3 +1,6 @@
+---
+stage: structure
+---
 # Cyclic elastic-plastic FEA of the wall cell, and how it checks against Abaqus
 
 !!! warning "Section 3 compares with a run that is partly withdrawn"

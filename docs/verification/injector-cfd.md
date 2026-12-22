@@ -1,3 +1,6 @@
+---
+stage: injector
+---
 # Injector cross-check: swirler VOF CFD and SPH vs BSEP
 
 !!! note "Status"

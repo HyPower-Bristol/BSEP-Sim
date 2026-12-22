@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Coolant-channel roughness by print orientation
 
 Code: `bsep_sim/heat/roughness_orientation.py`, friction mixing in `regen.Channels.friction`. Config: `cooling[].roughness_orientation` (default off; `cooling.ra` stays the default path). Tests: `tests/test_roughness_orientation.py`. Hand calc: `validation/handcalc.py` (`_face_friction`). Plan item A3.

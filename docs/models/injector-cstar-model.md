@@ -1,3 +1,6 @@
+---
+stage: injector
+---
 # Predicted c* efficiency of the swirl-coax injector
 
 **Code:** `bsep_sim/injector/cstar_model.py` (`predict_engine`, `predict`, `max_drop_scale`; option `design.size(res, cstar_model=True)`).

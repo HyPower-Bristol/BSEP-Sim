@@ -1,3 +1,6 @@
+---
+stage: injector
+---
 # Injector: plain orifices, N2O two-phase flow (SPI, HEM, Dyer NHNE)
 
 **Code:** `bsep_sim/injector/n2o.py` (flux models), `bsep_sim/injector/orifice.py` (sizing), `bsep_sim/props/n2o.py` (CoolProp NitrousOxide, Lemmon & Span 2006), `bsep_sim/engine/propellants.py` (feed checks and warnings).

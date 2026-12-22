@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Fast conjugate channel solver (3-D metal, 1-D coolant)
 
 **Code:** `bsep_sim/cfd/cht_sector.py`. Server task `cht_sector` in `bsep_sim/server/cfd_tasks.py`.

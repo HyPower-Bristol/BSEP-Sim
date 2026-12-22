@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Thermocouple placement, inversion and lag
 
 Code: `bsep_sim/heat/thermocouple.py` (`forward`, `infer_pair`, `infer_single`, `response`, `lag`, `lumped_tau`), CLI `bsep tc`, server task `tc`. Closes suite row H15.

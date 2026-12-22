@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Manifold CFD cross-check (OpenFOAM)
 
 **Question:** does the 1-D manifold model (`bsep_sim/heat/manifold.py`, see [manifold distribution](manifold-distribution.md)) predict the same channel-to-channel flow split and the same pressure budget as a 3-D RANS solution of the same ring header?

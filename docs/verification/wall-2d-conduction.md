@@ -1,3 +1,6 @@
+---
+stage: structure
+---
 # Wall model checks: 2-D conduction and thermo-elastic FE vs the 1-D march and the stress screen
 
 !!! warning "TC-A numbers use the old conductivity and the first design"

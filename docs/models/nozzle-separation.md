@@ -1,3 +1,6 @@
+---
+stage: nozzle
+---
 # Nozzle flow separation, sea-level performance with separation, side-load screening
 
 **Code:** `bsep_sim/nozzle/separation.py` (criteria, state, location), `performance.py` (sea-level thrust), `sideload.py` (side-load screening).

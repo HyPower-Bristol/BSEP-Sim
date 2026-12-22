@@ -1,3 +1,6 @@
+---
+stage: injector
+---
 # Injector hydraulics: coaxial swirl (ox-centred, fuel-external)
 
 **Code:** `bsep_sim/injector/swirl.py`, `bsep_sim/injector/efficiency.py`.

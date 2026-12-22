@@ -1,3 +1,6 @@
+---
+stage: combustion
+---
 # Propellants beyond LOx/IPA: N2O, ethanol, water blends, methane, RP-1
 
 **Code:** `bsep_sim/thermochem/cea.py` (cards), `bsep_sim/props/fluids.py`, `bsep_sim/props/n2o.py`, `bsep_sim/engine/propellants.py`, config `operating.fuel`, `operating.fuel_water`, `operating.oxidizer`, `cooling[].coolant`.

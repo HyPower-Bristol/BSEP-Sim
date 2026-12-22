@@ -1,3 +1,6 @@
+---
+stage: injector
+---
 # Combustion stability screening: chug and chamber acoustics
 
 **Code:** `bsep_sim/stability/chug.py`, `bsep_sim/stability/acoustics.py`.

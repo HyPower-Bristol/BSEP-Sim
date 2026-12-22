@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Bartz against calorimeter data
 
 Measured wall heat flux from two water-cooled test chambers, compared with the [gas-side convection model](../models/heat-gas-side.md). This page holds the protocol and the full tables. The model page has the summary. No value from these data was used to set an input of the model.

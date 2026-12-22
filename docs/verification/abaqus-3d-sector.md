@@ -1,3 +1,6 @@
+---
+stage: structure
+---
 # Abaqus 3-D sector of the TC-A throat: elastic-plastic thermal cycling
 
 !!! warning "Rib-line and hot-spot results withdrawn, 2026-12-17"

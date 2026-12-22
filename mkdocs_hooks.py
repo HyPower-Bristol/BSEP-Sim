@@ -5,17 +5,30 @@
 1. Lists that directly follow a paragraph get the blank line Python-Markdown needs, so pages read the same on GitHub.
 2. `facts:` in a page's front matter becomes the summary table under its title, with the ranks read from docs/status/features.csv.
 3. `[@key]` becomes a citation of docs/references.bib, `<!-- references -->` the page's reference list and `<!-- bibliography -->` the full list.
-4. The build warns, so `--strict` fails, when a theory page cites nothing, a key or a feature id is unknown, or an address that was
+4. Colours, stage names, icons and the logo come from the app's own files through docs/tools/app_style.py. `stage: cooling` in the front
+   matter gives a page that stage's accent, icon and the strip above its title. `:stage-cooling:`, `:mark-pass:` and `:icon-play:` place
+   the app's symbols in text.
+5. An image with the class `diagram` is set into the page as SVG, so it follows the light and dark colours and its `page.md` links work.
+   Pictures of the app get a link to the full-size file.
+6. The build warns, so `--strict` fails, when a theory page cites nothing, a key or a feature id is unknown, or an address that was
    published before (docs/tools/published.txt) or that the app links to no longer exists."""
 import csv
 import html
 import logging
 import re
+import sys
 import unicodedata
 from pathlib import Path
+from posixpath import dirname, join, normpath, relpath
+
+from jinja2 import ChoiceLoader, DictLoader
+from mkdocs.structure.files import File
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "docs" / "tools"))
+import app_style  # noqa: E402
 
 log = logging.getLogger("mkdocs.hooks.wiki")
-ROOT = Path(__file__).resolve().parent
 
 _ITEM = re.compile(r"^(\s{0,3})([-*+]|\d+[.)])\s+\S")
 _SKIP_PREV = re.compile(r"^(\s+|\||>|#|!!!|\?\?\?|<|\[.*\]:)")
@@ -24,7 +37,9 @@ _UNIT = re.compile(r"(?<=\d) (?=(?:%|K|N|s|m|mm|kg/s|kN|kW|bar|MPa|Hz|MW/m²|µm
 _ACCENTS = {"'": "\u0301", "`": "\u0300", '"': "\u0308", "^": "\u0302", "~": "\u0303", "c": "\u0327", "v": "\u030c", "=": "\u0304", ".": "\u0307"}
 _LETTERS = {r"\o": "ø", r"\O": "Ø", r"\ss": "ß", r"\ae": "æ", r"\aa": "å", r"\AA": "Å", r"\l": "ł", r"\i": "i"}
 
-BIB, FEATURES, CITED = {}, {}, {}
+_SYMBOL = re.compile(r":(stage|mark|icon)-(\w+):")
+
+BIB, FEATURES, CITED, STAGES = {}, {}, {}, {}
 
 
 # ---- bibliography ------------------------------------------------------------------------------------------------------------
@@ -122,14 +137,23 @@ def _facts(facts, page):
 
 def on_config(config):
     docs = Path(config["docs_dir"])
-    BIB.clear(), FEATURES.clear(), CITED.clear()
+    BIB.clear(), FEATURES.clear(), CITED.clear(), STAGES.clear()
+    STAGES.update({i: (n, name, icon) for i, n, name, icon in app_style.stages()})
     BIB.update(_read_bib(docs / "references.bib"))
     with open(docs / "status" / "features.csv", encoding="utf-8", newline="") as f:
         FEATURES.update({r["id"]: r for r in csv.DictReader(f)})
     return config
 
 
+def on_env(env, config, files):
+    """The stage icons, where the theme looks for the icon of a navigation entry."""
+    env.loader = ChoiceLoader([env.loader, DictLoader({f".icons/stage/{i}.svg": app_style.icon_svg(s[2]) for i, s in STAGES.items()})])
+    return env
+
+
 def on_files(files, config):
+    files.append(File.generated(config, "assets/app-style.css", content=app_style.css()))
+    files.append(File.generated(config, "assets/bsep-mark.svg", abs_src_path=str(app_style.MARK)))
     for f in files.documentation_pages():
         found = []
         _outside_code(f.content_string, lambda t: found.extend(_CITE.findall(t)) or t)
@@ -137,8 +161,45 @@ def on_files(files, config):
     return files
 
 
+def _symbols(text, src):
+    marks, icons = app_style.marks(), app_style.icons()
+
+    def one(m):
+        kind, name = m[1], m[2]
+        if name not in dict(stage=STAGES, mark=marks, icon=icons)[kind]:
+            log.warning("%s: the app has no %s called %s", src, kind, name)
+            return m[0]
+        if kind == "stage":
+            return f'<span class="st-ic st-{name}">{app_style.icon_svg(STAGES[name][2])}</span>'
+        return marks[name] if kind == "mark" else f'<span class="st-ic">{app_style.icon_svg(name)}</span>'
+    return _SYMBOL.sub(one, text)
+
+
+def _strip(stage, src, config):
+    """The bar above the title of a stage's page: icon, number and name as in the app, and the stage's pages in each section."""
+    n, name, icon = STAGES[stage]
+    pages = dict(config["extra"]["stages"][stage])
+    guide = pages.get("guide")
+    here = "guide" if src == guide else "theory" if src.startswith("models/") else "validation" if src.startswith(("verification/", "sources/")) else None
+    label = f"{app_style.icon_svg(icon)}<b>{f'{n} {name}'.strip()}</b>"
+    tag = f"[{label}]({_to(guide, src)})" if guide and here != "guide" else label
+    tabs = "".join(f"[{t}]({_to(pages[k], src)}){{{'.on' if k == here else '.off'}}}" for k, t in (("guide", "User guide"), ("theory", "Theory"), ("validation", "Validation")) if k in pages)
+    return f'<div class="chead" markdown="span"><span class="tag" markdown="span">{tag}</span><span class="seg" markdown="span">{tabs}</span></div>\n\n'
+
+
+def _to(target, src):
+    page, _, anchor = target.partition("#")
+    return relpath(page, dirname(src) or ".") + ("#" + anchor if anchor else "")
+
+
 def on_page_markdown(markdown, page, config, files):
     src = page.file.src_uri
+    stage = page.meta.get("stage")
+    if stage and stage not in STAGES:
+        log.warning("%s: the app has no stage called %s", src, stage)
+        stage = page.meta["stage"] = None
+    if stage and src == config["extra"]["stages"][stage].get("guide"):
+        page.meta.setdefault("icon", f"stage/{stage}")
     # search lists the guide and theory pages ahead of the records of what each source says
     page.meta.setdefault("search", {"boost": 0.2 if src.startswith(("sources/", "status/")) else 2 if src.startswith(("guide/", "models/")) else 1})
     keys = CITED.get(src, [])
@@ -152,7 +213,11 @@ def on_page_markdown(markdown, page, config, files):
             log.warning("%s: cites sources but has no <!-- references --> list", src)
         markdown = re.sub(r"^# .+$", lambda m: m[0] + "\n" + _facts(page.meta["facts"], page), markdown, count=1, flags=re.M)
 
+    if stage:
+        markdown = re.sub(r"^# ", lambda m: _strip(stage, src, config) + m[0], markdown, count=1, flags=re.M)
+
     def swap(text):
+        text = _symbols(text, src)
         text = _UNIT.sub("\u00a0", text)
         text = _CITE.sub(lambda m: f'<a class="cite" href="#ref-{m[1]}">{html.escape(_label(BIB[m[1]]))}</a>' if m[1] in BIB else m[0], text)
         order = sorted((k for k in keys if k in BIB), key=lambda k: _label(BIB[k]).lower())
@@ -162,6 +227,37 @@ def on_page_markdown(markdown, page, config, files):
             text = text.replace("<!-- bibliography -->", '<ul class="refs">' + "".join(map(_reference, every)) + "</ul>")
         return text
     return _blank_line_before_lists(_outside_code(markdown, swap))
+
+
+def on_page_content(content, page, config, files):
+    src = page.file.src_uri
+
+    def diagram(m):
+        tag = m[0]
+        name = re.search(r'src="([^"]+)"', tag)[1]
+        f = files.get_file_from_path(normpath(join(dirname(src), re.sub(r"^(\.\./)", "", name) if page.file.use_directory_urls and page.file.name != "index" else name)))
+        if f is None:
+            log.warning("%s: diagram %s was not found", src, name)
+            return tag
+        svg = re.sub(r"<\?xml.*?\?>|<!DOCTYPE.*?>|<!--.*?-->|<metadata>.*?</metadata>", "", Path(f.abs_src_path).read_text(encoding="utf-8"), flags=re.S).strip()
+
+        def link(h):
+            target = files.get_file_from_path(h[1])
+            if target is None:
+                log.warning("%s: a link in %s goes to %s, which does not exist", src, name, h[1])
+                return h[0]
+            return f'href="{target.url_relative_to(page.file)}{h[2]}"'
+        svg = re.sub(r'(?:xlink:)?href="([\w/-]+\.md)(#[\w-]+)?"', lambda h: link([h[0], h[1], h[2] or ""]), svg)
+        alt = re.search(r'alt="([^"]*)"', tag)[1]
+        return f'<span class="dia" role="img" aria-label="{alt}" tabindex="0">{svg}</span>' if "<a " not in svg else f'<span class="dia">{svg}</span>'
+
+    content = re.sub(r'<img [^>]*class="diagram"[^>]*>', diagram, content)
+    return re.sub(r'(?<!">)(<img [^>]*src="([^"]*/?img/app/[^"]+)"[^>]*>)', r'<a class="full" href="\2" title="Open full size">\1</a>', content)
+
+
+def on_post_page(output, page, config):
+    stage = page.meta.get("stage")
+    return output.replace("<body ", f'<body data-stage="{stage}" ', 1) if stage else output
 
 
 # ---- built site --------------------------------------------------------------------------------------------------------------

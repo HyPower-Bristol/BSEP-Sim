@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Fuel film cooling (SP-8124 entrainment model)
 
 **Code:** `bsep_sim/heat/film.py`. **Tests:** `tests/test_heat_film.py` (21, analytic). **Validation script:** `tools/validate_film_cr171714.py`, writing `data/validation/film_cr171714_residuals.csv` and `data/validation/film_performance_checks.csv`.

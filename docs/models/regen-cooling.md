@@ -1,4 +1,5 @@
 ---
+stage: cooling
 facts:
   Predicts: Hot-wall and coolant-side wall temperature, heat flux, and coolant temperature and pressure along the engine, in steady firing
   features: [H01, H03, E04]

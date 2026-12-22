@@ -1,3 +1,6 @@
+---
+stage: structure
+---
 # Thrust-chamber structures: liner/rib stress screen and ratcheting/LCF life
 
 **Code:** `bsep_sim/structures/` (`allowables.py`, `chamber_wall.py`, `life.py`, `station.py`).

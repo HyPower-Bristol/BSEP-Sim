@@ -1,4 +1,5 @@
 ---
+stage: combustion
 facts:
   Predicts: Ideal c*, specific impulse, chamber temperature and gas properties for a propellant pair at a chamber pressure, mixture ratio and area ratio
   features: [L01, L02]

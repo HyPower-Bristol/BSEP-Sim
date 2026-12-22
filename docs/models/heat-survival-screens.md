@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Survival screens: blocked channel, axial conduction, TBC, IPA decomposition
 
 All off by default; with them off every number and flag of an existing config is unchanged (TC-A identity check below). **Code:** `bsep_sim/engine/screens.py`, `bsep_sim/heat/axial.py`, `bsep_sim/heat/decomposition.py`, `heat/deposit.py` (TBC reuses `DepositGas`), `heat/manifold.distribute(dp_channels=...)`. **Tests:** `tests/test_heat_survival.py`. **Hand calcs:** `validation/handcalc.py`, group "Survival options" (bands written before comparing).

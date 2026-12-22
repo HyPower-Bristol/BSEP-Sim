@@ -462,11 +462,6 @@ def test_a_design_without_a_feed_block_does_not_break_the_header():
     assert "t1.feed || {}" in sh
 
 
-def test_the_wiki_look_is_served_and_copied_for_standalone_builds():
-    assert (WEB / "css" / "wiki.css").read_text() == (WEB.parents[1] / "docs" / "assets" / "wiki-workbench.css").read_text()
-    assert "wiki-workbench.css" in (WEB.parents[1] / "mkdocs.yml").read_text()
-
-
 def test_delete_moves_to_trash_restores_and_is_path_safe(server, d):
     from bsep_sim.server import inputs
     n = "zz_trash_probe"

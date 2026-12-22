@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # IPA (2-propanol) thermodynamic properties
 
 !!! note "Saturation temperature"

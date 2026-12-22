@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Gas-side heat transfer, integral boundary-layer method
 
 Code: `bsep_sim/heat/gas_integral.py`. Config: `gas_side.model: integral` (default `bartz`). Tests: `tests/test_heat_gas_integral.py`. Validation: `tools/validate_gas_integral_jpl.py` writes `data/validation/gas_integral_jpl_TR32-415.csv`. Hand checks: `tools/gas_integral_handcalc.py`. Backlog item A1 of the GitHub issue tracker.

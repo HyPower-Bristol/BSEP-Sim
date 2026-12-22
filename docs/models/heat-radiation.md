@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Gas radiation to the wall (H2O and CO2)
 
 **Code:** `bsep_sim/heat/radiation.py`; switched on with `gas_side: {radiation: true}` in the config. **Tests:** `tests/test_heat_radiation.py`. **Source note:** [sources/hotgas/gas-radiation-kirchberger](../sources/hotgas/gas-radiation-kirchberger.md).

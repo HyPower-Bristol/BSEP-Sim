@@ -1,3 +1,6 @@
+---
+stage: nozzle
+---
 # Fast axisymmetric CFD (inviscid nozzle flow and plume)
 
 **Code:** `bsep_sim/cfd/euler2d.py`.

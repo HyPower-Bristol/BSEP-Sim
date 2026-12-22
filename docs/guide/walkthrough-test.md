@@ -1,3 +1,6 @@
+---
+stage: test
+---
 # Predict a test
 
 In this walkthrough the demo engine is treated as built. You choose what the stand will deliver, and the software works out the thrust, the pressures to set, the wall temperature and which limit is closest. It follows on from [Design an engine](walkthrough.md).

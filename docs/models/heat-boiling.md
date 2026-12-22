@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Subcooled boiling and critical heat flux (alcohol coolants)
 
 Status: **in-sample only.** The correlation is scored against its own data. No held-out alcohol CHF data are held.

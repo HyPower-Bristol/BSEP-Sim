@@ -1,3 +1,6 @@
+---
+stage: structure
+---
 # Structural survival checks: proof, burst, buckling, printed IN718, creep, throat growth, trapped liquid
 
 **Code:** `bsep_sim/structures/survival.py` (S10, S11, E23, S15, H21, S13, S14), `printed.py` (S16), `creep.py` (S12). Config: `structures.meop_g`, `proof_factor`, `burst_factor`, `printed`, `n_fires`, `burn_time`, `header_wall`, `flange`, `injector_plate`. Results: `res.survival`, `res.summary["surv_*"]`, flags starting `SURVIVAL:`.

@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Manifold flow distribution (TC-A)
 
 !!! note "Status, 2026-12-17"

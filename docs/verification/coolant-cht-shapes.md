@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Coolant CHT on printable channel shapes (OpenFOAM) against BSEP-Sim
 
 !!! warning "SETUP ERROR FOUND 2026-12-16: numbers on this page are superseded, do not use for calibration"

@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Oxygen properties
 
 **Code:** `bsep_sim/props/oxygen.py`, a thin wrapper on CoolProp HEOS "Oxygen".

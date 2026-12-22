@@ -257,7 +257,6 @@
     A.helpFrom = { stage: A.stage, node: A.node, scroll: window.scrollY, mode: A.mode, emb: A.emb };
     p.innerHTML = '<header><span>Help: wiki</span><b id="hx" title="Back to the page">&#10005;</b></header><div class="hb"><button class="bt sm" id="hback">&#8249; Back to ' + H(A.mode === 'test' ? 'the page' : stageName(A.stage)) + '</button><button class="bt sm" id="hhome">Wiki home</button><span class="t">' + H(id && WIKIMAP[id] ? WIKIMAP[id][1] : 'BSEP-Sim wiki') + '</span></div><iframe id="hfr" title="Wiki"></iframe>';
     const fr = q('#hfr', p); fr.src = '/wiki/' + path;
-    fr.onload = () => { try { const d = fr.contentDocument; if (d && !d.getElementById('bsepWikiLook')) { const l = d.createElement('link'); l.id = 'bsepWikiLook'; l.rel = 'stylesheet'; l.href = '/web/css/wiki.css'; d.head.appendChild(l); } } catch (e) { } };
     const close = () => { p.remove(); const f = A.helpFrom; if (f) window.scrollTo(0, f.scroll); };
     q('#hx', p).onclick = q('#hback', p).onclick = close; q('#hhome', p).onclick = () => { fr.src = '/wiki/'; };
   };

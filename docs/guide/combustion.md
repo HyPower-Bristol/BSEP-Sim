@@ -1,6 +1,6 @@
 ---
+stage: combustion
 facts:
-  Stage: 1 Combustion
   Decides: Propellants, chamber pressure, mixture ratio and thrust
   Gives: Specific impulse, propellant flow, throat size and gas temperature
   Command line: "`bsep run`, `bsep sweep`"

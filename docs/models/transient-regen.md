@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Transient regen (start-up, firing, shutdown)
 
 !!! warning "TC-A cases on this page are older"

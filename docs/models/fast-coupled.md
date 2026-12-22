@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Coupled gas side and channel sector
 
 Code: `bsep_sim/cfd/coupled.py` (`coupled_solve`). Server task `coupled_cht` in `bsep_sim/server/cfd_tasks.py`. Tests: `tests/test_cfd_cht_sector.py`. Report script: `tools/cht_jacket_coupled_report.py`, results in `data/verification/cht_sector/coupled_tca_*.csv`.

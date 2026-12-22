@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Coolant CHT cross-check (OpenFOAM) against BSEP-Sim
 
 !!! note "Withdrawal"

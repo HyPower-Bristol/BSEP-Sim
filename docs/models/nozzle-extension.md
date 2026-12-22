@@ -1,3 +1,6 @@
+---
+stage: nozzle
+---
 # Nozzle extensions, cut-backs and swaps on fixed hardware
 
 !!! note "Status, 2026-12-17"

@@ -1,3 +1,6 @@
+---
+stage: make
+---
 # Contour and channel export (CSV, DXF)
 
 **Code:** `bsep_sim/geometry/export.py`, command `bsep export CONFIG [-o DIR] [--no-mirror]`. **Tests:** `tests/test_geometry_export.py`.

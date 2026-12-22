@@ -1,3 +1,6 @@
+---
+stage: vehicle
+---
 # Vehicle and flight: atmosphere, aerodynamics, equations of motion, flutter, dispersion
 
 **Code:** `bsep_sim/flight/` (`atmosphere.py`, `aero.py`, `vehicle.py`, `trajectory.py`, `flutter.py`, `dispersion.py`).

@@ -1,3 +1,6 @@
+---
+stage: structure
+---
 # Abaqus cross-check of the TC-A wall cell
 
 !!! note "Status, 2026-12-17"

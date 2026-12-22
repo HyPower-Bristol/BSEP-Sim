@@ -1,3 +1,6 @@
+---
+stage: combustion
+---
 # TC-A performance and gas-side heat flux: RPA cross-check
 
 Test case A (TC-A) is a 2 kN LOx/IPA regen-cooled engine at 60 bar. The first run and its table below date from 2026-12-12 and use contraction 6.17 (L* 0.80 m) and a bell of area ratio 9.07. A second run on a later contour (contraction 5, L* 1.2 m, area ratio 7.5) is in the section "Second contour" below. RPA runs on the CFD host, so the first table cannot be recomputed here and its files stay there.

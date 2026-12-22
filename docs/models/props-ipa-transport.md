@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # IPA (2-propanol) viscosity and thermal conductivity
 
 **Code:** `bsep_sim/props/chung.py` (generic method) and `bsep_sim/props/ipa_transport.py` (2-propanol inputs; density from [the IPA EOS](props-ipa.md)).

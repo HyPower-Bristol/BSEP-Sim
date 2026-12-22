@@ -1,3 +1,6 @@
+---
+stage: nozzle
+---
 # Bell contour by the method of characteristics
 
 `chamber.divergent: tic` draws the divergent as a truncated ideal contour (TIC). The method of characteristics (MOC) designs an ideal nozzle, which turns the flow back to uniform and axial at the exit. The TIC is that contour cut at the bell length. Code: `bsep_sim/geometry/moc.py`. Tests: `tests/test_geometry_moc.py`.

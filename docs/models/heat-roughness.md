@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Hot-gas-side wall roughness
 
 **Code:** `bsep_sim/heat/roughness.py`; config `gas_side.roughness` (off by default). **Tests:** `tests/test_heat_survival.py`. **Hand calc:** `validation/handcalc.py`, group "Survival options". **Source notes:** [hot-wall roughness](../sources/hotgas/hot-wall-roughness.md).

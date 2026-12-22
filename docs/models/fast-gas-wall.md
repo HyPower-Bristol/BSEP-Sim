@@ -1,3 +1,6 @@
+---
+stage: cooling
+---
 # Fast gas-side wall heat flux (Euler edge and integral boundary layer)
 
 Code: `bsep_sim/cfd/gas_wall.py`. Tests: `tests/test_cfd_gas_wall.py`. Validation: `tools/validate_gas_wall.py` writes `data/verification/gas_wall/*.csv`; the tables are in [gas-wall validation](../verification/gas-wall-validation.md). Hand calculation: `tools/gas_wall_handcalc.py`, `data/verification/gas_wall/handcalc.csv`.

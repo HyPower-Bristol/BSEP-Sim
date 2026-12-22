@@ -1,3 +1,6 @@
+---
+stage: make
+---
 # Engine mass, volumes, trapped coolant, fill and purge
 
 Code: `bsep_sim/engine/mass.py` (`mass_report`, `purge_estimate`, `hand_checks`), CLI `bsep mass`, server task `mass`. Closes suite rows E17, C08, H16.

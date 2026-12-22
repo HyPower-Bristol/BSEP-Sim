@@ -1,6 +1,6 @@
 ---
+stage: cooling
 facts:
-  Stage: 4 Cooling
   Decides: Coolant, channel size and count, wall thickness and the heat load to design for
   Gives: Hot-wall and coolant temperature, heat flux, jacket pressure drop and spare fuel pressure
   Command line: "`bsep run`, `bsep transient`, `bsep shutdown`, `bsep sensitivity`"

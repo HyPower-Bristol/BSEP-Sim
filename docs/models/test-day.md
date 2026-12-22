@@ -1,3 +1,6 @@
+---
+stage: test
+---
 # Test day: a built engine, other flows
 
 **Code:** `engine/hardware.py` (as-built engine file), `engine/offdesign.py` (predict, envelope, plan, compare). **Commands:** `bsep fire`, `bsep envelope`, `bsep plan`, `bsep compare-fire`. **Tests:** `tests/test_offdesign.py`. **Examples:** any design config such as `configs/demo_3kN_40bar.yaml`, or an as-built hardware file made by `tools/testday_hardware.py`.
