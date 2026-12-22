@@ -619,3 +619,65 @@ def test_actions_of_the_cfd_workflow_are_pinned_to_a_commit():
     text = (Path(__file__).resolve().parents[1] / ".github/workflows/cfd.yml").read_text(encoding="utf-8")
     uses = re.findall(r"uses: (\S+)", text)
     assert len(uses) == 6 and all(re.fullmatch(r"[\w-]+/[\w-]+@[0-9a-f]{40}", u) for u in uses)
+
+
+def test_a_fetch_that_failed_can_be_tried_again(tmp_path, monkeypatch, capsys):
+    """A wrong run number first, then the right one into the same folder."""
+    from bsep_sim.cfd.__main__ import main
+    good = GitHub(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4))
+
+    def none(*args):
+        return json.dumps(dict(artifacts=[])).encode()
+    d = tmp_path / "c"
+    monkeypatch.setattr(github, "_api", none)
+    assert main(["fetch", str(d), "76", "duct_coarse"]) != 0 and "no results" in "".join(capsys.readouterr())
+    monkeypatch.setattr(github, "_api", good)
+    assert main(["fetch", str(d), "77", "duct_coarse"]) == 0 and of.status(d)["state"] == "finished"
+    assert main(["fetch", str(d), "77", "duct_coarse"]) != 0 and "is not empty" in "".join(capsys.readouterr())
+
+
+class Killed(BaseException):
+    pass
+
+
+@pytest.mark.parametrize("sent", [False, True])
+def test_a_start_cut_off_by_a_kill_is_not_stuck(tmp_path, monkeypatch, sent):
+    """The program ends while it asks GitHub. If the request got through, the run is found by its tag. If not, the job can be started again."""
+    gh = GitHub(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4))
+
+    def cut(*args):
+        if any(a.endswith("/dispatches") for a in args):
+            if sent:
+                gh(*args)
+            raise Killed
+        return gh(*args) if sent else json.dumps(dict(workflow_runs=[])).encode()
+    monkeypatch.setattr(github, "_api", cut)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    with pytest.raises(Killed):
+        github.start(d)
+    assert of.status(d)["state"] == "queued"
+    if sent:
+        assert github.sync(d, force=True)["run_id"] == 77
+        return
+    assert github.sync(d, force=True)["state"] == "queued"                  # a run can take a moment to be listed
+    with pytest.raises(of.OpenFOAMError, match="try again"):
+        github.cancel(d)
+    now = time.time()
+    monkeypatch.setattr(github.time, "time", lambda: now + github.LISTED_S + 1)
+    github.cancel(d)
+    j = of.status(d)
+    assert j["state"] == "written" and "where" not in j and "tag" not in j and "did not reach GitHub" in j["note"]
+    monkeypatch.setattr(github, "_api", gh)
+    assert github.start(d)["state"] == "queued" and "note" not in of.status(d) and github.sync(d, force=True)["run_id"] == 77
+
+
+def test_a_run_that_github_never_lists_ends_as_failed(tmp_path, monkeypatch):
+    monkeypatch.setattr(github, "_api", lambda *a: b"" if any(x.endswith("/dispatches") for x in a) else json.dumps(dict(workflow_runs=[])).encode())
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    github.start(d)
+    now = time.time()
+    monkeypatch.setattr(github.time, "time", lambda: now + 5 * github.LISTED_S)
+    assert github.sync(d, force=True)["state"] == "queued"
+    monkeypatch.setattr(github.time, "time", lambda: now + 11 * github.LISTED_S)
+    j = github.sync(d, force=True)
+    assert j["state"] == "failed" and "never listed" in j["error"]

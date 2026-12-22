@@ -27,6 +27,8 @@ from . import openfoam as of
 
 REPO, WORKFLOW, BRANCH = "HyPower-Bristol/BSEP-Sim", "cfd.yml", "main"
 CHECK_S = 15.0              # seconds between two questions to GitHub about the same job
+LISTED_S = 120.0            # seconds after which a run that was asked for shows in GitHub's list
+LOCK = ".github.lock"
 MISSING = ("Running on GitHub needs the GitHub command-line program gh (cli.github.com), logged in with `gh auth login`, and write "
            f"access to {REPO}.")
 
@@ -57,7 +59,7 @@ def _get(path):
 def _claim(folder):
     """True while this caller alone may start or fetch the job in `folder`, False when another request, window or program is at it. The
     lock belongs to the open file, so the system lifts it when the program ends, however it ends."""
-    with open(Path(folder) / ".github.lock", "a+b") as f:
+    with open(Path(folder) / LOCK, "a+b") as f:
         try:
             if os.name == "nt":
                 import msvcrt
@@ -93,7 +95,8 @@ def _start(folder):
     if job["state"] != "written":
         raise of.OpenFOAMError("only a case that has not been run can be sent to GitHub")
     before, tag = dict(job), "job-" + secrets.token_hex(6)
-    job.update(where="github", state="queued", tag=tag, checked=0.0)
+    job.pop("note", None)
+    job.update(where="github", state="queued", tag=tag, checked=0.0, asked=time.time(), sent=False)
     of._save(folder, job)               # first, so a program that ends here does not leave a run that nobody knows of
     try:
         _api("-X", "POST", f"repos/{REPO}/actions/workflows/{WORKFLOW}/dispatches", "-f", f"ref={BRANCH}",
@@ -101,6 +104,8 @@ def _start(folder):
     except of.OpenFOAMError:
         of._save(folder, before)
         raise
+    job["sent"] = True
+    of._save(folder, job)
     return job
 
 
@@ -124,6 +129,12 @@ def _sync(folder):
         runs = _get(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=workflow_dispatch&per_page=50")["workflow_runs"]
         hit = next((r for r in runs if job["tag"] in r["display_title"]), None)
         if hit is None:
+            waited = time.time() - job.get("asked", time.time())
+            if not job.get("sent", True) and waited > LISTED_S:         # the program ended between writing this down and asking GitHub
+                job = {k: v for k, v in job.items() if k not in ("where", "tag", "checked", "asked", "sent")}
+                job.update(state="written", note="The last start did not reach GitHub. The case can be started again")
+            elif waited > 10 * LISTED_S:
+                job.update(state="failed", error="GitHub took the request but never listed the run. Make a new job")
             of._save(folder, job)
             return job
         job.update(run_id=hit["id"], url=hit["html_url"])

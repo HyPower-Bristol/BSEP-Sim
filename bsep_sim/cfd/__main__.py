@@ -143,7 +143,7 @@ def main(argv=None, prog="bsep cfd"):
             for p in cases.planes(a.folder):
                 print(fields.png(cases.field(a.folder, p["name"]), Path(a.out) / f"{p['name']}.png"))
         elif a.cmd == "fetch":
-            if Path(a.folder).exists() and any(Path(a.folder).iterdir()):
+            if Path(a.folder).exists() and any(p.name != github.LOCK for p in Path(a.folder).iterdir()):
                 raise of.OpenFOAMError(f"{a.folder} is not empty")
             print(_line(github.fetch(a.folder, a.run, a.case)))
         elif a.cmd == "jobs":
