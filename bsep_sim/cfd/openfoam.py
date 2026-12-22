@@ -274,15 +274,6 @@ def _grace(job):
     return max(STOP_S, 20 * job["solver_seconds"] / steps) if steps > 0 else STOP_S
 
 
-def _solver_alive(job):
-    """Whether the solver of an interrupted job is still going (macOS and Linux)."""
-    pid = job.get("solver_pid")
-    if os.name == "nt" or not _pid_alive(pid):
-        return False
-    out = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
-    return bool(job.get("stage")) and job["stage"] in out
-
-
 # ---------------------------------------------------------------- log parsing
 
 _TIME = re.compile(r"^Time = ([0-9.eE+-]+)s?\s*$", re.M)
@@ -451,7 +442,6 @@ def _run_stage(folder, job, st, inst, nprocs, env, t0, time_limit, progress, pol
         offset = fh.tell()
         proc = subprocess.Popen(inst.command(argv, folder), cwd=folder, stdout=fh, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, env=env, start_new_session=os.name != "nt")
-        job["solver_pid"] = proc.pid
         try:
             job.update(solver_pid=proc.pid, solver_started=_started(proc.pid))
             _save(folder, job)              # at once: without it nothing finds the solver when the runner is killed
