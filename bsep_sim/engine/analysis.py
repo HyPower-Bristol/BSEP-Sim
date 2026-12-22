@@ -429,6 +429,64 @@ def _ipa_table_class():
     return IPATableWide
 
 
+JACKET_DP_STEPS = tuple(5e5 * 2 ** i for i in range(7))          # Pa above the injector requirement: 5 to 320 bar, tried in turn
+COARSE_STATIONS = 30
+
+
+def jacket_dp_floor(res, k, p_max) -> float:
+    """Pressure drop, Pa, that this jacket cannot go below at any inlet pressure up to p_max: friction alone, at the density of the cold
+    coolant at p_max (the densest it can be) and the friction factor of an infinite Reynolds number. Raises ValueError when the channels do
+    not fit on the wall."""
+    con, ch = res.contour, build_channels(k, res.contour)
+    lo, hi = sorted((_where(k.x_from, con), _where(k.x_to, con)))
+    xs = np.linspace(lo, hi, 60)
+    try:
+        sec = [ch.section(float(x), float(con.radius(float(x)))) for x in xs]
+    except ValueError as e:
+        raise ValueError(f"cooling channels do not fit: {e}") from e
+    m = k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction
+    cool = regen.IPACoolant() if k.coolant == "IPA" else regen.OxygenCoolant() if k.coolant == "LOX" else regen.CoolPropCoolant(COOLPROP[k.coolant])
+    rho = cool.state_Tp(k.T_in, p_max).rho
+    g = []
+    for x, (*_, area, dh) in zip(xs, sec):
+        G = m / ch.n / ch.branches(float(x)) / area
+        g.append(ch.friction(1e9, dh, float(x)) * G * G / (2.0 * rho * dh) * ch.path_factor(float(x)))
+    ds = np.hypot(np.diff(xs), np.diff(con.radius(xs)))
+    # the smaller end value of each interval, so that a coarse grid cannot overstate the drop
+    return float(k.n_legs * np.sum(np.minimum(g[1:], g[:-1]) * ds))
+
+
+def _first_inlet(res, k, gas, need):
+    """(p_in, circuit) of the first inlet pressure, in steps above the injector requirement, at which the jacket passes the flow. Steps whose
+    whole pressure friction would use up are skipped: the march cannot succeed there, so the step found is the same as without the skip. After a first failure a coarse march finds the step, so that a jacket that never passes the flow is refused quickly."""
+    top = need + JACKET_DP_STEPS[-1]
+    floor = jacket_dp_floor(res, k, top)
+    head = f"jacket cannot pass the flow at any inlet pressure up to Pc-req + {JACKET_DP_STEPS[-1] / 1e5:.0f} bar"
+    if floor >= top:
+        raise ValueError(f"{head}: friction alone needs at least {floor / 1e5:.0f} bar with these channels; use more, wider or deeper channels, a shorter cooled length or less coolant")
+    steps = [s for s in JACKET_DP_STEPS if need + s > floor]          # at the others the pressure falls to zero inside the jacket
+    first, coarse = None, k.model_copy(update=dict(n_stations=min(COARSE_STATIONS, k.n_stations)))
+
+    def attempt(cfg_k, s):
+        nonlocal first
+        try:
+            return _march_circuit(res, cfg_k, gas, need + s)
+        except (ValueError, RuntimeError) as e:
+            first = first or f"{e} (inlet {(need + s) / 1e5:.1f} bar)"
+            return None
+
+    c = attempt(k, steps[0])
+    if c is not None:
+        return need + steps[0], c
+    rest = steps[1:]                       # the first step has failed on the full march
+    i = next((j for j, s in enumerate(rest) if attempt(coarse, s) is not None), len(rest) - 1)
+    for s in rest[max(i, 0):]:
+        c = attempt(k, s)
+        if c is not None:
+            return need + s, c
+    raise ValueError(f"{head}; first failure: {first}")
+
+
 def _march_circuit(res, k, gas, p_in):
     con = res.contour
     nl = k.n_legs
@@ -588,17 +646,7 @@ def _regen(res: EngineResult):
             fu = k.coolant in FUEL_COOLANTS
             need = o.pc * (1 + (f.dp_inj_over_pc_fuel if fu else f.dp_inj_over_pc_ox)) + \
                 (f.dp_orifice_fuel if fu else f.dp_orifice_ox)
-            add, c, first = 5e5, None, None
-            while c is None:                    # bracket: raise the inlet until the jacket can pass the flow
-                try:
-                    c = _march_circuit(res, k, gas, need + add)
-                except (ValueError, RuntimeError) as e:
-                    first = first or f"{e} (inlet {(need + add) / 1e5:.1f} bar)"
-                    if add > 300e5:
-                        raise ValueError(f"jacket cannot pass the flow at any inlet pressure up to Pc-req + 300 bar; "
-                                         f"first failure: {first}") from e
-                    add *= 2.0
-            p_in = need + add
+            p_in, c = _first_inlet(res, k, gas, need)          # bracket: raise the inlet until the jacket can pass the flow
             prev = None
             for _ in range(25):                 # secant on the outlet-pressure miss (the jacket drop depends on the inlet state)
                 err = c["p_out"] - need
