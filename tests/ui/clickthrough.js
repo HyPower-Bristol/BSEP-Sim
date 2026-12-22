@@ -260,6 +260,26 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     return seen;
   };
 
+  /* every row of every table has a way into the wiki: on the row, on its table or on its card (issue #47) */
+  window.__links = async () => {
+    const seen = [], shown = e => e.offsetParent !== null;
+    const page = async name => {
+      step = 'links: ' + name; await settle(); await sleep(900); let n = 0; const none = new Set();
+      document.querySelectorAll('#content tr').forEach(t => {
+        const f = t.cells[0]; if (!shown(t) || t.querySelector('th') || !f || !f.textContent.trim()) return; n++;
+        const card = t.closest('.xyt'); if (!t.querySelector('[data-wkgo]') && !(card && card.querySelector('.cap [data-wkgo]')) && !t.closest('table').querySelector('tr.gh [data-wkgo],th [data-wkgo]')) none.add(f.textContent.trim().slice(0, 60));
+      });
+      seen.push('Links: ' + name + ', ' + n + ' rows'); none.forEach(x => note('LINK none in row ' + x));
+    };
+    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400);
+      for (const b of ['#exOn', '#vehOn', '#fsAdd', '[data-fsadd]', '#igAdd']) { const e = document.querySelector('#page ' + b); if (e && e.offsetParent && !e.disabled) { e.click(); await settle(); await sleep(700); } }
+      await page(st.name); }
+    for (const r of CAE.STATE.RESULTS) { CAE.openEmbed(r.emb, r); await page(r.label); }
+    CAE.setTab('model'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
+    for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await page(n.label); }
+    return seen;
+  };
+
   /* Limit and Range chips on designs other than the demo engine: no value while the march runs or after it refused an edit, the reason when the wall
      screen cannot run, the mark on a wall over its limit, and the chips after Save */
   window.__limits = async () => {
