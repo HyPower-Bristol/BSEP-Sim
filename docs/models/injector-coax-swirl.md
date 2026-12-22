@@ -75,7 +75,20 @@ injector:
 
 With a tolerance the page also gives the range of flow, mixture ratio and pressure drop when all errors add up in the worst way. The inlet holes matter most, so hold them tightest.
 
-The table of pressure drops shows what each side would need if its discharge coefficient were off by as much as on the elements tested with water. Those errors are described on the [swirl element page](injector-swirl.md#validation).
+### Which pressure drop is which
+
+The same flow can be shown with several pressure drops, because the size or the discharge coefficient differs.
+
+| Row | Size | Discharge coefficient | Used for |
+|---|---|---|---|
+| Design value | none | none | your input. Feed budget, chug screen and cold flow use it |
+| Listed element, with friction | element table | with friction, or your [measured value](injector-geometry.md) | what the element needs |
+| Listed element, no friction | element table | without friction | lower limit |
+| First size, with friction | before it is enlarged for friction | with friction | shows why the element was enlarged |
+
+The first two are equal unless you set `resize_to_friction: false`. Then the element is too small for the design value, and a note gives both numbers. The pressure drop grows with \(1/C_d^2\).
+
+The table also shows what each side would need if its discharge coefficient were off by as much as on the elements tested with water. Those errors are described on the [swirl element page](injector-swirl.md#validation).
 
 <a id="checks"></a>
 ## Verification

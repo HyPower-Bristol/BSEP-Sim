@@ -34,7 +34,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep transient` | start-up, firing and shutdown |
 | `bsep shutdown` | compares fuel lag and jacket pressure at shutdown |
 | `bsep band` | applies the known errors on other engines to the cooling result |
-| `bsep injector` | sizes swirl elements |
+| `bsep injector` | sizes every type of injector element |
 | `bsep orifice` | sizes plain holes for any liquid or gas |
 | `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
 | `bsep mass` | dry mass, volumes, fill and purge time |
@@ -50,6 +50,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep fire` | predicts a fire on fixed hardware |
 | `bsep envelope` | map of what the hardware allows |
 | `bsep plan` | test plan with expected readings and abort limits |
+| `bsep coldflow` | reduces a water test of the injector and compares it with the design |
 | `bsep compare-fire` | compares a fire with its prediction |
 | `bsep handcalc` | hand calculations beside the simulation |
 | `bsep verify` | verification registry |

@@ -1,0 +1,49 @@
+---
+stage: injector
+facts:
+  Compares: Four injector results with a script that has its own equations
+  Result: Sizes and pressures agree to the printed digits. The effect of cold fuel agrees within 0.005 points
+  Code: "`tools/injector_checks_handcalc.py`, tests in `tests/test_injector_checks.py`"
+moved:
+  cold-fuel: [reported-c-efficiency]
+---
+# Injector results by hand
+
+The script works out swirl elements, the chug screen and the feed pressures a second time. It uses nothing from the software. Both take the same demo engine, the same ideal c\* and the same densities.
+
+```bash
+python tools/injector_checks_handcalc.py
+```
+
+<a id="element-count-scan"></a>
+## Number of elements
+
+With 3, 6 and 12 elements, at two pressure drops, the nozzle and inlet radii of both swirlers agree to every printed digit. The flow through each finished size is the design flow within 0.001 %.
+
+<a id="changing-the-injector-pressure-drop"></a>
+## Pressure drop
+
+| Pressure drop over \(p_c\), LOx and fuel | Quantity | By hand | Software |
+|---|---|---:|---:|
+| 0.20 and 0.20 | Chug gain sum | 2.500 | 2.500 |
+| 0.20 and 0.20 | Spare fuel pressure | 15.13 bar | 15.13 bar |
+| 0.30 and 0.25 | Discharge coefficient, fuel | 0.0852 | 0.0852 |
+| 0.30 and 0.25 | Chug gain sum | 1.697 | 1.697 |
+| 0.30 and 0.25 | Spare fuel pressure | 13.13 bar | 13.13 bar |
+| 0.30 and 0.25 | Spare LOx pressure | 20.00 bar | 20.00 bar |
+
+The jacket pressure drop is taken from the software in both.
+
+## Cold fuel
+
+The finished engine without its jacket, at 60 bar of fuel and 50 bar of LOx. The hand value uses measured densities of IPA.
+
+| Fuel at 10 °C in place of 20 °C | By hand | Software |
+|---|---:|---:|
+| Fuel flow | +0.499 % | +0.494 % |
+| O/F | −0.365 % | −0.360 % |
+
+With the jacket the software gives +0.64 % and −0.60 %, because the injector then gets heated fuel. The hand value does not cover that.
+
+!!! note "Fuel below 7 °C is refused"
+    The properties of IPA are valid from 280 K. A fuel at 5 °C stops with an error.

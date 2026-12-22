@@ -1180,6 +1180,8 @@ def _feed(res, gas, st, circ):
 def _injector(res):
     from bsep_sim.injector import design
     d = design.size(res)
+    if res.config.injector.type != "coax_swirl":
+        return _injector_passages(res, d)
     S = "Injector"
     fl = d["fluids"]
     e0, e1 = d["elements"]
@@ -1217,6 +1219,32 @@ def _injector(res):
                        dp_h / 1e5, e["dp_friction_bar"], "bar",
                        "Within 3 %: Cd of a swirler depends weakly on dP (through Re), and the CdA is evaluated at the design dP, which differs from the dP that passes the flow.",
                        (0.97, 1.03), why="CdA is read at the design dP while the sim's friction dP is where it passes the flow; Cd(Re) differs between them"))
+    return out
+
+
+def _injector_passages(res, d):
+    """Flow through the drawn passages of the other element types: areas from the geometry block's own dimensions."""
+    g, S, out = d["geometry"], f"Injector ({d['name']})", []
+    for key, name in (("ox", "Oxidiser"), ("fuel", "Fuel")):
+        c, p = g["circuits"][key], g["element"][key]
+        if (key == "ox" and c["fluid"] == "N2O") or d["fluids"]["mu_" + key] is None or c["rho_kg_m3"] < 200.0:
+            continue                                                    # two-phase and gas flow have no one-line hand form
+        if p["shape"] == "round":
+            area, form = p["hole_count"] * math.pi * p["hole_d_mm"] ** 2 / 4, "n pi d^2/4"
+        elif p["shape"] == "annulus":
+            area, form = math.pi * (p["outer_d_mm"] ** 2 - p["inner_d_mm"] ** 2) / 4, "pi (d_o^2 - d_i^2)/4"
+        elif p["shape"] == "swirl":
+            area, form = math.pi * p["nozzle_bore_d_mm"] ** 2 / 4, "pi d_n^2/4"
+        elif p["port"] == "hole":
+            area, form = p["port_count"] * math.pi * p["port_d_mm"] ** 2 / 4, "n pi d^2/4"
+        else:
+            w = p["port_width_mm"] or math.pi * g["element"]["pintle_d_mm"] / p["port_count"]
+            area, form = p["port_count"] * w * p["port_height_mm"], "n w h"
+        n = g["operating"]["n_elements"]
+        out.append(_mk(S, f"{name} mass flow through the drawn passages", f"mdot = Cd N A sqrt(2 rho dP), A = {form}",
+                       {"N": str(n), "A": _v(area, "mm2"), "Cd": _v(c["cd"]), "rho": _v(c["rho_kg_m3"], "kg/m3"), "dP": _v(c["dp_bar"], "bar")},
+                       c["cd"] * n * area * 1e-6 * math.sqrt(2 * c["rho_kg_m3"] * c["dp_bar"] * 1e5), c["mdot_kg_s"], "kg/s",
+                       "Within 1 %: closed form. The Cd of a swirl nozzle is read at the design pressure drop.", (0.99, 1.01)))
     return out
 
 

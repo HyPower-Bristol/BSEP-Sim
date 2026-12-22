@@ -61,8 +61,8 @@ CARDS = {                                                                     # 
     "structure-fe": ("structure", "#sec-fe", None),
     "feed-budget": ("feed", "#sec-budget", None),
     "make-print": ("make", "#sec-print,#sec-hist", None), "make-sections": ("make", "#sec-sections", None), "make-mass": ("make", "#sec-mass", 262),
-    "injector-elements": ("injector", "#sec-els,#sec-spray", None),
-    "injector-sheets": ("injector", "#sec-sheets", 552), "injector-face": ("injector", "#sec-face", None),
+    "injector-elements": ("injector", "#sec-els,#sec-spray", 510),
+    "injector-sheets": ("injector", "#sec-sheets", 552), "injector-face": ("injector", "#sec-face", None), "injector-hf": ("injector", "#sec-hf", 545),
     "injector-chug": ("injector", "#sec-stab", None), "injector-cold": ("injector", "#sec-cold", None),
 }
 
@@ -77,7 +77,7 @@ def cards(b, only=None):
     for st in dict.fromkeys(v[0] for v in CARDS.values()):
         todo = {k: v for k, v in CARDS.items() if v[0] == st and (only is None or k in only)}
         if todo:
-            b.size(1440, {"structure": 4600, "injector": 7000}.get(st, 3000), 2)
+            b.size(1440, {"structure": 4600, "injector": 9000}.get(st, 3000), 2)
             stage(b, st)
             checked(b)
             for name, (_, sel, height) in todo.items():

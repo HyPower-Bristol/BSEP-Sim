@@ -143,6 +143,7 @@ nav:
           - Run CFD with OpenFOAM: models/openfoam-runner.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
+          - Reduce a cold-flow test: models/injector-cold-flow.md
   - Theory:
       - models/index.md
       - Performance and nozzle:
@@ -180,14 +181,18 @@ nav:
           - Mass, volumes and purge: models/mass-volumes.md
       - Injector and stability:
           - Swirl element hydraulics: models/injector-swirl.md
-          - Predicted c* efficiency: models/injector-cstar-model.md
+          - Element types: models/injector-types.md
           - Coaxial swirl sheets: models/injector-coax-swirl.md
           - Jets and spray angle: models/injector-spray.md
           - Face layout: models/injector-layout.md
           - Finished injectors and output: models/injector-geometry.md
           - Plain orifices, any fluid: models/injector-orifice.md
           - Orifices and N2O two-phase flow: models/injector-n2o.md
+          - Is the c* efficiency realistic?: models/injector-cstar-link.md
+          - Predicted c* efficiency: models/injector-cstar-model.md
+          - Gas at the wall: models/injector-wall-mixture.md
           - Combustion stability: models/stability.md
+          - High-frequency stability: models/stability-high-frequency.md
       - Feed system:
           - Lines, tanks and burn: models/feed-system.md
           - Start, stop and shut-in liquid: models/feed-transient.md
@@ -211,6 +216,7 @@ nav:
           - Repeated fires with plastic strain: verification/cyclic-fea.md
       - Injector:
           - Swirl elements on water: verification/injector-cfd.md
+          - Injector results by hand: models/injector-checks.md
           - Data from the water tests: sources/injector/ahn-yoon-bi-swirl.md
       - Your own comparisons:
           - Published test cases: verification/external-benchmarks.md

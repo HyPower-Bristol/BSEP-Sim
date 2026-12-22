@@ -81,6 +81,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | Model | Predicts |
 |---|---|
 | [Swirl element hydraulics](injector-swirl.md) | element size, discharge coefficient and spray angle |
+| [Injector element types](injector-types.md) | sizes, mixing and spray of impinging, showerhead, coaxial and pintle elements |
 | [Coaxial swirl sheets](injector-coax-swirl.md) | where the two cones meet, the joint angle, and the effect of machining errors |
 | [Jets and spray angle](injector-spray.md) | speed and momentum of the propellants and their ratios |
 | [Injector face layout](injector-layout.md) | positions of the elements and whether they fit |
@@ -88,7 +89,10 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Plain orifices, any fluid](injector-orifice.md) | size or flow of round holes |
 | [Predicted c\* efficiency](injector-cstar-model.md) | combustion efficiency from the element. Failed its one test against an engine |
 | [Orifices and N2O two-phase flow](injector-n2o.md) | flow of a liquid that flashes in the orifice |
+| [Is the c\* efficiency realistic?](injector-cstar-link.md) | your efficiency beside published values |
+| [Gas at the wall](injector-wall-mixture.md) | mixture ratio beside the wall from the element pattern |
 | [Combustion stability](stability.md) | chug screen and acoustic frequencies |
+| [High-frequency stability](stability-high-frequency.md) | which acoustic modes could grow, cavities and baffles |
 
 ## Vehicle
 

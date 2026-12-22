@@ -32,6 +32,16 @@ injector:
 | `cone_deg` | full angle of the cone | every spray angle |
 | `nozzle_diameter`, `nozzle_length`, `chamber_diameter`, `inlet_count`, `inlet_diameter`, `arm_radius`, `inlet_length` | dimensions | every result that uses them |
 
+The other [element types](injector-types.md) take the fields of their passages.
+
+| Passage | Fields |
+|---|---|
+| Round holes | `cd`, `hole_diameter`, `hole_length` |
+| Ring | `cd`, `annulus_inner_diameter`, `annulus_outer_diameter` |
+| Pintle ports | `cd`, `slot_width`, `slot_height`, `hole_diameter`, `hole_count` |
+
+Beside `ox` and `fuel` you can give `recess` and `post_wall` for coaxial types, `impingement_distance` for jets that meet, and `pintle_diameter` and `skip_distance` for a pintle. A field that does not belong to the type is refused.
+
 **Flow and pressure drop.** The flow stays that of the engine. With a measured `cd` the pressure drop is the one needed for that flow,
 
 \[
@@ -51,7 +61,7 @@ Every sized injector has a `geometry` block with the same layout for every type.
 
 | Field | What it holds |
 |---|---|
-| `schema`, `type`, `source`, `units` | `type` is `coax_swirl` or `orifice` |
+| `schema`, `type`, `source`, `units` | `type` is `orifice` or one of the [element types](injector-types.md) |
 | `operating` | chamber pressure, mixture ratio, flows, number of elements |
 | `circuits.ox`, `circuits.fuel` | fluid, temperature, density, flow, pressure drop and its range, manifold pressure, \(C_d\), cone angle |
 | `element` | bore, length, inlets, post and recess of a swirl element, or the holes of an orifice injector |
@@ -59,6 +69,21 @@ Every sized injector has a `geometry` block with the same layout for every type.
 | `face`, `seals`, `ports` | plate, grooves and ports |
 | `checks`, `buildable` | the [layout checks](injector-layout.md#checks). `buildable` is null when nothing was checked |
 | `incomplete` | what a drawing still needs |
+
+For the types other than `coax_swirl` and `orifice`, `element.ox` and `element.fuel` each hold one passage. `shape` tells you its fields.
+
+| `shape` | Fields |
+|---|---|
+| `round` | `hole_count`, `hole_d_mm`, `hole_length_mm`, `area_mm2`, and `holes` with the position and direction of each |
+| `annulus` | `inner_d_mm`, `outer_d_mm`, `gap_mm`, `length_mm`, `area_mm2` |
+| `port` | `port`, `port_count`, `port_width_mm`, `port_height_mm`, `port_d_mm`, `port_angle_deg`, `area_mm2` |
+| `swirl` | position, `area_mm2` and the fields of a swirler |
+
+Positions are along the axes of the element. z is 0 at the face and grows into the chamber, and x points outwards on the face.
+
+### Drawings
+
+`bsep injector my_engine.yaml --svg my_injector.svg` draws the section, the element from below and the face. The app and the design report show the same drawing. It is made from the `geometry` block alone. A dimension that is missing is drawn dashed and named under the drawing. These are no drawings for a workshop.
 
 An orifice injector has no positions yet, so its `elements` list is empty. The field names are fixed by a test, and any change to them changes the schema name `bsep-injector-1`.
 

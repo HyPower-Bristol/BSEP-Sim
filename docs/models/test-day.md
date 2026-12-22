@@ -171,6 +171,8 @@ IPA cannot boil above 47.6 bar. At 40 bar the jacket outlet of the demo engine i
 
 A water test before the first fire finds the flow area of the injector. **T5 Cold flow** predicts the flow of each side against pressure drop. Flow each side at several pressures and enter the measured CdA under As-built.
 
+[Reduce a cold-flow test](injector-cold-flow.md) turns your readings into the CdA of each side.
+
 The fuel injector is sized for hot fuel from the jacket, which has a lower density than cold fuel. Water at the same pressure drop therefore flows faster than the design fuel flow. Compare the CdA and leave the flows aside.
 
 ## After the fire

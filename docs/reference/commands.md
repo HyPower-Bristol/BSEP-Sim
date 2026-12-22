@@ -99,7 +99,7 @@ bsep datasheet CONFIG [options]
 
 ### bsep injector
 
-Swirl injector sizing at the design point (config injector block).
+Injector sizing at the design point, every element type (config injector block).
 
 ```bash
 bsep injector CONFIG [options]
@@ -109,6 +109,8 @@ bsep injector CONFIG [options]
 |---|---|---|
 | `--elements ELEMENTS` | Element count(s) (overrides injector.n_elements) |  |
 | `-o, --out OUT` | JSON path (default runs/&lt;name>_injector.json) |  |
+| `--svg SVG` | Also write the element section and face drawing to this SVG file |  |
+| `--cstar` | Also compare the c\* efficiency input with reported values and the prediction |  |
 
 ### bsep orifice
 
@@ -496,6 +498,23 @@ bsep plan HARDWARE [options]
 | `--traces` | Predicted time traces (Pc, flows, thrust, wall and coolant temperatures) of each fire, as &lt;out>_traces.csv and in the HTML (start-up transient model, slow) |  |
 | `--jacket-hold JACKET_HOLD` | Size a jacket outlet orifice per Pc so the outlet holds this, bar abs (keeps IPA liquid at low Pc) |  |
 | `-o, --out OUT` | Output stem (writes .csv and .html) |  |
+
+### bsep coldflow
+
+Cold-flow test points to measured CdA, against the design.
+
+```bash
+bsep coldflow CONFIG POINTS [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `POINTS` | CSV of zero, line and test points | |
+| `--fluid FLUID` | WATER, IPA, ETHANOL, LOX, RP1 | `WATER` |
+| `--source SOURCE` | Name of the test, carried into the results (default: the file name) |  |
+| `-o, --out OUT` | JSON path (default runs/&lt;name>_coldflow.json) |  |
+| `--write-config WRITE_CONFIG` | Also write the config with the measured discharge coefficients to this YAML file |  |
+| `--accept REASON` | Use the coefficients although a check refuses them. The reason is recorded |  |
 
 ### bsep compare-fire
 

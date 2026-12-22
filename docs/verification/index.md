@@ -82,7 +82,8 @@ These results have no measured data behind them. The software marks them UNVALID
 - The hot-wall temperature of any fired engine.
 - Gas-side heat flux for LOx and alcohol above 26 bar.
 - Life, proof and burst of a printed IN718 chamber.
-- Chug limits for LOx and IPA.
+- Chug limits and high-frequency stability for LOx and IPA.
+- Injector elements other than the coaxial swirl element.
 - Side loads and thrust with a separated nozzle.
 - Decomposition and coking of IPA in the jacket.
 - Critical heat flux of IPA. The correlation was fitted to ethanol and has only been compared with the data it came from.
@@ -94,6 +95,7 @@ These results have no measured data behind them. The software marks them UNVALID
 | Ideal performance | RPA | within 0.07 % | [RPA](tca-rpa-crosscheck.md) |
 | Hottest point of the wall at the throat | 2-D finite elements | the march reads about 50 K low | [Wall in two dimensions](wall-2d-conduction.md) |
 | Stress on the hot face at the throat | 2-D finite elements | within 1 % | [Wall in two dimensions](wall-2d-conduction.md) |
+| Injector sizes and feed pressures | separate script | equal to the printed digits | [Injector results by hand](../models/injector-checks.md) |
 | Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
 | Pressure lost in a manifold | OpenFOAM | the CFD is 3.8 to 5.7 % above on one ring, outside its limit, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |

@@ -62,6 +62,23 @@ where \(R_{in}\) is the radius at which the inlets enter, \(r_{in}\) their radiu
 
 `min_web` is 1 mm unless you give it. That is an assumption, so ask whoever makes the plate.
 
+### Checks of the other element types
+
+The other [types](injector-types.md) use the same checks for the face, ports and seals. An element then takes up the circle that holds all its holes, nozzles or rings. These come on top.
+
+| Check | Types | Passes when |
+|---|---|---|
+| Metal between the holes of an element | round holes | at least `min_web`, at the face and along the drillings |
+| Hole diameter | holes and swirl inlets | at least `min_hole`, if given |
+| Gap of the ring | with a ring | still open when every `tolerance` adds up |
+| Ring clear of the post, and post wall | coaxial | the ring starts outside the post, and the wall is at least `min_post_wall` |
+| Recess | coaxial | not longer than the ring |
+| Metal between the two nozzles | `simplex_swirl` | at least `min_web` |
+| Metal between the ports | `pintle` | at least `min_web` at the bore |
+| Bore of the pintle over its ports | `pintle` | at least 1, if `pintle_wall` is given |
+
+### The demo engine
+
 The demo engine fails the check of the fuel inlets by 0.10 mm. With `rbar_in_fuel: 1.1` it passes them all, as the [injector guide](../guide/injector.md#the-fuel-inlets-cut-into-the-lox-post) shows.
 
 <a id="not-covered"></a>

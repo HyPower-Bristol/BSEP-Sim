@@ -345,13 +345,37 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `injector.n_elements` | Number of injector elements. Number of coaxial elements (no default: a design choice) |  | **Needed** |
+| `injector.n_elements` | Number of injector elements. Number of elements (no default: a design choice) |  | **Needed** |
+| `injector.type` | Element type: `coax_swirl`, `single_swirl`, `simplex_swirl`, `shear_coax`, `like_doublet`, `like_triplet`, `unlike_doublet`, `unlike_triplet`, `unlike_pentad`, `showerhead`, `pintle` |  | `coax_swirl` |
+| `injector.element.cd_ox` | Oxidiser discharge coefficient on the hole, slot or annulus area |  |  |
+| `injector.element.cd_fuel` | Fuel discharge coefficient |  |  |
+| `injector.element.l_over_d_ox` | Oxidiser hole length over diameter: gives the hole length, and the Cd of a square-edged hole when cd_ox is left out |  |  |
+| `injector.element.l_over_d_fuel` | Fuel hole length over diameter |  |  |
+| `injector.element.n2o_model` | N2o model: `nhne`, `spi`, `hem` |  | `nhne` |
+| `injector.element.spacing` | Like-impinging: distance between the two impingement points. Showerhead: between neighbouring holes. simplex_swirl: between the two nozzles, m (left out: the smallest that keeps the layout's smallest web) |  |  |
+| `injector.element.included_angle_deg` | Angle between the outermost jets, deg (SP-8089 recommends 60) |  | `60` |
+| `injector.element.free_length_over_d` | Free jet length to the impingement point over the smallest hole diameter (SP-8089: no more than 5 to 7) |  | `6` |
+| `injector.element.outer` | Propellant of the outer jets of a triplet or pentad: `ox`, `fuel` |  | `ox` |
+| `injector.element.angle_ox_deg` | Unlike doublet: angle of the oxidiser jet from the axis, deg (left out: the split that makes the combined spray axial) |  |  |
+| `injector.element.cant_deg` | Like-impinging: included angle between the two fans, deg (SP-8089: 41 for mixing, 0 near the wall) |  | `0` |
+| `injector.element.n_holes_ox` | Showerhead: oxidiser holes per element |  | `1` |
+| `injector.element.n_holes_fuel` | Showerhead: fuel holes per element |  | `1` |
+| `injector.element.cone_fuel_deg` | simplex_swirl: fuel full cone angle, deg |  |  |
+| `injector.element.center` | shear_coax and pintle: propellant in the middle: `ox`, `fuel` |  | `ox` |
+| `injector.element.annulus_length` | Length of the annulus, m |  |  |
+| `injector.element.pintle_diameter` | Pintle outer diameter, m |  |  |
+| `injector.element.pintle_wall` | Pintle sleeve wall, m |  |  |
+| `injector.element.n_ports` | Radial ports round the pintle (left out: one continuous gap) |  |  |
+| `injector.element.port` | Port shape when n_ports is given: `slot`, `hole` |  | `slot` |
+| `injector.element.blockage` | Slot width of all ports over the pintle circumference (slots only) |  |  |
+| `injector.element.port_angle_deg` | Port direction from the axis, deg (90 is radial) |  | `90` |
+| `injector.element.skip_distance` | Face to the first edge of the ports, m |  |  |
 | `injector.cone_ox_deg` | Full cone angle of the LOx sheet, from the free-surface formula, in degrees |  | `120.7` |
 | `injector.n_inlets_ox` | Tangential LOx inlets in each element |  | `2` |
 | `injector.n_inlets_fuel` | Tangential fuel inlets in each element |  | `3` |
 | `injector.rbar_in_ox` | LOx inlet arm radius / nozzle radius |  | `1` |
 | `injector.rbar_in_fuel` | Fuel inlet arm radius / nozzle radius |  | `1` |
-| `injector.t_post` | Wall of the LOx post with its clearance, m. No published value is held, so there is no default | m | **Needed** |
+| `injector.t_post` | Wall of the LOx post with its clearance, m. No published value is held, so there is no default | m |  |
 | `injector.resize_to_friction` | Also scale each swirler so the friction model gives the design pressure drop |  | yes |
 | `injector.layout.recess` | LOx post recess from the outer nozzle exit, m |  |  |
 | `injector.layout.post_wall` | LOx post wall at the tip, m |  |  |
@@ -359,9 +383,12 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.layout.min_web` | Smallest wall or web left between features, m (assumed 1 mm: a design choice, check it against the process) |  | `0.001` |
 | `injector.layout.min_hole` | Smallest hole the process can make, m |  |  |
 | `injector.layout.min_post_wall` | Thinnest LOx post wall the process can make, m |  |  |
+| `injector.layout.mixing_efficiency` | Mixing efficiency E_m of one element, from a cold-flow mixing test |  |  |
 | `injector.layout.rings[].n` | Elements on this ring |  | **Needed** |
 | `injector.layout.rings[].radius` | Ring radius, m (0 = centre) |  | **Needed** |
 | `injector.layout.rings[].angle_deg` | Angle of the first element, deg |  | `0` |
+| `injector.layout.rings[].ox_scale` | Oxidiser flow of an element on this ring, relative to the other rings |  | `1` |
+| `injector.layout.rings[].fuel_scale` | Fuel flow of an element on this ring, relative to the other rings |  | `1` |
 | `injector.layout.plate_outer_diameter` | Injector plate outer diameter, m |  |  |
 | `injector.layout.plate_thickness` | Injector plate thickness, m |  |  |
 | `injector.layout.seals[].name` | Name of the seal |  | **Needed** |
@@ -376,7 +403,7 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.layout.pressure_port.diameter` | Bore or boss diameter to keep clear, m |  | **Needed** |
 | `injector.external.source` | Who designed or measured the injector, and where it is recorded |  | **Needed** |
 | `injector.external.measured_fluid` | Fluid the discharge coefficient and cone angle were measured with |  |  |
-| `injector.external.ox.cd` | Measured discharge coefficient on the nozzle area pi R_n^2 |  |  |
+| `injector.external.ox.cd` | Measured discharge coefficient on the flow area: pi R_n^2 of a swirl nozzle, otherwise the total hole, slot or annulus area |  |  |
 | `injector.external.ox.cone_deg` | Measured full cone angle, deg |  |  |
 | `injector.external.ox.nozzle_diameter` | M |  |  |
 | `injector.external.ox.nozzle_length` | M |  |  |
@@ -385,7 +412,14 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.external.ox.inlet_diameter` | Tangential inlet hole diameter, m |  |  |
 | `injector.external.ox.arm_radius` | Distance of the inlet axis from the element axis, m |  |  |
 | `injector.external.ox.inlet_length` | M |  |  |
-| `injector.external.fuel.cd` | Measured discharge coefficient on the nozzle area pi R_n^2 |  |  |
+| `injector.external.ox.hole_diameter` | M |  |  |
+| `injector.external.ox.hole_length` | M |  |  |
+| `injector.external.ox.hole_count` | Ports round a pintle |  |  |
+| `injector.external.ox.slot_width` | Pintle slot width round the circumference, m |  |  |
+| `injector.external.ox.slot_height` | Pintle slot or gap height across the flow, m |  |  |
+| `injector.external.ox.annulus_inner_diameter` | M |  |  |
+| `injector.external.ox.annulus_outer_diameter` | M |  |  |
+| `injector.external.fuel.cd` | Measured discharge coefficient on the flow area: pi R_n^2 of a swirl nozzle, otherwise the total hole, slot or annulus area |  |  |
 | `injector.external.fuel.cone_deg` | Measured full cone angle, deg |  |  |
 | `injector.external.fuel.nozzle_diameter` | M |  |  |
 | `injector.external.fuel.nozzle_length` | M |  |  |
@@ -394,8 +428,30 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.external.fuel.inlet_diameter` | Tangential inlet hole diameter, m |  |  |
 | `injector.external.fuel.arm_radius` | Distance of the inlet axis from the element axis, m |  |  |
 | `injector.external.fuel.inlet_length` | M |  |  |
+| `injector.external.fuel.hole_diameter` | M |  |  |
+| `injector.external.fuel.hole_length` | M |  |  |
+| `injector.external.fuel.hole_count` | Ports round a pintle |  |  |
+| `injector.external.fuel.slot_width` | Pintle slot width round the circumference, m |  |  |
+| `injector.external.fuel.slot_height` | Pintle slot or gap height across the flow, m |  |  |
+| `injector.external.fuel.annulus_inner_diameter` | M |  |  |
+| `injector.external.fuel.annulus_outer_diameter` | M |  |  |
 | `injector.external.recess` | LOx post recess, m |  |  |
 | `injector.external.post_wall` | LOx post wall at the tip, m |  |  |
+| `injector.external.impingement_distance` | Face to impingement point along the axis, m |  |  |
+| `injector.external.pintle_diameter` | M |  |  |
+| `injector.external.skip_distance` | Pintle: face to the first edge of the ports, m |  |  |
+| `injector.high_frequency.n` | Combustion interaction index. Without it SP-194's correlation |  |  |
+| `injector.high_frequency.tau` | Sensitive time lag, s. Without it SP-194's correlation |  |  |
+| `injector.high_frequency.amplitude` | Pressure amplitude over chamber pressure for the cavity resistance. SP-8113 asks for 0.1 to 1 |  | `0.1` |
+| `injector.high_frequency.cavity.area_fraction` | Open area of all cavities over the injector face area |  | **Needed** |
+| `injector.high_frequency.cavity.depth` | Cavity depth, m |  | **Needed** |
+| `injector.high_frequency.cavity.aperture_area_ratio` | Opening area over cavity cross-section, 1 for a plain slot |  | `1` |
+| `injector.high_frequency.cavity.aperture_length` | Length of the neck, m, 0 for a plain slot |  | `0` |
+| `injector.high_frequency.cavity.aperture_diameter` | Opening diameter or slot width, m, for the end correction |  |  |
+| `injector.high_frequency.cavity.sound_speed` | Sound speed of the gas in the cavity, m/s. Without it half the chamber value, as in the LM ascent engine |  |  |
+| `injector.high_frequency.baffle.blades` | Number of radial blades |  | **Needed** |
+| `injector.high_frequency.baffle.length` | Blade length from the face, m |  | **Needed** |
+| `injector.high_frequency.baffle.hub` | A ring joins the blades |  | no |
 
 ## `orifice_injector`
 
@@ -407,6 +463,7 @@ An injector with plain holes. See [Orifices and N2O](../models/injector-n2o.md).
 | `orifice_injector.n_holes_fuel` | Number of fuel holes |  | **Needed** |
 | `orifice_injector.cd_ox` | Discharge coefficient of the oxidiser holes |  | **Needed** |
 | `orifice_injector.cd_fuel` | Discharge coefficient of the fuel holes |  | **Needed** |
+| `orifice_injector.cd_source` | Where the discharge coefficients come from, for example a cold-flow test |  |  |
 | `orifice_injector.n2o_model` | Flow model for boiling nitrous oxide: `nhne`, `spi`, `hem` |  | `nhne` |
 
 ## `losses`

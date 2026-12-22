@@ -3,12 +3,12 @@ stage: injector
 facts:
   Decides: Number of elements, injector pressure drop, LOx post wall and spray angle
   Gives: Element sizes, spray angles, positions on the face, pressure needed upstream, chug screen and acoustic frequencies
-  Command line: "`bsep injector`, `bsep orifice`"
-  Theory: "[Swirl elements](../models/injector-swirl.md), [Coaxial sheets](../models/injector-coax-swirl.md), [Face layout](../models/injector-layout.md), [Combustion stability](../models/stability.md)"
+  Command line: "`bsep injector`, `bsep coldflow`, `bsep orifice`"
+  Theory: "[Element types](../models/injector-types.md), [Swirl elements](../models/injector-swirl.md), [Coaxial sheets](../models/injector-coax-swirl.md), [Face layout](../models/injector-layout.md), [Combustion stability](../models/stability.md)"
 ---
 # Injector
 
-This stage sizes the elements that spray the propellants into the chamber. The main type is a coaxial swirl element with LOx in the centre and fuel around it. Plain holes are sized as well. Use the result as the starting size for a water flow test.
+This stage sizes the elements that spray the propellants into the chamber. The default is a coaxial swirl element with LOx in the centre and fuel around it. You can choose [another type](#other-types-of-element). Use the result as the starting size for a water flow test.
 
 <figure markdown>
 ![The Injector stage with the element table and its inputs](../img/app/injector.webp)
@@ -68,8 +68,8 @@ Thinner films break into smaller drops. Smaller holes are harder to make and eas
 ## Results
 
 <figure markdown>
-![The element table and the spray card with films, air cores and held cold-flow residuals](../img/app/injector-elements.webp)
-<figcaption>Element sizes, films and the effect of the errors seen on real elements.</figcaption>
+![The element table with the list of types, and a section through one element](../img/app/injector-elements.webp)
+<figcaption>Element sizes and a section to scale. The films and the effect of the errors seen on real elements follow below on the same card.</figcaption>
 </figure>
 
 | Result | What to look for |
@@ -110,6 +110,18 @@ The same card shows how much the flow changes when a dimension is off by 0.01 mm
 
 **Face layout** places the elements and measures the metal between them, to the chamber wall, and to the igniter and seals if you give them. A layout that cannot be built says which input to change. The [layout page](../models/injector-layout.md) lists every check.
 
+### Gas at the wall
+
+If the outer elements get more fuel, the gas beside the wall is colder. **Gas at the wall** estimates how much the wall gains. On the demo engine, 1.2 times the fuel in the outer five elements lowers the peak from 1,163 to 1,133 K. The estimate has been far off in one published test, so do not count on it. See [Gas at the wall](../models/injector-wall-mixture.md).
+
+### Is the efficiency realistic?
+
+**c\* efficiency** puts the value you entered on the Combustion stage beside published values for the same type of element. [This page](../models/injector-cstar-link.md) lists them.
+
+### Other types of element
+
+The type list offers impinging jets, a showerhead, shear and single swirl coaxial elements, two swirlers side by side and a pintle. Each one is sized, drawn and checked on the face in the same way. None has been compared with a test, so cold-flow one element before you make the injector. [Element types](../models/injector-types.md) helps you choose.
+
 ### Use an injector you already have
 
 Under **Finished injector** you can enter a measured discharge coefficient, cone angle or dimensions. The engine then uses those in place of the sized ones. See [Finished injectors](../models/injector-geometry.md).
@@ -125,7 +137,7 @@ The **Orifice calculator** works for any liquid or gas and does not depend on th
 <figcaption>Predicted water flow through each circuit. Compare it with the stand before the first fire.</figcaption>
 </figure>
 
-Flow each circuit separately and record the flow at several pressures. Enter the measured CdA in [test mode](walkthrough-test.md), and the predictions use it from then on.
+Flow each circuit separately and record the flow at several pressures. **Cold-flow test** on this stage, or `bsep coldflow`, turns the readings into a CdA. It takes off the zero reading and the loss in the line, and can put the result into the design. [Reduce a cold-flow test](../models/injector-cold-flow.md) shows how.
 
 ## Stability
 
@@ -136,7 +148,7 @@ Flow each circuit separately and record the flow at several pressures. Enter the
 
 **Chug** is a slow oscillation in which chamber pressure and propellant flow drive each other. The gain sum measures how strongly they are coupled. Below 1 the engine is stable for any delay between injection and burning. Above 1 the answer depends on that delay, which is not known for LOx and IPA.
 
-**Chamber modes** are the frequencies at which the gas can ring. Compare them with a pressure recording. The predictions were 3 to 27 % above the peaks measured in published test chambers. The software does not predict whether a mode will grow.
+**Chamber modes** are the frequencies at which the gas can ring. Compare them with a pressure recording. The predictions were 3 to 27 % above the peaks measured in published test chambers. The **High-frequency screen** says which modes the combustion could drive, and what a cavity or baffle would change. It is a way to rank designs, and only a test shows that an engine is stable. See [High-frequency stability](../models/stability-high-frequency.md).
 
 ## When a check fails
 
