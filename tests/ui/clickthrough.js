@@ -58,7 +58,7 @@
       if (i % parts !== part || r.head || (r.hide && r.hide())) continue;
       done.rows++; window.__ct.cur = stage + ' ' + r.k;
       const tr = document.querySelector(sel(r));
-      const field = tr && tr.querySelector('td.v input, td.v select');
+      const field = tr && tr.querySelector('td.v input:not([type=radio]), td.v select');
       if (field && field.tagName === 'SELECT') {
         for (const v of [...field.options].map(o => o.value)) {
           step = stage + ' ' + r.k + ' = ' + v;
@@ -72,7 +72,7 @@
           const el = document.querySelector(sel(r) + ' td.v input'); if (!el) break;
           const kind = CAE.rowKindOf(r), R = CAE.rowRange(r), x = parseFloat(v), si = kind && KIND[kind] ? KIND[kind].from(x) : x, before = JSON.stringify(engine.cfg);
           if (!R) note('RANGE at entry: none');
-          el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await settle(); look(); done.inputs++;
+          el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await settle(); look(); done.inputs++;
           if (R && isFinite(x) && (si < R[0] || si > R[1])) { if (!document.querySelector('tr.ferr')) note('RANGE at entry: no message'); if (JSON.stringify(engine.cfg) !== before) note('RANGE at entry: the value was taken'); }
         }
         await reset();
@@ -89,7 +89,7 @@
         radio.click();
         /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered, and an input that is blank or zero has none to offer */
         const boxes = [...radio.closest('.rad').querySelectorAll('[data-mm]')], key = CAE.rowKeyOf(r), kind = CAE.rowKindOf(r);
-        boxes.forEach(b => { if (st === 'range' && b.value) return; if (st === 'range' && isNum(CAE.rowVal(r)) && CAE.rowVal(r) !== 0) note('RANGE offers no span'); else b.value = b.dataset.mm === 'max' ? '2' : '1'; });
+        boxes.forEach(b => { if (st === 'range' && b.value) return; if (st === 'range' && isNum(CAE.rowVal(r)) && CAE.rowVal(r) !== 0) note('RANGE offers no span'); else { const hi = b.dataset.mm === 'max', to = v => (kind && KIND[kind] ? KIND[kind].to(v) : v), R = st === 'range' && CAE.rowRange(r), lo = R && to(R[0]), up = R && to(R[1]); b.value = !R || (lo <= 1 && up >= 2) ? (hi ? '2' : '1') : String(sig(lo + (up - lo) * (hi ? 0.5 : 0.25), 4)); } });
         const typed = boxes.map(b => [b.dataset.mm, num(b.value)]);
         const ok = button('OK'); if (!ok) continue;
         ok.click(); await settle(); done.states++;

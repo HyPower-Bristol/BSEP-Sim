@@ -274,7 +274,7 @@ def _other_injector(doc, inj):
     bad = [c for c in inj["geometry"]["checks"] if not c["ok"]]
     doc.p("Face layout: " + ("the checks held pass." if not bad else "cannot be built: " + "; ".join(
         f"{c['name']} {c['value']:.2f} against {c['limit']:.2f} {c['unit']}" for c in bad) + "."))
-    doc.fig("injector", drawing.sheet(inj["geometry"]), "Element section and injector face, drawn from the geometry block.")
+    doc.fig("injector", drawing.sheet(inj["geometry"]), "Element section and injector face, drawn from the geometry block.", "injector-types")
     ch = inj["chug"]
     doc.p(f"Chug (Wenzel-Szuch): gain sum {ch['gain_sum']:.3f}; unconditionally stable: "
           f"{'yes' if ch['unconditionally_stable'] else 'no'}.")

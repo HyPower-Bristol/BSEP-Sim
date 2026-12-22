@@ -46,7 +46,7 @@
     if (f.mode === 'c') r.push(S('pc', SY.pc, 'P', { wk: 'balance', dp: 5, basis: 'abs' }), S('of', SY.of, '', { wk: 'balance' }));
     else if (f.mode === 'b') r.push(S('pf', 'Fuel delivery', 'P', { wk: 'balance', basis: 'abs' }), S('po', 'LOx delivery', 'P', { wk: 'balance', basis: 'abs' }));
     else r.push(S('mf', SY.md + ' fuel', 'M', { wk: 'balance', get: () => (f.mf != null ? f.mf : m1 && m1.perf.mdot_fuel), dp: 5 }), S('mo', SY.md + ' LOx', 'M', { wk: 'balance', get: () => (f.mo != null ? f.mo : m1 && m1.perf.mdot_ox), dp: 5 }));
-    r.push(S('burn', 'Burn time', '', { unit: 's', dp: 4, wk: 'test-plan' }), S('fuelT', 'Fuel inlet T', 'T', { wk: 'balance' }), S('oxT', 'LOx inlet T', 'T', { opt: true, ph: C.T(90.17, 2), wk: 'balance' }),
+    r.push(S('burn', 'Burn time', '', { unit: 's', dp: 4, wk: 'test-plan' }), S('fuelT', 'Fuel inlet T', 'T', { wk: 'balance' }), S('oxT', 'LOx inlet T', 'T', { opt: true, ph: kd('T', 90.17, 2), wk: 'balance' }),
       S('pamb', 'Ambient p', 'P', { wk: 'balance', basis: 'abs' }),
       { id: 'f.eta', lab: 'c* efficiency', wk: 'perf', text_in: true, get: () => f.eta, set: v => { f.eta = v; }, opt: true, ph: tagFor('eta_cstar') ? 'inferred ' + sig(calApplied().eta_cstar.value, 4) : 'design', tag: tagFor('eta_cstar'), unit: '', rowcls: '' },
       S('cf', 'Coolant fraction', '', { opt: true, ph: '1', wk: 'balance' }), S('hf', 'Heat-load factor', '', { opt: true, ph: tagFor('heat_factor') ? 'inferred ' + sig(calApplied().heat_factor.value, 3) : '1', tag: tagFor('heat_factor'), wk: 'heat-load' }),
