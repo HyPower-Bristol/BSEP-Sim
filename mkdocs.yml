@@ -231,6 +231,7 @@ nav:
           - Bartz against calorimeter data: verification/bartz-calorimeter.md
           - Published copper chambers: verification/copper-chamber-tests.md
           - Copper chambers fired to failure: verification/copper-chamber-life.md
+          - Second opinions on three wall checks: verification/structures-checks.md
           - Wall heat flux on heated air: verification/gas-wall-validation.md
           - CFD of a cooled nozzle: verification/gas-side-cfd.md
       - Cooling:
