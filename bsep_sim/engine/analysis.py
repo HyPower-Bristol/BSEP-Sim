@@ -220,8 +220,9 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     res.summary.update(r_t_mm=r_t * 1e3, d_t_mm=2e3 * r_t, r_c_mm=float(con.r[0]) * 1e3, r_e_mm=float(con.r[-1]) * 1e3,
                        length_mm=(con.x_exit - con.x_injector) * 1e3, l_star_m=con.l_star(), mdot=mdot, mdot_fuel=mf,
                        mdot_ox=mo, thrust_sl=thrust, isp_sl=isp_sl, cstar=cstar, cf_amb=res.cf_amb, tc_ideal=perf.tc)
-    from bsep_sim.engine import propellants
+    from bsep_sim.engine import propellants, size_limits
     propellants.assess(res)
+    res.flags += ["SIZE: " + size_limits.text(r) for r in size_limits.check(con, cfg.limits) if not r["ok"]]
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
@@ -335,6 +336,20 @@ def _nozzle(res):
         res.flags.append(f"divergence lambda {lam:.4f} GIVEN for this contour (chamber.lambda_div: a modified nozzle, "
                          "basis in the nozzle-change record)"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+    elif cfg.chamber.contour_xr:
+        from bsep_sim.geometry import rao
+        c, con = cfg.chamber, res.contour
+        i = int(np.argmin(con.r))
+        try:
+            w = rao.wall_flow_cached(round(moc_gamma(cfg), 5), round(c.r1_over_rt, 6), tuple((con.x[i:] / con.r_t).tolist()), tuple((con.r[i:] / con.r_t).tolist()))
+            lam = min(w["lambda_div"], 1.0)
+            pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, c.eps, o.ipa_dfh_source, o.frozen, o.prop)
+            cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
+            res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0, wall_flow_mass_err=w["mass_err"], wall_flow_force_err=w["force_err"])
+            res.flags.append(f"divergence lambda {lam:.4f} from the characteristics along the imported wall, mass check {w['mass_err']:+.2%}, force check {w['force_err']:+.2%}"
+                             + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
+        except ValueError as e:
+            res.flags.append(f"divergence loss of the imported contour not worked out: {e}. The 2-D Euler solver gives it")
     elif toc_r is not None:
         c, lam = cfg.chamber, toc_r["lambda_div"]
         pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, c.eps, o.ipa_dfh_source, o.frozen, o.prop)

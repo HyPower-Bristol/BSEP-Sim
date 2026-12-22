@@ -146,7 +146,8 @@
   /* ===================================================== 2 Nozzle and chamber ===================================================== */
   ST.nozzle = {
     html: () => skeleton(
-      card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act" id="bellAct"></div><div id="ch-contour"></div>')
+      card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act" id="bellAct"></div><div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
+      + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
       + card('sec-losses', 'delivered', 'Performance and losses', '', '<div id="lossTbl"></div>')
@@ -164,6 +165,7 @@
       const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
       ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
       if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
+      C.sizeCard(g); C.contourFileRow();
       const xr = [m.xmin, m.xmax];
       C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
       const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
@@ -180,6 +182,42 @@
       C.chart(host, { h: 150, series: ser, unit: 's', xlab: xl, dec: 0, marks, tipTitle: x => fmt(x, 2) });
     }
   };
+
+  /* ---- size limits and a contour from a file ---- */
+  const SZ = [['throat_diameter', 'min', 'Throat Ø, at least', 'd_t', 'Throat diameter'], ['exit_diameter', 'max', 'Exit Ø, at most', 'd_e', 'Exit diameter'], ['length', 'max', 'Injector face to exit, at most', 'length', 'Injector face to exit']];
+  C.sizeCard = g => {
+    const f = q('#szForm'), o = q('#szOut2'), L = engine.cfg.limits || {}; if (!f) return;
+    if (!f.contains(document.activeElement)) f.innerHTML = '<table class="q mt"><tr class="gh"><th>Limit, ' + ku('Lmm') + '</th><th class="n">Now</th><th class="n">Limit</th><th class="n">Result</th></tr>' + SZ.map(([k, side, lab, gk]) => {
+      const v = (L[k] || {})[side], ok = v == null ? null : side === 'min' ? g[gk] >= v * (1 - 1e-9) : g[gk] <= v * (1 + 1e-9);
+      return '<tr><td class="sy">' + wk('size-limits', lab) + '</td><td class="n">' + kd('Lmm', g[gk], 2) + '</td><td class="n"><input data-sz="' + k + '" size="7" inputmode="decimal" aria-label="' + lab + '" placeholder="none" value="' + (v == null ? '' : sig(KIND.Lmm.to(v), 6)) + '"></td><td class="n">' + (ok == null ? '-' : '<span class="st-pill">' + GL[ok ? 'pass' : 'fail'] + (ok ? 'Fits' : 'Too ' + (side === 'min' ? 'small' : 'large')) + '</span>') + '</td></tr>'; }).join('') + '</table>';
+    const t = A.szFit; q('#szFit').disabled = !SZ.some(z => (L[z[0]] || {})[z[1]] != null) || !!(t && t.busy);
+    o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out what fits') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : t.v !== engine.s.v ? '<div class="hint">The design changed. Press What would fit.</div>' : '<ul class="flags">' + t.d.advice.map(x => '<li>' + H(x) + '</li>').join('') + '</ul>';
+  };
+  C.contourFileRow = () => {
+    const c = engine.cfg.chamber, m = q('#ctMsg'), b = q('#ctBack'); if (!m) return; b.hidden = !(c.contour_xr && A.drawn);
+    if (A.ctErr) m.textContent = A.ctErr; else m.textContent = c.contour_xr ? 'From ' + (c.contour_file || 'a file') + ', ' + c.contour_xr.length + ' points. Throat, area ratio, contraction and L* are read from it.' : 'CSV with x and r (mm unless a unit is picked), or DXF';
+  };
+  document.addEventListener('change', async e => {
+    const el = e.target; if (el.dataset && el.dataset.sz) {
+      const z = SZ.find(s => s[0] === el.dataset.sz), s = el.value.trim(), n = num(s); if (s !== '' && !(isNum(n) && n > 0)) { el.classList.add('bad'); return; }
+      const L = JSON.parse(JSON.stringify(engine.cfg.limits || {})); if (s === '') delete L[z[0]]; else L[z[0]] = { [z[1]]: KIND.Lmm.from(n), unit: 'm', label: z[4], source: 'entered for this design' };
+      el.blur(); engine.edit('limits', Object.keys(L).length ? L : null); C.noteChange(); return;
+    }
+    if (el.id !== 'ctIn') return; const f = el.files[0]; if (!f) return; el.value = ''; A.ctErr = null; q('#ctMsg').textContent = 'Reading ' + f.name;
+    try {
+      const r = await fetch('/api/upload/contour?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'upload failed');
+      const d = await engine.run('contour_import', Object.assign({ file: j.name }, q('#ctUnit').value ? { unit: q('#ctUnit').value } : {}));
+      if (!engine.cfg.chamber.contour_xr) A.drawn = JSON.parse(JSON.stringify(engine.cfg.chamber));
+      if (Object.keys(engine.states).length) engine.clearStates();
+      engine.edit('chamber', d.chamber); C.noteChange(); C.log('Contour read from ' + d.file + ', ' + d.n + ' points.');
+    } catch (er) { A.ctErr = er.message; C.log('Contour: ' + er.message, 'e'); }
+    C.pageRefresh(true);
+  });
+  document.addEventListener('click', async e => {
+    if (e.target.closest('#ctUp')) q('#ctIn').click();
+    if (e.target.closest('#ctBack') && A.drawn) { engine.edit('chamber', A.drawn); A.drawn = null; C.noteChange(); }
+    if (e.target.closest('#szFit')) { const v = engine.s.v; A.szFit = { busy: true }; C.pageRefresh(true); try { A.szFit = { d: await engine.run('size_fit', {}), v }; } catch (er) { A.szFit = { err: er.message }; } C.pageRefresh(true); }
+  });
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (b && b.dataset.act === 'run') C.runStale();

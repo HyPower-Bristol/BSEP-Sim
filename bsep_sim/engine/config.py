@@ -79,6 +79,7 @@ class Chamber(_M):
                                     "frozen chamber gamma, the value the 2-D Euler check uses")
     moc_start: Literal["transonic", "uniform"] = Field("transonic", description="start of the characteristic net (tic): the curved "
                                                        "transonic flow of the throat arc, or uniform flow at Mach 1.01")
+    contour_file: str | None = Field(None, description="name of the file contour_xr was read from (a record only)")
     lambda_div: float | None = Field(None, gt=0, le=1.0, description="divergence efficiency GIVEN for an imported or "
                                      "modified contour (bsep_sim.nozzle.extension sets it, with its basis, for a "
                                      "nozzle extension, cut-back or swap); None = the parabola Fig 4-12 node, or none")
@@ -118,6 +119,9 @@ class Chamber(_M):
             k = rs.index(min(rs))
             if k in (0, len(rs) - 1) or rs[0] <= rs[k] or rs[-1] <= rs[k]:
                 raise ValueError("contour_xr: the throat (minimum radius) must lie inside the contour, with a larger radius at both ends")
+            got = (rs[-1] / rs[k]) ** 2
+            if abs(self.eps / got - 1) > 0.02:
+                raise ValueError(f"eps {self.eps:g} does not match the imported contour, which has {got:.3f}")
         return self
 
 

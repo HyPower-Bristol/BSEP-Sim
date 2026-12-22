@@ -359,3 +359,123 @@ def bell(g, R1, R2, eps, L, n=64):
                 lambda_div=(F - p1 * Ae) / (mom1 * Ae), cf_1d=(p1 + mom1) * eps, pa_opt=pa, slip=slip,
                 mass_err=(m_in + m_de) / m0 - 1, force_err=(F_in + F_de) / F - 1, wall=W,
                 net=dict(kernel=[ln[:, :2] for ln in lines if ln[0, 2] < th_b], turning=[k[:, :2] for k in net], BD=BD[:, :2], DE=d_e[:, :2]))
+
+
+# --- a given wall -------------------------------------------------------------------------------------------------------------------------
+
+def wall_flow(g, R1, x, r, n=32, dth=math.radians(0.5), dx=0.06, gap=0.02):
+    """Flow along a wall that is given (the direct problem): x from the throat and r in throat radii, r = 1 at x = 0. Returns a dict with
+    the wall points (x, r, theta, nu), lambda_div, cf_vac, cd, the mass and force closure at the last whole characteristic, and the number of
+    crossings. Where characteristics of one family meet, which is a weak compression wave, they are merged and the flow stays isentropic. A strong
+    shock shows as a poor closure."""
+    from scipy.interpolate import PchipInterpolator
+    x, r = np.asarray(x, float), np.asarray(r, float)
+    keep = [0]
+    for i in range(1, len(x)):                               # points closer than `gap` throat radii only carry rounding
+        if x[i] - x[keep[-1]] >= gap or i == len(x) - 1:
+            keep.append(i)
+    x, r = x[keep], r[keep]
+    if len(x) < 6 or abs(x[0]) > 1e-9 or abs(r[0] - 1) > 1e-6 or r[-1] <= 1.05:
+        raise ValueError("the wall must run from the throat (x = 0, r = 1) to a larger exit radius")
+    f, G, end = PchipInterpolator(x, r), moc._Gas(g), float(x[-1])
+    s = f.derivative()
+
+    def on_wall(p1):
+        p3 = None
+        for _ in range(4):
+            tp = p1[2] + p1[4] if p3 is None else 0.5 * (p1[2] + p1[4] + p3[2] + p3[4])
+            Qp = moc._avg(moc._q(p1, 1), None if p3 is None else moc._q(p3, 1))
+            m = math.tan(tp)
+            h = lambda q: float(f(q)) - (p1[1] + m * (q - p1[0]))
+            a = max(p1[0], 0.0)
+            if h(a) <= 0:
+                return "drop"
+            if h(end) > 0:
+                return None                                  # meets the wall beyond the exit
+            xw = brentq(h, a, end, xtol=1e-12)
+            th = math.atan(float(s(xw)))
+            p3 = G.pt(xw, float(f(xw)), th, th - ((p1[2] - p1[3]) - Qp * (xw - p1[0])))
+        return p3
+    line = [G.pt(*p) for p in start_line(g, R1, n)]
+    m0, F0 = (float(c[-1]) for c in _flux(start_line(g, R1, 192), g, -1))
+    wall, whole, axis, merged = [line[0][:4]], None, True, 0
+    for _ in range(4000):
+        w, src, lo, hi = on_wall(line[1]), line[2:], 0.0, 1.0
+        while isinstance(w, str) and len(line) > 2:           # the first inner point has run into the wall
+            merged += 1
+            line = [line[0]] + line[2:]
+            w, src = on_wall(line[1]), line[2:]
+        far = lambda q: q is None or abs(q[2] - line[0][2]) > dth or q[0] - line[0][0] > dx * line[0][1]
+        if far(w):
+            src, w = line[1:], None
+            for _ in range(30):
+                c = 0.5 * (lo + hi)
+                q = on_wall(G.pt(*[line[0][k] + c * (line[1][k] - line[0][k]) for k in range(4)]))
+                if far(q):
+                    hi = c
+                else:
+                    lo, w = c, q
+                    if hi - lo < 0.2 * lo:
+                        break
+        if w is None or w[0] <= line[0][0] + 1e-12:
+            break
+        nxt = [w]
+        joined = False
+        for j, p in enumerate(src):
+            q = moc._interior(G, p, nxt[-1])
+            while q[0] <= nxt[-1][0] + 1e-9 and len(nxt) > 1:  # two left-running lines have met: the earlier one ends here
+                merged += 1
+                nxt.pop()
+                q = moc._interior(G, p, nxt[-1])
+            if q[0] <= p[0] + 1e-9:                           # the line has met the right-running one before it and goes on along it
+                merged += 1
+                nxt += src[j:]
+                joined = True
+                break
+            nxt.append(q)
+            if q[0] > end:                  # nothing downstream of the exit plane reaches the wall
+                axis = False
+                break
+        if axis and not joined:
+            nxt.append(moc._axis(G, nxt[-1]))
+            whole = len(wall), np.array([p[:4] for p in nxt])
+        line = nxt
+        wall.append(w[:4])
+        if end - w[0] < 1e-6 or len(line) < 2:
+            break
+    W = np.array(wall)
+    if end - W[-1, 0] > 0.15 * W[-1, 1]:
+        raise ValueError(f"the net stopped at x = {W[-1, 0]:.2f} of {end:.2f} throat radii")
+    if W[-1, 0] < end:                                        # the last short step, with the last pressure gradient
+        a, b = W[-2], W[-1]
+        t = (end - b[0]) / max(b[0] - a[0], 1e-9)
+        W = np.vstack([W, [end, float(f(end)), math.atan(float(s(end))), b[3] + min(t, 1.0) * (b[3] - a[3])]])
+    pw = (1 + (g - 1) / 2 * _mach(W[:, 3], g) ** 2) ** (-g / (g - 1))
+    F = F0 + np.concatenate([[0.0], np.cumsum(0.5 * (pw[1:] + pw[:-1]) * math.pi * np.diff(W[:, 1] ** 2))])
+    eps = W[-1, 1] ** 2
+    M1 = brentq(lambda M: moc._flow(M, g)[2] * eps * math.pi - m0, 1.0001, 40.0)
+    p1, mom1, _ = moc._flow(M1, g)
+    out = dict(merged=merged, points=sum(1 for _ in W) * n, wall=W, cf_vac=F[-1] / math.pi, cd=m0 / sonic_mass(g), lambda_div=(F[-1] / math.pi - p1 * eps) / (mom1 * eps), mach_e=float(_mach(W[-1, 3], g)))
+    if whole:
+        m, q = (float(c[-1]) for c in _flux(whole[1], g, -1))
+        out.update(mass_err=m / m0 - 1, force_err=q / F[whole[0]] - 1)
+    return out
+
+
+CLOSURE = 0.003        # largest mass or force error of an accepted net, of the throat flow: about 0.003 on lambda
+
+
+@functools.lru_cache(maxsize=16)
+def wall_flow_cached(g, R1, x, r):
+    """wall_flow on the first grid that gets through: near-tangent crossings can stop one grid and pass the next."""
+    err = None
+    for kw in ({}, dict(gap=0.01), dict(n=48), dict(n=24, dth=math.radians(0.75)), dict(n=40, gap=0.04)):
+        try:
+            w = wall_flow(g, R1, x, r, **kw)
+        except ValueError as e:
+            err = err or e
+            continue
+        if max(abs(w.get("mass_err", 1.0)), abs(w.get("force_err", 1.0))) <= CLOSURE:
+            return w
+        err = err or ValueError(f"the characteristics close only to {max(abs(w.get('mass_err', 1.0)), abs(w.get('force_err', 1.0))):.1%} (likely a shock from the wall)")
+    raise err

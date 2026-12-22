@@ -348,6 +348,16 @@ def parser():
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
     from bsep_sim.cad.cli import add_cli as _add_cad
     _add_cad(sub)
+    im = sub.add_parser("contour", help="replace the gas-side wall of a design by one read from a CSV or DXF file, and analyse it")
+    im.add_argument("config")
+    im.add_argument("file", help="CSV (x, r) or ASCII DXF, injector face to exit")
+    im.add_argument("--unit", choices=["m", "mm", "in", "auto"], default=None, help="unit of the file (default mm for a CSV, the header's unit for a DXF)")
+    im.add_argument("-o", "--save", default=None, metavar="YAML", help="save the design with this contour, for bsep run and the app")
+    sz = sub.add_parser("size", help="throat, exit and length against what can be made, and what would fit")
+    sz.add_argument("config")
+    sz.add_argument("--min-throat", type=float, metavar="MM", help="smallest throat diameter that can be made")
+    sz.add_argument("--max-exit", type=float, metavar="MM", help="largest exit diameter")
+    sz.add_argument("--max-length", type=float, metavar="MM", help="largest length from injector face to exit")
     ex = sub.add_parser("export", help="contour (CSV, DXF), cooling channels (CSV, DXF layers) and STL of the gas volume, liner and channels")
     ex.add_argument("config")
     ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
@@ -811,6 +821,33 @@ def _dispatch(a, cfg):
         out.parent.mkdir(parents=True, exist_ok=True)
         _write_csv(out, rows)
         print(f"\nwritten to {out}")
+    elif a.cmd == "contour":
+        from bsep_sim.engine.hardware import import_contour
+        new = import_contour(cfg, a.file, a.unit)
+        c, res = new.chamber, _analyze(new, run_regen=False)
+        s = res.summary
+        print(f"contour from {c.contour_file}: {len(c.contour_xr)} points")
+        for k, v in (("throat diameter", f"{s['d_t_mm']:.3f} mm"), ("exit diameter", f"{2 * s['r_e_mm']:.3f} mm"), ("injector face to exit", f"{s['length_mm']:.2f} mm"),
+                     ("area ratio", f"{c.eps:.4f}"), ("contraction ratio", f"{c.contraction:.4f}"), ("L*", f"{s['l_star_m']:.4f} m"),
+                     ("upstream throat radius", f"{c.r1_over_rt:.3f} throat radii (fitted)"), ("thrust, sea level", f"{s['thrust_sl']:.0f} N"),
+                     ("divergence efficiency", f"{s['lambda_div']:.4f}" if "lambda_div" in s else "NOT CHECKED")):
+            print(f"  {k:<24} {v}")
+        _flags(res.flags)
+        if a.save:
+            import yaml
+            Path(a.save).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.save).write_text(yaml.safe_dump(new.model_dump(mode="json"), sort_keys=False), encoding="utf-8")
+            print(f"\nsaved {a.save}")
+    elif a.cmd == "size":
+        from bsep_sim.engine import size_limits as sl
+        lim = {k: {side: v / 1e3} for k, side, v in (("throat_diameter", "min", a.min_throat), ("exit_diameter", "max", a.max_exit), ("length", "max", a.max_length)) if v is not None}
+        r = sl.fit(cfg, lim)
+        if not r["rows"]:
+            raise ValueError("no size limit: give --min-throat, --max-exit or --max-length, or put them in the limits block of the design")
+        for x in r["rows"]:
+            print(f"  {x['label']:<24} {x['value'] * 1e3:9.2f} mm   {'at least' if x['side'] == 'min' else 'at most '} {x['limit'] * 1e3:9.2f} mm   {'fits' if x['ok'] else 'DOES NOT FIT'}")
+        for t in sl.advice(r):
+            print("  " + t)
     elif a.cmd == "export":
         from bsep_sim.engine.analysis import _where, build_channels
         from bsep_sim.geometry import export

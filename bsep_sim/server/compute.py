@@ -22,6 +22,7 @@ import numpy as np
 
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.engine import size_limits
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
@@ -345,11 +346,11 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
                                            rib_tip_mm=np.asarray(cols["rib_tip"]) * 1e3, roof_deg=cols["roof_deg"], points=n),
                              printability=pr))
     feed = _feed_no_jacket(cfg, res)
-    values = dict(l_star=geom["l_star"])
+    values = dict(l_star=geom["l_star"], throat_diameter=geom["d_t"], exit_diameter=geom["d_e"], length=geom["length"])
     prop = {k: s[k] for k in ("n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin") if k in s}
     out = dict(tier=1, perf=perf, propellant=prop, geometry=geom, circuits=circuits, feed=feed, within_limits=bool(printable),
                flags=flags + [f for f in res.flags if not f.startswith(("T0 =",))],
-               limits=evaluate_limits(values, {k: v for k, v in lim.items() if k == "l_star"}), limit_defs=lim,
+               limits=evaluate_limits(values, {k: {"unit": "m", "label": size_limits.NAMES[k][1] if k in size_limits.NAMES else k, **v} for k, v in lim.items() if k in values}), limit_defs=lim,
                study_limits=study_limit_defaults(cfg, lim), timing_ms=_ms(t0))
     if ch.divergent in ("tic", "toc") and not ch.contour_xr and s.get("moc_theta_arc_deg"):
         try:

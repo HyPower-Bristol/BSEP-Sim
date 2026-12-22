@@ -80,7 +80,7 @@ def dxf_text(layers, mirror=True):
     tbl += ["0", "ENDTAB", "0", "ENDSEC"]
     head = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "0", "ENDSEC"]
     body = ["0", "SECTION", "2", "ENTITIES"] + ent + ["0", "ENDSEC", "0", "EOF"]
-    return "\n".join(head + tbl + body) + "\n"
+    return "\n".join(["999", UNIT_NOTE] + head + tbl + body) + "\n"
 
 
 def write_dxf(path, contour, channels=None, mirror=True, n_channel=200):
@@ -117,6 +117,7 @@ def read_dxf_polylines(path):
 
 # --- DXF contour import -------------------------------------------------------------------------------------------------
 
+UNIT_NOTE = "units: mm"            # DXF comment (group 999): R12 has no unit variable
 _INSUNITS = {1: 0.0254, 2: 0.3048, 4: 1e-3, 5: 1e-2, 6: 1.0}      # DXF reference, $INSUNITS: 1 in, 2 ft, 4 mm, 5 cm, 6 m
 _SUPPORTED = ("LINE", "LWPOLYLINE", "POLYLINE", "ARC", "SPLINE")
 _IGNORED = ("TEXT", "MTEXT", "POINT", "DIMENSION", "VIEWPORT", "HATCH", "LEADER")
@@ -258,7 +259,7 @@ def read_dxf_contour(path, *, layer: str | None = None, unit: str = "auto", axis
     ...) raises; text, points and dimensions are ignored. The pieces of the chosen layer are joined end to end (gaps above
     tol_rel x the extent raise and name the gap); entities lying on the axis and vertical lines at the ends (the injector
     face) are dropped; a profile on both sides of the axis (as `write_dxf` mirrors) is reduced to the upper half.
-    layer: None = 'CONTOUR' if present, else every layer. unit: 'm', 'mm', 'in' or 'auto' ($INSUNITS in the header, else an
+    layer: None = 'CONTOUR' if present, else every layer. unit: 'm', 'mm', 'in' or 'auto' ($INSUNITS in the header or the comment `write_dxf` leaves, else an
     error: a DXF has no reliable unit). axis: 'x' (axial coordinate is x, radius y) or 'y'."""
     pairs = _dxf_pairs(path)
     scale = None
@@ -266,6 +267,8 @@ def read_dxf_contour(path, *, layer: str | None = None, unit: str = "auto", axis
         if c == 9 and v == "$INSUNITS" and i + 1 < len(pairs):
             u = int(float(pairs[i + 1][1]))
             scale = _INSUNITS.get(u)
+    if scale is None and (999, UNIT_NOTE) in pairs:
+        scale = 1e-3
     if unit == "auto":
         if scale is None:
             raise ValueError(f"{path}: the DXF header has no usable $INSUNITS; give unit='m', 'mm' or 'in'")
