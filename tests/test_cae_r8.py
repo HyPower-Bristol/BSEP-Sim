@@ -14,7 +14,7 @@ NEW = ("r8_mass.js", "r8_tc.js", "r8_profile.js")
 
 
 def _js(n):
-    return (CAE / "js" / n).read_text()
+    return (CAE / "js" / n).read_text(encoding="utf-8")
 
 
 def test_new_and_changed_js_parses_and_is_loaded():
@@ -24,18 +24,18 @@ def test_new_and_changed_js_parses_and_is_loaded():
     for n in NEW + ("cases.js", "fix5.js", "st_make.js", "stages2.js", "test_plan.js", "st_structure.js", "state.js", "test_mode.js"):
         subprocess.run([node, "--check", str(CAE / "js" / n)], check=True)
     subprocess.run([node, "--check", str(ROOT / "bsep_sim/web/js/wikimap.js")], check=True)
-    html = (CAE / "index.html").read_text()
+    html = (CAE / "index.html").read_text(encoding="utf-8")
     for n in NEW:
         assert f"/cae/js/{n}" in html
     assert "/cae/css/r8.css" in html
 
 
 def test_wiki_ids_resolve_to_docs_anchors():
-    src = (ROOT / "bsep_sim/web/js/wikimap.js").read_text()
+    src = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
     for k in ("mass-volumes", "mass-trapped", "mass-purge", "mass-fill", "thermocouple", "tc-placement", "tc-model", "tc-inverse", "tc-lag", "profile-table"):
         assert f"'{k}': [" in src, k
     for f, ids in (("mass-volumes.md", ("mass-trapped", "mass-purge", "mass-fill")), ("thermocouple.md", ("tc-model",))):
-        t = (ROOT / "docs/models" / f).read_text()
+        t = (ROOT / "docs/models" / f).read_text(encoding="utf-8")
         for i in ids:
             assert f'<a id="{i}"></a>' in t
 

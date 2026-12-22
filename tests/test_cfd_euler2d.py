@@ -103,12 +103,18 @@ def test_plume_block_present_and_nozzle_unchanged(jpl_fast):
 @pytest.mark.slow
 def test_from_engine_matches_engine_mass_flow_to_a_percent():
     import yaml
+    from bsep_sim.nozzle import discharge
+    from bsep_sim.thermochem import cea
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml"))
+    d = yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))
     d["structures"] = None
     res = analyze(EngineConfig.model_validate(d))
+    o = res.config.operating
     f = E.from_engine(res, quality="fast")
     assert f.flags == [] and f.summary["converged"]
     assert f.summary["mdot"] == pytest.approx(res.mdot, rel=0.02)
-    assert 0.995 < f.summary["cd"] < 1.0
+    # inviscid Cd from the toroidal throat series at the same curvature. Its last term is 6e-4 at R = 1.5, hence the 1e-3
+    tr = cea.chamber_transport(o.pc, o.of, res.config.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop)
+    gamma = tr.cp / (tr.cp - 8314.462618 / res.perf.mw_chamber)
+    assert f.summary["cd"] == pytest.approx(discharge.cd_inviscid_toroidal(res.config.chamber.r1_over_rt, gamma), abs=1e-3)

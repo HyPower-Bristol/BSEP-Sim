@@ -15,7 +15,7 @@ warnings.simplefilter("ignore", RuntimeWarning)
 
 def _rows(name):
     path = ROOT / "data/extracted/props" / name
-    return [r for r in csv.DictReader(l for l in open(path) if not l.startswith("#"))]
+    return [r for r in csv.DictReader(l for l in open(path, encoding="utf-8") if not l.startswith("#"))]
 
 
 def _half_digits(calc, printed):

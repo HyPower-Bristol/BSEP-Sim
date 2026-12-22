@@ -35,7 +35,7 @@ EPS_EXIT = {"569": 1025.0, "570": 1025.0, "571": 1025.0, "575": 1025.0, "576": 1
 
 def run(write=True):
     c = CEA_Obj(oxName="LOX", fuelName="GH2")
-    rd = list(csv.DictReader(l for l in open(NOZ / "19990051032_TableIX_wall_static_pressure.csv") if not l.startswith("#")))
+    rd = list(csv.DictReader(l for l in open(NOZ / "19990051032_TableIX_wall_static_pressure.csv", encoding="utf-8") if not l.startswith("#")))
     out = []
     for r in rd:
         pce, of, eps, ps = float(r["Pce_MPa"]) * 1e6, float(r["OF"]), float(r["eps"]), float(r["Ps_kPa"]) * 1e3
@@ -51,7 +51,7 @@ def run(write=True):
                         cea_shifting=ps_a / ps - 1, cea_frozen=ps_f / ps - 1, gamma_eq=ps_g / ps - 1, gamma_chamber=ps_c / ps - 1,
                         gamma_eq_value=g_eq, gamma_chamber_value=g_ch))
     if write:
-        with open(ROOT / "data" / "validation" / "nozzle_wallpressure_residuals.csv", "w", newline="") as f:
+        with open(ROOT / "data" / "validation" / "nozzle_wallpressure_residuals.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)
