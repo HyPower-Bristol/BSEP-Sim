@@ -725,5 +725,6 @@
   V.resView = () => resViewer; V.stageView = () => stageViewer;
   V.stats = () => ({ ...COUNT, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null });
   V.disposeAll = () => { [stageViewer, resViewer].forEach(S => S && S.dispose()); stageViewer = resViewer = null; };
+  V.gl = { makeGL, program, buf, delBuf, mul, ortho, lookAt };      // shared with cad.js
   V._Viewer = Viewer; V._build = { prepGeom, buildScene, capMesh, cavity, gAt, fieldProfile };
 })(CAE);
