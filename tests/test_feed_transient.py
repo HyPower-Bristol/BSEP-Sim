@@ -13,6 +13,7 @@ import pytest
 from bsep_sim.engine import io
 from bsep_sim.feed import gas as G
 from bsep_sim.feed import losses as L
+from bsep_sim.feed import relief as R
 from bsep_sim.feed import transient as X
 from bsep_sim.feed import trapped as Y
 from bsep_sim.feed.example import EXAMPLE
@@ -159,7 +160,79 @@ def test_boiling_relief_and_mass_flux():
     assert o["state"].startswith("boiling") and o["T_worst"] == pytest.approx(CP.PropsSI("T", "P", p, "Q", 0, "Oxygen"))
     g = 1.4                                                                       # near-ideal gas: the scan must give the choked flux
     ideal = 2 * BAR * math.sqrt(g / (G.R_U / G.MOLAR["N2"] * 300.0)) * (2 / (g + 1)) ** ((g + 1) / (2 * (g - 1)))
-    assert Y._flux("Nitrogen", 2 * BAR, 0.5 * BAR, T=300.0) == pytest.approx(ideal, rel=5e-3)
+    assert R.flux(R.CoolPropFluid("Nitrogen"), 2 * BAR, 0.5 * BAR, T=300.0) == pytest.approx(ideal, rel=5e-3)
+
+
+def _cp_flux(name, p1, p2, k, v):
+    """The same flux from CoolProp's own pressure-entropy flash."""
+    import CoolProp.CoolProp as CP
+    h0, s0 = CP.PropsSI("H", "P", p1, k, v, name), CP.PropsSI("S", "P", p1, k, v, name)
+    best = 0.0
+    for p in np.linspace(p2, 0.995 * p1, 150):
+        try:
+            h, r = CP.PropsSI("H", "P", p, "S", s0, name), CP.PropsSI("D", "P", p, "S", s0, name)
+        except ValueError:                                                         # the flash fails here and there for ethanol
+            continue
+        best = max(best, r * math.sqrt(max(2.0 * (h0 - h), 0.0)))
+    return best
+
+
+@pytest.mark.parametrize("fluid,name,p,k,v", [("LOX", "Oxygen", 70, "T", 150.0), ("LOX", "Oxygen", 20, "Q", 0.0), ("LOX", "Oxygen", 20, "Q", 0.3), ("LOX", "Oxygen", 20, "Q", 1.0),
+                                              ("ETHANOL", "Ethanol", 30, "T", 440.0), ("ETHANOL", "Ethanol", 30, "Q", 0.0), ("METHANE", "Methane", 30, "T", 150.0)])
+def test_flashing_flux_against_the_coolprop_flash(fluid, name, p, k, v):
+    g = R.flux(Y.fluid(fluid), p * BAR, BAR, **{"T" if k == "T" else "x": v})
+    assert g == pytest.approx(_cp_flux(name, p * BAR, BAR, k, v), rel=0.01)
+
+
+def test_boiling_ipa_relief():
+    """IPA at 20 bar, relief at 30 bar, surroundings at 550 K, 200 W. It boils at 481 K, and liquid that reaches the valve flashes in it."""
+    f, p, Q = Y.fluid("IPA"), 30 * BAR, 200.0
+    o = Y.assess(seg(p=20 * BAR, relief=p, heat=Q, T_env=550.0, limit=100 * BAR), "IPA", 293.15)["relief"]
+    T, rl, hl, _, rv, hv, _ = f.sat(p)
+    # flow: a volume of boiling liquid and vapour at p takes in heat and loses liquid only, so the vapour made fills the volume the liquid leaves
+    dv = 1e-6                                                                      # m3 of liquid replaced by vapour, in a fixed volume
+    lost = dv * (rl - rv)                                                          # mass that left
+    heat = dv * (rv * (hv - p / rv) - rl * (hl - p / rl)) + lost * hl              # rise of internal energy plus the enthalpy that left
+    assert o["state"] == "boiling, liquid leaves" and o["T_worst"] == pytest.approx(T, abs=0.01)
+    assert o["flow"] == pytest.approx(Q * lost / heat, rel=0.01)
+    # flux: equilibrium-rate estimate for a saturated liquid
+    cp = f.pT(T - 0.5, p)[2]
+    ere = (hv - hl) / (1 / rv - 1 / rl) / math.sqrt(T * cp)
+    assert o["flow"] / o["cda_needed"] == pytest.approx(ere, rel=0.25)
+    single = Q * lost / heat / math.sqrt(2 * rl * (p - 101325.0))
+    assert o["cda_needed"] > 3 * single > 3 * 0.07e-6                              # flashing asks for several times the area of plain liquid
+    assert {c["state"].split(",")[0] for c in o["cases"]} == {"liquid", "boiling", "vapour"}
+    hot = Y.assess(seg(p=20 * BAR, relief=p, heat=Q, T_env=450.0, limit=100 * BAR), "IPA", 293.15)["relief"]
+    v = f.p_sat(450.0)                                                             # below boiling the flash limits the flow to about what the vapour pressure lets through
+    assert hot["T_worst"] == pytest.approx(450.0) and hot["flow"] / hot["cda_needed"] == pytest.approx(math.sqrt(2 * f.pT(450.0, p)[0] * (p - v)), rel=0.05)
+
+
+@pytest.mark.parametrize("T_env", [400.0, 450.0, 550.0])
+def test_ethanol_relief_is_sized(T_env):
+    o = Y.assess(seg(p=20 * BAR, relief=30 * BAR, heat=200.0, T_env=T_env), "ETHANOL", 293.15)
+    assert o["relief"]["cda_needed"] > 0 and (T_env < 473) == o["relief"]["state"].startswith("liquid")
+
+
+def test_a_relief_that_is_not_checked_says_so():
+    def flags(fluid="IPA", T0=293.15, **k):
+        o = Y.assess(seg(**{**dict(p=20 * BAR, relief=30 * BAR, relief_cda=1e-15, heat=200.0), **k}), fluid, T0)
+        return o, [x for x in o["flags"] if x.startswith("NOT CHECKED")]
+    o, f = flags(heat=None)
+    assert "relief" not in o and o["relief_missing"] and any("relief valve is not sized" in x for x in f)
+    o, f = flags(T_env=700.0)
+    assert "relief" not in o and any("property model ends" in x for x in f) and any("nothing above" in x for x in f)
+    o, f = flags(relief=47 * BAR, T_env=550.0)
+    assert "relief" not in o and any("critical pressure" in x for x in f)
+    o, f = flags(relief_cda=None)
+    assert o["relief"]["cda_needed"] > 0 and any("no relief area is entered" in x for x in f)
+    o, f = flags()
+    assert not f and any("it needs" in x for x in o["flags"])
+    assert any("at or below" in x for x in flags(relief=15 * BAR)[0]["flags"])
+
+
+def test_pressure_is_never_below_the_vapour_pressure():
+    f = Y.fluid("IPA")
+    assert Y.pressure(f, 293.15, 2 * BAR, 440.0, 0.5) >= f.p_sat(440.0)
 
 
 def test_segment_inputs():
@@ -200,6 +273,25 @@ def test_start_reaches_the_steady_engine_and_does_not_hang_on_the_grid(hw):
     assert s["lead"] > 0 and s["p_bound"] > s["pc_steady"] and any("hard start" in f for f in a.flags)
     late = X.run(hw, system(duration=0.05), "start")
     assert late.summary["t_ignition"] is None and any("does not light" in f for f in late.flags)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("drop,word", [(dict(ignition_delay=None), "ignition delay"), (dict(ignition_delay=0.0), "ignition delay"), (dict(ignition_at=None), "igniter time"),
+                                       (dict(fuel=dict(volume=None)), "fuel volume")])
+def test_the_hard_start_screen_never_passes_on_a_blank(hw, drop, word):
+    r = X.run(hw, system(duration=0.2, **drop), "start")
+    s = r.summary
+    assert s["screened"] is False and s["p_bound"] is None and s["burns"] is None and any(word in m for m in s["screen_missing"])
+    assert any(f.startswith("NOT CHECKED hard start") and word in f for f in r.flags)
+    if "ignition_delay" in drop:
+        assert s["held_ox"] > 0.1 and any("collects in the chamber before ignition" in f for f in r.flags)
+
+
+@pytest.mark.slow
+def test_stop_flags_reversed_flow_and_missing_rating(hw):
+    r = X.run(hw, system(duration=0.1), "stop")
+    assert r.series["mdot_ox"].min() < 0 and any("runs back" in f for f in r.flags) and any("no line rating" in f for f in r.flags)
+    assert any("may be low" in f for f in r.flags)
 
 
 @pytest.mark.slow
