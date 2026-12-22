@@ -182,6 +182,7 @@ vehicle for the flight stage, so `bsep check` (which reads engine configs) rejec
 | Design checks | Each result against a limit that the config or the model states. PASS means inside that limit under the model as built, and says nothing about validation. |
 | RELIES ON RESIDUAL | The design only works if the model over-predicts this engine's heat load as much as it did on the R2S 2026 engines that fired. |
 | RELIES ON LAYER | The wall is inside its limit only if the assumed silica layer forms. |
+| ASSUMED | An input taken from the config or a model with no measurement on this engine behind it. |
 | Residual band | The regen march over-predicted coolant temperature rise by 1.3 to 3.1 times on every fire with a measurement. The band shows what those held residuals imply for this wall. It is a range taken from other engines and carries no correction or uncertainty of its own. |
 | Flag colours | Red is a violated constraint or missing data. Amber is unvalidated, extrapolated or not modelled. |
 
