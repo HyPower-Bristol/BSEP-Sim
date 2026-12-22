@@ -1212,7 +1212,6 @@ class TransientRun:
     inputs: dict             # numpy arrays on result.t: t, pc_n, mdot, p_out, of (nan before ignition / after cut-off)
     circuit: object = None   # heat.transient.TransientCircuit that produced it (liner node geometry for thermocouple readings)
     boiling_check: dict | None = None        # the one place for "does the coolant boil": status PASS, FAIL or NOT CHECKED, text, window (_boiling_check)
-    boil_off: dict | None = None             # how much of the coolant left in the jacket can boil away (_boil_off), when it boils after cut-off
 
 
 _IPA_TABLE = None
@@ -1442,11 +1441,8 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
              post_cutoff_Tb_max_K=float(r.T_b[post].max()) if i_cut + 1 < len(t) else float("nan"))
     flags = list(r.flags)
     check = _boiling_check(tc, circ, r, t_cut_prof if cuts else None, p_out0)
-    soak = _boil_off(circ, r, t_cut_prof) if cuts and check["after_cutoff"] == "FAIL" and check["before_cutoff"] == "PASS" else None
     if check["status"] != "PASS":
         flags.insert(0, f"BOILING CHECK: {check['status']}. {check['text']}")
-    if soak:
-        flags.append(f"SOAK-BACK: {soak['text']}")
     if s["t_Tout95_s"] != s["t_Tout95_s"]:
         flags.append(f"TRANSIENT: burn too short for T_out to reach 95 % of steady ({Tout_ss:.1f} K) before cut-off "
                      f"(T_out {Tout[i_cut]:.1f} K at cut-off, t = {t[i_cut]:.2f} s)")
@@ -1474,8 +1470,7 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     inputs = dict(t=t, pc_n=pcn, mdot=np.array([mdot(x) for x in t]), p_out=np.array([p_out(x) for x in t]),
                   of=np.where(pcn > GAS_ON[0], np.array([of_at(x) for x in t]), np.nan))
     circ.inp = None                      # the profile closures are local functions: keep the run picklable (report workers)
-    circ.y_out = None
-    return TransientRun(r, s, flags, inputs, circ, check, soak)
+    return TransientRun(r, s, flags, inputs, circ, check)
 
 
 def _boiling_check(tc, circ, r, t_cut, p_out0):
@@ -1486,7 +1481,8 @@ def _boiling_check(tc, circ, r, t_cut, p_out0):
                t_after_typed_s=tc.t_after, longest_s=T_AFTER_MAX, settled=bool(r.settled), t_boil_s=None, x_mm=None, T_K=None, T_boil_K=None, rate_K_s=None, margin_K=None, T_most_K=None,
                p_hold_bar=tc.p_hold / 1e5, hold=None)
     if tc.p_hold > P_ATM:
-        out["hold"] = (f"the jacket outlet is assumed to stay at {tc.p_hold / 1e5:.3g} bar abs or more after cut-off. This needs hardware that is not modelled"
+        out["hold"] = (f"the jacket outlet is assumed to stay at {tc.p_hold / 1e5:.3g} bar abs or more after cut-off. This needs hardware that is not modelled: a back-pressure element with its "
+                       "relief behaviour. The pressure rise of trapped liquid is not modelled either"
                        + (f". A relief valve alone does not do it: the outlet runs at {p_out0 / 1e5:.0f} bar during the fire, and after it the jacket drains through the injector"
                           if p_out0 > tc.p_hold else ""))
     boil = r.boiling
@@ -1522,35 +1518,6 @@ def _boiling_check(tc, circ, r, t_cut, p_out0):
     out["text"] = (f"{window} while the coolant still " + ("heats" if look["rate"][j] > 0 else "flows") + f": {look['T_b'][j]:.0f} K at x = {r.x[j] * 1e3:.0f} mm, {look['rate'][j]:+.1f} K/s"
                    + (f", {gap[j]:.0f} K below boiling at {look['T_sat'][j]:.0f} K" if fin else ", above the critical pressure")
                    + f". The heat left in the wall there can take it to {look['T_most'][j]:.0f} K at most")
-    return out
-
-
-def _boil_off(circ, r, t_cut):
-    """Coolant that can boil away after cut-off (heat/soakback.py), summed over the stations that reach saturation. None without a held saturation state."""
-    from bsep_sim.heat import soakback as sb
-    N, nw = circ.N, circ.nw
-    rows, total = [], 0.0
-    table = sb.wall_heat_table(circ.cp)
-    for j, gj in enumerate(circ.g):
-        n_L = gj["n"] * gj["L"]
-        i = int(np.argmax(r.boiling[:, j] & (r.t > t_cut)))
-        V = gj["area"] * gj["pf"]
-        ts = float(circ.props.tsat_at(r.p[i, j]))
-        if not r.boiling[i, j] or not math.isfinite(ts) or ts > 506.0:
-            total += circ.props(float(r.T_b[-1, j]), float(r.p[-1, j]))["rho"] * V * n_L
-            continue
-        T = circ.y_out[j * nw:(j + 1) * nw, i]
-        b = sb.boil_off(T[:-1], circ.rho_w * gj["Vn"], float(T[-1]), circ.rho_w * gj["V_out"], table, float(r.T_b[i, j]), ts, V, 2.0 * (gj["w"] + gj["h"]) * gj["pf"])
-        total += b["liquid"] * n_L
-        rows.append(dict(x_mm=float(r.x[j] * 1e3), t_boil_s=float(r.t[i]), T_boil_K=ts, liquid_g=b["liquid"] * n_L * 1e3, least_g=b["least"] * n_L * 1e3, most_g=b["most"] * n_L * 1e3,
-                         dry=bool(b["dry"]), t_min_s=b["t_min"], q_max_MW_m2=b["q_max"] / 1e6))
-    if not rows:
-        return None
-    least, most, dry = sum(q["least_g"] for q in rows), sum(q["most_g"] for q in rows), [q for q in rows if q["dry"]]
-    out = dict(stations=rows, n_boil=len(rows), n_stations=N, jacket_g=total * 1e3, least_g=least, most_g=most, n_dry=len(dry), t_dry_min_s=min((q["t_min_s"] for q in dry), default=None),
-               basis="Energy balance and h_fg of the equation of state for the mass. Zuber's peak pool boiling flux (NASA CR-2270, Eq 1) for the shortest time, UNVALIDATED for a narrow channel")
-    out["text"] = (f"the heat left in the wall can boil away {least:.1f} to {most:.1f} g of the {total * 1e3:.1f} g of coolant in the jacket, at {len(rows)} of {N} stations"
-                   + (f". {len(dry)} of them can run dry, not sooner than {out['t_dry_min_s']:.2f} s after they start to boil" if dry else "") + " (docs/models/transient-regen.md)")
     return out
 
 
@@ -1622,7 +1589,7 @@ def shutdown_study(res: EngineResult, lags=(0.0,), holds=(P_ATM,), workers=None)
         rows.append(dict(fuel_lag_s=lag, p_hold_bar=ph / 1e5, boiling_check=c["status"], after_cutoff_s=c["after_cutoff_s"], post_cutoff_Twc_max_K=s["post_cutoff_Twc_max_K"],
                          post_cutoff_Tb_max_K=s["post_cutoff_Tb_max_K"], bulk_boiling_t_s=s["bulk_boiling_t_s"],
                          superheat_time_s=s["superheat_time_s"], Twg_peak_K=s["Twg_peak_K"],
-                         flags="; ".join(f for f in run.flags if f.startswith(("BOILING", "SOAK", "BULK", "WALL", "PROPERTIES")))))
+                         flags="; ".join(f for f in run.flags if f.startswith(("BOILING", "BULK", "WALL", "PROPERTIES")))))
     return rows
 
 

@@ -710,8 +710,6 @@ def _dispatch(a, cfg):
         _print_kv(run.summary)
         b = run.boiling_check
         print(f"\nboiling: {b['status']}. {b['text']}" + (f"\n  {b['hold']}" if b["hold"] else ""))
-        if run.boil_off:
-            print(f"  {run.boil_off['text']}")
         _flags(run.flags)
         if a.stress:
             rows = startup_stress(res, run)

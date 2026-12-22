@@ -163,7 +163,7 @@ def transient(cfg, p, ctx):
     run = an.transient(res, tc)
     r = run.result
     step = max(1, len(r.t) // 600)
-    out = dict(task="transient", summary=run.summary, boiling_check=run.boiling_check, boil_off=run.boil_off, flags=run.flags, t=r.t[::step], T_wg_max=r.T_wg.max(axis=1)[::step],
+    out = dict(task="transient", summary=run.summary, boiling_check=run.boiling_check, flags=run.flags, t=r.t[::step], T_wg_max=r.T_wg.max(axis=1)[::step],
                T_wc_max=r.T_wc.max(axis=1)[::step], T_b_out=r.T_b[:, -1][::step], p_in=r.p[:, 0][::step],
                Q_gas=r.Q_gas[::step], Q_coolant=r.Q_coolant[::step], pc_n=run.inputs["pc_n"][::step],
                mdot=run.inputs["mdot"][::step])

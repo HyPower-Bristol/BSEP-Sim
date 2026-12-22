@@ -69,6 +69,34 @@ def _friction(re, rr):
     return (1.0 - w) * 64.0 / re + w * colebrook(re, rr)
 
 
+_HEAT_T = np.arange(200.0, 1801.0, 2.0)
+
+
+def wall_heat_table(cp_wall):
+    """(T, integral of cp dT) [J/kg] of a wall material on a 2 K grid."""
+    c = np.array([cp_wall(float(t)) for t in _HEAT_T])
+    return _HEAT_T, np.concatenate([[0.0], np.cumsum(0.5 * (c[1:] + c[:-1]) * np.diff(_HEAT_T))])
+
+
+def highest_coolant_T(T_metal, m_metal, table, T_b, props_T, rho_cp, V_c):
+    """Upper bound of the coolant temperature of one stagnant station, K: the metal nodes hotter than the coolant and the coolant come to one temperature, colder nodes
+    take nothing. T_metal, m_metal: metal nodes [K, kg/m] of one channel. table: wall_heat_table.
+    props_T, rho_cp: coolant rho cp [J/(m3 K)] on its temperature grid. V_c: coolant volume [m3/m]."""
+    Tt, u = table
+    hot = np.asarray(T_metal) > T_b
+    if not hot.any():
+        return float(T_b)
+    T, m = np.asarray(T_metal)[hot], np.asarray(m_metal)[hot]
+    uT = np.interp(T, Tt, u)
+    grid = np.linspace(T_b, float(T.max()), 60)
+    given = np.array([float(np.sum(m * np.maximum(uT - np.interp(g, Tt, u), 0.0))) for g in grid])
+    c = np.interp(grid, props_T, rho_cp)
+    taken = V_c * np.concatenate([[0.0], np.cumsum(0.5 * (c[1:] + c[:-1]) * np.diff(grid))])
+    d = given - taken                                       # falls from positive to negative
+    i = int(np.argmax(d <= 0.0))
+    return float(grid[i - 1] + (grid[i] - grid[i - 1]) * d[i - 1] / (d[i - 1] - d[i]))
+
+
 class IPATable:
     """Liquid IPA properties tabulated from regen.IPACoolant on a (p, T) grid, bilinear interpolation. Above the
     last liquid node of each isobar the table is continued as a fictitious liquid (h extended with the last liquid
@@ -285,21 +313,20 @@ class TransientCircuit:
         return S.tocsr()
 
     def outlook(self, t, y):
-        """Where the coolant left in the jacket can still go, per station at time t: dict(T_b, rate [K/s], T_sat, T_most [K]). T_most is the energy bound of
-        heat/soakback.py. With coolant still flowing a station can also take the bound of those upstream. Needs self.inp, and holds once the gas heat is off."""
-        from bsep_sim.heat import soakback as sb
+        """Where the coolant left in the jacket can still go, per station at time t: dict(T_b, rate [K/s], T_sat, T_most [K]). T_most is the energy bound
+        highest_coolant_T. With coolant still flowing a station can also take the bound of those upstream. Needs self.inp, and holds once the gas heat is off."""
         N, nw, nl = self.N, self.nw, self.nl
         m = max(self.inp.mdot(t), 0.0)
         Tw, Tb = y[:N * nw].reshape(N, nw), y[N * nw:]
         p = self._pressures(Tb, t, m)
         rate = self._rhs(t, y)[N * nw:]
         if getattr(self, "_heat", None) is None:
-            self._heat = sb.wall_heat_table(self.cp)
+            self._heat = wall_heat_table(self.cp)
         grid = np.asarray(self.props.T)
         most = np.empty(N)
         for j, gj in enumerate(self.g):
             s = [self.props(float(x), p[j]) for x in grid[::4]]
-            most[j] = sb.highest_coolant_T(Tw[j], self.rho_w * np.append(gj["Vn"], gj["V_out"]), self._heat, Tb[j], grid[::4],
+            most[j] = highest_coolant_T(Tw[j], self.rho_w * np.append(gj["Vn"], gj["V_out"]), self._heat, Tb[j], grid[::4],
                                            [q["rho"] * q["cp"] for q in s], gj["area"] * gj["pf"])
         if m > 0.0:
             most = np.maximum.accumulate(most)
@@ -378,7 +405,6 @@ class TransientCircuit:
                               arr["q"], arr["h_c"], Qc, Qg, arr["boiling"].astype(bool), arr["regime"].astype(int),
                               flags, arr["superheat"].astype(bool))
         res.settled = settled
-        self.y_out = sol.y
         if keep_nodes:
             res.T_nodes = sol.y[:N * self.nw].T.reshape(len(sol.t), N, self.nw)[:, :, :nl + 1].copy()
         return res

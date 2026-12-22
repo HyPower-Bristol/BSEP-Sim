@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The run goes on after cut-off until the coolant left in the jacket cannot get hotter, and the boiling check never passes before that (docs/models/transient-regen.md, #301, #72)."""
+"""The run goes on after cut-off until the coolant left in the jacket cannot get hotter, and the boiling check never passes before that (docs/models/transient-regen.md, #301)."""
 import functools
 import json
 import math
@@ -14,7 +14,6 @@ import yaml
 from bsep_sim import cli
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig, Transient
-from bsep_sim.heat import soakback as sb
 from bsep_sim.heat import transient as tr
 from bsep_sim.validation import handcalc as hc
 
@@ -130,27 +129,11 @@ def test_heat_left_in_the_wall_by_hand(example, dry_free, res):
         assert c.status == "lines up" and 0.9 < c.ratio < 1.1 and c.sim_value > 100
 
 
-def test_the_energy_bound_and_zuber_by_hand():
+def test_the_energy_bound_by_hand():
     """1 kg/m of metal at 600 K, c 500, against 1 L/m of coolant with rho c 2 MJ/(m3 K) at 300 K: (500 x 600 + 2000 x 300) / 2500 = 360 K."""
-    t = sb.wall_heat_table(lambda T: 500.0)
-    assert sb.highest_coolant_T([600.0, 290.0], [1.0, 5.0], t, 300.0, [200.0, 700.0], [2e6, 2e6], 1e-3) == pytest.approx(360.0, abs=0.01)          # the colder node takes nothing
-    assert sb.highest_coolant_T([290.0], [1.0], t, 300.0, [200.0, 700.0], [2e6, 2e6], 1e-3) == 300.0
-    # water at 1 atm: rho_g 0.598, h_fg 2.257 MJ/kg, sigma 0.0589, rho_f 958.4: 1.11 MW/m2
-    assert sb.zuber_peak_flux(2.257e6, 958.4, 0.598, 0.0589) == pytest.approx(1.11e6, rel=0.01)
-    b = sb.boil_off([400.0], [1.0], 300.0, 0.2, t, 350.0, 350.0, 1e-4, 0.01, sat=(5e5, 700.0, 2.0, 0.015))
-    assert b["most"] == pytest.approx(500 * 50 / 5e5) and b["least"] == pytest.approx((500 * 50 - 0.2 * 500 * 50) / 5e5) and b["liquid"] == pytest.approx(0.07) and not b["dry"]
-    assert b["t_min"] == pytest.approx(500 * 50 / (b["q_max"] * 0.01))
-
-
-def test_how_much_boils_away(example, dry_free, res):
-    o = example.boil_off
-    assert dry_free.boil_off is None and 0 < o["least_g"] <= o["most_g"] < o["jacket_g"] and o["n_boil"] == len(o["stations"]) < o["n_stations"]
-    assert "CR-2270" in o["basis"] and any(f.startswith("SOAK-BACK") for f in example.flags)
-    from bsep_sim.engine import mass
-    full = run(res).boil_off                                                                     # no lag, 1 atm: the whole jacket
-    assert full["n_boil"] == full["n_stations"] and full["most_g"] == pytest.approx(full["jacket_g"], rel=1e-6)
-    V = mass.mass_report(res)["summary"]["jacket_volume_mL"]
-    assert full["jacket_g"] == pytest.approx(V * 0.73, rel=0.05)                                 # jacket volume of another module, liquid near 355 K
+    t = tr.wall_heat_table(lambda T: 500.0)
+    assert tr.highest_coolant_T([600.0, 290.0], [1.0, 5.0], t, 300.0, [200.0, 700.0], [2e6, 2e6], 1e-3) == pytest.approx(360.0, abs=0.01)          # the colder node takes nothing
+    assert tr.highest_coolant_T([290.0], [1.0], t, 300.0, [200.0, 700.0], [2e6, 2e6], 1e-3) == 300.0
 
 
 def test_report_server_and_command_line(example, typed, res, monkeypatch, tmp_path, capsys):
@@ -169,12 +152,12 @@ def test_report_server_and_command_line(example, typed, res, monkeypatch, tmp_pa
             return lambda *a, **kw: False
     monkeypatch.setattr(an, "transient", lambda *a, **kw: typed)
     p = clean(tier3.transient(res.config, {}, Ctx()))
-    assert p["boiling_check"]["status"] == "NOT CHECKED" and p["boiling_check"]["after_cutoff_s"] == pytest.approx(6.0, abs=0.1) and p["boil_off"] is None
+    assert p["boiling_check"]["status"] == "NOT CHECKED" and p["boiling_check"]["after_cutoff_s"] == pytest.approx(6.0, abs=0.1)
     f = tmp_path / "c.yaml"
     f.write_text(yaml.safe_dump(res.config.model_dump(mode="json")), encoding="utf-8")
     assert cli.main(["transient", str(f), "-o", str(tmp_path / "out")]) == 0
     out = capsys.readouterr().out
     assert "boiling: NOT CHECKED" in out and "6.0 s after cut-off" in out and "assumed to stay at 20 bar" in out
-    assert json.loads((tmp_path / "out/transient_boiling.json").read_text(encoding="utf-8"))["boiling_check"]["status"] == "NOT CHECKED"
+    assert json.loads((tmp_path / "out/transient_boiling.json").read_text(encoding="utf-8"))["status"] == "NOT CHECKED"
     rows = an.shutdown_study(res, lags=(1.0,), holds=(20 * BAR,), workers=1)
     assert rows[0]["boiling_check"] == "NOT CHECKED" and rows[0]["after_cutoff_s"] == pytest.approx(6.0, abs=0.1)

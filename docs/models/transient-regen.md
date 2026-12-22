@@ -58,7 +58,7 @@ Findings:
 
 Not covered:
 - channel thermocouples, whose axial positions and probe depths are not held;
-- post-cut-off soak-back, where the model's bulk boiling flag ends validity. [How much can boil away](#soak-back) is a balance and has not been compared with a test.
+- post-cut-off soak-back, where the model's bulk boiling flag ends validity.
 
 <a id="shutdown-window"></a>
 
@@ -99,27 +99,7 @@ The four bold cases boil after the end of a 6 s window, where the check used to 
 
 **By hand**, one station at x = 59 mm, 1 s of lag, 20 bar, from 6.20 s (no flow) to 11.55 s: per metre and channel the liner gives 8170 × 6.55 mm² × c × (772 − 729 K) = 1207 J, half the rib 1121 J, and the closeout with the other half takes 437 J. The coolant, 4.80 mm² at 701 kg/m³ and 3596 J/(kg K), rises by 1891 / 12.1 = 156 K. The solver gives 163 K. `bsep handcalc --transient` prints this check for any run.
 
-<a id="soak-back"></a>
-
-## How much of the coolant can boil away
-
-After a station has reached saturation the solver goes on with a liquid that does not exist. `heat/soakback.py` takes over with two balances at the held pressure:
-
-- **Mass.** The heat of the metal above T_sat over the heat of evaporation of the equation of state. The most is all of that heat, the least is that heat less what warms a colder closeout to T_sat.
-- **Time.** Not faster than Zuber's peak pool boiling flux on the whole channel perimeter, q_max = (π/24) ρ_g^½ h_fg [σ g (ρ_f − ρ_g)]^¼ ([@lienhard1973extended], NASA CR-2270, Eq 1). It is a result for a horizontal flat plate in a wide pool, UNVALIDATED for a narrow channel. The surface tension is a recalled value (UNVALIDATED), and the flux goes with its fourth root.
-
-Demo engine, no lag, 1 atm: all 17 g of coolant can boil away, a station not sooner than 0.4 s after it starts to boil. With 1 s of lag and 20 bar it is 0.2 to 1.0 g at 3 of 40 stations.
-
-`TransientRun.boil_off` holds the totals and the stations. The server payload, the report and `bsep transient` show it.
-
-**Left out**, because no published value is held or because it needs a two-phase flow model:
-
-- the liquid that the vapour pushes out of the jacket, and the pressure that the vapour builds up in it;
-- the superheat that nucleate boiling needs (no constant for 2-propanol on IN718 is held), film boiling and condensation;
-- the wall after a station has run dry, heat from the chamber wall outside the station, and heat lost to the surroundings;
-- residue and coking of the IPA.
-
-A closed jacket is another case: [trapped liquid](structures-survival.md).
+How much of the coolant boils away after that, and how hot the closeout gets, is the soak-back model of #72.
 
 ## TC-A start-up and shutdown
 

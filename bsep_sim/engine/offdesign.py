@@ -993,7 +993,7 @@ def _startup(ctx, res):
                 t_Twg95_s=s["t_Twg95_s"], Tout_steady_K=s["Tout_steady_K"], t_Tout95_s=s["t_Tout95_s"],
                 post_cutoff_Tb_max_K=s["post_cutoff_Tb_max_K"], post_cutoff_Twc_max_K=s["post_cutoff_Twc_max_K"],
                 bulk_boiling_t_s=s["bulk_boiling_t_s"], boiling_check=run.boiling_check, sequence=q.model_dump(),
-                flags=[f for f in run.flags if f.startswith(("BOILING", "SOAK", "TRANSIENT", "transient", "BULK", "WALL"))],
+                flags=[f for f in run.flags if f.startswith(("BOILING", "TRANSIENT", "transient", "BULK", "WALL"))],
                 basis="heat.transient: UNVALIDATED against measured start-up temperatures")
 
 

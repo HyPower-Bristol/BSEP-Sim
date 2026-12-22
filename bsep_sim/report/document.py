@@ -480,13 +480,11 @@ def layout(d) -> Doc:
                "post_cutoff_Tb_max_K": ("coolant T max after cut-off", "K")}
         doc.table(["quantity", "value", "unit"], [[lab.get(k, (k, ""))[0], num(v), lab.get(k, (k, ""))[1]]
                                                   for k, v in s.items()], num_cols=[1], cls="kv")
-        b, o = d.run.boiling_check, d.run.boil_off
+        b = d.run.boiling_check
         if b["after_cutoff_s"] is not None:
             doc.p(f"Window: the run ends {b['after_cutoff_s']:.1f} s after cut-off" + (", as set in the config." if b["t_after_typed_s"] is not None else
                   f". It goes on until the coolant left in the jacket cannot get hotter or has boiled, at least {an_min:.0f} s and at most {b['longest_s']:.0f} s.")
                   + f" Boiling: {b['status']}. {b['text']}." + (f" Note that {b['hold']}." if b["hold"] else ""))
-        if o:
-            doc.p(f"After cut-off {o['text'].replace(' (docs/models/transient-regen.md)', '')}. {o['basis']}.")
         doc.flags(d.run.flags)
         doc.h3("Start-up stress")
         if d.stress is None:
