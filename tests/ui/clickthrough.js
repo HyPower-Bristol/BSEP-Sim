@@ -140,6 +140,8 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
           if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
           if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
         }
+        /* rows of the material, make and test pages open the wiki; a list of files and the second line of a form are none */
+        if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
         if (name === 'Results') { const vp = () => ((document.querySelector('#vp') || { textContent: '' }).textContent.match(/(Primary var|Model): .*?(?= Y scale)/) || [''])[0], was = vp(); CAE.drawView(); if (vp() !== was) note('VIEWPORT shows "' + was + '", the page is on "' + vp() + '"'); }
         nodes.push(name + ': ' + label);
       }
