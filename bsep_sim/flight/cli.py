@@ -75,10 +75,14 @@ def report(f):
             print(f"{d['name']}: opening load {d['load']:.0f} N, descent rate at the end of its phase {d['rate']:.1f} m/s")
         print(f"landing {f.descent.landing['distance']:.0f} m from the pad")
     for d in f.dropped:
+        if d["landing"] is None:
+            print(f"{d['name']}: descent NOT CHECKED")
+            continue
         print(f"{d['name']}: lands at {d['landing']['t']:.1f} s, {d['landing']['rate']:.1f} m/s, {d['landing']['distance']:.0f} m from the pad")
     for c in f.checks:
         lim = " to ".join(f"{x:g}" for x in (c["min"], c["max"]) if x is not None)
-        print(f"  [{c['status']}] {c['name']}: {c['value']:.2f} {c['unit']} (limit {lim})")
+        word = "NOT CHECKED" if c["status"] == "not_checked" else c["status"]
+        print(f"  [{word}] {c['name']}: " + (c["note"] if c["value"] is None else f"{c['value']:.2f} {c['unit']}") + (f" (limit {lim})" if lim else ""))
     for x in f.flags:
         print(f"  note: {x}")
 
@@ -128,7 +132,7 @@ def _flight(a):
         print(f"\nwritten to {a.out}")
     if a.save:
         _dump(cfg, a.save)
-    return 1 if any(c["status"] == "fail" for c in f.checks) else 0
+    return 1 if any(c["status"] != "pass" for c in f.checks) else 0
 
 
 def _vehicle(a):

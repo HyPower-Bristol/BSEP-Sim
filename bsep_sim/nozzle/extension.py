@@ -60,7 +60,7 @@ D2R = math.pi / 180.0
 
 
 class _M(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 # --- materials: only those held in the repo with a source -------------------------------------------------------------
@@ -1325,11 +1325,18 @@ def _structure(op, geo, change, cool, new, sl_d, p_amb):
         return dict(status="unknown", checks=[], note="no wall temperature: " + str((cool or {}).get("reason", "not solved")))
     xs = np.asarray(cool["x"], float)
     pw = np.array([_p_wall_1d(float(geo.contour.area_ratio(x)), op.pc, new.gamma) for x in xs])
-    s, sl = new.separation(p_amb), sl_d.get("extended") or {}
+    s, sl, gaps = new.separation(p_amb), sl_d.get("extended") or {}, {}
+    if p_amb > 0:                       # a load that could not be worked out is a gap, never zero
+        if s is None and new.pe < p_amb:
+            gaps["ambient"] = "separation at this pressure is outside the range of the criterion"
+        elif s is not None and s.separated and sl.get("steady_N") is None:
+            gaps["ambient"] = "side load not worked out: " + str(sl.get("steady_note", "no reason held"))
+        if sl.get("start_peak_N") is None:
+            gaps["start-up"] = "side load not worked out: " + str(sl.get("start_peak_note", "no reason held"))
     return es.assess(_materials()[change.material]["material"], change.structure, contour=geo.contour, xs=xs, T_w=cool["T_w"], t=change.thickness,
                      p_wall=pw, p_amb=p_amb, x_sep=s.x_sep if s is not None and s.separated else None,
                      psep_over_pa=None if s is None else s.psep_over_pa, side_steady=sl.get("steady_N") or 0.0,
-                     side_peak=sl.get("start_peak_N") or 0.0, x_side_peak=sl.get("start_peak_x_sep"))
+                     side_peak=sl.get("start_peak_N") or 0.0, x_side_peak=sl.get("start_peak_x_sep"), gaps=gaps)
 
 
 def _flow_flags(geo, op, gas, joint):
@@ -1831,8 +1838,8 @@ def print_extension(r: ExtensionResult):
             for c in r.structure["checks"]:
                 k, u = (1e6, "MPa") if c["unit"] == "Pa" else (1.0, c["unit"])
                 v = ["-" if q is None else f"{q / k:.4g} {u}".strip() for q in (c["value"], c["limit"])]
-                word = {"pass": "PASS", "fail": "FAIL", "unknown": "NO DATA"}[c["status"]]
-                print(f"    {word:7s} {c['label']}, {c['case']}: {v[0]} against {v[1]}, margin {_f(c['margin'], 2)}"
+                word = {"pass": "PASS", "fail": "FAIL", "unknown": "NOT CHECKED"}[c["status"]]
+                print(f"    {word:11s} {c['label']}, {c['case']}: {v[0]} against {v[1]}, margin {_f(c['margin'], 2)}"
                       + (f" ({c['note']})" if c["note"] and c["status"] != "pass" else ""))
         elif r.structure.get("note"):
             print(f"  structure: {r.structure['note']}")

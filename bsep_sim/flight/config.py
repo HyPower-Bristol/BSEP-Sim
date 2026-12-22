@@ -19,8 +19,11 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+MAX_BURN = 3600.0             # s, the longest burn a flight or a thrust history takes
+
+
 class _M(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class SectionIn(_M):
@@ -88,6 +91,8 @@ class HistoryIn(_M):
             raise ValueError("history columns must have equal length")
         if any(b <= a for a, b in zip(self.t, self.t[1:])) or self.t[0] < 0:
             raise ValueError("history time must start at or after 0 and increase")
+        if self.t[-1] > MAX_BURN:
+            raise ValueError(f"history longer than {MAX_BURN:g} s")
         return self
 
 
@@ -96,7 +101,7 @@ class EngineIn(_M):
     thrust_sl: float | None = Field(None, gt=0)
     mdot: float | None = Field(None, gt=0)
     of: float | None = Field(None, gt=0)
-    burn_time: float | None = Field(None, gt=0)
+    burn_time: float | None = Field(None, gt=0, le=MAX_BURN)
     exit_area: float = Field(ge=0)
     nozzle_station: float = Field(description="station of the nozzle exit plane, m (normally the tail)")
     test_ambient_pa: float = 101325.0
@@ -400,11 +405,13 @@ def _body_cda(rocket):
     return ae.drag_coefficient(v, 0.3, re, False, rocket.cf_model).total * v.reference_area
 
 
-def _check(rows, name, value, lo, hi, unit):
-    if value is None or (lo is None and hi is None):
+def _check(rows, name, value, lo, hi, unit, why="not worked out in this flight"):
+    """One row for a limit that is set. Without a finite value the row reads not_checked and says why, it is never dropped."""
+    if lo is None and hi is None:
         return
-    rows.append(dict(name=name, value=float(value), min=lo, max=hi, unit=unit,
-                     status="pass" if (lo is None or value >= lo) and (hi is None or value <= hi) else "fail"))
+    ok = value is not None and math.isfinite(value)
+    rows.append(dict(name=name, value=float(value) if ok else None, min=lo, max=hi, unit=unit, note="" if ok else why,
+                     status="not_checked" if not ok else "pass" if (lo is None or value >= lo) and (hi is None or value <= hi) else "fail"))
 
 
 COAST_GUARD_Q = 300.0        # Pa, about 22 m/s at sea level: the turn-over at apogee is let through below this
@@ -418,13 +425,13 @@ class Flown:
     flags: list
     events: list                # name, t, altitude, speed
     checks: list
-    descent: object | None
-    dropped: list               # descent of each dropped stage: dict(name, landing, devices, flags)
+    descent: object | None      # of the top stage, with the drag of its body alone when it has no recovery device
+    dropped: list               # descent of each dropped stage: dict(name, landing, devices, flags). landing None: not worked out
 
 
 def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: bool = True, gravity: str = "variable", rtol: float = 1e-9,
                     max_step: float = 0.1) -> Flown:
-    """Fly every stage to apogee, then the descent if recovery devices are given. Raises the models' own validity errors."""
+    """Fly every stage to apogee, then every part down to the ground. Raises the models' own validity errors."""
     from bsep_sim.flight import flutter as fl
     from bsep_sim.flight import recovery as rc
     from bsep_sim.flight import trajectory as tj
@@ -468,7 +475,7 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
             margins.append(tj.static_margin(p.rocket, float(t), max(0.05, float(np.interp(t, r.t, dgs[i]["mach"])))))
     if margins:
         out.update(static_margin_min=float(min(margins)), static_margin_max=float(max(margins)))
-    turned = np.degrees(dg["alpha"].max())
+    turned, flutter = np.degrees(dg["alpha"].max()), []
     events.append(dict(name="apogee", t=out["t_apogee"], altitude=out["apogee_m"], speed=float(speed[-1])))
     flags = ["liquid-vehicle flight UNVALIDATED (no held apogee data); slosh, powered base drag, roll aero not modelled"] + layout_flags(cfg)
     if cfg.body.nose_shape not in ("cone", "tangent_ogive"):
@@ -484,33 +491,60 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
     for f in (*_top_fins(cfg), *(x for s in cfg.boosters for x in s.fins)):
         if f.shear_modulus_psi:
             ar = f.semispan ** 2 / (0.5 * (f.root_chord + f.tip_chord) * f.semispan)
-            s = fl.fin_flutter_screen(ar, f.thickness / f.root_chord, f.tip_chord / f.root_chord, f.shear_modulus_psi)
-            flags.append(f"fin flutter screen (Martin 1958, sea level): {s.status}")
-    down = None
-    if descent and cfg.recovery:
+            try:
+                st = fl.fin_flutter_screen(ar, f.thickness / f.root_chord, f.tip_chord / f.root_chord, f.shear_modulus_psi).status
+            except fl.FlutterScopeError as e:
+                st = f"outside the chart: {e}"
+            flags.append(f"fin flutter screen (Martin 1958, sea level): {st}")
+            flutter.append(st)
+        else:
+            flags.append("fin flutter NOT CHECKED: no shear modulus given for a fin set")
+    down, why = None, {"": "the descent was not flown"}
+    if descent:
         rk = ph[-1].rocket
-        down = rc.descend(full.t[-1], full.pos[-1], vi[-1] * [1, 1, 0], float(rk.mass.properties(full.t[-1])[0]), _devices(cfg.recovery), wind,
-                          cfg.launch.site_altitude, _body_cda(rk))
+        try:
+            down = rc.descend(full.t[-1], full.pos[-1], vi[-1] * [1, 1, 0], float(rk.mass.properties(full.t[-1])[0]), _devices(cfg.recovery), wind,
+                              cfg.launch.site_altitude, _body_cda(rk))
+        except (RuntimeError, ValueError) as e:
+            why[""] = f"descent not worked out: {e}"
+            flags.append(why[""])
+    if down is not None:
         out.update(landing_speed=down.landing["speed"], landing_distance_m=down.landing["distance"], t_landing=down.landing["t"])
         events += [dict(name=f"{d['name']} opens", t=d["t"], altitude=d["altitude"], speed=d["speed"]) for d in down.devices]
         events.append(dict(name="landing", t=down.landing["t"], altitude=0.0, speed=down.landing["speed"]))
         flags += down.flags + ["descent: devices open at once, and swinging is not modelled. UNVALIDATED"]
+        if not down.devices:
+            flags.append(f"{'no recovery device' if not cfg.recovery else 'no device opens'}: {cfg.name} falls with the drag of its body alone, nose first")
     for s, (p, r) in zip(reversed(cfg.boosters), legs[:-1]):
-        if descent and s.recovery:
+        if descent:
             m = sum(l.mass for l in s.dry) + sum(k.mass0 - float(k.consumed(p.t_burnout)) for k in p.rocket.mass.propellant)
             v = r.vel_inertial()[-1] if cfg.mode == "6dof" else r.vel_b[-1]
-            d = rc.descend(r.t[-1], r.pos[-1], v, m, _devices(s.recovery), wind, cfg.launch.site_altitude,
-                           _body_cda(p.rocket))
-            dropped.append(dict(name=s.name, landing=d.landing, devices=d.devices, flags=d.flags))
+            try:
+                d = rc.descend(r.t[-1], r.pos[-1], v, m, _devices(s.recovery), wind, cfg.launch.site_altitude, _body_cda(p.rocket))
+                note = d.flags if d.devices else d.flags + [f"{'no recovery device' if not s.recovery else 'no device opens'}: falls with the drag of its body alone, nose first"]
+                dropped.append(dict(name=s.name, landing=d.landing, devices=d.devices, flags=note))
+            except (RuntimeError, ValueError) as e:
+                dropped.append(dict(name=s.name, landing=None, devices=[], flags=[f"descent not worked out: {e}"]))
+            flags += [f"{s.name}: {x}" for x in dropped[-1]["flags"]]
     c, rows = cfg.checks, []
-    _check(rows, "Speed leaving the rail", out.get("rail_exit_speed"), c.min_rail_exit_speed, None, "m/s")
+    _check(rows, "Speed leaving the rail", out.get("rail_exit_speed"), c.min_rail_exit_speed, None, "m/s", "no launch rail")
     _check(rows, "Smallest static margin to burnout", out.get("static_margin_min"), c.min_static_margin, None, "cal")
     _check(rows, "Largest static margin to burnout", out.get("static_margin_max"), None, c.max_static_margin, "cal")
-    _check(rows, "Largest acceleration", out["max_acceleration"], None, c.max_acceleration, "m/s2")
-    if down is not None and down.devices:
-        _check(rows, f"Descent rate under {down.devices[0]['name']}", down.devices[0]["rate"], c.min_first_descent_rate, c.max_first_descent_rate, "m/s")
-        _check(rows, "Landing speed", out["landing_speed"], None, c.max_landing_speed, "m/s")
-        _check(rows, "Landing distance", out["landing_distance_m"], None, c.max_landing_distance, "m")
+    _check(rows, "Largest acceleration to apogee", out["max_acceleration"], None, c.max_acceleration, "m/s2")
+    parts = [("", None if down is None else down.landing, [] if down is None else down.devices)]
+    if descent:
+        parts += [(f", {d['name']}", d["landing"], d["devices"]) for d in dropped]
+    else:
+        parts += [(f", {s.name}", None, []) for s in cfg.boosters]
+    for nm, land, dev in parts:                                   # every part that comes down
+        reason = why.get(nm, "descent not worked out") if land is None else ""
+        _check(rows, (f"Descent rate under {dev[0]['name']}" if dev else "Descent rate under the first device") + nm, dev[0]["rate"] if dev else None,
+               c.min_first_descent_rate, c.max_first_descent_rate, "m/s", reason or "no recovery device opened")
+        _check(rows, "Landing speed" + nm, land and land["speed"], None, c.max_landing_speed, "m/s", reason)
+        _check(rows, "Landing distance" + nm, land and land["distance"], None, c.max_landing_distance, "m", reason)
+    # faults of the vehicle itself, whether or not a limit is set
+    rows += [dict(name="Tank layout", value=None, min=None, max=None, unit="", note=x, status="fail") for x in layout_flags(cfg)]
+    rows += [dict(name="Fin flutter screen", value=None, min=None, max=None, unit="", note=x, status="pass" if x.startswith("below") else "not_checked" if x.startswith("outside") else "fail") for x in flutter]
     return Flown(full, dg, out, flags, events, rows, down, dropped)
 
 

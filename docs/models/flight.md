@@ -72,9 +72,16 @@ The top-level blocks of a flight config are the top stage. `boosters` lists the 
 
 `m dv/dt = -m g - (rho / 2) |v - w| (v - w) sum(Cd A)`
 
-A device opens at once. Its opening load is X q Cd A with q just before opening, and X is an opening factor you give (1 = none). Inflation time and swinging are not modelled. The body's own drag area is its nose-first value at Mach 0.3, so a body that tumbles falls slower than shown before the first device opens.
+A device opens at once. Its opening load is X q Cd A with q just before opening, and X is an opening factor you give (1 = none). Inflation time and swinging are not modelled. The body's own drag area is its nose-first value at Mach 0.3, so a body that tumbles falls slower than shown before the first device opens. A part with no device, or whose device never opens, falls to the ground this way.
 
 `checks` holds limits you set: speed off the rail, static margin up to burnout, acceleration, first descent rate, landing speed and landing distance. No launch site's rule is built in. Take the numbers from the rules in force where you launch.
+
+- Every limit that is set has a row. A row whose value could not be worked out reads **NOT CHECKED** with the reason, for example a descent rate when no parachute opens.
+- The descent limits apply to the top stage and to every stage that is dropped.
+- Tanks that overlap or do not fit in the body fail, and so does a fin set outside the safe side of the flutter chart. With no shear modulus the flutter screen is reported as not checked in the notes.
+- The stage reads Pass only when every row passes. With no limit set it says so. `bsep flight` returns 1 unless every row passes.
+
+Every number must be finite, and a burn can be up to 3600 s.
 
 `drag` replaces the drag build-up by a table of drag coefficient against Mach, with one column for engine off and one for engine on.
 

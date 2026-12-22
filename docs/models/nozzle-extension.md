@@ -63,7 +63,7 @@ Film dump is out of scope.
 
 ## Structural checks
 
-These run when a wall thickness is given. Each check has a margin, limit / (factor x value) - 1, and reads Pass, Fail or Unknown. Unknown means that an input is missing or the wall is outside the held material data. The factors on strength, buckling and joint are inputs and default to 1. No standard's factor is assumed.
+These run when a wall thickness is given. Each check has a margin, limit / (factor x value) - 1, and reads Pass, Fail or NOT CHECKED. NOT CHECKED means that an input is missing, a load could not be worked out, or the wall is outside the held material data. With no flange given, the joint itself reads NOT CHECKED. The factors on strength, buckling and joint are inputs and default to 1. No standard's factor is assumed.
 
 **Status: UNVALIDATED.** No buckling, flange or seal test of an extension is held. The formulas are checked by hand and against independent derivations.
 
@@ -91,7 +91,7 @@ The check adds the three load ratios. SP-8019 gives this straight line for axial
 
 The pressure formula needs both ends held round. Tick the exit ring only when a stiffening ring is fitted. Without it the oval collapse of a long tube is used (SP-8007 eq 19), which is a lower bound for any length. The modulus is taken at the hottest station. Plasticity is not included, so read this check with the wall strength.
 
-**Flange.** Bolt load F/n + 4 M/(n D) on a rigid flange, where F includes the wall pressure acting on the face inside the seal. The preload changes with temperature by E_b (e_flange - e_bolt), with free thermal strains and a rigid joint. The checks are the bolt stress against its proof strength, the clamp stress left against the external load plus the gasket load, and the hoop bending stress of a loose ring flange, Y M / (h^2 B), with the factor Y of ASME VIII-1 Appendix 2.
+**Flange.** Bolt load F/n + 4 M/(n D) on a rigid flange, where F includes the wall pressure acting on the face inside the seal. The preload changes with temperature by E_b (e_flange - e_bolt), with free thermal strains and a rigid joint. The checks are the bolt stress against its proof strength, the clamp stress left against the external load plus the gasket load, and the hoop bending stress of a loose ring flange, Y M / (h^2 B), with the factor Y of ASME VIII-1 Appendix 2. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
 
 **Seal.** The seal temperature against the limit you give. The seating load is part of the separation check. Leakage is not calculated.
 

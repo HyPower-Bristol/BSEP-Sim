@@ -40,11 +40,11 @@
     ['Flange'],
     ['flange', 'Bolted flange', '', null, [['no', 'Not checked'], ['yes', 'Check it']]],
     ['nBolts', 'Bolts', '', isBolted], ['boltArea', 'Bolt stress area', 'mm²', isBolted], ['boltProof', 'Bolt proof strength', 'MPa', isBolted], ['boltUts', 'Bolt tensile strength', 'MPa', isBolted],
-    ['preload', 'Bolt preload', 'MPa', isBolted], ['sealD', 'Seal diameter', 'mm', isBolted, { need: () => true }], ['boltD', 'Bolt circle', 'mm', isBolted, { need: () => true }], ['outerD', 'Outer diameter', 'mm', isBolted, { need: () => true }],
-    ['flangeT', 'Ring thickness', 'mm', isBolted], ['sealLoad', 'Seal seating force', 'kN', isBolted], ['TSeal', 'Seal limit', 'T', isBolted, { ph: 'not given' }],
+    ['preload', 'Bolt preload', 'MPa', isBolted, { ph: 'not given' }], ['sealD', 'Seal diameter', 'mm', isBolted, { need: () => true }], ['boltD', 'Bolt circle', 'mm', isBolted, { need: () => true }], ['outerD', 'Outer diameter', 'mm', isBolted, { need: () => true }],
+    ['flangeT', 'Ring thickness', 'mm', isBolted], ['sealLoad', 'Seal seating force', 'kN', isBolted, { ph: 'not given' }], ['TSeal', 'Seal limit', 'T', isBolted, { ph: 'not given' }],
     ['TFlange', 'Flange temperature', 'T', isBolted, { ph: 'as the wall' }], ['TBolt', 'Bolt temperature', 'T', isBolted, { ph: 'as the flange' }]
   ];
-  const TEXT = new Set(['alpha', 'emis', 'sealD', 'boltD', 'outerD', 'TSeal', 'TFlange', 'TBolt']);       // may be blank
+  const TEXT = new Set(['preload', 'sealLoad', 'alpha', 'emis', 'sealD', 'boltD', 'outerD', 'TSeal', 'TFlange', 'TBolt']);       // may be blank
   const mat = v => (X.mats || []).find(m => m.name === v.material) || {};
   const heldEmis = v => !!mat(v).emissivity;
   const call = (f, v) => (typeof f === 'function' ? f(v) : f);
@@ -71,7 +71,7 @@
     if (v.cooling === 'heat_sink') c.burn = +v.burn;
     const s = c.structure = { fs_strength: +v.fsStrength, fs_buckling: +v.fsBuckling, fs_joint: +v.fsJoint, exit_ring: v.ring === 'yes' };
     if (isBolted(v)) {
-      s.joint = { n_bolts: +v.nBolts, bolt_stress_area: v.boltArea * 1e-6, bolt_proof_strength: v.boltProof * 1e6, bolt_uts: v.boltUts * 1e6, preload_stress: v.preload * 1e6, gasket_load: v.sealLoad * 1e3,
+      s.joint = { n_bolts: +v.nBolts, bolt_stress_area: v.boltArea * 1e-6, bolt_proof_strength: v.boltProof * 1e6, bolt_uts: v.boltUts * 1e6, preload_stress: v.preload === '' ? null : v.preload * 1e6, gasket_load: v.sealLoad === '' ? null : v.sealLoad * 1e3,
         seal_diameter: v.sealD * 1e-3, bolt_circle: v.boltD * 1e-3, outer_diameter: v.outerD * 1e-3, thickness: v.flangeT * 1e-3 };
       [['TSeal', 'T_seal_max'], ['TFlange', 'T_flange'], ['TBolt', 'T_bolt']].forEach(([a, b]) => { if (v[a] !== '') s.joint[b] = +v[a]; });
     }
@@ -93,7 +93,7 @@
     if (!t) return { status: 'idle', why: 'Not run' }; if (t.busy) return { status: 'running', why: 'Running' }; if (t.err) return { status: 'fail', why: t.err };
     if (X.ran !== sigOf(v)) return { status: 'stale', why: 'Extension input changed' };
     const c = (t.d.structure || {}).checks || [], f = c.filter(x => x.status === 'fail'), u = c.filter(x => x.status === 'unknown'), un = a => [...new Set(a.map(x => x.label))].join(', ');
-    if (f.length) return { status: 'fail', why: 'Over the limit: ' + un(f) }; if (u.length || !c.length) return { status: 'warn', why: u.length ? 'No data: ' + un(u) : 'Structure not checked' };
+    if (f.length) return { status: 'fail', why: 'Over the limit: ' + un(f) }; if (u.length || !c.length) return { status: 'warn', why: u.length ? 'Not checked: ' + un(u) : 'Structure not checked' };
     return { status: 'pass', why: 'Run' };
   };
   { const o = SS.computeState; SS.computeState = m => o(Object.assign({ extension: C.extState() }, m)); }
@@ -110,7 +110,7 @@
   };
 
   /* ---- page ---- */
-  const val = (v, u) => (v == null ? '-' : u === 'Pa' ? fmt(v / 1e6, Math.abs(v) < 1e8 ? 1 : 0) : u === 'K' ? kd('T', v, 0) : sig(v, 3)), unit = u => (u === 'Pa' ? 'MPa' : u === 'K' ? ku('T') : ''), W_ = { pass: 'Pass', fail: 'Fail', unknown: 'No data' }, G_ = { pass: 'pass', fail: 'fail', unknown: 'idle' };
+  const val = (v, u) => (v == null ? '-' : u === 'Pa' ? fmt(v / 1e6, Math.abs(v) < 1e8 ? 1 : 0) : u === 'K' ? kd('T', v, 0) : sig(v, 3)), unit = u => (u === 'Pa' ? 'MPa' : u === 'K' ? ku('T') : ''), W_ = { pass: 'Pass', fail: 'Fail', unknown: 'NOT CHECKED' }, G_ = { pass: 'pass', fail: 'fail', unknown: 'idle' };
   const checkTable = c => mx.table(['Check', 'Result', 'Case', 'Value', 'Limit', 'Margin'], c.map(r => [wk('nozzle-ext-structure', H(r.label)) + (r.note && r.status !== 'pass' ? '<div class="hint" style="padding:0">' + H(C.unitText(r.note)) + '</div>' : ''), '<span class="st-pill">' + GL[G_[r.status]] + W_[r.status] + '</span>', H(r.case), val(r.value, r.unit) + (r.value == null ? '' : ' ' + unit(r.unit)), val(r.limit, r.unit) + (r.limit == null ? '' : ' ' + unit(r.unit)), r.margin == null ? '-' : fmt(r.margin, Math.abs(r.margin) < 10 ? 2 : 0)]));
 
   ST.extension = {

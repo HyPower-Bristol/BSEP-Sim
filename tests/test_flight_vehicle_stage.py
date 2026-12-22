@@ -262,7 +262,7 @@ def test_dropped_stage_lands_and_limits_are_checked():
     d = f.dropped[0]
     assert d["name"] == "lower" and d["landing"]["rate"] == pytest.approx(rc.terminal_speed(12.0, 0.8 * math.pi * 1.5 ** 2 / 4, 1.225), rel=0.02)
     st = {r["name"]: r["status"] for r in f.checks}
-    assert st["Speed leaving the rail"] == "pass" and st["Landing speed"] == "fail" and len(st) == 4
+    assert st["Speed leaving the rail"] == "pass" and st["Landing speed"] == "fail" and len(st) == 6
     json.dumps(f.events)
 
 
