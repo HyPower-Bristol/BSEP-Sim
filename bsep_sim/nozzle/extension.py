@@ -200,6 +200,10 @@ class OpPoint:
     gas_cfg: object = None
     r_curv: float = 0.0
     cooling_note: str = ""
+    expansion: dict = field(default_factory=dict)      # finite_area_cr and freeze_eps of the engine (nozzle/performance.py, expansion_of)
+
+    def pc_over_pe(self, eps, pc=None):
+        return perf_mod.pc_over_pe(pc or self.pc, self.of, eps, self.dfh, self.frozen, self.prop, **self.expansion)
 
     @classmethod
     def from_prediction(cls, hw, pred):
@@ -214,7 +218,7 @@ class OpPoint:
         return cls(pc=P["pc"], of=P["of"], mdot=P["mdot_total"], eta=P["eta_cstar"], fuel_T=o.fuel_T, dfh=o.ipa_dfh_source,
                    frozen=o.frozen, prop=dict(o.prop), A_t=P["A_t_m2"], r_t=hw.r_t,
                    x_tw=x[order] if len(x) else None, T_wg=np.asarray(st["T_wg"], float)[order] if len(x) else None,
-                   q=np.asarray(st["q"], float)[order] if len(x) else None, gas_cfg=cfg, r_curv=0.0)
+                   q=np.asarray(st["q"], float)[order] if len(x) else None, gas_cfg=cfg, r_curv=0.0, expansion=perf_mod.expansion_of(cfg))
 
     @classmethod
     def from_values(cls, hw, pc, of, eta, fuel_T=293.15):
@@ -222,10 +226,11 @@ class OpPoint:
         from bsep_sim.thermochem import cea
         o = hw.config.operating
         e = hw.config.chamber.eps
-        c = cea.performance(pc, of, e, o.ipa_dfh_source, frozen=o.frozen, fuel_T=fuel_T, **o.prop)
+        ex = perf_mod.expansion_of(hw.config)
+        c = cea.performance(pc, of, e, o.ipa_dfh_source, frozen=o.frozen, fuel_T=fuel_T, **ex, **o.prop)
         At = hw.throat_area
         return cls(pc=pc, of=of, mdot=pc * At / (eta * c.cstar), eta=eta, fuel_T=fuel_T, dfh=o.ipa_dfh_source,
-                   frozen=o.frozen, prop=dict(o.prop), A_t=At, r_t=hw.r_t, gas_cfg=hw.config)
+                   frozen=o.frozen, prop=dict(o.prop), A_t=At, r_t=hw.r_t, gas_cfg=hw.config, expansion=ex)
 
 
 # --- 1-D gas relations at the operating point ---------------------------------------------------------------------------
@@ -237,7 +242,7 @@ class Gas:
         from bsep_sim.thermochem import cea
         self.op = op
         self._cea = cea
-        self.ref = cea.performance(op.pc, op.of, eps_ref, op.dfh, frozen=op.frozen, fuel_T=op.fuel_T, **op.prop)
+        self.ref = cea.performance(op.pc, op.of, eps_ref, op.dfh, frozen=op.frozen, fuel_T=op.fuel_T, **op.expansion, **op.prop)
         self.cstar = op.eta * self.ref.cstar
         self.tc = self.ref.tc
         self.gamma_ch = self.ref.gamma_chamber
@@ -247,8 +252,8 @@ class Gas:
         k = round(float(eps), 9)
         if k not in self._cache:
             op = self.op
-            p = self._cea.performance(op.pc, op.of, eps, op.dfh, frozen=op.frozen, fuel_T=op.fuel_T, **op.prop)
-            r = perf_mod.cea_pc_over_pe(op.pc, op.of, eps, op.dfh, op.frozen, op.prop)
+            p = self._cea.performance(op.pc, op.of, eps, op.dfh, frozen=op.frozen, fuel_T=op.fuel_T, **op.expansion, **op.prop)
+            r = op.pc_over_pe(eps)
             self._cache[k] = (p, op.pc / r, sep.gamma_equivalent(r, eps))
         return self._cache[k]
 
@@ -265,7 +270,7 @@ class Gas:
 def eps_from_pe(op: OpPoint, pe: float, eps_lo: float = 1.5, eps_hi: float = 600.0) -> float:
     """Area ratio whose CEA exit pressure at the operating point is pe: brentq on p_c/p_e (RocketCEA)."""
     target = op.pc / pe
-    f = lambda e: perf_mod.cea_pc_over_pe(op.pc, op.of, e, op.dfh, op.frozen, op.prop) - target
+    f = lambda e: op.pc_over_pe(e) - target
     if f(eps_lo) * f(eps_hi) > 0:
         raise ValueError(f"no area ratio between {eps_lo:g} and {eps_hi:g} gives an exit pressure of {pe / 1e5:.4g} bar "
                          f"at Pc {op.pc / 1e5:g} bar")
@@ -1196,8 +1201,8 @@ def _throttle(hw, op, geo, base, new, pcs, p_amb, lam_b, lam_n):
         OpPoint.from_values(hw, pc, op.of, op.eta, op.fuel_T)
         row = dict(pc_bar=pc / 1e5)
         for nm, m in (("existing", base), ("extended", new)):
-            gamma = sep.gamma_equivalent(perf_mod.cea_pc_over_pe(pc, op.of, m.eps, op.dfh, op.frozen, op.prop), m.eps)
-            pe = pc / perf_mod.cea_pc_over_pe(pc, op.of, m.eps, op.dfh, op.frozen, op.prop)
+            ratio = op.pc_over_pe(m.eps, pc)
+            gamma, pe = sep.gamma_equivalent(ratio, m.eps), pc / ratio
             r = dict(pe_bar=pe / 1e5, pe_over_pa=pe / p_amb)
             try:
                 s = sep.separation_location(m.contour, pc, p_amb, gamma, "schmucker")

@@ -83,6 +83,8 @@ class QuasiSteady:
     def __init__(self, res):
         o, sm = res.config.operating, res.summary
         self.res, self.o, self.eps = res, o, res.config.chamber.eps
+        from bsep_sim.nozzle.performance import expansion_of
+        self.expansion = expansion_of(res.config)
         self.At = math.pi * res.contour.r_t ** 2
         self.Ae = math.pi * float(res.contour.r[-1]) ** 2
         key = next((k for k in ("cf_sl_delivered", "cf_sl_div") if k in sm), None)
@@ -99,7 +101,7 @@ class QuasiSteady:
         key = (round(pc, -2), round(of, 4))
         if key not in self._cache:
             o = self.o
-            p = cea.performance(key[0], key[1], self.eps, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop)
+            p = cea.performance(key[0], key[1], self.eps, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **self.expansion, **o.prop)
             self._cache[key] = (p.cf_vac, p.cstar)
         return self._cache[key]
 
@@ -113,7 +115,7 @@ class QuasiSteady:
         """Lowest Pc that flows full at p_amb (Schmucker, 1-D wall pressure), or None."""
         from bsep_sim.nozzle import performance, separation, sideload
         o = self.o
-        g = separation.gamma_equivalent(performance.cea_pc_over_pe(o.pc, o.of, self.eps, o.ipa_dfh_source, o.frozen, o.prop), self.eps)
+        g = separation.gamma_equivalent(performance.pc_over_pe(o.pc, o.of, self.eps, o.ipa_dfh_source, o.frozen, o.prop, **self.expansion), self.eps)
         try:
             r = sideload.full_flow_pc_over_pa(self.res.contour, g)
         except ValueError:

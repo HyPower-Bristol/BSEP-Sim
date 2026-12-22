@@ -182,7 +182,8 @@ def exit_gas(cfg, res) -> dict:
     o = cfg.operating
     p = {"fuel": "IPA", "ox": "LOX", "ox_T": None, "ox_p": None, **(o.prop or {})}
     c, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, p["ox_T"], p["ox_p"], p["fuel"], p["ox"])
-    kw = dict(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=cfg.chamber.eps, frozen=1 if o.frozen else 0)
+    pn = o.pc / getattr(res.perf, "pinj_over_pinf", 1.0)          # the nozzle of a finite-area combustor runs from a lower pressure
+    kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=cfg.chamber.eps, frozen=1 if o.frozen else 0)
     Te = c.get_Temperatures(**kw)[2] * 5 / 9 * o.eta_cstar ** 2
     mw, g = c.get_exit_MolWt_gamma(**kw)
     M = c.get_MachNumber(**kw)
@@ -190,7 +191,14 @@ def exit_gas(cfg, res) -> dict:
     sp = c.get_SpeciesMoleFractions(**{**kw, "frozen": 0})[1]
     x = lambda *n: next((float(sp[q][3]) for q in n if q in sp), 0.0)
     R = 8314.462618 / mw
-    pe = o.pc / c.get_PcOvPe(**kw)
+    pe = pn / c.get_PcOvPe(**kw)
+    if o.freeze_eps is not None and o.freeze_eps < cfg.chamber.eps:          # composition held from the freeze point. Viscosity, conductivity and Pr stay those above
+        from bsep_sim.thermochem import expansion
+        f = expansion.frozen_from(pn, o.of, o.freeze_eps, cfg.chamber.eps, o.ipa_dfh_source, o.fuel_T, o.prop)
+        mw, cp, _, _ = expansion.mixture(f.x, f.T_e)
+        R = 8314.462618 / mw
+        g, pe, Te = cp / (cp - R), pn / f.pc_over_pe, f.T_e * o.eta_cstar ** 2
+        M, x = f.u_e / math.sqrt(g * R * f.T_e), lambda *n: next((f.x[q.lstrip("*")] for q in n if q.lstrip("*") in f.x), 0.0)
     return dict(p=pe, T=Te, mach=M, gamma=g, R=R, rho=pe / (R * Te), V=M * math.sqrt(g * R * Te), mu=mu * 1e-4, k=k * 0.4184, pr=pr, x_h2o=x("H2O"), x_co2=x("*CO2", "CO2"),
                 x_co=x("*CO", "CO"), x_h2=x("*H2", "H2"), T_chamber=float(res.perf.tc) * o.eta_cstar ** 2)
 
