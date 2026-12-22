@@ -216,7 +216,7 @@ def test_csv_text_is_never_a_formula(tmp_path):
     if shutil.which("node"):
         core = (ROOT / "bsep_sim/web/js/core.js").read_text(encoding="utf-8")
         code = "const isNum=v=>typeof v==='number'&&isFinite(v);" + "\n".join(l for l in core.splitlines() if l.startswith(("const csvSafe", "const csvOf"))) + "\nconsole.log(csvOf(['a'],[['=1+1',-2,'-2','@x']]));"
-        out = subprocess.run(["node", "-e", code], check=True, capture_output=True, text=True).stdout
+        out = subprocess.run(["node", "-e", code], check=True, capture_output=True, text=True, encoding="utf-8").stdout
         assert out.splitlines()[1] == '"\'=1+1",-2,"-2","\'@x"'
 
 
