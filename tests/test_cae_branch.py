@@ -29,7 +29,7 @@ def data():
 
 def test_every_branch_has_a_page(data):
     ids = {k["id"] for g in data["tree"] for k in g["kids"] if g["stage"] != "igniter"} | {"2.7"}      # 2.7 is added by st_inj.js, the igniter has no model yet
-    assert ids == set(data["view"])
+    assert ids - {"9.6"} == set(data["view"])      # 9.6 CAD parts opens a page of its own (cad.js)
 
 
 def test_pages_name_cards_and_wiki_pages_that_exist(data):
