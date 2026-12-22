@@ -152,7 +152,8 @@ class IPATableWide:
 
 class Cstar:
     """Ideal CEA c*(Pc, O/F) for the fixed hardware and propellant states; direct CEA calls (30 ms) with a cache, or a
-    cubic spline on a grid after `build_map()` (used where Pc and O/F are both unknowns)."""
+    cubic spline on a grid after `build_map()` (gives the starting point where Pc or O/F is unknown; up to 2 % out near the
+    kink at O/F 0.85)."""
 
     def __init__(self, cfg: EngineConfig, p_amb, fuel_T, ox_T, ox_p):
         o = cfg.operating
@@ -467,6 +468,7 @@ class _Ctx:
         cfg = hw.config
         o = cfg.operating
         self.flags, self.prov = [], {}
+        self.of_note = ""
         self.cfg0, ab_notes = hw.as_built_config()
         if ab_notes:
             self.flags += ab_notes
@@ -646,13 +648,38 @@ class _Ctx:
         target = {k: (getattr(S, k) if k in ("pc", "of", "mdot_ox", "mdot_fuel", "mdot_total") else
                       (getattr(S, f"{k}_delivery") or getattr(S, f"{k}_supply"))) for k in g}
 
-        clip = lambda of: min(max(of, 0.71), 3.59)          # noqa: E731
-        k_map = 1.0                                         # direct CEA / map c* at the solution (map good to ~0.1 %)
-
-        def res(u):
+        def res(u, cs):
             pc, mf, mo = np.exp(u)
-            e1 = math.log(pc * self.At / (self.eta_val(pc) * k_map * self.cs.cstar(pc, clip(mo / mf)) * (mf + mo)))
-            return [e1] + [math.log(model(k, pc, mf, mo) / target[k]) for k in g]
+            e1 = math.log(pc * self.At / (self.eta_val(pc) * cs(pc, mo / mf) * (mf + mo)))
+            return np.array([e1] + [math.log(model(k, pc, mf, mo) / target[k]) for k in g])
+
+        def on_map(u):
+            return res(u, lambda pc, of: self.cs.cstar(pc, min(max(of, 0.71), 3.59)))
+
+        def close(u):
+            """Newton steps on direct CEA c* from u, None if they stall. Its slopes come from +-0.5 % steps: a direct call
+            steps by about 3e-7, which swamps the small steps of a library root finder. A step must shrink the residual."""
+            r, h = res(u, self.cs.direct), 0.005
+            for _ in range(40):
+                worst = max(abs(r))
+                if worst < 2e-7:
+                    break
+                pc, of = math.exp(u[0]), math.exp(u[2] - u[1])
+                c0, up, dn = self.cs.direct(pc, of), math.exp(h), math.exp(-h)
+                a = math.log(self.cs.direct(pc * up, of) / self.cs.direct(pc * dn, of)) / (2 * h)
+                b = math.log(self.cs.direct(pc, of * up) / self.cs.direct(pc, of * dn)) / (2 * h)
+                near = lambda p, q: c0 * (p / pc) ** a * (q / of) ** b       # noqa: E731, B023
+                J = np.column_stack([(res(u + d, near) - res(u - d, near)) / 2e-5 for d in 1e-5 * np.eye(3)])
+                du = np.linalg.solve(J, -r)
+                du *= min(1.0, 0.2 / max(abs(du)))
+                for t in (1.0, 0.5, 0.25, 0.1, 0.03, 0.01):
+                    r_new = res(u + t * du, self.cs.direct)
+                    if max(abs(r_new)) < worst:
+                        u, r = u + t * du, r_new
+                        break
+                else:
+                    break
+            return u if max(abs(r)) < 1e-6 and 0.7 < math.exp(u[2] - u[1]) < 3.6 else None
 
         best = None
         for sc in (1.0, 0.6, 1.6, 0.35, 2.5):
@@ -665,33 +692,45 @@ class _Ctx:
                 elif k == "mdot_ox":
                     x0[2] = math.log(v)
             try:
-                sol = root(res, x0, method="hybr", tol=1e-11)
+                sol = root(on_map, x0, method="hybr", tol=1e-11)
             except (ValueError, ZeroDivisionError):
                 continue
-            if sol.success and max(abs(np.array(res(sol.x)))) < 1e-7:
-                pc, mf, mo = np.exp(sol.x)
-                if 0.7 < mo / mf < 3.6:
-                    best = (pc, mf, mo)
-                    break
+            if sol.success and max(abs(on_map(sol.x))) < 1e-7 and 0.7 < math.exp(sol.x[2] - sol.x[1]) < 3.6:
+                best = sol.x
+                break
         if best is None:
             raise Infeasible("the balance equations have no solution in the c* map range for these settings "
                              "(delivery pressure too low to flow, or O/F outside 0.7-3.6)")
-        # Close on direct CEA: scale the map to the direct value at the solution and solve again. The balance stays
-        # smooth (the direct calls are rounded and cached, so a finite-difference Jacobian through them is noise).
-        for _ in range(12):
-            pc, of = best[0], clip(best[2] / best[1])
-            k_new = self.cs.direct(pc, of) / self.cs.cstar(pc, of)
-            if abs(k_new / k_map - 1.0) < 1e-6:             # CEA c* itself steps by about 3e-7
+        # The map is good to 0.05 % above O/F 1.3 and to 2 % at the c* kink near O/F 0.85, so the answer is closed on direct
+        # CEA. At the kink the flow balance is flat or turns over: if the map answer stalls, start from other O/F values.
+        mt = math.exp(best[1]) + math.exp(best[2])
+        for of0 in (None, 0.72, 0.8, 0.9, 1.0, 1.15, 1.5, 2.2, 3.2):
+            try:
+                u = close(best if of0 is None else np.array([best[0], math.log(mt / (1 + of0)), math.log(mt * of0 / (1 + of0))]))
+            except (ValueError, ZeroDivisionError, np.linalg.LinAlgError):
+                continue
+            if u is not None:
                 break
-            k_map = k_new
-            sol = root(res, np.log(best), method="hybr", tol=1e-11)
-            if max(abs(np.array(res(sol.x)))) > 1e-7:
-                raise Infeasible("the balance equations did not close on the direct CEA c*")
-            best = tuple(np.exp(sol.x))
         else:
-            raise Infeasible("the balance equations did not converge on the direct CEA c*")
+            raise Infeasible("no solution of the balance equations was found on the direct CEA c* with O/F between 0.7 and 3.6")
         self.cs._spl = None                       # later calls at the solution use direct CEA
-        return best
+        pc, mf, mo = (float(v) for v in np.exp(u))
+        self.of_note = self._other_of(g, pc, mf, mo)
+        return pc, mf, mo
+
+    def _other_of(self, g, pc, mf, mo):
+        """Warning text when Pc and one flow are met at more than one O/F (c* passes a maximum, and has a kink near O/F 0.85)."""
+        flow = next((k for k in g if k.startswith("mdot")), None)
+        if "pc" not in g or flow is None:
+            return ""
+        share = {"mdot_ox": lambda q: mo * (1 + q) / q, "mdot_fuel": lambda q: mf * (1 + q), "mdot_total": lambda q: mf + mo}[flow]
+        ofs = np.concatenate([np.arange(0.70, 1.2, 0.025), np.arange(1.2, 3.61, 0.1)])
+        f = np.array([share(q) * self.eta_val(pc) * self.cs.direct(pc, q) / (pc * self.At) - 1.0 for q in ofs])
+        cross = [float(ofs[i] - f[i] * (ofs[i + 1] - ofs[i]) / (f[i + 1] - f[i])) for i in np.flatnonzero(f[:-1] * f[1:] < 0)]
+        i = min(range(len(cross)), key=lambda j: abs(cross[j] - mo / mf), default=None)
+        other = [q for j, q in enumerate(cross) if j != i]
+        return (f"O/F is not unique: this Pc and flow are met at O/F {mo / mf:.3f} and also near "
+                + ", ".join(f"{q:.2f}" for q in other) + ". Give O/F, or both flows, to choose") if other else ""
 
     # thermal ----------------------------------------------------------------------------------------------------
     def config_at(self, pc, of, mf, mo, dp_inj_f, dp_orif_f, fast=False):
@@ -1115,6 +1154,8 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     eta_v, eta_note = eta_at(ctx.eta, pc)
     if eta_note:
         pred.flags.append(eta_note)
+    if ctx.of_note:
+        pred.flags.append(ctx.of_note)
     pred.performance = dict(pc=pc, pc_bar=pc / BAR, of=of, mdot_total=mf + mo, mdot_fuel=mf, mdot_ox=mo, thrust=F,
                             isp_sl=isp, isp_basis=basis, cstar_ideal=float(res.perf.cstar), cstar=float(res.cstar),
                             eta_cstar=eta_v, cf_amb=float(res.cf_amb), thrust_ideal_1d=float(res.perf.cf_amb * res.cstar * res.mdot),

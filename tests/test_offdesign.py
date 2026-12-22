@@ -115,6 +115,44 @@ def test_two_pressures_close_on_direct_cea(hw, p_fuel, p_ox):
     assert pc * math.pi * hw.r_t ** 2 == pytest.approx((mf + mo) * ETA * _cstar(hw, pc, mo / mf), rel=3e-6)
 
 
+def test_pc_and_lox_flow_on_the_flat_part_of_the_balance(hw):
+    """40 bar with 0.7 kg/s LOx: near O/F 0.72 the c* slope nearly cancels the flow slope, so O/F needs the true slope."""
+    pc, mf, mo = od._Ctx(hw, FireSetting(pc=40 * BAR, mdot_ox=0.7, eta_cstar=ETA)).algebra()
+    assert mo == pytest.approx(0.7, rel=1e-6) and mo / mf == pytest.approx(0.72644, abs=2e-5)
+    assert pc * math.pi * hw.r_t ** 2 == pytest.approx((mf + mo) * ETA * _cstar(hw, pc, mo / mf), rel=1e-6)
+
+
+@pytest.mark.parametrize("pc_bar", [20, 40, 60])
+def test_pc_and_lox_flow_scan_against_a_table_of_the_balance(hw, pc_bar):
+    """LOx flow per Pc from separate CEA calls on an O/F grid gives every O/F that meets a flow. The solver must return one of
+    them, close on CEA, say when there are several, and refuse only when there is none between 0.7 and 3.6."""
+    ofs = np.concatenate([np.arange(0.70, 1.30, 0.01), np.arange(1.30, 3.61, 0.05)])
+    At = math.pi * hw.r_t ** 2
+    flow = np.array([pc_bar * BAR * At / (ETA * _cstar(hw, pc_bar * BAR, q)) * q / (1 + q) for q in ofs])
+    seen = set()
+    for r in (0.0170, 0.0175, 0.01757, 0.0177, 0.01785, 0.01797, 0.0180, 0.0185, 0.019, 0.020, 0.022, 0.025):
+        d = flow - r * pc_bar
+        roots = [ofs[i] - d[i] * (ofs[i + 1] - ofs[i]) / (d[i + 1] - d[i]) for i in np.flatnonzero(d[:-1] * d[1:] < 0)]
+        ctx = od._Ctx(hw, FireSetting(pc=pc_bar * BAR, mdot_ox=r * pc_bar, eta_cstar=ETA))
+        seen.add(len(roots))
+        if not roots:
+            with pytest.raises(od.Infeasible):
+                ctx.algebra()
+            continue
+        pc, mf, mo = ctx.algebra()
+        assert min(abs(q - mo / mf) for q in roots) < 0.005, (r, mo / mf, roots)
+        assert pc * At == pytest.approx((mf + mo) * ETA * _cstar(hw, pc, mo / mf), rel=1e-6)
+        assert bool(ctx.of_note) == (len(roots) > 1), (r, roots)
+    assert seen == {0, 1, 3}
+
+
+def test_prediction_says_when_of_is_not_unique(hw):
+    p = predict_fire(hw, FireSetting(pc=40 * BAR, mdot_ox=0.72, eta_cstar=ETA), fast=True)
+    assert sum(f.startswith("O/F is not unique") for f in p.flags) == 1
+    p = predict_fire(hw, FireSetting(pc=40 * BAR, mdot_fuel=0.5, eta_cstar=ETA), fast=True)
+    assert not any(f.startswith("O/F is not unique") for f in p.flags)
+
+
 def test_mixed_pc_and_flow_full_prediction(hw):
     for pc_bar in (30, 60):
         P = predict_fire(hw, FireSetting(pc=pc_bar * BAR, mdot_fuel=0.5 * pc_bar / 40, eta_cstar=ETA), fast=True).performance
