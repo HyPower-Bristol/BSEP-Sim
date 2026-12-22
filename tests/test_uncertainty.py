@@ -48,7 +48,7 @@ def test_every_input_that_is_left_out_is_named_beside_the_number(demo):
     """The case of the review: the range of the coolant inlet starts below 0 K, so it cannot be run and must not vanish."""
     c, r = un.uncertainty(_with(demo, ("pc", 0.4, "standard"), ("coolant_T_in", 5000.0, "limit")), outputs=["isp_ideal_s"], workers=1)
     d = c["outputs"]["isp_ideal_s"]
-    assert d["standard"] == pytest.approx(0.234, abs=2e-3)
+    assert d["standard"] == pytest.approx(0.2365, abs=5e-4)                      # the larger of the changes at 39.6 and 40.4 bar, CEA alone
     assert "Coolant inlet temperature (its stated range starts at -4706.85 K)" in d["text"]
     names = {i.label.split(" (")[0] for i in sv.INPUTS.values()} - {"Chamber pressure", "Gas-side heat-load scale"}
     assert all(n in d["text"].split("Not in it: ")[1] for n in names)
@@ -134,3 +134,36 @@ def test_the_page_the_report_and_the_file_carry_it(demo, tmp_path, capsys):
 def test_combine_needs_the_ranges(demo):
     with pytest.raises(ValueError, match="without its stated ranges"):
         un.combine(sv.sensitivity(demo, inputs=["pc"], outputs=["isp_ideal_s"], workers=1))
+
+
+def _hot(demo, **err):
+    """The demo engine without its jacket, at O/F 1.9, where the ideal Isp is highest."""
+    d = demo.model_dump(mode="json")
+    d["operating"]["of"] = 1.9
+    return EngineConfig.model_validate({**d, "cooling": None, "structures": None, "transient": None, "losses": None, "injector": None, "stated_errors": [err]})
+
+
+def test_an_interval_holds_the_model_value_at_an_optimum(demo):
+    """Both ends of O/F 1.9 +- 0.3 lower the ideal Isp. The changes are worked out here from CEA alone."""
+    from bsep_sim.thermochem import cea
+    c = _hot(demo, input="of", plus_minus=0.3, kind="limit", source="flow meter data sheet")
+    o = c.operating
+    isp = lambda of: o.eta_cstar * cea.performance(o.pc, of, c.chamber.eps, o.ipa_dfh_source, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop).isp_amb       # noqa: E731
+    y, a, b = isp(1.9), isp(1.6), isp(2.2)
+    assert a < y and b < y
+    w = un.uncertainty(c, outputs=["isp_ideal_s"], workers=1)[0]["outputs"]["isp_ideal_s"]
+    assert w["value"] == pytest.approx(y, rel=1e-6) and w["interval"] == pytest.approx([min(a, b), y], rel=1e-6)
+    assert "in the same direction" in w["text"]
+    s = un.uncertainty(_hot(demo, input="of", plus_minus=0.3, kind="standard", source="flow meter data sheet"), outputs=["isp_ideal_s"], workers=1)[0]["outputs"]["isp_ideal_s"]
+    assert s["standard"] == pytest.approx(y - min(a, b), rel=1e-5) and s["standard"] > abs(b - a) / 2
+
+
+def test_an_error_of_the_chamber_pressure_moves_the_thrust_of_the_finished_engine(demo):
+    """With the throat held, thrust is C_F p_c A_t: the coefficient of CEA at 39 and 41 bar, times the pressure."""
+    from bsep_sim.thermochem import cea
+    c = _hot(demo, input="pc", plus_minus=1.0, kind="limit", source="transducer data sheet")
+    o = c.operating
+    f = lambda pc: pc * cea.performance(pc, o.of, c.chamber.eps, o.ipa_dfh_source, p_amb_pa=o.p_amb, fuel_T=o.fuel_T, **o.prop).cf_amb       # noqa: E731
+    w = un.uncertainty(c, outputs=["thrust_N"], workers=1)[0]["outputs"]["thrust_N"]
+    assert w["value"] == pytest.approx(3000.0) and w["interval"] == pytest.approx([3000 * f(39e5) / f(40e5), 3000 * f(41e5) / f(40e5)], rel=1e-5)
+    assert w["interval"][1] - w["interval"][0] > 150 and "The throat is held" in w["text"]

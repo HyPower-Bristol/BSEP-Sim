@@ -751,3 +751,63 @@ def test_an_old_study_that_may_have_stopped_early_is_marked():
     ok = Study(_xy(start=(0, 0)), evaluator=P.quadratic, workers=0).run()
     del ok.info["code"]
     assert not tier3.stopped_early(ok)
+
+
+def _table_study(csv, **kw):
+    from bsep_sim.engine import io
+    d = io.load(ROOT / DEMO).model_dump(mode="json")
+    d.update(losses=None, structures=None, transient=None, injector=None, deposit=None, gas_side=dict(ratio_table=str(csv)))
+    d["cooling"][0]["n_stations"] = 40
+    return StudySpec.model_validate({**dict(name="t", base=d, ipa_table=True, variables=[dict(path="cooling.0.helix_deg", low=28, high=32)],
+                                            objectives=[dict(metric="T_wg_max_K")], method=dict(name="grid", levels=2)), **kw})
+
+
+def _ratio(path, f):
+    path.write_text("# label: made up\nx_over_rt,h_ratio\n" + "".join(f"{x},{f * h}\n" for x, h in ((-40, 0.8), (0, 1.0), (10, 0.9))), encoding="utf-8")
+
+
+@pytest.mark.parametrize("where", ["base", "case"])
+def test_a_changed_file_is_not_taken_for_the_stored_one(tmp_path, where):
+    """The content of a heat-flux table counts in the hash of each design and in the id of the study, also when a case names it."""
+    from bsep_sim.optimise.study import run_study
+    csv = tmp_path / "r.csv"
+    _ratio(csv, 1.0)
+    s = _table_study(csv)
+    if where == "case":
+        s = _table_study(csv, cases=dict(a=dict(gas_side=dict(ratio_table=str(csv))), b=dict(gas_side=dict(scale=0.9))))
+    a = run_study(s, tmp_path / "s", workers=1)
+    _ratio(csv, 0.7)
+    b, new = run_study(s, tmp_path / "s", workers=1), run_study(s, tmp_path / "new", workers=1)
+    col = "obj:T_wg_max_K@worst"
+    assert list(b.designs[col]) == list(new.designs[col]) and b.designs[col].max() < a.designs[col].max() - 20
+    assert (tmp_path / "s/before_1/designs.csv").is_file() and set(b.designs["study"]) == set(new.designs["study"]) != set(a.designs["study"])
+    again = run_study(s, tmp_path / "s", workers=1)
+    assert again.designs["cached"].all() and list(again.designs[col]) == list(b.designs[col])
+
+
+def test_a_hash_that_looks_like_a_number_stays_text(tmp_path, monkeypatch):
+    from bsep_sim.optimise import study as sd
+    monkeypatch.setattr(sd, "study_id", lambda spec, base: "1234567e8901")
+    monkeypatch.setattr(Problem, "key", lambda self, v, extra="": "0" + format(int(1e6 * (3 + v["x"])), "010d") + format(int(1e3 * (3 + v["y"])), "05d"))
+    a = sd.run_study(_xy(name="lhs", samples=6), tmp_path / "s", workers=0, evaluator=P.quadratic)
+    d = sd.read_designs(tmp_path / "s/designs.csv")
+    assert set(d["study"]) == {"1234567e8901"} and list(d["hash"]) == list(a.designs["hash"]) and all(isinstance(h, str) and h[0] == "0" for h in d["hash"])
+    b = sd.run_study(_xy(name="lhs", samples=6), tmp_path / "s", workers=0, evaluator=P.quadratic)
+    assert not (tmp_path / "s/before_1").exists() and b.designs["cached"].all()
+    assert list(sd.StudyResult.load(tmp_path / "s").designs["hash"]) == list(a.designs["hash"])
+
+
+def test_an_unchecked_start_does_not_meet_every_limit(tmp_path):
+    """The coolant of the demo engine is below the range of its correlation at some stations."""
+    s = StudySpec.model_validate(dict(name="w", base=str(ROOT / DEMO), variables=[dict(path="cooling.0.helix_deg", low=28, high=32)], objectives=[dict(metric="jacket_dp_bar")],
+                                      constraints=[dict(metric="T_wg_max_K", op="<=", limit=1300, label="hot wall"), dict(metric="r_t_mm", op=">=", limit=1, label="throat")],
+                                      method=dict(name="grid", levels=2), ipa_table=True, set={"cooling.0.n_stations": 40, "losses": None, "structures": None, "transient": None, "injector": None}))
+    r = Study(s, workers=1).run()
+    c, text = r.info["closest"], r.summary()
+    assert c["state"] == "feasible" and c["unchecked"] == ["hot wall"] and "Reynolds" in c["open"]
+    assert "meets every limit" not in text and "inside every limit, but NOT CHECKED: hot wall" in text
+    from bsep_sim.report import figures as fg
+    svg = fg.study(r)
+    assert "inside the limits, NOT CHECKED" in svg
+    ok = Study(_xy(start=(0, 0)), evaluator=P.quadratic, workers=0).run()
+    assert ok.info["closest"]["unchecked"] == [] and "the starting design meets every limit" in ok.summary() and "NOT CHECKED" not in fg.study(ok)

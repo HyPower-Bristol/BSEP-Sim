@@ -142,7 +142,7 @@ The result folder holds every design in `designs.csv`, the best one as a design 
 
 **Stop.** Ctrl-C in `bsep optimise`, or Stop in the app. The result has every design done so far, `info["status"]` is `cancelled` and the command exits with a code other than 0. The study folder is also written every 5 s, so a killed run keeps its designs.
 
-**Resume.** Run the same command again, or Resume in the app. The searches are seeded and the stored values are exact, so a resumed study asks for the same designs in the same order, takes the stored ones from the file and calculates the rest. The final table is the same as that of a run that was never stopped. The app keeps the 12 newest unfinished studies in `runs/studies/.unfinished`.
+**Resume.** Run the same command again, or Resume in the app. The searches are seeded and the stored values are exact, so a resumed study asks for the same designs in the same order, takes the stored ones from the file and calculates the rest. The final table is the same as that of a run that was never stopped. The app keeps the 12 newest unfinished studies in `runs/studies/.unfinished`. The content of a heat-flux table or start profile that the design names counts as well. When such a file changes, the stored designs are set aside.
 
 **What is stored and refused.** Every row of `designs.csv` holds the version of the code and data tables it came from (`code`) and one hash of the study and its engine (`study`).
 
@@ -179,6 +179,8 @@ The memory is the present size of the process less its size when the run began, 
 $$ \min_u \sum_i (u_i - u_{i,0})^2 \quad \text{subject to every limit}, \qquad u_i = \frac{x_i - x_{i,low}}{x_{i,high} - x_{i,low}} $$
 
 so the distance depends on the ranges given. `method.closest_evals` (`--closest N`) sets the designs spent on it: sequential quadratic programming (SciPy SLSQP) from the nearest feasible design of the search, with the slopes of the limits from central steps of 0.2 % of the range. Integers and choices stay as in that nearest design. With 0 the answer is the nearest design the search happened to try. It is a local answer: a closer design in another region of the range can be missed. For each limit the table gives the number of designs outside and the best value found. A limit that no design meets is the one to look at first.
+
+A starting design that is inside every limit while one of them could not be checked reads NOT CHECKED, with the names of those limits. In the plot such designs are open circles.
 
 Infeasible designs are ranked by $10^9 (1 + v)$ with $v$ the summed violation. Earlier versions used $10^9 + v$, and differential evolution then took a population with no feasible design for a converged one and stopped after the first generation.
 

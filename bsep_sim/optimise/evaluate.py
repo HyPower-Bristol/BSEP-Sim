@@ -18,12 +18,21 @@ BIG = 1e9
 CRASH = (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError, TypeError, mt.MetricError)
 
 
+def files_of(blocks):
+    """Name and checksum of every file that these config blocks point to: a design depends on what is in the file and not only on its name."""
+    from types import SimpleNamespace
+
+    from bsep_sim.engine.provenance import input_files
+    return [input_files(SimpleNamespace(**{k: SimpleNamespace(**((b or {}).get(k) or {})) for k in ("gas_side", "transient")})) for b in blocks]
+
+
 class Problem:
     def __init__(self, spec: StudySpec, evaluator=None):
         self.spec, self.evaluator = spec, evaluator
         self.base = None if evaluator else spec.base_dict()
         self.cases = {"base": {}} if evaluator or not spec.cases else spec.cases
         self.needed = list(dict.fromkeys([o.metric for o in spec.objectives] + [c.metric for c in spec.constraints] + list(spec.record)))
+        self.files = files_of([self.base, *self.cases.values()])
         self.check()
 
     def check(self):
@@ -86,7 +95,7 @@ class Problem:
 
     def key(self, values, extra=""):
         raw = json.dumps([self.spec.model_dump(mode="json", exclude={"method", "objectives", "constraints", "verify", "sens_step", "reference", "description"}),
-                          self.base, sorted(self.needed), self.spec.ipa_table, extra, {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
+                          self.base, self.files, sorted(self.needed), self.spec.ipa_table, extra, {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
                          sort_keys=True, default=str)
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
@@ -152,6 +161,17 @@ class Problem:
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
         open_ = "; ".join(v for v in (rec.get("not_checked"), None if bad else self._wall_open(rec, cons)) if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
+
+    def unchecked(self, rec):
+        """Labels of the limits, or of the goals when no limit is one, that a design with status `not checked` rests on."""
+        sp = self.spec
+        if rec.get("not_checked"):
+            hit = lambda q: "cooling" in mt.get(q.metric).needs                                                     # noqa: E731
+        else:
+            hit = lambda q: q.metric == "T_wg_max_K"                                                               # noqa: E731
+        if self.evaluator:
+            hit = lambda q: True                                                                                   # noqa: E731
+        return [c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]
 
     def _wall_open(self, rec, cons):
         """Why a met hot-wall limit is not a clear pass: the 1-D value is closer to it than such a value can read low, or the 2-D value is above it."""

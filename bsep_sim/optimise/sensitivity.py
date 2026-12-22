@@ -54,6 +54,8 @@ INPUTS = {i.name: i for i in (
     Input("gas_scale", "Gas-side heat-load scale (multiplier on the held gas-side model)", "-", "gas_side.scale"),
     Input("delivery_pressure", "Fuel delivery pressure (feed limit, abs)", "bar(abs)", "feed.p_fuel_delivery", unit_scale=1e-5),
 )}
+# a wrong reading of these does not change a throat that is already cut
+THROAT = ("pc", "of", "eta_cstar")
 DEFAULT_INPUTS = ("pc", "of", "eta_cstar", "channel_width", "channel_height", "n_channels", "liner_thickness", "roughness", "coolant_T_in", "gas_scale", "delivery_pressure")
 
 
@@ -110,6 +112,18 @@ def perturb(d: dict, inp: Input, x: float) -> dict:
         return d
     _set(d, inp.path, int(round(x)) if inp.integer else x)
     return d
+
+
+def held_throat(d: dict) -> dict:
+    """The design with the throat that its thrust target gives, as a size. An error of the chamber pressure then moves the thrust of the finished engine
+    and does not make a new throat for the same thrust."""
+    if (d.get("chamber") or {}).get("thrust") is None or d["chamber"].get("contour_xr"):
+        return d
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.config import EngineConfig
+    bare = {**d, **{k: None for k in ("cooling", "losses", "structures", "transient", "injector", "injector_face", "feed", "film")}}
+    r_t = float(analyze(EngineConfig.model_validate(bare), run_regen=False).contour.r_t)
+    return {**d, "chamber": {**d["chamber"], "thrust": None, "r_t": r_t}}
 
 
 def parse_inputs(tokens, default_step):
@@ -256,7 +270,7 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
     jobs = [(base, regen, ipa_table, outs)]
     for s in sel:
         jobs += [(perturb(base, s["inp"], s["lo"]), regen, ipa_table, outs), (perturb(base, s["inp"], s["hi"]), regen, ipa_table, outs)]
-    spans, held = [], []
+    spans, held, cut = [], [], None
     if ranges:
         from bsep_sim.optimise.stated import stated_ranges
         have, none = stated_ranges(c)
@@ -269,7 +283,9 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
                 held.append((r.input, f"its stated range starts at {r.lo:g} {s['inp'].unit}"))
                 continue
             spans.append((s, r))
-            jobs += [(perturb(base, s["inp"], x / s["inp"].unit_scale), regen, ipa_table, outs) for x in (r.lo, r.hi)]
+            if r.kind == "measurement" and r.input in THROAT:
+                cut = cut or held_throat(base)
+            jobs += [(perturb(cut if r.kind == "measurement" and r.input in THROAT else base, s["inp"], x / s["inp"].unit_scale), regen, ipa_table, outs) for x in (r.lo, r.hi)]
     results = []
     if workers <= 1 or len(jobs) == 1:
         for j in jobs:

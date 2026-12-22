@@ -275,7 +275,10 @@ def study(result):
     x, y = (cols[0], cols[1]) if len(o) > 1 else ("id", cols[0])
     ok = d["feasible"].astype(bool)
     ax.plot(d[x][~ok], d[y][~ok], "x", color=C2, ms=4, label="outside a limit")
-    ax.plot(d[x][ok], d[y][ok], "o", color=C1, ms=3.5, label="meets every limit")
+    open_ = ok & (d["status"] == "not checked")
+    ax.plot(d[x][ok & ~open_], d[y][ok & ~open_], "o", color=C1, ms=3.5, label="meets every limit")
+    if open_.any():
+        ax.plot(d[x][open_], d[y][open_], "o", color=C1, mfc="none", ms=4.0, label="inside the limits, NOT CHECKED")
     if len(o) > 1 and len(result.pareto):
         p = result.pareto.sort_values(x)
         ax.plot(p[x], p[y], "-", color=INK, lw=0.9, label="front")
