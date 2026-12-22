@@ -613,7 +613,7 @@ def _performance(res):
     from bsep_sim.engine.analysis import exit_pressure
     pe_sim = exit_pressure(res)
     from bsep_sim.thermochem import cea
-    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, o.fuel, o.oxidizer)
+    cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, o.prop["fuel"], o.prop["ox"])
     M_sim = float(cobj.get_MachNumber(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=ch.eps, frozen=1 if o.frozen else 0))
     if o.freeze_eps is not None:
         from bsep_sim.thermochem import expansion
