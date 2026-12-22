@@ -190,7 +190,7 @@
   /* rows for the Data panel: the liner's own condition and source for yield, modulus and expansion */
   C.linerDataRows = () => {
     const L = engine.cfg && engine.cfg.liner, m = (A.materials || []).find(x => x.name === L); if (!m || isIN718(L)) return null;
-    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || m.name.replace(/_/g, ' ')) + '</span>' : 'no data', '', 'allowables']; };
+    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || m.name.replace(/_/g, ' ')) + '</span>' : 'no data', '', 'allowables', 'fixed']; };
     return [nm('yield', 'Yield and tensile'), nm('E', 'Modulus'), nm('thermal_strain', 'Expansion')];
   };
 
@@ -266,6 +266,19 @@
     if (!text) { el.classList.remove('bad'); el.removeAttribute('aria-invalid'); return; }
     el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); tr.insertAdjacentHTML('afterend', '<tr class="ferr"><td colspan="3" role="alert">' + H(text) + '</td></tr>');
   };
+  /* the range an input takes at entry, SI: the core quantities here, every other one from the server's schema */
+  C.rowRange = r => { if (r.core) return FIX.RANGE[r.core] || null; const p = r.rp || r.path || (r.multi && r.multi[1]), m = p && typeof meta === 'function' && meta(p); return (m && m.range) || null; };
+  const outside = (r, si, kk, unit) => { const R = r && C.rowRange(r); return R ? rangeError({ range: R, k: kk && KIND[kk] ? kk : '', unitTxt: kk && KIND[kk] ? ku(kk) : unit || '' }, si) : ''; };
+  const rowOf = el => { const tr = el.closest('tr[data-r]'), t = el.closest('table.q[data-inp]'); return tr && t ? (C.ROWS[t.dataset.inp] || []).find(x => x.k === tr.dataset.r) : null; };
+  /* the boxes of the chip dialog that a design is worked with: the value, and both ends of a Range. '' when they are right */
+  C.dialogError = (r, root, kk) => {
+    const on = q('input[name=st]:checked', root), rad = on && on.value === 'range' && on.closest('.rad'), dv = q('#dv', root), unit = C.rowUnitOf ? C.rowUnitOf(r) : '';
+    for (const el of (rad ? qa('[data-mm]', rad) : dv && !dv.disabled ? [dv] : [])) {
+      if (el.value.trim() === '') continue; const v = FIX.checkNumber(el.value, { int: !!r.int }); el.classList.toggle('bad', false);
+      const e = !v.ok ? v.msg : outside(r, kk && KIND[kk] ? KIND[kk].from(v.v) : v.v, kk, unit); if (e) { el.classList.add('bad'); el.focus(); return e; }
+    }
+    return '';
+  };
   const check = el => {
     const d = el.dataset, nm = (el.closest('tr') && el.closest('tr').querySelector('.sy') ? el.closest('tr').querySelector('.sy').textContent : '').trim();
     if (d.core) {
@@ -274,19 +287,21 @@
       if (si < R[0] || si > R[1]) { const u = kk && KIND[kk] ? ku(kk) : R[2], f = x => (kk && KIND[kk] ? KIND[kk].to(x) : x); return nm + ': between ' + nf(f(R[0]), R[0] < 10 ? 2 : 0) + ' and ' + nf(f(R[1]), 0) + (u ? ' ' + u : '') + '.'; }
       return '';
     }
-    if (d.multi) { const r0 = FIX.checkNumber(el.value, { positive: true }); return r0.ok ? '' : nm + ': ' + r0.msg; }
+    const rw = rowOf(el), far = v => { const e = outside(rw, d.k && KIND[d.k] ? KIND[d.k].from(v) : v, d.k, rw && C.rowUnitOf ? C.rowUnitOf(rw) : ''); return e ? nm + ': ' + e + '.' : ''; };
+    if (d.multi) { const r0 = FIX.checkNumber(el.value, { positive: true }); return r0.ok ? far(r0.v) : nm + ': ' + r0.msg; }
+    if (d.rk) { const r0 = FIX.checkNumber(el.value, { blankOk: !!(rw && rw.blank) }); return !r0.ok ? nm + ': ' + r0.msg : r0.blank ? '' : far(r0.v); }
     if (d.p && el.tagName === 'INPUT') {
       const mt = (typeof meta === 'function' && meta(d.p)) || {}, blankOk = !!(d.opt);
       const r0 = FIX.checkNumber(el.value, { int: !!d.int, blankOk }); if (!r0.ok) return nm + ': ' + r0.msg; if (r0.blank) return '';
       const kk = d.k, si = kk && KIND[kk] ? KIND[kk].from(r0.v) : r0.v;
       if (typeof limitError === 'function' && mt.limits) { const e = limitError({ limits: mt.limits, k: kk || '', unitTxt: kk ? ku(kk) : '' }, si); if (e) return nm + ': ' + e; }
       if (mt.limits && mt.limits.ge0 === undefined && !mt.limits.min && !mt.limits.gt && si < 0 && /^(operating\.(pc|of|eta)|chamber\.(thrust|eps|l_star)|cooling\.0\.(n_channels|wall|T_in))/.test(d.p)) return nm + ': above zero.';
-      return '';
+      return far(r0.v);
     }
     return '';
   };
   const guard = e => {
-    const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p)) return;
+    const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p || el.dataset.rk)) return;
     const m = check(el); msgRow(el, m); if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
@@ -318,13 +333,13 @@
   /* ---------------- channel inputs: width, height, rib, roof angle as chip rows ---------------- */
   const CH = 'cooling.0.';
   const dimRow = (k, lab, field, where) => ({
-    k, lab, kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + field, stRow: true,
+    k, lab, kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + field, stRow: true, rp: CH + field + '.' + where,
     get: () => { const st = ((engine.cfg.cooling || [])[0] || {})[field]; return FIX.station.get(st, where); },
     set: v => { const st = ((engine.cfg.cooling || [])[0] || {})[field]; if (st && st.points && st.points.length) return { [CH + field + '.points']: FIX.station.set(st, where, v) }; return { [CH + field + '.' + where]: v }; },
     hint: 'The channel visualiser shows the section at the cursor station.'
   });
   const ribRow = {
-    k: 'rib', lab: 'Rib at the throat', kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + 'width',
+    k: 'rib', lab: 'Rib at the throat', kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + 'width', rp: CH + 'width.throat',
     get: () => { const t = engine.s.t1, p = t && t.circuits && t.circuits[0] && t.circuits[0].printability; return p ? p.min_rib : undefined; },
     set: v => { const t = engine.s.t1, p = t && t.circuits && t.circuits[0] && t.circuits[0].printability, st = ((engine.cfg.cooling || [])[0] || {}).width; if (!p || !st) return null; const w = FIX.station.get(st, 'throat'), nw = w - (v - p.min_rib); if (!(nw > 0)) return null; return st.points && st.points.length ? { [CH + 'width.points']: FIX.station.set(st, 'throat', nw) } : { [CH + 'width.throat']: nw }; },
     hint: 'The rib is the pitch less the channel width, so this edits the throat width. The print limit is held in Make.'

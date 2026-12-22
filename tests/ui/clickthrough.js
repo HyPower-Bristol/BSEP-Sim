@@ -70,7 +70,10 @@
         for (const v of ['0', '-1', '1e-9', '100000', 'abc', '']) {
           step = stage + ' ' + r.k + ' = "' + v + '"';
           const el = document.querySelector(sel(r) + ' td.v input'); if (!el) break;
+          const kind = CAE.rowKindOf(r), R = CAE.rowRange(r), x = parseFloat(v), si = kind && KIND[kind] ? KIND[kind].from(x) : x, before = JSON.stringify(engine.cfg);
+          if (!R) note('RANGE at entry: none');
           el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await settle(); look(); done.inputs++;
+          if (R && isFinite(x) && (si < R[0] || si > R[1])) { if (!document.querySelector('tr.ferr')) note('RANGE at entry: no message'); if (JSON.stringify(engine.cfg) !== before) note('RANGE at entry: the value was taken'); }
         }
         await reset();
       } else done.readOnly.push(r.k);
@@ -118,9 +121,9 @@
     for (const name of names) {
       if (/^Test/.test(name)) { if (name !== 'Test') { await CAE.setMode('design'); await CAE.freeze(); } CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100); } else tab(name);
       await sleep(400);
-      const open = () => { if (name === 'Model') CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id)); CAE.renderTree(); };
+      const open = () => { if (name === 'Model' || name === 'Results') CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id)); CAE.renderTree(); };
       open();
-      for (const id of rows().map(n => n.dataset.id).filter(id => !/root$/.test(id))) {
+      for (const id of rows().map(n => n.dataset.id).filter(id => !/root$/.test(id))) {      // in Results: r:4.5 is a branch, R.1 a page
         if (!/^Test/.test(name)) tab(name);
         open(); const it = rows().find(n => n.dataset.id === id); if (!it) { note('ROW ' + id + ' is gone'); continue; }
         const label = it.querySelector('.nt').textContent;
@@ -131,12 +134,18 @@
 if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
           const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
         }
+        if (/^r:\d+\.\d+$/.test(id) && CAE.BRANCH_VIEW[id.slice(2)]) {
+          const h = [...document.querySelectorAll('.rsec')].find(x => x.dataset.kids.split(' ').includes(id.slice(2))), y = h && h.getBoundingClientRect().top;
+          if (!h || !h.offsetParent) note('RESULTS branch has no section'); else if (y < 0 || (y > innerHeight * 0.7 && window.scrollY + innerHeight < document.documentElement.scrollHeight - 4)) note('RESULTS section is not on screen: ' + Math.round(y));
+          if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
+          if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
+        }
         nodes.push(name + ': ' + label);
       }
     }
     /* the charts while the cooling march is out: a slow computer shows this page before the march is back */
     if (names.includes('Results')) {
-      step = 'Results tree: Charts, no cooling result yet'; tab('Results'); await sleep(600);
+      step = 'Results tree: Charts, no cooling result yet'; tab('Results'); CAE.selectNode('R.1'); await sleep(600);
       for (let i = 0; i < 600 && !document.querySelector('#imp svg'); i++) await sleep(100);
       const t2 = engine.s.t2; engine.s.t2 = null; CAE.renderResults(); engine.s.t2 = t2; CAE.renderResults(); look();
     }

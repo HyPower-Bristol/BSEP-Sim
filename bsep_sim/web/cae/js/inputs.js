@@ -169,7 +169,8 @@
     const m = C.dialog('Edit ' + nm, draw(), [['OK', 'ok', 1], ['Cancel', 'cancel']], {
       on: (k, root) => {
         if (k !== 'ok') return;
-        const dv = q('#dv', root), picked = q('input[name=st]:checked', root);
+        const dv = q('#dv', root), picked = q('input[name=st]:checked', root), no = C.dialogError ? C.dialogError(r, root, kk) : '';
+        { const old = q('.dlgerr', root); if (old) old.remove(); if (no) { q('.dbody', root).insertAdjacentHTML('beforeend', '<div class="dlgerr" role="alert">' + H(no) + '</div>'); return false; } }
         if (r.core) {
           const vtxt = dv ? dv.value : ''; let spec = null; const st = picked ? picked.value : e.state, cv_ = num(vtxt), si = isNum(cv_) ? (kk ? KIND[kk].from(cv_) : cv_) : (sp.value != null ? sp.value : coreVal(r.core));
           const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), lo = mn && num(mn.value), hi = mx && num(mx.value), cur_ = coreVal(r.core);

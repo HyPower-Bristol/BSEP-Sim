@@ -61,9 +61,9 @@
   C.noteChange = () => { C.pageRefresh(true); };
   C.afterTask = id => { C.pageRefresh(); };
 
-  C.gotoStage = (id, sec, emb, node) => {
+  C.gotoStage = (id, sec, emb, node, tab) => {
     if (A.mode === 'test') { A.mode = 'design'; }
-    A.stage = id; A.emb = emb ? { page: emb } : null; A.node = node || id; A.tab = 'model'; A.collapsed = false; A.tool = null;
+    A.stage = id; A.emb = emb ? { page: emb } : null; A.node = node || id; A.tab = tab || 'model'; A.collapsed = false; A.tool = null;
     C.renderMenus(); C.renderToolbar(); C.renderToolbox(); C.pageRefresh(true); C.renderContent(); C.computeState(); C.renderCtx(); C.renderTree(); C.drawView(); C.setPrompt('');
     if (sec) setTimeout(() => { const el = q('#' + sec); if (el) C.scrollToEl(el); }, 60);
     if (id === 'structure' && !A.emb) setTimeout(() => ST_.structure.update(), 30);
@@ -112,7 +112,7 @@
     try { await loadSchema(); } catch (e) { q('#body').innerHTML = '<div class="banner bad">The calculation server is not reachable: ' + H(e.message) + '</div>'; return; }
     try { A.materials = (await api('GET', '/api/materials')).materials; for (const m of A.materials) CHOICE_WORDS[m.name] = m.description; } catch (e) { C.log('Materials list: ' + e.message, 'w'); }
     engine.connect();
-    const h = location.hash, g = k => (new RegExp(k + '=([\\w.-]+)').exec(h) || [])[1], last = (ls.get('Last', '') || '').split(':');
+    const h = location.hash.replace(/%3A/gi, ':'), g = k => (new RegExp(k + '=([\\w.:-]+)').exec(h) || [])[1], last = (ls.get('Last', '') || '').split(':');
     const want = g('preset') ? ['preset', g('preset')] : g('design') ? ['design', g('design')] : last.length === 2 ? last : ['preset', 'demo_3kN_40bar'];
     let known = null; try { known = { preset: (await api('GET', '/api/presets')).presets.map(x => x.name), design: (await api('GET', '/api/designs')).designs.map(x => x.name) }; } catch (e) { }
     const listed = ([k, n]) => !known || (known[k] || []).includes(n);

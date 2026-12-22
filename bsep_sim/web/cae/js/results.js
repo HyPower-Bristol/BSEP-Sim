@@ -280,7 +280,8 @@
     const ic = q('#impClr', root); if (ic) ic.onclick = () => { C.resFig.imp.x = C.resFig.imp.y = null; render(); };
   };
   const TITLES = { 'r:charts': 'Results: Charts', 'r:heat': 'Results: Heatmaps', 'r:wall3d': 'Results: 3-D wall', 'r:cfd': 'Results: CFD gallery', 'r:compare': 'Results: Compare designs', 'r:report': 'Results: Report', 'r:datasheet': 'Results: Datasheet', 'r:hand': 'Results: Hand checks', 'r:warn': 'Results: Warnings', 'r:station': 'Results: Station data', 'r:verify': 'Results: Verification' };
-  Object.keys(PG).forEach(p => { C.natPages[p] = { title: TITLES[p], mount: () => render(), after: () => dbRender() }; });
+  const SHOWS = { 'r:charts': 'cooling', 'r:heat': 'cooling', 'r:wall3d': 'cooling', 'r:compare': 'cooling', 'r:station': 'cooling', 'r:cfd': 'nozzle' };      // wall temperature on the wall pages, Mach on the gas pages, else the stage in use
+  Object.keys(PG).forEach(p => { C.natPages[p] = { title: TITLES[p], stage: SHOWS[p], mount: () => render(), after: () => dbRender() }; });
   ST.RESULTS.length = 0;
   [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
   ['tier1', 'tier2', 'hand', 'losses', 'load'].forEach(e => engine.on(e, () => { if (pid()) dbRender(); }));

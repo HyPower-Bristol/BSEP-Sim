@@ -118,7 +118,7 @@
       if (sv && sv.assessed) rows.push(['MEOP used', pk(sv.meop_bar * 1e5), uP() + '(g)', 'st-proof-burst'], ['Recommended proof pressure', '<span style="color:var(--mod)">' + pk(sv.proof_bar * 1e5) + '</span>', uP() + '(g)', 'st-proof-burst'], ['Design burst pressure', pk(sv.burst_bar * 1e5), uP() + '(g)', 'st-proof-burst'], ['First yield in proof', pk(sv.first_yield_bar * 1e5), uP() + '(g)', 'st-proof-burst']);
       q('#results').innerHTML = rows.length ? rTable('Results', rows) : '<div class="hint">Results appear here when the checks finish.</div>';
       const fl = []; if (t && t.d) fl.push(...(t.d.flags || [])); if (sv && sv.flags) fl.push(...sv.flags);
-      q('#flags').innerHTML = (t && t.d ? rTable('Data', (C.linerDataRows && C.linerDataRows()) || [['Tensile', H(t.d.conditions.tensile), '', 'allowables'], ['Modulus', H(t.d.conditions.modulus), '', 'allowables'], ['Expansion', H(t.d.conditions.expansion), '', 'allowables']]).replace(/<td class="s s-solve">.*?<\/td>/g, '<td></td>') : '') + (fl.length ? '<details style="padding:2px 0 4px"><summary style="cursor:pointer;color:var(--ink2);padding:4px 0">Notes (' + fl.length + ')</summary><ul style="padding:2px 0 4px 14px;list-style:disc;color:#444;font-size:11px">' + fl.map(x => '<li>' + H(x) + '</li>').join('') + '</ul></details>' : '');
+      q('#flags').innerHTML = (t && t.d ? rTable('Data', (C.linerDataRows && C.linerDataRows()) || [['Tensile', H(t.d.conditions.tensile), '', 'allowables', 'fixed'], ['Modulus', H(t.d.conditions.modulus), '', 'allowables', 'fixed'], ['Expansion', H(t.d.conditions.expansion), '', 'allowables', 'fixed']]) : '') + (fl.length ? '<details style="padding:2px 0 4px"><summary style="cursor:pointer;color:var(--ink2);padding:4px 0">Notes (' + fl.length + ')</summary><ul style="padding:2px 0 4px 14px;list-style:disc;color:#444;font-size:11px">' + fl.map(x => '<li>' + H(x) + '</li>').join('') + '</ul></details>' : '');
     },
 
     /* ---------- at a glance ---------- */
@@ -147,7 +147,7 @@
 
     /* ---------- design-point charts ---------- */
     charts(t, f) {
-      const m = C.model; if (!m) return; const xr = [m.xmin, m.xmax];
+      const m = C.model; if (!m || !q('#ch-sig')) return; const xr = [m.xmin, m.xmax];      // a result may land after the page was left
       if (f && f.d) {
         const g = f.d.stations; q('#sig-leg').innerHTML = '';
         C.chart(q('#ch-sig'), { h: 176, series: [{ n: 'von Mises, hot face', c: '--mod', x: g.x_mm, y: g.vm_hot, w: 2.2 }, { n: 'Yield, local T', c: '--ink', x: g.x_mm, y: g.sy_hot, dash: '5 4', w: 1.4 }, { n: 'Thermal', c: '--s2', x: g.x_mm, y: g.sigma_th }, { n: 'Pressure', c: '--s1', x: g.x_mm, y: g.sigma_p }], xlo: xr[0], xhi: xr[1], ylo: 0, unit: 'MPa', sync: true, dec: 0, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });

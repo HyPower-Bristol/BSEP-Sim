@@ -89,6 +89,7 @@
   };
   const sync = () => { if (from || !window.__caeBooted) return; const a = address(); if (a === location.hash) return; history[location.hash ? 'pushState' : 'replaceState'](null, '', a); };
   C.openNode = async id => {
+    if (/^r:/.test(id)) { if (A.mode === 'test') await C.setMode('design'); return C.openResult(id.slice(2)); }
     const test = /^T\d/.test(id), n = test || C.nodeOf(id); if (!n) return false;
     if (test) { if (A.mode !== 'test') await C.setMode('test'); if (A.frozen) C.selectNode(id); return true; }
     if (A.mode === 'test') await C.setMode('design');

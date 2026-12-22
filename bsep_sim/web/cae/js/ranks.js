@@ -19,7 +19,7 @@
     qa('.cap', page).forEach(c => own(c, topicOf(c), b => { const at = [...c.children].filter(x => x.matches('[data-wkgo]')).pop(); if (at) at.after(b); else c.append(b); }));
     qa('table.q tr', page).forEach(tr => {
       if (tr.classList.contains('rfl')) return;
-      const s = tr.querySelector(':scope > td.s'); if (!s) return; const t = tr.dataset.r && !s.classList.contains('s-solve') ? null : topicOf(tr);      // an input that is solved for is a result
+      const s = tr.querySelector(':scope > td.s'); if (!s) return; const t = (tr.dataset.r || s.classList.contains('s-fixed') || s.classList.contains('s-limit')) && !s.classList.contains('s-solve') ? null : topicOf(tr);      // an input that is solved for is a result
       own(s, t, b => s.append(b)); s.classList.toggle('rkd', !!t);
     });
     const on = q('#fseg button.on'); if (on) { const f = FIELD.find(x => x[0].test(on.textContent)), seg = on.closest('.seg'); own(seg.parentElement, f ? f[1] : null, b => seg.after(b)); }

@@ -41,7 +41,7 @@
   };
   const labelOf = tr => { const c = tr.cells[0]; if (!c) return ''; const k = c.cloneNode(true); qa('.rfi', k).forEach(x => x.remove()); return k.textContent.trim(); };
   const mark = () => {
-    const page = q('#page'); if (!page) return; const on = A.mode === 'design' && !A.emb && A.tab === 'model', want = new Map();
+    const page = q('#page'); if (!page) return; const on = A.mode === 'design' && !A.emb, want = new Map();
     const trs = on ? qa('table.q tr', page).filter(tr => !tr.classList.contains('rfl') && tr.cells.length > 2) : [];
     if (trs.length) for (const r of reasons()) {
       const p = FLAG.place(r.text) || { rows: [], label: null, wk: 'perf' }, res = [], inp = [];
