@@ -385,13 +385,13 @@ class Slice:
         """steady conduction; hot_h(T) vectorised film coefficient on the hot face (function of wall T)."""
         T = np.full(self.N, 0.5 * (hot_Tinf + cool_Tinf)) if T_init is None else T_init.copy()
         for it in range(80):
-            Tn = self._heat_solve(T, None, hot_h, hot_Tinf, cool_h, cool_Tinf)
+            Tn = self._heat_solve(T, hot_h, hot_Tinf, cool_h, cool_Tinf)
             if np.max(np.abs(Tn - T)) < tol:
                 return Tn
             T = 0.5 * T + 0.5 * Tn
         raise RuntimeError("steady heat solve did not converge")
 
-    def _heat_solve(self, Tprev_iter, dt_T, hot_h, hot_Tinf, cool_h, cool_Tinf, Told=None, dt=None):
+    def _heat_solve(self, Tprev_iter, hot_h, hot_Tinf, cool_h, cool_Tinf, Told=None, dt=None):
         Tq = self.Nmat @ Tprev_iter
         k = self.th.kf(Tq)
         K = (self.Gsx.T @ sp.diags(self.w * k) @ self.Gsx + self.Gsy.T @ sp.diags(self.w * k) @ self.Gsy).tocsr()
@@ -425,7 +425,7 @@ class Slice:
         """one implicit Euler step; bc = dict(hot_h=f(T)->h, hot_T=, cool_h=, cool_T=) at the END of the step."""
         T = Told.copy()
         for it in range(12):
-            Tn = self._heat_solve(T, None, bc["hot_h"], bc["hot_T"], bc["cool_h"], bc["cool_T"], Told, dt)
+            Tn = self._heat_solve(T, bc["hot_h"], bc["hot_T"], bc["cool_h"], bc["cool_T"], Told, dt)
             if np.max(np.abs(Tn - T)) < 0.02:
                 return Tn
             T = Tn
@@ -512,10 +512,10 @@ class Slice:
         T_old = self.T.copy()
         L0 = dict(self.load)
         L1 = dict(pc=pc, pg=pg, hoop=hoop, axial=axial)
-        ok = self._advance_seg(T_old, L0, T_new, L1, 1.0, 0.0, min_frac, max_dpeeq)
+        ok = self._advance_seg(T_old, L0, T_new, L1, 0.0, min_frac, max_dpeeq)
         return ok
 
-    def _advance_seg(self, Ta, La, Tb, Lb, frac_total, f0, min_frac, max_dpeeq):
+    def _advance_seg(self, Ta, La, Tb, Lb, f0, min_frac, max_dpeeq):
         # try the whole interval as a stack of fractions
         s, ds = 0.0, 1.0
         while s < 1.0 - 1e-12:
@@ -605,7 +605,7 @@ class FireBC:
     heat_dt: float = 0.0125
 
 
-def _hist_times(bc: FireBC, tpad=0.0):
+def _hist_times(bc: FireBC):
     t = bc.t
     # mechanical output times: fine where the fields change quickly (pc or fh slope), coarse on the plateau
     sel = [t[0]]
@@ -726,7 +726,7 @@ def _eq(dep):
     return SQ23 * math.sqrt(dep[0] ** 2 + dep[1] ** 2 + dep[2] ** 2 + 2.0 * dep[3] ** 2)
 
 
-def fire_metrics(out, mat: Material, E_ref=None):
+def fire_metrics(out, mat: Material):
     """Per fire, per probe: equivalent plastic strain range, PEEQ gain, end-of-fire plastic strain drift (hoop, axial,
     equivalent), residual stresses, peak T, ductility exhaustion, and liner bulge / thinning. Plastic strain RANGE =
     largest pairwise equivalent distance between the plastic strain states reached in the fire (start state included)."""

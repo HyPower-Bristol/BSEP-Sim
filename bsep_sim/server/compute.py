@@ -501,7 +501,7 @@ def _circuit_payload(res, i, c):
                 x_range_mm=[v * 1e3 for v in c["x_range"]], dp_manifold=c.get("dp_manifold"), legs=legs)
 
 
-def tier2(cfg: EngineConfig, options=None, quant_info=None):
+def tier2(cfg: EngineConfig, options=None):
     """The cooling march and everything computed from it."""
     opt = options or {}
     t0 = time.perf_counter()

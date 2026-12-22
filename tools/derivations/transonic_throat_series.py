@@ -48,9 +48,6 @@ def wall_height(om, eps_of_p, N=6):
     S2 = (g + 1) * p / (1 + om)
     x2 = S2 * z**2
     # h-1 = R(1 - sqrt(1 - x^2/R^2)),  dh/dx = (x/R)/sqrt(1 - x^2/R^2); here x^2/R^2 = e^2 S^2 z^2
-    t = sp.symbols('t')
-    h1 = sp.series((1 - sp.sqrt(1 - t)) , t, 0, 4).removeO()      # (1-sqrt(1-t)) in t = e^2 x^2
-    hm1 = tr(sp.expand(h1.subs(t, e**2 * x2) / e), N) if False else None
     # do division by e analytically: (1 - sqrt(1-t))/e with t = e^2 x2  ->  e*x2*(1/2 + t/8 + t^2/16 + 5 t^3/128)
     tt = e**2 * x2
     hm1 = tr(e * x2 * (Q(1, 2) + tt / 8 + tt**2 / 16 + 5 * tt**3 / 128), N)

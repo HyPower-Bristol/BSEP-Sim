@@ -1241,7 +1241,7 @@ def hem_flux_hand(T1, p1, p2):
         h1, s1 = CP.PropsSI("H", "T", T1, "P", p1, F), CP.PropsSI("S", "T", T1, "P", p1, F)
     best = 0.0
     for i in range(1, 400):
-        p = p1 - (p1 - p2) * i / 399.0 if False else p1 * (1.0 - 1e-6) - (p1 * (1.0 - 1e-6) - p2) * i / 399.0
+        p = p1 * (1.0 - 1e-6) - (p1 * (1.0 - 1e-6) - p2) * i / 399.0
         sl, sv = CP.PropsSI("S", "P", p, "Q", 0, F), CP.PropsSI("S", "P", p, "Q", 1, F)
         if s1 <= sl:
             continue
