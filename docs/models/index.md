@@ -87,6 +87,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Start, stop and shut-in liquid](feed-transient.md) | pressure waves in the lines, hard starts, and liquid shut between valves |
 | [Test sequence](sequence.md) | order and times of purge, chill-down, start and stop |
 | [Jacket manifold shape](manifold-shape.md) | smallest ring that keeps the channel flows even |
+| [Ports and header size of the ring](manifold-optimise.md) | port count and header size for even flow, both rings together, checked with 3-D runs |
 | [Igniter](igniter.md) | size of a torch, margin at the spark, and timing |
 | [Feed calibration from a fire](feed-calibration.md) | line loss and orifice area from measured fires |
 | [Test stand](stand.md) | a fire against the limits of a stand, instrument readings and safe distances |

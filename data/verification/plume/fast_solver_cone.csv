@@ -1,0 +1,5 @@
+# Shock position on the axis over the exit diameter, conical nozzle 10 deg, exit Mach number 1.5, air. Measured: NASA TR R-6 Fig 8, reading error about 0.05.
+# fast_low and fast_high: lowest and highest of three states of an iteration that does not settle. Docs: docs/verification/plume-cfd.md
+p_exit_over_p_amb,measured,fast_low,fast_high,fine
+2.68,1.86,1.864,1.884,1.866
+3.46,2.15,1.976,2.045,2.165

@@ -5,7 +5,7 @@ facts:
   Gives: 3-D flow in a coolant ring, solved by OpenFOAM and set beside the one-dimensional model
   features: [D08, D03]
   Known error: Duct friction within 0.4 % and porous pressure drop within 0.02 % of exact values
-  Not covered: Rings and ducts only. No nozzle, channel or injector case yet
+  Not covered: Rings, ducts, free jets and the demo nozzle with its plume. No channel or injector case yet
   Command line: "`bsep cfd`"
   Code: "`bsep_sim/cfd/openfoam.py`, `bsep_sim/cfd/cases.py`, tests in `tests/test_cfd_openfoam.py` and `tests/test_cfd_jobs.py`"
 moved:
@@ -43,7 +43,7 @@ bsep cfd results my_case                                  # beside the predictio
 bsep cfd fields my_case my_pictures                       # pressure and speed as PNG
 ```
 
-An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. The named cases are ducts with an exact answer and the two rings of [Manifold CFD](../verification/manifold-cfd-results.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
+An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. `--kind manifold_ring_time` solves it step by step in time. The named cases are ducts with an exact answer, the two rings of [Manifold CFD](../verification/manifold-cfd-results.md), two chosen [ring shapes](../verification/manifold-optimisation.md), and the jets and demo plume of [Nozzle and plume CFD](../verification/plume-cfd.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
 
 ### Stop and carry on
 
@@ -65,6 +65,25 @@ The need is estimated before the run. The run is refused if the estimate and 1 G
 | `square_ring_fine` | 1,437,912 | 2 h 19 min | 2.79 GB |
 | `demo_ring_medium` | 494,088 | 43 min | 1.16 GB |
 | `demo_ring_medium_time` | 494,088 | 1 h 38 min | 1.25 GB |
+| `demo_even_medium_time` | 536,160 | 1 h 50 min | 1.34 GB |
+| `demo_small_medium_time` | 823,938 | 2 h 12 min | 1.82 GB |
+| `jet_mach15_medium` | 33,517 | 32 min | 0.53 GB |
+| `demo_plume_medium` | 63,904 | 1 h 53 min | 0.68 GB |
+
+### Stop and crash, tried with the real solver
+
+This was done on 2026-12-22 with OpenFOAM v2606 on the coarse square ring, with 2 processes on a Linux machine.
+
+| What was done | Result |
+|---|---|
+| Stop while the solver runs | `stopped` after 3.8 s with the fields written, and carried on from there |
+| Stop while the mesh is made | `stopped` after 1.0 s, and starts again |
+| Stop in the first second of the solver | `stopped` after 3.2 s |
+| Runner killed, then stop | `interrupted` with the solver still going. It ended 1.4 s after the stop with the fields written |
+| Solver held still so that it cannot answer, then stop | ended by the runner after the waiting time, no process left |
+| The same without a runner, stop twice | ended by the second stop, no process left |
+
+OpenFOAM ignores a change of `controlDict` made less than 5 s after the change before. A stop early in a run was lost for that reason, so the request is now dated 10 s ahead.
 
 ## Read the result
 
@@ -88,6 +107,12 @@ bsep cfd status my_case
 ```
 
 The run and its results are public. A case built from an engine file is refused for that reason. One case can take about 10 hours, and results stay for 7 days. A run that is stopped on GitHub cannot be carried on.
+
+One request at a time starts or fetches a GitHub job. The folder holds a lock file, `.github.lock`, that the system lifts when the program ends. A second start is refused, and a second look at the job gives the last known state. The start is written down before GitHub is asked, and taken back when GitHub refuses. If the program ends in between, the run is looked for by its tag, and after 2 minutes without one the case can be started again. A job that GitHub never lists ends as failed after 20 minutes.
+
+Results go into the job folder only after the whole archive has been read, and before the job is marked as ended. A damaged archive leaves nothing behind, and the fetch can be tried again.
+
+The actions of the workflow are pinned to the commits that ran on 2026-12-22, so an update of them is a change in this repository.
 
 ## Use it from Python
 
@@ -133,7 +158,7 @@ Send `{"case": "duct_coarse"}` for a named case, or `{"config": {...}, "kind": "
 |---|---|
 | `bsep_sim/cfd/openfoam.py` | finds and runs OpenFOAM |
 | `bsep_sim/cfd/cases.py` | the named cases |
-| `bsep_sim/cfd/duct_case.py`, `bsep_sim/cfd/manifold_case.py` | how each case is written |
+| `bsep_sim/cfd/duct_case.py`, `bsep_sim/cfd/manifold_case.py`, `bsep_sim/cfd/plume_case.py` | how each case is written |
 | `bsep_sim/cfd/jobs.py` | jobs of the app |
 | `bsep_sim/cfd/github.py` | runs on GitHub |
 | `bsep_sim/cfd/fields.py` | pictures of the result |

@@ -18,6 +18,7 @@ functions as the UI and the Python API.
   injector   swirl injector sizing at the design point
   feed       pressure-fed supply: line, valve and bottle sizes, budget, burn with blowdown or regulated tanks (docs/models/feed-system.md)
   manifold   smallest jacket ring manifold that keeps the channel flows even (docs/models/manifold-shape.md)
+  ring       port count and header size of the jacket ring, with a check against 3-D runs (docs/models/manifold-optimise.md)
   igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
   orifice    plain orifice sizing for any fluid (no config)
   stand      test stands on record, and a planned fire against their limits (docs/models/stand.md)
@@ -357,6 +358,8 @@ def parser():
                                                         "prediction")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
+    from bsep_sim.optimise.ring_cli import add_cli as _add_ring
+    _add_ring(sub)
     from bsep_sim.injector.cold_flow import add_cli as _add_cold_flow
     _add_cold_flow(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
@@ -905,6 +908,9 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), unc.profile(res))
             print(f"written to {a.out}")
+    elif a.cmd == "ring":
+        from bsep_sim.optimise.ring_cli import cli_main as _ring
+        return _ring(a, cfg)
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)
