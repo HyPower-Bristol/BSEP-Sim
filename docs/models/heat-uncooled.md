@@ -40,13 +40,30 @@ The app task is `uncooled_chamber`. A film-only chamber is the heat sink with a 
 
 | Concept | Model |
 |---|---|
-| Heat sink | Radial transient conduction at each station: 24 cylindrical finite volumes, k(T) and c_p(T), implicit in time. The full heat flux acts from t = 0. The outer surface is insulated, or radiates when an emissivity is given |
-| Radiation-cooled | Steady balance: heat flux on the bore = ε σ (T_o⁴ − T_amb⁴) on the outer surface, with the conduction drop through the wall |
+| Heat sink | Radial transient conduction at each station: 24 cylindrical finite volumes, with conductivity and heat capacity at the local temperature, implicit in time. The full heat flux acts from the first moment. The outer surface is insulated, or radiates when an emissivity is given |
+| Radiation-cooled | Steady balance of the heat flux on the bore with the radiation of the outer surface, Eq. (1), with the temperature drop through the wall |
 | Ablative | Char depth of silica-phenolic, [@huzel1967design] equation 4-36, with the constants of its sample calculation 4-6 |
 
-Char depth: a = c [2 k t/(R_r R_v C_p ρ) · ln(1 + R_r R_v C_p (T_aw − T_d)/L_p)]^½ (p_c/100 psia)^0.4.
+\[
+q = \varepsilon \, \sigma \left( T_o^4 - T_{amb}^4 \right) \tag{1}
+\]
 
-The constants are c = 1.05, R_r = 0.3, R_v = 0.41, C_p = 0.38 Btu/(lb °F), ρ = 0.061 lb/in³, k = 9.8×10⁻⁶ Btu/(in² s °F/in), L_p = 686 Btu/lb, T_d = 1460 °R. SP-125 found it to agree closely with firings of such chambers. It holds for the chamber and throat. The code uses it at every station.
+\[
+a = c \left[ \frac{2 k t}{R_r R_v C_p \rho} \ln \left( 1 + \frac{R_r R_v C_p (T_{aw} - T_d)}{L_p} \right) \right]^{1/2} \left( \frac{p_c}{100 \text{ psia}} \right)^{0.4} \tag{2}
+\]
+
+| Symbol | Meaning | Value for silica-phenolic |
+|---|---|---|
+| \(a\), \(t\) | char depth and time | result, input |
+| \(c\) | correction from fired chambers | 1.05 |
+| \(R_r\), \(R_v\) | share of resin in the wall, and of the resin that turns to gas | 0.3, 0.41 |
+| \(C_p\) | heat capacity of the gas from the resin | 0.38 Btu/(lb °F) |
+| \(\rho\), \(k\) | density of the wall and conductivity of the char | 0.061 lb/in³, 9.8 × 10⁻⁶ Btu/(in² s °F/in) |
+| \(L_p\), \(T_d\) | heat and temperature of decomposition | 686 Btu/lb, 1460 °R |
+| \(T_{aw}\), \(p_c\) | adiabatic wall temperature and chamber pressure | from the engine |
+| \(\varepsilon\), \(\sigma\) | emissivity of the outer surface, Stefan-Boltzmann constant | input, constant |
+
+SP-125 found it to agree closely with firings of such chambers. It holds for the chamber and throat. The code uses it at every station.
 
 These are left out: conduction along the wall, start-up, thermal stress, oxidation, erosion of the throat (SP-125 gives 1.3 to 13 μm/s below 150 psia, listed as `unc_erosion_low` and `_high`), other ablative materials, throat inserts.
 

@@ -10,7 +10,7 @@ facts:
 ---
 # Injector face heat flux and face-plate temperature
 
-Heat flux on the injector face and the steady temperature of the plate between the fuel gallery and the chamber.
+The injector face sees hot gas on one side and fuel on the other. This model gives a range for the heat flux on it and the steady temperature of the plate between the fuel gallery and the chamber.
 
 An engine outside the pressure range of the data gets a flag that says so. No face temperature of a LOx and alcohol engine is held. The hand calculations are in `bsep handcalc CONFIG`, group "Injector face".
 
@@ -31,7 +31,11 @@ injector_face:
 
 The face sees recirculating gas and spray, so the chamber-wall correlation does not apply to it. One measured law is held: the Aerojet platelet injector of the Space Shuttle orbital manoeuvring engine programme ([@aerojet_ome_platelet], Figure 106). Face temperatures were turned into fluxes with a 3-D conduction model there:
 
-q_max / Pc = 0.0263 − 0.0075 (O/F), in Btu/(in² s) per psia, ±30 % (dashed lines of the figure). N₂O₄/MMH, 105 to 121 psia, core O/F 1.65 to 2.23.
+\[
+\frac{q_{max}}{p_c} = 0.0263 - 0.0075 \, (O/F) \tag{1}
+\]
+
+in Btu/(in² s) per psia, within ±30 % (the dashed lines of the figure). It holds for N₂O₄ and MMH at 105 to 121 psia and a core O/F of 1.65 to 2.23.
 
 It is carried to another engine as a fraction of the Bartz flux on the barrel at the same wall temperature. For the 6000 lbf thruster (contraction ratio 2.05, wall 616 K) [@bartz1957simple] gives 4.4 MW/m² against 1.8 to 2.7 MW/m² on the face:
 
@@ -48,12 +52,12 @@ The contraction ratio of 2.05 is that of the subscale thruster in Table IV of th
 
 ## Plate
 
-One fuel passage and its share of the face form a round cell: an annulus from the passage radius to R_c = √(A_face/πn). It is solved as steady 2-D conduction (28 by 16 finite volumes) with k at the local temperature.
+One fuel passage and its share of the face form a round cell: an annulus from the passage radius to \(R_c = \sqrt{A_{face} / (\pi n)}\), with \(n\) passages on the face area \(A_{face}\). It is solved as steady 2-D conduction (28 by 16 finite volumes) with the conductivity at the local temperature.
 
 | Surface | Condition |
 |---|---|
 | Gas face | Fraction of Bartz at the local surface temperature, or the given flux |
-| Back | Dittus-Boelter in the fuel gallery, with half of the fuel crossing the radius R/√2, or `h_back` |
+| Back | Dittus-Boelter in the fuel gallery, with half of the fuel crossing the radius \(R/\sqrt 2\), or `h_back` |
 | Passage | Dittus-Boelter for the fuel in the passage. A swirl element is taken as a film on the bore wall |
 | Cell edge | Insulated |
 
@@ -82,7 +86,7 @@ Six elements leave 9 mm of plate between passage and cell edge, so an IN718 plat
 
 | Check | Result |
 |---|---|
-| Plate without a passage against q (1/h + t/k) | 0.01 % |
+| Plate without a passage against \(q \, (1/h + t/k)\) | 0.01 % |
 | Very conductive plate against one lump | 0.1 K |
 | Heat in against heat out with a flux that depends on the wall | 0.01 % |
 | Grid doubled | Under 0.5 % |

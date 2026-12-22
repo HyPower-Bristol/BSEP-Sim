@@ -114,7 +114,7 @@ Every pair runs at the same Pc, area ratio and ambient pressure, each at its own
 
 These are ideal values at the best O/F for Isp. An engine cooled by its fuel usually runs richer. RP-1 density is that of n-dodecane at 1.2 Pc, and N₂O is the liquid at 288 K. Water blends have no density model and show none.
 
-The best O/F is checked against a scan in steps of 0.05, and c\* against √(R Tc)/Γ from the same row, within 3 %.
+The best O/F is checked against a scan in steps of 0.05, and c\* against \(\sqrt{R T_c} / \Gamma\) from the same row, within 3 %.
 
 ## Verification
 

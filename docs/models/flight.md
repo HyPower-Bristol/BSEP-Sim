@@ -94,7 +94,13 @@ X = \frac{39.3 \, AR^3}{(t/c)^3 (AR + 2)}, \qquad \left( \frac{V_f}{a} \right)^2
 | throttle plan | `--schedule plan.csv` | columns `t_s`, `pc_bar` and optionally `of`, straight lines between rows. A tank blow-down table can be given this way |
 | outside table | `--thrust table.csv` (no `--engine`) | columns `t_s`, `thrust_N`, `mdot_ox`, `mdot_fuel` and optionally `test_ambient_pa` |
 
-Thrust is quasi-steady. At each instant F_vac = k CF_vac(Pc, O/F) Pc A_t, with CF_vac from CEA on the fixed nozzle. k is the delivered over ideal vacuum thrust coefficient of the design point and is held. In flight the thrust is F_vac - p_a A_e, not below zero. In a throttle plan the flow is Pc A_t / c*, with c* scaled from the design point by CEA. In a start-up the flows are those of the profile, so oxidiser that leads the ignition leaves the tank without thrust.
+Thrust is quasi-steady. At each instant
+
+\[
+F_{vac} = k \, C_{F,vac}(p_c, O/F) \, p_c A_t, \qquad F = \max(F_{vac} - p_a A_e, \, 0) \tag{5}
+\]
+
+with \(C_{F,vac}\) from CEA on the fixed nozzle. \(k\) is the delivered over ideal vacuum thrust coefficient of the design point and is held. \(p_a\) is the pressure outside. In a throttle plan the flow is \(p_c A_t / c^*\), with \(c^*\) scaled from the design point by CEA. In a start-up the flows are those of the profile, so oxidiser that leads the ignition leaves the tank without thrust.
 
 The clock starts at the first propellant flow. The vehicle stays on the pad until the thrust exceeds its weight along the rail.
 
@@ -102,7 +108,7 @@ This is UNVALIDATED. No measured flight and no throttled thrust history is held.
 
 ## Tank sizing
 
-`--size-tanks 0.05` loads and sizes the two tanks for the burn: mass = the integral of the flow, volume = mass / density / (1 - ullage), length = volume / (pi r^2) for a flat-ended cylinder. Radii and outlet stations stay as given. Tanks that overlap, reach outside the body or are wider than it are named in the notes. Without sizing, a burn that needs more than a tank holds is refused.
+`--size-tanks 0.05` loads and sizes the two tanks for the burn: the mass is the integral of the flow, the volume adds the ullage to the liquid, and the length is that of a flat-ended cylinder. Radii and outlet stations stay as given. Tanks that overlap, reach outside the body or are wider than it are named in the notes. Without sizing, a burn that needs more than a tank holds is refused.
 
 ## Staging and recovery
 

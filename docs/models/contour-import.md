@@ -32,9 +32,11 @@ The file is refused when x does not increase, when it has fewer than 10 points, 
 
 ## Divergence efficiency of the wall
 
-The flow is followed along the wall by the [method of characteristics](nozzle-moc.md), starting on the transonic flow of the throat. Pressure on the wall then gives the vacuum thrust, and
+The flow is followed along the wall by the [method of characteristics](nozzle-moc.md), starting on the transonic flow of the throat. Pressure on the wall then gives the vacuum thrust \(F_{vac}\), and
 
-λ = (F_vac − p_e A_e) / (ṁ u_e)
+\[
+\lambda = \frac{F_{vac} - p_e A_e}{\dot m \, u_e} \tag{1}
+\]
 
 with the 1-D exit state for the same mass flow. Where two characteristics of one family meet, which is a weak shock, they are merged and the flow stays isentropic.
 
@@ -70,9 +72,9 @@ A chamber of two cones, 30 mm to 12 mm at 30° and 12 mm to 27 mm at 15°:
 
 | Quantity | By hand | Read from the file |
 |---|---|---|
-| area ratio (27/12)² | 5.0625 | 5.0625 |
-| contraction (30/12)² | 6.250 | 6.250 |
-| L* = x (R² + R r + r²) / (3 r²), x = 18/tan 30° = 31.177 mm | 101.3 mm | 101.3 mm |
+| area ratio, \((27/12)^2\) | 5.0625 | 5.0625 |
+| contraction, \((30/12)^2\) | 6.250 | 6.250 |
+| \(L^* = x \, (R^2 + R r + r^2) / (3 r^2)\) with \(x = 18 / \tan 30° = 31.177\) mm | 101.3 mm | 101.3 mm |
 
 ## Limits
 

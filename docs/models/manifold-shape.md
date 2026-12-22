@@ -23,7 +23,7 @@ The ring has a square section on the wall of the jacket end it feeds. Its area i
 
 The search takes each number of ports in turn. For a given ratio of the two sides it finds the smallest ring whose flow spread meets the target. It then moves the ratio to the smallest volume. Limits on the largest and smallest side hold throughout. The same target is also solved for a constant section, for comparison.
 
-The flow spread is (max - min) / mean of the channel flows, the larger of the two tee bounds below. The default target of 2 % is a choice and has no source.
+The flow spread is the largest channel flow less the smallest, over the mean. It is the larger of the two tee bounds below. The default target of 2 % is a choice and has no source.
 
 The result is a list of side against angle, saved as `ring_section.csv` for CAD.
 
@@ -31,7 +31,7 @@ The result is a list of side against angle, saved as `ring_section.csv` for CAD.
 
 The network is the one of the [manifold flow distribution](../verification/manifold-distribution.md), with a term for the changing section:
 
-- At a channel the static pressure steps by rho (u₁² - u₂²)(1 - γ/2). γ is the share of the ring speed that the channel flow keeps. It is not known for a given corner, so 0 and 1 are both run. They are bounds and no uncertainty.
+- At a channel the static pressure steps by \(\rho \, (u_1^2 - u_2^2)(1 - \gamma/2)\), with \(u_1\) and \(u_2\) the ring speed before and after it. \(\gamma\) is the share of the ring speed that the channel flow keeps. It is not known for a given corner, so 0 and 1 are both run. They are bounds and no uncertainty.
 - Between channels the static pressure follows Bernoulli with the change of area, less friction from [@colebrook1939turbulent].
 - A channel takes its jacket drop, from marches at 0.9, 1 and 1.1 times the flow, plus an entry loss of 0.5 and an exit loss of 1 dynamic head.
 

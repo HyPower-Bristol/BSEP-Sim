@@ -17,9 +17,19 @@ From the held data the answer is partly, and gradually. The measured flux moves 
 
 - The data are the 282 convergent stations of 36 runs of [@back1965convective] (heated air, 30 to 254 psia).
 - The turbulent value comes from the [integral boundary-layer model](heat-gas-integral.md), as published, with nothing fitted.
-- The laminar value is local similarity for a body of revolution, St = 0.418 μ^½ r G^0.435 / (∫G^1.87 r² dx)^½, on the same edge flow and wall temperature, starting at the nozzle inlet.
-- **K** = μ/(ρu²) du/dx in the free stream. Each station takes the largest K at or upstream of it.
-- **γ** = (q − q_laminar)/(q_turbulent − q_laminar): 0 is laminar, 1 turbulent.
+- The laminar value is that of local similarity for a body of revolution, Eq. (1), on the same edge flow and wall temperature. It starts at the nozzle inlet.
+- The acceleration parameter \(K\) is taken in the free stream. Each station takes the largest \(K\) at or upstream of it.
+- The share \(\gamma\) says where the measured flux lies between the two. 0 is laminar and 1 is turbulent.
+
+\[
+St = \frac{0.418 \, \mu^{1/2} \, r \, G^{0.435}}{\left( \int G^{1.87} r^2 \, dx \right)^{1/2}} \tag{1}
+\]
+
+\[
+K = \frac{\mu}{\rho u^2} \frac{du}{dx}, \qquad \gamma = \frac{q - q_{lam}}{q_{turb} - q_{lam}} \tag{2}
+\]
+
+\(St\) is the Stanton number, \(\mu\) the viscosity, \(r\) the wall radius, \(G\) the mass flux, \(u\) the speed and \(q\) the heat flux.
 
 The criterion was written before the comparison ran: laminarisation at K = 3.3×10⁻⁶ [@ewen1977liquid] is supported if the median γ is 0.5 or lower above it and 0.8 or higher below it.
 
@@ -38,7 +48,7 @@ The bands above 3.3×10⁻⁶ were chosen after the criterion had failed. They d
 
 The integral model is tested by this too. Its over-prediction at low pressure (median 36 % below 75 psia) lies in the runs with the highest K. There the measured flux is only 1.4 times the laminar value. At low K the model reads 14 % low. No correction is derived from these data, because they would then no longer be a check.
 
-The data have a limit. K and Reynolds number vary together in these runs: γ follows Re_θ as closely (rank correlation 0.63 against −0.61 by station). The data cannot tell acceleration from low Reynolds number as the cause.
+The data have a limit. K and Reynolds number vary together in these runs: γ follows the Reynolds number of the momentum thickness as closely (rank correlation 0.63 against −0.61 by station). The data cannot tell acceleration from low Reynolds number as the cause.
 
 ## Where a small engine sits
 
@@ -62,9 +72,9 @@ The constants 0.418, 0.435 and 1.87 follow from two exact solutions of the bound
 
 | Constant | From | Derived |
 |---|---|---|
-| 0.418 | Flat plate, Nu = 0.2927 Re^½, divided by Pr | 0.4181 |
-| 1.87 | Plane stagnation point, Nu = 0.4959 Re^½: (0.4959/0.2927)² − 1 | 1.8704 |
-| 0.435 | (1.87 − 1)/2, which leaves the equation free of dimensions | 0.4352 |
+| 0.418 | Flat plate, \(Nu = 0.2927 \, Re^{1/2}\), divided by \(Pr\) | 0.4181 |
+| 1.87 | Plane stagnation point, \(Nu = 0.4959 \, Re^{1/2}\): \((0.4959/0.2927)^2 - 1\) | 1.8704 |
+| 0.435 | \((1.87 - 1)/2\), which leaves the equation free of dimensions | 0.4352 |
 
 A test solves both flows (Falkner-Skan momentum equation with its energy equation) and derives the three. The equation is for constant properties. The convergent flow is below Mach 1 and the wall cooler than the gas, and that effect is not corrected.
 

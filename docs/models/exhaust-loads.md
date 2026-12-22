@@ -32,11 +32,23 @@ bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 
 
 ### Force
 
-The jet carries the momentum of the thrust F at any distance. A plate at angle δ takes F sin²δ along the jet and F sin δ cos δ across it. A curve behind the plate that turns the gas to 90° brings these to F and F cos δ. A wedge splits the jet and the forces across it cancel ([@evans1963deflector], Eq. 10 to 14).
+The jet carries the momentum of the thrust F at any distance. A plate at the angle \(\delta\) takes a part of it along the jet and a part across it:
+
+\[
+F_{along} = F \sin^2 \delta, \qquad F_{across} = F \sin \delta \cos \delta \tag{1}
+\]
+
+A curve behind the plate that turns the gas to 90° brings these to \(F\) and \(F \cos \delta\). A wedge splits the jet and the forces across it cancel ([@evans1963deflector], Eq. 10 to 14).
 
 ### Jet
 
-The report plots the velocity contours of two LOx/RP-1 engines. They kept their exit velocity on the axis for 12.5 and 14.6 exit diameters, where Eq. 1 gives 9.4. The longer is used here. Past it the velocity is the highest of three: the straight line between the contour tips of each engine, and 6.17 D / x (Eq. 2).
+The report plots the velocity contours of two LOx/RP-1 engines. They kept their exit velocity on the axis for 12.5 and 14.6 exit diameters, where Eq. 1 of the report gives 9.4. The longer is used here. Past it the velocity is the highest of three: the straight line between the contour tips of each engine, and Eq. 2 of the report,
+
+\[
+\frac{V}{V_e} = 6.17 \, \frac{D}{x} \tag{2}
+\]
+
+with \(D\) the exit diameter and \(x\) the distance along the axis.
 
 ### Separated nozzle
 
@@ -48,7 +60,13 @@ The exit flow passes an oblique shock that turns it along the plate. If the plat
 
 ### Heat
 
-The film coefficient behind the shock is that of a turbulent layer on a flat plate, Nu = 0.0296 Re^0.8 Pr^⅓ (Eq. 3). The report places its peak where the layer turns turbulent, at a Reynolds number of 10⁵ to 2 x 10⁶. Those two give the range. **With the shock standing off, the heat is reported as NOT CHECKED**, since the relation has no stagnation point.
+The film coefficient behind the shock is that of a turbulent layer on a flat plate (Eq. 3 of the report):
+
+\[
+Nu = 0.0296 \, Re^{0.8} \, Pr^{1/3} \tag{3}
+\]
+
+The report places its peak where the layer turns turbulent, at a Reynolds number of 10⁵ to 2 × 10⁶. Those two give the range. **With the shock standing off, the heat is reported as NOT CHECKED**, since the relation has no stagnation point.
 
 ### Plate
 
@@ -62,7 +80,7 @@ The plume is a cylinder of the exit radius, as long as the core. Water vapour ha
 
 ### The Saturn C-1 deflector
 
-The report is [@evans1963deflector] ( Mach 3.12, γ 1.2, 30°, 9.3 psia, 3260 °R):
+The report is [@evans1963deflector] (Mach 3.12, γ 1.2, 30°, 9.3 psia, 3260 °R):
 
 | Behind the shock | Published | Here |
 |---|---|---|
@@ -79,19 +97,19 @@ Two LOx/RP-1 engines at sea level (Figs 1 and 2, `bsep_sim/tables/nozzle/1963000
 
 | Exit diameters | Engine | Measured | Here |
 |---|---|---|---|
-| 14.7 | 150 000 lbf | 0.97 | 0.99 |
+| 14.7 | 150,000 lbf | 0.97 | 0.99 |
 | 16.0 | 150 000 lbf | 0.63 | 0.80 |
 | 19.0 | 80 000 lbf | 0.24 | 0.32 |
 | 20.0 | 150 000 lbf | 0.21 | 0.31 |
 | 26.6 | 80 000 lbf | 0.11 | 0.23 |
 | 38.3 | 80 000 lbf | 0.04 | 0.16 |
 
-The value used is at or above every tip and every reading between them. Far from the nozzle it is several times higher, because a hot jet slows sooner than the cold jets behind Eq. 2. Both engines are far larger than the ones here and burn another fuel, so another exhaust can lie higher. **UNVALIDATED.**
+The value used is at or above every tip and every reading between them. Far from the nozzle it is several times higher, because a hot jet slows sooner than the cold jets behind Eq. (2). Both engines are far larger than the ones here and burn another fuel, so another exhaust can lie higher. **UNVALIDATED.**
 
 ### By hand
 
-- 1000 N at 30°: 1000 x 0.25 = 250 N along and 1000 x 0.5 x 0.866 = 433 N across.
-- Exit flow of the demo engine: ρ V² A = 0.1928 x 2291.9² x 0.002995 = 3033 N, less 33 N for the exit pressure below ambient, is 3000 N, the thrust.
+- 1000 N at 30°: 1000 × 0.25 = 250 N along and 1000 × 0.5 × 0.866 = 433 N across.
+- Exit flow of the demo engine: \(\rho V^2 A\) = 0.1928 × 2291.9² × 0.002995 = 3033 N, less 33 N for the exit pressure below ambient, is 3000 N, the thrust.
 - A surface facing an endless cylinder of radius 1 m at 5 m sees 1/5 of its view filled. The code gives 0.200. Both views also agree within 2 % with 400 000 counted rays.
 - Oblique shock at Mach 3 and 20°: p₂/p₁ 3.771 and Mach 1.994, as in NACA Report 1135.
 

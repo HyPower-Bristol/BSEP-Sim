@@ -161,7 +161,7 @@ Cantera solves the chamber at fixed enthalpy and pressure, expands at fixed entr
 
 ## Validation
 
-No measured data are compared with this model directly. An engine test measures the delivered c*, which includes the combustion loss. The ratio of the measured to the ideal value is the c* efficiency, and [After the fire](test-day.md#after-the-fire) works it out from test data.
+No measured data are compared with this model directly. An engine test measures the delivered c\*, which includes the combustion loss. The ratio of the measured to the ideal value is the c\* efficiency, and [After the fire](test-day.md#after-the-fire) works it out from test data.
 
 ## References
 

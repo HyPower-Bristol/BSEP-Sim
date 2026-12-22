@@ -65,11 +65,13 @@ Each point is found by a prediction and three corrections.
 
 ## Optimum bell
 
-Rao's conditions hold along the last left-running characteristic, from a point D in the arc expansion to the lip E, with θ the flow angle, α the Mach angle, W the speed and y the radius:
+Rao's conditions hold along the last left-running characteristic, from a point D in the arc expansion to the lip E, with \(\theta\) the flow angle, \(\alpha\) the Mach angle, \(W\) the speed and \(y\) the radius ([@rao1958exhaust], Eqs. 12 and 13):
 
-- W cos(θ − α) / cos α is constant (Eq. 12 of [@rao1958exhaust])
-- y ρ W² sin²θ tan α is constant (Eq. 13)
-- the mass flow through D-E equals that between the wall and D (Eq. 19)
+\[
+\frac{W \cos(\theta - \alpha)}{\cos \alpha} = \text{constant}, \qquad y \, \rho \, W^2 \sin^2\theta \, \tan\alpha = \text{constant} \tag{4}
+\]
+
+The mass flow through D-E equals that between the wall and D (Eq. 19 of the paper).
 
 A choice of D fixes both constants. The line is then drawn outwards until its mass flow is reached, which gives the lip. The two free choices, the end of the throat arc and the place of D, are solved for the wanted area ratio and length. The wall is the streamline from the end of the arc to E. Eq. 14 then gives the ambient pressure at which this exit radius is itself the best one for the length. It is reported with the result.
 
@@ -130,16 +132,20 @@ The chart and the optimum bells solved here share no numbers. For γ = 1.25, are
 
 ## Boundary-layer allowance
 
-The boundary layer pushes the core flow away from the wall by the displacement thickness δ*, so a nozzle works at a smaller area ratio than it is drawn with. When the losses are worked out, the result gives δ* at the throat and exit and the effective area ratio ((r_e − δ*_e / cos θ_e) / (r_t − δ*_t))².
+The boundary layer pushes the core flow away from the wall by the displacement thickness \(\delta^*\), so a nozzle works at a smaller area ratio than it is drawn with. When the losses are worked out, the result gives \(\delta^*\) at the throat and exit and the effective area ratio
+
+\[
+\varepsilon' = \left( \frac{r_e - \delta^*_e / \cos \theta_e}{r_t - \delta^*_t} \right)^2 \tag{5}
+\]
 
 | Demo engine | |
 |---|---|
-| δ* at the throat, exit | 0.020 mm, 0.33 mm |
+| \(\delta^*\) at the throat, exit | 0.020 mm, 0.33 mm |
 | area ratio, drawn and effective | 6.00, 5.89 |
 
-`bsep export CONFIG --displacement`, or the export with the boundary-layer allowance in the app, moves the wall out by δ* measured normal to it. The core flow then sees the designed contour. The thickness is that of the [boundary-layer loss](nozzle-losses.md) ([@bartz1955approximate], turbulent from the injector face, no measured check on a LOx/IPA engine) and is **UNVALIDATED**. Printing tolerance is usually larger than the throat value.
+`bsep export CONFIG --displacement`, or the export with the boundary-layer allowance in the app, moves the wall out by \(\delta^*\) measured normal to it. The core flow then sees the designed contour. The thickness is that of the [boundary-layer loss](nozzle-losses.md) ([@bartz1955approximate], turbulent from the injector face, no measured check on a LOx/IPA engine) and is **UNVALIDATED**. Printing tolerance is usually larger than the throat value.
 
-Checks: a cone with a given displacement is moved by δ* / cos θ, and taking the boundary layer of the displaced wall away again returns the designed contour within 0.05 percent.
+Checks: a cone with a given displacement is moved by \(\delta^* / \cos\theta\), and taking the boundary layer of the displaced wall away again returns the designed contour within 0.05 percent.
 
 ## Assumptions and valid range
 

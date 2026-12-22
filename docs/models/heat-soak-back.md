@@ -27,16 +27,34 @@ The march starts when the coolant flow has fallen to 2 % of its largest value an
 |---|---|
 | Jacket pressure | Constant at `p_hold`. The channel is open, so vapour leaves at saturation and nothing refills it. |
 | Liner and closeout | The nodes and heat capacities of the transient run. |
-| Rib | Conduction k b / h per metre of channel between the cold face and the closeout, with b the land width and h the channel height. The transient leaves this path out. |
-| Coolant | Warms along the saturated-liquid enthalpy to T_sat(p), then boils. The remaining liquid fraction is 1 − (E − E_sat)/(m h_fg), with E the heat taken up. |
-| Coolant above T_sat at the start | Flashes: the heat above saturation turns into vapour at once. |
-| Wall to liquid | Laminar conduction (fully developed Nu) plus, above T_sat, nucleate boiling by [@cooper1984saturation] for 1 μm surface roughness, up to the peak flux of Zuber, (π/24) h_fg ρ_v^0.5 [σ g (ρ_l − ρ_v)]^0.25. |
+| Rib | Conduction \(k b / h\) per metre of channel between the cold face and the closeout, with \(b\) the land width and \(h\) the channel height. The transient leaves this path out. |
+| Coolant | Warms along the saturated-liquid enthalpy to the boiling point, then boils. The liquid left follows from Eq. (1). |
+| Coolant above the boiling point at the start | Flashes: the heat above saturation turns into vapour at once. |
+| Wall to liquid | Laminar conduction with a fully developed Nusselt number. Above the boiling point nucleate boiling by [@cooper1984saturation] for a surface roughness of 1 μm is added, up to the peak flux of Eq. (2). |
 | Wetted area | Shrinks in proportion to the liquid fraction. A dry channel takes no heat. |
 
-**Two bounds beyond the peak flux.** The wall is far hotter than the temperature at the peak flux when the coolant stops, and no boiling curve for a liquid standing in a 1 to 3 mm channel is held. The model runs twice:
+\[
+x_l = 1 - \frac{E - E_{sat}}{m \, h_{fg}} \tag{1}
+\]
+
+\[
+q_{peak} = \frac{\pi}{24} h_{fg} \, \rho_v^{1/2} \left[ \sigma g (\rho_l - \rho_v) \right]^{1/4}, \qquad q_{min} = 0.09 \, \rho_v h_{fg} \left[ \frac{\sigma g (\rho_l - \rho_v)}{(\rho_l + \rho_v)^2} \right]^{1/4} \tag{2}
+\]
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| \(x_l\) | share of the coolant that is still liquid | none |
+| \(E\), \(E_{sat}\) | heat taken up, and that at which boiling starts | J |
+| \(m\), \(h_{fg}\) | mass of coolant and its heat of evaporation | kg, J/kg |
+| \(q_{peak}\), \(q_{min}\) | largest flux of nucleate boiling, after Zuber, and smallest of film boiling | W/m² |
+| \(\rho_l\), \(\rho_v\), \(\sigma\) | density of liquid and vapour, surface tension | kg/m³, N/m |
+
+### Two bounds beyond the peak flux
+
+The wall is far hotter than the temperature at the peak flux when the coolant stops, and no boiling curve for a liquid standing in a 1 to 3 mm channel is held. The model runs twice:
 
 - `fast`: the flux stays at the peak value,
-- `slow`: the flux falls to the minimum film-boiling flux, 0.09 ρ_v h_fg [σ g (ρ_l − ρ_v)/(ρ_l + ρ_v)²]^0.25. The constant 0.09 is Berenson's correction of Zuber's 0.177, as given in [@lienhard1973extended].
+- `slow`: the flux falls to the minimum of film boiling. The constant 0.09 is Berenson's correction of Zuber's 0.177, as given in [@lienhard1973extended].
 
 The drop from peak to minimum is spread over 5 % of the excess temperature for the integrator. That width is numerical and has no source.
 
