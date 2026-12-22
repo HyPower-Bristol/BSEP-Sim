@@ -130,13 +130,14 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     return nodes;
   };
 
-  /* what a page must not say: that all is well while a structure check fails, or two different figures for the same thrust */
+  /* what a page must not say: that all is well while a structure check fails, or two different results for the thrust.
+     The thrust input is what the engine is sized for, so it is not counted. */
   const thrusts = () => {
     const out = {};
     document.querySelectorAll('#content tr, #inspector tr').forEach(tr => {
-      const c = [...tr.children]; if (c.length < 2 || !tr.offsetParent) return;
-      const lab = c[0].innerText.trim(), f = c[1].querySelector('input'), v = num((f ? f.value : c[1].innerText).replace(/,/g, '').match(/-?[\d.]+/) || '');
-      if (/^(F|Thrust)(,.*)?$/i.test(lab) && isFinite(v)) (out[lab] = out[lab] || []).push(v);
+      const c = [...tr.children], lab = c.length > 1 ? c[0].innerText.trim() : ''; if (!tr.offsetParent || c.length < 2 || c[1].querySelector('input')) return;
+      const v = num((c[1].innerText.replace(/,/g, '').match(/-?[\d.]+/) || [''])[0]);
+      if (/^(F|Thrust)( delivered)?(,.*)?$/i.test(lab) && isFinite(v)) (out[lab] = out[lab] || []).push(v);
     });
     return out;
   };
@@ -145,7 +146,10 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     const structure = () => CAE.state.stages.structure;
     const wait = async f => { for (let i = 0; i < 600 && !f(); i++) await sleep(100); return f(); };
     const visit = async (kind, check) => { for (const x of CAE.STATE.STAGES) { step = 'trust, ' + kind + ': ' + x.name; CAE.gotoStage(x.id); await settle(); await sleep(300); look(); check(x); seen.push('Trust, ' + kind + ': ' + x.name); } };
-    await visit('thrust', () => { const t = thrusts(), all = Object.values(t).flat(); if (all.some(v => Math.abs(v - all[0]) > 1e-3 * Math.abs(all[0]))) note('THRUST ' + JSON.stringify(t)); });
+    if (!await wait(() => engine.s.losses && engine.s.vl === engine.s.v)) note('LOSSES did not finish');
+    let found = 0;
+    await visit('thrust', () => { found += Object.keys(thrusts()).length; const t = thrusts(), all = Object.values(t).flat(); if (all.some(v => Math.abs(v - all[0]) > 1e-3 * Math.abs(all[0]))) note('THRUST ' + JSON.stringify(t)); });
+    if (!found) note('THRUST is on no page');
     /* a closeout too thin for the coolant pressure */
     const cfg = JSON.parse(base); cfg.structures = Object.assign({}, cfg.structures, { closeout_thickness: 1e-4 }); engine.load(cfg, src); CAE.gotoStage('structure');
     if (!await wait(() => structure().status === 'fail')) note('STRUCTURE does not fail: ' + JSON.stringify(structure()));
