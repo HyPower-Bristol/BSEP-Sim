@@ -22,7 +22,7 @@ MAX_GAPS = 127
 
 def modules():
     return sorted(p.relative_to(ROOT / "bsep_sim").as_posix() for k in PACKAGES for p in (ROOT / "bsep_sim" / k).rglob("*.py")
-                  if p.name not in ("__init__.py", "cli.py") and not p.name.startswith("."))      # a cli.py only parses its command
+                  if p.name not in ("__init__.py", "__main__.py", "cli.py") and not p.name.startswith("."))      # those only parse a command
 
 
 def imported(path):

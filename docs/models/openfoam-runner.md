@@ -161,3 +161,7 @@ There are three ways to start it:
 - a push to a `cfd-run/...` branch that changes `.github/cfd-run.txt`, one case name per line
 
 Logs and results are public. For that reason only the named cases can run there, and a case built from an engine config is refused. The main numbers are also shown as notices on the run's page.
+
+## Code
+
+In `bsep_sim/`: `cfd/openfoam.py` (find and run OpenFOAM), `cfd/cases.py` (the named cases), `cfd/duct_case.py` and `cfd/manifold_case.py` (how each case is written), `cfd/jobs.py` (jobs of the app), `cfd/github.py` (runs on GitHub) and `cfd/fields.py` (pictures of the result).

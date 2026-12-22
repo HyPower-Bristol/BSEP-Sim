@@ -9,10 +9,17 @@ cad/preview.py,,,,alpha
 cad/surfaces.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_surface_stl_volumes_match_the_hand_integrals,
 cad/tree.py,test_cad.py,,,alpha
 cad/walls.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_a_defect_one_voxel_layer_long_is_found,
+cfd/cases.py,test_cfd_openfoam.py,openfoam-runner.md,UNVALIDATED,
 cfd/cht_sector.py,test_cfd_cht_sector.py,fast-cht-sector.md,,alpha
 cfd/coupled.py,test_cfd_cht_sector.py,fast-coupled.md,,alpha
+cfd/duct_case.py,test_cfd_openfoam.py,openfoam-runner.md,test:tests/test_cfd_openfoam.py::test_square_duct_series,
 cfd/euler2d.py,test_cfd_euler2d.py,fast-cfd.md,,alpha
+cfd/fields.py,test_cfd_jobs.py,openfoam-runner.md,UNVALIDATED,
 cfd/gas_wall.py,test_cfd_gas_wall.py,fast-gas-wall.md,,alpha
+cfd/github.py,test_cfd_jobs.py,openfoam-runner.md,UNVALIDATED,
+cfd/jobs.py,test_cfd_jobs.py,openfoam-runner.md,UNVALIDATED,
+cfd/manifold_case.py,test_cfd_openfoam.py,openfoam-runner.md,test:tests/test_cfd_openfoam.py::test_hand_budget,
+cfd/openfoam.py,test_cfd_openfoam.py,openfoam-runner.md,UNVALIDATED,
 data/ael.py,test_ael.py,test-day.md,,alpha
 data/ambient.py,test_reduce.py,,,alpha
 data/reduce.py,test_reduce.py,test-day.md,,alpha
