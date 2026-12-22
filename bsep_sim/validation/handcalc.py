@@ -1702,12 +1702,10 @@ def transient_checks(res, run) -> list[HandCheck]:
     circ = _circuit(res)
     if circ is None:
         return []
-    if not _gas_is_plain(res):
-        return _soak_rows(res, run, circ["cfg"])       # after cut-off the gas side plays no part
     k, cool = circ["cfg"], circ["cool"]
     soak = [c for c in [_soak_check(res, run, k)] if c]          # after cut-off: it does not use the gas side
     if not _gas_is_plain(res):
-        return soak
+        return soak + _soak_rows(res, run, k)
     st = _st(res)
     gas = _Gas(res)
     i = _station_idx(st, 0.0)
