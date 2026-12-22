@@ -24,15 +24,15 @@ from __future__ import annotations
 
 import csv
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 
+from bsep_sim.textio import TABLES
+
 from . import allowables as al
 
-ROOT = Path(__file__).resolve().parents[2]
-SUF_CSV = ROOT / "data/extracted/structures/IN718_hiT_Sufiiarov2022.csv"
-HCF_CSV = ROOT / "data/extracted/structures/20160006998_tablesI-V_HCF_knockdown.csv"
+SUF_CSV = TABLES / "structures/IN718_hiT_Sufiiarov2022.csv"
+HCF_CSV = TABLES / "structures/20160006998_tablesI-V_HCF_knockdown.csv"
 CONDITIONS = ("wrought", "lpbf_HIP_HT_Sufiiarov2022", "lpbf_STDA_Li2024", "lpbf_ST_Li2024", "lpbf_AB_Li2024")
 DEFAULT = "wrought"
 _KEY = {"Sy": "Sy", "Su": "Su", "elong": "elong_pct"}

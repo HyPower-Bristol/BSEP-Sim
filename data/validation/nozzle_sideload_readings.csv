@@ -1,0 +1,9 @@
+case,throat_radius_mm,pc_over_pa,measured_N,screen_N,ceiling_N,measured_over_screen,measured_over_ceiling
+Stark cold TIC (GN2),10.00,35.00,51.00,8.99,530.0,5.68,0.096
+Stark cold TIC (GN2),10.00,26.00,40.00,6.65,603.2,6.02,0.066
+Stark cold TIC (GN2),10.00,5.00,25.00,1.26,820.7,19.90,0.030
+Stark cold TIC (GN2),10.00,55.00,10.00,14.77,383.2,0.68,0.026
+Stark hot CALO config C (LOX/GH2),25.30,55.00,830.00,100.45,3576.4,8.26,0.232
+Stark hot CALO config C (LOX/GH2),25.30,10.00,250.00,15.26,6255.2,16.38,0.040
+Stark hot CALO config C (LOX/GH2),25.30,80.00,200.00,168.51,2301.2,1.19,0.087
+Lawrence cone A-1 (air),5.18,2.95,4.31,0.33,88.2,13.24,0.049

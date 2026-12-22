@@ -1,6 +1,18 @@
-# Manifold optimisation
+---
+stage: feed
+facts:
+  Gives: Number of ports and header size of the ring that feeds the cooling channels evenly, both rings together, with a check against 3-D runs
+  features: [H08]
+  Known error: On the demo engine the 3-D spread is about four times the one of the 1-D model
+  Not covered: UNVALIDATED. No measured flow is involved. The 3-D check covers the inlet ring of one engine
+  Command line: "`bsep ring`"
+  Code: "`bsep_sim/optimise/ring.py`, `bsep_sim/optimise/ring_cli.py`, `bsep_sim/server/manifold_tasks.py`, tests in `tests/test_optimise_ring.py`"
+---
+# Ports and header size of the ring
 
-`bsep_sim/optimise/ring.py` finds the number of ports and the header size of a ring inlet manifold that feeds the cooling channels evenly. It uses the 1-D network of [manifold flow distribution](../verification/manifold-distribution.md). Status: UNVALIDATED, no measured flow is involved. The 3-D check is in [manifold optimisation, checked with 3-D flow](../verification/manifold-optimisation.md).
+Finds the number of ports and the header size of a ring inlet manifold that feeds the cooling channels evenly. It uses the 1-D network of [manifold flow distribution](../verification/manifold-distribution.md), with wall friction from [@colebrook1939turbulent]. The 3-D check is in [Ring shape checked with 3-D flow](../verification/manifold-optimisation.md).
+
+[Jacket manifold shape](manifold-shape.md), `bsep manifold`, answers a different question. It looks for the smallest ring for a given spread, with a section that may taper, one ring at a time. This page keeps the section constant, counts the inlet and the outlet ring together, and can judge the chosen ring with 3-D runs.
 
 ## What it does
 
@@ -16,7 +28,9 @@ Headers and ports are square and of the same side. The ports are at equal angles
 
 Every design runs at both tee momentum bounds, gamma 0 and 1, and the worse value counts. When nothing allowed beats the starting ring, the starting ring is the answer.
 
-**The outlet ring matters.** The pressure along the outlet ring adds to or cancels the pressure along the inlet ring. On the demo engine with a 60 mm² inlet and an 80 mm² outlet header, one port each, the two rings together give a spread of 0.45 %. A second inlet port alone makes the inlet ring four times as even by itself, and the engine three times less even (1.3 %). Two ports on both rings give 0.12 %. When the engine has a `cooling.0.manifold` block the flows are therefore those of both rings. Without one they are those of the inlet ring with even pressure at the channel exits, and the check with both rings reads NOT CHECKED.
+### The outlet ring matters
+
+The pressure along the outlet ring adds to or cancels the pressure along the inlet ring. On the demo engine with a 60 mm² inlet and an 80 mm² outlet header, one port each, the two rings together give a spread of 0.45 %. A second inlet port alone makes the inlet ring four times as even by itself, and the engine three times less even (1.3 %). Two ports on both rings give 0.12 %. When the engine has a `cooling.0.manifold` block the flows are therefore those of both rings. Without one they are those of the inlet ring with even pressure at the channel exits, and the check with both rings reads NOT CHECKED.
 
 ## Hand calculation
 
@@ -43,10 +57,10 @@ It covers the inlet ring only. The outlet ring, swirl from helical channels, and
 ## Command line
 
 ```
-bsep manifold configs/demo_3kN_40bar.yaml
-bsep manifold configs/demo_3kN_40bar.yaml --goal small --ports 1 2 3 --side-max 9
-bsep manifold engine.yaml --ports 1 2 --ports-out 1 2 -o runs/ring.json
-bsep manifold configs/demo_3kN_40bar.yaml --cfd START_COARSE START_MEDIUM CHOSEN_COARSE CHOSEN_MEDIUM
+bsep ring configs/demo_3kN_40bar.yaml
+bsep ring configs/demo_3kN_40bar.yaml --goal small --ports 1 2 3 --side-max 9
+bsep ring engine.yaml --ports 1 2 --ports-out 1 2 -o runs/ring.json
+bsep ring configs/demo_3kN_40bar.yaml --cfd START_COARSE START_MEDIUM CHOSEN_COARSE CHOSEN_MEDIUM
 ```
 
 `--volume-max` is in cm³, `--spread-max` in percent and `--side-max` in mm. `--cfd` takes CFD job folders or files written by `bsep cfd results`. `--quick` leaves out the full engine analysis of both rings, about 40 s, and that check then reads NOT CHECKED.
@@ -69,4 +83,4 @@ The server task is `manifold_optimise`, for the Feed stage. Parameters, all opti
 | `checks` | `name`, `status` (`pass`, `fail`, `NOT CHECKED`), `detail` |
 | `curve` | points of side, volume, spread and port pressure for each port count, for a plot |
 
-Tests: `tests/test_optimise_ring.py`.
+<!-- references -->

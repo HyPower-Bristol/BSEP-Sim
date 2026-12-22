@@ -9,7 +9,7 @@ contour area. Unknowns u, T, p, Y_k from continuity, momentum, energy and specie
     dT/dx = -(u du/dx + sum h_k dY_k/dx)/cp,   dp/dx = -rho u du/dx,   dY_k/dx = w_k W_k/(rho u)
 (derived here from the four conservation relations and the ideal-gas law; checked by the limits in the tests).
 Rates and thermodynamics are GRI-Mech 3.0 as printed (Smith et al., 7/30/99), read from
-data/external/web-primaries/BERKELEY__gri-mech30/: 15 reactions of the H/O/C subset by their exact printed lines (CHEMKIN
+bsep_sim/tables/gri-mech30/: 15 reactions of the H/O/C subset by their exact printed lines (CHEMKIN
 units cm3 mol s, cal/mol), third-body efficiencies as printed, O+CO(+M)<=>CO2(+M) with the printed LOW constants and no
 Troe fit (Lindemann), reverse rates from the equilibrium constants of the NASA-7 data (thermo30.dat).
 Start state: CEA equilibrium composition and temperature at A/A* = EPS_START on the supersonic side (equilibrium to just
@@ -26,9 +26,10 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
+
+from bsep_sim.textio import TABLES
 
 R_U = 8.314462618          # J/(mol K)
 R_CAL = 1.98720            # cal/(mol K), CHEMKIN activation energies
@@ -44,7 +45,7 @@ REACTIONS = (
     "2O+M<=>O2+M", "O+H+M<=>OH+M", "O+H2<=>H+OH", "O+CO(+M)<=>CO2(+M)", "O2+CO<=>O+CO2", "H+O2<=>O+OH",
     "2H+M<=>H2+M", "2H+H2<=>2H2", "2H+H2O<=>H2+H2O", "2H+CO2<=>H2+CO2", "H+OH+M<=>H2O+M", "OH+H2<=>H+H2O",
     "2OH<=>O+H2O", "OH+CO<=>H+CO2")
-DATA = Path(__file__).resolve().parents[2] / "data" / "external" / "web-primaries" / "BERKELEY__gri-mech30"
+DATA = TABLES / "gri-mech30"
 
 
 def _thermo():

@@ -98,9 +98,17 @@ def venturi_flow(d_throat, cd, p_in, p_vap, rho):
     return cd * area(d_throat) * math.sqrt(2.0 * rho * (p_in - p_vap))
 
 
-def part_dp(part, mdot, liq: Liquid, p_in, accel=9.80665):
+def rho_g_dz(part, liq: Liquid, accel):
+    return liq.rho * accel * part.dz if part.kind == "pipe" else 0.0
+
+
+def part_dp(part, mdot, liq: Liquid, p_in, accel=9.80665, factor=1.0):
     """Total-pressure drop of one part at mdot, Pa. A venturi is given its largest permanent loss that still cavitates, scaled with the
-    throat velocity head; whether it limits the flow is decided by the caller (network.py)."""
+    throat velocity head; whether it limits the flow is decided by the caller (network.py). factor: measured over calculated loss of the
+    line (Side.line_factor). It leaves out height, orifices and venturis."""
+    if factor != 1.0 and part.kind not in ("orifice", "venturi"):
+        up = rho_g_dz(part, liq, accel)
+        return up + factor * (part_dp(part, mdot, liq, p_in, accel) - up)
     k, rho = part.kind, liq.rho
     q = lambda d: mdot ** 2 / (2.0 * rho * area(d) ** 2)      # noqa: E731
     if k == "pipe":

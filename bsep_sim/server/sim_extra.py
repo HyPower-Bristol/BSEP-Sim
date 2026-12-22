@@ -244,7 +244,43 @@ def transient_profile(cfg, p, ctx):
     return out
 
 
-TASKS = dict(mass=mass, tc=tc, transient_profile=transient_profile)
+def gas_products(cfg, p, ctx):
+    """Combustion products at chamber, throat and exit, finite-area combustor and freeze-point table. params: freeze_eps [area ratios, 1 = throat] (up to 8)."""
+    from bsep_sim.thermochem import expansion
+    fz = p.get("freeze_eps", [1.0, 1.5, 2.0, 3.0])
+    if not isinstance(fz, list) or len(fz) > 8 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 1.0 <= v < 1000.0 for v in fz):
+        raise inputs.InputError([dict(path="freeze_eps", message="a list of up to 8 area ratios from 1 (the throat)")])
+    ctx.progress(0.2, "combustion products")
+    out = dict(task="gas_products", **expansion.products(cfg))
+    out["freeze"] = expansion.freeze_table(cfg, fz)
+    return out
+
+
+TASKS = dict(mass=mass, tc=tc, transient_profile=transient_profile, gas_products=gas_products)
 DESCRIPTIONS = dict(mass="dry mass, metal and coolant volumes, trapped coolant, fill and purge time",
+                    gas_products="combustion products at chamber, throat and exit, chamber Mach number and freeze point",
                     tc="thermocouple reading at a depth and angle, inversion and junction lag",
                     transient_profile="user-drawn Pc and flow time table for the transient")
+
+
+def propellant_compare(cfg, p, ctx):
+    """Propellant pairs side by side at the config's Pc, area ratio and ambient pressure. params: pairs ["LOX/IPA", ...] (up to 10, default six),
+    basis isp_amb | isp_vac | cstar, of (one O/F for all), curve (O/F points per pair, up to 40)."""
+    from bsep_sim.optimise import propellants as pr
+    pairs = p.get("pairs") or list(pr.DEFAULT_PAIRS)
+    if not isinstance(pairs, list) or len(pairs) > 10 or not all(isinstance(v, str) for v in pairs):
+        raise inputs.InputError([dict(path="pairs", message="a list of up to 10 pairs such as LOX/IPA")])
+    n = p.get("curve", 0)
+    if isinstance(n, bool) or not isinstance(n, int) or not (n == 0 or 2 <= n <= 40):
+        raise inputs.InputError([dict(path="curve", message="0, or 2 to 40 points")])
+    o = cfg.operating
+    ctx.progress(0.1, "propellant pairs")
+    try:
+        r = pr.compare(pairs, pc=o.pc, eps=cfg.chamber.eps, p_amb=o.p_amb, frozen=o.frozen, basis=p.get("basis", "isp_amb"), of=_num(p, "of", 0), sweep=n, users=pr.user_pairs(cfg))
+    except ValueError as e:
+        raise inputs.InputError([dict(path="pairs", message=str(e))]) from e
+    return dict(task="propellant_compare", columns=[dict(key=k, unit=u) for k, u in pr.COLUMNS], **r)
+
+
+TASKS["propellant_compare"] = propellant_compare
+DESCRIPTIONS["propellant_compare"] = "propellant pairs side by side at their best O/F"
