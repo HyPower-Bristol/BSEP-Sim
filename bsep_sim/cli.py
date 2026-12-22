@@ -358,6 +358,13 @@ def parser():
     sz.add_argument("--min-throat", type=float, metavar="MM", help="smallest throat diameter that can be made")
     sz.add_argument("--max-exit", type=float, metavar="MM", help="largest exit diameter")
     sz.add_argument("--max-length", type=float, metavar="MM", help="largest length from injector face to exit")
+    eh = sub.add_parser("exhaust", help="exhaust on a deflector or the ground, and plume radiation to a nearby surface")
+    eh.add_argument("config")
+    eh.add_argument("--distance", type=float, required=True, metavar="M", help="nozzle exit to the plate along the jet, m")
+    eh.add_argument("--angle", type=float, required=True, metavar="DEG", help="angle between jet and plate, 90 = flat on")
+    eh.add_argument("--shape", choices=["plate", "bucket", "wedge"], default="plate")
+    eh.add_argument("--target", type=float, default=None, metavar="M", help="distance from the jet axis of a surface that sees the plume, m")
+    eh.add_argument("--plate", default=None, metavar="MM,K,RHO,CP,TMAX", help="plate thickness mm, conductivity W/(m K), density kg/m3, specific heat J/(kg K), highest face temperature K")
     sd = sub.add_parser("sideload", help="nozzle side load over a start: published screen and the ceiling of one-sided separation")
     sd.add_argument("config")
     sd.add_argument("--p-amb", type=float, default=None, metavar="BAR", help="ambient pressure (default: the design's)")
@@ -841,6 +848,33 @@ def _dispatch(a, cfg):
             Path(a.save).parent.mkdir(parents=True, exist_ok=True)
             Path(a.save).write_text(yaml.safe_dump(new.model_dump(mode="json"), sort_keys=False), encoding="utf-8")
             print(f"\nsaved {a.save}")
+    elif a.cmd == "exhaust":
+        from bsep_sim.nozzle import exhaust
+        plate = None
+        if a.plate:
+            v = [float(x) for x in a.plate.split(",")]
+            if len(v) != 5:
+                raise ValueError("--plate needs five numbers: thickness mm, conductivity, density, specific heat, highest temperature K")
+            plate = dict(thickness=v[0] / 1e3, k=v[1], rho=v[2], cp=v[3], T_limit=v[4])
+        r = exhaust.analyse(cfg, distance=a.distance, angle_deg=a.angle, shape=a.shape, plate=plate, target=a.target)
+        f, h = r["force"], r["heat"]
+        rows = [("distance", f"{r['x_over_d']:.1f} exit diameters, " + ("inside the core" if r["in_core"] else "past the core")), ("force along the jet", f"{f['along']:.0f} N"),
+                ("force across the jet", f"{f['side']:.0f} N"), ("pressure on the plate", f"{r['p_peak'] / 1e5:.2f} bar(abs)")]
+        if h:
+            rows += [("film coefficient", f"{h['h_low']:.0f} to {h['h_max']:.0f} W/(m2 K)"), ("gas temperature at the wall", f"{h['T_recovery']:.0f} K"),
+                     ("heat flux, wall at 300 K", f"{h['q_low'] / 1e6:.1f} to {h['q_max'] / 1e6:.1f} MW/m2")]
+            if h["times"]:
+                rows.append(("time to the highest temperature", " to ".join("never" if t is None else f"{t:.1f} s" for t in h["times"])))
+        else:
+            rows.append(("heat transfer", "NOT CHECKED"))
+        if "radiation" in r:
+            q = r["radiation"]
+            rows += [(f"radiation, {n}", f"{q['low'][k] / 1e3:.2f} to {q['high'][k] / 1e3:.2f} kW/m2") for n, k in (("beside the plume", "beside"), ("in the exit plane", "base"))]
+        for n, v in rows:
+            print(f"  {n:<34} {v}")
+        for n in r["notes"]:
+            print("  " + n)
+        print("  UNVALIDATED for small engines: no measured deflector or plume is held")
     elif a.cmd == "sideload":
         from bsep_sim.nozzle import sideload
         res = _analyze(cfg, run_regen=False)

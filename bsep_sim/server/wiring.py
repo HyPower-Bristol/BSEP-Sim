@@ -365,10 +365,27 @@ def side_load(cfg, p, ctx):
         raise inputs.InputError([dict(path="operating.pc", message=str(e))]) from e
 
 
-TASKS = dict(side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
+def exhaust(cfg, p, ctx):
+    from bsep_sim.nozzle import exhaust as ex
+    num = lambda k: None if p.get(k) in (None, "") else float(p[k])
+    try:
+        plate = {k: num(k) for k in ("thickness", "k", "rho", "cp", "T_limit")}
+        given = [v is not None for v in plate.values()]
+        if any(given) and not all(given):
+            raise ValueError("give all five plate values, or none")
+        if num("distance") is None or num("angle_deg") is None:
+            raise ValueError("give the distance and the angle of the plate")
+        r = ex.analyse(cfg, distance=num("distance"), angle_deg=num("angle_deg"), shape=p.get("shape", "plate"), plate=plate if all(given) else None, target=num("target"))
+    except (ValueError, TypeError) as e:
+        raise inputs.InputError([dict(path="exhaust", message=str(e))]) from e
+    return dict(task="exhaust", **r)
+
+
+TASKS = dict(exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
              hardware_get=hardware_get, hardware_save=hardware_save)
 DESCRIPTIONS = dict(sensitivity="what-if sensitivity: each input moved by a stated step, outputs read back", resize="resize only: new thrust or Pc, shape ratios kept",
                     reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML",
+                    exhaust="exhaust on a deflector and plume radiation",
                     side_load="nozzle side load over a start, screen and ceiling",
                     size_fit="thrust, area ratio and chamber pressure that meet the throat, exit and length limits",
                     contour_import="read an uploaded contour file (CSV or DXF)", hardware_get="as-built block of a saved hardware file",

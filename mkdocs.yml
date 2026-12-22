@@ -80,6 +80,7 @@ nav:
       - Throat discharge coefficient: models/nozzle-discharge.md
       - Bell contours: models/nozzle-moc.md
       - Streamlines and the sonic line: models/flow-lines.md
+      - Exhaust on the stand: models/exhaust-loads.md
       - Contour from a file: models/contour-import.md
       - Size limits: models/size-limits.md
       - Structures (chamber wall, life): models/structures-chamber.md

@@ -151,6 +151,7 @@
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + chartCard('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient', 'ch-wallp')
       + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
+      + card('sec-exhaust', 'exhaust-loads', 'Exhaust on the stand', 'deflector and plume radiation, unvalidated', '<div id="xhForm"></div><div class="act"><button class="bt sm" id="xhRun">Work out the loads</button></div><div id="xhOut"></div>')
       + card('sec-losses', 'delivered', 'Performance and losses', '', '<div id="lossTbl"></div>')
       + chartCard('sec-alt', 'sweep', SY.isp + ' against altitude', 'sea level to vacuum', 'ch-alt')
       + chartCard('sec-sweeps', 'sweep', SY.isp + ', area-ratio sweep', 'c* efficiency applied', 'ch-eps')
@@ -166,7 +167,7 @@
       const bell = ch.divergent === 'parabola' && !ch.contour_xr, chart = bell && ch.theta_n_deg == null, ba = q('#bellAct');
       ba.innerHTML = !bell ? '' : '<button class="bt sm" id="bellAng">' + (chart ? 'Set the angles by hand' : "Take the angles from Rao's chart") + '</button>';
       if (bell) q('#bellAng').onclick = () => { engine.edit(chart ? { 'chamber.theta_n_deg': +fmt(p.bell_theta_n_deg, 1), 'chamber.theta_e_deg': +fmt(p.bell_theta_e_deg, 1) } : { 'chamber.theta_n_deg': null, 'chamber.theta_e_deg': null }); C.noteChange(); };
-      C.sizeCard(g); C.contourFileRow(); C.sideCard();
+      C.sizeCard(g); C.contourFileRow(); C.sideCard(); C.exhaustCard();
       const xr = [m.xmin, m.xmax];
       C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
       const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
@@ -194,6 +195,17 @@
     const t = A.szFit; q('#szFit').disabled = !SZ.some(z => (L[z[0]] || {})[z[1]] != null) || !!(t && t.busy);
     o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out what fits') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : t.v !== engine.s.v ? '<div class="hint">The design changed. Press What would fit.</div>' : '<ul class="flags">' + t.d.advice.map(x => '<li>' + H(x) + '</li>').join('') + '</ul>';
   };
+  const XH = [['distance', 'Exit to plate, along the jet', 'Lm', '0.5'], ['angle_deg', 'Angle between jet and plate', '', '30', '°'], ['target', 'Surface seeing the plume, from the axis', 'Lm', ''],
+    ['thickness', 'Plate thickness', 'Lmm', ''], ['k', 'Plate conductivity', '', '', 'W/(m K)'], ['rho', 'Plate density', '', '', 'kg/m³'], ['cp', 'Plate specific heat', '', '', 'J/(kg K)'], ['T_limit', 'Highest plate temperature', 'T', '']];
+  C.exhaustCard = () => {
+    const f = q('#xhForm'), o = q('#xhOut'), t = A.exh, V = A.xhV = A.xhV || { distance: 0.5, angle_deg: 30, shape: 'plate' }; if (!f) return;
+    if (!f.contains(document.activeElement)) f.innerHTML = '<table class="q mt">' + '<tr><td class="sy">Deflector</td><td class="n"><select data-xh="shape">' + [['plate', 'Flat plate'], ['bucket', 'Plate and curve, one way'], ['wedge', 'Wedge, two ways']].map(s => '<option value="' + s[0] + '"' + (V.shape === s[0] ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select></td><td></td></tr>'
+      + XH.map(([k, lab, kind, , u]) => '<tr><td class="sy">' + lab + '</td><td class="n"><input data-xh="' + k + '" size="7" inputmode="decimal" aria-label="' + lab + '" placeholder="' + (k === 'distance' || k === 'angle_deg' ? 'required' : 'optional') + '" value="' + (V[k] == null ? '' : sig(kind ? KIND[kind].to(V[k]) : V[k], 5)) + '"></td><td>' + (u || (kind ? ku(kind) : '')) + '</td></tr>').join('') + '</table>';
+    if (!t || t.busy || t.err || t.v !== engine.s.v || t.key !== JSON.stringify(V)) { o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out the loads') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : '<div class="hint">The inputs changed. Work it out again.</div>'; return; }
+    const d = t.d, h = d.heat, r = d.radiation, W = 'exhaust-loads', to = (a, b, f) => f(a) + ' to ' + f(b), kw = v => fmt(v / 1e3, 2), tm = v => v == null ? 'never' : fmt(v, 1);
+    o.innerHTML = rTable('On the plate', [['Distance', fmt(d.x_over_d, 1), 'exit Ø', W], ['Force along the jet', kd('F', d.force.along, 0), ku('F'), W], ['Force across the jet', kd('F', d.force.side, 0), ku('F'), W], ['Pressure on the plate', kd('P', d.p_peak, 2), ku('P') + '(abs)', W]].concat(h ? [['Film coefficient', to(h.h_low, h.h_max, v => fmt(v / 1e3, 1)), 'kW/(m² K)', W], ['Gas temperature at the wall', kd('T', h.T_recovery, 0), ku('T'), W], ['Heat flux, wall at 300 K', to(h.q_low, h.q_max, v => fmt(v / 1e6, 1)), 'MW/m²', W]].concat(h.times ? [['Time to the highest temperature', tm(h.times[0]) + ' to ' + tm(h.times[1]), 's', W]] : []) : [['Heat transfer', 'not checked', '', W]]))
+      + (r ? rTable('Plume radiation', [['Beside the plume', to(r.low.beside, r.high.beside, kw), 'kW/m²', W], ['In the exit plane', to(r.low.base, r.high.base, kw), 'kW/m²', W]]) : '') + (d.notes.length ? '<ul class="flags">' + d.notes.map(n => '<li>' + H(n) + '</li>').join('') + '</ul>' : '');
+  };
   C.sideCard = () => {
     const o = q('#sdOut'), h = q('#ch-side'), t = A.side; if (!o) return; h.innerHTML = '';
     if (!t || t.busy || t.err || t.v !== engine.s.v) { o.innerHTML = !t ? '' : t.busy ? emptyMsg('Working out the side load') : t.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>' : '<div class="hint">The design changed. Work it out again.</div>'; return; }
@@ -211,6 +223,10 @@
       const L = JSON.parse(JSON.stringify(engine.cfg.limits || {})); if (s === '') delete L[z[0]]; else L[z[0]] = { [z[1]]: KIND.Lmm.from(n), unit: 'm', label: z[4], source: 'entered for this design' };
       el.blur(); engine.edit('limits', Object.keys(L).length ? L : null); C.noteChange(); return;
     }
+    if (el.dataset && el.dataset.xh) {
+      const x = XH.find(s => s[0] === el.dataset.xh), s = el.value.trim(), V = A.xhV; if (!x) { V.shape = el.value; el.blur(); C.exhaustCard(); return; }
+      const n = num(s); if (s !== '' && !(isNum(n) && n > 0)) { el.classList.add('bad'); return; } if (s === '') delete V[x[0]]; else V[x[0]] = x[2] ? KIND[x[2]].from(n) : n; el.classList.remove('bad'); C.exhaustCard(); return;
+    }
     if (el.id !== 'ctIn') return; const f = el.files[0]; if (!f) return; el.value = ''; A.ctErr = null; q('#ctMsg').textContent = 'Reading ' + f.name;
     try {
       const r = await fetch('/api/upload/contour?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'upload failed');
@@ -222,6 +238,7 @@
     C.pageRefresh(true);
   });
   document.addEventListener('click', async e => {
+    if (e.target.closest('#xhRun')) { const v = engine.s.v, key = JSON.stringify(A.xhV); A.exh = { busy: true }; C.pageRefresh(true); try { A.exh = { d: await engine.run('exhaust', A.xhV), v, key }; } catch (er) { A.exh = { err: er.message }; } C.pageRefresh(true); }
     if (e.target.closest('#sdRun')) { const v = engine.s.v; A.side = { busy: true }; C.pageRefresh(true); try { A.side = { d: await engine.run('side_load', {}), v }; } catch (er) { A.side = { err: er.message }; } C.pageRefresh(true); }
     if (e.target.closest('#ctUp')) q('#ctIn').click();
     if (e.target.closest('#ctBack') && A.drawn) { engine.edit('chamber', A.drawn); A.drawn = null; C.noteChange(); }
