@@ -71,7 +71,8 @@
   const lim = (t, name) => { const l = (t && t.limit_defs) || {}; return l[name]; };
 
   function stageStatus(id, m) {
-    const c = m.cfg || {}, t1 = m.t1, t2 = m.t2, reasons = [];
+    const c = Object.assign({ liner: 'IN718' }, m.cfg),          /* a design that names no liner is computed with the default of the engine file */
+      t1 = m.t1, t2 = m.t2, reasons = [];
     const cool = Array.isArray(c.cooling) && c.cooling.length ? c.cooling[0] : null;
     const st = (status, why, word) => ({ status, why, word });
     let r;
