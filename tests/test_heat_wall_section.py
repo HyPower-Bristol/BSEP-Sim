@@ -209,6 +209,7 @@ def test_public_designs_and_the_stated_shortfall_of_the_1d_wall():
         assert s["fe"]["T_wg_max"] == pytest.approx(ring, abs=1.5), name
         gap[name] = s["fe"]["T_wg_max"] - s["march"]["T_wg"]
     assert max(gap.values()) == gap["example_2kN_30bar_lox_methane"] == pytest.approx(ws.ONE_D_LOW, abs=1.5)
+    assert min(gap.values()) == gap["example_2kN_30bar_lox_rp1"] == pytest.approx(-ws.ONE_D_HIGH, abs=1.5)
     assert gap["demo_3kN_40bar"] == pytest.approx(ws.ONE_D_LOW_DEMO, abs=1.5)
 
 
