@@ -31,7 +31,7 @@ The program gets the strain range from the procedure of NASA CR-165585 and the l
 
 **Second opinion.** The strain range of the last of three fires in the cyclic finite-element section, with the same life curve.
 
-Set before the first run: the strength table of the demo has no reduction of area, which the life curve needs, so both sides use `wrought_SM_T19` here. The strain compared is the larger of the ranges around and along the wall, at the hot face in the middle of the channel, without the free thermal part. The program's number is a mean over the wall thickness.
+Set before the first run: the strength table of the demo has no reduction of area, which the life curve needs, so both sides use 20 % here, the lowest value of the wrought table near these temperatures (1500 °F). The first choice was the strength table `wrought_SM_T19`. It ends at 1089 K, below this hot wall, and the program gave no life with it. That was corrected before any fatigue number was seen. The strain compared is the larger of the ranges around and along the wall, at the hot face in the middle of the channel, without the free thermal part. The program's number is a mean over the wall thickness.
 
 The limits are: strain range within 30 %, life within a factor of 2.
 
