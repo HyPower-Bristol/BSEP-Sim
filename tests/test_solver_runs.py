@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Results > Solver runs: what the page says about a CFD run, on answers of the server's own functions (tests/test_cfd_jobs.py makes the runs)."""
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -63,10 +64,11 @@ def test_the_line_of_a_run_says_how_far_it_is():
 
 
 def test_every_state_of_the_runner_has_its_words():
-    text = (CAE.parents[2] / "docs/models/openfoam-runner.md").read_text(encoding="utf-8")
-    row = next(x for x in text.splitlines() if x.startswith("| `state` |"))
-    for s in ("written", "running", "stopped", "finished", "failed", "interrupted", "queued", "starting"):
-        assert s in ("starting",) or f"`{s}`" in row
-        assert page("P.state({state: D.s})", s=s)[1] != s.capitalize() or s in ("running", "stopped", "finished", "failed", "interrupted", "queued", "starting")
+    """The states are read from the runner itself, so that a new one gets its words here."""
+    src = "".join((CAE.parents[1] / "cfd" / f).read_text(encoding="utf-8") for f in ("openfoam.py", "jobs.py", "github.py"))
+    states = set(re.findall(r"""state(?:"\]|=|"|'\])?\s*(?:=|==|:|,)?\s*"([a-z]+)\"""", src)) & {"written", "starting", "queued", "running", "stopped", "finished", "failed", "interrupted"}
+    assert {"running", "stopped", "finished", "failed", "interrupted"} <= states
+    words = page("D.s.map(s => P.state({state: s}))", s=sorted(states))
+    assert all(w[0] in ("idle", "running", "warn", "pass", "fail") and w[1] for w in words) and dict(zip(sorted(states), words))["interrupted"][0] == "warn"
     index = (CAE / "index.html").read_text(encoding="utf-8")
     assert index.index("js/solver_runs.js") < index.index("js/results_tree.js")
