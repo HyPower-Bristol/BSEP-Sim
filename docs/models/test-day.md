@@ -72,6 +72,8 @@ Imported contour: the throat is the minimum radius, re-zeroed to x = 0; area rat
 
 ## Cold flow
 
+Test points are reduced to a measured CdA on [their own page](injector-cold-flow.md). This section is the prediction.
+
 `cold_flow(hw, ...)` gives injector flow against dP for each circuit and the jacket-plus-injector flow for a fluid such as water; `jacket_dp_isothermal` is the unheated friction dP of the jacket (no headers). Case 20 of the capability list quotes 0.354 kg/s of water at 12 bar from a 786 kg/m3 fuel density; the file's CdA is sized on the hot fuel (512 kg/m3), so the water flow at 12 bar is 0.438 kg/s. That is the intended difference, not an error: a cold-flow CdA measured in water is the number to put in `as_built`.
 
 ## Envelope

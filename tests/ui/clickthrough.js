@@ -208,5 +208,42 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     }
     return items;
   };
+  /* the cards of the Injector page: every element type with empty and wrong inputs, the count scan, the orifice calculator, the
+     high-frequency screen and the cold-flow test */
+  window.__injector = async part => {
+    const seen = [], base = JSON.stringify(engine.cfg), src = engine.s.src, el = s => document.querySelector(s), step_ = t => { step = 'injector ' + t; seen.push('Injector: ' + t); };
+    const fire = (e, v, type) => { e.value = v; e.dispatchEvent(new Event(type, { bubbles: true })); };
+    const answered = async (key, card, msg) => {      /* a press of the button ends in a result, an error or a message on the card */
+      for (let i = 0; i < 600; i++) { const t = CAE.A.tk[key]; if (t ? !t.busy : el(msg) && el(msg).textContent.trim()) break; await sleep(100); }
+      await sleep(60); const t = CAE.A.tk[key]; if (!(t && (t.d || t.err)) && !(el(msg) && el(msg).textContent.trim())) note('CARD gives no answer'); if (t && t.err && !el(card).innerText.includes(String(t.err).slice(0, 20))) note('CARD hides its error: ' + t.err); look();
+    };
+    const reset = async () => { engine.load(JSON.parse(base), src); CAE.gotoStage('injector'); await settle(); for (let i = 0; i < 100 && !el('#injType'); i++) await sleep(100); };
+    await reset();
+    if (part > 0) {      /* parts 1 and 2 share the element types, part 0 is the cards */
+      for (const type of [...el('#injType').options].map(o => o.value).filter((v, i) => v && i % 2 === part - 1)) {
+        step_('type ' + type); await reset(); fire(el('#injType'), type, 'change'); await settle(); await sleep(300); look();
+        const held = JSON.stringify(engine.cfg);
+        for (const k of CAE.ROWS.injector.filter(r => type !== 'coax_swirl' && r.type !== 'choice').map(r => r.k)) for (const v of ['', 'abc', '0', '100000']) {
+          const f = el('table.q[data-inp="injector"] tr[data-r="' + k + '"] td.v input'); if (!f) { note('ROW ' + k + ' has no field'); break; }
+          step = 'injector type ' + type + ', ' + k + ' = "' + v + '"'; fire(f, v, 'input'); await settle(); look();
+          if (v === '100000') { if (document.activeElement) document.activeElement.blur(); engine.load(JSON.parse(held), src); CAE.gotoStage('injector'); await settle(); }
+        }
+      }
+    } else {
+      for (const v of ['', 'abc', '0', '1.5', '1 2 3 4 5 6 7 8 9', '2, 4']) { step_('counts "' + v + '"'); delete CAE.A.tk.injscan; el('#injScanMsg').textContent = ''; el('#injCounts').value = v; el('#injScan').click(); await answered('injscan', '#sec-sweeps', '#injScanMsg'); }
+      for (const id of ['oriFluid', 'oriSolve', 'oriCdm']) for (const v of [...el('#' + id).options].map(o => o.value)) { step_(id + ' ' + v); fire(el('#' + id), v, 'change'); el('#oriMsg').textContent = ''; el('#oriRun').click(); await answered('orifice', '#sec-orifice', '#oriMsg'); }
+      for (const k of [...document.querySelectorAll('[data-ori]')].map(e => e.dataset.ori)) { const f = () => el('[data-ori="' + k + '"]'), was = f().value; for (const v of ['', 'abc', '-1', '0', '1e12']) { step_('orifice ' + k + ' = "' + v + '"'); delete CAE.A.tk.orifice; el('#oriMsg').textContent = ''; f().value = v; el('#oriRun').click(); await answered('orifice', '#sec-orifice', '#oriMsg'); } f().value = was; }
+      const head = 'circuit,kind,p_up_bar,mdot_kg_s,T_C\n', cold = async (name, text) => { step_('cold flow: ' + name); delete CAE.A.tk.cfred; if (el('#cfMsg')) el('#cfMsg').textContent = ''; fire(el('#cfText'), text, 'input'); el('#cfRun').click(); await answered('cfred', '#sec-coldred', '#cfMsg'); };
+      for (const [n, t] of [['empty', ''], ['spaces', '  \n '], ['words', 'abc'], ['header only', head], ['one point', head + 'fuel,test,4.2,0.5,20'], ['no flow', head + 'fuel,test,4.2,,20'], ['negative flow', head + 'fuel,test,4.2,-0.5,20\nfuel,test,8,-0.7,20'], ['zero flow', head + 'fuel,test,4.2,0,20\nfuel,test,8,0,20'],
+        ['words for numbers', head + 'fuel,test,high,much,20'], ['unknown circuit', head + 'water,test,4.2,0.5,20'], ['unknown kind', head + 'fuel,guess,4.2,0.5,20'], ['far from the design', head + 'fuel,zero,0.1,,20\nfuel,test,4.2,50,20\nfuel,test,8,70,20'], ['missing column', 'circuit,kind\nfuel,test']]) await cold(n, t);
+      for (const f of ['WATER', 'IPA', 'ETHANOL', 'LOX', 'RP1']) { el('#cfExample').click(); await sleep(100); const text = el('#cfText').value; fire(el('#cfFluid'), f, 'change'); fire(el('#cfSource'), f === 'IPA' ? '' : 'test 1', 'input'); await cold('example with ' + f, text); }
+      fire(el('#cfFluid'), 'WATER', 'change'); el('#cfExample').click(); await cold('example', el('#cfText').value);
+      if (el('#cfAccept')) { step_('cold flow: no reason'); el('#cfAccept').click(); await sleep(200); if (!el('#cfMsg').textContent.trim()) note('CARD takes an empty reason'); el('#cfWhy').value = 'checked by hand'; el('#cfAccept').click(); await sleep(200); await answered('cfred', '#sec-coldred', '#cfMsg'); }
+      if (el('#cfUse')) { step_('cold flow: use the result'); el('#cfUse').click(); await settle(); await sleep(300); look(); if (JSON.stringify(engine.cfg) === base) note('CARD the measured value is not in the design'); }
+      for (const b of ['#hfCav', '#hfBaf', '#hfCav', '#hfBaf']) { step_('high-frequency ' + b); for (let i = 0; i < 100 && !(el(b) && el(b).offsetParent); i++) await sleep(100); if (!el(b)) { note('BUTTON is gone'); break; } el(b).click(); await settle(); await sleep(300); look(); }
+    }
+    engine.load(JSON.parse(base), src); await settle();
+    return seen;
+  };
   return 'ready';
 })()

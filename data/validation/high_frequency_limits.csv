@@ -1,0 +1,8 @@
+figure,mode,velocity,n_published,n_model,n_ratio,tau_quantity,tau_published,tau_model
+4.2.2f,1L,0.2,0.45,0.542,1.205,tau_min,1.1,1.047
+4.2.2f,1L,0.6,0.42,0.545,1.297,tau_min,1.6,1.557
+6.3.4a,1T,,0.63,0.533,0.846,tau_ratio,1.0,1.0
+6.3.4a,2T,,0.63,0.494,0.784,tau_ratio,1.59,1.64
+6.3.4a,1R,,0.63,0.49,0.777,tau_ratio,2.08,2.063
+6.3.4a,3T,,0.62,0.49,0.79,tau_ratio,2.52,2.357
+6.3.4a,1L,,1.52,1.19,0.783,,,

@@ -16,6 +16,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat(['Model', 'Studies', 'Results'].map(t => ({ id: t, run: `__pages(['${t}'])` })))
   .concat([{ id: 'Test', run: `__pages(['Test', 'Test, frozen'])` }])
   .concat([{ id: 'Trust', run: '__trust()' }])
+  .concat([0, 1, 2].map(i => ({ id: 'Injector cards', run: `__injector(${i})` })))
   .concat([['menus 1-3', STAGES.slice(0, 3)], ['menus 4-6', STAGES.slice(3, 6)], ['menus 7-10', STAGES.slice(6)]].map(([id, s]) => ({ id, run: `__menus(${JSON.stringify(s)})` })))
   .filter(j => !only.length || only.includes(j.id));
 

@@ -117,11 +117,37 @@ RANGE_COLUMNS = dict(
               ("bore_fuel", "Fuel bore", "Lmm", 3), ("film_fuel", "Fuel film", "Lmm", 3), ("dp_fuel", "Fuel pressure drop, with friction", "P", None),
               ("hole_ox", "Oxidiser hole", "Lmm", 3), ("hole_fuel", "Fuel hole", "Lmm", 3),
               ("recess_no", "Recess number", "", 2), ("post_gap", "Fuel air core to the post", "Lmm", 3), ("of_low", "Lowest O/F at the tolerance", "", 3), ("of_high", "Highest O/F at the tolerance", "", 3),
-              ("plate_cover", "Plate beyond the chamber bore", "Lmm", 2)],
+              ("plate_cover", "Plate beyond the chamber bore", "Lmm", 2),
+              ("body_d", "Element body diameter", "Lmm", 2), ("hole_len_ox", "Oxidiser hole length", "Lmm", 2), ("hole_len_fuel", "Fuel hole length", "Lmm", 2), ("annulus_len", "Annulus length", "Lmm", 2),
+              ("jet_ox", "Oxidiser velocity", "m/s", 1), ("jet_fuel", "Fuel velocity", "m/s", 1), ("spray", "Spray half angle", "deg", 1), ("port_w", "Pintle port width", "Lmm", 3), ("skip_d", "Skip distance over pintle diameter", "", 3),
+              ("pintle_bore", "Pintle bore", "Lmm", 2), ("web", "Smallest gap on the face", "Lmm", 2), ("hole_spare", "Smallest passage over its limit", "Lmm", 3), ("recess_d", "Recess over bore", "", 3), ("T_wall_gas", "Hottest gas at the wall", "T", 0),
+              ("hf_share", "Highest share of the response to grow", "", 3), ("cav_damp", "Cavity damping, first tangential", "1/s", 3), ("baffle_hz", "Mode between baffle blades", "Hz", 0), ("baffle_len", "Baffle length over chamber radius", "", 3)],
     feed=[("fuel_spare", "Spare fuel pressure", "P", None), ("ox_spare", "Spare oxidiser pressure", "P", None),
           ("fuel_flow_spare", "Fuel flow below its limit", "M", 3), ("ox_flow_spare", "Oxidiser flow below its limit", "M", 3)],
     make=[("roof", "Shallowest roof", "deg", 1), ("rib", "Thinnest rib", "Lmm", 3), ("rib_tip", "Rib at the roof tip", "Lmm", 3)] + _COOL,
 )
+
+
+def _injector_row(r):
+    """What the inputs of the element types, the face layout and the high-frequency screen move."""
+    mm = lambda v: None if v is None else 1e-3 * v      # noqa: E731
+    el, jets, f, hf = r["geometry"]["element"], r.get("jets") or {}, r.get("face") or {}, r.get("high_frequency") or {}
+    ox, fu = el.get("ox") or {}, el.get("fuel") or {}
+    pt = (jets.get("mixing") or {}).get("pintle") or {}
+    port = ox if "port_width_mm" in ox else fu
+    gaps = [c["value"] for c in f.get("checks", []) if c["unit"] == "mm" and c["limit"] > 0]
+    modes, baffle = hf.get("modes") or [], hf.get("baffle") or {}
+    first_t = next((m for m in modes if str(m.get("mode", m.get("name", ""))).startswith("1T")), None)
+    circ = jets.get("circuits") or [{}, {}]
+    tol, wall = r.get("tolerance") or {}, (r.get("wall_gas") or {}).get("wall") or []
+    out = {} if r.get("coax") else dict(of_low=tol.get("of_low"), of_high=tol.get("of_high"))      # the coaxial swirl element has these in its own block
+    return dict(out, body_d=mm(None if f.get("body_radius_mm") is None else 2 * f["body_radius_mm"]), hole_len_ox=mm(ox.get("hole_length_mm")), hole_len_fuel=mm(fu.get("hole_length_mm")),
+                annulus_len=mm(fu.get("length_mm") if "gap_mm" in fu else ox.get("length_mm") if "gap_mm" in ox else None), jet_ox=circ[0].get("velocity"), jet_fuel=circ[-1].get("velocity"),
+                spray=next((jets[k] for k in ("combined_half_angle_deg", "resultant_angle_deg") if jets.get(k) is not None), None), port_w=mm(port.get("port_width_mm")), skip_d=pt.get("skip_over_diameter"), pintle_bore=mm(el.get("pintle_bore_d_mm")),
+                web=mm(min(gaps, default=None)), hole_spare=mm(min((c["value"] - c["limit"] for c in f.get("checks", []) if "hole diameter" in c["name"]), default=None)),
+                recess_d=((jets.get("mixing") or {}).get("coaxial") or {}).get("recess_over_bore"), T_wall_gas=max((float(w["T_gas_K"]) for w in wall if w.get("T_gas_K")), default=None), hf_share=max((m["injector_response"]["share_to_grow"] for m in modes if (m.get("injector_response") or {}).get("share_to_grow") is not None), default=None),
+                cav_damp=((first_t or {}).get("cavity") or {}).get("damping_per_s"), baffle_hz=baffle.get("compartment_mode_hz"),
+                baffle_len=next((c["value"] for c in baffle.get("checks", [])), None))
 
 
 def _range_row(cfg, stage, ctx):
@@ -156,12 +182,14 @@ def _range_row(cfg, stage, ctx):
             row.update(recess_no=r["coax"]["sheets"]["recess_number"], of_low=r["coax"]["tolerance"]["of_low"], of_high=r["coax"]["tolerance"]["of_high"])
         if r.get("face"):
             f = r["face"]
-            row.update(post_gap=None if f["post_clearance_mm"] is None else 1e-3 * f["post_clearance_mm"],
-                       plate_cover=None if f["plate_outer_d_mm"] is None else 5e-4 * (f["plate_outer_d_mm"] - f["chamber_bore_d_mm"]))
+            row.update(post_gap=None if f.get("post_clearance_mm") is None else 1e-3 * f["post_clearance_mm"],
+                       plate_cover=None if f.get("plate_outer_d_mm") is None else 5e-4 * (f["plate_outer_d_mm"] - f["chamber_bore_d_mm"]))
+        if cfg.injector is not None:
+            row.update(_injector_row(r))
         for e, k in zip(r["elements"], ("ox", "fuel")):
-            if "d_hole_mm" in e:
+            if e.get("d_hole_mm") is not None:
                 row[f"hole_{k}"] = 1e-3 * e["d_hole_mm"]
-            else:
+            elif "R_n_mm" in e:
                 row.update({f"bore_{k}": 2e-3 * e["R_n_mm"], f"film_{k}": 1e-3 * e["film_mm"], f"dp_{k}": 1e5 * e["dp_friction_bar"]})
     return row
 
