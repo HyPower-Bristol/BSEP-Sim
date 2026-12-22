@@ -35,7 +35,7 @@ def _size(d: Path) -> int:
 
 def _read(d: Path) -> dict | None:
     try:
-        m = json.loads((d / MARK).read_text())
+        m = json.loads((d / MARK).read_text(encoding="utf-8"))
         return m if m.get("made_by") == "bsep_sim.cad" else None
     except (OSError, ValueError, AttributeError):
         return None
@@ -43,7 +43,7 @@ def _read(d: Path) -> dict | None:
 
 def _write(d: Path, m: dict):
     tmp = d / (MARK + ".tmp")
-    tmp.write_text(json.dumps(m))
+    tmp.write_text(json.dumps(m), encoding="utf-8")
     tmp.replace(d / MARK)
 
 

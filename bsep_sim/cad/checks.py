@@ -162,12 +162,12 @@ def support(stl, oh):
 
 def run_deep(stl, out_prefix, *, limit=45.0, axis="-z", samples=6000, reach=6.0, extra=()):
     """tools/printability_check.py: thin walls, narrow gaps, closed voids. Returns its summary JSON."""
-    cmd = [sys.executable, "-I", str(ROOT / "tools/printability_check.py"), str(stl), "--build", "nozzle_up", f"--axis={axis}", "--limit", str(limit), "--out", str(out_prefix),
+    cmd = [sys.executable, "-X", "utf8", "-I", str(ROOT / "tools/printability_check.py"), str(stl), "--build", "nozzle_up", f"--axis={axis}", "--limit", str(limit), "--out", str(out_prefix),
            "--no-plot", "--samples", str(samples), "--reach", str(reach), *extra]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         raise RuntimeError("printability_check failed:\n" + (r.stdout + r.stderr)[-1500:])
-    return json.loads(Path(str(out_prefix) + "_summary.json").read_text())
+    return json.loads(Path(str(out_prefix) + "_summary.json").read_text(encoding="utf-8"))
 
 
 def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False):

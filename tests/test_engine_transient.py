@@ -22,7 +22,7 @@ H5 = Path("data/r2s_drive/R2S-26/test_data/20260707_AEL_J1_IPSA/20260707-102.h5"
 
 
 def _cfg(transient=None, structures=True):
-    d = yaml.safe_load(open(DEMO))
+    d = yaml.safe_load(open(DEMO, encoding="utf-8"))
     if not structures:
         d["structures"] = None
     d["transient"] = transient
@@ -71,7 +71,7 @@ def test_config_validation():
                                                                          ports_in=0)):
         with pytest.raises(ValidationError):
             Manifold(**bad)
-    d = yaml.safe_load(open(DEMO))
+    d = yaml.safe_load(open(DEMO, encoding="utf-8"))
     d["cooling"][0].update(layout="up_and_back", manifold=dict(inlet_area=4e-5, outlet_area=4e-5))
     with pytest.raises(ValidationError, match="single"):
         EngineConfig.model_validate(d)
@@ -138,23 +138,23 @@ def test_ael_profiles():
 
 
 def test_cli_transient_writes_files(tmp_path):
-    d = yaml.safe_load(open(DEMO))
+    d = yaml.safe_load(open(DEMO, encoding="utf-8"))
     d["structures"] = None
     d["transient"] = dict(SHORT, burn=1.0, t_after=0.5)
     p = tmp_path / "c.yaml"
-    p.write_text(yaml.safe_dump(d))
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
     out = tmp_path / "run"
     assert cli.main(["transient", str(p), "-o", str(out)]) == 0
-    head = (out / "transient.csv").read_text().splitlines()[0].split(",")
+    head = (out / "transient.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
     assert head[:11] == ["t", "T_wg_max", "T_wc_max", "T_closeout_min", "T_closeout_max", "T_b_out", "p_in", "Q_gas",
                          "Q_coolant", "superheat", "bulk_boiling"]
-    assert set(json.loads((out / "transient_summary.json").read_text())) == SUMMARY_KEYS
-    assert (out / "transient_flags.txt").read_text().strip()
+    assert set(json.loads((out / "transient_summary.json").read_text(encoding="utf-8"))) == SUMMARY_KEYS
+    assert (out / "transient_flags.txt").read_text(encoding="utf-8").strip()
     d["cooling"] = None                     # no cooling circuit: a one-line model error, exit 1
-    p.write_text(yaml.safe_dump(d))
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["transient", str(p), "-o", str(out)]) == 1
     d["operating"]["bogus"] = 1.0           # schema error: exit 2
-    p.write_text(yaml.safe_dump(d))
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
     assert cli.main(["transient", str(p), "-o", str(out)]) == 2
 
 

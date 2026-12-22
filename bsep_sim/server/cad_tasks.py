@@ -106,7 +106,7 @@ def cad_surfaces(cfg, p, ctx):
 
     from bsep_sim.cad import cache, surfaces, tree
     cache.limit_bytes()
-    key = hashlib.sha256((cfg.model_dump_json() + Path(surfaces.__file__).read_text()).encode()).hexdigest()[:10]
+    key = hashlib.sha256((cfg.model_dump_json() + Path(surfaces.__file__).read_text(encoding="utf-8")).encode()).hexdigest()[:10]
     d = tree.OUT / f"{''.join(c if c.isalnum() or c in '_-' else '_' for c in cfg.name)[:40]}_{key}_surfaces"
     cache.start(d, config=cfg.name, node="surfaces", voxel_mm=None)
     try:

@@ -31,9 +31,10 @@ def test_mus_guards():
         L.mus_life(1e-5, 1e9, 2e11, 30.0)
 
 
-def test_mus_in718_300K_heldout_band():
+def test_mus_in718_300K_heldout_band(tmp_path, monkeypatch):
     sys.path.insert(0, str(ROOT / "tools"))
     import validate_structures_mus_in718 as v
+    monkeypatch.setattr(v, "OUT", tmp_path / "residuals.csv")         # leave the committed table alone
     rows = v.main()
     r = [x["log10_ratio"] for x in rows if x["T_K"] == 300]
     assert len(r) == 12
@@ -102,9 +103,11 @@ def test_ratcheting_pressure_monotone():
     assert rh.delta > rl.delta and rh.N_instability < rl.N_instability
 
 
-def test_quentmeyer_comparison_runs_and_records_residuals():
+def test_quentmeyer_comparison_runs_and_records_residuals(tmp_path, monkeypatch):
     sys.path.insert(0, str(ROOT / "tools"))
     import validate_structures_porowski_cu as v
+    monkeypatch.setattr(v, "OUT", tmp_path / "residuals.csv")         # leave the committed table alone
     rows, pred = v.main()
     assert len(rows) == 14                          # 11 OFHC + 3 NARloy-Z cylinders that failed
     assert pred["OFHC"].life_cycles == pytest.approx(103, abs=1.0)
+    assert len(v.OUT.read_text(encoding="utf-8").splitlines()) > 14

@@ -379,7 +379,7 @@ def run(args):
         hist[name] = np.histogram(alpha[sel], bins=edges, weights=area[sel])[0]
     pref = args.out
     os.makedirs(os.path.dirname(os.path.abspath(pref)), exist_ok=True)
-    with open(pref + "_hist.csv", "w", newline="") as f:
+    with open(pref + "_hist.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["angle_from_horizontal_lo_deg", "angle_hi_deg"] + [f"area_mm2_{c}" for c in CLASSES] + ["area_mm2_total"])
         for i in range(len(edges) - 1):
@@ -423,7 +423,7 @@ def run(args):
     patches.sort(key=lambda p: (-(0 if np.isnan(p["span_mm"]) else p["span_mm"]), -p["area_mm2"]))
     for i, p in enumerate(patches):
         p["rank"] = i + 1
-    with open(pref + "_patches.csv", "w", newline="") as f:
+    with open(pref + "_patches.csv", "w", encoding="utf-8", newline="") as f:
         if patches:
             w = csv.DictWriter(f, fieldnames=[k.rstrip("_") for k in patches[0]])
             w.writeheader()
@@ -503,7 +503,7 @@ def run(args):
                       note="minimum over samples is an upper bound on the true minimum; features thinner than the spacing may be missed"),
         enclosed_voids=voids[:20], n_enclosed_voids=len(voids), n_closed_shells_below_min_void=n_void_tiny,
         bbox_build_mm=[round(float(x), 2) for x in (Vb.max(0) - Vb.min(0))], seconds=round(time.time() - t0, 1))
-    with open(pref + "_summary.json", "w") as f:
+    with open(pref + "_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
 
     if not args.no_plot:

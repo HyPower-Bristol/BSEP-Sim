@@ -85,7 +85,7 @@ def _key(P, node, voxel, window):
 def _held(d):
     """The finished result in build folder d, or None (never built, cancelled, or its mesh is gone)."""
     try:
-        r = json.loads((d / "result.json").read_text())
+        r = json.loads((d / "result.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     return dict(r, cached=True) if Path(r["stl"]).is_file() else None
@@ -303,7 +303,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     ctx and ctx.progress(0.97, "viewport mesh")
     from bsep_sim.cad import preview
     out["preview"] = preview.write(rep["stl"], d / "preview.mesh")
-    res_f.write_text(json.dumps(out, indent=1))
+    res_f.write_text(json.dumps(out, indent=1), encoding="utf-8")
     out["cache_removed"] = _cache.prune(OUT, keep=d)
     ctx and ctx.progress(1.0, "done")
     return out
