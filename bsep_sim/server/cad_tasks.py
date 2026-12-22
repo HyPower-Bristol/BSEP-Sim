@@ -7,6 +7,7 @@
               already built for it (held) and the mesh folder (cache)
   cad_part    build and check one node of the tree: params {part, voxel?, window?, deep?, force?}
   cad_engine  build and check every engine node in order, then the assembly: params {voxel?, force?, parts?}
+  cad_surfaces  STL of the gas volume, liner and channels from the analytic surfaces (no PicoGK): files [{file, what, triangles, volume_mm3, url}]
 
 Result fields (additive, so the UI can render a part card from one payload):
   part, label, ok, stl (full-resolution mesh, a local path), urls {stl, preview, result} (files of the build folder, served by /files/cad/), volume_mm3, bbox [[min],[max]],
@@ -100,6 +101,25 @@ def cad_part(cfg, p, ctx):
     return dict(_publish(res), task="cad_part", cache=cache.info(tree.OUT))
 
 
+def cad_surfaces(cfg, p, ctx):
+    import hashlib
+
+    from bsep_sim.cad import cache, surfaces, tree
+    cache.limit_bytes()
+    key = hashlib.sha256((cfg.model_dump_json() + Path(surfaces.__file__).read_text()).encode()).hexdigest()[:10]
+    d = tree.OUT / f"{''.join(c if c.isalnum() or c in '_-' else '_' for c in cfg.name)[:40]}_{key}_surfaces"
+    cache.start(d, config=cfg.name, node="surfaces", voxel_mm=None)
+    try:
+        ctx.progress(0.2, "surfaces from the design")
+        files = surfaces.export_stl(cfg, d)
+    finally:
+        cache.used(d)
+    cache.prune(tree.OUT, keep=d)
+    for f in files:
+        f["url"] = f"/files/cad/{d.name}/{f['file']}"
+    return dict(task="cad_surfaces", files=files, cache=cache.info(tree.OUT))
+
+
 def cad_engine(cfg, p, ctx):
     from bsep_sim.cad import tree
     _need_cooling(cfg)
@@ -127,9 +147,10 @@ def cad_engine(cfg, p, ctx):
     return dict(task="cad_engine", ok=not fails, parts=rows, failures=fails)
 
 
-TASKS = dict(cad_tree=cad_tree, cad_part=cad_part, cad_engine=cad_engine)
+TASKS = dict(cad_tree=cad_tree, cad_part=cad_part, cad_engine=cad_engine, cad_surfaces=cad_surfaces)
 DESCRIPTIONS = {
     "cad_tree": "printable-CAD model tree and what the PicoGK toolchain has installed",
     "cad_part": "build one part of the printable engine from the config with PicoGK and check it (overhang, watertight, height)",
+    "cad_surfaces": "STL of the gas volume, liner and coolant channels from the analytic surfaces of the config",
     "cad_engine": "build every engine part and the assembly from the config, each with its checks; lists the failed checks",
 }

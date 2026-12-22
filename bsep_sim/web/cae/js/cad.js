@@ -1,12 +1,12 @@
 // Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 // SPDX-License-Identifier: GPL-3.0-or-later
 "use strict";
-/* BSEP-Sim/CAE: Make > CAD parts. The printable parts built from the open design with PicoGK (server tasks cad_tree and cad_part, server/cad_tasks.py):
+/* BSEP-Sim/CAE: Make > CAD parts. The printable parts built from the open design with PicoGK (server tasks cad_tree, cad_part and cad_surfaces, server/cad_tasks.py):
    the part list, build one or all with progress and cancel, the built mesh in 3-D with two cuts, its check rows, the STL, and the mesh folder.
    Opened through C.natPages (studies.js). The WebGL helpers come from view3d.js (C.view3d.gl). */
 (function (C) {
   const { q, qa, H, GL, A, cap, cv } = C;
-  const S = C.cad = { voxel: '', sel: null, res: {}, key: null, queue: [], now: null, msg: '', view: null, cut: true, ang: 0, zc: 1, marks: true };
+  const S = C.cad = { voxel: '', sel: null, res: {}, key: null, queue: [], now: null, msg: '', view: null, cut: true, ang: 0, zc: 1, marks: true, over: false, surf: null, surfBusy: false };
   const TID = 'cad-tree', TASK = 'cad_part';
   const open = () => A.emb && A.emb.page === 'cad' && q('#cadList');
   const prm = () => (S.voxel ? { voxel: +S.voxel } : {});
@@ -18,7 +18,7 @@
 
   /* results belong to one design and one resolution: anything else is dropped */
   const sync = () => {
-    const k = engine.key() + JSON.stringify(prm()); if (S.key !== k) { S.key = k; S.res = {}; S.msg = S.now ? S.msg : ''; }
+    const k = engine.key() + JSON.stringify(prm()); if (S.key !== k) { S.key = k; S.res = {}; S.surf = null; S.msg = S.now ? S.msg : ''; }
     const d = info(); if (d) { for (const n in d.held) if (!S.res[n]) S.res[n] = d.held[n]; if (!S.cache) S.cache = d.cache; if (!nodeOf(S.sel)) S.sel = (d.nodes.find(n => S.res[n.name]) || d.nodes[0]).name; }
   };
   const ready = () => { const d = info(); return !!d && d.toolchain.ok && !d.problems.length; };
@@ -81,18 +81,27 @@
     const c = S.cache; if (!c) return ''; return '<div class="ro"><span>Folder</span><b class="cad-p">' + H(c.folder) + '</b></div><div class="ro"><span>Built meshes</span><b>' + c.builds + '</b><u>builds</u></div><div class="ro"><span>Size on disk</span><b>' + mb(c.bytes) + '</b></div><div class="ro"><span>Limit</span><b>' + mb(c.limit_bytes) + '</b></div>'
       + (c.other_bytes ? '<div class="ro"><span>Other files there, never removed</span><b>' + mb(c.other_bytes) + '</b></div>' : '') + '<div class="hint">Over the limit, the builds used longest ago are removed after each build. ' + H(c.setting) + ' sets the limit in GB and BSEP_CAD_OUT sets the folder. Both are read when the app starts.</div>';
   };
+  const surf = () => {
+    const f = S.surf; return (f && f.files ? f.files.map(x => '<div class="ro"><span><a href="' + H(x.url) + '" download>' + H(x.file) + '</a><div class="hint">' + H(x.what) + '</div></span><b>' + fmt(x.volume_mm3 / 1000, 2) + '</b><u>cm³</u></div>').join('') : '')
+      + (f && f.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(f.err) + '</span></div>' : '') + '<div class="act"><button class="bt sm" data-cadsurf' + (S.surfBusy ? ' disabled' : '') + '>' + (S.surfBusy ? 'Writing' : 'Write STL files') + '</button></div>';
+  };
+  const writeSurf = async () => {
+    if (S.surfBusy) return; const key = engine.key(); S.surfBusy = true; render(); let out;
+    try { out = await engine.run('cad_surfaces', {}); S.cache = out.cache; C.log('CAD: gas, liner and channel surfaces written.', 'k'); } catch (e) { out = { err: 'The files were not written. ' + e.message }; }
+    S.surfBusy = false; if (engine.key() === key) S.surf = out; render();
+  };
   const render = () => {
     if (!open()) return; sync(); const set = (id, h) => { const e = q(id); if (e && e._h !== h) { e._h = h; e.innerHTML = h; } };
-    set('#cadTop', top()); set('#cadList', list()); set('#cadFacts', facts()); set('#cadChecks', checks()); set('#cadStore', store());
+    set('#cadTop', top()); set('#cadList', list()); set('#cadFacts', facts()); set('#cadChecks', checks()); set('#cadStore', store()); set('#cadSurf', surf());
     const n = nodeOf(S.sel); q('#cadName').textContent = n ? n.label : ''; show();
   };
 
   /* ---------------- mesh viewer ---------------- */
   const VS = 'attribute vec3 aP;attribute vec3 aN;uniform mat4 uMVP;varying vec3 vN;varying vec3 vP;void main(){vN=aN;vP=aP;gl_Position=uMVP*vec4(aP,1.0);}';
   /* the mesh is closed, so where a cut opens it the back faces are the inside of the metal: they are drawn in one flat colour and read as the cut face */
-  const FS = 'precision highp float;varying vec3 vN;varying vec3 vP;uniform vec3 uCol;uniform vec3 uCut;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uRight;uniform vec2 uAx;uniform float uOn;uniform float uZ;'
+  const FS = 'precision highp float;varying vec3 vN;varying vec3 vP;uniform vec3 uCol;uniform vec3 uCut;uniform vec3 uEye;uniform vec3 uUp;uniform vec3 uRight;uniform vec2 uAx;uniform float uOn;uniform float uZ;uniform float uOv;uniform float uBed;'
     + 'void main(){if(uOn>0.5&&dot(vP.xy,uAx)>0.0)discard;if(vP.z>uZ)discard;if(!gl_FrontFacing){gl_FragColor=vec4(uCut,1.0);return;}'
-    + 'vec3 n=normalize(vN);if(dot(n,uEye)<0.0)n=-n;vec3 k=normalize(uEye+0.55*uUp-0.5*uRight);float d=max(dot(n,k),0.0),s=pow(max(dot(n,normalize(k+uEye)),0.0),40.0);gl_FragColor=vec4(uCol*(0.34+0.72*d)+0.14*s,1.0);}';
+    + 'vec3 n=normalize(vN),c=uCol;if(uOv>0.5&&n.z<-0.02&&vP.z>uBed){float t=clamp((90.0-degrees(acos(clamp(-n.z,-1.0,1.0))))/45.0,0.0,1.0);c=t<0.5?mix(vec3(0.20,0.42,0.78),vec3(0.95,0.80,0.25),t*2.0):mix(vec3(0.95,0.80,0.25),vec3(0.80,0.12,0.10),t*2.0-1.0);}if(dot(n,uEye)<0.0)n=-n;vec3 k=normalize(uEye+0.55*uUp-0.5*uRight);float d=max(dot(n,k),0.0),s=pow(max(dot(n,normalize(k+uEye)),0.0),40.0);gl_FragColor=vec4(c*(0.34+0.72*d)+0.14*s,1.0);}';
   const hexRGB = h => { const m = /^#([0-9a-f]{6})$/i.exec(h); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255) : null; };
   class Mesh {
     constructor(host) {
@@ -129,7 +138,7 @@
       const { yaw, pitch, px, py } = this.cam, cp = Math.cos(pitch), eye = [cp * Math.cos(yaw), cp * Math.sin(yaw), Math.sin(pitch)], right = [-Math.sin(yaw), Math.cos(yaw), 0], up = [eye[1] * right[2] - eye[2] * right[1], eye[2] * right[0] - eye[0] * right[2], eye[0] * right[1] - eye[1] * right[0]];
       const t = this.c.map((v, i) => v + right[i] * px + up[i] * py), D = 4 * this.R, h = this.half(), M = this.G.mul(this.G.ortho(h * W / Hh, h, 0.01 * this.R, 8 * this.R), this.G.lookAt(t.map((v, i) => v + eye[i] * D), t, up)), u = this.P.u;
       gl.useProgram(this.P.p); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.uniformMatrix4fv(u.uMVP, false, M); gl.uniform3fv(u.uCol, hexRGB(cv('--mat')) || [0.7, 0.73, 0.78]); gl.uniform3fv(u.uCut, hexRGB(cv('--a-make')) || [0.75, 0.42, 0.2]);
-      gl.uniform3fv(u.uEye, eye); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uRight, right); const a = S.ang * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], z = S.zc >= 1 ? 1e9 : this.lo[2] + S.zc * (this.hi[2] - this.lo[2]); gl.uniform2fv(u.uAx, ax); gl.uniform1f(u.uOn, S.cut ? 1 : 0); gl.uniform1f(u.uZ, z);
+      gl.uniform3fv(u.uEye, eye); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uRight, right); const a = S.ang * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], z = S.zc >= 1 ? 1e9 : this.lo[2] + S.zc * (this.hi[2] - this.lo[2]); gl.uniform2fv(u.uAx, ax); gl.uniform1f(u.uOn, S.cut ? 1 : 0); gl.uniform1f(u.uZ, z); gl.uniform1f(u.uOv, S.over ? 1 : 0); gl.uniform1f(u.uBed, this.lo[2] + 0.3);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.b.p); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, this.b.n); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.SHORT, true, 0, 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.b.i); gl.drawElements(gl.TRIANGLES, this.nt * 3, gl.UNSIGNED_INT, 0);
       if (S.marks) ((this.res && this.res.overhang && this.res.overhang.patches) || []).forEach(p => { const v = p.at_xyz; if ((S.cut && v[0] * ax[0] + v[1] * ax[1] > 0.5) || v[2] > z) return; const e = document.createElement('i'), X = M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12], Y = M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13]; e.style.left = (X + 1) * W / 2 + 'px'; e.style.top = (1 - Y) * Hh / 2 + 'px'; e.title = 'Overhang patch, ' + fmt(p.area_mm2, 1) + ' mm² at ' + fmt(p.min_angle_deg, 0) + '°'; this.mk.appendChild(e); });
@@ -146,8 +155,8 @@
     title: 'CAD parts',
     mount() {
       const card = (id, t, sub, body) => C.card(id, 'cad-parts', t, sub, body), b = (k, t) => '<button class="bt sm" data-cadv="' + k + '">' + t + '</button>';
-      q('#nat').innerHTML = '<div id="cadTop"></div><div class="cad-g"><div>' + card('sec-cad-list', 'Parts', 'built from the open design', '<div id="cadList"></div>') + card('sec-cad-store', 'Mesh folder', '', '<div id="cadStore"></div>') + '</div><div>'
-        + card('sec-cad-view', '<span id="cadName"></span>', 'print direction up', '<div id="cadView" class="cad-v"></div><div class="act">' + b('iso', 'Iso') + b('side', 'Side') + b('top', 'Top') + b('below', 'Below') + '<label><input type="checkbox" id="cadCut"' + (S.cut ? ' checked' : '') + '> Cut through the axis</label><input type="range" id="cadAng" aria-label="Cut angle" min="0" max="355" step="5" value="' + S.ang + '"><b id="cadAo"></b><label>Cut at height <input type="range" id="cadZ" min="0.01" max="1" step="0.01" value="' + S.zc + '"></label><b id="cadZo"></b><label><input type="checkbox" id="cadMk"' + (S.marks ? ' checked' : '') + '> Overhang patches</label></div><div id="cadFacts"></div>')
+      q('#nat').innerHTML = '<div id="cadTop"></div><div class="cad-g"><div>' + card('sec-cad-list', 'Parts', 'built from the open design', '<div id="cadList"></div>') + card('sec-cad-surf', 'Design surfaces', 'STL without PicoGK', '<div id="cadSurf"></div>') + card('sec-cad-store', 'Mesh folder', '', '<div id="cadStore"></div>') + '</div><div>'
+        + card('sec-cad-view', '<span id="cadName"></span>', 'print direction up', '<div id="cadView" class="cad-v"></div><div class="act">' + b('iso', 'Iso') + b('side', 'Side') + b('top', 'Top') + b('below', 'Below') + '<label><input type="checkbox" id="cadCut"' + (S.cut ? ' checked' : '') + '> Cut through the axis</label><input type="range" id="cadAng" aria-label="Cut angle" min="0" max="355" step="5" value="' + S.ang + '"><b id="cadAo"></b><label>Cut at height <input type="range" id="cadZ" min="0.01" max="1" step="0.01" value="' + S.zc + '"></label><b id="cadZo"></b><label><input type="checkbox" id="cadMk"' + (S.marks ? ' checked' : '') + '> Overhang patches</label><label title="Down-facing surfaces by angle from horizontal: 90 is blue, 45 and under is red"><input type="checkbox" id="cadOv"' + (S.over ? ' checked' : '') + '> Overhang angle colours</label></div><div id="cadFacts"></div>')
         + card('sec-cad-checks', 'Checks', 'measured on the full mesh unless the row says otherwise', '<div id="cadChecks"></div>') + '</div></div>';
       load(); render();
     },
@@ -157,9 +166,10 @@
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-cad]'), r = e.target.closest('[data-cadsel]'), v = e.target.closest('[data-cadv]');
+    if (e.target.closest('[data-cadsurf]')) return void writeSurf();
     if (b) { S.bad = false; run(b.dataset.cad === 'all' ? nodes().filter(n => !off(n)).map(n => n.name) : [S.sel].filter(n => nodeOf(n) && !off(nodeOf(n)))); } else if (r) { S.sel = r.dataset.cadsel; render(); } else if (v && S.view) S.view.look(v.dataset.cadv);
   });
   document.addEventListener('keydown', e => { const r = e.target.closest && e.target.closest('[data-cadsel]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); S.sel = r.dataset.cadsel; render(); const n = q('[data-cadsel="' + S.sel + '"]'); if (n) n.focus(); } });
   document.addEventListener('change', e => { if (e.target.id === 'cadVx') { S.voxel = e.target.value; load(); render(); } });
-  document.addEventListener('input', e => { const i = e.target.id; if (i === 'cadCut') S.cut = e.target.checked; else if (i === 'cadAng') S.ang = +e.target.value; else if (i === 'cadZ') S.zc = +e.target.value; else if (i === 'cadMk') S.marks = e.target.checked; else return; show(); });
+  document.addEventListener('input', e => { const i = e.target.id; if (i === 'cadCut') S.cut = e.target.checked; else if (i === 'cadAng') S.ang = +e.target.value; else if (i === 'cadZ') S.zc = +e.target.value; else if (i === 'cadMk') S.marks = e.target.checked; else if (i === 'cadOv') S.over = e.target.checked; else return; show(); });
 })(CAE);
