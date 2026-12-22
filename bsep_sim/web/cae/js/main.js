@@ -58,7 +58,7 @@
     if (C.cvisis && A.cv) C.cvisis.refresh();
   };
   C.noteChange = () => { C.pageRefresh(true); };
-  C.afterTask = id => { C.pageRefresh(); };
+  C.afterTask = id => { C.pageRefresh(); const n = A.emb && C.natPages && C.natPages[A.emb.page]; if (n && n.after) n.after(id); };      // this file loads after studies.js and results.js
 
   C.gotoStage = (id, sec, emb, node) => {
     if (A.mode === 'test') { A.mode = 'design'; }

@@ -79,6 +79,7 @@ nav:
       - Nozzle separation and side loads: models/nozzle-separation.md
       - Throat discharge coefficient: models/nozzle-discharge.md
       - Bell contours: models/nozzle-moc.md
+      - Streamlines and the sonic line: models/flow-lines.md
       - Contour from a file: models/contour-import.md
       - Size limits: models/size-limits.md
       - Structures (chamber wall, life): models/structures-chamber.md
