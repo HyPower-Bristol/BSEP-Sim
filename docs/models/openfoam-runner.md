@@ -1,0 +1,129 @@
+---
+stage: cooling
+facts:
+  Gives: 3-D flow in a coolant ring, solved by OpenFOAM and set beside the one-dimensional model
+  Known error: Duct friction within 0.4 % and porous pressure drop within 0.02 % of exact values
+  Not covered: Rings and ducts only. No nozzle, channel or injector case yet
+  Command line: "`bsep cfd`"
+  Code: "`bsep_sim/cfd/openfoam.py`, `bsep_sim/cfd/cases.py`, tests in `tests/test_cfd_openfoam.py` and `tests/test_cfd_jobs.py`"
+---
+# Run CFD with OpenFOAM
+
+The models in this software are fast because they are simple. This page is for checking one of them with a full 3-D flow solution. The software writes the case, runs it, follows it and puts the result beside its own answer.
+
+OpenFOAM is a separate program and is optional. Everything else works without it. The app has no page for these runs yet, so use the command line.
+
+## Before you start
+
+Install OpenFOAM v2406 or later from openfoam.com. The software uses the first of these that it finds.
+
+1. The command in the environment variable `BSEP_OPENFOAM`. `{cwd}` in it stands for the case folder, so a container works, as in `docker exec -w {cwd} NAME openfoam2606`.
+2. An OpenFOAM environment that is already loaded in the terminal.
+3. An `openfoam` program on the path.
+4. The usual install folders on macOS and Linux.
+
+## Run a case
+
+```bash
+bsep cfd list                                             # cases that come with the software
+bsep cfd predict --engine my_engine.yaml                  # size of the case and the answer of the simple model
+bsep cfd run my_case --engine my_engine.yaml --nprocs 4   # write it and run it
+bsep cfd status my_case                                   # how far it is
+bsep cfd results my_case                                  # beside the prediction
+bsep cfd fields my_case my_pictures                       # pressure and speed as PNG
+```
+
+An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. The named cases are ducts with an exact answer and the two rings of [Manifold CFD](../verification/manifold-cfd-results.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
+
+### Stop and carry on
+
+```bash
+bsep cfd stop my_case           # writes the fields and ends
+bsep cfd run my_case            # carries on from there
+```
+
+Everything is in the case folder, so you can move it to another computer and carry on. The number of processes stays as it was.
+
+### Memory and time
+
+The need is estimated before the run. The run is refused if the estimate and 1 GB more do not fit in the free memory. These were measured on a machine with two cores, with 4 processes.
+
+| Case | Cells | Time | Peak memory |
+|---|---:|---:|---:|
+| `duct_fine` | 278,528 | 28 s | 0.75 GB |
+| `square_ring_coarse` | 198,440 | 15 min | 0.70 GB |
+| `square_ring_fine` | 1,437,912 | 2 h 19 min | 2.79 GB |
+| `demo_ring_medium` | 494,088 | 43 min | 1.16 GB |
+| `demo_ring_medium_time` | 494,088 | 1 h 38 min | 1.25 GB |
+
+## Read the result
+
+Each check compares the CFD with the simple model and a limit.
+
+| Status | Meaning |
+|---|---|
+| pass, fail | inside or outside the limit |
+| no limit | the number is given for information |
+| NOT CHECKED | the run did not finish, is too short to judge, or holds values that are not numbers. The reason is given |
+
+Look at `flow_settled` first. If the flow has not settled, the other numbers are averages of something that is still moving.
+
+## Run on GitHub
+
+`--github` runs a named case on a free GitHub machine. It needs the `gh` program, logged in, with write access to the repository.
+
+```bash
+bsep cfd run my_case --case square_ring_medium_time --github
+bsep cfd status my_case
+```
+
+The run and its results are public. A case built from an engine file is refused for that reason. One case can take about 10 hours, and results stay for 7 days. A run that is stopped on GitHub cannot be carried on.
+
+## Use it from Python
+
+```python
+from bsep_sim.cfd import cases, openfoam
+
+openfoam.write_case(cases.build("square_ring_coarse"), "my_case")
+job = openfoam.run("my_case", nprocs=4)         # waits until the case ends
+result = cases.read("my_case")
+```
+
+`openfoam.status` and `openfoam.stop` work from another program while the case runs. The state is kept in `job.json` in the folder.
+
+| State | Meaning |
+|---|---|
+| `written` | ready to run |
+| `queued` | waiting on GitHub |
+| `running` | the entry `stage` names the program that is running |
+| `stopped`, `interrupted`, `failed` | can be run again and carries on from the last fields. `error` holds the end of the log |
+| `finished` | done. `converged` says whether the solver met its own limits |
+
+## Use it from the server
+
+The [calculation server](live-server.md) runs one case at a time. The case goes on when the app is closed.
+
+| Request | Purpose |
+|---|---|
+| `GET /api/cfd` | whether OpenFOAM and GitHub can be used, and the free memory |
+| `GET /api/cfd/cases` | named cases with their size and estimate |
+| `POST /api/cfd/predict` | size, estimate and the answer of the simple model |
+| `GET /api/cfd/jobs`, `GET /api/cfd/jobs/{id}` | all cases, or one |
+| `POST /api/cfd/jobs` | write a case and start it |
+| `POST /api/cfd/jobs/{id}/start`, `/stop` | carry on or stop |
+| `GET /api/cfd/jobs/{id}/history`, `/results`, `/log` | residuals, checks, end of the log |
+| `GET /api/cfd/jobs/{id}/fields/{plane}` | pressure and speed on a plane. `?format=png` gives a picture |
+| `GET /api/cfd/jobs/{id}/case.zip` | input files |
+
+Send `{"case": "duct_coarse"}` for a named case, or `{"config": {...}, "kind": "manifold_ring"}` for a design. The fields `nprocs`, `time_limit_h` and `where` are optional.
+
+## Checks
+
+The laminar flow in a square duct has an exact friction, and a porous block has an exact pressure drop.
+
+| Quantity | 16 cells across | 32 cells across | Limit at 32 |
+|---|---:|---:|---:|
+| Duct friction, \(f \, Re\) = 56.908 | −1.43 % | −0.38 % | 1 % |
+| Porous pressure drop | −0.09 % | −0.02 % | 0.5 % |
+
+These show that the runner and the solver work together. They do not show that a turbulence model is right for your case.

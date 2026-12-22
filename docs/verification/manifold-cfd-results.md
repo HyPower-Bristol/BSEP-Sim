@@ -1,63 +1,112 @@
 ---
 stage: cooling
 facts:
-  Compares: "The [manifold model](manifold-distribution.md) with a 3-D flow solution of a ring and nine branches"
-  Result: The pattern of the flow agrees. The pressure agrees once the losses at the branch entry and of the inlet jet are added by hand
-  Not covered: The CFD did not settle fully, and no measurement is part of the comparison
-  Code: "`tools/compare_manifold_cfd.py`, results in `data/verification/manifold_cfd/`"
+  Compares: "The [manifold model](manifold-distribution.md) with 3-D flow solutions of two rings"
+  Result: Flow in each branch within 1.8 %. Pressure 3.8 to 5.7 % above the model on one ring, outside its limit, and 1.9 to 3.1 % above it on the other, inside its limit
+  Not covered: UNVALIDATED. No measured flow or pressure is part of the comparison
+  Command line: "`bsep cfd run DIR --case square_ring_coarse`"
+  Code: "`tools/compare_manifold_ring.py`, results in `data/verification/manifold_ring/`"
 moved:
-  the-case: [what-was-run, transcription-note]
+  the-two-rings: [what-was-run]
+  has-the-flow-settled: [transcription-note]
   flow-in-each-branch: [bsep-prediction-written-before-any-cfd-number, result]
   pressure: [what-this-shows]
   limits: [what-this-does-not-show, fields-mesh-m1]
 ---
 # Manifold CFD
 
-A ring with nine branches was solved in OpenFOAM and compared with the one-dimensional model. The model was run first, without knowledge of the CFD result.
+Two ring manifolds were solved in OpenFOAM with the [runner in BSEP-Sim](../models/openfoam-runner.md) and compared with the one-dimensional model. The limits for each check were written down before the runs. A check that missed its limit is marked **outside**.
 
-## The case
+## The two rings
 
-| Item | Value |
-|---|---|
-| Ring | 6.4 mm square, 30.1 mm mean radius, one port of the same section |
-| Branches | nine, 1.5 mm by 3.0 mm and 40 mm long. The last 30 mm is a porous zone that stands for the channel |
-| Liquid | 792 kg/m³, 2.0 mPa s, 0.314 kg/s |
-| Outlets | open, at the same pressure |
-| Turbulence | k-omega SST with wall functions |
-| Meshes | 0.41 and 1.18 million cells |
+| Item | Square ring | Ring of the demo engine |
+|---|---|---|
+| Section | 6.4 mm square | 9.99 mm square |
+| Mean radius | 30.1 mm | 40.2 mm |
+| Branches | 9, each 1.5 mm by 3.0 mm | 24, each 2.08 mm by 2.0 mm |
+| Port | one, at 20° | one, midway between two branches |
+| Known before the run | yes, this repeats an older case | no |
+| Meshes | 0.20, 0.55 and 1.44 million cells | 0.21 and 0.49 million cells |
+
+Most of each branch is a porous zone that stands for the cooling channel. The branches end in the open at the same pressure. The turbulence model is k-omega SST with wall functions.
 
 <figure markdown>
-![Speed in the plane of the ring, with the jet from the port striking the inner wall](img/manifold_cfd/ring_midplane_U.png)
-<figcaption>Speed in the plane of the ring. The jet from the port hits the inner wall and splits.</figcaption>
+![Speed in the plane of the square ring, with the jet from the port striking the inner wall](img/manifold_cfd/ring_midplane_U.png)
+<figcaption>Speed in the plane of the square ring, from the older case. The jet from the port hits the inner wall and splits.</figcaption>
 </figure>
+
+## Has the flow settled?
+
+A steady solver gives a usable answer only if the flow stops changing. The limit is a change of 0.1 % in every branch.
+
+| Runs | Change in the worst branch | Result |
+|---|---:|---|
+| Steady, square ring, three meshes | 0.32 to 0.39 % | **outside**, not converged |
+| Steady, demo ring, two meshes | 0.20 and 0.78 % | **outside**, not converged |
+| Solved in time, square ring, two meshes | 0.08 % | settled |
+| Solved in time, demo ring, two meshes | 0.05 and 0.07 % | settled |
+
+The jet from the port keeps swinging. The rings were therefore solved again step by step in time and averaged over eight filling times of the ring. The tables below use those settled runs.
+
+A run that did not finish, or is too short to judge, has every check marked **NOT CHECKED** by the software.
 
 ## Flow in each branch
 
-Flow over the mean flow, counted round the ring from the branch at 0°. The port is at 20°.
+| Settled run | Least flow over the mean | Most | Largest difference from the model, limit 1.5 % |
+|---|---:|---:|---:|
+| Square ring, coarse | 0.985 | 1.009 | 1.12 % |
+| Square ring, medium | 0.983 | 1.010 | 1.38 % |
+| Demo ring, coarse | 0.980 | 1.005 | 1.78 %, **outside** |
+| Demo ring, medium | 0.984 | 1.004 | 1.42 % |
 
-| Branch | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| CFD, fine mesh | 0.989 | 0.984 | 0.998 | 1.003 | 1.004 | 1.006 | 1.007 | 1.007 | 1.001 |
-| Model, \(\gamma\) = 0 | 0.991 | 0.991 | 0.998 | 1.002 | 1.005 | 1.006 | 1.005 | 1.002 | 0.998 |
-
-The two branches beside the port get the least in both. The CFD is slightly less even, because the jet does not split equally.
+The two branches beside the port get the least flow in the CFD and in the model. The CFD is less even than the model in every run.
 
 ## Pressure
 
-The model as first run gave a total loss 13 to 15 % below the CFD. Two terms were missing, and a [hand calculation](hand-calcs.md#manifold-cfd) with them lines up on both meshes.
+Pressure needed at the port, above the open ends. The model is run with both limits of the ring speed that the side flow keeps.
 
-| Pressure loss | CFD, coarse and fine | By hand | What the hand value counts |
+| Settled run | CFD | Above the model | Limit |
 |---|---:|---:|---|
-| Along a branch | 4.64 and 4.72 bar | 4.44 bar | porous zone and wall friction |
-| The same | 4.64 and 4.72 bar | 4.66 and 4.76 bar | with the entry loss of 0.19 bar and the uneven speed across the branch |
-| From the port to the branches | 0.52 and 0.50 bar | 0.44 bar | the speed of the jet, lost in the ring |
-| From the port to the outlets | 5.55 and 5.62 bar | 5.48 and 5.59 bar | all of the above and the speed at the outlets |
+| Square ring, coarse | 5.531 bar | 3.8 and 5.0 % | 2 %, **outside** |
+| Square ring, medium | 5.566 bar | 4.5 and 5.7 % | 2 %, **outside** |
+| Demo ring, coarse | 8.057 bar | 1.9 and 2.4 % | 5 %, inside |
+| Demo ring, medium | 8.113 bar | 2.6 and 3.1 % | 5 %, inside |
 
-At a branch that ends in the open, the model has to be given \(K_{out} = 1\) to count the speed with which the liquid leaves. The first run had 0.
+### What the pressure is made of
+
+A branch that ends in the open loses the speed of the liquid at its exit. The model counts that with \(K_{out} = 1\), which is the default. An older comparison was run with 0, and that caused 52 to 57 % of the gap it showed.
+
+| Loss | Square ring, by hand | Square ring, CFD, medium | Demo ring, by hand | Demo ring, CFD, medium |
+|---|---:|---:|---:|---:|
+| Port to ring | 41.4 kPa | 41.0 kPa | 25.9 kPa | 32.0 kPa |
+| Ring to exit | 500.7 kPa | 515.7 kPa | 771.3 kPa | 779.3 kPa |
+| Total | 542.1 kPa | 556.6 kPa | 797.1 kPa | 811.3 kPa |
+
+The hand value takes the speed of the jet as lost in the ring. It was worked out after the first runs, so it explains them and does not predict them. The model gives part of that speed back as pressure, so it takes less from the port to the ring than the CFD on both rings.
+
+Just after the entry of a branch the pressure falls by more than friction and the entry loss. The check allows 0.7 to 1.3 times the pressure of the branch speed. The square ring gives 1.27 to 1.30. The demo ring gives 1.42 to 1.48, which is **outside**, and the model has no term for the rest.
+
+## Does the mesh matter?
+
+| Change between two meshes | Port pressure, limit 2 % | Least branch flow, limit 0.3 % |
+|---|---:|---:|
+| Square ring, steady, medium to fine | +0.73 % | +0.07 % |
+| Square ring, in time, coarse to medium | +0.64 % | −0.26 % |
+| Demo ring, steady, coarse to medium | +1.10 % | +0.12 % |
+| Demo ring, in time, coarse to medium | +0.70 % | +0.37 %, **outside** |
+
+The flow split of the demo ring is therefore not shown to be independent of the mesh. The pressure of the square ring still rises with each finer mesh, so it has not been shown to reach a final value.
 
 ## Limits
 
-- The flow in the CFD keeps swinging by up to 0.4 % in each branch, so differences below 0.3 % mean nothing.
-- The pressure still changed by 1.3 % between the two meshes.
-- The case has no outlet ring and no spiral channels.
-- No flow has been measured in a manifold of this kind for the project.
+- No measured flow or pressure is held, so the manifold model stays UNVALIDATED.
+- The rings have straight branches. The spiral of real channels and the outlet ring are missing.
+- An older pair of runs on the square ring, with 0.41 and 1.18 million cells, did not settle either. They are in `data/verification/manifold_cfd/`, and the [hand calculations](hand-calcs.md#manifold-cfd) use them.
+
+## Repeat it
+
+```bash
+bsep cfd run my_case --case square_ring_medium_time --nprocs 4
+bsep cfd results my_case
+python tools/compare_manifold_ring.py          # the checks on the stored results
+```

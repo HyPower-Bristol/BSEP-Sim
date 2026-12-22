@@ -3,7 +3,7 @@ stage: structure
 facts:
   Compares: "The one-dimensional wall of the [cooling march](../models/regen-cooling.md) and the [stress check](../models/structures-chamber.md) with a two-dimensional finite-element solution"
   Result: At the throat the march reads about 50 K low for the hottest point, and the stress check agrees within 1 %
-  Code: "`tools/verify_wall2d.py`, `tools/verify_wall_fea.py`, results in `data/verification/wall2d_demo_bare_s1.000.csv` and `wall_fea_demo_bare_s1.000.csv`"
+  Code: "`tools/verify_wall2d.py`, `tools/verify_wall_fea.py`, results in `data/verification/`"
 moved:
   the-solver-against-exact-solutions: [solver-verification, 1-d-model-vs-2-d-identical-constant-inputs, abaqus-pack-for-the-cfd-host, independent-cross-check-matlab-pde-toolbox-the-cfd-host, status]
   temperature: [findings]

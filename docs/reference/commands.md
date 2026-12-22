@@ -556,6 +556,42 @@ bsep band CONFIG [options]
 | `-o, --out OUT` | CSV path (default runs/&lt;name>_band.csv) |  |
 | `--workers WORKERS` | Number of processes to use |  |
 
+### bsep cfd
+
+Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md).
+
+```bash
+bsep cfd COMMAND [FOLDER] [options]
+```
+
+| Command | Meaning | Options |
+|---|---|---|
+| `list` | Named cases with cell counts and the estimate on 4 processes | `--json` |
+| `predict` | The 1-D or exact answer and the size of a case, without running it | `--case`, `--engine`, `--kind`, `--cells-across`, `--iterations` |
+| `write FOLDER` | Write a case folder without running it | `--case`, `--engine`, `--kind`, `--cells-across`, `--iterations` |
+| `run FOLDER` | Run a case, or resume a stopped one | `--case`, `--engine`, `--kind`, `--cells-across`, `--iterations`, `--nprocs`, `--time-limit`, `--no-memory-check`, `--github` |
+| `status FOLDER` | Last recorded state |  |
+| `stop FOLDER` | Ask a running case to write its fields and stop |  |
+| `results FOLDER` | The results beside the prediction | `--short` |
+| `history FOLDER` | Residuals and the watched quantities against the iteration |  |
+| `fields FOLDER OUT` | Draw the field pictures as PNG files |  |
+| `fetch FOLDER RUN CASE` | Bring back the results of one case of a GitHub run |  |
+| `jobs` | The app's jobs, newest first |  |
+
+| Option | Meaning |
+|---|---|
+| `--json` | Print the result as JSON |
+| `--case` | A named case (bsep cfd list) |
+| `--engine` | Build the case from this engine config |
+| `--kind` | With --engine: which part of the engine |
+| `--cells-across` | With --engine: mesh cells across the header (default 16) |
+| `--iterations` | With --engine (default 3000) |
+| `--nprocs` | Processes (default 1), fixed once the mesh is split |
+| `--time-limit` | Seconds, the solver writes its fields and stops after this |
+| `--no-memory-check` | Start even if the memory may not be enough |
+| `--github` | Run a named case on GitHub's free machines. The run is public |
+| `--short` | On one line, six figures, without the prediction |
+
 ## Files
 
 ### bsep schema

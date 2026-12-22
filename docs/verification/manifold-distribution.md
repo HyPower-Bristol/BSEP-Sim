@@ -2,7 +2,7 @@
 stage: cooling
 facts:
   Predicts: How evenly a ring manifold feeds the cooling channels, and the pressure it costs
-  Known error: On a CFD case, the least-fed channel within 1.2 points of the CFD
+  Known error: Against CFD of two rings, flow within 1.8 % and pressure 1.9 to 5.7 % low
   Not covered: UNVALIDATED against a test. The jet from the inlet port and the swirl in the outlet ring are left out
   Used in: "`bsep run`, with a [`manifold` block](../models/engine-sequence-api.md#ring-manifolds)"
   Code: "`bsep_sim/heat/manifold.py`, tests in `tests/test_manifold.py`"

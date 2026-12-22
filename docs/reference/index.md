@@ -53,6 +53,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep compare-fire` | compares a fire with its prediction |
 | `bsep handcalc` | hand calculations beside the simulation |
 | `bsep verify` | verification registry |
+| `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
 | `bsep ui` | starts the older interface |

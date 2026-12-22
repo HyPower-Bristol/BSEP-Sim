@@ -20,7 +20,7 @@ GROUPS = (
     ("Design an engine", "check run report datasheet injector orifice feed mass export cad extension throttle transient shutdown tc"),
     ("Studies", "sweep sensitivity optimise trade preset"),
     ("Test a finished engine", "fire envelope plan compare-fire"),
-    ("Check the software", "verify handcalc band"),
+    ("Check the software", "verify handcalc band cfd"),
     ("Files", "schema migrate"),
 )
 
@@ -29,7 +29,7 @@ OPTION = {
     "--port": "port on this computer", "--workers": "number of processes to use", "--seed": "start value of the random search",
     "--no-regen": "leave out the cooling march", "--no-band": "leave out the residual band", "--no-transient": "leave out the start-up and shutdown",
     "--n2o-model": "flow model for boiling nitrous oxide", "--purge-T": "temperature of the purge gas, K", "--pdms": "silica layer on the hot wall, on or off",
-    "--label": "name to print with the result", "--json": "write the result to this JSON file", "--model": "wall model for the reading",
+    "--label": "name to print with the result", "--no-memory-check": "start even if the memory may not be enough", "--json": "write the result to this JSON file", "--model": "wall model for the reading",
     "--axis": "vertical axis of the map, chamber pressure or fuel flow", "--heat-factor": "multiplies the heat from the gas",
     "--of": "mixture ratio of the planned fires", "--burn": "length of each fire, s", "--test-id": "row of the tests file to use",
 }
@@ -106,6 +106,21 @@ def _commands(parser):
     return {n: (about.get(n), p) for n, p in sub.choices.items()}
 
 
+def _cfd():
+    """`bsep cfd` has a parser of its own with commands below it."""
+    from bsep_sim.cfd.__main__ import parser
+    sub = _commands(parser())
+    L = ["| Command | Meaning | Options |", "|---|---|---|"]
+    for n, (about, p) in sub.items():
+        args = " ".join(str(a.metavar or a.dest).upper() for a in p._actions if not a.option_strings)
+        L.append(f"| `{' '.join(x for x in (n, args) if x)}` | {_text(about)} | {', '.join(f'`{a.option_strings[-1]}`' for a in p._actions if a.option_strings and a.dest != 'help')} |")
+    opts = {a.option_strings[-1]: a for _, p in sub.values() for a in p._actions if a.option_strings and a.dest != "help"}
+    L += ["", "| Option | Meaning |", "|---|---|"]
+    for name, a in opts.items():
+        L.append(f"| `{name}` | {_text((a.help or ('print the result as JSON' if name == '--json' else OPTION.get(name))).replace('%(default)s', str(a.default)))} |")
+    return L
+
+
 def commands():
     from bsep_sim import cli
     cmd = _commands(cli.parser())
@@ -123,6 +138,10 @@ def commands():
             pos = [a for a in p._actions if not a.option_strings]
             opt = [a for a in p._actions if a.option_strings and a.dest != "help"]
             use = "".join(f" {str(a.metavar or a.dest).upper()}" for a in pos)
+            if n == "cfd":
+                use, about = " COMMAND [FOLDER] [options]", "Write, run, follow and read OpenFOAM cases. See [Run CFD with OpenFOAM](../models/openfoam-runner.md)"
+                L += [f"### bsep {n}", "", about + ".", "", "```bash", f"bsep {n}{use}", "```", ""] + _cfd() + [""]
+                continue
             L += [f"### bsep {n}", "", _text(about).rstrip(".") + ".", "", "```bash", f"bsep {n}{use}{' [options]' if opt else ''}", "```", ""]
             if opt or any(a.help for a in pos):
                 L += ["| Option | Meaning | Default |", "|---|---|---|"]

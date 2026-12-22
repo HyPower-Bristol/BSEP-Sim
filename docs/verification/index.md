@@ -95,8 +95,8 @@ These results have no measured data behind them. The software marks them UNVALID
 | Hottest point of the wall at the throat | 2-D finite elements | the march reads about 50 K low | [Wall in two dimensions](wall-2d-conduction.md) |
 | Stress on the hot face at the throat | 2-D finite elements | within 1 % | [Wall in two dimensions](wall-2d-conduction.md) |
 | Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
-| Flow split between channels | OpenFOAM | within 1.2 points for the least-fed channel | [Manifold CFD](manifold-cfd-results.md) |
-| Pressure lost in a manifold | OpenFOAM | hand value within 1.2 %, once two terms the model left out are added | [Manifold CFD](manifold-cfd-results.md) |
+| Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
+| Pressure lost in a manifold | OpenFOAM | the CFD is 3.8 to 5.7 % above on one ring, outside its limit, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
 
 [Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.
 
