@@ -27,7 +27,7 @@ IN = 0.0254
 
 def write(name, rows):
     OUT.mkdir(parents=True, exist_ok=True)
-    with open(OUT / name, "w", newline="") as f:
+    with open(OUT / name, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(list(rows[0]))
         for r in rows[1:]:
@@ -35,7 +35,7 @@ def write(name, rows):
 
 
 def tca_contour():
-    d = np.loadtxt(ROOT / "data/verification/gas_side_2d/contour_tca.csv", delimiter=",", skiprows=1)
+    d = np.loadtxt(ROOT / "data/verification/gas_side_2d/contour_tca.csv", delimiter=",", skiprows=1, encoding="utf-8")
     return C.Contour(x=d[:, 0], r=d[:, 1], r_t=float(d[:, 1].min()), x_injector=float(d[0, 0]), x_exit=float(d[-1, 0]),
                      segments=())
 
@@ -236,7 +236,7 @@ def discharge_cases():
 
 def tca():
     con = tca_contour()
-    ref = list(__import__("csv").DictReader(open(ROOT / "data/verification/gas_side_2d/results/key_numbers.csv")))
+    ref = list(__import__("csv").DictReader(open(ROOT / "data/verification/gas_side_2d/results/key_numbers.csv", encoding="utf-8")))
     ref = [r for r in ref if r["wall"] == "adiabatic"]
     rows = [("quantity", "cfd_fast", "cfd_fine", "openfoam_adiabatic_min", "openfoam_adiabatic_max", "fine_minus_of_min",
              "fine_minus_of_max", "fine_over_of_mean_minus_1")]
@@ -260,7 +260,7 @@ def jpl(quality="fine"):
     f = E.solve(con, p0=1.0e6, T0=1000.0, gamma=g, R=300.0, p_amb=1.0e3, quality=quality)
     L = 5.925 * IN
     xw, pw = f.wall["x"], f.wall["p"] / 1.0e6
-    rd = lambda n: [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/hotgas" / n) if not l.startswith("#"))]
+    rd = lambda n: [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/hotgas" / n, encoding="utf-8") if not l.startswith("#"))]
     rows = rd("back_massier_gier1965_TR32-415_wall_pressure.csv")
     runs = {r["run"]: r for r in rd("back_massier_gier1965_TR32-415_runs.csv")}
     xs = np.linspace(con.x_injector, con.x_exit, 20001)
@@ -342,7 +342,7 @@ def pictures():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    rows = list(csv.DictReader(open(OUT / "jpl_wall_pressure.csv")))
+    rows = list(csv.DictReader(open(OUT / "jpl_wall_pressure.csv", encoding="utf-8")))
     fig, (ax, bx) = plt.subplots(2, 1, figsize=(7, 5.2), dpi=200, sharex=True, gridspec_kw=dict(height_ratios=[2.2, 1]))
     x = (jf.wall["x"] - jf.blocks[0]["x"][0, 0]) / IN
     ax.plot(x, jf.wall["p"] / 1e6, "k", lw=1.5, label="Euler solver (fine)")

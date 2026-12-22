@@ -55,7 +55,7 @@ var S=__STEPS__,t0=Date.now(),k=0;document.getElementById('s').innerHTML=S.map(f
 function draw(){var n=S.length,c=Math.min(k,n),cr=c<n?(1-Math.exp(-(Date.now()-t0)/6000))*0.85:0;document.getElementById('f').style.width=Math.min(100,(c+cr)/n*100)+'%';
 var li=document.querySelectorAll('li');for(var i=0;i<li.length;i++)li[i].className=i<c?'done':i==c?'on':''}
 function step(i){if(i+1>k){k=i+1;t0=Date.now()}draw()}function fail(m){document.getElementById('e').textContent=m}setInterval(draw,150);draw();
-</script></body></html>""".replace("__STEPS__", json.dumps(STEPS)).replace("__MARK__", (Path(__file__).parent / "web" / "cae" / "img" / "bsep-mark.svg").read_text().strip())
+</script></body></html>""".replace("__STEPS__", json.dumps(STEPS)).replace("__MARK__", (Path(__file__).parent / "web" / "cae" / "img" / "bsep-mark.svg").read_text(encoding="utf-8").strip())
 
 
 def _stop(proc):

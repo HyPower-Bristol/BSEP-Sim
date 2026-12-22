@@ -99,7 +99,7 @@ def presets(model):
         if p.name.startswith("._"):
             continue
         try:
-            model.model_validate(yaml.safe_load(p.read_text()))
+            model.model_validate(yaml.safe_load(p.read_text(encoding="utf-8")))
             out[p.stem] = p
         except Exception:
             continue
@@ -129,7 +129,7 @@ def config_bar(model, state, on_load, label, initial=None):
     pre = presets(model)
     with ui.row().classes("items-center w-full gap-2"):
         sel = ui.select(list(pre), label=f"{label} preset", value=None).props("dense").classes("min-w-[180px]")
-        sel.on_value_change(lambda e: on_load(yaml.safe_load(pre[e.value].read_text())) if e.value else None)
+        sel.on_value_change(lambda e: on_load(yaml.safe_load(pre[e.value].read_text(encoding="utf-8"))) if e.value else None)
         if initial in pre:
             sel.value = initial
 
@@ -856,7 +856,7 @@ def flight_tab(shared):
 # --- page -----------------------------------------------------------------------------------------------------------
 def _initial(model, name):
     p = CONFIGS / f"{name}.yaml"
-    return yaml.safe_load(p.read_text()) if p.exists() else {}
+    return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
 TAB_NAMES = ("Engine", "Heatmaps", "Compare", "Report", "Transient", "Sweep", "Study results", "Flight", "Verification")

@@ -107,7 +107,7 @@ def test_supercritical_flag_and_latent_heat_bound():
 def demo():
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     return analyze(EngineConfig.model_validate(d))
 
 
@@ -156,7 +156,7 @@ E4_DIR = Path(__file__).resolve().parents[2] / "BSEP-Engines/BSEP-Engine-4/Testi
 
 
 def test_e4_validation_record_is_the_recorded_failure():
-    rows = list(csv.DictReader(open(ROOT / "data" / "validation" / "injector_cstar_e4.csv")))
+    rows = list(csv.DictReader(open(ROOT / "data" / "validation" / "injector_cstar_e4.csv", encoding="utf-8")))
     assert [r["fire"] for r in rows] == ["Fire 1", "Fire 2", "Fire 3", "Fire 4"]
     for r in rows:
         assert 0.6 < float(r["eta_meas"]) < 0.75
@@ -172,7 +172,7 @@ def test_e4_fire3_recomputes_to_the_recorded_row():
     import validate_injector_cstar_e4 as v4
     con = e4c.geometry()[0]
     p, cid, _ = v4.predict_fire(v4.rows()["Fire 3"], con=con)
-    rec = next(r for r in csv.DictReader(open(ROOT / "data" / "validation" / "injector_cstar_e4.csv")) if r["fire"] == "Fire 3")
+    rec = next(r for r in csv.DictReader(open(ROOT / "data" / "validation" / "injector_cstar_e4.csv", encoding="utf-8")) if r["fire"] == "Fire 3")
     assert p.eta_cstar == pytest.approx(float(rec["eta_pred"]), rel=1e-6)
     assert cid == pytest.approx(float(rec["cstar_ideal_bsep"]), rel=1e-6)
     assert p.L_star == pytest.approx(0.80, abs=0.02) and p.L_eff == pytest.approx(0.130, abs=0.003)
