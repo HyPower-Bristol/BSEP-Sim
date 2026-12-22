@@ -150,6 +150,11 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     let found = 0;
     await visit('thrust', () => { found += Object.keys(thrusts()).length; const t = thrusts(), all = Object.values(t).flat(); if (all.some(v => Math.abs(v - all[0]) > 1e-3 * Math.abs(all[0]))) note('THRUST ' + JSON.stringify(t)); });
     if (!found) note('THRUST is on no page');
+    /* a flag stands beside the value it is about */
+    for (const st of ['structure', 'injector']) {
+      step = st + ' flags'; CAE.gotoStage(st); await settle(); await wait(() => document.querySelector('#content tr.rfl'));
+      if (!document.querySelector('#content tr[data-flag]') || !document.querySelector('#content tr.rfl [data-wkgo]')) note('FLAG no row is marked');
+    }
     /* a closeout too thin for the coolant pressure */
     const cfg = JSON.parse(base); cfg.structures = Object.assign({}, cfg.structures, { closeout_thickness: 1e-4 }); engine.load(cfg, src); CAE.gotoStage('structure');
     if (!await wait(() => structure().status === 'fail')) note('STRUCTURE does not fail: ' + JSON.stringify(structure()));

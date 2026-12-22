@@ -20,7 +20,7 @@ def test_every_reason_has_a_place_and_a_page():
     ms = dict(ligament=dict(MS=-0.1), ring_on_ties=dict(MS=0.1))
     m = dict(
         t1=dict(limits=limit, within_limits=False, circuits=[dict(printability=dict(checks=limit, problems=["channel width 4.0e-3 m exceeds the pitch 3.0e-3 m at x = 0.0 m (x = 0.0 mm)"]))],
-                flags=["throat Cd 0.9946 inviscid, UNVALIDATED: 0.6 <= R < 2"], perf=dict(separated=True, pe_over_psep=0.9), feed=dict(fuel=dict(mdot_ok=False)),
+                flags=["Throat Cd 0.9946 inviscid, unvalidated: 0.6 <= R < 2"], perf=dict(separated=True, pe_over_psep=0.9), feed=dict(fuel=dict(mdot_ok=False)),
                 limit_defs=dict(T_wg_max=dict(max=900), T_wg_melt=dict(max=1500))),
         t2=dict(summary=dict(T_wg_max=1600, fuel_p_margin=-1e5)),
         stress=dict(summary=dict(min_sf_yield=0.5, max_melan_hot=2, max_shakedown_ratio=2, min_life=1, structures_ok=False), conditions=dict(required_sf_yield=1.1, required_cycles=3)),
@@ -34,6 +34,7 @@ def test_every_reason_has_a_place_and_a_page():
     assert len({t for t, _, _ in got}) >= 20
     wiki = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
     everything = "".join(p.read_text(encoding="utf-8") for p in JS.glob("*.js"))
+    assert any(t.startswith("Throat Cd") for t, _, _ in got)
     for text, rows, wk in got:
         assert wk and re.search(rf"'?{re.escape(wk)}'?: \[", wiki), text
         for k in rows:
