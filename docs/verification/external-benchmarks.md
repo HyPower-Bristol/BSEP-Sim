@@ -81,9 +81,9 @@ No result here is available yet. Whether any of these tabulations can be recover
 | Source | Found | Used for |
 |---|---|---|
 | Lopata, MIT 1998, heated ethanol tube, raw tables | wall temperature and heat flux to 125 MW/m² | [coolant coefficient](ethanol-tube-check.md): the march reads 0.42 of the measured value, fails its limit |
-| Gradl, dissertation, TU Delft and NASA MSFC 2025, NTRS 20250001477 | area, roughness and friction factor of 45 printed channels, water | friction of printed channels, page `printed-channel-friction` |
-| Love and others, NASA TR R-6, 1959, NTRS 19980228067 | shock position of free jets | nozzle and plume CFD, page `plume-cfd` |
-| Masters, Armstrong and Price, NASA TP-2862, 1988, NTRS 19890006608 | throat heat flux of a copper calorimeter, LOx/RP-1 | gas side, page `copper-chamber-tests` |
+| Gradl, dissertation, TU Delft and NASA MSFC 2025, NTRS 20250001477 | area, roughness and friction factor of 45 printed channels, water | friction of printed channels, page `printed-channel-friction`, pull request 303 |
+| Love and others, NASA TR R-6, 1959, NTRS 19980228067 | shock position of free jets | nozzle and plume CFD, page `plume-cfd` on the branch `feat/nozzle-plume-cfd`, not merged yet |
+| Masters, Armstrong and Price, NASA TP-2862, 1988, NTRS 19890006608 | throat heat flux of a copper calorimeter, LOx/RP-1 | gas side, page `copper-chamber-tests`, pull request 300 |
 | Price and Masters, NASA TM-88805, 1986, NTRS 19870004993 | rib temperatures of a LOx-cooled copper chamber. Channel sizes only in AIAA 78-1035 | soot thickness only |
 | NASA Glenn RP-1 tube, NTRS 20050204031 | rating of fuels by deposit. No heat transfer coefficient, so it is no use as a coolant benchmark | nothing |
 | NASA GRCop chambers, AIAA 2021, NTRS 20210018268 | heat load and pressure drop in scaled form, no channel sizes | nothing |

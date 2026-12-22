@@ -2,7 +2,7 @@
 
 **Question:** does the coolant coefficient of the cooling march (Dittus-Boelter with bulk properties) give the measured wall temperature of a tube cooled by supercritical ethanol?
 
-**Answer: no.** The march gives 0.42 times the measured coefficient in the median of the nine scored rows (0.33 to 0.52), against a limit of 25 % written beforehand: **FAIL**. The wall would be predicted too hot, which is the safe side for wall temperature. The tube is far smaller than a cooling channel, so the size of the miss does not carry over.
+**Answer: no.** The march gives 0.42 times the measured coefficient in the median of the nine scored rows (0.33 to 0.52), against the limit of 25 % in the plan: **FAIL**. The wall would be predicted too hot, which is the safe side for wall temperature. The tube is far smaller than a cooling channel, so the size of the miss does not carry over.
 
 **Is it a fair test of Dittus-Boelter?** The quantity is the right one: the coefficient averaged round the wall, with bulk properties. The conditions are not all inside its usual range. Reynolds number, Prandtl number and x/d (at least 10) are, but it is meant for small to moderate differences between wall and bulk temperature (Incropera and DeWitt), and here the wall is 200 to 400 K hotter. The march uses it under such differences too, in a cooling channel near the throat. So what fails is that use, and the correlation inside its own range is not judged here.
 
@@ -13,7 +13,9 @@
 - It tests the form of the correlation on a real alcohol, with a hot wall and a large change of properties from the bulk to the wall, at rocket heat fluxes.
 - The bore is 20 times smaller than a usual cooling channel, and the tube is only 40 bores long, so the flow is still developing. A miss here does not carry over to a channel by its size.
 
-## Plan, written before the comparison
+## Plan
+
+The plan and its limit were set down before the tool was run. The history cannot show that order: the plan was committed 63 seconds before the results.
 
 Known beforehand: the thesis says that at many conditions at 300 atm the measured Nusselt number was above the expected one, by up to a factor of four. The prediction may well be low.
 
@@ -37,7 +39,7 @@ Known beforehand: the thesis says that at many conditions at 300 atm the measure
 
 At x/d = 16 no row reaches a Reynolds number of 10,000. The rows below it, all under 10,000, lie between 0.33 and 1.33 and are printed by the tool.
 
-- **The direction agrees with the channel CFD.** The conjugate CFD of a helical channel gives 1.81 to 2.06 times the throat coefficient of the march, averaged over the wetted wall as here. Two independent sources now say that the march is low when the wall is much hotter than the coolant. No constant is changed: neither source is a measurement on a channel of the usual size.
+- **The direction agrees with the channel CFD.** The conjugate CFD of the TC-A channel gives 1.81 to 2.06 times the throat coefficient of the march, averaged over the wetted wall as here. That figure comes from the row `coolant_cht` of the verification registry on the branch `feat/fast-cfd-registry`, which is not merged yet. Two independent sources then say that the march is low when the wall is much hotter than the coolant. No constant is changed: neither source is a measurement on a channel of the usual size.
 - **The wall viscosity explains a part.** Sieder and Tate closes about a fifth of the gap. The wall viscosity is taken at no more than 650 K, the end of the range tried here.
 - **The bore matters.** Dittus-Boelter goes with the bore to the power −1.8 at a given flow, so a bore 5 % smaller than the 0.10 mm of the source would raise the ratio by a tenth.
 - **Not separated:** developing flow (usually 10 to 20 % at 30 bores), roughness of a 0.1 mm drawn tube, and the pressure drop along it.

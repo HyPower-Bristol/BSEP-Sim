@@ -448,7 +448,7 @@ def ethanol_tube(root):
     d = d[_col(d, "scored", f) == 1]
     q = _col(d, "march", f) / _col(d, "measured", f)
     dT = d.T_wall - d.T_bulk
-    return ("VALIDATED-WITH-RESIDUAL" if abs(q.median() - 1) <= 0.25 else "FAILED",        # limit written before the comparison (docs/verification/ethanol-tube-check.md)
+    return ("VALIDATED-WITH-RESIDUAL" if abs(q.median() - 1) <= 0.25 else "FAILED",        # limit of the plan (docs/verification/ethanol-tube-check.md)
             f"coolant coefficient of the march over measured, supercritical ethanol in a 0.1 mm tube: median {q.median():.2f}, {q.min():.2f} to {q.max():.2f} (n={len(d)}), limit 0.75 to 1.25. "
             f"The wall is {dT.min():.0f} to {dT.max():.0f} K hotter than the coolant, more than Dittus-Boelter is meant for, as in the march. Too low a coefficient gives too hot a wall",
             dict(median=float(q.median()), min=float(q.min()), max=float(q.max()), n=len(d)))
