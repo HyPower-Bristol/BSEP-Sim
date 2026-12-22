@@ -136,4 +136,4 @@ Inputs left blank or at an ideal value (regulator area, `dp_min`, droop, `collap
 
 ## Code
 
-In `bsep_sim/`: `feed/system.py` (budget, sizes and burn), `feed/network.py` (one line), `feed/losses.py` (each part's loss), `feed/gas.py` (pressurant), `feed/spec.py` (inputs) and `feed/example.py` (the made-up example).
+In `bsep_sim/`: `feed/system.py` (budget, sizes and burn), `feed/network.py` (one line), `feed/losses.py` (each part's loss), `feed/gas.py` (pressurant), `feed/spec.py` (inputs), `feed/example.py` (the made-up example) and `server/feed_tasks.py` (the app's tasks).

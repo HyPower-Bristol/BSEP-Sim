@@ -1,6 +1,6 @@
 # OpenFOAM runner
 
-**Code:** `bsep_sim/cfd/openfoam.py` (runner), `cases.py` (the cases), `manifold_case.py`, `duct_case.py`, `fields.py` (pictures), `jobs.py` (the app's jobs), `github.py` (runs on GitHub), `bsep_sim/server/cfd_jobs.py` (REST).
+**Code:** `bsep_sim/cfd/openfoam.py` (runner), `cfd/cases.py` (the cases), `cfd/manifold_case.py`, `cfd/duct_case.py`, `cfd/fields.py` (pictures), `cfd/jobs.py` (the app's jobs), `cfd/github.py` (runs on GitHub), `bsep_sim/server/cfd_jobs.py` (REST).
 **Tests:** `tests/test_cfd_openfoam.py`, `tests/test_cfd_jobs.py`. They need no OpenFOAM and no network.
 
 BSEP-Sim writes an OpenFOAM case, finds an installed OpenFOAM, checks that the machine has the memory, runs the case, records progress and residuals, stops and resumes, and reads the results and fields back beside the fast model. The same case can run on the user's own computer or, for the named cases, on a free GitHub machine. OpenFOAM is an optional outside program. Without it the rest of the suite works as before and the runner says what to install.
@@ -161,7 +161,3 @@ There are three ways to start it:
 - a push to a `cfd-run/...` branch that changes `.github/cfd-run.txt`, one case name per line
 
 Logs and results are public. For that reason only the named cases can run there, and a case built from an engine config is refused. The main numbers are also shown as notices on the run's page.
-
-## Code
-
-In `bsep_sim/`: `cfd/openfoam.py` (find and run OpenFOAM), `cfd/cases.py` (the named cases), `cfd/duct_case.py` and `cfd/manifold_case.py` (how each case is written), `cfd/jobs.py` (jobs of the app), `cfd/github.py` (runs on GitHub) and `cfd/fields.py` (pictures of the result).

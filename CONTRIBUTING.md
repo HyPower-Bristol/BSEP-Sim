@@ -47,14 +47,14 @@ New features land at 3 or below. Raising a feature to 4 or 5 needs the evidence 
 
 ## New modules
 
-A new module in a model package (`heat`, `structures`, `injector` and so on) needs a row in `docs/status/modules.csv` in the same PR:
+A new module in any package of `bsep_sim/` needs a row in `docs/status/modules.csv` in the same PR:
 
 | Column | Content |
 |---|---|
 | `module` | Path below `bsep_sim/`, for example `heat/bartz.py`. Rows are sorted by it. |
 | `test` | A file in `tests/` that imports the module. |
-| `page` | A page in `docs/models/` that names the module. |
-| `check` | A hand calculation or independent check, written as in `features.csv` (`registry:`, `test:` or `handcalc:`), or `UNVALIDATED` when there is none yet. |
+| `page` | A page in `docs/models/` that names the module, or another docs page written with its folder. |
+| `check` | A hand calculation or independent check, written as in `features.csv` (`registry:`, `test:` or `handcalc:`). Write `no-numbers` for a module that works out no engineering number, such as a page or a file reader. |
 | `since` | Empty. `alpha` marks a module older than this rule. |
 
 `tests/test_module_evidence.py` checks the rows. The older modules still have gaps. When you fill one, lower `MAX_GAPS` in that file.
