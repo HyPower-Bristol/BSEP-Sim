@@ -18,8 +18,11 @@ class _M(BaseModel):
 
 
 class ExternalCircuit(_M):
-    """One propellant side of a finished swirl element. Anything left out keeps the sized value."""
-    cd: float | None = Field(None, gt=0, le=1, description="measured discharge coefficient on the nozzle area pi R_n^2")
+    """One propellant side of a finished element. Anything left out keeps the sized value. Which fields apply depends on
+    injector.type (injector/types.py)."""
+    cd: float | None = Field(None, gt=0, le=1, description="measured discharge coefficient on the flow area: pi R_n^2 of a "
+                             "swirl nozzle, otherwise the total hole, slot or annulus area")
+    # swirl nozzles
     cone_deg: float | None = Field(None, gt=0, lt=180, description="measured full cone angle, deg")
     nozzle_diameter: float | None = Field(None, gt=0, description="m")
     nozzle_length: float | None = Field(None, gt=0, description="m")
@@ -28,6 +31,14 @@ class ExternalCircuit(_M):
     inlet_diameter: float | None = Field(None, gt=0, description="tangential inlet hole diameter, m")
     arm_radius: float | None = Field(None, gt=0, description="distance of the inlet axis from the element axis, m")
     inlet_length: float | None = Field(None, gt=0, description="m")
+    # holes, pintle ports and annuli
+    hole_diameter: float | None = Field(None, gt=0, description="m")
+    hole_length: float | None = Field(None, gt=0, description="m")
+    hole_count: int | None = Field(None, ge=1, description="ports round a pintle")
+    slot_width: float | None = Field(None, gt=0, description="pintle slot width round the circumference, m")
+    slot_height: float | None = Field(None, gt=0, description="pintle slot or gap height across the flow, m")
+    annulus_inner_diameter: float | None = Field(None, gt=0, description="m")
+    annulus_outer_diameter: float | None = Field(None, gt=0, description="m")
 
 
 class External(_M):
@@ -37,11 +48,15 @@ class External(_M):
     fuel: ExternalCircuit = Field(default_factory=ExternalCircuit)
     recess: float | None = Field(None, ge=0, description="LOx post recess, m")
     post_wall: float | None = Field(None, gt=0, description="LOx post wall at the tip, m")
+    impingement_distance: float | None = Field(None, gt=0, description="face to impingement point along the axis, m")
+    pintle_diameter: float | None = Field(None, gt=0, description="m")
+    skip_distance: float | None = Field(None, ge=0, description="pintle: face to the first edge of the ports, m")
 
     @model_validator(mode="after")
     def _something(self):
-        if not (self.ox.model_fields_set or self.fuel.model_fields_set or self.recess is not None
-                or self.post_wall is not None):
+        if not (self.ox.model_fields_set or self.fuel.model_fields_set or any(
+                getattr(self, k) is not None for k in ("recess", "post_wall", "impingement_distance", "pintle_diameter",
+                                                       "skip_distance"))):
             raise ValueError("injector.external: give at least one dimension, discharge coefficient or cone angle")
         return self
 

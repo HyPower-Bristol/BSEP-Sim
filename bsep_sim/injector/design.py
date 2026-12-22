@@ -98,6 +98,22 @@ def _row(name, g, r, mdot, rho, mu, dp_design):
                 air_core_r_mm=r.r_core_nozzle * 1e3, mdot_element=mdot)
 
 
+def chug_screen(res, dp_ox_over_pc, dp_fuel_over_pc, flags):
+    """Wenzel-Szuch gains and the unconditional criterion at these pressure drops. A failed screen is added to flags."""
+    from bsep_sim.stability import chug
+    from bsep_sim.thermochem import cea
+    o = res.config.operating
+    nu = chug.dlncstar_dlnR(o.of, lambda of: cea.performance(o.pc, of, res.config.chamber.eps, o.ipa_dfh_source,
+                                                             frozen=o.frozen, fuel_T=o.fuel_T, **o.prop).cstar)
+    g = chug.gains(dp_ox_over_pc, dp_fuel_over_pc, o.of, nu=nu)
+    ch = dict(nu_dlncstar_dlnOF=nu, A_o=g.A_o, B_f=g.B_f, gain_sum=abs(g.A_o) + abs(g.B_f),
+              unconditionally_stable=bool(chug.unconditionally_stable(g)))
+    if not ch["unconditionally_stable"]:
+        flags.append("CHUG: not unconditionally stable (Wenzel-Szuch); stability then depends on dead times, which "
+                     "are not held for LOx/IPA")
+    return ch
+
+
 def size(res, inj=None, root=None, cstar_model=False) -> dict:
     """Injector design at the engine result's design point. Returns dict(fluids, elements, resized, residuals, chug,
     flags) of plain numbers (JSON-ready). cstar_model=True adds key 'cstar_model': the predicted eta_c* beside the input
@@ -108,6 +124,11 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
     inj = inj or res.config.injector
     if inj is None:
         raise ValueError("no injector block in the config")
+    if inj.type != "coax_swirl":
+        from bsep_sim.injector import elements as other
+        if cstar_model:
+            raise ValueError(f"the c* efficiency model covers coax_swirl elements only, this injector is {inj.type}")
+        return geometry.report(other.size(res, inj, root), res, inj)
     fl = _fluids(res)
     o = res.config.operating
     mf_core = res.mdot_fuel * (1 - res.config.film.fraction) if res.config.film is not None else res.mdot_fuel
@@ -157,17 +178,8 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
         if margin is not None:
             row["fuel_margin_bar"] = (margin - fl["dp_fuel"] * ((1 + r) ** 2 - 1)) / 1e5
         resid.append(row)
-    from bsep_sim.stability import chug
-    from bsep_sim.thermochem import cea
     f = res.config.feed
-    nu = chug.dlncstar_dlnR(o.of, lambda of: cea.performance(o.pc, of, res.config.chamber.eps, o.ipa_dfh_source,
-                                                             frozen=o.frozen, fuel_T=o.fuel_T, **o.prop).cstar)
-    g = chug.gains(f.dp_inj_over_pc_ox, f.dp_inj_over_pc_fuel, o.of, nu=nu)
-    ch = dict(nu_dlncstar_dlnOF=nu, A_o=g.A_o, B_f=g.B_f, gain_sum=abs(g.A_o) + abs(g.B_f),
-              unconditionally_stable=bool(chug.unconditionally_stable(g)))
-    if not ch["unconditionally_stable"]:
-        flags.append("CHUG: not unconditionally stable (Wenzel-Szuch); stability then depends on dead times, which "
-                     "are not held for LOx/IPA")
+    ch = chug_screen(res, f.dp_inj_over_pc_ox, f.dp_inj_over_pc_fuel, flags)
     fl = {k: (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v) for k, v in fl.items()}
     out = dict(n_elements=n, fluids=fl, elements=elements, resized=resized, residuals=resid, chug=ch, flags=flags)
     if cstar_model:
