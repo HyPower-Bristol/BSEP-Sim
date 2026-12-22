@@ -12,10 +12,10 @@
   const ofRec = () => S().rec || {}, L = () => (ofRec().limits = ofRec().limits || {}), R = () => (ofRec().readings = ofRec().readings || { instruments: [] });
   const unit = k => ({ load_cell: { kind: 'F' }, coriolis: { kind: 'M' }, turbine: { scale: 1e3, unit: 'L/s' }, orifice: { kind: 'P' }, pressure: { kind: 'P', basis: 'g' } }[k]);
   /* a limit typed over a record is the user's own: it loses the source on record, and the record its built-in name (stand/library.py own) */
-  const same = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+  const same = (a, b) => (a == null || b == null ? a == null && b == null : typeof a === 'object' ? Object.keys(b).every(k => same(a[k], b[k])) : sig(a, 5) === sig(b, 5));      // to the digits shown
   const touch = k => {
     const r = ofRec(), was = (S().list || []).find(x => x.name === S().pick); if (!was) return; r.source = r.source || {}; const rest = (r.changed || []).filter(x => x !== k), back = same(L()[k], (was.limits || {})[k]);
-    if (back) { if ((was.source || {})[k]) r.source[k] = was.source[k]; r.changed = (was.changed || []).includes(k) ? rest.concat([k]) : rest; } else { if (S().src) r.source[k] = S().src; else delete r.source[k]; r.changed = rest.concat([k]).sort(); }
+    if (back) { L()[k] = clone((was.limits || {})[k]); if ((was.source || {})[k]) r.source[k] = was.source[k]; r.changed = (was.changed || []).includes(k) ? rest.concat([k]) : rest; } else { if (S().src) r.source[k] = S().src; else delete r.source[k]; r.changed = rest.concat([k]).sort(); }
     if (was.built_in && !back && r.name === was.name) r.name = was.name + ', changed'; else if (was.built_in && !r.changed.length && r.name === was.name + ', changed') r.name = was.name;
     const el = q('[data-tm="st.name"]'); if (el) el.value = r.name;
   };
