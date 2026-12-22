@@ -18,7 +18,7 @@
   C.natPages = C.natPages || {};
   const rh0 = C.renderHead, at0 = C.afterTask;
   const isNat = () => A.emb && C.natPages[A.emb.page];
-  C.openEmbed = (page, node) => { const n = C.natPages[page]; if (!n) { C.log('No page named ' + page + '.', 'w'); return; } A.emb = { page, node: node || null }; if (n.stage && (n.stage !== 'cooling' || ((engine.cfg || {}).cooling || []).length)) A.stage = n.stage;      /* the viewport shows the field of this stage */ A.tab = /^r:/.test(page) ? 'results' : 'studies'; const nd = node || (A.tab === 'results' ? ST.RESULTS : ST.STUDIES).find(x => x.emb === page); A.node = nd && nd.id || node || null; if (n.enter) n.enter(A.node); C.renderTree(); C.renderContent(); };
+  C.openEmbed = (page, node) => { const n = C.natPages[page]; if (!n) { C.log('No page named ' + page + '.', 'w'); return; } A.emb = { page, node: node || null }; if (n.stage && (n.stage !== 'cooling' || ((engine.cfg || {}).cooling || []).length)) A.stage = n.stage;      /* the viewport shows the field of this stage */ A.tab = /^r:/.test(page) ? 'results' : 'studies'; const nd = node || (A.tab === 'results' ? ST.RESULTS : ST.STUDIES).find(x => x.emb === page); A.node = nd && nd.id || node || null; if (n.enter) n.enter(A.node); C.renderTree(); C.renderContent(); C.drawView(); };
   C.natFull = () => '<div class="nat" id="nat"></div>';
   C.natMount = () => { if (isNat()) { const n = C.natPages[A.emb.page]; n.mount && n.mount(A.emb.page); } };
   C.renderHead = () => { rh0(); if (isNat() && A.mode !== 'test') { const t = q('#chead .ttl'); if (t) t.textContent = C.natPages[A.emb.page].title || ''; const pg = q('#page'); if (pg) pg.style.setProperty('--mod', 'var(--a-neutral)'); } };

@@ -140,6 +140,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
           if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
           if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
         }
+        if (name === 'Results') { const vp = () => ((document.querySelector('#vp') || { textContent: '' }).textContent.match(/(Primary var|Model): .*?(?= Y scale)/) || [''])[0], was = vp(); CAE.drawView(); if (vp() !== was) note('VIEWPORT shows "' + was + '", the page is on "' + vp() + '"'); }
         nodes.push(name + ': ' + label);
       }
     }
@@ -200,11 +201,34 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     };
     ['p:psi', 't:C', 'l:in', 'f:lbf', 'm:lb/s'].forEach(x => setUnit(...x.split(':'))); CAE.renderToolbar(); CAE.pageRefresh(true);
     CAE.setTab('model'); CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id));
-    for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { step = 'units: ' + st.id; seen.push('Units: ' + st.id); CAE.gotoStage(st.id); await settle(); for (let i = 0; i < 300 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await sleep(300); scan(); }
+    for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { step = 'units: ' + st.id; seen.push('Units: ' + st.id); CAE.gotoStage(st.id); await settle(); for (let i = 0; i < 300 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await sleep(300); scan();
+      /* a chart beside its table: the print limits read the same in both, so a heading and its curve cannot be in two units */
+      if (st.id === 'make') { const lab = [...document.querySelectorAll('#ch-chw text, #ch-lin text')].map(e => (/^Limit ([\d.]+)/.exec(e.textContent) || [])[1]).filter(Boolean).map(Number), tab = [...document.querySelectorAll('#results tr[data-res] td.s')].map(e => parseFloat(e.textContent.replace(/[^\d.]*/, ''))); if (lab.length !== 2 || !lab.every(v => tab.some(w => Math.abs(v - w) < 0.02 * w))) note('UNIT the print limits read ' + lab + ' on the charts and ' + tab + ' in the table'); }
+    }
     for (const n of CAE.STATE.RESULTS.concat(CAE.STATE.STUDIES)) { step = 'units: ' + n.label; seen.push('Units: ' + n.label); CAE.A.tab = /^R/.test(n.id) ? 'results' : 'studies'; CAE.selectNode(n.id); await sleep(500); for (let i = 0; i < 300 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await sleep(300); scan(); }
     CAE.setTab('model'); await CAE.setMode('design'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
     for (const n of CAE.STATE.TEST) { step = 'units: ' + n.label; seen.push('Units: ' + n.label); CAE.selectNode(n.id); await sleep(1200); scan(); }
     Object.keys(was).forEach(k => setUnit(k, was[k]));
+    return seen;
+  };
+
+  /* every number field of every page refuses a value far outside its range, says so, and goes back to the value it had */
+  window.__ranges = async () => {
+    const seen = [], text = /^(ab|f|sw|e|pl|sq|sn|sf|cf|cm|af|ms)\./, sel = '#page input[data-core],#page input[data-multi],#page input[data-p],#page input[data-rk],#page input[data-tm],#page input[data-tcf],#page input[data-nz]';
+    const page = async name => {
+      step = 'ranges: ' + name; seen.push('Ranges: ' + name); let n = 0;
+      for (let i = 0; i < document.querySelectorAll(sel).length; i++) for (const bad of ['1e12', '-1e12']) {
+        const el = document.querySelectorAll(sel)[i], id = el && (el.dataset.tm || ''); if (!el || !el.offsetParent || el.disabled || /checkbox|radio/.test(el.type) || (id && !text.test(id)) || id === 'af.name' || id === 'af.tid') continue;
+        const lab = ((el.closest('tr') && el.closest('tr').querySelector('.sy')) || { textContent: el.getAttribute('aria-label') || '' }).textContent.trim(), was = el.value, cfg = JSON.stringify(engine.cfg); n++;
+        el.focus(); el.value = bad; ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true })));
+        if (!el.classList.contains('bad') || !document.querySelector('#page tr.ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
+        el.blur(); await sleep(15); const now = document.querySelectorAll(sel)[i]; if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
+      }
+      if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration/.test(name)) note('RANGE found no field');
+    };
+    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400); await page(st.name); }
+    await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
+    for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await sleep(900); await page(n.label); }
     return seen;
   };
 

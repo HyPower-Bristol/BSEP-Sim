@@ -316,9 +316,13 @@
     }
     return '';
   };
+  /* an input outside the design file (Test pages, thermocouples, nozzle change, purge): its range is in form_range.js, and a refused value goes back to the last one */
+  const form = el => el.dataset.tm != null || el.dataset.tcf != null || el.dataset.nz != null;
+  document.addEventListener('focusin', e => { const el = e.target; if (el.tagName === 'INPUT' && el.dataset && form(el)) el.dataset.was = el.value; });
+  document.addEventListener('focusout', e => { const el = e.target; if (!(el.tagName === 'INPUT' && el.dataset && form(el) && el.dataset.why)) return; const lab = el.closest('tr') && el.closest('tr').querySelector('.sy'); msgRow(el, ''); C.log('Not applied: ' + (lab ? lab.textContent.trim() : 'value') + ' "' + el.value + '" was refused, the value is unchanged. ' + el.dataset.why.replace(/^[^:]*: /, ''), 'w'); el.dataset.why = ''; el.value = el.dataset.was || ''; });
   const guard = e => {
-    const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p || el.dataset.rk)) return;
-    const m = check(el); msgRow(el, m); el.dataset.why = m || ''; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
+    const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p || el.dataset.rk || form(el))) return;
+    const m = form(el) ? C.formError(el) : check(el); msgRow(el, m); el.dataset.why = m || ''; if (!m && form(el)) el.dataset.was = el.value; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
   document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w'); setTimeout(() => C.refreshInputs(), 0); } });
