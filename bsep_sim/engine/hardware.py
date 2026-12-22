@@ -51,6 +51,9 @@ def density(fluid: str, T: float, p: float) -> float:
     if f in ("LOX", "O2", "OXYGEN"):
         from bsep_sim.props import oxygen
         return float(oxygen.state_Tp(T, p, allow_extrapolation=True).rho)
+    if f == "N2O":                      # below its vapour pressure the liquid left after boiling, never the vapour
+        from bsep_sim.props import n2o
+        return float(n2o.liquid(T, p).rho)
     import CoolProp.CoolProp as CP
     from bsep_sim.props.fluids import COOLPROP
     name = COOLPROP.get(f)

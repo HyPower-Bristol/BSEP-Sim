@@ -22,7 +22,7 @@ from dataclasses import replace
 
 from scipy.optimize import brentq
 
-from bsep_sim.injector import coax_swirl, external, geometry, spray, swirl as sw
+from bsep_sim.injector import boiling, coax_swirl, external, geometry, spray, swirl as sw
 
 T_LOX_CEA = 90.17
 
@@ -76,6 +76,9 @@ def _fluids(res):
             T_f, src_f = float(c["T_out"]), "jacket outlet (fuel-cooled)"
             break
     T_o = o.ox_T or T_LOX_CEA
+    boiling.need_liquid(res, "LOX", T_o, pc + dpo, "swirl injector model")
+    if boiling.check(o.fuel, T_f, pc + dpf, pc)["state"] == boiling.BEFORE:
+        boiling.need_liquid(res, o.fuel, T_f, pc + dpf, "swirl injector model")
     ox = oxygen.state_Tp(T_o, pc + dpo, allow_extrapolation=True)
     if o.fuel == "IPA":
         fu = IPACoolant().state_Tp(T_f, pc + dpf)
@@ -189,6 +192,7 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
     out = dict(n_elements=n, fluids=fl, elements=elements, resized=resized, residuals=[], chug=None, flags=flags)
     if inj.external is not None:
         external.apply(out, inj.external)
+    boiling.apply(out, res)
     rows = coax_swirl.design_rows(out)
     out["residuals"] = residual_rows(res, rows, root)
     margin = res.summary.get("fuel_p_margin")               # the feed budget holds the design drop

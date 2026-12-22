@@ -223,6 +223,9 @@ def checks(d):
             v = d.injector["fuel_margin_bar"]
             add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "FAIL" if v < 0 else "NOT CHECKED" if sm.get("fuel_p_not_included") else "PASS",
                 "Injector")
+        for b in (d.injector.get("boiling") or {}).values():
+            add(f"Boiling at the injector, {b['fluid']}", "-" if b["p_vap"] is None else f"vapour pressure {num(b['p_vap'] / 1e5, 3)} bar", f"below the chamber pressure, {num(b['pc'] / 1e5, 3)} bar",
+                "PASS" if b["state"] == "liquid" else "INFO" if b["ok"] else "NOT CHECKED", "Injector")
         ch = d.injector["chug"]
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
             "PASS" if ch["unconditionally_stable"] else "REVIEW", "Injector")

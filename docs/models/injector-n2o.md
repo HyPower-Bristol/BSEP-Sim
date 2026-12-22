@@ -8,7 +8,7 @@
 
 ## Why N2O is different
 
-N2O is stored saturated: at 15 C the vapour pressure is 45 bar, and the injector inlet sits at or just below it. The static pressure inside an orifice falls below the vapour pressure, so the liquid flashes or cavitates and the mass flux stops following the single-phase formula (Waxman Sec. I). Waxman's findings used here: (1) critical (choked) flow appears when the downstream pressure falls sufficiently below the vapour pressure, about p2/p_sat < 0.8 (Fig 21), and mass flow is then insensitive to chamber pressure; (2) this was seen for orifices of large L/D and is not expected for thin plates; (3) SPI Cd measured 0.6-0.8, falling with hole diameter and depending on inlet geometry (square, rounded, chamfered), and the effective Cd falls in the two-phase regime; (4) the Dyer model with a single Cd of 0.66 was within +-10 % only for part of the tests, and with a Cd chosen per injector (0.6-0.8) almost all critical flows were within +-10 % and most within +-5 %.
+N2O is stored saturated: at 15 C the vapour pressure is 45 bar. Any pressure loss between the tank and the holes takes the inlet below that, and part of the liquid boils before it arrives (see [Boiling](#boiling)). The static pressure inside an orifice falls below the vapour pressure, so the liquid flashes or cavitates and the mass flux stops following the single-phase formula (Waxman Sec. I). Waxman's findings used here: (1) critical (choked) flow appears when the downstream pressure falls sufficiently below the vapour pressure, about p2/p_sat < 0.8 (Fig 21), and mass flow is then insensitive to chamber pressure; (2) this was seen for orifices of large L/D and is not expected for thin plates; (3) SPI Cd measured 0.6-0.8, falling with hole diameter and depending on inlet geometry (square, rounded, chamfered), and the effective Cd falls in the two-phase regime; (4) the Dyer model with a single Cd of 0.66 was within +-10 % only for part of the tests, and with a Cd chosen per injector (0.6-0.8) almost all critical flows were within +-10 % and most within +-5 %.
 
 ## Equations (per unit flow area, Cd = 1; mdot = Cd A G)
 
@@ -18,7 +18,7 @@ N2O is stored saturated: at 15 C the vapour pressure is 45 bar, and the injector
 | HEM | G = rho2 sqrt(2 (h1 - h2)), s2 = s1, equilibrium two-phase state at p2; critical flux = maximum over p2' in [p2, p1) | Waxman Eqs 3-4 |
 | NHNE (Dyer, as corrected by Solomon) | kappa = sqrt((p1 - p2)/(p_v - p2)); G = kappa/(1+kappa) G_SPI + 1/(1+kappa) G_HEM; p_v = p_sat(T1) | Waxman Eqs 8-9 |
 
-Single phase (p2 >= p_v): all three are SPI. Upstream state: liquid at (T1, p1); when p1 <= p_sat(T1) (self-pressurised feed, the usual case) the saturated liquid at T1 (the tank liquid; flashing in the lines is isenthalpic so the enthalpy is unchanged). HEM uses CoolProp's isentropic two-phase flash and a bounded optimiser for the critical maximum. `hem_at_p2` (flux at the chamber pressure without the choking maximum) is also reported, since Dyer's original form evaluates HEM at p2.
+Single phase (p2 >= p_v): all three are SPI. Upstream state: liquid at (T1, p1). Below p_sat(T1) there is no liquid at T1. `flux` and `size` then refuse with the vapour pressure in the message, or with `boil=True` take the liquid left after [boiling down](#boiling) to p1. HEM uses CoolProp's isentropic two-phase flash and a bounded optimiser for the critical maximum. `hem_at_p2` (flux at the chamber pressure without the choking maximum) is also reported, since Dyer's original form evaluates HEM at p2.
 
 **Documented default: NHNE.** It is the published model that blends the two limits, and it is the one with source-stated accuracy. The CLI and JSON always show SPI, HEM and NHNE side by side; when their spread is large the sizing is flagged. Choice is `orifice_injector.n2o_model`.
 
@@ -43,6 +43,29 @@ Other N2O data in the repository (BSEP E1/E2 and CUSF/Cambridge N2O/IPA hot fire
 ## Feed side (self-pressurised N2O)
 
 The tank temperature fixes the vapour pressure (CoolProp). `n2o_p_sat_margin` = p_sat - [Pc (1 + dp/Pc) + orifice + lines]; negative means self-pressurisation cannot deliver the pressure and a pressurant or warmer tank is needed. `feed.p_ox_delivery` above p_sat flags a supercharged tank. Ullage, pressurant mass and blowdown are not modelled: state T_tank and p_sat only. Tank temperature changes during a burn (evaporative cooling lowers p_sat); this is not modelled.
+
+## <a id="boiling"></a>Boiling at the injector
+
+Every injector result, for any propellant and any element type, compares the vapour pressure at the injection temperature with the pressure ahead of the holes and in the chamber. Code: `bsep_sim/injector/boiling.py`.
+
+| Vapour pressure | State | Result |
+|---|---|---|
+| below the chamber pressure | liquid all the way | holds |
+| between chamber and injector pressure | boils in the holes | NOT CHECKED for a liquid formula: less flows. N2O uses the two-phase models above, which cover it, UNVALIDATED for the holes at hand |
+| at or above the injector pressure | has boiled before the holes | NOT CHECKED: a mixture arrives and no model held here covers it |
+| none, above the critical temperature | gas | isentropic gas flow for plain orifices and the element types with gas passages. The swirl model needs a liquid and says so |
+
+Vapour pressures: the IPA equation of state of this project, CoolProp for the rest. No vapour pressure is held for fuel and water blends, so they read NOT CHECKED.
+
+**Boiled-down N2O.** From saturated liquid at T1 the pressure falls to p1 at constant enthalpy. The liquid left is saturated at p1, at the lower T_sat(p1), and
+
+\[ x = \frac{h_l(T_1) - h_l(p_1)}{h_v(p_1) - h_l(p_1)} \]
+
+of the mass is vapour. The flow given is that of the liquid alone. At 15 C and 36 bar, 10 % of the mass and half of the volume is vapour, so holes sized this way are too small. Raise the tank pressure with a pressurant, cool the N2O, or cold-flow the injector.
+
+Fixed hardware ([test day](test-day.md)) takes both propellants as liquids. A fire where one boils or is a gas reads NOT CHECKED. Earlier versions used the density of the vapour for N2O below its vapour pressure there (91 instead of 877 kg/m³ at 36 bar), which made the frozen injector area three times too large.
+
+Checked at 1.1, 1.0 and 0.8 times the vapour pressure at 293.15 K in `tests/test_injector_boiling.py`, with the vapour share worked by hand from the saturation enthalpies.
 
 ## Hazards and warnings (every N2O run)
 

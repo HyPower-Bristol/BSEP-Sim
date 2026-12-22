@@ -391,6 +391,10 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         add("nozzle separation (pe / p_sep)", "pe_over_psep", 1.0, "min", "-",
             "Schmucker criterion (docs/models/nozzle-separation.md): below 1 the nozzle separates", L.separation_margin,
             note=ls.get("separation_margin", ""))
+    for side, b in (q.get("boiling") or {}).items():
+        out.append(LimitCheck(f"{'fuel' if side == 'fuel' else 'oxidiser'} boiling at the injector", None if b["p_vap"] is None else b["p_vap"] / BAR, b["pc"] / BAR, None, "bar", "max",
+                              "ok" if b["state"] == "liquid" else "not checked", None if b["p_vap"] is None else (b["pc"] - b["p_vap"]) / BAR, None if b["p_vap"] is None else b["p_vap"] / b["pc"],
+                              "vapour pressure at the injection temperature against the chamber pressure (docs/models/injector-n2o.md)", "" if b["state"] == "liquid" else b["text"]))
     cs = q.get("chug_state")
     if cs is not None:
         st = {0: "ok", 1: "ok", 2: "fail", 3: "unvalidated", 4: "n/a"}[int(cs)]
@@ -545,8 +549,12 @@ class _Ctx:
         return self._dpf
 
     # pieces of the hydraulic model ------------------------------------------------------------------------------
+    @property
+    def T_ox(self):
+        return self.S.ox_T or self.hw.config.operating.ox_T or 90.17
+
     def rho_o(self, p):
-        T = self.S.ox_T if self.S.ox_T is not None else 90.17
+        T = self.T_ox
         return density("LOX" if self.hw.config.operating.oxidizer == "LOX" else "N2O", T, p)
 
     def dp_jac(self, mf):
@@ -1232,6 +1240,13 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
             pred.feed[f"p_{side}_balance_error"] = req - given
     # thermal
     q = dict(pc=pc, mdot_fuel=mf, mdot_ox=mo, thrust=F, p_fuel_req=fuel_sup, p_ox_req=ox_sup, supply_missing=miss)
+    if dp_o is not None and dp_f is not None and not hw.config.operating.fuel_water:
+        from bsep_sim.injector import boiling
+        T_f = S.fuel_T if cr is None or ctx.water else S.fuel_T + ctx.fj * (cr["T_out"] - S.fuel_T)
+        q["boiling"] = pred.injector["boiling"] = boiling.injector(res, ctx.T_ox, T_f, pc + dp_o, pc + dp_f)
+        for b in pred.injector["boiling"].values():
+            if b["state"] != boiling.LIQUID:             # the fixed hardware takes both as liquids
+                pred.flags.append(b["text"] if b["text"].startswith("NOT CHECKED") else "NOT CHECKED: the flow of the fixed hardware uses the liquid formula. " + b["text"])
     if cr is not None:
         st = stations(res)
         i, j = int(np.argmax(st["T_wg"])), int(np.argmax(st["T_wc"]))

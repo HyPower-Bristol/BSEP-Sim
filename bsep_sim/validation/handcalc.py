@@ -1302,14 +1302,14 @@ def whitmore_psat(T):
 
 
 def hem_flux_hand(T1, p1, p2):
-    """Critical HEM mass flux (Cd = 1) by hand: saturated-liquid inlet at (T1, p1 <= psat or liquid), isentropic
+    """Critical HEM mass flux (Cd = 1) by hand: inlet liquid at (T1, p1), or saturated at p1 where that is below psat(T1), isentropic
     expansion through the two-phase dome using saturation properties and the lever rule at each p on a 400-point grid from
     p1 down to p2 (no optimiser, no two-phase flash)."""
     import CoolProp.CoolProp as CP
     F = "NitrousOxide"
     ps = CP.PropsSI("P", "T", T1, "Q", 0, F)
-    if p1 <= ps:
-        h1, s1 = CP.PropsSI("H", "T", T1, "Q", 0, F), CP.PropsSI("S", "T", T1, "Q", 0, F)
+    if p1 <= ps:                                    # boiled down to p1: the saturated liquid at that pressure
+        h1, s1 = CP.PropsSI("H", "P", p1, "Q", 0, F), CP.PropsSI("S", "P", p1, "Q", 0, F)
     else:
         h1, s1 = CP.PropsSI("H", "T", T1, "P", p1, F), CP.PropsSI("S", "T", T1, "P", p1, F)
     best = 0.0
@@ -1344,6 +1344,18 @@ def _n2o_feed(res):
     return out
 
 
+def _gas_holes(S, side, name, e, T, p1, p2, cd, mdot):
+    """Flow of a gas through the sized holes with one isentropic exponent, rho a^2 / p at the inlet (the sim follows the real isentrope)."""
+    import CoolProp.CoolProp as CP
+    rho, a = (CP.PropsSI(k, "T", T, "P", p1, name) for k in ("D", "A"))
+    k = rho * a * a / p1
+    r = max(p2 / p1, (2 / (k + 1)) ** (k / (k - 1)))
+    g = math.sqrt(2 * k / (k - 1) * p1 * rho * (r ** (2 / k) - r ** ((k + 1) / k)))
+    return _mk(S, f"{side} mass flow through the sized holes, gas", "mdot = Cd n pi d^2/4 sqrt(2 k/(k-1) p1 rho (r^(2/k) - r^((k+1)/k))), r = p2/p1 or its critical value, k = rho a^2/p at the inlet",
+               {"Cd": _v(cd), "n, d": f"{e['n_holes']}, {e['d_hole_mm']:.4g} mm", "rho": _v(rho, "kg/m3"), "k": _v(k), "p1, p2": f"{p1 / 1e5:.2f}, {p2 / 1e5:.2f} bar"},
+               cd * e["n_holes"] * math.pi * (e["d_hole_mm"] * 1e-3) ** 2 / 4 * g, mdot, "kg/s", "Within 2 %: one exponent for the whole expansion against real-gas properties along it.", (0.98, 1.02))
+
+
 def _orifice(res):
     from bsep_sim.injector import orifice
     d = orifice.size(res)
@@ -1354,7 +1366,7 @@ def _orifice(res):
     out = []
     if o.oxidizer == "N2O":
         T1, p1, p2 = o.ox_T, o.pc + fl["dp_ox"], o.pc
-        pv = whitmore_psat(T1)
+        pv = min(whitmore_psat(T1), p1)               # below it the liquid has boiled down to p1
         rho1 = fl["rho_ox"]
         g_spi = math.sqrt(2.0 * rho1 * (p1 - p2))
         g_hem = hem_flux_hand(T1, p1, p2)
@@ -1376,17 +1388,23 @@ def _orifice(res):
                        "sim uses an isentropic two-phase flash and a bounded optimiser); the vapour pressure enters through kappa and "
                        "differs by 0.15 %.", (0.99, 1.01),
                        why="the correlation vapour pressure shifts kappa; the effect on a weighted flux is second order"))
+    elif d["boiling"]["ox"]["state"] == "gas":
+        out.append(_gas_holes(S, "Oxidiser", "Oxygen", eo, fl["T_ox"], o.pc + fl["dp_ox"], o.pc, oi.cd_ox, res.mdot_ox))
     else:
         out.append(_mk(S, "Oxidiser mass flow through the sized holes", "mdot = Cd n pi d^2/4 sqrt(2 rho dP)",
                        {"Cd": _v(oi.cd_ox), "n, d": f"{eo['n_holes']}, {eo['d_hole_mm']:.4g} mm", "rho": _v(eo["rho"], "kg/m3"),
                         "dP": _v(fl["dp_ox"] / 1e5, "bar")},
                        oi.cd_ox * eo["n_holes"] * math.pi * (eo["d_hole_mm"] * 1e-3) ** 2 / 4 * math.sqrt(2 * eo["rho"] * fl["dp_ox"]),
                        res.mdot_ox, "kg/s", "Within 0.1 %: closed form, the holes were sized by its inverse.", (0.999, 1.001)))
-    out.append(_mk(S, "Fuel mass flow through the sized holes", "mdot = Cd n pi d^2/4 sqrt(2 rho dP)",
-                   {"Cd": _v(oi.cd_fuel), "n, d": f"{ef['n_holes']}, {ef['d_hole_mm']:.4g} mm", "rho": _v(ef["rho"], "kg/m3"),
-                    "dP": _v(fl["dp_fuel"] / 1e5, "bar")},
-                   oi.cd_fuel * ef["n_holes"] * math.pi * (ef["d_hole_mm"] * 1e-3) ** 2 / 4 * math.sqrt(2 * ef["rho"] * fl["dp_fuel"]),
-                   res.mdot_fuel, "kg/s", "Within 0.1 %: closed form, the holes were sized by its inverse.", (0.999, 1.001)))
+    from bsep_sim.injector.plain_orifice import gas_name
+    if d["boiling"]["fuel"]["state"] == "gas" and gas_name(o.fuel):
+        out.append(_gas_holes(S, "Fuel", gas_name(o.fuel), ef, fl["T_fuel"], o.pc + fl["dp_fuel"], o.pc, oi.cd_fuel, res.mdot_fuel))
+    else:
+        out.append(_mk(S, "Fuel mass flow through the sized holes", "mdot = Cd n pi d^2/4 sqrt(2 rho dP)",
+                       {"Cd": _v(oi.cd_fuel), "n, d": f"{ef['n_holes']}, {ef['d_hole_mm']:.4g} mm", "rho": _v(ef["rho"], "kg/m3"),
+                        "dP": _v(fl["dp_fuel"] / 1e5, "bar")},
+                       oi.cd_fuel * ef["n_holes"] * math.pi * (ef["d_hole_mm"] * 1e-3) ** 2 / 4 * math.sqrt(2 * ef["rho"] * fl["dp_fuel"]),
+                       res.mdot_fuel, "kg/s", "Within 0.1 %: closed form, the holes were sized by its inverse.", (0.999, 1.001)))
     if o.oxidizer == "N2O":
         out += _n2o_feed(res)
     return out

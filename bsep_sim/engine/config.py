@@ -58,7 +58,8 @@ class Operating(_M):
     @property
     def prop(self):
         from bsep_sim.thermochem.cea import fuel_spec
-        return dict(fuel=fuel_spec(self.fuel, self.fuel_water), ox=self.oxidizer, ox_T=self.ox_T, ox_p=self.ox_p)
+        return dict(fuel=fuel_spec(self.fuel, self.fuel_water), ox=self.oxidizer, ox_T=self.ox_T,
+                    ox_p=1.2 * self.pc if self.ox_p is None and self.ox_T is not None and self.oxidizer == "LOX" else self.ox_p)
 
 
 class Chamber(_M):

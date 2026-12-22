@@ -144,6 +144,7 @@ const WIKIMAP = {
   'prop-coolants': ['models/propellants/#coolants', 'Which fuels have jacket properties.'],
   'n2o-feed': ['models/injector-n2o/#feed-side-self-pressurised-n2o', 'Self-pressurised N2O: vapour pressure and the delivery limit.'],
   'n2o-eq': ['models/injector-n2o/#equations-per-unit-flow-area-cd-1-mdot-cd-a-g', 'SPI, HEM and NHNE mass flux equations.'],
+  'injector-boiling': ['models/injector-n2o/#boiling', 'Does a propellant boil on its way through the injector: vapour pressure against injector and chamber pressure.'],
   'n2o-hazard': ['models/injector-n2o/#hazards-and-warnings-every-n2o-run', 'N2O decomposition and near-critical warnings.'],
   'injector-jets': ['models/injector-spray/#equations', 'Injection velocity, momentum ratio and spray angle of the sized injector.'],
   'injector-coax': ['models/injector-coax-swirl/#equations', 'Where the two sheets meet, their cone angles, the effect of tolerance and the chugging margin.'],

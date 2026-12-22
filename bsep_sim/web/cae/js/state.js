@@ -75,7 +75,7 @@
   /* which tasks check a block, with the verdict kept for the inputs as they are now. kept: { task id: { base, burn, err, verdict, why } }. A run at another fire time is another run */
   function ownRuns(c, kept, base, burn) {
     const now = (id, name, must) => { const k = kept[id]; return { name, must: !!must, run: k && k.base === base && (k.burn == null || k.burn === burn) ? k : null }; }, fs = c.feed_system, st = fs && fs.start;
-    return { igniter: [now('igniter', 'igniter', true)].concat(st ? [now('igniter-start', 'start with this igniter')] : []),
+    return { injector: c.injector || c.orifice_injector ? [now('injector', 'injector')] : [], igniter: [now('igniter', 'igniter', true)].concat(st ? [now('igniter-start', 'start with this igniter')] : []),
       feed: (fs ? [now('feed-sys', 'line budget', true), now('feed-burn', 'burn')] : []).concat(fs && (fs.trapped || []).length ? [now('feed-trap', 'shut-in liquid', true)] : [], st ? [now('feed-start', 'start'), now('feed-stop', 'stop')] : [],
         fs && fs.sequence ? [now('feed-sequence', 'test sequence')] : [], fs && (fs.fires || []).length ? [now('feed-cal', 'calibration')] : [], c.manifold_shape && (c.cooling || []).length ? [now('manifold-shape', 'jacket manifold', true)] : []) };
   }
@@ -154,7 +154,7 @@
       case 'injector': {
         if (!c.injector && !c.orifice_injector) r = st('need', 'No injector block');
         else if (!t1) r = st('idle', 'Not run');
-        else r = st('pass', 'Sized');
+        else { const k = (((m.own || {}).injector || [])[0] || {}).run; r = k && k.verdict === 'not checked' ? st('warn', k.why, 'Not checked') : st('pass', 'Sized'); }
         break;
       }
       case 'feed': {
