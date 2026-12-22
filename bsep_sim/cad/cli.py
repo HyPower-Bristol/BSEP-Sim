@@ -34,6 +34,12 @@ def _over(items):
     return out
 
 
+def verdict(r):
+    n = [sum(c["state"] == s for c in r["checks"]) for s in ("fail", "not checked")]
+    said = [f"{n[0]} CHECK{'S FAIL' if n[0] > 1 else ' FAILS'}"] * (n[0] > 0) + [f"{n[1]} NOT CHECKED"] * (n[1] > 0)
+    return ", ".join(said) or "every check passes"
+
+
 def cli_main(a):
     from bsep_sim.cad import build, params, tree
     try:
@@ -68,10 +74,10 @@ def cli_main(a):
         for n in want:
             r = tree.build_node(cfg, n, voxel=a.voxel, force=a.force, over=over)
             rows.append(r)
-            print(f"{r['label']}, {r['voxel_mm']:g} mm voxels: {'every check passes' if r['ok'] else 'A CHECK FAILS'}, {r['volume_mm3'] / 1000:.2f} cm3, {r['stl']}")
+            print(f"{r['label']}, {r['voxel_mm']:g} mm voxels: {verdict(r)}, {r['volume_mm3'] / 1000:.2f} cm3, {r['stl']}")
             for c in r["checks"]:
                 lim = "" if c["limit"] is None else f"  limit {c['limit']}"
-                print(f"  {'pass' if c['ok'] else 'FAIL'}  {c['name']}: {c['value']}{lim}" + ("" if c["ok"] else f"\n        {c['note']}"))
+                print(f"  {c['state'] if c['ok'] else c['state'].upper()}  {c['name']}: {c['value']}{lim}" + ("" if c["ok"] else f"\n        {c['note']}"))
     except (ValueError, OSError, build.ToolchainError) as e:
         if a.debug:
             raise

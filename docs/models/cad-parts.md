@@ -65,18 +65,35 @@ A design is refused, with the reason on the page, when it has no `cooling` block
 |---|---|---|
 | Watertight, one body, closed voids | topology of the full mesh | no open edge, one body, no void |
 | Build height | extent of the mesh | 300 mm |
-| Overhang area | down-facing faces more than 3 degrees under the limit, in patches wider than 0.6 mm | 45 degrees from horizontal |
-| Min liner | shortest distance from the hot wall to a channel surface on the mesh | 0.8 mm |
-| Min rib and closeout | rays from sampled channel faces into the metal | 0.8 mm, less half a voxel |
-| Channels open at every height | separate passages counted in cuts through the wall at 12 or 13 heights | the design's channel count |
-| Narrowest channel | largest ball that fits in the channel at those heights, on a 0.15 mm grid | 1.0 mm, less one grid cell |
+| Overhang area | down-facing faces more than 3 degrees under 45 degrees from horizontal, in patches wider than 0.6 mm | 0 mm2 |
+| Min liner | shortest distance between the hot wall and the channel surfaces, from every mesh vertex on both, over the whole cooled length | 0.8 mm |
+| Min closeout | the same between the channels and the outer surface, away from the ring slots | 0.8 mm |
+| Min rib | metal between neighbouring channels, on cuts a third of a voxel apart, each followed round 8 circles between the floor and the roof of the channels | 0.8 mm |
+| Channels open at every height | channels counted on those cuts | the design's channel count |
+| Narrowest channel | largest ball that fits in each channel at each cut | 1.0 mm |
 | Hot wall with no ribs, with no coolant | assembly: the section every 0.5 mm followed round a circle just outside the liner. A height fails where coolant, or metal, runs on for a whole channel pitch | 0 mm, and 2.5 mm of solid end at the exit |
 | Coolant sealed | assembly: the coolant space followed on a 0.5 mm grid with both port bores plugged. It must not reach the gas or the outside | sealed |
 | Powder can leave | assembly: volume of any space that neither ring reaches | 0 mm3 |
 | Support needed | straight columns under the largest overhang patches, down to the plate or the part | for information |
 | Min wall by construction | from the parameters, not from the mesh | 0.8 mm |
 
-A row marked For information has no limit. A coarse build carries more surface noise, so use the default voxel size for a result that will be reported or printed. The 0.3 and 0.4 mm settings are for a quick look.
+Each row reads Pass, Fail, Not checked or For information. A part passes only when no row fails and none is Not checked.
+
+- **Fail** at any voxel size when the measured size is under the limit. There is no allowance for the voxel size.
+- **Not checked** when the size could not be measured, or when the mesh is too coarse to show the limit. A size limit needs at least three voxels across it, so the 0.8 mm walls need 0.26 mm voxels or finer and the 1.0 mm channels 0.33 mm. The overhang row needs 0.3 mm. The 0.3 and 0.4 mm settings are for a quick look and cannot pass a part with channels.
+
+Results made by an older version of the checks are not shown. The next build of that part checks the held mesh again.
+
+### What the checks cannot see
+
+- Powder is followed for all channels together. A channel that is open to a ring at one end only is found by the channel count and the narrowest channel, and not by the powder row.
+- The channel width and count stop where the channels start to close, about 3 mm from the exit plane. The metal between the closed ends and the exit plane is not measured.
+- A part cut from the chamber, such as a jacket, is not measured within three voxels of the cut. The assembly has no cut there.
+- The closeout is not measured in the slots into the rings or in the wedge over each slot, which thins to an edge by design. With the `liner` ring style, ribs, closeout and channels are not measured under the rings.
+- The ring shell, flange and bosses are judged from their parameters. Their wall on the mesh is not measured.
+- The support volume covers the six largest overhang patches.
+- A leak narrower than 0.5 mm can be missed.
+- Every row judges the mesh. The printed part needs its own inspection.
 
 A mesh can be watertight and still leak, because its surface simply carries on through a hole. The sealed row is the one that finds this. It misses a gap narrower than its grid.
 

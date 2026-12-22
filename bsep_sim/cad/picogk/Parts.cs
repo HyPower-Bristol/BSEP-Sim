@@ -81,11 +81,11 @@ public sealed class Jacket : IPart
 /// <summary>Plain plate: disc with a centre bore and a bolt circle (through holes), 0.5 mm chamfer on the rim.</summary>
 public sealed class Plate : IPart
 {
-    readonly float R, t, rb, pcd, hr, ph; readonly int n;
+    readonly float R, t, rb, pcd, hr, ph, over; readonly int n;
     public string Name { get; }
     public BBox3 Bounds { get; }
-    public Plate(string name, float R, float t, float rb, float pcd, float holeD, int n, float phase)
-    { Name = name; this.R = R; this.t = t; this.rb = rb; this.pcd = pcd; hr = holeD / 2; this.n = n; ph = phase; Bounds = new BBox3(new Vector3(-R - 1, -R - 1, -0.5f), new Vector3(R + 1, R + 1, t + 0.5f)); }
+    public Plate(string name, float R, float t, float rb, float pcd, float holeD, int n, float phase, float over = 1f)
+    { this.over = over; Name = name; this.R = R; this.t = t; this.rb = rb; this.pcd = pcd; hr = holeD / 2; this.n = n; ph = phase; Bounds = new BBox3(new Vector3(-R - 1, -R - 1, -0.5f), new Vector3(R + 1, R + 1, t + 0.5f)); }
     public float Solid(in Vector3 p)
     {
         float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
@@ -95,7 +95,7 @@ public sealed class Plate : IPart
     public float Void(in Vector3 p)
     {
         float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
-        float v = MathF.Max(r - rb, MathF.Max(-1f - p.Z, p.Z - t - 1f));
+        float v = MathF.Max(r - rb, MathF.Max(-1f - p.Z, p.Z - t - over));
         float th = MathF.Atan2(p.Y, p.X) / Deg;
         float dth = Wrap(th - ph, 360f / n) * Deg;
         float lx = r * MathF.Cos(dth) - pcd, ly = r * MathF.Sin(dth);
@@ -152,7 +152,7 @@ public sealed class Flange : IPart
     {
         this.W = W;
         float R = M.F("flange", "R"); t = M.F("flange", "t");
-        P = new Plate("flange", R, t, W.Rh(0f) + M.F("flange", "bore_clear"), M.F("flange", "pcd"), M.F("flange", "bolt_d"), M.I("flange", "n"), M.F("flange", "phase"));
+        P = new Plate("flange", R, t, W.Rh(0f) + M.F("flange", "bore_clear"), M.F("flange", "pcd"), M.F("flange", "bolt_d"), M.I("flange", "n"), M.F("flange", "phase"), 0f);      // the bore stops at the injector face: it is wider than the chamber and would thin the liner above it
         voids = new Prims(M, "flange", "voids"); solids = new Prims(M, "flange", "solids");
     }
     public float Solid(in Vector3 p) => MathF.Min(P.Solid(p), solids.Eval(p));

@@ -141,7 +141,7 @@ public sealed class Wall
         if (rq < rh - 0.5f || rq > rout + 0.5f + (e is null ? 0f : Into)) return 1e3f;
         Project(zc, rq, out float s, out float d);
         float tt = At(t, s), hh = At(h, s);
-        if (e is not null && zc < 0f) tt += e.Clear;                  // below the face the wall is the flange, whose bore is wider than the chamber by the plug clearance
+        if (e is not null) tt += e.Clear * Math.Clamp(2f * (1f - zc), 0f, 1f);      // below the face the wall is the flange, whose bore is wider than the chamber by the plug clearance: the floor comes back over 0.5 to 1 mm above it, clear of that corner
         float yy = d - tt;
         // margins across the wall and at the ends: the channel itself, and the slot from its outer half through the closeout
         float ch = MathF.Min(yy, hh - yy), sl = -1e3f, end = 1e3f;

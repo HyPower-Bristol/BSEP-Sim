@@ -5,6 +5,7 @@ import copy
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,7 +16,7 @@ import pytest
 import trimesh
 import yaml
 
-from bsep_sim.cad import build, cache, checks, flow, params, preview, surfaces, tree
+from bsep_sim.cad import build, cache, checks, flow, params, preview, surfaces, tree, walls
 from bsep_sim.engine.config import EngineConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -269,8 +270,27 @@ def test_built_chamber_is_sealed_and_backed_by_ribs_and_coolant(picogk):
     r = tree.build_node(_demo(), "assembly", voxel=0.4)
     rows = {c["name"]: c for c in r["checks"]}
     for k in ("watertight", "one body", "closed internal voids (trapped powder)", "coolant sealed from gas and outside", "powder can leave (mm3 left behind)", "channels open at every height",
-              "hot wall with no ribs mm", "hot wall with no coolant mm", "min liner mm (mesh)", "min rib mm (mesh)"):
+              "hot wall with no ribs mm", "hot wall with no coolant mm"):
         assert rows[k]["ok"], rows[k]
+    for k in ("min liner mm (mesh)", "min rib mm (mesh)", "min closeout mm (mesh)", "narrowest channel mm (mesh)"):      # 0.4 mm voxels cannot show a 0.8 mm limit
+        assert rows[k]["state"] != "pass", rows[k]
+    assert not r["ok"]
+    assert min(v for _, v in r["sizes"]["liner"]["by_band"]) > 0.79         # 0.70 where the flange bore used to run on above the injector face
+
+    # the same chamber with the channels choked over one voxel layer at x_c 219.6 mm and the liner 0.2 mm thinner over one at 242.4 mm, judged as the good one is
+    P = params.build_params(_demo())
+    B = json.loads(json.dumps(P))
+    z, w, t = (np.array(P["wall"][k]) for k in ("z", "w", "t"))
+    B["wall"]["w"] = np.where(np.abs(z - 219.6) < 0.2, 0.55, w).tolist()
+    B["wall"]["t"] = np.where(np.abs(z - 242.4) < 0.2, t - 0.2, t).tolist()
+    d = tree.OUT / "bad"
+    d.mkdir()
+    (d / "params.json").write_text(json.dumps(B), encoding="utf-8")
+    stl = build.run_part(d / "params.json", "assembly", d, voxel=0.4)["stl"]
+    bad = {c["name"]: c for c in tree.size_rows(P, tree.BY_NAME["assembly"], stl, 0.4)[0]}
+    for k, at, most in (("narrowest channel mm (mesh)", 219.6, 0.75), ("min liner mm (mesh)", 242.4, 0.68)):
+        assert bad[k]["state"] == "fail" and bad[k]["value"] < most, bad[k]
+        assert float(re.search(r"x_c (\d+\.\d) mm", bad[k]["note"])[1]) == pytest.approx(at, abs=0.8)
     r = tree.build_node(_demo(), "assembly", voxel=0.4, over=dict(ring_style="liner"))
     # the two cavities are 19.2 and 21.2 mm tall by design, and the outlet bore passes behind the first 3.5 mm
     assert r["cover"]["no_rib_mm"] == pytest.approx(39.5, abs=2.0)
@@ -375,8 +395,8 @@ def test_file_route_serves_build_files_only(tmp_path, monkeypatch):
             cad_tasks.cad_file(folder, name)
 
 
-def test_wall_and_liner_checks_on_a_tube_with_a_known_wall(tmp_path, monkeypatch):
-    """A plain tube with a ring-shaped void inside its wall: liner 1.2 mm, void 2.0 mm, closeout 1.5 mm, read back from the mesh. Reading in small blocks changes nothing."""
+def test_overhang_in_small_blocks_is_the_same(tmp_path, monkeypatch):
+    """A plain tube with a ring-shaped void inside its wall. Reading the mesh in small blocks changes nothing."""
     def tube(r0, r1, z0, z1):
         m = trimesh.creation.annulus(r_min=r0, r_max=r1, height=z1 - z0, sections=720)
         m.apply_translation([0, 0, 0.5 * (z0 + z1)])
@@ -385,12 +405,6 @@ def test_wall_and_liner_checks_on_a_tube_with_a_known_wall(tmp_path, monkeypatch
     void.invert()
     f = tmp_path / "tube.stl"
     trimesh.util.concatenate([outer, void]).export(f)
-    z = np.linspace(0, 30, 61)
-    par = dict(frame=dict(zc0=0.0), wall=dict(z=z, r=np.full(61, 20.0), ro=np.full(61, 24.7)))
-    # facets: 720 chords sit inside the circle by r (1 - cos(pi / 720)) = 0.0002 mm
-    assert checks.liner_check(f, par, 8.0, 22.0, n=600)["min"] == pytest.approx(1.2, abs=1e-3)
-    w = checks.wall_check(f, par, 8.0, 22.0, n_band=200)
-    assert w["liner"]["median"] == pytest.approx(1.2, abs=2e-3) and w["closeout"]["median"] == pytest.approx(1.5, abs=2e-3)
     V = checks.read_stl(f)
     whole = checks.overhang(V)
     monkeypatch.setattr(checks.blocks, "__defaults__", (1000,))
@@ -452,11 +466,171 @@ def test_bare_hot_wall_is_flagged_where_ribs_or_coolant_are_missing(tmp_path):
     # the void is 15 deg wide between straight sides that meet the 21 and 24 mm radii at the same angles
     assert q["widest_void_deg"] == pytest.approx(15.0, abs=0.1) and q["widest_metal_deg"] == pytest.approx(15.0, abs=0.1)
     # the largest ball in a sector 21 to 24 mm deep and 15 deg wide touches both arcs: 3.0 mm (the sides are 5.5 mm apart or more)
-    s = flow.passages(_ribbed_tube(tmp_path, False), dict(P, wall=dict(P["wall"], r=20.0 * one, ro=26.0 * one)), [8.0, 15.0])
-    assert [a["n"] for a in s] == [12, 12] and all(a["narrowest"] == pytest.approx(3.0, abs=0.16) for a in s)
+    W = walls.Wall(dict(P, wall=dict(P["wall"], r=20.0 * one, t=one, clo=2.0)))
+    s = walls.sweep(checks.read_stl(_ribbed_tube(tmp_path, False)), W, 3.0, 25.0, 0.4)
+    assert {n for c in s["count"] for n in c[1:]} == {12} and s["width"] == pytest.approx(3.0, abs=0.05)
     q = checks.cover_check(_ribbed_tube(tmp_path, True), P)
     assert q["no_rib_mm"] == pytest.approx(5.0, abs=0.5) and q["no_rib_at"][0] == pytest.approx((5.0, 10.0), abs=0.5)
     assert q["no_coolant_mm"] == pytest.approx(7.5, abs=0.5) and q["no_coolant_at"][0][0] == pytest.approx(20.0, abs=0.5)
+
+
+LAYER = 0.4      # mm between the vertex rows of _cooled, one voxel layer of a 0.4 mm build
+
+
+def _cooled(path, floor=None, roof=None, width=None, skin=None):
+    """A cooled wall in the form a voxel build has: bore 20 mm, liner 1.0, 16 straight channels 1.6 mm wide and 2.0 mm deep, closeout 1.2, 40 mm tall, with a row of vertices
+    every 0.4 mm. Each argument is (layer, change in mm) for one row of channel 5: the floor or roof moved outward, the width changed, or the outer surface moved outward there."""
+    n = int(40 / LAYER) + 1
+    zs = np.arange(n) * LAYER
+    tris = []
+
+    def grid(Q, flip):      # Q (rows, points round, 3), closed round
+        a, b = Q[:-1], Q[1:]
+        a1, b1 = np.roll(a, -1, axis=1), np.roll(b, -1, axis=1)
+        T = np.concatenate([np.stack(q, axis=2).reshape(-1, 3, 3) for q in ((a, a1, b1), (a, b1, b))])
+        tris.append(T[:, ::-1] if flip else T)
+
+    def cap(ring, centre, up):
+        nxt = np.roll(ring, -1, axis=0)
+        T = np.stack([np.broadcast_to(centre, ring.shape), ring, nxt], axis=1)
+        tris.append(T if up else T[:, ::-1])
+    th = np.linspace(0, 2 * np.pi, 720, endpoint=False)
+    circ = lambda R, z: np.column_stack([R * np.cos(th), R * np.sin(th), np.full(len(th), z)])
+    out = np.stack([np.stack([circ(24.2, z)]) for z in zs])[:, 0]
+    if skin:
+        k = np.abs(np.angle(np.exp(1j * (th - 2 * np.pi * 5 / 16)))) < 0.03
+        out[skin[0], k, :2] *= (24.2 + skin[1]) / 24.2
+    bore = np.stack([circ(20.0, z) for z in zs])
+    grid(out, False)
+    grid(bore, True)
+    for row, up in ((0, False), (-1, True)):               # the two flat ends
+        a, b = bore[row], out[row]
+        a1, b1 = np.roll(a, -1, axis=0), np.roll(b, -1, axis=0)
+        T = np.concatenate([np.stack([a, b, b1], axis=1), np.stack([a, b1, a1], axis=1)])
+        tris.append(T if up else T[:, ::-1])
+    for c in range(16):
+        w, lo, hi = np.full(n, 1.6), np.full(n, 21.0), np.full(n, 23.0)
+        if c == 5:
+            for q, v in ((width, w), (floor, lo), (roof, hi)):
+                if q:
+                    v[q[0]] += q[1]
+        u = np.linspace(-0.5, 0.5, 7)
+        v = np.linspace(0, 1, 7)
+        across = np.concatenate([u, np.full(5, 0.5), u[::-1], np.full(5, -0.5)])
+        depth = np.concatenate([np.zeros(7), v[1:-1], np.ones(7), v[::-1][1:-1]])
+        rows = np.arange(5, n - 5)                         # closed 2 mm from both ends
+        x = lo[rows, None] + depth * (hi - lo)[rows, None]
+        y = across * w[rows, None]
+        a = 2 * np.pi * c / 16
+        Q = np.stack([x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a), np.repeat(zs[rows, None], x.shape[1], axis=1)], axis=2)
+        grid(Q, False)
+        cap(Q[0], Q[0].mean(axis=0), False)
+        cap(Q[-1], Q[-1].mean(axis=0), True)
+    m = trimesh.Trimesh(**trimesh.triangles.to_kwargs(np.concatenate(tris)))
+    assert m.is_watertight and m.volume == pytest.approx(math.pi * (24.2 ** 2 - 20.0 ** 2) * 40 - 16 * 1.6 * 2.0 * 36, rel=2e-3)
+    m.export(path)
+    return path
+
+
+def _cooled_rows(stl, voxel):
+    """The size rows of that wall by name. The injector face is put at z = 3 mm and the exit plane at 37 mm, where the channels are open."""
+    z = np.linspace(0, 34, 69)
+    one = np.ones(69)
+    wall = dict(z=z, L=34.0, x_throat_c=34.0, n9=16, clo=1.2, r=20 * one, t=one, h=2 * one, rl=21 * one, tb=0 * one, ends=dict(head_z=0.0, tan=1.19, exit_floor=33.0, exit_apex=32.0, past=0.0),
+                split=None, split_exit=None, branches=[1, 1])
+    P = dict(frame=dict(zc0=3.0), wall=wall, limits=dict(min_wall=0.8, min_channel=1.0))
+    rows, _ = tree.size_rows(P, tree.Node("t", "engine", "t", "assembly", 0.25, ""), stl, voxel)
+    return {r["name"].split(" (")[0].removesuffix(" mm"): r for r in rows}
+
+
+@pytest.mark.parametrize("bad, row, value", [
+    ({}, None, None),
+    (dict(width=(47, -0.9)), "narrowest channel", 0.7),
+    (dict(floor=(63, -0.4)), "min liner", 0.6),
+    (dict(roof=(52, 0.6)), "min closeout", 0.6),
+    (dict(skin=(33, -0.6)), "min closeout", 0.6),
+])
+def test_a_defect_one_voxel_layer_long_is_found(tmp_path, bad, row, value):
+    """One row of vertices of one channel is out of place. Its row fails with the size put there, at the height it was put, and the other rows still pass."""
+    rows = _cooled_rows(_cooled(tmp_path / "w.stl", **bad), 0.25)
+    assert set(rows) == {"min liner", "min closeout", "min rib", "channels open at every height", "narrowest channel"}
+    assert [k for k, r in rows.items() if r["state"] != "pass"] == ([row] if row else []), rows
+    if row:
+        (layer, _), = bad.values()
+        assert rows[row]["state"] == "fail" and rows[row]["value"] == pytest.approx(value, abs=0.06)
+        assert float(re.search(r"x_c (\d+\.\d) mm", rows[row]["note"])[1]) == pytest.approx(layer * LAYER - 3.0, abs=0.25)
+    else:      # by hand: liner 1.0, closeout 1.19 at the corners of the flat roof, channel 1.6, rib 2 x 21.2 sin(pi / 16) - 1.6 at a tenth of the depth
+        assert rows["min liner"]["value"] == pytest.approx(1.0, abs=2e-3) and rows["min closeout"]["value"] == pytest.approx(24.2 - math.hypot(23.0, 0.8), abs=5e-3)
+        assert rows["narrowest channel"]["value"] == pytest.approx(1.6, abs=0.01) and rows["min rib"]["value"] == pytest.approx(2 * math.pi * 21.2 / 16 - 1.6, abs=0.02)
+
+
+def test_a_thin_rib_and_a_blocked_channel_one_layer_long_are_found(tmp_path):
+    """A channel so much wider on one row that 0.5 mm is left to each neighbour, and one closed to a slit there."""
+    rib = 2 * math.pi * 21.2 / 16 - 1.6
+    rows = _cooled_rows(_cooled(tmp_path / "a.stl", width=(40, 2 * (rib - 0.5))), 0.25)
+    assert rows["min rib"]["state"] == "fail" and rows["min rib"]["value"] < 0.6 and rows["min liner"]["ok"]
+    rows = _cooled_rows(_cooled(tmp_path / "b.stl", width=(40, -1.59)), 0.25)
+    assert rows["narrowest channel"]["state"] == "fail" and rows["narrowest channel"]["value"] < 0.3
+
+
+def test_a_coarse_mesh_is_not_checked_and_never_passes(tmp_path):
+    f = _cooled(tmp_path / "w.stl")
+    for voxel, wall, channel in ((0.25, "pass", "pass"), (0.3, "not checked", "pass"), (0.4, "not checked", "not checked"), (1.0, "not checked", "not checked")):
+        rows = _cooled_rows(f, voxel) if voxel < 0.5 else {k: checks.size_row(k, 1.1, 0.8 if k != "narrowest channel" else 1.0, voxel) for k in ("min liner", "min rib", "min closeout", "narrowest channel")}
+        assert {rows[k]["state"] for k in ("min liner", "min rib", "min closeout")} == {wall} and rows["narrowest channel"]["state"] == channel
+        assert all(r["ok"] == (r["state"] == "pass") for r in rows.values())
+    # a 0.31 mm rib fails at any voxel size, and there is no allowance under the limit
+    assert checks.size_row("rib", 0.31, 0.8, 1.0)["state"] == "fail" and checks.size_row("rib", 0.75, 0.8, 0.2)["state"] == "fail"
+
+
+def test_a_size_that_cannot_be_measured_is_shown_as_not_checked(tmp_path):
+    """A solid tube has no channel faces to measure: every row is still there, and none of them passes."""
+    f = tmp_path / "solid.stl"
+    trimesh.creation.annulus(r_min=20.0, r_max=24.2, height=40.0, sections=360).apply_translation([0, 0, 20]).export(f)
+    rows = _cooled_rows(f, 0.2)
+    assert {k: r["state"] for k, r in rows.items()} == {"min liner": "not checked", "min closeout": "not checked", "min rib": "not checked", "channels open at every height": "fail",
+                                                         "narrowest channel": "not checked"}
+    assert not any(r["ok"] for r in rows.values())
+
+
+def test_verdict_of_a_part_with_rows_not_checked():
+    from bsep_sim.cad import cli
+    rows = [checks.row("a", 1, 1, True), checks.row("b", None, 1, None)]
+    assert cli.verdict(dict(checks=rows)) == "1 NOT CHECKED" and not all(r["ok"] for r in rows)
+    assert cli.verdict(dict(checks=rows + [checks.row("c", 0, 1, False)])) == "1 CHECK FAILS, 1 NOT CHECKED" and cli.verdict(dict(checks=rows[:1])) == "every check passes"
+
+
+def test_empty_mesh_and_small_overhangs_fail(tmp_path):
+    lim = dict(height=300, overhang_deg=45, min_wall=0.8)
+    f = tmp_path / "empty.stl"
+    f.write_bytes(bytes(84))
+    q = checks.check(dict(part="x", stl=str(f), topology={}), lim)
+    assert not q["ok"] and [r["state"] for r in q["rows"] if r["name"] == "build height mm"] == ["fail"]
+    from shapely.geometry import Polygon
+    m = _extrude(Polygon([(-1, 0), (1, 0), (1, 8), (1.7, 8), (1.7, 10), (-1, 10)]), 1.2)       # a ledge of 0.7 x 1.2 mm = 0.84 mm2
+    m.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
+    f = tmp_path / "ledge.stl"
+    m.export(f)
+    row = lambda v: next(r for r in checks.check(dict(part="x", stl=str(f), topology={}, volume_mm3=1, bbox_min=0, bbox_max=0, voxel_mm=v), lim)["rows"] if r["name"].startswith("overhang"))
+    assert row(0.2)["value"] == pytest.approx(0.84) and row(0.2)["state"] == "fail"
+    trimesh.creation.box((5, 5, 5)).export(f)
+    assert row(0.2)["state"] == "pass" and row(0.4)["state"] == "not checked"
+
+
+@pytest.mark.parametrize("name", ["../../x", "/etc/x", "..", "a/../../b", "C:\\x", ""])
+def test_a_config_name_cannot_move_the_build_folder(tmp_path, monkeypatch, name):
+    monkeypatch.setattr(tree, "OUT", tmp_path / "out")
+    d = tree._key(dict(name=name), tree.BY_NAME["plate"], 0.2, None)[2]
+    assert d.parent == tmp_path / "out" and d.resolve().parent == (tmp_path / "out").resolve() and ".." not in d.name
+
+
+def test_a_result_from_older_checks_is_not_shown(tmp_path):
+    (tmp_path / "a.stl").write_bytes(b"x")
+    f = tmp_path / "result.json"
+    f.write_text(json.dumps(dict(stl=str(tmp_path / "a.stl"), ok=True)), encoding="utf-8")
+    assert tree._held(tmp_path) is None
+    f.write_text(json.dumps(dict(stl=str(tmp_path / "a.stl"), ok=True, checker=tree.checker_hash())), encoding="utf-8")
+    assert tree._held(tmp_path)["ok"]
 
 
 def test_raster_volume_and_a_leak_that_a_watertight_check_misses(tmp_path):
