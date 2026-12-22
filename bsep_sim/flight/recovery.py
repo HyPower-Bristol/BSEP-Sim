@@ -18,8 +18,6 @@ from scipy.integrate import solve_ivp
 
 from . import atmosphere as atm
 
-EVENTS = ("apogee", "altitude", "separation")
-
 
 @dataclass
 class Device:

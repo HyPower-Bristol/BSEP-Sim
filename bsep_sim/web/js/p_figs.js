@@ -38,7 +38,6 @@ function figCustom(id, W, H, inner, csv) {
 }
 /* single-hue ramp: step i of n, light to dark by magnitude */
 const figQ = (i, n) => 'q' + Math.round(i / Math.max(1, n - 1) * 6);
-const figTaskBusy = names => names.some(n => TK[n] && TK[n].busy);
 function figNeed(def) {
   const out = [];
   for (const nd of def.need || []) {

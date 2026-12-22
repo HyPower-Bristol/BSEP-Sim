@@ -10,7 +10,6 @@ function printDoc(o) {
 /* ============ tier-3 task helper: results are tied to the inputs they were computed for ============ */
 const TK = {};
 const tkKey = (params) => engine.key() + JSON.stringify(params || {});
-function tkFresh(name, params) { const t = TK[name]; return !!t && t.key === tkKey(params) && !t.busy && (t.data || t.err) }
 async function runT(name, params, after) {
   const key = tkKey(params), prev = TK[name] || {}; TK[name] = { key, data: prev.data, dkey: prev.dkey, busy: true, err: null, params, t0: Date.now() };
   const P = PAGES[S.page]; P && P.update && P.update(); if (S.page === 'startup' || S.page === 'throttle') P && P.status && P.status();
@@ -79,7 +78,6 @@ PAGES.sizing = {
     let h = '<table class="tbl qt"><thead><tr><th>Quantity</th><th>How it is treated</th><th>Value</th></tr></thead><tbody>';
     for (const k of QORDER) {
       const q = CORE[k], e = qEff(k), sp = e.spec || {}, val = qVal(k), kd_ = q.kind, u = kd_ ? ku(kd_) : '', inField = (f, ph) => { const x = sp[f]; return '<input class="qin" data-q="' + k + '" data-f="' + f + '" data-k="' + kd_ + '" inputmode="decimal" autocomplete="off" placeholder="' + (ph || '') + '" value="' + (x != null ? sig(kd_ ? KIND[kd_].to(x) : x, 5) : '') + '"' + '>' };
-      const incl = (v) => v === undefined ? '' : v;
       let cell;
       if (e.state === 'fixed' || e.state === 'target') cell = '<div class="fld"><input class="qin" data-q="' + k + '" data-f="value" data-k="' + kd_ + '" inputmode="decimal" autocomplete="off" value="' + (sp.value != null ? sig(kd_ ? KIND[kd_].to(sp.value) : sp.value, 5) : (val != null ? sig(kd_ ? KIND[kd_].to(val) : val, 5) : '')) + '"><span class="u">' + u + '</span></div>';
       else if (e.state === 'range') cell = '<div class="fld"><span class="cap">from</span>' + inField('min') + '<span class="cap">to</span>' + inField('max') + '<span class="u">' + u + '</span></div>';

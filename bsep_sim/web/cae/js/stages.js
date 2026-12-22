@@ -52,7 +52,6 @@
   const skeleton = (lcol, side) => '<div id="banner"></div><div class="xy"><div class="lcol">' + lcol + '</div><div class="side">' + side + '</div></div>';
   const inspector = () => '<div class="panelbox" id="sec-inputs"><div id="inspector"></div></div>';
 
-  const tsv = (rows, f) => rows.map(f);
   const posX = a => a.map(v => (v == null ? NaN : v));
   const uP = () => ku('P'), uT = () => ku('T'), uL = () => ku('Lmm');
   const lim = () => { const l = T1_() && T1_().limit_defs && T1_().limit_defs.T_wg_max; return l && isNum(l.max) ? l.max : null; };

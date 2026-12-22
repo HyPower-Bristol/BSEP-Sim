@@ -41,7 +41,7 @@ st = pd.read_csv(PACK / "wall_temperature_stations.csv")
 rows = []
 for x in st.x_m:
     h = 1e-4
-    u1, nu1, r = state(x - h)
+    u1, _, r = state(x - h)
     u2, nu2, _ = state(x + h)
     u, nu, _ = state(x)
     K = nu / u ** 2 * (u2 - u1) / (2 * h)

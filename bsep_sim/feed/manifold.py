@@ -17,7 +17,6 @@ from dataclasses import dataclass, replace
 import numpy as np
 from scipy.optimize import brentq, minimize_scalar
 
-from bsep_sim.heat import manifold as mf
 
 # Port pressure in 3-D CFD over that of the 1-D model with the ring speed kept, finest settled runs, and the limits written before them (docs/verification/manifold-cfd-results.md)
 PRESSURE_3D = (dict(ring="Square test ring", over=0.030, limit=0.02, status="FAILED", why="The model leaves out the lost speed of the port jet and the uneven flow in a short branch"),

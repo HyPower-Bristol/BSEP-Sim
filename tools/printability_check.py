@@ -396,7 +396,7 @@ def run(args):
         idx[fi] = np.arange(len(fi))
         e = adj[sel]
         G = sparse.coo_matrix((np.ones(len(e)), (idx[e[:, 0]], idx[e[:, 1]])), shape=(len(fi), len(fi)))
-        ncomp, lab = connected_components(G, directed=False)
+        _, lab = connected_components(G, directed=False)
         order = np.argsort(np.bincount(lab, weights=area[fi]))[::-1]
         for rank, k in enumerate(order):
             faces = fi[lab == k]

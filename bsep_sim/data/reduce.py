@@ -39,14 +39,6 @@ SENSITIVITY = [(0.015, 0.25), (0.06, 0.25), (0.03, 0.125), (0.03, 0.5)]
 FLOW_KEYS = {"IPA": "mdot_ipa", "LOX": "mdot_lox", "N2O": "mdot_n2o"}
 RHO_KEYS = {"IPA": "rho_ipa", "LOX": "rho_lox", "N2O": "rho_n2o"}
 
-# Relative sensitivity (influence) coefficients of each derived quantity (protocol s5).
-INFLUENCE = {
-    "cstar_tap": {"pc": 1, "At": 1, "mdot": -1},
-    "cf_tap": {"F": 1, "pc": -1, "At": -1},
-    "isp_s": {"F": 1, "mdot": -1},
-    "of": {"mdot_ox": 1, "mdot_fu": -1},
-}
-
 
 @dataclass
 class Quantity:

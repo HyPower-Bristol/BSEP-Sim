@@ -97,7 +97,6 @@
     if (Object.keys(lay).length) b.layout = lay;
     return { injector: b, orifice_injector: null };
   }
-  C.injTypeBlock = typeBlock;
   /* the server moves the start values of a type until its layout checks pass (injector/start.py). The answer is dropped if the block was edited meanwhile */
   const blockNow = () => JSON.stringify(engine.cfg.injector);
   function fitStart() {
@@ -117,7 +116,6 @@
     if (!typed()) return []; const i = engine.cfg.injector, s = Object.assign({}, typeBlock(typeOf()).injector.element, /^(shear_coax|single_swirl)$/.test(typeOf()) ? { post_wall: 0.0005 } : {}), now = Object.assign({}, i.element || {}, { post_wall: (i.layout || {}).post_wall });
     return Object.keys(START).filter(k => isNum(s[k]) && isNum(now[k]) && Math.abs(s[k] - now[k]) < 1e-9);
   };
-  C.injStartsLeft = startsLeft;
   const startNote = () => { const l = startsLeft(); return l.length ? '<div class="note warn" id="injStarts">Start values, not design values: ' + l.map(k => START[k]).join(', ') + '. Replace them with your own.</div>' : ''; };
   const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>' + '<div class="injFit">' + fitText() + '</div>' + startNote(); };
 

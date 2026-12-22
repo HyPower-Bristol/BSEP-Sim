@@ -76,7 +76,7 @@ def _patches(V, area, ang, mask, merge=1e-3):
     n = len(idx)
     _, lab = connected_components(coo_matrix((np.ones(len(a_)), (a_, b_)), shape=(n, n)), directed=False)
     # boundary edges: used once; their plan-view length per patch
-    uniq, first, cnt = np.unique(ek, return_index=True, return_counts=True)
+    _, first, cnt = np.unique(ek, return_index=True, return_counts=True)
     bnd = first[cnt == 1]
     pa = V[idx][:, :, :2]
     ev = np.concatenate([pa[:, [0, 1]], pa[:, [1, 2]], pa[:, [2, 0]]])

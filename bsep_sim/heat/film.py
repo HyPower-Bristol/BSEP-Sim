@@ -326,7 +326,6 @@ class FilmCooling:
             ycl = np.minimum(y, ycap)
             we = (w - wc) / wc * (2 * ycl - ycl ** 2)
             eta = np.array([eta_gas_film(v) for v in we])
-            self.psi_r_value = ps
             self.wel = 0.0
         else:
             y = self.psi_l * xbar / self.r_i

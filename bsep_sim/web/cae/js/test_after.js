@@ -18,7 +18,6 @@
   };
   const init0 = TM.fireInit;
   TM.fireInit = () => { init0(); TM.af = { path: '', fires: null, files: null, hwfiles: null, hw: '', kind: '', test_id: '', pamb: 101325, label: '', ch: Object.assign({}, CH0), chl: null, t: null, playing: false }; TM.cal = {}; TM.calSrc = null; TM.lastAf = null; };
-  const afHw = () => (TM.af.hw === '' ? null : TM.af.hw);
   const hwFor = f => { const lo = String(f).toLowerCase(), nm = (TM.af.hwfiles || []).find(h => { const t = h.split(/[_-]/)[0].toLowerCase(); return t.length > 2 && lo.includes(t); }); return nm || null; };
   const afParams = () => {
     const a = TM.af, p = { path: a.path, p_amb: a.pamb }; if (a.label) p.label = a.label; if (a.test_id) p.test_id = a.test_id;

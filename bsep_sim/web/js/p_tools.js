@@ -5,7 +5,6 @@
 NAV.find(g => g.g === 'Optimise').pages.push('sens', 'presets');
 NAV.find(g => g.g === 'Results').pages.push('datasheet');
 NAV.find(g => g.g === 'Test day').pages.push('asbuilt');
-const hasDlg = () => !!engine.dirty();
 const openAsNew = (cfg, name) => {
   const go = () => { engine.load(cfg, { kind: 'new', name }); log('ok', 'Opened ' + name + ' as a new unsaved design'); setPage('sizing') };
   if (engine.dirty()) { modal('<h2>Discard unsaved changes?</h2><p>The current design has changes that are not saved.</p><div class="btnrow"><button class="btn prom" id="oanGo">Open anyway</button><button class="btn" data-close="1">Cancel</button></div>'); $('oanGo').onclick = () => { $('modal').hidden = true; go() } } else go()

@@ -1585,18 +1585,6 @@ def trajectory_isp(traj, models: dict, n: int = 41, z_max: float = 85999.0) -> d
     return out
 
 
-def flight_engine_inputs(res_dict_or_result, p_ref: float = P_STD) -> dict:
-    """thrust_sl, exit_area and a flag for bsep_sim.flight (EngineIn / Engine test_ambient_pa): valid only when the extended nozzle
-    flows full at the reference pressure (the flight code adds (p_test - p_amb) A_e linearly)."""
-    r = res_dict_or_result
-    m = r.models["extended"] if "extended" in r.models else r.models["cut-back"]
-    row = m.at(p_ref)
-    return dict(thrust_sl=row["thrust"], exit_area=math.pi * float(m.contour.r[-1]) ** 2, mdot=m.op.mdot, test_ambient_pa=p_ref,
-                valid=not row["separated"],
-                note="valid for flight only when the nozzle flows full at p_ref" if not row["separated"] else
-                     "SEPARATED at the reference pressure: the flight code's linear (p_test - p_amb) A_e correction does not apply")
-
-
 # --- one entry for fire / envelope ---------------------------------------------------------------------------------------
 
 def change_from_dict(d):

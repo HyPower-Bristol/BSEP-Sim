@@ -87,7 +87,7 @@ class Problem:
         self.cfg = cfg if isinstance(cfg, EngineConfig) else io.load(cfg) if isinstance(cfg, str) else EngineConfig.model_validate(cfg)
         self.q = {n: _norm(q) for n, q in (quantities or {}).items()}
         self.objective, self.strict, self.ipa_table, self.method, self.extra = objective, strict, ipa_table, method or {}, extra or {}
-        self.metric_names = self._classify()
+        self._classify()
         self._dof()
 
     # -- classification and counting -------------------------------------------------------------------------------------

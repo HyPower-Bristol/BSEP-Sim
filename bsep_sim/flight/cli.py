@@ -9,8 +9,6 @@ from pathlib import Path
 
 from bsep_sim.textio import EXAMPLES
 
-COMMANDS = ("flight", "vehicle", "apogee")
-
 
 def add_cli(sub):
     f = sub.add_parser("flight", help="fly a vehicle to apogee and down: constant thrust, an engine design with its start and shutdown, a throttle schedule or a thrust table")

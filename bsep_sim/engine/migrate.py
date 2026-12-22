@@ -20,7 +20,6 @@ from bsep_sim.textio import read_user_text
 
 CONFIG_VERSION = 1
 HARDWARE_VERSION = 1
-HARDWARE_FORMAT = "bsep-as-built-engine/1"
 
 _noticed: set[str] = set()
 

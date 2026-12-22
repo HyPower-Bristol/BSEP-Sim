@@ -98,10 +98,6 @@ def rename_design(name, new):
     return dict(name=new, renamed_from=name)
 
 
-
-TRASH = "designs/.trash"
-
-
 def _trash_dir():
     return DESIGNS / ".trash"
 
