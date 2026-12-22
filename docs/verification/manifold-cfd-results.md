@@ -59,6 +59,57 @@ Per-channel flows over the mean, stubs 0 to 8:
 
 All per-channel differences are in `comparison.csv` and `mesh_change.csv`. On the fine mesh the largest flow residual against BSEP is stub 1 at -0.71 % (gamma 0) and -1.18 % (gamma 1).
 
+## The missing acceleration term: derivation (2026-12-21)
+
+Take one stub from the ring node to its exit. The header is treated as still fluid at static pressure p_node, the stub has constant area and velocity u, and q = ½ρu². Friction and the porous zone take Δp, and the sharp entry takes K_in q. The energy balance is
+
+p_node = p_exit + q + Δp + K_in q, so p_node − p_exit = Δp + (K_in + 1) q.
+
+The extra q is the head the flow leaves with. The branch law in `bsep_sim/heat/manifold.py` is p_node − p_out = Δp + (K_in + K_out) q. With p_out the static pressure at the exit the two agree when K_out = 1, for a stub that ends at a fixed static pressure and equally for one that ends in a large still header, where the same head is lost by mixing. The comparison above was run with K_out = 0 (`tools/compare_manifold_cfd.py`), so the term was left out by an input of the comparison. The model carries it, and the engine config default is K_out = 1.
+
+The size of the effect, from the same geometry and flow with K_out = 1:
+
+| Port total pressure, bar | gamma 0 | gamma 1 | CFD m2 |
+|---|---|---|---|
+| K_out = 0 (as compared above) | 4.888 | 4.949 | 5.616 |
+| K_out = 1 | 5.268 | 5.329 | 5.616 |
+| CFD above the K_out = 1 value | 6.6 % | 5.4 % | |
+
+The term is 0.379 bar, which is 52 to 57 % of the old gap of 0.67 to 0.73 bar. By derivation it cannot explain the rest, 0.29 to 0.35 bar.
+
+A second point about the old budget: the stub-inlet plane lies 0.1 mm above the ring, ahead of the separated entry, so the entry loss of 0.190 bar happens downstream of it. Placed there, the 1-D value from stub inlet to exit is 4.628 bar against 4.642 (m1) and 4.721 bar (m2). The part left over then sits mainly between the port and the stub inlets, where the port flow strikes the inner ring wall and splits.
+
+## Rerun plan, written before the runs (2026-12-21)
+
+The same square ring is run again with the runner in `bsep_sim/cfd` on hosted Linux machines (`.github/workflows/cfd.yml`), OpenFOAM v2606. The physics settings are those of m1 and m2. The mesh is new: hexahedra only, with block edges on every wall corner, at three sizes (198,440, 552,764 and 1,437,912 cells). Pressures are averaged over the last 1000 iterations and are no longer read from one final field.
+
+The 1-D values are in `data/verification/manifold_ring/square_ring_prediction.json`. The old CFD numbers were known when these limits were set, so this is a repeat and not a blind test.
+
+| Check | 1-D value | Limit |
+|---|---|---|
+| Flow settled: peak to peak of every stub flow over the last 200 iterations | | below 0.1 % of the mean |
+| Acceleration term: ring node static minus static 10 mm up the stub, mean of nine | 63.2 kPa with the term, 25.2 kPa without | term present if (CFD − 25.2 kPa) is 0.7 to 1.3 of q = 37.9 kPa |
+| Acceleration term explains the whole port pressure gap | port total 5.268 to 5.329 bar | yes if the CFD is within 2 %. Expected: no, 5 to 7 % above |
+| Static drop from 10 mm up the stub to the exit | 437.5 kPa | within 3 % |
+| Flow of every stub over the mean | gamma 0 and 1 rows | within 1.5 % |
+| Mesh change between the two finest meshes | | port total below 2 %, lowest stub flow below 0.3 % |
+
+If the flow does not settle on a mesh, that is recorded as not converged and the averages are quoted with the swing.
+
+**Demo engine ring.** The inlet ring of `configs/demo_3kN_40bar.yaml`, which has no manifold block: 24 channels, header area equal to the total channel area (9.99 mm square), centreline radius 40.2 mm, one port midway between two channels, straight stubs of 2.08 x 2.0 mm with a porous zone sized to the calculated jacket drop. No CFD of this ring exists, so this one is blind. Values in `demo_ring_prediction.json`.
+
+| Check | 1-D value | Limit |
+|---|---|---|
+| Flow settled, as above | | below 0.1 % |
+| Ring node static minus static 10.2 mm up the stub | 38.8 kPa with the term, 15.8 kPa without | term present if (CFD − 15.8 kPa) is 0.7 to 1.3 of q = 23.0 kPa |
+| Port total pressure above the exits | 7.872 to 7.910 bar | within 5 % |
+| Lowest stub flow over the mean | 0.996 to 0.998 | within 1.5 % |
+| Mesh change between two meshes | | port total below 2 %, lowest stub flow below 0.3 % |
+
+**Runner check, run first.** Laminar flow in a square duct has the exact value f Re = 56.908, and a slip-walled porous block has the exact drop ½ρfu²L. Limits at 32 cells across: f Re within 1 %, porous drop within 0.5 %, and the finer mesh closer than the coarser one. Speed is compared with m1 above, which took 3195 s for 3000 iterations on 6 processes (15.6 µs per cell, iteration and core). Result: passed, see [OpenFOAM runner](../models/openfoam-runner.md).
+
+**State:** the ring runs were started on 2026-12-22 (UTC) and their results are not in this page yet.
+
 ## Fields (mesh m1)
 
 Ring mid-plane (z = 3.2 mm), static pressure and speed; the port jet strikes the inner ring wall and splits unevenly, with a stagnation peak on the wall just upstream of the port axis.
