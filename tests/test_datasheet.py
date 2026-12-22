@@ -119,7 +119,28 @@ def test_every_number_has_the_rank_of_its_model(demo_ds):
     assert {r.quantity.split(" (")[0].split(",")[0] for r in demo_ds.rows if r.rank == "-"} == {"Thrust", "Chamber pressure Pc", "O/F", "Characteristic length L*"}      # values of the design file
     assert by(demo_ds, "Isp, sea level, delivered").rank.endswith("E07") and by(demo_ds, "Fuel pressure margin").rank.endswith("E14")
     html = D.to_html(demo_ds)
-    assert "<th>Rank</th>" in html and html.count('<td class="r">') == len(demo_ds.rows) and by(demo_ds, "Peak hot-wall T").rank in html
+    assert html.index("<th>This engine</th>") < html.index("<th>Evidence for the model (1 to 5)</th>") and html.count('<td class="r">') == len(demo_ds.rows) and by(demo_ds, "Peak hot-wall T").rank in html
+
+
+def test_a_high_model_rank_does_not_read_as_a_pass_for_this_engine(demo_ds, monkeypatch, tmp_path):
+    """The wall temperature: its model has rank 5, and this engine has not been fired."""
+    from bsep_sim.report import pdf
+    w = by(demo_ds, "bare wall, NO silica")
+    assert w.rank.startswith("5") and w.status == "UNVALIDATED" and w.engine == "not compared with a test"
+    html = D.to_html(demo_ds)
+    row = next(r for r in html.split("<tr>") if "bare wall, NO silica" in r)
+    cells = re.findall(r'<td class="([^"]*)">([^<]*)</td>', row)
+    assert ("st warn", "not compared with a test") in cells and ("r", w.rank) in cells                      # the rank has no colour class
+    assert not re.search(r"\.r\b[^{]*\{[^}]*color", D.CSS)
+    seen = []
+    table = pdf.Pages.table
+    monkeypatch.setattr(pdf.Pages, "table", lambda self, cols, rows, **kw: (seen.append((cols, rows, kw)), table(self, cols, rows, **kw))[1])
+    D.to_pdf(demo_ds, tmp_path / "s.pdf")
+    cols, rows, kw = seen[-1]
+    assert cols[2:4] == ["This engine", "Evidence for the model (1 to 5)"] and kw["status_col"] == 2
+    assert pdf.status_color("not compared with a test", kw["status_map"]) == pdf.COLOR["warn"]
+    js = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
+    assert "['This engine'], ['Evidence for the model (1 to 5)']" in js
 
 
 def test_the_rank_follows_the_table(tmp_path, monkeypatch):
@@ -155,7 +176,7 @@ def test_the_html_prints_on_one_page(demo_ds):
 
 def test_bsep_report_writes_the_sheet(tmp_path, capsys):
     assert cli.main(["report", str(EX), "--quick", "--pdf", "--datasheet", "-o", str(tmp_path)]) == 0
-    assert pages(tmp_path / "datasheet.pdf") == 1 and "Rank" in (tmp_path / "datasheet.html").read_text(encoding="utf-8") and pages(tmp_path / "report.pdf") >= 4
+    assert pages(tmp_path / "datasheet.pdf") == 1 and "Evidence for the model" in (tmp_path / "datasheet.html").read_text(encoding="utf-8") and pages(tmp_path / "report.pdf") >= 4
     assert "datasheet.pdf" in capsys.readouterr().out
 
 

@@ -19,11 +19,13 @@ from pathlib import Path
 
 import numpy as np
 
-STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn"}
+STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn", "not compared with a test": "warn"}
+HEAD_ENGINE, HEAD_MODEL = "This engine", "Evidence for the model (1 to 5)"
 CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info"}
 LEGEND = ("input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
-          "validated: compared with a measurement of this engine, residual stated (none yet).  UNVALIDATED: model result with no such comparison.  "
-          "Rank: how well the model behind the number has been checked in general, 5 validated, 4 verified, 3 works unchecked, 2 partial, with its row in docs/status. A dash is a value you set.")
+          "validated: compared with a measurement of this engine, residual stated (none yet).  not compared with a test: UNVALIDATED, a model result with no measurement on this engine.  "
+          "Evidence for the model: how well the model has been checked in general, on other engines or by calculation, 5 validated, 4 verified, 3 works unchecked, 2 partial, with its row in docs/status. "
+          "It says nothing about this engine. A dash is a value you set.")
 FEATURES = Path(__file__).resolve().parents[2] / "docs/status/features.csv"
 # start of the quantity -> the feature row of the model that gives it ("" = a value of the design file)
 FEATURE = {"Thrust, sea level, ideal": "", "Thrust, sea level, delivered": "E07", "Isp, sea level, delivered": "E07", "Isp, sea level": "L01", "Chamber pressure": "", "O/F": "", "Total propellant flow": "E01",
@@ -43,6 +45,11 @@ class Row:
     check: str
     source: str
     rank: str = "-"
+
+    @property
+    def engine(self):
+        """The status of this number on this engine, in words."""
+        return "not compared with a test" if self.status == "UNVALIDATED" else self.status
 
 
 @dataclass
@@ -396,7 +403,7 @@ def to_html(ds) -> str:
             body.append(f'<tr><td class="g" colspan="6">{e(r.group)}</td></tr>')
             last = r.group
         ck = r.check.split(" ")[0]
-        body.append(f'<tr><td>{e(r.quantity)}</td><td class="v">{e(r.value)}</td><td class="st {STATUS_CLASS[r.status]}">{e(r.status)}</td><td class="r">{e(r.rank)}</td>'
+        body.append(f'<tr><td>{e(r.quantity)}</td><td class="v">{e(r.value)}</td><td class="st {STATUS_CLASS[r.status]}">{e(r.engine)}</td><td class="r">{e(r.rank)}</td>'
                     f'<td>{e(r.limit)}<br><span class="st {CHECK_CLASS.get(ck, "info")}">{e(r.check) if r.check != "n/a" else ""}</span></td><td class="s">{e(r.source)}</td></tr>')
     fit = 0.6 * min(1.0, 40 / (len(ds.rows) + len({r.group for r in ds.rows})))              # print scale: 40 table lines fill one A4 landscape page
     figs = "".join(f"<figure>{svgs[k]}</figure>" for k in ("contour", "section", "wall"))
@@ -405,7 +412,7 @@ def to_html(ds) -> str:
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(ds.cfg.name)}: BSEP-Sim datasheet</title><style>{CSS}:root{{--fit:{fit:.3f}}}</style></head>
 <body><main><header><div class="k">BSEP-Sim datasheet</div><h1>{e(ds.cfg.name)}</h1>
 <div class="m">{e(o.oxidizer)}/{e(o.fuel)} &middot; Pc {o.pc / 1e5:g} bar &middot; O/F {o.of:g} &middot; {ds.res.summary['thrust_sl']:.0f} N sea level &middot; liner {e(ds.cfg.liner)} &middot; {e(ds.created)} &middot; {e(str(ds.config_path or '(in memory)'))}</div></header>
-<div class="grid"><div><table><thead><tr><th>Quantity</th><th>Value</th><th>Status</th><th>Rank</th><th>Limit and check</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table></div>
+<div class="grid"><div><table><thead><tr><th>Quantity</th><th>Value</th><th>{HEAD_ENGINE}</th><th>{HEAD_MODEL}</th><th>Limit and check</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table></div>
 <div>{figs}{notes}</div></div>
 <footer>{e(LEGEND)} No uncertainty is shown: none is held.</footer></main></body></html>
 """
@@ -444,10 +451,12 @@ def to_pdf(ds, path):
             if r.group != cur:
                 cur = r.group
                 rows.append([cur.upper(), "", "", "", "", ""])
-            rows.append([r.quantity, r.value, r.status, r.rank, r.limit + ("" if r.check == "n/a" else "\n" + r.check), r.source])
-        pg.table(["quantity", "value", "status", "rank", "limit and check", "source"], rows, status_col=2, status_map=smap, size=size, pad=pad)
+            rows.append([r.quantity, r.value, r.engine, r.rank, r.limit + ("" if r.check == "n/a" else "\n" + r.check), r.source])
+        pg.table(["quantity", "value", HEAD_ENGINE, HEAD_MODEL, "limit and check", "source"], rows, status_col=2, status_map=smap, size=size, pad=pad)
         fits = len(pg.pages) == 1
-        if fits:
+        legend = pg.meas.wrap(LEGEND, pg.size[0] - 2 * pg.m, 5.8)
+        foot = pg.size[1] - pg.m - 0.02 - len(legend) * 5.8 * 1.3 / 72
+        if fits and pg.y - 0.12 <= foot:                        # the table ends above the legend
             break
     rx, rw = pg.m + left_w + 0.25, pg.size[0] - 2 * pg.m - left_w - 0.25
     Wp, Hp = pg.size
@@ -463,8 +472,7 @@ def to_pdf(ds, path):
         lines = pg.meas.wrap(n, rw, 6.2)
         pg.text(rx, ny, "\n".join(lines), 6.2, color="#59636e", linespacing=1.3)
         ny += len(lines) * 6.2 * 1.3 / 72 + 0.05
-    legend = pg.meas.wrap(LEGEND, pg.size[0] - 2 * pg.m, 5.8)
-    pg.text(pg.m, pg.size[1] - pg.m - 0.02 - len(legend) * 5.8 * 1.3 / 72, "\n".join(legend), 5.8, color="#59636e", linespacing=1.3)
+    pg.text(pg.m, foot, "\n".join(legend), 5.8, color="#59636e", linespacing=1.3)
     out = pg.save(path, {"Title": f"{ds.cfg.name}: BSEP-Sim datasheet", "Creator": "BSEP-Sim"})
     if not fits:
         raise ValueError("the datasheet table does not fit on one page even at the smallest font")

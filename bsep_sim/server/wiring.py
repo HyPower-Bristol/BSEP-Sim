@@ -169,7 +169,7 @@ def datasheet(cfg, p, ctx):
         paths = ds.write(d, stem)
         files = {k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}
     return dict(task="datasheet", name=cfg.name, created=d.created, rows=[dict(group=r.group, quantity=r.quantity, value=r.value, status=r.status, limit=r.limit,
-                check=r.check, source=r.source, rank=r.rank) for r in d.rows], notes=ds.caveats(d), legend=ds.LEGEND, figures=svgs, files=files,
+                check=r.check, source=r.source, rank=r.rank, engine=r.engine) for r in d.rows], notes=ds.caveats(d), legend=ds.LEGEND, figures=svgs, files=files,
                 status_class=ds.STATUS_CLASS, check_class=ds.CHECK_CLASS)
 
 
