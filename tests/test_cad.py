@@ -913,6 +913,18 @@ def test_channel_width_square_to_the_channel_at_the_throat(picogk, change, n):
 
 
 @pytest.mark.slow
+def test_gas_wall_angle_rule_draws_the_throat_narrower(picogk):
+    """The other angle rule leaves the wall's curvature out, so the same widths come out narrower at the throat. An unknown rule is refused."""
+    with pytest.raises(params.CadInputError, match="angle_rule"):
+        params.build_params(_demo(), angle_rule="face")
+    P = params.build_params(_demo(helix_deg=60.0, n_channels=16), angle_rule="gas_wall")
+    w = P["wall"]
+    V = checks.read_stl(_built(P, "gas_wall", "jacket_nozzle"))
+    x_c = w["x_throat_c"] + 0.5
+    assert _mean_width(V, P, x_c, 16) < float(np.interp(x_c, w["z"], w["w"])) - 0.05
+
+
+@pytest.mark.slow
 def test_every_branch_has_its_own_passage_slot(picogk):
     """12 channels that divide in two toward the injector, ending on the face and opening through passage slots 0 to 3 above it: 24 openings."""
     P = params.build_params(_demo(helix_deg=60.0, n_channels=12, split_outside=[-2.9, 2.7]))

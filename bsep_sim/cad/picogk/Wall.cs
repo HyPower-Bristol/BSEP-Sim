@@ -24,7 +24,7 @@ public sealed class Wall
     /// <summary>Rings outside the closeout reached by a passage with two parallel faces (params.wall.passage). Channel head ends level at HeadEnd; the head slot's upper end
     /// is cut square to the channel where its centreline passes HeadTop. At the exit the channels end under a pointed roof rising at atan(T) from the liner face and the
     /// outer wall, the slot's ends fall outward at the same angle, and a cap (Cap on the liner side, CapOut on the outer side, at most Top above the exit plane) closes them.</summary>
-    public sealed record Passage(float HeadEnd, float HeadTop, float ChamHead, float ChamExit, float ExitSlot, float T, float Into, float Cap, float CapOut, float Top);
+    public sealed record Passage(float HeadEnd, float HeadTop, float ChamHead, float ChamExit, float ExitSlot, float T, float Into, float Cap, float CapOut, float Top, float BackCut);
     public readonly Passage? Pass;
     readonly float z0, z1, mTop;
     public readonly float BoreStock;
@@ -59,8 +59,12 @@ public sealed class Wall
         lean = M.Has("wall", "lean") && M.Get("wall", "lean").GetBoolean();
         z0 = M.Has("wall", "z0") ? M.F("wall", "z0") : 0f; z1 = z0 + (r.Length - 1) * dz;
         kap = new float[r.Length];
+        // "at_depth": a channel's width holds square to the channel at every depth. "gas_wall": the angle comes from the length along the gas wall alone, so a channel over a
+        // curved wall is narrower than its width, for a channel table whose widths already allow for that.
+        string rule = M.Has("wall", "angle_rule") ? M.Get("wall", "angle_rule").GetString()! : "at_depth";
+        if (rule is not ("at_depth" or "gas_wall")) throw new InvalidOperationException($"wall: angle_rule '{rule}': at_depth or gas_wall");
         int half = (int)MathF.Round(1f / dz);                      // smoothed over 1 mm each way, so that a channel wall takes no step where two arcs of the contour meet
-        for (int i = 0; i < r.Length; i++)
+        for (int i = 0; rule == "at_depth" && i < r.Length; i++)
         {
             int a = Math.Max(i - half, 0), b = Math.Min(i + half, r.Length - 1);
             float sum = 0f;
@@ -72,7 +76,7 @@ public sealed class Wall
         if (M.Has("wall", "passage"))
         {
             float E(string k) => M.F("wall", "passage", k);
-            Pass = new Passage(E("head_end"), E("head_top"), E("cham_head"), E("cham_exit"), E("exit_slot"), E("tan"), E("into"), E("cap"), E("cap_out"), E("top"));
+            Pass = new Passage(E("head_end"), E("head_top"), E("cham_head"), E("cham_exit"), E("exit_slot"), E("tan"), E("into"), E("cap"), E("cap_out"), E("top"), M.Has("wall", "passage", "back_cut") ? E("back_cut") : 0f);
             mTop = At(m, Pass.HeadTop);
         }
         if (M.Has("wall", "ends"))
@@ -241,6 +245,7 @@ public sealed class Wall
         float g1 = At(t1, s), g2 = At(t2, s);
         float lift = LiftAt(Math.Clamp(yy, 0f, hh), hh, g1, g2, lean);
         float liftS = lift - MathF.Max(yy - hh, 0f) * g2;              // the roof face carries on through the outer wall
+        if (p.BackCut > 0f) liftS += MathF.Max(yy - (hh + clo - p.BackCut), 0f) * (g1 + g2);      // and over its outer BackCut turns to rise outward, at the angle of the roof's other face
         float drop = MathF.Max(yy - (hh - cham), 0f) * g2;             // the floor face runs parallel to it
         float th = MathF.Atan2(y, x) - At(phi, s) - phase;
         float tb = Lead(s, d, rq);
