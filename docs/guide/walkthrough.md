@@ -257,9 +257,10 @@ A misspelt field is refused by name, so a typing error cannot slip through. The 
 !!! warning "This engine still cannot be made"
     The table in the report has no row for the face layout of the injector. Step 6 showed that the fuel inlets cut into the LOx post, so this injector cannot be built. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them. Always look at the Injector stage as well as the report.
 
-Two more things are open.
+Three more things are open.
 
 - **The 20 bar.** The calculation assumes that something holds this pressure at the jacket outlet after the fire. It does not say what, and that hardware is not designed here. A relief valve alone does not do it. The outlet is at about 48 bar during the fire, so a valve set to 20 bar would be open through every fire. After the fire the jacket drains through the injector.
+- **How many fires the chamber takes.** Life reads **Not assessed**, because the material table has no value for the ductility, and the hot face yields in every fire. Step 6 has the details.
 - **The rows marked REVIEW, ASSUMED and NOT CHECKED.** A person has to look at each one.
 
 Your file is also in the app, under **File**, **Open**.
