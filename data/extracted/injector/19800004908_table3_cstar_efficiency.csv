@@ -1,0 +1,26 @@
+# NTRS 19800004908 (Pavli 1979, NASA TM-79319) Table III, PDF page 12, read from the page image. c* efficiency at nominal mixture ratio (2.7 RP-1 and JP-10, 3.5 LNG), chamber pressure 600 psia (41.4 bar). Rows without a measured value are left out.
+injector,number,length_cm,fuel,eta_cstar_pct,eta_predicted_pct
+unlike_triplet,250--2,21.77,LNG,99.9,98.94
+unlike_triplet,250--2,40.82,RP-1,99.9,99.55
+unlike_triplet,250--2,40.82,JP-10,99.4,99.08
+unlike_triplet,250--2,43.36,RP-1,99.4,99.66
+unlike_triplet,250-A-2,36.37,RP-1,100.0,99.51
+unlike_triplet,250-A-2,36.37,RP-1,100.1,99.51
+unlike_triplet,250-B-2,21.77,LNG,99.1,99.00
+unlike_triplet,250-B-2,24.94,RP-1,99.1,98.90
+unlike_triplet,250-B-2,24.94,JP-10,98.6,97.93
+unlike_triplet,250-B-2,31.93,RP-1,100.4,99.37
+unlike_triplet,250-B-2,31.93,JP-10,99.9,98.73
+unlike_triplet,250-B-2,36.37,RP-1,100.3,99.60
+unlike_triplet,250-B-2,36.37,JP-10,99.1,99.12
+like_doublet,251--1,40.82,RP-1,93.4,95.84
+like_doublet,251--1,40.82,JP-10,93.2,93.75
+like_doublet,251--1,56.59,RP-1,94.3,97.65
+like_doublet,251--1,56.59,RP-1,94.4,97.65
+like_doublet,251--1,56.59,JP-10,94.5,96.07
+like_doublet,251-A-1,56.59,RP-1,95.7,97.69
+like_doublet,251-A-1,56.59,JP-10,95.9,96.13
+like_doublet,251-B-1,36.37,RP-1,93.9,95.46
+like_doublet,251-B-1,36.37,JP-10,92.9,92.95
+like_doublet,251-C-2,21.54,LNG,89.4,96.56
+like_doublet,251-C-2,33.60,LNG,91.0,97.96

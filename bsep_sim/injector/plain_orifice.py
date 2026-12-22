@@ -78,7 +78,7 @@ def properties(fluid, T, p):
         return dict(rho=float(st.rho), mu=float(ipa_transport.viscosity_es(T, p, allow_extrapolation=True)),
                     p_vap=None if pv is None else float(pv), kind="liquid" if pv is not None else "gas",
                     kappa=None, source="BSEP IPA equation of state and viscosity model")
-    name = "Oxygen" if key in ("LOX", "O2", "GOX", "OXYGEN") else COOLPROP.get(key, fluid.strip())
+    name = gas_name(fluid)
     try:
         t_crit = CP.PropsSI("Tcrit", name)
     except ValueError:
@@ -142,6 +142,14 @@ def real_gas_flux(name, T, p_up, p_down):
         raise ValueError(f"{name}: no properties are held between the inlet and the throat of the expansion from {p_up / 1e5:g} "
                          f"to {p_down / 1e5:g} bar at {T:g} K") from None
     return flux, bool(p > p_down), p, rho, bool(two_phase)
+
+
+def gas_name(fluid):
+    """CoolProp name of a gas, None where only the project's own IPA model holds it."""
+    key = fluid.strip().upper()
+    if key == "IPA":
+        return None
+    return "Oxygen" if key in ("LOX", "O2", "GOX", "OXYGEN") else COOLPROP.get(key, fluid.strip())
 
 
 def _solve(mdot, d, n, G1, cd_of):
