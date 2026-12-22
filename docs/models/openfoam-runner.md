@@ -12,7 +12,7 @@ BSEP-Sim writes an OpenFOAM case, finds an installed OpenFOAM, checks that the m
 | Named case (`bsep cfd list`) | published, made-up or demo geometry | own computer or GitHub |
 | Engine config, kind `manifold_ring` | the inlet ring of cooling circuit 0, with straight stubs in place of the channels and a porous zone sized to the calculated jacket drop | own computer |
 
-Names ending in `_time` are time-resolved versions of the rings, for flows that do not settle in the steady solver.
+Names ending in `_time` are time-resolved versions of the rings, for flows that do not settle in the steady solver. `demo_even_...` and `demo_small_...` are the two rings chosen in [manifold optimisation](../verification/manifold-optimisation.md). `jet_...` and `demo_plume_...` are compressible, see [nozzle and plume CFD](../verification/plume-cfd.md). They use `rhoCentralFoam`.
 
 ## Command line
 
