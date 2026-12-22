@@ -1061,6 +1061,8 @@ from bsep_sim.server import cfd_tasks as _cfd_tasks  # noqa: E402  (fast built-i
 TASKS.update(_cfd_tasks.TASKS); DESCRIPTIONS.update(_cfd_tasks.DESCRIPTIONS)
 from bsep_sim.server import cad_tasks as _cad_tasks  # noqa: E402  (printable CAD from the config: PicoGK parts and checks, additive)
 TASKS.update(_cad_tasks.TASKS); DESCRIPTIONS.update(_cad_tasks.DESCRIPTIONS)
+from bsep_sim.server import feed_tasks as _feed_tasks  # noqa: E402  (Feed stage: line budget, part sizes, tank blowdown)
+TASKS.update(_feed_tasks.TASKS); DESCRIPTIONS.update(_feed_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):

@@ -102,6 +102,7 @@ nav:
       - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
       - Throttle map and sweep: models/engine-throttle.md
       - Test day on fixed hardware: models/test-day.md
+      - Feed system (lines, tanks, pressurant, burn): models/feed-system.md
       - Nozzle extensions, cut-backs, swaps: models/nozzle-extension.md
       - Optimiser, trade studies, sweeps: models/optimise.md
       - Sensitivity, presets, datasheet: models/sensitivity-presets.md

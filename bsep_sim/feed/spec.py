@@ -1,0 +1,143 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Input schema of the feed system (config block `feed_system`, or a file of its own). SI units, absolute pressures."""
+from __future__ import annotations
+
+from typing import Annotated, Literal, Union
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+DRAWN_TUBE_ROUGHNESS = 5e-6 * 0.3048     # m, SP-125 Table 7-3 "Drawn tubing with very clean surface", 0.000005 ft
+VENTURI_RECOVERY = 0.8                   # SP-125 p. 299: flow set by the inlet for a pressure differential of 20 % of the inlet pressure or more
+
+
+class _M(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class Pipe(_M):
+    kind: Literal["pipe"] = "pipe"
+    name: str = ""
+    d: float = Field(gt=0, description="inside diameter, m")
+    length: float = Field(gt=0, description="m")
+    roughness: float = Field(DRAWN_TUBE_ROUGHNESS, ge=0, description="absolute roughness, m")
+    dz: float = Field(0.0, description="outlet height minus inlet height along the thrust axis, m")
+
+
+class Fitting(_M):
+    kind: Literal["fitting"] = "fitting"
+    name: str = ""
+    type: Literal["entrance", "elbow_90", "elbow_90_medium", "elbow_90_long", "elbow_45", "tee"]
+    d: float = Field(gt=0, description="inside diameter the loss coefficient refers to, m")
+    count: int = Field(1, ge=1)
+
+
+class Valve(_M):
+    kind: Literal["valve"] = "valve"
+    name: str = ""
+    type: Literal["ball", "butterfly", "gate", "poppet", "venturi", "check_poppet", "check_swing"]
+    d: float = Field(gt=0, description="bore the loss coefficient refers to, m")
+    opening: float | None = Field(None, gt=0, description="ball and butterfly: degrees, 90 = open. gate: fraction, 1 = open. None = open")
+
+
+class Change(_M):
+    kind: Literal["change"] = "change"
+    name: str = ""
+    d_in: float = Field(gt=0, description="m")
+    d_out: float = Field(gt=0, description="m")
+
+
+class Loss(_M):
+    """Any part with a supplier's figure: a flow coefficient K_v, or a loss coefficient K on a bore d."""
+    kind: Literal["loss"] = "loss"
+    name: str = ""
+    kv: float | None = Field(None, gt=0, description="m3/h of water at 1 bar drop (K_v = 0.865 C_v)")
+    K: float | None = Field(None, ge=0)
+    d: float | None = Field(None, gt=0, description="bore for K, m")
+
+    @model_validator(mode="after")
+    def _one(self):
+        if (self.kv is None) == (self.K is None) or (self.K is not None and self.d is None):
+            raise ValueError("give kv, or K with d")
+        return self
+
+
+class Filter(_M):
+    """Clean drop from the supplier at one flow, scaled to the working flow."""
+    kind: Literal["filter"] = "filter"
+    name: str = ""
+    dp_ref: float = Field(gt=0, description="clean pressure drop at the reference flow, Pa")
+    mdot_ref: float = Field(gt=0, description="kg/s")
+    rho_ref: float = Field(gt=0, description="density of the reference fluid, kg/m3")
+    law: Literal["turbulent", "laminar"] = Field("turbulent", description="turbulent: dp ~ rho Q^2. laminar: dp ~ mu Q (needs mu_ref)")
+    mu_ref: float | None = Field(None, gt=0, description="viscosity of the reference fluid, Pa s")
+    dirt_factor: float = Field(1.0, ge=1.0, description="multiplier on the clean drop for a loaded element")
+
+    @model_validator(mode="after")
+    def _mu(self):
+        if self.law == "laminar" and self.mu_ref is None:
+            raise ValueError("a laminar filter needs mu_ref")
+        return self
+
+
+class Orifice(_M):
+    kind: Literal["orifice"] = "orifice"
+    name: str = ""
+    cda: float = Field(gt=0, description="discharge coefficient times area, m2")
+
+
+class Venturi(_M):
+    kind: Literal["venturi"] = "venturi"
+    name: str = ""
+    d_throat: float = Field(gt=0, description="m")
+    cd: float = Field(gt=0, le=1.0, description="discharge coefficient in cavitating flow (supplier or calibration)")
+    recovery: float = Field(VENTURI_RECOVERY, gt=0, lt=1, description="highest outlet/inlet pressure ratio that still cavitates")
+
+
+Part = Annotated[Union[Pipe, Fitting, Valve, Change, Loss, Filter, Orifice, Venturi], Field(discriminator="kind")]
+
+
+class Tank(_M):
+    volume: float = Field(gt=0, description="total tank volume, m3")
+    liquid: float = Field(gt=0, description="liquid volume at the start, m3")
+    p: float = Field(gt=0, description="gas pressure at the start (the regulator set pressure when regulated), Pa abs")
+    T: float | None = Field(None, gt=0, description="liquid temperature, K (None: the engine's propellant temperature)")
+    unusable: float = Field(0.0, ge=0, lt=1, description="fraction of the liquid that stays in the tank and lines")
+    head: float = Field(0.0, description="height of the liquid surface above the first part, m")
+
+    @model_validator(mode="after")
+    def _gas(self):
+        if self.liquid >= self.volume:
+            raise ValueError("the tank needs gas volume: liquid must be less than volume")
+        return self
+
+
+class Regulator(_M):
+    dp_min: float = Field(0.0, ge=0, description="smallest inlet minus outlet pressure at which it still holds its set pressure, Pa")
+    droop: float = Field(0.0, ge=0, description="fall of the outlet pressure below the set pressure while flowing, Pa")
+    cda: float | None = Field(None, gt=0, description="effective flow area (Cd A) fully open, m2; checked against the area needed")
+
+
+class Side(_M):
+    tank: Tank
+    line: list[Part] = Field(min_length=1, description="parts in flow order, tank outlet to engine inlet")
+    pressurisation: Literal["regulated", "blowdown"] = "regulated"
+    regulator: Regulator = Field(default_factory=Regulator)
+    gas_T: float = Field(293.15, gt=0, description="gas temperature in the tank at the start, K")
+    collapse: float = Field(1.0, ge=1.0, description="gas drawn / gas needed with no heat loss to the propellant")
+
+
+class Bottle(_M):
+    volume: float = Field(gt=0, description="m3")
+    p: float = Field(gt=0, description="Pa abs")
+    T: float = Field(293.15, gt=0, description="K")
+
+
+class FeedSystem(_M):
+    fuel: Side
+    ox: Side
+    gas: Literal["N2", "HE"] = "N2"
+    bottle: Bottle | None = Field(None, description="pressurant bottle shared by the regulated tanks (None: unlimited supply)")
+    gas_model: Literal["adiabatic", "isothermal"] = Field("adiabatic", description="heat exchange of the stored and tank gas: none, or "
+                                                          "enough to hold the start temperature. The real case lies between")
+    accel: float = Field(9.80665, ge=0, description="acceleration along the thrust axis, m/s2")

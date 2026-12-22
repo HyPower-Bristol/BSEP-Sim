@@ -1,0 +1,418 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Feed system against one engine: the pressure budget and part sizes at the design point (`size`) and the burn (`burn`): tank and
+bottle pressures, flows, Pc and O/F with time for regulated or blowdown tanks. Models and checks: docs/models/feed-system.md.
+
+The engine side is the fixed-hardware balance of engine/offdesign.py (injector CdA, jacket drop, c*), with the line loss of the
+config's feed block replaced by the parts given here.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+from scipy.optimize import brentq
+
+from bsep_sim.feed import gas as G
+from bsep_sim.feed import losses as L
+from bsep_sim.feed import network as N
+from bsep_sim.feed.spec import FeedSystem
+
+SIDES = ("fuel", "ox")
+BAR = 1e5
+LOX_T = 90.17
+
+
+def liquids(cfg, fs: FeedSystem):
+    o = cfg.operating
+    if o.fuel_water:
+        raise ValueError("the feed system needs a neat fuel: no viscosity is held for water blends")
+    T = dict(fuel=fs.fuel.tank.T or o.fuel_T, ox=fs.ox.tank.T or o.ox_T or LOX_T)
+    names = dict(fuel=o.fuel, ox=o.oxidizer)
+    return {s: L.liquid(names[s], T[s], getattr(fs, s).tank.p) for s in SIDES}
+
+
+def working_pressure(side):
+    """Tank gas pressure while the liquid flows: the regulator set pressure less its droop, or the start pressure of a blowdown tank."""
+    return side.tank.p - (side.regulator.droop if side.pressurisation == "regulated" else 0.0)
+
+
+class GasSystem:
+    """Tank gas of both sides and the shared bottle, stepped by the liquid volume that leaves each tank."""
+
+    def __init__(self, fs: FeedSystem, bottle_volume=None):
+        self.fs, iso = fs, fs.gas_model == "isothermal"
+        self.tank = {s: G.Volume(fs.gas, getattr(fs, s).tank.p, getattr(fs, s).gas_T,
+                                 getattr(fs, s).tank.volume - getattr(fs, s).tank.liquid, iso) for s in SIDES}
+        b = fs.bottle
+        self.bottle = G.Volume(fs.gas, b.p, b.T, bottle_volume or b.volume, iso) if b else None
+        self.used = dict(fuel=0.0, ox=0.0)
+        self.held = dict(fuel=True, ox=True)        # regulator still holds its set pressure
+
+    def step(self, dV):
+        for s in SIDES:
+            side, tk = getattr(self.fs, s), self.tank[s]
+            if side.pressurisation == "blowdown":
+                tk.expand(dV[s])
+                continue
+            r = side.regulator
+            p_set = working_pressure(side)
+            if self.bottle is None:
+                tgt = p_set
+                h = G.CP.PropsSI("H", "P", side.tank.p, "T", side.gas_T, G.FLUID[self.fs.gas])
+            else:
+                avail, h = self.bottle.p - r.dp_min, self.bottle.h
+                self.held[s] = avail >= p_set
+                tgt = min(p_set, avail)
+            dm = tk.gas_for(dV[s], tgt, h) if tgt > 0 else 0.0
+            tk.expand(dV[s], dm, h)
+            self.used[s] += dm * side.collapse
+            if self.bottle is not None and dm > 0:
+                self.bottle.draw(dm * side.collapse)
+
+
+def bottle_volume_needed(fs: FeedSystem, volumes: dict, steps=30):
+    """Smallest real-gas bottle volume that holds every regulator to the end while `volumes` (m3 of liquid per side) leave the tanks."""
+    reg = [s for s in SIDES if getattr(fs, s).pressurisation == "regulated"]
+    if fs.bottle is None or not reg:
+        return None
+    need = max(working_pressure(getattr(fs, s)) + getattr(fs, s).regulator.dp_min for s in reg)
+    if fs.bottle.p <= need:
+        return None
+    dV = {s: volumes[s] / steps for s in SIDES}
+
+    def over(V):
+        g = GasSystem(fs, V)
+        try:
+            for _ in range(steps):
+                g.step(dV)
+                if g.bottle.p < need:
+                    return g.bottle.p - need - 1.0
+        except ValueError:                          # emptied: far too small
+            return -need
+        return g.bottle.p - need
+    v0 = sum(G.bottle_volume_ideal(working_pressure(getattr(fs, s)), volumes[s], fs.bottle.p, need, fs.gas, fs.gas_model) for s in reg)
+    lo, hi = 0.3 * v0, 4.0 * v0
+    while over(hi) < 0:
+        hi *= 2.0
+    # bisection: the early exit makes `over` monotonic in sign only
+    for _ in range(18):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (lo, mid) if over(mid) >= 0 else (mid, hi)
+    return hi
+
+
+# --- design point -----------------------------------------------------------------------------------------------------------
+
+def engine_inlet_required(res):
+    """Total pressure the engine asks for at its inlets at the design point, Pa: Pc, injector, orifice and jacket, no line loss."""
+    f = res.config.feed
+    if f is None:
+        raise ValueError("the config has no feed block: the injector pressure drop is needed for a feed budget")
+    if "fuel_p_required" not in res.summary:
+        raise ValueError("the engine analysis holds no feed budget")
+    return dict(fuel=res.summary["fuel_p_required"] - f.dp_lines_fuel, ox=res.summary["ox_p_required"] - f.dp_lines_ox)
+
+
+def size(res, fs: FeedSystem, burn=5.0):
+    """Pressure budget at the design flows and what each part would need to be. `res` is an EngineResult."""
+    cfg = res.config
+    liq = liquids(cfg, fs)
+    req = engine_inlet_required(res)
+    mdot = dict(fuel=float(res.mdot_fuel), ox=float(res.mdot_ox))
+    out, flags = dict(burn=burn, gas=fs.gas, gas_model=fs.gas_model, sides={}), []
+    vol = {}
+    for s in SIDES:
+        side, q, m = getattr(fs, s), liq[s], mdot[s]
+        pw = working_pressure(side)
+        p0 = N.line_inlet(side, q, fs.accel, pw)
+        st = N.walk(side.line, q, m, p0, fs.accel, rows=True)
+        used = m * burn / q.rho
+        vol[s] = used
+        usable = side.tank.liquid * (1.0 - side.tank.unusable)
+        d = dict(fluid=q.name, T=q.T, rho=q.rho, mu=q.mu, p_vap=q.p_vap, mdot=m, p_tank=pw, p_set=side.tank.p, head=p0 - pw, rows=st.rows,
+                 dp_line=st.dp, p_delivered=st.p_out, p_required=req[s], margin=st.p_out - req[s],
+                 p_tank_needed=N.tank_pressure_needed(side, q, m, req[s], fs.accel), liquid_needed=used / (1.0 - side.tank.unusable),
+                 liquid=side.tank.liquid, burn_available=usable * q.rho / m, gas_fraction=1.0 - side.tank.liquid / side.tank.volume,
+                 pressurisation=side.pressurisation, venturis=[], kv_line=L.kv_needed(m, q.rho, max(st.dp, 1.0)))
+        p = p0
+        for part, row in zip(side.line, st.rows):
+            if part.kind == "venturi":
+                cav = L.venturi_flow(part.d_throat, part.cd, p, q.p_vap, q.rho)
+                p_dn = req[s] + sum(r["dp"] for r in st.rows[st.rows.index(row) + 1:])
+                d["venturis"].append(dict(part=row["part"], flow=cav, throat_for_design=L.venturi_throat(m, part.cd, p, q.p_vap, q.rho),
+                                          ratio=p_dn / p, recovery=part.recovery, cavitating=p_dn / p <= part.recovery and cav <= m * 1.02))
+                if cav < m * 0.999:
+                    flags.append(f"FEED {s}: the venturi passes {cav:.4g} kg/s, below the design flow {m:.4g} kg/s")
+            p -= row["dp"]
+        if d["margin"] < 0:
+            flags.append(f"FEED {s}: the line delivers {st.p_out / BAR:.1f} bar, the engine needs {req[s] / BAR:.1f} bar at the design flow")
+        low = min(st.rows, key=lambda r: r["vapour_margin"])
+        if low["vapour_margin"] < 0:
+            flags.append(f"FEED {s}: static pressure falls below the vapour pressure at {low['part']}")
+        if used > usable:
+            flags.append(f"FEED {s}: {burn:g} s needs {used * 1e3:.2f} L, the tank gives {usable * 1e3:.2f} L")
+        out["sides"][s] = d
+    reg = [s for s in SIDES if getattr(fs, s).pressurisation == "regulated"]
+    if fs.bottle is not None and reg:
+        b = fs.bottle
+        p_end = max(working_pressure(getattr(fs, s)) + getattr(fs, s).regulator.dp_min for s in reg)
+        if b.p <= p_end:
+            flags.append(f"FEED: the bottle starts at {b.p / BAR:.0f} bar, the regulators need {p_end / BAR:.0f} bar at their inlet")
+        else:
+            ideal = {mod: sum(getattr(fs, s).collapse * G.bottle_volume_ideal(working_pressure(getattr(fs, s)), vol[s], b.p, p_end, fs.gas, mod)
+                              for s in reg) for mod in ("isothermal", "adiabatic")}
+            need = bottle_volume_needed(fs, vol)
+            out["bottle"] = dict(volume=b.volume, p=b.p, p_end=p_end, volume_needed=need, volume_ideal=ideal,
+                                 mass=G.Volume(fs.gas, b.p, b.T, b.volume).m)
+            if need > b.volume:
+                flags.append(f"FEED: {burn:g} s needs a {need * 1e3:.1f} L bottle, the bottle holds {b.volume * 1e3:.1f} L")
+            for s in reg:
+                side = getattr(fs, s)
+                pw = working_pressure(side)
+                Tg = b.T if fs.gas_model == "isothermal" else G.isentropic_state(fs.gas, b.p, b.T, p2=p_end)[1]
+                h = G.CP.PropsSI("H", "P", p_end, "T", Tg, G.FLUID[fs.gas])              # throttling at constant enthalpy into the tank
+                mg = side.collapse * mdot[s] / liq[s].rho * G.CP.PropsSI("D", "P", pw, "H", h, G.FLUID[fs.gas])
+                if p_end <= pw:
+                    flags.append(f"FEED {s}: no regulator area can be found, set dp_min (the pressure the regulator needs across it)")
+                    continue
+                a, ch = G.regulator_area(fs.gas, mg, p_end, Tg, pw)
+                r = dict(gas_flow=mg, area_needed=a, choked=ch, inlet=p_end, inlet_T=Tg)
+                out["sides"][s]["regulator"] = r
+                if side.regulator.cda is not None and side.regulator.cda < a:
+                    flags.append(f"FEED {s}: the regulator passes the gas through {side.regulator.cda * 1e6:.2f} mm2, it needs {a * 1e6:.2f} mm2 "
+                                 "at the lowest bottle pressure")
+    if any(getattr(fs, s).collapse > 1.0 for s in SIDES):
+        flags.append("the collapse factor on the gas use is an input and is UNVALIDATED")
+    out["flags"] = flags
+    return out
+
+
+# --- burn -------------------------------------------------------------------------------------------------------------------
+
+class EngineLoad:
+    """Pc and flows for the two engine-inlet pressures, on a frozen Hardware (engine/offdesign.py)."""
+
+    def __init__(self, hw, eta_cstar=None, fuel_T=None, ox_T=None):
+        from bsep_sim.engine import offdesign as od
+        self.od = od
+        kw = dict(p_fuel_delivery=hw.design.pc * 1.5, p_ox_delivery=hw.design.pc * 1.5)
+        if fuel_T:
+            kw["fuel_T"] = fuel_T
+        if ox_T:
+            kw["ox_T"] = ox_T
+        if eta_cstar is not None:
+            kw["eta_cstar"] = eta_cstar
+        self.hw = hw.model_copy(update=dict(k_lines_fuel=0.0, k_lines_ox=0.0))
+        self.S = od.FireSetting(**kw)
+        self.ctx = od._Ctx(self.hw, self.S)
+        self.ctx.cs.build_map()
+        self.ctx.rho_ox = self.ctx.rho_o(1.2 * hw.design.pc)
+        self.anchors = []                                 # (fuel flow, jacket drop coefficient, injector fuel density)
+
+    def _jacket(self, mf):
+        if not self.anchors:
+            return
+        a = sorted(self.anchors)
+        m = [x[0] for x in a]
+        k, r = float(np.interp(mf, m, [x[1] for x in a])), float(np.interp(mf, m, [x[2] for x in a]))
+        self.ctx.jm.update(m0=1.0, dp0=k, rho=r)
+
+    def demand(self, side, pc):
+        if side == "fuel":
+            def f(m):
+                self._jacket(m)
+                return self.ctx.fuel_req(pc, m)
+            return f
+        return lambda m: self.ctx.ox_req(pc, m)
+
+    def balance(self, fs, liq, p_gas):
+        """(pc, {side: mdot}, {side: LineState}) for the tank gas pressures, or None when no balance exists."""
+        hold = {}
+
+        def excess(pc):
+            for s in SIDES:
+                hold[s] = N.flow(getattr(fs, s), liq[s], p_gas[s], self.demand(s, pc), fs.accel, m_max=1.5 * getattr(self.hw.design, f"mdot_{s}"))
+            mf, mo = hold["fuel"][0], hold["ox"][0]
+            if mf <= 1e-6 or mo <= 1e-6:
+                return -pc
+            of = min(max(mo / mf, 0.71), 3.59)
+            return (mf + mo) * self.ctx.eta_val(pc) * self.ctx.cs.cstar(pc, of) / self.ctx.At - pc
+        lo, hi = 2.0e5, 0.98 * min(p_gas.values())
+        if hi <= lo or excess(lo) <= 0:
+            return None
+        if excess(hi) > 0:
+            raise ValueError("no chamber pressure balances the feed below the tank pressure")
+        pc = brentq(excess, lo, hi, xtol=1.0, rtol=1e-9)
+        excess(pc)
+        mf, mo = hold["fuel"][0], hold["ox"][0]
+        if not 0.7 < mo / mf < 3.6:
+            return None
+        return pc, dict(fuel=mf, ox=mo), {s: hold[s][1] for s in SIDES}
+
+    def anchor(self, fs, liq, p_gas):
+        """Full cooling march at these tank pressures. Stores the jacket drop and fuel density found, and returns the prediction next to
+        the balance: dict(ok, pc_balance, pc_full, T_wg_max, ...)."""
+        od = self.od
+        prev = None
+        for _ in range(4):
+            b = self.balance(fs, liq, p_gas)
+            if b is None:
+                return dict(ok=False, reason="no balance at these tank pressures")
+            pc, m, st = b
+            if prev is not None and abs(pc - prev) < 5e-4 * pc:
+                break
+            prev = pc
+            ctx = self.ctx
+            ctx.S = self.S.model_copy(update=dict(p_fuel_delivery=st["fuel"].p_out, p_ox_delivery=st["ox"].p_out))
+            pred = od.FirePrediction(label="", mode="b", ok=False, status="infeasible", setting={})
+            try:
+                od._solve(ctx, pred, False, True, 8)
+            except (od.Infeasible, ValueError, RuntimeError) as e:
+                return dict(ok=False, reason=str(e))
+            jm, mj = dict(ctx.jm), m["fuel"]
+            k = jm["dp0"] * (1.0 / jm["m0"]) ** 1.85 if jm["m0"] else 0.0
+            self.anchors = [a for a in self.anchors if abs(a[0] / mj - 1.0) > 5e-3] + [(mj, k, jm["rho"])]
+        P = pred.performance
+        return dict(ok=True, pc_balance=pc, pc_full=P["pc_bar"] * BAR, of_full=P["of"], thrust=P["thrust"], T_wg_max=pred.quantities.get("T_wg_max"),
+                    mdot=m, status=pred.status)
+
+
+@dataclass
+class Burn:
+    t: np.ndarray
+    series: dict
+    summary: dict
+    checks: list
+    flags: list = field(default_factory=list)
+
+
+def burn(hw, fs: FeedSystem, duration=5.0, steps=40, eta_cstar=None, progress=None):
+    """March the burn from the tank and bottle start states. Quasi-steady engine and lines, no start or shutdown transient."""
+    if not duration > 0 or not 10 <= steps <= 2000:
+        raise ValueError("the burn needs a duration above 0 and 10 to 2000 steps")
+    cfg = hw.config
+    say = progress or (lambda f, m: None)
+    liq = liquids(cfg, fs)
+    eng = EngineLoad(hw, eta_cstar, liq["fuel"].T, fs.ox.tank.T or cfg.operating.ox_T)
+    p0 = {s: getattr(fs, s).tank.p for s in SIDES}
+    say(0.1, "engine at the start pressures")
+    start = eng.anchor(fs, liq, p0)
+    if not start["ok"]:
+        raise ValueError(f"the engine does not run at the start tank pressures: {start['reason']}")
+    say(0.4, "burn")
+    run = _march(eng, fs, liq, duration, steps)
+    m = run["mdot_fuel"]
+    p_end = {s: run[f"p_tank_{s}"][-1] for s in SIDES}
+    say(0.6, "engine at the end pressures")
+    end = eng.anchor(fs, liq, p_end)
+    if end["ok"] and abs(m[-1] / m[0] - 1.0) > 5e-3:             # the jacket drop changed with the flow: march again between the two states
+        say(0.85, "burn, with the jacket at both ends")
+        run = _march(eng, fs, liq, duration, steps)
+    return _collect(eng, fs, liq, run, start, end, duration)
+
+
+def _march(eng, fs, liq, duration, steps):
+    gs = GasSystem(fs)
+    keys = ["t", "pc", "of", "thrust", "p_bottle", "T_bottle", "gas_used"] + [f"{k}_{s}" for k in (
+        "mdot", "p_tank", "T_gas", "p_inlet", "liquid", "dpi_pc") for s in SIDES] + ["limited"]
+    out = {k: [] for k in keys}
+    left = {s: getattr(fs, s).tank.liquid for s in SIDES}
+    stop = {s: getattr(fs, s).tank.liquid * getattr(fs, s).tank.unusable for s in SIDES}
+    dt, t, prev, why, held_until = duration / steps, 0.0, None, "burn time reached", None
+    d = eng.hw.design
+    Ae = eng.hw.throat_area * eng.hw.config.chamber.eps
+    pa = eng.S.p_amb
+    last = False
+    while True:
+        p_gas = {s: gs.tank[s].p for s in SIDES}
+        b = eng.balance(fs, liq, p_gas)
+        if b is None:
+            why = "the tank pressure no longer runs the engine"
+            break
+        pc, m, st = b
+        eng._jacket(m["fuel"])
+        out["t"].append(t)
+        out["pc"].append(pc)
+        out["of"].append(m["ox"] / m["fuel"])
+        out["thrust"].append((d.thrust + pa * Ae) * pc / d.pc - pa * Ae)      # constant vacuum thrust coefficient
+        out["p_bottle"].append(gs.bottle.p if gs.bottle else None)
+        out["T_bottle"].append(gs.bottle.T if gs.bottle else None)
+        out["gas_used"].append(sum(gs.used.values()))
+        out["limited"].append([s for s in SIDES if st[s].limit is not None and m[s] >= st[s].limit * (1 - 1e-6)])
+        dpi = dict(fuel=eng.od.orifice_dp(eng.ctx.cda_fuel, eng.ctx.jm["rho"], m["fuel"]), ox=eng.od.orifice_dp(eng.ctx.cda_ox, eng.ctx.rho_ox, m["ox"]))
+        for s in SIDES:
+            for k, v in (("mdot", m[s]), ("p_tank", p_gas[s]), ("T_gas", gs.tank[s].T), ("p_inlet", st[s].p_out), ("liquid", left[s]), ("dpi_pc", dpi[s] / pc)):
+                out[f"{k}_{s}"].append(v)
+        if last or t >= duration * (1 - 1e-9):
+            break
+        mm = {s: m[s] + (0.5 * (m[s] - prev[s]) if prev else 0.0) for s in SIDES}      # second-order (Adams-Bashforth)
+        prev = m
+        h = min(dt, duration - t)
+        dry = {s: (left[s] - stop[s]) * liq[s].rho / mm[s] for s in SIDES}
+        k = min(dry, key=dry.get)
+        if dry[k] <= h * (1 + 1e-9):
+            h, last, why = dry[k], True, {"fuel": "fuel", "ox": "oxidiser"}[k] + " used up"
+        dV = {s: mm[s] * h / liq[s].rho for s in SIDES}
+        gs.step(dV)
+        t += h
+        for s in SIDES:
+            left[s] -= dV[s]
+        if held_until is None and not all(gs.held.values()):
+            held_until = t
+    r = {k: (np.array(v, float) if k != "limited" and v and v[0] is not None else v) for k, v in out.items()}
+    r.update(why=why, held_until=held_until)
+    return r
+
+
+def _collect(eng, fs, liq, run, start, end, duration):
+    t, flags, checks = run["t"], [], []
+    pc, of = run["pc"], run["of"]
+    s_ = dict(end=run["why"], burn=float(t[-1]), burn_asked=duration, pc_start=pc[0], pc_end=pc[-1], pc_drift=pc[-1] / pc[0] - 1.0, of_start=of[0], of_end=of[-1],
+              of_min=of.min(), of_max=of.max(), thrust_start=run["thrust"][0], thrust_end=run["thrust"][-1], impulse=float(np.trapezoid(run["thrust"], t)),
+              dpi_pc_min_fuel=run["dpi_pc_fuel"].min(), dpi_pc_min_ox=run["dpi_pc_ox"].min(), gas_used=run["gas_used"][-1], regulated_until=run["held_until"],
+              venturi_limited=sorted({x for v in run['limited'] for x in v}), T_wg_start=start.get("T_wg_max"), T_wg_end=end.get("T_wg_max"))
+    for s in SIDES:
+        s_[f"p_tank_end_{s}"] = run[f"p_tank_{s}"][-1]
+        s_[f"liquid_left_{s}"] = run[f"liquid_{s}"][-1]
+        s_[f"used_{s}"] = float(np.trapezoid(run[f"mdot_{s}"], t))
+    if run["why"] != "burn time reached":
+        flags.append(f"FEED: the burn stops at {t[-1]:.2f} s of {duration:g} s: {run['why']}")
+    if run["held_until"] is not None:
+        flags.append(f"FEED: the bottle no longer holds the regulator set pressure after {run['held_until']:.2f} s")
+
+    def chk(name, sim, hand, unit, how):
+        checks.append(dict(quantity=name, sim=float(sim), hand=float(hand), unit=unit, ratio=float(hand) / float(sim), method=how))
+    if end["ok"]:
+        chk("Chamber pressure at the end, full cooling march", pc[-1], end["pc_full"], "Pa", "offdesign balance at the end inlet pressures")
+    else:
+        flags.append(f"the cooling march has no answer at the end pressures: {end['reason']}")
+    for s in SIDES:
+        side = getattr(fs, s)
+        V0 = side.tank.volume - side.tank.liquid
+        dV = side.tank.liquid - run[f"liquid_{s}"][-1]
+        if side.pressurisation == "blowdown":
+            iso = fs.gas_model == "isothermal"
+            a = (fs.gas, side.tank.p, side.gas_T)
+            rho1 = G.CP.PropsSI("D", "P", side.tank.p, "T", side.gas_T, G.FLUID[fs.gas]) * V0 / (V0 + dV)
+            chk(f"Tank pressure at the end, {s}", run[f"p_tank_{s}"][-1], G.isotherm_pressure(fs.gas, rho1, side.gas_T) if iso else G.isentropic_state(*a, rho=rho1)[0],
+                "Pa", "real gas at constant " + ("temperature" if iso else "entropy") + ", end volume only")
+            n = 1.0 if iso else G.GAMMA[fs.gas]
+            chk(f"Tank pressure at the end, {s}, ideal gas", run[f"p_tank_{s}"][-1], G.blowdown_pressure(side.tank.p, V0, V0 + dV, n), "Pa", f"p V^{n:.3g} constant")
+    reg = [s for s in SIDES if getattr(fs, s).pressurisation == "regulated"]
+    if reg and fs.bottle is not None:
+        s_["p_bottle_end"], s_["T_bottle_end"] = run["p_bottle"][-1], run["T_bottle"][-1]
+        if run["held_until"] is None and all(getattr(fs, s).collapse == 1.0 for s in reg):
+            b, iso = fs.bottle, fs.gas_model == "isothermal"
+            tk = [(getattr(fs, s).tank.p, getattr(fs, s).gas_T, getattr(fs, s).tank.volume - getattr(fs, s).tank.liquid,
+                   getattr(fs, s).tank.liquid - run[f"liquid_{s}"][-1], working_pressure(getattr(fs, s))) for s in reg]
+            chk("Bottle pressure at the end", run["p_bottle"][-1], G.bottle_end_state(fs.gas, (b.p, b.T, b.volume), tk, iso), "Pa",
+                "real gas, " + ("mass" if iso else "energy and entropy") + " balance on the end state only")
+            chk("Bottle pressure at the end, ideal gas", run["p_bottle"][-1],
+                b.p - (1.0 if iso else G.GAMMA[fs.gas]) * sum(x[4] * x[3] for x in tk) / b.volume, "Pa",
+                "V (p0 - p) = " + ("" if iso else "gamma ") + "p_tank dV")
+    flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn")
+    flags.append(f"gas model {fs.gas_model}: the real tank gas lies between the adiabatic and isothermal limits (UNVALIDATED against a measured burn)")
+    ser = {k: v for k, v in run.items() if k not in ("t", "why", "held_until", "limited")}
+    return Burn(t, ser, s_, checks, flags)
