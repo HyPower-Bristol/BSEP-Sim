@@ -1,7 +1,7 @@
 /* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
    SPDX-License-Identifier: GPL-3.0-or-later */
 /* BSEP-Sim/CAE Test mode. Gold frame and padlock chips are page content, so they take the Test accent (--a-test); the tree and chrome stay neutral. */
-:root{--tm-ok:#b9dfc0;--tm-warn:#f3d58a;--tm-bad:#e9a9a9;--tm-un:#d3d6dc}
+:root{--tm-ok:#b9dfc0;--tm-warn:#f3d58a;--tm-bad:#e9a9a9;--tm-un:#d3d6dc;--tm-open:#c9bfe6}
 .page.tm{outline:2px solid var(--a-test);outline-offset:-2px}
 .tm-frame{border-color:#d9c27a;background:#fff8e1;color:#5c4300}
 .tm-frame code,.tm-mono{font-family:var(--mono);font-size:11.5px}
@@ -22,7 +22,7 @@ table.q.tm-list td{padding:2px 6px 2px 0;white-space:nowrap}table.q.tm-list tr.t
 .tm-keys{display:flex;gap:14px;flex-wrap:wrap;padding:4px 8px;color:var(--ink2);font-size:11.5px}
 .tm-keys .key{display:inline-flex;align-items:center;gap:6px}
 .tm-k{width:14px;height:10px;display:inline-block;border:1px solid rgba(0,0,0,.25)}
-.tm-k.ok{background:var(--tm-ok)}.tm-k.warn{background:var(--tm-warn)}.tm-k.bad{background:var(--tm-bad)}.tm-k.un{background:var(--tm-un)}.tm-k.pt{width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #111}
+.tm-k.ok{background:var(--tm-ok)}.tm-k.warn{background:var(--tm-warn)}.tm-k.bad{background:var(--tm-bad)}.tm-k.un{background:var(--tm-un)}.tm-k.open{background:var(--tm-open)}.tm-k.pt{width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #111}
 .tm-k1,.tm-k3{width:14px;height:8px;display:inline-block}.tm-k1{background:var(--s1)}.tm-k3{background:var(--s3)}
 .tm-map{display:block;background:#fff}
 .tm-safe{margin:2px 8px 8px;list-style:none}.tm-safe li{display:flex;gap:8px;align-items:flex-start;padding:3px 0;line-height:1.4}.tm-safe .g{width:15px;height:15px;flex:none;margin-top:1px}.tm-safe em{font-style:normal;color:var(--ink3);font-size:11px}

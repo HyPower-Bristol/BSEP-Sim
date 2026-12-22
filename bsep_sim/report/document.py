@@ -15,10 +15,11 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from bsep_sim.engine.wall_limit import wall_limit
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
-STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
+STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "NOT CHECKED": "warn", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
                 "INFO": "info", "NOT RUN": "info"}
 REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED": "ok", "PENDING": "warn",
              "BLOCKED": "bad", "FAILED": "bad"}
@@ -27,11 +28,13 @@ REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED":
 def severity(flag):
     """'bad' constraint violated or no data; 'warn' UNVALIDATED / extrapolated / not modelled; 'info' otherwise."""
     f = flag.upper()
+    if f.startswith("SURVIVAL: NEGATIVE"):
+        return "bad"
     if flag.startswith(("FEED", "STRUCTURES", "NOZZLE", "BULK BOILING", "CHUG", "MANIFOLD", "GAS SIDE SCALED")) \
             or "SATURATED" in f or "NO ALLOWABLE" in f:
         return "bad"
     if "UNVALIDATED" in f or "EXTRAPOLAT" in f or "NOT MODELLED" in f or "NOT COMPUTED" in f or "SUPERHEAT" in f \
-            or "OUTSIDE" in f:
+            or "OUTSIDE" in f or "NOT ASSESSED" in f or "NOT APPLICABLE" in f or "NOT EVALUATED" in f or "NOT APPLIED" in f or "NOT USED" in f:
         return "warn"
     return "info"
 
@@ -131,6 +134,70 @@ def heat_load_basis(cfg):
     return ", ".join(parts) + "; the config holds no heat load measured on this engine"
 
 
+def wall_criterion(w, T):
+    """Text of the limit a peak hot-wall temperature is held against (engine/wall_limit.py)."""
+    if w.limit is None:
+        if w.judge(T) == "FAIL":
+            return f"below {w.ceiling:.0f} K ({w.ceiling_source})"
+        return (f"{w.note}" if w.unused else f"no strength limit is held for {w.liner}") + (f"; under {w.ceiling:.0f} K ({w.ceiling_source})" if w.ceiling is not None else "")
+    what = f"{w.source} ({w.limit:.0f} K)" if w.source.startswith("the ") else f"the end of the strength data ({w.limit:.0f} K)" if "end of" in w.source \
+        else f"{w.limit:.0f} K ({w.source})"
+    text = f"below {what}; life is a separate check"
+    if w.ceiling is not None and T > w.ceiling:
+        text += f". The wall is also above {w.ceiling:.0f} K ({w.ceiling_source})"
+    return text + (f". {w.note[0].upper()}{w.note[1:]}" if w.unused else "")
+
+
+def survival_rows(res, cfg):
+    """Rows for the proof, burst and buckling margins of structures/survival.py, or one NOT CHECKED row with the reason."""
+    where, sv = "Structures", getattr(res, "survival", None)
+    if sv is None:
+        s = cfg.structures
+        why = next((f.split("not assessed", 1)[1].strip(" ()") for f in res.flags if f.startswith("SURVIVAL: not assessed")), None) or (
+            "needs structures.closeout_thickness" if s.closeout_thickness is None else
+            "the wall screen has no result for this design" if not res.summary.get("structures_ok") else "needs structures.meop_g or a feed block")
+        return [["Proof, burst and buckling", "-", why, "NOT CHECKED", where]]
+    held = "; strength data held at the end of their table" if sv.get("props_held_above_table") else ""
+    out = []
+
+    def add(name, ms, member, criterion, hot):
+        st = "NOT CHECKED" if ms is None or not math.isfinite(ms) else "FAIL" if ms < 0 else "NOT CHECKED" if hot and held else "PASS"
+        out.append([name, f"margin {num(ms, 3)} ({member.replace('_', ' ')})", criterion + (held if hot else ""), st, where])
+
+    for name, key, p, at in (("Proof pressure", "proof", sv["proof_pressure"], "room temperature"), ("Burst pressure", "burst", sv["burst_pressure"], "operating temperature")):
+        gov = min(sv["proof_burst"], key=lambda k: sv["proof_burst"][k][key]["MS"])
+        add(name, sv[f"min_MS_{key}"], gov, f">= 0 at {p / 1e5:.0f} bar(g), {at}, material {sv['printed']}", key == "burst")
+    ms, name = min((d[k][0], f"{case}, {k}") for case, d in sv["buckling"].items() for k in ("ligament_primary", "ring_on_ties"))
+    add("Liner buckling", ms, name, ">= 0 at start-up, steady firing and shutdown", True)
+    return out
+
+
+SHOWN = {"m": (1e3, "mm")}
+
+
+def design_limit_rows(cfg):
+    """One row for every other limit that the design file states (minimum rib, liner, channel, roof angle, L*), evaluated by the same code as in the app."""
+    from bsep_sim.server import compute
+    own = {k: v for k, v in (cfg.limits or {}).items() if v is not None and k not in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
+    if not own:
+        return []
+    t, got = compute.tier1(cfg), {}
+    for c in [c for circ in t["circuits"] for c in circ["printability"]["checks"]] + t["limits"]:
+        if c["name"] not in got or not c["ok"]:
+            got[c["name"]] = c
+    rows = []
+    for k, v in own.items():
+        c = got.get(k)
+        if c is None or (c["min"] is None and c["max"] is None):
+            rows.append([f"Design limit {k}", "-", "the entry holds no min or max" if c is not None or not isinstance(v, dict) else
+                         "nothing in this design is checked against this name", "NOT CHECKED", "Design limits"])
+            continue
+        f, u = SHOWN.get(c["unit"], (1.0, c["unit"]))
+        crit = " and ".join(f"{s} {num(c[b] * f, 4)} {u}" for s, b in ((">=", "min"), ("<=", "max")) if c[b] is not None)
+        rows.append([c["label"], f"{num(c['value'] * f, 4)} {u}", f"{crit} ({c['source']})", "PASS" if c["ok"] else "FAIL", "Design limits"])
+    return rows
+
+
 def checks(d):
     res, cfg, sm = d.res, d.cfg, d.res.summary
     rows = []
@@ -145,11 +212,10 @@ def checks(d):
         lo, hi = res.liner.T_range
         add("Hot-wall conductivity data", f"T_wg max {num(sm['T_wg_max'])} K", f"inside {res.liner.name} conductivity data "
             f"({hi:.0f} K); says nothing about strength", "INFO" if sm["T_wg_max"] <= hi else "NO DATA", "Cooling")
-        from bsep_sim.materials import registry
-        end = registry.strength_end(cfg)
-        if end is not None:
-            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K", f"below the end of the strength data ({end:.0f} K); life is a separate check",
-                "FAIL" if sm["T_wg_max"] > end else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
+        w = wall_limit(cfg, tensile_table=True)
+        st = w.judge(sm["T_wg_max"])
+        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K", wall_criterion(w, sm["T_wg_max"]),
+            "RELIES ON LAYER" if st == "PASS" and cfg.deposit is not None else st, "Cooling")
         if cfg.deposit is not None:
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")
@@ -172,6 +238,9 @@ def checks(d):
         else:
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")
+    if cfg.structures is not None and res.regen is not None:
+        rows.extend(survival_rows(res, cfg))
+    rows.extend(design_limit_rows(cfg))
     if cfg.feed is not None:
         for prop in ("fuel", "ox"):
             m = sm.get(f"{prop}_p_margin")
@@ -310,7 +379,7 @@ def layout(d) -> Doc:
         doc.table(["circuit", "coolant", "channels", "layout", "direction", "mdot kg/s", "p in bar", "p out bar",
                    "dp bar", "T in K", "T out K", "Q kW"], rows, num_cols=list(range(5, 12)))
         from bsep_sim.materials import registry
-        lim = registry.strength_end(cfg)
+        lim = wall_limit(cfg, tensile_table=True).limit
         doc.fig("wall_temperatures", fg.wall_temperatures(res, d.band, lim),
                 "Wall and coolant temperatures along the wall (model as built). The shaded band is the hot-wall "
                 "temperature at the held R2S 2026 residuals (section 5): what the model implies if it over-predicts "

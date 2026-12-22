@@ -44,7 +44,10 @@ The report adds no physics. Each section calls the product function that owns it
     - Coolant CHF margin, when the coolant is subcritical.
     - Steady yield SF against `structures.required_sf_yield`, if set. With no required value, an SF below 1 is shown as REVIEW and nothing is assumed.
     - LCF life against `required_cycles`.
-    - Feed margins and flow limits (feed block).
+    - Hot-wall temperature against [the one hot-wall limit](test-day.md#hot-wall-limit), with or without a structures block.
+    - Proof, burst and liner buckling margins. They read NOT CHECKED with the reason when the checks did not run.
+    - The design's own limits on rib, liner, channel, roof angle and L*, worked out by the same code as in the app. A limit without a number, or under a name that nothing is checked against, reads NOT CHECKED.
+    - Feed margins and flow limits (feed block), also for an engine without cooling.
     - Whether the design relies on the residual (section 5).
     - Transient bulk boiling and wall superheat.
     - Start-up yield.

@@ -351,6 +351,10 @@ CHUG_STATES = {0: "unconditionally stable", 1: "conditional: stable for the held
                3: "conditional: no lag datum at this Pc (UNVALIDATED)", 4: "not evaluated (no injector CdA)"}
 
 
+HOT_WALL = "hot wall temperature"
+HOT_WALL_CEILING = "hot wall below melting or the design's number"
+
+
 def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[LimitCheck]:
     """Every limit against the quantities `q` of one prediction (keys as FirePrediction.quantities). Sources are those
     stored in the hardware file."""
@@ -368,8 +372,10 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
 
     off = L.wall_2d_offset
     if q.get("T_wg_max") is not None:
-        add("hot wall temperature", "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution,
+        add(HOT_WALL, "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution,
             value=q["T_wg_max"] + off, note=(f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else ""))
+        if L.T_wg_ceiling is not None:
+            add(HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, "max", "K", ls.get("T_wg_ceiling", ""), value=q["T_wg_max"] + off)
         add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
         add("coolant outlet temperature", "T_out", L.T_coolant_out_limit, "max", "K", ls.get("T_coolant_out_limit", ""))
         if q.get("tsat_margin_min") is not None and math.isfinite(q["tsat_margin_min"]):
@@ -378,6 +384,9 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         if q.get("chf_margin_min") is not None and math.isfinite(q["chf_margin_min"]):
             add("critical heat flux margin", "chf_margin_min", L.chf_margin_min, "min", "-",
                 ls.get("chf_margin_min", ""), L.chf_margin_caution)
+    else:
+        out.append(LimitCheck(HOT_WALL, None, L.T_wg_limit, L.T_wg_caution, "K", "max", "n/a", None, None, ls.get("T_wg_limit", ""),
+                              "no wall temperature in this prediction"))
     add("chamber pressure", "pc", L.pc_max, "max", "bar", ls.get("pc_max", ""), scale=1e-5)
     add("fuel delivery pressure needed", "p_fuel_req", S.p_fuel_max, "max", "bar", ss.get("p_fuel_max", ""), scale=1e-5)
     add("oxidiser delivery pressure needed", "p_ox_req", S.p_ox_max, "max", "bar", ss.get("p_ox_max", ""), scale=1e-5)
@@ -402,9 +411,22 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
     return out
 
 
+RANK = {"ok": 0, "caution": 1, "unvalidated": 2, "fail": 3}
+
+
+def not_shown(checks: list[LimitCheck]) -> list[str]:
+    """Names of the checks that leave a prediction open: the hot wall without a strength limit or without a temperature, and any held
+    limit whose value is not known. A limit that is not held keeps its own row and does not enter, except the hot wall."""
+    if not checks:
+        return ["no check was made"]
+    return [c.name for c in checks if (c.name == HOT_WALL and c.status in ("unvalidated", "n/a"))
+            or (c.status == "n/a" and c.limit is not None and not c.name.startswith("chug"))]
+
+
 def verdict(checks: list[LimitCheck]) -> str:
+    """fail | unvalidated | caution | ok. unvalidated: nothing fails, but a check of not_shown() is open, so it is not called a pass."""
     st = {c.status for c in checks}
-    return "fail" if "fail" in st else "caution" if "caution" in st else "ok"
+    return "fail" if "fail" in st else "unvalidated" if not_shown(checks) else "caution" if "caution" in st else "ok"
 
 
 # --- the prediction --------------------------------------------------------------------------------------------------
@@ -1534,7 +1556,7 @@ class EnvelopeMap:
     x: np.ndarray                   # the plotted first axis: Pc [bar] or total flow [kg/s]
     axis: str
     allowed: np.ndarray             # bool (len(x), len(of)): every held limit met
-    status: np.ndarray              # 'ok' | 'caution' | 'fail' | 'infeasible'
+    status: np.ndarray              # 'ok' | 'caution' | 'unvalidated' (not shown to be safe, not allowed) | 'fail' | 'infeasible'
     limiting: np.ndarray            # name of the most binding limit (or the infeasibility reason)
     util: dict                      # limit name -> utilisation array (> 1 = beyond the limit)
     fields: dict
@@ -1550,7 +1572,8 @@ class EnvelopeMap:
 def _limit_defs(hw: Hardware, burn):
     L, S = hw.limits, hw.stand
     ls, ss = L.source, S.source
-    d = [("hot wall temperature", "T_wg_max", L.T_wg_limit, L.T_wg_caution, "max", 1.0, ls.get("T_wg_limit", ""), L.wall_2d_offset),
+    d = [(HOT_WALL, "T_wg_max", L.T_wg_limit, L.T_wg_caution, "max", 1.0, ls.get("T_wg_limit", ""), L.wall_2d_offset),
+         (HOT_WALL_CEILING, "T_wg_max", L.T_wg_ceiling, None, "max", 1.0, ls.get("T_wg_ceiling", ""), L.wall_2d_offset),
          ("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, None, "max", 1.0, ls.get("T_wc_limit", ""), 0.0),
          ("coolant outlet temperature", "T_out", L.T_coolant_out_limit, None, "max", 1.0, ls.get("T_coolant_out_limit", ""), 0.0),
          ("coolant margin to saturation", "tsat_margin_min", 0.0, None, "min", 1.0, "bulk saturation = two-phase, not modelled", 0.0),
@@ -1564,6 +1587,9 @@ def _limit_defs(hw: Hardware, burn):
     if burn:
         d.append(("burn time available", "burn_available", burn, None, "min", 1.0, "tank volume / flow", 0.0))
     return d
+
+
+HOT_WALL_OPEN = "hot wall not checked"
 
 
 def _short_reason(r: str) -> str:
@@ -1640,6 +1666,11 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         better = np.nan_to_num(u, nan=0.0) > worst
         worst = np.where(better, np.nan_to_num(u, nan=0.0), worst)
         worst_name = np.where(better, name, worst_name)
+    wall_open = (status != "fail") & (~np.isfinite(F["T_wg_max"]) | (hw.limits.T_wg_limit is None))
+    status = np.where(wall_open, "unvalidated", status)
+    worst_name = np.where(wall_open, HOT_WALL_OPEN, worst_name)
+    if wall_open.any():
+        sources[HOT_WALL_OPEN] = hw.limits.source.get("T_wg_limit", "") if hw.limits.T_wg_limit is None else "no wall temperature in these grid fires"
     chug_fail = F["chug_state"] == 2
     status = np.where(chug_fail, "fail", status)
     worst_name = np.where(chug_fail, "chug (conditional, held lag)", worst_name)
@@ -1779,7 +1810,7 @@ class TestPlan:
              "@page{size:A4 landscape;margin:8mm}body{font:9pt Helvetica,Arial,sans-serif;margin:0}"
              "h1{font-size:12pt;margin:0 0 3px}table{border-collapse:collapse;width:100%;margin-bottom:5px}"
              "td,th{border:1px solid #666;padding:2px 4px;text-align:right}th{background:#ddd}"
-             "td.l,th.l{text-align:left}.fail{background:#f5b5b5}.caution{background:#f7e3a1}.note{font-size:7.5pt}"
+             "td.l,th.l{text-align:left}.fail{background:#f5b5b5}.caution,.unvalidated{background:#f7e3a1}.note{font-size:7.5pt}"
              "</style></head><body>",
              f"<h1>Test plan: {e(self.hw_name)}</h1>",
              "<p class='note'>Predictions by BSEP-Sim on the frozen hardware. Pressures bar(g) at the engine interface. "
@@ -1789,7 +1820,7 @@ class TestPlan:
              "<th>LOx p bar(g)</th><th>fuel p bar(g)</th><th>burn s</th><th>thrust N</th><th>Isp s</th>"
              "<th>coolant out K</th><th>jacket dp bar</th><th>back-face T_wc K</th><th>T_wg max K</th><th>status</th></tr>"]
         for r in self.fires:
-            cls = r["status"] if r["status"] in ("fail", "caution") else ""
+            cls = r["status"] if r["status"] in ("fail", "unvalidated", "caution") else ""
             h.append(f"<tr class='{cls}'><td class='l'>{e(str(r['label']))}</td><td>{f2(r['pc_bar'])}</td><td>{f2(r['of'], 2)}</td>"
                      f"<td>{f2(r['mdot_ox'], 3)}</td><td>{f2(r['mdot_fuel'], 3)}</td><td>{f2(r['p_ox_set_barg'])}</td>"
                      f"<td>{f2(r['p_fuel_set_barg'])}</td><td>{f2(r['burn_s'])}</td><td>{f2(r['thrust_N'], 0)}</td>"
@@ -1859,7 +1890,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         dpj = rg([c["dp_total"] / BAR for c in coolant])
         tc = rg([t["T_wc_max"] for t in th])
         tg = rg([t["T_wg_max"] for t in th])
-        worst = "fail" if any(r["status"] == "fail" for r in okr) else "caution" if any(r["status"] == "caution" for r in okr) else "ok"
+        worst = max((r["status"] for r in okr), key=lambda s: RANK.get(s, 3))
         if len(okr) < nf:
             worst = "fail" if worst != "fail" else worst
         row.update(status=worst, pc_bar=pf["pc_bar"], of=pf["of"], mdot_ox=pf["mdot_ox"], mdot_fuel=pf["mdot_fuel"],
@@ -2339,6 +2370,8 @@ def _print_prediction(p: FirePrediction):
     P, f, c, t = p.performance, p.feed, p.coolant, p.thermal
     g = lambda v, d=2: "-" if v is None else f"{v:.{d}f}"
     print(f"{p.label or 'fire'}  [{p.status.upper()}]  mode {p.mode}")
+    if p.checks and not_shown(p.checks):
+        print("  NOT CHECKED: " + ", ".join(not_shown(p.checks)))
     print(f"  Pc {P['pc_bar']:.2f} bar   O/F {P['of']:.3f}   mdot {P['mdot_total']:.4f} kg/s (LOx {P['mdot_ox']:.4f}, fuel {P['mdot_fuel']:.4f})")
     print(f"  thrust {P['thrust']:.0f} N   Isp {P['isp_sl']:.1f} s  ({P['isp_basis']})   c* {P['cstar']:.0f} m/s (eta {P['eta_cstar']:.3f})")
     i = p.injector
@@ -2411,7 +2444,7 @@ def cli_main(a) -> int:
         m = envelope_map(g, hw, n_pc=a.n, n_of=max(a.n // 2, 10), axis=a.axis, burn=a.burn, points=pts)
         names = sorted({str(x) for x in m.limiting.ravel() if x})
         sym = {n: chr(ord("A") + i) for i, n in enumerate(names)}
-        print(f"envelope {hw.name}: {len(g.pc)} x {len(g.of)} nodes in {g.seconds:.0f} s; map in ms.   '.' = allowed, '+' = allowed with caution")
+        print(f"envelope {hw.name}: {len(g.pc)} x {len(g.of)} nodes in {g.seconds:.0f} s; map in ms.   '.' = allowed, '+' = allowed with caution, letter = not allowed")
         print(f"rows O/F (top = high), columns {'Pc bar' if a.axis == 'pc' else 'total flow kg/s'} {m.x[0]:.3g} to {m.x[-1]:.3g}")
         step_i = max(1, len(m.x) // 60)
         for j in range(len(m.of) - 1, -1, -max(1, len(m.of) // 20)):

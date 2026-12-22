@@ -65,6 +65,8 @@ Limits belong to the design. A design carries a `limits_profile`, its own `limit
 
 With neither a profile nor a block, the only limit is the feed margin, which needs the pressure to spare to be at least 0. Every other number reads No limit set.
 
+A design's own hot-wall limit counts when it is stricter than the value held for the liner. A looser one is not used, and the source of the limit says so ([hot-wall limit](models/test-day.md#hot-wall-limit)).
+
 Melting is compared with the solidus of the liner when one is held. That is 1,533 K for IN718.
 
 The header chip, the results strip, the Warnings list and the Structures page all read one list of checks. A failing limit is red and names the check, for example "Wall above melting: 1,791 of 1,533 K". A thermal-stress yield below 1 is a caution, because the hot face of a cooled chamber yields on each fire and the life check decides. Over-limit values show an icon, a word and a colour together. Chosen inputs such as c* efficiency carry the word assumed.

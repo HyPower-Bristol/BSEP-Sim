@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from bsep_sim.engine import wall_limit
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.provenance import manifest
 from bsep_sim.geometry import contour as ct
@@ -223,6 +224,9 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+        res.flags.extend(wall_limit.flags(cfg))
+    elif cfg.cooling is None and cfg.feed is not None:
+        _budget(res)
     if cfg.losses is not None:
         if run_regen or cfg.losses.t_wall_over_t0 is not None:
             _losses(res)
@@ -914,7 +918,11 @@ def _survival(res):
     res.flags.extend(sv.flags(out))
 
 
+BUDGET_FLAGS = tuple(f"FEED: {p} {w}" for p in ("fuel", "ox") for w in ("needs", "flow"))
+
+
 def _budget(res):
+    """Feed pressure and flow against the delivery limits. Without cooling circuits the requirement holds no jacket drop."""
     o, f = res.config.operating, res.config.feed
     for prop, deliv, dpi, lines, orf, mmax, mdot in (
             ("fuel", f.p_fuel_delivery, f.dp_inj_over_pc_fuel, f.dp_lines_fuel, f.dp_orifice_fuel, f.mdot_fuel_max,
@@ -922,7 +930,7 @@ def _budget(res):
             ("ox", f.p_ox_delivery, f.dp_inj_over_pc_ox, f.dp_lines_ox, f.dp_orifice_ox, f.mdot_ox_max, res.mdot_ox)):
         cool = FUEL_COOLANTS if prop == "fuel" else ("LOX",)
         need = o.pc * (1 + dpi) + orf
-        jac = [c for c in res.circuits if c["cfg"].coolant in cool]
+        jac = [c for c in getattr(res, "circuits", []) if c["cfg"].coolant in cool]
         p_req = max([c["p_in"] + c.get("dp_manifold", 0.0) + (need - c["p_out"] if c["p_out"] < need else 0.0)
                      for c in jac], default=need) + lines
         res.summary[f"{prop}_p_required"] = p_req

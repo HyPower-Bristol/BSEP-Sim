@@ -168,6 +168,8 @@ class Limits(_M):
     T_wg_caution: float | None = Field(None, gt=0, description="K, hot-wall: above this the result leaves the held "
                                        "material data (UNVALIDATED beyond)")
     T_wg_limit: float | None = Field(None, gt=0, description="K, hot-wall hard limit")
+    T_wg_ceiling: float | None = Field(None, gt=0, description="K, hot-wall bound of a liner without a strength limit (melting, or the "
+                                       "design's own number): above it fails, below it reads NOT CHECKED")
     T_wc_limit: float | None = Field(None, gt=0, description="K, coolant-side wall (coking / boiling limit)")
     T_coolant_out_limit: float | None = Field(None, gt=0, description="K, coolant bulk outlet")
     pc_max: float | None = Field(None, gt=0, description="Pa, rated chamber pressure")
@@ -515,7 +517,9 @@ def default_limits(cfg: EngineConfig) -> Limits:
     """Limits for a liner, each with its source. IN718: 1033 K is the top of every held IN718 creep, rupture and LCF
     dataset (docs/sources/structures/in718-failure-data-2026-12-16.md sec 6); 1255 K is the end of the held IN718
     tensile data. Other liners: the end of the held conductivity data is the
-    caution; no hard limit is held."""
+    caution and the limit is the one of the materials registry, where it holds one. The design's own hot-wall limit replaces the hard
+    limit when it is stricter (engine/wall_limit.py)."""
+    from bsep_sim.engine.wall_limit import wall_limit
     from bsep_sim.materials import liner as lm
     src = {}
     if cfg.liner.startswith("IN718"):
@@ -532,10 +536,20 @@ def default_limits(cfg: EngineConfig) -> Limits:
             if caut == hi else f"{caut:.0f} K: the limit below ({cfg.liner} conductivity data run to {hi:.0f} K)"
         src["T_wg_limit"] = f"{hard:.0f} K: {m.T_wg_limit_basis} (bsep_sim.materials.registry)" if hard is not None \
             else f"no hard limit held for this liner: UNVALIDATED ({m.T_wg_limit_basis})"
+    w, ceiling = wall_limit(cfg), None
+    if w.limit is not None and w.limit != hard:
+        hard, src["T_wg_limit"] = w.limit, f"{w.limit:.0f} K: {w.source}; {w.note}" if w.note else f"{w.limit:.0f} K: {w.source}"
+        if caut > hard:
+            caut, src["T_wg_caution"] = hard, f"{hard:.0f} K: the design's own limit"
+    elif w.unused:
+        hard = w.limit
+        src["T_wg_limit"] = f"{src['T_wg_limit']}; {w.note}" if hard is not None else w.note
+    if hard is None and w.ceiling is not None:
+        ceiling, src["T_wg_ceiling"] = w.ceiling, f"{w.ceiling:.0f} K: {w.ceiling_source}"
     src["T_coolant_out_limit"] = "no source held (IPA coking/decomposition limit UNVALIDATED)"
     src["T_wc_limit"] = "no source held (IPA coking/decomposition limit UNVALIDATED)"
     src["pc_max"] = f"design chamber pressure of the frozen hardware, {cfg.operating.pc / 1e5:g} bar (rated = designed)"
     src["chf_margin_min"] = "Meyer 1998 CHF correlation: margin < 1 = burnout (bsep_sim.heat.boiling)"
     src["chf_margin_caution"] = "Meyer 1998 in-sample scatter +-20 % (bsep_sim.heat.boiling)"
     src["separation_margin"] = "NASA SP-8120 sec 3.1.2.1.3: exit wall pressure at least 20 % above the separation pressure"
-    return Limits(T_wg_caution=caut, T_wg_limit=hard, pc_max=cfg.operating.pc, source=src)
+    return Limits(T_wg_caution=caut, T_wg_limit=hard, T_wg_ceiling=ceiling, pc_max=cfg.operating.pc, source=src)

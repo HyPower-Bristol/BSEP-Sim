@@ -37,6 +37,7 @@ engine/profile.py,test_textio.py,engine-sequence-api.md,,alpha
 engine/propellants.py,,propellants.md,,alpha
 engine/provenance.py,test_provenance.py,design-report.md,no-numbers,alpha
 engine/screens.py,,heat-survival-screens.md,,alpha
+engine/wall_limit.py,test_false_passes.py,test-day.md,test:tests/test_false_passes.py::test_a_stricter_design_limit_applies_in_every_tool,
 feed/example.py,test_feed_system.py,feed-system.md,no-numbers,
 feed/gas.py,test_feed_system.py,feed-system.md,test:tests/test_feed_system.py::test_sp125_bottle_example_5_2,
 feed/losses.py,test_feed_system.py,feed-system.md,test:tests/test_feed_system.py::test_sp125_venturi_and_valve_examples_7_1_and_7_2,

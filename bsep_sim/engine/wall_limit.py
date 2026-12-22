@@ -1,0 +1,100 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The hot-wall limit of a design: one rule for the app, the report, the datasheet and the test-day tools. SI units.
+
+Three numbers can bound the hot wall.
+  material   the highest temperature the strength of the liner is held for (materials/registry.py, or the tensile table of `structures`)
+  design     `limits.T_wg_max.max` of the design file
+  melting    the melting temperature of the liner, where one is held
+
+The design's number applies when it is at or below the material's. When it is above, the material's number stays and `note` says that the
+design's was not used. A liner without a strength limit has nothing that shows the wall holds. Its melting temperature and the design's
+number then form a ceiling: a wall above it fails, and a wall below it reads NOT CHECKED. The same holds when the design's entry has no
+usable number. The design's number counts as the strength
+limit of such a liner when it was given for that material: the entry names it in `material` or in `source`."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class WallLimit:
+    liner: str
+    limit: float | None             # K, strength limit: a wall at or below it passes
+    source: str
+    ceiling: float | None           # K, a wall above it fails, a wall below it is not shown to hold
+    ceiling_source: str
+    note: str = ""                  # why the design's own number was not used, or that it was used in place of the material's
+    unused: bool = False            # the design holds a number that was not used
+
+    def judge(self, T):
+        """'PASS', 'FAIL' or 'NOT CHECKED' for a peak hot-wall temperature [K]."""
+        if T is None or not math.isfinite(T):
+            return "NOT CHECKED"
+        if any(b is not None and T > b for b in (self.limit, self.ceiling)):
+            return "FAIL"
+        return "PASS" if self.limit is not None else "NOT CHECKED"
+
+
+def _family(name):
+    return str(name).split("_")[0]
+
+
+def _owner(entry):
+    """Material family a typed limit was given for: its `material`, else the first liner family named in its source text, else None."""
+    from bsep_sim.engine.config import LINERS
+    if entry.get("material"):
+        return _family(entry["material"])
+    src = str(entry.get("source") or "")
+    return next((f for f in dict.fromkeys(_family(n) for n in LINERS) if f in src), None)
+
+
+def _number(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0 else None
+
+
+def wall_limit(cfg, tensile_table=False) -> WallLimit:
+    """Hot-wall limit of an EngineConfig. tensile_table: also stay inside the tensile table that the structures block names (the report)."""
+    from bsep_sim.materials import registry
+    m = registry.get(cfg.liner)
+    held, src = m.T_wg_limit, m.T_wg_limit_basis
+    if cfg.liner.startswith("IN718"):
+        held, src = 1255.0, "end of the held IN718 tensile data"
+    if tensile_table:
+        end = registry.strength_end(cfg)
+        if end is not None and (held is None or end < held):
+            held, src = end, "end of the strength data"
+    entry = (getattr(cfg, "limits", None) or {}).get("T_wg_max")
+    own, note, unused = None, "", False
+    limit, ceiling, c_src = held, m.T_melt, "melting" if m.T_melt is not None else ""
+    if entry is not None:
+        own = _number(entry.get("max")) if isinstance(entry, dict) else None
+        if own is None:             # the design asks for a limit that cannot be read: the material's bounds the wall and cannot pass it
+            if held is not None:
+                ceiling, c_src = held, src
+            return WallLimit(cfg.liner, None, src, ceiling, c_src, "limits.T_wg_max in the design file holds no temperature in `max`", True)
+    own_src = "the design's own limit" + (f" ({entry['source']})" if own is not None and entry.get("source") else "")
+    if own is not None and held is not None:
+        if own < held:
+            limit, src, note = own, own_src, f"the design's {own:g} K is stricter than the {held:g} K held for {cfg.liner}"
+        elif own > held:
+            owner = _owner(entry)
+            note, unused = f"the design file's {own:g} K " + (f"belongs to {owner}, not to {cfg.liner}" if owner and owner != _family(cfg.liner) else
+                                                              f"is above the {held:g} K held for {cfg.liner}") + " and was not used", True
+    elif own is not None:
+        if _owner(entry) == _family(cfg.liner) and (ceiling is None or own <= ceiling):
+            limit, src = own, own_src
+        else:
+            if ceiling is None or own < ceiling:
+                ceiling, c_src = own, own_src
+            owner = _owner(entry)
+            note = f"the design file's {own:g} K " + (f"belongs to {owner}, not to {cfg.liner}" if owner else
+                                                      f"names no material, add `material` to it if it was measured on {cfg.liner}")
+    return WallLimit(cfg.liner, limit, src, ceiling, c_src, note, unused)
+
+
+def flags(cfg) -> list[str]:
+    """Flag for the result when the design holds a hot-wall limit that was not used."""
+    w = wall_limit(cfg)
+    return [f"HOT-WALL LIMIT: {w.note}"] if w.unused else []

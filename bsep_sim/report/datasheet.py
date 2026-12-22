@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn"}
-CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info"}
+CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info", "NOT": "warn"}
 LEGEND = ("input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
           "validated: compared with a measurement of this engine, residual stated (none yet).  UNVALIDATED: model result with no such comparison.")
 
@@ -57,8 +57,11 @@ def _g(v, sig=4):
 
 def _limits(cfg):
     """(T_wg caution, T_wg limit, their sources, profile limits dict, notes)."""
+    from bsep_sim.engine import wall_limit
     from bsep_sim.engine.hardware import default_limits
     lim, notes, prof = default_limits(cfg), [], {}
+    if cfg.cooling is not None:
+        notes += wall_limit.flags(cfg)
     if cfg.limits_profile:
         try:
             from bsep_sim.server.compute import PROFILES
@@ -175,7 +178,8 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         def wall_row(label, v, extra):
             lt, ck = _lim(v, hi=lim_h, unit="K")
             if lim_h is None:
-                lt, ck = "no hard limit held", "n/a"
+                lt, ck = _lim(v, hi=lim.T_wg_ceiling, unit="K") if lim.T_wg_ceiling is not None else ("no hard limit held", "")
+                ck = ck if ck.startswith("OUTSIDE") else "NOT CHECKED"
             elif lim_c is not None and v > lim_c and ck.startswith("inside"):
                 ck = ck + f"; above caution {lim_c:.0f} K"
             add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)

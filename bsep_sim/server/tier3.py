@@ -17,6 +17,7 @@ import numpy as np
 
 from bsep_sim.engine import analysis as an
 from bsep_sim.materials.registry import NoData
+from bsep_sim.report.document import survival_rows
 from bsep_sim.server import compute, inputs, prep
 from bsep_sim.textio import data_name, in_data, input_file, private_data
 
@@ -198,6 +199,7 @@ def stress(cfg, p, ctx):
     r.summary, r.flags, r.config = dict(res.summary), [], cfg
     ctx.progress(0.3, "structures screen")
     an._structures(r)
+    an._survival(r)
     keep = {k: v for k, v in r.summary.items() if k not in res.summary or res.summary[k] != v}
     rows = sorted(getattr(r, "structures", None) or [], key=lambda s: s.x)
     cols = {}
@@ -210,7 +212,8 @@ def stress(cfg, p, ctx):
     keep.update({k: r.summary[k] for k in ("structures_ok", "structures_extrapolated_props") if k in r.summary})
     if getattr(r, "structures_missing", None):
         keep["structures_missing"] = list(r.structures_missing)
-    return dict(task="stress", summary=keep, flags=r.flags, stations=cols,
+    pressure = [dict(check=q[0], value=q[1], limit=q[2], status=q[3]) for q in survival_rows(r, cfg)]
+    return dict(task="stress", summary=keep, flags=[f for f in r.flags if not f.startswith("SURVIVAL")], pressure=pressure, stations=cols,
                 conditions=dict(tensile=st.tensile_condition, modulus=st.modulus_condition, expansion=st.expansion_condition,
                                 required_sf_yield=st.required_sf_yield, required_cycles=st.required_cycles))
 
