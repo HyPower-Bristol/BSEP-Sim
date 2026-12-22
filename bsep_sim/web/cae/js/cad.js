@@ -75,7 +75,7 @@
   const facts = () => {
     const r = S.res[S.sel]; if (!r) return ''; const b = r.bbox, d = [0, 1, 2].map(i => fmt(b[1][i] - b[0][i], 1));
     return '<div class="ro"><span>Size, x by y by z</span><b>' + d.join(' x ') + '</b><u>mm</u></div><div class="ro"><span>Metal volume</span><b>' + fmt(r.volume_mm3 / 1000, 2) + '</b><u>cm³</u></div><div class="ro"><span>Voxel size</span><b>' + fmt(r.voxel_mm, 2) + '</b><u>mm</u></div>'
-      + '<div class="act"><a class="bt sm" href="' + H(r.urls.stl) + '" download>Download STL</a><a class="bt sm" href="' + H(r.urls.result) + '" download="' + H(r.config + '_' + r.node) + '_checks.json">Checks JSON</a></div>';
+      + '<div class="act"><a class="bt sm" href="' + H(r.urls.stl) + '" download>Download STL</a><a class="bt sm" href="' + H(r.urls.result) + '" download="' + H(r.config + '_' + r.node) + '_checks.json">Checks JSON</a><a class="bt sm" href="' + H(r.urls.params) + '" download="' + H(r.config) + '_picogk.json">Parameters JSON</a></div>';
   };
   const store = () => {
     const c = S.cache; if (!c) return ''; return '<div class="ro"><span>Folder</span><b class="cad-p">' + H(c.folder) + '</b></div><div class="ro"><span>Built meshes</span><b>' + c.builds + '</b><u>builds</u></div><div class="ro"><span>Size on disk</span><b>' + mb(c.bytes) + '</b></div><div class="ro"><span>Limit</span><b>' + mb(c.limit_bytes) + '</b></div>'
