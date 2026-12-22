@@ -20,7 +20,7 @@ bsep fires --csv fires.csv --png fires.png    # all rows, and the picture
 
 **Before the comparison** has three answers. *Fixed before* needs a sentence in the repository that says so, and the export names the file. *After seeing data* is for a model that was chosen on these rows, or a comparison that was added once others were known. *Not recorded* is everything else, which includes all fires of the Bristol engine E4: their pages say that nothing was fitted, and hold no statement of the order.
 
-The history of the repository starts after these comparisons, so it cannot confirm the order. The sentence is the only evidence.
+Each script entered the repository in the same commit as its results, so the history cannot confirm the order. The sentence is the only evidence.
 
 ## State of the list
 

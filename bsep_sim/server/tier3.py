@@ -519,7 +519,7 @@ def after_fire(cfg, p, ctx):
 
 
 def ael_channels(cfg, p, ctx):
-    """The channels of one AEL HDF5 file under data/ (id, recorded name, units), for the channel-mapping step of After the fire."""
+    """The channels of one AEL HDF5 file under data/ (id, recorded name, units, samples per second), for the channel-mapping step of After the fire."""
     from bsep_sim.data import ael
     rel = str(p.get("path") or "")
     f = (inputs.ROOT / rel).resolve()
@@ -527,11 +527,11 @@ def ael_channels(cfg, p, ctx):
         raise inputs.InputError([dict(path="path", message="choose an .h5 file inside the data/ folder")])
     try:
         with ael.AELFile(f) as a:
-            ch = [a.info(c) for c in a.channel_ids]
+            ch = [dict(a.info(c), **a.timing(c)) for c in a.channel_ids]
             summary = str(a.meta.get("summary") or "")
     except Exception as e:      # noqa: BLE001
         raise inputs.InputError([dict(path="path", message=f"could not read this file as AEL data: {e}")])
-    return dict(task="ael_channels", path=rel, summary=summary, channels=[dict(id=c["id"], name=c["name"], units=c["units"]) for c in ch])
+    return dict(task="ael_channels", path=rel, summary=summary, channels=[{k: c[k] for k in ("id", "name", "units", "samples", "rate", "even")} for c in ch])
 
 
 def datafiles(cfg, p, ctx):

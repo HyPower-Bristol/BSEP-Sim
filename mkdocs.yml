@@ -58,6 +58,7 @@ nav:
       - External benchmark checks: verification/external-benchmark-checks.md
       - Verification registry: verification/registry.md
       - "Held fires: prediction against measurement": verification/fires.md
+      - Data features against independent answers: verification/data-checks.md
       - Hand calculations: verification/hand-calcs.md
       - Nozzle CFD return format: verification/nozzle-cfd.md
       - Injector CFD and SPH: verification/injector-cfd.md

@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+CODE = ROOT
 
 import yaml  # noqa: E402
 
@@ -36,33 +37,47 @@ def maps():
             yield Path(p), d
 
 
+def reduce_one(p, d, exclusions):
+    """(reduction, ambient record, ambient pressure Pa, throat mm, exclusions) of the test of one channel map."""
+    h5 = (ROOT / d["file"]).resolve()
+    with AELFile(h5) as f:
+        start = datetime.fromisoformat(f.meta["start_datetime"].replace("Z", "+00:00"))
+        in_file = ambient_in_file(f)
+    if in_file:
+        p_amb, u_amb, amb = in_file[0], None, {"source": in_file[1]}
+    else:
+        metars = glob(str(ROOT / f"data/external/weather/metar_*_{start:%Y-%m-%d}.csv"))
+        a = site_ambient(metars, start, WESTCOTT_ELEV_M)
+        p_amb, u_amb, amb = a.p_pa, a.u_rounding_pa, dict(a.__dict__, source="METAR QNH (protocol s8.7)")
+    throat = d["geometry"]["throat_diameter_mm"].get("value")
+    excl = {k: v for k, v in exclusions.items() if k != "events"}
+    r = reduce_test(h5, p, p_amb, u_amb or 0.0, throat * 1e-3 if throat else None, excl)
+    r["file_start_utc"] = start.isoformat()
+    return r, amb, p_amb, throat, excl
+
+
 def main(only=None):
-    excl_all = yaml.safe_load(open(EXCLUSIONS, encoding="utf-8")) or {}
+    excl_all = (yaml.safe_load(open(EXCLUSIONS, encoding="utf-8")) or {}) if EXCLUSIONS.is_file() else {}
     split = yaml.safe_load(open(SPLIT, encoding="utf-8"))
     holdout_teams = set(split["holdout"]["r2s_team_folders"])
-    rows, full = [], []
+    rows, full, failed = [], [], []
     for p, d in maps():
         test = d["test"]
         if only and test not in only and f"{p.parent.name}/{test}" not in only:
             continue
-        h5 = (ROOT / d["file"]).resolve()
-        with AELFile(h5) as f:
-            start = datetime.fromisoformat(f.meta["start_datetime"].replace("Z", "+00:00"))
-            in_file = ambient_in_file(f)
-        if in_file:
-            p_amb, u_amb, amb = in_file[0], None, {"source": in_file[1]}
-        else:
-            metars = glob(str(ROOT / f"data/external/weather/metar_*_{start:%Y-%m-%d}.csv"))
-            a = site_ambient(metars, start, WESTCOTT_ELEV_M)
-            p_amb, u_amb, amb = a.p_pa, a.u_rounding_pa, dict(a.__dict__, source="METAR QNH (protocol s8.7)")
-        throat = d["geometry"]["throat_diameter_mm"].get("value")
         key = f"{p.parent.name}/{test}"
-        excl = {k: v for k, v in (excl_all.get(key) or {}).items() if k != "events"}
-        r = reduce_test(h5, p, p_amb, u_amb or 0.0, throat * 1e-3 if throat else None, excl)
+        try:
+            r, amb, p_amb, throat, excl = reduce_one(p, d, excl_all.get(key) or {})
+        except Exception as e:  # noqa: BLE001  one bad file must not lose the rest of the campaign
+            why = f"not reduced: {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}"
+            failed.append(key)
+            rows.append({"team": p.parent.name, "test": test, "flags": why})
+            full.append({"team": p.parent.name, "test": test, "flags": [why]})
+            print(test, why, flush=True)
+            continue
         r["team"] = p.parent.name
         r["dataset_role"] = "holdout" if r["team"] in holdout_teams else split["default_role"]
         r["ambient"] = amb
-        r["file_start_utc"] = start.isoformat()
         for e in (excl_all.get(key) or {}).get("events", []):
             r["flags"].append("event: " + e)
         full.append(r)
@@ -98,12 +113,15 @@ def main(only=None):
         w.writeheader()
         w.writerows(rows)
     json.dump(full, open(out / f"campaign{suffix}.json", "w", encoding="utf-8"), indent=1, default=str)
-    code = ["bsep_sim/data/reduce.py", "bsep_sim/data/ambient.py", "bsep_sim/data/ael.py", "bsep_sim/data/stand_maps.py",
-            "tools/reduce_campaign.py", "data/reduced/exclusions.yaml", "data/validation/split.yaml"]
+    code = {c: CODE / c for c in ("bsep_sim/data/reduce.py", "bsep_sim/data/ambient.py", "bsep_sim/data/ael.py", "bsep_sim/data/stand_maps.py", "tools/reduce_campaign.py")}
+    code.update({"data/reduced/exclusions.yaml": EXCLUSIONS, "data/validation/split.yaml": SPLIT})
     prov = {"run_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "python": sys.version.split()[0],
-            "sha256": {c: hashlib.sha256((ROOT / c).read_bytes()).hexdigest() for c in code}}
+            "sha256": {c: hashlib.sha256(f.read_bytes()).hexdigest() for c, f in code.items() if f.is_file()}}
     json.dump(prov, open(out / f"campaign{suffix}_provenance.json", "w", encoding="utf-8"), indent=1)
+    if failed:
+        print(f"{len(failed)} of {len(rows)} tests not reduced: {', '.join(failed)}")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main(set(sys.argv[1:]) or None)
+    sys.exit(main(set(sys.argv[1:]) or None))

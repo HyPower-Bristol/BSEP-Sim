@@ -2139,6 +2139,20 @@ def load_measured_csv(path, p_amb, *, label=None, window=None, roles=None, tcs=N
     return m
 
 
+def _tare_thrust(m, t, sig):
+    """Takes off what the load cell reads in the half second before the flows start, as data/reduce.py does. The reason is noted when there is no such time."""
+    from bsep_sim.data import reduce as rd
+    mm = {k: rd.moving_mean(t, sig[k], rd.MOVING_MEAN_S) for k in ("pc", "mdot_ox", "mdot_fuel")}
+    cand = rd.candidate_interval(t, mm["pc"], [mm["mdot_ox"], mm["mdot_fuel"]])
+    q = rd.preflow(t, cand, rd.no_flow(cand, mm["mdot_ox"], mm["mdot_fuel"])) if cand.any() else None
+    z = np.nan if q is None else np.nanmean(sig["thrust"][(t > q[0]) & (t <= q[1])])
+    if np.isfinite(z):
+        m.thrust -= float(z)
+        m.notes.append(f"thrust: {z:.1f} N read by the load cell from {q[0]:.2f} to {q[1]:.2f} s, before the flows start, are taken off")
+    else:
+        m.notes.append("NOT CHECKED: the record has no time before the flows start, so the zero reading of the load cell is still in the thrust")
+
+
 def load_measured_h5(path, p_amb, channels: dict, *, label=None, window=None, tcs=None) -> Measured:
     """AEL DAQ HDF5 via bsep_sim.data.ael. `channels`: Measured field -> channel id for this engine's instruments, e.g.
     {'pc': 'PTX101', 'p_jacket_in': 'PTX104', 'T_jacket_in': 'TCX101', 'p_jacket_out': 'PTX105', 'T_jacket_out': 'TCX106'}.
@@ -2175,6 +2189,8 @@ def load_measured_h5(path, p_amb, channels: dict, *, label=None, window=None, tc
     for k, v in sig.items():
         setattr(m, k, float(np.nanmean(v[sel])))
         m.sd[k] = float(np.nanstd(v[sel], ddof=1))
+    if m.thrust is not None:
+        _tare_thrust(m, t, sig)
     for name, (tt, v, x) in tc_series.items():
         m.tcs[name] = (float(np.nanmean(np.interp(t, tt, v)[sel])), x)
     if m.p_jacket_out is not None and m.p_fuel_manifold is None:
@@ -2278,6 +2294,41 @@ class Comparison:
                               blind=self.blind.to_dict(), posterior=None if self.posterior is None else self.posterior.to_dict()))
 
 
+RISE_TOL = 0.3                   # K, how close the predicted coolant rise has to come to the measured one
+
+
+def match_heat(rise, target, f_lo=1e-3, f_hi=50.0, n=14):
+    """The heat-load factor f at which rise(f) equals target: dict(factor or None, rise, why). rise(f) grows with f and may return None where no prediction is
+    possible. The step follows rise ~ f^m through the last two points, inside the bracket once there is one."""
+    f, lo, hi, last, best, m = 1.0, None, None, None, None, 1.0
+    for _ in range(n):
+        r = rise(f)
+        if r is None or not r > 0:
+            hi, f = (f, None if hi is None or hi[1] is not None else 0.0), 0.7 * f if lo is None else math.sqrt(f * lo[0])
+            continue
+        if best is None or abs(r - target) < abs(best[1] - target):
+            best = (f, r)
+        if abs(r - target) <= RISE_TOL:
+            return dict(factor=float(f), rise=float(r), why="")
+        if last is not None and last[0] != f and last[1] != r:
+            m = min(max(math.log(r / last[1]) / math.log(f / last[0]), 0.05), 2.0)
+        last = (f, r)
+        if r < target:
+            lo = (f, r)
+        else:
+            hi = (f, r)
+        g = f * (target / r) ** (1.0 / m)
+        if lo is not None and hi is not None and not lo[0] < g < hi[0]:
+            g = math.sqrt(lo[0] * hi[0])
+        g = min(max(g, f_lo), f_hi)
+        if g == f:                                        # at the end of the range and still off
+            break
+        f = g
+    if best is None:
+        return dict(factor=None, rise=None, why="every trial point was infeasible")
+    return dict(factor=None, rise=float(best[1]), why=f"no factor from {f_lo:g} to {f_hi:g} gives the measured rise of {target:.1f} K. The nearest prediction is {best[1]:.1f} K at a factor of {best[0]:.3g}")
+
+
 def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: dict | None = None,
                  infer_heat: bool = True, hot_cda: bool = True, startup: bool = False) -> Comparison:
     """Compare a fire with the prediction at its measured conditions and infer what the fire says.
@@ -2291,7 +2342,7 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
                    thrust, jacket dP, delivery pressure and wall TC residuals are not fitted and remain a check.
     The hardware and the model constants are never changed."""
     knobs = dict(knobs or {})
-    notes = []
+    notes = list(m.notes)
     S0 = setting_from_measured(m, **knobs)
     if hw.cda_fuel is None and hw.as_built.cda_fuel is None and m.p_jacket_out is not None and S0.p_jacket_out is None:
         S0 = S0.model_copy(update=dict(p_jacket_out=m.p_jacket_out))
@@ -2307,7 +2358,12 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
     if hot_cda and m.p_fuel_manifold is not None and m.pc is not None and blind.injector.get("rho_fuel"):
         dp = m.p_fuel_manifold - m.pc
         if dp > 0:
-            inf.cda_fuel = m.mdot_fuel / math.sqrt(2.0 * blind.injector["rho_fuel"] * dp)
+            rho = blind.injector["rho_fuel"]
+            if blind.coolant and m.T_jacket_out is not None:                       # the fuel as it was measured ahead of the injector
+                rho = density(hw.config.operating.fuel, m.T_jacket_out, m.p_fuel_manifold)
+            elif blind.coolant:
+                notes.append("NOT CHECKED: the fuel temperature ahead of the injector was not measured. The fuel CdA uses the predicted one")
+            inf.cda_fuel = m.mdot_fuel / math.sqrt(2.0 * rho * dp)
     if hot_cda and m.p_ox_manifold is not None and m.pc is not None and blind.injector.get("rho_ox"):
         dp = m.p_ox_manifold - m.pc
         if dp > 0:
@@ -2315,22 +2371,15 @@ def compare_fire(hw: Hardware, m: Measured, *, fire_label: str = "fire", knobs: 
     S1 = S0.model_copy(update=dict(eta_cstar=eta))
     rise_m = None if m.T_jacket_out is None or m.T_jacket_in is None else m.T_jacket_out - m.T_jacket_in
     if infer_heat and rise_m is not None and rise_m > 5.0 and blind.coolant:
-        f, last = 1.0, None
-        for it in range(7):
+        def rise(f):
             pr = predict_fire(hw, S1.model_copy(update=dict(heat_factor=f)), fast=True, suggest_backpressure=False)
-            if not pr.ok:
-                f *= 0.7
-                continue
-            last = pr
-            r = pr.coolant["rise"]
-            if abs(r - rise_m) < 0.3:
-                break
-            f = f * rise_m / r
-        if last is None:
-            notes.append("heat-load factor not inferred: every trial point was infeasible")
+            return pr.coolant["rise"] if pr.ok else None
+        h = match_heat(rise, rise_m)
+        if h["factor"] is None:
+            notes.append("NOT CHECKED: heat-load factor not inferred, " + h["why"] + ". The factor scales convection only: gas radiation stays as it is")
         else:
-            inf.heat_factor, inf.heat_method = float(f), f"coolant temperature rise {rise_m:.1f} K matched (predicted {last.coolant['rise']:.1f} K)"
-            if f > 1.0:
+            inf.heat_factor, inf.heat_method = h["factor"], f"coolant temperature rise {rise_m:.1f} K matched (predicted {h['rise']:.1f} K)"
+            if h["factor"] > 1.0:
                 inf.flags.append("inferred heat-load factor above 1: the model under-predicts this fire (not seen in the held fires)")
     elif infer_heat:
         notes.append("heat-load factor not inferred: no measured coolant temperature rise above 5 K")
