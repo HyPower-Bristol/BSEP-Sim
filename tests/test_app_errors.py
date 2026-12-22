@@ -23,7 +23,7 @@ const ctx = {{}}; vm.createContext(ctx);
 vm.runInContext(src + ';globalThis.out = [kd("", 6, 3), ku(""), kd("P", 4e6) + " " + ku("P")];', ctx);
 console.log(JSON.stringify(ctx.out));
 """
-    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert json.loads(out) == ["6.000", "", "40.0 bar"]
 
 
@@ -76,5 +76,5 @@ def test_channel_problem_shows_its_message():
     body = src[src.index("  FIX.problem = s => {"):]
     body = body[:body.index("\n  };") + 5]
     js = "const FIX = {}, nf = (v, d) => v.toFixed(d);" + body + "console.log(JSON.stringify([FIX.problem({x_mm: 1, message: 'no channel floor'}), FIX.problem('Circuit 1: no roof')]))"
-    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert json.loads(out) == ["No channel floor", "No roof"]

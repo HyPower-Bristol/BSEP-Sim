@@ -24,6 +24,9 @@ from dataclasses import dataclass
 import numpy as np
 
 
+L_CYL_MAX = 1e5     # cylinder length over throat radius: _join merges points 1e-9 of the length apart, so a longer one loses the throat
+
+
 def cone_length(r_t, eps, r2, alpha):
     """Huzel & Huang Eq (4-7)."""
     return (r_t * (math.sqrt(eps) - 1.0) + r2 * (1.0 / math.cos(alpha) - 1.0)) / math.tan(alpha)
@@ -170,5 +173,8 @@ def l_cyl_for_lstar(l_star, **kw):
     base = build(l_cyl=0.0, **kw)
     v_need = l_star * math.pi * kw["r_t"] ** 2 - base.chamber_volume()
     if v_need < 0:
-        raise ValueError("convergent section alone exceeds the target L*")
-    return v_need / (math.pi * kw["r_c"] ** 2)
+        raise ValueError(f"L* (chamber.l_star) of {l_star:.3g} m is too short: the convergent section alone exceeds it, at {base.l_star():.3g} m")
+    l_cyl = v_need / (math.pi * kw["r_c"] ** 2)
+    if not l_cyl <= L_CYL_MAX * kw["r_t"]:
+        raise ValueError(f"L* (chamber.l_star) of {l_star:.3g} m is too long: the cylinder would be {l_cyl:.3g} m, over {L_CYL_MAX:.0e} throat radii")
+    return l_cyl

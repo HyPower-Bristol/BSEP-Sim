@@ -323,6 +323,27 @@ def test_nozzle_inputs_at_limits_and_invalid_give_results_or_a_message(d, contou
             assert not gaps and len(r["geometry"]["contour_x_mm"]) > 10 and None not in r["geometry"]["contour_r_mm"], (path, v, gaps)
 
 
+@pytest.mark.parametrize("contour", CONTOURS)
+def test_extreme_chamber_lengths_name_the_input(d, contour):
+    """L* of 1e300 m merged the whole throat into one point and the server failed with an IndexError."""
+    base = inputs.apply_patch(d, {"cooling": None, "chamber.divergent": contour, **CONTOURS[contour]})
+
+    def run(v):
+        cfg, errs = inputs.validate(inputs.apply_patch(base, {"chamber.l_star": v}))
+        assert cfg is not None, errs
+        return compute.tier1(cfg)
+
+    for v in (1e-300, 1e-3, 0.05, 1e5, 1e8, 1e16, 1e300, 1.7e308):
+        with pytest.raises(ValueError, match=r"chamber\.l_star.* too (short|long)"):
+            run(v)
+    usual = run(1.0)
+    for v in (0.3, 10.0, 1000.0):
+        r = run(v)
+        assert r["geometry"]["l_star"] == pytest.approx(v, rel=1e-3)
+        assert r["perf"]["pe_over_psep"] == pytest.approx(usual["perf"]["pe_over_psep"], rel=1e-9)
+        assert sum(x > 0 for x in r["geometry"]["contour_x_mm"]) == sum(x > 0 for x in usual["geometry"]["contour_x_mm"])
+
+
 def test_ws_validation_and_states_errors(server, d):
     out = asyncio.run(_collect(server, [dict(type="patch", v=1, config=d, patch={"operating.pc": -5})], lambda m: m["type"] in ("validation", "tier1")))
     assert out[-1][1]["type"] == "validation" and out[-1][1]["errors"][0]["path"] == "operating.pc"
