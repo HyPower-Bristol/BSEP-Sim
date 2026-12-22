@@ -343,10 +343,13 @@ def parser():
     th.add_argument("--pc", type=float, nargs="+", required=True, help="chamber pressure(s), bar")
     th.add_argument("--workers", type=int, default=None)
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
-    ex = sub.add_parser("export", help="contour (CSV, DXF) and cooling-channel (CSV, DXF layers) export")
+    from bsep_sim.cad.cli import add_cli as _add_cad
+    _add_cad(sub)
+    ex = sub.add_parser("export", help="contour (CSV, DXF), cooling channels (CSV, DXF layers) and STL of the gas volume, liner and channels")
     ex.add_argument("config")
     ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
     ex.add_argument("--no-mirror", action="store_true", help="DXF: upper half only")
+    ex.add_argument("--no-stl", action="store_true", help="leave out gas.stl, liner.stl and channels.stl")
     sw = sub.add_parser("sweep", help="ideal CEA sweeps: O/F, Pc, area ratio grids (default) or a named kind with optimum and current point")
     sw.add_argument("config")
     sw.add_argument("--kind", default="grid", choices=["grid", "of", "pc", "eps", "altitude", "lstar", "throat", "burn", "nested"],
@@ -573,6 +576,9 @@ def main(argv=None):
                 raise
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    if a.cmd == "cad":
+        from bsep_sim.cad.cli import cli_main as _cad
+        return _cad(a)
     if a.cmd in ("optimise", "trade"):
         return _study(a)
     if a.cmd == "preset":
@@ -800,7 +806,13 @@ def _dispatch(a, cfg):
         for i, (k, ch) in enumerate(zip(cfg.cooling or [], chs)):
             export.write_csv(out / f"channels_c{i}.csv", export.channel_rows(
                 res.contour, ch, *sorted((_where(k.x_from, res.contour), _where(k.x_to, res.contour)))))
-        print(f"written to {out}: contour.csv, contour.dxf" + "".join(f", channels_c{i}.csv" for i in range(len(chs))))
+        stl = []
+        if not a.no_stl:
+            from bsep_sim.cad.surfaces import export_stl
+            stl = export_stl(cfg, out)
+        print(f"written to {out}: contour.csv, contour.dxf" + "".join(f", channels_c{i}.csv" for i in range(len(chs))) + "".join(f", {r['file']}" for r in stl))
+        for r in stl:
+            print(f"  {r['file']:<13} {r['volume_mm3'] / 1000:9.2f} cm3  {r['what']}")
     elif a.cmd == "sweep":
         if a.kind != "grid":
             return _sweep_kind(a, cfg)

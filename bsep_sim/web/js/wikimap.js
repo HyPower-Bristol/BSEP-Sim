@@ -171,6 +171,7 @@ const WIKIMAP = {
   'study-versions': ['models/optimise/#study-versions', 'Design versions: one per use of a study result, each one undoable edit.'],
   'nozzle-ext': ['models/nozzle-extension/#in-one-paragraph', 'Extending or cutting back the nozzle on the frozen hardware: thrust, Isp, separation, joint and cooling.'],
   'geo-export': ['models/geometry-export/', 'Contour and channel export as CSV and DXF.'],
+  'cad-parts': ['models/cad-parts/', 'The printable parts built from the design with PicoGK, and their checks.'],
   'picogk': ['models/geometry-export/', 'PicoGK parameter files.'],
   'mass-volumes': ['models/mass-volumes/', 'Dry mass of the cooled shell, metal and jacket volume, trapped coolant, purge and fill.'],
   'mass-trapped': ['models/mass-volumes/#mass-trapped', 'Coolant trapped in a full jacket, and the hold-up while flowing at the design point.'],

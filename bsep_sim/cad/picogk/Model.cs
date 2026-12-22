@@ -35,12 +35,16 @@ public interface IPart
     PicoGK.BBox3 Bounds { get; }
 }
 
-public sealed class Carved(IPart[] parts) : PicoGK.IImplicit
+/// <summary>All solids less all voids. Points more than `far` mm outside every solid skip the voids: the result max(s, -v) is at least s there, so the surface
+/// does not change (far must exceed the voxel field's narrow band, 3 voxels each side).</summary>
+public sealed class Carved(IPart[] parts, float far) : PicoGK.IImplicit
 {
     public float fSignedDistance(in Vector3 p)
     {
         float s = float.MaxValue, v = float.MaxValue;
-        foreach (var q in parts) { s = MathF.Min(s, q.Solid(p)); v = MathF.Min(v, q.Void(p)); }
+        foreach (var q in parts) s = MathF.Min(s, q.Solid(p));
+        if (s > far) return s;
+        foreach (var q in parts) v = MathF.Min(v, q.Void(p));
         return MathF.Max(s, -v);
     }
 }
