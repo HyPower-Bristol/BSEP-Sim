@@ -836,9 +836,11 @@ def injector(cfg, p, ctx):
             raise inputs.InputError([dict(path="elements", message="a list of 1 to 8 whole element counts")])
         return dict(task="injector", scan={str(n): d for n, d in design.element_count_scan(res, counts).items()})
     from bsep_sim.injector import drawing, wall_mixture
+    from bsep_sim.stability import high_frequency
     out = design.size(res)
     if cfg.injector is not None:
         out["wall_gas"] = wall_mixture.analyse(res, out, cfg.injector)
+        out["high_frequency"] = high_frequency.screen(res, out, cfg.injector)
     return dict(task="injector", drawing=drawing.views(out["geometry"]), **out)
 
 

@@ -61,6 +61,7 @@ const WIKIMAP = {
   'cstar-model-valid': ['models/injector-cstar-model/#validation', 'Predicted c* efficiency against the E4 fires (held out).'],
   'cstar-model-result': ['models/injector-cstar-model/', 'Predicted c* efficiency and its sensitivity to L*, element count and mixing.'],
   'stability': ['models/stability/#chug', 'Chug stability: the double dead-time model.'],
+  'high-frequency': ['models/stability-high-frequency/#the-model', 'Sensitive time lag against the acoustic modes of the chamber, with cavities and baffle rules. Unvalidated for this engine.'],
   'acoustics': ['models/stability/#acoustics', 'Chamber acoustic modes.'],
   'stress': ['models/structures-chamber/#stress-screen', 'Elastic stress screen of the wall.'],
   'allowables': ['models/structures-chamber/#allowables', 'IN718 strength, modulus and expansion data.'],

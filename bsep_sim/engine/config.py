@@ -17,6 +17,7 @@ from bsep_sim.injector.external import External
 from bsep_sim.injector.layout import Layout
 from bsep_sim.injector.types import Element, ElementType, check as _check_injector
 from bsep_sim.materials.liner import LINERS
+from bsep_sim.stability.high_frequency import HighFrequency
 
 
 class _M(BaseModel):
@@ -507,6 +508,8 @@ class Injector(_M):
     layout: Layout | None = Field(None, description="face layout, recess, tolerance, seals and ports (injector/layout.py)")
     external: External | None = Field(None, description="a finished injector to use in place of the sized one "
                                                         "(injector/external.py)")
+    high_frequency: HighFrequency | None = Field(None, description="inputs of the high-frequency instability screen, with "
+                                                 "cavities and baffles (stability/high_frequency.py)")
 
     @model_validator(mode="after")
     def _type_inputs(self):

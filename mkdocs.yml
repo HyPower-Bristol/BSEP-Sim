@@ -95,6 +95,7 @@ nav:
       - Structured injector output and external injectors: models/injector-geometry.md
       - Propellants (N2O, ethanol, blends, methane, RP-1): models/propellants.md
       - Combustion stability screening: models/stability.md
+      - High-frequency stability, cavities and baffles: models/stability-high-frequency.md
       - Engine API, CLI and UI: models/engine-api.md
       - Schema versions and migration of old files: models/schema.md
       - Browser app guide: ui.md

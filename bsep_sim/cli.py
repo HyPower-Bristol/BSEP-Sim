@@ -793,10 +793,14 @@ def _dispatch(a, cfg):
             spray.print_cli(d)
             geometry.print_cli(d)
         from bsep_sim.injector import wall_mixture
+        from bsep_sim.stability import high_frequency
         for n, d in out_all.items():
             if len(out_all) == 1 or cfg.injector.layout is None or not cfg.injector.layout.rings:
                 d["wall_gas"] = wall_mixture.analyse(res, d, cfg.injector.model_copy(update=dict(n_elements=n)))
+            d["high_frequency"] = high_frequency.screen(res, d, cfg.injector)
         if len(out_all) == 1:
+            high_frequency.print_cli(d["high_frequency"])
+            _flags(d["high_frequency"]["flags"])
             wall_mixture.print_cli(next(iter(out_all.values()))["wall_gas"])
             _flags(next(iter(out_all.values()))["wall_gas"]["flags"])
         _flags(next(iter(out_all.values()))["flags"])

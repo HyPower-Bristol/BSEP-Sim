@@ -78,7 +78,7 @@ Published lags (sources: [SP-194 note](../sources/injector/19720026079.md), [Fas
 
 ## Acoustics
 
-Rigid-wall cylinder, uniform sound speed: f = (c/2π) √((α_mn/R)² + (qπ/L)²), α from the zeros of J_m′ (1T 1.8412, 2T 3.0542, 3T 4.2012, 1R 3.8317), 1L = c/(2L). Sound speed from CEA equilibrium (equals √(γRT) with CEA γ). The convergent section and nozzle admittance are not modelled, so L is an effective length chosen by the caller.
+Rigid-wall cylinder, uniform sound speed: f = (c/2π) √((α_mn/R)² + (qπ/L)²), α from the zeros of J_m′ (1T 1.8412, 2T 3.0542, 3T 4.2012, 1R 3.8317), 1L = c/(2L). Sound speed from CEA equilibrium (equals √(γRT) with CEA γ). The convergent section and nozzle admittance are not modelled, so L is an effective length chosen by the caller. Growth of the modes is screened on [its own page](stability-high-frequency.md).
 
 | Case | Mode | Predicted Hz | Measured Hz | Measured/predicted |
 |---|---|---|---|---|
