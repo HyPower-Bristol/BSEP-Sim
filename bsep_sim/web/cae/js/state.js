@@ -70,6 +70,17 @@
   const num = v => typeof v === 'number' && isFinite(v);
   const lim = (t, name) => { const l = (t && t.limit_defs) || {}; return l[name]; };
 
+  /* status from a block's own checks. x: [{ name, must, run: null | { busy, err, verdict, why } }], one for each task that checks the block. A task that must run and has
+     not leaves the block Not run. Nothing here passes on the block being present */
+  function ownChecks(x) {
+    const st = (status, why, word) => ({ status, why, word }), done = (x || []).filter(k => k.run && !k.run.busy), bad = done.find(k => k.run.err || k.run.verdict === 'fail');
+    if (bad) return st('fail', bad.run.err || bad.run.why);
+    const gap = (x || []).filter(k => k.must && !done.includes(k));
+    if (!x || !x.length || gap.length) return st('idle', 'Not run' + (gap.length ? ': ' + gap.map(k => k.name).join(', ') : ''), 'Not run');
+    const nc = done.find(k => k.run.verdict !== 'ok'); if (nc) return st('warn', nc.run.why || 'Not checked', 'Part checked');
+    const rest = x.filter(k => !done.includes(k)); if (rest.length) return st('warn', 'Not run: ' + rest.map(k => k.name).join(', '), 'Part checked');
+    return st('pass', 'Checked');
+  }
   function stageStatus(id, m) {
     const c = m.cfg || {}, t1 = m.t1, t2 = m.t2, reasons = [];
     const cool = Array.isArray(c.cooling) && c.cooling.length ? c.cooling[0] : null;
@@ -146,11 +157,12 @@
           const f = t1.feed && t1.feed.fuel, margin = t2 && t2.summary && t2.summary.fuel_p_margin;
           if (f && f.mdot_ok === false) r = st('fail', 'Flow above the stand limit');
           else if (num(margin) && margin < 0) r = st('fail', 'No spare fuel pressure');
-          else r = st(t2 ? 'pass' : 'idle', t2 ? 'Run' : 'Waiting for Cooling');
+          else if (!t2) r = st('idle', 'Waiting for Cooling');
+          else r = c.feed_system ? ownChecks((m.own || {}).feed) : st('pass', 'Run');
         }
         break;
       }
-      case 'igniter': r = !c.igniter ? st('off', 'No igniter', 'Not set') : st(t1 ? 'pass' : 'idle', t1 ? 'Set' : 'Not run', t1 ? 'Set' : 'Not run'); break;
+      case 'igniter': r = !c.igniter ? st('off', 'No igniter', 'Not set') : !t1 ? st('idle', 'Not run', 'Not run') : ownChecks((m.own || {}).igniter); break;
       case 'make': {
         const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
         if (!cool) r = st('off', 'Not cooled', 'Not cooled');
@@ -230,6 +242,6 @@
     T('R.5', 'Report', { emb: 'report' }), T('R.5b', 'Datasheet', { emb: 'datasheet' }), T('R.6', 'Hand checks', { emb: 'hand' }), T('R.6b', 'Warnings', { emb: 'warnings' }), T('R.6c', 'Station data', { emb: 'stationdata' }), T('R.6d', 'Verification', { emb: 'verify' })
   ];
 
-  const API = { STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
+  const API = { ownChecks, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CAE_STATE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

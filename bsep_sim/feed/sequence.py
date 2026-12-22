@@ -12,7 +12,7 @@ from bsep_sim.feed import chill as C
 from bsep_sim.feed import gas as G
 from bsep_sim.feed import losses as L
 from bsep_sim.feed import system as S
-from bsep_sim.feed.transient import main_valve
+from bsep_sim.feed.transient import main_valve, stop_order
 
 BAR = 1e5
 WORD = {"fuel": "fuel", "ox": "oxidiser"}
@@ -76,24 +76,38 @@ def plan(res, fs, igniter=None, progress=None):
             ch = C.chill(q, sq.chill, "LOX", min(liq["ox"].T, CP.PropsSI("T", "P", sq.chill.p, "Q", 0, "Oxygen")), sides["ox"]["valve"], pa)
             t_chill = sq.chill.time or ch["time_min"]
             ch["time"] = sq.chill.time
-            if sq.chill.time is None:
+            leak = sq.chill.vent_cda * math.sqrt(2.0 * liq["ox"].rho * max(sq.chill.p - pa, 0.0))
+            if not ch["needed"]:
+                flags.append(f"No chill-down is needed: the metal starts at {sq.chill.T_start:.0f} K, at or below the {ch['T_sat']:.0f} K boiling point at {sq.chill.p / BAR:.1f} bar")
+            elif sq.chill.time is None:
                 flags.append(f"NOT CHECKED ox: no chill time is entered. The {ch['time_min']:.1f} s shown is a lower bound. Lines of 480 bores took 2 to 3 times "
                              "the bound in tests, and this one is shorter" if ch["L_over_D"] < 480 else
                              f"NOT CHECKED ox: no chill time is entered. The {ch['time_min']:.1f} s shown is a lower bound")
             elif sq.chill.time < ch["time_min"]:
                 flags.append(f"SEQUENCE ox: the chill time {sq.chill.time:.1f} s is below the {ch['time_min']:.1f} s lower bound")
-            if not sq.chill.metal:
+            else:
+                slow = C.slowest_measured(ch["L_over_D"])
+                if sq.chill.time < slow * ch["time_min"]:
+                    flags.append(f"NOT CHECKED ox: the chill time {sq.chill.time:.1f} s is {sq.chill.time / ch['time_min']:.1f} times the lower bound. Measured lines took up to {slow:.1f} times, "
+                                 f"{slow * ch['time_min']:.0f} s here, so the line may still be warm")
+                flags.append(f"NOT CHECKED ox: once the line is cold, liquid runs out of the vent at up to {leak:.2f} kg/s until the chill ends. This is not in the LOx used")
+            if ch["needed"] and not sq.chill.metal:
                 flags.append("NOT CHECKED ox: no valve body, filter or other lump of metal is entered, so the chill bound and the LOx it uses are too low")
-            if sq.chill.past_valve:
+            if ch["needed"] and sq.chill.past_valve:
                 flags.append("NOT CHECKED ox: the metal of the manifold and injector counts only where it is entered as a lump")
-            flags.append("The chill time is UNVALIDATED: end the chill on a temperature reading at the main valve")
+            if ch["needed"]:
+                flags.append("The chill time is UNVALIDATED: end the chill on a temperature reading at the main valve")
             left = q.tank.liquid * (1.0 - q.tank.unusable) - ch["use_max"] / liq["ox"].rho
             need = mdot["ox"] * sq.burn / liq["ox"].rho
             ch["tank_left"] = left
             if left < need:
                 flags.append(f"SEQUENCE ox: after a chill that uses up to {ch['use_max']:.2f} kg the tank holds {left * 1e3:.2f} L, the burn needs {need * 1e3:.2f} L")
+    f = fs.fuel.tank
+    left, need = f.liquid * (1.0 - f.unusable), mdot["fuel"] * sq.burn / liq["fuel"].rho
+    if left < need:
+        flags.append(f"SEQUENCE fuel: the tank gives {left * 1e3:.2f} L, the burn needs {need * 1e3:.2f} L")
     end = -sq.hold
-    if ch:
+    if ch and t_chill > 0:
         add("Chill-down", "ox", end - t_chill, end, bound=sq.chill.time is None)
         before = max(before, t_chill)
     for s in S.SIDES:
@@ -107,6 +121,8 @@ def plan(res, fs, igniter=None, progress=None):
         b = end - before if s == "ox" and ch and sq.chill.past_valve else end
         add("Purge", s, b - t, b)
         sides[s].update(purge=t, purge_gas=m, air_left=math.exp(-q.volumes))
+        if q.volumes < 3.0:
+            flags.append(f"SEQUENCE {s}: the purge before the start passes {q.volumes:g} line volumes and leaves {100 * math.exp(-q.volumes):.0f} % of the air. 3 volumes leave 5 %")
     # --- start
     off, delay = None, st.ignition_delay
     ready = st.ignition_at
@@ -114,6 +130,7 @@ def plan(res, fs, igniter=None, progress=None):
         from bsep_sim.igniter import model as M
         from bsep_sim.igniter.spec import Torch
         delay = igniter.delay or delay
+        flags += M.device_flags(igniter.device, pa)
         if isinstance(igniter.device, Torch):
             tm = M.torch(igniter.device, pa)[0]["times"]
             ready, off = tm["ready"], tm["off"]
@@ -135,9 +152,9 @@ def plan(res, fs, igniter=None, progress=None):
         e = getattr(st, s)
         add("Main valve opens", s, e.open_at, e.open_at + e.open_time)
         add("Fills to the chamber", s, e.open_at, sides[s]["arrives"])
-    both, first = max(sides[s]["arrives"] for s in S.SIDES), min(sides[s]["arrives"] for s in S.SIDES)
-    if ready is not None and ready > first:
-        flags.append(f"SEQUENCE: the igniter is ready at {ready * 1e3:.0f} ms, after the first propellant arrives at {first * 1e3:.0f} ms")
+    if ready is not None:
+        from bsep_sim.igniter.model import late
+        flags += late(ready, {s: getattr(st, s).open_at for s in S.SIDES}, {s: sides[s]["arrives"] for s in S.SIDES})
     if off is not None and off < u["t_ignition"]:
         flags.append("SEQUENCE: the igniter is off before the engine lights")
     lead = sides["fuel"]["arrives"] - sides["ox"]["arrives"]
@@ -159,14 +176,19 @@ def plan(res, fs, igniter=None, progress=None):
         add("Purge, gas", s, shut + t, shut + t + sweep[0])
         sides[s].update(push_out=t, push_pressure=p, liquid_left=vol[s] * liq[s].rho, after_gas=vol[s] * _rho(fs.gas, p, q.T) + sweep[1])
         if q.p < pc:
-            flags.append(f"SEQUENCE {s}: the purge supply is at {q.p / BAR:.0f} bar. It enters only after the chamber has fallen below that, and needs a check valve")
-    if "push_out" in sides["fuel"] and "push_out" in sides["ox"]:
+            flags.append(f"NOT CHECKED {s}: the purge supply is at {q.p / BAR:.0f} bar, below the chamber pressure. It enters only once the chamber has fallen below that, later than shown, and the line needs a check valve")
+    flags += [f"SEQUENCE: {x}" for x in stop_order(st)]
+    if "push_out" not in sides["fuel"] or "push_out" not in sides["ox"]:
+        flags.append("NOT CHECKED: without a purge on both sides the time the last liquid leaves is not calculated, so whether oxidiser still comes out after the fuel has ended is not known")
+    else:
         a, b = (next(x["end"] for x in ev if x["name"] == "Purge, liquid out" and x["side"] == s) for s in S.SIDES)
-        if abs(a - b) > 0.05:
-            flags.append(f"SEQUENCE: the {'fuel' if a > b else 'oxidiser'} is still coming out {abs(a - b):.2f} s after the other side is empty, and can burn at an O/F far from the design")
+        if b > a + 1e-3:
+            flags.append(f"SEQUENCE: the oxidiser still reaches the chamber {1e3 * (b - a):.0f} ms after the last of the fuel. Shut the oxidiser valve earlier or purge that side faster")
+        elif a - b > 0.05:
+            flags.append(f"SEQUENCE: the fuel is still coming out {a - b:.2f} s after the oxidiser side is empty, and can burn with air at the nozzle")
     flags.append("purge times take the liquid out as one plug: films and dead ends take longer, UNVALIDATED")
     ev.sort(key=lambda x: (x["start"], x["end"]))
-    return dict(events=ev, sides=sides, chill=ch, lead=lead, t_ignition=lit, t_90=u["t_90"], p_bound=u["p_bound"], screened=u["screened"], begins=ev[0]["start"], ends=max(x["end"] for x in ev), hold=sq.hold, burn=sq.burn, checks=_checks(res, fs, sides, liq, req, mdot, ch, pa, pc), flags=flags)
+    return dict(events=ev, sides=sides, chill=ch, lead=lead, t_ignition=lit, t_90=u["t_90"], p_bound=u["p_bound"], screened=u["screened"], begins=ev[0]["start"], ends=max(x["end"] for x in ev), hold=sq.hold, burn=sq.burn, checks=_checks(res, fs, sides, liq, req, mdot, ch, pa, pc), flags=list(dict.fromkeys(flags)))
 
 
 def _checks(res, fs, sides, liq, req, mdot, ch, pa, pc):
@@ -174,7 +196,7 @@ def _checks(res, fs, sides, liq, req, mdot, ch, pa, pc):
 
     def chk(q, sim, hand, unit, how):
         out.append(dict(quantity=q, sim=float(sim), hand=float(hand), unit=unit, ratio=float(hand) / float(sim), method=how))
-    if ch:
+    if ch and ch["needed"]:
         q = fs.sequence.chill
         w = q.vent_cda * q.p / math.sqrt(C.R_U / 31.9988e-3 * q.T_start) * 0.68473
         chk("Chill-down, lower bound", ch["time_min"], (ch["use_min"] - ch["fill"]) / w, "s", "gas made over the choked flow of the vent alone, no loss in the line")

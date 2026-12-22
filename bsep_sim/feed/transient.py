@@ -335,6 +335,19 @@ def run(hw, fs: FeedSystem, what="start", eta_cstar=None, progress=None, points=
                     arrive, t_lit, back, of_out, Lst)
 
 
+def stop_order(st):
+    """What the valve times of a stop do to the O/F: the oxidiser must not outlast the fuel. `st` is the start block."""
+    f, o = st.fuel, st.ox
+    f1, o1 = f.close_at + f.close_time, o.close_at + o.close_time
+    if o1 > f1 + 1e-9:
+        return [f"the oxidiser valve is shut {1e3 * (o1 - f1):.0f} ms after the fuel valve. The chamber runs oxidiser rich as it stops and can burn"]
+    marks = sorted({f.close_at, f1, o.close_at, o1})
+    for t in [0.5 * (a + b) for a, b in zip(marks, marks[1:])]:
+        if _tau(t, o.close_at, o.close_time, False) > _tau(t, f.close_at, f.close_time, False) + 1e-9:
+            return ["the fuel valve closes ahead of the oxidiser valve, so O/F rises while they shut"]
+    return []
+
+
 def ignition_bound(mass, cstar, gamma, volume, p_amb):
     """Pressure if `mass` of collected propellant burns at constant volume before any gas leaves: p_amb + m gamma (Gamma c*)^2 / V.
     R T_c = (Gamma c*)^2 at constant pressure and the constant-volume flame temperature is gamma T_c for a perfect gas."""
@@ -418,6 +431,9 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
                 flags.append("START: the chamber does not reach 90 % of its steady pressure in this run")
             else:
                 chk("Chamber pressure at the end of the run", pcs[-1], pc0, "Pa", "steady balance of engine and lines, solved without time steps")
+    if what == "stop":
+        flags += [f"STOP: {x}" for x in stop_order(st)]
+        flags.append("NOT CHECKED stop: the liquid left between the main valves and the chamber is not followed here, so which side ends last is not known. The test sequence works it out for purged lines")
     if of_out and what == "start":
         flags.append("O/F passes outside 0.7 to 3.6 with flow in the chamber: c* is held at the limit")
     flags.append("tank pressures are held, and gas trapped ahead of the liquid, chill-down and vaporising LOx are not modelled")

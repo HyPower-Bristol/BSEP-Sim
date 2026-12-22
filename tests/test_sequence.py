@@ -178,6 +178,92 @@ def test_what_is_left_out_is_said(res):
         Q.plan(res, system(burn=0.05))
 
 
+def torch(**dev):
+    from bsep_sim.igniter.example import EXAMPLE as IG
+    from bsep_sim.igniter.spec import IgniterStage
+    return IgniterStage(**{**IG, "device": {**IG["device"], **dev}})
+
+
+def valves(purges=True, **t):
+    """The demo system with the valve times of a side replaced: valves(ox=dict(close_at=0.15))."""
+    fs = system() if purges else system(purge_fuel=None, purge_ox=None)
+    st = fs.start.model_copy(update={s: getattr(fs.start, s).model_copy(update=v) for s, v in t.items()})
+    return fs.model_copy(update=dict(start=st))
+
+
+def test_stop_order_of_the_valves():
+    from bsep_sim.feed.transient import stop_order
+    order = lambda **t: stop_order(valves(**t).start)                                        # noqa: E731
+    assert stop_order(system().start) == []                                                  # demo: the oxidiser shuts first
+    assert "shut 150 ms after the fuel valve" in order(fuel=dict(close_at=0.0), ox=dict(close_at=0.15))[0]
+    assert "shut 980 ms after" in order(ox=dict(close_at=1.0))[0]
+    assert "closes ahead" in order(fuel=dict(close_at=0.0, close_time=0.1), ox=dict(close_at=0.05, close_time=0.05))[0]      # both shut at 100 ms
+    assert order(fuel=dict(close_at=0.0, close_time=0.0), ox=dict(close_at=0.0, close_time=0.0)) == []
+
+
+@pytest.mark.slow
+def test_oxidiser_after_the_fuel_is_flagged(res):
+    f = Q.plan(res, valves(fuel=dict(close_at=0.0), ox=dict(close_at=0.15)))["flags"]
+    assert any("150 ms after the fuel valve" in x for x in f) and any(x.startswith("SEQUENCE: the oxidiser still reaches the chamber") for x in f)
+    f = Q.plan(res, valves(purges=False, ox=dict(close_at=1.0)))["flags"]
+    assert any("980 ms after the fuel valve" in x for x in f) and any(x.startswith("NOT CHECKED: without a purge on both sides") for x in f)
+    f = Q.plan(res, system())["flags"]
+    assert not any("oxidiser valve is shut" in x or "oxidiser still reaches" in x for x in f)
+
+
+@pytest.mark.slow
+def test_the_igniter_checks_reach_the_sequence(res):
+    for dev, word in ((dict(fuel="H2", of=5.0, of_core=40.0), "NOT CHECKED spark"), (dict(spark_energy=1e-3), "NOT CHECKED spark"), (dict(fill_ox=None, fill_fuel=None), "NOT CHECKED: no volume is entered for the torch oxygen and fuel"),
+                      (dict(d_chamber=1e-3), "SPARK: pressure")):
+        assert any(x.startswith(word) for x in Q.plan(res, system(), torch(**dev))["flags"]), word
+    f = Q.plan(res, system(), torch())["flags"]
+    assert any("ms after the oxidiser main valve starts to open" in x for x in f) and not any(x.startswith("TIMING") for x in f)
+    f = Q.plan(res, system(), torch(fuel_open=0.1))["flags"]
+    assert any(re.match(r"TIMING: the igniter is ready at 128 ms, 6\d ms after the oxidiser reaches the chamber at 6\d ms", x) for x in f)
+
+
+def test_metal_at_the_boiling_point_needs_no_chill():
+    fs = FeedSystem(**EXAMPLE)
+    for T, need in ((101.0, False), (108.0, False), (112.0, True), (293.15, True)):          # LOx boils at 108.8 K at 5 bar
+        c = C.chill(fs.ox, fs.sequence.chill.model_copy(update=dict(T_start=T)), "LOX", 90.17, 2, 101325.0)
+        assert c["needed"] is need and c["time_min"] >= 0 and c["heat"] >= 0 and c["use_max"] >= c["use_min"] >= c["fill"] > 0
+        assert (c["time_min"] > 0) is need
+
+
+@pytest.mark.slow
+def test_the_sequence_without_a_chill_and_with_a_short_one(res):
+    o = Q.plan(res, system(chill=dict(T_start=101.0)))
+    assert not any(e["name"] == "Chill-down" for e in o["events"]) and any(x.startswith("No chill-down is needed") for x in o["flags"])
+    o = Q.plan(res, system(chill=dict(time=30.0)))                                           # 2.6 times the bound, tests took up to 3.1 times
+    assert any("so the line may still be warm" in x for x in o["flags"]) and any("runs out of the vent" in x for x in o["flags"])
+    assert not any("still be warm" in x for x in Q.plan(res, system(chill=dict(time=60.0)))["flags"])
+    f = Q.plan(res, system(burn=6.5, purge_fuel=dict(volumes=0.5)))["flags"]
+    assert any(x.startswith("SEQUENCE fuel: the tank gives") for x in f) and any("leaves 61 % of the air" in x for x in f)
+
+
+def test_slowest_measured_line_is_that_of_the_data():
+    with open(ROOT / "data/extracted/feed/19680009845_fig8_cooldown.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(x for x in f if not x.startswith("#")))
+    for bores, ratio in C.MEASURED:
+        r = [float(x["time"]) / cooldown(float(x["length"]), float(x["pressure"])) for x in rows if round(float(x["length"]) * FT / D) == bores]
+        assert max(r) == pytest.approx(ratio, abs=0.006), bores
+    assert C.slowest_measured(25) == 3.13 and C.slowest_measured(2000) == 1.43 and C.slowest_measured(1e4) == 1.33
+
+
+def test_huge_times_and_volumes_are_refused():
+    for k in (dict(burn=1e308), dict(hold=1e308), dict(purge_ox=dict(volumes=1e308)), dict(chill=dict(time=1e308)), dict(burn=math.inf)):
+        with pytest.raises(ValueError):
+            system(**k)
+
+
+def test_verdict_words():
+    from bsep_sim.feed.verdict import verdict
+    assert verdict([])["verdict"] == "ok" and verdict(["The start is UNVALIDATED"])["verdict"] == "ok"
+    assert verdict(["a", "NOT CHECKED: x"]) == dict(verdict="not checked", why="NOT CHECKED: x", count=1)
+    assert verdict(["NOT CHECKED: x", "TIMING: y", "START ox: z"]) == dict(verdict="fail", why="TIMING: y", count=2)
+    assert verdict(["STARTING is fine"])["verdict"] == "ok"
+
+
 @pytest.mark.slow
 def test_cli(tmp_path, capsys):
     from bsep_sim.cli import main

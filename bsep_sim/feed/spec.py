@@ -234,14 +234,14 @@ class Chill(_M):
     material: Literal["SS304", "AL6061"] = Field("SS304", description="material of the pipes")
     metal: list[Metal] = Field(default_factory=list)
     T_start: float = Field(293.15, gt=100, lt=350, description="temperature of the metal before the chill, K")
-    time: float | None = Field(None, gt=0, description="planned chill time, s (None: only the lower bound is known, and the chill is reported as not checked)")
+    time: float | None = Field(None, gt=0, le=86400, description="planned chill time, s (None: only the lower bound is known, and the chill is reported as not checked)")
 
 
 class Purge(_M):
     p: float = Field(gt=0, description="purge supply pressure, Pa abs")
     cda: float = Field(gt=0, description="effective area of the purge line, m2")
     T: float = Field(293.15, gt=0, description="K")
-    volumes: float = Field(gt=0, description="volumes of gas passed before the start and after the liquid is out")
+    volumes: float = Field(gt=0, le=1000, description="volumes of gas passed before the start and after the liquid is out")
 
 
 class Sequence(_M):
@@ -249,8 +249,8 @@ class Sequence(_M):
     chill: Chill | None = None
     purge_fuel: Purge | None = None
     purge_ox: Purge | None = None
-    hold: float = Field(ge=0, description="wait between the end of the chill and purge and the start command, s")
-    burn: float = Field(gt=0, description="start command to stop command, s")
+    hold: float = Field(ge=0, le=36000, description="wait between the end of the chill and purge and the start command, s")
+    burn: float = Field(gt=0, le=36000, description="start command to stop command, s")
 
 
 class FeedSystem(_M):

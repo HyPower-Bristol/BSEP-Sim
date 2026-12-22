@@ -75,7 +75,7 @@ def cli_main(a, cfg):
 
         def ms(v):
             return "-" if v is None else f"{v * 1e3:.1f} ms"
-        print(f"\nstart: igniter ready {ms(w['ready'])}, both propellants in the chamber {ms(w['both_arrive'])}, engine burns {ms(w['t_ignition'])}, "
+        print(f"\nstart: igniter ready {ms(w['ready'])}, fuel in the chamber {ms(w['arrives']['fuel'])}, oxidiser {ms(w['arrives']['ox'])}, engine burns {ms(w['t_ignition'])}, "
               f"90 % pressure {ms(w['t_90'])}, torch outlet no longer choked {ms(w['t_unchoke'])}, igniter off {ms(w['off'])}")
         flags += r.flags
         data["start"] = dict(times=w, summary=r.summary, t=r.t, series=r.series)

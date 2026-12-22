@@ -69,7 +69,11 @@ def torch(t: Torch, p_amb=101325.0):
         flags.append("The oxygen orifice is not choked: the torch chamber pressure changes the oxygen flow")
     d_or = {k: math.sqrt(4.0 * v / t.cd / math.pi) for k, v in cda.items()}
     # spark
-    cold = cold_flow(t, At, cda["ox"], cda["core"], p_amb)
+    try:
+        cold = cold_flow(t, At, cda["ox"], cda["core"], p_amb)
+    except ValueError as e:
+        raise ValueError(f"no flow through the torch before the spark can be found, supplies at {t.p_ox / BAR:.2f} and {t.p_fuel / BAR:.2f} bar and torch at {t.pc / BAR:.2f} bar. "
+                         "Raise the supply pressures") from e
     pd = cold["p"] * t.d_chamber
     lim, src, same = D.quench_limit(t.fuel, cold["of_core"], t.spark_energy)
     spark = dict(p_cold=cold["p"], of_core=cold["of_core"], pd=pd, limit=lim, margin=None if lim is None else pd / lim, source=src, same_fuel=same,
@@ -80,7 +84,7 @@ def torch(t: Torch, p_amb=101325.0):
         if pd < lim:
             flags.append(f"SPARK: pressure x diameter {pd / D.LBF_IN:.2f} lbf/in is below the {lim / D.LBF_IN:.2f} lbf/in ignition limit at core O/F {cold['of_core']:.1f}")
         elif pd < D.QUENCH_SCATTER * lim:
-            flags.append(f"SPARK: within {D.QUENCH_SCATTER:g} times the ignition limit, where some tests of the source did not light")
+            flags.append(f"The spark margin is small: within {D.QUENCH_SCATTER:g} times the ignition limit, where some tests of the source did not light")
         if not same:
             flags.append(f"The spark limit is UNVALIDATED for {t.fuel}. Its source: {src}")
     # heat and time
@@ -104,11 +108,43 @@ def torch(t: Torch, p_amb=101325.0):
                times=dict(arrive_ox=arrive["ox"], arrive_fuel=arrive["fuel"], mixed=mixed, lights=lights, ready=ready, off=t.off, tau_cold=tau_cold, tau_hot=tau_hot),
                p_unchoke=t.pc * G.critical_ratio(thr.gamma), pc=t.pc)
     if At >= math.pi / 4.0 * t.d_chamber ** 2 * 1.0001:
-        flags.append("The torch throat is wider than its chamber: raise the torch pressure or the chamber diameter")
+        flags.append("TORCH: the throat is wider than its chamber: raise the torch pressure or the chamber diameter")
     if w["coolant"] > 0 and t.eta_cstar > D.ETA_TESTED[1]:
         flags.append(f"c* efficiency {t.eta_cstar:.2f} is above the {D.ETA_TESTED[0]:.2f} to {D.ETA_TESTED[1]:.2f} measured on a fuel-cooled oxygen/ethanol torch (CR-171884 Table XVIII)")
     flags.append("NOT CHECKED: the torch wall, no cooling or run time limit is calculated")
     return out, mix, flags
+
+
+def device_flags(dev, p_amb):
+    """What the igniter's own checks say, for every calculation that uses its times."""
+    if isinstance(dev, Torch):
+        return torch(dev, p_amb)[2]
+    flags = []
+    if not dev.source:
+        flags.append("NOT CHECKED: the igniter energy has no source. Name the supplier's sheet or the test")
+    if not dev.delay:
+        flags.append("NOT CHECKED: the time from command to full output is 0, so the igniter is ready later than shown")
+    return flags
+
+
+WORD = dict(fuel="fuel", ox="oxidiser")
+
+
+def late(ready, opens, arrives):
+    """Flags for an igniter ready at `ready`: against the first propellant in the chamber, both of them, and the first main valve. Both dicts are by side."""
+    got = {s: t for s, t in arrives.items() if t is not None}
+    flags = []
+    if len(got) < 2:
+        flags.append("NOT CHECKED: " + " and ".join(WORD[s] for s in arrives if s not in got) + " does not reach the chamber in this run, so the igniter time is not fully compared")
+    first = min(got, key=got.get, default=None)
+    if first and ready > got[first]:
+        flags.append(f"TIMING: the igniter is ready at {ready * 1e3:.0f} ms, {1e3 * (ready - got[first]):.0f} ms after the {WORD[first]} reaches the chamber at {got[first] * 1e3:.0f} ms")
+        if len(got) == 2 and ready > max(got.values()):
+            flags.append(f"TIMING: the igniter is ready {1e3 * (ready - max(got.values())):.0f} ms after both propellants reach the chamber")
+    s = min(opens, key=opens.get)
+    if ready > opens[s] and not flags:
+        flags.append(f"The igniter is ready {1e3 * (ready - opens[s]):.0f} ms after the {WORD[s]} main valve starts to open. If it fails to light, propellant is already on its way to the chamber")
+    return flags
 
 
 def published():
@@ -133,10 +169,8 @@ def assess(res, stage: IgniterStage):
         power = None if heat is None else heat * dev.mdot
         ready, off, mdot = tor["times"]["ready"], dev.off, dev.mdot
     else:
-        flags, tor, heat = [], None, None
+        flags, tor, heat = device_flags(dev, o.p_amb), None, None
         power, ready, off, mdot = dev.energy / dev.duration, dev.fire_at + dev.delay, dev.fire_at + dev.delay + dev.duration, (dev.mass / dev.duration if dev.mass else None)
-        if not dev.source:
-            flags.append("NOT CHECKED: the igniter energy has no source. Name the supplier's sheet or the test")
     need = None
     if T_ig:
         try:
@@ -204,12 +238,10 @@ def start(hw, fs, stage: IgniterStage, progress=None):
         ready, off, p_no = dev.fire_at + dev.delay, dev.fire_at + dev.delay + dev.duration, None
     st = fs.start.model_copy(update=dict(ignition_at=ready, ignition_delay=stage.delay or None))
     r = X.run(hw, fs.model_copy(update=dict(start=st)), "start", progress=progress)
-    s, flags = r.summary, []
-    first = [d["arrives"] for d in s["sides"].values()]
-    both = None if None in first else max(first)
-    out = dict(ready=ready, off=off, both_arrive=both, lead=None if both is None else both - ready, t_ignition=s["t_ignition"], t_90=s["t_90"], p_unchoke=p_no, t_unchoke=None)
-    if both is not None and ready > both:
-        flags.append(f"TIMING: the igniter is ready {1e3 * (ready - both):.0f} ms after both propellants reach the chamber")
+    s, at = r.summary, {k: d["arrives"] for k, d in r.summary["sides"].items()}
+    flags = late(ready, {k: getattr(fs.start, k).open_at for k in at}, at)
+    both = None if None in at.values() else max(at.values())
+    out = dict(ready=ready, off=off, arrives=at, both_arrive=both, lead=None if both is None else both - ready, t_ignition=s["t_ignition"], t_90=s["t_90"], p_unchoke=p_no, t_unchoke=None)
     if s["t_ignition"] is not None and off < s["t_ignition"]:
         flags.append("TIMING: the igniter is off before the engine lights")
     if p_no is not None:
@@ -218,5 +250,5 @@ def start(hw, fs, stage: IgniterStage, progress=None):
             out["t_unchoke"] = over[0]
             if off > over[0]:
                 flags.append(f"TIMING: the engine pressure passes {p_no / BAR:.1f} bar at {over[0] * 1e3:.0f} ms while the torch is on: chamber gas can enter the torch without a purge")
-    r.flags = flags + r.flags
+    r.flags = list(dict.fromkeys(flags + device_flags(dev, hw.config.operating.p_amb) + r.flags))
     return r, out
