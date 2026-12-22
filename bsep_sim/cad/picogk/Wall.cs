@@ -243,7 +243,17 @@ public sealed class Wall
             if (sl > -0.6f)
             {
                 float endS = 1e3f;
-                if (atHead) endS = MathF.Min(zc - p.HeadEnd, -((mm - mTop) / cb + dc * sb));
+                if (atHead)
+                {
+                    float nc = 0f;                            // middle of the branch this point is in: the square cut is taken about its own centre line
+                    if (q is not null)
+                    {
+                        var (bot, top) = Div(q, sA, ww, pitch);
+                        float shift = liftS - MathF.Max(yy - (hh - cham), 0f) * g2;
+                        if (n < 0.5f * (bot + top + shift)) nc = Low(q, sA, ww, pitch) + ww / 2;
+                    }
+                    endS = MathF.Min(zc - p.HeadEnd, -((mm - mTop) / cb + dc * sb + nc * tb));
+                }
                 else if (atExit) endS = MathF.Min((zc - (L - p.ExitSlot - MathF.Max(yy - hh, 0f) * (At(rl, L) - At(r, L)) / At(t, L) * p.T)) * cosT, ceil);
                 v = MathF.Max(v, MathF.Min(Void1(q, sA, n, sl, ww, liftS, pitch, 0f, drop), endS));
             }
