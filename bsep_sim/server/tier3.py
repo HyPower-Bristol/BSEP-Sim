@@ -18,7 +18,7 @@ import numpy as np
 from bsep_sim.engine import analysis as an
 from bsep_sim.materials.registry import NoData
 from bsep_sim.server import compute, inputs, prep
-from bsep_sim.textio import data_name, input_file, private_data
+from bsep_sim.textio import data_name, in_data, input_file, private_data
 
 
 class NotAvailable(RuntimeError):
@@ -479,8 +479,8 @@ def after_fire(cfg, p, ctx):
     prediction and infer what it says (engine.offdesign.compare_fire); with `next`, re-predict a planned fire with the inferred values."""
     from bsep_sim.engine import offdesign as od
     rel = str(p.get("path") or "")
-    f = input_file(rel, working_dir=False).resolve()
-    if not inputs.in_data(f) or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
+    f = input_file(rel, working_dir=False)
+    if not in_data(f) or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
         raise inputs.InputError([dict(path="path", message="choose a .csv or .h5 file inside the data/ folder")])
     p_amb = float(p.get("p_amb", 101325.0))
     label = str(p.get("label") or f.stem)[:80]
@@ -508,8 +508,8 @@ def ael_channels(cfg, p, ctx):
     """The channels of one AEL HDF5 file under data/ (id, recorded name, units), for the channel-mapping step of After the fire."""
     from bsep_sim.data import ael
     rel = str(p.get("path") or "")
-    f = input_file(rel, working_dir=False).resolve()
-    if not inputs.in_data(f) or not f.is_file() or f.suffix.lower() not in (".h5", ".hdf5"):
+    f = input_file(rel, working_dir=False)
+    if not in_data(f) or not f.is_file() or f.suffix.lower() not in (".h5", ".hdf5"):
         raise inputs.InputError([dict(path="path", message="choose an .h5 file inside the data/ folder")])
     try:
         with ael.AELFile(f) as a:

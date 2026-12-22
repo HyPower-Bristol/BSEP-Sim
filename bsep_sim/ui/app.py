@@ -31,12 +31,13 @@ from bsep_sim.ui.common import (C1, C2, C3, C4, INK, MUTED, UI_CSS, Status, flag
                                 hand_checks, kpi, plot, run_task, severity, short_error)  # noqa: F401  (severity is used by tests via ui.app)
 from bsep_sim.ui.form import SchemaForm, fmt, label_for
 from bsep_sim.ui import options as opt
+from bsep_sim.textio import EXAMPLES, WORK
 from bsep_sim.ui.theme import QUASAR, STATUS_COLOUR, TABLE_WRAP
 from bsep_sim.ui.options import T_MELT, T_STRENGTH_END, temp_colour, wall_limits
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIGS = ROOT / "configs"
-STUDY = ROOT / "runs"
+CONFIGS = EXAMPLES
+STUDY = WORK / "runs"
 DEFAULT_ENGINE = "demo_3kN_40bar"
 MAX_KEPT = 12
 

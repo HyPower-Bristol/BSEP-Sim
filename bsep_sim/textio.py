@@ -8,7 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = ROOT / "bsep_sim/tables"           # the published tables the models read, shipped in the wheel
-WORK = ROOT if (ROOT / "pyproject.toml").is_file() else Path.cwd()          # runs/ goes in the checkout, or here for a wheel
+CHECKOUT = (ROOT / "pyproject.toml").is_file()                             # False when installed from a wheel
+WORK = ROOT if CHECKOUT else Path.cwd()     # holds runs/, designs/ and data/: the clone, or the folder a wheel is started in
+EXAMPLES = ROOT / "configs" if CHECKOUT else ROOT / "bsep_sim/examples"     # the example engines (setup.py copies them into the wheel)
 GAS_SIDE = "data/gas_side/"                 # how configs name the heat-load tables in TABLES / "gas_side"
 
 
@@ -24,16 +26,36 @@ def private_data() -> Path:
     """The folder with the data that is not public, laid out like data/ (r2s_drive/, validation/r2s26_*.csv). Set it with
     the environment variable BSEP_DATA_PRIVATE. Without it, the repository's own data/ folder is used."""
     v = os.environ.get("BSEP_DATA_PRIVATE")
-    return Path(v).expanduser() if v else ROOT / "data"
+    return Path(v).expanduser() if v else WORK / "data"
 
 
 def data_name(path) -> str:
     """How a file in data/ or private_data() is named in the app and in configs: data/..., wherever the private folder is."""
+    base, p = _inside(path)
+    if base is None:
+        raise ValueError(f"{path} is in neither data/ nor the private data folder")
+    return "data/" + p.relative_to(base).as_posix()
+
+
+def _inside(path):
+    """(folder, path), both absolute, for a path in private_data() or data/, else (None, None). A link inside those folders may
+    lead anywhere, so the path is judged as it is written first. One with `..` in it is only judged by where it ends."""
+    bases = (private_data(), WORK / "data")
+    if ".." not in Path(path).parts:
+        p = Path(os.path.abspath(path))
+        for b in (Path(os.path.abspath(b)) for b in bases):
+            if b in p.parents:
+                return b, p
     p = Path(path).resolve()
-    for base in (private_data().resolve(), (ROOT / "data").resolve()):
-        if base in p.parents:
-            return "data/" + p.relative_to(base).as_posix()
-    raise ValueError(f"{path} is in neither data/ nor the private data folder")
+    for b in (b.resolve() for b in bases):
+        if b in p.parents:
+            return b, p
+    return None, None
+
+
+def in_data(path) -> bool:
+    """Is this path inside data/ or the private data folder?"""
+    return _inside(path)[0] is not None
 
 
 def input_file(path, working_dir=True) -> Path:
@@ -51,4 +73,6 @@ def input_file(path, working_dir=True) -> Path:
         q = private_data() / Path(*p.parts[1:])
         if q.exists():
             return q
+        if (WORK / p).exists():
+            return WORK / p
     return ROOT / p
