@@ -3,7 +3,7 @@
 """Pressure loss of each part of a liquid line, and the inverse sizing relations (docs/models/feed-system.md).
 
 Loss coefficients K refer to the velocity head rho v^2 / 2 at the stated bore. Table: Huzel and Huang, NASA SP-125, Table 7-4,
-UNVALIDATED until the entries are read against the document a second time (docs/models/feed-system.md, Checks). Pipe friction: Colebrook (heat/regen.py), 64/Re below Re 2300. Sudden enlargement: Borda-Carnot.
+read against the document twice (docs/models/feed-system.md, Verification). Pipe friction: Colebrook (heat/regen.py), 64/Re below Re 2300. Sudden enlargement: Borda-Carnot.
 """
 from __future__ import annotations
 

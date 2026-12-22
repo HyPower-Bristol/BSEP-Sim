@@ -109,6 +109,8 @@ class Operating(_M):
         for sel, blk in (("fuel", "user_fuel"), ("oxidizer", "user_oxidizer")):
             if (getattr(self, sel) == "USER") != (getattr(self, blk) is not None):
                 raise ValueError(f"{sel} USER and the block {blk} go together")
+        if self.oxidizer == "LOX" and self.ox_T is not None and self.ox_p is None:
+            raise ValueError("ox_T needs ox_p for LOX: give the injection pressure of the oxygen in Pa")
         if self.fuel_water and self.fuel not in ("IPA", "ETHANOL"):
             raise ValueError("fuel_water is defined for IPA and ETHANOL only")
         if self.frozen and self.freeze_eps is not None:
@@ -681,8 +683,8 @@ class EngineConfig(_M):
     cooling: list[Cooling] | None = Field(None, min_length=1)
     feed: "Feed | None" = None
     feed_system: FeedSystem | None = Field(None, description="tanks, lines, valves and pressurant bottle (bsep_sim.feed); used by `bsep feed` only")
-    manifold_shape: ManifoldShape | None = Field(None, description="shape of the jacket ring manifold (bsep_sim.feed.manifold); used by `bsep manifold` only")
-    igniter: IgniterStage | None = Field(None, description="igniter and its timing (bsep_sim.igniter); used by `bsep igniter` only")
+    manifold_shape: ManifoldShape | None = Field(None, description="shape of the jacket ring manifold (bsep_sim.feed.manifold); used by `bsep manifold` and the Feed stage")
+    igniter: IgniterStage | None = Field(None, description="igniter and its timing (bsep_sim.igniter); used by `bsep igniter` and the Igniter stage")
     structures: Structures | None = None
     film: Film | None = None
     deposit: Deposit | None = None

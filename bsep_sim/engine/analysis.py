@@ -412,6 +412,12 @@ def _nozzle(res):
                          f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg; ideal-nozzle check 1.000 with the transonic start, 0.999 with the uniform one, "
                          f"mass check {err:+.2%}). UNVALIDATED: no measurement held"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+    elif cfg.chamber.divergent == "cone":
+        lam = 0.5 * (1.0 + math.cos(math.radians(cfg.chamber.alpha_deg)))
+        cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, exit_pressure(res), o.p_amb, cfg.chamber.eps, lam)
+        res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
+        res.flags.append(f"divergence lambda {lam:.4f} of a {cfg.chamber.alpha_deg:g} deg cone, (1 + cos alpha) / 2, for flow from a point source. UNVALIDATED"
+                         + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
     elif cfg.chamber.divergent == "parabola":
         try:
             lam = performance.divergence_efficiency_sp125(cfg.chamber.l_frac, cfg.chamber.eps)
@@ -459,14 +465,15 @@ def performance_sweep(cfg: EngineConfig, of=None, pc=None, eps=None) -> list[dic
     """Ideal CEA performance over a grid of mixture ratios `of`, chamber pressures `pc` [Pa] and area ratios `eps`
     (each defaults to the config's value; any may be a list). Rows: c*, Isp_vac, Isp at p_amb (CEA 1-D ambient estimate)
     and their eta_c* delivered counterparts. Isp_sl_div / delivered figures need the contour: use `analyze`."""
-    o, c = cfg.operating, cfg.chamber
+    from bsep_sim.nozzle.performance import expansion_of
+    o, c, ex = cfg.operating, cfg.chamber, expansion_of(cfg)
     ls = lambda v, d: [d] if v is None else list(v) if hasattr(v, "__iter__") else [v]
     rows = []
     for pc_ in ls(pc, o.pc):
         for of_ in ls(of, o.of):
             for e in ls(eps, c.eps):
                 p = cea.performance(pc_, of_, e, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb, fuel_T=o.fuel_T,
-                                    **o.prop)
+                                    **ex, **o.prop)
                 rows.append(dict(pc_bar=pc_ / 1e5, of=of_, eps=e, tc_K=p.tc, cstar_ideal=p.cstar,
                                  isp_vac_ideal=p.isp_vac, isp_amb_ideal=p.isp_amb, amb_mode=p.amb_mode,
                                  cstar_delivered=o.eta_cstar * p.cstar, isp_amb_cea_etacstar=o.eta_cstar * p.isp_amb))

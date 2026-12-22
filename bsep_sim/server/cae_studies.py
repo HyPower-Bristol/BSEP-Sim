@@ -121,7 +121,7 @@ def st_opmap(cfg, p, ctx):
     lim = compute.merged_limits(None, cfg)
     return dict(task="st_opmap", points=pts, limit_K=(lim.get("T_wg_max") or {}).get("max"), limit_source=(lim.get("T_wg_max") or {}).get("source"),
                 coolant_note=_coolant_note(pts), wall_1d_note=_wall_note(pts, lambda r: (lim.get("T_wg_max") or {}).get("max")),
-                basis="Fixed hardware: each point is a full cooling march at that chamber pressure and O/F with the throat, channels and nozzle unchanged.")
+                basis="Each point is a full cooling march at that chamber pressure and O/F. The throat is sized again to keep the thrust, and the channels stay as they are.")
 
 
 # what a Range lists on each stage: key, label, unit kind of the app ("" = no unit), decimals (None = the kind's own)

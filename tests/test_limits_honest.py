@@ -402,3 +402,49 @@ def test_the_message_does_not_give_80_K_as_a_bound():
 def test_the_reynolds_limit_has_a_source():
     page = (ROOT / "docs/models/regen-cooling.md").read_text(encoding="utf-8")
     assert "NACA Report 1020" in page and "humble1951measurements" in (ROOT / "docs/references.bib").read_text(encoding="utf-8")
+
+
+# --- faults found while the wiki was checked against the code (#44) -----------------------------------------------------
+
+def _bare(**kw):
+    c = cfg()
+    return c.model_copy(update=dict(cooling=None, structures=None, transient=None, injector=None, losses=None, **kw))
+
+
+def test_a_cone_has_its_divergence_loss():
+    from bsep_sim.engine.analysis import analyze, exit_pressure
+    c = _bare()
+    c = c.model_copy(update=dict(chamber=c.chamber.model_copy(update=dict(divergent="cone", alpha_deg=15.0))))
+    r = analyze(c)
+    lam = (1 + math.cos(math.radians(15))) / 2                                      # 0.98296: the textbook value of a 15 degree cone
+    assert r.summary["lambda_div"] == pytest.approx(lam) == pytest.approx(0.98296, abs=1e-5)
+    pe, pc, eps = exit_pressure(r), c.operating.pc, c.chamber.eps                   # the momentum part of the thrust is what the angle costs
+    assert r.summary["cf_sl_div"] == pytest.approx(lam * (r.perf.cf_vac - pe / pc * eps) + (pe - c.operating.p_amb) / pc * eps, rel=1e-6)
+
+
+def test_lox_temperature_without_a_pressure_is_refused():
+    from bsep_sim.engine.config import Operating
+    d = cfg().operating.model_dump()
+    with pytest.raises(ValueError, match="ox_T needs ox_p"):
+        Operating(**{**d, "ox_T": 95.0})
+    assert Operating(**{**d, "ox_T": 95.0, "ox_p": 50e5}).ox_T == 95.0
+
+
+def test_the_grid_sweep_has_the_options_of_the_engine():
+    from bsep_sim.engine.analysis import analyze, performance_sweep
+    c = _bare()
+    c = c.model_copy(update=dict(operating=c.operating.model_copy(update=dict(finite_area=True, freeze_eps=1.5))))
+    row, p = performance_sweep(c)[0], analyze(c).perf
+    assert (row["cstar_ideal"], row["isp_vac_ideal"]) == pytest.approx((p.cstar, p.isp_vac), rel=1e-9)
+    assert abs(row["cstar_ideal"] / performance_sweep(_bare())[0]["cstar_ideal"] - 1) > 3e-3
+
+
+def test_a_roof_away_from_the_throat_reads_not_checked():
+    from bsep_sim.engine import analysis
+    from bsep_sim.heat import wall_section
+    c = cfg()
+    k = c.cooling[0].model_copy(update=dict(helix_points=[(-16.0, 55.0), (-2.4, 5.0), (0.0, 0.0), (4.6, 55.0)], roof_overhang_deg=45.0))
+    r = analysis.analyze(c.model_copy(update=dict(cooling=[k], n_stations=30, structures=None, transient=None, injector=None, losses=None)))
+    ch = r.circuits[0]["channels"]
+    assert not any(ch.roof_facets(0.0)[:2]) and any(any(ch.roof_facets(x)[:2]) for x in (-0.15, 0.055))
+    assert "roof angle" in wall_section.why_not(r.circuits[0])

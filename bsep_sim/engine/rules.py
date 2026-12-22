@@ -67,7 +67,7 @@ def check(res):
                 re.append(s.rho * float(a["velocity"][j]) * dh / s.mu)
             u += list(a["velocity"])
             p += list(a["p"])
-        out.append(_row(f"Lowest coolant Reynolds number ({tag})", min(re), "-", 1.0e4, None, "usual lower limit of Dittus-Boelter (Incropera and DeWitt, textbook, not held)", "below it the coolant coefficient is overestimated"))
+        out.append(_row(f"Lowest coolant Reynolds number ({tag})", min(re), "-", 1.0e4, None, "lower limit of Dittus-Boelter, tube measurements in NACA Report 1020", "below it the coolant coefficient is overestimated"))
         pc = {"IPA": 47.64e5}.get(k["cfg"].coolant) or _critical(k["cfg"].coolant)
         if pc:
             r = min(p) / pc

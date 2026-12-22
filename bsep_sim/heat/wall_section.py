@@ -154,8 +154,8 @@ def why_not(circuit):
     k, ch = circuit["cfg"], circuit["channels"]
     if k.layout != "single":
         return f"layout {k.layout}: neighbouring channels carry coolant at different temperatures"
-    g1, g2, _ = ch.roof_facets(0.0)
-    if ch.fillet or g1 or g2:
+    x = [float(v) for leg in circuit.get("legs", []) for v in leg.arrays()["x"]] or [0.0]
+    if ch.fillet or any(any(ch.roof_facets(v)[:2]) for v in x):          # a helix that varies can need a roof away from the throat
         return "channels with a roof angle or corner fillets, the section is rectangular"
     return None
 
