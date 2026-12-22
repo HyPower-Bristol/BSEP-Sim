@@ -92,7 +92,7 @@ def cli_main(a):
     (out / "results.xlsx").write_bytes(export.to_xlsx(rec, res))
     write_map(out / "map.yaml", cmap)
     if a.series:
-        (out / "series.csv").write_text(export.series_csv(rec), encoding="utf-8")
+        (out / "series.csv").write_text(export.series_csv(rec, res), encoding="utf-8")
     _flags(res["flags"])
     print(f"\nwritten to {out}")
     return 0

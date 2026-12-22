@@ -101,6 +101,6 @@
     if (b.dataset.tdrm) { const [t, n] = JSON.parse(b.dataset.tdrm); s.map.markers = s.map.markers.filter(x => !(x.t === t && x.name === n)); b.blur(); read(); }
     if (id === 't9Save') { try { const r = await engine.run('testdata_maps', { save: s.map }); s.maps = r.maps; q('#t9Msg').textContent = 'Saved as ' + s.map.name + '.'; N.fillIn(); } catch (er) { q('#t9Msg').textContent = er.message; } }
     if (b.dataset.tdx) { const m = q('#t9XMsg'); m.textContent = 'Writing.'; try { const r = await engine.run('testdata_export', Object.assign({ format: b.dataset.tdx }, params())); if (r.base64) saveBlob(new Blob([Uint8Array.from(atob(r.base64), c => c.charCodeAt(0))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), r.name); else saveText(r.text, r.name); m.textContent = r.name + ' written.'; } catch (er) { m.textContent = er.message; } }
-    if (id === 't9Cmp') { const a = TM.af, d = (get() || {}).d; a.path = s.path; a.map = JSON.parse(JSON.stringify(s.map)); a.win = d.window; a.pamb = s.pamb; a.throat = s.throat; a.t = null; TM.select('T6'); setTimeout(() => TM.nodes.T6.go(), 60); }
+    if (id === 't9Cmp' && s.pamb == null) q('#t9XMsg').textContent = 'Enter the ambient pressure first: the predicted thrust depends on it.'; else if (id === 't9Cmp') { const a = TM.af, d = (get() || {}).d; a.path = s.path; a.map = JSON.parse(JSON.stringify(s.map)); a.win = d.window; a.pamb = s.pamb; a.throat = s.throat; a.t = null; TM.select('T6'); setTimeout(() => TM.nodes.T6.go(), 60); }
   });
 })(CAE);

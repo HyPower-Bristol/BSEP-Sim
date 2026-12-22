@@ -483,10 +483,12 @@ def after_fire(cfg, p, ctx):
     mapped = None
     if p.get("map"):
         from bsep_sim.data import daq
-        mapped, read = _testdata_tasks._analyse(dict(p, p_amb=float(p.get("p_amb", 101325.0))))
+        mapped, read = _testdata_tasks._analyse(p)
+        if mapped.p_amb is None:
+            raise inputs.InputError([dict(path="p_amb", message="give the ambient pressure of the day: the predicted thrust depends on it")])
     elif inputs.DATA.resolve() not in f.parents or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
         raise inputs.InputError([dict(path="path", message="choose a .csv or .h5 file inside the data/ folder")])
-    p_amb = float(p.get("p_amb", 101325.0))
+    p_amb = 101325.0 if p.get("p_amb") is None else float(p["p_amb"])
     label = str(p.get("label") or f.stem)[:80]
     h = _hardware(cfg, p)
     ctx.progress(0.1, "reading the fire")

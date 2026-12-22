@@ -38,6 +38,7 @@ UNITS = dict(pressure={f"{u}({k})": f for u, f in _P.items() for k in "ga"}, for
              temperature={"K": 1.0, "degC": 1.0, "degF": 5 / 9})
 VOLUME = ("L/s", "L/min", "m3/h", "gal/min")
 TIME = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "min": 60.0}
+LONG = 10.0                  # a file that needs more than this many grid steps for each of its samples has a wild time stamp
 GAP = 5.0                    # sample steps without data that count as a gap: left blank, never bridged
 RISE = 0.10                  # share of the pressure rise that marks ignition, and with CUT the end of the burn. Conventions of this code
 CUT = 0.50
@@ -303,21 +304,30 @@ def load(path, cmap: ChannelMap, p_amb=None, name=None) -> Record:
     if (~good).any():
         flags.append(f"{int((~good).sum())} rows without a time are left out")
     raw = {(g, k): numbers(c.column, k)[good] for g in ("channels", "thermocouples", "other") for k, c in getattr(cmap, g).items()}
-    t = t[good]
+    t, row = t[good], np.nonzero(good)[0] + skip + 1                                         # row of the file, from 1 (blank lines are not counted)
     if len(t) < 3:
         raise ValueError("the file holds fewer than 3 samples with a time")
     d = np.diff(t)
     if (d < 0).any():
         i = int(np.argmax(d < 0))
-        raise ValueError(f"time runs backwards after {t[i]:.4g} s (sample {i + 2}). Split the file, or check the time unit")
+        raise ValueError(f"time runs backwards after {t[i]:.4g} s (row {row[i + 1]} of the file). Split the file, or check the time unit")
     if (d == 0).any():
-        keep = np.concatenate([[True], d > 0])
-        flags.append(f"{int((~keep).sum())} samples repeat the time of the one before and are left out")
-        t, raw = t[keep], {k: v[keep] for k, v in raw.items()}
+        first_ = np.nonzero(np.concatenate([[True], d > 0]))[0]                                # rows that share a time stamp are averaged, so each of them counts
+        many = np.diff(np.append(first_, len(t)))
+
+        def mean(v):
+            f = np.isfinite(v)
+            n = np.add.reduceat(f.astype(float), first_)
+            return np.divide(np.add.reduceat(np.where(f, v, 0.0), first_), n, out=np.full(len(first_), np.nan), where=n > 0)
+        flags.append(f"{int(many[many > 1].sum())} rows have the same time as another, up to {int(many.max())} at one time. They are averaged: {len(t)} rows give {len(first_)} values. The time stamps are coarser than the samples")
+        t, row, raw = t[first_], row[first_], {k: mean(v) for k, v in raw.items()}
         d = np.diff(t)
         if len(t) < 3:
             raise ValueError("the time column hardly changes: check the time column and its unit")
     dt = float(np.median(d))
+    if (t[-1] - t[0]) / dt > LONG * len(t):
+        i = int(np.argmax(d))
+        raise ValueError(f"the time jumps by {d[i]:.4g} s at row {row[i + 1]} of the file, from {t[i]:.6g} to {t[i + 1]:.6g} s, and the samples are {dt:.3g} s apart: check the time in that row. Split the file if the pause is real")
     if np.max(np.abs(d - dt)) > 1e-2 * dt:
         grid = t[0] + dt * np.arange(int(round((t[-1] - t[0]) / dt)) + 1)
         grid = _snap(grid, t, 0.02 * dt)
@@ -507,6 +517,8 @@ def measured(rec: Record, win, label=None):
     if win is None:
         raise ValueError("no steady window is found in this record: choose one")
     sel = (rec.t >= win[0]) & (rec.t <= win[1])
+    if rec.p_amb is None:
+        raise ValueError("the comparison needs the ambient pressure of the day, because the predicted thrust depends on it")
     m = Measured(label=label or Path(rec.file).stem, source=rec.file, window=tuple(win), p_amb=rec.p_amb)
     for k, v in rec.si.items():
         if np.isfinite(v[sel]).sum() >= 10:

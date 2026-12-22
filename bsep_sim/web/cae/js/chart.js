@@ -80,7 +80,7 @@
       cl.setAttribute('display', ''); cl.setAttribute('x1', sx(x)); cl.setAttribute('x2', sx(x)); const rows = [];
       cfg.series.forEach((s, j) => { const y = at(s, x); if (y == null) dots[j].setAttribute('display', 'none'); else { dots[j].setAttribute('display', ''); dots[j].setAttribute('cx', sx(x)); dots[j].setAttribute('cy', sy(y)); rows.push([s, y]); } });
       if (show) {
-        tip.innerHTML = '<div class="th">' + (cfg.tipTitle ? cfg.tipTitle(x) : fmt(x, 2)) + '</div>' + rows.map(r => '<div class="tr2"><i style="background:' + cv(r[0].c) + '"></i><span>' + r[0].n + '</span><b>' + fmt(r[1], cfg.dec == null ? (Math.abs(r[1]) >= 100 ? 0 : 1) : cfg.dec) + '</b><u>' + (cfg.unit || '') + '</u></div>').join('');
+        tip.innerHTML = '<div class="th">' + H(cfg.tipTitle ? cfg.tipTitle(x) : fmt(x, 2)) + '</div>' + rows.map(r => '<div class="tr2"><i style="background:' + cv(r[0].c) + '"></i><span>' + H(r[0].n) + '</span><b>' + fmt(r[1], cfg.dec == null ? (Math.abs(r[1]) >= 100 ? 0 : 1) : cfg.dec) + '</b><u>' + H(cfg.unit || '') + '</u></div>').join('');
         tip.classList.add('on'); const w = tip.offsetWidth, px = sx(x); tip.style.left = (px + 14 + w > W - 4 ? px - 14 - w : px + 14) + 'px'; tip.style.top = '8px';
       } else tip.classList.remove('on');
     };
@@ -102,6 +102,6 @@
 
   /* small bar list (utilisation, margins): rows [{n, v, max, c, text}] */
   C.bars = (host, rows) => {
-    host.innerHTML = rows.map(r => '<div style="display:flex;align-items:center;gap:8px;height:20px"><span style="width:190px;flex:none;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + H(String(r.n).replace(/<[^>]+>/g, '')) + '">' + r.n + '</span><span style="flex:1;height:8px;background:#e3e5e9;position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:' + Math.max(0, Math.min(100, r.v / r.max * 100)) + '%;background:' + cv(r.c || '--s1') + '"></i></span><b style="width:70px;text-align:right;font-weight:600">' + r.text + '</b></div>').join('');
+    host.innerHTML = rows.map(r => '<div style="display:flex;align-items:center;gap:8px;height:20px"><span style="width:190px;flex:none;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + H(r.n) + '">' + H(r.n) + '</span><span style="flex:1;height:8px;background:#e3e5e9;position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:' + Math.max(0, Math.min(100, r.v / r.max * 100)) + '%;background:' + cv(r.c || '--s1') + '"></i></span><b style="width:70px;text-align:right;font-weight:600">' + H(r.text) + '</b></div>').join('');
   };
 })(CAE);
