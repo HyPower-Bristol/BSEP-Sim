@@ -49,7 +49,7 @@ def element(spec, lbar_in=None):
 
 
 def load():
-    with open(E4 / "E4_hotfire_results.csv") as f:
+    with open(E4 / "E4_hotfire_results.csv", encoding="utf-8") as f:
         return {r["test"]: r for r in csv.DictReader(f)}
 
 
@@ -102,7 +102,7 @@ def run(write=True):
                             CdA_design_mm2=DESIGN_CDA[circuit]))
     if write:
         OUT.parent.mkdir(exist_ok=True)
-        with open(OUT, "w", newline="") as f:
+        with open(OUT, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)

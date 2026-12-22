@@ -40,7 +40,7 @@ def _state(T, p, rho):
 
 
 def run(path=ROOT / "data/extracted/props/stewart1991_O2_table11.csv"):
-    rows = [r for r in csv.DictReader(l for l in open(path) if not l.startswith("#"))]
+    rows = [r for r in csv.DictReader(l for l in open(path, encoding="utf-8") if not l.startswith("#"))]
     used, skipped, calc = [], 0, []
     for r in rows:
         T, p, rho = float(r["T_K"]), float(r["p_MPa"]) * 1e6, float(r["rho_mol_dm3"]) * 1e3
