@@ -26,7 +26,7 @@ USSA = {0.0: 101325.0, 5e3: 54048.0, 10e3: 26500.0, 20e3: 5529.3, 30e3: 1197.0}
 
 
 def cfg(chamber=None, cooling=None, **top):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector=None)
     d["chamber"].update(chamber or {})
     d["cooling"][0]["n_stations"] = 40
@@ -145,7 +145,7 @@ def test_geometry_trade_volumes(trade):
 
 def test_hot_throat_growth():
     """E23: free growth from the printed mean expansion of IN718, Pc at fixed flow from the area, thrust from the thrust equation."""
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(transient=None, losses=None, injector=None)
     d["cooling"][0]["n_stations"] = 40
     res = analysis.analyze(EngineConfig.model_validate(d))
@@ -165,7 +165,7 @@ def test_hot_throat_growth():
 def test_hand_calculations_of_every_example_line_up_or_are_explained():
     """L13: the list itself. Each row has a formula, its inputs, a band and a finite ratio, and none is left unexplained on an engine without a jacket."""
     for f in ("example_2kN_30bar_n2o_ipa", "example_2kN_30bar_lox_rp1"):
-        d = yaml.safe_load((ROOT / f"configs/{f}.yaml").read_text())
+        d = yaml.safe_load((ROOT / f"configs/{f}.yaml").read_text(encoding="utf-8"))
         d.update(cooling=None, structures=None, transient=None)
         rows = H.engine_checks(analysis.analyze(EngineConfig.model_validate(d)))
         assert len(rows) >= 12
@@ -177,12 +177,12 @@ def test_hand_calculations_of_every_example_line_up_or_are_explained():
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
 def test_unit_switch_of_the_app():
     """L15: the unit table of the app against the exact definitions (inch 0.0254 m, pound 0.45359237 kg, g0 9.80665 m/s2), and back again."""
-    src = (ROOT / "bsep_sim/web/js/core.js").read_text()
+    src = (ROOT / "bsep_sim/web/js/core.js").read_text(encoding="utf-8")
     block = re.search(r"const UNITS = \{.*?\n\};\nconst U = .*?\n.*?const KIND = \{.*?\n\};", src, re.S).group(0)
     code = "const ls={get:(k,d)=>d};" + block + """
 const out={};for(const [sel,opt] of [['p','psi'],['p','bar'],['t','C'],['t','K'],['l','in'],['l','mm'],['f','lbf'],['f','N'],['m','lb/s'],['m','kg/s']]){U[sel]=opt;
  for(const k in KIND){const v=KIND[k].to(4321.5);out[sel+opt+k]=[v,KIND[k].from(v),KIND[k].u()]}}console.log(JSON.stringify(out));"""
-    r = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
+    r = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     lbf = 0.45359237 * 9.80665
     want = dict(ppsiP=4321.5 / (lbf / 0.0254 ** 2), pbarP=4321.5e-5, tCT=4321.5 - 273.15, tKT=4321.5, tCdT=4321.5, linLmm=4321.5 / 0.0254, lmmLmm=4321.5e3, linLm=4321.5 / 0.0254,
                 linLum=4321.5 / 0.0254 * 1e3, lmmLum=4321.5e6, flbfF=4321.5 / lbf, fNF=4321.5, **{"mlb/sM": 4321.5 / 0.45359237, "mkg/sM": 4321.5})
