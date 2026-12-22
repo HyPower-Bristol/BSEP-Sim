@@ -18,21 +18,37 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from bsep_sim.injector import swirl as sw
 
 
+SIZE_MAX = 0.5                  # m, no passage of an injector element is larger
+CD_MIN = 1e-3                   # below any passage that flows
+INLETS_MAX, PORTS_MAX = 60, 400  # tangential inlets of a swirler, ports round a pintle (the limit of element.n_ports)
+
+
 class _M(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class ExternalCircuit(_M):
-    """One propellant side of a finished swirl element. Anything left out keeps the sized value."""
-    cd: float | None = Field(None, gt=0, le=1, description="measured discharge coefficient on the nozzle area pi R_n^2")
-    cone_deg: float | None = Field(None, gt=0, lt=180, description="measured full cone angle, deg")
-    nozzle_diameter: float | None = Field(None, gt=0, description="m")
-    nozzle_length: float | None = Field(None, gt=0, description="m")
-    chamber_diameter: float | None = Field(None, gt=0, description="swirl chamber diameter, m")
-    inlet_count: int | None = Field(None, ge=1)
-    inlet_diameter: float | None = Field(None, gt=0, description="tangential inlet hole diameter, m")
-    arm_radius: float | None = Field(None, gt=0, description="distance of the inlet axis from the element axis, m")
-    inlet_length: float | None = Field(None, gt=0, description="m")
+    """One propellant side of a finished element. Anything left out keeps the sized value. Which fields apply depends on
+    injector.type (injector/types.py)."""
+    cd: float | None = Field(None, ge=CD_MIN, le=1, description="measured discharge coefficient on the flow area: pi R_n^2 of a "
+                             "swirl nozzle, otherwise the total hole, slot or annulus area")
+    # swirl nozzles
+    cone_deg: float | None = Field(None, ge=1, le=179, description="measured full cone angle, deg")
+    nozzle_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
+    nozzle_length: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
+    chamber_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="swirl chamber diameter, m")
+    inlet_count: int | None = Field(None, ge=1, le=INLETS_MAX)
+    inlet_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="tangential inlet hole diameter, m")
+    arm_radius: float | None = Field(None, gt=0, le=SIZE_MAX, description="distance of the inlet axis from the element axis, m")
+    inlet_length: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
+    # holes, pintle ports and annuli
+    hole_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
+    hole_length: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
+    hole_count: int | None = Field(None, ge=1, le=PORTS_MAX, description="ports round a pintle")
+    slot_width: float | None = Field(None, gt=0, le=SIZE_MAX, description="pintle slot width round the circumference, m")
+    slot_height: float | None = Field(None, gt=0, le=SIZE_MAX, description="pintle slot or gap height across the flow, m")
+    annulus_inner_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
+    annulus_outer_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
 
 
 class External(_M):
@@ -40,13 +56,17 @@ class External(_M):
     measured_fluid: str | None = Field(None, description="fluid the discharge coefficient and cone angle were measured with")
     ox: ExternalCircuit = Field(default_factory=ExternalCircuit)
     fuel: ExternalCircuit = Field(default_factory=ExternalCircuit)
-    recess: float | None = Field(None, ge=0, description="LOx post recess, m")
-    post_wall: float | None = Field(None, gt=0, description="LOx post wall at the tip, m")
+    recess: float | None = Field(None, ge=0, le=SIZE_MAX, description="LOx post recess, m")
+    post_wall: float | None = Field(None, gt=0, le=SIZE_MAX, description="LOx post wall at the tip, m")
+    impingement_distance: float | None = Field(None, gt=0, le=SIZE_MAX, description="face to impingement point along the axis, m")
+    pintle_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
+    skip_distance: float | None = Field(None, ge=0, le=SIZE_MAX, description="pintle: face to the first edge of the ports, m")
 
     @model_validator(mode="after")
     def _something(self):
-        if not (self.ox.model_fields_set or self.fuel.model_fields_set or self.recess is not None
-                or self.post_wall is not None):
+        if not (self.ox.model_fields_set or self.fuel.model_fields_set or any(
+                getattr(self, k) is not None for k in ("recess", "post_wall", "impingement_distance", "pintle_diameter",
+                                                       "skip_distance"))):
             raise ValueError("injector.external: give at least one dimension, discharge coefficient or cone angle")
         return self
 
@@ -88,6 +108,29 @@ def _row(row, ec, rho, mu):
     return new
 
 
+def merged(old, source, fluid, measured):
+    """The `external` block (a dict) with new measured coefficients {circuit: {"cd": value}}. A coefficient measured earlier on the
+    other circuit keeps its own source and fluid in the text."""
+    old = {k: {a: b for a, b in v.items() if b is not None} if isinstance(v, dict) else v for k, v in (old or {}).items() if v is not None}
+    kept = [k for k in ("ox", "fuel") if k not in measured and (old.get(k) or {}).get("cd") is not None]
+    if kept:
+        k, was = kept[0], old.get("measured_fluid")
+        source = f"{next(iter(measured))}: {source}. {k}: {old['source']}"
+        if was and was != fluid:
+            fluid = f"{fluid} ({next(iter(measured))}), {was} ({k})"
+    out = {**old, "source": source, "measured_fluid": fluid}
+    for k, v in measured.items():
+        out[k] = {**old.get(k, {}), **v}
+    return out
+
+
+def feed_flags(circuits, pc):
+    """What to enter in the feed block for [(circuit, needed bar, design bar)] (oxidiser, fuel) that need another pressure drop."""
+    return [f"{name}: this injector needs {dp:.2f} bar at the design flow, the feed block has {design:.2f} bar. Set "
+            f"feed.dp_inj_over_pc_{side} to {dp * 1e5 / pc:.3f} for the feed budget to use it"
+            for (name, dp, design), side in zip(circuits, ("ox", "fuel")) if abs(dp / design - 1) > 0.02]
+
+
 def apply(out, ext):
     """Replace the built rows of a swirl injector result with the external ones. The sized rows stay under 'sized'."""
     from bsep_sim.injector.coax_swirl import design_rows
@@ -107,11 +150,7 @@ def apply(out, ext):
         if ext.measured_fluid:
             out["flags"].append(f"discharge coefficient measured with {ext.measured_fluid} and applied to the propellant: "
                                 "differences in viscosity and density are not corrected for")
-    for r, side in zip(rows, ("ox", "fuel")):
-        if abs(r["dp_friction_bar"] / r["dp_design_bar"] - 1) > 0.02:
-            out["flags"].append(f"{r['circuit']}: this injector needs {r['dp_friction_bar']:.2f} bar at the design flow, the feed "
-                                f"block has {r['dp_design_bar']:.2f} bar. Set feed.dp_inj_over_pc_{side} to "
-                                f"{r['dp_friction_bar'] * 1e5 / fl['pc']:.3f} for the feed budget to use it")
+    out["flags"] += feed_flags([(r["circuit"], r["dp_friction_bar"], r["dp_design_bar"]) for r in rows], fl["pc"])
     if not math.isfinite(clear) or clear < 0:
         out["flags"].append("the fuel air core is smaller than the LOx nozzle bore")
     return out

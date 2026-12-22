@@ -16,7 +16,9 @@ from bsep_sim.engine.migrate import CONFIG_VERSION
 from bsep_sim.feed.spec import FeedSystem
 from bsep_sim.injector.external import External
 from bsep_sim.injector.layout import Layout
+from bsep_sim.injector.types import Element, ElementType, check as _check_injector
 from bsep_sim.materials.liner import LINERS
+from bsep_sim.stability.high_frequency import HighFrequency
 
 
 class _M(BaseModel):
@@ -487,32 +489,46 @@ class Transient(_M):
 
 
 class Injector(_M):
-    """Ox-centred bi-swirl coaxial elements (injector/design.py): inner LOx swirler sized by swirl.size (inviscid),
+    """Injector elements. `type` selects the element: coax_swirl (default) is described here, the others take their inputs
+    from `element` (injector/types.py, docs/models/injector-types.md).
+    coax_swirl: ox-centred bi-swirl coaxial elements (injector/design.py): inner LOx swirler sized by swirl.size (inviscid),
     outer fuel swirler by swirl.size_outer_stage_fixed_core around the LOx post; the friction model is then run on the
     sized geometry. Element choices are inputs; the defaults are the E4 heritage values (E4 Test document Table 2)."""
-    n_elements: int = Field(ge=1, le=1000, description="number of coaxial elements (no default: a design choice)")
-    cone_ox_deg: float = Field(120.7, gt=0, lt=180, description="inner (LOx) full spray cone angle, deg (E4: 120.7)")
-    n_inlets_ox: int = Field(2, ge=1, description="LOx tangential inlets per element (E4: 2)")
-    n_inlets_fuel: int = Field(3, ge=1, description="fuel tangential inlets per element (E4: 3)")
+    n_elements: int = Field(ge=1, le=1000, description="number of elements (no default: a design choice)")
+    type: ElementType = Field("coax_swirl", description="element type")
+    element: Element | None = Field(None, description="inputs of the types other than coax_swirl")
+    cone_ox_deg: float = Field(120.7, ge=1, le=179, description="inner (LOx) full spray cone angle, deg (E4: 120.7)")
+    n_inlets_ox: int = Field(2, ge=1, le=60, description="LOx tangential inlets per element (E4: 2)")
+    n_inlets_fuel: int = Field(3, ge=1, le=60, description="fuel tangential inlets per element (E4: 3)")
     rbar_in_ox: float = Field(1.0, gt=0, description="LOx inlet arm radius / nozzle radius")
     rbar_in_fuel: float = Field(1.0, gt=0, description="fuel inlet arm radius / nozzle radius")
-    t_post: float = Field(gt=0, description="LOx post wall + clearance, m (not dimensioned on the E4 drawing: no "
-                                            "heritage value, so no default)")
+    t_post: float | None = Field(None, gt=0, description="LOx post wall + clearance, m, needed for coax_swirl (not "
+                                 "dimensioned on the E4 drawing: no heritage value, so no default)")
     resize_to_friction: bool = Field(True, description="also scale each swirler so the friction model gives the "
                                                        "design pressure drop")
     layout: Layout | None = Field(None, description="face layout, recess, tolerance, seals and ports (injector/layout.py)")
     external: External | None = Field(None, description="a finished injector to use in place of the sized one "
                                                         "(injector/external.py)")
+    high_frequency: HighFrequency | None = Field(None, description="inputs of the high-frequency instability screen, with "
+                                                 "cavities and baffles (stability/high_frequency.py)")
+
+    @model_validator(mode="after")
+    def _type_inputs(self):
+        bad = _check_injector(self)
+        if bad:
+            raise ValueError("injector: " + "; ".join(bad))
+        return self
 
 
 class OrificeInjector(_M):
     """Plain-orifice injector (bsep_sim.injector.orifice; docs/models/injector-n2o.md). Oxidiser and fuel each through
     n round holes at the feed block's pressure drops. Cd are inputs (published: Dyer 2007 0.66; Waxman 2013 0.6-0.8
     for N2O by inlet geometry). N2O flow model: nhne (Dyer/Solomon, default), spi or hem; all three are reported."""
-    n_holes_ox: int = Field(ge=1)
-    n_holes_fuel: int = Field(ge=1)
-    cd_ox: float = Field(gt=0, le=1)
-    cd_fuel: float = Field(gt=0, le=1)
+    n_holes_ox: int = Field(ge=1, le=100_000)
+    n_holes_fuel: int = Field(ge=1, le=100_000)
+    cd_ox: float = Field(ge=1e-3, le=1)
+    cd_fuel: float = Field(ge=1e-3, le=1)
+    cd_source: str | None = Field(None, description="where the discharge coefficients come from, for example a cold-flow test")
     n2o_model: Literal["nhne", "spi", "hem"] = "nhne"
 
 
@@ -579,9 +595,12 @@ class EngineConfig(_M):
             if k.coolant in ("IPA", "ETHANOL", "METHANE", "RP1") and self.operating.fuel_water:
                 raise ValueError("cooling with a water blend is unavailable: no honest blend transport properties "
                                  "(docs/models/propellants.md); use neat fuel or remove the cooling block")
-        if self.injector is not None and (self.operating.oxidizer != "LOX" or self.operating.fuel not in ("IPA", "ETHANOL")
-                                          or self.operating.fuel_water):
-            raise ValueError("the swirl injector is coded for LOX with neat IPA or ETHANOL; use orifice_injector")
+        if self.injector is not None and self.injector.type == "coax_swirl" and (
+                self.operating.oxidizer != "LOX" or self.operating.fuel not in ("IPA", "ETHANOL") or self.operating.fuel_water):
+            raise ValueError("the swirl injector is coded for LOX with neat IPA or ETHANOL; use orifice_injector or another "
+                             "injector.type")
+        if self.injector is not None and self.operating.fuel_water:
+            raise ValueError("injector sizing needs the fuel density: none is held for water blends")
         if self.injector is not None and self.orifice_injector is not None:
             raise ValueError("give one of injector or orifice_injector")
         if self.film is not None and self.operating.fuel != "IPA":
