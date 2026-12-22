@@ -86,6 +86,17 @@ def test_whole_page_scroll_references_and_loose_ends():
     assert "addEventListener('wheel'" in v3 and "preventDefault()" in v3.split("addEventListener('wheel'")[1][:120]       # wheel zooms the 3-D only
 
 
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_cold_flow_table_shows_a_dash_for_an_unsolved_row():
+    tp = (JS / "test_plan.js").read_text()
+    line = next(x for x in tp.splitlines() if x.strip().startswith("const cfNum ="))
+    code = ("const isNum=v=>typeof v==='number'&&Number.isFinite(v),fmt=(v,d)=>v.toFixed(d),KIND={M:{to:v=>v*1},P:{to:v=>v/1e5}};" + line
+            + "console.log(JSON.stringify([cfNum('M',null,4),cfNum('M',undefined,4),cfNum('M',0.6358,4),cfNum('P',597900,2)]))")
+    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True)
+    assert json.loads(r.stdout) == ["-", "-", "0.6358", "5.98"], r.stderr[:300]
+    assert "KIND.M.to(r.fuel_jacket" not in tp and "r.jacket_ok === false" in tp and "H(r.reason)" in tp
+
+
 def test_opts_results_carry_the_option_keys_and_profiles(server):
     code, j = call(server, "POST", "/api/task/opts_results", dict(preset=PRESET, patch=ON, params={}))
     assert code == 200, j
