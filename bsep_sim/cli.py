@@ -15,6 +15,7 @@ functions as the UI and the Python API.
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
   band       held-out residual band on the cooling result
   injector   swirl injector sizing at the design point
+  feed       pressure-fed supply: line, valve and bottle sizes, budget, burn with blowdown or regulated tanks (docs/models/feed-system.md)
   orifice    plain orifice sizing for any fluid (no config)
   throttle   fixed hardware at other chamber pressures
   export     contour and channel CSV and DXF
@@ -329,6 +330,8 @@ def parser():
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
     from bsep_sim.engine.presets import add_cli as _add_presets
     _add_presets(sub)
+    from bsep_sim.feed.cli import add_cli as _add_feed
+    _add_feed(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
     h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
     h.add_argument("-o", "--out", default=None, help="CSV path")
@@ -687,6 +690,9 @@ def _dispatch(a, cfg):
         return _mass(a, cfg)
     elif a.cmd == "tc":
         return _tc(a, cfg)
+    elif a.cmd == "feed":
+        from bsep_sim.feed.cli import cli_main as _feed
+        return _feed(a, cfg)
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)
