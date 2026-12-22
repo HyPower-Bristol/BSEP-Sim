@@ -13,7 +13,7 @@
     html: () => card('sec-feedcal', 'feed-calibration', 'Calibrate from a fire', 'line loss and orifice area from steady readings, absolute pressures', '<div id="fcIn"></div><div id="fcOut"></div>'),
     draw() {
       const i = q('#fcIn'), o = q('#fcOut'); if (!i) return; const fs = engine.cfg.feed_system, a = document.activeElement;
-      if (!fs) { i.innerHTML = '<div class="empty">Needs a feed system.</div>'; o.innerHTML = ''; return; }
+      if (!fs) { i.innerHTML = C.needFeed(); o.innerHTML = ''; return; }
       const L = fs.fires || [];
       if (!(a && a.closest('#fcIn') && a.tagName === 'INPUT')) i.innerHTML = (L.length ? mx.table(['Fire', S()[0][1] + ', kg/s', S()[1][1] + ', kg/s', ''], L.map((f, j) => [H(f.name), f.fuel ? fmt(f.fuel.mdot, 3) : '-', f.ox ? fmt(f.ox.mdot, 3) : '-', '<button class="bt sm" data-fcdel="' + j + '" aria-label="Remove">✕</button>'])) : '<div class="hint">No fire entered yet.</div>')
         + '<div class="sub2">Add a fire</div><div class="act"><label>Test and window <input class="txt" style="width:190px" data-fc="name" value="' + H(D().name) + '"></label></div>' + mx.table(['Steady reading', S()[0][1], S()[1][1]], F.map(f => [f[1], box('fuel', f), box('ox', f)]))

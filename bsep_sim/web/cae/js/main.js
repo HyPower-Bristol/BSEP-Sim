@@ -65,7 +65,7 @@
     if (A.mode === 'test') { A.mode = 'design'; }
     A.stage = id; A.emb = emb ? { page: emb } : null; A.node = node || id; A.tab = 'model'; A.collapsed = false; A.tool = null;
     C.renderMenus(); C.renderToolbar(); C.renderToolbox(); C.pageRefresh(true); C.renderContent(); C.computeState(); C.renderCtx(); C.renderTree(); C.drawView(); C.setPrompt('');
-    if (sec) setTimeout(() => { const el = q('#' + sec); if (el) C.scrollToEl(el); }, 60);
+    if (sec && !(C.branchShown && C.branchShown())) setTimeout(() => { const el = q('#' + sec); if (el) C.scrollToEl(el); }, 60);
     if (id === 'structure' && !A.emb) setTimeout(() => ST_.structure.update(), 30);
   };
 

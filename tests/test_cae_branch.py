@@ -42,3 +42,22 @@ def test_pages_name_cards_and_wiki_pages_that_exist(data):
         assert v["wiki"] and all(w in wiki for w, _ in v["wiki"]), node
         for sec in v["secs"]:
             assert f"'{sec}'" in everything.replace(SRC["branch.js"], "") or f'"{sec}"' in everything, (node, sec)
+
+
+def test_a_branch_page_opens_at_the_top():
+    """A branch page holds only its own cards. Scrolling to the card pushed the menus out of the window."""
+    assert "C.branchShown = () => !!css.textContent" in SRC["branch.js"]
+    goto = SRC["main.js"][SRC["main.js"].index("C.gotoStage = "):]
+    assert "if (sec && !(C.branchShown && C.branchShown())) setTimeout" in goto[:goto.index("\n  };")]
+
+
+def test_feed_branches_say_what_they_need():
+    """7.4 to 7.7 were blank on their own while the design had no feed system."""
+    feed = SRC["st_feed.js"]
+    empty = feed[feed.index("if (!fs) {"):feed.index("q('#fsRun').disabled = false")]
+    for host in ("g", "q('#fsBurn')", "q('#fsEv')", "q('#fsTrap')"):
+        assert host in empty[empty.index("[g,"):empty.index("].forEach")], host
+    assert "x.innerHTML = C.needFeed()" in empty
+    assert "#fsAdd, [data-fsadd]" in feed
+    for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
+        assert re.search(r"if \(!fs\) (return off\(|\{ \w\.innerHTML = )C\.needFeed\(", SRC[name]), name

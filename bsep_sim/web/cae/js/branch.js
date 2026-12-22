@@ -99,6 +99,8 @@
   };
   /* a stage that is off, or without its block, shows one card with the way in: the branch then shows the whole stage */
   const there = v => !v.secs.length || v.secs.some(x => { const e = q('#' + x); return e && !e.hidden; });
+  /* a branch page holds only its own cards, so it opens at the top, with the menus in view */
+  C.branchShown = () => !!css.textContent;
   C.applyBranch = () => { const k = kid(), t = k && there(VIEW[k.id]) ? rules(A.stage, VIEW[k.id]) : ''; if (css.textContent !== t) css.textContent = t; bar(k); };
 
   /* ---- the address ---- */

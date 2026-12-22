@@ -84,13 +84,15 @@
   const least = z => (!z ? '' : z.d_min != null ? '<span title="Bore that leaves no spare pressure, other parts unchanged">least ' + kd('Lmm', z.d_min, 2) + ' ' + ku('Lmm') + '</span>' : z.kv_min != null ? '<span title="K_v that leaves no spare pressure, other parts unchanged. Now ' + fmt(z.kv, 2) + '">least K<sub>v</sub> ' + fmt(z.kv_min, 2) + '</span>' : '');
   const SD = () => [['fuel', mx.prop().fuelName], ['ox', mx.prop().oxName]];
   const burnS = () => +A.feedBurn || 5;
+  /* what a card shows while the design has no feed system: each one can be open on its own, as a branch of the tree */
+  C.needFeed = t => '<div class="empty">' + (t || 'Needs a feed system.') + '</div><div class="act"><button class="bt sm" data-fsadd="1">Start from the demo system</button></div>';
 
   const sys = {
     draw() {
       const L = q('#fsLines'), g = q('#fsGas'); if (!L || !g) return; const fs = engine.cfg.feed_system;
       if (!fs) {
         L.innerHTML = '<div class="empty">This design has no feed system.</div><div class="act"><button class="bt sm def" id="fsAdd">Start from the demo system</button></div>';
-        g.innerHTML = q('#fsSize').innerHTML = q('#fsBurn').innerHTML = ''; q('#fsEv').innerHTML = q('#fsTr').innerHTML = q('#fsTrap').innerHTML = ''; q('#fsTrCh').hidden = true; q('#fsCh').hidden = true; q('#fsMsg').textContent = ''; q('#fsRun').disabled = true; return;
+        q('#fsSize').innerHTML = q('#fsTr').innerHTML = ''; [g, q('#fsBurn'), q('#fsEv'), q('#fsTrap')].forEach(x => { x.innerHTML = C.needFeed(); }); q('#fsTrCh').hidden = true; q('#fsCh').hidden = true; q('#fsMsg').textContent = ''; q('#fsRun').disabled = true; return;
       }
       q('#fsRun').disabled = false;
       const r = mx.auto('feed-sys', 'feed_system', { burn_s: burnS() }, 'Feed line budget', 'feed'), d = r.t && r.t.err ? null : r.d, note = d ? '' : mx.note(Object.assign({}, r, { d: null }));
@@ -196,7 +198,7 @@
     const x = e.target.closest('[data-fdel]'), u = e.target.closest('[data-fuse]');
     if (x) { const [s, i] = x.dataset.fdel.split(':'), p = 'feed_system.' + s + '.line', l = at(p); if (l.length > 1) { engine.edit(p, l.filter((_, j) => j !== +i)); C.noteChange(); sys.draw(); } }
     if (u) { const s = u.dataset.fuse, d = (C.taskData('feed-sys') || {}).sides; if (d) { engine.edit({ ['feed.dp_lines_' + s]: Math.max(0, d[s].dp_line), ['feed.p_' + s + '_delivery']: d[s].p_tank + d[s].head }); C.noteChange(); } }
-    if (e.target.closest('#fsAdd')) { try { const d = await engine.run('feed_example', {}); engine.edit('feed_system', d.system); C.noteChange(); C.pageRefresh(); } catch (er) { C.log(er.message, 'e'); } }
+    if (e.target.closest('#fsAdd, [data-fsadd]')) { try { const d = await engine.run('feed_example', {}); engine.edit('feed_system', d.system); C.noteChange(); C.pageRefresh(); } catch (er) { C.log(er.message, 'e'); } }
     const a = e.target.closest('[data-fs]'); if (a) sys.act(a.dataset.fs);
     if (e.target.closest('#fsRun')) { C.task('feed-burn', 'feed_burn', { burn_s: burnS() }, { run: true, label: 'Burn, ' + burnS() + ' s', stage: 'feed' }); sys.burn(); }
   });
