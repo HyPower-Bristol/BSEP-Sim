@@ -158,7 +158,7 @@ RANGE = {
     "injector.n_elements": ("injector", [6, 7, 8], "bore_ox"), "feed.dp_inj_over_pc_fuel": ("injector", [0.2, 0.25], "bore_fuel"), "feed.dp_inj_over_pc_ox": ("injector", [0.2, 0.25], "bore_ox"),
     "injector.t_post": ("injector", [0.5e-3, 0.6e-3], "bore_fuel"), "injector.cone_ox_deg": ("injector", [110.0, 120.7], "bore_ox"), "injector.n_inlets_ox": ("injector", [2, 3], "dp_ox"),
     "injector.layout.recess": ("injector", [1e-3, 2e-3], "recess_no"), "injector.layout.post_wall": ("injector", [0.3e-3, 0.4e-3], "post_gap"), "injector.layout.tolerance": ("injector", [2e-5, 5e-5], "of_low"),
-    "injector.layout.plate_outer_diameter": ("injector", [0.10, 0.12], "plate_cover"),
+    "injector.layout.plate_outer_diameter": ("injector", [0.10, 0.12], "plate_cover"), "injector.layout.mixing_efficiency": ("injector", [0.7, 0.9], "T_wall_gas"),
     "injector.n_inlets_fuel": ("injector", [3, 4], "dp_fuel"), "injector.rbar_in_ox": ("injector", [1.0, 1.2], "dp_ox"), "injector.rbar_in_fuel": ("injector", [1.0, 1.2], "dp_fuel"),
     "feed.p_fuel_delivery": ("feed", [7.2e6, 7.5e6], "fuel_spare"), "feed.p_ox_delivery": ("feed", [7.2e6, 7.5e6], "ox_spare"), "feed.dp_lines_fuel": ("feed", [1e5, 2e5], "fuel_spare"),
     "feed.dp_lines_ox": ("feed", [1e5, 2e5], "ox_spare"), "feed.dp_orifice_fuel": ("feed", [1e5, 2e5], "fuel_spare"), "feed.dp_orifice_ox": ("feed", [1e5, 2e5], "ox_spare"),
@@ -238,3 +238,64 @@ def test_range_point_with_no_solution_is_reported_not_raised():
     for bad in (dict(paths=[], values=[1]), dict(paths=["operating.pc"], values=[]), dict(paths=["operating.pc"], values=[4e6], stage="nowhere")):
         with pytest.raises(inputs.InputError):
             tier3.run_task("st_range", cfg, bad)
+
+
+# the inputs of the injector element types, the machining limits and the high-frequency screen. Each is run on a type that shows it.
+CD = {"cd_ox": 0.75, "cd_fuel": 0.75, "l_over_d_ox": 6.0, "l_over_d_fuel": 6.0}
+TYPES = {
+    "like_doublet": dict(n_elements=4, element=CD), "unlike_doublet": dict(n_elements=4, element=CD), "unlike_triplet": dict(n_elements=6, element=CD),
+    "showerhead": dict(n_elements=6, element=dict(CD, n_holes_ox=4, n_holes_fuel=2)), "shear_coax": dict(n_elements=6, element=dict(cd_ox=0.75, cd_fuel=0.75, annulus_length=10e-3), layout=dict(post_wall=0.5e-3, recess=2e-3)),
+    "simplex_swirl": dict(n_elements=3, element=dict(cone_fuel_deg=90.0)),
+    "pintle": dict(n_elements=1, element=dict(cd_ox=0.7, cd_fuel=0.7, pintle_diameter=16e-3, n_ports=12, blockage=0.4, pintle_wall=2e-3, skip_distance=16e-3)),
+}
+HIGH = dict(n=0.5, tau=2e-4, cavity=dict(area_fraction=0.05, depth=0.012, sound_speed=900.0), baffle=dict(blades=3, length=0.02))
+TYPE_RANGE = {
+    "element.cd_ox": ("like_doublet", [0.7, 0.8], "hole_ox"), "element.cd_fuel": ("like_doublet", [0.7, 0.8], "hole_fuel"), "element.l_over_d_ox": ("like_doublet", [5.0, 7.0], "hole_len_ox"),
+    "element.l_over_d_fuel": ("like_doublet", [5.0, 7.0], "hole_len_fuel"), "element.included_angle_deg": ("like_doublet", [50.0, 60.0, 70.0], "body_d"), "element.free_length_over_d": ("like_doublet", [5.0, 7.0], "body_d"),
+    "element.cant_deg": ("like_doublet", [5.0, 20.0], "body_d"), "element.spacing": ("like_doublet", [9e-3, 11e-3], "body_d"), "element.angle_ox_deg": ("unlike_doublet", [25.0, 35.0], "spray"),
+    "element.outer": ("unlike_triplet", ["ox", "fuel"], "hole_ox"), "element.n_holes_ox": ("showerhead", [4, 5], "hole_ox"), "element.n_holes_fuel": ("showerhead", [2, 3], "hole_fuel"),
+    "element.annulus_length": ("shear_coax", [10e-3, 12e-3], "annulus_len"), "element.center": ("shear_coax", ["ox", "fuel"], "body_d"), "element.cone_fuel_deg": ("simplex_swirl", [85.0, 95.0], "jet_fuel"),
+    "element.pintle_diameter": ("pintle", [16e-3, 18e-3], "body_d"), "element.pintle_wall": ("pintle", [2e-3, 2.4e-3], "pintle_bore"), "element.n_ports": ("pintle", [12, 14], "port_w"),
+    "element.blockage": ("pintle", [0.4, 0.5], "port_w"), "element.port_angle_deg": ("pintle", [70.0, 90.0], "spray"), "element.skip_distance": ("pintle", [14e-3, 16e-3], "skip_d"),
+    "layout.min_hole": ("like_doublet", [0.5e-3, 1e-3], "hole_spare"), "layout.recess": ("shear_coax", [2e-3, 3e-3], "recess_d"), "layout.post_wall": ("shear_coax", [0.5e-3, 0.7e-3], "body_d"),
+    "layout.tolerance": ("shear_coax", [2e-5, 5e-5], "of_low"), "layout.plate_outer_diameter": ("shear_coax", [0.10, 0.12], "plate_cover"),
+    "high_frequency.n": ("shear_coax", [0.5, 0.6], "hf_share"), "high_frequency.tau": ("shear_coax", [2e-4, 3e-4], "hf_share"), "high_frequency.cavity.area_fraction": ("shear_coax", [0.05, 0.1], "cav_damp"),
+    "high_frequency.cavity.depth": ("shear_coax", [0.012, 0.02], "cav_damp"), "high_frequency.cavity.sound_speed": ("shear_coax", [800.0, 900.0], "cav_damp"), "high_frequency.baffle.blades": ("shear_coax", [3, 5], "baffle_hz"),
+    "high_frequency.baffle.length": ("shear_coax", [0.02, 0.03], "baffle_len"),
+}
+
+
+def test_every_input_of_the_element_types_is_covered():
+    """st_inj.js builds these rows with E (injector.element), L (injector.layout) and F (injector.high_frequency)."""
+    text = (CHIPS_JS.parent / "st_inj.js").read_text(encoding="utf-8")
+    where = dict(E="element.", L="layout.", F="high_frequency.")
+    rows = {where[f] + path for f, path, o in re.findall(r"\b([ELF])\('\w+', [^,]+(?:\([^()]*\)[^,]*)?, '([\w.]+)'(?:, \{([^{}]*)\})?", text) if "noVar" not in o}
+    assert "element.cd_ox" in rows and "layout.min_hole" in rows and "high_frequency.cavity.depth" in rows
+    # the plate thickness moves no result, the port shape and the N2O model are choices of a pintle and of an N2O engine (below)
+    assert rows - {"element.port", "element.n2o_model"} == set(TYPE_RANGE)
+
+
+def _typed(kind, **more):
+    d = inputs.normalise(store.get_preset("demo_3kN_40bar"))
+    block = json.loads(json.dumps(dict(TYPES[kind], type=kind, high_frequency=HIGH)))
+    for k, v in more.items():
+        block["element"][k] = v
+    d.update(injector=block, cooling=None, structures=None)
+    cfg, errs = inputs.validate(d)
+    assert cfg is not None, errs
+    return cfg
+
+
+@pytest.mark.parametrize("path", sorted(TYPE_RANGE))
+def test_range_of_an_element_input_gives_a_result_per_value(path):
+    kind, values, moves = TYPE_RANGE[path]
+    out = tier3.run_task("st_range", _typed(kind), dict(paths=["injector." + path], values=values, stage="injector"))
+    assert not [r for r in out["rows"] if "error" in r], out["rows"]
+    got = [r[moves] for r in out["rows"]]
+    assert None not in got and len({float(f"{v:.6g}") for v in got}) == len(values), (moves, got)
+
+
+def test_range_over_the_pintle_port_shape_gives_a_result_or_the_reason():
+    """A slot needs its blockage and a round hole has none, so one of the two cannot run on a given pintle."""
+    out = tier3.run_task("st_range", _typed("pintle"), dict(paths=["injector.element.port"], values=["slot", "hole"], stage="injector"))
+    assert out["rows"][0]["port_w"] > 0 and "blockage" in out["rows"][1]["error"]
