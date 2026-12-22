@@ -7,7 +7,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-import warnings
 
 import pytest
 import yaml
@@ -19,7 +18,6 @@ websockets = pytest.importorskip("websockets")
 from bsep_sim.engine import analysis as an  # noqa: E402
 from bsep_sim.server import compute, inputs, jsonio, perf, quantities  # noqa: E402
 
-warnings.filterwarnings("ignore")
 DEMO = inputs.CONFIGS / "demo_3kN_40bar.yaml"
 
 

@@ -27,7 +27,7 @@ Powell takes theta and delta* from a boundary-layer program (TBL, MABL, BLIMP), 
 
 ## Kinetics
 
-Quasi-1D reacting flow of H, H2, O, O2, OH, H2O, CO, CO2 along the real contour area, from an equilibrium start at A/A* = 1.05, with GRI-Mech 3.0 rates and NASA-7 thermodynamics read from the files in `data/external/web-primaries/BERKELEY__gri-mech30/` (14 reactions by their exact printed lines, third-body efficiencies as printed, reverse rates from equilibrium constants). Efficiency = vacuum thrust per mass flow, finite-rate over equilibrium; the equilibrium reference is the same march with rates x1e5, so the two use identical thermodynamics.
+Quasi-1D reacting flow of H, H2, O, O2, OH, H2O, CO, CO2 along the real contour area, from an equilibrium start at A/A* = 1.05, with GRI-Mech 3.0 rates and NASA-7 thermodynamics read from the files in `bsep_sim/tables/gri-mech30/` (14 reactions by their exact printed lines, third-body efficiencies as printed, reverse rates from equilibrium constants). Efficiency = vacuum thrust per mass flow, finite-rate over equilibrium; the equilibrium reference is the same march with rates x1e5, so the two use identical thermodynamics.
 
 **Hand checks.** (1) The equilibrium reference reproduces CEA's own vacuum Isp (303.4 against 303.5 s, test limit 0.2 %): this checks the thermo data, the energy equation and the area march independently of the rates. (2) At the CEA equilibrium state every forward rate is within 20 % of its reverse rate (the two codes' thermo differ slightly): this checks the reverse rates. (3) Rate scaling 0, 0.1, 1, 10, 1000 gives eta rising monotonically from the frozen bound to 1. (4) The frozen bound (0.7 % loss) is below CEA's frozen-from-chamber gap, as it must be.
 

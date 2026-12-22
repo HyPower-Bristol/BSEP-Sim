@@ -108,6 +108,7 @@ def test_unknown_case_raises(root):
         ci.load_scalars("Z", root / "cfd")
 
 
+@pytest.mark.needs_data
 def test_main_writes_csv(root, tmp_path):
     put(root, "A_250psia_scalars.csv", "quantity,value,unit,mesh\nCd,0.995,-,fine\n")
     out = tmp_path / "o.csv"

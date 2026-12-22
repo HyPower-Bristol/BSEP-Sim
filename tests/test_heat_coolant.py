@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from bsep_sim.heat import coolant as cl  # noqa: E402
 
 
+@pytest.mark.needs_data
 def test_eq7_reproduces_stated_fit_quality():
     # CR-135339 abstract/PDF 37: over 95 % of the development data within +-30 %
     import validate_sc_oxygen as v
@@ -34,6 +35,7 @@ def test_taylor_guard():
         cl.taylor1968(1e5, 1.0, 2.0, 1.0)
 
 
+@pytest.mark.needs_data
 def test_heldout_statistics_locked():
     import validate_sc_oxygen as v
     data, dropped = v.run(write=False)
@@ -60,6 +62,7 @@ def test_screening_flags_and_tstar():
         sc.t_pseudocritical(lambda t: t, 150.0, 260.0)
 
 
+@pytest.mark.needs_data
 def test_screen_on_oxygen_cards_locked():
     import screen_sc_oxygen as s
     import validate_sc_oxygen as v

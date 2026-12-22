@@ -32,7 +32,7 @@ The contour is pure geometry built from explicit inputs (Huzel & Huang, SP-125, 
 **Parabolic bell.**
 - The parabola is the quadratic Bézier through N and E with end slopes tan θ_n and tan θ_e. A parabola is uniquely fixed by those four conditions.
 - Its length is L_f times Eq. 4-7 evaluated at 15°, with the same R_t, R2 and ε (the SP-125 definition of fractional length).
-- θ_n and θ_e are inputs. Fig. 4-14 gives them only for ε ≥ 5 (`data/extracted/nozzle/19710019929_Fig4-14_parabola_wall_angles.csv`, figure-digitised, ±0.7°).
+- θ_n and θ_e are inputs. Fig. 4-14 gives them only for ε ≥ 5 (`bsep_sim/tables/nozzle/19710019929_Fig4-14_parabola_wall_angles.csv`, figure-digitised, ±0.7°).
 - `l_cyl_for_lstar` sizes the cylinder for a target L*.
 
 **Verification:**
@@ -58,7 +58,7 @@ k = 11.45 + 1.156×10⁻² T + 7.72×10⁻⁶ T² W/(m K), with T in °C.
 
 ## Other liner conditions (validation only)
 
-`EngineConfig.liner` names one conductivity CONDITION from `bsep_sim.materials.liner`. Conditions are never blended. The data are in `data/extracted/materials/`; sources and caveats are in [materials-liners](../sources/materials-liners.md).
+`EngineConfig.liner` names one conductivity CONDITION from `bsep_sim.materials.liner`. Conditions are never blended. The data are in `bsep_sim/tables/materials/`; sources and caveats are in [materials-liners](../sources/materials-liners.md).
 - **Interpolation:** k is linear in T between table points.
 - **Outside the table:** the end value is held, and the screen flags every station where T_wg or T_wc lies outside the table.
   - Conditions measured at room temperature only (LPBF CuCrZr; stress-relieved AlSi10Mg) therefore give a constant k and are always flagged.

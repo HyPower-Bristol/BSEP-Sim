@@ -159,6 +159,7 @@ def test_server_gas_wall_task(eng):
         tier3.run_task("gas_wall", cfg, dict(quality="slow"), C())
 
 
+@pytest.mark.needs_data
 def test_curvature_factor_hand_value():
     """Taylor (1968) / Ito: factor [Re (r/R)^2]^-0.05 on the gas-side floor when the centre of curvature is on the gas side."""
     import validate_cht_sector as v
@@ -175,6 +176,7 @@ def test_curvature_factor_hand_value():
     assert g.kappa_n[i] > 0
 
 
+@pytest.mark.needs_data
 def test_curvature_changes_floor_not_heat_balance():
     import validate_cht_sector as v
     base = cs.solve(v.pack_case("tca_split_2p3x"), "fast")

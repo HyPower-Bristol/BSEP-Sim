@@ -7,8 +7,10 @@ from pathlib import Path
 
 import numpy as np
 
+from bsep_sim.textio import GAS_SIDE, TABLES
+
 ROOT = Path(__file__).resolve().parents[2]
-GAS_SIDE_DIR = ROOT / "data" / "gas_side"
+GAS_SIDE_DIR = TABLES / "gas_side"
 # 1255 K end of the held IN718 tensile data (plate), 1533 K IN718 solidus
 T_STRENGTH_END = 1255.0
 T_MELT = 1533.0
@@ -38,8 +40,7 @@ def heat_load_options(directory=GAS_SIDE_DIR):
     for p in sorted(Path(directory).glob("*.csv")):
         if p.name.startswith("._"):
             continue
-        tables[table_label(p)] = dict(scale=1.0, ratio_table=p.relative_to(ROOT).as_posix()
-                                      if ROOT in p.parents else str(p))
+        tables[table_label(p)] = dict(scale=1.0, ratio_table=GAS_SIDE + p.name if p.parent == GAS_SIDE_DIR else str(p))
     # withdrawn tables (label says so) go below the others
     out.update(sorted(tables.items(), key=lambda kv: "withdrawn" in kv[0].lower()))
     return out

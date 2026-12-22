@@ -40,7 +40,6 @@ import argparse
 import csv
 import json
 import sys
-import warnings
 from pathlib import Path
 
 EXIT_CONFIG, EXIT_MODEL = 2, 1
@@ -540,7 +539,8 @@ def main(argv=None):
         return _verify(argv[1:])
     a = parser().parse_args(argv)
     if not a.debug:
-        warnings.filterwarnings("ignore")
+        from bsep_sim import quiet
+        quiet.known()
     if a.cmd == "handcalc":
         try:
             return _handcalc(a)

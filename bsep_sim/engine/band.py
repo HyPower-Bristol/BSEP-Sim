@@ -82,8 +82,8 @@ def held_residuals(root=None):
 
 
 def _point(cfg_dict, s):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine.analysis import analyze, stations
     from bsep_sim.engine.config import EngineConfig
     try:

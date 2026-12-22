@@ -4,7 +4,20 @@ BSEP-Sim runs locally. It is a Python package, a small server on your own machin
 
 ## Once per laptop
 
-You need Python 3.12 and git. Run every command from the repository root.
+You need Python 3.12 and git. On macOS and Linux you also need a Fortran compiler, because the package for NASA's CEA code (`rocketcea`) is built on your machine. Windows gets it ready built.
+
+| Machine | Before you start |
+|---|---|
+| macOS, Apple silicon | `brew install gcc` |
+| macOS, Intel | `brew install gcc`. Homebrew compiles it from source on Intel Macs, which can take over half an hour. |
+| Linux, x86 (Ubuntu, Debian) | `sudo apt-get install gfortran` |
+| Windows, x86 | Nothing more |
+| Windows, ARM | Install the 64-bit Intel (x64) build of Python 3.12. The ARM build cannot compile `rocketcea`. |
+| Linux, ARM | Not supported. `feos`, which gives fuel transport properties, has no build for it. |
+
+If the install stops with `Unknown compiler(s): [['gfortran'], ...`, the Fortran compiler is missing.
+
+Run every command from the repository root.
 
 1. Clone the repository to a normal folder on your laptop.
 

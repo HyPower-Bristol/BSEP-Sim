@@ -213,16 +213,16 @@ X08,Cross-cutting,"Share: self-contained report HTML, zip of project, read-only 
 X09,Cross-cutting,"Import: AEL HDF5 (works), CSV (missing), DXF/CSV contour (missing), STL/STEP (missing), xlsx (missing), OpenFOAM results (works), RPA/RPL project (...",2,Partial,,No STL/STEP
 X10,Cross-cutting,"Export: CSV, DXF, YAML, JSON, report; PicoGK JSON and xlsx (tools only); Abaqus decks (tools only); STEP (missing); RPA/RPL-readable inputs (missing)",3,Works-unchecked,,
 X11,Cross-cutting,"API and CLI parity: every capability reachable from Python, CLI and UI",2,Partial,,Parity not yet checked for every capability
-X12,Cross-cutting,Docs: CLI list in README and `engine-api.md` complete,2,Partial,,"README and engine-api.md not re-checked against fire, envelope, plan, compare-fire, extension, optimise, trade, serve"
+X12,Cross-cutting,Docs: CLI list in README and `engine-api.md` complete,4,Verified,test:tests/test_cli_docs.py::test_the_command_lists_match_the_program,
 X13,Cross-cutting,"Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement",3,Works-unchecked,,
 X14,Cross-cutting,"Warnings and trust labels: status per number, severity, source",2,Partial,,No status on every number
 X15,Cross-cutting,"Offline use at a test site (no internet, laptop only)",3,Works-unchecked,,
 X16,Cross-cutting,"Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px",2,Partial,,No audit run
 X17,Cross-cutting,"Live recalculation from any input, including station count, no lookup tables",3,Works-unchecked,,
 X18,Cross-cutting,"Job queue: cancel, background, notify, cached results keyed by config hash",2,Partial,,No global job list or notify
-X19,Cross-cutting,Console script `bsep` installed; one-command start for new users,2,Partial,,Install editable again to get the script
-X20,Cross-cutting,"Windows/Mac/Linux, ARM and x86 parity",2,Partial,,partly built
-X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",2,Partial,,Not run today
+X19,Cross-cutting,Console script `bsep` installed; one-command start for new users,3,Works-unchecked,,The CI install job runs it in a fresh environment
+X20,Cross-cutting,"Windows/Mac/Linux, ARM and x86 parity",2,Partial,,"The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build"
+X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",3,Works-unchecked,,"docs/status/modules.csv, enforced for new modules. Older ones have gaps, mostly in the check column"
 K01,tools/ scripts that should become features,"Transient, start-up stress, shutdown back-pressure",5,Validated,registry:ipsa_transient; registry:transient_model,same as H10
 K02,tools/ scripts that should become features,Injector sizing and re-size,5,Validated,registry:swirl_cd; registry:swirl_angle,same as I01
 K03,tools/ scripts that should become features,Layout studies,2,Partial,,Reports and figures stay tools
