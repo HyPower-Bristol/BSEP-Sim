@@ -11,13 +11,13 @@
   const CORE_STATES = { thrust: ['fixed', 'solve', 'target'], d_t: ['fixed', 'solve', 'target'], mdot: ['solve', 'fixed', 'target'], pc: ['fixed', 'range', 'target', 'solve'], of: ['fixed', 'range', 'target', 'solve'], eps: ['fixed', 'range', 'target', 'solve'], pe: ['solve', 'fixed', 'target'] };
   const OPTS = { // rows per stage: k id, lab (html), wk (wikimap id), path | multi | core, kind (unit kind), st (allowed states), req (value is required)
     combustion: [
-      { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: SY.of, core: 'of', wk: 'perf' },
+      { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: 'Chamber pressure, ' + SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: 'Mixture ratio, ' + SY.of, core: 'of', wk: 'perf' },
       { k: 'eta', lab: 'c* efficiency', path: 'operating.eta_cstar', kind: '', dp: 4, wk: 'perf', hint: 'assumed' }, { k: 'fuel', lab: 'Fuel', path: 'operating.fuel', type: 'choice', req: 1, wk: 'prop-cards' }, { k: 'ox', lab: 'Oxidiser', path: 'operating.oxidizer', type: 'choice', req: 1, wk: 'prop-cards' },
       { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf' },
-      { k: 'dt', lab: SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'md', lab: SY.md, core: 'mdot', wk: 'perf' }],
+      { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'md', lab: 'Mass flow, ' + SY.md, core: 'mdot', wk: 'perf' }],
     nozzle: [
-      { k: 'eps', lab: SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour' },
-      { k: 'contr', lab: 'Contraction', path: 'chamber.contraction', kind: '', wk: 'contour' }, { k: 'pam', lab: 'Ambient p', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
+      { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour' },
+      { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour' }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
       { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc' }, { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'delivered', hide: () => isTic() },
       { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'delivered', hide: () => isTic() },
       { k: 'mta', lab: 'Throat arc angle', solved: 'moc', perf: 'moc_theta_arc_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isTic() }, { k: 'mld', lab: 'Divergence λ, MOC', solved: 'moc', perf: 'moc_lambda_div', unit: '', dp: 4, wk: 'moc', hide: () => !isTic() }, { k: 'mmd', lab: 'Design exit Mach', solved: 'moc', perf: 'moc_mach_design', unit: '', dp: 3, wk: 'moc', hide: () => !isTic() }, { k: 'lf', lab: 'Bell length', path: 'chamber.l_frac', kind: '', wk: 'delivered' },
@@ -31,14 +31,14 @@
       { k: 'n', lab: 'Channels', path: 'cooling.0.n_channels', kind: '', int: 1, req: 1, wk: 'channels' }, { k: 'hx', lab: 'Helix', path: 'cooling.0.helix_deg', kind: '', unit: '°', wk: 'channels' },
       { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, wk: 'silica' },
       { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
-      { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }, { k: 'dpj', lab: SY.dp + ' jacket', solved: 'jacket_dp', kind: 'P', wk: 'cooling-layout' }],
+      { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }, { k: 'dpj', lab: 'Jacket pressure drop', solved: 'jacket_dp', kind: 'P', wk: 'cooling-layout' }],
     structure: [
       { k: 'fires', lab: 'Fires required', path: 'structures.required_cycles', kind: '', int: 1, opt: 1, wk: 'three-fires' }, { k: 'sf', lab: 'Yield safety factor', path: 'structures.required_sf_yield', kind: '', opt: 1, wk: 'stress' },
       { k: 'co', lab: 'Closeout thickness', path: 'structures.closeout_thickness', kind: 'Lmm', dp: 3, wk: 'stress' }, { k: 'ts', lab: 'Start wall T', path: 'structures.T_start', kind: 'T', opt: 1, wk: 'stress' },
       { k: 'cond', lab: 'Tensile data', path: 'structures.tensile_condition', type: 'choice', wk: 'allowables' }],
     injector: [
-      { k: 'n', lab: 'Elements', path: 'injector.n_elements', kind: '', int: 1, req: 1, wk: 'injector' }, { k: 'dpf', lab: SY.dp + '/' + SY.pc + ' fuel', path: 'feed.dp_inj_over_pc_fuel', kind: '', dp: 3, wk: 'injector' },
-      { k: 'dpo', lab: SY.dp + '/' + SY.pc + ' LOx', path: 'feed.dp_inj_over_pc_ox', kind: '', dp: 3, wk: 'injector' }, { k: 'tp', lab: 'LOx post wall', path: 'injector.t_post', kind: 'Lmm', dp: 3, wk: 'injector' }],
+      { k: 'n', lab: 'Elements', path: 'injector.n_elements', kind: '', int: 1, req: 1, wk: 'injector' }, { k: 'dpf', lab: 'Fuel injector ' + SY.dp + ' / ' + SY.pc, path: 'feed.dp_inj_over_pc_fuel', kind: '', dp: 3, wk: 'injector' },
+      { k: 'dpo', lab: 'LOx injector ' + SY.dp + ' / ' + SY.pc, path: 'feed.dp_inj_over_pc_ox', kind: '', dp: 3, wk: 'injector' }, { k: 'tp', lab: 'LOx post wall', path: 'injector.t_post', kind: 'Lmm', dp: 3, wk: 'injector' }],
     feed: [
       { k: 'pf', lab: 'Fuel delivery', path: 'feed.p_fuel_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' }, { k: 'po', lab: 'LOx delivery', path: 'feed.p_ox_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' },
       { k: 'lf', lab: 'Fuel line ' + SY.dp, path: 'feed.dp_lines_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'mf', lab: 'Fuel flow limit', path: 'feed.mdot_fuel_max', kind: 'M', opt: 1, wk: 'feed' },
@@ -121,7 +121,7 @@
     const rows = OPTS[stage] || []; if (!rows.length) return '';
     return '<table class="q" data-inp="' + stage + '">' + (title === '' ? '' : '<tr class="gh"><th colspan="3">' + (title || 'Inputs') + '</th></tr>') + rows.map((r, i) => C.rowHTML(r, i)).join('') + '</table>';
   };
-  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
+  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v' + (/^(calculating|not stated|none|n\/a|no data|held|missing|[-\u2212+]?[\d.,]+)$/.test(r[1]) ? ' num1' : '') + '"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
 
   /* ---- committing edits ---- */
   const debCore = debounce(el => {

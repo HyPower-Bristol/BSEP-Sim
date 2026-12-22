@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import math
 import re
 import time
@@ -18,6 +19,8 @@ import numpy as np
 from bsep_sim.engine import analysis as an
 from bsep_sim.materials.registry import NoData
 from bsep_sim.server import compute, inputs, prep
+
+log = logging.getLogger(__name__)
 
 
 class NotAvailable(RuntimeError):
@@ -395,7 +398,8 @@ def plan(cfg, p, ctx):
     try:
         for name, key, limit, caution, kind, _s, source, offset in od._limit_defs(h, None):
             lims.append(dict(name=name, key=key, limit=limit, caution=caution, kind=kind, source=source, offset=offset))
-    except Exception as e:       # noqa: BLE001 - the limit table is extra; the plan itself must still come back
+    except (ArithmeticError, AttributeError, KeyError, TypeError, ValueError) as e:      # NoData is a ValueError. The plan itself must still come back
+        log.exception("red-line limit table of the test plan")
         lims = []
         tp.notes = list(tp.notes) + [f"The red-line limit table could not be built: {type(e).__name__}: {e}"]
     import tempfile

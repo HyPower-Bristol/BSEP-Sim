@@ -36,7 +36,7 @@
   const kindOfInj = () => { const c = engine.cfg || {}; if ((c.operating || {}).fuel_water) return 'blend'; if (c.orifice_injector) return 'orifice'; if (c.injector) return 'swirl'; return 'none'; };
   const syncRows = () => {
     if (!engine.cfg || !C.ROWS) return; const p = mx.prop(), kd_ = kindOfInj(), rows = C.ROWS.injector;
-    const dp = [R('dpf', SY.dp + '/' + SY.pc + ' fuel', 'feed.dp_inj_over_pc_fuel', { dp: 3 }), R('dpo', SY.dp + '/' + SY.pc + ' ' + p.oxName, 'feed.dp_inj_over_pc_ox', { dp: 3 })];
+    const dp = [R('dpf', 'Fuel injector ' + SY.dp + ' / ' + SY.pc, 'feed.dp_inj_over_pc_fuel', { dp: 3 }), R('dpo', p.oxName + ' injector ' + SY.dp + ' / ' + SY.pc, 'feed.dp_inj_over_pc_ox', { dp: 3 })];
     let want;
     if (kd_ === 'orifice') want = [R('nho', 'Holes, ' + p.oxName, 'orifice_injector.n_holes_ox', { int: 1, req: 1, wk: 'orifice' }), R('nhf', 'Holes, ' + p.fuelName.toLowerCase(), 'orifice_injector.n_holes_fuel', { int: 1, req: 1, wk: 'orifice' }),
       R('cdo', 'C<sub>d</sub> ' + p.oxName, 'orifice_injector.cd_ox', { dp: 3, wk: 'orifice' }), R('cdf', 'C<sub>d</sub> ' + p.fuelName.toLowerCase(), 'orifice_injector.cd_fuel', { dp: 3, wk: 'orifice' })]

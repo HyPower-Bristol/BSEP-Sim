@@ -42,6 +42,7 @@
   };
   C.renderContent = () => {
     const c = q('#content'), bd = q('#body'); if (!c || !bd) return; C.clearCharts(); C.onCursor(cursorGlobal); C.renderHead(); window.scrollTo(0, 0);
+    { const ic = q('#inpcol'); if (ic) ic.innerHTML = ''; }      // the table of the stage before, which a stage without inputs left standing
     if (A.emb) { bd.innerHTML = C.natFull(); C.mountTop(); C.natMount(); return; }
     bd.innerHTML = ST_[A.stage].html(); ST_[A.stage].update(); C.mountTop();
   };
@@ -122,7 +123,7 @@
     if (g('mode') === 'test') { await C.freeze(); }
     C.renderMenus(); C.renderToolbar(); C.renderToolbox(); C.gotoStage(sid, null, g('emb') || null);
     if (g('view')) C.setView(g('view')); if (g('cmap')) C.setCmap(g('cmap')); if (g('nb') && [12, 24, 48, 96].includes(+g('nb'))) C.setNB(+g('nb')); if (g('field')) { A.field[A.stage] = g('field'); C.renderHead(); }
-    if (g('mode') === 'test') C.setMode('test');
-    window.__caeBooted = true; C.pageRefresh(true);
+    if (g('mode') === 'test') await C.setMode('test');
+    window.__caeBooted = true; if (g('node')) await C.openNode(g('node')); C.pageRefresh(true);
   })();
 })(CAE);

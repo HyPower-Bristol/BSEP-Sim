@@ -115,6 +115,11 @@
         const label = it.querySelector('.nt').textContent;
         step = name + ' tree: ' + label;
         (it.querySelector('.nt') || it).click(); await sleep(600); closeDialogs(); look();
+        if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
+          if (!location.hash.endsWith('node=' + id)) note('ADDRESS is ' + location.hash);
+if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
+          const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
+        }
         nodes.push(name + ': ' + label);
       }
     }
@@ -127,13 +132,14 @@
     return nodes;
   };
 
-  /* what a page must not say: that all is well while a structure check fails, or two different figures for the same thrust */
+  /* what a page must not say: that all is well while a structure check fails, or two different results for the thrust.
+     The thrust input is what the engine is sized for, so it is not counted. */
   const thrusts = () => {
     const out = {};
     document.querySelectorAll('#content tr, #inspector tr').forEach(tr => {
-      const c = [...tr.children]; if (c.length < 2 || !tr.offsetParent) return;
-      const lab = c[0].innerText.trim(), f = c[1].querySelector('input'), v = num((f ? f.value : c[1].innerText).replace(/,/g, '').match(/-?[\d.]+/) || '');
-      if (/^(F|Thrust)(,.*)?$/i.test(lab) && isFinite(v)) (out[lab] = out[lab] || []).push(v);
+      const c = [...tr.children], lab = c.length > 1 ? c[0].innerText.trim() : ''; if (!tr.offsetParent || c.length < 2 || c[1].querySelector('input')) return;
+      const v = num((c[1].innerText.replace(/,/g, '').match(/-?[\d.]+/) || [''])[0]);
+      if (/^(F|Thrust)( delivered)?(,.*)?$/i.test(lab) && isFinite(v)) (out[lab] = out[lab] || []).push(v);
     });
     return out;
   };
@@ -142,7 +148,15 @@
     const structure = () => CAE.state.stages.structure;
     const wait = async f => { for (let i = 0; i < 600 && !f(); i++) await sleep(100); return f(); };
     const visit = async (kind, check) => { for (const x of CAE.STATE.STAGES) { step = 'trust, ' + kind + ': ' + x.name; CAE.gotoStage(x.id); await settle(); await sleep(300); look(); check(x); seen.push('Trust, ' + kind + ': ' + x.name); } };
-    await visit('thrust', () => { const t = thrusts(), all = Object.values(t).flat(); if (all.some(v => Math.abs(v - all[0]) > 1e-3 * Math.abs(all[0]))) note('THRUST ' + JSON.stringify(t)); });
+    if (!await wait(() => engine.s.losses && engine.s.vl === engine.s.v)) note('LOSSES did not finish');
+    let found = 0;
+    await visit('thrust', () => { found += Object.keys(thrusts()).length; const t = thrusts(), all = Object.values(t).flat(); if (all.some(v => Math.abs(v - all[0]) > 1e-3 * Math.abs(all[0]))) note('THRUST ' + JSON.stringify(t)); });
+    if (!found) note('THRUST is on no page');
+    /* a flag stands beside the value it is about */
+    for (const st of ['structure', 'injector']) {
+      step = st + ' flags'; CAE.gotoStage(st); await settle(); await wait(() => document.querySelector('#content tr.rfl'));
+      if (!document.querySelector('#content tr[data-flag]') || !document.querySelector('#content tr.rfl [data-wkgo]')) note('FLAG no row is marked');
+    }
     /* a closeout too thin for the coolant pressure */
     const cfg = JSON.parse(base); cfg.structures = Object.assign({}, cfg.structures, { closeout_thickness: 1e-4 }); engine.load(cfg, src); CAE.gotoStage('structure');
     if (!await wait(() => structure().status === 'fail')) note('STRUCTURE does not fail: ' + JSON.stringify(structure()));
@@ -158,12 +172,14 @@
     for (const stage of stages) {
       const names = () => { CAE.gotoStage(stage); return [...document.querySelectorAll('#menubar .mi')]; };
       const own = names().filter(m => stage === stages[0] || m.classList.contains('modm')).map(m => m.textContent);     // the shared menus once
+      const listed = {};
       for (const menu of own) {
         const open = () => { const m = names().find(x => x.textContent === menu); m.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return [...document.querySelectorAll('#popmenu > div:not(.hd)')]; };
         const n = open().length; CAE.closeMenus();
         for (let i = 0; i < n; i++) {
           const it = open()[i]; if (!it) continue;
           const text = it.querySelector('span').textContent; step = stage + ' menu ' + menu + ': ' + text;
+          if (listed[text] && listed[text] !== menu) note('MENU item is also under ' + listed[text]); listed[text] = menu;
           if (skip.test(text)) { CAE.closeMenus(); continue; }
           it.click(); await sleep(450); look(); dialogs(); items.push(stage + ' ' + menu + ': ' + text);
           if (JSON.stringify(engine.cfg) !== base) { engine.load(JSON.parse(base), src); await settle(); }

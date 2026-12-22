@@ -157,7 +157,8 @@ table.q td.sy{width:44%}
 table.q td.sy a,table.q td.sy .wk{cursor:pointer}
 table.q td.v{text-align:right;white-space:nowrap}
 table.q td.v b{font-weight:600}
-table.q td.v u{text-decoration:none;color:var(--ink3);display:inline-block;min-width:30px;text-align:left;margin-left:3px;font-size:11px}
+table.q td.v.num1{white-space:nowrap}
+table.q td.v u{text-decoration:none;color:var(--ink3);display:inline-block;min-width:44px;text-align:left;margin-left:3px;font-size:11px}
 table.q td.v input{width:84px;height:20px;border:1px solid transparent;background:transparent;text-align:right;font-weight:600;padding:0 4px;border-radius:1px}
 table.q td.v input:hover{border-color:#b9bcc3;background:#fff}
 table.q td.v input:focus{outline:1px solid var(--mod);background:#fff;border-color:var(--mod)}

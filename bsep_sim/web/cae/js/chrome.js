@@ -43,6 +43,7 @@
     const S = stage;
     if (['Propellants', 'Operating point', 'Expansion', 'Contour', 'Library', 'Assign', 'Coolant', 'Channels', 'Loads', 'Checks', 'Elements', 'Pressures', 'Igniter', 'Vehicle', 'Print'].includes(name)) {
       if (name === 'Checks') return [sa('Survival checks', () => C.gotoStage('structure', 'sec-checks')), sa('Three fires', () => C.gotoStage('structure', 'sec-fires'))];
+      if (name === 'Library') return [sa('Liner library', () => C.gotoStage('material', 'sec-library')), sa('Assigned materials', () => C.gotoStage('material', 'sec-assign'))];
       if (name === 'Export') return [];
       const EXP = r => ['eps', 'pe', 'pam'].includes(r.k), COOLANT = r => ['cool', 'tin', 'dpj', 'lim', 'sc'].includes(r.k) || /^o_/.test(r.k);
       const only = S === 'combustion' && name === 'Propellants' ? PROP : S === 'combustion' && name === 'Operating point' ? (r => !PROP(r))
@@ -156,7 +157,7 @@
   C.selectNode = id => {
     const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false;
     if (A.mode === 'test' || n.stage && !ST.TREE.some(g => g.stage === id) && A.tab !== 'model' && !n.sec && n.emb) { C.openEmbed(n.emb, id); return; }
-    if (n.coming) { C.gotoStage(n.stage || A.stage); C.log(n.label + ': model not built (Coming).', 'w'); return; }
+    if (n.coming) { C.gotoStage(n.stage || A.stage, null, null, id); C.log(n.label + ': model not built (Coming).', 'w'); return; }
     if (A.tab !== 'model') { if (n.emb) C.openEmbed(n.emb, id); else if (n.stage) { A.tab = 'model'; C.gotoStage(n.stage, n.sec); } return; }
     if (n.emb) { C.gotoStage(n.stage, null, n.emb); return; }
     C.gotoStage(n.stage, n.sec, null, id);

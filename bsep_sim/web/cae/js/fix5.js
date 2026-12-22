@@ -86,6 +86,7 @@
         (pr.problems || []).forEach(s => { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); });
       }
       (t1.flags || []).forEach(s => { if (/exceeds the pitch/.test(s)) { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+      (t1.flags || []).forEach(s => { const g = /^throat Cd ([\d.]+).*unvalidated/i.exec(s); if (g) add('combustion', 'warn', 'Throat Cd ' + g[1] + ' is not validated'); });
       if (t1.perf && t1.perf.separated) add('nozzle', 'fail', 'Flow separates: exit p / separation p ' + nf(t1.perf.pe_over_psep, 2) + ' < 1');
       if (t1.feed && t1.feed.fuel && t1.feed.fuel.mdot_ok === false) add('feed', 'fail', 'Fuel flow above the stand limit');
       if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); add('combustion', 'fail', first.length ? first[0].text : 'A limit is exceeded'); }
@@ -176,7 +177,7 @@
     const rs = (st.reasons || []).filter(x => x.st === 'fail'), ws = (st.reasons || []).filter(x => x.st === 'warn');
     if (st.status === 'fail' && rs.length) h = h.replace(/<div class="banner bad">[^]*?<\/span><\/div>/, '<div class="banner bad">' + GL.fail + '<span>' + rs.map(x => H(x.text)).join('<br>') + '</span></div>');
     if (['pass', 'warn'].includes(st.status) && ws.length) h += '<div class="banner">' + GL.warn + '<span>' + ws.map(x => H(x.text)).join('<br>') + '</span></div>';
-    if (st.status === 'off') h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
+    if (st.status === 'off' && A.stage !== 'vehicle') h += '<div class="banner stl">' + GL.off + '<span>Not cooled. This engine has no cooling circuit.</span></div>';
     h += C.linerNote_(); return h;
   };
 
@@ -216,6 +217,7 @@
   };
   /* margin to the hot-wall limit, as a number */
   C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; return { margin: L - t2.summary.T_wg_max, limit: L, T: t2.summary.T_wg_max }; };
+  C.wallMarginRow = wm => ['Hot wall ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit, ' + kd('T', wm.limit, 0) + ' ' + ku('T'), kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-limit'];
 
   engine.on('losses', () => C.pageRefresh(true));
   /* ---------------- scroll: the whole page scrolls; the old #content pane no longer does ---------------- */
