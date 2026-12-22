@@ -70,7 +70,7 @@ The freeze area ratio is an input. This model does not predict it. The [kinetic 
 |---|---|
 | Freeze point at area ratio 1 against CEA's own throat freeze, O/F 1.2, 1.8, 2.4 | Vacuum Isp within 2×10⁻⁵, p_c/p_e within 2×10⁻⁴, exit temperature within 0.5 K |
 | Freeze point near the exit against equilibrium | Within 0.01 s |
-| Species enthalpy and entropy against JANAF at 2000 K (CO₂, H₂O) | 0.5 %, 0.2 % |
+| Species enthalpy rise and entropy against the held GRI-Mech 3.0 thermodynamic file, five species, 600 to 3000 K | 1 %, 0.3 % |
 | p + ρu² at both ends of the cylinder | Within 5×10⁻⁴ |
 | Contraction ratio 50 against the infinite-area chamber | Pressure ratio within 2×10⁻⁴ of 1 |
 | Finite-area c\* and Isp against CEA's own output | 2×10⁻⁴, 10⁻⁴ |
@@ -82,4 +82,4 @@ With a freeze point the constant-gamma hand value of the exit pressure reads 10 
 
 ## Sources
 
-Gordon and McBride, NASA RP-1311 Parts I and II (1994, 1996), and the `thermo.inp` shipped with RocketCEA. JANAF values: Chase, *NIST-JANAF Thermochemical Tables*, 4th edition, 1998, as remembered values. The book is not held.
+Gordon and McBride, NASA RP-1311 Parts I and II (1994, 1996), and the `thermo.inp` shipped with RocketCEA. Check of the species data: GRI-Mech 3.0 `thermo30.dat`.

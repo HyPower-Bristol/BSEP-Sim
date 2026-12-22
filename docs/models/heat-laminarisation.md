@@ -51,4 +51,12 @@ The k-ω transition run (SST-LM, case 262) did not settle, so no transition-mode
 
 ## Checks
 
-The constants 0.418, 0.435 and 1.87 were written down from memory of Kays and Crawford, *Convective Heat and Mass Transfer*. The book is not held. They reproduce two exact solutions within 1 %: the flat plate, Nu = 0.332 Pr^⅓ Re^½, and the plane stagnation point, Nu = 0.57 Pr^0.4 Re^½. The equation is for constant properties. The convergent flow is below Mach 1 and the wall cooler than the gas, and that effect is not corrected.
+The constants 0.418, 0.435 and 1.87 follow from two exact solutions of the boundary-layer equations at Pr 0.7 and one condition:
+
+| Constant | From | Derived |
+|---|---|---|
+| 0.418 | Flat plate, Nu = 0.2927 Re^½, divided by Pr | 0.4181 |
+| 1.87 | Plane stagnation point, Nu = 0.4959 Re^½: (0.4959/0.2927)² − 1 | 1.8704 |
+| 0.435 | (1.87 − 1)/2, which leaves the equation free of dimensions | 0.4352 |
+
+A test solves both flows (Falkner-Skan momentum equation with its energy equation) and derives the three. The equation is for constant properties. The convergent flow is below Mach 1 and the wall cooler than the gas, and that effect is not corrected.

@@ -439,27 +439,45 @@ JACKET_DP_STEPS = tuple(5e5 * 2 ** i for i in range(7))          # Pa above the 
 COARSE_STATIONS = 30
 
 
+def leg_dp_floor(ch, con, xs, mdot, rho) -> float:
+    """Pressure drop, Pa, that one pass of a jacket cannot go below: friction less the largest possible recovery of dynamic pressure.
+
+    ch: Channels, xs: the march's own stations in flow order, mdot: flow of one channel, rho: density at the start of the pass, the highest in it (the
+    coolant warms and its pressure falls). Each factor is a bound on what the march uses between two stations:
+      friction   f at infinite Reynolds number for a straight channel (a curved one only adds), the smaller mass flux, the larger hydraulic diameter,
+                 the shorter path and the start density
+      momentum   the march adds (G_a + G_b)/2 (u_b - u_a). With u = G/rho this is [G_b^2/rho_b - G_a^2/rho_a]/2 + G_a G_b (1/rho_b - 1/rho_a)/2. The
+                 second part is not negative while the density falls, and the first adds up to its end values, so the sum is at least -G_in^2/(2 rho_in)."""
+    G, f, dh, pf = [], [], [], []
+    for x in xs:
+        *_, area, d = ch.section(float(x), float(con.radius(float(x))))
+        G.append(mdot / ch.branches(float(x)) / area)
+        f.append(ch._friction_straight(1e9, d, float(x)))
+        dh.append(d)
+        pf.append(ch.path_factor(float(x)))
+    G, f, dh, pf = (np.array(v) for v in (G, f, dh, pf))
+    ds = np.hypot(np.diff(xs), np.diff(con.radius(xs)))
+    lo, hi = (lambda v: np.minimum(v[1:], v[:-1])), (lambda v: np.maximum(v[1:], v[:-1]))
+    return float((np.sum(lo(f) * lo(G) ** 2 / hi(dh) * lo(pf) * ds) - G[0] ** 2) / (2.0 * rho))
+
+
 def jacket_dp_floor(res, k, p_max) -> float:
-    """Pressure drop, Pa, that this jacket cannot go below at any inlet pressure up to p_max: friction alone, at the density of the cold
-    coolant at p_max (the densest it can be) and the friction factor of an infinite Reynolds number. Raises ValueError when the channels do
-    not fit on the wall."""
+    """Pressure drop, Pa, that this jacket cannot go below at any inlet pressure up to p_max (leg_dp_floor per pass, at the density of the cold coolant at
+    p_max). 0 when the bound says nothing. Raises ValueError when the channels do not fit on the wall."""
     con, ch = res.contour, build_channels(k, res.contour)
     lo, hi = sorted((_where(k.x_from, con), _where(k.x_to, con)))
-    xs = np.linspace(lo, hi, 60)
+    xs = np.linspace(lo, hi, k.n_stations)
     try:
-        sec = [ch.section(float(x), float(con.radius(float(x)))) for x in xs]
+        for x in xs:
+            ch.section(float(x), float(con.radius(float(x))))
     except ValueError as e:
         raise ValueError(f"cooling channels do not fit: {e}") from e
     m = k.mdot if k.mdot is not None else (res.mdot_ox if k.coolant == "LOX" else res.mdot_fuel) * k.flow_fraction
     cool = regen.IPACoolant() if k.coolant == "IPA" else regen.OxygenCoolant() if k.coolant == "LOX" else regen.CoolPropCoolant(COOLPROP[k.coolant])
     rho = cool.state_Tp(k.T_in, p_max).rho
-    g = []
-    for x, (*_, area, dh) in zip(xs, sec):
-        G = m / ch.n / ch.branches(float(x)) / area
-        g.append(ch.friction(1e9, dh, float(x)) * G * G / (2.0 * rho * dh) * ch.path_factor(float(x)))
-    ds = np.hypot(np.diff(xs), np.diff(con.radius(xs)))
-    # the smaller end value of each interval, so that a coarse grid cannot overstate the drop
-    return float(k.n_legs * np.sum(np.minimum(g[1:], g[:-1]) * ds))
+    first = xs if k.direction == "co" else xs[::-1]
+    legs = [leg_dp_floor(ch, con, first if i % 2 == 0 else first[::-1], m / ch.n, rho) for i in range(k.n_legs)]
+    return sum(legs) if min(legs) > 0 else 0.0
 
 
 def _first_inlet(res, k, gas, need):

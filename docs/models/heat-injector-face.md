@@ -4,7 +4,7 @@ Heat flux on the injector face and the steady temperature of the plate between t
 
 **Code:** `bsep_sim/heat/injector_face.py`, run by `analyze` when the config has an `injector_face` block. **Tests:** `tests/test_heat_injector_face.py`. **Hand calculations:** `bsep handcalc CONFIG`, group "Injector face".
 
-**Status: UNVALIDATED.** The flux range comes from another propellant, element type and pressure. No face temperature of a LOx/alcohol engine is held.
+**Status: UNVALIDATED.** The flux range comes from another propellant, element type and pressure (7 to 8 bar). An engine outside that pressure gets a flag that says so. No face temperature of a LOx/alcohol engine is held.
 
 ## Use
 

@@ -7,7 +7,7 @@ Performance and sizing features that ran without a check by another route are ch
 | Feature | Independent route | Result |
 |---|---|---|
 | Pc sweep | c\*, Cf, throat area and flow of a perfect gas from Tc, M and γ at 15 to 60 bar | c\* within 1 %, Cf within 2 %, area 2 %, flow 3 % |
-| Altitude sweep, altitude performance of an engine | F = F_vac − p_a A_e with the printed pressures of the US Standard Atmosphere 1976, 0 to 30 km | Pressure within 0.2 %, thrust and Isp within 0.1 %. Flow and throat stay fixed |
+| Altitude sweep, altitude performance of an engine | F = F_vac − p_a A_e with the printed pressures of the US Standard Atmosphere 1976, 0 to 32 km | Pressure within 0.2 %, thrust and Isp within 0.1 %. Flow and throat stay fixed |
 | Thrust or throat sweep | Flow goes with thrust, throat radius with its square root | Exact |
 | Design from a throat radius | The radius of the 3 kN design returns 3 kN, and 1.1 times the radius returns 1.21 times the thrust | Exact |
 | Delivered thrust coefficient: divergence, boundary layer, kinetics | Measured LOx/ethanol tests, below | 1.000 to 1.010 of measured |
@@ -40,4 +40,4 @@ The parts of the loss in Cf are 0.021 for divergence, 0.010 to 0.012 for the bou
 
 ## Source
 
-R. W. Michel et al., NASA CR-171714 Vol II, 1983 (NTRS 19840003250). US Standard Atmosphere 1976: table values at geometric altitude, typed from memory and in agreement with the repository's own atmosphere, which is [validated separately](../models/flight.md).
+R. W. Michel et al., NASA CR-171714 Vol II, 1983 (NTRS 19840003250). US Standard Atmosphere 1976, NASA TM-X-74335, Table I at 0, 11, 20 and 32 km geopotential altitude, read from the page images for the [flight atmosphere](../models/flight.md).

@@ -55,7 +55,7 @@ At this pressure a copper heat sink carries a fire of one to two seconds, a radi
 
 ## Summary keys
 
-`unc_T_max`, `unc_x_T_max_mm`, `unc_T_outer_max`, `unc_time_to_limit`, `unc_T_equalised_max` (after the heat has spread through the wall without loss), `unc_heat_absorbed`, `unc_T_exit`, `unc_char_depth`, `unc_wall_min`, `unc_char_margin`.
+`unc_T_max`, `unc_x_T_max_mm`, `unc_T_outer_max`, `unc_time_to_limit` when the bore reaches the limit, else `unc_limit_margin`, `unc_T_equalised_max` (after the heat has spread through the wall without loss), `unc_heat_absorbed`, `unc_T_exit`, `unc_char_depth`, `unc_wall_min`, `unc_char_margin`.
 
 ## Checks
 

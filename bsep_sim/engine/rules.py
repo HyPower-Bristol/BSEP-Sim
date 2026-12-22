@@ -34,11 +34,12 @@ def check(res):
             out.append(_row(f"Injector pressure drop over chamber pressure, {side}", v, "-", 0.15, 0.20, f"{SP125}, printed page 128",
                             "NASA SP-8089 gives 5 to 20 % by element type. A larger drop costs feed pressure and helps against chug"))
     At = math.pi * con.r_t ** 2
-    Vc = c.l_star * At
+    l_star = float(con.l_star()) if c.contour_xr is not None else c.l_star          # an imported contour brings its own chamber volume
+    Vc = l_star * At
     known = L_STAR.get((o.oxidizer, o.fuel))
     lo, hi = known[:2] if known else L_STAR_NEAR
-    out.append(_row("Characteristic length L*", c.l_star, "m", lo * IN, hi * IN, f"{SP125}, Table 4-1, LOx/RP-1", "" if known else f"the table has no row for {o.oxidizer}/{o.fuel}: the LOx/RP-1 row is shown"))
-    out.append(_row("Characteristic length L*, range used in practice", c.l_star, "m", L_STAR_USED[0] * IN, L_STAR_USED[1] * IN, f"{SP125}, printed page 87"))
+    out.append(_row("Characteristic length L*", l_star, "m", lo * IN, hi * IN, f"{SP125}, Table 4-1, LOx/RP-1", "" if known else f"the table has no row for {o.oxidizer}/{o.fuel}: the LOx/RP-1 row is shown"))
+    out.append(_row("Characteristic length L*, range used in practice", l_star, "m", L_STAR_USED[0] * IN, L_STAR_USED[1] * IN, f"{SP125}, printed page 87"))
     rho = o.pc * res.perf.mw_chamber / (8314.462618 * res.perf.tc * o.eta_cstar ** 2)
     out.append(_row("Propellant stay time", Vc * rho / res.mdot * 1e3, "ms", STAY_TIME[0] * 1e3, STAY_TIME[1] * 1e3, f"{SP125}, equation 4-3 and printed page 87", "gas density at the chamber end state over the whole volume"))
     cr = float(con.r[0] / con.r_t) ** 2

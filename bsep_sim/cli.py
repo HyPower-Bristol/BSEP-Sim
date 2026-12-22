@@ -549,7 +549,7 @@ def _propellants(a):
             return EXIT_CONFIG
     o = cfg.operating if cfg else None
     try:
-        r = pr.compare(a.pairs or pr.DEFAULT_PAIRS, pc=(a.pc * 1e5 if a.pc else o.pc if o else 40e5), eps=a.eps or (cfg.chamber.eps if cfg else 6.0), p_amb=o.p_amb if o else 101325.0,
+        r = pr.compare(a.pairs or pr.DEFAULT_PAIRS, pc=(a.pc * 1e5 if a.pc is not None else o.pc if o else 40e5), eps=a.eps if a.eps is not None else (cfg.chamber.eps if cfg else 6.0), p_amb=o.p_amb if o else 101325.0,
                        frozen=a.frozen, basis=a.basis, of=a.of, users=pr.user_pairs(cfg) if cfg else ())
     except ValueError as e:
         print(f"bsep propellants: {e}", file=sys.stderr)
