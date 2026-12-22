@@ -30,7 +30,7 @@ _BY_FEATURE = {
     "T16": "prefire-sheet", "T19": "sensors", "T07": "feed-burn", "T08": "feed-gas", "F08": "feed-line feed-venturi", "T15": "feed-start feed-hardstart",
     "R08": "calibration calibration-inbox", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V09": "test-safety", "F01": "flight",
     "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "X06": "study-versions", "M01": "chip-states",
-    "M03": "preset-resize", "M06": "preset-reuse", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
+    "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
 _INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
            "rough-orient-sources")

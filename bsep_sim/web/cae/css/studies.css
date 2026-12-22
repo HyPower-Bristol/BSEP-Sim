@@ -109,3 +109,11 @@ td.mc.na{background:#f1f2f4;color:#999}
 .wk[data-wkgo]{cursor:pointer}
 @media (max-width:1250px){.tpls{grid-template-columns:repeat(3,minmax(0,1fr))}.kstrip{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .vftable{overflow-x:auto}
+/* Results > Solver runs */
+.rn-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.rn-h .sp{flex:1}
+.rn-bar{height:6px;margin:6px 0 2px;background:var(--grid);overflow:hidden}.rn-bar i{display:block;height:100%;background:var(--ink2);transition:width .4s}
+.rn-pic{display:block;max-width:100%;max-height:360px;margin-top:4px}
+.natpage.rn .two{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start}.rn .seg{display:flex;flex-wrap:wrap}.rn .seg button{height:auto;min-height:22px;white-space:normal;text-align:left}.rn td.tm-st{white-space:nowrap}.rn table.q{width:100%}
+.rn-f input{width:80px}.rn-f select{max-width:100%}
+.rn tr.pick{cursor:pointer}.rn tr.pick:hover{background:var(--band)}.rn tr.pick.sel td{background:var(--band);font-weight:600}
+#rnLog{max-height:260px;overflow:auto;font-size:11px;white-space:pre-wrap}

@@ -99,6 +99,7 @@ const WIKIMAP = {
   'hand-transient': ['verification/hand-calcs/#transient', 'Hand calculations: transient.'],
   'status': ['status/', 'Validation ranks: 5 validated, 4 verified, 3 works unchecked, 2 partial, and the evidence for each.'],
   'registry': ['verification/registry/', 'Verification registry: every model and its record.'],
+  'cfd-runs': ['models/openfoam-runner/', 'CFD cases run by OpenFOAM: what they are, what they need and how a run is judged.'],
   'cfd-gas': ['verification/gas-side-cfd/', 'Gas-side CFD against the correlation.'],
   'cht': ['verification/coolant-cht/', 'Coolant conjugate heat transfer cross-check.'],
   'fig-coolant-margin': ['models/figures/#fig-coolant-margin', 'Coolant temperatures against saturation or the pseudo-critical temperature, and the burnout margin.'],
