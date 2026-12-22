@@ -123,7 +123,7 @@ Against the RANS the solver (Euler edge) is 0.63, 0.88 and 0.70 of SA and 0.89, 
 
 ## TC-A on the contraction 5 and contraction 7 chambers
 
-The Euler-edge solver was run on the TC-A contraction 5 chamber (the chamber of the runs) and on a contraction 7 chamber, and its convective heat flux was compared with the config's own gas side (Bartz times the ratio table, with the deposit layer), both at the metal wall temperature of the config's cooling march. Output: `data/verification/gas_wall/tca_basis_*.csv` and `tca_basis_summary.csv`. 11 s per chamber. The contraction 7 table is the contraction 5 table carried by position (`data/gas_side/tca/tca_design.csv`).
+The Euler-edge solver was run on the TC-A contraction 5 chamber (the chamber of the runs) and on a contraction 7 chamber, and its convective heat flux was compared with the config's own gas side (Bartz times the ratio table, with the deposit layer), both at the metal wall temperature of the config's cooling march. Output: `data/verification/gas_wall/tca_basis_*.csv` and `tca_basis_summary.csv`. 11 s per chamber. The contraction 7 table is the contraction 5 table carried by position (`bsep_sim/tables/gas_side/tca/tca_design.csv`).
 
 Solver heat flux over table heat flux, mean in each band:
 

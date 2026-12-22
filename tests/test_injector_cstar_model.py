@@ -155,6 +155,7 @@ def test_design_size_option_reports_prediction_beside_input(demo):
 E4_DIR = Path(__file__).resolve().parents[2] / "BSEP-Engines/BSEP-Engine-4/Testing/AEL_R2S_2026_Engine_Data"
 
 
+@pytest.mark.needs_data
 def test_e4_validation_record_is_the_recorded_failure():
     rows = list(csv.DictReader(open(ROOT / "data" / "validation" / "injector_cstar_e4.csv", encoding="utf-8")))
     assert [r["fire"] for r in rows] == ["Fire 1", "Fire 2", "Fire 3", "Fire 4"]
@@ -166,6 +167,7 @@ def test_e4_validation_record_is_the_recorded_failure():
     assert [r["scored"] for r in rows] == ["False", "False", "True", "True"]
 
 
+@pytest.mark.needs_private_data
 @pytest.mark.skipif(not E4_DIR.is_dir(), reason="E4 data (external drive folder) not mounted")
 def test_e4_fire3_recomputes_to_the_recorded_row():
     import e4_regen_case as e4c

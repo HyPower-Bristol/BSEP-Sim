@@ -271,9 +271,8 @@ def _face_friction(k, con, x, sec, re):
 
 def _read_ratio(path):
     """(x/r_t, h/Bartz) read from a CFD ratio table CSV by hand: '#' lines are comments, the first row is the header."""
-    from pathlib import Path
-    p = Path(path)
-    p = p if p.is_absolute() else Path(__file__).resolve().parents[2] / p
+    from bsep_sim.textio import input_file
+    p = input_file(path, working_dir=False)
     rows = [ln.split(",") for ln in p.read_text(encoding="utf-8-sig").splitlines() if ln.strip() and not ln.startswith("#")][1:]
     a = np.array([[float(v) for v in r[:2]] for r in rows])
     return a[:, 0], a[:, 1]

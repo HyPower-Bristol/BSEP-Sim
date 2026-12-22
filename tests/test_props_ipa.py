@@ -30,6 +30,7 @@ def test_reference_state():
     assert st.s == pytest.approx(1e3, abs=1e-9)
 
 
+@pytest.mark.needs_data
 def test_table27_reproduced_to_printed_digits():
     """Scalabrin and Stringari 2009 Table 27: 294 states x 7 properties. Every value matches within
     the printed rounding (1.5 half-digits allows for the paper's own rounding of inputs), except
@@ -50,6 +51,7 @@ def test_table27_reproduced_to_printed_digits():
                 assert _half_digits(calc, r[col]) <= 1.5, (T, p, col, r[col], calc)
 
 
+@pytest.mark.needs_data
 def test_table26_saturation_reproduced():
     """Table 26: psat and all saturated-liquid properties to printed digits. Vapour side: rho_v below
     300 K scatters up to 0.9 % in the paper (non-monotonic, see test above); C_v,vap at 324-328 K in the

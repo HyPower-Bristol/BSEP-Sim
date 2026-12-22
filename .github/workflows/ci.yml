@@ -35,6 +35,25 @@ jobs:
       - run: pip install -e .
       - run: python tools/regression_baselines.py --check
 
+  # The built wheel runs an engine with no repository around it.
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip wheel . --no-deps -w dist
+      - run: |
+          python -m venv "$RUNNER_TEMP/fresh"
+          "$RUNNER_TEMP/fresh/bin/pip" install dist/*.whl
+          mkdir "$RUNNER_TEMP/work" && cp configs/*.yaml "$RUNNER_TEMP/work"
+      - run: |
+          "$RUNNER_TEMP/fresh/bin/bsep" run example_1kN_50bar.yaml -o run
+          "$RUNNER_TEMP/fresh/bin/bsep" report demo_3kN_40bar.yaml --quick -o report
+        working-directory: ${{ runner.temp }}/work
+
   test:
     name: test (${{ matrix.os }})
     strategy:
