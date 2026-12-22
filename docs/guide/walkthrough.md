@@ -1,13 +1,13 @@
 # Design an engine
 
-This walkthrough takes the demo engine from a fresh install to a finished design report. You will read each stage, change an input and see what it breaks, find a failure that the stages do not show, repair it, and build the report again.
+This walkthrough takes the demo engine from a fresh install to a design report and a list of what is still open. You will read each stage, change an input and see what it breaks, find a failure that the stages do not show, repair it, and build the report again.
 
 | At a glance | |
 |---|---|
 | Time | about an hour, with 10 minutes of it for the install |
 | You need | Python 3.12, git and a laptop. No knowledge of the software |
 | Engine | `configs/demo_3kN_40bar.yaml`, a made-up 3 kN LOx and IPA engine at 40 bar |
-| You will have | a design file of your own, a report as one HTML file, and an idea of which checks matter |
+| You will have | a design file of your own, a report as one HTML file, and an idea of which checks matter. The engine still needs work before it can be made |
 | Next | [Predict a test](walkthrough-test.md) on the same engine |
 
 The numbers here are the ones the software gives for the demo engine. If yours differ by more than rounding, check that you opened the demo design and have not changed it.
@@ -120,13 +120,13 @@ Go through the remaining stages with **Next**. Igniter is empty until you add a 
 
 | Stage | Demo engine | What it means |
 |---|---|---|
-| :stage-structure: Structure | amber, yield factor 0.10 | The hot face yields in every fire. That is normal for a cooled chamber, and the life check then decides how many fires it takes |
+| :stage-structure: Structure | amber, yield factor 0.10 | The hot face yields in every fire. That is normal for a cooled chamber. How many fires it then survives is not known, because Life reads **Not assessed** on this engine |
 | :stage-injector: Injector | amber, chug gain sum 2.50 | A value below 1 is stable whatever the delay in the combustion. This engine is stable only for some delays |
 | :stage-feed: Feed | pass | 15.1 bar to spare on the fuel side and 24.0 bar on the LOx side |
 | :stage-make: Make | pass | the liner is 0.80 mm against a least value of 0.80 mm |
 
 !!! note "Not checked"
-    Life reads **Not assessed**, because the material table has no value for the ductility. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. On the Injector stage, the card for the face layout also marks this injector as one that cannot be built, because the fuel inlets cut 0.10 mm into the LOx post. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them.
+    Life reads **Not assessed**, because the material table has no value for the ductility. Nothing on this page says how many fires the chamber takes. The strength is that of wrought metal, and a printed part is weaker. The combustion delay of LOx and IPA is not known. On the Injector stage, the card for the face layout also marks this injector as one that cannot be built, because the fuel inlets cut 0.10 mm into the LOx post. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them.
 
 ## 7. Start and stop
 
@@ -209,38 +209,58 @@ The section on the residual band says that it was not evaluated. It needs test d
 
 ## 10. Repair the failure in your own design
 
-A real design would not end with a FAIL. `bsep shutdown` compares ways to shut down. Here it tries four times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The eight cases take one to four minutes, depending on the computer.
-
-```bash
-bsep shutdown configs/demo_3kN_40bar.yaml --lag 0 0.5 1 2 --hold 1.013 20
-```
-
-With the outlet open, a longer flow only delays the boiling, from 5.1 s to 9.4 s. At 20 bar and with 1 s of flow, the coolant does not boil in the 6 s that are calculated.
-
-Make a design of your own with that shutdown.
+A real design would not end with a FAIL. The coolant can be kept from boiling by letting the fuel flow on after the fire and by holding pressure in the jacket. Make a design of your own, compare some shutdowns and put the best one in.
 
 1. Copy the file `configs/demo_3kN_40bar.yaml` to `configs/my_engine.yaml` and open the copy in a text editor.
 2. Change the name in it to `name: my_engine`, so that the results get their own folder.
-3. Add two lines to the `transient` block, with the same indent as the others.
+3. Add one line to the `transient` block, with the same indent as the others.
 
     ```yaml
     transient:
       profile: ramp
       burn: 5.0
-      fuel_lag: 1.0        # the fuel flows on for 1 s
+      t_after: 30.0        # calculate 30 s after the fire
+    ```
+
+    Without it the calculation stops 6 s after the fire. The hot metal can take longer than that to boil the coolant, and a run that stops too early shows no boiling.
+
+4. Compare shutdowns. This tries three times for which the fuel keeps flowing, with the jacket outlet open to the air and held at 20 bar. The six cases take a few minutes.
+
+    ```bash
+    bsep shutdown configs/my_engine.yaml --lag 0 1 2 --hold 1.013 20
+    ```
+
+    | Fuel kept flowing for | Outlet open to the air | Outlet held at 20 bar |
+    |---:|---|---|
+    | 0 s | boils at 5.1 s | boils at 6.5 s |
+    | 1 s | boils at 7.4 s | boils at 11.6 s |
+    | 2 s | boils at 9.4 s | no boiling, coolant up to 437 K |
+
+    Times count from the start and the fire ends at 5 s. At 20 bar the coolant boils at 460 K, so the last case has 23 K to spare. A run of 60 s gives the same highest temperature.
+
+5. Put that case into the design, with two more lines in the `transient` block.
+
+    ```yaml
+      fuel_lag: 2.0        # the fuel flows on for 2 s
       p_hold: 20.0e5       # the jacket outlet is held at 20 bar, in Pa
     ```
 
-4. Check the file and build its report.
+6. Check the file and build its report.
 
     ```bash
     bsep check configs/my_engine.yaml
     bsep report configs/my_engine.yaml
     ```
 
-A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS, and no FAIL is left. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
+A misspelt field is refused by name, so a typing error cannot slip through. The new report is in `runs/my_engine_report/`. The row on boiling now reads PASS for the 30 s that were calculated, and the table has no FAIL left. The coolant side still reads NOT CHECKED, because the shutdown does not change it.
 
-This is a finished report, and it still asks for work. Something has to hold those 20 bar, such as a relief valve at the jacket outlet, and somebody has to design it. The rows marked REVIEW, ASSUMED and NOT CHECKED need a person to look at them.
+!!! warning "This engine still cannot be made"
+    The table in the report has no row for the face layout of the injector. Step 6 showed that the fuel inlets cut into the LOx post, so this injector cannot be built. [Injector](injector.md#the-fuel-inlets-cut-into-the-lox-post) shows how to move them. Always look at the Injector stage as well as the report.
+
+Two more things are open.
+
+- **The 20 bar.** The calculation assumes that something holds this pressure at the jacket outlet after the fire. It does not say what, and that hardware is not designed here. A relief valve alone does not do it. The outlet is at about 48 bar during the fire, so a valve set to 20 bar would be open through every fire. After the fire the jacket drains through the injector.
+- **The rows marked REVIEW, ASSUMED and NOT CHECKED.** A person has to look at each one.
 
 Your file is also in the app, under **File**, **Open**.
 
@@ -267,7 +287,9 @@ Every feature has a rank from 1 to 5 that says how it has been checked. A rank o
 |---|---|
 | Hot wall over its limit | [Cooling](cooling.md#hot-wall-over-its-limit), a table of changes with what each one costs |
 | No spare fuel pressure | [Cooling](cooling.md#no-spare-fuel-pressure) and [Feed](feed.md#not-enough-fuel-pressure) |
-| Boiling, or a critical heat flux margin below 1 | [Cooling](cooling.md#critical-heat-flux-margin-below-1). Treat it as a burn-through |
+| The run stops because the coolant boils during the fire | [Cooling](cooling.md#the-run-stops-with-a-boiling-error) |
+| Critical heat flux margin below 1 | [Cooling](cooling.md#critical-heat-flux-margin-below-1). Treat it as a burn-through |
+| Coolant bulk boiling in the report, after the fire | step 10 of this page, and [Start-up and shutdown](../models/transient-regen.md#shutdown-of-the-demo-engine) |
 | The nozzle separates | [Nozzle and chamber](nozzle.md#the-nozzle-separates) |
 | Yield, proof, burst or buckling | [Structure](structure.md#when-a-check-fails) |
 | Chug gain sum above 1 | [Injector](injector.md#chug-gain-sum-above-1) |
