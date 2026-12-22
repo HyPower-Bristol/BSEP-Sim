@@ -108,3 +108,9 @@ td.mc.na{background:#f1f2f4;color:#999}
 .vers{margin-top:0}
 .wk[data-wkgo]{cursor:pointer}
 @media (max-width:1250px){.tpls{grid-template-columns:repeat(3,minmax(0,1fr))}.kstrip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* views of a result (result_views.js) */
+#rv-w,#rv-m,#rv-h,#rv-s{position:relative;overflow-x:auto}#rv-h svg,#rv-s svg{display:block;margin:0 auto}
+.rvt{font-size:12px;fill:var(--ink2)}.rvt.b{font-weight:600;fill:var(--ink)}
+.natpage input.rvn{width:78px}.natpage .htools select{max-width:100%}
+.key2 i.rvhatch{background:repeating-linear-gradient(45deg,#fff,#fff 2px,#c9ccd2 2px,#c9ccd2 4px);border-color:var(--ink3)}
+.rvtwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:0 24px;padding-bottom:6px}

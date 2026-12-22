@@ -161,6 +161,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep rules` | sizing checks against published rules of thumb |
 | `bsep uncooled` | a chamber without a jacket for a short fire |
+| `bsep view` | wall map, heat balance, cooling circuit by station, or a map over two inputs |
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
