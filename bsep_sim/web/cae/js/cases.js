@@ -7,14 +7,15 @@
    Hooks into shared code without editing it: C.buildModel (frames replace the steady wall temperatures), C.drawView (time label), C.renderCtx (selector). */
 (function (root) {
   /* what a Start-up or Shutdown case says about the Cooling stage. c: its window from the server (tier3 transient, cases), null while it is worked out.
-     Bulk boiling is a Fail and a wall above boiling a Check, as in the report. f: { T, x } print a temperature and a place. */
-  const P = { reasons: (name, c, limit, err, f) => {
+     check: the boiling check of the server (boiling_check: status for the whole run, before_cutoff for the start and the fire, text). Its verdict and its words are used as
+     they are. A server without it gives the first instant and place of boiling in the window. f: { T, x } print a temperature and a place. */
+  const P = { reasons: (name, c, limit, err, f, check) => {
     if (err) return [{ st: 'fail', text: name + ' has no result: ' + err }];
     if (!c) return [{ st: 'warn', text: name + ' NOT CHECKED: the calculation has not finished' }];
     const out = [], n = v => v.toFixed(2);
-    if (typeof c.boil_t === 'number') out.push({ st: 'fail', text: name + ': the coolant boils from ' + n(c.boil_t) + ' s at x = ' + f.x(c.boil_x_mm) });
+    const v = check && (name === 'Shutdown' ? check.status : check.before_cutoff);
+    if (check) { if (v !== 'PASS') out.push({ st: v === 'FAIL' ? 'fail' : 'warn', text: name + (v === 'FAIL' ? ': ' : ' NOT CHECKED: ') + (check.text || 'no result of the boiling check') }); } else if (typeof c.boil_t === 'number') out.push({ st: 'fail', text: name + ': the coolant boils from ' + n(c.boil_t) + ' s at x = ' + f.x(c.boil_x_mm) });
     if (typeof limit === 'number' && c.T_wg_max > limit) out.push({ st: 'fail', text: name + ': hot wall ' + f.T(c.T_wg_max) + ' > ' + f.T(limit) + ' limit' });
-    if (typeof c.boil_t !== 'number' && c.superheat_s > 0) out.push({ st: 'warn', text: name + ': the wall is above boiling for ' + n(c.superheat_s) + ' s in total' });
     return out;
   } };
   if (typeof module !== 'undefined' && module.exports) { module.exports = P; return; }
@@ -56,7 +57,7 @@
     /* the case shown: its window, its peak hot wall (null until it is worked out) and what it says about Cooling */
     window: () => { const d = cs.data(); return (d && d.cases && d.cases[kind()]) || null; },
     peak: () => { const w = cs.window(); return w ? w.T_wg_max : null; },
-    reasons: () => { const t = cs.task(), w = cs.window(); return transient() ? P.reasons(A.cs, w, C.limitK(), !w && t && t.err && !t.busy ? t.err : '', { T: v => kd('T', v, 0) + ' ' + ku('T'), x: v => fmt(v, 1) + ' mm' }) : []; },
+    reasons: () => { const t = cs.task(), w = cs.window(); return transient() ? P.reasons(A.cs, w, C.limitK(), !w && t && t.err && !t.busy ? t.err : '', { T: v => kd('T', v, 0) + ' ' + ku('T'), x: v => fmt(v, 1) + ' mm' }, (cs.data() || {}).boiling_check) : []; },
     onFrame: null
   };
   C.FIELDS.structure = [['mises', 'von Mises', 'MPa'], ['util', 'Utilisation', ''], ['life', 'Life used', ''], ['wall_t', 'Wall T', 'K'], ['plain', 'Plain', '']];

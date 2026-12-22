@@ -176,8 +176,8 @@ def cases():
     return tier3.transient(short_transient(), {}, Ctx())
 
 
-def case_says(name, window, limit=1255.0):
-    js = f"const P = require({json.dumps(str(JS / 'cases.js'))}); console.log(JSON.stringify(P.reasons({json.dumps(name)}, {json.dumps(window)}, {json.dumps(limit)}, '', {{T: v => Math.round(v) + ' K', x: v => v.toFixed(1) + ' mm'}})));"
+def case_says(name, window, limit=1255.0, check=None):
+    js = f"const P = require({json.dumps(str(JS / 'cases.js'))}); console.log(JSON.stringify(P.reasons({json.dumps(name)}, {json.dumps(window)}, {json.dumps(limit)}, '', {{T: v => Math.round(v) + ' K', x: v => v.toFixed(1) + ' mm'}}, {json.dumps(check)})));"
     return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
 
 
@@ -196,11 +196,36 @@ def test_a_shutdown_that_boils_does_not_pass(cases):
 def test_what_a_case_says_without_boiling_and_without_a_result():
     calm = dict(boil_t=None, boil_x_mm=None, superheat_s=0.0, T_wg_max=1100.0)
     assert case_says("Shutdown", calm) == []
-    assert [r["st"] for r in case_says("Shutdown", dict(calm, superheat_s=0.4))] == ["warn"]
+    assert case_says("Shutdown", dict(calm, superheat_s=0.4)) == []      # the time above boiling is in the summary table, it is no verdict
     assert "hot wall 1300 K > 1255 K" in case_says("Start-up", dict(calm, T_wg_max=1300.0))[0]["text"]
     assert "NOT CHECKED" in case_says("Shutdown", None)[0]["text"]
     chips = (JS / "chips.js").read_text(encoding="utf-8")
     assert "C.cases.peak()" in chips and "C.cases.reasons()" in chips      # the limit card and the stage follow the case
+
+
+@needs_node
+def test_a_case_takes_the_boiling_verdict_and_words_of_the_server():
+    """boiling_check of a transient (issue 301): one verdict, made on the server. The page does not work out a second one from the window."""
+    window = dict(boil_t=5.1, boil_x_mm=-120.8, superheat_s=6.0, T_wg_max=1100.0)
+    fail = dict(status="FAIL", before_cutoff="PASS", after_cutoff="FAIL", text="The coolant boils from t = 5.10 s, 0.08 s after cut-off, at x = -121 mm")
+    assert case_says("Shutdown", window, check=fail) == [dict(st="fail", text="Shutdown: " + fail["text"])]
+    assert case_says("Start-up", window, check=fail) == []                                     # it boils after cut-off only
+    early = dict(fail, before_cutoff="FAIL")
+    assert [r["st"] for name in ("Start-up", "Shutdown") for r in case_says(name, window, check=early)] == ["fail", "fail"]
+    left = dict(status="NOT CHECKED", before_cutoff="PASS", after_cutoff="NOT CHECKED", text="The run ends 6.0 s after cut-off while the coolant still heats")
+    assert case_says("Shutdown", dict(window, boil_t=None), check=left) == [dict(st="warn", text="Shutdown NOT CHECKED: " + left["text"])]
+    assert case_says("Shutdown", window, check=dict(status="PASS", before_cutoff="PASS", text="No boiling")) == []
+
+
+def test_the_reason_of_a_wall_screen_that_could_not_run_is_the_failure():
+    """For a liner with registry data the first STRUCTURES flag only says where the material properties come from."""
+    from bsep_sim.server.cae_studies import _screen_reason
+    source = "STRUCTURES: material properties from the registry entry for liner CuCrZr (structures.tensile/modulus/expansion_condition are IN718 tables and are not used)"
+    failed = "STRUCTURES: no allowable data (station x = -3.1 mm: 1290 K is outside the tabulated range); design outside the material tables"
+    missing = "STRUCTURES: no data for modulus for liner X: structures not assessed (the thermal result does not need them)"
+    assert "1290 K is outside" in _screen_reason([source, failed]) and "registry entry" not in _screen_reason([source, failed])
+    assert "no data for modulus" in _screen_reason([missing])
+    assert _screen_reason([source]) == "The wall screen did not run: the wall is outside the material tables."
 
 
 def _report_in_a_daemon(q):

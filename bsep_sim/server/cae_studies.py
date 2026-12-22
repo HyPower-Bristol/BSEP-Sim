@@ -240,8 +240,9 @@ def _missing(cfg, stage):
 
 
 def _screen_reason(flags):
-    """The engine's own words for a wall screen that could not run."""
-    text = next((f for f in flags if f.upper().startswith("STRUCTURES")), "the wall is outside the material tables")
+    """The engine's own words for a wall screen that could not run. Other STRUCTURES flags, such as the source of the material properties, can come before it."""
+    text = next((f for f in flags if f.startswith("STRUCTURES: no allowable data") or f.startswith("STRUCTURES: no data for") and "structures not assessed" in f),
+                "the wall is outside the material tables")
     text = re.sub(r"station x = [-\d.]+ mm: ", "", text.split(":", 1)[-1])      # the station moves with the design, the reason does not
     return "The wall screen did not run: " + text.strip().rstrip(".") + "."
 
