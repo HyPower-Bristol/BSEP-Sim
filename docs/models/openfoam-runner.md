@@ -180,3 +180,5 @@ There are three ways to start it:
 - a push to a `cfd-run/...` branch that changes `.github/cfd-run.txt`, one case name per line
 
 Logs and results are public. For that reason only the named cases can run there, and a case built from an engine config is refused. The main numbers are also shown as notices on the run's page.
+
+One request at a time starts or fetches a GitHub job. The folder holds a lock file (`.github.lock`) that the system lifts when the program ends. A second start is refused, and a second look at the job gives the last known state. The start is written down before GitHub is asked, and taken back when GitHub refuses. Results are unpacked before the job is marked as ended. The actions of the workflow are pinned to the commits that ran on 2026-12-22, so an update of them is a change in this repository.

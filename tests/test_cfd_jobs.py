@@ -6,12 +6,14 @@ import io
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tarfile
 import threading
 import time
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -551,3 +553,68 @@ def test_job_ids_are_unique_and_checked(tmp_path, monkeypatch):
     assert a != b and cj.ID.fullmatch(a) and cj.ID.fullmatch(b)
     with pytest.raises(cj.NotFound):
         jobs.folder("../" + a)
+
+
+def together(fn, n=6):
+    """What n calls at the same moment give back: results and errors."""
+    gate, out = threading.Barrier(n), []
+
+    def one():
+        gate.wait()
+        try:
+            out.append(fn())
+        except of.OpenFOAMError as e:
+            out.append(e)
+    ts = [threading.Thread(target=one) for _ in range(n)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    return out
+
+
+def test_two_requests_at_once_start_one_run_and_fetch_once(tmp_path, monkeypatch):
+    gh, seen = GitHub(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)), []
+
+    def slow(*args):
+        time.sleep(0.05)
+        seen.append(next(a for a in args if a.startswith("repos/")).split("/")[-1])
+        return gh(*args)
+    monkeypatch.setattr(github, "_api", slow)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    got = together(lambda: github.start(d))
+    assert seen.count("dispatches") == 1 and sum(isinstance(g, dict) for g in got) == 1 and all("sent to GitHub" in str(g) for g in got if not isinstance(g, dict))
+    gh.run.update(status="completed", conclusion="success")
+    got = together(lambda: github.sync(d, force=True))
+    assert seen.count("zip") == 1 and {g["state"] for g in got} <= {"queued", "finished"} and of.status(d)["state"] == "finished"
+    assert github.sync(d, force=True)["state"] == "finished" and seen.count("zip") == 1
+
+
+def test_a_refused_start_can_be_tried_again(tmp_path, monkeypatch):
+    def refuse(*args):
+        assert of.status(d)["state"] == "queued" and "tag" in of.status(d)      # written down before GitHub is asked
+        raise of.OpenFOAMError("no")
+    monkeypatch.setattr(github, "_api", refuse)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    with pytest.raises(of.OpenFOAMError, match="no"):
+        github.start(d)
+    assert of.status(d)["state"] == "written" and "where" not in of.status(d)
+
+
+def test_the_claim_of_an_ended_program_is_lifted(tmp_path):
+    code = f"from bsep_sim.cfd import github\nimport os\nc = github._claim({str(tmp_path)!r})\nprint(c.__enter__(), flush=True)\nos._exit(1)"
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1])
+    assert r.stdout.strip() == "True"
+    with github._claim(tmp_path) as mine, github._claim(tmp_path) as other:
+        assert mine and not other
+
+
+def test_results_of_another_case_leave_the_folder_alone(tmp_path, monkeypatch):
+    monkeypatch.setattr(github, "_api", GitHub(result_zip(tmp_path / "r", name="duct_fine", state="finished")))
+    with pytest.raises(of.OpenFOAMError, match="are for duct_fine"):
+        github.fetch(tmp_path / "c", 77, "duct_coarse")
+    assert [p.name for p in (tmp_path / "c").iterdir()] == [".github.lock"]
+
+
+def test_actions_of_the_cfd_workflow_are_pinned_to_a_commit():
+    text = (Path(__file__).resolve().parents[1] / ".github/workflows/cfd.yml").read_text(encoding="utf-8")
+    uses = re.findall(r"uses: (\S+)", text)
+    assert len(uses) == 6 and all(re.fullmatch(r"[\w-]+/[\w-]+@[0-9a-f]{40}", u) for u in uses)
