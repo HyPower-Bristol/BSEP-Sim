@@ -17,6 +17,19 @@ PACKAGES = ("cad", "cfd", "data", "engine", "feed", "flight", "geometry", "heat"
             "stability", "structures", "thermochem")
 D = pd.read_csv(ROOT / "docs/status/modules.csv", keep_default_na=False)
 CHECKS = {c.id for c in REGISTRY}
+HOW = """
+Edit docs/status/modules.csv. One line per module, sorted by the first column:
+
+    module,test,page,check,since
+    injector/new.py,test_injector_new.py,injector-new.md,test:tests/test_injector_new.py::test_by_hand,
+
+  module  path below bsep_sim/
+  test    a file in tests/ that imports the module
+  page    a page in docs/models/ whose text names the module, for example `injector/new.py`
+  check   a hand calculation or independent check that calls the module: test:tests/FILE.py::NAME, registry:ID or
+          handcalc:docs/PAGE.md#SECTION. Write UNVALIDATED when there is none
+  since   leave it empty
+"""
 MAX_GAPS = 127
 
 
@@ -67,7 +80,7 @@ def test_every_module_has_one_row():
     have, want = list(D.module), modules()
     assert len(have) == len(set(have)), "a module is listed twice"
     assert have == sorted(have), "keep the rows sorted by module"
-    assert not set(want) - set(have), f"add a row to docs/status/modules.csv for {sorted(set(want) - set(have))} (see CONTRIBUTING.md)"
+    assert not set(want) - set(have), f"no row for {sorted(set(want) - set(have))}{HOW}"
     assert not set(have) - set(want), f"rows without a module: {sorted(set(have) - set(want))}"
 
 
@@ -76,8 +89,8 @@ def test_row(row):
     assert row.since in ("alpha", ""), "since is `alpha` for a module older than this rule, and empty for a new one"
     if not row.since:
         missing = [k for k in ("test", "page", "check") if not getattr(row, k)]
-        assert not missing, f"{row.module}: a new module needs its {', '.join(missing)}"
-    assert problem(row) is None, f"{row.module}: {problem(row)}"
+        assert not missing, f"{row.module}: a new module needs its {', '.join(missing)}{HOW}"
+    assert problem(row) is None, f"{row.module}: {problem(row)}{HOW}"
 
 
 def test_gaps_only_shrink():

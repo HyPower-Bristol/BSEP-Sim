@@ -34,7 +34,7 @@ The unconditional criterion |A_o| + |B_f| < 1 needs a pressure drop of at least 
 
 ## Pressure drop and discharge coefficient
 
-One element has several pressure drops at the same design flow, because they use different discharge coefficients or different sizes. The page and the output block `pressure_drops` list them together.
+One element has several pressure drops at the same design flow, because they use different discharge coefficients or different sizes. The page and the output block `pressure_drops` (`bsep_sim/injector/drops.py`) list them together.
 
 | Row | Size | C_d | Used by |
 |---|---|---|---|
