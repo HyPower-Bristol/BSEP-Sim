@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Test data from any logger: a delimited text file and a channel map to SI time series, a steady window, event times and reduced results
+"""Test data from any logger: a delimited text file or a sheet of a workbook, and a channel map to SI time series, a steady window, event times and reduced results
 (docs/models/test-data.md).
 
 The map says which column is which quantity and in what unit. Nothing is guessed at load time: `peek` proposes a map from the headers and the user confirms
@@ -19,6 +19,8 @@ from typing import Literal
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from bsep_sim.data import sheet
 
 G0 = 9.80665
 LB, GAL, INCH = 0.45359237, 3.785411784e-3, 0.0254
@@ -79,6 +81,7 @@ class ChannelMap(_M):
     channels: dict[str, Column] = Field(default_factory=dict, description="quantity -> column. " + ", ".join(QUANTITIES))
     thermocouples: dict[str, Column] = Field(default_factory=dict, description="wall thermocouples by name")
     other: dict[str, Column] = Field(default_factory=dict, description="further columns to show, in their own unit")
+    sheet: str | None = Field(None, min_length=1, max_length=40, description="sheet of an .xlsx workbook (None: the first). Its rows are the lines below")
     delimiter: Literal[",", ";", "\t", "|"] = ","
     decimal: Literal[".", ","] = "."
     header: int | None = Field(1, ge=1, le=1000, description="line that holds the headers, from 1 (None: none)")
@@ -168,16 +171,32 @@ GUESS = (("mdot_ox", r"\b(lox|lo2|ox\w*|n2o|nitrous)\b.*\b(flow|mdot|massflow)|(
          ("T_jacket_in", r"(jacket|coolant|regen).*in.*(temp|\bt\b|°c|degc)"), ("p_jacket_out", r"(jacket|coolant|regen).*out"), ("p_jacket_in", r"(jacket|coolant|regen).*in"))
 
 
-def peek(path, lines=60):
+def _text(path, m, data):
+    """The file as lines of text. A sheet of a workbook comes as comma-separated text, whatever the map says of separators."""
+    return sheet.text(path, m.sheet).split("\n") if sheet.is_workbook(path) else _lines(data)
+
+
+def peek(path, lines=60, tab=None):
     """What a file looks like: dict(delimiter, decimal, header, first, columns = [{column, unit, sample, guess}], map). A proposal from its first lines, for the
     user to confirm. Only what a header says is proposed."""
     p = Path(path)
-    with open(p, "rb") as f:
-        head = _lines(f.read(400_000), lines)
-    if not head:
-        raise ValueError(f"{p.name} is empty")
+    book = sheet.sheets(p) if sheet.is_workbook(p) else []
+    if book and tab is None and len(book) > 1:                      # the first sheet that holds a table
+        for n in book:
+            try:
+                return peek(p, lines, n)
+            except ValueError:
+                continue
+    if book:
+        tab = tab or book[0]
+        head = sheet.text(p, tab, lines).split("\n")[:lines]
+    else:
+        with open(p, "rb") as f:
+            head = _lines(f.read(400_000), lines)
+    if not any(x.strip() for x in head):
+        raise ValueError(f"{p.name} is empty" + (f" on the sheet {tab}. It has {', '.join(book)}" if len(book) > 1 else ""))
     best = None
-    for d in (",", ";", "\t", "|"):
+    for d in (",",) if book else (",", ";", "\t", "|"):
         for dec in (".", ","):
             if d == dec:
                 continue
@@ -190,7 +209,7 @@ def peek(path, lines=60):
             if best is None or score > best[0]:
                 best = (score, d, dec, rows, i)
     if best is None:
-        raise ValueError(f"no table of numbers is found in the first {len(head)} lines of {p.name}")
+        raise ValueError(f"no table of numbers is found in the first {len(head)} lines of {p.name}" + (f", sheet {tab}. It has {', '.join(book)}" if len(book) > 1 else ""))
     _, d, dec, rows, i = best
     n = len(rows[i])
     above = [j for j in range(i) if len(rows[j]) == n]
@@ -225,7 +244,7 @@ def peek(path, lines=60):
                 c["guess"] = q
                 used.add(q)
                 break
-    return dict(file=p.name, delimiter=d, decimal=dec, header=None if head_line is None else head_line + 1, first=i + 1, columns=cols, time=None if timecol is None else timecol["column"], time_unit=tu)
+    return dict(file=p.name, sheets=book, sheet=tab if book else None, delimiter=d, decimal=dec, header=None if head_line is None else head_line + 1, first=i + 1, columns=cols, time=None if timecol is None else timecol["column"], time_unit=tu)
 
 
 def _clock(col):
@@ -259,16 +278,16 @@ def load(path, cmap: ChannelMap, p_amb=None, name=None) -> Record:
     import pandas as pd
     p = Path(path)
     data = p.read_bytes()
-    text = "\n".join(_lines(data))
+    text = "\n".join(_text(p, cmap, data))
     skip = (cmap.first or (cmap.header or 0) + 1) - 1
-    names = None
+    names, sep, mark = None, *((",", ".") if sheet.is_workbook(p) else (cmap.delimiter, cmap.decimal))
     if cmap.header is not None:
         lines = text.split("\n")
         if cmap.header > len(lines):
             raise ValueError(f"the file has {len(lines)} lines, the headers are said to be on line {cmap.header}")
-        names = [c.strip() for c in next(csv.reader([lines[cmap.header - 1]], delimiter=cmap.delimiter))]
+        names = [c.strip() for c in next(csv.reader([lines[cmap.header - 1]], delimiter=sep))]
     try:
-        df = pd.read_csv(io.StringIO(text), sep=cmap.delimiter, header=None, skiprows=skip, dtype=str, engine="c", skip_blank_lines=True, on_bad_lines="error", quotechar='"')
+        df = pd.read_csv(io.StringIO(text), sep=sep, header=None, skiprows=skip, dtype=str, engine="c", skip_blank_lines=True, on_bad_lines="error", quotechar='"')
     except (pd.errors.ParserError, pd.errors.EmptyDataError) as e:
         raise ValueError(f"the table cannot be read: {str(e).strip().splitlines()[0]}") from None
     names = names or [str(k + 1) for k in range(df.shape[1])]
@@ -285,7 +304,7 @@ def load(path, cmap: ChannelMap, p_amb=None, name=None) -> Record:
 
     def numbers(c, what):
         s = column(c, what)
-        v = pd.to_numeric(s.str.strip().str.replace(",", ".", regex=False) if cmap.decimal == "," else s.str.strip(), errors="coerce").to_numpy(float)
+        v = pd.to_numeric(s.str.strip().str.replace(",", ".", regex=False) if mark == "," else s.str.strip(), errors="coerce").to_numpy(float)
         v = np.where(np.isfinite(v), v, np.nan)
         if not np.isfinite(v).any():
             raise ValueError(f"{what}: column {c!r} holds no numbers. Check the decimal mark and the first line of data")

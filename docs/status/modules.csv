@@ -28,6 +28,7 @@ data/daq.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_the_
 data/example_log.py,test_data_daq.py,test-data.md,no-numbers,
 data/export.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_export_names_its_source,
 data/reduce.py,test_reduce.py,test-day.md,,alpha
+data/sheet.py,test_data_sheet.py,test-data.md,test:tests/test_data_sheet.py::test_the_sheets_and_cells_of_another_program,
 data/stand_maps.py,test_ael.py,,,alpha
 engine/analysis.py,test_engine_api.py,engine-api.md,test:tests/test_engine_api.py::test_sizing_bookkeeping_matches_cea,alpha
 engine/band.py,test_product.py,engine-api.md,,alpha

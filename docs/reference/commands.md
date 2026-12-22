@@ -798,7 +798,8 @@ bsep testdata FILE [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `FILE` | Delimited text file, one row per sample | |
+| `FILE` | Delimited text file or .xlsx workbook, one row per sample | |
+| `--sheet SHEET` | Sheet of a workbook (default: the one of the map, or the first) |  |
 | `--map MAP.yaml` | Channel map. Without it the file is described and a map is proposed |  |
 | `--propose MAP.yaml` | Write the proposed map here, to be checked and completed |  |
 | `--p-amb P_AMB` | Ambient pressure of the day, bar abs (needed with gauge pressures) |  |

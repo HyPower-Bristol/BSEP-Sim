@@ -10,7 +10,8 @@ BAR = 1e5
 
 def add_cli(sub):
     p = sub.add_parser("testdata", help="test data of any logger: channel map, steady window, events and reduced results with their source")
-    p.add_argument("file", help="delimited text file, one row per sample")
+    p.add_argument("file", help="delimited text file or .xlsx workbook, one row per sample")
+    p.add_argument("--sheet", default=None, help="sheet of a workbook (default: the one of the map, or the first)")
     p.add_argument("--map", default=None, metavar="MAP.yaml", help="channel map. Without it the file is described and a map is proposed")
     p.add_argument("--propose", default=None, metavar="MAP.yaml", help="write the proposed map here, to be checked and completed")
     p.add_argument("--p-amb", type=float, default=None, help="ambient pressure of the day, bar abs (needed with gauge pressures)")
@@ -40,7 +41,7 @@ def write_map(path, cmap):
 
 def proposed(look):
     """The map that `peek` proposes, as plain data: only columns whose header names a quantity. An open unit stays empty for the user."""
-    m = {k: look[k] for k in ("delimiter", "decimal", "header", "first") if look[k] is not None or k == "header"}
+    m = {k: look[k] for k in ("sheet", "delimiter", "decimal", "header", "first") if look[k] is not None or k == "header"}
     m.update(time=look["time"], time_unit=look["time_unit"]) if look["time"] else None
     m["channels"] = {c["guess"]: dict(column=c["column"], unit=c["unit"]) for c in look["columns"] if c["guess"] and c["guess"] != "time"}
     return m
@@ -50,8 +51,8 @@ def cli_main(a):
     from bsep_sim.cli import _flags, _table
     from bsep_sim.data import daq, export
     if a.map is None:
-        look = daq.peek(a.file)
-        print(f"{look['file']}: columns separated by {dict([(',', 'comma'), (';', 'semicolon'), (chr(9), 'tab'), ('|', 'bar')])[look['delimiter']]}, decimal {'comma' if look['decimal'] == ',' else 'point'}, "
+        look = daq.peek(a.file, tab=a.sheet)
+        print(f"{look['file']}: " + (f"sheet {look['sheet']} of {', '.join(look['sheets'])}, " if look["sheet"] else "") + f"columns separated by {dict([(',', 'comma'), (';', 'semicolon'), (chr(9), 'tab'), ('|', 'bar')])[look['delimiter']]}, decimal {'comma' if look['decimal'] == ',' else 'point'}, "
               f"headers on line {look['header'] or 'none'}, data from line {look['first']}\n")
         _table([dict(column=c["column"], unit=c["unit"] or "?", proposed=c["guess"] or "", first_values=" ".join(c["sample"])) for c in look["columns"]])
         if a.propose:
@@ -61,6 +62,8 @@ def cli_main(a):
             print("\nwrite a map with --propose MAP.yaml, check it, then give it with --map")
         return 0
     cmap = read_map(a.map)
+    if a.sheet:
+        cmap = cmap.model_copy(update=dict(sheet=a.sheet))
     if a.mark:
         marks = []
         for s in a.mark:

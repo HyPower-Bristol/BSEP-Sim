@@ -1,6 +1,6 @@
 ---
 facts:
-  Gives: SI time series, the steady window, event times and reduced results from a text file of any data logger
+  Gives: SI time series, the steady window, event times and reduced results from a text file or a workbook of any data logger
   features: [R04, R10, R11]
   Known error: The means of a made-up record come back to rounding. No file of a real logger other than the AEL stands is held
   Not covered: The errors of the instruments. They are not in a data file
@@ -10,9 +10,9 @@ no_source: "the page describes a file format"
 ---
 # Test data from any logger
 
-A text file of any data logger, read through a channel map: SI time series, the steady window, event times, reduced results and an export that says where they came from. The files of the AEL stands have their own reader, see [test day](test-day.md).
+A text file or an Excel workbook of any data logger, read through a channel map: SI time series, the steady window, event times, reduced results and an export that says where they came from. The files of the AEL stands have their own reader, see [test day](test-day.md).
 
-Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/export.py` (CSV and workbook), `data/example_log.py` (the made-up record), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
+Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/sheet.py` (workbooks), `data/export.py` (CSV and workbook), `data/example_log.py` (the made-up record), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
 
 ```bash
 bsep testdata fire.csv --propose map.yaml          # describe the file and propose a map, then check it
@@ -45,6 +45,7 @@ other:
 
 | | |
 |---|---|
+| Workbook | `sheet` names the sheet of an `.xlsx` file. Its rows are the lines, and `delimiter` and `decimal` are not used |
 | Value | (raw × `scale` + `offset`) in `unit`, then to SI. `scale` and `offset` are for a channel logged in volts or counts |
 | Pressure units | bar, mbar, kPa, MPa, Pa, psi, each as (g) or (a). A pressure that does not say gauge or absolute is refused |
 | Gauge pressure | needs the ambient pressure of the day. None is assumed |
@@ -115,6 +116,8 @@ That is enough to work the result out again: `channel_map_json` is the map that 
 Text that a spreadsheet would run as a formula is written as text, also in the lines that start with `#`.
 
 ## Verification
+
+`tests/test_data_sheet.py` reads a workbook written by LibreOffice: numbers, the saved result of a formula, an empty row, dates through midnight and times of day. A sheet and the same table as text give the same series. A formula saved without a result stays blank and is reported. Old `.xls` files are refused.
 
 `tests/test_data_daq.py`, on a made-up file with known values:
 

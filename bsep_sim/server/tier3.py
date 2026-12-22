@@ -563,7 +563,7 @@ def datafiles(cfg, p, ctx):
     for root, dirs, files in os.walk(inputs.DATA):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("literature", "extracted", "external", "h5_index", "gas_side", "ntrs")]
         for fn in files:
-            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat")):
+            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat", ".xlsx", ".xlsm")):
                 continue
             rel = os.path.relpath(os.path.join(root, fn), inputs.ROOT)
             if q in rel.lower():

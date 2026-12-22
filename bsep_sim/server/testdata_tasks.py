@@ -3,7 +3,7 @@
 """Tier-3 tasks of the test data page (bsep_sim/data/daq.py and export.py, docs/models/test-data.md). Files are read from the data folder only.
 
   testdata_example  store the made-up logger file and return its map: params {}
-  testdata_peek     describe a file and propose a map: params {path}
+  testdata_peek     describe a file and propose a map: params {path, sheet?}
   testdata_read     series, steady window, events and results: params {path, map, p_amb?, window?, throat_d?, lo?, hi?}
   testdata_export   the results with their source: params as testdata_read, and format: csv | xlsx | series
   testdata_maps     maps kept under data/uploads/maps: params {} | {save: map} | {delete: name}
@@ -19,13 +19,13 @@ from bsep_sim.server.stand_tasks import _bad
 from bsep_sim.textio import in_data, input_file
 
 _CACHE = {}                          # the last file read
-SUFFIX = (".csv", ".txt", ".tsv", ".dat")
+SUFFIX = (".csv", ".txt", ".tsv", ".dat", ".xlsx", ".xlsm")
 
 
 def file_in_data(p):
     f = input_file(str(p.get("path") or ""), working_dir=False)
     if not in_data(f) or not f.is_file() or f.suffix.lower() not in SUFFIX:
-        raise inputs.InputError([dict(path="path", message=f"choose a text file ({', '.join(SUFFIX)}) inside the data folder")])
+        raise inputs.InputError([dict(path="path", message=f"choose a text file or a workbook ({', '.join(SUFFIX)}) inside the data folder")])
     return f
 
 
@@ -68,7 +68,7 @@ def testdata_peek(cfg, p, ctx):
     from bsep_sim.data import daq
     from bsep_sim.data.daq_cli import proposed
     try:
-        look = daq.peek(file_in_data(p))
+        look = daq.peek(file_in_data(p), tab=p.get("sheet"))
     except ValueError as e:
         raise _bad("path", e) from e
     return dict(task="testdata_peek", **look, map=proposed(look), units=daq.UNITS, quantities={k: dict(label=v[0], kind=v[1]) for k, v in daq.QUANTITIES.items()}, volume=list(daq.VOLUME))
