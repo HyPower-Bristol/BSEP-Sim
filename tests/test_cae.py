@@ -140,7 +140,7 @@ def test_tree_follows_final_md_order_and_no_stage_colour_in_chrome():
     t = subprocess.run([NODE, "-e", "const S=require(process.argv[1]);console.log(JSON.stringify([S.STAGES.map(s=>s.id),S.TREE.map(g=>g.kids.length)]))", str(CAE / "js" / "state.js")], capture_output=True, text=True)
     ids, kids = json.loads(t.stdout)
     assert ids == ["combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle"]
-    assert kids == [5, 6, 2, 12, 6, 4, 3, 2, 5, 3]      # cooling: 7 plus roughness, coating, screens, channel fault (round 6), thermocouple planning (round 8)
+    assert kids == [5, 6, 2, 12, 6, 4, 3, 2, 5, 5]      # cooling: 7 plus roughness, coating, screens, channel fault (round 6), thermocouple planning (round 8)
     css = (CAE / "css" / "cae.css").read_text()
     assert "--mod" in css
     for sel in (".tree", ".tabs", ".menubar", ".ctx", ".dd", ".tb", ".prompt"):

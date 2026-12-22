@@ -160,7 +160,7 @@
         else r = st('pass', 'Printable');
         break;
       }
-      case 'vehicle': r = st(m.vehicleOn ? 'idle' : 'off', m.vehicleOn ? 'Not run' : 'Optional, off'); break;
+      case 'vehicle': r = m.vehicleOn && m.vehicle ? st(m.vehicle.status, m.vehicle.why) : st(m.vehicleOn ? 'idle' : 'off', m.vehicleOn ? 'Not run' : 'Optional, off'); break;
       default: r = st('idle', '');
     }
     return r;
@@ -213,7 +213,7 @@
     { stage: 'feed', kids: [T('7.1', 'Pressure budget', { emb: 'feed', input: ['feed.p_fuel_delivery'] }), T('7.2', 'Tanks and pressurant', { emb: 'fire' }), T('7.3', 'Lines, valves, regulators', { coming: true })] },
     { stage: 'igniter', kids: [T('8.1', 'Igniter', { coming: true }), T('8.2', 'Start sequence', { coming: true })] },
     { stage: 'make', kids: [T('9.1', 'Printability', { sec: 'sec-print' }), T('9.2', 'Geometry', { sec: 'sec-geo' }), T('9.3', 'CAD export', { sec: 'sec-export' }), T('9.4', 'Mass and volume', { sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' })] },
-    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { emb: 'flight' }), T('10.2', 'Flight', { emb: 'flight' }), T('10.3', 'Apogee', { sec: 'sec-flight' })] }
+    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { emb: 'flight' }), T('10.2', 'Flight', { emb: 'flight' }), T('10.3', 'Engine and tanks', { sec: 'sec-vehengine' }), T('10.4', 'Limits', { sec: 'sec-vehlimits' }), T('10.5', 'Highest apogee', { sec: 'sec-apogee' })] }
   ];
 
   /* Test mode (FINAL.md section 5): native pages in js/test_*.js */
