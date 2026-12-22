@@ -4,7 +4,6 @@
 Fast tests use coarse configs; the ones that need a full analysis are marked slow (-m "not slow" skips them)."""
 import json
 import pickle
-from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -148,8 +147,7 @@ def test_injector_resize_holds_the_design_pressure_drops():
     worst residual case follows the square law in the discharge coefficient."""
     cfg = EngineConfig.model_validate(yaml.safe_load(open(DEMO, encoding="utf-8")))
     pc = cfg.operating.pc
-    res = SimpleNamespace(config=cfg, mdot_ox=0.7219, mdot_fuel=0.6016, summary=dict(fuel_p_margin=1.5e6),
-                          circuits=[dict(cfg=cfg.cooling[0], T_out=404.4)])
+    res = analysis.analyze(cfg)                                         # sizing reads the contour, c* and gas state
     out = __import__("bsep_sim.injector.design", fromlist=["size"]).size(res, Injector(n_elements=6, t_post=0.5e-3))
     got = {r["circuit"]: r for r in out["resized"]}
     assert set(got) == {"LOx (inner)", "fuel (outer)"}
