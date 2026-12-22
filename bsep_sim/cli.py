@@ -314,6 +314,8 @@ def parser():
     i.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_injector.json)")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
+    from bsep_sim.optimise.ring_cli import add_cli as _add_ring
+    _add_ring(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
     d.add_argument("config")
     d.add_argument("-o", "--out", default=None, help="output path or stem; writes .pdf and .html (default runs/<name>_datasheet.pdf)")
@@ -698,6 +700,9 @@ def _dispatch(a, cfg):
     elif a.cmd == "feed":
         from bsep_sim.feed.cli import cli_main as _feed
         return _feed(a, cfg)
+    elif a.cmd == "manifold":
+        from bsep_sim.optimise.ring_cli import cli_main as _ring
+        return _ring(a, cfg)
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)

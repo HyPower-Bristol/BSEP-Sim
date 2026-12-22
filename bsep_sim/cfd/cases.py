@@ -6,11 +6,13 @@ only, because GitHub runs are public) and ones built from an engine config, whic
 from __future__ import annotations
 
 import functools
+from dataclasses import replace
 from pathlib import Path
 
 from . import duct_case, fields, manifold_case
 from . import openfoam as of
 
+SMALL_SIDE = 7.10e-3           # header side of the smallest demo ring with two ports, 7.052 mm, rounded up to 0.05 mm
 DEMO = Path(__file__).resolve().parents[2] / "configs/demo_3kN_40bar.yaml"
 
 
@@ -21,6 +23,14 @@ def _demo():
 
 def _demo_ring(cell, iterations):
     return manifold_case.build(_demo(), cell, iterations)
+
+
+def _demo_shape(ports, side, cell):
+    """The demo ring in one of the shapes chosen by bsep_sim.optimise.ring (docs/verification/manifold-optimisation.md): same inner
+    wall, same number of cells across the header as the demo ring at `cell`."""
+    c = _demo()
+    side = side or c.side
+    return manifold_case.build_time(replace(c, side=side, r_c=c.r_c + (side - c.side) / 2, ports=ports), cell * side / c.side)
 
 
 CASES = {
@@ -35,6 +45,10 @@ CASES = {
     "square_ring_medium_time": lambda: manifold_case.build_time(manifold_case.SQUARE_RING, 0.29e-3),
     "demo_ring_coarse_time": lambda: manifold_case.build_time(_demo(), 0.60e-3),
     "demo_ring_medium_time": lambda: manifold_case.build_time(_demo(), 0.44e-3),
+    "demo_even_coarse_time": lambda: _demo_shape(2, None, 0.60e-3),
+    "demo_even_medium_time": lambda: _demo_shape(2, None, 0.44e-3),
+    "demo_small_coarse_time": lambda: _demo_shape(2, SMALL_SIDE, 0.60e-3),
+    "demo_small_medium_time": lambda: _demo_shape(2, SMALL_SIDE, 0.44e-3),
 }
 TITLES = {
     "duct_coarse": "Square duct and porous block, exact answers, 16 cells across",
@@ -48,8 +62,13 @@ TITLES = {
     "square_ring_medium_time": "Square ring manifold, time-resolved, medium mesh",
     "demo_ring_coarse_time": "Inlet ring of the demo engine, time-resolved, coarse mesh",
     "demo_ring_medium_time": "Inlet ring of the demo engine, time-resolved, medium mesh",
+    "demo_even_coarse_time": "Demo engine ring optimised for even flow, time-resolved, coarse mesh",
+    "demo_even_medium_time": "Demo engine ring optimised for even flow, time-resolved, medium mesh",
+    "demo_small_coarse_time": "Demo engine ring optimised for small volume, time-resolved, coarse mesh",
+    "demo_small_medium_time": "Demo engine ring optimised for small volume, time-resolved, medium mesh",
 }
-ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine"}
+ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
+                "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved"}
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
 
 
@@ -62,12 +81,15 @@ def build(name):
 
 
 def build_engine(config, kind="manifold_ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS):
-    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side."""
+    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side. A time-resolved
+    case sets its own length, so `iterations` does not apply to it."""
     if kind not in ENGINE_KINDS:
         raise of.OpenFOAMError(f"unknown kind {kind!r}; known: {', '.join(ENGINE_KINDS)}")
     if not 8 <= cells_across <= 64 or not 10 <= iterations <= 50_000:
         raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
     ring = manifold_case.from_config(config)
+    if kind == "manifold_ring_time":
+        return manifold_case.build_time(ring, ring.side / cells_across)
     return manifold_case.build(ring, ring.side / cells_across, int(iterations), name=kind)
 
 

@@ -1066,6 +1066,8 @@ from bsep_sim.server import cad_tasks as _cad_tasks  # noqa: E402  (printable CA
 TASKS.update(_cad_tasks.TASKS); DESCRIPTIONS.update(_cad_tasks.DESCRIPTIONS)
 from bsep_sim.server import feed_tasks as _feed_tasks  # noqa: E402  (Feed stage: line budget, part sizes, tank blowdown)
 TASKS.update(_feed_tasks.TASKS); DESCRIPTIONS.update(_feed_tasks.DESCRIPTIONS)
+from bsep_sim.server import manifold_tasks as _manifold_tasks  # noqa: E402  (Feed stage: shape of the ring inlet manifold)
+TASKS.update(_manifold_tasks.TASKS); DESCRIPTIONS.update(_manifold_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):

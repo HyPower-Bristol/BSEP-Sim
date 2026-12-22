@@ -1,6 +1,6 @@
 name: cfd-read
 
-# Temporary, on this branch only: reads the results of an earlier CFD run and shows the numbers as notices.  Read 6.
+# Temporary, on this branch only: reads the results of an earlier CFD run and shows the numbers as notices.  Read 7.
 
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
   read:
     strategy:
       matrix:
-        run: [50966415953, 50971098044, 50973054976, 50974457524]
+        run: [51012190993]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
