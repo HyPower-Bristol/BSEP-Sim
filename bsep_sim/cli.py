@@ -36,6 +36,7 @@ functions as the UI and the Python API.
   plan       test plan CSV + printable HTML
   handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
   verify     verification registry
+  heatflux   heat flux at the hot wall from thermocouples in it; firefilter: flows and c* efficiency through a burn (docs/models/inverse-heat-flux.md)
   fires      prediction against every fire that is held (docs/verification/fires.md)
   cfd        OpenFOAM cases: list, predict, write, run, follow, read (docs/models/openfoam-runner.md)
   schema     config JSON schema
@@ -369,6 +370,8 @@ def parser():
     _add_fires(sub)
     from bsep_sim.data.daq_cli import add_cli as _add_testdata
     _add_testdata(sub)
+    from bsep_sim.data.inverse_cli import add_cli as _add_inverse
+    _add_inverse(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
@@ -620,9 +623,12 @@ def main(argv=None):
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     from bsep_sim.stand.cli import CMDS as _STAND
-    if a.cmd in _STAND or a.cmd == "testdata":
+    from bsep_sim.data.inverse_cli import CMDS as _INVERSE
+    if a.cmd in _STAND or a.cmd == "testdata" or a.cmd in _INVERSE:
         if a.cmd == "testdata":
             from bsep_sim.data.daq_cli import cli_main as _stand
+        elif a.cmd in _INVERSE:
+            from bsep_sim.data.inverse_cli import cli_main as _stand
         else:
             from bsep_sim.stand.cli import cli_main as _stand
         try:

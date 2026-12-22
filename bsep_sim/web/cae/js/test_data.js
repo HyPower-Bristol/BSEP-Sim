@@ -13,13 +13,13 @@
   const colOf = col => { const m = S().map; for (const g of ['channels', 'thermocouples', 'other']) for (const k in m[g]) if (m[g][k].column === col) return m[g][k]; return null; };
   const drop = col => { const m = S().map; ['channels', 'thermocouples', 'other'].forEach(g => Object.keys(m[g]).forEach(k => { if (m[g][k].column === col) delete m[g][k]; })); if (m.time === col) m.time = null; };
   const full = m => Object.assign({ name: '', time: null, time_unit: 's', rate: null, channels: {}, thermocouples: {}, other: {}, tare_window: null, markers: [] }, JSON.parse(JSON.stringify(m)));
-  const params = () => { const s = S(), p = { path: s.path, map: s.map }; if (s.pamb != null) p.p_amb = s.pamb; if (s.win) p.window = s.win; if (s.throat != null) p.throat_d = s.throat; return p; };
+  const params = TM.tdParams = () => { const s = S(), p = { path: s.path, map: s.map }; if (s.pamb != null) p.p_amb = s.pamb; if (s.win) p.window = s.win; if (s.throat != null) p.throat_d = s.throat; return p; };
   const view = p => Object.assign({}, p, S().lo != null ? { lo: S().lo, hi: S().hi } : {});
   const gap = () => { const s = S(), m = s.map, o = []; if (!m) return ['a file']; if (!m.time && !m.rate) o.push('the time column'); Object.entries(m.channels).forEach(([k, c]) => { if (!c.unit) o.push('the unit of ' + c.column); else if (VOL.includes(c.unit) && c.density == null) o.push('the density for ' + c.column); }); if (!Object.keys(m.channels).length && !Object.keys(m.other).length && !Object.keys(m.thermocouples).length) o.push('at least one channel');
     if (s.pamb == null && Object.values(m.channels).some(c => /\(g\)$/.test(c.unit))) o.push('the ambient pressure'); if (Object.values(m.channels).some(c => c.tare) && !m.tare_window) o.push('the time for the tare'); return o; };
   const get = () => (S().last ? TM.get('t9read', S().last) : null);
   const read = () => { const s = S(), g = gap(), m = q('#t9Msg'); if (g.length) { if (m) m.textContent = 'Enter ' + g.join(', ') + '.'; return; } if (m) m.textContent = ''; s.last = view(params()); TM.run('t9read', 'testdata_read', s.last, 'Test data'); N.update(); };
-  const open_ = async (path, map) => { const s = S(); s.path = path; s.look = await engine.run('testdata_peek', { path }); s.map = full(map || s.look.map); s.win = s.lo = s.hi = null; s.last = null; };
+  const open_ = async (path, map) => { const s = S(); s.path = path; s.look = await engine.run('testdata_peek', { path }); s.map = full(map || s.look.map); s.win = s.lo = s.hi = null; s.last = s.wall = null; if (TM.tdMore) TM.tdMore.reset(); };
   const sel = (id, list, cur) => '<select data-td="' + id + '">' + list.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x]; return '<option value="' + H(v) + '"' + (v === (cur == null ? '' : cur) ? ' selected' : '') + '>' + H(t) + '</option>'; }).join('') + '</select>';
   const box = (id, v, w, ph) => '<input class="txt" style="width:' + (w || 60) + 'px;text-align:right" data-td="' + id + '" value="' + (v == null ? '' : H(v)) + '" placeholder="' + (ph || '') + '" aria-label="' + H(id) + '">';
   const COLS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s7'], KIND_OF = { Pa: ['P', 'Pressures, absolute'], N: ['F', 'Thrust'], 'kg/s': ['M', 'Flows'], K: ['T', 'Temperatures'] };
@@ -27,7 +27,7 @@
   const err_ = (v, u) => (v == null ? '-' : '±' + (u === 'K' ? sig(KIND.dT.to(v), 2) : u === 'Pa' ? sig(v / 1e5 * (KIND.P.to(1e5) - KIND.P.to(0)), 2) : KIND_OF[u] ? sig(KIND[KIND_OF[u][0]].to(v), 2) : sig(v, 2)));
   const N = TM.nodes.T9 = {
     html: () => TM.page('<div id="t9Banner"></div>' + TM.card('sec-tdfile', 'test-data', 'File and channel map', 'which column is which, and in what unit', '<div class="act"><button class="bt sm" id="t9Up">Choose a file from this computer</button><input type="file" id="t9UpIn" accept=".csv,.txt,.tsv,.dat" hidden><label>Stored <select id="t9Pick"></select></label><button class="bt sm" id="t9Ex">Open a made-up file</button></div><div id="t9Map"></div>')
-      + TM.card('sec-tdtrace', 'test-data-window', 'Traces', 'drag across a trace to zoom or to set the steady window', '<div id="t9Tools"></div><div id="t9Tr"></div>') + TM.card('sec-tdres', 'test-data-results', 'Results over the steady window', 'means, with the scatter of the record', '<div id="t9Res"></div>'),
+      + TM.card('sec-tdtrace', 'test-data-window', 'Traces', 'drag across a trace to zoom or to set the steady window', '<div id="t9Tools"></div><div id="t9Tr"></div>') + TM.card('sec-tdres', 'test-data-results', 'Results over the steady window', 'means, with the scatter of the record', '<div id="t9Res"></div>') + (TM.tdMore ? TM.tdMore.html() : ''),
       '<div class="panelbox"><div id="t9In"></div><div class="act" style="padding:6px 0"><button class="bt sm def" id="t9Run">Read the file</button></div><div class="hint" id="t9Msg"></div></div>'),
     async after() { this.fillIn(); const s = S(); try { if (!s.files) s.files = (await engine.run('datafiles', { q: 'uploads/' })).files.filter(f => !/\.(h5|hdf5)$/i.test(f)); if (!s.maps) s.maps = (await engine.run('testdata_maps', {})).maps; } catch (e) { if (!e.superseded) C.log('Test data: ' + e.message, 'w'); } if (A.mode === 'test' && A.node === 'T9') { this.fillIn(); this.update(); } },
     run() { read(); },
@@ -55,7 +55,7 @@
       if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#t9Tools'))) q('#t9Tools').innerHTML = '<div class="act"><span class="seg"><button class="bt sm' + (s.mode === 'zoom' ? ' def' : '') + '" data-tdmode="zoom">Drag to zoom</button><button class="bt sm' + (s.mode === 'window' ? ' def' : '') + '" data-tdmode="window">Drag to set the window</button></span><button class="bt sm" id="t9All"' + (s.lo == null ? ' disabled' : '') + '>Show all</button><button class="bt sm" id="t9Find"' + (s.win ? '' : ' disabled') + '>Find the window</button></div>'
         + '<div class="act">Window ' + box('w0', d.window ? +d.window[0].toFixed(3) : null, 60) + ' to ' + box('w1', d.window ? +d.window[1].toFixed(3) : null, 60) + ' s <span class="hint">' + H(d.how || 'none') + '</span></div><div class="act">Marker at ' + box('mt', s.mt, 60) + ' s <input class="txt" style="width:140px" data-td="mn" placeholder="name" value="' + H(s.mn || '') + '" aria-label="marker name"><button class="bt sm" id="t9Mark">Add</button></div>'
         + '<table class="q tm-chk"><tr class="gh"><th>Event</th><th style="text-align:right">Time, s</th><th>From</th><th></th></tr>' + d.events.map(e => '<tr><td class="sy">' + H(e.name) + '</td><td class="v">' + fmt(e.t, 3) + '</td><td>' + (e.found ? 'the record' : 'you') + '</td><td>' + (e.found || /^Steady window/.test(e.name) ? '' : '<button class="bt sm" data-tdrm="' + H(JSON.stringify([e.t, e.name])) + '" aria-label="Remove">✕</button>') + '</td></tr>').join('') + '</table>';
-      this.traces(d); this.res(d);
+      this.traces(d); this.res(d); if (TM.tdMore) TM.tdMore.update(d);
     },
     traces(d) {
       const s = S(), by = {}; Object.entries(d.series).forEach(([k, x]) => { const g = KIND_OF[x.unit] ? (x.unit === 'Pa' ? (k === 'pc' ? 'Pa1' : 'Pa') : x.unit) : k; (by[g] = by[g] || []).push(x); });
@@ -95,7 +95,7 @@
   document.addEventListener('click', async e => {
     if (A.mode !== 'test' || A.node !== 'T9') return; const b = e.target.closest('button'), s = S(); if (!b) return; const id = b.id;
     if (id === 't9Run') read(); if (id === 't9Up') q('#t9UpIn').click();
-    if (id === 't9Ex') { try { const d = await engine.run('testdata_example', {}); await open_(d.path, d.map); s.pamb = d.p_amb; s.throat = d.throat_d; s.files = null; N.after(); read(); } catch (er) { q('#t9Msg').textContent = er.message; } }
+    if (id === 't9Ex') { try { const d = await engine.run('testdata_example', {}); await open_(d.path, d.map); s.pamb = d.p_amb; s.throat = d.throat_d; s.wall = d.wall; s.files = null; N.after(); read(); } catch (er) { q('#t9Msg').textContent = er.message; } }
     if (b.dataset.tdmode) { s.mode = b.dataset.tdmode; N.update(); } if (id === 't9All') { s.lo = s.hi = null; read(); } if (id === 't9Find') { s.win = null; read(); }
     if (id === 't9Mark') { if (!isNum(s.mt) || !(s.mn || '').trim()) { q('#t9Msg').textContent = 'Enter the time and a name for the marker.'; return; } s.map.markers.push({ t: s.mt, name: s.mn.trim() }); s.mt = null; s.mn = ''; b.blur(); read(); }
     if (b.dataset.tdrm) { const [t, n] = JSON.parse(b.dataset.tdrm); s.map.markers = s.map.markers.filter(x => !(x.t === t && x.name === n)); b.blur(); read(); }

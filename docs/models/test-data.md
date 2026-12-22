@@ -51,6 +51,7 @@ The proposed map goes by the headers only. Nothing is guessed when the file is r
 | Rows with the same time stamp | averaged, so every row counts. The note says how many rows gave how many values |
 | A time stamp that stretches the record to more than 10 steps per sample | refused, with its row in the file |
 | Time that runs backwards | refused, with the place |
+| A long file | read in pieces, and only the columns of the map. A file of 97 MB with a million rows needs 0.46 GB |
 | A channel that goes below absolute zero | NOT CHECKED: the unit, scale or offset is wrong |
 
 ## <a id="window"></a>Steady window and events
@@ -85,6 +86,8 @@ Without a measured throat diameter c* and the thrust coefficient are left out. W
 The ± is the 95 % scatter of the mean, from the standard deviation about a straight line and the number of independent samples in the record. It says how steady the record is. The errors of the instruments are not in a data file and are not in the ±: see [expected readings](stand.md#readings).
 
 **Compare with the prediction** needs the ambient pressure, because the predicted thrust depends on it. It sends the file, its map and the window to After the fire, which gives the residuals and the inferred values ([test day](test-day.md)).
+
+Thermocouples in the wall can be turned into a heat flux, and the burn can be filtered for flows and c\* efficiency: see [heat flux from wall thermocouples](inverse-heat-flux.md).
 
 ## <a id="export"></a>Export
 

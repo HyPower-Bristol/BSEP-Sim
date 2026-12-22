@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import csv
 import hashlib
-import io
 import math
 import re
 from dataclasses import dataclass, field
@@ -228,11 +227,9 @@ def peek(path, lines=60):
     return dict(file=p.name, delimiter=d, decimal=dec, header=None if head_line is None else head_line + 1, first=i + 1, columns=cols, time=None if timecol is None else timecol["column"], time_unit=tu)
 
 
-def _clock(col):
+def _seconds(v):
     """Seconds from the first sample of a column of dates and times, or times of day."""
-    import pandas as pd
-    v = pd.to_datetime(col.str.strip().str.replace(",", ".", regex=False), errors="coerce", format="mixed")
-    s = (v - v.dropna().iloc[0]).dt.total_seconds().to_numpy(float) if v.notna().any() else np.full(len(col), np.nan)
+    s = (v - v.dropna().iloc[0]).dt.total_seconds().to_numpy(float) if v.notna().any() else np.full(len(v), np.nan)
     return np.where(np.isfinite(s) & (s < -43200), s + 86400, s)               # a time of day that runs past midnight
 
 
@@ -254,56 +251,100 @@ def _to_si(x, c: Column, kind, p_amb, name):
     return v * c.density if c.unit in VOLUME else v
 
 
+def _encoding(path):
+    """utf-8-sig, or cp1252 for a file that is no UTF-8 (loggers on Windows), with the SHA-256 and the size, read in pieces."""
+    import codecs
+    h, dec, enc, size = hashlib.sha256(), codecs.getincrementaldecoder("utf-8")(), "utf-8-sig", 0
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 22), b""):
+            h.update(b)
+            size += len(b)
+            if enc != "cp1252":
+                try:
+                    dec.decode(b)
+                except UnicodeDecodeError:
+                    enc = "cp1252"
+        if enc != "cp1252":
+            try:
+                dec.decode(b"", final=True)
+            except UnicodeDecodeError:
+                enc = "cp1252"
+    return enc, h.hexdigest(), size
+
+
+ROWS = 100_000               # rows held as text at a time, so that a long file does not fill the memory
+
+
 def load(path, cmap: ChannelMap, p_amb=None, name=None) -> Record:
-    """The file as SI series. name: what to call it when the stored name is not the user's."""
+    """The file as SI series. name: what to call it when the stored name is not the user's. Only the columns of the map are read, piece by piece."""
+    import itertools
+
     import pandas as pd
     p = Path(path)
-    data = p.read_bytes()
-    text = "\n".join(_lines(data))
+    enc, sha, size = _encoding(p)
     skip = (cmap.first or (cmap.header or 0) + 1) - 1
+    with open(p, encoding=enc, errors="replace") as f:
+        head = [ln.rstrip("\n") for ln in itertools.islice(f, max(skip, cmap.header or 0) + 20)]
     names = None
     if cmap.header is not None:
-        lines = text.split("\n")
-        if cmap.header > len(lines):
-            raise ValueError(f"the file has {len(lines)} lines, the headers are said to be on line {cmap.header}")
-        names = [c.strip() for c in next(csv.reader([lines[cmap.header - 1]], delimiter=cmap.delimiter))]
-    try:
-        df = pd.read_csv(io.StringIO(text), sep=cmap.delimiter, header=None, skiprows=skip, dtype=str, engine="c", skip_blank_lines=True, on_bad_lines="error", quotechar='"')
-    except (pd.errors.ParserError, pd.errors.EmptyDataError) as e:
-        raise ValueError(f"the table cannot be read: {str(e).strip().splitlines()[0]}") from None
-    names = names or [str(k + 1) for k in range(df.shape[1])]
-    names = names[:df.shape[1]] + [str(k + 1) for k in range(len(names), df.shape[1])]
+        if cmap.header > len(head):
+            raise ValueError(f"the file has {len(head)} lines, the headers are said to be on line {cmap.header}")
+        names = [c.strip() for c in next(csv.reader([head[cmap.header - 1]], delimiter=cmap.delimiter))]
+    row1 = next((ln for ln in head[skip:] if ln.strip()), None)
+    if row1 is None:
+        raise ValueError("the table cannot be read: no row of data follows")
+    width = len(next(csv.reader([row1], delimiter=cmap.delimiter)))
+    names = names or [str(k + 1) for k in range(width)]
+    names = names[:width] + [str(k + 1) for k in range(len(names), width)]
     flags = []
 
-    def column(c, what):
+    def at(c, what):
         hit = [k for k, n in enumerate(names) if n == c.strip()]
         if not hit:
             raise ValueError(f"{what}: the file has no column {c!r}. It has {', '.join(names[:30])}")
         if len(hit) > 1:
             raise ValueError(f"{what}: {len(hit)} columns are called {c!r}. Rename one in the file")
-        return df.iloc[:, hit[0]].fillna("")
+        return hit[0]
 
-    def numbers(c, what):
-        s = column(c, what)
-        v = pd.to_numeric(s.str.strip().str.replace(",", ".", regex=False) if cmap.decimal == "," else s.str.strip(), errors="coerce").to_numpy(float)
-        v = np.where(np.isfinite(v), v, np.nan)
+    want = {(g, k): at(c.column, k) for g in ("channels", "thermocouples", "other") for k, c in getattr(cmap, g).items()}
+    if cmap.time is not None:
+        want["time"] = at(cmap.time, "time")
+    parts, words, rows = {k: [] for k in want}, dict.fromkeys(want, 0), 0
+    clock = cmap.time_unit == "clock"
+    try:
+        with open(p, encoding=enc, errors="replace") as f:
+            for df in pd.read_csv(f, sep=cmap.delimiter, header=None, skiprows=skip, dtype=str, engine="c", skip_blank_lines=True, on_bad_lines="error", quotechar='"', chunksize=ROWS):
+                rows += len(df)
+                for key, col in want.items():
+                    s = df.iloc[:, col].fillna("").str.strip()
+                    if key == "time" and clock:
+                        parts[key].append(pd.to_datetime(s.str.replace(",", ".", regex=False), errors="coerce", format="mixed"))
+                        continue
+                    v = pd.to_numeric(s.str.replace(",", ".", regex=False) if cmap.decimal == "," else s, errors="coerce").to_numpy(float)
+                    v = np.where(np.isfinite(v), v, np.nan)
+                    words[key] += int((~np.isfinite(v) & (s != "").to_numpy()).sum())
+                    parts[key].append(v)
+    except (pd.errors.ParserError, pd.errors.EmptyDataError) as e:
+        raise ValueError(f"the table cannot be read: {str(e).strip().splitlines()[0]}") from None
+
+    def numbers(key, what, column):
+        v = np.concatenate(parts.pop(key))
         if not np.isfinite(v).any():
-            raise ValueError(f"{what}: column {c!r} holds no numbers. Check the decimal mark and the first line of data")
-        text_ = int((~np.isfinite(v) & (s.str.strip() != "").to_numpy()).sum())
-        if text_:
-            flags.append(f"{what}: {text_} cells of column {c} are not numbers and are left blank")
+            raise ValueError(f"{what}: column {column!r} holds no numbers. Check the decimal mark and the first line of data")
+        if words[key]:
+            flags.append(f"{what}: {words[key]} cells of column {column} are not numbers and are left blank")
         return v
 
     if cmap.time is None:
-        t = np.arange(len(df)) / cmap.rate
-    elif cmap.time_unit == "clock":
-        t = _clock(column(cmap.time, "time"))
+        t = np.arange(rows) / cmap.rate
+    elif clock:
+        t = _seconds(pd.concat(parts.pop("time"), ignore_index=True))
     else:
-        t = numbers(cmap.time, "time") * TIME[cmap.time_unit]
+        t = numbers("time", "time", cmap.time) * TIME[cmap.time_unit]
     good = np.isfinite(t)
     if (~good).any():
         flags.append(f"{int((~good).sum())} rows without a time are left out")
-    raw = {(g, k): numbers(c.column, k)[good] for g in ("channels", "thermocouples", "other") for k, c in getattr(cmap, g).items()}
+    raw = {(g, k): numbers((g, k), k, c.column)[good] for g in ("channels", "thermocouples", "other") for k, c in getattr(cmap, g).items()}
     t, row = t[good], np.nonzero(good)[0] + skip + 1                                         # row of the file, from 1 (blank lines are not counted)
     if len(t) < 3:
         raise ValueError("the file holds fewer than 3 samples with a time")
@@ -343,7 +384,7 @@ def load(path, cmap: ChannelMap, p_amb=None, name=None) -> Record:
         if hole.any():
             flags.append(f"NOT CHECKED: {int((d > GAP * dt).sum())} gaps, the longest {d.max():.3g} s, hold no data and stay blank")
         t = grid
-    rec = Record(name or p.name, hashlib.sha256(data).hexdigest(), len(data), len(df), p_amb, cmap, t, {}, flags=flags)
+    rec = Record(name or p.name, sha, size, rows, p_amb, cmap, t, {}, flags=flags)
     tw = None
     if cmap.tare_window is not None:
         tw = (t >= cmap.tare_window[0]) & (t <= cmap.tare_window[1])

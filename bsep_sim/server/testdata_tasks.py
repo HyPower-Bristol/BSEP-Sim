@@ -6,6 +6,8 @@
   testdata_peek     describe a file and propose a map: params {path}
   testdata_read     series, steady window, events and results: params {path, map, p_amb?, window?, throat_d?, lo?, hi?}
   testdata_export   the results with their source: params as testdata_read, and format: csv | xlsx | series
+  testdata_heatflux heat flux from wall thermocouples: params as testdata_read, and tcs [{name, depth, lag?}], material, radius?, thickness?, far? ("insulated" or [h, T]), start?, stop?
+  testdata_filter   flows and c* efficiency through the burn: params as testdata_read, and injector?, hardware?, start?, stop?
   testdata_maps     maps kept under data/uploads/maps: params {} | {save: map} | {delete: name}
 """
 from __future__ import annotations
@@ -60,7 +62,8 @@ def testdata_example(cfg, p, ctx):
     f = d / X.NAME
     f.write_text(X.text(), encoding="utf-8")
     from bsep_sim.data.daq import ChannelMap
-    return dict(task="testdata_example", path=f"data/uploads/{X.NAME}", map=ChannelMap(**X.MAP).model_dump(mode="json"), p_amb=X.P_AMB, throat_d=X.THROAT)
+    wall = dict(material=X.WALL["material"], depths=dict(zip(("Wall 1", "Wall 2"), X.WALL["depths"])))
+    return dict(task="testdata_example", wall=wall, path=f"data/uploads/{X.NAME}", map=ChannelMap(**X.MAP).model_dump(mode="json"), p_amb=X.P_AMB, throat_d=X.THROAT)
 
 
 def testdata_peek(cfg, p, ctx):
@@ -70,7 +73,8 @@ def testdata_peek(cfg, p, ctx):
         look = daq.peek(file_in_data(p))
     except ValueError as e:
         raise _bad("path", e) from e
-    return dict(task="testdata_peek", **look, map=proposed(look), units=daq.UNITS, quantities={k: dict(label=v[0], kind=v[1]) for k, v in daq.QUANTITIES.items()}, volume=list(daq.VOLUME))
+    from bsep_sim.materials.liner import LINERS
+    return dict(task="testdata_peek", **look, liners=list(LINERS), map=proposed(look), units=daq.UNITS, quantities={k: dict(label=v[0], kind=v[1]) for k, v in daq.QUANTITIES.items()}, volume=list(daq.VOLUME))
 
 
 def testdata_read(cfg, p, ctx):
@@ -121,6 +125,69 @@ def testdata_maps(cfg, p, ctx):
     return dict(task="testdata_maps", maps=out, flags=bad)
 
 
-TASKS = dict(testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps)
-DESCRIPTIONS = dict(testdata_example="a made-up logger file and its channel map", testdata_peek="columns of a logger file and a proposed channel map", testdata_read="test data through a channel map: series, steady window, events, results",
+def _num(p, k, low=0.0):
+    v = p.get(k)
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > low:
+        raise inputs.InputError([dict(path=k, message="a number above zero")])
+    return float(v)
+
+
+def _thin(out, keys, n=1500):
+    """At most about n points of each array: the least and the greatest of `keys[0]` in every stretch, so that no spike is lost."""
+    import numpy as np
+    m = len(out["t"])
+    if m > 2 * n:
+        v = np.nan_to_num(np.asarray(out[keys[0]], float))
+        keep = sorted({int(i) for part in np.array_split(np.arange(m), n) for i in (part[np.argmin(v[part])], part[np.argmax(v[part])])})
+    else:
+        keep = range(m)
+    keep = list(keep)
+    for k in ("t", *keys):
+        out[k] = [float(x) for x in np.asarray(out[k])[keep]]
+    return out
+
+
+def testdata_heatflux(cfg, p, ctx):
+    from bsep_sim.data import inverse_cli as ic
+    ctx.progress(0.1, "reading the file")
+    rec, _ = _analyse(p)
+    tcs = p.get("tcs")
+    if not isinstance(tcs, list) or not 1 <= len(tcs) <= 6 or not all(isinstance(c, dict) and isinstance(c.get("name"), str) and isinstance(c.get("depth"), (int, float)) for c in tcs):
+        raise inputs.InputError([dict(path="tcs", message="1 to 6 wall thermocouples, each with its name and depth")])
+    far = p.get("far")
+    if isinstance(far, (list, tuple)):
+        if len(far) != 2 or not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in far):
+            raise inputs.InputError([dict(path="far", message="the coolant's coefficient and temperature")])
+        far = (float(far[0]), float(far[1]))
+    elif far not in (None, "insulated"):
+        raise inputs.InputError([dict(path="far", message="insulated, or the coolant's coefficient and temperature")])
+    ctx.progress(0.3, "working back to the hot wall")
+    try:
+        d = ic.heat_flux(rec, [dict(name=c["name"], depth=float(c["depth"]), lag=None if c.get("lag") is None else float(c["lag"])) for c in tcs], str(p.get("material") or ""), radius=_num(p, "radius"), thickness=_num(p, "thickness"), far=far,
+                         start=p.get("start"), stop=p.get("stop"))
+    except ValueError as e:
+        raise _bad("tcs", e) from e
+    return dict(task="testdata_heatflux", **_thin(d, ("q", "T_hot")))
+
+
+def testdata_filter(cfg, p, ctx):
+    from bsep_sim.data import inverse_cli as ic
+    from bsep_sim.server.tier3 import _hardware
+    ctx.progress(0.1, "reading the file")
+    rec, _ = _analyse(p)
+    hw = _hardware(cfg, p)
+    ctx.progress(0.4, "filtering the burn")
+    try:
+        d = ic.fire_filter(rec, hw, throat_d=_num(p, "throat_d"), injector=bool(p.get("injector")), start=p.get("start"), stop=p.get("stop"))
+    except ValueError as e:
+        raise _bad("path", e) from e
+    d.update({f"sd_{k}": d["sd"][:, i] for i, k in enumerate(("ox", "fuel", "eta"))})
+    d.pop("sd")
+    return dict(task="testdata_filter", hardware=hw.name, **_thin(d, ("eta", "mdot_ox", "mdot_fuel", "sd_ox", "sd_fuel", "sd_eta")))
+
+
+TASKS = dict(testdata_heatflux=testdata_heatflux, testdata_filter=testdata_filter, testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps)
+DESCRIPTIONS = dict(testdata_heatflux="heat flux at the hot wall from thermocouples inside it", testdata_filter="flows and c* efficiency through a burn, filtered", testdata_example="a made-up logger file and its channel map", testdata_peek="columns of a logger file and a proposed channel map", testdata_read="test data through a channel map: series, steady window, events, results",
                     testdata_export="reduced results with their source as CSV or a workbook", testdata_maps="channel maps kept for later files")
