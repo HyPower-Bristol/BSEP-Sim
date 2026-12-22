@@ -1,0 +1,14 @@
+{
+ "name": "duct_fine",
+ "cells": 278528,
+ "iterations": 108.0,
+ "solver_converged": true,
+ "f_re": 56.694743033333324,
+ "f_re_exact": 56.90830748810034,
+ "f_re_error": -0.003752781697323737,
+ "porous_error": -0.00016044400000014836,
+ "solver_seconds": 28.316411903000017,
+ "nprocs": 4,
+ "core_seconds_per_cell_iteration": 3.7653521240500346e-06,
+ "peak_rss_gb": 0.7490081787109375
+}
