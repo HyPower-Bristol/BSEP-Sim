@@ -270,6 +270,58 @@ def test_ws_newer_patch_cancels_older(server, d):
     assert t2 == [2]
 
 
+@pytest.mark.parametrize("msg, says", [
+    (dict(states={"of": {"state": "fixed", "value": 100.0}}), "CEA returned no solution"),      # the first three got no answer at all (#10)
+    (dict(states={"eps": {"state": "fixed", "value": 5000.0}}), "far outside its usual range"),
+    (dict(states={"pc": {"state": "fixed", "value": 1000.0}}), "far outside its usual range"),
+    (dict(states={"d_t": {"state": "fixed", "value": 1e300}}), "far outside its usual range"),
+    (dict(states=3), "quantity states"),
+    (dict(patch={"chamber.eps.x": 1}), "has no fields"),
+    (dict(options=[1]), "expected an object"),
+    (dict(options=dict(limits={"l_star": {"min": "a"}})), "expected a number"),
+    (dict(preset="no_such_preset"), ""),
+])
+def test_ws_answers_every_patch_and_stays_open(server, d, msg, says):
+    """An input the model has no answer for is reported, and the same socket then serves the next good input."""
+    msgs = [dict(type="patch", v=1, **dict(dict(config=d) if "preset" not in msg else {}, **msg))]
+    out = asyncio.run(_collect(server, msgs, lambda m: m.get("v") == 1, timeout=30))
+    m = out[-1][1]
+    assert m["type"] in ("validation", "error"), m
+    text = m["error"]["message"] if m["type"] == "error" else m["errors"][0]["message"]
+    assert text and says.lower() in text.lower() and (m["type"] == "validation" or m["error"]["code"] != "server"), m
+    msgs.append(dict(type="patch", v=2, config=d, states={}, options=dict(tier2=False)))
+    out = asyncio.run(_collect(server, msgs, lambda m: m.get("v") == 2, timeout=30))
+    assert out[-1][1]["type"] == "tier1"
+
+
+NOZZLE_INPUTS = {"chamber.eps": (1.0001, 1e4), "chamber.contraction": (1.0001, 1e4), "chamber.l_star": (0.01, 1e300), "chamber.theta_conv_deg": (0.01, 89.99),
+                 "chamber.r_cu_over_rt": (0.0, 100.0), "chamber.r1_over_rt": (0.0, 100.0), "chamber.r2_over_rt": (0.0, 1e300), "chamber.theta_n_deg": (0.1, 120.0),
+                 "chamber.theta_e_deg": (0.01, 89.0), "chamber.l_frac": (0.01, 1.2), "chamber.alpha_deg": (1e-300, 90.0), "chamber.thrust": (1e-9, 1e300),
+                 "chamber.moc_gamma": (1.0, 1.7), "chamber.lambda_div": (1e-9, 1.1), "operating.p_amb": (1e-300, 1e9), "operating.pc": (1.0, 1e300)}
+CONTOURS = {"parabola": {}, "cone": {"chamber.alpha_deg": 15.0}, "tic": {}}
+
+
+@pytest.mark.parametrize("contour", CONTOURS)
+def test_nozzle_inputs_at_limits_and_invalid_give_results_or_a_message(d, contour):
+    """Every Nozzle and chamber input, for each contour option: a complete result or a message, never a server fault (#10)."""
+    from bsep_sim.server import app
+    base = inputs.apply_patch(d, {"cooling": None, "chamber.divergent": contour, **CONTOURS[contour]})
+    for path, ends in NOZZLE_INPUTS.items():
+        for v in (*ends, None, "", "abc", [], {}, float("nan"), float("inf"), -1.0, 0.0):
+            try:
+                cfg, errs = inputs.validate(inputs.apply_patch(base, {path: v}))
+                if cfg is None:
+                    assert errs and all(e["message"] for e in errs), (path, v)
+                    continue
+                r = json.loads(jsonio.dumps(compute.tier1(cfg)))
+            except Exception as e:      # noqa: BLE001 - sorted by the server's own rule
+                code, body = app.classify(e)
+                assert code == 422 and body["error"]["message"], (path, v, e)
+                continue
+            gaps = [k for k in ("isp_sl", "cstar", "thrust", "mdot", "pe") if r["perf"][k] is None]
+            assert not gaps and len(r["geometry"]["contour_x_mm"]) > 10 and None not in r["geometry"]["contour_r_mm"], (path, v, gaps)
+
+
 def test_ws_validation_and_states_errors(server, d):
     out = asyncio.run(_collect(server, [dict(type="patch", v=1, config=d, patch={"operating.pc": -5})], lambda m: m["type"] in ("validation", "tier1")))
     assert out[-1][1]["type"] == "validation" and out[-1][1]["errors"][0]["path"] == "operating.pc"

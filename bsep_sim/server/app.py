@@ -44,6 +44,10 @@ def err_body(code, message, errors=None, fields=None, paths=None):
     return dict(error=dict(code=code, message=message, errors=errors or [], fields=fields or [], paths=paths or []))
 
 
+def _range_message(what):
+    return f"these inputs give a number the model cannot work with ({what}). Look for a value far outside its usual range"
+
+
 def classify(e):
     """Exception -> (http status, error body)."""
     if isinstance(e, JobError):
@@ -56,6 +60,8 @@ def classify(e):
             return 422, err_body("states", d["message"], fields=d.get("fields"))
         if d["type"] in ("ValueError", "RuntimeError", "KeyError"):
             return 422, err_body("model", d["message"])
+        if d["type"] in ("ZeroDivisionError", "OverflowError", "FloatingPointError"):
+            return 422, err_body("model", _range_message(d["message"]))
         return 500, err_body("server", f"{d['type']}: {d['message']}")
     if isinstance(e, inputs.InputError):
         return 422, err_body("invalid_input", str(e), e.errors)
@@ -63,6 +69,8 @@ def classify(e):
         return 422, err_body("states", str(e), fields=e.fields, paths=e.paths)
     if isinstance(e, tier3.NotAvailable):
         return 501, err_body("not_available", str(e))
+    if isinstance(e, ArithmeticError) or (isinstance(e, ValueError) and str(e) == "math domain error"):
+        return 422, err_body("model", _range_message(e))
     if isinstance(e, (ValueError, RuntimeError)):
         return 422, err_body("model", f"{type(e).__name__}: {e}")
     return 500, err_body("server", f"{type(e).__name__}: {e}")
@@ -585,7 +593,7 @@ class Session:
             err = None
             try:
                 self.update_input(m)
-            except inputs.InputError as e:
+            except Exception as e:      # noqa: BLE001 - reported by on_patch, never closes the socket
                 err = e
             self.spawn(self.on_patch(m, v, err, copy.deepcopy(self.base), self.q))
         elif t == "run":
@@ -620,22 +628,34 @@ class Session:
             self.base = inputs.normalise(base)
         for key in ("states", "quantities"):       # `states` is the name; `quantities` kept as an alias
             if key in m:
+                if m[key] is not None and not isinstance(m[key], dict):
+                    raise inputs.InputError([dict(path=key, message="expected an object of quantity states")])
                 self.q = m[key]
         if self.base is None:
             raise inputs.InputError([dict(path="config", message="the first message needs `config`, `preset` or `design`")])
         opts = m.get("options") or {}
+        if not isinstance(opts, dict):
+            raise inputs.InputError([dict(path="options", message="expected an object")])
         self.base = inputs.apply_patch(self.base, m.get("patch"), m.get("merge"))
         if opts.get("stations") is not None:
             for k in self.base.get("cooling") or []:
                 k["n_stations"] = opts["stations"]
 
     async def on_patch(self, m, v, input_error=None, base=None, q=None):
+        """Every patch is answered: whatever goes wrong becomes a message, so the page never waits for a reply that will not come."""
+        try:
+            await self._on_patch(m, v, input_error, base, q)
+        except Exception as e:      # noqa: BLE001 - reported to the client, never swallowed
+            if self.current(v):
+                await self.send(v, "error", where="input", error=classify(e)[1]["error"])
+
+    async def _on_patch(self, m, v, input_error, base, q):
         t0 = time.perf_counter()
         ms = lambda: round((time.perf_counter() - t0) * 1e3, 1)      # noqa: E731
-        opts = dict(m.get("options") or {})
         try:
             if input_error is not None:
                 raise input_error
+            opts = dict(m.get("options") or {})
             cd, info, cfg = await self.in_fast(self.config_from, dict(config=base, quantities=q))
             if not self.current(v):
                 return
@@ -646,8 +666,6 @@ class Session:
         except quantities.StateError as e:
             return await self.send(v, "validation", ok=False, errors=[dict(path=p, message=str(e)) for p in (e.paths or [""])], fields=e.fields,
                                    code="states", ms=ms())
-        except Exception as e:      # noqa: BLE001 - an edit always gets an answer, or the page waits for it for ever
-            return await self.send(v, "error", where="input", error=classify(e)[1]["error"])
         try:
             r1 = await self.in_fast(compute.tier1, cfg, self.q, opts.get("limits"), 200, info)
         except Exception as e:      # noqa: BLE001

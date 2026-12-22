@@ -69,6 +69,8 @@ def _steps(path):
 
 def normalise(d):
     """A single cooling mapping becomes a one-item list (the schema accepts both)."""
+    if not isinstance(d, dict):
+        raise InputError([dict(path="config", message="expected an object with the design's blocks")])
     d = copy.deepcopy(d)
     if isinstance(d.get("cooling"), dict):
         d["cooling"] = [d["cooling"]]
@@ -86,6 +88,8 @@ def set_path(d, path, value):
             if not isinstance(s, int) or not -len(cur) <= s < len(cur):
                 raise InputError([dict(path=path, message=f"index {s} out of range")])
             cur = cur[s]
+        elif not isinstance(cur, dict):
+            raise InputError([dict(path=path, message="goes through a value that has no fields")])
         else:
             if s not in cur or cur[s] is None:
                 cur[s] = [] if isinstance(nxt, int) else {}
@@ -98,6 +102,8 @@ def set_path(d, path, value):
             cur.append(value)
         else:
             cur[last] = value
+    elif not isinstance(cur, dict):
+        raise InputError([dict(path=path, message="goes through a value that has no fields")])
     else:
         cur[last] = value
 
@@ -113,6 +119,9 @@ def merge(d, patch):
 def apply_patch(base, patch=None, merge_patch=None):
     """patch: {dotted.path: value} (value None clears an optional field; a path ending in an index appends or sets).
     merge_patch: nested mapping merged into the config."""
+    for name, p in (("patch", patch), ("merge", merge_patch)):
+        if p is not None and not isinstance(p, dict):
+            raise InputError([dict(path=name, message="expected an object")])
     check_size(patch or {})
     check_size(merge_patch or {})
     d = normalise(base)
