@@ -22,6 +22,7 @@ import numpy as np
 from bsep_sim import quiet
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.engine import size_limits
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
@@ -223,7 +224,7 @@ def merged_limits(opt, cfg=None):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:
             lim.pop(k, None)
-    for k, v in (opt or {}).items():
+    for k, v in (size_limits.normalise(opt) or {}).items():
         if isinstance(v, dict):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:
@@ -311,7 +312,8 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
     perf = dict(
         pc=o.pc, of=o.of, eps=ch.eps, tc=p.tc, mw=p.mw_chamber, gamma=p.gamma_chamber, cstar_ideal=p.cstar, cstar=res.cstar,
         eta_cstar=o.eta_cstar, isp_vac_ideal=p.isp_vac, cf_vac=p.cf_vac, cf_amb=res.cf_amb, isp_sl=res.isp_sl,
-        isp_sl_div=s.get("isp_sl_div"), lambda_div=s.get("lambda_div"), moc_theta_arc_deg=s.get("moc_theta_arc_deg"), moc_mach_design=s.get("moc_mach_design"), moc_lambda_div=s.get("moc_lambda_div"), thrust=res.thrust, mdot=res.mdot,
+        isp_sl_div=s.get("isp_sl_div"), lambda_div=s.get("lambda_div"), moc_theta_arc_deg=s.get("moc_theta_arc_deg"), moc_mach_design=s.get("moc_mach_design"), moc_lambda_div=s.get("moc_lambda_div"), moc_theta_exit_deg=s.get("moc_theta_exit_deg"), moc_mach_lip=s.get("moc_mach_lip"), moc_pa_optimum=s.get("moc_pa_optimum"),
+        bell_theta_n_deg=s.get("bell_theta_n_deg"), bell_theta_e_deg=s.get("bell_theta_e_deg"), thrust=res.thrust, mdot=res.mdot,
         mdot_fuel=res.mdot_fuel, mdot_ox=res.mdot_ox, pe=pe, pe_over_pamb=pe / o.p_amb,
         pe_over_psep=s.get("pe_over_psep"), separated=bool(s.get("nozzle_separated")), cd_throat=s.get("cd_inviscid"),
         losses_pending=cfg.losses is not None)
@@ -344,15 +346,15 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
                                            rib_tip_mm=np.asarray(cols["rib_tip"]) * 1e3, roof_deg=cols["roof_deg"], points=n),
                              printability=pr))
     feed = _feed_no_jacket(cfg, res)
-    values = dict(l_star=geom["l_star"])
+    values = dict(l_star=geom["l_star"], throat_diameter=geom["d_t"], exit_diameter=geom["d_e"], length=geom["length"])
     prop = {k: s[k] for k in ("n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin") if k in s}
     out = dict(tier=1, perf=perf, propellant=prop, geometry=geom, circuits=circuits, feed=feed, within_limits=bool(printable),
                flags=flags + [f for f in res.flags if not f.startswith(("T0 =",))],
-               limits=evaluate_limits(values, {k: v for k, v in lim.items() if k == "l_star"}), limit_defs=lim,
+               limits=evaluate_limits(values, {k: {"unit": "m", "label": size_limits.NAMES[k][1] if k in size_limits.NAMES else k, **v} for k, v in lim.items() if k in values}), limit_defs=lim,
                study_limits=study_limit_defaults(cfg, lim), timing_ms=_ms(t0))
-    if ch.divergent == "tic" and not ch.contour_xr and s.get("moc_mach_design"):
+    if ch.divergent in ("tic", "toc") and not ch.contour_xr and s.get("moc_theta_arc_deg"):
         try:
-            out["moc_net"] = _moc_net(cfg, s["moc_mach_design"], con)
+            out["moc_net"] = _moc_net(cfg, s.get("moc_mach_design"), con)
         except ValueError as e:
             out["flags"].append(f"characteristic net not drawn: {e}")
     if info is not None:
@@ -366,8 +368,12 @@ def _moc_net(cfg, M_D, con):
     turning region, the A-E line, and the points T (end of the throat arc) and A (axis, design Mach). Lines are cut where they
     meet the wall or the exit plane. Lines are lists of [x, r]."""
     from bsep_sim.engine.analysis import moc_gamma
-    from bsep_sim.geometry import moc
-    kern, turn, mk = moc.net(round(moc_gamma(cfg), 5), cfg.chamber.r2_over_rt, round(float(M_D), 6))
+    from bsep_sim.geometry import moc, rao
+    c = cfg.chamber
+    if c.divergent == "toc":
+        kern, turn, mk = rao.net(*rao.key(moc_gamma(cfg), c.r1_over_rt, c.r2_over_rt, c.eps, c.l_frac))
+    else:
+        kern, turn, mk = moc.net(round(moc_gamma(cfg), 5), c.r2_over_rt, round(float(M_D), 6), R1=c.r1_over_rt if c.moc_start == "transonic" else None)
     sc, xe = con.r_t * 1e3, float(con.x_exit) * 1e3
     wx, wr = np.asarray(con.x) * 1e3, np.asarray(con.r) * 1e3
 
@@ -404,11 +410,13 @@ def _moc_net(cfg, M_D, con):
                 out.append(run)
         return out
 
-    ae = clip([np.column_stack([np.linspace(mk["ae"][0, 0], mk["ae"][1, 0], 60), np.linspace(mk["ae"][0, 1], mk["ae"][1, 1], 60)])])
+    t = np.linspace(0, 1, 60)
+    ae = clip([np.column_stack([np.interp(t, np.linspace(0, 1, len(mk["ae"])), mk["ae"][:, k]) for k in (0, 1)])])
     pt = lambda p: [round(float(p[0]) * sc, 3), round(float(p[1]) * sc, 3)]
     return dict(arc=clip(kern), turning=clip(turn), ae=ae[0] if ae else [], T=pt(mk["T"]), A=pt(mk["A"]),
-                mach_design=float(M_D), mu_deg=math.degrees(mk["mu"]),
-                basis="axisymmetric method of characteristics, one gamma, Zucrow and Hoffman 1977 ch. 16; start line at M 1.01")
+                kind=c.divergent, mach_design=None if M_D is None else float(M_D), mu_deg=math.degrees(mk["mu"]),
+                basis="axisymmetric method of characteristics, one gamma, " + ("uniform start at Mach 1.01" if c.divergent == "tic" and c.moc_start == "uniform" else
+                                                                                 "started on the transonic flow of the throat arc"))
 
 
 def _pc_over_pe(res):
@@ -559,7 +567,7 @@ def delivered_losses(cfg, res=None):
     r = copy.copy(res)
     r.summary, r.flags, r.config = dict(res.summary), [], cfg
     an._losses(r)
-    keys = ("isp_sl_div", "isp_sl_delivered", "d_isp_bl", "d_isp_kin", "eta_kin", "cf_sl_delivered", "bl_delta_star_exit_mm")
+    keys = ("isp_sl_div", "isp_sl_delivered", "d_isp_bl", "d_isp_kin", "eta_kin", "cf_sl_delivered", "bl_delta_star_exit_mm", "bl_delta_star_throat_mm", "eps_effective")
     return dict(tier="2b", delivered={k: r.summary.get(k) for k in keys}, flags=r.flags)
 
 

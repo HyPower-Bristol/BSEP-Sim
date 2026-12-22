@@ -136,7 +136,7 @@ def why_not(m, base, params):
     f = b.get("feed") or {}
     miss = [t for t, ok in (("cooling", bool(b.get("cooling"))), ("feed", bool(f)), ("losses", b.get("losses") is not None),
                             ("structures", b.get("structures") is not None and str(b.get("liner", "")).startswith("IN718")),
-                            ("parabola", (b.get("chamber") or {}).get("divergent") in ("parabola", "tic") or (b.get("chamber") or {}).get("lambda_div") is not None),
+                            ("parabola", (b.get("chamber") or {}).get("divergent") in ("parabola", "tic", "toc") or (b.get("chamber") or {}).get("lambda_div") is not None),
                             ("mdot_fuel_max", f.get("mdot_fuel_max") is not None), ("mdot_ox_max", f.get("mdot_ox_max") is not None)) if t in m.needs and not ok]
     if miss:
         return "the config has no " + ", ".join({"cooling": "cooling block", "feed": "feed block", "losses": "losses block", "structures": "structures block with an IN718 liner",

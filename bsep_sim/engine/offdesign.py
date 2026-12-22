@@ -906,11 +906,13 @@ def _side_load(res, pc, p_amb):
         out["steady_N"] = None
         out["steady_note"] = str(e)
     try:
-        pk = sideload.peak_side_load(res.contour, p_amb, g, list(np.linspace(2.0, max(pc / p_amb, 2.5), 60)))
+        pk = sideload.peak_side_load(res.contour, p_amb, g, sideload.ramp(pc, p_amb))
         out["start_peak_N"] = pk.force
         out["start_peak_at_pc_bar"] = pk.pc_over_pa * p_amb / BAR
         out["start_peak_note"] = ("largest Eq (21) load over the Pc ramp from 2 p_a to this Pc "
-                                  "(Schmucker separation; J-2S/J-2D qualitative basis, UNVALIDATED for small engines)")
+                                  "(Schmucker separation, UNVALIDATED). " + sideload.SCREEN_NOTE[0].upper() + sideload.SCREEN_NOTE[1:])
+        r = sideload.start_ramp(res.contour, pc, p_amb, g, 25)
+        out["start_ceiling_N"], out["start_ceiling_from_pc_bar"] = r["ceiling_peak"]["ceiling"], r["from_pc"] / BAR
     except ValueError as e:
         out["start_peak_N"] = None
         out["start_peak_note"] = str(e)
@@ -2353,7 +2355,8 @@ def _print_prediction(p: FirePrediction):
         print(f"  wall: T_wg max {t['T_wg_max']:.0f} K at x {t['x_T_wg_max'] * 1e3:.0f} mm; T_wc max {t['T_wc_max']:.0f} K; q max {t['q_max'] / 1e6:.1f} MW/m2")
     n = p.nozzle
     print(f"  nozzle: {'SEPARATED' if n['separated'] else 'full flow'}, pe/p_sep {g(n['pe_over_psep'])}; side load steady {g(n['side_load'].get('steady_N'), 0)} N, "
-          f"start-up peak {g(n['side_load'].get('start_peak_N'), 0)} N")
+          f"start-up peak {g(n['side_load'].get('start_peak_N'), 0)} N (published screen, up to 20 times below measured loads of small nozzles), ceiling {g(n['side_load'].get('start_ceiling_N'), 0)} N "
+          f"above {g(n['side_load'].get('start_ceiling_from_pc_bar'), 1)} bar, lower pressures NOT CHECKED. Side loads UNVALIDATED")
     print(f"  chug: {p.chug['label']}" + (f" (|A|+|B| {p.chug['sum']:.2f})" if p.chug.get('sum') else ""))
     pr = p.propellant
     print(f"  propellant for {pr['burn_s']:g} s: LOx {pr['ox_used_kg']:.2f} kg, fuel {pr['fuel_used_kg']:.2f} kg; burn time available {g(pr['burn_available_s'], 1)} s")

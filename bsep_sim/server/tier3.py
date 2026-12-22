@@ -123,7 +123,12 @@ def flow(cfg, p, ctx):
     d_e = 2 * float(res.contour.r[-1]) * 1e3
     g = prep.flow_grids(field, x_crop_mm=(res.contour.x_exit * 1e3 + 4.7 * d_e) if plume else None, nx=int(min(p.get("nx", 420), 700)),
                         nr=int(min(p.get("nr", 150), 300)))
-    return dict(task="flow", plume=plume, quality=quality, flags=field.flags, summary=field.summary, one_d=dict(
+    from bsep_sim.nozzle import flow_lines
+    L = flow_lines.lines(field)
+    mm = lambda q: dict(x=np.round(np.asarray(q["x"]) * 1e3, 3), r=np.round(np.asarray(q["r"]) * 1e3, 3))
+    lines = dict(streamlines=[dict(share=s["share"], **mm(s)) for s in L["streamlines"]], sonic=mm(L["sonic"]) if L["sonic"] else None,
+                 sonic_axis_mm=L["x_axis"] * 1e3 if L["sonic"] else None, sonic_wall_mm=L["x_wall"] * 1e3 if L["sonic"] else None)
+    return dict(task="flow", lines=lines, plume=plume, quality=quality, flags=field.flags, summary=field.summary, one_d=dict(
         thrust_amb=res.thrust, mdot=res.mdot, cd=res.summary.get("cd_inviscid")), **g)
 
 

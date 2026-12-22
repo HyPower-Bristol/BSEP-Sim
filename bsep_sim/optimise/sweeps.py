@@ -173,11 +173,13 @@ def _geometry(cfg, r_t, l_star, eps, cstar, gamma):
 
 
 def _geo(cfg, r_t, eps):
-    c = cfg.chamber
+    from bsep_sim.geometry import bell_angles
+    c = cfg.chamber.model_copy(update=dict(eps=eps))
+    tn, te = bell_angles.of_chamber(c)
     return dict(r_t=r_t, r_c=r_t * math.sqrt(c.contraction), theta_conv=math.radians(c.theta_conv_deg), r_cu=c.r_cu_over_rt * r_t,
                 r1=c.r1_over_rt * r_t, r2=c.r2_over_rt * r_t, eps=eps, divergent=c.divergent, alpha=cfg.deg(c.alpha_deg),
-                theta_n=cfg.deg(c.theta_n_deg), theta_e=cfg.deg(c.theta_e_deg), l_frac=c.l_frac, n=300,
-                gamma=__import__("bsep_sim.engine.analysis", fromlist=["moc_gamma"]).moc_gamma(cfg) if c.divergent == "tic" else None)
+                theta_n=cfg.deg(tn), theta_e=cfg.deg(te), l_frac=c.l_frac, n=300, moc_start=c.moc_start,
+                gamma=__import__("bsep_sim.engine.analysis", fromlist=["moc_gamma"]).moc_gamma(cfg) if c.divergent in ("tic", "toc") else None)
 
 
 def _separation(cfg, pc, of, eps, frozen, pa, mdot, eta, pe):

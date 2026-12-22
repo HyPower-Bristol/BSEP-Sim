@@ -50,6 +50,7 @@ from scipy.optimize import brentq
 from bsep_sim.geometry import contour as ct
 from bsep_sim.heat import bartz
 from bsep_sim.nozzle import performance as perf_mod
+from bsep_sim.nozzle.sideload import SCREEN_NOTE
 from bsep_sim.nozzle import separation as sep
 from bsep_sim.nozzle.extension_structure import ExtensionJoint, ExtensionStructure
 
@@ -774,36 +775,10 @@ def hardware_with_contour(hw, contour, *, lam: float | None, note: str = ""):
                                      frozen_from=hw.frozen_from + (f"; nozzle: {note}" if note else "")))
 
 
-_FIG414 = None
-
-
-def _fig414():
-    global _FIG414
-    if _FIG414 is None:
-        import csv
-        from bsep_sim.textio import TABLES
-        p = TABLES / "nozzle/19710019929_Fig4-14_parabola_wall_angles.csv"
-        rows = [r for r in csv.reader(l for l in p.read_text(encoding="utf-8").splitlines() if not l.startswith("#"))]
-        _FIG414 = {(int(r[0]), float(r[1])): (float(r[2]), float(r[3])) for r in rows[1:]}
-    return _FIG414
-
-
 def rao_angles(eps, l_frac):
-    """(theta_n, theta_e) deg of the Rao parabola from SP-125 Fig 4-14 (printed p91), figure-digitised at eps 5, 20, 50 and
-    Lf 60-100 % (+-0.7 deg). Linear in eps between nodes and in Lf between the 10-point rows; outside eps 5-50 or Lf 60-100
-    ValueError. A coarse table, not a design rule."""
-    t = _fig414()
-    lfs = sorted({k[0] for k in t})
-    es = sorted({k[1] for k in t})
-    lf = 100.0 * l_frac
-    if not (es[0] <= eps <= es[-1]) or not (lfs[0] <= lf <= lfs[-1]):
-        raise ValueError(f"Fig 4-14 digitised nodes cover eps {es[0]:g}-{es[-1]:g} and Lf {lfs[0]}-{lfs[-1]} %; got eps {eps:.2f}, Lf {lf:.0f} %")
-    def at_lf(L):
-        return [np.interp(eps, es, [t[(L, e)][i] for e in es]) for i in (0, 1)]
-    i = max(j for j in range(len(lfs) - 1) if lfs[j] <= lf)
-    a, b = at_lf(lfs[i]), at_lf(lfs[i + 1])
-    w = (lf - lfs[i]) / (lfs[i + 1] - lfs[i])
-    return tuple(float((1 - w) * a[k] + w * b[k]) for k in (0, 1))
+    """(theta_n, theta_e) deg of the Rao parabola from SP-125 Fig 4-14 (geometry.bell_angles). ValueError outside eps 5-50 or Lf 60-100."""
+    from bsep_sim.geometry.bell_angles import rao_chart
+    return rao_chart(eps, l_frac)
 
 
 def new_bell_contour(hw, eps, l_frac, angles=None):
@@ -860,7 +835,7 @@ def swap_lambda(hw, sw: NozzleSwap, con, lam_base: float, th_base: float):
     if sw.contour_file is None:
         try:
             lam = perf_mod.divergence_efficiency_sp125(sw.l_frac, sw.eps)
-            return lam, f"parabola Lf {100 * sw.l_frac:.0f} %: SP-125 Fig 4-12 node (+-0.0015 digitising)"
+            return lam, f"parabola Lf {100 * sw.l_frac:.0f} %: SP-125 Fig 4-12 node (+-0.0015 digitising, {perf_mod.SP125_NOTE})"
         except ValueError:
             pass
     return lambda_for(lam_base, th_base, th)
@@ -1131,6 +1106,7 @@ def evaluate_extension(hw, change: NozzleChange, setting=None, *, pred=None, op:
     flags += [f"{new.label}: {n}" for n in new.notes]
     if not losses:
         flags.append("boundary-layer and kinetics losses NOT evaluated (losses=False): divergence-corrected thrust only")
+    flags.append("side loads: " + SCREEN_NOTE)
     flags.append("separation and side loads: Schmucker / Kalt-Badal / Schmucker Eq 20-21 on the 1-D wall pressure: UNVALIDATED for these "
                  "engines (docs/models/nozzle-separation.md); 1-D wall pressure is biased low against measured bell wall pressure")
     flags.append("SP-8120 sec 2.2.4 (printed p41): little if any sea-level testing is done with a nozzle extension fitted, because of "
@@ -1199,10 +1175,10 @@ def _side(m, p_amb):
     except ValueError as e:
         out.update(steady_N=None, steady_note=str(e))
     try:
-        pk = sideload.peak_side_load(m.contour, p_amb, m.gamma, list(np.linspace(2.0, max(m.op.pc / p_amb, 2.5), 60)))
+        pk = sideload.peak_side_load(m.contour, p_amb, m.gamma, sideload.ramp(m.op.pc, p_amb))
         out.update(start_peak_N=pk.force, start_peak_pc_bar=pk.pc_over_pa * p_amb / 1e5, start_peak_x_sep=pk.x_sep,
                    start_peak_note="largest Eq (21) load over a Pc ramp from 2 p_a to the operating Pc; K_g = 1 (maximum); "
-                                   "UNVALIDATED (J-2S/J-2D qualitative basis)")
+                                   "UNVALIDATED. " + sideload.SCREEN_NOTE)
     except ValueError as e:
         out.update(start_peak_N=None, start_peak_note=str(e))
     return out
@@ -1373,7 +1349,7 @@ def _new_nozzle(hw, op, gas, eps, l_frac, losses, tw_old, ext_model):
     return dict(model=m, eps=eps, length=float(con.x[-1]), l_frac=l_frac, theta_n_deg=thn, theta_e_deg=the, lam=lam,
                 length_vs_extended=float(con.x[-1] - ext_model.contour.x[-1]),
                 note=f"a full new Rao parabola at Lf {100 * l_frac:.0f} % on the same chamber and throat; angles from SP-125 Fig 4-14 "
-                     f"(digitised, +-0.7 deg); lambda {lam:.4f} the Fig 4-12 node; the wall-temperature profile of the existing wall is "
+                     f"(digitised, +-0.7 deg); lambda {lam:.4f} the Fig 4-12 node ({perf_mod.SP125_NOTE}); the wall-temperature profile of the existing wall is "
                      "reused for its boundary layer (it has no jacket of its own here)")
 
 
@@ -1815,7 +1791,8 @@ def print_extension(r: ExtensionResult):
               f"{'SEPARATED at eps ' + _f(d['eps_sep']) if d['separated'] else 'full flow'}; lowest Pc that flows full at sea level "
               f"{_f(None if d['pc_min_full_flow'] is None else d['pc_min_full_flow'] / 1e5)} bar")
     for n, d in r.side_load.items():
-        print(f"  side load, {n}: steady {_f(d.get('steady_N'), 1)} N; start-up peak {_f(d.get('start_peak_N'), 1)} N (UNVALIDATED)")
+        print(f"  side load, {n}: steady {_f(d.get('steady_N'), 1)} N; start-up peak {_f(d.get('start_peak_N'), 1)} N (UNVALIDATED, published screen)")
+    print("  side load: " + SCREEN_NOTE)
     if kind == "cut":
         print(f"  cut plane at x {1e3 * j['x']:.1f} mm: p_w {j['p_wall_1d'] / 1e5:.3f} bar, Mach {j['mach_1d']:.2f}; the jacket is cut with the wall "
               "(coolant inlet moves to the new exit): run `fire --cut` for the coolant and wall result")

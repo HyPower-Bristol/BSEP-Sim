@@ -4,7 +4,7 @@ facts:
   Predicts: Whether the flow leaves the nozzle wall at a given outside pressure, where, and the thrust and side load that follow
   features: [E08, E09]
   Known error: Separation pressure within 4.5 % on cones and 26 % on bells, on average
-  Not covered: UNVALIDATED for thrust with separated flow, for side loads, and for small cooled bells with LOx and IPA
+  Not covered: UNVALIDATED for thrust with separated flow, for side loads, where the published screen is up to 20 times too low, and for small cooled bells with LOx and IPA
   Used in: "[Nozzle stage](../guide/nozzle.md), [throttle map](engine-throttle.md), [test mode](test-day.md)"
   Code: "`bsep_sim/nozzle/separation.py`, `performance.py` and `sideload.py`, tests in `tests/test_nozzle_separation.py`"
 moved:
@@ -74,6 +74,20 @@ F = p_c A_t C_{F,i} + 0.55 \, (p_i + p_{0.95}) (A_{0.95} - A_i) - p_a (0.975 A_{
 | \(K_{fl}\) | size of the pressure fluctuation, 0.05 | none | the source, from J-2D starts |
 | \(K_g\) | how lopsided the separation is. 1 is the worst case, 0.3 to 0.4 the effective one | none | the source |
 
+### Ceiling of one-sided separation
+
+`side_load_ceiling` takes the worst case the pressures allow. From the separation point to the exit, one half of the wall is at ambient pressure and the other half still has the attached flow, at the 1-D wall pressure p_w:
+
+F = ∫ 2 r (p_a − p_w) dx, from x_sep to x_exit
+
+The factor 2 r is the projected width of half the circumference. No constant is fitted. `start_ramp` gives both loads over the chamber pressures of a start.
+
+`bsep sideload CONFIG`, or **Side load at start** on the Nozzle page. For the demo engine at sea level the ceiling is 230 N at 2 bar, 101 N at 9.7 bar and zero from 16.2 bar, where the nozzle flows full. These are the largest values within the range. The ceiling still rises towards lower pressures, and below 2 times ambient the criterion does not hold, so the first moments of a start are NOT CHECKED. A chamber pressure below that is refused.
+
+Just before the nozzle flows full the screen is above the ceiling: Eq. 21 moves the separation point by a length that no longer fits inside the nozzle.
+
+By hand, a 15° cone from a 10 mm to a 20 mm radius with p_w = 0 is 37.32 mm long, so F = p_a × 2 × 15 mm × 37.32 mm = 113.4 N at 101325 Pa. The test takes the wall pressure away and gets the same.
+
 ## Assumptions and valid range
 
 | Assumption or limit | Consequence |
@@ -90,7 +104,7 @@ On a nozzle with 68 wall taps at area ratios of 100 to 1,000 [@jankovsky1999high
 
 `bsep run` reports the exit pressure over the separation pressure as `pe_over_psep`. Above 1 the nozzle flows full. NASA SP-8120 asks for a margin of 20 % [@nasa1976liquid], so aim for 1.2 or more. The demo engine has 2.72 at 40 bar and reaches 1 at a chamber pressure of 16.8 bar.
 
-The [extension study](nozzle-extension.md) reports the side load. `separation_location(..., criterion="stark")` tries another criterion from Python.
+`bsep sideload CONFIG` gives the side load over a start. The [extension study](nozzle-extension.md) reports it too. `separation_location(..., criterion="stark")` tries another criterion from Python.
 
 ## Verification
 
@@ -126,7 +140,24 @@ Nine firings at sea level at area ratios of 4 to 10.7 all flowed full, and no cr
 
 ### Side loads
 
-None of this is a validation. Against two values from [@stark2010beitrag] the calculated peak was 1.07 and 0.48 times the measured one, and it came at the wrong pressure ratio. Use the number as an order of magnitude.
+The published screen, Eq. (4), failed this comparison. Against three small nozzles it is up to 20 times too low at the pressure ratio of the measurement. The ceiling lies above all eight held readings. It is a bound, and it must not be read as an estimate.
+
+Every held reading, at its own pressure ratio (`tools/validate_nozzle_sideload.py`, stored in `data/validation/nozzle_sideload_readings.csv`). The first two nozzles are from Stark 2010, the third is cone A-1 of [Lawrence](../sources/nozzle/19680006505.md).
+
+| Nozzle | Throat radius | p_c/p_a | Measured | Screen, Eq. 21 | Ceiling |
+|---|---|---|---|---|---|
+| ideal contour, cold nitrogen | 10 mm | 5 | 25 N | 1.3 N | 821 N |
+| | | 26 | 40 N | 6.7 N | 603 N |
+| | | 35 | 51 N | 9.0 N | 530 N |
+| | | 55 | 10 N | 15 N | 383 N |
+| ideal contour, LOx and hydrogen | 25.3 mm | 10 | 250 N | 15 N | 6255 N |
+| | | 55 | 830 N | 100 N | 3576 N |
+| | | 80 | 200 N | 169 N | 2301 N |
+| 9° cone, air | 5.2 mm | 2.95 | 4.3 N | 0.33 N | 88 N |
+
+The screen must not be used as the load at a given pressure: seven of eight readings are above it. Its largest value over a start is within a factor of about two for the two Stark nozzles. The measured load is 3 to 23 % of the ceiling. Eight readings from three nozzles give no factor to design with, and none is offered. Stark's cold stand pressure is not stated and is taken as 1 atm. The pressure ratio of the cone is worked back from the printed momentum.
+
+The largest load of the screen over a whole start was 1.07 and 0.48 times the largest one measured by [@stark2010beitrag], at the wrong pressure ratio.
 
 ## What is missing
 
