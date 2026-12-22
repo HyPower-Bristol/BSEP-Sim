@@ -1,0 +1,230 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Igniter (bsep_sim/igniter, docs/models/igniter.md): measured torch tests, a published design table and closed forms."""
+import csv
+import json
+import math
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from bsep_sim.engine import io
+from bsep_sim.igniter import data as D
+from bsep_sim.igniter import gas as G
+from bsep_sim.igniter import model as M
+from bsep_sim.igniter.cli import design_point
+from bsep_sim.igniter.example import EXAMPLE
+from bsep_sim.igniter.spec import IgniterStage, Torch
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
+A02 = math.pi / 4 * (0.2 * 0.0254) ** 2                    # 0.2 in torch bore
+R_O2 = G.R_U / G.MOLAR["O2"]
+
+
+def kelvin(f):
+    return (float(f) + 459.67) / 1.8
+
+
+def table_xviii():
+    with open(ROOT / "data/extracted/igniter/19850020758_table18_igniter_tests.csv", encoding="utf-8") as f:
+        return list(csv.DictReader(x for x in f if not x.startswith("#")))
+
+
+def stage(**dev):
+    return IgniterStage(**{**EXAMPLE, "device": {**EXAMPLE["device"], **dev}})
+
+
+@pytest.fixture(scope="module")
+def engine():
+    return design_point(io.load(DEMO))
+
+
+def test_spark_margin_against_tests_not_in_the_curve():
+    low, mid, high = [], [], []
+    for r in table_xviii():
+        if not r["mr_core_cold"]:
+            continue
+        lim, _, same = D.quench_limit("ETHANOL", float(r["mr_core_cold"]), 0.050)
+        assert same
+        k = float(r["pd_cold"]) * D.LBF_IN / lim
+        (low if k <= 1.005 else mid if k <= D.QUENCH_SCATTER else high).append(int(r["lit"]))
+    assert (sum(low), len(low)) == (0, 5) and (sum(mid), len(mid)) == (5, 8) and (sum(high), len(high)) == (4, 4)
+
+
+def test_cold_pressure_against_measurement():
+    e = [G.vent_pressure(float(r["mdot_ox"]) * D.LB, A02, kelvin(r["T_ox"]), R_O2, 1.4, 101325.0) / D.PSI / float(r["pc"]) - 1 for r in table_xviii() if r["lit"] != "1"]
+    assert len(e) == 9 and max(e) < 0 and min(e) > -0.20                # low, which is the safe side for the spark
+    assert np.sqrt(np.mean(np.square(e))) == pytest.approx(0.130, abs=0.005)
+
+
+def test_measured_cstar_efficiency_range():
+    e = []
+    for r in table_xviii():
+        if r["cstar"]:
+            g = G.torch_gas("ETHANOL", float(r["mr_overall"]), float(r["pc"]) * D.PSI, kelvin(r["T_fuel"]), float(r["p_fuel"]) * D.PSI, kelvin(r["T_ox"]), float(r["p_ox"]) * D.PSI)
+            e.append(float(r["cstar"]) * 0.3048 / g.cstar)
+    assert len(e) == 9 and (round(min(e), 2), round(max(e), 2)) == D.ETA_TESTED
+
+
+def test_table_vi_methane_torch():
+    """Printed design of CR-171884 Table VI, LOx/methane: 150 psia, 0.2 in, c* 5631 ft/s at 85 %, cold flow 23 psia, p d 4.5 lbf/in."""
+    from bsep_sim.thermochem import cea
+    m = (0.02036 + 0.001131 + 0.01018) * D.LB
+    assert 150 * D.PSI * A02 / (0.85 * 5631 * 0.3048) == pytest.approx(m, rel=0.005)
+    p = G.vent_pressure((0.02934 + 0.002105) * D.LB, A02, kelvin(-297), R_O2, 1.4, 1.0)
+    assert p / D.PSI == pytest.approx(23, rel=0.02) and p / D.PSI * 0.2 == pytest.approx(4.5, rel=0.03)
+    c = cea.performance(150 * D.PSI, 1.8, 2.0, "chao_rossini_1965", fuel_T=kelvin(-260), fuel_p=202 * D.PSI, fuel="METHANE").cstar
+    assert c / 0.3048 == pytest.approx(5631, rel=0.02)
+
+
+def test_torch_closes_on_its_own_inputs():
+    t = Torch(**EXAMPLE["device"])
+    o, mix, _ = M.torch(t)
+    f = o["flows"]
+    assert f["ox"] + f["core"] + f["coolant"] == pytest.approx(t.mdot) and f["ox"] / (f["core"] + f["coolant"]) == pytest.approx(t.of)
+    assert G.flux(t.pc, (t.eta_cstar * mix.cstar * G.vdk(mix.gamma)) ** 2 / mix.R, mix.R, mix.gamma, 0.0) * o["throat"]["area"] == pytest.approx(t.mdot, rel=1e-9)
+    assert o["cold"]["of_core"] < t.of_core and o["cold"]["p"] < t.pc
+    out, _, _ = M.torch(t.model_copy(update=dict(coolant_joins="outlet")))
+    assert out["throat"]["mdot"] == pytest.approx(f["ox"] + f["core"])
+
+
+def test_vent_pressure_choked_and_not():
+    p = G.vent_pressure(0.01, 2e-5, 300.0, R_O2, 1.4, 1e4)
+    assert G.flux(p, 300.0, R_O2, 1.4, 1e4) * 2e-5 == pytest.approx(0.01, rel=1e-9)
+    p = G.vent_pressure(0.001, 2e-5, 300.0, R_O2, 1.4, 1e5)
+    assert 1e5 < p < 1e5 / G.critical_ratio(1.4) and G.flux(p, 300.0, R_O2, 1.4, 1e5) * 2e-5 == pytest.approx(0.001, rel=1e-6)
+
+
+def test_real_gas_orifice_near_perfect_gas_at_low_pressure():
+    g, ch = G.real_flux("O2", 3e5, 300.0, 1e5)
+    assert ch and g == pytest.approx(G.flux(3e5, 300.0, R_O2, 1.4, 1e5), rel=0.01)
+
+
+def test_heat_is_zero_at_the_flame_temperature():
+    """CEA conserves enthalpy, so a lean torch with little dissociation gives no heat at the CEA flame temperature."""
+    from scipy.optimize import brentq
+    for fuel, of in (("ETHANOL", 20.0), ("IPA", 24.0), ("METHANE", 40.0), ("H2", 80.0)):
+        g = G.torch_gas(fuel, of, 10e5, 293.15, 20e5, 293.15, 30e5)
+        T = brentq(lambda T: G.heat_given(g, T), 500.0, 1990.0)
+        assert T == pytest.approx(g.T, rel=0.01), fuel
+
+
+def test_heat_of_a_rich_torch_against_carbon_monoxide_combustion():
+    """Mixed at O/F 1.0 every kmol of ethanol gets 1.44 kmol O2: hand balance with the water-gas ratio free moves the result by the shift heat only."""
+    g = G.torch_gas("ETHANOL", 1.0, 10e5, 298.15, 20e5, 298.15, 30e5)
+    n = G.products(g)
+    c, h, o = 2 * 0.5 / G.MOLAR["ETHANOL"], 6 * 0.5 / G.MOLAR["ETHANOL"], 0.5 / G.MOLAR["ETHANOL"] + 2 * 0.5 / G.MOLAR["O2"]
+    assert n["CO"] + n["CO2"] == pytest.approx(c) and 2 * n["H2"] + 2 * n["H2O"] == pytest.approx(h) and n["CO"] + 2 * n["CO2"] + n["H2O"] == pytest.approx(o)
+    q = G.heat_given(g, 298.15)
+    # all carbon to CO, the other oxygen to steam: C2H6O(l) + a O2, heats of formation by hand
+    lo = (0.5 / G.MOLAR["ETHANOL"]) * (-277510.0) + c * 110535.0 + (o - c) * 241826.0
+    assert lo < q < lo + 41166.0 * n["CO2"] * 1.02
+
+
+def test_heat_taken_by_the_main_propellants():
+    # oxygen: latent heat 213 kJ/kg at 90.2 K and mean cp 0.92 kJ/(kg K) to 298 K (NIST Chemistry WebBook values)
+    assert G.heat_taken("LOX", 90.19, 298.15, 101325.0) == pytest.approx(213e3 + 920.0 * (298.15 - 90.19), rel=0.02)
+    # IPA: Clapeyron latent heat at 1 atm from the vapour pressure curve, inside the step from liquid to vapour
+    from bsep_sim.props import ipa
+    T = ipa.t_sat(101325.0)
+    dp = (ipa.psat_ancillary(T + 1) - ipa.psat_ancillary(T - 1)) / 2
+    v = 1 / ipa.state_Tp(T + 0.05, 101325.0, phase="vapor").rho - 1 / ipa.state_Tp(T - 0.05, 101325.0, phase="liquid").rho
+    step = G.heat_taken("IPA", T - 0.05, T + 0.05, 101325.0)
+    assert step == pytest.approx(T * v * dp, rel=0.02)
+    assert G.heat_taken("IPA", 293.15, 672.15, 101325.0) > step
+
+
+def test_quench_curves():
+    for e, (x, y) in D.QUENCH_ETHANOL.items():
+        assert list(y) == sorted(y) and D.quench_limit("ETHANOL", x[5], e)[0] == pytest.approx(y[5] * D.LBF_IN)
+    a, b, c = (D.quench_limit("ETHANOL", 10.0, e)[0] for e in (0.010, 0.030, 0.200))
+    assert a > b > c
+    assert D.quench_limit("ETHANOL", 10.0, 0.005)[0] is None and D.quench_limit("ETHANOL", 60.0, 0.05)[0] is None and D.quench_limit("H2", 40.0, 0.05)[0] is None
+    assert D.quench_limit("IPA", 5.0, 0.05)[2] is False and D.quench_limit("METHANE", 13.9, 0.05)[0] < 4.5 * D.LBF_IN
+
+
+def test_assess_demo(engine):
+    o = M.assess(engine, stage())
+    e, d = o["engine"], o["delay"]
+    assert e["flow_share"] == pytest.approx(0.018 / engine.mdot) and 0.005 < e["heat_share"] < 0.05
+    assert o["torch"]["spark"]["margin"] > D.QUENCH_SCATTER
+    # delay limit: constant-volume burn of an ideal gas, p V = m R T_v with T_v = gamma T_c and R T_c = (Gamma c*)^2
+    g = engine.perf.gamma_chamber
+    RT = G.R_U / (engine.perf.mw_chamber * 1e-3) * engine.perf.tc
+    m = (engine.config.operating.pc - engine.config.operating.p_amb) * d["volume"] / (g * RT)
+    assert d["delay_limit"] == pytest.approx(m / engine.mdot, rel=0.03)
+    assert any("HARD START" in f for f in o["flags"]) and any("UNVALIDATED for IPA" in f for f in o["flags"])
+    assert o["published"][0]["share_lo"] == pytest.approx(0.067 / 45)
+    fine = M.assess(engine, stage().model_copy(update=dict(delay=0.0005)))
+    assert not any("HARD START" in f for f in fine["flags"])
+
+
+def test_flags_and_other_igniters(engine):
+    f = M.assess(engine, stage(d_chamber=1e-3))["flags"]
+    assert any(x.startswith("SPARK: pressure") for x in f) and any("wider than its chamber" in x for x in f)
+    assert any("smallest published share" in x for x in M.assess(engine, stage(mdot=1e-3))["flags"])
+    assert any("efficiency" in x for x in M.assess(engine, stage(eta_cstar=0.95))["flags"])
+    assert any("before it reaches" in x for x in M.assess(engine, stage(off=0.01))["flags"])
+    o = M.assess(engine, IgniterStage(device=dict(kind="pyrotechnic", energy=20e3, duration=0.5, fire_at=0.1, delay=0.02), delay=0.01))
+    assert o["engine"]["power"] == pytest.approx(40e3) and o["ready"] == pytest.approx(0.12) and o["torch"] is None and any("no source" in x for x in o["flags"])
+
+
+def test_bad_inputs():
+    for k in (dict(of_core=1.0), dict(p_ox=5e5), dict(off=0.0001, fuel_open=0.1), dict(fuel="RP1"), dict(mdot=0)):
+        with pytest.raises(ValueError):
+            stage(**k)
+
+
+def test_other_torch_fuels(engine):
+    for k in (dict(fuel="ETHANOL"), dict(fuel="METHANE", of=1.8, of_core=16.0), dict(fuel="H2", of=5.0, of_core=40.0, coolant_joins="outlet")):
+        o = M.assess(engine, stage(**k))
+        assert o["torch"]["throat"]["area"] > 0 and o["engine"]["power"] > 0 and o["torch"]["cda"]["core"] > 0
+
+
+def test_registered_and_linked():
+    from bsep_sim.server import compute, tier3
+    for k in ("igniter", "igniter_example", "igniter_start"):
+        assert k in tier3.TASKS and k in tier3.DESCRIPTIONS
+    cfg = io.load(DEMO)
+    with_ = type(cfg)(**{**cfg.model_dump(), "igniter": EXAMPLE})
+    assert compute._march_key(cfg) == compute._march_key(with_)              # an igniter edit does not rerun the cooling march
+    with pytest.raises(ValueError, match="igniter"):
+        tier3.TASKS["igniter"](cfg, {}, None)
+    assert tier3.TASKS["igniter"](with_, {}, None)["torch"]["fuel"] == "IPA"
+    wm = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
+    doc = (ROOT / "docs/models/igniter.md").read_text(encoding="utf-8")
+    anchors = re.findall(r"models/igniter/#([\w-]+)", wm)
+    assert len(anchors) == 5 and all(f'id="{a}"' in doc for a in anchors)
+    js = ROOT / "bsep_sim/web/cae/js/st_igniter.js"
+    src, tree = js.read_text(encoding="utf-8"), (ROOT / "bsep_sim/web/cae/js/state.js").read_text(encoding="utf-8")
+    for s in ("sec-ign", "sec-igeng", "sec-igstart"):
+        assert s in src and s in tree
+    if shutil.which("node"):
+        subprocess.run(["node", "--check", str(js)], check=True)
+
+
+@pytest.mark.slow
+def test_cli_with_the_engine_start(tmp_path, capsys):
+    from bsep_sim.cli import main
+    assert main(["igniter", str(DEMO), "--example", "--start", "--feed-example", "-o", str(tmp_path)]) == 0
+    w = json.loads((tmp_path / "igniter.json").read_text(encoding="utf-8"))["start"]["times"]
+    assert w["ready"] < w["both_arrive"] < w["t_ignition"] < w["t_unchoke"] < w["t_90"] < w["off"]
+    assert w["t_ignition"] - w["both_arrive"] == pytest.approx(0.010, abs=0.001) and "TIMING" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+def test_a_late_or_short_igniter_is_flagged():
+    from bsep_sim.engine.hardware import freeze
+    from bsep_sim.feed.example import EXAMPLE as FEED
+    from bsep_sim.feed.spec import FeedSystem
+    from bsep_sim.server.compute import analyse_cooled
+    hw, fs = freeze(analyse_cooled(io.load(DEMO))[0]), FeedSystem(**FEED)
+    r, w = M.start(hw, fs, stage(ox_open=0.2, fuel_open=0.2, spark_on=0.2, off=0.5))
+    assert w["lead"] < 0 and any("after both propellants" in f for f in r.flags) and w["t_ignition"] >= w["ready"]
+    r, _ = M.start(hw, fs, stage(off=0.1))
+    assert any("off before the engine lights" in f for f in r.flags)

@@ -73,6 +73,7 @@
   const show = (v, k) => (v == null ? '' : String(+kn(k).to(v).toPrecision(5)));
   const inp = (path, k, o) => { o = o || {}; return '<input class="txt" style="width:' + (o.w || 58) + 'px;text-align:right" data-fp="' + path + '" data-fk="' + k + '"' + (o.opt ? ' data-opt="1" placeholder="' + (o.ph || '') + '"' : '') + ' value="' + show(at(path), k) + '" aria-label="' + H(o.lab || path) + '"> ' + kn(k).u(); };
   const sel = (path, ch) => '<select data-fp="' + path + '" data-fk="s">' + Object.keys(ch).map(c => '<option value="' + c + '"' + (at(path) === c ? ' selected' : '') + '>' + ch[c] + '</option>').join('') + '</select>';
+  C.fsKit = { XK, kn, at, inp, sel };                      // the igniter page uses the same input boxes
   const sysCards = () => card('sec-lines', 'feed-line', 'Lines and valves', 'pressure from the tank to the engine inlet at the design flow', '<div id="fsLines"></div>')
     + card('sec-gas', 'feed-gas', 'Tanks and pressurant gas', 'what the tanks and bottle hold, and what the burn needs', '<div id="fsGas"></div><div id="fsSize"></div>')
     + card('sec-burn', 'feed-burn', 'Burn', 'pressures, p<sub>c</sub> and O/F with time', '<div class="act"><button class="bt sm def" id="fsRun">Run the burn</button><span class="hint" id="fsMsg"></span></div><div class="two" id="fsCh" hidden><div id="ch-fsp"></div><div id="ch-fsg"></div><div id="ch-fspc"></div><div id="ch-fsof"></div></div><div id="fsBurn"></div>')

@@ -104,6 +104,7 @@ nav:
       - Test day on fixed hardware: models/test-day.md
       - Feed system (lines, tanks, pressurant, burn): models/feed-system.md
       - Feed start, stop and shut-in liquid: models/feed-transient.md
+      - Igniter (torch, spark margin, timing): models/igniter.md
       - Nozzle extensions, cut-backs, swaps: models/nozzle-extension.md
       - Optimiser, trade studies, sweeps: models/optimise.md
       - Sensitivity, presets, datasheet: models/sensitivity-presets.md

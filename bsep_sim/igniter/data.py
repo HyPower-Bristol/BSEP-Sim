@@ -21,11 +21,15 @@ QUENCH_ETHANOL = {
     0.010: (_MR[:14], (1.03, 1.10, 1.17, 1.24, 1.35, 1.49, 1.66, 2.08, 2.66, 3.46, 4.51, 5.93, 10.46, 19.22)),
 }
 # Same report, Figure 51, printed page 92: failed ignitions lie up to 1.9 times above the 50 mJ curve (0.3 in chamber, O/F near 1.7).
+# The later tests of Table XVIII are not in the curve: margin up to 1.0, 0 of 5 lit. 1 to 1.9, 5 of 8. Above 1.9, 4 of 4.
 QUENCH_SCATTER = 1.9
 # Methane / oxygen: calculated curve of the same report, Figure 31, printed page 52. No spark energy is given and no test points are shown.
 # The report finds that the same calculation puts the ethanol limit too low.
 QUENCH_METHANE = ((1.5, 1.7, 2.0, 2.3, 2.7, 3.2, 4.0, 5.0, 6.0, 8.0, 10.0, 13.0, 16.0, 20.0, 25.0, 28.0),
                   (4.26, 2.43, 1.21, 0.757, 0.505, 0.376, 0.301, 0.278, 0.282, 0.316, 0.366, 0.472, 0.618, 0.902, 1.69, 2.69))
+
+# c* efficiency of the same fuel-cooled torch, Table XVIII: measured c* over the CEA value at the overall O/F
+ETA_TESTED = (0.52, 0.78)
 
 # Autoignition temperature, K. Air at 1 atm: CRC values in Table 7.0-1 of NASA/TM-2020-5004683 (NTRS 20205004683), page 9.
 AIT_AIR = {"IPA": 399.0 + 273.15, "ETHANOL": 363.0 + 273.15}
@@ -35,9 +39,9 @@ AIT_OXYGEN = {"IPA": ((10.3e6, 199.3 + 273.15), (15.2e6, 201.6 + 273.15)), "ETHA
 # Igniters that lit an engine: igniter flow / engine flow, kg/s.
 LIT = (
     dict(name="Catalytic igniter, LOx/LH2 engine, 89 kN", flow=(0.067 * LB, 0.18 * LB), engine=45.0 * LB, delay=(0.014, 0.060),
-         source="NASA CR-54657 (NTRS 19690065866), pages 90 and 205", derived=False),
-    dict(name="Oxygen/ethanol torch, 2.8 kN thruster", flow=None, engine=(1.362 + 0.758) * LB, delay=None,
-         torch=dict(pc=168.0 * PSI, d=0.2 * 0.0254, of=1.0, eta=0.85), source="NASA CR-171884 (NTRS 19850020758), Tables IV and XX", derived=True),
+         source="NASA CR-54657 (NTRS 19690065866), pages 90 and 205"),
+    dict(name="Oxygen/ethanol torch, 2.8 kN thruster", flow=(0.0342 * LB, 0.0480 * LB), engine=(1.362 + 0.758) * LB, delay=None,
+         source="NASA CR-171884 (NTRS 19850020758), torch flows of tests 114 to 119 in Table XVIII over the thruster flow of Table IV"),
 )
 LIT_LOWEST = 0.067 / 45.0                     # smallest igniter share of the engine flow in LIT
 

@@ -41,7 +41,7 @@ class Torch(_M):
     @model_validator(mode="after")
     def _ok(self):
         if self.of_core < self.of:
-            raise ValueError("the core O/F is not below the overall O/F: the cooling fuel only adds fuel")
+            raise ValueError("the O/F at the spark must be at least the overall O/F, because the cooling fuel only adds fuel")
         if min(self.p_fuel, self.p_ox) <= self.pc:
             raise ValueError("the supply pressures must be above the torch chamber pressure")
         if self.off <= max(self.ox_open, self.fuel_open, self.spark_on):

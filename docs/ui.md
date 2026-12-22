@@ -47,7 +47,7 @@ The left side has three tabs, Model, Studies and Results. The Model tab lists th
 | 5 Structure | Check loads, yield, shakedown and life |
 | 6 Injector | Size the injector elements |
 | 7 Feed | Read the pressure budget from delivery to the chamber |
-| 8 Igniter | Not built yet |
+| 8 Igniter | Size the torch, check the spark and time the start |
 | 9 Make | Print checks and export |
 | 10 Vehicle | Optional and off by default |
 

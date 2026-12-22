@@ -63,10 +63,10 @@ def torch(t: Torch, p_amb=101325.0):
     else:
         gf, fch = G.real_flux(t.fuel, t.p_fuel, t.T_fuel, t.pc)
         if not fch:
-            flags.append("the fuel orifice is not choked: the torch chamber pressure changes the fuel flow")
+            flags.append("The fuel orifice is not choked: the torch chamber pressure changes the fuel flow")
     cda["core"], cda["coolant"] = w["core"] / gf, w["coolant"] / gf
     if not choked:
-        flags.append("the oxygen orifice is not choked: the torch chamber pressure changes the oxygen flow")
+        flags.append("The oxygen orifice is not choked: the torch chamber pressure changes the oxygen flow")
     d_or = {k: math.sqrt(4.0 * v / t.cd / math.pi) for k, v in cda.items()}
     # spark
     cold = cold_flow(t, At, cda["ox"], cda["core"], p_amb)
@@ -82,7 +82,7 @@ def torch(t: Torch, p_amb=101325.0):
         elif pd < D.QUENCH_SCATTER * lim:
             flags.append(f"SPARK: within {D.QUENCH_SCATTER:g} times the ignition limit, where some tests of the source did not light")
         if not same:
-            flags.append(f"the spark limit is UNVALIDATED for {t.fuel}. Its source: {src}")
+            flags.append(f"The spark limit is UNVALIDATED for {t.fuel}. Its source: {src}")
     # heat and time
     V = t.volume
     tau_hot = V / (At * G.vdk(thr.gamma) ** 2 * cs)
@@ -101,23 +101,16 @@ def torch(t: Torch, p_amb=101325.0):
                times=dict(arrive_ox=arrive["ox"], arrive_fuel=arrive["fuel"], mixed=mixed, lights=lights, ready=ready, off=t.off, tau_cold=tau_cold, tau_hot=tau_hot),
                p_unchoke=t.pc * G.critical_ratio(thr.gamma), pc=t.pc)
     if At >= math.pi / 4.0 * t.d_chamber ** 2 * 1.0001:
-        flags.append("the torch throat is wider than its chamber: raise the torch pressure or the chamber diameter")
-    flags.append("the torch wall is not checked: no cooling or run time limit is calculated")
+        flags.append("The torch throat is wider than its chamber: raise the torch pressure or the chamber diameter")
+    if w["coolant"] > 0 and t.eta_cstar > D.ETA_TESTED[1]:
+        flags.append(f"c* efficiency {t.eta_cstar:.2f} is above the {D.ETA_TESTED[0]:.2f} to {D.ETA_TESTED[1]:.2f} measured on a fuel-cooled oxygen/ethanol torch (CR-171884 Table XVIII)")
+    flags.append("The torch wall is not checked: no cooling or run time limit is calculated")
     return out, mix, flags
 
 
-def published(res_ratio=None):
+def published():
     """The published igniters that lit an engine, with their flow share."""
-    rows = []
-    for x in D.LIT:
-        if x["flow"]:
-            lo, hi = x["flow"]
-        else:
-            q = x["torch"]
-            g = G.torch_gas("ETHANOL", q["of"], q["pc"], 293.15, 269.0 * D.PSI, 293.15, 342.0 * D.PSI)
-            lo = hi = q["pc"] * math.pi / 4.0 * q["d"] ** 2 / (q["eta"] * g.cstar)
-        rows.append(dict(name=x["name"], share_lo=lo / x["engine"], share_hi=hi / x["engine"], delay=x["delay"], source=x["source"], derived=x["derived"]))
-    return rows
+    return [dict(name=x["name"], share_lo=x["flow"][0] / x["engine"], share_hi=x["flow"][1] / x["engine"], delay=x["delay"], source=x["source"]) for x in D.LIT]
 
 
 def assess(res, stage: IgniterStage):
@@ -132,27 +125,28 @@ def assess(res, stage: IgniterStage):
     T_ig = stage.T_ignite or ait
     if isinstance(dev, Torch):
         tor, mix, flags = torch(dev, o.p_amb)
-        heat = G.heat_given(mix, T_ig) if T_ig else None
+        # gas temperature goes with c*^2, so the share of the heat that reaches the gas is taken as eta^2
+        heat = dev.eta_cstar ** 2 * G.heat_given(mix, T_ig) if T_ig else None
         power = None if heat is None else heat * dev.mdot
         ready, off, mdot = tor["times"]["ready"], dev.off, dev.mdot
     else:
         flags, tor, heat = [], None, None
         power, ready, off, mdot = dev.energy / dev.duration, dev.fire_at + dev.delay, dev.fire_at + dev.delay + dev.duration, (dev.mass / dev.duration if dev.mass else None)
         if not dev.source:
-            flags.append("the igniter energy has no source: name the supplier's sheet or the test")
+            flags.append("The igniter energy has no source: name the supplier's sheet or the test")
     need = None
     if T_ig:
         try:
             need = (mf * G.heat_taken(o.fuel, o.fuel_T, T_ig, o.p_amb) + mo * G.heat_taken(o.oxidizer, T_ox, T_ig, o.p_amb)) / m
         except ValueError as e:
-            flags.append(f"the heat the main flow needs is not calculated: {e}")
+            flags.append(f"The heat the main flow needs is not calculated: {e}")
     else:
-        flags.append(f"no autoignition temperature is held for {o.fuel}: enter the temperature to reach")
+        flags.append(f"No autoignition temperature is held for {o.fuel}: enter the temperature to reach")
     eng = dict(mdot=m, mdot_fuel=mf, mdot_ox=mo, T_ignite=T_ig, T_source="entered" if stage.T_ignite else "autoignition in air at 1 atm, NASA/TM-2020-5004683 Table 7.0-1" if ait else None,
                T_oxygen=[list(x) for x in D.AIT_OXYGEN.get(o.fuel, ())], heat_need=need, power=power, heat_per_kg=heat, flow_share=None if mdot is None else mdot / m,
                heat_share=None if None in (need, power) else power / (need * m), energy=power * (off - ready) if power else None)
     if tor and mdot / m < D.LIT_LOWEST:
-        flags.append(f"torch flow is {100 * mdot / m:.2f} % of the engine flow, below the smallest published share that lit an engine ({100 * D.LIT_LOWEST:.2f} %)")
+        flags.append(f"Torch flow is {100 * mdot / m:.2f} % of the engine flow, below the smallest published share that lit an engine ({100 * D.LIT_LOWEST:.2f} %)")
     # collected propellant per second of delay at the full flow, and the delay that reaches a pressure if it all burns at once
     burn, of = burnable(mf, mo)
     g, V = float(res.perf.gamma_chamber), float(res.contour.chamber_volume())
@@ -166,8 +160,8 @@ def assess(res, stage: IgniterStage):
         flags.append(f"HARD START: {stage.delay * 1e3:.1f} ms at full flow collects {late['mass'] * 1e3:.1f} g. Burnt at once it gives {late['p_bound'] / BAR:.0f} bar, above the "
                      f"{lim / BAR:.0f} bar limit (upper bound, UNVALIDATED)")
     if tor and dev.pc < o.pc:
-        flags.append(f"the torch runs at {dev.pc / BAR:.0f} bar, below the {o.pc / BAR:.0f} bar engine: shut or purge it before the engine pressure passes {tor['p_unchoke'] / BAR:.1f} bar")
-    flags.append("whether the igniter lights this engine is UNVALIDATED: the heat share and the published flow shares are guides")
+        flags.append(f"The torch runs at {dev.pc / BAR:.0f} bar, below the {o.pc / BAR:.0f} bar engine: shut or purge it before the engine pressure passes {tor['p_unchoke'] / BAR:.1f} bar")
+    flags.append("Whether the igniter lights this engine is UNVALIDATED: the heat share and the published flow shares are guides")
     return dict(kind=dev.kind, torch=tor, engine=eng, delay=late, ready=ready, off=off, published=published(), checks=_checks(dev, tor, o.p_amb), flags=flags)
 
 
