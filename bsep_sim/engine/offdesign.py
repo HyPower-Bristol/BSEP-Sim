@@ -715,22 +715,40 @@ class _Ctx:
             raise Infeasible("no solution of the balance equations was found on the direct CEA c* with O/F between 0.7 and 3.6")
         self.cs._spl = None                       # later calls at the solution use direct CEA
         pc, mf, mo = (float(v) for v in np.exp(u))
-        self.of_note = self._other_of(g, pc, mf, mo)
-        return pc, mf, mo
+        return self._pick_of(g, pc, mf, mo)
 
-    def _other_of(self, g, pc, mf, mo):
-        """Warning text when Pc and one flow are met at more than one O/F (c* passes a maximum, and has a kink near O/F 0.85)."""
-        flow = next((k for k in g if k.startswith("mdot")), None)
-        if "pc" not in g or flow is None:
-            return ""
-        share = {"mdot_ox": lambda q: mo * (1 + q) / q, "mdot_fuel": lambda q: mf * (1 + q), "mdot_total": lambda q: mf + mo}[flow]
-        ofs = np.concatenate([np.arange(0.70, 1.2, 0.025), np.arange(1.2, 3.61, 0.1)])
-        f = np.array([share(q) * self.eta_val(pc) * self.cs.direct(pc, q) / (pc * self.At) - 1.0 for q in ofs])
-        cross = [float(ofs[i] - f[i] * (ofs[i + 1] - ofs[i]) / (f[i + 1] - f[i])) for i in np.flatnonzero(f[:-1] * f[1:] < 0)]
-        i = min(range(len(cross)), key=lambda j: abs(cross[j] - mo / mf), default=None)
-        other = [q for j, q in enumerate(cross) if j != i]
-        return (f"O/F is not unique: this Pc and flow are met at O/F {mo / mf:.3f} and also near "
-                + ", ".join(f"{q:.2f}" for q in other) + ". Give O/F, or both flows, to choose") if other else ""
+    def _pick_of(self, g, pc, mf, mo):
+        """The solution nearest the design O/F when the givens fix Pc and one flow but are met at several O/F values. c* has a
+        maximum and a kink near O/F 0.85, so there can be up to three. The others are listed in of_note. Pc and the fixed flow
+        are the same for all of them, so every O/F follows from the one chamber balance, bracketed on direct CEA."""
+        self.of_note = ""
+        rest = set(g) - {"pc"}
+        if all(k.endswith("ox") for k in rest):                  # mdot_ox or p_ox: the LOx flow is fixed
+            flows = lambda q: (mo / q, mo)                       # noqa: E731
+        elif all(k.endswith("fuel") for k in rest):
+            flows = lambda q: (mf, mf * q)                       # noqa: E731
+        elif rest == {"mdot_total"} and "pc" in g:
+            flows = lambda q: ((mf + mo) / (1 + q), (mf + mo) * q / (1 + q))      # noqa: E731
+        else:
+            return pc, mf, mo
+        bal = lambda q: sum(flows(q)) * self.eta_val(pc) * self.cs.direct(pc, q) / (pc * self.At) - 1.0     # noqa: E731
+        ofs = [*np.arange(0.70, 1.2, 0.025), *np.arange(1.2, 3.61, 0.1)]
+        f = [bal(q) for q in ofs]
+        for i in range(1, len(ofs) - 1):                         # a turning point near zero can hide two solutions
+            if (f[i] - f[i - 1]) * (f[i + 1] - f[i]) < 0 and abs(f[i]) < 5e-3:
+                ofs += [*np.linspace(ofs[i - 1], ofs[i + 1], 21)[1:-1]]
+        ofs = sorted(set(ofs))
+        f = [bal(q) for q in ofs]
+        sols = [brentq(bal, ofs[i], ofs[i + 1], xtol=1e-9) for i in range(len(ofs) - 1) if f[i] * f[i + 1] < 0]
+        if not sols:
+            return pc, mf, mo
+        d_of = self.hw.design.of
+        of = min(sols, key=lambda q: abs(q - d_of))
+        if len(sols) > 1:
+            self.of_note = (f"O/F is not unique: these settings are met at O/F {of:.3f}, used because it is nearest the design "
+                            f"O/F {d_of:.3g}, and also at " + ", ".join(f"{q:.3f}" for q in sols if q != of)
+                            + ". Give O/F, or both flows, to choose another")
+        return (pc, *flows(of))
 
     # thermal ----------------------------------------------------------------------------------------------------
     def config_at(self, pc, of, mf, mo, dp_inj_f, dp_orif_f, fast=False):
