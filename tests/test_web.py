@@ -270,11 +270,11 @@ def test_a_study_is_never_feasible_above_melting():
     df = pd.DataFrame([dict(id=0, feasible=True, status="ok", reason="", **{"obj:T_wg_max_K@worst": 1623.0}),
                        dict(id=1, feasible=True, status="ok", reason="", **{"obj:T_wg_max_K@worst": 1100.0})])
     r = NS(spec=NS(base=None, objectives=[], variables=[], constraints=[], cases=[], description="", name="s"), designs=df, pareto=pd.DataFrame(), sensitivity=pd.DataFrame(),
-           verified=None, info=dict(n_ok=2, n_infeasible=0), base=dict(liner="IN718"), best_id=0, apply=lambda i: {})
+           verified=None, info=dict(n_ok=2, n_infeasible=0), base=dict(liner="IN718"), best_id=0, apply=lambda i: {}, not_checked=lambda: ["left out"])
     out = tier3.study_payload(r)
     byid = {x["id"]: x for x in out["designs"]}
     assert byid[0]["feasible"] is False and "above melting" in byid[0]["reason"] and byid[1]["feasible"] is True
-    assert out["info"]["n_ok"] == 1 and out["info"]["n_infeasible"] == 1 and out["best_id"] is None and out["melted_ids"] == [0]
+    assert out["info"]["n_ok"] == 1 and out["info"]["n_infeasible"] == 1 and out["best_id"] is None and out["melted_ids"] == [0] and out["not_checked"] == ["left out"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
