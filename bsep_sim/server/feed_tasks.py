@@ -8,6 +8,8 @@
   feed_transient  start or stop with pressure waves in the lines: params {what: start | stop}
   feed_trapped    liquid shut in between closed valves: pressure against temperature, time to the limit, relief area
   feed_sequence   purge, chill-down, start, stop and purge against time (sequence block)
+  feed_calibrate  line loss factor and orifice area from the measured fires of the block (feed_system.fires)
+  feed_fires_example  made-up readings of three fires
   manifold_shape  smallest jacket ring manifold that keeps the channel flows even (manifold_shape block, or its defaults)
 The feed tasks except feed_example work on the config's feed_system block.
 """
@@ -102,6 +104,20 @@ def feed_sequence(cfg, p, ctx):
     return _judged(task="feed_sequence", **sequence.plan(res, fs, cfg.igniter, progress=say))
 
 
+def feed_fires_example(cfg, p, ctx):
+    from bsep_sim.feed.example import FIRES
+    from bsep_sim.feed.spec import Fire
+    return dict(task="feed_fires_example", fires=[Fire(**f).model_dump(mode="json") for f in FIRES])
+
+
+def feed_calibrate(cfg, p, ctx):
+    from bsep_sim.feed import calibrate
+    fs = _system(cfg)
+    ctx.progress(0.1, "cooling march")
+    ctx.own_progress()
+    return _judged(task="feed_calibrate", **calibrate.calibrate(compute.analyse_cooled(cfg)[0], fs))
+
+
 def manifold_shape(cfg, p, ctx):
     from bsep_sim.feed import manifold
     from bsep_sim.feed.spec import ManifoldShape
@@ -111,8 +127,9 @@ def manifold_shape(cfg, p, ctx):
     return dict(task="manifold_shape", **manifold.design(res, cfg.manifold_shape or ManifoldShape()))
 
 
-TASKS = dict(feed_sequence=feed_sequence, manifold_shape=manifold_shape, feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)
-DESCRIPTIONS = dict(feed_sequence="order and times of a test: purge, chill-down, start, burn, stop and purge",
+TASKS = dict(feed_calibrate=feed_calibrate, feed_fires_example=feed_fires_example, feed_sequence=feed_sequence, manifold_shape=manifold_shape, feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)
+DESCRIPTIONS = dict(feed_calibrate="line loss factor and orifice area of the feed lines from measured fires", feed_fires_example="made-up readings of three fires on the demo feed system",
+                    feed_sequence="order and times of a test: purge, chill-down, start, burn, stop and purge",
                     manifold_shape="smallest jacket ring manifold that keeps the channel flows even",
                     feed_transient="start or stop of the engine with pressure waves in the feed lines",
                     feed_trapped="liquid shut in a line: pressure rise and relief",

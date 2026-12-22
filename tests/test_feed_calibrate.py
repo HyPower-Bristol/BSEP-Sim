@@ -1,0 +1,184 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Line loss and orifice area from measured fires (bsep_sim/feed/calibrate.py, docs/models/feed-calibration.md). All readings here are made up."""
+import copy
+import json
+import math
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from bsep_sim.engine import io
+from bsep_sim.feed import calibrate as K
+from bsep_sim.feed import losses as L
+from bsep_sim.feed import network as N
+from bsep_sim.feed import system as S
+from bsep_sim.feed.example import EXAMPLE, FIRES
+from bsep_sim.feed.spec import FeedSystem, Fire, FirePoint
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
+TRUE = dict(fuel=(1.3, None), ox=(0.85, 1.6e-5))
+
+
+@pytest.fixture(scope="module")
+def res():
+    from bsep_sim.server.compute import analyse_cooled
+    return analyse_cooled(io.load(DEMO))[0]
+
+
+@pytest.fixture(scope="module")
+def fs():
+    return FeedSystem(**EXAMPLE)
+
+
+@pytest.fixture(scope="module")
+def liq(fs):
+    return S.liquids(io.load(DEMO), fs)
+
+
+def made(fs, liq, name, scale, sides=("fuel", "ox"), **k):
+    """Readings that a line with the TRUE factor and orifice would give."""
+    out = {}
+    for s in sides:
+        side, q, (f, cda), m = getattr(fs, s), liq[s], TRUE[s], dict(fuel=0.6, ox=0.72)[s] * scale
+        line = [p.model_copy(update=dict(cda=cda)) if p.kind == "orifice" and cda else p for p in side.line]
+        p_out = N.walk(line, q, m, 56.5e5 + q.rho * fs.accel * side.tank.head, fs.accel, factor=f).p_out
+        d = dict(mdot=m, p_tank=56.5e5, p_engine=p_out - 0.5 * q.rho * (m / q.rho / L.area(15.75e-3)) ** 2, err_mdot=0.005, err_p=1e4)
+        if cda:
+            d.update(p_orifice_in=50e5, p_orifice_out=50e5 - m * m / (2 * q.rho * cda ** 2))
+        out[s] = FirePoint(**{**d, **k})
+    return Fire(name=name, **out)
+
+
+def run(res, fs, *fires):
+    return K.calibrate(res, fs.model_copy(update=dict(fires=list(fires))))
+
+
+def test_a_known_line_comes_back(res, fs, liq):
+    o = run(res, fs, made(fs, liq, "A", 1.0), made(fs, liq, "B", 0.7))
+    for s, (f, cda) in TRUE.items():
+        r = o["sides"][s]
+        assert r["factor"] == pytest.approx(f, rel=1e-6) and (r["cda"] is None if cda is None else r["cda"] == pytest.approx(cda, rel=1e-6))
+        assert r["held_out"] < 1.0 and all(abs(x["after"]) < 1.0 for x in r["rows"]) and r["source"] == "A; B"
+    assert [c["ratio"] for c in o["checks"]] == pytest.approx([1.0, 1.0], abs=1e-6)
+    new = FeedSystem(**o["system"])
+    assert new.fuel.line_factor_source == "A; B" and new.ox.line[-1].cda == pytest.approx(1.6e-5) and new.ox.line[-1].source == "A; B" and new.fuel.line == fs.fuel.line
+    b = o["sides"]["fuel"]["budget"]["dp_line"]
+    pipe_rise = liq["fuel"].rho * fs.accel * sum(p.dz for p in fs.fuel.line if p.kind == "pipe")
+    assert b["after"] - pipe_rise == pytest.approx(1.3 * (b["before"] - pipe_rise), rel=1e-9)
+
+
+def test_errors_against_random_draws(fs, liq):
+    side, q, p = fs.ox, liq["ox"], made(fs, liq, "A", 1.0).ox
+    ea, ef = K._errors(side, p, q, fs.accel)
+    rng, a, f = np.random.default_rng(2), [], []
+    for _ in range(4000):
+        z = rng.standard_normal(5)
+        d = p.model_copy(update=dict(mdot=p.mdot * (1 + 0.005 * z[0]), **{k: getattr(p, k) + 1e4 * x for k, x in zip(("p_tank", "p_engine", "p_orifice_in", "p_orifice_out"), z[1:])}))
+        x, y, _ = K.point(side, d, q, fs.accel)
+        a.append(x)
+        f.append(y)
+    assert ea == pytest.approx(np.std(a) / np.mean(a), rel=0.06) and ef == pytest.approx(np.std(f), rel=0.06)
+
+
+def test_a_fire_left_out_by_hand(res, fs, liq):
+    a, b = made(fs, liq, "A", 1.0, ("fuel",)), made(fs, liq, "B", 0.7, ("fuel",))
+    b = b.model_copy(update=dict(fuel=b.fuel.model_copy(update=dict(p_engine=b.fuel.p_engine - 3e3))))
+    r = run(res, fs, a, b)["sides"]["fuel"]
+    fa, fb = (x["factor"] for x in r["rows"])
+    la, lb = (x["model_loss"] for x in r["rows"])
+    assert fb == pytest.approx(1.3 + 3e3 / lb) and r["factor"] == pytest.approx((fa + fb) / 2)
+    assert r["held_out"] == pytest.approx(math.sqrt((((fa - fb) * la) ** 2 + ((fb - fa) * lb) ** 2) / 2), rel=1e-6)
+
+
+def test_blanks_and_bad_readings_are_said(res, fs, liq):
+    o = run(res, fs, made(fs, liq, "A", 1.0, err_mdot=None, err_p=0.0))
+    f = " ".join(o["flags"])
+    assert "NOT CHECKED fuel: no error above 0 is entered for the flow and the pressures of A" in f and "nothing is left to test it with, so it is UNVALIDATED" in f
+    assert o["sides"]["fuel"]["rows"][0]["err_factor"] is None and o["sides"]["fuel"]["held_out"] is None
+    o = run(res, fs, made(fs, liq, "A", 1.0, ("fuel",)))
+    assert any(x.startswith("NOT CHECKED ox: no fire holds readings") for x in o["flags"]) and "ox" not in o["sides"]
+    o = run(res, fs, made(fs, liq, "A", 1.0, p_orifice_in=None, p_orifice_out=None))
+    assert any("orifice pressures are not entered for every fire" in x for x in o["flags"]) and o["sides"]["ox"]["cda"] is None
+    o = run(res, fs, made(fs, liq, "A", 1.0), made(fs, liq, "B", 1.02))
+    assert any("within 10 % of one flow" in x for x in o["flags"])
+    o = run(res, fs, made(fs, liq, "A", 1.0, ("fuel",), p_engine=57.5e5))                    # above the tank: no loss left
+    r = o["sides"]["fuel"]
+    assert r["factor"] is None and r["budget"] is None and any(x.startswith("CALIBRATION fuel") for x in o["flags"]) and FeedSystem(**o["system"]).fuel.line_factor == 1.0
+    o = run(res, fs, made(fs, liq, "A", 1.0, ("ox",), p_orifice_in=50e5, p_orifice_out=49.95e5))
+    assert any("larger than the orifice drop" in x for x in o["flags"])
+    with pytest.raises(ValueError, match="no fire is entered"):
+        K.calibrate(res, fs)
+    for bad in (dict(p_orifice_in=5e6), dict(p_orifice_in=4e6, p_orifice_out=5e6), dict(mdot=0), dict(p_tank=float("inf"))):
+        with pytest.raises(ValueError):
+            FirePoint(**{**dict(mdot=0.6, p_tank=56e5, p_engine=55e5), **bad})
+
+
+def test_a_venturi_line_is_not_calibrated(res, fs, liq):
+    from bsep_sim.feed.spec import Venturi
+    line = list(fs.fuel.line) + [Venturi(d_throat=4e-3, cd=0.95)]
+    r = K.side_result("fuel", fs.fuel.model_copy(update=dict(line=line)), lambda p: liq["fuel"], [("A", made(fs, liq, "A", 1.0).fuel)], fs.accel)
+    assert r["factor"] is None and r["flags"][0].startswith("NOT CHECKED fuel: a cavitating venturi")
+
+
+def test_the_factor_reaches_every_run(res, fs):
+    from bsep_sim.feed.transient import Line
+    q = S.liquids(res.config, fs)["fuel"]
+    up = fs.model_copy(update=dict(fuel=fs.fuel.model_copy(update=dict(line_factor=2.0))))
+    a, b = S.size(res, fs), S.size(res, up)
+    assert b["sides"]["fuel"]["margin"] < a["sides"]["fuel"]["margin"] and b["sides"]["fuel"]["p_tank_needed"] > a["sides"]["fuel"]["p_tank_needed"] and b["sides"]["ox"] == a["sides"]["ox"]
+    assert any("line loss factor of 2 has no source" in f for f in b["flags"]) and not any("loss factor" in f or "multiplied" in f for f in a["flags"])
+    la, lb = (Line(x.fuel, q, 0.6, 1.0, x.accel, 2, 1200.0) for x in (fs, up))
+    assert sum(lb.k) + lb.kv == pytest.approx(2 * (sum(la.k) + la.kv)) and [p.R for p in lb.pipes] == pytest.approx([2 * p.R for p in la.pipes])
+    demand = lambda m: 40e5 + 1e7 * m * m                                                      # noqa: E731
+    assert N.flow(up.fuel, q, 57e5, demand)[0] < N.flow(fs.fuel, q, 57e5, demand)[0]
+    for part in fs.ox.line:
+        one, two = (L.part_dp(part, 0.7, q, 5e6, factor=f) for f in (1.0, 2.0))
+        assert two == pytest.approx(one if part.kind == "orifice" else 2 * one - (L.rho_g_dz(part, q, 9.80665)))
+
+
+def test_cli_tasks_and_a_reduced_fire(tmp_path, capsys):
+    from bsep_sim.cli import main
+    from bsep_sim.server import tier3
+    import yaml
+
+    class Ctx:
+        def progress(self, *a): pass
+        def own_progress(self): pass
+        def check(self): pass
+    cfg = io.load(DEMO)
+    fires = tier3.TASKS["feed_fires_example"](cfg, {}, Ctx())["fires"]
+    o = tier3.TASKS["feed_calibrate"](type(cfg)(**{**cfg.model_dump(), "feed_system": {**copy.deepcopy(EXAMPLE), "fires": fires}}), {}, Ctx())
+    assert set(o["sides"]) == {"fuel", "ox"} and o["sides"]["ox"]["held_out"] > 0 and o["verdict"] in ("ok", "not checked", "fail")
+    (tmp_path / "f.yaml").write_text(yaml.safe_dump(dict(fires=FIRES)), encoding="utf-8")
+    assert main(["feed", str(DEMO), "--example", "--calibrate", str(tmp_path / "f.yaml"), "-o", str(tmp_path)]) == 0
+    new = FeedSystem(**yaml.safe_load((tmp_path / "feed_system_calibrated.yaml").read_text(encoding="utf-8"))["feed_system"])
+    assert new.ox.line_factor == pytest.approx(o["sides"]["ox"]["factor"]) and json.loads((tmp_path / "feed_calibration.json").read_text(encoding="utf-8"))["checks"]
+    t = np.arange(0, 5, 0.1)
+    rows = ["t_s,pc[a],lox_mdot[b],fuel_mdot[c],fuel_deliv_p[d],lox_deliv_p[e]"] + [f"{x:.1f},39,0.72,0.6,54.2,46.0" for x in t]
+    (tmp_path / "fire.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    a = ["feed", str(DEMO), "--example", "--fire-csv", str(tmp_path / "fire.csv"), "-o", str(tmp_path)]
+    assert main(a + ["--p-amb", "1.0", "--tank-fuel", "56.5"]) == 0
+    r = json.loads((tmp_path / "feed_calibration.json").read_text(encoding="utf-8"))["sides"]
+    assert set(r) == {"fuel"} and r["fuel"]["source"] == "fire" and r["fuel"]["rows"][0]["mdot"] == pytest.approx(0.6)
+    assert "NOT CHECKED" in capsys.readouterr().out
+    assert main(a) != 0 and main(["feed", str(DEMO), "--example", "--calibrate"]) != 0
+
+
+def test_registered_and_linked():
+    from bsep_sim.server import tier3
+    for k in ("feed_calibrate", "feed_fires_example"):
+        assert k in tier3.TASKS and k in tier3.DESCRIPTIONS
+    wm = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
+    doc = (ROOT / "docs/models/feed-calibration.md").read_text(encoding="utf-8")
+    anchors = re.findall(r"models/feed-calibration/#([\w-]+)", wm)
+    assert len(anchors) == 2 and all(f'id="{a}"' in doc for a in anchors)
+    js, feed = ROOT / "bsep_sim/web/cae/js/st_feedcal.js", (ROOT / "bsep_sim/web/cae/js/st_feed.js").read_text(encoding="utf-8")
+    assert "'sec-feedcal'" in js.read_text(encoding="utf-8") and "'sec-feedcal'" in feed and "line_factor$" in feed
+    if shutil.which("node"):
+        subprocess.run(["node", "--check", str(js)], check=True)

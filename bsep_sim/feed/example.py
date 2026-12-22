@@ -23,3 +23,8 @@ EXAMPLE = dict(
                   dict(kind="filter", name="LOx filter", dp_ref=0.5e5, mdot_ref=0.72, rho_ref=998.0),
                   dict(kind="pipe", name="Run to the engine", d=15.75e-3, length=0.6),
                   dict(kind="orifice", name="Trim orifice", cda=1.70e-5)]))
+
+# Made-up readings of three fires on the made-up system, for the calibration page and its tests. No fire was measured.
+FIRES = [dict(name=f"Made-up fire {n}", fuel=dict(mdot=mf, p_tank=56.5e5, p_engine=pf, err_mdot=0.005, err_p=0.1e5),
+              ox=dict(mdot=mo, p_tank=56.5e5, p_engine=po, p_orifice_in=50.0e5, p_orifice_out=pb, err_mdot=0.005, err_p=0.1e5))
+         for n, mf, pf, mo, po, pb in ((1, 0.600, 55.216e5, 0.720, 47.067e5, 41.44e5), (2, 0.480, 55.679e5, 0.576, 50.515e5, 44.52e5), (3, 0.372, 56.040e5, 0.4464, 52.925e5, 46.71e5))]

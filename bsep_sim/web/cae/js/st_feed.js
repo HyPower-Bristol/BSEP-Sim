@@ -55,7 +55,7 @@
   }
 
   /* ---------- feed system: parts of each line, tanks and gas, the burn ---------- */
-  { const g = C.STATE.TREE.find(x => x.stage === 'feed'), k = g && g.kids.find(x => x.id === '7.3'), t = g && g.kids.find(x => x.id === '7.2'); if (t) t.label = 'Stand tanks'; if (k) { delete k.coming; k.sec = 'sec-lines'; g.kids.push({ id: '7.4', label: 'Tanks and pressurant gas', sec: 'sec-gas' }, { id: '7.5', label: 'Burn', sec: 'sec-burn' }, { id: '7.6', label: 'Start and stop', sec: 'sec-start' }, { id: '7.7', label: 'Shut-in liquid', sec: 'sec-trap' }, { id: '7.8', label: 'Jacket manifold', sec: 'sec-manifold' }, { id: '7.9', label: 'Test sequence', sec: 'sec-sequence' }); } }
+  { const g = C.STATE.TREE.find(x => x.stage === 'feed'), k = g && g.kids.find(x => x.id === '7.3'), t = g && g.kids.find(x => x.id === '7.2'); if (t) t.label = 'Stand tanks'; if (k) { delete k.coming; k.sec = 'sec-lines'; g.kids.push({ id: '7.4', label: 'Tanks and pressurant gas', sec: 'sec-gas' }, { id: '7.5', label: 'Burn', sec: 'sec-burn' }, { id: '7.6', label: 'Start and stop', sec: 'sec-start' }, { id: '7.7', label: 'Shut-in liquid', sec: 'sec-trap' }, { id: '7.8', label: 'Jacket manifold', sec: 'sec-manifold' }, { id: '7.9', label: 'Test sequence', sec: 'sec-sequence' }, { id: '7.10', label: 'Calibrate from a fire', sec: 'sec-feedcal' }); } }
   const VALVES = { ball: 'Ball', butterfly: 'Butterfly', gate: 'Gate', poppet: 'Poppet', venturi: 'Venturi', check_poppet: 'Check, poppet', check_swing: 'Check, swing' };
   const FITS = { entrance: 'Entrance', elbow_90: '90° elbow', elbow_90_medium: '90° elbow, medium', elbow_90_long: '90° elbow, long', elbow_45: '45° elbow', tee: 'Tee' };
   /* key inputs of each kind of part: [field, label, unit kind] */
@@ -79,7 +79,7 @@
     + card('sec-burn', 'feed-burn', 'Burn', 'pressures, p<sub>c</sub> and O/F with time', '<div class="act"><button class="bt sm def" id="fsRun">Run the burn</button><span class="hint" id="fsMsg"></span></div><div class="two" id="fsCh" hidden><div id="ch-fsp"></div><div id="ch-fsg"></div><div id="ch-fspc"></div><div id="ch-fsof"></div></div><div id="fsBurn"></div>')
     + card('sec-start', 'feed-start', 'Start and stop', 'pressure waves in the lines and the chamber pressure', '<div id="fsEv"></div><div class="two" id="fsTrCh" hidden><div id="ch-fstp"></div><div id="ch-fstc"></div></div><div id="fsTr"></div>')
     + card('sec-trap', 'feed-trapped', 'Shut-in liquid', 'line segments closed at both ends', '<div id="fsTrap"></div>')
-    + (C.manifoldCard ? C.manifoldCard.html() : '') + (C.sequenceCard ? C.sequenceCard.html() : '');
+    + (C.manifoldCard ? C.manifoldCard.html() : '') + (C.sequenceCard ? C.sequenceCard.html() : '') + (C.feedCalCard ? C.feedCalCard.html() : '');
   /* size of this part alone that leaves no spare pressure */
   const least = z => (!z ? '' : z.d_min != null ? '<span title="Bore that leaves no spare pressure, other parts unchanged">least ' + kd('Lmm', z.d_min, 2) + ' ' + ku('Lmm') + '</span>' : z.kv_min != null ? '<span title="K_v that leaves no spare pressure, other parts unchanged. Now ' + fmt(z.kv, 2) + '">least K<sub>v</sub> ' + fmt(z.kv_min, 2) + '</span>' : '');
   const SD = () => [['fuel', mx.prop().fuelName], ['ox', mx.prop().oxName]];
@@ -112,7 +112,8 @@
     gas(fs) {
       const row = (lab, f) => [lab].concat(SD().map(s => f('feed_system.' + s[0] + '.', fs[s[0]])));
       return mx.table(['', SD()[0][1], SD()[1][1]], [row('Tank pressure', p => sel(p + 'pressurisation', { regulated: 'Regulated', blowdown: 'Blowdown' })), row('Gas pressure at the start', p => inp(p + 'tank.p', 'P')), row('Tank volume', p => inp(p + 'tank.volume', 'L')), row('Liquid', p => inp(p + 'tank.liquid', 'L')),
-        row('Left in the tank', p => inp(p + 'tank.unusable', 'pct')), row('Regulator needs across it', (p, s) => (s.pressurisation === 'regulated' ? inp(p + 'regulator.dp_min', 'P') : '-')), row('Regulator droop', (p, s) => (s.pressurisation === 'regulated' ? inp(p + 'regulator.droop', 'P') : '-')), row('Regulator area', (p, s) => (s.pressurisation === 'regulated' ? inp(p + 'regulator.cda', 'mm2', { opt: 1, ph: 'none' }) : '-'))])
+        row('Left in the tank', p => inp(p + 'tank.unusable', 'pct')), row('Regulator needs across it', (p, s) => (s.pressurisation === 'regulated' ? inp(p + 'regulator.dp_min', 'P') : '-')), row('Regulator droop', (p, s) => (s.pressurisation === 'regulated' ? inp(p + 'regulator.droop', 'P') : '-')), row('Regulator area', (p, s) => (s.pressurisation === 'regulated' ? inp(p + 'regulator.cda', 'mm2', { opt: 1, ph: 'none' }) : '-')), row('Line loss ×', (p, s) => '<span title="' + H(s.line_factor_source || 'no source') + '">' + inp(p + 'line_factor', '') + '</span>')])
+        + SD().filter(s => fs[s[0]].line_factor_source).map(s => '<div class="hint">' + s[1] + ' line loss from ' + H(fs[s[0]].line_factor_source) + '</div>').join('')
         + '<div class="act"><label>Gas ' + sel('feed_system.gas', { N2: 'Nitrogen', HE: 'Helium' }) + '</label><label>Heat to the gas ' + sel('feed_system.gas_model', { adiabatic: 'None', isothermal: 'Holds its temperature' }) + '</label>'
         + (fs.bottle ? '<label>Bottle ' + inp('feed_system.bottle.volume', 'L') + '</label><label>at ' + inp('feed_system.bottle.p', 'P') + '</label>' : '') + '</div>';
     },
@@ -185,7 +186,10 @@
   const parseF = e => { const k = e.dataset.fk, v = e.value.trim(); if (k === 's') return v; if (!v && e.dataset.opt) return null; const x = num(v); return isNum(x) ? kn(k).from(x) : undefined; };
   document.addEventListener('change', e => {
     const t = e.target; if (!t.dataset) return;
-    if (t.dataset.fp) { const v = parseF(t); if (v === undefined) { t.classList.add('bad'); return; } t.classList.remove('bad'); t.blur(); engine.edit(t.dataset.fp, v); C.noteChange(); sys.draw(); }
+    if (t.dataset.fp) { const v = parseF(t); if (v === undefined) { t.classList.add('bad'); return; } t.classList.remove('bad'); t.blur();
+      /* a value typed over a calibrated one no longer comes from the fire, so its source goes */
+      const src = /line_factor$/.test(t.dataset.fp) ? t.dataset.fp + '_source' : /^feed_system\.(fuel|ox)\.line\.\d+\.cda$/.test(t.dataset.fp) ? t.dataset.fp.replace(/cda$/, 'source') : '';
+      engine.edit(src && at(src) ? { [t.dataset.fp]: v, [src]: '' } : { [t.dataset.fp]: v }); C.noteChange(); sys.draw(); }
     if (t.dataset.fnew && t.value) { const p = 'feed_system.' + t.dataset.fnew + '.line'; engine.edit(p, at(p).concat([Object.assign({}, NEWP[t.value])])); C.noteChange(); sys.draw(); }
   });
   document.addEventListener('click', async e => {
@@ -219,7 +223,7 @@
       q('#results').innerHTML = rTable('Fuel side', [['Delivery', kd('P', f.fuel.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Pressure needed', kd('P', f.fuel.delivery - bf.spare, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', bf.spare, 2), ku('P'), 'feed', bf.spare < 0 ? 'need' : 'solve'], flowRow('Fuel', f.fuel), ['Stand flow limit', f.fuel.mdot_max != null ? fmt(f.fuel.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']])
         + rTable(ox.oxName + ' side', [['Delivery', kd('P', f.ox.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Spare', kd('P', bo.spare, 2), ku('P'), 'feed', bo.spare < 0 ? 'need' : 'solve'], flowRow(ox.oxName, f.ox), ['Stand flow limit', f.ox.mdot_max != null ? fmt(f.ox.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']]);
       q('#feedBanner').innerHTML = (bf.spare < 0 ? '<div class="banner bad">' + GL.fail + '<span>No spare fuel pressure: short by ' + kd('P', -bf.spare, 2) + ' ' + ku('P') + '.</span></div>' : '') + (bo.spare < 0 ? '<div class="banner bad">' + GL.fail + '<span>' + ox.oxName + ' side is short by ' + kd('P', -bo.spare, 2) + ' ' + ku('P') + '.</span></div>' : '');
-      if (ox.ox === 'N2O') this.n2o(t, f); this.stand(t, f, bf); this.tanks(t); sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.sequenceCard) C.sequenceCard.draw();
+      if (ox.ox === 'N2O') this.n2o(t, f); this.stand(t, f, bf); this.tanks(t); sys.draw(); if (C.manifoldCard) C.manifoldCard.draw(); if (C.sequenceCard) C.sequenceCard.draw(); if (C.feedCalCard) C.feedCalCard.draw();
     },
     n2o(t, f) {
       const p = t.propellant, h = q('#n2oTbl'); if (!h || !p || p.n2o_p_sat == null) return; const mg = p.n2o_p_sat_margin;

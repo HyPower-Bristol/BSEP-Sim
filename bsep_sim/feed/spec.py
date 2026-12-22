@@ -93,6 +93,7 @@ class Orifice(_M):
     kind: Literal["orifice"] = "orifice"
     name: str = ""
     cda: float = Field(gt=0, description="discharge coefficient times area, m2")
+    source: str = Field("", max_length=200, description="where the area comes from: a drawing, a water test or a fire")
 
 
 class Venturi(_M):
@@ -135,6 +136,8 @@ class Side(_M):
     gas_T: float = Field(293.15, gt=0, description="gas temperature in the tank at the start, K")
     rating: float | None = Field(None, gt=0, description="pressure rating of the line, Pa abs; checked against the start and stop peaks")
     collapse: float = Field(1.0, ge=1.0, description="gas drawn / gas needed with no heat loss to the propellant")
+    line_factor: float = Field(1.0, gt=0, le=20, description="measured over calculated loss of the pipes, fittings, valves and filters. Orifices, venturis and height are left out")
+    line_factor_source: str = Field("", max_length=200, description="the fire or test the factor comes from")
 
 
 class Bottle(_M):
@@ -253,6 +256,33 @@ class Sequence(_M):
     burn: float = Field(gt=0, le=36000, description="start command to stop command, s")
 
 
+class FirePoint(_M):
+    """Steady readings of one propellant line in a fire or a flow test. Blank errors leave the result without an uncertainty."""
+    mdot: float = Field(gt=0, description="kg/s")
+    p_tank: float = Field(gt=0, description="gas pressure in the tank, Pa abs")
+    p_engine: float = Field(gt=0, description="static pressure at the engine inlet, in the bore of the last part, Pa abs")
+    T: float | None = Field(None, gt=0, description="liquid temperature, K (None: the tank liquid)")
+    head: float | None = Field(None, description="height of the liquid surface above the first part at that time, m (None: the height at the start)")
+    p_orifice_in: float | None = Field(None, gt=0, description="pressure ahead of the orifice, Pa abs")
+    p_orifice_out: float | None = Field(None, gt=0, description="pressure behind the orifice once it has settled, same bore, Pa abs")
+    err_mdot: float | None = Field(None, ge=0, lt=1, description="stated error of the flow, share of it")
+    err_p: float | None = Field(None, ge=0, description="stated error of each pressure, Pa")
+
+    @model_validator(mode="after")
+    def _ok(self):
+        if (self.p_orifice_in is None) != (self.p_orifice_out is None):
+            raise ValueError("give both orifice pressures or none")
+        if self.p_orifice_in is not None and self.p_orifice_in <= self.p_orifice_out:
+            raise ValueError("the pressure ahead of the orifice must be above the one behind it")
+        return self
+
+
+class Fire(_M):
+    name: str = Field(min_length=1, max_length=120, description="test and window the readings come from. It becomes the source of the calibrated inputs")
+    fuel: FirePoint | None = None
+    ox: FirePoint | None = None
+
+
 class FeedSystem(_M):
     fuel: Side
     ox: Side
@@ -262,5 +292,6 @@ class FeedSystem(_M):
                                                           "enough to hold the start temperature. The real case lies between")
     start: Start | None = Field(None, description="valve times for the start and stop transients")
     sequence: Sequence | None = Field(None, description="purge, chill-down, start and shutdown order")
+    fires: list[Fire] = Field(default_factory=list, max_length=50, description="measured fires to calibrate the lines from")
     trapped: list[Trapped] = Field(default_factory=list, description="segments that can be shut in full of liquid")
     accel: float = Field(9.80665, ge=0, description="acceleration along the thrust axis, m/s2")
