@@ -103,7 +103,7 @@ def test_what_was_not_checked_does_not_pass(cfg, res, monkeypatch):
     monkeypatch.setattr(N, "_Rater", Plain)
     out = N.optimise(cfg, max_length=0.2598, res=res)
     s = {c["name"]: c["status"] for c in out["checks"]}
-    assert s == {"length": "pass", "exit diameter": "NOT CHECKED", "steepest wall": "NOT CHECKED", "separation at sea level": "pass", N.FLOW: "NOT CHECKED"}
+    assert s == {"length": "pass", "exit diameter": "NOT CHECKED", "steepest wall": "pass", N.PRINT: "NOT CHECKED", "separation at sea level": "pass", N.FLOW: "NOT CHECKED"}
     monkeypatch.setattr(Plain, "one", lambda self, e, x, f=Plain.one: dict(f(self, e, x), **({} if f(self, e, x)["why"] else dict(margin=None))))
     out = N.optimise(cfg, max_length=0.2598, res=res)
     assert out["best"] is None and out["answer"] == "no bell meets the limits" and out["changes"] == {} and out["checks"][0]["status"] == "FAIL"
@@ -119,7 +119,7 @@ def test_limits_that_make_no_sense_are_refused(cfg, res, k, why):
 def test_the_limits_of_the_design_are_used(cfg, res, monkeypatch):
     monkeypatch.setattr(N, "_Rater", Plain)
     c = cfg.model_copy(update=dict(limits=dict(length=dict(max=0.25), exit_diameter=dict(max=0.05))))
-    assert N.optimise(c, res=res)["limits"] == dict(length=0.25, exit_diameter=0.05, angle=None, margin=N.MARGIN)
+    assert N.optimise(c, res=res)["limits"] == dict(length=0.25, exit_diameter=0.05, angle=45.0, margin=N.MARGIN)
     assert N.optimise(c, max_length=0.24, res=res)["limits"]["length"] == 0.24
 
 
@@ -247,3 +247,23 @@ def test_the_named_cfd_case_is_the_kept_bell():
     from bsep_sim.cfd import cases
     ch = json.loads((KEPT / "demo_length_290.json").read_text(encoding="utf-8"))["changes"]
     assert {k.split(".")[1]: v for k, v in ch.items()} == cases.BELL
+
+
+def test_print_limits_are_kept(cfg, res, monkeypatch):
+    """The demo engine is sized by its thrust, so the throat of the picture has to come from the result. The print check of the channels runs on the chosen wall."""
+    from bsep_sim.geometry import printcheck
+    monkeypatch.setattr(N, "_Rater", Plain)
+    out = N.check_print(cfg, N.optimise(cfg, max_length=0.2598, res=res))
+    s = {c["name"]: c for c in out["checks"]}
+    assert out["limits"]["angle"] == 90 - printcheck.LIMITS["overhang_deg"] and s["steepest wall"]["status"] == "pass"
+    assert s[N.PRINT]["status"] == "pass" and out["print"]["best"]["min_overhang_deg"] >= 45
+    assert min(out["contours"]["start"]["r"]) == pytest.approx(res.contour.r_t, rel=1e-6) == pytest.approx(min(out["contours"]["best"]["r"]), rel=1e-6)
+    assert out["contours"]["best"]["r"][-1] == pytest.approx(out["best"]["exit_diameter"] / 2, rel=1e-3)
+    bad = dict(violations=["rib 0.10 mm is below 0.8 mm"], min_overhang_deg=50.0, liner_min_mm=0.8, rib_min_mm=0.1, closeout_min_mm=1.5)
+    monkeypatch.setattr(printcheck, "print_check", lambda c: bad)
+    out = N.check_print(cfg, N.optimise(cfg, max_length=0.2598, res=res))
+    row = next(c for c in out["checks"] if c["name"] == N.PRINT)
+    assert row["status"] == "FAIL" and "rib 0.10 mm" in row["detail"] and "starting design fails" in row["detail"]
+    bare = cfg.model_copy(update=dict(cooling=None, structures=None, transient=None))
+    row = next(c for c in N.check_print(bare, N.optimise(bare, max_length=0.2598, res=res))["checks"] if c["name"] == N.PRINT)
+    assert row["status"] == "NOT CHECKED" and "no cooling" in row["detail"]

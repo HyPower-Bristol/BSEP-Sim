@@ -466,7 +466,7 @@ bsep nozzle CONFIG [options]
 |---|---|---|
 | `--max-length MM` | Largest length from injector face to exit, or the printed height (default: limits.length of the design) |  |
 | `--max-exit MM` | Largest exit diameter (default: limits.exit_diameter of the design) |  |
-| `--max-angle DEG` | Steepest wall to the axis, for printing without supports |  |
+| `--max-angle DEG` | Steepest wall to the axis (default 45, the overhang limit of the print check for an engine printed along its axis) |  |
 | `--margin MARGIN` | Smallest exit wall pressure over separation pressure (default 1.26) |  |
 | `--flow` | Check the gain with the 2-D flow solver on two meshes, about 3 minutes |  |
 | `--engine` | Analyse both designs with their cooling and list what else changes |  |

@@ -28,6 +28,7 @@ def nozzle_optimise(cfg, p, ctx):
         return f
     try:
         out = N.optimise(cfg, progress=step(0.0, share), **{k: p[k] for k in NUMBERS if p.get(k) is not None})
+        N.check_print(cfg, out)
         if p.get("flow"):
             N.check_flow(cfg, out, step(share, 0.95))
         if p.get("engine"):

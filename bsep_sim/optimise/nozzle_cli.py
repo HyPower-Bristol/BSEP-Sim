@@ -13,7 +13,7 @@ def add_cli(sub):
     p.add_argument("config")
     p.add_argument("--max-length", type=float, metavar="MM", help="largest length from injector face to exit, or the printed height (default: limits.length of the design)")
     p.add_argument("--max-exit", type=float, metavar="MM", help="largest exit diameter (default: limits.exit_diameter of the design)")
-    p.add_argument("--max-angle", type=float, metavar="DEG", help="steepest wall to the axis, for printing without supports")
+    p.add_argument("--max-angle", type=float, metavar="DEG", help="steepest wall to the axis (default 45, the overhang limit of the print check for an engine printed along its axis)")
     p.add_argument("--margin", type=float, default=MARGIN, help=f"smallest exit wall pressure over separation pressure (default {MARGIN:g})")
     p.add_argument("--flow", action="store_true", help="check the gain with the 2-D flow solver on two meshes, about 3 minutes")
     p.add_argument("--engine", action="store_true", help="analyse both designs with their cooling and list what else changes")
@@ -25,6 +25,7 @@ def cli_main(a, cfg):
     from bsep_sim.optimise import nozzle as N
     mm = lambda v: None if v is None else v / 1e3  # noqa: E731
     out = N.optimise(cfg, mm(a.max_length), mm(a.max_exit), a.max_angle, a.margin)
+    N.check_print(cfg, out)
     if a.flow:
         N.check_flow(cfg, out)
     if a.engine:
