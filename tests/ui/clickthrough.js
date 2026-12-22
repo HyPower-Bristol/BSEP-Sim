@@ -165,6 +165,32 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     return seen;
   };
 
+  /* Limit and Range chips on designs other than the demo engine: no value while the march runs or after it refused an edit, the reason when the wall
+     screen cannot run, the mark on a wall over its limit, and the chips after Save */
+  window.__limits = async () => {
+    const seen = [], wait = async f => { for (let i = 0; i < 1200 && !f(); i++) await sleep(100); return f(); }, step_ = t => { step = 'limits: ' + t; seen.push('Limits: ' + t); };
+    const card = () => (document.querySelector('#rgBody') || { innerText: '' }).innerText.replace(/\s+/g, ' '), answered = () => wait(() => engine.s.serverError || engine.ready2()), fails = () => CAE.state.stages.cooling.reasons.filter(r => /outside your limit/.test(r.text)).length;
+    const row = (st, k) => CAE.ROWS[st].find(r => r.k === k), set = (st, k, v) => { const r = row(st, k); CAE.A.vars[CAE.rowKeyOf(r)] = Object.assign({ stage: st, k, core: r.core || null }, v); CAE.pageRefresh(true); };
+    const open_ = async (name, st) => { await CAE.openDesign('preset', name); await answered(); CAE.gotoStage(st); await settle(); };
+    for (const name of ['demo_3kN_40bar', 'example_2kN_30bar_lox_methane']) {
+      step_(name + ', limit'); await open_(name, 'cooling'); const T = engine.s.t2.summary.T_wg_max, n = engine.cfg.cooling[0].n_channels;
+      for (const [d, word] of [[40, 'Within'], [-40, 'Outside']]) {
+        set('cooling', 'lim', { state: 'limit', min: null, max: T + d }); await sleep(400); if (!card().includes(word) || fails() !== (d < 0 ? 1 : 0)) note('LIMIT reads ' + card()); look();
+        engine.edit('cooling.0.n_channels', 2000); await sleep(100); if (!engine.s.serverError && !card().includes('no value yet')) note('LIMIT while the march runs: ' + card());
+        await answered(); await sleep(500); if (!engine.s.serverError) note('LIMIT the march took the edit'); if (!card().includes('no value yet') || fails()) note('LIMIT after a refused march: ' + card()); look();
+        engine.edit('cooling.0.n_channels', n); await answered(); await sleep(400);
+      }
+      step_(name + ', save'); const was = card(); await engine.save('click_through_save'); await answered(); await sleep(600); if (card() !== was || !fails()) note('LIMIT after Save: ' + card()); await api('DELETE', '/api/designs/click_through_save');
+    }
+    for (const [name, also, says] of [['example_2kN_30bar_lox_methane', {}, 'outside the tabulated range'], ['example_2kN_30bar_lox_rp1', { structures: null }, 'no structures block']]) {
+      step_(name + ', range on Structure'); await open_(name, 'structure'); if (Object.keys(also).length) { engine.edit(also); await answered(); }
+      set('combustion', 'pc', { state: 'range', min: 2.8e6, max: 3.2e6, n: 3 }); const r = row('combustion', 'pc'), v = CAE.A.vars[CAE.rowKeyOf(r)]; v.stage = 'structure'; CAE.ROWS.structure.push(r); CAE.pageRefresh(true);
+      if (!await wait(() => card().includes(says))) note('RANGE gives no reason: ' + card()); if (/No listed result/.test(card())) note('RANGE says that nothing depends on it'); look(); CAE.ROWS.structure.pop(); CAE.A.vars = {};
+    }
+    step_('range over the limit'); await open_('demo_3kN_40bar', 'cooling'); set('cooling', 'sc', { state: 'range', min: 0.5, max: 3, n: 3 }); if (!await wait(() => /over the limit of 1,255/.test(card()))) note('RANGE does not mark a wall over its limit: ' + card()); look();
+    CAE.A.vars = {}; await CAE.openDesign('preset', 'demo_3kN_40bar'); await settle(); return seen;
+  };
+
   /* every item of every menu, on each stage. Printing and opening another window are left out. */
   window.__menus = async stages => {
     const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the existing app)/;
