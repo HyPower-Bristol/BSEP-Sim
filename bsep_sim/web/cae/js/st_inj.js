@@ -46,6 +46,7 @@
       R('rec', 'Post recess', 'injector.layout.recess', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-coax' }), R('pw', p.oxName + ' post tip wall', 'injector.layout.post_wall', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-layout' }), R('tol', 'Machining tolerance ±', 'injector.layout.tolerance', { kind: 'Lmm', dp: 3, opt: 1, wk: 'injector-coax' }),
       R('plt', 'Plate thickness', 'injector.layout.plate_thickness', { kind: 'Lmm', dp: 2, opt: 1, wk: 'injector-layout' }), R('pld', 'Plate outer diameter', 'injector.layout.plate_outer_diameter', { kind: 'Lmm', dp: 2, opt: 1, wk: 'injector-layout' })]);
     else want = dp;
+    want = want.concat(C.faceRows || []);          // injector face rows (r13_models.js)
     const sig_ = a => a.map(r => r.k + r.path + r.lab).join('|');
     if (sig_(want) !== sig_(rows)) { rows.length = 0; want.forEach(r => rows.push(r)); }
   };

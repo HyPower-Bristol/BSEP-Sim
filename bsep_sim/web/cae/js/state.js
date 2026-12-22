@@ -42,10 +42,11 @@
     p = String(p || '');
     if (p.startsWith('q:')) { const k = p.slice(2); return ['eps', 'pe'].includes(k) ? 'nozzle' : 'combustion'; }
     if (p === 'liner' || /^structures\.(tensile|modulus|expansion)_condition$/.test(p)) return 'material';
-    if (p === 'operating.p_amb' || /^operating\.frozen$/.test(p)) return 'nozzle';
+    if (p === 'operating.p_amb' || /^operating\.(frozen|finite_area|freeze_eps)$/.test(p)) return 'nozzle';
     if (/^operating\./.test(p)) return 'combustion';
     if (/^(chamber|losses)\./.test(p) || p === 'chamber') return 'nozzle';
-    if (/^(cooling|gas_side|deposit|transient)(\.|$)/.test(p)) return 'cooling';
+    if (/^(cooling|gas_side|deposit|transient|uncooled)(\.|$)/.test(p)) return 'cooling';
+    if (p === 'injector_face') return 'injector';
     if (/^structures\./.test(p)) return 'structure';
     if (/^(injector|orifice_injector)\./.test(p)) return 'injector';
     if (/^feed\./.test(p)) return 'feed';

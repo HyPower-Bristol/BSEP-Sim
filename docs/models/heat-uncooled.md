@@ -28,6 +28,8 @@ uncooled:
 
 The app task is `uncooled_chamber`. A film-only chamber is the heat sink with a `film` block. The film credit is not supported by the held data ([film page](heat-film.md)).
 
+In the app: Cooling, card Chamber without a jacket. It runs the same engine with a plain wall and leaves the design as it is.
+
 ## Models
 
 | Concept | Model |

@@ -12,6 +12,8 @@
 
 Both config options are off by default, and nothing changes while they are off.
 
+In the app: the products are on Combustion, card Combustion products. The chamber Mach number and the freeze points are on Nozzle and chamber, with the inputs Finite-area chamber and Freeze from area ratio.
+
 ## Combustion products
 
 CEA's mole fractions for the engine's Pc, O/F, area ratio and expansion setting. Species below 10⁻⁵ at every station are left out of the list.

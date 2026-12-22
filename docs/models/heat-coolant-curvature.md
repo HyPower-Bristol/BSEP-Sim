@@ -22,6 +22,8 @@ screens:
 | `sc_K_max`, `sc_K_heating_max` | largest acceleration parameter, all causes and heating alone |
 | `sc_stations` | stations above the critical pressure |
 
+In the app: Cooling, Inputs, Screens, rows Channel curvature and Supercritical regime. Results are on the Screens card.
+
 ## Curvature factor
 
 A channel that bends throws its faster core flow toward the outside of the bend. Heat transfer rises on the concave face and falls on the convex one, and friction rises.

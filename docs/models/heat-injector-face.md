@@ -19,6 +19,8 @@ injector_face:
 
 `bsep run CONFIG` prints the keys below. The app takes the block through the config form and returns the same keys with the cooling results. The block needs an `injector` or `orifice_injector` block and a `feed` block. Without the block nothing changes.
 
+In the app: Injector, Inputs, Face plate check. Results are on the Face plate card.
+
 ## Gas side
 
 The face sees recirculating gas and spray, so the chamber-wall correlation does not apply to it. One measured law is held: the Aerojet platelet injector of the Space Shuttle orbital manoeuvring engine programme (NTRS 19770020235, Figure 106). Face temperatures were turned into fluxes with a 3-D conduction model there:

@@ -14,6 +14,7 @@
 
   /* ---- config access ---- */
   const cfg = () => engine.cfg || {}, rg = () => (cfg().gas_side || {}).roughness || null, ct = () => cfg().coating || null, sc = () => cfg().screens || {};
+  const cool0 = () => (cfg().cooling || [])[0] || null, curved = () => (cool0() || {}).curvature === 'taylor';
   const basis = () => { const g = rg(); return !g ? 'ks' : g.k_rms != null ? 'k_rms' : g.ra != null ? 'ra' : 'ks'; };
   const BL = { ks: 'sand-grain ks', k_rms: 'rms height', ra: 'Ra' };
   A.optMem = A.optMem || {};
@@ -44,24 +45,29 @@
 
     { k: 'o_h_scr', head: 'Screens', wk: 'screens', lab: 'Screens' },
     { k: 'o_sax', lab: 'Axial conduction', wk: 'axial', vkey: 'screens.axial', html: () => onOff('scr.axial', !!sc().axial_conduction), stateFn: state(() => !!sc().axial_conduction) },
-    { k: 'o_sip', lab: 'IPA decomposition', wk: 'ipa-decomp', vkey: 'screens.ipa', html: () => onOff('scr.ipa', !!sc().ipa_decomposition), stateFn: state(() => !!sc().ipa_decomposition) }
+    { k: 'o_sip', lab: 'IPA decomposition', wk: 'ipa-decomp', vkey: 'screens.ipa', html: () => onOff('scr.ipa', !!sc().ipa_decomposition), stateFn: state(() => !!sc().ipa_decomposition) },
+    { k: 'o_scv', lab: 'Channel curvature', wk: 'curvature', vkey: 'cooling.curvature', hide: () => !cool0(), html: () => onOff('scr.curv', curved()), stateFn: state(curved) },
+    { k: 'o_ssc', lab: 'Supercritical regime', wk: 'supercritical', vkey: 'screens.supercritical', html: () => onOff('scr.sc', !!sc().supercritical_regime), stateFn: state(() => !!sc().supercritical_regime) }
   ];
   C.ROWS.cooling.push(...OP.rows);
   /* the channel count is the count at the exit and throat; a split doubles it toward the injector, so the unit says so */
   const nrow = C.ROWS.cooling.find(r => r.k === 'n'); if (nrow) Object.defineProperty(nrow, 'unit', { get() { const t = engine.s.t1, s = t && t.circuits && t.circuits[0] && t.circuits[0].sections; if (!s) return ''; const hi = Math.max(...s.n_channels); return hi > (cfg().cooling[0] || {}).n_channels ? 'to ' + hi + ' at the injector' : ''; } });
 
-  const sets = {
+  const sets = OP.sets = {
     'rough.on': v => { if (v === 'on') engine.edit('gas_side.roughness', A.optMem.rough || { ks: 25e-6 }); else { A.optMem.rough = rg(); engine.edit('gas_side.roughness', null); } },
     'rough.basis': v => { const g = rg(); if (g) engine.edit('gas_side.roughness', OP.convert(g, v)); },
     'rough.smooth': v => { const g = rg(); if (g) engine.edit('gas_side.roughness', Object.assign({}, g, { smooth_below: v })); },
     'coat.on': v => { if (v === 'on') engine.edit('coating', A.optMem.coat || { thickness: 100e-6, conductivity: 0.9 }); else { A.optMem.coat = ct(); engine.edit('coating', null); } },
     'scr.axial': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { axial_conduction: v === 'on' })),
-    'scr.ipa': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { ipa_decomposition: v === 'on' }))
+    'scr.ipa': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { ipa_decomposition: v === 'on' })),
+    'scr.curv': v => engine.edit('cooling.0.curvature', v === 'on' ? 'taylor' : 'none'),
+    'scr.sc': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { supercritical_regime: v === 'on' }))
   };
   document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-ropt]'); if (!s || !sets[s.dataset.ropt]) return; sets[s.dataset.ropt](s.value); C.log('Edited ' + s.getAttribute('aria-label').replace(/\./g, ' ') + ': ' + s.value); s.blur(); C.afterEdit(); });
 
   /* ---- result task ---- */
-  const anyOn = () => !!(rg() || ct() || sc().axial_conduction || sc().ipa_decomposition);
+  const scrOn = () => !!(sc().axial_conduction || sc().ipa_decomposition || sc().supercritical_regime || curved());
+  const anyOn = () => !!(rg() || ct() || scrOn());
   const optsTask = () => (anyOn() ? C.task('opts', 'opts_results', {}, { run: true, label: 'Options results', stage: 'cooling' }) : null);
   const badge = () => '<span class="unv" title="No test or CFD result supports this model yet">Unvalidated</span>';
   const ot = (head, rows) => '<table class="ot"><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c, i) => '<td' + (i ? ' class="n"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</table>';
@@ -69,12 +75,13 @@
   const kv = (rows) => '<table class="q">' + rows.map(r => '<tr><td class="sy">' + (r[3] ? wk(r[3], r[0]) : r[0]) + '</td><td class="v"><b>' + r[1] + '</b><u>' + (r[2] || '') + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : (r[5] || '')) + '</td></tr>').join('') + '</table>';
   const chip = (st, word) => '<span class="rg ' + st + '">' + (st === 'pass' ? GL.pass : st === 'fail' ? GL.fail : GL.idle) + word + '</span>';
   const KU = () => ku('T');
+  Object.assign(OP, { badge, ot, flags, kv, chip, onOff, sel, num_, KU });          // shared with r13_models.js
 
   C.optsCards = () => {
     const card = C.card;
     return card('sec-rough', 'rough', 'Hot-wall roughness', 'F = h rough / h smooth along the wall', '<div id="roughBody"></div>', badge())
       + card('sec-coat', 'tbc', 'Coating', 'thermal-barrier layer on the hot face', '<div id="coatBody"></div>', badge())
-      + card('sec-screens', 'screens', 'Screens', 'axial conduction at the throat, IPA decomposition', '<div id="scrBody"></div>', badge())
+      + card('sec-screens', 'screens', 'Screens', 'axial conduction, IPA decomposition, channel curvature, supercritical regime', '<div id="scrBody"></div>', badge())
       + card('sec-fault', 'fault', 'Channel fault', 'one blocked, partly blocked or rougher channel', '<div id="faultForm"></div><div id="faultBody"></div>', badge());
   };
 
@@ -119,11 +126,13 @@
     const S = d ? d.summary : {};
     const sb = q('#scrBody'); if (sb) {
       let h = '';
-      if (!sc().axial_conduction && !sc().ipa_decomposition) h = '<div class="hint">Both off. Switch them on under Screens in the inputs.</div>';
+      if (!scrOn()) h = '<div class="hint">All off. Switch them on under Screens in the inputs.</div>';
       else if (!d) h = wait || '<div class="hint">Calculating</div>';
       else {
         if (sc().axial_conduction) h += '<div class="sub2">' + wk('axial', 'Axial conduction at the throat') + '</div>' + kv([['Peak, 1-D march', kd('T', S.axial_T_peak_1d, 0), ku('T'), 'axial', 'solve', ''], ['Peak, with conduction', kd('T', S.axial_T_peak_screen, 0), ku('T'), 'axial', 'solve', ''], ['Throat window drop', fmt(KIND.dT.to(S.axial_throat_peak_drop), 1), ku('dT'), 'axial', 'solve', ''], ['Global peak drop', fmt(KIND.dT.to(Math.abs(S.axial_peak_drop) < 0.05 ? 0 : S.axial_peak_drop), 1), ku('dT'), 'axial', 'solve', ''], ['Fin length, throat', fmt(S.axial_fin_length_throat * 1e3, 2), 'mm', 'axial', 'solve', '']]) + '<div id="axial-ch"></div>' + flags(d, /axial/i);
         if (sc().ipa_decomposition) h += '<div class="sub2">' + wk('ipa-decomp', 'IPA decomposition exposure') + '</div>' + (S.ipa_decomp_conv_bulk == null ? '<div class="hint">The coolant is not IPA, so there is no exposure number.</div>' : kv([['Conversion, bulk', OP.sci(S.ipa_decomp_conv_bulk), '', 'ipa-decomp', 'solve', ''], ['Conversion, wall film bound', OP.sci(S.ipa_decomp_conv_wall_film), '', 'ipa-decomp', 'solve', ''], ['Coolant wall, peak', fmt(S.ipa_decomp_T_wc_max, 0), 'K', 'ipa-decomp', 'solve', ''], ['Residence in the jacket', fmt(S.ipa_decomp_residence_s, 3), 's', 'ipa-decomp', 'solve', '']]) + '<div class="hint">An exposure number. No decomposition or coking wall limit is held, so it has no pass or fail.</div>' + flags(d, /ipa decomposition/i));
+        if (curved()) h += '<div class="sub2">' + wk('curvature', 'Channel curvature') + '</div>' + kv([['Factor on h, lowest', fmt(S.c0_curv_h_factor_min, 2), '', 'curvature', 'solve', ''], ['Factor on h, highest', fmt(S.c0_curv_h_factor_max, 2), '', 'curvature', 'solve', ''], ['Factor on friction, highest', fmt(S.c0_curv_f_factor_max, 2), '', 'curvature', 'solve', ''], ['Stations where it acts', fmt(100 * S.c0_curv_active_fraction, 0), '%', 'curvature', 'solve', '']]) + '<div class="hint">In the march: the wall temperature and pressure above include it.</div>' + flags(d, /coolant curvature/i);
+        if (sc().supercritical_regime) h += '<div class="sub2">' + wk('supercritical', 'Supercritical regime') + '</div>' + (S.sc_buoyancy_max == null ? '' : kv([['Buoyancy group, peak', OP.sci(S.sc_buoyancy_max), '', 'supercritical', 'solve', ''], ['Limit', '1 e-5', '', 'supercritical', 'idle'], ['Acceleration parameter, peak', OP.sci(S.sc_K_max), '', 'supercritical', 'solve', ''], ['From heating alone', OP.sci(S.sc_K_heating_max), '', 'supercritical', 'solve', '']])) + flags(d, /supercritical regime/i);
       }
       sb.innerHTML = h; if (d && d.axial && sc().axial_conduction) OP.drawAxial(q('#axial-ch'), d.axial);
     }

@@ -162,7 +162,7 @@ def test_a_material_without_a_limit_reads_not_checked():
 def test_injector_face_names_the_range_of_its_data():
     d = demo(cooling=None, injector_face=dict(thickness=3e-3, h_back=5000.0))
     d["injector"] = yaml.safe_load(DEMO.read_text(encoding="utf-8"))["injector"]
-    hit = lambda c: [f for f in analysis.analyze(EngineConfig.model_validate(c), run_regen=False).flags if "OUTSIDE THE DATA RANGE" in f]          # noqa: E731
+    hit = lambda c: [f for f in analysis.analyze(EngineConfig.model_validate(c), run_regen=False).flags if "outside the range of the data" in f]          # noqa: E731
     assert len(hit(d)) == 1 and "7.2 to 8.3 bar" in hit(d)[0] and "40 bar" in hit(d)[0]
     d["injector_face"]["heat_flux"] = 2e6
     assert hit(d) == []                                            # a given flux uses no data

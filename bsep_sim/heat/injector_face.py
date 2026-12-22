@@ -210,7 +210,7 @@ def run(res):
     F.append(f"INJECTOR FACE: hottest steady plate temperature {rng}; {name}, {fc.thickness * 1e3:.3g} mm, {n} fuel passages. UNVALIDATED for this injector (docs/models/heat-injector-face.md)")
     lo_p, hi_p = OMS_PC
     if fc.heat_flux is None and not lo_p <= cfg.operating.pc <= hi_p:
-        F.append(f"INJECTOR FACE: OUTSIDE THE DATA RANGE: the face-flux data are from {lo_p / 1e5:.1f} to {hi_p / 1e5:.1f} bar with N2O4/MMH, this engine runs at {cfg.operating.pc / 1e5:.0f} bar")
+        F.append(f"INJECTOR FACE: outside the range of the data: the face-flux data are from {lo_p / 1e5:.1f} to {hi_p / 1e5:.1f} bar with N2O4/MMH, this engine runs at {cfg.operating.pc / 1e5:.0f} bar")
     ts = getattr(cool, "t_sat", lambda _: None)(p)
     if ts is not None and max(float(main.T_back.max()), float(main.T_bore.max())) > ts:
         F.append(f"INJECTOR FACE: the wetted side of the plate reaches {max(float(main.T_back.max()), float(main.T_bore.max())):.0f} K, above the fuel's saturation temperature {ts:.0f} K: "

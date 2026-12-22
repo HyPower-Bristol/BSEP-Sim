@@ -4,6 +4,8 @@ One table that puts a design beside the ranges a design handbook gives. A value 
 
 **Code:** `bsep_sim/engine/rules.py`. **Tests:** `tests/test_rules_of_thumb.py`. **Command:** `bsep rules CONFIG` (`--no-jacket` skips the cooling march). **App task:** `rules_of_thumb`.
 
+In the app: Nozzle and chamber, card Sizing checks.
+
 ## Ranges
 
 | Check | Range | Source |

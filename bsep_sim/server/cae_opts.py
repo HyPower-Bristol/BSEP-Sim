@@ -36,7 +36,7 @@ def opts_results(cfg, p, ctx):
     ctx.progress(0.05, "cooling march")
     cfg = cfg.model_copy(update=dict(channel_fault=None))
     res, _, _ = compute.analyse_cooled(cfg)
-    s = {k: _f(v) for k, v in res.summary.items() if k.startswith(KEYS)}
+    s = {k: _f(v) for k, v in res.summary.items() if k.startswith(KEYS) or "_curv_" in k}
     out = dict(task="opts_results", on=dict(roughness=res.rough_gas is not None, coating=cfg.coating is not None,
                                              axial=bool(cfg.screens and cfg.screens.axial_conduction),
                                              ipa=bool(cfg.screens and cfg.screens.ipa_decomposition)),
@@ -177,5 +177,32 @@ def uncooled_chamber(cfg, p, ctx):
     return out
 
 
-TASKS["uncooled_chamber"] = uncooled_chamber
+def injector_face(cfg, p, ctx):
+    """Injector face heat flux and plate temperature of the design's injector_face block (heat.injector_face)."""
+    from bsep_sim.engine.analysis import analyze
+    if cfg.injector_face is None:
+        raise inputs.InputError([dict(path="injector_face", message="switch the injector face check on in the inputs")])
+    ctx.progress(0.1, "injector face")
+    res = compute.analyse_cooled(cfg)[0] if cfg.cooling is not None else analyze(cfg.model_copy(update=dict(losses=None, structures=None, transient=None)))
+    fc = res.injector_face
+    return dict(task="injector_face", summary={k: _f(v) for k, v in res.summary.items() if k.startswith("face_")}, flags=[f for f in res.flags if f.startswith("INJECTOR FACE")],
+                cases=list(fc["cells"]), material=fc["material"], T_limit=cfg.injector_face.T_limit, n_passages=fc["n"])
+
+
+def soak_back(cfg, p, ctx):
+    """Heat soak-back and coolant boil-off after cut-off (heat.soakback), after the design's own start-up, burn and shutdown. params: time (s)."""
+    from bsep_sim.engine.config import Transient
+    from bsep_sim.server import tier3
+    t = p.get("time", 60.0)
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 < t <= 3600:
+        raise inputs.InputError([dict(path="time", message="seconds, above 0 and up to 3600")])
+    if cfg.cooling is None:
+        raise inputs.InputError([dict(path="cooling", message="soak-back needs a cooling circuit")])
+    run = tier3.transient(cfg.model_copy(update=dict(transient=(cfg.transient or Transient()).model_copy(update=dict(soak_time=float(t))))), {}, ctx)
+    return dict(task="soak_back", time=float(t), bounds=run["soak"], flags=[f for f in run["flags"] if f.startswith("SOAK-BACK")])
+
+
+TASKS.update(uncooled_chamber=uncooled_chamber, injector_face=injector_face, soak_back=soak_back)
+DESCRIPTIONS.update(injector_face="injector face heat flux and plate temperature",
+                    soak_back="heat soak-back and coolant boil-off after cut-off (about 20 s)")
 DESCRIPTIONS["uncooled_chamber"] = "chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall"
