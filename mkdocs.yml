@@ -87,15 +87,15 @@ extra:
   stages:
     combustion: {guide: guide/combustion.md, theory: models/index.md#performance-and-nozzle, validation: verification/index.md}
     nozzle: {guide: guide/nozzle.md, theory: models/index.md#performance-and-nozzle, validation: verification/index.md}
-    material: {theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    material: {guide: guide/material.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
     cooling: {guide: guide/cooling.md, theory: models/index.md#cooling-jacket, validation: verification/index.md}
-    structure: {theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    structure: {guide: guide/structure.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
     injector: {guide: guide/injector.md, theory: models/index.md#injector-and-stability, validation: verification/index.md}
-    feed: {theory: models/index.md, validation: verification/index.md}
-    igniter: {theory: models/index.md}
-    make: {guide: models/geometry-export.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    feed: {guide: guide/feed.md, theory: models/index.md, validation: verification/index.md}
+    igniter: {guide: guide/igniter.md, theory: models/index.md}
+    make: {guide: guide/make.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
     test: {guide: models/test-day.md, validation: verification/index.md}
-    vehicle: {theory: models/index.md#vehicle, validation: verification/index.md}
+    vehicle: {guide: guide/vehicle.md, theory: models/index.md#vehicle, validation: verification/index.md}
 nav:
   - Home: index.md
   - Getting started:
@@ -108,9 +108,14 @@ nav:
       - Design stages:
           - 1 Combustion: guide/combustion.md
           - 2 Nozzle and chamber: guide/nozzle.md
+          - 3 Material: guide/material.md
           - 4 Cooling: guide/cooling.md
+          - 5 Structure: guide/structure.md
           - 6 Injector: guide/injector.md
-          - 9 Make, contour and channel export: models/geometry-export.md
+          - 7 Feed: guide/feed.md
+          - 8 Igniter: guide/igniter.md
+          - 9 Make: guide/make.md
+          - 10 Vehicle: guide/vehicle.md
       - Studies:
           - Nozzle extension and swap: models/nozzle-extension.md
           - Optimiser, trades and sweeps: models/optimise.md
@@ -119,6 +124,7 @@ nav:
       - Results:
           - Figures and animations: models/figures.md
           - Design report: models/design-report.md
+          - Contour and channel export: models/geometry-export.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
   - Theory:

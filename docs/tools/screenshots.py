@@ -3,7 +3,7 @@
 """Retake every app screenshot in the wiki, from the demo engine only.
 
     python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
-    python docs/tools/screenshots.py design test     # only these groups (home, design, changed, results, test, plan)
+    python docs/tools/screenshots.py design test     # only these groups (home, design, vehicle, changed, results, test, plan)
     python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
 
 A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
@@ -50,16 +50,25 @@ def stage(b, name, section=None):
     time.sleep(1)
 
 
-WINDOWS = ("combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "make")
+WINDOWS = ("combustion", "nozzle", "material", "cooling", "structure", "injector", "make")
 CARDS = {                                                                     # picture: (stage, cards, height to cut at)
     "combustion-sweep": ("combustion", "#sec-sweeps", None),
     "nozzle-inputs": ("nozzle", "#sec-inputs", None), "nozzle-charts": ("nozzle", "#sec-contour,#sec-mach,#sec-wallp", None),
     "nozzle-losses": ("nozzle", "#sec-losses", None), "nozzle-sweep": ("nozzle", "#sec-sweeps", None),
     "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
-    "structure-checks": ("structure", "#sec-glance", None),
+    "material-library": ("material", "#sec-library", None),
+    "structure-checks": ("structure", "#sec-glance", None), "structure-stress": ("structure", "#sec-stress,#sec-util", None),
+    "structure-fe": ("structure", "#sec-fe", None),
+    "feed-budget": ("feed", "#sec-budget", None),
+    "make-print": ("make", "#sec-print,#sec-hist", None), "make-sections": ("make", "#sec-sections", None), "make-mass": ("make", "#sec-mass", 262),
     "injector-elements": ("injector", "#sec-els,#sec-spray", None),
     "injector-chug": ("injector", "#sec-stab", None), "injector-cold": ("injector", "#sec-cold", None),
 }
+
+
+def checked(b):
+    """The survival checks finish after the rest of the Structure stage."""
+    b.wait("!/running/.test((document.querySelector('#sec-glance')||{}).innerText)")
 
 
 def cards(b, only=None):
@@ -67,9 +76,9 @@ def cards(b, only=None):
     for st in dict.fromkeys(v[0] for v in CARDS.values()):
         todo = {k: v for k, v in CARDS.items() if v[0] == st and (only is None or k in only)}
         if todo:
-            b.size(1440, 3000, 2)
+            b.size(1440, 4600 if st == "structure" else 3000, 2)
             stage(b, st)
-            b.wait("!/running/.test((document.querySelector('#sec-glance')||{}).innerText)")       # the survival checks finish after the stage
+            checked(b)
             for name, (_, sel, height) in todo.items():
                 b.shot(OUT / f"{name}.webp", sel, height=height)
     b.size(1440, 900)
@@ -98,8 +107,31 @@ def design(b, url):
     for name in WINDOWS:
         b.size(1440, 900, 1.5)
         stage(b, name)
+        checked(b)
         b.shot(OUT / f"{name}.webp")
     cards(b)
+
+
+def vehicle(b, url):
+    """The example vehicle, flown with the engine of the design."""
+    open_demo(b, url)
+    stage(b, "vehicle")
+    press = "[...document.querySelectorAll('#page button')].find(e=>e.offsetParent&&e.textContent.includes(%s)).click()"
+    b.js(press % "'Switch the vehicle on'")
+    time.sleep(1.5)
+    b.js(press % "'Take the engine'")
+    time.sleep(1)
+    b.js(press % "'Fly'")
+    b.wait("/Apogee/.test(document.querySelector('#vehOut').innerText)")
+    time.sleep(1)
+    print(b.js("document.querySelector('#vehOut').innerText"))
+    b.size(1440, 900, 1.5)
+    time.sleep(1.5)
+    b.shot(OUT / "vehicle.webp")
+    b.size(1440, 3000, 2)
+    time.sleep(1.5)
+    b.shot(OUT / "vehicle-flight.webp", "#sec-veh,#sec-flight")
+    b.js(press % "'Switch the vehicle off'")
 
 
 def changed(b, url):
@@ -178,12 +210,12 @@ def plan(b, url):
     b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
 
 
-GROUPS = dict(home=home, design=design, changed=changed, results=results, test=test, plan=plan)
+GROUPS = dict(home=home, design=design, vehicle=vehicle, changed=changed, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, design, changed, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, design, vehicle, changed, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

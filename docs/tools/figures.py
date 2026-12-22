@@ -101,6 +101,24 @@ def cea_of():
     c.save("cea-of")
 
 
+def liner_strength():
+    from bsep_sim.materials import registry
+    c = Chart("Yield strength of the liner materials against temperature", "Temperature, K", "Yield strength, MPa", (300, 1300), (0, 1200), range(300, 1301, 200), range(0, 1201, 200), h=330)
+    for name, label, col, at, dy in (("IN718_wrought_Haynes", "IN718", "s1", 700, -9), ("Haynes282_wrought_twostepaged", "Haynes 282", "s2", 760, -9),
+                                     ("Haynes230_wrought_solutionannealed", "Haynes 230", "s3", 960, -9), ("CuCrZr_wrought_SAA", "CuCrZr", "s4", 400, 16), ("GRCop84_wrought", "GRCop-84", "s5", 560, 18)):
+        m = registry.get(name)
+        a, b = m.props["yield"].span
+        T = [300 + (min(b, 1300) - 300) * i / 80 for i in range(81)]
+        c.series(T, [m.value("yield", max(q, a)) for q in T], "", col)
+        c.ends.pop()
+        c.s.text(c.sx(at), c.sy(m.value("yield", at)) + dy, label, "ink", 11.5, "middle", 600)
+        lim = m.T_wg_limit
+        c.s.circle(c.sx(lim), c.sy(m.value("yield", min(lim, b))), 5.5, "none", col, 1.8)
+    c.s.circle(c.w - c.r + 22, 40, 5.5, "none", "ink2", 1.8), c.s.text(c.w - c.r + 34, 44, "hot-wall limit", "ink2", 11.5)
+    c.s.line(c.sx(1164), c.top, c.sx(1164), c.bot, "ink2", 1, "4 3"), c.s.text(c.sx(1164) - 6, c.top + 10, "demo engine, 1,164 K", "ink2", 11.5, "end")
+    c.save("liner-strength")
+
+
 # ---- predicted against measured, every held case ----
 
 def cases():
@@ -210,7 +228,7 @@ def validation():
         print(f"| {':mark-fail: ' if bad else ''}{st[stage][1]} | [{what}]({rel}) | {data} | {cnt or ''} | {fmt(a)} | {fmt(m) if m is not None else ''} | {fmt(b)} |".replace("c* ", r"c\* "))
 
 
-FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation}
+FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "liner-strength": liner_strength}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or FIGS:

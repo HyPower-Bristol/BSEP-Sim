@@ -1,0 +1,175 @@
+---
+stage: structure
+facts:
+  Decides: Liner and closeout thickness, maximum jacket pressure and the number of fires to survive
+  Gives: Stress and yield margins, proof and burst pressures, buckling margins, creep life and throat growth
+  Command line: "`bsep run`, `bsep report`"
+  Theory: "[Chamber wall stress and life](../models/structures-chamber.md), [Proof, burst, buckling and creep](../models/structures-survival.md)"
+---
+# Structure
+
+This stage checks whether the cooled wall survives. It covers the stress while firing, the pressure tests before it, and what happens when hot fuel is trapped after it. Every number is UNVALIDATED for a printed IN718 chamber, because no test of one is held.
+
+<figure markdown>
+![The Structure stage with the wall coloured by von Mises stress and the checks at a glance](../img/app/structure.webp)
+<figcaption>The Structure stage with the demo engine. The two amber checks are about yield at the hot face.</figcaption>
+</figure>
+
+## What loads the wall
+
+<figure markdown>
+![Section through the liner, two channels and the closeout with the loads on each part](../img/diagrams/wall-loads.svg){.diagram}
+<figcaption>The parts of the cooled wall and what each one carries.</figcaption>
+</figure>
+
+Two kinds of load act together. They fail the wall in different ways, so they have separate checks.
+
+| Load | Where it comes from | What limits it |
+|---|---|---|
+| Pressure | the coolant pushes on the liner, the ribs and the closeout | proof, burst and buckling margins |
+| Heat | the hot face wants to expand and the cold closeout stops it | yield factor, shakedown and life |
+
+## Inputs
+
+| Input | Config field | Demo engine | Notes |
+|---|---|---|---|
+| Fires required | `structures.required_cycles` | not set | Turns the life result into a pass or fail |
+| Yield factor required | `structures.required_sf_yield` | not set | |
+| MEOP, gauge | `structures.meop_g` | 60 bar | Highest pressure the jacket can see. Blank uses the fuel delivery pressure |
+| Proof factor | `structures.proof_factor` | 1.5 | From NASA JSC 65828 |
+| Burst factor | `structures.burst_factor` | 2.5 | Same source |
+| Printed condition | `structures.printed` | wrought table | Scales the strength to a printed condition |
+| Fires, creep screen | `structures.n_fires` | 3 | |
+| Burn time | `structures.burn_time` | 5 s | Time at full temperature in each fire |
+| Closeout thickness | `structures.closeout_thickness` | 1.5 mm | Leave it out and the hot-face check is too optimistic |
+| Start wall T | `structures.T_start` | 293 K | |
+
+The liner thickness is set on the [Cooling stage](cooling.md).
+
+### Choosing the maximum pressure
+
+MEOP is the maximum expected operating pressure. With the fuel valves shut the jacket sees the full delivery pressure, so use that when the feed system can apply it.
+
+| MEOP | Proof test | Design burst | Proof margin | Burst margin |
+|---:|---:|---:|---:|---:|
+| **60 bar(g)** | **90 bar(g)** | **150 bar(g)** | **4.60** | **2.87** |
+| 71 bar(g), from the delivery pressure | 106 bar(g) | 177 bar(g) | 3.73 | 2.27 |
+| 80 bar(g) | 120 bar(g) | 200 bar(g) | 3.20 | 1.90 |
+| 100 bar(g) | 150 bar(g) | 250 bar(g) | 2.36 | 1.32 |
+
+A margin of 0 means the part just meets its limit. Pressure surges when a valve closes are not modelled, so add them to MEOP yourself.
+
+### Choosing the thicknesses
+
+| Change | Peak hot wall | Yield factor | Melan ratio | Proof margin | Creep life used | Shell mass |
+|---|---:|---:|---:|---:|---:|---:|
+| **Demo engine** | **1,164 K** | **0.10** | **1.58** | **4.60** | **0.3 %** | **1.49 kg** |
+| Liner 1.0 mm | 1,206 K | 0.06 | 1.71 | 4.57 | 0.9 % | 1.58 kg |
+| Liner 1.2 mm | 1,245 K | 0.04 | 1.84 | 4.54 | 1.1 % | 1.66 kg |
+| Closeout 0.8 mm | 1,164 K | 0.11 | 1.41 | 2.02 | 0.3 % | 1.20 kg |
+| Closeout 2.0 mm | 1,164 K | 0.09 | 1.66 | 6.41 | 0.3 % | 1.71 kg |
+| Closeout 3.0 mm | 1,164 K | 0.09 | 1.77 | 9.96 | 0.3 % | 2.14 kg |
+
+A thicker liner makes the hot face hotter and weaker. The pressure margins barely move, because the closeout sets them. A thicker closeout helps in proof and burst but holds the liner back harder when it expands. At a liner of 1.5 mm the wall passes 1,255 K, and the checks stop because no strength data are held above that.
+
+**Liner thickness window** on the stage repeats the liner part of this table for your own design.
+
+## Results
+
+<figure markdown>
+![The checks at a glance with the yield factor, shakedown, proof, burst, buckling, creep, throat growth and trapped liquid](../img/app/structure-checks.webp)
+<figcaption>Every check on one card. Click a row to go to its details.</figcaption>
+</figure>
+
+| Check | What it means |
+|---|---|
+| Yield factor, hot face | Yield strength at the wall temperature divided by the elastic stress. Below 1 the hot face yields on every fire |
+| Melan ratio, hot face | Above 1 the hot face yields again when it cools, so it is damaged by each start and stop |
+| Shakedown ratio | Above 1 the average strain in the liner also cycles past yield |
+| Life | Fires to failure from fatigue. It needs a reduction of area, which the Haynes tensile table does not have |
+| Proof and burst margin | Smallest margin of any part of the wall. The hoop load in the closeout sets it here |
+| Buckling margin | Reserve against the liner folding inwards |
+| Creep life used | Share of the time to rupture used by all the fires |
+| Throat growth | How much the hot throat opens, and what that does to chamber pressure and thrust |
+
+A yield factor below 1 is normal for a cooled chamber. The elastic stress at the throat of the demo engine is above 2,000 MPa, which no metal carries. The face yields a small amount instead, and life is decided by how much it yields each time.
+
+<figure markdown>
+![Hot-face stress against yield strength along the engine, and the ratio of the two](../img/app/structure-stress.webp)
+<figcaption>Stress and yield strength at the hot face. The dip in the dashed line is the metal losing strength at the throat.</figcaption>
+</figure>
+
+### A closer look at one section
+
+<figure markdown>
+![Temperature and stress in a section of the wall from the finite-element cell](../img/app/structure-fe.webp)
+<figcaption>Wall FE solves conduction and stress in the section at the hottest station.</figcaption>
+</figure>
+
+The cooling march treats the liner as one-dimensional. **Wall FE** solves the same section in two dimensions and finds a peak of 1,211 K on the demo engine, against 1,164 K from the march. The metal over a rib is further from the coolant than the metal over a channel. Allow for that difference when the wall is close to its limit.
+
+### Printed material
+
+**Printed IN718 condition** scales the strength by ratios measured on printed test bars.
+
+| Condition | Proof margin | Burst margin |
+|---|---:|---:|
+| Wrought table | 4.60 | 2.87 |
+| Printed, hot isostatically pressed and heat treated | 4.60 | 2.87 |
+| Printed, solution treated and aged | 4.60 | 2.87 |
+| Printed, solution treated only | 1.76 | 1.53 |
+| Printed, as built | 2.09 | 1.73 |
+
+A printed condition is never credited with more strength than the wrought table, which is why two rows equal the first. Printed bars stretched less before breaking, by up to 67 %, and this table does not show that.
+
+### Creep over many fires
+
+| Fires | Burn time | Creep life used |
+|---:|---:|---:|
+| **3** | **5 s** | **0.3 %** |
+| 10 | 5 s | 1.1 % |
+| 3 | 20 s | 1.4 % |
+| 10 | 20 s | 4.6 % |
+| 100 | 5 s | 11.5 % |
+
+This assumes the hot face stays at its yield stress for the whole fire, which is the worst case. The rupture tests behind it stop at 1,173 K.
+
+## When a check fails
+
+### Yield factor or Melan ratio
+
+Both follow the wall temperature. Lower it on the [Cooling stage](cooling.md#hot-wall-over-its-limit). A thinner liner helps, down to the limit of 0.8 mm that can be printed.
+
+### Proof or burst margin below 0
+
+Thicken the closeout, or lower MEOP with a relief valve that is set below the delivery pressure.
+
+### The liner alone would buckle
+
+The card notes that the liner cannot stand the coolant pressure without its ribs. This is true of most cooled chambers. It means that the joint between ribs and closeout has to hold, so inspect it on the printed part.
+
+### Trapped liquid
+
+Fuel shut into the jacket after cut-off is heated by the hot metal and cannot expand. On the demo engine a rise of 0.6 K takes it from the running pressure to MEOP. Leave the jacket outlet open, or fit a relief valve.
+
+### Three-fire check
+
+The **Three fires** card calls a study that is not part of the public release, so it reports that the check is not available. The theory is in [repeated-fire plastic analysis](../verification/cyclic-fea.md).
+
+## Command line
+
+```bash
+bsep run configs/demo_3kN_40bar.yaml        # the checks are in summary.json and flags.txt
+bsep report configs/demo_3kN_40bar.yaml     # with charts and tables
+```
+
+```yaml
+structures:
+  meop_g: 6.0e6                  # Pa gauge
+  closeout_thickness: 1.5e-3
+  n_fires: 3
+  burn_time: 5.0
+  printed: wrought
+```
+
+The printed conditions are `lpbf_HIP_HT_Sufiiarov2022`, `lpbf_STDA_Li2024`, `lpbf_ST_Li2024` and `lpbf_AB_Li2024`, in the order of the table above.

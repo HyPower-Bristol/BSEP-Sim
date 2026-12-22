@@ -15,14 +15,14 @@ New users should start with the [design walkthrough](walkthrough.md).
 |---|---|---|---|
 | :stage-combustion: 1 Combustion | propellants, chamber pressure, mixture ratio | specific impulse, flow, gas temperature | [Combustion](combustion.md) |
 | :stage-nozzle: 2 Nozzle and chamber | area ratio, bell shape, chamber length | throat size, exit pressure, separation | [Nozzle and chamber](nozzle.md) |
-| :stage-material: 3 Material | liner material and condition | hot-wall limit, available data | [Liner conductivity](../models/regen-cooling.md#wall-material-in718) |
+| :stage-material: 3 Material | liner material and condition | hot-wall limit, available data | [Material](material.md) |
 | :stage-cooling: 4 Cooling | coolant, channels, heat-load basis | wall and coolant temperature, pressure drop | [Cooling](cooling.md) |
-| :stage-structure: 5 Structure | pressures, fires required | yield, ratcheting, life, proof and burst | [Wall stress and life](../models/structures-chamber.md) |
+| :stage-structure: 5 Structure | pressures, fires required | yield, ratcheting, life, proof and burst | [Structure](structure.md) |
 | :stage-injector: 6 Injector | element count, pressure drop | element sizes, spray angle, chug screen | [Injector](injector.md) |
-| :stage-feed: 7 Feed | delivery pressures, line losses | pressure left over | [Commands and API](../models/engine-api.md) |
-| :stage-igniter: 8 Igniter | nothing yet | not built | |
-| :stage-make: 9 Make | nothing | print checks, contour and channel files | [Contour and channel export](../models/geometry-export.md) |
-| :stage-vehicle: 10 Vehicle | vehicle masses and shape | flight and apogee | [Flight and vehicle](../models/flight.md) |
+| :stage-feed: 7 Feed | delivery pressures, line losses | pressure left over | [Feed](feed.md) |
+| :stage-igniter: 8 Igniter | nothing yet | not built | [Igniter](igniter.md) |
+| :stage-make: 9 Make | print direction, channel roof | print checks, mass, files for CAD | [Make](make.md) |
+| :stage-vehicle: 10 Vehicle | vehicle masses and shape | flight and apogee | [Vehicle](vehicle.md) |
 
 ## What the marks mean
 

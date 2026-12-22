@@ -351,8 +351,164 @@ def files_flow():
     s.save("files-flow")
 
 
+# ---- guide, structure: loads on the wall ----
+
+def wall_loads():
+    s = Svg(800, 316, "Pressure and heat on the wall between two ribs")
+    x0, yg, tl, hh, tc, L = 236, 236, 50, 76, 58, 330
+    top = yg - tl - hh - tc
+    s.rect(x0, top, L, tl + hh + tc, "metal", "ink2", 1)
+    cw, xs = 92, [x0 + 40, x0 + 198]
+    for x in xs:
+        s.rect(x, yg - tl - hh, cw, hh, "fluid", "ink2", 1)
+        for i in range(3):
+            for d, y in ((1, yg - tl - 24), (-1, yg - tl - hh + 24)):
+                xx = x + 22 + i * 24
+                s.path(f"M{xx:.1f},{y:.1f}v{d * 13}m-3.5,{-d * 5}l3.5,{d * 6}l3.5,{-d * 6}", stroke="a-structure", w=1.4)
+        s.text(x + cw / 2, yg - tl - hh / 2 + 4, "coolant", "ink", 11.5, "middle", 600)
+    s.path(f"M{x0},{yg}h{L}v44h{-L}Z", "a-combustion", op=0.16)
+    s.text(x0 + L / 2, yg + 34, "combustion gas", "a-combustion", 12, "middle", 600)
+    for i in range(7):
+        xx = x0 + 24 + i * 47
+        s.path(f"M{xx},{yg + 18}v-14m-3.5,5l3.5,-6l3.5,6", stroke="a-combustion", w=1.4)
+
+    def lab(x, y, a, b, to, side):
+        end = "end" if side < 0 else "start"
+        s.text(x, y, a, "a-structure", 12, end, 600)
+        for i, q in enumerate(b):
+            s.text(x, y + 16 + i * 15, q, "ink2", 11.5, end)
+        s.path(f"M{x - side * 6:.1f},{y - 4:.1f}L{to[0]:.1f},{to[1]:.1f}", stroke="ink2")
+        s.circle(to[0], to[1], 2.6, "a-structure", "surf", 1)
+    lab(216, 60, "Closeout", ["carries the hoop load", "in proof and burst"], (x0 + 14, top + 24), -1)
+    lab(216, 142, "Rib", ["ties the liner to the", "closeout"], (x0 + 18, yg - tl - 34), -1)
+    lab(216, 224, "Hot face", ["heated and held back", "by the cold closeout,", "so it is squeezed"], (x0 + 6, yg - 4), -1)
+    lab(588, 60, "Coolant pressure", ["pushes the liner in", "and the closeout out"], (xs[1] + 70, yg - tl - hh + 14), 1)
+    lab(588, 160, "Liner between ribs", ["bends like a short beam"], (xs[1] + cw / 2, yg - tl / 2), 1)
+    s.save("wall-loads")
+
+
+# ---- guide, feed: the pressure path ----
+
+def feed_path():
+    with open(RUN / "summary.json", encoding="utf-8") as f:
+        r = json.load(f)
+    r = r.get("summary", r)
+    jk, need = r["c0_IPA_dp"] / 1e5, r["fuel_p_required"] / 1e5
+    s = Svg(830, 262, "Where the feed pressure goes on the demo engine")
+    x, w = [96, 236, 376, 516, 656], 104
+
+    def row(y, name, cells, col):
+        s.text(8, y + 27, name, col, 12.5, weight=600)
+        s.line(82, y + 23, 790, y + 23, col, 3)
+        for xx, c in zip(x, cells):
+            if c is None:
+                continue
+            a, b, field = c
+            s.rect(xx, y, w, 46, "head", col, 1.2)
+            s.text(xx + w / 2, y + 19, a, "ink", 12, "middle", 600), s.text(xx + w / 2, y + 36, b, "ink2", 11.5, "middle")
+            if field:
+                s.text(xx + w / 2, y + 63, field, "a-feed", 10.5, "middle")
+        s.path(f"M790,{y + 23}l-9,-5v10Z", col)
+    row(34, "Fuel", [("Delivery", "72.0 bar", "p_fuel_delivery"), ("Lines", "−1.5 bar", "dp_lines_fuel"), ("Jacket", f"−{jk:.1f} bar", "Cooling stage"),
+                     ("Orifice", "0", "dp_orifice_fuel"), ("Injector", "−8.0 bar", "dp_inj_over_pc_fuel")], "a-feed")
+    row(150, "LOx", [("Delivery", "72.0 bar", "p_ox_delivery"), ("Lines", "0", "dp_lines_ox"), None, ("Orifice", "0", "dp_orifice_ox"), ("Injector", "−8.0 bar", "dp_inj_over_pc_ox")], "a-nozzle")
+    s.rect(794, 34, 30, 162, "a-combustion", "ink2", 0.8, op=0.3)
+    s.add(f'<text transform="translate(813 115) rotate(-90)" text-anchor="middle" style="fill:{v("ink")};font-size:12px;font-weight:600">chamber, 40 bar</text>')
+    s.text(8, 16, f"Fuel needs {need:.1f} bar at the stand and has 72.0, so {72 - need:.1f} bar is spare. LOx needs 48.0 bar and has 24.0 bar spare.", "ink", 12)
+    s.text(8, 252, "Pressures are absolute. The names under the boxes are the fields of the feed block.", "ink2", 11.5)
+    s.save("feed-path")
+
+
+# ---- guide, make: the roof angle ----
+
+def roof_angle():
+    s = Svg(800, 262, "The roof angle of a printed channel")
+    for i, (x, hx, note) in enumerate(((70, 0, "straight channel"), (330, 30, "helix 30°, the demo engine"), (590, 60, "helix 60°"))):
+        a = math.radians(hx)
+        cx, cy = x + 70, 120
+        s.rect(x, 40, 150, 160, "metal", "ink2", 1)
+        d = (math.sin(a), -math.cos(a))                 # channel direction, build direction is up
+        n = (math.cos(a), math.sin(a))
+        cid = f"c{i}"
+        s.add(f'<clipPath id="{cid}"><path d="M{x},40h150v160h-150Z"/></clipPath><g clip-path="url(#{cid})">')
+        for o in (-58, 6, 70, 134):
+            px, py = cx + o * n[0] / (n[0] ** 2 or 1), cy
+            q = [(px - 200 * d[0] - 13 * n[0], py - 200 * d[1] - 13 * n[1]), (px + 200 * d[0] - 13 * n[0], py + 200 * d[1] - 13 * n[1]),
+                 (px + 200 * d[0] + 13 * n[0], py + 200 * d[1] + 13 * n[1]), (px - 200 * d[0] + 13 * n[0], py - 200 * d[1] + 13 * n[1])]
+            s.path(curve(q) + "Z", "fluid", "ink2", 0.8)
+        s.add("</g>")
+        roof = 90 - hx
+        s.text(x + 75, 220, note, "ink", 12, "middle", 600)
+        s.text(x + 75, 236, f"roof {roof}° from horizontal", "a-make", 12, "middle")
+        # the angle, on the upper wall of one channel
+        ax, ay = x + 75, 162
+        if hx:
+            s.line(ax, ay, ax + 52, ay, "a-make", 1.2, "4 3"), s.line(ax, ay, ax + 52 * math.cos(math.radians(roof)), ay - 52 * math.sin(math.radians(roof)), "a-make", 1.8)
+            r = 30
+            s.path(f"M{ax + r},{ay}A{r},{r} 0 0 0 {ax + r * math.cos(math.radians(roof)):.1f},{ay - r * math.sin(math.radians(roof)):.1f}", stroke="a-make", w=1.6)
+    s.path("M34,196V56m-5,9l5,-10l5,10", stroke="ink", w=1.6)
+    s.add(f'<text transform="translate(24 126) rotate(-90)" text-anchor="middle" style="fill:{v("ink")};font-size:12px;font-weight:600">build direction</text>')
+    s.text(70, 24, "The jacket seen from outside, rolled flat. Metal above a channel has to hold itself up while it prints.", "ink2", 11.5)
+    s.save("roof-angle")
+
+
+# ---- guide, vehicle: the example vehicle ----
+
+def vehicle():
+    import yaml
+    c = yaml.safe_load((ROOT / "configs/flight_example.yaml").read_text(encoding="utf-8"))
+    b, f, o, u, e = c["body"], c["fins"], c["ox_tank"], c["fuel_tank"], c["engine"]
+    s = Svg(830, 226, "The example vehicle and the inputs that describe it")
+    k, x0, y0 = 178.0, 34, 72
+    X, R = lambda m: x0 + m * k, b["radius"] * k
+    ln, tot = b["nose_length"], b["nose_length"] + b["body_length"]
+    rho = (b["radius"] ** 2 + ln ** 2) / (2 * b["radius"])
+    og = [(X(m), (math.sqrt(rho ** 2 - (ln - m) ** 2) + b["radius"] - rho) * k) for m in [ln * i / 30 for i in range(31)]]
+    s.path(curve([(x, y0 - r) for x, r in og]) + f"L{X(tot):.1f},{y0 - R:.1f}V{y0 + R:.1f}" + "L" + "L".join(f"{x:.1f},{y0 + r:.1f}" for x, r in reversed(og)) + "Z", "head", "ink", 1.4)
+    for t, n, col in ((o, "LOx tank", "a-nozzle"), (u, "fuel tank", "a-feed")):
+        r = t["radius"] * k
+        s.rect(X(t["x_outlet"] - t["length"]), y0 - r + 1, t["length"] * k, 2 * r - 2, col, "ink2", 0.8, op=0.32)
+        s.text(X(t["x_outlet"] - t["length"] / 2), y0 + 4, n, "ink", 11.5, "middle", 600)
+    xr = tot - f["root_te_from_tail"] - f["root_chord"]
+    for sg in (1, -1):
+        s.path(curve([(X(xr), y0 - sg * R), (X(xr + f["sweep_x"]), y0 - sg * (R + f["semispan"] * k)), (X(xr + f["sweep_x"] + f["tip_chord"]), y0 - sg * (R + f["semispan"] * k)), (X(xr + f["root_chord"]), y0 - sg * R)]) + "Z", "a-vehicle", "ink2", 0.9, op=0.5)
+    s.path(f"M{X(tot):.1f},{y0 - 6}l16,-4v20l-16,-4Z", "metal", "ink2", 0.9)
+    cg = 2.2879
+    s.circle(X(cg), y0 - R - 14, 6, "surf", "ink", 1.4), s.path(f"M{X(cg)},{y0 - R - 20}a6,6 0 0 1 6,6h-6ZM{X(cg)},{y0 - R - 8}a6,6 0 0 1 -6,-6h6Z", "ink")
+    s.text(X(cg) - 12, y0 - R - 10, "centre of gravity at lift-off", "ink", 11.5, "end")
+    for a, bb, y, n, col in ((0, ln, 134, "Nose length 0.6 m", "a-vehicle"), (ln, tot, 134, "Body length 3.4 m", "a-vehicle"), (0, o["x_outlet"], 170, "LOx outlet, 2.6 m from the nose", "ink"), (0, u["x_outlet"], 202, "Fuel outlet, 3.3 m from the nose", "ink")):
+        s.dim(X(a), y, X(bb), y), s.line(X(bb), y - 5, X(bb), y + 5)
+        s.text((X(a) + X(bb)) / 2, y - 6, n, col, 11.5, "middle", 600 if col != "ink" else 400)
+    s.line(X(0), y0 + 4, X(0), 206, "grid"), s.line(X(o["x_outlet"]), y0 + R, X(o["x_outlet"]), 174, "grid"), s.line(X(u["x_outlet"]), y0 + R, X(u["x_outlet"]), 206, "grid"), s.line(X(tot), y0 + R + 30, X(tot), 138, "grid")
+    s.text(X(xr) - 8, y0 - R - f["semispan"] * k + 10, "4 fins, span 0.15 m", "a-vehicle", 11.5, "end", 600)
+    s.save("vehicle")
+
+
+# ---- guide, igniter: the start sequence the software assumes ----
+
+def start_sequence():
+    s = Svg(800, 250, "The start and stop ramps used by the start-up calculation")
+    x0, k = 170, 150.0
+    X = lambda t: x0 + (t + 0.8) * k if t < 1.0 else x0 + (1.8 + (t - 4.6)) * k + 60
+    lead, ramp, burn, down = 0.5, 0.25, 5.0, 0.1
+    for i, (n, col, a, u0, d0) in enumerate((("LOx flow", "a-nozzle", -lead, ramp, burn), ("Fuel flow, in the jacket", "a-feed", 0, ramp, burn), ("Chamber pressure", "a-combustion", 0, ramp, burn))):
+        y, h = 74 + i * 60, 36
+        s.text(8, y - 12, n, col, 12, weight=600)
+        s.line(x0, y, 770, y, "axis")
+        for p, q in (([(-0.8, 0), (a, 0), (a + u0, 1), (1.0 - 1e-9, 1)], 0), ([(4.6, 1), (d0, 1), (d0 + down, 0), (6.4, 0)], 1)):
+            s.path(curve([(X(t), y - f * h) for t, f in p]), stroke=col, w=2)
+        s.line(X(1.0 - 1e-9), y - h, X(4.6), y - h, col, 2, "2 5")
+    for t, n in ((0, "0"), (burn, "5 s")):
+        s.line(X(t), 26, X(t), 206, "ink2", 1, "4 3"), s.text(X(t), 222, n, "ink2", 11.5, "middle")
+    s.dim(X(-lead), 26, X(0), 26), s.text(X(-lead / 2), 18, "LOx lead 0.5 s", "ink", 11.5, "middle", 600)
+    s.text(X(burn), 18, "cut-off", "ink", 11.5, "middle", 600)
+    s.text(x0, 242, "time from the start of the pressure rise. The steady part is shortened.", "ink2", 11.5)
+    s.save("start-sequence")
+
+
 ALL = {"engine-map": engine_map, "stage-links": stage_links, "nozzle-inputs": nozzle_inputs, "injector-element": injector_element,
-       "cooling-channel": cooling_channel, "files-flow": files_flow}
+       "cooling-channel": cooling_channel, "files-flow": files_flow, "wall-loads": wall_loads, "feed-path": feed_path, "roof-angle": roof_angle, "vehicle": vehicle,
+       "start-sequence": start_sequence}
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ALL:
