@@ -7,7 +7,10 @@ Channel definition, as the test-print coupons (tools/print_coupons.py, tools/pri
   * liner and closeout measured along the wall normal; 0.2 mm (config corner_fillet) on the four corners, none on the apex;
   * helix angle (config helix_points, else helix_deg) held at the liner's coolant face, constant-pitch screw at depth (beta(R) = atan(R * dPhi/dm));
   * left-handed (angle decreasing up the engine), as the conjugate CFD meshed it;
-  * n_channels channels each split in two upstream of x = split_outside[0] * r_t (the split shape constants are in shape_split).
+  * n_channels channels, count, width, height, helix and roof all from the config; straight channels when the config has no helix;
+  * with split_outside, each channel splits in two upstream of x1 * r_t and downstream of x2 * r_t (shape constants in shape_split), where those stations lie on
+    the engine; without it the channels run through unsplit.
+What cannot be drawn (unsupported) is refused with the reason: several circuits, multi-pass layouts, a jacket over part of the engine, no closeout thickness.
 World frame: z up, flange back face (injector side) on the plate at z = 0, the injector face at z = zc0 = flange thickness, the nozzle exit at the top.
 """
 from __future__ import annotations
@@ -38,7 +41,8 @@ DEFAULTS = dict(
     ring_u_max=8.0,           # mm, ring depth beyond the liner's coolant face
     ring_gap=1.0,             # mm, solid between the exit ring and the nozzle exit plane
     ring_gap_head=3.5,        # mm above the injector face: the igniter and PT passages enter the chamber under the head ring
-    pas_r=27.5, pas_ig_d=3.0, pas_pt_d=1.6, pas_ig_deg=180.0, pas_pt_deg=(120.0, 240.0), pas_z_in=0.7,    # E4 INJ s4/s8 sizes; routing and angles as in the E4 build
+    pas_out=5.7,              # mm, plate-side radius of the igniter and PT passages beyond the piston bore: 58 deg from horizontal through an 8 mm flange
+    pas_ig_d=3.0, pas_pt_d=1.6, pas_ig_deg=180.0, pas_pt_deg=(120.0, 240.0), pas_z_in=0.7,    # E4 INJ s4/s8 sizes; routing and angles as in the E4 build
     port_beta=-50.0,          # deg from horizontal, inlet bore; negative descends away from the ring (no height above the exit plane), positive rises (adds about 29 mm of height)
     port_cap_deg=50.0,       # surface angle from horizontal of the cone ending the head-ring outlet bore
     outlet_deg=0.0, inlet_deg=180.0,    # angular positions of the head-ring outlet and the exit-ring inlet
@@ -53,6 +57,27 @@ DEFAULTS = dict(
     stock=0.0,                # mm, finishing stock on the hot wall (the method is open: nothing is added)
     finish_skin=0.5,          # mm, depth of the tag body that marks the finished hot-wall zone
 )
+
+
+class CadInputError(ValueError):
+    """The config lacks something the CAD needs, or asks for something it cannot draw."""
+
+
+def unsupported(cfg):
+    """Reasons why this config has no printable jacket (empty list = it can be built)."""
+    out = []
+    if not cfg.cooling:
+        return ["there is no cooling circuit: add a `cooling` block"]
+    if cfg.structures is None or cfg.structures.closeout_thickness is None:
+        out.append("the closeout thickness is missing: set `structures.closeout_thickness`")
+    if len(cfg.cooling) > 1:
+        out.append(f"it has {len(cfg.cooling)} cooling circuits and the CAD draws one")
+    k = cfg.cooling[0]
+    if k.layout != "single":
+        out.append(f"cooling layout '{k.layout}' needs a return manifold that is not modelled: only 'single' is drawn")
+    if (k.x_from, k.x_to) not in (("injector", "exit"), ("exit", "injector")):
+        out.append(f"the jacket runs from {k.x_from} to {k.x_to}: only a jacket from the injector to the exit is drawn")
+    return out
 
 
 def _envelope(zs, ax, rad):
@@ -112,16 +137,21 @@ def wall_tables(cfg, res, dz=DZ):
     rpe = np.gradient(re_, xe); qe = np.sqrt(1 + rpe ** 2)
     Te = np.concatenate([T, np.full(len(ext), T[-1])])
     ro = _envelope(xc, xe + Te * (-rpe / qe), re_ + Te / qe)
-    x_split = k.split_outside[0] * float(con.r_t) * 1e3 - x0          # x_c of the split station
-    R0 = float(con.radius((x_split + x0) * 1e-3))
-    sec = ch.section((x_split + x0) * 1e-3 - 1e-6, R0)
-    w18, land18 = sec[0] * 1e3, sec[4] * 1e3
-    sh = shape_split(w18, w18 + land18)
-    m0 = float(np.interp(x_split, xc, m))
+    w_end = (float(k.split_outside[0]) * float(con.r_t) * 1e3 - x0, float(k.split_outside[1]) * float(con.r_t) * 1e3 - x0) if k.split_outside else (None, None)
+
+    def split_at(x_c, side):
+        """Split station at x_c with the branches on `side` (-1 toward the injector, +1 toward the exit); None when it is off the engine."""
+        if x_c is None or not 0.0 < x_c < L:
+            return None
+        x = (x_c + x0) * 1e-3
+        sec = ch.section(x + side * 1e-6, float(con.radius(x)))
+        sh = shape_split(sec[0] * 1e3, (sec[0] + sec[4]) * 1e3)
+        return dict(sh, x_c=x_c, m0=float(np.interp(x_c, xc, m)))
+    split, split_exit = split_at(w_end[0], -1), split_at(w_end[1], 1)
     branches = np.array([ch.branches(x) for x in x_m])
     return dict(dz=dz, L=L, x_injector_mm=x0, x_throat_c=-x0, r_t=float(con.r_t) * 1e3, z=xc, r=r, m=m, t=t, h=h, w=w, t1=np.tan(g1), t2=np.tan(g2), fap=fap,
                 rl=rl, Phi=Phi, tb=np.tan(hx), ro=ro, clo=clo, helix_deg=float(k.helix_deg), n9=int(k.n_channels), fillet=(k.corner_fillet or 0.0) * 1e3,
-                split=dict(sh, x_c=x_split, m0=m0), branches=branches, ch=ch, con=con, k=k)
+                split=split, split_exit=split_exit, lean=k.roof_shape == "parallelogram", branches=branches, ch=ch, con=con, k=k)
 
 
 def _ring_polygon(rl_fn, z_ref, za, H, u1, U, T=T_DEG):
@@ -179,7 +209,9 @@ def ring(tab, z_lo, z_hi, area_req, p, side):
                 continue
             cav = raw.buffer(-k).buffer(k)
             # the fillet on the roof apex would leave a flat ceiling: keep the apex sharp (a pointed roof prints without a bridge)
-            apex = raw.intersection(box(-1e3, za + H - 3.0, float(rl_fn(zref)) + 3.0, za + H + 1.0))
+            # (its height is where the roof meets the liner, below za + H where the nozzle flares)
+            top = raw.bounds[3]
+            apex = raw.intersection(box(-1e3, top - 3.0, 1e3, top + 1.0))
             cav = cav.union(apex)
             if cav.area >= area_req:
                 best = (H, U, za, cav)
@@ -284,7 +316,7 @@ def exit_ports(ring_, tab, zc0, p):
                                                                 dir=[round(float(v), 4) for v in d], angle_deg=p["inlet_deg"], beta_deg=p["port_beta"], boss_R=Rb))
 
 
-def injector_legacy(cfgo, tab, flange, p, res):
+def injector_legacy(cfgo, tab, flange, p, res, pas_r):
     """Injector stack (base, mid, top plate; machined 316L as E4) in the structure the injector classes read (Injector.cs).
     Element sizes: bsep_sim.injector.design.size on the analysed result (friction-resized elements when the config asks for them, n_el from the config);
     layout and plate heights: E4 INJ s5-s14 ratios, ASSUMPTION where noted in docs."""
@@ -302,9 +334,12 @@ def injector_legacy(cfgo, tab, flange, p, res):
     lox.update(R_vc=lox["R_in"] + lox["r_in"], l_in=float(rows["LOx (inner)"]["l_in_mm"]), l_n=float(rows["LOx (inner)"]["l_n_mm"]))
     ipa.update(R_vc=ipa["R_in"] + ipa["r_in"], l_in=float(rows["fuel (outer)"]["l_in_mm"]), l_n=float(rows["fuel (outer)"]["l_n_mm"]))
     r_c = float(tab["r"][0])
-    pcd_r = 22.0 / 59.8 * r_c                      # E4 INJ s14: 44 mm PCD in a 119.6 mm bore
+    island = ipa["R_vc"] + 0.8                     # radius of the wall round one element (Stack.IslandR)
+    pcd_r = 0.0 if n_el == 1 else max(22.0 / 59.8 * r_c, (island + 0.25) / math.sin(math.pi / n_el))      # E4 INJ s14: 44 mm PCD in a 119.6 mm bore, opened until the elements clear each other
+    if pcd_r + ipa["R_n"] > r_c - 1.0:
+        raise CadInputError(f"{n_el} elements of {2 * island:.1f} mm do not fit on one circle inside the {2 * r_c:.1f} mm bore")
     plenum_R = round(min(pcd_r + ipa["R_vc"] + 2.5, flange["R"] - 6.0), 3)
-    pa = dict(r=p["pas_r"], ig_ang=p["pas_ig_deg"], pt_ang=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"], seal_w=2.0, seal_d=1.4, r_in=r_c - 0.3, z_in=-p["pas_z_in"])
+    pa = dict(r=pas_r, ig_ang=p["pas_ig_deg"], pt_ang=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"], seal_w=2.0, seal_d=1.4, r_in=r_c - 0.3, z_in=-p["pas_z_in"])
     return dict(
         length=0.0,
         injector=dict(n_el=n_el, pcd_r=pcd_r, phase_deg=0.0, t_post=t_post, lox=lox, ipa=ipa, plug_t=flange["t"], plate_flange_t=6.0, neck_R=flange["R"] - 2.0, plenum_R=plenum_R,
@@ -327,18 +362,18 @@ def build_params(cfg, **over):
     """The whole parameter set for one config (config path or EngineConfig)."""
     from bsep_sim.engine.analysis import analyze
     cfgo, src = load_config(cfg)
+    why = unsupported(cfgo)
+    if why:
+        raise CadInputError("this engine cannot be drawn: " + "; ".join(why))
     p = dict(DEFAULTS, **over)
     res = analyze(cfgo, run_regen=False)
     tab = wall_tables(cfgo, res)
     flT = p["flange_t"]
     L = tab["L"]
     n9 = tab["n9"]
-    h_max = float(tab["h"].max())
-    w_n = float(tab["w"][0])
-    A18 = 2 * n9 * w_n * h_max
-    A9 = n9 * w_n * h_max
-    head = ring(tab, p["ring_gap_head"], p["ring_gap_head"] + 24, p["ring_area_factor"] * A18, p, "head")
-    exitr = ring(tab, L - p["ring_gap"] - 20, L - p["ring_gap"], p["ring_area_factor"] * A9, p, "exit")
+    flow_area = lambda i: float(tab["branches"][i]) * n9 * float(tab["w"][i]) * float(tab["h"][i])      # all channels at that end, normal to the flow
+    head = ring(tab, p["ring_gap_head"], p["ring_gap_head"] + 24, p["ring_area_factor"] * flow_area(0), p, "head")
+    exitr = ring(tab, L - p["ring_gap"] - 20, L - p["ring_gap"], p["ring_area_factor"] * flow_area(-1), p, "exit")
     head.update(head_ports(head, flT, p))
     exitr.update(exit_ports(exitr, tab, flT, p))
     rm_e = max(v[0] for v in exitr["shell"]) + 0.5
@@ -351,26 +386,34 @@ def build_params(cfg, **over):
     R_f = pcd + p["bolt_d"] / 2 + 3.2
     rb = float(tab["r"][0]) + 0.1
     rin = float(tab["r"][0]) - 0.3
+    pas_r = rb + p["pas_out"]
     pas = []
     for ang, dd in [(p["pas_ig_deg"], p["pas_ig_d"])] + [(a, p["pas_pt_d"]) for a in p["pas_pt_deg"]]:
         c, sn_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-        pas.append(_cyl((p["pas_r"] * c, p["pas_r"] * sn_, -1.0), (rin * c, rin * sn_, flT + p["pas_z_in"]), dd / 2))
+        pas.append(_cyl((pas_r * c, pas_r * sn_, -1.0), (rin * c, rin * sn_, flT + p["pas_z_in"]), dd / 2))
     flange = dict(t=flT, R=R_f, pcd=pcd, bolt_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"], bore_clear=0.1,
-                  voids=[head["voids"][0]] + pas, solids=[], passages=dict(r=p["pas_r"], ig_deg=p["pas_ig_deg"], pt_deg=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"]))
+                  voids=[head["voids"][0]] + pas, solids=[], passages=dict(r=pas_r, ig_deg=p["pas_ig_deg"], pt_deg=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"]))
     plate = dict(R=R_f, t=flT, bore_r=rb, pcd=pcd, hole_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"])
     parts = dict(head_ring=head, exit_ring=exitr, plate=plate)
-    legacy = injector_legacy(cfgo, tab, flange, p, res)
-    fin = cfgo.gas_side.roughness
+    legacy, inj_note = None, None
+    if cfgo.injector is None:
+        inj_note = "the config has no swirl injector block"
+    else:
+        try:
+            legacy = injector_legacy(cfgo, tab, flange, p, res, pas_r)
+        except ValueError as e:      # the jacket, rings and flange do not depend on the elements: only the plates are refused, with this reason
+            inj_note = str(e)
+    fin = cfgo.gas_side.roughness if cfgo.gas_side else None
     z_fin = [0.0, float(fin.finished_to) * 1e3 + tab["x_throat_c"]] if getattr(fin, "finished_from", None) == "injector" and getattr(fin, "finished_to", None) is not None else None
     arrs = {k_: np.round(tab[k_], 5).tolist() for k_ in ("z", "r", "m", "t", "h", "w", "t1", "t2", "fap", "rl", "Phi", "tb")}
     out = dict(
         version=VERSION, config=src, name=cfgo.name, units="mm", frame=dict(zc0=flT, lefthand=True, beta_mode="screw", phase_deg=p["phase_deg"]),
         limits=dict(height=p["height_limit"], overhang_deg=p["overhang_limit"], min_wall=p["min_wall"]),
         wall=dict(dz=DZ, L=L, x_throat_c=tab["x_throat_c"], r_t=tab["r_t"], n9=n9, helix_deg=tab["helix_deg"], clo=tab["clo"], fillet=tab["fillet"], **arrs,
-                  ro=np.round(tab["ro"], 5).tolist(), split=tab["split"]),
+                  ro=np.round(tab["ro"], 5).tolist(), split=tab["split"], split_exit=tab["split_exit"], lean=tab["lean"], branches=[int(tab["branches"][0]), int(tab["branches"][-1])]),
         finish=dict(z_c=z_fin, stock=p["stock"], skin=p["finish_skin"]),
         flange=flange,
-        parts=parts, injector=legacy, defaults=p,
+        parts=parts, injector=legacy, injector_note=inj_note, defaults=p,
     )
     return out
 

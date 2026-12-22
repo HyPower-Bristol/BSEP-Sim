@@ -133,7 +133,8 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
     add("closed internal voids (trapped powder)", inner, 0, inner == 0, "shells with negative volume" + sn)
     zlo, zhi = float(V[:, :, 2].min()), float(V[:, :, 2].max())
     add("build height mm", round(zhi - zlo, 2), limits["height"], zhi - zlo <= limits["height"], f"z {zlo:.2f} to {zhi:.2f}")
-    oh = overhang(read_stl(oh_stl) if oh_stl else V, limits["overhang_deg"], z_from=(zlo - 0.1) if oh_stl else None)
+    bed = max(0.12, 0.75 * float(report.get("voxel_mm") or 0.0))      # the mesher bevels the edge on the plate within its first voxel layer
+    oh = overhang(read_stl(oh_stl) if oh_stl else V, limits["overhang_deg"], bed_tol=bed, z_from=(zlo - 0.1) if oh_stl else None)
     n_ = f"{oh['significant_mm2']:.1f} mm2 more than {oh['noise_deg']:g} deg under the {limits['overhang_deg']:g} deg limit in patches wider than 0.6 mm; {oh.get('within_noise_band_mm2', 0):.0f} mm2 within the {oh['noise_deg']:g} deg band (gable roofs are 42.8 deg on a constant-pitch helix); shallowest face {oh['min_angle_deg'] if oh['min_angle_deg'] is None else round(oh['min_angle_deg'], 1)} deg"
     if machined:
         add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), None, True, "machined part, not printed: informational. " + n_)
@@ -190,7 +191,7 @@ def liner_check(stl, P, z0, z1, n=5000, crop=4.0):
     return dict(min=float(dist.min()), p1=float(np.quantile(dist, 0.01)), median=float(np.median(dist)), n=int(len(dist)), by_band=bands)
 
 
-def wall_check(stl, P, z0, z1, n_band=500, band=10.0, seed=0, nose=None):
+def wall_check(stl, P, z0, z1, n_band=500, band=10.0, seed=0, noses=()):
     """Wall thickness behind each channel surface, measured on the mesh: a point sampled on a channel face, a ray along the face's inward normal
     (into the metal), distance to the first surface it meets. Floor faces (normal within 37 deg of the wall normal, nearer the bore) give the
     liner, closeout faces (same, nearer the outer skin) the closeout, the others (side walls, gable roofs, split nose) the rib.
@@ -244,8 +245,8 @@ def wall_check(stl, P, z0, z1, n_band=500, band=10.0, seed=0, nose=None):
         res["liner"] += list(thick[flat & (dpt < dop)])
         res["closeout"] += list(thick[flat & (dpt >= dop)])
         side = ~flat
-        if nose:
-            inn = side & (pts[:, 2] >= nose[0]) & (pts[:, 2] <= nose[1])
+        for a, b in noses:
+            inn = side & (pts[:, 2] >= a) & (pts[:, 2] <= b)
             nose_v += list(thick[inn])
             side = side & ~inn
         res["rib"] += list(thick[side])
@@ -262,5 +263,5 @@ def wall_check(stl, P, z0, z1, n_band=500, band=10.0, seed=0, nose=None):
     out["rib_under_0.8"] = int((a[ok] < 0.8).sum())
     nv = np.array(nose_v, dtype=float)
     nv = nv[np.isfinite(nv)]
-    out["nose"] = dict(min=float(nv.min()), n=int(len(nv)), z=list(nose)) if len(nv) else None
+    out["nose"] = dict(min=float(nv.min()), n=int(len(nv)), z=[list(q) for q in noses]) if len(nv) else None
     return out

@@ -5,14 +5,14 @@ a node's `needs` lists what its own build assumes about the others (shared param
 
   simple            coupon_ring   channel ring at the injector end, compared with the test-print coupon
                     plate         flat plate: disc with centre bore and bolt circle
-  engine            chamber       jacket from the injector face to the throat: channels, the n -> 2n split, hot-wall finish tag
+  engine            chamber       jacket from the injector face to the throat: channels, the n -> 2n split if the config has one, hot-wall finish tag
                     nozzle        jacket from the throat to the exit plane
-                    head_ring     outlet manifold at the injector end (collects the 2n channels), outlet bore through the flange
-                    exit_ring     inlet manifold at the nozzle end (feeds the n channels), inclined tapped inlet boss
+                    head_ring     outlet manifold at the injector end (collects every channel), outlet bore through the flange
+                    exit_ring     inlet manifold at the nozzle end (feeds every channel), inclined tapped inlet boss
                     flange        chamber flange: disc, piston bore, bolt circle, outlet bore
                     assembly      the five bodies above carved together
 The compiled kernel goes to BSEP_CAD_BUILD (default ~/picogk-builds/bsep). Full-resolution meshes and their result JSON go to
-BSEP_CAD_OUT (default: the "out" folder inside the build directory).
+BSEP_CAD_OUT (default: the "out" folder inside the build directory), under the size limit of cache.py.
 """
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bsep_sim.cad import build as _build
+from bsep_sim.cad import cache as _cache
 from bsep_sim.cad import checks as _checks
 from bsep_sim.cad import params as _params
 
@@ -49,8 +50,8 @@ class Node:
 NODES = [
     Node("coupon_ring", "simple", "Channel coupon ring", "coupon_ring", 0.1, "the channels at the injector end, 20 mm tall: the test-print chamber section", window=(0.01, 20.01)),
     Node("plate", "simple", "Flat plate", "plate", 0.1, "disc with centre bore and bolt circle (the flange blank)"),
-    Node("chamber", "engine", "Chamber jacket", "jacket_chamber", 0.2, "injector face to throat: liner, helical channels, the n to 2n split, finished hot-wall tag", tag="finish"),
-    Node("nozzle", "engine", "Nozzle jacket", "jacket_nozzle", 0.2, "throat to exit plane: liner and the n channels", support=("jacket_chamber",)),
+    Node("chamber", "engine", "Chamber jacket", "jacket_chamber", 0.2, "injector face to throat: liner, channels, their split if the config has one, finished hot-wall tag", tag="finish"),
+    Node("nozzle", "engine", "Nozzle jacket", "jacket_nozzle", 0.2, "throat to exit plane: liner and channels", support=("jacket_chamber",)),
     Node("head_ring", "engine", "Head manifold", "head_ring", 0.2, "outlet ring at the injector end and its bore through the flange", support=("flange", "jacket_chamber")),
     Node("exit_ring", "engine", "Inlet manifold", "exit_ring", 0.2, "inlet ring at the nozzle end and the inclined tapped boss", support=("jacket_nozzle",)),
     Node("flange", "engine", "Flange", "flange", 0.15, "chamber flange: disc, piston bore, bolt circle, outlet bore"),
@@ -70,6 +71,33 @@ def tree():
 
 def _stamp(cfg_name, phash, node, voxel, window):
     return f"{cfg_name}_{phash}_{node.name}_{voxel:g}" + (f"_{window[0]:g}-{window[1]:g}" if window else "")
+
+
+def _key(P, node, voxel, window):
+    """(parameter blob, hash, build folder) of one build: a change of any parameter or of the generator source gives a new folder."""
+    blob = json.dumps(P, separators=(",", ":")).encode()
+    phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode()).hexdigest()[:10]
+    return blob, phash, OUT / _stamp(P["name"], phash, node, voxel, window)
+
+
+def _held(d):
+    """The finished result in build folder d, or None (never built, cancelled, or its mesh is gone)."""
+    try:
+        r = json.loads((d / "result.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return dict(r, cached=True) if Path(r["stl"]).is_file() else None
+
+
+def held(cfg, voxel=None, P=None):
+    """Results already built for this exact config, by node name: at `voxel`, else at each node's default resolution. Builds nothing."""
+    P = P or _params.build_params(cfg)
+    out = {}
+    for n in NODES:
+        r = _held(_key(P, n, float(voxel or n.voxel), n.window)[2])
+        if r:
+            out[n.name] = r
+    return out
 
 
 def wall_row(P, node):
@@ -104,10 +132,13 @@ def liner_row(P, node, stl, ctx=None, voxel=0.2):
     worst = min(r["by_band"], key=lambda b: b[1])
     rows = [dict(name="min liner mm (mesh)", value=round(r["min"], 4), limit=lim, ok=bool(r["min"] >= lim), note=f"{what}; checks.liner_check on {r['n']} bore points, 1 % quantile {r['p1']:.4f}, median {r['median']:.4f}; thinnest 10 mm band from z = {worst[0]} mm: {worst[1]:.4f}")]
     ctx and ctx.progress(0.9, "rib and closeout on the mesh")
-    sp = w["split"]
-    cb = 1.0 / math.sqrt(1.0 + float(np.interp(sp["x_c"], w["z"], w["tb"])) ** 2)
-    nose = (zc0 + sp["x_c"] - 1.0, zc0 + sp["x_c"] + sp["L"] * cb + 1.0)      # the divider between the two branches grows from its rounded tip (rn) over L along the channel
-    q = _checks.wall_check(stl, P, z0, z1, n_band=300, nose=nose)
+    noses = []
+    for sp, side in ((w["split"], -1), (w["split_exit"], 1)):
+        if sp:      # the divider between the two branches grows from its rounded tip (rn) over L along the channel, toward the injector (-1) or the exit (+1)
+            cb = 1.0 / math.sqrt(1.0 + float(np.interp(sp["x_c"], w["z"], w["tb"])) ** 2)
+            a, b = sorted((sp["x_c"] - side * 1.0, sp["x_c"] + side * (sp["L"] * cb + 1.0)))
+            noses.append((zc0 + a, zc0 + b, 2 * sp["rn"]))
+    q = _checks.wall_check(stl, P, z0, z1, n_band=300, noses=[n[:2] for n in noses])
     tol = 0.5 * voxel                                  # each of the two faces of a rib is placed to within half a voxel
     for key, label, lm in (("rib", "min rib mm (mesh)", 0.8), ("closeout", "min closeout mm (mesh)", 0.8)):
         a = q[key]
@@ -118,8 +149,9 @@ def liner_row(P, node, stl, ctx=None, voxel=0.2):
                          note=f"{what}; ray from {a['n']} sampled channel faces along the inward normal to the first surface, 1 % quantile {a['p1']:.3f}, median {a['median']:.3f}; passes at half a voxel ({tol:g} mm) under the limit, which is the placement accuracy of two voxel faces{extra}"))
     if q.get("nose"):
         nz = q["nose"]
+        zt = ", ".join(f"{a:.1f} to {b:.1f}" for a, b in nz["z"])
         rows.append(dict(name="split nose rib mm (mesh)", value=round(nz["min"], 4), limit=None, ok=True,
-                         note=f"informational: divider tip of the split, z {nz['z'][0]:.1f} to {nz['z'][1]:.1f} mm; it grows from the {2 * sp['rn']:g} mm rounded tip, so it is under 0.8 mm for its first stretch by the split shape; excluded from the rib row above"))
+                         note=f"informational: divider tip of the split, z {zt} mm; it grows from the {noses[0][2]:g} mm rounded tip, so it is under 0.8 mm for its first stretch by the split shape; excluded from the rib row above"))
     return dict(rows=rows, detail=dict(liner=r, wall=q))
 
 
@@ -131,18 +163,26 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
     t0 = time.time()
     ctx and ctx.progress(0.02, "parameters from the config")
     P = _params.build_params(cfg, **(over or {}))
-    blob = json.dumps(P, separators=(",", ":")).encode()
-    phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode()).hexdigest()[:10]
-    d = OUT / _stamp(P["name"], phash, node, voxel, window)
-    d.mkdir(parents=True, exist_ok=True)
+    if node.group == "injector" and P["injector"] is None:
+        raise _params.CadInputError("the injector plates cannot be drawn: " + P["injector_note"])
+    _cache.limit_bytes()                 # a wrong setting fails here, not after a long build
+    blob, phash, d = _key(P, node, voxel, window)
+    r = None if force or recheck else _held(d)
+    if r and (not deep or r.get("deep")):
+        _cache.used(d)
+        return r
+    _cache.start(d, config=P["name"], node=name, voxel_mm=voxel)
+    try:
+        return _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck)
+    finally:
+        _cache.used(d)                   # a cancelled or failed build is released too, so the size limit can remove it
+
+
+def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     pj = d / "params.json"
     pj.write_bytes(blob)
     res_f = d / "result.json"
-    if res_f.exists() and not force and not recheck:
-        r = json.loads(res_f.read_text())
-        if not deep or r.get("deep"):
-            r["cached"] = True
-            return r
+    res_f.unlink(missing_ok=True)        # a cancelled rebuild must not leave the old result beside a new mesh
     ctx and ctx.progress(0.05, f"building {node.label} at {voxel:g} mm voxels")
     rep = _build.run_part(pj, node.kind, d, voxel=voxel, window=window, ctx=ctx, reuse=recheck)
     ctx and ctx.progress(0.80, "print checks")
@@ -153,7 +193,7 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
         sr = _build.run_part(pj, node.kind, d, voxel=voxel, with_parts=node.support, ctx=ctx, reuse=recheck)
         oh_stl, oh_note = sr["stl"], "overhang measured with " + ", ".join(node.support) + " in place"
     chk = _checks.check(rep, limits, oh_stl=oh_stl, oh_note=oh_note, machined=node.machined)
-    out = dict(node=name, label=node.label, config=P["name"], params_hash=phash, params_json=str(pj), voxel_mm=voxel, window=window, stl=rep["stl"], volume_mm3=rep["volume_mm3"],
+    out = dict(node=node.name, label=node.label, config=P["name"], params_hash=phash, params_json=str(pj), voxel_mm=voxel, window=window, stl=rep["stl"], volume_mm3=rep["volume_mm3"],
                bbox=chk["bbox"], topology=rep.get("topology"), checks=chk["rows"], overhang=chk["overhang"], ok=chk["ok"], build_seconds=rep["seconds"], cached=False)
     if node.kind == "assembly":
         add = P["defaults"]["base_h"] + P["defaults"]["stock_h"]
@@ -176,11 +216,15 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
         for c in out["checks"]:
             if c["name"].startswith("overhang"):
                 c["note"] += f"; built at {voxel:g} mm, coarser than this node's {node.voxel:g} mm: the 45 deg faces carry voxel noise, so the overhang row is not reliable"
-    if node.tag:
+    if node.tag and P["finish"]["z_c"]:      # only when the config finishes the hot wall
         ctx and ctx.progress(0.9, f"building the {node.tag} tag body")
         tr = _build.run_part(pj, node.kind, d, voxel=voxel, tag=node.tag, ctx=ctx)
         out["tags"] = {node.tag: dict(stl=tr["stl"], volume_mm3=tr["volume_mm3"], z_c=P["finish"]["z_c"], skin_mm=P["finish"]["skin"])}
     out["seconds"] = round(time.time() - t0, 1)
+    ctx and ctx.progress(0.97, "viewport mesh")
+    from bsep_sim.cad import preview
+    out["preview"] = preview.write(rep["stl"], d / "preview.mesh")
     res_f.write_text(json.dumps(out, indent=1))
+    out["cache_removed"] = _cache.prune(OUT, keep=d)
     ctx and ctx.progress(1.0, "done")
     return out

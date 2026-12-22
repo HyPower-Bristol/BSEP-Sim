@@ -11,12 +11,13 @@ namespace Bsep;
 /// </summary>
 public sealed class Wall
 {
-    readonly float dz, L, clo, rf, tanH, cell, m0;
+    readonly float dz, L, clo, rf, tanH, cell;
     readonly int n9;
     readonly float[] r, rp, rpp, m, t, h, w, t1, t2, fap, rl, phi, ro, tbl;
-    readonly bool left, screw; readonly float phase;
-    // split shape
-    readonly float W, Pp, Ls, b0, rn, sn, cn;
+    readonly bool left, screw, lean; readonly float phase;
+    /// <summary>One split station: shape constants, arc length m0 of the station and the end the branches lie on (+1 injector, -1 exit).</summary>
+    sealed record Split(float Ls, float B0, float Rn, float Sn, float Cn, float M0, float Side);
+    readonly Split? up, down;
     public readonly float Zc0, Length, XThroat;
     public float Rh(float zc) => At(r, zc);
     public float Ro(float zc) => At(ro, zc);
@@ -41,9 +42,17 @@ public sealed class Wall
             rpp[i] = (rp[b] - rp[a]) / ((b - a) * dz);
         }
         phase = M.Has("frame", "phase_deg") ? M.F("frame", "phase_deg") * Deg : 0f; left = M.LeftHand; screw = M.Screw; Zc0 = M.Zc0; Length = L; XThroat = M.F("wall", "x_throat_c");
-        W = M.F("wall", "split", "W"); Pp = M.F("wall", "split", "P"); Ls = M.F("wall", "split", "L"); b0 = M.F("wall", "split", "b0");
-        rn = M.F("wall", "split", "rn"); sn = M.F("wall", "split", "sn"); m0 = M.F("wall", "split", "m0");
-        cn = 0.5f * (Div(sn, Pp).bot + Div(sn, Pp).top);
+        lean = M.Has("wall", "lean") && M.Get("wall", "lean").GetBoolean();
+        up = ReadSplit(M, "split", 1f); down = ReadSplit(M, "split_exit", -1f);
+    }
+
+    static Split? ReadSplit(Model M, string key, float side)
+    {
+        if (!M.Has("wall", key)) return null;
+        float F(string k) => M.F("wall", key, k);
+        var q = new Split(F("L"), F("b0"), F("rn"), F("sn"), 0f, F("m0"), side);
+        var (bot, top) = Div(q, F("sn"), F("W"), F("P"));
+        return q with { Cn = 0.5f * (bot + top) };
     }
 
     public float At(float[] a, float zc)
@@ -56,11 +65,11 @@ public sealed class Wall
         return a[i] + (a[i + 1] - a[i]) * u;
     }
 
-    float Low(float s, float P) => -W / 2 - P * Math.Clamp(s / Ls, 0f, 1f);
-    (float bot, float top) Div(float s, float P)
+    static float Low(Split? q, float s, float W, float P) => q is null ? -W / 2 : -W / 2 - P * Math.Clamp(s / q.Ls, 0f, 1f);
+    static (float bot, float top) Div(Split q, float s, float W, float P)
     {
-        float f = Math.Clamp((s - sn) / (Ls - sn), 0f, 1f);
-        return (Low(s, P) + b0 + f * (W - b0), W / 2 - b0 - f * (W - b0));
+        float f = Math.Clamp((s - q.Sn) / (q.Ls - q.Sn), 0f, 1f);
+        return (Low(q, s, W, P) + q.B0 + f * (W - q.B0), W / 2 - q.B0 - f * (W - q.B0));
     }
     static float RoundedAnd(float a, float b, float rad)
     {
@@ -68,23 +77,28 @@ public sealed class Wall
         float da = MathF.Max(rad - a, 0f), db = MathF.Max(rad - b, 0f);
         return MathF.Min(MathF.Min(a, b), rad - MathF.Sqrt(da * da + db * db));
     }
-    static float LiftAt(float y, float hh, float tg1, float tg2)
+    /// <summary>Offset of the roof wall at height y. Gable: a tent of the two facets less its mean. Parallelogram: one facet over the full height less its mean.</summary>
+    static float LiftAt(float y, float hh, float tg1, float tg2, bool lean)
     {
+        if (lean) return (y - hh / 2) * (tg1 - tg2);
         if (tg1 + tg2 <= 0f) return 0f;
         float dd = hh * tg1 * tg2 / (tg1 + tg2);
         float ya = tg1 > 0f ? dd / tg1 : hh / 2;
         return dd * (y < ya ? y / MathF.Max(ya, 1e-9f) : (hh - y) / MathF.Max(hh - ya, 1e-9f)) - dd / 2;
     }
-    /// <summary>Margin inside one channel in its own frame (s along the channel toward the injector, n across, y off the liner face), positive inside the coolant.</summary>
-    float Void1(float s, float n, float y, float hh, float lift, float P)
+    /// <summary>Margin inside one channel in its own frame (s along the channel from the split station toward the branches, n across, y off the liner face),
+    /// positive inside the coolant. W is the local width normal to the channel; q is null for a channel that does not split there.</summary>
+    float Void1(Split? q, float s, float n, float y, float hh, float W, float lift, float P)
     {
-        float side = MathF.Min(n - Low(s, P), W / 2 + lift - n);
+        float floor = lean ? lift : 0f;                               // the down-side wall leans with the roof in a parallelogram, stays put under a gable
+        float side = MathF.Min(n - Low(q, s, W, P) - floor, W / 2 + lift - n);
         float depth = MathF.Min(y, hh - y);
         float inside = RoundedAnd(side, depth, rf);
-        var (bot, top) = Div(s, P);
-        float wall = MathF.Min(MathF.Min(n - (bot + lift), top - n), s - (sn + rn));
-        float dx = s - sn - rn, dn = n - cn;
-        float nose = rn - MathF.Sqrt(dx * dx + dn * dn);
+        if (q is null) return inside;
+        var (bot, top) = Div(q, s, W, P);
+        float wall = MathF.Min(MathF.Min(n - (bot + lift), top + floor - n), s - (q.Sn + q.Rn));
+        float dx = s - q.Sn - q.Rn, dn = n - q.Cn;
+        float nose = q.Rn - MathF.Sqrt(dx * dx + dn * dn);
         return MathF.Min(inside, -MathF.Max(wall, nose));
     }
 
@@ -117,20 +131,22 @@ public sealed class Wall
         float tt = At(t, s), hh = At(h, s);
         float yy = d - tt;
         if (yy < -0.5f || yy > hh + 0.5f) return 1e3f;
-        float lift = LiftAt(Math.Clamp(yy, 0f, hh), hh, At(t1, s), At(t2, s));
+        float lift = LiftAt(Math.Clamp(yy, 0f, hh), hh, At(t1, s), At(t2, s), lean);
         float th = MathF.Atan2(y, x) - At(phi, s) - phase;
         float rlq = At(rl, s);
         float tH = At(tbl, s), tb = screw ? rq * tH / rlq : tH;
         float cb = 1f / MathF.Sqrt(1f + tb * tb), sb = tb * cb;
-        float mm = At(m, s);
+        float mm = At(m, s), ww = At(w, s);
+        // the split whose branches this height belongs to: the injector-side one below the midpoint of the two stations
+        Split? q = up is null ? down : down is null ? up : mm < 0.5f * (up.M0 + down.M0) ? up : down;
         int j = (int)MathF.Floor(th / cell + 0.5f);
         float v = -1e9f;
         for (int jj = j - 1; jj <= j + 1; jj++)
         {
             float dc = (th - jj * cell) * rq;
             float n = -dc * cb;                                   // SIGN = -1 of print_split: roof on the down-facing side
-            float sA = -((mm - m0) / cb + dc * sb);
-            v = MathF.Max(v, Void1(sA, n, yy, hh, lift, 0.5f * cell * rq * cb));   // branch pitch: 2 pi / (2 n9) round the engine at this radius
+            float sA = q is null ? 0f : -q.Side * ((mm - q.M0) / cb + dc * sb);
+            v = MathF.Max(v, Void1(q, sA, n, yy, hh, ww, lift, 0.5f * cell * rq * cb));   // branch pitch: 2 pi / (2 n9) round the engine at this radius
         }
         return -v;
     }

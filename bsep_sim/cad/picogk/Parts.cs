@@ -105,7 +105,7 @@ public sealed class Plate : IPart
 /// <summary>Ring manifold: revolved shell and cavity polygons in (r, z_c), plus port solids and voids (world mm).</summary>
 public sealed class RingPart : IPart
 {
-    readonly Vector2[] shell, cav; readonly float shift; readonly Prims solids, voids; readonly Wall W;
+    readonly Vector2[] shell, cav; readonly float shift, r0, r1, z0, z1; readonly Prims solids, voids; readonly Wall W;
     public string Name { get; }
     public BBox3 Bounds { get; }
     public RingPart(string name, Model M, Wall wall, string key, float shift)
@@ -113,21 +113,26 @@ public sealed class RingPart : IPart
         Name = name; W = wall; this.shift = shift;
         shell = M.Poly("parts", key, "shell"); cav = M.Poly("parts", key, "cavity");
         solids = new Prims(M, "parts", key, "solids"); voids = new Prims(M, "parts", key, "voids");
-        float rm = shell.Max(v => v.X), z0 = shell.Min(v => v.Y), z1 = shell.Max(v => v.Y);
+        r0 = shell.Min(v => v.X); r1 = shell.Max(v => v.X); z0 = shell.Min(v => v.Y); z1 = shell.Max(v => v.Y);
+        float rm = r1;
         float x0 = -rm, x1 = rm, y0 = -rm, y1 = rm, zl = z0 + shift - 1f, zh = z1 + shift + 1f;
         if (M.Has("parts", key, "bbox")) { var bb = M.Arr("parts", key, "bbox"); x0 = bb[0]; y0 = bb[1]; zl = bb[2]; x1 = bb[3]; y1 = bb[4]; zh = bb[5]; }
         Bounds = new BBox3(new Vector3(x0, y0, zl), new Vector3(x1, y1, zh));
     }
+    /// <summary>Distance to the box round the shell section (the cavity lies inside it): positive outside, a lower bound on the distance to either polygon.</summary>
+    float Box(float r, float zc) => MathF.Max(MathF.Max(r0 - r, r - r1), MathF.Max(z0 - zc, zc - z1));
+    const float BoxFar = 6f;                                          // mm: beyond this the polygon is not evaluated
     public float Solid(in Vector3 p)
     {
-        float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
-        float d = Polygon(shell, new Vector2(r, p.Z - shift));
+        float r = MathF.Sqrt(p.X * p.X + p.Y * p.Y), bx = Box(r, p.Z - shift);
+        float d = bx > BoxFar ? bx : Polygon(shell, new Vector2(r, p.Z - shift));
         return MathF.Min(d, solids.Eval(p));
     }
     public float Void(in Vector3 p)
     {
         float zc = p.Z - shift, r = MathF.Sqrt(p.X * p.X + p.Y * p.Y);
-        float v = Polygon(cav, new Vector2(r, zc));
+        float bx = Box(r, zc);
+        float v = bx > BoxFar ? bx : Polygon(cav, new Vector2(r, zc));
         v = MathF.Min(v, voids.Eval(p));
         return MathF.Min(v, (r - W.Rh(zc)) * 0.97f);                  // the gas bore cuts every body it touches
     }

@@ -1,7 +1,10 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Printable CAD from the config (bsep_sim/cad): parameters, checks on shapes with known answers, the model tree, the server tasks."""
+import copy
+import json
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -9,14 +12,15 @@ import pytest
 import trimesh
 import yaml
 
-from bsep_sim.cad import checks, params, tree
+from bsep_sim.cad import build, cache, checks, params, preview, tree
+from bsep_sim.engine.config import EngineConfig
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
 def CFG(tmp_path_factory, tca_split):
-    """The CAD builder needs a channel layout that splits in two upstream of the throat (the tca_split fixture, written to a file)."""
+    """A layout whose channels split in two before both ends (the tca_split fixture), written to a file."""
     f = tmp_path_factory.mktemp("cad") / "tca_split.yaml"
     f.write_text(yaml.safe_dump(tca_split()))
     return str(f)
@@ -48,7 +52,7 @@ def test_split_nose_position_by_hand(P):
 
 
 def test_ring_areas_and_self_supporting_flanks(P):
-    for name, n_ch in (("head_ring", 18), ("exit_ring", 9)):
+    for name, n_ch in (("head_ring", 18), ("exit_ring", 18)):      # the tca_split layout splits before both ends
         g = P["parts"][name]
         need = 1.12 * n_ch * P["wall"]["w"][0] * 3.0
         assert g["area"] >= need - 1e-6
@@ -127,3 +131,218 @@ def test_ring_shell_has_no_flat_underside_outside_the_jacket(P):
             checked += 1
             assert incl >= 44.0, (name, mid, incl)
         assert checked > 0
+
+
+# ---- engines without a channel split -------------------------------------------------------------------------------------------------------------------------
+DEMO = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+
+
+def _demo(**cooling):
+    """The demo engine (24 unsplit channels at 30 deg whose width varies along the engine) as an EngineConfig, with changes to its cooling block."""
+    d = copy.deepcopy(DEMO)
+    d["cooling"][0].update(cooling)
+    return EngineConfig.model_validate(d)
+
+
+@pytest.fixture(scope="module")
+def NS():
+    return params.build_params(_demo())
+
+
+def test_no_split_engine_has_plain_channels(NS):
+    w = NS["wall"]
+    assert w["split"] is None and w["split_exit"] is None and w["n9"] == 24 and w["branches"] == [1, 1]
+    # normal width from the config at both ends and the throat: width x cos 30 deg
+    x = np.array(w["z"]) - w["x_throat_c"]
+    c = math.cos(math.radians(30.0))
+    assert w["w"][0] == pytest.approx(2.0 * c, abs=1e-3) and w["w"][-1] == pytest.approx(2.4 * c, abs=1e-3)
+    assert float(np.interp(0.0, x, w["w"])) == pytest.approx(1.4 * c, abs=1e-3)
+    # each ring carries 1.12 times the channels at its own end
+    for name, width, height in (("head_ring", 2.0, 2.0), ("exit_ring", 2.4, 2.0)):
+        assert NS["parts"][name]["area_req"] == pytest.approx(1.12 * 24 * width * c * height, rel=2e-3)
+        assert NS["parts"][name]["area"] >= NS["parts"][name]["area_req"]
+
+
+def test_ring_cavity_roof_has_no_flat_strip(NS, P):
+    """Every edge of a ring cavity that faces up is a ceiling in the metal: none is flatter than 44 deg, the apex included."""
+    from shapely.geometry import Polygon
+    from shapely.geometry.polygon import orient
+    for par in (NS, P):
+        for name in ("head_ring", "exit_ring"):
+            c = np.array(orient(Polygon(par["parts"][name]["cavity"]), 1.0).exterior.coords)
+            d = np.diff(c, axis=0)
+            ln = np.hypot(*d.T)
+            nz = -d[:, 0] / np.maximum(ln, 1e-12)      # counter-clockwise: the outward normal is (dz, -dr) / length
+            roof = (nz > 1e-6) & (ln > 0.02)
+            flat = roof & (np.degrees(np.arccos(np.clip(nz, -1, 1))) < 44.0)
+            assert roof.any() and ln[flat].sum() < 0.05, (name, c[:-1][flat], ln[flat])
+
+
+def test_straight_channels_have_no_helix():
+    w = params.build_params(_demo(helix_deg=0.0))["wall"]
+    assert max(abs(v) for v in w["Phi"]) == 0.0 and max(abs(v) for v in w["tb"]) == 0.0
+    assert w["w"][0] == pytest.approx(2.0, abs=1e-3)
+
+
+@pytest.mark.parametrize("change, words", [
+    (lambda d: d.pop("cooling"), "add a `cooling` block"),
+    (lambda d: d["structures"].pop("closeout_thickness"), "set `structures.closeout_thickness`"),
+    (lambda d: d["cooling"][0].update(x_from="throat"), "from throat to exit"),
+])
+def test_config_that_cannot_be_drawn_says_why(change, words):
+    d = copy.deepcopy(DEMO)
+    change(d)
+    cfg = EngineConfig.model_validate(d)
+    assert any(words in w for w in params.unsupported(cfg))
+    with pytest.raises(params.CadInputError, match="cannot be drawn"):
+        params.build_params(cfg)
+
+
+def test_missing_injector_refuses_the_plates_only():
+    d = copy.deepcopy(DEMO)
+    d.pop("injector")
+    cfg = EngineConfig.model_validate(d)
+    P = params.build_params(cfg)
+    assert P["injector"] is None and P["parts"]["head_ring"]["area"] > 0
+    with pytest.raises(params.CadInputError, match="no swirl injector block"):
+        tree.build_node(cfg, "injector_base")
+
+
+# ---- the PicoGK build itself (needs .NET 9 and the PicoGK package) --------------------------------------------------------------------------------------------
+@pytest.fixture(scope="module")
+def picogk(tmp_path_factory):
+    d = build.doctor()
+    if not d["ok"] or d["note"]:
+        pytest.skip("the PicoGK toolchain is not installed: " + "; ".join([m["what"] for m in d["missing"]] + [d["note"]]))
+    mp = pytest.MonkeyPatch()
+    mp.setattr(tree, "OUT", tmp_path_factory.mktemp("cad_out"))
+    yield
+    mp.undo()
+
+
+def _section(stl, z):
+    """Outer area and the areas of the holes of a mesh cut at height z, mm2."""
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import polygonize
+    V = checks.read_stl(stl).astype(float)
+    h = V[:, :, 2] - z - 1e-4
+    V, h = V[(h.min(1) < 0) & (h.max(1) >= 0)], h[(h.min(1) < 0) & (h.max(1) >= 0)]
+    ends = []
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        cut = (h[:, i] < 0) != (h[:, j] < 0)
+        t = np.where(cut, h[:, i] / np.where(cut, h[:, i] - h[:, j], 1.0), np.nan)
+        ends.append(V[:, i, :2] + (V[:, j, :2] - V[:, i, :2]) * t[:, None])
+    ends = np.round(np.stack(ends, 1), 4)
+    seg = [e[~np.isnan(e[:, 0])] for e in ends]
+    loops = sorted((Polygon(p.exterior).area for p in polygonize([LineString(s) for s in seg if len(s) == 2 and not np.array_equal(s[0], s[1])])), reverse=True)
+    return loops
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("change, n_holes, cos_b", [
+    ({}, 24, math.cos(math.radians(30.0))),
+    (dict(helix_deg=0.0), 24, 1.0),
+])
+def test_built_ring_has_the_channels_of_the_config(picogk, change, n_holes, cos_b):
+    """Hand check on the built mesh: a horizontal cut through the barrel has the config's channel count, and each hole has the area height x width round the engine."""
+    r = tree.build_node(_demo(**change), "coupon_ring", voxel=0.2)
+    assert r["ok"], [c for c in r["checks"] if not c["ok"]]
+    loops = _section(r["stl"], 10.0)
+    outer, bore, ch = loops[0], loops[1], loops[2:]
+    assert len(ch) == n_holes
+    # width round the engine = normal width / cos(angle at that radius), and the constant-pitch screw is steeper outside: 2.0 mm at the liner face, more at mid height
+    rl = r_liner = math.sqrt(bore / math.pi) + 0.805
+    rm = rl + 1.0
+    tb = math.tan(math.acos(cos_b)) * rm / r_liner
+    want = 2.0 * (2.0 * cos_b) * math.sqrt(1.0 + tb * tb)
+    assert np.mean(ch) == pytest.approx(want, rel=0.03)
+    assert np.ptp(ch) < 0.05 * want
+    assert math.sqrt(outer / math.pi) == pytest.approx(rl + 2.0 + 1.5, abs=0.03)
+
+
+# ---- the mesh folder ------------------------------------------------------------------------------------------------------------------------------------------
+def _fake_build(root, name, kb, used, pid=None):
+    d = root / name
+    cache.start(d)
+    (d / "part.stl").write_bytes(b"0" * (kb * 1000))
+    m = json.loads((d / cache.MARK).read_text())
+    (d / cache.MARK).write_text(json.dumps(dict(m, used=used, pid=pid)))
+    return d
+
+
+def test_cache_removes_the_oldest_builds_and_nothing_else(tmp_path, monkeypatch):
+    root, outside = tmp_path / "out", tmp_path / "outside"
+    outside.mkdir()
+    _fake_build(outside, "elsewhere", 900, 1)
+    monkeypatch.setenv("BSEP_CAD_CACHE_GB", "0.001")      # 1 MB
+    a = _fake_build(root, "a_oldest", 400, 10)
+    b = _fake_build(root, "b_running", 400, 20, pid=os.getpid())
+    c = _fake_build(root, "c", 400, 30)
+    d = _fake_build(root, "d_new", 400, 40)
+    (root / "mine").mkdir()
+    (root / "mine" / "keep.stl").write_bytes(b"0" * 5_000_000)      # not made by this feature: no marker
+    try:
+        (root / "link").symlink_to(outside / "elsewhere", target_is_directory=True)
+    except OSError:
+        pass
+    assert cache.prune(root, keep=d) == ["a_oldest", "c"]
+    assert not a.exists() and not c.exists() and b.exists() and d.exists()
+    assert (root / "mine" / "keep.stl").exists() and (outside / "elsewhere" / "part.stl").exists()
+    i = cache.info(root)
+    assert i["builds"] == 2 and i["other_bytes"] == 5_000_000 and i["limit_bytes"] == 1_000_000
+    # over the limit with only the current build left: it stays
+    monkeypatch.setenv("BSEP_CAD_CACHE_GB", "0.0001")
+    cache.used(b)
+    assert cache.prune(root, keep=d) == ["b_running"] and d.exists()
+
+
+@pytest.mark.parametrize("v", ["0", "-1", "ten", "nan"])
+def test_cache_limit_must_be_a_positive_number(monkeypatch, v):
+    monkeypatch.setenv("BSEP_CAD_CACHE_GB", v)
+    with pytest.raises(ValueError, match="BSEP_CAD_CACHE_GB"):
+        cache.limit_bytes()
+
+
+def test_failed_build_is_released(tmp_path, monkeypatch):
+    monkeypatch.setattr(tree, "OUT", tmp_path)
+    monkeypatch.setattr(tree._build, "run_part", lambda *a, **k: (_ for _ in ()).throw(build.ToolchainError("stopped")))
+    with pytest.raises(build.ToolchainError):
+        tree.build_node(_demo(), "plate")
+    (e,) = cache.entries(tmp_path)
+    assert e["pid"] is None and tree.held(_demo()) == {}
+
+
+def test_doctor_without_dotnet_says_what_to_install(monkeypatch):
+    def none():
+        raise build.ToolchainError("no .NET SDK found")
+    monkeypatch.setattr(build, "dotnet", none)
+    d = build.doctor()
+    assert not d["ok"] and any("install" in m["fix"].lower() and ".NET 9" in m["what"] for m in d["missing"])
+
+
+def test_viewport_mesh_round_trip(tmp_path):
+    m = trimesh.creation.icosphere(subdivisions=4, radius=10.0)
+    m.export(tmp_path / "ball.stl")
+    r = preview.write(tmp_path / "ball.stl", tmp_path / "ball.mesh")
+    v, f, n = preview.read(tmp_path / "ball.mesh")
+    assert (len(v), len(f)) == (r["vertices"], r["triangles"]) == (len(m.vertices), len(m.faces))
+    assert np.allclose(np.linalg.norm(v, axis=1), 10.0, atol=1e-3)
+    assert np.einsum("ij,ij->i", v, n).min() > 9.99      # normals point outward
+    # clustered to 1 mm cells the ball keeps its volume within 2 %
+    preview.write(tmp_path / "ball.stl", tmp_path / "small.mesh", cell=1.0)
+    v, f, _ = preview.read(tmp_path / "small.mesh")
+    assert len(f) < len(m.faces) and abs(np.einsum("ij,ij->i", v[f[:, 0]], np.cross(v[f[:, 1]], v[f[:, 2]])).sum() / 6) == pytest.approx(4 / 3 * math.pi * 1000, rel=0.02)
+
+
+def test_file_route_serves_build_files_only(tmp_path, monkeypatch):
+    from bsep_sim.server import cad_tasks, inputs
+    monkeypatch.setattr(tree, "OUT", tmp_path / "out")
+    d = _fake_build(tmp_path / "out", "one", 1, 1)
+    (d / "build.log").write_text("log")
+    (tmp_path / "out" / "plain").mkdir()
+    (tmp_path / "out" / "plain" / "x.stl").write_text("x")
+    (tmp_path / "secret.stl").write_text("x")
+    assert cad_tasks.cad_file("one", "part.stl") == d / "part.stl"
+    for folder, name in (("one", "build.log"), ("one", cache.MARK), ("plain", "x.stl"), ("..", "secret.stl"), (".", "secret.stl"), ("one", "../../secret.stl"), ("one", "gone.stl"), ("", "x.stl")):
+        with pytest.raises(inputs.InputError):
+            cad_tasks.cad_file(folder, name)

@@ -71,7 +71,7 @@ void Task()
         string suffix = "";
         var all = ps.ToList();
         if (withParts != "") { foreach (var n in withParts.Split(',')) all.AddRange(Parts(M, W, n, true)); suffix = "_ctx"; }   // supporting neighbours, meshed inside this part's box only: for the overhang check
-        IImplicit f = new Carved(all.ToArray());
+        IImplicit f = new Carved(all.ToArray(), 5f * voxel);
         if (tag == "finish")
         {
             var j = ps.OfType<Jacket>().First();
