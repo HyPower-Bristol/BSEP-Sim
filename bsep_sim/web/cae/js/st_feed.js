@@ -24,7 +24,7 @@
     const Y = v => m.t + (1 - (v - bot) / (top - bot)) * (Hh - m.t - m.b), ink = cv('--ink'), ink2 = cv('--ink2'), grid = cv('--grid'), axis = cv('--axis');
     let s = '';
     niceTicks(bot, top, 4).forEach(t => { s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="' + (t === 0 ? axis : grid) + '"/><text x="' + (m.l - 6) + '" y="' + (Y(t) + 4) + '" text-anchor="end" class="tick" fill="' + ink2 + '">' + fmt(t, 0) + '</text>'; });
-    s += '<text x="' + (m.l - 6) + '" y="11" text-anchor="end" class="unit" fill="' + ink2 + '">' + o.unit + '</text>';
+    s += '<text x="' + (o.unit.length * 6.2 > m.l - 6 ? 2 : m.l - 6) + '" y="11" text-anchor="' + (o.unit.length * 6.2 > m.l - 6 ? 'start' : 'end') + '" class="unit" fill="' + ink2 + '">' + o.unit + '</text>';
     items.forEach((it, i) => {
       const x = m.l + i * bw + bw * 0.14, w = bw * 0.72, y0 = Y(Math.max(it.lo, it.hi)), y1 = Y(Math.min(it.lo, it.hi));
       s += '<rect x="' + x.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(1.5, y1 - y0).toFixed(1) + '" fill="' + cv(it.c) + '"' + (it.neg ? ' fill-opacity=".85"' : '') + '/>';
