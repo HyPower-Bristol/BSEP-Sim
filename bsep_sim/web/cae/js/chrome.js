@@ -43,6 +43,7 @@
     const S = stage;
     if (['Propellants', 'Operating point', 'Expansion', 'Contour', 'Library', 'Assign', 'Coolant', 'Channels', 'Loads', 'Checks', 'Elements', 'Pressures', 'Igniter', 'Vehicle', 'Print'].includes(name)) {
       if (name === 'Checks') return [sa('Survival checks', () => C.gotoStage('structure', 'sec-checks')), sa('Three fires', () => C.gotoStage('structure', 'sec-fires'))];
+      if (name === 'Library') return [sa('Liner library', () => C.gotoStage('material', 'sec-library')), sa('Assigned materials', () => C.gotoStage('material', 'sec-assign'))];
       if (name === 'Export') return [];
       const EXP = r => ['eps', 'pe', 'pam'].includes(r.k), COOLANT = r => ['cool', 'tin', 'dpj', 'lim', 'sc'].includes(r.k) || /^o_/.test(r.k);
       const only = S === 'combustion' && name === 'Propellants' ? PROP : S === 'combustion' && name === 'Operating point' ? (r => !PROP(r))

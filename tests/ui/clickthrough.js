@@ -165,12 +165,14 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     for (const stage of stages) {
       const names = () => { CAE.gotoStage(stage); return [...document.querySelectorAll('#menubar .mi')]; };
       const own = names().filter(m => stage === stages[0] || m.classList.contains('modm')).map(m => m.textContent);     // the shared menus once
+      const listed = {};
       for (const menu of own) {
         const open = () => { const m = names().find(x => x.textContent === menu); m.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return [...document.querySelectorAll('#popmenu > div:not(.hd)')]; };
         const n = open().length; CAE.closeMenus();
         for (let i = 0; i < n; i++) {
           const it = open()[i]; if (!it) continue;
           const text = it.querySelector('span').textContent; step = stage + ' menu ' + menu + ': ' + text;
+          if (listed[text] && listed[text] !== menu) note('MENU item is also under ' + listed[text]); listed[text] = menu;
           if (skip.test(text)) { CAE.closeMenus(); continue; }
           it.click(); await sleep(450); look(); dialogs(); items.push(stage + ' ' + menu + ': ' + text);
           if (JSON.stringify(engine.cfg) !== base) { engine.load(JSON.parse(base), src); await settle(); }
