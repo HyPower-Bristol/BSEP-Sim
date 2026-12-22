@@ -8,8 +8,9 @@ import pytest
 
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.injector import coax_swirl, cstar_model, design, external, layout
+from bsep_sim.injector import coax_swirl, cstar_model, design, drawing, external, layout, types
 from test_injector_geometry import _config
+from test_injector_types import CASES, _config as typed_config
 
 OX = dict(cd=0.12, cone_deg=90.0, nozzle_diameter=7.0e-3, nozzle_length=8.0e-3, chamber_diameter=11.0e-3, inlet_count=4,
           inlet_diameter=1.8e-3, arm_radius=4.2e-3, inlet_length=3.0e-3)
@@ -27,9 +28,123 @@ def _size(res, ext=None, **kw):
     return design.size(res, _config(**(dict(external=ext) if ext else {}), **kw).injector)
 
 
+# the other element types: every field a passage shape takes, and every top-level field
+SHAPE = dict(swirl=(OX, FUEL),
+             round=(dict(cd=0.8, hole_diameter=2.1e-3, hole_length=11e-3), dict(cd=0.65, hole_diameter=1.9e-3, hole_length=9e-3)),
+             annulus=(dict(cd=0.8, annulus_inner_diameter=19e-3, annulus_outer_diameter=21e-3),
+                      dict(cd=0.65, annulus_inner_diameter=19e-3, annulus_outer_diameter=21e-3)),
+             port=(dict(cd=0.8, slot_width=1.5e-3, slot_height=1.2e-3, hole_count=14), None))
+TOPS = dict(recess=1.5e-3, post_wall=0.6e-3, impingement_distance=12e-3, pintle_diameter=18e-3, skip_distance=15e-3)
+
+
+def _every(kind):
+    return dict(source="made-up bench report 12", measured_fluid="water",
+                **{k: TOPS[k] for k in types.EXTERNAL_TOP[kind]},
+                **{key: SHAPE[types.shape(kind, key)][i] for i, key in enumerate(("ox", "fuel"))})
+
+
 def test_the_test_sets_every_field():
-    assert set(OX) == set(FUEL) == set(external.ExternalCircuit.model_fields)
-    assert set(EVERY) == set(external.External.model_fields)
+    assert set(OX) == set(FUEL) == types.SWIRL_FIELDS | {"cd"}
+    assert {"recess", "post_wall"} == types.EXTERNAL_TOP["coax_swirl"] == set(EVERY) - {"source", "measured_fluid", "ox", "fuel"}
+    given = set().union(*(set(v) for pair in SHAPE.values() for v in pair if v))
+    assert given == set(external.ExternalCircuit.model_fields)
+    assert set(TOPS) == set(external.External.model_fields) - {"source", "measured_fluid", "ox", "fuel"}
+
+
+NAMES = dict(hole_diameter="hole_d_mm", hole_length="hole_length_mm", annulus_inner_diameter="inner_d_mm",
+             annulus_outer_diameter="outer_d_mm", slot_width="port_width_mm", slot_height="port_height_mm",
+             nozzle_diameter="nozzle_bore_d_mm", nozzle_length="nozzle_length_mm", chamber_diameter="swirl_chamber_d_mm",
+             inlet_diameter="inlet_hole_d_mm", arm_radius="inlet_arm_radius_mm", inlet_length="inlet_length_mm")
+COUNTS = dict(hole_count="port_count", inlet_count="inlet_count")
+TOP_NAMES = dict(recess="recess_mm", post_wall="post_wall_mm", impingement_distance="impingement_distance_mm",
+                 pintle_diameter="pintle_d_mm", skip_distance="skip_distance_mm")
+
+
+@pytest.mark.parametrize("kind", CASES)
+def test_every_type_uses_the_measured_values_everywhere(res, kind):
+    x = _every(kind)
+    if kind == "single_swirl":                              # the annulus goes round the given nozzle and post
+        x["fuel"] = dict(x["fuel"], annulus_inner_diameter=8.4e-3, annulus_outer_diameter=10e-3)
+    out = design.size(res, typed_config(kind, external=x).injector)
+    g, pc, n = out["geometry"], res.config.operating.pc, out["n_elements"]
+    el, dps = g["element"], []
+    for i, key in enumerate(("ox", "fuel")):
+        c, p, row, jet, given = g["circuits"][key], el[key], out["elements"][i], out["jets"]["circuits"][i], x[key]
+        for f, v in given.items():
+            if f in NAMES:
+                assert p[NAMES[f]] == pytest.approx(v * 1e3), f
+            elif f in COUNTS:
+                assert p[COUNTS[f]] == v
+        want = (c["mdot_kg_s"] / (n * given["cd"] * p["area_mm2"] * 1e-6)) ** 2 / (2 * row["rho"]) / 1e5
+        dps.append(row["dp_bar"])
+        assert row["dp_bar"] == pytest.approx(want, rel=2e-2)            # the density follows the inlet pressure
+        assert c["cd"] == row["Cd"] == given["cd"] and c["dp_bar"] == row["dp_bar"] and c["dp_with_cd_error_bar"] is None
+        assert jet["mdot"] * n == pytest.approx(row["mdot"]) == pytest.approx(c["mdot_kg_s"])
+        assert jet["momentum_rate_N"] == pytest.approx(jet["mdot"] * jet["velocity"])
+        if "cone_deg" in given:
+            assert [jet["full_cone_deg"], jet["full_cone_surface_deg"], c["cone_full_deg"]] == pytest.approx([given["cone_deg"]] * 3)
+        else:
+            assert jet["velocity"] == pytest.approx(row["mdot"] / n / (row["rho"] * p["area_mm2"] * 1e-6), rel=1e-6)
+    for f in types.EXTERNAL_TOP[kind]:
+        assert el[TOP_NAMES[f]] == pytest.approx(x[f] * 1e3)
+    if kind in ("shear_coax", "single_swirl"):
+        middle = el["ox"].get("hole_d_mm") or el["ox"].get("nozzle_bore_d_mm")
+        assert el["post_outer_d_mm"] == pytest.approx(middle + 1.2)
+    assert [out["chug"]["dp_ox_over_pc"], out["chug"]["dp_fuel_over_pc"]] == pytest.approx([d * 1e5 / pc for d in dps])
+    assert out["fuel_margin_bar"] == pytest.approx(res.summary["fuel_p_margin"] / 1e5 - (dps[1] - out["fluids"]["dp_fuel"] / 1e5))
+    assert out["residuals"] == [] and out["source"] == g["source"] == x["source"]
+    sized = design.size(res, typed_config(kind, external={k: v for k, v in dict(
+        x, ox={k: v for k, v in x["ox"].items() if k != "cd"}, fuel={k: v for k, v in x["fuel"].items() if k != "cd"}).items()}).injector)
+    assert sized["jets"]["momentum_ratio_ox_fuel"] == pytest.approx(out["jets"]["momentum_ratio_ox_fuel"], rel=2e-2)
+    shown = drawing.views(g)
+    assert shown["element"] and shown["face"]
+    if kind in ("shear_coax", "pintle"):                   # an annulus given wider than the post inside it
+        assert re.search(r'annulus inner <tspan data-mm="19"', drawing.sheet(g))
+
+
+@pytest.mark.parametrize("kind", CASES)
+def test_a_measured_cd_alone_keeps_the_sized_passages(res, kind):
+    """What is left out of the block keeps its sized value, so only the pressure drop moves."""
+    a = design.size(res, typed_config(kind).injector)
+    cd = {k: 0.8 * r["Cd"] for k, r in zip(("ox", "fuel"), a["elements"])}
+    b = design.size(res, typed_config(kind, external=dict(source="x", **{k: dict(cd=v) for k, v in cd.items()})).injector)
+    for k, r, q in zip(("ox", "fuel"), a["elements"], b["elements"]):
+        assert b["geometry"]["element"][k] == pytest.approx(a["geometry"]["element"][k]) if "holes" not in a["geometry"][
+            "element"][k] else b["geometry"]["element"][k]["hole_d_mm"] == pytest.approx(a["geometry"]["element"][k]["hole_d_mm"])
+        assert q["Cd"] == cd[k] and q["dp_bar"] == pytest.approx(r["dp_bar"] / 0.64, rel=2e-2)
+    assert b["jets"]["momentum_ratio_ox_fuel"] == pytest.approx(a["jets"]["momentum_ratio_ox_fuel"], rel=1e-2)
+
+
+@pytest.mark.parametrize("kind", ["single_swirl", "simplex_swirl"])
+def test_an_impossible_cd_gives_no_velocities_for_the_swirl_types(res, kind, capsys):
+    from bsep_sim.injector import elements
+    out = design.size(res, typed_config(kind, external=dict(source="x", ox=dict(cd=0.9))).injector)
+    j = out["jets"]
+    assert [j["circuits"][0][k] for k in ("velocity", "momentum_rate_N", "film_mm")] == [None] * 3
+    assert j["momentum_ratio_ox_fuel"] is None and j["combined_half_angle_deg"] is None and j["circuits"][1]["velocity"] > 0
+    assert any("do not belong together" in f for f in out["flags"])
+    elements.print_cli(out)
+    assert "V - m/s" in capsys.readouterr().out and "<svg" in drawing.sheet(out["geometry"])
+
+
+def test_a_wide_swirl_chamber_widens_the_body_of_the_other_types(res):
+    out = design.size(res, typed_config("single_swirl", external=dict(source="x", ox=dict(chamber_diameter=40e-3))).injector)
+    assert out["face"]["body_radius_mm"] == pytest.approx(20.0) and out["geometry"]["buildable"] is False
+
+
+def test_an_annulus_inside_the_post_fails(res):
+    out = design.size(res, typed_config("shear_coax", external=dict(source="x", fuel=dict(annulus_inner_diameter=1e-3,
+                                                                                         annulus_outer_diameter=6e-3))).injector)
+    assert "annulus clear of the post" in {k["name"] for k in out["geometry"]["checks"] if not k["ok"]}
+
+
+def test_a_given_hole_length_sets_the_correlated_cd(res):
+    ld = dict(cd_ox=None, cd_fuel=None, l_over_d_ox=4.0, l_over_d_fuel=4.0)
+    a = design.size(res, typed_config("showerhead", element=ld).injector)
+    d = a["geometry"]["element"]["ox"]["hole_d_mm"] * 1e-3
+    b = design.size(res, typed_config("showerhead", element=ld, external=dict(source="x", ox=dict(
+        hole_diameter=d, hole_length=8 * d))).injector)
+    assert a["elements"][0]["Cd"] - b["elements"][0]["Cd"] == pytest.approx(0.0085 * 4, abs=0.01)
 
 
 def test_every_result_uses_the_measured_values(res):
