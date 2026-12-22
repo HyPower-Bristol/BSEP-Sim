@@ -84,10 +84,11 @@ def _table(rows, keys=None, fmt=".4g"):
 def _write_csv(path, rows):
     rows = list(rows)
     keys = list(dict.fromkeys(k for r in rows for k in r if not isinstance(r[k], (list, dict))))
+    from bsep_sim.textio import csv_row
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
-        w.writerows(rows)
+        w.writerows(map(csv_row, rows))
 
 
 def _flags(flags):

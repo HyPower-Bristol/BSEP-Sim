@@ -119,7 +119,9 @@ def one(i: Instrument, value, liq=None, p_amb=P_STD, err_baro=None):
     if i.kind == "pressure" and err_baro is None:
         missing.append("the barometer error")
     er = err = None
-    if not missing:
+    if outside:
+        flags.append(f"NOT CHECKED {i.name}: the stated error holds inside the calibrated range only, so none is given here")
+    elif not missing:
         er = _rss((i.err_fs or 0.0) * (i.full_scale or 0.0), (i.err_rd or 0.0) * read)
         if i.kind == "load_cell":
             err = _rss(er, i.err_offset)

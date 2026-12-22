@@ -500,10 +500,11 @@ def _export_geometry(cfg, fmt, what):
 
 
 def _csv_text(rows):
+    from bsep_sim.textio import csv_row
     buf = io.StringIO()
     w = csv.DictWriter(buf, list(rows[0]))
     w.writeheader()
-    w.writerows(clean(rows))
+    w.writerows(map(csv_row, clean(rows)))
     return buf.getvalue()
 
 

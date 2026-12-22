@@ -14,6 +14,8 @@ from bsep_sim.feed import network as N
 from bsep_sim.feed import system as S
 
 BAR = 1e5
+FACTOR_MAX = 20.0             # the largest line_factor the feed system takes (feed/spec.py Side)
+FAR = 2.0                     # convention of this code: a factor beyond 2 or below 1/2 is first a reason to look at the readings
 WORD = {"fuel": "fuel", "ox": "oxidiser"}
 
 
@@ -84,8 +86,8 @@ def _mean(v):
     return sum(v) / len(v) if v else None
 
 
-def side_result(s, side, liquid_at, fires, accel):
-    """Calibration of one side from [(name, FirePoint)]."""
+def side_result(s, side, liquid_at, fires, accel, design=None):
+    """Calibration of one side from [(name, FirePoint)]. design: the flow it will be used at, kg/s."""
     rows, flags, i = [], [], orifice_index(side)
     if any(p.kind == "venturi" for p in side.line):
         return dict(rows=[], factor=None, cda=None, flags=[f"NOT CHECKED {s}: a cavitating venturi takes whatever pressure is left over, so the line loss cannot be read from the ends of the line"])
@@ -96,6 +98,10 @@ def side_result(s, side, liquid_at, fires, accel):
         rows.append(dict(name=name, mdot=p.mdot, factor=f, err_factor=ef, cda=cda, err_cda=ea, loss=f * loss, model_loss=loss, before=predicted(side, p, liq, accel, side.line_factor) - p.p_engine))
         if f <= 0:
             flags.append(f"CALIBRATION {s}: the readings of {name} leave no pressure for the line loss. Check the two pressures, the head and the orifice")
+        elif f > FACTOR_MAX:
+            flags.append(f"CALIBRATION {s}: the readings of {name} give {f:.1f} times the calculated loss, more than the {FACTOR_MAX:g} the feed system takes. Nothing is calibrated from it. Check the two pressures, the flow and the bores")
+        elif not 1.0 / FAR <= f <= FAR:
+            flags.append(f"NOT CHECKED {s}: the readings of {name} give {f:.2f} times the calculated loss. So large a difference points to a wrong reading, a part missing from the line or a wrong bore before it points to the loss coefficients")
         blank = [w for w, v in (("flow", p.err_mdot), ("pressures", p.err_p)) if not v]
         if blank:
             flags.append(f"NOT CHECKED {s}: no error above 0 is entered for the " + " and the ".join(blank) + f" of {name}, so how well the factor is known is not calculated")
@@ -103,7 +109,7 @@ def side_result(s, side, liquid_at, fires, accel):
             flags.append(f"NOT CHECKED {s}: the pressure error of {name} is larger than the orifice drop, so its area is not known")
         elif ef > abs(f - 1.0):
             flags.append(f"{s}: {name} gives {f:.2f} with an error of {ef:.2f}, so it does not show that the calculated loss is wrong")
-    good = [r for r in rows if r["factor"] > 0]
+    good = [r for r in rows if 0 < r["factor"] <= FACTOR_MAX]
     factor, area = (_mean([r["factor"] for r in good]) if len(good) == len(rows) else None), _mean([r["cda"] for r in good])
     if i is not None and any(r["cda"] is None for r in rows):
         flags.append(f"NOT CHECKED {s}: the orifice pressures are not entered for every fire. Any error in its area is then counted as line loss")
@@ -124,7 +130,12 @@ def side_result(s, side, liquid_at, fires, accel):
                 flags.append(f"NOT CHECKED {s}: the fires are within 10 % of one flow, so how the loss changes with flow is not tested")
         else:
             flags.append(f"{s}: one fire sets the factor and nothing is left to test it with, so it is UNVALIDATED")
-    return dict(rows=rows, factor=factor, cda=area, orifice=i, held_out=held, source="; ".join(n for n, _ in fires)[:200], flags=flags)
+    lo, hi = min(p.mdot for _, p in fires), max(p.mdot for _, p in fires)
+    span = f"{lo:.3g} kg/s" if hi < 1.001 * lo else f"{lo:.3g} to {hi:.3g} kg/s"
+    if factor is not None and design is not None and not 0.9 * lo <= design <= 1.1 * hi:
+        flags.append(f"NOT CHECKED {s}: the factor comes from {span} and is used at {design:.3g} kg/s. How the loss changes over that range is not measured")
+    names = "; ".join(n for n, _ in fires)
+    return dict(rows=rows, factor=factor, cda=area, orifice=i, held_out=held, flow=[lo, hi], design=design, source=f"{names[:200 - len(span) - 3]} ({span})", flags=flags)
 
 
 def apply(fs, sides):
@@ -138,7 +149,7 @@ def apply(fs, sides):
         if r["cda"] is not None:
             line[r["orifice"]] = line[r["orifice"]].model_copy(update=dict(cda=r["cda"], source=r["source"]))
         up[s] = side.model_copy(update=dict(line_factor=r["factor"], line_factor_source=r["source"], line=line))
-    return fs.model_copy(update=up)
+    return type(fs).model_validate(fs.model_copy(update=up).model_dump())          # what is written loads again
 
 
 def calibrate(res, fs):
@@ -152,7 +163,7 @@ def calibrate(res, fs):
         if not fires:
             flags.append(f"NOT CHECKED {s}: no fire holds readings of this line")
             continue
-        sides[s] = side_result(s, side, lambda p, s=s: liq[s] if p.T is None else L.liquid(liq[s].name, p.T, p.p_tank), fires, fs.accel)
+        sides[s] = side_result(s, side, lambda p, s=s: liq[s] if p.T is None else L.liquid(liq[s].name, p.T, p.p_tank), fires, fs.accel, float(res.mdot_fuel if s == "fuel" else res.mdot_ox))
         flags += sides[s].pop("flags")
     new = apply(fs, sides)
     was, now = S.size(res, fs)["sides"], S.size(res, new)["sides"]

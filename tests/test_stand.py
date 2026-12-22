@@ -95,7 +95,8 @@ def test_other_blanks_and_ranges_are_said(hw, fire):
     f = " ".join(R.sheet(hw, s, spec(err_throat=None, err_baro=None), p)["flags"])
     assert "throat diameter error" in f and "barometer error" in f
     f = " ".join(R.sheet(hw, s, spec(**{"Load cell": dict(full_scale=2000.0, source="")}), p)["flags"])
-    assert "over range, 147 %" in f and "stated error has no source" in f and "design assumption" in f
+    assert "over range, 147 %" in f and "holds inside the calibrated range only" in f and "design assumption" in f
+    assert any("stated error has no source" in x for x in R.sheet(hw, s, spec(**{"Load cell": dict(source="")}), p)["flags"])
     one = R.Readings(instruments=[dict(name="a", kind="load_cell", measures="thrust", full_scale=5e3, low=4e3, err_rd=0.01, offset=0.0, err_offset=0.0, source="x")])
     f = " ".join(R.sheet(hw, s, one, p)["flags"])
     assert "nothing measures fuel flow" in f and "below the smallest calibrated" in f
@@ -119,6 +120,8 @@ def test_an_instrument_out_of_range_carries_nothing_into_the_results(hw, fire):
     for change in (dict(full_scale=2000.0), dict(low=4000.0)):
         o = R.sheet(hw, s, spec(**{"Load cell": change}), p)
         assert {r["key"] for r in o["results"] if r["rel"] is None} == {"isp", "cf"}, change
+        cell = next(r for r in o["instruments"] if r["name"] == "Load cell")
+        assert cell["rel"] is None and cell["err"] is None and not cell["in_range"]                # no accuracy in its own row either
     spare = R.Readings(**{**R.EXAMPLE, "instruments": R.EXAMPLE["instruments"] + [dict(R.EXAMPLE["instruments"][0], name="Small cell", full_scale=2000.0, err_fs=1e-5)]})
     a, b = R.sheet(hw, s, spare, p), R.sheet(hw, s, spec(), p)
     assert [r["rel"] for r in a["results"]] == [r["rel"] for r in b["results"]]                # the more exact cell is over range
@@ -152,7 +155,8 @@ def test_j1_by_hand(hw, fire):
     r = {x["key"]: x for x in o["rows"]}
     m = p.performance["mdot_fuel"]
     assert r["fuel_curve"]["limit"] == pytest.approx(92e5 * (1 - (m / 1.41) ** 2) + PA) and r["fuel_curve"]["value"] == pytest.approx(p.feed["p_fuel_supply_required"])
-    assert r["fuel_tank"]["value"] == pytest.approx((11.5e-3 * od.density("IPA", 293.15, 1e6) - 1.0) / m) and all(x["status"] == "ok" for x in o["rows"])
+    assert r["fuel_tank"]["value"] == pytest.approx((11.5e-3 * od.density("IPA", 293.15, 1e6) - 1.0) / m) 
+    assert {k: x["status"] for k, x in r.items() if x["status"] != "ok"} == dict(fuel_tank="not checked", ox_tank="not checked")    # no sourced loss to start and stop: the time is too long
     assert o["verdict"] == "not checked"                                     # the LOx side has no curve and no start loss on record
     assert any("at no flow only" in f and f.startswith("NOT CHECKED ox") for f in o["flags"]) and any("chamber pressure" in f for f in o["flags"])
     assert any("lost to start and stop has no source" in f for f in o["flags"])
@@ -174,6 +178,46 @@ def test_verdicts(hw, fire):
     for gone in ("thrust_max", "fuel_start_stop", "ox_curve", "p_ox_max", "mdot_ox_max", "ox_tank"):
         o = L.check_fire(hw, s, full.model_copy(update=dict(limits=full.limits.model_copy(update={gone: None}))), 5.0, p)
         assert o["verdict"] == "not checked", gone
+
+
+def test_an_edited_limit_is_the_users_own(hw, fire, tmp_path, monkeypatch):
+    s, p = fire
+    j = L.get("AEL J1")
+    for name in ("AEL J1", "Our stand"):
+        r = j.model_copy(update=dict(name=name, limits=j.limits.model_copy(update=dict(p_fuel_max=300e5))))
+        o = L.check_fire(hw, s, r, 5.0, p)
+        row = {x["key"]: x for x in o["rows"]}
+        assert row["p_fuel_max"]["status"] == "not checked" and row["p_fuel_max"]["source"] == "" and row["p_ox_max"]["status"] == "ok" and row["p_ox_max"]["source"]
+        assert o["stand"] == {"AEL J1": "AEL J1, changed"}.get(name, name) and o["changed"] == ["p_fuel_max"] and o["verdict"] == "not checked"
+        assert any("changed by the user" in f and "fuel pressure" in f for f in o["flags"])
+    low = L.check_fire(hw, s, r.model_copy(update=dict(limits=j.limits.model_copy(update=dict(p_fuel_max=20e5)))), 5.0, p)
+    assert low["verdict"] == "fail"                                          # below the need is outside, whoever set it
+    mine = r.model_copy(update=dict(source={**j.source, "p_fuel_max": "our pump test"}))
+    o = L.check_fire(hw, s, mine, 5.0, p)
+    assert next(x for x in o["rows"] if x["key"] == "p_fuel_max")["status"] == "ok" and not any("changed by the user" in f for f in o["flags"])
+    assert L.own(j) == j and L.own(L.own(r)) == L.own(r)
+    monkeypatch.setattr(L, "folder", lambda: tmp_path)
+    kept = L.read(L.save(r))
+    assert kept.changed == ["p_fuel_max"] and "p_fuel_max" not in kept.source
+    js = (ROOT / "bsep_sim/web/cae/js/test_stand.js").read_text(encoding="utf-8")
+    assert "delete r.source[k]" in js and "', changed'" in js
+
+
+def test_csv_text_is_never_a_formula(tmp_path):
+    import csv
+
+    from bsep_sim.cli import _write_csv
+    from bsep_sim.server.app import _csv_text
+    row = {"name": "=HYPERLINK(1)", "b": "+cmd", "c": "-2+3", "d": "@x", "v": -1.5, "t": "-1.5", "e": "plain"}
+    want = ["'=HYPERLINK(1)", "'+cmd", "'-2+3", "'@x", "-1.5", "-1.5", "plain"]
+    _write_csv(tmp_path / "a.csv", [row])
+    assert list(csv.reader((tmp_path / "a.csv").read_text(encoding="utf-8").splitlines()))[1] == want
+    assert list(csv.reader(_csv_text([row]).splitlines()))[1] == want
+    if shutil.which("node"):
+        core = (ROOT / "bsep_sim/web/js/core.js").read_text(encoding="utf-8")
+        code = "const isNum=v=>typeof v==='number'&&isFinite(v);" + "\n".join(l for l in core.splitlines() if l.startswith(("const csvSafe", "const csvOf"))) + "\nconsole.log(csvOf(['a'],[['=1+1',-2,'-2','@x']]));"
+        out = subprocess.run(["node", "-e", code], check=True, capture_output=True, text=True).stdout
+        assert out.splitlines()[1] == '"\'=1+1",-2,"-2","\'@x"'
 
 
 def test_save_read_and_delete(tmp_path, monkeypatch):
@@ -269,6 +313,8 @@ def test_water_blanks_and_limits(hw):
     assert o["pick"] is None and "no solution at this flow" in o["rows"][0]["why"][0]
     with pytest.raises(ValueError):
         water(flow_low=2.0, flow_high=1.0)
+    with pytest.raises(ValueError, match="critical pressure of water"):
+        water(p_in=250e5)
 
 
 def test_water_burn_time_zero_error_and_other_limits(hw):
@@ -335,14 +381,33 @@ def test_example_by_hand():
     o = H.distances("LOX", "IPA", site())
     assert o["equivalent"] == pytest.approx(11.5) and o["fragment"] == pytest.approx(204.2, abs=0.1) and o["blast"] == pytest.approx(40 * (11.5 / 0.4536) ** (1 / 3) * 0.3048, rel=1e-3)
     r = rows(o)
-    assert o["verdict"] == "ok" and r["people"]["need"] == pytest.approx(204.2, abs=0.1) and r["road"]["need"] == pytest.approx(122.5, abs=0.1)
+    assert o["verdict"] == "not checked" and o["decides"] and r["people"]["need"] == pytest.approx(204.2, abs=0.1) and r["road"]["need"] == pytest.approx(122.5, abs=0.1)
     assert all(c["ratio"] == pytest.approx(1.0, abs=0.01) for c in o["checks"]) and len(o["checks"]) == 4
-    assert any(f.startswith("DECISION") for f in o["flags"]) and any(f.startswith("NOT CHECKED: where the cloud goes") for f in o["flags"])
+    assert any(f.startswith("NOT CHECKED: where the cloud goes") for f in o["flags"])
     big = H.distances("LOX", "IPA", site(ox_mass=900.0, fuel_mass=250.0))
-    assert big["fragment"] == pytest.approx(381.0) and big["verdict"] == "fail" and not any(f.startswith("DECISION") for f in big["flags"])
+    assert big["fragment"] == pytest.approx(381.0) and big["verdict"] == "fail" and big["decides"] is None
     assert H.distances("LOX", "IPA", site(fragments=False))["rows"][0]["need"] == pytest.approx(o["blast"])
     q = o["spill"]
     assert q["gas"] == pytest.approx(10 / 0.032 * 8.314 * 288.15 / 101325, rel=2e-3) and (q["gas"] + 0.2095 * (q["mixed"] - q["gas"])) / q["mixed"] == pytest.approx(0.235)
+
+
+def test_small_amounts_are_for_the_authority_to_decide():
+    """Table 7-2 note f and Table 7-3 note e: no distance up to 100 lb of equivalent. Table 7-1 note e: more than one 500 lb container."""
+    o = H.distances("LOX", "IPA", site(ox_mass=5.0, fuel_mass=2.0, people=205.0, road=123.0, store=20.0, spill=None))
+    r = rows(o)
+    assert o["verdict"] == "not checked" and {x["status"] for x in o["rows"]} == {"not checked"} and o["decides"] == "the site's safety authority"
+    f = " ".join(o["flags"])
+    assert "has to be set for this site by the site's safety authority" in f and "5 kg of oxygen is out of range of the storage table" in f and "Table 7-1 note e" in f
+    assert r["people"]["need"] == pytest.approx(204.2, abs=0.1) and all(x["guide"] for x in o["rows"])
+    near = H.distances("LOX", "IPA", site(ox_mass=5.0, fuel_mass=2.0, people=20.0, spill=None))
+    assert near["verdict"] == "not checked" and any("less than the 204 m shown as a guide" in x for x in near["flags"])
+    lb = H.LB
+    for total, small in ((999.0, True), (1001.0, False)):                      # 10 % of 1000 lb is the 100 lb of the note
+        o = H.distances("LOX", "IPA", site(ox_mass=0.7 * total * lb, fuel_mass=0.3 * total * lb, people=900.0, road=900.0, store=900.0))
+        assert o["verdict"] == ("not checked" if small else "ok") and bool(o["decides"]) is small and rows(o)["lox"]["status"] == "ok"
+    assert rows(H.distances("LOX", "IPA", site(ox_mass=500 * lb)))["lox"]["guide"] and not rows(H.distances("LOX", "IPA", site(ox_mass=501 * lb)))["lox"]["guide"]
+    js = (ROOT / "bsep_sim/web/cae/js/test_stand_runs.js").read_text(encoding="utf-8")
+    assert "d.decides" in js and "has to decide" in js
 
 
 @pytest.mark.parametrize("blank", ["ox_mass", "fuel_mass", "people", "road", "store"])
@@ -363,7 +428,7 @@ def test_what_the_table_does_not_cover():
     assert o["verdict"] == "not checked" and any("no explosive equivalent" in f for f in o["flags"])
     assert H.distances("LOX", "LH2", site())["equivalent"] == pytest.approx(0.6 * 115) and any("methane" in f for f in H.distances("LOX", "METHANE", site())["flags"])
     assert any("no oxygen spill" in f for f in H.distances("LOX", "IPA", site(spill=None))["flags"])
-    o = H.distances("LOX", "IPA", site(people=20.0, road=None))                 # one distance too short, one blank
+    o = H.distances("LOX", "IPA", site(ox_mass=900.0, fuel_mass=250.0, people=20.0, road=None))   # one distance too short, one blank
     assert o["verdict"] == "fail" and rows(o)["lox"]["status"] == "fail" and rows(o)["road"]["status"] == "not checked"
 
 
@@ -371,11 +436,11 @@ def test_hazard_task_and_cli(tmp_path, capsys):
     from bsep_sim.cli import main
     from bsep_sim.server import inputs, tier3
     cfg = io.load(DEMO)
-    assert tier3.TASKS["stand_hazard"](cfg, dict(example=True), None)["verdict"] == "ok" and tier3.TASKS["stand_hazard"](cfg, {}, None)["verdict"] == "not checked"
+    assert tier3.TASKS["stand_hazard"](cfg, dict(example=True), None)["decides"] and tier3.TASKS["stand_hazard"](cfg, {}, None)["verdict"] == "not checked"
     for bad in (dict(ox_mass=-1.0), dict(ox_mass=1e6, fuel_mass=1.0), dict(ox_mass=5.0, spill=6.0)):
         with pytest.raises(inputs.InputError):
             tier3.TASKS["stand_hazard"](cfg, dict(site=bad), None)
-    assert main(["hazard", str(DEMO), "--ox", "90", "--fuel", "25", "--people", "150", "-o", str(tmp_path)]) == 0
+    assert main(["hazard", str(DEMO), "--ox", "900", "--fuel", "250", "--people", "150", "-o", str(tmp_path)]) == 0
     assert json.loads((tmp_path / "hazard.json").read_text(encoding="utf-8"))["result"]["verdict"] == "fail" and "NOT CHECKED" in capsys.readouterr().out
 
 

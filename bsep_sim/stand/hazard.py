@@ -20,6 +20,9 @@ EQUIVALENT.update({k: 0.10 for k in ("IPA", "ETHANOL", "METHANOL", "RP1", "RP-1"
 FRAGMENT = ((100.0, 670.0), (30000.0, 1250.0))                      # Table 7-3: (up to lb of equivalent, distance to buildings in ft)
 ROAD = 0.6                                                          # Table 7-3 note d
 O2_AIR, O2_LIMIT = 0.2095, 0.235                                    # dry air; section 5 of the standard: free entrance between 19.5 and 23.5 %
+GUIDE_LB = 100.0                                                    # Tables 7-2 note f and 7-3 note e: up to here the distance is set case by case
+STORE_LB = 500.0                                                    # Table 7-1 note e: only for more than one shipping container, 55 gal or 500 lb
+AUTHORITY = "the site's safety authority"
 TABLE = Path(__file__).resolve().parents[2] / "data" / "extracted" / "stand" / "19960021046_table7_1_lox_storage.csv"
 
 
@@ -79,11 +82,15 @@ def spill(kg, T, p):
 
 
 def distances(oxidiser, fuel, s: Site):
-    flags, rows, out = [], [], dict(source=SOURCE, oxidiser=oxidiser, fuel=fuel, factor=None, total=None, equivalent=None, blast=None, fragment=None, spill=None)
+    flags, rows, out = [], [], dict(source=SOURCE, oxidiser=oxidiser, fuel=fuel, factor=None, total=None, equivalent=None, blast=None, fragment=None, spill=None, decides=None)
 
-    def add(key, name, need, have, why):
-        st = "not checked" if need is None or have is None else "ok" if have >= need else "fail"
+    def add(key, name, need, have, why, guide=False):
+        """guide: the standard gives no distance for this amount, `need` is what its table shows for more."""
+        st = "not checked" if guide or need is None or have is None else "ok" if have >= need else "fail"
         rows.append(dict(key=key, name=name, need=need, have=have, status=st, rule=why))
+        rows[-1]["guide"] = guide
+        if guide and need is not None and have is not None and have < need:
+            flags.append(f"NOT CHECKED {name}: {have:.0f} m is less than the {need:.0f} m shown as a guide")
         if st == "fail":
             flags.append(f"DISTANCE {name}: {have:.0f} m is less than the {need:.0f} m of the table")
         elif have is None:
@@ -99,6 +106,7 @@ def distances(oxidiser, fuel, s: Site):
     if gone:
         flags.append("NOT CHECKED: the mass of " + " and of ".join(gone) + " on the stand is not entered. Count everything in the tanks and lines, more than one burn takes")
     build = road = store = None
+    small = False
     if f is not None and not gone:
         total = s.ox_mass + s.fuel_mass
         W = f * total / LB
@@ -107,22 +115,30 @@ def distances(oxidiser, fuel, s: Site):
         build = max(b, frag or 0.0) * FT
         road, store = ROAD * build, (9.0 if s.barricade else 18.0) * W ** (1 / 3) * FT
         out.update(factor=f, total=total, equivalent=W * LB, blast=b * FT, fragment=None if not frag else frag * FT)
-        if W <= 100.0:
-            flags.append(f"DECISION: {W * LB:.0f} kg of explosive equivalent is below 45 kg. For such small amounts the standard leaves the distance to the site's safety authority. The table value is shown as a guide")
+        small = W <= GUIDE_LB
+        if small:
+            out["decides"] = AUTHORITY
+            flags.append(f"NOT CHECKED: {W * LB:.1f} kg of explosive equivalent is not above 45 kg (100 lb). For such amounts the standard gives no distance: it has to be set for this site by {AUTHORITY} "
+                         "(Table 7-2 note f, Table 7-3 note e). The table values are shown as a guide")
         if not s.fragments:
             flags.append("Fragments are left out, which the standard allows only for propellants held by thin casings or by none. A pressurised tank or a chamber does throw fragments")
         if str(fuel).upper() in ("METHANE", "CH4"):
             flags.append("The factor for methane is that of hydrocarbons in general. Large tests with oxygen and methane are recent and are not in this standard")
     why = "blast" if not s.fragments else "the larger of blast and fragments"
-    add("people", "people without shelter and buildings in use", build, s.people, why)
-    add("road", "public road or path", road, s.road, "60 % of the distance to buildings")
-    add("store", "next stand or propellant store", store, s.store, ("9" if s.barricade else "18") + " W^(1/3) ft, against an explosion passed on by blast. People at this distance can be badly hurt")
+    add("people", "people without shelter and buildings in use", build, s.people, why, small)
+    add("road", "public road or path", road, s.road, "60 % of the distance to buildings", small)
+    add("store", "next stand or propellant store", store, s.store, ("9" if s.barricade else "18") + " W^(1/3) ft, against an explosion passed on by blast. People at this distance can be badly hurt", small)
     if lox and s.ox_mass is not None:
         need, given = lox_store(s.ox_mass), [x for x in (s.people, s.road, s.store) if x is not None]
         near = min(given, default=None)
         if len(given) < 3 and near is not None and near >= need:
             near = None                                         # one of the three is blank, so the nearest is not known
-        add("lox", "oxygen alone, to buildings, roads and fuel", need, near, "Table 7-1, for storage with the fuel elsewhere. Needs all three distances")
+        few = s.ox_mass / LB <= STORE_LB
+        if few:
+            out["decides"] = AUTHORITY
+            flags.append(f"NOT CHECKED: {s.ox_mass:g} kg of oxygen is out of range of the storage table, which holds for more than one 55 gal drum or 227 kg (500 lb) cylinder (Table 7-1 note e). "
+                         f"How a smaller amount is stored is for {AUTHORITY} to say")
+        add("lox", "oxygen alone, to buildings, roads and fuel", need, near, "Table 7-1, for storage with the fuel elsewhere. Needs all three distances", few)
     if s.spill is None:
         flags.append("NOT CHECKED: no oxygen spill is entered")
     elif lox:

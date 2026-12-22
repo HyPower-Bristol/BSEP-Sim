@@ -32,6 +32,9 @@ class WaterRun(BaseModel):
 
     @model_validator(mode="after")
     def _ok(self):
+        pc = CP.PropsSI("PCRIT", "Water")
+        if self.p_in >= pc:
+            raise ValueError(f"the water inlet pressure must be below {pc / BAR:.0f} bar abs, the critical pressure of water: above it there is no boiling point to stay under")
         if self.flow_high < self.flow_low:
             raise ValueError("flow_high must not be below flow_low")
         return self

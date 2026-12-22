@@ -118,7 +118,7 @@ def _record(name):
     from bsep_sim.stand import library as L
     if not name:
         raise ValueError("name a stand with --stand. On record: " + ", ".join(L.names()))
-    return L.read(name) if str(name).endswith((".yaml", ".yml")) else L.get(name)
+    return L.own(L.read(name)) if str(name).endswith((".yaml", ".yml")) else L.get(name)
 
 
 def _show(v, unit):
@@ -142,7 +142,7 @@ def _stand(a):
         return 0
     if a.action == "show":
         print(f"{rec.name}. {rec.notes}\n")
-        _table([dict(limit=k, value=str(v), source=rec.source.get(k, "")) for k, v in rec.limits.model_dump().items() if v is not None] or [dict(limit="none on record")])
+        _table([dict(limit=k, value=str(v), source=rec.source.get(k, "") or ("changed by the user" if k in rec.changed else "none")) for k, v in rec.limits.model_dump().items() if v is not None] or [dict(limit="none on record")])
         print("\nchannels:")
         _table([dict(quantity=k, channel=v) for k, v in rec.channels.items()] or [dict(quantity="none on record")])
         return 0
@@ -195,7 +195,8 @@ def _hazard(a):
     if o["equivalent"] is not None:
         print(f"{o['total']:g} kg of propellant counts as {o['equivalent']:.1f} kg of explosive ({100 * o['factor']:g} %)")
         print(f"distance for blast alone {o['blast']:.0f} m" + (f", for fragments {o['fragment']:.0f} m" if o["fragment"] else "") + "\n")
-    _table([dict(what=r["name"], needed_m=r["need"], entered_m=r["have"], state=r["status"]) for r in o["rows"]])
+    print(f"{o['verdict'].upper()}" + (f": the standard gives no distance for so little propellant, {o['decides']} has to decide" if o["decides"] and o["verdict"] != "fail" else "") + "\n")
+    _table([dict(what=r["name"], needed_m=r["need"], entered_m=r["have"], state=r["status"], note="guide only" if r["guide"] else "") for r in o["rows"]])
     if o["spill"]:
         q = o["spill"]
         print(f"\n{q['mass']:g} kg of oxygen gives {q['gas']:.1f} m3 of gas, enough to bring {q['mixed']:.0f} m3 of air to 23.5 % oxygen (a half ball of {q['radius']:.1f} m)")

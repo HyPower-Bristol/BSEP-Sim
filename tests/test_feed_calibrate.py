@@ -64,10 +64,10 @@ def test_a_known_line_comes_back(res, fs, liq):
     for s, (f, cda) in TRUE.items():
         r = o["sides"][s]
         assert r["factor"] == pytest.approx(f, rel=1e-6) and (r["cda"] is None if cda is None else r["cda"] == pytest.approx(cda, rel=1e-6))
-        assert r["held_out"] < 1.0 and all(abs(x["after"]) < 1.0 for x in r["rows"]) and r["source"] == "A; B"
+        assert r["held_out"] < 1.0 and all(abs(x["after"]) < 1.0 for x in r["rows"]) and r["source"] == dict(fuel="A; B (0.42 to 0.6 kg/s)", ox="A; B (0.504 to 0.72 kg/s)")[s] and r["flow"][0] == pytest.approx(0.7 * r["flow"][1])
     assert [c["ratio"] for c in o["checks"]] == pytest.approx([1.0, 1.0], abs=1e-6)
     new = FeedSystem(**o["system"])
-    assert new.fuel.line_factor_source == "A; B" and new.ox.line[-1].cda == pytest.approx(1.6e-5) and new.ox.line[-1].source == "A; B" and new.fuel.line == fs.fuel.line
+    assert new.fuel.line_factor_source.startswith("A; B (") and new.ox.line[-1].cda == pytest.approx(1.6e-5) and new.ox.line[-1].source.startswith("A; B (") and new.fuel.line == fs.fuel.line
     b = o["sides"]["fuel"]["budget"]["dp_line"]
     pipe_rise = liq["fuel"].rho * fs.accel * sum(p.dz for p in fs.fuel.line if p.kind == "pipe")
     assert b["after"] - pipe_rise == pytest.approx(1.3 * (b["before"] - pipe_rise), rel=1e-9)
@@ -119,6 +119,26 @@ def test_blanks_and_bad_readings_are_said(res, fs, liq):
             FirePoint(**{**dict(mdot=0.6, p_tank=56e5, p_engine=55e5), **bad})
 
 
+def test_an_implausible_factor_is_refused_or_flagged(res, fs, liq):
+    o = run(res, fs, Fire(name="A", fuel=FirePoint(mdot=0.6, p_tank=56.5e5, p_engine=20e5)))
+    r = o["sides"]["fuel"]
+    assert r["rows"][0]["factor"] > 20 and r["factor"] is None and any(x.startswith("CALIBRATION fuel") and "more than the 20" in x for x in o["flags"])
+    assert FeedSystem(**o["system"]).fuel.line_factor == 1.0                                 # the file it writes loads again
+    o = run(res, fs, made(fs, liq, "A", 1.0, ("fuel",), p_engine=54e5))
+    assert 2 < o["sides"]["fuel"]["factor"] < 20 and any(x.startswith("NOT CHECKED fuel") and "wrong reading" in x for x in o["flags"])
+    good = run(res, fs, made(fs, liq, "A", 1.0))
+    assert not any("wrong reading" in x or "is used at" in x for x in good["flags"])
+    with pytest.raises(ValueError):
+        K.apply(fs, dict(fuel=dict(factor=36.6, cda=None, source="A", orifice=None)))
+
+
+def test_the_flow_range_of_the_factor_is_said(res, fs, liq):
+    o = run(res, fs, made(fs, liq, "A", 0.1, ("fuel",)))
+    r = o["sides"]["fuel"]
+    assert r["flow"] == pytest.approx([0.06, 0.06]) and r["source"] == "A (0.06 kg/s)" and FeedSystem(**o["system"]).fuel.line_factor_source == "A (0.06 kg/s)"
+    assert any(x.startswith("NOT CHECKED fuel: the factor comes from 0.06 kg/s and is used at 0.602 kg/s") for x in o["flags"])
+
+
 def test_a_venturi_line_is_not_calibrated(res, fs, liq):
     from bsep_sim.feed.spec import Venturi
     line = list(fs.fuel.line) + [Venturi(d_throat=4e-3, cd=0.95)]
@@ -165,7 +185,7 @@ def test_cli_tasks_and_a_reduced_fire(tmp_path, capsys):
     a = ["feed", str(DEMO), "--example", "--fire-csv", str(tmp_path / "fire.csv"), "-o", str(tmp_path)]
     assert main(a + ["--p-amb", "1.0", "--tank-fuel", "56.5"]) == 0
     r = json.loads((tmp_path / "feed_calibration.json").read_text(encoding="utf-8"))["sides"]
-    assert set(r) == {"fuel"} and r["fuel"]["source"] == "fire" and r["fuel"]["rows"][0]["mdot"] == pytest.approx(0.6)
+    assert set(r) == {"fuel"} and r["fuel"]["source"] == "fire (0.6 kg/s)" and r["fuel"]["rows"][0]["mdot"] == pytest.approx(0.6)
     assert "NOT CHECKED" in capsys.readouterr().out
     assert main(a) != 0 and main(["feed", str(DEMO), "--example", "--calibrate"]) != 0
 

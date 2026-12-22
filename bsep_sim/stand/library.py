@@ -43,6 +43,7 @@ class StandRecord(_M):
     name: str = Field(min_length=1, max_length=60)
     limits: Limits = Field(default_factory=Limits)
     source: dict[str, str] = Field(default_factory=dict, description="where each limit comes from, by its name")
+    changed: list[str] = Field(default_factory=list, description="limits the user changed from the record this one started as")
     channels: dict[str, str] = Field(default_factory=dict, description="quantity -> channel of the stand")
     readings: Readings | None = Field(None, description="instruments with their ranges and stated errors")
     notes: str = Field("", max_length=2000)
@@ -84,6 +85,30 @@ def _demo():
 BUILT_IN = {"AEL J1": _ael_j1, "AEL J2": _ael_j2, "Demo stand": _demo}
 
 
+LIMIT_WORD = dict(p_fuel_max="fuel pressure", p_ox_max="oxidiser pressure", fuel_curve="fuel pressure against flow", ox_curve="oxidiser pressure against flow", mdot_fuel_max="fuel flow",
+                  mdot_ox_max="oxidiser flow", fuel_tank="fuel tank", ox_tank="oxidiser tank", fuel_start_stop="fuel lost to start and stop", ox_start_stop="oxidiser lost to start and stop", thrust_max="thrust")
+MADE_UP = "made up"
+
+
+def own(rec: StandRecord) -> StandRecord:
+    """The record with the limits a user changed set apart. A limit that still quotes the source of a built-in record but holds another value loses that
+    source and is listed in `changed`. A changed record does not keep the name of the built-in one."""
+    lim, source, changed = rec.limits.model_dump(), dict(rec.source), list(rec.changed)
+    name = rec.name
+    for n, make in BUILT_IN.items():
+        b = make()
+        was = b.limits.model_dump()
+        for k, v in lim.items():
+            same_name = rec.name == n
+            quoted = bool(source.get(k)) and source[k] == b.source.get(k) and source[k] != MADE_UP
+            if v != was[k] and (quoted or (same_name and source.get(k) == b.source.get(k))):
+                source.pop(k, None)
+                changed.append(k)
+        if rec.name == n and (lim != was or source != b.source or rec.channels != b.channels):
+            name = f"{n}, changed"
+    return rec.model_copy(update=dict(name=name, source=source, changed=sorted(set(changed))))
+
+
 def folder():
     from bsep_sim.server import inputs
     return inputs.DATA / "uploads" / "stands"
@@ -122,6 +147,7 @@ def save(rec: StandRecord):
     if rec.name in BUILT_IN:
         raise ValueError(f"{rec.name} is a built-in record: save it under another name")
     import yaml
+    rec = own(rec)
     f = _file(rec.name)
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(yaml.safe_dump(rec.model_dump(mode="json", exclude_none=True), sort_keys=False, allow_unicode=True), encoding="utf-8")
@@ -141,13 +167,17 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
     """A predicted fire (engine/offdesign.FirePrediction) against the record. rho: tank densities (fuel, oxidiser), kg/m3."""
     if not pred.ok:
         raise ValueError(f"this fire has no solution: {pred.infeasible}")
+    rec = own(rec)
     P, F, L = pred.performance, pred.feed, rec.limits
     pf, po = F["p_fuel_supply_required"], F["p_ox_supply_required"]
     rows, flags = [], []
 
     def add(what, key, value, limit, unit, floor=False):
         st = "not checked" if value is None or limit is None else "ok" if (value >= limit if floor else value <= limit) else "fail"
-        rows.append(dict(name=what, key=key, value=value, limit=limit, unit=unit, kind="min" if floor else "max", status=st, source=rec.source.get(key, "") if limit is not None else ""))
+        src = rec.source.get(key, "") if limit is not None else ""
+        if st == "ok" and not src:                          # a limit nobody can trace is no pass
+            st = "not checked"
+        rows.append(dict(name=what, key=key, value=value, limit=limit, unit=unit, kind="min" if floor else "max", status=st, source=src))
     add("Fuel delivery pressure", "p_fuel_max", pf, L.p_fuel_max, "Pa")
     add("Oxidiser delivery pressure", "p_ox_max", po, L.p_ox_max, "Pa")
     for s, name, need, m, c in (("fuel", "Fuel", pf, P["mdot_fuel"], L.fuel_curve), ("ox", "Oxidiser", po, P["mdot_ox"], L.ox_curve)):
@@ -160,7 +190,8 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
     add("Thrust", "thrust_max", P["thrust"], L.thrust_max, "N")
     for s, name, V, lost, m, r in (("fuel", "Fuel", L.fuel_tank, L.fuel_start_stop, P["mdot_fuel"], rho[0]), ("ox", "Oxidiser", L.ox_tank, L.ox_start_stop, P["mdot_ox"], rho[1])):
         t = None if V is None else (V * r - (lost or 0.0)) / m
-        rows.append(dict(name=f"{name} run time", key=f"{s}_tank", value=t, limit=burn, unit="s", kind="min", status="not checked" if t is None or burn is None else "ok" if t >= burn else "fail",
+        sure = lost is not None and rec.source.get(f"{s}_start_stop") and rec.source.get(f"{s}_tank")      # without the loss the time is too long, so only "fail" holds
+        rows.append(dict(name=f"{name} run time", key=f"{s}_tank", value=t, limit=burn, unit="s", kind="min", status="not checked" if t is None or burn is None else "fail" if t < burn else "ok" if sure else "not checked",
                          source=rec.source.get(f"{s}_tank", "") if V else ""))
         if V is not None and lost is None:
             flags.append(f"NOT CHECKED {s}: no loss to {'chill-down, ' if s == 'ox' else ''}start and stop is on record, so the run time is too long")
@@ -168,10 +199,13 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
             flags.append(f"NOT CHECKED {s}: the {lost:g} kg lost to start and stop has no source on record")
     if burn is None:
         flags.append("NOT CHECKED: no burn time is entered, so the tanks are not compared with it")
-    gap = [r["name"].lower() for r in rows if r["status"] == "not checked" and not (burn is None and r["key"].endswith("_tank") and r["value"] is not None)]
+    gap = [r["name"].lower() for r in rows if (r["value"] if r["key"].endswith("_tank") else r["limit"]) is None]
     if gap:
         flags.append(f"NOT CHECKED: {rec.name} has no limit on record for " + ", ".join(gap))
-    bare = [r["name"].lower() for r in rows if r["status"] in ("ok", "fail") and r["limit"] is not None and not r["source"]]
+    lost_source = [k for k in rec.changed if getattr(L, k) is not None and not rec.source.get(k)]
+    if lost_source:
+        flags.append("NOT CHECKED: changed by the user, so the source on record no longer covers it: " + ", ".join(LIMIT_WORD[k] for k in lost_source))
+    bare = [r["name"].lower() for r in rows if (r["value"] if r["key"].endswith("_tank") else r["limit"]) is not None and not r["source"] and r["key"] not in lost_source]
     if bare:
         flags.append("NOT CHECKED: no source is on record for the limit on " + ", ".join(bare))
     for r in rows:
@@ -192,7 +226,7 @@ def check(rec: StandRecord, pred, p_amb=P_STD, burn=None, fluids=("IPA", "LOX"),
         flags.append("The fire itself is " + ("over a limit of the engine: " + ", ".join(over) if over else "close to a limit of the engine") + ". See Predict fire")
     n = sum(r["status"] == "fail" for r in rows)
     verdict = "fail" if n else "not checked" if any(f.startswith("NOT CHECKED") for f in flags) else "ok"
-    return dict(stand=rec.name, verdict=verdict, rows=rows, channels={k: chan.get(k) for k in want}, flags=flags)
+    return dict(stand=rec.name, changed=rec.changed, verdict=verdict, rows=rows, channels={k: chan.get(k) for k in want}, flags=flags)
 
 
 def check_fire(hw, setting, rec: StandRecord, burn=None, pred=None):
