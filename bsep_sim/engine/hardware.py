@@ -10,7 +10,8 @@ does that on a Hardware.
 
 Rules held here:
   * every number carries its origin (`source` strings, or `designed` vs `measured`);
-  * a designed CdA is the design flow over sqrt(2 rho dp) at the design point, nothing more;
+  * a designed CdA is the design flow over the mass flux of the injector sizing at the design point: sqrt(2 rho dp) for a liquid, the
+    two-phase flux of bsep_sim.injector.n2o for N2O, so one injector has one area;
   * a measured CdA in a cold-flow fluid is carried to the propellant by the held model factor F
     (F = 1.000-1.003 for the held model); no hot-flow Reynolds or back-pressure effect is modelled;
   * limits are values with a cited source; where no source is held the limit is None and the check reports UNVALIDATED.
@@ -74,6 +75,11 @@ def orifice_dp(cda: float, rho: float, mdot: float) -> float:
     if not (cda > 0 and rho > 0 and mdot >= 0):
         raise ValueError("orifice_dp needs CdA > 0, rho > 0, mdot >= 0")
     return (mdot / cda) ** 2 / (2.0 * rho)
+
+
+def n2o_model(cfg) -> str:
+    """The two-phase flux model the injector of this config is sized with."""
+    return getattr(cfg.orifice_injector, "n2o_model", None) or getattr(cfg.injector, "n2o_model", None) or "nhne"
 
 
 # --- schema ------------------------------------------------------------------------------------------------------
@@ -252,7 +258,28 @@ class Hardware(_M):
         d = getattr(self, f"cda_{side}")
         if d is None:
             return None, "no CdA (none designed or measured)"
-        return d.value, f"{d.kind} CdA {d.value * 1e6:.2f} mm2 ({d.source or d.kind})"
+        old = side == "ox" and any("injector" in x for x in self.old_n2o_area())
+        return d.value, f"{d.kind} CdA {d.value * 1e6:.2f} mm2 ({d.source or d.kind})" + (". NOT CHECKED: earlier N2O formula, freeze it again" if old else "")
+
+    def old_n2o_area(self, injector=True) -> list[str]:
+        """Doubts about areas for N2O that an earlier version froze. The density of the vapour made them about three times too large, the
+        liquid formula up to a fifth too small. The file is never changed. injector False: the injector area in use comes from a measurement."""
+        o, d, out = self.config.operating, self.design, []
+        if o.oxidizer != "N2O" or o.ox_T is None:
+            return out
+        from bsep_sim.injector import n2o
+        c = self.cda_ox
+        if injector and self.as_built.cda_ox is None and c is not None and c.kind == "designed" and c.dp and "two-phase" not in c.source:
+            now = d.mdot_ox / n2o.flux(n2o_model(self.config), o.ox_T, d.pc + c.dp, d.pc, boil=True)
+            carried = c.source.startswith("carried")            # sized for another design, so this one cannot give the area
+            if carried or abs(c.value / now - 1.0) > 0.01:
+                out.append(("oxidiser injector", c.value, None if carried else now))
+        if self.orifice_cda_ox and d.dp_orifice_ox > 0:
+            now = d.mdot_ox / math.sqrt(2.0 * density("N2O", o.ox_T, o.ox_p or o.pc * 1.2) * d.dp_orifice_ox)
+            if abs(self.orifice_cda_ox / now - 1.0) > 0.01:
+                out.append(("oxidiser orifice", self.orifice_cda_ox, now))
+        return [f"NOT CHECKED: the {name} area in this hardware file ({v * 1e6:.2f} mm2) was frozen by an earlier version with another N2O formula. "
+                + ("" if now is None else f"The same design gives {now * 1e6:.2f} mm2 now. ") + "Freeze it again" for name, v, now in out]
 
     def as_built_config(self):
         """(EngineConfig, notes): the frozen config with the measured channel width, height, wall thickness and Ra of the as-built
@@ -432,7 +459,7 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
     contour_csv: import a hot-wall contour (CSV x, r or an ASCII DXF) instead of the parametric one. The throat radius, area ratio,
     contraction and L* in the stored config are then those of the table.
     cda_fuel / cda_ox: m2 (or CdAValue). None = designed from the config's feed block (design flow over
-    sqrt(2 rho dp_inj), dp_inj = dp_inj_over_pc x Pc, rho at the injector inlet); None without a feed block = unknown
+    sqrt(2 rho dp_inj), dp_inj = dp_inj_over_pc x Pc, rho at the injector inlet, or over the two-phase flux for N2O); None without a feed block = unknown
     (predictions then need the jacket outlet pressure from the crew)."""
     from bsep_sim.engine.analysis import EngineResult
     res = source if isinstance(source, EngineResult) else design_result
@@ -470,6 +497,12 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
         if f is None:
             return None
         dp = dp_ratio * o.pc
+        if side == "ox" and o.oxidizer == "N2O":
+            from bsep_sim.injector import n2o
+            m = n2o_model(cfg)
+            G = n2o.flux(m, ox_T, o.pc + dp, o.pc, boil=True)
+            return CdAValue(value=mdot / G, kind="designed", fluid="N2O", T=ox_T, dp=dp,
+                            source=f"design flow {mdot:.4g} kg/s, dp {dp / 1e5:.3g} bar = {dp_ratio:g} Pc, two-phase N2O flux {G:.0f} kg/m2 s ({m.upper()})")
         return CdAValue(value=mdot / math.sqrt(2.0 * rho * dp), kind="designed",
                         fluid=o.fuel if side == "fuel" else o.oxidizer,
                         dp=dp, source=f"design flow {mdot:.4g} kg/s, dp {dp / 1e5:.3g} bar = {dp_ratio:g} Pc, rho {rho:.1f} kg/m3")

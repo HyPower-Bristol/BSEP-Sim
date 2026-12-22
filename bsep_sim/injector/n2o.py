@@ -17,9 +17,10 @@ expected in thin plates).
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
 import CoolProp.CoolProp as CP
-from scipy.optimize import minimize_scalar
+from scipy.optimize import brentq, minimize_scalar
 
 from bsep_sim.props import n2o
 
@@ -86,6 +87,24 @@ def flux(model, T1, p1, p2, critical=True, boil=False):
         raise ValueError(f"N2O at {T1:.1f} K has a vapour pressure of {n2o.psat(T1) / 1e5:.1f} bar: there is no liquid at the {p1 / 1e5:.1f} bar ahead of the hole")
     return {"spi": lambda: g_spi(T1, p1, p2), "hem": lambda: g_hem(T1, p1, p2, critical),
             "nhne": lambda: g_nhne(T1, p1, p2, critical)}[model]()
+
+
+P_TOP = 400e5                      # Pa, inside the 500 bar of the equation of state
+
+
+@lru_cache(maxsize=4096)
+def drop(g, T1, p2, model="nhne"):
+    """Pressure drop [Pa] over the holes that passes the mass flux g (Cd = 1) into p2: `flux` turned round. The flux rises with the inlet pressure.
+    An inlet below the vapour pressure passes the liquid left after boiling down, as in `size` with boil=True."""
+    if not (g > 0 and p2 > 0):
+        raise ValueError("N2O pressure drop needs a mass flux and a downstream pressure above 0")
+    miss = lambda p1: (flux(model, T1, p1, p2, boil=True) if p1 > p2 * (1 + 1e-5) else 0.0) - g             # noqa: E731
+    lo, hi = p2, min(1.2 * p2, P_TOP)
+    while miss(hi) < 0:
+        if hi >= P_TOP:
+            raise ValueError(f"no inlet pressure up to {P_TOP / 1e5:.0f} bar passes {g:.0f} kg/(m2 s) of N2O through these holes")
+        lo, hi = hi, min(1.5 * hi, P_TOP)
+    return float(brentq(miss, lo, hi, xtol=1.0, rtol=1e-10)) - p2
 
 
 def all_models(T1, p1, p2):

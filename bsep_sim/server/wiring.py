@@ -284,7 +284,7 @@ def hardware_get(cfg, p, ctx):
         raise inputs.InputError([dict(path="name", message=f"no hardware file {name!r}")])
     h = hw.Hardware.load(f)
     return dict(task="hardware_get", name=name, hardware=h.name, as_built=json.loads(h.as_built.model_dump_json()), frozen_from=h.frozen_from, notes=h.notes,
-                throat_basis=h.throat_basis, r_t=h.r_t, has_contour=h.config.chamber.contour_xr is not None)
+                throat_basis=h.throat_basis, r_t=h.r_t, flags=h.old_n2o_area(), has_contour=h.config.chamber.contour_xr is not None)
 
 
 def _opt(v, scale=1.0):
@@ -342,7 +342,7 @@ def hardware_save(cfg, p, ctx):
     ctx.progress(0.95, "writing the file")
     f.parent.mkdir(parents=True, exist_ok=True)
     h.save(f)
-    return dict(task="hardware_save", name="upload:" + name, path=str(f.relative_to(_data().parent)).replace("\\", "/"), throat_basis=h.throat_basis,
+    return dict(task="hardware_save", name="upload:" + name, path=str(f.relative_to(_data().parent)).replace("\\", "/"), throat_basis=h.throat_basis, flags=h.old_n2o_area(),
                 notes=[h.effective_cda("fuel")[1], h.effective_cda("ox")[1]], has_contour=h.config.chamber.contour_xr is not None)
 
 

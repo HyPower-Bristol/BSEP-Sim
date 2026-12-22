@@ -63,9 +63,24 @@ Vapour pressures: the IPA equation of state of this project, CoolProp for the re
 
 of the mass is vapour. The flow given is that of the liquid alone. At 15 C and 36 bar, 10 % of the mass and half of the volume is vapour, so holes sized this way are too small. Raise the tank pressure with a pressurant, cool the N2O, or cold-flow the injector.
 
-Fixed hardware ([test day](test-day.md)) takes both propellants as liquids. A fire where one boils or is a gas reads NOT CHECKED. Earlier versions used the density of the vapour for N2O below its vapour pressure there (91 instead of 877 kg/m³ at 36 bar), which made the frozen injector area three times too large.
+## <a id="one-area"></a>One area for one injector
 
-Checked at 1.1, 1.0 and 0.8 times the vapour pressure at 293.15 K in `tests/test_injector_boiling.py`, with the vapour share worked by hand from the saturation enthalpies.
+Fixed hardware ([test day](test-day.md)) freezes the area of an N2O injector with the same two-phase flux as the sizing above, CdA = flow / G, so it is the drilled area times Cd. A fire turns the flux round for the pressure drop at its own flow (`injector/n2o.py`, `drop`). LOx and the fuel keep the liquid formula. A fire where one of them boils or is a gas reads NOT CHECKED, and so does N2O that has boiled before the holes.
+
+| 2 kN N2O and IPA example, 15 C, 36 to 30 bar, 0.7957 kg/s | Frozen CdA |
+|---|---|
+| first version: density of the vapour, 91 kg/m³ | 76.28 mm² |
+| second version: liquid formula, 877 kg/m³ | 24.53 mm² |
+| now: two-phase flux, 27720 kg/(m² s) | 28.71 mm² |
+| the drilled holes, 43.50 mm² at Cd 0.66 | 28.71 mm² |
+
+**Files saved before.** A hardware file is a record and is never changed. A file that holds one of the earlier areas is found by the source text saved with the area and by the area the same design gives now. Every fire, map, plan and cold-flow table on it reads NOT CHECKED with both areas. To clear it freeze it again: open the design, choose Start a new record on the As-built hardware page and save it under a new name, or call `freeze(config).save(path)`. A measured CdA in the as-built block replaces the frozen area, so such a file has no warning.
+
+The chug screen takes the pressure drop as that of a liquid. A choked two-phase flow does not follow the chamber pressure, and that is not modelled.
+
+By hand in `tests/test_injector_boiling.py`: the flux from the saturation tables alone, with the largest of 4000 outlet pressures, within 0.2 %.
+
+Boiling is checked at 1.1, 1.0 and 0.8 times the vapour pressure at 293.15 K in `tests/test_injector_boiling.py`, with the vapour share worked by hand from the saturation enthalpies.
 
 ## Hazards and warnings (every N2O run)
 

@@ -593,7 +593,7 @@ def cold_flow(cfg, p, ctx):
     T = float(p.get("T", 293.15))
     rows = od.cold_flow(h, fl[0], fl[1], T, [float(v) * 1e5 for v in dps])
     return dict(task="cold_flow", hardware=h.name, fluids=fl, T=T, rows=rows, injector_cda=dict(fuel=h.effective_cda("fuel")[0], ox=h.effective_cda("ox")[0]),
-                note="Each circuit alone, discharging to ambient. A water CdA is carried to the propellant by the held factor (1.000 to 1.003); no hot-flow effects.")
+                flags=h.old_n2o_area(), note="Each circuit alone, discharging to ambient. A water CdA is carried to the propellant by the held factor (1.000 to 1.003); no hot-flow effects.")
 
 
 def heat_spread(cfg, p, ctx):

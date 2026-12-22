@@ -52,7 +52,7 @@ The fuel injector sees the **hot** fuel from the jacket outlet, so its density (
 
 ## The file (`Hardware`)
 
-`freeze(config_or_result)` makes it: contour (the config's parametric one, or an imported `x, r` CSV: `freeze(cfg, contour_csv=..., contour_unit="mm")`), channels, liner, gas-side basis, injector CdA of each side (designed: design flow over sqrt(2 rho dP) at the design point), line and orifice losses, silica assumption, stand and limits with sources. `Hardware.save/load` are YAML. Edit the `as_built` block after measuring:
+`freeze(config_or_result)` makes it: contour (the config's parametric one, or an imported `x, r` CSV: `freeze(cfg, contour_csv=..., contour_unit="mm")`), channels, liner, gas-side basis, injector CdA of each side (designed: design flow over sqrt(2 rho dP) at the design point, or over the [two-phase flux](injector-n2o.md#one-area) for N2O), line and orifice losses, silica assumption, stand and limits with sources. `Hardware.save/load` are YAML. Edit the `as_built` block after measuring:
 
 - `throat_diameter`: measured throat; sets A_t for Pc.
 - `cda_fuel`, `cda_ox`: measured cold-flow CdA with fluid and temperature. A water CdA goes to the propellant through F = 1 (`cda_water_to_propellant`, held model: 1.000-1.003). Hot-flow Reynolds and back-pressure effects are not modelled.

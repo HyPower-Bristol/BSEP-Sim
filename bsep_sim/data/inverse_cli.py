@@ -86,6 +86,9 @@ def fire_filter(rec, hw, *, throat_d=None, injector=False, start=None, stop=None
         v, p = getattr(hw, f"cda_{side}"), mean(f"p_{side}_manifold")
         if not injector or p is None:
             continue
+        if fluid == "N2O":
+            notes.append("NOT CHECKED: the pressure ahead of the oxidiser injector is not used, because N2O passes the holes as two phases and the filter holds the liquid formula")
+            continue
         if v is None or T is None:
             notes.append(f"NOT CHECKED: the pressure ahead of the {'oxidiser' if side == 'ox' else 'fuel'} injector is not used, because {'the engine file has no CdA' if v is None else 'the temperature ahead of it was not measured'}")
             continue
@@ -101,8 +104,9 @@ def fire_filter(rec, hw, *, throat_d=None, injector=False, start=None, stop=None
 
 def csv_of(rec, columns):
     """Columns [(name, array)] against time, under lines that name the source."""
+    from bsep_sim.data.export import _plain
     out = io.StringIO()
-    out.write(f"# file: {rec.file.replace(',', ' ')}\n# sha256: {rec.sha256}\n")
+    out.write(f"# file: {_plain(rec.file)}\n# sha256: {rec.sha256}\n")
     w = csv.writer(out, lineterminator="\n")
     w.writerow([n for n, _ in columns])
     for row in zip(*(v for _, v in columns)):

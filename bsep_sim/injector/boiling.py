@@ -63,6 +63,11 @@ def check(fluid, T, p_in, pc, two_phase=False, as_gas=False):
     return dict(out, state=LIQUID, ok=True, text=f"{who} {bar}, below the {pc / 1e5:.1f} bar of the chamber: no boiling")
 
 
+def held(b):
+    """Does the flow formula of the fixed hardware cover this row of `check`? Liquid all the way, or N2O that boils in the holes (two-phase flux)."""
+    return b["state"] == LIQUID or (b["fluid"].upper() == "N2O" and b["state"] == HOLES and bool(b["ok"]))
+
+
 def injector(res, T_ox, T_fuel, p_ox, p_fuel, as_gas=()):
     """Both propellants of an engine at its injector. dict(ox=..., fuel=...)."""
     o = res.config.operating
