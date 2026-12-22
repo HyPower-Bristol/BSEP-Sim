@@ -1,0 +1,44 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Pages of the model-tree branches (issue #9): every branch has one, and what it names exists. tests/ui opens each in a browser and checks
+its input rows."""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+WEB = Path(__file__).resolve().parents[1] / "bsep_sim" / "web"
+JS = WEB / "cae" / "js"
+SRC = {p.name: p.read_text(encoding="utf-8") for p in JS.glob("*.js")}
+
+
+@pytest.fixture(scope="module")
+def data():
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    src = SRC["branch.js"]
+    view = src[src.index("  const V = "):src.index("  const css = ")]
+    js = (f"const ST = require({json.dumps(str(JS / 'state.js'))}), C = {{}};" + view
+          + "console.log(JSON.stringify({view: VIEW, tree: ST.TREE}))")
+    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+
+
+def test_every_branch_has_a_page(data):
+    ids = {k["id"] for g in data["tree"] for k in g["kids"] if g["stage"] != "igniter"}      # the igniter has no model yet
+    more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
+    assert {"2.7", "6.5", "6.6", "6.7"} <= more
+    ids |= more
+    assert ids - {"9.6"} == set(data["view"])      # 9.6 CAD parts opens a page of its own (cad.js)
+
+
+def test_pages_name_cards_and_wiki_pages_that_exist(data):
+    everything = "\n".join(SRC.values())
+    wiki = set(re.findall(r"^  '([^']+)': \[", (WEB / "js" / "wikimap.js").read_text(encoding="utf-8"), re.M))
+    for node, v in data["view"].items():
+        assert v["wiki"] and all(w in wiki for w, _ in v["wiki"]), node
+        for sec in v["secs"]:
+            assert f"'{sec}'" in everything.replace(SRC["branch.js"], "") or f'"{sec}"' in everything, (node, sec)

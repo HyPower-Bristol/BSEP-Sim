@@ -138,8 +138,14 @@ class _Const:
 
 
 
+R_T_DRAWN = (1e-5, 100.0)     # throat radius a contour is drawn for, m: far wider than any engine, to catch a slip in the inputs that set it
+
+
 def build_contour(cfg: EngineConfig, r_t: float):
     c = cfg.chamber
+    if not c.contour_xr and not R_T_DRAWN[0] <= r_t <= R_T_DRAWN[1]:      # said here, or the chamber length gets the blame
+        raise ValueError(f"the throat radius {'is' if c.r_t is not None else 'comes out at'} {r_t:.3g} m, outside {R_T_DRAWN[0]:g} to {R_T_DRAWN[1]:g} m: check "
+                         + ("the throat radius (chamber.r_t)" if c.r_t is not None else "the chamber pressure (operating.pc) and the thrust (chamber.thrust)"))
     if c.contour_xr:
         x, r = np.asarray(c.contour_xr, dtype=float).T
         i = int(np.argmin(r))
