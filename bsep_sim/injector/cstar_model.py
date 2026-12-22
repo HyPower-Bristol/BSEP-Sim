@@ -14,19 +14,25 @@ Chain
      atomiser correlations for a liquid sheet in a gas. They contain no liquid-liquid interaction between the LOx sheet
      and the fuel sheet of a coaxial element, which is the real atomisation mechanism of this element (UNVALIDATED).
      Primaries are not held; the constants are entered as published, from the correlation's standard citation.
-  2. Vaporisation, Priem-Heidmann physics (NASA TR R-67 constants and chart NOT held, so the generalised-length chart is
-     not reproduced): monodisperse drops at the SMD, D^2 law d(D^2)/dt = -K with Spalding B and the Ranz-Marshall
-     convective factor, K = 8 k_g/(rho_l cp_g) ln(1+B) (1 + 0.3 Re^0.5 Pr^(1/3)); drag by Schiller-Naumann; the gas is
-     accelerated by the vaporised mass, u_g(x) = mdot_vaporised(x)/(rho_g A_c). Integrated to the effective chamber
-     length L_eff = V_c/A_c = L*/CR. Vaporised ox and fuel fractions f_ox, f_f give a gas mixture ratio
+  2. Vaporisation, Priem's published spray model (NACA TN 3985, 4098, 3883). Each spray is five drop sizes with 20 % of
+     the mass each, at the 10, 30, 50, 70 and 90 % points of a log-normal mass distribution with geometric standard
+     deviation 2.3 (TN 3883: cold-flow sprays "about 2.3"). The mass median follows from the SMD by the log-normal
+     identity D_mm = SMD exp(0.5 ln^2 sigma_g). Each size follows d(D^2)/dt = -K, K = 8 k/(rho_l cp) ln(1+B)
+     (1 + 0.3 Re^0.5 Pr^(1/3)) (Nu = 2 + 0.6 Re^0.5 Pr^(1/3)), and dv/dt = (3/4) C_D rho u^2/(rho_l D) with
+     C_D = 27 Re^-0.84. Gas properties are the mantle means at (T_gas + T_drop)/2, half products and half vapour for
+     oxygen (TN 3883 appendix B); for the fuel the vapour share is left out (no published fit is held for IPA).
+     The gas is accelerated by the vaporised mass, u_g(x) = mdot_vaporised(x)/(rho_g A_c). Integrated to the effective
+     chamber length L_eff = V_c/A_c = L*/CR. Vaporised ox and fuel fractions f_ox, f_f give a gas mixture ratio
      MR_vap = MR f_ox/f_f and eta_vap = f_tot c*(MR_vap)/c*(MR), the form used by ROCCID-type tools (RocketIsp).
+     Drop heating is lumped into the vaporisation enthalpy (injection liquid to saturated vapour). Check: TN 3883
+     Fig 2(h), oxygen sprays, in tests/test_injector_cstar_model.py.
      Above the propellant critical pressure there is no latent heat; the model then evaluates B at 0.9 p_crit, where the
      latent heat is larger than the true one, so the vaporisation it gives is slower than the real one (a bound, not a
-     prediction). Gas properties are CEA chamber values.
+     prediction).
   3. Mixing, Rupe: element mixing efficiency E_m splits the gas into a rich and a lean stream, MR_lo = MR E_m,
      MR_hi = MR/E_m with the mass split that conserves MR (ROCCID/RocketIsp two-stream form); eta_mix = mass-weighted
-     c*(MR_i)/c*(MR). E_m is an INPUT: no Rupe correlation for liquid/liquid ox-centred swirl coax is held (Burick CR-120936,
-     Hulka & Schneider 1993 are missing primaries). The default 0.945 is the cold-flow uni-element 94-95 % reported for
+     c*(MR_i)/c*(MR). E_m is an INPUT: no Rupe correlation for liquid/liquid ox-centred swirl coax is held (Burick CR-120936
+     covers gas/liquid shear coax, Hulka & Schneider 1993 is a missing primary). The default 0.945 is the cold-flow uni-element 94-95 % reported for
      liquid/liquid swirl coax (Hulka & Jones 2010 text, NTRS 20100034924); hot-fire inter-element mixing is not covered.
 No constant is fitted to any c* measurement.
 """
@@ -41,7 +47,11 @@ from bsep_sim.injector import swirl as sw
 
 EM_COLD_FLOW = 0.945          # Hulka & Jones 2010 text: uni-element cold-flow Rupe E_m 94-95 % (liquid/liquid swirl coax)
 R_U = 8314.462618
+FAILS = ("c* efficiency model FAILS its held-out engine test (registry: injector_cstar): it over-predicts the measured "
+         "efficiency, so do not design to it. The input c* efficiency is what the analysis uses")
 P_CAP = 0.9                   # fraction of p_crit at which latent heat is evaluated above the critical pressure
+SIGMA_G = 2.3                 # NACA TN 3883 p 5: geometric standard deviation (mass, log-normal) of rocket sprays
+GROUP_Z = np.array([-1.2815516, -0.5244005, 0.0, 0.5244005, 1.2815516])    # normal deviates of the 10-30-50-70-90 % points
 LEF_A, LEF_B, LEF_P, LEF_Q = 4.52, 0.39, 0.25, 0.75    # Lefebvre two-term pressure-swirl SMD
 
 
@@ -121,16 +131,36 @@ class Gas:
 # 2. vaporisation
 # ----------------------------------------------------------------------------------------------------------
 
-def _drag_tau_cd(re):
-    return 24.0 / re * (1.0 + 0.15 * re ** 0.687) if re < 1000.0 else 0.44
+def mass_median(smd, sigma_g=SIGMA_G):
+    """Mass-median diameter of a log-normal spray with this Sauter mean: SMD exp(0.5 ln^2 sigma_g)."""
+    return smd * math.exp(0.5 * math.log(sigma_g) ** 2)
+
+
+def _tn3883(T):
+    """(cp, k, mu) of combustion products and of oxygen vapour at T [K], NACA TN 3883 appendix B, in its units (ratios only)."""
+    R = 1.8 * T
+    return ((0.2898 + 4.07e-5 * R, 1.3349e-7 + 3.4111e-10 * R, 5.5615e-7 + 1.4214e-9 * R),
+            (0.21333 + 2.2111e-5 * R, 2.6611e-7 + 3.4057e-10 * R, 2.2500e-7 + 1.1702e-9 * R))
+
+
+def mantle(liq: Liquid, gas: Gas) -> Gas:
+    """Gas state in the mantle round a drop: chamber gas properties carried to the mean of the gas and drop temperatures with
+    the TN 3883 temperature fits, and averaged with oxygen vapour for a LOx drop. T is the mean temperature."""
+    Tm = 0.5 * (gas.T + liq.T_s)
+    prod0, (prod, o2) = _tn3883(gas.T)[0], _tn3883(Tm)
+    share = 0.5 if liq.name == "LOx" else 0.0
+    cp, k, mu = (g * ((1.0 - share) * p + share * v) / p0
+                 for g, p, v, p0 in zip((gas.cp, gas.k, gas.mu), prod, o2, prod0))
+    return Gas(rho=gas.rho * gas.T / Tm, T=Tm, cp=cp, k=k, mu=mu, pr=cp * mu / k)
 
 
 def evap_constant(liq: Liquid, gas: Gas, re):
-    """K of d(D^2)/dt = -K [m2/s], D^2 law with Spalding B and Ranz-Marshall convection."""
-    B = gas.cp * (gas.T - liq.T_s) / liq.h_eff if liq.h_eff > 0 else float("inf")
-    if not math.isfinite(B):
+    """K of d(D^2)/dt = -K [m2/s], D^2 law with Spalding B and Ranz-Marshall convection, mantle-mean properties."""
+    m = mantle(liq, gas)
+    if liq.h_eff <= 0:
         return float("inf")
-    return 8.0 * gas.k / (liq.rho * gas.cp) * math.log1p(B) * (1.0 + 0.3 * math.sqrt(re) * gas.pr ** (1.0 / 3.0))
+    B = m.cp * (gas.T - liq.T_s) / liq.h_eff
+    return 8.0 * m.k / (liq.rho * m.cp) * math.log1p(B) * (1.0 + 0.3 * np.sqrt(re) * m.pr ** (1.0 / 3.0))
 
 
 @dataclass
@@ -141,8 +171,6 @@ class VapResult:
     fox: np.ndarray
     ffu: np.ndarray
     u_gas_end: float
-    t_end: float = 0.0
-    notes: list = field(default_factory=list)
 
     def length_for(self, frac, which="both"):
         """First x [m] at which the selected vaporised fraction reaches frac (None if never)."""
@@ -152,75 +180,58 @@ class VapResult:
 
 
 def vaporise(ox: Liquid, fu: Liquid, d_ox, d_fu, u0_ox, u0_fu, mdot_ox, mdot_fu, gas: Gas, A_c, L_eff,
-             dt_max=5e-6, max_steps=400000):
-    """Droplet vaporisation along the chamber for one monodisperse drop class per propellant (the same gas field
-    for both). Returns VapResult with fractions vaporised at L_eff and profiles against x."""
-    S = [d_ox ** 2, d_fu ** 2]
-    S0 = list(S)
-    u = [u0_ox, u0_fu]
-    liq = [ox, fu]
-    md = [mdot_ox, mdot_fu]
-    mtot = mdot_ox + mdot_fu
-    x, t = 0.0, 0.0
-    xs, fo, ff = [0.0], [0.0], [0.0]
-    ug = 0.0
+             sigma_g=SIGMA_G, step=0.05, max_steps=200000):
+    """March both sprays along the chamber in one gas field. d_ox, d_fu are Sauter means; sigma_g = 1 gives one drop size.
+    Returns VapResult with the fractions vaporised at L_eff and the profiles against x. Midpoint steps, each at most `step`
+    of the shortest drop life and 0.2 of a drag time."""
+    if not (u0_ox > 0 and u0_fu > 0):
+        raise ValueError("drop injection velocities must be > 0")
+    if not sigma_g >= 1.0:
+        raise ValueError("sigma_g must be >= 1")
+    z = GROUP_Z if sigma_g > 1.0 else np.zeros(1)
+    n = len(z)
+    pair = lambda a, b: np.repeat([float(a), float(b)], n)                       # noqa: E731
+    D0 = pair(mass_median(d_ox, sigma_g), mass_median(d_fu, sigma_g)) * np.tile(sigma_g ** z, 2)
+    md, rho_l = pair(mdot_ox, mdot_fu) / n, pair(ox.rho, fu.rho)
+    m_ox, m_fu = mantle(ox, gas), mantle(fu, gas)
+    K0 = pair(evap_constant(ox, gas, 0.0), evap_constant(fu, gas, 0.0)) / D0 ** 2
+    rho_m, mu_m = pair(m_ox.rho, m_fu.rho), pair(m_ox.mu, m_fu.mu)
+    pr3 = pair(m_ox.pr, m_fu.pr) ** (1.0 / 3.0)
+    s = np.where(np.isfinite(K0), 1.0, 0.0)                                      # (D/D0)^2 of each drop size
+    K0 = np.where(np.isfinite(K0), K0, 0.0)
+    u = pair(u0_ox, u0_fu)
+
+    def rates(s, u):
+        ug = float(np.sum(md * (1.0 - s ** 1.5))) / (gas.rho * A_c)
+        D = D0 * np.sqrt(np.where(s > 0, s, 1.0))
+        slip = np.maximum(np.abs(ug - u), 1e-9)
+        re = rho_m * slip * D / mu_m
+        tau = (4.0 / 3.0) * rho_l * D / (27.0 * re ** -0.84 * rho_m * slip)      # C_D = 27 Re^-0.84, TN 3985 eq 11
+        return ug, K0 * (1.0 + 0.3 * np.sqrt(re) * pr3), tau
+
+    x, xs, prof = 0.0, [0.0], [1.0 - s ** 1.5]
+    ug = rates(s, u)[0]
     for _ in range(max_steps):
-        fr = [1.0 - (s / s0) ** 1.5 if s > 0 else 1.0 for s, s0 in zip(S, S0)]
-        ug = (md[0] * fr[0] + md[1] * fr[1]) / (gas.rho * A_c)
-        dts = [dt_max]
-        new_S, new_u = list(S), list(u)
-        dxs = []
-        for i in range(2):
-            if S[i] <= 0:
-                new_S[i] = 0.0
-                new_u[i] = ug
-                dxs.append(ug)
-                continue
-            D = math.sqrt(S[i])
-            rel = abs(ug - u[i])
-            re = gas.rho * rel * D / gas.mu
-            K = evap_constant(liq[i], gas, re)
-            if not math.isfinite(K):
-                new_S[i], new_u[i] = 0.0, ug
-                dxs.append(ug)
-                continue
-            dts.append(0.05 * S[i] / K)
-            cd = _drag_tau_cd(max(re, 1e-9))
-            tau = (4.0 / 3.0) * liq[i].rho * D / (cd * gas.rho * max(rel, 1e-6))
-            dts.append(0.2 * tau)
-            dxs.append(u[i])
-        dt = max(min(dts), 1e-9)
-        for i in range(2):
-            if S[i] <= 0 or not math.isfinite(S[i]):
-                continue
-            D = math.sqrt(S[i])
-            rel = abs(ug - u[i])
-            re = gas.rho * rel * D / gas.mu
-            K = evap_constant(liq[i], gas, re)
-            new_S[i] = max(S[i] - K * dt, 0.0)
-            cd = _drag_tau_cd(max(re, 1e-9))
-            tau = (4.0 / 3.0) * liq[i].rho * D / (cd * gas.rho * max(rel, 1e-6))
-            new_u[i] = ug + (u[i] - ug) * math.exp(-dt / tau)
-        # position of the spray: the drop class carrying the larger unvaporised mass sets the front; use mass-weighted
-        m_left = [md[i] * (S[i] / S0[i]) ** 1.5 for i in range(2)]
-        w = sum(m_left)
-        xdot = (m_left[0] * 0.5 * (u[0] + new_u[0]) + m_left[1] * 0.5 * (u[1] + new_u[1])) / w if w > 1e-12 * mtot else ug
-        x += xdot * dt
-        t += dt
-        S, u = new_S, new_u
-        xs.append(x)
-        fo.append(1.0 - (S[0] / S0[0]) ** 1.5)
-        ff.append(1.0 - (S[1] / S0[1]) ** 1.5)
-        if x >= L_eff or (S[0] <= 0 and S[1] <= 0):
+        live = s > 0
+        if x >= L_eff * (1.0 - 1e-12) or not live.any():
             break
+        ug, K, tau = rates(s, u)
+        dt = np.minimum(step * s / np.maximum(K, 1e-300), np.where(np.abs(ug - u) > 0.01 * u, 0.2 * tau, np.inf))
+        dx = min(float((u * dt)[live].min()), L_eff - x)
+        h = dx / u
+        ug2, K2, tau2 = rates(np.where(live, np.maximum(s - 0.5 * h * K, 0.0), 0.0), ug + (u - ug) * np.exp(-0.5 * h / tau))
+        h = dx / np.maximum(ug + (u - ug) * np.exp(-0.5 * h / tau), 1e-9)
+        s = np.where(live, s - h * K2, 0.0)
+        s[s < 1e-3] = 0.0                                                        # last 0.003 % of a drop's mass
+        u = np.maximum(ug2 + (u - ug2) * np.exp(-h / tau2), 1e-9)
+        x += dx
+        xs.append(x)
+        prof.append(1.0 - s ** 1.5)
     else:
         raise RuntimeError("vaporise: step limit reached")
-    xs, fo, ff = np.array(xs), np.array(fo), np.array(ff)
-    if xs[-1] > L_eff and len(xs) > 1:                      # interpolate to L_eff
-        f_ox, f_fu = float(np.interp(L_eff, xs, fo)), float(np.interp(L_eff, xs, ff))
-    else:
-        f_ox, f_fu = float(fo[-1]), float(ff[-1])
-    return VapResult(f_ox, f_fu, xs, fo, ff, ug, t)
+    prof = np.array(prof)
+    fo, ff = prof[:, :n].mean(axis=1), prof[:, n:].mean(axis=1)
+    return VapResult(float(fo[-1]), float(ff[-1]), np.array(xs), fo, ff, ug)
 
 
 # ----------------------------------------------------------------------------------------------------------
@@ -292,7 +303,7 @@ class CstarPrediction:
 
 def predict(*, of, mdot_ox, mdot_fuel, ox: Liquid, fuel: Liquid, film_ox, film_fuel, angle_ox_deg, angle_fuel_deg,
             dp_ox, dp_fuel, mdot_el_ox, mdot_el_fuel, gas: Gas, A_c, L_eff, cstar_of, Em=EM_COLD_FLOW,
-            u0_ox=None, u0_fuel=None, L_star=None, n_elements=None, drop_scale=1.0) -> CstarPrediction:
+            u0_ox=None, u0_fuel=None, L_star=None, n_elements=None, drop_scale=1.0, sigma_g=SIGMA_G) -> CstarPrediction:
     """Low-level entry (SI). film_*: swirl film thickness [m]; angle_*: spray half-angle [deg]; mdot_el_*: per-element
     flow [kg/s]; u0_*: initial axial drop velocity [m/s] (default sqrt(2 dP/rho) cos(half angle), the inviscid film speed);
     drop_scale multiplies both SMDs (diagnostic: how coarse a spray the chamber length tolerates)."""
@@ -305,13 +316,13 @@ def predict(*, of, mdot_ox, mdot_fuel, ox: Liquid, fuel: Liquid, film_ox, film_f
         u0_ox = math.sqrt(2 * dp_ox / ox.rho) * math.cos(math.radians(angle_ox_deg))
     if u0_fuel is None:
         u0_fuel = math.sqrt(2 * dp_fuel / fuel.rho) * math.cos(math.radians(angle_fuel_deg))
-    v = vaporise(ox, fuel, d_ox, d_fu, u0_ox, u0_fuel, mdot_ox, mdot_fuel, gas, A_c, L_eff)
+    v = vaporise(ox, fuel, d_ox, d_fu, u0_ox, u0_fuel, mdot_ox, mdot_fuel, gas, A_c, L_eff, sigma_g)
     ev, mr_vap = eta_vap(of, v.f_ox, v.f_fuel, cstar_of)
     em = eta_mix(of, Em, cstar_of)
-    flags = ["drop size: Lefebvre pressure-swirl correlation applied to each circuit; no liquid-liquid sheet interaction "
+    flags = [FAILS, "drop size: Lefebvre pressure-swirl correlation applied to each circuit; no liquid-liquid sheet interaction "
              "(UNVALIDATED for an ox-centred coaxial element)",
-             "vaporisation: monodisperse drops at the SMD, gas properties at the chamber state, Priem-Heidmann physics "
-             "without the R-67 chart",
+             f"vaporisation: Priem's five-group log-normal spray, standard deviation {sigma_g:g} (NACA TN 3883), drop heating "
+             "lumped into the vaporisation enthalpy",
              f"E_m = {Em:g} is an input (no held correlation for liquid/liquid swirl coax)"]
     for lq in (ox, fuel):
         if lq.supercritical:
