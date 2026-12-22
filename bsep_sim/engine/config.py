@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
 from bsep_sim.feed.spec import FeedSystem
+from bsep_sim.igniter.spec import IgniterStage
 from bsep_sim.materials.liner import LINERS
 
 
@@ -530,6 +531,7 @@ class EngineConfig(_M):
     cooling: list[Cooling] | None = Field(None, min_length=1)
     feed: "Feed | None" = None
     feed_system: FeedSystem | None = Field(None, description="tanks, lines, valves and pressurant bottle (bsep_sim.feed); used by `bsep feed` only")
+    igniter: IgniterStage | None = Field(None, description="igniter and its timing (bsep_sim.igniter); used by `bsep igniter` only")
     structures: Structures | None = None
     film: Film | None = None
     deposit: Deposit | None = None
