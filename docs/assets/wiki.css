@@ -1,0 +1,153 @@
+/* Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* Wiki look on top of MkDocs Material. The app adds its own small stylesheet to the page after this one, so every selector here
+   starts with the colour-scheme attribute to stay in force there. Lengths in rem are Material's (1rem is 20 px). */
+
+[data-md-color-scheme=default]{
+  --md-default-bg-color:#fff;--md-default-fg-color:#1a1f26;--md-default-fg-color--light:#545e6b;--md-default-fg-color--lighter:#c9ced6;--md-default-fg-color--lightest:#e6e9ed;
+  --md-primary-fg-color:#fff;--md-primary-bg-color:#1a1f26;--md-primary-bg-color--light:#545e6b;
+  --md-accent-fg-color:#0a5f5f;--md-accent-fg-color--transparent:#0b75751a;--md-typeset-a-color:#0b6b6b;--md-typeset-color:#1a1f26;
+  --md-code-bg-color:#f3f5f7;--md-code-fg-color:#1a1f26;--md-footer-bg-color:#f3f5f7;--md-footer-bg-color--dark:#f3f5f7;
+  --md-footer-fg-color:#1a1f26;--md-footer-fg-color--light:#545e6b;--md-footer-fg-color--lighter:#545e6b;
+  --w-band:#f3f5f7;--w-line:#dde1e6;--w-rule:#8a94a1;--w-accent:#0b7575;
+  --w-ok:#1d7a33;--w-info:#1f5fb0;--w-warn:#8f5b00;--w-bad:#b3282e;
+}
+[data-md-color-scheme=slate]{
+  --md-default-bg-color:#15191e;--md-default-fg-color:#e4e8ed;--md-default-fg-color--light:#a3adb9;--md-default-fg-color--lighter:#48515c;--md-default-fg-color--lightest:#2b323a;
+  --md-primary-fg-color:#15191e;--md-primary-bg-color:#e4e8ed;--md-primary-bg-color--light:#a3adb9;
+  --md-accent-fg-color:#86d6d1;--md-accent-fg-color--transparent:#5fc2bc22;--md-typeset-a-color:#69c9c3;--md-typeset-color:#dfe4ea;
+  --md-code-bg-color:#1f252c;--md-code-fg-color:#e4e8ed;--md-footer-bg-color:#1b2026;--md-footer-bg-color--dark:#1b2026;
+  --md-footer-fg-color:#e4e8ed;--md-footer-fg-color--light:#a3adb9;--md-footer-fg-color--lighter:#a3adb9;
+  --w-band:#1f252c;--w-line:#303842;--w-rule:#6b7683;--w-accent:#5fc2bc;
+  --w-ok:#6cc781;--w-info:#83b4f2;--w-warn:#e0ae55;--w-bad:#f0898c;
+}
+[data-md-color-scheme]{--md-text-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--md-code-font:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --md-shadow-z1:none;--md-shadow-z2:0 4px 16px #0003}
+
+/* frame */
+[data-md-color-scheme] .md-grid{max-width:72rem;margin:0 auto}
+[data-md-color-scheme] .md-header{height:auto;background:var(--md-default-bg-color);color:var(--md-default-fg-color);border-bottom:1px solid var(--w-line);box-shadow:none}
+[data-md-color-scheme] .md-header__inner{height:2.6rem;padding:0 .2rem}
+[data-md-color-scheme] .md-header__title{font-size:.85rem;font-weight:650;line-height:2.6rem;margin-left:.2rem}
+[data-md-color-scheme] .md-header__button.md-logo{display:inline-block;padding:.2rem;margin:.2rem}
+[data-md-color-scheme] .md-header__button.md-logo img{height:.95rem;width:auto}
+[data-md-color-scheme] .md-search__form{height:1.7rem;border-radius:.2rem;background:var(--w-band);border:1px solid var(--w-line);box-shadow:none}
+[data-md-color-scheme] .md-search__input{font-size:.72rem;color:var(--md-default-fg-color)}
+[data-md-color-scheme] .md-search__input::placeholder,[data-md-color-scheme] .md-search__input+.md-search__icon{color:var(--md-default-fg-color--light)}
+[data-md-color-scheme] .md-search__icon[for=__search]{top:.25rem}
+[data-md-color-scheme] .md-search__icon svg{width:1.1rem;height:1.1rem}
+[data-md-color-scheme] .md-tabs{background:var(--md-default-bg-color);color:var(--md-default-fg-color);border-top:1px solid var(--w-line)}
+[data-md-color-scheme] .md-tabs__item{height:2rem;padding:0 .6rem}
+[data-md-color-scheme] .md-tabs__link{font-size:.72rem;margin-top:.5rem;opacity:1;color:var(--md-default-fg-color--light)}
+[data-md-color-scheme] .md-tabs__link:hover{color:var(--md-default-fg-color)}
+[data-md-color-scheme] .md-tabs__item--active{box-shadow:inset 0 -2px var(--w-accent)}
+[data-md-color-scheme] .md-tabs__item--active .md-tabs__link{color:var(--md-default-fg-color);font-weight:600}
+[data-md-color-scheme] .md-content{max-width:none}
+[data-md-color-scheme] .md-content__inner{margin-bottom:2rem}
+[data-md-color-scheme] .md-path__link{color:var(--md-default-fg-color--light)}
+[data-md-color-scheme] .md-footer{border-top:1px solid var(--w-line)}
+[data-md-color-scheme] .md-footer__title{font-size:.8rem}
+[data-md-color-scheme] :focus-visible{outline:2px solid var(--w-accent);outline-offset:2px}
+
+/* side navigation */
+[data-md-color-scheme] .md-nav{font-size:.68rem;line-height:1.35}
+[data-md-color-scheme] .md-nav__link{color:var(--md-default-fg-color--light)}
+[data-md-color-scheme] .md-nav__link:is(:hover,:focus){color:var(--md-default-fg-color)}
+[data-md-color-scheme] .md-nav__link--active,[data-md-color-scheme] .md-nav__item .md-nav__link--active{color:var(--w-accent);font-weight:600}
+@media (min-width:76.25em){
+  [data-md-color-scheme] .md-sidebar{width:12.6rem}
+  [data-md-color-scheme] .md-nav--lifted>.md-nav__list>.md-nav__item--active>.md-nav__link{display:none}
+  [data-md-color-scheme] .md-nav__item--nested>.md-nav__link{color:var(--md-default-fg-color)}
+}
+@media (max-width:76.2344em){
+  [data-md-color-scheme] .md-sidebar--primary{display:block;width:12.1rem}
+  [data-md-color-scheme] .md-nav--primary .md-nav__title{background:var(--w-band);color:var(--md-default-fg-color)}
+}
+@media (min-width:60em){[data-md-color-scheme] .md-sidebar--secondary:not([hidden]){display:block}}
+[data-md-color-scheme] .md-nav--secondary{border-left:1px solid var(--w-line)}
+[data-md-color-scheme] .md-nav--secondary .md-nav__title{font-weight:600;color:var(--md-default-fg-color)}
+
+/* text */
+[data-md-color-scheme] .md-typeset{font-size:.8rem;line-height:1.62;font-variant-numeric:normal}
+[data-md-color-scheme] .md-typeset h1{font-size:1.55rem;line-height:1.2;font-weight:650;letter-spacing:-.015em;color:var(--md-default-fg-color);margin:0 0 .9rem;text-wrap:balance}
+[data-md-color-scheme] .md-typeset h2{font-size:1.1rem;line-height:1.3;font-weight:650;letter-spacing:-.008em;margin:2.2rem 0 .6rem;padding-top:0;border-top:0}
+[data-md-color-scheme] .md-typeset h3{font-size:.88rem;line-height:1.4;font-weight:650;letter-spacing:0;margin:1.5rem 0 .4rem}
+[data-md-color-scheme] .md-typeset h4{font-size:.8rem;font-weight:650;margin:1.2rem 0 .3rem}
+[data-md-color-scheme] .md-typeset :is(p,ul,ol,dl){max-width:38rem}
+[data-md-color-scheme] .md-typeset :is(td,th,figcaption,.facts) :is(p,ul,ol){max-width:none}
+[data-md-color-scheme] .md-typeset dt{font-weight:650;margin-top:.8rem}
+[data-md-color-scheme] .md-typeset dd{margin:.1rem 0 0 1.2rem}
+[data-md-color-scheme] .md-typeset dd p{margin:0}
+[data-md-color-scheme] .md-typeset a{color:var(--md-typeset-a-color);text-decoration:underline;text-decoration-color:var(--md-default-fg-color--lighter);text-underline-offset:.18em}
+[data-md-color-scheme] .md-typeset a:hover{color:var(--md-accent-fg-color);text-decoration-color:currentColor}
+[data-md-color-scheme] .md-typeset a.headerlink{text-decoration:none}
+[data-md-color-scheme] .md-typeset code{font-size:.86em;border-radius:.15rem;padding:.08em .3em}
+[data-md-color-scheme] .md-typeset pre>code{font-size:.7rem;line-height:1.55;padding:.65rem .8rem;border:1px solid var(--w-line);border-radius:.2rem}
+[data-md-color-scheme] .md-typeset :is(h1,h2,h3,h4,a[id],li[id]){scroll-margin-top:5.4rem}
+[data-md-color-scheme] .md-typeset .lead{font-size:.95rem;line-height:1.55;color:var(--md-default-fg-color--light)}
+
+/* tables */
+[data-md-color-scheme] .md-typeset__table{padding:0 .8rem .3rem;margin:0}
+[data-md-color-scheme] .md-typeset table:not([class]){font-size:.71rem;line-height:1.45;border:0;border-top:1px solid var(--w-rule);border-bottom:1px solid var(--w-rule);border-radius:0;box-shadow:none;background:none;font-variant-numeric:tabular-nums}
+[data-md-color-scheme] .md-typeset table:not([class]) th{font-weight:600;color:var(--md-default-fg-color);background:var(--w-band);border-bottom:1px solid var(--w-rule);padding:.42rem .7rem;min-width:0;vertical-align:bottom}
+[data-md-color-scheme] .md-typeset table:not([class]) td{border-top:1px solid var(--w-line);padding:.42rem .7rem}
+[data-md-color-scheme] .md-typeset table:not([class]) tbody tr:first-child td{border-top:0}
+[data-md-color-scheme] .md-typeset table:not([class]) tbody tr:hover{background:none;box-shadow:none}
+
+/* summary table under the title of a theory or guide page */
+[data-md-color-scheme] .md-typeset .facts{margin:0 0 1.6rem}
+[data-md-color-scheme] .md-typeset .facts thead{display:none}
+[data-md-color-scheme] .md-typeset .facts :is(table,tbody){width:100%}
+[data-md-color-scheme] .md-typeset .facts .md-typeset__table{display:block}
+[data-md-color-scheme] .md-typeset .facts table:not([class]){display:table;border-color:var(--w-line)}
+[data-md-color-scheme] .md-typeset .facts td:first-child{width:6.6rem;color:var(--md-default-fg-color--light);white-space:nowrap}
+[data-md-color-scheme] .md-typeset .facts td:first-child a{color:inherit}
+[data-md-color-scheme] .md-typeset .rank{display:inline-block;font-size:.64rem;font-weight:600;line-height:1.5;padding:0 .35rem;border:1px solid currentColor;border-radius:.15rem;white-space:nowrap}
+[data-md-color-scheme] .rank.r5{color:var(--w-ok)}[data-md-color-scheme] .rank.r4{color:var(--w-info)}
+[data-md-color-scheme] .rank.r3,[data-md-color-scheme] .rank.r2{color:var(--w-warn)}[data-md-color-scheme] .rank.r1{color:var(--md-default-fg-color--light)}
+
+/* equations scroll inside their own box on a narrow screen */
+[data-md-color-scheme] .md-typeset div.arithmatex{overflow-x:auto;overflow-y:hidden;margin:1rem 0;padding:.1rem 0;max-width:38rem}
+[data-md-color-scheme] .md-typeset mjx-container[display=true]{margin:.2rem 0!important}
+
+/* figures */
+[data-md-color-scheme] .md-typeset figure{width:auto;max-width:100%;margin:1.4rem 0;text-align:left}
+[data-md-color-scheme] .md-typeset figure p{margin:0;max-width:none}
+[data-md-color-scheme] .md-typeset figure img{display:block;margin:0;border:1px solid var(--w-line);border-radius:.2rem}
+[data-md-color-scheme] .md-typeset figure.plot img{border:0}
+[data-md-color-scheme] .md-typeset figcaption{max-width:38rem;margin:.5rem 0 0;font-size:.7rem;line-height:1.5;font-style:normal;color:var(--md-default-fg-color--light)}
+[data-md-color-scheme=default] .md-typeset img[src$="-dark.svg"],[data-md-color-scheme=slate] .md-typeset img[src$="-light.svg"]{display:none}
+
+/* notes */
+[data-md-color-scheme] .md-typeset :is(.admonition,details){font-size:.76rem;border:1px solid var(--w-line);border-left:3px solid var(--w-info);border-radius:.15rem;box-shadow:none;background:none;padding:0 .8rem;max-width:38rem}
+[data-md-color-scheme] .md-typeset :is(.admonition,details).warning{border-left-color:var(--w-warn)}
+[data-md-color-scheme] .md-typeset :is(.admonition,details).danger{border-left-color:var(--w-bad)}
+[data-md-color-scheme] .md-typeset :is(.admonition-title,summary){background:none!important;font-weight:650;padding:.5rem 0 0;margin:0}
+[data-md-color-scheme] .md-typeset summary{padding:.5rem 1.4rem .5rem 0}
+[data-md-color-scheme] .md-typeset :is(.admonition-title,summary)::before{display:none}
+
+/* references */
+[data-md-color-scheme] .md-typeset ul.refs{list-style:none;margin:0;padding:0;font-size:.72rem;line-height:1.5}
+[data-md-color-scheme] .md-typeset ul.refs li{margin:0 0 .55rem;padding-left:1.2rem;text-indent:-1.2rem}
+[data-md-color-scheme] .md-typeset ul.refs li:target{background:var(--md-accent-fg-color--transparent)}
+
+/* home page: three starting points */
+[data-md-color-scheme] .md-typeset .starts{display:grid;grid-template-columns:repeat(3,1fr);gap:0 1.6rem;margin:1.6rem 0 2rem;border-top:1px solid var(--w-rule)}
+[data-md-color-scheme] .md-typeset .starts>div{padding:.8rem 0 0}
+[data-md-color-scheme] .md-typeset .starts h3{margin:0 0 .3rem}
+[data-md-color-scheme] .md-typeset .starts p{margin:.3rem 0;font-size:.76rem}
+
+/* inside the app's help panel */
+.in-app .md-source,.in-app .md-footer{display:none}
+
+@media (max-width:59.9844em){
+  [data-md-color-scheme] .md-typeset .starts{grid-template-columns:1fr;gap:.4rem}
+}
+@media (max-width:44.9844em){
+  [data-md-color-scheme] .md-typeset h1{font-size:1.3rem}
+  [data-md-color-scheme] .md-typeset h2{font-size:1rem}
+  [data-md-color-scheme] .md-typeset .facts table:not([class]) td{display:block;width:auto;padding:.15rem 0 .5rem}
+  [data-md-color-scheme] .md-typeset .facts table:not([class]) td:first-child{width:auto;padding:.5rem 0 0;font-size:.66rem}
+  [data-md-color-scheme] .md-typeset .facts td+td{border-top:0!important}
+}
+@media print{[data-md-color-scheme] .md-typeset{font-size:.62rem}}

@@ -1,0 +1,82 @@
+# Theory
+
+Each page here describes one model. It says what the model predicts, gives the equations with every symbol defined, states where the model is valid, and shows how it compares with other codes and with measurements.
+
+Three pages are in the final layout so far. They are [Ideal performance](thermochem-cea.md), [Gas-side convection](heat-gas-side.md) and [Regenerative cooling march](regen-cooling.md). The others hold the same information in an older, less regular form.
+
+## How the models fit together
+
+1. [Equilibrium chemistry](thermochem-cea.md) gives the gas temperature, its properties and the ideal performance.
+2. The throat is sized for the thrust, and the contour is drawn around it.
+3. The [cooling march](regen-cooling.md) balances the [heat from the gas](heat-gas-side.md) against conduction through the liner and convection into the coolant, station by station.
+4. [Wall stress and life](structures-chamber.md) are worked out from those temperatures and pressures.
+5. The [losses](nozzle-losses.md) are taken from the ideal performance to give the delivered value.
+6. The pressures are added up from the chamber back to the tanks.
+
+## Performance and nozzle
+
+| Model | Predicts |
+|---|---|
+| [Ideal performance (CEA)](thermochem-cea.md) | c\*, specific impulse, chamber temperature and gas properties |
+| [Delivered Isp losses](nozzle-losses.md) | specific impulse lost to divergence, the boundary layer and finite reaction rates |
+| [Throat discharge coefficient](nozzle-discharge.md) | real mass flow through the throat against the one-dimensional value |
+| [Bell contour by characteristics](nozzle-moc.md) | shape of a truncated ideal bell |
+| [Flow separation and side loads](nozzle-separation.md) | where the flow leaves the wall at sea level, and the force it makes |
+| [2-D nozzle flow (Euler)](fast-cfd.md) | wall pressure, thrust and flow field without viscosity |
+
+## Propellants and properties
+
+| Model | Predicts |
+|---|---|
+| [Propellant cards](propellants.md) | which propellants can be used, and for what |
+| [IPA thermodynamics](props-ipa.md) | density, enthalpy, heat capacity and saturation of IPA |
+| [IPA transport](props-ipa-transport.md) | viscosity and thermal conductivity of IPA |
+| [Oxygen](props-oxygen.md) | properties of liquid and supercritical oxygen |
+
+## Hot-gas heat transfer
+
+| Model | Predicts |
+|---|---|
+| [Gas-side convection (Bartz)](heat-gas-side.md) | heat flux from the gas to the wall. The default |
+| [Integral boundary layer](heat-gas-integral.md) | the same, with the history of the boundary layer from the injector |
+| [Euler-edge wall heat flux](fast-gas-wall.md) | the same, with the pressure from the 2-D flow |
+| [Gas radiation](heat-radiation.md) | radiation from water vapour and carbon dioxide |
+| [Hot-wall roughness](heat-roughness.md) | extra heat into a rough wall |
+| [Fuel film cooling](heat-film.md) | effect of a fuel film. Failed its validation as a wall-temperature credit |
+
+## Cooling jacket
+
+| Model | Predicts |
+|---|---|
+| [Regenerative cooling march](regen-cooling.md) | wall and coolant temperature and pressure along the engine |
+| [Supercritical oxygen coolant](heat-coolant-oxygen.md) | coolant-side heat transfer for LOx |
+| [Boiling and critical heat flux](heat-boiling.md) | margin to burn-out below the critical pressure |
+| [Channel roughness by orientation](heat-roughness-orientation.md) | friction of a printed channel from the angle of each face |
+| [Start-up and shutdown](transient-regen.md) | wall and coolant temperature against time |
+| [Survival screens](heat-survival-screens.md) | effect of a blocked channel, a coating, axial conduction and IPA decomposition |
+| [3-D channel sector](fast-cht-sector.md) | temperature in the metal around one channel |
+| [Coupled gas side and sector](fast-coupled.md) | the sector with a gas side that responds to it |
+| [Thermocouple placement](thermocouple.md) | what a sensor in the wall reads, and what that says about the hot face |
+
+## Structures and mass
+
+| Model | Predicts |
+|---|---|
+| [Chamber wall stress and life](structures-chamber.md) | yield, ratcheting and fires to failure |
+| [Proof, burst, buckling and creep](structures-survival.md) | margins at pressure test and in service |
+| [Mass, volumes and purge](mass-volumes.md) | dry mass, trapped coolant, fill and purge time |
+
+## Injector and stability
+
+| Model | Predicts |
+|---|---|
+| [Swirl element hydraulics](injector-swirl.md) | element size, discharge coefficient and spray angle |
+| [Predicted c\* efficiency](injector-cstar-model.md) | combustion efficiency from the element. Failed its one test against an engine |
+| [Orifices and N2O two-phase flow](injector-n2o.md) | flow of a liquid that flashes in the orifice |
+| [Combustion stability](stability.md) | chug screen and acoustic frequencies |
+
+## Vehicle
+
+| Model | Predicts |
+|---|---|
+| [Flight and vehicle](flight.md) | trajectory, stability, flutter and dispersion |

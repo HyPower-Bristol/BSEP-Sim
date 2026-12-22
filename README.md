@@ -10,9 +10,10 @@ the held residual next to the prediction. Error bands come only from those resid
 
 This is an alpha release. Interfaces and results can change between releases, and the release notes list every result that moved.
 
-The wiki is at <https://hypower-bristol.github.io/BSEP-Sim/>. It has one page per model with its equations, sources
-and validation, plus the feature status and the install guide. Its source is [docs/index.md](docs/index.md), and the
-same pages open inside the app from the Wiki button and from any number on screen.
+The wiki is at <https://hypower-bristol.github.io/BSEP-Sim/>. New users should start with the
+[design walkthrough](https://hypower-bristol.github.io/BSEP-Sim/guide/walkthrough/), which goes from a fresh install to a
+finished design report. The wiki also has a user guide, one page per model with its equations, sources and validation, and
+the feature status. Its source is [docs/index.md](docs/index.md), and the same pages open inside the app from the Wiki button and from any number on screen.
 
 ![The app at the cooling stage: the demo engine's jacket in 3-D, coloured by hot-wall temperature](docs/img/readme/app_cooling_3d.png)
 
@@ -201,8 +202,8 @@ The first is the fast subset. The second is the full suite and takes 10 to 20 mi
 mkdocs build
 ```
 
-The wiki (`docs/`, nav in `mkdocs.yml`) has one page per model with its sources and validation. Start at
-[docs/index.md](docs/index.md). `mkdocs build` makes the browsable copy the app opens. Open work is tracked in the GitHub issues.
+The wiki (`docs/`, nav in `mkdocs.yml`) holds the user guide, one page per model and the validation results. Start at
+[docs/index.md](docs/index.md), and read [Writing wiki pages](docs/reference/writing-pages.md) before changing it. `mkdocs build` makes the browsable copy the app opens. Open work is tracked in the GitHub issues.
 
 ## Contributing and licence
 
