@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def cfg(name="demo_3kN_40bar", chamber=None, feed=None, **top):
-    d = yaml.safe_load((ROOT / f"configs/{name}.yaml").read_text())
+    d = yaml.safe_load((ROOT / f"configs/{name}.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None)
     if d.get("cooling"):
         d["cooling"][0]["n_stations"] = 40
@@ -71,10 +71,10 @@ def test_cli_and_server_task(tmp_path, capsys):
     from bsep_sim import cli
     from bsep_sim.server import tier3
     p = tmp_path / "c.yaml"
-    p.write_text(yaml.safe_dump(cfg().model_dump(mode="json")))
+    p.write_text(yaml.safe_dump(cfg().model_dump(mode="json")), encoding="utf-8")
     assert cli.main(["rules", str(p), "--no-jacket", "-o", str(tmp_path / "r.csv")]) == 0
     out = capsys.readouterr().out
-    assert "above: Contraction ratio" in out and (tmp_path / "r.csv").read_text().startswith("check,value")
+    assert "above: Contraction ratio" in out and (tmp_path / "r.csv").read_text(encoding="utf-8").startswith("check,value")
 
     class Ctx:
         def progress(self, *a):
