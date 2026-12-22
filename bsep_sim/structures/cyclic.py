@@ -543,15 +543,6 @@ class Slice:
         return True
 
     # ---- derived
-    def hot_nodal_T(self):
-        return self.T
-
-    def mech_strain_gp(self):
-        n = self.ngp
-        e = self.G @ self.u
-        return np.stack([e[:n], e[n:2 * n], np.full(n, self.e0), e[2 * n:]], 1)
-
-
 # ------------------------------------------------------------------------------------------------ cell builder
 def facet_sets(m, w, t, h, clo):
     eps = 1e-12 * max(w, t, h)

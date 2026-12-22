@@ -9,10 +9,7 @@ report gives the area below the limit and the area below the limit less 3 deg, s
 """
 from __future__ import annotations
 
-import json
 import math
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -159,16 +156,6 @@ def support(stl, oh):
         out["volume_mm3"] += plan * h
         out["patches"].append(dict(at_xyz=q["at_xyz"], height_mm=round(float(h), 2), volume_mm3=round(plan * h, 2), on="part" if np.isfinite(t) else "plate"))
     return out
-
-
-def run_deep(stl, out_prefix, *, limit=45.0, axis="-z", samples=6000, reach=6.0, extra=()):
-    """tools/printability_check.py: thin walls, narrow gaps, closed voids. Returns its summary JSON."""
-    cmd = [sys.executable, "-X", "utf8", "-I", str(ROOT / "tools/printability_check.py"), str(stl), "--build", "nozzle_up", f"--axis={axis}", "--limit", str(limit), "--out", str(out_prefix),
-           "--no-plot", "--samples", str(samples), "--reach", str(reach), *extra]
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode:
-        raise RuntimeError("printability_check failed:\n" + (r.stdout + r.stderr)[-1500:])
-    return json.loads(Path(str(out_prefix) + "_summary.json").read_text(encoding="utf-8"))
 
 
 def row(name, value, limit, ok, note=""):

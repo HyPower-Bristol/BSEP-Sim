@@ -2275,17 +2275,6 @@ def repredict(hw: Hardware, setting: FireSetting, inferred: Inferred, **kw) -> F
     return pred
 
 
-def combine_inferred(items: list[Inferred]) -> Inferred:
-    """Several single-fire inferences -> one: eta_c* as (Pc not stored: use the per-fire values) mean; heat factor from
-    the latest fire. Kept simple on purpose: the source label lists every fire."""
-    if not items:
-        raise ValueError("nothing to combine")
-    last = items[-1]
-    return Inferred(source=" + ".join(i.source for i in items), heat_factor=last.heat_factor, heat_method=last.heat_method,
-                    eta_cstar=float(np.mean([i.eta_cstar for i in items if i.eta_cstar])) if any(i.eta_cstar for i in items) else None,
-                    cda_fuel=last.cda_fuel, cda_ox=last.cda_ox, flags=sum((i.flags for i in items), []))
-
-
 # --- command line (bsep fire | envelope | compare-fire | plan) --------------------------------------------------------
 
 def load_hardware(path) -> Hardware:
