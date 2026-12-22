@@ -158,7 +158,8 @@ def test_corrected_cfd_rows_hold_their_residuals():
     """The corrected channel and gas-side runs, values of docs/verification/external-benchmark-checks.md sections 8, 13 and 18."""
     s, h, d = entry("coolant_cht")
     b = next(r for r in d["runs"] if r["case"] == "tca_b_r2_silica30")
-    assert s == "FAILED" and "h_c does not agree: the CFD gives 1.40 to 1.65 times" in h and d["h_c_outside"] == ["tca_split_2p3x"]
+    assert s == "FAILED" and "the CFD gives 1.81 to 2.06 times the march" in h and "outside for 3 of 3 runs" in h and "same basis: 1.29 to 1.49" in h
+    assert [r["h_wetted_cfd_over_march"] for r in d["runs"]] == pytest.approx([39191.5 / 19032, 44024.1 / 23812, 39791.4 / 22035], rel=1e-3)
     assert b["dT_wg_max_K"] == pytest.approx(34.8, abs=0.1) and b["dp_pct"] == pytest.approx(-2.0, abs=0.1)
     assert all(r["balance_pct"] < 1.0 for r in d["runs"])
     s, _, d = entry("gas_side_cfd")
