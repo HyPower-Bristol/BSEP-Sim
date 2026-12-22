@@ -431,6 +431,14 @@ def write(tmp_path, cfg):
     return str(f)
 
 
+def test_the_example_with_a_hot_wall_ends_with_code_3_and_its_files(tmp_path, capsys):
+    """The wheel job of CI, the README and the install pages count on this, and on the demo that passes."""
+    from bsep_sim import cli
+    assert cli.main(["run", SMALL, "-o", str(tmp_path / "hot")]) == 3
+    assert "FAILED: Hot-wall temperature" in capsys.readouterr().out
+    assert set(io.RUN_FILES) <= {f.name for f in (tmp_path / "hot").iterdir() if f.stat().st_size}
+
+
 def test_exit_code_of_run_and_report(tmp_path, capsys):
     from bsep_sim import cli
     out = ["-o", str(tmp_path / "r")]

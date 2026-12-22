@@ -118,6 +118,10 @@ The second command writes `runs/demo_3kN_40bar_report/`, which holds:
 - `report.md` with `figures/*.svg`
 - `data/`, every CSV and JSON behind the numbers (stations, transient, start-up stress, injector, verification)
 
+The report ends with `FAILED: Transient: coolant bulk boiling` and exit code 3. This is a result of the demo engine, and
+the report is complete: after shutdown the hot wall boils the coolant left in the jacket, which the model does not cover.
+With `--quick` nothing fails and the code is 0.
+
 It takes about half a minute. `--quick` skips the transient and the residual band. The residual band needs held test
 data from other teams' fires, which is not published, so in this repository the report lists it as not evaluated.
 
@@ -188,7 +192,7 @@ Checks that could not run are listed and keep code 0, or give 3 with `--strict`
 ## Writing a config
 
 Start from `configs/demo_3kN_40bar.yaml` or `configs/example_1kN_50bar.yaml`. The 1 kN example has a comment on every
-block. Units are SI throughout: Pa, K, m, N, kg/s.
+block. Its hot wall is above its limit, so `bsep run` and `bsep report` end with exit code 3 for it. Units are SI throughout: Pa, K, m, N, kg/s.
 
 | Block | Needed for |
 |---|---|

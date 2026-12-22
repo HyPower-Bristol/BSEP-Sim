@@ -38,6 +38,8 @@ These come from `bsep run configs/demo_3kN_40bar.yaml`. The wall temperature is 
 
 Install it with the steps on the [install page](install.md). Then start from `configs/demo_3kN_40bar.yaml` or `configs/example_1kN_50bar.yaml`.
 
+Exit code 3 means that the case was solved and a check failed ([exit codes](models/design-report.md#exit-codes)). Both designs give it with `bsep report`: the 1 kN example because its hot wall is above its limit, and the demo because its coolant boils after shutdown. The demo passes with `--quick`, which leaves the transient out.
+
 ```
 bsep app              # the app in a desktop window
 bsep serve            # the same app in a browser at http://127.0.0.1:8765/cae/

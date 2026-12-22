@@ -5,7 +5,7 @@ Flags in the report text are passed through `bsep_sim/plain.py`, which turns cod
 One command turns an engine config into a design report:
 
 ```bash
-bsep report configs/demo_3kN_40bar.yaml          # runs/demo_3kN_40bar_report/
+bsep report configs/demo_3kN_40bar.yaml          # runs/demo_3kN_40bar_report/, exit code 3: the coolant boils after shutdown
 bsep report CONFIG --quick                       # no residual band, no transient (seconds, not a minute)
 ```
 
