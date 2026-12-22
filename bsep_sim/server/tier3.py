@@ -697,7 +697,11 @@ def study_payload(r, name=None, mtime=None):
             configs[str(i)] = r.apply(i)
         except Exception as e:      # noqa: BLE001 - one bad design must not hide the rest
             configs[str(i)] = dict(error=str(e))
-    return dict(name=name or sp.name, description=sp.description, mtime=mtime, engine=_study_engine(r), guard_label=compute.MELT_GUARD_LABEL, info=info, best_id=None if best_id is None else int(best_id),
+    try:
+        not_checked = r.not_checked()
+    except ValueError as e:                             # the stored base no longer loads
+        not_checked = [f"NOT CHECKED: the base design of this study does not load, so what its pressure limits leave out is not known ({str(e).splitlines()[0]})"]
+    return dict(name=name or sp.name, description=sp.description, mtime=mtime, not_checked=not_checked, engine=_study_engine(r), guard_label=compute.MELT_GUARD_LABEL, info=info, best_id=None if best_id is None else int(best_id),
                 melted_ids=sorted(int(i) for i in melted), melting_K=None if not md else md[0],
                 variables=[dict(path=v.path, label=v.title, unit=v.unit, scale=v.scale, low=v.low, high=v.high, kind=v.kind) for v in sp.variables],
                 objectives=[dict(metric=o.metric, sense=o.sense, case=o.case, label=o.label or o.metric, col=f"obj:{o.metric}@{o.case}") for o in sp.objectives],

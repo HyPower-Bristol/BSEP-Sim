@@ -96,6 +96,7 @@ const WIKIMAP = {
   'feed-trapped': ['models/feed-transient/#trapped', 'Liquid shut in between closed valves: pressure rise and relief.'],
   'manifold-shape': ['models/manifold-shape/#shape', 'Tapered ring manifold sized for even channel flows.'],
   'manifold-spread': ['models/manifold-shape/#spread', 'How ring pressure turns into uneven channel flows.'],
+  'supply-losses': ['models/supply-losses/#losses', 'Inlet fitting, manifolds and turns: what the jacket and injector drops leave out.'],
   'feed-calibration': ['models/feed-calibration/#factor', 'Line loss factor and orifice area from measured fires.'],
   'feed-calibration-test': ['models/feed-calibration/#left-out', 'How well the calibrated line predicts a fire that was left out.'],
   'sequence': ['models/sequence/#order', 'Order and times of a test, from the first purge to the last.'],

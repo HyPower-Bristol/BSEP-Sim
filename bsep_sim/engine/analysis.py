@@ -720,7 +720,8 @@ def _manifolds(res):
     pressure on at most 60 stations; outside that range dp follows the end-point power law and T_wg is held
     (flagged). Starved-channel dT_wg takes the channel gas side as unchanged (no inter-channel conduction): upper bound.
     The reported entry/exit dp is the mean branch dp beyond the channel's own (K_in, K_out and header losses between
-    the ring nodes); it is added to the feed budget."""
+    the ring nodes). The feed budget gets the loss from the inlet ports to the outlet ports less the channel's own, which adds the
+    flow round both rings and the head that sets it moving."""
     from bsep_sim.heat import manifold as mf
     cfg = res.config
     t_co = cfg.structures.closeout_thickness if cfg.structures and cfg.structures.closeout_thickness else 0.0
@@ -777,14 +778,14 @@ def _manifolds(res):
             if r.flags:
                 res.flags += [f"circuit {ic}, gamma {g}: {m}" for m in r.flags]
             mmin = float(r.m.min())
-            rows.append(dict(gamma=g, min=mmin / m_nom, max=float(r.m.max()) / m_nom, nonuni=r.nonuniformity,
+            rows.append(dict(gamma=g, dp_ports=r.dp_ports - dp_fun(m_nom), min=mmin / m_nom, max=float(r.m.max()) / m_nom, nonuni=r.nonuniformity,
                              dp=float((r.p_in.mean() - r.p_out.mean()) - dp_fun(m_nom)),
                              dT=float(np.interp(mmin, mch, Twg) - np.interp(m_nom, mch, Twg)), m=r.m / m_nom,
                              clamped=mmin < mch[0]))
         w = {"min": min(r_["min"] for r_ in rows), "max": max(r_["max"] for r_ in rows),
              "nonuni": max(r_["nonuni"] for r_ in rows), "dp": max(r_["dp"] for r_ in rows),
-             "dT": max(r_["dT"] for r_ in rows)}
-        c["dp_manifold"] = w["dp"]
+             "dT": max(r_["dT"] for r_ in rows), "dp_ports": max(r_["dp_ports"] for r_ in rows)}
+        c["dp_manifold"] = w["dp_ports"]
         c["manifold"] = dict(w, cases=rows)
         if any(r_["clamped"] for r_ in rows):
             res.flags.append(f"MANIFOLD circuit {ic}: starved channel below the 0.6 flow-factor range of the channel "
@@ -794,10 +795,10 @@ def _manifolds(res):
                              f"{w['nonuni']:.1%} > 5 % (worst over gammas {mc.gammas}); min/mean {w['min']:.3f}")
         worst = w if worst is None else {"min": min(worst["min"], w["min"]), "max": max(worst["max"], w["max"]),
                                          "nonuni": max(worst["nonuni"], w["nonuni"]),
-                                         "dp": max(worst["dp"], w["dp"]), "dT": max(worst["dT"], w["dT"])}
+                                         "dp": max(worst["dp"], w["dp"]), "dp_ports": max(worst["dp_ports"], w["dp_ports"]), "dT": max(worst["dT"], w["dT"])}
     if worst is not None:
         res.summary.update(manifold_min_over_mean=worst["min"], manifold_max_over_mean=worst["max"],
-                           manifold_dp_entry_exit_bar=worst["dp"] / 1e5, manifold_dT_wg_K=worst["dT"])
+                           manifold_dp_entry_exit_bar=worst["dp"] / 1e5, manifold_dp_ports_bar=worst["dp_ports"] / 1e5, manifold_dT_wg_K=worst["dT"])
         res.flags.append("manifold: 1-D ring-header network, tee momentum recovery bracketed by gamma (not "
                          "uncertainty); swirl, port jets, header curvature and inter-channel conduction not "
                          "modelled; no CFD or test cross-check: UNVALIDATED")
@@ -915,19 +916,21 @@ def _survival(res):
 
 
 def _budget(res):
-    o, f = res.config.operating, res.config.feed
-    for prop, deliv, dpi, lines, orf, mmax, mdot in (
-            ("fuel", f.p_fuel_delivery, f.dp_inj_over_pc_fuel, f.dp_lines_fuel, f.dp_orifice_fuel, f.mdot_fuel_max,
-             res.mdot_fuel),
-            ("ox", f.p_ox_delivery, f.dp_inj_over_pc_ox, f.dp_lines_ox, f.dp_orifice_ox, f.mdot_ox_max, res.mdot_ox)):
-        cool = FUEL_COOLANTS if prop == "fuel" else ("LOX",)
-        need = o.pc * (1 + dpi) + orf
-        jac = [c for c in res.circuits if c["cfg"].coolant in cool]
-        p_req = max([c["p_in"] + c.get("dp_manifold", 0.0) + (need - c["p_out"] if c["p_out"] < need else 0.0)
-                     for c in jac], default=need) + lines
+    """Supply pressure of both propellants (engine/supply.py): the rows in res.feed_budget, the totals in the summary."""
+    from bsep_sim.engine import supply
+    f = res.config.feed
+    res.feed_budget = supply.budget(res)
+    res.flags += supply.unused(res.config)
+    for prop, deliv, mmax, mdot in (("fuel", f.p_fuel_delivery, f.mdot_fuel_max, res.mdot_fuel),
+                                    ("ox", f.p_ox_delivery, f.mdot_ox_max, res.mdot_ox)):
+        b = res.feed_budget[prop]
+        p_req = b["p_required"]
         res.summary[f"{prop}_p_required"] = p_req
-        res.summary[f"{prop}_p_margin"] = deliv - p_req
-        if res.summary[f"{prop}_p_margin"] < 0:
+        res.summary[f"{prop}_p_margin"] = b["margin"]
+        res.summary[f"{prop}_p_not_included"] = float(len(b["missing"]))
+        res.flags += [x for x in ["FEED " + supply.missing_flag(prop, b["missing"]) if b["missing"] else None, *(f"FEED {n}" for n in b["notes"])]
+                      if x and x not in res.flags]
+        if b["margin"] < 0:
             res.flags.append(f"FEED: {prop} needs {p_req/1e5:.1f} bar abs, delivery limit {deliv/1e5:.1f} bar abs")
         if mmax is not None and mdot > mmax:
             res.flags.append(f"FEED: {prop} flow {mdot:.3f} kg/s exceeds the {mmax:.3f} kg/s limit")

@@ -161,7 +161,7 @@ def size(res, fs: FeedSystem, burn=5.0):
         vol[s] = used
         usable = side.tank.liquid * (1.0 - side.tank.unusable)
         d = dict(fluid=q.name, T=q.T, rho=q.rho, mu=q.mu, p_vap=q.p_vap, mdot=m, p_tank=pw, p_set=side.tank.p, head=p0 - pw, rows=st.rows,
-                 dp_line=st.dp, p_delivered=st.p_out, p_required=req[s], margin=st.p_out - req[s],
+                 not_included=res.feed_budget[s]["missing"], dp_line=st.dp, p_delivered=st.p_out, p_required=req[s], margin=st.p_out - req[s],
                  p_tank_needed=N.tank_pressure_needed(side, q, m, req[s], fs.accel), liquid_needed=used / (1.0 - side.tank.unusable),
                  liquid=side.tank.liquid, burn_available=usable * q.rho / m, gas_fraction=1.0 - side.tank.liquid / side.tank.volume,
                  pressurisation=side.pressurisation, venturis=[], kv_line=L.kv_needed(m, q.rho, max(st.dp, 1.0)))
@@ -224,7 +224,8 @@ def size(res, fs: FeedSystem, burn=5.0):
                 if side.regulator.cda is not None and side.regulator.cda < a:
                     flags.append(f"FEED {s}: the regulator passes the gas through {side.regulator.cda * 1e6:.2f} mm2, it needs {a * 1e6:.2f} mm2 "
                                  "at the lowest bottle pressure")
-    flags += not_checked(fs)
+    from bsep_sim.engine import supply
+    flags += supply.missing_flags(cfg) + not_checked(fs)
     for s in SIDES:
         if getattr(fs, s).line_factor != 1.0:
             flags.append(f"{s}: the line losses are multiplied by {getattr(fs, s).line_factor:.3g}, from {getattr(fs, s).line_factor_source or 'an entered value'}")
@@ -462,7 +463,8 @@ def _collect(eng, fs, liq, run, start, end, duration):
             chk("Bottle pressure at the end, ideal gas", run["p_bottle"][-1],
                 b.p - (1.0 if iso else G.GAMMA[fs.gas]) * sum(x[4] * x[3] for x in tk) / b.volume, "Pa",
                 "V (p0 - p) = " + ("" if iso else "gamma ") + "p_tank dV")
-    flags += list(dict.fromkeys(eng.ctx.flags)) + not_checked(fs)
+    from bsep_sim.engine import supply
+    flags += list(dict.fromkeys(eng.ctx.flags)) + supply.missing_flags(eng.hw.config) + not_checked(fs)
     flags.append("quasi-steady: line filling, valve opening and the start transient are not in this burn, see the start run")
     flags.append(f"gas model {fs.gas_model}: the real tank gas lies between the adiabatic and isothermal limits (UNVALIDATED against a measured burn)")
     ser = {k: v for k, v in run.items() if k not in ("t", "why", "held_until", "limited")}

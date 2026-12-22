@@ -273,7 +273,7 @@ def engine_tab(shared):
                 for p, nm in (("fuel", "Fuel"), ("ox", "Oxidiser")):
                     if f"{p}_p_margin" in s:
                         m = s[f"{p}_p_margin"] / 1e5
-                        kpi(f"{nm} feed pressure margin", f"{m:.1f}", "bar", "negative" if m < 0 else None)
+                        kpi(f"{nm} feed pressure margin", f"{m:.1f}", "bar" + (", NOT CHECKED" if m >= 0 and s.get(f"{p}_p_not_included") else ""), "negative" if m < 0 else None)
                 if "min_sf_yield" in s:
                     kpi("Lowest yield safety factor", f"{s['min_sf_yield']:.2f}", "")
                 if s.get("structures_ok") == 0.0:

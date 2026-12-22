@@ -437,5 +437,7 @@ def _collect(what, fs, st, eng, liq, lines, idx, vol, t, ser, pcs, dt, err, pc0,
     if of_out and what == "start":
         flags.append("O/F passes outside 0.7 to 3.6 with flow in the chamber: c* is held at the limit")
     flags.append("tank pressures are held, and gas trapped ahead of the liquid, chill-down and vaporising LOx are not modelled")
+    from bsep_sim.engine import supply
+    flags += supply.missing_flags(eng.hw.config)
     flags.append("start and stop pressures are UNVALIDATED against a measured transient")
     return Transient(t, ser, out, checks, flags)

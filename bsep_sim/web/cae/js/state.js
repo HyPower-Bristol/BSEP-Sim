@@ -165,7 +165,11 @@
           if (f && f.mdot_ok === false) r = st('fail', 'Flow above the stand limit');
           else if (num(margin) && margin < 0) r = st('fail', 'No spare fuel pressure');
           else if (!t2) r = st('idle', 'Waiting for Cooling');
-          else r = c.feed_system || c.manifold_shape && cool ? ownChecks((m.own || {}).feed) : st('pass', 'Run');
+          else {
+            const fb = t2 && t2.feed_budget || t1.feed && t1.feed.budget, left = fb && ['fuel', 'ox'].some(s => ((fb[s] || {}).missing || []).length);
+            r = c.feed_system || c.manifold_shape && cool ? ownChecks((m.own || {}).feed) : st('pass', 'Run');
+            if (r.status === 'pass' && left) r = st('warn', 'Supply pressure not checked: losses are missing', 'Not checked');
+          }
         }
         break;
       }

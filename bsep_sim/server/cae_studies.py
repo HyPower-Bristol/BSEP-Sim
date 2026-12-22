@@ -39,6 +39,7 @@ def _variant(cfg, patch):
 def st_materials(cfg, p, ctx):
     if cfg.cooling is None:
         raise inputs.InputError([dict(path="cooling", message="a liner comparison needs a cooling circuit")])
+    from bsep_sim.engine import supply
     names = p.get("liners")
     if not isinstance(names, list) or not 1 <= len(names) <= 40 or not all(isinstance(x, str) for x in names):
         raise inputs.InputError([dict(path="liners", message="1 to 40 liner names")])
@@ -62,7 +63,7 @@ def st_materials(cfg, p, ctx):
         m = _metrics(res)
         tw = m["T_wg_max_K"]
         row.update(m, strength_limit_K=se[0] if se else None, strength_basis=se[1] if se else None, melt_K=md[0] if md else None, melt_basis=md[1] if md else None,
-                   fuel_margin_ok=(m["pressure_margin_bar"] is None or m["pressure_margin_bar"] >= 0), note=note,
+                   fuel_margin_ok=(m["pressure_margin_bar"] is None or m["pressure_margin_bar"] >= 0), fuel_not_included=supply.missing(c2, "fuel"), note=note,
                    limit_K=(lim.get("T_wg_max") or {}).get("max"))
         row["wall_margin_K"] = None if tw is None or row["limit_K"] is None else row["limit_K"] - tw
         row["melt_margin_K"] = None if tw is None or md is None else md[0] - tw

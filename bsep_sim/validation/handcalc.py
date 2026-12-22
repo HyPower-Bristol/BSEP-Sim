@@ -1146,6 +1146,48 @@ def _survival(res):
     return out
 
 
+def _path_by_hand(res, side, circ=None):
+    """Losses of feed.path_<side> by hand: K times half the density times the speed squared, the speed from the flow over the bore or over the
+    channel openings at the two ends of the jacket. Returns (Pa, text). Measured drops are scaled with the flow squared."""
+    from bsep_sim.engine.hardware import density
+    f, o = res.config.feed, res.config.operating
+    path = getattr(f, f"path_{side}")
+    if path is None:
+        return 0.0, "none entered"
+    m = float(res.mdot_fuel if side == "fuel" else res.mdot_ox)
+    table = dict(exit=1.0, entrance=0.5, elbow_90=0.9, elbow_90_medium=0.75, elbow_90_long=0.6, elbow_45=0.42, tee=1.8)
+    fluid, T_in = (o.fuel, o.fuel_T) if side == "fuel" else (o.oxidizer, o.ox_T or 90.17)
+    cold = density(fluid, T_in, o.pc * 1.4)
+    own = circ is not None and side == "fuel"
+    hot = density(fluid, float(circ["T_out"]), o.pc * 1.2) if own else cold
+    where = dict(inlet_fitting=cold, inlet_manifold=cold, turn_in=cold, turn_out=hot, injector_manifold=hot, pass_turn=hot)
+    ends = {}
+    if own:
+        k = circ["cfg"]
+        x = [float(v) for v in circ["x_range"]]
+        x_in, x_out = (x[1], x[0]) if k.direction == "counter" else (x[0], x[1])
+        for key, at in (("turn_in", x_in), ("turn_out", x_out)):
+            sec = circ["channels"].section(at, float(res.contour.radius(at)))
+            ends[key] = k.n_channels // k.n_legs * sec[0] * sec[1]
+    total, words = 0.0, []
+    for key, rho in where.items():
+        v = getattr(path, key)
+        if v is None or (not own and key not in ("inlet_fitting", "injector_manifold")) or key == "pass_turn":
+            continue
+        if v.dp is not None:
+            dp = v.dp * (m / v.mdot_ref) ** 2 * (v.rho_ref or rho) / rho
+        else:
+            a = math.pi / 4 * v.bore ** 2 * v.paths if v.bore else ends[key]
+            dp = (table[v.fitting] if v.fitting else v.K) * 0.5 * rho * (m / (rho * a)) ** 2
+        total += dp
+        words.append(f"{key.replace('_', ' ')} {dp / 1e5:.3f}")
+    if own and path.turn_in is not None and path.turn_out is not None:
+        head = 0.5 * m ** 2 * (1 / (cold * ends["turn_in"] ** 2) - 1 / (hot * ends["turn_out"] ** 2))
+        total += head
+        words.append(f"velocity head {head / 1e5:+.3f}")
+    return total, ", ".join(words)
+
+
 def _feed(res, gas, st, circ):
     f = res.config.feed
     if f is None:
@@ -1155,13 +1197,15 @@ def _feed(res, gas, st, circ):
     dp_h = _segments(res, k, st)[0]
     S = "Feed"
     need_f = o.pc * (1.0 + f.dp_inj_over_pc_fuel) + f.dp_orifice_fuel
-    req_f = need_f + dp_h + f.dp_lines_fuel
-    req_o = o.pc * (1.0 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox
+    path_f, words_f = _path_by_hand(res, "fuel", circ)
+    path_o, words_o = _path_by_hand(res, "ox")
+    req_f = need_f + dp_h + f.dp_lines_fuel + path_f
+    req_o = o.pc * (1.0 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox + path_o
     return [
         _mk(S, "Fuel feed pressure required at the engine interface",
-            "p = Pc (1 + dP_inj/Pc) + orifice + jacket dp (hand, Cooling above) + line losses",
+            "p = Pc (1 + dP_inj/Pc) + orifice + jacket dp (hand, Cooling above) + fittings, manifolds and turns + line losses",
             {"Pc": _v(o.pc / 1e5, "bar"), "dP_inj/Pc": _v(f.dp_inj_over_pc_fuel), "jacket dp (hand)": _v(dp_h / 1e5, "bar"),
-             "lines": _v(f.dp_lines_fuel / 1e5, "bar")},
+             "fittings, manifolds and turns": words_f + " bar" if path_f else words_f, "lines": _v(f.dp_lines_fuel / 1e5, "bar")},
             req_f / 1e5, res.summary["fuel_p_required"] / 1e5, "bar",
             "Within 2 %: a sum, with the jacket drop (8 to 13 % of the total) known to 15 %, so the sum is known to about 2 %.", (0.98, 1.02),
             why=f"the hand jacket pressure drop is {dp_h / (circ['p_in'] - circ['p_out']):.3f} of the sim's, and the jacket drop is {100 * dp_h / req_f:.0f} % of the total"),
@@ -1170,8 +1214,8 @@ def _feed(res, gas, st, circ):
             (f.p_fuel_delivery - req_f) / 1e5, res.summary["fuel_p_margin"] / 1e5, "bar",
             "Within 30 %: a difference of two numbers 10x larger; the jacket drop error maps straight into it.", (0.7, 1.3),
             why="the margin is a small difference of large pressures, so the jacket-drop error is amplified"),
-        _mk(S, "Oxidiser feed pressure required", "p = Pc (1 + dP_inj/Pc) + orifice + lines",
-            {"Pc": _v(o.pc / 1e5, "bar"), "dP_inj/Pc": _v(f.dp_inj_over_pc_ox)},
+        _mk(S, "Oxidiser feed pressure required", "p = Pc (1 + dP_inj/Pc) + orifice + fittings and manifold + lines",
+            {"Pc": _v(o.pc / 1e5, "bar"), "dP_inj/Pc": _v(f.dp_inj_over_pc_ox), "fittings and manifold": words_o + " bar" if path_o else words_o},
             req_o / 1e5, res.summary["ox_p_required"] / 1e5, "bar", "Within 1 %: arithmetic.", (0.99, 1.01)),
     ]
 
@@ -1290,7 +1334,7 @@ def _n2o_feed(res):
                {"T tank": _v(o.ox_T, "K")}, ps_h / 1e5, res.summary["n2o_p_sat"] / 1e5, "bar",
                "Within 0.5 %: a published correlation of the same saturation curve (fit error 0.15-0.2 %) against the Lemmon-Span EOS.",
                (0.995, 1.005))]
-    req = o.pc * (1.0 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox
+    req = o.pc * (1.0 + f.dp_inj_over_pc_ox) + f.dp_orifice_ox + f.dp_lines_ox + _path_by_hand(res, "ox")[0]
     out.append(_mk(S, "Self-pressurisation margin (vapour pressure minus injector-inlet requirement)",
                    "margin = p_sat - [Pc (1 + dP_inj/Pc) + orifice + lines]",
                    {"p_sat (hand, above)": _v(ps_h / 1e5, "bar"), "required": _v(req / 1e5, "bar")},

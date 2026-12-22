@@ -18,7 +18,7 @@ import yaml
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
-STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
+STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "NOT CHECKED": "warn", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
                 "INFO": "info", "NOT RUN": "info"}
 REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED": "ok", "PENDING": "warn",
              "BLOCKED": "bad", "FAILED": "bad"}
@@ -177,7 +177,7 @@ def checks(d):
             m = sm.get(f"{prop}_p_margin")
             if m is not None:
                 add(f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure", f"margin {num(m / 1e5, 3)} bar",
-                    ">= 0 at the delivery limit (feed block)", "PASS" if m >= 0 else "FAIL", "Feed")
+                    ">= 0 at the delivery limit (feed block)", "FAIL" if m < 0 else "NOT CHECKED" if sm.get(f"{prop}_p_not_included") else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:
@@ -217,11 +217,11 @@ def checks(d):
         for r in d.injector["residuals"]:
             if "fuel_margin_bar" in r and r["residual"].startswith("Ahn & Lee max"):
                 add("Fuel margin if the printed swirler Cd is low", f"{num(r['fuel_margin_bar'], 3)} bar",
-                    f">= 0 at held Cd residual {r['cd_over_pct']:+.0f} %", "PASS" if r["fuel_margin_bar"] >= 0
-                    else "FAIL", "Injector")
+                    f">= 0 at held Cd residual {r['cd_over_pct']:+.0f} %", "FAIL" if r["fuel_margin_bar"] < 0
+                    else "NOT CHECKED" if sm.get("fuel_p_not_included") else "PASS", "Injector")
         if d.injector.get("source") and d.injector.get("fuel_margin_bar") is not None:
             v = d.injector["fuel_margin_bar"]
-            add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "PASS" if v >= 0 else "FAIL",
+            add("Fuel margin with the finished injector", f"{num(v, 3)} bar", ">= 0 at its pressure drop", "FAIL" if v < 0 else "NOT CHECKED" if sm.get("fuel_p_not_included") else "PASS",
                 "Injector")
         ch = d.injector["chug"]
         add("Chug (Wenzel-Szuch)", f"gain sum {num(ch['gain_sum'], 3)}", "unconditionally stable",
@@ -396,12 +396,16 @@ def layout(d) -> Doc:
             key = "fuel" if prop == "fuel" else "ox"
             if f"{key}_p_required" in sm:
                 rows.append([prop, num(deliv / 1e5), num(dpi), num(sm[f"{key}_p_required"] / 1e5),
-                             num(sm[f"{key}_p_margin"] / 1e5, 3)])
-        doc.p("Required interface pressure: the jacket inlet if cooled (with any manifold entry/exit loss), else "
-              "Pc (1 + dP_inj/Pc), plus the engine line losses entered in the feed block. The margin is what is left "
-              "for unlisted line and valve losses.")
-        doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar"], rows,
+                             num(sm[f"{key}_p_margin"] / 1e5, 3),
+                             "SHORT" if sm[f"{key}_p_margin"] < 0 else "NOT CHECKED" if sm.get(f"{key}_p_not_included") else "in reach"])
+        doc.p("Required interface pressure: chamber, injector, jacket and the losses entered in the feed block. A loss with no "
+              "input is listed as not included. The real pressure is then higher, and the margin reads NOT CHECKED.")
+        doc.table(["propellant", "delivery limit bar abs", "dP_inj/Pc", "required bar abs", "margin bar", "state"], rows,
                   num_cols=[1, 2, 3, 4])
+        for key, b in (getattr(res, "feed_budget", None) or {}).items():
+            doc.table([f"{'fuel' if key == 'fuel' else 'oxidiser'} pressure budget", "bar", "from"],
+                      [[r["label"], num(r["dp"] / 1e5, 3) if r["included"] else "-", r["note"] or r["source"]] for r in b["rows"]]
+                      + [["Supply pressure needed", num(b["p_required"] / 1e5, 4), {"not checked": "NOT CHECKED", "short": "SHORT"}.get(b["state"], "")]], num_cols=[1])
         doc.flags([x for x in res.flags if x.startswith("FEED")])
 
     doc.h("Injector", "injector")

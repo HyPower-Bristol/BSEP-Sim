@@ -107,6 +107,51 @@ class Venturi(_M):
 Part = Annotated[Union[Pipe, Fitting, Valve, Change, Loss, Filter, Orifice, Venturi], Field(discriminator="kind")]
 
 
+class PathLoss(_M):
+    """One loss between the delivery point and the chamber. Give one of `fitting` (a coefficient of the table), `K`, or `dp` measured
+    at `mdot_ref`. A coefficient refers to the velocity head in `bore`. A turn with a blank bore uses the head in the channels."""
+    fitting: Literal["entrance", "elbow_90", "elbow_90_medium", "elbow_90_long", "elbow_45", "tee", "exit"] | None = Field(
+        None, description="published coefficient: SP-125 Table 7-4, or exit = Borda-Carnot loss of the whole velocity head")
+    K: float | None = Field(None, ge=0, le=1e4, description="loss coefficient from another source")
+    dp: float | None = Field(None, ge=0, description="measured total pressure drop at mdot_ref, Pa")
+    mdot_ref: float | None = Field(None, gt=0, description="flow dp was measured at, kg/s")
+    rho_ref: float | None = Field(None, gt=0, description="density of the test liquid, kg/m3 (None: the propellant)")
+    bore: float | None = Field(None, gt=0, description="bore the coefficient refers to, m (a passage of another shape: the round bore of the same area)")
+    paths: int = Field(1, ge=1, le=10_000, description="equal passages side by side that share the flow, for example 2 for the two arms of a ring")
+    source: str | None = Field(None, max_length=300, description="where K or dp comes from (needed with K and dp)")
+
+    @model_validator(mode="after")
+    def _one(self):
+        if sum(v is not None for v in (self.fitting, self.K, self.dp)) != 1:
+            raise ValueError("give one of fitting, K and dp")
+        if (self.dp is None) != (self.mdot_ref is None):
+            raise ValueError("dp and mdot_ref go together")
+        if self.rho_ref is not None and self.dp is None:
+            raise ValueError("rho_ref goes with dp")
+        if self.fitting is None and not (self.source or "").strip():
+            raise ValueError("K and dp need a source")
+        return self
+
+
+class SupplyPath(_M):
+    """Losses between the delivery point and the chamber that the jacket march and the injector drop leave out
+    (docs/models/supply-losses.md). A blank one is listed as not included and the supply pressure reads NOT CHECKED."""
+    inlet_fitting: PathLoss | None = Field(None, description="fitting that brings the propellant into the engine, whole flow")
+    inlet_manifold: PathLoss | None = Field(None, description="jacket inlet ring, from the fitting to the channels. Leave blank with a cooling.manifold block")
+    turn_in: PathLoss | None = Field(None, description="turn and entry from the inlet ring into the channels")
+    pass_turn: PathLoss | None = Field(None, description="each turn between two passes of a jacket with more than one")
+    turn_out: PathLoss | None = Field(None, description="exit and turn out of the channels")
+    injector_manifold: PathLoss | None = Field(None, description="passage or dome from the jacket outlet, or from the inlet fitting, to the injector holes")
+
+    @model_validator(mode="after")
+    def _bores(self):
+        for k in ("inlet_fitting", "inlet_manifold", "injector_manifold"):
+            v = getattr(self, k)
+            if v is not None and v.dp is None and v.bore is None:
+                raise ValueError(f"{k} needs the bore its coefficient refers to")
+        return self
+
+
 class Tank(_M):
     volume: float = Field(gt=0, description="total tank volume, m3")
     liquid: float = Field(gt=0, description="liquid volume at the start, m3")

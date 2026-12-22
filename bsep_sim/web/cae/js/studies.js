@@ -271,7 +271,7 @@
   const resOpt = (run, r, vars) => {
     const foreign = !!(r.engine && r.engine !== engine.cfg.name), o = r.objectives, info = r.info, dsg = r.designs, sel = dsg.find(d => d.id === S.dsel) || null, front = new Set(r.pareto_ids), two = o.length > 1;
     const kpi = [['Designs tried', fmt(info.n_designs)], ['Feasible', fmt(info.n_ok)], ['Infeasible', fmt(info.n_infeasible)], ['Failed', fmt(info.n_failed)], ['Time', fmt(info.elapsed_s || 0, 0) + ' s']].map(c => '<div class="kc"><span>' + c[0] + '</span><b>' + c[1] + '</b></div>').join('');
-    let h = '<div class="kstrip">' + kpi + '</div>';
+    let h = '<div class="kstrip">' + kpi + '</div>' + ((r.not_checked || []).length ? '<div class="banner">' + GL.need + '<span>' + r.not_checked.map(x => H(CAE_FIX.plain(x))).join('. ') + '</span></div>' : '');
     h += '<div class="xyt">' + cap('study-pareto', two ? 'Trade-off: ' + H(mlabel(o[0].metric)) + ' against ' + H(mlabel(o[1].metric)) : 'Goal against design number', two ? (r.n_pareto + ' on the front. Click a point to put it on the engine.') : 'Click a point to put it on the engine.') + '<div class="cbd"><div id="st-scat"></div><div class="key2"><span><i class="kf"></i>Front</span><span><i class="kh"></i>Feasible</span><span><i class="kx"></i>Infeasible</span></div></div></div>';
     if (sel) {
       const cfgd = r.configs[String(sel.id)], vrows = r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return [H(v.label), fv ? dispV(fv, sel[v.path]) : fnum(sel[v.path]), H(fv ? fv.unit : v.unit || '')]; }),

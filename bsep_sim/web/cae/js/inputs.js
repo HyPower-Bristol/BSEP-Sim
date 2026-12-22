@@ -94,7 +94,7 @@
     if (r.text) return '<b>' + H(r.text()) + '</b>';
     if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit held</b>'; }
     if (r.perf) { const t1 = engine.s.t1, v = t1 && t1.perf ? t1.perf[r.perf] : null; return v == null ? '<b>-</b>' : '<b>' + fmt(v, r.dp || 2) + '</b><u>' + (r.unit || '') + '</u>'; }
-    if (r.solved) { const v = solvedOf(r); return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + '</u>'; }
+    if (r.solved) { const v = solvedOf(r), low = r.solved === 'fuel_p_margin' && v >= 0 && ((engine.s.t2 || {}).summary || {}).fuel_p_not_included; return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + (low ? ' not checked' : '') + '</u>'; }
     if (r.core) {
       const k = r.core, e = qEff(k), sp = e.spec || {}, v = coreVal(k), kk = CORE_K[k], u = kk ? ku(kk) + (r.basis ? '(' + r.basis + ')' : '') : '';
       if (e.state === 'fixed' || e.state === 'target') return '<input data-core="' + k + '" data-k="' + kk + '" inputmode="decimal" autocomplete="off" aria-label="' + H(pl(r)) + '" value="' + (sp.value != null ? sig(kk ? KIND[kk].to(sp.value) : sp.value, 5) : (v != null ? sig(kk ? KIND[kk].to(v) : v, 5) : '')) + '"><u>' + u + '</u>';

@@ -118,6 +118,7 @@ nav:
       - Feed start, stop and shut-in liquid: models/feed-transient.md
       - Jacket manifold shape: models/manifold-shape.md
       - Test sequence (purge, chill-down, start, stop): models/sequence.md
+      - Supply pressure (fittings, manifolds, turns): models/supply-losses.md
       - Feed calibration from a fire: models/feed-calibration.md
       - Igniter (torch, spark margin, timing): models/igniter.md
       - Nozzle extensions, cut-backs, swaps: models/nozzle-extension.md

@@ -690,6 +690,8 @@ def _dispatch(a, cfg):
         res = _analyze(cfg, run_regen=not a.no_regen)
         out = io.write_run(res, a.out or f"runs/{cfg.name}")
         _print_kv(res.summary, 20)
+        from bsep_sim.engine import supply
+        print("\n" + "\n".join(supply.table(res)) if getattr(res, "feed_budget", None) else "")
         _flags(res.flags)
         print(f"\nwritten to {out}")
     elif a.cmd == "report":

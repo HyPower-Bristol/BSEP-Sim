@@ -71,6 +71,14 @@ def _limits(cfg):
     return lim, prof, notes
 
 
+def _supply(res, side, check):
+    """(check text, what to add to the source) of a feed margin: one with losses left out is no pass."""
+    miss = ((getattr(res, "feed_budget", None) or {}).get(side) or {}).get("missing")
+    if not miss:
+        return check, ""
+    return check if check.startswith("OUTSIDE") else "NOT CHECKED", "; not included: " + ", ".join(m.lower() for m in miss)
+
+
 def _lim(v, lo=None, hi=None, unit="", scale=1.0, ok_label="inside"):
     """(limit text, check text) for value v against optional min and max (config units)."""
     if v is None or v != v:
@@ -193,11 +201,13 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         add("Thermal", "Peak hot-wall heat flux", _g(sm["q_max"] / 1e6), "MW/m2", "UNVALIDATED", "none held", "n/a", "Bartz-based gas side, UNVALIDATED")
     if f is not None and "fuel_p_margin" in sm:
         lt, ck = _lim(sm["fuel_p_margin"], lo=0.0, unit="bar", scale=1e-5)
+        ck, left = _supply(res, "fuel", ck)
         add("Feed", "Fuel pressure margin at delivery limit", _g(sm["fuel_p_margin"] / 1e5), "bar", "UNVALIDATED", lt, ck,
-            f"delivery {f.p_fuel_delivery / 1e5:.2f} bar abs (input) less the march's needs")
+            f"delivery {f.p_fuel_delivery / 1e5:.2f} bar abs (input) less the march's needs" + left)
     if "ox_p_margin" in sm and f is not None:
         lt, ck = _lim(sm["ox_p_margin"], lo=0.0, unit="bar", scale=1e-5)
-        add("Feed", "Oxidiser pressure margin at delivery limit", _g(sm["ox_p_margin"] / 1e5), "bar", "input", lt, ck, f"delivery {f.p_ox_delivery / 1e5:.2f} bar abs less Pc and injector dP")
+        ck, left = _supply(res, "ox", ck)
+        add("Feed", "Oxidiser pressure margin at delivery limit", _g(sm["ox_p_margin"] / 1e5), "bar", "input", lt, ck, f"delivery {f.p_ox_delivery / 1e5:.2f} bar abs less Pc and injector dP" + left)
     if cfg.structures is not None and cooled:
         s = cfg.structures
         if sm.get("structures_ok") == 1.0:

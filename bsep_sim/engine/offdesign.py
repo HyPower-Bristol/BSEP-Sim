@@ -325,7 +325,7 @@ class LimitCheck:
     caution: float | None
     unit: str
     kind: str                       # 'max' (value must stay below) or 'min'
-    status: str                     # ok | caution | fail | unvalidated | n/a
+    status: str                     # ok | caution | fail | not checked | unvalidated | n/a
     margin: float | None            # limit - value for max, value - limit for min (same unit)
     util: float | None              # value/limit for max, limit/value for min; > 1 = beyond the limit
     source: str = ""
@@ -362,6 +362,10 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         v = None if v is None else float(v) * scale
         st, m, u = _status(v, None if limit is None else float(limit) * scale,
                            None if caution is None else float(caution) * scale, kind)
+        side = {"p_fuel_req": "fuel", "p_ox_req": "ox"}.get(key)
+        miss = (q.get("supply_missing") or {}).get(side)
+        if miss and st == "ok":                     # what is left out can only raise the pressure, so an "over" stands
+            st, note = "not checked", "not included: " + ", ".join(w.lower() for w in miss)
         out.append(LimitCheck(name, v, None if limit is None else limit * scale,
                               None if caution is None else caution * scale, unit, kind, st, m, u, source, note))
 
@@ -403,7 +407,7 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
 
 def verdict(checks: list[LimitCheck]) -> str:
     st = {c.status for c in checks}
-    return "fail" if "fail" in st else "caution" if "caution" in st else "ok"
+    return "fail" if "fail" in st else "not checked" if "not checked" in st else "caution" if "caution" in st else "ok"
 
 
 # --- the prediction --------------------------------------------------------------------------------------------------
@@ -413,7 +417,7 @@ class FirePrediction:
     label: str
     mode: str
     ok: bool
-    status: str                                    # ok | caution | fail | infeasible
+    status: str                                    # ok | caution | not checked | fail | infeasible
     infeasible: str = ""                           # reason when the models could not solve the point
     setting: dict = field(default_factory=dict)
     performance: dict = field(default_factory=dict)
@@ -561,7 +565,24 @@ class _Ctx:
             jout = pc + orifice_dp(self.cda_fuel, self.jm["rho"], mf)
             if self.orif_f:
                 jout += orifice_dp(self.orif_f, self.jm["rho"], mf)
-        return jout + self.dp_jac(mf) + self.k_f * mf ** 2
+        p = jout + self.dp_jac(mf) + self.k_f * mf ** 2
+        if self.water or not self.cooled:           # with a fuel-cooled jacket the march holds these losses (jm dp0)
+            p += self._uncooled_path("fuel", mf, self.jm["rho"])
+        return p
+
+    def feed_path(self, side):
+        """SupplyPath of the frozen design. A measured jacket outlet pressure already holds what the injector manifold takes."""
+        path = getattr(self.hw.config.feed, f"path_{side}", None)
+        if side == "fuel" and self.S.p_jacket_out is not None:
+            from bsep_sim.feed.spec import PathLoss, SupplyPath
+            path = (path or SupplyPath()).model_copy(update=dict(injector_manifold=PathLoss(
+                K=0.0, bore=1.0, source="inside the measured jacket outlet pressure")))
+        return path
+
+    def _uncooled_path(self, side, m, rho):
+        from bsep_sim.engine import supply
+        path = self.feed_path(side)
+        return sum(supply.drop(v, m, rho) for v in (getattr(path, "inlet_fitting", None), getattr(path, "injector_manifold", None)) if v is not None)
 
     def ox_req(self, pc, mo):
         if self.cda_ox is None:
@@ -569,7 +590,7 @@ class _Ctx:
         p = pc + orifice_dp(self.cda_ox, self.rho_ox or self.rho_o(1.2 * pc), mo) + self.k_o * mo ** 2
         if self.orif_o:
             p += orifice_dp(self.orif_o, self.rho_ox or self.rho_o(1.2 * pc), mo)
-        return p
+        return p + self._uncooled_path("ox", mo, self.rho_ox or self.rho_o(1.2 * pc))
 
     def valve_dp(self, side, m, p_at_valve):
         v = getattr(self.S, f"valve_cda_{side}")
@@ -770,6 +791,7 @@ class _Ctx:
                          dp_inj_over_pc_fuel=max(dp_inj_f / pc, 1e-6), dp_inj_over_pc_ox=max(dpo / pc, 1e-6),
                          dp_lines_fuel=self.k_f * mf ** 2, dp_lines_ox=self.k_o * mo ** 2,
                          dp_orifice_fuel=max(dp_orif_f, 0.0), dp_orifice_ox=dpo_orif,
+                         path_fuel=self.feed_path("fuel"), path_ox=self.feed_path("ox"),
                          mdot_fuel_max=hw.stand.mdot_fuel_max, mdot_ox_max=hw.stand.mdot_ox_max)
         if d.get("cooling"):
             k = d["cooling"][0]
@@ -1187,6 +1209,12 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                          velocity_ox=None if not ctx.cda_ox else mo / (ctx.rho_ox * ctx.cda_ox))
     # feed
     jac_dp = ctx.dp_jac(mf)
+    from bsep_sim.engine import supply
+    miss = {s: supply.missing(res.config, s) for s in ("fuel", "ox")}
+    cooled_f = ctx.cooled and not ctx.water and "fuel_p_required" in sm
+    path_f = supply.path_drop(res.feed_budget["fuel"]) if cooled_f else ctx._uncooled_path("fuel", mf, ctx.jm["rho"])
+    path_o = ctx._uncooled_path("ox", mo, ctx.rho_ox)
+    pred.flags += [x for x in (supply.missing_flag(s, w) for s, w in miss.items()) if x]
     ox_req = ctx.ox_req(pc, mo) if ctx.cda_ox else None
     fuel_req = float(sm["fuel_p_required"]) + ctx.jac_extra if ctx.cooled and "fuel_p_required" in sm else (
         ctx.fuel_req(pc, mf) if (ctx.cda_fuel or S.p_jacket_out) else None)
@@ -1196,14 +1224,14 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                      p_ox_supply_required=ox_sup, p_fuel_limit=hw.stand.p_fuel_max, p_ox_limit=hw.stand.p_ox_max,
                      p_fuel_margin=None if fuel_sup is None else hw.stand.p_fuel_max - fuel_sup,
                      p_ox_margin=None if ox_sup is None else hw.stand.p_ox_max - ox_sup,
-                     dp_jacket=jac_dp, dp_lines_fuel=ctx.k_f * mf ** 2, dp_lines_ox=ctx.k_o * mo ** 2,
+                     dp_jacket=jac_dp - (path_f if cooled_f else 0.0), dp_path_fuel=path_f, dp_path_ox=path_o, not_included=miss, dp_lines_fuel=ctx.k_f * mf ** 2, dp_lines_ox=ctx.k_o * mo ** 2,
                      p_fuel_gauge_bar=None if fuel_sup is None else (fuel_sup - S.p_amb) / BAR,
                      p_ox_gauge_bar=None if ox_sup is None else (ox_sup - S.p_amb) / BAR)
     for side, given, req in (("fuel", S.p_fuel_delivery or S.p_fuel_supply, fuel_sup), ("ox", S.p_ox_delivery or S.p_ox_supply, ox_sup)):
         if given is not None and req is not None:
             pred.feed[f"p_{side}_balance_error"] = req - given
     # thermal
-    q = dict(pc=pc, mdot_fuel=mf, mdot_ox=mo, thrust=F, p_fuel_req=fuel_sup, p_ox_req=ox_sup)
+    q = dict(pc=pc, mdot_fuel=mf, mdot_ox=mo, thrust=F, p_fuel_req=fuel_sup, p_ox_req=ox_sup, supply_missing=miss)
     if cr is not None:
         st = stations(res)
         i, j = int(np.argmax(st["T_wg"])), int(np.argmax(st["T_wc"]))
@@ -1489,7 +1517,8 @@ def envelope_grid(hw: Hardware, pc, of, base: dict | None = None, workers: int =
         from bsep_sim.nozzle.extension import NozzleSwap, change_from_dict
         nz = change_from_dict(nozzle)
         nz = {"swap": nz.model_dump(mode="json")} if isinstance(nz, NozzleSwap) else nz.model_dump(mode="json")
-    key = hashlib_sha(json.dumps([hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else []), sort_keys=True, default=str))
+    key = hashlib_sha(json.dumps([hw.fingerprint(), base, pc.tolist(), of.tolist()] + ([nz] if nz else [])
+                                 + (["ring loss from port to port"] if any(k.manifold for k in hw.config.cooling or []) else []), sort_keys=True, default=str))
     f = CACHE_DIR / f"envelope_{key}.npz"
     if cache and f.exists():
         return EnvelopeGrid.load(f)
@@ -1539,11 +1568,12 @@ class EnvelopeMap:
     fields: dict
     sources: dict
     points: list = field(default_factory=list)
+    not_checked: list = field(default_factory=list)     # why a limit of the map is not a pass even where the map says ok
 
     def to_dict(self):
         return _jsonable(dict(axis=self.axis, x=self.x, of=self.of, pc_bar=self.pc / BAR, allowed=self.allowed.astype(int),
                               status=self.status, limiting=self.limiting, util=self.util, sources=self.sources,
-                              points=self.points, fields={k: v for k, v in self.fields.items()}))
+                              points=self.points, not_checked=self.not_checked, fields={k: v for k, v in self.fields.items()}))
 
 
 def _limit_defs(hw: Hardware, burn):
@@ -1645,7 +1675,15 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     status = np.where(bad, "infeasible", status)
     worst_name = np.where(bad, why, worst_name)
     allowed = (status == "ok") | (status == "caution")
-    return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []))
+    return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []),
+                       supply_not_checked(hw, water=(g.base or {}).get("coolant") == "WATER"))
+
+
+def supply_not_checked(hw: Hardware, water=False) -> list:
+    """Flags for the supply-pressure limits of a map or a plan on this hardware: losses with no input (engine/supply.py)."""
+    from bsep_sim.engine import supply
+    cfg = hw.config.model_copy(update=dict(cooling=None)) if water else hw.config
+    return supply.missing_flags(cfg)
 
 
 # --- test plan -------------------------------------------------------------------------------------------------------
@@ -1859,7 +1897,7 @@ def plan_fires(hw: Hardware, fires: list[FireSetting], spread: dict | None = Non
         dpj = rg([c["dp_total"] / BAR for c in coolant])
         tc = rg([t["T_wc_max"] for t in th])
         tg = rg([t["T_wg_max"] for t in th])
-        worst = "fail" if any(r["status"] == "fail" for r in okr) else "caution" if any(r["status"] == "caution" for r in okr) else "ok"
+        worst = "fail" if any(r["status"] == "fail" for r in okr) else "not checked" if any(r["status"] == "not checked" for r in okr) else "caution" if any(r["status"] == "caution" for r in okr) else "ok"
         if len(okr) < nf:
             worst = "fail" if worst != "fail" else worst
         row.update(status=worst, pc_bar=pf["pc_bar"], of=pf["of"], mdot_ox=pf["mdot_ox"], mdot_fuel=pf["mdot_fuel"],
@@ -2431,6 +2469,8 @@ def cli_main(a) -> int:
                 st = m.status[i, j]
                 line += "." if st == "ok" else "+" if st == "caution" else sym.get(str(m.limiting[i, j]), "?")
             print(f"{m.of[j]:5.2f} {line}")
+        for w in m.not_checked:
+            print(f"  ! {w}")
         for n, s_ in sym.items():
             print(f"  {s_} = {n[:100]}" + (f"  [{m.sources.get(n, '')[:80]}]" if n in m.sources else ""))
         if a.out:

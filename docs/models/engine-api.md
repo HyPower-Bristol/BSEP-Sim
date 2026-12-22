@@ -75,7 +75,7 @@ The forms are generated from the pydantic JSON schema, so every config field, en
     - Throat Cd is the inviscid corrected toroidal series, with its band status ([discharge](nozzle-discharge.md)).
 5. **Coolant circuits** (`heat.regen.march`). Each entry of `cooling` is one circuit over a span `x_from`..`x_to`, with one of two layouts:
     - `single`: one pass in `direction`.
-    - `up_and_back`: two interleaved legs of n/2 channels each over the same span. The second leg starts from the first leg's outlet state. Each leg heats its own strip of wall (`Channels.n_circ = n`). Two things are not modelled and are flagged: circumferential conduction between neighbouring channels, and the turn-manifold loss.
+    - `up_and_back`: two interleaved legs of n/2 channels each over the same span. The second leg starts from the first leg's outlet state. Each leg heats its own strip of wall (`Channels.n_circ = n`). Two things are not modelled and are flagged: circumferential conduction between neighbouring channels, and the loss in the turn between the legs, unless it is entered as `feed.path_fuel.pass_turn`.
 
     Several circuits can cover different spans with different coolants (dual-coolant layouts).
     - **Bartz driving temperature:** T0 = Tc,ideal η_c*². This is SP-125 p. 102 design practice; it is stated there at η 0.975 and is flagged below 0.95.
@@ -86,7 +86,7 @@ The forms are generated from the pydantic JSON schema, so every config field, en
     - A gas film needs the equivalent slot height and injection velocity; no defaults are assumed.
     - Every film result is flagged UNVALIDATED. The held-out CR-171714 validation does not support the credit: the model predicted the wrong sign on the platelet tests and over-predicted the benefit on the EDM tests.
 6. **Feed budget** (`feed`). For each propellant:
-    - The required interface pressure is the jacket inlet (if cooled) or Pc(1 + ΔP_inj/Pc), plus engine line losses.
+    - The required interface pressure is the jacket inlet (if cooled) or Pc(1 + ΔP_inj/Pc), plus engine line losses and the [losses of the inlet fitting, the manifolds and the turns](supply-losses.md). One with no input is listed as not included and the margin reads NOT CHECKED.
     - Line losses are inputs with default 0. The reported margin is what remains for them.
     - Flow limits are checked against the stand values.
 7. **Screens** (flags only; no numbers are altered):
