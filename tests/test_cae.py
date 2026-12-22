@@ -26,7 +26,7 @@ def test_cae_route_serves_index_and_every_file_it_names(server):
     for ref in refs:
         c, body = _get(server, ref.decode())
         assert c == 200 and body, ref
-    assert _get(server, "/")[0] == 200          # old app untouched
+    assert _get(server, "/") == (200, html)          # the address of the server opens this app (#43)
     assert _get(server, "/cae/../server/app.py")[0] in (404, 400)
     assert _get(server, "/cae/js/._x.js")[0] == 404
 

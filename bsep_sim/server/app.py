@@ -417,6 +417,10 @@ def create_app(workers=2, warm=True) -> FastAPI:
         return HTMLResponse((STATIC / "dev.html").read_text(encoding="utf-8"))
 
     @app.get("/")
+    async def root():
+        return RedirectResponse("/cae/", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/old")
     async def index():
         p = WEB / "index.html"
         return FileResponse(p, headers={"Cache-Control": "no-cache"}) if p.is_file() else HTMLResponse('<meta http-equiv="refresh" content="0;url=/dev">')

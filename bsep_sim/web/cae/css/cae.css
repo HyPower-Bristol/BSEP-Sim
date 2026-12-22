@@ -172,7 +172,7 @@ table.q td.s svg{width:11px;height:11px;vertical-align:-1px;margin-right:4px}
 table.q td.s.cl{cursor:pointer}table.q td.s.cl:hover{background:#eef1f6}
 table.q td.s-fixed,table.q td.s-limit{color:#555}table.q td.s-need{color:var(--st-need);font-weight:600}table.q td.s-target{color:var(--mod)}table.q td.s-range{color:#2a6cb0}table.q td.s-solve{color:#111}
 table.q tr.rowbad td{background:#fff5f4}
-.wk{cursor:pointer;border-bottom:1px dotted transparent}
+.wk{cursor:pointer;border-bottom:1px dotted transparent}.syl{cursor:pointer}.syl:hover{text-decoration:underline dotted;text-underline-offset:3px}
 .wk:hover{border-bottom-color:var(--ink3);color:var(--mod)}
 .wk .wki{display:inline-block;width:11px;height:11px;margin-left:4px;color:var(--ink3);opacity:0;vertical-align:-1px}
 .wk:hover .wki,.cap:hover .wki{opacity:1}

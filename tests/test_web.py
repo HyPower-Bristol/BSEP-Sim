@@ -25,7 +25,7 @@ def _get(port, path):
 
 
 def test_index_and_every_file_it_names_are_served(server):
-    code, html = _get(server, "/")
+    code, html = _get(server, "/old")
     assert code == 200 and b"BSEP-Sim" in html
     for ref in re.findall(rb'(?:src|href)="(/web/[^"]+)"', html):
         c, body = _get(server, ref.decode())

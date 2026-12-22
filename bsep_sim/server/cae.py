@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Static route for the BSEP-Sim/CAE front end (web/cae/), served at /cae beside the old app at /. Additive: no other route changes."""
+"""Static route for the BSEP-Sim/CAE front end (web/cae/), served at /cae. / leads here, and the older app is at /old."""
 from __future__ import annotations
 
 from pathlib import Path

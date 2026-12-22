@@ -37,7 +37,8 @@ _BY_FEATURE = {
     "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
 _INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrowed liner-limit liner-extrap liner-oxygen prop-cards prop-blend n2o-hazard stand-limits limit-defs "
-           "rough-orient-sources")
+           "rough-orient-sources "
+           "sym-pc sym-pe sym-pinj sym-psat sym-of sym-mdot sym-cstar sym-isp sym-eps sym-tc sym-tr sym-gamma sym-dp sym-throat sym-lstar sym-gain sym-pdown sym-rho")          # definitions of symbols
 # models with no row of their own in features.csv: the rank their wiki page states (UNVALIDATED models that run are rank 3)
 _BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar",      # registry status FAILED: it does no better than a fixed value
             3: "high-frequency injector-wall rough rough-smooth gas-integral gas-integral-valid gas-integral-result gas-wall gas-wall-model gas-wall-valid gas-wall-validation gas-wall-hand gas-wall-limits "
