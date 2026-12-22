@@ -27,7 +27,7 @@ MAP_WALL_LINE = "#e6edf3"
 MAP_CLOSEOUT, MAP_UNCOOLED = "#8c959f", "#c9d1d9"
 MPL_TEMPERATURE, MPL_STRESS = "inferno", "viridis"       # wall cross-section (matplotlib)
 STATUS_COLOUR = {"VERIFIED": "positive", "VALIDATED-WITH-RESIDUAL": "blue", "CROSS-CHECKED": "teal",
-                 "PENDING": "grey", "BLOCKED": "negative"}
+                 "PENDING": "grey", "BLOCKED": "negative", "FAILED": "negative"}
 HAND_COLOUR = {"lines up": "positive", "explained difference": "warning", "does not line up": "negative"}
 
 UI_CSS = """

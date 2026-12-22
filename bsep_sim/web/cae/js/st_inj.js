@@ -246,7 +246,7 @@
         if (q('#injSheets')) q('#injSheets').innerHTML = sheetTables(d);
         if (d.face && q('#injFace')) { q('#injFaceDraw').innerHTML = drawn(d.drawing && d.drawing.face); q('#injFace').innerHTML = faceTables(d.face); }
         this.margin(d);
-        if (q('#injSpray')) q('#injSpray').innerHTML = mx.table(['Circuit', 'Film ' + mx.umm(), 'Air core r ' + mx.umm()], rows.map(e => [H(e.circuit), mx.mm(e.film_mm, 3), mx.mm(e.air_core_r_mm, 3)]))
+        if (q('#injSpray')) q('#injSpray').innerHTML = mx.table(['Circuit', 'Film ' + mx.umm(), 'Air core r ' + mx.umm(), 'Δp with friction ' + ku('P')], rows.map(e => [H(e.circuit), mx.mm(e.film_mm, 3), mx.mm(e.air_core_r_mm, 3), kd('P', e.dp_friction_bar * 1e5, 2)]))
           + dropTable(d)
           + (d.resized && d.resized.length && isNum(d.resized[0].outer_air_core_minus_post_mm) ? '<div class="hint">Outer air core minus the ' + p.oxName + ' post: ' + mx.mm(d.resized[0].outer_air_core_minus_post_mm, 2) + ' ' + mx.umm() + (d.resized[0].outer_air_core_minus_post_mm < 0 ? ' (negative: the fuel air core would touch the post)' : '') + '</div>' : '')
           + (d.residuals && d.residuals.length ? mx.table(['Held cold-flow residual', 'C<sub>d</sub> above the model %', p.oxName + ' ' + SY.dp + ' ' + ku('P'), 'Fuel ' + SY.dp + ' ' + ku('P'), 'Spare fuel ' + ku('P')], d.residuals.map(x => [H(x.residual), fmt(x.cd_over_pct, 1), kd('P', x.dp_ox_bar * 1e5, 2), kd('P', x.dp_fuel_bar * 1e5, 2), x.fuel_margin_bar != null ? kd('P', x.fuel_margin_bar * 1e5, 2) : '-'])) : '');
