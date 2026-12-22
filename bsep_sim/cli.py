@@ -39,6 +39,7 @@ functions as the UI and the Python API.
   vehicle    read an OpenRocket or RASAero file into a flight config
   apogee     O/F, Pc and area ratio for the highest apogee of a vehicle
   handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
+  examples   worked examples from books and reports, with the printed answer beside the program's own
   verify     verification registry
   cfd        OpenFOAM cases: list, predict, write, run, follow, read (docs/models/openfoam-runner.md)
   schema     config JSON schema
@@ -460,6 +461,9 @@ def parser():
     _add_testday(sub)
     from bsep_sim.flight.cli import add_cli as _add_flight
     _add_flight(sub)
+    ex = sub.add_parser("examples", help="worked examples from books and reports, with the printed answer beside the program's own")
+    ex.add_argument("id", nargs="?", help="one example, in full. Left out, all are listed")
+    ex.add_argument("--csv", help="write every answer to this file")
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
@@ -676,6 +680,9 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["verify"]:
         return _verify(argv[1:])
+    if argv[:1] == ["examples"]:
+        from bsep_sim.validation.examples import main as _examples
+        return _examples(argv[1:])
     if argv[:1] == ["cfd"]:
         from bsep_sim.cfd.__main__ import main as _cfd
         return _cfd(argv[1:])

@@ -70,6 +70,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep water` | plan of a run with water in the jacket |
 | `bsep hazard` | separation distances of a stand and the size of an oxygen spill |
 | `bsep handcalc` | hand calculations beside the simulation |
+| `bsep examples` | worked examples from books, with the printed answer beside the program's own |
 | `bsep verify` | verification registry |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |

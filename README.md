@@ -42,7 +42,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 16 | 6 | 1 | 2 |
 | Injector and stability | 1 | 9 | 4 | 0 | 0 |
-| Learning and basic performance | 0 | 6 | 8 | 3 | 1 |
+| Learning and basic performance | 0 | 7 | 8 | 2 | 1 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
@@ -50,7 +50,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **76** | **126** | **50** | **13** |
+| **All** | **3** | **77** | **126** | **49** | **13** |
 <!-- status:end -->
 
 ## Install
@@ -189,6 +189,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep water` | plan of a run with water in the jacket |
 | `bsep hazard` | separation distances of a stand and the size of an oxygen spill |
 | `bsep handcalc` | hand calculations beside the simulation |
+| `bsep examples` | worked examples from books, with the printed answer beside the program's own |
 | `bsep verify` | verification registry |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |

@@ -26,7 +26,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 16 | 6 | 1 | 2 |
 | Injector and stability | 1 | 9 | 4 | 0 | 0 |
-| Learning and basic performance | 0 | 6 | 8 | 3 | 1 |
+| Learning and basic performance | 0 | 7 | 8 | 2 | 1 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **76** | **126** | **50** | **13** |
+| **All** | **3** | **77** | **126** | **49** | **13** |
 
 ## Learning and basic performance
 
@@ -55,7 +55,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | L13 | A hand calculation beside every number | 3 Works, unchecked |  | view only. Of 71 hand checks 66 line up, 4 differ for a stated reason and 1 does not line up. They cover the demo engine, the example rocket and the manifold CFD |
 | L14 | Plain-language help, glossary, guided 'new engine' wizard | 2 Partial |  | No guided wizard |
 | L15 | Unit switch (bar/psi, N/lbf, mm/in, K/C) | 3 Works, unchecked |  |  |
-| L16 | Worked-example library with expected answers (textbook cases) | 2 Partial |  | No textbook example set with expected answers in one place |
+| L16 | Worked-example library with expected answers (textbook cases) | 4 Verified | test:tests/test_examples.py::test_every_example_agrees_with_its_source | 16 examples from 10 sources: bsep examples, the Results tab and the wiki |
 | L17 | 'What does this input do' one-at-a-time sensitivity | 3 Works, unchecked |  | bsep sensitivity and the Studies tab |
 | L18 | User-defined propellant: import a thermo card or enter formula, enthalpy and density | 4 Verified | test:tests/test_user_propellant.py::test_thermo_record_against_rocketceas_methanol | No cooling, swirl sizing or test-day use, and no hazard screen |
 

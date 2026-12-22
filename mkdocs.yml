@@ -221,6 +221,7 @@ nav:
   - Validation:
       - verification/index.md
       - Verification registry: verification/registry.md
+      - Worked examples: models/worked-examples.md
       - Hand calculations: verification/hand-calcs.md
       - Performance features: verification/performance-checks.md
       - Performance and gas side:

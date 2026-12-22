@@ -213,5 +213,6 @@ ui/options.py,test_ui_heatmaps.py,,no-numbers,alpha
 ui/theme.py,,,no-numbers,alpha
 ui/wallcell.py,test_ui_heatmaps.py,,,alpha
 validation/cfd_ingest.py,test_cfd_ingest.py,verification/nozzle-cfd.md,,alpha
+validation/examples.py,test_examples.py,worked-examples.md,test:tests/test_examples.py::test_every_example_agrees_with_its_source,
 validation/handcalc.py,test_handcalc.py,engine-api.md,test:tests/test_handcalc.py::test_demo_design_cooled_groups_have_hand_calcs_that_line_up,alpha
 validation/registry.py,test_validation_registry.py,engine-api.md,no-numbers,alpha

@@ -21,7 +21,7 @@ GROUPS = (
     ("Fly it", "flight vehicle apogee"),
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),
-    ("Check the software", "verify handcalc band cfd"),
+    ("Check the software", "verify examples handcalc band cfd"),
     ("Files", "schema migrate"),
 )
 

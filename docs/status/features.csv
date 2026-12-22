@@ -14,7 +14,7 @@ L12,Learning and basic performance,"Combustion product list (mole fractions cham
 L13,Learning and basic performance,A hand calculation beside every number,3,Works-unchecked,,"view only. Of 71 hand checks 66 line up, 4 differ for a stated reason and 1 does not line up. They cover the demo engine, the example rocket and the manifold CFD"
 L14,Learning and basic performance,"Plain-language help, glossary, guided 'new engine' wizard",2,Partial,,No guided wizard
 L15,Learning and basic performance,"Unit switch (bar/psi, N/lbf, mm/in, K/C)",3,Works-unchecked,,
-L16,Learning and basic performance,Worked-example library with expected answers (textbook cases),2,Partial,,No textbook example set with expected answers in one place
+L16,Learning and basic performance,Worked-example library with expected answers (textbook cases),4,Verified,test:tests/test_examples.py::test_every_example_agrees_with_its_source,"16 examples from 10 sources: bsep examples, the Results tab and the wiki"
 L17,Learning and basic performance,'What does this input do' one-at-a-time sensitivity,3,Works-unchecked,,bsep sensitivity and the Studies tab
 E01,"Engine designer: sizing, contour, performance","New design: thrust, Pc, O/F, eps, L*, contraction -> throat, flows, contour, performance",4,Verified,handcalc:docs/verification/hand-calcs.md#Performance; handcalc:docs/verification/hand-calcs.md#Geometry; test:tests/test_optimise.py::test_case1_new_design_sizes_the_throat; registry:rpa,"sizing and ideal performance, not a hot-fire comparison"
 E02,"Engine designer: sizing, contour, performance",Design from a throat radius instead of a thrust,3,Works-unchecked,,

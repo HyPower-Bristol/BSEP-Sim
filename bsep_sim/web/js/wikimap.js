@@ -94,6 +94,7 @@ const WIKIMAP = {
   'flight-apogee': ['models/flight/#engine-for-the-highest-apogee', 'O/F, chamber pressure and area ratio that fly highest with the same tanks.'],
   'vehicle-import': ['models/vehicle-import/', 'What is read from OpenRocket and RASAero files, and what is left out.'],
   'report': ['models/design-report/', 'The design report.'],
+  'worked-examples': ['models/worked-examples/', 'Worked examples with the answers their sources print.'],
   'hand-performance': ['verification/hand-calcs/#performance', 'Hand calculations: performance.'],
   'hand-geometry': ['verification/hand-calcs/#geometry', 'Hand calculations: geometry.'],
   'hand-nozzle': ['verification/hand-calcs/#nozzle', 'Hand calculations: nozzle.'],

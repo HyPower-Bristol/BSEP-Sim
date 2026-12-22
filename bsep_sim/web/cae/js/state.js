@@ -259,7 +259,7 @@
   ];
   const RESULTS = [
     T('R.1', 'Charts', { emb: 'charts' }), T('R.2', 'Heatmaps and 3-D wall', { emb: 'heat' }), T('R.2b', '3-D wall', { emb: 'wall3d' }), T('R.2c', 'CFD cross-checks', { emb: 'cfd' }), T('R.4', 'Compare designs', { emb: 'compare' }),
-    T('R.5', 'Report', { emb: 'report' }), T('R.5b', 'Datasheet', { emb: 'datasheet' }), T('R.6', 'Hand checks', { emb: 'hand' }), T('R.6b', 'Warnings', { emb: 'warnings' }), T('R.6c', 'Station data', { emb: 'stationdata' }), T('R.6d', 'Verification', { emb: 'verify' })
+    T('R.5', 'Report', { emb: 'report' }), T('R.5b', 'Datasheet', { emb: 'datasheet' }), T('R.6', 'Hand checks', { emb: 'hand' }), T('R.6b', 'Warnings', { emb: 'warnings' }), T('R.6c', 'Station data', { emb: 'stationdata' }), T('R.6d', 'Verification', { emb: 'verify' }), T('R.6e', 'Worked examples', { emb: 'examples' })
   ];
 
   const API = { ownChecks, ownRuns, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };

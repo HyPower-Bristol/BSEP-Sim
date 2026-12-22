@@ -877,6 +877,19 @@ Verification registry. Further arguments go to it (--csv, --md).
 bsep verify
 ```
 
+### bsep examples
+
+Worked examples from books and reports, with the printed answer beside the program's own.
+
+```bash
+bsep examples ID [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `ID` | One example, in full. Left out, all are listed | |
+| `--csv CSV` | Write every answer to this file |  |
+
 ### bsep handcalc
 
 Hand calcs next to the simulation: quantity, hand, sim, ratio, status.

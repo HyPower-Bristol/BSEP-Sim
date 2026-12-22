@@ -359,6 +359,10 @@ def create_app(workers=2, warm=True) -> FastAPI:
     async def verify():
         return JSON(await job("task", dict(config=_MINIMAL, task="verify", params={})))
 
+    @app.get("/api/examples")
+    async def examples():
+        return JSON(await job("task", dict(config=_MINIMAL, task="examples", params={})))
+
     @app.get("/api/verify/table")
     async def verify_table(n: int = 60):
         return JSON(await job("task", dict(config=_MINIMAL, task="table_check", params=dict(n=n))))

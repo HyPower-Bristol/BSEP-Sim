@@ -249,8 +249,22 @@
     return { html: '<div class="xyt">' + cap('registry', 'Verification registry', 'checks, their references and extent; independent of the design on screen', '<button class="bt sm" id="vf-table">Check the IPA property table</button>') + '<div class="cbd"><div class="vds">' + Object.entries(cnt).map(([k, v]) => '<span class="vd ' + (VSTAT[k] || ['idle'])[0] + '">' + GL[(VSTAT[k] || ['idle'])[0]] + v + ' ' + (VSTAT[k] || [0, k])[1].toLowerCase() + '</span>').join(' ') + '</div><div id="vf-tab">' + (VF.tab || '') + '</div>' + dt([['Check'], ['Kind'], ['Status'], ['Result'], ['Evidence']], VF.rows.map(r => { const s = VSTAT[r.status] || ['idle', r.status]; return { cells: [C.wk('registry', '<b>' + H(r.title) + '</b>'), H(r.kind), '<span class="vd ' + s[0] + '">' + GL[s[0]] + s[1] + '</span>', H(r.headline), '<span class="hint">' + H(r.sources) + '</span>'] }; })) + '</div></div>' };
   };
 
+  /* worked examples: the printed answer of a book or report beside the program's own */
+  const EX = { rows: null, err: null, busy: false, open: new Set() };
+  const pgExamples = () => {
+    if (!EX.rows && !EX.err && !EX.busy) { EX.busy = true; api('GET', '/api/examples').then(d => { EX.rows = d.rows; EX.busy = false; render(); }, e => { EX.err = e.message; EX.busy = false; render(); }); }
+    if (EX.err) return { html: '<div class="banner bad">' + GL.fail + '<span>' + H(EX.err) + '</span></div>' }; if (!EX.rows) return { html: wait('Working the examples') };
+    const n = EX.rows.filter(e => e.ok).length, topics = ['Combustion', 'Nozzle', 'Cooling', 'Structure', 'Injector', 'Feed', 'Vehicle'].filter(t => EX.rows.some(e => e.topic === t));
+    const one = e => '<details class="wex" id="ex-' + H(e.id) + '"' + (EX.open.has(e.id) ? ' open' : '') + '><summary>' + GL[e.ok ? 'pass' : 'fail'] + '<b>' + H(e.title) + '</b><span class="hint">' + H(e.source_text.split(',')[0]) + ', ' + H(e.where) + '</span></summary><p>' + H(e.question) + '</p>'
+      + dt([['Given'], ['', 1]], e.given.map(g => ({ cells: [H(g.name), H(g.value)] }))) + '<p><b>By hand.</b> ' + H(e.by_hand) + '</p>'
+      + dt([['Answer'], ['Printed', 1], ['BSEP-Sim', 1], ['Band', 1], ['']], e.answers.map(a => ({ cells: [H(a.name), H(a.printed + ' ' + a.unit), H(a.shown + ' ' + a.unit), '±' + (a.band < 1e-3 ? a.band.toExponential(1) : a.band), GL[a.ok ? 'pass' : 'fail'] + (a.ok ? 'agrees' : 'does not agree')] })))
+      + '<div class="hint">' + H(e.source_text) + '. ' + H(e.note) + '</div></details>';
+    return { html: '<div class="xyt">' + cap('worked-examples', 'Worked examples', n + ' of ' + EX.rows.length + ' agree with the answer printed in the source. They do not use the design on screen') + '<div class="cbd">'
+      + topics.map(t => '<div class="sub2">' + H(t) + '</div>' + EX.rows.filter(e => e.topic === t).map(one).join('')).join('') + '</div></div>' };
+  };
+
   /* ================================================================== registration and wiring ================================================================== */
-  const PG = { 'r:charts': pgCharts, 'r:heat': pgHeat, 'r:wall3d': pgWall3d, 'r:cfd': pgCfd, 'r:compare': pgCompare, 'r:report': pgReport, 'r:datasheet': pgDatasheet, 'r:hand': pgHand, 'r:warn': pgWarn, 'r:station': pgStation, 'r:verify': pgVerify };
+  const PG = { 'r:charts': pgCharts, 'r:heat': pgHeat, 'r:wall3d': pgWall3d, 'r:cfd': pgCfd, 'r:compare': pgCompare, 'r:report': pgReport, 'r:datasheet': pgDatasheet, 'r:hand': pgHand, 'r:warn': pgWarn, 'r:station': pgStation, 'r:verify': pgVerify, 'r:examples': pgExamples };
   const pid = () => (A.emb && PG[A.emb.page] ? A.emb.page : null);
   let busy = false;
   const render = C.renderResults = () => {
@@ -275,16 +289,17 @@
     const dp = q('#ds-rpt', root); if (dp) dp.onclick = async () => { DS.busy = true; DS.err = null; render(); try { const r = await api('POST', '/api/export/report', Object.assign(engine.body(), { params: { pdf: true, band: false, transient: false } })); DS.rpt = r.files && r.files.pdf; if (!DS.rpt) throw new Error('The report has no PDF file.'); } catch (e) { DS.err = e.message; } DS.busy = false; render(); };
     qa('[data-rpo]', root).forEach(i => i.onchange = () => { RP[i.dataset.rpo] = i.checked; });
     const rg = q('#rp-go', root); if (rg) rg.onclick = () => rpGo(false); const rf = q('#rp-pdf', root); if (rf) rf.onclick = () => rpGo(true); const rz = q('#rp-zip', root); if (rz) rz.onclick = async () => { try { await download('/api/export/zip', engine.body(), (engine.cfg.name || 'design') + '_data.zip'); C.log('Exported the data zip.', 'k'); } catch (e) { RP.err = e.message; render(); } };
+    qa('.wex', root).forEach(d => { d.ontoggle = () => { EX.open[d.open ? 'add' : 'delete'](d.id.slice(3)); }; });
     const vt = q('#vf-table', root); if (vt) vt.onclick = async () => { VF.tab = '<div class="hint">Comparing the table with the direct model</div>'; render(); try { const d = await api('GET', '/api/verify/table'); VF.tab = '<div class="xyt"><div class="cbd">' + Object.entries(d).filter(([k, v]) => !['task', 'timing_ms'].includes(k) && (typeof v !== 'object' || v === null)).map(([k, v]) => kv_(H(k.replace(/_/g, ' ')), isNum(v) ? fmt(v, dig(v) + 1) : H(v), '')).join('') + '</div></div>'; } catch (e) { VF.tab = '<div class="banner bad">' + GL.fail + '<span>' + H(e.message) + '</span></div>'; } render(); };
     qa('[data-csv]', root).forEach(b => b.onclick = () => { const r = stationRows(); if (!r.length) return; saveText(csvOf(['x_mm', 'T_wg_K', 'T_wc_K', 'T_b_K', 'q_MW_m2', 'p_bar', 'velocity_m_s', 'h_c_W_m2K'], r), (engine.cfg.name || 'design') + '_stations.csv'); });
     qa('tr .n i[data-x]', root).forEach(i => { i.closest('tr').onclick = () => C.setCursor(+i.dataset.x, 'tbl'); });
     const f = q('#impFile', root); if (f) f.onchange = () => { const file = f.files[0]; if (!file) return; const rd = new FileReader(); rd.onload = () => { const rows = String(rd.result).split(/\r?\n/).map(l => l.split(/[,;\t]+/).map(num)).filter(r => r.length >= 2 && isNum(r[0]) && isNum(r[1])); if (rows.length < 2) { C.log('The file has no two numeric columns.', 'e'); return; } rows.sort((a, b) => a[0] - b[0]); C.resFig.imp.name = file.name.replace(/\.[^.]+$/, ''); C.resFig.imp.x = rows.map(r => r[0]); C.resFig.imp.y = rows.map(r => r[1]); render(); }; rd.readAsText(file); };
     const ic = q('#impClr', root); if (ic) ic.onclick = () => { C.resFig.imp.x = C.resFig.imp.y = null; render(); };
   };
-  const TITLES = { 'r:charts': 'Results: Charts', 'r:heat': 'Results: Heatmaps', 'r:wall3d': 'Results: 3-D wall', 'r:cfd': 'Results: CFD gallery', 'r:compare': 'Results: Compare designs', 'r:report': 'Results: Report', 'r:datasheet': 'Results: Datasheet', 'r:hand': 'Results: Hand checks', 'r:warn': 'Results: Warnings', 'r:station': 'Results: Station data', 'r:verify': 'Results: Verification' };
+  const TITLES = { 'r:charts': 'Results: Charts', 'r:heat': 'Results: Heatmaps', 'r:wall3d': 'Results: 3-D wall', 'r:cfd': 'Results: CFD gallery', 'r:compare': 'Results: Compare designs', 'r:report': 'Results: Report', 'r:datasheet': 'Results: Datasheet', 'r:hand': 'Results: Hand checks', 'r:warn': 'Results: Warnings', 'r:station': 'Results: Station data', 'r:verify': 'Results: Verification', 'r:examples': 'Results: Worked examples' };
   Object.keys(PG).forEach(p => { C.natPages[p] = { title: TITLES[p], mount: () => render(), after: () => dbRender() }; });
   ST.RESULTS.length = 0;
-  [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
+  [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify'], ['R.6e', 'Worked examples', 'r:examples']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));
   ['tier1', 'tier2', 'hand', 'losses', 'load'].forEach(e => engine.on(e, () => { if (pid()) dbRender(); }));
   document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.wi !== undefined) return; });
   window.addEventListener('resize', () => { if (pid()) dbRender(); });
