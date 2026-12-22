@@ -77,7 +77,7 @@ gas_side:
     finished_to: exit
 ```
 
-ROUGHTABLE
+<!-- to do: demo engine results -->
 
 The summary gives the factor at the throat and its largest value as `gas_rough_F_throat` and `gas_rough_F_max`.
 

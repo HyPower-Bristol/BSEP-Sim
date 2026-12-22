@@ -6,7 +6,7 @@ facts:
   Known error: The best design is the best one of the model. A gain smaller than the error of the model means nothing
   Code: "`bsep_sim/optimise/`, tests in `tests/test_optimise.py`"
 moved:
-  three-examples-on-the-demo-engine: [study-2-wall-temperature-against-delivered-isp-over-pc-and-of, study-3-thrust-and-contraction-ratio-bsep-trade]
+  example-on-the-demo-engine: [study-2-wall-temperature-against-delivered-isp-over-pc-and-of, study-3-thrust-and-contraction-ratio-bsep-trade]
 ---
 # Studies
 
@@ -72,16 +72,44 @@ An input takes part when its state is **Range**. **Limit** keeps a result inside
 **Versions.** Each result you use is added to a list with its source, and **Restore** goes back to any of them.
 
 <a id="the-three-studies"></a>
-## Three examples on the demo engine
+## Example on the demo engine
 
-STUDIES
+**Lowest wall temperature.** Four channel inputs were varied, with at least 5 bar of fuel pressure to spare. The search tried 188 designs in 14 minutes, and 26 of them broke a limit.
+
+| | Demo engine | Best found | Allowed |
+|---|---:|---:|---|
+| Channels | 24 | 26 | 16 to 32 |
+| Helix angle | 30° | 45° | 0 to 45° |
+| Width at the throat | 1.40 mm | 1.73 mm | 1.2 to 2.0 mm |
+| Height at the throat | 1.40 mm | 1.00 mm | 1.0 to 2.0 mm |
+| Peak hot wall | 1,164 K | 1,100 K | lowest |
+| Spare fuel pressure | 15.1 bar | 6.3 bar | 5 bar or more |
+| Smallest channel size | 1.21 mm | 1.00 mm | 1 mm or more |
+
+Helix angle and height both ended on a limit. The search bought 63 K of wall temperature with 9 bar of fuel pressure and a channel at the print limit. Fourteen of the designs tried are within 10 K of the best, so choose among them for ease of printing.
 
 ## Study files
 
-The command line reads a study from a YAML file. This is the first example above.
+The command line reads a study from a YAML file. This is the example above.
 
 ```yaml
-YAML
+name: lowest_wall
+base: configs/demo_3kN_40bar.yaml
+variables:
+  - {path: cooling.0.n_channels, low: 16, high: 32, kind: int}
+  - {path: cooling.0.helix_deg, low: 0, high: 45}
+  - {path: cooling.0.width.throat, low: 1.2e-3, high: 2.0e-3}
+  - {path: cooling.0.height.throat, low: 1.0e-3, high: 2.0e-3}
+objectives:
+  - {metric: T_wg_max_K, sense: min}
+constraints:
+  - {metric: pressure_margin_bar, op: ">=", limit: 5}
+  - {metric: rib_min_mm, op: ">=", limit: 0.8}
+  - {metric: channel_min_mm, op: ">=", limit: 1.0}
+record: [jacket_dp_bar, T_coolant_out_K]
+reference: {cooling.0.n_channels: 24, cooling.0.helix_deg: 30, cooling.0.width.throat: 1.4e-3, cooling.0.height.throat: 1.4e-3}
+method: {name: de, popsize: 5, maxiter: 7, seed: 1, refine: coordinate, refine_evals: 24}
+ipa_table: true
 ```
 
 ```bash

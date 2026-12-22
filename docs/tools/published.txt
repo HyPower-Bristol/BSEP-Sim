@@ -20,7 +20,7 @@
 /models/heat-roughness/ model smooth-criterion-smooth_below inputs validation-against-boldman-1970-tn-d-5887-held-out outputs hand-calculation-and-what-the-numbers-do-and-do-not-show
 /models/heat-roughness-orientation/ what-it-does face-angles sources conversion-to-ks hand-checks use not-done
 /models/heat-survival-screens/ h09-one-blocked-partly-blocked-or-rougher-channel h19-axial-conduction-at-the-throat-screen h18-thermal-barrier-coating h13-ipa-decomposition-exposure
-/models/injector-cstar-model/ what-it-does validation hand-check result-for-tc-a limits open
+/models/injector-cstar-model/ what-it-does validation hand-check limits open
 /models/injector-n2o/ why-n2o-is-different equations-per-unit-flow-area-cd-1-mdot-cd-a-g held-out-check-one-point-residuals-recorded-nothing-tuned sizing feed-side-self-pressurised-n2o hazards-and-warnings-every-n2o-run cea-enthalpy-of-the-n2o-card
 /models/injector-swirl/ inviscid-theory viscous-friction-model back-pressure validation-1-kenny-cold-flow-held-out validation-2-e4-cda-held-out validation-3-ahn-lee-2019-single-swirler-cd-held-out c-efficiency-of-swirl-coax-and-loxalcohol-injectors-literature-no-model open-issues
 /models/live-server/ run what-is-computed-in-tiers websocket-ws127001portws quantity-states rest-json-in-json-out-body-the-same-keys-as-a-socket-patch-always-with-config-or-preset station-convergence limits-and-defaults-that-are-not-model-results not-wired-yet the-wiki added-for-the-browser-app

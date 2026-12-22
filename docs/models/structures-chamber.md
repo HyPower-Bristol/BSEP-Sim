@@ -3,7 +3,7 @@ stage: structure
 facts:
   Predicts: Stress in the cooled wall at each station, how close it is to yield, and the number of fires to failure where the data allow it
   features: [S01, S03]
-  Known error: Hot-face stress within −11 to +15 % of a 2-D finite-element solution. Fatigue life within a factor of 2.3 on wrought IN718 at room temperature
+  Known error: Not known for the stress. Fatigue life within a factor of 2.3 on wrought IN718 at room temperature
   Not covered: UNVALIDATED for a printed IN718 chamber. No stress, strain or life of one has been measured
   Used in: "[Structure stage](../guide/structure.md), `bsep run` with a `structures` block"
   Code: "`bsep_sim/structures/` in `chamber_wall.py`, `life.py`, `allowables.py` and `station.py`, tests in `tests/test_structures_*.py`"
@@ -137,8 +137,6 @@ structures:
 |---|---|
 | Hoop, beam, rib and von Mises formulas | equal to the closed forms |
 | Restraint | zero for an even temperature, and exact with two parts |
-| [2-D finite elements](../verification/wall-2d-conduction.md) on one chamber | hot-face hoop stress −9 % at the throat, −11 % in the chamber, +15 % at the exit |
-| The same with the finite-element temperatures | −4 % at the throat |
 | Two worked examples of [@porowski1981development] | 103.4 cycles to tearing against 103 printed, and a life of 834 against 835 |
 | Its printed computer listing | equal to all printed digits at four cycles |
 

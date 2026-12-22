@@ -84,9 +84,7 @@ The wall temperature and the layer depend on each other. The cooling march is re
 
 Radiation, a silica layer and hot-wall roughness are added on top as they are with Bartz. A measured heat-flux ratio table must not be used with this model, because it would correct the same error twice. The run warns if both are set.
 
-### The demo engine
-
-INTTABLE
+<!-- to do: demo engine results -->
 
 ## Verification
 

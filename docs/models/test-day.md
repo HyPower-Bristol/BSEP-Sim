@@ -94,12 +94,7 @@ The result gives thrust, flows, the pressures to set, wall and coolant temperatu
 
 The envelope shows every setting at once, so you can see how far a planned fire is from trouble.
 
-<figure markdown>
-![Two maps of chamber pressure against mixture ratio showing where the demo engine is allowed, close to a limit or failing](../img/figures/envelope.svg){.diagram}
-<figcaption>The demo engine at a c* efficiency of 0.93. Every cell is its own predicted fire.</figcaption>
-</figure>
-
-Below about 40 bar the fuel can boil in the jacket of the demo engine. An orifice after the jacket raises the pressure there and opens up settings down to about 33 bar. It also takes fuel pressure, which closes the settings above 40 bar.
+At O/F 1.2 the fuel can boil in the jacket of the demo engine at 38 bar and below. With an orifice of 14 mm² after the jacket, 35 bar becomes possible and 30 bar still fails. At 40 bar the orifice leaves 1.5 bar of spare fuel pressure.
 
 ```bash
 bsep envelope configs/demo_3kN_40bar.yaml --pc 25:45:5 --of 1.0:1.6:4
@@ -108,7 +103,7 @@ bsep envelope configs/demo_3kN_40bar.yaml --pc 25:45:5 --of 1.0:1.6:4
 `25:45:5` means five values from 25 to 45. The software solves those settings and fills in the ones between. `--points 40:1.2 35:1.2` marks the fires you plan.
 
 !!! warning "Check each planned fire on its own"
-    The map can miss boiling between two grid points. If one point is above the critical pressure of the fuel and the next is below it, the whole gap is shown without the boiling limit. For the demo engine the map marks 36 and 38 bar at O/F 1.2 as close to a limit, and `bsep fire` fails both with a critical heat flux margin of 0.6. Run `bsep fire` for every setting you intend to use. The figure above was drawn that way.
+    The map can miss boiling between two grid points. If one point is above the critical pressure of the fuel and the next is below it, the whole gap is shown without the boiling limit. For the demo engine the map marks 36 and 38 bar at O/F 1.2 as close to a limit, and `bsep fire` fails both with a critical heat flux margin of 0.6. Run `bsep fire` for every setting you intend to use.
 
 To include an orifice, set `feed.dp_orifice_fuel` in the design. The option `--jacket-orifice-mm2` works for `bsep fire` and has no effect on `bsep envelope`.
 

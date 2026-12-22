@@ -218,7 +218,7 @@ def _fire(job):
     if not p.ok:
         return pc, of, "none"
     bad = [c.name for c in p.checks if c.status == "fail"]
-    kinds = (("boil", "heat flux"), ("wall", "hot wall"), ("feed", "delivery"))
+    kinds = (("boil", "heat flux"), ("wall", "hot wall"), ("feed", "delivery"), ("rated", "chamber pressure"))
     if bad and not any(w in b for _, w in kinds for b in bad):
         raise SystemExit(f"envelope: no colour for the limit {bad} at {pc} bar, O/F {of}")
     return pc, of, next((k for k, w in kinds if any(w in b for b in bad)), "caution" if any(c.status == "caution" for c in p.checks) else "ok")
@@ -232,7 +232,7 @@ def envelope():
     X, Y = list(range(25, 46, 2)), [1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
     s = Svg(830, 318, "Where the demo engine can run, without and with an orifice after the jacket")
     look = {"ok": ("st-ok", 0.3, "allowed"), "caution": ("st-warn", 0.3, "close to a limit"), "boil": ("s1", 0.55, "fuel can boil"), "wall": ("crit", 0.5, "hot wall over 1,255 K"),
-            "feed": ("s4", 0.65, "not enough fuel pressure"), "none": ("ink3", 0.45, "cannot run")}
+            "feed": ("s4", 0.65, "not enough fuel pressure"), "rated": ("s5", 0.45, "over the rated pressure"), "none": ("ink3", 0.45, "cannot run")}
     seen = set()
     if not keep.is_file():
         with ProcessPoolExecutor(4) as ex:

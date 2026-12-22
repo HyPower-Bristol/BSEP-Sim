@@ -83,7 +83,7 @@ cooling:
 
 `mix` chooses how the faces are combined. `ra` averages the roughness as in Eq. (2), which matches how the formula was fitted. `ks` averages the sand-grain height and `f` the friction factor, and both are there to show the spread.
 
-ORITABLE
+<!-- to do: demo engine results -->
 
 The start-up and test-mode calculations still use the single value of `ra`. If you can print a coupon with your roof angle, measure its roughness or its pressure drop and enter that.
 
