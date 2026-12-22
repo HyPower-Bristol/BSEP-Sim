@@ -388,6 +388,23 @@ def test_wall_and_liner_checks_on_a_tube_with_a_known_wall(tmp_path, monkeypatch
     assert small["patches"][0]["area_mm2"] == pytest.approx(math.pi * (23.2 ** 2 - 21.2 ** 2), rel=1e-3)      # the flat ceiling of the void
 
 
+def _extrude(poly, height):
+    """Closed prism on a shapely polygon, holes included, from z = 0 to `height`. trimesh needs another library for the end faces, so they are triangulated here."""
+    import shapely
+    tri = [np.array(shapely.geometry.polygon.orient(t).exterior.coords)[:3] for t in shapely.constrained_delaunay_triangles(poly).geoms]
+    lift = lambda q, z: np.column_stack([q, np.full(len(q), z)])
+    faces = [lift(t[::-1], 0.0) for t in tri] + [lift(t, height) for t in tri]
+    ring = shapely.geometry.polygon.orient(poly)
+    for loop in (ring.exterior, *ring.interiors):
+        c = np.array(loop.coords)
+        for u, v in zip(c[:-1], c[1:]):
+            lo, hi = lift(np.array([u, v]), 0.0), lift(np.array([u, v]), height)
+            faces += [np.array([lo[0], lo[1], hi[1]]), np.array([lo[0], hi[1], hi[0]])]
+    m = trimesh.Trimesh(**trimesh.triangles.to_kwargs(np.array(faces)))
+    assert m.is_watertight and m.volume == pytest.approx(poly.area * height)
+    return m
+
+
 def _ribbed_tube(tmp_path, bare):
     """A tube of bore 20 and outer radius 26 with 12 straight channels (r 21 to 24, 15 deg wide) from z = 0 to 30, their ends capped 2 mm below the top. With `bare` the
     channels are joined into one ring over z = 5 to 10, and stop at z = 20."""
@@ -405,7 +422,7 @@ def _ribbed_tube(tmp_path, bare):
     for a, b, void in layers:
         sec = tube if void is None else tube.difference(void)
         for g in getattr(sec, "geoms", [sec]):
-            m = trimesh.creation.extrude_polygon(g, b - a)
+            m = _extrude(g, b - a)
             m.apply_translation([0, 0, a])
             parts.append(m)
     f = tmp_path / f"ribs{int(bare)}.stl"
@@ -455,7 +472,7 @@ def test_support_column_height_and_volume(tmp_path):
     """A 4 x 4 mm table top 2 mm thick on a 1 x 4 mm wall, 10 mm above the plate, overhangs by 1.5 mm each side: two flat strips of 6 mm2, columns 10 mm tall, 120 mm3."""
     from shapely.geometry import Polygon
     tee = Polygon([(-0.5, 0), (0.5, 0), (0.5, 10), (2, 10), (2, 12), (-2, 12), (-2, 10), (-0.5, 10)])
-    m = trimesh.creation.extrude_polygon(tee, 4.0)
+    m = _extrude(tee, 4.0)
     m.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
     f = tmp_path / "tee.stl"
     m.export(f)
