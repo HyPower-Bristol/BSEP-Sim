@@ -1080,7 +1080,7 @@ def evaluate_extension(hw, change: NozzleChange, setting=None, *, pred=None, op:
     nn = None
     if compare_new and change.kind == "extend":
         try:
-            nn = _new_nozzle(hw, op, gas, geo.eps_new, l_frac_new, losses, tw_old, new, base)
+            nn = _new_nozzle(hw, op, gas, geo.eps_new, l_frac_new, losses, tw_old, new)
             models["new nozzle (same area ratio)"] = nn["model"]
         except ValueError as e:
             nn = dict(note=f"not compared: {e}")
@@ -1322,7 +1322,7 @@ def _flow_flags(geo, op, gas, joint):
     return out
 
 
-def _new_nozzle(hw, op, gas, eps, l_frac, losses, tw_old, ext_model, base_model):
+def _new_nozzle(hw, op, gas, eps, l_frac, losses, tw_old, ext_model):
     con, (thn, the) = new_bell_contour(hw, eps, l_frac)
     lam = perf_mod.divergence_efficiency_sp125(l_frac, eps)
     m = NozzleModel(con, op, lam, losses=losses, tw_over_t0=tw_old, gas=gas, label="new nozzle")

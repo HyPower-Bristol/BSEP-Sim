@@ -44,6 +44,10 @@ include = ["bsep_sim*"]
 [tool.setuptools.package-data]
 bsep_sim = ["tables/**/*", "web/**/*", "server/static/*", "cad/picogk/*"]
 
+[tool.vulture]
+paths = ["bsep_sim", "tools"]
+min_confidence = 80
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [

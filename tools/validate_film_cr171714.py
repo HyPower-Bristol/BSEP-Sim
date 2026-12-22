@@ -152,8 +152,7 @@ def pairs():
         rf, rn = edm[(t, "20.0")], edm[(t, "FS-2/30")]
         f = dict(pc=float(rf["Pc_psia"]) * PSI, mr_eng=float(rf["MR_eng"]), mr_core=float(rf["MR_core"]),
                  mdot=float(rf["Wt_lbm_s"]) * LB, w_film=float(rf["Wffc_lbm_s"]) * LB, t_inj=300.0,
-                 film_pct=float(rf["FFC_pct_fuel"]), q={n_: float(rf[k + "_Btu_in2_s"]) for n_, k in zip(names, [k_ + "" for k_ in keys])}
-                 if False else {n_: float(rf[k + "_Btu_in2_s"]) for n_, k in zip(names, keys)})
+                 film_pct=float(rf["FFC_pct_fuel"]), q={n_: float(rf[k + "_Btu_in2_s"]) for n_, k in zip(names, keys)})
         n = dict(pc=float(rn["Pc_psia"]) * PSI, mr_eng=float(rn["MR_eng"]), mr_core=float(rn["MR_eng"]),
                  mdot=float(rn["Wt_lbm_s"]) * LB, q={n_: float(rn[k + "_Btu_in2_s"]) for n_, k in zip(names, keys)})
         out.append(("EDM(post-hoc)", t, f, n))

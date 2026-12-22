@@ -2427,7 +2427,7 @@ def cli_main(a) -> int:
 
 def add_cli(sub):
     """Register the test-day subcommands on a bsep argparse subparsers object."""
-    def common(p, press=True):
+    def common(p):
         p.add_argument("hardware", help="as-built engine file (.yaml) or an engine config (frozen on the spot)")
         p.add_argument("--p-amb", type=float, default=None, help="ambient pressure, bar abs (default 1.01325)")
         p.add_argument("--fuel-T-c", type=float, default=None, help="fuel temperature, degC")
