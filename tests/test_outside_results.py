@@ -30,7 +30,7 @@ def res(cfg):
 
 
 def doc(kind="coolant", **values):
-    return dict(kind=kind, name="run_1", source=dict(program="Code 1"), settled=True, limits_before_run=True, values=values)
+    return dict(kind=kind, name="run_1", source=dict(program="Code 1"), design=o.design_of(io.load(DEMO)), settled=True, limits_before_run=True, limits_set_by="A. Tester", values=values)
 
 
 def states(out):
@@ -66,7 +66,9 @@ def test_no_prediction_is_not_checked(cfg):
     bare = cfg.model_copy(update=dict(cooling=None, structures=None, transient=None))
     d = doc(dp=dict(value=1e5, coarse=1e5, unit="Pa", limit_percent=2, mesh_limit_percent=2))
     out = o.compare(o.parse(d), bare)
-    assert out["status"] == "NOT CHECKED" and "no prediction" in out["checks"][0]["why"]
+    assert out["status"] == "NOT CHECKED" and "another design" in out["checks"][0]["why"]
+    d["design"] = o.design_of(bare)
+    assert "no prediction" in o.compare(o.parse(d), bare)["checks"][0]["why"]
 
 
 def test_a_test_needs_no_second_mesh(cfg, res):
@@ -77,18 +79,20 @@ def test_a_test_needs_no_second_mesh(cfg, res):
 
 
 def test_profile_along_x(cfg, res):
-    """Hot wall 2 % above the march, one point 5 %, one point behind the end of the engine."""
+    """Hot wall 2 % above the march, one point 5 %. With a point behind the end of the engine the profile is not judged."""
     a = res.circuits[0]["legs"][0].arrays()
     k = np.argsort(a["x"])
     x = np.linspace(a["x"].min(), a["x"].max(), 21)
     T = 1.02 * np.interp(x, a["x"][k], a["T_wg"][k])
     T[7] *= 1.05 / 1.02
-    text = "x_mm,T\n" + "".join(f"{1e3 * u:.9g},{v:.9g}\n" for u, v in zip(x, T)) + "900,300\n"
+    text = "x_mm,T\n" + "".join(f"{1e3 * u:.9g},{v:.9g}\n" for u, v in zip(x, T))
     d = doc(T_hot=dict(file="w.csv", x_column="x_mm", x_unit="mm", column="T", unit="K", limit_percent=4))
     out = o.compare(o.parse(d, {"w.csv": text}), cfg, res)
     r = out["rows"][0]
-    assert r["points"] + r["outside_range"] == 22 and r["outside_range"] >= 1 and r["difference"] == pytest.approx(0.05, abs=1e-4) and r["x_of_largest"] == pytest.approx(x[7])
+    assert r["points"] == 21 and r["outside_range"] == 0 and r["difference"] == pytest.approx(0.05, abs=1e-4) and r["x_of_largest"] == pytest.approx(x[7])
     assert r["mean_difference"] == pytest.approx(0.0214, abs=2e-4) and states(out)["T_hot against the prediction"] == "FAIL"
+    out = o.compare(o.parse(d, {"w.csv": text + "900,300\n"}), cfg, res)
+    assert out["rows"][0]["outside_range"] == 1 and states(out)["T_hot against the prediction"] == "NOT CHECKED"
 
 
 FOAM = "# Time areaAverage(p) force\n" + "".join(f"{i}\t{100 + (i < 21) * 50}\t(1 2 {i})\n" for i in range(1, 41)) + "41 9"          # the last line is half written
@@ -149,8 +153,11 @@ def test_bad_tables_are_refused(name, text):
 def test_every_template_can_be_read():
     for kind in o.KINDS:
         d = yaml.safe_load(o.template(kind))
+        for e in d["values"].values():                      # the blanks a user fills in
+            if "value" in e:
+                e.update(value=1.0, coarse=1.0)
         wall = "x," + ",".join(o.KINDS[kind]) + "\n" + "\n".join("0.0," + ",".join("1" for _ in o.KINDS[kind]) for _ in range(2)) + "\n"
-        assert set(o.parse(d, {"wall.csv": wall})["values"]) == set(o.KINDS[kind])
+        assert {v["quantity"] for v in o.parse(d, {"wall.csv": wall, "coarse.csv": wall})["values"]} == set(o.KINDS[kind])
 
 
 def test_every_quantity_has_a_prediction_on_the_demo_engine(cfg, res):
@@ -158,25 +165,27 @@ def test_every_quantity_has_a_prediction_on_the_demo_engine(cfg, res):
     for kind, qs in o.KINDS.items():
         if kind not in ("plume", "manifold"):
             p = o.predict(kind, qs, cfg, res)
-            assert all("why" not in v for v in p.values()), (kind, p)
+            assert not any(isinstance(v, str) for v in p.values()), (kind, p)
     p = o.predict("coolant", ["T_hot_max", "dp", "T_out", "heat"], cfg, res)
-    assert [p[k]["low"] for k in p] == pytest.approx([res.summary[k] for k in ("T_wg_max", "c0_IPA_dp", "c0_IPA_T_out", "c0_IPA_Q")])
-    h = o.predict("coolant", ["h_wetted", "h_floor"], cfg, res)
+    assert [p[k][0]["low"] for k in p] == pytest.approx([res.summary[k] for k in ("T_wg_max", "c0_IPA_dp", "c0_IPA_T_out", "c0_IPA_Q")])
+    h = {k: v[0] for k, v in o.predict("coolant", ["h_wetted", "h_floor"], cfg, res).items()}
     a = res.circuits[0]["legs"][0].arrays()
     assert h["h_wetted"]["y"] == pytest.approx(np.asarray(a["h_c"])) and h["h_floor"]["y"] == pytest.approx(np.asarray(a["q"]) / (np.asarray(a["T_wc"]) - np.asarray(a["T_b"])))
     assert abs(h["h_floor"]["y"] / h["h_wetted"]["y"] - 1).max() > 0.05                 # two quantities, not two names
-    assert o.predict("gas_side", ["q_max"], cfg, res)["q_max"]["low"] == pytest.approx(res.summary["q_max"])
+    assert o.predict("gas_side", ["q_max"], cfg, res)["q_max"][0]["low"] == pytest.approx(res.summary["q_max"])
 
 
 def test_command_record_and_registry(tmp_path, capsys, monkeypatch, res):
     """The demo ring with the numbers of tools/compare_manifold_ring.py: 0.9839 lowest flow, mesh change +0.37 % outside 0.3 %."""
-    monkeypatch.setattr(o, "record", lambda out, root=tmp_path, f=o.record: f(out, tmp_path))
+    monkeypatch.setattr(o, "record", lambda out, root=tmp_path, replace=False, f=o.record: f(out, tmp_path, replace))
     src = ROOT / "data/verification/outside/demo_ring.yaml"
     assert cli.main(["outside", str(src), str(DEMO), "--record", "-o", str(tmp_path / "c.json")]) == 1
     text, out = capsys.readouterr().out, json.loads((tmp_path / "c.json").read_text(encoding="utf-8"))
     assert "Result: FAIL" in text and [c["status"] for c in out["checks"]] == ["pass", "FAIL", "pass", "pass"] and out["checks"][1]["value"] == pytest.approx(0.0037, abs=1e-4)
     row = rg.outside_rows(tmp_path)[0]
     assert row["id"] == "outside_demo_ring" and row["status"] == "FAILED" and "limit 0.3 %" in row["headline"]
+    assert cli.main(["outside", str(src), str(DEMO), "--record"]) == 2 and "exists" in capsys.readouterr().out
+    assert cli.main(["outside", str(src), str(DEMO), "--record", "--replace"]) == 1 and "kept in" in capsys.readouterr().out
     assert cli.main(["outside", "--template", "nozzle"]) == 0 and "thrust_vac" in capsys.readouterr().out
     bad = tmp_path / "bad.yaml"
     bad.write_text("kind: nozzle\nname: a\nsource: {program: x}\nvalues: {mdot: {file: ../c.json, column: 1}}\n", encoding="utf-8")

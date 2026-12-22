@@ -21,6 +21,8 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from bsep_sim.validation.cells import csv_cell, markdown_cell, one_line
+
 ROOT = Path(__file__).resolve().parents[2]
 STATUSES = ("VERIFIED", "VALIDATED-WITH-RESIDUAL", "CROSS-CHECKED", "PENDING", "BLOCKED", "FAILED")
 KINDS = ("verification", "validation", "cross-code")
@@ -606,14 +608,14 @@ def outside_rows(root=ROOT):
     out = []
     for p in sorted((Path(root) / outside.RECORDS).glob("*.json")):
         s, h, d = outside.registry_row(p)
-        out.append(dict(id=f"outside_{p.stem}", title=f"Outside result: {d['kind']}, {d['name']}", kind="validation" if d["measured"] else "cross-code", status=s, headline=h,
+        out.append(dict(id=f"outside_{one_line(p.stem, 60)}", title=f"Outside result: {one_line(d.get('kind', 'not readable'), 40)}, {one_line(p.stem, 60)}", kind="validation" if d.get("measured") else "cross-code", status=s, headline=h,
                         sources=f"{outside.RECORDS}/{p.name}", details=d))
     return out
 
 
 def to_markdown(rows):
     lines = ["| id | title | kind | status | headline |", "|---|---|---|---|---|"]
-    lines += [f"| {r['id']} | {r['title']} | {r['kind']} | {r['status']} | {r['headline'].replace('|', '/')} |" for r in rows]
+    lines += ["| " + " | ".join(markdown_cell(r[k]) for k in ("id", "title", "kind", "status", "headline")) + " |" for r in rows]
     return "\n".join(lines) + "\n"
 
 
@@ -631,7 +633,7 @@ def main(argv=None) -> int:
     rows = run_all()
     print(to_text(rows))
     if a.csv:
-        pd.DataFrame(rows).drop(columns="details").to_csv(a.csv, index=False)
+        pd.DataFrame([{k: csv_cell(v) for k, v in r.items() if k != "details"} for r in rows]).to_csv(a.csv, index=False)
     if a.md:
         a.md.write_text(to_markdown(rows), encoding="utf-8")
     return 0

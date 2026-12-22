@@ -1,13 +1,13 @@
 # Outside CFD, FE and test results
 
-**Code:** `bsep_sim/validation/outside.py`, command in `outside_cli.py`, server task `bsep_sim/server/outside_tasks.py`. **Tests:** `tests/test_outside_results.py`.
+**Code:** `bsep_sim/validation/outside.py`, command in `outside_cli.py`, server task `bsep_sim/server/outside_tasks.py`. **Tests:** `tests/test_outside_results.py`, `tests/test_outside_strict.py`.
 
 `bsep outside` reads the results of a program outside BSEP-Sim (injector VOF or SPH, full plume CFD, 3-D manifold CFD, conjugate cooling CFD, wall FE) or of a test, works out the suite's own prediction for the same engine, and compares the two. A comparison can be kept as a row of the [verification registry](../verification/registry.md).
 
 ```
-bsep outside --template manifold > my_run.yaml           # example file of one kind
+bsep outside --template manifold engine.yaml > my_run.yaml   # example file of one kind, tied to this engine
 bsep outside my_run.yaml engine.yaml                     # compare
-bsep outside my_run.yaml engine.yaml --record            # and keep it for the registry
+bsep outside my_run.yaml engine.yaml --record            # and keep it for the registry, --replace for a name that is kept already
 bsep outside my_run.yaml engine.yaml -o comparison.json
 ```
 
@@ -19,6 +19,8 @@ The command ends with 0, with 1 when a check fails and with 2 when the file cann
 kind: manifold
 name: ring_medium                  # small letters, digits and _
 source: {program: OpenFOAM v2606, by: name, date: 2026-01-31}      # measured: true for a test
+design: {name: demo_3kN_40bar, key: "0459f359dce948b8"}            # from the template
+limits_set_by: name
 limits_before_run: true
 settled: true
 values:
@@ -28,13 +30,23 @@ values:
 
 | Entry | Meaning |
 |---|---|
+| `design` | name and key of the engine the run was made for. The key changes with every input that can change a prediction, and stays when only the name changes |
+| `limits_set_by`, `limits_before_run`, `settled` | what only the user can know. The template leaves them blank, and the limits as well |
 | `value` or `file` with `column` | a number, or a column of a table in the same folder |
 | `reduce` | `last` (default), `max`, `min`, or `mean_second_half`, which needs 20 rows |
 | `coarse` | the same quantity on a coarser mesh |
 | `unit` | Pa, kPa, MPa, bar, psi, K, degC, m, mm, in, kg/s, g/s, N, kN, W, kW, W/m2, kW/m2, MW/m2, W/m2K, deg, `-`, `%`. A unit of the wrong sort is refused |
 | `limit_percent`, `mesh_limit_percent` | limits on the difference from the prediction and from the coarser mesh |
 
-Quantities along the wall take `x_column` and `x_unit` as well. x is measured from the throat, positive toward the exit. The largest difference at any point is judged, and the mean is shown. Points beyond the part of the wall the suite calculates are counted and left out.
+Quantities along the wall take `x_column` and `x_unit` as well, and both are required. x is measured from the throat, positive toward the exit. The largest difference at any point is judged, and the mean is shown. The compared part of the wall is cut into ten equal pieces, and at least nine of them need a point. A run over a part of the wall states that part with `x_from` and `x_to`, and the result then shows how much of the wall it is. With points outside the engine nothing is judged, because the usual reason is a wrong unit or origin. `coarse` is `{file, column, x_column}` of the coarser mesh, which is compared at the points of the fine one.
+
+A design with several circuits, or with legs that run back along the wall, has a value for each. Name them with `circuit: 1` and `leg: 1`, counted along the coolant, and give a list of entries for several:
+
+```yaml
+  T_hot:
+    - {circuit: 1, leg: 1, file: out.csv, x_column: x, x_unit: m, column: T, unit: K, limit_percent: 5}
+    - {circuit: 1, leg: 2, file: back.csv, x_column: x, x_unit: m, column: T, unit: K, limit_percent: 5}
+```
 
 ## Kinds and predictions
 
@@ -43,8 +55,8 @@ Quantities along the wall take `x_column` and `x_unit` as well. x is measured fr
 | `nozzle` | mdot, thrust_vac, thrust_sl | [fast 2-D flow solver](fast-cfd.md), no boundary layer |
 | `plume` | shock_over_d and those of the nozzle | the same with its plume, indicative only |
 | `manifold` | lowest_over_mean, highest_over_mean, port_total | 1-D ring network with straight stubs, both momentum bounds, inlet ring of circuit 0 |
-| `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, and along x: T_hot, T_cold, q, T_bulk, h_wetted, h_floor | [cooling march](regen-cooling.md), circuit 0 |
-| `gas_side` | q_max, q_throat, and q along x | the gas side of the march |
+| `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, and along x: T_hot, T_cold, q, T_bulk, h_wetted, h_floor | [cooling march](regen-cooling.md), circuit by circuit, along x leg by leg |
+| `gas_side` | q_max, q_throat, and q along x | the gas side of the march, q along x leg by leg. With two legs at the throat q_throat is a range |
 | `injector` | cd, dp, film and cone, each `_inner` and `_outer` | injector sizing with friction, first and second circuit |
 | `wall_fe` | along x: T_hot, T_cold, mises_hot, mises_cold | wall stress model, elastic, between two ribs |
 
@@ -76,26 +88,29 @@ A prediction can be a range, as for the ring. The difference is then taken from 
 | Fluent | report files `.out` | columns counted from 1, header lines left out |
 | Abaqus | report `.rpt` with one table | columns counted from 1. The frame and the summary lines are left out |
 
-In all but the `.csv` files only lines that hold nothing but numbers are read, and all of them need the same number of columns. A file with two different tables is refused. Binary files (`.odb`, `.cas`, `.vtu`) are not read, so export a table from the program first.
+In all but the `.csv` files only lines that hold nothing but numbers are read, and all of them need the same number of columns. A file with two different tables is refused, and so is a decimal comma. Binary files (`.odb`, `.cas`, `.vtu`) are not read, so export a table from the program first.
 
 ## Verdicts
 
 **pass**, **FAIL**, or **NOT CHECKED**. A check reads NOT CHECKED when
 
+- the file does not say which design it was made for, or it is another one
 - the run did not settle or the file does not say so
-- the limits were written after the run or the file does not say
-- no limit was given
+- the limits were written after the run, or the file does not say that or who set them
+- no limit was given, or the difference is inside a limit above 25 %, which is too wide to pass anything
+- a profile covers less than 90 % of the compared part of the wall, or has points outside the engine
+- the design has several circuits or legs and the file does not say which
 - there is one mesh only (a test needs no second mesh)
 - an average still moves by more than 2 % between the last two quarters of the series
 - the suite has no prediction for the design.
 
-The result as a whole fails with one failed check, and passes only when every check passed. In the registry a pass reads CROSS-CHECKED, or VALIDATED-WITH-RESIDUAL for a test, a fail reads FAILED, and anything else PENDING. The file is trusted for `settled` and `limits_before_run`. The suite cannot see the run.
+The result as a whole fails with one failed check, and passes only when every check passed. In the registry a pass reads CROSS-CHECKED, or VALIDATED-WITH-RESIDUAL for a test, a fail reads FAILED, and anything else PENDING. The headline names who set the limits. The file is trusted for `settled` and `limits_before_run`. The suite cannot see the run. A kept record that cannot be read shows as PENDING with the reason.
 
 A difference is no uncertainty of the model. When both sides are calculations, agreement does not show that either is right.
 
 ## In the app
 
-Two tasks of the server, for the page of the app: `outside_form` gives kinds, quantities, units and example files. `outside_compare` takes `{result, tables, record}`, where `tables` holds the text of the files chosen in the browser. It reads no path on the computer. An existing record of the same name is replaced.
+Two tasks of the server, for the page of the app: `outside_form` gives kinds, quantities, units, the design with its key, and example files for it. `outside_compare` takes `{result, tables, record}`, where `tables` holds the text of the files chosen in the browser. It reads no path on the computer. A kept record of the same name is never replaced from the app.
 
 ## Independent check
 
@@ -105,6 +120,8 @@ Two finished OpenFOAM runs of the demo engine are kept in `data/verification/out
 |---|---|---|
 | `demo_plume` | mass flow +0.71 %, vacuum thrust +0.64 %, first shock +6.8 %, all inside. NOT CHECKED as a whole, because no mesh limit was written for the shock | `tools/compare_plume.py`, which works from the same runs on its own: +0.71, +0.64 and, seen from the other side, −6.4 % |
 | `demo_ring` | lowest channel flow −1.21 %, port pressure +2.57 %, both inside. FAIL, because the lowest flow changes by 0.37 % between the meshes against 0.3 % | `tools/compare_manifold_ring.py`: 0.9839 lowest flow, mesh change +0.0037, outside |
+
+The suite's own profiles, fed back as an outside result, give a difference of zero for one circuit, two circuits, up-and-back and three-pass jackets (`test_own_results_fed_back_give_zero`).
 
 By hand for the ring: 0.98393 / 0.99594 − 1 = −1.21 %, and 8.1133 / 7.9101 − 1 = +2.57 %.
 
