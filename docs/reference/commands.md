@@ -374,6 +374,20 @@ bsep gas CONFIG [options]
 | `--freeze EPS` | Also the performance for these freeze area ratios (1 = throat) |  |
 | `-o, --out OUT` | CSV path of the mole fractions |  |
 
+### bsep layer
+
+Thickness of the gas boundary layer along the wall, and where the flow accelerates strongly.
+
+```bash
+bsep layer CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with a cooling block | |
+| `--svg SVG` | Write the drawing to this file |  |
+| `--csv CSV` | Write the values along the wall to this file |  |
+
 ### bsep uncooled
 
 The chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall.

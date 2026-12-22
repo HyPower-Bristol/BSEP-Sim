@@ -160,6 +160,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep rules` | sizing checks against published rules of thumb |
+| `bsep layer` | gas boundary layer drawn on the wall |
 | `bsep uncooled` | a chamber without a jacket for a short fire |
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |

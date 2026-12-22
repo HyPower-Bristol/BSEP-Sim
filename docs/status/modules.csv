@@ -83,6 +83,7 @@ heat/film.py,test_heat_film.py,heat-film.md,test:tests/test_heat_film.py::test_l
 heat/gas_integral.py,test_heat_gas_integral.py,heat-gas-integral.md,test:tests/test_heat_gas_integral.py::test_flat_plate_limit_against_colburn,alpha
 heat/injector_face.py,test_heat_injector_face.py,heat-injector-face.md,test:tests/test_heat_injector_face.py::test_plate_without_passage_is_a_slab,
 heat/laminar.py,test_heat_laminar.py,heat-laminarisation.md,test:tests/test_heat_laminar.py::test_flat_plate_limit,
+heat/layer.py,test_heat_layer.py,heat-layer.md,test:tests/test_heat_layer.py::test_growth_along_the_barrel_against_a_flat_plate,
 heat/manifold.py,test_manifold.py,,registry:manifold_cfd,alpha
 heat/radiation.py,test_heat_radiation.py,heat-radiation.md,test:tests/test_heat_radiation.py::test_hand_calculation_tca_barrel,alpha
 heat/regen.py,test_heat_regen.py,regen-cooling.md,test:tests/test_heat_regen.py::test_analytic_exponential_bulk_temperature,alpha

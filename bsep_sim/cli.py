@@ -11,6 +11,7 @@ functions as the UI and the Python API.
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
   transient  start-up / firing / shutdown of cooling circuit 0 (--stress adds the start-up structures screen)
   shutdown   shutdown cases: fuel lag x jacket outlet back-pressure
+  layer      gas boundary layer drawn on the wall, and where the flow accelerates strongly (docs/models/heat-layer.md)
   gas        combustion products at chamber, throat and exit, chamber Mach number, freeze point (docs/models/thermochem-expansion.md)
   mass       dry mass, metal and jacket volumes, trapped coolant, fill and purge time (docs/models/mass-volumes.md)
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
@@ -328,6 +329,8 @@ def parser():
                     help="infer T_wg and q from two liner readings")
     tk.add_argument("--tau", type=float, default=None, metavar="S", help="junction time constant: run the transient and report the lagged reading")
     tk.add_argument("--closeout-node", action="store_true", help="--tau: use the closeout node instead of a liner depth")
+    from bsep_sim.heat.layer import add_cli as _add_layer
+    _add_layer(sub)
     un = sub.add_parser("uncooled", help="the chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall (docs/models/heat-uncooled.md)")
     un.add_argument("config", help="its cooling block is left out; its uncooled block is used when there is one")
     un.add_argument("--concept", choices=["heat_sink", "radiation", "ablative"], default=None)
@@ -889,6 +892,9 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), rows)
             print(f"written to {a.out}")
+    elif a.cmd == "layer":
+        from bsep_sim.heat.layer import run_cli as _layer
+        return _layer(a, cfg)
     elif a.cmd == "uncooled":
         from bsep_sim.engine.analysis import analyze
         from bsep_sim.heat import uncooled as unc

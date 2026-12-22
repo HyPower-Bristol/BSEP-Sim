@@ -279,3 +279,28 @@ def tornado(result, output):
     ax.set_xlabel(f"{meta['label']} ({meta['unit']}); base {y0:.5g}")
     ax.set_title("What-if sensitivity, one input at a time (no uncertainty stated). Blue: low step, red: high step", fontsize=8)
     return _svg(fig)
+
+
+def gas_layer(d):
+    """The gas boundary layer drawn on the wall to scale, coloured by the acceleration upstream, and the acceleration below it. d: heat.layer.along."""
+    from bsep_sim.heat.layer import K_HIGH, K_LOW
+    x, r, dl = 1e3 * np.asarray(d["x"]), 1e3 * np.asarray(d["r"]), 1e3 * np.asarray(d["delta"])
+    fig, ax = _fig(4.2, nrows=2, sharex=True, gridspec_kw=dict(height_ratios=[2.2, 1]))
+    a, b = ax
+    a.plot(x, r, color=INK, lw=1.6, label="wall")
+    for k, (c, lab) in enumerate(((BAND, "turbulent"), ("#e0a458", "heat flux starts to fall"), (C2, "midway to laminar in tests"), ("#c9ced4", "behind the throat, not compared"))):
+        on = np.asarray(d["band"]) == k
+        if on.any():
+            a.fill_between(x, r - dl, r, where=on | np.roll(on, 1), color=c, lw=0, alpha=0.85, label=lab)
+    a.plot(x, r - 1e3 * np.asarray(d["delta_star"]), color=C1, lw=0.8, ls="--", label="displacement")
+    a.set_ylabel("radius, mm")
+    a.set_ylim(bottom=0)
+    _legend(a, ncol=3)
+    K = np.where(np.asarray(d["K"]) > 0, d["K"], np.nan)
+    b.semilogy(x, K, color=INK)
+    for v in (K_LOW, K_HIGH):
+        b.axhline(v, color=MUTED, lw=0.8, ls="--")
+    b.set_ylim(1e-8, max(3e-5, 1.5 * float(np.nanmax(K))))
+    b.set_ylabel("acceleration K")
+    b.set_xlabel("x from the throat, mm")
+    return _svg(fig)

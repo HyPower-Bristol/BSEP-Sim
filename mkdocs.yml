@@ -174,6 +174,7 @@ nav:
           - Hot-wall roughness: models/heat-roughness.md
           - Fuel film cooling: models/heat-film.md
           - Laminar flow in the convergent: models/heat-laminarisation.md
+          - Boundary layer on the wall: models/heat-layer.md
           - Injector face: models/heat-injector-face.md
       - Cooling jacket:
           - Regenerative cooling march: models/regen-cooling.md

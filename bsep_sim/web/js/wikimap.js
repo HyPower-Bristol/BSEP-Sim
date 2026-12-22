@@ -17,6 +17,7 @@ const WIKIMAP = {
   'wall-temp': ['models/regen-cooling/#march', 'Hot-wall temperature along the engine, from the cooling march.'],
   'wall-limit': ['models/structures-chamber/', 'The hot-wall limit: where the held strength data end.'],
   'silica': ['models/heat-survival-screens/', 'The silica layer and its effect on the hot-wall temperature. UNVALIDATED.'],
+  'gas-layer': ['models/heat-layer/#method', 'Thickness of the gas boundary layer along the wall, and where the flow accelerates enough to move it towards laminar. UNVALIDATED for combustion gas.'],
   'heat-load': ['models/heat-gas-side/#model', 'Gas-side heat flux: Bartz-type correlation and the heat-load basis.'],
   'heat-valid': ['models/heat-gas-side/#verification', 'How the gas-side heat transfer was checked.'],
   'gas-integral': ['models/heat-gas-integral/#model', 'Gas-side integral boundary-layer march from the injector face, an alternative to Bartz. UNVALIDATED for combustion gas.'],

@@ -46,6 +46,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Gas-side convection (Bartz)](heat-gas-side.md) | heat flux from the gas to the wall. The default |
 | [Integral boundary layer](heat-gas-integral.md) | the same, with the history of the boundary layer from the injector |
 | [Laminar flow in the convergent](heat-laminarisation.md) | how far a strong acceleration lowers the heat flux |
+| [Boundary layer on the wall](heat-layer.md) | thickness of the gas layer along the wall, drawn to scale |
 | [Euler-edge wall heat flux](fast-gas-wall.md) | the same, with the pressure from the 2-D flow |
 | [Gas radiation](heat-radiation.md) | radiation from water vapour and carbon dioxide |
 | [Hot-wall roughness](heat-roughness.md) | extra heat into a rough wall |
