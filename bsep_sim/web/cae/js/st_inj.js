@@ -226,7 +226,7 @@
       if (rows.some(x => isNum(x.ox_injector_kg_s))) s.push({ n: oxN() + ' circuit', c: '--s1', x: xs, y: rows.map(x => x.ox_injector_kg_s) });
       if (rows.some(x => isNum(x.fuel_jacket_plus_injector_kg_s))) s.push({ n: 'Jacket + fuel', c: '--s2', x: xs, y: rows.map(x => x.fuel_jacket_plus_injector_kg_s), dash: '5 4' });
       C.chart(host, { h: 160, series: s, unit: 'kg/s', xlab: 'water, Δp ' + ku('P'), dec: 2, tipTitle: x => 'Δp ' + fmt(x, 1) + ' ' + ku('P'), right: 96 });
-      q('#coldNote').textContent = 'Water, ' + kd('T', r.d.T, 0) + ' ' + ku('T') + '. ' + (A.frozen ? 'The Test mode Cold flow node compares it with the stand.' : 'Freeze as built (Make) to compare it with the stand in Test mode.');
+      q('#coldNote').textContent = 'Water, ' + kd('T', r.d.T, 0) + ' ' + ku('T') + '. ' + (A.frozen ? 'The Test mode Cold flow node compares it with the stand.' : 'Freeze as built (Make) to compare it with the stand in Test mode.') + rows.filter(x => x.jacket_ok === false).map(x => ' At ' + fmt(KIND.P.to(x.dp_bar * 1e5), 1) + ' ' + ku('P') + ': ' + x.reason + '.').join('');
     },
     scan() {
       const host = q('#injScanOut'); if (!host) return; const t = A.tk.injscan; if (!t) { host.innerHTML = '<div class="hint">Not run.</div>'; return; }

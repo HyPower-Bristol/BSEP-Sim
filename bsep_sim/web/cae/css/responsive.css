@@ -53,3 +53,4 @@ table.q td.v{white-space:normal}
 table.q td.v b{overflow-wrap:anywhere}
 table.q td.v:has(input),table.q td.v:has(select){white-space:nowrap}
 .panelbox{min-width:0}
+@media (max-width:700px){.natpage .cbd{overflow-x:auto}.natpage{max-width:100%}}

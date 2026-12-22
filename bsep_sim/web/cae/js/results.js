@@ -239,7 +239,7 @@
     return { html: '<div class="xyt">' + cap('wall-temp', 'Solver stations', r.length + ' rows; click a row to set the station', csvBtn('stations', 'Export CSV')) + '<div class="cbd scrolly tall">' + dt([['x, mm', 1], ['Hot wall, ' + ku('T'), 1], ['Coolant-side wall, ' + ku('T'), 1], ['Coolant, ' + ku('T'), 1], ['Heat flux, MW/m²', 1], ['Pressure, ' + ku('P') + '(abs)', 1], ['Speed, m/s', 1], ['Coefficient, W/(m² K)', 1]], r.map((s, i) => ({ cls: A.cursor != null && Math.abs(s[0] - A.cursor) < 0.6 ? 'sel' : '', cells: [fmt(s[0], 1) + '<i data-x="' + s[0] + '"></i>', fmt(kT(s[1]), 1), fmt(kT(s[2]), 1), fmt(kT(s[3]), 1), fmt(s[4], 3), fmt(kB(s[5]), 2), fmt(s[6], 1), fmt(s[7])] }))) + '</div></div>' };
   };
   const VF = { rows: null, err: null, busy: false, tab: null };
-  const VSTAT = { VERIFIED: ['pass', 'Verified'], 'VALIDATED-WITH-RESIDUAL': ['pass', 'Validated, with a residual'], 'CROSS-CHECKED': ['idle', 'Cross-checked'], PENDING: ['warn', 'Pending'], BLOCKED: ['fail', 'Blocked'] };
+  const VSTAT = { VERIFIED: ['pass', 'Verified'], 'VALIDATED-WITH-RESIDUAL': ['pass', 'Validated, with a residual'], 'CROSS-CHECKED': ['idle', 'Cross-checked'], PENDING: ['warn', 'Pending'], BLOCKED: ['fail', 'Blocked'], FAILED: ['failed', 'Failed against measurement'] };
   const pgVerify = () => {
     if (!VF.rows && !VF.err && !VF.busy) { VF.busy = true; api('GET', '/api/verify').then(d => { VF.rows = d.rows; VF.busy = false; render(); }, e => { VF.err = e.message; VF.busy = false; render(); }); }
     if (VF.err) return { html: '<div class="banner bad">' + GL.fail + '<span>' + H(VF.err) + '</span></div>' }; if (!VF.rows) return { html: wait('Running the registry') };

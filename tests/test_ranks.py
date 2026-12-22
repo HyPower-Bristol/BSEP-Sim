@@ -68,3 +68,18 @@ def test_server_gives_the_ranks():
     with TestClient(create_app(workers=1, warm=False), base_url="http://127.0.0.1") as c:
         d = c.get("/api/ranks").json()
     assert d["topics"]["perf"]["rank"] == ranks.of_topic("perf")["rank"] and d["topics"]["perf"]["evidence"] and d["topics"]["liner"]["rank"] == "input"
+
+
+def test_every_registry_status_has_a_label_in_the_app():
+    """FAILED came in with the c* model and was shown as an unknown status."""
+    from bsep_sim.validation import registry
+    for f in ("cae/js/results.js", "js/p_trust.js"):
+        table = re.search(r"const VSTAT = \{.*\};", (ROOT / "bsep_sim/web" / f).read_text(encoding="utf-8"))[0]
+        assert [s for s in registry.STATUSES if f"{s}: [" not in table and f"'{s}': [" not in table] == [], f
+    assert ranks.of_topic("cstar-model")["rank"] == 2
+
+
+def test_both_cold_flow_tables_give_the_reason_of_an_unsolved_row():
+    for f in ("st_inj.js", "test_plan.js"):
+        src = (ROOT / "bsep_sim/web/cae/js" / f).read_text(encoding="utf-8")
+        assert "jacket_ok === false" in src and ".reason" in src, f
