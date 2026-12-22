@@ -23,6 +23,7 @@ flown=None), flow_field_checks(field, res), to_rows(checks). Regenerate the docs
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -306,9 +307,8 @@ def _face_friction(k, con, x, sec, re):
 
 def _read_ratio(path):
     """(x/r_t, h/Bartz) read from a CFD ratio table CSV by hand: '#' lines are comments, the first row is the header."""
-    from pathlib import Path
-    p = Path(path)
-    p = p if p.is_absolute() else Path(__file__).resolve().parents[2] / p
+    from bsep_sim.textio import input_file
+    p = input_file(path, working_dir=False)
     rows = [ln.split(",") for ln in p.read_text(encoding="utf-8-sig").splitlines() if ln.strip() and not ln.startswith("#")][1:]
     a = np.array([[float(v) for v in r[:2]] for r in rows])
     return a[:, 0], a[:, 1]
@@ -752,13 +752,16 @@ def _moc(res):
     from bsep_sim.geometry import moc
     S = "Nozzle (MOC bell)"
     g, M_D, th_T = round(moc_gamma(res.config), 5), float(sm["moc_mach_design"]), float(sm["moc_theta_arc_deg"])
-    x, r, _, _, _, _ = moc.ideal(g, ch.r2_over_rt, round(M_D, 6))
+    R1 = ch.r1_over_rt if ch.moc_start == "transonic" else None
+    x, r, _, _, _, _ = moc.ideal(g, ch.r2_over_rt, round(M_D, 6), R1=R1)
     eps_ideal = r[-1] ** 2
-    target = eps_ideal * moc.area_ratio(moc.M0, g)
+    # throat flow over the 1-D value: the leading term of the discharge series by hand, or uniform flow at Mach 1.01
+    cd = 1 - (g + 1) / (96 * (1 + R1) ** 2) if R1 else 1 / moc.area_ratio(moc.M0, g)
+    target = eps_ideal / cd
     M_hand = brentq(lambda M: moc.area_ratio(M, g) - target, 1.01, 30.0)
     out = [_mk(S, "Design Mach number of the ideal contour",
-               "A/A*(M) = (r_E/r_t)^2 x A/A*(1.01): uniform flow at M_D across the ideal exit carries the start-line mass flow",
-               {"gamma": _v(g), "ideal exit radius / r_t": _v(r[-1]), "start-line Mach": "1.01"},
+               "A/A*(M) = (r_E/r_t)^2 / Cd: uniform flow at M_D across the ideal exit carries the throat mass flow, Cd = 1 - (g+1)/(96 (1+R)^2)",
+               {"gamma": _v(g), "ideal exit radius / r_t": _v(r[-1]), "Cd at the start of the net": _v(cd)},
                M_hand, M_D, "-",
                "Within 0.3 %: the net's mass check is within 0.4 % in area, about 0.1 % in Mach at M 3.", (0.997, 1.003))]
     con = res.contour
@@ -1563,7 +1566,7 @@ def hem_flux_hand(T1, p1, p2):
         h1, s1 = CP.PropsSI("H", "T", T1, "P", p1, F), CP.PropsSI("S", "T", T1, "P", p1, F)
     best = 0.0
     for i in range(1, 400):
-        p = p1 - (p1 - p2) * i / 399.0 if False else p1 * (1.0 - 1e-6) - (p1 * (1.0 - 1e-6) - p2) * i / 399.0
+        p = p1 * (1.0 - 1e-6) - (p1 * (1.0 - 1e-6) - p2) * i / 399.0
         sl, sv = CP.PropsSI("S", "P", p, "Q", 0, F), CP.PropsSI("S", "P", p, "Q", 1, F)
         if s1 <= sl:
             continue
@@ -2096,6 +2099,7 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
     import yaml
     from bsep_sim.cfd import euler2d
     from bsep_sim.engine import analysis, io
+    from bsep_sim.engine.config import Transient
     from bsep_sim.flight.config import FlightConfig
     root = _root()
     out = []
@@ -2106,10 +2110,10 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
         label = cfg.name
         out += [(label, k) for k in engine_checks(res)]
         if i == 0:
-            if cfg.transient is not None:
-                progress("transient")
-                run = analysis.transient(res)
-                out += [(label, k) for k in transient_checks(res, run)]
+            progress("transient")
+            bare = analysis.analyze(cfg.model_copy(update={"deposit": None, "gas_side": cfg.gas_side.model_copy(update={"radiation": False})}))              # as the hand formulas
+            run = analysis.transient(bare, cfg.transient or Transient(closeout_thickness=1e-3))
+            out += [(label, k) for k in transient_checks(bare, run)]
             progress("2-D flow field")
             field = euler2d.from_engine(res, plume=False)
             out += [(label, k) for k in flow_field_checks(field, res)]
@@ -2118,77 +2122,90 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
     out += [(fcfg.name, k) for k in flight_checks(fcfg)]
     progress("OpenFOAM and FE data")
     out += [("data/verification", k) for k in manifold_cfd_checks()]
-    out += [("data/verification", k) for k in _load_cfd_module().cfd_checks() if k.sim != "Manifold CFD"]
+    if (root / "tools/handcalc_cfd.py").is_file():             # not in the public repository
+        out += [("data/verification", k) for k in _load_cfd_module().cfd_checks() if k.sim != "Manifold CFD"]
     return out
 
 
 def _cell(x):
-    return str(x).replace("|", "/").replace("\n", " ")
+    return str(x).replace("|", "/").replace("\n", " ").replace("*", "\\*")
 
 
 def _num(x, unit=""):
     return f"{x:.4g}" + (f" {unit}" if unit and unit != "-" else "")
 
 
+PAGE_HEAD = """---
+facts:
+  Compares: Results of the software with one to a few lines of textbook formula
+  Count: "{count}"
+  Command line: "`bsep handcalc my_engine.yaml --out hand.csv`"
+  Code: "`bsep_sim/validation/handcalc.py`, tests in `tests/test_handcalc.py`"
+---
+# Hand calculations
+
+Each result on this page has been worked out a second time with a formula that needs only a calculator. The hand value does not call the function it checks. Inputs that both share, such as the gas temperature and the geometry, come from the software and are listed under each table.
+
+How close the two should be was written down before they were compared. That band is never widened afterwards.
+
+| Result | Meaning |
+|---|---|
+| lines up | hand value over software value is inside the band |
+| explained difference | outside the band, for a reason that is given |
+| does not line up | outside the band, and the reason is not known |
+
+The engine is the demo engine and the vehicle is the example rocket. The transient section leaves out the silica layer and radiation, and has 1 mm of closeout over the channels. To check your own design, run the command in the table above on its file.
+"""
+
+PAGE_FOOT = """## Not covered
+
+- The speed of the coolant in a ring manifold, because the demo engine has no manifold block. The manifold CFD case has its own table above
+- The 3-D finite-element sector and the CFD of the nozzle, plume and injector
+- The CFD of the gas side and of the coolant channel, which was withdrawn, and the wall sections of a test case that this manual does not describe. [Removed results](index.md#removed-results) says which of them did not line up
+- The shock cells of the plume. The check exists and runs when a design has a plume block
+
+## Write this page again
+
+```bash
+python -m bsep_sim.validation.handcalc docs
+```
+
+The page is generated, so change `bsep_sim/validation/handcalc.py` and not this file. The run takes about a minute.
+"""
+
+
 def render(items) -> str:
     """Markdown page from collect()'s output."""
     checks = [c for _, c in items]
     n = summarise(checks)
-    groups, order = {}, []
+    groups = {}
     for lab, c in items:
-        if c.sim not in groups:
-            groups[c.sim] = []
-            order.append(c.sim)
-        groups[c.sim].append((lab, c))
-    L = ["# Hand calculations", "",
-         "Every simulation here has a hand calculation next to it: one to a few lines of textbook formula that a student could do with a "
-         "calculator, with the inputs listed. The hand value is worked out without calling the solver's own function for the quantity; "
-         "shared inputs (chamber temperature, gamma, geometry, the coolant state at a station) come from the simulation and are listed. "
-         "How close the two should be is written down before they are compared, and is held fixed once the comparison is made.", "",
-         f"**Status:** {len(checks)} checks. {n['lines up']} line up, {n['explained difference']} differ for a stated reason, "
-         f"{n['does not line up']} do not line up. Generated from `bsep_sim/validation/handcalc.py` and `tools/handcalc_cfd.py`; "
-         "numbers are exactly what the code returns.", "",
-         "Regenerate: `PYTHONPATH=. ~/.venvs/bsep-sim/bin/python -m bsep_sim.validation.handcalc docs` (about three minutes: it analyses the demo "
-         "config, one transient, the flight example and the 2-D flow field). One config on the command line: "
-         "`bsep handcalc configs/demo_3kN_40bar.yaml --out hand.csv`.", "",
-         "How to read the status: **lines up** means the ratio hand/sim is inside the band fixed in advance. **explained difference** means it is "
-         "outside, with a cause written next to it (and, where possible, a second hand number that closes the gap). **does not line up** means "
-         "outside with no cause established; those are listed first.", ""]
-    wd = [g for g in order if "withdrawn" in g]
-    if wd:
-        L += ["> **Withdrawn, rerun queued:** the Gas-side CFD and Coolant CFD groups below. The people who ran the OpenFOAM cases found two setup "
-              "errors on 2026-12-16: every coolant run created heat at the coolant wall (a p/rho term in the tabulated fluid), so the coolant gains "
-              "2-4 % more heat than the hot face supplies; and all gas-side and coolant runs used a turbulent Prandtl number of 1.0 (0.85 applies), "
-              "so heat transfer is too low. The hand heat balance shows the first error clearly (coolant enthalpy rise 1.9-4.2 % and wetted-wall "
-              "heat 3.2-5.4 % above the hot-face heat, against a 1 % criterion). Nothing in those groups is corrected or scaled here. Rerun with "
-              "`python tools/handcalc_cfd.py --corrected` once the corrected files are in `data/verification/`.", ""]
-    bad = [(lab, c) for lab, c in items if c.status == "does not line up"]
+        groups.setdefault(c.sim, []).append((lab, c))
+    L = [PAGE_HEAD.format(count=f"{len(checks)} results. {n['lines up']} line up, {n['explained difference']} differ for a stated reason, "
+                                f"{n['does not line up']} not explained")]
     L += ["## Does not line up", ""]
-    if bad:
-        for lab, c in bad:
-            L += [f"- **{c.sim}, {c.quantity}** ({lab}): hand {_num(c.hand, c.unit)}, sim {_num(c.sim_value, c.unit)}, ratio {c.ratio:.3f}. {c.note}"]
-    else:
-        L += ["None."]
+    bad = [c for c in checks if c.status == "does not line up"]
+    L += [f"- {c.sim}, {c.quantity}. By hand {_num(c.hand, c.unit)}, software {_num(c.sim_value, c.unit)}. {_why(c)}" for c in bad] or ["None."]
     L += [""]
-    for g in order:
-        rows = groups[g]
-        L += [f"## {g}", ""]
-        if "withdrawn" in g:
-            L += ["*Withdrawn, rerun queued (setup errors reported 2026-12-16; see the note at the top). Numbers shown as computed from the files on disk.*", ""]
+    for g, rows in groups.items():
         multi = len({lab for lab, _ in rows}) > 1
-        L += ["| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |", "|---|---|---|---|---|---|---|"]
-        for lab, c in rows:
-            q = f"{c.quantity} [{lab}]" if multi else c.quantity
-            L += [f"| {_cell(q)} | {_cell(c.formula)} | {_num(c.hand, c.unit)} | {_num(c.sim_value, c.unit)} | {c.ratio:.3f} | {c.status} | {_cell(c.note)} |"]
-        L += ["", "<details><summary>Inputs and expected closeness</summary>", ""]
-        for lab, c in rows:
-            L += [f"- **{c.quantity}** [{lab}]. Expected: {c.expected} Inputs: " + "; ".join(f"{k} = {v}" for k, v in c.inputs.items()) + "."]
+        name = lambda lab, c: _cell(f"{c.quantity} ({lab})" if multi else c.quantity)          # noqa: E731, B023
+        L += [f"## {g}", "", "| Quantity | Formula | By hand | Software | Ratio | Result |", "|---|---|---:|---:|---:|---|"]
+        L += [f"| {name(lab, c)} | {_cell(c.formula)} | {_num(c.hand, c.unit)} | {_num(c.sim_value, c.unit)} | {c.ratio:.3f} | {c.status} |"
+              for lab, c in rows]
+        L += [""]
+        diff = [(lab, c) for lab, c in rows if c.status == "explained difference"]
+        if diff:
+            L += ["Reasons for the differences:", ""] + [f"- {name(lab, c)}: {_why(c)}" for lab, c in diff] + [""]
+        L += ["<details><summary>Inputs and expected closeness</summary>", ""]
+        L += [f"- {name(lab, c)}. {_cell(c.expected)} Inputs: " + _cell(", ".join(f"{k} = {v}" for k, v in c.inputs.items())) + "." for lab, c in rows]
         L += ["", "</details>", ""]
-    L += ["## Not covered", "",
-          "Manifold ring velocity head for configs without a manifold block (the demo config has none; the manifold CFD data are covered instead), the 3-D Abaqus "
-          "sector, the nozzle and plume CFD data, the injector CFD, and the plume shock-cell length (the plume solve of `euler2d` failed with a "
-          "non-finite error when tried on 2026-12-16; the check is coded and runs when a plume block is present).", ""]
-    return "\n".join(L)
+    return "\n".join(L) + "\n" + PAGE_FOOT
+
+
+def _why(c):
+    """The reason in a check's note, without the ratio that the table already gives."""
+    return _cell(re.sub(r"^ratio [-+.\dnaninf]+, (in|out)side the band( and no cause established)?[:.]?\s*", "", c.note)) or "No reason is known."
 
 
 def write(path="docs/verification/hand-calcs.md", **kw):

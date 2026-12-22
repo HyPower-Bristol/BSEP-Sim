@@ -50,6 +50,7 @@
     { k: 'o_ssc', lab: 'Supercritical regime', wk: 'supercritical', vkey: 'screens.supercritical', html: () => onOff('scr.sc', !!sc().supercritical_regime), stateFn: state(() => !!sc().supercritical_regime) }
   ];
   C.ROWS.cooling.push(...OP.rows);
+  C.ROWS.cooling.push({ k: 'o_sw2', lab: '2-D wall section', wk: 'wall-section', vkey: 'screens.wall_section', html: () => onOff('scr.w2', !!sc().wall_section), stateFn: state(() => !!sc().wall_section) });
   /* the channel count is the count at the exit and throat; a split doubles it toward the injector, so the unit says so */
   const nrow = C.ROWS.cooling.find(r => r.k === 'n'); if (nrow) Object.defineProperty(nrow, 'unit', { get() { const t = engine.s.t1, s = t && t.circuits && t.circuits[0] && t.circuits[0].sections; if (!s) return ''; const hi = Math.max(...s.n_channels); return hi > ((cfg().cooling || [])[0] || {}).n_channels ? 'to ' + hi + ' at the injector' : ''; } });
 
@@ -63,6 +64,7 @@
     'scr.curv': v => engine.edit('cooling.0.curvature', v === 'on' ? 'taylor' : 'none'),
     'scr.sc': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { supercritical_regime: v === 'on' }))
   };
+  sets['scr.w2'] = v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { wall_section: v === 'on' }));
   document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-ropt]'); if (!s || !sets[s.dataset.ropt]) return; sets[s.dataset.ropt](s.value); C.log('Edited ' + s.getAttribute('aria-label').replace(/\./g, ' ') + ': ' + s.value); s.blur(); C.afterEdit(); });
 
   /* ---- result task ---- */

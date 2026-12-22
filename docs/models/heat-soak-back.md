@@ -1,10 +1,16 @@
+---
+stage: cooling
+facts:
+  Predicts: Metal temperatures and coolant boil-off after the engine has stopped
+  features: [H21]
+  Known error: Not known. No soak-back measurement with known probe depths is held
+  Not covered: UNVALIDATED. Heat to the surroundings, purge gas and conduction along the wall are left out
+  Used in: "Off by default. Config `transient.soak_time`, `bsep transient --soak`, `bsep shutdown`"
+  Code: "`bsep_sim/heat/soakback.py`, tests in `tests/test_heat_soakback.py`"
+---
 # Heat soak-back and coolant boil-off after cut-off
 
 After cut-off the coolant stops in the jacket while the liner is still hot. The liner heat then flows into the standing coolant and through the ribs into the closeout. This model follows both until the metal is at one temperature at each station.
-
-**Code:** `bsep_sim/heat/soakback.py`, started by `analysis.transient`. **Tests:** `tests/test_heat_soakback.py`. **Hand calculations:** `bsep handcalc CONFIG --transient`, group "Transient".
-
-**Status: UNVALIDATED.** No soak-back measurement with known probe depths is held.
 
 ## Use
 
@@ -26,17 +32,17 @@ The march starts when the coolant flow has fallen to 2 % of its largest value an
 | Rib | Conduction k b / h per metre of channel between the cold face and the closeout, with b the land width and h the channel height. The transient leaves this path out. |
 | Coolant | Warms along the saturated-liquid enthalpy to T_sat(p), then boils. The remaining liquid fraction is 1 − (E − E_sat)/(m h_fg), with E the heat taken up. |
 | Coolant above T_sat at the start | Flashes: the heat above saturation turns into vapour at once. |
-| Wall to liquid | Laminar conduction (fully developed Nu) plus, above T_sat, nucleate boiling by Cooper 1984 for 1 μm surface roughness, up to the peak flux of Zuber, (π/24) h_fg ρ_v^0.5 [σ g (ρ_l − ρ_v)]^0.25. |
+| Wall to liquid | Laminar conduction (fully developed Nu) plus, above T_sat, nucleate boiling by [@cooper1984saturation] for 1 μm surface roughness, up to the peak flux of Zuber, (π/24) h_fg ρ_v^0.5 [σ g (ρ_l − ρ_v)]^0.25. |
 | Wetted area | Shrinks in proportion to the liquid fraction. A dry channel takes no heat. |
 
 **Two bounds beyond the peak flux.** The wall is far hotter than the temperature at the peak flux when the coolant stops, and no boiling curve for a liquid standing in a 1 to 3 mm channel is held. The model runs twice:
 
 - `fast`: the flux stays at the peak value,
-- `slow`: the flux falls to the minimum film-boiling flux, 0.09 ρ_v h_fg [σ g (ρ_l − ρ_v)/(ρ_l + ρ_v)²]^0.25. The constant 0.09 is Berenson's correction of Zuber's 0.177, as given in NASA CR-2270.
+- `slow`: the flux falls to the minimum film-boiling flux, 0.09 ρ_v h_fg [σ g (ρ_l − ρ_v)/(ρ_l + ρ_v)²]^0.25. The constant 0.09 is Berenson's correction of Zuber's 0.177, as given in [@lienhard1973extended].
 
 The drop from peak to minimum is spread over 5 % of the excess temperature for the integrator. That width is numerical and has no source.
 
-**Left out:** heat to the surroundings, conduction along the wall, heat to the vapour, liquid pushed out as it expands or by vapour, pressure rise in a closed jacket (see [survival checks](structures-survival.md)), purge gas, decomposition and residue. Without losses and axial conduction the end temperatures are upper values for the hottest stations.
+These are left out: heat to the surroundings, conduction along the wall, heat to the vapour, liquid pushed out as it expands or by vapour, pressure rise in a closed jacket (see [survival checks](structures-survival.md)), purge gas, decomposition and residue. Without losses and axial conduction the end temperatures are upper values for the hottest stations.
 
 ## Results on the demo engine
 
@@ -77,8 +83,8 @@ Holding the fuel flow for a few seconds removes the heat first. A 3 s lag on a 1
 
 The boiling correlation holds for 0.001 to 0.9 of the critical pressure, which is 0.05 to 43 bar for IPA. The model stops with a message outside it. The coolant must be IPA, as in the transient run.
 
-## Sources
+The Cooper equation and a check value come from the open-source package `ht`, because the paper is not held. The surface tension is the VDI Heat Atlas equation from the data files of the package `chemicals` 1.5.2, checked against Jasper 1972 from the same package.
 
-- M. G. Cooper, *I. Chem. E. Symp. Ser.* 86 (1984) 785. The equation and a check value come from the open-source package `ht`. The paper is not held.
-- J. H. Lienhard and V. K. Dhir, NASA CR-2270, 1973 (NTRS 19730019076): Zuber's peak and minimum flux and Berenson's constant.
-- Surface tension: VDI Heat Atlas equation from the data files of the open-source package `chemicals` 1.5.2, checked against Jasper 1972 from the same package.
+## References
+
+<!-- references -->

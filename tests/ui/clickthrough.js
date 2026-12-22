@@ -1,0 +1,266 @@
+// Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* Click-through of BSEP-Sim/CAE, run in the page. tests/ui/run.js loads it in Chromium and stores the result in tests/ui/last_run.json.
+   By hand: paste into the browser console on /cae/ with a design open, then __runClicks(['combustion', 'nozzle']), __menus(['feed']) or __pages(['Model']).
+   Results are in window.__ct (counts per stage) and window.__errs (step, message). The page never reloads.
+   Each input is given zero, a negative, a tiny, a large, a text and a blank value, each dropdown every option,
+   and each state chip every state it offers, which has to hold what was typed and, for a Range, finish. The design is restored after every row and every state. */
+(() => {
+  window.__errs = [];
+  let step = '';
+  const note = m => { if (window.__errs.length < 500) window.__errs.push({ at: step, m: String(m).slice(0, 240) }); };
+  window.addEventListener('error', e => note(e.message + ' ' + (e.error && e.error.stack ? e.error.stack.split('\n')[1] : '')));
+  window.addEventListener('unhandledrejection', e => note('rejection ' + ((e.reason && e.reason.message) || e.reason)));
+  const ce = console.error.bind(console);
+  console.error = (...a) => { note(a.map(x => x && x.stack ? x.stack.split('\n').slice(0, 3).join(' | ') : x).join(' ')); ce(...a); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const unshown = () => engine.s.serverError && CAE.A.mode === 'design' && !CAE.A.emb && !document.querySelector('#serverr');
+  const settle = async () => { await sleep(420); for (let i = 0; i < 40; i++) { if (engine.s.v1 === engine.s.v || !engine.s.valid.ok || engine.s.serverError) break; await sleep(100); } await sleep(80);
+    for (let i = 0; i < 20 && unshown(); i++) await sleep(50); };      // an error that has just come in has one second to reach the page
+  const look = () => {
+    const c = document.querySelector('#content'), ins = document.querySelector('#inspector');
+    const t = (c ? c.innerText : '') + '\n' + (ins ? ins.innerText : '');
+    if (!c || c.innerText.trim().length < 60) note('EMPTY page (' + (c ? c.innerText.length : 0) + ' characters)');
+    const m = t.match(/.{0,30}(\bNaN\b|\bundefined\b|\[object|Infinity).{0,30}/);
+    if (m) note('TEXT ' + m[0].replace(/\n/g, ' '));
+    /* a value the model cannot solve is answered by the banner on the page. Anything else from the server is a fault. */
+    const er = engine.s.serverError;
+    if (er && (er.code === 'server' || unshown())) note('SERVER ' + JSON.stringify(er).slice(0, 200));
+  };
+  const closeDialogs = () => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Cancel' && b.offsetParent).forEach(b => b.click());
+  const button = text => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text && b.offsetParent);
+
+  /* one stage; part of parts splits its rows between pages running side by side */
+  window.__clicks = async (stage, part = 0, parts = 1) => {
+    const base = JSON.stringify(engine.cfg), src = engine.s.src;
+    const sel = r => 'table.q[data-inp="' + stage + '"] tr[data-r="' + r.k + '"]';
+    const reset = async () => {
+      closeDialogs(); if (document.activeElement) document.activeElement.blur();
+      engine.load(JSON.parse(base), src); CAE.gotoStage(stage); await settle();
+      for (let i = 0; i < 30 && (CAE.ROWS[stage] || []).length && !document.querySelector('table.q[data-inp="' + stage + '"] tr[data-r]'); i++) await sleep(100);
+    };
+    const done = { rows: 0, inputs: 0, states: 0, readOnly: [] };
+    await reset(); look();
+    const rows = CAE.ROWS[stage] || [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (i % parts !== part || r.head || (r.hide && r.hide())) continue;
+      done.rows++; window.__ct.cur = stage + ' ' + r.k;
+      const tr = document.querySelector(sel(r));
+      const field = tr && tr.querySelector('td.v input, td.v select');
+      if (field && field.tagName === 'SELECT') {
+        for (const v of [...field.options].map(o => o.value)) {
+          step = stage + ' ' + r.k + ' = ' + v;
+          const s = document.querySelector(sel(r) + ' select'); if (!s) break;
+          s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await settle(); look(); done.inputs++;
+        }
+        await reset();
+      } else if (field) {
+        for (const v of ['0', '-1', '1e-9', '100000', 'abc', '']) {
+          step = stage + ' ' + r.k + ' = "' + v + '"';
+          const el = document.querySelector(sel(r) + ' td.v input'); if (!el) break;
+          el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await settle(); look(); done.inputs++;
+        }
+        await reset();
+      } else done.readOnly.push(r.k);
+      if (!document.querySelector(sel(r) + ' td.cl')) continue;
+      step = stage + ' ' + r.k + ' chip';
+      CAE.editRow(stage, i, 1);
+      const states = [...document.querySelectorAll('input[name=st]:not([disabled])')].map(x => x.value);
+      CAE.closeDialog();
+      for (const st of states) {
+        step = stage + ' ' + r.k + ' state ' + st;
+        CAE.editRow(stage, i, 1);
+        const radio = document.querySelector('input[name=st][value="' + st + '"]'); if (!radio) continue;
+        radio.click();
+        /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered, and an input that is blank or zero has none to offer */
+        const boxes = [...radio.closest('.rad').querySelectorAll('[data-mm]')], key = CAE.rowKeyOf(r), kind = CAE.rowKindOf(r);
+        boxes.forEach(b => { if (st === 'range' && b.value) return; if (st === 'range' && isNum(CAE.rowVal(r)) && CAE.rowVal(r) !== 0) note('RANGE offers no span'); else b.value = b.dataset.mm === 'max' ? '2' : '1'; });
+        const typed = boxes.map(b => [b.dataset.mm, num(b.value)]);
+        const ok = button('OK'); if (!ok) continue;
+        ok.click(); await settle(); done.states++;
+        if (CAE.rowState(r) !== st) note('CHIP shows ' + CAE.rowState(r));
+        const held = CAE.A.vars[key];
+        if (held) typed.forEach(([k, v]) => { const x = kind ? KIND[kind].to(held[k]) : held[k]; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
+        if (st === 'range') {
+          const task = () => CAE.A.tk['range:' + key];
+          for (let i = 0; i < 1800 && !(task() && (task().d || task().err)); i++) await sleep(100);
+          if (!task() || !task().d) note('RANGE ' + (task() ? task().err || 'did not finish: ' + JSON.stringify([task().busy, engine.s.tprog.st_range, Object.keys(engine.s.tasks), engine.s.v, engine.s.v1, engine.s.v2]) : 'did not start'));
+          await sleep(60);
+        }
+        look();
+        await reset();
+      }
+    }
+    return done;
+  };
+
+  window.__runClicks = async (stages, part, parts) => {
+    window.__ct = { cur: '', out: {}, done: false };
+    for (const s of stages) { try { window.__ct.out[s] = await window.__clicks(s, part, parts); } catch (e) { note('HARNESS ' + s + ' ' + e.stack); } }
+    window.__ct.done = true;
+  };
+
+  /* cards in view that hold a title and nothing else */
+  const blankCards = () => [...document.querySelectorAll('#body [id^="sec-"]')].filter(c => c.offsetParent && c.querySelector(':scope > .cap')).filter(c => {
+    const body = [...c.children].filter(e => !e.classList.contains('cap')); return !body.some(e => e.offsetParent && (e.innerText.trim() || e.querySelector('svg,canvas,input,select,button')));
+  }).map(c => c.id);
+
+  /* every tree row of the given tabs (Model, Studies, Results, Test, and 'Test, frozen' with a frozen copy open) opens without an error and leaves a page on screen */
+  window.__pages = async names => {
+    const nodes = [], rows = () => [...document.querySelectorAll('#tree .n')], tab = name => { const b = document.getElementById('tab' + name); if (b && !b.disabled) b.click(); };
+    for (const name of names) {
+      if (/^Test/.test(name)) { if (name !== 'Test') { await CAE.setMode('design'); await CAE.freeze(); } CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100); } else tab(name);
+      await sleep(400);
+      const open = () => { if (name === 'Model') CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id)); CAE.renderTree(); };
+      open();
+      for (const id of rows().map(n => n.dataset.id).filter(id => !/root$/.test(id))) {
+        if (!/^Test/.test(name)) tab(name);
+        open(); const it = rows().find(n => n.dataset.id === id); if (!it) { note('ROW ' + id + ' is gone'); continue; }
+        const label = it.querySelector('.nt').textContent;
+        step = name + ' tree: ' + label;
+        (it.querySelector('.nt') || it).click(); await sleep(600); closeDialogs(); look();
+        if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
+          if (!location.hash.endsWith('node=' + id)) note('ADDRESS is ' + location.hash);
+if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
+          if (window.scrollY > 0) note('BRANCH does not open at the top');
+          let empty = blankCards(); for (let i = 0; i < 80 && (empty.length || document.querySelector('#body .skelw')); i++) { await sleep(100); empty = blankCards(); }
+          if (empty.length && !document.querySelector('.skelw')) note('BRANCH shows a card with only its title: ' + empty);
+          const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
+        }
+        nodes.push(name + ': ' + label);
+      }
+    }
+    /* the charts while the cooling march is out: a slow computer shows this page before the march is back */
+    if (names.includes('Results')) {
+      step = 'Results tree: Charts, no cooling result yet'; tab('Results'); await sleep(600);
+      for (let i = 0; i < 600 && !document.querySelector('#imp svg'); i++) await sleep(100);
+      const t2 = engine.s.t2; engine.s.t2 = null; CAE.renderResults(); engine.s.t2 = t2; CAE.renderResults(); look();
+    }
+    return nodes;
+  };
+
+  /* what a page must not say: that all is well while a structure check fails, or two different results for the thrust.
+     The thrust input is what the engine is sized for, so it is not counted. */
+  const thrusts = () => {
+    const out = {};
+    document.querySelectorAll('#content tr, #inspector tr').forEach(tr => {
+      const c = [...tr.children], lab = c.length > 1 ? c[0].innerText.trim() : ''; if (!tr.offsetParent || c.length < 2 || c[1].querySelector('input')) return;
+      const v = num((c[1].innerText.replace(/,/g, '').match(/-?[\d.]+/) || [''])[0]);
+      if (/^(F|Thrust)( delivered)?(,.*)?$/i.test(lab) && isFinite(v)) (out[lab] = out[lab] || []).push(v);
+    });
+    return out;
+  };
+  window.__trust = async () => {
+    const base = JSON.stringify(engine.cfg), src = engine.s.src, seen = [];
+    const structure = () => CAE.state.stages.structure;
+    const wait = async f => { for (let i = 0; i < 600 && !f(); i++) await sleep(100); return f(); };
+    const visit = async (kind, check) => { for (const x of CAE.STATE.STAGES) { step = 'trust, ' + kind + ': ' + x.name; CAE.gotoStage(x.id); await settle(); await sleep(300); look(); check(x); seen.push('Trust, ' + kind + ': ' + x.name); } };
+    if (!await wait(() => engine.s.losses && engine.s.vl === engine.s.v)) note('LOSSES did not finish');
+    let found = 0;
+    await visit('thrust', () => { found += Object.keys(thrusts()).length; const t = thrusts(), all = Object.values(t).flat(); if (all.some(v => Math.abs(v - all[0]) > 1e-3 * Math.abs(all[0]))) note('THRUST ' + JSON.stringify(t)); });
+    if (!found) note('THRUST is on no page');
+    /* a flag stands beside the value it is about */
+    for (const st of ['structure', 'injector']) {
+      step = st + ' flags'; CAE.gotoStage(st); await settle(); await wait(() => document.querySelector('#content tr.rfl'));
+      if (!document.querySelector('#content tr[data-flag]') || !document.querySelector('#content tr.rfl [data-wkgo]')) note('FLAG no row is marked');
+    }
+    /* a closeout too thin for the coolant pressure */
+    const cfg = JSON.parse(base); cfg.structures = Object.assign({}, cfg.structures, { closeout_thickness: 1e-4 }); engine.load(cfg, src); CAE.gotoStage('structure');
+    if (!await wait(() => structure().status === 'fail')) note('STRUCTURE does not fail: ' + JSON.stringify(structure()));
+    else await visit('structure fails', x => { const p = document.querySelector('#ctx .pill').innerText; if (!/fail|structure/i.test(p) && !/^(Coming|Off|Optional|Not )/.test(p)) note('PILL reads ' + p); const b = document.querySelector('#banner'); if (b && /within|all limits/i.test(b.innerText)) note('BANNER reads ' + b.innerText); });
+    engine.load(JSON.parse(base), src); await settle();
+    return seen;
+  };
+
+  /* Limit and Range chips on designs other than the demo engine: no value while the march runs or after it refused an edit, the reason when the wall
+     screen cannot run, the mark on a wall over its limit, and the chips after Save */
+  window.__limits = async () => {
+    const seen = [], wait = async f => { for (let i = 0; i < 1200 && !f(); i++) await sleep(100); return f(); }, step_ = t => { step = 'limits: ' + t; seen.push('Limits: ' + t); };
+    const card = () => (document.querySelector('#rgBody') || { innerText: '' }).innerText.replace(/\s+/g, ' '), answered = () => wait(() => engine.s.serverError || engine.ready2()), fails = () => CAE.state.stages.cooling.reasons.filter(r => /outside your limit/.test(r.text)).length;
+    const row = (st, k) => CAE.ROWS[st].find(r => r.k === k), set = (st, k, v) => { const r = row(st, k); CAE.A.vars[CAE.rowKeyOf(r)] = Object.assign({ stage: st, k, core: r.core || null }, v); CAE.pageRefresh(true); };
+    const open_ = async (name, st) => { await CAE.openDesign('preset', name); await answered(); CAE.gotoStage(st); await settle(); };
+    for (const name of ['demo_3kN_40bar', 'example_2kN_30bar_lox_methane']) {
+      step_(name + ', limit'); await open_(name, 'cooling'); const T = engine.s.t2.summary.T_wg_max, n = engine.cfg.cooling[0].n_channels;
+      for (const [d, word] of [[40, 'Within'], [-40, 'Outside']]) {
+        set('cooling', 'lim', { state: 'limit', min: null, max: T + d }); await sleep(400); if (!card().includes(word) || fails() !== (d < 0 ? 1 : 0)) note('LIMIT reads ' + card()); look();
+        engine.edit('cooling.0.n_channels', 2000); for (let i = 0; i < 20 && !engine.s.serverError && !card().includes('no value yet'); i++) await sleep(50);      /* one second to redraw */
+        if (!engine.s.serverError && !card().includes('no value yet')) note('LIMIT while the march runs: ' + card());
+        await answered(); await sleep(500); if (!engine.s.serverError) note('LIMIT the march took the edit'); if (!card().includes('no value yet') || fails()) note('LIMIT after a refused march: ' + card()); look();
+        engine.edit('cooling.0.n_channels', n); await answered(); await sleep(400);
+      }
+      step_(name + ', save'); const was = card(); await engine.save('click_through_save'); await answered(); await sleep(600); if (card() !== was || !fails()) note('LIMIT after Save: ' + card()); await api('DELETE', '/api/designs/click_through_save');
+    }
+    for (const [name, also, says] of [['example_2kN_30bar_lox_methane', {}, 'outside the tabulated range'], ['example_2kN_30bar_lox_rp1', { structures: null }, 'no structures block']]) {
+      step_(name + ', range on Structure'); await open_(name, 'structure'); if (Object.keys(also).length) { engine.edit(also); await answered(); }
+      set('combustion', 'pc', { state: 'range', min: 2.8e6, max: 3.2e6, n: 3 }); const r = row('combustion', 'pc'), v = CAE.A.vars[CAE.rowKeyOf(r)]; v.stage = 'structure'; CAE.ROWS.structure.push(r); CAE.pageRefresh(true);
+      if (!await wait(() => card().includes(says))) note('RANGE gives no reason: ' + card()); if (/No listed result/.test(card())) note('RANGE says that nothing depends on it'); look(); CAE.ROWS.structure.pop(); CAE.A.vars = {};
+    }
+    step_('range over the limit'); await open_('demo_3kN_40bar', 'cooling'); set('cooling', 'sc', { state: 'range', min: 0.5, max: 3, n: 3 }); if (!await wait(() => /over the limit of 1,255/.test(card()))) note('RANGE does not mark a wall over its limit: ' + card()); look();
+    CAE.A.vars = {}; await CAE.openDesign('preset', 'demo_3kN_40bar'); await settle(); return seen;
+  };
+
+  /* every item of every menu, on each stage. Printing and opening another window are left out. */
+  window.__menus = async stages => {
+    const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the existing app)/;
+    const dialogs = () => { const m = document.querySelector('#modal'); if (m) CAE.closeDialog(); const h = document.querySelector('#drawer'); if (h && !h.hidden && CAE.helpClose) CAE.helpClose(); };
+    for (const stage of stages) {
+      const names = () => { CAE.gotoStage(stage); return [...document.querySelectorAll('#menubar .mi')]; };
+      const own = names().filter(m => stage === stages[0] || m.classList.contains('modm')).map(m => m.textContent);     // the shared menus once
+      const listed = {};
+      for (const menu of own) {
+        const open = () => { const m = names().find(x => x.textContent === menu); m.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return [...document.querySelectorAll('#popmenu > div:not(.hd)')]; };
+        const n = open().length; CAE.closeMenus();
+        for (let i = 0; i < n; i++) {
+          const it = open()[i]; if (!it) continue;
+          const text = it.querySelector('span').textContent; step = stage + ' menu ' + menu + ': ' + text;
+          if (listed[text] && listed[text] !== menu) note('MENU item is also under ' + listed[text]); listed[text] = menu;
+          if (skip.test(text)) { CAE.closeMenus(); continue; }
+          it.click(); await sleep(450); look(); dialogs(); items.push(stage + ' ' + menu + ': ' + text);
+          if (JSON.stringify(engine.cfg) !== base) { engine.load(JSON.parse(base), src); await settle(); }
+        }
+      }
+    }
+    return items;
+  };
+  /* the cards of the Injector page: every element type with empty and wrong inputs, the count scan, the orifice calculator, the
+     high-frequency screen and the cold-flow test */
+  window.__injector = async part => {
+    const seen = [], base = JSON.stringify(engine.cfg), src = engine.s.src, el = s => document.querySelector(s), step_ = t => { step = 'injector ' + t; seen.push('Injector: ' + t); };
+    const fire = (e, v, type) => { e.value = v; e.dispatchEvent(new Event(type, { bubbles: true })); };
+    const answered = async (key, card, msg) => {      /* a press of the button ends in a result, an error or a message on the card */
+      for (let i = 0; i < 600; i++) { const t = CAE.A.tk[key]; if (t ? !t.busy : el(msg) && el(msg).textContent.trim()) break; await sleep(100); }
+      const hidden = () => { const t = CAE.A.tk[key]; return t && t.err && !el(card).innerText.includes(String(t.err).slice(0, 20)); };
+      await sleep(60); for (let i = 0; i < 20 && hidden(); i++) await sleep(50);      /* one second for the card to draw it */
+      const t = CAE.A.tk[key]; if (!(t && (t.d || t.err)) && !(el(msg) && el(msg).textContent.trim())) note('CARD gives no answer'); if (hidden()) note('CARD hides its error: ' + t.err); look();
+    };
+    const reset = async () => { engine.load(JSON.parse(base), src); CAE.gotoStage('injector'); await settle(); for (let i = 0; i < 100 && !el('#injType'); i++) await sleep(100); };
+    await reset();
+    if (part > 0) {      /* parts 1 and 2 share the element types, part 0 is the cards */
+      for (const type of [...el('#injType').options].map(o => o.value).filter((v, i) => v && i % 2 === part - 1)) {
+        step_('type ' + type); await reset(); fire(el('#injType'), type, 'change'); await settle(); await sleep(300); look();
+        const held = JSON.stringify(engine.cfg);
+        for (const k of CAE.ROWS.injector.filter(r => type !== 'coax_swirl' && r.type !== 'choice').map(r => r.k)) for (const v of ['', 'abc', '0', '100000']) {
+          const f = el('table.q[data-inp="injector"] tr[data-r="' + k + '"] td.v input'); if (!f) { note('ROW ' + k + ' has no field'); break; }
+          step = 'injector type ' + type + ', ' + k + ' = "' + v + '"'; fire(f, v, 'input'); await settle(); look();
+          if (v === '100000') { if (document.activeElement) document.activeElement.blur(); engine.load(JSON.parse(held), src); CAE.gotoStage('injector'); await settle(); }
+        }
+      }
+    } else {
+      for (const v of ['', 'abc', '0', '1.5', '1 2 3 4 5 6 7 8 9', '2, 4']) { step_('counts "' + v + '"'); delete CAE.A.tk.injscan; el('#injScanMsg').textContent = ''; el('#injCounts').value = v; el('#injScan').click(); await answered('injscan', '#sec-sweeps', '#injScanMsg'); }
+      for (const id of ['oriFluid', 'oriSolve', 'oriCdm']) for (const v of [...el('#' + id).options].map(o => o.value)) { step_(id + ' ' + v); fire(el('#' + id), v, 'change'); el('#oriMsg').textContent = ''; el('#oriRun').click(); await answered('orifice', '#sec-orifice', '#oriMsg'); }
+      for (const k of [...document.querySelectorAll('[data-ori]')].map(e => e.dataset.ori)) { const f = () => el('[data-ori="' + k + '"]'), was = f().value; for (const v of ['', 'abc', '-1', '0', '1e12']) { step_('orifice ' + k + ' = "' + v + '"'); delete CAE.A.tk.orifice; el('#oriMsg').textContent = ''; f().value = v; el('#oriRun').click(); await answered('orifice', '#sec-orifice', '#oriMsg'); } f().value = was; }
+      const head = 'circuit,kind,p_up_bar,mdot_kg_s,T_C\n', cold = async (name, text) => { step_('cold flow: ' + name); delete CAE.A.tk.cfred; if (el('#cfMsg')) el('#cfMsg').textContent = ''; fire(el('#cfText'), text, 'input'); el('#cfRun').click(); await answered('cfred', '#sec-coldred', '#cfMsg'); };
+      for (const [n, t] of [['empty', ''], ['spaces', '  \n '], ['words', 'abc'], ['header only', head], ['one point', head + 'fuel,test,4.2,0.5,20'], ['no flow', head + 'fuel,test,4.2,,20'], ['negative flow', head + 'fuel,test,4.2,-0.5,20\nfuel,test,8,-0.7,20'], ['zero flow', head + 'fuel,test,4.2,0,20\nfuel,test,8,0,20'],
+        ['words for numbers', head + 'fuel,test,high,much,20'], ['unknown circuit', head + 'water,test,4.2,0.5,20'], ['unknown kind', head + 'fuel,guess,4.2,0.5,20'], ['far from the design', head + 'fuel,zero,0.1,,20\nfuel,test,4.2,50,20\nfuel,test,8,70,20'], ['missing column', 'circuit,kind\nfuel,test']]) await cold(n, t);
+      for (const f of ['WATER', 'IPA', 'ETHANOL', 'LOX', 'RP1']) { el('#cfExample').click(); await sleep(100); const text = el('#cfText').value; fire(el('#cfFluid'), f, 'change'); fire(el('#cfSource'), f === 'IPA' ? '' : 'test 1', 'input'); await cold('example with ' + f, text); }
+      fire(el('#cfFluid'), 'WATER', 'change'); el('#cfExample').click(); await cold('example', el('#cfText').value);
+      if (el('#cfAccept')) { step_('cold flow: no reason'); el('#cfAccept').click(); await sleep(200); if (!el('#cfMsg').textContent.trim()) note('CARD takes an empty reason'); el('#cfWhy').value = 'checked by hand'; el('#cfAccept').click(); await sleep(200); await answered('cfred', '#sec-coldred', '#cfMsg'); }
+      if (el('#cfUse')) { step_('cold flow: use the result'); el('#cfUse').click(); await settle(); await sleep(300); look(); if (JSON.stringify(engine.cfg) === base) note('CARD the measured value is not in the design'); }
+      for (const b of ['#hfCav', '#hfBaf', '#hfCav', '#hfBaf']) { step_('high-frequency ' + b); for (let i = 0; i < 100 && !(el(b) && el(b).offsetParent); i++) await sleep(100); if (!el(b)) { note('BUTTON is gone'); break; } el(b).click(); await settle(); await sleep(300); look(); }
+    }
+    engine.load(JSON.parse(base), src); await settle();
+    return seen;
+  };
+  return 'ready';
+})()

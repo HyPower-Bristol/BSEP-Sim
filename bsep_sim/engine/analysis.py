@@ -17,6 +17,7 @@ import numpy as np
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.provenance import manifest
+from bsep_sim.geometry import bell_angles
 from bsep_sim.geometry import contour as ct
 from bsep_sim.heat import regen
 from bsep_sim.materials import liner as liner_mod
@@ -137,18 +138,25 @@ class _Const:
 
 
 
+R_T_DRAWN = (1e-5, 100.0)     # throat radius a contour is drawn for, m: far wider than any engine, to catch a slip in the inputs that set it
+
+
 def build_contour(cfg: EngineConfig, r_t: float):
     c = cfg.chamber
+    if not c.contour_xr and not R_T_DRAWN[0] <= r_t <= R_T_DRAWN[1]:      # said here, or the chamber length gets the blame
+        raise ValueError(f"the throat radius {'is' if c.r_t is not None else 'comes out at'} {r_t:.3g} m, outside {R_T_DRAWN[0]:g} to {R_T_DRAWN[1]:g} m: check "
+                         + ("the throat radius (chamber.r_t)" if c.r_t is not None else "the chamber pressure (operating.pc) and the thrust (chamber.thrust)"))
     if c.contour_xr:
         x, r = np.asarray(c.contour_xr, dtype=float).T
         i = int(np.argmin(r))
         x = x - x[i]
         return ct.Contour(x=x, r=r, r_t=float(r[i]), x_injector=float(x[0]), x_exit=float(x[-1]),
                           segments=(("imported contour", float(x[0]), float(x[-1])),))
+    tn, te = bell_angles.of_chamber(c)
     geo = dict(r_t=r_t, r_c=r_t * math.sqrt(c.contraction), theta_conv=math.radians(c.theta_conv_deg),
                r_cu=c.r_cu_over_rt * r_t, r1=c.r1_over_rt * r_t, r2=c.r2_over_rt * r_t, eps=c.eps,
-               divergent=c.divergent, alpha=cfg.deg(c.alpha_deg), theta_n=cfg.deg(c.theta_n_deg),
-               theta_e=cfg.deg(c.theta_e_deg), l_frac=c.l_frac, n=300, gamma=moc_gamma(cfg) if c.divergent == "tic" else None)
+               divergent=c.divergent, alpha=cfg.deg(c.alpha_deg), theta_n=cfg.deg(tn), theta_e=cfg.deg(te), l_frac=c.l_frac, n=300,
+               gamma=moc_gamma(cfg) if c.divergent in ("tic", "toc") else None, moc_start=c.moc_start)
     return ct.build(l_cyl=ct.l_cyl_for_lstar(c.l_star, **geo), **geo)
 
 
@@ -242,9 +250,10 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
         res.flags.append(f"FINITE-AREA COMBUSTOR: gas leaves the cylinder at Mach {perf.chamber_mach:.3f}, the nozzle runs from {o.pc / perf.pinj_over_pinf / 1e5:.2f} bar for "
                          f"{o.pc / 1e5:.2f} bar at the injector; c* and Cf are referred to the injector-end pressure (docs/models/thermochem-expansion.md)")
     if o.freeze_eps is not None:
-        res.flags.append(f"FREEZE POINT: equilibrium to area ratio {o.freeze_eps:g}, composition held from there; the flow-field, kinetics and sweep tools keep their own expansion")
-    from bsep_sim.engine import propellants
+        res.flags.append(f"FREEZE POINT: equilibrium to area ratio {o.freeze_eps:g}, composition held from there; the flow-field and kinetics tools keep their own expansion")
+    from bsep_sim.engine import propellants, size_limits
     propellants.assess(res)
+    res.flags += ["SIZE: " + size_limits.text(r) for r in size_limits.check(con, cfg.limits) if not r["ok"]]
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
@@ -297,7 +306,8 @@ def _losses(res):
         d_cf_bl = d["dcf_vac"]
         sm.update(bl_theta_exit_mm=bl.theta_exit * 1e3, bl_delta_star_exit_mm=bl.delta_star_exit * 1e3,
                   bl_delta_star_throat_mm=bl.delta_star_throat * 1e3, bl_cd_displacement=d["cd_displacement"],
-                  d_cf_bl=d_cf_bl, d_isp_bl=res.cstar * d_cf_bl / G0)
+                  d_cf_bl=d_cf_bl, d_isp_bl=res.cstar * d_cf_bl / G0, eps_effective=d["eps_prime"])
+        res.boundary_layer = bl
         ncf(f"boundary layer {d_cf_bl / d['cf_vac_inv']:.2%} of vacuum CF (Bartz 1955 integral momentum thickness, Powell "
             f"TM 33-548 A-1; wall: {tw_note}; BL starts at the injector face; no measured LOx/IPA BL loss: UNVALIDATED)")
     if lc.kinetics:
@@ -345,8 +355,20 @@ def _nozzle(res):
     if cfg.chamber.divergent == "tic" and not cfg.chamber.contour_xr:
         from bsep_sim.geometry import moc
         c = cfg.chamber
-        moc_r = moc.tic(round(moc_gamma(cfg), 5), c.r2_over_rt, c.eps, c.l_frac)
+        moc_r = moc.tic(round(moc_gamma(cfg), 5), c.r2_over_rt, c.eps, c.l_frac, c.r1_over_rt if c.moc_start == "transonic" else None)
         res.summary.update(moc_mach_design=moc_r[3], moc_theta_arc_deg=math.degrees(moc_r[4]), moc_lambda_div=moc_r[6])
+    toc_r = None
+    if cfg.chamber.divergent == "toc" and not cfg.chamber.contour_xr:
+        from bsep_sim.geometry import rao
+        c = cfg.chamber
+        toc_r = rao.bell(*rao.key(moc_gamma(cfg), c.r1_over_rt, c.r2_over_rt, c.eps, c.l_frac))
+        res.summary.update(moc_theta_arc_deg=math.degrees(toc_r["theta_n"]), moc_theta_exit_deg=math.degrees(toc_r["theta_e"]), moc_mach_lip=toc_r["mach_e"],
+                           moc_lambda_div=toc_r["lambda_div"], moc_pa_optimum=toc_r["pa_opt"] * o.pc)
+    if cfg.chamber.divergent == "parabola" and not cfg.chamber.contour_xr:
+        tn, te = bell_angles.of_chamber(cfg.chamber)
+        res.summary.update(bell_theta_n_deg=tn, bell_theta_e_deg=te)
+        if cfg.chamber.theta_n_deg is None:
+            res.flags.append(f"bell angles {tn:.1f} and {te:.1f} deg from Rao's chart (SP-125 Fig 4-14, read to about 0.2 deg)")
     if cfg.chamber.lambda_div is not None:
         lam = cfg.chamber.lambda_div
         pe = exit_pressure(res)
@@ -355,6 +377,31 @@ def _nozzle(res):
         res.flags.append(f"divergence lambda {lam:.4f} GIVEN for this contour (chamber.lambda_div: a modified nozzle, "
                          "basis in the nozzle-change record)"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
+    elif cfg.chamber.contour_xr:
+        from bsep_sim.geometry import rao
+        c, con = cfg.chamber, res.contour
+        i = int(np.argmin(con.r))
+        try:
+            w = rao.wall_flow_cached(round(moc_gamma(cfg), 5), round(c.r1_over_rt, 6), tuple((con.x[i:] / con.r_t).tolist()), tuple((con.r[i:] / con.r_t).tolist()))
+            lam = min(w["lambda_div"], 1.0)
+            pe = exit_pressure(res)
+            cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
+            res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0, wall_flow_mass_err=w["mass_err"], wall_flow_force_err=w["force_err"])
+            res.flags.append(f"divergence lambda {lam:.4f} from the characteristics along the imported wall, mass check {w['mass_err']:+.2%}, force check {w['force_err']:+.2%}. UNVALIDATED: agrees with the 2-D Euler solver to 0.0007, no measurement held"
+                             + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
+        except ValueError as e:
+            res.flags.append(f"divergence loss of the imported contour not worked out: {e}. The 2-D Euler solver gives it")
+    elif toc_r is not None:
+        c, lam = cfg.chamber, toc_r["lambda_div"]
+        pe = exit_pressure(res)
+        cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
+        res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
+        pa = toc_r["pa_opt"] * o.pc
+        res.flags.append(f"divergence lambda {lam:.4f} of the thrust-optimised contour (Rao 1958), wall angles {math.degrees(toc_r['theta_n']):.1f} and "
+                         f"{math.degrees(toc_r['theta_e']):.1f} deg, mass check {toc_r['mass_err']:+.2%}. UNVALIDATED: agrees with the 2-D Euler solver to 0.0005, no measurement held. "
+                         + (f"This exit radius is the best one for the length at an ambient pressure of {pa / 1e5:.2f} bar" if pa > 0 else
+                            "A larger exit radius would give more thrust at this length, even in vacuum")
+                         + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
     elif moc_r is not None:
         c = cfg.chamber
         _, _, _, M_D, th_T, err, lam = moc_r
@@ -362,8 +409,8 @@ def _nozzle(res):
         cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} from the MOC wall-pressure integral (truncated ideal contour, "
-                         f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg; ideal-nozzle check 0.999 at this grid, "
-                         f"mass check {err:+.2%})"
+                         f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg; ideal-nozzle check 1.000 with the transonic start, 0.999 with the uniform one, "
+                         f"mass check {err:+.2%}). UNVALIDATED: no measurement held"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
     elif cfg.chamber.divergent == "parabola":
         try:
@@ -371,7 +418,7 @@ def _nozzle(res):
             pe = exit_pressure(res)
             cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, cfg.chamber.eps, lam)
             res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
-            res.flags.append(f"divergence lambda {lam:.4f} (SP-125 Fig 4-12 node, +-0.0015 digitising)"
+            res.flags.append(f"divergence lambda {lam:.4f} (SP-125 Fig 4-12 node, +-0.0015 digitising): {performance.SP125_NOTE}"
                              + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
         except ValueError as e:
             res.flags.append(f"divergence efficiency not applied: {e}")
@@ -550,6 +597,39 @@ def _march_circuit(res, k, gas, p_in):
                 Q=sum(r.Q_total for r in legs), x_range=xr)
 
 
+# lowest coolant Reynolds number each correlation is for. Dittus-Boelter: Humble, Lowdermilk and Desmon, NACA Report 1020 (1951), pages 349 and 350: 0.023 Re^0.8 Pr^0.4
+# represents their tube data above about 10,000, and below it no single line does (air, surface properties). The transient model leaves it there too. Spencer-Rousar: the lowest
+# Reynolds number of the held oxygen tests (data/validation/sc_oxygen_spencer_residuals.csv).
+RE_RANGE = {"dittus_boelter": 1.0e4, "spencer_rousar": 1.8e5}
+RE_NAME = {"dittus_boelter": "Dittus-Boelter", "spencer_rousar": "Spencer-Rousar"}
+RE_LAMINAR = 2300.0
+
+
+def _coolant_reynolds(res):
+    """Lowest coolant Reynolds number, and the stations below the range of the chosen correlation, where the coolant side is not checked. No number changes."""
+    rows = [(i, c, leg.arrays()) for i, c in enumerate(res.circuits) for leg in c["legs"]]
+    i, c, a = min(rows, key=lambda r: r[2]["Re"].min())
+    j = int(np.argmin(a["Re"]))
+    n, low, hot = 0, [], max(rows, key=lambda r: r[2]["T_wg"].max())
+    for k, q, b in rows:
+        lim = RE_RANGE[q["cfg"].correlation]
+        n += len(b["Re"])
+        low += [(k, q, x, re) for x, re in zip(b["x"], b["Re"]) if re < lim]
+    h = int(np.argmax(hot[2]["T_wg"]))
+    hot_low = bool(hot[2]["Re"][h] < RE_RANGE[hot[1]["cfg"].correlation])
+    res.summary.update(coolant_Re_min=float(a["Re"][j]), coolant_Re_min_x_mm=float(a["x"][j] * 1e3), coolant_not_checked_stations=float(len(low)), coolant_stations=float(n),
+                       coolant_not_checked_at_hottest=float(hot_low))
+    for k in sorted({r[0] for r in low}):
+        mine = [r for r in low if r[0] == k]
+        q, xs, lim = mine[0][1], [r[2] * 1e3 for r in mine], RE_RANGE[mine[0][1]["cfg"].correlation]
+        re = min(r[3] for r in mine)
+        name = RE_NAME[q["cfg"].correlation]
+        res.flags.append(f"COOLANT SIDE: NOT CHECKED at {len(mine)} of {sum(len(b['Re']) for kk, _, b in rows if kk == k)} stations of circuit {k + 1}, between x = {min(xs):.0f} and {max(xs):.0f} mm: "
+                         f"the Reynolds number falls to {re:.0f}, below the {lim:.0f} that {name} is for" + (", and the flow is laminar there" if re < RE_LAMINAR else "")
+                         + ". The coefficient and the wall and coolant temperatures there are not supported"
+                         + ("; the hottest point of the wall is one of these stations" if hot_low and hot[0] == k else ""))
+
+
 def _orientation_roughness(res):
     """Summary and flag for coolant-channel roughness by print orientation (heat.roughness_orientation), when a circuit uses it."""
     for i, c in enumerate(res.circuits):
@@ -700,6 +780,7 @@ def _regen(res: EngineResult):
     _orientation_roughness(res)
     from bsep_sim.heat import curvature as cv
     cv.report(res)
+    _coolant_reynolds(res)
     st = stations(res)
     from collections import Counter
     n_flag = Counter(f for c in res.circuits for leg in c["legs"] for fl in leg.flags for f in fl)
@@ -1062,6 +1143,8 @@ def screen(res: EngineResult) -> list[str]:
     st = stations(res)
     L = res.liner
     lo, hi = L.T_range
+    from bsep_sim.heat.wall_section import ONE_D_FLAG
+    out.append(ONE_D_FLAG)                                   # heat.wall_section takes it away when it has solved the section
     n_out = int(((st["T_wg"] > hi) | (st["T_wc"] < lo)).sum())
     if n_out:
         out.append(f"liner {L.name}: wall temperatures outside its conductivity data ({lo:.0f}-{hi:.0f} K) at "

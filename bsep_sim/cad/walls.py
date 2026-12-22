@@ -37,7 +37,8 @@ class Wall:
 
 
 def _clean(th, first, least):
-    """Drops arcs shorter than `least` (rad), which are jags of the section where the circle grazes a wall. The arc on each side joins up over them."""
+    """Drops arcs shorter than `least` (rad), which are jags of the section where the circle grazes a wall. The arc on each side joins up over them, so a real rib that thin
+    leaves one void too wide and a real channel that narrow leaves one channel too few."""
     while len(th) > 2:
         gap = np.diff(np.append(th, th[0] + 2 * np.pi))
         i = int(gap.argmin())
@@ -91,7 +92,7 @@ def sweep(V, W, z0, z1, voxel, noses=(), limit=1.0):
         n_, ref = [], None
         for j in np.argsort(-DEPTHS):                          # from the roof down: the upper circles name the channels
             R = rl[i] + DEPTHS[j] * h[i] * q[i]
-            th, metal_first = _clean(*crossings(s, R), 0.15 * voxel / R)
+            th, metal_first = _clean(*crossings(s, R), 0.5 * voxel / R)
             if len(th) < 2:
                 n_.append((j, 0))
                 continue
@@ -211,7 +212,15 @@ def gaps(V, W, z0, z1, clo0, clo1, voxel):
     chan = k & (off < t_ + 0.4 * h_) & ~bore
     liner = _between(V[bore], V[chan], z0, z1, 3.0)
     k = near(clo0, clo1, 0.0)                                  # not into the slots, whose walls are open to the outside
-    skin = k & (off > t_ + h_ + min(0.25 * W.clo, 0.3)) & (off < t_ + h_ + W.clo + 1.0) & (out_ > 0.3)
+    face = (off > t_ + 0.75 * h_) & (off < t_ + h_ + W.clo + 1.0) & (out_ > 0.3)
+    skin = face & (off > t_ + h_ + min(0.25 * W.clo, 0.3))
+    # below that are the crumbs a voxel mesh leaves under a channel roof, unless a millimetre of height holds enough of it to be the outer surface of a much thinner closeout
+    under = np.flatnonzero(face & ~skin & near(clo0, clo1, 3.0))
+    if len(under):
+        mm = np.floor(c[under, 2]).astype(int)
+        area = np.bincount(mm - mm.min(), weights=0.5 * size[under])
+        skin[under[area[mm - mm.min()] > 0.25 * 2 * np.pi * np.interp(mm + 0.5 - W.zc0, W.x, W.r)]] = True
+    skin &= k
     roof = k & (off > t_ + 0.4 * h_) & (off < t_ + h_ + max(0.5 * W.clo, W.clo - 0.5)) & ~skin
     return dict(liner=liner, closeout=_between(V[skin], V[roof], clo0, clo1, 4.0) if clo1 > clo0 else None)
 

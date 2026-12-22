@@ -1,7 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Held-out check of the delivered thrust coefficient (divergence, boundary layer, kinetics) against the LOX/ethanol PAT tests of NASA CR-171714
-Vol II (Michel et al., Aerojet 1983, NTRS 19840003250, Table XVIII).
+Vol II (Schoenman, Aerojet 1983, NTRS 19840003250, Table XVIII).
 
 Written before the comparison was run:
   measured   Cf_vac = Isp_vac g0 / c*, both from Table XVIII. c* uses the measured chamber pressure, so the combustion efficiency drops out and the ratio
@@ -18,13 +18,14 @@ Writes data/validation/delivered_cf_cr171714.csv. Usage: PYTHONPATH=. python too
 """
 import math
 import sys
-import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import pandas as pd
+
+from bsep_sim import quiet
 
 IN, PSI, G0 = 0.0254, 6894.757, 9.80665
 RT, RE, WALL_K = 0.5 * 1.674 * IN, 0.5 * 2.380 * IN, 1000.0 / 1.8
@@ -68,7 +69,7 @@ def build():
 
 
 def main():
-    warnings.filterwarnings("ignore")
+    quiet.known()
     d = build()
     d.to_csv(ROOT / "data/validation/delivered_cf_cr171714.csv", index=False, float_format="%.6g")
     pd.set_option("display.width", 220)

@@ -40,4 +40,4 @@ The parts of the loss in Cf are 0.021 for divergence, 0.010 to 0.012 for the bou
 
 ## Source
 
-R. W. Michel et al., NASA CR-171714 Vol II, 1983 (NTRS 19840003250). US Standard Atmosphere 1976, NASA TM-X-74335, Table I at 0, 11, 20 and 32 km geopotential altitude, read from the page images for the [flight atmosphere](../models/flight.md).
+L. Schoenman, NASA CR-171714, Volume II, 1983 (NTRS 19840003250). US Standard Atmosphere 1976, NASA TM-X-74335, Table I at 0, 11, 20 and 32 km geopotential altitude, read from the page images for the [flight atmosphere](../models/flight.md).
