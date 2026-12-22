@@ -75,6 +75,7 @@ nav:
       - Thermocouple placement and inversion: models/thermocouple.md
       - Oxygen properties: models/props-oxygen.md
       - Ideal performance (CEA): models/thermochem-cea.md
+      - Combustion products, finite-area combustor, freeze point: models/thermochem-expansion.md
       - Subcooled boiling / CHF (alcohol): models/heat-boiling.md
       - Fuel film cooling: models/heat-film.md
       - Nozzle separation and side loads: models/nozzle-separation.md

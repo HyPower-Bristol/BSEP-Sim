@@ -11,6 +11,7 @@ functions as the UI and the Python API.
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
   transient  start-up / firing / shutdown of cooling circuit 0 (--stress adds the start-up structures screen)
   shutdown   shutdown cases: fuel lag x jacket outlet back-pressure
+  gas        combustion products at chamber, throat and exit, chamber Mach number, freeze point (docs/models/thermochem-expansion.md)
   mass       dry mass, metal and jacket volumes, trapped coolant, fill and purge time (docs/models/mass-volumes.md)
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
   band       held-out residual band on the cooling result
@@ -274,6 +275,10 @@ def parser():
     t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
                    "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
+    gs = sub.add_parser("gas", help="combustion products (mole fractions) at chamber, throat and exit, chamber Mach number, freeze point against frozen and equilibrium flow")
+    gs.add_argument("config")
+    gs.add_argument("--freeze", type=float, nargs="*", default=None, metavar="EPS", help="also the performance for these freeze area ratios (1 = throat)")
+    gs.add_argument("-o", "--out", default=None, help="CSV path of the mole fractions")
     ms = sub.add_parser("mass", help="dry mass, metal and jacket volumes, trapped coolant, fill and purge time from the geometry")
     ms.add_argument("config")
     ms.add_argument("-o", "--out", default=None, help="CSV of the parts (default none)")
@@ -490,6 +495,25 @@ def _tc(a, cfg):
     return 0
 
 
+def _gas(a, cfg):
+    from bsep_sim.thermochem import expansion
+    r = expansion.products(cfg)
+    _table([dict(station=s["name"], T_K=s["T_K"], p_bar=s["p_Pa"] / 1e5, mach=s["mach"]) for s in r["stations"]], ["station", "T_K", "p_bar", "mach"], fmt=".5g")
+    rows = [dict(species=k, chamber=v[0], throat=v[1], exit=v[2]) for k, v in r["species"].items()]
+    print(f"\nmole fractions, {r['basis']}")
+    _table(rows, ["species", "chamber", "throat", "exit"], fmt=".5f")
+    f = r["finite_area"]
+    print(f"\nfinite-area combustor at contraction ratio {f['contraction']:g}: Mach {f['mach']:.4f} at the end of the cylinder, injector-end pressure / nozzle stagnation pressure "
+          f"{f['pinj_over_pinf']:.5f}" + ("" if f["applied"] else " (not applied: set operating.finite_area)"))
+    if a.freeze is not None:
+        print()
+        _table(expansion.freeze_table(cfg, a.freeze or (1.0, 1.5, 2.0, 3.0)), ["expansion", "isp_vac_s", "isp_amb_s", "T_exit_K"], fmt=".5g")
+    if a.out:
+        _write_csv(Path(a.out), rows)
+        print(f"written to {a.out}")
+    return 0
+
+
 def _handcalc(a):
     import yaml
     from bsep_sim.engine import io
@@ -691,6 +715,8 @@ def _dispatch(a, cfg):
         print(f"\nwritten to {out}")
     elif a.cmd == "mass":
         return _mass(a, cfg)
+    elif a.cmd == "gas":
+        return _gas(a, cfg)
     elif a.cmd == "tc":
         return _tc(a, cfg)
     elif a.cmd == "feed":

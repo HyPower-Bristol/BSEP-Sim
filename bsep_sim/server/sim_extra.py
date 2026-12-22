@@ -244,7 +244,20 @@ def transient_profile(cfg, p, ctx):
     return out
 
 
-TASKS = dict(mass=mass, tc=tc, transient_profile=transient_profile)
+def gas_products(cfg, p, ctx):
+    """Combustion products at chamber, throat and exit, finite-area combustor and freeze-point table. params: freeze_eps [area ratios, 1 = throat] (up to 8)."""
+    from bsep_sim.thermochem import expansion
+    fz = p.get("freeze_eps", [1.0, 1.5, 2.0, 3.0])
+    if not isinstance(fz, list) or len(fz) > 8 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 1.0 <= v < 1000.0 for v in fz):
+        raise inputs.InputError([dict(path="freeze_eps", message="a list of up to 8 area ratios from 1 (the throat)")])
+    ctx.progress(0.2, "combustion products")
+    out = dict(task="gas_products", **expansion.products(cfg))
+    out["freeze"] = expansion.freeze_table(cfg, fz)
+    return out
+
+
+TASKS = dict(mass=mass, tc=tc, transient_profile=transient_profile, gas_products=gas_products)
 DESCRIPTIONS = dict(mass="dry mass, metal and coolant volumes, trapped coolant, fill and purge time",
+                    gas_products="combustion products at chamber, throat and exit, chamber Mach number and freeze point",
                     tc="thermocouple reading at a depth and angle, inversion and junction lag",
                     transient_profile="user-drawn Pc and flow time table for the transient")

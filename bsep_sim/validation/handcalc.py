@@ -598,11 +598,26 @@ def _performance(res):
     cf_formula(g, ch.eps, pe_pc, 0.0)
     cf_sl = cf_formula(g, ch.eps, pe_pc, pa_pc)
     cs = cstar_formula(g, R, Tc)
-    from bsep_sim.nozzle import performance as nperf
-    pe_sim = o.pc / nperf.cea_pc_over_pe(o.pc, o.of, ch.eps, o.ipa_dfh_source, o.frozen, o.prop)
+    fac = []
+    if o.finite_area:                       # heating the moving gas: momentum p + rho u^2 is constant along the cylinder, then isentropic
+        from bsep_sim.engine.analysis import chamber_contraction
+        Mc = mach_from_eps(chamber_contraction(res.config), g, False)
+        r_p = (1.0 + g * Mc * Mc) * p_over_p0(Mc, g)
+        cs, cf_sl, pe_pc = cs * r_p, cf_formula(g, ch.eps, pe_pc, pa_pc * r_p) / r_p, pe_pc / r_p
+        fac = [_mk("Performance", "Mach number at the end of the chamber cylinder", "A/A* of the contraction ratio, subsonic root", {"contraction ratio": _v(chamber_contraction(res.config)), "gamma": _v(g)},
+                   Mc, float(perf.chamber_mach), "-", "Within 2 %: chamber gamma held constant.", (0.98, 1.02)),
+               _mk("Performance", "Stagnation-pressure loss of the finite-area combustor", "p_inj/p_0 - 1 = (1 + g M^2) (1 + (g-1)/2 M^2)^(-g/(g-1)) - 1", {"M": _v(Mc), "gamma": _v(g)},
+                   r_p - 1.0, float(perf.pinj_over_pinf) - 1.0, "-", "Within 4 %: goes with the square of the Mach number above.", (0.96, 1.04))]
+    if o.freeze_eps is not None and o.freeze_eps < ch.eps:
+        fac += _frozen_part(res)
+    from bsep_sim.engine.analysis import exit_pressure
+    pe_sim = exit_pressure(res)
     from bsep_sim.thermochem import cea
     cobj, _, _ = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, o.fuel, o.oxidizer)
     M_sim = float(cobj.get_MachNumber(Pc=o.pc * cea.PSIA_PER_PA, MR=o.of, eps=ch.eps, frozen=1 if o.frozen else 0))
+    if o.freeze_eps is not None:
+        from bsep_sim.thermochem import expansion
+        M_sim = expansion.products(res.config)["stations"][2]["mach"]
     lo_, hi_ = 1.02, 1.6                    # constant gamma that reproduces CEA's pe/pc at this area ratio (bisection)
     for _ in range(100):
         gm = 0.5 * (lo_ + hi_)
@@ -658,7 +673,33 @@ def _performance(res):
             "Within 2 %: same gamma sensitivity, weaker than pressure.", (0.98, 1.02),
             why=f"constant chamber gamma; at the effective gamma {g_eff:.4f} the hand Mach is {mach_from_eps(ch.eps, g_eff, True):.3f}"),
     ]
-    return chk
+    return chk + fac
+
+
+def _frozen_part(res):
+    """Vacuum Isp with a freeze point: constant-gamma flow of the frozen gas from the freeze area ratio to the exit."""
+    from bsep_sim.thermochem import cea, expansion
+    o, ch, perf = res.config.operating, res.config.chamber, res.perf
+    pn = o.pc / perf.pinj_over_pinf
+    f = expansion.frozen_from(pn, o.of, o.freeze_eps, ch.eps, o.ipa_dfh_source, o.fuel_T, o.prop)
+    c = cea._obj(o.ipa_dfh_source, o.fuel_T, 0.101325e6, o.ox_T, o.ox_p, *(o.prop[k] for k in ("fuel", "ox")))[0]
+    kw = dict(Pc=pn * cea.PSIA_PER_PA, MR=o.of, eps=max(o.freeze_eps, 1.01))
+    cp = float((c.get_Throat_Transport if o.freeze_eps == 1.0 else c.get_Exit_Transport)(**kw, frozen=1)[0]) * 4186.8      # CEA frozen cp at the freeze point
+    mw = float((c.get_Throat_MolWt_gamma if o.freeze_eps == 1.0 else c.get_exit_MolWt_gamma)(**kw)[0])
+    R = RU / mw
+    g = cp / (cp - R)
+    G = pn / (float(perf.cstar) / perf.pinj_over_pinf)                  # throat mass flux
+    p_f = pn / float(c.get_Throat_PcOvPe(Pc=kw["Pc"], MR=o.of) if o.freeze_eps == 1.0 else c.get_PcOvPe(**kw))
+    u_f = G / o.freeze_eps * R * f.T_f / p_f
+    M_f = max(u_f / math.sqrt(g * R * f.T_f), 1.0 + 1e-9)
+    M_e = mach_from_eps(ch.eps / o.freeze_eps * _area_mach(M_f, g), g, True)
+    T0 = f.T_f * (1 + 0.5 * (g - 1) * M_f ** 2)
+    T_e = T0 / (1 + 0.5 * (g - 1) * M_e ** 2)
+    u_e = M_e * math.sqrt(g * R * T_e)
+    p_e = p_f * (T_e / f.T_f) ** (g / (g - 1))
+    return [_mk("Performance", f"Vacuum specific impulse with the composition held from area ratio {o.freeze_eps:g}", "u_e and p_e of a constant-gamma gas from the freeze point;  Isp = u_e/g0 + p_e eps c*/(pc g0)",
+                {"T at the freeze point": _v(f.T_f, "K"), "frozen gamma there (CEA)": _v(g), "M_f": _v(M_f), "M_e": _v(M_e), "T_e": _v(T_e, "K")},
+                u_e / G0 + p_e * ch.eps / G / G0, float(perf.isp_vac), "s", "Within 1.5 %: the heat capacity of the frozen gas is held at its value at the freeze point.", (0.985, 1.015))]
 
 
 def _geometry(res):
