@@ -58,9 +58,74 @@ Findings:
 
 Not covered:
 - channel thermocouples, whose axial positions and probe depths are not held;
-- post-cut-off soak-back, where the model's bulk boiling flag ends validity.
+- post-cut-off soak-back, where the model's bulk boiling flag ends validity. [How much can boil away](#soak-back) is a balance and has not been compared with a test.
+
+<a id="shutdown-window"></a>
+
+## How long the run goes on after cut-off
+
+The coolant that is left in the jacket heats for longer than the wall takes to cool. A run that stops while it still heats says nothing about boiling. So the run goes on until no station can get hotter (`transient.t_after` not set):
+
+- at least 6 s and at most 60 s after cut-off, and at least until the coolant flow has stopped;
+- up to there, steps of 0.01 s at most. After it, steps of up to 0.2 s.
+- **The rule.** A station whose coolant still heats is settled when the heat left in its liner and rib cannot take the coolant to its boiling point, nor past the highest temperature seen. That is an energy balance: the metal and the coolant come to one temperature, and a colder closeout takes nothing. It is an upper bound, so it can only make the run longer.
+- A `t_after` that is set is kept, with the same rule for the verdict.
+
+| Boiling check | When |
+|---|---|
+| PASS | no boiling, and no station can get hotter |
+| FAIL | the coolant reaches saturation, with the time and the place |
+| NOT CHECKED | the run ends while the coolant still heats, with its temperature, rate, margin to boiling and the highest temperature it can reach |
+
+`TransientRun.boiling_check` holds the result: `status`, `before_cutoff`, `after_cutoff`, `text`, `t_cutoff_s`, `t_end_s`, `after_cutoff_s`, `settled`, `t_boil_s`, `x_mm`, `T_K`, `T_boil_K`, `rate_K_s`, `margin_K`, `T_most_K`, `p_hold_bar`, `hold`. The server payload of the `transient` task carries it under the same name, `bsep transient` prints it, `bsep shutdown` has it as a column and the report shows it in the check table and beside the results.
+
+**The held outlet pressure is an assumption.** `p_hold` is a floor on the jacket outlet pressure. The result says so, because it needs hardware that is not modelled. A relief valve alone does not do it: the outlet runs above the held pressure during the fire, and after it the jacket drains through the injector.
+
+**Demo engine** (`configs/demo_3kN_40bar.yaml`, cut-off at 5.05 s), start of bulk boiling:
+
+| Fuel lag | 1 atm | 5 bar | 10 bar | 20 bar | 40 bar |
+|---|---|---|---|---|---|
+| 0 s | 5.10 s | 5.10 s | 5.40 s | 6.50 s | 7.85 s |
+| 0.5 s | 6.15 s | 7.60 s | 8.30 s | 9.30 s | 10.80 s |
+| 1 s | 7.40 s | 8.80 s | 9.90 s | **11.60 s** | **14.65 s** |
+| 2 s | 9.40 s | **13.25 s** | **19.05 s** | none, 437 K | none, 440 K |
+| 4 s | none, 399 K | none, 399 K | none, 399 K | none, 399 K | none, 399 K |
+
+The four bold cases boil after the end of a 6 s window, where the check used to read PASS.
+
+**Steps.** With 0.01 s to the end instead of 0.2 s, at 20 bar and 1 or 2 s of lag: the coolant differs by 0.02 K at most, the wall by 0.005 K, and boiling starts at the same time. The longer window adds about 4 s to a run of 14 s.
+
+**Natural convection** in the stagnant coolant is not modelled, and it would raise the heat transfer. With 2, 5 and 20 times the coefficient after the flow has stopped, at 20 bar and 2 s of lag, the highest temperature is 436.8, 436.2 and 433.4 K against 437.0 K, because the closeout takes the heat faster too.
+
+**By hand**, one station at x = 59 mm, 1 s of lag, 20 bar, from 6.20 s (no flow) to 11.55 s: per metre and channel the liner gives 8170 × 6.55 mm² × c × (772 − 729 K) = 1207 J, half the rib 1121 J, and the closeout with the other half takes 437 J. The coolant, 4.80 mm² at 701 kg/m³ and 3596 J/(kg K), rises by 1891 / 12.1 = 156 K. The solver gives 163 K. `bsep handcalc --transient` prints this check for any run.
+
+<a id="soak-back"></a>
+
+## How much of the coolant can boil away
+
+After a station has reached saturation the solver goes on with a liquid that does not exist. `heat/soakback.py` takes over with two balances at the held pressure:
+
+- **Mass.** The heat of the metal above T_sat over the heat of evaporation of the equation of state. The most is all of that heat, the least is that heat less what warms a colder closeout to T_sat.
+- **Time.** Not faster than Zuber's peak pool boiling flux on the whole channel perimeter, q_max = (π/24) ρ_g^½ h_fg [σ g (ρ_f − ρ_g)]^¼ ([@lienhard1973extended], NASA CR-2270, Eq 1). It is a result for a horizontal flat plate in a wide pool, UNVALIDATED for a narrow channel. The surface tension is a recalled value (UNVALIDATED), and the flux goes with its fourth root.
+
+Demo engine, no lag, 1 atm: all 17 g of coolant can boil away, a station not sooner than 0.4 s after it starts to boil. With 1 s of lag and 20 bar it is 0.2 to 1.0 g at 3 of 40 stations.
+
+`TransientRun.boil_off` holds the totals and the stations. The server payload, the report and `bsep transient` show it.
+
+**Left out**, because no published value is held or because it needs a two-phase flow model:
+
+- the liquid that the vapour pushes out of the jacket, and the pressure that the vapour builds up in it;
+- the superheat that nucleate boiling needs (no constant for 2-propanol on IN718 is held), film boiling and condensation;
+- the wall after a station has run dry, heat from the chamber wall outside the station, and heat lost to the surroundings;
+- residue and coking of the IPA.
+
+A closed jacket is another case: [trapped liquid](structures-survival.md).
 
 ## TC-A start-up and shutdown
+
+!!! warning "These cases ran for a fixed time"
+    The tables below were made with a run that stopped 10 s after cut-off. "None within 10 s" says nothing about later. See [the window](#shutdown-window) for the rule that is used now.
+
 
 **Layout note.** The TC-A numbers in this section and the two shutdown sections below were computed on a 0.80 m L* and contraction 6.17 chamber at gas scale 0.271. This page's tables are not regenerated for other chambers.
 
@@ -109,7 +174,7 @@ With no lag, the stagnant IPA in the jacket boils within about 1.6 s of cut-off:
 
 R2S 2026 channel thermocouples recorded a soak-back of the same kind after shutdown, above IPA's 1 atm boiling point. This is qualitative support only, because the probe depths are not known.
 
-Holding fuel flow for at least 2 s prevents bulk boiling over the 10 s modelled. Wall superheat remains, which is subcooled nucleate boiling at the wall of a liquid that is otherwise below saturation; 4 s brings that down to about 1 s.
+Holding fuel flow for at least 2 s prevents bulk boiling over the 10 s modelled. Later boiling was not checked. Wall superheat remains, which is subcooled nucleate boiling at the wall of a liquid that is otherwise below saturation; 4 s brings that down to about 1 s.
 
 The alternatives, not modelled here, are an N₂ purge that displaces the IPA, or a reduced-flow tail. Either is a sequencing decision for the team, and the AEL stand sequence must allow it.
 

@@ -1356,9 +1356,12 @@ def transient_checks(res, run) -> list[HandCheck]:
     """Hand calcs for a transient run (analysis.transient) against its steady engine result."""
     from bsep_sim.materials import liner as lm
     circ = _circuit(res)
-    if circ is None or not _gas_is_plain(res):
+    if circ is None:
         return []
     k, cool = circ["cfg"], circ["cool"]
+    soak = [c for c in [_soak_check(res, run, k)] if c]          # after cut-off: it does not use the gas side
+    if not _gas_is_plain(res):
+        return soak
     st = _st(res)
     gas = _Gas(res)
     i = _station_idx(st, 0.0)
@@ -1419,7 +1422,51 @@ def transient_checks(res, run) -> list[HandCheck]:
                    Tcl_hand, s["closeout_mismatch_steady_K"], "K",
                    "Within 10 %: the closeout node sits above the bulk temperature because the rib heats it.", (0.9, 1.1),
                    why="the closeout and rib sit above the coolant bulk temperature, so the real mismatch is smaller"))
-    return out
+    return out + soak
+
+
+def _soak_check(res, run, k):
+    """Heat that leaves the liner and rib of one station after the flow has stopped, against the rise of the coolant there. By hand: metal and coolant volumes of the
+    section, mean properties, no solver. Station: the hottest coolant after the stop. Window: from the stop to the coolant's peak or its first boiling."""
+    from bsep_sim.materials import liner as lm
+    from bsep_sim.props import ipa
+    r, t = run.result, np.asarray(run.result.t)
+    m = np.asarray(run.inputs["mdot"])
+    on = np.nonzero(m > 0.0)[0]
+    tc, st = res.config.transient, res.config.structures
+    t_co = (tc.closeout_thickness if tc else None) or (st.closeout_thickness if st else None)
+    if k.coolant != "IPA" or t_co is None or not len(on) or on[-1] + 3 >= len(t):
+        return None
+    i1 = int(on[-1]) + 2
+    boil = r.boiling[i1:].any(axis=0)
+    last = [i1 + int(np.argmax(r.boiling[i1:, j])) - 1 if boil[j] else i1 + int(np.argmax(r.T_b[i1:, j])) for j in range(len(r.x))]
+    j = int(np.argmax([r.T_b[last[j], j] - r.T_b[i1, j] for j in range(len(r.x))]))
+    i2 = last[j]
+    if i2 <= i1 or r.T_b[i2, j] - r.T_b[i1, j] < 5.0:
+        return None
+    x = float(r.x[j])
+    s = section(k, res.contour, x)
+    n = k.n_channels * _branches(k, res.contour, x)
+    cp, rho_w = lm.thermal_mass(res.config.liner)
+    a_l = math.pi * ((s["r"] + s["t"]) ** 2 - s["r"] ** 2) / n
+    r1 = s["r"] + s["t"]
+    a_rib = math.pi * ((r1 + s["h"]) ** 2 - r1 ** 2) / n - s["w_n"] * s["h"] * s["pf"]
+    a_co = math.pi * ((r1 + s["h"] + t_co) ** 2 - (r1 + s["h"]) ** 2) / n
+    T = lambda q, i: float(getattr(r, q)[i, j])          # noqa: E731
+    lin = lambda i: 0.5 * (T("T_wg", i) + T("T_wc", i))          # noqa: E731
+    c = lambda a, b: cp(0.5 * (a + b)) * (a - b)          # noqa: E731
+    q_l, q_r = rho_w * a_l * c(lin(i1), lin(i2)), rho_w * 0.5 * a_rib * c(T("T_wc", i1), T("T_wc", i2))
+    q_c = rho_w * (a_co + 0.5 * a_rib) * c(T("T_closeout", i2), T("T_closeout", i1))
+    liq = ipa.state_Tp(0.5 * (T("T_b", i1) + T("T_b", i2)), T("p", i1), phase="liquid")
+    area = s["area"] * s["pf"]
+    dT = (q_l + q_r - q_c) / (liq.rho * liq.cp * area)
+    return _mk("Transient", "Rise of the coolant left in the jacket after the flow has stopped, one station",
+               "heat given up by the liner and half the rib, less what the closeout and the other half take, over rho c A of the coolant",
+               {"station x": _v(x * 1e3, "mm"), "from, to": f"{t[i1]:.2f} s, {t[i2]:.2f} s", "liner, half rib, closeout and half rib": f"{a_l * 1e6:.3g}, {0.5 * a_rib * 1e6:.3g}, {(a_co + 0.5 * a_rib) * 1e6:.3g} mm2",
+                "coolant section": _v(area * 1e6, "mm2"), "liner mean T, before and after": f"{lin(i1):.0f}, {lin(i2):.0f} K", "closeout T, before and after": f"{T('T_closeout', i1):.0f}, {T('T_closeout', i2):.0f} K",
+                "heat from the liner, from the rib, into the closeout": f"{q_l:.0f}, {q_r:.0f}, {q_c:.0f} J/m", "coolant rho, c at the mean T": f"{liq.rho:.0f} kg/m3, {liq.cp:.0f} J/(kg K)"},
+               dT, T("T_b", i2) - T("T_b", i1), "K",
+               "Within 10 %: the hand value uses one mean heat capacity for each part.", (0.9, 1.1), why="the coolant's heat capacity changes strongly over this rise, so one mean value is only approximate")
 
 
 # --------------------------------------------------------------------------------------------------------------

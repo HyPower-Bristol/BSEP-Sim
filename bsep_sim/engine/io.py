@@ -100,5 +100,6 @@ def write_transient(run, out_dir) -> Path:
         w.writerow(list(cols))
         w.writerows(zip(*[v.tolist() for v in cols.values()]))
     (out / "transient_summary.json").write_text(json.dumps(run.summary, indent=2), encoding="utf-8")
+    (out / "transient_boiling.json").write_text(json.dumps(dict(boiling_check=run.boiling_check, boil_off=run.boil_off), indent=2), encoding="utf-8")
     (out / "transient_flags.txt").write_text("\n".join(run.flags) + "\n", encoding="utf-8")
     return out

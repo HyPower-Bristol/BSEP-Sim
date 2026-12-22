@@ -407,7 +407,7 @@ TRANSIENT_INPUTS = ("ox_lead", "pc_ramp", "burn", "shutdown_ramp", "fuel_lag", "
 TRANSIENT_LABELS = {"ox_lead": "Oxidiser lead before chamber-pressure rise (s)", "pc_ramp": "Pressure rise time (s)",
                     "burn": "Time the pressure starts to fall (s)", "shutdown_ramp": "Shutdown ramp (s)",
                     "fuel_lag": "Coolant flow held after shutdown (s)", "p_hold": "Jacket outlet pressure floor (Pa abs)",
-                    "t_after": "Time simulated after cut-off (s)", "n_stations": "Stations along the engine"}
+                    "t_after": "Time simulated after cut-off (s), empty: until the coolant cannot get hotter", "n_stations": "Stations along the engine"}
 TRANSIENT_KEYS = ("t_Twg95_s", "Twg_peak_K", "Twg_steady_K", "Twg_overshoot_K", "t_Tout95_s", "Tout_steady_K",
                   "closeout_mismatch_peak_K", "closeout_mismatch_steady_K", "superheat_time_s", "bulk_boiling_t_s",
                   "post_cutoff_Twc_max_K", "post_cutoff_Tb_max_K")

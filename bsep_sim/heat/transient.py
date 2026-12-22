@@ -143,6 +143,7 @@ class TransientResult:
     flags: list = field(default_factory=list)
     wall_superheat: np.ndarray | None = None   # (n_t, n_x) bool: T_wc above T_sat(p)
     T_nodes: np.ndarray | None = None          # (n_t, n_x, n_liner + 1) liner node temperatures, hot face first (run(keep_nodes=True))
+    settled: bool = False                      # the coolant left after cut-off cannot get hotter than it has been (TransientCircuit.outlook)
 
 
 class TransientCircuit:
@@ -213,6 +214,10 @@ class TransientCircuit:
     def _boil(self, T, p):
         return T >= self.props.tsat_at(p) - 0.5 if hasattr(self.props, "tsat_at") else False
 
+    def _boiled(self, Tb, t):
+        p = self._pressures(Tb, t, max(self.inp.mdot(t), 0.0))
+        return np.array([bool(self._boil(T, q)) for T, q in zip(Tb, p)])
+
     def _pressures(self, Tb, t, m):
         p = np.empty(self.N)
         p[-1] = self.inp.p_out(t)
@@ -279,16 +284,73 @@ class TransientCircuit:
                     S[a, self._idx_cool(jj)] = 1
         return S.tocsr()
 
+    def outlook(self, t, y):
+        """Where the coolant left in the jacket can still go, per station at time t: dict(T_b, rate [K/s], T_sat, T_most [K]). T_most is the energy bound of
+        heat/soakback.py. With coolant still flowing a station can also take the bound of those upstream. Needs self.inp, and holds once the gas heat is off."""
+        from bsep_sim.heat import soakback as sb
+        N, nw, nl = self.N, self.nw, self.nl
+        m = max(self.inp.mdot(t), 0.0)
+        Tw, Tb = y[:N * nw].reshape(N, nw), y[N * nw:]
+        p = self._pressures(Tb, t, m)
+        rate = self._rhs(t, y)[N * nw:]
+        if getattr(self, "_heat", None) is None:
+            self._heat = sb.wall_heat_table(self.cp)
+        grid = np.asarray(self.props.T)
+        most = np.empty(N)
+        for j, gj in enumerate(self.g):
+            s = [self.props(float(x), p[j]) for x in grid[::4]]
+            most[j] = sb.highest_coolant_T(Tw[j], self.rho_w * np.append(gj["Vn"], gj["V_out"]), self._heat, Tb[j], grid[::4],
+                                           [q["rho"] * q["cp"] for q in s], gj["area"] * gj["pf"])
+        if m > 0.0:
+            most = np.maximum.accumulate(most)
+        return dict(T_b=Tb.copy(), rate=rate, T_sat=np.array([self.props.tsat_at(q) for q in p]), T_most=most, flow=m)
+
+    def is_settled(self, look, T_high, boiled):
+        """Every station has boiled (`boiled`, per station), or cannot boil. When none has boiled, none can pass the highest coolant temperature seen, T_high, by more
+        than 0.5 K either. Without flow the stations do not act on each other, so those that have not boiled stay valid beside one that has."""
+        up = (look["rate"] > 0.0) | (look["flow"] > 0.0)
+        safe = look["T_most"] < look["T_sat"] - 0.5
+        if not boiled.any():
+            safe &= look["T_most"] <= T_high + 0.5
+        return bool(np.all(~up | safe | boiled))
+
     def initial(self, T0):
         y = np.full(self.ny, float(T0))
         return y
 
-    def run(self, inputs: Inputs, t_span, y0, t_eval, max_step=0.05, rtol=1e-5, atol=1e-3, keep_nodes=False):
+    def run(self, inputs: Inputs, t_span, y0, t_eval, max_step=0.05, rtol=1e-5, atol=1e-3, keep_nodes=False, t_cut=None, t_max=None, soak_step=0.2):
+        """t_cut: cut-off time. The result then says whether the coolant left in the jacket is settled at the end. t_max: go on after t_span in pieces of 1 s, with
+        steps up to soak_step, until every station is settled or has boiled, or t_max is reached. The part inside t_span does not change."""
         self.inp = inputs
-        sol = solve_ivp(self._rhs, t_span, y0, method="BDF", t_eval=t_eval, jac_sparsity=self._sparsity(),
+        N, nl = self.N, self.nl
+        ends = t_eval[-1] < t_span[1] - 1e-9                              # one more output at the end, to go on from: it is not kept
+        sol = solve_ivp(self._rhs, t_span, y0, method="BDF", t_eval=np.append(t_eval, t_span[1]) if ends else t_eval, jac_sparsity=self._sparsity(),
                         max_step=max_step, rtol=rtol, atol=atol)
         flags = [] if sol.success else [f"transient: integrator stopped ({sol.message})"]
-        N, nl = self.N, self.nl
+        settled, t, Y = False, sol.t, sol.y
+        if sol.success:
+            tn, y = float(t[-1]), Y[:, -1]
+            t, Y = (t[:-1], Y[:, :-1]) if ends else (t, Y)
+        if t_cut is not None and sol.success:
+            new, dt, high, boiled = np.nonzero(t > t_cut)[0], float(t_eval[1] - t_eval[0]), 0.0, np.zeros(N, bool)
+            while True:
+                for i in new:
+                    boiled |= self._boiled(Y[N * self.nw:, i], t[i])
+                self.end = look = self.outlook(tn, y)
+                high = max([high, float(look["T_b"].max())] + [float(Y[N * self.nw:, i].max()) for i in new if t[i] > t_cut + dt])          # from the first output after cut-off on
+                settled = self.is_settled(look, high, boiled)
+                if settled or t_max is None or tn >= t_max - 1e-9:
+                    break
+                te = min(tn + 1.0, t_max)
+                out = t[-1] + dt * np.arange(1, 2 + int((te - t[-1]) / dt))
+                out = out[out < te - 1e-9]
+                more = solve_ivp(self._rhs, (tn, te), y, method="BDF", t_eval=np.append(out, te), jac_sparsity=self._sparsity(), max_step=soak_step, rtol=rtol, atol=atol)
+                if not more.success:
+                    flags.append(f"transient: integrator stopped ({more.message})")
+                    break
+                new = np.arange(len(t), len(t) + len(out))
+                t, Y, tn, y = np.append(t, more.t[:-1]), np.hstack([Y, more.y[:, :-1]]), te, more.y[:, -1]
+        sol.t, sol.y = t, Y
         keys = ("T_wg", "T_wc", "T_closeout", "T_b", "p", "q", "h_c", "regime", "boiling", "superheat")
         arr = {k: np.zeros((len(sol.t), N)) for k in keys}
         Qc, Qg = np.zeros(len(sol.t)), np.zeros(len(sol.t))
@@ -315,6 +377,8 @@ class TransientCircuit:
         res = TransientResult(sol.t, self.x, arr["T_wg"], arr["T_wc"], arr["T_closeout"], arr["T_b"], arr["p"],
                               arr["q"], arr["h_c"], Qc, Qg, arr["boiling"].astype(bool), arr["regime"].astype(int),
                               flags, arr["superheat"].astype(bool))
+        res.settled = settled
+        self.y_out = sol.y
         if keep_nodes:
             res.T_nodes = sol.y[:N * self.nw].T.reshape(len(sol.t), N, self.nw)[:, :, :nl + 1].copy()
         return res

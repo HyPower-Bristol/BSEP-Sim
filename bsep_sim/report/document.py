@@ -215,10 +215,9 @@ def checks(d):
             add("Cooling relies on the model's over-prediction", nd["note"], held,
                 "PASS" if "no residual needed" in nd["note"] else "NO DATA", "Residual band")
     if d.run is not None:
-        s = d.run.summary
-        boil = s["bulk_boiling_t_s"]
-        add("Transient: coolant bulk boiling", "none" if boil != boil else f"from t = {boil:.2f} s",
-            "no bulk boiling (boiling is not modelled)", "PASS" if boil != boil else "FAIL", "Transient")
+        s, b = d.run.summary, d.run.boiling_check
+        add("Transient: coolant bulk boiling", f"from t = {b['t_boil_s']:.2f} s" if b["status"] == "FAIL" else "none" if b["status"] == "PASS" else "not decided",
+            f"no bulk boiling until the coolant left in the jacket cannot get hotter. {b['text']}" + (f". Note that {b['hold']}" if b["hold"] else ""), b["status"], "Transient")
         add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "reported (onset of nucleate boiling)",
             "INFO" if s["superheat_time_s"] == 0 else "REVIEW", "Transient")
     if d.stress:
@@ -465,6 +464,7 @@ def layout(d) -> Doc:
     if d.run is None:
         doc.p("Not run: " + d.transient_note.removeprefix("not run: ") + ".")
     else:
+        from bsep_sim.engine.analysis import T_AFTER_MIN as an_min
         doc.p("Circuit 0 from the cold wall through start-up, firing and shutdown (analysis.transient). Profile: "
               + d.transient_note + ".")
         doc.fig("transient", fg.transient(d.run), "Normalised chamber pressure and coolant flow (top); wall, "
@@ -480,6 +480,13 @@ def layout(d) -> Doc:
                "post_cutoff_Tb_max_K": ("coolant T max after cut-off", "K")}
         doc.table(["quantity", "value", "unit"], [[lab.get(k, (k, ""))[0], num(v), lab.get(k, (k, ""))[1]]
                                                   for k, v in s.items()], num_cols=[1], cls="kv")
+        b, o = d.run.boiling_check, d.run.boil_off
+        if b["after_cutoff_s"] is not None:
+            doc.p(f"Window: the run ends {b['after_cutoff_s']:.1f} s after cut-off" + (", as set in the config." if b["t_after_typed_s"] is not None else
+                  f". It goes on until the coolant left in the jacket cannot get hotter or has boiled, at least {an_min:.0f} s and at most {b['longest_s']:.0f} s.")
+                  + f" Boiling: {b['status']}. {b['text']}." + (f" Note that {b['hold']}." if b["hold"] else ""))
+        if o:
+            doc.p(f"After cut-off {o['text'].replace(' (docs/models/transient-regen.md)', '')}. {o['basis']}.")
         doc.flags(d.run.flags)
         doc.h3("Start-up stress")
         if d.stress is None:

@@ -992,8 +992,8 @@ def _startup(ctx, res):
     return dict(Twg_peak_K=s["Twg_peak_K"], Twg_steady_K=s["Twg_steady_K"], Twg_overshoot_K=s["Twg_overshoot_K"],
                 t_Twg95_s=s["t_Twg95_s"], Tout_steady_K=s["Tout_steady_K"], t_Tout95_s=s["t_Tout95_s"],
                 post_cutoff_Tb_max_K=s["post_cutoff_Tb_max_K"], post_cutoff_Twc_max_K=s["post_cutoff_Twc_max_K"],
-                bulk_boiling_t_s=s["bulk_boiling_t_s"], sequence=q.model_dump(),
-                flags=[f for f in run.flags if f.startswith(("TRANSIENT", "transient", "BULK", "WALL"))],
+                bulk_boiling_t_s=s["bulk_boiling_t_s"], boiling_check=run.boiling_check, sequence=q.model_dump(),
+                flags=[f for f in run.flags if f.startswith(("BOILING", "SOAK", "TRANSIENT", "transient", "BULK", "WALL"))],
                 basis="heat.transient: UNVALIDATED against measured start-up temperatures")
 
 
@@ -2521,6 +2521,9 @@ def _print_prediction(p: FirePrediction):
     if p.startup and "Twg_peak_K" in p.startup:
         s = p.startup
         print(f"  start-up: T_wg peak {s['Twg_peak_K']:.0f} K vs steady {s['Twg_steady_K']:.0f} K (+{s['Twg_overshoot_K']:.0f} K)")
+        b = s.get("boiling_check")
+        if b:
+            print(f"  boiling, start to after cut-off: {b['status']}. {b['text']}" + (f". Note that {b['hold']}" if b["hold"] else ""))
     elif p.startup:
         print(f"  start-up: {p.startup.get('note')}")
     print("  limits:")

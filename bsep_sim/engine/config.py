@@ -453,7 +453,8 @@ class Transient(_M):
     p_hold: float = Field(101325.0, gt=0, description="floor on the jacket outlet pressure, Pa abs: 1 atm = open to "
                                                       "the chamber; higher = a back-pressure (relief) element at the "
                                                       "jacket outlet that keeps the coolant pressurised at shutdown")
-    t_after: float = Field(6.0, gt=0, description="time simulated after cut-off, s")
+    t_after: float | None = Field(None, gt=0, description="time simulated after cut-off, s; None = until the coolant left in the jacket "
+                                                          "cannot get hotter or boils, at least 6 s and at most 60 s")
     ael_file: str | None = Field(None, description="ael: HDF5 path")
     channels: dict[str, str] = Field({"pc": "PTX101", "fuel_mdot": "M730", "ox_mdot": "M801", "inj_p": "PTX105"},
                                      description="ael: channel ids for pc, fuel_mdot, ox_mdot (inj_p is not used)")
