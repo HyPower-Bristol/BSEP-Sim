@@ -161,6 +161,29 @@ def three_fires_cycles(cfg, p, ctx):
     return out
 
 
-TASKS = dict(survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
-DESCRIPTIONS = dict(survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
+def sector3d(cfg, p, ctx):
+    """3-D sector of one channel pitch round params.x_mm (the hottest station without it), beside the 2-D cell. params.decks asks for the
+    Abaqus or CalculiX input files as text."""
+    from bsep_sim.structures import sector3d as sec
+    _need(cfg)
+    x = p.get("x_mm")
+    if x is not None and not (isinstance(x, (int, float)) and abs(x) < 1e4):
+        raise ValueError("x_mm: a distance from the throat in mm")
+    ctx.progress(0.05, "cooling march")
+    res, _, _ = compute.analyse_cooled(cfg)
+    r = copy.copy(res)
+    r.config = cfg
+    ctx.progress(0.3, "3-D conduction and stress, about 10 s")
+    d = sec.solve(r, None if x is None else x * 1e-3)
+    ctx.check()
+    ctx.progress(0.8, "2-D cell for comparison")
+    out = dict(task="sector3d", **sec.shape(d, r))
+    if p.get("decks"):
+        kind = "C3D20R" if p["decks"] == "calculix" else "DC3D20"
+        out["decks"] = {k: v.replace("@HEAT@", kind) for k, v in sec.decks(d, r).items()}
+    return out
+
+
+TASKS = dict(sector3d=sector3d, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
+DESCRIPTIONS = dict(sector3d="3-D sector of the cooled wall beside the 2-D cell, with Abaqus and CalculiX decks", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
                     three_fires_cycles="per-fire rows of the last three-fire run")

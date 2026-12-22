@@ -61,7 +61,7 @@
     + card('sec-printed', 'st-printed', 'Printed IN718 condition', 'pick a row to use it; strength ratios to the wrought table', '<div id="printedBody"></div>')
     + card('sec-fe', 'fig-xs-strip', 'Wall FE', '2-D cell, temperature and von Mises', '<div id="feBody"></div><div class="feleg"><span id="feLeg"></span></div>')
     + card('sec-fires', 'three-fires', 'Three fires', 'cyclic elastic-plastic slice, three fires of 5 s, about 2 min', '<div id="tfBody"></div>')
-    + card('sec-3d', 'stress', '3-D', '', '<div class="act"><span class="hint" style="padding:0">Viewport 3-D colours the wall by the same field.</span><button class="bt sm" data-open-emb="r:cfd">Abaqus and CFD cross-checks</button></div>'),
+    + card('sec-3d', 'sector-3d', '3-D sector', 'one channel pitch with its helix, beside the 2-D cell', '<div class="act"><label>x from the throat, mm <input class="txt" id="s3x" placeholder="hottest" inputmode="decimal" style="width:64px"></label><button class="bt sm def" id="s3run">Solve the sector</button><label>Input files for <select id="s3solver"><option value="abaqus">Abaqus</option><option value="calculix">CalculiX</option></select></label><button class="bt sm" id="s3decks">Solve and save the files</button><span class="hint" id="s3msg"></span></div><div id="s3out"></div><div id="ch-s3"></div><div class="act"><span class="hint" style="padding:0">Viewport 3-D colours the wall by the same field.</span><button class="bt sm" data-open-emb="r:cfd">Abaqus and CFD cross-checks</button></div>'),
     inspector() + '<div class="panelbox" id="sec-res"><div id="results"></div></div><div class="panelbox"><div id="flags" style="padding:6px 0"></div></div>');
 
   const transHTML = () => skeleton(caseBar()
@@ -103,7 +103,7 @@
       }, 500);
       this.side(t);
       const k = kindCase();
-      if (k === 'design') { this.glance(t); this.charts(t, f); this.window(); this.survival(); this.printed(); this.fe(); this.tf(); }
+      if (k === 'design') { this.glance(t); this.charts(t, f); this.window(); this.survival(); this.printed(); this.fe(); this.tf(); this.sector(); }
       else if (k === 'fires') { this.glance(t); this.tf(); this.tfCharts(); }
       else this.caseCharts();
     },
@@ -194,6 +194,19 @@
         { n: 'von Mises', c: '--mod', x: xs, y: ok.map(p => p.throat.vm_hot), w: 2.2 }, { n: 'Yield, hot face', c: '--ink', x: xs, y: ok.map(p => p.throat.sy_hot), dash: '5 4', w: 1.4 }, { n: 'Thermal', c: '--s2', x: xs, y: ok.map(p => Math.abs(p.throat.sigma_th)) }, { n: 'Pressure', c: '--s1', x: xs, y: ok.map(p => Math.abs(p.throat.sigma_p)) }];
       const cx = KIND.Lmm.to(w0); C.chart(host, { h: 168, series: ser, xlo: Math.min(...xs), xhi: Math.max(...xs), ylo: 0, unit: 'MPa', dec: 0, xlab: 'Liner thickness at the throat, ' + ku('Lmm'), xfmt: v => fmt(v, 2), vline: { x: cx, label: 'This design ' + fmt(cx, 2) }, tipTitle: x => fmt(x, 2) + ' ' + ku('Lmm') });
       host.insertAdjacentHTML('beforeend', '<div class="hint">Each point: cooling march at that thickness, then the throat stress screen.' + (lim ? ' Print limit ' + fmt(KIND.Lmm.to(lim.min), 2) + ' ' + ku('Lmm') + '.' : '') + ' Points where the hot wall passes the end of the held data are left out.</div>');
+    },
+
+    /* ---------- 3-D sector (structures/sector3d.py) ---------- */
+    sector() {
+      const h = q('#s3out'), t = A.tk['st-sec3']; if (!h) return;
+      if (!t || (!t.d && !t.err)) { h.innerHTML = t && t.busy ? emptyMsg('3-D conduction and stress, about 15 s') + busyNote(t) : '<div class="hint">Not run.</div>'; q('#ch-s3').innerHTML = ''; q('#ch-s3').className = ''; return; }
+      if (t.err) { h.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(t.err) + '</span></div>'; return; }
+      const d = t.d, K = v => kd('T', v, 0), MP = v => fmt(v / 1e6, 0);
+      h.innerHTML = '<table class="q"><tr class="gh"><th>x ' + fmt(d.x0 * 1e3, 1) + ' to ' + fmt(d.x1 * 1e3, 1) + ' mm, helix ' + fmt(d.helix_deg, 0) + '°</th>' + ['Temperature ' + ku('T'), 'von Mises MPa', 'Hoop MPa', 'Axial MPa', 'Yield MPa', 'Stress / yield'].map(s => '<th style="text-align:right">' + s + '</th>').join('') + '</tr>' + d.rows.map(r => '<tr><td class="sy">' + H(r.label[0].toUpperCase() + r.label.slice(1)) + '</td><td class="v">' + K(r.T) + '</td>' + [r.vm, r.hoop, r.axial, r.sy].map(v => '<td class="v">' + MP(v) + '</td>').join('') + '<td class="v">' + fmt(r.use, 2) + '</td></tr>').join('') + '</table>'
+        + (d.two_d.rows.length ? '<table class="q"><tr class="gh"><th>Against the 2-D cell of this station</th><th style="text-align:right">3-D</th><th style="text-align:right">2-D</th><th></th></tr>' + d.two_d.rows.map(r => { const c = v => (r.unit === 'K' ? K(v) : fmt(v, 0)); return '<tr><td class="sy">' + H(r.label[0].toUpperCase() + r.label.slice(1)) + '</td><td class="v">' + c(r.sector) + '</td><td class="v">' + c(r.cell) + '</td><td style="padding-left:8px">' + (r.unit === 'K' ? ku('T') : r.unit) + '</td></tr>'; }).join('') + '</table>' : '<div class="hint">' + H(d.two_d.why) + '</div>')
+        + '<ul class="flagl">' + d.flags.map(f => '<li>' + H(f) + '</li>').join('') + '</ul>';
+      C.chart(q('#ch-s3'), { h: 150, series: [{ n: 'von Mises, hot face', c: '--mod', x: d.profile.pitch, y: d.profile.vm.map(v => v / 1e6), w: 2 }], xlo: -0.5, xhi: 0.5, ylo: 0, unit: 'MPa', dec: 0, right: 12, sync: false, xlab: 'across one channel pitch, channel in the middle', xfmt: v => fmt(v, 2), tipTitle: x => fmt(x, 2) + ' of a pitch' });
+      if (d.decks && !t.saved) { t.saved = true; Object.entries(d.decks).forEach(([n, x]) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([x], { type: 'text/plain' })); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }); q('#s3msg').textContent = 'mesh.inp, heat.inp and stress.inp saved. Keep them in one folder.'; }
     },
 
     /* ---------- survival checks ---------- */
@@ -303,6 +316,10 @@
     const g = e.target.closest('tr[data-goto]'); if (g && A.stage === 'structure') { const el = q('#' + g.dataset.goto); if (el) C.scrollToEl(el); }
     const p = e.target.closest('tr[data-prn]'); if (p && A.stage === 'structure') { engine.edit('structures.printed', p.dataset.prn); C.log('Printed condition: ' + p.dataset.prn); C.noteChange(); }
     if (e.target.closest('#prnRun')) { C.task('st-prn', 'survival_printed', {}, { run: true, label: 'Printed IN718 conditions', stage: 'structure' }); ST.structure.printed(); }
+    const run3 = e.target.closest('#s3run') || e.target.closest('#s3decks'); if (run3) {
+      const v = q('#s3x').value.trim(), x = v === '' ? null : Number(v); if (x !== null && !Number.isFinite(x)) { q('#s3msg').textContent = 'Give x as a number of mm from the throat, or leave it blank for the hottest place.'; return; }
+      q('#s3msg').textContent = ''; delete A.tk['st-sec3']; C.task('st-sec3', 'sector3d', { x_mm: x, decks: run3.id === 's3decks' ? q('#s3solver').value : null }, { run: true, label: '3-D sector', stage: 'structure' }); ST.structure.sector();
+    }
     const b = e.target.closest('[data-act-case]'); if (b) C.cases.pick(b.dataset.actCase);
   });
   document.addEventListener('change', e => {

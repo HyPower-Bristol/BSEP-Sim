@@ -160,6 +160,7 @@ const WIKIMAP = {
   'engine-sequence': ['models/engine-sequence-api/', 'Start-up and shutdown sequence settings.'],
   'fig-anim-export': ['models/figures/#fig-anim-export', 'Saving an animation as a WebM video.'],
   'st-proof-burst': ['models/structures-survival/#1-s10-proof-and-burst', 'Proof and burst pressure of each pressure-bearing member, with the factors and the standard they come from.'],
+  'sector-3d': ['models/structures-sector3d/#the-model', '3-D sector of one channel pitch, solved in the app, with input files for Abaqus and CalculiX.'],
   'st-checklist': ['models/structures-checks/#what-is-checked', 'Every pressure-part check as PASS, FAIL or NOT CHECKED, the split of the loads and the wall thickness needed.'],
   'st-buckling': ['models/structures-survival/#2-s11-buckling-under-coolant-over-pressure', 'Liner buckling under coolant over-pressure at start-up, shutdown and steady running.'],
   'st-printed': ['models/structures-survival/#3-s16-printed-lpbf-in718', 'Printed (LPBF) IN718 conditions: strength ratios to the wrought table; missing data listed.'],
