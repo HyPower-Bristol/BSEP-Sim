@@ -358,10 +358,13 @@ def axis_profiles(folder):
     return np.array(t), x, np.array(rows)
 
 
-def shock_position(x, p, x_exit, p_amb, share=0.5):
+def shock_position(x, p, x_exit, p_amb, share=0.5, near=None):
     """x of the first main shock on the axis behind the exit, or None. Every rise of the pressure from a minimum to the next maximum is
     taken. The first one with at least `share` of the largest rise of ln p counts, if that is more than a factor of two, and its place is
-    the steepest point. The weaker rise that a conical nozzle sends to the axis from the end of its throat arc is passed over."""
+    the steepest point. The weaker rise that a conical nozzle sends to the axis from the end of its throat arc is passed over.
+
+    With `near`, the rise by more than a factor of two whose steepest point is closest to `near` counts. A single sample of an unsteady
+    plume can have a second shock more than twice as strong as the first, so `read` picks the shock on the time average and follows it."""
     use = x > x_exit
     x, q = x[use], np.log(np.maximum(p[use], 1e-6))
     rises, low = [], 0
@@ -374,12 +377,13 @@ def shock_position(x, p, x_exit, p_amb, share=0.5):
         rises.append((low, len(q) - 1))
     if not rises:
         return None
-    size = [q[b] - q[a] for a, b in rises]
-    if max(size) < math.log(2):
+    rises = [(q[b] - q[a], a + int(np.argmax(np.diff(q[a:b + 1]) / np.diff(x[a:b + 1])))) for a, b in rises]
+    if max(rises)[0] < math.log(2):
         return None
-    a, b = rises[next(i for i, s in enumerate(size) if s >= share * max(size))]
-    k = a + int(np.argmax(np.diff(q[a:b + 1]) / np.diff(x[a:b + 1])))
-    return float(0.5 * (x[k] + x[k + 1]))
+    place = lambda k: float(0.5 * (x[k] + x[k + 1]))  # noqa: E731
+    if near is not None:
+        return min((place(k) for s, k in rises if s >= math.log(2)), key=lambda v: abs(v - near))
+    return place(next(k for s, k in rises if s >= share * max(rises)[0]))
 
 
 def exit_integrals(folder, gas, r_exit, cells):
@@ -413,7 +417,8 @@ def read(folder):
     p_amb = meta["jet"]["p_amb"] if jet else meta["gas"]["p_amb"]
     t, x, p = axis_profiles(folder)
     late = t > 0.5 * job["end"]
-    pos = np.array([v if (v := shock_position(x, q, meta["x_exit"], p_amb)) is not None else math.nan for q in p[late]])
+    main = shock_position(x, p[late].mean(0), meta["x_exit"], p_amb) if late.any() else None
+    pos = np.array([v if (v := shock_position(x, q, meta["x_exit"], p_amb, near=main)) is not None else math.nan for q in p[late]])
     pos = (pos - meta["x_exit"]) / meta["d_exit"]
     why = None
     if not np.isfinite(p).all():

@@ -100,7 +100,7 @@ def test_the_weak_internal_shock_is_passed_over():
     assert pc.shock_position(x, p, 0.0, 1e5) == pytest.approx(0.84, abs=0.04)
 
 
-def run_folder(tmp_path, case, state="finished", at=lambda t: 2.9, bad=None, times=60):
+def run_folder(tmp_path, case, state="finished", at=lambda t: 2.9, bad=None, times=60, shape=None):
     d = of.write_case(case, tmp_path)
     m = case.meta
     x = np.linspace(0.05, 9.95, 100)
@@ -108,7 +108,7 @@ def run_folder(tmp_path, case, state="finished", at=lambda t: 2.9, bad=None, tim
         t = case.end * i / times
         p = d / f"postProcessing/axis/{t:.6g}"
         p.mkdir(parents=True)
-        q = profile(x, at(i / times))
+        q = shape(x, i) if shape else profile(x, at(i / times))
         if i == bad:
             q[5] = math.nan
         (p / "line_p.xy").write_text("".join(f"{m['x_exit'] + a * m['d_exit']:.9g} {b:.9g}\n" for a, b in zip(x, q)), encoding="utf-8")
@@ -128,6 +128,19 @@ def test_read_a_jet(tmp_path):
     for name, k in (("d", dict(state="stopped")), ("e", dict(bad=50)), ("f", dict(times=20))):
         r = cases.read(run_folder(tmp_path / name, case, **k))
         assert r["not_checked"] and all(v["status"] == "NOT CHECKED" and v["ok"] is None for v in r["checks"].values()), name
+
+
+def test_the_shock_is_followed_when_a_later_one_is_stronger_for_a_moment(tmp_path):
+    """First shock a factor of 3 at 2 d. The second one at 5 d is a factor of 1.4, and a factor of 12 in every tenth sample. By the rule for one
+    profile those samples would give 5 d and the average 2.3 d."""
+    def two(x, i):
+        low = 0.05 if i % 10 == 0 else 0.42
+        return 1e5 * np.interp(x, [0, 1.95, 2.05, 4.95, 5.05, 10], [1.0, 0.2, 0.6, low, 0.6, 0.5])
+    x = np.linspace(0.05, 9.95, 100)
+    assert pc.shock_position(x, two(x, 10), 0.0, 1e5) == pytest.approx(5.0, abs=0.1)
+    assert pc.shock_position(x, two(x, 10), 0.0, 1e5, near=2.0) == pytest.approx(2.0, abs=0.1)
+    r = cases.read(run_folder(tmp_path, pc.build_jet(pc.Jet(1.0, 9.8), 12), shape=two))
+    assert r["shock_over_d"] == pytest.approx(2.0, abs=0.1) and r["shock_swing"] < 0.11 and r["shock_share"] == 1.0
 
 
 def test_exit_integrals_of_a_uniform_flow(tmp_path):
