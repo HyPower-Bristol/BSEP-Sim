@@ -223,6 +223,12 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+    if cfg.uncooled is not None:
+        if cfg.gas_side is not None and cfg.gas_side.model == "integral":
+            raise ValueError("uncooled chamber: the integral gas side needs the wall temperatures of a cooling march, use the Bartz model")
+        from bsep_sim.heat import uncooled
+        _regen(res)
+        uncooled.run(res)
     if cfg.losses is not None:
         if run_regen or cfg.losses.t_wall_over_t0 is not None:
             _losses(res)
@@ -544,6 +550,9 @@ def _regen(res: EngineResult):
     res.gas = gas
     if integral:
         _integral_wall(res, gas, core_gas)
+    if cfg.cooling is None:                          # chamber without a jacket: only the gas side is needed
+        res.summary["T0_gas"] = t0
+        return
     res.circuits = []
     for k in cfg.cooling:
         if k.p_in is not None:

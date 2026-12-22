@@ -510,6 +510,31 @@ class OrificeInjector(_M):
     n2o_model: Literal["nhne", "spi", "hem"] = "nhne"
 
 
+class Uncooled(_M):
+    """Chamber without a coolant jacket, for short fires (bsep_sim.heat.uncooled; docs/models/heat-uncooled.md). Replaces the cooling block. With a film
+    block the heat sink is film-cooled only."""
+    concept: Literal["heat_sink", "radiation", "ablative"]
+    thickness: Station3 = Field(description="wall thickness at the chamber, throat and exit, m")
+    material: Literal[LINERS] | None = Field(None, description="wall material condition (None = the liner); not for ablative")
+    conductivity: float | None = Field(None, gt=0, description="another material: conductivity, W/(m K), with cp and density")
+    cp: float | None = Field(None, gt=0, description="another material: heat capacity, J/(kg K)")
+    density: float | None = Field(None, gt=0, description="another material: density, kg/m3")
+    burn: float = Field(5.0, gt=0, le=600, description="burn time, s (heat sink and ablative)")
+    T_start: float = Field(293.15, gt=0, description="wall temperature before the fire, K")
+    emissivity: float | None = Field(None, gt=0, le=1, description="outer surface emissivity (needed for radiation, optional for the heat sink)")
+    T_limit: float | None = Field(None, gt=0, description="wall temperature limit, K (None = end of the material data)")
+    n_stations: int = Field(41, ge=10, le=400)
+
+    @model_validator(mode="after")
+    def _check(self):
+        user = [self.conductivity, self.cp, self.density]
+        if any(v is not None for v in user) and (None in user or self.material is not None):
+            raise ValueError("another material needs conductivity, cp and density together, and no material name")
+        if self.concept == "radiation" and self.emissivity is None:
+            raise ValueError("a radiation-cooled wall needs the emissivity of its outer surface (no default assumed)")
+        return self
+
+
 class NozzleLosses(_M):
     """Delivered-Isp losses beyond divergence (bsep_sim.nozzle.losses, bsep_sim.nozzle.kinetics; docs/models/nozzle-losses.md).
     Off unless this block is present. Both losses are UNVALIDATED for LOx/IPA."""
@@ -539,6 +564,7 @@ class EngineConfig(_M):
     injector: Injector | None = None
     orifice_injector: OrificeInjector | None = None
     losses: NozzleLosses | None = None
+    uncooled: Uncooled | None = Field(None, description="chamber without a jacket: heat sink, radiation-cooled or ablative wall (in place of cooling)")
     limits_profile: str | None = Field(None, description="named set of design limits that travel with this design (server: lpbf_in718); "
                                        "None = no limits beyond the feed margin")
     limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}; "
@@ -560,6 +586,8 @@ class EngineConfig(_M):
 
     @model_validator(mode="after")
     def _liner(self):
+        if self.uncooled is not None and self.cooling:
+            raise ValueError("uncooled replaces the cooling block: give one or the other")
         for k in self.cooling or []:
             if k.coolant == "ETHANOL" and self.operating.fuel != "ETHANOL":
                 raise ValueError("ETHANOL coolant needs operating.fuel ETHANOL")
