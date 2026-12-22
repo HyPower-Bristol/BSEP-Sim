@@ -12,9 +12,11 @@ Model (stated):
   - loads: temperature field from the 2-D conduction solve (variant B, closeout cooled on the channel side, outer
     face adiabatic); coolant-gas pressure difference dp on the channel faces (self-equilibrated in the cell). The
     hoop membrane that carries the gas pressure in the real ring (p_gas r / section) is reported separately.
-  - closeout thickness 1.0 mm (assumption, same as the conduction check).
+  - closeout thickness structures.closeout_thickness, or 1.0 mm where the design has none (same as the conduction check, which
+    also says what the design has and the cell leaves out).
 The screen's own model: equibiaxial EalphadT/(2(1-nu)) on a liner free to expand on average, plus clamped-clamped
-ligament bending; it has no closeout restraint of the liner's mean expansion. That difference is what this tests.
+ligament bending, plus the restraint of the liner's mean expansion by a closeout as cold as the coolant. The column
+screen_vm_hot_root_no_closeout_MPa leaves the last part out, as the check does for a design without a closeout thickness.
 
 Usage: python tools/verify_wall_fea.py [config.yaml] [gas_scale]
 """
@@ -113,6 +115,8 @@ def dx_on(ib, f):          # every u_x dof on the boundary set (vertex and Q2 ed
 
 
 def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0, stations=("max q", "chamber", "exit")):
+    closeout, left_out = w2.design(ROOT / cfg)
+    w2.note(left_out)
     res, gas = w2.run_engine(ROOT / cfg, scale)
     st = res.regen.arrays()
     ch, con = res.channels, res.contour
@@ -128,18 +132,19 @@ def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0, stations=("max q", "chamb
         w, h, t, pitch, b, area, dh = ch.section(x, r)
         hc, Tb, pc = float(st["h_c"][i]), float(st["T_b"][i]), float(st["p"][i])
         pg = float(pg_all(x)) if callable(pg_all) else float(np.asarray(pg_all)[i])
-        out, Tn, m = w2.solve_cell(gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, CLOSEOUT)
-        ws = cw.wall_stress(p_coolant=pc, p_gas=pg, T_wg=float(st["T_wg"][i]), T_wc=float(st["T_wc"][i]), t=t, ell=w,
-                            w=b, r=r, T_closeout=Tb, T_start=T_start, tensile_condition=ten_c,
-                            modulus_condition=mod_c, allow_extrapolation=True, expansion_condition=exp_c)
+        out, Tn, m = w2.solve_cell(gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout)
+        screen = dict(p_coolant=pc, p_gas=pg, T_wg=float(st["T_wg"][i]), T_wc=float(st["T_wc"][i]), t=t, ell=w, w=b, r=r, T_closeout=Tb,
+                      T_start=T_start, tensile_condition=ten_c, modulus_condition=mod_c, allow_extrapolation=True, expansion_condition=exp_c)
+        ws = cw.wall_stress(**screen, t_closeout=closeout, h=h)
+        alone = cw.wall_stress(**screen)                      # what the check gives when the design names no closeout
         fe = fea_cell(m, Tn, ws.E, ws.nu, lambda T: al.thermal_strain(T, True, exp_c) - al.thermal_strain(T_start, True, exp_c),
                       w, b, t, h, pc - pg)
-        row = dict(station=name, x_mm=x * 1e3, dp_bar=(pc - pg) / 1e5, E_GPa=ws.E / 1e9, nu=ws.nu,
+        row = dict(config=w2.shown(cfg), left_out=", ".join(left_out), closeout_mm=closeout * 1e3, station=name, x_mm=x * 1e3, dp_bar=(pc - pg) / 1e5, E_GPa=ws.E / 1e9, nu=ws.nu,
                    screen_th_MPa=ws.sigma_thermal / 1e6, screen_bend_root_MPa=ws.sigma_bend_root / 1e6,
                    screen_bend_mid_MPa=ws.sigma_bend_mid / 1e6,
                    **{f"screen_vm_{k}_MPa": v / 1e6 for k, v in ws.vm.items()},
-                   screen_sf=ws.sf_yield, screen_gov=ws.point_governing,
-                   ring_membrane_MPa=pg * r / (t + h * b / (w + b) + CLOSEOUT) / 1e6)
+                   screen_vm_hot_root_no_closeout_MPa=alone.vm["hot_root"] / 1e6, screen_sf=ws.sf_yield, screen_gov=ws.point_governing,
+                   ring_membrane_MPa=pg * r / (t + h * b / (w + b) + closeout) / 1e6)
         row.update(fe)
         sy = {k: al.yield_strength(fe[f"T_{k}"], ten_c, True) for k in ("hot_mid", "hot_root", "cold_mid", "cold_root")}
         row["fe_sf"] = min(sy[k] / (fe[f"fe_vm_{k}_MPa"] * 1e6) for k in sy)

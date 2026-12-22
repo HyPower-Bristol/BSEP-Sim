@@ -21,8 +21,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install ruff
+      - run: pip install ruff vulture
       - run: ruff check --select E9,F63,F7,F82 bsep_sim tests tools
+      - run: vulture
 
   regression:
     runs-on: ubuntu-latest
@@ -34,6 +35,26 @@ jobs:
           cache: pip
       - run: pip install -e .
       - run: python tools/regression_baselines.py --check
+
+  # The built wheel runs an engine with no repository around it.
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip wheel . --no-deps -w dist
+      - run: |
+          python -m venv "$RUNNER_TEMP/fresh"
+          "$RUNNER_TEMP/fresh/bin/pip" install dist/*.whl
+          mkdir "$RUNNER_TEMP/work" && cp configs/*.yaml "$RUNNER_TEMP/work"
+      - run: |
+          "$RUNNER_TEMP/fresh/bin/bsep" run example_1kN_50bar.yaml -o run
+          "$RUNNER_TEMP/fresh/bin/bsep" report demo_3kN_40bar.yaml --quick -o report
+          "$RUNNER_TEMP/fresh/bin/python" "$GITHUB_WORKSPACE/tools/check_installed_app.py"
+        working-directory: ${{ runner.temp }}/work
 
   test:
     name: test (${{ matrix.os }})
@@ -54,3 +75,41 @@ jobs:
         env:
           OMP_NUM_THREADS: "1"        # one test process per core, so the maths libraries stay on one thread each
           OPENBLAS_NUM_THREADS: "1"
+
+  # The steps of docs/install.md in a fresh environment, on each kind of machine. Pull requests skip it.
+  install:
+    if: github.event_name != 'pull_request'
+    name: install (${{ matrix.machine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {machine: linux x86, os: ubuntu-latest, fortran: sudo apt-get update && sudo apt-get install -y gfortran}
+          - {machine: mac arm, os: macos-latest, fortran: brew install gcc}
+          # Homebrew compiles gcc from source on an Intel Mac, which takes too long here, so use the one on the runner
+          - {machine: mac intel, os: macos-15-intel, fortran: 'ln -sf "$(ls "$(brew --prefix)"/bin/gfortran-* | sort -V | tail -1)" /usr/local/bin/gfortran'}
+          - {machine: windows x86, os: windows-latest}
+          - {machine: windows arm with x64 Python, os: windows-11-arm, arch: x64}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.arch }}
+      - run: ${{ matrix.fortran }}
+        if: matrix.fortran
+      - run: |
+          python -c "import platform; print(platform.platform(), platform.machine(), platform.python_version())"
+          which gfortran && gfortran --version || echo "no gfortran"
+          python -m venv .venv
+          echo "$PWD/.venv/$([ -d .venv/bin ] && echo bin || echo Scripts)" >> "$GITHUB_PATH"
+      - run: pip install -e ".[ui,desktop,docs,dev]"
+      - run: python -c "import CoolProp, feos, rocketcea; from importlib.metadata import version as v; print([(n, v(n)) for n in ('CoolProp', 'feos', 'rocketcea')])"
+      - run: bsep --help
+      - run: bsep check configs/demo_3kN_40bar.yaml
+      - run: bsep report configs/demo_3kN_40bar.yaml --quick -o install_check
+      - run: mkdocs build

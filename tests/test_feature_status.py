@@ -47,3 +47,17 @@ def test_rank_4_and_5_name_real_evidence(row):
 def test_rank_5_has_a_validation_check(row):
     ids = [e.partition(":")[2] for e in evidence(row) if e.startswith("registry:")]
     assert any(CHECKS[i].kind == "validation" for i in ids), f"{row.id}: rank 5 needs a validation check"
+
+
+SECOND_ROUTE = r"^#+ .*(Verification|Checks?\b|by hand)|\| (Independent check|Check) \|"
+
+
+@pytest.mark.parametrize("page", sorted((ROOT / "docs").rglob("*.md")), ids=lambda p: p.stem)
+def test_a_page_that_says_unvalidated_names_the_second_route_of_its_rank_4(page):
+    """Rank 4 is agreement with another code, an exact solution or a hand calculation. A page that also reads UNVALIDATED (no measurement) has to say which."""
+    t = page.read_text(encoding="utf-8")
+    head = t.split("\n---", 1)[0] if t.startswith("---") else ""
+    m = re.search(r"^\s*features:\s*(.*(?:\n\s+-.*)*)", head, re.M)
+    rank = dict(zip(D.id, D["rank"]))
+    if m and "UNVALIDATED" in t and any(rank[i] == 4 for i in re.findall(r"[A-Z]\d\d", m[1])):
+        assert re.search(SECOND_ROUTE, t, re.M | re.I), f"{page.name}: name the check behind rank 4 in a section of its own"

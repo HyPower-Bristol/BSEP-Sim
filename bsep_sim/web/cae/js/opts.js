@@ -47,6 +47,7 @@
     { k: 'o_sip', lab: 'IPA decomposition', wk: 'ipa-decomp', vkey: 'screens.ipa', html: () => onOff('scr.ipa', !!sc().ipa_decomposition), stateFn: state(() => !!sc().ipa_decomposition) }
   ];
   C.ROWS.cooling.push(...OP.rows);
+  C.ROWS.cooling.push({ k: 'o_sw2', lab: '2-D wall section', wk: 'wall-section', vkey: 'screens.wall_section', html: () => onOff('scr.w2', !!sc().wall_section), stateFn: state(() => !!sc().wall_section) });
   /* the channel count is the count at the exit and throat; a split doubles it toward the injector, so the unit says so */
   const nrow = C.ROWS.cooling.find(r => r.k === 'n'); if (nrow) Object.defineProperty(nrow, 'unit', { get() { const t = engine.s.t1, s = t && t.circuits && t.circuits[0] && t.circuits[0].sections; if (!s) return ''; const hi = Math.max(...s.n_channels); return hi > (cfg().cooling[0] || {}).n_channels ? 'to ' + hi + ' at the injector' : ''; } });
 
@@ -58,6 +59,7 @@
     'scr.axial': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { axial_conduction: v === 'on' })),
     'scr.ipa': v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { ipa_decomposition: v === 'on' }))
   };
+  sets['scr.w2'] = v => engine.edit('screens', Object.assign({ axial_conduction: false, ipa_decomposition: false }, sc(), { wall_section: v === 'on' }));
   document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-ropt]'); if (!s || !sets[s.dataset.ropt]) return; sets[s.dataset.ropt](s.value); C.log('Edited ' + s.getAttribute('aria-label').replace(/\./g, ' ') + ': ' + s.value); s.blur(); C.afterEdit(); });
 
   /* ---- result task ---- */

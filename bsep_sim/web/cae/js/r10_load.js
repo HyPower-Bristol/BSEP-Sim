@@ -36,6 +36,7 @@
     const on = (ev, fn) => { try { engine.on(ev, fn); } catch (e) { setTimeout(() => on(ev, fn), 50); } };
     on('load', () => spStep(3)); on('tier1', () => { spStep(3); C.splashDone(); });
     on('validation', () => { if (SP.done >= 4 || (engine.s.valid && engine.s.valid.ok === false)) C.splashDone(); });
+    if (engine.s.t1) C.splashDone(); else if (engine.cfg) spStep(3);
     on('servererror', () => C.splashFail('The calculation server reported an error. See the log at the bottom of the window.'));
     setTimeout(() => { if (!SP.gone && SP.reach !== false) C.splashFail('Still starting. The first run builds the coolant property table, which can take a minute.'); }, 25000);
     setTimeout(() => C.splashDone(), 180000);

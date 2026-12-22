@@ -1,4 +1,4 @@
-# source: NASA CR-171714 (Michel et al., Aerojet, Vol II, Sept 1983), id 19840003250
+# source: NASA CR-171714 (Schoenman, Aerojet, Vol II, Sept 1983), id 19840003250
 # page: PDF 228 (printed 213), Table XXI GOX/ETHANOL thermal data, tests 102-111, 141, 142 (continues PDF 229 = printed 214, which is narrative only). PROPELLANT: GASEOUS oxygen / ethanol (NOT LOX); included because same hardware and format. Tests 102-111 with ambient-temperature GOX; 141, 142 with cold propellants (oxidizer -155 F / -150 F, fuel -115 F / -120 F, PDF 229). Chamber 8.7 in L prime water-cooled calorimeter.
 # checked against image: yes (200 dpi)
 # method: table (typed numbers)

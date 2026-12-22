@@ -55,7 +55,7 @@ class StateError(ValueError):
 
 def _chain(o, pc, of, eps, r_t):
     p = cea.performance(pc, of, eps, o["ipa_dfh_source"], frozen=o["frozen"], p_amb_pa=o["p_amb"], fuel_T=o["fuel_T"],
-                        **o["prop"])
+                        **o["expansion"], **o["prop"])
     cstar = o["eta_cstar"] * p.cstar
     isp = cstar * p.cf_amb / G0
     mdot = pc * math.pi * r_t ** 2 / cstar
@@ -64,12 +64,13 @@ def _chain(o, pc, of, eps, r_t):
 
 def _pe(o, pc, of, eps):
     from bsep_sim.nozzle import performance
-    return pc / performance.cea_pc_over_pe(pc, of, eps, o["ipa_dfh_source"], o["frozen"], o["prop"])
+    return pc / performance.pc_over_pe(pc, of, eps, o["ipa_dfh_source"], o["frozen"], o["prop"], **o["expansion"])
 
 
 def _opts(cfg):
+    from bsep_sim.nozzle.performance import expansion_of
     o = cfg.operating
-    return dict(ipa_dfh_source=o.ipa_dfh_source, frozen=o.frozen, p_amb=o.p_amb, fuel_T=o.fuel_T, prop=o.prop,
+    return dict(expansion=expansion_of(cfg), ipa_dfh_source=o.ipa_dfh_source, frozen=o.frozen, p_amb=o.p_amb, fuel_T=o.fuel_T, prop=o.prop,
                 eta_cstar=o.eta_cstar)
 
 

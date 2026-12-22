@@ -166,19 +166,18 @@ def _ext(x, key, field):
 
 def _swirl_stage(inj, key, cone, st, mdot, dp):
     """One swirl nozzle at the design flow, re-sized to the friction model as in design.size."""
-    from bsep_sim.injector import design
+    from bsep_sim.injector import design, layout
     n, rbar = getattr(inj, "n_inlets_" + key), getattr(inj, "rbar_in_" + key)
-    g, r = sw.size(mdot, dp, st["rho"], cone / 2, n, rbar)
-    scale = 1.0
+    g0, r = sw.size(mdot, dp, st["rho"], cone / 2, n, rbar)
+    web, scale = (inj.layout or layout.Layout()).min_web, None
+    g = design._fit(g0, 1.0, web)
     if inj.resize_to_friction:
-        def f(s):
-            return design._dp_friction(design._scaled(g, s), st["rho"], st["mu"], mdot) - dp
-        if f(0.7) * f(1.6) < 0:
-            scale = brentq(f, 0.7, 1.6, xtol=1e-6)
-            g = design._scaled(g, scale)
-            r = sw.analyze(g, st["rho"], dp, st["mu"], model="inviscid")
+        g, scale = design.to_friction(g0, st["rho"], st["mu"], mdot, dp, web)
+        r = sw.analyze(g, st["rho"], dp, st["mu"], model="inviscid")
     row = design._row(key, g, r, mdot, st["rho"], st["mu"], dp)
-    row["scale"] = scale
+    row["scale"] = scale or 1.0
+    row["resized"] = scale is not None
+    design.lengthened(row, g0, scale)
     if inj.external is not None:
         from bsep_sim.injector import external
         row = external._row(row, getattr(inj.external, key), st["rho"], st["mu"])
@@ -581,9 +580,13 @@ def size(res, inj, root=None):
     residuals = design.held_cd_residuals(root) if modelled else {}
     margin = res.summary.get("fuel_p_margin")               # the feed budget holds the design drop
     margin = None if margin is None else (margin + dp["fuel"] - c["fuel"]["dp"]) / 1e5
-    if x is not None or not inj.resize_to_friction:
-        from bsep_sim.injector import external
-        flags += external.feed_flags([(label[k], c[k]["dp"] / 1e5, dp[k] / 1e5) for k in KEYS], pc)
+    swirls = [c[k]["row"] for k in KEYS if "row" in c[k]]
+    flags += design.wall_flags(swirls, web)
+    if x is None and inj.resize_to_friction:
+        flags += [f"{label[k]}: friction pressure drop not bracketed by a scale 0.7-1.6; not re-sized" for k in KEYS
+                  if not c[k].get("row", {}).get("resized", True)]
+    from bsep_sim.injector import external
+    flags += external.feed_flags([(label[k], c[k]["dp"] / 1e5, dp[k] / 1e5) for k in KEYS], pc)
     out = dict(kind=kind, name=ty.NAMES[kind], n_elements=n_el, fluids=fl, elements=rows, resized=[], residuals=[
         dict(residual=r, cd_over_pct=100 * v, **{f"dp_{k}_bar": c[k]["dp"] * (1 + v) ** 2 / 1e5 if k in modelled else
                                                  c[k]["dp"] / 1e5 for k in KEYS}) for r, v in residuals.items()],

@@ -27,7 +27,8 @@
     draw() {
       const i = q('#sqIn'), o = q('#sqOut'), ch = q('#sqCh'), b = q('#sqRun'); if (!i) return; const fs = engine.cfg.feed_system, g = fs && fs.sequence, t = A.tk['feed-sequence'], a = document.activeElement;
       const off = h => { i.innerHTML = h; o.innerHTML = ''; ch.hidden = b.hidden = true; };
-      if (!fs || !fs.start) return off('<div class="empty">Needs a feed system with valve times.</div>');
+      if (!fs) return off(C.needFeed('Needs a feed system with valve times.'));
+      if (!fs.start) return off('<div class="empty">Needs a feed system with valve times.</div>');
       if (!g) return off('<div class="act"><button class="bt sm def" id="sqAdd">Add a sequence</button></div>');
       b.hidden = false; const c = g.chill;
       if (!(a && a.closest('#sqIn') && a.dataset.fp)) {
