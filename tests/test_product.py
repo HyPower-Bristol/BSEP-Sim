@@ -230,6 +230,35 @@ def test_report_quick_writes_html_md_and_data(tmp_path):
     assert (tmp_path / "rep" / "data" / "verification.csv").exists()
 
 
+def _check_rows(cfg, res):
+    from bsep_sim.report.collect import ReportData
+    from bsep_sim.report.document import checks
+    return {r[0]: r for r in checks(ReportData(cfg, res))}
+
+
+def test_report_never_claims_a_test_the_config_does_not_hold():
+    demo = io.load(DEMO)                                    # made up, never fired
+    rows = _check_rows(demo, analysis.analyze(demo, ipa_table=True))
+    layer, heat = rows["Silica layer"], rows["Heat load"]
+    assert layer[1] == "25 um assumed" and layer[3] == heat[3] == "ASSUMED"
+    assert "with no test of this engine" in layer[2] and "k 0.62 W/(m K)" in layer[2]
+    assert heat[2] == "Bartz correlation, gas radiation added; the config holds no heat load measured on this engine"
+    for r in rows.values():
+        assert "shown on this engine" not in r[2] and not r[2].startswith("measured on this engine")
+
+
+def test_report_heat_load_text_follows_the_gas_side_block(coarse_res):
+    assert coarse_res.config.deposit is None and "Silica layer" not in _check_rows(coarse_res.config, coarse_res)
+    end = "; the config holds no heat load measured on this engine"
+    for block, want in ((None, "Bartz correlation"),
+                        (dict(scale=0.247), "Bartz correlation, assumed factor 0.247 from the config"),
+                        (dict(ratio_table="data/gas_side/jpl_matched_median_2026-12-16.csv"),
+                         "Bartz correlation, ratio table jpl_matched_median_2026-12-16.csv carried to this engine by x/r_t"),
+                        (dict(model="integral"), "integral boundary-layer model")):
+        cfg = _coarse(gas_side=block)
+        assert _check_rows(cfg, coarse_res)["Heat load"][2] == want + end
+
+
 def test_number_format():
     from bsep_sim.report.document import num
     assert num(0.3) == "0.3" and num(1612.33) == "1612" and num(2.40084e7) == "2.401e+07" and num(float("nan")) == "-"

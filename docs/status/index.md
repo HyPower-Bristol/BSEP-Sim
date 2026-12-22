@@ -287,7 +287,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | D03 | Export CFD case packs (gas side, coolant CHT, nozzle, manifold, injector) for OpenFOAM | 2 Partial |  | Tools only |
 | D04 | Ingest CFD/FE results and compare to the prediction, registry row | 2 Partial |  | No upload and compare in the app |
 | D05 | Three-fire FEA as a design check | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat | same as S04 |
-| D06 | Injector VOF and SPH, full plume DDES, 3-D manifold CFD | 1 Not built |  | Outside the suite: ingest only |
+| D06 | Injector VOF and SPH, full plume DDES, 3-D manifold CFD | 1 Not built |  | Planned to run inside the suite, today results can only be ingested |
 | D07 | Plume radiation, base heating and stand impingement (flame trench, deflector) | 1 Not built |  | Stand loads |
 
 ## Views of results
