@@ -118,9 +118,9 @@ Unlike doublet, 4 elements:
 | | criterion over best | 0.323 | 0.323 |
 | `showerhead`, 6 | momentum ratio | 0.917 | 0.917 |
 | `shear_coax`, 6 | bore and annulus outer diameter, mm | 2.181, 3.913 | 2.181, 3.913 |
-| `single_swirl`, 6 | annulus outer diameter, mm | 6.118 | 6.118 |
-| | combined half-angle | 23.0° | 23.0° |
-| `simplex_swirl`, 6 | LOx bore, mm | 4.678 | 4.678 |
+| `single_swirl`, 6 | annulus outer diameter, mm | 6.094 | 6.094 |
+| | combined half-angle | 23.1° | 23.1° |
+| `simplex_swirl`, 6 | LOx bore, mm | 4.652 | 4.652 |
 | `pintle`, 16 mm, 12 slots | slot width and height, mm | 1.676, 1.115 | 1.676, 1.115 |
 | | annulus outer diameter, mm | 16.94 | 16.94 |
 | | spray half-angle | 42.5° | 42.5° |

@@ -26,11 +26,11 @@ injector:
       - {name: chamber, mean_diameter: 80.0e-3, width: 3.0e-3, depth: 2.0e-3}
 ```
 
-`rings` fixes the positions, for example `[{n: 1, radius: 0}, {n: 6, radius: 18.0e-3}]`. Without it one ring, a centre element with a ring, and two rings are tried, and the arrangement with the largest smallest gap is used.
+`rings` fixes the positions, for example `[{n: 1, radius: 0}, {n: 6, radius: 18.0e-3}]`. Without it one ring, a centre element with a ring, and two rings are tried, and the arrangement with the largest smallest gap is used. The rings together hold at most 1000 elements.
 
 ## Equations
 
-The body of a swirl stage is taken as the circle that holds its tangential inlets: r = sqrt((R_in + r_in)^2 + l_in^2). The larger of the two stages is used.
+The body of a swirl stage is taken as the circle that holds its tangential inlets: r = sqrt((R_in + r_in)^2 + l_in^2). The larger of the two stages is used. The metal between this circle and the swirl chamber is the wall that the inlets start in, and it must be at least the smallest web. The sizing lengthens the inlets to l_in = √(web (web + 2 R_vc)) when their usual length leaves less, searches the pressure drop with the longer inlets, and says so in a flag. A finished injector keeps its given length and fails the check.
 
 ## Checks
 
@@ -41,6 +41,7 @@ The body of a swirl stage is taken as the circle that holds its tangential inlet
 | Web between element bodies | same |
 | Igniter and pressure port | clear of the element bodies, the wall and each other by the web |
 | Fuel air core clear of the LOx post | core radius at least the post radius |
+| Wall round each swirl chamber | r − R_vc at least the smallest web |
 | Fuel inlets clear of the LOx post | R_in - r_in at least the post radius |
 | LOx post wall | at least `min_post_wall`, when given |
 | Inlets fit round the swirl chamber | n d below 2 pi R_in |
