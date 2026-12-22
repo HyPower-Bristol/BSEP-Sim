@@ -21,6 +21,8 @@ injector_face:
 
 In the app: Injector, Inputs, Face plate check. Results are on the Face plate card.
 
+**Limit.** Each case is set against `T_limit`: fail above it, and pass below it only when the case is inside the data. Outside the data means a chamber pressure away from the 7.2 to 8.3 bar of the face-flux data, a plate above the end of its conductivity data, a Reynolds number below 10⁴ or a wetted side above the saturation temperature. Such a case reads "Outside the data" on the card, and the flag says NOT CHECKED with the reasons. A flux given by the user (`heat_flux`) does not need the face-flux data. The propellants of those data are N2O4/MMH in every case.
+
 ## Gas side
 
 The face sees recirculating gas and spray, so the chamber-wall correlation does not apply to it. One measured law is held: the Aerojet platelet injector of the Space Shuttle orbital manoeuvring engine programme (NTRS 19770020235, Figure 106). Face temperatures were turned into fluxes with a 3-D conduction model there:

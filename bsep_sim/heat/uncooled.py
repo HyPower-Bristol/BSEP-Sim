@@ -212,17 +212,21 @@ def run(res):
             else:
                 S["unc_time_to_limit"] = tl
                 F.append(f"UNCOOLED CHAMBER: the bore reaches the {'user limit' if u.T_limit is not None else 'end of the material data'} {lim:.0f} K after {tl:.2f} s at x = {x[j] * 1e3:.1f} mm")
+    if wall.T_max is not None and hot[i] > wall.T_max and lim > wall.T_max:
+        F.append(f"UNCOOLED CHAMBER: the wall is above the end of its material data, {wall.T_max:.0f} K, so a comparison with the user limit {lim:.0f} K is outside the data")
     if lim is None:
         F.append("UNCOOLED CHAMBER: wall temperature NOT CHECKED against a limit: this material has none. Give uncooled.T_limit")
     res.uncooled = out
     return out
 
 
-def without_jacket(cfg, **over):
-    """The same engine without its jacket: cooling, structures and transient blocks left out, `uncooled` from the config changed by the given fields."""
+def without_jacket(cfg, clear=(), **over):
+    """The same engine without its jacket: cooling, structures and transient blocks left out, `uncooled` from the config changed by the given fields.
+    clear: fields of the config's block that are left empty (emissivity, T_limit)."""
     from bsep_sim.engine.config import EngineConfig
     d = cfg.model_dump(mode="json")
     u = dict(d.get("uncooled") or dict(concept="heat_sink"))
+    u.update({k: None for k in clear})
     o = {k: v for k, v in over.items() if v is not None}
     if "thickness" in o:
         o["thickness"] = dict(chamber=o["thickness"], throat=o["thickness"], exit=o["thickness"])

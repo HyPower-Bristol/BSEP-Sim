@@ -155,6 +155,16 @@ def passages(res):
     return f["n_holes"], 0.5 * dh, 0.25 * math.pi * dh ** 2, dh
 
 
+def verdict(T, limit, k_max, outside=()):
+    """Status of one case against the plate limit: pass, fail, outside (below the limit, with data that do not reach this case) or no limit, with what is
+    outside. T: hottest plate temperature, k_max: end of the conductivity data, outside: what else lies outside its data."""
+    out = list(outside)
+    if T > k_max:
+        out.append(f"the plate reaches {T:.0f} K and its conductivity data end at {k_max:.0f} K")
+    status = "no limit" if limit is None else "fail" if T > limit else "outside" if out else "pass"
+    return dict(status=status, outside=out)
+
+
 def run(res):
     """Evaluate the block `injector_face` of an analysed engine: summary keys face_*, res.injector_face, flags."""
     from bsep_sim.materials import liner as lm
@@ -215,9 +225,23 @@ def run(res):
     if ts is not None and max(float(main.T_back.max()), float(main.T_bore.max())) > ts:
         F.append(f"INJECTOR FACE: the wetted side of the plate reaches {max(float(main.T_back.max()), float(main.T_bore.max())):.0f} K, above the fuel's saturation temperature {ts:.0f} K: "
                  "boiling at the wall is not modelled")
-    lo, hi = mat.T_range
+    hi = mat.T_range[1]
     if float(main.T_face.max()) > hi:
         F.append(f"INJECTOR FACE: plate above the conductivity data of {name} ({hi:.0f} K)")
+    beyond = []
+    if fc.heat_flux is None and not lo_p <= cfg.operating.pc <= hi_p:
+        beyond.append(f"the face-flux data are from {lo_p / 1e5:.1f} to {hi_p / 1e5:.1f} bar and this engine runs at {cfg.operating.pc / 1e5:.0f} bar")
+    beyond += [f"the {nm} Reynolds number {re:.0f} is below 10^4, the start of the Dittus-Boelter range" for nm, re in (("passage", re_bore), ("gallery", re_back)) if re < 1.0e4]
+    verdicts = {}
+    for tag, c in cells.items():
+        wet = max(float(c.T_back.max()), float(c.T_bore.max()))
+        boil = [f"the wetted side reaches {wet:.0f} K, above the saturation temperature {ts:.0f} K, and boiling is not modelled"] if ts is not None and wet > ts else []
+        verdicts[tag] = verdict(float(c.T_face.max()), fc.T_limit, hi, beyond + boil)
+    res.injector_face["verdicts"] = verdicts
+    unsure = [t for t, v in verdicts.items() if v["status"] == "outside"]
+    if unsure:
+        why = list(dict.fromkeys(w for t in unsure for w in verdicts[t]["outside"]))
+        F.append(f"INJECTOR FACE: NOT CHECKED against the user limit {fc.T_limit:g} K for the {', '.join(unsure)} case: " + ", ".join(why))
     if fc.T_limit is not None and float(main.T_face.max()) > fc.T_limit:
         F.append(f"INJECTOR FACE: {float(main.T_face.max()):.0f} K is above the user limit {fc.T_limit:g} K")
     for nm, re in (("passage", re_bore), ("gallery", re_back)):

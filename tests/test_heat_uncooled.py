@@ -116,6 +116,12 @@ def test_film_only_chamber_is_cooler(sink):
     assert f.summary["unc_T_max"] < sink.summary["unc_T_max"] and any("with film" in x for x in f.flags) and any("FILM credit UNVALIDATED" in x for x in f.flags)
 
 
+def test_a_limit_above_the_material_data_is_said():
+    r = run(T_limit=1600.0, burn=5.0, thickness=0.010)
+    assert r.uncooled["wall"].T_max < r.summary["unc_T_max"] and any("outside the data" in f for f in r.flags)
+    assert not any("outside the data" in f for f in run(T_limit=1000.0, burn=0.2, thickness=0.020).flags)
+
+
 def test_block_checks():
     from bsep_sim.engine.config import EngineConfig, Uncooled
     t = dict(chamber=1e-2, throat=1e-2, exit=1e-2)

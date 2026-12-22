@@ -151,7 +151,7 @@ DESCRIPTIONS = dict(opts_results="hot-wall roughness, coating and survival-scree
 
 def uncooled_chamber(cfg, p, ctx):
     """The chamber without a jacket (heat.uncooled). params: concept, thickness_mm, material, burn, emissivity, T_limit; anything missing comes from the
-    config's uncooled block."""
+    config's uncooled block. An emissivity or T_limit of null leaves it empty. `used` says what the run took."""
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.heat import uncooled as unc
     kw = {}
@@ -164,12 +164,15 @@ def uncooled_chamber(cfg, p, ctx):
     kw.update({k: str(p[k]) for k in ("concept", "material") if p.get(k)})
     ctx.progress(0.1, "chamber without a jacket")
     try:
-        c = unc.without_jacket(cfg, **kw)
+        c = unc.without_jacket(cfg, clear=[k for k in ("emissivity", "T_limit") if k in p and p[k] is None], **kw)
     except ValueError as e:
         raise inputs.InputError([dict(path="uncooled", message=str(e))]) from e
     res = analyze(c)
     out = dict(task="uncooled_chamber", summary={k: v for k, v in res.summary.items() if k.startswith("unc_")}, flags=[f for f in res.flags if f.startswith(("UNCOOLED", "FILM"))],
                profile=unc.profile(res))
+    u = c.uncooled
+    out["used"] = dict(concept=u.concept, thickness_mm=[1e3 * v for v in (u.thickness.chamber, u.thickness.throat, u.thickness.exit)], along_the_axis=u.thickness.points is not None,
+                       material=None if u.concept == "ablative" else "user material" if u.conductivity is not None else u.material or c.liner, burn=u.burn, T_start=u.T_start, emissivity=u.emissivity, T_limit=u.T_limit)
     if "sol" in res.uncooled:
         s = res.uncooled["sol"]
         n = max(1, len(s["t"]) // 200)
@@ -186,7 +189,7 @@ def injector_face(cfg, p, ctx):
     res = compute.analyse_cooled(cfg)[0] if cfg.cooling is not None else analyze(cfg.model_copy(update=dict(losses=None, structures=None, transient=None)))
     fc = res.injector_face
     return dict(task="injector_face", summary={k: _f(v) for k, v in res.summary.items() if k.startswith("face_")}, flags=[f for f in res.flags if f.startswith("INJECTOR FACE")],
-                cases=list(fc["cells"]), material=fc["material"], T_limit=cfg.injector_face.T_limit, n_passages=fc["n"])
+                cases=list(fc["cells"]), material=fc["material"], T_limit=cfg.injector_face.T_limit, n_passages=fc["n"], verdicts=fc["verdicts"])
 
 
 def soak_back(cfg, p, ctx):

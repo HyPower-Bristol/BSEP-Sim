@@ -57,18 +57,24 @@
 
   /* ---- Injector: face plate ---- */
   const CASE = { low: 'Low, 0.30 of the barrel flux', mid: 'Mean, 0.51', high: 'High, 0.78', given: 'Given flux' };
+  /* the model decides (heat.injector_face.verdict): a case below the limit whose data do not reach it is no pass */
+  const verdict = v => {
+    if (!v) return chip('idle', 'Not checked'); const o = v.outside.length > 0;
+    return v.status === 'pass' ? chip('pass', 'Within') : v.status === 'fail' ? chip('fail', o ? 'Over, outside the data' : 'Over') : v.status === 'no limit' ? chip('idle', o ? 'No limit, outside the data' : 'No limit') : chip('idle', 'Outside the data');
+  };
   const plate = () => {
     const host = q('#fplateBody'); if (!host) return;
     if (!fc()) { host.innerHTML = '<div class="hint">Off. Switch on Face plate check in the inputs' + (cfg().feed ? '' : '. It needs feed pressures') + '.</div>'; return; }
     const t = C.task('fplate', 'injector_face', {}, { run: true, label: 'Injector face plate', stage: 'injector' }), d = t && t.d; if (!d) { host.innerHTML = wait(t); return; }
-    const S = d.summary, lim = d.T_limit;
-    host.innerHTML = ot(['Heat flux on the face', 'MW/m²', 'Hot face, ' + KU(), 'Fuel side, ' + KU(), ''], d.cases.map(c => { const v = S['face_' + c + '_T_max']; return [CASE[c] || H(c), fmt(S['face_' + c + '_q_mean'] / 1e6, 2), T(v), T(S['face_' + c + '_T_back_max']), lim == null ? chip('idle', 'No limit') : v <= lim ? chip('pass', 'Within') : chip('fail', 'Over')]; }))
+    const S = d.summary, why = [...new Set(d.cases.flatMap(c => ((d.verdicts || {})[c] || {}).outside || []))];
+    host.innerHTML = ot(['Heat flux on the face', 'MW/m²', 'Hot face, ' + KU(), 'Fuel side, ' + KU(), ''], d.cases.map(c => { const v = S['face_' + c + '_T_max']; return [CASE[c] || H(c), fmt(S['face_' + c + '_q_mean'] / 1e6, 2), T(v), T(S['face_' + c + '_T_back_max']), verdict((d.verdicts || {})[c])]; }))
+      + (why.length ? '<div class="hint">Outside the data: ' + H(C.unitText(why.join(', and '))) + '.</div>' : '')
       + kv([['Fuel temperature rise behind the plate', fmt(KIND.dT.to(S.face_fuel_rise), 1), ku('dT'), 'injector-face', 'solve', ''], ['Time to settle', S.face_time_constant == null ? '-' : fmt(S.face_time_constant, 2), S.face_time_constant == null ? '' : 's', 'injector-face', 'solve', ''], ['Plate material', H(String(d.material).replace(/_/g, ' ')), '', 'injector-face', 'idle']]) + flags(d);
   };
 
   /* ---- forms that run on a button ---- */
   const fld = (id, lab, unit, ph) => '<label>' + lab + (unit ? ', ' + unit : '') + '<input type="text" class="txt" data-r13="' + id + '" inputmode="decimal" size="7" value="' + H(IN[id] == null ? '' : IN[id]) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '></label>';
-  const IN = A.r13 = { soak: '60', concept: 'heat_sink', wall: null, burn: '5', emis: '', lim: '' };
+  const IN = A.r13 = { soak: '60', concept: 'heat_sink', wall: '', burn: '5', emis: '', lim: '' };
   const read = id => { const s = String(IN[id] == null ? '' : IN[id]).trim(); if (!s) return null; const v = Number(s); return isFinite(v) && v > 0 ? v : NaN; };
   const old = (t, id) => (t && t.key !== engine.key() + JSON.stringify(A[id] || {}) ? '<div class="hint">Out of date: the design changed since this run. Run it again.</div>' : '');
 
@@ -88,37 +94,53 @@
   const runSoak = () => { const v = read('soak'), m = q('#soak-msg'); if (!v || v > 3600) { m.textContent = 'Time: above 0 and up to 3600 s.'; return; } m.textContent = ''; A.soakP = { time: v }; delete A.tk.soak; C.task('soak', 'soak_back', A.soakP, { run: true, label: 'Soak-back', stage: 'cooling' }); soak(); };
 
   const CON = [['heat_sink', 'Heat sink'], ['radiation', 'Radiation-cooled'], ['ablative', 'Ablative']];
+  /* the form starts from the design's own block and again when the block or the display units change. What it shows is what runs. */
+  const blk = () => cfg().uncooled || null, tk3 = b => [b.thickness.chamber, b.thickness.throat, b.thickness.exit], even = b => !b.thickness.points && new Set(tk3(b)).size === 1;
+  const varied = () => { const b = blk(); return b && IN.concept === b.concept && !even(b) ? (b.thickness.points ? 'as designed' : tk3(b).map(v => num(KIND.Lmm.to(v))).join(', ')) : ''; };
+  const num = v => String(+v.toPrecision(4)), wall0 = c => num(KIND.Lmm.to(c === 'radiation' ? 1e-3 : 0.01));
+  const seed = () => {
+    const b = blk(), k = JSON.stringify(b) + ku('Lmm') + ku('T'); if (IN.seed === k) return false; IN.seed = k;
+    IN.concept = b ? b.concept : 'heat_sink'; fill(); return true;
+  };
+  const fill = () => {
+    const b = blk(); if (!b || b.concept !== IN.concept) { IN.wall = wall0(IN.concept); if (!b) Object.assign(IN, { burn: '5', emis: '', lim: '' }); return; }
+    IN.wall = even(b) ? num(KIND.Lmm.to(b.thickness.chamber)) : ''; IN.burn = num(b.burn); IN.emis = b.emissivity == null ? '' : num(b.emissivity); IN.lim = b.T_limit == null ? '' : num(KIND.T.to(b.T_limit));
+  };
   const uncForm = () => {
-    if (IN.wall == null) IN.wall = String(+KIND.Lmm.to(IN.concept === 'radiation' ? 1e-3 : 0.01).toPrecision(4));
-    return '<div class="act"><label>Wall<select class="txt" data-r13="concept">' + CON.map(c => '<option value="' + c[0] + '"' + (c[0] === IN.concept ? ' selected' : '') + '>' + c[1] + '</option>').join('') + '</select></label>' + fld('wall', 'Thickness', ku('Lmm')) + (IN.concept === 'radiation' ? '' : fld('burn', 'Burn', 's'))
+    return '<div class="act"><label>Wall<select class="txt" data-r13="concept">' + CON.map(c => '<option value="' + c[0] + '"' + (c[0] === IN.concept ? ' selected' : '') + '>' + c[1] + '</option>').join('') + '</select></label>' + fld('wall', 'Thickness', ku('Lmm'), varied()) + (IN.concept === 'radiation' ? '' : fld('burn', 'Burn', 's'))
       + (IN.concept === 'ablative' ? '' : fld('emis', 'Emissivity', '', IN.concept === 'radiation' ? 'required' : 'none') + fld('lim', 'Limit', KU(), 'material')) + '<button class="bt sm def" id="unc-run">Run</button><span class="hint" id="unc-msg"></span></div>';
   };
   const uncooled = () => {
-    const host = q('#uncBody'); if (!host) return; const f = q('#uncForm'); if (f && !f.firstChild) f.innerHTML = uncForm();
+    const host = q('#uncBody'); if (!host) return; const f = q('#uncForm'), again = seed(); if (f && (again || !f.firstChild)) f.innerHTML = uncForm();
     const t = A.tk.uncooled, b = q('#unc-run'); if (b) b.disabled = !!(t && t.busy);
     if (!t) { host.innerHTML = '<div class="hint">Not run. The same engine with a plain wall in place of the jacket.</div>'; return; } if (!t.d) { host.innerHTML = wait(t); return; }
     const d = t.d, S = d.summary, P = d.profile, rows = [], add = (k, lab, v, u) => { if (S[k] != null) rows.push([lab, v(S[k]), u, 'uncooled', 'solve', '']); };
     add('unc_T_max', 'Hottest bore', T, KU()); add('unc_T_outer_max', 'Outer surface, peak', T, KU()); add('unc_T_equalised_max', 'Wall after the heat has spread, peak', T, KU()); add('unc_time_to_limit', 'Limit reached after', v => fmt(v, 2), 's'); add('unc_limit_margin', 'Below the limit by', v => fmt(KIND.dT.to(v), 0), ku('dT'));
     add('unc_char_depth', 'Char depth', mm, ku('Lmm')); add('unc_char_margin', 'Wall left under the char', mm, ku('Lmm')); add('unc_erosion_high', 'Throat erosion, up to', mm, ku('Lmm'));
-    host.innerHTML = old(t, 'uncP') + kv(rows) + '<div id="unc-x"></div><div id="unc-t"></div>' + flags(d);
+    const u = d.used, um = u ? u.thickness_mm.map(v => num(KIND.Lmm.to(v / 1e3))) : [];
+    const used = u ? '<div class="hint">Run with: ' + H(CON.find(c => c[0] === u.concept)[1].toLowerCase()) + ', wall ' + (u.along_the_axis ? 'thickness as designed' : (new Set(um).size === 1 ? um[0] : um.join(', ')) + ' ' + ku('Lmm')) + (u.material ? ', ' + H(u.material.replace(/_/g, ' ')) : '')
+      + (u.concept === 'radiation' ? '' : ', burn ' + num(u.burn) + ' s') + (u.concept === 'heat_sink' ? ', start at ' + T(u.T_start) + ' ' + KU() : '') + (u.concept === 'ablative' ? '' : u.emissivity == null ? ', no radiation outside' : ', emissivity ' + num(u.emissivity)) + (u.concept === 'ablative' ? '' : u.T_limit == null ? ', limit from the material data' : ', limit ' + T(u.T_limit) + ' ' + KU()) + '.</div>' : '';
+    host.innerHTML = old(t, 'uncP') + used + kv(rows) + '<div id="unc-x"></div><div id="unc-t"></div>' + flags(d);
     const m = C.model, x = P.map(r => r.x_mm), ser = [['T_bore_K', 'Bore', '--s2'], ['T_outer_K', 'Outer', '--s1'], ['T_equalised_K', 'Spread out', '--s3']].filter(a => P[0] && P[0][a[0]] != null).map(a => ({ n: a[1], c: a[2], x, y: P.map(r => r[a[0]]) }));
     if (ser.length) C.chart(q('#unc-x'), { h: 160, series: ser, xlo: m ? m.xmin : undefined, xhi: m ? m.xmax : undefined, unit: KU(), dec: 0, xlab: 'x, mm from throat', sync: true, tipTitle: v => 'x ' + fmt(v, 1) + ' mm' });
     if (d.history) C.chart(q('#unc-t'), { h: 140, series: [{ n: 'Bore, peak', c: '--s2', x: d.history.t, y: d.history.T_bore_max }, { n: 'Outer, peak', c: '--s1', x: d.history.t, y: d.history.T_outer_max }], xlo: 0, unit: KU(), dec: 0, xlab: 'burn time, s', tipTitle: v => fmt(v, 2) + ' s' });
   };
   const runUnc = () => {
     const m = q('#unc-msg'), c = IN.concept, w = read('wall'), b = read('burn'), e = read('emis'), l = read('lim'), p = { concept: c };
-    if (!w) { m.textContent = 'Give the wall thickness.'; return; } p.thickness_mm = KIND.Lmm.from(w) * 1e3;
+    if (!w && !(w === null && varied())) { m.textContent = 'Give the wall thickness.'; return; } if (w) p.thickness_mm = KIND.Lmm.from(w) * 1e3;
     if (c !== 'radiation') { if (!b || b > 600) { m.textContent = 'Burn: above 0 and up to 600 s.'; return; } p.burn = b; }
     if (c !== 'ablative') {
       if (c === 'radiation' && e == null) { m.textContent = 'Give the emissivity of the outer surface. None is assumed.'; return; }
-      if (e != null) { if (!(e <= 1)) { m.textContent = 'Emissivity: above 0 and up to 1.'; return; } p.emissivity = e; }
-      if (l != null) { if (!isFinite(l)) { m.textContent = 'The limit needs to be a number.'; return; } p.T_limit = KIND.T.from(l); }
+      if (e != null) { if (!(e <= 1)) { m.textContent = 'Emissivity: above 0 and up to 1.'; return; } p.emissivity = e; } else p.emissivity = null;
+      p.T_limit = null; if (l != null) { if (!isFinite(l)) { m.textContent = 'The limit needs to be a number.'; return; } p.T_limit = KIND.T.from(l); }
     }
     m.textContent = ''; A.uncP = p; delete A.tk.uncooled; C.task('uncooled', 'uncooled_chamber', p, { run: true, label: 'Chamber without a jacket', stage: 'cooling' }); uncooled();
   };
   document.addEventListener('click', e => { if (e.target.closest('#soak-run')) runSoak(); if (e.target.closest('#unc-run')) runUnc(); });
   document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.r13; if (k && k !== 'concept') IN[k] = e.target.value; });
-  document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.r13 === 'concept') { IN.concept = e.target.value; IN.wall = null; q('#uncForm').innerHTML = uncForm(); } });
+  document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.r13 === 'concept') { IN.concept = e.target.value; fill(); q('#uncForm').innerHTML = uncForm(); } });
+
+  C.CARDS = Object.assign(C.CARDS || {}, { products, expand, rules, fplate: plate, soak, uncooled });          // tests/cae_cards.js runs them by name
 
   /* ---- mount: after every script has loaded, so a stage rewritten in another file keeps the cards ---- */
   const mount = (stage, cards, upd) => {
