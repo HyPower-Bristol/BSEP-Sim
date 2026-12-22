@@ -99,7 +99,7 @@ The coolant correlations are for turbulent flow. The march uses them at any Reyn
 
 | Correlation | Lowest Reynolds number | Basis |
 |---|---|---|
-| Dittus-Boelter | 10,000 | tube measurements in [@humble1951measurements] |
+| Dittus-Boelter | 10,000 | tube measurements in NACA Report 1020, pages 349 and 350 [@humble1951measurements] |
 | Spencer-Rousar | 180,000 | lowest of the held oxygen tests |
 
 The report measured the same form of the equation. It found that the data follow the line above about 10,000 and fall below it under that value. The real coefficient there is lower than the correlation gives, and the wall is hotter. The report used air, with a Prandtl number of about 0.7 and properties at the wall temperature. The march uses liquids with properties at the bulk temperature. No measurement for IPA, ethanol or RP-1 at this limit is held.
