@@ -9,8 +9,10 @@ output until a job ends, so the state while it runs is only queued or running an
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
+import os
 import re
 import secrets
 import shutil
@@ -25,6 +27,8 @@ from . import openfoam as of
 
 REPO, WORKFLOW, BRANCH = "HyPower-Bristol/BSEP-Sim", "cfd.yml", "main"
 CHECK_S = 15.0              # seconds between two questions to GitHub about the same job
+LISTED_S = 120.0            # seconds after which a run that was asked for shows in GitHub's list
+LOCK = ".github.lock"
 MISSING = ("Running on GitHub needs the GitHub command-line program gh (cli.github.com), logged in with `gh auth login`, and write "
            f"access to {REPO}.")
 
@@ -51,17 +55,56 @@ def _get(path):
     return json.loads(_api(path))
 
 
+@contextlib.contextmanager
+def _claim(folder):
+    """True while this caller alone may start or fetch the job in `folder`, False when another request, window or program is at it. The
+    lock belongs to the open file, so the system lifts it when the program ends, however it ends."""
+    with open(Path(folder) / LOCK, "a+b") as f:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            if os.name == "nt":
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def start(folder):
     """Start the case written in `folder` on GitHub."""
+    of.status(folder)
+    with _claim(folder) as mine:
+        if not mine:
+            raise of.OpenFOAMError("this case is being sent to GitHub already")
+        return _start(folder)
+
+
+def _start(folder):
     job = of.status(folder)
     if job["name"] not in cases.CASES:
         raise of.OpenFOAMError("Runs on GitHub are public, so only the named cases can go there. Run this one on your own computer")
     if job["state"] != "written":
         raise of.OpenFOAMError("only a case that has not been run can be sent to GitHub")
-    tag = "job-" + secrets.token_hex(6)
-    _api("-X", "POST", f"repos/{REPO}/actions/workflows/{WORKFLOW}/dispatches", "-f", f"ref={BRANCH}",
-         "-f", f"inputs[cases]={job['name']}", "-f", f"inputs[tag]={tag}")
-    job.update(where="github", state="queued", tag=tag, checked=0.0)
+    before, tag = dict(job), "job-" + secrets.token_hex(6)
+    job.pop("note", None)
+    job.update(where="github", state="queued", tag=tag, checked=0.0, asked=time.time(), sent=False)
+    of._save(folder, job)               # first, so a program that ends here does not leave a run that nobody knows of
+    try:
+        _api("-X", "POST", f"repos/{REPO}/actions/workflows/{WORKFLOW}/dispatches", "-f", f"ref={BRANCH}",
+             "-f", f"inputs[cases]={job['name']}", "-f", f"inputs[tag]={tag}")
+    except of.OpenFOAMError:
+        of._save(folder, before)
+        raise
+    job["sent"] = True
     of._save(folder, job)
     return job
 
@@ -73,11 +116,25 @@ def sync(folder, force=False):
         return job
     if not force and time.time() - job.get("checked", 0.0) < CHECK_S:
         return job
+    with _claim(folder) as mine:
+        return _sync(folder) if mine else of.status(folder)         # another request is at it: the last known state
+
+
+def _sync(folder):
+    job = of.status(folder)
+    if job["state"] not in ("queued", "running"):                   # it ended while this request waited for its turn
+        return job
     job["checked"] = time.time()
     if "run_id" not in job:
         runs = _get(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=workflow_dispatch&per_page=50")["workflow_runs"]
         hit = next((r for r in runs if job["tag"] in r["display_title"]), None)
         if hit is None:
+            waited = time.time() - job.get("asked", time.time())
+            if not job.get("sent", True) and waited > LISTED_S:         # the program ended between writing this down and asking GitHub
+                job = {k: v for k, v in job.items() if k not in ("where", "tag", "checked", "asked", "sent")}
+                job.update(state="written", note="The last start did not reach GitHub. The case can be started again")
+            elif waited > 10 * LISTED_S:
+                job.update(state="failed", error="GitHub took the request but never listed the run. Make a new job")
             of._save(folder, job)
             return job
         job.update(run_id=hit["id"], url=hit["html_url"])
@@ -90,7 +147,7 @@ def sync(folder, force=False):
         return job
     keep = {k: job[k] for k in ("where", "tag", "run_id", "url", "created") if k in job}
     try:
-        got = fetch(folder, job["run_id"], job["name"])
+        got = _fetch(folder, job["run_id"], job["name"])
     except of.OpenFOAMError as e:
         job.update(state="failed", error=f"the run ended as {run['conclusion']} and left no results: {e}")
         of._save(folder, job)
@@ -113,6 +170,14 @@ def cancel(folder):
 
 def fetch(folder, run_id, case):
     """Unpack the results of one case of a workflow run into `folder`, from its last part. Returns its job.json."""
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    with _claim(folder) as mine:
+        if not mine:
+            raise of.OpenFOAMError("the results are being fetched already")
+        return _fetch(folder, run_id, case)
+
+
+def _fetch(folder, run_id, case):
     if not re.fullmatch(r"[a-z0-9_]+", case) or not re.fullmatch(r"[0-9]+", str(run_id)):
         raise of.OpenFOAMError("give a run number and a case name")
     arts = _get(f"repos/{REPO}/actions/runs/{run_id}/artifacts?per_page=100")["artifacts"]
@@ -122,13 +187,12 @@ def fetch(folder, run_id, case):
     blob = _api(f"repos/{REPO}/actions/artifacts/{hit[-1]['id']}/zip")
     try:
         with zipfile.ZipFile(io.BytesIO(blob)) as z, tarfile.open(fileobj=io.BytesIO(z.read("history.tar.gz")), encoding="utf-8") as t:
-            Path(folder).mkdir(parents=True, exist_ok=True)
-            t.extractall(folder, filter="data")
-    except (KeyError, zipfile.BadZipFile, tarfile.TarError) as e:
+            job = json.load(t.extractfile("job.json"))
+            if job["name"] != case:
+                raise of.OpenFOAMError(f"the results of run {run_id} are for {job['name']}")
+            t.extractall(folder, members=[m for m in t.getmembers() if m.name != "job.json"], filter="data")
+    except (KeyError, ValueError, zipfile.BadZipFile, tarfile.TarError) as e:
         raise of.OpenFOAMError(f"the results of run {run_id} could not be unpacked: {e}") from e
-    job = of.status(folder)
-    if job["name"] != case:
-        raise of.OpenFOAMError(f"the results of run {run_id} are for {job['name']}")
     job.update(where="github", run_id=int(run_id), url=f"https://github.com/{REPO}/actions/runs/{run_id}")
     of._save(folder, job)
     return job
