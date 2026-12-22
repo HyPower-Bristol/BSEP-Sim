@@ -31,7 +31,7 @@
       { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props' }, { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },
       { k: 'n', lab: 'Channels', path: 'cooling.0.n_channels', kind: '', int: 1, req: 1, wk: 'channels' }, { k: 'hx', lab: 'Helix', path: 'cooling.0.helix_deg', kind: '', unit: '°', wk: 'channels' },
       { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, wk: 'silica' },
-      { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'rk', lab: 'Measured as', path: 'cooling.0.ra_kind', type: 'choice', opt: 1, wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
+      { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'rk', lab: 'Measured as', path: 'cooling.0.ra_kind', type: 'choice', opt: 1, noVar: 1, wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
       { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }, { k: 'dpj', lab: 'Jacket pressure drop', solved: 'jacket_dp', kind: 'P', wk: 'cooling-layout' }],
     structure: [
       { k: 'fires', lab: 'Fires required', path: 'structures.required_cycles', kind: '', int: 1, opt: 1, wk: 'three-fires' }, { k: 'sf', lab: 'Yield safety factor', path: 'structures.required_sf_yield', kind: '', opt: 1, wk: 'stress' },

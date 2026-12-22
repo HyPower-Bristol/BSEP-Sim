@@ -35,7 +35,7 @@
     if (r.core) return null;
     if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
     if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
-    if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
+    if (r.type === 'choice') return C.choicesFor(r).length > 1 && !r.noVar ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];
     if (r.solved) return ['solve', 'limit', 'target'];
     return r.noVar ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* noVar: no result follows it */

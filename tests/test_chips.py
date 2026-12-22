@@ -181,7 +181,7 @@ def rows_offering_range():
         text = f.read_text(encoding="utf-8")
         out |= {p for p, o in re.findall(r"\bR\('\w+',.*?'((?:\w+\.)+\w+)'(?:, \{([^{}]*)\})?", text) if "noVar" not in o}
         for row in re.findall(r"\{ k: '\w+',[^{}]*?(?:path: '|multi: \[)[^{}]*\}", text):
-            if "asLimit" in row or "get:" in row:
+            if "asLimit" in row or "get:" in row or ("type: 'choice'" in row and "noVar" in row):
                 continue
             multi = re.search(r"multi: \['[\w.]+', '([\w.]+)'", row)
             out.add(multi.group(1) if multi else re.search(r"path: '([\w.]+)'", row).group(1))
@@ -190,6 +190,13 @@ def rows_offering_range():
 
 def test_every_input_offering_range_is_covered():
     assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
+
+
+def test_a_label_that_changes_no_result_offers_no_range():
+    """How the roughness was measured changes the flag and no number, so a study over it would show the same row three times."""
+    text = (CHIPS_JS.parent / "studies.js").read_text(encoding="utf-8")
+    assert "r.type === 'choice') return C.choicesFor(r).length > 1 && !r.noVar ?" in text
+    assert re.search(r"path: 'cooling\.0\.ra_kind'[^{}]*noVar: 1", (CHIPS_JS.parent / "inputs.js").read_text(encoding="utf-8"))
 
 
 def demo(also=None, preset="demo_3kN_40bar"):
