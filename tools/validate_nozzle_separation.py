@@ -48,7 +48,7 @@ OVERLAP = {"summerfield": "in-sample for A-1 (JPL 0.75K data)", "schmucker": "in
 
 
 def rows_A():
-    rd = csv.DictReader(l for l in open(NOZ / "19750003989_TableA1-A11_hot_fire_separation.csv") if not l.startswith("#"))
+    rd = csv.DictReader(l for l in open(NOZ / "19750003989_TableA1-A11_hot_fire_separation.csv", encoding="utf-8") if not l.startswith("#"))
     out = []
     for r in rd:
         d = dict(table=r["table"], engine=r["engine"], theta=r["theta_deg"], eps_i=float(r["eps_i"]) if r["eps_i"] else None,
@@ -126,7 +126,7 @@ def run(write=True):
     if write:
         OUT.mkdir(exist_ok=True)
         for name, rows in (("nozzle_separation_hotfire_residuals.csv", resid), ("nozzle_separation_hotfire_scores.csv", scores)):
-            with open(OUT / name, "w", newline="") as f:
+            with open(OUT / name, "w", encoding="utf-8", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=list(rows[0]))
                 w.writeheader()
                 w.writerows(rows)
@@ -140,7 +140,7 @@ def adoption(scores):
 
 
 def run_lawrence(write=True):
-    rd = csv.DictReader(l for l in open(NOZ / "19680006505_Fig40_separation_correlation_ps_p2_vs_Ms.csv") if not l.startswith("#"))
+    rd = csv.DictReader(l for l in open(NOZ / "19680006505_Fig40_separation_correlation_ps_p2_vs_Ms.csv", encoding="utf-8") if not l.startswith("#"))
     data = [(float(r["Ms"]), float(r["ps_over_p2"]), r["legend_nozzle"]) for r in rd if r["series"] == "data"]
     out, rows = [], []
     for name in sep.PLATEAU:
@@ -156,7 +156,7 @@ def run_lawrence(write=True):
         s = stats(res)
         out.append(dict(criterion=name, n=s["n"], excluded=excl, aad_pct=s["aad"], bias_pct=s["bias"], min_pct=s["lo"], max_pct=s["hi"]))
     if write:
-        with open(OUT / "nozzle_separation_lawrence_scores.csv", "w", newline="") as f:
+        with open(OUT / "nozzle_separation_lawrence_scores.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)
@@ -166,7 +166,7 @@ def run_lawrence(write=True):
 def run_negative(write=True):
     from rocketcea.cea_obj import CEA_Obj
     c = CEA_Obj(oxName="LOX", fuelName="GH2")
-    rd = csv.DictReader(l for l in open(NOZ / "19990051032_TableVIII_atmospheric_tests.csv") if not l.startswith("#"))
+    rd = csv.DictReader(l for l in open(NOZ / "19990051032_TableVIII_atmospheric_tests.csv", encoding="utf-8") if not l.startswith("#"))
     out = []
     for r in rd:
         eps, pce, of, pa = float(r["eps"]), float(r["Pce_MPa"]) * 1e6, float(r["OF"]), float(r["Pa_kPa"]) * 1e3
@@ -184,7 +184,7 @@ def run_negative(write=True):
                 row[crit + "_margin"] = None
         out.append(row)
     if write:
-        with open(OUT / "nozzle_separation_atmospheric_fullflow_check.csv", "w", newline="") as f:
+        with open(OUT / "nozzle_separation_atmospheric_fullflow_check.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)

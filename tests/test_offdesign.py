@@ -191,7 +191,7 @@ def test_imported_contour_matches_parametric(hw, tmp_path):
     from bsep_sim.engine.analysis import build_contour
     con = build_contour(hw.config, hw.r_t)
     f = tmp_path / "contour.csv"
-    f.write_text("x_mm,r_mm\n" + "\n".join(f"{x * 1e3:.6f},{r * 1e3:.6f}" for x, r in zip(con.x[::2], con.r[::2])))
+    f.write_text("x_mm,r_mm\n" + "\n".join(f"{x * 1e3:.6f},{r * 1e3:.6f}" for x, r in zip(con.x[::2], con.r[::2])), encoding="utf-8")
     xr = read_contour_csv(f, "mm")
     assert len(xr) > 100
     h2 = freeze(hw.config, contour_csv=f, contour_unit="mm", name="imported")
@@ -204,7 +204,7 @@ def test_imported_contour_matches_parametric(hw, tmp_path):
     assert a.performance["mdot_total"] == pytest.approx(b.performance["mdot_total"], rel=3e-3)
     assert a.thermal["T_wg_max"] == pytest.approx(b.thermal["T_wg_max"], abs=25.0)
     bad = tmp_path / "bad.csv"
-    bad.write_text("x,r\n" + "\n".join(f"{i},{10 + i}" for i in range(12)))
+    bad.write_text("x,r\n" + "\n".join(f"{i},{10 + i}" for i in range(12)), encoding="utf-8")
     with pytest.raises(ValueError):
         read_contour_csv(bad)
 
@@ -260,9 +260,9 @@ def test_plan_files(hw, tmp_path):
     assert any("Pc above 40.0 bar" in a for a in r[1]["abort"]) and len(r[1]["go_rules"]) >= 3
     c = pl.to_csv(tmp_path / "p.csv")
     h = pl.to_html(tmp_path / "p.html")
-    rows = list(csv.DictReader(open(c)))
+    rows = list(csv.DictReader(open(c, encoding="utf-8")))
     assert len(rows) == 2 and "p_fuel_set_barg" in rows[0]
-    txt = h.read_text()
+    txt = h.read_text(encoding="utf-8")
     assert "Abort if" in txt and "@page" in txt
 
 

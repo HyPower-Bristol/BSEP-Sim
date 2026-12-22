@@ -90,7 +90,7 @@ def main():
     if not rows:
         raise SystemExit("no pure-component rows found")
     out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", newline="") as fh:
+    with open(out, "w", encoding="utf-8", newline="") as fh:
         fh.write(f"# Pure {compound} data extracted from NIST TRC ThermoML files in {src} by "
                  "tools/extract_thermoml.py. Experimental data, internal validation use.\n")
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))

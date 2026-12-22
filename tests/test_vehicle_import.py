@@ -17,7 +17,7 @@ import yaml
 from bsep_sim.flight import config as fc, vehicle_import as vi
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = yaml.safe_load((ROOT / "configs/flight_example.yaml").read_text())
+BASE = yaml.safe_load((ROOT / "configs/flight_example.yaml").read_text(encoding="utf-8"))
 
 ORK = """<?xml version='1.0' encoding='utf-8'?>
 <openrocket version="1.10" creator="test"><rocket><name>Hand rocket</name>
@@ -172,9 +172,9 @@ def test_server_import():
 def test_cli_vehicle(tmp_path, capsys):
     from bsep_sim import cli
     p, o = tmp_path / "x.CDX1", tmp_path / "o.yaml"
-    p.write_text(CDX)
+    p.write_text(CDX, encoding="utf-8")
     assert cli.main(["vehicle", str(p), "-o", str(o)]) == 0
-    assert "RASAero" in capsys.readouterr().out and yaml.safe_load(o.read_text())["body"]["nose_shape"] == "haack"
+    assert "RASAero" in capsys.readouterr().out and yaml.safe_load(o.read_text(encoding="utf-8"))["body"]["nose_shape"] == "haack"
     assert cli.main(["vehicle", str(ROOT / "README.md")]) != 0
 
 

@@ -16,7 +16,7 @@ from bsep_sim.flight import apogee as ap, atmosphere as atm, config as fc, engin
 
 ROOT = Path(__file__).resolve().parents[1]
 G0 = 9.80665
-RAW = yaml.safe_load((ROOT / "configs/flight_example.yaml").read_text())
+RAW = yaml.safe_load((ROOT / "configs/flight_example.yaml").read_text(encoding="utf-8"))
 
 
 def flight(**kw):
@@ -93,12 +93,12 @@ def test_separation_time_is_reported(res):
 
 def test_thrust_table_file(tmp_path):
     p = tmp_path / "t.csv"
-    p.write_text("# stand\nt_s,thrust_N,mdot_ox,mdot_fuel\n0,2000,0.6,0.4\n4,1000,0.3,0.2\n")
+    p.write_text("# stand\nt_s,thrust_N,mdot_ox,mdot_fuel\n0,2000,0.6,0.4\n4,1000,0.3,0.2\n", encoding="utf-8")
     h = eh.read_thrust(p, 0.003)
     assert (h.impulse, h.m_ox, h.m_fuel) == (6000.0, pytest.approx(1.8), pytest.approx(1.2)) and h.test_ambient_pa == 101325.0
     c = eh.apply(flight(), h)
     assert c.engine.thrust_sl == pytest.approx(1500.0) and c.engine.of == pytest.approx(1.5)
-    p.write_text("t_s,thrust_N\n0,1\n1,1\n")
+    p.write_text("t_s,thrust_N\n0,1\n1,1\n", encoding="utf-8")
     with pytest.raises(ValueError, match="missing column"):
         eh.read_thrust(p)
 
@@ -352,12 +352,12 @@ def test_best_mixture_agrees_with_a_scan_of_the_hand_formula(engine_dict):
 def test_cli_flight_with_an_engine(tmp_path, capsys):
     from bsep_sim import cli
     s, o = tmp_path / "s.csv", tmp_path / "o.csv"
-    s.write_text("t_s,pc_bar\n0,0\n0.3,40\n4,40\n4.2,0\n")
+    s.write_text("t_s,pc_bar\n0,0\n0.3,40\n4,40\n4.2,0\n", encoding="utf-8")
     y = tmp_path / "f.yaml"
     assert cli.main(["flight", str(ROOT / "configs/flight_example.yaml"), "--engine", str(ROOT / "configs/demo_3kN_40bar.yaml"), "--schedule", str(s), "--size-tanks",
                      "--mode", "3dof", "-o", str(o), "--save", str(y)]) == 0
     out = capsys.readouterr().out
-    assert "throttle schedule" in out and "oxidiser tank" in out and o.read_text().startswith("t_s,")
+    assert "throttle schedule" in out and "oxidiser tank" in out and o.read_text(encoding="utf-8").startswith("t_s,")
     assert cli.main(["flight", str(y)]) == 0                       # the saved config flies again
     assert cli.main(["flight", str(ROOT / "configs/flight_example.yaml"), "--profile", "transient"]) != 0
 

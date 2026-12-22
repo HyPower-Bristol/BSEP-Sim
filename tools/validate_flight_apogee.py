@@ -66,7 +66,7 @@ def run():
             rows.append(dict(case=name, placeholder_fins=fins, experimental_apogee_m=exp, implied_mass_kg=m,
                              note="diagnostic only: designation-derived rectangular thrust, placeholder fins, no tuning"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUT, "w", newline="") as fh:
+    with open(OUT, "w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
