@@ -14,7 +14,9 @@
   const ce = console.error.bind(console);
   console.error = (...a) => { note(a.map(x => x && x.stack ? x.stack.split('\n').slice(0, 3).join(' | ') : x).join(' ')); ce(...a); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const settle = async () => { await sleep(420); for (let i = 0; i < 40; i++) { if (engine.s.v1 === engine.s.v || !engine.s.valid.ok || engine.s.serverError) break; await sleep(100); } await sleep(80); };
+  const unshown = () => engine.s.serverError && CAE.A.mode === 'design' && !CAE.A.emb && !document.querySelector('#serverr');
+  const settle = async () => { await sleep(420); for (let i = 0; i < 40; i++) { if (engine.s.v1 === engine.s.v || !engine.s.valid.ok || engine.s.serverError) break; await sleep(100); } await sleep(80);
+    for (let i = 0; i < 20 && unshown(); i++) await sleep(50); };      // an error that has just come in has one second to reach the page
   const look = () => {
     const c = document.querySelector('#content'), ins = document.querySelector('#inspector');
     const t = (c ? c.innerText : '') + '\n' + (ins ? ins.innerText : '');
@@ -23,7 +25,7 @@
     if (m) note('TEXT ' + m[0].replace(/\n/g, ' '));
     /* a value the model cannot solve is answered by the banner on the page. Anything else from the server is a fault. */
     const er = engine.s.serverError;
-    if (er && (er.code === 'server' || (CAE.A.mode === 'design' && !CAE.A.emb && !document.querySelector('#serverr')))) note('SERVER ' + JSON.stringify(er).slice(0, 200));
+    if (er && (er.code === 'server' || unshown())) note('SERVER ' + JSON.stringify(er).slice(0, 200));
   };
   const closeDialogs = () => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Cancel' && b.offsetParent).forEach(b => b.click());
   const button = text => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text && b.offsetParent);
