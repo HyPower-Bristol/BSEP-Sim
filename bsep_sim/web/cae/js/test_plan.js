@@ -33,9 +33,17 @@
       const o = { label: 'fire ' + (i + 1), pc: r.pc, of: r.of, burn: r.burn, sequence: Object.assign({}, pl.seq) }; if (ap.eta_cstar) o.eta_cstar = ap.eta_cstar.value; if (ap.heat_factor) o.heat_factor = ap.heat_factor.value; return o; });
     return { fires, startup: pl.startup, fast: pl.fast };
   };
+  /* abort limits of one planned fire. The predicted value has its own column, so a prediction is never read as a limit */
+  const PRED = { pc: 'pc_bar', T_wg_max: 'T_wg_max', T_wc_max: 'T_wc_max', T_out: 'T_out_max', p_fuel_req: 'p_fuel_set_barg', p_ox_req: 'p_ox_set_barg', mdot_fuel: 'mdot_fuel', mdot_ox: 'mdot_ox', thrust: 'thrust_N' };
+  const abortVal = (l, v) => (!isNum(v) ? '-' : /^bar/.test(l.unit) ? kd('P', v * 1e5) + ' ' + ku('P') + l.unit.slice(3) : l.unit === 'K' ? kd(/margin/.test(l.key) ? 'dT' : 'T', v, 0) + ' ' + ku(/margin/.test(l.key) ? 'dT' : 'T') : l.unit === 'N' ? kd('F', v, 0) + ' ' + ku('F') : fmt(v, dig(v)) + (l.unit ? ' ' + H(l.unit) : ''));
+  const abortHTML = r => {
+    const ls = r.abort_limits || [], rest = (r.abort || []).filter(x => !/^Pc above/i.test(x) && !ls.some(l => x.replace(/^design check[^:]*: /i, '').toLowerCase().startsWith(l.name.toLowerCase() + (l.kind === 'min' ? ' below' : ' above'))));
+    return '<div class="sub2">' + H(r.label) + '</div>' + (ls.length ? '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>Abort if</th><th style="text-align:right">Limit</th><th style="text-align:right">Predicted</th><th>Source</th></tr>' + ls.map(l => '<tr><td class="sy">' + H(l.name) + (l.kind === 'min' ? ' below' : ' above') + (l.readable === false ? '<span class="tm-src">, not measured on the stand</span>' : '') + '</td><td class="v"><b>' + abortVal(l, l.limit) + '</b></td><td class="v">' + abortVal(l, r[PRED[l.key]]) + '</td><td class="tm-src">' + H(l.source || 'no source held') + '</td></tr>').join('') + '</table></div>' : '')
+      + (rest.length ? '<ul class="tm-flags">' + rest.map(x => '<li>' + H(x) + '</li>').join('') + '</ul>' : '');
+  };
   TM.nodes.T3 = {
     html: () => TM.page('<div id="t3Banner"></div>' + TM.card('sec-seq', 'test-plan', 'Sequence and planned fires', 'predicted at four heat loads each', '<div id="t3Plan"></div>')
-      + TM.card('sec-red', 'limit-defs', 'Red lines and aborts', 'each limit with its source; held values', '<div id="t3Red"></div>')
+      + TM.card('sec-red', 'limit-defs', 'Red lines and aborts', 'each limit beside the predicted value', '<div id="t3Red"></div>')
       + TM.card('sec-sens', 'sensors', 'Sensors', 'expected readings and where they sit', '<div id="t3Sens"></div><div id="t3Map"></div><div id="tcT3"></div>')
       + TM.card('sec-stand', 'stand-limits', 'Stand limits', 'AEL ICD AEDN-1904 issue 2', '<div id="t3Stand"></div>') + TM.card('sec-safe', 'test-safety', 'Safety', 'read before every fire', '<div id="t3Safe"></div>'),
       '<div class="panelbox"><div id="t3In"></div><div class="act" style="padding:6px 0"><button class="bt sm" id="plAdd">Add a fire</button><button class="bt sm" id="plDel">Remove last</button><button class="bt sm def" id="plRun">Build the plan</button></div><div class="hint" id="t3Msg"></div></div>'),
@@ -57,7 +65,7 @@
       /* red lines */
       const f = fireD(), lim = d && d.real_limits && d.real_limits.length ? d.real_limits.map(l => ({ name: l.name, limit: l.limit, caution: l.caution, source: l.source, kind: l.kind })) : (f && f.checks ? f.checks.map(c => ({ name: c.name, limit: c.limit, caution: c.caution, source: c.source, kind: c.kind, unit: c.unit })) : []);
       const fv = TM.fv;
-      q('#t3Red').innerHTML = lim.length ? '<table class="q tm-chk"><tr class="gh"><th>Red line</th><th style="text-align:right">Limit</th><th style="text-align:right">Caution</th><th>Source</th></tr>' + lim.map(l => '<tr><td class="sy">' + H(l.name) + '</td><td class="v"><b>' + fv(l, l.limit) + '</b></td><td class="v">' + fv(l, l.caution) + '</td><td class="tm-src">' + H(l.source || 'no source held') + '</td></tr>').join('') + '</table>' + (d ? '<ul class="tm-flags">' + [].concat(...d.rows.map(r => (r.abort || []).map(x => H(r.label + ': ' + x)))).slice(0, 12).map(x => '<li>' + x + '</li>').join('') + '</ul><div class="hint">Go or stop against the previous fire is listed per fire in the exported plan.</div>' : '') : '<div class="empty">Run Predict fire (T1) or build the plan to list the red lines.</div>';
+      q('#t3Red').innerHTML = lim.length ? '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>Red line</th><th style="text-align:right">Limit</th><th style="text-align:right">Caution</th><th>Source</th></tr>' + lim.map(l => '<tr><td class="sy">' + H(l.name) + '</td><td class="v"><b>' + fv(l, l.limit) + '</b></td><td class="v">' + fv(l, l.caution) + '</td><td class="tm-src">' + H(l.source || 'no source held') + '</td></tr>').join('') + '</table></div>' + (d ? d.rows.map(abortHTML).join('') + '<div class="hint">Go or stop against the previous fire is listed per fire in the exported plan.</div>' : '') : '<div class="empty">Run Predict fire (T1) or build the plan to list the red lines.</div>';
       /* sensors */
       this.sensors(f);
       if (C.tc) C.tc.render('t3');

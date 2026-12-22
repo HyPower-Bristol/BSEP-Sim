@@ -119,6 +119,30 @@
     return nodes;
   };
 
+  /* what a page must not say: that all is well while a structure check fails, or two different figures for the same thrust */
+  const thrusts = () => {
+    const out = {};
+    document.querySelectorAll('#content tr, #inspector tr').forEach(tr => {
+      const c = [...tr.children]; if (c.length < 2 || !tr.offsetParent) return;
+      const lab = c[0].innerText.trim(), f = c[1].querySelector('input'), v = num((f ? f.value : c[1].innerText).replace(/,/g, '').match(/-?[\d.]+/) || '');
+      if (/^(F|Thrust)(,.*)?$/i.test(lab) && isFinite(v)) (out[lab] = out[lab] || []).push(v);
+    });
+    return out;
+  };
+  window.__trust = async () => {
+    const base = JSON.stringify(engine.cfg), src = engine.s.src, seen = [];
+    const structure = () => CAE.state.stages.structure;
+    const wait = async f => { for (let i = 0; i < 600 && !f(); i++) await sleep(100); return f(); };
+    const visit = async (kind, check) => { for (const x of CAE.STATE.STAGES) { step = 'trust, ' + kind + ': ' + x.name; CAE.gotoStage(x.id); await settle(); await sleep(300); look(); check(x); seen.push('Trust, ' + kind + ': ' + x.name); } };
+    await visit('thrust', () => { const t = thrusts(), all = Object.values(t).flat(); if (all.some(v => Math.abs(v - all[0]) > 1e-3 * Math.abs(all[0]))) note('THRUST ' + JSON.stringify(t)); });
+    /* a closeout too thin for the coolant pressure */
+    const cfg = JSON.parse(base); cfg.structures = Object.assign({}, cfg.structures, { closeout_thickness: 1e-4 }); engine.load(cfg, src); CAE.gotoStage('structure');
+    if (!await wait(() => structure().status === 'fail')) note('STRUCTURE does not fail: ' + JSON.stringify(structure()));
+    else await visit('structure fails', x => { const p = document.querySelector('#ctx .pill').innerText; if (!/fail|structure/i.test(p) && !/^(Coming|Off|Optional|Not )/.test(p)) note('PILL reads ' + p); const b = document.querySelector('#banner'); if (b && /within|all limits/i.test(b.innerText)) note('BANNER reads ' + b.innerText); });
+    engine.load(JSON.parse(base), src); await settle();
+    return seen;
+  };
+
   /* every item of every menu, on each stage. Printing and opening another window are left out. */
   window.__menus = async stages => {
     const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the existing app)/;
