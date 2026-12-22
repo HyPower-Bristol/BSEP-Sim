@@ -13,7 +13,6 @@ Points above 50 MPa or within 10 K and 50 % in density of the EOS critical point
 
 import csv
 import sys
-import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +34,6 @@ def region(T, p_pa, rho=None):
 
 
 def main():
-    warnings.simplefilter("ignore")
     rows = []
     for name in ("ipa_thermoml_pure.csv", "ipa_density_extra.csv"):
         src = ROOT / "data/extracted/props" / name

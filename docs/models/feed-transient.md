@@ -115,3 +115,7 @@ No measured start, stop or shut-in line has been compared. All results on this p
 - Where the pressure falls to the vapour pressure it is held there and flagged. The pressure rise when the gap closes is not modelled, so the peak reported may be low.
 - Friction of the steady flow damps waves too little, so ringing after a stop lasts longer than in a real line.
 - A venturi is a plain loss, without its cavitating limit.
+
+## Code
+
+In `bsep_sim/`: `feed/transient.py` (start and stop), `feed/trapped.py` (shut-in liquid) and `feed/relief.py` (relief valve area).

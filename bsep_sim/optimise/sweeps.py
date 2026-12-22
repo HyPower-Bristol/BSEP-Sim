@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 import numpy as np
-import pandas as pd
 
 from bsep_sim.engine.config import EngineConfig
 
@@ -59,9 +58,6 @@ class SweepResult:
     current: dict | None = None
     notes: list = field(default_factory=list)
     hand: dict | None = None
-
-    def dataframe(self):
-        return pd.DataFrame(self.rows)
 
     def to_dict(self):
         return dict(kind=self.kind, title=self.title, axes=self.axes, columns=self.columns, rows=self.rows, optimum=self.optimum,
@@ -109,8 +105,9 @@ def _perf1(pid, pc, of, eps, frozen, pa, dfh, fuel_T, prop):
     mw, gam = c.get_Chamber_MolWt_gamma(Pc=pp, MR=of, eps=eps)
     isp_amb, _ = c.estimate_Ambient_Isp(Pc=pp, MR=of, eps=eps, Pamb=pa * cea.PSIA_PER_PA, frozen=fz)
     cstar = cs * cea.FT
-    p = SimpleNamespace(cstar=cstar, isp_vac=isp_vac, isp_amb=isp_amb, cf_amb=isp_amb * G0 / cstar, tc=tc * 5.0 / 9.0, mw_chamber=mw, gamma_chamber=gam)
-    return p, pc / c.get_PcOvPe(Pc=pp, MR=of, eps=eps, frozen=fz)
+    with np.errstate(divide="ignore", invalid="ignore"):           # CEA returns zeros where it finds no solution, point() refuses them
+        p = SimpleNamespace(cstar=cstar, isp_vac=isp_vac, isp_amb=isp_amb, cf_amb=isp_amb * G0 / cstar, tc=tc * 5.0 / 9.0, mw_chamber=mw, gamma_chamber=gam)
+        return p, pc / c.get_PcOvPe(Pc=pp, MR=of, eps=eps, frozen=fz)
 
 
 def _cea(cfg, pc, of, eps, frozen, pa):

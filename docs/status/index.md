@@ -21,7 +21,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
 | CFD and FEA | 0 | 2 | 0 | 3 | 2 |
 | Cooling and thermal | 2 | 6 | 7 | 5 | 1 |
-| Cross-cutting | 0 | 0 | 8 | 15 | 1 |
+| Cross-cutting | 0 | 1 | 10 | 12 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 8 | 5 | 4 | 8 |
@@ -34,7 +34,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
 | tools/ scripts that should become features | 2 | 1 | 2 | 5 | 0 |
-| **All** | **5** | **47** | **96** | **75** | **38** |
+| **All** | **5** | **48** | **98** | **72** | **38** |
 
 ## Learning and basic performance
 
@@ -348,16 +348,16 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | X09 | Import: AEL HDF5 (works), CSV (missing), DXF/CSV contour (missing), STL/STEP (missing), xlsx (missing), OpenFOAM results (works), RPA/RPL project (... | 2 Partial |  | No STL/STEP |
 | X10 | Export: CSV, DXF, YAML, JSON, report; PicoGK JSON and xlsx (tools only); Abaqus decks (tools only); STEP (missing); RPA/RPL-readable inputs (missing) | 3 Works, unchecked |  |  |
 | X11 | API and CLI parity: every capability reachable from Python, CLI and UI | 2 Partial |  | Parity not yet checked for every capability |
-| X12 | Docs: CLI list in README and `engine-api.md` complete | 2 Partial |  | README and engine-api.md not re-checked against fire, envelope, plan, compare-fire, extension, optimise, trade, serve |
+| X12 | Docs: CLI list in README and `engine-api.md` complete | 4 Verified | test:tests/test_cli_docs.py::test_the_command_lists_match_the_program |  |
 | X13 | Speed tiers: live (< 50 ms), fast (< 1 s), full (< 10 s), background (minutes) with progressive refinement | 3 Works, unchecked |  |  |
 | X14 | Warnings and trust labels: status per number, severity, source | 2 Partial |  | No status on every number |
 | X15 | Offline use at a test site (no internet, laptop only) | 3 Works, unchecked |  |  |
 | X16 | Accessibility: keyboard use, contrast, screen-reader labels, colour-blind safe, text >= 13 px | 2 Partial |  | No audit run |
 | X17 | Live recalculation from any input, including station count, no lookup tables | 3 Works, unchecked |  |  |
 | X18 | Job queue: cancel, background, notify, cached results keyed by config hash | 2 Partial |  | No global job list or notify |
-| X19 | Console script `bsep` installed; one-command start for new users | 2 Partial |  | Install editable again to get the script |
-| X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | partly built |
-| X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 2 Partial |  | Not run today |
+| X19 | Console script `bsep` installed; one-command start for new users | 3 Works, unchecked |  | The CI install job runs it in a fresh environment |
+| X20 | Windows/Mac/Linux, ARM and x86 parity | 2 Partial |  | The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build |
+| X21 | Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row | 3 Works, unchecked |  | docs/status/modules.csv, enforced for new modules. Older ones have gaps, mostly in the check column |
 | X22 | Scripting and automation API (RPA scripting equivalent) | 3 Works, unchecked |  |  |
 | X23 | Click-test of every page and control with a recorded result | 2 Partial |  | No stored run |
 | X24 | Every number links to its model page and source in the wiki | 2 Partial |  | Not per number |

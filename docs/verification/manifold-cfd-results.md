@@ -32,7 +32,7 @@ The averaging windows differ (m2's end time was cut from 3000 to 2500 to save ti
 
 ## BSEP prediction (written before any CFD number)
 
-Same geometry in the 1-D model: inlet ring only (the outlet ring is made large so it adds no loss), branch = porous-zone dp + Darcy friction over the 40 mm stub + K_in 0.5 on the stub dynamic head, K_out 0. Run at both tee-momentum bounds gamma 0 and 1; the two are physical bounds; they are no uncertainty estimate. A first version used the TC-A regen channel curve instead of the porous zone because the CFD geometry had not been confirmed; it was replaced after the CFD host described the as-built case, before any CFD result was seen, and is kept as `bsep_predictions_v0_superseded.csv`.
+Same geometry in the 1-D model: inlet ring only (the outlet ring is made large so it adds no loss), branch = porous-zone dp + Darcy friction over the 40 mm stub + K_in 0.5 on the stub dynamic head, K_out 0. Run at both tee-momentum bounds gamma 0 and 1; the two are physical bounds; they are no uncertainty estimate. A first version used the TC-A regen channel curve instead of the porous zone because the CFD geometry had not been confirmed; it was replaced after the CFD host described the as-built case, before any CFD result was seen, and is kept as `superseded/bsep_predictions_v0_superseded.csv`.
 
 ## Result
 

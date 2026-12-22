@@ -133,3 +133,7 @@ Inputs left blank or at an ideal value (regulator area, `dp_min`, droop, `collap
 - Loss coefficients are for fully turbulent flow through parts far enough apart not to interact.
 - No heat flow into lines, tanks or the bottle, and no vapour in the tank gas.
 - Velocity heads at bore changes are counted only where a bore change is listed.
+
+## Code
+
+In `bsep_sim/`: `feed/system.py` (budget, sizes and burn), `feed/network.py` (one line), `feed/losses.py` (each part's loss), `feed/gas.py` (pressurant), `feed/spec.py` (inputs) and `feed/example.py` (the made-up example).

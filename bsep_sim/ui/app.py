@@ -56,8 +56,8 @@ DEPOSIT_UM = 30.0       # the 30 um silica layer case
 
 # --- worker functions (run in a process pool; return picklable data only) ------------------------------------------
 def _engine(data):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine.analysis import analyze
     return analyze(EngineConfig.model_validate(data))
 
@@ -68,8 +68,8 @@ def _engine_summary(data):
 
 
 def _flight(data):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     import numpy as np
     from bsep_sim.flight.config import fly
     cfg = FlightConfig.model_validate(data)
@@ -84,8 +84,8 @@ def _flight(data):
 
 
 def _transient(res, tdata):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine import analysis
     if not hasattr(analysis, "transient"):
         raise RuntimeError("engine API analysis.transient is not available in this build")
@@ -508,8 +508,8 @@ RUNS = ROOT / "runs"
 
 def _report(data, band, transient):
     """Worker: the same bsep_sim.report.build + document.write as `bsep report`; returns the report folder name."""
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.report import build
     from bsep_sim.report.document import write
     cfg = EngineConfig.model_validate(data)

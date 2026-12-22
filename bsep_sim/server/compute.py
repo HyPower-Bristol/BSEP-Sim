@@ -15,17 +15,17 @@ import hashlib
 import json
 import math
 import time
-import warnings
 from collections import OrderedDict
 
 import numpy as np
 
+from bsep_sim import quiet
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
-warnings.filterwarnings("ignore")
+quiet.known()
 
 T_STRENGTH_END = 1255.0     # K, end of the held IN718 tensile data (docs/sources/structures/in718-above-1255K.md)
 T_MELT = 1533.0             # K, IN718 start of melting
@@ -501,7 +501,7 @@ def _circuit_payload(res, i, c):
                 x_range_mm=[v * 1e3 for v in c["x_range"]], dp_manifold=c.get("dp_manifold"), legs=legs)
 
 
-def tier2(cfg: EngineConfig, options=None, quant_info=None):
+def tier2(cfg: EngineConfig, options=None):
     """The cooling march and everything computed from it."""
     opt = options or {}
     t0 = time.perf_counter()

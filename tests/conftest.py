@@ -6,8 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from bsep_sim.textio import ROOT, private_data
+
 # Team-private test data (other R2S teams' AEL files and their reductions) is not in the public repository.
-PRIVATE = (Path(__file__).resolve().parents[1] / "data" / "r2s_drive").is_dir()
+# BSEP_DATA_PRIVATE says where it is. Without the setting, the repository's own data/ folder is tried.
+PRIVATE = (private_data() / "r2s_drive").is_dir()
+DATA = (ROOT / "data").is_dir()          # the public tables the validation tests compare with, in every clone
 
 
 @pytest.fixture(scope="session")
@@ -27,9 +31,8 @@ def tca_split():
 
 
 def pytest_collection_modifyitems(config, items):
-    if PRIVATE:
-        return
-    skip = pytest.mark.skip(reason="needs team-private test data (data/r2s_drive), not in the public repository")
-    for item in items:
-        if "needs_private_data" in item.keywords:
-            item.add_marker(skip)
+    for mark, present, reason in (("needs_private_data", PRIVATE, "needs team-private test data (set BSEP_DATA_PRIVATE), not in the public repository"),
+                                  ("needs_data", DATA, "needs the repository's data/ folder")):
+        for item in items:
+            if not present and mark in item.keywords:
+                item.add_marker(pytest.mark.skip(reason=reason))

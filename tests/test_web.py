@@ -511,6 +511,7 @@ def _post_raw(port, path, data, ctype="application/octet-stream"):
         return e.code, json.loads(e.read())
 
 
+@pytest.mark.needs_data
 def test_upload_lands_only_under_data_uploads_and_only_for_fire_files(server):
     from bsep_sim.server import inputs
     made = []

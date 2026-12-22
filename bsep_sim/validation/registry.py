@@ -19,6 +19,8 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from bsep_sim.textio import private_data
+
 ROOT = Path(__file__).resolve().parents[2]
 STATUSES = ("VERIFIED", "VALIDATED-WITH-RESIDUAL", "CROSS-CHECKED", "PENDING", "BLOCKED", "FAILED")
 KINDS = ("verification", "validation", "cross-code")
@@ -137,8 +139,13 @@ def bartz_jpl(root):
                  median_by_band=band.to_dict(), n_by_band=nb, median_region_x_band=grid, n=len(d)))
 
 
+def _private(root):
+    """The folder holding validation/r2s26_*.csv: under `root` for a copy of the repository, else where BSEP_DATA_PRIVATE says."""
+    return private_data() if Path(root) == ROOT else Path(root) / "data"
+
+
 def r2s26_steady(root):
-    files = sorted((Path(root) / "data/validation").glob("r2s26_*_blind.csv"))
+    files = sorted((_private(root) / "validation").glob("r2s26_*_blind.csv"))
     if not files:
         return "PENDING", "files absent: data/validation/r2s26_*_blind.csv", {"missing": ["r2s26_*_blind.csv"]}
     per, skipped, allr = {}, [], []
@@ -163,10 +170,10 @@ def r2s26_steady(root):
 
 def ipsa_transient(root):
     f = "data/validation/r2s26_ipsa_transient.csv"
-    r = _need(root, [f])
-    if r:
-        return r
-    d = read_csv(Path(root) / f)
+    p = _private(root) / "validation/r2s26_ipsa_transient.csv"
+    if not p.exists():
+        return "PENDING", f"files absent: {f}", {"missing": [f]}
+    d = read_csv(p)
     ratio = _col(d, "ratio", f)
     if d.empty:
         return "PENDING", "file present but empty", {}

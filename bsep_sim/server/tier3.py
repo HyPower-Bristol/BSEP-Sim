@@ -18,6 +18,7 @@ import numpy as np
 from bsep_sim.engine import analysis as an
 from bsep_sim.materials.registry import NoData
 from bsep_sim.server import compute, inputs, prep
+from bsep_sim.textio import data_name, input_file, private_data
 
 
 class NotAvailable(RuntimeError):
@@ -481,8 +482,8 @@ def after_fire(cfg, p, ctx):
     prediction and infer what it says (engine.offdesign.compare_fire); with `next`, re-predict a planned fire with the inferred values."""
     from bsep_sim.engine import offdesign as od
     rel = str(p.get("path") or "")
-    f = (inputs.ROOT / rel).resolve()
-    if inputs.DATA.resolve() not in f.parents or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
+    f = input_file(rel, working_dir=False).resolve()
+    if not inputs.in_data(f) or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
         raise inputs.InputError([dict(path="path", message="choose a .csv or .h5 file inside the data/ folder")])
     p_amb = float(p.get("p_amb", 101325.0))
     label = str(p.get("label") or f.stem)[:80]
@@ -510,8 +511,8 @@ def ael_channels(cfg, p, ctx):
     """The channels of one AEL HDF5 file under data/ (id, recorded name, units), for the channel-mapping step of After the fire."""
     from bsep_sim.data import ael
     rel = str(p.get("path") or "")
-    f = (inputs.ROOT / rel).resolve()
-    if inputs.DATA.resolve() not in f.parents or not f.is_file() or f.suffix.lower() not in (".h5", ".hdf5"):
+    f = input_file(rel, working_dir=False).resolve()
+    if not inputs.in_data(f) or not f.is_file() or f.suffix.lower() not in (".h5", ".hdf5"):
         raise inputs.InputError([dict(path="path", message="choose an .h5 file inside the data/ folder")])
     try:
         with ael.AELFile(f) as a:
@@ -528,12 +529,12 @@ def datafiles(cfg, p, ctx):
     q = str(p.get("q") or "").lower()
     out = []
     if p.get("fires"):          # the measured fires themselves: AEL files of the team test days and the reduced test tables
-        for root, dirs, files in os.walk(inputs.DATA / "r2s_drive"):
+        for root, dirs, files in os.walk(private_data() / "r2s_drive"):
             dirs[:] = [d for d in dirs if not d.startswith(".")]
-            out += [os.path.relpath(os.path.join(root, fn), inputs.ROOT) for fn in files if not fn.startswith(".") and fn.lower().endswith((".h5", ".hdf5"))]
-        val = inputs.DATA / "validation"
-        out += [os.path.relpath(os.path.join(val, fn), inputs.ROOT) for fn in (os.listdir(val) if val.is_dir() else []) if fn.endswith("_tests.csv") and not fn.startswith(".")]
-        return dict(task="datafiles", files=sorted(out))
+            out += [data_name(os.path.join(root, fn)) for fn in files if not fn.startswith(".") and fn.lower().endswith((".h5", ".hdf5"))]
+        for val in {inputs.DATA / "validation", private_data() / "validation"}:
+            out += [data_name(val / fn) for fn in (os.listdir(val) if val.is_dir() else []) if fn.endswith("_tests.csv") and not fn.startswith(".")]
+        return dict(task="datafiles", files=sorted(set(out)))
     for root, dirs, files in os.walk(inputs.DATA):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("literature", "extracted", "external", "h5_index", "gas_side", "ntrs")]
         for fn in files:
@@ -888,8 +889,8 @@ def stability(cfg, p, ctx):
 
 def flight(cfg, p, ctx):
     """Vehicle flight to apogee (flight.config.fly) on the flight config given in params.flight; independent of the engine config."""
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.flight.config import FlightConfig, fly
     from pydantic import ValidationError
     try:

@@ -40,11 +40,12 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
+from bsep_sim.textio import WORK
 
 G0 = 9.80665
 P_STD = 101325.0
 BAR = 1e5
-CACHE_DIR = Path(__file__).resolve().parents[2] / "runs" / "cache"
+CACHE_DIR = WORK / "runs" / "cache"
 
 
 class _M(BaseModel):
@@ -2276,17 +2277,6 @@ def repredict(hw: Hardware, setting: FireSetting, inferred: Inferred, **kw) -> F
     return pred
 
 
-def combine_inferred(items: list[Inferred]) -> Inferred:
-    """Several single-fire inferences -> one: eta_c* as (Pc not stored: use the per-fire values) mean; heat factor from
-    the latest fire. Kept simple on purpose: the source label lists every fire."""
-    if not items:
-        raise ValueError("nothing to combine")
-    last = items[-1]
-    return Inferred(source=" + ".join(i.source for i in items), heat_factor=last.heat_factor, heat_method=last.heat_method,
-                    eta_cstar=float(np.mean([i.eta_cstar for i in items if i.eta_cstar])) if any(i.eta_cstar for i in items) else None,
-                    cda_fuel=last.cda_fuel, cda_ox=last.cda_ox, flags=sum((i.flags for i in items), []))
-
-
 # --- command line (bsep fire | envelope | compare-fire | plan) --------------------------------------------------------
 
 def load_hardware(path) -> Hardware:
@@ -2505,7 +2495,7 @@ def cli_main(a) -> int:
 
 def add_cli(sub):
     """Register the test-day subcommands on a bsep argparse subparsers object."""
-    def common(p, press=True):
+    def common(p):
         p.add_argument("hardware", help="as-built engine file (.yaml) or an engine config (frozen on the spot)")
         p.add_argument("--p-amb", type=float, default=None, help="ambient pressure, bar abs (default 1.01325)")
         p.add_argument("--fuel-T-c", type=float, default=None, help="fuel temperature, degC")

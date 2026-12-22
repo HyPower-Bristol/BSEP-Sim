@@ -36,7 +36,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
 | CFD and FEA | 0 | 2 | 0 | 3 | 2 |
 | Cooling and thermal | 2 | 6 | 7 | 5 | 1 |
-| Cross-cutting | 0 | 0 | 8 | 15 | 1 |
+| Cross-cutting | 0 | 1 | 10 | 12 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
 | Engine designer: sizing, contour, performance | 0 | 8 | 5 | 4 | 8 |
@@ -49,12 +49,13 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
 | tools/ scripts that should become features | 2 | 1 | 2 | 5 | 0 |
-| **All** | **5** | **47** | **96** | **75** | **38** |
+| **All** | **5** | **48** | **98** | **72** | **38** |
 <!-- status:end -->
 
 ## Install
 
-Python 3.12 and git. From a terminal:
+Python 3.12 and git, and on macOS and Linux a Fortran compiler (`brew install gcc` or `sudo apt-get install gfortran`).
+[The install guide](docs/install.md) covers ARM machines. From a terminal:
 
 ```bash
 git clone https://github.com/HyPower-Bristol/BSEP-Sim.git
@@ -80,8 +81,8 @@ pip install -e ".[ui,desktop,docs,dev]"
 mkdocs build
 ```
 
-The last line builds the wiki that the app opens from its Wiki button (about 5 s). The install is editable (`-e`)
-because the models read their tables from `data/` in the clone.
+The last line builds the wiki that the app opens from its Wiki button (about 5 s). The install is editable (`-e`),
+so changes you make in the clone take effect at once.
 
 This installs the latest version on `main`. To install a release, clone its tag. The releases are listed on the
 [releases page](https://github.com/HyPower-Bristol/BSEP-Sim/releases).
@@ -148,10 +149,35 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep shutdown CONFIG --lag 0 2 --hold 1 20 40` | Shutdown cases: fuel lag (s) × jacket-outlet back-pressure hold (bar abs). |
 | `bsep band CONFIG` | Held-out residual band on the cooling result. |
 | `bsep injector CONFIG [--elements 3 4 6]` | Swirl injector sizing at the design point, the re-size to the friction model, and the held Cd residuals. |
+| `bsep coldflow CONFIG POINTS` | Reduces cold-flow test points to a measured CdA and compares it with the design. |
+| `bsep orifice [options]` | Plain orifice sizing for any fluid. Needs no config. |
+| `bsep feed CONFIG` | Pressure-fed supply: line, valve and bottle sizes, pressure budget and burn. |
+| `bsep cfd list` | OpenFOAM cases: `list`, `predict`, `write`, `run`, `status` and `results`. OpenFOAM is installed separately. |
+| `bsep cad CONFIG` | Lists, builds and checks the printable parts. Building needs .NET and PicoGK. |
+| `bsep datasheet CONFIG` | One-page datasheet as HTML and PDF. |
+| `bsep handcalc CONFIG` | Hand calculations beside the simulation: hand value, simulated value, ratio and status. |
+| `bsep mass CONFIG` | Dry mass, metal and jacket volumes, trapped coolant, fill and purge time. |
+| `bsep tc CONFIG --x MM --depth MM` | What a thermocouple in the wall reads against the hot-wall temperature. |
+| `bsep throttle CONFIG --pc 40 30 20` | The same hardware at other chamber pressures (bar). |
+| `bsep sensitivity CONFIG` | Change in each output for a small change in each input, one at a time. |
+| `bsep preset PRESET ...` | Resizes a design, or fits an existing injector into a new chamber. |
+| `bsep export CONFIG` | Contour and cooling channels as CSV and DXF. |
+| `bsep sweep CONFIG [--kind of]` | Ideal performance over O/F, chamber pressure or area ratio. |
+| `bsep optimise STUDY` | Runs the optimiser on a study file. |
+| `bsep trade STUDY` | Table of the study's variables on a grid. |
+| `bsep fire HARDWARE` | Predicts a fire on built hardware from any two of chamber pressure, O/F, flows and delivery pressures. |
+| `bsep envelope HARDWARE` | Map of what built hardware allows over chamber pressure and O/F. |
+| `bsep plan HARDWARE` | Test plan: set-points, expected readings, abort limits. CSV and printable HTML. |
+| `bsep compare-fire HARDWARE MEASURED` | Compares a measured fire with the prediction. |
+| `bsep extension HARDWARE` | Nozzle extension, cut-back or swap on built hardware: thrust and Isp against altitude. |
 | `bsep verify [--csv P] [--md P]` | Verification registry: every cross-check and its status. |
 | `bsep schema` | The config JSON schema: every key, unit, default and description. |
+| `bsep migrate FILE [--write]` | Upgrades an older design file to the current schema. |
 | `bsep app` | The app in a desktop window. |
 | `bsep serve [--port N]` | The app's local server only. Open `http://127.0.0.1:8765/cae/`. |
+| `bsep ui [--port N]` | The older browser interface. |
+
+`bsep COMMAND -h` lists every option of a command.
 
 A config error (a misspelt key, a missing required key or a bad value) prints one line per problem and exits with
 code 2. A model that cannot solve (a jacket that cannot pass the flow, for example) prints its own message and exits

@@ -774,8 +774,8 @@ def _fig414():
     global _FIG414
     if _FIG414 is None:
         import csv
-        from pathlib import Path
-        p = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19710019929_Fig4-14_parabola_wall_angles.csv"
+        from bsep_sim.textio import TABLES
+        p = TABLES / "nozzle/19710019929_Fig4-14_parabola_wall_angles.csv"
         rows = [r for r in csv.reader(l for l in p.read_text(encoding="utf-8").splitlines() if not l.startswith("#"))]
         _FIG414 = {(int(r[0]), float(r[1])): (float(r[2]), float(r[3])) for r in rows[1:]}
     return _FIG414
@@ -1080,7 +1080,7 @@ def evaluate_extension(hw, change: NozzleChange, setting=None, *, pred=None, op:
     nn = None
     if compare_new and change.kind == "extend":
         try:
-            nn = _new_nozzle(hw, op, gas, geo.eps_new, l_frac_new, losses, tw_old, new, base)
+            nn = _new_nozzle(hw, op, gas, geo.eps_new, l_frac_new, losses, tw_old, new)
             models["new nozzle (same area ratio)"] = nn["model"]
         except ValueError as e:
             nn = dict(note=f"not compared: {e}")
@@ -1322,7 +1322,7 @@ def _flow_flags(geo, op, gas, joint):
     return out
 
 
-def _new_nozzle(hw, op, gas, eps, l_frac, losses, tw_old, ext_model, base_model):
+def _new_nozzle(hw, op, gas, eps, l_frac, losses, tw_old, ext_model):
     con, (thn, the) = new_bell_contour(hw, eps, l_frac)
     lam = perf_mod.divergence_efficiency_sp125(l_frac, eps)
     m = NozzleModel(con, op, lam, losses=losses, tw_over_t0=tw_old, gas=gas, label="new nozzle")

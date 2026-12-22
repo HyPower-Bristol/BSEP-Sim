@@ -86,12 +86,6 @@ def dlncstar_dlnR(of, cstar_of, rel_step=0.01):
     return (math.log(cstar_of(of + h)) - math.log(cstar_of(of - h))) / (math.log(of + h) - math.log(of - h))
 
 
-def injector_exponent(mdot_of_dp, dp, rel_step=1e-3):
-    """a = dln mdot/dln dP of an injector circuit; mdot_of_dp is a callable (e.g. wraps swirl.analyze)."""
-    h = dp * rel_step
-    return (math.log(mdot_of_dp(dp + h)) - math.log(mdot_of_dp(dp - h))) / (math.log(dp + h) - math.log(dp - h))
-
-
 @dataclass(frozen=True)
 class Gains:
     A_o: float
@@ -182,10 +176,6 @@ def single_lag_critical_tau(K, theta_g):
     wth = math.sqrt(K * K - 1.0)
     w = wth / theta_g
     return (math.pi - math.atan(wth)) / w
-
-
-def single_lag_frequency_for_tau(theta_g, tau):
-    return single_lag_neutral(theta_g, tau)[1]
 
 
 # ---------------------------------------------------------------------------------------------------------
