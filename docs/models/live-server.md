@@ -120,6 +120,20 @@ A wrong input gives status 422 with the field and the reason. Values that are no
 
 The limits on wall temperature and on printed sizes are settings, and no model predicts them. They are in `DEFAULT_LIMITS` in `bsep_sim/server/compute.py`, each with its source. Send your own in `options.limits`.
 
+## Code
+
+| Module | What it does |
+|---|---|
+| `bsep_sim/server/app.py`, `bsep_sim/server/compute.py` | the server and the first two steps |
+| `bsep_sim/server/quantities.py` | states of the design quantities |
+| `bsep_sim/server/prep.py` | wall section, flow grid and wall paths for the views |
+| `bsep_sim/server/feed_tasks.py`, `bsep_sim/server/igniter_tasks.py`, `bsep_sim/server/st_vehicle.py` | tasks of the Feed, Igniter and Vehicle stages |
+| `bsep_sim/server/stand_tasks.py` | tasks of the test stand |
+| `bsep_sim/server/cad_tasks.py` | printable parts |
+| `bsep_sim/server/cae_studies.py` | tasks of the Studies tab |
+| `bsep_sim/server/cfd_jobs.py`, `bsep_sim/server/cfd_tasks.py` | OpenFOAM jobs, and the fast flow and sector solvers |
+| `bsep_sim/server/wiki.py` | this manual |
+
 <a id="not-wired-yet"></a>
 <a id="the-wiki"></a>
 <a id="added-for-the-browser-app"></a>

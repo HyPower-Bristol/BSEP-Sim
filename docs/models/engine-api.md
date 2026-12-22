@@ -65,6 +65,8 @@ An unknown field or a value of the wrong kind is refused with the name of the fi
 | Contour | `bsep_sim/geometry/contour.py` |
 | Stress at each station | `bsep_sim/structures/station.py`, `bsep_sim/structures/life.py` |
 | Band of errors seen on other engines | `bsep_sim/engine/band.py` |
+| Hand calculations and the verification registry | `bsep_sim/validation/handcalc.py`, `bsep_sim/validation/registry.py` |
+| The older interface | `bsep_sim/ui/app.py`, `bsep_sim/ui/form.py` |
 
 A cooling circuit can cover part of the engine, and several can use different coolants. The layout `single` is one pass. `up_and_back` sends the coolant through half the channels and returns it through the others.
 
