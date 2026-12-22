@@ -1,55 +1,56 @@
-# Schema versions and migration of old files
+---
+no_source: "the page describes a file format"
+facts:
+  Gives: How design files carry a version, and how to bring an old one up to date
+  features: [X04]
+  Command line: "`bsep migrate`, `bsep schema`"
+  Code: "`bsep_sim/engine/migrate.py`, `bsep_sim/engine/hardware.py`, tests in `tests/test_schema.py`"
+moved:
+  update-a-file: [bsep-migrate]
+---
+# File versions
 
-**Code:** `bsep_sim/engine/migrate.py`; `schema_version` fields in `engine/config.py` (`EngineConfig`) and `engine/hardware.py` (`Hardware`); command `bsep migrate`. **Tests:** `tests/test_schema.py`. **Capability:** X04.
+Every design file and every as-built engine file has a `schema_version`. A file without one is version 0. The current version is 2 for both.
 
-## Versions
+<a id="what-loading-does"></a>
+## Open an old file
 
-A design config (`configs/*.yaml`) and an as-built engine file (`*.hardware.yaml`) each carry an integer `schema_version`. The hardware file also keeps its `format: bsep-as-built-engine/1` tag, and the design block inside it (`config:`) has its own `schema_version`. A file with no `schema_version` is version 0. Current versions: design config 2, hardware 2.
+The software reads an old file and brings it up to date in memory. The command line lists every change once, and the app writes the same list to its message area. The file on disk stays as it is until you save or migrate it. An update never changes a number.
 
-| Version | Meaning |
-|---|---|
-| 0 | Files written before versioning: no `schema_version`. |
-| 1 | Release 0.1.0-alpha.1. Adds `schema_version`. Nothing else differs: every field, default and unit is as in version 0. |
-| 2 | After release 0.1.0-alpha.1. New optional fields: injector element types, face layout, finished injector, high-frequency screen, `cd_source`, `feed_system`, and `limits.T_wg_ceiling` of the hardware file. No field was removed or renamed and no default changed. |
+These files are refused, with the reason:
 
-A version is raised in the first change after a release that adds or alters a field. The released program then refuses the newer file by its number. `tests/test_schema.py` compares every field with the list of the last release (`tests/data/release-0.1.0-alpha.1/fields.json`) and fails when a field goes, a default changes or a field is added without a higher version.
+- a file of a newer version: "this file was saved by a newer version of BSEP-Sim (schema version 3, this program reads up to 2). Update BSEP-Sim to open it"
+- a file with a key that the schema does not know
+- a file with a key given twice in one block. Plain YAML would keep the last one and drop the first without a word
+- a `limits` entry with a key that nothing reads, such as `maxx`, or an unknown `limits_profile`
 
-## What loading does
+## Update a file
 
-`io.load` (design configs), `Hardware.load` and the app upgrade an older file in memory by the steps below. The command line lists every change on stderr, once per file and process, and the app writes the same list to its log. The file on disk is not touched until it is saved or migrated.
+```bash
+bsep migrate my_engine.yaml            # show what would change
+bsep migrate my_engine.yaml --write    # change it, and keep the old one as my_engine.yaml.bak
+```
 
-- A file of a newer version is refused: "this file was saved by a newer version of BSEP-Sim (schema version 3, this program reads up to 2). Update BSEP-Sim to open it".
-- A key that the schema does not know is refused with its name.
-- A key given twice in one block is refused with its line. Plain YAML would keep the last one and drop the first without a word.
-- A dict given straight to `EngineConfig.model_validate` (the optimiser) is not migrated. It takes the current version by default.
-- A design saved by the app carries the current version.
+If only the version number is added, comments and layout stay. If the structure changes, comments are lost from the new file and remain in the `.bak` copy.
 
-Upgrade steps change structure only, never a number, so the results of an old file and of its migrated copy are identical (`tests/test_schema.py`; TC-A `bsep run` summary, flags, stations and contour files are byte-identical, the manifest gains only the `schema_version` line).
+<a id="versions"></a>
+<a id="migration-rules"></a>
+## What each version changed
 
-## Migration rules
-
-| From | Rule | Recorded as |
+| From | To | Change |
 |---|---|---|
-| 0 | `cooling` given as a single mapping becomes a one-circuit list (the form the schema reads) | `cooling: a single mapping became a one-circuit list` |
-| 0 | `schema_version: 1` is added (design config, hardware file, and the config inside a hardware file) | `schema_version 0 -> 1`, `config.schema_version 0 -> 1` |
-| 1 | `limits.T_wg_max` stays in the file. When it is above the value held for the liner, or was given for another material, it is no longer used ([hot-wall limit](test-day.md#hot-wall-limit)) | `limits.T_wg_max is kept in the file and read in another way: ...` |
-| 1 | `schema_version: 2` replaces the old number (design config, hardware file, and the config inside a hardware file) | `schema_version 1 -> 2`, `config.schema_version 1 -> 2` |
+| 0 | 1 | `cooling` given as one block becomes a list with one circuit |
+| 0 | 1 | `schema_version` is added |
+| 1 | 2 | A `limits.T_wg_max` above the value held for the liner, or given for another material, stays in the file and is no longer used ([hot-wall limit](test-day.md#hot-wall-limit)). The list of changes says so |
+| 1 | 2 | New optional fields. No field was removed or renamed and no default changed |
 
-Ranges that became tighter after release 0.1.0-alpha.1. A value outside them is refused with its range: `injector.cone_ox_deg` 1 to 179, `injector.n_elements` up to 1000, `injector.n_inlets_ox` and `n_inlets_fuel` up to 60, `orifice_injector.cd_ox` and `cd_fuel` from 0.001, `orifice_injector.n_holes_ox` and `n_holes_fuel` up to 100,000. Also refused by name since then: a key of a `limits` entry that nothing reads, such as `maxx`, and an unknown `limits_profile`. The app of that release dropped such a key without a word.
+Version 1 is release 0.1.0-alpha.1. Some ranges became tighter after it, and a value outside is refused with its range: `injector.cone_ox_deg` 1 to 179, `injector.n_elements` up to 1000, `injector.n_inlets_ox` and `n_inlets_fuel` up to 60, `orifice_injector.cd_ox` and `cd_fuel` from 0.001, `orifice_injector.n_holes_ox` and `n_holes_fuel` up to 100,000. The times of the `transient` block have an upper end too (`ox_lead`, `pc_ramp`, `burn`, `shutdown_ramp`, `fuel_lag`, `t_after`): 3600 s.
 
-Not migrated, on purpose, because the two forms are different models and a rename would change results: `roof_gable_deg` (one wall turned into a gable, steady march only) and `roof_overhang_deg` (roof shaped along the engine; needs a helix angle). Both remain valid; `roof_overhang_deg` replaces `roof_gable_deg` only where a helix is set. Defaults added later (`fuel_water`, `orifice_injector`, the `structures` survival fields, liner names) need no rule: a file that lacks them gets the default, which is the old behaviour. Add a step to `migrate._CONFIG_STEPS` (or `_HARDWARE_STEPS`) with the next version number when a field is renamed or its meaning changes.
+New fields need no update. A file without them gets the default.
 
-## bsep migrate
+<a id="files-checked"></a>
+The example files of release 0.1.0-alpha.1 are kept in `tests/data/release-0.1.0-alpha.1/`. The tests open each one, and compare every entry and the resulting model with its migrated copy.
 
-```
-bsep migrate FILE            # list the changes and the diff; writes nothing
-bsep migrate FILE --write    # write the migrated file, original kept as FILE.bak (or .bak2 when that is taken)
-```
+A version is raised in the first change after a release that adds or alters a field. `tests/test_schema.py` compares the fields with those of the last release and fails when the version was not raised.
 
-When only version stamps are added, the lines are inserted into the original text, so comments and layout are kept. When a rule changed structure, the file is rewritten from the parsed data and its comments are lost (stated in the output; the `.bak` has them). A file already at the current version, or a flight config, is reported and left alone.
-
-## Files checked
-
-The example designs and the hardware file as they were in release 0.1.0-alpha.1 are kept in `tests/data/release-0.1.0-alpha.1/` and never edited. Each opens, keeps every entry and gives the same model as its migrated copy. For the demo and the E4-like engine the results and flags are identical too. The files in `configs/` were migrated to version 2.
-
-`configs/flight_example.yaml` is a flight config with its own schema and has no version.
+`roof_gable_deg` and `roof_overhang_deg` look alike and are left alone. The first makes one pointed roof everywhere. The second shapes the roof along the engine and needs a helix.

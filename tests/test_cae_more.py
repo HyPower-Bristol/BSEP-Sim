@@ -11,7 +11,7 @@ from test_web import _get
 
 ROOT = Path(__file__).resolve().parents[1]
 CAE = ROOT / "bsep_sim" / "web" / "cae"
-MINE = ["st_inj.js", "st_feed.js", "st_make.js", "st_vehicle.js", "st_nozzle_ext.js", "responsive.js"]
+MINE = ["st_inj.js", "st_feed.js", "st_make.js", "st_vehicle.js", "st_nozzle_ext.js", "st_extension.js", "responsive.js"]
 
 
 def _js(name):

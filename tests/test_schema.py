@@ -188,7 +188,8 @@ def test_fields_since_the_release():
         ranges = ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "enum")
         moved = {k.removeprefix("config.") for k in was if not skip(k) and any(was[k].get(r) != now[k].get(r) for r in ranges if r != "enum" or not set(was[k].get(r, [])) <= set(now[k].get(r, [])))}
         assert moved == {"injector.cone_ox_deg", "injector.n_elements", "injector.n_inlets_ox", "injector.n_inlets_fuel", "orifice_injector.cd_ox",
-                         "orifice_injector.cd_fuel", "orifice_injector.n_holes_ox", "orifice_injector.n_holes_fuel"}, "write a tighter range into docs/models/schema.md"
+                         "orifice_injector.cd_fuel", "orifice_injector.n_holes_ox", "orifice_injector.n_holes_fuel",
+                         *(f"transient.{k}" for k in ("ox_lead", "pc_ramp", "burn", "shutdown_ramp", "fuel_lag", "t_after"))}, "write a tighter range into docs/models/schema.md"
         if set(now) - set(was):
             assert version > was["schema_version"]["default"], "fields were added since the release: raise the version"
 

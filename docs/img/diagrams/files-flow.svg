@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 262" font-family="Helvetica Neue,Arial,sans-serif"><title>Files read and written by the commands</title>
+<path d="M12.0,92.0h168.0v80.0h-168.0Z" style="fill:var(--surf,#fff);stroke:var(--card-line,#6d7178);stroke-width:1"/>
+<path d="M12.0,92.0h168.0v24.0h-168.0Z" style="fill:var(--head,#eef0f4);stroke:var(--card-line,#6d7178);stroke-width:1"/>
+<text x="21.0" y="108.0" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:600">Engine file</text>
+<text x="21.0" y="133.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">configs/NAME.yaml</text>
+<text x="21.0" y="149.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">SI units</text>
+<text x="21.0" y="165.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">saved by the app, too</text>
+<path d="M180,134H212V36.0H238" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M232,32.0l8,4l-8,4Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M240.0,20.0h116.0v32.0h-116.0Z" style="fill:var(--bt-lo,#e3e3e6);stroke:var(--bt-line,#7d8087);stroke-width:1"/>
+<text x="298.0" y="40.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">bsep run</text>
+<path d="M356,36.0H384" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M380,32.0l8,4l-8,4Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M388.0,14.0h380.0v44.0h-380.0Z" style="fill:var(--surf,#fff);stroke:var(--card-line,#6d7178);stroke-width:1"/>
+<text x="398.0" y="32.0" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:600">runs/NAME/</text>
+<text x="398.0" y="49.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">summary.json, stations.csv, contour.csv, flags.txt, manifest.json</text>
+<path d="M180,134H212V96.0H238" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M232,92.0l8,4l-8,4Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M240.0,80.0h116.0v32.0h-116.0Z" style="fill:var(--bt-lo,#e3e3e6);stroke:var(--bt-line,#7d8087);stroke-width:1"/>
+<text x="298.0" y="100.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">bsep report</text>
+<path d="M356,96.0H384" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M380,92.0l8,4l-8,4Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M388.0,74.0h380.0v44.0h-380.0Z" style="fill:var(--surf,#fff);stroke:var(--card-line,#6d7178);stroke-width:1"/>
+<text x="398.0" y="92.0" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:600">runs/NAME_report/</text>
+<text x="398.0" y="109.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">report.html, report.md and their data</text>
+<path d="M180,134H212V156.0H238" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M232,152.0l8,4l-8,4Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M240.0,140.0h116.0v32.0h-116.0Z" style="fill:var(--bt-lo,#e3e3e6);stroke:var(--bt-line,#7d8087);stroke-width:1"/>
+<text x="298.0" y="160.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">bsep injector</text>
+<path d="M356,156.0H384" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M380,152.0l8,4l-8,4Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M388.0,134.0h380.0v44.0h-380.0Z" style="fill:var(--surf,#fff);stroke:var(--card-line,#6d7178);stroke-width:1"/>
+<text x="398.0" y="152.0" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:600">runs/NAME_injector.json</text>
+<text x="398.0" y="169.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">element sizes, chug screen</text>
+<path d="M180,134H212V216.0H238" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M232,212.0l8,4l-8,4Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M240.0,200.0h116.0v32.0h-116.0Z" style="fill:var(--bt-lo,#e3e3e6);stroke:var(--bt-line,#7d8087);stroke-width:1"/>
+<text x="298.0" y="220.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:12px;font-weight:600">bsep export</text>
+<path d="M356,216.0H384" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M380,212.0l8,4l-8,4Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M388.0,194.0h380.0v44.0h-380.0Z" style="fill:var(--surf,#fff);stroke:var(--card-line,#6d7178);stroke-width:1"/>
+<text x="398.0" y="212.0" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:600">runs/NAME_export/</text>
+<text x="398.0" y="229.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">contour.csv, contour.dxf, channels_c0.csv for CAD</text>
+</svg>

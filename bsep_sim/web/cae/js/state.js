@@ -3,7 +3,8 @@
 "use strict";
 /* BSEP-Sim/CAE: the one state function.
    Tree, context bar, stale counter, Next button and stage pages all read computeState(). Nothing here touches the DOM, so tests/test_cae.py runs it in node.
-   Stages: 1 Combustion, 2 Nozzle and chamber, 3 Material, 4 Cooling, 5 Structure, 6 Injector, 7 Feed, 8 Igniter (Coming), 9 Make, 10 Vehicle (optional, off). */
+   Stages: 1 Combustion, 2 Nozzle and chamber, 3 Material, 4 Cooling, 5 Structure, 6 Injector, 7 Feed, 8 Igniter, 9 Make, 10 Vehicle (optional, off),
+   11 Nozzle extension (optional, off). */
 (function (root) {
   const STAGES = [
     { id: 'combustion', n: 1, name: 'Combustion', accent: '--a-combustion', menus: ['Propellants', 'Operating point', 'Study'] },
@@ -13,24 +14,26 @@
     { id: 'structure', n: 5, name: 'Structure', accent: '--a-structure', menus: ['Loads', 'Checks', 'Study'] },
     { id: 'injector', n: 6, name: 'Injector', accent: '--a-injector', menus: ['Elements', 'Study'] },
     { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'] },
-    { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'], coming: true },
+    { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'] },
     { id: 'make', n: 9, name: 'Make', accent: '--a-make', menus: ['Print', 'Export'] },
-    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true }
+    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true },
+    { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true }
   ];
   const SID = {}; STAGES.forEach(s => { SID[s.id] = s; });
 
   /* forward links along live data (FINAL.md section 6, "Stale map"); the loop back, Test mode and calibration never mark stale */
   const DEPS = {
     combustion: ['nozzle', 'cooling', 'injector'],
-    nozzle: ['cooling', 'structure', 'injector', 'make', 'vehicle'],
+    nozzle: ['cooling', 'structure', 'injector', 'make', 'vehicle', 'extension'],
     material: ['cooling', 'structure'],
-    cooling: ['structure', 'injector', 'feed', 'make'],
+    cooling: ['structure', 'injector', 'feed', 'make', 'extension'],
     structure: [],
     injector: ['feed'],
     feed: ['igniter'],
     igniter: [],
     make: [],
-    vehicle: []
+    vehicle: [],
+    extension: []
   };
   const closure = (id, edges, seen) => { seen = seen || new Set(); for (const d of edges[id] || []) if (!seen.has(d)) { seen.add(d); closure(d, edges, seen); } return seen; };
   const downstream = id => [...closure(id, DEPS)];
@@ -70,6 +73,24 @@
   const num = v => typeof v === 'number' && isFinite(v);
   const lim = (t, name) => { const l = (t && t.limit_defs) || {}; return l[name]; };
 
+  /* status from a block's own checks. x: [{ name, must, run: null | { busy, err, verdict, why } }], one for each task that checks the block. A task that must run and has
+     not leaves the block Not run. Nothing here passes on the block being present */
+  /* which tasks check a block, with the verdict kept for the inputs as they are now. kept: { task id: { base, burn, err, verdict, why } }. A run at another fire time is another run */
+  function ownRuns(c, kept, base, burn) {
+    const now = (id, name, must) => { const k = kept[id]; return { name, must: !!must, run: k && k.base === base && (k.burn == null || k.burn === burn) ? k : null }; }, fs = c.feed_system, st = fs && fs.start;
+    return { igniter: [now('igniter', 'igniter', true)].concat(st ? [now('igniter-start', 'start with this igniter')] : []),
+      feed: (fs ? [now('feed-sys', 'line budget', true), now('feed-burn', 'burn')] : []).concat(fs && (fs.trapped || []).length ? [now('feed-trap', 'shut-in liquid', true)] : [], st ? [now('feed-start', 'start'), now('feed-stop', 'stop')] : [],
+        fs && fs.sequence ? [now('feed-sequence', 'test sequence')] : [], fs && (fs.fires || []).length ? [now('feed-cal', 'calibration')] : [], c.manifold_shape && (c.cooling || []).length ? [now('manifold-shape', 'jacket manifold', true)] : []) };
+  }
+  function ownChecks(x) {
+    const st = (status, why, word) => ({ status, why, word }), done = (x || []).filter(k => k.run && !k.run.busy), bad = done.find(k => k.run.err || k.run.verdict === 'fail');
+    if (bad) return st('fail', bad.run.err || bad.run.why);
+    const gap = (x || []).filter(k => k.must && !done.includes(k));
+    if (!x || !x.length || gap.length) return st('idle', 'Not run' + (gap.length ? ': ' + gap.map(k => k.name).join(', ') : ''), 'Not run');
+    const nc = done.find(k => k.run.verdict !== 'ok'); if (nc) return st('warn', nc.run.why || 'Not checked', 'Part checked');
+    const rest = x.filter(k => !done.includes(k)); if (rest.length) return st('warn', 'Not run: ' + rest.map(k => k.name).join(', '), 'Part checked');
+    return st('pass', 'Checked');
+  }
   function stageStatus(id, m) {
     const c = m.cfg || {}, t1 = m.t1, t2 = m.t2, reasons = [];
     const cool = Array.isArray(c.cooling) && c.cooling.length ? c.cooling[0] : null;
@@ -116,10 +137,18 @@
           const s = t2.summary || {}, lw = lim(t1, 'T_wg_max'), tmax = lw && lw.max;
           const bad = [];
           if (num(tmax) && num(s.T_wg_max) && s.T_wg_max > tmax) bad.push('Hot wall above ' + (typeof kd === 'function' ? kd('T', tmax, 0) + ' ' + ku('T') : Math.round(tmax) + ' K'));
+          if (num(tmax) && num(s.wall2d_T_wg_max) && s.wall2d_T_wg_max > tmax && !(s.T_wg_max > tmax)) bad.push('Hot wall above the limit in the 2-D section');
           if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) bad.push('No spare fuel pressure');
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
           if (pr && pr.within_limits === false) bad.push('Print limit');
-          r = bad.length ? st('fail', bad.join('; ')) : st('pass', 'Run');
+          r = bad.length ? st('fail', bad.join('; ')) : null;
+          if (!r) {
+            const open = [], wl = (t2.limits || []).find(l => l.name === 'T_wg_max');
+            if (wl && wl.close) open.push('Hot wall only ' + Math.round(wl.max - wl.value) + ' K under its limit, and the 1-D value can read low');
+            if (s.coolant_not_checked_stations > 0) open.push('Coolant side not checked at ' + s.coolant_not_checked_stations + ' of ' + s.coolant_stations + ' stations: Reynolds number down to ' + Math.round(s.coolant_Re_min));
+            if (!num(tmax) && t1) open.push('Hot wall not checked: no strength limit for this material');
+            r = open.length ? Object.assign(st('warn', open.join('; ')), { open }) : st('pass', 'Run');
+          }
         }
         break;
       }
@@ -146,11 +175,12 @@
           const f = t1.feed && t1.feed.fuel, margin = t2 && t2.summary && t2.summary.fuel_p_margin;
           if (f && f.mdot_ok === false) r = st('fail', 'Flow above the stand limit');
           else if (num(margin) && margin < 0) r = st('fail', 'No spare fuel pressure');
-          else r = st(t2 ? 'pass' : 'idle', t2 ? 'Run' : 'Waiting for Cooling');
+          else if (!t2) r = st('idle', 'Waiting for Cooling');
+          else r = c.feed_system || c.manifold_shape && cool ? ownChecks((m.own || {}).feed) : st('pass', 'Run');
         }
         break;
       }
-      case 'igniter': r = st('coming', 'Model not built'); break;
+      case 'igniter': r = !c.igniter ? st('off', 'No igniter', 'Not set') : !t1 ? st('idle', 'Not run', 'Not run') : ownChecks((m.own || {}).igniter); break;
       case 'make': {
         const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
         if (!cool) r = st('off', 'Not cooled', 'Not cooled');
@@ -160,7 +190,8 @@
         else r = st('pass', 'Printable');
         break;
       }
-      case 'vehicle': r = st(m.vehicleOn ? 'idle' : 'off', m.vehicleOn ? 'Not run' : 'Optional, off'); break;
+      case 'vehicle': r = m.vehicleOn && m.vehicle ? st(m.vehicle.status, m.vehicle.why) : st(m.vehicleOn ? 'idle' : 'off', m.vehicleOn ? 'Not run' : 'Optional, off'); break;
+      case 'extension': r = m.extension ? st(m.extension.status, m.extension.why) : st('off', 'Optional, off'); break;
       default: r = st('idle', '');
     }
     return r;
@@ -169,7 +200,7 @@
   function computeState(m) {
     const out = { stages: {}, stale: [], count: 0 };
     for (const s of STAGES) {
-      const base = stageStatus(s.id, m), nd = (m.needs || {})[s.id], rs = ((m.reasons || {})[s.id] || []);
+      const base = stageStatus(s.id, m), nd = (m.needs || {})[s.id], rs = ((m.reasons || {})[s.id] || []).concat((base.open || []).map(text => ({ st: 'warn', text })));      // open checks stand beside their rows too
       if (nd && nd.length && !['coming', 'off'].includes(base.status)) { base.status = 'need'; base.why = 'Needs ' + nd.join(', '); }
       /* a stage is as bad as its worst row: every Fail or Check row names its limit, value against limit */
       if (['pass', 'warn', 'fail'].includes(base.status) && rs.length) {
@@ -211,15 +242,16 @@
     { stage: 'structure', kids: [T('5.1', 'Loads', { sec: 'sec-inputs' }), T('5.2', 'Wall stress', { sec: 'sec-stress' }), T('5.3', 'Wall FE', { sec: 'sec-fe' }), T('5.4', 'Fires and life', { sec: 'sec-fires' }), T('5.5', 'Pressure parts and joints', { sec: 'sec-checks' }), T('5.6', '3-D and Abaqus', { sec: 'sec-3d' })] },
     { stage: 'injector', kids: [T('6.1', 'Elements', { emb: 'injector', input: ['injector.n_elements'] }), T('6.2', 'Spray, face and efficiency', { emb: 'injector' }), T('6.3', 'Stability', { emb: 'stab' }), T('6.4', 'Sweeps', { emb: 'sweep' })] },
     { stage: 'feed', kids: [T('7.1', 'Pressure budget', { emb: 'feed', input: ['feed.p_fuel_delivery'] }), T('7.2', 'Tanks and pressurant', { emb: 'fire' }), T('7.3', 'Lines, valves, regulators', { coming: true })] },
-    { stage: 'igniter', kids: [T('8.1', 'Igniter', { coming: true }), T('8.2', 'Start sequence', { coming: true })] },
+    { stage: 'igniter', kids: [T('8.1', 'Igniter', { sec: 'sec-ign' }), T('8.2', 'Against the engine', { sec: 'sec-igeng' }), T('8.3', 'Start sequence', { sec: 'sec-igstart' })] },
     { stage: 'make', kids: [T('9.1', 'Printability', { sec: 'sec-print' }), T('9.2', 'Geometry', { sec: 'sec-geo' }), T('9.3', 'CAD export', { sec: 'sec-export' }), T('9.4', 'Mass and volume', { sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' }), T('9.6', 'CAD parts', { emb: 'cad' })] },
-    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { emb: 'flight' }), T('10.2', 'Flight', { emb: 'flight' }), T('10.3', 'Apogee', { sec: 'sec-flight' })] }
+    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { emb: 'flight' }), T('10.2', 'Flight', { emb: 'flight' }), T('10.3', 'Engine and tanks', { sec: 'sec-vehengine' }), T('10.4', 'Limits', { sec: 'sec-vehlimits' }), T('10.5', 'Highest apogee', { sec: 'sec-apogee' })] },
+    { stage: 'extension', kids: [T('11.1', 'Extension', { sec: 'sec-extdef' }), T('11.2', 'Thrust and separation', { sec: 'sec-extperf' }), T('11.3', 'Wall temperature', { sec: 'sec-exttemp' }), T('11.4', 'Structure and joint', { sec: 'sec-extchecks' })] }
   ];
 
   /* Test mode (FINAL.md section 5): native pages in js/test_*.js */
   const TEST = [
     T('T0', 'As-built'), T('T1', 'Predict fire'), T('T2', 'Envelope'), T('T3', 'Test plan and red lines'),
-    T('T4', 'Pre-fire sheet'), T('T5', 'Cold flow'), T('T6', 'After the fire'), T('T7', 'Calibration')
+    T('T4', 'Pre-fire sheet'), T('T5', 'Cold flow'), T('T6', 'After the fire'), T('T7', 'Calibration'), T('T8', 'Stand')
   ];
   const STUDIES = [
     T('ST.opt', 'Optimise', { emb: 'optimise' }), T('ST.sweep', 'Sweeps', { emb: 'sweep' }), T('ST.sens', 'What-if sensitivity', { emb: 'sens' }), T('ST.pre', 'Resize', { emb: 'st:resize' }),
@@ -230,6 +262,6 @@
     T('R.5', 'Report', { emb: 'report' }), T('R.5b', 'Datasheet', { emb: 'datasheet' }), T('R.6', 'Hand checks', { emb: 'hand' }), T('R.6b', 'Warnings', { emb: 'warnings' }), T('R.6c', 'Station data', { emb: 'stationdata' }), T('R.6d', 'Verification', { emb: 'verify' })
   ];
 
-  const API = { STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
+  const API = { ownChecks, ownRuns, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CAE_STATE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

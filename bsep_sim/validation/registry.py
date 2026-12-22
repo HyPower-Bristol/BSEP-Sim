@@ -3,10 +3,10 @@
 """Verification / validation registry: one entry per cross-check, status read from the data files and test files.
 
 Statuses: VERIFIED (solves its equations right: analytic / test-locked), VALIDATED-WITH-RESIDUAL (compared with measurement,
-residual reported as the data give it), CROSS-CHECKED (compared with an
-independent code, the difference is stated and below its limit), PENDING (files absent, or no
-numbers in them), BLOCKED, FAILED (a number is above its limit in LIMITS, a stated residual does not follow from its own row, the check
-stopped on its data, or a prediction does no better than a fixed assumed value).
+residual reported as the data give it), CROSS-CHECKED (compared with an independent code, the difference is stated and below its limit), PENDING (files
+absent, or no numbers in them), BLOCKED, FAILED (a number is above its limit in LIMITS, a stated residual does not follow from its own row, the check
+stopped on its data, a prediction does no better than a fixed assumed value, or a compared quantity is outside the limit written before the comparison.
+The headline names it: that quantity is not for design use).
 No uncertainty is set here. Headlines are statistics of residual columns already in the files. The two test-locked entries run a short case.
 `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]`.
 """
@@ -617,6 +617,40 @@ class Check:
         return status, head, det
 
 
+def printed_channel_friction(root):
+    """Roughness path of the cooling march (Stimpson Eq 9) against measured water flow. The roughness of Eq 9 had its waviness removed with an unstated
+    cut-off, so it lies between Sa filtered and unfiltered. It passes only when both are inside the limit."""
+    f = "data/validation/printed_channel_friction_residuals.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    built = d[_col(d, "surface", f) == "as built"]
+    med = {c: float(_col(built, c, f).median()) for c in ("Sa_primary", "Sa_filtered", "Ra_line")}
+    low = d.Sa_filtered[d.Sa_filtered < 0.8]
+    ok = all(abs(med[c] - 1) <= 0.20 for c in ("Sa_primary", "Sa_filtered"))         # limit written before the comparison (docs/verification/printed-channel-friction.md)
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"{'' if ok else 'an open question, read as a fail: '}predicted/measured pressure drop of {len(built)} as-built printed channels, median {med['Sa_primary']:.2f} with Sa unfiltered and {med['Sa_filtered']:.2f} with Sa filtered at 0.8 mm, limit 0.80 to 1.20. "
+            f"The Ra of Eq 9 lies between them: waviness was removed, the cut-off is not given. With the filtered one {len(low)} of {len(d)} channels read below 0.8, down to {low.min():.2f}, the unsafe side for feed pressure. "
+            f"Line Ra, not the kind of Eq 9: {med['Ra_line']:.2f}. Laser powder DED channels, water", dict(median=med, n=len(built), below_limit=len(low)))
+
+
+def copper_calorimeter(root):
+    """Bartz against the throat heat flux of a LOx/RP-1 copper calorimeter. The case with a soot layer has the limit written before the comparison."""
+    f = "data/validation/copper_calorimeter_residuals.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    d = d[_col(d, "scored", f) == 1]
+    clean, soot = (100 * (_col(d, c, f) / _col(d, "measured", f) - 1) for c in ("clean", "sooted"))
+    ok = soot.min() >= -13 and soot.max() <= 35                     # docs/verification/copper-chamber-tests.md
+    return ("VALIDATED-WITH-RESIDUAL" if ok else "FAILED",
+            f"throat heat flux of NASA TP-2862, LOx/RP-1, {len(d)} runs. With a soot layer inferred on another chamber (NASA TM-88805) {soot.mean():+.0f} % in the mean, limit -13 to +35 %. "
+            f"Clean wall, the default: {clean.mean():+.0f} % in the mean, {clean.min():+.0f} to {clean.max():+.0f} %, no limit was set. The real wall was sooted and its layer was not measured",
+            dict(clean_mean_pct=float(clean.mean()), sooted_mean_pct=float(soot.mean()), n=len(d)))
+
+
 REGISTRY = (
     Check("wall_fe_matlab", "Wall FE vs MATLAB PDE Toolbox", "cross-code", ("data/verification/wall_cell_bsep_vs_matlab.csv",
           "data/verification/wall_cell_matlab_pde.csv"), wall_fe_vs_matlab),
@@ -626,6 +660,10 @@ REGISTRY = (
           rpa_crosscheck),
     Check("bartz_jpl", "Bartz vs JPL TR 32-415 heated-air nozzle", "validation", ("data/validation/bartz_bmg_TR32-415.csv",),
           bartz_jpl),
+    Check("printed_channel_friction", "Printed-channel friction vs measured water flow", "validation",
+          ("data/validation/printed_channel_friction_residuals.csv", "docs/verification/printed-channel-friction.md"), printed_channel_friction),
+    Check("copper_calorimeter", "Bartz vs NASA LOx/RP-1 copper calorimeter, throat", "validation",
+          ("data/validation/copper_calorimeter_residuals.csv", "docs/verification/copper-chamber-tests.md"), copper_calorimeter),
     Check("r2s26_steady", "R2S-26 steady blind regen coolant dT", "validation", ("data/validation/r2s26_*_blind.csv",),
           r2s26_steady),
     Check("ipsa_transient", "IPSA transient blind (wall rise)", "validation", ("data/validation/r2s26_ipsa_transient.csv",),

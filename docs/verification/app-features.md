@@ -1,6 +1,6 @@
 # App features against an independent answer
 
-**Tests:** `tests/test_app_checks.py`, `tests/test_schema.py`. **Issue:** the rank 3 features of the app. A feature reaches rank 4 when its result agrees with a hand calculation, an exact answer or another program. The ranks are kept in `docs/status/features.csv`; this page holds the evidence and proposes them.
+The tests are in `tests/test_app_checks.py` and `tests/test_schema.py`. A feature reaches rank 4 when its result agrees with a hand calculation, an exact answer or another program. The ranks are kept in `docs/status/features.csv`. This page holds the evidence for them.
 
 The other side of each comparison is worked out in the test from a published constant, a closed form, or the raw CEA and CoolProp programs. It does not call the function that is checked. Bands were written down before the comparison, and a comparison that failed is listed as failed. Its test is marked as an expected failure and turns red when the fault is fixed, so that the row here is updated.
 
@@ -8,7 +8,7 @@ The other side of each comparison is worked out in the test from a published con
 
 | Feature | Independent answer | Band |
 |---|---|---|
-| T04, W17 Envelope map | Flows from the throat equation, oxidiser supply pressure from the orifice equation, and the state of 24 points (20 fail, 2 caution, 2 ok) from the limits written in the test. The hot wall temperature itself is taken from the map | 1 % flow, 2 % pressure, 3 % thrust, same state |
+| T04, W17 Envelope map | Flows from the throat equation, oxidiser supply pressure from the orifice equation, and the state of 24 points (22 fail, 2 open) from the limits written in the test. The hot wall temperature, the coolant Reynolds number and the chug state are taken from the map | 1 % flow, 2 % pressure, 3 % thrust, same state |
 | T06 Comparison with a fire | A record made from chosen values, compared with the untouched hardware. c* efficiency by hand from Pc A_t / (flow x c*) | 0.2 % efficiency, 2 % heat load, 2 % on every re-predicted reading |
 | T07 Longest burn | Tank volume x density / flow, less the start and stop use. Densities from the CRC Handbook and CoolProp | 2 % fuel, 0.5 % oxidiser |
 | T13 Abort limits | The numbers of the stand's interface document, in the units of the stand | exact |

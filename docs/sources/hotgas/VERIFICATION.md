@@ -68,7 +68,7 @@ Format fixes (no values changed): `19690030691_fig23_36_46_hg_vs_area_ratio.csv`
 | 19780013268_fig16 | PDF 97 | 5 | PASS |
 | 19840003267_fig15 | PDF 35 (printed 29) | 6 | PASS within 3 percent in Pc and 4 percent in flux |
 
-## 4. Michel Vol II (item 4)
+## 4. Schoenman Vol II (item 4)
 
 `data/literature/ntrs/19840003250.pdf` IS NASA CR-171714: the cover carries a handwritten "NASA-CR-171714" and a stamp "NASA-CR-171714 / 19840003250", ALRC report 15958-T-1548-MA-129T-003F (the same report number as Vol I), "Final Report, Volume II, September 1983", contract NAS 9-15958. 293 PDF pages, text layer OCR (poor in tables). There is no NASA Report Documentation Page in the PDF. Printed page = PDF page - 15 (Table XI printed 107 is on PDF 122; Table XIV printed 146 on PDF 161). Contents: Tasks II and IV subscale injector characterisation.
 

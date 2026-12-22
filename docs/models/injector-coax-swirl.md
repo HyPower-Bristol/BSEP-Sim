@@ -1,60 +1,115 @@
-# Coaxial swirl element: sheets, recess, tolerance and chugging
+---
+stage: injector
+facts:
+  Predicts: Where the LOx and fuel sheets of a coaxial swirl element meet, the angle of the joint cone, and how much a machining error changes the flow
+  features: [I01, I13]
+  Known error: Exit angle of a single sheet within 7.2° of water tests
+  Not covered: UNVALIDATED for the angle of merged or mixed sheets. Pulsation and mixing efficiency are not covered
+  Used in: "[Injector stage](../guide/injector.md), `bsep injector`"
+  Code: "`bsep_sim/injector/coax_swirl.py`, tests in `tests/test_injector_coax_swirl.py`"
+moved:
+  use-in-the-software: [tolerance]
+  which-pressure-drop-is-which: [pressure-drop-and-discharge-coefficient, chugging]
+  assumptions-and-valid-range: [not-covered]
+---
+# Coaxial swirl sheets
 
-**Code:** `bsep_sim/injector/coax_swirl.py`. **Tests:** `tests/test_injector_coax_swirl.py`.
+A coaxial swirl element sends out two cones, LOx on the inside and fuel around it. This page covers what happens where they meet. The size of each swirler comes from the [swirl element model](injector-swirl.md).
 
-The sizing of the two swirlers is described in [swirl hydraulics](injector-swirl.md). This page covers what a sized ox-centred element does next: where the two sheets meet, what the cone angle is, how much a machining error moves the flow, how far the element is from chugging, and what the pressure drop becomes if the discharge coefficient is lower than the model says.
+<figure markdown>
+![Section along one element and across the fuel inlets, with the LOx post, films, air core and spray sheets labelled](../img/diagrams/injector-element.svg){.diagram}
+<figcaption>One element of the demo engine. Its two cones meet outside the element.</figcaption>
+</figure>
 
 ## Equations
 
-| Quantity | Form | Source |
+The LOx post can end before the face, which is called a recess. The inner sheet reaches the wall of the fuel nozzle after the distance \(l_c\) [@yoon2018swirl].
+
+\[
+l_c = \frac{R_{n,o} - R_{n,i}}{\tan \alpha_i}, \qquad RN = \frac{l_{recess}}{l_c} \tag{1}
+\]
+
+Below a recess number \(RN\) of 1 the sheets meet outside the element. Above 1 they meet inside it and leave mixed.
+
+The effect of a machining error is the change of flow at the same pressure drop when one dimension moves by 0.01 mm. The three dimensions are the nozzle bore, the diameter of the inlet holes and the radius at which they enter.
+
+The longest delay between injection and burning for which the element stays free of chug follows from the [chug model](stability.md) with one delay for both sides.
+
+\[
+\tau_{max} = \frac{\pi - \arctan(\omega \theta_g)}{\omega}, \qquad \omega \theta_g = \sqrt{K^2 - 1} \tag{2}
+\]
+
+| Symbol | Meaning | Unit |
 |---|---|---|
-| Distance from the post tip to where the inner sheet reaches the outer wall | l_c = (R_n,o - R_n,i) / tan a_i | Yoon and Ahn 2018 (`yoon2018swirl`) |
-| Recess number | RN = recess / l_c | same |
-| Sheets meet | outside the injector for RN below 1, inside the outer nozzle above 1 | same |
-| Inner sheet alone after the outer nozzle | phi_on = m_i / (rho U_i pi R_n,o^2), phi_one = phi_on / sqrt(3 - 2 phi_on), angular momentum conserved | Eqs 9 to 12 |
-| Sheets merged outside | momentum balance of the two sheets | Eqs 13 and 14 |
-| Sheets mixed inside | momentum, volume flow and angular momentum balance in the outer nozzle | Eqs 15 to 19 |
-| Flow sensitivity | central difference of ln(mdot) at fixed pressure drop, 0.01 mm | definition |
-| Chugging gains | A_o, B_f of [stability screening](stability.md) | NASA TN D-3080 |
-| Largest total lag | tau = (pi - atan(w theta)) / w, w theta = sqrt(K^2 - 1), K = A_o + B_f | same, one common lag |
+| \(R_{n,i}, R_{n,o}\) | nozzle radius of the LOx and the fuel swirler | m |
+| \(\alpha_i\) | half angle of the inner sheet at its exit | rad |
+| \(l_{recess}\) | distance from the end of the post to the face | m |
+| \(K\) | sum of the chug gains | none |
+| \(\theta_g\) | time the gas stays in the chamber | s |
 
-a_i is the exit half-angle of the inner sheet and theta the gas residence time of the chamber. The source uses one liquid. With two densities the mixed sheet uses the sum of the two volume flows.
+### Cone angles
 
-## Cone angles
+| Angle in the table | When to use it |
+|---|---|
+| each sheet at its own exit | a water test of one side alone |
+| inner sheet after the fuel nozzle | a LOx-side test of the finished element |
+| merged outside | recess number below 1 |
+| mixed inside | recess number above 1 |
 
-Five full angles are listed: each sheet at its own exit, the inner sheet after the outer nozzle, the two merged outside the injector and the two mixed inside. A recess number above 1 means the mixed angle is the one to expect, below 1 the merged one.
+The last three follow from the balance of momentum of the two sheets. The source uses one liquid. With two densities the mixed sheet takes the sum of the two volume flows.
 
-## Tolerance
+## Assumptions and valid range
 
-The page lists the flow change for 0.01 mm on the nozzle bore, on the inlet hole diameter and on the inlet arm radius. The inlet hole dominates. With `injector.layout.tolerance` given, the errors are added with the worst signs: flow range for each circuit, mixture ratio range and pressure drop range at design flow.
+| Assumption or limit | Consequence |
+|---|---|
+| The sheets merge completely | sheets that only touch give another angle |
+| No pulsation | elements with a recess number near 1 are known to pulse |
+| The post stays cold | it is heated by the fuel in reality |
 
-## Chugging
+## Use in the software
 
-The unconditional criterion |A_o| + |B_f| < 1 needs a pressure drop of at least half the chamber pressure on both circuits, so most designs have a negative margin on it. The largest total combustion lag for which the design is still stable is printed beside it. Published total lags are 0.11 to 0.25 ms for a LOx/ethanol unlike doublet and 0.86 to 2.5 ms for supercritical coaxial elements ([stability screening](stability.md)). None is held for a LOx/IPA swirl coaxial element, so no verdict is given from the lag.
+```yaml
+injector:
+  n_elements: 6
+  t_post: 0.5e-3
+  layout:
+    recess: 1.0e-3        # m
+    tolerance: 2.0e-5     # m, on every dimension
+```
 
-## Pressure drop and discharge coefficient
+With a tolerance the page also gives the range of flow, mixture ratio and pressure drop when all errors add up in the worst way. The inlet holes matter most, so hold them tightest.
 
-One element has several pressure drops at the same design flow, because they use different discharge coefficients or different sizes. The page and the output block `pressure_drops` (`bsep_sim/injector/drops.py`) list them together.
+### Which pressure drop is which
 
-| Row | Size | C_d | Used by |
+The same flow can be shown with several pressure drops, because the size or the discharge coefficient differs. The output lists them together under `pressure_drops` (`bsep_sim/injector/drops.py`).
+
+| Row | Size | Discharge coefficient | Used for |
 |---|---|---|---|
-| Design value | none | none | input `feed.dp_inj_over_pc_*`. Feed budget, stability stage, cold flow |
-| Listed element, with friction | the size in the element table | friction model, or the given value of an [external injector](injector-geometry.md) | what the element needs |
-| Listed element, no friction | the same | inviscid model | lower limit |
-| First size, with friction | before the re-size for friction | friction model | shown to explain the scale. Not the listed element |
+| Design value | none | none | your input. Feed budget, chug screen and cold flow use it |
+| Listed element, with friction | element table | with friction, or your [measured value](injector-geometry.md) | what the element needs |
+| Listed element, no friction | element table | without friction | lower limit |
+| First size, with friction | before it is enlarged for friction | with friction | shows why the element was enlarged |
 
-With `injector.resize_to_friction` on, which is the default, the first two rows are equal. With it off, the element is sized without friction and needs more than the design value: for an earlier 4-element design with 12.0 bar on both sides it was 17.1 bar for LOx and 19.5 bar for fuel ([injector CFD and SPH](../verification/injector-cfd.md)). The feed budget and chug screen still use the design value in that case, so the result carries a flag with both numbers.
+The first two are equal unless you set `resize_to_friction: false`. Then the element is too small for the design value, and a note gives both numbers. The pressure drop grows with \(1/C_d^2\).
 
-Hand check for that LOx element: the drop scales with 1/C_d², so 12.0 × (0.1945 / 0.1631)² = 17.07 bar.
+The table also shows what each side would need if its discharge coefficient were off by as much as on the elements tested with water. Those errors are described on the [swirl element page](injector-swirl.md#validation).
 
-The swirl models over-predict discharge coefficient by 6 to 63 % against held water data: 6 to 27 % for the friction model used here and 22 to 63 % for the inviscid one ([injector CFD and SPH](../verification/injector-cfd.md)). Each circuit's design pressure drop is listed beside the drop the listed element would need at design flow with each held residual, dp (1 + r)^2. These are residuals of the data and are no uncertainty.
+<a id="checks"></a>
+## Verification
 
-## Checks
+| Element 1 of [@yoon2018swirl], water | Printed line | Software |
+|---|---:|---:|
+| Inner sheet, full angle | 57.92° | 57.9° |
+| Outer sheet | 121.41° | 121.4° |
+| Inner sheet through the fuel nozzle | 15.55° | 15.56° |
+| Recess at which the sheets just meet inside | 3.6 mm | 3.61 mm |
 
-On injector no. 1 of Yoon and Ahn (water, inner K 0.98, outer K 16.5) the code gives the values printed on their model lines: inner sheet 57.9 deg (printed 57.92), outer sheet 121.4 deg (121.41), inner sheet through the outer nozzle 15.56 deg (15.55), l_c = 3.61 mm (their recess of 3.6 mm is RN 1.00).
+The effect of a machining error agrees with the exact derivative of the theory without friction.
 
-The flow sensitivities of the inviscid model match its analytic derivative, d ln(mu) / d ln(A) = (3/2 + phi / (2 (2 - phi))) / (-3/2 - phi / (1 - phi)).
+## Validation
 
-## Not covered
+The angles of single sheets are compared with water tests on the [swirl element page](injector-swirl.md#spray-angle). No measured angle of a merged or mixed spray is held.
 
-Self-pulsation, atomisation and heating of the post are not modelled. The c* efficiency of the element is compared with [reported values and the prediction](injector-cstar-link.md). The exit angle is within 7.2 degrees of the held cold-flow data. The merged and mixed angles have no held data and are UNVALIDATED.
+## References
+
+<!-- references -->

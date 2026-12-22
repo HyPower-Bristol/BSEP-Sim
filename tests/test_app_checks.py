@@ -103,7 +103,7 @@ def test_T10_propellant_temperatures_other_than_the_design(fuel_T, ox_T):
     _t10(fuel_T, ox_T, "CH4")
 
 
-@pytest.mark.xfail(strict=True, reason="FAILED comparison: the injector density of a gaseous fuel is taken at 40 bar, whatever the supply pressure (offdesign._Ctx)")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="FAILED comparison: the injector density of a gaseous fuel is taken at 40 bar, whatever the supply pressure (offdesign._Ctx)")
 def test_T10_gaseous_fuel():
     _t10(298.15, 90.17, "GCH4", design_T=298.15)
 
@@ -144,7 +144,7 @@ def test_M08_T06_a_made_up_fire_gives_back_what_it_was_made_with(made_up):
     assert all(abs(p - q) < 0.02 * abs(q) for p, q in r.values()), r
 
 
-@pytest.mark.xfail(strict=True, reason="FAILED comparison: the fuel CdA comes back as 1.114 for 1.080. compare_fire takes the fuel density at the coolant outlet "
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="FAILED comparison: the fuel CdA comes back as 1.114 for 1.080. compare_fire takes the fuel density at the coolant outlet "
                    "temperature it predicted before the heat load was inferred, and not at the measured one")
 def test_M08_fuel_cda_of_the_made_up_fire(made_up):
     c, _, hw = made_up
@@ -153,7 +153,8 @@ def test_M08_fuel_cda_of_the_made_up_fire(made_up):
 
 def test_T04_W17_the_map_agrees_with_every_limit_worked_out_by_hand(demo_hw):
     """At each point of the map: flows from the throat equation, supply pressures from the orifice equation, separation from Schmucker's formula,
-    and the state from the limits of the demo file (72 bar supply, 1255 K) and of the models. The hot wall is taken from the map, it needs the cooling march."""
+    and the state from the limits of the demo file (72 bar supply, 1255 K) and of the models. The hot wall, the coolant Reynolds number and the chug
+    state are taken from the map."""
     hw, eta = demo_hw, 0.93
     g = od.envelope_grid(hw, pc=[30e5, 45e5, 60e5, 75e5], of=[1.0, 1.4, 1.8], base=dict(eta_cstar=eta), workers=3, cache=False)
     m = od.envelope_map(g, hw, 16, 9)
@@ -175,7 +176,9 @@ def test_T04_W17_the_map_agrees_with_every_limit_worked_out_by_hand(demo_hw):
         over = {"hot wall temperature": T > 1255, "oxidiser delivery pressure": m.fields["p_ox_req"][i, j] > 72e5,
                 "fuel delivery pressure": m.fields["p_fuel_req"][i, j] > 72e5, "thrust": F > 10000, "critical heat flux margin": m.fields["chf_margin_min"][i, j] < 1.0,
                 "nozzle separation": m.fields["pe_over_psep"][i, j] < 1.0, "chug": m.fields["chug_state"][i, j] == 2}
-        want = "fail" if any(over.values()) else "caution" if (T > 1033 or m.fields["chf_margin_min"][i, j] < 1.2 or m.fields["pe_over_psep"][i, j] < 1.2) else "ok"
+        # not shown: chugging without a lag of this propellant, a coolant too slow for its correlation, or boiling between two grid fires (m.limiting)
+        open_ = m.fields["chug_state"][i, j] in (1, 3, 4) or m.fields["coolant_re_min"][i, j] < m.fields["coolant_re_limit"][i, j] or m.limiting[i, j] == od.BOIL_OPEN
+        want = "fail" if any(over.values()) else "unvalidated" if open_ else "caution" if (T > 1033 or m.fields["chf_margin_min"][i, j] < 1.2 or m.fields["pe_over_psep"][i, j] < 1.2) else "ok"
         assert m.status[i, j] == want, (pc, of, over, T)
         seen.add(want)
     assert len(seen) >= 2
@@ -263,7 +266,8 @@ def test_M01_M02_solved_quantities_against_raw_cea(given):
 # ---------- pages drawn from data: the page code runs in node ----------
 def node(prog):
     r = subprocess.run(["node", "-e", prog], capture_output=True, text=True, encoding="utf-8", timeout=60)
-    assert r.returncode == 0, r.stderr[:800]
+    if r.returncode:
+        raise RuntimeError(r.stderr[:800])
     return json.loads(r.stdout)
 
 
@@ -495,7 +499,7 @@ def test_T05_plan_gives_the_flows_and_supply_pressures_of_two_orifices():
     _t05(fuel_T=111.6)
 
 
-@pytest.mark.xfail(strict=True, reason="FAILED comparison: without a fuel temperature a fire takes 293.15 K (FireSetting.fuel_T) and not the "
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="FAILED comparison: without a fuel temperature a fire takes 293.15 K (FireSetting.fuel_T) and not the "
                                        "111.6 K of the design, so liquid methane is taken as a gas")
 def test_T05_plan_of_a_cold_fuel_with_no_temperature_given():
     _t05()
@@ -503,7 +507,7 @@ def test_T05_plan_of_a_cold_fuel_with_no_temperature_given():
 
 def _page_csv(head, rows):
     core = (WEB / "js/core.js").read_text(encoding="utf-8")
-    line = next(x for x in core.splitlines() if x.startswith("const csvOf"))
+    line = "\n".join(x for x in core.splitlines() if x.startswith(("const csvSafe", "const csvOf")))
     text = node(f"const isNum = v => typeof v === 'number' && isFinite(v); {line}; console.log(JSON.stringify(csvOf({json.dumps(head)}, {json.dumps(rows)})))")
     import csv
     return list(csv.reader(text.splitlines()))
@@ -519,8 +523,10 @@ def test_W32_csv_download_is_read_back_as_the_table():
 
 
 @needs_node
-@pytest.mark.xfail(strict=True, reason="FAILED comparison: a column name with a comma, such as 'x, mm' of the figures, is not quoted by csvOf "
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="FAILED comparison: a column name with a comma, such as 'x, mm' of the figures, is not quoted by csvOf "
                                        "(web/js/core.js), so the header has one name more than the rows have cells")
 def test_W32_column_names_with_a_comma():
     got = _page_csv(["series", "x, mm", "value"], [["hot wall", 1.0, 900.0]])
+    if len(got) != 2 or len(got[1]) != 3:
+        raise RuntimeError("the page code did not write two lines")          # another fault does not count as the expected one
     assert got[0] == ["series", "x, mm", "value"] and len(got[1]) == 3

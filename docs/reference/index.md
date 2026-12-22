@@ -1,0 +1,79 @@
+# Reference
+
+| Page | Contents |
+|---|---|
+| [Commands](commands.md) | every command with its options |
+| [Design file](design-file.md) | every field of a design, with its unit and default |
+| [Python interface](../models/engine-api.md) | run a design from a script, and the order of the calculation |
+| [Transient and manifold settings](../models/engine-sequence-api.md) | start-up, shutdown and ring manifolds |
+| [Calculation server](../models/live-server.md) | connect your own program to the server behind the app |
+| [File versions](../models/schema.md) | bring an old design file up to date |
+| [Symbols](symbols.md) | symbols and abbreviations in this manual and in the app |
+| [Bibliography](bibliography.md) | sources cited in this manual |
+| [Source notes](../sources/index.md) | what was read in each source and how it was checked |
+| [Feature status](../status/index.md) | what is built and how well it has been checked |
+| [Writing wiki pages](writing-pages.md) | how to change this manual |
+
+## Commands
+
+<figure markdown>
+![The engine file goes into four commands, each with the files it writes](../img/diagrams/files-flow.svg){.diagram}
+<figcaption>What the main commands read and write. NAME is the name of the engine in its file.</figcaption>
+</figure>
+
+Most commands take a design file. [Commands](commands.md) lists the options of each one.
+
+| Command | What it does |
+|---|---|
+| `bsep app` | opens the app in its own window |
+| `bsep serve` | starts the server for use in a browser |
+| `bsep check` | validates a config and lists what it will compute |
+| `bsep run` | steady analysis, writes a run folder |
+| `bsep report` | full design report in HTML and Markdown |
+| `bsep datasheet` | one-page summary in HTML and PDF |
+| `bsep transient` | start-up, firing and shutdown |
+| `bsep shutdown` | compares fuel lag and jacket pressure at shutdown |
+| `bsep band` | applies the known errors on other engines to the cooling result |
+| `bsep injector` | sizes every type of injector element |
+| `bsep orifice` | sizes plain holes for any liquid or gas |
+| `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
+| `bsep manifold` | smallest jacket ring that keeps the channel flows even |
+| `bsep igniter` | torch size, spark margin, heat and start timing |
+| `bsep mass` | dry mass, volumes, fill and purge time |
+| `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
+| `bsep rules` | sizing checks against published rules of thumb |
+| `bsep uncooled` | a chamber without a jacket for a short fire |
+| `bsep gas` | combustion products and freeze point along the nozzle |
+| `bsep propellants` | propellant pairs side by side |
+| `bsep sensitivity` | effect of each input, one at a time |
+| `bsep preset` | resizes an engine from a preset |
+| `bsep sweep` | ideal performance over a range of inputs |
+| `bsep throttle` | the same hardware at other chamber pressures |
+| `bsep optimise`, `bsep trade` | searches or tabulates designs from a study file |
+| `bsep extension` | nozzle extension, cut-back or swap |
+| `bsep export` | contour and channels as CSV and DXF, and solids as STL |
+| `bsep contour` | reads the chamber and nozzle wall from a file and analyses it |
+| `bsep size` | throat, exit and length against what can be made |
+| `bsep exhaust` | exhaust on a deflector, and plume radiation |
+| `bsep sideload` | side load of the nozzle over a start |
+| `bsep flight` | flies a vehicle, with the thrust of an engine design if you give one |
+| `bsep vehicle` | reads an OpenRocket or RASAero file |
+| `bsep apogee` | searches mixture ratio, chamber pressure and area ratio for the highest apogee |
+| `bsep cad` | printable parts with their mesh checks |
+| `bsep fire` | predicts a fire on fixed hardware |
+| `bsep envelope` | map of what the hardware allows |
+| `bsep plan` | test plan with expected readings and abort limits |
+| `bsep coldflow` | reduces a water test of the injector and compares it with the design |
+| `bsep compare-fire` | compares a fire with its prediction |
+| `bsep stand` | test stands on record, and a planned fire against their limits |
+| `bsep readings` | instrument readings to expect, and the errors of the results |
+| `bsep water` | plan of a run with water in the jacket |
+| `bsep hazard` | separation distances of a stand and the size of an oxygen spill |
+| `bsep handcalc` | hand calculations beside the simulation |
+| `bsep verify` | verification registry |
+| `bsep cfd` | writes, runs and reads OpenFOAM cases |
+| `bsep schema` | prints the config schema as JSON |
+| `bsep migrate` | upgrades an old design file |
+| `bsep ui` | starts the older interface |
+
+[Design file](design-file.md) lists the fields that a design can have.
