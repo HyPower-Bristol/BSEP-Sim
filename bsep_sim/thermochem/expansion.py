@@ -31,7 +31,7 @@ G0 = 9.80665
 def _thermo():
     """{gas species: (M kg/kmol, [(T_lo, T_hi, a1..a7, b1, b2)])} from the thermo.inp shipped with RocketCEA."""
     import rocketcea
-    lines = (Path(rocketcea.__file__).parent / "thermo.inp").read_text(errors="replace").splitlines()
+    lines = (Path(rocketcea.__file__).parent / "thermo.inp").read_text(encoding="utf-8", errors="replace").splitlines()
     num = lambda s: [float(s[i:i + 16].replace("D", "E")) if s[i:i + 16].strip() else 0.0 for i in range(0, 80, 16)]          # noqa: E731
     out, i = {}, 0
     while i < len(lines) - 1:

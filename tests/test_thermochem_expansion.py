@@ -17,7 +17,7 @@ DFH, PC = "chao_rossini_1965", 40e5
 
 
 def cfg(chamber=None, **op):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, cooling=None, injector=None, deposit=None, gas_side=None)
     d["operating"].update(op)
     d["chamber"].update(chamber or {})
@@ -135,7 +135,7 @@ def test_cli_and_server_task(capsys, tmp_path):
     out = tmp_path / "x.csv"
     assert cli.main(["gas", str(ROOT / "configs/demo_3kN_40bar.yaml"), "--freeze", "1", "2", "-o", str(out)]) == 0
     txt = capsys.readouterr().out
-    assert "mole fractions, equilibrium" in txt and "(throat)" in txt and out.read_text().startswith("species,chamber,throat,exit")
+    assert "mole fractions, equilibrium" in txt and "(throat)" in txt and out.read_text(encoding="utf-8").startswith("species,chamber,throat,exit")
 
     class Ctx:
         def progress(self, *a):
