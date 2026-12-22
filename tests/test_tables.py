@@ -58,7 +58,7 @@ def test_private_data_folder_can_be_anywhere(tmp_path, monkeypatch):
     import pytest
 
     from bsep_sim.engine import band
-    from bsep_sim.server import inputs, tier3
+    from bsep_sim.server import tier3
     from bsep_sim.validation import registry
     h5, name = tmp_path / "r2s_drive/day/fire.h5", "data/r2s_drive/day/fire.h5"
     h5.parent.mkdir(parents=True)
@@ -72,6 +72,32 @@ def test_private_data_folder_can_be_anywhere(tmp_path, monkeypatch):
     assert band.held_residuals()[0] == {"madeup": (2.0, 2.0)}
     assert registry.r2s26_steady(tmp_path / "elsewhere")[0] == "PENDING"       # another copy of the repository keeps to its own data/
     assert name in tier3.datafiles(None, {"fires": True}, None)["files"]
-    assert inputs.in_data(textio.input_file(name).resolve()) and not inputs.in_data((tmp_path.parent / "other.csv").resolve())
+    assert textio.in_data(textio.input_file(name)) and not textio.in_data(tmp_path.parent / "other.csv")
     with pytest.raises(ValueError, match="neither"):
         textio.data_name(tmp_path.parent / "other.csv")
+
+
+def test_a_linked_private_folder_is_read_and_nothing_else_is(tmp_path, monkeypatch):
+    """r2s_drive may be a link to another disk (#255). A path with `..` cannot use the link to leave the folder."""
+    import pytest
+
+    from bsep_sim.server import tier3
+    from bsep_sim.server.inputs import InputError
+    disk, private = tmp_path / "disk/fires", tmp_path / "private"
+    (disk / "day").mkdir(parents=True)
+    private.mkdir()
+    (disk / "day/fire.h5").write_bytes(b"x")
+    (tmp_path / "disk/secret.h5").write_bytes(b"x")
+    try:
+        (private / "r2s_drive").symlink_to(disk, target_is_directory=True)
+    except OSError:
+        pytest.skip("this Windows account may not make links")
+    monkeypatch.setenv("BSEP_DATA_PRIVATE", str(private))
+    name = "data/r2s_drive/day/fire.h5"
+    assert tier3.datafiles(None, {"fires": True}, None)["files"].count(name) == 1
+    f = textio.input_file(name, working_dir=False)
+    assert f.is_file() and textio.in_data(f) and textio.data_name(f) == name
+    out = textio.input_file("data/r2s_drive/../secret.h5", working_dir=False)
+    assert out.resolve() == (tmp_path / "disk/secret.h5").resolve() and not textio.in_data(out)
+    with pytest.raises(InputError, match="inside the data"):
+        tier3.ael_channels(None, {"path": "data/r2s_drive/../secret.h5"}, None)

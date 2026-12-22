@@ -222,7 +222,7 @@ X17,Cross-cutting,"Live recalculation from any input, including station count, n
 X18,Cross-cutting,"Job queue: cancel, background, notify, cached results keyed by config hash",2,Partial,,No global job list or notify
 X19,Cross-cutting,Console script `bsep` installed; one-command start for new users,3,Works-unchecked,,The CI install job runs it in a fresh environment
 X20,Cross-cutting,"Windows/Mac/Linux, ARM and x86 parity",2,Partial,,"The CI install job covers Linux x86, Mac and Windows. ARM Windows needs x64 Python, ARM Linux has no feos build"
-X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",3,Works-unchecked,,"docs/status/modules.csv is enforced for new modules, and the wiki build checks that every model page has a rank and a source. Older modules have gaps, mostly in the check column"
+X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",3,Works-unchecked,,"docs/status/modules.csv is enforced for new modules of every package, and the wiki build checks that every model page has a rank and a source. Older modules have gaps, and those may only shrink"
 K01,tools/ scripts that should become features,"Transient, start-up stress, shutdown back-pressure",4,Verified,registry:transient_model,same as H10
 K02,tools/ scripts that should become features,Injector sizing and re-size,5,Validated,registry:swirl_cd; registry:swirl_angle,same as I01
 K03,tools/ scripts that should become features,Layout studies,2,Partial,,Reports and figures stay tools

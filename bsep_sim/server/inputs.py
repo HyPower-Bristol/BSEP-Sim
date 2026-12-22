@@ -11,12 +11,12 @@ import yaml
 from pydantic import ValidationError
 
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.textio import TABLES, input_file, private_data
+from bsep_sim.textio import EXAMPLES, TABLES, WORK, in_data, input_file
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = WORK
 DESIGNS = ROOT / "designs"
 RUNS = ROOT / "runs"
-CONFIGS = ROOT / "configs"
+CONFIGS = EXAMPLES
 DATA = ROOT / "data"
 
 MAX_BYTES = 1_000_000
@@ -27,11 +27,6 @@ MAX_LIST = 2_000
 MAX_CIRCUITS = 4
 STATIONS = (20, 1000)
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
-
-
-def in_data(p) -> bool:
-    """A resolved path inside data/ or the private data folder."""
-    return DATA.resolve() in p.parents or private_data().resolve() in p.parents
 
 
 class InputError(ValueError):
@@ -150,10 +145,11 @@ def server_checks(d):
         v = (d.get(a) or {}).get(b) if isinstance(d.get(a), dict) else None
         if isinstance(v, str):
             try:
-                p = input_file(v, working_dir=False).resolve()
-                if not in_data(p) and (TABLES / "gas_side").resolve() not in p.parents:
+                p = input_file(v, working_dir=False)
+                shipped = (TABLES / "gas_side").resolve() in p.resolve().parents
+                if not in_data(p) and not shipped:
                     errs.append(dict(path=path, message="must be an existing file inside the repository data/ folder"))
-                elif not p.is_file() and (DATA / "r2s_drive").resolve() in p.parents:
+                elif not p.is_file() and (DATA / "r2s_drive").resolve() in p.resolve().parents:
                     pass    # team-private test data, absent from the public repository; the run that reads it says so
                 elif not p.is_file():
                     errs.append(dict(path=path, message="must be an existing file inside the repository data/ folder"))

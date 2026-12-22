@@ -53,6 +53,7 @@ jobs:
       - run: |
           "$RUNNER_TEMP/fresh/bin/bsep" run example_1kN_50bar.yaml -o run
           "$RUNNER_TEMP/fresh/bin/bsep" report demo_3kN_40bar.yaml --quick -o report
+          "$RUNNER_TEMP/fresh/bin/python" "$GITHUB_WORKSPACE/tools/check_installed_app.py"
         working-directory: ${{ runner.temp }}/work
 
   test:

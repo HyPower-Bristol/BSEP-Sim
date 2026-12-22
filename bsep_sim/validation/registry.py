@@ -498,6 +498,14 @@ def run_all(root=ROOT):
     return out
 
 
+NO_FILES = ("The checks compare with files that are in the repository and not in an installed wheel, so they are all PENDING here. "
+            "Clone https://github.com/HyPower-Bristol/BSEP-Sim and run `bsep verify` there.")
+
+
+def no_files(root=ROOT) -> bool:
+    return not (Path(root) / "data/verification").is_dir()
+
+
 def to_markdown(rows):
     lines = ["| id | title | kind | status | headline |", "|---|---|---|---|---|"]
     lines += [f"| {r['id']} | {r['title']} | {r['kind']} | {r['status']} | {r['headline'].replace('|', '/')} |" for r in rows]
@@ -517,6 +525,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     rows = run_all()
     print(to_text(rows))
+    if no_files():
+        print("\n" + NO_FILES)
     if a.csv:
         pd.DataFrame(rows).drop(columns="details").to_csv(a.csv, index=False)
     if a.md:
