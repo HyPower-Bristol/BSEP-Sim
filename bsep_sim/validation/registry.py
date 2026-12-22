@@ -4,7 +4,8 @@
 
 Statuses: VERIFIED (solves its equations right: analytic / test-locked), VALIDATED-WITH-RESIDUAL (compared with measurement,
 residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent), BLOCKED,
-FAILED (compared with measurement and does no better than a fixed assumed value: not for design use).
+FAILED (compared with measurement and does no better than a fixed assumed value, or a compared quantity is outside the limit written
+before the comparison. The headline names it: that quantity is not for design use).
 Nothing here computes physics or sets an uncertainty: headlines are statistics of residual columns already in the files.
 `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]`.
 """
@@ -437,6 +438,22 @@ class Check:
         return status, head, det
 
 
+def ethanol_tube(root):
+    """Dittus-Boelter as the cooling march uses it against the measured coefficient of a heated ethanol tube."""
+    f = "data/validation/ethanol_tube_residuals.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    d = d[_col(d, "scored", f) == 1]
+    q = _col(d, "march", f) / _col(d, "measured", f)
+    dT = d.T_wall - d.T_bulk
+    return ("VALIDATED-WITH-RESIDUAL" if abs(q.median() - 1) <= 0.25 else "FAILED",        # limit written before the comparison (docs/verification/ethanol-tube-check.md)
+            f"coolant coefficient of the march over measured, supercritical ethanol in a 0.1 mm tube: median {q.median():.2f}, {q.min():.2f} to {q.max():.2f} (n={len(d)}), limit 0.75 to 1.25. "
+            f"The wall is {dT.min():.0f} to {dT.max():.0f} K hotter than the coolant, more than Dittus-Boelter is meant for, as in the march. Too low a coefficient gives too hot a wall",
+            dict(median=float(q.median()), min=float(q.min()), max=float(q.max()), n=len(d)))
+
+
 REGISTRY = (
     Check("wall_fe_matlab", "Wall FE vs MATLAB PDE Toolbox", "cross-code", ("data/verification/wall_cell_bsep_vs_matlab.csv",
           "data/verification/wall_cell_matlab_pde.csv"), wall_fe_vs_matlab),
@@ -446,6 +463,8 @@ REGISTRY = (
           rpa_crosscheck),
     Check("bartz_jpl", "Bartz vs JPL TR 32-415 heated-air nozzle", "validation", ("data/validation/bartz_bmg_TR32-415.csv",),
           bartz_jpl),
+    Check("ethanol_tube", "Coolant coefficient vs heated ethanol tube (Lopata)", "validation",
+          ("data/validation/ethanol_tube_residuals.csv", "docs/verification/ethanol-tube-check.md"), ethanol_tube),
     Check("r2s26_steady", "R2S-26 steady blind regen coolant dT", "validation", ("data/validation/r2s26_*_blind.csv",),
           r2s26_steady),
     Check("ipsa_transient", "IPSA transient blind (wall rise)", "validation", ("data/validation/r2s26_ipsa_transient.csv",),

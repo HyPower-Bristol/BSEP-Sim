@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Coolant coefficient of the cooling march against Lopata's heated ethanol tube, run 4017 (docs/verification/ethanol-tube-check.md).
 
+Writes data/validation/ethanol_tube_residuals.csv, which the verification registry reads.
+
     python tools/check_ethanol_tube.py
 """
 import math
@@ -13,7 +15,9 @@ from CoolProp.CoolProp import PropsSI
 
 from bsep_sim.heat import coolant
 
-DATA = Path(__file__).resolve().parents[1] / "data/extracted/coolant/lopata_tableD3_run4017.csv"
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data/extracted/coolant/lopata_tableD3_run4017.csv"
+OUT = ROOT / "data/validation/ethanol_tube_residuals.csv"
 D, D_OUT, P, T_IN = 0.10e-3, 0.30e-3, 300 * 101325.0, 300.0        # bore, outer diameter, pressure, inlet temperature (about 300 K in the source)
 STATIONS = {"T4_C": 16.0, "T5_C": 30.0}                             # thermocouple: x/d
 K304 = ((300, 400, 600, 800, 1000), (14.9, 16.6, 19.8, 22.6, 25.4))  # AISI 304, Incropera and DeWitt table A.1
@@ -56,6 +60,10 @@ def scored(d):
 
 def main():
     d = rows()
+    with OUT.open("w", encoding="utf-8", newline="\n") as f:
+        f.write("# Coolant coefficient, W/(m2 K), of a heated ethanol tube (Lopata 1998, run 4017): measured and by the cooling march's Dittus-Boelter.\n"
+                "# scored = 1: x/d 30 and bulk Reynolds number above 10,000. Written by tools/check_ethanol_tube.py\nq,x_over_d,T_bulk,T_wall,Re,measured,march,scored\n")
+        f.writelines(f"{r.q:.6g},{r.x_over_d:g},{r.T_bulk:.6g},{r.T_wall:.6g},{r.Re:.6g},{r.measured:.6g},{r.march:.6g},{int(r.x_over_d == 30 and r.Re > RE_MIN)}\n" for r in d.itertuples())
     print(d.assign(q=d.q / 1e6).round(dict(q=1, T_bulk=0, T_wall=0, Re=0, Pr=2, measured=0, march=0, sieder_tate=0, ratio=2, ratio_st=2)).to_string(index=False))
     for name, s in (("x/d 30, scored", scored(d)), ("x/d 16, listed", d[(d.x_over_d == 16) & (d.Re > RE_MIN)])):
         if s.empty:

@@ -18,6 +18,7 @@ Headlines are statistics of residual columns already in the files (max, median, 
 | `wall_fe_solver` | `docs/verification/wall-2d-conduction.md` | exact slab, mesh convergence, plate (doc-cited; no test locks them) |
 | `rpa` | `data/verification/tca_rpa_crosscheck.csv` | thermochemistry max abs diff; Bartz h/q max abs diff (separate) |
 | `bartz_jpl` | `data/validation/bartz_bmg_TR32-415.csv` | median q_pred/q_meas by region and p_t band (<75, 75-150, >150 psia) |
+| `ethanol_tube` | `data/validation/ethanol_tube_residuals.csv` | coolant coefficient of the march over measured, heated ethanol tube ([ethanol tube](ethanol-tube-check.md)) |
 | `r2s26_steady` | `data/validation/r2s26_*_blind.csv` | dT_pred/dT_meas range over solved rows |
 | `ipsa_transient` | `data/validation/r2s26_ipsa_transient.csv` | pred/meas wall-rise ratio range; PENDING while the file is absent |
 | `transient_model` | `tests/test_transient.py` | slab series, steady limit vs march, energy closure |
@@ -39,6 +40,7 @@ Output of `python -m bsep_sim.validation.registry` on this day (the live list is
 | `wall_fe_solver` | VERIFIED |
 | `rpa` | CROSS-CHECKED |
 | `bartz_jpl` | VALIDATED-WITH-RESIDUAL |
+| `ethanol_tube` | FAILED (2026-12-22) |
 | `r2s26_steady` | VALIDATED-WITH-RESIDUAL |
 | `ipsa_transient` | VALIDATED-WITH-RESIDUAL |
 | `transient_model` | VERIFIED |
