@@ -91,7 +91,7 @@
   const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang angle', '°'], util: ['Utilisation', ''] };
   const nameOf = f => (FL3[f] && FL3[f][0]) || (C.fieldName && C.fieldName[f]) || f;
   const unitOf = f => { if (FL3[f]) return C.dispU(f, FL3[f][1]); const row = Object.values(C.FIELDS || {}).flat().find(a => a[0] === f); return row ? C.dispU(f, row[2]) : ''; };
-  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' ? v.toFixed(1) : String(Math.round(v)));
+  const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' || f === 'press' ? v.toFixed(1) : String(Math.round(v)));
   const fmtv = (f, v) => fmtv0(f, C.dispV(f, v));
   const REGN = ['core', 'liner', 'coolant', 'shell'];
 
@@ -248,11 +248,11 @@
     if (!m || ['plain', 'assign', 'elements'].includes(f)) return null;
     const xs = g.x, NS = g.n, L = m.L, P = [null, null, null, null], mk = fn => { const a = new Float64Array(NS); for (let i = 0; i < NS; i++) a[i] = fn(xs[i]); return a; };
     const Lk = k => L ? (x => interp(L.x, L[k], x)) : null;
-    const own = { T_wg: 'T_wg', T_wc: 'T_wc', T_b: 'T_b', q: 'q_MW_m2', p: 'p_bar' };
-    if (own[f] || f === 'coolant_t') {
-      if (!L) return null; const k = f === 'coolant_t' ? 'T_b' : own[f], fn = Lk(k), a = mk(fn), fin = Array.from(a).filter(Number.isFinite);
-      const lo = Math.min(...fin), hi = Math.max(...fin), rg = f === 'q' ? niceR(0, hi) : f === 'p' ? niceR(Math.floor(lo), Math.ceil(hi)) : niceR(Math.floor(lo / 10) * 10, Math.ceil(hi / 10) * 10);
-      const prof = f === 'coolant_t' ? [null, null, [a, a], null] : f === 'q' ? [null, [a, a], [a, a], null] : [null, [a, a], [a, a], [a, a]];
+    const own = { T_wg: 'T_wg', T_wc: 'T_wc', T_b: 'T_b', q: 'q_MW_m2', p: 'p_bar' }, cool = f === 'coolant_t' || f === 'press';      /* fields of the coolant alone, over the range of the jacket: the pressure falls by a few bar in it */
+    if (own[f] || cool) {
+      if (!L) return null; const k = f === 'coolant_t' ? 'T_b' : f === 'press' ? 'p_bar' : own[f], fn = Lk(k), a = mk(fn), fin = Array.from(a).filter(Number.isFinite);
+      const lo = Math.min(...fin), hi = Math.max(...fin), rg = f === 'q' ? niceR(0, hi) : f === 'p' || f === 'press' ? niceR(Math.floor(lo), Math.ceil(hi)) : niceR(Math.floor(lo / 10) * 10, Math.ceil(hi / 10) * 10);
+      const prof = cool ? [null, null, [a, a], null] : f === 'q' ? [null, [a, a], [a, a], null] : [null, [a, a], [a, a], [a, a]];
       return { id: f, name: nameOf(f), unit: unitOf(f), lo: rg[0], hi: rg[1], P: prof };
     }
     if (f === 'wall_t' && L) {  /* through-wall: hot face to coolant side, coolant at bulk T */

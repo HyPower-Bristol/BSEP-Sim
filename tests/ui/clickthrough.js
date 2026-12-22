@@ -212,6 +212,21 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     return seen;
   };
 
+  /* the 3-D view: the gas field is one closed body that shows from every side, a tic contour is drawn, and the coolant pressure falls along the jacket */
+  window.__view3d = async () => {
+    const seen = [], wait = async f => { for (let i = 0; i < 1200 && !f(); i++) await sleep(100); return f(); }, V = CAE.view3d, open_ = async (name, st) => {
+      step = '3-D: ' + name; seen.push('3-D: ' + name); await wait(() => engine.s.serverError || engine.ready2()); if (engine.s.serverError) note('SERVER ' + engine.s.serverError.message);
+      CAE.gotoStage(st); await settle(); CAE.A.view = '3d'; CAE.renderToolbar(); CAE.drawView(); await wait(() => V.stageView() && V.stageView().g && !/Building/.test(document.querySelector('#vp').innerText)); await sleep(700); return V.stageView();
+    };
+    /* share of the picture that is drawn, and the share of it in a strong colour, right after a draw */
+    const shares = S => { const gl = S.gl, w = S.canvas.width, h = S.canvas.height, a = new Uint8Array(w * h * 4); S.draw(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); let n = 0, c = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200) { n++; if (Math.max(a[i], a[i + 1], a[i + 2]) - Math.min(a[i], a[i + 1], a[i + 2]) > 60) c++; } return [n / (w * h), c / Math.max(1, n)]; };
+    const round = S => { const gas = S.drawList().filter(d => d.group === 'gas'); if (gas.some(d => d.cap) || !gas.some(d => d.name === 'gas' && !d.tr)) note('3-D shows the gas as a flat plane'); for (const yaw of [38, 128, 218, 308]) { S.cam.yaw = yaw * Math.PI / 180; const [n, c] = shares(S); if (n < 0.03) note('3-D draws nothing at ' + yaw + ' degrees'); else if (c < 0.3) note('3-D shows the field on ' + Math.round(c * 100) + ' % of the body at ' + yaw + ' degrees'); } };
+    await CAE.openDesign('preset', 'demo_3kN_40bar'); round(await open_('Mach', 'combustion'));
+    engine.edit({ 'chamber.divergent': 'tic', 'chamber.l_frac': 0.8, 'chamber.r2_over_rt': 0.45 }); round(await open_('tic contour', 'nozzle')); engine.undo();
+    const S = await open_('coolant pressure', 'feed'), P = S.F && S.F.P[2] && S.F.P[2][0], L = CAE.model.L; if (!P || !(P[P.length - 1] - P[0] > 5)) note('3-D coolant pressure does not fall along the jacket'); else if (Math.abs(P[0] - Math.min(...L.p_bar)) > 0.1 || S.F.hi - S.F.lo > 2 * (Math.max(...L.p_bar) - Math.min(...L.p_bar))) note('3-D coolant pressure scale ' + S.F.lo + ' to ' + S.F.hi);
+    CAE.A.view = '2d'; CAE.renderToolbar(); CAE.drawView(); return seen;
+  };
+
   /* every number field of every page refuses a value far outside its range, says so, and goes back to the value it had */
   window.__ranges = async () => {
     const seen = [], text = /^(ab|f|sw|e|pl|sq|sn|sf|cf|cm|af|ms)\./, sel = '#page input[data-core],#page input[data-multi],#page input[data-p],#page input[data-rk],#page input[data-tm],#page input[data-tcf],#page input[data-nz]';
