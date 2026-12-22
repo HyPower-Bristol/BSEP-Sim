@@ -145,7 +145,9 @@ A wall less than 80 K under its limit reads **NOT A CLEAR PASS** while the [2-D 
 
 If the design has a silica layer, the wall temperature is also given without it.
 
-The column **Evidence for the model (1 to 5)** holds the [validation rank](../status/index.md) of the model behind the number, with the id of its row, read from `docs/status/features.csv` each time a sheet is built. A value set in the design file has a dash. It says nothing about this engine and is never drawn in a pass colour. The cooling march has 5 because it has been compared with engines that fired, and the wall temperature of this engine still reads "not compared with a test".
+The column **Evidence for the model (1 to 5)** holds the [validation rank](../status/index.md) of the model behind the number, with the id of its row, read from `docs/status/features.csv` each time a sheet is built. A value set in the design file has a dash. It says nothing about this engine and is never drawn in a pass colour. The heat flux has 5 because its model has been compared with measurements, and the heat flux of this engine still reads "not compared with a test". A result also has a dash when the comparison of its model was made on something else. The hot-wall temperature and the jacket pressure drop are such results: the cooling march was compared by heat flux and by the temperature rise of the coolant. The reason is in the source column.
+
+When the design gives the throat, as a radius or with an imported contour, the throat is the input and the thrust is the calculated value.
 
 `bsep report CONFIG --datasheet` writes the same two files into the report folder without a second analysis of the design. The HTML sheet prints on one page as well.
 

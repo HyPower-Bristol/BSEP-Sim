@@ -25,14 +25,19 @@ CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info",
 LEGEND = ("input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
           "validated: compared with a measurement of this engine, residual stated (none yet).  not compared with a test: UNVALIDATED, a model result with no measurement on this engine.  "
           "Evidence for the model: how well the model has been checked in general, on other engines or by calculation, 5 validated, 4 verified, 3 works unchecked, 2 partial, with its row in docs/status. "
-          "It says nothing about this engine. A dash is a value you set.")
+          "It says nothing about this engine. A dash is a value you set, or a result whose model has no comparison of its own, with the reason under source.")
 FEATURES = Path(__file__).resolve().parents[2] / "docs/status/features.csv"
 # start of the quantity -> the feature row of the model that gives it ("" = a value of the design file)
 FEATURE = {"Thrust, sea level, ideal": "", "Thrust, sea level, delivered": "E07", "Isp, sea level, delivered": "E07", "Isp, sea level": "L01", "Chamber pressure": "", "O/F": "", "Total propellant flow": "E01",
-           "Fuel flow": "E01", "Oxidiser flow": "E01", "Throat diameter": "E01", "Exit diameter": "E04", "Engine length": "E04", "Characteristic length": "",
-           "Peak hot-wall T": "H01", "Coolant Reynolds number": "H01", "Coolant outlet": "H01", "Jacket pressure drop": "H01", "Peak hot-wall heat flux": "H01", "Fuel pressure margin": "E14", "Oxidiser pressure margin": "E14",
+           "Fuel flow": "E01", "Oxidiser flow": "E01", "Throat diameter, given": "", "Throat diameter": "E01", "Exit diameter": "E04", "Engine length": "E04", "Characteristic length": "",
+           "Thrust, sea level, 1-D": "E02", "Coolant outlet": "H01", "Peak hot-wall heat flux": "H01", "Fuel pressure margin": "E14", "Oxidiser pressure margin": "E14",
            "Min yield": "S01", "Minimum yield": "S01", "Hot-face Melan": "S01", "Wall LCF": "S03", "Smallest channel": "C05", "Minimum rib": "C05", "Liner thickness": "C05",
            "Dry mass": "E17", "Jacket volume": "H16"}
+
+
+# results of a model whose row in features.csv was compared for something else (H01: heat flux and coolant temperature rise) -> why they have no rank
+NO_RANK = {"Peak hot-wall T": "no wall temperature was measured on a compared engine", "Jacket pressure drop": "no drop of a jacket alone was measured on a compared engine",
+           "Coolant Reynolds number": "not compared on its own"}
 
 
 @dataclass
@@ -72,6 +77,8 @@ def _ranks():
 
 
 def _rank(quantity, ranks):
+    if quantity.startswith(tuple(NO_RANK)):
+        return "-"
     f = next((f for start, f in FEATURE.items() if quantity.startswith(start)), None)
     if f is None:                                               # a row without its feature is found by tests/test_datasheet.py. The sheet is still written
         return "?"
@@ -175,11 +182,17 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         notes.append("The ranks are not shown: docs/status/features.csv is not in this installation.")
 
     def add(group, q, v, unit, status, limit, check, source):
+        why = next((w for start, w in NO_RANK.items() if q.startswith(start)), None)
+        source += f"; no rank: {why}" if why else ""
         R.append(Row(group, q, f"{v} {unit}".strip() if v is not None else "not available", status, limit, check, source, _rank(q, ranks)))
 
     eta = o.eta_cstar
     st, src = hand("Thrust", "thrust")
-    add("Performance", "Thrust, sea level, ideal 1-D (design target)", _g(sm["thrust_sl"]), "N", "input", "none held", "n/a", "config chamber.thrust; " + src)
+    sized = c.thrust is not None and not c.contour_xr            # else the throat is given and the thrust follows from it
+    if sized:
+        add("Performance", "Thrust, sea level, ideal 1-D (design target)", _g(sm["thrust_sl"]), "N", "input", "none held", "n/a", "config chamber.thrust; " + src)
+    else:
+        add("Performance", "Thrust, sea level, 1-D, from the throat", _g(sm["thrust_sl"]), "N", st, "none held", "n/a", "from throat, Pc, Cf; " + src)
     if "isp_sl_delivered" in sm:
         add("Performance", "Thrust, sea level, delivered", _g(sm["isp_sl_delivered"] * res.mdot * 9.80665), "N", "UNVALIDATED", "none held", "n/a",
             "ideal less divergence, boundary layer, kinetics; UNVALIDATED")
@@ -201,7 +214,10 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         lt, ck = _lim(v, hi=mx, unit="kg/s")
         add("Performance", f"{nm} flow", _g(v), "kg/s", st, lt if mx else "none held", ck if mx else "n/a", "O/F split" + (f"; limit: config feed.{key}" if mx else ""))
     st, src = hand("Propellant mass flow", "throat")
-    add("Geometry", "Throat diameter", _g(sm["d_t_mm"]), "mm", st, "none held", "n/a", "from thrust, Pc, c*; " + src)
+    if sized:
+        add("Geometry", "Throat diameter", _g(sm["d_t_mm"]), "mm", st, "none held", "n/a", "from thrust, Pc, c*; " + src)
+    else:
+        add("Geometry", "Throat diameter, given", _g(sm["d_t_mm"]), "mm", "input", "none held", "n/a", "config chamber." + ("contour_xr" if c.contour_xr else "r_t"))
     st, src = hand("Exit radius", "exit")
     add("Geometry", f"Exit diameter (area ratio {c.eps:g})", _g(2 * sm["r_e_mm"]), "mm", st, "none held", "n/a", src)
     st, src = hand("Injector face to throat length from L*", "length")

@@ -116,19 +116,20 @@ def test_every_number_has_the_rank_of_its_model(demo_ds):
     assert set(D.FEATURE.values()) - {""} <= set(t)
     for r in demo_ds.rows:
         assert r.rank == "-" or r.rank.split() == [t[r.rank.split()[1]]["rank"], r.rank.split()[1]], r.quantity
-    assert {r.quantity.split(" (")[0].split(",")[0] for r in demo_ds.rows if r.rank == "-"} == {"Thrust", "Chamber pressure Pc", "O/F", "Characteristic length L*"}      # values of the design file
+    assert {r.quantity.split(" (")[0].split(",")[0] for r in demo_ds.rows if r.rank == "-"} == {"Thrust", "Chamber pressure Pc", "O/F", "Characteristic length L*",      # values of the design file
+                                                                                                "Peak hot-wall T", "Coolant Reynolds number", "Jacket pressure drop"}      # no comparison of their own
     assert by(demo_ds, "Isp, sea level, delivered").rank.endswith("E07") and by(demo_ds, "Fuel pressure margin").rank.endswith("E14")
     html = D.to_html(demo_ds)
-    assert html.index("<th>This engine</th>") < html.index("<th>Evidence for the model (1 to 5)</th>") and html.count('<td class="r">') == len(demo_ds.rows) and by(demo_ds, "Peak hot-wall T").rank in html
+    assert html.index("<th>This engine</th>") < html.index("<th>Evidence for the model (1 to 5)</th>") and html.count('<td class="r">') == len(demo_ds.rows) and by(demo_ds, "Peak hot-wall heat flux").rank in html
 
 
 def test_a_high_model_rank_does_not_read_as_a_pass_for_this_engine(demo_ds, monkeypatch, tmp_path):
-    """The wall temperature: its model has rank 5, and this engine has not been fired."""
+    """The heat flux: its model has rank 5, and this engine has not been fired."""
     from bsep_sim.report import pdf
-    w = by(demo_ds, "bare wall, NO silica")
+    w = by(demo_ds, "Peak hot-wall heat flux")
     assert w.rank.startswith("5") and w.status == "UNVALIDATED" and w.engine == "not compared with a test"
     html = D.to_html(demo_ds)
-    row = next(r for r in html.split("<tr>") if "bare wall, NO silica" in r)
+    row = next(r for r in html.split("<tr>") if "Peak hot-wall heat flux" in r)
     cells = re.findall(r'<td class="([^"]*)">([^<]*)</td>', row)
     assert ("st warn", "not compared with a test") in cells and ("r", w.rank) in cells                      # the rank has no colour class
     assert not re.search(r"\.r\b[^{]*\{[^}]*color", D.CSS)
@@ -147,9 +148,9 @@ def test_the_rank_follows_the_table(tmp_path, monkeypatch):
     f = tmp_path / "features.csv"
     f.write_text("id,rank\nH01,2\n", encoding="utf-8")
     monkeypatch.setattr(D, "FEATURES", f)
-    assert D._rank("Peak hot-wall T, bare", D._ranks()) == "2 H01" and D._rank("Chamber pressure Pc", D._ranks()) == "-"
+    assert D._rank("Peak hot-wall heat flux", D._ranks()) == "2 H01" and D._rank("Chamber pressure Pc", D._ranks()) == "-"
     monkeypatch.setattr(D, "FEATURES", tmp_path / "none.csv")
-    assert D._rank("Peak hot-wall T, bare", D._ranks()) == "? H01"
+    assert D._rank("Peak hot-wall heat flux", D._ranks()) == "? H01"
     assert D._rank("Something new", {}) == "?"
 
 
@@ -163,6 +164,32 @@ def test_a_long_check_wraps_and_bold_text_stays_in_its_column():
     shown = [t for t in pg.ax.texts if t.get_text().startswith("not compared")][0]
     room = [t for t in pg.ax.texts if t.get_text().startswith("y ")][0].get_position()[0] - shown.get_position()[0]
     assert max(pg.meas.width(x, 5.3, "bold") for x in shown.get_text().split("\n")) <= room
+
+
+def test_a_result_does_not_borrow_the_evidence_of_another(demo_ds):
+    """H01 is validated for heat flux and coolant temperature rise. The wall temperature and the jacket pressure drop of no engine were compared."""
+    for q in ("bare wall, NO silica", "WITH the assumed 25 um silica", "Jacket pressure drop"):
+        r = by(demo_ds, q)
+        assert r.rank == "-" and "no rank: no " in r.source and "measured on a compared engine" in r.source and r.engine == "not compared with a test"
+    assert by(demo_ds, "Coolant outlet temperature").rank.split()[1] == "H01" and "no rank" not in by(demo_ds, "Coolant outlet temperature").source
+
+
+def test_with_a_given_throat_the_thrust_is_the_result():
+    """The same engine with the throat radius in the file: the throat is the input and the thrust is calculated, with evidence of its own."""
+    from bsep_sim.engine.config import EngineConfig
+    c = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    d = c.model_dump(mode="json")
+    d["chamber"].update(thrust=None, r_t=0.0126)
+    d.update(cooling=None, structures=None, transient=None, injector=None, deposit=None, losses=None)
+    ds = D.build(EngineConfig.model_validate(d))
+    f, t = by(ds, "Thrust, sea level, 1-D, from the throat"), by(ds, "Throat diameter")
+    hand = 3000.0 * (0.0126 / 0.0126054) ** 2                                                     # thrust goes with the throat area
+    assert float(f.value.split()[0]) == pytest.approx(hand, rel=1e-3) and f.status == "cross-checked" and f.rank.split()[1] == "E02" and "chamber.thrust" not in f.source
+    assert t.value == "25.2 mm" and t.status == "input" and t.rank == "-" and "chamber.r_t" in t.source
+    assert not any("design target" in r.quantity for r in ds.rows)
+    d["chamber"].update(thrust=3000.0, r_t=None)
+    ds = D.build(EngineConfig.model_validate(d))
+    assert by(ds, "Thrust, sea level, ideal 1-D (design target)").status == "input" and by(ds, "Throat diameter").status == "cross-checked"
 
 
 def test_every_row_that_the_sheet_can_have_names_its_feature():
