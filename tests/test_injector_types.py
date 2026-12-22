@@ -431,7 +431,7 @@ def test_server_task_returns_the_block_and_its_drawing():
     pytest.importorskip("fastapi")
     from bsep_sim.injector import drawing
     from bsep_sim.server import tier3
-    out = tier3.TASKS["injector"](_config("unlike_triplet"), {}, None)
+    out = tier3.TASKS["injector"](_config("unlike_triplet"), {}, tier3.Ctx())
     json.dumps(out, allow_nan=False)
     assert out["kind"] == out["geometry"]["type"] == "unlike_triplet"
     assert out["drawing"] == json.loads(json.dumps(drawing.views(out["geometry"])))
