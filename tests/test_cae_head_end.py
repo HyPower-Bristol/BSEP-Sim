@@ -51,10 +51,10 @@ def test_the_card_shows_the_flux_and_the_flag(answer):
     cfg, d = answer
     o = _show(cfg, dict(headend=d))
     s, t = d["summary"], _text(o["html"]["headendBody"])
-    for k in ("head_q_march", "head_triplet_q_low", "head_triplet_q_mid", "head_triplet_q_high", "head_platelet_q_low", "head_platelet_q_mid", "head_platelet_q_high"):
+    for k in ("head_q_march", "head_triplet_q_low", "head_triplet_q_mid", "head_triplet_q_high", "head_platelet_q_low", "head_platelet_q_mid", "head_platelet_q_high", "head_gox_q_low", "head_gox_q_mid", "head_gox_q_high", "head_worst_q"):
         assert f"{s[k] / 1e6:.2f}" in t, k
     assert f"{100 * s['head_platelet_Q_change_mid']:.1f} %".replace("-", "−") in t and f"{s['head_x_over_d_end']:.2f} chamber diameters" in t and "UNVALIDATED" in t and "Not checked" not in t
-    assert [c["name"] for c in o["calls"]] == ["opts_results"] and [x["n"] for x in o["charts"][0]["series"]] == ["March", "Triplet", "Platelet"]
+    assert [c["name"] for c in o["calls"]] == ["opts_results"] and [x["n"] for x in o["charts"][0]["series"]] == ["March", "Triplet", "Platelet", "Gaseous oxygen, highest"] and f"{s['head_worst_over_march']:.2f} times the march" in t
     assert o["charts"][0]["series"][0]["y"] == pytest.approx([v / 1e6 for v in d["head"]["q_march"]])
 
 

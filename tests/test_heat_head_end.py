@@ -18,10 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_ratios_are_those_of_the_held_data():
     d = pd.read_csv(ROOT / "data/validation/bartz_aerojet_ethanol_residuals.csv", comment="#")
     d["r"] = (d.q_meas_MW_m2 / d.q_pred_MW_m2).clip(lower=0.0)
-    for name, set_ in (("triplet", "LOX/ethanol EDM OFO"), ("platelet", "LOX/ethanol PAT platelet")):
+    for name, set_ in (("triplet", "LOX/ethanol EDM OFO"), ("platelet", "LOX/ethanol PAT platelet"), ("gox", "GOX/ethanol")):
         for st, want in zip(("R", "A-3", "A-2", "A-1"), he.RATIO[name]):
             v = d[(d.dataset == set_) & (d.station == st)].r
             assert (v.min(), v.median(), v.max()) == pytest.approx(want, abs=0.0051), (name, st)
+    assert set(d.dataset) == {"LOX/ethanol EDM OFO", "LOX/ethanol PAT platelet", "GOX/ethanol"} and len(he.RATIO) == 3          # no set of the file is left out
+    top = d[d.station.isin(["R", "A-3", "A-2", "A-1"])].r.max()
+    assert max(b[2] for v in he.RATIO.values() for b in v) == pytest.approx(top, abs=0.0051) == pytest.approx(1.32, abs=0.01)
     g = pd.read_csv(ROOT / "data/extracted/hotgas/19840003250_station_geometry.csv", comment="#").set_index("station")
     assert tuple(g.loc[["R", "A-3", "A-2", "A-1"], "axial_distance_printed"]) == he.STATIONS_IN and g.loc["R", "local_dia_in"] == he.CHAMBER_D_IN
 
@@ -128,6 +131,51 @@ def test_the_stretch_is_named_when_the_jacket_starts_later():
     f = next(f for f in r.flags if f.startswith("WALL NEAR INJECTOR"))
     assert s["head_x_over_d_start"] == pytest.approx((x0 - r.contour.x_injector) / (2 * r.contour.r[0]), rel=1e-6) and s["head_x_over_d_start"] > 0.3
     assert f"{d['x_over_d'][0]:.2f} to {d['x_over_d'][-1]:.2f} chamber diameters" in f and "not covered" in f and "first" not in f
+
+
+def test_the_highest_flux_at_one_place_is_named(demo):
+    """Bare wall: 1.32 times the march at the first measured station. The mean of the same runs is only 1.1 times it, so the flag gives both."""
+    r = _run(**PLAIN)
+    s = r.summary
+    assert s["head_worst_over_march"] == pytest.approx(1.32, abs=1e-6) and s["head_worst_x_mm"] * 1e-3 - r.contour.x_injector <= he.X_OVER_D[0] * 2 * r.contour.r[0] + 1e-9
+    assert s["head_gox_q_high"] < 1.15 * s["head_q_march"] and 1.0 < demo.summary["head_worst_over_march"] < 1.32
+    f = next(f for f in r.flags if f.startswith("WALL NEAR INJECTOR"))
+    assert "1.32 times the march" in f and "GOx" in f
+
+
+def _imported(l_star, keep=None):
+    """The demo with its contour given as points, as a contour file would. keep(x, r): change the radii."""
+    c = analysis.analyze(_cfg(chamber=dict(_cfg().model_dump(mode="json")["chamber"], l_star=l_star)))
+    con = c.contour
+    x = np.unique(np.concatenate([con.x[::4], [con.x[0], 0.0, con.x[-1]]]))
+    r = np.array([float(con.radius(v)) for v in x])
+    if keep:
+        r = keep(x, r)
+    return c, _cfg(chamber=dict(_cfg().model_dump(mode="json")["chamber"], l_star=l_star, contour_xr=[(float(a), float(b)) for a, b in zip(x, r)]))
+
+
+@pytest.mark.parametrize("l_star", [0.45, 1.1])
+def test_an_imported_contour_ends_at_its_cylinder(l_star):
+    """Without a marked cylinder the ratios ran on to the throat of a short chamber. The end now follows from the radius."""
+    a, cfg = _imported(l_star)
+    b = analysis.analyze(cfg)
+    assert b.contour.segments[0][0] == "imported contour" and a.contour.segments[0][0] == "cylinder"
+    end = a.contour.segments[0][2] * 1e3
+    R = a.contour.r[0] * 1e3
+    assert b.summary["head_x_end_mm"] <= end + 0.15 * R and b.summary["head_x_end_mm"] < -0.5 * R
+    assert he.cylinder_end(b.contour) == pytest.approx(he.cylinder_end(a.contour), abs=2e-5) and abs(he.cylinder_end(a.contour) * 1e3 - end) < 0.15 * R
+    assert b.contour.radius(b.summary["head_x_end_mm"] * 1e-3) > 0.989 * b.contour.r[0]
+    assert b.summary["head_worst_q"] == pytest.approx(a.summary["head_worst_q"], rel=0.02)
+
+
+def test_an_imported_contour_without_a_cylinder_is_not_checked():
+    def cone(x, r):                                  # straight from the injector to the throat
+        rt = r[np.argmin(np.abs(x))]
+        return np.where(x < 0, r[0] + (rt - r[0]) * (x - x[0]) / -x[0], r)
+    _, cfg = _imported(1.1, cone)
+    r = analysis.analyze(cfg)
+    f = [f for f in r.flags if f.startswith("WALL NEAR INJECTOR")]
+    assert len(f) == 1 and "NOT CHECKED" in f[0] and not any(k.startswith("head_") for k in r.summary)
 
 
 def test_a_jacket_away_from_the_injector_does_not_stop_the_analysis():

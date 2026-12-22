@@ -35,6 +35,7 @@
     '4.10': V('o_sax o_sip o_sw2', 'sec-screens', ['#results'], [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['wall-section', '2-D wall section']]),
     '4.11': V('n', 'sec-fault', false, [['fault', 'Channel fault']]),
     '4.12': V('', 'sec-tc', false, [['tc-placement', 'Thermocouples']]),
+    '4.15': V('o_she', 'sec-headend', false, [['head-end', 'Wall near the injector']]),
     '5.1': V('fires sf meop pf bf pr nf bt co ts cond', 'sec-glance', true, [['limit-defs', 'Limits']]),
     '5.2': V('sf co ts pr cond', 'sec-stress sec-util sec-bree sec-printed', true, [['stress', 'Wall stress']]),
     '5.3': V('co ts cond', 'sec-fe sec-window', false, [['stress', 'Wall stress']]),

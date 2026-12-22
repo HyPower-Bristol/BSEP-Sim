@@ -392,7 +392,7 @@ Extra checks that change no other result. See [Extra cooling checks](../models/h
 | `screens.axial_conduction` | Axial conduction fin screen at the throat |  | no |
 | `screens.ipa_decomposition` | IPA decomposition exposure along the jacket |  | no |
 | `screens.supercritical_regime` | Buoyancy and acceleration groups of the coolant above its critical pressure |  | no |
-| `screens.head_end` | Wall heat flux near the injector from measured LOx/ethanol chambers, beside the march |  | no |
+| `screens.head_end` | Wall heat flux near the injector from a chamber measured with LOx/ethanol and GOx/ethanol, beside the march |  | no |
 | `screens.wall_section` | Hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the march |  | no |
 
 ## `gas_side`
