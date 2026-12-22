@@ -232,6 +232,7 @@ nav:
       - Cooling:
           - Engine 4 hot fires: verification/e4-regen.md
           - Printed channels: verification/printed-channel-friction.md
+          - Heated ethanol tube: verification/ethanol-tube-check.md
           - Flow between channels: verification/manifold-distribution.md
           - Manifold CFD: verification/manifold-cfd-results.md
       - Structures:

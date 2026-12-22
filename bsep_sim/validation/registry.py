@@ -445,6 +445,22 @@ class Check:
         return status, head, det
 
 
+def ethanol_tube(root):
+    """Dittus-Boelter as the cooling march uses it against the measured coefficient of a heated ethanol tube."""
+    f = "data/validation/ethanol_tube_residuals.csv"
+    r = _need(root, [f])
+    if r:
+        return r
+    d = read_csv(Path(root) / f)
+    d = d[_col(d, "scored", f) == 1]
+    q = _col(d, "march", f) / _col(d, "measured", f)
+    dT = d.T_wall - d.T_bulk
+    return ("VALIDATED-WITH-RESIDUAL" if abs(q.median() - 1) <= 0.25 else "FAILED",        # limit of the plan (docs/verification/ethanol-tube-check.md)
+            f"coolant coefficient of the march over measured, supercritical ethanol in a 0.1 mm tube: median {q.median():.2f}, {q.min():.2f} to {q.max():.2f} (n={len(d)}), limit 0.75 to 1.25. "
+            f"The wall is {dT.min():.0f} to {dT.max():.0f} K hotter than the coolant, more than Dittus-Boelter is meant for, as in the march. Too low a coefficient gives too hot a wall",
+            dict(median=float(q.median()), min=float(q.min()), max=float(q.max()), n=len(d)))
+
+
 def printed_channel_friction(root):
     """Roughness path of the cooling march (Stimpson Eq 9) against measured water flow. The roughness of Eq 9 had its waviness removed with an unstated
     cut-off, so it lies between Sa filtered and unfiltered. It passes only when both are inside the limit."""
@@ -488,6 +504,8 @@ REGISTRY = (
           rpa_crosscheck),
     Check("bartz_jpl", "Bartz vs JPL TR 32-415 heated-air nozzle", "validation", ("data/validation/bartz_bmg_TR32-415.csv",),
           bartz_jpl),
+    Check("ethanol_tube", "Coolant coefficient vs heated ethanol tube (Lopata)", "validation",
+          ("data/validation/ethanol_tube_residuals.csv", "docs/verification/ethanol-tube-check.md"), ethanol_tube),
     Check("printed_channel_friction", "Printed-channel friction vs measured water flow", "validation",
           ("data/validation/printed_channel_friction_residuals.csv", "docs/verification/printed-channel-friction.md"), printed_channel_friction),
     Check("copper_calorimeter", "Bartz vs NASA LOx/RP-1 copper calorimeter, throat", "validation",
