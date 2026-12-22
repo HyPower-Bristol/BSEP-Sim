@@ -38,14 +38,16 @@ def data_name(path) -> str:
 
 
 def _inside(path):
-    """(folder, path), both absolute, for a path in private_data() or data/, else (None, None). A link inside those folders may
-    lead anywhere, so the path is judged as it is written first. One with `..` in it is only judged by where it ends."""
+    """(folder, path), both absolute, for a path in private_data() or data/, else (None, None). An entry directly in one of those folders,
+    such as r2s_drive, may be a link to another disk. A link further down that leads out of it does not count as inside. A path with `..`
+    in it is only judged by where it ends."""
     bases = (private_data(), WORK / "data")
     if ".." not in Path(path).parts:
         p = Path(os.path.abspath(path))
         for b in (Path(os.path.abspath(b)) for b in bases):
             if b in p.parents:
-                return b, p
+                end, homes = p.resolve(), (b.resolve(), (b / p.relative_to(b).parts[0]).resolve())
+                return (b, p) if any(h == end or h in end.parents for h in homes) else (None, None)
     p = Path(path).resolve()
     for b in (b.resolve() for b in bases):
         if b in p.parents:

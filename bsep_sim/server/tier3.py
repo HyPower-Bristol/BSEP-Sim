@@ -528,9 +528,10 @@ def datafiles(cfg, p, ctx):
     if p.get("fires"):          # the measured fires themselves: AEL files of the team test days and the reduced test tables
         for root, dirs, files in os.walk(private_data() / "r2s_drive"):
             dirs[:] = [d for d in dirs if not d.startswith(".")]
-            out += [data_name(os.path.join(root, fn)) for fn in files if not fn.startswith(".") and fn.lower().endswith((".h5", ".hdf5"))]
+            here = [os.path.join(root, fn) for fn in files if not fn.startswith(".") and fn.lower().endswith((".h5", ".hdf5"))]
+            out += [data_name(f) for f in here if in_data(f)]           # a link that leads out of the folder is left out
         for val in {inputs.DATA / "validation", private_data() / "validation"}:
-            out += [data_name(val / fn) for fn in (os.listdir(val) if val.is_dir() else []) if fn.endswith("_tests.csv") and not fn.startswith(".")]
+            out += [data_name(val / fn) for fn in (os.listdir(val) if val.is_dir() else []) if fn.endswith("_tests.csv") and not fn.startswith(".") and in_data(val / fn)]
         return dict(task="datafiles", files=sorted(set(out)))
     for root, dirs, files in os.walk(inputs.DATA):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("literature", "extracted", "external", "h5_index", "gas_side", "ntrs")]
