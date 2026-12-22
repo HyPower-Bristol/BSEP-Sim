@@ -38,6 +38,8 @@ Each circuit passes its design flow at the pressure drop of the feed block.
 
 Cd is an input. For round holes `l_over_d_ox` and `l_over_d_fuel` can replace it, with the square-edged [orifice correlation](injector-orifice.md). No Cd relation is held for slots and annuli, so theirs must be given.
 
+Some states cannot be sized and stop with a message: a swirl nozzle fed with N2O or a gas, for which the swirl model does not hold, and an alcohol above its critical temperature, for which no gas model is held. The `example_1kN_50bar` config is in the second group, because its jacket heats the IPA to 512 K.
+
 ## Mixing
 
 | Element | Relation | Best value | Source |

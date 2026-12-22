@@ -75,7 +75,7 @@
   const typeOf = () => { const c = engine.cfg || {}; return c.orifice_injector ? 'orifice' : c.injector ? c.injector.type || 'coax_swirl' : ''; };
   const typed = () => !!typeOf() && !['coax_swirl', 'orifice'].includes(typeOf());
   /* types this propellant pair can be sized with: the swirl model needs a liquid whose viscosity is held */
-  const typesFor = p => Object.keys(TYPES).filter(t => (t === 'coax_swirl' || t === 'simplex_swirl' ? p.ox === 'LOX' && ['IPA', 'ETHANOL'].includes(p.fuel) : t === 'single_swirl' ? p.ox === 'LOX' : true));
+  const typesFor = p => Object.keys(TYPES).filter(t => (t === 'coax_swirl' ? p.ox === 'LOX' && ['IPA', 'ETHANOL'].includes(p.fuel) : t === 'simplex_swirl' ? p.ox === 'LOX' && p.fuel !== 'METHANE' : t === 'single_swirl' ? p.ox === 'LOX' : true));
   /* a whole valid block with start values for one type: the numbers are a place to start from and every one is an input on this page */
   function typeBlock(t) {
     const c = engine.cfg, old = c.injector || {}, t1 = T1_(), bore = t1 && t1.geometry && isNum(t1.geometry.r_c) ? 2 * t1.geometry.r_c : 0.06, lay = Object.assign({}, old.layout || {});
