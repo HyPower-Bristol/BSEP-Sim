@@ -58,7 +58,7 @@ The last three follow from the balance of momentum of the two sheets. The source
 
 | Assumption or limit | Consequence |
 |---|---|
-| The sheets merge completely | |
+| The sheets merge completely | sheets that only touch give another angle |
 | No pulsation | elements with a recess number near 1 are known to pulse |
 | The post stays cold | it is heated by the fuel in reality |
 

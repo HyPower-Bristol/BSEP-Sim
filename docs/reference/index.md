@@ -2,15 +2,17 @@
 
 | Page | Contents |
 |---|---|
-| [Commands, API and UI](../models/engine-api.md) | the `bsep` command, the Python functions and the config blocks |
-| [Transient and manifold API](../models/engine-sequence-api.md) | start-up, shutdown and header calculations from a script |
-| [Live calculation server](../models/live-server.md) | the protocol between the app and the solver |
-| [Schema versions](../models/schema.md) | how old design files are upgraded |
-| [Symbols](symbols.md) | symbols and abbreviations used in this wiki and in the app |
-| [Bibliography](bibliography.md) | sources cited by the pages of this wiki |
+| [Commands](commands.md) | every command with its options |
+| [Design file](design-file.md) | every field of a design, with its unit and default |
+| [Python interface](../models/engine-api.md) | run a design from a script, and the order of the calculation |
+| [Transient and manifold settings](../models/engine-sequence-api.md) | start-up, shutdown and ring manifolds |
+| [Calculation server](../models/live-server.md) | connect your own program to the server behind the app |
+| [File versions](../models/schema.md) | bring an old design file up to date |
+| [Symbols](symbols.md) | symbols and abbreviations in this manual and in the app |
+| [Bibliography](bibliography.md) | sources cited in this manual |
 | [Source notes](../sources/index.md) | what was read in each source and how it was checked |
 | [Feature status](../status/index.md) | what is built and how well it has been checked |
-| [Writing wiki pages](writing-pages.md) | how to change this wiki |
+| [Writing wiki pages](writing-pages.md) | how to change this manual |
 
 ## Commands
 
@@ -19,7 +21,7 @@
 <figcaption>What the main commands read and write. NAME is the name of the engine in its file.</figcaption>
 </figure>
 
-Every command takes an engine config, and `bsep COMMAND --help` lists its options.
+Most commands take a design file. [Commands](commands.md) lists the options of each one.
 
 | Command | What it does |
 |---|---|
@@ -33,6 +35,8 @@ Every command takes an engine config, and `bsep COMMAND --help` lists its option
 | `bsep shutdown` | compares fuel lag and jacket pressure at shutdown |
 | `bsep band` | applies the known errors on other engines to the cooling result |
 | `bsep injector` | sizes swirl elements |
+| `bsep orifice` | sizes plain holes for any liquid or gas |
+| `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep sensitivity` | effect of each input, one at a time |
@@ -41,7 +45,8 @@ Every command takes an engine config, and `bsep COMMAND --help` lists its option
 | `bsep throttle` | the same hardware at other chamber pressures |
 | `bsep optimise`, `bsep trade` | searches or tabulates designs from a study file |
 | `bsep extension` | nozzle extension, cut-back or swap |
-| `bsep export` | contour and channels as CSV and DXF |
+| `bsep export` | contour and channels as CSV and DXF, and solids as STL |
+| `bsep cad` | printable parts with their mesh checks |
 | `bsep fire` | predicts a fire on fixed hardware |
 | `bsep envelope` | map of what the hardware allows |
 | `bsep plan` | test plan with expected readings and abort limits |
@@ -52,4 +57,4 @@ Every command takes an engine config, and `bsep COMMAND --help` lists its option
 | `bsep migrate` | upgrades an old design file |
 | `bsep ui` | starts the older interface |
 
-`bsep schema` is the complete list of config fields with their units and defaults.
+[Design file](design-file.md) lists the fields that a design can have.

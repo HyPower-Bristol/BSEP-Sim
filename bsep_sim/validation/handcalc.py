@@ -1754,7 +1754,7 @@ def collect(engine_configs=("configs/demo_3kN_40bar.yaml",),
 
 
 def _cell(x):
-    return str(x).replace("|", "/").replace("\n", " ")
+    return str(x).replace("|", "/").replace("\n", " ").replace("*", "\\*")
 
 
 def _num(x, unit=""):
@@ -1823,7 +1823,7 @@ def render(items) -> str:
         if diff:
             L += ["Reasons for the differences:", ""] + [f"- {name(lab, c)}: {_why(c)}" for lab, c in diff] + [""]
         L += ["<details><summary>Inputs and expected closeness</summary>", ""]
-        L += [f"- {name(lab, c)}. {c.expected} Inputs: " + ", ".join(f"{k} = {v}" for k, v in c.inputs.items()) + "." for lab, c in rows]
+        L += [f"- {name(lab, c)}. {_cell(c.expected)} Inputs: " + _cell(", ".join(f"{k} = {v}" for k, v in c.inputs.items())) + "." for lab, c in rows]
         L += ["", "</details>", ""]
     return "\n".join(L) + "\n" + PAGE_FOOT
 

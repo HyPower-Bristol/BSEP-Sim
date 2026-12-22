@@ -1,0 +1,579 @@
+# Commands
+
+Every command of `bsep` with its options. Type `bsep COMMAND --help` for the same list in the terminal. The page is written from the code by `docs/tools/reference_tables.py`, so it matches the version it came with.
+
+`CONFIG` is a design file, such as `configs/demo_3kN_40bar.yaml`. Pressures are absolute and in bar unless the option says otherwise. Add `--debug` before the command to see the full error message.
+
+## Start the app
+
+### bsep app
+
+Desktop window: the live server plus BSEP-Sim/CAE in a native window.
+
+```bash
+bsep app [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--page PAGE` | Page to open (default /cae/; / is the older app) |  |
+| `--workers WORKERS` | Number of processes to use | `2` |
+
+### bsep serve
+
+Live calculation server on 127.0.0.1 (WebSocket + REST). Test page at /dev.
+
+```bash
+bsep serve [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--port PORT` | Port on this computer | `8765` |
+| `--workers WORKERS` | Worker processes for the cooling march and tier 3 (default 2) |  |
+
+### bsep ui
+
+Start the browser UI.
+
+```bash
+bsep ui [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--port PORT` | Port on this computer | `8080` |
+
+## Design an engine
+
+### bsep check
+
+Validate a config and list what it will compute.
+
+```bash
+bsep check CONFIG
+```
+
+### bsep run
+
+Steady analysis. Writes a run folder.
+
+```bash
+bsep run CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | Run folder (default runs/&lt;name>) |  |
+| `--no-regen` | Leave out the cooling march |  |
+
+### bsep report
+
+Full design report (HTML + Markdown + data files).
+
+```bash
+bsep report CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | Report folder (default runs/&lt;name>_report) |  |
+| `--format FORMAT` | Comma list of html, md, pdf (default html,md) |  |
+| `--pdf` | Also write report.pdf (A4. Text and tables vector, figures 300 dpi) |  |
+| `--quick` | Skip the residual band and the transient |  |
+| `--no-band` | Leave out the residual band |  |
+| `--no-transient` | Leave out the start-up and shutdown |  |
+| `--workers WORKERS` | Worker processes for the band (default up to 6) |  |
+
+### bsep datasheet
+
+One-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed).
+
+```bash
+bsep datasheet CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | Output path or stem. Writes .pdf and .html (default runs/&lt;name>_datasheet.pdf) |  |
+
+### bsep injector
+
+Swirl injector sizing at the design point (config injector block).
+
+```bash
+bsep injector CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--elements ELEMENTS` | Element count(s) (overrides injector.n_elements) |  |
+| `-o, --out OUT` | JSON path (default runs/&lt;name>_injector.json) |  |
+
+### bsep orifice
+
+Plain orifice sizing for any fluid. No config.
+
+```bash
+bsep orifice [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--fluid FLUID` | Water, IPA, LOX, N2O, ethanol, methane, RP1, N2 or a CoolProp name |  |
+| `--p-up P_UP` | Upstream pressure, bar abs |  |
+| `--p-down P_DOWN` | Downstream pressure, bar abs |  |
+| `--dp DP` | Pressure drop, bar |  |
+| `--T T` | Inlet temperature, K |  |
+| `--mdot MDOT` | Total mass flow, kg/s (gives the diameter) |  |
+| `--d D` | Hole diameter, mm (gives the flow) |  |
+| `--n N` | Number of holes | `1` |
+| `--cd CD` | Discharge coefficient |  |
+| `--l-over-d L_OVER_D` | Length/diameter of a square-edged hole: Cd from the correlation |  |
+| `--rho RHO` | Liquid density, kg/m3 (instead of --fluid and --T) |  |
+| `--mu MU` | Viscosity, Pa s (with --rho) |  |
+| `--p-vap P_VAP` | Vapour pressure, bar abs (with --rho) |  |
+| `--n2o-model nhne\|spi\|hem` | Flow model for boiling nitrous oxide | `nhne` |
+| `--json JSON` | Also write the result as JSON |  |
+
+### bsep feed
+
+Pressure-fed supply: line, valve and bottle sizes, tank-to-chamber budget, burn with tank blowdown or regulator.
+
+```bash
+bsep feed CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--system FILE.yaml` | Feed system file (default: the config's feed_system block) |  |
+| `--example` | Use the made-up feed system of the demo engine |  |
+| `--burn S` | Burn time for the sizes and the burn march (default 5) |  |
+| `--no-march` | Budget and sizes only |  |
+| `--transient start\|stop\|both` | Also run the start or stop with pressure waves in the lines |  |
+| `--gas-model adiabatic\|isothermal` | Override the heat-exchange limit of the gas |  |
+| `-o, --out OUT` | Folder for feed.json and feed_burn.csv (default runs/&lt;name>_feed) |  |
+
+### bsep mass
+
+Dry mass, metal and jacket volumes, trapped coolant, fill and purge time from the geometry.
+
+```bash
+bsep mass CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | CSV of the parts (default none) |  |
+| `--closeout MM` | Closeout thickness (default structures / transient block) |  |
+| `--material PART=CONDITION` | Liner, rib, closeout or injector_plate |  |
+| `--extra NAME:CM3[:MATERIAL]` | A further part of this volume (e.g. rings, injector body) |  |
+| `--extra-kg NAME:KG` | A further part of this mass |  |
+| `--purge-mdot KG_S` | N2 purge mass flow |  |
+| `--purge-p BAR` | Jacket absolute pressure during the purge |  |
+| `--purge-T K` | Temperature of the purge gas, K | `293.15` |
+| `--purge-volumes PURGE_VOLUMES` | Jacket volumes of N2 swept (time reported as t_sweep) | `1` |
+
+### bsep export
+
+Contour (CSV, DXF), cooling channels (CSV, DXF layers) and STL of the gas volume, liner and channels.
+
+```bash
+bsep export CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | Output folder (default runs/&lt;name>_export) |  |
+| `--no-mirror` | DXF: upper half only |  |
+| `--no-stl` | Leave out gas.stl, liner.stl and channels.stl |  |
+
+### bsep cad
+
+Printable parts with PicoGK: list, build and check them, or write the generator's parameter JSON.
+
+```bash
+bsep cad CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--part PART` | Part name(s), or `all` (default: list the parts and what is installed) |  |
+| `--voxel VOXEL` | Voxel size in mm, 0.04 to 1 (default: each part's own) |  |
+| `--set NAME=VALUE` | Drawing sizes from DEFAULTS in bsep_sim/cad/params.py, such as ring_style=liner |  |
+| `--force` | Build again even if the same part is kept from before |  |
+| `--params FILE` | Write the parameter JSON the generator reads and stop (needs no toolchain) |  |
+| `--json FILE` | Write every result as JSON |  |
+
+### bsep extension
+
+Nozzle extension, cut-back or swap on fixed hardware: thrust and Isp against altitude, separation, side loads, joint conditions, mass. Or a family of nozzles over altitude and Pc.
+
+```bash
+bsep extension HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | As-built engine file (.yaml) or an engine config (frozen on the spot) | |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
+| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC |  |
+| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default LOx 90.17 K) |  |
+| `--eta ETA` | C\* efficiency (default: the hardware's design value, flagged) |  |
+| `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
+| `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
+| `--pc PC` | Chamber pressure, bar abs |  |
+| `--of OF` | O/F |  |
+| `--mdot-ox MDOT_OX` | Oxidiser flow, kg/s |  |
+| `--mdot-fuel MDOT_FUEL` | Fuel flow, kg/s |  |
+| `--mdot-total MDOT_TOTAL` | Total flow, kg/s |  |
+| `--p-ox P_OX` | Oxidiser delivery, bar(g) |  |
+| `--p-fuel P_FUEL` | Fuel delivery, bar(g) |  |
+| `--coolant-fraction COOLANT_FRACTION` | Fraction of fuel through the jacket |  |
+| `--heat-factor HEAT_FACTOR` | Gas-side heat-load factor |  |
+| `--burn BURN` | Burn time, s |  |
+| `--p-jacket-out P_JACKET_OUT` | Jacket outlet pressure imposed, bar(g) |  |
+| `--eta-map ETA_MAP` | C\* efficiency against Pc: 'bar:eta,bar:eta,...' |  |
+| `--water WATER` | Water in the jacket: 'kg/s:bar(g):degC' |  |
+| `--label LABEL` | Name to print with the result | `` |
+| `--extend SPEC` | E.g. eps=25,shape=conical,cooling=radiation,emissivity=0.85,thickness_mm=1.5 |  |
+| `--cut SPEC` | Cut back: eps=6 \| pe_bar=0.9 \| length_mm=40 |  |
+| `--swap SPEC` | Eps=6,divergent=cone,alpha_deg=15 \| eps=9,throat_mm=17,divergent=parabola,... \| file=nozzle.dxf,unit=mm |  |
+| `--option NAME=KIND:SPEC` | Family mode: a nozzle option, e.g. 'ext25=extend:eps=25' or 'existing=existing' (repeat). Use with --pcs |  |
+| `--pcs PCS` | Family: chamber pressures, bar, comma list |  |
+| `--flight FLIGHT` | Family: a flight config YAML. Mean Isp along its trajectory |  |
+| `--alt-km ALT_KM` | Altitudes, km, comma list (default 0 ... 80) |  |
+| `--throttle THROTTLE` | Pc values for the throttle table, bar, comma list (default 100, 80, 60 ... 20 % of Pc) |  |
+| `--euler` | Also run the 2-D Euler solver on both contours (about 20 s) |  |
+| `--no-losses` | Skip the boundary-layer and kinetics losses (faster) |  |
+| `--no-new` | Skip the comparison with a full new nozzle of the same area ratio |  |
+| `--csv CSV` | Altitude table CSV |  |
+| `--plot PLOT` | PNG of thrust and Isp against altitude |  |
+| `--json JSON` | Write the result to this JSON file |  |
+
+### bsep throttle
+
+Fixed hardware at other chamber pressures (thrust, Isp, wall and coolant temperatures, separation flag).
+
+```bash
+bsep throttle CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--pc PC` | Chamber pressure(s), bar |  |
+| `--workers WORKERS` | Number of processes to use |  |
+| `-o, --out OUT` | CSV path (default runs/&lt;name>_throttle.csv) |  |
+
+### bsep transient
+
+Start-up/firing/shutdown of cooling circuit 0 (config transient block, else schema defaults).
+
+```bash
+bsep transient CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | Run folder (default runs/&lt;name>_transient) |  |
+| `--stress` | Also the structures screen at each start-up snapshot |  |
+| `--profile FILE.csv` | User-drawn profile: CSV with a header of t and any of pc, fuel, ox (fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept) |  |
+
+### bsep shutdown
+
+Shutdown cases: fuel lag x jacket outlet back-pressure hold.
+
+```bash
+bsep shutdown CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--lag LAG` | Fuel lag(s), s | `[0.0]` |
+| `--hold HOLD` | Jacket outlet hold(s), bar abs | `[1.01325]` |
+| `-o, --out OUT` | CSV path (default runs/&lt;name>_shutdown.csv) |  |
+
+### bsep tc
+
+Thermocouple at a station: reading against T_wg and q, inversion, junction lag.
+
+```bash
+bsep tc CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--x MM` | Axial position from the throat, mm (nearest march station) |  |
+| `--depth MM` | Depth(s) from the hot wall, mm |  |
+| `--angle DEG` | Circumferential angle from a channel centreline (0 = under a channel, half the channel pitch = rib centre. Default rib centre) |  |
+| `--model auto\|2d\|1d` | Wall model for the reading | `auto` |
+| `--gas-scale GAS_SCALE` | Multiplier on the gas-side heat transfer (scenario) | `1` |
+| `--reading K` | Infer T_wg and q from this reading at the first --depth |  |
+| `--pair D1_MM T1_K D2_MM T2_K` | Infer T_wg and q from two liner readings |  |
+| `--tau S` | Junction time constant: run the transient and report the lagged reading |  |
+| `--closeout-node` | --tau: use the closeout node instead of a liner depth |  |
+
+## Studies
+
+### bsep sweep
+
+Ideal CEA sweeps: O/F, Pc, area ratio grids (default) or a named kind with optimum and current point.
+
+```bash
+bsep sweep CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--kind grid\|of\|pc\|eps\|altitude\|lstar\|throat\|burn\|nested` | Grid = O/F x Pc x eps table. Others = standard sweeps. Nested = up to 4 of the value flags | `grid` |
+| `--of OF` | Mixture ratio(s). Values or lo:hi:n |  |
+| `--pc PC` | Bar. Values or lo:hi:n |  |
+| `--eps EPS` | Area ratio(s). Values or lo:hi:n |  |
+| `--alt ALT` | Altitude(s), m. Values or lo:hi:n |  |
+| `--lstar LSTAR` | L\*, m. Values or lo:hi:n |  |
+| `--thrust THRUST` | Thrust target(s), N. Values or lo:hi:n |  |
+| `--rt RT` | Throat radius, mm. Values or lo:hi:n |  |
+| `--tank-l TANK_L` | Fuel tank volume(s), L (burn). Values or lo:hi:n |  |
+| `--ox-tank-l OX_TANK_L` | Oxidiser tank volume(s), L (burn). Values or lo:hi:n |  |
+| `--frozen shifting\|frozen\|both` | Expansion for of/nested sweeps (of: both) |  |
+| `--usable USABLE` | Burn: usable fraction of tank volume | `1` |
+| `-o, --out OUT` | CSV path (default runs/&lt;name>_sweep.csv) |  |
+| `--json JSON` | Also write the full result (columns, units, optimum, current point) as JSON |  |
+
+### bsep sensitivity
+
+One-at-a-time what-if sensitivity of the design: dOutput/dInput and tornado data (no uncertainty stated).
+
+```bash
+bsep sensitivity CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--step STEP` | Default step, relative ('5%'). Each input may carry its own: pc=2%, n_channels=1, coolant_T_in=10 (input's unit) |  |
+| `--inputs INPUTS` | Inputs, or name=step (default all that the config has): pc, of, eta_cstar, thrust, channel_width, channel_height, n_channels, liner_thickness, roughness, coolant_T_in, gas_scale, delivery_pressure |  |
+| `--outputs OUTPUTS` | Metric names (default: ideal and delivered Isp, delivered thrust, peak hot wall, coolant out T, jacket dp, fuel pressure margin, min yield SF) |  |
+| `--workers WORKERS` | Worker processes (1 = in this process) | `4` |
+| `--ipa-table` | IPA property table (about 20x faster. Wall differs by about 0.1 K) |  |
+| `-o, --out OUT` | CSV path (default runs/&lt;name>_sensitivity.csv) |  |
+| `--json JSON` | Also write the full result as JSON |  |
+| `--svg SVG` | Folder for one tornado SVG per output |  |
+| `--handcheck` | Closed-form derivatives next to the table (analyses the base design once more) |  |
+
+### bsep optimise
+
+Design optimiser from a study YAML (DE, NSGA-II Pareto, grid, LHS, refine).
+
+```bash
+bsep optimise STUDY [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `STUDY` | Study YAML (configs/studies/) | |
+| `-o, --out OUT` | Study folder (default runs/studies/&lt;name>) |  |
+| `--workers WORKERS` | Worker processes (at most 4) | `4` |
+| `--fresh` | Ignore designs already saved in the study folder |  |
+| `--seed SEED` | Start value of the random search |  |
+
+### bsep trade
+
+Trade table: the study's variables on a grid.
+
+```bash
+bsep trade STUDY [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `STUDY` | Study YAML (configs/studies/) | |
+| `-o, --out OUT` | Study folder (default runs/studies/&lt;name>) |  |
+| `--workers WORKERS` | Worker processes (at most 4) | `4` |
+| `--fresh` | Ignore designs already saved in the study folder |  |
+| `--seed SEED` | Start value of the random search |  |
+| `--levels LEVELS` | Grid levels per variable (default: the spec's method.levels) |  |
+
+### bsep preset
+
+Design presets: resize only. Reuse the injector.
+
+```bash
+bsep preset PRESET
+```
+
+## Test a finished engine
+
+### bsep fire
+
+Predict a fire on fixed hardware: give any two of Pc, O/F, flows, delivery pressures.
+
+```bash
+bsep fire HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | As-built engine file (.yaml) or an engine config (frozen on the spot) | |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
+| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC |  |
+| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default LOx 90.17 K) |  |
+| `--eta ETA` | C\* efficiency (default: the hardware's design value, flagged) |  |
+| `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
+| `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
+| `--pc PC` | Chamber pressure, bar abs |  |
+| `--of OF` | O/F |  |
+| `--mdot-ox MDOT_OX` | Oxidiser flow, kg/s |  |
+| `--mdot-fuel MDOT_FUEL` | Fuel flow, kg/s |  |
+| `--mdot-total MDOT_TOTAL` | Total flow, kg/s |  |
+| `--p-ox P_OX` | Oxidiser delivery, bar(g) |  |
+| `--p-fuel P_FUEL` | Fuel delivery, bar(g) |  |
+| `--coolant-fraction COOLANT_FRACTION` | Fraction of fuel through the jacket |  |
+| `--heat-factor HEAT_FACTOR` | Gas-side heat-load factor |  |
+| `--burn BURN` | Burn time, s |  |
+| `--p-jacket-out P_JACKET_OUT` | Jacket outlet pressure imposed, bar(g) |  |
+| `--eta-map ETA_MAP` | C\* efficiency against Pc: 'bar:eta,bar:eta,...' |  |
+| `--water WATER` | Water in the jacket: 'kg/s:bar(g):degC' |  |
+| `--label LABEL` | Name to print with the result | `` |
+| `--extend SPEC` | Bolt-on nozzle extension from the existing exit, 'key=value,...': eps= \| pe_bar= \| length_mm= . Shape=conical\|parabola\|bell. Alpha_deg=. Theta_e_deg=. Cooling=radiation\|heat_sink\|regen. Emissivity=. Thickness_mm=. Burn=. T_sink=. Material=IN718\|CuCrZr |  |
+| `--cut SPEC` | Nozzle cut back: eps= \| pe_bar= \| length_mm= (divergent length from the throat) |  |
+| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter. Omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
+| `--startup` | Also the start-up transient (slow) |  |
+| `--fast` | Skip the boundary-layer and kinetics loss models |  |
+| `--json JSON` | Write the full prediction (with station arrays) as JSON |  |
+
+### bsep envelope
+
+Map of what the fixed hardware allows over Pc (or total flow) and O/F.
+
+```bash
+bsep envelope HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | As-built engine file (.yaml) or an engine config (frozen on the spot) | |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
+| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC |  |
+| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default LOx 90.17 K) |  |
+| `--eta ETA` | C\* efficiency (default: the hardware's design value, flagged) |  |
+| `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
+| `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
+| `--extend SPEC` | Bolt-on nozzle extension from the existing exit, 'key=value,...': eps= \| pe_bar= \| length_mm= . Shape=conical\|parabola\|bell. Alpha_deg=. Theta_e_deg=. Cooling=radiation\|heat_sink\|regen. Emissivity=. Thickness_mm=. Burn=. T_sink=. Material=IN718\|CuCrZr |  |
+| `--cut SPEC` | Nozzle cut back: eps= \| pe_bar= \| length_mm= (divergent length from the throat) |  |
+| `--swap SPEC` | Different nozzle on the same chamber: eps=, throat_mm= (diameter. Omit = same throat), divergent=cone\|parabola, alpha_deg=, theta_n_deg=, theta_e_deg=, l_frac=, file= (CSV or DXF of the contour) |  |
+| `--pc PC` | Node Pc, bar: lo:hi:n or a comma list | `20:60:5` |
+| `--of OF` | Node O/F: lo:hi:n or a comma list | `1.2:1.9:4` |
+| `--axis pc\|mdot` | Vertical axis of the map, chamber pressure or fuel flow | `pc` |
+| `--heat-factor HEAT_FACTOR` | Multiplies the heat from the gas |  |
+| `--n N` | Fine grid points along the first axis | `60` |
+| `--burn BURN` | Require this burn time from the tanks |  |
+| `--points POINTS` | Planned fires 'bar:OF' |  |
+| `--workers WORKERS` | Number of processes to use | `3` |
+| `-o, --out OUT` | CSV of the fine grid |  |
+
+### bsep plan
+
+Test plan: set-points, expected sensors, abort limits, go/stop (CSV + printable HTML).
+
+```bash
+bsep plan HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | As-built engine file (.yaml) or an engine config (frozen on the spot) | |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (default 1.01325) |  |
+| `--fuel-T-c FUEL_T_C` | Fuel temperature, degC |  |
+| `--ox-T-c OX_T_C` | Oxidiser temperature at the injector, degC (default LOx 90.17 K) |  |
+| `--eta ETA` | C\* efficiency (default: the hardware's design value, flagged) |  |
+| `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
+| `--jacket-orifice-mm2 JACKET_ORIFICE_MM2` | Outlet orifice CdA between jacket and injector, mm2 |  |
+| `--pc PC` | Fire Pc, bar | `20,30,40,50,60` |
+| `--of OF` | Mixture ratio of the planned fires | `1.5` |
+| `--of-offset OF_OFFSET` | Add ox-lean and ox-rich fires at +-this fraction of O/F (0.1 = 10 %) |  |
+| `--burn BURN` | Length of each fire, s | `5` |
+| `--workers WORKERS` | Number of processes to use | `3` |
+| `--traces` | Predicted time traces (Pc, flows, thrust, wall and coolant temperatures) of each fire, as &lt;out>_traces.csv and in the HTML (start-up transient model, slow) |  |
+| `--jacket-hold JACKET_HOLD` | Size a jacket outlet orifice per Pc so the outlet holds this, bar abs (keeps IPA liquid at low Pc) |  |
+| `-o, --out OUT` | Output stem (writes .csv and .html) |  |
+
+### bsep compare-fire
+
+Compare a fire (AEL .h5, reduced CSV, or a tests-CSV row) with the prediction. Infer eta_c\*, CdA, heat factor.
+
+```bash
+bsep compare-fire HARDWARE MEASURED [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `MEASURED` | .h5 (needs --channels), a 100 Hz reduction CSV, or a tests CSV with --test-id | |
+| `--test-id TEST_ID` | Row of the tests file to use |  |
+| `--channels CHANNELS` | h5: 'pc=PTX101,p_jacket_in=PTX104,T_jacket_in=TCX101,p_jacket_out=PTX105,T_jacket_out=TCX106' |  |
+| `--p-amb P_AMB` | Ambient pressure, bar abs (REQUIRED in practice: gauge channels. Default 1.01325 is a stated value) |  |
+| `--label LABEL` | Name to print with the result |  |
+| `--pdms on\|off` | Silica layer on the hot wall, on or off |  |
+| `--coolant-fraction COOLANT_FRACTION` | Fraction of the fuel through the jacket (film routing) |  |
+| `--eta ETA` | C\* efficiency for the blind prediction |  |
+| `--json JSON` | Write the result to this JSON file |  |
+| `--save-inferred SAVE_INFERRED` | Write the inferred values (labelled) to JSON |  |
+
+## Check the software
+
+### bsep verify
+
+Verification registry. Further arguments go to it (--csv, --md).
+
+```bash
+bsep verify
+```
+
+### bsep handcalc
+
+Hand calcs next to the simulation: quantity, hand, sim, ratio, status.
+
+```bash
+bsep handcalc CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Engine config (or a flight config: the file has a top-level `body` key) | |
+| `-o, --out OUT` | CSV path |  |
+| `--transient` | Also run the config transient block and check it |  |
+| `--cfd` | Also check the OpenFOAM/FE data files (tools/handcalc_cfd.py) |  |
+
+### bsep band
+
+Held-out residual band on the cooling result.
+
+```bash
+bsep band CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-o, --out OUT` | CSV path (default runs/&lt;name>_band.csv) |  |
+| `--workers WORKERS` | Number of processes to use |  |
+
+## Files
+
+### bsep schema
+
+Print the config JSON schema.
+
+```bash
+bsep schema
+```
+
+### bsep migrate
+
+Upgrade an older design or as-built engine file to the current schema: shows the diff, writes only with --write (keeps FILE.bak).
+
+```bash
+bsep migrate FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--write` | Write the migrated file (original kept as FILE.bak) |  |

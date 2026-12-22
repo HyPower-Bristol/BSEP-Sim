@@ -56,7 +56,7 @@ Four rows need more than the plot shows.
 | Injector | [Flow area](../models/injector-swirl.md) | Engine 4 hot fires | 4 | 0.97 | 1.02 | 1.08 |
 | :mark-fail: Injector | [Spray angle, free surface](../models/injector-swirl.md) | water, atmospheric | 5 | 1.14 | 1.43 | 1.67 |
 | Injector | [Spray angle, exit](../models/injector-swirl.md) | water, atmospheric | 5 | 0.89 | 0.96 | 1.02 |
-| :mark-fail: Injector | [c\* efficiency](../models/injector-cstar-model.md) | Engine 4 hot fires | 4 | 1.37 | 1.48 | 1.64 |
+| :mark-fail: Injector | [c\* efficiency](../models/injector-cstar-model.md) | Engine 4 hot fires | 4 | 1.36 | 1.46 | 1.60 |
 | Injector | [Acoustic frequencies](../models/stability.md) | published test chambers | 5 | 1.03 | 1.10 | 1.27 |
 | Vehicle | [Centre of pressure](../models/flight.md) | wind tunnel, sounding rocket | 20 | 0.99 | 1.02 | 1.05 |
 | Vehicle | [Axial force](../models/flight.md) | wind tunnel, sounding rocket | 22 | 0.56 | 0.84 | 1.05 |
@@ -72,7 +72,7 @@ These are the differences on the engines and rigs that were tested. They are not
 | Model | What happened | What to do |
 |---|---|---|
 | [Fuel film cooling](../models/heat-film.md) | over-predicted the benefit with one injector and gave the wrong sign with another | do not take credit for a film |
-| [Predicted c\* efficiency](../models/injector-cstar-model.md) | gave 0.998 for an engine that measured 0.61 to 0.73 | keep the efficiency as an input |
+| [Predicted c\* efficiency](../models/injector-cstar-model.md) | gave 0.98 and 0.99 for fires that measured 0.70 and 0.73 | keep the efficiency as an input |
 | [LOx coolant correlations](../models/heat-coolant-oxygen.md) | three of them failed on oxygen data near the pressure of interest | treat LOx cooling as UNVALIDATED |
 
 ## Not validated
@@ -91,14 +91,12 @@ These results have no measured data behind them. The software marks them UNVALID
 
 | Result | Compared with | Difference | Details |
 |---|---|---|---|
-| Ideal performance | RPA | within 0.07 % | [RPA cross-check](tca-rpa-crosscheck.md) |
-| Bartz heat flux at the throat | RPA's own Bartz | BSEP-Sim is lower. RPA is 36 % higher, for reasons given there | [RPA cross-check](tca-rpa-crosscheck.md) |
-| 2-D wall temperature and stress | Abaqus | 0.22 K and 0.12 % | [Abaqus wall cell](abaqus-wall-cell.md) |
-| 2-D wall temperature and stress | MATLAB | 0.17 K and 0.51 % | [Wall 2-D FE](wall-2d-conduction.md) |
-| Flow split between channels | OpenFOAM | the pattern agrees. The pressure loss is 13 to 15 % higher in the CFD and the meshes did not converge | [Manifold CFD](manifold-cfd-results.md) |
-| Coolant heat transfer | OpenFOAM | withdrawn. The first runs had a set-up error | [Coolant CHT](coolant-cht.md) |
-| Gas-side heat flux | OpenFOAM | withdrawn. The first runs had a set-up error | [Gas-side 2-D CFD](gas-side-cfd.md) |
-| 3-D channel plasticity | Abaqus | part of the first run is withdrawn | [Abaqus 3-D sector](abaqus-3d-sector.md) |
+| Ideal performance | RPA | within 0.07 % | [RPA](tca-rpa-crosscheck.md) |
+| Hottest point of the wall at the throat | 2-D finite elements | the march reads about 50 K low | [Wall in two dimensions](wall-2d-conduction.md) |
+| Stress on the hot face at the throat | 2-D finite elements | within 1 % | [Wall in two dimensions](wall-2d-conduction.md) |
+| Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
+| Flow split between channels | OpenFOAM | within 1.2 points for the least-fed channel | [Manifold CFD](manifold-cfd-results.md) |
+| Pressure lost in a manifold | OpenFOAM | hand value within 1.2 %, once two terms the model left out are added | [Manifold CFD](manifold-cfd-results.md) |
 
 [Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.
 

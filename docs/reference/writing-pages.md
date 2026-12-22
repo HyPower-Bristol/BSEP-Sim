@@ -50,7 +50,14 @@ facts:
 ---
 ```
 
-Pages that have not been rewritten to this layout use `about:` in place of `facts:`. It gives the same table, with rows such as Code, Tests and Scripts, and the build does not check the page for sources. Replace it with `facts:` when you rewrite the page.
+## Pages written from the code
+
+[Commands](commands.md), [Design file](design-file.md) and [Hand calculations](../verification/hand-calcs.md) are written by a script. Change the code or the script, then run it. A test fails when one of the first two is out of date.
+
+```bash
+python docs/tools/reference_tables.py
+python -m bsep_sim.validation.handcalc docs
+```
 
 ## Equations, sources and figures
 
@@ -104,6 +111,14 @@ Published addresses are kept working, because the app and other sites link to th
 <a id="old-heading"></a>
 ```
 
+## Check the wording
+
+```bash
+python docs/tools/wording.py
+```
+
+This lists long dashes, semicolons, bold words that stand in for a heading, "X, not Y" phrases and sentences of more than 45 words. A test runs it on every page except the source notes and the pages written from the code.
+
 ## What the build checks
 
 The build fails when it finds any of these.
@@ -112,4 +127,4 @@ The build fails when it finds any of these.
 - A link from the app to a page or heading that has gone.
 - An address in `docs/tools/published.txt` that has gone.
 - A citation key or a feature id that is unknown.
-- A theory page with a summary table that cites no source.
+- A theory page that cites no source.

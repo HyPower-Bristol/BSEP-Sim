@@ -126,6 +126,12 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
                 q_mean=Q_half / half_p, iterations=it + 1, n_nodes=int(ib.N)), T, m
 
 
+def shown(path):
+    """The name of a design in the results: its path in the repository, or the file name alone when it lies outside."""
+    p = (ROOT / path).resolve()
+    return p.relative_to(ROOT.resolve()).as_posix() if p.is_relative_to(ROOT.resolve()) else p.name
+
+
 def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0):
     cfg_path = ROOT / cfg
     res, gas = run_engine(cfg_path, scale)
@@ -140,7 +146,7 @@ def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0):
         r = float(con.radius(x))
         w, h, t, pitch, b, area, dh = ch.section(x, r)
         hc, Tb = float(st["h_c"][i]), float(st["T_b"][i])
-        row = dict(config=cfg, gas_scale=scale, station=name, x_mm=x * 1e3, w_n_mm=w * 1e3, rib_n_mm=b * 1e3,
+        row = dict(config=shown(cfg), gas_scale=scale, station=name, x_mm=x * 1e3, w_n_mm=w * 1e3, rib_n_mm=b * 1e3,
                    t_mm=t * 1e3, h_mm=h * 1e3, h_c=hc, T_b=Tb, march_T_wg=float(st["T_wg"][i]),
                    march_T_wc=float(st["T_wc"][i]), march_q=float(st["q"][i]), march_eta=float(st["eta"][i]))
         for tag, clo in (("A_fin_tip", 0.0), ("B_closeout", CLOSEOUT)):

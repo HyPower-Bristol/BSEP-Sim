@@ -609,6 +609,7 @@ def _slug(text):
 
 
 def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
+    import yaml
     docs = Path(__file__).resolve().parents[1] / "docs"
     src = (WEB / "js" / "wikimap.js").read_text(encoding="utf-8")
     block = src[src.index("const WIKIMAP"):src.index("const WIKI_RULES")]
@@ -626,6 +627,9 @@ def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
         if anchor:
             text = f.read_text(encoding="utf-8")
             ids = {_slug(m) for m in re.findall(r"^#{1,6}\s+(.+?)\s*#*\s*$", text, re.M)} | set(re.findall(r'<a id="([^"]+)"', text))
+            head = re.match(r"---\n(.*?)\n---\n", text, re.S)                              # headings kept by `moved:` (mkdocs_hooks.py)
+            moved = (yaml.safe_load(head[1]) or {}).get("moved") or [] if head else []
+            ids |= {i for old in (moved.values() if isinstance(moved, dict) else [moved]) for i in old}
             if anchor not in ids:
                 bad.append(f"{key}: no anchor #{anchor} in {f.name}")
     rules = src[src.index("const WIKI_RULES"):]

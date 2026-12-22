@@ -152,7 +152,7 @@ The blowdown engine drifts towards more LOx as the pressure falls. Its wall ends
 | Liquids below their boiling point | self-pressurised [nitrous oxide](injector-n2o.md) flows as a mixture and is refused |
 | Turbulent flow through parts well apart | two elbows close together lose more or less than twice one |
 | No heat into lines, tanks or bottle | LOx warms up and boils in a real line |
-| No vapour in the tank gas | |
+| No vapour in the tank gas | a little less gas is needed in reality |
 
 ## Verification
 

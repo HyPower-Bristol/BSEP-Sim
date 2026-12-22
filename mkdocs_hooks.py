@@ -4,7 +4,6 @@
 
 1. Lists that directly follow a paragraph get the blank line Python-Markdown needs, so pages read the same on GitHub.
 2. `facts:` in a page's front matter becomes the summary table under its title, with the ranks read from docs/status/features.csv.
-   A page still in the older layout uses `about:` for the same table, without the check on its sources.
 3. `[@key]` becomes a citation of docs/references.bib, `<!-- references -->` the page's reference list and `<!-- bibliography -->` the full list.
 4. Colours, stage names, icons and the logo come from the app's own files through docs/tools/app_style.py. `stage: cooling` in the front
    matter gives a page that stage's accent, icon and the strip above its title. `:stage-cooling:`, `:mark-pass:` and `:icon-play:` place
@@ -209,12 +208,11 @@ def on_page_markdown(markdown, page, config, files):
     for k in keys:
         if k not in BIB:
             log.warning("%s: citation [@%s] is not in docs/references.bib", src, k)
-    if "facts" in page.meta:
-        if page.ancestors and page.ancestors[-1].title == "Theory" and not keys:
-            log.warning("%s: a theory page has to cite at least one source", src)
-        if keys and "<!-- references -->" not in markdown:
-            log.warning("%s: cites sources but has no <!-- references --> list", src)
-    summary = page.meta.get("facts") or page.meta.get("about")
+    if page.ancestors and page.ancestors[-1].title == "Theory" and not page.is_index and not keys:
+        log.warning("%s: a theory page has to cite at least one source", src)
+    summary = page.meta.get("facts")
+    if summary and keys and "<!-- references -->" not in markdown:
+        log.warning("%s: cites sources but has no <!-- references --> list", src)
     if summary:
         markdown = re.sub(r"^# .+$", lambda m: m[0] + "\n" + _facts(summary, page), markdown, count=1, flags=re.M)
 

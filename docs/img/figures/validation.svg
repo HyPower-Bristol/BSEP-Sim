@@ -182,10 +182,10 @@
 <path d="M12.0,696.5l8,8m0,-8l-8,8" style="fill:none;stroke:var(--crit,#dc3c3d);stroke-width:1.8"/>
 <a href="models/injector-cstar-model.md"><text x="30.0" y="704.5" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:400">c* efficiency</text></a>
 <text x="404.0" y="704.5" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">Engine 4 hot fires</text>
-<path d="M623.9,700.5H638.5" style="fill:none;stroke:var(--crit,#dc3c3d);stroke-width:7;opacity:0.38"/>
-<path d="M623.9,697.0v7M638.5,697.0v7" style="fill:none;stroke:var(--crit,#dc3c3d);stroke-width:1.2"/>
-<circle cx="630.4" cy="700.5" r="4.2" style="fill:var(--crit,#dc3c3d);stroke:var(--surf,#fff);stroke-width:1.4"/>
-<text x="852.0" y="704.5" text-anchor="end" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">1.48</text>
+<path d="M623.3,700.5H636.7" style="fill:none;stroke:var(--crit,#dc3c3d);stroke-width:7;opacity:0.38"/>
+<path d="M623.3,697.0v7M636.7,697.0v7" style="fill:none;stroke:var(--crit,#dc3c3d);stroke-width:1.2"/>
+<circle cx="629.3" cy="700.5" r="4.2" style="fill:var(--crit,#dc3c3d);stroke:var(--surf,#fff);stroke-width:1.4"/>
+<text x="852.0" y="704.5" text-anchor="end" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">1.46</text>
 <a href="models/stability.md"><text x="30.0" y="727.5" text-anchor="start" style="fill:var(--ink,#111);font-size:12px;font-weight:400">Acoustic frequencies</text></a>
 <text x="404.0" y="727.5" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">published test chambers</text>
 <path d="M601.0,723.5H617.7" style="fill:none;stroke:var(--a-injector,#b43c83);stroke-width:7;opacity:0.38"/>
