@@ -34,7 +34,8 @@ Cooling of the extension: 'regen' (the frozen jacket continued, a new section; h
 'radiation' (wall temperature from h (T_aw - T_w) = sigma eps (1 + f_i)(T_w^4 - T_sink^4): the balance of Gross,
 NASA CR-160874 p15 (PDF p23) and Hart, NASA CR-167714 p108, emissivity 0.85 typical for a coated wall; no value for
 oxidised IN718 is held, so the emissivity is an input), 'heat_sink' (thin wall, lumped capacity, transient).
-Axial conduction, the joint flange and gas radiation are not modelled. Film dump is out of scope.
+Axial conduction and gas radiation are not modelled. Film dump is out of scope.
+Structure (wall strength, buckling, flange, bolts, seal): bsep_sim.nozzle.extension_structure.
 """
 from __future__ import annotations
 
@@ -50,6 +51,7 @@ from bsep_sim.geometry import contour as ct
 from bsep_sim.heat import bartz
 from bsep_sim.nozzle import performance as perf_mod
 from bsep_sim.nozzle import separation as sep
+from bsep_sim.nozzle.extension_structure import ExtensionJoint, ExtensionStructure
 
 G0 = 9.80665
 P_STD = 101325.0
@@ -64,27 +66,29 @@ class _M(BaseModel):
 # --- materials: only those held in the repo with a source -------------------------------------------------------------
 
 def _materials():
-    from bsep_sim.materials import liner as lm
+    from bsep_sim.materials import extension as xm, liner as lm, registry
+    held = {n: xm.get(n) for n in xm.NAMES}
     return {
-        "IN718": dict(rho=lm.RHO_IN718, cp=lm.in718_cp,
+        "IN718": dict(material=registry.get("IN718"), rho=lm.RHO_IN718, cp=lm.in718_cp,
                       source="density and c_p: Agazhanov, Samoshkin & Kozlovskii, J. Phys.: Conf. Ser. 1382 (2019) 012175, "
                              "Table 2 (bsep_sim.materials.liner); c_p linear across 800-1100 K (UNVALIDATED there)",
                       T_caution=1033.0, T_limit=1255.0,
                       T_source="1033 K top of every held IN718 creep, rupture and LCF dataset (docs/sources/structures/"
                                "in718-failure-data-2026-12-16.md sec 6); 1255 K end of the strength data"),
-        "CuCrZr": dict(rho=lm.RHO_CUCRZR_PROXY, cp=lm.thermal_mass("CuCrZr")[0],
+        "CuCrZr": dict(material=registry.get("CuCrZr_wrought_SAA"), rho=lm.RHO_CUCRZR_PROXY, cp=lm.thermal_mass("CuCrZr")[0],
                        source="OFHC copper proxy for c_p (Chen 2023 Table 3) and density 8900 (Li & Zinkle 2012): flagged "
                               "proxy, UNVALIDATED", T_caution=None, T_limit=None,
                        T_source="no temperature limit is held for CuCrZr: UNVALIDATED"),
+        **{n: dict(material=m, rho=float(m.prop("rho").v[0]), cp=m.prop("cp").at, T_caution=None, T_limit=m.T_wg_limit,
+                   source=f"density: {m.prop('rho').source}; c_p: {m.prop('cp').source} (docs/sources/materials-extension.md)",
+                   T_source=m.T_wg_limit_basis) for n, m in held.items()},
     }
 
 
-# Not held, so not offered: Nb C-103, graphite, carbon-carbon, steel, titanium. SP-8120 sec 2.2.4 (printed p40-41) names
-# C-103 with the NAA-85 aluminide coating above 2000 F and L-605, N-155 and titanium AMS 4917 below, but gives no
-# density, heat capacity or emissivity; none is added without a cited table.
 EMISSIVITY_PRESETS = {
     "coating_typical_0.85": (0.85, "Gross, NASA CR-160874 p15 (PDF p23) and Hart, NASA CR-167714 p108: 'typical 0.85' for the "
                                    "coated Cb-alloy nozzle extension; no IN718 measurement"),
+    "C103_silicide_0.70": (0.70, "Materion C-103 application note: silicide-coated C-103, 0.70 at 1073 K (0.82 at 1473 K)"),
     "ZrC_0.86": (0.86, "NASA SP-8124 (1977) PDF p39: 'Zr C with an emissivity of 0.86' considered as an emissivity coating"),
 }
 
@@ -109,13 +113,15 @@ class NozzleChange(_M):
     cooling: Literal["radiation", "heat_sink", "regen"] = "radiation"
     material: str = "IN718"
     thickness: float | None = Field(None, gt=0, description="extension wall thickness, m (mass, heat sink, joint stress)")
-    emissivity: float | None = Field(None, gt=0, le=1.0, description="outer and inner total emissivity, radiation cooling")
+    emissivity: float | None = Field(None, gt=0, le=1.0, description="outer and inner total emissivity, radiation cooling (None = the held table "
+                                    "of the material, C103 and CarbonCarbon only)")
     view_factor_fi: float = Field(0.0, ge=0, description="f_i of the balance: internal view factor to the end planes (no "
                                   "value held; 0 = outer surface radiation only)")
     T_sink: float = Field(0.0, ge=0, description="K, radiation sink temperature (0 = deep space as in the source; 300 for a "
                           "ground stand)")
     burn: float | None = Field(None, gt=0, description="s, burn time for the heat-sink transient")
     T_initial: float = Field(293.15, gt=0, description="K, wall temperature at ignition")
+    structure: ExtensionStructure = Field(default_factory=ExtensionStructure, description="extend: factors, exit ring and joint of the structural checks")
 
     @model_validator(mode="after")
     def _t(self):
@@ -537,9 +543,10 @@ class ExtGas:
 
 def radiation_wall_temperature(h_fn, t_aw, emissivity, f_i=0.0, t_sink=0.0, bracket=(150.0, None)):
     """Wall temperature T that solves h(T) (T_aw - T) = sigma eps (1 + f_i) (T^4 - T_sink^4)  (Gross CR-160874 p15, Hart
-    CR-167714 p108). h_fn(T) may depend on T."""
+    CR-167714 p108). h_fn(T) may depend on T. emissivity: a number or a function of T."""
     hi = t_aw - 1e-6
-    f = lambda T: h_fn(T) * (t_aw - T) - SIGMA_SB * emissivity * (1.0 + f_i) * (T ** 4 - t_sink ** 4)
+    eps = emissivity if callable(emissivity) else lambda T: emissivity
+    f = lambda T: h_fn(T) * (t_aw - T) - SIGMA_SB * eps(T) * (1.0 + f_i) * (T ** 4 - t_sink ** 4)
     lo = max(bracket[0], t_sink + 1.0)
     if f(lo) < 0:
         return lo
@@ -874,17 +881,19 @@ def _ext_cooling(hw, op, gas, extgas: ExtGas, geo: Geometry, ch: NozzleChange, f
     out = dict(mode=ch.cooling, x=xs.tolist(), eps=[float(geo.contour.area_ratio(x)) for x in xs],
                mach=[extgas.mach(float(x))[0] for x in xs], T_aw=[extgas.taw(float(x)) for x in xs])
     if ch.cooling == "radiation":
-        if ch.emissivity is None:
-            raise ValueError("radiation cooling needs an emissivity. Held reference values: "
+        held = mat["material"].props.get("emissivity") if ch.emissivity is None else None
+        if ch.emissivity is None and held is None:
+            raise ValueError(f"radiation cooling needs an emissivity: none is held for {ch.material}. Held reference values: "
                              + "; ".join(f"{k} = {v[0]} ({v[1]})" for k, v in EMISSIVITY_PRESETS.items())
                              + ". No value for oxidised IN718 is held.")
+        eps = held.at if held is not None else ch.emissivity
         T, q = [], []
         for x in xs:
             x = float(x)
-            Tw = radiation_wall_temperature(lambda T, x=x: extgas.h(x, T), extgas.taw(x), ch.emissivity, ch.view_factor_fi, ch.T_sink)
+            Tw = radiation_wall_temperature(lambda T, x=x: extgas.h(x, T), extgas.taw(x), eps, ch.view_factor_fi, ch.T_sink)
             T.append(Tw)
             q.append(extgas.q_aw(x, Tw))
-        out.update(T_w=T, q=q, T_w_max=max(T), q_max=max(q), emissivity=ch.emissivity, f_i=ch.view_factor_fi, T_sink=ch.T_sink,
+        out.update(T_w=T, q=q, T_w_max=max(T), q_max=max(q), emissivity=ch.emissivity if held is None else held.at(max(T)), f_i=ch.view_factor_fi, T_sink=ch.T_sink,
                    basis="h (T_aw - T_w) = sigma eps (1 + f_i)(T_w^4 - T_sink^4): Gross CR-160874 p15, Hart CR-167714 p108")
         flags.append("radiation-cooled wall: steady balance at each station, no axial conduction, no joint flange or cold-bolt "
                      "heat path, no gas radiation, no silica deposit (the wall temperature is a bound near the joint, where "
@@ -892,8 +901,12 @@ def _ext_cooling(hw, op, gas, extgas: ExtGas, geo: Geometry, ch: NozzleChange, f
         if ch.T_sink == 0.0:
             flags.append("radiation sink at 0 K (deep space, as in the source balance): on a ground stand the sink is ambient and "
                          "natural convection helps; the 0 K balance is the higher-temperature one")
-        if ch.emissivity not in {v[0] for v in EMISSIVITY_PRESETS.values()}:
-            flags.append(f"emissivity {ch.emissivity:g} is the caller's input; no emissivity of oxidised IN718 is held in the repo")
+        if held is not None:
+            flags.append(f"emissivity from the held table: {held.condition} ({held.source.replace("; ", ", ")})"
+                         + ("" if len(held.T) == 1 or held.inside(max(T)) else ", end value used beyond the table"))
+        elif ch.emissivity not in {v[0] for v in EMISSIVITY_PRESETS.values()}:
+            flags.append(f"emissivity {ch.emissivity:g} is the caller's input"
+                         + ("; no emissivity of oxidised IN718 is held in the repo" if ch.material == "IN718" else ""))
         else:
             flags.append("emissivity is the source's 'typical' coating value (no measurement of this wall)")
     elif ch.cooling == "heat_sink":
@@ -922,10 +935,14 @@ def _ext_cooling(hw, op, gas, extgas: ExtGas, geo: Geometry, ch: NozzleChange, f
                    basis="lumped thin wall: rho cp delta dT/dt = h (T_aw - T) [- sigma eps (1 + f_i) T^4 when an emissivity is given]")
         flags.append("heat-sink wall: lumped capacity (thin wall, no through-thickness gradient, no axial conduction, no joint "
                      "heat path); the wall is uncooled, so it only survives a burn shorter than the time to its temperature limit")
-        Bi = max(extgas.h(float(x), Tend[i]) for i, x in enumerate(xs)) * ch.thickness / 15.0
+        kp, Tm = mat["material"].prop("k"), max(Tend)
+        Bi = max(extgas.h(float(x), Tend[i]) for i, x in enumerate(xs)) * ch.thickness / kp.at(Tm)
         out["biot_estimate"] = Bi
-        flags.append(f"lumped-wall check: h delta / k with k = 15 W/(m K) assumed order of magnitude for a Ni alloy gives "
-                     f"Bi = {Bi:.3f} (an order-of-magnitude figure; no conductivity held)")
+        flags.append(f"lumped-wall check: Bi = h delta / k = {Bi:.3f} with the held conductivity at {Tm:.0f} K"
+                     + ("" if Bi <= 0.1 else ". Above 0.1: the gas-side face is hotter than this mean wall temperature"))
+        cp = mat["material"].props.get("cp")
+        if cp is not None and Tm > cp.span[1] + 1.0:
+            flags.append(f"c_p of {ch.material} is held to {cp.span[1]:.0f} K; its end value is used above")
     out["material"] = ch.material
     out["material_source"] = mat["source"]
     return out
@@ -1008,6 +1025,7 @@ class ExtensionResult:
     cooling: dict
     mass: dict
     loads: dict
+    structure: dict
     losses: dict
     new_nozzle: dict
     euler: dict | None
@@ -1104,6 +1122,7 @@ def evaluate_extension(hw, change: NozzleChange, setting=None, *, pred=None, op:
     thr = _throttle(hw, op, geo, base, new, throttle_pc, p_amb, lam_b, lam_n)
     joint = _joint(hw, op, gas, extgas, geo, cool, change, base, new, p_amb, sl_n, flags)
     mass, loads = _mass_loads(hw, op, geo, change, cool, joint, new, sl_d, p_amb, flags)
+    struct = _structure(op, geo, change, cool, new, sl_d, p_amb) if change.kind == "extend" else {}
     lo = _loss_delta(base, new)
     eul = euler_check(hw, op, gas, geo, base, new, p_amb, nn_model=(nn or {}).get("model")) if euler else None
     flags += list(geo.flags)
@@ -1121,7 +1140,7 @@ def evaluate_extension(hw, change: NozzleChange, setting=None, *, pred=None, op:
                      "side-load / shell-loading risk")
     prov = dict(hardware=hw.name, fingerprint=hw.fingerprint(), change=change.model_dump(mode="json"))
     return ExtensionResult(True, change.model_dump(mode="json"), _op_dict(op), _geo_dict(geo, con), _perf_table(models, p_amb), alt, sea,
-                           sep_d, sl_d, thr, joint, cool or {}, mass, loads, lo, nn_dict(nn), eul, flags, prov, models=dict(models, _geo=geo, _op=op, _gas=gas))
+                           sep_d, sl_d, thr, joint, cool or {}, mass, loads, struct, lo, nn_dict(nn), eul, flags, prov, models=dict(models, _geo=geo, _op=op, _gas=gas))
 
 
 def nn_dict(nn):
@@ -1261,12 +1280,14 @@ def _mass_loads(hw, op, geo, change, cool, joint, new, sl_d, p_amb, flags):
         out["separation_inside_extension"] = bool(s.x_sep > xj)
     out["axial_force_sea_level"] = _pressure_force(geo.contour, xj, x_end, pc, g, p_amb) if x_end > xj else 0.0
     out["axial_force_basis"] = ("integral of (p_w - p_a) dA_proj over the extension with the 1-D wall pressure, attached part only at sea "
-                                "level; positive aft (bolts in tension), negative forward (bolts in compression); excludes the extension's own weight and inertia")
+                                "level. Positive is forward (the extension pushes on the engine, joint in compression) and negative is aft (the bolts pull "
+                                "the extension along). It excludes the extension's own weight and inertia")
     p_in = joint["p_wall_1d"]                  # the existing exit's CEA pressure (exact at the joint); the profile beyond uses gamma_eq of the new exit
     out["pressure_at_joint_gauge_sea_level"] = p_in - p_amb
     if p_in < p_amb:
         flags.append(f"EXTERNAL PRESSURE on the joint shell at this ambient pressure: wall pressure {p_in / 1e5:.3f} bar is below ambient "
-                     f"{p_amb / 1e5:.3f} bar (over-expanded exit), so the thin shell is in hoop compression; buckling is NOT assessed")
+                     f"{p_amb / 1e5:.3f} bar (over-expanded exit), so the thin shell is in hoop compression"
+                     + ("" if change.thickness is not None else "; buckling is not assessed without a wall thickness"))
     if change.thickness is not None:
         out["hoop_stress"] = (p_in - p_amb) * r_j / change.thickness
         T = (cool or {}).get("T_w", [None])[0] if cool else None
@@ -1293,6 +1314,22 @@ def _mass_loads(hw, op, geo, change, cool, joint, new, sl_d, p_amb, flags):
         if change.thickness is not None:
             out["start_peak_bending_stress"] = pk * arm / (math.pi * r_j ** 2 * change.thickness)
     return mass, out
+
+
+def _structure(op, geo, change, cool, new, sl_d, p_amb):
+    """Wall strength, buckling and joint checks (extension_structure.assess) at the stations of the cooling model."""
+    from bsep_sim.nozzle import extension_structure as es
+    if change.thickness is None:
+        return dict(status="unknown", checks=[], note="give a wall thickness to run the structural checks")
+    if not cool or "T_w" not in cool:
+        return dict(status="unknown", checks=[], note="no wall temperature: " + str((cool or {}).get("reason", "not solved")))
+    xs = np.asarray(cool["x"], float)
+    pw = np.array([_p_wall_1d(float(geo.contour.area_ratio(x)), op.pc, new.gamma) for x in xs])
+    s, sl = new.separation(p_amb), sl_d.get("extended") or {}
+    return es.assess(_materials()[change.material]["material"], change.structure, contour=geo.contour, xs=xs, T_w=cool["T_w"], t=change.thickness,
+                     p_wall=pw, p_amb=p_amb, x_sep=s.x_sep if s is not None and s.separated else None,
+                     psep_over_pa=None if s is None else s.psep_over_pa, side_steady=sl.get("steady_N") or 0.0,
+                     side_peak=sl.get("start_peak_N") or 0.0, x_side_peak=sl.get("start_peak_x_sep"))
 
 
 def _flow_flags(geo, op, gas, joint):
@@ -1688,11 +1725,37 @@ def spec_from_string(text: str, kind: str):
         raise ValueError(f"nozzle spec {text!r}: {str(e).splitlines()[0] if not hasattr(e, 'errors') else '; '.join(x['loc'][-1] + ': ' + x['msg'] if x['loc'] else x['msg'] for x in e.errors())}") from None
 
 
+_JOINT_UNITS = {"mm": 1e-3, "mm2": 1e-6, "MPa": 1e6, "kN": 1e3}
+
+
+def structure_from_strings(checks: str | None, joint: str | None) -> dict:
+    """'fs_buckling=1.4,exit_ring=yes' and 'n_bolts=12,bolt_circle_mm=86,bolt_stress_area_mm2=14.2,preload_stress_MPa=150,...' ->
+    the `structure` block of a NozzleChange. A key ending in _mm, _mm2, _MPa or _kN is converted to SI."""
+    def read(text, what):
+        out = {}
+        for part in filter(None, (p.strip() for p in text.split(","))):
+            k, eq, v = part.partition("=")
+            if not eq:
+                raise ValueError(f"{what} item {part!r}: expected key=value")
+            stem, _, unit = k.strip().rpartition("_")
+            v = _val(v.strip())
+            out[stem if unit in _JOINT_UNITS else k.strip()] = v * _JOINT_UNITS[unit] if unit in _JOINT_UNITS else v
+        return out
+    s = read(checks, "--checks") if checks else {}
+    if joint:
+        s["joint"] = read(joint, "--joint")
+    return s
+
+
 def change_from_args(a):
     for kind in ("extend", "cut", "swap"):
         v = getattr(a, kind, None)
         if v:
-            return spec_from_string(v, kind)
+            ch = spec_from_string(v, kind)
+            s = structure_from_strings(getattr(a, "checks", None), getattr(a, "joint", None))
+            if s and kind != "extend":
+                raise ValueError("--checks and --joint go with --extend")
+            return ch.model_copy(update=dict(structure=ExtensionStructure.model_validate(s))) if s else ch
     return None
 
 
@@ -1702,6 +1765,11 @@ def add_cli(x):
     g.add_argument("--extend", default=None, metavar="SPEC", help="e.g. eps=25,shape=conical,cooling=radiation,emissivity=0.85,thickness_mm=1.5")
     g.add_argument("--cut", default=None, metavar="SPEC", help="cut back: eps=6 | pe_bar=0.9 | length_mm=40")
     g.add_argument("--swap", default=None, metavar="SPEC", help="eps=6,divergent=cone,alpha_deg=15 | eps=9,throat_mm=17,divergent=parabola,... | file=nozzle.dxf,unit=mm")
+    x.add_argument("--checks", default=None, metavar="SPEC", help="extension structure: fs_strength=, fs_buckling=, fs_joint= (required factors, "
+                   "default 1), exit_ring=yes (exit held round)")
+    x.add_argument("--joint", default=None, metavar="SPEC", help="extension flange: n_bolts=12,bolt_stress_area_mm2=14.2,bolt_proof_strength_MPa=580,"
+                   "bolt_uts_MPa=800,preload_stress_MPa=150,seal_diameter_mm=74,bolt_circle_mm=86,outer_diameter_mm=98,thickness_mm=6,gasket_load_kN=2,"
+                   "T_flange=600,T_bolt=500,T_seal_max=700")
     x.add_argument("--option", action="append", default=None, metavar="NAME=KIND:SPEC",
                    help="family mode: a nozzle option, e.g. 'ext25=extend:eps=25' or 'existing=existing' (repeat); use with --pcs")
     x.add_argument("--pcs", default=None, help="family: chamber pressures, bar, comma list")
@@ -1756,8 +1824,18 @@ def print_extension(r: ExtensionResult):
     m, l = r.mass, r.loads
     if kind == "extend":
         print(f"  mass {_f(m.get('mass_kg'), 3)} kg (shell {m['wall_area_m2'] * 1e4:.0f} cm2 x {_f(None if m['thickness'] is None else m['thickness'] * 1e3, 2)} mm {m['material']}); "
-            f"joint axial force {l['axial_force_vacuum']:.0f} N (vacuum), {l['axial_force_sea_level']:.0f} N (sea level; + aft); "
+            f"joint axial force {l['axial_force_vacuum']:.0f} N (vacuum), {l['axial_force_sea_level']:.0f} N (sea level; + forward, joint in compression); "
             f"bending {_f(l.get('bending_moment'), 2)} N m")
+        if r.structure.get("checks"):
+            print("  structure (margin 0 is the limit, UNVALIDATED):")
+            for c in r.structure["checks"]:
+                k, u = (1e6, "MPa") if c["unit"] == "Pa" else (1.0, c["unit"])
+                v = ["-" if q is None else f"{q / k:.4g} {u}".strip() for q in (c["value"], c["limit"])]
+                word = {"pass": "PASS", "fail": "FAIL", "unknown": "NO DATA"}[c["status"]]
+                print(f"    {word:7s} {c['label']}, {c['case']}: {v[0]} against {v[1]}, margin {_f(c['margin'], 2)}"
+                      + (f" ({c['note']})" if c["note"] and c["status"] != "pass" else ""))
+        elif r.structure.get("note"):
+            print(f"  structure: {r.structure['note']}")
     lo = r.losses
     print(f"  loss change (Isp s, vacuum basis): divergence {lo['d_divergence_isp_s']:+.2f}, boundary layer {lo['d_bl_isp_s']:+.2f}, kinetics {lo['d_kinetics_isp_s']:+.2f}")
     if r.new_nozzle and "eps" in r.new_nozzle:

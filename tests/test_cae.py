@@ -89,7 +89,7 @@ def _state(model):
 DEMO = dict(operating=dict(fuel="IPA", oxidizer="LOX", pc=4e6, of=1.2), chamber=dict(eps=6.0), liner="IN718", cooling=[dict(coolant="IPA", n_channels=24)], feed={}, injector=dict(n_elements=6))
 T1 = dict(within_limits=True, flags=[], perf=dict(separated=False), limits=[], limit_defs=dict(T_wg_max=dict(max=1255.0)), circuits=[dict(printability=dict(within_limits=True))], feed=dict(fuel=dict(mdot_ok=True)))
 T2 = dict(summary=dict(T_wg_max=1244.0, fuel_p_margin=4.7e5))
-SIG = {s: "x" for s in ("combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle")}
+SIG = {s: "x" for s in ("combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle", "extension")}
 
 
 @pytest.mark.skipif(NODE is None, reason="node not installed")
@@ -139,8 +139,8 @@ def test_state_function_rules():
 def test_tree_follows_final_md_order_and_no_stage_colour_in_chrome():
     t = subprocess.run([NODE, "-e", "const S=require(process.argv[1]);console.log(JSON.stringify([S.STAGES.map(s=>s.id),S.TREE.map(g=>g.kids.length)]))", str(CAE / "js" / "state.js")], capture_output=True, text=True)
     ids, kids = json.loads(t.stdout)
-    assert ids == ["combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle"]
-    assert kids == [5, 6, 2, 12, 6, 4, 3, 2, 5, 3]      # cooling: 7 plus roughness, coating, screens, channel fault (round 6), thermocouple planning (round 8)
+    assert ids == ["combustion", "nozzle", "material", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle", "extension"]
+    assert kids == [5, 6, 2, 12, 6, 4, 3, 2, 5, 3, 4]      # cooling: 7 plus roughness, coating, screens, channel fault (round 6), thermocouple planning (round 8)
     css = (CAE / "css" / "cae.css").read_text()
     assert "--mod" in css
     for sel in (".tree", ".tabs", ".menubar", ".ctx", ".dd", ".tb", ".prompt"):

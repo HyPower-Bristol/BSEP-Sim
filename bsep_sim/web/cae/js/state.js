@@ -3,7 +3,8 @@
 "use strict";
 /* BSEP-Sim/CAE: the one state function.
    Tree, context bar, stale counter, Next button and stage pages all read computeState(). Nothing here touches the DOM, so tests/test_cae.py runs it in node.
-   Stages: 1 Combustion, 2 Nozzle and chamber, 3 Material, 4 Cooling, 5 Structure, 6 Injector, 7 Feed, 8 Igniter (Coming), 9 Make, 10 Vehicle (optional, off). */
+   Stages: 1 Combustion, 2 Nozzle and chamber, 3 Material, 4 Cooling, 5 Structure, 6 Injector, 7 Feed, 8 Igniter (Coming), 9 Make, 10 Vehicle (optional, off),
+   11 Nozzle extension (optional, off). */
 (function (root) {
   const STAGES = [
     { id: 'combustion', n: 1, name: 'Combustion', accent: '--a-combustion', menus: ['Propellants', 'Operating point', 'Study'] },
@@ -15,22 +16,24 @@
     { id: 'feed', n: 7, name: 'Feed', accent: '--a-feed', menus: ['Pressures', 'Study'] },
     { id: 'igniter', n: 8, name: 'Igniter', accent: '--a-igniter', menus: ['Igniter'], coming: true },
     { id: 'make', n: 9, name: 'Make', accent: '--a-make', menus: ['Print', 'Export'] },
-    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true }
+    { id: 'vehicle', n: 10, name: 'Vehicle', accent: '--a-vehicle', menus: ['Vehicle'], optional: true },
+    { id: 'extension', n: 11, name: 'Nozzle extension', accent: '--a-extension', menus: ['Extension'], optional: true }
   ];
   const SID = {}; STAGES.forEach(s => { SID[s.id] = s; });
 
   /* forward links along live data (FINAL.md section 6, "Stale map"); the loop back, Test mode and calibration never mark stale */
   const DEPS = {
     combustion: ['nozzle', 'cooling', 'injector'],
-    nozzle: ['cooling', 'structure', 'injector', 'make', 'vehicle'],
+    nozzle: ['cooling', 'structure', 'injector', 'make', 'vehicle', 'extension'],
     material: ['cooling', 'structure'],
-    cooling: ['structure', 'injector', 'feed', 'make'],
+    cooling: ['structure', 'injector', 'feed', 'make', 'extension'],
     structure: [],
     injector: ['feed'],
     feed: ['igniter'],
     igniter: [],
     make: [],
-    vehicle: []
+    vehicle: [],
+    extension: []
   };
   const closure = (id, edges, seen) => { seen = seen || new Set(); for (const d of edges[id] || []) if (!seen.has(d)) { seen.add(d); closure(d, edges, seen); } return seen; };
   const downstream = id => [...closure(id, DEPS)];
@@ -161,6 +164,7 @@
         break;
       }
       case 'vehicle': r = st(m.vehicleOn ? 'idle' : 'off', m.vehicleOn ? 'Not run' : 'Optional, off'); break;
+      case 'extension': r = m.extension ? st(m.extension.status, m.extension.why) : st('off', 'Optional, off'); break;
       default: r = st('idle', '');
     }
     return r;
@@ -213,7 +217,8 @@
     { stage: 'feed', kids: [T('7.1', 'Pressure budget', { emb: 'feed', input: ['feed.p_fuel_delivery'] }), T('7.2', 'Tanks and pressurant', { emb: 'fire' }), T('7.3', 'Lines, valves, regulators', { coming: true })] },
     { stage: 'igniter', kids: [T('8.1', 'Igniter', { coming: true }), T('8.2', 'Start sequence', { coming: true })] },
     { stage: 'make', kids: [T('9.1', 'Printability', { sec: 'sec-print' }), T('9.2', 'Geometry', { sec: 'sec-geo' }), T('9.3', 'CAD export', { sec: 'sec-export' }), T('9.4', 'Mass and volume', { sec: 'sec-mass' }), T('9.5', 'As-built and Freeze', { sec: 'sec-freeze' })] },
-    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { emb: 'flight' }), T('10.2', 'Flight', { emb: 'flight' }), T('10.3', 'Apogee', { sec: 'sec-flight' })] }
+    { stage: 'vehicle', kids: [T('10.1', 'Vehicle', { emb: 'flight' }), T('10.2', 'Flight', { emb: 'flight' }), T('10.3', 'Apogee', { sec: 'sec-flight' })] },
+    { stage: 'extension', kids: [T('11.1', 'Extension', { sec: 'sec-extdef' }), T('11.2', 'Thrust and separation', { sec: 'sec-extperf' }), T('11.3', 'Wall temperature', { sec: 'sec-exttemp' }), T('11.4', 'Structure and joint', { sec: 'sec-extchecks' })] }
   ];
 
   /* Test mode (FINAL.md section 5): native pages in js/test_*.js */

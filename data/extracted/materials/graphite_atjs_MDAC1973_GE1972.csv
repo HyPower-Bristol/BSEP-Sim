@@ -1,0 +1,45 @@
+# source: Jortner, Multiaxial Behavior of ATJ-S Graphite (1971), AD0736470; Jortner, Multiaxial Response of ATJ-S Graphite (1973), AD0773836; NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811; NASA TM-4787 (1997), NTRS 19970041399
+# condition: moulded fine-grain graphite ATJ-S (strength, modulus, density); ATJ (conductivity, expansion); graphitic materials in general (specific heat)
+# how read: tables from the archive.org text of the reports, curves by eye from the page images
+# gaps: emissivity; compressive strength above room temperature (carried from room temperature on the statement of NASA SP-8115)
+property,T_K,value,unit,source,page_or_table,notes
+density,294.26,1850,kg/m3,"Jortner, Multiaxial Response of ATJ-S Graphite (1973), AD0773836","Table II, billet 21R1-6",1.84 to 1.85 g/cm3; ATJ is 1720 kg/m3 (NTRS 19720018811 printed p.35)
+poisson_ratio,294.26,0.1,-,"Jortner, Multiaxial Behavior of ATJ-S Graphite (1971), AD0736470",Table XII,estimated secant value in the source
+E,294.26,6.03291,GPa,"Jortner, Multiaxial Response of ATJ-S Graphite (1973), AD0773836","Table V, across grain","mean of four specimens: 0.9, 0.8, 0.8, 1.0 Mpsi"
+E,1366.48,7.7566,GPa,"Jortner, Multiaxial Response of ATJ-S Graphite (1973), AD0773836","Table V, across grain","mean of four specimens: 1.1, 1.1, 1.1, 1.2 Mpsi"
+UTS,294.26,27.5618,MPa,"Jortner, Multiaxial Response of ATJ-S Graphite (1973), AD0773836","Table V, across grain (the weak direction)","mean of four specimens: 4070, 3920, 3950, 4050 psi; with grain 4998 psi at 70 F and 5980 psi at 2000 F"
+UTS,1366.48,33.5602,MPa,"Jortner, Multiaxial Response of ATJ-S Graphite (1973), AD0773836","Table V, across grain (the weak direction)","mean of four specimens: 4680, 4870, 5190, 4730 psi; with grain 4998 psi at 70 F and 5980 psi at 2000 F"
+UCS,294.26,90.3213,MPa,"Jortner, Multiaxial Behavior of ATJ-S Graphite (1971), AD0736470","Table XVII, 45 degrees",two specimens; across grain 13800 to 14050 psi
+thermal_conductivity_ATJ,363,82,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_conductivity_ATJ,500,73,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_conductivity_ATJ,605,67.7,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_conductivity_ATJ,750,61.6,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_conductivity_ATJ,1000,51.7,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_conductivity_ATJ,1250,42.6,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_conductivity_ATJ,1500,36.5,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_conductivity_ATJ,1740,32.5,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_conductivity_ATJ,1956,30.3,W/(m K),"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 26, printed p.41, steady-state line","DIGITISED BY EYE, about 1; ATJ, perpendicular to grain"
+thermal_strain_ATJ,300,0,strain,"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 20, printed p.35","DIGITISED BY EYE, about 0.05e-3; ATJ, with grain, from 300 K"
+thermal_strain_ATJ,700,0.00098,strain,"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 20, printed p.35","DIGITISED BY EYE, about 0.05e-3; ATJ, with grain, from 300 K"
+thermal_strain_ATJ,900,0.00165,strain,"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 20, printed p.35","DIGITISED BY EYE, about 0.05e-3; ATJ, with grain, from 300 K"
+thermal_strain_ATJ,1100,0.00253,strain,"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 20, printed p.35","DIGITISED BY EYE, about 0.05e-3; ATJ, with grain, from 300 K"
+thermal_strain_ATJ,1300,0.0035,strain,"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 20, printed p.35","DIGITISED BY EYE, about 0.05e-3; ATJ, with grain, from 300 K"
+thermal_strain_ATJ,1500,0.00438,strain,"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 20, printed p.35","DIGITISED BY EYE, about 0.05e-3; ATJ, with grain, from 300 K"
+thermal_strain_ATJ,1620,0.00493,strain,"NASA CR-112082, Roetling and Hanson (1972), NTRS 19720018811","Fig 20, printed p.35","DIGITISED BY EYE, about 0.05e-3; ATJ, with grain, from 300 K"
+specific_heat,296,690,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,397,983,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,480,1176,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,577,1351,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,675,1487,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,781,1597,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,882,1678,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,991,1744,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1093,1793,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1185,1829,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1280,1859,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1516,1919,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1720,1962,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1937,2006,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+E_carried,2200,7.7566,GPa,"NASA SP-8115 (1975) printed p.50, NTRS 19760013126",sec 2.2.2.1,lower bound: structural properties of carbon/carbon and of polycrystalline graphite improve with temperature up to the 3500 to 4500 F range
+UTS_carried,2200,33.5602,MPa,"NASA SP-8115 (1975) printed p.50, NTRS 19760013126",sec 2.2.2.1,lower bound: structural properties of carbon/carbon and of polycrystalline graphite improve with temperature up to the 3500 to 4500 F range
+UCS_carried,2200,90.3213,MPa,"NASA SP-8115 (1975) printed p.50, NTRS 19760013126",sec 2.2.2.1,lower bound: structural properties of carbon/carbon and of polycrystalline graphite improve with temperature up to the 3500 to 4500 F range

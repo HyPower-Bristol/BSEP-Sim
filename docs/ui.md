@@ -50,6 +50,7 @@ The left side has three tabs, Model, Studies and Results. The Model tab lists th
 | 8 Igniter | Not built yet |
 | 9 Make | Print checks and export |
 | 10 Vehicle | Optional and off by default |
+| 11 Nozzle extension | Optional and off by default. Add a bolt-on extension with its own material, cooling and flange |
 
 Changing a stage marks the stages that depend on it as Stale. Each stage shows one of these words: Needs input, Running, Fail, Check, Pass, Not run, Stale, Coming or Off.
 
