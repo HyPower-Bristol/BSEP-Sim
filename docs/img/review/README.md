@@ -12,7 +12,7 @@ Each picture shows one page at 1440, 1000 and 390 px, before the rebuild on top 
 | Validation overview | [light](validation-light.webp) | [dark](validation-dark.webp) |
 | Reference index | [light](reference-light.webp) | [dark](reference-dark.webp) |
 | Search | [light](search-light.webp) | [dark](search-dark.webp) |
-| Nozzle and Injector guides, new | [light](new-guides-light.webp) | [dark](new-guides-dark.webp) |
+| New pages: feed, injector, CAD parts, feed system, wall check, commands | [light](new-pages-light.webp) | [dark](new-pages-dark.webp) |
 
 - [The app beside the wiki](app-beside-wiki.webp)
 - [The app's help panel, before and after](app-help-panel.webp)
