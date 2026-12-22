@@ -53,6 +53,26 @@ The assumptions move the clean mean between +10 % (wall at 700 K) and +25 % (450
 
 For O/F 2.8 and a clean wall, G = 8.394 / (π × 0.03295²) = 2461 kg/(m² s). h = 0.026 / 0.0659^0.2 × (1.127 × 10⁻⁴)^0.2 × 1994.5 / 0.6547^0.6 × 2461^0.8 × 2^0.1 × σ, with σ = 1.433 for a wall at 0.1545 T0. That is 14,830 W/(m² K), and times 3592.5 − 555 K it is 45.0 MW/m². The tool gives 45.1 at O/F 2.79.
 
+## Test 2: Aerojet water-cooled calorimeter nozzle, LOx/RP-1
+
+The source is the final report of the Aerojet work on a transpiration-cooled throat ([notes](../sources/hotgas/19920008277.md)). A copper nozzle with a throat of 13 mm, about the size of the demo engine, in 14 separate water circuits. The wall radius at every circuit is printed. Config: `configs/published/aerojet_kee6_calorimeter.yaml`.
+
+The report prints no water flow and no channel height for the tests, so the coolant side cannot be compared. The heat flux can.
+
+### Plan, written before the first run (2026-12-22)
+
+- Compared: throat heat flux (circuit 7) of the ten tests of Table 7 that have one, at 67 to 105 bar and O/F 2.6 to 3.8. Each test counts once, with the mean of its first and last value, or the only one it has.
+- Prediction: the gas side of the engine analysis for a clean wall, Bartz 1957, as in test 1.
+- Limit: the mean of predicted over measured minus 1 lies between −13 and +35 %, the range already held for the throat of the Aerojet LOx/ethanol calorimeter.
+- From the report: throat radius 0.255 in, the wall radii of Table 8, and the wall temperature of the design calculation at the throat, 1178 °F (910 K), which belongs to nearly the measured flux.
+- Assumed: c\* efficiency 1, tried at 0.95. Throat curvature 0.76 of the throat radius, the parabola through the wall radii next to the throat in Table 8, tried at 0.67 and 2. Wall temperature tried at 600 K.
+- Known beforehand: soot was found with this propellant in other tests and the prediction has none, so it should read high. A film of fuel was available on this hardware and its flow is not stated. The measured values and the prediction of the report (20 to 25 % low at the throat) had been seen, and no value of this software had.
+- The profile along the nozzle in test 112 is listed without a limit. The report suspects fuel that burns only in the throat.
+
+### Result
+
+Not run yet.
+
 ## Tests that cannot be compared
 
 | Test | Why |
