@@ -9,6 +9,7 @@
 ## Known before this plan (2026-12-22)
 
 - A trial of the sonic jet with 20 cells across the exit, stopped at 45 % of its length, had its first shock at 3.0 to 3.2 d, against 2.90 d measured.
+- A trial of the Mach 1.5 jet with 16 cells across the exit had its first shock at 3.83 d, 25 % beyond the measured 3.07 d. The shock closed to a point on the axis and no normal shock was resolved. The trial ended before this plan was committed, and this line was added just after the runs were requested.
 - A trial of the demo nozzle with 20 cells across the exit radius, stopped early, gave 1.340 kg/s. The fast solver gives 1.319 kg/s and the 1-D formula 1.327 kg/s.
 - The fast solver was run on the 10 deg conical nozzle of the report at exit Mach number 1.5, see below.
 
