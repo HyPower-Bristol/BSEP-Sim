@@ -272,7 +272,7 @@ def reduce_test(h5: Path, cmap_path: Path, p_amb_pa: float, u_amb_pa: float,
                 throat_d_m: float | None, exclude: dict | None = None,
                 throat_basis: str | None = None) -> dict:
     exclude = exclude or {}
-    cmap = yaml.safe_load(open(cmap_path))
+    cmap = yaml.safe_load(open(cmap_path, encoding="utf-8"))
     stand = STANDS[cmap["stand"]]
     props = cmap["propellants"]
     roles = {"oxidiser": props["oxidiser"].upper(), "fuel": props["fuel"].upper()}

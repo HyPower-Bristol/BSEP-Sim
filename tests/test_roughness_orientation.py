@@ -147,7 +147,7 @@ def _cfg(base, n_st=60, **ro_kw):
 
 def test_config_option_default_off_and_validated(tca_split):
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load(open(DEMO))
+    d = yaml.safe_load(open(DEMO, encoding="utf-8"))
     assert EngineConfig.model_validate(d).cooling[0].roughness_orientation is None
     for bad in ({"mix": "x"}, {"curve": "x"}, {"points": [[90.0, 1e-6]]}):
         with pytest.raises(Exception):

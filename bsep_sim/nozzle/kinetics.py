@@ -48,7 +48,7 @@ DATA = Path(__file__).resolve().parents[2] / "data" / "external" / "web-primarie
 
 
 def _thermo():
-    lines = (DATA / "thermo30.dat").read_text().splitlines()
+    lines = (DATA / "thermo30.dat").read_text(encoding="utf-8").splitlines()
     out = {}
     for i, ln in enumerate(lines):
         name = ln[:18].split()[0] if ln[:18].split() else ""
@@ -79,7 +79,7 @@ def _stoich(side):
 
 
 def _reactions():
-    lines = (DATA / "grimech30.dat").read_text().splitlines()
+    lines = (DATA / "grimech30.dat").read_text(encoding="utf-8").splitlines()
     out = []
     for name in REACTIONS:
         i = next(k for k, ln in enumerate(lines) if ln.startswith(name + " ") or ln.split()[:1] == [name])

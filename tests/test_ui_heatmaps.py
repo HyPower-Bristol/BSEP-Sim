@@ -21,7 +21,7 @@ ROOT = options.ROOT
 
 @pytest.fixture(scope="module")
 def res():
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["cooling"][0]["n_stations"] = 40
     d["gas_side"] = dict(scale=0.247, ratio_table=None)
     return analyze(EngineConfig.model_validate(d))
@@ -90,13 +90,13 @@ def test_heat_load_options_list_folder_and_scales():
         assert options.heat_load_label(block, o) == label
     assert options.heat_load_label(None, o) == "Bartz as published"
     assert options.heat_load_label(dict(scale=0.5, ratio_table=None), o).startswith("custom")
-    EngineConfig.model_validate({**yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text()),
+    EngineConfig.model_validate({**yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8")),
                                  "gas_side": tabled[0]})
 
 
 def test_withdrawn_tables_are_listed_last(tmp_path):
     for name, label in (("a.csv", "Clean gas, X (withdrawn, rerun queued)"), ("b.csv", "Clean gas, JPL measured")):
-        (tmp_path / name).write_text(f"# label: {label}\nx_over_rt,h_ratio\n-1,1\n1,1\n")
+        (tmp_path / name).write_text(f"# label: {label}\nx_over_rt,h_ratio\n-1,1\n1,1\n", encoding="utf-8")
     assert list(options.heat_load_options(tmp_path))[2:] == ["Clean gas, JPL measured",
                                                              "Clean gas, X (withdrawn, rerun queued)"]
 
@@ -201,7 +201,7 @@ def test_wall_station_solve(res):
 
 
 def test_wall_station_without_cooling_is_a_clear_error():
-    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text())
+    d = yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["cooling"] = None
     d["feed"] = d["structures"] = d["injector"] = d["transient"] = d["losses"] = None
     r = analyze(EngineConfig.model_validate(d))

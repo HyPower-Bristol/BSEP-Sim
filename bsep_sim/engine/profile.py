@@ -24,6 +24,8 @@ from pathlib import Path
 
 import numpy as np
 
+from bsep_sim.textio import read_user_text
+
 DT_PROFILE = 0.005
 NEG_TOL = 0.1                    # fraction of nominal: the measured AEL flow channels dip to -0.06 after normalising
 _ALIASES = {"t": "t", "time": "t", "t_s": "t", "pc": "pc", "pc_n": "pc", "pc_frac": "pc", "pc_bar": "pc_bar",
@@ -80,9 +82,9 @@ def read_csv(source):
         p = Path(source)
         if not p.is_file():
             raise ValueError(f"transient table: {source} not found")
-        text = p.read_text()
+        text = read_user_text(p)
     else:
-        text = str(source)
+        text = str(source).removeprefix("\ufeff")
     lines = [ln for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
     if len(lines) < 3:
         raise ValueError("transient table: a header and at least 2 data rows are needed")
@@ -135,7 +137,7 @@ def resolve(cols, pc_nominal, mdot_fuel, mdot_ox, of_nominal=None):
 
 def to_csv(tt, prof, path):
     """Write a profile (arrays on tt) as a table CSV that `resolve` reads back unchanged (full float precision)."""
-    with open(path, "w", newline="") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["t", "pc", "fuel", "ox"])
         for i in range(len(tt)):

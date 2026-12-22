@@ -69,7 +69,7 @@ def model_xcp(veh, m, alpha=0.0, body_lift=False):
 
 
 def read_csv(p):
-    with open(p) as f:
+    with open(p, encoding="utf-8") as f:
         return list(csv.DictReader(l for l in f if not l.startswith("#")))
 
 
@@ -110,7 +110,7 @@ def run(write=True):
         r["resid_alpha0"] = r["pred_alpha0"] - r["data"]
     if write:
         OUT.parent.mkdir(parents=True, exist_ok=True)
-        with open(OUT, "w", newline="") as f:
+        with open(OUT, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
             w.writeheader()
             w.writerows(rows)

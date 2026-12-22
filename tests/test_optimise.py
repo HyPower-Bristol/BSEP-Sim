@@ -90,7 +90,7 @@ def test_save_load_roundtrip(tmp_path):
     r.save(tmp_path)
     q = type(r).load(tmp_path)
     assert q.best_id == r.best_id and len(q.designs) == len(r.designs) and q.spec.name == "sl"
-    assert StudySpec.model_validate(yaml.safe_load((tmp_path / "spec.yaml").read_text())).method.seed == 1
+    assert StudySpec.model_validate(yaml.safe_load((tmp_path / "spec.yaml").read_text(encoding="utf-8"))).method.seed == 1
 
 
 @pytest.mark.parametrize("patch,msg", [
@@ -112,13 +112,13 @@ def test_spec_validation_messages(patch, msg):
 
 
 def test_metric_and_macro_listing():
-    ms = {m["name"]: m for m in list_metrics(yaml.safe_load((ROOT / DEMO).read_text()))}
+    ms = {m["name"]: m for m in list_metrics(yaml.safe_load((ROOT / DEMO).read_text(encoding="utf-8")))}
     assert ms["T_wg_max_K"]["available"] and ms["T_wg_max_K"]["unit"] == "K" and ms["pressure_margin_stacked_bar"]["why"]
     assert {m["name"] for m in list_macros()} >= {"helix", "height_profile", "split", "finish_ra"}
 
 
 def _no_cooling_base():
-    d = yaml.safe_load((ROOT / DEMO).read_text())
+    d = yaml.safe_load((ROOT / DEMO).read_text(encoding="utf-8"))
     d.update(cooling=None, structures=None, losses=None, transient=None, injector=None)
     d["chamber"].update(thrust=None, r_t=0.0126)
     return d
@@ -184,7 +184,7 @@ def test_sweeps_common_format():
 def test_ipa_table_option_off_by_default_and_close():
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load((ROOT / DEMO).read_text())
+    d = yaml.safe_load((ROOT / DEMO).read_text(encoding="utf-8"))
     d.update(structures=None, losses=None, transient=None, injector=None)
     d["cooling"][0]["n_stations"] = 40
     cfg = EngineConfig.model_validate(d)

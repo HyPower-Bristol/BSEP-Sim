@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -29,6 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from bsep_sim.engine.config import Chamber, EngineConfig
 from bsep_sim.engine.migrate import HARDWARE_VERSION, notice, upgrade
+from bsep_sim.textio import read_user_text
 
 P_STD = 101325.0
 FORMAT = "bsep-as-built-engine/1"
@@ -297,7 +299,7 @@ class Hardware(_M):
         p.write_text("# BSEP-Sim as-built engine file (bsep_sim.engine.hardware). Edit the as_built block after\n"
                      "# measuring; the frozen design block is the record of what was built.\n"
                      + yaml.safe_dump(self.model_dump(mode="json"), sort_keys=False, default_flow_style=None,
-                                      width=120))
+                                      width=120), encoding="utf-8")
         return p
 
     @classmethod
@@ -307,7 +309,7 @@ class Hardware(_M):
         if not p.is_file():
             raise ValueError(f"{path}: no such file")
         try:
-            data = yaml.safe_load(p.read_text())
+            data = yaml.safe_load(read_user_text(p))
         except yaml.YAMLError as e:
             raise ValueError(f"{path}: not valid YAML: {e}") from e
         if not isinstance(data, dict) or data.get("format") != FORMAT:
@@ -345,15 +347,14 @@ def read_contour_csv(path, unit: str = "m") -> np.ndarray:
     if scale is None:
         raise ValueError("unit must be 'm' or 'mm'")
     rows = []
-    with open(path, newline="") as f:
-        for ln in csv.reader(f):
-            if not ln or ln[0].lstrip().startswith("#"):
-                continue
-            try:
-                rows.append((float(ln[0]), float(ln[1])))
-            except (ValueError, IndexError):
-                if rows:
-                    raise ValueError(f"{path}: non-numeric row {ln}")
+    for ln in csv.reader(io.StringIO(read_user_text(path))):
+        if not ln or ln[0].lstrip().startswith("#"):
+            continue
+        try:
+            rows.append((float(ln[0]), float(ln[1])))
+        except (ValueError, IndexError):
+            if rows:
+                raise ValueError(f"{path}: non-numeric row {ln}")
     return _check_contour(np.array(rows) * scale, path)
 
 

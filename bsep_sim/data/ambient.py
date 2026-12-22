@@ -11,11 +11,14 @@ across stations is returned as a sensitivity, not combined into the uncertainty.
 """
 
 import csv
+import io
 import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from bsep_sim.textio import read_user_text
 
 T0 = 288.15          # K, ICAO standard atmosphere sea-level temperature
 LAPSE = 0.0065       # K/m
@@ -40,13 +43,12 @@ def qnh_to_site(qnh_hpa: float, elevation_m: float) -> float:
 
 def read_metars(path: Path) -> list[tuple[str, datetime, int]]:
     out = []
-    with open(path, newline="") as fh:
-        for row in csv.DictReader(fh):
-            m = _Q.search(row.get("metar", ""))
-            if not m:
-                continue
-            t = datetime.strptime(row["valid"], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
-            out.append((row["station"], t, int(m.group(1))))
+    for row in csv.DictReader(io.StringIO(read_user_text(path))):
+        m = _Q.search(row.get("metar", ""))
+        if not m:
+            continue
+        t = datetime.strptime(row["valid"], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+        out.append((row["station"], t, int(m.group(1))))
     return out
 
 
