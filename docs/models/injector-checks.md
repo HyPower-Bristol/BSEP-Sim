@@ -1,8 +1,8 @@
 ---
 stage: injector
 facts:
-  Compares: Four injector results with a script that has its own equations
-  features: [I01, I02, I04, I11]
+  Compares: Four injector results with a script that has its own equations, and the reported efficiencies with their tables
+  features: [I01, I02, I04, I11, I12]
   Result: Sizes and pressures agree to the printed digits. The effect of cold fuel agrees within 0.005 points
   Code: "`tools/injector_checks_handcalc.py`, tests in `tests/test_injector_checks.py`"
 moved:
@@ -48,6 +48,10 @@ With the jacket the software gives +0.64 % and −0.60 %, because the injector t
 
 !!! note "Fuel below 7 °C is refused"
     The properties of IPA are valid from 280 K. A fuel at 5 °C stops with an error.
+
+## Reported efficiencies
+
+The [c\* page](injector-cstar-link.md) sets your c\* efficiency against the range that published tests report for the same kind of element. Seven of those ranges come from printed tables. A test works out the lowest and highest value again from the rows read from [@hulka2010performance] and from two other reports, and all seven agree. The five ranges taken from running text or an abstract have no rows to compare with.
 
 ## References
 

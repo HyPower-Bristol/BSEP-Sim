@@ -47,3 +47,30 @@ def test_reported_ranges_match_the_table_read_from_the_source():
     for r in held:
         v = [float(x["eta_cstar_pct"]) for x in rows if x["injector"] in r.types and "LOx/" + x["fuel"] == r.propellants]
         assert (min(v), max(v)) == (r.eta_low, r.eta_high) and f"{len(v)} rows" in r.locator
+
+
+def _table(name):
+    with open(ROOT / "data/extracted" / name, encoding="utf-8") as f:
+        return list(csv.DictReader(line for line in f if not line.startswith("#")))
+
+
+def test_every_range_from_a_table_matches_the_rows_read_from_it():
+    """The other four ranges that the c* guidance takes from printed tables, against the rows of those tables."""
+    lch4, pat, ofo = (_table(f) for f in ("injector/20100034924_tableI_psu_single_element.csv", "hotgas/19840003250_tableXV_XVIII_ethanol_PAT_performance.csv",
+                                          "hotgas/19840003250_tableXIII_ethanol_OFO_performance.csv"))
+    eta = lambda rows, k, scale=1.0: [round(scale * float(r[k]), 1) for r in rows if r[k]]                                # noqa: E731
+    swirl, shear = ([r for r in lch4 if r["element_type"].startswith(k)] for k in ("Swirl", "Shear"))
+    want = {("20100034924", "Table I case 4"): eta(swirl, "eta_cstar_pct_no_heat_loss"), ("20100034924", "Table I cases 1 to 3, 9 to 12"): eta(shear, "eta_cstar_pct_no_heat_loss"),
+            ("19840003250", "Table XVIII (PDF 207), 12 rows"): eta(pat, "eta_comb_pct"), ("19840003250", "Table XIII (PDF 160), ERE column"): eta(ofo, "ERE", 100.0)}
+    held = {(r.source, r.locator): (r.eta_low, r.eta_high) for r in efficiency.RECORDS if r.basis == "table" and r.source != "19800004908"}
+    assert held == {k: (min(v), max(v)) for k, v in want.items()} and len(want["19840003250", "Table XVIII (PDF 207), 12 rows"]) == 12
+    psi = 0.0689476
+    pc = {r.locator: r.pc_bar for r in efficiency.RECORDS if r.source in ("20100034924", "19840003250") and r.basis == "table"}
+    for loc, rows, k in (("Table I cases 1 to 3, 9 to 12", shear, "Pc_psia"), ("Table XIII (PDF 160), ERE column", ofo, "Pc_psia")):
+        v = [psi * float(r[k]) for r in rows]
+        assert pc[loc] == pytest.approx((min(v), max(v)), abs=0.06)
+
+
+def test_the_guidance_takes_its_range_from_the_records_of_the_same_element():
+    lo, hi, used = efficiency.literature_range(efficiency.for_type("like_doublet"))
+    assert (lo, hi) == (89.4, 95.7) and len(used) == 3 and efficiency.for_type("coax_swirl") == []
