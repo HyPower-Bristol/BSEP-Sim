@@ -4,7 +4,6 @@
 
 The chip logic runs in node exactly as the app runs it (web/js/states.js, cae/js/chips.js); each set it produces goes through the
 server's state solver and calculation, and the result has to move the way the chip says."""
-import copy
 import json
 import re
 import shutil
@@ -32,12 +31,12 @@ CORE = ("thrust", "d_t", "mdot", "pc", "of", "eps", "pe")
 
 def offered():
     """The modes each core chip offers, read from the front end so a new mode cannot go untested."""
-    block = re.search(r"const CORE_STATES = \{(.*?)\};", INPUTS_JS.read_text()).group(1)
+    block = re.search(r"const CORE_STATES = \{(.*?)\};", INPUTS_JS.read_text(encoding="utf-8")).group(1)
     return {k: re.findall(r"'(\w+)'", v) for k, v in re.findall(r"(\w+): \[(.*?)\]", block)}
 
 
 def node(script, *args):
-    r = subprocess.run([NODE, "-e", script, *args], capture_output=True, text=True, timeout=60)
+    r = subprocess.run([NODE, "-e", script, *args], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr[-800:]
     return json.loads(r.stdout)
 
@@ -140,26 +139,93 @@ def test_range_values_and_limit_check():
     assert out == [[1, 1.25, 1.5, 1.75, 2], [30, 31, 32, 33], True, False, True, False, False]
 
 
-RANGE_CASES = [
-    (["operating.pc"], [3.0e6, 4.0e6, 5.0e6], "d_t"),
-    (["operating.of"], [1.0, 1.2, 1.4], "isp_s"),
-    (["chamber.eps"], [4.0, 6.0, 8.0], "isp_s"),
-    (["cooling.0.n_channels"], [30, 40, 50], "jacket_dp_bar"),
-    (["cooling.0.wall.chamber", "cooling.0.wall.throat", "cooling.0.wall.exit"], [0.8e-3, 1.0e-3, 1.2e-3], "T_wg_max_K"),
-    (["operating.fuel"], ["IPA", "ETHANOL"], "isp_s"),
-]
+# every input whose chip offers Range: the stage page it is on, two or three values, and a result that must move with it.
+# `also` holds what has to be set for the input to act on this design.
+RANGE = {
+    "operating.pc": ("combustion", [3.0e6, 4.0e6, 5.0e6], "d_t"), "operating.of": ("combustion", [1.0, 1.2, 1.4], "isp"),
+    "operating.eta_cstar": ("combustion", [0.9, 0.93, 0.96], "isp"), "operating.fuel": ("combustion", ["IPA", "ETHANOL"], "isp"),
+    "operating.fuel_T": ("combustion", [283.0, 293.15, 303.0], "T_wg"),
+    "chamber.eps": ("nozzle", [4.0, 6.0, 8.0], "isp"), "chamber.l_star": ("nozzle", [1.0, 1.1, 1.2], "length"), "chamber.contraction": ("nozzle", [5.0, 6.0, 7.0], "length"),
+    "operating.p_amb": ("nozzle", [8e4, 101325.0], "isp"), "chamber.divergent": ("nozzle", ["parabola", "tic"], "T_wg"), "chamber.theta_n_deg": ("nozzle", [22.0, 26.0], "T_wg"),
+    "chamber.theta_e_deg": ("nozzle", [8.0, 10.0], "T_wg"), "chamber.l_frac": ("nozzle", [0.8, 0.9], "length"), "chamber.theta_conv_deg": ("nozzle", [30.0, 40.0], "length"),
+    "liner": ("material", ["IN718_wrought_Haynes", "AlSi10Mg_LPBF_asbuilt_0deg"], "T_wg"),
+    "cooling.0.T_in": ("cooling", [283.0, 293.15, 303.0], "T_wg"), "cooling.0.n_channels": ("cooling", [20, 24, 28], "jacket_dp"), "cooling.0.helix_deg": ("cooling", [20.0, 30.0], "T_wg"),
+    "cooling.0.wall.throat": ("cooling", [0.8e-3, 1.0e-3], "T_wg"), "deposit.thickness": ("cooling", [2e-5, 3e-5], "T_wg"), "cooling.0.ra": ("cooling", [8e-6, 1.2e-5], "jacket_dp"),
+    "gas_side.scale": ("cooling", [0.9, 1.0], "T_wg"), "cooling.0.roof_overhang_deg": ("make", [61.0, 63.0], "roof"),
+    "structures.meop_g": ("structure", [6e6, 7e6], "ms_proof"), "structures.proof_factor": ("structure", [1.25, 1.5], "ms_proof"), "structures.burst_factor": ("structure", [2.0, 2.5], "ms_burst"),
+    "structures.printed": ("structure", ["wrought", "lpbf_AB_Li2024"], "ms_proof"), "structures.n_fires": ("structure", [3, 300], "creep"), "structures.burn_time": ("structure", [5.0, 500.0], "creep"),
+    "structures.closeout_thickness": ("structure", [1.5e-3, 2.0e-3], "ms_proof"), "structures.T_start": ("structure", [293.15, 303.0], "sf_yield"),
+    "injector.n_elements": ("injector", [6, 7, 8], "bore_ox"), "feed.dp_inj_over_pc_fuel": ("injector", [0.2, 0.25], "bore_fuel"), "feed.dp_inj_over_pc_ox": ("injector", [0.2, 0.25], "bore_ox"),
+    "injector.t_post": ("injector", [0.5e-3, 0.6e-3], "bore_fuel"), "injector.cone_ox_deg": ("injector", [110.0, 120.7], "bore_ox"), "injector.n_inlets_ox": ("injector", [2, 3], "dp_ox"),
+    "injector.n_inlets_fuel": ("injector", [3, 4], "dp_fuel"), "injector.rbar_in_ox": ("injector", [1.0, 1.2], "dp_ox"), "injector.rbar_in_fuel": ("injector", [1.0, 1.2], "dp_fuel"),
+    "feed.p_fuel_delivery": ("feed", [7.2e6, 7.5e6], "fuel_spare"), "feed.p_ox_delivery": ("feed", [7.2e6, 7.5e6], "ox_spare"), "feed.dp_lines_fuel": ("feed", [1e5, 2e5], "fuel_spare"),
+    "feed.dp_lines_ox": ("feed", [1e5, 2e5], "ox_spare"), "feed.dp_orifice_fuel": ("feed", [1e5, 2e5], "fuel_spare"), "feed.dp_orifice_ox": ("feed", [1e5, 2e5], "ox_spare"),
+    "feed.mdot_fuel_max": ("feed", [0.7, 0.8], "fuel_flow_spare"), "feed.mdot_ox_max": ("feed", [0.8, 0.9], "ox_flow_spare"),
+    "cooling.0.roof_gable_deg": ("make", [30.0, 45.0], "roof"), "cooling.0.corner_fillet": ("make", [1e-4, 2e-4], "jacket_dp"),
+    "orifice_injector.n_holes_ox": ("injector", [24, 30], "hole_ox"), "orifice_injector.n_holes_fuel": ("injector", [24, 30], "hole_fuel"), "orifice_injector.cd_ox": ("injector", [0.6, 0.66], "hole_ox"),
+    "orifice_injector.cd_fuel": ("injector", [0.65, 0.7], "hole_fuel"), "orifice_injector.n2o_model": ("injector", ["nhne", "hem"], "hole_ox"),
+}
+ALSO = {"cooling.0.build": {"cooling.0.roof_overhang_deg": 62.0}}        # the print direction acts on a shaped roof
+RANGE["cooling.0.build"] = ("make", ["nozzle_up", "nozzle_down"], "rib_tip")
+# one other choice of these two cannot run on the demo engine: the row says why (N2O needs a tank temperature, a coolant other than the fuel its own supply)
+CHOICE_WITH_REASON = {"operating.oxidizer": ["LOX", "N2O"], "cooling.0.coolant": ["IPA", "WATER"]}
+FREE_TEXT = {"structures.tensile_condition", "structures.modulus_condition", "structures.expansion_condition"}       # no list of options, so the chip offers Fixed only
 
 
-@pytest.mark.parametrize("paths,values,moves", RANGE_CASES, ids=[c[0][0] for c in RANGE_CASES])
-def test_range_gives_a_result_per_value(paths, values, moves):
-    cfg, errs = inputs.validate(store.get_preset("demo_3kN_40bar"))
+def rows_offering_range():
+    """Input rows of the front end that offer Range, by config path (rules of studies.js rowAllowed)."""
+    out = {"operating.pc", "operating.of", "chamber.eps"}
+    for f in CHIPS_JS.parent.glob("*.js"):
+        text = f.read_text(encoding="utf-8")
+        out |= set(re.findall(r"\bR\('\w+',.*?'((?:\w+\.)+\w+)'", text))
+        for row in re.findall(r"\{ k: '\w+',[^{}]*?(?:path: '|multi: \[)[^{}]*\}", text):
+            if "asLimit" in row or "get:" in row:
+                continue
+            multi = re.search(r"multi: \['[\w.]+', '([\w.]+)'", row)
+            out.add(multi.group(1) if multi else re.search(r"path: '([\w.]+)'", row).group(1))
+    return out
+
+
+def test_every_input_offering_range_is_covered():
+    assert rows_offering_range() == set(RANGE) | set(CHOICE_WITH_REASON) | FREE_TEXT | {"structures.required_cycles", "structures.required_sf_yield"}
+
+
+def demo(also=None, preset="demo_3kN_40bar"):
+    d = inputs.normalise(store.get_preset(preset))
+    for path, v in (also or {}).items():
+        inputs.set_path(d, path, v)
+    cfg, errs = inputs.validate(d)
     assert cfg is not None, errs
     cfg.cooling[0].n_stations = 40
-    out = tier3.run_task("st_range", cfg, dict(paths=paths, values=values))
+    return cfg
+
+
+@pytest.mark.parametrize("path", sorted(RANGE))
+def test_range_gives_a_result_per_value(path):
+    stage, values, moves = RANGE[path]
+    paths = ["cooling.0.wall.chamber", path, "cooling.0.wall.exit"] if path == "cooling.0.wall.throat" else [path]
+    out = tier3.run_task("st_range", demo(ALSO.get(path), "example_2kN_30bar_n2o_ethanol" if path.startswith("orifice") else "demo_3kN_40bar"), dict(paths=paths, values=values, stage=stage))
     assert [r["x"] for r in out["rows"]] == values
     assert not [r for r in out["rows"] if "error" in r], out["rows"]
+    assert moves in [c["key"] for c in out["columns"]]
     got = [r[moves] for r in out["rows"]]
-    assert len({round(v, 6) for v in got}) == len(values), (moves, got)
+    assert len({float(f"{v:.6g}") for v in got}) == len(values), (moves, got)
+
+
+@pytest.mark.parametrize("path", sorted(CHOICE_WITH_REASON))
+def test_range_over_a_choice_that_cannot_run_gives_the_reason(path):
+    out = tier3.run_task("st_range", demo(), dict(paths=[path], values=CHOICE_WITH_REASON[path], stage="combustion"))
+    assert out["rows"][0]["isp"] > 0 and len(out["rows"][1]["error"]) > 10
+
+
+def test_range_numbers_match_the_pages():
+    """The range table at the design value is the number the stage page shows."""
+    cfg = demo()
+    s = tier3.run_task("st_range", cfg, dict(paths=["structures.closeout_thickness"], values=[cfg.structures.closeout_thickness], stage="structure"))["rows"][0]
+    assert s["sf_yield"] == pytest.approx(tier3.run_task("stress", cfg, {})["summary"]["min_sf_yield"])
+    assert s["ms_burst"] == pytest.approx(tier3.run_task("survival", cfg, {})["min_MS_burst"])
+    i = tier3.run_task("st_range", cfg, dict(paths=["injector.n_elements"], values=[cfg.injector.n_elements], stage="injector"))["rows"][0]
+    assert i["bore_ox"] == pytest.approx(2e-3 * tier3.run_task("injector", cfg, {})["elements"][0]["R_n_mm"])
 
 
 def test_range_point_with_no_solution_is_reported_not_raised():
@@ -167,6 +233,6 @@ def test_range_point_with_no_solution_is_reported_not_raised():
     cfg.cooling[0].n_stations = 40
     out = tier3.run_task("st_range", cfg, dict(paths=["cooling.0.n_channels"], values=[40, 100000]))
     assert "error" not in out["rows"][0] and out["rows"][1]["error"]
-    with pytest.raises(inputs.InputError):
-        tier3.run_task("st_range", cfg, dict(paths=[], values=[1]))
-    assert copy.deepcopy(cfg)
+    for bad in (dict(paths=[], values=[1]), dict(paths=["operating.pc"], values=[]), dict(paths=["operating.pc"], values=[4e6], stage="nowhere")):
+        with pytest.raises(inputs.InputError):
+            tier3.run_task("st_range", cfg, bad)

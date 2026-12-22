@@ -45,6 +45,8 @@ table.q tr.ferr td{border-top:0;height:auto;padding:0 4px 4px;color:var(--st-nee
 table.q td.v input.bad,table.q td.v input[aria-invalid=true]{border-color:var(--crit);background:#fff4f4;outline:1px solid var(--crit)}
 table.q td.v i.now{display:block;font-style:normal;color:var(--ink3);font-size:10.5px}
 #sec-range .sub2{margin-top:6px}
+#sec-range .scrolly{overflow-x:auto}
+#sec-range .rg,#sec-range .bt{white-space:nowrap}
 #sec-range table.rgt{width:100%;border-collapse:collapse;font-size:12px}
 #sec-range table.rgt td{padding:3px 6px;border-bottom:1px solid #e3e4e8}
 /* a transient case shades the steady numbers */

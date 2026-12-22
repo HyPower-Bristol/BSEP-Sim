@@ -18,13 +18,20 @@
   const strip = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '');
   const MEASURED = { 'limit:T_wg_max': 'T_wg_max', 'solved:fuel_p_margin': 'fuel_p_margin', 'solved:jacket_dp': 'jacket_dp' };
 
+  const PRINTED = { 'limit:rib_min': 'min_rib', 'limit:roof_min': 'min_roof_deg', 'limit:channel_min': 'min_channel', 'limit:liner_min': 'min_liner' };
+  /* the value a Limit or Target chip is held against (SI), null until it is worked out */
+  const measured = (key, r) => {
+    const t1 = engine.s.t1, t2 = engine.s.t2, of = (o, k) => (o && typeof o[k] === 'number' ? o[k] : null);
+    if (MEASURED[key]) return of(t2 && t2.summary, MEASURED[key]);
+    if (PRINTED[key]) return of(t1 && t1.circuits[0] && t1.circuits[0].printability, PRINTED[key]);
+    return r.perf ? of(t1 && t1.perf, r.perf) : C.rowVal(r);
+  };
+
   /* every chip of one stage, with the value now (SI) */
   C.chipsOf = stage => Object.keys(A.vars || {}).map(key => {
     const v = A.vars[key]; if (v.stage !== stage) return null;
     const r = (C.ROWS[stage] || []).find(x => C.rowKeyOf(x) === key); if (!r || (r.hide && r.hide())) return null;
-    let now = null;
-    if (MEASURED[key]) { const s = engine.s.t2 && engine.s.t2.summary; now = s && s[MEASURED[key]]; } else now = C.rowVal(r);
-    return { key, v, r, now };
+    return { key, v, r, now: measured(key, r) };
   }).filter(Boolean);
 
   /* limit chips that are exceeded, for the stage status and the banner */
@@ -41,37 +48,38 @@
   const rangeTask = c => {
     const r = c.r, paths = r.core ? [CORE[r.core].path] : r.multi ? r.multi : [r.path];
     const values = r.type === 'choice' ? (c.v.choices || C.choicesFor(r).map(x => x[0])) : P.rangeValues(c.v.min, c.v.max, c.v.n || 5, r.int);
-    return C.task('range:' + c.key, 'st_range', { paths, values }, { run: true, label: 'Range of ' + strip(r.lab), stage: c.v.stage });
+    return C.task('range:' + c.key, 'st_range', { paths, values, stage: c.v.stage }, { run: true, label: 'Range of ' + strip(r.lab), stage: c.v.stage });
   };
 
   const rangeHTML = (c, i) => {
-    const t = rangeTask(c), head = '<div class="sub2">' + (c.r.wk ? wk(c.r.wk, strip(c.r.lab) + ' over its range') : H(strip(c.r.lab)) + ' over its range') + '</div>';
+    const t = rangeTask(c), head = '<div class="sub2">' + (c.r.wk ? wk(c.r.wk, c.r.lab + ' over its range') : c.r.lab + ' over its range') + '</div>';
     if (!t || !t.d) return head + (t && t.err ? '<div class="empty">' + H(t.err) + '</div>' : C.progBox('st_range', 'Range of ' + strip(c.r.lab)));
-    const d = t.d, cooled = d.rows.some(x => x.T_wg_max_K != null), word = x => (c.r.type === 'choice' ? H(String(x).replace(/_/g, ' ')) : C.chipText(c.r, x));
-    const n = (v, f, dp) => (v == null ? '-' : fmt(f ? f(v) : v, dp));
-    const cols = [['Sea-level ' + SY.isp + ', 1-D, s', x => n(x.isp_s, null, 1)], ['Throat Ø, ' + ku('Lmm'), x => n(x.d_t, KIND.Lmm.to, 2)], [SY.md + ', ' + ku('M'), x => n(x.mdot, KIND.M.to, 3)]]
-      .concat(cooled ? [['Hot wall, ' + ku('T'), x => (x.T_wg_max_K == null ? '-' : fmt(KIND.T.to(x.T_wg_max_K), 0) + (d.limit_K && x.T_wg_max_K > d.limit_K ? ' <span class="rg fail">over limit</span>' : ''))],
-        ['Jacket ' + SY.dp + ', ' + ku('P'), x => n(x.jacket_dp_bar, v => KIND.P.to(v * 1e5), 1)], ['Spare fuel, ' + ku('P'), x => n(x.pressure_margin_bar, v => KIND.P.to(v * 1e5), 1)]] : []);
-    const table = '<div class="scrolly"><table class="dt rgt"><thead><tr><th>' + H(strip(c.r.lab)) + (C.rowUnitOf(c.r) ? ', ' + H(C.rowUnitOf(c.r)) : '') + '</th>' + cols.map(x => '<th class="n">' + x[0] + '</th>').join('') + '</tr></thead><tbody>'
-      + d.rows.map(x => '<tr><td>' + word(x.x) + '</td>' + (x.error ? '<td colspan="' + cols.length + '">' + H(CAE_FIX.plain(x.error)) + '</td>' : cols.map(k => '<td class="n">' + k[1](x) + '</td>').join('')) + '</tr>').join('') + '</tbody></table></div>';
-    return head + table + (c.r.type === 'choice' ? '' : '<div class="rgc" data-rgc="' + i + '"></div>')
-      + '<div class="hint">' + (d.throat_held ? 'Throat held.' : 'Thrust held, the throat is re-sized at each value.') + '</div>';
+    const d = t.d, word = x => (c.r.type === 'choice' ? H(String(x).replace(/_/g, ' ')) : C.chipText(c.r, x)), unit = k => (KIND[k.kind] ? ku(k.kind) : k.kind === 'deg' ? '°' : k.kind);
+    const val = (k, v) => (v == null ? '-' : k.dp == null ? kd(k.kind, v) : fmt(to(k, v), k.dp)) + (k.key === 'T_wg' && d.limit_K && v > d.limit_K ? ' <span class="rg fail">over limit</span>' : '');
+    const table = '<div class="scrolly"><table class="dt rgt"><thead><tr><th>' + c.r.lab + (C.rowUnitOf(c.r) ? ', ' + H(C.rowUnitOf(c.r)) : '') + '</th>' + d.columns.map(k => '<th class="n">' + H(k.label) + (unit(k) ? ', ' + H(unit(k)) : '') + '</th>').join('') + '</tr></thead><tbody>'
+      + d.rows.map(x => '<tr><td>' + word(x.x) + '</td>' + (x.error ? '<td colspan="' + Math.max(1, d.columns.length) + '">' + H(CAE_FIX.plain(x.error)) + '</td>' : d.columns.map(k => '<td class="n">' + val(k, x[k.key]) + '</td>').join('')) + '</tr>').join('') + '</tbody></table></div>';
+    const ok = d.rows.filter(x => !x.error), flat = ok.length > 1 && !d.columns.some(k => new Set(ok.map(x => x[k.key])).size > 1);
+    return head + table + (c.r.type === 'choice' || flat ? '' : '<div class="rgc" data-rgc="' + i + '"></div>')
+      + '<div class="hint">' + (flat ? 'No listed result depends on this input over the range.' : ['combustion', 'nozzle'].includes(c.v.stage) ? (d.throat_held ? 'Throat held.' : 'Thrust held, the throat is re-sized at each value.') : '') + '</div>';
   };
+  const to = (k, v) => (KIND[k.kind] ? KIND[k.kind].to(v) : v);
+  /* the hot wall where it is listed and moves, else the first result that moves. C.chart takes kelvin and converts it. */
   const drawRange = (c, host) => {
     const t = A.tk['range:' + c.key]; if (!host || !t || !t.d) return;
-    const rows = t.d.rows.filter(x => !x.error); if (rows.length < 2) return;
-    const k = C.rowKindOf(c.r), x = rows.map(r => (k ? KIND[k].to(r.x) : r.x)), cooled = rows.every(r => r.T_wg_max_K != null);
-    const lim = cooled && t.d.limit_K ? { y: KIND.T.to(t.d.limit_K), label: 'Limit ' + fmt(KIND.T.to(t.d.limit_K), 0) + ' ' + ku('T') } : null;
-    C.chart(host, { h: 130, series: [cooled ? { n: 'Hot wall', c: '--s2', x, y: rows.map(r => KIND.T.to(r.T_wg_max_K)) } : { n: 'Isp', c: '--s1', x, y: rows.map(r => r.isp_s) }], unit: cooled ? ku('T') : 's', dec: 0, limit: lim, xlab: strip(c.r.lab) + (C.rowUnitOf(c.r) ? ', ' + C.rowUnitOf(c.r) : ''), tipTitle: v => fmt(v, 3) });
+    const rows = t.d.rows.filter(x => !x.error), moves = t.d.columns.filter(k => rows.every(r => r[k.key] != null) && new Set(rows.map(r => r[k.key])).size > 1); if (rows.length < 2 || !moves.length) return;
+    const y = moves.find(k => k.key === 'T_wg') || moves[0], k = C.rowKindOf(c.r), x = rows.map(r => (k ? KIND[k].to(r.x) : r.x)), u = KIND[y.kind] ? ku(y.kind) : y.kind === 'deg' ? '°' : y.kind;
+    const lim = y.key === 'T_wg' && t.d.limit_K ? { y: t.d.limit_K, label: 'Limit ' + kd('T', t.d.limit_K) + ' ' + ku('T') } : null;
+    C.chart(host, { h: 130, series: [{ n: y.label, c: y.key === 'T_wg' ? '--s2' : '--s1', x, y: rows.map(r => (y.kind === 'T' ? r[y.key] : to(y, r[y.key]))) }], unit: u, dec: y.dp == null ? undefined : y.dp, limit: lim, xlab: strip(c.r.lab) + (C.rowUnitOf(c.r) ? ', ' + C.rowUnitOf(c.r) : ''), tipTitle: v => sig(v, 4) });
   };
 
   const checkRow = c => {
     const f = v => (v == null ? '-' : C.chipText(c.r, v)), lim = c.v.state === 'limit';
+    const k = C.rowKindOf(c.r), to = v => (k ? KIND[k].to(v) : v), gap = (a, b) => sig(Math.abs(to(a) - to(b)), 3);      /* a difference: in °C the offset must cancel */
     const span = lim ? (c.v.min != null ? (c.v.max != null ? f(c.v.min) + ' to ' + f(c.v.max) : 'at least ' + f(c.v.min)) : 'up to ' + f(c.v.max)) : f(c.v.value);
     const verdict = c.now == null ? '<span class="rg idle">no value yet</span>' : lim ? (P.outside(c.now, c.v.min, c.v.max) ? '<span class="rg fail">Outside</span>' : '<span class="rg pass">Within</span>')
-      : '<span class="rg idle">' + (c.now >= c.v.value ? 'Above' : 'Below') + ' by ' + f(Math.abs(c.now - c.v.value)) + '</span>';
+      : '<span class="rg idle">' + (c.now >= c.v.value ? 'Above' : 'Below') + ' by ' + gap(c.now, c.v.value) + '</span>';
     const u = C.rowUnitOf(c.r);
-    return '<tr><td class="sy">' + H(strip(c.r.lab)) + (u ? ', ' + H(u) : '') + '</td><td>' + (lim ? 'Limit' : 'Target') + '</td><td class="n">' + span + '</td><td class="n">' + f(c.now) + '</td><td>' + verdict + '</td><td>' + (!lim && MEASURED[c.key] ? '<button class="bt sm" data-solvefor="1">Solve for it</button>' : '') + '</td></tr>';
+    return '<tr><td class="sy">' + c.r.lab + (u ? ', ' + H(u) : '') + '</td><td>' + (lim ? 'Limit' : 'Target') + '</td><td class="n">' + span + '</td><td class="n">' + f(c.now) + '</td><td>' + verdict + '</td><td>' + (!lim && MEASURED[c.key] ? '<button class="bt sm" data-solvefor="1">Solve for it</button>' : '') + '</td></tr>';
   };
 
   C.chipCard = () => {
@@ -84,7 +92,7 @@
       card.innerHTML = cap('chip-states', 'Range, limits and targets', '') + '<div class="cbd"><div id="rgBody"></div></div>';
     }
     const ranges = list.filter(c => c.v.state === 'range'), checks = list.filter(c => c.v.state !== 'range');
-    const html = ranges.map(rangeHTML).join('') + (checks.length ? '<table class="dt rgt"><thead><tr><th>Quantity</th><th>Chip</th><th class="n">Set</th><th class="n">Now</th><th></th><th></th></tr></thead><tbody>' + checks.map(checkRow).join('') + '</tbody></table>' : '');
+    const html = ranges.map(rangeHTML).join('') + (checks.length ? '<div class="scrolly"><table class="dt rgt"><thead><tr><th>Quantity</th><th>Chip</th><th class="n">Set</th><th class="n">Now</th><th></th><th></th></tr></thead><tbody>' + checks.map(checkRow).join('') + '</tbody></table></div>' : '');
     const body = q('#rgBody', card); if (body._html === html) return; body._html = html; body.innerHTML = html;
     ranges.forEach((c, i) => drawRange(c, q('[data-rgc="' + i + '"]', body)));
     reveal(card);

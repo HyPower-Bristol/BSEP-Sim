@@ -25,7 +25,7 @@
   C.afterTask = id => { at0(id); if (isNat()) { const n = C.natPages[A.emb.page]; n.after && n.after(id); } };
 
   /* ================================================================== chips: Range / Target / Limit on every numeric input ================================================================== */
-  const rowKey = r => (r.core ? 'q:' + r.core : r.path || (r.multi && r.multi[1]) || (r.limit && 'limit:' + r.limit) || (r.solved && 'solved:' + r.solved) || r.k);
+  const rowKey = r => (r.core ? 'q:' + r.core : r.path || (r.multi && r.multi[1]) || (r.limit && 'limit:' + r.limit) || (r.perf && 'perf:' + r.perf) || (r.solved && 'solved:' + r.solved) || r.k);
   const stageOfRow = r => Object.keys(C.ROWS).find(s => C.ROWS[s].includes(r));
   const rowByKey = key => { for (const s in C.ROWS) { const r = C.ROWS[s].find(x => rowKey(x) === key); if (r) return r; } return null; };
   const METRIC_OF = { 'limit:T_wg_max': 'T_wg_max_K', 'solved:fuel_p_margin': 'pressure_margin_bar', 'solved:jacket_dp': 'jacket_dp_bar' };
@@ -34,7 +34,8 @@
   C.rowAllowed = r => {
     if (r.core) return null;
     if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
-    if (r.type === 'choice') return ['fixed', 'range'];
+    if (r.asLimit) return ['fixed'];                                        /* a requirement sets a pass line, no result follows it */
+    if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];
     if (r.solved) return ['solve', 'limit', 'target'];
     return ['fixed', 'range', 'limit'];
@@ -46,6 +47,7 @@
   const defRange = r => {
     const cur = +C.rowVal(r); if (!isFinite(cur) || cur === 0) return null;
     if (r.core === 'of') return [cur * 0.85, cur * 1.15];
+    if (kindFor(r) === 'T') return [cur - 15, cur + 15];                      /* kelvin: a share of an absolute temperature leaves the property tables */
     if (r.int) return [Math.max(1, Math.round(cur * 0.6)), Math.round(cur * 1.4)];
     return withFloor(r, [cur * 0.8, cur * 1.2]);
   };
@@ -75,7 +77,8 @@
     const key = rowKey(r); if (!st) return !!(r.limit || r.solved);
     if (r.core && st !== 'range') { delete A.vars[key]; return false; }
     if (r.core && engine.states[r.core] && engine.states[r.core].state !== 'fixed') engine.setQ(r.core, null);      /* a Range starts from the value held now */
-    const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), vl = q('[data-mm=value]', root), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
+    const on = q('input[name=st]:checked', root), rad = (on && on.closest('.rad')) || root;      /* the boxes beside the state picked: Range and Limit each have their own pair */
+    const mn = q('[data-mm=min]', rad), mx = q('[data-mm=max]', rad), vl = q('[data-mm=value]', rad), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
     if (st === 'fixed' || (r.solved && st === 'solve')) { delete A.vars[key]; C.log(strip(r.lab) + ': ' + CHIPW_(st)); return !!(r.limit || r.solved); }
     if (st === 'solve') { delete A.vars[key]; return false; }
     const spec = { state: st, stage: stageOfRow(r), k: r.k, core: r.core || null };

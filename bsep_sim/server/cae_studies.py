@@ -6,7 +6,7 @@
   st_opmap      the fixed hardware at a grid of chamber pressure and O/F (the "Cooling limits O/F and p_c" coupling)
   st_range      one input over the span of its Range chip
 
-Both reuse compute.analyse_cooled (cached by the server) and the optimiser metrics, so a number here is the number the live results show.
+All reuse compute.analyse_cooled (cached by the server) and the optimiser metrics, so a number here is the number the live results show.
 """
 from __future__ import annotations
 
@@ -103,15 +103,83 @@ def st_opmap(cfg, p, ctx):
                 basis="Fixed hardware: each point is a full cooling march at that chamber pressure and O/F with the throat, channels and nozzle unchanged.")
 
 
+# what a Range lists on each stage: key, label, unit kind of the app ("" = no unit), decimals (None = the kind's own)
+_COOL = [("T_wg", "Hot wall", "T", None), ("jacket_dp", "Jacket pressure drop", "P", None), ("fuel_spare", "Spare fuel pressure", "P", None)]
+_SIZE = [("isp", "Sea-level Isp, 1-D", "s", 1), ("d_t", "Throat diameter", "Lmm", 2), ("mdot", "Total flow", "M", 3)]
+RANGE_COLUMNS = dict(
+    combustion=_SIZE + _COOL,
+    nozzle=_SIZE[:2] + [("length", "Length", "Lmm", 1)] + _COOL,
+    material=_COOL + [("sf_yield", "Yield safety factor", "", 2)],
+    cooling=_COOL + [("T_out", "Coolant outlet", "T", None)],
+    structure=[("sf_yield", "Yield safety factor", "", 2), ("melan", "Melan ratio, hot face", "", 2), ("ms_proof", "Proof margin", "", 2),
+               ("ms_burst", "Burst margin", "", 2), ("creep", "Creep fraction, worst", "", 4)],
+    injector=[("bore_ox", "Oxidiser bore", "Lmm", 3), ("film_ox", "Oxidiser film", "Lmm", 3), ("dp_ox", "Oxidiser pressure drop, with friction", "P", None),
+              ("bore_fuel", "Fuel bore", "Lmm", 3), ("film_fuel", "Fuel film", "Lmm", 3), ("dp_fuel", "Fuel pressure drop, with friction", "P", None),
+              ("hole_ox", "Oxidiser hole", "Lmm", 3), ("hole_fuel", "Fuel hole", "Lmm", 3)],
+    feed=[("fuel_spare", "Spare fuel pressure", "P", None), ("ox_spare", "Spare oxidiser pressure", "P", None),
+          ("fuel_flow_spare", "Fuel flow below its limit", "M", 3), ("ox_flow_spare", "Oxidiser flow below its limit", "M", 3)],
+    make=[("roof", "Shallowest roof", "deg", 1), ("rib", "Thinnest rib", "Lmm", 3), ("rib_tip", "Rib at the roof tip", "Lmm", 3)] + _COOL,
+)
+
+
+def _range_row(cfg, stage, ctx):
+    """The RANGE_COLUMNS values of one design, in SI (deg for angles). None where the design cannot give one."""
+    t1 = compute.tier1(cfg)
+    perf, geo, fd = t1["perf"], t1["geometry"], t1.get("feed") or {}
+    row = dict(isp=perf["isp_sl"], d_t=geo["d_t"], mdot=perf["mdot"], length=geo["length"])
+    for k, name in (("fuel", "fuel_flow_spare"), ("ox", "ox_flow_spare")):
+        f = fd.get(k) or {}
+        row[name] = None if f.get("mdot_max") is None else f["mdot_max"] - f["mdot"]
+    row["ox_spare"] = (fd.get("ox") or {}).get("available_for_jacket")
+    if t1["circuits"]:
+        pr = t1["circuits"][0]["printability"]
+        row.update(roof=pr.get("min_roof_deg"), rib=pr.get("min_rib"), rib_tip=pr.get("min_rib_tip"))
+    if cfg.cooling is not None:
+        m = _metrics(compute.analyse_cooled(cfg)[0])
+        row.update(T_wg=m["T_wg_max_K"], T_out=m["T_coolant_out_K"], **{a: None if m[b] is None else m[b] * 1e5
+                                                                         for a, b in (("jacket_dp", "jacket_dp_bar"), ("fuel_spare", "pressure_margin_bar"))})
+    if stage in ("structure", "material") and cfg.structures is not None and cfg.cooling is not None:
+        from bsep_sim.server import tier3
+        sm = tier3.stress(cfg, {}, ctx)["summary"]
+        row.update(sf_yield=sm.get("min_sf_yield"), melan=sm.get("max_melan_hot"))
+        if stage == "structure" and cfg.structures.closeout_thickness is not None:
+            from bsep_sim.server import st_tasks
+            sv = st_tasks.survival(cfg, {}, ctx)
+            if sv["assessed"]:
+                row.update(ms_proof=sv["min_MS_proof"], ms_burst=sv["min_MS_burst"], creep=max(sv["creep"]["fraction_hotface"], default=None))
+    if stage == "injector" and (cfg.injector or cfg.orifice_injector) is not None:
+        from bsep_sim.server import tier3
+        for e, k in zip(tier3.injector(cfg, {}, ctx)["elements"], ("ox", "fuel")):
+            if "d_hole_mm" in e:
+                row[f"hole_{k}"] = 1e-3 * e["d_hole_mm"]
+            else:
+                row.update({f"bore_{k}": 2e-3 * e["R_n_mm"], f"film_{k}": 1e-3 * e["film_mm"], f"dp_{k}": 1e5 * e["dp_friction_bar"]})
+    return row
+
+
+class _Quiet:
+    """The caller reports progress per point, so the tasks used inside a point report none."""
+
+    def __init__(self, ctx):
+        self.check, self.cancelled = ctx.check, ctx.cancelled
+
+    def progress(self, frac=None, msg=""):
+        pass
+
+    own_progress = progress
+
+
 def st_range(cfg, p, ctx):
-    """One input moved over a span (the Range chip), everything else as the open design. p: paths (written together), values."""
-    paths, values = p.get("paths"), p.get("values")
+    """One input moved over a span (the Range chip), everything else as the open design. p: paths (written together), values, stage."""
+    paths, values, stage = p.get("paths"), p.get("values"), p.get("stage", "combustion")
     if not isinstance(paths, list) or not 1 <= len(paths) <= 4 or not all(isinstance(x, str) and 0 < len(x) <= 80 for x in paths):
         raise inputs.InputError([dict(path="paths", message="1 to 4 input paths")])
     if not isinstance(values, list) or not 1 <= len(values) <= 25 or not all(isinstance(x, (int, float, str)) and not isinstance(x, bool) for x in values):
         raise inputs.InputError([dict(path="values", message="1 to 25 numbers or choices")])
+    if stage not in RANGE_COLUMNS:
+        raise inputs.InputError([dict(path="stage", message="one of " + ", ".join(RANGE_COLUMNS))])
     ctx.own_progress()
-    rows = []
+    keys, rows = [c[0] for c in RANGE_COLUMNS[stage]], []
     for i, x in enumerate(values):
         ctx.check()
         ctx.progress(i / len(values), f"point {i + 1} of {len(values)}")
@@ -123,20 +191,17 @@ def st_range(cfg, p, ctx):
             rows.append(dict(x=x, error=err))
             continue
         try:
-            t1 = compute.tier1(c2)
-            row = dict(x=x, isp_s=t1["perf"]["isp_sl"], thrust_N=t1["perf"]["thrust"], mdot=t1["perf"]["mdot"], d_t=t1["geometry"]["d_t"])
-            if c2.cooling is not None:
-                res, _, _ = compute.analyse_cooled(c2)
-                m = _metrics(res)
-                row.update({k: m[k] for k in ("T_wg_max_K", "jacket_dp_bar", "pressure_margin_bar", "T_coolant_out_K")})
+            got = _range_row(c2, stage, _Quiet(ctx))
         except Exception as e:  # noqa: BLE001 - a point that has no solution is shown as such, the others still run
             rows.append(dict(x=x, error=str(e)[:200]))
             continue
-        rows.append(row)
+        rows.append(dict(x=x, **{k: got.get(k) for k in keys}))
+    cols = [dict(key=k, label=lab, kind=kind, dp=dp) for k, lab, kind, dp in RANGE_COLUMNS[stage] if any(r.get(k) is not None for r in rows)]
     lim = compute.merged_limits(None, cfg)
-    return dict(task="st_range", paths=paths, rows=rows, limit_K=(lim.get("T_wg_max") or {}).get("max"), throat_held=cfg.chamber.r_t is not None)
+    return dict(task="st_range", stage=stage, paths=paths, columns=cols, rows=rows, limit_K=(lim.get("T_wg_max") or {}).get("max"),
+                throat_held=cfg.chamber.r_t is not None)
 
 
 TASKS = dict(st_materials=st_materials, st_opmap=st_opmap, st_range=st_range)
 DESCRIPTIONS = dict(st_materials="the design with each liner material: hot wall, its limit, margins", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
-                    st_range="one input over its Range: Isp, hot wall, pressure drop at each value")
+                    st_range="one input over its Range: the results of its stage at each value")

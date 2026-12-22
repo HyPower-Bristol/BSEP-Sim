@@ -1,11 +1,10 @@
 // Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* Click-through of BSEP-Sim/CAE. Paste into the browser console on /cae/ with a design open, then:
-     __runClicks(['combustion','nozzle','material','cooling','structure','injector','feed','make','vehicle'])
-     __pages()
+/* Click-through of BSEP-Sim/CAE, run in the page. tests/ui/run.js loads it in Chromium and stores the result in tests/ui/last_run.json.
+   By hand: paste into the browser console on /cae/ with a design open, then __runClicks(['combustion', 'nozzle']), __menus(['feed']) or __pages(['Model']).
    Results are in window.__ct (counts per stage) and window.__errs (step, message). The page never reloads.
    Each input is given zero, a negative, a tiny, a large, a text and a blank value, each dropdown every option,
-   and each state chip every state it offers. The design is restored after every step. */
+   and each state chip every state it offers, which has to hold what was typed and, for a Range, finish. The design is restored after every row and every state. */
 (() => {
   window.__errs = [];
   let step = '';
@@ -27,7 +26,8 @@
   const closeDialogs = () => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Cancel' && b.offsetParent).forEach(b => b.click());
   const button = text => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text && b.offsetParent);
 
-  window.__clicks = async stage => {
+  /* one stage; part of parts splits its rows between pages running side by side */
+  window.__clicks = async (stage, part = 0, parts = 1) => {
     const base = JSON.stringify(engine.cfg), src = engine.s.src;
     const sel = r => 'table.q[data-inp="' + stage + '"] tr[data-r="' + r.k + '"]';
     const reset = async () => {
@@ -40,7 +40,7 @@
     const rows = CAE.ROWS[stage] || [];
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
-      if (r.head || (r.hide && r.hide())) continue;
+      if (i % parts !== part || r.head || (r.hide && r.hide())) continue;
       done.rows++; window.__ct.cur = stage + ' ' + r.k;
       const tr = document.querySelector(sel(r));
       const field = tr && tr.querySelector('td.v input, td.v select');
@@ -49,57 +49,94 @@
           step = stage + ' ' + r.k + ' = ' + v;
           const s = document.querySelector(sel(r) + ' select'); if (!s) break;
           s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await settle(); look(); done.inputs++;
-          await reset();
         }
+        await reset();
       } else if (field) {
         for (const v of ['0', '-1', '1e-9', '100000', 'abc', '']) {
           step = stage + ' ' + r.k + ' = "' + v + '"';
           const el = document.querySelector(sel(r) + ' td.v input'); if (!el) break;
           el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await settle(); look(); done.inputs++;
-          await reset();
         }
+        await reset();
       } else done.readOnly.push(r.k);
       if (!document.querySelector(sel(r) + ' td.cl')) continue;
       step = stage + ' ' + r.k + ' chip';
       CAE.editRow(stage, i, 1);
       const states = [...document.querySelectorAll('input[name=st]:not([disabled])')].map(x => x.value);
-      await reset();
+      CAE.closeDialog();
       for (const st of states) {
         step = stage + ' ' + r.k + ' state ' + st;
         CAE.editRow(stage, i, 1);
         const radio = document.querySelector('input[name=st][value="' + st + '"]'); if (!radio) continue;
         radio.click();
+        /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered (blank boxes get 1 to 2) */
+        const boxes = [...radio.closest('.rad').querySelectorAll('[data-mm]')], key = CAE.rowKeyOf(r), kind = CAE.rowKindOf(r);
+        boxes.forEach(b => { if (st !== 'range' || !b.value) b.value = b.dataset.mm === 'max' ? '2' : '1'; });
+        const typed = boxes.map(b => [b.dataset.mm, num(b.value)]);
         const ok = button('OK'); if (!ok) continue;
-        ok.click(); await settle(); look(); done.states++;
+        ok.click(); await settle(); done.states++;
+        if (CAE.rowState(r) !== st) note('CHIP shows ' + CAE.rowState(r));
+        const held = CAE.A.vars[key];
+        if (held) typed.forEach(([k, v]) => { const x = kind ? KIND[kind].to(held[k]) : held[k]; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
+        if (st === 'range') {
+          const task = () => CAE.A.tk['range:' + key];
+          for (let i = 0; i < 300 && !(task() && (task().d || task().err)); i++) await sleep(100);
+          if (!task() || !task().d) note('RANGE ' + (task() ? task().err || 'did not finish' : 'did not start'));
+          await sleep(60);
+        }
+        look();
         await reset();
       }
     }
     return done;
   };
 
-  window.__runClicks = async stages => {
+  window.__runClicks = async (stages, part, parts) => {
     window.__ct = { cur: '', out: {}, done: false };
-    for (const s of stages) { try { window.__ct.out[s] = await window.__clicks(s); } catch (e) { note('HARNESS ' + s + ' ' + e.stack); } }
+    for (const s of stages) { try { window.__ct.out[s] = await window.__clicks(s, part, parts); } catch (e) { note('HARNESS ' + s + ' ' + e.stack); } }
     window.__ct.done = true;
   };
 
-  /* every tree row and every menu item opens without an error and leaves a page on screen */
-  window.__pages = async () => {
-    const out = { nodes: [], menus: [] };
-    const tab = name => { const b = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim() === name); if (b) b.click(); };
-    for (const name of ['Model', 'Studies', 'Results']) {
-      tab(name); await sleep(300);
-      const n = document.querySelectorAll('[role=tree] [role=treeitem]').length;
-      for (let i = 0; i < n; i++) {
-        tab(name); const items = document.querySelectorAll('[role=tree] [role=treeitem]'); const it = items[i]; if (!it) continue;
-        const label = it.firstElementChild ? it.innerText.split('\n')[0] : it.textContent;
+  /* every tree row of the given tabs opens without an error and leaves a page on screen */
+  window.__pages = async names => {
+    const nodes = [], rows = () => [...document.querySelectorAll('#tree .n')], tab = name => { const b = document.getElementById('tab' + name); if (b && !b.disabled) b.click(); };
+    for (const name of names) {
+      if (name === 'Test') CAE.setMode('test'); else tab(name);
+      await sleep(400);
+      const open = () => { if (name === 'Model') CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id)); CAE.renderTree(); };
+      open();
+      for (const id of rows().map(n => n.dataset.id).filter(id => !/root$/.test(id))) {
+        if (name !== 'Test') tab(name);
+        open(); const it = rows().find(n => n.dataset.id === id); if (!it) { note('ROW ' + id + ' is gone'); continue; }
+        const label = it.querySelector('.nt').textContent;
         step = name + ' tree: ' + label;
-        (it.querySelector('.lb, .nm') || it.firstElementChild || it).click(); await sleep(700); closeDialogs(); look();
-        out.nodes.push({ tab: name, label, hash: location.hash });
+        (it.querySelector('.nt') || it).click(); await sleep(600); closeDialogs(); look();
+        nodes.push(name + ': ' + label);
       }
     }
-    tab('Model');
-    return out;
+    return nodes;
+  };
+
+  /* every item of every menu, on each stage. Printing and opening another window are left out. */
+  window.__menus = async stages => {
+    const items = [], base = JSON.stringify(engine.cfg), src = engine.s.src, skip = /^(Print|Open the existing app)/;
+    const dialogs = () => { const m = document.querySelector('#modal'); if (m) CAE.closeDialog(); const h = document.querySelector('#drawer'); if (h && !h.hidden && CAE.helpClose) CAE.helpClose(); };
+    for (const stage of stages) {
+      const names = () => { CAE.gotoStage(stage); return [...document.querySelectorAll('#menubar .mi')]; };
+      const own = names().filter(m => stage === stages[0] || m.classList.contains('modm')).map(m => m.textContent);     // the shared menus once
+      for (const menu of own) {
+        const open = () => { const m = names().find(x => x.textContent === menu); m.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return [...document.querySelectorAll('#popmenu > div:not(.hd)')]; };
+        const n = open().length; CAE.closeMenus();
+        for (let i = 0; i < n; i++) {
+          const it = open()[i]; if (!it) continue;
+          const text = it.querySelector('span').textContent; step = stage + ' menu ' + menu + ': ' + text;
+          if (skip.test(text)) { CAE.closeMenus(); continue; }
+          it.click(); await sleep(450); look(); dialogs(); items.push(stage + ' ' + menu + ': ' + text);
+          if (JSON.stringify(engine.cfg) !== base) { engine.load(JSON.parse(base), src); await settle(); }
+        }
+      }
+    }
+    return items;
   };
   return 'ready';
 })()

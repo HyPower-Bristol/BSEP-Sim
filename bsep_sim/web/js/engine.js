@@ -63,7 +63,7 @@ const engine = (() => {
   }
   const pushUndo = path => { const now = Date.now(); if (E.lastEdit.path !== path || now - E.lastEdit.at > 1500) { E.undo.push(JSON.stringify({ cfg: E.cfg, states: E.states })); if (E.undo.length > 100) E.undo.shift(); E.redo = [] } E.lastEdit = { path, at: now } };
   const cur = k => { const p = E.t1 && E.t1.perf, g = E.t1 && E.t1.geometry; if (!p) return null; return { thrust: p.thrust, d_t: g.d_t, mdot: p.mdot, pc: p.pc, of: p.of, eps: p.eps, pe: p.pe }[k] };
-    const api_ = {
+  const api_ = {
     on(e, f) { (L[e] = L[e] || []).push(f) }, get s() { return E }, key, connect, cur, emit,
     get cfg() { return E.cfg }, get states() { return E.states }, get base() { return E.base },
     noFault, body() { return { config: clone(E.cfg), states: clone(E.states) } },
