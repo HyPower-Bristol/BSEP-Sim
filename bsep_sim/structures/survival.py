@@ -66,6 +66,8 @@ import numpy as np
 
 from . import allowables as al
 from . import chamber_wall as cw
+from . import checks
+from . import rupture
 from . import creep as cr
 from . import printed as pr
 
@@ -476,6 +478,8 @@ def assess(res):
     out["max_proof_pressure"] = min(v["proof"]["p_yield"] for v in pbm.values())
     out["min_MS_proof"] = min(v["proof"]["MS"] for v in pbm.values())
     out["min_MS_burst"] = min(v["burst"]["MS"] for v in pbm.values())
+    # strengths taken beyond their data so far: a margin built on them is no pass (checks.py)
+    beyond = [p for p in ("yield", "uts") if P.mat.extrap.get(p)] if P.mat is not None else ["yield", "uts"] if P.held_above else []
 
     def smm(s_, dp):
         ws = cw.wall_stress(p_coolant=s_.pc, p_gas=s_.pg, T_wg=s_.Twg, T_wc=s_.Twc, t=s_.t, ell=s_.l, w=s_.land, r=s_.r,
@@ -499,6 +503,9 @@ def assess(res):
         Tpl = ip.T if ip.T is not None else T0
         out["optional"]["injector_plate"] = clamped_plate(meop, ip.radius, ip.thickness, P.E(Tpl), P.nu(Tpl), P.Sy(Tpl))
     out["props_held_above_table"] = P.held_above
+    out["load_split"] = checks.load_split(secs, P, p_amb, T0)
+    out["sizing"] = checks.sizing(secs, P, res, proof=f_pr * meop, burst=f_bu * meop, burst_line=f_line * meop, T_start=T0)
+    out["checklist"] = checks.checklist(out, res, beyond)
     if P.mat is not None:
         out["extrapolated_props"] = {p: n for p, n in P.mat.extrap.items() if n}
     return out
@@ -513,21 +520,30 @@ def creep_screen(secs, P, s):
     """Per station: steady hot-face T held for n_fires x burn_time; stress = primary (ligament bending or ring) and the hot face
     at yield (thermal-stress bound). Returns the worst-station rows."""
     n, burn = s.n_fires, s.burn_time
-    rows = []
+    liner, in718, rows = P.liner, P.mat is None, []
     for q in secs:
         dp = q.pc - q.pg
         sb = cw.ligament_bending(abs(dp), q.l, q.t)[0]
         ring = abs(dp) * q.r / (q.t + q.h * q.land / (q.l + q.land) + q.t_co)
         sp_ = max(sb, ring)
         sy = P.Sy(q.Twg)
-        a = cr.steady(q.Twg, max(sp_, 1e6), n * burn)
-        b = cr.steady(q.Twg, max(sy, sp_), n * burn)
+        none = dict(fraction=float("nan"), strain=float("nan"), t_r=float("nan"), basis="no IN718 data used for this liner")
+        a = cr.steady(q.Twg, max(sp_, 1e6), n * burn) if in718 else none
+        b = cr.steady(q.Twg, max(sy, sp_), n * burn) if in718 else none
+        held = rupture.screen(liner, q.Twg, max(sy, sp_), n * burn)
+        if in718 and held["fraction"] is not None and b["fraction"] > held["fraction"]:
+            held["fraction"] = b["fraction"]                              # the shorter of the two lives held for IN718
         rows.append(dict(x=q.x, T=q.Twg, sigma_primary=sp_, sigma_yield=sy, fraction_primary=a["fraction"],
                          fraction_hotface=b["fraction"], strain_primary=a["strain"],
-                         t_r_hotface=b["t_r"], basis=b["basis"]))
-    w = max(rows, key=lambda r: r["fraction_hotface"])
-    return dict(n_fires=n, burn_time=burn, worst=w, T_max=max(r["T"] for r in rows),
-                above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0), rows=rows)
+                         t_r_hotface=b["t_r"], basis=b["basis"], liner=held))
+    w = max(rows, key=lambda r: r["fraction_hotface"]) if in718 else max(rows, key=lambda r: r["T"])
+    # the worst station of the liner's own tests. One station without an answer leaves the whole wall without one, unless another fails
+    known = [r for r in rows if r["liner"]["fraction"] is not None]
+    top = max(known, key=lambda r: r["liner"]["fraction"]) if known else None
+    open_ = [r for r in rows if r["liner"]["fraction"] is None or not r["liner"]["inside"]]
+    pick = top if top is not None and (top["liner"]["fraction"] >= 1 or not open_) else max(open_, key=lambda r: r["T"])
+    return dict(n_fires=n, burn_time=burn, worst=w, T_max=max(r["T"] for r in rows), liner_screen=dict(pick["liner"], x=pick["x"], T=pick["T"], stress=max(pick["sigma_yield"], pick["sigma_primary"])),
+                above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0) if in718 else 0.0, rows=rows)
 
 
 def summary_keys(o):
@@ -580,6 +596,9 @@ def flags(o):
     if c["above_data_K"] > 0:
         f.append(f"SURVIVAL: creep screen: hot wall {c['T_max']:.0f} K is {c['above_data_K']:.0f} K above the highest held rupture "
                  "test (1173 K, wrought, 25-150 MPa); rupture life is an Arrhenius extrapolation")
+    k = o["checklist"]
+    if k["not_checked"]:
+        f.append("SURVIVAL: NOT CHECKED: " + ", ".join(q[0].lower() + q[1:] for q in k["not_checked"]))
     t = o["trapped"]
     if "heating_to_reach" in t:
         f.append(f"SURVIVAL: closed-in IPA reaches MEOP after {t['heating_to_reach']['MEOP']:.1f} K of heating (isochoric, EoS): a "

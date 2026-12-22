@@ -6,6 +6,8 @@
 
 Pressures are gauge unless "abs". Properties come from `allowables.py` (the config's named IN718 conditions) or from the material registry for any other liner. A printed condition scales strength; it is never assumed.
 
+The result of every check as PASS, FAIL or NOT CHECKED, the split into primary and secondary stress and the wall thickness needed are on [their own page](structures-checks.md).
+
 ## 1. S10 Proof and burst
 
 **Factors.** NASA JSC 65828 Rev. A (2011, NTRS 20110023499), Table 3.3.1.6-1, pressurized hardware. This is the only public table held that states proof and burst together.
@@ -97,7 +99,7 @@ Reading: strength is not what changes the answer; **ductility is**. The wrought 
 ## 4. S12 Creep and stress rupture for short fires
 
 `creep.py`. Rupture time from the only held tabulated IN718 rupture tests above 1033 K: Chen, Dong, Yao, Metals and Materials International 27 (2021) 970-984, **wrought** disc material, 25-150 MPa: 800 C 150 MPa 69.6 h and 100 MPa 172.5 h, 850 C 100 MPa 24.1 h, 900 C 75 MPa 8.3 h, n = 1.6, 1.7, 2.3, apparent Q 446-492 kJ/mol. Anchors t0 (s0/s)^n at 1073, 1123 and 1173 K (n at 800 C is the slope of the two printed ruptures, 2.24; at 850 and 900 C the printed creep exponent stands in for the rupture exponent), ln t linear in 1/T between them. Below 1073 K the 1073 K value is held (a lower bound on life); above 1173 K the largest printed Q (491.8 kJ/mol) extrapolates; no credit below 25 MPa. Life fraction = sum of dt / t_r.
-No Larson-Miller parameter is used: its constant is not held for IN718 above 1033 K (the ORNL Brinkman equation stops at 760 C). Creep strain uses the Garcia 1994 / Deng 2024 hot-working estimate at 14 MPa, a three-decade spread, and is reported for the primary stress only (it is not anchored above that).
+Since 2026-12-22 a Larson-Miller relation from other tests stands beside it, other liners use their own tests, and the shorter life counts: see [creep rupture](creep.md). Creep strain uses the Garcia 1994 / Deng 2024 hot-working estimate at 14 MPa, a three-decade spread, and is reported for the primary stress only (it is not anchored above that).
 
 **TC-A** (3 fires x 5 s at the steady hot-face temperature, worst station x = -255 mm, 1243 K, 71 K above the last tested temperature): hot face held at yield (84 MPa, the thermal-stress bound; the stress relaxes) **life fraction 0.011**, t_r 1320 s (extrapolated); primary stress (7 MPa, floored to 25 MPa) 0.0007 and a creep strain of order 1e-7 with a spread of three decades. Using the transient solver's hot-face history at that station (4.35 s above 1033 K, peak 1237 K), 84 MPa: 0.0008 per fire, 0.0023 for three. The data stop at 1173 K: **the TC-A wall temperature is above them**, so these are extrapolations; the printed-condition runs have no creep data at all.
 

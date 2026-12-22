@@ -1,0 +1,46 @@
+# Creep rupture in short fires
+
+**Code:** `bsep_sim/structures/rupture.py`, `creep.py`, the screen in `survival.py`. **Tests:** `tests/test_structures_checks.py`, `tests/test_structures_survival.py`. **Sources:** [rupture tests](../sources/structures/rupture-tests-2026-12-22.md).
+
+**Status:** UNVALIDATED for a chamber. The IN718 relation was tested against four ruptures it was not fitted to. No printed (LPBF) rupture test is held.
+
+How much of its rupture life the hot face uses in `structures.n_fires` fires of `structures.burn_time` seconds at the steady wall temperature. The stress is held at yield, which is an upper bound: thermal stress relaxes within a fire.
+
+<a id="the-relations"></a>
+## The relations
+
+| Liner | Relation | Tests |
+|---|---|---|
+| IN718 | Larson-Miller, P = T (20 + log₁₀ t), second order in log σ | 31 sheet tests, 811 to 1033 K, 138 to 1000 MPa |
+| NARloy-Z | Larson-Miller, C = 20, first order in log σ | 5 tests in air, 755 to 977 K, 6.9 to 62 MPa |
+| GRCop-84 extruded, GRCop-84 HIPed powder | printed isotherms at 773, 923 and 1073 K, log t linear in 1/T between them | the source's own regressions, 16 to 148 MPa |
+| every other liner | none | NOT CHECKED |
+
+T is in K and t in h. Seconds at the wall temperature stand for hours at a lower one through the parameter: 15 s at 1163 K has the P of 114 h at 929 K.
+
+For IN718 the tests of Chen et al. 2021 give a second life ([survival page](structures-survival.md)), and the shorter of the two counts.
+
+**A pass needs all of this:** the stress and temperature inside the tests, and a life used below 1 after it is multiplied by the spread of the tests. The spread is two standard deviations of the IN718 fit, a factor of 12 on life. It is 10 for GRCop-84, the farthest points of the source's figure from its line, and 3 for NARloy-Z, whose coated and uncoated specimens differ by up to 2.7. Outside the tests the number is shown and the result reads NOT CHECKED.
+
+Before 2026-12-22 the IN718 data were used for every liner, and a copper wall read as having used no creep life.
+
+## Test against ruptures not used in the fit
+
+| Chen et al. 2021, IN718 disc | Measured, h | Relation, h | Ratio |
+|---|---|---|---|
+| 1073 K, 150 MPa | 69.6 | 48.3 | 0.69 |
+| 1073 K, 100 MPa | 172.5 | 48.3 | 0.28 |
+| 1123 K, 100 MPa | 24.1 | 5.2 | 0.22 |
+| 1173 K, 75 MPa | 8.3 | 0.69 | 0.08 |
+
+All four lives are too short, so the error is on the safe side. Only the first stress lies inside the fitted range. Below 138 MPa the life at 138 MPa is used, which accounts for most of the difference in the other three.
+
+## Hand check
+
+GRCop-84 as-HIPed at 773 K and 80 MPa: 10^(21.34 − 10.49 × log₁₀ 80) = 10^1.377 = 23.8 h. Fifteen seconds use 15 / 3600 / 23.8 = 1.75e-4 of it.
+
+## Limits
+
+- Rupture only. Creep strain and the thinning of the wall are not covered by these tests.
+- Constant stress and temperature. Start and stop are not added.
+- Tests in air or vacuum. Oxygen or fuel-rich gas at the hot face is not covered.

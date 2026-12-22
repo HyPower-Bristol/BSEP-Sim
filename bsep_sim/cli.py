@@ -313,6 +313,8 @@ def parser():
     i.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_injector.json)")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
+    from bsep_sim.structures.checks import add_cli as _add_checks
+    _add_checks(sub)
     from bsep_sim.materials.library import add_cli as _add_materials
     _add_materials(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
@@ -601,6 +603,15 @@ def main(argv=None):
             if a.debug:
                 raise
             print(f"bsep orifice: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
+    if a.cmd == "checks":
+        from bsep_sim.structures.checks import run_cli
+        try:
+            return run_cli(a)
+        except (ValueError, RuntimeError) as e:
+            if a.debug:
+                raise
+            print(f"bsep checks: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     if a.cmd == "materials":
         from bsep_sim.materials.library import run_cli

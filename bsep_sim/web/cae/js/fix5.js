@@ -109,7 +109,7 @@
       if (typeof sv.min_MS_proof === 'number' && sv.min_MS_proof < 0) add('structure', 'fail', 'Proof margin ' + nf(sv.min_MS_proof, 2) + ' < 0');
       if (typeof sv.min_MS_burst === 'number' && sv.min_MS_burst < 0) add('structure', 'fail', 'Burst margin ' + nf(sv.min_MS_burst, 2) + ' < 0');
       try { const b = sv.buckling, ms = ['startup', 'steady', 'shutdown'].map(k => Math.min(b[k].ligament.MS, b[k].ring_on_ties.MS)), mn = Math.min(...ms); if (mn < 0) add('structure', 'fail', 'Buckling margin ' + nf(mn, 2) + ' < 0'); } catch (e) { /* no buckling block */ }
-      try { const cr = sv.creep.worst.fraction_hotface; if (cr >= 1) add('structure', 'fail', 'Creep life used ' + nf(cr * 100, 0) + ' % > 100 %'); else if (cr > 0.1) add('structure', 'warn', 'Creep life used ' + nf(cr * 100, 0) + ' % of the life'); } catch (e) { /* no creep block */ }
+      try { const c = sv.checklist, r = c.rows.find(x => /^Creep/.test(x.name)); if (r.status === 'FAIL') add('structure', 'fail', 'Creep life used ' + nf(r.value * 100, 0) + ' %, past what the tests allow'); if (c.not_checked.length) add('structure', 'warn', c.not_checked.length + ' pressure-part checks not run: ' + c.not_checked.join(', ').toLowerCase()); } catch (e) { /* no checklist */ }
     }
     if (m.tf && m.tf.length) { const vs = m.tf.map(r => r.overall_asbuilt); if (vs.includes('no')) add('structure', 'fail', 'Three fires: fails as built'); else if (vs.includes('cannot say')) add('structure', 'warn', 'Three fires: cannot say as built'); }
     return out;
