@@ -13,7 +13,8 @@ const SCRIPT = fs.readFileSync(path.join(__dirname, 'clickthrough.js'), 'utf8');
 const STAGES = ['combustion', 'nozzle', 'material', 'cooling', 'structure', 'injector', 'feed', 'igniter', 'make', 'vehicle'];
 const PARTS = { cooling: 6, nozzle: 4, combustion: 3, structure: 2, injector: 2, feed: 2 };      // long stages are split by input row
 const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) => ({ id: s, run: `__runClicks(['${s}'], ${i}, ${PARTS[s] || 1}).then(() => __ct.out)` })))
-  .concat(['Model', 'Studies', 'Results', 'Test'].map(t => ({ id: t, run: `__pages(['${t}'])` })))
+  .concat(['Model', 'Studies', 'Results'].map(t => ({ id: t, run: `__pages(['${t}'])` })))
+  .concat([{ id: 'Test', run: `__pages(['Test', 'Test, frozen'])` }])
   .concat([['menus 1-3', STAGES.slice(0, 3)], ['menus 4-6', STAGES.slice(3, 6)], ['menus 7-10', STAGES.slice(6)]].map(([id, s]) => ({ id, run: `__menus(${JSON.stringify(s)})` })))
   .filter(j => !only.length || only.includes(j.id));
 
@@ -34,6 +35,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
       } catch (e) { bad.push({ at: job.id, m: 'HARNESS ' + e.message.slice(0, 300) }); }
       out.faults.push(...bad.map(b => ({ job: job.id, step: b.at, message: b.m })));
       console.log(`${job.id}: ${bad.length} fault(s), ${Math.round((Date.now() - t0) / 1000)} s`);
+      bad.forEach(b => console.log('  - ' + b.at + ' | ' + b.m));
       await ctx.close();
     }
   };
@@ -43,6 +45,6 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   const head = { date: new Date().toISOString().slice(0, 10), version, design: 'demo_3kN_40bar', input_rows: n('rows'), values_typed: n('inputs'), chip_states: n('states'), pages_opened: out.pages.length, menu_items: out.menus.length, faults: out.faults.length };
   out.inputs = Object.fromEntries(STAGES.filter(s => out.inputs[s]).map(s => [s, out.inputs[s]])); out.pages.sort(); out.menus.sort();
   if (!only.length && !process.argv.includes('--no-save')) fs.writeFileSync(path.join(__dirname, 'last_run.json'), JSON.stringify(Object.assign(head, out), null, 1) + '\n');
-  console.log(head); out.faults.slice(0, 60).forEach(f => console.log(' -', f.step, '|', f.message));
+  console.log(head);
   process.exit(out.faults.length ? 1 : 0);
 })();

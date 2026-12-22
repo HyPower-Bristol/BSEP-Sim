@@ -152,6 +152,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
         return cd, info, cfg
 
     async def in_fast(fn, *a):
+        """Run on the one tier-1 thread. Everything that calls CEA in this process goes here: rocketcea keeps shared state and two
+        threads in it at once raise KeyError or return the other call's numbers."""
         return await asyncio.get_running_loop().run_in_executor(st.fast, lambda: fn(*a))
 
     async def job(kind, payload, affinity=None, on_progress=None):
@@ -248,7 +250,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
     async def validate(request: Request):
         d = await body(request)
         try:
-            cd, info, cfg = config_from(d)
+            cd, info, cfg = await in_fast(config_from, d)
         except inputs.InputError as e:
             return JSON(dict(ok=False, errors=e.errors))
         except quantities.StateError as e:
@@ -259,25 +261,25 @@ def create_app(workers=2, warm=True) -> FastAPI:
     @app.post("/api/resolve")
     async def resolve(request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(info or dict(patch={}))
 
     @app.post("/api/tier1")
     async def tier1(request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(await in_fast(compute.tier1, cfg, d.get("states", d.get("quantities")), d.get("limits"), 200, info))
 
     @app.post("/api/tier2")
     async def tier2(request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("tier2", dict(config=cd, options=d.get("options") or {})))
 
     @app.post("/api/arrays")
     async def arrays(request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         r = await job("tier2", dict(config=cd, options=dict(d.get("options") or {}, hand_checks=False)))
         keys = d.get("keys")
         circ = [dict(index=c["index"], legs=[{k: v for k, v in leg.items() if not keys or k in keys or k in ("leg", "x_mm")}
@@ -287,13 +289,13 @@ def create_app(workers=2, warm=True) -> FastAPI:
     @app.post("/api/convergence")
     async def convergence(request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("convergence", dict(config=cd, options=dict(d.get("options") or {}, n=d.get("n"), tolerance=d.get("tolerance")))))
 
     @app.post("/api/handcalc")
     async def handcalc(request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("task", dict(config=cd, task="handcalc", params={})))
 
     @app.post("/api/ranges")
@@ -309,13 +311,13 @@ def create_app(workers=2, warm=True) -> FastAPI:
     @app.post("/api/task/{name}")
     async def task(name: str, request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("task", dict(config=cd, task=name, params=d.get("params") or {})))
 
     @app.post("/api/sweeps/{name}")
     async def sweep(name: str, request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("task", dict(config=cd, task="sweep", params=dict(d.get("params") or {}, name=name))))
 
     @app.post("/api/heatmap/{kind}")
@@ -324,13 +326,13 @@ def create_app(workers=2, warm=True) -> FastAPI:
         task_name = dict(engine="engine_section", wall="wall2d", flow="flow").get(kind)
         if task_name is None:
             raise inputs.InputError([dict(path="kind", message="one of engine, wall, flow")])
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("task", dict(config=cd, task=task_name, params=d.get("params") or {})))
 
     @app.post("/api/surface")
     async def surface(request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("task", dict(config=cd, task="surface", params=d.get("params") or {})))
 
     @app.get("/api/verify")
@@ -345,7 +347,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
     @app.post("/api/export/{fmt}")
     async def export(fmt: str, request: Request):
         d = await body(request)
-        cd, info, cfg = config_from(d)
+        cd, info, cfg = await in_fast(config_from, d)
         name = "".join(c if c.isalnum() or c in "._-" else "_" for c in cfg.name)[:60]
         if fmt == "yaml":
             return PlainTextResponse(yaml.safe_dump(json.loads(cfg.model_dump_json()), sort_keys=False), media_type="application/x-yaml",
@@ -634,7 +636,9 @@ class Session:
         try:
             if input_error is not None:
                 raise input_error
-            cd, info, cfg = self.config_from(dict(config=base, quantities=q))
+            cd, info, cfg = await self.in_fast(self.config_from, dict(config=base, quantities=q))
+            if not self.current(v):
+                return
             self.base = cd
             self.last = dict(config=cd, options=opts)
         except inputs.InputError as e:
@@ -642,6 +646,8 @@ class Session:
         except quantities.StateError as e:
             return await self.send(v, "validation", ok=False, errors=[dict(path=p, message=str(e)) for p in (e.paths or [""])], fields=e.fields,
                                    code="states", ms=ms())
+        except Exception as e:      # noqa: BLE001 - an edit always gets an answer, or the page waits for it for ever
+            return await self.send(v, "error", where="input", error=classify(e)[1]["error"])
         try:
             r1 = await self.in_fast(compute.tier1, cfg, self.q, opts.get("limits"), 200, info)
         except Exception as e:      # noqa: BLE001
@@ -692,8 +698,8 @@ class Session:
         name = m.get("task")
         try:
             if m.get("config") is not None or m.get("patch") is not None:
-                cd, info, cfg = self.config_from(dict(config=m.get("config") or (self.last or {}).get("config"), patch=m.get("patch"),
-                                                      quantities=m.get("states", m.get("quantities"))))
+                cd, info, cfg = await self.in_fast(self.config_from, dict(config=m.get("config") or (self.last or {}).get("config"), patch=m.get("patch"),
+                                                                              quantities=m.get("states", m.get("quantities"))))
             else:
                 if not self.last:
                     raise inputs.InputError([dict(path="config", message="send a patch first or include `config`")])

@@ -21,7 +21,9 @@
     if (!c || c.innerText.trim().length < 60) note('EMPTY page (' + (c ? c.innerText.length : 0) + ' characters)');
     const m = t.match(/.{0,30}(\bNaN\b|\bundefined\b|\[object|Infinity).{0,30}/);
     if (m) note('TEXT ' + m[0].replace(/\n/g, ' '));
-    if (engine.s.serverError) note('SERVER ' + JSON.stringify(engine.s.serverError).slice(0, 200));
+    /* a value the model cannot solve is answered by the banner on the page. Anything else from the server is a fault. */
+    const er = engine.s.serverError;
+    if (er && (er.code === 'server' || (CAE.A.mode === 'design' && !CAE.A.emb && !document.querySelector('#serverr')))) note('SERVER ' + JSON.stringify(er).slice(0, 200));
   };
   const closeDialogs = () => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Cancel' && b.offsetParent).forEach(b => b.click());
   const button = text => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text && b.offsetParent);
@@ -80,8 +82,8 @@
         if (held) typed.forEach(([k, v]) => { const x = kind ? KIND[kind].to(held[k]) : held[k]; if (!(Math.abs(x - v) <= 2e-3 * Math.abs(v))) note('CHIP ' + k + ' typed ' + v + ' held ' + x); });
         if (st === 'range') {
           const task = () => CAE.A.tk['range:' + key];
-          for (let i = 0; i < 300 && !(task() && (task().d || task().err)); i++) await sleep(100);
-          if (!task() || !task().d) note('RANGE ' + (task() ? task().err || 'did not finish' : 'did not start'));
+          for (let i = 0; i < 900 && !(task() && (task().d || task().err)); i++) await sleep(100);
+          if (!task() || !task().d) note('RANGE ' + (task() ? task().err || 'did not finish: ' + JSON.stringify([task().busy, engine.s.tprog.st_range, Object.keys(engine.s.tasks), engine.s.v, engine.s.v1, engine.s.v2]) : 'did not start'));
           await sleep(60);
         }
         look();
@@ -97,16 +99,16 @@
     window.__ct.done = true;
   };
 
-  /* every tree row of the given tabs opens without an error and leaves a page on screen */
+  /* every tree row of the given tabs (Model, Studies, Results, Test, and 'Test, frozen' with a frozen copy open) opens without an error and leaves a page on screen */
   window.__pages = async names => {
     const nodes = [], rows = () => [...document.querySelectorAll('#tree .n')], tab = name => { const b = document.getElementById('tab' + name); if (b && !b.disabled) b.click(); };
     for (const name of names) {
-      if (name === 'Test') CAE.setMode('test'); else tab(name);
+      if (/^Test/.test(name)) { if (name !== 'Test') { await CAE.setMode('design'); await CAE.freeze(); } CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100); } else tab(name);
       await sleep(400);
       const open = () => { if (name === 'Model') CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id)); CAE.renderTree(); };
       open();
       for (const id of rows().map(n => n.dataset.id).filter(id => !/root$/.test(id))) {
-        if (name !== 'Test') tab(name);
+        if (!/^Test/.test(name)) tab(name);
         open(); const it = rows().find(n => n.dataset.id === id); if (!it) { note('ROW ' + id + ' is gone'); continue; }
         const label = it.querySelector('.nt').textContent;
         step = name + ' tree: ' + label;

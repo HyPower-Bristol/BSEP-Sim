@@ -109,9 +109,9 @@ _SIZE = [("isp", "Sea-level Isp, 1-D", "s", 1), ("d_t", "Throat diameter", "Lmm"
 RANGE_COLUMNS = dict(
     combustion=_SIZE + _COOL,
     nozzle=_SIZE[:2] + [("length", "Length", "Lmm", 1)] + _COOL,
-    material=_COOL + [("sf_yield", "Yield safety factor", "", 2)],
+    material=_COOL + [("sf_yield", "Yield factor", "", 3)],
     cooling=_COOL + [("T_out", "Coolant outlet", "T", None)],
-    structure=[("sf_yield", "Yield safety factor", "", 2), ("melan", "Melan ratio, hot face", "", 2), ("ms_proof", "Proof margin", "", 2),
+    structure=[("sf_yield", "Yield factor", "", 3), ("melan", "Melan ratio, hot face", "", 2), ("ms_proof", "Proof margin", "", 2),
                ("ms_burst", "Burst margin", "", 2), ("creep", "Creep fraction, worst", "", 4)],
     injector=[("bore_ox", "Oxidiser bore", "Lmm", 3), ("film_ox", "Oxidiser film", "Lmm", 3), ("dp_ox", "Oxidiser pressure drop, with friction", "P", None),
               ("bore_fuel", "Fuel bore", "Lmm", 3), ("film_fuel", "Fuel film", "Lmm", 3), ("dp_fuel", "Fuel pressure drop, with friction", "P", None),

@@ -115,7 +115,7 @@
     return out;
   };
   FIX.problem = s => {
-    s = String(s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
+    s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
     if (g) return 'Channel width ' + nf(+g[1] * 1000, 2) + ' mm > ' + nf(+g[2] * 1000, 2) + ' mm pitch at x = ' + nf(+g[3], 1) + ' mm';
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
