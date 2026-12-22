@@ -71,7 +71,8 @@ def mesh_halfcell(w, b, t, h, closeout, nx=48, ny_l=16, ny_r=40):
     return m.remove_elements(np.nonzero(~keep)[0]), half_p
 
 
-def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
+def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout, psi=1.0):
+    """psi: factor on hc at the channel floor of a curved channel, 1/psi on the closeout face (bsep_sim.heat.curvature)."""
     m, half_p = mesh_halfcell(w, b, t, h, closeout)
     eps = 1e-12
     f = m.facets_satisfying
@@ -84,6 +85,8 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
     cool = np.concatenate(cool)
     ib = Basis(m, ElementQuad1())
     fb_hot, fb_cool = FacetBasis(m, ElementQuad1(), facets=hot), FacetBasis(m, ElementQuad1(), facets=cool)
+    yc = np.asarray(fb_cool.global_coordinates())[1]
+    hc = hc * np.where(np.abs(yc - t) < eps, psi, np.where(np.abs(yc - t - h) < eps, 1.0 / psi, 1.0))
     T = np.full(ib.N, 0.5 * (gas.t0 + Tb)) * 0 + Tb + 300.0
     for it in range(60):
         Tq = ib.interpolate(T)

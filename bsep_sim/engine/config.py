@@ -221,6 +221,9 @@ class Cooling(_M):
     T_in: float = Field(gt=0, description="coolant inlet temperature, K")
     flow_fraction: float = Field(1.0, gt=0, le=1.0, description="fraction of that propellant's flow through the jacket")
     correlation: Literal["dittus_boelter", "spencer_rousar"] = "dittus_boelter"
+    curvature: Literal["none", "taylor"] = Field("none", description="path-curvature factor of a helical or contoured channel on the coolant h at "
+                                                 "the liner face and on friction (Taylor 1968 and 1970 after Ito, bsep_sim.heat.curvature); UNVALIDATED for "
+                                                 "liquid coolants")
     n_stations: int = Field(150, ge=20)
     manifold: Manifold | None = Field(None, description="ring inlet/outlet headers (single layout only)")
 
@@ -397,6 +400,8 @@ class Screens(_M):
     """Optional survival screens in analyze(); each off by default."""
     axial_conduction: bool = Field(False, description="axial conduction fin screen at the throat (bsep_sim.heat.axial)")
     ipa_decomposition: bool = Field(False, description="IPA decomposition exposure along the jacket (bsep_sim.heat.decomposition)")
+    supercritical_regime: bool = Field(False, description="buoyancy and acceleration groups of the coolant above its critical pressure "
+                                       "(bsep_sim.heat.curvature)")
 
 
 class Film(_M):
