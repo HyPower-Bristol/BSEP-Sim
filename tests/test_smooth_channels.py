@@ -57,7 +57,8 @@ def test_the_flag_and_its_numbers_by_hand(smooth):
     assert smooth.summary["fuel_jacket_dp_add_max"] == pytest.approx(dp / 0.57 - dp, rel=1e-6)
     f = [x for x in smooth.flags if x.startswith(FLAG)]
     assert len(f) == 1 and f"{(2e-6 / dh).min():.4f}" in f[0] and "30 of 30 stations" in f[0]
-    for t in ("0.0044", "0.57 to 0.99", "0.75 in the median", "26 printed channels", f"{dp / BAR:.2f} bar here", f"{dp / 0.57 / BAR:.2f} bar at the lowest"):
+    assert f[0].startswith(FLAG + " OR HIGH")                                              # which roughness the model takes is open
+    for t in ("0.70 of the measured", "2.07 times", "no cut-off given", "docs/models/regen-cooling.md", f"{dp / BAR:.2f} bar here", f"{dp / 0.57 / BAR:.2f} bar at the lowest"):
         assert t in f[0], t
 
 
@@ -72,13 +73,13 @@ def test_no_flag_where_the_model_holds_and_no_number_moves(monkeypatch):
 
 
 def test_the_kind_of_roughness_decides_the_side(smooth):
-    """With the line roughness of a profilometer the model read low, with the areal one of the same channels high (docs/models/regen-cooling.md)."""
+    """The model takes a surface roughness with no cut-off given: with the filtered one it read low or high, along a line low, without a filter high."""
     def flag(r):
         return next((x for x in r.flags if x.startswith(FLAG)), None)
-    assert "does not say which" in flag(smooth) and "cooling.ra_kind" in flag(smooth) and "it read high" in flag(smooth)
+    assert "does not say how" in flag(smooth) and "cooling.ra_kind" in flag(smooth) and "down to 0.57" in flag(smooth)
     line, areal, filt = (march(config(ra=2e-6, ra_kind=k)) for k in ("line", "areal", "areal_filtered"))
-    assert "along a line" in flag(line) and "does not say which" not in flag(line) and flag(areal) is None
-    assert "0.70 to 1.47" in flag(filt) and "0.91 in the median" in flag(filt) and "0.8 mm filter" in flag(filt)
+    assert "along a line" in flag(line) and "0.57 to 0.99" in flag(line) and "OR HIGH" not in flag(line) and flag(areal) is None
+    assert flag(filt).startswith(FLAG + " OR HIGH") and "0.8 mm filter" in flag(filt) and "does not say how" not in flag(filt)
     c = filt.circuits[0]
     assert filt.summary["fuel_jacket_dp_add_max"] == pytest.approx((c["p_in"] - c["p_out"]) * (1 / 0.70 - 1), rel=1e-6)
     plain = lambda r: {k: v for k, v in r.summary.items() if "_jacket_dp_add_" not in k}          # noqa: E731
@@ -87,7 +88,7 @@ def test_the_kind_of_roughness_decides_the_side(smooth):
 
 def test_a_measured_roughness_carries_its_own_kind(hw):
     ab = lambda **kw: hw.model_copy(update=dict(as_built=hw.as_built.model_copy(update=dict(roughness_ra=2e-6, **kw))))          # noqa: E731
-    assert "does not say which" in od.jacket_dp_text(ab()) and od.jacket_dp_text(ab(roughness_kind="areal")) == ""
+    assert "does not say how" in od.jacket_dp_text(ab()) and od.jacket_dp_text(ab(roughness_kind="areal")) == ""
 
 
 def test_a_circuit_partly_below_the_limit_counts_only_that_part():
@@ -100,7 +101,9 @@ def test_a_circuit_partly_below_the_limit_counts_only_that_part():
 
 def test_no_roughness_at_all_is_a_smooth_wall(methane):
     f = next(x for x in methane.flags if x.startswith(FLAG))
-    assert "no channel roughness is set" in f
+    assert "no channel roughness is set" in f and "0.22 to 0.99" in f and "OR HIGH" not in f
+    dp = methane.circuits[0]["p_in"] - methane.circuits[0]["p_out"]
+    assert methane.summary["fuel_jacket_dp_add_max"] == pytest.approx(dp / 0.22 - dp, rel=1e-6)          # a smooth wall against 45 printed channels
     assert methane.summary["fuel_p_margin"] < methane.summary["fuel_jacket_dp_add_max"]
 
 
@@ -117,7 +120,7 @@ def _sheet(res, c):
 
 def test_report_and_datasheet(smooth, methane):
     r = _report(methane, methane.config)
-    assert r[3] == "REVIEW" and "can read low" in r[2] and "13 bar at the worst" in r[2]
+    assert r[3] == "REVIEW" and "can read low" in r[2] and "bar at the worst" in r[2]
     r = _report(smooth, smooth.config)
     assert r[3] == "PASS" and "can read low" in r[2]
     short = copy.copy(methane)
@@ -139,7 +142,7 @@ def test_the_app_payload(methane):
     t = compute.tier2(c, dict(hand_checks=False))
     row = next(r for r in t["limits"] if r["name"] == "fuel_p_margin")
     assert row["ok"] and row["close"] and "can read low" in row["note"] and any(f.startswith(FLAG) for f in t["flags"])
-    assert t["summary"]["fuel_jacket_dp_add_max"] == pytest.approx(13.4e5, rel=0.01)
+    assert t["summary"]["fuel_jacket_dp_add_max"] == pytest.approx(62.9e5, rel=0.01)
     d = tier3.TASKS["st_opmap"](c, dict(pc_bar=[30.0], of=[3.0]), Ctx())
     assert d["jacket_dp_note"].startswith(FLAG) and d["points"][0]["margin_close"]
     assert "This holds for 1 of 1 rows" in d["jacket_dp_note"]

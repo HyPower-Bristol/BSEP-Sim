@@ -500,22 +500,25 @@ def soot_layer(cfg):
 
 
 # Pressure drop of the roughness model (ks/Dh = 18 Ra/Dh - 0.05, Stimpson 2016 Eq 9) against water flow in 45 printed channels of P. R. Gradl's dissertation (NTRS 20250001477,
-# Tables 7.5 and 7.6, Fig 12.3), predicted over measured, below Ra/Dh = 0.0044. The side depends on which mean roughness is entered: (channels, median, lowest, highest, what it is).
-# The areal roughness without a filter is closest to the quantity of Eq 9 and read high on all but one channel (0.96 to 2.62), so it has no entry. docs/models/regen-cooling.md
+# Tables 7.5 and 7.6, Fig 12.3), predicted over measured: (median, lowest). Eq 9 was fitted to a roughness of the surface with the waviness removed and no cut-off given, so it is open
+# which mean roughness of these channels it takes, and with it whether the pressure drop reads low or high. docs/models/regen-cooling.md
 RA_OVER_DH_HELD = 0.0044
-DP_RATIO = {"line": (26, 0.75, 0.57, 0.99, "the roughness Ra measured along a line"),
-            "areal_filtered": (25, 0.91, 0.70, 1.47, "the areal roughness Sa after a 0.8 mm filter")}
+DP_RATIO = {"none": (0.45, 0.22),                       # no roughness set, a smooth wall: all 45 channels (highest 0.99, the 11 as-built ones 0.26 in the median)
+            "line": (0.75, 0.57),                       # Ra along a line, Ra/Dh below the limit: 26 channels, highest 0.99
+            "areal_filtered": (0.91, 0.70)}             # Sa after a 0.8 mm filter, Sa/Dh below the limit: 25 channels, highest 1.47. Sa without a filter: 0.96 to 2.62, no entry
 JACKET_DP_LOW = "JACKET PRESSURE DROP CAN READ LOW"
 
 
 def _dp_ratio(ch):
-    """Ratios for the kind of roughness of these channels. Not known, or none at all: those of the line roughness, the lowest ones."""
-    return DP_RATIO[ch.ra_kind if ch.ra_faces is None and ch.ra and ch.ra_kind in DP_RATIO else "line"]
+    """Ratios for the roughness of these channels. A kind that is not known takes those of the line roughness, the lowest of the three kinds."""
+    if ch.ra_faces is None and not ch.ra:
+        return DP_RATIO["none"]
+    return DP_RATIO[ch.ra_kind if ch.ra_faces is None and ch.ra_kind in DP_RATIO else "line"]
 
 
 def smooth_channels(ch, con, xs):
     """Ra/Dh at the stations xs, or None when the design gives a sand-grain roughness, which does not go through the Ra model, or an areal roughness without a
-    filter, with which the model read high. No roughness at all counts as Ra = 0."""
+    filter, with which no channel was below 0.96. No roughness at all counts as Ra = 0."""
     if ch.ra_faces is None and (ch.ra is None and ch.roughness > 0 or ch.ra and ch.ra_kind == "areal"):
         return None
     ra = [sum(r * w for r, w, *_ in ch.ra_faces(float(x))) if ch.ra_faces is not None else ch.ra or 0.0 for x in xs]
@@ -526,14 +529,18 @@ def smooth_channel_text(q, ch):
     """Why the jacket pressure drop can read low, for Ra/Dh values q (smooth_channels), or an empty text when it does not."""
     if q is None or not (q < RA_OVER_DH_HELD).any():
         return ""
-    bare = ch.ra_faces is None and not ch.ra
-    n, med, lo, hi, what = _dp_ratio(ch)
-    return (f"{JACKET_DP_LOW}: " + ("no channel roughness is set, so the friction is that of a smooth wall" if bare else
-                                    f"the channel is too smooth for the roughness model at {int((q < RA_OVER_DH_HELD).sum())} of {len(q)} stations, Ra/Dh down to {q.min():.4f}")
-            + f". Below Ra/Dh = {RA_OVER_DH_HELD:g}, with {what}, the model gave {lo:.2f} to {hi:.2f} of the pressure drop measured in {n} printed channels, {med:.2f} in the median"
-            + ("" if bare or ch.ra_faces is None and ch.ra_kind else ". With the areal roughness Sa of the same channels, not filtered, it read high. The design does not say which one its roughness is "
-               "(cooling.ra_kind), so the low side is assumed")
-            + ". The supply pressure needed then reads low by the same amount and the spare pressure high (UNVALIDATED)")
+    end = ". The supply pressure to set can be short by the same amount (UNVALIDATED, docs/models/regen-cooling.md)"
+    if ch.ra_faces is None and not ch.ra:
+        return (f"{JACKET_DP_LOW}: no channel roughness is set, so the friction is that of a smooth wall. Against water flow in 45 printed channels a smooth wall gave 0.22 to 0.99 of the "
+                f"measured pressure drop, 0.45 in the median and 0.26 for the 11 as-built ones{end}")
+    where = f"the channel is smooth for the roughness model at {int((q < RA_OVER_DH_HELD).sum())} of {len(q)} stations, Ra/Dh down to {q.min():.4f}"
+    kind = ch.ra_kind if ch.ra_faces is None else None
+    if kind == "line":
+        return (f"{JACKET_DP_LOW}: {where}. Its roughness was measured along a line, and the model takes one of the surface. Below Ra/Dh = {RA_OVER_DH_HELD:g} it gave 0.57 to 0.99 of the pressure "
+                f"drop measured in 26 printed channels, 0.75 in the median{end}")
+    return (f"{JACKET_DP_LOW} OR HIGH: {where}. The model was fitted to a surface roughness with the waviness removed and no cut-off given, so it is open which measured roughness it takes. "
+            "Over 45 printed channels it gave from 0.70 of the measured pressure drop (lowest channel, 0.8 mm filter) to 2.07 times it (median of the polished ones, no filter)"
+            + ("" if kind else ". The design does not say how its roughness was measured (cooling.ra_kind). With one along a line it gave down to 0.57") + end)
 
 
 def jacket_dp_notes(res):
@@ -563,7 +570,7 @@ def _smooth_channel_flag(res):
         text = smooth_channel_text(np.concatenate(qs), ch) if qs else ""
         if not text:
             continue
-        med, top = (low * (1.0 / v - 1.0) for v in _dp_ratio(ch)[1:3])
+        med, top = (low * (1.0 / v - 1.0) for v in _dp_ratio(ch))
         prop = "fuel" if c["cfg"].coolant in FUEL_COOLANTS else "ox" if c["cfg"].coolant == "LOX" else "water"
         old = add.get(prop, (0.0, 0.0))
         add[prop] = (max(old[0], med), max(old[1], top))
