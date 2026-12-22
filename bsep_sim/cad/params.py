@@ -289,6 +289,8 @@ def injector_legacy(cfgo, tab, flange, p, res):
     Element sizes: bsep_sim.injector.design.size on the analysed result (friction-resized elements when the config asks for them, n_el from the config);
     layout and plate heights: E4 INJ s5-s14 ratios, ASSUMPTION where noted in docs."""
     from bsep_sim.injector import design as inj_design
+    if cfgo.injector.type != "coax_swirl":
+        raise ValueError(f"the E4 injector plates are for coax_swirl elements only, this injector is {cfgo.injector.type}")
     n_el = int(cfgo.injector.n_elements)
     t_post = float(cfgo.injector.t_post) * 1e3
     d = inj_design.size(res, inj=cfgo.injector)

@@ -87,6 +87,20 @@ def _flags(flags):
         print("\nflags:\n  " + "\n  ".join(flags))
 
 
+def _injector_svg(path, results):
+    """Section and face drawing of each sized injector, from its geometry block. One file per element count."""
+    if path is None:
+        return
+    from bsep_sim.injector import drawing
+    for n, d in results.items():
+        out = Path(path)
+        if len(results) > 1:
+            out = out.with_name(f"{out.stem}_{n}{out.suffix or '.svg'}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(drawing.sheet(d["geometry"]), encoding="utf-8")
+        print(f"drawing written to {out}")
+
+
 def _analyze(cfg, **kw):
     from bsep_sim.engine.analysis import analyze
     return analyze(cfg, **kw)
@@ -305,11 +319,12 @@ def parser():
     b.add_argument("config")
     b.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_band.csv)")
     b.add_argument("--workers", type=int, default=None)
-    i = sub.add_parser("injector", help="swirl injector sizing at the design point (config injector block)")
+    i = sub.add_parser("injector", help="injector sizing at the design point, every element type (config injector block)")
     i.add_argument("config")
     i.add_argument("--elements", type=int, nargs="+", default=None,
                    help="element count(s) (overrides injector.n_elements)")
     i.add_argument("-o", "--out", default=None, help="JSON path (default runs/<name>_injector.json)")
+    i.add_argument("--svg", default=None, help="also write the element section and face drawing to this SVG file")
     from bsep_sim.injector.plain_orifice import add_cli as _add_orifice
     _add_orifice(sub)
     d = sub.add_parser("datasheet", help="one-page datasheet: HTML + PDF (about a minute: the design and its bare-wall twin are analysed)")
@@ -738,10 +753,16 @@ def _dispatch(a, cfg):
             from bsep_sim.report.document import _json_default
             out.write_text(json.dumps(d, indent=1, default=_json_default))
             print(f"\nwritten to {out}")
+            _injector_svg(a.svg, {d["n_elements"]: d})
             return 0
         counts = a.elements or [cfg.injector.n_elements]
         out_all = design.element_count_scan(res, counts)
         for n, d in out_all.items():
+            if d.get("kind"):
+                from bsep_sim.injector import elements, geometry
+                elements.print_cli(d)
+                geometry.print_cli(d)
+                continue
             print(f"\n{n} elements  (fuel {d['fluids']['T_fuel']:.1f} K, {d['fluids']['T_fuel_source']})")
             _table(d["elements"], ["circuit", "R_n_mm", "r_in_mm", "n_inlets", "Cd_inviscid", "Cd_friction",
                                    "dp_design_bar", "dp_friction_bar", "full_cone_deg"])
@@ -762,6 +783,7 @@ def _dispatch(a, cfg):
         from bsep_sim.report.document import _json_default
         out.write_text(json.dumps({str(k): v for k, v in out_all.items()}, indent=2, default=_json_default))
         print(f"\nwritten to {out}")
+        _injector_svg(a.svg, out_all)
     elif a.cmd == "throttle":
         from bsep_sim.engine.analysis import throttle_map
         rows = throttle_map(cfg, [p * 1e5 for p in a.pc], workers=a.workers)

@@ -332,13 +332,13 @@ def _unlike_mixing(inj, e, c, pc, flags):
             flags.append(f"hole diameter ratio {r:.2f} is above 1.5, the range SP-8089 gives for the doublet criterion")
         do_df = c["ox"]["d"] / c["fuel"]["d"]
         if abs(do_df - 1.22) > 0.3:
-            flags.append(f"SP-8089: doublet mixing falls off away from d_ox/d_fuel = 1.22, here {do_df:.2f}")
+            flags.append(f"SP-8089: doublet mixing falls off away from an oxidiser over fuel hole diameter of 1.22, here {do_df:.2f}")
     else:
         lo, hi = EM_AREA_RATIO[n]
         if not lo <= a2 / (n * a1) <= hi:
             flags.append(f"centre over total outer area {a2 / (n * a1):.2f} is outside the tested {lo} to {hi}")
         if n == 2 and abs(d2_d1 - 0.79) > 0.25:
-            flags.append(f"Elverum and Morey: do not use the triplet criterion far from d_centre/d_outer = 0.79, here "
+            flags.append(f"Elverum and Morey: do not use the triplet criterion far from a centre over outer hole diameter of 0.79, here "
                          f"{d2_d1:.2f}")
     if not 0.8 <= ratio <= 1.25:
         flags.append(f"mixing criterion {ratio:.2f} (1 is best): on these holes the most uniform spray is at O/F "

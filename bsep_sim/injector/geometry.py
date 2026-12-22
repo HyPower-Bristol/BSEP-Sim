@@ -139,6 +139,8 @@ def _typed(out, res, inj):
         el.update(center=e["center"], pintle_d_mm=e["pintle_d"] * mm, pintle_wall_mm=length(w),
                   pintle_bore_d_mm=None if w is None else (e["pintle_d"] - 2 * w) * mm, skip_distance_mm=length(e["skip"]))
         missing += [n for n, v in (("pintle wall", w), ("skip distance", e["skip"])) if v is None]
+    if kind in ("pintle", "single_swirl"):
+        el["combined_half_angle_deg"] = out["jets"]["combined_half_angle_deg"]
     st = res.config.structures
     plate = None if st is None or st.injector_plate is None else st.injector_plate.thickness * 1e3
     face = out["face"] = layout.face_of_body(out["n_elements"], layout.body_radius(el), float(res.contour.r[0]) * 1e3, lay, plate,

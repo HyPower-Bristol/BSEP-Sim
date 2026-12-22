@@ -112,7 +112,8 @@ def check(inj):
             bad.append("the element block is for the other types: coax_swirl reads its inputs from injector itself")
     else:
         e = e or Element()
-        unused = sorted(e.model_fields_set - READS[kind] - COMMON - {"cd_ox", "cd_fuel"})
+        unused = sorted(k for k, f in Element.model_fields.items() if getattr(e, k) != f.default
+                        and k not in READS[kind] | COMMON | {"cd_ox", "cd_fuel"})      # a saved config names every field
         if unused:
             bad.append(f"element.{', element.'.join(unused)} not used by {kind}")
         for key in ("ox", "fuel"):
