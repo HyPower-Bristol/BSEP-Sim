@@ -121,3 +121,19 @@ def test_new_engine_route_is_registered_and_answers():
         assert r.status_code == 200 and r.json()["config"]["name"] == "zz"
         r = c.post("/api/cae/new_engine", json=dict(name="zz", oxidizer="N2O", fuel="ETHANOL", thrust_N=-5, pc_bar=25, of=3.0))
         assert r.status_code == 422 and r.json()["error"]["errors"][0]["path"] == "thrust_N"
+
+
+def test_altitude_chart_is_drawn_in_the_unit_of_its_axis():
+    """The altitude sweep gives metres and the axis of the chart says km, so 40,000 m has to be drawn at 40."""
+    import inspect
+    from bsep_sim.optimise import sweeps
+    assert "np.linspace(0.0, 40e3" in inspect.getsource(sweeps.sweep_altitude)
+    src = (ROOT / "bsep_sim/web/cae/js/stages.js").read_text(encoding="utf-8")
+    call = next(line for line in src.splitlines() if "'#ch-alt', ta" in line)
+    series, swc = (src[src.index(a):src.index(b)] for a, b in (("function sweepSeries", "C.sweepSeries ="), ("swc(sel, t,", "\n  };\n\n  document.addEventListener")))
+    code = """const isNum=v=>typeof v==='number',fmt=String,kd=(q,v)=>v,ku=()=>'',SCOL=['a'],engine={cfg:{name:'d'}},q=()=>({}),emptyMsg=()=>'',busyNote=()=>'',H=String;
+let got;const C={chart:(h,o)=>{got=o}};const ta={d:{axes:[{key:'alt'}],rows:[{alt:0,pc_bar:40,isp_amb_eff:1},{alt:40000,pc_bar:40,isp_amb_eff:2}],current:{alt:20000,isp_amb_eff:1.5}}};
+""" + series + "const o={" + swc + "};o.go=function(){" + call + "\n};o.go();console.log(JSON.stringify([got.series[0].x,got.marks[0].x,got.xlab]));"
+    r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr[:600]
+    assert json.loads(r.stdout) == [[0, 40], 20, "altitude, km"]

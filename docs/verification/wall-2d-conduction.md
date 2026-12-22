@@ -2,7 +2,7 @@
 stage: structure
 facts:
   Compares: "The one-dimensional wall of the [cooling march](../models/regen-cooling.md) and the [stress check](../models/structures-chamber.md) with a two-dimensional finite-element solution"
-  Result: At the throat the march reads about 50 K low for the hottest point, and the stress check agrees within 1 %
+  Result: At the throat the march reads about 50 K low for the hottest point, and the stress check reads 6 % low
   Code: "`tools/verify_wall2d.py`, `tools/verify_wall_fea.py`, results in `data/verification/`"
 moved:
   the-solver-against-exact-solutions: [solver-verification, 1-d-model-vs-2-d-identical-constant-inputs, abaqus-pack-for-the-cfd-host, independent-cross-check-matlab-pde-toolbox-the-cfd-host, status]
@@ -13,21 +13,21 @@ moved:
 
 The cooling march sends the heat straight through the liner and treats a rib as a thin fin. A finite-element solution of the same section shows what that leaves out. Read this page before you compare the hot-wall temperature of a design with a material limit.
 
-The section is half a channel pitch, cut square to the channel, with the liner, the rib and the closeout. Gas and coolant are those of the march at the same station. The demo engine is run without its silica layer and without radiation, because the finite-element tools have neither.
+The section is half a channel pitch, cut square to the channel, with the liner, the rib and the closeout. Gas and coolant are those of the march at the same station. The demo engine is run without its silica layer and without radiation, because the finite-element tools have neither. For a design that has one of them, or a coating, a fuel film, a rough hot wall or a heat-load table, the tools print a note and name it in the column `left_out` of the result.
 
 ## Temperature
 
 | Demo engine without silica | March | Finite elements, hottest point | Finite elements, mean |
 |---|---:|---:|---:|
-| Throat | 1,369 K | 1,417 K | 1,413 K |
-| Injector end | 925 K | 1,085 K | 996 K |
-| Exit | 1,045 K | 1,085 K | 1,084 K |
+| Throat | 1,369 K | 1,417 K | 1,404 K |
+| Injector end | 925 K | 1,081 K | 975 K |
+| Exit | 1,045 K | 1,082 K | 1,034 K |
 
-The hottest point lies over the rib, far from the coolant. The gap grows with the width of the rib. It is 48 K at the throat and 160 K at the injector end, where the ribs are 5.5 mm wide.
+The hottest point lies over the rib, far from the coolant. The gap grows with the width of the rib. It is 48 K at the throat and 156 K at the injector end, where the ribs are 5.5 mm wide.
 
-The heat flux of the march is up to 11 % above the finite-element value, so the march warms the coolant a little too much.
+The heat flux of the march is up to 8 % above the finite-element value, so the march warms the coolant a little too much.
 
-The mean in the table leaves out the closeout and the hottest point includes it. Without the closeout the hottest point at the throat is 1,428 K.
+The table includes the 1.5 mm closeout of the design. Without a closeout the hottest point at the throat is 1,428 K.
 
 !!! warning "Allow for the rib"
     Add about 50 K to the peak hot wall of the march at the throat before you compare it with a material limit. Where the ribs are wider than about 3 mm, run **Wall section** on the [Structure stage](../guide/structure.md).
@@ -38,11 +38,11 @@ Von Mises stress on the hot face over a rib. Both are elastic. A value above the
 
 | Demo engine without silica | Stress check | Finite elements | Stress check without a closeout |
 |---|---:|---:|---:|
-| Throat | 2,687 MPa | 2,671 MPa | 738 MPa |
-| Injector end | 1,258 MPa | 1,142 MPa | 321 MPa |
-| Exit | 1,732 MPa | 942 MPa | 208 MPa |
+| Throat | 2,687 MPa | 2,869 MPa | 738 MPa |
+| Injector end | 1,258 MPa | 1,241 MPa | 321 MPa |
+| Exit | 1,732 MPa | 1,033 MPa | 208 MPa |
 
-The check agrees at the throat, where it matters most. Elsewhere it is on the safe side. It takes the closeout to be as cold as the coolant.
+At the throat the check reads 6 % low, which is on the unsafe side, because it uses the cooler wall temperature of the march. It agrees within 2 % at the injector end. At the exit it reads 68 % high, because it takes the closeout to be as cold as the coolant.
 
 The cold closeout holds the hot liner back through the ribs, and that causes most of the stress. If `structures.closeout_thickness` is missing, this part is left out and the stress comes out three to five times too low.
 

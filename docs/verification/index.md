@@ -94,7 +94,7 @@ These results have no measured data behind them. The software marks them UNVALID
 |---|---|---|---|
 | Ideal performance | RPA | within 0.07 % | [RPA](tca-rpa-crosscheck.md) |
 | Hottest point of the wall at the throat | 2-D finite elements | the march reads about 50 K low | [Wall in two dimensions](wall-2d-conduction.md) |
-| Stress on the hot face at the throat | 2-D finite elements | within 1 % | [Wall in two dimensions](wall-2d-conduction.md) |
+| Stress on the hot face at the throat | 2-D finite elements | the check reads 6 % low | [Wall in two dimensions](wall-2d-conduction.md) |
 | Injector sizes and feed pressures | separate script | equal to the printed digits | [Injector results by hand](../models/injector-checks.md) |
 | Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
