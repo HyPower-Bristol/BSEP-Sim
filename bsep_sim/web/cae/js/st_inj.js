@@ -155,6 +155,8 @@
   const mixTables = m => Object.keys(m || {}).filter(k => m[k] && MIX[k]).map(k => rTable(MIX[k][0], Object.keys(MIX[k][1]).filter(f => isNum(m[k][f])).map(f => [MIX[k][1][f][0], fmt(m[k][f], MIX[k][1][f][1]), '', 'injector-types']))).join('');
 
   /* ---------- jet table: velocity, momentum ratio and cone angle of each circuit ---------- */
+  /* every pressure drop of the element, each with the discharge coefficient behind it (injector/drops.py) */
+  const dropTable = d => { const r = d.pressure_drops || [], c = v => (isNum(v) ? fmt(v, 3) : '-'); return r.length ? mx.table(['Pressure drop at the design flow', oxN() + ' C<sub>d</sub>', oxN() + ' ' + ku('P'), 'Fuel C<sub>d</sub>', 'Fuel ' + ku('P')], r.map(x => ({ cls: x.key === 'friction' ? 'sel' : '', cells: [H(x.name), c(x.cd_ox), kd('P', x.dp_ox_bar * 1e5, 2), c(x.cd_fuel), kd('P', x.dp_fuel_bar * 1e5, 2)] }))) + '<ul class="flagl">' + r.map(x => '<li>' + H(x.name + ': ' + x.note) + '</li>').join('') + '</ul>' : ''; };
   function jetTables(j) {
     if (!j) return ''; const sw = j.kind === 'swirl', cones = !sw && j.circuits.some(e => isNum(e.full_cone_deg)), drops = j.circuits.some(e => isNum(e.drop_mass_median_um)), n = (v, dp) => (isNum(v) ? fmt(v, dp) : '-');
     const head = sw ? ['Circuit', 'Velocity m/s', 'Axial m/s', 'Tangential m/s', 'Cone at exit °', 'Momentum N'] : ['Circuit', 'Velocity m/s', 'Ideal velocity m/s', 'Momentum N'].concat(cones ? ['Cone at exit °'] : [], drops ? ['Mass median drop µm, unvalidated'] : []);
@@ -207,14 +209,14 @@
       } else {
         const rows = d.resized && d.resized.length ? d.resized : d.elements;
         q('#injTbl').innerHTML = mx.table(['Circuit', 'Nozzle R ' + mx.umm(), 'Inlets', 'Inlet r ' + mx.umm(), 'C<sub>d</sub>', SY.dp + ' ' + ku('P'), 'Cone °', SY.md + ' g/s'], rows.map(e => [H(e.circuit), mx.mm(e.R_n_mm, 3), e.n_inlets, mx.mm(e.r_in_mm, 3), fmt(e.Cd_friction, 3), kd('P', (e.dp_friction_bar || e.dp_design_bar) * 1e5, 2), fmt(e.full_cone_deg, 1), fmt(e.mdot_element * 1e3, 1)]))
-          + '<div class="hint">' + d.n_elements + ' elements. ' + (d.resized && d.resized.length ? 'Sized with the friction model, so the delivered Δp equals the design Δp.' : 'Design Δp, no friction re-size.') + '</div>';
+          + '<div class="hint">' + d.n_elements + ' elements. ' + (d.source ? 'External injector: ' + SY.dp + ' is what it needs at the design flow. The table under the drawing lists the design value beside it.' : d.resized && d.resized.length ? 'Sized with the friction model, so the delivered Δp equals the design Δp.' : 'Not re-sized for friction: ' + SY.dp + ' is what this size needs, and is above the design value. The table under the drawing lists both.') + '</div>';
         const w = q('#injDraw'); if (w) { w.innerHTML = elementDrawing(d); }
         if (q('#injJets')) q('#injJets').innerHTML = jetTables(d.jets);
         if (q('#injSheets')) q('#injSheets').innerHTML = sheetTables(d);
         if (d.face && q('#injFace')) { q('#injFaceDraw').innerHTML = drawn(d.drawing && d.drawing.face); q('#injFace').innerHTML = faceTables(d.face); }
         this.margin(d);
-        if (q('#injSpray')) q('#injSpray').innerHTML = mx.table(['Circuit', 'Film ' + mx.umm(), 'Air core r ' + mx.umm(), 'C<sub>d</sub> inviscid', 'Δp with friction ' + ku('P')], rows.map(e => [H(e.circuit), mx.mm(e.film_mm, 3), mx.mm(e.air_core_r_mm, 3), fmt(e.Cd_inviscid, 3), kd('P', e.dp_friction_bar * 1e5, 2)]))
-          + (!(d.resized && d.resized.length) && d.elements.some(e => isNum(e.dp_friction_bar) && isNum(e.dp_design_bar) && e.dp_friction_bar > e.dp_design_bar * 1.02) ? '<div class="hint">Wall friction raises the pressure drop these elements need at the design flow to ' + d.elements.map(e => kd('P', e.dp_friction_bar * 1e5, 1) + ' ' + ku('P')).join(' and ') + '. The sizing table above uses the design value ' + d.elements.map(e => kd('P', e.dp_design_bar * 1e5, 1)).join(' and ') + ' and has no friction re-size.</div>' : '')
+        if (q('#injSpray')) q('#injSpray').innerHTML = mx.table(['Circuit', 'Film ' + mx.umm(), 'Air core r ' + mx.umm()], rows.map(e => [H(e.circuit), mx.mm(e.film_mm, 3), mx.mm(e.air_core_r_mm, 3)]))
+          + dropTable(d)
           + (d.resized && d.resized.length && isNum(d.resized[0].outer_air_core_minus_post_mm) ? '<div class="hint">Outer air core minus the ' + p.oxName + ' post: ' + mx.mm(d.resized[0].outer_air_core_minus_post_mm, 2) + ' ' + mx.umm() + (d.resized[0].outer_air_core_minus_post_mm < 0 ? ' (negative: the fuel air core would touch the post)' : '') + '</div>' : '')
           + (d.residuals && d.residuals.length ? mx.table(['Held cold-flow residual', 'C<sub>d</sub> above the model %', p.oxName + ' ' + SY.dp + ' ' + ku('P'), 'Fuel ' + SY.dp + ' ' + ku('P'), 'Spare fuel ' + ku('P')], d.residuals.map(x => [H(x.residual), fmt(x.cd_over_pct, 1), kd('P', x.dp_ox_bar * 1e5, 2), kd('P', x.dp_fuel_bar * 1e5, 2), x.fuel_margin_bar != null ? kd('P', x.fuel_margin_bar * 1e5, 2) : '-'])) : '');
       }

@@ -34,7 +34,20 @@ The unconditional criterion |A_o| + |B_f| < 1 needs a pressure drop of at least 
 
 ## Pressure drop and discharge coefficient
 
-The swirl models over-predict discharge coefficient by 6 to 63 % against held water data: 6 to 27 % for the friction model used here and 22 to 63 % for the inviscid one ([injector CFD and SPH](../verification/injector-cfd.md)). Each circuit's design pressure drop is listed beside the drop it would need at design flow with each held residual, dp (1 + r)^2. These are residuals of the data and are no uncertainty.
+One element has several pressure drops at the same design flow, because they use different discharge coefficients or different sizes. The page and the output block `pressure_drops` list them together.
+
+| Row | Size | C_d | Used by |
+|---|---|---|---|
+| Design value | none | none | input `feed.dp_inj_over_pc_*`. Feed budget, chug screen, cold flow |
+| Listed element, with friction | the size in the element table | friction model, or the given value of an [external injector](injector-geometry.md) | what the element needs |
+| Listed element, no friction | the same | inviscid model | lower limit |
+| First size, with friction | before the re-size for friction | friction model | shown to explain the scale. Not the listed element |
+
+With `injector.resize_to_friction` on, which is the default, the first two rows are equal. With it off, the element is sized without friction and needs more than the design value: for an earlier 4-element design with 12.0 bar on both sides it was 17.1 bar for LOx and 19.5 bar for fuel ([injector CFD and SPH](../verification/injector-cfd.md)). The feed budget and chug screen still use the design value in that case, so the result carries a flag with both numbers.
+
+Hand check for that LOx element: the drop scales with 1/C_d², so 12.0 × (0.1945 / 0.1631)² = 17.07 bar.
+
+The swirl models over-predict discharge coefficient by 6 to 63 % against held water data: 6 to 27 % for the friction model used here and 22 to 63 % for the inviscid one ([injector CFD and SPH](../verification/injector-cfd.md)). Each circuit's design pressure drop is listed beside the drop the listed element would need at design flow with each held residual, dp (1 + r)^2. These are residuals of the data and are no uncertainty.
 
 ## Checks
 
