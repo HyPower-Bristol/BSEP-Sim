@@ -65,7 +65,8 @@ jobs:
         include:
           - {machine: linux x86, os: ubuntu-latest, fortran: sudo apt-get update && sudo apt-get install -y gfortran}
           - {machine: mac arm, os: macos-latest, fortran: brew install gcc}
-          - {machine: mac intel, os: macos-15-intel, fortran: brew install gcc}
+          # Homebrew compiles gcc from source on an Intel Mac, which takes too long here, so use the one on the runner
+          - {machine: mac intel, os: macos-15-intel, fortran: 'ln -sf "$(ls "$(brew --prefix)"/bin/gfortran-* | sort -V | tail -1)" /usr/local/bin/gfortran'}
           - {machine: windows x86, os: windows-latest}
           - {machine: windows arm with x64 Python, os: windows-11-arm, arch: x64}
     runs-on: ${{ matrix.os }}
