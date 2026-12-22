@@ -155,7 +155,7 @@ class TransientCircuit:
         if direction not in ("counter", "co"):
             raise ValueError("direction must be 'counter' or 'co'")
         self.x = xs[::-1] if direction == "counter" else xs
-        self.N, self.nl = n_stations, n_liner
+        self.N, self.nl, self.t_closeout = n_stations, n_liner, t_closeout
         rs = np.array([float(contour.radius(xi)) for xi in self.x])
         seg = np.hypot(np.diff(self.x), np.diff(rs))                # contour arc length between stations
         self.seg = seg

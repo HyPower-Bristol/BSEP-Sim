@@ -269,6 +269,7 @@ def parser():
     t.add_argument("config")
     t.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>_transient)")
     t.add_argument("--stress", action="store_true", help="also the structures screen at each start-up snapshot")
+    t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
                    "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
     ms = sub.add_parser("mass", help="dry mass, metal and jacket volumes, trapped coolant, fill and purge time from the geometry")
@@ -650,6 +651,8 @@ def _dispatch(a, cfg):
             _pf.read_csv(a.profile)                                    # fail early with the reason
             keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
             tcfg = Transient(**keep, profile="table", table_file=str(Path(a.profile).resolve()))
+        if a.soak is not None:
+            tcfg = Transient(**{**tcfg.model_dump(), "soak_time": a.soak})
         run = transient(res, tcfg)
         out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient")
         _print_kv(run.summary)

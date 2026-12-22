@@ -69,6 +69,7 @@ nav:
       - Regenerative cooling (contour, wall, march): models/regen-cooling.md
       - Figures and animations in the app: models/figures.md
       - Transient regen (start-up, shutdown): models/transient-regen.md
+      - Heat soak-back after cut-off: models/heat-soak-back.md
       - Engine sequence API (transient, manifold): models/engine-sequence-api.md
       - Engine mass, volumes, trapped coolant, purge: models/mass-volumes.md
       - Thermocouple placement and inversion: models/thermocouple.md

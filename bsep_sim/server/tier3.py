@@ -169,6 +169,9 @@ def transient(cfg, p, ctx):
                mdot=run.inputs["mdot"][::step])
     from bsep_sim.server import figures
     out["frames"] = figures.transient_frames(run)
+    if run.soak is not None:                       # soak-back after the flow has stopped (transient.soak_time), both boiling bounds
+        out["soak"] = {b: dict(t=v.t, T_wc_max=v.T_wc.max(axis=1), T_closeout_max=v.T_closeout.max(axis=1), T_b_max=v.T_b.max(axis=1),
+                               liquid_fraction=v.liquid @ v.m0 / v.m0.sum(), summary=v.summary()) for b, v in run.soak.items()}
     if p.get("stress"):
         ctx.progress(0.8, "start-up stress")
         r2 = copy.copy(res)
