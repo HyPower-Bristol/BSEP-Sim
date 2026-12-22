@@ -1,52 +1,101 @@
-# BSEP-Sim
+---
+hide:
+  - navigation
+  - toc
+  - path
+---
+<div class="hero" markdown>
+<div markdown>
+# ![](assets/bsep-mark.svg){.mark} BSEP-Sim/CAE
 
-BSEP-Sim is a design and analysis suite for liquid rocket engines, built by BristolSEDS Experimental Propulsion. It sizes an engine from thrust, chamber pressure and mixture ratio, designs its regenerative cooling jacket, checks the wall for temperature, stress and life, predicts a hot fire on fixed hardware, and compares the prediction with what the test stand measured.
+<p class="lead" markdown>Design a liquid rocket engine, check that it survives, and predict its test.</p>
 
-Every model comes from a cited source. Every number in a design traces to a model and its inputs. Every model carries a validation record against measured data, and where there is no record it is marked unvalidated. Nothing is tuned to make a result fit. Measured data are used to test predictions.
+BSEP-Sim sizes an engine from thrust, chamber pressure and mixture ratio. It designs the cooling jacket, checks the wall for temperature, stress and life, and predicts a hot fire on hardware that is already built.
 
-## Starting example
+It is free software from BristolSEDS Experimental Propulsion. It runs on your own computer and needs no internet connection.
 
-`configs/demo_3kN_40bar.yaml` is a made-up 3 kN LOx and IPA engine at 40 bar. It has every major block filled in, so each stage of the analysis and each section of the report has something to show. Start from it and change the numbers.
+[Install](install.md){.bt .def} [Design walkthrough](guide/walkthrough.md){.bt} [User guide](guide/index.md){.bt}
+</div>
+<figure markdown>
+![BSEP-Sim with the demo engine cut open in 3-D and coloured by wall temperature](img/app/home.webp)
+<figcaption>The demo engine on the Cooling stage, cut open and coloured by wall temperature. The peak is 1,164 K against a limit of 1,255 K.</figcaption>
+</figure>
+</div>
 
-| | Demo engine |
+<a id="using-it"></a>
+<div class="panels" markdown>
+<div class="panel st-cooling" markdown>
+### :icon-play: Design an engine
+Go from a fresh install to a finished design report with the demo engine.
+
+[Design walkthrough](guide/walkthrough.md)<br>
+[Stage by stage](guide/index.md)
+</div>
+<div class="panel st-test" markdown>
+### :icon-lock: Predict a test
+Give the flows or pressures you will set on the stand. Read thrust, wall temperature and limits.
+
+[Test walkthrough](guide/walkthrough-test.md)<br>
+[Test mode reference](models/test-day.md)
+</div>
+<div class="panel st-structure" markdown>
+### :icon-check: Check a result
+Find the model behind a number, its equations and how it compares with measurements.
+
+[Theory](models/index.md)<br>
+[Validation results](verification/index.md)
+</div>
+</div>
+
+<a id="what-it-covers"></a>
+<a id="the-ten-stages"></a>
+## The eleven stages
+
+<div class="tiles">
+<a class="st-combustion" href="guide/combustion.md"><b>:stage-combustion: 1 Combustion</b>Specific impulse, gas temperature, flow</a>
+<a class="st-nozzle" href="guide/nozzle.md"><b>:stage-nozzle: 2 Nozzle and chamber</b>Contour, exit pressure, separation</a>
+<a class="st-material" href="guide/material.md"><b>:stage-material: 3 Material</b>Liner alloy and its temperature limit</a>
+<a class="st-cooling" href="guide/cooling.md"><b>:stage-cooling: 4 Cooling</b>Wall and coolant temperature, pressure drop</a>
+<a class="st-structure" href="guide/structure.md"><b>:stage-structure: 5 Structure</b>Yield, ratcheting, life, proof and burst</a>
+<a class="st-injector" href="guide/injector.md"><b>:stage-injector: 6 Injector</b>Element types, face layout, stability screens</a>
+<a class="st-feed" href="guide/feed.md"><b>:stage-feed: 7 Feed</b>Pressure to spare, lines, tanks, start and stop</a>
+<a class="st-igniter" href="guide/igniter.md"><b>:stage-igniter: 8 Igniter</b>Torch size, spark margin and timing</a>
+<a class="st-make" href="guide/make.md"><b>:stage-make: 9 Make</b>Print checks, contour and channels for CAD</a>
+<a class="st-vehicle" href="guide/vehicle.md"><b>:stage-vehicle: 10 Vehicle</b>Flight and apogee</a>
+<a class="st-extension" href="guide/extension.md"><b>:stage-extension: 11 Nozzle extension</b>Bolt-on extension, wall and joint</a>
+</div>
+
+[Test mode](models/test-day.md) uses the same models on a frozen copy of the engine, for an operating envelope, a test plan and a comparison with test data.
+
+## How far to trust it
+
+Models use constants from published sources, and none is adjusted to make a result fit. Measured data are kept for testing the predictions. Each theory page says what the model was compared with and by how much it missed. A model with no such comparison is marked UNVALIDATED.
+
+The most important result for a cooled engine is that the cooling model over-predicted the coolant temperature rise on every engine fire it was compared with. On four engines from the 2026 season the factor was 1.3 to 3.1. The [validation overview](verification/index.md) lists the other results, including the models that failed.
+
+<a id="starting-example"></a>
+## The demo engine
+
+The examples in this wiki use `configs/demo_3kN_40bar.yaml`, a made-up 3 kN engine on LOx and IPA. No team is building it. The values below come from `bsep run configs/demo_3kN_40bar.yaml`.
+
+| Quantity | Value |
 |---|---|
-| Chamber pressure, O/F | 40 bar, 1.2 |
-| Thrust at sea level, delivered | 2933 N (3000 N is the ideal-nozzle sizing target) |
-| Isp at sea level | 226.0 s delivered, 231.2 s 1-D at the assumed 93 % c* efficiency, 248.5 s ideal |
-| Flow | 0.602 kg/s IPA, 0.722 kg/s LOx |
-| Throat diameter | 25.2 mm (area ratio 6) |
-| Cooling | 24 helical channels at 30 degrees, IPA, counter-flow |
-| Hottest wall, 1-D, 25 micrometre silica layer | 1163 K near the throat |
+| Chamber pressure and mixture ratio | 40 bar, 1.2 |
+| Thrust at sea level | 2933 N delivered, 3000 N ideal |
+| Specific impulse at sea level | 226.0 s delivered, 248.5 s ideal |
+| Propellant flow | 0.602 kg/s IPA and 0.722 kg/s LOx |
+| Throat diameter and area ratio | 25.2 mm, 6 |
+| Cooling | 24 helical channels, IPA flowing from the exit to the injector |
+| Peak hot-wall temperature | 1163 K with an assumed 25 µm silica layer. UNVALIDATED |
 | Coolant outlet temperature | 404 K |
 
-These come from `bsep run configs/demo_3kN_40bar.yaml`. The wall temperature is the 1-D march and stays UNVALIDATED until a fire is compared.
+<a id="where-to-find-things"></a>
+<a id="how-to-read-the-pages"></a>
+## Help and contributing
 
-## Where to find things
+- [Reference](reference/index.md) has the commands, the symbols and the bibliography.
+- [Feature status](status/index.md) says what is built and how well each part has been checked.
+- Report a fault or ask for a feature on the [issue tracker](https://github.com/HyPower-Bristol/BSEP-Sim/issues).
+- [Writing wiki pages](reference/writing-pages.md) explains how to change this wiki.
 
-| You want | Go to |
-|---|---|
-| How a result is reported | [Design report](models/design-report.md) |
-| What is open | Feature status in the navigation, and the issue tracker on GitHub |
-| How a model works, its sources and its validation | Models in the navigation. Start with [regenerative cooling](models/regen-cooling.md) |
-| Whether a result can be trusted | [Verification registry](verification/registry.md), [hand calculations](verification/hand-calcs.md) |
-| Other teams' fires used as blind checks | Aggregate results on the [verification registry](verification/registry.md). Per-team data is not published |
-| The papers and data behind the models | [Source notes](sources/index.md) |
-| Predicting a fire on fixed hardware | [Test day](models/test-day.md) |
-| Using the software | [Browser app guide](ui.md), [live server](models/live-server.md), [command line and API](models/engine-api.md) |
-
-## Using it
-
-Install it with the steps on the [install page](install.md). Then start from `configs/demo_3kN_40bar.yaml` or `configs/example_1kN_50bar.yaml`.
-
-```
-bsep app              # the app in a desktop window
-bsep serve            # the same app in a browser at http://127.0.0.1:8765/cae/
-bsep check CONFIG     # validate a config first
-bsep report CONFIG    # the full design report
-```
-
-The app is the main interface. It opens these wiki pages from its Wiki button. See the [browser app guide](ui.md).
-
-## How to read the pages
-
-A page that has been overtaken by a later result starts with a boxed note that names the page to use instead. The old results stay because they are the record of what was run. A result marked withdrawn had a fault in the way it was produced and should not be used.
+Some earlier results were withdrawn or are no longer written up. [Removed results](verification/index.md#removed-results) names them and gives the reason. A withdrawn result had a fault in the way it was produced and should not be used.

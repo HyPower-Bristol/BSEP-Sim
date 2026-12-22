@@ -17,6 +17,7 @@ import matplotlib.image as mimg  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.backends.backend_agg import FigureCanvasAgg  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.font_manager import FontProperties  # noqa: E402
 
 from bsep_sim.plain import plain  # noqa: E402
@@ -32,15 +33,15 @@ class Measure:
     """Text width in inches by the Agg renderer, cached."""
 
     def __init__(self):
-        fig = plt.figure(figsize=A4, dpi=72)
+        fig = Figure(figsize=A4, dpi=72)
         self.r = FigureCanvasAgg(fig).get_renderer()
         self.cache = {}
 
     def width(self, s, size, weight="normal", family=None):
         k = (s, size, weight, family)
         if k not in self.cache:
-            w, _, _ = self.r.get_text_width_height_descent(s, FontProperties(family=family or FAMILY, size=size, weight=weight), False)
-            self.cache[k] = w / 72.0
+            fp = FontProperties(family=family or FAMILY, size=size, weight=weight)
+            self.cache[k] = max(self.r.get_text_width_height_descent(ln, fp, False)[0] for ln in s.split("\n")) / 72.0
         return self.cache[k]
 
     def wrap(self, text, width, size, weight="normal", family=None):
@@ -75,7 +76,7 @@ class Pages:
         self.new()
 
     def new(self):
-        fig = plt.figure(figsize=self.size)
+        fig = Figure(figsize=self.size)
         ax = fig.add_axes([0, 0, 1, 1])
         ax.set_xlim(0, self.size[0])
         ax.set_ylim(self.size[1], 0)
@@ -164,7 +165,7 @@ class Pages:
             self.rule(self.y, INK, 0.7)
         header()
         for r in rows:
-            cl = [m.wrap(cell(v), w[i] - 2 * pad, size) for i, v in enumerate(r)]
+            cl = [m.wrap(cell(v), w[i] - 2 * pad, size, wt(i)) for i, v in enumerate(r)]
             h = max(len(x) for x in cl) * lh + 2 * pad
             if self.y + h > self.bottom:
                 self.new()

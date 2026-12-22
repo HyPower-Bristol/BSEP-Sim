@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" font-family="Helvetica Neue,Arial,sans-serif"><title>Yield strength of the liner materials against temperature</title>
+<path d="M54.0,290.0L630.0,290.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="294.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0</text>
+<path d="M54.0,246.0L630.0,246.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="250.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">200</text>
+<path d="M54.0,202.0L630.0,202.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="206.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">400</text>
+<path d="M54.0,158.0L630.0,158.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="162.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">600</text>
+<path d="M54.0,114.0L630.0,114.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="118.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">800</text>
+<path d="M54.0,70.0L630.0,70.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="74.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">1000</text>
+<path d="M54.0,26.0L630.0,26.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="30.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">1200</text>
+<path d="M54.0,290.0L630.0,290.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<path d="M54.0,290.0L54.0,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="54.0" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">300</text>
+<path d="M169.2,290.0L169.2,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="169.2" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">500</text>
+<path d="M284.4,290.0L284.4,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="284.4" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">700</text>
+<path d="M399.6,290.0L399.6,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="399.6" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">900</text>
+<path d="M514.8,290.0L514.8,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="514.8" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">1100</text>
+<path d="M630.0,290.0L630.0,294.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="630.0" y="307.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">1300</text>
+<text x="342.0" y="325.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Temperature, K</text>
+<text x="2.0" y="12.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Yield strength, MPa</text>
+<path d="M54.0,35.9L60.9,36.7L67.8,37.5L74.6,38.4L81.5,39.2L88.4,40.1L95.3,40.9L102.2,41.8L109.0,42.6L115.9,43.4L122.8,44.3L129.7,45.1L136.5,46.0L143.4,46.8L150.3,47.7L157.2,48.5L164.1,49.3L170.9,50.2L177.8,51.0L184.7,51.9L191.6,52.7L198.5,53.6L205.3,54.4L212.2,55.2L219.1,56.1L226.0,56.9L232.8,57.8L239.7,58.6L246.6,59.4L253.5,60.3L260.4,61.1L267.2,62.0L274.1,62.8L281.0,63.7L287.9,64.3L294.8,64.8L301.6,65.3L308.5,65.8L315.4,66.3L322.3,66.8L329.1,67.3L336.0,67.8L342.9,68.3L349.8,68.9L356.7,69.9L363.5,70.8L370.4,71.8L377.3,72.8L384.2,73.7L391.1,74.7L397.9,75.7L404.8,76.6L411.7,77.6L418.6,82.9L425.4,88.6L432.3,94.4L439.2,100.1L446.1,105.8L453.0,111.5L459.8,117.3L466.7,123.0L473.6,128.7L480.5,137.9L487.4,149.5L494.2,161.0L501.1,172.5L508.0,184.0L514.9,195.5L521.7,207.0L528.6,218.6L535.5,230.1L542.4,239.3L549.3,243.3L556.1,247.3L563.0,251.4L569.9,255.4L576.8,259.4L583.7,263.4L590.5,267.4L597.4,271.5L604.3,275.5" style="fill:none;stroke:var(--s1,#257de0);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="604.3" cy="275.5" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="284.4" y="55.1" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">IN718</text>
+<circle cx="604.1" cy="275.4" r="5.5" style="fill:none;stroke:var(--s1,#257de0);stroke-width:1.8"/>
+<path d="M54.0,132.9L60.9,133.2L67.8,133.6L74.6,133.9L81.5,134.2L88.4,134.6L95.3,134.9L102.1,135.2L109.0,135.6L115.9,135.9L122.8,136.2L129.6,136.6L136.5,136.9L143.4,137.2L150.3,137.6L157.2,137.9L164.0,138.2L170.9,138.6L177.8,138.9L184.7,139.3L191.5,139.6L198.4,139.9L205.3,140.3L212.2,140.6L219.0,140.9L225.9,141.3L232.8,141.6L239.7,141.9L246.6,142.3L253.4,142.6L260.3,142.9L267.2,143.3L274.1,143.6L280.9,143.9L287.8,144.3L294.7,144.6L301.6,144.9L308.5,145.3L315.3,145.6L322.2,145.9L329.1,146.3L336.0,146.6L342.8,146.9L349.7,147.2L356.6,147.4L363.5,147.5L370.3,147.7L377.2,147.8L384.1,148.0L391.0,148.1L397.9,148.2L404.7,148.4L411.6,148.5L418.5,148.3L425.4,148.0L432.2,147.7L439.1,147.4L446.0,147.5L452.9,148.5L459.7,149.5L466.6,150.5L473.5,151.4L480.4,153.3L487.3,155.8L494.1,158.3L501.0,160.8L507.9,163.3L514.8,166.4L521.6,169.7L528.5,172.9L535.4,176.2L542.3,181.2L549.1,190.4L556.0,199.7L562.9,208.9L569.8,218.2L576.7,227.0L583.5,235.5L590.4,244.0L597.3,252.5L604.2,261.0" style="fill:none;stroke:var(--s2,#f47230);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="604.2" cy="261.0" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="319.0" y="136.8" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">Haynes 282</text>
+<circle cx="604.2" cy="261.0" r="5.5" style="fill:none;stroke:var(--s2,#f47230);stroke-width:1.8"/>
+<path d="M54.0,206.0L61.2,206.7L68.4,207.3L75.6,208.0L82.8,208.6L90.0,209.2L97.2,209.9L104.4,210.5L111.6,211.1L118.8,211.8L126.0,212.4L133.2,213.1L140.4,213.7L147.6,214.3L154.8,215.0L162.0,215.6L169.2,216.3L176.4,216.9L183.6,217.5L190.8,218.2L198.0,218.8L205.2,219.4L212.4,220.1L219.6,220.7L226.8,221.4L234.0,222.0L241.2,222.6L248.4,223.3L255.6,223.9L262.8,224.5L270.0,225.2L277.2,225.8L284.4,226.5L291.6,227.1L298.8,227.7L306.0,228.4L313.2,229.0L320.4,229.7L327.6,230.3L334.8,230.9L342.0,231.6L349.2,232.1L356.4,232.0L363.6,231.9L370.8,231.8L378.0,231.7L385.2,231.6L392.4,231.5L399.6,231.4L406.8,231.3L414.0,231.3L421.2,231.5L428.4,231.6L435.6,231.8L442.8,232.0L450.0,232.2L457.2,232.3L464.4,232.5L471.6,232.7L478.8,233.0L486.0,233.7L493.2,234.3L500.4,235.0L507.6,235.6L514.8,236.2L522.0,236.9L529.2,237.5L536.4,238.2L543.6,239.9L550.8,242.8L558.0,245.7L565.2,248.7L572.4,251.6L579.6,254.5L586.8,257.4L594.0,260.4L601.2,263.3L608.4,265.3L615.6,266.6L622.8,267.9L630.0,269.2" style="fill:none;stroke:var(--s3,#00a884);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="630.0" cy="269.2" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="434.2" y="222.8" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">Haynes 230</text>
+<circle cx="614.5" cy="266.4" r="5.5" style="fill:none;stroke:var(--s3,#00a884);stroke-width:1.8"/>
+<path d="M54.0,226.6L58.8,226.9L63.7,227.2L68.5,227.5L73.4,227.8L78.2,228.1L83.1,228.5L87.9,228.8L92.8,229.1L97.6,229.4L102.5,229.8L107.3,230.2L112.2,230.6L117.0,230.9L121.9,231.3L126.7,231.7L131.5,232.1L136.4,232.5L141.2,232.9L146.1,233.2L150.9,233.6L155.8,234.1L160.6,234.5L165.5,235.0L170.3,235.5L175.2,235.9L180.0,236.4L184.9,236.9L189.7,237.3L194.6,237.8L199.4,238.3L204.2,238.8L209.1,239.2L213.9,239.7L218.8,240.3L223.6,240.8L228.5,241.4L233.3,242.0L238.2,242.5L243.0,243.1L247.9,243.6L252.7,244.2L257.6,244.7L262.4,245.3L267.3,245.8L272.1,246.4L276.9,247.1L281.8,247.7L286.6,248.4L291.5,249.0L296.3,249.6L301.2,250.3L306.0,250.9L310.9,251.5L315.7,252.2L320.6,252.8L325.4,253.5L330.3,254.2L335.1,254.9L340.0,255.6L344.8,256.3L349.6,257.1L354.5,257.8L359.3,258.5L364.2,259.2L369.0,259.9L373.9,260.7L378.7,261.4L383.6,262.1L388.4,262.9L393.3,263.7L398.1,264.5L403.0,265.3L407.8,266.1L412.7,267.0L417.5,267.8L422.3,268.6L427.2,269.4L432.0,270.2L436.9,271.0L441.7,271.8" style="fill:none;stroke:var(--s4,#d99a00);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="441.7" cy="271.8" r="3" style="fill:var(--s4,#d99a00);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="111.6" y="246.5" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">CuCrZr</text>
+<circle cx="268.9" cy="246.0" r="5.5" style="fill:none;stroke:var(--s4,#d99a00);stroke-width:1.8"/>
+<path d="M54.0,246.8L58.5,247.1L63.0,247.4L67.5,247.7L71.9,248.0L76.4,248.3L80.9,248.6L85.4,248.9L89.9,249.2L94.4,249.5L98.9,249.8L103.3,250.1L107.8,250.4L112.3,250.7L116.8,251.0L121.3,251.3L125.8,251.6L130.3,251.9L134.7,252.2L139.2,252.5L143.7,252.8L148.2,253.1L152.7,253.4L157.2,253.7L161.7,254.0L166.1,254.3L170.6,254.6L175.1,254.9L179.6,255.2L184.1,255.5L188.6,255.8L193.1,256.1L197.5,256.4L202.0,256.7L206.5,257.0L211.0,257.3L215.5,257.6L220.0,257.9L224.5,258.1L228.9,258.4L233.4,258.7L237.9,259.0L242.4,259.3L246.9,259.6L251.4,259.9L255.9,260.2L260.3,260.5L264.8,260.8L269.3,261.1L273.8,261.4L278.3,261.7L282.8,262.0L287.3,262.3L291.7,262.6L296.2,262.9L300.7,263.2L305.2,263.5L309.7,263.8L314.2,264.1L318.7,264.4L323.1,264.7L327.6,265.1L332.1,265.6L336.6,266.1L341.1,266.6L345.6,267.1L350.0,267.6L354.5,268.1L359.0,268.7L363.5,269.2L368.0,269.7L372.5,270.2L377.0,270.7L381.4,271.2L385.9,271.7L390.4,272.3L394.9,272.8L399.4,273.3L403.9,273.8L408.4,274.3L412.8,274.8" style="fill:none;stroke:var(--s5,#d0508e);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="412.8" cy="274.8" r="3" style="fill:var(--s5,#d0508e);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="203.8" y="274.8" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">GRCop-84</text>
+<circle cx="441.6" cy="274.8" r="5.5" style="fill:none;stroke:var(--s5,#d0508e);stroke-width:1.8"/>
+<circle cx="652.0" cy="40.0" r="5.5" style="fill:none;stroke:var(--ink2,#444);stroke-width:1.8"/>
+<text x="664.0" y="44.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">hot-wall limit</text>
+<path d="M551.7,26.0L551.7,290.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1;stroke-dasharray:4 3"/>
+<text x="545.7" y="36.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">demo engine, 1,164 K</text>
+</svg>

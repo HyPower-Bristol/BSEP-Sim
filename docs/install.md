@@ -1,10 +1,28 @@
-# Install BSEP-Sim on your laptop
+# Install
 
-BSEP-Sim runs locally. It is a Python package, a small server on your own machine and an app window. It works offline, at the stand too.
+BSEP-Sim is a Python package with an app window. It runs on your own computer, and after the install it needs no internet. The install takes a few minutes, most of it downloading. New users can carry on with the [walkthrough](guide/walkthrough.md) afterwards.
+
+| You need | Check it with |
+|---|---|
+| Python 3.12 | `python3.12 --version` |
+| git | `git --version` |
+
+On macOS and Linux you also need a Fortran compiler, because `rocketcea`, the package for the CEA code of NASA, is built on your machine. Windows gets it ready built.
+
+| Machine | Before you start |
+|---|---|
+| macOS, Apple silicon | `brew install gcc` |
+| macOS, Intel | `brew install gcc`. Homebrew compiles it from source on these machines, which can take over half an hour |
+| Linux, x86 (Ubuntu, Debian) | `sudo apt-get install gfortran` |
+| Windows, x86 | nothing more |
+| Windows, ARM | install the 64-bit Intel (x64) build of Python 3.12. The ARM build cannot compile `rocketcea` |
+| Linux, ARM | not supported. `feos`, which gives the transport properties of the fuel, has no build for it |
+
+If the install stops with `Unknown compiler(s): [['gfortran'], ...`, the Fortran compiler is missing.
 
 ## Once per laptop
 
-You need Python 3.12 and git. Run every command from the repository root.
+Run every command after the first from the `BSEP-Sim` folder.
 
 1. Clone the repository to a normal folder on your laptop.
 
@@ -25,17 +43,35 @@ You need Python 3.12 and git. Run every command from the repository root.
     .venv/bin/pip install -e ".[ui,desktop,docs,dev]"
     ```
 
-4. Build the wiki that the app opens from its Wiki button. This takes about 5 seconds.
+4. Build the wiki that the app opens from its Help menu. This takes about 10 seconds.
 
     ```bash
     .venv/bin/mkdocs build
     ```
 
-The install is editable (`-e`), so the data files and the wiki stay in the repository.
+5. Check that it works.
+
+    ```bash
+    .venv/bin/bsep run configs/demo_3kN_40bar.yaml
+    ```
+
+    The summary of the demo engine should show a `T_wg_max` of 1163, the peak hot-wall temperature in K.
+
+Leave the folder where it is. The program reads its data and the wiki from there.
+
+### Releases and updates
 
 Step 1 installs the latest version on `main`. To install a release, clone its tag instead, for example `git clone --branch v0.1.0-alpha.1 https://github.com/HyPower-Bristol/BSEP-Sim.git`. The releases are listed at <https://github.com/HyPower-Bristol/BSEP-Sim/releases>. To update a clone of `main`, run `git pull`. To move a release clone to a newer release, run `git fetch --tags` and then `git checkout <tag>`.
 
-On Windows use `py -3.12 -m venv .venv`, `.venv\Scripts\pip` and `.venv\Scripts\mkdocs`. The app window uses Edge WebView2, which ships with Windows 10 and 11.
+### Windows
+
+Use `py -3.12 -m venv .venv`, `.venv\Scripts\pip` and `.venv\Scripts\mkdocs`. The app window uses Edge WebView2, which ships with Windows 10 and 11.
+
+### Linux
+
+The app window needs GTK or Qt with its Python package. Without them `bsep app` stops with `You must have either QT or GTK`. Run `bsep serve` and open <http://127.0.0.1:8765/cae/> in a browser. It is the same app.
+
+### Other set-ups
 
 With [uv](https://docs.astral.sh/uv/), `uv venv --python 3.12` and `uv pip install -e ".[ui,desktop,docs,dev]"` do the same.
 
@@ -84,3 +120,4 @@ The wiki pages are built with MkDocs into `site/`. After pulling new docs, build
 | Mac, Apple silicon (M2), Python 3.12 | Works: install, `bsep app`, the window and the server (2026-12-18) |
 | Windows 10/11 | Not checked yet: CoolProp, rocketcea and feos wheels, and the app window |
 | Mac, Intel | Not checked yet |
+| Linux, x86, Python 3.12 | Works: install, wiki, commands, and `bsep serve` with a browser (2026-12-22). `bsep app` needs GTK or Qt, see below |

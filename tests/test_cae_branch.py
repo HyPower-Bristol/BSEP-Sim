@@ -1,0 +1,63 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Pages of the model-tree branches (issue #9): every branch has one, and what it names exists. tests/ui opens each in a browser and checks
+its input rows."""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+WEB = Path(__file__).resolve().parents[1] / "bsep_sim" / "web"
+JS = WEB / "cae" / "js"
+SRC = {p.name: p.read_text(encoding="utf-8") for p in JS.glob("*.js")}
+
+
+@pytest.fixture(scope="module")
+def data():
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    src = SRC["branch.js"]
+    view = src[src.index("  const V = "):src.index("  const css = ")]
+    js = (f"const ST = require({json.dumps(str(JS / 'state.js'))}), C = {{}};" + view
+          + "console.log(JSON.stringify({view: VIEW, tree: ST.TREE}))")
+    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+
+
+def test_every_branch_has_a_page(data):
+    ids = {k["id"] for g in data["tree"] for k in g["kids"]}
+    more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
+    assert {"2.7", "6.5", "6.6", "6.7"} <= more
+    ids |= more
+    assert ids - {"9.6"} == set(data["view"])      # 9.6 CAD parts opens a page of its own (cad.js)
+
+
+def test_pages_name_cards_and_wiki_pages_that_exist(data):
+    everything = "\n".join(SRC.values())
+    wiki = set(re.findall(r"^  '([^']+)': \[", (WEB / "js" / "wikimap.js").read_text(encoding="utf-8"), re.M))
+    for node, v in data["view"].items():
+        assert v["wiki"] and all(w in wiki for w, _ in v["wiki"]), node
+        for sec in v["secs"]:
+            assert f"'{sec}'" in everything.replace(SRC["branch.js"], "") or f'"{sec}"' in everything, (node, sec)
+
+
+def test_a_branch_page_opens_at_the_top():
+    """A branch page holds only its own cards. Scrolling to the card pushed the menus out of the window."""
+    assert "C.branchShown = () => !!css.textContent" in SRC["branch.js"]
+    goto = SRC["main.js"][SRC["main.js"].index("C.gotoStage = "):]
+    assert "if (sec && !(C.branchShown && C.branchShown())) setTimeout" in goto[:goto.index("\n  };")]
+
+
+def test_feed_branches_say_what_they_need():
+    """7.4 to 7.7 were blank on their own while the design had no feed system."""
+    feed = SRC["st_feed.js"]
+    empty = feed[feed.index("if (!fs) {"):feed.index("q('#fsRun').disabled = false")]
+    for host in ("g", "q('#fsBurn')", "q('#fsEv')", "q('#fsTrap')"):
+        assert host in empty[empty.index("[g,"):empty.index("].forEach")], host
+    assert "x.innerHTML = C.needFeed()" in empty
+    assert "#fsAdd, [data-fsadd]" in feed
+    for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
+        assert re.search(r"if \(!fs\) (return off\(|\{ \w\.innerHTML = )C\.needFeed\(", SRC[name]), name

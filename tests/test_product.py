@@ -142,6 +142,7 @@ def test_band_not_applicable_without_alcohol_jacket():
 
 
 # --- injector -------------------------------------------------------------------------------------------------------
+@pytest.mark.needs_data
 def test_injector_resize_holds_the_design_pressure_drops():
     """design.size on the demo design point: the friction drop of each circuit is the configured dp/Pc times Pc, and the
     worst residual case follows the square law in the discharge coefficient."""

@@ -11,11 +11,12 @@ import yaml
 from pydantic import ValidationError
 
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.textio import EXAMPLES, TABLES, WORK, in_data, input_file
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = WORK
 DESIGNS = ROOT / "designs"
 RUNS = ROOT / "runs"
-CONFIGS = ROOT / "configs"
+CONFIGS = EXAMPLES
 DATA = ROOT / "data"
 
 MAX_BYTES = 1_000_000
@@ -69,6 +70,8 @@ def _steps(path):
 
 def normalise(d):
     """A single cooling mapping becomes a one-item list (the schema accepts both)."""
+    if not isinstance(d, dict):
+        raise InputError([dict(path="config", message="expected an object with the design's blocks")])
     d = copy.deepcopy(d)
     if isinstance(d.get("cooling"), dict):
         d["cooling"] = [d["cooling"]]
@@ -86,6 +89,8 @@ def set_path(d, path, value):
             if not isinstance(s, int) or not -len(cur) <= s < len(cur):
                 raise InputError([dict(path=path, message=f"index {s} out of range")])
             cur = cur[s]
+        elif not isinstance(cur, dict):
+            raise InputError([dict(path=path, message="goes through a value that has no fields")])
         else:
             if s not in cur or cur[s] is None:
                 cur[s] = [] if isinstance(nxt, int) else {}
@@ -98,6 +103,8 @@ def set_path(d, path, value):
             cur.append(value)
         else:
             cur[last] = value
+    elif not isinstance(cur, dict):
+        raise InputError([dict(path=path, message="goes through a value that has no fields")])
     else:
         cur[last] = value
 
@@ -113,6 +120,9 @@ def merge(d, patch):
 def apply_patch(base, patch=None, merge_patch=None):
     """patch: {dotted.path: value} (value None clears an optional field; a path ending in an index appends or sets).
     merge_patch: nested mapping merged into the config."""
+    for name, p in (("patch", patch), ("merge", merge_patch)):
+        if p is not None and not isinstance(p, dict):
+            raise InputError([dict(path=name, message="expected an object")])
     check_size(patch or {})
     check_size(merge_patch or {})
     d = normalise(base)
@@ -144,10 +154,11 @@ def server_checks(d):
         v = (d.get(a) or {}).get(b) if isinstance(d.get(a), dict) else None
         if isinstance(v, str):
             try:
-                p = (ROOT / v).resolve()
-                if DATA.resolve() not in p.parents:
+                p = input_file(v, working_dir=False)
+                shipped = (TABLES / "gas_side").resolve() in p.resolve().parents
+                if not in_data(p) and not shipped:
                     errs.append(dict(path=path, message="must be an existing file inside the repository data/ folder"))
-                elif not p.is_file() and (DATA / "r2s_drive").resolve() in p.parents:
+                elif not p.is_file() and (DATA / "r2s_drive").resolve() in p.resolve().parents:
                     pass    # team-private test data, absent from the public repository; the run that reads it says so
                 elif not p.is_file():
                     errs.append(dict(path=path, message="must be an existing file inside the repository data/ folder"))

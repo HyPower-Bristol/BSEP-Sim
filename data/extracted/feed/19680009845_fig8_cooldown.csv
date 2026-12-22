@@ -1,0 +1,34 @@
+# source: Steward, Smith and Brennan, "Cooldown Time for Simple Cryogenic Pipelines", NASA CR-91256, National Bureau of Standards, 1967, NTRS 19680009845
+# page: PDF p.20 (printed p.20), Figure 8, subcooled liquid nitrogen in a vacuum-insulated copper line, 0.625 in bore, 0.75 in outside
+# method: read from a 300 dpi page image. Reading error about 2 s and 1 psi. Overlapping symbols near 75 psig are read as a group
+# units: length ft, driving pressure psig, time s
+length,pressure,time
+200,24,226
+200,24,193
+200,37,207
+200,37,170
+200,37,160
+200,37,155
+200,37,150
+200,50,128
+200,50,119
+200,50,115
+200,50,112
+200,62.5,102
+200,62.5,99
+200,75,85
+200,75,81
+200,75,78
+200,75,76
+200,75,73
+150,25,164
+150,25,166
+150,50,100
+150,50,91
+150,75,67
+82,25,75
+82,50,48
+82,75,31
+25,25,24
+25,50,20
+25,75,14

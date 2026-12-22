@@ -1,0 +1,44 @@
+# source: Heller, Reliability of Carbon-Carbon Rocket Motor Nozzles vol. 1 (1992), ADA257459; NASA TM-4787 (1997), NTRS 19970041399
+# condition: two-dimensional woven carbon-carbon plate, two densification cycles, uncoated (strength, modulus, density); T-300 3k hybrid densified panel (conductivity, expansion)
+# how read: tables from the archive.org text of the report and the page images of TM-4787; the weaker fill direction is used for both wall directions
+# gaps: hot strength (carried from room temperature on the statement of NASA SP-8115); oxidation; interlaminar strength is not checked
+property,T_K,value,unit,source,page_or_table,notes
+density,294.26,1515,kg/m3,"Heller, Reliability of Carbon-Carbon Rocket Motor Nozzles vol. 1 (1992), ADA257459",Description of the materials,specific density 1.51 to 1.52
+poisson_ratio,294.26,0.048,-,"Heller, Reliability of Carbon-Carbon Rocket Motor Nozzles vol. 1 (1992), ADA257459","Table 2, fill, tension",0.203 in fill compression
+E,294.26,8.19097,GPa,"Heller, Reliability of Carbon-Carbon Rocket Motor Nozzles vol. 1 (1992), ADA257459","Table 2, fill, tension","mean of 6, standard deviation 0.277 Mpsi; warp 2.140 Mpsi"
+E,672.04,7.21881,GPa,"Heller, Reliability of Carbon-Carbon Rocket Motor Nozzles vol. 1 (1992), ADA257459","Table 1, 1F, DMA","mean of 5, standard deviation 0.187 Mpsi"
+UTS,294.26,38.8726,MPa,"Heller, Reliability of Carbon-Carbon Rocket Motor Nozzles vol. 1 (1992), ADA257459","Table 2, fill, tension","mean of 6, standard deviation 0.219 ksi; warp 13.416 ksi"
+UCS,294.26,38.9692,MPa,"Heller, Reliability of Carbon-Carbon Rocket Motor Nozzles vol. 1 (1992), ADA257459","Table 2, fill, compression","mean of 14, standard deviation 0.686 ksi; warp 8.298 ksi"
+thermal_conductivity_T300,296,5.534,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,397,7.043,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,480,7.055,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,577,7.407,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,675,7.118,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,781,6.818,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,882,6.658,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,991,6.511,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,1093,7.088,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,1185,6.999,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,1280,6.999,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,1516,7.013,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,1720,7.138,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+thermal_conductivity_T300,1937,7.298,W/(m K),"NASA TM-4787 (1997), NTRS 19970041399","Table 4, through the thickness","T-300 3k hybrid densified panel, 1575 kg/m3"
+specific_heat,296,690,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,397,983,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,480,1176,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,577,1351,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,675,1487,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,781,1597,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,882,1678,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,991,1744,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1093,1793,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1185,1829,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1280,1859,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1516,1919,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1720,1962,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+specific_heat,1937,2006,J/(kg K),"NASA TM-4787 (1997), NTRS 19970041399",Table 4,evaluated by the source from its fit to graphitic-material data (Touloukian vol. 5)
+CTE_inplane_T300,1366,0.56,1e-6/K,"NASA TM-4787 (1997), NTRS 19970041399","printed p.2, from NASA TP-2734","in-plane value for T-300 carbon-carbon, 811 to 1366 K"
+emissivity,1700,0.76,-,"NASA TP-3293 (1992), NTRS 19930006341",text p.6,"mean total normal value of the flown inner surface, 1350 to 2150 K, which the source finds equal to uncoated carbon-carbon"
+E_carried,2200,7.21881,GPa,"NASA SP-8115 (1975) printed p.50, NTRS 19760013126",sec 2.2.2.1,lower bound: structural properties of carbon/carbon and of polycrystalline graphite improve with temperature up to the 3500 to 4500 F range
+UTS_carried,2200,38.8726,MPa,"NASA SP-8115 (1975) printed p.50, NTRS 19760013126",sec 2.2.2.1,lower bound: structural properties of carbon/carbon and of polycrystalline graphite improve with temperature up to the 3500 to 4500 F range
+UCS_carried,2200,38.9692,MPa,"NASA SP-8115 (1975) printed p.50, NTRS 19760013126",sec 2.2.2.1,lower bound: structural properties of carbon/carbon and of polycrystalline graphite improve with temperature up to the 3500 to 4500 F range

@@ -86,12 +86,6 @@ def dlncstar_dlnR(of, cstar_of, rel_step=0.01):
     return (math.log(cstar_of(of + h)) - math.log(cstar_of(of - h))) / (math.log(of + h) - math.log(of - h))
 
 
-def injector_exponent(mdot_of_dp, dp, rel_step=1e-3):
-    """a = dln mdot/dln dP of an injector circuit; mdot_of_dp is a callable (e.g. wraps swirl.analyze)."""
-    h = dp * rel_step
-    return (math.log(mdot_of_dp(dp + h)) - math.log(mdot_of_dp(dp - h))) / (math.log(dp + h) - math.log(dp - h))
-
-
 @dataclass(frozen=True)
 class Gains:
     A_o: float
@@ -184,10 +178,6 @@ def single_lag_critical_tau(K, theta_g):
     return (math.pi - math.atan(wth)) / w
 
 
-def single_lag_frequency_for_tau(theta_g, tau):
-    return single_lag_neutral(theta_g, tau)[1]
-
-
 # ---------------------------------------------------------------------------------------------------------
 # double dead time neutral curve (Wenzel-Szuch): fuel gain at neutral stability vs oscillation frequency
 # ---------------------------------------------------------------------------------------------------------
@@ -223,6 +213,18 @@ def neutral_points(A_o, theta_g, sigma_m, sigma_vo, sigma_vf, w_max=None, n=2000
 # ---------------------------------------------------------------------------------------------------------
 # conditional criterion with a total combustion lag
 # ---------------------------------------------------------------------------------------------------------
+
+MATTHEWS = dict(propellant="LOX/ethanol", injector="unlike doublet", source="Matthews, NASA SP-194 Fig 6.2.2a, 21 to 41 bar")
+
+
+def lag_match(oxidizer, fuel, fuel_water, injector_type):
+    """(applies, description) of the held Matthews lag for an engine. It applies to LOX with neat ethanol through unlike doublets only."""
+    ok = oxidizer == "LOX" and fuel == "ETHANOL" and not fuel_water and injector_type == "unlike_doublet"
+    mine = f"{oxidizer}/{fuel}" + (f" with {fuel_water:.0%} water" if fuel_water else "")
+    kind = str(injector_type).replace("_", " ") if injector_type else "injector of no stated type"
+    lag = f"{MATTHEWS['propellant']}, {MATTHEWS['injector']} ({MATTHEWS['source']})"
+    return ok, f"lag measured on {lag}" + ("" if ok else f"; this engine: {mine}, {kind}")
+
 
 def total_lag_matthews(pc, allow_extrapolation=False):
     """Total combustion time lag [s] of LOX/ethanol from the three Matthews points (log-log interpolation).

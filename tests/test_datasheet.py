@@ -150,8 +150,26 @@ def test_the_rank_follows_the_table(tmp_path, monkeypatch):
     assert D._rank("Peak hot-wall T, bare", D._ranks()) == "2 H01" and D._rank("Chamber pressure Pc", D._ranks()) == "-"
     monkeypatch.setattr(D, "FEATURES", tmp_path / "none.csv")
     assert D._rank("Peak hot-wall T, bare", D._ranks()) == "? H01"
-    with pytest.raises(KeyError, match="no feature row"):
-        D._rank("Something new", {})
+    assert D._rank("Something new", {}) == "?"
+
+
+def test_a_long_check_wraps_and_bold_text_stays_in_its_column():
+    """"NOT A CLEAR PASS" with its reason made its column so wide that the sheet took two pages, and the bold status was wrapped with the width of thin text."""
+    from bsep_sim.report import pdf
+    assert ".st.ck{white-space:normal}" in D.CSS
+    pg = pdf.Pages("t", "f", landscape=True)
+    pg.W = 3.0
+    pg.table(["a", "b", "c"], [["x" * 5, "not compared with a test", "y " * 60]], status_col=1, size=5.3, pad=0.016)
+    shown = [t for t in pg.ax.texts if t.get_text().startswith("not compared")][0]
+    room = [t for t in pg.ax.texts if t.get_text().startswith("y ")][0].get_position()[0] - shown.get_position()[0]
+    assert max(pg.meas.width(x, 5.3, "bold") for x in shown.get_text().split("\n")) <= room
+
+
+def test_every_row_that_the_sheet_can_have_names_its_feature():
+    """Read from the code, so that a new row without a feature is found although no example shows it."""
+    code = (ROOT / "bsep_sim/report/datasheet.py").read_text(encoding="utf-8")
+    names = re.findall(r'(?:add\("[A-Z][a-z]+", |wall_row\()f?"([^"]+)"', code) + ["Fuel flow", "Oxidiser flow", "Smallest channel dimension", "Minimum rib between channels", "Liner thickness, minimum"]
+    assert len(names) > 28 and [n for n in names if n != "{nm} flow" and D._rank(n, {}) == "?" ] == []
 
 
 @pytest.mark.parametrize("name", [p.stem for p in sorted((ROOT / "configs").glob("*.yaml")) if "flight" not in p.stem])

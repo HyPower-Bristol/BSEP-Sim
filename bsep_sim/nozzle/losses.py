@@ -101,6 +101,17 @@ def boundary_layer(contour, mdot, mu0, gamma, tw_over_t0, n=2000):
     return BoundaryLayer(x, m, theta, ds, float(theta[-1]), float(ds[-1]), float(theta[it]), float(ds[it]))
 
 
+def displaced_contour(contour, bl):
+    """The wall to draw so that the core flow sees `contour`: every point moved out by the displacement thickness, measured normal to the
+    wall, r + delta* / cos(wall angle) at the same x. A negative displacement (strongly cooled wall) moves it in. The throat radius is
+    that of the drawn wall."""
+    from bsep_sim.geometry.contour import Contour
+    x, r = np.asarray(contour.x, float), np.asarray(contour.r, float)
+    cos = 1.0 / np.sqrt(1.0 + np.gradient(r, x) ** 2)
+    out = r + np.interp(x, bl.x, bl.delta_star) / cos
+    return Contour(x=x, r=out, r_t=float(out.min()), x_injector=contour.x_injector, x_exit=contour.x_exit, segments=contour.segments)
+
+
 def bl_thrust_coefficient_loss(contour, bl, pc, of, gamma, dfh_source, frozen, prop):
     """Specific-impulse-basis thrust coefficient decrement from Powell A-1 (module docstring), per unit real mass flow:
     CF_real = CF_vac(eps') - 2 pi r_e cos(a_e) (rho_e u_e^2 theta_e - p_e delta*_e) / (p_c A_t'),  A_t' = pi (r_t - delta*_t)^2,

@@ -3,6 +3,7 @@
 """BSEP-Sim as a desktop window: runs the live server in a child process and shows /cae in a native web view (pywebview)."""
 from __future__ import annotations
 
+import http.client
 import json
 import os
 from pathlib import Path
@@ -32,8 +33,8 @@ def _wait(url, proc, timeout=120.0, ok=None):
             with urllib.request.urlopen(url, timeout=2) as r:
                 if ok is None or ok(json.loads(r.read().decode("utf-8", "replace") or "{}")):
                     return
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError, http.client.HTTPException):
+            pass        # HTTPException: while nothing listens, the system can connect the client to its own port, and it reads its own request
         time.sleep(0.3)
     raise RuntimeError(f"the BSEP-Sim server did not answer within {timeout:.0f} s")
 
@@ -104,8 +105,8 @@ def run(page="/cae/", workers=2, port=None):
                 js("step(2)")
                 js("step(3)")
                 window.load_url(base + page)
-            except RuntimeError as e:
-                js("fail(%s)" % json.dumps(str(e)))
+            except Exception as e:      # noqa: BLE001 - shown on the splash screen, which would stay up without a word
+                js("fail(%s)" % json.dumps(str(e) if isinstance(e, RuntimeError) else f"{type(e).__name__}: {e}"))
 
         webview.start(boot)
     finally:

@@ -1,138 +1,130 @@
-# Design report (`bsep report`)
+---
+no_source: "the page describes a file that the software writes"
+facts:
+  Gives: One HTML file with every result, chart, check, warning and input of a design, and the data behind them
+  features: [V01, V02, V07]
+  Command line: "`bsep report`, `bsep datasheet`"
+  Time: About a minute, or a few seconds with `--quick`
+  Code: "`bsep_sim/report/`, `bsep_sim/engine/band.py`, `bsep_sim/engine/provenance.py`, `bsep_sim/injector/design.py`"
+---
+# Design report
 
-Flags in the report text are passed through `bsep_sim/plain.py`, which turns code names and capitals into plain words. The meaning and every warning stay.
+The report writes up a finished design. It collects what the stages show into one file that opens in any browser, so you can send it to someone who does not have the software. It adds no model of its own.
 
-One command turns an engine config into a design report:
+<figure markdown>
+![First page of the design report of the demo engine](../img/app/report.webp)
+<figcaption>The top of the report for the demo engine.</figcaption>
+</figure>
+
+## Make one
+
+In the app, open **Report** on the Results tab and press **Build the report**. From the command line:
 
 ```bash
-bsep report configs/demo_3kN_40bar.yaml          # runs/demo_3kN_40bar_report/
-bsep report CONFIG --quick                       # no residual band, no transient (seconds, not a minute)
+bsep report configs/demo_3kN_40bar.yaml            # full report
+bsep report configs/demo_3kN_40bar.yaml --quick    # without the heat-load band and the start-up
+bsep report configs/demo_3kN_40bar.yaml --pdf      # also as PDF
 ```
 
-The UI's Report tab runs the same code on the Engine-tab config and shows the page in place.
+The files go to `runs/NAME_report/`.
 
-The report adds no physics. Each section calls the product function that owns its numbers. The only judgements it makes are in the design-checks table: there it compares a result with a limit stated by the config or by the model that produced the result, and names which.
+## Sections
 
-| Code | Role |
-|---|---|
-| `bsep_sim/report/collect.py` | `build(cfg)`: runs everything. The transient runs in a background process while the residual band runs its grid in parallel. |
-| `bsep_sim/report/document.py` | Lays the results out as blocks, then renders them to HTML (self-contained, inline SVG) and to Markdown (figures as files). Also holds the checks table. |
-| `bsep_sim/report/figures.py` | Matplotlib figures in one house style. |
-| `bsep_sim/engine/band.py` | Residual band. |
-| `bsep_sim/injector/design.py` | Injector sizing at the design point. |
-| `bsep_sim/engine/analysis.py` | `startup_stress`, `shutdown_study`, and `analyze(gas_scale=)`. |
+| | Section | What it holds |
+|---:|---|---|
+| 1 | Design checks | every limit with its value, its source and a verdict |
+| 2 | Performance | chamber conditions, c\*, specific impulse, separation margin and throat flow |
+| 3 | Geometry | contour and main dimensions |
+| 4 | Cooling | wall and coolant temperature, heat flux and pressure along the engine |
+| 5 | Residual band | what the errors seen on other engines would mean for this one, see below |
+| 6 | Structures | stress and yield along the engine, or the reason it could not be assessed |
+| 7 | Feed budget | pressure needed and spare on each side |
+| 8 | Injector | element sizes, the effect of the known errors in flow, and the chug screen |
+| 9 | Transient | temperatures through start-up, firing and shutdown |
+| 10 | Verification status | how each model has been checked |
+| 11 | All flags | every warning, most serious first |
+| 12 | Inputs and provenance | the full design, the software version and the time |
+
+Read the checks first and the flags second. A design with every check passed can still carry a warning that a model was used outside its data.
+
+If the design has no limit for something, the check says so and gives no verdict. A yield factor below 1 is marked for review, because a cooled wall normally yields.
 
 ## Output folder
 
 | File | Content |
 |---|---|
-| `report.html` | The report: one file, with no external assets. |
-| `report.md`, `figures/*.svg` | The same content as Markdown. |
-| `config.yaml` | The config as validated, with every default filled in. |
-| `data/summary.json`, `flags.txt`, `manifest.json`, `contour.csv`, `stations.csv` | The `bsep run` folder. |
-| `data/transient.csv`, `transient_summary.json`, `transient_flags.txt` | The `bsep transient` files. |
-| `data/band.csv`, `band_grid.csv` | Residual band: one row per held residual, and the grid behind it. |
-| `data/startup_stress.csv` | Structures screen at each start-up snapshot. |
-| `data/injector.json` | Injector sizing, the re-size and the held Cd residuals. |
-| `data/verification.csv` | The verification registry at report time. |
-
-## Sections
-
-1. **Design checks.**
-    - Nozzle attached at sea level (Schmucker).
-    - Hot wall inside the liner's conductivity data.
-    - Coolant CHF margin, when the coolant is subcritical.
-    - Steady yield SF against `structures.required_sf_yield`, if set. With no required value, an SF below 1 is shown as REVIEW and nothing is assumed.
-    - LCF life against `required_cycles`.
-    - Feed margins and flow limits (feed block).
-    - Whether the design relies on the residual (section 5).
-    - Transient bulk boiling and wall superheat.
-    - Start-up yield.
-    - Fuel margin at the worst held swirl Cd residual.
-    - Chug.
-    - Registry status counts.
-2. **Performance:** CEA at Pc and O/F, delivered c* and Isp, nozzle separation and throat Cd ([engine API](engine-api.md)).
-3. **Geometry:** contour figure and main dimensions.
-4. **Cooling:**
-    - a table per circuit;
-    - wall and coolant temperatures, with the residual band shaded and the liner data and structures table limits drawn;
-    - heat flux and coolant pressure.
-5. **Residual band** (below).
-6. **Structures:** the steady station screen ([structures](structures-chamber.md)), or the reason it has no margin, for example a wall outside the material tables.
-7. **Feed budget:** required interface pressure and margin per propellant.
-8. **Injector** (below).
-9. **Transient:**
-    - start-up, firing and shutdown of circuit 0 ([transient regen](transient-regen.md), [sequence API](engine-sequence-api.md)), then the start-up stress (below);
-    - with no `transient` block, the schema-default ramp, stated in the report.
-10. **Verification status:** the whole [registry](../verification/registry.md).
-11. **All flags:** sorted red, then amber, then information.
-12. **Inputs and provenance:** config path, Python version, time, the record below and the full validated config.
+| `report.html` | the report, in one file |
+| `report.md`, `figures/*.svg` | the same as Markdown with separate figures |
+| `config.yaml` | the design with every default filled in |
+| `data/summary.json`, `flags.txt`, `stations.csv`, `contour.csv` | the files of `bsep run` |
+| `data/transient.csv`, `transient_summary.json` | the files of `bsep transient` |
+| `data/band.csv`, `band_grid.csv` | the residual band |
+| `data/startup_stress.csv` | stress at each moment of the start |
+| `data/injector.json` | element sizes and the errors held for them |
+| `data/verification.csv` | the verification registry on that day |
+| `data/manifest.json` | the record below |
 
 ## Record kept with each result
 
-`bsep_sim/engine/provenance.py` builds it. `data/manifest.json` holds all of it, for `bsep run` as well as `bsep report`.
+`manifest.json` lets you repeat a result later, or find out why it changed. `bsep run` writes it too.
 
-| Key | Content |
+| Key | What it holds |
 |---|---|
-| `code` | Package version, git revision, and `changed`, which is true when tracked code or data differ from that revision. Without a checkout of its own the revision is `no git`. |
-| `data` | SHA-256 over the name and content of every table in `data/extracted`, `data/gas_side` and `data/external`, with the file count. Line endings do not affect it. |
-| `config_sha256`, `config` | SHA-256 of the validated config with every default filled in, and the config itself. |
-| `input_files` | Name and SHA-256 of a ratio table or measured start profile the config points to, found in the same place the model reads it from. |
-| `packages` | Versions of the numerical packages. |
-| `registry` | Status of every verification registry check when the run was written. |
+| `code` | version of the software, git revision, and whether the code or data had been changed since that revision |
+| `data` | a checksum (SHA-256) over the name and content of every table in `bsep_sim/tables`, with the number of files. Line endings do not change it |
+| `config`, `config_sha256` | the design with every default filled in, and its checksum |
+| `input_files` | checksums of a heat-load table or measured start profile that the design uses |
+| `packages` | versions of the numerical packages |
+| `registry` | status of every verification check on that day |
 
 ## PDF and datasheet
 
-`bsep report CONFIG --pdf` (or `--format html,pdf`) also writes `report.pdf`: A4 portrait, the same blocks as the HTML in the same order (checks table with the silica row and the RELIES ON LAYER status, units, flags, config). Only matplotlib's PDF backend is installed, so the PDF is drawn directly, not printed from HTML: text and tables are vector with embedded fonts, the figures are placed as 300 dpi images of the same matplotlib figures. `bsep datasheet CONFIG -o file.pdf`, or `bsep report CONFIG --datasheet`, writes the one-page datasheet (HTML and PDF); see [sensitivity, presets, datasheet](sensitivity-presets.md).
+`--pdf` writes `report.pdf` with the same content on A4 pages. Its text can be searched and copied, and its figures are images.
+
+`bsep datasheet`, or `--datasheet` on the report, gives one landscape page with the main numbers, a drawing and the status of each number. [Sensitivity, presets and datasheet](sensitivity-presets.md#datasheet) describes it.
 
 ## Residual band
 
-The regen march has been run blind on R2S 2026 engines that fired (aggregate results are in the verification registry). On every fire with a measurement it over-predicted the coolant temperature rise. `band.held_residuals()` reads those residuals, dT_pred/dT_meas (min and max over the solved rows), from the internal blind-run tables through registry entry `r2s26_steady`. No residual is typed into the code.
+The [cooling march](regen-cooling.md) predicted too much coolant heating on every fired engine it was compared with, by 1.31 to 3.10 times on four engines from 2026. The band shows what the wall temperature would be if the same error applied here.
 
-The method:
-1. The engine is re-analysed with the Bartz constant multiplied by s, at s = 1, 0.6, 0.4, 0.3, 0.2 and 0.12, in parallel.
-2. For each held residual k, s is interpolated so that circuit 0's predicted coolant rise is 1/k of the as-built rise. The residual is matched in the quantity it was measured in.
-3. T_wg, T_wc and the structures margins are read at that s. A margin is given only when both bracketing grid points are inside the material tables.
-4. **Threshold, one number.** The residual at which peak T_wg reaches the upper edge of the configured tensile table. Above that edge the structures screen has no allowable. For the demo engine it is 1255 K, `wrought_Haynes_plate`.
-    - The gas scale is interpolated between the two computed grid points that bracket the edge. The coolant rise is read at that scale.
-    - When the report runs the transient, it runs a second transient at the steady-threshold scale. That transient's start-up overshoot (firing peak minus steady T_wg) is subtracted from the edge, and the threshold is interpolated again.
-    - The overshoot is taken at the steady-threshold scale. It grows with the scale, so this slightly over-states the threshold.
-    - The design-checks row and section 5 both give this number.
+1. The engine is analysed again with the gas-side heat transfer scaled down in steps.
+2. For each error in the held range, the scale is found at which the predicted coolant temperature rise is lower by that factor.
+3. The wall temperature and the stress margins are read at that scale.
 
-    The demo engine (`configs/demo_3kN_40bar.yaml`) stays inside the 1255 K edge as built, with a peak T_wg of 1163 K, so the report gives the held band of 1.31 to 3.10 and no threshold. A typical LOx-led stand start adds a larger start-up overshoot than the schema-default ramp, so the start profile matters and the report states which one it used.
+The report also looks for the one error at which the hot wall would just reach the end of the strength data. If the design passes only because of such an error, the check reads **RELIES ON RESIDUAL**. The demo engine stays under 1,255 K without any reduction, so it does not need one.
 
-**Assumptions.** The scale is uniform along the wall. CR-171714 shows Bartz over-predicting more away from the throat, so throat values at a given residual are optimistic.
+The band is a range of errors seen on other engines. It does not state an uncertainty for this one, and it must not be used as a correction. It assumes that the error is the same along the whole wall. Published calorimeter data show a larger error away from the throat, so the throat temperature at the lower end of the band is probably too low.
 
-**What the band is not.** It is not a correction and not an uncertainty. A design that needs the residual to survive is not supported by the unmodified model (a stated design rule). The check is reported as RELIES ON RESIDUAL.
-
-The band applies only to an alcohol-cooled circuit 0, the coolant the residuals were held on.
+The band applies only to engines cooled with an alcohol, because that is what the fired engines used.
 
 ## Injector
 
-`injector.design.size(res)` takes the analysed design point:
-- LOx and fuel flows, with any film flow excluded;
-- Pc and dP/Pc from the feed block;
-- the fuel temperature at the jacket outlet if fuel-cooled, else `operating.fuel_T`;
-- LOx at 90.17 K or `operating.ox_T`.
-
-It sizes ox-centred bi-swirl coaxial elements with these calls:
-- inner LOx swirler: `swirl.size`, inviscid, at the given cone angle;
-- outer fuel swirler: `swirl.size_outer_stage_fixed_core`, around the LOx post plus `t_post`.
-
-The friction model then gives the delivered Cd and dP. With `resize_to_friction`, each swirler is scaled geometrically until the friction dP equals the design dP. `tests/test_product.py` locks that equivalence.
-
-The held swirl Cd residuals come from registry entry `swirl_cd`: the E4 CdA mean and the Ahn & Lee friction minimum and maximum. For each, the report gives dP (1 + r)² at fixed flow and the fuel feed margin left. These are residuals as the data give them, not an uncertainty.
-
-The chug screen is Wenzel-Szuch, unconditional criterion only.
-
-Element choices are inputs (`injector` block). The cone angle and inlet counts default to the E4 heritage values. `n_elements` and `t_post` have no default.
+The injector section sizes the elements at the design point with the same code as the [Injector stage](../guide/injector.md). It then works out the extra pressure needed if the flow coefficient is wrong by as much as on the elements that were tested with water, and what spare fuel pressure that leaves.
 
 ## Start-up stress and shutdown
 
-- **`analysis.startup_stress(res, run)`.** The steady station screen ([structures](structures-chamber.md)) at each transient output time from Pc ≥ 30 % of nominal to cut-off. It uses the transient's own temperatures, coolant pressure and closeout node, so the closeout lag enters the mismatch membrane, and scales the steady gas pressure by Pc(t). The cycle definition is the steady screen's. A snapshot outside the material tables is reported as such and never extrapolated. CLI: `bsep transient CONFIG --stress`.
-- **`analysis.shutdown_study(res, lags, holds)`.** Runs the transient for each fuel lag and each jacket-outlet hold `transient.p_hold`: a floor on the outlet pressure from a back-pressure or relief element. It reports the post-cut-off peaks and boiling. CLI: `bsep shutdown CONFIG --lag 0 2 4 --hold 1.01325 20 40`.
-- **Not modelled.** The hold element's relief behaviour and the pressure rise of trapped liquid are not modelled (flagged).
+The start-up section applies the [stress screen](structures-chamber.md) at each moment of the calculated start, using the temperatures at that moment. The closeout is still cold when the liner is already hot, so the stress can be higher than in steady firing. A moment outside the material data is reported and left out.
 
-## Parallel CEA
+Two commands do the same on their own.
 
-rocketcea runs the Fortran CEA through files in one data directory. Processes that ran CEA at the same time overwrote each other's files, and the error was "Fortran runtime error: End of file". `thermochem/cea.py` now gives each process its own copy under the temp directory and removes those of processes that have exited. This fixes the band, the report and any study script that uses a process pool.
+```bash
+bsep transient configs/demo_3kN_40bar.yaml --stress
+bsep shutdown configs/demo_3kN_40bar.yaml --lag 0 2 4 --hold 1.01325 20 40
+```
+
+The second runs the shutdown for each delay in closing the fuel, in seconds, and each pressure held at the jacket outlet, in bar. It reports the hottest wall after cut-off and whether the fuel boils. The pressure of liquid trapped in a closed jacket is not part of it. The [Structure stage](../guide/structure.md#trapped-liquid) covers that.
+
+<a id="parallel-cea"></a>
+## For developers
+
+| Code | What it does |
+|---|---|
+| `report/collect.py` | `build(cfg)` runs everything the report needs |
+| `report/document.py` | lays the results out and writes HTML and Markdown |
+| `report/figures.py` | the figures |
+| `report/pdf.py`, `report/datasheet.py` | the PDF and the one-page datasheet |
+| `engine/band.py` | the residual band |
+| `engine/analysis.py` | `startup_stress`, `shutdown_study` |
+| `plain.py` | turns code names in the warnings into plain words |
+
+The CEA program reads and writes files in one folder. `thermochem/cea.py` gives each process its own copy, so several can run at once.

@@ -21,7 +21,7 @@ import numpy as np
 
 STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn", "not compared with a test": "warn"}
 HEAD_ENGINE, HEAD_MODEL = "This engine", "Evidence for the model (1 to 5)"
-CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info"}
+CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info", "NOT": "warn"}
 LEGEND = ("input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
           "validated: compared with a measurement of this engine, residual stated (none yet).  not compared with a test: UNVALIDATED, a model result with no measurement on this engine.  "
           "Evidence for the model: how well the model has been checked in general, on other engines or by calculation, 5 validated, 4 verified, 3 works unchecked, 2 partial, with its row in docs/status. "
@@ -30,7 +30,7 @@ FEATURES = Path(__file__).resolve().parents[2] / "docs/status/features.csv"
 # start of the quantity -> the feature row of the model that gives it ("" = a value of the design file)
 FEATURE = {"Thrust, sea level, ideal": "", "Thrust, sea level, delivered": "E07", "Isp, sea level, delivered": "E07", "Isp, sea level": "L01", "Chamber pressure": "", "O/F": "", "Total propellant flow": "E01",
            "Fuel flow": "E01", "Oxidiser flow": "E01", "Throat diameter": "E01", "Exit diameter": "E04", "Engine length": "E04", "Characteristic length": "",
-           "Peak hot-wall T": "H01", "Coolant outlet": "H01", "Jacket pressure drop": "H01", "Peak hot-wall heat flux": "H01", "Fuel pressure margin": "E14", "Oxidiser pressure margin": "E14",
+           "Peak hot-wall T": "H01", "Coolant Reynolds number": "H01", "Coolant outlet": "H01", "Jacket pressure drop": "H01", "Peak hot-wall heat flux": "H01", "Fuel pressure margin": "E14", "Oxidiser pressure margin": "E14",
            "Min yield": "S01", "Minimum yield": "S01", "Hot-face Melan": "S01", "Wall LCF": "S03", "Smallest channel": "C05", "Minimum rib": "C05", "Liner thickness": "C05",
            "Dry mass": "E17", "Jacket volume": "H16"}
 
@@ -73,14 +73,14 @@ def _ranks():
 
 def _rank(quantity, ranks):
     f = next((f for start, f in FEATURE.items() if quantity.startswith(start)), None)
-    if f is None:
-        raise KeyError(f"datasheet: no feature row is named for '{quantity}'")
+    if f is None:                                               # a row without its feature is found by tests/test_datasheet.py. The sheet is still written
+        return "?"
     return "-" if not f else f"{ranks.get(f, '?')} {f}"
 
 
 def _bare_job(cfg):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine.analysis import analyze
     return analyze(cfg.model_copy(update=dict(deposit=None)))
 
@@ -104,6 +104,16 @@ def _limits(cfg):
         if isinstance(v, dict):
             prof[k] = {**prof.get(k, {}), **v}
     return lim, prof, notes
+
+
+def coolant_range(res):
+    """(lowest Reynolds number, range of the correlations used, 'NOT CHECKED ...' or None) of the coolant side, for the datasheet and the report."""
+    from bsep_sim.engine.analysis import RE_NAME, RE_RANGE
+    sm = res.summary
+    crit = ", ".join(f">= {RE_RANGE[k]:.0f} ({RE_NAME[k]})" for k in sorted({c["cfg"].correlation for c in res.circuits}))
+    n = int(sm["coolant_not_checked_stations"])
+    why = None if not n else f"NOT CHECKED at {n} of {int(sm['coolant_stations'])} stations" + (", the hottest point is one" if sm["coolant_not_checked_at_hottest"] else "")
+    return f"{sm['coolant_Re_min']:.0f}", crit, why
 
 
 def _lim(v, lo=None, hi=None, unit="", scale=1.0, ok_label="inside"):
@@ -208,20 +218,32 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         lim_h, lim_c = lim.T_wg_limit, lim.T_wg_caution
         tw = sm["T_wg_max"]
         has_dep = cfg.deposit is not None
+        from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
 
-        def wall_row(label, v, extra):
+        def wall_row(label, v, extra, of=res):
             lt, ck = _lim(v, hi=lim_h, unit="K")
             if lim_h is None:
                 lt, ck = "no hard limit held", "n/a"
             elif lim_c is not None and v > lim_c and ck.startswith("inside"):
                 ck = ck + f"; above caution {lim_c:.0f} K"
+            two, one_d = section_value(of)
+            if ck.startswith("inside") and two is not None and two > lim_h:
+                ck = f"OUTSIDE by {_g(two - lim_h, 3)} K in the 2-D section"
+            elif ck.startswith("inside") and one_d and lim_h - v < ONE_D_LOW:
+                ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low ({ONE_D_LOW_DEMO:.0f} K on the demo engine, {ONE_D_LOW:.0f} K on the LOX/methane example, no bound for other designs)"
+            if two is not None:
+                extra += f"; 2-D wall section {_g(two)} K"
             add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)
         if has_dep:
             wall_row(f"Peak hot-wall T, WITH the assumed {cfg.deposit.thickness * 1e6:.0f} um silica layer", tw, f"1-D march, gas side {gas[:60]}; layer assumed")
             if bare is not None:
-                wall_row("Peak hot-wall T, bare wall, NO silica layer", bare.summary["T_wg_max"], "same model, deposit block removed")
+                wall_row("Peak hot-wall T, bare wall, NO silica layer", bare.summary["T_wg_max"], "same model, deposit block removed", bare)
         else:
             wall_row("Peak hot-wall T (no silica layer in this design)", tw, f"1-D march, gas side {gas[:60]}")
+        if "coolant_Re_min" in sm:
+            v, crit, n = coolant_range(res)
+            add("Thermal", "Coolant Reynolds number, lowest", v, "-", "UNVALIDATED", crit, n or "inside at every station", f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm; range: NACA Report 1020 for Dittus-Boelter"
+                if "Dittus" in crit else f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm; range: the held oxygen tests")
         tout = metric("T_coolant_out_K")
         lt = lim.source.get("T_coolant_out_limit", "none held")
         add("Thermal", "Coolant outlet temperature", _g(tout), "K", "UNVALIDATED", "none held" if lim.T_coolant_out_limit is None else f"<= {lim.T_coolant_out_limit:.0f} K", "n/a",
@@ -386,10 +408,10 @@ header .k{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(
 .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px}
 table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:600;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--ink);padding:3px 5px}
 td{border-bottom:1px solid var(--rule);padding:2.5px 5px;vertical-align:top;font-size:10.5px}td.g{font-weight:600;color:var(--muted);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--ink);padding-top:7px}
-td.v{white-space:nowrap;font-weight:600}td.r{white-space:nowrap}td.s{font-size:10px;color:var(--muted)}.st{font-weight:600;font-size:9.5px;white-space:nowrap}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.info{color:var(--muted)}
+td.v{white-space:nowrap;font-weight:600}td.r{white-space:nowrap}td.s{font-size:10px;color:var(--muted)}.st{font-weight:600;font-size:9.5px;white-space:nowrap}.st.ck{white-space:normal}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.info{color:var(--muted)}
 figure{margin:0 0 6px}figure svg{width:100%;height:auto;display:block}.note{font-size:9.5px;color:var(--muted);margin:6px 0}
 footer{margin-top:8px;font-size:9.5px;color:var(--muted);border-top:1px solid var(--rule);padding-top:6px}
-@page{size:A4 landscape;margin:8mm}@media print{html{zoom:var(--fit)}body{background:#fff}main{border:0;padding:0;max-width:1620px}tr,figure{break-inside:avoid}}
+@page{size:A4 landscape;margin:8mm}@media print{html{zoom:var(--fit)}body{background:#fff}main{border:0;padding:0;max-width:1780px}tr,figure{break-inside:avoid}}
 """
 
 
@@ -404,8 +426,8 @@ def to_html(ds) -> str:
             last = r.group
         ck = r.check.split(" ")[0]
         body.append(f'<tr><td>{e(r.quantity)}</td><td class="v">{e(r.value)}</td><td class="st {STATUS_CLASS[r.status]}">{e(r.engine)}</td><td class="r">{e(r.rank)}</td>'
-                    f'<td>{e(r.limit)}<br><span class="st {CHECK_CLASS.get(ck, "info")}">{e(r.check) if r.check != "n/a" else ""}</span></td><td class="s">{e(r.source)}</td></tr>')
-    fit = 0.6 * min(1.0, 40 / (len(ds.rows) + len({r.group for r in ds.rows})))              # print scale: 40 table lines fill one A4 landscape page
+                    f'<td>{e(r.limit)}<br><span class="st ck {CHECK_CLASS.get(ck, "info")}">{e(r.check) if r.check != "n/a" else ""}</span></td><td class="s">{e(r.source)}</td></tr>')
+    fit = 0.55 * min(1.0, 40 / (len(ds.rows) + len({r.group for r in ds.rows})))              # print scale: 40 table lines fill one A4 landscape page
     figs = "".join(f"<figure>{svgs[k]}</figure>" for k in ("contour", "section", "wall"))
     notes = "".join(f'<p class="note">{e(n)}</p>' for n in caveats(ds))
     return f"""<!DOCTYPE html>
@@ -435,7 +457,7 @@ def to_pdf(ds, path):
     from bsep_sim.report.pdf import Pages
     smap = {**STATUS_CLASS, **CHECK_CLASS}
     o = ds.cfg.operating
-    for size, pad in ((6.2, 0.028), (5.9, 0.028), (5.6, 0.026), (5.3, 0.024), (5.3, 0.016), (5.1, 0.014)):
+    for size, pad in ((6.2, 0.028), (5.9, 0.028), (5.6, 0.026), (5.3, 0.024), (5.3, 0.016), (5.1, 0.014), (4.9, 0.012)):
         pg = Pages("datasheet", f"{ds.cfg.name}: BSEP-Sim datasheet, {ds.created}. No uncertainty shown: none is held.", margin=0.4, landscape=True)
         pg.text(pg.m, pg.y, "BSEP-SIM DATASHEET", 6.5, "normal", "#59636e")
         pg.text(pg.m, pg.y + 0.14, ds.cfg.name, 15, "bold")
@@ -444,7 +466,7 @@ def to_pdf(ds, path):
         pg.rule(pg.y + 0.62, "#1f2328", 1.0)
         pg.y += 0.7
         top = pg.y
-        left_w = 7.3
+        left_w = 7.65
         pg.W = left_w
         rows, cur = [], None
         for r in ds.rows:
@@ -463,7 +485,7 @@ def to_pdf(ds, path):
     y = top
     fig = pg.pages[0]
     with plt.rc_context(_style()):
-        for fn, h in ((lambda a: draw_contour(a, ds.res), 1.6), (lambda a: draw_section(a, ds.res), 1.45), (lambda a: draw_wall(a, ds), 2.35)):
+        for fn, h in ((lambda a: draw_contour(a, ds.res), 1.5), (lambda a: draw_section(a, ds.res), 1.35), (lambda a: draw_wall(a, ds), 2.2)):
             ax = fig.add_axes([(rx + 0.45) / Wp, 1 - (y + h - 0.32) / Hp, (rw - 0.6) / Wp, (h - 0.6) / Hp])
             fn(ax)
             y += h
