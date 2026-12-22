@@ -1,85 +1,217 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Draw the wiki's data figures from the repository's own files, each as a light and a dark SVG in docs/models/img/.
+"""Draw the wiki's data figures in docs/img/figures/ from the repository's own files. Run from the repository root.
 
     python docs/tools/figures.py [NAME ...]
 
-`regen-demo` reads runs/demo_3kN_40bar/stations.csv, so run `bsep run configs/demo_3kN_40bar.yaml` first."""
+The charts follow the app's own (`cae/js/chart.js`): 1 px rules, the unit above the axis, line names at the line ends, colours from the app's
+variables. One file serves light and dark. `regen-demo` and `nozzle-area-ratio` read runs/demo_3kN_40bar/, so run `bsep run
+configs/demo_3kN_40bar.yaml` first. `validation` also prints the table that stands under it on docs/verification/index.md."""
+import math
 import sys
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("svg")
-import matplotlib.pyplot as plt
 import pandas as pd
 
+import app_style
+import diagrams
+from diagrams import Svg
+
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "docs" / "models" / "img"
-THEMES = dict(light=dict(ink="#1a1f26", soft="#545e6b", grid="#e1e5ea", s=("#257de0", "#f47230", "#00b894"), ramp=("#8fbdf0", "#5a9ce8", "#257de0", "#154f94")),
-              dark=dict(ink="#e4e8ed", soft="#a3adb9", grid="#303842", s=("#338ced", "#e76624", "#00a888"), ramp=("#2b5f99", "#338ced", "#7db6f3", "#c3defa")))
+OUT = ROOT / "docs" / "img" / "figures"
 
 
-def axes(t, xlabel, ylabel, height=3.3):
-    plt.rcParams.update({"svg.fonttype": "none", "svg.hashsalt": "bsep", "font.family": "sans-serif", "font.size": 10.5,
-                         "font.sans-serif": ["Helvetica Neue", "Segoe UI", "Roboto", "Arial", "DejaVu Sans"]})
-    fig, ax = plt.subplots(figsize=(7.6, height), layout="constrained")
-    fig.patch.set_alpha(0), ax.patch.set_alpha(0)
-    ax.spines[["top", "right", "left"]].set_visible(False)
-    ax.spines["bottom"].set_color(t["soft"])
-    ax.tick_params(colors=t["soft"], length=0, pad=6)
-    ax.grid(axis="y", color=t["grid"], lw=1)
-    ax.set_axisbelow(True)
-    ax.set_xlabel(xlabel, color=t["soft"]), ax.set_ylabel(ylabel, color=t["soft"])
-    return fig, ax
+def save(s, name):
+    diagrams.OUT = OUT
+    s.save(name)
 
 
-def bartz_jpl(t):
+class Chart:
+    """Axes in the app's style. `series` draws a line with its name at the right-hand end."""
+
+    def __init__(self, title, xlab, unit, x, y, xt, yt, w=760, h=300, r=130, left=54, fmt="{:g}"):
+        self.s, self.x, self.y, self.w, self.h, self.r, self.m = Svg(w, h, title), x, y, w, h, r, left
+        self.top, self.bot, self.ends, self.key = 26, h - 40, [], []
+        for t in yt:
+            self.s.line(left, self.sy(t), w - r, self.sy(t), "grid")
+            self.s.text(left - 8, self.sy(t) + 4, fmt.format(t), "ink2", 11, "end")
+        self.s.line(left, self.bot, w - r, self.bot, "axis")
+        for t in xt:
+            self.s.line(self.sx(t), self.bot, self.sx(t), self.bot + 4, "axis")
+            self.s.text(self.sx(t), self.bot + 17, f"{t:g}".replace("-", "−"), "ink2", 11, "middle")
+        self.s.text(left + (w - r - left) / 2, h - 5, xlab, "ink2", 11.5, "middle")
+        self.s.text(2, 12, unit, "ink2", 11.5)
+
+    def sx(self, v):
+        return self.m + (v - self.x[0]) / (self.x[1] - self.x[0]) * (self.w - self.r - self.m)
+
+    def sy(self, v):
+        return self.top + (self.y[1] - v) / (self.y[1] - self.y[0]) * (self.bot - self.top)
+
+    def series(self, xs, ys, name, c, op=1.0, dots=False, w=1.75, key=False):
+        p = [(self.sx(a), self.sy(b)) for a, b in zip(xs, ys)]
+        self.s.path("M" + "L".join(f"{a:.1f},{b:.1f}" for a, b in p), stroke=c, w=w, op=op, extra=' stroke-linejoin="round"')
+        for a, b in p if dots else p[-1:]:
+            self.s.circle(a, b, 3, c, "surf", 1)
+        self.key.append((name, c)) if key else self.ends.append([p[-1][0], p[-1][1], name])
+
+    def level(self, y, label, c="crit", x=None, below=False):
+        self.s.line(self.m, self.sy(y), self.w - self.r, self.sy(y), c, 1.25, "5 4")
+        self.s.text(self.m + 6 if x is None else self.sx(x), self.sy(y) + (15 if below else -6), label, "ink2", 11.5)
+
+    def save(self, name):
+        self.ends.sort(key=lambda e: e[1])
+        for a, b in zip(self.ends, self.ends[1:]):
+            b[1] = max(b[1], a[1] + 15)
+        for i, (n, c) in enumerate(self.key):          # lines that end together get a key beside the plot
+            x, y = self.w - self.r + 14, self.top + 12 + i * 19
+            self.s.line(x, y - 4, x + 16, y - 4, c, 1.75), self.s.circle(x + 8, y - 4, 3, c, "surf", 1), self.s.text(x + 23, y, n, "ink", 11.5)
+        for x, y, n in self.ends:
+            self.s.text(x + 9, y + 4, n, "ink", 11.5)
+        save(self.s, name)
+
+
+def bartz_jpl():
     d = pd.read_csv(ROOT / "data/validation/bartz_bmg_TR32-415.csv")
-    fig, ax = axes(t, "Axial position, fraction of nozzle length", "Predicted / measured heat flux")
-    for (lo, hi, name, dy), c in zip(((0, 75, "Below 75 psia", 0), (75, 150, "75 to 150 psia", 0.1), (150, 1e9, "Above 150 psia", -0.1)), t["s"]):
+    c = Chart("Median ratio of predicted to measured heat flux along the nozzle, by pressure", "Axial position, fraction of the nozzle length", "Predicted / measured heat flux",
+              (0.1, 0.96), (0.5, 3), (0.2, 0.4, 0.6, 0.8), (0.5, 1, 1.5, 2, 2.5, 3))
+    for lo, hi, name, col in ((0, 75, "below 75 psia", "s1"), (75, 150, "75 to 150 psia", "s2"), (150, 1e9, "above 150 psia", "s3")):
         g = d[(d.p_t_psia >= lo) & (d.p_t_psia < hi)].groupby("z_over_L").ratio.median()
-        ax.plot(g.index, g.values, color=c, lw=2, marker="o", ms=5, label=name)
-    ax.axhline(1, color=t["soft"], lw=1.2)
-    ax.text(0.135, 0.9, "prediction equals measurement", color=t["soft"], va="top", fontsize=9.5)
-    ax.set_ylim(0.6, 3.2), ax.set_xlim(0.12, 0.96)
-    leg = ax.legend(frameon=False, loc="upper left", title="Stagnation pressure", labelcolor=t["ink"])
-    leg._legend_box.align = "left"
-    leg.get_title().set_color(t["soft"])
-    return fig
+        c.series(g.index, g.values, name, col, dots=True, key=True)
+    c.level(1, "prediction equals measurement", "ink2", below=True)
+    c.save("bartz-jpl")
 
 
-def regen_demo(t):
+def regen_demo():
     d = pd.read_csv(ROOT / "runs/demo_3kN_40bar/stations.csv").sort_values("x")
-    fig, ax = axes(t, "Distance from the throat, mm", "Temperature, K")
-    for col, name, c in (("T_wg", "Hot wall", t["s"][1]), ("T_wc", "Coolant-side wall", t["s"][2]), ("T_b", "Coolant", t["s"][0])):
-        ax.plot(d.x * 1e3, d[col], color=c, lw=2)
-        ax.text(d.x.iloc[-1] * 1e3 + 4, d[col].iloc[-1], name, color=t["ink"], va="center")
-    ax.axhline(1255, color=t["soft"], lw=1.2)
-    ax.text(d.x.iloc[0] * 1e3, 1242, "1255 K, end of the held IN718 tensile data", color=t["soft"], va="top", fontsize=9.5)
-    ax.set_ylim(200, 1300), ax.set_xlim(d.x.iloc[0] * 1e3 - 4, 112)
-    ax.set_xticks([-150, -100, -50, 0, 50])
-    return fig
+    x = d.x * 1e3
+    c = Chart("Wall and coolant temperature along the demo engine", "Distance from the throat, mm", "K", (x.iloc[0], x.iloc[-1]), (200, 1400), (-150, -100, -50, 0, 50), range(200, 1401, 200))
+    for k, name, col in (("T_wg", "hot wall", "s2"), ("T_wc", "coolant-side wall", "s3"), ("T_b", "coolant", "s1")):
+        c.series(x, d[k], name, col)
+    c.level(1255, "1,255 K, end of the held IN718 tensile data")
+    c.save("regen-demo")
 
 
-def cea_of(t):
+def cea_of():
     from bsep_sim.thermochem import cea
-    ofs, src = [1.0 + 0.1 * i for i in range(16)], "chao_rossini_1965"
-    fig, ax = axes(t, "Mixture ratio O/F", "Ideal sea-level Isp, s")
-    for (pc, eps), c in zip(((20, 3.92), (40, 6.60), (60, 9.07), (80, 11.38)), t["ramp"]):
-        y = [cea.performance(pc * 1e5, of, eps, src, p_amb_pa=101325.0).isp_amb for of in ofs]
-        ax.plot(ofs, y, color=c, lw=2)
-        ax.text(ofs[-1] + 0.02, y[-1], f"{pc} bar, ε {eps:g}", color=t["ink"], va="center")
-    ax.set_xlim(1.0, 2.85), ax.set_xticks([1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5])
-    return fig
+    ofs = [1.0 + 0.1 * i for i in range(16)]
+    c = Chart("Ideal sea-level specific impulse against mixture ratio", "Mixture ratio O/F", "Ideal sea-level Isp, s", (1.0, 2.5), (200, 300), (1, 1.25, 1.5, 1.75, 2, 2.25, 2.5), range(200, 301, 20))
+    for (pc, eps), op in zip(((20, 3.92), (40, 6.60), (60, 9.07), (80, 11.38)), (0.4, 0.6, 0.8, 1)):
+        c.series(ofs, [cea.performance(pc * 1e5, of, eps, "chao_rossini_1965", p_amb_pa=101325.0).isp_amb for of in ofs], f"{pc} bar, ε {eps:g}", "s1", op)
+    c.save("cea-of")
 
 
-FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of}
+# ---- predicted against measured, every held case ----
+
+def cases():
+    """(stage id, quantity, data, model page, ratios or (low, high), failed[, points]). A pair is a range already published where the points are not
+    public. `points` is given where each measured point was compared with several variants of the model."""
+    r = lambda n, d="validation": pd.read_csv(ROOT / "data" / d / f"{n}.csv", comment="#")
+    air, eth, gw, e4 = r("bartz_bmg_TR32-415"), r("bartz_aerojet_ethanol_residuals"), r("jpl_stations", "verification/gas_wall"), r("e4_regen_case")
+    film, ox = r("film_cr171714_residuals"), r("sc_oxygen_spencer_residuals")
+    ox = ox[(ox.P >= 5.04e6) & (ox.P <= 12e6)]
+    f = lambda ds: (lambda x: x.ratio_pred / x.ratio_meas)(film[film.scored & film.dataset.str.startswith(ds) & film.variant.isin(["psiL0.025_d1.0", "psiL0.06_d1.0"])])
+    cd, sep, wp = r("nozzle_discharge_residuals"), r("nozzle_separation_hotfire_residuals"), r("nozzle_wallpressure_residuals")
+    cd = cd[(cd.R >= 2) & cd.set.isin(["declared", "supplementary"])]
+    sep = sep[(sep.criterion == "schmucker") & (sep["mode"] == "full") & (sep.stratum == "test")]
+    sw, ang, ken, ecda, cs = r("caseA_cd_residuals", "verification/injector_cfd"), r("caseA_cone_angle_residuals", "verification/injector_cfd"), r("injector_swirl_kenny_residuals"), r("injector_swirl_e4_cda"), r("injector_cstar_e4")
+    sw, ken = sw[(sw.model == "friction") & sw.residual_pct.notna()], ken[(ken.model == "friction") & (ken.n == 3)]
+    ang = ang[ang.model == "inviscid"]
+    ac = r("stability_acoustic_modes")
+    ac = ac[ac.f_meas.notna() & ~ac.case.str.startswith("E4")]
+    fat, cu = r("structures_mus_in718_residuals"), r("structures_porowski_cu_residuals")
+    visc, cond, eos = r("ipa_viscosity_es_residuals"), r("ipa_conductivity_gc_residuals"), r("ipa_eos_residuals")
+    fl = r("flight_aero_arcas_residuals")
+    cp, ca = fl[(fl.quantity == "xcp_pct") & fl.regime.isin(["subsonic_valid", "supersonic"])], fl[fl.quantity == "CA_corr"]
+    M, V = "models/", "verification/"
+    return [
+        ("cooling", "Coolant temperature rise", "four 2026 engines, blind", M + "regen-cooling.md", (1.31, 3.10), 0),
+        ("cooling", "Coolant temperature rise", "Engine 4 hot fires", V + "e4-regen.md", e4.dT_A2_pred_K / e4.dT_A2_fit_asymptote_K, 0),
+        ("cooling", "Temperature rise at start-up", "five cases, blind", M + "transient-regen.md", (1.15, 1.91), 0),
+        ("cooling", "Wall heat flux, Bartz", "heated air", M + "heat-gas-side.md", air.ratio, 0),
+        ("cooling", "Wall heat flux, Bartz", "LOx and GOX with ethanol", V + "bartz-calorimeter.md", 1 + eth.dev_base, 0),
+        ("cooling", "Wall heat flux, 2-D edge", "heated air", V + "gas-wall-validation.md", 1 + gw.diff_euler, 0),
+        ("cooling", "Effect of a fuel film", "platelet injector", M + "heat-film.md", f("PAT"), 1, 41),
+        ("cooling", "Effect of a fuel film", "triplet injector", M + "heat-film.md", f("EDM"), 1, 28),
+        ("cooling", "LOx coolant, Dittus-Boelter", "heated tubes", M + "heat-coolant-oxygen.md", 1 + ox.dev_DB, 1),
+        ("cooling", "LOx coolant, Case 21", "heated tubes", M + "heat-coolant-oxygen.md", 1 + ox.dev_Case21, 1),
+        ("cooling", "LOx coolant, Taylor", "heated tubes", M + "heat-coolant-oxygen.md", 1 + ox.dev_Taylor1968, 1),
+        ("cooling", "IPA viscosity", "273 to 403 K", M + "props-ipa-transport.md", 1 + visc.dev_LL2018, 0),
+        ("cooling", "IPA conductivity", "293 to 323 K", M + "props-ipa-transport.md", 1 + cond[~cond.anchor].dev_eth_cs_pct / 100, 0),
+        ("nozzle", "Throat discharge coefficient", "throat curvature 2 or more", M + "nozzle-discharge.md", cd.cd_combined / cd.cd, 0),
+        ("nozzle", "Separation pressure", "bell nozzles, hot fire", M + "nozzle-separation.md", 1 + sep.rel_resid_pi, 0),
+        ("nozzle", "Wall pressure, 1-D", "area ratio 100 to 1,000", M + "nozzle-separation.md", 1 + wp.cea_shifting, 0),
+        ("structure", "Fatigue life, IN718", "wrought bar at 300 K", M + "structures-chamber.md", 10 ** fat[fat.T_K == 300].log10_ratio, 0),
+        ("structure", "Chamber life, copper", "fired cylinders", M + "structures-chamber.md", 10 ** cu.log10_ratio, 0),
+        ("injector", "Discharge coefficient", "water, three elements", M + "injector-swirl.md", 1 + sw.residual_pct / 100, 0, sw.swirler.nunique()),
+        ("injector", "Discharge coefficient", "water, inlet count not published", M + "injector-swirl.md", 1 + ken.Cd_resid_pct / 100, 1),
+        ("injector", "Flow area", "Engine 4 hot fires", M + "injector-swirl.md", 1 + ecda[ecda.scored].resid_friction_pct / 100, 0),
+        ("injector", "Spray angle, free surface", "water, atmospheric", M + "injector-swirl.md", list(ang.angle_predicted_full_deg / ang.angle_measured_full_deg) + list((ken.angle_model / ken.angle_meas)[:1]), 1),
+        ("injector", "Spray angle, exit", "water, atmospheric", M + "injector-swirl.md", list(ang.exit_angle_full_deg_added_20261212 / ang.angle_measured_full_deg) + list((ken.angle_exit_model / ken.angle_meas)[:1]), 0),
+        ("injector", "c* efficiency", "Engine 4 hot fires", M + "injector-cstar-model.md", cs.eta_pred / cs.eta_meas, 1),
+        ("injector", "Acoustic frequencies", "published test chambers", M + "stability.md", ac.f_pred / ac.f_meas, 0),
+        ("vehicle", "Centre of pressure", "wind tunnel, sounding rocket", M + "flight.md", cp.pred_alpha0 / cp.data, 0),
+        ("vehicle", "Axial force", "wind tunnel, sounding rocket", M + "flight.md", ca.pred_alpha0 / ca.data, 0),
+    ]
+
+
+def summary():
+    """The rows of `cases` with n, low, middle and high. The bar is the 10th to 90th percentile from 20 points up and the full range below that."""
+    for stage, what, data, page, x, bad, *n in cases():
+        if isinstance(x, tuple):
+            yield stage, what, data, page, None, x[0], None, x[1], bad
+            continue
+        x = pd.Series(list(x), dtype=float).dropna()
+        q = (0.1, 0.9) if len(x) >= 20 else (0, 1)
+        yield stage, what, data, page, n[0] if n else len(x), x.quantile(q[0]), x.median(), x.quantile(q[1]), bad
+
+
+def validation():
+    rows, st = list(summary()), {i: (n, name, ic) for i, n, name, ic in app_style.stages()}
+    groups = [g for g in st if any(r[0] == g for r in rows)]
+    x0, x1, rh, gh = 418, 768, 23, 30
+    h = 40 + len(rows) * rh + len(groups) * gh + 42
+    s = Svg(860, h, "Predicted divided by measured for every model with test data")
+    lo, hi = math.log10(0.11), math.log10(8)
+    sx = lambda v: x0 + (math.log10(v) - lo) / (hi - lo) * (x1 - x0)
+    fmt = lambda v: f"{v:.2f}"
+    yb = h - 40
+    for t in (0.125, 0.25, 0.5, 1, 2, 4, 8):
+        s.line(sx(t), 34, sx(t), yb, "ink2" if t == 1 else "grid", 1.25 if t == 1 else 1)
+        s.text(sx(t), 28, f"{t:g}", "ink" if t == 1 else "ink2", 11.5, "middle", 600 if t == 1 else 400)
+        s.text(sx(t), yb + 16, f"{t:g}", "ink2", 11.5, "middle")
+    s.text(sx(1), 12, "equal", "ink", 11.5, "middle", 600), s.text(sx(0.125) - 8, 12, "predicts too low", "ink2", 11.5), s.text(x1, 12, "predicts too high", "ink2", 11.5, "end")
+    s.text(852, 28, "median", "ink2", 11.5, "end")
+    y = 40
+    for g in groups:
+        n, name, ic = st[g]
+        s.line(0, y + 4, 860, y + 4, "card-line")
+        s.icon(8, y + 11, ic, f"a-{g}", 15), s.text(30, y + 23, f"{n} {name}", f"a-{g}", 12.5, weight=600)
+        y += gh
+        for stage, what, data, page, cnt, a, m, b, bad in rows:
+            if stage != g:
+                continue
+            c, yy = "crit" if bad else f"a-{g}", y + rh / 2
+            if bad:
+                s.path(f"M{x0 - 398 - 8:.1f},{yy - 4:.1f}l8,8m0,-8l-8,8", stroke="crit", w=1.8)
+            s.text(30, yy + 4, what, "ink", 12, link=page)
+            s.text(x0 - 14, yy + 4, data, "ink2", 11, "end")
+            s.path(f"M{sx(a):.1f},{yy:.1f}H{max(sx(b), sx(a) + 3):.1f}", stroke=c, w=7, op=0.38)
+            s.path(f"M{sx(a):.1f},{yy - 3.5:.1f}v7M{max(sx(b), sx(a) + 3):.1f},{yy - 3.5:.1f}v7", stroke=c, w=1.2)
+            if m is not None:
+                s.circle(sx(m), yy, 4.2, c, "surf", 1.4)
+            s.text(852, yy + 4, fmt(m) if m is not None else "", "ink2", 11.5, "end")
+            y += rh
+    s.text((x0 + x1) / 2, h - 3, "Predicted / measured, logarithmic scale", "ink2", 11.5, "middle")
+    save(s, "validation")
+    print("| Stage | Result | Test data | Points | Low | Median | High |\n|---|---|---|---:|---:|---:|---:|")
+    for stage, what, data, page, cnt, a, m, b, bad in rows:
+        rel = page[13:] if page.startswith("verification/") else "../" + page
+        print(f"| {':mark-fail: ' if bad else ''}{st[stage][1]} | [{what}]({rel}) | {data} | {cnt or ''} | {fmt(a)} | {fmt(m) if m is not None else ''} | {fmt(b)} |".replace("c* ", r"c\* "))
+
+
+FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or FIGS:
-        for mode, t in THEMES.items():
-            fig = FIGS[name](t)
-            fig.savefig(OUT / f"{name}-{mode}.svg", metadata={"Date": None})
-            plt.close(fig)
-        print(name)
+        FIGS[name]()
