@@ -54,7 +54,7 @@ def test_contour_build_tic():
 def test_config_and_analysis_tic():
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
-    d = yaml.safe_load(open("configs/demo_3kN_40bar.yaml"))
+    d = yaml.safe_load(open("configs/demo_3kN_40bar.yaml", encoding="utf-8"))
     d["chamber"].update(divergent="tic", theta_n_deg=None, theta_e_deg=None, lambda_div=None, l_frac=1.05)
     res = analyze(EngineConfig.model_validate(d), run_regen=False)
     assert 0.99 < res.summary["lambda_div"] < 1.0
@@ -74,7 +74,7 @@ def test_moc_hand_checks_line_up():
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
     from bsep_sim.validation import handcalc as hc
-    d = yaml.safe_load(open("configs/demo_3kN_40bar.yaml"))
+    d = yaml.safe_load(open("configs/demo_3kN_40bar.yaml", encoding="utf-8"))
     d["chamber"].update(divergent="tic", theta_n_deg=None, theta_e_deg=None, lambda_div=None, l_frac=1.05)
     res = analyze(EngineConfig.model_validate(d), run_regen=False)
     rows = [c for c in hc.engine_checks(res) if c.sim == "Nozzle (MOC bell)"]
