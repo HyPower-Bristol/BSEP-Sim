@@ -4,6 +4,16 @@ search:
 ---
 # Channel sector in Abaqus
 
-No 3-D stress solution is published in this manual.
+!!! warning "Write-up removed, and part of the first runs withdrawn"
+    This page described the plastic strain of one cooling channel over several fires, solved in Abaqus on a design that is not published. In the first three runs heat could not pass between the side faces of the sector, so their results over the rib are withdrawn. Corrected runs followed. The write-up was removed because the design is not published.
+
+| What is left | Where |
+|---|---|
+| First three runs | `data/verification/abaqus3d_sector_cycles.csv`, `abaqus3d_sector_steady.csv` and the `run2` and `run3` files. Do not use the rows over the rib |
+| Corrected runs | `data/verification/abaqus3d_sector_r2_fires.csv` and the other `abaqus3d_sector_r2_` files |
+| Input files for Abaqus | `abaqus/sector3d/` |
+| Status, worked out from these files | entry `abaqus_3d` of `bsep verify` |
+
+At the throat the 3-D elastic stress is 15 % below that of the 2-D section. No measured or independent result for repeated fires was available.
 
 [Repeated fires with plastic strain](cyclic-fea.md) covers the model in the software and its checks.

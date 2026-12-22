@@ -37,7 +37,7 @@ This one number has a large effect. It scales the specific impulse directly, and
 | 0.93 | 226.0 s | 1,164 K |
 | 0.96 | 233.3 s | 1,215 K |
 
-A high value flatters the performance and is hard on the wall. Use the value you hope for when you check the cooling, and a lower one when you check the thrust. The [injector efficiency model](../models/injector-cstar-model.md) predicted 0.998 for an engine that measured 0.61 to 0.73, so do not use it to choose this input.
+A high value flatters the performance and is hard on the wall. Use the value you hope for when you check the cooling, and a lower one when you check the thrust. The [injector efficiency model](../models/injector-cstar-model.md) predicted 0.976 to 0.992 for four fires of Engine 4 that measured 0.61 to 0.73, so do not use it to choose this input.
 
 ## Results
 

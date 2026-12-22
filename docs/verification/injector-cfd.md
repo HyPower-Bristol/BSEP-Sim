@@ -3,7 +3,7 @@ stage: injector
 facts:
   Compares: "The [swirl element model](../models/injector-swirl.md) with published water tests"
   Result: Discharge coefficient 6 to 27 % too high with friction. Exit angle within 7.2°
-  Not covered: Hot fire, film thickness and drop size. No CFD of an element is published here
+  Not covered: Hot fire, film thickness and drop size. The CFD of an element is one coarse run
   Code: "`tools/compare_injector_cfd.py`, results in `data/verification/injector_cfd/`"
 moved:
   the-tests: [cases, case-a-ahn-lee-2019-and-yoon-ahn-2018-open-access-chungbuk-national-university]
@@ -46,6 +46,20 @@ Full angle, with the inner post level with the face.
 | Element 1, outer | 126.2° | 144.3° | 121.4° |
 
 The authors give a spread of 2 to 10° between photographs. The exit formula was added to the software after these angles had been seen, so its agreement is no blind test. Kenny's element, which was not used to choose it, comes out 1.1° high.
+
+## CFD of an element
+
+One CFD run of element 1, inner, is held, in `data/verification/injector_cfd/caseA_cfd_vs_bsep.csv`. Its discharge coefficient is 0.440. That is 0.7 % below the model without friction and 23 % above the measurement. The run is a slice around the axis on one coarse mesh, without the inlet holes, so it cannot show the loss in them. CFD of elements for a design that is not published was removed with that design.
+
+**Particle methods failed.** The break-up of the liquid sheet was to be solved by smoothed particle hydrodynamics (SPH). Each program first had to give the pressure inside a still drop within 10 %.
+
+| Program | Result |
+|---|---|
+| FJSPH | failed. As supplied it gave almost no pressure. No repair gave a steady one within the limit |
+| PySPH | failed. The drop blew apart |
+| SPHinXsys | 38 % high on a coarse grid, which was not yet the test. No finer run was reported |
+
+No sheet was run, so nothing in the software rests on these programs.
 
 ## Why the model reads high
 

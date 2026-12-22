@@ -36,7 +36,7 @@ E17,"Engine designer: sizing, contour, performance","Engine dry mass from contou
 E18,"Engine designer: sizing, contour, performance","Engine cycles (GG, staged, expander)",1,Not-built,,Pressure-fed only
 E19,"Engine designer: sizing, contour, performance",Solid and hybrid motors,1,Not-built,,Out
 E20,"Engine designer: sizing, contour, performance","Fast local sensitivity (dOutput/dInput table, tornado)",2,Partial,,No dOutput/dInput table for the current design
-H01,Cooling and thermal,"Steady regenerative march: wall temperatures, heat flux, coolant T and p along x",5,Validated,registry:r2s26_steady; registry:bartz_jpl; registry:aerojet_bartz,"coolant dT pred/meas 1.31-3.10 (R2S26). Gas-side q pred/meas median 1.38-1.93 (JPL), +0.32 (Aerojet)"
+H01,Cooling and thermal,"Steady regenerative march: wall temperatures, heat flux, coolant T and p along x",5,Validated,registry:bartz_jpl; registry:aerojet_bartz,"coolant dT pred/meas 1.31-3.10 on four 2026 engines, whose data are not in the public repository. Gas-side q pred/meas median 1.38-1.93 (JPL), +0.32 (Aerojet)"
 H02,Cooling and thermal,"Coolants: IPA, LOx, water, ethanol",3,Works-unchecked,,IPA and LOx property tables reproduce published tables in tests. Water and ethanol unchecked
 H03,Cooling and thermal,"Multi-circuit, up-and-back, multi-pass, split channels, helical",4,Verified,handcalc:docs/verification/hand-calcs.md#Cooling; test:tests/test_heat_regen.py::test_helix_pressure_drop_and_bulk_temperature; test:tests/test_heat_regen.py::test_split_channels_match_doubled_count_and_conserve_energy; test:tests/test_heat_regen.py::test_interleaved_leg_strip_analytic,
 H04,Cooling and thermal,Fuel film cooling,3,Works-unchecked,,tests reproduce source figures only. Off by default
@@ -45,14 +45,14 @@ H06,Cooling and thermal,"Choose the gas-side heat-load basis (Bartz 1957/1965, s
 H07,Cooling and thermal,"Printable channel shapes (teardrop roof, fillet, Ra roughness)",3,Works-unchecked,,
 H08,Cooling and thermal,Ring-manifold flow distribution among channels,4,Verified,registry:manifold_tests; registry:manifold_cfd,flow split agrees (CFD 0.984 vs 0.991). CFD port-to-outlet dp +13.5 to +14.9 % disagrees
 H09,Cooling and thermal,One channel blocked or partly blocked; uneven flow; one channel rougher,2,Partial,,"Config and summary keys exist, no app field yet"
-H10,Cooling and thermal,"Start-up, firing and shutdown transient (ramp and measured AEL profiles)",5,Validated,registry:ipsa_transient; registry:transient_model,T-rise pred/meas 1.15-1.91 (n=5). Start-up stress not covered
+H10,Cooling and thermal,"Start-up, firing and shutdown transient (ramp and measured AEL profiles)",4,Verified,registry:transient_model,"T-rise pred/meas 1.15-1.91 (n=5), but the measured data are not in the public repository, so rank 5 cannot be followed. Start-up stress not covered"
 H11,Cooling and thermal,"User-drawn Pc / flow time profile (table in, wall response out)",3,Works-unchecked,,
 H12,Cooling and thermal,"Boiling, CHF and pseudo-critical (region IV) screens",3,Works-unchecked,,
 H13,Cooling and thermal,IPA decomposition exposure along the jacket,2,Partial,,Exposure number only
 H14,Cooling and thermal,Wall-temperature inverse: 'what gas-side ratio keeps T_wg at or below X',3,Works-unchecked,,
 H15,Cooling and thermal,Thermocouple placement: reading at a back-face depth vs wall T and q,4,Verified,checked-column; test:tests/test_sim_extra.py::test_1d_slab_hand_calc_band; test:tests/test_sim_extra.py::test_junction_lag_analytic,
 H16,Cooling and thermal,"Jacket volume, trapped coolant mass, purge time",4,Verified,checked-column; test:tests/test_sim_extra.py::test_purge_ideal_gas_and_validation,
-H17,Cooling and thermal,Conjugate 2-D wall section (temperature and von Mises),4,Verified,registry:wall_fe_matlab; registry:abaqus; registry:wall_fe_solver,"dT within 0.22 K, Mises within 0.5 %"
+H17,Cooling and thermal,Conjugate 2-D wall section (temperature and von Mises),4,Verified,registry:wall_fe_matlab; registry:abaqus; registry:wall_fe_solver,"dT within 0.22 K, Mises within 0.5 %. The Abaqus and MATLAB files are listed in docs/verification/abaqus-wall-cell.md"
 I01,Injector and stability,Size ox-centred bi-swirl coax elements at the design point,5,Validated,registry:swirl_cd; registry:swirl_angle; handcalc:docs/verification/hand-calcs.md#Injector,Cd over-predicted +6 to +27 % (friction model). Cone angle +18 to +29 deg
 I02,Injector and stability,Element-count scan,3,Works-unchecked,,
 I03,Injector and stability,"Reuse an existing injector: given CdA (or geometry), what flow at this dP",4,Verified,test:tests/test_offdesign.py::test_mode_a_flows_hand,
@@ -69,7 +69,7 @@ I13,Injector and stability,"Spray angle, momentum ratio, injection velocity, fil
 S01,Structures and life,Wall stress and yield screen at every station (steady),4,Verified,registry:wall_fe_matlab; registry:abaqus; handcalc:docs/verification/hand-calcs.md#Structures; test:tests/test_structures_wall.py::test_thin_cylinder_hoop_analytic,
 S02,Structures and life,Start-up stress at each transient snapshot,3,Works-unchecked,,
 S03,Structures and life,Low-cycle fatigue life of the ligament,3,Works-unchecked,,No independent cyclic reference. No IN718 LCF data above 760 C
-S04,Structures and life,"Three-fire cyclic elastic-plastic wall cell (limit load, creep screen, LCF, ratchet, melt)",4,Verified,registry:abaqus_3d; test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat; test:tests/test_cyclic_fea.py::test_uniaxial_kinematic_loop_matches_closed_form,No cyclic reference. 3-D vs 2-D throat Mises -15 %
+S04,Structures and life,"Three-fire cyclic elastic-plastic wall cell (limit load, creep screen, LCF, ratchet, melt)",4,Verified,registry:abaqus_3d; test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat; test:tests/test_cyclic_fea.py::test_uniaxial_kinematic_loop_matches_closed_form,No cyclic reference. 3-D vs 2-D throat Mises -15 %. The 3-D files are listed in docs/verification/abaqus-3d-sector.md
 S05,Structures and life,"Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables",2,Partial,,"Allowables, fatigue and creep for CuCrZr, GRCop, 625, AlSi10Mg and stainless are missing"
 S06,Structures and life,"Outer shell, closeout, flange and bolt sizing; burst and proof pressure",2,Partial,,Outer shell sizing
 S07,Structures and life,Material browser (property curves with source and valid range),1,Not-built,,No material browser
@@ -223,7 +223,7 @@ X18,Cross-cutting,"Job queue: cancel, background, notify, cached results keyed b
 X19,Cross-cutting,Console script `bsep` installed; one-command start for new users,2,Partial,,Install editable again to get the script
 X20,Cross-cutting,"Windows/Mac/Linux, ARM and x86 parity",2,Partial,,partly built
 X21,Cross-cutting,"Tests and registry: every new module ships tests, a docs/models page, a hand check, and a registry row",2,Partial,,Not run today
-K01,tools/ scripts that should become features,"Transient, start-up stress, shutdown back-pressure",5,Validated,registry:ipsa_transient; registry:transient_model,same as H10
+K01,tools/ scripts that should become features,"Transient, start-up stress, shutdown back-pressure",4,Verified,registry:transient_model,same as H10
 K02,tools/ scripts that should become features,Injector sizing and re-size,5,Validated,registry:swirl_cd; registry:swirl_angle,same as I01
 K03,tools/ scripts that should become features,Layout studies,2,Partial,,Reports and figures stay tools
 K04,tools/ scripts that should become features,Survival searches and optimisers,2,Partial,,partly built

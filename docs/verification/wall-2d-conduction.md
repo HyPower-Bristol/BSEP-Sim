@@ -2,7 +2,7 @@
 stage: structure
 facts:
   Compares: "The one-dimensional wall of the [cooling march](../models/regen-cooling.md) and the [stress check](../models/structures-chamber.md) with a two-dimensional finite-element solution"
-  Result: At the throat the march reads about 50 K low for the hottest point, and the stress check agrees within 1 %
+  Result: At the throat the march reads about 50 K low for the hottest point, and the stress check reads 6 % low
   Code: "`tools/verify_wall2d.py`, `tools/verify_wall_fea.py`, results in `data/verification/`"
 moved:
   the-solver-against-exact-solutions: [solver-verification, 1-d-model-vs-2-d-identical-constant-inputs, abaqus-pack-for-the-cfd-host, independent-cross-check-matlab-pde-toolbox-the-cfd-host, status]
@@ -38,11 +38,11 @@ Von Mises stress on the hot face over a rib. Both are elastic. A value above the
 
 | Demo engine without silica | Stress check | Finite elements | Stress check without a closeout |
 |---|---:|---:|---:|
-| Throat | 2,687 MPa | 2,671 MPa | 738 MPa |
-| Injector end | 1,258 MPa | 1,142 MPa | 321 MPa |
-| Exit | 1,732 MPa | 942 MPa | 208 MPa |
+| Throat | 2,500 MPa | 2,671 MPa | 738 MPa |
+| Injector end | 1,180 MPa | 1,142 MPa | 321 MPa |
+| Exit | 1,592 MPa | 942 MPa | 208 MPa |
 
-The check agrees at the throat, where it matters most. Elsewhere it is on the safe side. It takes the closeout to be as cold as the coolant.
+Both columns have a closeout of 1.0 mm, which is what the finite-element tool uses. The demo engine has 1.5 mm. At the throat the check reads 6 % low, which is on the unsafe side, because it uses the cooler wall temperature of the march. At the injector end it reads 3 % high and at the exit 69 % high, because it takes the closeout to be as cold as the coolant.
 
 The cold closeout holds the hot liner back through the ribs, and that causes most of the stress. If `structures.closeout_thickness` is missing, this part is left out and the stress comes out three to five times too low.
 
@@ -57,6 +57,10 @@ The cold closeout holds the hot liner back through the ribs, and that causes mos
 **Curved wall.** At the radii of a small engine a flat section reads 1.4 to 3.4 % low on hoop stress against the exact hollow cylinder.
 
 **Heating with time.** The standard case NAFEMS T3 gives 36.60 °C, equal to its target.
+
+## Against other programs
+
+The finite-element wall was also compared with Abaqus and MATLAB, on a design that is not published. That write-up was removed. [Wall section in Abaqus](abaqus-wall-cell.md) gives the result and the files that are left.
 
 ## Limits
 

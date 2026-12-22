@@ -94,13 +94,29 @@ These results have no measured data behind them. The software marks them UNVALID
 |---|---|---|---|
 | Ideal performance | RPA | within 0.07 % | [RPA](tca-rpa-crosscheck.md) |
 | Hottest point of the wall at the throat | 2-D finite elements | the march reads about 50 K low | [Wall in two dimensions](wall-2d-conduction.md) |
-| Stress on the hot face at the throat | 2-D finite elements | within 1 % | [Wall in two dimensions](wall-2d-conduction.md) |
+| Stress on the hot face at the throat | 2-D finite elements | the check reads 6 % low | [Wall in two dimensions](wall-2d-conduction.md) |
 | Injector sizes and feed pressures | separate script | equal to the printed digits | [Injector results by hand](../models/injector-checks.md) |
 | Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
 | Pressure lost in a manifold | OpenFOAM | the CFD is 3.8 to 5.7 % above on one ring, outside its limit, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
 
 [Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.
+
+## Removed results
+
+Earlier versions of this manual had more write-ups. Most of them used a design that is not published, and some of the results were wrong or had failed their own test. They are listed here so that nobody takes their absence for a pass.
+
+| Removed | Result | Why |
+|---|---|---|
+| CFD of the gas side of a rocket chamber | **withdrawn** | the turbulent Prandtl number was 1.0 where 0.85 applies, so the heat transfer was too low. The gas constant was wrong too |
+| CFD of the coolant channel, and of its shapes | **withdrawn** | the solver created heat at the coolant wall, and the turbulent Prandtl number was wrong |
+| 3-D channel sector in Abaqus | first runs partly **withdrawn**, then corrected | heat could not pass between the side faces. The design is not published. [What is left](abaqus-3d-sector.md) |
+| Wall section in Abaqus and MATLAB | agreed within 0.22 K and 0.51 % in stress | the design is not published. [What is left](abaqus-wall-cell.md) |
+| Break-up of a liquid sheet by particle methods (SPH) | **failed** | two programs did not reproduce the pressure inside a still drop. A third was 38 % high on a coarse grid. No sheet was run |
+| CFD of a swirl element | the discharge coefficient came out 23 % above the measured one | one coarse mesh without the inlet holes. [Details](injector-cfd.md#cfd-of-an-element) |
+| Hand calculations beside the CFD and the wall sections | 41 results, of which 3 did **not line up** | the CFD was withdrawn, and the wall sections belong to a design that is not published |
+
+The hand calculations went from 138 results to 71. The other 26 are what is left after removing results that repeated the same formulas on the unpublished design and adding new ones. Of the 5 that did not line up, 3 belonged to the withdrawn CFD. The other 2 are pressure losses in the [manifold CFD](manifold-cfd-results.md). They are still on the page, and an entry loss that the first formula left out explains them. The one that does not line up now is new and concerns the [2-D nozzle flow](hand-calcs.md#does-not-line-up).
 
 ## Run the checks
 
