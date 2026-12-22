@@ -66,3 +66,4 @@ body.transient-case #inpcol::after{content:"Steady values. The time bar shows th
 .ne .f.bad input{border-color:var(--crit);background:#fff4f4}
 .ne .em{color:var(--st-need);font-size:11px;padding:2px 0 0 138px;min-height:15px}
 table.q td.s-warn{color:#9a5b00;font-weight:600}table.q td.s-assumed{color:var(--ink3)}
+.brbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:-2px 0 8px;font-size:12px}.brbar .sp{flex:1}.brbar .wk{color:var(--ink2);cursor:pointer}

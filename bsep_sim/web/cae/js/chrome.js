@@ -156,7 +156,7 @@
   C.selectNode = id => {
     const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false;
     if (A.mode === 'test' || n.stage && !ST.TREE.some(g => g.stage === id) && A.tab !== 'model' && !n.sec && n.emb) { C.openEmbed(n.emb, id); return; }
-    if (n.coming) { C.gotoStage(n.stage || A.stage); C.log(n.label + ': model not built (Coming).', 'w'); return; }
+    if (n.coming) { C.gotoStage(n.stage || A.stage, null, null, id); C.log(n.label + ': model not built (Coming).', 'w'); return; }
     if (A.tab !== 'model') { if (n.emb) C.openEmbed(n.emb, id); else if (n.stage) { A.tab = 'model'; C.gotoStage(n.stage, n.sec); } return; }
     if (n.emb) { C.gotoStage(n.stage, null, n.emb); return; }
     C.gotoStage(n.stage, n.sec, null, id);

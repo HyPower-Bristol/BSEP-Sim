@@ -113,6 +113,11 @@
         const label = it.querySelector('.nt').textContent;
         step = name + ' tree: ' + label;
         (it.querySelector('.nt') || it).click(); await sleep(600); closeDialogs(); look();
+        if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
+          if (!location.hash.endsWith('node=' + id)) note('ADDRESS is ' + location.hash);
+if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
+          const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
+        }
         nodes.push(name + ': ' + label);
       }
     }
