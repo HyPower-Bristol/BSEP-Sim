@@ -51,6 +51,15 @@ def test_metar_table(tmp_path):
     assert len(read_metars(plain)) == 1 and read_metars(plain) == read_metars(excel)
 
 
+def test_ratio_table(tmp_path):
+    from bsep_sim.engine.analysis import gas_side_ratio
+    from bsep_sim.validation.handcalc import _read_ratio
+    plain, excel = _pair(tmp_path, "r.csv", "# label: my table\nx_over_rt,h_ratio\n-1,1.1\n0,0.9\n2,1.0\n")
+    a, b = gas_side_ratio(plain), gas_side_ratio(excel)
+    assert a[0] == b[0] == "my table" and np.array_equal(a[1:], b[1:])
+    assert np.array_equal(_read_ratio(plain), _read_ratio(excel))
+
+
 def test_other_encodings_name_the_file_and_the_remedy(tmp_path):
     p = tmp_path / "c.csv"
     p.write_bytes("x \u00b5m,r\n0,1\n".encode("cp1252"))

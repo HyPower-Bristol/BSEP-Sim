@@ -274,7 +274,7 @@ def _read_ratio(path):
     from pathlib import Path
     p = Path(path)
     p = p if p.is_absolute() else Path(__file__).resolve().parents[2] / p
-    rows = [ln.split(",") for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")][1:]
+    rows = [ln.split(",") for ln in p.read_text(encoding="utf-8-sig").splitlines() if ln.strip() and not ln.startswith("#")][1:]
     a = np.array([[float(v) for v in r[:2]] for r in rows])
     return a[:, 0], a[:, 1]
 
