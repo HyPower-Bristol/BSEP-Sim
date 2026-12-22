@@ -50,6 +50,7 @@ from scipy.optimize import brentq
 from bsep_sim.geometry import contour as ct
 from bsep_sim.heat import bartz
 from bsep_sim.nozzle import performance as perf_mod
+from bsep_sim.nozzle.sideload import SCREEN_NOTE
 from bsep_sim.nozzle import separation as sep
 from bsep_sim.nozzle.extension_structure import ExtensionJoint, ExtensionStructure
 
@@ -834,7 +835,7 @@ def swap_lambda(hw, sw: NozzleSwap, con, lam_base: float, th_base: float):
     if sw.contour_file is None:
         try:
             lam = perf_mod.divergence_efficiency_sp125(sw.l_frac, sw.eps)
-            return lam, f"parabola Lf {100 * sw.l_frac:.0f} %: SP-125 Fig 4-12 node (+-0.0015 digitising)"
+            return lam, f"parabola Lf {100 * sw.l_frac:.0f} %: SP-125 Fig 4-12 node (+-0.0015 digitising, {perf_mod.SP125_NOTE})"
         except ValueError:
             pass
     return lambda_for(lam_base, th_base, th)
@@ -1105,6 +1106,7 @@ def evaluate_extension(hw, change: NozzleChange, setting=None, *, pred=None, op:
     flags += [f"{new.label}: {n}" for n in new.notes]
     if not losses:
         flags.append("boundary-layer and kinetics losses NOT evaluated (losses=False): divergence-corrected thrust only")
+    flags.append("side loads: " + SCREEN_NOTE)
     flags.append("separation and side loads: Schmucker / Kalt-Badal / Schmucker Eq 20-21 on the 1-D wall pressure: UNVALIDATED for these "
                  "engines (docs/models/nozzle-separation.md); 1-D wall pressure is biased low against measured bell wall pressure")
     flags.append("SP-8120 sec 2.2.4 (printed p41): little if any sea-level testing is done with a nozzle extension fitted, because of "
@@ -1173,10 +1175,10 @@ def _side(m, p_amb):
     except ValueError as e:
         out.update(steady_N=None, steady_note=str(e))
     try:
-        pk = sideload.peak_side_load(m.contour, p_amb, m.gamma, list(np.linspace(2.0, max(m.op.pc / p_amb, 2.5), 60)))
+        pk = sideload.peak_side_load(m.contour, p_amb, m.gamma, sideload.ramp(m.op.pc, p_amb))
         out.update(start_peak_N=pk.force, start_peak_pc_bar=pk.pc_over_pa * p_amb / 1e5, start_peak_x_sep=pk.x_sep,
                    start_peak_note="largest Eq (21) load over a Pc ramp from 2 p_a to the operating Pc; K_g = 1 (maximum); "
-                                   "UNVALIDATED (J-2S/J-2D qualitative basis)")
+                                   "UNVALIDATED. " + sideload.SCREEN_NOTE)
     except ValueError as e:
         out.update(start_peak_N=None, start_peak_note=str(e))
     return out
@@ -1347,7 +1349,7 @@ def _new_nozzle(hw, op, gas, eps, l_frac, losses, tw_old, ext_model, base_model)
     return dict(model=m, eps=eps, length=float(con.x[-1]), l_frac=l_frac, theta_n_deg=thn, theta_e_deg=the, lam=lam,
                 length_vs_extended=float(con.x[-1] - ext_model.contour.x[-1]),
                 note=f"a full new Rao parabola at Lf {100 * l_frac:.0f} % on the same chamber and throat; angles from SP-125 Fig 4-14 "
-                     f"(digitised, +-0.7 deg); lambda {lam:.4f} the Fig 4-12 node; the wall-temperature profile of the existing wall is "
+                     f"(digitised, +-0.7 deg); lambda {lam:.4f} the Fig 4-12 node ({perf_mod.SP125_NOTE}); the wall-temperature profile of the existing wall is "
                      "reused for its boundary layer (it has no jacket of its own here)")
 
 
@@ -1789,7 +1791,8 @@ def print_extension(r: ExtensionResult):
               f"{'SEPARATED at eps ' + _f(d['eps_sep']) if d['separated'] else 'full flow'}; lowest Pc that flows full at sea level "
               f"{_f(None if d['pc_min_full_flow'] is None else d['pc_min_full_flow'] / 1e5)} bar")
     for n, d in r.side_load.items():
-        print(f"  side load, {n}: steady {_f(d.get('steady_N'), 1)} N; start-up peak {_f(d.get('start_peak_N'), 1)} N (UNVALIDATED)")
+        print(f"  side load, {n}: steady {_f(d.get('steady_N'), 1)} N; start-up peak {_f(d.get('start_peak_N'), 1)} N (UNVALIDATED, published screen)")
+    print("  side load: " + SCREEN_NOTE)
     if kind == "cut":
         print(f"  cut plane at x {1e3 * j['x']:.1f} mm: p_w {j['p_wall_1d'] / 1e5:.3f} bar, Mach {j['mach_1d']:.2f}; the jacket is cut with the wall "
               "(coolant inlet moves to the new exit): run `fire --cut` for the coolant and wall result")

@@ -55,7 +55,18 @@ The demo engine's nozzle (area ratio 6, length 85 %), fine grid, `tools/validate
 
 The independent solver ranks the optimum bell first. The whole spread is 0.0005 in λ, about 0.1 s of Isp, so at this size the shape matters little once the angles are sensible.
 
-The efficiency chart used for parabolas (SP-125 Fig 4-12, [nozzle losses](nozzle-losses.md)) gives λ = 0.990 for this length, 0.004 above both methods.
+The efficiency chart used for parabolas (SP-125 Fig 4-12, [nozzle losses](nozzle-losses.md)) has one line for all area ratios at 85 and 100 % length. Against the 2-D Euler solver, on parabolas with the angles of Rao's chart (`data/validation/wall_flow_euler.csv`):
+
+| Length | Area ratio | λ, chart | λ, Euler | Chart less Euler |
+|---|---|---|---|---|
+| 60 % | 10 | 0.9620 | 0.9618 | +0.0002 |
+| 60 % | 20 | 0.9670 | 0.9691 | −0.0021 |
+| 85 % | 6 | 0.9900 | 0.9865 | +0.0035 |
+| 85 % | 20 | 0.9900 | 0.9924 | −0.0024 |
+| 100 % | 8 | 0.9915 | 0.9944 | −0.0029 |
+| 100 % | 15 | 0.9915 | 0.9956 | −0.0041 |
+
+On the demo engine's own parabola the chart is 0.004 high. The result says this wherever the chart is used.
 
 <a id="bell-angles"></a>
 

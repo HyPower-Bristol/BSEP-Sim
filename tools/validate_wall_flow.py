@@ -2,7 +2,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Divergence efficiency of a given wall by characteristics against the 2-D Euler solver (docs/models/contour-import.md). Writes
-data/validation/wall_flow_euler.csv. About 90 s."""
+data/validation/wall_flow_euler.csv. About 3 minutes."""
 import csv
 import math
 import sys
@@ -16,9 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from bsep_sim.cfd import euler2d  # noqa: E402
 from bsep_sim.geometry import bell_angles, contour as ct, moc, rao  # noqa: E402
+from bsep_sim.nozzle.performance import divergence_efficiency_sp125  # noqa: E402
 
 G = 1.2115
-CASES = [("cone", 6.0, 1.0), ("parabola", 5.0, 0.7), ("parabola", 8.0, 0.8), ("parabola", 8.0, 1.0), ("parabola", 15.0, 0.8), ("parabola", 15.0, 1.0)]
+CASES = [("cone", 6.0, 1.0), ("parabola", 5.0, 0.7), ("parabola", 8.0, 0.8), ("parabola", 8.0, 1.0), ("parabola", 15.0, 0.8), ("parabola", 15.0, 1.0),
+         ("parabola", 6.0, 0.85), ("parabola", 20.0, 0.85), ("parabola", 10.0, 0.6), ("parabola", 20.0, 0.6)]      # the last four: lengths of SP-125 Fig 4-12
 
 
 def run(case):
@@ -39,7 +41,11 @@ def run(case):
         net, note = f"{w['lambda_div']:.5f}", ""
     except ValueError as e:
         net, note = "", str(e).replace(",", "")
-    return dict(wall=wall, area_ratio=eps, length_fraction=lf, lambda_euler=f"{(F - p1 * eps) / (mom * eps):.5f}", lambda_net=net, note=note)
+    try:
+        chart = "" if wall == "cone" else f"{divergence_efficiency_sp125(lf, eps):.4f}"
+    except ValueError:                                          # no node at this length
+        chart = ""
+    return dict(wall=wall, area_ratio=eps, length_fraction=lf, lambda_euler=f"{(F - p1 * eps) / (mom * eps):.5f}", lambda_net=net, lambda_sp125=chart, note=note)
 
 
 def main():

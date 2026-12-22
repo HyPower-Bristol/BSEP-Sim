@@ -346,7 +346,7 @@ def _nozzle(res):
             pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, c.eps, o.ipa_dfh_source, o.frozen, o.prop)
             cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, c.eps, lam)
             res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0, wall_flow_mass_err=w["mass_err"], wall_flow_force_err=w["force_err"])
-            res.flags.append(f"divergence lambda {lam:.4f} from the characteristics along the imported wall, mass check {w['mass_err']:+.2%}, force check {w['force_err']:+.2%}"
+            res.flags.append(f"divergence lambda {lam:.4f} from the characteristics along the imported wall, mass check {w['mass_err']:+.2%}, force check {w['force_err']:+.2%}. UNVALIDATED: agrees with the 2-D Euler solver to 0.0007, no measurement held"
                              + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
         except ValueError as e:
             res.flags.append(f"divergence loss of the imported contour not worked out: {e}. The 2-D Euler solver gives it")
@@ -357,7 +357,7 @@ def _nozzle(res):
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         pa = toc_r["pa_opt"] * o.pc
         res.flags.append(f"divergence lambda {lam:.4f} of the thrust-optimised contour (Rao 1958), wall angles {math.degrees(toc_r['theta_n']):.1f} and "
-                         f"{math.degrees(toc_r['theta_e']):.1f} deg, mass check {toc_r['mass_err']:+.2%}. "
+                         f"{math.degrees(toc_r['theta_e']):.1f} deg, mass check {toc_r['mass_err']:+.2%}. UNVALIDATED: agrees with the 2-D Euler solver to 0.0005, no measurement held. "
                          + (f"This exit radius is the best one for the length at an ambient pressure of {pa / 1e5:.2f} bar" if pa > 0 else
                             "A larger exit radius would give more thrust at this length, even in vacuum")
                          + ("" if cfg.losses is not None else ". Boundary-layer and kinetics losses not included (add a losses block)"))
@@ -369,7 +369,7 @@ def _nozzle(res):
         res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
         res.flags.append(f"divergence lambda {lam:.4f} from the MOC wall-pressure integral (truncated ideal contour, "
                          f"design Mach {M_D:.3f}, arc to {math.degrees(th_T):.1f} deg; ideal-nozzle check 1.000 with the transonic start, 0.999 with the uniform one, "
-                         f"mass check {err:+.2%})"
+                         f"mass check {err:+.2%}). UNVALIDATED: no measurement held"
                          + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
     elif cfg.chamber.divergent == "parabola":
         try:
@@ -377,7 +377,7 @@ def _nozzle(res):
             pe = o.pc / performance.cea_pc_over_pe(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, o.frozen, o.prop)
             cf_d = performance.delivered_cf(res.perf.cf_vac, o.pc, pe, o.p_amb, cfg.chamber.eps, lam)
             res.summary.update(lambda_div=lam, cf_sl_div=cf_d, isp_sl_div=res.cstar * cf_d / G0)
-            res.flags.append(f"divergence lambda {lam:.4f} (SP-125 Fig 4-12 node, +-0.0015 digitising)"
+            res.flags.append(f"divergence lambda {lam:.4f} (SP-125 Fig 4-12 node, +-0.0015 digitising): {performance.SP125_NOTE}"
                              + ("" if cfg.losses is not None else "; boundary-layer and kinetics losses not included (add a losses block)"))
         except ValueError as e:
             res.flags.append(f"divergence efficiency not applied: {e}")

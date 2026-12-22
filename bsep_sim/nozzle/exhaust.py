@@ -17,19 +17,32 @@ from scipy.optimize import brentq, minimize_scalar
 
 G0, SIGMA = 9.80665, 5.670374e-8
 CORE_EQ1 = 0.5 / 0.053             # Eq 1: length of undiminished velocity, exit diameters
-CORE = 52.5 * 12 / 43.14                                # the longer of the two engines measured in Fig 1 and 2 (12.5 and 14.6), above Eq 1
+CORE = 52.5 * 12 / 43.14           # the longer core of the two engines measured in Fig 1 and 2 (12.5 and 14.6), above Eq 1
+MEASURED = Path(__file__).resolve().parents[2] / "data/extracted/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv"
 EMISSIVITY = Path(__file__).resolve().parents[2] / "data/extracted/hotgas/19730019075_Fig6-33_total_emissivity_water_vapour.csv"
 RE_TRANSITION = (1e5, 2e6)         # TN D-1275 p. 10: where the film coefficient peaks
 
 
 # --- jet and plate --------------------------------------------------------------------------------------------------------------------
 
+@functools.lru_cache(maxsize=1)
+def _tips():
+    """(distance in exit diameters, share of the exit velocity) of the contour tips of each measured engine."""
+    out = {}
+    for r in csv.DictReader(x for x in MEASURED.read_text(encoding="utf-8").splitlines() if x[0] != "#"):
+        out.setdefault(r["engine"], []).append((float(r["distance_ft"]) * 12 / float(r["exit_diameter_in"]), float(r["velocity_ft_s"]) / float(r["exit_velocity_ft_s"])))
+    return [tuple(np.array(v).T) for v in out.values()]
+
+
 def axis_velocity(x_over_d: float) -> float:
-    """Velocity on the jet axis over the exit velocity (Eq 2 with r = 0 beyond the longest
-    measured core). On the high side of both measured engines: see the page."""
-    if x_over_d < 0:
-        raise ValueError("distance from the exit must be positive")
-    return 1.0 if x_over_d <= CORE else min(1.0, 10 ** 0.79 / x_over_d)
+    """Velocity on the jet axis over the exit velocity: the highest of Eq 2 (r = 0) and of the straight lines between the measured contour tips of
+    the two engines of Fig 1 and 2. 1 to the end of the longer measured core. A straight line lies above a logarithmic reading between the
+    same two tips. Another engine can lie higher: UNVALIDATED."""
+    if not 0 <= x_over_d < math.inf:
+        raise ValueError("distance from the exit must be a finite number at or above 0")
+    if x_over_d <= CORE:
+        return 1.0
+    return max([min(1.0, 10 ** 0.79 / x_over_d)] + [float(np.interp(x_over_d, x, u, right=0.0)) for x, u in _tips()])
 
 
 def plate_force(F: float, angle: float, shape: str = "plate") -> dict:
@@ -187,9 +200,13 @@ def analyse(cfg, *, distance, angle_deg, shape="plate", plate=None, target=None)
     distance: nozzle exit to the plate along the jet axis [m]. angle_deg: between jet and plate. plate: dict(thickness, k, rho, cp, T_limit, T_start) for the
     time to reach T_limit. target: distance from the jet axis [m] of a surface that sees the plume."""
     from bsep_sim.engine.analysis import analyze
-    if not distance > 0:
-        raise ValueError("the distance from exit to plate must be above 0")
+    for name, v in dict(distance=distance, target=target, **{f"plate {k}": v for k, v in (plate or {}).items()}).items():
+        if v is not None and not 0 < float(v) < math.inf:
+            raise ValueError(f"{name} must be a finite number above 0")
     res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, feed=None)), run_regen=False)
+    if res.summary.get("nozzle_separated"):
+        raise ValueError(f"the nozzle is separated at {cfg.operating.pc / 1e5:.1f} bar, so its exit flow and thrust are not those of a full nozzle. The exhaust loads are NOT CHECKED: "
+                         "raise the chamber pressure or lower the area ratio")
     g, a = exit_gas(cfg, res), math.radians(angle_deg)
     d_e, pa = 2 * float(res.contour.r[-1]), cfg.operating.p_amb
     F = float(res.thrust)                                   # momentum flux less the pressure term, unchanged along the jet
@@ -197,6 +214,8 @@ def analyse(cfg, *, distance, angle_deg, shape="plate", plate=None, target=None)
     u = axis_velocity(xd)
     out = dict(thrust=F, exit_diameter=d_e, distance=distance, x_over_d=xd, core_length=CORE * d_e, in_core=xd <= CORE, velocity_ratio=u, gas=g, force=plate_force(F, a, shape),
                angle_deg=angle_deg, shape=shape, notes=[])
+    if "nozzle_separated" not in res.summary:
+        out["notes"].append("Flow separation in the nozzle is NOT CHECKED: this point is outside the range of the criterion. The loads are those of a full nozzle")
     sh = oblique_shock(g["mach"], g["gamma"], a)
     top = pitot(g["mach"], g["gamma"]) * g["p"]
     p_peak = sh["p"] * g["p"] if sh else top
@@ -221,7 +240,8 @@ def analyse(cfg, *, distance, angle_deg, shape="plate", plate=None, target=None)
             Ts = float(plate.get("T_start") or 293.15)
             out["heat"]["times"] = [slab_time(x, Tr, Ts, q["T_limit"], q["thickness"], q["k"], q["rho"], q["cp"]) for x in h]
     if not out["in_core"]:
-        out["notes"].append("The plate is past the core of the jet. Pressure and heat are for the axis and on the high side, since a hot jet slows sooner than Eq 2 says")
+        out["notes"].append("The plate is past the core of the jet. The pressure is for the axis, with the higher velocity of two measured LOx/RP-1 exhausts and of Eq 2. "
+                            "The heat is that of the core. UNVALIDATED for this engine")
     if str((cfg.operating.prop or {}).get("fuel", "IPA")).upper() == "RP1":
         out["notes"].append("Kerosene exhaust carries soot, which radiates far more than the gas. Soot radiation is NOT CHECKED")
     if target is not None:

@@ -1,7 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Throat, exit and length against what can be machined or measured (docs/models/size-limits.md). The limits live in the design's
-`limits` block: throat_diameter {min}, exit_diameter {max}, length {max}, in metres."""
+`limits` block: throat_diameter {min}, exit_diameter {max}, length {max}, in metres unless `unit` says mm, cm or in."""
 from __future__ import annotations
 
 import math
@@ -10,13 +10,45 @@ NAMES = dict(throat_diameter=("min", "Throat diameter"), exit_diameter=("max", "
 _REL = 1e-9        # float round-off only
 
 
+UNITS = {"m": 1.0, "mm": 1e-3, "cm": 1e-2, "in": 0.0254}
+_KEYS = {"min", "max", "unit", "label", "source", "metric"}
+
+
+def normalise(limits: dict | None) -> dict | None:
+    """The limits with every size in metres. ValueError for a size limit with an unknown key, unit or side, or without a finite value above 0."""
+    if not limits:
+        return limits
+    out = dict(limits)
+    for k, (side, label) in NAMES.items():
+        lim = out.get(k)
+        if lim is None:
+            continue
+        if not isinstance(lim, dict):
+            raise ValueError(f"limits.{k}: give {{{side}: value, unit: mm}}")
+        if set(lim) - _KEYS:
+            raise ValueError(f"limits.{k}: unknown entry {sorted(map(str, set(lim) - _KEYS))}")
+        if lim.get("max" if side == "min" else "min") is not None:
+            raise ValueError(f"limits.{k}: this limit is a {'smallest' if side == 'min' else 'largest'} value, give {side}")
+        unit, v = lim.get("unit") or "m", lim.get(side)
+        if unit not in UNITS:
+            raise ValueError(f"limits.{k}: unknown unit {unit!r}, one of {', '.join(UNITS)}")
+        try:
+            ok = not isinstance(v, bool) and 0 < float(v) < math.inf
+        except (TypeError, ValueError, OverflowError):
+            ok = False
+        if not ok:
+            raise ValueError(f"limits.{k}: {side} must be a finite number above 0")
+        out[k] = {**lim, side: float(v) * UNITS[unit], "unit": "m"}
+    return out
+
+
 def sizes(con) -> dict:
     return dict(throat_diameter=2 * float(con.r_t), exit_diameter=2 * float(con.r[-1]), length=float(con.x_exit - con.x_injector))
 
 
 def check(con, limits) -> list[dict]:
     """The size limits given, against the contour: name, label, value, limit, side, ok, margin (positive = inside)."""
-    out, now = [], sizes(con)
+    out, now, limits = [], sizes(con), normalise(limits)
     for k, (side, label) in NAMES.items():
         lim = ((limits or {}).get(k) or {}).get(side)
         if lim is None:
@@ -38,7 +70,7 @@ def fit(cfg, limits=None) -> dict:
     from scipy.optimize import brentq
 
     from bsep_sim.engine.analysis import analyze
-    limits = {**(cfg.limits or {}), **(limits or {})}
+    limits = {**(normalise(cfg.limits) or {}), **(normalise(limits) or {})}
     bare = cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, feed=None, film=None, limits=None))
     base = analyze(bare, run_regen=False)
     rows = check(base.contour, limits)

@@ -25,7 +25,9 @@ bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 
 
 **Force.** The jet carries the momentum of the thrust F at any distance. A plate at angle δ takes F sin²δ along the jet and F sin δ cos δ across it. A curve behind the plate that turns the gas to 90° brings these to F and F cos δ. A wedge splits the jet and the forces across it cancel (TN D-1275, Eq. 10 to 14).
 
-**Jet.** The velocity on the axis stays at its exit value for 14.6 exit diameters and is then 6.17 D / x of it (Eq. 2). Eq. 1 of the report gives a core of 9.4 diameters. The two engines it plots kept their exit velocity for 12.5 and 14.6, so the longer is used.
+**Jet.** The report plots the velocity contours of two LOx/RP-1 engines. They kept their exit velocity on the axis for 12.5 and 14.6 exit diameters, where Eq. 1 gives 9.4. The longer is used here. Past it the velocity is the highest of three: the straight line between the contour tips of each engine, and 6.17 D / x (Eq. 2).
+
+**Separated nozzle.** The loads need a nozzle that flows full. When the nozzle is separated the calculation stops and says NOT CHECKED.
 
 **Pressure.** The exit flow passes an oblique shock that turns it along the plate. If the plate is too steep for that, the shock stands off and the pressure is the stagnation pressure behind a normal shock. Past the core the pressure above ambient falls with velocity squared. Later shocks along the plate can locally be stronger than the first.
 
@@ -48,16 +50,18 @@ bsep exhaust configs/demo_3kN_40bar.yaml --distance 0.5 --angle 30 --target 0.5 
 
 The report does not print its steel properties. With room-temperature values the time here is about a quarter shorter, on the safe side.
 
-**Measured exhaust velocity.** Two LOx/RP-1 engines at sea level (Figs 1 and 2, `data/extracted/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv`), as a share of exit velocity:
+**Measured exhaust velocity.** Two LOx/RP-1 engines at sea level (Figs 1 and 2, `data/extracted/nozzle/19630004149_Fig1-2_exhaust_axis_velocity.csv`), as a share of exit velocity. The first two rows are read between the contour tips on logarithmic scales, the rest at the tips:
 
 | Exit diameters | Engine | Measured | Here |
 |---|---|---|---|
+| 14.7 | 150 000 lbf | 0.97 | 0.99 |
+| 16.0 | 150 000 lbf | 0.63 | 0.80 |
 | 19.0 | 80 000 lbf | 0.24 | 0.32 |
 | 20.0 | 150 000 lbf | 0.21 | 0.31 |
 | 26.6 | 80 000 lbf | 0.11 | 0.23 |
 | 38.3 | 80 000 lbf | 0.04 | 0.16 |
 
-The value used is above all ten readings. Far from the nozzle it is several times too high, because a hot jet slows sooner than the cold jets behind Eq. 2.
+The value used is at or above every tip and every reading between them. Far from the nozzle it is several times higher, because a hot jet slows sooner than the cold jets behind Eq. 2. Both engines are far larger than the ones here and burn another fuel, so another exhaust can lie higher. **UNVALIDATED.**
 
 **By hand**
 

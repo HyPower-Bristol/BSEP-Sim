@@ -4,7 +4,7 @@
 **Code:** `bsep_sim/engine/hardware.py` (`import_contour`), `bsep_sim/geometry/export.py` (DXF reading), `bsep_sim/geometry/rao.py` (`wall_flow`).
 **Tests:** `tests/test_contour_import.py`.
 
-**Status:** the divergence efficiency of an imported wall is **VERIFIED** against the 2-D Euler solver to 0.0006 on the walls below. It has no measured check.
+**Status: CROSS-CHECKED** with the 2-D Euler solver, to 0.0007 on the walls below. No measurement is held, so the result is **UNVALIDATED**.
 
 ## Use
 
@@ -43,6 +43,10 @@ Mass flow and thrust are summed again across the last whole characteristic. **If
 | parabola | 5 | 70 % | 0.96789 | 0.96844 |
 | parabola | 8 | 80 % | 0.98541 | 0.98596 |
 | parabola | 15 | 80 % | 0.98910 | 0.98957 |
+| parabola | 6 | 85 % | 0.98648 | 0.98695 |
+| parabola | 20 | 85 % | 0.99239 | 0.99281 |
+| parabola | 10 | 60 % | 0.96181 | 0.96245 |
+| parabola | 20 | 60 % | 0.96914 | 0.96983 |
 | parabola | 8 | 100 % | 0.99442 | not given |
 | parabola | 15 | 100 % | 0.99564 | not given |
 

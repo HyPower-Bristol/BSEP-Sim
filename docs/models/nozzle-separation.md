@@ -75,7 +75,7 @@ F = ∫ 2 r (p_a − p_w) dx, from x_sep to x_exit
 
 The factor 2 r is the projected width of half the circumference. No constant is fitted. `start_ramp` gives both loads over the chamber pressures of a start.
 
-**Use.** `bsep sideload CONFIG`, or **Side load at start** on the Nozzle page. For the demo engine at sea level the ceiling is 230 N at 2 bar, 101 N at 9.7 bar and zero from 16.2 bar, where the nozzle flows full. The criterion does not hold below about 2 times ambient, so the first moments of a start are not covered.
+**Use.** `bsep sideload CONFIG`, or **Side load at start** on the Nozzle page. For the demo engine at sea level the ceiling is 230 N at 2 bar, 101 N at 9.7 bar and zero from 16.2 bar, where the nozzle flows full. These are the largest values within the range. The ceiling still rises towards lower pressures, and below 2 times ambient the criterion does not hold, so the first moments of a start are NOT CHECKED. A chamber pressure below that is refused.
 
 Just before the nozzle flows full the screen is above the ceiling: Eq. 21 moves the separation point by a length that no longer fits inside the nozzle.
 

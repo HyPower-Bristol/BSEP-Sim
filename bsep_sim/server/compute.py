@@ -224,7 +224,7 @@ def merged_limits(opt, cfg=None):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:
             lim.pop(k, None)
-    for k, v in (opt or {}).items():
+    for k, v in (size_limits.normalise(opt) or {}).items():
         if isinstance(v, dict):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:

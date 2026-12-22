@@ -3,7 +3,7 @@
 **What it does:** compares the throat, the exit and the length with what can be machined, printed or measured, and works out what would fit.
 **Code:** `bsep_sim/engine/size_limits.py`. **Tests:** `tests/test_contour_import.py`.
 
-**Status:** geometry and ideal sizing only, checked by hand below.
+**Status:** geometry and ideal sizing only. Checked by hand below.
 
 ## Use
 
@@ -19,7 +19,7 @@ In the app, enter the limits under **Size limits** on the Nozzle page. They are 
 | Exit diameter, at most | `limits.exit_diameter.max` | the bed or the lathe chuck |
 | Injector face to exit, at most | `limits.length.max` | build height less the flange |
 
-Values in the file are in metres. No limit is assumed: every number is the user's.
+Values in the file are in metres, or give `unit: mm`, `cm` or `in` beside the value. An unknown entry or unit, or a smallest value where a largest is meant, is refused. No limit is assumed: every number is the user's.
 
 ## What would fit
 

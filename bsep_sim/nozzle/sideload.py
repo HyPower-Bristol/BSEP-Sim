@@ -28,6 +28,9 @@ import numpy as np
 
 from bsep_sim.nozzle import separation as sep
 
+SCREEN_NOTE = "the published screen failed its comparison: up to 20 times below the loads measured on three small nozzles at the same pressure ratio"
+RANGE_FROM = 2.0        # p_c / p_a a start is followed from. The separation criterion does not hold much below
+
 K_FL = 0.05
 K_G_MAX = 1.0
 K_G_EFFECTIVE = (0.3, 0.4)
@@ -80,11 +83,21 @@ def side_load_ceiling(contour, pc, p_amb, gamma, n=300):
     return float(np.trapezoid(2 * r * np.maximum(p_amb - pw, 0.0), x))
 
 
+def ramp(pc, p_amb, n=60) -> list:
+    """Pressure ratios of a start from RANGE_FROM up to pc and never past it. ValueError when pc lies below the range."""
+    if not pc / p_amb >= RANGE_FROM:
+        raise ValueError(f"the chamber pressure is below {RANGE_FROM:g} times ambient, where the separation criterion does not hold: side load NOT CHECKED")
+    return [float(q) for q in np.linspace(RANGE_FROM, pc / p_amb, n)]
+
+
 def start_ramp(contour, pc, p_amb, gamma, n=60) -> dict:
-    """Both loads over the chamber pressures of a start up to pc. Rows (pc, screen, ceiling) from where the criterion holds. full_flow_pc = the
+    """Both loads over the chamber pressures of a start up to pc. Rows (pc, screen, ceiling) from where the criterion holds,
+    which is `from_pc`. The peaks are the largest within that range: the ceiling still rises towards lower pressures, which are NOT CHECKED. at_pc: the
+    loads at pc itself, None when the criterion does not hold there. full_flow_pc = the
     pressure at which the nozzle flows full, None if that is above the range of the criterion."""
     rows = []
-    for q in np.linspace(2.0, max(pc / p_amb, 2.5), n):
+    qs = ramp(pc, p_amb, n)
+    for q in qs:
         try:
             c = side_load_ceiling(contour, q * p_amb, p_amb, gamma)
         except ValueError:
@@ -101,7 +114,7 @@ def start_ramp(contour, pc, p_amb, gamma, n=60) -> dict:
     except ValueError:
         ff = None
     top = lambda k: max((r for r in rows if r[k] is not None), key=lambda r: r[k], default=None)
-    return dict(rows=rows, screen_peak=top("screen"), ceiling_peak=top("ceiling"), at_pc=rows[-1], full_flow_pc=ff, p_amb=p_amb)
+    return dict(rows=rows, screen_peak=top("screen"), ceiling_peak=top("ceiling"), at_pc=rows[-1] if rows[-1]["pc"] == qs[-1] * p_amb else None, from_pc=rows[0]["pc"], full_flow_pc=ff, p_amb=p_amb)
 
 
 def side_load_sweep(contour, p_amb, gamma, pc_over_pa, **kw):

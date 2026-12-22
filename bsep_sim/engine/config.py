@@ -602,6 +602,12 @@ class EngineConfig(_M):
         return d
 
     @model_validator(mode="after")
+    def _size_limits(self):
+        from bsep_sim.engine.size_limits import normalise
+        self.limits = normalise(self.limits)
+        return self
+
+    @model_validator(mode="after")
     def _liner(self):
         for k in self.cooling or []:
             if k.coolant == "ETHANOL" and self.operating.fuel != "ETHANOL":
