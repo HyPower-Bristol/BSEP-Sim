@@ -289,6 +289,24 @@ bsep printcheck STL [options]
 | `--height MM` | Build height of the printer (default 300) |  |
 | `--json FILE` | Write the whole result |  |
 
+### bsep readstl
+
+Read the hot-wall contour and the cooling channels of a chamber back from its STL file.
+
+```bash
+bsep readstl STL [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `STL` | STL file of the chamber, liner or jacket | |
+| `--axis auto\|x\|y\|z` | Engine axis in the file (default: the longest side) |  |
+| `--injector auto\|low\|high` | End of the axis where the injector sits (default: where the bore changes least) |  |
+| `--unit mm\|cm\|m\|inch` | Unit of the file (default mm) |  |
+| `--step MM` | Distance between two cuts (default 1) |  |
+| `--compare CONFIG` | Design to put beside it |  |
+| `-o, --out FOLDER` | Write contour.csv, channels.csv and result.json |  |
+
 ### bsep extension
 
 Nozzle extension, cut-back or swap on fixed hardware: thrust and Isp against altitude, separation, side loads, joint conditions, mass. Or a family of nozzles over altitude and Pc.

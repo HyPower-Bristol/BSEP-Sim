@@ -9,6 +9,7 @@ cad/params.py,test_cad.py,,test:tests/test_cad.py::test_split_nose_position_by_h
 cad/plates.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_built_plate_matches_the_block_and_the_hand_volume,
 cad/preview.py,,,no-numbers,alpha
 cad/stl_check.py,test_cad_stl_check.py,stl-check.md,test:tests/test_cad_stl_check.py::test_a_tube_by_hand,
+cad/stl_geometry.py,test_cad_stl_geometry.py,stl-geometry.md,test:tests/test_cad_stl_geometry.py::test_a_jacket_by_hand,
 cad/surfaces.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_surface_stl_volumes_match_the_hand_integrals,
 cad/tree.py,test_cad.py,,no-numbers,alpha
 cad/walls.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_a_defect_one_voxel_layer_long_is_found,

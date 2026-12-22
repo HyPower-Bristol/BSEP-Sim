@@ -6,12 +6,14 @@
   const { q, H, GL, A, card } = C, mx = C.mx, UN = ['mm', 'cm', 'm', 'inch'], BU = ['+x', '-x', '+y', '-y', '+z', '-z'], LIM = [['min_wall', 'Thinnest wall', 'mm'], ['min_channel', 'Narrowest gap', 'mm'], ['overhang_deg', 'Overhang from', '°'], ['height', 'Build height', 'mm']];
   const S = () => (A.stl = A.stl || { name: '', files: null, build: '+z', unit: 'mm', lim: {}, def: {}, msg: '' });
   const MARK = { pass: ['pass', 'Pass'], fail: ['fail', 'Fail'], 'not checked': ['need', 'Not checked'], 'for information': ['idle', 'For information'] };
+  /* sends one STL file to the app and gives its stored name */
+  C.stlUpload = async f => { const r = await fetch('/api/upload/stl?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'The file was not taken'); return j.name; };
   const params = () => { const s = S(), p = { name: s.name, build: s.build, unit: s.unit }; if (Object.keys(s.lim).length) p.limits = Object.assign({}, s.lim); return p; };
   const opt = (l, c) => l.map(v => '<option' + (v === c ? ' selected' : '') + '>' + H(v) + '</option>').join('');
   /* the result is of the file and the settings, whatever the design: it is kept here and not with the design's tasks */
   const M = C.stlCard = {
     html: () => card('sec-stl', 'stl-check', 'Check an STL', 'any part, before it goes to the printer', '<div id="slIn"></div><div id="slOut"></div>'),
-    async files() { const s = S(); s.files = []; try { const d = await engine.run('stl_files', {}); s.files = d.files; s.def = d.limits; } catch (e) { if (e.superseded) s.files = null; else s.msg = e.message; } this.draw(); },
+    async files() { const s = S(); s.files = []; try { const d = await engine.run('stl_files', {}); s.files = d.files; s.def = d.limits; } catch (e) { if (e.superseded) s.files = null; else s.msg = e.message; } this.draw(); if (C.stlGeoCard) C.stlGeoCard.draw(); },
     draw() {
       const i = q('#slIn'), o = q('#slOut'), s = S(); if (!i) return; if (!s.files) { this.files(); return; } const a = document.activeElement;
       if (!(a && a.closest('#slIn') && a.tagName === 'INPUT')) i.innerHTML = '<div class="act"><button class="bt sm" id="slUp">Choose a file from this computer</button><input type="file" id="slFile" accept=".stl" hidden><label>Stored <select data-sl="name"><option value="">' + (s.files.length ? 'Choose' : 'none') + '</option>' + opt(s.files, s.name) + '</select></label></div>'
@@ -31,7 +33,7 @@
   document.addEventListener('change', async e => {
     if (e.target.id === 'slFile' && e.target.files[0]) {
       const f = e.target.files[0], s = S(); s.msg = ''; s.d = null; q('#slOut').innerHTML = '<div class="hint">Reading ' + H(f.name) + '</div>';
-      try { const r = await fetch('/api/upload/stl?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'The file was not taken'); const n = String(j.name || j.path || '').split('/').pop(); s.files = null; s.name = n; s.d = null; await M.files(); M.run(); } catch (er) { s.msg = er.message; M.draw(); } return;
+      try { const n = await C.stlUpload(f); s.files = null; s.name = n; s.d = null; await M.files(); M.run(); } catch (er) { s.msg = er.message; M.draw(); } return;
     }
     const k = e.target.dataset && e.target.dataset.sl; if (!k) return; const s = S(), v = e.target.value.trim(); if (k === 'name' || k === 'unit' || k === 'build') { s[k] = v; if (k === 'name') { s.d = null; s.msg = ''; } M.draw(); return; }
     const x = num(v), ok = v === '' || (isNum(x) && x > 0); e.target.classList.toggle('bad', !ok); if (!ok) return; if (v === '') delete s.lim[k]; else s.lim[k] = x;

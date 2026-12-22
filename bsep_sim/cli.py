@@ -750,14 +750,14 @@ def main(argv=None):
             return EXIT_MODEL
     from bsep_sim.stand.cli import CMDS as _STAND
     from bsep_sim.data.inverse_cli import CMDS as _INVERSE
-    if a.cmd in _STAND or a.cmd in ("testdata", "asbuilt", "live", "clip", "printcheck") or a.cmd in _INVERSE:
+    if a.cmd in _STAND or a.cmd in ("testdata", "asbuilt", "live", "clip", "printcheck", "readstl") or a.cmd in _INVERSE:
         if a.cmd == "testdata":
             from bsep_sim.data.daq_cli import cli_main as _stand
         elif a.cmd == "asbuilt":
             from bsep_sim.data.asbuilt_cli import cli_main as _stand
         elif a.cmd == "live":
             from bsep_sim.data.live_cli import cli_main as _stand
-        elif a.cmd == "printcheck":
+        elif a.cmd in ("printcheck", "readstl"):
             from bsep_sim.cad.stl_cli import cli_main as _stand
         elif a.cmd == "clip":
             from bsep_sim.data.camera_cli import cli_main as _stand

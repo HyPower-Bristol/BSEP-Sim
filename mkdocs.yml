@@ -146,6 +146,7 @@ nav:
           - Contour and channel export: models/geometry-export.md
           - Printable CAD parts: models/cad-parts.md
           - Print check of an STL file: models/stl-check.md
+          - Read a chamber from an STL file: models/stl-geometry.md
           - Run CFD with OpenFOAM: models/openfoam-runner.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md

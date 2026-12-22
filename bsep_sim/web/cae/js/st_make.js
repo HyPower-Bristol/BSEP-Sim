@@ -62,13 +62,13 @@
         + card('sec-geo', 'hand-geometry', 'Geometry', 'sections, volumes', '<div id="geoTbl"></div>')
         + card('sec-mass', 'mass-volumes', 'Mass and volume', 'cooled shell, jacket, trapped IPA, purge and fill', '<div id="massBox"></div>')
         + card('sec-export', 'geo-export', 'CAD export', 'contour, channels, stations, full data', '<div class="act"><button class="bt sm" data-exp="csv:contour">Contour CSV</button><button class="bt sm" data-exp="csv:channels">Channels CSV</button><button class="bt sm" data-exp="csv:stations">Stations CSV</button><button class="bt sm" data-exp="dxf:contour">Contour DXF</button><button class="bt sm" data-exp="dxf:contour_displaced">Contour DXF, boundary-layer allowance</button><button class="bt sm" data-exp="zip:">Data zip</button><button class="bt sm" data-exp="yaml:">Design YAML</button></div><div class="act"><button class="bt sm" id="mkDs">Build the datasheet</button><span id="mkDsL" class="hint"></span><button class="bt sm" id="mkDsGo">Open Datasheet in Results</button></div><div class="hint">STEP and STL export need a CAD kernel and are not built.</div>')
-        + (C.stlCard ? C.stlCard.html() : '')
+        + (C.stlCard ? C.stlCard.html() : '') + (C.stlGeoCard ? C.stlGeoCard.html() : '')
         + card('sec-freeze', 'as-built-file', 'As-built and Freeze', 'copies the design into Test mode', '<div id="frzBox"></div>'),
         inspector() + '<div class="panelbox"><div id="results"></div></div>');
     },
     update() {
       rowsMake(); q('#banner').innerHTML = C.banner(); C.fillInspector('make'); const t = T1_(), m = C.model, c0 = sec();
-      this.freeze(); if (C.stlCard) C.stlCard.draw();
+      this.freeze(); if (C.stlCard) C.stlCard.draw(); if (C.stlGeoCard) C.stlGeoCard.draw();
       if (!t || !m || !m.S || !c0) { q('#ch-roof').innerHTML = emptyMsg(t ? 'No channels' : 'Calculating'); return; }
       const pr = c0.printability, S = m.S, xr = [m.xmin, m.xmax];
       const lim = (n, k) => { const l = chk(pr, n); return l && l.min != null ? l.min * (k || 1) : null; }, rl = lim('roof_min'), rb = lim('rib_min', 1e3), rc = lim('channel_min', 1e3), rn = lim('liner_min', 1e3);
