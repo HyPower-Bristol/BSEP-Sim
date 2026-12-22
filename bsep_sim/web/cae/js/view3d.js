@@ -88,7 +88,7 @@
     if (mode === 'field') return hex(GREY);
     return hex(PLAIN[key]);
   };
-  const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Roof angle', '°'], util: ['Utilisation', ''] };
+  const FL3 = { coolant_t: ['Coolant T', 'K'], q: ['Heat flux', 'MW/m²'], T_wg: ['Hot-wall T', 'K'], T_wc: ['Coolant-side wall T', 'K'], T_b: ['Coolant T', 'K'], p: ['Coolant pressure', 'bar(abs)'], press: ['Coolant pressure', 'bar(abs)'], life: ['Life used', ''], wall_t: ['Wall T', 'K'], mises: ['S, Mises', 'MPa'], roof: ['Overhang angle', '°'], util: ['Utilisation', ''] };
   const nameOf = f => (FL3[f] && FL3[f][0]) || (C.fieldName && C.fieldName[f]) || f;
   const unitOf = f => { if (FL3[f]) return C.dispU(f, FL3[f][1]); const row = Object.values(C.FIELDS || {}).flat().find(a => a[0] === f); return row ? C.dispU(f, row[2]) : ''; };
   const fmtv0 = (f, v) => f === 'life' ? v.toFixed(3) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : (f === 'p' ? v.toFixed(1) : String(Math.round(v)));
@@ -676,7 +676,7 @@
     const base = (C.FIELDS[stage] || []).map(a => [a[0], a[1]]); const ids = new Set(base.map(a => a[0])), ex = [];
     if (m && m.L) for (const f of ['wall_t', 'coolant_t', 'q', 'press']) if (!ids.has(f)) ex.push([f, f === 'press' ? 'Coolant pressure' : nameOf(f)]);
     if (m && m.F && m.F.life && !ids.has('life')) ex.push(['life', 'Life used']); if (m && m.F && !ids.has('mises')) ex.push(['mises', 'von Mises']);
-    if (m && m.S && !ids.has('roof')) ex.push(['roof', 'Roof angle']);
+    if (m && m.S && !ids.has('roof')) ex.push(['roof', 'Overhang angle']);
     return base.filter(a => a[0] !== 'plain').concat(ex, [['plain', 'Plain']]);
   };
   
