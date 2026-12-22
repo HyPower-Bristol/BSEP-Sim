@@ -70,8 +70,8 @@ def held(liner):
 def life(liner, T, stress):
     """dict(hours, inside, why, source) at T [K] and stress [Pa], hours None when nothing can be said.
 
-    Below the lowest tested stress the life at that stress is used, and below the lowest isotherm of GRCop-84 the life there: both are
-    too short, so they are safe. Above the tested stress or temperature the relation is extended and `inside` is False."""
+    Below the lowest tested stress the life at that stress is used, which is too short and so safe. Above the tested stress, and above or
+    below the tested temperatures, `inside` is False."""
     s = stress / 1e6
     if not held(liner):
         return dict(hours=None, inside=False, why=f"no rupture test is held for {liner}", source=None)
@@ -84,6 +84,8 @@ def life(liner, T, stress):
         lo, hi = (float(np.interp(T, Ts, [r[k] for r in rows])) for k in ("stress_min_MPa", "stress_max_MPa"))
         q = max(s, lo)
         t = 10 ** float(np.interp(-1 / T, [-1 / a for a in Ts], [r["a"] - r["b"] * math.log10(q) for r in rows]))
+        if T < Ts[0] - 1e-6:
+            why.append(f"{T:.0f} K is below the coolest rupture tests, {Ts[0]:.0f} K")
         if s > hi:
             why.append(f"{s:.0f} MPa is above the {hi:.0f} MPa tested near this temperature")
         return dict(hours=t, inside=not why, why=". ".join(why), source=f"GRCop-84 {GRCOP[liner]}, NTRS 20020070630 Sect. 3.4")
@@ -94,6 +96,8 @@ def life(liner, T, stress):
     top = IN718_T_TESTED if alloy == "IN718" else f["T"][1]
     if s > f["stress"][1]:
         why.append(f"{s:.0f} MPa is above the {f['stress'][1]:.0f} MPa tested")
+    if T < f["T"][0] - 1e-6:
+        why.append(f"{T:.0f} K is below the coolest rupture tests, {f['T'][0]:.0f} K")
     if T > top:
         why.append(f"{T:.0f} K is above the hottest rupture tests, {top:.0f} K")
     return dict(hours=t, inside=not why, why=". ".join(why), source=f["source"])

@@ -112,7 +112,7 @@
       const req = cond.required_sf_yield; if (typeof sd.min_sf_yield === 'number') { if (req && sd.min_sf_yield < req) add('structure', 'fail', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < ' + nf(req, 2) + ' required'); else if (sd.min_sf_yield < 1) add('structure', 'warn', 'Yield factor ' + nf(sd.min_sf_yield, 2) + ' < 1.00, the hot face yields each fire'); }
       if (typeof sd.max_melan_hot === 'number' && sd.max_melan_hot > 1) add('structure', 'warn', 'Melan ratio ' + nf(sd.max_melan_hot, 2) + ' > 1.00 at the hot face');
       if (typeof sd.max_shakedown_ratio === 'number' && sd.max_shakedown_ratio > 1) add('structure', 'warn', 'Shakedown ratio ' + nf(sd.max_shakedown_ratio, 2) + ' > 1.00');
-      const reqC = cond.required_cycles; if (typeof sd.min_life === 'number' && reqC && sd.min_life < reqC) add('structure', 'fail', 'Life ' + nf(sd.min_life, 0) + ' fires < ' + nf(reqC, 0) + ' required');
+      const ft = m.stress.fatigue; if (ft && ft.status === 'FAIL' && !(ck && ck.rows.some(r => r.name === ft.name))) add('structure', 'fail', 'Life ' + nf(ft.value, 0) + ' fires (' + ft.limit + ')');
       if (sd.structures_beyond_data) add('structure', 'warn', 'Wall screen NOT CHECKED: a property is used beyond its data');
       if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result for this design');
     }

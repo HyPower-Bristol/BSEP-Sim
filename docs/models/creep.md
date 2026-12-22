@@ -4,7 +4,7 @@
 
 **Status:** UNVALIDATED for a chamber. The IN718 relation was tested against four ruptures it was not fitted to. No printed (LPBF) rupture test is held.
 
-How much of its rupture life the hot face uses in `structures.n_fires` fires of `structures.burn_time` seconds at the steady wall temperature. The stress is held at yield, which is an upper bound: thermal stress relaxes within a fire.
+How much of its rupture life the hot face uses in the needed fires, the larger of `structures.n_fires` and `required_cycles`, of `structures.burn_time` seconds at the steady wall temperature. The stress is held at yield, which is an upper bound: thermal stress relaxes within a fire.
 
 <a id="the-relations"></a>
 ## The relations
@@ -20,7 +20,7 @@ T is in K and t in h. Seconds at the wall temperature stand for hours at a lower
 
 For IN718 the tests of Chen et al. 2021 give a second life ([survival page](structures-survival.md)), and the shorter of the two counts.
 
-**A pass needs all of this:** `n_fires` and `burn_time` given, an unprinted liner, the stress and temperature inside the tests, and a life used below 1 after it is multiplied by the spread of the tests. The spread is two standard deviations of the IN718 fit, a factor of 12 on life. It is 10 for GRCop-84, the farthest points of the source's figure from its line, and 3 for NARloy-Z, whose coated and uncoated specimens differ by up to 2.7. Outside the tests the number is shown and the result reads NOT CHECKED.
+**A pass needs all of this:** `n_fires` and `burn_time` given, an unprinted liner, a stress no higher than tested, the temperature between the coolest and the hottest test at every station, and a life used below 1 after it is multiplied by the spread of the tests. The spread is two standard deviations of the IN718 fit, a factor of 12 on life. It is 10 for GRCop-84, the farthest points of the source's figure from its line, and 3 for NARloy-Z, whose coated and uncoated specimens differ by up to 2.7. Outside the tests the number is shown and the result reads NOT CHECKED.
 
 Before 2026-12-22 the IN718 data were used for every liner, and a copper wall read as having used no creep life.
 

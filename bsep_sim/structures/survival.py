@@ -499,7 +499,7 @@ def assess(res):
     beyond = {}                                              # group of checks: properties used outside their data
     P.Sy(T0)
     beyond["proof"] = P.take()
-    out = dict(standard=STANDARD, printed=s.printed, meop=meop, meop_basis=basis, proof_factor=f_pr, burst_factor=f_bu,
+    out = dict(standard=STANDARD, printed=s.printed, meop=meop, meop_basis=basis, proof_factor=f_pr, burst_factor=f_bu, standard_factors=FACTORS["component"],
                proof_pressure=f_pr * meop, burst_pressure=f_bu * meop, flags=[])
     pbm = proof_burst(secs, P, meop=meop, proof_f=f_pr, burst_f=f_bu, p_amb=p_amb, T_start=T0)
     beyond["burst"] = P.take()
@@ -564,8 +564,9 @@ def _alpha(P, T):
 def creep_screen(secs, P, s):
     """Per station: steady hot-face T held for n_fires x burn_time; stress = primary (ligament bending or ring) and the hot face
     at yield (thermal-stress bound). Returns the worst-station rows."""
-    n, burn = s.n_fires or 3, s.burn_time or 5.0
-    blank = [f"structures.{k}" for k in ("n_fires", "burn_time") if getattr(s, k) is None]
+    need = checks.fires_needed(s)
+    n, burn = 3 if need is None else math.ceil(need), s.burn_time or 5.0
+    blank = [f"structures.{k}" for k, v in (("n_fires", need), ("burn_time", s.burn_time)) if v is None]
     liner, in718, rows = P.liner, P.mat is None, []
     for q in secs:
         dp = q.pc - q.pg

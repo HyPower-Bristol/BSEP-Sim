@@ -14,12 +14,13 @@ Each check reads PASS, FAIL or NOT CHECKED. The verdict is FAIL when one fails a
 | Check | Runs when |
 |---|---|
 | Maximum expected pressure covers the running jacket | always |
+| Proof and burst factors | always. Below 1 fails. Below the standard passes and says so |
 | Jacket and closeout at proof and burst pressure | always |
 | Inlet and outlet manifold at proof and burst | `cooling.manifold` on every circuit and `structures.header_wall` are set |
 | Liner buckling between the ribs, and as a ring held by the ribs | always |
 | Collapse while firing, shakedown, ratcheting | always |
 | Creep rupture of the hot face | `structures.n_fires` and `burn_time` are set, and rupture tests are held for the liner ([creep](creep.md)) |
-| Low-cycle fatigue | the material condition has a reduction of area, the wall is below 1033 K, the hottest fatigue test, and `required_cycles` or `n_fires` is set |
+| Low-cycle fatigue | an unprinted IN718 liner whose data have a reduction of area, a wall below 1033 K, the hottest fatigue test, and `required_cycles` or `n_fires` set. The larger of the two counts |
 | Flange bolts at proof and burst | `structures.flange` with `gasket_load` (0 for a self-energising O-ring) |
 | Flange stays closed at proof pressure | the same with `preload_stress` |
 | Injector plate at proof pressure | `structures.injector_plate` with its temperature `T` and `material` |
@@ -31,6 +32,8 @@ A check reads NOT CHECKED when
 - strength, modulus, thermal expansion or the printed strength ratio is used outside the temperatures it is held for, and the check would otherwise pass. A negative margin stays FAIL
 - the data belong to another condition, such as wrought rupture and fatigue tests for printed metal
 - the calculation gives no number.
+
+The report, the datasheet and the pages read their fatigue verdict and their pressure-part results from the same list. A FAIL fails the Structure stage and is named there.
 
 The same rule holds in the module, `bsep checks`, the server and the page. When nothing can run, for example for a liner without strength data, the verdict itself is NOT CHECKED and `bsep checks` ends with exit code 1.
 

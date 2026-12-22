@@ -209,7 +209,8 @@ def stress(cfg, p, ctx):
     keep.update({k: r.summary[k] for k in ("structures_ok", "structures_extrapolated_props", "structures_beyond_data") if k in r.summary})
     if getattr(r, "structures_missing", None):
         keep["structures_missing"] = list(r.structures_missing)
-    return dict(task="stress", summary=keep, flags=r.flags, stations=cols,
+    from bsep_sim.structures import checks
+    return dict(task="stress", summary=keep, flags=r.flags, stations=cols, fatigue=checks.fatigue_row(r),
                 conditions=dict(tensile=st.tensile_condition, modulus=st.modulus_condition, expansion=st.expansion_condition,
                                 required_sf_yield=st.required_sf_yield, required_cycles=st.required_cycles))
 

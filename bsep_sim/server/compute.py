@@ -219,9 +219,6 @@ def merged_limits(opt, cfg=None):
     if md:
         lim["T_wg_melt"] = dict(max=md[0], unit="K", label="Peak hot-wall temperature (melting)", source=md[1], metric="T_wg_max")
     for k, v in (getattr(cfg, "limits", None) or {}).items():
-        if (k == "T_wg_max" and isinstance(v, dict) and v.get("source") == STRENGTH_END["IN718"][1] and liner is not None
-                and not str(liner).startswith("IN718")):
-            continue                         # the design's limit is the end of the IN718 data: it says nothing about this liner
         if isinstance(v, dict):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:

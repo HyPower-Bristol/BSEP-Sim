@@ -154,6 +154,7 @@ BUCKLING = ["Liner buckling between the ribs", "Liner buckling as a ring held by
 WALL = ["Collapse of the wall while firing, pressure stress", "Shakedown, thermal and pressure stress", "Ratcheting, Bree diagram"]
 MANIFOLD = ["Inlet manifold at proof and burst", "Outlet manifold at proof and burst"]
 JOINTS = ["Flange bolts at proof and burst", "Flange stays closed at proof pressure", "Injector plate at proof pressure"]
+FACTORS = "Proof and burst factors"
 LCF, SURGE = "Low-cycle fatigue", "Pressure surge when a valve closes"
 FLANGE = dict(seal_diameter=0.08, n_bolts=12, bolt_stress_area=20.1e-6, bolt_proof_strength=640e6, bolt_uts=800e6)
 FIRES = dict(n_fires=3, burn_time=5.0)
@@ -170,10 +171,10 @@ def _why(o, name):
 def test_what_did_not_run_is_named(res):
     o = res.survival
     st = _status(o)
-    assert set(st) == {*JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF, SURGE}
+    assert set(st) == {FACTORS, *JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF, SURGE}
     for n in (*MANIFOLD, *JOINTS, CREEP, LCF, SURGE):
         assert st[n] == ck.NOT and n in o["checklist"]["not_checked"] and _why(o, n)
-    assert all(st[n] == ck.PASS for n in (*JACKET, *BUCKLING, WALL[0], WALL[2]))
+    assert all(st[n] == ck.PASS for n in (FACTORS, *JACKET, *BUCKLING, WALL[0], WALL[2]))
     assert st[WALL[1]] == ck.FAIL and o["checklist"]["verdict"] == ck.FAIL
     assert any(f.startswith("SURVIVAL: NOT CHECKED: inlet manifold") for f in res.flags)
 
@@ -264,17 +265,76 @@ def test_printed_metal_is_not_passed_on_wrought_data():
     assert st[CREEP] == ck.NOT and "printed" in _why(o, CREEP) and "printed strength ratio" in o["beyond"]["wall"] and st[WALL[0]] == ck.NOT
 
 
-def test_fatigue_life_above_the_tests_is_not_a_pass(res):
-    class R:
-        config, summary, circuits = _config(structures=dict(required_cycles=10)), dict(res.summary, min_life=500.0), res.circuits
-    o = res.survival
-    assert ck.fatigue_row(R, o)["status"] == ck.NOT and "1033 K" in ck.fatigue_row(R, o)["why"]
-    cool = dict(o, creep=dict(o["creep"], T_max=900.0))
-    assert ck.fatigue_row(R, cool)["status"] == ck.PASS and ck.fatigue_row(R, dict(cool, printed="lpbf_AB_Li2024"))["status"] == ck.NOT
-    R.summary = dict(res.summary, min_life=5.0)
-    assert ck.fatigue_row(R, o)["status"] == ck.FAIL
-    R.config, R.summary = _config(), dict(res.summary, min_life=500.0)
-    assert ck.fatigue_row(R, cool)["status"] == ck.NOT                                                   # the needed number of fires is blank
+class _Life:
+    """An engine result with a given fatigue life, for the verdict alone."""
+    def __init__(self, life, T, liner="IN718", beyond=0.0, **structures):
+        self.config = _config(liner=liner, structures=structures)
+        self.summary = dict(min_life=life, T_wg_max=T, structures_beyond_data=beyond)
+
+
+@pytest.mark.parametrize("want, kw", [
+    (ck.PASS, dict(life=500.0, T=900.0, required_cycles=10)), (ck.FAIL, dict(life=5.0, T=900.0, required_cycles=10)), (ck.FAIL, dict(life=5.0, T=1163.0, required_cycles=10)),
+    (ck.NOT, dict(life=500.0, T=1163.0, required_cycles=10)), (ck.NOT, dict(life=500.0, T=900.0)), (ck.NOT, dict(life=float("nan"), T=900.0, required_cycles=10)),
+    (ck.NOT, dict(life=500.0, T=900.0, required_cycles=10, printed="lpbf_STDA_Li2024")), (ck.NOT, dict(life=500.0, T=900.0, required_cycles=10, liner="GRCop84_wrought")),
+    (ck.NOT, dict(life=500.0, T=900.0, required_cycles=10, beyond=1.0)), (ck.NOT, dict(life=500.0, T=None, required_cycles=10))])
+def test_fatigue_verdict(want, kw):
+    row = ck.fatigue_row(_Life(**kw))
+    assert row["status"] == want and (want != ck.NOT or row["why"])
+
+
+def test_the_larger_number_of_fires_counts():
+    """The case of the review: 1 required cycle and 100000 fires against a life of 90886."""
+    assert ck.fatigue_row(_Life(90886.0, 900.0, required_cycles=1, n_fires=100_000))["status"] == ck.FAIL
+    assert ck.fatigue_row(_Life(90886.0, 900.0, required_cycles=100_000, n_fires=1))["status"] == ck.FAIL
+    assert ck.fatigue_row(_Life(90886.0, 900.0, required_cycles=1, n_fires=90_000))["status"] == ck.PASS
+    creep = _run(required_cycles=50, n_fires=3, burn_time=5.0).survival["creep"]
+    assert creep["n_fires"] == 50 and creep["blank"] == []
+
+
+@pytest.mark.parametrize("scale, printed", [(0.5, "lpbf_STDA_Li2024"), (1.0, "wrought")])
+def test_report_and_datasheet_repeat_the_fatigue_verdict(scale, printed):
+    """The two cases of the review: printed metal on a wall below 1033 K, and wrought metal at 1163 K, with a life above the 5 fires needed."""
+    from bsep_sim.report import datasheet
+    cfg = _config(structures=dict(RA_pct=30.0, required_cycles=5, printed=printed), gas_side=dict(scale=scale))
+    r = analysis.analyze(cfg)
+    T = r.summary["T_wg_max"]
+    assert (T < 1033 if scale < 1 else T > 1033) and r.summary["min_life"] > 5
+    row = next(q for q in r.survival["checklist"]["rows"] if q["name"] == LCF)
+    assert row["status"] == ck.NOT and row["value"] > 5
+    assert _report(r)["Wall LCF life"][3] == "NOT CHECKED"
+    sheet = next(q for q in datasheet.build(cfg, res=r, bare=r).rows if q.quantity == "Wall LCF life, minimum")
+    assert sheet.check == "NOT CHECKED"
+    assert tier3.TASKS["stress"](cfg, {}, tier3.Ctx())["fatigue"]["status"] == ck.NOT
+
+
+def test_pages_read_the_fatigue_verdict_of_the_server():
+    """No page compares a life with a requirement by itself."""
+    for f in ("cae/js/st_structure.js", "cae/js/stages3.js", "cae/js/results.js", "cae/js/fix5.js", "js/shell.js", "js/p_design.js"):
+        s = (ROOT / "bsep_sim/web" / f).read_text(encoding="utf-8")
+        assert "fatigue" in s and "min_life >= " not in s and "min_life < " not in s, f
+
+
+def test_creep_below_the_coolest_test_is_not_inside():
+    for liner, T in (("IN718", 700.0), ("NARloyZ_wrought_STA", 600.0), ("GRCop84_wrought", 600.0)):
+        r = ru.life(liner, T, 50e6)
+        assert not r["inside"] and "below the coolest rupture tests" in r["why"]
+    assert ru.life("IN718", 900.0, 500e6)["inside"]
+
+
+@pytest.mark.parametrize("change", [dict(proof_factor=0.5), dict(burst_factor=0.9)])
+def test_factors_below_one_fail(change):
+    o = _run(**change).survival
+    assert _status(o)[FACTORS] == ck.FAIL and "below the" in _why(o, FACTORS)
+
+
+def test_factors_below_the_standard_are_said(res):
+    o = _run(proof_factor=1.25).survival
+    assert _status(o)[FACTORS] == ck.PASS and "proof 1.25 is below the 1.5" in _why(o, FACTORS) and _why(res.survival, FACTORS) == ""
+
+
+def test_infinity_is_not_a_result():
+    for v in (float("inf"), float("-inf"), float("nan"), None):
+        assert ck.status(True, value=v)[0] == ck.NOT and ck._margin("x", v, "g")["status"] == ck.NOT and ck._margin("x", v, "g")["value"] is None
 
 
 def test_copper_does_not_pass_on_in718_data(copper):

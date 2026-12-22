@@ -135,11 +135,11 @@ def _outside(props):
 
 
 def status(ok, beyond=(), blank=(), value=0.0):
-    """(PASS, FAIL or NOT CHECKED, reason). ok compares value with its limit. No number, a blank input and a pass on properties outside
+    """(PASS, FAIL or NOT CHECKED, reason). ok compares value with its limit. A result that is no finite number, a blank input and a pass on properties outside
     their data are NOT CHECKED. A failure on properties outside their data stays a failure: above the data strength only falls."""
     if blank:
         return NOT, "not given: " + ", ".join(blank)
-    if value is None or math.isnan(value):
+    if value is None or not math.isfinite(value):
         return NOT, "no result"
     if not ok:
         return FAIL, ""
@@ -148,7 +148,7 @@ def status(ok, beyond=(), blank=(), value=0.0):
 
 def _judge(name, value, ok, limit, group, beyond=(), blank=(), why=""):
     st, reason = status(ok, beyond, blank, value)
-    return _row(name, st, None if value is None or math.isnan(value) else value, limit, ". ".join(q for q in (reason, why if st != NOT else "") if q), group)
+    return _row(name, st, None if value is None or not math.isfinite(value) else value, limit, ". ".join(q for q in (reason, why if st != NOT else "") if q), group)
 
 
 def _margin(name, ms, group, beyond=(), blank=(), why=""):
@@ -159,7 +159,7 @@ def creep_row(creep):
     v = creep["liner_screen"]
     name, limit = "Creep rupture of the hot face", "life used below 1, with the spread of the tests"
     f = v["fraction"]
-    if f is None or math.isnan(f):
+    if f is None or not math.isfinite(f):
         return _row(name, NOT, None, limit, v["why"] or "no result", "life")
     if creep.get("blank"):
         return _row(name, NOT, f, limit, "not given: " + ", ".join(creep["blank"]) + f". Shown for {creep['n_fires']} fires of {creep['burn_time']:g} s", "life")
@@ -176,21 +176,40 @@ FATIGUE = "Low-cycle fatigue"
 LCF_TOP = 1033.0        # K, the hottest fatigue test held for IN718 (docs/sources/structures/in718-failure-data-2026-12-16.md)
 
 
-def fatigue_row(res, o):
-    s, name = res.config.structures, FATIGUE
-    life, need, T = res.summary.get("min_life"), s.required_cycles or s.n_fires, o["creep"]["T_max"]
+def fires_needed(s):
+    """Fires the design must survive: the larger of required_cycles and n_fires. None when both are blank."""
+    given = [v for v in (s.required_cycles, s.n_fires) if v is not None]
+    return max(given) if given else None
+
+
+def fatigue_row(res):
+    """The one verdict on low-cycle fatigue. The check list, the engine flags, the report, the datasheet and the pages all read it."""
+    s, sm, name = res.config.structures, res.summary, FATIGUE
+    life, need, T, liner = sm.get("min_life"), fires_needed(s), sm.get("T_wg_max"), str(res.config.liner)
     limit = "" if need is None else f"at least {need:g} fires"
+    no = lambda why, v=life: _row(name, NOT, v, limit, why, "life")                                          # noqa: E731
     if life is None or not math.isfinite(life):
-        return _row(name, NOT, None, limit, "no reduction of area or fatigue data for this material condition", "life")
-    if o["printed"] != "wrought":
-        return _row(name, NOT, life, limit, "no fatigue data are held for printed IN718, the wrought life is shown", "life")
+        return no("no reduction of area or fatigue data for this material condition", None)
     if need is None:
-        return _row(name, NOT, life, limit, "not given: structures.required_cycles or structures.n_fires", "life")
+        return no("not given: structures.required_cycles or structures.n_fires")
+    if s.printed != "wrought":
+        return no("no fatigue data are held for printed IN718, the wrought life is shown")
+    if not liner.startswith("IN718"):
+        return no(f"no fatigue test is held for {liner}, the life is an estimate from its tensile data")
     if life < need:
         return _row(name, FAIL, life, limit, group="life")
-    if T > LCF_TOP:
-        return _row(name, NOT, life, limit, f"the hot wall is {T:.0f} K, above the hottest fatigue test, {LCF_TOP:.0f} K", "life")
+    if T is None or T > LCF_TOP:
+        return no("the hot-wall temperature is not known" if T is None else f"the hot wall is {T:.0f} K, above the hottest fatigue test, {LCF_TOP:.0f} K")
+    if sm.get("structures_beyond_data"):
+        return no("strength, modulus or expansion used outside the data")
     return _row(name, PASS, life, limit, group="life")
+
+
+def factor_row(o):
+    """Proof and burst factors. Below 1 the test would load the part less than it runs. Below the standard is allowed and said."""
+    f, std = (o["proof_factor"], o["burst_factor"]), o["standard_factors"]
+    low = [f"{n} {v:g} is below the {q:g} of {o['standard']}" for n, v, q in zip(("proof", "burst"), f, std) if v < q]
+    return _row("Proof and burst factors", PASS if min(f) >= 1 else FAIL, min(f), f"at least 1, {std[0]:g} and {std[1]:g} in the standard", ", ".join(low), "pressure")
 
 
 def checklist(o, res):
@@ -200,6 +219,7 @@ def checklist(o, res):
     jacket = [v for k, v in pb.items() if not k.endswith("_header")]
     run = o["running_pressure"]
     rows = [_judge("Maximum expected pressure covers the running jacket", o["meop"] / 1e5, o["meop"] >= run, f"at least {run / 1e5:.1f} bar(g)", "pressure"),
+            factor_row(o),
             _margin("Jacket and closeout at proof pressure", worst(jacket, "proof"), "pressure", by["proof"]),
             _margin("Jacket and closeout at burst pressure", worst(jacket, "burst"), "pressure", by["burst"])]
     for side in ("inlet", "outlet"):
@@ -225,7 +245,7 @@ def checklist(o, res):
     else:
         st, why = status(True, by["wall"], value=_worst([ls["worst_primary"], ls["worst_range"]]))
         rows.append(_row(name, st, None, limit, why or "also with the restraint of the closeout added to the wall gradient", "wall"))
-    rows += [creep_row(o["creep"]), fatigue_row(res, o)]
+    rows += [creep_row(o["creep"]), fatigue_row(res)]
     f = o["joints"].get("flange")
     if f:
         rows.append(_margin("Flange bolts at proof and burst", f["MS"], "joints", blank=f["blank"] if f["MS"] >= 0 else ()))

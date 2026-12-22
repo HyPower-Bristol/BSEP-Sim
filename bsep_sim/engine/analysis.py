@@ -893,8 +893,10 @@ def _structures(res):
                      "structures/station.py (uniform start, steady firing; chilldown not modelled)")
     if s.required_sf_yield is not None and sm["min_sf_yield"] < s.required_sf_yield:
         res.flags.append(f"STRUCTURES: min yield SF {sm['min_sf_yield']:.2f} < required {s.required_sf_yield}")
-    if s.required_cycles is not None and sm["min_life"] < s.required_cycles:
-        res.flags.append(f"STRUCTURES: min life {sm['min_life']:.0f} cycles < required {s.required_cycles:.0f}")
+    from bsep_sim.structures import checks
+    fatigue = checks.fatigue_row(res)
+    if fatigue["status"] == checks.FAIL:
+        res.flags.append(f"STRUCTURES: min life {fatigue['value']:.0f} cycles < required {checks.fires_needed(s):.0f}")
 
 
 def _survival(res):

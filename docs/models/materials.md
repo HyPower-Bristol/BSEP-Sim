@@ -32,7 +32,7 @@ bsep materials NARloyZ_wrought_STA OFHC_annealed cucrzr_wrought_coldworked44_ARI
 
 Runs one cooling march of the design for each liner, with the same channels and firing, and then the yield screen of [the structures page](structures-chamber.md) with that liner's own properties.
 
-- **Wall temperature** is set against the limit of that liner. The limit of an IN718 design is the end of the IN718 data, so it is not used for another alloy. Before 2026-12-22 it was, and a copper wall could read as safe up to 1255 K.
+- **Wall temperature** is set against the limit of that liner. A hot-wall limit typed in the design file goes before it.
 - **Stress screen** gives the lowest yield factor and the highest shakedown ratio. It says NOT CHECKED with the reason when a property is missing.
 - A liner that would stay below yield only on properties outside their data reads NOT CHECKED. One that yields says so and names them.
 - "Beyond the held data of" a property means that the end value of a property was used above its last temperature. Strength and modulus fall with temperature, so such a result is too favourable.
@@ -41,7 +41,7 @@ Runs one cooling march of the design for each liner, with the same channels and 
 bsep materials --design configs/demo_3kN_40bar.yaml
 ```
 
-Demo engine, 40 bar, 0.8 mm liner, geometry unchanged:
+Demo engine, 40 bar, 0.8 mm liner, geometry unchanged, with the typed hot-wall limit taken out of the design file so that each liner is held to its own:
 
 | Liner | Hot wall, K | Limit, K | Yield factor | Shakedown ratio | Stress screen |
 |---|---|---|---|---|---|

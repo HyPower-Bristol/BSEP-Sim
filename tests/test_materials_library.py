@@ -8,7 +8,7 @@ import pytest
 from bsep_sim import cli
 from bsep_sim.engine import io
 from bsep_sim.materials import library as lib, registry as rg
-from bsep_sim.server import cae_studies as cs, compute, tier3
+from bsep_sim.server import cae_studies as cs, tier3
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = sorted(p.stem for p in (ROOT / "data/extracted/materials").glob("*.csv"))
@@ -119,18 +119,9 @@ def test_strength_tables_are_physical():
 
 
 # ---------- other liners in a design ----------
-def test_a_liner_is_held_to_its_own_limit(demo):
-    """The demo design carries the end of the IN718 data as its hot-wall limit. It says nothing about copper."""
-    def limit(liner, **kw):
-        return (compute.merged_limits(None, demo.model_copy(update=dict(liner=liner, **kw))).get("T_wg_max") or {}).get("max")
-    assert limit("IN718") == limit("IN718_wrought_Haynes") == 1255.0
-    assert limit("OFHC_annealed") == pytest.approx(755.4) and limit("GRCop84_wrought") == 973.0 and limit("GRCop42_LPBF_HIP") is None
-    own = dict(demo.limits, T_wg_max=dict(max=700.0, unit="K", source="team decision"))
-    assert limit("GRCop84_wrought", limits=own) == 700.0
-
-
 def test_what_if_table_says_what_was_not_checked(demo):
-    d = cs.st_materials(demo, dict(liners=["OFHC_annealed", "GRCop42_LPBF_HIP", "IN718_wrought_Haynes"]), tier3.Ctx())
+    own = demo.model_copy(update=dict(limits={k: v for k, v in demo.limits.items() if k != "T_wg_max"}))      # each liner held to its own limit
+    d = cs.st_materials(own, dict(liners=["OFHC_annealed", "GRCop42_LPBF_HIP", "IN718_wrought_Haynes"]), tier3.Ctx())
     a, b, c = d["rows"]
     assert a["wall_margin_K"] < 0 and a["feasible"] is False and "beyond the held data" in a["stress_state"] and a["stress_ok"] is False
     assert b["stress_state"].startswith("NOT CHECKED: no data for") and b["stress_ok"] is None and b["feasible"] is None

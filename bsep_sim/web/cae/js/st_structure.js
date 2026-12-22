@@ -40,13 +40,13 @@
   };
   const buildLife = () => {
     const sv = C.taskData('st-surv'), fs = A.figStress && A.figStress.key === tkey() ? A.figStress.d : null; if (!sv || !sv.assessed || !fs) return;
-    const g = fs.stations, cr = sv.creep, nF = (engine.cfg.structures || {}).n_fires || 3;
+    const g = fs.stations, cr = sv.creep, nF = REQ();
     const [x, ...r] = [cr.x_mm], v = x.map((xx, i) => (cr.fraction_liner[i] || 0) + (() => { const [gx, gl] = C.sorted(g.x_mm, g.life.map(u => (u == null ? NaN : u))); const l = C.interp(gx, gl, xx); return isNum(l) && l > 0 ? nF / l : 0; })());
     A.stLife = { key: tkey(), x, v };
   };
 
   /* ---- layout ---- */
-  const REQ = () => { const s = engine.cfg.structures || {}; return s.required_cycles != null ? s.required_cycles : s.n_fires || 3; };
+  const REQ = () => { const s = engine.cfg.structures || {}; return Math.max(s.required_cycles || 0, s.n_fires || 0) || 3; };          /* the larger of the two counts, as in structures/checks.py */
   const glance = (st, label, wkid, v, u, note, sec, word) => '<tr' + (sec ? ' data-goto="' + sec + '" style="cursor:pointer"' : '') + '><td style="width:20px"><span style="display:block;width:14px;height:14px">' + GL[st] + '</span></td><td class="sy">' + wk(wkid, label) + (note ? '<div class="hint" style="padding:0">' + H(note) + '</div>' : '') + '</td><td class="v"><b>' + v + '</b><u>' + (u || '') + '</u></td><td class="s" style="width:76px">' + (word || C.STATE.WORD[st]) + '</td></tr>';
   const caseBar = () => A.cs === 'Design point' ? '' : '<div class="cs-note">Case: ' + H(A.cs) + '. <a data-act-case="Design point">Back to Design point</a></div>';
 
@@ -131,7 +131,7 @@
         glance(sf >= (req || 1) ? (s.structures_beyond_data ? 'idle' : 'pass') : (req ? 'fail' : 'warn'), 'Yield factor, hot face', 'stress', nf(sf), '', s.structures_beyond_data ? 'Strength, modulus or expansion is used beyond its data' : sf < 1 ? 'Below 1: the hot face yields each fire (elastic screen)' : '', 'sec-stress', s.structures_beyond_data && sf >= (req || 1) ? 'NOT CHECKED' : null),
         glance(hot <= 1 ? (s.structures_beyond_data ? 'idle' : 'pass') : 'warn', 'Melan ratio, hot face', 'stress', nf(hot), '', hot > 1 ? 'Cyclic plasticity at the hot face' : '', 'sec-bree', s.structures_beyond_data && hot <= 1 ? 'NOT CHECKED' : null),
         glance(shk <= 1 ? (s.structures_beyond_data ? 'idle' : 'pass') : 'warn', 'Shakedown ratio', 'stress', nf(shk), '', '', 'sec-bree', s.structures_beyond_data && shk <= 1 ? 'NOT CHECKED' : null),
-        lifeTile(s, sv)];
+        lifeTile(s, d.fatigue)];
       if (sv && sv.assessed) {
         const b = sv.buckling, lig = Math.min(...['startup', 'steady', 'shutdown'].map(k => b[k].ligament.MS)), ring = Math.min(...['startup', 'steady', 'shutdown'].map(k => b[k].ring_on_ties.MS)), uns = Math.min(...['startup', 'steady', 'shutdown'].map(k => b[k].unsupported_liner.MS)), cr = sv.creep.liner_screen, crow = rowOf(sv, /^Creep/), tr = trapOf(sv), tile = (re, lab, id, v, sub) => { const r = rowOf(sv, re); return glance(CK[r.status], lab, id, v, '', (r.status === 'NOT CHECKED' ? r.why : sub) || '', 'sec-checks', r.status === 'NOT CHECKED' ? 'NOT CHECKED' : null); };
         rows.push(tile(/^Jacket.*proof/, 'Proof margin', 'st-proof-burst', nf(sv.min_MS_proof), 'Recommended proof ' + pk(sv.proof_bar * 1e5) + ' ' + uP() + '(g)'),
@@ -309,8 +309,7 @@
   };
 
   const CK = { PASS: 'pass', FAIL: 'fail', 'NOT CHECKED': 'idle' }, rowOf = (sv, re) => sv.checklist.rows.find(r => re.test(r.name));
-  /* fatigue: the verdict of the check list, or NOT CHECKED until it has run */
-  const lifeTile = (s, sv) => { const r = sv && sv.assessed ? rowOf(sv, /fatigue/) : null, st = r ? r.status : 'NOT CHECKED'; return glance(CK[st], 'Life, fires', 'life', isNum(s.min_life) ? nf(s.min_life, 0) : 'n/a', '', r ? r.why || r.limit : 'Waiting for the survival checks', 'sec-life', st === 'NOT CHECKED' ? st : null); };
+  const lifeTile = (s, r) => { const st = r ? r.status : 'NOT CHECKED'; return glance(CK[st], 'Life, fires', 'life', isNum(s.min_life) ? nf(s.min_life, 0) : 'n/a', '', r ? r.why || r.limit : 'no verdict in the result', 'sec-life', st === 'NOT CHECKED' ? st : null); };
   const trapOf = sv => { const t = sv.trapped, h = t.heating_to_reach, w = t.worst; if (!h || !w) return null; const bound = w.T2 - w.T0; return { reach: h.MEOP, bound, over: isNum(bound) && h.MEOP < bound }; };
   const worstOverall = (rows, key) => { key = key || 'overall_asbuilt'; const vs = (rows || []).map(r => r[key]); return vs.includes('no') ? 'no' : vs.includes('cannot say') ? 'cannot say' : 'yes'; };
 
