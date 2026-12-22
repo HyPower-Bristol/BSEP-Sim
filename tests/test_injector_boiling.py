@@ -137,6 +137,19 @@ def test_a_fire_that_boils_reads_not_checked(ox_T, state):
         assert c["oxidiser boiling at the injector"].value == pytest.approx(1.0, abs=0.02)
 
 
+def test_the_envelope_says_where_a_propellant_boils():
+    from types import SimpleNamespace
+
+    import numpy as np
+    hw = H.freeze(engine("demo_3kN_40bar", cooled=True).config)
+    g = lambda T, lo, **base: SimpleNamespace(pc=np.array([lo, 40e5]), fields=dict(T_out=np.array([[T, np.nan]])), base=base)        # noqa: E731
+    assert od._boiling_on_map(hw, g(404.0, 20e5)) == []
+    f = od._boiling_on_map(hw, g(404.0, 20e5, ox_T=140.0))                                    # oxygen at 140 K: 27.9 bar (NIST)
+    assert len(f) == 1 and re.search(r"oxidiser boils at the injector below a chamber pressure of 2[78]\.\d bar", f[0])
+    assert "fuel boils" in od._boiling_on_map(hw, g(470.0, 20e5))[0] and "enters as a gas" in od._boiling_on_map(hw, g(404.0, 20e5, ox_T=200.0))[0]
+    assert od._boiling_on_map(hw, g(470.0, 20e5, coolant="WATER")) == []
+
+
 def test_page_and_docs():
     js = (ROOT / "bsep_sim/web/cae/js/st_inj.js").read_text(encoding="utf-8")
     for s in (B.LIQUID, B.HOLES, B.BEFORE, B.GAS, B.UNKNOWN):
