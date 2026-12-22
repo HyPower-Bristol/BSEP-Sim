@@ -255,6 +255,39 @@ def startup_stress(rows):
     return _svg(fig)
 
 
+@_style
+def study(result):
+    """Plot of a optimise.study.StudyResult: the first two objectives against each other, or the objective against the design number with the best so far."""
+    o, d = result.spec.objectives, result.designs
+    cols = [f"obj:{x.metric}@{x.case}" for x in o]
+    d = d[d["status"] != "failed"] if len(d) else d
+    if not len(d):
+        return None
+    from bsep_sim.optimise import metrics as mt
+
+    def name(x):
+        try:
+            m = mt.get(x.metric)
+            return x.label or f"{m.label.split(' (')[0]} ({m.unit})"
+        except mt.MetricError:
+            return x.label or x.metric
+    fig, ax = _fig(3.0)
+    x, y = (cols[0], cols[1]) if len(o) > 1 else ("id", cols[0])
+    ok = d["feasible"].astype(bool)
+    ax.plot(d[x][~ok], d[y][~ok], "x", color=C2, ms=4, label="outside a limit")
+    ax.plot(d[x][ok], d[y][ok], "o", color=C1, ms=3.5, label="meets every limit")
+    if len(o) > 1 and len(result.pareto):
+        p = result.pareto.sort_values(x)
+        ax.plot(p[x], p[y], "-", color=INK, lw=0.9, label="front")
+    elif len(o) == 1 and ok.any():
+        g = d[ok]
+        ax.step(g[x], g[y].cummin() if o[0].sense == "min" else g[y].cummax(), where="post", color=INK, lw=0.9, label="best so far")
+    ax.set_xlabel(name(o[0]) if len(o) > 1 else "design number")
+    ax.set_ylabel(name(o[1] if len(o) > 1 else o[0]))
+    _legend(ax, 3)
+    return _svg(fig)
+
+
 def finite(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 

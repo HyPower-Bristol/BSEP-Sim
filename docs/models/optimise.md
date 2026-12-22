@@ -3,7 +3,7 @@
 !!! warning "The "recommended design" column predates the current bell"
     The study below was run on TC-A with a different bell contour. The optimiser clears a given `lambda_div` when the bell changes. IN718 conductivity was corrected after the study, so its wall temperatures are 7 to 35 K too low.
 
-Status 2026-12-16: built and tested (`tests/test_optimise.py`, 32 tests, all pass). The three studies below were run for real; their folders are in `runs/studies/`. Results sit on model error (see the warning), and none of the TC-A numbers here has been checked against a fire. Package: `bsep_sim/optimise/`. Specs: `configs/studies/`. CLI: `bsep optimise study.yaml`, `bsep trade study.yaml`, `bsep sweep CONFIG --kind ...`.
+Status 2026-12-16: built and tested (`tests/test_optimise.py`, 32 tests, all pass). The three studies below were run for real; their folders were in `runs/studies/` of the team copy. Results sit on model error (see the warning), and none of the TC-A numbers here has been checked against a fire. Package: `bsep_sim/optimise/`. Example: `configs/studies/demo_channels.yaml`. CLI: `bsep optimise study.yaml`, `bsep trade study.yaml`, `bsep sweep CONFIG --kind ...`.
 
 ## Read this first
 
@@ -81,6 +81,31 @@ Contraction ratio hardly changes the wall above 4 (within 6 K at 2 kN); below 4 
 
 The hand value is high for a stated reason: it holds gamma at its chamber value, and it falls along an equilibrium nozzle. The perfect-gas formula itself is tested against the isentropic table (Mach 2, p/p0 0.1278, A/A* 1.6875). Optimum at the sea-level pressure is the same place the thrust derivative vanishes, which is what the optimiser found without being told.
 
+<a id="independent-checks"></a>
+
+### Independent checks of the optimiser and the studies
+
+`tools/validate_optimiser.py` compares each part with an answer that does not come from the optimiser, on the demo engine. The tolerances are in the tool and were set before the comparison. The table is `data/validation/optimiser_checks.csv`: 64 rows, 5 failed, 5 not checked. A failed row stays in the table as FAIL.
+
+| Part | Compared with | Result |
+|---|---|---|
+| Metric library | hand arithmetic from CEA values, the raw station values, the pressure budget, the tank volumes | 27 of 32 metrics compared, 25 inside their tolerance |
+| Optimum of one variable | exit pressure equal to ambient (area ratio), a scan of 1201 CEA points (O/F) | 5.5226 against 5.5223, 1.8961 against 1.896 |
+| Optimum of two variables, `configs/studies/demo_channels.yaml` | a 21 x 21 grid run by a plain loop, then the helix angle solved for the pressure limit at 21 heights | coolest wall 1122.59 K, best grid point 1124.0 K, on the limit 1122.18 K |
+| Robust optimisation | the same loop in three heat-load cases, 441 designs. 11 work in all three, 146 in the published case alone | 225.71 s against 225.08 s at the best grid point, both limits met in every case |
+| Parallel evaluation | the same 36 designs in one process | bit for bit the same, 2.7 times faster with 4 processes |
+| Fast tiers | the clock, and 480 stations with direct properties | sizing 23 ms (limit 50), march 234 ms with 40 stations and 604 ms with 120 (limit 1000). Peak wall 0.1 K off, jacket drop 0.8 % low |
+| Study runner | 12 rows of the CSV analysed again | the same to the last digit, plot and best design match the CSV |
+
+**Failed rows.** Two pressure margins are 0.003 bar below the hand value: the inlet pressure solve stops once the jacket outlet is within 5 kPa of the injector pressure. From the inlet pressure itself the margin agrees. The other three are one finding: on the study of two variables the optimiser ends 0.4 K and 0.65 deg away from the best design on the pressure limit. The `coordinate` refinement moves one variable at a time and stalls where a limit runs across both. The design it gives is allowed and cooler than every grid point. Where such a difference matters, narrow the ranges around the result and run again.
+
+**Not checked here:** the separation margin, the Melan and shakedown ratios, wall life and the rail exit speed. The models behind them have their own pages.
+
+<a id="study-robust"></a>
+### Robust optimisation (`--over`)
+
+`bsep optimise study.yaml --over 1.3 3.1` asks for a design that also works when the model over-predicts the coolant temperature rise 1.3 and 3.1 times. For each factor $k$ the gas-side scale $s$ is solved on the starting design so that $\Delta T(s) = \Delta T(1) / k$, which matches the residual in the quantity it was measured in. Every design is then analysed once for each case, and each goal and limit takes its worst case. The factors are the user's. The scale is fixed for the whole study, so away from the starting design the factor is only near $k$.
+
 <a id="sweeps"></a>
 
 ## Standard sweeps (`bsep_sim/optimise/sweeps.py`, `bsep sweep --kind`)
@@ -127,7 +152,7 @@ All in `bsep_sim.optimise`; every object pickles.
 - `Objective(metric, sense, weight, case)`, `Constraint(metric, op, limit, label, case)`. `case`: `worst` (default), `best` or a case name.
 - `list_metrics(base_cfg_dict)` gives name, plain-English label, unit, available and why not; any raw summary key is `summary:<key>`. `list_macros()` lists the design macros (`helix`, `height_profile`, `split`, `finish_ra`) and their parameters; `@macro` registers a new one.
 - `StudySpec.from_yaml(path)` validates with plain messages (unknown path, low >= high, a blocked model constant, unknown metric, metric needs a block the config lacks, case name unknown). `StudySpec.to_yaml()`.
-- `Study(spec, workers=4, progress=cb, cancel=event, warm=designs_df).run()` returns `StudyResult`: `designs` (one row per design: variables, every metric per case as `metric@case`, `obj:`, `con:`, `spread:` columns, `status` ok / infeasible / failed, `reason`, `feasible`, `hash`, `tag`), `best`, `pareto`, `sensitivity` (one-at-a-time and rank correlation), `verified`, `info`, `apply(design, case=None)` (EngineConfig dict), `save(folder)`, `StudyResult.load(folder)`, `summary()`. `run_study(spec, folder)` reuses the designs already saved there. `progress` gets a dict after every design, `cancel` is an event or a callable. See [Stop, resume and the closest feasible design](#study-resume). Workers are at most 4.
+- `Study(spec, workers=4, progress=cb, cancel=event, warm=designs_df).run()` returns `StudyResult`: `designs` (one row per design: variables, every metric per case as `metric@case`, `obj:`, `con:`, `spread:` columns, `status` ok / infeasible / failed, `reason`, `feasible`, `hash`, `tag`), `best`, `pareto`, `sensitivity` (one-at-a-time and rank correlation), `verified`, `info`, `apply(design, case=None)` (EngineConfig dict), `save(folder)` (CSV files, `study.svg` and the best design), `StudyResult.load(folder)`, `summary()`. `run_study(spec, folder)` reuses the designs already saved there. `progress` gets a dict after every design, `cancel` is an event or a callable. See [Stop, resume and the closest feasible design](#study-resume). Workers are at most 4.
 - Methods: `grid`, `lhs`, `de`, `refine` (coordinate or Nelder-Mead), `nsga2`. Seeded; results cached by a hash of the base config, cases, macros, metric parameters and the design values.
 - `ipa_table: true` in the spec uses a tabulated IPA property model (`analyze(..., ipa_table=True)`, off by default; results without it are unchanged): 1.2-1.6 s per two-case design instead of 35 s. At the same stations the wall differs by 0.1 K and the margin by 0.001 bar. `verify:` re-runs the best design with other settings (here 150 stations and direct properties); going from 100 to 150 stations moves the wall +0.65 K and the margin -0.07 bar, which is the size of the disagreement at the limits above.
 

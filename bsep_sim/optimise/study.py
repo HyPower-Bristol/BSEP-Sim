@@ -87,6 +87,10 @@ class StudyResult:
         self.pareto.to_csv(f / "pareto.csv", index=False)
         self.sensitivity.to_csv(f / "sensitivity.csv", index=False)
         (f / "result.json").write_text(json.dumps(dict(best_id=self.best_id, info=self.info, verified=self.verified), indent=1, default=_js), encoding="utf-8")
+        from bsep_sim.report import figures as fg
+        svg = fg.study(self)
+        if svg:
+            (f / "study.svg").write_text(svg, encoding="utf-8")
         if self.best_id is not None and (f / "base.yaml").exists():
             (f / "best_config.yaml").write_text(yaml.safe_dump(_plain(self.apply(self.best_id)), sort_keys=False), encoding="utf-8")
         return f

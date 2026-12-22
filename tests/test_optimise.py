@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Optimiser, trade-study engine and standard sweeps: analytic problems with known answers, the engine hand calculation (ideal area
 ratio for sea-level thrust), spec validation, caching, cancellation, pool, save/load, macros, sweeps."""
+import csv
 import math
+import runpy
 import threading
 import warnings
 from pathlib import Path
@@ -421,3 +423,90 @@ def test_the_app_goes_on_from_a_stopped_study(tmp_path, monkeypatch):
     c.stop = False
     r = tier3.optimise(cfg, dict(spec=sp), c)
     assert r["info"]["status"] == "done" and c.n == len(r["designs"]) - 2 and not list(tmp_path.rglob("*.csv"))
+
+
+# --- independent checks (#225): tools/validate_optimiser.py writes the table, these tests read it and repeat the quick ones ------------------------------------------------
+
+CHECKS = ROOT / "data/validation/optimiser_checks.csv"
+KNOWN_FAILS = {"metric pressure_margin_bar", "metric pressure_margin_stacked_bar", "helix angle of that design", "coolest wall on the pressure limit", "helix angle on the pressure limit"}
+
+
+def _checks():
+    return list(csv.DictReader(x for x in CHECKS.read_text(encoding="utf-8").splitlines() if x[0] != "#"))
+
+
+def test_the_table_of_checks_keeps_its_failures():
+    rows = _checks()
+    assert {r["feature"] for r in rows} == {"O06", "O07", "O09", "O10", "O11"}
+    failed = {r["check"] for r in rows if r["status"] == "FAIL"}
+    assert failed == KNOWN_FAILS and all(r["note"] for r in rows if r["status"] == "FAIL")
+    doc = (ROOT / "docs/models/optimise.md").read_text(encoding="utf-8")
+    assert f"{len(rows)} rows, {len(failed)} failed, {sum(r['status'] == 'NOT CHECKED' for r in rows)} not checked" in doc
+
+
+def test_every_metric_of_the_library_is_in_the_table():
+    from bsep_sim.optimise import metrics as mt
+    named = {r["check"].split()[1] for r in _checks() if r["check"].startswith("metric ")}
+    assert named == {m.name for m in mt.M}
+
+
+def test_a_failed_comparison_is_written_as_failed():
+    ns = runpy.run_path(str(ROOT / "tools/validate_optimiser.py"))
+    ns["add"]("O06", "x", "K", 100.0, 100.2, 1e-3, "hand")
+    ns["add"]("O06", "x", "K", 100.0, 100.05, 1e-3, "hand")
+    ns["add"]("O06", "x", "K", 100.0, math.nan, 1e-3, "hand")
+    ns["below"]("O10", "x", "ms", 50, 51.0, "clock")
+    assert [r["status"] for r in ns["ROWS"]] == ["FAIL", "PASS", "FAIL", "FAIL"]
+
+
+@pytest.fixture(scope="module")
+def light_demo():
+    from bsep_sim.engine.config import EngineConfig
+    d = yaml.safe_load((ROOT / DEMO).read_text(encoding="utf-8"))
+    d.update(losses=None, structures=None, transient=None, injector=None)
+    d["cooling"][0]["n_stations"] = 40
+    return EngineConfig.model_validate(d)
+
+
+def test_over_prediction_cases_divide_the_coolant_rise(light_demo):
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.band import over_prediction_cases, scale_for
+    from bsep_sim.engine.config import EngineConfig
+    cases = over_prediction_cases(light_demo, [1.3, 3.1])
+    rise = [analyze(EngineConfig.model_validate({**light_demo.model_dump(mode="json"), **c}), ipa_table=True).circuits[0]["T_out"] - 293.15 for c in cases.values()]
+    assert list(cases) == ["over_1x", "over_1.3x", "over_3.1x"] and rise[0] / rise[1] == pytest.approx(1.3, rel=5e-3) and rise[0] / rise[2] == pytest.approx(3.1, rel=5e-3)
+    assert cases["over_1x"]["gas_side"]["scale"] == 1.0 and cases["over_1x"]["gas_side"]["radiation"] is True
+    with pytest.raises(ValueError, match="1 or more"):
+        scale_for(light_demo, 0.8)
+
+
+def test_a_robust_study_takes_the_worst_case_of_each_limit(light_demo, tmp_path, capsys):
+    """The wall limit is set by the published heat load and the coolant floor by the lowest one, both read again with plain analyses."""
+    from bsep_sim import cli
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.config import EngineConfig
+    s = dict(name="r", base=light_demo.model_dump(mode="json"), variables=[dict(path="operating.of", low=1.1, high=1.3)], objectives=[dict(metric="isp_ideal_s", sense="max")],
+             constraints=[dict(metric="T_wg_max_K", op="<=", limit=1300.0), dict(metric="T_coolant_out_K", op=">=", limit=300.0)], method=dict(name="grid", levels=2), ipa_table=True)
+    (tmp_path / "s.yaml").write_text(yaml.safe_dump(s), encoding="utf-8")
+    assert cli.main(["optimise", str(tmp_path / "s.yaml"), "-o", str(tmp_path / "o"), "--over", "1.3", "3.1", "--workers", "1"]) == 0
+    r = read_designs(tmp_path / "o/designs.csv")
+    cases = yaml.safe_load((tmp_path / "o/spec.yaml").read_text(encoding="utf-8"))["cases"]
+    d = light_demo.model_dump(mode="json")
+    d["operating"]["of"] = 1.3
+    got = [analyze(EngineConfig.model_validate({**d, **c}), ipa_table=True) for c in cases.values()]
+    row = r[r["operating.of"] == 1.3].iloc[0]
+    assert len(got) == 3 and row["con:T_wg_max_K@worst"] == max(q.summary["T_wg_max"] for q in got) == got[0].summary["T_wg_max"]
+    assert row["con:T_coolant_out_K@worst"] == min(q.circuits[0]["T_out"] for q in got) == got[2].circuits[0]["T_out"]
+
+
+def test_the_study_runner_writes_its_plot(tmp_path):
+    one = Study(_xy(name="lhs", samples=15), evaluator=P.quadratic, workers=0).run()
+    f = one.save(tmp_path / "one") / "study.svg"
+    assert f.read_text(encoding="utf-8").count("<use ") >= 16 and "design number" in f.read_text(encoding="utf-8")
+    two = Study(spec("z", [Variable(path=f"x{i}", low=0, high=1) for i in range(4)], [Objective(metric="f1"), Objective(metric="f2")], name="lhs", samples=20), evaluator=P.zdt1, workers=0).run()
+    assert "front" in (two.save(tmp_path / "two") / "study.svg").read_text(encoding="utf-8")
+
+
+def test_the_example_study_loads_and_holds_only_the_demo_engine():
+    s = StudySpec.from_yaml(ROOT / "configs/studies/demo_channels.yaml")
+    assert Path(s.base).name == "demo_3kN_40bar.yaml" and Problem(s).start()["cooling.0.helix_deg"] == 30.0

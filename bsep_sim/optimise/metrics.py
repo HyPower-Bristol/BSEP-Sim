@@ -111,6 +111,7 @@ M = [
     Metric("min_sf_yield", "Minimum yield safety factor (wall screen)", "-", lambda c: c.s("min_sf_yield"), ("cooling", "structures")),
     Metric("max_melan_hot", "Peak hot-face Melan ratio (> 1 = cyclic plasticity)", "-", lambda c: c.s("max_melan_hot"), ("cooling", "structures")),
     Metric("max_shakedown_ratio", "Peak shakedown ratio", "-", lambda c: c.s("max_shakedown_ratio"), ("cooling", "structures")),
+    Metric("life_fires", "Wall life, fires (wall screen)", "-", lambda c: c.s("min_life"), ("cooling", "structures"), note="not a number where the screen gives no life"),
     Metric("apogee_m", "Apogee of the vehicle with this engine and full tanks (3-DOF)", "m", _flight("apogee_m"), (), ("flight",), "flight = a flight config"),
     Metric("flight_burn_s", "Burn time from the vehicle's tanks", "s", _flight("flight_burn_s"), (), ("flight",)),
     Metric("liftoff_mass_kg", "Lift-off mass of the vehicle", "kg", _flight("liftoff_mass_kg"), (), ("flight",)),

@@ -123,6 +123,15 @@ def _study(a):
             spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(name="grid", refine=None, levels=a.levels or spec.method.levels))))
         if a.closest is not None:
             spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(closest_evals=a.closest))))
+        if a.over:
+            from bsep_sim.engine.band import over_prediction_cases
+            from bsep_sim.engine.config import EngineConfig
+            if spec.cases:
+                raise ValueError("the study has its own cases, so --over is not used with it")
+            cases = over_prediction_cases(EngineConfig.model_validate(spec.base_dict()), a.over)
+            for k, v in cases.items():
+                print(f"case {k}: gas-side scale {v['gas_side']['scale']:.4g}")
+            spec = spec.model_copy(update=dict(cases=cases))
         out = a.out or STUDIES / (spec.name + ("_trade" if a.cmd == "trade" else ""))
         last = [0.0]
 
@@ -427,6 +436,7 @@ def parser():
         o.add_argument("-o", "--out", default=None, help="study folder (default runs/studies/<name>)")
         o.add_argument("--workers", type=int, default=4, help="worker processes (at most 4)")
         o.add_argument("--fresh", action="store_true", help="ignore designs already saved in the study folder. Without it a stopped study goes on from there")
+        o.add_argument("--over", type=float, nargs="+", default=None, metavar="K", help="robust: every design must also work when the model over-predicts the coolant rise K times, e.g. 1.3 3.1")
         o.add_argument("--closest", type=int, default=None, metavar="N", help="spend up to N designs on the feasible design closest to the starting one")
         o.add_argument("--seed", type=int, default=None)
         if n == "trade":
