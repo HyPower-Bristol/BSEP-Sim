@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""bsep manifold: shape of the ring inlet manifold for even channel flow (docs/models/manifold-optimise.md)."""
+"""bsep ring: shape of the ring inlet manifold for even channel flow (docs/models/manifold-optimise.md)."""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def add_cli(sub):
-    p = sub.add_parser("manifold", help="ring inlet manifold: port count and header size for even channel flow, on the 1-D network")
+    p = sub.add_parser("ring", help="ring inlet manifold: port count and header size for even channel flow, with a check against 3-D runs")
     p.add_argument("config")
     p.add_argument("--goal", choices=("even", "small"), default="even", help="even: smallest spread within the volume limit. small: smallest ring within the spread limit")
     p.add_argument("--ports", type=int, nargs="+", default=[1, 2], help="inlet port counts allowed (default 1 2)")

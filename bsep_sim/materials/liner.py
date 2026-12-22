@@ -3,7 +3,7 @@
 """Liner thermal conductivity by named material CONDITION (conditions are never blended).
 
 IN718 uses bsep_sim.materials.in718 (Sweet 1987). Every other entry reads one conductivity series from one source
-table in data/extracted/materials/ (sources, spans and caveats in docs/sources/materials-liners.md). Between table
+table in bsep_sim/tables/materials/ (sources, spans and caveats in docs/sources/materials-liners.md). Between table
 points k is linear in T; outside the tabulated span the end value is held and the call is counted as extrapolated,
 so the caller can flag it. Room-temperature-only conditions therefore return a constant k at every T and are
 always extrapolated above room temperature.
@@ -12,14 +12,14 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
 from bsep_sim.fastinterp import interp as _interp
 from bsep_sim.materials import in718
+from bsep_sim.textio import TABLES
 
-_DIR = Path(__file__).resolve().parents[2] / "data" / "extracted" / "materials"
+_DIR = TABLES / "materials"
 
 # name: (csv file, conductivity property label, description incl. condition and span[, source substring filter])
 TABLES = {

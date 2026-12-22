@@ -1,0 +1,145 @@
+---
+stage: cooling
+facts:
+  Decides: Coolant, channel size and count, wall thickness and the heat load to design for
+  Gives: Hot-wall and coolant temperature, heat flux, jacket pressure drop and spare fuel pressure
+  Command line: "`bsep run`, `bsep transient`, `bsep shutdown`, `bsep sensitivity`"
+  Theory: "[Regenerative cooling march](../models/regen-cooling.md), [Gas-side convection](../models/heat-gas-side.md)"
+---
+# Cooling
+
+This stage works out how hot the wall gets when the fuel flows through channels in it. Use it to find channels that keep the wall below its limit without using more pressure than the feed system can give.
+
+<figure markdown>
+![The Cooling stage with the engine coloured by wall temperature](../img/app/cooling.webp)
+<figcaption>The Cooling stage with the demo engine, coloured by wall temperature.</figcaption>
+</figure>
+
+## Inputs
+
+<figure markdown>
+![Section across a cooling channel with its width, height, liner, rib, closeout and silica layer](../img/diagrams/cooling-channel.svg){.diagram}
+<figcaption>One channel at the throat of the demo engine, in a section square to the engine axis. Width is given around the circumference, and the channel itself is narrower because it runs at 30° to the axis.</figcaption>
+</figure>
+
+| Input | Config field | Demo engine | Notes |
+|---|---|---|---|
+| Coolant | `cooling[0].coolant` | IPA | Properties and limits differ by coolant. IPA has been worked on most |
+| Coolant inlet T | `cooling[0].T_in` | 293.15 K | |
+| Channels | `cooling[0].n_channels` | 24 | |
+| Helix | `cooling[0].helix_deg` | 30° | Angle to the engine axis along the wall. A larger angle gives longer and narrower channels |
+| Width, height | `cooling[0].width`, `.height` | 1.4 × 1.4 mm at the throat | Given at the chamber, throat and exit |
+| Liner thickness | `cooling[0].wall` | 0.8 mm | Metal between the gas and the coolant |
+| Silica layer | `deposit.thickness` | 25 µm | Assumed deposit from a silicone additive in the fuel |
+| Roughness Ra | `cooling[0].ra` | 10 µm | Measured surface roughness of a printed channel |
+| Gas-side scale | `gas_side.scale` | 1 | Multiplies the gas-side coefficient. Leave at 1 unless a fire gives a reason |
+| Hot-wall limit | `limits.T_wg_max` | 1255 K | Where the held strength data for the liner end |
+
+### Choosing the heat-load basis
+
+The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**.
+
+| Basis | Hot wall, peak | Use it to answer |
+|---|---|---|
+| As in this design | 1,164 K | does the design pass with its own assumptions |
+| No silica layer | 1,152 K | what a measured nozzle suggests for a clean wall. Not a test of the missing layer, see below |
+| 2.3x less heat | 895 K | what the wall may do if this engine behaves like others that fired |
+| Integral boundary layer | 1,041 K | does a different theory of the gas side agree |
+
+The values are for the demo engine. Design to the first one, and check the engine without its silica layer as well. The 2.3 times case comes from engines with their own injectors, and it cannot be counted on for a new one.
+
+!!! warning "No silica layer also changes the gas side"
+    If the design has no heat-load table, this choice adds one from a measured nozzle, and that table lowers the heat. The demo engine then shows a pass at 1,152 K. With the layer taken out and nothing else changed, the wall reaches 1,373 K and fails. The field **Silica layer** does not accept 0, so use the command line:
+
+    ```bash
+    bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
+    ```
+
+## Results
+
+<figure markdown>
+![Charts of wall temperature, heat flux and coolant pressure along the engine](../img/app/cooling-charts.webp)
+<figcaption>Wall temperature, heat flux and coolant pressure along the demo engine. Drag along a chart in the app to read any station.</figcaption>
+</figure>
+
+| Result | What to look for |
+|---|---|
+| Hot wall, peak | below the limit, with the station where it occurs. Usually the throat |
+| Coolant wall, peak | no limit is held for IPA. High values risk decomposition and coking |
+| Coolant out | the state of the fuel that the injector receives |
+| Heat flux, peak | the value to compare with other engines and with calorimeter data |
+| Δp jacket | pressure the tanks must supply on top of the chamber and injector |
+| Spare fuel pressure | what is left of the delivery pressure. Negative means the engine cannot reach its chamber pressure |
+
+**Wall cell at the hottest station** solves the liner and rib in two dimensions. Its peak is higher than the main result, by 28 K for the demo engine, because the metal over a rib is further from the coolant. Switch **2-D wall section** on under Screens to compare that value with the limit along the whole engine. While it is off, a margin under 80 K reads **Check**.
+
+**Coolant Reynolds number, lowest** says whether the flow is fast enough for the cooling formula. The demo engine has 4,774 at the cold inlet, below the 10,000 of the formula, so 18 of its 120 stations read [not checked](../models/regen-cooling.md#coolant-reynolds-number).
+
+**Coolant margin** compares the coolant with its pseudo-critical temperature. The other cards below it are switched on when you need them. They cover start-up and shutdown, thermocouples, [roughness](../models/heat-roughness.md), a [coating, axial conduction and a blocked channel](../models/heat-survival-screens.md).
+
+### How far to trust the wall temperature
+
+On every engine fire it was compared with, the model predicted more coolant heating than was measured. Four engines from 2026 gave a factor of 1.3 to 3.1. This suggests that the wall is cooler than predicted, but no one has measured a hot-wall temperature to confirm it. Treat the prediction as UNVALIDATED and do not spend the margin before a fire has shown it. The evidence is on [Regenerative cooling](../models/regen-cooling.md#validation).
+
+## When a check fails
+
+### Hot wall over its limit
+
+These changes were made one at a time to the demo engine. The first row is the starting point.
+
+| Change | Hot wall, peak | Δp jacket | Cost |
+|---|---|---|---|
+| None | 1,164 K | 7.4 bar | |
+| Channel height at the throat 1.4 to 1.0 mm | 1,126 K | 11.7 bar | pressure, and 1.0 mm is the printing limit |
+| Channel width at the throat 1.4 to 1.2 mm | 1,149 K | 9.0 bar | pressure |
+| Liner 0.8 to 0.6 mm | 1,115 K | 7.4 bar | below the 0.8 mm printing limit of this design |
+| Liner 0.8 to 1.0 mm | 1,206 K | 7.4 bar | hotter, but easier to print |
+| 28 channels | 1,163 K | 5.4 bar | none on temperature. Lower pressure drop |
+| 20 channels | 1,166 K | 10.6 bar | pressure |
+| O/F 1.2 to 1.0 | 981 K | 10.2 bar | 17.5 s of specific impulse |
+| Chamber pressure 40 to 30 bar | 1,115 K | 8.7 bar | 7.9 s of specific impulse |
+
+At the throat the liner takes about 350 K of the drop and the coolant film about 490 K. That is why the liner thickness matters as much as the channel size. **What-if sensitivity** under Studies makes the same table for your own design.
+
+### No spare fuel pressure
+
+- Reduce the jacket pressure drop. Smoother channels are the largest gain. At an Ra of 5 µm in place of 10 µm the demo engine needs 3.3 bar in place of 7.4 bar, with the same wall temperature.
+- Keep channels narrow only near the throat, where the heat flux is.
+- Lower the chamber pressure or the injector pressure drop. A lower injector drop makes chug more likely.
+
+### The run stops with a boiling error
+
+The bulk coolant reached saturation and the model does not cover two-phase flow. Raise the pressure at the jacket outlet, raise the coolant flow or lower the heat load. IPA above 47.6 bar cannot boil.
+
+### Critical heat flux margin below 1
+
+The coolant is below its critical pressure and the wall flux is higher than the [published limit](../models/heat-boiling.md) for a boiling film to stay wet. Treat this as a burn-through. Raise the jacket pressure above critical.
+
+### Print limit
+
+The liner or a channel is smaller than the design's limit. Channels on a helix are narrower across the flow than the width you enter, by the cosine of the helix angle. At 30° a 1.4 mm channel is 1.21 mm wide.
+
+## Command line
+
+```bash
+bsep run configs/demo_3kN_40bar.yaml            # steady result, stations.csv
+bsep transient configs/demo_3kN_40bar.yaml      # start-up, firing and shutdown
+bsep shutdown configs/demo_3kN_40bar.yaml       # fuel lag against jacket pressure
+bsep sensitivity configs/demo_3kN_40bar.yaml    # effect of each input
+```
+
+```yaml
+cooling:
+- coolant: IPA
+  n_channels: 24
+  direction: counter                                        # from the exit to the injector
+  width: {chamber: 2.0e-3, throat: 1.4e-3, exit: 2.4e-3}    # m
+  height: {chamber: 2.0e-3, throat: 1.4e-3, exit: 2.0e-3}   # m
+  wall: {chamber: 0.8e-3, throat: 0.8e-3, exit: 0.8e-3}     # liner thickness, m
+  helix_deg: 30.0
+  T_in: 293.15                                              # K
+  ra: 1.0e-5                                                # printed channel Ra, m
+deposit:
+  thickness: 25.0e-6                                        # assumed silica layer, m
+  conductivity: 0.62                                        # W/(m K)
+```

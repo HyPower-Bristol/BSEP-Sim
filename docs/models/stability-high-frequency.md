@@ -1,85 +1,143 @@
-# High-frequency stability: acoustic modes, cavities and baffles
+---
+stage: injector
+facts:
+  Predicts: Which acoustic modes of the chamber the combustion could drive, and what cavities and baffles do about it
+  features: [E25]
+  Known error: Limits 0.78 to 1.30 times those published
+  Not covered: UNVALIDATED for LOx and IPA. A large disturbance, drop drag and combined modes are left out
+  Used in: "High-frequency screen on the [Injector stage](../guide/injector.md), `bsep injector`"
+  Code: "`bsep_sim/stability/high_frequency.py`, tests in `tests/test_stability_high_frequency.py`"
+moved:
+  verification: [checks, hand-check]
+  assumptions-and-valid-range: [limits]
+---
+# High-frequency stability
 
-**Code:** `bsep_sim/stability/high_frequency.py`. **Tests:** `tests/test_stability_high_frequency.py`. **Validation script:** `tools/validate_high_frequency.py`.
+A chamber rings like an organ pipe. If the combustion answers the pressure at the right moment, the ringing grows and can destroy an engine within milliseconds. This screen compares how strongly the combustion answers with how much each [mode of the chamber](stability.md) needs. It ranks designs. Only a test can show that an engine is stable.
 
-**Status:** UNVALIDATED for LOx/IPA and for this engine. The equations are checked against an independent integration. The limit curves are compared with published curves, and the cavity model with engine firings of another propellant.
+<a id="the-model"></a>
+## Equations
 
-It runs with every sized or external injector, in `bsep injector`, the server task `injector` and the Injector page. It answers three questions: which chamber modes the combustion can drive, how much the injector flow can add, and what cavities do.
+The burning rate answers a pressure oscillation with a strength \(n\) and a delay \(\tau\) [@harrje1972liquid].
 
-## The model
+\[
+\frac{\dot m'}{\dot m} = n \left( 1 - e^{-i \omega \tau} \right) \frac{p'}{p} \tag{1}
+\]
 
-**Combustion.** The burning rate answers a pressure oscillation p′ with a gas source n (1 − e^(−iωτ)) p′/p (NASA SP-194 Eq 4.2.2-10). n is the interaction index and τ the sensitive time lag. The combustion is most sensitive at f = 1/(2τ).
+It answers most at the frequency \(1 / (2 \tau)\). The chamber needs a certain answer to keep a mode going, which depends on the Mach number in it and on how the nozzle reflects sound. Setting the two equal gives the least \(n\) for each delay. A point above that curve grows.
 
-**Chamber.** `required` gives the source that keeps a mode at constant amplitude. The cylinder carries two sound waves, a shear wave and an entropy wave at the mean Mach number. All combustion sits at the injector face, where it drives the modes most. Setting this source equal to the combustion response gives the limit curve n(τ) of each mode. A point above the curve grows.
+The flow through the injector also moves with the pressure.
 
-**Nozzle.** `nozzle_admittance` integrates the linear flow equation along the real converging contour from the throat, where only one solution is regular, to the end of the cylinder.
+\[
+\left| \frac{\dot m'_{inj}}{\dot m_{inj}} \right| = \frac{p' / p_c}{\left| 2 \Delta p / p_c + i \omega \rho v l / p_c \right|} \tag{2}
+\]
 
-**Injector flow.** With a steady manifold pressure the flow of a circuit oscillates by 1 / |2 Δp/p_c + iωρvl/p_c| of p′/p_c, l being the length of round holes. The passage length of swirl nozzles, annuli and ports is left out, which overstates their flow oscillation. N2O is treated as a liquid, which overstates it as well once the N2O flashes. The time at which that flow burns is not known, so the table gives the part of it that would make the mode grow with the worst timing. 1 or more means the injector flow cannot do it alone.
-
-**n and τ of this injector** come from firings that found the stability limit (SP-194 Sect. 6.3.3), or from `injector.high_frequency.n` and `tau`:
-
-| Element | τ | n |
+| Symbol | Meaning | Unit |
 |---|---|---|
-| Coaxial | 0.076 ms × 0.9 / (M^(1/7) β) | 0.5 |
-| Unlike impinging | 0.165 ms × (d / 1 in)^(1/2) / (M^(1/3) β) | Fig 6.3.3d, 2.1 at 0.67 mm to 0.59 at 7.6 mm |
-| Like impinging, showerhead | Fig 6.3.3c / (M^(1/3) β) | same |
-| Simplex swirl, pintle | no published value found | none |
+| \(n, \tau\) | strength and delay of the combustion | none, s |
+| \(\omega\) | angular frequency of the mode | rad/s |
+| \(p', p_c\) | oscillating and mean chamber pressure | Pa |
+| \(\Delta p\) | pressure drop of the injector | Pa |
+| \(\rho, v, l\) | density, speed and length of a jet in its hole | kg/m³, m/s, m |
 
-M is the chamber Mach number, d the hole of the less volatile propellant, which is the fuel except for N2O with methane, and β = (p_c / p_crit)^(1/3) of that propellant, at most 1. SP-194 gives n and τ an uncertainty of up to 50 %.
+### Strength and delay of your injector
 
-**Result.** *Grows*: the point is above the curve. *May grow*: some point within ±50 % of n and τ is, or the lag is longer than one period of the mode and falls in a later zone. The equation repeats its curve each time the lag grows by one period. The page draws the first zone only. *Decays*: neither.
+They come from fires that found the limit, collected in [@harrje1972liquid]. \(M\) is the Mach number in the chamber. \(\beta\) is \((p_c / p_{crit})^{1/3}\) of the propellant that evaporates more slowly, and at most 1.
 
-## Acoustic cavities
+| Element | Delay | Strength |
+|---|---|---|
+| Coaxial | 0.076 ms × 0.9 / (\(M^{1/7} \beta\)) | 0.5 |
+| Unlike impinging | 0.165 ms × (hole in inches)\(^{1/2}\) / (\(M^{1/3} \beta\)) | from a chart, 2.1 to 0.59 |
+| Like impinging, showerhead | from a chart | the same chart |
+| Simplex swirl, pintle | no published value | no published value |
 
-`injector.high_frequency.cavity` takes the open area over the face area, the depth, and a neck if there is one. The impedance is the mass of the gas in the opening, the stiffness of the cavity behind it and a resistance that grows with amplitude (SP-8113 Eqs A-4 to A-9, end correction SP-194 Eq 8.3.2-1). The damping follows from an energy balance with one mode shape. Of the two coupled frequencies the less damped one is reported, for the lower of the two results at a resistance coefficient of 0.3 and 0.6. The gas in the cavity is colder than the chamber gas. Without `sound_speed` it is given half the chamber value, as in the LM ascent engine.
+The source gives them an uncertainty of up to 50 %. If you have your own, enter `injector.high_frequency.n` and `tau`.
 
-The damping is turned into a higher needed response and so into a higher least n. The tuned depth is a quarter wave at the mode's frequency.
+## Assumptions and valid range
 
-## Baffles
+| Assumption or limit | Consequence |
+|---|---|
+| Small oscillations | a hard start or a bomb may set off a mode that this screen calls stable |
+| All combustion at the injector face | the modes are driven hardest there, which is on the safe side |
+| No damping by drops | also on the safe side |
+| \(n\) and \(\tau\) from other engines | mostly LOx and hydrogen without swirl. An element with LOx in the middle and IPA outside lies beyond them, and a note says so |
+| Modes up to 3T, 1R and 2L | higher ones are not looked at |
 
-`injector.high_frequency.baffle` takes blade count and length. No theory for their damping was found in the sources, so only published rules are checked: length 0.2 to 0.3 of the chamber diameter, a blade count that does not divide the mode order, a ring for the radial mode (SP-194 p. 397), compartments at most 5 blade lengths across, diameter in inches over (blades − 2) at most 5 (SP-8113).
+## Use in the software
+
+`bsep injector` and the Injector stage show each mode with a verdict.
+
+| Verdict | Meaning |
+|---|---|
+| grows | the point lies above the curve |
+| may grow | it does within ±50 % of \(n\) and \(\tau\), or the delay is longer than one period |
+| decays | neither |
+
+<figure markdown>
+![Curves of the least strength against the delay for each mode, with the point of this injector](../img/app/injector-hf.webp)
+<figcaption>The screen for the demo engine. A mode grows when the point of the injector lies above its curve.</figcaption>
+</figure>
+
+| Mode of the demo engine | Frequency | Least \(n\) | Verdict | With the cavity below |
+|---|---:|---:|---|---|
+| 1L, along the chamber | 2,952 Hz | 0.61 | may grow | may grow |
+| 2L | 5,894 Hz | 0.80 | decays | decays |
+| 1T, across the chamber | 10,372 Hz | 0.50 | may grow | decays |
+| 2T | 17,129 Hz | 0.50 | may grow | may grow |
+| 1R, in and out | 21,464 Hz | 0.51 | may grow | may grow |
+
+The demo injector has \(n = 0.50\) and \(\tau = 0.101\) ms.
+
+<a id="acoustic-cavities"></a>
+### Cavities
+
+Small chambers around the injector face take energy out of a mode. They work best when their depth is a quarter of a wavelength, 13.1 mm for the 1T mode of the demo engine.
 
 ```yaml
 injector:
-  n_elements: 6
-  t_post: 0.5e-3
   high_frequency:
     cavity: {area_fraction: 0.15, depth: 13.0e-3}
     baffle: {blades: 3, length: 15.0e-3}
 ```
 
-## Checks
+`area_fraction` is the open area over the area of the face. The gas in a cavity is colder than in the chamber. Unless you give `sound_speed`, half the value of the chamber is used. The damping follows from the mass of gas in the opening, the stiffness of the gas behind it and a resistance [NASA SP-8113](../sources/injector/19750020175.md).
 
-**Independent integration.** The tests integrate the full linear equations through a thin combustion zone. Near the limit the needed source agrees within 1.5 %. Far from it, with a needed response of 5, the difference is 8 %, because the pressure falls across the burning zone and the closed form uses the pressure behind it.
+<a id="baffles"></a>
+### Baffles
 
-**Published limit curves** (`data/validation/high_frequency_limits.csv`). SP-194 uses a low-Mach theory. Its figures print neither γ nor the throat rounding. γ 1.2 and a throat radius of curvature of 2 throat radii are assumed.
+No theory for the damping of blades was found, so only published rules are checked.
 
-| Case | Mode | Least n, SP-194 | Least n, here |
-|---|---|---|---|
-| Fig 4.2.2f, short nozzle, velocity 0.2 | 1L | 0.45 | 0.54 |
-| Fig 4.2.2f, short nozzle, velocity 0.6 | 1L | 0.42 | 0.55 |
-| Fig 6.3.4a, 16 in chamber | 1T | 0.63 | 0.53 |
-| same | 2T | 0.63 | 0.49 |
-| same | 1R | 0.63 | 0.49 |
-| same | 3T | 0.62 | 0.49 |
-| same | 1L | 1.52 | 1.19 |
+| Rule | Source |
+|---|---|
+| Length 0.2 to 0.3 of the chamber diameter | [@harrje1972liquid] |
+| The number of blades does not divide the order of the mode | the same |
+| A ring against the radial mode | the same |
+| Compartments no wider than 5 blade lengths | [NASA SP-8113](../sources/injector/19750020175.md) |
+| Diameter in inches over the number of blades less 2 is at most 5 | the same |
 
-The model gives 0.78 to 1.30 times the published n. The time lags at the lowest points agree within 7 %. The 1L value depends on the throat rounding: 1.03 with a radius of curvature of 1 throat radius and 1.33 with 3.
+Three blades of 15 mm pass on the demo engine except for the 3T mode, whose order they divide, and the radial mode, which needs a ring.
 
-**Cavity firings** (`data/validation/high_frequency_cavities.csv`). SP-8113 Fig 29 gives 27 bomb tests of the LM ascent engine. The figure omits the chamber length, so lengths of 1.0 to 2.0 diameters were tried. A stable test got more predicted damping than an unstable one in 87 to 89 % of the pairs. The ranges of the two groups overlap, so no damping value separates them. Against the damping contours of the same figure the prediction is 0.5 to 0.8 times as large at depths of 1.0 to 1.3 in and up to 2 times as large at 1.55 in. The best depth comes out deeper than published. The cause was not found.
+## Verification
 
-The LOx/ethanol firings of SP-194 Fig 4.2.2b are part of the correlations, so they are no independent test.
+- An independent integration of the full equations agrees within 1.5 % near the limit and 8 % far from it.
+- **By hand.** For the 1L mode with a short nozzle the least \(n\) is \((3 \gamma - 1) / (4 \gamma)\), which is 0.542 for \(\gamma = 1.2\).
+- With \(\Delta p / p_c = 0.2\) and no length, Eq. (2) gives \(1 / (2 \times 0.2) = 2.5\).
 
-## Hand check
+## Validation
 
-Short nozzle, 1L, any Mach number. The nozzle entrance answers with a velocity of (γ − 1)/2 × M × p′/(γp). At resonance the needed response is 1 + (γ − 1)/(2γ), and with ωτ = π the combustion gives 2n, so the least n is (3γ − 1)/(4γ) = 0.542 for γ = 1.2.
+**Published limits.** The source prints neither \(\gamma\) nor the shape of the throat. Values of 1.2 and a throat rounding of two throat radii were assumed.
 
-Injector flow, Δp/p_c = 0.2, no passage length: 1/(2 × 0.2) = 2.5. A cavity with half of a chamber sound speed of 1090 m/s, tuned to 10 372 Hz: 545 / (4 × 10 372) = 13.1 mm.
+| Case | Mode | Least \(n\), published | Software |
+|---|---|---:|---:|
+| Short nozzle, two speeds | 1L | 0.45 and 0.42 | 0.54 and 0.55 |
+| Chamber of 16 in | 1T | 0.63 | 0.53 |
+| The same | 2T | 0.63 | 0.49 |
+| The same | 1R | 0.63 | 0.49 |
+| The same | 3T | 0.62 | 0.49 |
+| The same | 1L | 1.52 | 1.19 |
 
-## Limits
+**Fires with cavities.** 27 bomb tests of the lunar ascent engine are published in [NASA SP-8113](../sources/injector/19750020175.md). A stable test got more damping than an unstable one in 87 to 89 % of the pairs. The two groups overlap, so no value of the damping separates them. The best depth comes out deeper than published, and the reason was not found.
 
-- Linear theory. It does not predict whether a large disturbance starts an oscillation, or its amplitude.
-- Damping by droplets and by combustion spread along the chamber is left out. Both would raise the curves.
-- Velocity effects, combined modes and modes above 3T, 1R and 2L are not covered.
-- The correlations come from firings with the less volatile propellant in the middle of coaxial elements, without swirl, mostly LOx/hydrogen. An oxidiser-centred LOx/IPA element lies outside them, and a flag says so.
-- The screen ranks designs and shows what to test. A bomb or pulse test decides.
+## References
+
+<!-- references -->

@@ -66,7 +66,7 @@ def main(par, lv="m"):
         N = 0.125 * np.prod(1 + S * s, axis=1)
         d = np.stack([0.125 * S[:, c] * np.prod(np.delete(1 + S * s, c, 1), axis=1) for c in range(3)])
         J = np.einsum("ci,eid->ecd", d, X[E])
-        B.append(np.einsum("ecd,di->eci", np.linalg.inv(J), d) if False else np.linalg.solve(J, np.broadcast_to(d, (len(E), 3, 8))))
+        B.append(np.linalg.solve(J, np.broadcast_to(d, (len(E), 3, 8))))
         W.append(abs(np.linalg.det(J)))
         NN.append(N)
     pairs = [(new[v], new[g["NID"][(a, 2 * M, c)]]) for (a, b, c), v in g["NID"].items() if b == -2 * M and v in new]

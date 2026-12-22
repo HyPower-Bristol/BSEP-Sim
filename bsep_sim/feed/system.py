@@ -123,6 +123,8 @@ def not_checked(fs: FeedSystem):
                 d = p.d
             elif p.kind == "change":
                 d = p.d_out
+        if side.line_factor != 1.0 and not side.line_factor_source:
+            w.append(f"the line loss factor of {side.line_factor:.3g} has no source")
         if w:
             out.append(f"NOT CHECKED {s}: " + ", ".join(w))
     if fs.bottle is None and any(getattr(fs, s).pressurisation == "regulated" for s in SIDES):
@@ -154,7 +156,7 @@ def size(res, fs: FeedSystem, burn=5.0):
         side, q, m = getattr(fs, s), liq[s], mdot[s]
         pw = working_pressure(side)
         p0 = N.line_inlet(side, q, fs.accel, pw)
-        st = N.walk(side.line, q, m, p0, fs.accel, rows=True)
+        st = N.walk(side.line, q, m, p0, fs.accel, rows=True, factor=side.line_factor)
         used = m * burn / q.rho
         vol[s] = used
         usable = side.tank.liquid * (1.0 - side.tank.unusable)
@@ -223,6 +225,9 @@ def size(res, fs: FeedSystem, burn=5.0):
                     flags.append(f"FEED {s}: the regulator passes the gas through {side.regulator.cda * 1e6:.2f} mm2, it needs {a * 1e6:.2f} mm2 "
                                  "at the lowest bottle pressure")
     flags += not_checked(fs)
+    for s in SIDES:
+        if getattr(fs, s).line_factor != 1.0:
+            flags.append(f"{s}: the line losses are multiplied by {getattr(fs, s).line_factor:.3g}, from {getattr(fs, s).line_factor_source or 'an entered value'}")
     if any(p.kind in ("fitting", "valve", "change") for s in SIDES for p in getattr(fs, s).line):
         flags.append("fitting and valve losses use table coefficients and are UNVALIDATED: enter a supplier's K_v where there is one")
     if any(p.kind == "venturi" and p.recovery == VENTURI_RECOVERY for s in SIDES for p in getattr(fs, s).line):

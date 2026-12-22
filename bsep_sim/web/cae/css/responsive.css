@@ -34,7 +34,11 @@
   .secs{grid-template-columns:minmax(0,1fr)}
   .xyt .cap .sub{display:none}
   .xyt .act{gap:6px}
+  table.mt{display:block;overflow-x:auto}
+  .tcp table.q td.sy{width:auto}
+  .tcp table.q td.v{white-space:normal}
 }
+#feT,#feV{max-width:100%}
 .xyt .cap{overflow:hidden;text-overflow:ellipsis}
 .xyt .cap .sub{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1099px){

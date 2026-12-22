@@ -16,6 +16,7 @@ import verify_euler2d as V  # noqa: E402
 from bsep_sim.cfd import euler2d as E  # noqa: E402
 
 
+@pytest.mark.needs_data
 def test_uniform_flow_preserved_to_round_off_across_blocks_and_axis():
     rows = V.freestream(save=False)
     assert rows[1][1] < 1e-12 and rows[2][1] < 1e-12

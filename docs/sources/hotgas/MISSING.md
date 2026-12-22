@@ -10,7 +10,7 @@ Primary list requested by the brief:
 - Film cooling: Hatch and Papell NASA TN D-130 (1959); Stechman, Oberstone and Howell, J. Spacecraft Rockets 6, 1969, 97-102; Grissom AEDC-TR-91-1 (ADA234288); Shine, Simon and Morrell primaries; Gater and L'Ecuyer Purdue TM-69-1 (1969); Kuhlwein/Suslov/Oschwald AIAA 2024.
 
 Needed hot-fire data and models:
-- Michel, R. W., NASA CR-171714 (Vol II): NOW HELD as data/literature/ntrs/19840003250.pdf (verified from the cover, 293 pp). Tables still to be extracted: see VERIFICATION.md.
+- Schoenman, L., NASA CR-171714 (Vol II): NOW HELD as data/literature/ntrs/19840003250.pdf (verified from the cover, 293 pp). Tables still to be extracted: see VERIFICATION.md.
 - Cook, R. T., Rockwell, NASA CR-159790 (1979), source of the carbon-resistance correlation used by Masters and LaBotz.
 - Hernandez, Ito, Niiya, Aerojet Report 2427-1FR (1987), carbon deposition model.
 - ALRC NAS3-21030 High Density Fuel report; contract NAS3-21381 report (soot correlation); Rosenberg AIAA 88-3215.

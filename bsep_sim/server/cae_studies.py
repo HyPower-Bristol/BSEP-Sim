@@ -4,12 +4,14 @@
 
   st_materials  the same design with each liner material, one cooling march each (hot wall, its limit, melting, margins)
   st_opmap      the fixed hardware at a grid of chamber pressure and O/F (the "Cooling limits O/F and p_c" coupling)
+  st_range      one input over the span of its Range chip
 
-Both reuse compute.analyse_cooled (cached by the server) and the optimiser metrics, so a number here is the number the live results show.
+All reuse compute.analyse_cooled (cached by the server) and the optimiser metrics, so a number here is the number the live results show.
 """
 from __future__ import annotations
 
 import itertools
+import re
 
 from bsep_sim.server import compute, inputs
 
@@ -24,7 +26,25 @@ def _metrics(res):
             out[n] = mt.compute([n], res, {})[n]
         except Exception:  # noqa: BLE001 - a metric the design cannot give is left out of the row
             out[n] = None
+    s = res.summary
+    out.update(coolant_Re_min=s.get("coolant_Re_min"), coolant_not_checked=bool(s.get("coolant_not_checked_stations")))
     return out
+
+
+def _coolant_note(rows):
+    low = [r for r in rows if r.get("coolant_not_checked")]
+    return None if not low else (f"Coolant side NOT CHECKED in {len(low)} of {len(rows)} rows: the Reynolds number falls to {min(r['coolant_Re_min'] for r in low):.0f}, below the range of the "
+                                 "coolant correlation, so meeting the wall limit there is not a pass.")
+
+
+def _wall_note(rows, limit):
+    """limit(row): the hot-wall limit of that row, K, or None."""
+    from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
+    for r in rows:
+        lim, tw = limit(r), r.get("T_wg_max_K")
+        r["wall_close"] = bool(lim is not None and tw is not None and 0 <= lim - tw < ONE_D_LOW)
+    n = sum(r["wall_close"] for r in rows)
+    return f"Hot wall: {ONE_D_NOTE}." + (f" {n} of {len(rows)} rows are that close to their limit." if n else "")
 
 
 def _variant(cfg, patch):
@@ -69,6 +89,7 @@ def st_materials(cfg, p, ctx):
         row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
+                coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),
                 basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material.")
 
 
@@ -99,8 +120,186 @@ def st_opmap(cfg, p, ctx):
         pts.append(dict(pt, **_metrics(res)))
     lim = compute.merged_limits(None, cfg)
     return dict(task="st_opmap", points=pts, limit_K=(lim.get("T_wg_max") or {}).get("max"), limit_source=(lim.get("T_wg_max") or {}).get("source"),
+                coolant_note=_coolant_note(pts), wall_1d_note=_wall_note(pts, lambda r: (lim.get("T_wg_max") or {}).get("max")),
                 basis="Fixed hardware: each point is a full cooling march at that chamber pressure and O/F with the throat, channels and nozzle unchanged.")
 
 
-TASKS = dict(st_materials=st_materials, st_opmap=st_opmap)
-DESCRIPTIONS = dict(st_materials="the design with each liner material: hot wall, its limit, margins", st_opmap="fixed hardware over a grid of chamber pressure and O/F")
+# what a Range lists on each stage: key, label, unit kind of the app ("" = no unit), decimals (None = the kind's own)
+_COOL = [("T_wg", "Hot wall", "T", None), ("jacket_dp", "Jacket pressure drop", "P", None), ("fuel_spare", "Spare fuel pressure", "P", None)]
+_SIZE = [("isp", "Sea-level Isp, 1-D", "s", 1), ("d_t", "Throat diameter", "Lmm", 2), ("mdot", "Total flow", "M", 3)]
+RANGE_COLUMNS = dict(
+    combustion=_SIZE + _COOL,
+    nozzle=_SIZE[:2] + [("length", "Length", "Lmm", 1)] + _COOL,
+    material=_COOL + [("sf_yield", "Yield factor", "", 3)],
+    cooling=_COOL + [("T_out", "Coolant outlet", "T", None)],
+    structure=_COOL[:1] + [("sf_yield", "Yield factor", "", 3), ("melan", "Melan ratio, hot face", "", 2), ("ms_proof", "Proof margin", "", 2),
+               ("ms_burst", "Burst margin", "", 2), ("creep", "Creep fraction, worst", "", 4)],
+    injector=[("bore_ox", "Oxidiser bore", "Lmm", 3), ("film_ox", "Oxidiser film", "Lmm", 3), ("dp_ox", "Oxidiser pressure drop, with friction", "P", None),
+              ("bore_fuel", "Fuel bore", "Lmm", 3), ("film_fuel", "Fuel film", "Lmm", 3), ("dp_fuel", "Fuel pressure drop, with friction", "P", None),
+              ("hole_ox", "Oxidiser hole", "Lmm", 3), ("hole_fuel", "Fuel hole", "Lmm", 3),
+              ("recess_no", "Recess number", "", 2), ("post_gap", "Fuel air core to the post", "Lmm", 3), ("of_low", "Lowest O/F at the tolerance", "", 3), ("of_high", "Highest O/F at the tolerance", "", 3),
+              ("plate_cover", "Plate beyond the chamber bore", "Lmm", 2),
+              ("body_d", "Element body diameter", "Lmm", 2), ("hole_len_ox", "Oxidiser hole length", "Lmm", 2), ("hole_len_fuel", "Fuel hole length", "Lmm", 2), ("annulus_len", "Annulus length", "Lmm", 2),
+              ("jet_ox", "Oxidiser velocity", "m/s", 1), ("jet_fuel", "Fuel velocity", "m/s", 1), ("spray", "Spray half angle", "deg", 1), ("port_w", "Pintle port width", "Lmm", 3), ("skip_d", "Skip distance over pintle diameter", "", 3),
+              ("pintle_bore", "Pintle bore", "Lmm", 2), ("web", "Smallest gap on the face", "Lmm", 2), ("hole_spare", "Smallest passage over its limit", "Lmm", 3), ("recess_d", "Recess over bore", "", 3), ("T_wall_gas", "Hottest gas at the wall", "T", 0),
+              ("hf_share", "Highest share of the response to grow", "", 3), ("cav_damp", "Cavity damping, first tangential", "1/s", 3), ("baffle_hz", "Mode between baffle blades", "Hz", 0), ("baffle_len", "Baffle length over chamber radius", "", 3)],
+    feed=[("fuel_spare", "Spare fuel pressure", "P", None), ("ox_spare", "Spare oxidiser pressure", "P", None),
+          ("fuel_flow_spare", "Fuel flow below its limit", "M", 3), ("ox_flow_spare", "Oxidiser flow below its limit", "M", 3)],
+    make=[("roof", "Shallowest roof", "deg", 1), ("rib", "Thinnest rib", "Lmm", 3), ("rib_tip", "Rib at the roof tip", "Lmm", 3)] + _COOL,
+)
+
+
+def _injector_row(r):
+    """What the inputs of the element types, the face layout and the high-frequency screen move."""
+    mm = lambda v: None if v is None else 1e-3 * v      # noqa: E731
+    el, jets, f, hf = r["geometry"]["element"], r.get("jets") or {}, r.get("face") or {}, r.get("high_frequency") or {}
+    ox, fu = el.get("ox") or {}, el.get("fuel") or {}
+    pt = (jets.get("mixing") or {}).get("pintle") or {}
+    port = ox if "port_width_mm" in ox else fu
+    gaps = [c["value"] for c in f.get("checks", []) if c["unit"] == "mm" and c["limit"] > 0]
+    modes, baffle = hf.get("modes") or [], hf.get("baffle") or {}
+    first_t = next((m for m in modes if str(m.get("mode", m.get("name", ""))).startswith("1T")), None)
+    circ = jets.get("circuits") or [{}, {}]
+    tol, wall = r.get("tolerance") or {}, (r.get("wall_gas") or {}).get("wall") or []
+    out = {} if r.get("coax") else dict(of_low=tol.get("of_low"), of_high=tol.get("of_high"))      # the coaxial swirl element has these in its own block
+    return dict(out, body_d=mm(None if f.get("body_radius_mm") is None else 2 * f["body_radius_mm"]), hole_len_ox=mm(ox.get("hole_length_mm")), hole_len_fuel=mm(fu.get("hole_length_mm")),
+                annulus_len=mm(fu.get("length_mm") if "gap_mm" in fu else ox.get("length_mm") if "gap_mm" in ox else None), jet_ox=circ[0].get("velocity"), jet_fuel=circ[-1].get("velocity"),
+                spray=next((jets[k] for k in ("combined_half_angle_deg", "resultant_angle_deg") if jets.get(k) is not None), None), port_w=mm(port.get("port_width_mm")), skip_d=pt.get("skip_over_diameter"), pintle_bore=mm(el.get("pintle_bore_d_mm")),
+                web=mm(min(gaps, default=None)), hole_spare=mm(min((c["value"] - c["limit"] for c in f.get("checks", []) if "hole diameter" in c["name"]), default=None)),
+                recess_d=((jets.get("mixing") or {}).get("coaxial") or {}).get("recess_over_bore"), T_wall_gas=max((float(w["T_gas_K"]) for w in wall if w.get("T_gas_K")), default=None), hf_share=max((m["injector_response"]["share_to_grow"] for m in modes if (m.get("injector_response") or {}).get("share_to_grow") is not None), default=None),
+                cav_damp=((first_t or {}).get("cavity") or {}).get("damping_per_s"), baffle_hz=baffle.get("compartment_mode_hz"),
+                baffle_len=next((c["value"] for c in baffle.get("checks", [])), None))
+
+
+def _range_row(cfg, stage, ctx):
+    """The RANGE_COLUMNS values of one design, in SI (deg for angles). None where the design cannot give one."""
+    t1 = compute.tier1(cfg)
+    perf, geo, fd = t1["perf"], t1["geometry"], t1.get("feed") or {}
+    row = dict(notes=_missing(cfg, stage), isp=perf["isp_sl"], d_t=geo["d_t"], mdot=perf["mdot"], length=geo["length"])
+    for k, name in (("fuel", "fuel_flow_spare"), ("ox", "ox_flow_spare")):
+        f = fd.get(k) or {}
+        row[name] = None if f.get("mdot_max") is None else f["mdot_max"] - f["mdot"]
+    row["ox_spare"] = (fd.get("ox") or {}).get("available_for_jacket")
+    if t1["circuits"]:
+        pr = t1["circuits"][0]["printability"]
+        row.update(roof=pr.get("min_roof_deg"), rib=pr.get("min_rib"), rib_tip=pr.get("min_rib_tip"))
+    if cfg.cooling is not None:
+        m = _metrics(compute.analyse_cooled(cfg)[0])
+        row.update(T_wg=m["T_wg_max_K"], T_out=m["T_coolant_out_K"], **{a: None if m[b] is None else m[b] * 1e5
+                                                                         for a, b in (("jacket_dp", "jacket_dp_bar"), ("fuel_spare", "pressure_margin_bar"))})
+    if stage in ("structure", "material") and cfg.structures is not None and cfg.cooling is not None:
+        from bsep_sim.server import tier3
+        scr = tier3.stress(cfg, {}, ctx)
+        sm = scr["summary"]
+        row.update(sf_yield=sm.get("min_sf_yield"), melan=sm.get("max_melan_hot"))
+        if sm.get("structures_ok") == 0.0:
+            row["notes"].append(_screen_reason(scr["flags"]))          # the survival checks need the screen, so they have nothing to add
+        elif stage == "structure" and cfg.structures.closeout_thickness is None:
+            row["notes"].append("The survival checks did not run: the closeout thickness is not set.")
+        elif stage == "structure":
+            from bsep_sim.server import st_tasks
+            sv = st_tasks.survival(cfg, {}, ctx)
+            if not sv["assessed"]:
+                row["notes"].append("The survival checks did not run: " + str(sv["why"]).removeprefix("SURVIVAL:").strip().rstrip(".") + ".")
+            else:
+                row.update(ms_proof=sv["min_MS_proof"], ms_burst=sv["min_MS_burst"], creep=max(sv["creep"]["fraction_hotface"], default=None))
+    if stage == "injector" and (cfg.injector or cfg.orifice_injector) is not None:
+        from bsep_sim.server import tier3
+        r = tier3.injector(cfg, {}, ctx)
+        if r.get("coax"):
+            row.update(recess_no=r["coax"]["sheets"]["recess_number"], of_low=r["coax"]["tolerance"]["of_low"], of_high=r["coax"]["tolerance"]["of_high"])
+        if r.get("face"):
+            f = r["face"]
+            row.update(post_gap=None if f.get("post_clearance_mm") is None else 1e-3 * f["post_clearance_mm"],
+                       plate_cover=None if f.get("plate_outer_d_mm") is None else 5e-4 * (f["plate_outer_d_mm"] - f["chamber_bore_d_mm"]))
+        if cfg.injector is not None:
+            row.update(_injector_row(r))
+        for e, k in zip(r["elements"], ("ox", "fuel")):
+            if e.get("d_hole_mm") is not None:
+                row[f"hole_{k}"] = 1e-3 * e["d_hole_mm"]
+            elif "R_n_mm" in e:
+                row.update({f"bore_{k}": 2e-3 * e["R_n_mm"], f"film_{k}": 1e-3 * e["film_mm"], f"dp_{k}": 1e5 * e["dp_friction_bar"]})
+    return row
+
+
+class _Quiet:
+    """The caller reports progress per point, so the tasks used inside a point report none."""
+
+    def __init__(self, ctx):
+        self.check, self.cancelled = ctx.check, ctx.cancelled
+
+    def progress(self, frac=None, msg=""):
+        pass
+
+    own_progress = progress
+
+
+def _wall_state(cfg, T_wg):
+    """The hot-wall limit and the melting point of one design, and which of the two its wall is above ("melting", "limit" or None). They come from
+    compute.study_limit_defaults, so a design with no limit of its own is held to the strength data of its liner, as in the studies."""
+    d = compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))
+    limit = next((x["limit"] for x in d["limits"] if x["kind"] == "wall"), None)
+    melt = (d["melting"] or {}).get("limit")
+    over = None if T_wg is None else "melting" if melt is not None and T_wg > melt else "limit" if limit is not None and T_wg > limit else None
+    note = None if T_wg is None or not d["wall_note"] else d["wall_note"].split(":")[0].rstrip(".") + ", so this wall is not checked."
+    return dict(limit_K=limit, melt_K=melt, wall=over), [note] if note else []
+
+
+def _missing(cfg, stage):
+    """Why a stage has no result at all for this design, in words, or an empty list."""
+    out = []
+    if stage in ("cooling", "structure", "material", "make") and cfg.cooling is None:
+        out.append("The design has no cooling circuit.")
+    elif stage in ("structure", "material") and cfg.structures is None:
+        out.append("The wall screen did not run: the design has no structures block.")
+    if stage == "injector" and cfg.injector is None and cfg.orifice_injector is None:
+        out.append("The design has no injector.")
+    if stage == "feed" and cfg.feed is None:
+        out.append("The design has no feed pressures.")
+    return out
+
+
+def _screen_reason(flags):
+    """The engine's own words for a wall screen that could not run."""
+    text = next((f for f in flags if f.upper().startswith("STRUCTURES")), "the wall is outside the material tables")
+    text = re.sub(r"station x = [-\d.]+ mm: ", "", text.split(":", 1)[-1])      # the station moves with the design, the reason does not
+    return "The wall screen did not run: " + text.strip().rstrip(".") + "."
+
+
+def st_range(cfg, p, ctx):
+    """One input moved over a span (the Range chip), everything else as the open design. p: paths (written together), values, stage."""
+    paths, values, stage = p.get("paths"), p.get("values"), p.get("stage", "combustion")
+    if not isinstance(paths, list) or not 1 <= len(paths) <= 4 or not all(isinstance(x, str) and 0 < len(x) <= 80 for x in paths):
+        raise inputs.InputError([dict(path="paths", message="1 to 4 input paths")])
+    if not isinstance(values, list) or not 1 <= len(values) <= 25 or not all(isinstance(x, (int, float, str)) and not isinstance(x, bool) for x in values):
+        raise inputs.InputError([dict(path="values", message="1 to 25 numbers or choices")])
+    if stage not in RANGE_COLUMNS:
+        raise inputs.InputError([dict(path="stage", message="one of " + ", ".join(RANGE_COLUMNS))])
+    ctx.own_progress()
+    keys, rows = [c[0] for c in RANGE_COLUMNS[stage]], []
+    for i, x in enumerate(values):
+        ctx.check()
+        ctx.progress(i / len(values), f"point {i + 1} of {len(values)}")
+        patch = {path: x for path in paths}
+        if "operating.fuel" in paths:          # a circuit cooled by the fuel carries the fuel that is burnt
+            patch.update({f"cooling.{j}.coolant": x for j, k in enumerate(cfg.cooling or []) if k.coolant == cfg.operating.fuel})
+        c2, err = _variant(cfg, patch)
+        if c2 is None:
+            rows.append(dict(x=x, error=err))
+            continue
+        try:
+            got = _range_row(c2, stage, _Quiet(ctx))
+        except Exception as e:  # noqa: BLE001 - a point that has no solution is shown as such, the others still run
+            rows.append(dict(x=x, error=str(e) if len(str(e)) <= 500 else str(e)[:500].rsplit(" ", 1)[0] + " ..."))
+            continue
+        wall, unchecked = _wall_state(c2, got.get("T_wg"))
+        rows.append(dict(x=x, notes=got["notes"] + unchecked, **wall, **{k: got.get(k) for k in keys}))
+    cols = [dict(key=k, label=lab, kind=kind, dp=dp) for k, lab, kind, dp in RANGE_COLUMNS[stage] if any(r.get(k) is not None for r in rows)]
+    walls = {r.get("limit_K") for r in rows if "error" not in r}
+    return dict(task="st_range", stage=stage, paths=paths, columns=cols, rows=rows, limit_K=walls.pop() if len(walls) == 1 else None,      # one line on the chart when every row has the same limit
+                throat_held=cfg.chamber.r_t is not None)
+
+
+TASKS = dict(st_materials=st_materials, st_opmap=st_opmap, st_range=st_range)
+DESCRIPTIONS = dict(st_materials="the design with each liner material: hot wall, its limit, margins", st_opmap="fixed hardware over a grid of chamber pressure and O/F",
+                    st_range="one input over its Range: the results of its stage at each value")

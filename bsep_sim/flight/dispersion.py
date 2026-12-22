@@ -71,10 +71,6 @@ def LogNormal(mu_log: float, sigma_log: float) -> Distribution:
     return Distribution(stats.lognorm(sigma_log, scale=math.exp(mu_log)), f"LogNormal({mu_log}, {sigma_log})")
 
 
-def FromScipy(frozen, label: str = "scipy") -> Distribution:
-    return Distribution(frozen, label)
-
-
 @dataclass
 class DispersionResult:
     inputs: dict
@@ -156,7 +152,7 @@ def monte_carlo(model: Callable[[Mapping[str, float]], Mapping[str, float]],
     return DispersionResult(draws, outs, failures, n, seed, sampling)
 
 
-def trajectory_summary(traj, rocket_wind=None) -> dict:
+def trajectory_summary(traj) -> dict:
     """Scalar outputs of a Trajectory commonly dispersed: apogee, apogee time, rail-exit speed, ground range at apogee.
     Max Mach / q need atmosphere evaluation: use trajectory.diagnostics for those."""
     out = {"apogee_m": traj.apogee, "t_apogee_s": traj.events["apogee"]["t"]}

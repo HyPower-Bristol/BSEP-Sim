@@ -1,4 +1,4 @@
-# Injector domain — missing primaries
+# Injector domain, missing primaries
 
 Needed but not in the library (paywalled, not in NTRS catalogue, or only an abstract/slide set held). Order roughly by importance for TC-A (LOx inner swirl / IPA outer swirl, liquid-liquid, up to 80 bar).
 
@@ -20,7 +20,7 @@ Needed but not in the library (paywalled, not in NTRS catalogue, or only an abst
 13. Klem, M. D.; Fry, R. S. (eds.), "Guidelines for Combustion Stability Specification and Verification Procedures for Liquid Propellant Rocket Engines", CPIA Publication 655, Jan 1997 (ref 38). Why: allowable damping times/dynamic stability rating criteria.
 14. Jensen, R. J.; Dodson, H. C.; Claflin, S. E., "LOX/Hydrocarbon Combustion Instability Investigation", NASA CR-182249 (Rocketdyne RI/RD 89-179), July 1989 (ref 7). Why: LOx/hydrocarbon injector instability data incl. dP/Pc effects.
 15. Priem, R. J.; Heidmann, M. F., "Propellant Vaporization as a Design Criterion for Rocket-Engine Combustion Chambers", NASA TR R-67 (1960; as cited in 19650026240) (cited in 19650026240 ref 5 as TR R-67 and in 19800004908). Why: vaporisation-efficiency model and the L* effect; likely in NTRS but not in this library. Crocco, L.; Cheng, S.-I., "Theory of Combustion Instability in Liquid Propellant Rocket Motors", AGARDograph 8, 1956; Hurrell, H. G., NASA TR R-43 (1959) (19650026240 refs 3, 4). Why: time-lag (n-tau) models behind Wenzel-Szuch.
-16. Aerojet CR-171713 Vol. II (Michel 1983): Tasks II and IV subscale injector characterization (PDF not in library). Why: LOx/ethanol platelet swirl-element and triplet performance, stability and L* data at 300 psia.
+16. Aerojet CR-171714, Vol. II (Schoenman 1983): Tasks II and IV subscale injector characterization (PDF not in library). Why: LOx/ethanol platelet swirl-element and triplet performance, stability and L* data at 300 psia.
 17. Full papers for 20130014167 (Greene and Casiano, LOx/RP-1 swirl coax, c* 95-97 %), 20170000447 and 20180005143 (Hulka et al., element size/recess/fuel-gap/sleeve variations, c* 91-98 %, Pc 710-2350 psia), and the companion injector design paper from the same JANNAF meeting. Why: only open high-Pc recess/gap/size sweeps; only abstracts are held. Companion paper on design/fab of the five main injectors (cited in 20170000447 abstract, JANNAF Dec 2016).
 18. Strakey/Talley/Cohn follow-ups: Cohn, Strakey et al. "Swirl Coaxial Injector ..." (20060047749 ref 27, full title cut off) and Strakey, Cohn, Talley, "The Development of a Methodology to Scale between Cold-flow and Hot-fire Evaluation of Gas-centered Swirl Coaxial Injectors", 52nd JANNAF, May 2004. Why: scaling methodology for mixing efficiency vs c*.
 19. Chen and Yang (2014) and Chinn (2009), referenced in the internal injector survey: not in the injector library. Why: viscous-corrected Bazarov and ambient-pressure correction; this was not re-verified.

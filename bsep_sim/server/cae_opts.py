@@ -17,8 +17,8 @@ import numpy as np
 
 from bsep_sim.server import compute, inputs
 
-KEYS = ("gas_rough_", "tbc_", "axial_", "ipa_decomp_")
-FLAG_WORDS = ("gas wall roughness", "tbc", "axial conduction", "ipa decomposition", "channel fault")
+KEYS = ("gas_rough_", "tbc_", "axial_", "ipa_decomp_", "sc_", "face_")
+FLAG_WORDS = ("gas wall roughness", "tbc", "axial conduction", "ipa decomposition", "channel fault", "coolant curvature", "supercritical regime", "injector face")
 MAX_CASES = 6
 
 
@@ -147,3 +147,35 @@ def cae_fault(cfg, p, ctx):
 TASKS = dict(opts_results=opts_results, cae_fault=cae_fault)
 DESCRIPTIONS = dict(opts_results="hot-wall roughness, coating and survival-screen results with profiles along x",
                     cae_fault="channel-fault what-if: one blocked, partly blocked or rougher channel (a few seconds)")
+
+
+def uncooled_chamber(cfg, p, ctx):
+    """The chamber without a jacket (heat.uncooled). params: concept, thickness_mm, material, burn, emissivity, T_limit; anything missing comes from the
+    config's uncooled block."""
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.heat import uncooled as unc
+    kw = {}
+    for k, name in (("thickness_mm", "thickness"), ("burn", "burn"), ("emissivity", "emissivity"), ("T_limit", "T_limit")):
+        v = p.get(k)
+        if v is not None:
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0:
+                raise inputs.InputError([dict(path=k, message="a number above 0")])
+            kw[name] = v * 1e-3 if k == "thickness_mm" else float(v)
+    kw.update({k: str(p[k]) for k in ("concept", "material") if p.get(k)})
+    ctx.progress(0.1, "chamber without a jacket")
+    try:
+        c = unc.without_jacket(cfg, **kw)
+    except ValueError as e:
+        raise inputs.InputError([dict(path="uncooled", message=str(e))]) from e
+    res = analyze(c)
+    out = dict(task="uncooled_chamber", summary={k: v for k, v in res.summary.items() if k.startswith("unc_")}, flags=[f for f in res.flags if f.startswith(("UNCOOLED", "FILM"))],
+               profile=unc.profile(res))
+    if "sol" in res.uncooled:
+        s = res.uncooled["sol"]
+        n = max(1, len(s["t"]) // 200)
+        out["history"] = dict(t=s["t"][::n], T_bore_max=s["T_hot"].max(axis=1)[::n], T_outer_max=s["T_out"].max(axis=1)[::n])
+    return out
+
+
+TASKS["uncooled_chamber"] = uncooled_chamber
+DESCRIPTIONS["uncooled_chamber"] = "chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall"

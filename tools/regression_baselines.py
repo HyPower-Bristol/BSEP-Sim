@@ -13,7 +13,6 @@ import argparse
 import json
 import math
 import sys
-import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -39,8 +38,9 @@ def configs():
 
 def headline(path):
     """{output: value} of one config. A result the model does not give (NaN) is held as None."""
-    warnings.filterwarnings("ignore", category=RuntimeWarning)
+    from bsep_sim import quiet
     from bsep_sim.engine import analysis, io
+    quiet.known()
     res = analysis.analyze(io.load(path))
     out = {k: float(res.summary[k]) for k in KIND if k in res.summary}
     if res.regen is not None:
