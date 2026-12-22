@@ -58,6 +58,10 @@ The cold closeout holds the hot liner back through the ribs, and that causes mos
 
 **Heating with time.** The standard case NAFEMS T3 gives 36.60 °C, equal to its target.
 
+## Against other programs
+
+The finite-element wall was also compared with Abaqus and MATLAB, on a design that is not published. That write-up was removed. [Wall section in Abaqus](abaqus-wall-cell.md) gives the result and the files that are left.
+
 ## Limits
 
 The section is a straight cut. It has no bend along the engine, no rounded corners and no plastic strain. The [3-D channel model](../models/fast-cht-sector.md) covers the temperature along the channel.

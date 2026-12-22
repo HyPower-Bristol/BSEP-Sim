@@ -96,4 +96,4 @@ The examples in this wiki use `configs/demo_3kN_40bar.yaml`, a made-up 3 kN engi
 - Report a fault or ask for a feature on the [issue tracker](https://github.com/HyPower-Bristol/BSEP-Sim/issues).
 - [Writing wiki pages](reference/writing-pages.md) explains how to change this wiki.
 
-Some validation pages start with a boxed note that says a result was withdrawn or replaced. A withdrawn result had a fault in the way it was produced and should not be used.
+Some earlier results were withdrawn or are no longer written up. [Removed results](verification/index.md#removed-results) names them and gives the reason. A withdrawn result had a fault in the way it was produced and should not be used.

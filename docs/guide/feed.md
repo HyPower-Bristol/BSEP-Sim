@@ -112,8 +112,8 @@ These changes help, in the order to try them.
 |---|---|---|
 | Smoother channels, Ra 5 µm in place of 10 µm | 4.1 bar | finishing the inside of the channels |
 | Injector Δp/p<sub>c</sub> 0.15 in place of 0.20 | 2.0 bar | the engine is closer to [chug](injector.md#stability) |
-| Helix 15° in place of 30° | 2.6 bar | hot wall 28 K hotter |
-| Straight channels | 3.2 bar | hot wall 38 K hotter |
+| Helix 15° in place of 30° | 2.6 bar | hot wall 29 K hotter |
+| Straight channels | 3.2 bar | hot wall 39 K hotter |
 
 ### Not enough LOx pressure
 

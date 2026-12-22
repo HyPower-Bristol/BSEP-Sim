@@ -14,6 +14,9 @@ moved:
 
 CFD can stand in for the [Bartz equation](../models/heat-gas-side.md) if it has been shown to work on a nozzle with measurements. This page gives that test for two turbulence models. Use it to choose a model for your own CFD.
 
+!!! warning "CFD of a rocket chamber withdrawn"
+    An earlier version of this page had CFD of a rocket chamber. The turbulent Prandtl number was 1.0 where 0.85 applies, and the gas constant was wrong, so its heat transfer should not be used. The files are still in `data/verification/gas_side_2d/`. The nozzle below was solved again after the fault was found.
+
 ## The case
 
 [@back1965convective] measured the heat flux and wall pressure on a water-cooled nozzle with heated air. Five of the runs were solved with OpenFOAM, from 5 to 10 bar and up to 1,115 K. The CFD was given the shape, the gas and the measured wall temperature. It was not given the heat flux.
