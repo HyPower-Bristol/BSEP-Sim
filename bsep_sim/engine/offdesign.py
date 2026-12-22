@@ -1691,7 +1691,24 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     worst_name = np.where(bad, why, worst_name)
     allowed = (status == "ok") | (status == "caution")
     return EnvelopeMap(PC, off, xaxis, axis, allowed, status, worst_name, util, F, sources, list(points or []),
-                       supply_not_checked(hw, water=(g.base or {}).get("coolant") == "WATER"))
+                       supply_not_checked(hw, water=(g.base or {}).get("coolant") == "WATER") + _boiling_on_map(hw, g))
+
+
+def _boiling_on_map(hw: Hardware, g) -> list:
+    """Flags for a map whose lower part has a propellant boiling, or entering as a gas: the fixed hardware takes both as liquids."""
+    from bsep_sim.injector import boiling
+    o, out = hw.config.operating, []
+    if o.fuel_water:
+        return ["NOT CHECKED: no vapour pressure is held for the fuel and water blend, so boiling at the injector is not checked on this map"]
+    hot = g.fields["T_out"][np.isfinite(g.fields["T_out"])]
+    water = (g.base or {}).get("coolant") == "WATER"
+    for name, fluid, T in (("oxidiser", o.oxidizer, (g.base or {}).get("ox_T") or o.ox_T or 90.17), ("fuel", o.fuel, float(hot.max()) if len(hot) and not water else (g.base or {}).get("fuel_T") or o.fuel_T)):
+        pv, _ = boiling.vapour_pressure(fluid, T)
+        if pv is None:
+            out.append(f"NOT CHECKED: the {name} enters as a gas at {T:.0f} K, and this map uses the liquid formula for its flow")
+        elif pv >= g.pc.min():
+            out.append(f"NOT CHECKED: the {name} boils at the injector below a chamber pressure of {pv / BAR:.1f} bar (its vapour pressure at {T:.0f} K), and this map uses the liquid formula for its flow")
+    return out
 
 
 def supply_not_checked(hw: Hardware, water=False) -> list:

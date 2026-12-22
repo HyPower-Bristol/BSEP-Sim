@@ -26,8 +26,13 @@ PA = 101325.0
 
 @pytest.fixture(scope="module")
 def hw():
+    """The demo engine with made-up losses for its fittings, manifolds and turns, so that its supply pressures count as checked."""
+    from bsep_sim.engine.config import EngineConfig
     from bsep_sim.engine.hardware import freeze
-    return freeze(io.load(DEMO))
+    d = io.load(DEMO).model_dump()
+    bore = dict(fitting="exit", bore=0.012)
+    d["feed"].update(path_fuel=dict(inlet_fitting=bore, inlet_manifold=bore, turn_in=dict(fitting="entrance"), turn_out=dict(fitting="exit"), injector_manifold=bore), path_ox=dict(inlet_fitting=bore, injector_manifold=bore))
+    return freeze(EngineConfig.model_validate(d))
 
 
 @pytest.fixture(scope="module")
