@@ -41,11 +41,31 @@
   if (typeof module !== 'undefined' && module.exports) { module.exports = { RANGE, error }; return; }
   const C = root.CAE;
   const TC = { xs: 'Lmm', x: 'Lmm', depths: 'Lmm', dtol: 'Lmm', d1: 'Lmm', d2: 'Lmm', reading: 'T', T1: 'T', T2: 'T', tol: 'dT' }, NZK = { pc: 'P', pe: 'P', length: 'Lmm', thick: 'Lmm' };
+  /* boxes with no line of their own in the table take the range of their unit: wide enough for any engine or rocket, and far inside a slipped decimal point */
+  const BY_KIND = { P: [0, 1.5e8], T: [20, 3500], dT: [0, 500], M: [0, 500], F: [0, 1e8], Lmm: [0, 5], Lum: [0, 1e-2], Lm: [0, 1e4], mL: [0, 10], L: [0, 1e3], mm2: [0, 0.1], ms: [-600, 600], W: [0, 1e8], pct: [0, 1], gs: [0, 50], mJ: [0, 1e3], kJ: [0, 1e9], g: [0, 1e3], hz: [0, 1e6], s: [-3600, 3600], kg: [0, 1e7], '': [-1e7, 1e7] };
+  const BY_UNIT = { '%': 'pct', s: 's', L: 'L', kg: 'kg', mbar: 'P', 'mm²': 'mm2' };
+  /* nozzle extension, in the units the form keeps: mm, bar, MPa, mm², kN */
+  const EX = { pc: P, of: [0.3, 20], eps: [1.5, 500], pe: [0.01, 50], length: [1, 5000], alpha: [1, 45], thetaE: [0, 40], thick: [0.1, 50], emis: [0.01, 1], burn: [0.05, 3600], fsStrength: [0.1, 20], fsBuckling: [0.1, 20], fsJoint: [0.1, 20], nBolts: [2, 400], boltArea: [0.5, 5000], boltProof: [10, 3000], boltUts: [10, 3000],
+    preload: [0, 3000], sealD: [1, 5000], boltD: [1, 5000], outerD: [1, 5000], flangeT: [0.1, 500], sealLoad: [0, 1e4], TSeal: [20, 3500], TFlange: [20, 3500], TBolt: [20, 3500] };
+  const FO = { 'of.lo': [0.3, 20], 'of.hi': [0.3, 20], 'pc.lo': [2, 400], 'pc.hi': [2, 400], 'eps.lo': [1.5, 500], 'eps.hi': [1.5, 500], s: [0, 1e8] }, FE = { burn: [0.05, 3600], ullage: [0, 100] };
+  /* range, unit kind, own scale and unit of a box, null when it takes words */
+  const boxOf = el => {
+    const d = el.dataset, plain = (range, unit) => (range ? { range, K: null, scale: 1, unit: unit || '' } : null), kit = C.fsKit;
+    if (d.ex != null) { const id = d.ex === 'val' ? C.A.ext.v.target : d.ex, R = EX[id], lens = C.extLens && C.extLens(d.ex), c = lens && C.conv(lens); return !R ? null : d.exk ? { range: R, K: KIND[d.exk] } : c ? { range: R, K: { to: c.f, from: v => v / c.f(1), u: () => c.u } } : plain(R, lens); }
+    if (d.sz != null) return { range: [1e-3, 20], K: KIND.Lmm }; if (d.xh != null || d.ori != null) { const k = (d.xh != null ? C.exhaustKind : C.orificeKind)(d.xh || d.ori); return k == null ? null : { range: d.xh === 'angle_deg' ? [0, 90] : BY_KIND[k], K: k ? KIND[k] : null, scale: 1, unit: '' }; }
+    if (d.xf === 'val') return plain(BY_KIND.kg); if (d.pfc != null) return plain(d.pfc === 't' ? [-3600, 3600] : [-1, 1e5]);
+    if (d.fe != null) return plain(FE[d.fe]); if (d.fo != null) return plain(FO[d.fo]); if (d.fl != null) return plain([-1e7, 1e7]);
+    if (d.fc != null) { const k = C.feedCalKind && C.feedCalKind(d.fc.split('.')[1]); return k ? { range: BY_KIND[k], K: kit.kn(k) } : null; }
+    if (d.fp != null) return d.fk && kit.kn(d.fk) && el.getAttribute('aria-label') !== 'Source' ? { range: BY_KIND[d.fk] || BY_KIND[''], K: kit.kn(d.fk) } : d.fk === '' ? plain(BY_KIND['']) : null;
+    const id = d.tm != null ? 'tm:' + d.tm.replace(/^pl\.\d+\./, 'pl.') : d.tcf != null ? 'tcf:' + d.tcf : 'nz:' + (d.nz === 'val' ? C.A.nz.target : d.nz), spec = d.tm != null ? C.TM.specs[d.tm] || {} : {};
+    const k = d.tm != null ? (d.tm === 'cf.d' ? 'P' : spec.kind) : d.tcf != null ? TC[d.tcf] : NZK[id.slice(3)], own = RANGE[id];
+    if (!own && (d.tm == null || spec.text_in || spec.sel)) return null; const u = k || BY_UNIT[spec.unit] || '', by = BY_KIND[u];
+    return { range: own || (spec.pos === false ? [-by[1], by[1]] : by), K: k ? KIND[k] : null, scale: spec.scale || 1, unit: spec.unit || '' };
+  };
   C.formError = el => {
-    const d = el.dataset, id = d.tm != null ? 'tm:' + d.tm.replace(/^pl\.\d+\./, 'pl.') : d.tcf != null ? 'tcf:' + d.tcf : d.nz != null ? 'nz:' + (d.nz === 'val' ? C.A.nz.target : d.nz) : null, range = id && RANGE[id];
-    if (!range || el.type === 'checkbox') return ''; const spec = d.tm != null ? C.TM.specs[d.tm] || {} : {}, k = d.tm != null ? (d.tm === 'cf.d' ? 'P' : spec.kind) : d.tcf != null ? TC[d.tcf] : NZK[id.slice(3)];
-    const row = el.closest('tr'), lab = row && row.querySelector('.sy'), K = k && KIND[k], num4 = v => sig(v, 4);
-    return error(el.value, { name: ((lab && lab.firstChild && lab.textContent) || 'Value').trim(), range, si: v => (K ? K.from(v) : spec.scale ? v / spec.scale : v), show: v => num4(K ? K.to(v) : spec.scale ? v * spec.scale : v), unit: K ? K.u() : spec.unit || '',
+    if (/^(checkbox|radio|file)$/.test(el.type)) return ''; const b = boxOf(el); if (!b) return ''; const d = el.dataset, K = b.K, n = b.scale || 1, num4 = v => sig(v, 4);
+    const row = el.closest('tr'), lab = row && row.querySelector('.sy, td'), name = ((lab && lab.contains(el) ? '' : lab && lab.textContent) || el.getAttribute('aria-label') || (el.closest('label') || { textContent: '' }).textContent || 'Value').trim();
+    return error(el.value, { name, range: b.range, si: v => (K ? K.from(v) : v / n), show: v => num4(K ? K.to(v) : v * n), unit: K ? K.u() : b.unit,
       list: d.tcf === 'xs' || d.tcf === 'depths' || d.tm === 'cf.d', words: d.tcf === 'xs' ? /^(throat|hottest|cursor)$/i : null, free: d.tm === 'f.eta' || d.tcf === 'xs' });
   };
   C.formRanges = RANGE;

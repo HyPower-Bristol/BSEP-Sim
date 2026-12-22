@@ -6,6 +6,7 @@
 (function (C) {
   const { q, H, GL, A, rTable, card } = C, mx = C.mx, { kn } = C.fsKit, S = () => [['fuel', mx.prop().fuelName], ['ox', mx.prop().oxName]];
   const F = [['mdot', 'Flow', 'M', 1], ['p_tank', 'Gas pressure in the tank', 'P', 1], ['p_engine', 'Pressure at the engine inlet', 'P', 1], ['T', 'Liquid temperature', 'T'], ['p_orifice_in', 'Ahead of the orifice', 'P'], ['p_orifice_out', 'Behind the orifice', 'P'], ['err_mdot', 'Error of the flow', 'pct'], ['err_p', 'Error of each pressure', 'P']];
+  C.feedCalKind = k => (F.find(f => f[0] === k) || [])[2] || null;
   const D = () => (A.feedCal = A.feedCal || { name: '', fuel: {}, ox: {} });
   const box = (s, f) => { const v = D()[s][f[0]]; return '<input class="txt" style="width:62px;text-align:right" data-fc="' + s + '.' + f[0] + '" value="' + (v == null ? '' : +kn(f[2]).to(v).toPrecision(6)) + '" placeholder="' + (f[3] ? 'needed' : 'none') + '" aria-label="' + H(s + ' ' + f[1]) + '"> ' + kn(f[2]).u(); };
   const P = (v, n) => (v == null ? '-' : kd('P', v, n == null ? 2 : n));
@@ -15,7 +16,7 @@
       const i = q('#fcIn'), o = q('#fcOut'); if (!i) return; const fs = engine.cfg.feed_system, a = document.activeElement;
       if (!fs) { i.innerHTML = C.needFeed(); o.innerHTML = ''; return; }
       const L = fs.fires || [];
-      if (!(a && a.closest('#fcIn') && a.tagName === 'INPUT')) i.innerHTML = (L.length ? mx.table(['Fire', S()[0][1] + ', kg/s', S()[1][1] + ', kg/s', ''], L.map((f, j) => [H(f.name), f.fuel ? fmt(f.fuel.mdot, 3) : '-', f.ox ? fmt(f.ox.mdot, 3) : '-', '<button class="bt sm" data-fcdel="' + j + '" aria-label="Remove">✕</button>'])) : '<div class="hint">No fire entered yet.</div>')
+      if (!(a && a.closest('#fcIn') && a.tagName === 'INPUT')) i.innerHTML = (L.length ? mx.table(['Fire', S()[0][1] + ', ' + ku('M'), S()[1][1] + ', ' + ku('M'), ''], L.map((f, j) => [H(f.name), f.fuel ? kd('M', f.fuel.mdot, 3) : '-', f.ox ? kd('M', f.ox.mdot, 3) : '-', '<button class="bt sm" data-fcdel="' + j + '" aria-label="Remove">✕</button>'])) : '<div class="hint">No fire entered yet.</div>')
         + '<div class="sub2">Add a fire</div><div class="act"><label>Test and window <input class="txt" style="width:190px" data-fc="name" value="' + H(D().name) + '"></label></div>' + mx.table(['Steady reading', S()[0][1], S()[1][1]], F.map(f => [f[1], box('fuel', f), box('ox', f)]))
         + '<div class="act"><button class="bt sm" id="fcAdd">Add this fire</button><button class="bt sm" id="fcEx">Fill in three made-up fires</button><button class="bt sm def" id="fcRun"' + (L.length ? '' : ' disabled') + '>Calibrate</button></div><div class="hint" id="fcMsg"></div>';
       const t = A.tk['feed-cal'];

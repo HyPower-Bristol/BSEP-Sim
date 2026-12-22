@@ -109,6 +109,7 @@
 
   /* ---------- plain orifice calculator (task 'orifice'): any fluid, needs no injector block ---------- */
   const OF = [['mdot', 'Total flow', 'M', '0.5'], ['d', 'Hole diameter', 'Lmm', '1'], ['n', 'Holes', '', '24'], ['p_up', 'Inlet pressure, abs', 'P', '40e5'], ['p_down', 'Outlet pressure, abs', 'P', '30e5'], ['T', 'Inlet temperature', 'T', '293.15'], ['cd', '<span>C<sub>d</sub></span>', '', '0.7'], ['l_over_d', 'Length / diameter', '', '5']];
+  C.orificeKind = k => { const f = OF.find(x => x[0] === k); return f ? f[2] : null; };
   const oriVal = () => A.ori || (A.ori = { fluid: 'water', solve: 'd', cdm: 'l_over_d', v: Object.fromEntries(OF.map(f => [f[0], +f[3]])) });
   const oriShow = f => { const v = oriVal().v[f[0]]; return !isNum(v) ? '' : String(+(f[2] ? KIND[f[2]].to(v) : v).toPrecision(6)); };
   function oriForm() {

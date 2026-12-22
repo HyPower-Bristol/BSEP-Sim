@@ -278,9 +278,9 @@
 
   /* ---------------- bad input: refused at the field with a red outline and one line, never sent ---------------- */
   const msgRow = (el, text) => {
-    const tr = el.closest('tr'); if (!tr) return; const nx = tr.nextElementSibling; if (nx && nx.classList.contains('ferr')) nx.remove();
+    const tr = el.closest('tr') || el.closest('.act') || el.parentElement; if (!tr) return; const inTable = tr.tagName === 'TR', nx = tr.nextElementSibling; if (nx && nx.classList.contains('ferr')) nx.remove();
     if (!text) { el.classList.remove('bad'); el.removeAttribute('aria-invalid'); return; }
-    el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); tr.insertAdjacentHTML('afterend', '<tr class="ferr"><td colspan="3" role="alert">' + H(text) + '</td></tr>');
+    el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); tr.insertAdjacentHTML('afterend', inTable ? '<tr class="ferr"><td colspan="' + Math.max(3, tr.cells.length) + '" role="alert">' + H(text) + '</td></tr>' : '<div class="ferr hint" role="alert">' + H(text) + '</div>');
   };
   /* the range an input takes at entry, SI: the core quantities here, every other one from the server's schema */
   C.rowRange = r => { if (r.core) return FIX.RANGE[r.core] || null; const p = r.rp || r.path || (r.multi && r.multi[1]), m = p && typeof meta === 'function' && meta(p); return (m && m.range) || null; };
@@ -317,7 +317,7 @@
     return '';
   };
   /* an input outside the design file (Test pages, thermocouples, nozzle change, purge): its range is in form_range.js, and a refused value goes back to the last one */
-  const form = el => el.dataset.tm != null || el.dataset.tcf != null || el.dataset.nz != null;
+  const form = el => ['tm', 'tcf', 'nz', 'ex', 'fe', 'fo', 'fl', 'fc', 'fp', 'sz', 'xh', 'ori', 'xf', 'pfc'].some(k => el.dataset[k] != null);
   document.addEventListener('focusin', e => { const el = e.target; if (el.tagName === 'INPUT' && el.dataset && form(el)) el.dataset.was = el.value; });
   document.addEventListener('focusout', e => { const el = e.target; if (!(el.tagName === 'INPUT' && el.dataset && form(el) && el.dataset.why)) return; const lab = el.closest('tr') && el.closest('tr').querySelector('.sy'); msgRow(el, ''); C.log('Not applied: ' + (lab ? lab.textContent.trim() : 'value') + ' "' + el.value + '" was refused, the value is unchanged. ' + el.dataset.why.replace(/^[^:]*: /, ''), 'w'); el.dataset.why = ''; el.value = el.dataset.was || ''; });
   const guard = e => {

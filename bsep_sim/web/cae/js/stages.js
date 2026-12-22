@@ -202,6 +202,7 @@
   };
   const XH = [['distance', 'Exit to plate, along the jet', 'Lm', '0.5'], ['angle_deg', 'Angle between jet and plate', '', '30', '°'], ['target', 'Surface seeing the plume, from the axis', 'Lm', ''],
     ['thickness', 'Plate thickness', 'Lmm', ''], ['k', 'Plate conductivity', '', '', 'W/(m K)'], ['rho', 'Plate density', '', '', 'kg/m³'], ['cp', 'Plate specific heat', '', '', 'J/(kg K)'], ['T_limit', 'Highest plate temperature', 'T', '']];
+  C.exhaustKind = k => { const x = XH.find(s => s[0] === k); return x ? x[2] : null; };
   C.exhaustCard = () => {
     const f = q('#xhForm'), o = q('#xhOut'), t = A.exh, V = A.xhV = A.xhV || { distance: 0.5, angle_deg: 30, shape: 'plate' }; if (!f) return;
     if (!f.contains(document.activeElement)) f.innerHTML = '<table class="q mt">' + '<tr><td class="sy">Deflector</td><td class="n"><select data-xh="shape">' + [['plate', 'Flat plate'], ['bucket', 'Plate and curve, one way'], ['wedge', 'Wedge, two ways']].map(s => '<option value="' + s[0] + '"' + (V.shape === s[0] ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select></td><td></td></tr>'

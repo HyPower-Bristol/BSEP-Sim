@@ -498,7 +498,7 @@
     t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
     t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
-    const tcm = (C.tcMarksAll ? C.tcMarksAll() : [C.tcMarks3 && C.tcMarks3()]).filter(v => v && this.g && v.x >= this.g.x0 && v.x <= this.g.x1); if (tcm.length) t.push('Thermocouples (' + tcm[0].depths.length + ' each) at x ' + tcm.map(v => fmt(v.x, 1)).join(', ') + ' mm, depths ' + tcm[0].depths.join(', ') + ' mm');
+    const tcm = (C.tcMarksAll ? C.tcMarksAll() : [C.tcMarks3 && C.tcMarks3()]).filter(v => v && this.g && v.x >= this.g.x0 && v.x <= this.g.x1); if (tcm.length) t.push('Thermocouples (' + tcm[0].depths.length + ' each) at x ' + tcm.map(v => kd('Lmm', v.x * 1e-3, U.l === 'in' ? 2 : 1)).join(', ') + ' ' + ku('Lmm') + ', depths ' + tcm[0].depths.map(v => sig(KIND.Lmm.to(v * 1e-3), 3)).join(', ') + ' ' + ku('Lmm'));
     const txt = t.join('\n'); if (txt !== this._cap) { this._cap = txt; this.capEl.textContent = txt; }
   };
 

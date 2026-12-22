@@ -198,7 +198,7 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
   window.__units = async () => {
     const seen = [], was = Object.assign({}, U), found = {};
     /* names of inputs, sensors and file columns, which are not values */
-    const names = /x_a -> x_b mm|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|kg\/s and N|JPL|TR 32/;
+    const names = /x_a -> x_b mm|x and r \(mm unless|\bx in mm\b|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|kg\/s and N|JPL|TR 32/;
     const scan = () => {
       const page = document.querySelector('#page'), w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
       for (let n; (n = w.nextNode());) {
@@ -222,19 +222,22 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
 
   /* every number field of every page refuses a value far outside its range, says so, and goes back to the value it had */
   window.__ranges = async () => {
-    const seen = [], text = /^(ab|f|sw|e|pl|sq|sn|sf|cf|cm|af|ms)\./, sel = '#page input[data-core],#page input[data-multi],#page input[data-p],#page input[data-rk],#page input[data-tm],#page input[data-tcf],#page input[data-nz]';
+    const seen = [],  sel = '#page input[data-core],#page input[data-multi],#page input[data-p],#page input[data-rk],#page input[data-tm],#page input[data-tcf],#page input[data-nz],#page input[data-ex],#page input[data-fe],#page input[data-fo],#page input[data-fl],#page input[data-fc],#page input[data-fp],#page input[data-sz],#page input[data-xh],#page input[data-ori],#page input[data-pfc]';
     const page = async name => {
       step = 'ranges: ' + name; seen.push('Ranges: ' + name); let n = 0;
       for (let i = 0; i < document.querySelectorAll(sel).length; i++) for (const bad of ['1e12', '-1e12']) {
-        const el = document.querySelectorAll(sel)[i], id = el && (el.dataset.tm || ''); if (!el || !el.offsetParent || el.disabled || /checkbox|radio/.test(el.type) || (id && !text.test(id)) || id === 'af.name' || id === 'af.tid') continue;
-        const lab = ((el.closest('tr') && el.closest('tr').querySelector('.sy')) || { textContent: el.getAttribute('aria-label') || '' }).textContent.trim(), was = el.value, cfg = JSON.stringify(engine.cfg); n++;
+        const el = document.querySelectorAll(sel)[i], id = el && (el.dataset.tm || ''); if (!el || !el.offsetParent || el.disabled || /checkbox|radio/.test(el.type) || ((CAE.TM.specs[id] || {}).text_in && !/^(f\.eta|cf\.d)$/.test(id)) || el.dataset.fc === 'name' || el.dataset.fk === 's' || /(Source|name)$/i.test(el.getAttribute('aria-label') || '')) continue;
+        const lab = ((el.closest('tr') && el.closest('tr').querySelector('.sy')) || { textContent: el.getAttribute('aria-label') || Object.values(el.dataset).join(' ') }).textContent.trim(), was = el.value, cfg = JSON.stringify(engine.cfg); n++;
         el.focus(); el.value = bad; ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true })));
-        if (!el.classList.contains('bad') || !document.querySelector('#page tr.ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
+        if (!el.classList.contains('bad') || !document.querySelector('#page .ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
         el.blur(); await sleep(15); const now = document.querySelectorAll(sel)[i]; if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
       }
-      if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration/.test(name)) note('RANGE found no field');
+      seen[seen.length - 1] += ', ' + n / 2 + ' fields'; if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration/.test(name)) note('RANGE found no field');
     };
-    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400); await page(st.name); }
+    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400);
+      /* the optional parts, so that their fields are there too */
+      for (const b of ['#exOn', '#vehOn', '#fsAdd', '[data-fsadd]', '#igAdd']) { const e = document.querySelector('#page ' + b); if (e && e.offsetParent && !e.disabled) { e.click(); await settle(); await sleep(700); } }
+      await page(st.name); }
     await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
     for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await sleep(900); await page(n.label); }
     return seen;
