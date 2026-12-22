@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 "use strict";
 /* BSEP-Sim/CAE Test mode: T8 Stand. A stand on record (limits, channels, instruments), the fire of T1 against it and what its instruments should read.
-   Tasks: stand_library, stand_fire, stand_save, stand_delete (bsep_sim/stand, docs/models/stand.md). */
+   The cards of test_stand_runs.js follow below. Tasks: stand_library, stand_fire, stand_save, stand_delete (bsep_sim/stand, docs/models/stand.md). */
 (function (C) {
   const { q, H, GL, A } = C, TM = C.TM, init0 = TM.fireInit;
   TM.fireInit = () => { init0(); TM.st = TM.st || { list: null, rec: null, pick: 'AEL J1', i: 0, last: null }; TM.st.last = null; };
@@ -33,9 +33,9 @@
   };
   const params = () => ({ record: clean(), setting: TM.setting() });
   TM.nodes.T8 = {
-    html: () => TM.page('<div id="t8Banner"></div>' + TM.card('sec-stlim', 'stand-library', 'The fire on this stand', 'settings of T1 against the stand', '<div id="t8Lim"></div>') + TM.card('sec-stread', 'stand-readings', 'Expected readings', 'and how well the fire will be known', '<div id="t8Read"></div>'),
+    html: () => TM.page('<div id="t8Banner"></div>' + TM.card('sec-stlim', 'stand-library', 'The fire on this stand', 'settings of T1 against the stand', '<div id="t8Lim"></div>') + TM.card('sec-stread', 'stand-readings', 'Expected readings', 'and how well the fire will be known', '<div id="t8Read"></div>') + TM.standCards.map(c => c.html()).join(''),
       '<div class="panelbox"><div id="t8In"></div><div class="act" style="padding:6px 0"><button class="bt sm def" id="t8Run">Check this fire</button><button class="bt sm" id="t8Add">Add an instrument</button><button class="bt sm" id="t8Rm">Remove it</button></div><div class="act" style="padding:0 0 6px"><button class="bt sm" id="t8Save">Save the stand</button><button class="bt sm" id="t8Del">Delete</button></div><div class="hint" id="t8Msg"></div></div>'),
-    after() { if (S().list) this.fillIn(); else load().then(() => { this.fillIn(); this.update(); }).catch(e => C.log('Stands: ' + e.message, 'e')); },
+    after() { TM.standCards.forEach(c => c.draw()); if (S().list) this.fillIn(); else load().then(() => { this.fillIn(); this.update(); }).catch(e => C.log('Stands: ' + e.message, 'e')); },
     run() { this.go(); },
     fillIn() {
       const b = q('#t8In'), s = S(); if (!b || !s.rec) return;
@@ -45,7 +45,7 @@
     },
     go() { const m = q('#t8Msg'); let p; try { p = params(); } catch (e) { m.textContent = e.message; return; } m.textContent = ''; S().last = p; TM.run('t8fire', 'stand_fire', p, 'Stand check'); this.update(); },
     update() {
-      const a = q('#t8Lim'), b = q('#t8Read'); if (!a) return; const s = S(), t = s.last ? TM.get('t8fire', s.last) : null, d = t && t.d; let stale = false;
+      const a = q('#t8Lim'), b = q('#t8Read'); if (!a) return; TM.standCards.forEach(c => c.result()); const s = S(), t = s.last ? TM.get('t8fire', s.last) : null, d = t && t.d; let stale = false;
       try { stale = !!(d && JSON.stringify(params()) !== JSON.stringify(s.last)); } catch (e) { stale = true; }
       q('#t8Banner').innerHTML = TM.taskBanner(stale ? Object.assign({}, t, { old: true }) : t, 'Pick a stand, then Check this fire. About 15 s.');
       if (!d) { a.innerHTML = '<div class="empty">' + (t && t.busy ? '' : 'Not checked yet.') + '</div>'; b.innerHTML = ''; return; }

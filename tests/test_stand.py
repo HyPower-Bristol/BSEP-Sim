@@ -16,6 +16,7 @@ from bsep_sim.engine import io
 from bsep_sim.engine import offdesign as od
 from bsep_sim.stand import library as L
 from bsep_sim.stand import readings as R
+from bsep_sim.stand import water as W
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "configs" / "demo_3kN_40bar.yaml"
@@ -193,9 +194,86 @@ def test_tasks_and_cli(tmp_path, monkeypatch, capsys):
     assert main(["readings", str(DEMO)]) != 0 and main(["stand", "check", str(DEMO)]) != 0
 
 
+# --- water in the jacket ---------------------------------------------------------------------------------------------------------
+
+S5 = dict(pc=40e5, of=1.2)
+
+
+def water(**k):
+    return W.WaterRun(**{**W.EXAMPLE, **k})
+
+
+@pytest.fixture(scope="module")
+def swept(hw):
+    return W.plan(hw, od.FireSetting(**S5), water())
+
+
+def test_water_window(swept):
+    r = swept["rows"]
+    assert [x["usable"] for x in r] == [False, False, True, True, True, False] and swept["pick"]["index"] == 4
+    assert "above the boiling point" in r[0]["why"][0] and any("drain" in y for y in r[-1]["why"])
+    assert all(b["rise"] < a["rise"] and b["T_wg"] < a["T_wg"] and b["dp"] > a["dp"] and b["error"] > a["error"] for a, b in zip(r, r[1:]))
+    assert all(c["ratio"] == pytest.approx(1.0, abs=0.02) for c in swept["checks"]) and swept["checks"][0]["ratio"] == pytest.approx(1.0, abs=1e-3)
+    k = swept["pick"]
+    assert 0.3 < k["heat_gain"] < 1.0 and k["factor_error"] == pytest.approx(r[4]["error"] / k["heat_gain"]) and k["dp_fuel_over_pc"] < swept["fuel"]["dp_fuel_over_pc"]
+    assert not any(f.startswith("NOT CHECKED") for f in swept["flags"])
+
+
+def test_wall_against_the_boiling_point(hw):
+    """Boiling point from the measured vapour pressure of water: 15.55, 39.76 and 85.88 bar at 200, 250 and 300 C (steam tables)."""
+    import CoolProp.CoolProp as CP
+    for T, p in ((473.15, 15.55e5), (523.15, 39.76e5), (573.15, 85.88e5)):
+        assert CP.PropsSI("T", "P", p, "Q", 0, "Water") == pytest.approx(T, abs=0.1)
+    p = od.predict_fire(hw, od.FireSetting(**S5, coolant="WATER", water_mdot=0.4, water_p_in=60e5), fast=True)
+    r = W.row(p, water(), 0.4)
+    st = p.stations
+    i = int(np.argmax(st["T_wc"]))
+    assert r["wall_margin"] <= CP.PropsSI("T", "P", st["p"][i], "Q", 0, "Water") - st["T_wc"][i] + 1e-6 < 0
+
+
+def test_water_blanks_and_limits(hw):
+    s = od.FireSetting(**S5, burn=0.5)
+    o = W.plan(hw, s, W.WaterRun(p_in=60e5, flow_low=1.0, flow_high=1.0, points=1))
+    f = " ".join(o["flags"])
+    for w in ("no stated error is entered for the flow meter and the temperature rise", "no drain pressure", "no supply flow", "time constant of the thermometer"):
+        assert "NOT CHECKED" in f and w in f, w
+    assert o["pick"]["factor_error"] is None and o["pick"]["settle"] is None and o["rows"][0]["error"] is None
+    o = W.plan(hw, s, water(flow_low=1.0, flow_high=1.0, points=1, target=None))
+    f = " ".join(o["flags"])
+    assert "no error is asked for" in f and "shorter than the" in f
+    o = W.plan(hw, s, water(flow_low=1.0, flow_high=1.0, points=1, target=0.001))
+    assert o["pick"] is None and any("too small to measure well" in f for f in o["flags"]) and o["checks"] == []
+    o = W.plan(hw, s, water(flow_low=1.0, flow_high=1.0, points=1, flow_max=0.5))
+    assert "more than the supply gives" in o["rows"][0]["why"]
+    o = W.plan(hw, s, water(flow_low=3.0, flow_high=3.0, points=1))                 # the jacket cannot pass this flow
+    assert o["pick"] is None and "no solution at this flow" in o["rows"][0]["why"][0]
+    with pytest.raises(ValueError):
+        water(flow_low=2.0, flow_high=1.0)
+
+
+def test_water_task_and_cli(tmp_path, capsys):
+    from bsep_sim.cli import main
+    from bsep_sim.server import inputs, tier3
+
+    class Ctx:
+        def progress(self, *a): pass
+        def own_progress(self): pass
+        def check(self): pass
+    cfg = io.load(DEMO)
+    ex = tier3.TASKS["stand_examples"](cfg, {}, Ctx())
+    assert W.WaterRun(**ex["run_water"]) == W.WaterRun(**W.EXAMPLE)
+    o = tier3.TASKS["stand_water"](cfg, dict(run=dict(ex["run_water"], points=1, flow_low=1.0, flow_high=1.0), setting=S5), Ctx())
+    assert o["pick"]["mdot"] == pytest.approx(1.0)
+    with pytest.raises(inputs.InputError, match="flow_low"):
+        tier3.TASKS["stand_water"](cfg, dict(run=dict(p_in=60e5), setting=S5), Ctx())
+    (tmp_path / "w.yaml").write_text("water:\n  p_in: 6.0e6\n  flow_low: 1.0\n  flow_high: 1.0\n  points: 1\n", encoding="utf-8")
+    assert main(["water", str(DEMO), "--run", str(tmp_path / "w.yaml"), "-o", str(tmp_path)]) == 0 and (tmp_path / "water.csv").is_file()
+    assert "NOT CHECKED" in capsys.readouterr().out and main(["water", str(DEMO)]) != 0
+
+
 def test_registered_and_linked():
     from bsep_sim.server import tier3
-    for k in ("stand_library", "stand_save", "stand_delete", "stand_fire"):
+    for k in ("stand_library", "stand_save", "stand_delete", "stand_fire", "stand_examples", "stand_water"):
         assert k in tier3.TASKS and k in tier3.DESCRIPTIONS
     wm = (ROOT / "bsep_sim/web/js/wikimap.js").read_text(encoding="utf-8")
     doc = (ROOT / "docs/models/stand.md").read_text(encoding="utf-8")
@@ -204,5 +282,9 @@ def test_registered_and_linked():
     js, tree = ROOT / "bsep_sim/web/cae/js/test_stand.js", (ROOT / "bsep_sim/web/cae/js/test_mode.js").read_text(encoding="utf-8")
     for s in re.findall(r"TM\.card\('([\w-]+)'", js.read_text(encoding="utf-8")):
         assert f"'{s}'" in tree
+    runs = ROOT / "bsep_sim/web/cae/js/test_stand_runs.js"
+    for s in re.findall(r"'(sec-[\w-]+)'", runs.read_text(encoding="utf-8")):
+        assert f"'{s}'" in tree
     if shutil.which("node"):
-        subprocess.run(["node", "--check", str(js)], check=True)
+        for f in (js, runs):
+            subprocess.run(["node", "--check", str(f)], check=True)

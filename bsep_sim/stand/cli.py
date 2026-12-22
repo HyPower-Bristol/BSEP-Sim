@@ -1,13 +1,13 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Commands of the test stand: `bsep stand` and `bsep readings` (docs/models/stand.md)."""
+"""Commands of the test stand: `bsep stand`, `bsep readings` and `bsep water` (docs/models/stand.md)."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 BAR = 1e5
-CMDS = ("readings", "stand")
+CMDS = ("readings", "stand", "water")
 
 
 def add_cli(sub):
@@ -31,6 +31,17 @@ def add_cli(sub):
     p.add_argument("--eta", type=float, default=None, help="c* efficiency")
     p.add_argument("--burn", type=float, default=None, help="burn time, s")
     p.add_argument("-o", "--out", default=None, help="folder for stand.json (default runs/<name>_stand)")
+
+    p = sub.add_parser("water", help="plan a run with water in the jacket: which flow gives a well measured heat load, no boiling and enough pressure")
+    p.add_argument("hardware", help="as-built engine file (.yaml) or an engine config")
+    p.add_argument("--pc", type=float, default=None, help="chamber pressure, bar abs (default: the design point)")
+    p.add_argument("--of", type=float, default=None, help="O/F (default: the design point)")
+    p.add_argument("--p-amb", type=float, default=None, help="ambient pressure, bar abs (default 1.01325)")
+    p.add_argument("--eta", type=float, default=None, help="c* efficiency")
+    p.add_argument("--burn", type=float, default=None, help="burn time, s (default 5)")
+    p.add_argument("--run", default=None, metavar="FILE.yaml", help="water supply, instruments and wanted error (class WaterRun)")
+    p.add_argument("--example", action="store_true", help="use a made-up water supply")
+    p.add_argument("-o", "--out", default=None, help="folder for water.json and water.csv (default runs/<name>_water)")
 
 
 def _yaml(path, key):
@@ -137,5 +148,32 @@ def _stand(a):
     return _finish(Path(a.out or f"runs/{hw.name.replace(' ', '_')}_stand"), "stand.json", dict(stand=rec.model_dump(mode="json"), result=o), o["flags"])
 
 
+def _water(a):
+    from bsep_sim.cli import _table, _write_csv
+    from bsep_sim.engine.offdesign import load_hardware
+    from bsep_sim.stand import water as W
+    if bool(a.run) == a.example:
+        raise ValueError("give the water supply with --run FILE.yaml, or --example for a made-up one")
+    hw = load_hardware(a.hardware)
+    w = W.WaterRun(**(W.EXAMPLE if a.example else _yaml(a.run, "water")))
+    o = W.plan(hw, _setting(a, hw), w)
+    print(f"{hw.name} at {a.pc:g} bar, O/F {a.of:g}, water at {w.p_in / BAR:.1f} bar and {w.T_in:.0f} K\n")
+    rows = [dict(kg_s=r["mdot"], heat_kW=None if r.get("Q") is None else r["Q"] / 1e3, rise_K=r.get("rise"), out_bar=None if r.get("p_out") is None else r["p_out"] / BAR, hot_wall_K=r.get("T_wg"),
+                 wall_below_boiling_K=r.get("wall_margin"), error_pct=_pct(r.get("error")), use="yes" if r["usable"] else "; ".join(r["why"])) for r in o["rows"]]
+    _table(rows)
+    k = o["pick"]
+    if k:
+        print(f"\nflow to use {k['mdot']:.3f} kg/s, {k['water_used']:.1f} kg for the burn. " + ("" if k["settle"] is None else f"The reading settles in {k['settle']:.1f} s. ")
+              + ("" if k["factor_error"] is None else f"The heat load factor will be known to {100 * k['factor_error']:.1f} %."))
+        if o["fuel"]["Q"]:
+            print(f"cooled by its fuel the same fire gives {o['fuel']['Q'] / 1e3:.0f} kW")
+        print("\nchecks:")
+        _table(o["checks"], ["quantity", "sim", "hand", "ratio", "method"])
+    out = Path(a.out or f"runs/{hw.name.replace(' ', '_')}_water")
+    out.mkdir(parents=True, exist_ok=True)
+    _write_csv(out / "water.csv", rows)
+    return _finish(out, "water.json", dict(run=w.model_dump(mode="json"), result=o), o["flags"])
+
+
 def cli_main(a):
-    return dict(readings=_readings, stand=_stand)[a.cmd](a)
+    return dict(readings=_readings, stand=_stand, water=_water)[a.cmd](a)

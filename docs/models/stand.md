@@ -2,12 +2,13 @@
 
 A planned fire on a given stand: is it inside the limits, what should the instruments read, and how well will the fire be known afterwards.
 
-Code: `bsep_sim/stand`, CLI `bsep stand` and `bsep readings`, server tasks in `bsep_sim/server/stand_tasks.py`, page T8 Stand in Test mode. The fire itself comes from [test-day mode](test-day.md).
+Code: `bsep_sim/stand`, CLI `bsep stand`, `bsep readings` and `bsep water`, server tasks in `bsep_sim/server/stand_tasks.py`, page T8 Stand in Test mode. The fire itself comes from [test-day mode](test-day.md).
 
 ```bash
 bsep stand list
 bsep stand check configs/demo_3kN_40bar.yaml --stand "AEL J1" --burn 5
 bsep readings configs/demo_3kN_40bar.yaml --example --p-amb 0.98
+bsep water configs/demo_3kN_40bar.yaml --example
 ```
 
 A value that is not on record, or an input left blank, is reported as NOT CHECKED. A stand passes only when nothing is listed that way.
@@ -58,6 +59,28 @@ The thrust falls by the exit area times any rise of the ambient pressure. The pa
 
 The expected values are predictions. Their own error is not known until a fire is compared, and is not in these figures. Response time, temperature drift and mounting are not covered.
 
+## <a id="water"></a>Water in the jacket
+
+Water in place of the fuel measures the heat load: Q = ṁ (h_out - h_in). `bsep water` runs the fire of [test-day mode](test-day.md) with water at a range of flows and marks the ones that work:
+
+| A flow is ruled out when | Side |
+|---|---|
+| the wet wall is at or above the boiling point of the water at the local pressure, or the bulk of the water boils | too little flow, or too much drop |
+| the pressure at the outlet is below the drain pressure | too much flow |
+| the flow is above the supply | too much flow |
+| the error of the heat load is above the one wanted, √(δ_ṁ² + (δ_T / ΔT)²) | too much flow |
+| the hot wall is over its limit | too little flow |
+
+Of the flows that work it takes the largest, which has the coolest wall. Without a wanted error it takes the smallest, which has the best measured rise.
+
+A wet wall above the boiling point is ruled out because the water side of the model has no boiling. Predict fire does not make this check for water.
+
+**Time to settle.** Three times the sum of: one jacket volume over the flow, the heat stored in the wall over the heat load, and the time constant of the thermometer. The whole shell is taken at the mean wall temperature, which makes the time long.
+
+**Heat load factor.** The measured heat over the predicted one gives the multiplier on the gas side. The wall temperature moves with it, so 10 % more gas-side heat transfer gives less than 10 % more heat. The page works out that share and turns the error of the heat load into the error of the factor.
+
+The fuel goes to the injector cold, so its injector pressure drop is lower than in a fuel-cooled fire. Both are shown.
+
 ## Checks
 
 `tests/test_stand.py`:
@@ -69,3 +92,6 @@ The expected values are predictions. Their own error is not known until a fire i
 | Orifice and turbine readings | worked by hand from the flow and the density |
 | Thrust at another ambient pressure | a second prediction at that pressure, 0.1 % |
 | J1 delivery pressure at a flow, run times | worked by hand |
+| Heat into the water | enthalpy rise from IAPWS-95, 0.1 % |
+| Temperature rise | heat over flow and c_p at the mean temperature, 2 % |
+| Boiling point at the wall | the water pressure curve at three stations |
