@@ -50,7 +50,7 @@ t = \frac{N \, V_{jacket} \, \rho_{N_2}(p, T)}{\dot m_{N_2}} \tag{3}
 | \(\beta\) | helix angle | rad | design |
 | \(A_{fillet}\) | area lost to rounded corners | m² | design |
 | \(N\) | jacket volumes swept | none | input, 1 by default |
-| \(\rho_{N_2}\) | density of nitrogen at the pressure in the jacket | kg/m³ | CoolProp [@bell2014coolprop] |
+| \(\rho_{N_2}\) | density of nitrogen at the pressure in the jacket | kg/m³ | CoolProp [@bell2014pure] |
 | \(\dot m_{N_2}\) | nitrogen flow | kg/s | input, no default |
 
 ## Assumptions and valid range

@@ -218,21 +218,28 @@ def _fire(job):
     if not p.ok:
         return pc, of, "none"
     bad = [c.name for c in p.checks if c.status == "fail"]
-    return pc, of, next((k for k, w in (("boil", "heat flux"), ("wall", "hot wall"), ("feed", "delivery")) if any(w in b for b in bad)), "other" if bad else
-                        "caution" if any(c.status == "caution" for c in p.checks) else "ok")
+    kinds = (("boil", "heat flux"), ("wall", "hot wall"), ("feed", "delivery"))
+    if bad and not any(w in b for _, w in kinds for b in bad):
+        raise SystemExit(f"envelope: no colour for the limit {bad} at {pc} bar, O/F {of}")
+    return pc, of, next((k for k, w in kinds if any(w in b for b in bad)), "caution" if any(c.status == "caution" for c in p.checks) else "ok")
 
 
 def envelope():
-    """Every cell is its own predicted fire, about four minutes in all."""
+    """Every cell is its own predicted fire, a few minutes in all. They are kept in runs/ and read back until that file is deleted."""
+    import json
     from concurrent.futures import ProcessPoolExecutor
+    keep = ROOT / "runs" / "demo_3kN_40bar_envelope.json"
     X, Y = list(range(25, 46, 2)), [1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
     s = Svg(830, 318, "Where the demo engine can run, without and with an orifice after the jacket")
     look = {"ok": ("st-ok", 0.3, "allowed"), "caution": ("st-warn", 0.3, "close to a limit"), "boil": ("s1", 0.55, "fuel can boil"), "wall": ("crit", 0.5, "hot wall over 1,255 K"),
             "feed": ("s4", 0.65, "not enough fuel pressure"), "none": ("ink3", 0.45, "cannot run")}
     seen = set()
-    for x0, dp, title in ((44, 0.0, "as designed"), (444, 13e5, "with an orifice of 13 bar after the jacket")):
+    if not keep.is_file():
         with ProcessPoolExecutor(4) as ex:
-            cell = {(a, b): k for a, b, k in ex.map(_fire, [(dp, a, b) for a in X for b in Y])}
+            keep.write_text(json.dumps({str(dp): list(ex.map(_fire, [(dp, a, b) for a in X for b in Y])) for dp in (0.0, 13e5)}))
+    fires = json.loads(keep.read_text())
+    for x0, dp, title in ((44, 0.0, "as designed"), (444, 13e5, "with an orifice of 13 bar after the jacket")):
+        cell = {(a, b): k for a, b, k in fires[str(dp)]}
         w, h, y0 = 31, 36, 34
         s.text(x0, 18, title, "ink", 12, weight=600)
         for i, a in enumerate(X):
