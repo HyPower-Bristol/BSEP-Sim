@@ -9,8 +9,10 @@ Both reuse compute.analyse_cooled (cached by the server) and the optimiser metri
 """
 from __future__ import annotations
 
+import copy
 import itertools
 
+from bsep_sim.engine import analysis as an
 from bsep_sim.server import compute, inputs
 
 METRICS = ("T_wg_max_K", "T_wc_max_K", "pressure_margin_bar", "jacket_dp_bar", "T_coolant_out_K", "q_max_MW_m2", "isp_ideal_s", "thrust_N")
@@ -34,6 +36,31 @@ def _variant(cfg, patch):
         inputs.set_path(d, p, v)
     c2, errs = inputs.validate(d)
     return (c2, None) if c2 is not None else (None, (errs[0]["message"] if errs else "invalid")[:160])
+
+
+def _stress(cfg, res):
+    """Yield and shakedown screen of one liner on its own cooling march. stress_state says NOT CHECKED, with the reason, when it did not run."""
+    out = dict(min_sf_yield=None, max_shakedown_ratio=None, stress_ok=None, stress_state="NOT CHECKED: no structures block", stress_flags=[])
+    if cfg.structures is None:
+        return out
+    r = copy.copy(res)
+    r.summary, r.flags, r.config = dict(res.summary), [], cfg
+    try:
+        an._structures(r)
+    except Exception as e:  # noqa: BLE001 - one liner outside its data must not hide the others
+        return dict(out, stress_state=f"NOT CHECKED: {e}"[:200])
+    if not r.summary.get("structures_ok"):
+        why = "no data for " + ", ".join(r.structures_missing) if getattr(r, "structures_missing", None) else next(iter(r.flags), "outside the material data")
+        return dict(out, stress_state=f"NOT CHECKED: {why}"[:200])
+    sf, sh, ext = r.summary["min_sf_yield"], r.summary["max_shakedown_ratio"], r.summary.get("structures_extrapolated_props", 0.0)
+    need = cfg.structures.required_sf_yield or 1.0
+    state = "yields" if sf < need else "below yield"
+    if sf < need:
+        state += ", shakes down" if sh <= 1.0 else ", no shakedown"
+    if ext:
+        state += ", beyond the held data"
+    return dict(out, min_sf_yield=float(sf), max_shakedown_ratio=float(sh), stress_ok=bool(sf >= need and not ext), stress_state=state,
+                stress_flags=[f for f in r.flags if "held data" in f or "borrowed" in f])
 
 
 def st_materials(cfg, p, ctx):
@@ -67,9 +94,11 @@ def st_materials(cfg, p, ctx):
         row["wall_margin_K"] = None if tw is None or row["limit_K"] is None else row["limit_K"] - tw
         row["melt_margin_K"] = None if tw is None or md is None else md[0] - tw
         row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
+        row.update(_stress(c2, res))
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
-                basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material.")
+                basis="Each row is a full cooling march of this design with only the liner material changed; limits come from the registry entry of that material. "
+                      "The yield screen adds the stress of the closeout restraint and the wall gradient at the hot face.")
 
 
 def st_opmap(cfg, p, ctx):

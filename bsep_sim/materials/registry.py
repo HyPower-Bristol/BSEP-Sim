@@ -257,6 +257,26 @@ BORROWED = {
                        "(untabulated)",
         nu="Coatings 16:705 (2026) model input 0.34, secondary; the ITER handbook paper states Poisson's ratio is "
            "missing from the CuCrZr database"),
+    "GRCop42_wrought_extruded": dict(
+        k="LPBF + HIP GRCop-42 (Chen 2023 eq. 3). Extruded GRCop-42 is quoted at 346 W/(m K) at room temperature, 5 % higher",
+        cp="LPBF + HIP GRCop-42, calculated by the source from the elements",
+        rho="theoretical density of the powder composition",
+        thermal_strain="LPBF + HIP GRCop-42 (Chen 2023 eq. 9)",
+        E="extruded GRCop-84 (Lerch 2017), which has twice the Cr2Nb in the same copper matrix. No GRCop-42 modulus is held",
+        nu="extruded GRCop-84 (Lerch 2017). No GRCop-42 value is held"),
+    "GRCop84_HIP_powder": dict(
+        k="LPBF + HIP GRCop-84, the lower of the two samples of Chen 2023",
+        cp="LPBF + HIP GRCop-84, calculated by the source from the elements",
+        rho="theoretical density of the powder composition",
+        thermal_strain="extruded GRCop-84 (Ellis and Keller 2000 eq. 22)",
+        E="extruded GRCop-84 (Lerch 2017)", nu="extruded GRCop-84 (Lerch 2017)"),
+    "AlSi10Mg_LPBF_stressrelief350C": dict(
+        k="as-built alloy after one cycle to 500 C (Yang 2018), a softer condition with coarser silicon",
+        rho="as-built alloy after one cycle to 500 C (Yang 2018)",
+        thermal_strain="as-built alloy after its first thermal cycle (Yang 2018), one mean coefficient from room temperature to 350 C"),
+    "NARloyZ_wrought_STA": {},
+    "OFHC_annealed": dict(cp="pure copper (NIST elemental data as quoted by Chen 2023). The specific-heat figure of the strength source "
+                             "contradicts its own table by 9 %"),
 }
 
 
@@ -443,6 +463,82 @@ def _ofhc():
                     oxygen_note="Copper 12200 (nearest held): no burn below 68.9 MPa GOX (NTRS 20120015993 Table 4)")
 
 
+def _lend(name, donor, *props):
+    """Properties of `donor` for condition `name`, each marked with the reason in BORROWED."""
+    from copy import copy
+    src, out = _BUILD[donor](), {}
+    for p in props:
+        out[p] = copy(src.props[p])
+        out[p].borrowed = BORROWED[name][p]
+    return out
+
+
+def _esposito(name, fn, donor=()):
+    """Annealed OFHC copper and NARloy-Z of NASA CR-134806: typical curves read from the figures."""
+    desc = lm.TABLES[name][2]
+    kw = dict(condition=desc, how="eye")
+    props = {"k": _k_prop(name), "rho": _prop("rho", "kg/m3", fn, "density", **kw), "E": _prop("E", "GPa", fn, "E", **kw),
+             "nu": _prop("nu", "-", fn, "poisson_ratio", condition=desc, how="single value"),
+             "thermal_strain": _prop("thermal_strain", "strain", fn, "thermal_strain", T_ref=294.3, **kw),
+             "yield": _prop("yield", "MPa", fn, "yield_0.2", **kw), "uts": _prop("uts", "MPa", fn, "UTS", **kw),
+             "elongation": _prop("elongation", "percent", fn, "elongation", condition=desc, how="single value")}
+    props["k"].how = "eye"
+    if donor:
+        props.update(_lend(name, *donor))
+    else:
+        props["cp"] = _prop("cp", "J/(kg K)", fn, "specific_heat", **kw)
+    copper = name.startswith("OFHC")
+    return Material(name, desc, props, T_melt=1356.15 if copper else None,
+                    T_melt_kind="pure-Cu melting point 1083 C (Li & Zinkle 2012)" if copper else "no melting temperature held",
+                    T_wg_limit=min(props["yield"].span[1], props["E"].span[1]),
+                    T_wg_limit_basis="end of the held strength and modulus data (NASA CR-134806); no service limit stated",
+                    T_wg_caution=props["E"].span[1], oxygen_note="copper alloy family: see GRCop-42 note")
+
+
+def _grcop42_extruded():
+    name = "GRCop42_wrought_extruded"
+    fn, desc = "grcop42_wrought_extruded_Gradl2019.csv", lm.TABLES[name][2]
+    fig = dict(condition="wrought extruded GRCop-42, regression curve of Gradl 2019", how="eye", where=lambda r: "Fig." in r["page_or_table"])
+    props = {**_lend(name, "GRCop42_LPBF_HIP", "k", "cp", "rho", "thermal_strain"), **_lend(name, "GRCop84_wrought", "E", "nu"),
+             "yield": _prop("yield", "MPa", fn, "yield_0.2", note="LPBF + HIP GRCop-42 yields at 172 to 173 MPa at room temperature "
+                            "against 195 to 200 here (Gradl 2019 Table 3): this curve is not conservative for a printed liner", **fig),
+             "uts": _prop("uts", "MPa", fn, "UTS", **fig),
+             "elongation": _prop("elongation", "percent", fn, "elongation", condition="wrought extruded GRCop-42")}
+    return Material(name, desc, props, T_melt=1313.15, T_melt_kind="solidus, CALPHAD computed (Chen 2023 Sec.4.1); no measurement",
+                    T_wg_limit=973.15, T_wg_caution=973.15,
+                    T_wg_limit_basis="end of the held conductivity data (Chen 2023); strength is held to 1063 K",
+                    oxygen_note="copper alloy family: see GRCop-42 note")
+
+
+def _grcop84_hip():
+    name = "GRCop84_HIP_powder"
+    fn, desc = "grcop84_extruded_asHIPed_tensile_Ellis2002.csv", lm.TABLES[name][2]
+    kw = dict(condition="GRCop-84 powder consolidated by HIP (Ellis 2002)", how="evaluated")
+    c = "LPBF + HIP GRCop-84 (Chen 2023)"
+    props = {"k": _k_prop(name), "cp": _chen_cp("grcop84_lpbf_HIP_Chen2023.csv", c, "calculated"),
+             **_lend(name, "GRCop84_wrought", "rho", "thermal_strain", "E", "nu"),
+             "yield": _prop("yield", "MPa", fn, "yield_0.2_asHIPed", **kw), "uts": _prop("uts", "MPa", fn, "UTS_asHIPed", **kw),
+             "elongation": _prop("elongation", "percent", fn, "elongation_asHIPed", **kw)}
+    for p in ("k", "cp"):
+        props[p].borrowed = BORROWED[name][p]
+    return Material(name, desc, props, T_melt=1353.15, T_melt_kind="solidus, CALPHAD computed for the GRCop-84 composition (Chen 2023 "
+                    "Sec.4.1); no measurement", T_wg_limit=973.0, T_wg_caution=973.0,
+                    T_wg_limit_basis="source-stated for extruded GRCop-84: 100 MPa yield criterion (Ellis & Keller NASA/CR-2000-210055 p.13). "
+                                     "The HIPed powder falls to 100 MPa at 805 K", oxygen_note="copper alloy family: see GRCop-42 note")
+
+
+def _alsi_sr350():
+    name = "AlSi10Mg_LPBF_stressrelief350C"
+    fn, desc = "alsi10mg_lpbf_stressrelief350C2h_Materials2022.csv", lm.TABLES[name][2]
+    kw = dict(condition="LPBF AlSi10Mg, stress-relieved 350 C 2 h on the plate, load across the build direction", agg="mean")
+    props = {**_lend(name, "AlSi10Mg_LPBF_annealed500C", "k", "rho", "thermal_strain"), "E": _prop("E", "GPa", fn, "E_polar0", **kw),
+             "yield": _prop("yield", "MPa", fn, "yield_0.2_polar0", **kw), "uts": _prop("uts", "MPa", fn, "UTS_polar0", **kw),
+             "elongation": _prop("elongation", "percent", fn, "elongation_polar0", **kw)}
+    return Material(name, desc, props, T_wg_limit=523.15, T_wg_caution=398.15,
+                    T_wg_limit_basis="end of the held modulus data; yield falls from 133 MPa at 523 K to 33 MPa at 723 K (16 MPa along the build)",
+                    oxygen_note=_alsi("AlSi10Mg_LPBF_annealed500C").oxygen_note)
+
+
 def _haynes(name, fn, tag, ref, melt_kind, ox):
     desc = lm.TABLES[name][2]
     c = {"Haynes282": "wrought HAYNES 282 plate/sheet, solution annealed + two-step aged (Haynes H-3173F)",
@@ -479,11 +575,16 @@ _BUILD = {
     "Haynes230_wrought_solutionannealed": lambda: _haynes(
         "Haynes230_wrought_solutionannealed", "haynes230_wrought_solutionannealed_H3000.csv", "Haynes230", 298.15,
         "start of the printed melting range 1301-1371 C (not labelled solidus)", _NI_OX),
+    "OFHC_annealed": lambda: _esposito("OFHC_annealed", "copper_ofhc_annealed_EspositoZabora1975.csv", ("OFHC_wrought", "cp")),
+    "NARloyZ_wrought_STA": lambda: _esposito("NARloyZ_wrought_STA", "narloyz_wrought_STA_EspositoZabora1975.csv"),
+    "GRCop42_wrought_extruded": _grcop42_extruded,
+    "GRCop84_HIP_powder": _grcop84_hip,
+    "AlSi10Mg_LPBF_stressrelief350C": _alsi_sr350,
 }
 for _n in lm.TABLES:
     if _n.startswith("CuCrZr"):
         _BUILD[_n] = (lambda n=_n: _cucrzr(n))
-    elif _n.startswith("AlSi10Mg"):
+    elif _n.startswith("AlSi10Mg") and _n not in _BUILD:
         _BUILD[_n] = (lambda n=_n: _alsi(n))
 for _n in ("IN718", "IN718_wrought_Haynes"):
     _BUILD[_n] = (lambda n=_n: _in718(n))
