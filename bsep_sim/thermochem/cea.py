@@ -207,11 +207,16 @@ def _card_name(prefix, h, T):
 
 
 def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
+    from bsep_sim.thermochem import userprop
     tf = 298.15 if fuel_T is None else fuel_T
-    fuel, w = parse_fuel(fuel)
+    user = fuel if userprop.is_user(fuel) else None
+    fuel, w = ("USER", 0.0) if user else parse_fuel(fuel)
     wt = f"{100 * (1 - w):.6f}" if w else "100."
     # species names deliberately absent from thermo.inp so CEA uses the card formula and enthalpy
-    if fuel == "IPA":
+    if user:
+        line, hf = userprop.card(user, "fuel", tf)
+        tag = "USRF" + hashlib.sha1(user.encode()).hexdigest()[:8]
+    elif fuel == "IPA":
         hf = ipa_card_enthalpy(dfh_source, fuel_T, fuel_p)
         line = f"fuel IPA-liq-bsep C 3 H 8 O 1 wt%={wt} h,cal={hf / CAL:.4f} t(k)={tf:.3f}"
         tag = "IPAL"
@@ -241,6 +246,10 @@ def _obj(dfh_source, fuel_T, fuel_p, ox_T, ox_p, fuel="IPA", ox="LOX"):
         ho, to = n2o_card_enthalpy(ox_T, ox_p), ox_T
         oname = _card_name("N2OB", ho, to)
         add_new_oxidizer(oname, f"oxid N2O-bsep N 2 O 1 wt%=100. h,cal={ho / CAL:.4f} t(k)={to:.3f}")
+    elif userprop.is_user(ox):
+        text, ho = userprop.card(ox, "oxid", ox_T)
+        oname = _card_name("USRO" + hashlib.sha1(ox.encode()).hexdigest()[:8], ho, ox_T or 0.0)
+        add_new_oxidizer(oname, text)
     else:
         raise ValueError(f"oxidiser must be one of {OXIDIZERS}")
     _rc.ROCKETCEA_DATA_DIR = _data_dir()

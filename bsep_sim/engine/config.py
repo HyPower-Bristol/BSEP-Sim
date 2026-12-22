@@ -20,6 +20,52 @@ class _M(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
+class PropellantComponent(_M):
+    """One component of a user-defined propellant: formula with its assigned enthalpy, or the name of a record in CEA's thermo.inp."""
+    formula: str | None = Field(None, description="chemical formula, for example C3H8O")
+    enthalpy: float | None = Field(None, description="assigned enthalpy at T_ref, J/mol (enthalpy of formation plus the sensible part)")
+    T_ref: float = Field(298.15, gt=0, description="temperature of that enthalpy, K")
+    thermo_name: str | None = Field(None, description="record of CEA's thermo.inp in place of formula and enthalpy, for example CH3OH(L)")
+    cp: float | None = Field(None, gt=0, description="liquid heat capacity, J/(kg K): carries the enthalpy from T_ref to the injection temperature")
+    mass_fraction: float = Field(1.0, gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _source(self):
+        if self.thermo_name is None and (self.formula is None or self.enthalpy is None):
+            raise ValueError("give formula and enthalpy, or thermo_name")
+        if self.thermo_name is not None and (self.formula is not None or self.enthalpy is not None):
+            raise ValueError("thermo_name replaces formula and enthalpy: give one or the other")
+        return self
+
+    def component(self, i=0):
+        from bsep_sim.thermochem import userprop as up
+        if self.thermo_name is not None:
+            c = up.from_thermo(self.thermo_name)
+        else:
+            c = dict(name=f"component {i + 1}", formula=up.parse_formula(self.formula), h=self.enthalpy, T_ref=self.T_ref)
+        return dict(c, w=self.mass_fraction, cp=self.cp)
+
+
+class UserPropellant(_M):
+    """A propellant that is not in the list: components, or the reactant lines of a CEA input (docs/models/propellants.md)."""
+    name: str = Field(min_length=1, max_length=40)
+    components: list[PropellantComponent] | None = Field(None, min_length=1, max_length=8)
+    card: str | None = Field(None, description="CEA reactant lines (fuel/oxid NAME formula wt%= h,cal= t(k)=) in place of components")
+    density: float | None = Field(None, gt=0, description="liquid density at the injector, kg/m3 (needed for injector sizing and tank volumes)")
+
+    @model_validator(mode="after")
+    def _check(self):
+        if (self.components is None) == (self.card is None):
+            raise ValueError("user propellant: give components or a card")
+        self.spec
+        return self
+
+    @property
+    def spec(self):
+        from bsep_sim.thermochem import userprop as up
+        return up.spec(self.name, up.from_card(self.card) if self.card is not None else [c.component(i) for i, c in enumerate(self.components)])
+
+
 class Operating(_M):
     pc: float = Field(gt=0, description="chamber pressure, Pa (injector-end stagnation)")
     of: float = Field(gt=0, description="oxidiser/fuel mass ratio")
@@ -27,11 +73,13 @@ class Operating(_M):
     p_amb: float = Field(101325.0, gt=0, description="ambient pressure, Pa")
     ipa_dfh_source: Literal["chao_rossini_1965", "snelson_skinner_1961", "parks_1950"] = "chao_rossini_1965"
     fuel_T: float = Field(293.15, gt=0, description="fuel injection temperature, K (after the jacket if fuel-cooled)")
-    fuel: Literal["IPA", "ETHANOL", "METHANE", "RP1"] = Field("IPA", description="RP1: CEA RP-1 card, coolant properties "
+    fuel: Literal["IPA", "ETHANOL", "METHANE", "RP1", "USER"] = Field("IPA", description="USER: the block user_fuel. RP1: CEA RP-1 card, coolant properties "
                                                               "from an n-dodecane surrogate (UNVALIDATED)")
     fuel_water: float = Field(0.0, ge=0, lt=0.5, description="water mass fraction of the fuel stream (IPA or ETHANOL "
                               "blends): performance, sizing and feed only; cooling unavailable (docs/models/propellants.md)")
-    oxidizer: Literal["LOX", "N2O"] = Field("LOX", description="N2O: self-pressurised, injected as saturated liquid at ox_T")
+    user_fuel: UserPropellant | None = Field(None, description="user-defined fuel, used when fuel is USER")
+    user_oxidizer: UserPropellant | None = Field(None, description="user-defined oxidiser, used when oxidizer is USER")
+    oxidizer: Literal["LOX", "N2O", "USER"] = Field("LOX", description="USER: the block user_oxidizer. N2O: self-pressurised, injected as saturated liquid at ox_T")
     ox_T: float | None = Field(None, gt=0, description="oxidiser injection temperature, K; None = CEA LOx at 90.17 K; "
                                                        "required for N2O (tank temperature, below 309.5 K)")
     ox_p: float | None = Field(None, gt=0, description="oxidiser injection pressure, Pa; N2O: None or below p_sat(ox_T) "
@@ -45,6 +93,9 @@ class Operating(_M):
                 raise ValueError("oxidizer N2O needs ox_T (tank temperature)")
             if not 182.4 < self.ox_T < 309.52:
                 raise ValueError("oxidizer N2O: ox_T must be liquid, 182.4 K (triple point) < ox_T < 309.52 K (critical)")
+        for sel, blk in (("fuel", "user_fuel"), ("oxidizer", "user_oxidizer")):
+            if (getattr(self, sel) == "USER") != (getattr(self, blk) is not None):
+                raise ValueError(f"{sel} USER and the block {blk} go together")
         if self.fuel_water and self.fuel not in ("IPA", "ETHANOL"):
             raise ValueError("fuel_water is defined for IPA and ETHANOL only")
         return self
@@ -52,7 +103,8 @@ class Operating(_M):
     @property
     def prop(self):
         from bsep_sim.thermochem.cea import fuel_spec
-        return dict(fuel=fuel_spec(self.fuel, self.fuel_water), ox=self.oxidizer, ox_T=self.ox_T, ox_p=self.ox_p)
+        return dict(fuel=self.user_fuel.spec if self.user_fuel else fuel_spec(self.fuel, self.fuel_water),
+                    ox=self.user_oxidizer.spec if self.user_oxidizer else self.oxidizer, ox_T=self.ox_T, ox_p=self.ox_p)
 
 
 class Chamber(_M):

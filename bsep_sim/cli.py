@@ -16,6 +16,7 @@ functions as the UI and the Python API.
   band       held-out residual band on the cooling result
   injector   swirl injector sizing at the design point
   throttle   fixed hardware at other chamber pressures
+  propellants  propellant pairs side by side at their best O/F (docs/models/propellants.md)
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
   optimise   design optimiser from a study YAML (bsep_sim.optimise)
@@ -337,6 +338,15 @@ def parser():
     th.add_argument("--pc", type=float, nargs="+", required=True, help="chamber pressure(s), bar")
     th.add_argument("--workers", type=int, default=None)
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
+    pp = sub.add_parser("propellants", help="propellant pairs side by side at their best O/F: Isp, c*, Tc, densities")
+    pp.add_argument("config", nargs="?", default=None, help="take Pc, area ratio, ambient pressure and a user-defined propellant from this config")
+    pp.add_argument("--pairs", nargs="+", default=None, metavar="OX/FUEL", help="for example LOX/IPA N2O/ETHANOL LOX/ETHANOL:w=0.1 (default: all six pairs)")
+    pp.add_argument("--pc", type=float, default=None, help="bar (default 40, or the config)")
+    pp.add_argument("--eps", type=float, default=None, help="area ratio (default 6, or the config)")
+    pp.add_argument("--of", type=float, default=None, help="one O/F for every pair in place of the best one")
+    pp.add_argument("--basis", choices=["isp_amb", "isp_vac", "cstar"], default="isp_amb", help="what the best O/F maximises")
+    pp.add_argument("--frozen", action="store_true")
+    pp.add_argument("-o", "--out", default=None, help="CSV path")
     ex = sub.add_parser("export", help="contour (CSV, DXF) and cooling-channel (CSV, DXF layers) export")
     ex.add_argument("config")
     ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
@@ -480,6 +490,36 @@ def _tc(a, cfg):
     return 0
 
 
+def _propellants(a):
+    from bsep_sim.engine import io
+    from bsep_sim.optimise import propellants as pr
+    cfg = None
+    if a.config:
+        try:
+            cfg = io.load(a.config)
+        except (io.ConfigError, FileNotFoundError) as e:
+            print(f"bsep propellants: {e}", file=sys.stderr)
+            return EXIT_CONFIG
+    o = cfg.operating if cfg else None
+    try:
+        r = pr.compare(a.pairs or pr.DEFAULT_PAIRS, pc=(a.pc * 1e5 if a.pc else o.pc if o else 40e5), eps=a.eps or (cfg.chamber.eps if cfg else 6.0), p_amb=o.p_amb if o else 101325.0,
+                       frozen=a.frozen, basis=a.basis, of=a.of, users=pr.user_pairs(cfg) if cfg else ())
+    except ValueError as e:
+        print(f"bsep propellants: {e}", file=sys.stderr)
+        return EXIT_CONFIG
+    ok = [x for x in r["rows"] if "error" not in x]
+    if ok:
+        _table(ok, ["pair"] + [k for k, _ in pr.COLUMNS], fmt=".4g")
+    for x in r["rows"]:
+        if "error" in x:
+            print(f"{x['pair']}: {x['error']}")
+    print("\n" + "\n".join(r["notes"]))
+    if a.out:
+        _write_csv(Path(a.out), r["rows"])
+        print(f"written to {a.out}")
+    return 0 if ok else EXIT_MODEL
+
+
 def _handcalc(a):
     import yaml
     from bsep_sim.engine import io
@@ -531,6 +571,8 @@ def main(argv=None):
     a = parser().parse_args(argv)
     if not a.debug:
         warnings.filterwarnings("ignore")
+    if a.cmd == "propellants":
+        return _propellants(a)
     if a.cmd == "handcalc":
         try:
             return _handcalc(a)

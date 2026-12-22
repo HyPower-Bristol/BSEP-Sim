@@ -248,3 +248,26 @@ TASKS = dict(mass=mass, tc=tc, transient_profile=transient_profile)
 DESCRIPTIONS = dict(mass="dry mass, metal and coolant volumes, trapped coolant, fill and purge time",
                     tc="thermocouple reading at a depth and angle, inversion and junction lag",
                     transient_profile="user-drawn Pc and flow time table for the transient")
+
+
+def propellant_compare(cfg, p, ctx):
+    """Propellant pairs side by side at the config's Pc, area ratio and ambient pressure. params: pairs ["LOX/IPA", ...] (up to 10, default six),
+    basis isp_amb | isp_vac | cstar, of (one O/F for all), curve (O/F points per pair, up to 40)."""
+    from bsep_sim.optimise import propellants as pr
+    pairs = p.get("pairs") or list(pr.DEFAULT_PAIRS)
+    if not isinstance(pairs, list) or len(pairs) > 10 or not all(isinstance(v, str) for v in pairs):
+        raise inputs.InputError([dict(path="pairs", message="a list of up to 10 pairs such as LOX/IPA")])
+    n = p.get("curve", 0)
+    if isinstance(n, bool) or not isinstance(n, int) or not (n == 0 or 2 <= n <= 40):
+        raise inputs.InputError([dict(path="curve", message="0, or 2 to 40 points")])
+    o = cfg.operating
+    ctx.progress(0.1, "propellant pairs")
+    try:
+        r = pr.compare(pairs, pc=o.pc, eps=cfg.chamber.eps, p_amb=o.p_amb, frozen=o.frozen, basis=p.get("basis", "isp_amb"), of=_num(p, "of", 0), sweep=n, users=pr.user_pairs(cfg))
+    except ValueError as e:
+        raise inputs.InputError([dict(path="pairs", message=str(e))]) from e
+    return dict(task="propellant_compare", columns=[dict(key=k, unit=u) for k, u in pr.COLUMNS], **r)
+
+
+TASKS["propellant_compare"] = propellant_compare
+DESCRIPTIONS["propellant_compare"] = "propellant pairs side by side at their best O/F"

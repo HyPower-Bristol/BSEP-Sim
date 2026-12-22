@@ -448,6 +448,8 @@ def freeze(source, *, name: str | None = None, contour_csv=None, contour_unit: s
     p_out = T_out = dpj = rho_f = None
     if o.fuel_water:
         raise ValueError("fixed-hardware models are not available for water-blend fuels (no honest blend density)")
+    if "USER" in (o.fuel, o.oxidizer):
+        raise ValueError("fixed-hardware models are not available for user-defined propellants (no density model over temperature and pressure)")
     if c0 is not None and c0["cfg"].coolant in ("IPA", "ETHANOL", "METHANE", "RP1"):
         p_out, T_out, dpj = float(c0["p_out"]), float(c0["T_out"]), float(c0["p_in"] - c0["p_out"])
         rho_f = density(o.fuel, T_out, p_out)

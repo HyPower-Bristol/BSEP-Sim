@@ -357,7 +357,11 @@ def sweep_burn(cfg, v_fuel_l=None, v_ox_l=None, usable=1.0, p_tank=None, T_fuel=
     tf = T_fuel or (cfg.cooling[0].T_in if cfg.cooling and cfg.cooling[0].coolant == o.fuel else 293.15)
     to = T_ox or o.ox_T or 90.17
     pt = p_tank or (cfg.feed.p_ox_delivery if cfg.feed else 10e5)
-    rf, ro = _density(o.fuel, tf, pt), _density(o.oxidizer, to, pt)
+    for u in (o.user_fuel, o.user_oxidizer):
+        if u is not None and u.density is None:
+            raise ValueError(f"burn time needs the density of {u.name}")
+    rf = o.user_fuel.density if o.user_fuel else _density(o.fuel, tf, pt)
+    ro = o.user_oxidizer.density if o.user_oxidizer else _density(o.oxidizer, to, pt)
     if v_fuel_l is None:
         v_fuel_l = [t * p0["mdot_fuel"] / rf / usable * 1e3 for t in (5, 10, 15, 20, 30, 45, 60)]
     rows = []
