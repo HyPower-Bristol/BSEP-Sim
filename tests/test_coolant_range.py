@@ -86,7 +86,8 @@ def test_a_fire_does_not_pass_on_it(hw, capsys):
     p = od.predict_fire(hw, od.FireSetting(pc=40 * BAR, of=1.2), fast=True, suggest_backpressure=False)
     row = next(c for c in p.checks if c.name == od.COOLANT_RE)
     assert row.status == "n/a" and row.value < row.limit == 1e4 and "stations" in row.note
-    only = [c for c in p.checks if c.name != od.CHUG]                                       # with chugging out of the way it still is no pass
+    assert p.status == "not checked"                                                        # the supply losses of this engine are blank
+    only = [c for c in p.checks if c.name != od.CHUG and c.status != "not checked"]          # with those and chugging out of the way it still is no pass
     assert od.verdict(only) == "unvalidated" and od.verdict([c for c in only if c.name != od.COOLANT_RE]) in ("ok", "caution")
     od._print_prediction(p)
     assert "NOT CHECKED coolant side" in capsys.readouterr().out
