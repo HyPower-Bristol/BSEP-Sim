@@ -82,6 +82,7 @@ bsep report CONFIG [options]
 | `--format FORMAT` | Comma list of html, md, pdf (default html,md) |  |
 | `--pdf` | Also write report.pdf (A4. Text and tables vector, figures 300 dpi) |  |
 | `--quick` | Skip the residual band and the transient |  |
+| `--zip` | Also write the report folder as one zip to send, without folders of this computer in it |  |
 | `--no-band` | Leave out the residual band |  |
 | `--no-transient` | Leave out the start-up and shutdown |  |
 | `--strict` | Exit 3 also when a check is open (NOT CHECKED or NO DATA) |  |
@@ -949,6 +950,41 @@ bsep cfd COMMAND [FOLDER] [options]
 
 ## Files
 
+### bsep project
+
+One file with a design, its as-built engine, test data, results and notes: pack, show, open.
+
+```bash
+bsep project ACTION
+```
+
+### bsep versions
+
+Earlier versions of a design saved in the app: list, print, compare, go back.
+
+```bash
+bsep versions NAME [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `NAME` | Name of the saved design | |
+| `--show N` | Print version N |  |
+| `--diff A B` | What changed from version A to version B |  |
+| `--restore N` | Save version N as the newest one |  |
+
+### bsep diff
+
+What differs between two design files.
+
+```bash
+bsep diff A B [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--run` | Analyse both and compare the main results |  |
+
 ### bsep schema
 
 Print the config JSON schema.
@@ -968,3 +1004,13 @@ bsep migrate FILE [options]
 | Option | Meaning | Default |
 |---|---|---|
 | `--write` | Write the migrated file (original kept as FILE.bak) |  |
+
+## Jobs of the running app
+
+### bsep jobs
+
+Jobs of the running app or server: list, add, cancel, wait for a result.
+
+```bash
+bsep jobs ACTION
+```

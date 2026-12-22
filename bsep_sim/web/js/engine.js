@@ -46,6 +46,7 @@ const engine = (() => {
   function handle(m) {
     if (m.type === 'hello') { E.hello = m; return emit('hello') }
     if (m.type === 'pong') return;
+    if (m.type === 'job') return emit('job', m.job);
     if (m.type === 'task') { const p = E.tasks[m.task]; if (p) { delete E.tasks[m.task]; delete E.tprog[m.task]; p.resolve(m.data) } return }
     if (m.type === 'progress' && m.tier === 3) { E.tprog[m.task] = { frac: m.frac, msg: m.msg }; return emit('taskprog', m.task) }
     if (m.type === 'error' && /^task:/.test(m.where || '')) { const n = m.where.slice(5), p = E.tasks[n]; if (p) { delete E.tasks[n]; delete E.tprog[n]; const er = new Error(m.error.message); er.body = m.error; p.reject(er) } return }

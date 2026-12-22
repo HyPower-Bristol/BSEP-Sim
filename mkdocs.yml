@@ -253,6 +253,8 @@ nav:
       - Transient and manifold settings: models/engine-sequence-api.md
       - Calculation server: models/live-server.md
       - File versions: models/schema.md
+      - Project files and versions: models/project-files.md
+      - Job list: models/job-list.md
       - Symbols: reference/symbols.md
       - Bibliography: reference/bibliography.md
       - Feature status: status/index.md

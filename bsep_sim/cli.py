@@ -484,6 +484,8 @@ def parser():
     _add_flight(sub)
     from bsep_sim.project.cli import add_cli as _add_project
     _add_project(sub)
+    from bsep_sim.server.job_list import add_cli as _add_jobs
+    _add_jobs(sub)
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
@@ -774,6 +776,15 @@ def main(argv=None):
                 raise
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    if a.cmd == "jobs":
+        from bsep_sim.server.job_list import cli_main as _jobs
+        try:
+            return _jobs(a)
+        except (ValueError, RuntimeError, OSError) as e:
+            if a.debug:
+                raise
+            print(f"bsep jobs: {e}", file=sys.stderr)
+            return EXIT_MODEL if isinstance(e, RuntimeError) else EXIT_CONFIG
     if a.cmd in ("project", "versions", "diff"):
         from bsep_sim.engine.io import ConfigError
         from bsep_sim.project.cli import cli_main as _project

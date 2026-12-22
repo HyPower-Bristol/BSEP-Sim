@@ -22,7 +22,8 @@ GROUPS = (
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire stand readings water hazard"),
     ("Check the software", "verify handcalc band cfd"),
-    ("Files", "schema migrate"),
+    ("Files", "project versions diff schema migrate"),
+    ("Jobs of the running app", "jobs"),
 )
 
 # Texts for options and fields that carry no help of their own in the code.

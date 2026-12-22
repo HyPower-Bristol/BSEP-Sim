@@ -144,6 +144,9 @@ optimise/sensitivity.py,test_sensitivity.py,sensitivity-presets.md,test:tests/te
 optimise/spec.py,test_optimise.py,,no-numbers,alpha
 optimise/study.py,,,,alpha
 optimise/sweeps.py,test_optimise.py,optimise.md,test:tests/test_optimise.py::test_sweep_of_cstar_hand_check_and_speed,alpha
+project/bundle.py,test_project_files.py,project-files.md,no-numbers,
+project/history.py,test_project_files.py,project-files.md,no-numbers,
+project/private.py,test_project_files.py,project-files.md,no-numbers,
 props/chung.py,,props-ipa-transport.md,test:tests/test_props_ipa_transport.py::test_chung_reproduces_paper_aad_on_reference_fluids,alpha
 props/fluids.py,,propellants.md,,alpha
 props/ipa.py,test_props_ipa.py,props-ipa.md,test:tests/test_props_ipa.py::test_table27_reproduced_to_printed_digits,alpha
@@ -171,11 +174,13 @@ server/feed_tasks.py,test_feed_system.py,live-server.md,no-numbers,
 server/figures.py,test_figures.py,figures.md,,alpha
 server/igniter_tasks.py,test_igniter.py,live-server.md,no-numbers,
 server/inputs.py,test_cad.py,,no-numbers,alpha
+server/job_list.py,test_job_list.py,job-list.md,no-numbers,
 server/jobs.py,test_server.py,,,alpha
 server/jsonio.py,test_cae_structure.py,,no-numbers,alpha
 server/materials_curves.py,test_materials_curves.py,,,alpha
 server/perf.py,test_server.py,,,alpha
 server/prep.py,,live-server.md,,alpha
+server/project_routes.py,test_job_list.py,project-files.md,no-numbers,
 server/quantities.py,test_server.py,live-server.md,,alpha
 server/schema.py,test_server.py,,no-numbers,alpha
 server/sim_extra.py,test_cae_r8.py,,,alpha

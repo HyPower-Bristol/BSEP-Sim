@@ -98,7 +98,7 @@ def list_versions(name):
     """The versions of a saved design, newest first. A file from before versions were kept, or one changed by hand, is kept now."""
     p = _saved(name)
     history.keep(DESIGNS, name, p.read_text(encoding="utf-8"), "changed outside the app" if history.versions(DESIGNS, name) else "")
-    return [dict(n=v["n"], saved=v["saved"], note=v["note"]) for v in reversed(history.versions(DESIGNS, name))]
+    return [dict(n=v["n"], saved=v["saved"], remark=v["note"]) for v in reversed(history.versions(DESIGNS, name))]
 
 
 def version_text(name, n):

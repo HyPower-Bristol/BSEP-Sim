@@ -124,6 +124,9 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | File, Save | writes `designs/NAME.yaml`. Examples are read only, so Save asks for a name |
 | File, Export design YAML | downloads the design, to share or run from the command line |
 | File, Export data zip | downloads every table |
+| File, Versions | lists the earlier states of a saved design and goes back to one. See [Project files and versions](models/project-files.md) |
+| File, Save as project file | one zip with the design, the as-built engine, test data and notes |
+| Tools, Jobs | long calculations that go on while you work. See [Job list](models/job-list.md) |
 
 The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, and mm and inches.
 

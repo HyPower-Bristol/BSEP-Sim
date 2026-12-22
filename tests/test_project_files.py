@@ -15,6 +15,7 @@ import yaml
 from bsep_sim import cli
 from bsep_sim.engine import io
 from bsep_sim.project import bundle, history, private
+from bsep_sim.project.cli import COMMANDS
 from bsep_sim.server import store
 from bsep_sim.server.inputs import InputError
 
@@ -227,7 +228,7 @@ def test_every_save_is_a_version_and_going_back_loses_nothing(designs):
     assert store.save_design("e", demo())["version"] == 1
     assert store.save_design("e", demo())["version"] == 1                                    # nothing changed, no new version
     assert store.save_design("e", demo(operating__of=1.3), note="richer\nstart")["version"] == 2
-    assert [(v["n"], v["note"]) for v in store.list_versions("e")] == [(2, "richer start"), (1, "")]
+    assert [(v["n"], v["remark"]) for v in store.list_versions("e")] == [(2, "richer start"), (1, "")]
     rows = store.diff_versions("e", 1, 2)
     assert [(r["path"], r["old"], r["new"], r["change"]) for r in rows] == [("operating.of", 1.2, 1.3, "changed")]
     assert store.diff_versions("e", 2, config=demo(operating__of=1.4))[0]["new"] == 1.4
@@ -242,7 +243,7 @@ def test_a_file_from_before_versions_or_changed_by_hand_is_kept(designs):
     (designs / "old.yaml").write_text(yaml.safe_dump(demo(operating__of=1.1)), encoding="utf-8")
     assert store.save_design("old", demo())["version"] == 2 and yaml.safe_load(store.version_text("old", 1))["operating"]["of"] == 1.1
     (designs / "old.yaml").write_text(yaml.safe_dump(demo(operating__of=1.5)), encoding="utf-8")
-    assert [(v["n"], v["note"]) for v in store.list_versions("old")][0] == (3, "changed outside the app")
+    assert [(v["n"], v["remark"]) for v in store.list_versions("old")][0] == (3, "changed outside the app")
 
 
 def test_versions_follow_a_design_through_rename_and_trash(designs):
@@ -263,6 +264,7 @@ def test_versions_follow_a_design_through_rename_and_trash(designs):
 
 
 def test_versions_and_diff_from_the_command_line(designs, tmp_path, capsys):
+    assert set(COMMANDS) <= {a for a in cli.parser()._subparsers._group_actions[0].choices}
     store.save_design("e", demo())
     store.save_design("e", demo(operating__of=1.3), note="richer")
     assert cli.main(["versions", "e"]) == 0 and "richer" in capsys.readouterr().out

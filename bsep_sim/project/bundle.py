@@ -280,16 +280,16 @@ def placed(p: Project, design: dict, where) -> dict:
     return d
 
 
-def unpack(p: Project, folder) -> tuple[Path, list[str]]:
-    """Write a project to a new folder. The design and the as-built engine then name their input files where they lie. Returns the folder and what
-    was changed in the design because it is of an older schema."""
+def unpack(p: Project, folder, where=None) -> tuple[Path, list[str]]:
+    """Write a project to a new folder. The design and the as-built engine then name their input files where they lie, or as `where(name)` says.
+    Returns the folder and what was changed in the design because it is of an older schema."""
     from bsep_sim.engine.migrate import upgrade
     try:
         design, changes = upgrade(p.design)
     except (ValueError, yaml.YAMLError) as e:
         raise ProjectError(f"design.yaml: {e}") from e
     f = _new_folder(folder)
-    where = lambda n: (f.resolve() / n).as_posix()          # noqa: E731
+    where = where or (lambda n: (f.resolve() / n).as_posix())
     files = dict(p.files)
     files["design.yaml"] = _dump(placed(p, design, where))
     if "hardware.yaml" in files:

@@ -22,6 +22,8 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
+from bsep_sim.server import job_list
+from bsep_sim.server.job_list import JobList
 from bsep_sim.server.jsonio import clean, dumps
 from bsep_sim.server.workers import JobError, Pool, code_stamp
 
@@ -81,6 +83,7 @@ class State:
 
     def __init__(self, workers=2):
         self.pool = Pool(workers)
+        self.jobs = JobList(self.pool)
         self.fast = ThreadPoolExecutor(1, thread_name_prefix="tier1")
         self.t_start = time.time()
         self.stamp0 = code_stamp()
@@ -231,7 +234,7 @@ def create_app(workers=2, warm=True) -> FastAPI:
     @app.put("/api/designs/{name}")
     async def save(name: str, request: Request):
         d = await body(request)
-        return JSON(store.save_design(name, d.get("config"), overwrite=d.get("overwrite", True)))
+        return JSON(store.save_design(name, d.get("config"), overwrite=d.get("overwrite", True), note=d.get("note") or ""))
 
     @app.post("/api/designs/{name}/duplicate")
     async def duplicate(name: str, request: Request):
@@ -469,6 +472,8 @@ def create_app(workers=2, warm=True) -> FastAPI:
         await sock.accept()
         await Session(st, sock, config_from, in_fast).serve()
 
+    from bsep_sim.server import project_routes
+    project_routes.add_routes(app, JSON, body, config_from, in_fast)
     from bsep_sim.server import wiring
     wiring.add_routes(app, JSON, body)
     from bsep_sim.server import cae
@@ -572,6 +577,19 @@ class Session:
             pass
 
     async def serve(self):
+        sending = set()          # not among self.tasks, which every edit of the design cancels
+
+        def tell(j):
+            t = asyncio.get_running_loop().create_task(self.send(self.v, "job", job=j))
+            sending.add(t)
+            t.add_done_callback(sending.discard)
+        self.st.jobs.listeners.add(tell)
+        try:
+            await self._serve()
+        finally:
+            self.st.jobs.listeners.discard(tell)
+
+    async def _serve(self):
         await self.send(0, "hello", protocol=PROTOCOL, tiers=dict(tier1="performance, geometry, feed", tier2="cooling march"),
                         stations=list(inputs.STATIONS), tasks=list(tier3.TASKS), unavailable=tier3.unavailable())
         try:
@@ -753,7 +771,11 @@ class Session:
                     raise inputs.InputError(errs)
             kind = "convergence" if name == "convergence" else "task"
             payload = dict(config=cd, task=name, params=m.get("params") or {}, options=dict(m.get("params") or {}, n=(m.get("params") or {}).get("n")))
-            r = await self.st.pool.run(kind, payload, lambda d: self.spawn(self.send(v, "progress", tier=3, task=name, **d)), self.sid)
+            r = None
+            if name in {j["task"] for j in self.st.jobs.jobs.values() if j["state"] == "done"}:          # the same question was answered by the job list
+                r = await asyncio.to_thread(lambda: job_list.stored(job_list.key(kind, name, cfg, m.get("params"))))
+            if r is None:
+                r = await self.st.pool.run(kind, payload, lambda d: self.spawn(self.send(v, "progress", tier=3, task=name, **d)), self.sid)
             await self.send(v, "task", task=name, data=r)
         except asyncio.CancelledError:
             raise

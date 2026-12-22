@@ -7,6 +7,8 @@
 | [Python interface](../models/engine-api.md) | run a design from a script, and the order of the calculation |
 | [Transient and manifold settings](../models/engine-sequence-api.md) | start-up, shutdown and ring manifolds |
 | [Calculation server](../models/live-server.md) | connect your own program to the server behind the app |
+| [Project files and versions](../models/project-files.md) | send a design with all that belongs to it, and go back to an earlier state |
+| [Job list](../models/job-list.md) | long calculations that go on while you work |
 | [File versions](../models/schema.md) | bring an old design file up to date |
 | [Symbols](symbols.md) | symbols and abbreviations in this manual and in the app |
 | [Bibliography](bibliography.md) | sources cited in this manual |
@@ -72,6 +74,10 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep handcalc` | hand calculations beside the simulation |
 | `bsep verify` | verification registry |
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
+| `bsep project` | one file with a design, its as-built engine, test data, results and notes |
+| `bsep versions` | earlier versions of a design saved in the app |
+| `bsep diff` | what differs between two designs |
+| `bsep jobs` | jobs of the running app: list, add, cancel, result |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
 | `bsep ui` | starts the older interface |

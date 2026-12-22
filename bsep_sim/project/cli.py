@@ -103,7 +103,7 @@ def cli_main(a) -> int:
             print(f"version {a.restore} of {a.name} is saved as version {r['version']}")
         else:
             from bsep_sim.cli import _table
-            _table([dict(version=v["n"], saved=v["saved"].replace("T", " ").replace("+00:00", " UTC"), note=v["note"]) for v in store.list_versions(a.name)])
+            _table([dict(version=v["n"], saved=v["saved"].replace("T", " ").replace("+00:00", " UTC"), note=v["remark"]) for v in store.list_versions(a.name)])
         return 0
     if a.action == "pack":
         _pack(a)
