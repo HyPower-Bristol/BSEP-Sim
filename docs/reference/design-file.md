@@ -28,7 +28,7 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | `operating.fuel_T` | Fuel injection temperature, K (after the jacket if fuel-cooled) | K | `293.15` |
 | `operating.fuel` | USER: the block user_fuel. RP1: CEA RP-1 card, coolant properties from an n-dodecane surrogate (UNVALIDATED): `IPA`, `ETHANOL`, `METHANE`, `RP1`, `USER` |  | `IPA` |
 | `operating.fuel_water` | Water mass fraction of the fuel stream (IPA or ETHANOL blends): performance, sizing and feed only. Cooling unavailable |  | `0` |
-| `operating.user_fuel.name` | Name of the design, used for the result folders |  | **Needed** |
+| `operating.user_fuel.name` | Name of the propellant |  | **Needed** |
 | `operating.user_fuel.components[].formula` | Chemical formula, for example C3H8O |  |  |
 | `operating.user_fuel.components[].enthalpy` | Assigned enthalpy at T_ref, J/mol (enthalpy of formation plus the sensible part) |  |  |
 | `operating.user_fuel.components[].T_ref` | Temperature of that enthalpy, K |  | `298.15` |
@@ -37,7 +37,7 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | `operating.user_fuel.components[].mass_fraction` | Mass fraction |  | `1` |
 | `operating.user_fuel.card` | CEA reactant lines (fuel/oxid NAME formula wt%= h,cal= t(k)=) in place of components |  |  |
 | `operating.user_fuel.density` | Liquid density at the injector, kg/m3 (needed for injector sizing and tank volumes) |  |  |
-| `operating.user_oxidizer.name` | Name of the design, used for the result folders |  | **Needed** |
+| `operating.user_oxidizer.name` | Name of the propellant |  | **Needed** |
 | `operating.user_oxidizer.components[].formula` | Chemical formula, for example C3H8O |  |  |
 | `operating.user_oxidizer.components[].enthalpy` | Assigned enthalpy at T_ref, J/mol (enthalpy of formation plus the sensible part) |  |  |
 | `operating.user_oxidizer.components[].T_ref` | Temperature of that enthalpy, K |  | `298.15` |
@@ -216,9 +216,9 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.sequence.chill.p` | Line pressure while it chills, Pa abs |  | **Needed** |
 | `feed_system.sequence.chill.vent_cda` | Effective area the gas leaves through, m2 |  | **Needed** |
 | `feed_system.sequence.chill.past_valve` | False: up to the main valve, with a bleed there. true: the whole line, gas leaves through the engine |  | no |
-| `feed_system.sequence.chill.wall` | Hot-wall (liner) thickness. Wall of the pipes that hold no wall thickness of their own | m |  |
+| `feed_system.sequence.chill.wall` | Wall thickness of the pipes that have none of their own | m |  |
 | `feed_system.sequence.chill.material` | Material of the pipes: `SS304`, `AL6061` |  | `SS304` |
-| `feed_system.sequence.chill.metal[].name` | Name of the design, used for the result folders |  | `` |
+| `feed_system.sequence.chill.metal[].name` | Name of the metal part |  | `` |
 | `feed_system.sequence.chill.metal[].at` | Index of the line part it sits at |  | **Needed** |
 | `feed_system.sequence.chill.metal[].mass` | Mass | kg | **Needed** |
 | `feed_system.sequence.chill.metal[].material` | Material: `SS304`, `AL6061` |  | `SS304` |
@@ -234,8 +234,8 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.sequence.purge_ox.volumes` | Volumes of gas passed before the start and after the liquid is out |  | **Needed** |
 | `feed_system.sequence.hold` | Wait between the end of the chill and purge and the start command, s |  | **Needed** |
 | `feed_system.sequence.burn` | Burn time. Start command to stop command, s | s | **Needed** |
-| `feed_system.fires[].name` | Name of the design, used for the result folders |  | **Needed** |
-| `feed_system.fires[].fuel.mdot` | Mdot | kg/s | **Needed** |
+| `feed_system.fires[].name` | Name of the fire |  | **Needed** |
+| `feed_system.fires[].fuel.mdot` | Mass flow | kg/s | **Needed** |
 | `feed_system.fires[].fuel.p_tank` | Gas pressure in the tank, Pa abs |  | **Needed** |
 | `feed_system.fires[].fuel.p_engine` | Static pressure at the engine inlet, in the bore of the last part, Pa abs |  | **Needed** |
 | `feed_system.fires[].fuel.T` | Liquid temperature, K (None: the tank liquid) |  |  |
@@ -244,7 +244,7 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.fires[].fuel.p_orifice_out` | Pressure behind the orifice once it has settled, same bore, Pa abs |  |  |
 | `feed_system.fires[].fuel.err_mdot` | Stated error of the flow, share of it |  |  |
 | `feed_system.fires[].fuel.err_p` | Stated error of each pressure, Pa |  |  |
-| `feed_system.fires[].ox.mdot` | Mdot | kg/s | **Needed** |
+| `feed_system.fires[].ox.mdot` | Mass flow | kg/s | **Needed** |
 | `feed_system.fires[].ox.p_tank` | Gas pressure in the tank, Pa abs |  | **Needed** |
 | `feed_system.fires[].ox.p_engine` | Static pressure at the engine inlet, in the bore of the last part, Pa abs |  | **Needed** |
 | `feed_system.fires[].ox.T` | Liquid temperature, K (None: the tank liquid) |  |  |
@@ -265,7 +265,7 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.trapped[].relief` | Opening pressure of the relief valve, Pa abs (None: no relief) |  |  |
 | `feed_system.trapped[].relief_cda` | Effective area of the relief valve, m2 |  |  |
 | `feed_system.trapped[].d` | Inside diameter, m (for the growth of the wall) |  |  |
-| `feed_system.trapped[].wall` | Hot-wall (liner) thickness. Wall thickness, m (None: rigid wall) | m |  |
+| `feed_system.trapped[].wall` | Wall thickness of the pipe. Left out, the wall is rigid | m |  |
 | `feed_system.trapped[].E` | Young's modulus of the wall, Pa |  |  |
 | `feed_system.trapped[].nu` | Poisson's ratio of the pipe |  | `0.3` |
 | `feed_system.trapped[].alpha` | Linear thermal expansion of the wall, 1/K |  | `0` |
@@ -357,8 +357,8 @@ A layer of silica on the hot wall. See [Regenerative cooling](../models/regen-co
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `deposit.thickness` | Layer thickness. Deposit thickness, m (published 30-140 um) | m | **Needed** |
-| `deposit.conductivity` | Layer conductivity. Deposit conductivity, W/(m K) (Agena porous SiO2 0.62) | W/(m K) | `0.62` |
+| `deposit.thickness` | Thickness of the deposit, published values are 30 to 140 µm | m | **Needed** |
+| `deposit.conductivity` | Conductivity of the deposit, 0.62 for porous silica | W/(m K) | `0.62` |
 
 ## `coating`
 
@@ -366,8 +366,8 @@ A ceramic coating on the hot wall. See [Extra cooling checks](../models/heat-sur
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `coating.thickness` | Layer thickness. Coating thickness | m | **Needed** |
-| `coating.conductivity` | Layer conductivity. Coating conductivity, W/(m K) | W/(m K) | **Needed** |
+| `coating.thickness` | Thickness of the coating | m | **Needed** |
+| `coating.conductivity` | Conductivity of the coating | W/(m K) | **Needed** |
 | `coating.bond_thickness` | Bond coat thickness, m (0 = bond line at the metal) |  | `0` |
 | `coating.bond_conductivity` | Bond coat conductivity, W/(m K). Needed if bond_thickness > 0 |  |  |
 | `coating.bond_T_limit` | Bond-line temperature limit, K (user's. None assumed) |  |  |
@@ -441,7 +441,7 @@ Start and shutdown. See [Transient and manifold settings](../models/engine-seque
 
 ## `injector`
 
-Coaxial swirl elements. See [Injector](../guide/injector.md).
+The injector element, one of 11 types, and its layout. See [Injector](../guide/injector.md).
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
@@ -493,7 +493,7 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.layout.plate_thickness` | Injector plate thickness, m |  |  |
 | `injector.layout.seals[].name` | Name of the seal |  | **Needed** |
 | `injector.layout.seals[].mean_diameter` | Groove centreline diameter, m |  | **Needed** |
-| `injector.layout.seals[].width` | Channel width. Groove width | m | **Needed** |
+| `injector.layout.seals[].width` | Width of the groove | m | **Needed** |
 | `injector.layout.seals[].depth` | Groove depth, m |  | **Needed** |
 | `injector.layout.igniter.radius` | Distance from the injector axis, m |  | **Needed** |
 | `injector.layout.igniter.angle_deg` | Angle, deg |  | `0` |
@@ -514,7 +514,7 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.external.ox.inlet_length` | Inlet length | m |  |
 | `injector.external.ox.hole_diameter` | Hole diameter | m |  |
 | `injector.external.ox.hole_length` | Hole length | m |  |
-| `injector.external.ox.hole_count` | Ports round a pintle |  |  |
+| `injector.external.ox.hole_count` | Number of holes, or ports round a pintle |  |  |
 | `injector.external.ox.slot_width` | Pintle slot width round the circumference, m |  |  |
 | `injector.external.ox.slot_height` | Pintle slot or gap height across the flow, m |  |  |
 | `injector.external.ox.annulus_inner_diameter` | Annulus inner diameter | m |  |
@@ -530,7 +530,7 @@ Coaxial swirl elements. See [Injector](../guide/injector.md).
 | `injector.external.fuel.inlet_length` | Inlet length | m |  |
 | `injector.external.fuel.hole_diameter` | Hole diameter | m |  |
 | `injector.external.fuel.hole_length` | Hole length | m |  |
-| `injector.external.fuel.hole_count` | Ports round a pintle |  |  |
+| `injector.external.fuel.hole_count` | Number of holes, or ports round a pintle |  |  |
 | `injector.external.fuel.slot_width` | Pintle slot width round the circumference, m |  |  |
 | `injector.external.fuel.slot_height` | Pintle slot or gap height across the flow, m |  |  |
 | `injector.external.fuel.annulus_inner_diameter` | Annulus inner diameter | m |  |
@@ -572,7 +572,7 @@ The plate between the fuel gallery and the chamber. See [Injector face](../model
 
 | Field | Meaning | Unit | Default |
 |---|---|---|---|
-| `injector_face.thickness` | Layer thickness. Face plate thickness between the fuel gallery and the chamber | m | **Needed** |
+| `injector_face.thickness` | Thickness of the plate between the fuel gallery and the chamber | m | **Needed** |
 | `injector_face.material` | Plate material condition (None = the liner): `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
 | `injector_face.gallery_height` | Height of the fuel gallery behind the plate, m (sets the back-face coefficient) |  |  |
 | `injector_face.h_back` | Back-face coefficient, W/(m2 K), in place of gallery_height |  |  |
@@ -601,7 +601,7 @@ A chamber without a jacket for a short fire, in place of `cooling`. See [Chamber
 | `uncooled.thickness.exit` | At exit | m | **Needed** |
 | `uncooled.thickness.points` | Profile points [x / r_t, value]. [[x / throat radius, value], ...], x increasing (throat 0, + downstream). None = chamber/throat/exit |  |  |
 | `uncooled.material` | Wall material condition (None = the liner). Not for ablative: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
-| `uncooled.conductivity` | Layer conductivity. Another material: conductivity, W/(m K), with cp and density | W/(m K) |  |
+| `uncooled.conductivity` | Conductivity of a material that is not in the library, with cp and density | W/(m K) |  |
 | `uncooled.cp` | Another material: heat capacity, J/(kg K) |  |  |
 | `uncooled.density` | Another material: density, kg/m3 |  |  |
 | `uncooled.burn` | Burn time, s (heat sink and ablative) | s | `5` |

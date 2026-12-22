@@ -14,7 +14,7 @@ A model can pass the first and fail the second. No constant in the software has 
 
 <figure markdown>
 ![Predicted divided by measured for every model with test data, grouped by stage](../img/figures/validation.svg){.diagram}
-<figcaption>Every comparison with measurements that the repository holds. A bar covers the 10th to 90th percentile of the points, or the full range when there are fewer than 20. The dot is the median. A red cross marks a model that failed and should not be used for a design.</figcaption>
+<figcaption>Comparisons with measurements, grouped by stage. The [copper chamber](copper-chamber-tests.md), [printed channels](printed-channel-friction.md), [delivered thrust coefficient](performance-checks.md), [gas at the wall](../models/injector-wall-mixture.md) and [side loads](../models/nozzle-separation.md#side-loads) are not in the plot. A bar covers the 10th to 90th percentile of the points, or the full range when there are fewer than 20. The dot is the median. A red cross marks a model that failed and should not be used for a design.</figcaption>
 </figure>
 
 A model that agrees with its data sits on the line at 1. The scale is logarithmic, so twice too high and twice too low are the same distance from the line.
@@ -87,7 +87,7 @@ These results have no measured data behind them. The software marks them UNVALID
 - Life, proof and burst of a printed IN718 chamber.
 - Chug limits and high-frequency stability for LOx and IPA.
 - Injector elements other than the coaxial swirl element.
-- Side loads and thrust with a separated nozzle.
+- Thrust with a separated nozzle, and side loads of a small rocket engine. Three small test nozzles were compared and the published screen failed.
 - Decomposition and coking of IPA in the jacket.
 - Critical heat flux of IPA. The correlation was fitted to ethanol and has only been compared with the data it came from.
 
@@ -99,11 +99,11 @@ These results have no measured data behind them. The software marks them UNVALID
 | Hottest point of the wall | 2-D finite elements on a ring section | the march reads 28 K low on the demo engine and up to 80 K low on the examples | [Wall in two dimensions](wall-2d-conduction.md) |
 | Stress on the hot face at the throat | 2-D finite elements | the check reads 6 % low | [Wall in two dimensions](wall-2d-conduction.md) |
 | Injector sizes and feed pressures | separate script | equal to the printed digits | [Injector results by hand](../models/injector-checks.md) |
-| Limits of repeated yielding | exact Bree diagram | within 2.8 % | [Repeated fires](cyclic-fea.md) |
+| Limits of repeated yielding | exact Bree diagram | growth within 1.8 %, yielding back and forth within 2.8 % | [Repeated fires](cyclic-fea.md) |
 | Flow split between channels | OpenFOAM | within 1.8 % for every branch, against a limit of 1.5 % | [Manifold CFD](manifold-cfd-results.md) |
 | Pressure lost in a manifold | OpenFOAM | the CFD is 3.8 to 5.7 % above on one ring, outside its limit, and 1.9 to 3.1 % on another | [Manifold CFD](manifold-cfd-results.md) |
 
-[Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.
+[Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up and 5 differ for a stated reason.
 
 ## Removed results
 

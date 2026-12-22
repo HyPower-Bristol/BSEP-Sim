@@ -44,7 +44,7 @@ class ExternalCircuit(_M):
     # holes, pintle ports and annuli
     hole_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
     hole_length: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")
-    hole_count: int | None = Field(None, ge=1, le=PORTS_MAX, description="ports round a pintle")
+    hole_count: int | None = Field(None, ge=1, le=PORTS_MAX, description="number of holes, or ports round a pintle")
     slot_width: float | None = Field(None, gt=0, le=SIZE_MAX, description="pintle slot width round the circumference, m")
     slot_height: float | None = Field(None, gt=0, le=SIZE_MAX, description="pintle slot or gap height across the flow, m")
     annulus_inner_diameter: float | None = Field(None, gt=0, le=SIZE_MAX, description="m")

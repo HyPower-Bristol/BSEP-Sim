@@ -43,7 +43,7 @@ Run every command after the first from the `BSEP-Sim` folder.
     .venv/bin/pip install -e ".[ui,desktop,docs,dev]"
     ```
 
-4. Build the wiki that the app opens from its Help menu. This takes about 10 seconds.
+4. Build the wiki that the app opens from its Help menu. This takes 5 to 10 seconds.
 
     ```bash
     .venv/bin/mkdocs build
@@ -110,4 +110,4 @@ The wiki pages are built with MkDocs into `site/`. After pulling new docs, build
 | Mac, Apple silicon (M2), Python 3.12 | Works: install, `bsep app`, the window and the server (2026-12-18) |
 | Windows 10/11 | Not checked yet: CoolProp, rocketcea and feos wheels, and the app window |
 | Mac, Intel | Not checked yet |
-| Linux, x86, Python 3.12 | Works: install, wiki, commands, and `bsep serve` with a browser (2026-12-22). `bsep app` needs GTK or Qt, see below |
+| Linux, x86, Python 3.12 | Works: install, wiki, commands, and `bsep serve` with a browser (2026-12-22). `bsep app` needs GTK or Qt, see [Linux](#linux) |

@@ -4,7 +4,7 @@ The app takes an engine from a thrust and a propellant pair to a part you can ma
 
 <figure markdown>
 ![Chart of which stage uses the results of which other stage](../img/diagrams/stage-links.svg){.diagram}
-<figcaption>Read along a row to see which stages use its results. Changing an input on a stage recalculates every stage marked in its row.</figcaption>
+<figcaption>Read along a row to see which stages use its results. A change also recalculates the stages that depend on those.</figcaption>
 </figure>
 
 New users should start with the [design walkthrough](walkthrough.md).

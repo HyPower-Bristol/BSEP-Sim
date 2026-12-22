@@ -37,7 +37,7 @@ This one number has a large effect. It scales the specific impulse directly, and
 | 0.93 | 226.0 s | 1,164 K |
 | 0.96 | 233.3 s | 1,215 K |
 
-A high value flatters the performance and is hard on the wall. Use the value you hope for when you check the cooling, and a lower one when you check the thrust. The [injector efficiency model](../models/injector-cstar-model.md) predicted 0.976 to 0.992 for four fires of Engine 4 that measured 0.61 to 0.73, so do not use it to choose this input.
+A high value flatters the performance and is hard on the wall. Use the value you hope for when you check the cooling, and a lower one when you check the thrust. The [injector efficiency model](../models/injector-cstar-model.md) was far too high on both fires it could be scored against, so do not use it to choose this input.
 
 ## Results
 
@@ -69,7 +69,7 @@ A high value flatters the performance and is hard on the wall. Use the value you
 
 | You see | Cause | What to do |
 |---|---|---|
-| Amber triangle, "Flag" | part of the result is unvalidated | read the list under **Warnings** on the Results tab. Changing inputs does not clear it |
+| Amber triangle, "Check: Throat Cd 0.9946 is not validated" | part of the result is unvalidated | read the list under **Warnings** on the Results tab. Changing inputs does not clear it |
 | Needs input | a field is empty or was rejected | the field is red with the reason under it. Nitrous oxide needs an oxidiser temperature |
 | "CEA returned no solution" | the mixture is too lean or too rich to burn | move O/F towards the range of the sweep |
 | Hot wall over its limit | gas too hot, or too little fuel for the jacket | see below |
@@ -91,7 +91,7 @@ Lowering the chamber pressure also helps, by less. At 30 bar the wall is at 1,11
 ```bash
 bsep check configs/demo_3kN_40bar.yaml     # validate the file
 bsep run configs/demo_3kN_40bar.yaml       # all stages, writes runs/demo_3kN_40bar/
-bsep sweep configs/demo_3kN_40bar.yaml     # ideal performance grid over O/F, pressure and area ratio
+bsep sweep configs/demo_3kN_40bar.yaml --of 1.0:2.0:6 --pc 20:40:3 --eps 4 6 8   # ideal performance grid
 ```
 
 ```yaml

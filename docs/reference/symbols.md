@@ -4,17 +4,17 @@ Theory pages define their own symbols beside the equations. This page collects t
 
 ## Quantities
 
-| Symbol | Meaning | Unit in files | Name in results |
+| Symbol | Meaning | Unit in files | Name in files |
 |---|---|---|---|
 | \(p_c\) | chamber pressure at the injector end | Pa | `pc` |
 | \(O/F\) | oxidiser to fuel mass ratio | none | `of` |
 | \(c^*\) | characteristic velocity | m/s | `cstar` |
 | \(\eta_{c^*}\) | c\* efficiency, delivered over ideal | none | `eta_cstar` |
 | \(I_{sp}\) | specific impulse | s | `isp_sl`, `isp_sl_delivered` |
-| \(C_F\) | thrust coefficient | none | |
+| \(C_F\) | thrust coefficient | none | `cf_amb`, `cf_sl_delivered` |
 | \(\varepsilon\) | nozzle exit area over throat area | none | `eps` |
-| \(L^*\) | chamber volume over throat area | m | `l_star` |
-| \(D_t\), \(A_t\) | throat diameter and area | m, m² | |
+| \(L^*\) | chamber volume over throat area | m | `l_star`, `l_star_m` |
+| \(D_t\), \(A_t\) | throat diameter and area | mm, m² | `d_t_mm` for the diameter |
 | \(\dot m\) | mass flow | kg/s | `mdot_fuel`, `mdot_ox` |
 | \(q\) | heat flux into the wall | W/m² | `q`, `q_max` |
 | \(h_g\), \(h_c\) | gas-side and coolant-side heat transfer coefficient | W/(m² K) | `h_c` |
@@ -26,7 +26,7 @@ Theory pages define their own symbols beside the equations. This page collects t
 | \(R_a\) | average surface roughness | m | `ra` |
 | \(x\) | distance from the throat, positive towards the exit | m | `x` |
 
-Config and result files use SI units. The app shows bar and millimetres by default, and **Tools** changes that. Pressures are absolute in the app and in files unless marked bar(g).
+Design files use SI units. A result name that ends in a unit, such as `d_t_mm`, is in that unit. The app shows bar and millimetres by default, and **Tools** changes that. Pressures are absolute in the app and in files unless marked bar(g).
 
 ## Abbreviations
 

@@ -353,7 +353,7 @@ def cases():
         ("injector", "Flow area", "Engine 4 hot fires", M + "injector-swirl.md", 1 + ecda[ecda.scored].resid_friction_pct / 100, 0),
         ("injector", "Spray angle, free surface", "water, atmospheric", M + "injector-swirl.md", list(ang.angle_predicted_full_deg / ang.angle_measured_full_deg) + list((ken.angle_model / ken.angle_meas)[:1]), 1),
         ("injector", "Spray angle, exit", "water, atmospheric", M + "injector-swirl.md", list(ang.exit_angle_full_deg_added_20261212 / ang.angle_measured_full_deg) + list((ken.angle_exit_model / ken.angle_meas)[:1]), 0),
-        ("injector", "c* efficiency", "Engine 4 hot fires", M + "injector-cstar-model.md", cs.eta_pred / cs.eta_meas, 1),
+        ("injector", "c* efficiency", "Engine 4 hot fires", M + "injector-cstar-model.md", (cs.eta_pred / cs.eta_meas)[cs.scored], 1),
         ("injector", "Acoustic frequencies", "published test chambers", M + "stability.md", ac.f_pred / ac.f_meas, 0),
         ("vehicle", "Centre of pressure", "wind tunnel, sounding rocket", M + "flight.md", cp.pred_alpha0 / cp.data, 0),
         ("vehicle", "Axial force", "wind tunnel, sounding rocket", M + "flight.md", ca.pred_alpha0 / ca.data, 0),

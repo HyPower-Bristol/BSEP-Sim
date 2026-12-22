@@ -74,7 +74,7 @@ Press **Next**. The nozzle stage draws the contour and plots Mach number, wall p
 
 The throat is 25.21 mm across and the area ratio is 6. The exit pressure is 0.90 bar, a little below the air outside. It is 2.72 times the pressure at which the flow would leave the wall, so the nozzle runs full.
 
-Press **Next** again for the material. The liner is IN718. Its strength data end at 1,255 K, so the design uses that as its hot-wall limit. If you change the liner, the limit held for the new material applies. A material without one reads **NOT CHECKED** until you enter a limit.
+Press **Next** again for the material. The liner is IN718. Its strength data end at 1,255 K, so the design uses that as its hot-wall limit. If you change the liner, the limit held for the new material applies, unless the design has a stricter one of its own. A material without one reads **not checked** until the design file gives a limit that names this material. [Material](material.md) shows how.
 
 !!! note "Not checked"
     Separation in engines this small. The rule comes from larger nozzles.

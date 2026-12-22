@@ -75,6 +75,6 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
-| `bsep ui` | starts the older interface |
+| `bsep ui` | starts the oldest interface, which will be removed |
 
 [Design file](design-file.md) lists the fields that a design can have.

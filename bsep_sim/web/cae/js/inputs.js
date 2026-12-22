@@ -18,8 +18,8 @@
     nozzle: [
       { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour', hide: () => isFile() },
       { k: 'contr', lab: 'Contraction ratio', path: 'chamber.contraction', kind: '', wk: 'contour', hide: () => isFile() }, { k: 'pam', lab: 'Ambient pressure', path: 'operating.p_amb', kind: 'P', wk: 'separation', basis: 'abs' },
-      { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() },
-      { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() },
+      { k: 'div', lab: 'Nozzle shape', path: 'chamber.divergent', type: 'choice', wk: 'moc', hide: () => isFile() }, { k: 'tn', lab: 'Bell start angle', path: 'chamber.theta_n_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() }, { k: 'alp', lab: 'Cone half angle', path: 'chamber.alpha_deg', kind: '', unit: '°', wk: 'moc', hide: () => isFile() || !isCone() },
+      { k: 'te', lab: 'Bell exit angle', path: 'chamber.theta_e_deg', kind: '', unit: '°', wk: 'bell-angles', hide: () => isFile() || isTic() || isChart() || isCone() },
       { k: 'tnc', lab: 'Bell start angle, chart', solved: 'moc', perf: 'bell_theta_n_deg', unit: '°', dp: 1, wk: 'bell-angles', hide: () => !isChart() }, { k: 'tec', lab: 'Bell exit angle, chart', solved: 'moc', perf: 'bell_theta_e_deg', unit: '°', dp: 1, wk: 'bell-angles', hide: () => !isChart() },
       { k: 'mta', lab: 'Throat arc angle', solved: 'moc', perf: 'moc_theta_arc_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isTic() }, { k: 'mld', lab: 'Divergence λ, MOC', solved: 'moc', perf: 'moc_lambda_div', unit: '', dp: 4, wk: 'moc', hide: () => !isTic() }, { k: 'mmd', lab: 'Design exit Mach', solved: 'moc', perf: 'moc_mach_design', unit: '', dp: 3, wk: 'moc', hide: () => !isTic() || isToc() }, { k: 'mte', lab: 'Exit wall angle', solved: 'moc', perf: 'moc_theta_exit_deg', unit: '°', dp: 2, wk: 'moc', hide: () => !isToc() }, { k: 'lf', lab: 'Bell length', path: 'chamber.l_frac', kind: '', wk: 'delivered', hide: () => isFile() },
       { k: 'tc', lab: 'Convergent angle', path: 'chamber.theta_conv_deg', kind: '', unit: '°', wk: 'contour', hide: () => isFile() }],
@@ -81,6 +81,7 @@
   const limitOf = r => { const t = engine.s.t1, l = t && t.limit_defs && t.limit_defs[r.limit]; return l || null; };
   const chamber = () => (engine.cfg || {}).chamber || {}, isToc = () => !chamber().contour_xr && chamber().divergent === 'toc', isTic = () => !chamber().contour_xr && (isToc() || chamber().divergent === 'tic');
   const isFile = () => !!chamber().contour_xr;
+  const isCone = () => chamber().divergent === 'cone';
   const isChart = () => { const c = chamber(); return !c.contour_xr && c.divergent === 'parabola' && c.theta_n_deg == null && c.theta_e_deg == null; };
   const solvedOf = r => { const t2 = engine.s.t2; return t2 && t2.summary ? t2.summary[r.solved] : null; };
 

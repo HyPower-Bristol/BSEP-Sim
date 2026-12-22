@@ -24,7 +24,8 @@ Measurements from other people's rigs that are open to use. Those marked as used
 
 | Source | What was measured | Used |
 |---|---|---|
-| [@back1965convective] | heat flux and wall pressure on a cooled nozzle, heated air, 48 runs | [Bartz](../models/heat-gas-side.md#validation), [boundary layer](gas-wall-validation.md), [CFD](gas-side-cfd.md) |
+| [@back1965convective] | heat flux and wall pressure on a cooled nozzle, heated air, 44 runs | [Bartz](../models/heat-gas-side.md#validation), [boundary layer](gas-wall-validation.md), [CFD](gas-side-cfd.md) |
+| [@masters1988high] | throat heat flux of a copper chamber burning LOx and RP-1 | [Copper chambers](copper-chamber-tests.md) |
 | [@schoenman1983combustion] | heat flux in a chamber burning LOx and ethanol | [Bartz](bartz-calorimeter.md) |
 | [@boldman1970heat] | heat transfer on smooth and sandblasted nozzle walls | [CFD](gas-side-cfd.md#rough-walls), smooth wall failed |
 | [Boldman 1966](https://ntrs.nasa.gov/citations/19660010301) | boundary layer in a nozzle with a controlled inlet | no |
@@ -35,12 +36,13 @@ Measurements from other people's rigs that are open to use. Those marked as used
 
 | Source | What was measured | Used |
 |---|---|---|
+| [@gradl2025directed] | pressure drop of 45 printed channels with water | [Printed channels](printed-channel-friction.md) |
 | [Fagherazzi 2023](https://www.mdpi.com/2226-4310/10/4/403) | printed nozzle cooled with water, hot fires | no |
 | [Sturgis and Mudawar 1999](https://engineering.purdue.edu/mudawar/files/articles-all/1999/1999_1.pdf) | heat transfer in a curved rectangular channel | no |
 | [Friedman 1966](https://ntrs.nasa.gov/citations/19660011645) | hydrogen in a heated tube near its critical pressure | no |
 | [RP-1 tube, NASA Glenn](https://ntrs.nasa.gov/citations/20050204031) | wall temperature and pressure drop with a hydrocarbon | no |
 
-The first one would help most, because it is a printed nozzle and the properties of water are well known.
+The printed nozzle of Fagherazzi would help most, because its channels are real ones and the properties of water are well known.
 
 ## Chambers fired to failure
 
@@ -49,7 +51,7 @@ The first one would help most, because it is a printed nozzle and the properties
 | [Quentmeyer 1977](https://ntrs.nasa.gov/citations/19770024295) | 22 chambers with copper-alloy liners, hydrogen and oxygen at 41 bar, 54 MW/m² at the throat | cracked at the throat after 58 to 944 fires. One lasted 2,044 without a crack |
 | [Hannum and Price 1981](https://ntrs.nasa.gov/citations/19810011648) | five chambers with three alloys, 60 channels, 41 bar | cracked after 154 to 301 fires |
 
-The liner got thinner with every fire, bulged into the chamber and tore. The number of fires did not follow from strain tests on bars, so do not use these as a simple fatigue curve. The tables are in `data/verification/external_benchmarks/`. The [repeated-fire model](cyclic-fea.md) has not been run on them.
+The liner got thinner with every fire, bulged into the chamber and tore. The [thinning method](../models/structures-chamber.md#thinning) was compared with 14 of the first set, whose lives its authors knew. The lowest life of that set is hard to read in the scan. It is 58 here and 56 in the data of that comparison. The number of fires did not follow from strain tests on bars, so do not use these as a simple fatigue curve. The tables are in `data/verification/external_benchmarks/`. The [repeated-fire model](cyclic-fea.md) has not been run on them.
 
 ## Plume, manifold and injector
 

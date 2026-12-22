@@ -1,7 +1,7 @@
 ---
 facts:
   Compares: Results of the software with one to a few lines of textbook formula
-  Count: "71 results. 66 line up, 4 differ for a stated reason, 1 not explained"
+  Count: "71 results. 66 line up, 5 differ for a stated reason, 0 not explained"
   Command line: "`bsep handcalc my_engine.yaml --out hand.csv`"
   Code: "`bsep_sim/validation/handcalc.py`, tests in `tests/test_handcalc.py`"
 ---
@@ -21,7 +21,7 @@ The engine is the demo engine and the vehicle is the example rocket. The transie
 
 ## Does not line up
 
-- Flow field (2-D Euler), Throat discharge coefficient. By hand 0.9896, software 0.9941. No reason is known.
+None.
 
 ## Performance
 
@@ -240,11 +240,15 @@ The engine is the demo engine and the vehicle is the example rocket. The transie
 | Quantity | Formula | By hand | Software | Ratio | Result |
 |---|---|---:|---:|---:|---|
 | Mass flow | mdot = p0 At sqrt(g/(R T0)) (2/(g+1))^((g+1)/(2(g-1))) | 1.327 kg/s | 1.319 kg/s | 1.006 | lines up |
-| Throat discharge coefficient | Cd = 1 - (g+1)/(96 R^2),  R = throat curvature radius / r_t | 0.9896 | 0.9941 | 0.996 | does not line up |
+| Throat discharge coefficient | Cd = 1 - (g+1)/(96 R^2),  R = throat curvature radius / r_t | 0.9896 | 0.9941 | 0.996 | explained difference |
 | Vacuum thrust | F = Cf_vac p0 At,  Cf from the isentropic relation (Sutton 3-30) | 3276 N | 3246 N | 1.009 | lines up |
 | Ambient thrust | F = (Cf_vac - pa/p0 eps) p0 At | 2976 N | 2943 N | 1.011 | lines up |
 | Mean exit pressure | pe = p0 (1 + (g-1)/2 M_e^2)^(-g/(g-1)) | 9.15e+04 Pa | 9.437e+04 Pa | 0.970 | lines up |
 | Mean exit Mach number | A/A\* = (1/M)[2/(g+1)(1+(g-1)/2 M^2)]^((g+1)/(2(g-1))) | 2.993 | 3.008 | 0.995 | lines up |
+
+Reasons for the differences:
+
+- Throat discharge coefficient: the leading term in R is too coarse at R = 1.5. The form in 1 + R of the Nozzle section is inside the band
 
 <details><summary>Inputs and expected closeness</summary>
 

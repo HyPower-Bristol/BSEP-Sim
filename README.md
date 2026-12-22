@@ -13,7 +13,7 @@ This is an alpha release. Interfaces and results can change between releases, an
 The wiki is at <https://hypower-bristol.github.io/BSEP-Sim/>. New users should start with the
 [design walkthrough](https://hypower-bristol.github.io/BSEP-Sim/guide/walkthrough/), which goes from a fresh install to a
 finished design report. The wiki also has a user guide, one page per model with its equations, sources and validation, and
-the feature status. Its source is [docs/index.md](docs/index.md), and the same pages open inside the app from the Wiki button and from any number on screen.
+the feature status. Its source is [docs/index.md](docs/index.md), and the same pages open inside the app from the Help menu and from any number on screen.
 
 ![The app at the cooling stage: the demo engine's jacket in 3-D, coloured by hot-wall temperature](docs/img/readme/app_cooling_3d.png)
 
@@ -36,13 +36,13 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 3 | 8 | 1 | 1 |
 | CFD and FEA | 0 | 3 | 1 | 3 | 1 |
-| Cooling and thermal | 1 | 7 | 12 | 4 | 0 |
+| Cooling and thermal | 1 | 7 | 10 | 6 | 0 |
 | Cross-cutting | 0 | 1 | 12 | 11 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 6 | 5 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 9 | 1 | 0 |
-| Engine designer: sizing, contour, performance | 0 | 16 | 6 | 1 | 2 |
-| Injector and stability | 1 | 9 | 4 | 0 | 0 |
-| Learning and basic performance | 0 | 7 | 8 | 2 | 1 |
+| Engine designer: sizing, contour, performance | 0 | 21 | 1 | 1 | 2 |
+| Injector and stability | 1 | 9 | 3 | 1 | 0 |
+| Learning and basic performance | 0 | 11 | 5 | 2 | 0 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 1 | 7 | 2 | 0 |
 | Structures and life | 0 | 5 | 4 | 7 | 1 |
@@ -50,7 +50,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Vehicle and flight | 0 | 7 | 0 | 1 | 0 |
 | Views of results | 0 | 0 | 30 | 5 | 3 |
 | tools/ scripts that should become features | 1 | 2 | 3 | 4 | 0 |
-| **All** | **3** | **77** | **126** | **49** | **13** |
+| **All** | **3** | **86** | **115** | **52** | **12** |
 <!-- status:end -->
 
 ## Install
@@ -82,7 +82,7 @@ pip install -e ".[ui,desktop,docs,dev]"
 mkdocs build
 ```
 
-The last line builds the wiki that the app opens from its Wiki button (about 5 s). The install is editable (`-e`),
+The last line builds the wiki that the app opens from its Help menu (about 5 s). The install is editable (`-e`),
 so changes you make in the clone take effect at once.
 
 This installs the latest version on `main`. To install a release, clone its tag. The releases are listed on the
@@ -194,7 +194,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep cfd` | writes, runs and reads OpenFOAM cases |
 | `bsep schema` | prints the config schema as JSON |
 | `bsep migrate` | upgrades an old design file |
-| `bsep ui` | starts the older interface |
+| `bsep ui` | starts the oldest interface, which will be removed |
 
 Most commands take a design file, as in `bsep run configs/demo_3kN_40bar.yaml`. [docs/reference/commands.md](docs/reference/commands.md) lists the options of each one.
 
@@ -214,7 +214,7 @@ block. Units are SI throughout: Pa, K, m, N, kg/s.
 | `feed` | Feed-pressure budget, and the solved jacket inlet pressure when `p_in: null`. |
 | `structures` | Wall yield, shakedown and LCF screen, steady and at start-up. |
 | `transient` | Start-up and shutdown profile. Without it the report uses the schema-default ramp and says so. |
-| `injector` | Swirl element sizing (LOx/IPA). |
+| `injector` | Sizing of the injector elements, face layout and stability screens. The default is a coaxial swirl element for LOx with IPA or ethanol. |
 | `film` | Fuel film cooling. Unvalidated. |
 
 [docs/reference/design-file.md](docs/reference/design-file.md) lists every field. The UI forms are generated from the same schema. `configs/flight_example.yaml` holds a

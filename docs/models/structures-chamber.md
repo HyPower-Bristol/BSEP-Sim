@@ -151,7 +151,7 @@ structures:
 
 [@nachtigall1974strain] tested wrought IN718 under controlled strain. These data were kept apart, and the constants are the published ones.
 
-| Temperature | Tests | Predicted over measured life | Range |
+| Temperature | Tests | Predicted over measured life, geometric mean | Range |
 |---|---:|---:|---|
 | 300 K | 12 | 0.95 | 0.5 to 2.2 |
 | 78 K | 5 | 0.50 | 0.3 to 0.65 |

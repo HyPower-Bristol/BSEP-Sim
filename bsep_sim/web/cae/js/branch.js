@@ -15,7 +15,7 @@
     '1.4': V('pc of eta', 'sec-sweeps', false, [['sweep', 'Sweeps']]),
     '1.5': V('pc of', 'sec-window', false, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']]),
     '2.1': V('eps pe pam', 'sec-mach sec-wallp sec-side', true, [['perf', 'Expansion'], ['separation', 'Separation'], ['side-load', 'Side load']]),
-    '2.2': V('eps ls contr div tn te tnc tec mta mld mmd mte lf tc', 'sec-contour sec-size', true, [['contour', 'Contour'], ['contour-file', 'Contour from a file'], ['size-limits', 'Size limits']]),
+    '2.2': V('eps ls contr div alp tn te tnc tec mta mld mmd mte lf tc', 'sec-contour sec-size', true, [['contour', 'Contour'], ['contour-file', 'Contour from a file'], ['size-limits', 'Size limits']]),
     '2.3': V('eps div', 'sec-losses', true, [['delivered', 'Delivered values'], ['bl-loss', 'Boundary-layer loss']]),
     '2.4': V('eps pam', 'sec-alt', false, [['perf', 'Performance'], ['separation', 'Separation']]),
     '2.5': V('eps div', 'sec-flow sec-exhaust', false, [['cfd-gas', 'Flow field'], ['exhaust-loads', 'Exhaust on the stand']]),

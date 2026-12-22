@@ -123,7 +123,7 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 | File, Open | lists the examples and your saved designs |
 | File, Save | writes `designs/NAME.yaml`. Examples are read only, so Save asks for a name |
 | File, Export design YAML | downloads the design, to share or run from the command line |
-| File, Export data zip | downloads every table |
+| File, Export data zip | downloads the design, the contour, channel and station tables, and the summary |
 
 The Tools menu changes the units of every number and axis at once, between bar and psi, K and °C, and mm and inches.
 
@@ -133,14 +133,14 @@ A pass or a fail needs a limit to compare with. Limits are saved with the design
 
 - The demo engine has limits for the hot wall, the liner thickness and the smallest channel.
 - A design can name the set `lpbf_in718`, which holds typical limits for a printed IN718 chamber.
-- A design with neither is checked only for spare feed pressure. Everything else reads **No limit set**, and the stage can pass without having been checked.
+- A design with neither is still checked for spare feed pressure and, if it is cooled, against the hot-wall limit and the melting point held for its liner. The print dimensions have no limit then, and the Make stage can pass without having checked them.
 
 An elastic stress above yield is shown as a caution. The hot face of a cooled chamber yields on every fire, and the [Structure stage](guide/structure.md) decides whether that matters.
 
 <a id="wiki"></a>
 ## This wiki in the app
 
-The Help menu opens the wiki beside the engine. **Wiki: this stage** goes to the page for the stage you are on.
+The Help menu opens the wiki beside the engine. **Wiki: this stage** opens the main theory page of the stage you are on.
 
 The wiki has to be built once, and again after an update.
 
