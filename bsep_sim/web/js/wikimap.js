@@ -191,6 +191,7 @@ const WIKIMAP = {
   'nozzle-swap': ['models/nozzle-extension/', 'A different divergent part on the same chamber.'],
   'engine-sequence': ['models/engine-sequence-api/', 'Start-up and shutdown sequence settings.'],
   'fig-anim-export': ['models/figures/#fig-anim-export', 'Saving an animation as a WebM video.'],
+  'st-joints': ['models/structures-joints/#equations', 'Bolts, flange ring, joint separation and O-ring of the chamber joints. UNVALIDATED.'],
   'st-proof-burst': ['models/structures-survival/#1-s10-proof-and-burst', 'Proof and burst pressure of each pressure-bearing member, with the factors and the standard they come from.'],
   'st-buckling': ['models/structures-survival/#2-s11-buckling-under-coolant-over-pressure', 'Liner buckling under coolant over-pressure at start-up, shutdown and steady running.'],
   'st-printed': ['models/structures-survival/#3-s16-printed-lpbf-in718', 'Printed (LPBF) IN718 conditions: strength ratios to the wrought table; missing data listed.'],

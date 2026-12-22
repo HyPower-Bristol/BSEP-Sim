@@ -192,6 +192,7 @@ nav:
       - Structures and mass:
           - Chamber wall stress and life: models/structures-chamber.md
           - Proof, burst, buckling, creep: models/structures-survival.md
+          - Bolted joints and seals: models/structures-joints.md
           - Mass, volumes and purge: models/mass-volumes.md
       - Injector and stability:
           - Swirl element hydraulics: models/injector-swirl.md

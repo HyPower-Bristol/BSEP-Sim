@@ -1,0 +1,245 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Bolted joints of the chamber: bolts, flange ring, separation and O-ring, and the bolts and thickness that would fit (docs/models/structures-joints.md). SI units.
+
+Joint model of NASA TM-106943 (Chambers 1995), with its equation numbers:
+  preload       nominal 0.65 of the bolt's yield load (Eq 3) or T/(K D) from a torque (Eq 1), +- 25 % for a hand torque wrench on a lubricated bolt, less 5 % of the
+                smallest value for relaxation (Eqs 11 to 16), nut factor 0.11 to 0.15 lubricated
+  stiffness     bolt K_b = A E_b/L on the nominal diameter (Eq 32), clamped plates K_j as two cones, phi = K_b/(K_b + K_j) (Eq 29). The report takes 45 degree
+                cones (Eq 33), which read 1.6 to 1.7 times a finite-element solution. 30 degree cones (Shigley) read 1.1 to 1.2 times it. A stiffness that is too
+                high makes the bolt load too small, so the bolts use 30 degrees. Separation and heat use 45, the unsafe side for them
+  bolt load     P_b = P_max + SF n phi P (Eq 17), and at least SF P, which is what the bolt carries once the plates have parted
+  separation    P_min >= 1.4 (1 - n phi) P, 1.4 for pressure joints (Eq 68), plus the load that a gasket needs
+  temperature   preload change K_b K_j/(K_b + K_j) L (e_flange - e_bolt) (Eq 10, with the thermal strains of both)
+The pressure load is p pi/4 D_seal^2, the end load of a closed vessel. It is an upper value for a joint in front of an open nozzle.
+Factors on the pressure: proof 1.5 against yield, burst 2.5 against ultimate (NASA JSC 65828, as in survival.py).
+Flange ring: loose ring under the bolt load at the bolt circle and its reaction at the seal, ASME VIII-1 Appendix 2 factor Y (nozzle/extension_structure.py).
+O-ring: squeeze 8 to 32 % (NASA SP-8119, section 2.5.1.1.1), groove fill below 100 % because rubber does not compress.
+
+Not modelled: prying and rotation of the flange, shear, bending and fatigue of the bolts, uneven heating, leak rate, creep. UNVALIDATED: no joint test is held."""
+from __future__ import annotations
+
+import math
+
+PRELOAD_FRACTION, PRELOAD_SPREAD, RELAXATION = 0.65, 0.25, 0.05
+NUT_FACTOR = (0.11, 0.15)
+SF_SEPARATION = 1.4
+SQUEEZE = (0.08, 0.32)
+HEAD = 1.5                      # bearing diameter of a typical aerospace bolt head over its nominal diameter, TM-106943 page 13
+PITCH = {"M3": 0.5e-3, "M4": 0.7e-3, "M5": 0.8e-3, "M6": 1.0e-3, "M8": 1.25e-3, "M10": 1.5e-3, "M12": 1.75e-3, "M16": 2.0e-3}      # ISO 261 coarse
+PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
+
+
+def tensile_area(d, pitch, k=0.9382):
+    """Tensile stress area of a thread: pi/4 (d - k p)^2, k = 0.9382 for ISO metric threads (ISO 898-1), 0.9743 for inch threads (TM-106943 Eq 4)."""
+    return math.pi / 4.0 * (d - k * pitch) ** 2
+
+
+def joint_stiffness(E, d, L, angle=45.0):
+    """Clamped plates of one bolt, two cones from a head of 1.5 d. 45 degrees is Eq 33."""
+    a = math.tan(math.radians(angle))
+    return math.pi * E * d * a / (2.0 * math.log(5.0 * (a * L + 0.5 * d) / (a * L + 2.5 * d)))
+
+
+def stiffness_factor(Eb, Ej, d, L, angle=45.0):
+    """(phi, K_b, K_j)."""
+    kb, kj = math.pi / 4.0 * d * d * Eb / L, joint_stiffness(Ej, d, L, angle)
+    return kb / (kb + kj), kb, kj
+
+
+def preload(nominal, spread=PRELOAD_SPREAD, relaxation=RELAXATION):
+    """(smallest, largest) preload of one bolt for a nominal value, Eqs 11 to 16: P_min = P (1 - u) - r P_min."""
+    return nominal * (1.0 - spread) / (1.0 + relaxation), nominal * (1.0 + spread)
+
+
+def torque_preload(T, d, spread=PRELOAD_SPREAD, relaxation=RELAXATION, nut=NUT_FACTOR):
+    """(smallest, largest) preload for a torque, with the nut factor at the end that is worse for each."""
+    return preload(T / (nut[1] * d), spread, relaxation)[0], preload(T / (nut[0] * d), spread, relaxation)[1]
+
+
+def ring_thickness(W, d_bc, d_reaction, d_in, d_out, allow):
+    """Thickness at which the ring stress of flange_ring_stress equals `allow`."""
+    from bsep_sim.nozzle.extension_structure import flange_ring_stress
+    return math.sqrt(flange_ring_stress(W, d_bc, d_reaction, d_in, d_out, 1.0) / allow)
+
+
+def _row(id, label, status, margin=None, value=None, limit=None, unit="", why=""):
+    return dict(id=id, label=label, status=status, margin=margin, value=value, limit=limit, unit=unit, why=why)
+
+
+def _ms(id, label, limit, value, unit, why=""):
+    m = limit / value - 1.0 if value > 0 else math.inf
+    return _row(id, label, PASS if m >= 0 else FAIL, m, value, limit, unit, why)
+
+
+def _strain(cfg, name, T, T0):
+    """Free thermal strain from T0 to T of a named material or an IN718 condition."""
+    from bsep_sim.materials import registry
+    from bsep_sim.nozzle.extension_structure import expansion
+    m = registry.get(name)
+    return expansion(m, T) - expansion(m, T0)
+
+
+def check(j, *, p, Sy, Eb, Ej, n=None, bolt=None, t=None, proof=1.5, burst=2.5, dstrain=None, hot=""):
+    """One joint at gauge pressure p. j: config Joint. Sy(T): flange yield. dstrain: thermal strain of the flange less that of the bolt, None = not given.
+    n, bolt, t replace the joint's own values (sizing). -> dict(values, rows)."""
+    n, bolt = n or j.n_bolts, bolt or j.bolt
+    d, A = float(bolt[1:]) * 1e-3, tensile_area(float(bolt[1:]) * 1e-3, PITCH[bolt])
+    t1 = t or j.thickness
+    L = t1 + (j.mate_thickness or t1)
+    phi, kb, kj = stiffness_factor(Eb, Ej, d, L)
+    phi_bolt = stiffness_factor(Eb, Ej, d, L, 30.0)[0]
+    lo, hi = torque_preload(j.torque, d, j.preload_spread) if j.torque else preload(j.preload_fraction * j.bolt_yield * A, j.preload_spread)
+    cold = (lo, hi)
+    if dstrain is not None:
+        dP = kb * kj / (kb + kj) * L * dstrain
+        lo, hi = lo + min(dP, 0.0), hi + max(dP, 0.0)
+    F = p * math.pi / 4.0 * j.seal_diameter ** 2 / n
+    q, qs = j.load_plane * phi_bolt, j.load_plane * phi
+    rows, y, u = [], j.bolt_yield * A, j.bolt_uts * A
+    rows.append(_ms("bolt_yield", "Bolt, yield at proof pressure", y, max(hi + proof * q * F, proof * F), "N"))
+    rows.append(_ms("bolt_ultimate", "Bolt, ultimate at burst pressure", u, max(hi + burst * q * F, burst * F), "N"))
+    need = SF_SEPARATION * (1.0 - qs) * F
+    if j.gasket_load is None:
+        short = lo < need
+        rows.append(_row("separation", "Joint stays closed", FAIL if short else NOT, lo / need - 1.0 if short else None, need, lo, "N",
+                         "" if short else "the seal load is not given (gasket_load, 0 for an O-ring in a groove)"))
+    else:
+        rows.append(_ms("separation", "Joint stays closed", max(lo, 0.0), need + j.gasket_load / n, "N", "" if lo > 0 else "the bolts are slack when hot"))
+    rows.append(_row("temperature", "Preload change when hot", PASS if dstrain is not None else NOT, why="" if dstrain is not None else "T_flange and T_bolt are not given, so the margins are those of a cold joint"))
+    if hot:
+        rows[-1].update(status=NOT, why=hot)
+    from bsep_sim.nozzle.extension_structure import flange_ring_stress
+    W = n * max(hi + proof * q * F, proof * F)
+    s = flange_ring_stress(W, j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, min(t1, j.mate_thickness or t1))
+    rows.append(_ms("flange", "Flange ring, yield at proof pressure", Sy, s, "Pa"))
+    rows.append(_ms("spacing", "Bolt heads fit round the circle", math.pi * j.bolt_circle, n * HEAD * d, "m"))
+    edge = min(j.outer_diameter - j.bolt_circle, j.bolt_circle - j.seal_diameter)
+    rows.append(_ms("edge", "Bolt heads fit between seal and rim", edge, HEAD * d, "m"))
+    return dict(rows=rows + o_ring(j), bolt=bolt, n=n, d=d, area=A, thickness=t1, grip=L, phi=phi, phi_bolt=phi_bolt, kb=kb, kj=kj, preload_min=lo, preload_max=hi, preload_cold=cold, load_per_bolt=F, end_load=F * n,
+                clamp_load=W, ring_stress=s, need=need)
+
+
+def o_ring(j):
+    """Squeeze, groove fill and temperature of the O-ring."""
+    o = j.o_ring
+    if o is None:
+        return [_row("seal", "Seal", NOT, why="no O-ring groove is given")]
+    s, fill = 1.0 - o.groove_depth / o.section, math.pi / 4.0 * o.section ** 2 / (o.groove_depth * o.groove_width)
+    ok = SQUEEZE[0] <= s <= SQUEEZE[1]
+    rows = [_row("squeeze", "O-ring squeeze", PASS if ok else FAIL, min(s / SQUEEZE[0], SQUEEZE[1] / s if s > 0 else 0.0) - 1.0, s, SQUEEZE[0] if s < SQUEEZE[0] else SQUEEZE[1], "-", "range 8 to 32 %"),
+            _ms("fill", "O-ring fits its groove", 1.0, fill, "-")]
+    T, lim = j.T_seal or j.T_flange, o.T_max
+    rows.append(_row("seal_T", "O-ring temperature", NOT, why="give T_seal (or T_flange) and the o_ring T_max of its supplier") if T is None or lim is None else _ms("seal_T", "O-ring temperature", lim, T, "K"))
+    return rows
+
+
+def status(rows):
+    s = [r["status"] for r in rows]
+    return FAIL if FAIL in s else NOT if NOT in s else PASS
+
+
+def size(j, **kw):
+    """For every bolt size the smallest number of bolts, in steps of 2 from 4, and the thickness that pass. -> rows. A size that cannot is listed with the check that stops it."""
+    out = []
+    for bolt in PITCH:
+        d = float(bolt[1:]) * 1e-3
+        best, why = None, ""
+        for n in range(4, int(math.pi * j.bolt_circle / (HEAD * d)) + 1, 2):
+            t = j.thickness or 2.0 * d
+            for _ in range(30):                                  # the grip changes the stiffness, the stiffness the bolt load, the load the thickness
+                r = check(j, n=n, bolt=bolt, t=t, **kw)
+                t_new = max(ring_thickness(r["clamp_load"], j.bolt_circle, j.seal_diameter, j.bore, j.outer_diameter, kw["Sy"]), 1e-4)
+                done, t = abs(t_new - t) < 1e-7, t_new
+                if done:
+                    break
+            t *= 1.0 + 1e-4
+            r = check(j, n=n, bolt=bolt, t=t, **kw)
+            bad = [x for x in r["rows"] if x["status"] == FAIL and x["id"] not in ("squeeze", "fill", "seal_T")]
+            if not bad:
+                best = r
+                break
+            why = bad[0]["label"]
+            if bad[0]["id"] == "edge":
+                break
+        out.append(dict(bolt=bolt, n=best["n"], thickness=best["thickness"], clamp_load=best["clamp_load"], why="") if best else
+                   dict(bolt=bolt, n=None, thickness=None, clamp_load=None, why=why or "fewer than 4 bolts fit"))
+    return out
+
+
+def of(res):
+    """Every joint of an analysed engine: [dict(name, status, rows, sizes, ...)]. Empty when the config has none."""
+    from bsep_sim.materials import registry
+    from bsep_sim.structures import survival as sv
+    cfg = res.config
+    s = cfg.structures
+    if s is None or not s.joints:
+        return []
+    P, amb, out = sv.Props(cfg, s.printed), cfg.operating.p_amb, []
+    f = sv.FACTORS["component"]
+    kw0 = dict(proof=s.proof_factor or f[0], burst=s.burst_factor or f[1])
+    for j in s.joints:
+        p, basis = (j.pressure, "given") if j.pressure is not None else (s.meop_g, "structures.meop_g") if s.meop_g is not None else \
+            (cfg.feed.p_fuel_delivery - amb, "fuel delivery pressure, the highest the jacket can see") if cfg.feed is not None else (None, "")
+        if p is None:
+            out.append(dict(name=j.label, status=NOT, rows=[_row("pressure", "Pressure", NOT, why="give pressure, structures.meop_g or a feed block")], sizes=[], pressure=None, basis=basis))
+            continue
+        Tf, Tb, ds, hot = j.T_flange or s.T_start, j.T_bolt or s.T_start, None, ""
+        if j.T_flange is not None and j.T_bolt is not None:
+            try:
+                ds = _strain(cfg, cfg.liner, Tf, s.T_start) - _strain(cfg, j.bolt_material, Tb, s.T_start)
+            except (registry.NoData, ValueError) as e:
+                hot = str(e)
+        Eb = registry.get(j.bolt_material).E(Tb)
+        kw = dict(kw0, p=p, Sy=P.Sy(Tf), Eb=Eb, Ej=P.E(Tf), dstrain=ds, hot=hot)
+        sizes = size(j, **kw)
+        r = dict(name=j.label, pressure=p, basis=basis, sizes=sizes, Sy=kw["Sy"], T_flange=Tf, T_bolt=Tb)
+        if j.n_bolts and j.bolt and j.thickness:
+            r.update(check(j, **kw))
+        else:
+            r["rows"] = [_row("joint", "Joint", NOT, why="give bolt, n_bolts and thickness to check a joint. The sizes that pass are listed")]
+        r["status"] = status(r["rows"])
+        out.append(r)
+    return out
+
+
+def flags(joints):
+    out = []
+    for j in joints:
+        bad = [r for r in j["rows"] if r["status"] == FAIL]
+        gone = [r for r in j["rows"] if r["status"] == NOT]
+        if bad:
+            out.append(f"JOINT {j['name']}: FAIL, " + ", ".join(f"{r['label'].lower()} margin {r['margin']:+.2f}" for r in bad))
+        if gone:
+            out.append(f"JOINT {j['name']}: NOT CHECKED, " + ", ".join(f"{r['label'].lower()} ({r['why']})" for r in gone))
+    return out
+
+
+def add_cli(sub):
+    p = sub.add_parser("joints", help="bolts, flange thickness, joint separation and O-ring of the chamber joints (docs/models/structures-joints.md)")
+    p.add_argument("config", help="design file with a structures.joints list")
+    p.add_argument("-o", "--out", default=None, help="also write the checks as CSV")
+
+
+def run_cli(a, cfg):
+    from bsep_sim.engine.analysis import analyze
+    if cfg.structures is None or not cfg.structures.joints:
+        raise ValueError("the design has no structures.joints list")
+    out = of(analyze(cfg.model_copy(update=dict(transient=None, losses=None)), run_regen=False))
+    for j in out:
+        print(f"\n{j['name']}: {j['status']}" + ("" if j["pressure"] is None else f"\n  pressure {j['pressure'] / 1e5:.1f} bar gauge ({j['basis']})"))
+        if "phi" in j:
+            print(f"  {j['n']} x {j['bolt']}, preload {j['preload_min'] / 1e3:.2f} to {j['preload_max'] / 1e3:.2f} kN a bolt, pressure load {j['load_per_bolt'] / 1e3:.2f} kN a bolt, {100 * j['phi_bolt']:.0f} % of it on the bolt if it acts under the head")
+        for r in j["rows"]:
+            print(f"  {r['status']:<12} {r['label']:<38} " + (f"margin {r['margin']:+.2f}" if r["margin"] is not None else r["why"]))
+        if j["sizes"]:
+            print("  smallest that passes:  " + ", ".join(f"{s['n']} x {s['bolt']} with {1e3 * s['thickness']:.1f} mm" for s in j["sizes"] if s["n"]))
+    print("\nUNVALIDATED: no joint test is held")
+    if a.out:
+        import csv
+        with open(a.out, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["joint", "check", "status", "margin", "value", "limit", "unit", "why"])
+            w.writerows([j["name"], r["label"], r["status"], r["margin"], r["value"], r["limit"], r["unit"], r["why"]] for j in out for r in j["rows"])
+        print(f"written to {a.out}")
+    return 1 if any(j["status"] == FAIL for j in out) else 0

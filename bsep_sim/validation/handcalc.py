@@ -583,6 +583,7 @@ def engine_checks(res) -> list[HandCheck]:
     out += _section(_uncooled, res)
     out += _section(_fault_and_coating, res)
     out += _section(_survival, res)
+    out += _section(_joints, res)
     out += _section(_injector_face, res)
     return out
 
@@ -1349,6 +1350,31 @@ def _injector_face(res):
                        {"q Bartz": _v(qB / 1e6, "MW/m2"), "mean face T (by area)": _v(Tf, "K"), "fuel rise": _v(dT, "K")}, 0.51 * qB / 1e6, q / 1e6, "MW/m2",
                        "Within 3 %: Bartz by hand at one mean temperature.", (0.97, 1.03)))
     return out
+
+
+def _joints(res):
+    """First checked joint by another route: end load from a pressure in bar and an area in cm2, plates by summing thin slices of the 30 degree cones, ring by thin-ring bending."""
+    j = next((x for x in getattr(res, "joints", None) or [] if "phi" in x), None)
+    if j is None:
+        return []
+    c = next(x for x in res.config.structures.joints if x.label == j["name"])
+    S, d, L = "Joints", j["d"], j["grip"]
+    F = 10.0 * (j["pressure"] / 1e5) * math.pi / 4.0 * (100.0 * c.seal_diameter) ** 2 / j["n"]
+    ring = (c.outer_diameter - c.bore) / 2.0
+    M = j["clamp_load"] / (2.0 * math.pi) * (c.bolt_circle - c.seal_diameter) / 2.0          # moment turned about the ring's centre line: hoop bending of a thin ring
+    r_in, r_out = c.bore / 2.0, c.outer_diameter / 2.0
+    s = 6.0 * M / (j["thickness"] ** 2 * r_in * math.log(r_out / r_in))
+    n, k = 400, math.tan(math.radians(30.0))
+    Ej = j["kj"] * 2.0 * math.log(5.0 * (L + 0.5 * d) / (L + 2.5 * d)) / (math.pi * d)
+    soft = 2.0 * sum((0.5 * L / n) / (Ej * math.pi / 4.0 * ((1.5 * d + 2.0 * k * (i + 0.5) * 0.5 * L / n) ** 2 - d * d)) for i in range(n))
+    phi = 1.0 / (1.0 + (1.0 / soft) / j["kb"])
+    return [_mk(S, f"{j['name']}: pressure load on one bolt", "p [bar] x 10 N/cm2 x area of the seal circle [cm2] / bolts", {"pressure": _v(j["pressure"] / 1e5, "bar(g)"), "seal diameter": _v(c.seal_diameter * 1e3, "mm"), "bolts": _v(j["n"])},
+                F, j["load_per_bolt"], "N", "The same force from other units.", (0.999, 1.001)),
+            _mk(S, f"{j['name']}: share of the load on the bolt, under the head", "400 slices of two 30 degree cones as springs in series, beside the bolt", {"grip": _v(L * 1e3, "mm"), "bolt": j["bolt"]}, phi, j["phi_bolt"], "-",
+                "Within 1 %: the closed form is the same integral.", (0.99, 1.01)),
+            _mk(S, f"{j['name']}: hoop stress of the flange ring at the bore", "ring turned as a rigid section: sigma = 6 M/(h^2 r_i ln(r_o/r_i)), M = bolt load x arm/(2 pi)",
+                {"bolt load in all": _v(j["clamp_load"] / 1e3, "kN"), "arm": _v((c.bolt_circle - c.seal_diameter) * 500.0, "mm"), "thickness": _v(j["thickness"] * 1e3, "mm"), "ring width": _v(ring * 1e3, "mm")}, s / 1e6, j["ring_stress"] / 1e6, "MPa",
+                "Within 15 %: the rigid section leaves out the radial bending that the plate solution has.", (0.85, 1.15))]
 
 
 def _survival(res):

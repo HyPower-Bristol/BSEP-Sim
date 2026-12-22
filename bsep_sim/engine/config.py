@@ -342,6 +342,50 @@ class Flange(_M):
     preload_stress: float | None = Field(None, gt=0, description="bolt preload stress, Pa (for the separation margin)")
 
 
+class ORing(_M):
+    """O-ring in a face groove (bsep_sim.structures.joints)."""
+    section: float = Field(gt=0, description="cross-section diameter of the ring, m")
+    groove_depth: float = Field(gt=0, description="m")
+    groove_width: float = Field(gt=0, description="m")
+    T_max: float | None = Field(None, gt=0, description="highest temperature its supplier allows, K")
+
+
+class Joint(_M):
+    """Bolted joint of the chamber, for example injector to chamber (bsep_sim.structures.joints, docs/models/structures-joints.md)."""
+    label: str = Field(description="for example injector to chamber")
+    bore: float = Field(gt=0, description="inner diameter of the flange, m")
+    seal_diameter: float = Field(gt=0, description="diameter that the pressure acts on, m")
+    bolt_circle: float = Field(gt=0, description="m")
+    outer_diameter: float = Field(gt=0, description="m")
+    thickness: float | None = Field(None, gt=0, description="flange thickness, m (None = only the thickness that would pass)")
+    mate_thickness: float | None = Field(None, gt=0, description="thickness of the other part under the bolt head, m (None = the same)")
+    bolt: Literal["M3", "M4", "M5", "M6", "M8", "M10", "M12", "M16"] | None = Field(None, description="coarse metric thread")
+    n_bolts: int | None = Field(None, ge=3, description="number of bolts, evenly spread")
+    bolt_yield: float = Field(gt=0, description="yield or proof strength of the bolt, Pa")
+    bolt_uts: float = Field(gt=0, description="ultimate tensile strength of the bolt, Pa")
+    bolt_material: str = Field("IN718", description="material for its modulus and expansion")
+    torque: float | None = Field(None, gt=0, description="tightening torque of a lubricated bolt, N m (None = preload_fraction)")
+    preload_fraction: float = Field(0.65, gt=0, le=1, description="nominal preload over the yield load (NASA TM-106943)")
+    preload_spread: float = Field(0.25, ge=0, lt=1, description="preload uncertainty: 0.25 for a hand torque wrench on a lubricated bolt, 0.05 with load-sensing bolts")
+    load_plane: float = Field(0.5, ge=0, le=1, description="distance between the loading planes over the grip length")
+    pressure: float | None = Field(None, gt=0, description="gauge pressure inside the seal, Pa (None = structures.meop_g, else fuel delivery pressure)")
+    gasket_load: float | None = Field(None, ge=0, description="load the seal needs, N in all (0 for an O-ring in a groove)")
+    T_flange: float | None = Field(None, gt=0, description="flange temperature in service, K")
+    T_bolt: float | None = Field(None, gt=0, description="bolt temperature in service, K")
+    T_seal: float | None = Field(None, gt=0, description="seal temperature in service, K (None = T_flange)")
+    o_ring: ORing | None = None
+
+    @model_validator(mode="after")
+    def _order(self):
+        if not self.bore < self.seal_diameter < self.bolt_circle < self.outer_diameter:
+            raise ValueError("joint: give diameters in the order bore < seal_diameter < bolt_circle < outer_diameter")
+        if self.bolt_uts < self.bolt_yield:
+            raise ValueError("joint: bolt_uts is below bolt_yield")
+        from bsep_sim.materials import registry
+        registry.get(self.bolt_material)
+        return self
+
+
 class InjectorPlate(_M):
     """Clamped circular injector face plate under the propellant dome pressure (survival.clamped_plate)."""
     radius: float = Field(gt=0, description="clamped radius, m")
@@ -374,6 +418,7 @@ class Structures(_M):
     burn_time: float = Field(5.0, gt=0, description="creep screen: seconds at steady wall temperature per fire")
     header_wall: float | None = Field(None, gt=0, description="inlet/outlet header wall thickness, m (needs cooling.manifold)")
     flange: "Flange | None" = None
+    joints: list[Joint] | None = Field(None, min_length=1, description="bolted joints to check and size")
     injector_plate: "InjectorPlate | None" = None
 
 

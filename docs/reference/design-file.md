@@ -330,6 +330,31 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.flange.bolt_uts` | Bolt ultimate tensile strength, Pa |  | **Needed** |
 | `structures.flange.gasket_load` | Seal compression load, N |  | `0` |
 | `structures.flange.preload_stress` | Bolt preload stress, Pa (for the separation margin) |  |  |
+| `structures.joints[].label` | For example injector to chamber |  | **Needed** |
+| `structures.joints[].bore` | Inner diameter of the flange, m |  | **Needed** |
+| `structures.joints[].seal_diameter` | Diameter that the pressure acts on, m |  | **Needed** |
+| `structures.joints[].bolt_circle` | Bolt circle | m | **Needed** |
+| `structures.joints[].outer_diameter` | Outer diameter | m | **Needed** |
+| `structures.joints[].thickness` | Layer thickness. Flange thickness, m (None = only the thickness that would pass) | m |  |
+| `structures.joints[].mate_thickness` | Thickness of the other part under the bolt head, m (None = the same) |  |  |
+| `structures.joints[].bolt` | Coarse metric thread: `M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`, `M16` |  |  |
+| `structures.joints[].n_bolts` | Number of bolts, evenly spread |  |  |
+| `structures.joints[].bolt_yield` | Yield or proof strength of the bolt, Pa |  | **Needed** |
+| `structures.joints[].bolt_uts` | Ultimate tensile strength of the bolt, Pa |  | **Needed** |
+| `structures.joints[].bolt_material` | Material for its modulus and expansion |  | `IN718` |
+| `structures.joints[].torque` | Tightening torque of a lubricated bolt, N m (None = preload_fraction) |  |  |
+| `structures.joints[].preload_fraction` | Nominal preload over the yield load (NASA TM-106943) |  | `0.65` |
+| `structures.joints[].preload_spread` | Preload uncertainty: 0.25 for a hand torque wrench on a lubricated bolt, 0.05 with load-sensing bolts |  | `0.25` |
+| `structures.joints[].load_plane` | Distance between the loading planes over the grip length |  | `0.5` |
+| `structures.joints[].pressure` | Gauge pressure inside the seal, Pa (None = structures.meop_g, else fuel delivery pressure) |  |  |
+| `structures.joints[].gasket_load` | Load the seal needs, N in all (0 for an O-ring in a groove) |  |  |
+| `structures.joints[].T_flange` | Flange temperature in service, K |  |  |
+| `structures.joints[].T_bolt` | Bolt temperature in service, K |  |  |
+| `structures.joints[].T_seal` | Seal temperature in service, K (None = T_flange) |  |  |
+| `structures.joints[].o_ring.section` | Cross-section diameter of the ring, m |  | **Needed** |
+| `structures.joints[].o_ring.groove_depth` | Groove depth | m | **Needed** |
+| `structures.joints[].o_ring.groove_width` | Groove width | m | **Needed** |
+| `structures.joints[].o_ring.T_max` | Highest temperature its supplier allows, K |  |  |
 | `structures.injector_plate.radius` | Clamped radius, m |  | **Needed** |
 | `structures.injector_plate.thickness` | Thickness | m | **Needed** |
 | `structures.injector_plate.T` | Plate temperature for the allowables, K (None = T_start) |  |  |

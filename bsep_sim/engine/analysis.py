@@ -257,6 +257,10 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+    if cfg.structures is not None and cfg.structures.joints:
+        from bsep_sim.structures import joints
+        res.joints = joints.of(res)
+        res.flags.extend(joints.flags(res.joints))
     if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
         from bsep_sim.heat import injector_face as _face
         _face.run(res)

@@ -159,6 +159,17 @@ def three_fires_cycles(cfg, p, ctx):
     return out
 
 
-TASKS = dict(survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
-DESCRIPTIONS = dict(survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
+def joints(cfg, p, ctx):
+    """Bolted joints of the design: checks and the sizes that would pass (structures/joints.py)."""
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.structures import joints as J
+    if cfg.structures is None or not cfg.structures.joints:
+        return dict(task="joints", joints=[], flags=[])
+    ctx.progress(0.2, "joints")
+    r = analyze(cfg.model_copy(update=dict(transient=None, losses=None)), run_regen=False)
+    return dict(task="joints", joints=r.joints, flags=J.flags(r.joints))
+
+
+TASKS = dict(joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
+DESCRIPTIONS = dict(joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
                     three_fires_cycles="per-fire rows of the last three-fire run")

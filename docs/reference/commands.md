@@ -180,6 +180,19 @@ bsep igniter CONFIG [options]
 | `--feed-example` | Use the made-up feed system of the demo engine for --start |  |
 | `-o, --out OUT` | Folder for igniter.json (default runs/&lt;name>_igniter) |  |
 
+### bsep joints
+
+Bolts, flange thickness, joint separation and O-ring of the chamber joints.
+
+```bash
+bsep joints CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with a structures.joints list | |
+| `-o, --out OUT` | Also write the checks as CSV |  |
+
 ### bsep manifold
 
 Jacket ring manifold: the smallest tapered or constant ring that keeps the channel flows even.
