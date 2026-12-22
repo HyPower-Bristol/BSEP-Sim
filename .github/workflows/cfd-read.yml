@@ -1,6 +1,6 @@
 name: cfd-read
 
-# Temporary, on this branch only: reads the results of an earlier CFD run and shows the numbers as notices.  Read 4.
+# Temporary, on this branch only: reads the results of an earlier CFD run and shows the numbers as notices.  Read 5.
 
 on:
   push:
@@ -12,6 +12,9 @@ permissions:
 
 jobs:
   read:
+    strategy:
+      matrix:
+        run: [50966415953, 50971098044, 50973054976, 50974457524]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,7 +29,7 @@ jobs:
         with:
           pattern: results-*
           path: got
-          run-id: 50966415953
+          run-id: ${{ matrix.run }}
           github-token: ${{ github.token }}
       - run: pip install -q -e .
       - run: |
