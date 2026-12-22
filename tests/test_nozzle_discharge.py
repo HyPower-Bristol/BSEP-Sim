@@ -18,7 +18,7 @@ NOZ = ROOT / "data" / "extracted" / "nozzle"
 
 
 def _rows(name):
-    return list(csv.DictReader(l for l in open(NOZ / name) if not l.startswith("#")))
+    return list(csv.DictReader(l for l in open(NOZ / name, encoding="utf-8") if not l.startswith("#")))
 
 
 def test_series_match_symbolic_derivation_table():

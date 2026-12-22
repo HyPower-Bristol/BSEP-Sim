@@ -100,4 +100,4 @@ def test_cli_writes_the_csv(tmp_path, capsys):
     assert cli.main(["sensitivity", str(DEMO), "--inputs", "of", "pc=2%", "--outputs", "isp_ideal_s", "--workers", "1", "-o", str(out), "--svg", str(tmp_path)]) == 0
     text = capsys.readouterr().out
     assert "WHAT-IF SENSITIVITY" in text and "+-2 %" in text
-    assert out.read_text().splitlines()[0].startswith("input,") and (tmp_path / "tornado_isp_ideal_s.svg").exists()
+    assert out.read_text(encoding="utf-8").splitlines()[0].startswith("input,") and (tmp_path / "tornado_isp_ideal_s.svg").exists()
