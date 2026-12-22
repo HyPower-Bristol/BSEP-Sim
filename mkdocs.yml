@@ -105,6 +105,7 @@ nav:
       - Feed system (lines, tanks, pressurant, burn): models/feed-system.md
       - Feed start, stop and shut-in liquid: models/feed-transient.md
       - Jacket manifold shape: models/manifold-shape.md
+      - Test sequence (purge, chill-down, start, stop): models/sequence.md
       - Igniter (torch, spark margin, timing): models/igniter.md
       - Nozzle extensions, cut-backs, swaps: models/nozzle-extension.md
       - Optimiser, trade studies, sweeps: models/optimise.md
