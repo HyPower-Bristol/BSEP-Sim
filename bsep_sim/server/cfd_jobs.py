@@ -1,0 +1,162 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""REST routes for OpenFOAM jobs, under /api/cfd: start a case, follow it, read its results and fields. The work is in
+bsep_sim/cfd/jobs.py. Interface: docs/models/openfoam-runner.md."""
+from __future__ import annotations
+
+import asyncio
+import functools
+import io
+import json
+
+from fastapi import Request
+from fastapi.responses import Response
+
+from bsep_sim.cfd import cases, fields, github
+from bsep_sim.cfd import jobs as cj
+from bsep_sim.cfd import openfoam as of
+from bsep_sim.server import inputs
+from bsep_sim.server.jsonio import clean
+
+SOURCE = ("case", "config", "kind", "cells_across", "iterations")
+
+
+def _number(d, key, lo, hi, kind=int):
+    v = d.get(key)
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi or kind(v) != v:
+        raise inputs.InputError([dict(path=key, message=f"a {'whole ' if kind is int else ''}number from {lo:g} to {hi:g}")])
+    return kind(v)
+
+
+def _source(d):
+    """The case asked for: `case`, or `config` (engine) with `kind`, `cells_across`, `iterations`. Errors are tied to fields."""
+    if (d.get("case") is None) == (d.get("config") is None):
+        raise inputs.InputError([dict(path="case", message="send `case` (a named case) or `config` (an engine)")])
+    if d.get("case") is not None:
+        if not isinstance(d["case"], str) or d["case"] not in cases.CASES:
+            raise inputs.InputError([dict(path="case", message=f"one of {', '.join(cases.CASES)}")])
+        return dict(case=d["case"])
+    cfg, errs = inputs.validate(d["config"])
+    if cfg is None:
+        raise inputs.InputError([dict(e, path="config." + e["path"]) for e in errs])
+    kind = d.get("kind", "manifold_ring")
+    if not isinstance(kind, str) or kind not in cases.ENGINE_KINDS:
+        raise inputs.InputError([dict(path="kind", message=f"one of {', '.join(cases.ENGINE_KINDS)}")])
+    return dict(config=inputs.normalise(d["config"]), kind=kind, cells_across=_number(d, "cells_across", 8, 64),
+                iterations=_number(d, "iterations", 10, 50_000))
+
+
+def add_routes(app, body, root=None):
+    jobs = cj.Jobs(root or cj.RUNS)
+    app.state.cfd = jobs
+
+    def reply(o, status=200):
+        """JSON as it is. The server's usual wording pass would change the names of commands and variables in the messages."""
+        return Response(json.dumps(clean(o, text=False), allow_nan=False, separators=(",", ":")), status, media_type="application/json")
+
+    async def call(fn, *a, **k):
+        return await asyncio.get_running_loop().run_in_executor(None, functools.partial(fn, *a, **k))
+
+    def route(method, path):
+        """Register an endpoint, with the CFD errors as JSON: 404 no such job, 409 computer busy, 422 anything else."""
+        def deco(fn):
+            @functools.wraps(fn)
+            async def inner(*a, **k):
+                try:
+                    r = await fn(*a, **k)
+                except of.OpenFOAMError as e:
+                    code, status = ("not_found", 404) if isinstance(e, cj.NotFound) else ("busy", 409) if isinstance(e, cj.Busy) else ("cfd", 422)
+                    return reply(dict(error=dict(code=code, message=str(e), errors=[], fields=[], paths=[])), status)
+                return r if isinstance(r, Response) else reply(r)
+            return app.api_route("/api/cfd" + path, methods=[method])(inner)
+        return deco
+
+    def options(d):
+        where = d.get("where", "local")
+        if where not in ("local", "github"):
+            raise inputs.InputError([dict(path="where", message="local or github")])
+        m = of.machine()
+        hours = _number(d, "time_limit_h", 0.01, 240, float)
+        return dict(where=where, nprocs=_number(d, "nprocs", 1, m["cores"]), time_limit=hours * 3600 if hours else None)
+
+    @route("GET", "")
+    async def cfd_overview():
+        inst = await call(of.find_install)
+        return dict(openfoam=dict(found=inst is not None, source=inst.source if inst else None, message=None if inst else of.MISSING),
+                    github=dict(found=await call(github.available), message=github.MISSING, note="Runs on GitHub are public"),
+                    machine=await call(of.machine), reserve_gb=of.RESERVE_GB,
+                    engine_kinds=[dict(kind=k, title=v) for k, v in cases.ENGINE_KINDS.items()],
+                    defaults=dict(cells_across=cases.CELLS_ACROSS, iterations=cases.ITERATIONS))
+
+    @route("GET", "/cases")
+    async def cfd_cases():
+        return dict(cases=await call(jobs.cases))
+
+    @route("POST", "/predict")
+    async def cfd_predict(request: Request):
+        return await call(jobs.predict, **_source(await body(request)))
+
+    @route("GET", "/jobs")
+    async def cfd_jobs():
+        return dict(jobs=await call(jobs.list))
+
+    @route("POST", "/jobs")
+    async def cfd_new(request: Request):
+        d = await body(request)
+        src, opts = _source(d), options(d)
+        if opts["where"] == "github" and "case" not in src:
+            raise inputs.InputError([dict(path="where", message="runs on GitHub are public, so only the named cases can go there")])
+        jid = await call(jobs.create, **src)
+        if d.get("start", True):
+            try:
+                await call(jobs.start, jid, **opts)
+            except of.OpenFOAMError as e:               # the case is written and can be started later, so say why it did not start
+                return dict(await call(jobs.get, jid), started=False, not_started=str(e))
+        return dict(await call(jobs.get, jid), started=bool(d.get("start", True)))
+
+    @route("GET", "/jobs/{jid}")
+    async def cfd_job(jid: str):
+        return dict(await call(jobs.get, jid), planes=await call(cases.planes, jobs.folder(jid)))
+
+    @route("POST", "/jobs/{jid}/start")
+    async def cfd_start(jid: str, request: Request):
+        await call(jobs.start, jid, **options(await body(request)))
+        return await call(jobs.get, jid)
+
+    @route("POST", "/jobs/{jid}/stop")
+    async def cfd_stop(jid: str):
+        await call(jobs.stop, jid)
+        return await call(jobs.get, jid)
+
+    @route("GET", "/jobs/{jid}/history")
+    async def cfd_history(jid: str, points: int = 400):
+        folder, points = jobs.folder(jid), min(max(points, 2), 5000)
+        try:
+            watch = await call(cases.monitor, folder, points)
+        except of.OpenFOAMError:                        # the solver has not written any yet
+            watch = dict(iteration=[], series=[])
+        return dict(residuals=await call(of.residuals, folder, points), monitor=watch)
+
+    @route("GET", "/jobs/{jid}/results")
+    async def cfd_results(jid: str):
+        return await call(cases.read, jobs.folder(jid))
+
+    @route("GET", "/jobs/{jid}/fields/{plane}")
+    async def cfd_field(jid: str, plane: str, format: str = "json"):
+        f = await call(cases.field, jobs.folder(jid), plane)
+        if format == "png":
+            buf = io.BytesIO()
+            await call(fields.png, f, buf)
+            return Response(buf.getvalue(), media_type="image/png")
+        return f
+
+    @route("GET", "/jobs/{jid}/log")
+    async def cfd_log(jid: str, stage: str | None = None):
+        return await call(jobs.log, jid, stage)
+
+    @route("GET", "/jobs/{jid}/case.zip")
+    async def cfd_pack(jid: str):
+        return Response(await call(jobs.pack, jid), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{jid}.zip"'})
