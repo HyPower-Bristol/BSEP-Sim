@@ -395,7 +395,7 @@ class Flaw(_M):
 class PrintStrain(_M):
     """Inherent strain of the print (bsep_sim.structures.print_strain, docs/models/structures-print-strain.md)."""
     strain: float | None = Field(None, gt=-0.05, lt=0.05, description="inherent strain in the plane of a layer, negative for shrinking, measured on a coupon of your machine and treatment")
-    build: float = Field(0.0, gt=-0.05, lt=0.05, description="inherent strain along the print")
+    along: float = Field(0.0, gt=-0.05, lt=0.05, description="inherent strain in the direction of the print, from layer to layer")
     tolerance: float | None = Field(None, gt=0, description="largest movement of the bore that you accept, m")
 
 

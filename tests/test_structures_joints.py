@@ -232,6 +232,17 @@ def test_engine_command_line_and_hand_calculation(design, tmp_path, capsys):
     assert cli.main(["joints", str(f)]) == 1 and "FAIL" in capsys.readouterr().out
 
 
+def test_a_given_maximum_below_the_feed_does_not_count(design):
+    """The demo gives 60 bar for the jacket and its feed can deliver 72 bar absolute. A joint at 60 bar read a margin of 3.34 against opening, and 2.67 at the pressure it can see."""
+    cfg = EngineConfig.model_validate(design)
+    feed = cfg.feed.p_fuel_delivery - cfg.operating.p_amb
+    assert cfg.structures.meop_g < feed and analysis.analyze(cfg).joints[0]["pressure"] == pytest.approx(feed)
+    high = analysis.analyze(EngineConfig.model_validate({**design, "structures": dict(design["structures"], meop_g=9e6)})).joints[0]
+    assert high["pressure"] == 9e6 and high["basis"] == "structures.meop_g"
+    own = analysis.analyze(EngineConfig.model_validate({**design, "structures": dict(design["structures"], joints=[dict(design["structures"]["joints"][0], pressure=5e6)])})).joints[0]
+    assert own["pressure"] == 5e6                                                                 # a joint that sees only the chamber
+
+
 def test_other_results_do_not_move(design):
     on = analysis.analyze(EngineConfig.model_validate(design))
     off = analysis.analyze(EngineConfig.model_validate({**design, "structures": {k: v for k, v in design["structures"].items() if k != "joints"}}))

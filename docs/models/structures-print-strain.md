@@ -2,10 +2,10 @@
 stage: structure
 facts:
   Predicts: How far the printed bore ends up from the drawn one after the cut from the build plate, and the stress left in the wall before the first fire
-  features: [C05]
+  features: [S18]
   Known error: Not known. No measured distortion of a printed chamber is held
   Not covered: UNVALIDATED. The strain of your print is an input. Without it the numbers are an estimate and nothing passes
-  Used in: "`bsep printstrain`, the server task `print_strain`"
+  Used in: "`bsep printstrain`, the card Print distortion on the Structure stage"
   Code: "`bsep_sim/structures/print_strain.py`, tests in `tests/test_structures_print_strain.py`"
 ---
 # Print distortion and residual stress
@@ -67,7 +67,7 @@ which is −0.23 % for IN718 as printed. That is a size to start from. The real 
 structures:
   print_strain:
     strain: -3.0e-3       # from your coupon
-    build: 0.0            # along the print
+    along: 0.0            # in the direction of the print
     tolerance: 0.10e-3    # largest movement of the bore that you accept, m
 ```
 
@@ -75,7 +75,7 @@ structures:
 bsep printstrain configs/demo_3kN_40bar.yaml --strain -0.003 --tolerance 0.1 --fires 3
 ```
 
-The print direction is `cooling.0.build`. The check fails when the bore moves more than the tolerance. It passes only with your strain, your tolerance and a stress below the yield strength.
+The print direction is `cooling.0.build`. In the app the card "Print distortion" on the Structure stage has fields for the strain and the tolerance. It reads NOT CHECKED until you give both. The check fails when the bore moves more than the tolerance. It passes only with your strain, your tolerance and a stress below the yield strength.
 
 The demo engine, printed with the nozzle up:
 

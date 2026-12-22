@@ -82,7 +82,7 @@ with \(W\) the load of all bolts and \(h\) the thickness.
 
 | Assumption or limit | Consequence |
 |---|---|
-| The pressure is the highest the jacket can see, unless `pressure` is given | on the safe side for a joint that only sees the chamber |
+| The pressure is the higher of `meop_g` and the fuel delivery pressure, unless `pressure` is given | on the safe side for a joint that only sees the chamber |
 | End load of a closed vessel | too high for a joint in front of an open nozzle |
 | The report takes \(\alpha\) = 45°, which makes the plates too stiff | the bolts use 30°, "the popular value" of [@nasa2025preloaded], page 20, which quotes 21.8 to 36° from tests. Separation and heat use 45°, the unsafe side for them |
 | Metric threads take the stress area of inch threads, 0.9743 pitches off the diameter | about 1 to 2 % too small, the safe side |
@@ -121,14 +121,14 @@ bsep joints my_engine.yaml
 
 Without `bolt`, `n_bolts` and `thickness` the joint is not checked, and the command lists the smallest number of bolts of each size that passes, with its flange thickness. In the app the card "Bolted joints" on the Structure stage shows the same.
 
-The joint above on the demo engine, with a made-up flange, at 60 bar:
+The joint above on the demo engine, with a made-up flange, at 71 bar gauge, the fuel delivery pressure:
 
 | Check | Margin |
 |---|---:|
 | Bolt, yield at proof pressure | +0.08 |
-| Bolt, ultimate at burst pressure | +0.34 |
-| Joint stays closed | +3.34 |
-| Flange ring, yield at proof pressure | +0.05 |
+| Bolt, ultimate at burst pressure | +0.33 |
+| Joint stays closed | +2.67 |
+| Flange ring, yield at proof pressure | +0.04 |
 
 ## Verification
 

@@ -4,7 +4,7 @@ facts:
   Compares: Three wall checks that had no second opinion yet, each with a separate calculation or separate tests
   Result: Inside the limits. Start-up stress is 7 % low to 16 % high, fatigue life 1.2 times, printed strength up to 6 % high
   Not covered: A fired wall. Printed strength was compared for one heat treatment, at room temperature only
-  Code: "`tools/check_structures.py`, results in `data/verification/structures_checks_*.csv`, tests in `tests/test_structures_checks.py`"
+  Code: "`tools/check_structures.py`, results in `data/verification/structures_checks_*.csv`, tests in `tests/test_structures_second_opinions.py`"
 ---
 # Second opinions on three wall checks
 

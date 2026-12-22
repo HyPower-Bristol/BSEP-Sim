@@ -185,8 +185,9 @@ def of(res):
     f = sv.FACTORS["component"]
     kw0 = dict(proof=s.proof_factor or f[0], burst=s.burst_factor or f[1])
     for j in s.joints:
-        p, basis = (j.pressure, "given") if j.pressure is not None else (s.meop_g, "structures.meop_g") if s.meop_g is not None else \
-            (cfg.feed.p_fuel_delivery - amb, "fuel delivery pressure, the highest the jacket can see") if cfg.feed is not None else (None, "")
+        q = [] if s.meop_g is None else [(s.meop_g, "structures.meop_g")]
+        q += [] if cfg.feed is None else [(cfg.feed.p_fuel_delivery - amb, "fuel delivery pressure, the highest the jacket can see")]
+        p, basis = (j.pressure, "given") if j.pressure is not None else max(q) if q else (None, "")          # a given maximum below what the feed can deliver does not count
         if p is None:
             out.append(dict(name=j.label, status=NOT, rows=[_row("pressure", "Pressure", NOT, why="give pressure, structures.meop_g or a feed block")], sizes=[], pressure=None, basis=basis))
             continue

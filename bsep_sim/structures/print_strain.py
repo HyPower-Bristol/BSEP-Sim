@@ -240,26 +240,26 @@ def mises(s):
     return np.sqrt(0.5 * ((r - z) ** 2 + (z - t) ** 2 + (t - r) ** 2) + 3 * q * q)
 
 
-def assess(res, strain=None, build=None, tolerance=None, layers=160):
+def assess(res, strain=None, along=None, tolerance=None, layers=160):
     """Distortion after the cut against the tolerance of the design, and the residual stress at the throat and at the hottest station. -> dict(status, why, rows, ...)."""
     s = res.config.structures
     if s is None or s.closeout_thickness is None or not getattr(res, "circuits", None):
         raise ValueError("the print distortion needs a cooling circuit and a structures block with closeout_thickness")
     p = s.print_strain
     strain = strain if strain is not None else p.strain if p else None
-    build = build if build is not None else p.build if p else 0.0
+    along = along if along is not None else p.along if p else 0.0
     tolerance = tolerance if tolerance is not None else p.tolerance if p else None
     E, nu, Sy = metal(res.config.liner)
     given = strain is not None
     e = strain if given else estimate(E, nu, Sy)
-    o = solve(res, e, build, layers)
+    o = solve(res, e, along, layers)
     i = int(np.argmin(o["r"]))
     a = res.circuits[0]["legs"][0].arrays()
     hot = float(a["x"][int(np.argmax(a["T_wg"]))])
-    st = {n: stress_at(res, v, e, build) for n, v in (("throat", float(o["x"][i])), ("hottest", hot))}
+    st = {n: stress_at(res, v, e, along) for n, v in (("throat", float(o["x"][i])), ("hottest", hot))}
     top = max(float(mises(np.array(list(q.values()))).max()) for q in st.values())
     k = int(np.argmax(np.abs(o["radial_cut"])))
-    out = dict(given=given, strain=float(e), build=float(build), tolerance=tolerance, x_throat=float(o["x"][i]), r_throat=float(o["r"][i]), move_throat=float(o["radial_cut"][i]), area_change=float((1 + o["radial_cut"][i] / o["r"][i]) ** 2 - 1),
+    out = dict(given=given, strain=float(e), along=float(along), tolerance=tolerance, x_throat=float(o["x"][i]), r_throat=float(o["r"][i]), move_throat=float(o["radial_cut"][i]), area_change=float((1 + o["radial_cut"][i] / o["r"][i]) ** 2 - 1),
                move_max=float(o["radial_cut"][k]), x_max=float(o["x"][k]), shorter=float(abs(o["axial_cut"][-1] - o["axial_cut"][0])), numerical_error=o["error"], stress_max=top, yield_as_built=Sy,
                x_hottest=hot, stress={n: {f: dict(axial=float(v[1]), hoop=float(v[2])) for f, v in q.items()} for n, q in st.items()}, rows=[dict(x=float(a), r=float(b), plate=float(c), cut=float(d)) for a, b, c, d in zip(o["x"], o["r"], o["radial_plate"], o["radial_cut"])], fields=o)
     why = []
@@ -314,7 +314,7 @@ def add_cli(sub):
     p = sub.add_parser("printstrain", help="distortion and residual stress of the printed wall by the inherent-strain method (docs/models/structures-print-strain.md)")
     p.add_argument("config", help="design file with cooling and structures.closeout_thickness")
     p.add_argument("--strain", type=float, default=None, help="inherent strain in the plane of a layer, negative for shrinking, such as -0.003 (default structures.print_strain.strain)")
-    p.add_argument("--build", type=float, default=None, help="inherent strain along the print (default structures.print_strain.build, 0)")
+    p.add_argument("--along", type=float, default=None, help="inherent strain along the print (default structures.print_strain.along, 0)")
     p.add_argument("--tolerance", type=float, default=None, help="largest movement of the bore that you accept, mm")
     p.add_argument("--fires", type=int, default=0, help="also run this many fires at the hottest station with and without the residual stress (2 or more, about 30 s)")
 
@@ -322,9 +322,9 @@ def add_cli(sub):
 def run_cli(a, cfg):
     from bsep_sim.engine.analysis import analyze
     res = analyze(cfg.model_copy(update=dict(transient=None, losses=None)))
-    o = assess(res, a.strain, a.build, None if a.tolerance is None else a.tolerance * 1e-3)
+    o = assess(res, a.strain, a.along, None if a.tolerance is None else a.tolerance * 1e-3)
     print(f"print distortion: {o['status']}" + (f". {o['why']}" if o["why"] else ""))
-    print(f"  inherent strain {100 * o['strain']:.3f} % in the layer ({'given' if o['given'] else 'estimate'}), {100 * o['build']:.3f} % along the print")
+    print(f"  inherent strain {100 * o['strain']:.3f} % in the layer ({'given' if o['given'] else 'estimate'}), {100 * o['along']:.3f} % along the print")
     print(f"  throat radius {1e3 * o['r_throat']:.3f} mm moves {1e3 * o['move_throat']:+.3f} mm after the cut from the plate, throat area {100 * o['area_change']:+.2f} %")
     print(f"  largest movement of the bore {1e3 * o['move_max']:+.3f} mm at x = {1e3 * o['x_max']:.0f} mm, length {-1e3 * o['shorter']:+.3f} mm, numerical error {1e3 * o['numerical_error']:.3f} mm")
     for n, q in o["stress"].items():

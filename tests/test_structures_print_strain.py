@@ -3,6 +3,9 @@
 """Print distortion by the inherent-strain method (bsep_sim/structures/print_strain.py, docs/models/structures-print-strain.md)."""
 import json
 import math
+import shutil
+import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -12,6 +15,7 @@ from bsep_sim.engine import analysis, io
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.structures import print_strain as P
 
+ROOT = Path(__file__).resolve().parents[1]
 E, NU, EPS = 170e9, 0.3, -3e-3
 
 
@@ -128,6 +132,44 @@ def test_starting_strain_carries_the_stress_into_the_section():
     assert s.vertex_value(s.sig[:, 2])[k] == pytest.approx(200e6, rel=0.15)
     c = P.start_strain(st, E0, nu0, t, h, clo, cap=50e6)(np.array([0.0]))
     assert abs(c[1][0]) < 0.35 * abs(P.start_strain(st, E0, nu0, t, h, clo)(np.array([0.0]))[1][0])
+
+
+def _card(cfg, ans=None, steps=()):
+    job = dict(script="r15_joints.js", cfg=json.loads(cfg.model_dump_json()), tasks={} if ans is None else {"st-pstrain": ans}, ids=["pstrainBody", "pstrainForm", "pstrain-msg"],
+               steps=[{"card": "pstrain"}, *steps, {"stage": "structure"}])
+    p = subprocess.run([shutil.which("node"), str(ROOT / "tests/cae_cards.js")], input=json.dumps(job), capture_output=True, text=True, encoding="utf-8")
+    assert p.returncode == 0, p.stderr[-500:]
+    return json.loads(p.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_card_judges_nothing_without_a_strain_from_the_user():
+    face = dict(axial=1e8, hoop=5e7)
+    ans = dict(status="PASS", why="", given=True, strain=-0.003, move_throat=-4e-5, move_max=-1.3e-4, area_change=-0.006, yield_as_built=6.4e8, stress=dict(throat=dict(hot=face, wet=face)))
+    run = [{"click": "pstrain-run"}]
+    o = _card(design())
+    assert "Not checked" in o["html"]["pstrainBody"] and "nothing is judged" in o["html"]["pstrainBody"] and not o["calls"] and 'id="pstrainBody"' in o["stage"]          # it does not run by itself
+    for ps in (dict(), dict(tolerance=1e-4), dict(strain=-0.003)):          # even an answer that says PASS is not shown as one
+        h = _card(design(**ps) if ps else design(), dict(ans, given="strain" in ps), run)["html"]["pstrainBody"]
+        assert "Not checked" in h and 'class="rg pass"' not in h and "0.040" in h, ps
+    full = design(strain=-0.003, tolerance=1e-4)
+    assert 'class="rg pass"' in _card(full, ans, run)["html"]["pstrainBody"] and 'class="rg fail"' in _card(full, dict(ans, status="FAIL"), run)["html"]["pstrainBody"]
+    assert "Not checked" in _card(full, dict(ans, status="NOT CHECKED", why="the wall yields"), run)["html"]["pstrainBody"]
+    o = _card(full, ans, run + [{"cfg": json.loads(design(strain=-0.004, tolerance=1e-4).model_dump_json())}, {"card": "pstrain"}])
+    assert "Out of date" in o["html"]["pstrainBody"] and 'class="rg pass"' not in o["html"]["pstrainBody"]
+    assert "went wrong" in _card(full, dict(error="went wrong"), run)["html"]["pstrainBody"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_card_writes_strain_and_tolerance():
+    put = lambda k, v: {"input": k, "value": v, "set": {"pstrain": k}}          # noqa: E731
+    o = _card(design(), None, [put("strain", "-0.3"), put("tol", "0.1"), {"click": "pstrain-set"}])
+    path, v = o["edits"][0]
+    assert path == "structures.print_strain" and v["strain"] == pytest.approx(-0.003) and v["tolerance"] == pytest.approx(1e-4) and EngineConfig.model_validate(design(**v).model_dump())
+    for k, bad in (("strain", "7"), ("strain", "x"), ("tol", "-1")):
+        o = _card(design(), None, [put(k, bad), {"click": "pstrain-set"}])
+        assert not o["edits"] and o["html"]["pstrain-msg"]
+    assert 'value="-0.3"' in _card(design(strain=-0.003))["html"]["pstrainForm"]
 
 
 @pytest.mark.slow

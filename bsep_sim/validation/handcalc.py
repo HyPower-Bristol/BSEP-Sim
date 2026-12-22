@@ -1361,7 +1361,7 @@ def _print_strain(res):
     if s is None or s.print_strain is None or s.print_strain.strain is None or s.closeout_thickness is None or not getattr(res, "circuits", None) or res.contour.segments[0][0] != "cylinder":
         return []
     from bsep_sim.structures import print_strain as P
-    e, o = s.print_strain.strain, P.solve(res, s.print_strain.strain, s.print_strain.build, 80)
+    e, o = s.print_strain.strain, P.solve(res, s.print_strain.strain, s.print_strain.along, 80)
     xm = 0.5 * (res.contour.segments[0][1] + res.contour.segments[0][2])
     _, h, t, _, _, _, _ = res.circuits[0]["channels"].section(xm, float(res.contour.radius(xm)))
     r1, tc = float(res.contour.radius(xm)) + 0.5 * t, s.closeout_thickness

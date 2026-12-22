@@ -220,7 +220,7 @@ bsep printstrain CONFIG [options]
 |---|---|---|
 | `CONFIG` | Design file with cooling and structures.closeout_thickness | |
 | `--strain STRAIN` | Inherent strain in the plane of a layer, negative for shrinking, such as -0.003 (default structures.print_strain.strain) |  |
-| `--build BUILD` | Inherent strain along the print (default structures.print_strain.build, 0) |  |
+| `--along ALONG` | Inherent strain along the print (default structures.print_strain.along, 0) |  |
 | `--tolerance TOLERANCE` | Largest movement of the bore that you accept, mm |  |
 | `--fires FIRES` | Also run this many fires at the hottest station with and without the residual stress (2 or more, about 30 s) |  |
 
