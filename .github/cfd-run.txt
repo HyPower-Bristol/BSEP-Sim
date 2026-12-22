@@ -1,0 +1,5 @@
+# chosen bell and the starting nozzle, docs/verification/bell-cfd.md
+demo_plume_coarse
+demo_bell_coarse
+demo_plume_medium
+demo_bell_medium
