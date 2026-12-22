@@ -788,6 +788,27 @@ bsep compare-fire HARDWARE MEASURED [options]
 | `--json JSON` | Write the result to this JSON file |  |
 | `--save-inferred SAVE_INFERRED` | Write the inferred values (labelled) to JSON |  |
 
+### bsep testdata
+
+Test data of any logger: channel map, steady window, events and reduced results with their source.
+
+```bash
+bsep testdata FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | Delimited text file, one row per sample | |
+| `--map MAP.yaml` | Channel map. Without it the file is described and a map is proposed |  |
+| `--propose MAP.yaml` | Write the proposed map here, to be checked and completed |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs (needed with gauge pressures) |  |
+| `--throat-mm THROAT_MM` | Measured throat diameter, mm, for c\* and the thrust coefficient |  |
+| `--window START END` | Steady window, s (default: found) |  |
+| `--mark TIME:NAME` | Event marker, for example 3.2:valve open. May be repeated |  |
+| `--series` | Also write every sample in SI units |  |
+| `--compare HARDWARE` | Compare the window with the prediction for this engine file or config |  |
+| `-o, --out OUT` | Folder for results.csv, results.xlsx and map.yaml (default runs/&lt;file>_testdata) |  |
+
 ### bsep stand
 
 Test stands on record: list, show, or check a planned fire against limits, flows, tanks and channels.

@@ -185,6 +185,8 @@ The fuel injector is sized for hot fuel from the jacket, which has a lower densi
 
 ## After the fire
 
+A file of a logger other than the AEL stands is read through a [channel map](test-data.md) on the Test data page. That page passes the fire on to this comparison.
+
 ```bash
 bsep compare-fire my_engine.hardware.yaml fire.csv --p-amb 1.013 --label "fire 1"
 bsep compare-fire my_engine.hardware.yaml fire.h5 --channels pc=PT1,p_jacket_in=PT4,T_jacket_in=TC1

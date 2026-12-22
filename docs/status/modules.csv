@@ -24,6 +24,9 @@ cfd/manifold_case.py,test_cfd_openfoam.py,openfoam-runner.md,test:tests/test_cfd
 cfd/openfoam.py,test_cfd_openfoam.py,openfoam-runner.md,no-numbers,
 data/ael.py,test_ael.py,test-day.md,,alpha
 data/ambient.py,test_reduce.py,,,alpha
+data/daq.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_the_known_values_come_back,
+data/example_log.py,test_data_daq.py,test-data.md,no-numbers,
+data/export.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_export_names_its_source,
 data/reduce.py,test_reduce.py,test-day.md,,alpha
 data/stand_maps.py,test_ael.py,,,alpha
 engine/analysis.py,test_engine_api.py,engine-api.md,test:tests/test_engine_api.py::test_sizing_bookkeeping_matches_cea,alpha
@@ -184,6 +187,7 @@ server/st_tasks.py,test_cae_structure.py,,,alpha
 server/st_vehicle.py,test_flight_vehicle_stage.py,live-server.md,no-numbers,
 server/stand_tasks.py,test_stand.py,live-server.md,no-numbers,
 server/store.py,test_cae_fix.py,,no-numbers,alpha
+server/testdata_tasks.py,test_data_daq.py,test-data.md,no-numbers,
 server/tier3.py,test_cad.py,,,alpha
 server/wiki.py,test_web.py,live-server.md,no-numbers,alpha
 server/wiring.py,test_web.py,,,alpha

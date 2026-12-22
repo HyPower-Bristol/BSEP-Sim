@@ -22,9 +22,10 @@
     { id: 'T5', label: 'Cold flow', kids: [['T5.1', 'Predicted flow', 'sec-cfp'], ['T5.2', 'Measured', 'sec-cfm']] },
     { id: 'T6', label: 'After the fire', kids: [['T6.1', 'File', 'sec-file'], ['T6.2', 'Verdict', 'sec-verdict'], ['T6.3', 'Traces', 'sec-traces']] },
     { id: 'T7', label: 'Calibration', kids: [['T7.1', 'Inferred items', 'sec-items'], ['T7.2', 'Before and after', 'sec-ba']] },
-    { id: 'T8', label: 'Stand', kids: [['T8.1', 'Limits', 'sec-stlim'], ['T8.2', 'Expected readings', 'sec-stread'], ['T8.3', 'Water in the jacket', 'sec-stwater'], ['T8.4', 'Safe distances', 'sec-sthaz']] }
+    { id: 'T8', label: 'Stand', kids: [['T8.1', 'Limits', 'sec-stlim'], ['T8.2', 'Expected readings', 'sec-stread'], ['T8.3', 'Water in the jacket', 'sec-stwater'], ['T8.4', 'Safe distances', 'sec-sthaz']] },
+    { id: 'T9', label: 'Test data', kids: [['T9.1', 'File and channel map', 'sec-tdfile'], ['T9.2', 'Traces', 'sec-tdtrace'], ['T9.3', 'Results', 'sec-tdres']] }
   ];
-  const ICON = { T0: 'part', T1: 'flame', T2: 'xy', T3: 'list', T4: 'print', T5: 'drop', T6: 'chart', T7: 'check', T8: 'load' };
+  const ICON = { T0: 'part', T1: 'flame', T2: 'xy', T3: 'list', T4: 'print', T5: 'drop', T6: 'chart', T7: 'check', T8: 'load', T9: 'chart' };
   const taskOf = id => { const t = A.tk[id]; return t && t.d ? t.d : null; };
   TM.taskOf = taskOf;
   const nodeStatus = id => {
@@ -38,6 +39,7 @@
       case 'T4': return TM.sheetStale && TM.sheetStale() ? 'stale' : 'idle';
       case 'T5': return taskOf('t5cold') ? 'pass' : 'idle';
       case 'T6': { const d = taskOf('t6after'); if (!d) return 'idle'; return TM.verdict(d).ok ? 'pass' : 'warn'; }
+      case 'T9': { const d = taskOf('t9read'); return !d ? 'idle' : !d.window ? 'need' : d.flags.some(f => /^not checked/i.test(f)) ? 'warn' : 'pass'; }
       case 'T7': return taskOf('t6after') ? (Object.values(TM.cal).some(c => c.status === 'accepted') ? 'pass' : 'idle') : 'idle';
     }
     return null;

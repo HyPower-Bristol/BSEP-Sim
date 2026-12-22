@@ -22,7 +22,7 @@
   const hwFor = f => { const lo = String(f).toLowerCase(), nm = (TM.af.hwfiles || []).find(h => { const t = h.split(/[_-]/)[0].toLowerCase(); return t.length > 2 && lo.includes(t); }); return nm || null; };
   const afParams = () => {
     const a = TM.af, p = { path: a.path, p_amb: a.pamb }; if (a.label) p.label = a.label; if (a.test_id) p.test_id = a.test_id;
-    if (/\.(h5|hdf5)$/i.test(a.path)) p.channels = Object.fromEntries(Object.entries(a.ch).filter(([, v]) => v)); if (a.hw) p.hardware = a.hw; return p;
+    if (/\.(h5|hdf5)$/i.test(a.path)) p.channels = Object.fromEntries(Object.entries(a.ch).filter(([, v]) => v)); if (a.map) { p.map = a.map; if (a.win) p.window = a.win; if (a.throat != null) p.throat_d = a.throat; } if (a.hw) p.hardware = a.hw; return p;
   };
   const missing = () => { const a = TM.af; return a.chl && a.chl.path === a.path ? Object.keys(AFCH).filter(k => AFCH[k][1] && !a.chl.channels.some(c => c.id === a.ch[k])) : []; };
   const afD = () => { const t = TM.lastAf ? TM.get('t6after', TM.lastAf) : null; return t && t.d ? t.d : null; };
@@ -45,7 +45,7 @@
     if (/\.(h5|hdf5)$/i.test(a.path)) { const L = a.chl && a.chl.path === a.path ? a.chl.channels : null; Object.keys(AFCH).forEach(k => { const row = { id: 'ch.' + k, lab: AFCH[k][0], text_in: true, get: () => a.ch[k], set: v => { a.ch[k] = v; }, opt: !AFCH[k][1], tag: AFCH[k][1] ? null : 'optional', wk: 'after-fire' }; if (L) row.sel = [['', AFCH[k][1] ? 'Choose the channel' : 'Not recorded']].concat(L.map(c => [c.id, c.id + ': ' + (c.name || '') + (c.units ? ' (' + c.units + ')' : '')])); r.push(row); }); }
     return r;
   };
-  const pick = path => { const a = TM.af; a.path = path; a.chl = null; a.t = null; if (!a.hw) { const h = hwFor(path); if (h) a.hw = h; } chan(); TM.nodes.T6.fillIn(); TM.nodes.T6.update(); };
+  const pick = path => { const a = TM.af; a.path = path; a.map = a.win = a.throat = null; a.chl = null; a.t = null; if (!a.hw) { const h = hwFor(path); if (h) a.hw = h; } chan(); TM.nodes.T6.fillIn(); TM.nodes.T6.update(); };
   const chan = async () => { const a = TM.af, want = a.path; if (!/\.(h5|hdf5)$/i.test(want) || (a.chl && a.chl.path === want)) return; try { const d = await engine.run('ael_channels', { path: want }); if (a.path === want) { a.chl = d; TM.nodes.T6.fillIn(); TM.nodes.T6.update(); } } catch (e) { if (!e.superseded) C.log('Channels: ' + e.message, 'e'); } };
   TM.nodes.T6 = {
     html: () => TM.page('<div id="t6Banner"></div>' + TM.card('sec-file', 'after-fire', 'File', 'AEL HDF5 or a reduced CSV', '<div class="act"><button class="bt sm" id="afUp">Upload a file from this computer</button><input type="file" id="afUpIn" accept=".csv,.h5,.hdf5" hidden><span class="hint" id="afUpMsg"></span></div><div id="t6Pick"></div>')
@@ -95,7 +95,7 @@
         const pv = r => (r && isNum(r.predicted) ? (kind === 'P' ? KIND.P.to(r.predicted * 1e5) : kind === 'T' ? KIND.T.to(r.predicted) : KIND.F.to(r.predicted)) : null);
         const series = [{ n: 'Measured', c: '--s2', x, y }], bv = pv(b), pov = pv(p); if (bv != null) series.push({ n: 'Before the fire', c: '--s1', x: [x[0], x[x.length - 1]], y: [bv, bv], dash: '6 4', w: 1.4 }); if (pov != null && (bv == null || Math.abs(pov - bv) > 1e-9 * Math.abs(bv))) series.push({ n: 'Inferred values', c: '--s3', x: [x[0], x[x.length - 1]], y: [pov, pov], dash: '2 3', w: 1.6 });
         const all = y.concat([bv, pov].filter(v => v != null)), lo = Math.min(...all), hi = Math.max(...all), pd = (hi - lo) * 0.1 || 1;
-        C.chart(host, { h: 150, series, unit: ku(kind), xlo: x[0], xhi: x[x.length - 1], ylo: lo - pd, yhi: hi + pd, xlab: 'Time, s', dec: kind === 'P' ? 1 : 0, ml: 64, right: 118, vline: { x: T, label: '' }, shade: w ? { x0: w[0], x1: w[1], c: '--s3', op: 0.1 } : null, tipTitle: t_ => 't ' + fmt(t_, 2) + ' s' });
+        C.chart(host, { h: 150, series, unit: ku(kind), xlo: x[0], xhi: x[x.length - 1], ylo: lo - pd, yhi: hi + pd, xlab: 'Time, s', dec: kind === 'P' ? 1 : 0, ml: 64, right: 118, vline: { x: T, label: '' }, vlines: (d.trace.events || []).filter(e => e.t >= x[0] && e.t <= x[x.length - 1] && !/^Steady window/.test(e.name)).map(e => ({ x: e.t, label: k === 'pc' && !/^90 %/.test(e.name) ? e.name.split(',')[0] : '' })), shade: w ? { x0: w[0], x1: w[1], c: '--s3', op: 0.1 } : null, tipTitle: t_ => 't ' + fmt(t_, 2) + ' s' });
         const i = C.nearestIdx(x, T); rd.push(lab + ' ' + fmt(y[i], kind === 'P' ? 1 : 0) + ' ' + ku(kind)); });
       const r = q('#afRd'); if (r) r.textContent = 't ' + fmt(T, 2) + ' s   ' + rd.join('   ');
     }

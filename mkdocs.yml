@@ -148,6 +148,7 @@ nav:
           - Run CFD with OpenFOAM: models/openfoam-runner.md
       - Test mode:
           - Test day on fixed hardware: models/test-day.md
+          - Test data from any logger: models/test-data.md
           - Reduce a cold-flow test: models/injector-cold-flow.md
   - Theory:
       - models/index.md

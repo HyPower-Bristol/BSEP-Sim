@@ -138,7 +138,7 @@ def restore_design(token):
 
 
 UPLOAD_MAX = 600 * 1024 * 1024
-UPLOAD_EXT = (".csv", ".h5", ".hdf5")
+UPLOAD_EXT = (".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat")
 
 
 def save_upload(name, data):
@@ -147,7 +147,7 @@ def save_upload(name, data):
     from bsep_sim.server.inputs import DATA
     base = re.sub(r"[^A-Za-z0-9._-]", "_", str(name or "").replace("\\", "/").split("/")[-1]).lstrip(".")
     if not base or not base.lower().endswith(UPLOAD_EXT):
-        raise InputError([dict(path="name", message="a .csv, .h5 or .hdf5 file")])
+        raise InputError([dict(path="name", message="a .csv, .txt, .tsv, .dat, .h5 or .hdf5 file")])
     if not data:
         raise InputError([dict(path="body", message="the file is empty")])
     if len(data) > UPLOAD_MAX:

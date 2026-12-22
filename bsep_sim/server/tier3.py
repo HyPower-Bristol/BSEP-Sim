@@ -488,17 +488,29 @@ def _fire_series(f, ch, p_amb, window, n=360):
 
 def after_fire(cfg, p, ctx):
     """Load a measured fire (reduced CSV, one row of a reduced-tests CSV, or AEL HDF5; files under data/ only), compare it with the
-    prediction and infer what it says (engine.offdesign.compare_fire); with `next`, re-predict a planned fire with the inferred values."""
+    prediction and infer what it says (engine.offdesign.compare_fire); with `next`, re-predict a planned fire with the inferred values.
+    A text file of another logger comes with its channel `map` and may come with its steady `window` (data/daq.py)."""
     from bsep_sim.engine import offdesign as od
     rel = str(p.get("path") or "")
     f = input_file(rel, working_dir=False)
-    if not in_data(f) or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
+    mapped = None
+    if p.get("map"):
+        from bsep_sim.data import daq
+        mapped, read = _testdata_tasks._analyse(p)
+        if mapped.p_amb is None:
+            raise inputs.InputError([dict(path="p_amb", message="give the ambient pressure of the day: the predicted thrust depends on it")])
+    elif not in_data(f) or not f.is_file() or f.suffix.lower() not in (".csv", ".h5", ".hdf5"):
         raise inputs.InputError([dict(path="path", message="choose a .csv or .h5 file inside the data/ folder")])
-    p_amb = float(p.get("p_amb", 101325.0))
+    p_amb = 101325.0 if p.get("p_amb") is None else float(p["p_amb"])
     label = str(p.get("label") or f.stem)[:80]
     h = _hardware(cfg, p)
     ctx.progress(0.1, "reading the fire")
-    if f.suffix.lower() == ".csv":
+    if mapped is not None:
+        try:
+            m = daq.measured(mapped, read["window"], label)
+        except ValueError as e:
+            raise inputs.InputError([dict(path="window", message=str(e))]) from e
+    elif f.suffix.lower() == ".csv":
         m = od.load_measured_row(f, p["test_id"], p_amb, label=label) if p.get("test_id") else od.load_measured_csv(f, p_amb, label=label)
     else:
         ch = p.get("channels") or {}
@@ -508,6 +520,9 @@ def after_fire(cfg, p, ctx):
     ctx.progress(0.3, "comparing with the prediction and inferring")
     c = od.compare_fire(h, m, fire_label=label)
     out = dict(task="after_fire", hardware=h.name, **c.to_dict())
+    if mapped is not None:
+        lo, hi = max(read["window"][0] - 2.0, float(mapped.t[0])), min(read["window"][1] + 2.0, float(mapped.t[-1]))
+        out["trace"] = dict(series={k: dict(t=[t for t, x in zip(v["t"], v["v"]) if x is not None], v=[x for x in v["v"] if x is not None]) for k, v in daq.series(mapped, 180, lo, hi).items()}, window=read["window"], events=read["events"])
     if f.suffix.lower() in (".h5", ".hdf5"):
         out["trace"] = _fire_series(f, {str(k): str(v) for k, v in (p.get("channels") or {}).items()}, p_amb, getattr(m, "window", None))
     if p.get("next"):
@@ -548,7 +563,7 @@ def datafiles(cfg, p, ctx):
     for root, dirs, files in os.walk(inputs.DATA):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("literature", "extracted", "external", "h5_index", "gas_side", "ntrs")]
         for fn in files:
-            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5")):
+            if fn.startswith(".") or not fn.lower().endswith((".csv", ".h5", ".hdf5", ".txt", ".tsv", ".dat")):
                 continue
             rel = os.path.relpath(os.path.join(root, fn), inputs.ROOT)
             if q in rel.lower():
@@ -1090,6 +1105,8 @@ from bsep_sim.server import igniter_tasks as _igniter_tasks  # noqa: E402  (Igni
 TASKS.update(_igniter_tasks.TASKS); DESCRIPTIONS.update(_igniter_tasks.DESCRIPTIONS)
 from bsep_sim.server import stand_tasks as _stand_tasks  # noqa: E402  (test stand: records, limits, expected readings)
 TASKS.update(_stand_tasks.TASKS); DESCRIPTIONS.update(_stand_tasks.DESCRIPTIONS)
+from bsep_sim.server import testdata_tasks as _testdata_tasks  # noqa: E402  (test data of any logger: channel map, steady window, export)
+TASKS.update(_testdata_tasks.TASKS); DESCRIPTIONS.update(_testdata_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):
