@@ -314,7 +314,7 @@ class Feed(_M):
 class Deposit(_M):
     """Silicone-additive (PDMS) SiO2 deposit as a gas-side series resistance (bsep_sim.heat.deposit). Uniform layer;
     UNVALIDATED for wall temperature (flagged). Published k 0.62 W/(m K) (Agena porous layer), thickness 30-140 um."""
-    thickness: float = Field(gt=0, le=1e-3, description="deposit thickness, m (published 30-140 um)")
+    thickness: float = Field(ge=0, le=1e-3, description="deposit thickness, m (published 30-140 um), 0 for no layer")
     conductivity: float = Field(0.62, gt=0, description="deposit conductivity, W/(m K) (Agena porous SiO2 0.62)")
 
 
@@ -608,6 +608,8 @@ class EngineConfig(_M):
     def _one_circuit(cls, d):
         if isinstance(d, dict) and isinstance(d.get("cooling"), dict):
             d = {**d, "cooling": [d["cooling"]]}
+        if isinstance(d, dict) and isinstance(d.get("deposit"), dict) and isinstance(d["deposit"].get("thickness"), (int, float)) and d["deposit"]["thickness"] == 0:
+            d = {**d, "deposit": None}          # a layer of no thickness is no layer: nothing then relies on it
         return d
 
     @field_validator("limits")

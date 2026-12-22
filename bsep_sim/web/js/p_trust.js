@@ -3,7 +3,7 @@
 "use strict";
 /* ============ Trust > Verification ============ */
 const VF = { rows: null, err: null, busy: false };
-const VSTAT = { VERIFIED: ['ok', 'Verified'], 'VALIDATED-WITH-RESIDUAL': ['ok', 'Validated, with a residual'], 'CROSS-CHECKED': ['info', 'Cross-checked'], PENDING: ['warn', 'Pending'], BLOCKED: ['err', 'Blocked'] };
+const VSTAT = { VERIFIED: ['ok', 'Verified'], 'VALIDATED-WITH-RESIDUAL': ['ok', 'Validated, with a residual'], 'CROSS-CHECKED': ['info', 'Cross-checked'], PENDING: ['warn', 'Pending'], BLOCKED: ['err', 'Blocked'], FAILED: ['err', 'Failed against measurement'] };
 PAGES.verify = {
   n: 'Verification', kw: 'registry verified validated cross-checked pending evidence sources',
   html: () => '<div class="stack"><p class="lead">Checks, their references and extent. Independent of the design on screen.</p><div class="card"><div class="ch"><h2>Verification registry</h2><div class="chips"><button class="btn sm" id="vfTable">Check the IPA property table</button></div></div><div id="vfBox"></div><div id="vfTab"></div></div></div>',

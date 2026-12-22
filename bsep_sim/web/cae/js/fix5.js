@@ -117,7 +117,7 @@
       const reqC = cond.required_cycles; if (typeof sd.min_life === 'number' && reqC && sd.min_life < reqC) add('structure', 'fail', 'Life ' + nf(sd.min_life, 0) + ' fires < ' + nf(reqC, 0) + ' required');
       if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result for this design');
     }
-    if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, not unconditionally stable');
+    if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
     const sv = m.surv; if (sv && sv.assessed) {
       if (typeof sv.min_MS_proof === 'number' && sv.min_MS_proof < 0) add('structure', 'fail', 'Proof margin ' + nf(sv.min_MS_proof, 2) + ' < 0');
       if (typeof sv.min_MS_burst === 'number' && sv.min_MS_burst < 0) add('structure', 'fail', 'Burst margin ' + nf(sv.min_MS_burst, 2) + ' < 0');
@@ -299,10 +299,10 @@
   };
   const guard = e => {
     const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p)) return;
-    const m = check(el); msgRow(el, m); if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
+    const m = check(el); msgRow(el, m); el.dataset.why = m || ''; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
-  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused; the value is unchanged.', 'w'); setTimeout(() => C.refreshInputs(), 0); } });
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || ''), 'w'); setTimeout(() => C.refreshInputs(), 0); } });
 
   /* ---------------- start-up and shutdown case: the bar is always there, with progress, completion and a time-out ---------------- */
   (function () {

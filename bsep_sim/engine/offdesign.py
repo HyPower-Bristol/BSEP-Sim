@@ -2373,7 +2373,7 @@ def _print_prediction(p: FirePrediction):
     print("  limits:")
     for ck in p.checks:
         v = "-" if ck.value is None else f"{ck.value:.4g}"
-        l = "none held" if ck.limit is None else f"{ck.limit:.4g}"
+        l = "no limit known" if ck.limit is None else f"{ck.limit:.4g}"
         print(f"    {ck.status.upper():11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
     print("  flags:")
     for fl in p.flags:

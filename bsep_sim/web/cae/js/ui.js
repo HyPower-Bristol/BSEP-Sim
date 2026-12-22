@@ -47,7 +47,7 @@ const CAE = window.CAE = {};
     coming: G('coming', '<circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1 2.4"/>'),
     off: G('off', '<path d="M3 7h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>')
   };
-  GL.ok = GL.pass;
+  GL.ok = GL.pass; GL.failed = GL.fail.replace(/\bfail\b/, 'failed');
   const CHIPG = {
     fixed: '<svg viewBox="0 0 12 12" class="sg"><rect x="2.5" y="5.2" width="7" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
     solve: '<svg viewBox="0 0 12 12" class="sg"><path d="M2 4h8M2 8h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',

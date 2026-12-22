@@ -5,7 +5,20 @@
    temperature along x against time) and switch the viewport to those frames: the wall-temperature field follows a time bar with play, step and speed. The stage
    pages read C.cases (data, window, current frame) to switch their charts. Three fires selects the cycle results on the stages that have them (Structure).
    Hooks into shared code without editing it: C.buildModel (frames replace the steady wall temperatures), C.drawView (time label), C.renderCtx (selector). */
-(function (C) {
+(function (root) {
+  /* what a Start-up or Shutdown case says about the Cooling stage. c: its window from the server (tier3 transient, cases), null while it is worked out.
+     Bulk boiling is a Fail and a wall above boiling a Check, as in the report. f: { T, x } print a temperature and a place. */
+  const P = { reasons: (name, c, limit, err, f) => {
+    if (err) return [{ st: 'fail', text: name + ' has no result: ' + err }];
+    if (!c) return [{ st: 'warn', text: name + ' NOT CHECKED: the calculation has not finished' }];
+    const out = [], n = v => v.toFixed(2);
+    if (typeof c.boil_t === 'number') out.push({ st: 'fail', text: name + ': the coolant boils from ' + n(c.boil_t) + ' s at x = ' + f.x(c.boil_x_mm) });
+    if (typeof limit === 'number' && c.T_wg_max > limit) out.push({ st: 'fail', text: name + ': hot wall ' + f.T(c.T_wg_max) + ' > ' + f.T(limit) + ' limit' });
+    if (typeof c.boil_t !== 'number' && c.superheat_s > 0) out.push({ st: 'warn', text: name + ': the wall is above boiling for ' + n(c.superheat_s) + ' s in total' });
+    return out;
+  } };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = P; return; }
+  const C = root.CAE;
   const { q, qa, H, A, GL } = C, ST = C.STAGE;
   const KINDS = { 'Design point': 'design', 'Start-up': 'startup', Shutdown: 'shutdown', 'Three fires': 'fires' };
   const cf = A.cf = { pos: null, playing: false, speed: 1, prev: {}, raf: 0 };
@@ -38,8 +51,12 @@
       if (name === A.cs) return; const was = kind(); A.cs = name; C.log('Case: ' + name); cf.playing = false; cf.pos = null;
       for (const st in C.FIELDS) if (C.FIELDS[st].some(a => a[0] === 'wall_t')) { if (transient() && !(st in cf.prev)) { cf.prev[st] = A.field[st]; A.field[st] = 'wall_t'; } else if (!transient() && st in cf.prev) { A.field[st] = cf.prev[st]; delete cf.prev[st]; } }
       if (transient()) { cs.ensure(); const t = cs.task(); if (t && t.busy) C.log('The job "Start-up and shutdown" is running, about 1 minute.'); }
-      C.renderCtx(); C.renderHead(); if (!A.emb && A.mode === 'design') C.renderContent(); C.buildModel(); C.drawView(); cs.bar();
+      C.computeState(); C.renderTree(); C.renderCtx(); C.renderHead(); if (!A.emb && A.mode === 'design') C.renderContent(); C.buildModel(); C.drawView(); cs.bar();
     },
+    /* the case shown: its window, its peak hot wall (null until it is worked out) and what it says about Cooling */
+    window: () => { const d = cs.data(); return (d && d.cases && d.cases[kind()]) || null; },
+    peak: () => { const w = cs.window(); return w ? w.T_wg_max : null; },
+    reasons: () => { const t = cs.task(), w = cs.window(); return transient() ? P.reasons(A.cs, w, C.limitK(), !w && t && t.err && !t.busy ? t.err : '', { T: v => kd('T', v, 0) + ' ' + ku('T'), x: v => fmt(v, 1) + ' mm' }) : []; },
     onFrame: null
   };
   C.FIELDS.structure = [['mises', 'von Mises', 'MPa'], ['util', 'Utilisation', ''], ['life', 'Life used', ''], ['wall_t', 'Wall T', 'K'], ['plain', 'Plain', '']];
@@ -105,4 +122,4 @@
   /* a finished transient job redraws the viewport and the bar through the normal refresh */
   const pr = C.pageRefresh; C.pageRefresh = f => { pr(f); if (transient()) setTimeout(() => { if (cs.data() && !cf.playing) cs.bar(true); }, 120); };
   engine.on('load', () => { if (A.cs !== 'Design point') cs.pick('Design point'); });
-})(CAE);
+})(typeof window !== 'undefined' ? window : globalThis);

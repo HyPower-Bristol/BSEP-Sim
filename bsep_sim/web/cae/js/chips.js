@@ -35,7 +35,7 @@
 
   const C = root.CAE, { q, H, A, wk, cap, SY } = C;
   const strip = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '');
-  const measured = (key, r) => P.measured(key, r, engine.s, !engine.stale1(), !engine.stale2(), C.rowVal);
+  const measured = (key, r) => key === 'limit:T_wg_max' && C.cases && C.cases.transient() ? C.cases.peak() : P.measured(key, r, engine.s, !engine.stale1(), !engine.stale2(), C.rowVal);
 
   /* every chip of one stage, with the value now (SI) */
   C.chipsOf = stage => Object.keys(A.vars || {}).map(key => {
@@ -121,6 +121,7 @@
   const rs = C.reasons; C.reasons = () => {
     const out = rs ? rs() : {}, mine = C.chipFails();
     for (const s in mine) out[s] = (out[s] || []).concat(mine[s]);
+    if (C.cases && C.cases.reasons().length) out.cooling = C.cases.reasons().concat(out.cooling || []);      // the case on the screen first
     const pp = C.coolFail() ? null : P.pressureParts(C.stress_(), C.surv_(), out.structure); if (pp) out.structure = (out.structure || []).concat([pp]);
     return out;
   };

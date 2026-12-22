@@ -18,7 +18,7 @@ import yaml
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
-STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
+STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "NOT CHECKED": "warn", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
                 "INFO": "info", "NOT RUN": "info"}
 REG_CLASS = {"VERIFIED": "ok", "VALIDATED-WITH-RESIDUAL": "ok", "CROSS-CHECKED": "ok", "PENDING": "warn",
              "BLOCKED": "bad", "FAILED": "bad"}
@@ -131,6 +131,11 @@ def heat_load_basis(cfg):
     return ", ".join(parts) + "; the config holds no heat load measured on this engine"
 
 
+def _open(note):
+    """Status of a check with no result: NOT RUN when the user left it out, NOT CHECKED when it could not run."""
+    return "NOT CHECKED" if note and not note.startswith("skipped") else "NOT RUN"
+
+
 def checks(d):
     res, cfg, sm = d.res, d.cfg, d.res.summary
     rows = []
@@ -204,8 +209,15 @@ def checks(d):
         boil = s["bulk_boiling_t_s"]
         add("Transient: coolant bulk boiling", "none" if boil != boil else f"from t = {boil:.2f} s",
             "no bulk boiling (boiling is not modelled)", "PASS" if boil != boil else "FAIL", "Transient")
-        add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "reported (onset of nucleate boiling)",
+        add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "total time with the wall above boiling (onset of nucleate boiling), reported",
             "INFO" if s["superheat_time_s"] == 0 else "REVIEW", "Transient")
+    note = lambda part: getattr(d, part + "_note", "")                                                       # noqa: E731
+    left = note("transient")
+    if d.run is None and cfg.cooling is not None:
+        add("Transient: coolant bulk boiling", "-", left or "the transient was not run for this report", _open(left), "Transient")
+    if not d.stress and cfg.cooling is not None and cfg.structures is not None:
+        left = note("stress") or left
+        add("Start-up wall yield", "-", left or "the transient was not run for this report", _open(left), "Transient")
     if d.stress:
         ok = [r for r in d.stress if r["status"] == "ok"]
         out = len(d.stress) - len(ok)
@@ -459,7 +471,7 @@ def layout(d) -> Doc:
                "t_Tout95_s": ("coolant outlet reaches 95 % of steady", "s"), "Tout_steady_K": ("T_out steady", "K"),
                "closeout_mismatch_peak_K": ("liner-closeout mismatch peak", "K"),
                "closeout_mismatch_steady_K": ("liner-closeout mismatch steady", "K"),
-               "superheat_time_s": ("wall superheat time", "s"), "bulk_boiling_t_s": ("bulk boiling from", "s"),
+               "superheat_time_s": ("total time with the wall above boiling", "s"), "bulk_boiling_t_s": ("bulk boiling from", "s"),
                "post_cutoff_Twc_max_K": ("T_wc max after cut-off", "K"),
                "post_cutoff_Tb_max_K": ("coolant T max after cut-off", "K")}
         doc.table(["quantity", "value", "unit"], [[lab.get(k, (k, ""))[0], num(v), lab.get(k, (k, ""))[1]]
@@ -501,7 +513,7 @@ def layout(d) -> Doc:
 
     doc.h("Inputs and provenance", "inputs")
     m = res.manifest
-    doc.p(f"Config: {d.config_path or '(in memory)'}; Python {m['python']}; revision {m['git']}; analysed "
+    doc.p(f"Config: {d.config_path or 'the design open in the app'}; Python {m['python']}; revision {m['git']}; analysed "
           f"{m['created']}. Run time {d.timings.get('total_s', 0):.0f} s.")
     code, dat = m["code"], m["data"]
     doc.table(["item", "value"], [
@@ -597,7 +609,7 @@ def to_html(doc, d) -> str:
 <title>{name}: BSEP-Sim design report</title><style>{CSS}</style></head>
 <body><main>
 <header><div class="kicker">BSEP-Sim design report</div><h1>{name}</h1>
-<div class="meta">{sub}</div><div class="meta">Generated {when} from {html.escape(str(d.config_path or "(in memory)"))}</div>
+<div class="meta">{sub}</div><div class="meta">Generated {when} from {html.escape(str(d.config_path or "the design open in the app"))}</div>
 </header>
 <nav>{''.join(toc)}</nav>
 {''.join(out)}
@@ -616,7 +628,7 @@ def to_markdown(doc, d) -> str:
     out = [f"# {d.cfg.name}: BSEP-Sim design report", "",
            f"{o.oxidizer}/{o.fuel}, Pc {o.pc/1e5:.0f} bar, O/F {o.of:g}, {d.res.summary['thrust_sl']:.0f} N sea level, "
            f"liner {d.cfg.liner}. Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} from "
-           f"`{d.config_path or '(in memory)'}`.", ""]
+           f"`{d.config_path or 'the design open in the app'}`.", ""]
     for b in doc.blocks:
         k = b[0]
         if k == "h2":
@@ -662,6 +674,13 @@ def _json_default(v):
     if isinstance(v, np.ndarray):
         return v.tolist()
     raise TypeError(type(v))
+
+
+def fuller(out_dir, d):
+    """The parts (start-up and shutdown, residual band) that a report already in out_dir holds and this one does not."""
+    fig = Path(out_dir) / "figures"
+    return [name for name, file, mine in (("start-up and shutdown", "transient.svg", d.run), ("the residual band", "band.svg", d.band if d.band is not None and d.band.applicable else None))
+            if mine is None and (fig / file).is_file()]
 
 
 def write(d, out_dir, formats=("html", "md")) -> dict:

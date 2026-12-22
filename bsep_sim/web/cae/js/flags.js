@@ -9,6 +9,8 @@
     [/^Hot wall .* melting/, [], /^Hot wall, peak$/, 'wall-limit'],
     [/^Hot wall /, ['lim'], /^Hot wall, peak$|^Hot wall (under|over) its limit/, 'wall-limit'],
     [/^Spare fuel pressure/, ['sp'], /^Spare fuel pressure/, 'feed'],
+    [/^(Start-up|Shutdown)\b.*hot wall/, ['lim'], null, 'wall-limit'],
+    [/^(Start-up|Shutdown)\b/, ['cool'], null, 'transient'],
     [/^Fuel flow /, ['mf'], null, 'feed'],
     [/^Oxidiser flow /, ['mo'], null, 'feed'],
     [/^Spare oxidiser pressure/, ['po'], null, 'feed'],

@@ -8,6 +8,7 @@ __pycache__/
 ._*
 .DS_Store
 imgui.ini
+.venv/
 
 # Generated CAD (large); attach to releases instead
 cad/**/out/

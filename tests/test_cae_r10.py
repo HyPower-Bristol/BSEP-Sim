@@ -111,7 +111,7 @@ def test_studies_goals_resize_and_table_links_follow_the_units():
 
 def test_heat_load_basis_and_thermocouple_stations_are_in_the_front_end():
     h = (JS / "r12_heat.js").read_text(encoding="utf-8")
-    for key in ("'design'", "'nosilica'", "'less'", "'integral'", "gas_side.model", "heat-load", "C.heatHead", "SCALE_23 = 0.247"):
+    for key in ("'design'", "'nosilica'", "'jpl'", "'less'", "'integral'", "gas_side.model", "heat-load", "C.heatHead", "SCALE_23 = 0.247"):
         assert key in h
     assert "r12_heat.js" in (JS.parent / "index.html").read_text(encoding="utf-8") and "C.heatHead" in (JS / "chrome.js").read_text(encoding="utf-8")
     t = (JS / "r8_tc.js").read_text(encoding="utf-8")

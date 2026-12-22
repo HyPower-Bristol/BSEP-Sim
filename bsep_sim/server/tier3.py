@@ -172,6 +172,7 @@ def transient(cfg, p, ctx):
                mdot=run.inputs["mdot"][::step])
     from bsep_sim.server import figures
     out["frames"] = figures.transient_frames(run)
+    out["cases"] = figures.transient_cases(run)
     if p.get("stress"):
         ctx.progress(0.8, "start-up stress")
         r2 = copy.copy(res)
@@ -799,13 +800,17 @@ def sweep(cfg, p, ctx):
 def report(cfg, p, ctx):
     """Design report (HTML + Markdown + data) into runs/<name>_report; returns the file names (served at /files/runs/...)."""
     from bsep_sim.report import build
-    from bsep_sim.report.document import write
+    from bsep_sim.report.document import fuller, write
     name = re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60]
     out = inputs.RUNS / f"{name}_report"
     d = build(cfg, band=bool(p.get("band", False)), transient=bool(p.get("transient", False)), workers=1,
               progress=lambda s: (ctx.check(), ctx.progress(None, s)))
+    kept = fuller(out, d)
+    if kept:            # a shorter report does not write over a fuller one, made here or on the command line
+        note = f"The report in {out.relative_to(inputs.ROOT)} also has {' and '.join(kept)}, so it was kept and this one is beside it."
+        out = out.with_name(out.name + "_short")
     paths = write(d, out, formats=("html", "md", "pdf") if p.get("pdf") else ("html", "md"))
-    return dict(task="report", files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}, folder=str(out.relative_to(inputs.ROOT)),
+    return dict(task="report", note=note if kept else None, files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}, folder=str(out.relative_to(inputs.ROOT)),
                 seconds=d.timings.get("total_s"))
 
 
