@@ -9,6 +9,7 @@
 | CROSS-CHECKED | agrees with an independent code, or with another model path in this code |
 | PENDING | input files absent or incomplete, or the evidence is too thin to judge (the headline says which) |
 | BLOCKED | cannot be run. Nothing is blocked at present: Abaqus was, until the runs on the university remote desktop |
+| FAILED | compared with measurement and no better than a fixed assumed value, or a compared quantity is outside the limit written before the comparison. The headline names it. That quantity is not for design use |
 
 Headlines are statistics of residual columns already in the files (max, median, range). No uncertainty is derived from them, and nothing is tuned. A file that exists but is malformed raises.
 
@@ -52,7 +53,7 @@ Output of `python -m bsep_sim.validation.registry` on this day (the live list is
 | `tca_steady_limit` | CROSS-CHECKED |
 | `manifold_tests` | VERIFIED |
 | `manifold_cfd` | CROSS-CHECKED |
-| `coolant_cht` | CROSS-CHECKED |
+| `coolant_cht` | FAILED |
 | `gas_side_cfd` | VALIDATED-WITH-RESIDUAL |
 | `fast_nozzle` | VALIDATED-WITH-RESIDUAL |
 | `fast_gas_wall` | VALIDATED-WITH-RESIDUAL |
@@ -71,4 +72,4 @@ Output of `python -m bsep_sim.validation.registry` on this day (the live list is
 
 Test entries check that the named tests exist in the test file; they do not run them (the transient tests take minutes). Pass/fail of the tests is the test suite's job.
 
-`coolant_cht` and `gas_side_cfd` were PENDING from 2026-12-16 to 2026-12-22, because the first runs had two setup errors. They now read the corrected runs of 17 to 19 December. The first runs stay withdrawn. The c* efficiency model does not enter these comparisons: the march and the channel CFD share an imposed gas side, and the JPL runs are heated air. Only the TC-A barrel ratio to Bartz contains it, through the assumed 94 % c* efficiency.
+`coolant_cht` and `gas_side_cfd` were PENDING from 2026-12-16 to 2026-12-22, because the first runs had two setup errors. They now read the corrected runs of 17 to 19 December. `coolant_cht` reads FAILED because the CFD gives 1.40 to 1.65 times the channel heat transfer coefficient of the march at the throat, against a limit of 0.91 to 1.54 written before the runs. One of three runs is outside it. Wall temperature, pressure drop and coolant temperature rise had no limit set, and their differences are in the headline. The first runs stay withdrawn. The c* efficiency model does not enter these comparisons: the march and the channel CFD share an imposed gas side, and the JPL runs are heated air. Only the TC-A barrel ratio to Bartz contains it, through the assumed 94 % c* efficiency.

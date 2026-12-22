@@ -4,7 +4,8 @@
 
 Statuses: VERIFIED (solves its equations right: analytic / test-locked), VALIDATED-WITH-RESIDUAL (compared with measurement,
 residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent), BLOCKED,
-FAILED (compared with measurement and does no better than a fixed assumed value: not for design use).
+FAILED (compared with measurement and does no better than a fixed assumed value, or a compared quantity is outside the limit written
+before the comparison. The headline names it: that quantity is not for design use).
 Nothing here computes physics or sets an uncertainty: headlines are statistics of residual columns already in the files.
 `python -m bsep_sim.validation.registry [--csv PATH] [--md PATH]`.
 """
@@ -243,6 +244,7 @@ def manifold_cfd(root):
     return "CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det
 
 
+CHT_H_BAND = (0.91, 1.54)       # CFD over correlation at the throat, written before the runs (external-benchmark-checks.md section 6, used in 12 and 18)
 CHT_RUNS = (("tca_split_2p3x", "fine", "a", "coolant_cht_tca_a/results/scalars_tca_split_fine.csv"),
             ("tca_b_r2_silica30", "fine", "b", "coolant_cht_tca_b/run_P2_fine/data/coolant_cht_scalars_tca_b_r2_silica30_fine.csv"),
             ("tca_split_jpl_silica30", "coarse", "a", "coolant_cht_tca_a/results/scalars_tca_split_jpl_silica30_coarse.csv"))
@@ -268,10 +270,14 @@ def coolant_cht(root):
                          h_c_cfd_over_bsep=float(s["throat_h_c_floor_basis_W_m2K"] / m.h_c.iloc[int(m.x.abs().argmin())]),
                          balance_pct=float(100 * max(abs(s["energy_balance_residual"]), abs(s["wall_balance_residual"])))))
     d = pd.DataFrame(rows)
-    return ("CROSS-CHECKED", f"1-D march, frozen before the runs, vs corrected channel CHT ({', '.join(d.case + ' ' + d.mesh)}): peak hot wall {d.dT_wg_max_K.min():+.0f} to {d.dT_wg_max_K.max():+.0f} K, "
+    out = [r["case"] for r in rows if not CHT_H_BAND[0] <= r["h_c_cfd_over_bsep"] <= CHT_H_BAND[1]]
+    h = f"{d.h_c_cfd_over_bsep.min():.2f} to {d.h_c_cfd_over_bsep.max():.2f} times the march"
+    head = (f"throat h_c does not agree: the CFD gives {h}, limit {CHT_H_BAND[0]} to {CHT_H_BAND[1]}, outside for {', '.join(out)}. " if out
+            else f"throat h_c of the CFD {h}, inside the limit {CHT_H_BAND[0]} to {CHT_H_BAND[1]}. ")
+    return ("FAILED" if out else "CROSS-CHECKED", head + f"1-D march, frozen before the runs, vs corrected channel CHT ({', '.join(d.case + ' ' + d.mesh)}): peak hot wall {d.dT_wg_max_K.min():+.0f} to {d.dT_wg_max_K.max():+.0f} K, "
             f"pressure drop {d.dp_pct.min():+.0f} to {d.dp_pct.max():+.0f} %, coolant temperature rise {d.rise_pct.min():+.1f} to {d.rise_pct.max():+.1f} %. "
-            f"Not in agreement: throat h_c of the CFD is {d.h_c_cfd_over_bsep.min():.2f} to {d.h_c_cfd_over_bsep.max():.2f} times the march. Gas side imposed, IPA properties outside their data at the wall, no measurement. "
-            "The runs before 2026-12-16 stay withdrawn", dict(runs=rows))
+            "Gas side imposed, IPA properties outside their data at the wall, no measurement. "
+            "The runs before 2026-12-16 stay withdrawn", dict(runs=rows, h_c_outside=out))
 
 
 def gas_side_cfd(root):
