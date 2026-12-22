@@ -73,7 +73,7 @@ Verification reports and lists of missing papers come first in each folder.
 - [19810002721 - Gross, Aerojet NAS 9-15958 Task I data dump (regenerative cooling characterization)](hotgas/19810002721.md)
 - [19810007661 - LaBotz, Rousar, Valler, High-density fuel combustion and cooling investigation (LOX/RP-1, 69-138 bar)](hotgas/19810007661.md)
 - [19820022536 - Hart, NAS 9-15958 Task III Data Dump](hotgas/19820022536.md)
-- [19840003250 - Michel et al., NASA CR-171714, Vol II (Aerojet ALRC 15958-T-1548-MA-129T-003F)](hotgas/19840003250.md)
+- [19840003250 - Schoenman, NASA CR-171714, Vol II (Aerojet ALRC 15958-T-1548-MA-129T-003F)](hotgas/19840003250.md)
 - [19840003251 - Michel, NAS 9-15958 Final Report Volume 1 (Tasks I and III; summary of II)](hotgas/19840003251.md)
 - [19840003267 - Michel, Aerojet CR-171712 final summary report (1983)](hotgas/19840003267.md)
 - [19890006608 - Masters, Armstrong, Price, NASA TP-2862 (1988)](hotgas/19890006608.md)

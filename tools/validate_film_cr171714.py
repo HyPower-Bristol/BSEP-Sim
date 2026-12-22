@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Held-out validation of the SP-8124 film model against NASA CR-171714 Vol II (Michel et al., Aerojet 1983,
+"""Held-out validation of the SP-8124 film model against NASA CR-171714 Vol II (Schoenman, Aerojet 1983,
 NTRS 19840003250): LOX/ethanol, PAT platelet injector, water-cooled calorimeter, with and without ethanol film.
 
 PRE-REGISTRATION (written before the first film comparison was run; nothing below is adjusted afterwards):

@@ -1,7 +1,7 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Held-out check of the delivered thrust coefficient (divergence, boundary layer, kinetics) against the LOX/ethanol PAT tests of NASA CR-171714
-Vol II (Michel et al., Aerojet 1983, NTRS 19840003250, Table XVIII).
+Vol II (Schoenman, Aerojet 1983, NTRS 19840003250, Table XVIII).
 
 Written before the comparison was run:
   measured   Cf_vac = Isp_vac g0 / c*, both from Table XVIII. c* uses the measured chamber pressure, so the combustion efficiency drops out and the ratio
