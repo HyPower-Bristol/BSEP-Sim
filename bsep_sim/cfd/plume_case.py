@@ -54,10 +54,11 @@ class Jet:
         return self.ratio * self.p_amb, T, self.mach * math.sqrt(self.gamma * self.R * T)
 
 
-def measured_shock(mach, ratio):
+def measured_shock(mach, ratio, angle=0.0):
     """Measured distance from the exit to the normal shock over the exit diameter, between the two nearest points of TR R-6 Fig 8."""
     with open(DATA, encoding="utf-8") as fh:
-        pts = sorted((float(r["pj_over_pinf"]), float(r["l_over_dj"])) for r in csv.DictReader(fh) if abs(float(r["jet_mach"]) - mach) < 1e-6)
+        pts = sorted((float(r["pj_over_pinf"]), float(r["l_over_dj"])) for r in csv.DictReader(fh) if abs(float(r["jet_mach"]) - mach) < 1e-6
+                     and float(r["nozzle_angle_deg"]) == angle)
     if not pts or not pts[0][0] <= ratio <= pts[-1][0]:
         return None
     return float(np.interp(ratio, *zip(*pts)))
@@ -179,9 +180,9 @@ def _field(obj, cls, dims, values, patches):
 
 
 def _case(m, gas, p_amb, T_amb, init, inlet, dt, end, axis_y, x_axis, name, meta, planes):
-    """The files every case shares. gas: (gamma, R). init: (p, T, u) per cell. inlet: boundary entries for p, T, U and (k, omega)."""
+    """The files every case shares. gas: (gamma, R). init: (p, T, axial and radial speed) per cell. inlet: boundary entries for p, T, U and (k, omega)."""
     gamma, R = gas
-    p, T, u = init
+    p, T, u, v = init
     steps = round(end / dt)
     every = max(1, steps // SAMPLES)
     k_in, om_in = inlet["k"], inlet["omega"]
@@ -226,7 +227,7 @@ mixture {{ specie {{ molWeight {8314.46261815324 / R:.10g}; }} thermodynamics {{
         + "simulationType RAS;\nRAS { RASModel kOmegaSST; turbulence on; printCoeffs on; }\n",
         "0/p": _field("p", "volScalarField", "1 -1 -2 0 0 0 0", scal(p), wedge + [("inlet", inlet["p"]), (walls, zero), ('"(outlet|side)"', far)]),
         "0/T": _field("T", "volScalarField", "0 0 0 1 0 0 0", scal(T), wedge + [("inlet", inlet["T"]), (walls, zero), ('"(outlet|side)"', back(T_amb))]),
-        "0/U": _field("U", "volVectorField", "0 1 -1 0 0 0 0", [f"({v:.7g} 0 0)" for v in u], wedge + [
+        "0/U": _field("U", "volVectorField", "0 1 -1 0 0 0 0", [f"({a:.7g} {b:.7g} 0)" for a, b in zip(u, v)], wedge + [
             ("inlet", inlet["U"]), (walls, "type slip;"), ('"(outlet|side)"', "type pressureInletOutletVelocity; value uniform (0 0 0);")]),
         "0/k": _field("k", "volScalarField", "0 2 -2 0 0 0 0", f"{k_amb:.6g}", wedge + [
             ("inlet", f"type fixedValue; value uniform {k_in:.6g};"), (walls, zero), ('"(outlet|side)"', back(k_amb))]),
@@ -262,13 +263,77 @@ def build_jet(j, cells, passes=8.0, name="jet"):
     text_inlet.append(f)
     x, r = (np.concatenate(a) for a in zip(*m.centres))
     jet = r < re
-    init = (np.where(jet & (x < j.d), p, j.p_amb), np.where(jet & (x < j.d), T, T_AMB), np.where(jet & (x < j.d), u, 0.0))
+    init = (np.where(jet & (x < j.d), p, j.p_amb), np.where(jet & (x < j.d), T, T_AMB), np.where(jet & (x < j.d), u, 0.0), 0 * x)
     k, om = _turbulence(u, j.d)
     inlet = dict(p=f"type fixedValue; value uniform {p:.9g};", T=f"type fixedValue; value uniform {T:.9g};", U=f"type fixedValue; value uniform ({u:.9g} 0 0);",
                  k=k, omega=om)
     dt = float(f"{COURANT * dx / top_speed(j.gamma, j.R, j.T0, 8.0):.2g}")
     meta = dict(kind="jet", jet=asdict(j), cells_across=cells, x_exit=0.0, d_exit=j.d, far=j.width * j.d)
     return _case(m, (j.gamma, j.R), j.p_amb, T_AMB, init, inlet, dt, passes * j.length * j.d / u, 0.5 * dx, (0.0, j.length * j.d), name, meta, _pictures())
+
+
+def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="nozzle"):
+    """A thrust chamber and its plume. `cells`: across the exit radius, the same number across the throat. The chamber starts three
+    radii ahead of the convergent, as in the fast solver. The run lasts `passes` times the passage of 10 exit diameters at the exit speed."""
+    from bsep_sim.cfd import euler2d
+    x0, xe = euler2d._x_start(contour), float(contour.x_exit)
+    wall = lambda x: float(contour.radius(x))  # noqa: E731
+    re, d = wall(xe), 2 * wall(xe)
+    dr = re / cells
+    dx = 1.5 * dr
+    m = _Mesh()
+    parts = [x0, 0.0, xe]                  # contours have their throat at x = 0
+    for i, (a, b) in enumerate(zip(parts[:-1], parts[1:])):
+        xs = [float(v) for v in np.linspace(a, b, 160)]
+        m.block(xs, lambda x: 0.0, wall, max(4, round((b - a) / dx)), cells, sides=dict(upper="nozzle", **({"xlo": "inlet"} if i == 0 else {})))
+    inside = len(m.centres)
+    _plume_blocks(m, xe, re, dx, dr, cells, 5 * d, 1.25 * d, 10 * d, 5 * d)
+    x, r = (np.concatenate(a) for a in zip(*m.centres))
+    mach = np.zeros_like(x)
+    n = sum(len(c[0]) for c in m.centres[:inside])
+    rt = min(wall(v) for v in np.linspace(x0, xe, 2000))
+    area = {v: (wall(v) / rt) ** 2 for v in np.unique(x[:n])}
+    M = {v: euler2d._mach_from_area(max(q, 1.0), gamma, v < 0) for v, q in area.items()}
+    mach[:n] = [M[v] for v in x[:n]]
+    core = (np.arange(len(x)) >= n) & (r < re) & (x < xe + d)
+    mach[core] = M[max(M)]
+    gas = (np.arange(len(x)) < n) | core
+    f = 1 + (gamma - 1) / 2 * mach ** 2
+    T = np.where(gas, T0 / f, T_AMB)
+    q = np.where(gas, mach * np.sqrt(gamma * R * T), 0.0)
+    slope = np.zeros_like(x)            # velocity along the cone that runs with the wall. Without it the start leaves a void behind the throat
+    h = 1e-5
+    s = {v: (wall(min(v + h, xe)) - wall(max(v - h, x0))) / (min(v + h, xe) - max(v - h, x0)) / wall(v) for v in np.unique(x[:n])}
+    slope[:n] = [s[v] for v in x[:n]] * r[:n]
+    slope[core] = s[max(s)] * r[core]
+    c = 1 / np.sqrt(1 + slope ** 2)
+    init = (np.where(gas, p0 * f ** (-gamma / (gamma - 1)), p_amb), T, q * c, q * slope * c)
+    ue = float(M[max(M)] * math.sqrt(gamma * R * T0 / (1 + (gamma - 1) / 2 * M[max(M)] ** 2)))
+    k, om = _turbulence(float(init[2][0]), 2 * wall(x0))
+    # static values of the chamber Mach number, about 0.1, with the speed free. Total-pressure inlets run away beside the axis, and the
+    # total pressure here follows the chamber Mach number, 0.02 % for 1 % of mass flow
+    inlet = dict(p=f"type fixedValue; value uniform {init[0][0]:.9g};", T=f"type fixedValue; value uniform {T[0]:.9g};",
+                 U="type zeroGradient;", k=k, omega=om)
+    dt = float(f"{COURANT * min(dx, 1.5 * rt / cells) / top_speed(gamma, R, T0, 5.0):.2g}")
+    meta = dict(kind="nozzle_plume", gas=dict(p0=p0, T0=T0, gamma=gamma, R=R, p_amb=p_amb), cells_across=2 * cells, x_exit=xe, d_exit=d, r_throat=rt,
+                x_start=x0, far=5 * d)
+    planes = _pictures() + "\n" + _exit_plane(xe - 0.25 * dx)
+    return _case(m, (gamma, R), p_amb, T_AMB, init, inlet, dt, passes * 10 * d / ue, 0.5 * dr, (x0, xe + 10 * d), name, meta, planes)
+
+
+def _exit_plane(x):
+    """Pressure, velocity and temperature on a plane just ahead of the exit, for the mass flow and thrust."""
+    return ("  exitRaw { type surfaces; libs (sampling); writeControl writeTime; surfaceFormat raw; interpolationScheme cell; fields (p U T);\n"
+            f"    surfaces {{ exit {{ type cuttingPlane; point ({x:.9g} 0 0); normal (1 0 0); interpolate false; }} }} }}")
+
+
+def from_engine(res, cells, **kw):
+    """The nozzle and plume of an analysed engine, with the gas of the fast solver (euler2d.from_engine)."""
+    from bsep_sim.thermochem import cea
+    cfg, o = res.config, res.config.operating
+    tr = cea.chamber_transport(o.pc, o.of, cfg.chamber.eps, o.ipa_dfh_source, frozen=True, fuel_T=o.fuel_T, **o.prop)
+    R = 8314.462618 / res.perf.mw_chamber
+    return build_nozzle(res.contour, float(o.pc), float(res.perf.tc * o.eta_cstar ** 2), float(tr.cp / (tr.cp - R)), float(R), float(o.p_amb), cells, **kw)
 
 
 # ---------------------------------------------------------------- read back
@@ -309,3 +374,102 @@ def shock_position(x, p, x_exit, p_amb):
             k = int(np.argmax(s))
             return float(0.5 * (x[low + k] + x[low + k + 1]))
     return None
+
+
+def exit_integrals(folder, gas, r_exit, cells):
+    """(mass flow, thrust in vacuum) through the exit plane, a mean over the times kept in the second half of the run. Cells across the
+    exit are equal in radius, so each carries the ring area between its edges."""
+    base = Path(folder) / "postProcessing/exitRaw"
+    times = sorted((d for d in base.iterdir() if d.is_dir()), key=lambda d: float(d.name)) if base.is_dir() else []
+    out = []
+    for d in times[len(times) // 2:]:
+        p, U, T = (fields._raw(d / f"{k}_exit.raw", n) for k, n in (("p", 4), ("U", 6), ("T", 4)))
+        if p is None or U is None or T is None:
+            continue
+        r = np.hypot(p[:, 1], p[:, 2])
+        use = r < r_exit
+        r, p, u, T = r[use], p[use, 3], U[use, 3], T[use, 3]
+        e = np.round(r / (r_exit / cells) - 0.5)
+        area = math.pi * (r_exit / cells) ** 2 * ((e + 1) ** 2 - e ** 2)
+        rho = p / (gas["R"] * T)
+        out.append(((rho * u * area).sum(), ((p + rho * u * u) * area).sum()))
+    if not out:
+        raise of.OpenFOAMError(f"no results yet in {folder}: the exit plane has not been written")
+    return np.array(out)
+
+
+def read(folder):
+    """Shock position of a jet or plume over the second half of the run, with the measured value, and for a nozzle the mass flow and
+    thrust. `not_checked` says why a run cannot be judged."""
+    job = of.status(folder)
+    meta = job["meta"]
+    jet = meta["kind"] == "jet"
+    p_amb = meta["jet"]["p_amb"] if jet else meta["gas"]["p_amb"]
+    t, x, p = axis_profiles(folder)
+    late = t > 0.5 * job["end"]
+    pos = np.array([v if (v := shock_position(x, q, meta["x_exit"], p_amb)) is not None else math.nan for q in p[late]])
+    pos = (pos - meta["x_exit"]) / meta["d_exit"]
+    why = None
+    if not np.isfinite(p).all():
+        why = "the solution has values that are not numbers"
+    elif job["state"] != "finished":
+        why = f"the run is {job['state']}, it has not finished"
+    elif late.sum() < 20:
+        why = f"the run holds {int(late.sum())} of the 20 samples needed in its second half"
+    res = dict(name=job["name"], cells=job["cells"], cells_across=meta["cells_across"], steps=round(job["time"] / job["dt"]), end=job["time"], state=job["state"],
+               samples=int(late.sum()), shock_share=float(np.isfinite(pos).mean()) if len(pos) else 0.0, solver_seconds=job["solver_seconds"],
+               nprocs=job["nprocs"], core_seconds_per_cell_iteration=of.measured_rate(job), peak_rss_gb=job.get("peak_rss_gb"))
+    good = np.isfinite(pos)
+    if good.any():
+        h = len(pos) // 2
+        halves = [float(np.nanmean(q)) if np.isfinite(q).any() else math.nan for q in (pos[:h], pos[h:])] if h else [math.nan] * 2
+        res.update(shock_over_d=float(np.nanmean(pos)), shock_swing=float(np.nanmax(pos) - np.nanmin(pos)), halves_differ=abs(halves[1] / halves[0] - 1))
+    checks = {}
+    if jet:
+        j = Jet(**meta["jet"])
+        m = measured_shock(j.mach, j.ratio)
+        res.update(measured_over_d=m, wavelength_fit_over_d=wavelength_fit(j.mach, j.ratio), mean_axis_p=[float(v) for v in p[late].mean(0) / p_amb],
+                   axis_x_over_d=[float(v) for v in x / j.d])
+        if m and "shock_over_d" in res:
+            v = res["shock_over_d"] / m - 1
+            checks["shock_position"] = dict(value=v, limit=0.05, ok=abs(v) < 0.05)
+    else:
+        q = exit_integrals(folder, meta["gas"], meta["d_exit"] / 2, meta["cells_across"] // 2)
+        res.update(mdot=float(q[:, 0].mean()), thrust_vac=float(q[:, 1].mean()), thrust=float(q[:, 1].mean() - p_amb * math.pi * meta["d_exit"] ** 2 / 4),
+                   mdot_swing=float(np.ptp(q[:, 0]) / q[:, 0].mean()))
+        res.update(axis_x_over_d=[float(v) for v in (x - meta["x_exit"]) / meta["d_exit"]], mean_axis_p=[float(v) for v in p[late].mean(0) / p_amb])
+    if "halves_differ" in res:
+        checks["averaged_long_enough"] = dict(value=res["halves_differ"], limit=0.02, ok=res["halves_differ"] < 0.02)
+    for c in checks.values():
+        c["status"] = "NOT CHECKED" if why else "pass" if c["ok"] else "fail"
+        c["ok"] = None if why else c["ok"]
+    return dict(res, not_checked=why, checks=checks)
+
+
+def predict(case):
+    """What is known before a run: the measured shock position and the wavelength fit of a jet, or the 1-D mass flow of a nozzle."""
+    m = case.meta
+    if m["kind"] == "jet":
+        j = Jet(**m["jet"])
+        return dict(shock_over_d=measured_shock(j.mach, j.ratio), wavelength_over_d=wavelength_fit(j.mach, j.ratio))
+    g = m["gas"]
+    k = g["gamma"]
+    flux = g["p0"] * math.sqrt(k / (g["R"] * g["T0"])) * (2 / (k + 1)) ** ((k + 1) / (2 * (k - 1)))
+    return dict(mdot_1d=flux * math.pi * m["r_throat"] ** 2)
+
+
+def monitor(folder, points=400):
+    """Position of the first shock behind the exit against time."""
+    m = of.status(folder)["meta"]
+    p_amb = (m["jet"] if m["kind"] == "jet" else m["gas"])["p_amb"]
+    t, x, p = axis_profiles(folder)
+    keep = of.thin(list(range(len(t))), points)
+    pos = [shock_position(x, p[i], m["x_exit"], p_amb) for i in keep]
+    return dict(iteration=[float(t[i]) for i in keep], series=[
+        dict(name="first shock", quantity="distance from the exit over the exit diameter", unit="-",
+             values=[None if v is None else (v - m["x_exit"]) / m["d_exit"] for v in pos])])
+
+
+def planes(folder):
+    """(planes, density) of the field pictures. Pressures of this solver are in Pa already."""
+    return [fields.Plane("plume", "Nozzle and plume, plane through the axis", (0, 1), ("x, mm", "r, mm"), lambda x, y: y >= 0)], 1.0
