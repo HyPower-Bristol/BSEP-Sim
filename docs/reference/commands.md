@@ -16,7 +16,7 @@ bsep app [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--page PAGE` | Page to open (default /cae/; / is the older app) |  |
+| `--page PAGE` | Page to open, / for the older app (default /cae/) |  |
 | `--workers WORKERS` | Number of processes to use | `2` |
 
 ### bsep serve

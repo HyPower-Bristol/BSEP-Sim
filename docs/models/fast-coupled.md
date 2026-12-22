@@ -2,6 +2,7 @@
 stage: cooling
 facts:
   Predicts: Wall temperature around one channel with the gas side and the metal solved together
+  features: [H23]
   Known error: Not known
   Not covered: UNVALIDATED. Radiation is left out
   Used in: "Coupled run on the [Cooling stage](../guide/cooling.md)"

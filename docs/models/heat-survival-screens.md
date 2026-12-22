@@ -2,6 +2,7 @@
 stage: cooling
 facts:
   Predicts: The effect of a blocked channel, of heat conducted along the liner, of a ceramic coating, and how much of the fuel breaks down
+  features: [H09, H19, H18, H13]
   Known error: Not known
   Not covered: UNVALIDATED. All four are off unless you switch them on
   Used in: "Extra checks on the [Cooling stage](../guide/cooling.md), `bsep run`"

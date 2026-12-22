@@ -1,6 +1,8 @@
 ---
+no_source: "the two equations are the definition of c\\* and the square law of an orifice"
 facts:
   Decides: How far the chamber pressure of a finished engine can be turned down
+  features: [E10]
   Gives: Thrust, specific impulse, separation margin, wall and coolant temperature and spare pressure at each chamber pressure
   Command line: "`bsep throttle`"
   Known error: The wall and coolant temperatures carry the errors of the [cooling march](regen-cooling.md)

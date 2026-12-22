@@ -2,6 +2,7 @@
 stage: injector
 facts:
   Predicts: Which acoustic modes of the chamber the combustion could drive, and what cavities and baffles do about it
+  features: [E25]
   Known error: Limits 0.78 to 1.30 times those published
   Not covered: UNVALIDATED for LOx and IPA. A large disturbance, drop drag and combined modes are left out
   Used in: "High-frequency screen on the [Injector stage](../guide/injector.md), `bsep injector`"

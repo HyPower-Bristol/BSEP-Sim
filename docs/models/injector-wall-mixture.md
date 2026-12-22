@@ -2,6 +2,7 @@
 stage: injector
 facts:
   Predicts: Mixture ratio and temperature of the gas beside the wall, and how much the wall temperature changes
+  features: [I14]
   Known error: Against 12 published points, the heat flux ratio was between 0.16 too low and 0.40 too high
   Not covered: UNVALIDATED for LOx and IPA. The cooling result does not change
   Used in: "Gas at the wall on the [Injector stage](../guide/injector.md), `bsep injector`"

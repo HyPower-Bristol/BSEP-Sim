@@ -2,6 +2,7 @@
 stage: cooling
 facts:
   Predicts: Viscosity and thermal conductivity of isopropanol
+  features: [H02]
   Known error: "Viscosity −18 to +8 %, mean absolute 6.9 %, on 51 liquid points. Conductivity +0.1 to +1.4 % on 6 points"
   Not covered: UNVALIDATED above 403 K for viscosity and above 323 K for conductivity. A jacket passes both
   Used in: "[Cooling march](regen-cooling.md)"

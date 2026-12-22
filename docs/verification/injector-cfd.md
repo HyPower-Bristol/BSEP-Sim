@@ -6,6 +6,7 @@ facts:
   Not covered: Hot fire, film thickness and drop size. The CFD of an element is one coarse run
   Code: "`tools/compare_injector_cfd.py`, results in `data/verification/injector_cfd/`"
 moved:
+  cfd-of-an-element: [case-a-water-285-k-rho-9995-kgm3-mu-12392e-3-pa-s-sigma-0074-nm, sph-team-fjsph-code, sph-predictions-written-before-any-sph-result-qualitative-unvalidated, sph-interim-findings-2026-12-12-from-the-injector-sph-run-code-results-not-yet-scored, sph-result-gate-failed-sheet-cases-not-run-2026-12-12, sph-reopened-2026-12-12-fix-sph-or-use-a-different-code, sph-result-route-b-pysph-gate-1-failed-closed-2026-12-12, sph-reopened-as-a-verification-ladder-2026-12-12-sph-capability-wanted, result-a1_axi-coarse-injector-vof-2026-12-12-dataverificationinjector_cfdcfda1_axi_scalarscsv-scored-by-toolscompare_injector_cfdpy-into-casea_cfd_vs_bsepcsv, sph-rung-a-11-at-r20-sphinxsys-fe6c7ea-1-thread-2026-12-12]
   the-tests: [cases, case-a-ahn-lee-2019-and-yoon-ahn-2018-open-access-chungbuk-national-university]
   discharge-coefficient: [case-a-result-bsep-vs-measurement-predictions-above-were-frozen-first]
   why-the-model-reads-high: [why-bsep-differs-from-the-papers-model-read-only-trace-dataverificationinjector_cfddigitisetrace_bazarov_vs_bseppy-output-trace_bazarov_vs_bsepcsv]

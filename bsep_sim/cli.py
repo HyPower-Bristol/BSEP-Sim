@@ -405,7 +405,7 @@ def parser():
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--workers", type=int, default=2, help="worker processes for the cooling march and tier 3 (default 2)")
     dk = sub.add_parser("app", help="desktop window: the live server plus BSEP-Sim/CAE in a native window")
-    dk.add_argument("--page", default="/cae/", help="page to open (default /cae/; / is the older app)")
+    dk.add_argument("--page", default="/cae/", help="page to open, / for the older app (default /cae/)")
     dk.add_argument("--workers", type=int, default=2)
     return ap
 

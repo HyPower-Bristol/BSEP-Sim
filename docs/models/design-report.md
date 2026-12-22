@@ -1,6 +1,8 @@
 ---
+no_source: "the page describes a file that the software writes"
 facts:
   Gives: One HTML file with every result, chart, check, warning and input of a design, and the data behind them
+  features: [V01, V02, V07]
   Command line: "`bsep report`, `bsep datasheet`"
   Time: About a minute, or a few seconds with `--quick`
   Code: "`bsep_sim/report/`, `bsep_sim/engine/band.py`"

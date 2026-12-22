@@ -1,6 +1,8 @@
 ---
+no_source: "the page describes a file format"
 facts:
   Gives: How design files carry a version, and how to bring an old one up to date
+  features: [X04]
   Command line: "`bsep migrate`, `bsep schema`"
   Code: "`bsep_sim/engine/migrate.py`, tests in `tests/test_schema.py`"
 moved:

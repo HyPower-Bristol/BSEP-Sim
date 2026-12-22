@@ -2,6 +2,7 @@
 stage: cooling
 facts:
   Predicts: Heat flux from the gas along the whole wall, using the 2-D flow at the edge of the boundary layer
+  features: [H24]
   Known error: On heated air, 1.8 % high on average with a mean absolute error of 19 %
   Not covered: UNVALIDATED for combustion gas. No radiation, roughness, silica or film
   Used in: "Wall heat flux on the [Cooling stage](../guide/cooling.md). The design results do not use it"

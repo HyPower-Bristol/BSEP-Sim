@@ -7,6 +7,10 @@ facts:
   Not covered: Whether the face survives, and any seal between the two propellants
   Used in: "[Injector stage](../guide/injector.md). Config `injector.layout`"
   Code: "`bsep_sim/injector/layout.py`, tests in `tests/test_injector_coax_swirl.py`"
+moved:
+  use-in-the-software: [config]
+  checks: [equations, radii]
+  checks-of-the-other-element-types: [element-types]
 ---
 # Injector face layout
 

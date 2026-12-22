@@ -2,10 +2,14 @@
 stage: injector
 facts:
   Predicts: Speed and momentum of the propellant jets, their ratios, and the angle of the spray
+  features: [I13]
   Known error: "Exit cone angle within 1 to 7° of measurements on water. Speeds follow the discharge coefficient, which is 6 to 27 % too high"
   Not covered: UNVALIDATED for the combined angle of two sheets, and for every jet speed
   Used in: "[Injector stage](../guide/injector.md), `bsep injector`"
   Code: "`bsep_sim/injector/spray.py`, tests in `tests/test_injector_spray.py`"
+moved:
+  assumptions-and-valid-range: [ranges-and-flags]
+  verification: [checks]
 ---
 # Jets and spray angle
 

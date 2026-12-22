@@ -7,11 +7,12 @@ facts:
   Command line: "`bsep cfd run DIR --case square_ring_coarse`"
   Code: "`tools/compare_manifold_ring.py`, results in `data/verification/manifold_ring/`"
 moved:
-  the-two-rings: [what-was-run]
-  has-the-flow-settled: [transcription-note]
+  the-two-rings: [what-was-run, rerun-plan-written-before-the-runs-2026-12-21]
+  has-the-flow-settled: [transcription-note, time-resolved-plan-written-before-those-runs-2026-12-22]
   flow-in-each-branch: [bsep-prediction-written-before-any-cfd-number, result]
-  pressure: [what-this-shows]
+  pressure: [what-this-shows, rerun-results-2026-12-22, reading-against-the-plans]
   limits: [what-this-does-not-show, fields-mesh-m1]
+  what-the-pressure-is-made-of: [the-missing-acceleration-term-derivation-2026-12-21, hand-calculation-of-the-port-pressure]
 ---
 # Manifold CFD
 

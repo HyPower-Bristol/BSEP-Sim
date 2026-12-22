@@ -2,6 +2,7 @@
 stage: injector
 facts:
   Predicts: Hole and gap sizes, mixing criterion, spray angle and drop size of impinging, showerhead, coaxial and pintle elements
+  features: [I09]
   Known error: Not known. The relations agree with a hand calculation, and no element of these types has been compared with a test
   Not covered: UNVALIDATED for these propellants. Mixing efficiency, vaporisation and heat to the face are left out
   Used in: "[Injector stage](../guide/injector.md), `bsep injector`. Config `injector.type`"
@@ -10,6 +11,7 @@ moved:
   assumptions-and-valid-range: [limits-of-validity]
   verification: [hand-calculation]
   limits: [two-checks-to-know, not-covered]
+  use-in-the-software: [orientation-on-the-face]
 ---
 # Injector element types
 

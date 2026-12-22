@@ -2,6 +2,7 @@
 stage: cooling
 facts:
   Predicts: Wall and coolant temperatures through start-up, the fire and the time after shutdown
+  features: [H10]
   Known error: Over-predicted the rise of coolant temperature at start-up by 1.15 to 1.91 times on four engines
   Not covered: Boiling. The timing is UNVALIDATED
   Used in: "`bsep transient`, `bsep shutdown`, Start and stop on the [Cooling stage](../guide/cooling.md)"

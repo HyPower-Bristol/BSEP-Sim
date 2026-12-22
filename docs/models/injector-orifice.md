@@ -2,10 +2,15 @@
 stage: injector
 facts:
   Predicts: Size or flow of plain round holes for any liquid or gas
+  features: [I10]
   Known error: Not known. No orifice of this project has been measured
   Not covered: UNVALIDATED for liquids and gases. Use a measured discharge coefficient when you have one
   Used in: "`bsep orifice`, and the Orifice calculator card on the [Injector stage](../guide/injector.md)"
   Code: "`bsep_sim/injector/plain_orifice.py`, tests in `tests/test_injector_plain_orifice.py`"
+moved:
+  discharge-coefficient: [discharge-coefficient-of-a-liquid]
+  verification: [printed-injector-example, hand-calculation]
+  validation: [not-validated]
 ---
 # Plain orifices, any fluid
 

@@ -2,12 +2,14 @@
 stage: injector
 facts:
   Gives: Your c* efficiency beside published values for the same type of element, and the mixing it asks for
+  features: [I12]
   Known error: Not known for a new engine
   Not covered: UNVALIDATED. Nothing on this page changes the efficiency you entered
   Used in: "c* efficiency on the [Injector stage](../guide/injector.md), `bsep injector --cstar`"
   Code: "`bsep_sim/injector/cstar_link.py`, tests in `tests/test_injector_cstar_link.py`"
 moved:
   verification: [hand-check]
+  what-is-compared: [the-prediction]
 ---
 # Is the c* efficiency realistic?
 

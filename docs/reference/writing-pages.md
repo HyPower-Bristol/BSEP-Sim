@@ -36,7 +36,7 @@ Use these headings in this order. Leave one out only when there is nothing to sa
 
 Long tables of results go on their own page under Validation, with a summary on the theory page.
 
-The summary table comes from the front matter. `features` takes ids from [Feature status](../status/index.md), and the rank is read from there.
+The summary table comes from the front matter. `features` takes ids from [Feature status](../status/index.md), and the rank and its evidence are read from there. Every page under `docs/models` needs at least one, or the build fails. Add a row to `docs/status/features.csv` if none fits, then run `python tools/status_table.py`.
 
 ```yaml
 ---
@@ -64,6 +64,8 @@ python -m bsep_sim.validation.handcalc docs
 Write inline maths as `\( ... \)` and displayed maths as `\[ ... \]` with a `\tag{1}` for its number.
 
 Cite a source with its key from `docs/references.bib` in square brackets, as in `[@bartz1957simple]`. Put `<!-- references -->` where the list should appear. Check a new entry against its DOI record before adding it.
+
+The build fails when a page under `docs/models` cites nothing. A page that only describes a tool can say why in its front matter, as in `no_source: "the page describes a file format"`. The reason is shown on the page. A theory page always needs a source.
 
 Diagrams and plots are SVG files that take their colours from the app. Give the image the class `diagram` and the build sets it into the page, where it follows light and dark mode. Links inside it are written as `models/page.md` and are checked like any other.
 

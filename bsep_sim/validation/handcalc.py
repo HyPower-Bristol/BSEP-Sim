@@ -1815,6 +1815,7 @@ PAGE_FOOT = """## Not covered
 
 - The speed of the coolant in a ring manifold, because the demo engine has no manifold block. The manifold CFD case has its own table above
 - The 3-D finite-element sector and the CFD of the nozzle, plume and injector
+- The CFD of the gas side and of the coolant channel, which was withdrawn, and the wall sections of a design that is not published. [Removed results](index.md#removed-results) says which of them did not line up
 - The shock cells of the plume. The check exists and runs when a design has a plume block
 
 ## Write this page again

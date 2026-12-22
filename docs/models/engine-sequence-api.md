@@ -1,6 +1,8 @@
 ---
+no_source: "the page describes settings. The theory pages it names have the sources"
 facts:
   Gives: Settings for the start, the shutdown and the ring manifolds
+  features: [H10, H11, H08]
   Command line: "`bsep transient`, `bsep shutdown`, `bsep run`"
   Theory: "[Start-up and shutdown](transient-regen.md), [Flow between channels](../verification/manifold-distribution.md)"
   Code: "`bsep_sim/engine/config.py`, `bsep_sim/engine/profile.py`"

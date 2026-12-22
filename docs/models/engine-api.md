@@ -1,6 +1,8 @@
 ---
+no_source: "the page describes the Python interface"
 facts:
   Gives: The Python interface, and the order in which a design is calculated
+  features: [X22]
   Command line: "[All commands](../install.md)"
   Code: "`bsep_sim/engine/analysis.py`, `bsep_sim/engine/io.py`, tests in `tests/test_engine_api.py`"
 moved:

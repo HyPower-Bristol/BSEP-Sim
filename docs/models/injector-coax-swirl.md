@@ -2,11 +2,15 @@
 stage: injector
 facts:
   Predicts: Where the LOx and fuel sheets of a coaxial swirl element meet, the angle of the joint cone, and how much a machining error changes the flow
-  features: [I01]
+  features: [I01, I13]
   Known error: Exit angle of a single sheet within 7.2° of water tests
   Not covered: UNVALIDATED for the angle of merged or mixed sheets. Pulsation and mixing efficiency are not covered
   Used in: "[Injector stage](../guide/injector.md), `bsep injector`"
   Code: "`bsep_sim/injector/coax_swirl.py`, tests in `tests/test_injector_coax_swirl.py`"
+moved:
+  use-in-the-software: [tolerance]
+  which-pressure-drop-is-which: [pressure-drop-and-discharge-coefficient, chugging]
+  assumptions-and-valid-range: [not-covered]
 ---
 # Coaxial swirl sheets
 

@@ -1,7 +1,9 @@
 ---
 stage: make
+no_source: "the page describes files that the software writes"
 facts:
   Gives: The inside contour and the cooling channels of a design, as tables and a drawing for CAD
+  features: [C01, C02, C04]
   Command line: "`bsep export`"
   Known error: None. The files hold the geometry of the model and are VERIFIED by reading them back
   Code: "`bsep_sim/geometry/export.py`, tests in `tests/test_geometry_export.py`"

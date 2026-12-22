@@ -3,7 +3,8 @@
 """mkdocs hooks for the wiki. How to use each one is in docs/reference/writing-pages.md.
 
 1. Lists that directly follow a paragraph get the blank line Python-Markdown needs, so pages read the same on GitHub.
-2. `facts:` in a page's front matter becomes the summary table under its title, with the ranks read from docs/status/features.csv.
+2. `facts:` in a page's front matter becomes the summary table under its title, with the ranks and their evidence read from
+   docs/status/features.csv.
 3. `[@key]` becomes a citation of docs/references.bib, `<!-- references -->` the page's reference list and `<!-- bibliography -->` the full list.
 4. Colours, stage names, icons and the logo come from the app's own files through docs/tools/app_style.py. `stage: cooling` in the front
    matter gives a page that stage's accent, icon and the strip above its title. `:stage-cooling:`, `:mark-pass:` and `:icon-play:` place
@@ -12,7 +13,7 @@
    `moved: {new-heading: [old, old]}` to a heading.
 6. An image with the class `diagram` is set into the page as SVG, so it follows the light and dark colours and its `page.md` links work.
    Pictures of the app get a link to the full-size file.
-7. The build warns, so `--strict` fails, when a theory page cites nothing, a key or a feature id is unknown, or an address that was
+7. The build warns, so `--strict` fails, when a page under docs/models has no rank or no source, a key or a feature id is unknown, or an address that was
    published before (docs/tools/published.txt) or that the app links to no longer exists."""
 import csv
 import html
@@ -27,6 +28,7 @@ from jinja2 import ChoiceLoader, DictLoader
 from mkdocs.structure.files import File
 
 ROOT = Path(__file__).resolve().parent
+REPO = "https://github.com/HyPower-Bristol/BSEP-Sim"
 sys.path.insert(0, str(ROOT / "docs" / "tools"))
 import app_style  # noqa: E402
 
@@ -117,12 +119,27 @@ def _blank_line_before_lists(markdown):
     return "\n".join(out)
 
 
+def _evidence(feature, up):
+    """What a rank of 4 or 5 rests on, as links: the test, the entry of `bsep verify` or the section of the hand calculations."""
+    out = []
+    for e in filter(None, (x.strip() for x in feature["evidence"].split(";"))):
+        kind, _, ref = e.partition(":")
+        path, _, name = ref.partition("::" if kind == "test" else "#")
+        if kind == "test":
+            out.append(f"[`{name}`]({REPO}/blob/main/{path})")
+        elif kind == "registry":
+            out.append(f"[`bsep verify`: {ref}]({up}verification/registry.md)")
+        elif kind == "handcalc":
+            out.append(f"[hand calculations: {name}]({up}{path.removeprefix('docs/')}#{re.sub('[^a-z0-9]+', '-', name.lower()).strip('-')})")
+    return ", ".join(out)
+
+
 def _facts(facts, page):
     up = "../" * page.file.src_uri.count("/")
     rows = []
     for name, value in facts.items():
         if name == "features":
-            lines = []
+            lines, proof = [], []
             for i in value:
                 if i not in FEATURES:
                     log.warning("%s: feature %s is not in docs/status/features.csv", page.file.src_uri, i)
@@ -130,7 +147,11 @@ def _facts(facts, page):
                 f = FEATURES[i]
                 name = re.sub(r"([*_])", r"\\\1", html.escape(f["feature"]))
                 lines.append(f'<span class="rank r{f["rank"]}">{f["rank"]} {f["rank_name"].replace("-", ", ")}</span> {i}, {name}')
+                if _evidence(f, up):
+                    proof.append(f"{i}: {_evidence(f, up)}")
             rows.append(("[Rank](" + up + "status/index.md)", "<br>".join(lines)))
+            if proof:
+                rows.append(("Evidence", "<br>".join(proof)))
         else:
             rows.append((name, " ".join(value) if isinstance(value, list) else str(value)))
     body = "\n".join(f"| {a} | {b} |" for a, b in ((a, b.replace("|", "\\|")) for a, b in rows))
@@ -208,9 +229,17 @@ def on_page_markdown(markdown, page, config, files):
     for k in keys:
         if k not in BIB:
             log.warning("%s: citation [@%s] is not in docs/references.bib", src, k)
-    if page.ancestors and page.ancestors[-1].title == "Theory" and not page.is_index and not keys:
-        log.warning("%s: a theory page has to cite at least one source", src)
     summary = page.meta.get("facts")
+    if src.startswith("models/") and not page.is_index:
+        if not (summary or {}).get("features"):
+            log.warning("%s: a model page has to name its rows of docs/status/features.csv under features", src)
+        why = page.meta.get("no_source")
+        if not keys and (not why or page.ancestors and page.ancestors[-1].title == "Theory"):
+            log.warning("%s: a model page has to cite at least one source. A page that describes a tool can say why it has none under no_source", src)
+        if keys and why:
+            log.warning("%s: cites a source and has a no_source line", src)
+        if why and summary:
+            summary = page.meta["facts"] = {**summary, "Source": f"None. {why[:1].upper()}{why[1:]}"}
     if summary and keys and "<!-- references -->" not in markdown:
         log.warning("%s: cites sources but has no <!-- references --> list", src)
     if summary:

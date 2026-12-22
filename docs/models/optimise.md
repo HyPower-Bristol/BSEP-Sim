@@ -1,6 +1,7 @@
 ---
 facts:
   Decides: Which values of several inputs together give the best design within the limits
+  features: [O01, O03, O04, O05, M11]
   Gives: The best design, a trade-off between two goals, a map over two inputs, or the value that reaches a target
   Command line: "`bsep optimise`, `bsep trade`, `bsep sweep`"
   Known error: The best design is the best one of the model. A gain smaller than the error of the model means nothing
@@ -157,6 +158,8 @@ bsep sweep configs/demo_3kN_40bar.yaml --kind altitude
 | `burn` | tank volume | burn time |
 | `nested` | up to four at once | a table |
 
+The altitude sweep takes the outside pressure from the standard atmosphere [@coesa1976standard] and the point of separation from [@schmucker1974status].
+
 For the demo engine at 40 bar:
 
 | Question | Answer |
@@ -185,7 +188,7 @@ It counts the unknowns and the equations. If there is one fixed value too many, 
 <a id="hand-calculations-and-known-answers"></a>
 ## How it works, and how it was checked
 
-**One goal** uses differential evolution, which breeds new designs from the good ones, and then a local search from the best. **Two goals** use NSGA-II, which spreads designs along the trade-off. Both start from a fixed seed, so the same study gives the same answer. Neither proves that no better design exists.
+**One goal** uses differential evolution, which breeds new designs from the good ones, and then a local search from the best. **Two goals** use NSGA-II [@deb2002fast], which spreads designs along the trade-off. Both start from a fixed seed, so the same study gives the same answer. Neither proves that no better design exists.
 
 | Problem with a known answer | Known | Found |
 |---|---|---|
@@ -203,3 +206,7 @@ It counts the unknowns and the equations. If there is one fixed value too many, 
 - The channel macros need one cooling circuit and a parabolic bell. The split macro needs a single-pass jacket.
 - The property table covers IPA from 280 to 600 K.
 - Trade-offs contain many designs that are nearly the same.
+
+## References
+
+<!-- references -->
