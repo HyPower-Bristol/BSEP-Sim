@@ -163,7 +163,7 @@ D02,CFD and FEA,Exhaust plume with shock diamonds,2,Partial,,"Indicative only, p
 D03,CFD and FEA,"Export CFD case packs (gas side, coolant CHT, nozzle, manifold, injector) for OpenFOAM",2,Partial,,Tools only
 D04,CFD and FEA,"Ingest CFD/FE results and compare to the prediction, registry row",2,Partial,,No upload and compare in the app
 D05,CFD and FEA,Three-fire FEA as a design check,4,Verified,registry:abaqus_3d; test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat,same as S04
-D06,CFD and FEA,"Injector VOF and SPH, full plume DDES, 3-D manifold CFD",1,Not-built,,Outside the suite: ingest only
+D06,CFD and FEA,"Injector VOF and SPH, full plume DDES, 3-D manifold CFD",1,Not-built,,"Planned to run inside the suite, today results can only be ingested"
 W01,Views of results,"Contour, true scale, mirrored",3,Works-unchecked,,view only
 W02,Views of results,"Wall temperature (hot, coolant side, bulk) along x with material limits",3,Works-unchecked,,view only
 W03,Views of results,Heat flux and coolant pressure along x,3,Works-unchecked,,view only
