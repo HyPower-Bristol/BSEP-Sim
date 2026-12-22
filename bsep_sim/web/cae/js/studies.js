@@ -142,13 +142,31 @@
   const specFor = (vars, method, goals, base) => {
     const sz = SIZE[S.size], m = method === 'grid' ? { name: 'grid', levels: sz.grid } : method === 'nsga2' ? { name: 'nsga2', popsize: sz.nsga2[0], generations: sz.nsga2[1] } : { name: 'de', popsize: sz.de[0], maxiter: sz.de[1] };
     const spec = { name: 'cae_study', description: 'Study started from BSEP-Sim/CAE on ' + (engine.cfg.name || 'the design'), variables: vars.map(v => v.choice ? { path: v.path, kind: 'choice', choices: v.choice, label: v.label } : { path: v.path, low: Math.max(v.lo, floorOf(v.path) == null ? -Infinity : floorOf(v.path)), high: Math.max(v.hi, floorOf(v.path) == null ? -Infinity : floorOf(v.path) * 1.05), kind: v.int ? 'int' : 'float', label: v.label, unit: v.unit, scale: 1 }),
-      objectives: goals.map(g => ({ metric: g.metric, sense: g.sense })), constraints: limitsNow().map(o => ({ metric: o.metric, op: o.op, limit: o.limit })), method: Object.assign({ seed: 1 }, m), ipa_table: true, set: { 'cooling.0.n_stations': 40, structures: null, transient: null, injector: null } };
+      objectives: goals.map(g => ({ metric: g.metric, sense: g.sense })), constraints: limitsNow().map(o => ({ metric: o.metric, op: o.op, limit: o.limit })), method: Object.assign({ seed: 1, closest_evals: method === 'grid' ? 0 : 40 }, m), ipa_table: true, set: { 'cooling.0.n_stations': 40, structures: null, transient: null, injector: null } };
     if (base) spec.base = base; return spec;
   };
   const designsEstimate = () => { const sz = SIZE[S.size]; return S.method === 'pareto' ? sz.nsga2[0] * sz.nsga2[1] : S.method === 'optimise' ? sz.de[0] * sz.de[1] : S.method === 'sweep' ? Math.pow(sz.grid, Math.min(4, activeVars().length || 1)) : null; };
   const newRun = (label, task, stage) => { const r = { id: ++S.seq, label, task, stage, status: 'Running', t0: Date.now(), frac: null, msg: '', result: null, err: null, ac: null }; S.runs.unshift(r); if (S.runs.length > 12) S.runs.pop(); return r; };
   const finish = (run, status, msg) => { run.status = status; run.t1 = Date.now(); if (msg) run.err = msg; if (run.job) C.jobEnd(run.job, status === 'Completed' ? 'Completed' : 'Aborted', msg || ''); S.sel = status === 'Completed' ? run.id : S.sel; C.log(status === 'Completed' ? 'The job "' + run.label + '" has completed successfully.' : 'The job "' + run.label + '" ' + (status === 'Cancelled' ? 'was cancelled.' : 'failed: ' + (msg || '')), status === 'Completed' ? 'k' : 'w'); render(); };
-  const startJob = run => { run.job = C.jobStart(run.label, run.stage, () => cancelRun(run), run.task, () => (run.frac != null ? run.frac : (engine.s.tprog[run.task] || {}).frac)); C.log('The job "' + run.label + '" has been submitted for analysis.'); };
+  const startJob = run => { run.job = C.jobStart(run.label, run.stage, () => cancelRun(run), run.task, () => (run.frac != null ? run.frac : (engine.s.tprog[run.task] || {}).frac)); C.log('The job "' + run.label + '" has been submitted for analysis.'); render(); };
+  /* one optimiser run. After a stop the server gives the designs done so far, and Resume sends the same study again, which goes on from them */
+  const baseNow = async () => { const c = engine.noFault(await engine.resolved()); if (c.cooling && !Array.isArray(c.cooling)) c.cooling = [c.cooling]; return c; };      // kept with the run, so a later edit does not change what Resume does
+  const runSpec = async (run, spec, vars) => {
+    run.task = 'optimise'; run.spec = spec;
+    const show = r => { run.result = { kind: 'opt', r, vars }; S.dsel = r.best_id != null ? r.best_id : r.pareto_ids[0] != null ? r.pareto_ids[0] : null; };
+    try { show(await engine.run('optimise', { spec })); } catch (e) {
+      if (!run.cancelled) throw e;
+      try { show(await engine.run('optimise', { spec, saved_only: true })); S.sel = run.id; } catch (_) { /* stopped before the first design */ }
+      throw e;
+    }
+    finish(run, 'Completed');
+  };
+  const resumeRun = async run => {
+    if (S.runs.some(r => r.status === 'Running')) return C.log('Another study is running.', 'w');
+    run.cancelled = false; run.status = 'Running'; run.t0 = Date.now(); run.t1 = null; startJob(run);
+    try { await runSpec(run, run.spec, run.vars); } catch (e) { failRun(run, e); }
+  };
+  const failRun = (run, e) => { if (run.cancelled || (e && (e.superseded || e.name === 'AbortError'))) finish(run, 'Cancelled'); else { run.err = CAE_FIX.plain(e.message); finish(run, 'Failed', run.err); } };
   const cancelRun = run => { run.cancelled = true; try { engine.cancel(run.task); } catch (e) { } if (run.ac) run.ac.abort(); };
   const rest = async (name, params, run) => { run.ac = new AbortController(); const r = await fetch('/api/task/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: engine.noFault(engine.cfg), states: clone(engine.states), params }), signal: run.ac.signal }); const d = await r.json(); if (!r.ok) throw new Error((d.error && d.error.message) || 'The task failed'); return d; };
   const stageOfRun = () => (STG.find(s => S.board[s] !== 'hold') || 'cooling');
@@ -169,7 +187,7 @@
       else if (method === 'materials') await runMaterials(run, vars);
       else if (method === 'opmap') await runMap(run, vars);
       else if (method === 'solve') await runSolve(run, vars);
-    } catch (e) { if (run.cancelled || (e && (e.superseded || e.name === 'AbortError'))) finish(run, 'Cancelled'); else { run.err = CAE_FIX.plain(e.message); finish(run, 'Failed', run.err); } }
+    } catch (e) { failRun(run, e); }
   };
   const FASTAX = { 'operating.of': 'of', 'operating.pc': 'pc', 'chamber.eps': 'eps', 'chamber.l_star': 'l_star' };
   const lin = (lo, hi, n) => Array.from({ length: n }, (_, i) => lo + (hi - lo) * i / Math.max(1, n - 1));
@@ -180,12 +198,11 @@
       const d = await rest('sweep', { axes, optimum: [['isp_amb_eff', 'max']], columns: ['isp_amb_eff', 'isp_vac_eff', 'isp_amb_ideal', 'thrust_N', 'mdot', 'tc_K', 'cstar_eff', 'pe_bar'] }, run);
       run.result = { kind: 'sweep', d, vars: vs }; return finish(run, 'Completed');
     }
-    run.task = 'optimise'; const goals = S.goals.length ? S.goals : [{ metric: 'T_wg_max_K', sense: 'min' }];
-    const r = await engine.run('optimise', { spec: specFor(vs, 'grid', goals) }); run.result = { kind: 'opt', r, vars: vs }; finish(run, 'Completed');
+    run.vars = vs; await runSpec(run, specFor(vs, 'grid', S.goals.length ? S.goals : [{ metric: 'T_wg_max_K', sense: 'min' }], await baseNow()), vs);
   };
   const runOpt = async (run, vars, method) => {
     run.task = 'optimise'; startJob(run);
-    const r = await engine.run('optimise', { spec: specFor(vars, method === 'pareto' ? 'nsga2' : 'de', method === 'pareto' ? S.goals : S.goals.slice(0, 1)) }); run.result = { kind: 'opt', r, vars }; S.dsel = r.best_id != null ? r.best_id : (r.pareto_ids[0] != null ? r.pareto_ids[0] : null); finish(run, 'Completed');
+    await runSpec(run, specFor(vars, method === 'pareto' ? 'nsga2' : 'de', method === 'pareto' ? S.goals : S.goals.slice(0, 1), await baseNow()), vars);
   };
   const matChoices = vars => { const v = vars.find(x => x.path === 'liner' && x.choice); const all = (A.materials || []).filter(m => m.thermal_complete).map(m => m.name); return v && v.choice.length ? v.choice.filter(n => all.includes(n)) : all; };
   const runBest = async (run, vars) => {
@@ -268,16 +285,24 @@
 
   /* ================================================================== result views ================================================================== */
   const useBtn = (id, txt, dis) => '<button class="bt def" data-use="' + id + '"' + (dis ? ' disabled' : '') + '>' + txt + '</button>';
+  /* the nearest design that meets every limit, and the limits that stop the others */
+  const closestHTML = (c, vars, r) => {
+    if (!c || c.state === 'feasible') return '';
+    const val = (p, v) => { const fv = vars.find(x => x.path === p); return fv ? dispV(fv, v) + ' ' + H(fv.unit || '') : typeof v === 'number' ? fnum(v) : H(v); }, lim = x => (x.op === '>=' ? 'at least ' : 'at most ') + fnum(mval(x.metric, x.limit), 2);
+    const top = c.state === 'found' ? '<div class="hint">The open design does not meet every limit. Design ' + c.id + ' is the closest one that does.</div>' + dtable([['Variable'], ['Now', 1], ['Closest', 1]], c.changes.map(x => ({ cells: [H(x.label), val(x.path, x.start), val(x.path, x.value)] }))) + '<div class="act"><button class="bt" data-pick="' + c.id + '">Show this design</button></div>'
+      : '<div class="banner bad">' + GL.fail + '<span>No design tried meets every limit.' + (c.id != null ? ' Design ' + c.id + ' comes closest.' : '') + '</span></div>';
+    return '<div class="xyt">' + cap('study-closest', 'Closest feasible design', 'least change of the variables, each as a share of its range') + '<div class="cbd">' + top + dtable([['Limit'], ['Required', 1], ['Best found', 1], ['Outside', 1]], c.limits.map(x => ({ cells: [H(mlabel(x.metric)), lim(x), x.best == null ? '' : fnum(mval(x.metric, x.best), 2), x.n_violated + ' of ' + x.n], cls: x.n && x.n_violated === x.n ? 'bad' : '' }))) + '</div></div>';
+  };
   const resOpt = (run, r, vars) => {
     const foreign = !!(r.engine && r.engine !== engine.cfg.name), o = r.objectives, info = r.info, dsg = r.designs, sel = dsg.find(d => d.id === S.dsel) || null, front = new Set(r.pareto_ids), two = o.length > 1;
-    const kpi = [['Designs tried', fmt(info.n_designs)], ['Feasible', fmt(info.n_ok)], ['Infeasible', fmt(info.n_infeasible)], ['Failed', fmt(info.n_failed)], ['Time', fmt(info.elapsed_s || 0, 0) + ' s']].map(c => '<div class="kc"><span>' + c[0] + '</span><b>' + c[1] + '</b></div>').join('');
-    let h = '<div class="kstrip">' + kpi + '</div>';
+    const kpi = [['Designs tried', fmt(info.n_designs)], ['Feasible', fmt(info.n_ok)], ['Infeasible', fmt(info.n_infeasible)], ['Failed', fmt(info.n_failed)], ['Time', fmt(info.eval_seconds || info.elapsed_s || 0, 0) + ' s']].map(c => '<div class="kc"><span>' + c[0] + '</span><b>' + c[1] + '</b></div>').join('');
+    let h = '<div class="kstrip">' + kpi + '</div>' + (info.status === 'cancelled' ? '<div class="banner warn">' + GL.warn + '<span>Stopped before the end. These are the designs done so far.</span></div>' : '') + closestHTML(info.closest, vars, r);
     h += '<div class="xyt">' + cap('study-pareto', two ? 'Trade-off: ' + H(mlabel(o[0].metric)) + ' against ' + H(mlabel(o[1].metric)) : 'Goal against design number', two ? (r.n_pareto + ' on the front. Click a point to put it on the engine.') : 'Click a point to put it on the engine.') + '<div class="cbd"><div id="st-scat"></div><div class="key2"><span><i class="kf"></i>Front</span><span><i class="kh"></i>Feasible</span><span><i class="kx"></i>Infeasible</span></div></div></div>';
     if (sel) {
       const cfgd = r.configs[String(sel.id)], vrows = r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return [H(v.label), fv ? dispV(fv, sel[v.path]) : fnum(sel[v.path]), H(fv ? fv.unit : v.unit || '')]; }),
         orow = o.map(g => [H(mlabel(g.metric)), fnum(mval(g.metric, sel[g.col])), g.sense === 'min' ? 'lowest' : 'highest']), crow = r.constraints.map(c => { const val = sel[c.col], ok = c.op === '>=' ? val >= c.limit : val <= c.limit; return [H(mlabel(c.metric)), (c.op === '>=' ? 'at least ' : 'at most ') + fnum(mval(c.metric, c.limit), 2), fnum(mval(c.metric, val), 2), ok ? 'Within' : 'Violated']; });
       h += '<div class="xyt">' + cap('study-pareto', 'Design ' + sel.id + (sel.id === r.best_id ? ', best' : '') + (sel.feasible ? '' : ', infeasible')) + '<div class="cbd">' + (sel.feasible ? '' : '<div class="banner bad">' + GL.fail + '<span>' + H(CAE_FIX.plain(sel.reason || 'A limit is violated')) + '</span></div>') + '<div class="two">' + dtable([['Variable'], ['Value', 1], ['']], vrows.map(c => ({ cells: c }))) + dtable([['Goal'], ['Value', 1], ['Wanted']], orow.map(c => ({ cells: c }))) + '</div>' + (crow.length ? dtable([['Limit'], ['Required', 1], ['Value', 1], ['State']], crow.map(c => ({ cells: c, cls: c[3] === 'Violated' ? 'bad' : '' }))) : '') + '<div class="act">' + useBtn(sel.id, 'Use this design', !cfgd || cfgd.error || foreign) + '<button class="bt sm" data-ghost="' + sel.id + '">Show on the engine</button><button class="bt sm" data-ghostx="1">Clear the ghost</button>' + (S.useErr ? '<div class="banner bad" style="flex:1 0 100%">' + GL.fail + '<span>' + H(S.useErr) + '</span></div>' : '') + (foreign ? '<span class="hint">This study ran on engine ' + H(r.engine) + '. Its designs are not offered for the open engine.</span>' : '') + (!cfgd ? '<span class="hint">Only the best design and the front points carry a full design.</span>' : '') + '</div></div></div>';
-    } else h += '<div class="xyt"><div class="cbd"><div class="empty">' + (info.n_ok ? 'Click a design in the chart.' : 'No design met every limit. The closest designs are listed below.') + '</div></div></div>';
+    } else h += '<div class="xyt"><div class="cbd"><div class="empty">' + (info.n_ok ? 'Click a design in the chart.' : 'No design met every limit.') + '</div></div></div>';
     const bad = dsg.filter(d => !d.feasible).slice(0, 40); if (bad.length) h += '<div class="xyt">' + cap('study-pareto', 'Infeasible designs', 'kept with the reason') + '<div class="cbd">' + dtable([['Design', 1], ['Reason']], bad.map(d => ({ cells: [d.id, H(CAE_FIX.plain(d.reason || d.status || ''))] }))) + '</div></div>';
     if ((r.sensitivity || []).length) h += '<div class="xyt">' + cap('sens-table', 'Sensitivity', 'one step of each variable') + '<div class="cbd">' + dtable([['Variable'], ['Goal'], ['Swing', 1]], r.sensitivity.map(s => ({ cells: [H(s.label || s.variable), H(String(s.objective).split('@')[0]), fnum(s.swing, 2)] }))) + '</div></div>';
     return { html: h, after: () => {
@@ -347,7 +372,7 @@
 
   /* ================================================================== pages ================================================================== */
   const segB = (id, items, cur) => '<div class="seg" data-seg="' + id + '">' + items.map(i => '<button data-v="' + i[0] + '" class="' + (cur === i[0] ? 'on' : '') + '">' + i[1] + '</button>').join('') + '</div>';
-  const runsHTML = () => S.runs.length ? '<table class="dt runs"><thead><tr><th>Name</th><th>Status</th><th>Progress</th><th class="n">Time</th><th></th></tr></thead><tbody>' + S.runs.map(r => { const p = r.status === 'Completed' ? 1 : r.frac != null ? r.frac : (engine.s.tprog[r.task] || {}).frac; const g = { Completed: GL.pass, Running: GL.running, Failed: GL.fail, Cancelled: GL.warn }[r.status]; return '<tr data-run="' + r.id + '" class="' + (S.sel === r.id ? 'sel' : '') + '"><td>' + H(r.label) + (r.msg && r.status === 'Running' ? '<em> ' + H(r.msg.replace(/_/g, ' ')) + '</em>' : '') + '</td><td><span class="st-pill">' + g + r.status + '</span></td><td><div class="pbar"><i data-prog="' + r.id + '" style="width:' + Math.round((p == null ? (r.status === 'Running' ? 0.1 : 1) : p) * 100) + '%"></i></div></td><td class="n">' + (((r.t1 || Date.now()) - r.t0) / 1000).toFixed(0) + ' s</td><td>' + (r.status === 'Running' ? '<button class="bt sm" data-cancel="' + r.id + '">Cancel</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="hint">No runs yet. Pick a template or set the board, then Run.</div>';
+  const runsHTML = () => S.runs.length ? '<table class="dt runs"><thead><tr><th>Name</th><th>Status</th><th>Progress</th><th class="n">Time</th><th></th></tr></thead><tbody>' + S.runs.map(r => { const p = r.status === 'Completed' ? 1 : r.frac != null ? r.frac : (engine.s.tprog[r.task] || {}).frac; const g = { Completed: GL.pass, Running: GL.running, Failed: GL.fail, Cancelled: GL.warn }[r.status], live = engine.s.tprog[r.task] || {}; return '<tr data-run="' + r.id + '" class="' + (S.sel === r.id ? 'sel' : '') + '"><td>' + H(r.label) + (r.status === 'Running' ? '<em> ' + H((r.msg || live.msg || '').replace(/_/g, ' ')) + '</em>' : '') + '</td><td><span class="st-pill">' + g + r.status + '</span></td><td><div class="pbar"><i data-prog="' + r.id + '" style="width:' + Math.round((p == null ? (r.status === 'Running' ? 0.1 : 1) : p) * 100) + '%"></i></div></td><td class="n">' + (((r.t1 || Date.now()) - r.t0) / 1000).toFixed(0) + ' s</td><td>' + (r.status === 'Running' ? '<button class="bt sm" data-cancel="' + r.id + '">Stop</button>' : r.status === 'Cancelled' && r.spec ? '<button class="bt sm" data-resume="' + r.id + '">Resume</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="hint">No runs yet. Pick a template or set the board, then Run.</div>';
   const board = () => {
     const vs = C.studyVars(), cnt = id => vs.filter(v => v.stage === id).length;
     return '<table class="board"><thead><tr><th></th>' + STG.map(id => '<th>' + H(sname(id).replace(' and chamber', '')) + '</th>').join('') + '</tr></thead><tbody><tr><th>Role</th>' + STG.map(id => '<td>' + segB('b-' + id, [['hold', 'Hold'], ['vary', 'Vary'], ['compare', 'Compare']], S.board[id]) + '</td>').join('') + '</tr><tr><th>Range chips</th>' + STG.map(id => '<td class="cn">' + (cnt(id) ? '<a data-goto="' + id + '">' + cnt(id) + '</a>' : '<span class="dim">0</span>') + '</td>').join('') + '</tr></tbody></table>';
@@ -458,7 +483,7 @@
     const ae = document.activeElement; if (ae && nat.contains(ae) && ae.tagName === 'INPUT' && ae.type !== 'radio' && ae.type !== 'checkbox') return;
     const st = c.scrollTop; C.clearCharts(); C.onCursor(cursorGlobal_); nat.innerHTML = '<div class="natpage" style="--mod:var(--a-neutral)">' + PAGES_[id]() + '</div>'; wire(nat);
     const run = S.runs.find(r => r.id === S.sel), host = q('#st-res');
-    if (host && run && run.status === 'Completed' && (id === 'st:board' || id === 'st:saved' || (id === 'st:coup' && run.method === 'opmap'))) { const v = resultView(run); const t = '<div class="runhd">Result of "' + H(run.label) + '"</div>'; host.innerHTML = t + v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); }
+    if (host && run && run.result && ['Completed', 'Cancelled'].includes(run.status) && (id === 'st:board' || id === 'st:saved' || (id === 'st:coup' && run.method === 'opmap'))) { const v = resultView(run); const t = '<div class="runhd">Result of "' + H(run.label) + '"</div>'; host.innerHTML = t + v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); }
     if (id === 'st:coup') { const co = q('#co-res'); const last = S.runs.find(r => r.method === 'opmap' && r.status === 'Completed'); if (co && last) { const v = resultView(last); co.innerHTML = v.html; wireRes(co, last); } }
     c.scrollTop = st;
   };
@@ -485,12 +510,14 @@
     const ca = q('#vclearall', root); if (ca) ca.onclick = () => { A.vars = {}; C.log('All Range, Limit and Target chips cleared.'); C.pageRefresh(true); render(); };
     const rn = q('#st-run', root); if (rn) rn.onclick = () => go(); const cr = q('#co-run', root); if (cr) cr.onclick = coRun;
     qa('[data-cancel]', root).forEach(b => b.onclick = () => { const r = S.runs.find(x => x.id === +b.dataset.cancel); if (r) cancelRun(r); });
+    qa('[data-resume]', root).forEach(b => b.onclick = () => { const r = S.runs.find(x => x.id === +b.dataset.resume); if (r) resumeRun(r); });
     qa('tr[data-run]', root).forEach(t => t.onclick = e => { if (e.target.closest('button')) return; S.sel = +t.dataset.run; render(); });
     qa('[data-vrestore]', root).forEach(b => b.onclick = () => { const v = A.versions[+b.dataset.vrestore]; if (v) { const ch = diffEdit(v.cfg); if (Object.keys(ch).length > 1) { engine.edit(ch); addVersion('Restored V' + v.n, 'version'); C.log('Restored V' + v.n + ' (one edit).', 'k'); } else C.log('V' + v.n + ' is the design already open.', 'w'); render(); } });
     const sa = q('#st-saveas', root); if (sa) sa.onclick = () => C.saveDialog && C.saveDialog();
     qa('[data-svopen]', root).forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await engine.run('studies', { name: b.dataset.svopen }); const run = newRun('Saved study ' + b.dataset.svopen, 'studies', 'cooling'); run.method = 'saved'; run.status = 'Completed'; run.t1 = Date.now(); run.result = { kind: 'opt', r, vars: (r.variables || []).map(v => ({ path: v.path, label: v.label, unit: v.unit, kind: '', int: v.kind === 'int' })) }; S.sel = run.id; S.dsel = r.best_id; } catch (e) { C.log(e.message, 'e'); } render(); });
   };
   const wireRes = (root, run) => {
+    qa('[data-pick]', root).forEach(b => b.onclick = () => { S.dsel = +b.dataset.pick; render(); });
     qa('[data-use]', root).forEach(b => b.onclick = async () => { const r = run.result.r, cfg = r.configs[b.dataset.use]; if (cfg && !cfg.error) { if (await usePatchChecked(CAE_FIX.studyPatch(cfg, (r.variables || []).map(v => v.path)), 'Design ' + b.dataset.use + ' of "' + run.label + '"', 'study')) S.used = run.id; } });
     qa('[data-ghost]', root).forEach(b => b.onclick = () => { const cfg = run.result.r.configs[b.dataset.ghost]; if (cfg && !cfg.error) ghost(cfg, 'design ' + b.dataset.ghost); });
     qa('[data-ghostx]', root).forEach(b => b.onclick = () => { A.ghost = null; C.drawView(); });
@@ -501,7 +528,7 @@
   };
 
   /* progress bars and clocks without a re-render */
-  setInterval(() => { if (!pid() || A.tab !== 'studies') return; S.runs.forEach(r => { const i = q('[data-prog="' + r.id + '"]'); if (!i) return; const p = r.status === 'Completed' ? 1 : r.frac != null ? r.frac : (engine.s.tprog[r.task] || {}).frac; i.style.width = Math.round((p == null ? 0.1 : p) * 100) + '%'; const tr = i.closest('tr'); if (tr) { const em = tr.querySelector('em'); const m = (engine.s.tprog[r.task] || {}).msg; if (r.status === 'Running' && m && em) em.textContent = ' ' + m; const tt = tr.querySelector('td.n'); if (tt) tt.textContent = (((r.t1 || Date.now()) - r.t0) / 1000).toFixed(0) + ' s'; } }); }, 700);
+  setInterval(() => { if (!pid() || A.tab !== 'studies') return; S.runs.forEach(r => { const i = q('[data-prog="' + r.id + '"]'); if (!i) return; const p = r.status === 'Completed' ? 1 : r.frac != null ? r.frac : (engine.s.tprog[r.task] || {}).frac; i.style.width = Math.round((p == null ? 0.1 : p) * 100) + '%'; const tr = i.closest('tr'); if (tr) { const em = tr.querySelector('em'); const m = (engine.s.tprog[r.task] || {}).msg; if (r.status === 'Running' && m && em) em.textContent = ' ' + m.replace(/_/g, ' '); const tt = tr.querySelector('td.n'); if (tt) tt.textContent = (((r.t1 || Date.now()) - r.t0) / 1000).toFixed(0) + ' s'; } }); }, 700);
 
   /* ================================================================== registration ================================================================== */
   const NATIVE_ST = new Set(Object.keys(PAGES_));

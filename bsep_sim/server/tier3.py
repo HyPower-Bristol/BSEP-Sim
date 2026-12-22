@@ -696,6 +696,9 @@ def study_payload(r, name=None, mtime=None):
                 best_id = None
         thin = [i for i in thin if i not in melted]
     ids = set(thin) | ({int(best_id)} if best_id is not None else set())
+    near = info.get("closest") or {}
+    if near.get("state") == "found" and near["id"] not in melted:
+        ids.add(int(near["id"]))
     configs = {}
     for i in sorted(ids):
         try:
@@ -711,12 +714,24 @@ def study_payload(r, name=None, mtime=None):
                 verified=r.verified, configs=configs, truncated=len(df) > len(shown))
 
 
+def _unfinished(spec, keep=12):
+    """Where the designs of an unfinished app study are kept. The newest `keep` stay."""
+    import hashlib
+    from bsep_sim.server.workers import code_stamp
+    d = inputs.RUNS / "studies" / ".unfinished"
+    for f in sorted(d.glob("*.csv"), key=lambda q: q.stat().st_mtime, reverse=True)[keep:] if d.is_dir() else []:
+        f.unlink(missing_ok=True)
+    return d / (hashlib.sha1(f"{code_stamp()} {spec.model_dump_json()}".encode()).hexdigest()[:20] + ".csv")
+
+
 def optimise(cfg, p, ctx):
-    """Runs bsep_sim.optimise.Study on the given spec (StudySpec as JSON; base defaults to the current config). One worker,
-    not saved to disk. Returns every design tried (infeasible and failed ones with their reason), the thinned front and the
-    configs of the best and of the front points, so the browser can load one."""
+    """Runs bsep_sim.optimise.Study on the given spec (StudySpec as JSON; base defaults to the current config). One worker.
+    A stopped run is picked up again by the same study. `saved_only` gives what a stopped run has so far and runs nothing.
+    Returns every design tried (infeasible and failed ones with their reason), the thinned front and the configs of the best, the nearest
+    feasible and the front points, so the browser can load one."""
     try:
-        from bsep_sim.optimise import Study, StudySpec, Cancelled
+        from bsep_sim.optimise import Study, StudySpec
+        from bsep_sim.optimise.study import read_designs
     except ImportError as e:
         raise NotAvailable(f"optimiser not available in this build ({e})") from e
     spec = dict(p.get("spec") or {})
@@ -739,11 +754,16 @@ def optimise(cfg, p, ctx):
     ctx.own_progress()
 
     def prog(d):
-        ctx.progress(None, f"{d.get('phase', '')}: {d.get('done', 0)} designs, best {d.get('best')}")
+        ctx.progress(d["frac"], f"{d['phase']}: {d['done']} of at most {d['total']} designs, {d['n_feasible']} feasible" + ("" if d["best"] is None else f", best {d['best']:.5g}"))
         ctx.check()
 
-    st = Study(sp, workers=1, progress=prog, cancel=lambda: ctx.cancelled())
+    # a stopped run leaves its designs in a file named after the study and the code, and the same study goes on from it
+    saved, only = _unfinished(sp), bool(p.get("saved_only"))
+    st = Study(sp, workers=1, progress=prog, cancel=(lambda: True) if only else (lambda: ctx.cancelled()), warm=read_designs(saved) if saved.is_file() else None, checkpoint=None if only else saved)
+    st.checkpoint_s = 0.0
     r = st.run()
+    if r.info["status"] == "done":
+        saved.unlink(missing_ok=True)
     return dict(task="optimise", melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 

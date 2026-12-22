@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
@@ -73,6 +74,7 @@ class StudyResult:
             lines.append("no feasible design found")
         if len(self.pareto):
             lines.append(f"Pareto set: {len(self.pareto)} designs")
+        lines += explain(i.get("closest"))
         return "\n".join(lines)
 
     def save(self, folder=None):
@@ -95,7 +97,7 @@ class StudyResult:
         spec = StudySpec.model_validate(yaml.safe_load((f / "spec.yaml").read_text(encoding="utf-8")))
         r = json.loads((f / "result.json").read_text(encoding="utf-8"))
         rd = lambda n: pd.read_csv(f / n) if (f / n).stat().st_size > 2 else pd.DataFrame()  # noqa: E731
-        return cls(spec, pd.read_csv(f / "designs.csv"), r["best_id"], rd("pareto.csv"), rd("sensitivity.csv"), r["verified"], r["info"], yaml.safe_load((f / "base.yaml").read_text(encoding="utf-8")) if (f / "base.yaml").exists() else None)
+        return cls(spec, read_designs(f / "designs.csv"), r["best_id"], rd("pareto.csv"), rd("sensitivity.csv"), r["verified"], r["info"], yaml.safe_load((f / "base.yaml").read_text(encoding="utf-8")) if (f / "base.yaml").exists() else None)
 
 
 def _js(o):
@@ -112,16 +114,46 @@ def _plain(o):
     return o.item() if hasattr(o, "item") else o
 
 
+def explain(c) -> list[str]:
+    """The nearest feasible design and the limits that stop the others, in words."""
+    if not c:
+        return []
+    if c["state"] == "feasible":
+        return ["the starting design meets every limit"]
+    out = []
+    if c["state"] == "found":
+        out.append(f"feasible design closest to the starting one: id {c['id']}, " + ", ".join(f"{x['label']} {_g(x['start'])} to {_g(x['value'])}" for x in c["changes"]))
+    else:
+        out.append("closest to feasible: " + (f"id {c['id']}, " + ", ".join(f"{x['label']} {x['value']:.5g}, needs {x['op']} {x['limit']:g}" for x in c["short"]) if c["id"] is not None else "every design failed"))
+    for x in c["limits"]:
+        if x["n_violated"]:
+            out.append(f"  limit {x['label']} {x['op']} {x['limit']:g}: {x['n_violated']} of {x['n']} designs outside" + ("" if x["n_violated"] < x["n"] else f". No design tried meets it, the best is {x['best']:.5g}"))
+    return out
+
+
+def _g(v):
+    return f"{v:.5g}" if isinstance(v, float) else str(v)
+
+
+def read_designs(path):
+    """designs.csv with every number as it was written: a resumed study must see the same values."""
+    return pd.read_csv(path, engine="python")          # reads floats exactly, which the default reader does not in older pandas
+
+
 class Study:
     """Study(spec, workers=4, progress=cb, cancel=event).run() -> StudyResult.
     progress(dict(phase, done, best, n_feasible, n_failed, elapsed_s)) after every design; cancel: object with is_set() or a callable
-    returning True; the partial result is returned with info['status'] == 'cancelled'. warm: a designs DataFrame whose hashes are reused."""
+    returning True, or Ctrl-C. The partial result is returned with info['status'] == 'cancelled'. warm: a designs DataFrame whose hashes are reused.
+    checkpoint: a CSV path written every few seconds, so that a killed run can go on from there as well. A stopped study that is run again with its designs
+    as `warm` takes the same path and ends with the same table as one that was never stopped."""
 
-    def __init__(self, spec: StudySpec, evaluator=None, workers=None, progress=None, cancel=None, warm=None):
+    def __init__(self, spec: StudySpec, evaluator=None, workers=None, progress=None, cancel=None, warm=None, checkpoint=None):
+        self.checkpoint, self._t_save = Path(checkpoint) if checkpoint else None, time.time()
         self.spec, self.problem = spec, ev.Problem(spec, evaluator)
         self.workers = min(workers or CORES, CORES) if workers != 0 else 1
         self.progress, self.cancel, self.tag = progress, cancel, ""
         self.rows, self.cache, self.pool, self.t0, self.n_hit, self._warm_keys = [], {}, None, time.time(), 0, set()
+        self.n_req, self.checkpoint_s = 0, 5.0
         self.vn = [v.path for v in spec.variables]
         if warm is not None and len(warm):
             self._warm(warm)
@@ -153,25 +185,27 @@ class Study:
         keys = [self.problem.key(v) for v in vals]
         todo = [(k, v) for k, v in dict(zip(keys, vals)).items() if k not in self.cache]
         self.n_hit += len(vals) - len(todo)
-        if self._cancelled():
-            raise Cancelled
+        self.n_req += len(vals)
+        idx = {r["hash"]: i for i, r in enumerate(self.rows)}
+        new, recs = {k for k, _ in todo}, self._map([(v, {}) for _, v in todo])
         try:
-            for (k, v), rec in zip(todo, self._map([(v, {}) for _, v in todo])):
-                self.cache[k] = rec
-                self._record(k, v, rec, tag)
-                self._tick()
-                if self._cancelled():
-                    raise Cancelled
+            for k, v in zip(keys, vals):                       # in the order asked, so a resumed study numbers its designs as an unbroken one does
+                if k in new:                                   # designs already done are always gone through, so a stopped run keeps them
+                    if self._cancelled():
+                        raise Cancelled
+                    new.discard(k)
+                    self.cache[k] = next(recs)
+                elif k in idx:
+                    continue
+                self._record(k, v, self.cache[k], tag)
+                idx[k] = len(self.rows) - 1
+                if k not in self._warm_keys:
+                    self._tick()
         except Cancelled:
             if self.pool:
                 self.pool.shutdown(cancel_futures=True)
                 self.pool = None
             raise
-        idx = {r["hash"]: i for i, r in enumerate(self.rows)}
-        for k, v in zip(keys, vals):
-            if k not in idx:                                   # cached from an earlier run: add it to this study's table once
-                self._record(k, v, self.cache[k], tag)
-                idx[k] = len(self.rows) - 1
         return [idx[k] for k in keys]
 
     def _record(self, k, v, rec, tag):
@@ -188,10 +222,59 @@ class Study:
         self._sc = getattr(self, "_sc", {})
         self._sc[row["id"]] = sc
 
+    def planned(self):
+        """The most designs the method can ask for (a search may end earlier, and repeats are not run again)."""
+        m, n, V = self.spec.method, len(self.spec.variables), self.spec.variables
+        main = dict(grid=lambda: math.prod(len(v.levels_list(m.levels)) for v in V), lhs=lambda: m.samples, de=lambda: max(5, m.popsize * n) * (m.maxiter + 1),
+                    nsga2=lambda: max(8, m.popsize * n) // 2 * 2 * (m.generations + 1), refine=lambda: m.refine_evals)[m.name]()
+        extra = m.refine_evals if m.refine and m.name != "refine" and len(self.spec.objectives) == 1 else 0
+        return int(1 + bool(self.spec.reference) + main + extra + (m.closest_evals if self.spec.constraints else 0) + (2 * n if m.name != "grid" else 0))
+
+    def write_checkpoint(self):
+        if self.checkpoint is None or not self.rows:
+            return
+        self.checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.checkpoint.with_suffix(f".{os.getpid()}.part")
+        pd.DataFrame(self.rows).to_csv(tmp, index=False)
+        os.replace(tmp, self.checkpoint)
+        self._t_save = time.time()
+
+    def nearest_feasible(self):
+        """The feasible row nearest to the starting design, or None."""
+        ok = [r for r in self.rows if r["feasible"]]
+        return min(ok, key=self.distance) if ok else None
+
+    def distance(self, row):
+        """From the starting design, in the unit cube of the variables. A changed choice counts as 1."""
+        s = self.problem.start()
+        return math.sqrt(sum((float(row[v.path] != s[v.path]) if v.kind == "choice" else v.encode(row[v.path]) - v.encode(s[v.path])) ** 2 for v in self.spec.variables))
+
+    def closest_info(self):
+        """What stands between the starting design and the limits: see `explain`."""
+        rows, C, s = [r for r in self.rows if r["status"] != "failed"], self.spec.constraints, self.problem.start()
+        if not C or not self.rows:
+            return None
+        col, cost = lambda c: f"con:{c.metric}@{c.case}", lambda c, v: v - c.limit if c.op == "<=" else c.limit - v
+        bad = lambda c, v: cost(c, v) > 1e-9 * max(1.0, abs(c.limit))
+        out = dict(limits=[dict(metric=c.metric, label=c.label or c.metric, op=c.op, limit=c.limit, n=len(rows), n_violated=sum(bad(c, r[col(c)]) for r in rows),
+                                best=min((r[col(c)] for r in rows), key=lambda v: cost(c, v), default=None)) for c in C], changes=[], short=[], id=None, distance=None)
+        if self.rows[0]["feasible"]:
+            return dict(out, state="feasible", id=0, distance=0.0)
+        n = self.nearest_feasible()
+        if n is not None:
+            return dict(out, state="found", id=n["id"], distance=self.distance(n),
+                        changes=[dict(path=v.path, label=v.title, unit=v.unit, start=s[v.path], value=n[v.path]) for v in self.spec.variables if n[v.path] != s[v.path]])
+        if rows:
+            r = min(rows, key=lambda q: q["violation"])
+            out.update(id=r["id"], distance=self.distance(r), short=[dict(metric=c.metric, label=c.label or c.metric, op=c.op, limit=c.limit, value=r[col(c)]) for c in C if bad(c, r[col(c)])])
+        return dict(out, state="none")
+
     def _tick(self):
+        if self.checkpoint is not None and time.time() - self._t_save >= self.checkpoint_s:
+            self.write_checkpoint()
         if self.progress:
             ok = [r["scalar"] for r in self.rows if r["feasible"]]
-            self.progress(dict(phase=self.tag, done=len(self.rows), best=min(ok) if ok else None, n_feasible=len(ok),
+            self.progress(dict(phase=self.tag, done=len(self.rows), total=self.planned(), frac=min(self.n_req / self.planned(), 0.99), best=min(ok) if ok else None, n_feasible=len(ok),
                                n_failed=sum(r["status"] == "failed" for r in self.rows), elapsed_s=time.time() - self.t0))
 
     def eval_u(self, U, tag=None):
@@ -226,13 +309,16 @@ class Study:
             {"grid": me.grid, "lhs": me.random_lhs, "de": me.de, "nsga2": me.nsga2, "refine": me.refine}[m](self)
             if sp.method.refine and m != "refine" and len(sp.objectives) == 1:
                 me.refine(self)
+            if sp.method.closest_evals:
+                me.closest(self)
             self._finish()
-        except Cancelled:
+        except (Cancelled, KeyboardInterrupt):
             status = "cancelled"
         finally:
             if self.pool:
-                self.pool.shutdown()
+                self.pool.shutdown(cancel_futures=True)
                 self.pool = None
+            self.write_checkpoint()
         return self._result(status)
 
     def _finish(self):
@@ -297,7 +383,7 @@ class Study:
         res = StudyResult(sp, df, None if b is None else b["id"], par, getattr(self, "sens", pd.DataFrame()), None, base=self.problem.base, _problem=self.problem)
         n = lambda s: int((df["status"] == s).sum()) if len(df) else 0  # noqa: E731
         res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
-                        elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, method=sp.method.name, seed=sp.method.seed)
+                        elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, method=sp.method.name, seed=sp.method.seed, closest=self.closest_info())
         if b is not None and sp.verify and status == "done":
             res.verified = self._verify(b)
         return res
@@ -312,13 +398,14 @@ class Study:
 
 
 def run_study(spec, folder=None, save=True, fresh=False, **kw):
-    """Load/run/save: spec is a StudySpec or a YAML path. An existing study folder's designs are reused unless fresh."""
+    """Load/run/save: spec is a StudySpec or a YAML path. An existing study folder's designs are reused
+    unless fresh, so running a stopped study again resumes it."""
     spec = StudySpec.from_yaml(spec) if isinstance(spec, (str, Path)) else spec
     f = Path(folder) if folder else STUDIES / spec.name
     warm = None
     if not fresh and (f / "designs.csv").is_file():
-        warm = pd.read_csv(f / "designs.csv")
-    r = Study(spec, warm=warm, **kw).run()
+        warm = read_designs(f / "designs.csv")
+    r = Study(spec, warm=warm, checkpoint=f / "designs.csv" if save else None, **kw).run()
     if save:
         r.save(f)
     return r

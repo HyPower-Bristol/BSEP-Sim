@@ -14,6 +14,7 @@ import yaml
 from bsep_sim.optimise import Constraint, Method, Objective, Study, StudySpec, Variable, list_metrics, list_macros, sweeps
 from bsep_sim.optimise import problems as P
 from bsep_sim.optimise.evaluate import Problem
+from bsep_sim.optimise.study import read_designs
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = "configs/demo_3kN_40bar.yaml"
@@ -306,3 +307,117 @@ def test_editing_the_bell_drops_its_stored_shape_loss():
     assert d["chamber"]["lambda_div"] == 0.9964
     set_path(d, "chamber.eps", 8.0)
     assert d["chamber"]["lambda_div"] is None
+
+
+# --- stop, resume and the closest feasible design (#82) ---------------------------------------------------------------------------------------------------------------
+
+def _xy(name="s", x=(-2, 2), y=(-1, 3), start=(2, 3), **method):
+    return spec(name, [Variable(path="x", low=x[0], high=x[1], start=start[0]), Variable(path="y", low=y[0], high=y[1], start=start[1])],
+                [Objective(metric="f")], [Constraint(metric="s", op="<=", limit=2.0)], **{**dict(name="de", popsize=5, maxiter=4, seed=3), **method})
+
+
+SAME = ["id", "hash", "tag", "x", "y", "status", "obj:f@worst", "con:s@worst"]
+
+
+@pytest.mark.parametrize("method", [dict(refine="coordinate", refine_evals=20, closest_evals=20), dict(name="grid", levels=5), dict(name="lhs", samples=20)])
+@pytest.mark.parametrize("stop", [1, 7, 23])
+def test_a_stopped_study_ends_with_the_table_of_an_unbroken_one(tmp_path, method, stop):
+    s, calls = _xy(**method), []
+
+    def count(v):
+        calls.append(v)
+        return P.quadratic(v)
+    whole = Study(s, evaluator=P.quadratic, workers=0).run().designs
+    part = Study(s, evaluator=count, workers=0, cancel=lambda: len(calls) >= stop, checkpoint=tmp_path / "d.csv").run()
+    assert part.info["status"] == ("cancelled" if stop < len(whole) else "done") and len(part.designs) == min(stop, len(whole))
+    saved = read_designs(tmp_path / "d.csv")
+    peek = Study(s, evaluator=count, workers=0, cancel=lambda: True, warm=saved).run()        # what there is, with nothing run
+    assert len(peek.designs) == len(saved) and len(calls) == len(saved)
+    rest = Study(s, evaluator=count, workers=0, warm=saved).run()
+    assert rest.info["status"] == "done" and len(calls) == len(whole)
+    assert rest.designs[SAME].equals(whole[SAME])
+
+
+def test_ctrl_c_keeps_the_designs_done(tmp_path):
+    n = []
+
+    def f(v):
+        n.append(1)
+        if len(n) == 6:
+            raise KeyboardInterrupt
+        return P.quadratic(v)
+    r = Study(_xy(), evaluator=f, workers=0, checkpoint=tmp_path / "d.csv").run()
+    assert r.info["status"] == "cancelled" and len(r.designs) == len(read_designs(tmp_path / "d.csv")) == 5
+
+
+@pytest.mark.parametrize("name,kw", [("de", dict(popsize=5, maxiter=4)), ("nsga2", dict(popsize=8, generations=3)), ("lhs", dict(samples=9)), ("grid", dict(levels=4)), ("refine", dict(refine_evals=30))])
+def test_the_total_is_never_passed(name, kw):
+    seen = []
+    Study(_xy(name=name, closest_evals=12, tol=0.0, **kw), evaluator=P.quadratic, workers=0, progress=seen.append).run()
+    assert all(p["done"] <= p["total"] and 0 < p["frac"] < 1 for p in seen) and [p["frac"] for p in seen] == sorted(p["frac"] for p in seen)
+    assert seen[-1]["done"] > 0.4 * seen[-1]["total"]
+
+
+@pytest.mark.parametrize("x,y,want", [((-2, 2), (-1, 3), (0.5, 1.5)), ((-1, 3), (-2, 6), (1.4, 0.6))])
+def test_the_closest_feasible_design_is_the_projection_by_hand(x, y, want):
+    """Least change to x + y = 2 in the unit cube: the changes are in the ratio of the squared ranges."""
+    r = Study(_xy(x=x, y=y, closest_evals=40), evaluator=P.quadratic, workers=0).run()
+    c = r.info["closest"]
+    got = {q["path"]: q["value"] for q in c["changes"]}
+    assert c["state"] == "found" and (got["x"], got["y"]) == pytest.approx(want, abs=2e-3)
+    assert c["distance"] == pytest.approx(np.hypot((2 - want[0]) / (x[1] - x[0]), (3 - want[1]) / (y[1] - y[0])), abs=1e-4)
+    row = r.designs.set_index("id").loc[c["id"]]
+    assert row["feasible"] and row["s@base"] <= 2.0
+    none = Study(_xy(x=x, y=y), evaluator=P.quadratic, workers=0).run().info["closest"]
+    assert none["distance"] > c["distance"]                                                  # the search alone did not find it
+
+
+def test_a_search_goes_on_while_nothing_is_feasible_yet():
+    """The feasible corner is 0.1 % of the range. A population outside it differs by its violation and must not count as converged."""
+    s = spec("corner", [Variable(path="x", low=0, high=1, start=0.1), Variable(path="y", low=0, high=1, start=0.1)], [Objective(metric="f")],
+             [Constraint(metric="s", op=">=", limit=1.955)], name="de", popsize=6, maxiter=25, seed=1)
+    r = Study(s, evaluator=lambda v: dict(f=v["x"], s=v["x"] + v["y"]), workers=0).run()
+    assert r.info["n_ok"] > 0 and r.best["x"] == pytest.approx(0.955, abs=0.02)
+
+
+def test_a_limit_nothing_meets_is_named():
+    s = _xy(name="lhs", samples=10)
+    s = s.model_copy(update=dict(constraints=[Constraint(metric="s", op="<=", limit=-50.0, label="sum")]))
+    r = Study(s, evaluator=P.quadratic, workers=0).run()
+    c = r.info["closest"]
+    assert c["state"] == "none" and c["limits"][0]["n_violated"] == c["limits"][0]["n"] == len(r.designs) and r.best is None
+    assert "No design tried meets it" in r.summary() and "needs <= -50" in r.summary()
+    assert Study(_xy(start=(0, 0)), evaluator=P.quadratic, workers=0).run().info["closest"]["state"] == "feasible"
+
+
+def test_the_app_goes_on_from_a_stopped_study(tmp_path, monkeypatch):
+    from bsep_sim.engine import io
+    from bsep_sim.server import inputs, tier3
+    monkeypatch.setattr(inputs, "RUNS", tmp_path)
+    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    sp = dict(variables=[dict(path="operating.of", low=1.2, high=1.8)], objectives=[dict(metric="isp_ideal_s", sense="max")], constraints=[dict(metric="mdot_kg_s", op="<=", limit=100.0)],
+              method=dict(name="lhs", samples=3, seed=1), ipa_table=True, set={"cooling.0.n_stations": 20, "structures": None, "transient": None, "injector": None})
+
+    class Stop(Exception):
+        pass
+
+    class Ctx(tier3.Ctx):
+        n, stop, seen = 0, True, []
+
+        def check(self):
+            self.n += 1
+            if self.stop and self.n == 2:
+                raise Stop
+
+        def progress(self, frac=None, msg=""):
+            self.seen.append((frac, msg))
+    c = Ctx()
+    with pytest.raises(Stop):
+        tier3.optimise(cfg, dict(spec=sp), c)
+    assert c.seen[0][0] > 0 and "of at most" in c.seen[0][1]
+    part = tier3.optimise(cfg, dict(spec=sp, saved_only=True), tier3.Ctx())
+    assert part["info"]["status"] == "cancelled" and len(part["designs"]) == 2
+    c = Ctx()
+    c.stop = False
+    r = tier3.optimise(cfg, dict(spec=sp), c)
+    assert r["info"]["status"] == "done" and c.n == len(r["designs"]) - 2 and not list(tmp_path.rglob("*.csv"))

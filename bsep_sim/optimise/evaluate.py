@@ -146,9 +146,9 @@ class Problem:
     def scalar(self, sc):
         """Single-objective figure to minimise: weighted sum (max objectives negated); infeasible designs rank behind every feasible one by violation."""
         if sc["status"] == "failed":
-            return 2 * BIG
+            return 1e6 * BIG
         if not sc["feasible"]:
-            return BIG + sc["violation"]
+            return BIG * (1.0 + sc["violation"])          # in proportion, so a search does not take a group of infeasible designs for a converged one
         return sum(o.weight * (v if o.sense == "min" else -v) for o, v in zip(self.spec.objectives, sc["objs"]))
 
     def vector(self, sc):
@@ -162,6 +162,8 @@ def init_worker(problem):
     global _P
     _P = problem
     import os
+    import signal
+    signal.signal(signal.SIGINT, signal.SIG_IGN)         # Ctrl-C stops the study in the parent, which keeps what is done
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 

@@ -127,9 +127,34 @@ All in `bsep_sim.optimise`; every object pickles.
 - `Objective(metric, sense, weight, case)`, `Constraint(metric, op, limit, label, case)`. `case`: `worst` (default), `best` or a case name.
 - `list_metrics(base_cfg_dict)` gives name, plain-English label, unit, available and why not; any raw summary key is `summary:<key>`. `list_macros()` lists the design macros (`helix`, `height_profile`, `split`, `finish_ra`) and their parameters; `@macro` registers a new one.
 - `StudySpec.from_yaml(path)` validates with plain messages (unknown path, low >= high, a blocked model constant, unknown metric, metric needs a block the config lacks, case name unknown). `StudySpec.to_yaml()`.
-- `Study(spec, workers=4, progress=cb, cancel=event, warm=designs_df).run()` returns `StudyResult`: `designs` (one row per design: variables, every metric per case as `metric@case`, `obj:`, `con:`, `spread:` columns, `status` ok / infeasible / failed, `reason`, `feasible`, `hash`, `tag`), `best`, `pareto`, `sensitivity` (one-at-a-time and rank correlation), `verified`, `info`, `apply(design, case=None)` (EngineConfig dict), `save(folder)`, `StudyResult.load(folder)`, `summary()`. `run_study(spec, folder)` reuses the designs already saved there. `progress` gets a dict after every design; `cancel` is an event or a callable; a cancelled run returns what it has with `info["status"] == "cancelled"`. Workers are at most 4.
+- `Study(spec, workers=4, progress=cb, cancel=event, warm=designs_df).run()` returns `StudyResult`: `designs` (one row per design: variables, every metric per case as `metric@case`, `obj:`, `con:`, `spread:` columns, `status` ok / infeasible / failed, `reason`, `feasible`, `hash`, `tag`), `best`, `pareto`, `sensitivity` (one-at-a-time and rank correlation), `verified`, `info`, `apply(design, case=None)` (EngineConfig dict), `save(folder)`, `StudyResult.load(folder)`, `summary()`. `run_study(spec, folder)` reuses the designs already saved there. `progress` gets a dict after every design, `cancel` is an event or a callable. See [Stop, resume and the closest feasible design](#study-resume). Workers are at most 4.
 - Methods: `grid`, `lhs`, `de`, `refine` (coordinate or Nelder-Mead), `nsga2`. Seeded; results cached by a hash of the base config, cases, macros, metric parameters and the design values.
 - `ipa_table: true` in the spec uses a tabulated IPA property model (`analyze(..., ipa_table=True)`, off by default; results without it are unchanged): 1.2-1.6 s per two-case design instead of 35 s. At the same stations the wall differs by 0.1 K and the margin by 0.001 bar. `verify:` re-runs the best design with other settings (here 150 stations and direct properties); going from 100 to 150 stations moves the wall +0.65 K and the margin -0.07 bar, which is the size of the disagreement at the limits above.
+
+<a id="study-resume"></a>
+## Stop, resume and the closest feasible design
+
+**Progress.** `total` is the most designs the method can ask for (population times generations, refinement, closest search and sensitivity). `frac` is the share asked for so far. A search that settles early ends before 100 %.
+
+**Stop.** Ctrl-C in `bsep optimise`, or Stop in the app. The result has every design done so far, `info["status"]` is `cancelled` and the command exits with a code other than 0. The study folder is also written every 5 s, so a killed run keeps its designs.
+
+**Resume.** Run the same command again, or Resume in the app. The searches are seeded and the stored values are exact, so a resumed study asks for the same designs in the same order, takes the stored ones from the file and calculates the rest. The final table is the same as that of a run that was never stopped. `--fresh` starts again. The app keeps the 12 newest unfinished studies in `runs/studies/.unfinished`, and a change of the study, the engine or the code starts a new one. The command line compares the study and the engine, not the code: use `--fresh` after an update.
+
+<a id="study-closest"></a>
+**Closest feasible design.** When the starting design breaks a limit, the study names the feasible design with the least change from it,
+
+$$ \min_u \sum_i (u_i - u_{i,0})^2 \quad \text{subject to every limit}, \qquad u_i = \frac{x_i - x_{i,low}}{x_{i,high} - x_{i,low}} $$
+
+so the distance depends on the ranges given. `method.closest_evals` (`--closest N`) sets the designs spent on it: sequential quadratic programming (SciPy SLSQP) from the nearest feasible design of the search, with the slopes of the limits from central steps of 0.2 % of the range. Integers and choices stay as in that nearest design. With 0 the answer is the nearest design the search happened to try. It is a local answer: a closer design in another region of the range can be missed. For each limit the table gives the number of designs outside and the best value found. A limit that no design meets is the one to look at first.
+
+Infeasible designs are ranked by $10^9 (1 + v)$ with $v$ the summed violation. Earlier versions used $10^9 + v$, and differential evolution then took a population with no feasible design for a converged one and stopped after the first generation.
+
+| Check | By hand | Result |
+|---|---|---|
+| $x + y \le 2$ from (2, 3), both ranges 4 wide | (0.5, 1.5), distance $\sqrt{2 (1.5/4)^2}$ = 0.5303 | 0.5303 |
+| The same with $x$ from -1 to 3 and $y$ from -2 to 6 | $x$ = 1.4, $y$ = 0.6, distance 0.3354 | 0.3354 |
+
+The second row by Lagrange: with ranges $R_x$, $R_y$ the changes are in the ratio $R_x^2 : R_y^2$, here 16 : 64 of the 3 to be removed, which is 0.6 and 2.4.
 
 ## Limits
 
@@ -144,7 +169,7 @@ All in `bsep_sim.optimise`; every object pickles.
 ## Studies in the CAE front end (`/cae`, Studies tab)
 
 <a id="study-board"></a>
-**Study board.** One Study object holds a Hold / Vary / Compare role for each stage, the variables (every input whose chip is Range), goals, limits and a method. A template sets the board in one click. The methods are the existing tasks: `sweep` (fast, up to four Range chips), `optimise` (differential evolution, NSGA-II, grid), `sensitivity`, `problem`, and two additive tasks in `server/cae_studies.py` (`st_materials`, `st_opmap`). Each run is listed in the Job manager with progress and Cancel.
+**Study board.** One Study object holds a Hold / Vary / Compare role for each stage, the variables (every input whose chip is Range), goals, limits and a method. A template sets the board in one click. The methods are the existing tasks: `sweep` (fast, up to four Range chips), `optimise` (differential evolution, NSGA-II, grid), `sensitivity`, `problem`, and two additive tasks in `server/cae_studies.py` (`st_materials`, `st_opmap`). Each run is listed in the Job manager with progress. Stop keeps the designs done so far and Resume goes on from them.
 
 <a id="chip-states"></a>
 **Chips.** Range is the span a study may vary an input over (on a choice such as the liner it compares every option). Limit keeps a study inside a span, and on the hot-wall row it replaces the limit the study carries. Target is a value a study aims at: it is available on the core quantities (thrust, throat, exit pressure) and on results (hot wall, spare fuel pressure, jacket pressure drop), and Solve to a target uses it with the `problem` task. Chips on inputs other than these keep Fixed, Range and Limit.

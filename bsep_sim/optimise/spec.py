@@ -119,6 +119,7 @@ class Method(_M):
     refine_evals: int = Field(60, ge=1)
     max_evals: int = Field(3000, ge=1, description="refuse a grid larger than this")
     tol: float = 1e-4
+    closest_evals: int = Field(0, ge=0, description="designs spent after the search on the feasible design closest to the starting one (0 = only look through the designs tried)")
 
     @model_validator(mode="after")
     def _check(self):

@@ -121,6 +121,8 @@ def _study(a):
             spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(seed=a.seed))))
         if a.cmd == "trade":
             spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(name="grid", refine=None, levels=a.levels or spec.method.levels))))
+        if a.closest is not None:
+            spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(closest_evals=a.closest))))
         out = a.out or STUDIES / (spec.name + ("_trade" if a.cmd == "trade" else ""))
         last = [0.0]
 
@@ -128,7 +130,7 @@ def _study(a):
             if time.time() - last[0] > 2.0:
                 last[0] = time.time()
                 best = "-" if p["best"] is None else f"{p['best']:.5g}"
-                print(f"  [{p['phase']}] {p['done']} designs, {p['n_feasible']} feasible, {p['n_failed']} failed, best {best}, {p['elapsed_s']:.0f} s", file=sys.stderr, flush=True)
+                print(f"  [{p['phase']}] {p['done']} of at most {p['total']} designs, {p['n_feasible']} feasible, {p['n_failed']} failed, best {best}, {p['elapsed_s']:.0f} s", file=sys.stderr, flush=True)
         r = run_study(spec, out, fresh=a.fresh, workers=a.workers, progress=progress)
     except ValueError as e:
         if a.debug:
@@ -161,7 +163,7 @@ def _study(a):
             print(f"\nverification (not the table: {r.verified['set']}, ipa_table {r.verified['ipa_table']}): {r.verified['status']} {r.verified['reason']}")
             print("  objectives " + ", ".join(f"{k} {v:.5g} (search {r.verified['table_objectives'][k]:.5g})" for k, v in r.verified["objectives"].items()))
     f = r.save(out)
-    print(f"\nwritten to {f}")
+    print(f"\nwritten to {f}" + ("" if r.info["status"] == "done" else ". Stopped: the same command goes on from here"))
     return 0 if r.info["status"] == "done" else EXIT_MODEL
 
 
@@ -411,7 +413,8 @@ def parser():
         o.add_argument("study", help="study YAML (configs/studies/)")
         o.add_argument("-o", "--out", default=None, help="study folder (default runs/studies/<name>)")
         o.add_argument("--workers", type=int, default=4, help="worker processes (at most 4)")
-        o.add_argument("--fresh", action="store_true", help="ignore designs already saved in the study folder")
+        o.add_argument("--fresh", action="store_true", help="ignore designs already saved in the study folder. Without it a stopped study goes on from there")
+        o.add_argument("--closest", type=int, default=None, metavar="N", help="spend up to N designs on the feasible design closest to the starting one")
         o.add_argument("--seed", type=int, default=None)
         if n == "trade":
             o.add_argument("--levels", type=int, default=None, help="grid levels per variable (default: the spec's method.levels)")
