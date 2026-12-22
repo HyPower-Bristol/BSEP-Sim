@@ -323,6 +323,11 @@ def design(res, spec):
                 s = spread(flat, smooth, (g,))
                 checks.append(dict(quantity=f"Spread of a constant ring without friction, gamma {g:g}", sim=s, hand=hand_spread(flat, smooth, g), unit="",
                                    ratio=hand_spread(flat, smooth, g) / s, method="rho v^2 (1 - gamma/2)(1 - 1/N) over the channel loss slope"))
+    blank = [w for w, b in ((f"no spread target ({100 * spec.target:g} % is used, a choice with no source)", "target" not in spec.model_fields_set),
+                            ("no ring roughness (taken as smooth, a rough ring is less even)", spec.roughness == 0)) if b]
+    if blank:
+        flags.append("NOT CHECKED: no value is entered for " + " and ".join(x[3:] for x in blank))
+    flags.append("NOT CHECKED: wall strength, print angle and access for joining")
     flags += ["The two gamma values are bounds on how much speed the channel flow keeps along the ring. They are no uncertainty",
               "Port jets, swirl in the ring and channel to channel heat flow are not modelled: the flow spread is UNVALIDATED",
               "The one 3-D CFD case of a constant ring gave a 2.3 % spread where this model gives 1.5 %: leave room in the target",

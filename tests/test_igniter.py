@@ -171,7 +171,7 @@ def test_flags_and_other_igniters(engine):
     assert any("efficiency" in x for x in M.assess(engine, stage(eta_cstar=0.95))["flags"])
     assert any("before it reaches" in x for x in M.assess(engine, stage(off=0.01))["flags"])
     o = M.assess(engine, IgniterStage(device=dict(kind="pyrotechnic", energy=20e3, duration=0.5, fire_at=0.1, delay=0.02), delay=0.01))
-    assert o["engine"]["power"] == pytest.approx(40e3) and o["ready"] == pytest.approx(0.12) and o["torch"] is None and any("no source" in x for x in o["flags"])
+    assert o["engine"]["power"] == pytest.approx(40e3) and o["ready"] == pytest.approx(0.12) and o["torch"] is None and any("has no source" in x for x in o["flags"])
 
 
 def test_a_blank_input_never_reads_as_a_pass(engine):
@@ -182,6 +182,13 @@ def test_a_blank_input_never_reads_as_a_pass(engine):
     assert any("no volume is entered for the torch oxygen and fuel" in f for f in M.assess(engine, stage(fill_ox=None, fill_fuel=None))["flags"])
     o = M.assess(engine, IgniterStage(device=dict(kind="spark", energy=1.0, duration=0.5, source="test")))
     assert any("no charge mass" in f for f in o["flags"])
+    o = M.assess(engine, IgniterStage(device=dict(kind="spark", energy=1.0, duration=0.5)))
+    assert any(f.startswith("NOT CHECKED: the igniter energy has no source") for f in o["flags"])
+    assert any(f.startswith("NOT CHECKED spark") for f in M.assess(engine, stage(fuel="H2", of=5.0, of_core=40.0))["flags"])
+    cfg = engine.config
+    other = design_point(cfg.model_copy(update=dict(operating=cfg.operating.model_copy(update=dict(fuel="RP1", of=2.3)))))
+    o = M.assess(other, stage())
+    assert o["engine"]["heat_share"] is None and any(f.startswith("NOT CHECKED: no autoignition temperature") for f in o["flags"])
 
 
 def test_bad_inputs():

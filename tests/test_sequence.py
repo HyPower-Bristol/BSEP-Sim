@@ -166,6 +166,8 @@ def test_order_of_the_demo_sequence(res):
 def test_what_is_left_out_is_said(res):
     o = Q.plan(res, system())
     assert any(f.startswith("NOT CHECKED ox: no chill time") for f in o["flags"]) and next(e for e in o["events"] if e["name"] == "Chill-down")["bound"]
+    o = Q.plan(res, system(chill=dict(metal=[], past_valve=True)))
+    assert any("no valve body" in f for f in o["flags"]) and any("manifold and injector counts only" in f for f in o["flags"])
     o = Q.plan(res, system(chill=None, purge_fuel=None))
     f = " ".join(o["flags"])
     assert "no chill-down is entered" in f and "NOT CHECKED fuel: no purge" in f and o["chill"] is None

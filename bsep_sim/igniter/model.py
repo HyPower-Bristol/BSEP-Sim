@@ -75,7 +75,7 @@ def torch(t: Torch, p_amb=101325.0):
     spark = dict(p_cold=cold["p"], of_core=cold["of_core"], pd=pd, limit=lim, margin=None if lim is None else pd / lim, source=src, same_fuel=same,
                  power=t.spark_energy * t.spark_rate)
     if lim is None:
-        flags.append(f"SPARK: no ignition limit at this point ({src})")
+        flags.append(f"NOT CHECKED spark: no ignition limit is held at this point ({src})")
     else:
         if pd < lim:
             flags.append(f"SPARK: pressure x diameter {pd / D.LBF_IN:.2f} lbf/in is below the {lim / D.LBF_IN:.2f} lbf/in ignition limit at core O/F {cold['of_core']:.1f}")
@@ -107,7 +107,7 @@ def torch(t: Torch, p_amb=101325.0):
         flags.append("The torch throat is wider than its chamber: raise the torch pressure or the chamber diameter")
     if w["coolant"] > 0 and t.eta_cstar > D.ETA_TESTED[1]:
         flags.append(f"c* efficiency {t.eta_cstar:.2f} is above the {D.ETA_TESTED[0]:.2f} to {D.ETA_TESTED[1]:.2f} measured on a fuel-cooled oxygen/ethanol torch (CR-171884 Table XVIII)")
-    flags.append("The torch wall is not checked: no cooling or run time limit is calculated")
+    flags.append("NOT CHECKED: the torch wall, no cooling or run time limit is calculated")
     return out, mix, flags
 
 
@@ -136,15 +136,15 @@ def assess(res, stage: IgniterStage):
         flags, tor, heat = [], None, None
         power, ready, off, mdot = dev.energy / dev.duration, dev.fire_at + dev.delay, dev.fire_at + dev.delay + dev.duration, (dev.mass / dev.duration if dev.mass else None)
         if not dev.source:
-            flags.append("The igniter energy has no source: name the supplier's sheet or the test")
+            flags.append("NOT CHECKED: the igniter energy has no source. Name the supplier's sheet or the test")
     need = None
     if T_ig:
         try:
             need = (mf * G.heat_taken(o.fuel, o.fuel_T, T_ig, o.p_amb) + mo * G.heat_taken(o.oxidizer, T_ox, T_ig, o.p_amb)) / m
         except ValueError as e:
-            flags.append(f"The heat the main flow needs is not calculated: {e}")
+            flags.append(f"NOT CHECKED: the heat the main flow needs is not calculated, {e}")
     else:
-        flags.append(f"No autoignition temperature is held for {o.fuel}: enter the temperature to reach")
+        flags.append(f"NOT CHECKED: no autoignition temperature is held for {o.fuel}, so the share of the engine flow the igniter heats is not calculated. Enter the temperature to reach")
     eng = dict(mdot=m, mdot_fuel=mf, mdot_ox=mo, T_ignite=T_ig, T_source="entered" if stage.T_ignite else "autoignition in air at 1 atm, NASA/TM-2020-5004683 Table 7.0-1" if ait else None,
                T_oxygen=[list(x) for x in D.AIT_OXYGEN.get(o.fuel, ())], heat_need=need, power=power, heat_per_kg=heat, flow_share=None if mdot is None else mdot / m,
                heat_share=None if None in (need, power) else power / (need * m), energy=power * (off - ready) if power else None)

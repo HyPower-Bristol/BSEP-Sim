@@ -82,6 +82,10 @@ def plan(res, fs, igniter=None, progress=None):
                              f"NOT CHECKED ox: no chill time is entered. The {ch['time_min']:.1f} s shown is a lower bound")
             elif sq.chill.time < ch["time_min"]:
                 flags.append(f"SEQUENCE ox: the chill time {sq.chill.time:.1f} s is below the {ch['time_min']:.1f} s lower bound")
+            if not sq.chill.metal:
+                flags.append("NOT CHECKED ox: no valve body, filter or other lump of metal is entered, so the chill bound and the LOx it uses are too low")
+            if sq.chill.past_valve:
+                flags.append("NOT CHECKED ox: the metal of the manifold and injector counts only where it is entered as a lump")
             flags.append("The chill time is UNVALIDATED: end the chill on a temperature reading at the main valve")
             left = q.tank.liquid * (1.0 - q.tank.unusable) - ch["use_max"] / liq["ox"].rho
             need = mdot["ox"] * sq.burn / liq["ox"].rho
