@@ -392,6 +392,13 @@ class Flaw(_M):
     aspect: float = Field(1.0, gt=0, le=1, description="depth over half the surface length (1 = half circle)")
 
 
+class PrintStrain(_M):
+    """Inherent strain of the print (bsep_sim.structures.print_strain, docs/models/structures-print-strain.md)."""
+    strain: float | None = Field(None, gt=-0.05, lt=0.05, description="inherent strain in the plane of a layer, negative for shrinking, measured on a coupon of your machine and treatment")
+    build: float = Field(0.0, gt=-0.05, lt=0.05, description="inherent strain along the print")
+    tolerance: float | None = Field(None, gt=0, description="largest movement of the bore that you accept, m")
+
+
 class InjectorPlate(_M):
     """Clamped circular injector face plate under the propellant dome pressure (survival.clamped_plate)."""
     radius: float = Field(gt=0, description="clamped radius, m")
@@ -427,6 +434,7 @@ class Structures(_M):
     joints: list[Joint] | None = Field(None, min_length=1, description="bolted joints to check and size")
     injector_plate: "InjectorPlate | None" = None
     flaw: "Flaw | None" = None
+    print_strain: "PrintStrain | None" = None
 
 
 class Feed(_M):

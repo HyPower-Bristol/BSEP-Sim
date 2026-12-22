@@ -160,6 +160,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep joints` | bolts, flange thickness, joint opening and O-ring |
 | `bsep flaw` | growth of a flaw in the hot wall over the fires |
 | `bsep ratchet` | thinning of the hot wall from fire to fire |
+| `bsep printstrain` | distortion and residual stress of the printed wall |
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep rules` | sizing checks against published rules of thumb |

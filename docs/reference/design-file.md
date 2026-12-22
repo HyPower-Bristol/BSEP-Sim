@@ -360,6 +360,9 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.injector_plate.T` | Plate temperature for the allowables, K (None = T_start) |  |  |
 | `structures.flaw.depth` | Depth, m: the largest that your inspection can miss, or that your prints have |  |  |
 | `structures.flaw.aspect` | Depth over half the surface length (1 = half circle) |  | `1` |
+| `structures.print_strain.strain` | Inherent strain in the plane of a layer, negative for shrinking, measured on a coupon of your machine and treatment |  |  |
+| `structures.print_strain.build` | Print direction. Inherent strain along the print |  | `0` |
+| `structures.print_strain.tolerance` | Largest movement of the bore that you accept, m |  |  |
 
 ## `film`
 

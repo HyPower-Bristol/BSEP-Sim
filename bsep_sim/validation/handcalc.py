@@ -585,6 +585,7 @@ def engine_checks(res) -> list[HandCheck]:
     out += _section(_survival, res)
     out += _section(_joints, res)
     out += _section(_flaw, res)
+    out += _section(_print_strain, res)
     out += _section(_injector_face, res)
     return out
 
@@ -1351,6 +1352,24 @@ def _injector_face(res):
                        {"q Bartz": _v(qB / 1e6, "MW/m2"), "mean face T (by area)": _v(Tf, "K"), "fuel rise": _v(dT, "K")}, 0.51 * qB / 1e6, q / 1e6, "MW/m2",
                        "Within 3 %: Bartz by hand at one mean temperature.", (0.97, 1.03)))
     return out
+
+
+def _print_strain(res):
+    """Middle of the barrel after the cut: every ring that runs round shrinks by the strain, and the ribs tie them together, so the wall moves by the strain times the mean radius of the
+    metal that carries hoop load."""
+    s = res.config.structures
+    if s is None or s.print_strain is None or s.print_strain.strain is None or s.closeout_thickness is None or not getattr(res, "circuits", None) or res.contour.segments[0][0] != "cylinder":
+        return []
+    from bsep_sim.structures import print_strain as P
+    e, o = s.print_strain.strain, P.solve(res, s.print_strain.strain, s.print_strain.build, 80)
+    xm = 0.5 * (res.contour.segments[0][1] + res.contour.segments[0][2])
+    _, h, t, _, _, _, _ = res.circuits[0]["channels"].section(xm, float(res.contour.radius(xm)))
+    r1, tc = float(res.contour.radius(xm)) + 0.5 * t, s.closeout_thickness
+    r3 = r1 + 0.5 * t + h + 0.5 * tc
+    got = float(np.interp(xm, o["x"], o["radial_cut"]) if o["x"][0] < o["x"][-1] else np.interp(xm, o["x"][::-1], o["radial_cut"][::-1]))
+    return [_mk("Print distortion", f"Movement of the bore after the cut, middle of the barrel, x = {1e3 * xm:.0f} mm", "strain x mean radius of liner and closeout, (t1 r1 + t3 r3)/(t1 + t3)",
+                {"strain": _v(100 * e, "%"), "liner": _v(1e3 * t, "mm"), "closeout": _v(1e3 * tc, "mm")}, 1e3 * e * (t * r1 + tc * r3) / (t + tc), 1e3 * got, "mm",
+                "Within 5 %: the ribs and the strain along the wall are left out.", (0.95, 1.05))]
 
 
 def _flaw(res):

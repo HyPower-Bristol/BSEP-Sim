@@ -208,6 +208,22 @@ bsep flaw CONFIG [options]
 | `--aspect ASPECT` | Depth over half the surface length, up to 1 for a half circle | `1` |
 | `--fires FIRES` | Fires to survive (default structures.n_fires) |  |
 
+### bsep printstrain
+
+Distortion and residual stress of the printed wall by the inherent-strain method.
+
+```bash
+bsep printstrain CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Design file with cooling and structures.closeout_thickness | |
+| `--strain STRAIN` | Inherent strain in the plane of a layer, negative for shrinking, such as -0.003 (default structures.print_strain.strain) |  |
+| `--build BUILD` | Inherent strain along the print (default structures.print_strain.build, 0) |  |
+| `--tolerance TOLERANCE` | Largest movement of the bore that you accept, mm |  |
+| `--fires FIRES` | Also run this many fires at the hottest station with and without the residual stress (2 or more, about 30 s) |  |
+
 ### bsep ratchet
 
 Thinning of the hot wall over several fires with three hardening laws.

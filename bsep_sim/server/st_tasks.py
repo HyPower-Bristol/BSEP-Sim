@@ -192,6 +192,14 @@ def ratchet(cfg, p, ctx):
     return dict(task="ratchet", **R.assess(_screen(cfg, ctx), n))
 
 
-TASKS = dict(ratchet=ratchet, flaw=flaw, joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
-DESCRIPTIONS = dict(ratchet="thinning of the hot wall over several fires with three hardening laws (about 30 s)", flaw="growth of a flaw in the hot wall and the largest that survives the fires", joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
+def print_strain(cfg, p, ctx):
+    """Distortion and residual stress of the printed wall (structures/print_strain.py) from the block structures.print_strain."""
+    from bsep_sim.structures import print_strain as P
+    _need(cfg)
+    o = P.assess(_screen(cfg, ctx))
+    return dict(task="print_strain", **{k: v for k, v in o.items() if k != "fields"})
+
+
+TASKS = dict(print_strain=print_strain, ratchet=ratchet, flaw=flaw, joints=joints, survival=survival, survival_printed=survival_printed, three_fires_cycles=three_fires_cycles)
+DESCRIPTIONS = dict(print_strain="distortion and residual stress of the printed wall by the inherent-strain method (about 40 s)", ratchet="thinning of the hot wall over several fires with three hardening laws (about 30 s)", flaw="growth of a flaw in the hot wall and the largest that survives the fires", joints="bolts, flange ring, separation and O-ring of the chamber joints", survival="proof, burst, buckling, creep, throat growth and trapped-liquid checks", survival_printed="survival checks for each printed IN718 condition",
                     three_fires_cycles="per-fire rows of the last three-fire run")

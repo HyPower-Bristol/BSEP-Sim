@@ -83,11 +83,15 @@ def fire_history(h_gas, T_gas, h_cool, T_cool, p_cool, p_gas, burn, ramp=0.25, T
                   T_amb=T_amb, h_soak=h_soak, t_soak=t_soak)
 
 
-def run_section(w, land, t, h, closeout, bc, mat, thermal, fires=3, mesh=(6, 4, 6, 6, 3)):
+def run_section(w, land, t, h, closeout, bc, mat, thermal, fires=3, mesh=(6, 4, 6, 6, 3), start=None):
     """Fires of one wall section. -> dict(ok, T_peak, T_min, per_fire = [dict(thinning_um, bulge_um, range, drift_hoop)], slice). Thinning is the change of the wall
-    thickness at the middle of the channel since the start, positive when it gets thinner."""
+    thickness at the middle of the channel since the start, positive when it gets thinner. start: function of the depth from the hot face -> plastic strain (hoop, axial) before the
+    first fire (print_strain.start_strain)."""
     from bsep_sim.structures import cyclic as cy
     s = cy.build_cell(w, land, t, h, closeout, mat, thermal, mesh=mesh)
+    if start is not None:
+        a, b = start(s.Nmat @ s.X[1])
+        s.ep[:, 0], s.ep[:, 1], s.ep[:, 2] = a, -(a + b), b
     out = cy.run_fires(s, bc, nfires=fires)
     rows = [r for r in cy.fire_metrics(out, mat) if r["probe"] == "hc"] if mat.chaboche is None else None
     if rows is None:                                      # a material without an elongation has no ductility measure
@@ -102,28 +106,36 @@ def run_section(w, land, t, h, closeout, bc, mat, thermal, fires=3, mesh=(6, 4, 
 LAWS = ("kin", "epp", "chab")
 
 
-def assess(res, fires=3, burn=None, rate=1e-3, x=None):
-    """The hottest cooled station (or the one nearest to x) of an analysed engine over several fires with the three hardening laws. -> dict(status, why, x, laws)."""
-    from bsep_sim.structures import cyclic as cy
+def section(res, x=None, burn=None):
+    """The hottest cooled station of an analysed engine, or the one nearest to x: (index, x, channel width, land, wall, height, closeout, cyclic.FireBC)."""
+    from bsep_sim.engine.analysis import gas_static_pressure
     cfg, s = res.config, res.config.structures
     if s is None or s.closeout_thickness is None or not getattr(res, "circuits", None):
         raise ValueError("the ratchet run needs a cooling circuit and a structures block with closeout_thickness")
-    if fires < 2:
-        raise ValueError("give at least 2 fires: the first one is not a steady cycle")
     c = res.circuits[0]
     a = c["legs"][0].arrays()
     i = int(np.argmax(a["T_wg"])) if x is None else int(np.argmin(np.abs(a["x"] - x)))
     xs = float(a["x"][i])
     w, h, t, _, land, _, _ = c["channels"].section(xs, float(res.contour.radius(xs)))
     T0, Tw = float(res.gas.t_drive(xs)), np.linspace(300.0, 1600.0, 9)
-    from bsep_sim.engine.analysis import gas_static_pressure
     bc = fire_history([res.gas.q(xs, float(T))[0] / (T0 - T) for T in Tw], T0, float(a["h_c"][i]), float(a["T_b"][i]), float(a["p"][i]), float(gas_static_pressure(res)(xs)),
                       burn or s.burn_time, T_wall=Tw, T_amb=s.T_start)
+    return i, xs, w, land, t, h, s.closeout_thickness, bc
+
+
+def assess(res, fires=3, burn=None, rate=1e-3, x=None):
+    """The hottest cooled station (or the one nearest to x) of an analysed engine over several fires with the three hardening laws. -> dict(status, why, x, laws)."""
+    from bsep_sim.structures import cyclic as cy
+    if fires < 2:
+        raise ValueError("give at least 2 fires: the first one is not a steady cycle")
+    cfg, s = res.config, res.config.structures
+    i, xs, w, land, t, h, clo, bc = section(res, x, burn)
+    a = res.circuits[0]["legs"][0].arrays()
     ours = cfg.liner.startswith("IN718")
     thermal, laws = cy.liner_thermal_props(cfg.liner), {}
     for n in LAWS if ours else LAWS[:2]:
         m = cy.Material("chab", chaboche=in718(rate), T_ref=s.T_start) if n == "chab" else cy.Material(n, material=None if ours else cfg.liner, T_ref=s.T_start)
-        o = run_section(w, land, t, h, s.closeout_thickness, bc, m, thermal, fires)
+        o = run_section(w, land, t, h, clo, bc, m, thermal, fires)
         laws[n] = dict({k: o[k] for k in ("ok", "T_peak", "T_min", "per_fire")}, covered=m.covers(o["T_min"], o["T_peak"]) if n == "chab" else None)
     o = laws.get("chab")
     why = f"no published Chaboche constants are held for {cfg.liner}" if o is None else "the run with nonlinear hardening did not converge" if not o["ok"] else \

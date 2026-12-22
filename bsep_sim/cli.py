@@ -20,6 +20,7 @@ functions as the UI and the Python API.
   manifold   smallest jacket ring manifold that keeps the channel flows even (docs/models/manifold-shape.md)
   igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
   flaw       growth of a flaw in the hot wall over the fires, and the largest that survives (docs/models/structures-crack.md)
+  printstrain distortion and residual stress of the printed wall (docs/models/structures-print-strain.md)
   ratchet    thinning of the hot wall over several fires with three hardening laws (docs/models/structures-ratcheting.md)
   joints     bolts, flange thickness, joint separation and O-ring of the chamber joints (docs/models/structures-joints.md)
   orifice    plain orifice sizing for any fluid (no config)
@@ -392,6 +393,8 @@ def parser():
     _add_flaw(sub)
     from bsep_sim.structures.ratchet import add_cli as _add_ratchet
     _add_ratchet(sub)
+    from bsep_sim.structures.print_strain import add_cli as _add_print
+    _add_print(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
     h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
     h.add_argument("-o", "--out", default=None, help="CSV path")
@@ -891,6 +894,9 @@ def _dispatch(a, cfg):
     elif a.cmd == "flaw":
         from bsep_sim.structures.crack import run_cli as _flaw
         return _flaw(a, cfg)
+    elif a.cmd == "printstrain":
+        from bsep_sim.structures.print_strain import run_cli as _print_strain
+        return _print_strain(a, cfg)
     elif a.cmd == "ratchet":
         from bsep_sim.structures.ratchet import run_cli as _ratchet
         return _ratchet(a, cfg)

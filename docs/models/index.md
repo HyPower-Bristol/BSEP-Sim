@@ -79,6 +79,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [Bolted joints and seals](structures-joints.md) | bolts, flange thickness, joint opening and O-ring |
 | [Flaws in the hot wall](structures-crack.md) | fires that a flaw lasts, and the largest one that survives |
 | [Ratcheting with nonlinear hardening](structures-ratcheting.md) | thinning of the hot wall from fire to fire |
+| [Print distortion and residual stress](structures-print-strain.md) | movement of the bore after the cut from the build plate, and the stress left in the wall |
 | [Mass, volumes and purge](mass-volumes.md) | dry mass, trapped coolant, fill and purge time |
 
 ## Feed system

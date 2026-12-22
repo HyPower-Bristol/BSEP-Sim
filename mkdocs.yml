@@ -195,6 +195,7 @@ nav:
           - Bolted joints and seals: models/structures-joints.md
           - Flaws in the hot wall: models/structures-crack.md
           - Ratcheting: models/structures-ratcheting.md
+          - Print distortion: models/structures-print-strain.md
           - Mass, volumes and purge: models/mass-volumes.md
       - Injector and stability:
           - Swirl element hydraulics: models/injector-swirl.md
