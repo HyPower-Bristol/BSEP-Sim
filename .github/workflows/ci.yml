@@ -39,4 +39,7 @@ jobs:
           cache: pip
       - run: pip install -e ".[ui,dev]"
       - run: python tools/status_table.py --check
-      - run: python -m pytest -q -m "not slow"
+      - run: python -m pytest -q -n auto --durations=25 -m "not slow"
+        env:
+          OMP_NUM_THREADS: "1"        # one test process per core, so the maths libraries stay on one thread each
+          OPENBLAS_NUM_THREADS: "1"

@@ -17,6 +17,8 @@ See `docs/install.md`. Run the fast tests before pushing:
 python -m pytest -q -m "not slow"
 ```
 
+Add `-n auto` to run one test process per core, as CI does.
+
 ## Results-changing PRs
 
 If your change moves a result (Isp, c*, wall temperature, coolant rise, margins), say in the PR what moved, by how much and why, and add the `results-changing` label. Committed regression baselines that make CI catch this automatically are tracked in the issues.
