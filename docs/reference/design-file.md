@@ -109,6 +109,7 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].split_outside` | Channel split span [x1, x2] / r_t. [x1, x2] / throat radius: each channel is split in two upstream of x1 and downstream of x2 (n_channels counts them unsplit, at the throat). Single layout only |  |  |
 | `cooling[].roughness` | Equivalent sand-grain roughness | m | `0` |
 | `cooling[].ra` | Measured arithmetic roughness Ra, m: ks from Stimpson 2016 Eq 9 (LPBF channels). Replaces roughness | m |  |
+| `cooling[].ra_kind` | That roughness was measured as. What `ra` was measured as: line (Ra along a line), areal_filtered (Sa of a scanned surface after a waviness filter) or areal (Sa without a filter, closest to the quantity of Eq 9). None = not known. It decides the flag of a smooth channel, the march does not depend on it |  |  |
 | `cooling[].roof_gable_deg` | Printed-roof gable angle, deg (teardrop channel). Steady march only, the transient and wall-stress models keep the rectangle | ° | `0` |
 | `cooling[].roof_overhang_deg` | Shallowest channel roof allowed, from horizontal. Channel roof shaped along the engine so that no roof face is closer than this to horizontal, deg. Replaces roof_gable_deg | ° |  |
 | `cooling[].roof_overhang_points` | [[x / throat radius, deg], ...]: the roof overhang limit varying along the axis (the printed 3-D channel needs more than the slope rule gives where the wall curves). Replaces the number in roof_overhang_deg, which stays the switch |  |  |
