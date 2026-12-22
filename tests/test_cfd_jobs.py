@@ -5,6 +5,8 @@ network: a stand-in program plays the solver and a stand-in function plays GitHu
 import io
 import json
 import math
+import os
+import subprocess
 import sys
 import tarfile
 import time
@@ -19,6 +21,7 @@ from bsep_sim.cfd import cases, github
 from bsep_sim.cfd import jobs as cj
 from bsep_sim.cfd import manifold_case as mc
 from bsep_sim.cfd import openfoam as of
+from bsep_sim.cfd.__main__ import _plain
 
 
 def table(folder, name, rows, start="0"):
@@ -55,15 +58,24 @@ def test_a_dead_runner_is_reported_as_interrupted(tmp_path):
 
 def test_a_running_case_is_not_started_twice(tmp_path):
     d = of.write_case(small(), tmp_path / "c")
-    import os
     of._save(d, dict(of.status(d), state="running", pid=os.getpid()))
     with pytest.raises(of.OpenFOAMError, match="already running"):
         of.run(d, of.Install([], "x"), check_memory=False)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the solver of a closed runner is looked up with ps")
+posix = pytest.mark.skipif(sys.platform == "win32", reason="the solver of a closed runner is looked up with ps")
+
+
+def until(ok, seconds=20):
+    for _ in range(seconds * 10):
+        if ok():
+            return
+        time.sleep(0.1)
+    raise AssertionError("waited too long")
+
+
+@posix
 def test_stop_reaches_a_solver_whose_runner_is_gone(tmp_path):
-    import subprocess
     d = of.write_case(small(), tmp_path / "c")
     p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "simpleFoam"])
     try:
@@ -75,6 +87,77 @@ def test_stop_reaches_a_solver_whose_runner_is_gone(tmp_path):
     finally:
         p.kill()
         p.wait()
+
+
+@posix
+def test_stop_leaves_a_process_that_got_the_old_number(tmp_path):
+    """The number of an ended solver now belongs to another solver: same program, other start time."""
+    d = of.write_case(small(), tmp_path / "c")
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "simpleFoam"], start_new_session=True)
+    try:
+        job = dict(of.status(d), state="running", pid=2 ** 22 + 1, solver_pid=p.pid, solver_started=of._started(p.pid), stage="simpleFoam")
+        of._save(d, job)
+        assert of.solver_alive(of.status(d))
+        for other in (dict(solver_started="1"), dict(stage="pimpleFoam")):
+            of._save(d, dict(job, **other))
+            assert not of.solver_alive(of.status(d))
+            (d / "STOP").touch()
+            os.utime(d / "STOP", (1, 1))                    # asked long ago, so a solver of this job would be ended now
+            of.stop(d)
+            time.sleep(0.2)
+            assert p.poll() is None and "writeNow" not in (d / "system/controlDict").read_text(encoding="utf-8")
+        of._save(d, job)
+        os.utime(d / "STOP", (1, 1))
+        of.stop(d)
+        assert p.wait(10) != 0
+    finally:
+        p.kill()
+        p.wait()
+
+
+@posix
+def test_a_killed_runner_leaves_the_number_of_its_solver(tmp_path):
+    """The runner dies before its first look at the solver (2 s): job.json already has the solver, not the stage before it."""
+    f = tmp_path / "fake.py"
+    f.write_text(FAKE, encoding="utf-8")
+    d = of.write_case(small(100_000), tmp_path / "c")
+    env = dict(os.environ, **{of.ENV: f'"{sys.executable}" "{f}"'})
+    r = subprocess.Popen([sys.executable, "-m", "bsep_sim.cfd", "run", str(d), "--no-memory-check"], cwd=cj.ROOT, env=env, stdout=subprocess.DEVNULL)
+    log = d / "log.simpleFoam"
+    for _ in range(600):
+        if log.is_file() and "Time = 1\n" in log.read_text(encoding="utf-8"):
+            break
+        time.sleep(0.05)
+    r.kill()
+    r.wait()
+    job = of.status(d)
+    assert job["state"] == "interrupted" and job["stage"] == "simpleFoam" and job["time"] == 0          # it never got to its first look
+    assert of.solver_alive(job)
+    of.stop(d)
+    until(lambda: not of.solver_alive(of.status(d)))
+
+
+@posix
+def test_a_solver_that_does_not_answer_is_ended(tmp_path, monkeypatch):
+    f = tmp_path / "deaf.py"
+    f.write_text("import signal, sys, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\nprint('Time = 1\\n', flush=True)\n"
+                 "time.sleep(60 if 'simpleFoam' in sys.argv else 0)\n", encoding="utf-8")
+    monkeypatch.setattr(of, "STOP_S", 0.3)
+    monkeypatch.setattr(of, "KILL_S", 0.5)
+    monkeypatch.setattr(of, "_grace", lambda job: 0.3)
+    d = of.write_case(small(), tmp_path / "c")
+    j = of.run(d, of.Install([sys.executable, str(f)], "deaf"), poll=0.05, time_limit=0.5, check_memory=False)
+    assert j["state"] == "stopped" and "did not answer" in j["stop_reason"] and not of._pid_alive(j["solver_pid"])
+
+
+def test_stop_while_the_mesh_is_made(tmp_path):
+    f = tmp_path / "slow.py"
+    f.write_text("import time; time.sleep(30)", encoding="utf-8")
+    d = of.write_case(small(5), tmp_path / "c")
+    j = of.run(d, of.Install([sys.executable, str(f)], "slow"), poll=0.05, time_limit=0.3, check_memory=False)
+    assert j["state"] == "stopped" and j["stage"] == "blockMesh" and j["done"] == 0 and "error" not in j
+    f.write_text(FAKE, encoding="utf-8")
+    assert of.run(d, of.Install([sys.executable, str(f)], "slow"), poll=0.05, check_memory=False)["state"] == "finished"
 
 
 def test_a_refused_start_leaves_its_reason(tmp_path, monkeypatch):
@@ -172,6 +255,60 @@ def test_time_resolved_ring(tmp_path):
     assert not mc.read(d)["flow_settled"]
 
 
+# ------------------------------------------------------------ a run that cannot be judged
+
+def steady_ring(folder, times, flow=lambda j, t: 1.0, **job):
+    d = of.write_case(cases.build("square_ring_coarse"), folder)
+    ring_history(d, mc.SQUARE_RING, times, flow)
+    of._save(d, dict(of.status(d), solver_seconds=10.0, nprocs=2, time=times[-1], **job))
+    return d
+
+
+def not_judged(r, why):
+    return r["flow_settled"] is None and why in r["not_checked"] and all(k["ok"] is None and k["status"] == "NOT CHECKED" for k in r["checks"].values())
+
+
+def test_a_full_steady_run_is_judged(tmp_path):
+    r = mc.read(steady_ring(tmp_path / "a", range(10, 3010, 10), state="finished"))
+    assert r["flow_settled"] is True and r["not_checked"] is None and r["checks"]["swing_200_max"]["status"] == "pass"
+    r = mc.read(steady_ring(tmp_path / "b", range(10, 3010, 10), lambda j, t: 1.0 + 0.002 * (j == 5 and t == 2900), state="finished"))
+    assert r["flow_settled"] is False and r["checks"]["swing_200_max"]["status"] == "fail"
+    assert mc.read(steady_ring(tmp_path / "c", range(10, 510, 10), state="finished", converged=True))["flow_settled"] is True
+
+
+@pytest.mark.parametrize("iteration", [11, 19])
+def test_a_run_that_barely_started_is_not_settled(tmp_path, iteration):
+    """One history row (window 10) stands still by itself."""
+    r = mc.read(steady_ring(tmp_path / "a", [10], state="stopped"), window=10)
+    assert not_judged(r, "has not finished")
+    d = steady_ring(tmp_path / "b", [10], state="finished")
+    of._save(d, dict(of.status(d), time=iteration))
+    assert not_judged(mc.read(d, window=10), "1 of the 20 samples")
+    assert not_judged(mc.read(steady_ring(tmp_path / "c", range(10, 200, 10), state="finished")), "19 of the 20 samples")
+
+
+@pytest.mark.parametrize("name", ["q5", "node3b", "port"])
+def test_a_diverged_run_is_not_settled(tmp_path, name):
+    """q5 is not a number after row 9 of 100. The largest swing passes over it, because comparisons with it are false."""
+    times = list(range(10, 1010, 10))
+    d = steady_ring(tmp_path / "a", times, state="finished")
+    table(d, name, [(t, *([math.nan if i > 9 else 1.0] * 2)) for i, t in enumerate(times, 1)])
+    r = mc.read(d)
+    assert not_judged(r, name)
+    assert json.loads(json.dumps(_plain(r), allow_nan=False))["flow_settled"] is None
+
+
+def test_a_time_resolved_run_cut_short_is_not_settled(tmp_path):
+    c = mc.SQUARE_RING
+    case = mc.build_time(c, 0.4e-3)
+    d = of.write_case(case, tmp_path / "c")
+    times = [10 * case.dt * i for i in range(1, round(case.end / case.dt / 10) + 1)]
+    for part, why in ((times[:200], "of the 252 samples"), (times[:-10], "planned length")):
+        ring_history(d, c, part, lambda j, t: 1.0)
+        of._save(d, dict(of.status(d), state="finished", time=part[-1], solver_seconds=1.0, nprocs=1))
+        assert not_judged(mc.read(d), why)
+
+
 # ------------------------------------------------------------ command line
 
 def test_bsep_cfd_command(tmp_path, capsys):
@@ -240,11 +377,36 @@ def test_job_through_the_server(api):
     assert r.status_code == 422 and "no results yet" in r.json()["error"]["message"]
 
 
+@posix
+def test_a_solver_without_its_runner_can_be_stopped_and_keeps_the_computer_busy(api):
+    jobs = api.app.state.cfd
+    get = lambda i: api.get(f"/api/cfd/jobs/{i}").json()  # noqa: E731
+    jid = api.post("/api/cfd/jobs", json=dict(case="duct_coarse", nprocs=1)).json()["id"]
+    until(lambda: get(jid)["time"] > 3, 60)
+    jobs.procs[jid].kill()                                              # the runner dies, the server stays
+    until(lambda: get(jid)["state"] != "running")
+    second = api.post("/api/cfd/jobs", json=dict(case="duct_coarse", start=False)).json()["id"]
+    for server in ("same", "restarted"):
+        if server == "restarted":
+            jobs.procs = {}
+        j = get(jid)
+        assert j["state"] == "interrupted" and j["solver_alone"] and j["can_stop"] and not j["can_start"], server
+        assert api.post(f"/api/cfd/jobs/{second}/start", json={}).status_code == 409
+        assert "still going" in api.post(f"/api/cfd/jobs/{jid}/start", json={}).json()["error"]["message"]
+    assert api.post(f"/api/cfd/jobs/{jid}/stop").status_code == 200
+    until(lambda: not get(jid)["solver_alone"])
+    j = get(jid)
+    assert j["state"] == "interrupted" and j["can_start"] and not j["can_stop"]
+    assert api.post(f"/api/cfd/jobs/{second}/start", json=dict(nprocs=1)).status_code == 200
+
+
 def test_server_refuses_bad_requests(api, monkeypatch):
     from bsep_sim.server import inputs
     cfg = inputs.load_yaml_file(cases.DEMO)
     paths = lambda d: [e["path"] for e in api.post("/api/cfd/jobs", json=d).json()["error"]["errors"]]     # noqa: E731
     assert paths({}) == ["case"] and paths(dict(case="nope")) == ["case"]
+    assert paths(dict(case=[1])) == ["case"] and paths(dict(config=cfg, kind=[1])) == ["kind"]
+    assert api.post("/api/cfd/predict", json=dict(case=[1])).status_code == 422
     assert paths(dict(config=cfg, cells_across=500)) == ["cells_across"]
     assert paths(dict(config=cfg, where="github")) == ["where"]
     assert paths(dict(case="duct_coarse", nprocs=0)) == ["nprocs"]

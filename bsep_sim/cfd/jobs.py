@@ -104,27 +104,28 @@ class Jobs:
 
     def get(self, jid):
         """job.json, with the id and what can be done with the job."""
-        folder = self.folder(jid)
+        folder, proc = self.folder(jid), self.procs.get(jid)
+        gone = proc is not None and proc.poll() is not None         # asked first: until then an ended runner still looks alive
         job = of.status(folder)
         if job.get("where") == "github":
             try:
                 job = github.sync(folder)
             except of.OpenFOAMError as e:               # offline: show the last known state and say why it is old
                 job["note"] = str(e)
-        proc = self.procs.get(jid)
         if proc is not None and job["state"] in CAN_START:
-            if proc.poll() is None:
+            if not gone:
                 job["state"] = "starting"
-            elif proc.returncode and not job.get("error"):
+            elif proc.returncode and not job.get("error") and job["state"] != "interrupted":    # interrupted: it can be stopped or resumed
                 job.update(state="failed", error=of._tail(folder / "runner.log", 1500))
         here = job.get("where", "local") == "local"
-        return dict(job, id=jid, folder=str(folder), where=job.get("where", "local"), can_start=here and job["state"] in CAN_START,
-                    can_stop=job["state"] in ("running", "queued") or here and job["state"] == "interrupted" and of._solver_alive(job))
+        alone = here and of.solver_alive(job)                       # the solver goes on without its runner
+        return dict(job, id=jid, folder=str(folder), where=job.get("where", "local"), solver_alone=alone,
+                    can_start=here and job["state"] in CAN_START and not alone, can_stop=job["state"] in ("running", "queued") or alone)
 
     def list(self):
         """All jobs, newest first."""
         ids = [p.name for p in self.root.iterdir() if ID.fullmatch(p.name) and (p / "job.json").is_file()] if self.root.is_dir() else []
-        keep = ("id", "name", "state", "stage", "where", "cells", "time", "end", "seconds_left", "converged", "created", "error", "url")
+        keep = ("id", "name", "state", "stage", "where", "cells", "time", "end", "seconds_left", "converged", "created", "error", "url", "solver_alone")
         rows = [{k: j[k] for k in keep if k in j} for j in map(self.get, ids)]
         return sorted(rows, key=lambda j: -j.get("created", 0.0))
 
@@ -136,9 +137,10 @@ class Jobs:
         with self.lock:
             job = self.get(jid)
             if not job["can_start"]:
-                raise of.OpenFOAMError(f"this job is {job['state']} and cannot be started" if job["where"] == "local" else
+                raise of.OpenFOAMError("the solver of this job is still going. Stop it, wait for it to end, then resume" if job["solver_alone"] else
+                                       f"this job is {job['state']} and cannot be started" if job["where"] == "local" else
                                        "this case ran on GitHub and only its results are here. Make a new job to run it on this computer")
-            busy = [j["id"] for j in self.list() if j.get("where") == "local" and j["state"] in ("starting", "running")]
+            busy = [j["id"] for j in self.list() if j.get("where") == "local" and (j["state"] in ("starting", "running") or j["solver_alone"])]
             if busy:
                 raise Busy(f"{busy[0]} is running on this computer. Wait for it, or stop it first")
             of.require_install()

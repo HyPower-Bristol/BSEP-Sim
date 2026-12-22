@@ -20,6 +20,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -41,6 +42,7 @@ SECONDS_PER_CELL_ITER = 8.0e-6      # one core
 MPI_ENV = {"OMPI_MCA_rmaps_base_oversubscribe": "1", "OMPI_MCA_hwloc_base_binding_policy": "none",
            "PRTE_MCA_rmaps_default_mapping_policy": ":oversubscribe", "PRTE_MCA_hwloc_default_binding_policy": "none"}
 RESERVE_GB = 1.0                    # left for the rest of the machine
+STOP_S, KILL_S = 120.0, 20.0        # wait for a solver that was asked to stop, and for a process that was told to end
 STALE_S = 60.0                      # a running job writes job.json every few seconds, older than this means its process is gone
 
 
@@ -229,21 +231,47 @@ def write_case(case, folder):
 
 
 def stop(folder):
-    """Ask a running job to write its fields and end. Where the runner is gone and its solver is still going, the request goes
-    to the solver directly."""
-    job = status(folder)
-    if job["state"] == "interrupted" and _solver_alive(job):
+    """Ask a running job to write its fields and end. The runner ends a solver that does not answer (`_grace`). Where the runner is gone
+    and its solver is still going, the request goes to the solver directly, and a second request after that time ends the solver."""
+    job, flag = status(folder), Path(folder) / "STOP"
+    if solver_alive(job):
+        if flag.exists() and time.time() - flag.stat().st_mtime > _grace(job):
+            _end_group(job["solver_pid"])
+            return
         _set_stop_at(folder, "writeNow")
-    (Path(folder) / "STOP").touch()
+        if flag.exists():
+            return                          # asked already: the time of the first request counts
+    flag.touch()
 
 
-def _solver_alive(job):
-    """Whether the solver of an interrupted job is still going (macOS and Linux)."""
+def solver_alive(job):
+    """Whether the runner of a job is gone and its solver is still going (macOS and Linux). The process must run the recorded
+    program and have started when that solver did, because the system gives the numbers of ended processes out again."""
     pid = job.get("solver_pid")
-    if os.name == "nt" or not _pid_alive(pid):
+    if job["state"] != "interrupted" or not job.get("stage") or os.name == "nt" or not _pid_alive(pid):
         return False
-    out = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
-    return bool(job.get("stage")) and job["stage"] in out
+    return job["stage"] in _ps(pid, "args") and job.get("solver_started") in (None, _started(pid))
+
+
+def _ps(pid, column):
+    return subprocess.run(["ps", "-ww", "-o", f"{column}=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=dict(os.environ, LC_ALL="C")).stdout.strip()
+
+
+def _started(pid):
+    """When a process started: clock ticks since the machine started on Linux, a date elsewhere. None on Windows or without the process."""
+    if os.name == "nt":
+        return None
+    try:
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()[19]
+    except OSError:
+        return _ps(pid, "lstart") or None
+
+
+def _grace(job):
+    """Seconds a solver has to write its fields and end after it was asked: 2 minutes, or 20 of its steps when they are long."""
+    steps = job["time"] / job["dt"]
+    return max(STOP_S, 20 * job["solver_seconds"] / steps) if steps > 0 else STOP_S
 
 
 # ---------------------------------------------------------------- log parsing
@@ -360,7 +388,7 @@ def run(folder, install=None, nprocs=1, time_limit=None, progress=None, check_me
         raise OpenFOAMError("this case ran on GitHub and only its results are here. Start it again to run it on this machine")
     if job["state"] == "running":
         raise OpenFOAMError(f"this case is already running (process {job['pid']})")
-    if job["state"] == "interrupted" and _solver_alive(job):
+    if solver_alive(job):
         raise OpenFOAMError(f"the runner of this case was closed and its solver is still going (process {job['solver_pid']}). "
                             "Ask it to stop, wait for it to end, then resume")
     nprocs = int(job.get("nprocs", nprocs))
@@ -402,16 +430,21 @@ def _run_stage(folder, job, st, inst, nprocs, env, t0, time_limit, progress, pol
         return
     if st.parallel and nprocs > 1:
         argv = ["mpirun", "-np", str(nprocs), *argv, "-parallel"]
+    if app == "decomposePar" and (folder / "processor0").exists():
+        argv.append("-force")               # an earlier split that was cut short
     log = folder / f"log.{app}"
+    for k in ("solver_pid", "solver_started"):
+        job.pop(k, None)                    # of the stage before
     job.update(state="running", stage=app)
     _save(folder, job)
-    start, before, asked = time.monotonic(), job["solver_seconds"], False
+    start, before, asked = time.monotonic(), job["solver_seconds"], None
     with open(log, "ab") as fh:
         offset = fh.tell()
         proc = subprocess.Popen(inst.command(argv, folder), cwd=folder, stdout=fh, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, env=env, start_new_session=os.name != "nt")
-        job["solver_pid"] = proc.pid
         try:
+            job.update(solver_pid=proc.pid, solver_started=_started(proc.pid))
+            _save(folder, job)              # at once: without it nothing finds the solver when the runner is killed
             while True:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     proc.wait(poll)
@@ -423,11 +456,20 @@ def _run_stage(folder, job, st, inst, nprocs, env, t0, time_limit, progress, pol
                 if progress:
                     progress(job)
                 late = time_limit is not None and time.monotonic() - t0 > time_limit
-                if (late or (folder / "STOP").exists()) and not asked:
-                    if not st.solver:
-                        raise OpenFOAMError(f"{app}: time limit or stop request reached before the solver started")
+                if (late or (folder / "STOP").exists()) and asked is None:
+                    job["stop_reason"], asked = "time limit" if late else "stop request", time.monotonic()
+                    if not st.solver:       # nothing to keep: the stage runs again when the job is resumed
+                        _kill(proc)
+                        job["state"] = "stopped"
+                        _save(folder, job)
+                        return
                     _set_stop_at(folder, "writeNow")
-                    job["stop_reason"], asked = "time limit" if late else "stop request", True
+                if asked is not None and time.monotonic() - asked > _grace(job):
+                    _kill(proc)
+                    job["stop_reason"] += ", the solver did not answer and was ended. It resumes from the last fields it wrote"
+                    job["state"] = "stopped"
+                    _save(folder, job)
+                    return
         except BaseException:
             _kill(proc)
             job["state"] = "failed"
@@ -441,7 +483,7 @@ def _run_stage(folder, job, st, inst, nprocs, env, t0, time_limit, progress, pol
     if st.solver:
         job.update(_progress(log, offset, job, start, before))
         job["converged"] = parse_log(text)["converged"]
-        if asked and not job["converged"] and job["time"] < job["end"] - 0.5 * job["dt"]:
+        if asked is not None and not job["converged"] and job["time"] < job["end"] - 0.5 * job["dt"]:
             job["state"] = "stopped"
             _save(folder, job)
 
@@ -458,13 +500,26 @@ def _progress(log, offset, job, start, before):
 
 
 def _kill(proc):
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        if os.name == "nt":
+    """End a process this runner started, and its own group. A group that ignores the request is killed after KILL_S."""
+    if os.name == "nt":
+        with contextlib.suppress(PermissionError):
             proc.kill()
-        else:
-            os.killpg(proc.pid, 15)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        proc.wait(20)
+    else:
+        _end_group(proc.pid)
+    try:
+        proc.wait(KILL_S)
+    except subprocess.TimeoutExpired:
+        if os.name != "nt":
+            _end_group(proc.pid, signal.SIGKILL)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(KILL_S)
+
+
+def _end_group(pid, sig=signal.SIGTERM):
+    """Signal the process group that `pid` leads. Every solver is started as the leader of its own group, so nothing else is reached."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        if os.getpgid(pid) == pid:
+            os.killpg(pid, sig)
 
 
 def measured_rate(job):

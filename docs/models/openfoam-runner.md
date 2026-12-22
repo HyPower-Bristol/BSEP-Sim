@@ -65,7 +65,7 @@ Everything the runner needs is in the folder. A stopped folder can be moved to a
 
 | Key | Meaning |
 |---|---|
-| `state` | `written`, `running`, `stopped`, `finished`, `failed`, `interrupted` (recorded as running, but its process is gone). A stopped, interrupted or failed job can be resumed. Runs on GitHub also have `queued` |
+| `state` | `written`, `running`, `stopped`, `finished`, `failed`, `interrupted` (recorded as running, but its process is gone). A case stopped while its mesh is made is `stopped`. A stopped, interrupted or failed job can be resumed. Runs on GitHub also have `queued` |
 | `stage` | program that is running: `blockMesh`, `checkMesh`, `decomposePar`, `simpleFoam` |
 | `time`, `end`, `dt` | iterations done, iterations planned, step. Seconds of flow time in a time-resolved case |
 | `residuals` | initial residual of each field in the last iteration |
@@ -78,7 +78,7 @@ Everything the runner needs is in the folder. A stopped folder can be moved to a
 | `where`, `run_id`, `url` | `github`, the run number and its page, for a run on GitHub |
 | `meta` | what the case is: `kind`, and the geometry `cases.read` needs |
 
-`OpenFOAMError` carries a message that can be shown to the user. Calling `run` on an interrupted job carries on from the last written fields. A job that is running is not started a second time. Where the runner was closed and its solver is still going, `run` says so and `stop` tells the solver to write and end.
+`OpenFOAMError` carries a message that can be shown to the user. Calling `run` on an interrupted job carries on from the last written fields. A job that is running is not started a second time. Where the runner was closed and its solver is still going, `run` says so and `stop` tells the solver to write and end. The app shows such a job as `interrupted` with `solver_alone`, counts it as using the computer, and lets it be stopped. A solver that does not end within 2 minutes of the request (or 20 of its own steps when they are longer) is ended, and the case resumes from the fields it wrote last. Where its runner is gone, a second stop after that time ends it. Only the process group of that solver is reached. A solver inside a container is outside that group, so end it in the container.
 
 `cases.monitor(folder)`, `of.residuals(folder)` and `cases.field(folder, plane)` return the histories and pictures that the server sends.
 
@@ -97,7 +97,7 @@ The routes are under `/api/cfd` on the [live server](live-server.md), which answ
 | `POST /api/cfd/jobs/{id}/start` | `nprocs`, `time_limit_h`, `where` | the job. Starts a written job or resumes a stopped one |
 | `POST /api/cfd/jobs/{id}/stop` | | the job. The solver writes its fields and ends at the next iteration |
 | `GET /api/cfd/jobs/{id}/history?points=400` | | `residuals` `{iteration, fields: {p: [...]}}` and `monitor` `{iteration, series: [{name, quantity, unit, values}]}` |
-| `GET /api/cfd/jobs/{id}/results` | | the CFD beside the 1-D or exact values, with `checks` `{name: {value, limit, ok}}` |
+| `GET /api/cfd/jobs/{id}/results` | | the CFD beside the 1-D or exact values, with `checks` `{name: {value, limit, ok, status}}`, status `pass`, `fail`, `no limit` or `NOT CHECKED`. A run that did not finish, is shorter than the window that is judged, or holds values that are not numbers gives its reason in `not_checked`, `flow_settled` null and every check NOT CHECKED |
 | `GET /api/cfd/jobs/{id}/fields/{plane}` | | `iteration`, `x`, `y` (mm), `triangles` (three indices each), `p` (bar), `speed` (m/s), `labels`, `quantities`. `?format=png` gives a picture |
 | `GET /api/cfd/jobs/{id}/log?stage=simpleFoam` | | `text` (the end of the log), `stage`, `stages` |
 | `GET /api/cfd/jobs/{id}/case.zip` | | the OpenFOAM input files |
