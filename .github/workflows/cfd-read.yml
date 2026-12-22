@@ -1,40 +1,38 @@
 name: cfd-read
 
-# Temporary, on this branch only: reads the results of an earlier CFD run and shows the numbers as notices.  Read 7.
+# Temporary, on this branch only: reads the results of earlier CFD runs again, shows the numbers as notices and keeps the field pictures. Read 9.
 
 on:
   push:
     branches: ["cfd-run/read-results"]
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
   read:
-    strategy:
-      matrix:
-        run: [51012190993]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: results-*
-          path: got
-          run-id: ${{ matrix.run }}
-          github-token: ${{ github.token }}
       - run: pip install -q -e .
-      - run: |
-          for d in got/results-*; do
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ../keep
+          for run in 50974457524 50973054976 51012190993; do gh run download $run -p 'results-*' -D got/$run; done
+          for d in got/*/results-*; do
             n=$(basename "$d"); mkdir -p "work/$n"; tar -xzf "$d/history.tar.gz" -C "work/$n"
             python -m bsep_sim.cfd results "work/$n" --short > "$n.txt" || true
             fold -w 3500 "$n.txt" | while IFS= read -r part || [ -n "$part" ]; do echo "::notice title=$n::$part"; done
+            python -m bsep_sim.cfd fields "work/$n" "../keep/$n" || true
           done
+          git config user.name "Ethan Sheehan"
+          git config user.email "174215275+EthanSheehan@users.noreply.github.com"
+          git checkout -q --orphan keep && git rm -rfq . && rm -rf got work ./*.txt
+          cp -r ../keep/. . && git add -- results-* && git commit -qm "CFD field pictures of the ring runs" && git push -q --force origin HEAD:refs/heads/cfd-run/pictures-rings
