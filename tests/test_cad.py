@@ -562,6 +562,17 @@ def test_surface_task_serves_its_files(tmp_path, monkeypatch):
     assert cad_tasks.cad_file(folder, name).stat().st_size == 84 + 50 * r["files"][0]["triangles"]
 
 
+def test_a_built_part_offers_its_generator_parameters(tmp_path, monkeypatch):
+    """The page's Parameters JSON link serves the file the generator read."""
+    from bsep_sim.server import cad_tasks
+    monkeypatch.setattr(tree, "OUT", tmp_path)
+    d = _fake_build(tmp_path, "one", 1, 1)
+    P, _ = params.write(_demo(), d / "params.json")
+    u = cad_tasks._publish(dict(params_json=str(d / "params.json"), stl=str(d / "part.stl")))["urls"]["params"]
+    got = json.loads(cad_tasks.cad_file(*u.split("/")[-2:]).read_text())
+    assert got["wall"]["n9"] == 24 and got["name"] == P["name"]
+
+
 # ---- the overhang view under Make -----------------------------------------------------------------------------------------------------------------------------
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_overhang_view_shows_bad_angles_hot():

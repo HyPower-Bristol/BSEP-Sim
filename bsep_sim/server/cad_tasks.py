@@ -10,7 +10,7 @@
   cad_surfaces  STL of the gas volume, liner and channels from the analytic surfaces (no PicoGK): files [{file, what, triangles, volume_mm3, url}]
 
 Result fields (additive, so the UI can render a part card from one payload):
-  part, label, ok, stl (full-resolution mesh, a local path), urls {stl, preview, result} (files of the build folder, served by /files/cad/), volume_mm3, bbox [[min],[max]],
+  part, label, ok, stl (full-resolution mesh, a local path), urls {stl, preview, result, params} (files of the build folder, served by /files/cad/), volume_mm3, bbox [[min],[max]],
   topology {watertight, open_edges, nonmanifold_edges, components, inner_shells}, checks [{name, value, limit, ok, note}], overhang {...}, tags {finish: {stl, ...}},
   params_hash, voxel_mm, seconds, cached
 """
@@ -59,7 +59,7 @@ def _publish(res):
     """Add the addresses the page fetches the build's files from."""
     d = Path(res["params_json"]).parent.name
     url = lambda f: f"/files/cad/{d}/{Path(f).name}"
-    res["urls"] = dict(stl=url(res["stl"]), result=url("result.json"), preview=url("preview.mesh") if res.get("preview") else None)
+    res["urls"] = dict(stl=url(res["stl"]), result=url("result.json"), params=url("params.json"), preview=url("preview.mesh") if res.get("preview") else None)
     return res
 
 
