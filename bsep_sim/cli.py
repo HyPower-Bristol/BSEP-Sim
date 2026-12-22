@@ -44,6 +44,8 @@ import sys
 import warnings
 from pathlib import Path
 
+from bsep_sim.textio import blank, is_nan, no_nan
+
 EXIT_CONFIG, EXIT_MODEL = 2, 1
 
 
@@ -60,7 +62,7 @@ def _verify(rest):
 
 def _print_kv(d, w=28):
     for k, v in d.items():
-        print(f"{k:{w}s} {v:.6g}" if isinstance(v, float) else f"{k:{w}s} {v}")
+        print(f"{k:{w}s} n/a" if is_nan(v) else f"{k:{w}s} {v:.6g}" if isinstance(v, float) else f"{k:{w}s} {v}")
 
 
 def _table(rows, keys=None, fmt=".4g"):
@@ -68,7 +70,7 @@ def _table(rows, keys=None, fmt=".4g"):
     if not rows:
         return
     keys = keys or [k for k in rows[0] if not isinstance(rows[0][k], (list, dict))]
-    cells = [[(format(r.get(k), fmt) if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in keys] for r in rows]
+    cells = [[("n/a" if is_nan(r.get(k)) else format(r.get(k), fmt) if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in keys] for r in rows]
     w = [max(len(k), *(len(c[i]) for c in cells)) for i, k in enumerate(keys)]
     print("  ".join(k.ljust(w[i]) for i, k in enumerate(keys)))
     for c in cells:
@@ -81,7 +83,7 @@ def _write_csv(path, rows):
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
-        w.writerows(rows)
+        w.writerows(blank(rows))
 
 
 def _flags(flags):
@@ -218,7 +220,7 @@ def _sweep_kind(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, [dict(x, optimum=",".join(x.get("optimum", []))) for x in r.rows])
     if a.json:
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(json.dumps(no_nan(r.to_dict()), indent=1, default=float), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -251,7 +253,7 @@ def _sensitivity(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, r.rows)
     if a.json:
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(json.dumps(no_nan(r.to_dict()), indent=1, default=float), encoding="utf-8")
     if a.svg:
         from bsep_sim.report import figures as fg
         Path(a.svg).mkdir(parents=True, exist_ok=True)

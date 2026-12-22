@@ -313,7 +313,7 @@ def sweep_altitude(cfg, alt=None, pc=None, of=None):
         if v is not None:
             axes[k] = v
     r = sweep(cfg, axes, [("thrust_N", "max")], kind="altitude", title="Altitude sweep", columns=("p_amb_bar", "pe_over_pa", "isp_amb_eff", "thrust_N", "mdot"))
-    r.notes.append("separation: Schmucker criterion on the config contour; separated-flow thrust is the Kalt-Badal estimate, UNVALIDATED; NaN where the criterion does not apply")
+    r.notes.append("separation: Schmucker criterion on the config contour; separated-flow thrust is the Kalt-Badal estimate, UNVALIDATED; n/a where the criterion does not apply")
     return r
 
 

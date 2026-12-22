@@ -40,6 +40,7 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
+from bsep_sim.textio import blank
 
 G0 = 9.80665
 P_STD = 101325.0
@@ -1754,7 +1755,7 @@ class TestPlan:
         with open(path, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, keys)
             w.writeheader()
-            w.writerows(rows)
+            w.writerows(blank(rows))
         return Path(path)
 
     def rows(self):
@@ -1767,7 +1768,7 @@ class TestPlan:
         with open(path, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, keys)
             w.writeheader()
-            w.writerows(rows)
+            w.writerows(blank(rows))
         return Path(path)
 
     def to_html(self, path):

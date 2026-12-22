@@ -18,6 +18,7 @@ import yaml
 from bsep_sim import ranks
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
+from bsep_sim.textio import blank
 
 STATUS_CLASS = {"PASS": "ok", "FAIL": "bad", "NO DATA": "bad", "NOT CHECKED": "warn", "REVIEW": "warn", "ASSUMED": "warn", "RELIES ON LAYER": "warn", "RELIES ON RESIDUAL": "warn",
                 "INFO": "info", "NOT RUN": "info"}
@@ -683,7 +684,7 @@ def _csv(path, rows):
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
-        w.writerows({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()} for r in rows)
+        w.writerows(blank({k: (float(v) if isinstance(v, np.floating) else v) for k, v in r.items()} for r in rows))
 
 
 def _json_default(v):
