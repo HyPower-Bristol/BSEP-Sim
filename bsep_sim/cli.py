@@ -729,6 +729,8 @@ def _dispatch(a, cfg):
                 _table([dict(model=m, G_kg_m2s=v["G"], ratio_to_chosen=v.get("mdot_ratio_to_chosen"))
                         for m, v in d["n2o_models"].items()])
                 print("  " + ", ".join(f"{k} {v:.4g}" for k, v in d["n2o_state"].items()))
+            from bsep_sim.injector import spray
+            spray.print_cli(d)
             _flags(d["flags"])
             out = Path(a.out or f"runs/{cfg.name}_injector.json")
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -750,6 +752,8 @@ def _dispatch(a, cfg):
                 print("held Cd residuals:")
                 _table(d["residuals"])
             print(f"chug unconditionally stable: {d['chug']['unconditionally_stable']}")
+            from bsep_sim.injector import spray
+            spray.print_cli(d)
         _flags(next(iter(out_all.values()))["flags"])
         out = Path(a.out or f"runs/{cfg.name}_injector.json")
         out.parent.mkdir(parents=True, exist_ok=True)

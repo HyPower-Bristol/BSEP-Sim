@@ -22,7 +22,7 @@ from dataclasses import replace
 
 from scipy.optimize import brentq
 
-from bsep_sim.injector import swirl as sw
+from bsep_sim.injector import spray, swirl as sw
 
 T_LOX_CEA = 90.17
 
@@ -104,7 +104,7 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
     value (injector/cstar_model.py, UNVALIDATED; the input eta_c* is not replaced)."""
     if inj is None and res.config.orifice_injector is not None:
         from bsep_sim.injector import orifice
-        return orifice.size(res)
+        return spray.report(orifice.size(res))
     inj = inj or res.config.injector
     if inj is None:
         raise ValueError("no injector block in the config")
@@ -173,7 +173,7 @@ def size(res, inj=None, root=None, cstar_model=False) -> dict:
     if cstar_model:
         from bsep_sim.injector import cstar_model as cm
         out["cstar_model"] = cm.predict_engine(res, inj=inj).as_dict()
-    return out
+    return spray.report(out)
 
 
 def element_count_scan(res, counts, inj=None):

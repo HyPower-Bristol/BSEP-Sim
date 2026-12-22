@@ -101,14 +101,23 @@
     m.textContent = ''; delete A.tk.orifice; C.task('orifice', 'orifice', p, { run: true, label: 'Orifice sizing', stage: 'injector' }); oriOut();
   }
 
+  /* ---------- jet table: velocity, momentum ratio and cone angle of each circuit ---------- */
+  function jetTables(j) {
+    if (!j) return ''; const sw = j.kind === 'swirl', n = (v, dp) => (isNum(v) ? fmt(v, dp) : '-');
+    const head = sw ? ['Circuit', 'Velocity m/s', 'Axial m/s', 'Tangential m/s', 'Cone at exit °', 'Momentum N'] : ['Circuit', 'Velocity m/s', 'Ideal velocity m/s', 'Momentum N'];
+    const rows = j.circuits.map(e => [H(e.circuit), fmt(e.velocity, 1)].concat(sw ? [fmt(e.velocity_axial, 1), fmt(e.velocity_tangential, 1), n(e.full_cone_deg, 1)] : [fmt(e.velocity_ideal, 1)], [fmt(e.momentum_rate_N, 3)]));
+    return mx.table(head, rows) + rTable('Between the circuits', [['Momentum ratio, ox over fuel', fmt(j.momentum_ratio_ox_fuel, 3), '', 'injector-jets'], ['Momentum flux ratio, fuel over ox', fmt(j.momentum_flux_ratio_fuel_ox, 3), '', 'injector-jets'], ['Velocity ratio, fuel over ox', fmt(j.velocity_ratio_fuel_ox, 3), '', 'injector-jets']]
+      .concat(isNum(j.combined_half_angle_deg) ? [['Combined sheet half-angle, unvalidated', fmt(j.combined_half_angle_deg, 1), '°', 'injector-jets']] : [])) + mx.flags(j.flags);
+  }
+
   /* ---------- page ---------- */
   const oxN = () => mx.prop().oxName;
   ST.injector = {
     html() {
       syncRows(); const k = kindOfInj(), p = mx.prop();
       const els = card('sec-els', 'injector', k === 'orifice' ? 'Orifice injector' : 'Injector elements', k === 'orifice' ? 'holes per side, sized at the design point' : 'swirl elements, sized at the design point', '<div id="injTbl"></div>');
-      const spray = k === 'orifice' ? (p.ox === 'N2O' ? card('sec-spray', 'n2o-eq', 'N2O flow models', 'SPI, HEM and NHNE for the chosen holes', '<div id="n2oMod"></div>') : card('sec-spray', 'orifice', 'Jets', 'velocity and flux at the design point', '<div id="orJets"></div>'))
-        : card('sec-spray', 'injector-friction', 'Spray cone and film', 'inner sheet and outer sheet at the exit plane', '<div id="injDraw"></div><div id="injSpray"></div>');
+      const spray = k === 'orifice' ? (p.ox === 'N2O' ? card('sec-spray', 'n2o-eq', 'N2O flow models', 'SPI, HEM and NHNE for the chosen holes', '<div id="n2oMod"></div><div id="orJets"></div>') : card('sec-spray', 'orifice', 'Jets', 'velocity and momentum at the design point', '<div id="orJets"></div>'))
+        : card('sec-spray', 'injector-friction', 'Spray cone and film', 'inner sheet and outer sheet at the exit plane', '<div id="injDraw"></div><div id="injSpray"></div><div id="injJets"></div>');
       return skeleton(els + spray
         + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>; below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div>')
         + chartCard('sec-trade', 'feed', 'Δp/p<sub>c</sub> trade', 'fuel pressure the stand must give, with the highest Δp/p<sub>c</sub> it can', 'ch-trade')
@@ -134,12 +143,13 @@
             + rTable('Inlet state', [[sub_('p', 'sat'), kd('P', st.p_sat, 1), ku('P'), 'n2o-feed'], [sub_('p', '2') + ' / ' + sub_('p', 'sat'), fmt(st.p2_over_psat, 2), '', 'n2o-eq'], [sub_('ρ', '1'), fmt(st.rho1, 0), 'kg/m³', 'n2o-eq'], ['Saturated inlet', st.inlet_saturated ? 'yes' : 'no', '', 'n2o-hazard']]);
           C.bars(q('#n2oBars'), ['spi', 'hem', 'nhne'].map((m, i) => ({ n: m.toUpperCase(), v: o[m].G, max: mmax * 1.05, c: ['--s1', '--s2', '--s3'][i], text: fmt(o[m].G / 1e3, 1) + ' t/(m² s)' })));
         }
-        if (q('#orJets')) q('#orJets').innerHTML = mx.table(['Side', 'Jet speed m/s', 'Density kg/m³', 'Mass flux t/(m² s)'], d.elements.map((e, i) => [i ? 'Fuel' : p.oxName, fmt(e.G_kg_m2s / e.rho, 1), fmt(e.rho, 0), fmt(e.G_kg_m2s / 1e3, 1)])) + (fl.rho_fuel < 50 ? '<div class="hint">Fuel density is ' + fmt(fl.rho_fuel, 0) + ' kg/m³ at the injector: gas-like. Incompressible orifice flow does not hold.</div>' : '');
+        if (q('#orJets')) q('#orJets').innerHTML = jetTables(d.jets);
       } else {
         const rows = d.resized && d.resized.length ? d.resized : d.elements;
         q('#injTbl').innerHTML = mx.table(['Circuit', 'Nozzle R ' + mx.umm(), 'Inlets', 'Inlet r ' + mx.umm(), 'C<sub>d</sub>', SY.dp + ' ' + ku('P'), 'Cone °', SY.md + ' g/s'], rows.map(e => [H(e.circuit), mx.mm(e.R_n_mm, 3), e.n_inlets, mx.mm(e.r_in_mm, 3), fmt(e.Cd_friction, 3), kd('P', (e.dp_friction_bar || e.dp_design_bar) * 1e5, 2), fmt(e.full_cone_deg, 1), fmt(e.mdot_element * 1e3, 1)]))
           + '<div class="hint">' + d.n_elements + ' elements. ' + (d.resized && d.resized.length ? 'Sized with the friction model, so the delivered Δp equals the design Δp.' : 'Design Δp, no friction re-size.') + '</div>';
         const w = q('#injDraw'); if (w) { w.innerHTML = elementSVG(d, Math.max(300, w.clientWidth || 600)); }
+        if (q('#injJets')) q('#injJets').innerHTML = jetTables(d.jets);
         if (q('#injSpray')) q('#injSpray').innerHTML = mx.table(['Circuit', 'Film ' + mx.umm(), 'Air core r ' + mx.umm(), 'C<sub>d</sub> inviscid', 'Δp with friction ' + ku('P')], rows.map(e => [H(e.circuit), mx.mm(e.film_mm, 3), mx.mm(e.air_core_r_mm, 3), fmt(e.Cd_inviscid, 3), kd('P', e.dp_friction_bar * 1e5, 2)]))
           + (!(d.resized && d.resized.length) && d.elements.some(e => isNum(e.dp_friction_bar) && isNum(e.dp_design_bar) && e.dp_friction_bar > e.dp_design_bar * 1.02) ? '<div class="hint">Wall friction raises the pressure drop these elements need at the design flow to ' + d.elements.map(e => kd('P', e.dp_friction_bar * 1e5, 1) + ' ' + ku('P')).join(' and ') + '. The sizing table above uses the design value ' + d.elements.map(e => kd('P', e.dp_design_bar * 1e5, 1)).join(' and ') + ' and has no friction re-size.</div>' : '')
           + (d.resized && d.resized.length && isNum(d.resized[0].outer_air_core_minus_post_mm) ? '<div class="hint">Outer air core minus the ' + p.oxName + ' post: ' + mx.mm(d.resized[0].outer_air_core_minus_post_mm, 2) + ' ' + mx.umm() + (d.resized[0].outer_air_core_minus_post_mm < 0 ? ' (negative: the fuel air core would touch the post)' : '') + '</div>' : '')
