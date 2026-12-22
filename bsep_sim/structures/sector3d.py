@@ -463,7 +463,7 @@ def cross_check(d, res, folder, timeout=900):
     folder = Path(folder)
     write(folder, d, res, "calculix")
     for job in ("heat", "stress"):
-        r = subprocess.run([exe, "-i", job], cwd=folder, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run([exe, "-i", job], cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         if not (folder / f"{job}.frd").is_file() or "*ERROR" in r.stdout:
             raise RuntimeError(f"CalculiX stopped in {job}: " + next((q for q in r.stdout.splitlines() if "ERROR" in q), "no result")[:300])
     s, nv = d["sector"], d["sector"].mesh.p.shape[1]
