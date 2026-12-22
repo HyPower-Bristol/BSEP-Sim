@@ -280,6 +280,34 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     return seen;
   };
 
+  /* accessibility of every page (issue #91): a name on every control, contrast of the text, text size, and every control that takes a click within reach of the keyboard */
+  window.__access = async () => {
+    const seen = [], lum = c => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; }, rgba = s => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const a = m[1].split(/[ ,/]+/).map(Number); return [a[0], a[1], a[2], a[3] == null ? 1 : a[3]]; };
+    const ground = e => { const st = []; for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n); if (s.backgroundImage !== 'none') return null; const c = rgba(s.backgroundColor); if (c && c[3] > 0) { st.push(c); if (c[3] === 1) break; } } let b = [255, 255, 255]; st.reverse().forEach(c => { b = b.map((v, i) => v * (1 - c[3]) + c[i] * c[3]); }); return b; };
+    const shown = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > .05; };
+    const what = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/)[0] : ''), said = new Set(), once = (k, m) => { if (!said.has(k)) { said.add(k); note(m); } };
+    const page = async name => {
+      step = 'access: ' + name; await settle(); await sleep(700); let n = 0;
+      document.querySelectorAll('body input,body select,body textarea,body button,body a[href],body [role=button]').forEach(e => {
+        if (!shown(e) || e.type === 'hidden') return; n++; const row = e.closest('tr'), by = e.getAttribute('aria-labelledby');
+        const t = (e.getAttribute('aria-label') || (by && document.getElementById(by.split(' ')[0]) || {}).textContent || (e.labels && [...e.labels].map(l => l.textContent).join(' ')) || e.title || (/^(BUTTON|A)$/.test(e.tagName) || e.getAttribute('role') === 'button' ? e.textContent : '') || '').trim();
+        if (!t) once('name ' + what(e) + Object.keys(e.dataset).join(), 'ACCESS no name on ' + what(e) + ' ' + JSON.stringify(e.dataset) + (row ? ' in row ' + row.textContent.trim().slice(0, 30) : ''));
+        if (e.tabIndex < 0 && !e.disabled) once('tab ' + what(e), 'ACCESS out of reach of the keyboard: ' + what(e));
+      });
+      document.querySelectorAll('[data-wkgo],[data-act],[data-node],[data-chip],[data-v],[onclick]').forEach(e => { if (shown(e) && !/^(BUTTON|A|INPUT|SELECT|OPTION)$/.test(e.tagName) && e.tabIndex < 0 && !e.closest('button,a,[tabindex="0"]') && !e.querySelector('button,a,[tabindex="0"]')) once('click ' + what(e) + Object.keys(e.dataset)[0], 'ACCESS takes a click and not a key: ' + what(e) + ' ' + e.textContent.trim().slice(0, 30)); });
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let x; (x = w.nextNode());) {
+        const e = x.parentElement; if (!x.textContent.trim() || !e || /^(SCRIPT|STYLE|OPTION|NOSCRIPT)$/.test(e.tagName) || !shown(e) || e.closest('[disabled],[aria-hidden=true],.dis,svg,canvas,#viewport')) continue;
+        const s = getComputedStyle(e), c = rgba(s.color), b = ground(e); if (!c || !b) continue; const f = b.map((v, i) => v * (1 - c[3]) + c[i] * c[3]), a = lum(f), g = lum(b), k = (Math.max(a, g) + .05) / (Math.min(a, g) + .05), px = parseFloat(s.fontSize), big = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700);
+        if (k < (big ? 3 : 4.5) - .05) once('con ' + s.color + b.map(Math.round), 'ACCESS contrast ' + k.toFixed(2) + ' of ' + what(e) + ' "' + x.textContent.trim().slice(0, 30) + '", ' + s.color + ' on ' + b.map(Math.round)); if (px < 11) once('px ' + px + what(e), 'ACCESS text of ' + px + ' px: ' + what(e) + ' "' + x.textContent.trim().slice(0, 30) + '"');
+      }
+      seen.push('Access: ' + name + ', ' + n + ' controls');
+    };
+    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await page(st.name); }
+    for (const r of CAE.STATE.STUDIES) { CAE.openEmbed(r.emb, r); await page(r.label); } for (const r of CAE.STATE.RESULTS) { CAE.openEmbed(r.emb, r); await page(r.label); }
+    CAE.setTab('model'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100); for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await page(n.label); }
+    return seen;
+  };
+
   /* Limit and Range chips on designs other than the demo engine: no value while the march runs or after it refused an edit, the reason when the wall
      screen cannot run, the mark on a wall over its limit, and the chips after Save */
   window.__limits = async () => {
