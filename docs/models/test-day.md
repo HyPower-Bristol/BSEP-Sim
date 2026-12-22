@@ -100,7 +100,7 @@ The software returns the one nearest the design O/F and lists the others in a no
 
 ## Envelope
 
-The envelope shows every setting at once, so you can see how far a planned fire is from trouble. It solves a coarse grid of fires and fills in the cells between them, so an edge is known to within one grid step.
+The envelope shows every setting at once, so you can see how far a planned fire is from trouble. It solves a coarse grid of fires and fills in the cells between them, so an edge is known to within one grid step. In the app the grid lines nearest to the design point are moved onto it, so the map shows the solved fire there.
 
 - Cells above the rated chamber pressure fail, as the single fire does.
 - A cell with a chug gain sum above 1 and no delay measured on its own propellants and injector type reads unvalidated. Only ok and caution count as allowed.

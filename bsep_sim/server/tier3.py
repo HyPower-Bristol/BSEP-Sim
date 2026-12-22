@@ -300,7 +300,7 @@ def envelope(cfg, p, ctx):
         raise inputs.InputError([dict(path="pc_bar", message="lowest must be below highest, both positive")])
     ctx.progress(0.05, f"freezing the design; {n_pc * n_of} fixed-hardware points (cached after the first run)")
     h = _hardware(cfg, p)
-    g = od.envelope_grid(h, np.linspace(pc_lo, pc_hi, n_pc) * 1e5, np.linspace(of_lo, of_hi, n_of), workers=1, cache=True)
+    g = od.envelope_grid(h, od.grid_line(pc_lo * 1e5, pc_hi * 1e5, n_pc, o.pc), od.grid_line(of_lo, of_hi, n_of, o.of), workers=1, cache=True)
     ctx.progress(0.95, "applying the limits")
     burn = p.get("burn")
     m = od.envelope_map(g, h, n_pc=int(min(p.get("n_pc", 50), 120)), n_of=int(min(p.get("n_of", 40), 100)), axis=p.get("axis", "pc"), burn=burn)

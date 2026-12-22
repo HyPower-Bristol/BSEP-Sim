@@ -223,6 +223,19 @@ def test_a_passing_margin_beside_an_infinite_one_is_not_resolved(hw, grid):
     assert m.status[i, 0] == "unvalidated" and m.limiting[i, 0] == od.BOIL_OPEN and not m.allowed[i, 0]
 
 
+def test_the_design_point_on_the_map_is_a_solved_fire(hw):
+    """40 bar lies between a fire that burns out (38 bar) and one above the critical pressure (44 bar). A line of the grid is moved onto the design point."""
+    pc, of = od.grid_line(20 * BAR, 50 * BAR, 6, 40 * BAR), od.grid_line(0.9, 1.62, 5, 1.2)
+    assert pc / BAR == pytest.approx([20, 26, 32, 40, 44, 50]) and of == pytest.approx([0.9, 1.08, 1.2, 1.44, 1.62])
+    assert od.grid_line(1, 3, 2, 2) == pytest.approx([1, 3]) and od.grid_line(1, 3, 3, 5) == pytest.approx([1, 2, 3])
+    m = od.envelope_map(od.envelope_grid(hw, pc[2:5], of[1:4], {}, workers=2, cache=False), hw, n_pc=50, n_of=40)
+    i, j = int(np.argmin(abs(m.x - 40))), int(np.argmin(abs(m.of - 1.2)))
+    p = fire(hw, 40, 1.2)
+    assert (m.x[i], m.of[j]) == pytest.approx((40, 1.2)) and (np.diff(m.x) > 0).all() and (np.diff(m.of) > 0).all()
+    assert m.status[i, j] == p.status == "unvalidated" and not [c.name for c in p.checks if c.status == "fail"]
+    assert m.status[i - 1, j] == "fail" and m.limiting[i - 1, j] == "critical heat flux margin"          # below it the boiling fire still counts
+
+
 def test_chug_open_cells_are_not_allowed(hw, grid):
     f = {k: v.copy() for k, v in grid.fields.items()}
     f["chf_margin_min"][:], f["T_wg_max"][:], f["coolant_re_min"][:] = np.inf, 900.0, 2e4                             # nothing else limits below the rated pressure

@@ -1636,6 +1636,23 @@ def _corners(g, F, PC, OF):
     return np.where(inf_, low, mean), inf_, fin
 
 
+def grid_line(lo, hi, n, at=None):
+    """n even grid values from lo to hi. The inner one nearest to `at` (the design point) is moved onto it, so a fire is solved there and is not filled in."""
+    v = np.linspace(lo, hi, n)
+    if at is not None and n > 2 and v[0] < at < v[-1]:
+        v[1 + int(np.argmin(np.abs(v[1:-1] - at)))] = at
+    return v
+
+
+def _fine(ax, n):
+    """n map values over a grid axis, even but for the ones nearest to a grid value, which take that value: the map shows the solved fires themselves."""
+    v = np.linspace(ax[0], ax[-1], n)
+    if n >= 2 * len(ax):
+        for a in ax[1:-1]:
+            v[int(np.argmin(np.abs(v - a)))] = a
+    return v
+
+
 def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", burn: float | None = None,
                  points: list | None = None) -> EnvelopeMap:
     """Interpolate the node grid to a fine grid (bilinear; a fine cell touching an unsolved node is infeasible with that
@@ -1646,8 +1663,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         raise ValueError("this node grid was computed for a different hardware (fingerprint differs); re-run envelope_grid")
     if len(g.pc) < 2 or len(g.of) < 2:
         raise ValueError("need at least 2 nodes in each of Pc and O/F")
-    pcf = np.linspace(g.pc[0], g.pc[-1], n_pc)
-    off = np.linspace(g.of[0], g.of[-1], n_of)
+    pcf, off = _fine(g.pc, n_pc), _fine(g.of, n_of)
     mt = g.fields["mdot_fuel"] + g.fields["mdot_ox"]
     interp = lambda F, pts: RGI((g.pc, g.of), F, method="linear", bounds_error=False, fill_value=np.nan)(pts)
     if axis == "pc":
