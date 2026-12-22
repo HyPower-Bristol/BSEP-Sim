@@ -12,10 +12,10 @@
 /models/flight/ 1-atmosphere-atmospherepy 2-aerodynamics-aeropy held-out-wind-tunnel-validation-toolsvalidate_flight_aeropy 3-mass-and-engine-coupling-vehiclepy 4-equations-of-motion-trajectorypy verification-teststest_flight_trajectorypy 5-apogee-validation-toolsvalidate_flight_apogeepy-blocked 6-fin-flutter-screen-flutterpy 7-monte-carlo-dispersionpy 8-open-issues
 /models/geometry-export/
 /models/heat-boiling/ source scoring-in-sample use-for-ipa
-/models/heat-coolant-oxygen/ correlations data results implications-for-tc-a near-critical-screening
+/models/heat-coolant-oxygen/ correlations data results near-critical-screening
 /models/heat-film/ model-all-equations-from-nasa-sp-8124-ewen-and-evensen-1977-ntrs-19780013268-ewen1977liquid-checked-against-page-renders integration validation-cr-171714-held-out-no-tuning performance-cost open-issues
 /models/heat-gas-integral/ what-it-does model inputs validation does-it-reproduce-the-lower-flux-in-the-convergent hand-checks limits
-/models/heat-gas-side/ model heat-load-basis-in-the-app verification validation-aerojet-loxethanol-and-goxethanol-calorimeter-held-out validation-jpl-30-15-nozzle-heated-air-back-massier-gier-tr-32-415-held-out-blind implications-for-tc-a leads-for-turbulent-regime-validation
+/models/heat-gas-side/ model heat-load-basis-in-the-app verification validation-aerojet-loxethanol-and-goxethanol-calorimeter-held-out validation-jpl-30-15-nozzle-heated-air-back-massier-gier-tr-32-415-held-out-blind leads-for-turbulent-regime-validation
 /models/heat-radiation/ what-it-does source-and-validity hand-calculation-demo-engine-injector-end-m-about-0 demo-engine-result-configsdemo_3kn_40baryaml-radiation-off-then-on not-validated-not-modelled
 /models/heat-roughness/ model smooth-criterion-smooth_below inputs validation-against-boldman-1970-tn-d-5887-held-out outputs hand-calculation-and-what-the-numbers-do-and-do-not-show
 /models/heat-roughness-orientation/ what-it-does face-angles sources conversion-to-ks hand-checks use not-done
@@ -25,24 +25,24 @@
 /models/injector-swirl/ inviscid-theory viscous-friction-model back-pressure validation-1-kenny-cold-flow-held-out validation-2-e4-cda-held-out validation-3-ahn-lee-2019-single-swirler-cd-held-out c-efficiency-of-swirl-coax-and-loxalcohol-injectors-literature-no-model open-issues
 /models/live-server/ run what-is-computed-in-tiers websocket-ws127001portws quantity-states rest-json-in-json-out-body-the-same-keys-as-a-socket-patch-always-with-config-or-preset station-convergence limits-and-defaults-that-are-not-model-results not-wired-yet the-wiki added-for-the-browser-app
 /models/mass-volumes/ model demo-engine-configsdemo_3kn_40baryaml-120-stations hand-calcs-bsep-mass-prints-them-mshand_checks
-/models/nozzle-discharge/ model validation use-for-tc-a open
+/models/nozzle-discharge/ model validation open
 /models/nozzle-extension/ in-one-paragraph what-you-give-it what-comes-out which-contours-are-poor-and-what-is-flagged how-the-extension-is-cooled worked-example-b-swaps-on-the-same-chamber-60-bar-of-15 does-it-agree-with-the-2-d-euler-solver hand-checks-all-in-teststest_extensionpy family-view-and-a-trajectory optimiser leftover-hardware-inputs limits-and-what-is-missing sources
 /models/nozzle-losses/ what-the-delivered-number-is boundary-layer kinetics demo-engine-delivered-isp-configsdemo_3kn_40baryaml-eta_c-093-input
-/models/nozzle-moc/ method hand-checks against-the-2-d-euler-solver-tc-a
-/models/nozzle-separation/ criteria separation-state-and-location sea-level-performance side-load-screening data-and-pre-registered-protocol results implications-for-tc-a open
+/models/nozzle-moc/ method hand-checks
+/models/nozzle-separation/ criteria separation-state-and-location sea-level-performance side-load-screening data-and-pre-registered-protocol results open
 /models/optimise/ read-this-first the-three-studies study-2-wall-temperature-against-delivered-isp-over-pc-and-of study-3-thrust-and-contraction-ratio-bsep-trade hand-calculations-and-known-answers standard-sweeps-bsep_simoptimisesweepspy-bsep-sweep-kind fixed-solved-range-target-limit-bsep_simoptimiseproblempy api-for-the-ui limits studies-in-the-cae-front-end-cae-studies-tab
 /models/propellants/ cards water-blends-fuel_water coolants
 /models/props-ipa/ source model verification-implementation-against-the-papers-own-computed-tables validation-comparison-with-experimental-data what-this-means-for-the-cooling-model performance
 /models/props-ipa-transport/ why-this-method model verification-implementation-against-the-papers-own-statistics validation-held-out-2-propanol-data what-this-means-for-the-cooling-model entropy-scaling-adopted-for-viscosity thermal-conductivity-ethanol-corresponding-states thermal-conductivity-hopp-gross-2019-group-contribution
 /models/props-oxygen/ sources guard verification validation
-/models/regen-cooling/ contour wall-material-in718 other-liner-conditions-validation-only march demonstration-run-tc-a-lox-cooled-a-tool-exercise-not-a-design e4-ael-hot-fires-against-the-march-toolse4_regen_casepy-datavalidatione4_regen_casecsv
+/models/regen-cooling/ contour wall-material-in718 other-liner-conditions-validation-only march e4-ael-hot-fires-against-the-march-toolse4_regen_casepy-datavalidatione4_regen_casecsv
 /models/schema/ versions what-loading-does migration-rules bsep-migrate files-checked
 /models/sensitivity-presets/ sensitivity-bsep-sensitivity-config-bsep_simoptimisesensitivitypy hand-checks-validationhandcalcsensitivity_checks presets-bsep-preset-bsep_simenginepresetspy datasheet-bsep-datasheet-config-o-filepdf-bsep_simreportdatasheetpy report-pdf-bsep-report-config-pdf limits
-/models/stability/ chug-wenzel-szuch-double-dead-time-model e4-measured-dppc-104-228 tc-a-map-pc-60-bar-of-19-9-equal-dppc-a-b-12 conditional-criterion-with-a-published-total-lag-tc-a acoustics open-issues
+/models/stability/ chug-wenzel-szuch-double-dead-time-model e4-measured-dppc-104-228 acoustics open-issues
 /models/structures-chamber/ 1-elastic-stress-screen-chamber_wallpy 2-in718-properties-allowablespy 3-life-screening-lifepy 31-universal-slopes-fatigue-only 32-cr-165585-ligament-procedure-ratcheting-thinning-fatigue 4-station-convenience-function-stationpy 5-open-issues references
 /models/structures-survival/ 1-s10-proof-and-burst 2-s11-buckling-under-coolant-over-pressure 3-s16-printed-lpbf-in718 4-s12-creep-and-stress-rupture-for-short-fires 5-e23-throat-growth 6-s15-trapped-liquid-and-h21-soak-back 7-s13-flange-bolts-and-s14-injector-plate hand-calcs-group-survival not-covered-or-unvalidated what-the-web-app-needs
 /models/test-day/ in-one-paragraph what-to-enter what-comes-out the-balance-hand-checks-all-in-the-tests the-file-hardware as-built-hardware-in-the-app cold-flow envelope test-plan demo-engine-worked-example-configsdemo_3kn_40baryaml after-the-fire worked-example frozen-copy-in-test-mode sensors safety-on-the-stand pre-fire-sheet calibration-and-the-inbox hand-checks-in-test-mode limits-and-what-is-missing
-/models/thermochem-cea/ method verification ideal-sea-level-performance-over-the-tc-a-pc-range-prediction-not-validated limits
+/models/thermochem-cea/ method verification limits
 /models/thermocouple/ forward-what-a-tc-reads tc-a-design-throat-station-x-001-mm-march-t_wg-11988-k-q-1165-mwm2-t_b-3289-k-h_c-227-kwm2-k-liner-08-mm-channel-layer-15-mm-closeout-10-mm-2-d-cell several-stations-and-heat-load-bands inverse junction-lag hand-calc
 /models/transient-regen/ why-it-exists model verification-teststest_transientpy blind-check-against-r2s-2026-fires tc-a-start-up-and-shutdown tc-a-shutdown-fuel-lag-against-soak-back-boiling tc-a-start-up-stress tc-a-shutdown-jacket-back-pressure
 /sources/conflicts/

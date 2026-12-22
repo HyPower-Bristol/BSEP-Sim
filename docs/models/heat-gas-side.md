@@ -145,7 +145,6 @@ Values are the median of predicted over measured flux. In fully turbulent flow t
 - In the same chamber at the same pressure and mixture ratio, changing the injector moved the measured flux by 19 to 52 %. An equation for the core flow cannot show that.
 - All but one of these runs are above the laminarisation threshold. They barely test the equation in turbulent flow.
 
-<a id="implications-for-tc-a"></a>
 <a id="leads-for-turbulent-regime-validation"></a>
 ### What this means for a design
 

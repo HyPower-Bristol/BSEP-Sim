@@ -9,9 +9,11 @@
 4. Colours, stage names, icons and the logo come from the app's own files through docs/tools/app_style.py. `stage: cooling` in the front
    matter gives a page that stage's accent, icon and the strip above its title. `:stage-cooling:`, `:mark-pass:` and `:icon-play:` place
    the app's symbols in text.
-5. An image with the class `diagram` is set into the page as SVG, so it follows the light and dark colours and its `page.md` links work.
+5. `moved:` in the front matter keeps the addresses of headings that a rewrite removed. A list leads to the top of the page, and
+   `moved: {new-heading: [old, old]}` to a heading.
+6. An image with the class `diagram` is set into the page as SVG, so it follows the light and dark colours and its `page.md` links work.
    Pictures of the app get a link to the full-size file.
-6. The build warns, so `--strict` fails, when a theory page cites nothing, a key or a feature id is unknown, or an address that was
+7. The build warns, so `--strict` fails, when a theory page cites nothing, a key or a feature id is unknown, or an address that was
    published before (docs/tools/published.txt) or that the app links to no longer exists."""
 import csv
 import html
@@ -234,6 +236,13 @@ def on_page_markdown(markdown, page, config, files):
 
 def on_page_content(content, page, config, files):
     src = page.file.src_uri
+    moved = page.meta.get("moved") or {}
+    for new, old in (moved if isinstance(moved, dict) else {"": moved}).items():
+        tags = "".join(f'<a id="{i}"></a>' for i in old)
+        at = re.search(rf'<h\d id="{re.escape(new)}"', content) if new else None
+        if new and not at:
+            log.warning("%s: `moved` names the heading #%s, which is not on the page", src, new)
+        content = content[:at.start()] + tags + content[at.start():] if at else tags + content
 
     def diagram(m):
         tag = m[0]

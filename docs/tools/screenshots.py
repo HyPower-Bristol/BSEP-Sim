@@ -231,7 +231,7 @@ def test(b, url):
     b.wait(SETTLED + " && /\\d/.test(document.querySelector('#t1Checks').innerText)")
     b.size(1440, 3000, 2)
     time.sleep(2)
-    b.shot(OUT / "test-predict.webp", card(b, "#t1Fire"))
+    b.shot(OUT / "test-predict.webp", card(b, "#t1Fire"), height=448)
     print(b.js("document.querySelector('#t1Fire').innerText"))
     print(b.js("document.querySelector('#t1Checks').innerText"))
 

@@ -43,7 +43,6 @@ Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
 | Fuel pressure to set at the stand | 55.9 bar(g) |
 | LOx pressure to set at the stand | 47.0 bar(g) |
 | Peak hot wall | 1,164 K |
-| Burn time available from the tanks | 13.4 s |
 
 The verdict is **Close to a limit**, because the hot wall is 91 K below 1,255 K. The table of limit checks under the results gives the value, the limit and its source for each one. A row marked UNVALIDATED has no limit from any source, so the software cannot judge it. That applies to the coolant-side wall and coolant outlet temperatures, where decomposition of IPA is the concern.
 
@@ -70,6 +69,8 @@ Raising the pressure in the jacket fixes this without raising the chamber pressu
 ## 4. Map the envelope
 
 Open **T2 Envelope** to see every combination of chamber pressure and mixture ratio at once. Each point is marked as within limits, close to a limit or failing, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
+
+The map fills in between the fires it has solved and can miss boiling there. At 38 bar it shows the demo engine as close to a limit, and a prediction of that fire fails. Predict every fire you plan on its own, as in step 2.
 
 ```bash
 bsep envelope configs/demo_3kN_40bar.yaml --pc 30:45:5 --of 1.0:1.4:5 --eta 0.93

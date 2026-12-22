@@ -195,7 +195,6 @@ No fired engine has given a wall temperature to compare with. The hot-wall tempe
 
 <!-- references -->
 
-<a id="demonstration-run-tc-a-lox-cooled-a-tool-exercise-not-a-design"></a>
 <a id="e4-ael-hot-fires-against-the-march-toolse4_regen_casepy-datavalidatione4_regen_casecsv"></a>
 ## Change history
 

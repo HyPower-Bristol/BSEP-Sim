@@ -7,7 +7,7 @@
 The charts follow the app's own (`cae/js/chart.js`): 1 px rules, the unit above the axis, line names at the line ends, colours from the app's
 variables. One file serves light and dark. `regen-demo` and `nozzle-area-ratio` read runs/demo_3kN_40bar/, so run `bsep run
 configs/demo_3kN_40bar.yaml` first. `tornado` reads runs/demo_3kN_40bar_sensitivity.csv from `bsep sensitivity configs/demo_3kN_40bar.yaml
---ipa-table`, and `envelope` two maps from `bsep envelope` (the options are on docs/models/test-day.md). `validation` also prints the table that stands under it on docs/verification/index.md."""
+--ipa-table`. `validation` also prints the table that stands under it on docs/verification/index.md."""
 import math
 import sys
 from pathlib import Path
@@ -102,6 +102,44 @@ def cea_of():
     c.save("cea-of")
 
 
+def separation():
+    from bsep_sim.nozzle import separation as sp
+    d = pd.read_csv(ROOT / "data/validation/nozzle_separation_hotfire_residuals.csv")
+    d = d[(d.criterion == "schmucker") & (d["mode"] == "direct")]
+    c = Chart("Wall pressure at separation over ambient pressure against Mach number, three criteria and fired nozzles", "Mach number at the wall where the flow separates", "Separation pressure over ambient pressure",
+              (2.6, 5), (0, 0.6), (3, 3.5, 4, 4.5, 5), (0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6), h=330, r=170)
+    model = d.table.isin(["A-7", "A-10"])
+    for m, col in ((d.stratum == "cone", "ink3"), (d.stratum.ne("cone") & ~model, "a-nozzle"), (model, "s2")):
+        for a, b in zip(d.M_i[m], d.pi_pa_meas[m]):
+            c.s.circle(c.sx(a), c.sy(b), 3, "none" if col == "ink3" else col, col if col == "ink3" else "surf", 1)
+    xs = [2.6 + 0.04 * i for i in range(61)]
+    c.series(xs, [(1.88 * x - 1) ** -0.64 for x in xs], "Schmucker", "s1")
+    c.series(xs, [1 / x for x in xs], "Stark", "s3")
+    c.series([2.84, 3.36], [0.4, 0.4], "", "s5")
+    c.ends.pop(), c.s.text(c.sx(3.1), c.sy(0.4) - 8, "Summerfield", "ink", 11.5, "middle")
+    for i, (n, f, k) in enumerate((("cone", "none", "ink3"), ("bell, full size", "a-nozzle", "surf"), ("bell, small model", "s2", "surf"))):
+        c.s.circle(c.w - 150, 44 + i * 19, 3.4, f, k, 1), c.s.text(c.w - 140, 48 + i * 19, n, "ink", 11.5)
+    c.save("separation")
+
+
+def discharge():
+    from bsep_sim.nozzle import discharge as dc
+    d = pd.read_csv(ROOT / "data/validation/nozzle_discharge_residuals.csv")
+    d = d[d.set.isin(["declared", "supplementary"])]
+    xs = [0.6 + 0.04 * i for i in range(86)]
+    c = Chart("Throat discharge coefficient against wall curvature", "Throat wall radius of curvature over throat radius", "Discharge coefficient", (0.5, 4), (0.97, 1.0), (0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4), (0.97, 0.98, 0.99, 1.0), h=300, r=190, fmt="{:.2f}")
+    inv = [dc.cd_inviscid_toroidal(x, 1.4) for x in xs]
+    inv = [getattr(v, "cd", v) for v in inv]
+    vis = [dc.viscous_deficit_tang_fenn(dc.reynolds_star(2.05e6, x), 1.4, allow_extrapolation=True) for x in xs]       # sonic Reynolds number of the R = 2 test
+    c.series(xs, inv, "curvature only", "s1"), c.series(xs, [a - b for a, b in zip(inv, vis)], "with the boundary layer", "s2")
+    for r in d.itertuples():
+        if r.unc == r.unc:
+            c.s.line(c.sx(r.R), c.sy(min(r.cd + r.unc, 1)), c.sx(r.R), c.sy(max(r.cd - r.unc, 0.97)), "ink2", 1.2)
+        c.s.circle(c.sx(r.R), c.sy(r.cd), 3.6, "surf", "ink", 1.6)
+    c.s.circle(c.w - 170, 150, 3.6, "surf", "ink", 1.6), c.s.text(c.w - 158, 154, "measured", "ink", 11.5)
+    c.save("discharge")
+
+
 def liner_strength():
     from bsep_sim.materials import registry
     c = Chart("Yield strength of the liner materials against temperature", "Temperature, K", "Yield strength, MPa", (300, 1300), (0, 1200), range(300, 1301, 200), range(0, 1201, 200), h=330)
@@ -151,12 +189,12 @@ def tornado():
         g["swing"] = (g.y_hi - g.y_lo).abs()
         g = g.dropna(subset=["swing"]).sort_values("swing", ascending=False).head(7)
         m = max((g.y_hi - g.y0).abs().max(), (g.y_lo - g.y0).abs().max())
-        c, w = x0 + 254, 100
+        c, w = x0 + 262, 92
         s.text(x0 + 4, 14, title, "ink", 12, weight=600)
         s.text(c, 34, f"{g.y0.iloc[0]:,.0f}" if out[0] == "T" else f"{g.y0.iloc[0]:.1f}", "ink2", 11.5, "middle")
         for i, r in enumerate(g.itertuples()):
             y = 44 + i * 25
-            s.text(x0 + 142, y + 13, names.get(r.input, r.input), "ink", 11.5, "end")
+            s.text(x0 + 134, y + 13, names.get(r.input, r.input), "ink", 11.5, "end")
             for v, col in ((r.y_lo, "s1"), (r.y_hi, "s2")):
                 q = (v - r.y0) / m * w
                 s.rect(min(c, c + q), y + 3, abs(q), 14, col, "surf", 0.5)
@@ -168,41 +206,54 @@ def tornado():
     save(s, "tornado")
 
 
+def _fire(job):
+    from bsep_sim.engine import hardware, io, offdesign as od
+    orifice, pc, of = job
+    cfg = io.load(str(ROOT / "configs/demo_3kN_40bar.yaml"))
+    cfg.feed.dp_orifice_fuel = orifice
+    try:
+        p = od.predict_fire(hardware.freeze(cfg), od.FireSetting(pc=pc * 1e5, of=of, eta_cstar=0.93), fast=True, suggest_backpressure=False)
+    except (ValueError, RuntimeError):
+        return pc, of, "none"
+    if not p.ok:
+        return pc, of, "none"
+    bad = [c.name for c in p.checks if c.status == "fail"]
+    return pc, of, next((k for k, w in (("boil", "heat flux"), ("wall", "hot wall"), ("feed", "delivery")) if any(w in b for b in bad)), "other" if bad else
+                        "caution" if any(c.status == "caution" for c in p.checks) else "ok")
+
+
 def envelope():
-    s = Svg(830, 326, "Where the demo engine can run, without and with an orifice after the jacket")
-    for x0, f, title in ((44, "", "as designed"), (444, "_orifice", "orifice of 14 mm² after the jacket")):
-        d = pd.read_csv(ROOT / f"runs/demo_3kN_40bar_envelope{f}.csv")
-        X, Y = sorted(d.pc_bar.unique()), sorted(d["of"].unique())
-        w, h, y0 = 340, 226, 34
-        sx, sy = lambda v: x0 + (v - X[0]) / (X[-1] - X[0]) * w, lambda v: y0 + h - (v - Y[0]) / (Y[-1] - Y[0]) * h
-        dx, dy = w / (len(X) - 1), h / (len(Y) - 1)
-        kind = {"critical heat flux margin": ("s1", 0.55), "hot wall temperature": ("crit", 0.5), "fuel delivery pressure": ("s4", 0.6)}
-        for of in Y:                                   # runs of equal state in each row, clipped to the frame
-            row = d[d["of"] == of].sort_values("pc_bar")
-            st = [("ok" if a == "ok" else "caution" if a == "caution" else b) for a, b in zip(row.status, row.limiting)]
-            i = 0
-            while i < len(st):
-                j = i
-                while j + 1 < len(st) and st[j + 1] == st[i]:
-                    j += 1
-                a, b = max(sx(X[i]) - dx / 2, x0), min(sx(X[j]) + dx / 2, x0 + w)
-                t, q = max(sy(of) - dy / 2, y0), min(sy(of) + dy / 2, y0 + h)
-                col, op = ("st-ok", 0.28) if st[i] == "ok" else ("st-warn", 0.3) if st[i] == "caution" else kind.get(st[i], ("ink3", 0.5))
-                s.path(f"M{a:.1f},{t:.1f}H{b:.1f}V{q + 0.3:.1f}H{a:.1f}Z", col, op=op)
-                i = j + 1
-        s.path(f"M{x0},{y0}h{w}v{h}h{-w}Z", stroke="card-line")
+    """Every cell is its own predicted fire, about four minutes in all."""
+    from concurrent.futures import ProcessPoolExecutor
+    X, Y = list(range(25, 46, 2)), [1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
+    s = Svg(830, 318, "Where the demo engine can run, without and with an orifice after the jacket")
+    look = {"ok": ("st-ok", 0.3, "allowed"), "caution": ("st-warn", 0.3, "close to a limit"), "boil": ("s1", 0.55, "fuel can boil"), "wall": ("crit", 0.5, "hot wall over 1,255 K"),
+            "feed": ("s4", 0.65, "not enough fuel pressure"), "none": ("ink3", 0.45, "cannot run")}
+    seen = set()
+    for x0, dp, title in ((44, 0.0, "as designed"), (444, 13e5, "with an orifice of 13 bar after the jacket")):
+        with ProcessPoolExecutor(4) as ex:
+            cell = {(a, b): k for a, b, k in ex.map(_fire, [(dp, a, b) for a in X for b in Y])}
+        w, h, y0 = 31, 36, 34
         s.text(x0, 18, title, "ink", 12, weight=600)
-        for v in range(25, 46, 5):
-            s.line(sx(v), y0 + h, sx(v), y0 + h + 4, "axis"), s.text(sx(v), y0 + h + 17, str(v), "ink2", 11, "middle")
-        for v in (1.0, 1.2, 1.4, 1.6):
-            s.text(x0 - 7, sy(v) + 4, f"{v:g}", "ink2", 11, "end")
-        s.text(x0 + w / 2, y0 + h + 33, "Chamber pressure, bar", "ink2", 11.5, "middle")
-        s.circle(sx(40), sy(1.2), 5, "surf", "ink", 2), s.text(sx(40) + 9, sy(1.2) + 4, "design", "ink", 11.5, weight=600)
+        for i, a in enumerate(X):
+            for j, b in enumerate(Y):
+                k = cell[a, b]
+                seen.add(k)
+                s.path(f"M{x0 + i * w},{y0 + (len(Y) - 1 - j) * h}h{w}v{h}h{-w}Z", look[k][0], "surf", 1.2, op=look[k][1])
+        for i, a in enumerate(X):
+            s.text(x0 + (i + 0.5) * w, y0 + len(Y) * h + 15, str(a), "ink2", 11, "middle")
+        for j, b in enumerate(Y):
+            s.text(x0 - 7, y0 + (len(Y) - 0.5 - j) * h + 4, f"{b:.1f}", "ink2", 11, "end")
+        s.text(x0 + len(X) * w / 2, y0 + len(Y) * h + 32, "Chamber pressure, bar", "ink2", 11.5, "middle")
+        cx, cy = x0 + (40 - X[0] + 1) / 2 * w, y0 + (len(Y) - 0.5 - Y.index(1.2)) * h
+        s.circle(cx, cy, 5, "surf", "ink", 2)
     s.text(2, 18, "O/F", "ink2", 11.5)
     x = 44
-    for c, op, n, wd in (("st-ok", 0.28, "allowed", 82), ("st-warn", 0.3, "close to a limit", 118), ("s1", 0.55, "fuel can boil", 106), ("crit", 0.5, "hot wall over 1,255 K", 156), ("s4", 0.6, "not enough fuel pressure", 170)):
-        s.path(f"M{x},309h12v12h-12Z", c, "card-line", 0.6, op=op), s.text(x + 18, 319, n, "ink2", 11.5)
-        x += wd + 20
+    for k, (c, op, n) in look.items():
+        if k in seen:
+            s.path(f"M{x},302h12v12h-12Z", c, op=op), s.text(x + 17, 312, n, "ink2", 11.5)
+            x += 34 + len(n) * 5.9
+    s.circle(x + 5, 308, 5, "surf", "ink", 2), s.text(x + 15, 312, "design", "ink2", 11.5)
     save(s, "envelope")
 
 
@@ -315,7 +366,7 @@ def validation():
         print(f"| {':mark-fail: ' if bad else ''}{st[stage][1]} | [{what}]({rel}) | {data} | {cnt or ''} | {fmt(a)} | {fmt(m) if m is not None else ''} | {fmt(b)} |".replace("c* ", r"c\* "))
 
 
-FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "liner-strength": liner_strength, "extension": extension, "tornado": tornado, "envelope": envelope}
+FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "separation": separation, "discharge": discharge, "liner-strength": liner_strength, "extension": extension, "tornado": tornado, "envelope": envelope}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or FIGS:

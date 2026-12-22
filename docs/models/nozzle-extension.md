@@ -66,11 +66,10 @@ A new bell of the same area ratio is shorter, 100 mm in place of 140 mm at ε 12
 | Cooling of the extension to ε 12 | Hottest wall |
 |---|---|
 | Radiation, emissivity 0.85 | 1,804 K. IN718 is limited to 1,255 K, so this does not work |
+| Heat sink, 1.5 mm IN718 | 1,739 K after 5 s. It passes 1,255 K after 1.9 s |
 | Jacket continued over an extension to ε 8 | 957 K |
 
-A radiation-cooled extension of a small engine at this chamber pressure needs a refractory metal or a composite.
-
-HEATSINK
+An uncooled extension of this engine needs a refractory metal or a composite, or a much shorter burn.
 
 <a id="worked-example-b-swaps-on-the-same-chamber-60-bar-of-15"></a>
 ## Worked example: other nozzles on the same chamber

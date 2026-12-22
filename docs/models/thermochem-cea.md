@@ -105,7 +105,6 @@ Each of these two rests on a single source and has not been compared with other 
 
 The c* efficiency multiplies both the ideal c* and the ideal specific impulse. Its square multiplies the chamber temperature that drives the [gas-side heat flux](heat-gas-side.md). For the demo engine the ideal 248.5 s becomes 231.2 s at an efficiency of 0.93, and the [nozzle losses](nozzle-losses.md) bring the delivered value to 226.0 s.
 
-<a id="ideal-sea-level-performance-over-the-tc-a-pc-range-prediction-not-validated"></a>
 ### Ideal performance of LOx and IPA at sea level
 
 <figure class="plot" markdown>
