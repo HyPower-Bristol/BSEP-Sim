@@ -54,3 +54,38 @@ jobs:
         env:
           OMP_NUM_THREADS: "1"        # one test process per core, so the maths libraries stay on one thread each
           OPENBLAS_NUM_THREADS: "1"
+
+  # The steps of docs/install.md in a fresh environment, on each kind of machine. Pull requests skip it.
+  install:
+    if: github.event_name != 'pull_request'
+    name: install (${{ matrix.machine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {machine: linux x86, os: ubuntu-latest}
+          - {machine: linux arm, os: ubuntu-24.04-arm}
+          - {machine: mac arm, os: macos-latest}
+          - {machine: mac intel, os: macos-15-intel}
+          - {machine: windows x86, os: windows-latest}
+          - {machine: windows arm, os: windows-11-arm}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -c "import platform; print(platform.platform(), platform.machine(), platform.python_version())"
+          gfortran --version || echo "no gfortran"
+          python -m venv .venv
+          echo "$PWD/.venv/$([ -d .venv/bin ] && echo bin || echo Scripts)" >> "$GITHUB_PATH"
+      - run: pip install -e ".[ui,desktop,docs,dev]"
+      - run: python -c "import CoolProp, feos, rocketcea; from importlib.metadata import version as v; print([(n, v(n)) for n in ('CoolProp', 'feos', 'rocketcea')])"
+      - run: bsep --help
+      - run: bsep check configs/demo_3kN_40bar.yaml
+      - run: bsep report configs/demo_3kN_40bar.yaml --quick -o install_check
+      - run: mkdocs build
