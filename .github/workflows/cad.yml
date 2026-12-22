@@ -1,9 +1,13 @@
 name: cad
 
-# The real PicoGK builds. PicoGK has no Linux library, so the main test job skips them. Runs when the CAD code changes.
+# The real PicoGK builds. PicoGK has no Linux library, so the main test job skips them. Runs when the CAD code changes: on a
+# pull request that changes it, compared with the base so that merging main does not count, and on main itself.
 
 on:
+  pull_request:
+    paths: ["bsep_sim/cad/**", "tests/test_cad.py", ".github/workflows/cad.yml"]
   push:
+    branches: [main]
     paths: ["bsep_sim/cad/**", "tests/test_cad.py", ".github/workflows/cad.yml"]
   workflow_dispatch:
     inputs:
