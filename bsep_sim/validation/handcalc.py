@@ -1096,7 +1096,7 @@ def _thermal_options(res):
 def _curved_and_supercritical(res):
     """Hand calcs of the coolant curvature factor and of the buoyancy and acceleration groups (bsep_sim/heat/curvature.py)."""
     out = []
-    if not res.circuits:
+    if not getattr(res, "circuits", None):              # analysed without the cooling march
         return out
     k, st = res.circuits[0]["cfg"], res.circuits[0]["legs"][0].arrays()
     if k.curvature != "none":
