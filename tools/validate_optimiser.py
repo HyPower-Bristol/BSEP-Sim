@@ -18,12 +18,13 @@ import statistics
 import sys
 import tempfile
 import time
-import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from bsep_sim import quiet  # noqa: E402
+
 OUT = ROOT / "data/validation/optimiser_checks.csv"
 G0 = 9.80665
 ROWS = []
@@ -61,7 +62,7 @@ LIGHT = dict(losses=None, structures=None, transient=None, injector=None)
 
 def direct(d):
     """One analysis with no optimiser code: (peak wall K, coolant outlet K, fuel margin bar, ideal Isp s)."""
-    warnings.filterwarnings("ignore")
+    quiet.known()
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig
     try:
@@ -321,7 +322,7 @@ def runner():
 
 
 def main():
-    warnings.filterwarnings("ignore")
+    quiet.known()
     import logging
     logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
     library()
