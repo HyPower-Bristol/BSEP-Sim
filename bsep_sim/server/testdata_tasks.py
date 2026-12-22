@@ -7,12 +7,14 @@
   testdata_read     series, steady window, events and results: params {path, map, p_amb?, window?, throat_d?, lo?, hi?}
   testdata_export   the results with their source: params as testdata_read, and format: csv | xlsx | series
   asbuilt_import    an inspection table to the as-built record, against the design: params {path, sheet?, hardware?}
+  testdata_overlay  the predicted fire on the clock of the record: params as testdata_read, inferred?, hardware?
   testdata_maps     maps kept under data/uploads/maps: params {} | {save: map} | {delete: name}
 """
 from __future__ import annotations
 
 import base64
 import json
+import math
 import re
 
 from bsep_sim.server import inputs
@@ -123,6 +125,25 @@ def testdata_maps(cfg, p, ctx):
     return dict(task="testdata_maps", maps=out, flags=bad)
 
 
+def testdata_overlay(cfg, p, ctx):
+    from bsep_sim.data import overlay
+    from bsep_sim.server.tier3 import _hardware
+    if p.get("p_amb") is None:
+        raise inputs.InputError([dict(path="p_amb", message="give the ambient pressure of the day: the predicted thrust depends on it")])
+    rec, res = _analyse(p)
+    ctx.progress(0.1, "freezing the design")
+    hw = _hardware(cfg, p)
+    ctx.progress(0.2, "predicting the fire and its start-up")
+    try:
+        o = overlay.predict(rec, res, hw, inferred=bool(p.get("inferred")))
+    except ValueError as e:
+        raise _bad("path", e) from e
+    if p.get("format") == "csv":
+        return dict(task="testdata_overlay", name=re.sub(r"[^A-Za-z0-9._-]", "_", rec.file.rsplit(".", 1)[0]) + "_overlay.csv", text=overlay.to_csv(rec, o))
+    k = max(1, len(o.t) // 500)
+    return dict(task="testdata_overlay", t=o.t[::k].tolist(), series={q: [None if not math.isfinite(x) else float(x) for x in v[::k]] for q, v in o.series.items()}, rows=o.rows, rise=o.rise, label=o.label, flags=o.flags)
+
+
 def asbuilt_import(cfg, p, ctx):
     from bsep_sim.data import asbuilt, sheet
     from bsep_sim.server.tier3 import _hardware
@@ -145,7 +166,7 @@ def asbuilt_template(cfg, p, ctx):
     return dict(task="asbuilt_template", name=f"{re.sub(r'[^A-Za-z0-9._-]', '_', cfg.name)}_to_measure.csv", text=asbuilt.template(_hardware(cfg, p)))
 
 
-TASKS = dict(asbuilt_import=asbuilt_import, asbuilt_template=asbuilt_template, testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps)
+TASKS = dict(asbuilt_import=asbuilt_import, asbuilt_template=asbuilt_template, testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps, testdata_overlay=testdata_overlay)
 DESCRIPTIONS = dict(asbuilt_import="measurements of the finished part from an inspection table, against the design", asbuilt_template="an inspection table to fill in",
                     testdata_example="a made-up logger file and its channel map", testdata_peek="columns of a logger file and a proposed channel map", testdata_read="test data through a channel map: series, steady window, events, results",
-                    testdata_export="reduced results with their source as CSV or a workbook", testdata_maps="channel maps kept for later files")
+                    testdata_export="reduced results with their source as CSV or a workbook", testdata_maps="channel maps kept for later files", testdata_overlay="the predicted fire over a recorded one")

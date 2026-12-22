@@ -813,6 +813,8 @@ bsep testdata FILE [options]
 | `--mark TIME:NAME` | Event marker, for example 3.2:valve open. May be repeated |  |
 | `--series` | Also write every sample in SI units |  |
 | `--compare HARDWARE` | Compare the window with the prediction for this engine file or config |  |
+| `--overlay` | With --compare: also write the predicted traces over the measured ones, overlay.csv and overlay.png (about 20 s) |  |
+| `--inferred` | With --overlay: predict with the c\* efficiency and heat load found from this fire |  |
 | `-o, --out OUT` | Folder for results.csv, results.xlsx and map.yaml (default runs/&lt;file>_testdata) |  |
 
 ### bsep asbuilt

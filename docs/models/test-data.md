@@ -1,7 +1,7 @@
 ---
 facts:
   Gives: SI time series, the steady window, event times and reduced results from a text file or a workbook of any data logger
-  features: [R04, R10, R11]
+  features: [R04, R10, R11, W28]
   Known error: The means of a made-up record come back to rounding. No file of a real logger other than the AEL stands is held
   Not covered: The errors of the instruments. They are not in a data file
   Used in: "Test data in Test mode, `bsep testdata`"
@@ -12,7 +12,7 @@ no_source: "the page describes a file format"
 
 A text file or an Excel workbook of any data logger, read through a channel map: SI time series, the steady window, event times, reduced results and an export that says where they came from. The files of the AEL stands have their own reader, see [test day](test-day.md).
 
-Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/sheet.py` (workbooks), `data/export.py` (CSV and workbook), `data/example_log.py` (the made-up record), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
+Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/sheet.py` (workbooks), `data/overlay.py` (the prediction over the record), `data/export.py` (CSV and workbook), `data/example_log.py` (the made-up record), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
 
 ```bash
 bsep testdata fire.csv --propose map.yaml          # describe the file and propose a map, then check it
@@ -99,6 +99,29 @@ Without a measured throat diameter c* and the thrust coefficient are left out. W
 The ± is the 95 % scatter of the mean, from the standard deviation about a straight line and the number of independent samples in the record. It says how steady the record is. The errors of the instruments are not in a data file and are not in the ±: see [expected readings](stand.md#readings).
 
 Compare with the prediction needs the ambient pressure, because the predicted thrust depends on it. It sends the file, its map and the window to After the fire, which gives the residuals and the inferred values ([test day](test-day.md)).
+
+<a id="overlay"></a>
+## Prediction over the record
+
+The same fire is predicted and drawn over the traces, dashed. In the app: the card Prediction over the record. On the command line:
+
+```bash
+bsep testdata fire.csv --map map.yaml --p-amb 1.002 --compare my_engine.hardware.yaml --overlay
+```
+
+This writes `overlay.csv` with measured and predicted side by side at every sample, and `overlay.png`.
+
+| Part | What it takes |
+|---|---|
+| Given to the prediction | the measured flows, temperatures and ambient pressure, and the burn time of the record |
+| Steady values | [fixed hardware](test-day.md), with the design's own c\* efficiency and heat load. As an option with those found from this fire, which then no longer test it |
+| Start-up and shutdown | the [transient](transient-regen.md) of the frozen jacket, with the usual times of the valves |
+| Clock | both are set together where the chamber pressure has made 10 % of its rise |
+| Delivery pressures | the steady value over the burn. Their course in time is not predicted |
+
+The table gives the miss of each mean and how far the predicted trace and a moving mean of the record are apart at most within the window. It also gives the time from 10 to 90 % of the pressure rise in both. The start-up is UNVALIDATED.
+
+`tests/test_data_overlay.py` writes a record from a predicted fire, starts it at another time and makes one channel 5 % too high. The clock, the 5 % and no other miss come back.
 
 <a id="export"></a>
 ## Export

@@ -5,7 +5,7 @@
    source. Tasks: testdata_example, testdata_peek, testdata_read, testdata_export, testdata_maps (bsep_sim/data/daq.py, docs/models/test-data.md). */
 (function (C) {
   const { q, H, GL, A } = C, TM = C.TM, init0 = TM.fireInit, flags = l => (l && l.length ? '<ul class="flagl">' + l.map(f => '<li>' + H(C.unitText(f)) + '</li>').join('') + '</ul>' : '');
-  TM.fireInit = () => { init0(); TM.td = { path: '', files: null, maps: null, look: null, map: null, pamb: null, throat: null, win: null, lo: null, hi: null, mode: 'zoom', last: null }; };
+  TM.fireInit = () => { init0(); TM.td = { path: '', files: null, maps: null, look: null, map: null, pamb: null, throat: null, win: null, lo: null, hi: null, mode: 'zoom', last: null, over: null, hide: {} }; };
   const S = () => TM.td, NOT = [['', 'Leave out'], ['time', 'Time']], KU = { pressure: ['bar(g)', 'bar(a)', 'psi(g)', 'psi(a)', 'kPa(g)', 'kPa(a)', 'MPa(g)', 'MPa(a)', 'mbar(g)', 'mbar(a)', 'Pa(g)', 'Pa(a)'], force: ['N', 'kN', 'lbf', 'kgf'], flow: ['kg/s', 'g/s', 'kg/min', 'kg/h', 'lb/s', 'L/s', 'L/min', 'm3/h', 'gal/min'], temperature: ['degC', 'K', 'degF'] }, TIMES = ['s', 'ms', 'us', 'min', 'clock'], VOL = ['L/s', 'L/min', 'm3/h', 'gal/min'];
   const kindOf = k => ((S().look || {}).quantities || {})[k];
   /* the map as the server wants it, from what is chosen for each column */
@@ -19,7 +19,7 @@
     if (s.pamb == null && Object.values(m.channels).some(c => /\(g\)$/.test(c.unit))) o.push('the ambient pressure'); if (Object.values(m.channels).some(c => c.tare) && !m.tare_window) o.push('the time for the tare'); return o; };
   const get = () => (S().last ? TM.get('t9read', S().last) : null);
   const read = () => { const s = S(), g = gap(), m = q('#t9Msg'); if (g.length) { if (m) m.textContent = 'Enter ' + g.join(', ') + '.'; return; } if (m) m.textContent = ''; s.last = view(params()); TM.run('t9read', 'testdata_read', s.last, 'Test data'); N.update(); };
-  const open_ = async (path, map, sheet) => { const s = S(); s.path = path; s.look = await engine.run('testdata_peek', Object.assign({ path }, sheet || (map && map.sheet) ? { sheet: sheet || map.sheet } : {})); s.map = full(map || s.look.map); s.win = s.lo = s.hi = null; s.last = null; };
+  const open_ = async (path, map, sheet) => { const s = S(); s.path = path; s.look = await engine.run('testdata_peek', Object.assign({ path }, sheet || (map && map.sheet) ? { sheet: sheet || map.sheet } : {})); s.map = full(map || s.look.map); s.win = s.lo = s.hi = null; s.last = null; s.over = null; s.hide = {}; };
   const sel = (id, list, cur) => '<select data-td="' + id + '">' + list.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x]; return '<option value="' + H(v) + '"' + (v === (cur == null ? '' : cur) ? ' selected' : '') + '>' + H(t) + '</option>'; }).join('') + '</select>';
   const box = (id, v, w, ph) => '<input class="txt" style="width:' + (w || 60) + 'px;text-align:right" data-td="' + id + '" value="' + (v == null ? '' : H(v)) + '" placeholder="' + (ph || '') + '" aria-label="' + H(id) + '">';
   const COLS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s7'], KIND_OF = { Pa: ['P', 'Pressures, absolute'], N: ['F', 'Thrust'], 'kg/s': ['M', 'Flows'], K: ['T', 'Temperatures'] };
@@ -27,7 +27,7 @@
   const err_ = (v, u) => (v == null ? '-' : '±' + (u === 'K' ? sig(KIND.dT.to(v), 2) : u === 'Pa' ? sig(v / 1e5 * (KIND.P.to(1e5) - KIND.P.to(0)), 2) : KIND_OF[u] ? sig(KIND[KIND_OF[u][0]].to(v), 2) : sig(v, 2)));
   const N = TM.nodes.T9 = {
     html: () => TM.page('<div id="t9Banner"></div>' + TM.card('sec-tdfile', 'test-data', 'File and channel map', 'which column is which, and in what unit', '<div class="act"><button class="bt sm" id="t9Up">Choose a file from this computer</button><input type="file" id="t9UpIn" accept=".csv,.txt,.tsv,.dat,.xlsx" hidden><label>Stored <select id="t9Pick"></select></label><button class="bt sm" id="t9Ex">Open a made-up file</button></div><div id="t9Map"></div>')
-      + TM.card('sec-tdtrace', 'test-data-window', 'Traces', 'drag across a trace to zoom or to set the steady window', '<div id="t9Tools"></div><div id="t9Tr"></div>') + TM.card('sec-tdres', 'test-data-results', 'Results over the steady window', 'means, with the scatter of the record', '<div id="t9Res"></div>'),
+      + TM.card('sec-tdtrace', 'test-data-window', 'Traces', 'drag across a trace to zoom or to set the steady window', '<div id="t9Tools"></div><div id="t9Tr"></div>') + TM.card('sec-tdover', 'test-data-overlay', 'Prediction over the record', 'the same fire predicted, dashed on the traces', '<div id="t9Ov"></div>') + TM.card('sec-tdres', 'test-data-results', 'Results over the steady window', 'means, with the scatter of the record', '<div id="t9Res"></div>'),
       '<div class="panelbox"><div id="t9In"></div><div class="act" style="padding:6px 0"><button class="bt sm def" id="t9Run">Read the file</button></div><div class="hint" id="t9Msg"></div></div>'),
     async after() { this.fillIn(); const s = S(); try { if (!s.files) s.files = (await engine.run('datafiles', { q: 'uploads/' })).files.filter(f => !/\.(h5|hdf5)$/i.test(f)); if (!s.maps) s.maps = (await engine.run('testdata_maps', {})).maps; } catch (e) { if (!e.superseded) C.log('Test data: ' + e.message, 'w'); } if (A.mode === 'test' && A.node === 'T9') { this.fillIn(); this.update(); } },
     run() { read(); },
@@ -55,15 +55,26 @@
       if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#t9Tools'))) q('#t9Tools').innerHTML = '<div class="act"><span class="seg"><button class="bt sm' + (s.mode === 'zoom' ? ' def' : '') + '" data-tdmode="zoom">Drag to zoom</button><button class="bt sm' + (s.mode === 'window' ? ' def' : '') + '" data-tdmode="window">Drag to set the window</button></span><button class="bt sm" id="t9All"' + (s.lo == null ? ' disabled' : '') + '>Show all</button><button class="bt sm" id="t9Find"' + (s.win ? '' : ' disabled') + '>Find the window</button></div>'
         + '<div class="act">Window ' + box('w0', d.window ? +d.window[0].toFixed(3) : null, 60) + ' to ' + box('w1', d.window ? +d.window[1].toFixed(3) : null, 60) + ' s <span class="hint">' + H(d.how || 'none') + '</span></div><div class="act">Marker at ' + box('mt', s.mt, 60) + ' s <input class="txt" style="width:140px" data-td="mn" placeholder="name" value="' + H(s.mn || '') + '" aria-label="marker name"><button class="bt sm" id="t9Mark">Add</button></div>'
         + '<table class="q tm-chk"><tr class="gh"><th>Event</th><th style="text-align:right">Time, s</th><th>From</th><th></th></tr>' + d.events.map(e => '<tr><td class="sy">' + H(e.name) + '</td><td class="v">' + fmt(e.t, 3) + '</td><td>' + (e.found ? 'the record' : 'you') + '</td><td>' + (e.found || /^Steady window/.test(e.name) ? '' : '<button class="bt sm" data-tdrm="' + H(JSON.stringify([e.t, e.name])) + '" aria-label="Remove">✕</button>') + '</td></tr>').join('') + '</table>';
-      this.traces(d); this.res(d);
+      this.traces(d); this.over(d); this.res(d);
+    },
+    /* the predicted fire: asked for once, and dropped when the file, the map or the window changes */
+    overKey() { const p = params(); delete p.lo; delete p.hi; return Object.assign(p, S().ovInf ? { inferred: true } : {}); },
+    overTask() { const s = S(); return s.over ? TM.get('t9over', s.over) : null; },
+    overNow() { const s = S(), t = this.overTask(); return t && t.d && JSON.stringify(this.overKey()) === JSON.stringify(s.over) ? t.d : null; },
+    over(d) {
+      const s = S(), o = q('#t9Ov'), t = this.overTask(), v = this.overNow(), amb = s.pamb == null; if (!o) return;
+      o.innerHTML = '<div class="act"><button class="bt sm" id="t9OvGo"' + (d.window && !amb && !(t && t.busy) ? '' : ' disabled') + '>Predict this fire</button><label><input type="checkbox" id="t9OvInf"' + (s.ovInf ? ' checked' : '') + '> with the c* efficiency and heat load found from it</label>' + (v ? '<button class="bt sm" id="t9OvX">Export both</button>' : '') + '<span class="hint">' + (amb ? 'Needs the ambient pressure.' : !d.window ? 'Needs a steady window.' : v ? '' : 'About 20 s.') + '</span></div>'
+        + (t && t.busy ? TM.busy(t) : t && t.err ? TM.err(t.err) : '') + (t && t.d && !v ? '<div class="banner stl">' + GL.stale + '<span>The inputs have changed since this prediction. Predict again.</span></div>' : '')
+        + (v ? '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>Quantity</th><th style="text-align:right">Measured</th><th style="text-align:right">Predicted</th><th style="text-align:right">Miss</th><th style="text-align:right">Farthest apart</th></tr>' + v.rows.map(r => '<tr><td class="sy">' + H(r.label) + '</td><td class="v">' + val(r.measured, r.unit) + '<u>' + H(un(r.unit)) + '</u></td><td class="v"><b>' + val(r.predicted, r.unit) + '</b></td><td class="v">' + (r.given ? 'given' : (r.miss >= 0 ? '+' : '−') + fmt(100 * Math.abs(r.miss), 1) + ' %') + '</td><td class="v">' + (r.given ? '' : err_(Math.abs(r.worst), r.unit).replace('±', '')) + '</td></tr>').join('') + '</table></div><div class="hint">Dashed on the traces, with a star. Predicted ' + H(v.label) + '. Both clocks are set together at 10 % of the pressure rise.' + (v.rise.measured && v.rise.predicted ? ' From 10 to 90 % of the rise: ' + fmt(1e3 * v.rise.measured, 0) + ' ms measured, ' + fmt(1e3 * v.rise.predicted, 0) + ' ms predicted.' : '') + ' Farthest apart: within the window, against a moving mean of the record.</div>' + flags(v.flags) : '');
     },
     traces(d) {
-      const s = S(), by = {}; Object.entries(d.series).forEach(([k, x]) => { const g = KIND_OF[x.unit] ? (x.unit === 'Pa' ? (k === 'pc' ? 'Pa1' : 'Pa') : x.unit) : k; (by[g] = by[g] || []).push(x); });
+      const s = S(), ov = this.overNow(), by = {}; Object.entries(d.series).forEach(([k, x]) => { x.k = k; const g = KIND_OF[x.unit] ? (x.unit === 'Pa' ? (k === 'pc' ? 'Pa1' : 'Pa') : x.unit) : k; (by[g] = by[g] || []).push(x); });
       const order = ['Pa1', 'N', 'kg/s', 'Pa', 'K'], ks = order.filter(k => by[k]).concat(Object.keys(by).filter(k => !order.includes(k))), lo = s.lo == null ? d.span[0] : s.lo, hi = s.lo == null ? d.span[1] : s.hi;
-      q('#t9Tr').innerHTML = ks.map((k, i) => '<div class="tm-trc"><div class="tm-trl">' + H(k === 'Pa1' ? 'Chamber pressure, absolute' : KIND_OF[k] ? KIND_OF[k][1] : by[k][0].label) + '</div><div id="t9c-' + i + '"></div></div>').join('');
+      q('#t9Tr').innerHTML = ks.map((k, i) => '<div class="tm-trc"><div class="tm-trl">' + H(k === 'Pa1' ? 'Chamber pressure, absolute' : KIND_OF[k] ? KIND_OF[k][1] : by[k][0].label) + '</div>' + (by[k].length > 1 ? '<div class="act">' + by[k].map(x => '<label><input type="checkbox" data-tdhide="' + H(x.k) + '"' + (s.hide[x.k] ? '' : ' checked') + '> ' + H(x.label) + '</label>').join('') + '</div>' : '') + '<div id="t9c-' + i + '"></div></div>').join('');
       ks.forEach((k, i) => {
         const l = by[k], u = l[0].unit, kd_ = KIND_OF[u] ? KIND_OF[u][0] : null, cv = v => (v == null ? null : kd_ ? KIND[kd_].to(v) : v);
-        C.chart(q('#t9c-' + i), { h: i ? 130 : 170, series: l.map((x, j) => ({ n: x.label.replace(/ (pressure|temperature)$/, ''), c: COLS[j % COLS.length], x: x.t, y: x.v.map(cv), w: 1.2 })), unit: un(u), xlo: lo, xhi: hi, xlab: i === ks.length - 1 ? 'Time in the file, s' : 'Time, s', dec: u === 'kg/s' ? 3 : u === 'Pa' ? 1 : u === 'K' || u === 'N' ? 0 : 2, ml: 60, right: 124,
+        if (l.every(x => s.hide[x.k])) { q('#t9c-' + i).innerHTML = '<div class="empty">All of these are switched off.</div>'; return; }
+        C.chart(q('#t9c-' + i), { h: i ? 130 : 170, series: l.flatMap((x, j) => { const c = COLS[j % COLS.length], n = x.label.replace(/ (pressure|temperature)$/, ''), o = [{ n, c, x: x.t, y: x.v.map(cv), w: 1.2, off: s.hide[x.k] }]; if (ov && ov.series[x.k]) o.push({ n: n + '*', c, x: ov.t, y: ov.series[x.k].map(cv), w: 1.6, dash: '5 4', off: s.hide[x.k] }); return o.filter(z => !z.off); }), unit: un(u), xlo: lo, xhi: hi, xlab: i === ks.length - 1 ? 'Time in the file, s' : 'Time, s', dec: u === 'kg/s' ? 3 : u === 'Pa' ? 1 : u === 'K' || u === 'N' ? 0 : 2, ml: 60, right: 124,
           shade: d.window ? { x0: d.window[0], x1: d.window[1], c: '--s3', op: 0.1 } : null, vlines: d.events.filter(e => e.t >= lo && e.t <= hi && !/^Steady window/.test(e.name)).map(e => ({ x: e.t, label: i || /^90 %/.test(e.name) ? '' : e.name.split(',')[0], c: e.found ? '--ink2' : '--s5' })), tipTitle: t => 't ' + fmt(t, 3) + ' s',
           onspan: (a, b) => { if (s.mode === 'zoom') { s.lo = a; s.hi = b; } else { s.win = [+a.toFixed(4), +b.toFixed(4)]; s.mode = 'zoom'; } read(); } });
       });
@@ -78,6 +89,7 @@
   document.addEventListener('change', async e => {
     if (A.mode !== 'test' || A.node !== 'T9') return; const s = S(), el = e.target, id = el.dataset && el.dataset.td;
     if (el.id === 't9Pick') { if (el.value) { try { await open_(el.value); } catch (er) { C.log('Test data: ' + er.message, 'e'); q('#t9Msg').textContent = er.message; } N.fillIn(); N.update(); } return; }
+    if (el.id === 't9OvInf') { s.ovInf = el.checked; N.update(); return; } if (el.dataset && el.dataset.tdhide != null) { s.hide[el.dataset.tdhide] = !el.checked; N.update(); return; }
     if (el.id === 't9UpIn') {
       const f = el.files[0], m = q('#t9Msg'); if (!f) return; el.value = ''; m.textContent = 'Storing ' + f.name + '.';
       try { const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'the file could not be stored'); s.files = null; await open_(j.path); await N.after(); m.textContent = ''; } catch (er) { m.textContent = er.message; } return;
@@ -95,6 +107,8 @@
   });
   document.addEventListener('click', async e => {
     if (A.mode !== 'test' || A.node !== 'T9') return; const b = e.target.closest('button'), s = S(); if (!b) return; const id = b.id;
+    if (id === 't9OvGo') { s.over = N.overKey(); TM.run('t9over', 'testdata_overlay', s.over, 'Prediction over the record'); N.update(); }
+    if (id === 't9OvX') { try { const r = await engine.run('testdata_overlay', Object.assign({ format: 'csv' }, s.over)); saveText(r.text, r.name); } catch (er) { C.log('Overlay: ' + er.message, 'e'); } }
     if (id === 't9Run') read(); if (id === 't9Up') q('#t9UpIn').click();
     if (id === 't9Ex') { try { const d = await engine.run('testdata_example', {}); await open_(d.path, d.map); s.pamb = d.p_amb; s.throat = d.throat_d; s.files = null; N.after(); read(); } catch (er) { q('#t9Msg').textContent = er.message; } }
     if (b.dataset.tdmode) { s.mode = b.dataset.tdmode; N.update(); } if (id === 't9All') { s.lo = s.hi = null; read(); } if (id === 't9Find') { s.win = null; read(); }
