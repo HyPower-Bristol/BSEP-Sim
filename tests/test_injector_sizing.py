@@ -137,6 +137,42 @@ def test_equal_circuits_say_that_a_swap_cannot_be_seen():
     assert cf._refusals(dict(ox=c(12.0, 10.0), fuel=c(10.0, 12.0)), "LOX")
 
 
+# ---------- 270: a right reading refused as a swap, and the flag of lengthened inlets ----------
+def _circuit(ratio, design):
+    return dict(cda_mm2=ratio * design, design_cda_mm2=design, ratio=ratio, cd=0.2)
+
+
+def test_designs_close_together_are_not_refused_as_a_swap():
+    """The first case of the issue: designs 2.5 % apart, readings of 1.03 and 1.00."""
+    c = dict(ox=_circuit(1.03, 10.0), fuel=_circuit(1.0, 10.25))
+    assert cf._refusals(c, "LOX") == [] and cf._swap_unseen(c)
+    assert not cf._swap_unseen(dict(ox=_circuit(1.0, 10.0), fuel=_circuit(1.0, 11.0)))
+
+
+def test_the_scored_fires_give_the_largest_difference_between_circuits():
+    import csv
+    rows = [r for r in csv.DictReader((ROOT / "data/validation/injector_swirl_e4_cda.csv").open(encoding="utf-8")) if r["scored"] == "True"]
+    q = {(r["fire"], r["circuit"]): 1 + float(r["resid_friction_pct"]) / 100 for r in rows}
+    pairs = [q[f, "IPA"] / q[f, "LOX"] - 1 for f in {r["fire"] for r in rows}]
+    assert len(pairs) == 2 and max(pairs) == pytest.approx(cf.PAIR, abs=0.002)
+
+
+def test_a_swap_refusal_says_that_it_can_be_wrong(res):
+    """The second case: right labels on the demo engine, 1.10 and 1.00 times the design."""
+    d = cf.run(res.config, _pair(design.size(res), 1.10, 1.00))
+    assert len(d["refused"]) == 1 and "This check can be wrong" in d["refused"][0] and "9." in d["refused"][0]
+    d = cf.run(res.config, _pair(design.size(res), 1.03, 1.00))
+    assert d["refused"] == [] and not any("swapped" in f for f in d["flags"])
+
+
+def test_lengthened_inlets_stay_named_beside_a_measured_coefficient(res):
+    raw = dict(res.config.injector.model_dump(exclude_unset=True), layout=dict(min_web=0.0015))
+    named = lambda ext: [f for f in design.size(res, type(res.config.injector).model_validate(dict(raw, external=ext)))["flags"] if "inlets lengthened" in f]      # noqa: E731
+    assert len(named(None)) == 2
+    assert len(named(dict(source="water test", ox=dict(cd=0.25)))) == 2
+    assert len(named(dict(source="drawing", ox=dict(inlet_length=0.004)))) == 1
+
+
 # ---------- 252: element counts ----------
 def test_rings_are_bounded_together():
     with pytest.raises(ValidationError, match="rings hold 1001 elements together, at most 1000"):

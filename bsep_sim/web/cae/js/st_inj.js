@@ -97,6 +97,19 @@
     return { injector: b, orifice_injector: null };
   }
   C.injTypeBlock = typeBlock;
+  /* the server moves the start values of a type until its layout checks pass (injector/start.py). The answer is dropped if the block was edited meanwhile */
+  const blockNow = () => JSON.stringify(engine.cfg.injector);
+  function fitStart() {
+    const held = blockNow(), type = typeOf(); A.injFit = null; if (!type || type === 'orifice') return; delete A.tk.injstart;
+    C.task('injstart', 'injector_start', {}, { run: true, label: 'Injector start values', done: d => {
+      if (blockNow() !== held) return;
+      if (d.changes.length) { const b = JSON.parse(held); d.changes.forEach(c => { (c.input === 'n_elements' || c.input === 'rbar_in_fuel' ? b : (b.element = b.element || {}))[c.input] = c.new; }); engine.edit({ injector: b }); C.noteChange(); }
+      A.injFit = Object.assign({ held: blockNow() }, d); paintFit(); } });
+  }
+  const fitText = () => { const f = A.injFit; if (!f || !engine.cfg || f.held !== blockNow()) return '';
+    const l = f.changes.map(c => c.name + ' ' + (c.old == null ? '' : 'from ' + c.old + ' ') + 'to ' + c.new).join(', ');
+    return l ? '<div class="note">Start values changed so that the elements fit: ' + H(l) + '.</div>' : f.failed.length ? '<div class="note warn">No start values were found that fit. ' + f.failed.map(c => H(c.name[0].toUpperCase() + c.name.slice(1) + (c.fix ? ': ' + c.fix : ' fails'))).join('. ') + '.</div>' : ''; };
+  const paintFit = () => qa('.injFit').forEach(e => { e.innerHTML = fitText(); });
   /* inputs of a type that still hold the start value the type list gave them, by comparison with a fresh start block */
   const START = { cd_ox: 'C<sub>d</sub> oxidiser', cd_fuel: 'C<sub>d</sub> fuel', pintle_diameter: 'pintle diameter', n_ports: 'ports', blockage: 'slot blockage', n_holes_ox: 'oxidiser holes', n_holes_fuel: 'fuel holes', cone_fuel_deg: 'fuel cone angle', post_wall: 'post wall' };
   const startsLeft = () => {
@@ -105,7 +118,7 @@
   };
   C.injStartsLeft = startsLeft;
   const startNote = () => { const l = startsLeft(); return l.length ? '<div class="note warn" id="injStarts">Start values, not design values: ' + l.map(k => START[k]).join(', ') + '. Replace them with your own.</div>' : ''; };
-  const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>' + startNote(); };
+  const typeSelect = () => { const p = mx.prop(), cur = typeOf(), l = typesFor(p); if (cur && !l.includes(cur)) l.unshift(cur); return '<div class="act"><label>Element type <select class="txt" id="injType">' + (cur ? '' : '<option value="" selected disabled>choose</option>') + l.map(t => '<option value="' + t + '"' + (t === cur ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></label>' + (typed() ? wk('injector-types', 'relations and limits') : '') + '</div>' + '<div class="injFit">' + fitText() + '</div>' + startNote(); };
 
   /* ---------- plain orifice calculator (task 'orifice'): any fluid, needs no injector block ---------- */
   const OF = [['mdot', 'Total flow', 'M', '0.5'], ['d', 'Hole diameter', 'Lmm', '1'], ['n', 'Holes', '', '24'], ['p_up', 'Inlet pressure, abs', 'P', '40e5'], ['p_down', 'Outlet pressure, abs', 'P', '30e5'], ['T', 'Inlet temperature', 'T', '293.15'], ['cd', '<span>C<sub>d</sub></span>', '', '0.7'], ['l_over_d', 'Length / diameter', '', '5']];
@@ -343,7 +356,7 @@
   document.addEventListener('change', e => {
     if (e.target.id === 'cfFluid') { A.cfFluid = e.target.value; return; }
     if (e.target.id === 'cfFile') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 200000) { q('#cfMsg').textContent = 'The file is over 200 kB.'; return; } f.text().then(t => { q('#cfText').value = A.cfText = t; q('#cfSource').value = A.cfSource = f.name; }); return; }
-    if (e.target.id === 'injType') { delete A.tk.injscan; engine.edit(typeBlock(e.target.value)); C.noteChange(); C.log('Injector type set to ' + TYPES[e.target.value] + ' with start values'); return; }
+    if (e.target.id === 'injType') { delete A.tk.injscan; engine.edit(typeBlock(e.target.value)); C.noteChange(); C.log('Injector type set to ' + TYPES[e.target.value] + ' with start values'); fitStart(); return; }
     const id = e.target.id; if (id !== 'oriFluid' && id !== 'oriSolve' && id !== 'oriCdm') return;
     const s = oriVal(); for (const i of qa('[data-ori]')) { const f = OF.find(x => x[0] === i.dataset.ori), v = Number(i.value); if (Number.isFinite(v)) s.v[f[0]] = f[2] ? KIND[f[2]].from(v) : v; }
     s[{ oriFluid: 'fluid', oriSolve: 'solve', oriCdm: 'cdm' }[id]] = e.target.value; delete A.tk.orifice; q('#oriIn').innerHTML = oriForm(); oriOut();

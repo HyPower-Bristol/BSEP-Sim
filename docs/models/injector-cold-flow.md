@@ -84,7 +84,7 @@ You get the pressure drop at the design flow, and the change of O/F if both circ
 A result is refused in these cases, because each one usually means a slip.
 
 - The CdA is below half or above twice the design. Pounds for kilograms gives 2.2, and psi for bar gives 3.8.
-- The two circuits may be swapped. An error that both share, such as a meter that reads 5 % low, cancels when one ratio is divided by the other. The quotient is 1 for the right labels and the square of the design ratio for swapped ones, and past the design ratio itself a swap is the closer explanation. When the two design CdA values are within 2 % of each other a swap cannot be seen, and the result reads **NOT CHECKED**.
+- The two circuits may be swapped. An error that both share, such as a meter that reads 5 % low, cancels when one ratio is divided by the other. The quotient is 1 for the right labels and the square of the design ratio for swapped ones, and past the design ratio itself a swap is the closer explanation. Two rightly labelled circuits can differ by 8 % as well, the most found in the two scored hot fires of `data/validation/injector_swirl_e4_cda.csv`. A swap that would show no more than this is not refused, and the result reads **NOT CHECKED**. A refusal can be wrong. On the demo engine the designs are 9 % apart, and right labels with readings of 1.10 and 1.00 times the design are refused.
 - The discharge coefficient is above 1.
 - The propellant is nitrous oxide, which boils in the hole.
 
