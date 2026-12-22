@@ -1,10 +1,20 @@
+---
+facts:
+  Gives: A table that puts a design beside the ranges of a design handbook
+  features: [E16]
+  Not covered: No row for alcohol in the source. The chamber Mach number and coolant velocity have no range
+  Command line: "`bsep rules`"
+  Code: "`bsep_sim/engine/rules.py`, tests in `tests/test_rules_of_thumb.py`"
+---
 # Sizing checks against rules of thumb
 
 One table that puts a design beside the ranges a design handbook gives. A value outside a range is a reason to look. It is no failure, and nothing in the design changes.
 
-**Code:** `bsep_sim/engine/rules.py`. **Tests:** `tests/test_rules_of_thumb.py`. **Command:** `bsep rules CONFIG` (`--no-jacket` skips the cooling march). **App task:** `rules_of_thumb`.
+`--no-jacket` skips the cooling march.
 
 ## Ranges
+
+SP-125 is [@huzel1967design] and SP-8089 is [@gill1976liquid].
 
 | Check | Range | Source |
 |---|---|---|
@@ -35,6 +45,8 @@ The demo engine lies inside the ranges for injector pressure drop, L\*, converge
 
 The tests compute the stay time as L\* c\*/(R T), the Mach number from the area ratio with the hand-calculation routine, and the inlet Reynolds number from flow, area and viscosity.
 
-## Source
+Table 4-1 was read from the page image, the other values from the text layer.
 
-D. K. Huzel and D. H. Huang, *Design of Liquid Propellant Rocket Engines*, NASA SP-125, 1967 (NTRS 19710019929). Table 4-1 was read from the page image, the other values from the text layer.
+## References
+
+<!-- references -->

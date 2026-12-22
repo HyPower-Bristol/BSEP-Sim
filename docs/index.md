@@ -58,7 +58,7 @@ Find the model behind a number, its equations and how it compares with measureme
 <a class="st-structure" href="guide/structure.md"><b>:stage-structure: 5 Structure</b>Yield, ratcheting, life, proof and burst</a>
 <a class="st-injector" href="guide/injector.md"><b>:stage-injector: 6 Injector</b>Element types, face layout, stability screens</a>
 <a class="st-feed" href="guide/feed.md"><b>:stage-feed: 7 Feed</b>Pressure to spare, lines, tanks, start and stop</a>
-<a class="st-igniter" href="guide/igniter.md"><b>:stage-igniter: 8 Igniter</b>No calculation yet</a>
+<a class="st-igniter" href="guide/igniter.md"><b>:stage-igniter: 8 Igniter</b>Torch size, spark margin and timing</a>
 <a class="st-make" href="guide/make.md"><b>:stage-make: 9 Make</b>Print checks, contour and channels for CAD</a>
 <a class="st-vehicle" href="guide/vehicle.md"><b>:stage-vehicle: 10 Vehicle</b>Flight and apogee</a>
 </div>

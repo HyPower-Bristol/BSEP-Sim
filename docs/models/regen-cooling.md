@@ -6,7 +6,7 @@ facts:
   Known error: Over-predicted the coolant temperature rise on every engine fire it was compared with, by 1.3 to 3.1 times on four engines from 2026
   Not covered: Wall temperature has not been compared with a fired engine. UNVALIDATED
   Used in: "[Cooling stage](../guide/cooling.md), `bsep run`, `bsep report`, `bsep fire`"
-  Code: "`bsep_sim/heat/regen.py`, `bsep_sim/geometry/contour.py`, `bsep_sim/materials/liner.py`, tests in `tests/test_heat_regen.py`"
+  Code: "`bsep_sim/heat/regen.py`, `bsep_sim/geometry/contour.py`, `bsep_sim/materials/liner.py`, `bsep_sim/materials/in718.py`, tests in `tests/test_heat_regen.py`"
 ---
 # Regenerative cooling: geometry, wall and coolant march
 

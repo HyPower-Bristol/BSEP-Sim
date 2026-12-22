@@ -7,8 +7,8 @@ L05,Learning and basic performance,"Altitude sweep (hardware sized on the ground
 L06,Learning and basic performance,Shifting versus frozen expansion side by side,3,Works-unchecked,,
 L07,Learning and basic performance,Throat or thrust sweep (size of everything vs thrust target),3,Works-unchecked,,
 L08,Learning and basic performance,L* sweep (chamber length and volume; geometry only),4,Verified,handcalc:docs/verification/hand-calcs.md#Geometry; test:tests/test_geometry_contour.py::test_volume_analytic_sharp_corners; test:tests/test_geometry_contour.py::test_lstar_solver_roundtrip,geometry only
-L09,Learning and basic performance,"Compare propellant pairs in one table (LOx/IPA, LOx/ethanol, N2O/IPA)",1,Not-built,,Still no side-by-side pair table: change fuel/oxidiser and run each. App New engine and Performance take IPA/ethanol and LOX/N2O one at a time
-L10,Learning and basic performance,"More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others",1,Not-built,,"RP-1, methane, H2, H2O2, N2O/ethanol, kerosene absent. See also L18"
+L09,Learning and basic performance,"Compare propellant pairs in one table (LOx/IPA, LOx/ethanol, N2O/IPA)",3,Works-unchecked,,Ideal values. The best O/F of each pair is checked against a fine scan only
+L10,Learning and basic performance,"More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others",2,Partial,,"LOx/methane, LOx/RP-1 and N2O pairs run. H2 and H2O2 only as a user-defined propellant, without cooling or swirl injector"
 L11,Learning and basic performance,"Fuel blends (IPA or ethanol with 5-15 % water, any mass fraction)",1,Not-built,,No fuel blend (IPA or ethanol with water). A blend needs a mixed card with its own enthalpy
 L12,Learning and basic performance,"Combustion product list (mole fractions chamber, throat, exit)",1,Not-built,,"Not in the CLI output, report or app"
 L13,Learning and basic performance,A hand calculation beside every number,3,Works-unchecked,,"view only. 105 of 138 hand checks line up, 5 do not"
@@ -31,7 +31,7 @@ E12,"Engine designer: sizing, contour, performance","Throat and exit sizing agai
 E13,"Engine designer: sizing, contour, performance","Geometry trade: contraction, L*, convergent angle against wall temperature and pressure drop",3,Works-unchecked,,
 E14,"Engine designer: sizing, contour, performance",Feed pressure budget: delivery - Pc(1+dp/Pc) - jacket - orifice - lines = margin,4,Verified,handcalc:docs/verification/hand-calcs.md#Feed,
 E15,"Engine designer: sizing, contour, performance",Highest Pc or thrust the feed supports,4,Verified,test:tests/test_optimise.py::test_case23_feed_limited_pc,70.99 bar vs hand 69.2 (jacket drop differs)
-E16,"Engine designer: sizing, contour, performance","Sizing checks against rules of thumb (dp/Pc, L*, contraction, velocities, Re)",2,Partial,,"No single rules-of-thumb table (dp/Pc, L*, contraction, velocities, Re) with ranges"
+E16,"Engine designer: sizing, contour, performance","Sizing checks against rules of thumb (dp/Pc, L*, contraction, velocities, Re)",4,Verified,test:tests/test_rules_of_thumb.py::test_demo_rows_by_hand,The source has no L* row for alcohol
 E17,"Engine designer: sizing, contour, performance","Engine dry mass from contour, wall and channel volumes",4,Verified,checked-column; test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form,
 E18,"Engine designer: sizing, contour, performance","Engine cycles (GG, staged, expander)",1,Not-built,,Pressure-fed only
 E19,"Engine designer: sizing, contour, performance",Solid and hybrid motors,1,Not-built,,Out
@@ -100,7 +100,7 @@ T11,Test day (fixed hardware),"Different ambient pressure on the day (site eleva
 T12,Test day (fixed hardware),"Different nozzle on the day (shorter nozzle, no nozzle) with the same chamber",4,Verified,test:tests/test_extension.py::test_extension_thrust_changes_by_the_hand_formula; test:tests/test_extension.py::test_cut_back_geometry_hand; test:tests/test_extension.py::test_conical_extension_geometry_hand,
 T13,Test day (fixed hardware),Red lines and abort criteria table for the stand crew,3,Works-unchecked,,
 T14,Test day (fixed hardware),"Stand library (AEL J1/J2 limits, channels, delivery pressures and flows)",2,Partial,,Stand values are per-config text
-T15,Test day (fixed hardware),Ignition and start-up pressure spike; hard-start screen,1,Not-built,,No ignition spike or hard-start screen
+T15,Test day (fixed hardware),Ignition and start-up pressure spike; hard-start screen,3,Works-unchecked,,Hard-start pressure is an upper bound. UNVALIDATED for lighting an engine
 T16,Test day (fixed hardware),"Pre-fire sheet (one printable page: expected numbers, limits, sensor map)",3,Works-unchecked,,view only
 T17,Test day (fixed hardware),Cooling-water or external calorimetric run (WATER coolant) planning,2,Partial,,Not in the app
 T18,Test day (fixed hardware),"Live compare during a run (stream data, overlay prediction, flag deviations)",1,Not-built,,No live stream
@@ -233,15 +233,15 @@ K07,tools/ scripts that should become features,Three-fire checks,4,Verified,regi
 K08,tools/ scripts that should become features,"CFD packs and comparisons (gas_side_*, coolant_cht_*, compare_*, handcalc_cfd*)",2,Partial,,partly built
 K09,tools/ scripts that should become features,"Data reduction of hot fires (reduce_campaign, r2s25/26 reducers, h5_index)",2,Partial,,partly built
 K10,tools/ scripts that should become features,CAD parameter export,2,Partial,,partly built
-E21,"Engine designer: sizing, contour, performance",Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number,1,Not-built,,RPA offers finite-area. Not built
-E22,"Engine designer: sizing, contour, performance",Freeze point: frozen from a chosen area ratio onward,1,Not-built,,RPA feature. Not built
+E21,"Engine designer: sizing, contour, performance",Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number,4,Verified,test:tests/test_thermochem_expansion.py::test_finite_area_performance_is_ceas_own,Off by default. Not used by the sweeps and the transient
+E22,"Engine designer: sizing, contour, performance",Freeze point: frozen from a chosen area ratio onward,4,Verified,test:tests/test_thermochem_expansion.py::test_freeze_point_at_the_throat_is_ceas_own_throat_freeze,The freeze point is an input
 E23,"Engine designer: sizing, contour, performance",Throat area growth with wall temperature and pressure (hot throat is not the printed throat),3,Works-unchecked,,
-E24,"Engine designer: sizing, contour, performance","Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires)",1,Not-built,,No chamber heat-sink or radiation-cooled run
-L18,Learning and basic performance,"User-defined propellant: import a thermo card or enter formula, enthalpy and density",1,Not-built,,RPA species editor and CEA/PROPEP import
+E24,"Engine designer: sizing, contour, performance","Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires)",4,Verified,test:tests/test_heat_uncooled.py::test_sp125_sample_calculation,UNVALIDATED: no wall temperature or char depth near this size and pressure is held
+L18,Learning and basic performance,"User-defined propellant: import a thermo card or enter formula, enthalpy and density",4,Verified,test:tests/test_user_propellant.py::test_thermo_record_against_rocketceas_methanol,"No cooling, swirl sizing or test-day use, and no hazard screen"
 H18,Cooling and thermal,"Thermal-barrier coating on the hot face (any k, thickness, bond layer, spall limit)",2,Partial,,Bond-line and surface temperature check against the user's limits
 H19,Cooling and thermal,Axial (meridional) conduction in the wall at the throat,2,Partial,,Screen is 1-2 K at the throat of a 2 kN 60 bar test case
-H20,Cooling and thermal,Injector face and head-end heat flux and face-plate temperature,1,Not-built,,Face-plate and dome temperature unchecked
-H21,Cooling and thermal,Heat soak-back and coolant boil after cut-off (trapped coolant),2,Partial,,Transient solver has no boiling model (results invalid after bulk boiling)
+H20,Cooling and thermal,Injector face and head-end heat flux and face-plate temperature,3,Works-unchecked,,UNVALIDATED: the flux range comes from another propellant and pressure. The plate conduction is checked by hand
+H21,Cooling and thermal,Heat soak-back and coolant boil after cut-off (trapped coolant),3,Works-unchecked,,UNVALIDATED: no soak-back measurement is held. Two bounds stand in for the boiling curve
 S10,Structures and life,Proof and burst pressure of chamber and jacket with allowables at temperature and a required factor,4,Verified,test:tests/test_structures_survival.py::test_proof_burst_matches_hand_values,
 S11,Structures and life,Liner and closeout buckling under coolant over-pressure (hot liner in compression),4,Verified,test:tests/test_structures_survival.py::test_sp8007_multilobe_matches_closed_form; test:tests/test_structures_survival.py::test_ligament_buckling_is_bending_limited,
 S12,Structures and life,"Creep and stress-rupture screen for short hot fires (Larson-Miller, seconds at temperature)",2,Partial,,"Held rupture data stop at 1173 K and 150 MPa, wrought"
@@ -251,7 +251,7 @@ S15,Structures and life,Trapped-liquid pressure rise and relief after valve clos
 S16,Structures and life,"Printed (LPBF) IN718 knockdown: as-built against wrought, surface roughness, build direction, porosity",3,Works-unchecked,,
 S17,Structures and life,"Defect and crack-growth margin (porosity, lack of fusion) for printed walls",1,Not-built,,
 C12,CAD and manufacturing,"Mesh printability check from an STL (overhang, wall gap, powder escape) as a feature",2,Partial,,Not in CLI or app
-T20,Test day (fixed hardware),"Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down)",2,Partial,,Sequence is a script
+T20,Test day (fixed hardware),"Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down)",3,Works-unchecked,,Chill-down time is a lower bound. UNVALIDATED as a whole sequence
 E25,"Engine designer: sizing, contour, performance","High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling",1,Not-built,,No damping or coupling criterion
 F08,Vehicle and flight,"Pressure-fed feed components: lines, valves, regulators, filters, cavitating venturis, pressurant mass",1,Not-built,,"RPL-class feed sizing, peripheral"
 D07,CFD and FEA,"Plume radiation, base heating and stand impingement (flame trench, deflector)",1,Not-built,,Stand loads

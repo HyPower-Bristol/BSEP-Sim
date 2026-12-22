@@ -6,7 +6,7 @@ facts:
   Known error: On the one point held, the default model is 14 % high. Its authors state ±15 %
   Not covered: UNVALIDATED for your injector. The discharge coefficient is an input
   Used in: "[Injector stage](../guide/injector.md) with nitrous oxide, `bsep injector`"
-  Code: "`bsep_sim/injector/n2o.py`, `orifice.py`, tests in `tests/test_injector_n2o.py`"
+  Code: "`bsep_sim/injector/n2o.py`, `bsep_sim/injector/orifice.py`, `bsep_sim/props/n2o.py`, tests in `tests/test_injector_n2o.py`"
 ---
 # Orifices and nitrous oxide
 

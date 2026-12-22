@@ -1,20 +1,27 @@
+---
+stage: cooling
+facts:
+  Compares: Measured heat flux in the convergent with a turbulent and a laminar prediction
+  features: [H06]
+  Result: The flux moves gradually towards the laminar value. The published threshold of 3.3e-6 is not supported
+  Not covered: UNVALIDATED for combustion gas. The data are heated air in one nozzle
+  Code: "`bsep_sim/heat/laminar.py`, `tools/validate_laminarisation_jpl.py`, tests in `tests/test_heat_laminar.py`"
+---
 # Does the convergent laminarise?
 
 A strong acceleration can turn a turbulent boundary layer back towards laminar, and the heat flux then falls below any turbulent prediction. This page compares measured convergent heat flux with a turbulent and a laminar prediction at every station.
 
-**Code:** `bsep_sim/heat/laminar.py`. **Comparison:** `tools/validate_laminarisation_jpl.py`, writing `data/validation/laminarisation_jpl_TR32-415.csv`. **Tests:** `tests/test_heat_laminar.py`.
-
-**Answer from the held data.** Partly, and gradually. The measured flux moves from the turbulent towards the laminar value as the acceleration parameter K rises. Above K = 10⁻⁵ it lies about midway between the two. There is no step at the published threshold of 3.3×10⁻⁶.
+From the held data the answer is partly, and gradually. The measured flux moves from the turbulent towards the laminar value as the acceleration parameter K rises. Above K = 10⁻⁵ it lies about midway between the two. There is no step at the published threshold of 3.3×10⁻⁶.
 
 ## Method
 
-- **Data:** the 282 convergent stations of 36 runs of Back, Massier and Gier, JPL TR 32-415 (heated air, 30 to 254 psia).
-- **Turbulent value:** the [integral boundary-layer model](heat-gas-integral.md), as published, with nothing fitted.
-- **Laminar value:** local similarity for a body of revolution, St = 0.418 μ^½ r G^0.435 / (∫G^1.87 r² dx)^½, on the same edge flow and wall temperature, starting at the nozzle inlet.
+- The data are the 282 convergent stations of 36 runs of [@back1965convective] (heated air, 30 to 254 psia).
+- The turbulent value comes from the [integral boundary-layer model](heat-gas-integral.md), as published, with nothing fitted.
+- The laminar value is local similarity for a body of revolution, St = 0.418 μ^½ r G^0.435 / (∫G^1.87 r² dx)^½, on the same edge flow and wall temperature, starting at the nozzle inlet.
 - **K** = μ/(ρu²) du/dx in the free stream. Each station takes the largest K at or upstream of it.
 - **γ** = (q − q_laminar)/(q_turbulent − q_laminar): 0 is laminar, 1 turbulent.
 
-The criterion was written before the comparison ran: laminarisation at K = 3.3×10⁻⁶ (NASA SP-8124) is supported if the median γ is 0.5 or lower above it and 0.8 or higher below it.
+The criterion was written before the comparison ran: laminarisation at K = 3.3×10⁻⁶ [@ewen1977liquid] is supported if the median γ is 0.5 or lower above it and 0.8 or higher below it.
 
 ## Result
 
@@ -29,9 +36,9 @@ The criterion was written before the comparison ran: laminarisation at K = 3.3×
 
 The bands above 3.3×10⁻⁶ were chosen after the criterion had failed. They describe the data and are no test. Run by run, γ falls with K with a rank correlation of −0.86 (36 runs).
 
-**What this says about the integral model.** Its over-prediction at low pressure (median 36 % below 75 psia) lies in the runs with the highest K. There the measured flux is only 1.4 times the laminar value. At low K the model reads 14 % low. No correction is derived from these data, because they would then no longer be a check.
+The integral model is tested by this too. Its over-prediction at low pressure (median 36 % below 75 psia) lies in the runs with the highest K. There the measured flux is only 1.4 times the laminar value. At low K the model reads 14 % low. No correction is derived from these data, because they would then no longer be a check.
 
-**What it does not show.** K and Reynolds number vary together in these runs: γ follows Re_θ as closely (rank correlation 0.63 against −0.61 by station). The data cannot tell acceleration from low Reynolds number as the cause.
+The data have a limit. K and Reynolds number vary together in these runs: γ follows Re_θ as closely (rank correlation 0.63 against −0.61 by station). The data cannot tell acceleration from low Reynolds number as the cause.
 
 ## Where a small engine sits
 
@@ -60,3 +67,7 @@ The constants 0.418, 0.435 and 1.87 follow from two exact solutions of the bound
 | 0.435 | (1.87 − 1)/2, which leaves the equation free of dimensions | 0.4352 |
 
 A test solves both flows (Falkner-Skan momentum equation with its energy equation) and derives the three. The equation is for constant properties. The convergent flow is below Mach 1 and the wall cooler than the gas, and that effect is not corrected.
+
+## References
+
+<!-- references -->

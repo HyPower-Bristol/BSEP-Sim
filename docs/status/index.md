@@ -20,21 +20,21 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
 | CFD and FEA | 0 | 2 | 0 | 3 | 2 |
-| Cooling and thermal | 1 | 7 | 7 | 5 | 1 |
+| Cooling and thermal | 1 | 7 | 9 | 4 | 0 |
 | Cross-cutting | 0 | 1 | 10 | 12 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
-| Engine designer: sizing, contour, performance | 0 | 8 | 5 | 4 | 8 |
+| Engine designer: sizing, contour, performance | 0 | 12 | 5 | 3 | 5 |
 | Injector and stability | 1 | 4 | 4 | 3 | 1 |
-| Learning and basic performance | 0 | 4 | 6 | 3 | 5 |
+| Learning and basic performance | 0 | 5 | 7 | 4 | 2 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 0 | 7 | 2 | 1 |
 | Structures and life | 0 | 4 | 3 | 8 | 2 |
-| Test day (fixed hardware) | 0 | 6 | 7 | 5 | 2 |
+| Test day (fixed hardware) | 0 | 6 | 9 | 4 | 1 |
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
 | tools/ scripts that should become features | 1 | 2 | 2 | 5 | 0 |
-| **All** | **3** | **50** | **98** | **72** | **38** |
+| **All** | **3** | **55** | **103** | **70** | **30** |
 
 ## Learning and basic performance
 
@@ -48,8 +48,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | L06 | Shifting versus frozen expansion side by side | 3 Works, unchecked |  |  |
 | L07 | Throat or thrust sweep (size of everything vs thrust target) | 3 Works, unchecked |  |  |
 | L08 | L* sweep (chamber length and volume; geometry only) | 4 Verified | handcalc:docs/verification/hand-calcs.md#Geometry<br>test:tests/test_geometry_contour.py::test_volume_analytic_sharp_corners<br>test:tests/test_geometry_contour.py::test_lstar_solver_roundtrip | geometry only |
-| L09 | Compare propellant pairs in one table (LOx/IPA, LOx/ethanol, N2O/IPA) | 1 Not built |  | Still no side-by-side pair table: change fuel/oxidiser and run each. App New engine and Performance take IPA/ethanol and LOX/N2O one at a time |
-| L10 | More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others | 1 Not built |  | RP-1, methane, H2, H2O2, N2O/ethanol, kerosene absent. See also L18 |
+| L09 | Compare propellant pairs in one table (LOx/IPA, LOx/ethanol, N2O/IPA) | 3 Works, unchecked |  | Ideal values. The best O/F of each pair is checked against a fine scan only |
+| L10 | More propellants: LOx/RP-1, LOx/methane, LOx/H2, H2O2, N2O/ethanol and others | 2 Partial |  | LOx/methane, LOx/RP-1 and N2O pairs run. H2 and H2O2 only as a user-defined propellant, without cooling or swirl injector |
 | L11 | Fuel blends (IPA or ethanol with 5-15 % water, any mass fraction) | 1 Not built |  | No fuel blend (IPA or ethanol with water). A blend needs a mixed card with its own enthalpy |
 | L12 | Combustion product list (mole fractions chamber, throat, exit) | 1 Not built |  | Not in the CLI output, report or app |
 | L13 | A hand calculation beside every number | 3 Works, unchecked |  | view only. 105 of 138 hand checks line up, 5 do not |
@@ -57,7 +57,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | L15 | Unit switch (bar/psi, N/lbf, mm/in, K/C) | 3 Works, unchecked |  |  |
 | L16 | Worked-example library with expected answers (textbook cases) | 2 Partial |  | No textbook example set with expected answers in one place |
 | L17 | 'What does this input do' one-at-a-time sensitivity | 2 Partial |  | No standalone sensitivity table or tornado on the current design |
-| L18 | User-defined propellant: import a thermo card or enter formula, enthalpy and density | 1 Not built |  | RPA species editor and CEA/PROPEP import |
+| L18 | User-defined propellant: import a thermo card or enter formula, enthalpy and density | 4 Verified | test:tests/test_user_propellant.py::test_thermo_record_against_rocketceas_methanol | No cooling, swirl sizing or test-day use, and no hazard screen |
 
 ## Engine designer: sizing, contour, performance
 
@@ -78,15 +78,15 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | E13 | Geometry trade: contraction, L*, convergent angle against wall temperature and pressure drop | 3 Works, unchecked |  |  |
 | E14 | Feed pressure budget: delivery - Pc(1+dp/Pc) - jacket - orifice - lines = margin | 4 Verified | handcalc:docs/verification/hand-calcs.md#Feed |  |
 | E15 | Highest Pc or thrust the feed supports | 4 Verified | test:tests/test_optimise.py::test_case23_feed_limited_pc | 70.99 bar vs hand 69.2 (jacket drop differs) |
-| E16 | Sizing checks against rules of thumb (dp/Pc, L*, contraction, velocities, Re) | 2 Partial |  | No single rules-of-thumb table (dp/Pc, L*, contraction, velocities, Re) with ranges |
+| E16 | Sizing checks against rules of thumb (dp/Pc, L*, contraction, velocities, Re) | 4 Verified | test:tests/test_rules_of_thumb.py::test_demo_rows_by_hand | The source has no L* row for alcohol |
 | E17 | Engine dry mass from contour, wall and channel volumes | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_layers_of_a_straight_tube_in_closed_form |  |
 | E18 | Engine cycles (GG, staged, expander) | 1 Not built |  | Pressure-fed only |
 | E19 | Solid and hybrid motors | 1 Not built |  | Out |
 | E20 | Fast local sensitivity (dOutput/dInput table, tornado) | 2 Partial |  | No dOutput/dInput table for the current design |
-| E21 | Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number | 1 Not built |  | RPA offers finite-area. Not built |
-| E22 | Freeze point: frozen from a chosen area ratio onward | 1 Not built |  | RPA feature. Not built |
+| E21 | Finite-area combustor (contraction ratio in c* and Isp) and chamber Mach number | 4 Verified | test:tests/test_thermochem_expansion.py::test_finite_area_performance_is_ceas_own | Off by default. Not used by the sweeps and the transient |
+| E22 | Freeze point: frozen from a chosen area ratio onward | 4 Verified | test:tests/test_thermochem_expansion.py::test_freeze_point_at_the_throat_is_ceas_own_throat_freeze | The freeze point is an input |
 | E23 | Throat area growth with wall temperature and pressure (hot throat is not the printed throat) | 3 Works, unchecked |  |  |
-| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 1 Not built |  | No chamber heat-sink or radiation-cooled run |
+| E24 | Alternative cooling concepts: heat sink, radiation, ablative, film only (short fires) | 4 Verified | test:tests/test_heat_uncooled.py::test_sp125_sample_calculation | UNVALIDATED: no wall temperature or char depth near this size and pressure is held |
 | E25 | High-frequency combustion instability: damping devices (baffles, acoustic cavities) and mode coupling | 1 Not built |  | No damping or coupling criterion |
 
 ## Cooling and thermal
@@ -112,8 +112,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | H17 | Conjugate 2-D wall section (temperature and von Mises) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>registry:wall_fe_solver | dT within 0.22 K, Mises within 0.5 %. The Abaqus and MATLAB files are listed in docs/verification/abaqus-wall-cell.md |
 | H18 | Thermal-barrier coating on the hot face (any k, thickness, bond layer, spall limit) | 2 Partial |  | Bond-line and surface temperature check against the user's limits |
 | H19 | Axial (meridional) conduction in the wall at the throat | 2 Partial |  | Screen is 1-2 K at the throat of a 2 kN 60 bar test case |
-| H20 | Injector face and head-end heat flux and face-plate temperature | 1 Not built |  | Face-plate and dome temperature unchecked |
-| H21 | Heat soak-back and coolant boil after cut-off (trapped coolant) | 2 Partial |  | Transient solver has no boiling model (results invalid after bulk boiling) |
+| H20 | Injector face and head-end heat flux and face-plate temperature | 3 Works, unchecked |  | UNVALIDATED: the flux range comes from another propellant and pressure. The plate conduction is checked by hand |
+| H21 | Heat soak-back and coolant boil after cut-off (trapped coolant) | 3 Works, unchecked |  | UNVALIDATED: no soak-back measurement is held. Two bounds stand in for the boiling curve |
 
 ## Injector and stability
 
@@ -190,12 +190,12 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | T12 | Different nozzle on the day (shorter nozzle, no nozzle) with the same chamber | 4 Verified | test:tests/test_extension.py::test_extension_thrust_changes_by_the_hand_formula<br>test:tests/test_extension.py::test_cut_back_geometry_hand<br>test:tests/test_extension.py::test_conical_extension_geometry_hand |  |
 | T13 | Red lines and abort criteria table for the stand crew | 3 Works, unchecked |  |  |
 | T14 | Stand library (AEL J1/J2 limits, channels, delivery pressures and flows) | 2 Partial |  | Stand values are per-config text |
-| T15 | Ignition and start-up pressure spike; hard-start screen | 1 Not built |  | No ignition spike or hard-start screen |
+| T15 | Ignition and start-up pressure spike; hard-start screen | 3 Works, unchecked |  | Hard-start pressure is an upper bound. UNVALIDATED for lighting an engine |
 | T16 | Pre-fire sheet (one printable page: expected numbers, limits, sensor map) | 3 Works, unchecked |  | view only |
 | T17 | Cooling-water or external calorimetric run (WATER coolant) planning | 2 Partial |  | Not in the app |
 | T18 | Live compare during a run (stream data, overlay prediction, flag deviations) | 1 Not built |  | No live stream |
 | T19 | Load-cell and flow-meter expectations at the site (thrust at ambient, flow uncertainty) | 2 Partial |  | No flow-meter or load-cell expectation sheet |
-| T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 2 Partial |  | Sequence is a script |
+| T20 | Chill-down, prime and purge sequence timing (valve order, line volumes, LOx chill-down) | 3 Works, unchecked |  | Chill-down time is a lower bound. UNVALIDATED as a whole sequence |
 
 ## Data reduction and comparison with a fire
 

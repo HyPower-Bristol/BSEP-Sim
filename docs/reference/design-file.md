@@ -26,12 +26,32 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | `operating.p_amb` | Ambient pressure, Pa | Pa | `101325` |
 | `operating.ipa_dfh_source` | Source of the enthalpy of formation of IPA: `chao_rossini_1965`, `snelson_skinner_1961`, `parks_1950` |  | `chao_rossini_1965` |
 | `operating.fuel_T` | Fuel injection temperature, K (after the jacket if fuel-cooled) | K | `293.15` |
-| `operating.fuel` | RP1: CEA RP-1 card, coolant properties from an n-dodecane surrogate (UNVALIDATED): `IPA`, `ETHANOL`, `METHANE`, `RP1` |  | `IPA` |
+| `operating.fuel` | USER: the block user_fuel. RP1: CEA RP-1 card, coolant properties from an n-dodecane surrogate (UNVALIDATED): `IPA`, `ETHANOL`, `METHANE`, `RP1`, `USER` |  | `IPA` |
 | `operating.fuel_water` | Water mass fraction of the fuel stream (IPA or ETHANOL blends): performance, sizing and feed only. Cooling unavailable |  | `0` |
-| `operating.oxidizer` | N2O: self-pressurised, injected as saturated liquid at ox_T: `LOX`, `N2O` |  | `LOX` |
+| `operating.user_fuel.name` | Name of the design, used for the result folders |  | **Needed** |
+| `operating.user_fuel.components[].formula` | Chemical formula, for example C3H8O |  |  |
+| `operating.user_fuel.components[].enthalpy` | Assigned enthalpy at T_ref, J/mol (enthalpy of formation plus the sensible part) |  |  |
+| `operating.user_fuel.components[].T_ref` | Temperature of that enthalpy, K |  | `298.15` |
+| `operating.user_fuel.components[].thermo_name` | Record of CEA's thermo.inp in place of formula and enthalpy, for example CH3OH(L) |  |  |
+| `operating.user_fuel.components[].cp` | Liquid heat capacity, J/(kg K): carries the enthalpy from T_ref to the injection temperature |  |  |
+| `operating.user_fuel.components[].mass_fraction` | Mass fraction |  | `1` |
+| `operating.user_fuel.card` | CEA reactant lines (fuel/oxid NAME formula wt%= h,cal= t(k)=) in place of components |  |  |
+| `operating.user_fuel.density` | Liquid density at the injector, kg/m3 (needed for injector sizing and tank volumes) |  |  |
+| `operating.user_oxidizer.name` | Name of the design, used for the result folders |  | **Needed** |
+| `operating.user_oxidizer.components[].formula` | Chemical formula, for example C3H8O |  |  |
+| `operating.user_oxidizer.components[].enthalpy` | Assigned enthalpy at T_ref, J/mol (enthalpy of formation plus the sensible part) |  |  |
+| `operating.user_oxidizer.components[].T_ref` | Temperature of that enthalpy, K |  | `298.15` |
+| `operating.user_oxidizer.components[].thermo_name` | Record of CEA's thermo.inp in place of formula and enthalpy, for example CH3OH(L) |  |  |
+| `operating.user_oxidizer.components[].cp` | Liquid heat capacity, J/(kg K): carries the enthalpy from T_ref to the injection temperature |  |  |
+| `operating.user_oxidizer.components[].mass_fraction` | Mass fraction |  | `1` |
+| `operating.user_oxidizer.card` | CEA reactant lines (fuel/oxid NAME formula wt%= h,cal= t(k)=) in place of components |  |  |
+| `operating.user_oxidizer.density` | Liquid density at the injector, kg/m3 (needed for injector sizing and tank volumes) |  |  |
+| `operating.oxidizer` | USER: the block user_oxidizer. N2O: self-pressurised, injected as saturated liquid at ox_T: `LOX`, `N2O`, `USER` |  | `LOX` |
 | `operating.ox_T` | Oxidiser injection temperature, K. None = CEA LOx at 90.17 K. Required for N2O (tank temperature, below 309.5 K) | K |  |
 | `operating.ox_p` | Oxidiser injection pressure, Pa. N2O: None or below p_sat(ox_T) = saturated liquid at ox_T (enthalpy of the CEA card) | Pa |  |
 | `operating.frozen` | CEA nozzle expansion: False = shifting equilibrium |  | no |
+| `operating.freeze_eps` | Freeze point: equilibrium to this area ratio, composition held from there on (1 = throat. None = no freeze point. Not with frozen) |  |  |
+| `operating.finite_area` | Finite-area combustor: the gas is heated while it moves, so the nozzle runs from a lower stagnation pressure than the injector end (CEA, at the contraction ratio of the chamber) |  | no |
 
 ## `chamber`
 
@@ -102,6 +122,7 @@ One entry for each cooling circuit. Leave the block out for an uncooled engine. 
 | `cooling[].T_in` | Coolant inlet temperature, K | K | **Needed** |
 | `cooling[].flow_fraction` | Jacket share of the propellant flow. Fraction of that propellant's flow through the jacket |  | `1` |
 | `cooling[].correlation` | Heat transfer to the coolant: `dittus_boelter`, `spencer_rousar` |  | `dittus_boelter` |
+| `cooling[].curvature` | Path-curvature factor of a helical or contoured channel on the coolant h at the liner face and on friction (Taylor 1968 and 1970 after Ito). UNVALIDATED for liquid coolants: `none`, `taylor` |  | `none` |
 | `cooling[].n_stations` | Number of stations in the march |  | `150` |
 | `cooling[].manifold.inlet_area` | Inlet header flow area, m2 |  | **Needed** |
 | `cooling[].manifold.outlet_area` | Outlet header flow area, m2 |  | **Needed** |
@@ -186,6 +207,27 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.start.ignition_at` | Igniter lit, s from the start command (None: taken as lit from 0, and the hard-start screen is not run) |  |  |
 | `feed_system.start.ignition_delay` | Time both propellants are in the chamber with the igniter lit before they burn, s (None or 0: taken as 0, and the hard-start screen is not run) |  |  |
 | `feed_system.start.duration` | Length of the start run, and of the stop run after the last valve is shut, s |  | `1` |
+| `feed_system.sequence.chill.p` | Line pressure while it chills, Pa abs |  | **Needed** |
+| `feed_system.sequence.chill.vent_cda` | Effective area the gas leaves through, m2 |  | **Needed** |
+| `feed_system.sequence.chill.past_valve` | False: up to the main valve, with a bleed there. true: the whole line, gas leaves through the engine |  | no |
+| `feed_system.sequence.chill.wall` | Hot-wall (liner) thickness. Wall of the pipes that hold no wall thickness of their own, m | m |  |
+| `feed_system.sequence.chill.material` | Material of the pipes: `SS304`, `AL6061` |  | `SS304` |
+| `feed_system.sequence.chill.metal[].name` | Name of the design, used for the result folders |  | `` |
+| `feed_system.sequence.chill.metal[].at` | Index of the line part it sits at |  | **Needed** |
+| `feed_system.sequence.chill.metal[].mass` | Kg |  | **Needed** |
+| `feed_system.sequence.chill.metal[].material` | Material: `SS304`, `AL6061` |  | `SS304` |
+| `feed_system.sequence.chill.T_start` | Pre-fire wall temperature. Temperature of the metal before the chill, K | K | `293.15` |
+| `feed_system.sequence.chill.time` | Planned chill time, s (None: only the lower bound is known, and the chill is reported as not checked) |  |  |
+| `feed_system.sequence.purge_fuel.p` | Purge supply pressure, Pa abs |  | **Needed** |
+| `feed_system.sequence.purge_fuel.cda` | Effective area of the purge line, m2 |  | **Needed** |
+| `feed_system.sequence.purge_fuel.T` | K |  | `293.15` |
+| `feed_system.sequence.purge_fuel.volumes` | Volumes of gas passed before the start and after the liquid is out |  | **Needed** |
+| `feed_system.sequence.purge_ox.p` | Purge supply pressure, Pa abs |  | **Needed** |
+| `feed_system.sequence.purge_ox.cda` | Effective area of the purge line, m2 |  | **Needed** |
+| `feed_system.sequence.purge_ox.T` | K |  | `293.15` |
+| `feed_system.sequence.purge_ox.volumes` | Volumes of gas passed before the start and after the liquid is out |  | **Needed** |
+| `feed_system.sequence.hold` | Wait between the end of the chill and purge and the start command, s |  | **Needed** |
+| `feed_system.sequence.burn` | Burn time. Start command to stop command, s | s | **Needed** |
 | `feed_system.trapped[].name` | Name of the line segment |  | `Segment` |
 | `feed_system.trapped[].side` | Propellant in the segment: `fuel`, `ox` |  | **Needed** |
 | `feed_system.trapped[].volume` | m3 |  | **Needed** |
@@ -203,6 +245,36 @@ Tanks, lines, valves and the gas bottle. See [Lines, tanks and burn](../models/f
 | `feed_system.trapped[].nu` | Poisson's ratio of the pipe |  | `0.3` |
 | `feed_system.trapped[].alpha` | Linear thermal expansion of the wall, 1/K |  | `0` |
 | `feed_system.accel` | Acceleration along the thrust axis, m/s2 |  | `9.80665` |
+
+## `manifold_shape`
+
+Ports and size limits of the ring that feeds the jacket. See [Jacket manifold shape](../models/manifold-shape.md).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `manifold_shape.ring` | Ring: `inlet`, `outlet` |  | `inlet` |
+| `manifold_shape.target` | Largest (max - min) / mean of the channel flows |  | `0.02` |
+| `manifold_shape.side_max` | Largest side of the section, m |  | `0.015` |
+| `manifold_shape.side_min` | Smallest side of the section, m |  | `0.0015` |
+| `manifold_shape.ports_max` | Ring sizes are found for 1 port up to this many |  | `2` |
+| `manifold_shape.side_port` | Side at a port, m (None: find the smallest ring) |  |  |
+| `manifold_shape.side_end` | Side midway between ports, m (None: constant section) |  |  |
+| `manifold_shape.ports` | Number of ports when side_port is given |  | `1` |
+| `manifold_shape.gammas` | Share of the ring speed the channel flow keeps, 0 to 1. Every value is run |  | `[0.0, 1.0]` |
+| `manifold_shape.K_in` | Channel entry loss on its dynamic head (sharp edge) |  | `0.5` |
+| `manifold_shape.K_out` | Channel exit loss on its dynamic head |  | `1` |
+| `manifold_shape.roughness` | Roughness (sand-grain). Sand-grain roughness of the ring, m | m | `0` |
+
+## `igniter`
+
+The torch or other device that lights the engine. See [Igniter](../guide/igniter.md).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `igniter.device` | Device |  | **Needed** |
+| `igniter.delay` | Time both propellants are in the main chamber with the igniter lit before they burn, s (None or 0: the late-ignition check is not run) |  |  |
+| `igniter.T_ignite` | Temperature the main propellants must reach, K (None: published autoignition temperature in air) |  |  |
+| `igniter.p_limit` | Highest main chamber pressure allowed at ignition, Pa abs (None: the steady chamber pressure) |  |  |
 
 ## `structures`
 
@@ -294,6 +366,7 @@ Extra checks that change no other result. See [Extra cooling checks](../models/h
 |---|---|---|---|
 | `screens.axial_conduction` | Axial conduction fin screen at the throat |  | no |
 | `screens.ipa_decomposition` | IPA decomposition exposure along the jacket |  | no |
+| `screens.supercritical_regime` | Buoyancy and acceleration groups of the coolant above its critical pressure |  | no |
 
 ## `gas_side`
 
@@ -330,6 +403,7 @@ Start and shutdown. See [Transient and manifold settings](../models/engine-seque
 | `transient.fuel_lag` | Coolant flow held at nominal this long after Pc &lt; 50 %, s |  | `0` |
 | `transient.p_hold` | Floor on the jacket outlet pressure, Pa abs: 1 atm = open to the chamber. Higher = a back-pressure (relief) element at the jacket outlet that keeps the coolant pressurised at shutdown |  | `101325` |
 | `transient.t_after` | Time simulated after cut-off, s |  | `6` |
+| `transient.soak_time` | Heat soak-back and boil-off of the coolant left in the jacket: seconds simulated after the coolant flow has stopped, at the pressure p_hold (None = off) |  |  |
 | `transient.ael_file` | Ael: HDF5 path |  |  |
 | `transient.channels` | Ael: channel ids for pc, fuel_mdot, ox_mdot (inj_p is not used) |  | `{"pc": "PTX101", "fuel_mdot": "M730", "ox_mdot": "M801", "inj_p": "PTX105"}` |
 | `transient.n_stations` | Stations along the engine |  | `40` |
@@ -466,6 +540,19 @@ An injector with plain holes. See [Orifices and N2O](../models/injector-n2o.md).
 | `orifice_injector.cd_source` | Where the discharge coefficients come from, for example a cold-flow test |  |  |
 | `orifice_injector.n2o_model` | Flow model for boiling nitrous oxide: `nhne`, `spi`, `hem` |  | `nhne` |
 
+## `injector_face`
+
+The plate between the fuel gallery and the chamber. See [Injector face](../models/heat-injector-face.md).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `injector_face.thickness` | Layer thickness. Face plate thickness between the fuel gallery and the chamber, m | m | **Needed** |
+| `injector_face.material` | Plate material condition (None = the liner): `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
+| `injector_face.gallery_height` | Height of the fuel gallery behind the plate, m (sets the back-face coefficient) |  |  |
+| `injector_face.h_back` | Back-face coefficient, W/(m2 K), in place of gallery_height |  |  |
+| `injector_face.heat_flux` | Gas-side heat flux on the face, W/m2 (None = range from the OMS platelet injector data) |  |  |
+| `injector_face.T_limit` | Plate temperature limit, K (the user's, none assumed) |  |  |
+
 ## `losses`
 
 Losses of specific impulse. See [Delivered Isp losses](../models/nozzle-losses.md).
@@ -475,6 +562,27 @@ Losses of specific impulse. See [Delivered Isp losses](../models/nozzle-losses.m
 | `losses.boundary_layer` | Friction and heat-transfer loss (Powell TM 33-548 App. A with the Bartz 1955 integral momentum equation) |  | yes |
 | `losses.kinetics` | Finite-rate recombination loss (GRI-Mech 3.0 rates, quasi-1D) |  | yes |
 | `losses.t_wall_over_t0` | Wall / stagnation temperature. Hot-wall / stagnation temperature for the boundary layer when there is no cooling block (with a regen march its T_wg is used) |  |  |
+
+## `uncooled`
+
+A chamber without a jacket for a short fire, in place of `cooling`. See [Chambers without a jacket](../models/heat-uncooled.md).
+
+| Field | Meaning | Unit | Default |
+|---|---|---|---|
+| `uncooled.concept` | Concept: `heat_sink`, `radiation`, `ablative` |  | **Needed** |
+| `uncooled.thickness.chamber` | At chamber | m | **Needed** |
+| `uncooled.thickness.throat` | At throat | m | **Needed** |
+| `uncooled.thickness.exit` | At exit | m | **Needed** |
+| `uncooled.thickness.points` | Profile points [x / r_t, value]. [[x / throat radius, value], ...], x increasing (throat 0, + downstream). None = chamber/throat/exit |  |  |
+| `uncooled.material` | Wall material condition (None = the liner). Not for ablative: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  |  |
+| `uncooled.conductivity` | Layer conductivity. Another material: conductivity, W/(m K), with cp and density | W/(m K) |  |
+| `uncooled.cp` | Another material: heat capacity, J/(kg K) |  |  |
+| `uncooled.density` | Another material: density, kg/m3 |  |  |
+| `uncooled.burn` | Burn time, s (heat sink and ablative) | s | `5` |
+| `uncooled.T_start` | Pre-fire wall temperature. Wall temperature before the fire, K | K | `293.15` |
+| `uncooled.emissivity` | Outer surface emissivity (needed for radiation, optional for the heat sink) |  |  |
+| `uncooled.T_limit` | Wall temperature limit, K (None = end of the material data) |  |  |
+| `uncooled.n_stations` | Number of stations |  | `41` |
 | `limits_profile` | Named set of design limits that travel with this design (server: lpbf_in718). None = no limits beyond the feed margin |  |  |
 | `limits` | Design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}. Overrides the profile. A null entry removes one |  |  |
 | `liner` | Liner material CONDITION. IN718 conditions use the structures.\*_condition tables. Every other condition takes its structural properties from the registry and says 'no data for &lt;property>' where none is held: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought` |  | `IN718` |

@@ -1,16 +1,43 @@
 ---
 stage: igniter
 facts:
-  Status: Not built. The stage is in the app as a placeholder
-  Related: "[Start-up and shutdown](../models/transient-regen.md), [Cooling stage](cooling.md)"
+  Decides: The flow, mixture and supply pressures of the torch, and when it has to be on
+  Gives: Orifice and throat sizes, the ignition margin at the spark, the heat against the engine flow, and the times of the start
+  Command line: "`bsep igniter`"
+  Theory: "[Igniter](../models/igniter.md), [test sequence](../models/sequence.md)"
+  Not covered: UNVALIDATED for whether a torch lights a given engine
 ---
 # Igniter
 
-There is no igniter model yet. The stage shows the engine and the word **Coming**, and the Next button passes over it. The software cannot tell you whether an engine will light, how much igniter energy it needs or how long to chill the LOx side.
+Stage 8 sizes a spark-lit torch and shows how it fits into the start of the engine. Pyrotechnic, hypergolic and direct spark igniters can be entered with the heat they release.
 
-## What the software assumes about the start
+## Size a torch
 
-The start-up calculation on the Cooling stage needs flows and pressure against time. It uses the ramps below.
+1. Open **Igniter** and choose **Start from the demo torch**. The numbers are made up and give you a place to start.
+2. Set the fuel, the flow, the two mixture ratios and the supply pressures. O/F at the spark is the lean mixture that burns at the plug. O/F, all fuel counts the fuel that cools the tube as well.
+3. Read the orifice and throat sizes, and the pressure and mixture at the spark before the torch lights.
+
+The demo torch burns 18 g/s of oxygen and IPA at 10 bar and has a 4.76 mm throat. Its margin at the spark is 3.7. The ignition limit comes from tests with ethanol, so for IPA it is UNVALIDATED.
+
+## Check it against the engine
+
+The second card compares the torch with the engine flow. The demo torch gives 27 kW and is 1.4 % of the engine flow. The card lists two published igniters that lit an engine, at 0.15 to 0.40 % and at 1.6 to 2.3 %. No published rule for the smallest torch was found.
+
+Enter the delay between the first propellant in the chamber and the flame under **Late ignition**. With 10 ms the demo engine collects 13.2 g, which could give up to 331 bar if it all burnt at once. A delay of 1.2 ms keeps that bound at the 40 bar of the chamber.
+
+## Time the start
+
+**Run the start** uses the valves of the [Feed stage](feed.md) and gives the time of each event. The checks fail when the igniter is late, stops before the engine lights, or is still on when the engine pressure can push gas back into it. Shut or purge a torch that runs below the chamber pressure.
+
+```bash
+bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example
+```
+
+The [test sequence](../models/sequence.md) adds the purge and the chill-down of the LOx line.
+
+## What the cooling calculation assumes
+
+The start-up calculation on the Cooling stage does not use the igniter. It follows the ramps below.
 
 <figure markdown>
 ![LOx flow, fuel flow and chamber pressure against time at start and cut-off](../img/diagrams/start-sequence.svg){.diagram}
@@ -25,13 +52,15 @@ The start-up calculation on the Cooling stage needs flows and pressure against t
 | Time for the pressure to fall | `transient.shutdown_ramp` | 0.1 s |
 | Time fuel keeps flowing after cut-off | `transient.fuel_lag` | 0 |
 
-These ramps are inputs. They say when things happen in the calculation, and they do not predict that the engine will follow them. A late ignition with propellant already in the chamber gives a pressure spike, which is not modelled.
+These ramps are inputs. They say when things happen in the calculation, and they do not predict that the engine will follow them.
 
 ```bash
 bsep transient configs/demo_3kN_40bar.yaml     # wall and coolant temperature through a start and stop
 bsep shutdown configs/demo_3kN_40bar.yaml      # how long to keep the fuel flowing after cut-off
 ```
 
-## What is planned
+## Limits
 
-An igniter model, the start sequence with an ignition margin, and the time needed to chill the LOx side. Progress is on the [feature status](../status/index.md) page.
+- The torch wall, the cooling of its tube and its run time are not calculated.
+- Mixing and the path of the flame in the chamber are not modelled.
+- Only oxygen gas can be the oxidiser of the torch.

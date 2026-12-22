@@ -2,6 +2,7 @@
 stage: combustion
 facts:
   Gives: Which propellants the software can run, and which parts of it work with each pair
+  features: [L09, L10, L18]
   Known error: Liquid methane within 18 J/mol of the value built into CEA
   Not covered: Cooling with methane and RP-1 is UNVALIDATED. Water blends cannot be used as coolants
   Used in: "[Combustion stage](../guide/combustion.md). Config `operating.fuel`, `operating.oxidizer`, `operating.fuel_water`"

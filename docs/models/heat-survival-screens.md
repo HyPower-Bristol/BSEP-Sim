@@ -5,7 +5,7 @@ facts:
   Known error: Not known
   Not covered: UNVALIDATED. All four are off unless you switch them on
   Used in: "Extra checks on the [Cooling stage](../guide/cooling.md), `bsep run`"
-  Code: "`bsep_sim/engine/screens.py`, `bsep_sim/heat/axial.py`, `bsep_sim/heat/decomposition.py`, tests in `tests/test_heat_survival.py`"
+  Code: "`bsep_sim/engine/screens.py`, `bsep_sim/heat/axial.py`, `bsep_sim/heat/decomposition.py`, `bsep_sim/heat/deposit.py`, tests in `tests/test_heat_survival.py`"
 ---
 # Extra cooling checks
 

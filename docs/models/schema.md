@@ -2,7 +2,7 @@
 facts:
   Gives: How design files carry a version, and how to bring an old one up to date
   Command line: "`bsep migrate`, `bsep schema`"
-  Code: "`bsep_sim/engine/migrate.py`, tests in `tests/test_schema.py`"
+  Code: "`bsep_sim/engine/migrate.py`, `bsep_sim/engine/hardware.py`, tests in `tests/test_schema.py`"
 moved:
   update-a-file: [bsep-migrate]
 ---

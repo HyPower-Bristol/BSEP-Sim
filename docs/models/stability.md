@@ -6,7 +6,7 @@ facts:
   Known error: Measured chamber frequencies were 3 to 21 % below the prediction. No chug boundary has been tested
   Not covered: UNVALIDATED for chug with LOx and IPA. Whether a chamber mode could grow is on [its own page](stability-high-frequency.md)
   Used in: "[Injector stage](../guide/injector.md#stability), `bsep injector`"
-  Code: "`bsep_sim/stability/chug.py`, `acoustics.py`, tests in `tests/test_stability_chug.py` and `test_stability_acoustics.py`"
+  Code: "`bsep_sim/stability/chug.py`, `bsep_sim/stability/acoustics.py`, tests in `tests/test_stability_chug.py` and `test_stability_acoustics.py`"
 ---
 # Combustion stability
 

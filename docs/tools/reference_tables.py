@@ -17,8 +17,8 @@ OUT = ROOT / "docs" / "reference"
 NOTE = "The page is written from the code by `docs/tools/reference_tables.py`, so it matches the version it came with."
 GROUPS = (
     ("Start the app", "app serve ui"),
-    ("Design an engine", "check run report datasheet injector orifice feed mass export cad extension throttle transient shutdown tc"),
-    ("Studies", "sweep sensitivity optimise trade preset"),
+    ("Design an engine", "check run report datasheet injector orifice feed igniter manifold mass export cad extension throttle transient shutdown tc gas uncooled rules"),
+    ("Studies", "sweep sensitivity optimise trade preset propellants"),
     ("Test a finished engine", "fire envelope plan coldflow compare-fire"),
     ("Check the software", "verify handcalc band cfd"),
     ("Files", "schema migrate"),
@@ -26,6 +26,8 @@ GROUPS = (
 
 # Texts for options and fields that carry no help of their own in the code.
 OPTION = {
+    "--ring": "ring to size, the one at the inlet or the one at the outlet of the jacket", "--concept": "how the wall survives the fire", "--emissivity": "emissivity of the outer surface, needed for radiation",
+    "--T-limit": "highest wall temperature allowed. Left out, it is the end of the conductivity data", "--frozen": "hold the composition of the chamber through the nozzle",
     "--port": "port on this computer", "--workers": "number of processes to use", "--seed": "start value of the random search",
     "--no-regen": "leave out the cooling march", "--no-band": "leave out the residual band", "--no-transient": "leave out the start-up and shutdown",
     "--n2o-model": "flow model for boiling nitrous oxide", "--purge-T": "temperature of the purge gas, K", "--pdms": "silica layer on the hot wall, on or off",
@@ -61,6 +63,10 @@ FIELD = {
     "orifice_injector.n2o_model": "flow model for boiling nitrous oxide",
 }
 BLOCK = {
+    "igniter": "The torch or other device that lights the engine. See [Igniter](../guide/igniter.md).",
+    "manifold_shape": "Ports and size limits of the ring that feeds the jacket. See [Jacket manifold shape](../models/manifold-shape.md).",
+    "injector_face": "The plate between the fuel gallery and the chamber. See [Injector face](../models/heat-injector-face.md).",
+    "uncooled": "A chamber without a jacket for a short fire, in place of `cooling`. See [Chambers without a jacket](../models/heat-uncooled.md).",
     "operating": "Propellants and the design point. See [Combustion](../guide/combustion.md).",
     "chamber": "Size and shape of the chamber and nozzle. See [Nozzle](../guide/nozzle.md).",
     "cooling": "One entry for each cooling circuit. Leave the block out for an uncooled engine. Sizes along the engine are given at the chamber, the throat and the exit, "

@@ -1,10 +1,18 @@
+---
+stage: injector
+facts:
+  Predicts: Heat flux on the injector face and the steady temperature of the plate behind it
+  features: [H20]
+  Known error: Not known. The flux is a range of 0.30 to 0.78 of the barrel flux, from one engine
+  Not covered: UNVALIDATED. The range comes from another propellant, element type and pressure (7 to 8 bar)
+  Used in: "Off by default. Config `injector_face`, `bsep run`"
+  Code: "`bsep_sim/heat/injector_face.py`, tests in `tests/test_heat_injector_face.py`"
+---
 # Injector face heat flux and face-plate temperature
 
 Heat flux on the injector face and the steady temperature of the plate between the fuel gallery and the chamber.
 
-**Code:** `bsep_sim/heat/injector_face.py`, run by `analyze` when the config has an `injector_face` block. **Tests:** `tests/test_heat_injector_face.py`. **Hand calculations:** `bsep handcalc CONFIG`, group "Injector face".
-
-**Status: UNVALIDATED.** The flux range comes from another propellant, element type and pressure (7 to 8 bar). An engine outside that pressure gets a flag that says so. No face temperature of a LOx/alcohol engine is held.
+An engine outside the pressure range of the data gets a flag that says so. No face temperature of a LOx and alcohol engine is held. The hand calculations are in `bsep handcalc CONFIG`, group "Injector face".
 
 ## Use
 
@@ -21,11 +29,11 @@ injector_face:
 
 ## Gas side
 
-The face sees recirculating gas and spray, so the chamber-wall correlation does not apply to it. One measured law is held: the Aerojet platelet injector of the Space Shuttle orbital manoeuvring engine programme (NTRS 19770020235, Figure 106). Face temperatures were turned into fluxes with a 3-D conduction model there:
+The face sees recirculating gas and spray, so the chamber-wall correlation does not apply to it. One measured law is held: the Aerojet platelet injector of the Space Shuttle orbital manoeuvring engine programme ([@aerojet_ome_platelet], Figure 106). Face temperatures were turned into fluxes with a 3-D conduction model there:
 
 q_max / Pc = 0.0263 − 0.0075 (O/F), in Btu/(in² s) per psia, ±30 % (dashed lines of the figure). N₂O₄/MMH, 105 to 121 psia, core O/F 1.65 to 2.23.
 
-It is carried to another engine as a fraction of the Bartz flux on the barrel at the same wall temperature. For the 6000 lbf thruster (contraction ratio 2.05, wall 616 K) Bartz 1957 gives 4.4 MW/m² against 1.8 to 2.7 MW/m² on the face:
+It is carried to another engine as a fraction of the Bartz flux on the barrel at the same wall temperature. For the 6000 lbf thruster (contraction ratio 2.05, wall 616 K) [@bartz1957simple] gives 4.4 MW/m² against 1.8 to 2.7 MW/m² on the face:
 
 | | Fraction of the Bartz barrel flux |
 |---|---|
@@ -51,7 +59,7 @@ One fuel passage and its share of the face form a round cell: an annulus from th
 
 The fuel is at the jacket outlet temperature when it cools the chamber. Number and size of the passages come from the injector sizing.
 
-**Left out:** cooling by the oxidiser posts and by spray on the face (both lower the temperature), uneven element spacing and the rim beyond the outer row (both raise it), boiling behind the plate (flagged when the wetted side is above saturation), entry effects in short passages, and time. `face_time_constant` is the heat stored in the plate over the heat flow. A fire shorter than about three time constants does not reach the steady temperature.
+The model leaves out cooling by the oxidiser posts and by spray on the face, which would lower the temperature. It also leaves out uneven element spacing and the rim beyond the outer row, which would raise it. Boiling behind the plate is flagged when the wetted side is above saturation. Entry effects in short passages and time are not modelled. `face_time_constant` is the heat stored in the plate over the heat flow. A fire shorter than about three time constants does not reach the steady temperature.
 
 ## Results on the demo engine
 
@@ -81,6 +89,8 @@ Six elements leave 9 mm of plate between passage and cell edge, so an IN718 plat
 | Hand calculation of the hottest point: thin annular fin in Bessel functions | Ratio 1.00 to 1.03, lines up |
 | Hand calculation of the mean flux: Bartz at one mean temperature | Ratio 1.00, lines up |
 
-## Source
+The report was read at Table IV (page 77), section XI.F and Figures 105 and 106 (pages 267 to 269).
 
-Aerojet Liquid Rocket Company, *Space Shuttle Orbital Maneuvering Engine Platelet Injector Program*, final report 13133-F-1, NTRS 19770020235: Table IV (page 77), section XI.F and Figures 105 and 106 (pages 267 to 269).
+## References
+
+<!-- references -->

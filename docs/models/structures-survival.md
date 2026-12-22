@@ -6,7 +6,7 @@ facts:
   Known error: Not known. The formulas agree with hand calculations, and no chamber test is held
   Not covered: UNVALIDATED for printed IN718 chambers. Pressure surges when valves close are left out
   Used in: "[Structure stage](../guide/structure.md), `bsep run` with a `structures` block"
-  Code: "`bsep_sim/structures/survival.py`, `printed.py`, `creep.py`, tests in `tests/test_structures_survival.py`"
+  Code: "`bsep_sim/structures/survival.py`, `bsep_sim/structures/printed.py`, `bsep_sim/structures/creep.py`, `bsep_sim/structures/cyclic.py`, tests in `tests/test_structures_survival.py`"
 ---
 # Proof, burst, buckling and creep
 

@@ -5,7 +5,7 @@ facts:
   Gives: Prediction of one fire, map of safe settings, test plan, pre-fire sheet and comparison with a recorded fire
   Command line: "`bsep fire`, `bsep envelope`, `bsep plan`, `bsep compare-fire`"
   Known error: Wall and coolant temperatures are UNVALIDATED for your engine until one of its fires has been compared
-  Code: "`bsep_sim/engine/hardware.py`, `bsep_sim/engine/offdesign.py`, tests in `tests/test_offdesign.py`"
+  Code: "`bsep_sim/engine/hardware.py`, `bsep_sim/engine/offdesign.py`, `bsep_sim/data/ael.py`, `bsep_sim/data/reduce.py`, tests in `tests/test_offdesign.py`"
 ---
 # Test mode
 

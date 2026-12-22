@@ -1,10 +1,18 @@
+---
+stage: cooling
+facts:
+  Predicts: Wall temperature or char depth of a chamber without a jacket, for a short fire
+  features: [E24]
+  Known error: Not known. No wall temperature or char depth of a chamber near this size and pressure is held
+  Not covered: UNVALIDATED. Start-up, thermal stress, oxidation and throat erosion are left out
+  Command line: "`bsep uncooled`"
+  Code: "`bsep_sim/heat/uncooled.py`, tests in `tests/test_heat_uncooled.py`"
+---
 # Chambers without a jacket for short fires
 
 Heat-sink, radiation-cooled, ablative and film-only chambers on the same engine and gas side as the cooled design.
 
-**Code:** `bsep_sim/heat/uncooled.py`. **Tests:** `tests/test_heat_uncooled.py`. **Hand calculations:** `bsep handcalc CONFIG`, group "Chamber without a jacket".
-
-**Status: UNVALIDATED.** No wall temperature or char depth of a chamber near this size and pressure is held. The gas side carries the known errors of [Bartz](heat-gas-side.md).
+The gas side carries the known errors of [Bartz](heat-gas-side.md). The hand calculations are in `bsep handcalc CONFIG`, group "Chamber without a jacket".
 
 ## Use
 
@@ -34,11 +42,13 @@ The app task is `uncooled_chamber`. A film-only chamber is the heat sink with a 
 |---|---|
 | Heat sink | Radial transient conduction at each station: 24 cylindrical finite volumes, k(T) and c_p(T), implicit in time. The full heat flux acts from t = 0. The outer surface is insulated, or radiates when an emissivity is given |
 | Radiation-cooled | Steady balance: heat flux on the bore = ε σ (T_o⁴ − T_amb⁴) on the outer surface, with the conduction drop through the wall |
-| Ablative | Char depth of silica-phenolic, NASA SP-125 equation 4-36, with the constants of its sample calculation 4-6 |
+| Ablative | Char depth of silica-phenolic, [@huzel1967design] equation 4-36, with the constants of its sample calculation 4-6 |
 
-Char depth: a = c [2 k t/(R_r R_v C_p ρ) · ln(1 + R_r R_v C_p (T_aw − T_d)/L_p)]^½ (p_c/100 psia)^0.4, with c = 1.05, R_r = 0.3, R_v = 0.41, C_p = 0.38 Btu/(lb °F), ρ = 0.061 lb/in³, k = 9.8×10⁻⁶ Btu/(in² s °F/in), L_p = 686 Btu/lb, T_d = 1460 °R. SP-125 found it to agree closely with firings of such chambers. It holds for the chamber and throat. The code uses it at every station.
+Char depth: a = c [2 k t/(R_r R_v C_p ρ) · ln(1 + R_r R_v C_p (T_aw − T_d)/L_p)]^½ (p_c/100 psia)^0.4.
 
-**Left out:** conduction along the wall, start-up, thermal stress, oxidation, erosion of the throat (SP-125 gives 1.3 to 13 μm/s below 150 psia, listed as `unc_erosion_low` and `_high`), other ablative materials, throat inserts.
+The constants are c = 1.05, R_r = 0.3, R_v = 0.41, C_p = 0.38 Btu/(lb °F), ρ = 0.061 lb/in³, k = 9.8×10⁻⁶ Btu/(in² s °F/in), L_p = 686 Btu/lb, T_d = 1460 °R. SP-125 found it to agree closely with firings of such chambers. It holds for the chamber and throat. The code uses it at every station.
+
+These are left out: conduction along the wall, start-up, thermal stress, oxidation, erosion of the throat (SP-125 gives 1.3 to 13 μm/s below 150 psia, listed as `unc_erosion_low` and `_high`), other ablative materials, throat inserts.
 
 ## Results on the demo engine
 
@@ -70,6 +80,8 @@ At this pressure a copper heat sink carries a fire of one to two seconds, a radi
 | Hand calculation of the heat sink: plane-wall series with one factor for the cylinder | Ratio 1.07 for copper and 1.03 for IN718, inside the 8 % band |
 | Hand calculation of the radiation-cooled wall and of the char depth in SI units | Ratio 1.00 and 1.00 |
 
-## Source
+Equation 4-36 is on printed pages 118 to 120 and was read from the page image.
 
-D. K. Huzel and D. H. Huang, NASA SP-125, 1967 (NTRS 19710019929), printed pages 118 to 120. Equation 4-36 was read from the page image.
+## References
+
+<!-- references -->

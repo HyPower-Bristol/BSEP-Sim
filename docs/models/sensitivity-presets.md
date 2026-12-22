@@ -2,7 +2,7 @@
 facts:
   Gives: How much each input matters, a design scaled to another size, the performance of an existing injector on a new engine, and a one-page datasheet
   Command line: "`bsep sensitivity`, `bsep preset`, `bsep datasheet`"
-  Code: "`bsep_sim/optimise/sensitivity.py`, `bsep_sim/engine/presets.py`, `bsep_sim/report/datasheet.py`"
+  Code: "`bsep_sim/optimise/sensitivity.py`, `bsep_sim/engine/presets.py`, `bsep_sim/report/datasheet.py`, `bsep_sim/optimise/metrics.py`"
 ---
 # Sensitivity, presets and datasheet
 

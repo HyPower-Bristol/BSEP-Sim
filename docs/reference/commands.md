@@ -153,8 +153,43 @@ bsep feed CONFIG [options]
 | `--burn S` | Burn time for the sizes and the burn march (default 5) |  |
 | `--no-march` | Budget and sizes only |  |
 | `--transient start\|stop\|both` | Also run the start or stop with pressure waves in the lines |  |
+| `--sequence` | Also plan the test order: purge, chill-down, start, stop and purge |  |
 | `--gas-model adiabatic\|isothermal` | Override the heat-exchange limit of the gas |  |
 | `-o, --out OUT` | Folder for feed.json and feed_burn.csv (default runs/&lt;name>_feed) |  |
+
+### bsep igniter
+
+Igniter: torch size, spark ignition margin, heat given to the engine flow, start timing.
+
+```bash
+bsep igniter CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--igniter FILE.yaml` | Igniter file (default: the config's igniter block) |  |
+| `--example` | Use the made-up torch of the demo engine |  |
+| `--start` | Also run the engine start on its feed lines with this igniter (needs a feed_system block with valve times) |  |
+| `--feed-example` | Use the made-up feed system of the demo engine for --start |  |
+| `-o, --out OUT` | Folder for igniter.json (default runs/&lt;name>_igniter) |  |
+
+### bsep manifold
+
+Jacket ring manifold: the smallest tapered or constant ring that keeps the channel flows even.
+
+```bash
+bsep manifold CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--ring inlet\|outlet` | Ring to size, the one at the inlet or the one at the outlet of the jacket |  |
+| `--target PCT` | Largest (max - min) / mean of the channel flows, % (default 2) |  |
+| `--side-max MM` | Largest side of the square section (default 15) |  |
+| `--side-min MM` | Smallest side (default 1.5) |  |
+| `--ports-max PORTS_MAX` | Size rings with 1 port up to this many (default 2) |  |
+| `--shape PORT_MM END_MM PORTS` | Check this ring and do no search |  |
+| `-o, --out OUT` | Folder for manifold.json and ring_section.csv (default runs/&lt;name>_manifold) |  |
 
 ### bsep mass
 
@@ -279,6 +314,7 @@ bsep transient CONFIG [options]
 |---|---|---|
 | `-o, --out OUT` | Run folder (default runs/&lt;name>_transient) |  |
 | `--stress` | Also the structures screen at each start-up snapshot |  |
+| `--soak S` | Also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops |  |
 | `--profile FILE.csv` | User-drawn profile: CSV with a header of t and any of pc, fuel, ox (fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s. Replaces the config's profile (other transient settings kept) |  |
 
 ### bsep shutdown
@@ -314,6 +350,51 @@ bsep tc CONFIG [options]
 | `--pair D1_MM T1_K D2_MM T2_K` | Infer T_wg and q from two liner readings |  |
 | `--tau S` | Junction time constant: run the transient and report the lagged reading |  |
 | `--closeout-node` | --tau: use the closeout node instead of a liner depth |  |
+
+### bsep gas
+
+Combustion products (mole fractions) at chamber, throat and exit, chamber Mach number, freeze point against frozen and equilibrium flow.
+
+```bash
+bsep gas CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--freeze EPS` | Also the performance for these freeze area ratios (1 = throat) |  |
+| `-o, --out OUT` | CSV path of the mole fractions |  |
+
+### bsep uncooled
+
+The chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall.
+
+```bash
+bsep uncooled CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Its cooling block is left out. Its uncooled block is used when there is one | |
+| `--concept heat_sink\|radiation\|ablative` | How the wall survives the fire |  |
+| `--thickness MM` | One wall thickness |  |
+| `--material MATERIAL` | Liner condition name (default the config's liner) |  |
+| `--burn S` | Length of each fire, s |  |
+| `--emissivity EMISSIVITY` | Emissivity of the outer surface, needed for radiation |  |
+| `--T-limit K` | Highest wall temperature allowed. Left out, it is the end of the conductivity data |  |
+| `-o, --out OUT` | CSV path of the wall along the axis |  |
+
+### bsep rules
+
+Sizing checks against published rules of thumb: injector drop, L\*, stay time, contraction, angles, coolant Re.
+
+```bash
+bsep rules CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--no-jacket` | Skip the cooling march (and its rows) |  |
+| `-o, --out OUT` | CSV path |  |
 
 ## Studies
 
@@ -402,6 +483,25 @@ Design presets: resize only. Reuse the injector.
 ```bash
 bsep preset PRESET
 ```
+
+### bsep propellants
+
+Propellant pairs side by side at their best O/F: Isp, c\*, Tc, densities.
+
+```bash
+bsep propellants CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `CONFIG` | Take Pc, area ratio, ambient pressure and a user-defined propellant from this config | |
+| `--pairs OX/FUEL` | For example LOX/IPA N2O/ETHANOL LOX/ETHANOL:w=0.1 (default: all six pairs) |  |
+| `--pc PC` | Bar (default 40, or the config) |  |
+| `--eps EPS` | Area ratio (default 6, or the config) |  |
+| `--of OF` | One O/F for every pair in place of the best one |  |
+| `--basis isp_amb\|isp_vac\|cstar` | What the best O/F maximises | `isp_amb` |
+| `--frozen` | Hold the composition of the chamber through the nozzle |  |
+| `-o, --out OUT` | CSV path |  |
 
 ## Test a finished engine
 

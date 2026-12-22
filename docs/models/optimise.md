@@ -4,7 +4,7 @@ facts:
   Gives: The best design, a trade-off between two goals, a map over two inputs, or the value that reaches a target
   Command line: "`bsep optimise`, `bsep trade`, `bsep sweep`"
   Known error: The best design is the best one of the model. A gain smaller than the error of the model means nothing
-  Code: "`bsep_sim/optimise/`, tests in `tests/test_optimise.py`"
+  Code: "`bsep_sim/optimise/problem.py`, `bsep_sim/optimise/sweeps.py`, `bsep_sim/optimise/macros.py`, tests in `tests/test_optimise.py`"
 moved:
   example-on-the-demo-engine: [study-2-wall-temperature-against-delivered-isp-over-pc-and-of, study-3-thrust-and-contraction-ratio-bsep-trade]
 ---

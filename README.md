@@ -36,21 +36,21 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
 | CFD and FEA | 0 | 2 | 0 | 3 | 2 |
-| Cooling and thermal | 1 | 7 | 7 | 5 | 1 |
+| Cooling and thermal | 1 | 7 | 9 | 4 | 0 |
 | Cross-cutting | 0 | 1 | 10 | 12 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
-| Engine designer: sizing, contour, performance | 0 | 8 | 5 | 4 | 8 |
+| Engine designer: sizing, contour, performance | 0 | 12 | 5 | 3 | 5 |
 | Injector and stability | 1 | 4 | 4 | 3 | 1 |
-| Learning and basic performance | 0 | 4 | 6 | 3 | 5 |
+| Learning and basic performance | 0 | 5 | 7 | 4 | 2 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
 | Reports, review, sponsor | 0 | 0 | 7 | 2 | 1 |
 | Structures and life | 0 | 4 | 3 | 8 | 2 |
-| Test day (fixed hardware) | 0 | 6 | 7 | 5 | 2 |
+| Test day (fixed hardware) | 0 | 6 | 9 | 4 | 1 |
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
 | tools/ scripts that should become features | 1 | 2 | 2 | 5 | 0 |
-| **All** | **3** | **50** | **98** | **72** | **38** |
+| **All** | **3** | **55** | **103** | **70** | **30** |
 <!-- status:end -->
 
 ## Install

@@ -3,7 +3,7 @@ facts:
   Gives: One HTML file with every result, chart, check, warning and input of a design, and the data behind them
   Command line: "`bsep report`, `bsep datasheet`"
   Time: About a minute, or a few seconds with `--quick`
-  Code: "`bsep_sim/report/`, `bsep_sim/engine/band.py`"
+  Code: "`bsep_sim/report/`, `bsep_sim/engine/band.py`, `bsep_sim/engine/provenance.py`, `bsep_sim/injector/design.py`"
 ---
 # Design report
 

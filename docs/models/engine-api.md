@@ -2,7 +2,7 @@
 facts:
   Gives: The Python interface, and the order in which a design is calculated
   Command line: "[All commands](../reference/commands.md)"
-  Code: "`bsep_sim/engine/analysis.py`, `bsep_sim/engine/io.py`, tests in `tests/test_engine_api.py`"
+  Code: "`bsep_sim/engine/analysis.py`, `bsep_sim/engine/io.py`, `bsep_sim/engine/config.py`, tests in `tests/test_engine_api.py`"
 moved:
   run-a-design-from-python: [use, tests]
   the-app: [ui]
@@ -55,6 +55,14 @@ An unknown field or a value of the wrong kind is refused with the name of the fi
 7. The limits of the materials and of the propellants are checked.
 8. The [stress and life](structures-chamber.md) of the wall are worked out.
 9. If the design has a `losses` block, the [losses](nozzle-losses.md) are taken off the specific impulse.
+
+| Step | Module |
+|---|---|
+| Fields and limits of a design | `bsep_sim/engine/config.py`, `bsep_sim/flight/config.py` |
+| Thrust, flow and throat | `bsep_sim/nozzle/performance.py` |
+| Contour | `bsep_sim/geometry/contour.py` |
+| Stress at each station | `bsep_sim/structures/station.py`, `bsep_sim/structures/life.py` |
+| Band of errors seen on other engines | `bsep_sim/engine/band.py` |
 
 A cooling circuit can cover part of the engine, and several can use different coolants. The layout `single` is one pass. `up_and_back` sends the coolant through half the channels and returns it through the others.
 

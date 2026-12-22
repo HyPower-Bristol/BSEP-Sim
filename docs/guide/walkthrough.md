@@ -87,7 +87,7 @@ The model behind these numbers over-predicted the coolant temperature rise of ev
 
 ## 5. Structure, injector, feed and make
 
-Go through the next four stages with **Next**. Igniter has no calculation yet.
+Go through the next four stages with **Next**. Igniter is empty until you add a torch, and nothing else in the design depends on it.
 
 <figure markdown>
 ![The list of checks on the Structure stage](../img/app/structure-checks.webp)

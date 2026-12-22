@@ -37,8 +37,14 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep injector` | sizes every type of injector element |
 | `bsep orifice` | sizes plain holes for any liquid or gas |
 | `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
+| `bsep manifold` | smallest jacket ring that keeps the channel flows even |
+| `bsep igniter` | torch size, spark margin, heat and start timing |
 | `bsep mass` | dry mass, volumes, fill and purge time |
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
+| `bsep rules` | sizing checks against published rules of thumb |
+| `bsep uncooled` | a chamber without a jacket for a short fire |
+| `bsep gas` | combustion products and freeze point along the nozzle |
+| `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |

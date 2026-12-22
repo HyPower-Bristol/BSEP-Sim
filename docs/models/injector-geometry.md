@@ -3,7 +3,7 @@ stage: injector
 facts:
   Gives: The finished injector as one block of data for CAD, and a way to use an injector that was designed or measured elsewhere
   Command line: "`bsep injector`. Config `injector.external`"
-  Code: "`bsep_sim/injector/geometry.py`, `bsep_sim/injector/external.py`, tests in `tests/test_injector_geometry.py`"
+  Code: "`bsep_sim/injector/geometry.py`, `bsep_sim/injector/external.py`, `bsep_sim/injector/drawing.py`, tests in `tests/test_injector_geometry.py`"
 ---
 # Finished injectors and output
 
