@@ -90,8 +90,7 @@ for k, (pc, dc) in enumerate(zip(h67, pl)):
     d = sp.simplify(pc - dc)
     print(f'  Eq 67 c{k+2}: {"MATCH" if d == 0 else "DIFFERS: " + str(sp.factor(d))}   derived = {sp.factor(dc)}')
 for R in (Q(10, 3), 5, 10):
-    vals = [float(sp.Integer(1)*(g+1)*sum(sp.sympify(pl[j]) * Q(1)/sp.nsimplify(R)**(j+2) for j in range(i+1))).subs(g, 1.4) if False else
-            float(((g+1)*sum(sp.sympify(pl[j])/sp.Rational(R)**(j+2) for j in range(i+1))).subs(g, Q(7, 5))) for i in range(3)]
+    vals = [float(((g+1)*sum(sp.sympify(pl[j])/sp.Rational(R)**(j+2) for j in range(i+1))).subs(g, Q(7, 5))) for i in range(3)]
     print(f'  Table 2, R={float(R):.4f}, g=1.4: one/two/three terms (derived) = ' + ' / '.join(f'{v:.6f}' for v in vals))
 print('  Table 2 printed: R=10/3: 0.0024/0.0016/0.0019; R=5: 0.00107/0.00083/0.00089; R=10: 0.000267/0.000237/0.000241')
 plu = pk['planar_R']['us']

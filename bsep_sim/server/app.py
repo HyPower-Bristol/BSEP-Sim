@@ -245,6 +245,18 @@ def create_app(workers=2, warm=True) -> FastAPI:
     async def upload(request: Request, name: str = ""):
         return JSON(store.save_upload(name, await request.body()))
 
+    @app.post("/api/upload/vehicle")
+    async def upload_vehicle(request: Request):
+        """An OpenRocket or RASAero file put into the flight config sent with it (JSON: name, data in base64, flight)."""
+        from starlette.concurrency import run_in_threadpool
+        from bsep_sim.server.st_vehicle import import_vehicle
+        raw = await request.body()
+        try:
+            d = json.loads(raw)
+        except ValueError as e:
+            raise inputs.InputError("the request is not JSON") from e
+        return JSON(await run_in_threadpool(import_vehicle, d if isinstance(d, dict) else {}))
+
     @app.delete("/api/designs/{name}")
     async def trash(name: str):
         return JSON(store.trash_design(name))
@@ -486,7 +498,16 @@ def _warm():
 
 def _export_geometry(cfg, fmt, what):
     from bsep_sim.geometry import export
-    res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)))
+    if what == "contour_displaced":
+        from bsep_sim.nozzle.losses import displaced_contour
+        if cfg.losses is None or not cfg.losses.boundary_layer:
+            raise inputs.InputError([dict(path="losses", message="the design has no boundary-layer loss to take the displacement from")])
+        res = compute.an.analyze(cfg.model_copy(update=dict(structures=None, transient=None, injector=None, injector_face=None, losses=cfg.losses.model_copy(update=dict(kinetics=False)))))
+        if getattr(res, "boundary_layer", None) is None:
+            raise inputs.InputError([dict(path="what", message="no boundary layer worked out: the nozzle is separated at this point")])
+        res.contour, what = displaced_contour(res.contour, res.boundary_layer), "contour"
+    else:
+        res = compute.an.analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None, injector_face=None)))
     chs = [compute.an.build_channels(k, res.contour) for k in (cfg.cooling or [])]
     if fmt == "dxf":
         import numpy as np
@@ -505,15 +526,16 @@ def _export_geometry(cfg, fmt, what):
         k = cfg.cooling[0]
         rows = export.channel_rows(res.contour, chs[0], *sorted((compute.an._where(k.x_from, res.contour), compute.an._where(k.x_to, res.contour))))
     else:
-        raise inputs.InputError([dict(path="what", message="one of contour, channels, stations")])
+        raise inputs.InputError([dict(path="what", message="one of contour, contour_displaced, channels, stations")])
     return _csv_text(rows)
 
 
 def _csv_text(rows):
+    from bsep_sim.textio import csv_row
     buf = io.StringIO()
     w = csv.DictWriter(buf, list(rows[0]))
     w.writeheader()
-    w.writerows(clean(rows))
+    w.writerows(map(csv_row, clean(rows)))
     return buf.getvalue()
 
 

@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 STATUS_CLASS = {"input": "info", "cross-checked": "ok", "validated": "ok", "UNVALIDATED": "warn"}
-CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info"}
+CHECK_CLASS = {"inside": "ok", "OUTSIDE": "bad", "above": "warn", "n/a": "info", "none": "info", "NOT": "warn"}
 LEGEND = ("input: set by the config or computed from its values by geometry.  cross-checked: a hand calculation lines up (bsep handcalc), no measurement.  "
           "validated: compared with a measurement of this engine, residual stated (none yet).  UNVALIDATED: model result with no such comparison.")
 
@@ -44,8 +44,8 @@ class Datasheet:
 
 
 def _bare_job(cfg):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     from bsep_sim.engine.analysis import analyze
     return analyze(cfg.model_copy(update=dict(deposit=None)))
 
@@ -69,6 +69,16 @@ def _limits(cfg):
         if isinstance(v, dict):
             prof[k] = {**prof.get(k, {}), **v}
     return lim, prof, notes
+
+
+def coolant_range(res):
+    """(lowest Reynolds number, range of the correlations used, 'NOT CHECKED ...' or None) of the coolant side, for the datasheet and the report."""
+    from bsep_sim.engine.analysis import RE_NAME, RE_RANGE
+    sm = res.summary
+    crit = ", ".join(f">= {RE_RANGE[k]:.0f} ({RE_NAME[k]})" for k in sorted({c["cfg"].correlation for c in res.circuits}))
+    n = int(sm["coolant_not_checked_stations"])
+    why = None if not n else f"NOT CHECKED at {n} of {int(sm['coolant_stations'])} stations" + (", the hottest point is one" if sm["coolant_not_checked_at_hottest"] else "")
+    return f"{sm['coolant_Re_min']:.0f}", crit, why
 
 
 def _lim(v, lo=None, hi=None, unit="", scale=1.0, ok_label="inside"):
@@ -173,20 +183,32 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         lim_h, lim_c = lim.T_wg_limit, lim.T_wg_caution
         tw = sm["T_wg_max"]
         has_dep = cfg.deposit is not None
+        from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO, section_value
 
-        def wall_row(label, v, extra):
+        def wall_row(label, v, extra, of=res):
             lt, ck = _lim(v, hi=lim_h, unit="K")
             if lim_h is None:
                 lt, ck = "no hard limit held", "n/a"
             elif lim_c is not None and v > lim_c and ck.startswith("inside"):
                 ck = ck + f"; above caution {lim_c:.0f} K"
+            two, one_d = section_value(of)
+            if ck.startswith("inside") and two is not None and two > lim_h:
+                ck = f"OUTSIDE by {_g(two - lim_h, 3)} K in the 2-D section"
+            elif ck.startswith("inside") and one_d and lim_h - v < ONE_D_LOW:
+                ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low ({ONE_D_LOW_DEMO:.0f} K on the demo engine, {ONE_D_LOW:.0f} K on the LOX/methane example, no bound for other designs)"
+            if two is not None:
+                extra += f"; 2-D wall section {_g(two)} K"
             add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)
         if has_dep:
             wall_row(f"Peak hot-wall T, WITH the assumed {cfg.deposit.thickness * 1e6:.0f} um silica layer", tw, f"1-D march, gas side {gas[:60]}; layer assumed")
             if bare is not None:
-                wall_row("Peak hot-wall T, bare wall, NO silica layer", bare.summary["T_wg_max"], "same model, deposit block removed")
+                wall_row("Peak hot-wall T, bare wall, NO silica layer", bare.summary["T_wg_max"], "same model, deposit block removed", bare)
         else:
             wall_row("Peak hot-wall T (no silica layer in this design)", tw, f"1-D march, gas side {gas[:60]}")
+        if "coolant_Re_min" in sm:
+            v, crit, n = coolant_range(res)
+            add("Thermal", "Coolant Reynolds number, lowest", v, "-", "UNVALIDATED", crit, n or "inside at every station", f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm; range: NACA Report 1020 for Dittus-Boelter"
+                if "Dittus" in crit else f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm; range: the held oxygen tests")
         tout = metric("T_coolant_out_K")
         lt = lim.source.get("T_coolant_out_limit", "none held")
         add("Thermal", "Coolant outlet temperature", _g(tout), "K", "UNVALIDATED", "none held" if lim.T_coolant_out_limit is None else f"<= {lim.T_coolant_out_limit:.0f} K", "n/a",

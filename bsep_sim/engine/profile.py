@@ -61,6 +61,9 @@ def check_columns(cols):
             raise ValueError(f"transient table: column {k!r} has a non-finite value")
     if not np.all(np.diff(t) > 0):
         raise ValueError("transient table: t must increase strictly")
+    from bsep_sim.engine.config import MAX_TIME
+    if t[-1] - t[0] > MAX_TIME:
+        raise ValueError(f"transient table: longer than {MAX_TIME:g} s")
     groups = {}
     for k in c:
         if k == "t":
@@ -102,7 +105,7 @@ def read_csv(source):
     return check_columns(cols)
 
 
-def resolve(cols, pc_nominal, mdot_fuel, mdot_ox, of_nominal=None):
+def resolve(cols, pc_nominal, mdot_fuel, mdot_ox):
     """(tt, {"pc", "fuel", "ox"} fractions of nominal on the 5 ms grid, notes). Nominal values from the engine."""
     c = check_columns(cols)
     t = np.asarray(c["t"])

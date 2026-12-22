@@ -1,0 +1,11 @@
+# Throat heat flux of the NASA TP-2862 calorimeter, W/m2: measured, Bartz with a clean wall, and with the soot layer inferred on the chamber of NASA TM-88805.
+# Written by tools/check_copper_chamber.py. scored = 0: the chamber burned through after one second.
+of,measured,clean,sooted,scored
+2.386,3.18e+07,4.55404e+07,1.60578e+07,1
+2.626,3.83e+07,4.53877e+07,1.62005e+07,1
+2.664,3.38e+07,4.53253e+07,1.62056e+07,1
+2.795,4.2e+07,4.50602e+07,1.61989e+07,1
+2.86,3.78e+07,4.49066e+07,1.61843e+07,1
+2.99,3.92e+07,4.45692e+07,1.61386e+07,1
+3.006,4.6e+07,4.45255e+07,1.61317e+07,1
+3.324,7.95e+07,8.03904e+07,2.04198e+07,0

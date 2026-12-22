@@ -29,7 +29,7 @@
   { const g = SS.TREE.find(x => x.stage === 'injector'); if (g && !g.kids.some(k => k.id === '6.5')) g.kids.push({ id: '6.5', label: 'Orifice calculator', sec: 'sec-orifice' }, { id: '6.6', label: 'Sheets and recess', sec: 'sec-sheets' }, { id: '6.7', label: 'Face layout', sec: 'sec-face' }, { id: '6.8', label: 'c* efficiency', sec: 'sec-cstar' }, { id: '6.9', label: 'Gas at the wall', sec: 'sec-wallgas' }); }
   kid('feed', '7.1', { sec: 'sec-budget' }); kid('feed', '7.2', { sec: 'sec-tanks' });
   kid('vehicle', '10.1', { sec: 'sec-veh' }); kid('vehicle', '10.2', { sec: 'sec-flight' });
-  { const g = SS.TREE.find(x => x.stage === 'nozzle'); if (g && !g.kids.some(k => k.id === '2.7')) g.kids.push({ id: '2.7', label: 'Extension and swap', sec: 'sec-ext' }); }
+  { const g = SS.TREE.find(x => x.stage === 'nozzle'); if (g && !g.kids.some(k => k.id === '2.7')) g.kids.push({ id: '2.7', label: 'Cut-back and swap', sec: 'sec-ext' }); }
 
   /* ---------- inspector rows by propellant ---------- */
   const R = (k, lab, path, o) => Object.assign({ k, lab, path, kind: '', wk: 'injector' }, o);

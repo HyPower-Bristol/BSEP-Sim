@@ -101,6 +101,11 @@
     window.__ct.done = true;
   };
 
+  /* cards in view that hold a title and nothing else */
+  const blankCards = () => [...document.querySelectorAll('#body [id^="sec-"]')].filter(c => c.offsetParent && c.querySelector(':scope > .cap')).filter(c => {
+    const body = [...c.children].filter(e => !e.classList.contains('cap')); return !body.some(e => e.offsetParent && (e.innerText.trim() || e.querySelector('svg,canvas,input,select,button')));
+  }).map(c => c.id);
+
   /* every tree row of the given tabs (Model, Studies, Results, Test, and 'Test, frozen' with a frozen copy open) opens without an error and leaves a page on screen */
   window.__pages = async names => {
     const nodes = [], rows = () => [...document.querySelectorAll('#tree .n')], tab = name => { const b = document.getElementById('tab' + name); if (b && !b.disabled) b.click(); };
@@ -118,6 +123,9 @@
         if (name === 'Model' && /^\d+\.\d+$/.test(id)) {
           if (!location.hash.endsWith('node=' + id)) note('ADDRESS is ' + location.hash);
 if (document.querySelector('#body').innerText.trim().length < 40 && !document.querySelector('#inpcol tr[data-r]')) note('BRANCH shows nothing');
+          if (window.scrollY > 0) note('BRANCH does not open at the top');
+          let empty = blankCards(); for (let i = 0; i < 80 && (empty.length || document.querySelector('#body .skelw')); i++) { await sleep(100); empty = blankCards(); }
+          if (empty.length && !document.querySelector('.skelw')) note('BRANCH shows a card with only its title: ' + empty);
           const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
         }
         nodes.push(name + ': ' + label);

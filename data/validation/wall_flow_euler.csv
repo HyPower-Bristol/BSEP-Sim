@@ -1,0 +1,12 @@
+# bsep_sim.cfd.euler2d, fine grid, against rao.wall_flow. gamma 1.2115, throat arc 1.5 upstream, parabola angles from Rao's chart. Written by tools/validate_wall_flow.py
+wall,area_ratio,length_fraction,lambda_euler,lambda_net,lambda_sp125,note
+cone,6.0,1.0,0.98440,0.98447,,
+parabola,5.0,0.7,0.96789,0.96844,,
+parabola,8.0,0.8,0.98541,0.98596,,
+parabola,8.0,1.0,0.99442,,0.9915,the characteristics close only to 0.9% (likely a shock from the wall)
+parabola,15.0,0.8,0.98910,0.98957,,
+parabola,15.0,1.0,0.99564,,0.9915,characteristic net left the supersonic range
+parabola,6.0,0.85,0.98648,0.98695,0.9900,
+parabola,20.0,0.85,0.99239,0.99281,0.9900,
+parabola,10.0,0.6,0.96181,0.96245,0.9620,
+parabola,20.0,0.6,0.96914,0.96983,0.9670,

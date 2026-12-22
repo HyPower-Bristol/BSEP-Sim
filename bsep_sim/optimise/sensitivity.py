@@ -161,8 +161,8 @@ class SensitivityResult:
 
 
 def _job(args):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     d, regen, ipa, outs = args
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.engine.config import EngineConfig

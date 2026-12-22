@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" font-family="Helvetica Neue,Arial,sans-serif"><title>Median ratio of predicted to measured heat flux along the nozzle, by pressure</title>
+<path d="M54.0,260.0L630.0,260.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="264.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.5</text>
+<path d="M54.0,213.2L630.0,213.2" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="217.2" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">1</text>
+<path d="M54.0,166.4L630.0,166.4" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="170.4" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">1.5</text>
+<path d="M54.0,119.6L630.0,119.6" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="123.6" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">2</text>
+<path d="M54.0,72.8L630.0,72.8" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="76.8" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">2.5</text>
+<path d="M54.0,26.0L630.0,26.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="46.0" y="30.0" text-anchor="end" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">3</text>
+<path d="M54.0,260.0L630.0,260.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<path d="M121.0,260.0L121.0,264.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="121.0" y="277.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.2</text>
+<path d="M254.9,260.0L254.9,264.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="254.9" y="277.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.4</text>
+<path d="M388.9,260.0L388.9,264.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="388.9" y="277.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.6</text>
+<path d="M522.8,260.0L522.8,264.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<text x="522.8" y="277.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11px;font-weight:400">0.8</text>
+<text x="342.0" y="295.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Axial position, fraction of the nozzle length</text>
+<text x="2.0" y="12.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">Predicted / measured heat flux</text>
+<path d="M76.1,204.2L123.7,178.2L171.9,151.4L212.1,122.2L244.9,116.2L274.4,103.3L301.1,96.1L329.9,77.1L370.8,24.3L390.9,41.7L411.7,78.4L431.7,59.0L451.2,44.5L467.2,107.3L489.3,128.1L510.8,120.2L539.6,147.8L565.7,159.8L593.2,134.1L615.3,157.9" style="fill:none;stroke:var(--s1,#257de0);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="76.1" cy="204.2" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="123.7" cy="178.2" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="171.9" cy="151.4" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="212.1" cy="122.2" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="244.9" cy="116.2" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="274.4" cy="103.3" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="301.1" cy="96.1" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="329.9" cy="77.1" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="370.8" cy="24.3" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="390.9" cy="41.7" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="411.7" cy="78.4" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="431.7" cy="59.0" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="451.2" cy="44.5" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="467.2" cy="107.3" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="489.3" cy="128.1" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="510.8" cy="120.2" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="539.6" cy="147.8" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="565.7" cy="159.8" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="593.2" cy="134.1" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="615.3" cy="157.9" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M76.1,195.0L123.7,172.5L171.9,145.8L212.1,149.9L244.9,173.3L274.4,169.5L301.1,179.7L329.9,176.6L370.8,168.3L390.9,134.9L411.7,127.9L431.7,133.1L451.2,109.0L467.2,125.1L489.3,144.8L510.8,129.2L539.6,139.9L565.7,166.6L593.2,132.8L615.3,151.2" style="fill:none;stroke:var(--s2,#f47230);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="76.1" cy="195.0" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="123.7" cy="172.5" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="171.9" cy="145.8" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="212.1" cy="149.9" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="244.9" cy="173.3" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="274.4" cy="169.5" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="301.1" cy="179.7" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="329.9" cy="176.6" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="370.8" cy="168.3" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="390.9" cy="134.9" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="411.7" cy="127.9" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="431.7" cy="133.1" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="451.2" cy="109.0" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="467.2" cy="125.1" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="489.3" cy="144.8" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="510.8" cy="129.2" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="539.6" cy="139.9" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="565.7" cy="166.6" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="593.2" cy="132.8" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="615.3" cy="151.2" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M76.1,194.2L123.7,193.0L171.9,200.6L212.1,196.8L244.9,197.2L274.4,201.1L301.1,191.5L329.9,188.5L370.8,175.3L390.9,121.7L411.7,131.4L431.7,131.4L451.2,95.0L467.2,134.7L489.3,148.6L510.8,125.9L539.6,149.2L565.7,170.7L593.2,129.9L615.3,160.0" style="fill:none;stroke:var(--s3,#00a884);stroke-width:1.75" stroke-linejoin="round"/>
+<circle cx="76.1" cy="194.2" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="123.7" cy="193.0" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="171.9" cy="200.6" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="212.1" cy="196.8" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="244.9" cy="197.2" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="274.4" cy="201.1" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="301.1" cy="191.5" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="329.9" cy="188.5" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="370.8" cy="175.3" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="390.9" cy="121.7" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="411.7" cy="131.4" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="431.7" cy="131.4" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="451.2" cy="95.0" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="467.2" cy="134.7" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="489.3" cy="148.6" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="510.8" cy="125.9" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="539.6" cy="149.2" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="565.7" cy="170.7" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="593.2" cy="129.9" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<circle cx="615.3" cy="160.0" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<path d="M54.0,213.2L630.0,213.2" style="fill:none;stroke:var(--ink2,#444);stroke-width:1.25;stroke-dasharray:5 4"/>
+<text x="60.0" y="228.2" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">prediction equals measurement</text>
+<path d="M644.0,34.0L660.0,34.0" style="fill:none;stroke:var(--s1,#257de0);stroke-width:1.75"/>
+<circle cx="652.0" cy="34.0" r="3" style="fill:var(--s1,#257de0);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="667.0" y="38.0" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">below 75 psia</text>
+<path d="M644.0,53.0L660.0,53.0" style="fill:none;stroke:var(--s2,#f47230);stroke-width:1.75"/>
+<circle cx="652.0" cy="53.0" r="3" style="fill:var(--s2,#f47230);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="667.0" y="57.0" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">75 to 150 psia</text>
+<path d="M644.0,72.0L660.0,72.0" style="fill:none;stroke:var(--s3,#00a884);stroke-width:1.75"/>
+<circle cx="652.0" cy="72.0" r="3" style="fill:var(--s3,#00a884);stroke:var(--surf,#fff);stroke-width:1"/>
+<text x="667.0" y="76.0" text-anchor="start" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">above 150 psia</text>
+</svg>

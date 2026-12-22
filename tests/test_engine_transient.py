@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import json
 import math
-from pathlib import Path
 
 import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
 
+from bsep_sim.textio import input_file
 from bsep_sim import cli
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig, Manifold, Transient
@@ -18,7 +18,7 @@ DEMO = "configs/demo_3kN_40bar.yaml"
 SUMMARY_KEYS = {"t_Twg95_s", "Twg_peak_K", "Twg_steady_K", "Twg_overshoot_K", "t_Tout95_s", "Tout_steady_K",
                 "closeout_mismatch_peak_K", "closeout_mismatch_steady_K", "superheat_time_s", "bulk_boiling_t_s",
                 "post_cutoff_Twc_max_K", "post_cutoff_Tb_max_K"}
-H5 = Path("data/r2s_drive/R2S-26/test_data/20260707_AEL_J1_IPSA/20260707-102.h5")
+H5 = input_file("data/r2s_drive/R2S-26/test_data/20260707_AEL_J1_IPSA/20260707-102.h5")
 
 
 def _cfg(transient=None, structures=True):
@@ -123,7 +123,7 @@ def test_short_burn_flagged():
     assert np.isnan(run.summary["t_Tout95_s"]) and any("burn too short for T_out" in f for f in run.flags)
 
 
-@pytest.mark.skipif(not H5.exists(), reason="AEL IPSA file not on this machine")
+@pytest.mark.needs_private_data
 def test_ael_profiles():
     tc = Transient(profile="ael", ael_file=str(H5))
     tt, p = analysis._ael_profiles(tc)
@@ -180,7 +180,7 @@ def test_cli_verify_missing(monkeypatch, capsys):
     assert "not available" in capsys.readouterr().err
 
 
-@pytest.mark.skipif(not H5.exists(), reason="AEL IPSA file not on this machine")
+@pytest.mark.needs_private_data
 def test_ael_transient_runs():
     res = analysis.analyze(_cfg(None, structures=False))
     run = analysis.transient(res, Transient(profile="ael", ael_file=str(H5), n_stations=20, t_after=1.0,

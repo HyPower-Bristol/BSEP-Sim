@@ -1,0 +1,20 @@
+# source: NTRS 19970012643 (Meyer, NASA TM-107426), PDF page 15 (printed p.13), Figures 4a and 4b. Nu_x/Nu_calc on the concave and convex faces of the two curved sections, Nu_calc = 0.023 Re^0.8 Pr^0.4 (Tw/Tb)^-0.3 (straight).
+# Read by eye from the page image as the lowest and highest symbol centre at each station, reading error about +-0.02. The figure does not say which symbol is which run, so only the spread is given.
+# Bend from x/dh 28 to 53 (TS3) and 48 to 94 (TS5). bend_fraction = distance into the bend over its length. Re range from Table 3 (19970012643_tables2_3_test_sections.csv).
+section,aspect_ratio,two_Rc_over_dh,Re_min,Re_max,x_over_dh,bend_fraction,face,ratio_low,ratio_high
+TS3,1,33,500000,1600000,34,0.24,concave,1.07,1.25
+TS3,1,33,500000,1600000,40,0.48,concave,1.20,1.40
+TS3,1,33,500000,1600000,46,0.72,concave,1.22,1.40
+TS3,1,33,500000,1600000,53,1.00,concave,1.30,1.48
+TS3,1,33,500000,1600000,34,0.24,convex,0.77,0.86
+TS3,1,33,500000,1600000,40,0.48,convex,0.71,0.81
+TS3,1,33,500000,1600000,46,0.72,convex,0.75,0.86
+TS3,1,33,500000,1600000,53,1.00,convex,0.72,0.89
+TS5,10,58,250000,900000,58,0.22,concave,0.99,1.15
+TS5,10,58,250000,900000,70,0.48,concave,1.09,1.29
+TS5,10,58,250000,900000,82,0.74,concave,1.23,1.42
+TS5,10,58,250000,900000,94,1.00,concave,1.25,1.48
+TS5,10,58,250000,900000,59,0.24,convex,0.79,0.99
+TS5,10,58,250000,900000,70,0.48,convex,0.80,0.98
+TS5,10,58,250000,900000,81,0.72,convex,0.82,1.05
+TS5,10,58,250000,900000,92,0.96,convex,0.79,1.01

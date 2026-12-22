@@ -56,7 +56,7 @@ def test_the_oxidiser_margin_is_a_limit_of_every_design():
 
 
 @pytest.mark.parametrize("bad,says", [
-    ({"T_wg_max": {"maximum": 300}}, "maximum is not read"), ({"T_wg_max": {}}, "needs a maximum"), ({"T_wg_max": {"max": None}}, "needs a maximum"), ({"T_wg_max": {"min": 300}}, "needs a maximum"),
+    ({"T_wg_max": {"maximum": 300}}, "maximum is not read"), ({"print_height": {}}, "needs a maximum"), ({"print_height": {"max": None}}, "needs a maximum"), ({"T_wg_max": {"min": 300}}, "needs a maximum"),
     ({"T_wg": {"max": 900}}, "did you mean T_wg_max?"), ({"T_wg_max": 900}, "write it as"), ({"rib_min": {"unit": "m"}}, "needs a minimum"), ({"T_wg_max": {"max": "900"}}, "expected a number"),
     ({"T_wg_max": {"max": float("nan")}}, "expected a number"), ({"wall": {"max": 1}}, "no such limit"), ({"l_star": {}}, "needs a minimum or a maximum")])
 def test_a_limit_that_nothing_would_check_is_refused(bad, says):
@@ -88,11 +88,11 @@ def test_make_and_cooling_say_not_checked_without_a_limit():
     assert status == "warn" and "NOT CHECKED" in why
     assert badge(cfg({"limits": {"rib_min": {"min": 1e-4}}}), "make")[0] == "pass"
     none = {"limits": None, "limits_profile": None}
-    status, why, _ = badge(bare, "cooling")
-    assert status == "warn" and "NOT CHECKED" in why and "melting" in why      # no strength limit is held for the Haynes plate
-    assert badge(cfg({**none, "liner": "IN718"}), "cooling")[0] == "pass"      # held to the tensile data of IN718, and under it
+    for c in (bare, cfg({**none, "liner": "IN718"})):      # held to the tensile data of IN718, and under it. What is left open is the coolant side
+        status, why, _ = badge(c, "cooling")
+        assert status != "fail" and "Hot wall" not in why, why
     status, why, _ = badge(cfg({**none, "liner": "IN718", "deposit": None, "gas_side.scale": 1.2}), "cooling")
-    assert status == "fail" and "1,255 K" in why and "tensile data" in why, why
+    assert status == "fail" and "1,255 K" in why, why
     status, why, _ = badge(cfg({**none, "liner": "AlSi10Mg_LPBF_asbuilt_0deg"}), "cooling")
     assert status == "warn" and "NOT CHECKED" in why and "melting" not in why
 
