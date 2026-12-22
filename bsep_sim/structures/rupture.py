@@ -15,11 +15,12 @@ from __future__ import annotations
 import csv
 import functools
 import math
-from pathlib import Path
 
 import numpy as np
 
-DATA = Path(__file__).resolve().parents[2] / "data" / "extracted" / "structures"
+from bsep_sim.textio import TABLES
+
+DATA = TABLES / "structures"
 C_LM = 20.0
 # highest temperature at which the parameter was tested against ruptures that were not used in the fit (Chen 2021, creep.py ANCHORS)
 IN718_T_TESTED = 1173.15

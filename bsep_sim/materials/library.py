@@ -1,6 +1,6 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Material library: every property table in data/extracted/materials and every liner condition, ready to list, preview and
+"""Material library: every property table in bsep_sim/tables/materials and every liner condition, ready to list, preview and
 plot against each other (docs/models/materials.md).
 
 Two kinds of entry share one form. A liner condition (materials/registry.py) can be chosen in a design. A table is one CSV file
@@ -29,7 +29,8 @@ _NAMES = (("thermal_conductivity", "k", {"W/(m K)": 1.0}), ("specific_heat", "cp
           ("elongation", "elongation", {"percent": 1.0}))
 _SKIP = ("_error", "_scatter", "NOT_USED", "_pure_Cu")
 FAMILIES = (("GRCop", "GRCop"), ("CuCrZr", "CuCrZr"), ("NARloy", "NARloy-Z"), ("OFHC", "Copper"), ("copper", "Copper"),
-            ("AlSi10Mg", "AlSi10Mg"), ("Haynes", "Haynes"), ("IN718", "IN718"))
+            ("AlSi10Mg", "AlSi10Mg"), ("Haynes", "Haynes"), ("IN718", "IN718"), ("c103", "Niobium C-103"), ("carbon_carbon", "Carbon-carbon"),
+            ("graphite", "Graphite"), ("ti6al4v", "Ti-6Al-4V"))
 KEY_PROPS = ("k", "yield", "uts", "E", "thermal_strain", "cp", "rho")
 MAX_COMPARE = 6
 
@@ -56,7 +57,7 @@ def _canonical(prop, unit):
 
 @functools.lru_cache(maxsize=1)
 def tables():
-    """{file stem: dict(props={key: {series label: dict(T, v, source, note)}}, sources)} of every CSV in data/extracted/materials."""
+    """{file stem: dict(props={key: {series label: dict(T, v, source, note)}}, sources)} of every CSV in bsep_sim/tables/materials."""
     out = {}
     for path in sorted(rg._DIR.glob("*.csv")):
         acc = {}

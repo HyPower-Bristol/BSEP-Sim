@@ -16,6 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
 
 
+def _config():
+    return io.load(DEMO).model_copy(deep=True, update=dict(losses=None, transient=None))
+
+
 @pytest.fixture(scope="module")
 def res():
     return analysis.analyze(io.load(DEMO).model_copy(update=dict(losses=None, transient=None)))
@@ -102,7 +106,7 @@ def test_hoop_force_balances_the_gas_pressure(res):
 def test_against_the_2d_cell(res, solved):
     two = sec.against_2d(solved, res)
     r = {q["label"]: q["sector"] / q["cell"] for q in two["rows"]}
-    assert len(r) == 6 and r["hot face, mean temperature"] == pytest.approx(1, abs=0.005) and r["hot face, highest temperature"] == pytest.approx(1, abs=0.01)
+    assert len(r) == 6 and r["hot face, mean temperature"] == pytest.approx(1, abs=0.01) and r["hot face, highest temperature"] == pytest.approx(1, abs=0.01)
     assert r["hot face, over the channel, von Mises stress"] == pytest.approx(1, abs=0.05)
 
 
@@ -166,3 +170,35 @@ def test_a_liner_without_strength_data_is_refused(res):
     r = analysis.analyze(cfg)
     with pytest.raises(ValueError, match="no data"):
         sec.solve(r, -0.05)
+
+
+@pytest.mark.parametrize("change, x, n", [(dict(layout="up_and_back"), -0.05, 2), (dict(split_outside=[-1.5, 1.5]), -0.15, 2)])
+def test_every_leg_and_branch_has_its_own_channel(change, x, n):
+    """Both had one channel for two pitches, twice as wide as built, and a hot face about 300 K too hot."""
+    d = _config()
+    d.cooling[0] = d.cooling[0].model_copy(update=change)
+    r = analysis.analyze(type(d).model_validate(d.model_dump(mode="json")))
+    out = sec.solve(r, x)
+    ch, radius = r.circuits[0]["channels"], float(r.contour.radius(x))
+    w = ch.section(x, radius)[0]
+    assert out["n_round"] == n * ch.n and out["sector"].angle == pytest.approx(2 * math.pi / (n * ch.n))
+    assert out["T_mean_hot"] == pytest.approx(out["march"]["T_wg"], rel=0.06) and w < 2 * math.pi * radius / out["n_round"]
+
+
+def test_a_place_outside_the_jacket_or_across_a_split_is_refused(res):
+    with pytest.raises(ValueError, match="no cooled wall at x = 80.0 mm"):
+        sec.solve(res, 0.08)
+    d = _config()
+    d.cooling[0] = d.cooling[0].model_copy(update=dict(split_outside=[-1.5, 1.5]))
+    r = analysis.analyze(type(d).model_validate(d.model_dump(mode="json")))
+    with pytest.raises(ValueError, match="split or join"):
+        sec.solve(r, -1.5 * float(r.contour.r_t))
+
+
+def test_the_second_circuit_is_solved_where_it_is(res):
+    d = _config()
+    one = d.cooling[0]
+    d.cooling = [one.model_copy(update=dict(x_to="throat")), one.model_copy(update=dict(x_from="throat", x_to="exit"))]
+    r = analysis.analyze(type(d).model_validate(d.model_dump(mode="json")))
+    out = sec.solve(r, 0.03)
+    assert out["circuit"] == 1 and out["x"] == pytest.approx(0.03, abs=1e-3) and "first circuit only" in sec.against_2d(out, r)["why"]

@@ -56,9 +56,8 @@
   });
   const tkey = () => engine.key();
 
-  /* 6 Injector, 7 Feed, 9 Make and 10 Vehicle are native in st_inj.js, st_feed.js, st_make.js and st_vehicle.js. */
+  /* 6 Injector, 7 Feed, 8 Igniter, 9 Make and 10 Vehicle are native in st_inj.js, st_feed.js, st_igniter.js, st_make.js and st_vehicle.js. */
 
-  ST.igniter = { html: () => '<div class="coming">Coming. Igniter model: start sequence, ignition margin, chill-down time.</div>', update() { } };
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-exp]'); if (b) { const [f, w] = b.dataset.exp.split(':'); try { await download('/api/export/' + f, Object.assign(engine.body(), w ? { what: w } : {}), designName() + (w ? '_' + w : '') + '.' + (f === 'zip' ? 'zip' : f)); C.log('Exported ' + f + (w ? ' ' + w : ''), 'k'); } catch (er) { C.log(er.message, 'e'); } }
     if (e.target.closest('#freezeBtn')) C.freeze(); if (e.target.closest('#toTest')) C.setMode('test');

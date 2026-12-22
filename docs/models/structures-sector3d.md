@@ -1,8 +1,15 @@
+---
+stage: structure
+facts:
+  Predicts: Temperature, displacement and elastic stress in one channel pitch of the cooled wall
+  features: [S08]
+  Known error: Within 0.2 % in displacement and 4.2 % in stress of CalculiX on the demo engine
+  Not covered: UNVALIDATED for a chamber. Plastic strain, roof shape and fillets are left out
+  Used in: "[Structure stage](../guide/structure.md), `bsep sector`"
+  Code: "`bsep_sim/structures/sector3d.py`, tests in `tests/test_structures_sector3d.py`, `tools/validate_sector3d.py`"
+no_source: "the page describes a finite-element model of this software and its comparison with another code"
+---
 # 3-D sector of the cooled wall
-
-**Code:** `bsep_sim/structures/sector3d.py`. **Tests:** `tests/test_structures_sector3d.py`. **Validation script:** `tools/validate_sector3d.py`.
-
-**Status:** the solver is checked against CalculiX and against cases with exact answers. The stress is elastic and UNVALIDATED for a chamber.
 
 One channel pitch of the wall with its contour, channel section and helix, over an axial length of 1.5 pitches. It is solved in BSEP-Sim with scikit-fem, on Mac, Linux and Windows, in about 10 s. The same model can be saved as input files for Abaqus or CalculiX.
 
@@ -18,6 +25,7 @@ The Structure page has the same under "3-D sector", and the server task is `sect
 <a id="the-model"></a>
 ## The model
 
+- **Pitch.** The wall over the number of channels at that place, with every leg and branch counted. The sector takes the hottest leg, and a flag says that its neighbours belong to another one. A place where channels split or join is refused, and so is one outside the jacket.
 - **Mesh.** Bricks with 27 nodes: 8 round the pitch, 8 through the wall, 6 along x. The channel is a rectangle. Roof shape and corner fillets are left out, and a flag says so.
 - **Cut faces.** One pitch apart and tied by cyclic symmetry, u(+) = R u(−), with R the rotation by one pitch. A helical channel keeps its real shape.
 - **Ends.** The first plane does not move along x. The second stays plane and carries no net force.
@@ -51,12 +59,12 @@ A finer mesh (`--fine`) moves the stress on the hot face by about 1 % and at the
 
 | Demo engine, helix 30° | x −50 mm, 3-D | 2-D | x −2 mm, 3-D | 2-D |
 |---|---|---|---|---|
-| Hot face, highest, K | 1071 | 1074 | 1202 | 1211 |
-| Hot face, mean, K | 985 | 985 | 1174 | 1199 |
-| Von Mises over the channel, MPa | 1164 | 1143 | 2012 | 2240 |
-| Von Mises at the channel floor, MPa | 284 | 349 | 673 | 586 |
+| Hot face, highest, K | 1071 | 1068 | 1202 | 1191 |
+| Hot face, mean, K | 985 | 979 | 1174 | 1180 |
+| Von Mises over the channel, MPa | 1164 | 1122 | 2012 | 2161 |
+| Von Mises at the channel floor, MPa | 284 | 336 | 673 | 527 |
 
-In the chamber the two agree within 2 % on the hot face. At the throat the 3-D stress is 10 % lower. An earlier Abaqus sector of another design was 15 % below its 2-D cell at the throat. The 2-D cell takes one modulus for the whole wall and no curvature round the engine.
+The temperatures agree within 1 %. The stress on the hot face is 4 % higher in 3-D in the chamber and 7 % lower at the throat. At the channel floor the two differ by up to 28 %. An earlier Abaqus sector of another design was 15 % below its 2-D cell at the throat. The 2-D cell takes one modulus for the whole wall.
 
 Where the wall is outside the strength data, the comparison with yield reads NOT CHECKED. A flag says so too when the modulus or the expansion is outside its data.
 

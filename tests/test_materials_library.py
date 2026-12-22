@@ -11,7 +11,7 @@ from bsep_sim.materials import library as lib, registry as rg
 from bsep_sim.server import cae_studies as cs, tier3
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = sorted(p.stem for p in (ROOT / "data/extracted/materials").glob("*.csv"))
+FILES = sorted(p.stem for p in (ROOT / "bsep_sim/tables/materials").glob("*.csv"))
 JS = ROOT / "bsep_sim/web/cae/js"
 
 
@@ -43,7 +43,7 @@ def test_any_two_tables_can_be_plotted_together():
 def test_units_of_different_files_become_one():
     cp = {s["id"]: s for s in lib.compare(["table:grcop42_lpbf_HIP_Chen2023", "table:narloyz_wrought_STA_EspositoZabora1975"], "cp")["series"]}
     assert cp["table:grcop42_lpbf_HIP_Chen2023"]["v"][0] == pytest.approx(384.0)                 # printed 0.384 J/(g K)
-    assert cp["table:narloyz_wrought_STA_EspositoZabora1975"]["v"][0] == pytest.approx(372.5)
+    assert cp["table:narloyz_wrought_STA_EspositoZabora1975"]["v"][0] == pytest.approx(374.6)
     e = lib.series("table:grcop84_wrought_extruded_Ellis2000_Minneci2021", "thermal_strain")[0]
     assert 0 < e["v"][-1] < 0.03                                                                     # printed in percent
 
@@ -79,7 +79,7 @@ def test_heat_flux_at_first_yield_by_hand():
 
 # ---------- the property sets added for issue 228 ----------
 def _rows(name):
-    with open(ROOT / f"data/extracted/materials/{name}.csv", encoding="utf-8") as f:
+    with open(ROOT / f"bsep_sim/tables/materials/{name}.csv", encoding="utf-8") as f:
         return list(csv.DictReader(q for q in f if not q.startswith("#")))
 
 
@@ -143,3 +143,21 @@ def test_page_previews_before_it_assigns():
     s = (JS / "st_material.js").read_text(encoding="utf-8")
     pick = s[s.index("closest('tr[data-mpick]')"):]
     assert "engine.edit" not in pick[:pick.index("return;")] and "#matUse" in s and "NOT CHECKED: no limit held" in s
+
+
+def test_narloy_specific_heat_against_its_grid_lines():
+    """Fig. 13 of CR-134806 is printed about 1 deg off level. Its curve meets the 418.6 J/(kg K) line between 700 and 811 K."""
+    cp = rg.get("NARloyZ_wrought_STA").props["cp"]
+    assert cp.at(700.0) < 418.6 < cp.at(800.0) and cp.at(400.0) == pytest.approx(388, abs=3)
+
+
+def test_hiped_grcop84_limit_is_where_it_meets_the_stated_criterion():
+    m = rg.get("GRCop84_HIP_powder")
+    assert m.props["yield"].at(m.T_wg_limit) == pytest.approx(100.0, abs=1.0)
+
+
+def test_a_copper_liner_is_not_held_to_a_limit_typed_for_in718(demo):
+    assert demo.limits["T_wg_max"] == {"max": 1255} or demo.limits["T_wg_max"]["max"] == 1255
+    d = cs.st_materials(demo, dict(liners=["OFHC_annealed", "NARloyZ_wrought_STA"]), tier3.Ctx())
+    for r in d["rows"]:
+        assert r["limit_K"] == rg.get(r["liner"]).T_wg_limit < r["T_wg_max_K"] and r["wall_state"] == "above the limit"

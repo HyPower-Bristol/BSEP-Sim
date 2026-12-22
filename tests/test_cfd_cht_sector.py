@@ -3,6 +3,7 @@
 """bsep_sim.cfd.cht_sector: geometry, closure checks, the CFD-pack case, cancel, the engine adapter and the server task (docs/models/fast-cht-sector.md)."""
 import math
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -48,7 +49,10 @@ def pack_result():
     if not (PACK / "send/cases.csv").exists():
         pytest.skip("CFD pack not present")
     import validate_cht_sector as v
-    return cs.solve(v.pack_case("tca_split_2p3x"), "fast")
+    cpu = time.process_time()
+    r = cs.solve(v.pack_case("tca_split_2p3x"), "fast")
+    r.cpu_seconds = time.process_time() - cpu
+    return r
 
 
 def test_pack_closure(pack_result):
@@ -58,7 +62,9 @@ def test_pack_closure(pack_result):
     assert abs(s["enthalpy_check"]) < 1e-9                   # coolant enthalpy rise equals that heat
     assert 0.98 < s["wetted_check"] < 1.04                   # weighted face area against the section perimeter
     assert s["section_area_mm2"] == pytest.approx(2.2252, abs=2e-3)   # mid-window section area (mesh: 2.2258 mm2 at the throat)
-    assert s["solve_seconds"] < 60
+    # the "fast" setting stays fast: the work it does, and its own processor time (the clock also counts waiting for a busy machine)
+    assert s["cells"] < 200_000 and s["outer_iterations"] <= 15
+    assert pack_result.cpu_seconds < 60
 
 
 def test_pack_hand_checks(pack_result):
@@ -159,6 +165,7 @@ def test_server_gas_wall_task(eng):
         tier3.run_task("gas_wall", cfg, dict(quality="slow"), C())
 
 
+@pytest.mark.needs_data
 def test_curvature_factor_hand_value():
     """Taylor (1968) / Ito: factor [Re (r/R)^2]^-0.05 on the gas-side floor when the centre of curvature is on the gas side."""
     import validate_cht_sector as v
@@ -175,6 +182,7 @@ def test_curvature_factor_hand_value():
     assert g.kappa_n[i] > 0
 
 
+@pytest.mark.needs_data
 def test_curvature_changes_floor_not_heat_balance():
     import validate_cht_sector as v
     base = cs.solve(v.pack_case("tca_split_2p3x"), "fast")

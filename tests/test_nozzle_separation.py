@@ -46,6 +46,7 @@ def test_criteria_hand_values():
     assert sep.zukoski(3.0) == pytest.approx(0.4)
 
 
+@pytest.mark.needs_data
 def test_stark_fig52_crosscheck_independent_computation():
     # data/extracted/nozzle/stark2010_fig5.2_computed_crosscheck.csv: independent bisection by the extractor
     rows = [r for r in csv.DictReader(l for l in open(ROOT / "data/extracted/nozzle/stark2010_fig5.2_computed_crosscheck.csv", encoding="utf-8")
@@ -123,6 +124,7 @@ def test_gamma_equivalent_reproduces_exit_pressure():
         sep.gamma_equivalent(1.0001, 100.0)
 
 
+@pytest.mark.needs_data
 def test_hotfire_scores_locked():
     # regression lock of data/validation/nozzle_separation_hotfire_scores.csv (values quoted in the wiki)
     import validate_nozzle_separation as v
@@ -143,6 +145,7 @@ def test_hotfire_scores_locked():
     assert (frey["n"], round(frey["aad_pct"], 1)) == (19, 5.9)
 
 
+@pytest.mark.needs_data
 def test_atmospheric_tests_are_not_predicted_to_separate():
     import validate_nozzle_separation as v
     for row in v.run_negative(write=False):
@@ -150,6 +153,7 @@ def test_atmospheric_tests_are_not_predicted_to_separate():
             assert row[crit] != "SEPARATES", (row["reading"], crit)
 
 
+@pytest.mark.needs_data
 def test_wallpressure_check_locked():
     # held-out GH2/LOX Rao-nozzle wall pressures: the 1-D profiles are biased low (docs/models/nozzle-separation.md)
     import validate_nozzle_wallpressure as w

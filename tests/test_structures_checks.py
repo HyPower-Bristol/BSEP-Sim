@@ -225,7 +225,7 @@ def test_manifold_of_one_circuit_does_not_pass_for_two(res):
     assert all(_status(dict(checklist=ck.checklist(o, res)))[n] == ck.PASS for n in MANIFOLD)
 
     class Two:
-        config, summary, circuits = res.config, res.summary, res.circuits * 2
+        config, summary, circuits, contour = res.config, res.summary, res.circuits * 2, res.contour
     assert all(_status(dict(checklist=ck.checklist(o, Two)))[n] == ck.NOT for n in MANIFOLD)
 
 
@@ -357,12 +357,12 @@ def test_sizing_is_not_passed_on_missing_strength(res, copper):
     assert all(r["ok"] is True and r["why"] == "" for r in res.survival["sizing"])
     P, secs = sv.Props(copper.config), sv.sections(copper)
     for s in secs:
-        s.Tb, s.t_co = 900.0, 20e-3                                       # thick enough, and hotter than the strength data of annealed copper
-    rows = {r["criterion"]: r for r in ck.sizing(secs, P, copper, proof=90e5, burst=150e5, burst_line=240e5, T_start=293.15)}
+        s.meop, s.Tb, s.t_co = 60e5, 900.0, 20e-3                                       # thick enough, and hotter than the strength data of annealed copper
+    rows = {r["criterion"]: r for r in ck.sizing(secs, P, copper, meop=60e5, factors=(1.5, 2.5, 4.0), T_start=293.15)}
     assert rows["hoop at burst"]["ok"] is None and "tensile strength" in rows["hoop at burst"]["why"] and rows["hoop at proof, first yield"]["ok"] is True
     for s in secs:
         s.t_co = 1e-4
-    assert all(r["ok"] is False for r in ck.sizing(secs, P, copper, proof=90e5, burst=150e5, burst_line=240e5, T_start=293.15) if "hoop" in r["criterion"])
+    assert all(r["ok"] is False for r in ck.sizing(secs, P, copper, meop=60e5, factors=(1.5, 2.5, 4.0), T_start=293.15) if "hoop" in r["criterion"])
 
 
 def test_verdicts():
@@ -394,7 +394,7 @@ def test_checks_that_cannot_run_read_not_checked_everywhere(tmp_path, capsys):
 
 def test_command_line(tmp_path, capsys):
     out = tmp_path / "checks.json"
-    assert cli.main(["checks", str(DEMO), "-o", str(out)]) == 0
+    assert cli.main(["checks", str(DEMO), "-o", str(out)]) == 3                                          # a failed check, as in the other commands
     text = capsys.readouterr().out
     assert "pressure parts: FAIL" in text and "NOT CHECKED Injector plate" in text and "NOT CHECKED Creep" in text
     assert json.loads(out.read_text(encoding="utf-8"))["checklist"]["verdict"] == ck.FAIL
@@ -486,3 +486,84 @@ def test_weak_bolts_and_plate_are_named_in_flags_report_and_datasheet(weak):
     from bsep_sim.report import datasheet
     row = next(r for r in datasheet.build(weak.config, res=weak, bare=weak).rows if r.quantity == "Pressure-part checks")
     assert row.check == "OUTSIDE" and all(n in row.source for n in (JOINTS[0], JOINTS[2])) and "not checked" in row.value
+
+
+# ---------- review of 2026-12-22 ----------
+def _two_circuits(ox_first, **feed):
+    """IPA round the chamber, LOX round the nozzle."""
+    d = _config(liner="Haynes282_wrought_twostepaged", structures=dict(closeout_thickness=1.5e-3, meop_g=None)).model_dump(mode="json")
+    ipa = dict(d["cooling"][0], x_to="throat")
+    lox = dict(d["cooling"][0], coolant="LOX", x_from="throat", x_to="exit", T_in=95.0, p_in=6.8e6)
+    d.update(cooling=[lox, ipa] if ox_first else [ipa, lox], feed=dict(d["feed"], **feed))
+    return analysis.analyze(EngineConfig.model_validate(d))
+
+
+@pytest.mark.parametrize("ox_first", [True, False])
+def test_each_circuit_is_held_to_the_pressure_of_its_own_feed(ox_first):
+    """An oxidiser jacket behind a 500 bar tank passed proof at 1.5 times the fuel pressure."""
+    o = _two_circuits(ox_first, p_ox_delivery=5e7).survival
+    st, amb = _status(o), 101325.0
+    assert o["meop"] == pytest.approx(5e7 - amb, rel=1e-3) and o["meop_basis"] == "feed.p_ox_delivery - ambient"
+    assert st[JACKET[1]] == ck.FAIL and o["proof_burst"]["closeout_hoop"]["proof"]["x"] > 0
+    assert o["trapped"]["heating_to_reach"]["MEOP"] > 0                                              # of the fuel circuit alone
+    low = _two_circuits(ox_first).survival
+    assert _status(low)[JACKET[0]] == ck.PASS and low["min_MS_proof"] > o["min_MS_proof"]
+
+
+def test_a_circuit_without_a_tank_needs_its_pressure_given():
+    d = _config(cooling=[dict(_config().model_dump(mode="json")["cooling"][0], coolant="WATER", p_in=6e6, mdot=0.8)], structures=dict(meop_g=None))
+    assert "no propellant tank feeds the WATER circuit" in _why(dict(checklist=ck.of(analysis.analyze(d))), "Pressure-part checks")
+
+
+def test_bolts_tightened_past_their_proof_strength_fail():
+    f = dict(seal_diameter=0.08, n_bolts=12, bolt_stress_area=36.6e-6, bolt_proof_strength=8e8, bolt_uts=1e9, gasket_load=0.0)
+    o = _run(flange=dict(f, preload_stress=5e9)).survival
+    assert _status(o)["Flange bolts at proof and burst"] == ck.FAIL and "preload" in _why(o, "Flange bolts at proof and burst")
+    assert _status(_run(flange=dict(f, preload_stress=5e8)).survival)["Flange bolts at proof and burst"] == ck.PASS
+
+
+def test_the_missing_input_is_the_reason_given():
+    r = analysis.analyze(_config(liner="GRCop84_wrought", structures=dict(closeout_thickness=None)))
+    assert _why(dict(checklist=ck.of(r)), "Pressure-part checks") == "not given: structures.closeout_thickness"
+
+
+def test_a_pressure_no_wall_can_hold_fails():
+    o = _run(meop_g=2e9).survival
+    assert _status(o)[JACKET[1]] == ck.FAIL
+    hoop = next(r for r in o["sizing"] if r["criterion"] == "hoop at proof, first yield")
+    assert hoop["ok"] is False and hoop["needed"] is None and "no wall holds" in hoop["why"]
+
+
+@pytest.mark.parametrize("field, names", [("pg", [JACKET[2], BUCKLING[0], WALL[0], WALL[2]]), ("Twg", [BUCKLING[0], *WALL, CREEP]), ("pc", [JACKET[0], BUCKLING[0], WALL[0]])])
+def test_one_station_without_a_number_is_not_passed_over(field, names, monkeypatch):
+    """min() and max() skip a value that is no number, so every other station spoke for it."""
+    real = sv.sections
+
+    def broken(r):
+        secs = real(r)
+        setattr(secs[50], field, float("nan"))
+        return secs
+    monkeypatch.setattr(sv, "sections", broken)
+    st = _status(_run(n_fires=3, burn_time=5.0).survival)
+    assert {n: st[n] for n in names} == dict.fromkeys(names, ck.NOT)
+
+
+def test_wall_without_a_jacket_is_named(res):
+    assert ck.uncooled(res) == []
+    d = _config().model_dump(mode="json")
+    d["cooling"][0]["x_to"] = "throat"
+    r = analysis.analyze(EngineConfig.model_validate(d))
+    assert "no check covers x 0 to 59 mm" in _why(r.survival, "Wall outside the cooling jacket")
+
+
+def test_printed_conditions_carry_their_verdicts():
+    out = st_tasks.TASKS["survival_printed"](_config(structures=dict(n_fires=3, burn_time=5.0)), {}, tier3.Ctx())
+    rows = {r["condition"]: {c["name"]: c["status"] for c in r["checklist"]} for r in out["rows"] if "error" not in r}
+    assert rows["wrought"][JACKET[2]] == ck.PASS and rows["lpbf_AB_Li2024"][JACKET[2]] == ck.NOT
+    held = _run(n_fires=3, burn_time=5.0).survival["creep"]["liner_screen"]["fraction"]
+    assert next(r for r in out["rows"] if r["condition"] == "wrought")["creep_hotface"] == pytest.approx(held, rel=0.02)          # the page uses the quick march
+
+
+def test_engine_flags_name_the_rupture_data_that_are_held(copper):
+    assert any(f.startswith("STRUCTURES: creep, rupture and LCF data: none held for OFHC_annealed") for f in copper.flags)
+    assert any(f.startswith("STRUCTURES: LCF data: none held for GRCop84_wrought") for f in analysis.analyze(_config(liner="GRCop84_wrought")).flags)

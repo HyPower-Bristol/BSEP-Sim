@@ -36,9 +36,30 @@ class Sector:
     x: np.ndarray                    # x of the planes, m
     facets: dict = field(default_factory=dict)      # hot, channel, plus, minus
     r: np.ndarray = None             # hot-wall radius at each plane, m
+    circuit: int = 0
+    leg: int = 0
+    n_round: int = 0                 # channels round the wall at the sector, all legs and branches
+    floor: np.ndarray = None         # True for the channel facets on the liner
 
 
-def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0):
+def station(res, x=None):
+    """(circuit, leg, x) of the hottest place of the cooled wall, or of the hottest leg at x [m]. An x outside every jacket is refused."""
+    found = []
+    for ic, c in enumerate(res.circuits):
+        for il, leg in enumerate(c["legs"]):
+            a = leg.arrays()
+            o = np.argsort(a["x"])
+            if x is None:
+                i = int(np.argmax(a["T_wg"]))
+                found.append((float(a["T_wg"][i]), ic, il, float(a["x"][i])))
+            elif a["x"][o[0]] - 1e-6 <= x <= a["x"][o[-1]] + 1e-6:
+                found.append((float(np.interp(x, a["x"][o], a["T_wg"][o])), ic, il, float(x)))
+    if not found:
+        raise ValueError(f"no cooled wall at x = {x * 1e3:.1f} mm")
+    return max(found)[1:]
+
+
+def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0, leg=0):
     """Mesh of one pitch round x_mid [m]. n: bricks over half a rib, the channel, half a rib. nr: over the liner, the channel height and
     the closeout. length: axial length [m], 1.5 channel pitches unless given."""
     from skfem import MeshHex
@@ -49,13 +70,16 @@ def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0):
         raise ValueError("the 3-D sector needs structures.closeout_thickness")
     r_mid = float(con.radius(x_mid))
     if length is None:
-        length = 1.5 * 2 * math.pi * r_mid / ch.n
-    leg = c["legs"][0].arrays()
-    lo, hi = float(leg["x"].min()), float(leg["x"].max())
+        length = 1.5 * 2 * math.pi * r_mid / (ch.n_wall * ch.branches(x_mid))
+    a = c["legs"][leg].arrays()
+    lo, hi = float(a["x"].min()), float(a["x"].max())
     if length >= hi - lo:
         raise ValueError("the sector is longer than the cooled wall")
     x0 = min(max(x_mid - length / 2, lo), hi - length)
     xs = np.linspace(x0, x0 + length, nx + 1)
+    if len({ch.branches(x) for x in np.linspace(xs[0], xs[-1], 41)}) > 1:
+        raise ValueError(f"the channels split or join between x = {xs[0] * 1e3:.1f} and {xs[-1] * 1e3:.1f} mm: the sector holds one kind of channel, choose another place")
+    n_round = ch.n_wall * ch.branches(xs[0])                             # every leg and branch has its own channel in the wall
     r = np.array([float(con.radius(x)) for x in xs])
     slope = np.gradient(r, xs)
     twist = np.zeros(nx + 1)
@@ -63,7 +87,7 @@ def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0):
         fine = np.linspace(xs[0], xs[-1], 40 * nx + 1)
         rate = np.array([math.tan(ch.helix(x)) / float(con.radius(x)) for x in fine])
         twist = np.concatenate([[0.0], np.cumsum(0.5 * (rate[1:] + rate[:-1]) * np.diff(fine))])[::40]
-    pitch, nt, nd = 2 * math.pi / ch.n, sum(n), sum(nr)
+    pitch, nt, nd = 2 * math.pi / n_round, sum(n), sum(nr)
     P = np.zeros((3, nt + 1, nd + 1, nx + 1))
     for k, x in enumerate(xs):
         l, h, t, _, land, _, _ = ch.section(x, r[k])
@@ -82,7 +106,7 @@ def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0):
     pts = np.array([P[:, i, j, k] for i, j, k in used]).T
     conn = np.array([[ident[i + a, j + b, k + c_] for a, b, c_ in SK] for i, j, k in cells]).T
     m = MeshHex(pts, conn)
-    s = Sector(m, np.array(used).T, (nt, nd, nx), pitch, xs, r=r)
+    s = Sector(m, np.array(used).T, (nt, nd, nx), pitch, xs, r=r, circuit=circuit, leg=leg, n_round=n_round)
     f = s.index[:, m.facets]                                             # (3, 4, facets)
     edge = np.zeros(m.facets.shape[1], bool)
     edge[m.boundary_facets()] = True
@@ -93,17 +117,18 @@ def build(res, x_mid, length=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, circuit=0):
     for v in s.facets.values():
         rest[v] = False
     s.facets["channel"] = np.nonzero(rest)[0]
+    s.floor = on(1, nr[0])[s.facets["channel"]]
     return s
 
 
-def _boundary(res, s, circuit=0):
+def _boundary(res, s):
     """Films and pressures along x: dict of functions of x (and T for the gas film)."""
     from scipy.interpolate import RegularGridInterpolator
 
     from bsep_sim.engine import analysis
     if getattr(res, "gas", None) is None:
         raise ValueError("the 3-D sector needs a cooling march")
-    a = res.circuits[circuit]["legs"][0].arrays()
+    a = res.circuits[s.circuit]["legs"][s.leg].arrays()
     o = np.argsort(a["x"])
     at = lambda k: (lambda x: np.interp(x, a["x"][o], a[k][o]))                                              # noqa: E731
     pad = 0.02 * (s.x[-1] - s.x[0])
@@ -113,7 +138,7 @@ def _boundary(res, s, circuit=0):
     pg = analysis.gas_static_pressure(res)
     amb = res.config.operating.p_amb
     gas = np.array([pg(float(x)) - amb for x in s.x])
-    return dict(h_gas=lambda x, T: film(np.stack([np.asarray(x), np.asarray(T)], -1)), T_gas=res.gas.t0, h_cool=at("h_c"), T_cool=at("T_b"),
+    return dict(h_gas=lambda x, T: film(np.stack([np.asarray(x), np.asarray(T)], -1)), T_gas=res.gas.t0, h_cool=at("h_c"), h_floor=lambda x: at("h_c")(x) * at("psi_floor")(x), T_cool=at("T_b"),
                 p_gas=lambda x: np.interp(x, s.x, gas), p_cool=lambda x: at("p")(x) - amb, march=at)
 
 
@@ -131,7 +156,7 @@ def temperatures(res, s, bc=None):
     lo = np.linspace(200.0, 2500.0, 116)
     kt = np.array([res.liner.conductivity(v) for v in lo])
     xh, xc = np.asarray(hot.global_coordinates())[0], np.asarray(cool.global_coordinates())[0]
-    hc, Tb = bc["h_cool"](xc), bc["T_cool"](xc)
+    hc, Tb = np.where(s.floor[:, None], bc["h_floor"](xc), bc["h_cool"](xc)), bc["T_cool"](xc)          # a curved channel cools its liner side differently
 
     @BilinearForm
     def cond(u, v, w):
@@ -305,10 +330,8 @@ def solve(res, x_mid=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, length=None):
     """The sector round x_mid [m] (the hottest station unless given): dict(sector, T, stress, rows, march, two_d, ...)."""
     if res.regen is None or not res.circuits:
         raise ValueError("the 3-D sector needs a cooling circuit")
-    a = res.circuits[0]["legs"][0].arrays()
-    if x_mid is None:
-        x_mid = float(a["x"][int(np.argmax(a["T_wg"]))])
-    s = build(res, x_mid, length, n, nr, nx)
+    circuit, leg, x_mid = station(res, x_mid)
+    s = build(res, x_mid, length, n, nr, nx, circuit, leg)
     bc = _boundary(res, s)
     ib, T = temperatures(res, s, bc)
     P, tab = _properties(res)
@@ -331,9 +354,10 @@ def solve(res, x_mid=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, length=None):
     outside = P.take()
     hot = np.unique(s.mesh.facets[:, s.facets["hot"]])
     march = {k: float(bc["march"](k)(xm)) for k in ("T_wg", "T_wc", "T_b")}
+    helix = res.circuits[circuit]["channels"].helix
     return dict(sector=s, n=n, nr=nr, basis=ib, T=T, T_vertex=Tv, stress=st, table=tab, bc=bc, outside=outside, profile=profile, x=xm, x0=float(s.x[0]), x1=float(s.x[-1]), rows=rows, march=march,
                 T_max=float(Tv[hot].max()), T_mean_hot=float(np.mean(Tv[hot])), nodes=int(ib.N), bricks=int(s.mesh.t.shape[1]), T_start=P.T_start,
-                helix_deg=math.degrees(res.circuits[0]["channels"].helix(xm)) if res.circuits[0]["channels"].helix else 0.0, liner=res.config.liner)
+                helix_deg=math.degrees(helix(xm)) if helix else 0.0, liner=res.config.liner, circuit=circuit, leg=leg, n_round=s.n_round)
 
 
 # ---------- decks ----------
@@ -381,6 +405,7 @@ def decks(d, res):
     out = {"mesh.inp": mesh}
     # heat
     film = []
+    floor = set(s.facets["channel"][s.floor].tolist())
     for name in ("hot", "channel"):
         for e, face, f in _faces(s, name, bricks):
             x = centre[0, f]
@@ -388,7 +413,7 @@ def decks(d, res):
                 Tw = float(Tn[s.mesh.facets[:, f]].mean())
                 film.append(f"{e + 1}, F{face}, {bc['T_gas']:.6g}, {float(bc['h_gas'](np.array([x]), np.array([Tw]))[0]):.6g}")
             else:
-                film.append(f"{e + 1}, F{face}, {float(bc['T_cool'](x)):.6g}, {float(bc['h_cool'](x)):.6g}")
+                film.append(f"{e + 1}, F{face}, {float(bc['T_cool'](x)):.6g}, {float(bc['h_floor' if f in floor else 'h_cool'](x)):.6g}")
     plus, minus = _match(s, pts)
     one = "\n".join(f"*EQUATION\n2\n{a + 1}, 11, 1.0, {b + 1}, 11, -1.0" for a, b in zip(plus, minus)) + "\n"
     out["heat.inp"] = ("*HEADING\nbsep sector, steady heat\n" + note + "*INCLUDE, INPUT=mesh.inp\n*ELEMENT, TYPE=@HEAT@, ELSET=EALL\n" + lines("heat") + "\n"
@@ -489,6 +514,8 @@ def cross_check(d, res, folder, timeout=900):
 def against_2d(d, res):
     """[dict(label, sector, cell, unit)] beside the 2-D cell of the same station (ui/wallcell.py), or a reason."""
     from bsep_sim.ui import wallcell
+    if d["circuit"] or d["leg"]:
+        return dict(rows=[], why="NOT CHECKED: the 2-D cell covers the first leg of the first circuit only")
     try:
         w = wallcell.solve_station(res, d["x"] * 1e3)
     except (ValueError, RuntimeError, ImportError) as e:
@@ -512,9 +539,12 @@ def shape(d, res):
     if d["outside"]:
         flags.append("the stress uses " + ", ".join(d["outside"]) + " outside the data: NOT CHECKED")
     from bsep_sim.ui.wallcell import printed_differs
-    if printed_differs(res.config.cooling[0]):
+    c = res.circuits[d["circuit"]]
+    if len(c["legs"]) > 1:
+        flags.append("the channels beside this one belong to another leg of the same circuit. They are taken at the coolant state of this one")
+    if printed_differs(c["cfg"]):
         flags.append("the channel is drawn as a rectangle: roof shape and corner fillets are left out")
-    keys = ("x", "x0", "x1", "T_max", "T_mean_hot", "nodes", "bricks", "helix_deg", "march", "profile", "liner")
+    keys = ("x", "x0", "x1", "T_max", "T_mean_hot", "nodes", "bricks", "helix_deg", "march", "profile", "liner", "circuit", "leg", "n_round")
     num = lambda v: None if math.isnan(v) else v                                                            # noqa: E731
     return dict({k: d[k] for k in keys}, rows=[dict({k: v for k, v in r.items() if k != "yield_"}, use=num(r["use"]), sy=num(r["yield_"])) for r in d["rows"]],
                 two_d=against_2d(d, res), calculix=calculix() is not None, flags=flags)

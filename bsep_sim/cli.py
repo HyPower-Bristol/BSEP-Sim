@@ -11,13 +11,21 @@ functions as the UI and the Python API.
   preset     resize only (new thrust / Pc, shape ratios kept); reuse the injector (CdA held, flows solved)
   transient  start-up / firing / shutdown of cooling circuit 0 (--stress adds the start-up structures screen)
   shutdown   shutdown cases: fuel lag x jacket outlet back-pressure
+  gas        combustion products at chamber, throat and exit, chamber Mach number, freeze point (docs/models/thermochem-expansion.md)
   mass       dry mass, metal and jacket volumes, trapped coolant, fill and purge time (docs/models/mass-volumes.md)
   tc         thermocouple reading at a depth, inversion, junction lag (docs/models/thermocouple.md)
   band       held-out residual band on the cooling result
   injector   swirl injector sizing at the design point
   feed       pressure-fed supply: line, valve and bottle sizes, budget, burn with blowdown or regulated tanks (docs/models/feed-system.md)
+  manifold   smallest jacket ring manifold that keeps the channel flows even (docs/models/manifold-shape.md)
+  igniter    torch size, spark margin, heat share and start timing (docs/models/igniter.md)
   orifice    plain orifice sizing for any fluid (no config)
+  stand      test stands on record, and a planned fire against their limits (docs/models/stand.md)
+  hazard     separation distances of a stand and the size of an oxygen spill (docs/models/stand.md)
+  water      plan of a run with water in the jacket to measure the heat load (docs/models/stand.md)
+  readings   expected instrument readings of a fire and the errors of its results (docs/models/stand.md)
   throttle   fixed hardware at other chamber pressures
+  propellants  propellant pairs side by side at their best O/F (docs/models/propellants.md)
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
   optimise   design optimiser from a study YAML (bsep_sim.optimise)
@@ -27,6 +35,9 @@ functions as the UI and the Python API.
   compare-fire  a measured fire against the prediction; inferred values
   extension  nozzle extension, cut-back or swap on fixed hardware (docs/models/nozzle-extension.md); fire and envelope take --extend/--cut/--swap
   plan       test plan CSV + printable HTML
+  flight     fly a vehicle to apogee and down, from constant thrust, an engine design, a throttle schedule or a thrust table
+  vehicle    read an OpenRocket or RASAero file into a flight config
+  apogee     O/F, Pc and area ratio for the highest apogee of a vehicle
   handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
   verify     verification registry
   cfd        OpenFOAM cases: list, predict, write, run, follow, read (docs/models/openfoam-runner.md)
@@ -41,7 +52,6 @@ import argparse
 import csv
 import json
 import sys
-import warnings
 from pathlib import Path
 
 EXIT_CONFIG, EXIT_MODEL = 2, 1
@@ -78,10 +88,11 @@ def _table(rows, keys=None, fmt=".4g"):
 def _write_csv(path, rows):
     rows = list(rows)
     keys = list(dict.fromkeys(k for r in rows for k in r if not isinstance(r[k], (list, dict))))
+    from bsep_sim.textio import csv_row
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, keys, extrasaction="ignore")
         w.writeheader()
-        w.writerows(rows)
+        w.writerows(map(csv_row, rows))
 
 
 def _flags(flags):
@@ -286,8 +297,13 @@ def parser():
     t.add_argument("config")
     t.add_argument("-o", "--out", default=None, help="run folder (default runs/<name>_transient)")
     t.add_argument("--stress", action="store_true", help="also the structures screen at each start-up snapshot")
+    t.add_argument("--soak", type=float, default=None, metavar="S", help="also heat soak-back and boil-off of the coolant left in the jacket, S seconds after the flow stops")
     t.add_argument("--profile", default=None, metavar="FILE.csv", help="user-drawn profile: CSV with a header of t and any of pc, fuel, ox "
                    "(fractions of nominal) or pc_bar, fuel_kg_s, ox_kg_s; replaces the config's profile (other transient settings kept)")
+    gs = sub.add_parser("gas", help="combustion products (mole fractions) at chamber, throat and exit, chamber Mach number, freeze point against frozen and equilibrium flow")
+    gs.add_argument("config")
+    gs.add_argument("--freeze", type=float, nargs="*", default=None, metavar="EPS", help="also the performance for these freeze area ratios (1 = throat)")
+    gs.add_argument("-o", "--out", default=None, help="CSV path of the mole fractions")
     ms = sub.add_parser("mass", help="dry mass, metal and jacket volumes, trapped coolant, fill and purge time from the geometry")
     ms.add_argument("config")
     ms.add_argument("-o", "--out", default=None, help="CSV of the parts (default none)")
@@ -312,6 +328,15 @@ def parser():
                     help="infer T_wg and q from two liner readings")
     tk.add_argument("--tau", type=float, default=None, metavar="S", help="junction time constant: run the transient and report the lagged reading")
     tk.add_argument("--closeout-node", action="store_true", help="--tau: use the closeout node instead of a liner depth")
+    un = sub.add_parser("uncooled", help="the chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall (docs/models/heat-uncooled.md)")
+    un.add_argument("config", help="its cooling block is left out; its uncooled block is used when there is one")
+    un.add_argument("--concept", choices=["heat_sink", "radiation", "ablative"], default=None)
+    un.add_argument("--thickness", type=float, default=None, metavar="MM", help="one wall thickness")
+    un.add_argument("--material", default=None, help="liner condition name (default the config's liner)")
+    un.add_argument("--burn", type=float, default=None, metavar="S")
+    un.add_argument("--emissivity", type=float, default=None)
+    un.add_argument("--T-limit", type=float, default=None, metavar="K")
+    un.add_argument("-o", "--out", default=None, help="CSV path of the wall along the axis")
     s = sub.add_parser("shutdown", help="shutdown cases: fuel lag x jacket outlet back-pressure hold")
     s.add_argument("config")
     s.add_argument("--lag", type=float, nargs="+", default=[0.0], help="fuel lag(s), s")
@@ -358,11 +383,21 @@ def parser():
     _add_presets(sub)
     from bsep_sim.feed.cli import add_cli as _add_feed
     _add_feed(sub)
+    from bsep_sim.feed.manifold_cli import add_cli as _add_manifold
+    _add_manifold(sub)
+    from bsep_sim.stand.cli import add_cli as _add_stand
+    _add_stand(sub)
+    from bsep_sim.igniter.cli import add_cli as _add_igniter
+    _add_igniter(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
     h.add_argument("config", help="engine config (or a flight config: the file has a top-level `body` key)")
     h.add_argument("-o", "--out", default=None, help="CSV path")
     h.add_argument("--transient", action="store_true", help="also run the config transient block and check it")
     h.add_argument("--cfd", action="store_true", help="also check the OpenFOAM/FE data files (tools/handcalc_cfd.py)")
+    ru = sub.add_parser("rules", help="sizing checks against published rules of thumb: injector drop, L*, stay time, contraction, angles, coolant Re")
+    ru.add_argument("config")
+    ru.add_argument("--no-jacket", action="store_true", help="skip the cooling march (and its rows)")
+    ru.add_argument("-o", "--out", default=None, help="CSV path")
     th = sub.add_parser("throttle", help="fixed hardware at other chamber pressures (thrust, Isp, wall and coolant "
                                          "temperatures, separation flag)")
     th.add_argument("config")
@@ -371,9 +406,40 @@ def parser():
     th.add_argument("-o", "--out", default=None, help="CSV path (default runs/<name>_throttle.csv)")
     from bsep_sim.cad.cli import add_cli as _add_cad
     _add_cad(sub)
+    pp = sub.add_parser("propellants", help="propellant pairs side by side at their best O/F: Isp, c*, Tc, densities")
+    pp.add_argument("config", nargs="?", default=None, help="take Pc, area ratio, ambient pressure and a user-defined propellant from this config")
+    pp.add_argument("--pairs", nargs="+", default=None, metavar="OX/FUEL", help="for example LOX/IPA N2O/ETHANOL LOX/ETHANOL:w=0.1 (default: all six pairs)")
+    pp.add_argument("--pc", type=float, default=None, help="bar (default 40, or the config)")
+    pp.add_argument("--eps", type=float, default=None, help="area ratio (default 6, or the config)")
+    pp.add_argument("--of", type=float, default=None, help="one O/F for every pair in place of the best one")
+    pp.add_argument("--basis", choices=["isp_amb", "isp_vac", "cstar"], default="isp_amb", help="what the best O/F maximises")
+    pp.add_argument("--frozen", action="store_true")
+    pp.add_argument("-o", "--out", default=None, help="CSV path")
+    im = sub.add_parser("contour", help="replace the gas-side wall of a design by one read from a CSV or DXF file, and analyse it")
+    im.add_argument("config")
+    im.add_argument("file", help="CSV (x, r) or ASCII DXF, injector face to exit")
+    im.add_argument("--unit", choices=["m", "mm", "in", "auto"], default=None, help="unit of the file (default mm for a CSV, the header's unit for a DXF)")
+    im.add_argument("-o", "--save", default=None, metavar="YAML", help="save the design with this contour, for bsep run and the app")
+    sz = sub.add_parser("size", help="throat, exit and length against what can be made, and what would fit")
+    sz.add_argument("config")
+    sz.add_argument("--min-throat", type=float, metavar="MM", help="smallest throat diameter that can be made")
+    sz.add_argument("--max-exit", type=float, metavar="MM", help="largest exit diameter")
+    sz.add_argument("--max-length", type=float, metavar="MM", help="largest length from injector face to exit")
+    eh = sub.add_parser("exhaust", help="exhaust on a deflector or the ground, and plume radiation to a nearby surface")
+    eh.add_argument("config")
+    eh.add_argument("--distance", type=float, required=True, metavar="M", help="nozzle exit to the plate along the jet, m")
+    eh.add_argument("--angle", type=float, required=True, metavar="DEG", help="angle between jet and plate, 90 = flat on")
+    eh.add_argument("--shape", choices=["plate", "bucket", "wedge"], default="plate")
+    eh.add_argument("--target", type=float, default=None, metavar="M", help="distance from the jet axis of a surface that sees the plume, m")
+    eh.add_argument("--plate", default=None, metavar="MM,K,RHO,CP,TMAX", help="plate thickness mm, conductivity W/(m K), density kg/m3, specific heat J/(kg K), highest face temperature K")
+    sd = sub.add_parser("sideload", help="nozzle side load over a start: published screen and the ceiling of one-sided separation")
+    sd.add_argument("config")
+    sd.add_argument("--p-amb", type=float, default=None, metavar="BAR", help="ambient pressure (default: the design's)")
     ex = sub.add_parser("export", help="contour (CSV, DXF), cooling channels (CSV, DXF layers) and STL of the gas volume, liner and channels")
     ex.add_argument("config")
     ex.add_argument("-o", "--out", default=None, help="output folder (default runs/<name>_export)")
+    ex.add_argument("--displacement", action="store_true", help="draw the wall outside the designed contour by the boundary-layer displacement "
+                    "thickness, so that the core flow sees the designed shape (runs the cooling march)")
     ex.add_argument("--no-mirror", action="store_true", help="DXF: upper half only")
     ex.add_argument("--no-stl", action="store_true", help="leave out gas.stl, liner.stl and channels.stl")
     sw = sub.add_parser("sweep", help="ideal CEA sweeps: O/F, Pc, area ratio grids (default) or a named kind with optimum and current point")
@@ -398,6 +464,8 @@ def parser():
             o.add_argument("--levels", type=int, default=None, help="grid levels per variable (default: the spec's method.levels)")
     from bsep_sim.engine.offdesign import add_cli as _add_testday
     _add_testday(sub)
+    from bsep_sim.flight.cli import add_cli as _add_flight
+    _add_flight(sub)
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
@@ -411,7 +479,7 @@ def parser():
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--workers", type=int, default=2, help="worker processes for the cooling march and tier 3 (default 2)")
     dk = sub.add_parser("app", help="desktop window: the live server plus BSEP-Sim/CAE in a native window")
-    dk.add_argument("--page", default="/cae/", help="page to open (default /cae/; / is the older app)")
+    dk.add_argument("--page", default="/cae/", help="page to open, / for the older app (default /cae/)")
     dk.add_argument("--workers", type=int, default=2)
     return ap
 
@@ -516,6 +584,55 @@ def _tc(a, cfg):
     return 0
 
 
+def _gas(a, cfg):
+    from bsep_sim.thermochem import expansion
+    r = expansion.products(cfg)
+    _table([dict(station=s["name"], T_K=s["T_K"], p_bar=s["p_Pa"] / 1e5, mach=s["mach"]) for s in r["stations"]], ["station", "T_K", "p_bar", "mach"], fmt=".5g")
+    rows = [dict(species=k, chamber=v[0], throat=v[1], exit=v[2]) for k, v in r["species"].items()]
+    print(f"\nmole fractions, {r['basis']}")
+    _table(rows, ["species", "chamber", "throat", "exit"], fmt=".5f")
+    f = r["finite_area"]
+    print(f"\nfinite-area combustor at contraction ratio {f['contraction']:g}: Mach {f['mach']:.4f} at the end of the cylinder, injector-end pressure / nozzle stagnation pressure "
+          f"{f['pinj_over_pinf']:.5f}" + ("" if f["applied"] else " (not applied: set operating.finite_area)"))
+    if a.freeze is not None:
+        print()
+        _table(expansion.freeze_table(cfg, a.freeze or (1.0, 1.5, 2.0, 3.0)), ["expansion", "isp_vac_s", "isp_amb_s", "T_exit_K"], fmt=".5g")
+    if a.out:
+        _write_csv(Path(a.out), rows)
+        print(f"written to {a.out}")
+    return 0
+
+
+def _propellants(a):
+    from bsep_sim.engine import io
+    from bsep_sim.optimise import propellants as pr
+    cfg = None
+    if a.config:
+        try:
+            cfg = io.load(a.config)
+        except (io.ConfigError, FileNotFoundError) as e:
+            print(f"bsep propellants: {e}", file=sys.stderr)
+            return EXIT_CONFIG
+    o = cfg.operating if cfg else None
+    try:
+        r = pr.compare(a.pairs or pr.DEFAULT_PAIRS, pc=(a.pc * 1e5 if a.pc is not None else o.pc if o else 40e5), eps=a.eps if a.eps is not None else (cfg.chamber.eps if cfg else 6.0), p_amb=o.p_amb if o else 101325.0,
+                       frozen=a.frozen, basis=a.basis, of=a.of, users=pr.user_pairs(cfg) if cfg else ())
+    except ValueError as e:
+        print(f"bsep propellants: {e}", file=sys.stderr)
+        return EXIT_CONFIG
+    ok = [x for x in r["rows"] if "error" not in x]
+    if ok:
+        _table(ok, ["pair"] + [k for k, _ in pr.COLUMNS], fmt=".4g")
+    for x in r["rows"]:
+        if "error" in x:
+            print(f"{x['pair']}: {x['error']}")
+    print("\n" + "\n".join(r["notes"]))
+    if a.out:
+        _write_csv(Path(a.out), r["rows"])
+        print(f"written to {a.out}")
+    return 0 if ok else EXIT_MODEL
+
+
 def _handcalc(a):
     import yaml
     from bsep_sim.engine import io
@@ -570,7 +687,10 @@ def main(argv=None):
         return _cfd(argv[1:])
     a = parser().parse_args(argv)
     if not a.debug:
-        warnings.filterwarnings("ignore")
+        from bsep_sim import quiet
+        quiet.known()
+    if a.cmd == "propellants":
+        return _propellants(a)
     if a.cmd == "handcalc":
         try:
             return _handcalc(a)
@@ -606,9 +726,29 @@ def main(argv=None):
                 raise
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    from bsep_sim.stand.cli import CMDS as _STAND
+    if a.cmd in _STAND:
+        from bsep_sim.stand.cli import cli_main as _stand
+        try:
+            return _stand(a)
+        except (ValueError, RuntimeError) as e:
+            if a.debug:
+                raise
+            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
     if a.cmd == "cad":
         from bsep_sim.cad.cli import cli_main as _cad
         return _cad(a)
+    if a.cmd in ("flight", "vehicle", "apogee"):
+        from bsep_sim.engine.io import ConfigError
+        from bsep_sim.flight.cli import cli_main as _flight_main
+        try:
+            return _flight_main(a)
+        except (ValueError, RuntimeError, OSError, ConfigError) as e:
+            if a.debug:
+                raise
+            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
     if a.cmd in ("optimise", "trade"):
         return _study(a)
     if a.cmd == "preset":
@@ -712,6 +852,8 @@ def _dispatch(a, cfg):
             _pf.read_csv(a.profile)                                    # fail early with the reason
             keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
             tcfg = Transient(**keep, profile="table", table_file=str(Path(a.profile).resolve()))
+        if a.soak is not None:
+            tcfg = Transient(**{**tcfg.model_dump(), "soak_time": a.soak})
         run = transient(res, tcfg)
         out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient")
         _print_kv(run.summary)
@@ -728,11 +870,42 @@ def _dispatch(a, cfg):
         print(f"\nwritten to {out}")
     elif a.cmd == "mass":
         return _mass(a, cfg)
+    elif a.cmd == "gas":
+        return _gas(a, cfg)
     elif a.cmd == "tc":
         return _tc(a, cfg)
     elif a.cmd == "feed":
         from bsep_sim.feed.cli import cli_main as _feed
         return _feed(a, cfg)
+    elif a.cmd == "manifold":
+        from bsep_sim.feed.manifold_cli import cli_main as _manifold
+        return _manifold(a, cfg)
+    elif a.cmd == "igniter":
+        from bsep_sim.igniter.cli import cli_main as _igniter
+        return _igniter(a, cfg)
+    elif a.cmd == "rules":
+        from bsep_sim.engine import rules
+        from bsep_sim.engine.analysis import analyze
+        rows = rules.check(analyze(cfg.model_copy(update=dict(losses=None)), run_regen=False) if a.no_jacket else _analyze(cfg))
+        _table([dict(r, low="" if r["low"] is None else f"{r['low']:.4g}", high="" if r["high"] is None else f"{r['high']:.4g}") for r in rows], ["check", "value", "unit", "low", "high", "status"], fmt=".4g")
+        print()
+        for r in rows:
+            if r["status"] in ("below", "above"):
+                print(f"{r['status']}: {r['check']} ({r['source']})" + (f". {r['note']}" if r["note"] else ""))
+        print("ranges from design handbooks: a value outside one is a reason to look, and no failure")
+        if a.out:
+            _write_csv(Path(a.out), rows)
+            print(f"written to {a.out}")
+    elif a.cmd == "uncooled":
+        from bsep_sim.engine.analysis import analyze
+        from bsep_sim.heat import uncooled as unc
+        res = analyze(unc.without_jacket(cfg, concept=a.concept, thickness=None if a.thickness is None else a.thickness * 1e-3, material=a.material, burn=a.burn,
+                                         emissivity=a.emissivity, T_limit=a.T_limit))
+        _print_kv({k: v for k, v in res.summary.items() if k.startswith("unc_")})
+        _flags([f for f in res.flags if f.startswith(("UNCOOLED", "FILM"))])
+        if a.out:
+            _write_csv(Path(a.out), unc.profile(res))
+            print(f"written to {a.out}")
     elif a.cmd == "shutdown":
         from bsep_sim.engine.analysis import shutdown_study
         res = _analyze(cfg)
@@ -865,12 +1038,84 @@ def _dispatch(a, cfg):
         out.parent.mkdir(parents=True, exist_ok=True)
         _write_csv(out, rows)
         print(f"\nwritten to {out}")
+    elif a.cmd == "contour":
+        from bsep_sim.engine.hardware import import_contour
+        new = import_contour(cfg, a.file, a.unit)
+        c, res = new.chamber, _analyze(new, run_regen=False)
+        s = res.summary
+        print(f"contour from {c.contour_file}: {len(c.contour_xr)} points")
+        for k, v in (("throat diameter", f"{s['d_t_mm']:.3f} mm"), ("exit diameter", f"{2 * s['r_e_mm']:.3f} mm"), ("injector face to exit", f"{s['length_mm']:.2f} mm"),
+                     ("area ratio", f"{c.eps:.4f}"), ("contraction ratio", f"{c.contraction:.4f}"), ("L*", f"{s['l_star_m']:.4f} m"),
+                     ("upstream throat radius", f"{c.r1_over_rt:.3f} throat radii (fitted)"), ("thrust, sea level", f"{s['thrust_sl']:.0f} N"),
+                     ("divergence efficiency", f"{s['lambda_div']:.4f}" if "lambda_div" in s else "NOT CHECKED")):
+            print(f"  {k:<24} {v}")
+        _flags(res.flags)
+        if a.save:
+            import yaml
+            Path(a.save).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.save).write_text(yaml.safe_dump(new.model_dump(mode="json"), sort_keys=False), encoding="utf-8")
+            print(f"\nsaved {a.save}")
+    elif a.cmd == "exhaust":
+        from bsep_sim.nozzle import exhaust
+        plate = None
+        if a.plate:
+            v = [float(x) for x in a.plate.split(",")]
+            if len(v) != 5:
+                raise ValueError("--plate needs five numbers: thickness mm, conductivity, density, specific heat, highest temperature K")
+            plate = dict(thickness=v[0] / 1e3, k=v[1], rho=v[2], cp=v[3], T_limit=v[4])
+        r = exhaust.analyse(cfg, distance=a.distance, angle_deg=a.angle, shape=a.shape, plate=plate, target=a.target)
+        f, h = r["force"], r["heat"]
+        rows = [("distance", f"{r['x_over_d']:.1f} exit diameters, " + ("inside the core" if r["in_core"] else "past the core")), ("force along the jet", f"{f['along']:.0f} N"),
+                ("force across the jet", f"{f['side']:.0f} N"), ("pressure on the plate", f"{r['p_peak'] / 1e5:.2f} bar(abs)")]
+        if h:
+            rows += [("film coefficient", f"{h['h_low']:.0f} to {h['h_max']:.0f} W/(m2 K)"), ("gas temperature at the wall", f"{h['T_recovery']:.0f} K"),
+                     ("heat flux, wall at 300 K", f"{h['q_low'] / 1e6:.1f} to {h['q_max'] / 1e6:.1f} MW/m2")]
+            if h["times"]:
+                rows.append(("time to the highest temperature", " to ".join("never" if t is None else f"{t:.1f} s" for t in h["times"])))
+        else:
+            rows.append(("heat transfer", "NOT CHECKED"))
+        if "radiation" in r:
+            q = r["radiation"]
+            rows += [(f"radiation, {n}", f"{q['low'][k] / 1e3:.2f} to {q['high'][k] / 1e3:.2f} kW/m2") for n, k in (("beside the plume", "beside"), ("in the exit plane", "base"))]
+        for n, v in rows:
+            print(f"  {n:<34} {v}")
+        for n in r["notes"]:
+            print("  " + n)
+        print("  UNVALIDATED for small engines: no measured deflector or plume is held")
+    elif a.cmd == "sideload":
+        from bsep_sim.nozzle import sideload
+        res = _analyze(cfg, run_regen=False)
+        r = sideload.start_ramp(res.contour, cfg.operating.pc, a.p_amb * 1e5 if a.p_amb else cfg.operating.p_amb, res.perf.gamma_chamber)
+        print(f"  {'Pc, bar':>9}{'screen, N':>12}{'ceiling, N':>12}")
+        for x in r["rows"][:: max(1, len(r["rows"]) // 14)]:
+            print(f"  {x['pc'] / 1e5:9.1f}{'-' if x['screen'] is None else format(x['screen'], '.0f'):>12}{x['ceiling']:12.0f}")
+        print(f"flows full from {r['full_flow_pc'] / 1e5:.1f} bar" if r["full_flow_pc"] else "full-flow pressure: NOT CHECKED, above the range of the criterion")
+        print(f"largest ceiling within the range {r['ceiling_peak']['ceiling']:.0f} N at {r['ceiling_peak']['pc'] / 1e5:.1f} bar. It still rises towards lower pressures: below {r['from_pc'] / 1e5:.1f} bar NOT CHECKED. Size mounts and gimbals below this only with a measured load")
+        print("UNVALIDATED: the ceiling lies above every held reading of three small nozzles. " + sideload.SCREEN_NOTE[0].upper() + sideload.SCREEN_NOTE[1:])
+    elif a.cmd == "size":
+        from bsep_sim.engine import size_limits as sl
+        lim = {k: {side: v / 1e3} for k, side, v in (("throat_diameter", "min", a.min_throat), ("exit_diameter", "max", a.max_exit), ("length", "max", a.max_length)) if v is not None}
+        r = sl.fit(cfg, lim)
+        if not r["rows"]:
+            raise ValueError("no size limit: give --min-throat, --max-exit or --max-length, or put them in the limits block of the design")
+        for x in r["rows"]:
+            print(f"  {x['label']:<24} {x['value'] * 1e3:9.2f} mm   {'at least' if x['side'] == 'min' else 'at most '} {x['limit'] * 1e3:9.2f} mm   {'fits' if x['ok'] else 'DOES NOT FIT'}")
+        for t in sl.advice(r):
+            print("  " + t)
     elif a.cmd == "export":
         from bsep_sim.engine.analysis import _where, build_channels
         from bsep_sim.geometry import export
-        res = _analyze(cfg, run_regen=False)
+        res = _analyze(cfg, run_regen=a.displacement)
         out = Path(a.out or f"runs/{cfg.name}_export")
         out.mkdir(parents=True, exist_ok=True)
+        if a.displacement:
+            from bsep_sim.nozzle.losses import displaced_contour
+            if getattr(res, "boundary_layer", None) is None:
+                raise ValueError("--displacement needs a losses block with boundary_layer on, and a nozzle that flows full")
+            s = res.summary
+            print(f"boundary layer: displacement {s['bl_delta_star_throat_mm']:.3f} mm at the throat, {s['bl_delta_star_exit_mm']:.3f} mm at the exit. Without the "
+                  f"allowance the area ratio {cfg.chamber.eps:.3f} works as {s['eps_effective']:.3f}")
+            res.contour = displaced_contour(res.contour, res.boundary_layer)
         export.write_csv(out / "contour.csv", export.contour_rows(res.contour))
         chs = [build_channels(k, res.contour) for k in (cfg.cooling or [])]
         export.write_dxf(out / "contour.dxf", res.contour, chs[0] if chs else None, mirror=not a.no_mirror)

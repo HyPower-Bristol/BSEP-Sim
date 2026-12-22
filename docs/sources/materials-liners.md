@@ -1,6 +1,6 @@
 # Liner alloy property tables: sources, spans, gaps
 
-Tables: `data/extracted/materials/<alloy>_<condition>_<source>.csv`, long format `property,T_K,value,unit,source,page_or_table,notes`.
+Tables: `bsep_sim/tables/materials/<alloy>_<condition>_<source>.csv`, long format `property,T_K,value,unit,source,page_or_table,notes`.
 Downloaded PDFs (internal only, gitignored): `data/external/materials/<alloy>/`.
 Conditions are never blended: one file per alloy x process x heat treatment x source. Rows marked `EVALUATED` were computed from a
 source-published fit equation inside its stated span (the equation row is also stored); rows marked `DIGITISED BY EYE` were read off a

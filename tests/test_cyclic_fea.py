@@ -70,6 +70,7 @@ def test_bree_regions(X, Y):
     assert cy.bree_run(X, Y, ncyc=12)["cls"] == cy.bree_class_analytic(X, Y)
 
 
+@pytest.mark.needs_data
 def test_wall_cell_matches_abaqus_at_throat():
     ex = pd.read_csv(ROOT / "abaqus/wall_cell/expected.csv")
     ab = pd.read_csv(ROOT / "data/verification/wall_cell_bsep_vs_abaqus.csv")

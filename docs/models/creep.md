@@ -1,8 +1,14 @@
+---
+stage: structure
+facts:
+  Predicts: The share of its rupture life that the hot face uses in the fires asked for
+  features: [S12]
+  Known error: The IN718 relation gave lives 0.08 to 0.69 of four measured ruptures it was not fitted to, so it errs on the safe side
+  Not covered: UNVALIDATED for a chamber. Printed metal and liners without rupture tests read NOT CHECKED
+  Used in: "[Structure stage](../guide/structure.md), `bsep checks`"
+  Code: "`bsep_sim/structures/rupture.py`, `bsep_sim/structures/creep.py`, tests in `tests/test_structures_checks.py`"
+---
 # Creep rupture in short fires
-
-**Code:** `bsep_sim/structures/rupture.py`, `creep.py`, the screen in `survival.py`. **Tests:** `tests/test_structures_checks.py`, `tests/test_structures_survival.py`. **Sources:** [rupture tests](../sources/structures/rupture-tests-2026-12-22.md).
-
-**Status:** UNVALIDATED for a chamber. The IN718 relation was tested against four ruptures it was not fitted to. No printed (LPBF) rupture test is held.
 
 How much of its rupture life the hot face uses in the needed fires, the larger of `structures.n_fires` and `required_cycles`, of `structures.burn_time` seconds at the steady wall temperature. The stress is held at yield, which is an upper bound: thermal stress relaxes within a fire.
 
@@ -11,18 +17,16 @@ How much of its rupture life the hot face uses in the needed fires, the larger o
 
 | Liner | Relation | Tests |
 |---|---|---|
-| IN718 | Larson-Miller, P = T (20 + log₁₀ t), second order in log σ | 31 sheet tests, 811 to 1033 K, 138 to 1000 MPa |
-| NARloy-Z | Larson-Miller, C = 20, first order in log σ | 5 tests in air, 755 to 977 K, 6.9 to 62 MPa |
-| GRCop-84 extruded, GRCop-84 HIPed powder | printed isotherms at 773, 923 and 1073 K, log t linear in 1/T between them | the source's own regressions, 16 to 148 MPa |
+| IN718 | Larson-Miller, P = T (20 + log₁₀ t), second order in log σ | 31 sheet tests [@wilson1972notch], 811 to 1033 K, 138 to 1000 MPa |
+| NARloy-Z | Larson-Miller, C = 20, first order in log σ | 5 tests in air [@walter1998creep], 755 to 977 K, 6.9 to 62 MPa |
+| GRCop-84 extruded, GRCop-84 HIPed powder | printed isotherms at 773, 923 and 1073 K, log t linear in 1/T between them | the source's own regressions [@ellis2001grcop], 16 to 148 MPa |
 | every other liner | none | NOT CHECKED |
 
 T is in K and t in h. Seconds at the wall temperature stand for hours at a lower one through the parameter: 15 s at 1163 K has the P of 114 h at 929 K.
 
-For IN718 the tests of Chen et al. 2021 give a second life ([survival page](structures-survival.md)), and the shorter of the two counts.
+For IN718 the tests of [@chen2021creep718] give a second life ([survival page](structures-survival.md)), and the shorter of the two counts.
 
-**A pass needs all of this:** `n_fires` and `burn_time` given, an unprinted liner, a stress no higher than tested, the temperature between the coolest and the hottest test at every station, and a life used below 1 after it is multiplied by the spread of the tests. The spread is two standard deviations of the IN718 fit, a factor of 12 on life. It is 10 for GRCop-84, the farthest points of the source's figure from its line, and 3 for NARloy-Z, whose coated and uncoated specimens differ by up to 2.7. Outside the tests the number is shown and the result reads NOT CHECKED.
-
-Before 2026-12-22 the IN718 data were used for every liner, and a copper wall read as having used no creep life.
+A pass needs all of this: `n_fires` and `burn_time` given, an unprinted liner, a stress no higher than tested, the temperature between the coolest and the hottest test at every station, and a life used below 1 after it is multiplied by the spread of the tests. The spread is two standard deviations of the IN718 fit, a factor of 12 on life. It is 10 for GRCop-84, the farthest points of the source's figure from its line, and 3 for NARloy-Z, whose coated and uncoated specimens differ by up to 2.7. Outside the tests the number is shown and the result reads NOT CHECKED.
 
 ## Test against ruptures not used in the fit
 
@@ -44,3 +48,7 @@ GRCop-84 as-HIPed at 773 K and 80 MPa: 10^(21.34 − 10.49 × log₁₀ 80) = 10
 - Rupture only. Creep strain and the thinning of the wall are not covered by these tests.
 - Constant stress and temperature. Start and stop are not added.
 - Tests in air or vacuum. Oxygen or fuel-rich gas at the hot face is not covered.
+
+## References
+
+<!-- references -->

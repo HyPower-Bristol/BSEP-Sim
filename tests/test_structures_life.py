@@ -31,6 +31,7 @@ def test_mus_guards():
         L.mus_life(1e-5, 1e9, 2e11, 30.0)
 
 
+@pytest.mark.needs_data
 def test_mus_in718_300K_heldout_band(tmp_path, monkeypatch):
     sys.path.insert(0, str(ROOT / "tools"))
     import validate_structures_mus_in718 as v
@@ -103,6 +104,7 @@ def test_ratcheting_pressure_monotone():
     assert rh.delta > rl.delta and rh.N_instability < rl.N_instability
 
 
+@pytest.mark.needs_data
 def test_quentmeyer_comparison_runs_and_records_residuals(tmp_path, monkeypatch):
     sys.path.insert(0, str(ROOT / "tools"))
     import validate_structures_porowski_cu as v

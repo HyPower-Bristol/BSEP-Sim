@@ -36,6 +36,19 @@ def curves(name: str, n: int = N_DEFAULT) -> dict:
                                                                                       "yield", "uts") if p not in m.props])
 
 
+def extension_materials() -> list:
+    """The wall materials a nozzle extension can use, with limits, held spans and emissivity (nozzle.extension)."""
+    from bsep_sim.nozzle import extension as ex
+    out = []
+    for name, d in ex._materials().items():
+        m = d["material"]
+        e = m.props.get("emissivity")
+        out.append(dict(name=name, description=m.description, brittle=bool(getattr(m, "brittle", False)), T_limit=m.T_wg_limit,
+                        T_limit_basis=m.T_wg_limit_basis, properties=m.report(),
+                        emissivity=None if e is None else dict(T=e.T.tolist(), v=e.v.tolist(), source=e.source)))
+    return out
+
+
 def add_routes(app, JSON):
     from bsep_sim.materials import library
 
@@ -56,6 +69,10 @@ def add_routes(app, JSON):
     @app.get("/api/material-library/liners")
     async def get_liners(T: float = 600.0):
         return answer(library.cards, T)
+
+    @app.get("/api/extension/materials")
+    async def get_extension_materials():
+        return JSON(dict(materials=extension_materials()))
 
     @app.get("/api/materials/{liner}/curves")
     async def get_curves(liner: str, n: int = N_DEFAULT):

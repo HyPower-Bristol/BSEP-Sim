@@ -11,11 +11,11 @@ from __future__ import annotations
 import csv
 import sys
 import tempfile
-import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from bsep_sim import quiet  # noqa: E402
 from bsep_sim.engine import analysis, io  # noqa: E402
 from bsep_sim.engine.config import EngineConfig  # noqa: E402
 from bsep_sim.structures import sector3d as sec  # noqa: E402
@@ -34,7 +34,7 @@ def cases():
 
 
 def main():
-    warnings.filterwarnings("ignore")
+    quiet.known()
     a, b = [], []
     for helix, res, x in cases():
         d = sec.solve(res, x)

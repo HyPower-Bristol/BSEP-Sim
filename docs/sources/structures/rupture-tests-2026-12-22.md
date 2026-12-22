@@ -6,4 +6,4 @@ Read 2026-12-22 for `bsep_sim/structures/rupture.py`. All tables and equations w
 - **NTRS 19980201213**, Walter and Chiang, NASA/CR-208261, "Creep of Uncoated and Cu-Cr Coated NARloy-Z", Table 1. Five stresses at 482 to 704 C in air, coated and uncoated.
 - **NTRS 20020070630**, D. L. Ellis, Aerospace Structural Materials Handbook Supplement GRCop-84, Sect. 3.4. **Misprint:** the lives are printed as exp(a − b ln σ), which gives about 1e-9 h at 100 MPa. With base 10 the same numbers reproduce the lines of Figs. 3.4.5 and 3.4.6, for example 24 h at 80 MPa and 773 K as-HIPed. Base 10 is used.
 
-Data: `data/extracted/structures/19720024270_IN718_sheet_creep_rupture.csv`, `19980201213_NARloyZ_creep_rupture.csv`, `20020070630_GRCop84_creep_rupture_equations.csv`.
+Data: `bsep_sim/tables/structures/19720024270_IN718_sheet_creep_rupture.csv`, `19980201213_NARloyZ_creep_rupture.csv`, `20020070630_GRCop84_creep_rupture_equations.csv`.

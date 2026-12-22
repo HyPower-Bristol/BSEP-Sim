@@ -1,8 +1,14 @@
+---
+stage: structure
+facts:
+  Gives: Every pressure-part check as PASS, FAIL or NOT CHECKED, the split into primary and secondary stress, and the wall thickness needed
+  features: [S06, S09, S10]
+  Known error: Not known. The formulas agree with hand calculations
+  Not covered: UNVALIDATED for a chamber. No proof, burst or collapse test of a printed chamber is held
+  Used in: "[Structure stage](../guide/structure.md), `bsep checks`"
+  Code: "`bsep_sim/structures/checks.py`, tests in `tests/test_structures_checks.py`"
+---
 # Pressure-part checks, load split and wall sizing
-
-**Code:** `bsep_sim/structures/checks.py`, on the results of `survival.py`. **Tests:** `tests/test_structures_checks.py`.
-
-**Status:** UNVALIDATED for a chamber. The formulas are checked by hand and by numerical integration. No proof, burst or collapse test of a printed chamber is held.
 
 It runs with every cooled design that has a `structures` block, in `bsep checks CONFIG`, the server task `survival` and the Structure page.
 
@@ -13,7 +19,7 @@ Each check reads PASS, FAIL or NOT CHECKED. The verdict is FAIL when one fails a
 
 | Check | Runs when |
 |---|---|
-| Maximum expected pressure covers the running jacket | always |
+| Maximum expected pressure covers the running jacket | always. Each circuit is held to `structures.meop_g`, or without it to the delivery pressure of its own propellant |
 | Proof and burst factors | always. Below 1 fails. Below the standard passes and says so |
 | Jacket and closeout at proof and burst pressure | always |
 | Inlet and outlet manifold at proof and burst | `cooling.manifold` on every circuit and `structures.header_wall` are set |
@@ -21,9 +27,10 @@ Each check reads PASS, FAIL or NOT CHECKED. The verdict is FAIL when one fails a
 | Collapse while firing, shakedown, ratcheting | always |
 | Creep rupture of the hot face | `structures.n_fires` and `burn_time` are set, and rupture tests are held for the liner ([creep](creep.md)) |
 | Low-cycle fatigue | an unprinted IN718 liner whose data have a reduction of area, a wall below 1033 K, the hottest fatigue test, and `required_cycles` or `n_fires` set. The larger of the two counts |
-| Flange bolts at proof and burst | `structures.flange` with `gasket_load` (0 for a self-energising O-ring) |
+| Flange bolts at proof and burst | `structures.flange` with `gasket_load` (0 for a self-energising O-ring). A preload above the proof strength fails |
 | Flange stays closed at proof pressure | the same with `preload_stress` |
 | Injector plate at proof pressure | `structures.injector_plate` with its temperature `T` and `material` |
+| Wall outside the cooling jacket | listed as NOT CHECKED when part of the contour has no jacket |
 | Pressure surge when a valve closes | never here: add the surge to `structures.meop_g` |
 
 A check reads NOT CHECKED when
@@ -35,7 +42,7 @@ A check reads NOT CHECKED when
 
 The report, the datasheet and the pages read their fatigue verdict and their pressure-part results from the same list. A FAIL fails the Structure stage and is named there.
 
-The same rule holds in the module, `bsep checks`, the server and the page. When nothing can run, for example for a liner without strength data, the verdict itself is NOT CHECKED and `bsep checks` ends with exit code 1.
+The same rule holds in the module, `bsep checks`, the server and the page. When nothing can run, for example for a liner without strength data, the verdict itself is NOT CHECKED and `bsep checks` ends with exit code 1. A FAIL ends with exit code 3.
 
 ## Primary and secondary stress
 
@@ -79,4 +86,8 @@ Demo engine: 0.38 mm of closeout is needed for the burst pressure of 150 bar(g),
 - Elastic stresses and simple collapse formulas. Welds, ports, corners and defects are not covered.
 - The closeout and ribs are taken to be the material of the liner.
 - Bolts are checked at the strength given, with no loss at temperature.
-- Proof and burst factors are those of the [survival page](structures-survival.md).
+- Proof and burst factors are those of [@nasa2011jsc65828], as on the [survival page](structures-survival.md).
+
+## References
+
+<!-- references -->

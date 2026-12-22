@@ -8,7 +8,7 @@ strain relative to the table's own reference temperature; only differences are u
 elongation [percent]. Scalars: T_melt (with its kind) and the sourced maximum hot-wall temperature T_wg_limit.
 
 Rules (docs/sources/materials-liners.md): every Prop is one table of one condition read from one CSV in
-data/extracted/materials/ (condition, how read, source in its '#' header and per row). Between points a property is
+bsep_sim/tables/materials/ (condition, how read, source in its '#' header and per row). Between points a property is
 linear in T; outside its span the END VALUE IS HELD and the call is counted as extrapolated (Material.extrap /
 T_used), so the caller can flag it. A property with no held data raises NoData("no data for <prop> for liner <name>"):
 nothing is ever substituted from IN718.
@@ -24,14 +24,14 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
 from bsep_sim.fastinterp import interp as _interp
 from bsep_sim.materials import liner as lm
+from bsep_sim.textio import TABLES
 
-_DIR = Path(__file__).resolve().parents[2] / "data" / "extracted" / "materials"
+_DIR = TABLES / "materials"
 ROOM_BAND_K = (283.15, 311.15)       # ASTM E8 room temperature band, as in structures/allowables.py
 STRUCTURAL_REQUIRED = ("E", "nu", "thermal_strain", "yield", "uts")
 TRANSIENT_REQUIRED = ("rho", "cp")
@@ -522,9 +522,9 @@ def _grcop84_hip():
     for p in ("k", "cp"):
         props[p].borrowed = BORROWED[name][p]
     return Material(name, desc, props, T_melt=1353.15, T_melt_kind="solidus, CALPHAD computed for the GRCop-84 composition (Chen 2023 "
-                    "Sec.4.1); no measurement", T_wg_limit=973.0, T_wg_caution=973.0,
-                    T_wg_limit_basis="source-stated for extruded GRCop-84: 100 MPa yield criterion (Ellis & Keller NASA/CR-2000-210055 p.13). "
-                                     "The HIPed powder falls to 100 MPa at 805 K", oxygen_note="copper alloy family: see GRCop-42 note")
+                    "Sec.4.1); no measurement", T_wg_limit=805.0, T_wg_caution=805.0,
+                    T_wg_limit_basis="the 100 MPa yield criterion stated for GRCop-84 (Ellis & Keller NASA/CR-2000-210055 p.13), which this condition "
+                                     "reaches at 805 K (Ellis 2002). Extruded GRCop-84 reaches it at 973 K", oxygen_note="copper alloy family: see GRCop-42 note")
 
 
 def _alsi_sr350():

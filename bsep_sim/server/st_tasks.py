@@ -102,9 +102,8 @@ def survival(cfg, p, ctx):
     sv = getattr(r, "survival", None)
     flags = [f for f in r.flags if f.startswith("SURVIVAL")]
     if sv is None:
-        why = flags[0] if flags else ("the structures screen has no result for this liner (outside the held tables or no data)"
-                                      if not r.summary.get("structures_ok") else "no MEOP: set structures.meop_g or a feed block")
-        from bsep_sim.structures.checks import not_run
+        from bsep_sim.structures.checks import not_run, why_none
+        why = why_none(r)
         return dict(task="survival", assessed=False, why=why, flags=flags, printed=cfg.structures.printed, checklist=not_run(why))
     return dict(task="survival", assessed=True, flags=flags, **shape(sv, r.summary))
 
@@ -134,7 +133,8 @@ def survival_printed(cfg, p, ctx):
         k = sv.summary_keys(o)
         row.update(min_MS_proof=o["min_MS_proof"], min_MS_burst=o["min_MS_burst"], first_yield_bar=o["max_proof_pressure"] * 1e-5,
                    MS_buckle=min(k["surv_MS_buckle_startup"], k["surv_MS_buckle_shutdown"], k["surv_MS_buckle_steady"]),
-                   MS_ring=k["surv_MS_ring_on_ties_min"], creep_hotface=k["surv_creep_fraction_hotface"], creep_primary=k["surv_creep_fraction_primary"],
+                   MS_ring=k["surv_MS_ring_on_ties_min"], creep_hotface=o["creep"]["liner_screen"]["fraction"], creep_primary=k["surv_creep_fraction_primary"],
+                   checklist=[{k_: r_[k_] for k_ in ("name", "status", "why")} for r_ in o["checklist"]["rows"]],
                    not_checked=o["checklist"]["not_checked"], outside=sorted({q for v in o["beyond"].values() for q in v}),
                    eps_ring=k["surv_throat_growth_ring"], pc_change=k["surv_pc_change_ring"], extrapolated=sorted((o.get("extrapolated_props") or {}).keys()))
         rows.append(row)

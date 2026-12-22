@@ -65,7 +65,8 @@ def load_split(secs, P, p_amb, T_start):
             region = lambda y, x=m["X"]: "R" if x >= 1 else bree_class_analytic(x, y)                        # noqa: E731
             m["region"], m["region_total"] = region(m["Y"]), region(m["secondary"] / sy)
             for kind in ("primary_use", "range_use"):
-                if (k, kind) not in found or m[kind] > found[k, kind][kind]:
+                old = found.get((k, kind))
+                if old is None or math.isnan(m[kind]) or m[kind] > old[kind]:                # NaN stays: nothing is larger
                     found[k, kind] = dict(m, governs="pressure" if kind == "primary_use" else "temperature")
             for name in ("region", "region_total"):
                 if m[name] == "R":
@@ -84,30 +85,34 @@ def _worst(values, pick=max):
 
 # ---------- wall thickness that passes ----------
 def hoop_thickness(p, r_in, allow):
-    """Wall of a cylinder of inner radius r_in with p (r_in + t/2) / t = allow."""
+    """Wall of a cylinder of inner radius r_in with p (r_in + t/2) / t = allow. Infinite where the pressure is above twice the allowable stress."""
     if allow <= p / 2:
-        raise ValueError("the pressure is above twice the allowable stress: no wall holds it")
+        return math.inf
     return p * r_in / (allow - 0.5 * p)
 
 
-def sizing(secs, P, res, *, proof, burst, burst_line, T_start):
+def sizing(secs, P, res, *, meop, factors, T_start):
     """Thinnest closeout by each criterion, against the given one, and the thinnest wall of each header that has a size. ok is None, with the
     reason, when there is nothing to compare or a strength is used outside its data."""
+    from bsep_sim.structures.survival import circuit_meop
     P.take()
+    f_proof, f_burst, f_line = factors
     sy0, rows = P.Sy(T_start), []
     cold, need = P.take(), {}
     for s in secs:
-        r_in, su = s.r + s.t + s.h, P.Su(s.Tb)
+        r_in, su, own = s.r + s.t + s.h, P.Su(s.Tb), meop if s.meop is None else s.meop
+        proof, burst = f_proof * own, f_burst * own
         for name, t in (("hoop at proof, first yield", hoop_thickness(proof, r_in, sy0)), ("hoop at burst", hoop_thickness(burst, r_in, su)),
                         ("panel between ribs at proof, first yield", s.l * math.sqrt(proof / (2 * sy0))),
                         ("panel between ribs at burst", s.l * math.sqrt(burst / (4 * su)))):
-            if name not in need or t > need[name][0]:
+            if name not in need or math.isnan(t) or t > need[name][0]:
                 need[name] = (t, s.x)
     given, hot = secs[0].t_co, P.take()
     for name, (t, x) in need.items():
         out = cold if "proof" in name else hot
-        ok = False if given < t else None if out else True
-        rows.append(dict(part="closeout", criterion=name, needed=t, given=given, x=x, ok=ok, why=_outside(out)))
+        ok = None if math.isnan(t) else False if given < t else None if out else True
+        why = "no result" if math.isnan(t) else "no wall holds this pressure: it is above twice the strength" if math.isinf(t) else _outside(out)
+        rows.append(dict(part="closeout", criterion=name, needed=t if math.isfinite(t) else None, given=given, x=x, ok=ok, why=why))
     for ic, c in enumerate(res.circuits):
         m = c["cfg"].manifold
         for side in ("inlet", "outlet"):
@@ -119,7 +124,8 @@ def sizing(secs, P, res, *, proof, burst, burst_line, T_start):
             su = P.Su(float(leg["T_b"][0 if side == "inlet" else -1]))
             wall = res.config.structures.header_wall
             out = sorted({*cold, *P.take()})
-            t = max(proof * d / (2 * sy0), burst_line * d / (2 * su))
+            own = circuit_meop(res.config, c["cfg"].coolant)[0]
+            t = max(f_proof * own * d / (2 * sy0), f_line * own * d / (2 * su))
             rows.append(dict(part=f"{side} header, circuit {ic + 1}", criterion="round tube at proof and burst", needed=t, given=wall, x=None,
                              ok=None if wall is None or (out and wall >= t) else bool(wall >= t), why="needs structures.header_wall" if wall is None else _outside(out)))
     return rows
@@ -185,6 +191,8 @@ def fires_needed(s):
 def fatigue_row(res):
     """The one verdict on low-cycle fatigue. The check list, the engine flags, the report, the datasheet and the pages all read it."""
     s, sm, name = res.config.structures, res.summary, FATIGUE
+    if s is None:
+        return _row(name, NOT, why="the fatigue check needs a structures block", group="life")
     life, need, T, liner = sm.get("min_life"), fires_needed(s), sm.get("T_wg_max"), str(res.config.liner)
     limit = "" if need is None else f"at least {need:g} fires"
     no = lambda why, v=life: _row(name, NOT, v, limit, why, "life")                                          # noqa: E731
@@ -218,7 +226,7 @@ def checklist(o, res):
     worst = lambda rows, k: _worst((v[k]["MS"] for v in rows), min)                                          # noqa: E731
     jacket = [v for k, v in pb.items() if not k.endswith("_header")]
     run = o["running_pressure"]
-    rows = [_judge("Maximum expected pressure covers the running jacket", o["meop"] / 1e5, o["meop"] >= run, f"at least {run / 1e5:.1f} bar(g)", "pressure"),
+    rows = [_judge("Maximum expected pressure covers the running jacket", (o["running_meop"] if math.isfinite(run) else run) / 1e5, o["running_meop"] >= run, f"at least {run / 1e5:.1f} bar(g)", "pressure"),
             factor_row(o),
             _margin("Jacket and closeout at proof pressure", worst(jacket, "proof"), "pressure", by["proof"]),
             _margin("Jacket and closeout at burst pressure", worst(jacket, "burst"), "pressure", by["burst"])]
@@ -248,7 +256,7 @@ def checklist(o, res):
     rows += [creep_row(o["creep"]), fatigue_row(res)]
     f = o["joints"].get("flange")
     if f:
-        rows.append(_margin("Flange bolts at proof and burst", f["MS"], "joints", blank=f["blank"] if f["MS"] >= 0 else ()))
+        rows.append(_margin("Flange bolts at proof and burst", f["MS"], "joints", blank=f["blank"] if f["MS"] >= 0 else (), why="the preload is above the proof strength of the bolts" if f["overtightened"] else ""))
         gone = f["blank"] + (["structures.flange.preload_stress"] if f["separation"] is None else [])
         rows.append(_margin("Flange stays closed at proof pressure", f["separation"], "joints", blank=gone))
     else:
@@ -260,8 +268,23 @@ def checklist(o, res):
         rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why=ip["why"]))
     else:
         rows.append(_margin("Injector plate at proof pressure", ip["MS"], "joints", ip["beyond"], ip["blank"]))
+    bare = uncooled(res)
+    if bare:
+        rows.append(_row("Wall outside the cooling jacket", NOT, group="wall", why="no check covers x " + ", ".join(f"{a * 1e3:.0f} to {b * 1e3:.0f} mm" for a, b in bare)))
     rows.append(_row("Pressure surge when a valve closes", NOT, group="pressure", why="not in these checks: add the surge to structures.meop_g"))
     return summarise(rows)
+
+
+def uncooled(res):
+    """[(x0, x1)] parts of the contour, m, longer than 2 % of it that no circuit cools."""
+    spans = sorted((float(a.min()), float(a.max())) for c in res.circuits for leg in c["legs"] for a in [leg.arrays()["x"]])
+    x0, x1 = float(res.contour.x[0]), float(res.contour.x[-1])
+    out, at = [], x0
+    for a, b in [*spans, (x1, x1)]:
+        if a - at > 0.02 * (x1 - x0):
+            out.append((at, a))
+        at = max(at, b)
+    return out
 
 
 def summarise(rows):
@@ -281,7 +304,22 @@ def of(res):
     o = getattr(res, "survival", None)
     if o is not None:
         return o["checklist"]
-    return not_run(next((f for f in res.flags if f.startswith(("SURVIVAL", "STRUCTURES: no "))), "set structures.closeout_thickness, and meop_g or a feed block"))
+    return not_run(why_none(res))
+
+
+def why_none(res):
+    """Why an engine result has no pressure-part checks: the input that is missing, or what stopped them."""
+    s = res.config.structures
+    if s is None or not res.circuits:
+        return "the checks need a cooling circuit and a structures block"
+    if s.closeout_thickness is None:
+        return "not given: structures.closeout_thickness"
+    stopped = next((f for f in res.flags if f.startswith("SURVIVAL: not assessed")), None)
+    if stopped:
+        return stopped.removeprefix("SURVIVAL: ")
+    if not res.summary.get("structures_ok"):
+        return next((f.removeprefix("STRUCTURES: ") for f in res.flags if f.startswith("STRUCTURES: no ")), "the wall stress screen has no result for this liner")
+    return "not given: structures.meop_g or a feed block"
 
 
 def not_run(why):
@@ -305,7 +343,7 @@ def run_cli(a):
     res = analysis.analyze(cfg.model_copy(update=dict(losses=None, transient=None)))
     o = getattr(res, "survival", None)
     if o is None:
-        why = next((f for f in res.flags if f.startswith(("SURVIVAL", "STRUCTURES"))), "set structures.closeout_thickness, and meop_g or a feed block")
+        why = why_none(res)
         print(f"pressure parts: NOT CHECKED: {why}")
         o = dict(checklist=not_run(why), load_split=None, sizing=None)
     else:
@@ -318,7 +356,7 @@ def run_cli(a):
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps({k: o[k] for k in ("checklist", "load_split", "sizing")}, indent=1, default=_json_default), encoding="utf-8")
         print(f"written to {a.out}")
-    return 1 if o["checklist"]["verdict"] == NOT else 0
+    return 1 if o["checklist"]["verdict"] == NOT else 3 if o["checklist"]["verdict"] == FAIL else 0
 
 
 def print_cli(o):
@@ -335,5 +373,6 @@ def print_cli(o):
     print("\nwall thickness, mm")
     for r in o["sizing"]:
         given = "not given" if r["given"] is None else f"{r['given'] * 1e3:.2f}"
-        print(f"  {r['part']:26s} {r['criterion']:42s} needs {r['needed'] * 1e3:.3f}, given {given}  "
+        needs = "no result" if r["needed"] is None else f"{r['needed'] * 1e3:.3f}"
+        print(f"  {r['part']:26s} {r['criterion']:42s} needs {needs}, given {given}  "
               f"{NOT if r['ok'] is None else PASS if r['ok'] else FAIL}{'  (' + r['why'] + ')' if r['why'] else ''}")
