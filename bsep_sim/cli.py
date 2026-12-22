@@ -31,6 +31,9 @@ functions as the UI and the Python API.
   compare-fire  a measured fire against the prediction; inferred values
   extension  nozzle extension, cut-back or swap on fixed hardware (docs/models/nozzle-extension.md); fire and envelope take --extend/--cut/--swap
   plan       test plan CSV + printable HTML
+  flight     fly a vehicle to apogee and down, from constant thrust, an engine design, a throttle schedule or a thrust table
+  vehicle    read an OpenRocket or RASAero file into a flight config
+  apogee     O/F, Pc and area ratio for the highest apogee of a vehicle
   handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
   verify     verification registry
   cfd        OpenFOAM cases: list, predict, write, run, follow, read (docs/models/openfoam-runner.md)
@@ -426,6 +429,8 @@ def parser():
             o.add_argument("--levels", type=int, default=None, help="grid levels per variable (default: the spec's method.levels)")
     from bsep_sim.engine.offdesign import add_cli as _add_testday
     _add_testday(sub)
+    from bsep_sim.flight.cli import add_cli as _add_flight
+    _add_flight(sub)
     sub.add_parser("verify", help="verification registry; further arguments go to it (--csv, --md)")
     sub.add_parser("cfd", help="OpenFOAM cases: list, predict, write, run, status, results; `bsep cfd --help`")
     sub.add_parser("schema", help="print the config JSON schema")
@@ -689,6 +694,16 @@ def main(argv=None):
     if a.cmd == "cad":
         from bsep_sim.cad.cli import cli_main as _cad
         return _cad(a)
+    if a.cmd in ("flight", "vehicle", "apogee"):
+        from bsep_sim.engine.io import ConfigError
+        from bsep_sim.flight.cli import cli_main as _flight_main
+        try:
+            return _flight_main(a)
+        except (ValueError, RuntimeError, OSError, ConfigError) as e:
+            if a.debug:
+                raise
+            print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
+            return EXIT_MODEL
     if a.cmd in ("optimise", "trade"):
         return _study(a)
     if a.cmd == "preset":

@@ -235,6 +235,18 @@ def create_app(workers=2, warm=True) -> FastAPI:
     async def upload(request: Request, name: str = ""):
         return JSON(store.save_upload(name, await request.body()))
 
+    @app.post("/api/upload/vehicle")
+    async def upload_vehicle(request: Request):
+        """An OpenRocket or RASAero file put into the flight config sent with it (JSON: name, data in base64, flight)."""
+        from starlette.concurrency import run_in_threadpool
+        from bsep_sim.server.st_vehicle import import_vehicle
+        raw = await request.body()
+        try:
+            d = json.loads(raw)
+        except ValueError as e:
+            raise inputs.InputError("the request is not JSON") from e
+        return JSON(await run_in_threadpool(import_vehicle, d if isinstance(d, dict) else {}))
+
     @app.delete("/api/designs/{name}")
     async def trash(name: str):
         return JSON(store.trash_design(name))

@@ -61,6 +61,9 @@ def check_columns(cols):
             raise ValueError(f"transient table: column {k!r} has a non-finite value")
     if not np.all(np.diff(t) > 0):
         raise ValueError("transient table: t must increase strictly")
+    from bsep_sim.engine.config import MAX_TIME
+    if t[-1] - t[0] > MAX_TIME:
+        raise ValueError(f"transient table: longer than {MAX_TIME:g} s")
     groups = {}
     for k in c:
         if k == "t":

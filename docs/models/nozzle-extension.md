@@ -5,7 +5,7 @@ facts:
   Gives: Thrust and specific impulse against altitude, separation, side load, wall temperature, mass and the load on the joint
   Command line: "`bsep extension`, and `--extend`, `--cut` and `--swap` on `bsep fire`"
   Known error: Separation and side loads are UNVALIDATED, because no data for small engines are held
-  Code: "`bsep_sim/nozzle/extension.py`, tests in `tests/test_extension.py`"
+  Code: "`bsep_sim/nozzle/extension.py`, `bsep_sim/nozzle/extension_structure.py`, `bsep_sim/materials/extension.py`, tests in `tests/test_extension.py` and `tests/test_extension_structure.py`"
 ---
 # Nozzle extension and swap
 
@@ -19,7 +19,7 @@ This study changes the nozzle of an engine that already exists. The chamber, thr
 
 ## Run it
 
-In the app, open **Extension and swap** on the [Nozzle stage](../guide/nozzle.md). From the command line, say how the engine runs and what changes.
+In the app, stage 11 **Nozzle extension** adds a bolt-on extension. Cut-backs and swaps are under **Extension and swap** on the [Nozzle stage](../guide/nozzle.md). From the command line, say how the engine runs and what changes.
 
 ```bash
 bsep extension configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 \
@@ -35,12 +35,13 @@ bsep extension configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --swap eps=6,diverge
 |---|---|
 | How far | `eps=` for the new area ratio, `pe_bar=` for an exit pressure, or `length_mm=` for a length |
 | Shape of an extension | `shape=conical` carries on at the exit angle, or at `alpha_deg=`. `parabola` continues the bell. `bell` adds a new curved section that ends at `theta_e_deg=` |
-| Cooling | `radiation` needs `emissivity=`. `heat_sink` needs `thickness_mm=` and `burn=`. `regen` continues the cooling jacket |
-| Wall | `material=IN718` or `CuCrZr`, and `thickness_mm=` |
+| Cooling | `radiation` needs `emissivity=`, unless the material has a held value. `heat_sink` needs `thickness_mm=` and `burn=`. `regen` continues the cooling jacket |
+| Wall | `material=` one of `IN718`, `CuCrZr`, `C103`, `Ti6Al4V`, `Graphite_ATJS` and `CarbonCarbon`, and `thickness_mm=` |
+| Structural checks | `--checks fs_strength=1.25,fs_buckling=1.5,exit_ring=yes` and `--joint n_bolts=12,bolt_circle_mm=85,...` |
 
-No emissivity is held for oxidised IN718, so you have to give one. Published reports use 0.85 for a coated wall [@gross1980combustion].
+Emissivity is held for bare C-103 (0.28 to 0.40) and uncoated carbon-carbon (0.76), and is used when you leave it out. For the other materials you have to give it. Published values are 0.70 for C-103 with a silicide coating and 0.85 for a coated wall [@gross1980combustion].
 
-Only IN718 and CuCrZr are offered. The usual materials for extensions, such as niobium C-103 and carbon composites, have no property table here.
+The sources of the wall materials, their temperature spans and their gaps are in [Nozzle extension wall materials](../sources/materials-extension.md). CuCrZr uses a flagged stand-in for its heat capacity. Steel and L-605 are not offered.
 
 ## Worked example: a longer nozzle
 
@@ -69,7 +70,7 @@ A new bell of the same area ratio is shorter, 100 mm in place of 140 mm at ε 12
 | Heat sink, 1.5 mm IN718 | 1,739 K after 5 s. It passes 1,255 K after 1.9 s |
 | Jacket continued over an extension to ε 8 | 957 K |
 
-An uncooled extension of this engine needs a refractory metal or a composite, or a much shorter burn.
+An uncooled extension of this engine needs a refractory metal or a composite, or a much shorter burn. The Biot number of a heat sink is reported. Above 0.1 its hot face is hotter than the one temperature of the model.
 
 <a id="worked-example-b-swaps-on-the-same-chamber-60-bar-of-15"></a>
 ## Worked example: other nozzles on the same chamber
@@ -84,6 +85,75 @@ An uncooled extension of this engine needs a refractory metal or a composite, or
 - **The cone** loses thrust because more of its flow leaves at an angle.
 - **The cut-back** loses 1.7 % at sea level and lets the engine run down to 10 bar without separating. Cut the jacket with it, and the coolant then enters at the new exit.
 - **The larger throat** passes 15 % more flow through the same injector. That needs 5.2 bar more fuel pressure and 2.5 bar more LOx pressure, so check the [Feed stage](../guide/feed.md).
+
+## Extensions to area ratios of 10, 15 and 25
+
+The public demo engine (`configs/demo_3kN_40bar.yaml`, 40 bar, area ratio 6) with a tangent-cone extension to area ratio 10, 15 and 25. Both figures hold the divergence loss and leave out the boundary-layer and kinetic losses. `python tools/plot_nozzle_extension.py` draws them and prints the numbers.
+
+![Isp gain of an extension against altitude](img/nozzle_extension/isp_gain.png)
+
+At sea level every extension costs Isp: 6, 14 and 19 s. It pays above 4.0, 6.2 and 8.8 km. At 40 km the gain is 9.5, 15.9 and 22.9 s. Below the bend in the curves for 15 and 25 the flow in the extension has separated, and the thrust there is the Kalt-Badal estimate (**UNVALIDATED**).
+
+![Separation margin on the stand against chamber pressure](img/nozzle_extension/separation_margin.png)
+
+Exit wall pressure over the Schmucker separation pressure, at sea level. Below 1 the nozzle separates. The existing nozzle flows full above 16.8 bar. The extensions need 30.8, 49.4 and about 89 bar, so at 40 bar only the one to area ratio 10 can be fired on the stand without separation. The line of the existing nozzle ends where its exit pressure reaches ambient, above which it cannot separate.
+
+## Structural checks
+
+These run when a wall thickness is given. Each check has a margin, limit / (factor x value) - 1, and reads Pass, Fail or NOT CHECKED. NOT CHECKED means that an input is missing, a load could not be worked out, or the wall is outside the held material data. With no flange given, the joint itself reads NOT CHECKED. The factors on strength, buckling and joint are inputs and default to 1. No standard's factor is assumed.
+
+The checks are UNVALIDATED. No buckling, flange or seal test of an extension is held. The formulas are checked by hand and against independent derivations.
+
+Three load cases are used.
+
+| Case | Wall pressure | Ambient | Side load |
+|---|---|---|---|
+| vacuum | 1-D, full flow | 0 | none |
+| ambient | 1-D up to separation, ambient after it | set value | steady |
+| start-up | the separation pressure up to the peak side-load station | set value | peak |
+
+### Force direction
+
+Gas pressure on a diverging wall pushes the extension forward, onto the engine. The joint is then in compression. When ambient pressure is above the wall pressure the force is aft and the bolts carry it. The axial force in the results is positive forward.
+
+### Wall
+
+Hoop stress (p_w - p_a) r / (t cos a). Meridional stress (-F +- 2 M / r) / (2 pi r t cos a), with F and M the force and moment aft of the station. Metals use von Mises against yield at the wall temperature. Graphite and carbon-carbon use the largest tension and compression against their ultimate strengths.
+
+### Buckling
+
+NASA SP-8019 for a truncated cone of half-angle a, thickness t and radii r1 and r2:
+
+| Load | Critical value | Factor |
+|---|---|---|
+| axial | 0.33 x 2 pi E t^2 cos^2 a / sqrt(3 (1 - nu^2)) | eqs 1 and 2, 10 to 75 degrees |
+| bending | 0.41 x pi r1 E t^2 cos^2 a / sqrt(3 (1 - nu^2)) | eqs 5 and 6, 10 to 60 degrees |
+| external pressure | 0.75 x 0.92 E / ((L / rho)(rho / t)^2.5) | eqs 7 and 8, L the slant length, rho the mean radius of curvature |
+
+The check adds the three load ratios. SP-8019 gives this straight line for axial load with bending (eq 17) and for axial load with pressure (eq 19). Using it for all three together is an extension made here. Below 10 degrees the axial and bending factors are those of the equivalent cylinder (SP-8007 eqs 45 and 47, with data for r/t up to 1500).
+
+The pressure formula needs both ends held round. Tick the exit ring only when a stiffening ring is fitted. Without it the oval collapse of a long tube is used (SP-8007 eq 19), which is a lower bound for any length. The modulus is taken at the hottest station. Plasticity is not included, so read this check with the wall strength.
+
+### Flange
+
+Bolt load F/n + 4 M/(n D) on a rigid flange, where F includes the wall pressure acting on the face inside the seal. The preload changes with temperature by E_b (e_flange - e_bolt), with free thermal strains and a rigid joint. The checks are the bolt stress against its proof strength, the clamp stress left against the external load plus the gasket load, and the hoop bending stress of a loose ring flange, Y M / (h^2 B), with the factor Y of ASME VIII-1 Appendix 2. Without a preload none of the three is checked, since the outside load is a small part of the bolt stress. Without a seal load the separation is not checked. Give 0 for a seal that needs none.
+
+### Seal
+
+The seal temperature against the limit you give. The seating load is part of the separation check. Leakage is not calculated.
+
+| Quantity | Independent check | Test (`tests/test_extension_structure.py`) |
+|---|---|---|
+| cone buckling | hand values for a 20 degree cone | `test_cone_buckling_hand_calculation` |
+| small angle | the classical cylinder load 2 pi E t^2 / sqrt(3 (1 - nu^2)) | `test_shallow_cone_uses_the_equivalent_cylinder` |
+| no exit ring | long tube, E / (4 (1 - nu^2)) (t/r)^3 | `test_buckling_without_a_ring_is_the_long_tube_value` |
+| force and its direction | p pi (r2^2 - r1^2) | `test_wall_force_sign_and_balance_on_a_cone` |
+| flange factor Y | annular plate theory, both edges free, within 0.2 percent at K = 1.2, 1.5 and 2 | `test_flange_factor_from_plate_theory` |
+| bolt load | sum over the bolts, M y / sum(y^2) | `test_bolt_tension_matches_the_bolt_by_bolt_sum` |
+| preload change | strains of the two tables by hand | `test_joint_thermal_preload_and_separation` |
+| whole chain | vacuum joint force equals the thrust-coefficient integral, wall heat balance closes | `test_extension_of_the_demo_engine_end_to_end` |
+
+Not included: thermal stress at the joint, conduction into the flange, creep, oxidation, vibration, vehicle acceleration, and the bending of the shell where it meets the flange.
 
 <a id="what-comes-out"></a>
 ## Results
@@ -184,8 +254,8 @@ Every formula has a hand check in `tests/test_extension.py`.
 <a id="limits-and-what-is-missing"></a>
 ## Not covered
 
-- The flange, bolts and seal of the joint, and heat that flows through it
-- Buckling. Below the crossover altitude the air pushes the extension inwards
+- Heat that flows through the flange, thermal stress at the joint, creep, oxidation and vibration
+- Leakage of the seal
 - Conduction along the extension wall, gas radiation and the silica layer
 - Film cooling of an extension
 - A measured extension to compare with

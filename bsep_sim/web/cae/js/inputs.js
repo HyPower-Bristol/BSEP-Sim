@@ -43,7 +43,7 @@
       { k: 'pf', lab: 'Fuel delivery', path: 'feed.p_fuel_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' }, { k: 'po', lab: 'LOx delivery', path: 'feed.p_ox_delivery', kind: 'P', req: 1, wk: 'feed', basis: 'abs' },
       { k: 'lf', lab: 'Fuel line ' + SY.dp, path: 'feed.dp_lines_fuel', kind: 'P', opt: 1, wk: 'feed' }, { k: 'mf', lab: 'Fuel flow limit', path: 'feed.mdot_fuel_max', kind: 'M', opt: 1, wk: 'feed' },
       { k: 'sp', lab: 'Spare fuel pressure', solved: 'fuel_p_margin', kind: 'P', wk: 'feed' }],
-    igniter: [], vehicle: [],
+    igniter: [], vehicle: [], extension: [],
     make: [
       { k: 'dir', lab: 'Print direction', path: 'cooling.0.build', type: 'choice', wk: 'channels' }, { k: 'ov', lab: 'Roof angle limit', path: 'cooling.0.roof_overhang_deg', kind: '', unit: '°', opt: 1, wk: 'channels' },
       { k: 'fil', lab: 'Corner radius', path: 'cooling.0.corner_fillet', kind: 'Lmm', dp: 3, wk: 'channels' }]

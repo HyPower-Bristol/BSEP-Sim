@@ -208,6 +208,7 @@ nav:
           - Igniter: models/igniter.md
       - Vehicle:
           - Flight and vehicle: models/flight.md
+          - Vehicle files from OpenRocket and RASAero: models/vehicle-import.md
   - Validation:
       - verification/index.md
       - Verification registry: verification/registry.md

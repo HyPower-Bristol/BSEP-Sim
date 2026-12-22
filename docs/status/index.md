@@ -31,10 +31,10 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Reports, review, sponsor | 0 | 0 | 7 | 2 | 1 |
 | Structures and life | 0 | 4 | 3 | 8 | 2 |
 | Test day (fixed hardware) | 0 | 6 | 9 | 4 | 1 |
-| Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
+| Vehicle and flight | 0 | 6 | 0 | 1 | 1 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
 | tools/ scripts that should become features | 1 | 2 | 2 | 5 | 0 |
-| **All** | **3** | **55** | **103** | **70** | **30** |
+| **All** | **3** | **58** | **102** | **71** | **27** |
 
 ## Learning and basic performance
 
@@ -235,12 +235,12 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
 | F01 | Fly the engine: trajectory to apogee, 6-DOF or 3-DOF | 4 Verified | handcalc:docs/verification/hand-calcs.md#Flight<br>test:tests/test_flight_trajectory.py::test_vacuum_ballistic_closed_form<br>test:tests/test_flight_trajectory.py::test_vertical_vacuum_tsiolkovsky_with_gravity<br>test:tests/test_flight_trajectory.py::test_rail_exit_closed_form | placeholder vehicle |
-| F02 | Engine thrust history from transient or throttle into flight | 1 Not built |  | No engine thrust history into flight |
+| F02 | Engine thrust history from transient or throttle into flight | 4 Verified | test:tests/test_flight_vehicle_stage.py::test_transient_impulse_by_the_trapezoid_areas<br>test:tests/test_flight_vehicle_stage.py::test_flight_with_a_history_equals_the_constant_block<br>test:tests/test_flight_vehicle_stage.py::test_schedule_against_the_throttle_map | no measured flight or throttled thrust history is held |
 | F03 | Dispersion Monte Carlo, landing ellipse | 4 Verified | test:tests/test_flight_dispersion.py::test_landing_ellipse_known_covariance |  |
 | F04 | Fin flutter screen | 4 Verified | test:tests/test_flight_flutter.py::test_eq19_matches_extracted_table_and_worked_example |  |
-| F05 | Tank sizing from burn time and flows | 3 Works, unchecked |  |  |
-| F06 | Import an OpenRocket or RASAero vehicle; recovery; staging; NAR/IREC checks | 1 Not built |  | Not engine-related |
-| F07 | Optimise engine for apogee (O/F, Pc, eps vs flight) | 1 Not built |  |  |
+| F05 | Tank sizing from burn time and flows | 4 Verified | test:tests/test_flight_vehicle_stage.py::test_tank_sizing_hand_numbers<br>test:tests/test_flight_vehicle_stage.py::test_tank_sizing_against_the_burn_sweep |  |
+| F06 | Import an OpenRocket or RASAero vehicle; recovery; staging; NAR/IREC checks | 2 Partial |  | Import, recovery and staging run from the command line and the app. Limits are the user's own: the NAR and IREC rules are not built in. No real RASAero file is held |
+| F07 | Optimise engine for apogee (O/F, Pc, eps vs flight) | 4 Verified | test:tests/test_flight_vehicle_stage.py::test_apogee_without_air_is_the_rocket_equation<br>test:tests/test_flight_vehicle_stage.py::test_best_mixture_agrees_with_a_scan_of_the_hand_formula | one engine on fixed tanks. No measured flight is held |
 | F08 | Pressure-fed feed components: lines, valves, regulators, filters, cavitating venturis, pressurant mass | 1 Not built |  | RPL-class feed sizing, peripheral |
 
 ## Optimisation and studies

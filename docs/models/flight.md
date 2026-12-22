@@ -2,11 +2,11 @@
 stage: vehicle
 facts:
   Predicts: The path of a rocket from the rail to the ground, its static margin, whether its fins may flutter, and the spread of these for uncertain inputs
-  features: [F01, F03, F04]
+  features: [F01, F02, F03, F04, F05, F06, F07]
   Known error: "Centre of pressure 3 % of the body length too far aft on average below Mach 0.8, and 7 % at most. Drag 17 % too low on average with fins"
   Not covered: UNVALIDATED for the flight of a liquid-propellant rocket. No apogee has been compared
-  Used in: "[Vehicle stage](../guide/vehicle.md), `bsep_sim.flight` from Python"
-  Code: "`bsep_sim/flight/`, tests in `tests/test_flight_*.py`"
+  Used in: "[Vehicle stage](../guide/vehicle.md), `bsep flight`, `bsep vehicle`, `bsep apogee`, `bsep_sim.flight` from Python"
+  Code: "`bsep_sim/flight/`, tests in `tests/test_flight_*.py` and `tests/test_vehicle_import.py`"
 moved:
   validation: [held-out-wind-tunnel-validation-toolsvalidate_flight_aeropy]
   verification: [verification-teststest_flight_trajectorypy]
@@ -81,18 +81,75 @@ X = \frac{39.3 \, AR^3}{(t/c)^3 (AR + 2)}, \qquad \left( \frac{V_f}{a} \right)^2
 
 `bsep_sim.flight.dispersion.monte_carlo` flies the rocket many times with inputs drawn from distributions you give. There are no default ones. Flights that fail are counted and listed. The result contains only the spread of your inputs, and the error of the model comes on top.
 
+<a id="engine-history"></a>
+
+## Thrust of an engine design
+
+`bsep flight FLIGHT.yaml --engine ENGINE.yaml` flies the vehicle on an engine design. The thrust and the two tank outflows against time come from one of these:
+
+| Source | Command | What it is |
+|---|---|---|
+| design point held | `--burn 8` | constant for the burn time |
+| start, burn and shutdown | `--profile transient` | the Pc and flow curves of the engine's `transient` block (ramp, table or measured shape), the same ones the start-up cooling run is given |
+| throttle plan | `--schedule plan.csv` | columns `t_s`, `pc_bar` and optionally `of`, straight lines between rows. A tank blow-down table can be given this way |
+| outside table | `--thrust table.csv` (no `--engine`) | columns `t_s`, `thrust_N`, `mdot_ox`, `mdot_fuel` and optionally `test_ambient_pa` |
+
+Thrust is quasi-steady. At each instant F_vac = k CF_vac(Pc, O/F) Pc A_t, with CF_vac from CEA on the fixed nozzle. k is the delivered over ideal vacuum thrust coefficient of the design point and is held. In flight the thrust is F_vac - p_a A_e, not below zero. In a throttle plan the flow is Pc A_t / c*, with c* scaled from the design point by CEA. In a start-up the flows are those of the profile, so oxidiser that leads the ignition leaves the tank without thrust.
+
+The clock starts at the first propellant flow. The vehicle stays on the pad until the thrust exceeds its weight along the rail.
+
+This is UNVALIDATED. No measured flight and no throttled thrust history is held. Not included: the extra thrust of a separated nozzle (the time spent below full flow at the pad is printed), filling of the chamber, and a c* efficiency that changes with Pc.
+
+## Tank sizing
+
+`--size-tanks 0.05` loads and sizes the two tanks for the burn: mass = the integral of the flow, volume = mass / density / (1 - ullage), length = volume / (pi r^2) for a flat-ended cylinder. Radii and outlet stations stay as given. Tanks that overlap, reach outside the body or are wider than it are named in the notes. Without sizing, a burn that needs more than a tank holds is refused.
+
+## Staging and recovery
+
+The top-level blocks of a flight config are the top stage. `boosters` lists the stages below it from the top down, so the last one fires first. Each has body sections, fins, dry masses, two tanks or a solid `grain`, an engine, and the delays from burnout to separation and from separation to the next ignition. The whole stack flies with its own mass, centre of gravity and aerodynamics. At separation the state of the upper vehicle carries on unchanged and the empty stage is taken away. There is no separation impulse, and the air load while the stages part is not modelled.
+
+`recovery` lists drag devices with a diameter, a drag coefficient and an opening event: apogee, an altitude on the way down, or separation (for a lower stage). The descent is a point mass with gravity, wind and the drag of the body and every open device:
+
+`m dv/dt = -m g - (rho / 2) |v - w| (v - w) sum(Cd A)`
+
+A device opens at once. Its opening load is X q Cd A with q just before opening, and X is an opening factor you give (1 = none). Inflation time and swinging are not modelled. The body's own drag area is its nose-first value at Mach 0.3, so a body that tumbles falls slower than shown before the first device opens. A part with no device, or whose device never opens, falls to the ground this way.
+
+`checks` holds limits you set: speed off the rail, static margin up to burnout, acceleration, first descent rate, landing speed and landing distance. No launch site's rule is built in. Take the numbers from the rules in force where you launch.
+
+- Every limit that is set has a row. A row whose value could not be worked out reads **NOT CHECKED** with the reason, for example a descent rate when no parachute opens.
+- The descent limits apply to the top stage and to every stage that is dropped.
+- Tanks or a grain that overlap, reach outside their stage or are wider than the body fail, in every stage. The taper of the nose is not looked at.
+- Every fin set has a flutter row. It fails outside the safe side of the chart and reads NOT CHECKED without a shear modulus. Enter it as Fin shear modulus under the fins.
+- The stage reads Pass only when at least one limit is set and every row passes. `bsep flight` returns 1 when a row fails or a limit that is set was not checked.
+
+Every number must be finite, and a burn can be up to 3600 s.
+
+`drag` replaces the drag build-up by a table of drag coefficient against Mach, with one column for engine off and one for engine on.
+
+<a id="engine-for-the-highest-apogee"></a>
+
+## Engine for the highest apogee
+
+`bsep apogee ENGINE.yaml FLIGHT.yaml --of 1.0:2.2 --pc 25:45 --eps 4:12` searches O/F, chamber pressure and area ratio for the highest apogee, through the [optimiser](optimise.md) (metric `apogee_m`). The airframe, the dry masses, the two tank volumes and the launch are held. The engine sets the thrust, the flow, the propellant load and the burn time. Both tanks are filled for the same burn, so the tank that runs out first sets it and the other is part filled. An engine whose nozzle would separate on the pad is refused.
+
+Two things decide the answer. O/F moves towards the ratio at which both tanks are full, against the ratio of best specific impulse. Chamber pressure costs nothing in mass by itself, so without a tank mass it runs to the end of its range. `--sigma-over-rho` adds the wall of a thin cylinder, 2 p V / (sigma / rho), at a tank pressure of 1.5 Pc unless `--tank-p-over-pc` says otherwise. Leave the tank walls out of the dry masses when you use it.
+
+For the demo engine in the example vehicle (`--of 0.8:2.2 --eps 3:12 --sigma-over-rho 5e4`), O/F goes from 1.2 to 1.94, the area ratio from 6 to 8.8 and the apogee of the 3-DOF flight from 8.8 to 15.5 km. The oxidiser tank of the example holds 1.9 times the mass of the fuel tank, which is why the best O/F sits there. The example vehicle is made up, and the result is **UNVALIDATED**.
+
+The search flies the 3-DOF model and leaves out the cooling march and the boundary-layer and kinetic losses. `--full` runs them for every design.
+
 <a id="8-open-issues"></a>
 ## Assumptions and valid range
 
 | Assumption or limit | Consequence |
 |---|---|
 | Between Mach 0.8 and about 1.2 | the equations do not hold. A run stops there unless `allow_transonic: true`, which draws a straight line across and marks the result |
-| Angle of attack up to 30° | a run stops above |
+| Angle of attack up to 30° | a run stops above. After burnout a vehicle flight lets it pass while the dynamic pressure is below 300 Pa, and the result says when |
 | Drag does not grow with angle of attack | |
 | Liquid stays at the bottom of its tank | sloshing can turn a rocket, and is not covered |
 | Rail without friction or bending | |
 | Flutter screen for aspect ratios of 0.5 to 3 and thickness of 1 to 10 % | |
-| No roll, no parachute | |
+| No roll | |
 
 ## Use in the software
 
@@ -109,6 +166,23 @@ X = \frac{39.3 \, AR^3}{(t/c)^3 (AR + 2)}, \qquad \left( \frac{V_f}{a} \right)^2
 | Momentum of rocket and exhaust together, with a turning, badly aligned rocket | kept within 7 × 10⁻⁵, and four times better with half the time step |
 | Energy and spin in free flight for 20 s | kept within 1 × 10⁻⁸ |
 | Both flight options going straight up | same apogee within 2 × 10⁻⁵ |
+
+The parts of the Vehicle stage have their own checks in `tests/test_flight_vehicle_stage.py`.
+
+| Quantity | Independent calculation | Test (`tests/test_flight_vehicle_stage.py`) |
+|---|---|---|
+| start-up impulse and propellant | areas of the trapezoids by hand | `test_transient_impulse_by_the_trapezoid_areas` |
+| start-up curve | the Pc and fuel flow the cooling transient was given | `test_transient_history_is_the_curve_the_jacket_march_uses` |
+| throttled thrust and flow | a full analysis at 24 bar (`throttle_map`), within 0.5 and 0.2 percent | `test_schedule_against_the_throttle_map` |
+| lift-off time | root of T(t) = m(t) g sin(elevation) | `test_pad_hold_until_thrust_exceeds_weight` |
+| tank sizes | the separate burn-time sweep gives the burn back, and hand numbers | `test_tank_sizing_against_the_burn_sweep`, `test_tank_sizing_hand_numbers` |
+| two stages | rocket equation with gravity and a dropped mass, no air | `test_two_stages_in_vacuum_by_the_rocket_equation` |
+| separation | state unchanged, mass falls by the empty stage | `test_separation_keeps_the_state_and_drops_the_mass` |
+| descent | terminal speed, the tanh fall, drift = wind x time | `test_descent_reaches_the_terminal_speed`, `test_fall_with_drag_against_the_closed_form`, `test_drift_is_wind_times_time` |
+| apogee of a design | rocket equation without air | `test_apogee_without_air_is_the_rocket_equation` |
+| best O/F | a scan of the hand formula | `test_best_mixture_agrees_with_a_scan_of_the_hand_formula` |
+| whole flight, two stages, descent | OpenRocket on its own example rockets ([vehicle import](vehicle-import.md#against-openrocket)) | `test_openrocket_cross_code_record` |
+
 
 ## Validation
 

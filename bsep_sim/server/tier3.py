@@ -887,24 +887,6 @@ def stability(cfg, p, ctx):
     return out
 
 
-def flight(cfg, p, ctx):
-    """Vehicle flight to apogee (flight.config.fly) on the flight config given in params.flight; independent of the engine config."""
-    from bsep_sim import quiet
-    quiet.known()
-    from bsep_sim.flight.config import FlightConfig, fly
-    from pydantic import ValidationError
-    try:
-        fc = FlightConfig.model_validate(p.get("flight") or {})
-    except ValidationError as e:
-        raise inputs.InputError([dict(path=".".join(str(a) for a in x["loc"]), message=x["msg"]) for x in e.errors()]) from e
-    tr, dg, out, flags = fly(fc)
-    down = np.hypot(tr.pos[:, 0], tr.pos[:, 1])
-    step = max(1, len(tr.t) // 500)
-    return dict(task="flight", summary=out, flags=flags, t=tr.t[::step], altitude=tr.pos[::step, 2], downrange=down[::step],
-                mach=np.asarray(dg["mach"])[::step], q=np.asarray(dg["q"])[::step], mass=np.asarray(dg["mass"])[::step],
-                thrust=np.asarray(dg["thrust"])[::step])
-
-
 def gallery(cfg, p, ctx):
     return dict(task="gallery", groups=[dict(title=t, doc=d, images=[dict(url=u, caption=c) for u, c in im], withdrawn=w)
                                        for t, d, im, w in prep.gallery()], tag=prep.WITHDRAWN_TAG)
@@ -1035,7 +1017,7 @@ def fixes(cfg, p, ctx):
 TASKS = dict(wall2d=wall2d, engine_section=engine_section, flow=flow, surface=surface, transient=transient, throttle=throttle,
              stress=stress, three_fires=three_fires, fire=fire, envelope=envelope, plan=plan, restrictor=restrictor, delivered=delivered, fixes=fixes, after_fire=after_fire, ael_channels=ael_channels, datafiles=datafiles, hardware_files=hardware_files, problem=problem, cold_flow=cold_flow, heat_spread=heat_spread, nozzle=nozzle, optimise=optimise, studies=studies, sweep=sweep, report=report,
              handcalc=handcalc, verify=verify, table_check=table_check, injector=injector, stability=stability,
-             flight=flight, gallery=gallery)
+             gallery=gallery)
 DESCRIPTIONS = {
     "wall2d": "2-D wall sections (temperature, stress) at chosen stations", "engine_section": "whole-engine temperature section grid",
     "flow": "gas-flow field grid (Mach, T, p, speed)", "surface": "3-D wall surface data with channel paths",
@@ -1045,7 +1027,7 @@ DESCRIPTIONS = {
     "sweep": "standard sweeps (O/F, Pc, eps, altitude, L*, throat, burn)", "report": "design report files into runs/",
     "handcalc": "hand calculation next to every simulation quantity", "verify": "verification registry",
     "table_check": "IPA property table against the direct model", "injector": "injector sizing and drawings at the design point, every element type",
-    "stability": "chug gains, gain map and acoustic modes", "flight": "vehicle flight to apogee", "gallery": "CFD gallery with withdrawn tags"}
+    "stability": "chug gains, gain map and acoustic modes", "gallery": "CFD gallery with withdrawn tags"}
 
 
 from bsep_sim.server import figures as _figures  # noqa: E402  (figure tasks: additive)
@@ -1066,6 +1048,9 @@ DESCRIPTIONS.update(_figures.FIG_DESCRIPTIONS)
 from bsep_sim.server import st_tasks as _st_tasks  # noqa: E402  (Structure stage of the CAE front end: survival checks, printed conditions, per-fire rows)
 TASKS.update(_st_tasks.TASKS)
 DESCRIPTIONS.update(_st_tasks.DESCRIPTIONS)
+from bsep_sim.server import st_vehicle as _st_vehicle  # noqa: E402  (Vehicle stage: flight, apogee study)
+TASKS.update(_st_vehicle.TASKS)
+DESCRIPTIONS.update(_st_vehicle.DESCRIPTIONS)
 from bsep_sim.server import cae_studies as _cae_studies  # noqa: E402  (BSEP-Sim/CAE Studies tab: additive)
 TASKS.update(_cae_studies.TASKS)
 DESCRIPTIONS.update(_cae_studies.DESCRIPTIONS)
