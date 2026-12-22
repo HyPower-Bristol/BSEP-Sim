@@ -462,6 +462,14 @@ def layout(d) -> Doc:
     m = res.manifest
     doc.p(f"Config: {d.config_path or '(in memory)'}; Python {m['python']}; revision {m['git']}; analysed "
           f"{m['created']}. Run time {d.timings.get('total_s', 0):.0f} s.")
+    code, dat = m["code"], m["data"]
+    doc.table(["item", "value"], [
+        ["BSEP-Sim version", code["version"]],
+        ["code revision", m["git"] + (" with local changes to code or data" if code["changed"] else "")],
+        ["config hash (SHA-256)", m["config_sha256"]],
+        [f"data tables hash (SHA-256, {dat['files']} files)", dat["sha256"]],
+        *[[f"input file {k}: {v['name']}", v["sha256"] or "not found"] for k, v in m["input_files"].items()],
+        ["packages", ", ".join(f"{k} {v}" for k, v in m["packages"].items())]], cls="small")
     doc.pre(yaml.safe_dump(json.loads(cfg.model_dump_json()), sort_keys=False))
     return doc
 

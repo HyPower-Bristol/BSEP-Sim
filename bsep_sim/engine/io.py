@@ -62,9 +62,12 @@ def load(path, model=EngineConfig):
 def write_run(res, out_dir) -> Path:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    from bsep_sim.engine.provenance import registry_status
     (out / "summary.json").write_text(json.dumps(res.summary, indent=2), encoding="utf-8")
-    (out / "flags.txt").write_text("\n".join(res.flags) + "\n", encoding="utf-8")
-    (out / "manifest.json").write_text(json.dumps(res.manifest, indent=2), encoding="utf-8")
+    (out / "flags.txt").write_text("
+".join(res.flags) + "
+", encoding="utf-8")
+    (out / "manifest.json").write_text(json.dumps(dict(res.manifest, registry=registry_status()), indent=2), encoding="utf-8")
     con = res.contour
     with open(out / "contour.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)

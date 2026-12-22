@@ -43,13 +43,13 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Injector and stability | 1 | 4 | 4 | 3 | 1 |
 | Learning and basic performance | 0 | 4 | 6 | 3 | 5 |
 | Optimisation and studies | 0 | 5 | 5 | 2 | 2 |
-| Reports, review, sponsor | 0 | 0 | 4 | 4 | 2 |
+| Reports, review, sponsor | 0 | 0 | 7 | 2 | 1 |
 | Structures and life | 0 | 4 | 3 | 8 | 2 |
 | Test day (fixed hardware) | 0 | 6 | 7 | 5 | 2 |
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
 | tools/ scripts that should become features | 2 | 1 | 2 | 5 | 0 |
-| **All** | **5** | **47** | **93** | **77** | **39** |
+| **All** | **5** | **47** | **96** | **75** | **38** |
 <!-- status:end -->
 
 ## Install

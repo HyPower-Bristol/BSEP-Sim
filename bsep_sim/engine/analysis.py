@@ -10,17 +10,13 @@ here (docs/models/engine-api.md):
 """
 from __future__ import annotations
 
-import functools
-import json
 import math
-import platform
-import subprocess
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 
 import numpy as np
 
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.engine.provenance import manifest
 from bsep_sim.geometry import contour as ct
 from bsep_sim.heat import regen
 from bsep_sim.materials import liner as liner_mod
@@ -1056,20 +1052,6 @@ def _screen_ipa(res, c, leg):
         out.append("IPA bulk above 323 K: conductivity extrapolated (ethanol corresponding states, validated 293-323 K)")
     out.append("IPA coking/decomposition wall limit: no source held (UNVALIDATED)")
     return out
-
-
-@functools.lru_cache(maxsize=1)
-def _git_rev() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
-def manifest(cfg: EngineConfig) -> dict:
-    rev = _git_rev()
-    return dict(created=datetime.now(timezone.utc).isoformat(), python=platform.python_version(), git=rev or "no git",
-                config=json.loads(cfg.model_dump_json()))
 
 
 # --- transient (start-up, firing, shutdown of circuit 0; docs/models/engine-sequence-api.md) ----------------------

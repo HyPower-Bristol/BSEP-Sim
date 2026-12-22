@@ -78,10 +78,11 @@ def test_ipa_memo_is_identical():
 
 
 def test_git_rev_cached():
-    an._git_rev.cache_clear()
-    an._git_rev()
-    an._git_rev()
-    assert an._git_rev.cache_info().hits >= 1
+    from bsep_sim.engine.provenance import code_version
+    code_version.cache_clear()
+    code_version()
+    code_version()
+    assert code_version.cache_info().hits >= 1
 
 
 # --- quantity states -------------------------------------------------------------------------------------------------
