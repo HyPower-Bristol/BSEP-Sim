@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const URL_ = arg('url', 'http://127.0.0.1:8765'), PAGES = +arg('pages', 6), only = arg('only', '').split(',').filter(Boolean);
 const SCRIPT = fs.readFileSync(path.join(__dirname, 'clickthrough.js'), 'utf8');
-const STAGES = ['combustion', 'nozzle', 'material', 'cooling', 'structure', 'injector', 'feed', 'igniter', 'make', 'vehicle'];
+const STAGES = ['combustion', 'nozzle', 'material', 'cooling', 'structure', 'injector', 'feed', 'igniter', 'make', 'vehicle', 'extension'];
 const PARTS = { cooling: 6, nozzle: 4, combustion: 3, structure: 2, injector: 2, feed: 2 };      // long stages are split by input row
 const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) => ({ id: s, run: `__runClicks(['${s}'], ${i}, ${PARTS[s] || 1}).then(() => __ct.out)` })))
   .concat(['Model', 'Studies', 'Results'].map(t => ({ id: t, run: `__pages(['${t}'])` })))
@@ -20,7 +20,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: 'Limits', run: '__limits()' }])
   .concat([{ id: 'Ranges', run: '__ranges()' }])
   .concat([0, 1, 2].map(i => ({ id: 'Injector cards', run: `__injector(${i})` })))
-  .concat([['menus 1-3', STAGES.slice(0, 3)], ['menus 4-6', STAGES.slice(3, 6)], ['menus 7-10', STAGES.slice(6)]].map(([id, s]) => ({ id, run: `__menus(${JSON.stringify(s)})` })))
+  .concat([['menus 1-3', STAGES.slice(0, 3)], ['menus 4-6', STAGES.slice(3, 6)], ['menus 7-11', STAGES.slice(6)]].map(([id, s]) => ({ id, run: `__menus(${JSON.stringify(s)})` })))
   .filter(j => !only.length || only.includes(j.id));
 
 (async () => {

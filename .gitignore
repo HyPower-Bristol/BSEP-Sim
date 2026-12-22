@@ -28,7 +28,6 @@ data/*
 !data/extracted/
 data/extracted/r2s/*
 !data/extracted/r2s/e4_cad_channels.csv
-!data/gas_side/
 !data/validation/
 data/validation/r2s25_*
 data/validation/r2s26_*
@@ -37,9 +36,6 @@ data/verification/windows_*/
 !data/external/
 data/external/*
 !data/external/feos-parameters/
-!data/external/web-primaries/
-data/external/web-primaries/*
-!data/external/web-primaries/BERKELEY__gri-mech30/
 data/**/*.pdf
 data/**/*.h5
 data/**/*.npz

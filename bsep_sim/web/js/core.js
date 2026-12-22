@@ -132,7 +132,8 @@ async function download(url, body, name) {
 }
 function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500) }
 const saveText = (text, name, type) => saveBlob(new Blob([text], { type: type || 'text/csv' }), name);
-const csvOf = (head, rows) => head.join(',') + '\n' + rows.map(r => r.map(v => isNum(v) ? v : '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\n') + '\n';
+const csvSafe = v => (/^[=+\-@\t\r]/.test(v) && !isFinite(v) ? "'" + v : v);                     // text a spreadsheet would run as a formula
+const csvOf = (head, rows) => head.join(',') + '\n' + rows.map(r => r.map(v => isNum(v) ? v : '"' + csvSafe(String(v == null ? '' : v)).replace(/"/g, '""') + '"').join(',')).join('\n') + '\n';
 
 /* ============ generic chart (SVG) ============ */
 const CHARTS = {}, ZOOM = {}; let DRAG = null;

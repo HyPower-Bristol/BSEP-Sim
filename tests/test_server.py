@@ -7,7 +7,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-import warnings
 
 import pytest
 import yaml
@@ -19,7 +18,6 @@ websockets = pytest.importorskip("websockets")
 from bsep_sim.engine import analysis as an  # noqa: E402
 from bsep_sim.server import compute, inputs, jsonio, perf, quantities, workers  # noqa: E402
 
-warnings.filterwarnings("ignore")
 DEMO = inputs.CONFIGS / "demo_3kN_40bar.yaml"
 
 
@@ -185,7 +183,8 @@ def server():
             if json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health"))["ready"] >= 1:
                 break
         except Exception:       # noqa: BLE001
-            time.sleep(0.3)
+            pass
+        time.sleep(0.2)         # each request takes a client port, and Windows has about 16,000 of them
     yield port
     srv.should_exit = True
     th.join(10)
@@ -194,17 +193,11 @@ def server():
 def call(port, method, path, body=None, headers=None):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, data=None if body is None else json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", **(headers or {})})
-    for attempt in range(6):
-        try:
-            r = urllib.request.urlopen(req, timeout=120)
-            return r.status, json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read())
-        except urllib.error.URLError as e:
-            # Windows runs out of client ports (WinError 10048) after many short requests; wait for TIME_WAIT to clear
-            if getattr(e.reason, "winerror", None) != 10048 or attempt == 5:
-                raise
-            time.sleep(2 * (attempt + 1))
+    try:
+        r = urllib.request.urlopen(req, timeout=120)
+        return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
 
 
 def test_rest_basics(server, d):

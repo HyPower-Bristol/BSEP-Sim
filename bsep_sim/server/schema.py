@@ -137,7 +137,7 @@ def _default(f):
     return d.model_dump(mode="json") if isinstance(d, BaseModel) else d
 
 
-def _walk(model, path, group, out, nullable_block=False, block_doc=""):
+def _walk(model, path, group, out):
     for name, f in model.model_fields.items():
         p = f"{path}.{name}" if path else name
         kind, t = _inner(f.annotation)

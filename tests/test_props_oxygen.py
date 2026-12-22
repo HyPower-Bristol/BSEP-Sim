@@ -10,6 +10,7 @@ from bsep_sim.props import oxygen
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.needs_data
 def test_stewart1991_table11():
     """CoolProp Schmidt-Wagner vs Stewart et al. 1991 Table 11 (OCR-extracted). The residual misses are
     OCR digit misreads and states on the saturation line or at the triple point (see docs/models/props-oxygen.md)."""

@@ -32,11 +32,12 @@ Model (every item is a stated choice):
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.sparse.linalg import spsolve
+from scipy.sparse.linalg import MatrixRankWarning, spsolve
 from skfem import Basis, BilinearForm, ElementQuadS2, FacetBasis, LinearForm, MeshQuad1, asm
 
 from . import allowables as al
@@ -268,7 +269,7 @@ class Slice:
             cols = np.broadcast_to(ed[i][:, None], (self.nel, self.nq))
             Gx_.append((rows.ravel(), cols.ravel(), g[0].ravel()))
             Gy_.append((rows.ravel(), cols.ravel(), g[1].ravel()))
-            Nm.append((rows.ravel(), cols.ravel(), ib.basis[i][0].value.ravel()))
+            Nm.append((rows.ravel(), cols.ravel(), np.asarray(ib.basis[i][0]).ravel()))
         mk = lambda L: sp.csr_matrix((np.concatenate([a[2] for a in L]),  # noqa: E731
                                       (np.concatenate([a[0] for a in L]), np.concatenate([a[1] for a in L]))),
                                      shape=(self.ngp, self.N))
@@ -384,13 +385,13 @@ class Slice:
         """steady conduction; hot_h(T) vectorised film coefficient on the hot face (function of wall T)."""
         T = np.full(self.N, 0.5 * (hot_Tinf + cool_Tinf)) if T_init is None else T_init.copy()
         for it in range(80):
-            Tn = self._heat_solve(T, None, hot_h, hot_Tinf, cool_h, cool_Tinf)
+            Tn = self._heat_solve(T, hot_h, hot_Tinf, cool_h, cool_Tinf)
             if np.max(np.abs(Tn - T)) < tol:
                 return Tn
             T = 0.5 * T + 0.5 * Tn
         raise RuntimeError("steady heat solve did not converge")
 
-    def _heat_solve(self, Tprev_iter, dt_T, hot_h, hot_Tinf, cool_h, cool_Tinf, Told=None, dt=None):
+    def _heat_solve(self, Tprev_iter, hot_h, hot_Tinf, cool_h, cool_Tinf, Told=None, dt=None):
         Tq = self.Nmat @ Tprev_iter
         k = self.th.kf(Tq)
         K = (self.Gsx.T @ sp.diags(self.w * k) @ self.Gsx + self.Gsy.T @ sp.diags(self.w * k) @ self.Gsy).tocsr()
@@ -424,7 +425,7 @@ class Slice:
         """one implicit Euler step; bc = dict(hot_h=f(T)->h, hot_T=, cool_h=, cool_T=) at the END of the step."""
         T = Told.copy()
         for it in range(12):
-            Tn = self._heat_solve(T, None, bc["hot_h"], bc["hot_T"], bc["cool_h"], bc["cool_T"], Told, dt)
+            Tn = self._heat_solve(T, bc["hot_h"], bc["hot_T"], bc["cool_h"], bc["cool_T"], Told, dt)
             if np.max(np.abs(Tn - T)) < 0.02:
                 return Tn
             T = Tn
@@ -483,7 +484,9 @@ class Slice:
             else:
                 Kb, rhs = Kr.tocsc(), -R
             try:
-                dz = spsolve(Kb, rhs)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", MatrixRankWarning)       # a collapse load: the check below returns False
+                    dz = spsolve(Kb, rhs)
             except Exception:
                 return False, z, e0, sig, epn, bkn, dp, u, it
             if not np.all(np.isfinite(dz)):
@@ -509,10 +512,10 @@ class Slice:
         T_old = self.T.copy()
         L0 = dict(self.load)
         L1 = dict(pc=pc, pg=pg, hoop=hoop, axial=axial)
-        ok = self._advance_seg(T_old, L0, T_new, L1, 1.0, 0.0, min_frac, max_dpeeq)
+        ok = self._advance_seg(T_old, L0, T_new, L1, 0.0, min_frac, max_dpeeq)
         return ok
 
-    def _advance_seg(self, Ta, La, Tb, Lb, frac_total, f0, min_frac, max_dpeeq):
+    def _advance_seg(self, Ta, La, Tb, Lb, f0, min_frac, max_dpeeq):
         # try the whole interval as a stack of fractions
         s, ds = 0.0, 1.0
         while s < 1.0 - 1e-12:
@@ -540,15 +543,6 @@ class Slice:
         return True
 
     # ---- derived
-    def hot_nodal_T(self):
-        return self.T
-
-    def mech_strain_gp(self):
-        n = self.ngp
-        e = self.G @ self.u
-        return np.stack([e[:n], e[n:2 * n], np.full(n, self.e0), e[2 * n:]], 1)
-
-
 # ------------------------------------------------------------------------------------------------ cell builder
 def facet_sets(m, w, t, h, clo):
     eps = 1e-12 * max(w, t, h)
@@ -602,7 +596,7 @@ class FireBC:
     heat_dt: float = 0.0125
 
 
-def _hist_times(bc: FireBC, tpad=0.0):
+def _hist_times(bc: FireBC):
     t = bc.t
     # mechanical output times: fine where the fields change quickly (pc or fh slope), coarse on the plateau
     sel = [t[0]]
@@ -723,7 +717,7 @@ def _eq(dep):
     return SQ23 * math.sqrt(dep[0] ** 2 + dep[1] ** 2 + dep[2] ** 2 + 2.0 * dep[3] ** 2)
 
 
-def fire_metrics(out, mat: Material, E_ref=None):
+def fire_metrics(out, mat: Material):
     """Per fire, per probe: equivalent plastic strain range, PEEQ gain, end-of-fire plastic strain drift (hoop, axial,
     equivalent), residual stresses, peak T, ductility exhaustion, and liner bulge / thinning. Plastic strain RANGE =
     largest pairwise equivalent distance between the plastic strain states reached in the fire (start state included)."""
