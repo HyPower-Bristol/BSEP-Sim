@@ -39,7 +39,7 @@
   const abortHTML = r => {
     const ls = r.abort_limits || [], rest = (r.abort || []).filter(x => !/^Pc above/i.test(x) && !ls.some(l => x.replace(/^design check[^:]*: /i, '').toLowerCase().startsWith(l.name.toLowerCase() + (l.kind === 'min' ? ' below' : ' above'))));
     return '<div class="sub2">' + H(r.label) + '</div>' + (ls.length ? '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>Abort if</th><th style="text-align:right">Limit</th><th style="text-align:right">Predicted</th><th>Source</th></tr>' + ls.map(l => '<tr><td class="sy">' + H(l.name) + (l.kind === 'min' ? ' below' : ' above') + (l.readable === false ? '<span class="tm-src">, not measured on the stand</span>' : '') + '</td><td class="v"><b>' + abortVal(l, l.limit) + '</b></td><td class="v">' + abortVal(l, r[PRED[l.key]]) + '</td><td class="tm-src">' + H(l.source || 'no source held') + '</td></tr>').join('') + '</table></div>' : '')
-      + (rest.length ? '<ul class="tm-flags">' + rest.map(x => '<li>' + H(C.unitText(x)) + '</li>').join('') + '</ul>' : '');
+      + (rest.length ? '<ul class="tm-flags">' + rest.map(x => '<li>' + H(C.noteText(x)) + '</li>').join('') + '</ul>' : '');
   };
   TM.nodes.T3 = {
     html: () => TM.page('<div id="t3Banner"></div>' + TM.card('sec-seq', 'test-plan', 'Sequence and planned fires', 'predicted at four heat loads each', '<div id="t3Plan"></div>')

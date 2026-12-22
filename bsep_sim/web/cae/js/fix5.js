@@ -400,7 +400,7 @@
     const m = C.dialog('New engine', body, [['Create', 'ok', 1], ['Cancel', 'cancel']], {
       w: 500, on: (k, root) => {
         if (k !== 'ok') return; const err = t => { q('#neErr', root).textContent = t; return false; };
-        const nm = q('#neName', root).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(nm)) return err('Name: letters, digits, . _ and -.');
+        const nm = q('#neName', root).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(nm)) return err('Name: letters, digits, spaces, . _ and -.');
         const F = FIX.checkNumber(q('#neF', root).value, { lo: KIND.F.to(10), hi: KIND.F.to(1e6), unit: ku('F') }), pc = FIX.checkNumber(q('#nePc', root).value, { lo: KIND.P.to(2e5), hi: KIND.P.to(400e5), unit: ku('P') }), of = FIX.checkNumber(q('#neOF', root).value, { lo: 0.3, hi: 20 });
         if (!F.ok) return err('Thrust: ' + F.msg); if (!pc.ok) return err('Chamber pressure: ' + pc.msg); if (!of.ok) return err('O/F: ' + of.msg);
         const [ox, fuel] = q('#nePair', root).value.split('|'); q('#neErr', root).textContent = 'Sizing the engine, a few seconds.';

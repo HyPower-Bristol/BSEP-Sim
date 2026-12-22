@@ -114,13 +114,11 @@
     const ML = W > 600 ? 180 : 64, s = Math.min((W - ML - 70) / (xb - xa), (H_ / 2 - 26) / rout), left = ML + Math.max(0, (W - ML - 70) - (xb - xa) * s) / 2;
     const X = x => left + (x - xa) * s, Y = r => cy - r * s * vs;
     const D = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('') + 'Z';
-    /* wall layers are offset along the wall normal (thicknesses are normal), not straight up in r */
-    const bnd = {
-      liner: [x => 0, x => m.wallAt(x) * WK], coolant: [x => m.wallAt(x) * WK, x => (m.wallAt(x) + m.hAt(x)) * WK],
-      shell: [x => (m.wallAt(x) + m.hAt(x)) * WK, x => (m.wallAt(x) + m.hAt(x) + m.shellT) * WK]
-    };
-    const P = (x, d) => { const sl = (m.rAt(x + 0.05) - m.rAt(x - 0.05)) / 0.1, k = 1 / Math.sqrt(1 + sl * sl); return [X(x - sl * k * d), Y(m.rAt(x) + k * d)]; };
-    const fine = NB() > 12, NL = fine ? { liner: 10, coolant: 4, shell: 2 } : { liner: 6, coolant: 3, shell: 2 }, xs = fine ? m.gxs.flatMap((x, i, a) => i ? [a[i - 1] + (x - a[i - 1]) / 3, a[i - 1] + 2 * (x - a[i - 1]) / 3, x] : [x]) : m.gxs, f = o.f, edge = o.wire ? 'none' : '#0e1117';
+    const xs = NB() > 12 ? m.gxs.flatMap((x, i, a) => i ? [a[i - 1] + (x - a[i - 1]) / 3, a[i - 1] + 2 * (x - a[i - 1]) / 3, x] : [x]) : m.gxs;
+    /* edges of the wall layers: offset along the wall normal (thicknesses are normal), rounded where the drawn layer is thicker than the throat arc (offset.js) */
+    const gx = m.gxs, gr = gx.map(m.rAt), E = [x => 0, x => m.wallAt(x) * WK, x => (m.wallAt(x) + m.hAt(x)) * WK, x => (m.wallAt(x) + m.hAt(x) + m.shellT) * WK].map((d, n) => { if (!n) return xs.map(m.rAt); const e = WALL_EDGE(gx, gr, gx.map(d), 6 * WK); return xs === gx ? e : xs.map(x => C.interp(gx, e, x)); });
+    const LAY = { liner: 0, coolant: 1, shell: 2 }, P = (reg, i, t) => [X(xs[i]), Y(E[LAY[reg]][i] + (E[LAY[reg] + 1][i] - E[LAY[reg]][i]) * t)];
+    const fine = NB() > 12, NL = fine ? { liner: 10, coolant: 4, shell: 2 } : { liner: 6, coolant: 3, shell: 2 }, f = o.f, edge = o.wire ? 'none' : '#0e1117';
     let g = '';
     const hasField = !['plain', 'assign', 'elements'].includes(f) && !o.steel;
     if (hasField && ['mach', 'gas_t', 'wall_p'].includes(f)) {
@@ -131,10 +129,10 @@
       const acc = {}, nl = hasField ? NL[reg] : 1;
       for (let k = 0; k < xs.length - 1; k++) {
         const xa_ = xs[k], xb_ = xs[k + 1], xm = (xa_ + xb_) / 2;
-        for (let l = 0; l < nl; l++) { const t0 = l / nl, t1 = (l + 1) / nl, ff = (x, t) => bnd[reg][0](x) + (bnd[reg][1](x) - bnd[reg][0](x)) * t, c = regionColor(f, reg, xm, (t0 + t1) / 2, m, o); (acc[c] = acc[c] || []).push(D([P(xa_, ff(xa_, t0)), P(xb_, ff(xb_, t0)), P(xb_, ff(xb_, t1)), P(xa_, ff(xa_, t1))])); }
+        for (let l = 0; l < nl; l++) { const t0 = l / nl, t1 = (l + 1) / nl, c = regionColor(f, reg, xm, (t0 + t1) / 2, m, o); (acc[c] = acc[c] || []).push(D([P(reg, k, t0), P(reg, k + 1, t0), P(reg, k + 1, t1), P(reg, k, t1)])); }
       }
       for (const c in acc) g += '<path d="' + acc[c].join('') + '" fill="' + (o.wire ? 'none' : c) + '" stroke="' + (o.wire ? '#e8eef7' : c) + '" stroke-width=".5"/>';
-      g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + P(x, bnd[reg][1](x)).map(v => v.toFixed(1)).join(',')).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width=".8"/>';
+      g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + P(reg, i, 1).map(v => v.toFixed(1)).join(',')).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width=".8"/>';
     });
     g += '<path d="' + xs.map((x, i) => (i ? 'L' : 'M') + X(x).toFixed(1) + ',' + Y(m.rAt(x)).toFixed(1)).join('') + '" fill="none" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width="1.2"/>';
     { const c = regionColor(f, 'inj', 0, 0, m, o); g += '<path d="' + D([[X(m.x0inj), Y(0)], [X(m.xmin), Y(0)], [X(m.xmin), Y(m.rmax)], [X(m.x0inj), Y(m.rmax)]]) + '" fill="' + (o.wire ? 'none' : c) + '" stroke="' + (o.wire ? '#e8eef7' : '#0e1117') + '" stroke-width=".9"/>';

@@ -164,7 +164,7 @@
 
   /* ================================================================== compare designs ================================================================== */
   const CMP = { sel: new Set(['current']), res: {}, busy: false, q: 'T_wg', list: null };
-  const cmpLabel = k => k === 'current' ? 'This design (open)' : k.startsWith('version:') ? 'Version V' + k.slice(8) : (k.startsWith('preset:') && C.PRESET_LABEL[k.slice(7)]) || k.replace(/^(design|preset):/, '').replace(/_/g, ' ');
+  const cmpLabel = k => k === 'current' ? 'This design (open)' : k.startsWith('version:') ? 'Version V' + k.slice(8) : (k.startsWith('preset:') && C.PRESET_LABEL[k.slice(7)]) || k.replace(/^(design|preset):/, '');      /* the name as it is saved: two designs can differ by a space and an underscore only */
   const cmpBody = async k => { if (k === 'current') return { config: engine.noFault(engine.cfg), states: clone(engine.states) }; if (k.startsWith('version:')) return { config: engine.noFault((A.versions[+k.slice(8)] || {}).cfg) }; const [kind, n] = k.split(/:(.*)/s); return { config: engine.noFault((await api('GET', '/api/' + (kind === 'preset' ? 'presets' : 'designs') + '/' + encodeURIComponent(n))).config) }; };
   const cmpRun = async () => {
     CMP.busy = true; render(); const G0 = 9.80665;

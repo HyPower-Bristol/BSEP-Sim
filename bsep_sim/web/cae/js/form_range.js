@@ -38,7 +38,11 @@
     }
     return '';
   };
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { RANGE, error }; return; }
+  /* notes of the fire prediction name settings by the key of the engine's own interface. Here they get the label of the input, or the page it is on. */
+  const NOTES = [[/set eta_cstar \(number or map against Pc\)/g, 'type a measured c* efficiency above'], [/set pdms false to see the bare wall/g, 'set the Silica layer of the design to 0 to see the bare wall'],
+    [/\bA_t Cd with Cd = 1\b/g, 'The throat area is used with a discharge coefficient of 1'], [/\bStand\.fuel_tank_L ?(\/|and|,) ?ox_tank_L\b/g, 'the tank volumes of the stand'], [/\beta_cstar\b/g, 'c* efficiency'], [/\bjacket_orifice_cda\b/g, 'Jacket restrictor'], [/\bp_hold\b|\bp_jacket_out\b/g, 'Held jacket outlet p'], [/\bp_sep\b/g, 'separation pressure']];
+  const note = t => NOTES.reduce((s, [re, w]) => s.replace(re, w), String(t == null ? '' : t));
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { RANGE, error, note }; return; }
   const C = root.CAE;
   const TC = { xs: 'Lmm', x: 'Lmm', depths: 'Lmm', dtol: 'Lmm', d1: 'Lmm', d2: 'Lmm', reading: 'T', T1: 'T', T2: 'T', tol: 'dT' }, NZK = { pc: 'P', pe: 'P', length: 'Lmm', thick: 'Lmm' };
   C.formError = el => {
@@ -48,5 +52,5 @@
     return error(el.value, { name: ((lab && lab.firstChild && lab.textContent) || 'Value').trim(), range, si: v => (K ? K.from(v) : spec.scale ? v / spec.scale : v), show: v => num4(K ? K.to(v) : spec.scale ? v * spec.scale : v), unit: K ? K.u() : spec.unit || '',
       list: d.tcf === 'xs' || d.tcf === 'depths' || d.tm === 'cf.d', words: d.tcf === 'xs' ? /^(throat|hottest|cursor)$/i : null, free: d.tm === 'f.eta' || d.tcf === 'xs' });
   };
-  C.formRanges = RANGE;
+  C.formRanges = RANGE; C.noteText = t => C.unitText(note(t));
 })(typeof window !== 'undefined' ? window : globalThis);

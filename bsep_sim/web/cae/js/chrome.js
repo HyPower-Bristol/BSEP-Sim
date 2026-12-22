@@ -22,7 +22,7 @@
   };
   C.saveDialog = () => {
     const src = engine.s.src || {}, nm = src.kind === 'design' ? src.name : (engine.cfg.name || 'design') + '_copy';
-    C.dialog('Save model as', '<div class="name" style="padding-top:14px"><label>Name:</label><input id="svn" value="' + H(nm) + '"></div><div class="note" style="margin:6px 14px 4px">Saved under designs/. Examples are read only.</div>', [['OK', 'ok', 1], ['Cancel', 'cancel']], { on: (k, m) => { if (k !== 'ok') return; const n = q('#svn', m).value.trim(); if (!/^[A-Za-z0-9._-]{1,60}$/.test(n)) { q('#svn', m).style.borderColor = 'var(--crit)'; return false; } engine.save(n).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); } });
+    C.dialog('Save model as', '<div class="name" style="padding-top:14px"><label>Name:</label><input id="svn" value="' + H(nm) + '"></div><div class="note" style="margin:6px 14px 4px">Saved under designs/. Examples are read only.</div>', [['OK', 'ok', 1], ['Cancel', 'cancel']], { on: (k, m) => { if (k !== 'ok') return; const n = q('#svn', m).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,59}$/.test(n)) { q('#svn', m).style.borderColor = 'var(--crit)'; return false; } engine.save(n).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); } });
   };
   C.save = () => { const s = engine.s.src || {}; if (s.kind === 'design') engine.save(s.name).then(() => { C.log('Model saved: ' + s.name, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); else C.saveDialog(); };
   C.undo = () => { engine.undo(); C.log('Undo'); C.noteChange(); }; C.redo = () => { engine.redo(); C.log('Redo'); C.noteChange(); };
