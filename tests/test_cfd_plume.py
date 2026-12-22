@@ -154,3 +154,19 @@ def test_exit_integrals_of_a_uniform_flow(tmp_path):
     m, f = pc.exit_integrals(tmp_path, AIR, 0.01, n)[0]
     rho, A = 1e5 / (287.05 * 300), math.pi * 1e-4
     assert m == pytest.approx(rho * 500 * A) and f == pytest.approx((1e5 + rho * 500 ** 2) * A)
+
+
+def test_recorded_runs_give_the_verdicts_of_the_page():
+    """The records in data/verification/plume with the limits written before the runs. The Mach 1.5 jet fails two of them."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("compare_plume", Path(__file__).resolve().parents[1] / "tools/compare_plume.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    failed = {k for k, (_, _, ok) in tool.checks().items() if not ok}
+    assert failed == {"jet_mach15 shock position, medium", "jet_mach15 shock position, coarse to medium"}
+    # by hand: p0/p = 9.8 x 1.893 = 18.55, 0.67 x 4.307 = 2.886
+    assert tool.mach_disc(1.0, 9.8) == pytest.approx(2.886, abs=1e-3)
+    for name in ("jet_sonic", "jet_mach15"):
+        r = tool.load(f"{name}_medium")
+        assert pc.shock_position(np.array(r["axis_x_over_d"]), np.array(r["mean_axis_p"]), 0.0, 1.0) == pytest.approx(r["shock_over_d"], rel=0.02)

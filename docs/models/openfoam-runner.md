@@ -140,8 +140,14 @@ Measured so far (hosted Linux machine, 4 processes on 2 physical cores, OpenFOAM
 | `demo_even_medium_time` | 536,160 | 3810 steps, 2 passes each | 6607 s | 6.5 µs | 1.34 GB |
 | `demo_small_coarse_time` | 326,148 | 1920 steps, 2 passes each | 2026 s | 6.5 µs | 0.98 GB |
 | `demo_small_medium_time` | 823,938 | 2600 steps, 2 passes each | 7905 s | 7.4 µs | 1.82 GB |
+| `jet_sonic_coarse` | 16,530 | 32358 steps | 737 s | 5.5 µs | 0.43 GB |
+| `jet_sonic_medium` | 33,517 | 49489 steps | 2837 s | 6.8 µs | 0.53 GB |
+| `jet_mach15_coarse` | 16,530 | 23713 steps | 845 s | 8.6 µs | 0.44 GB |
+| `jet_mach15_medium` | 33,517 | 36267 steps | 1932 s | 6.4 µs | 0.53 GB |
+| `demo_plume_coarse` | 33,275 | 42667 steps | 2341 s | 6.6 µs | 0.52 GB |
+| `demo_plume_medium` | 63,904 | 62339 steps | 6755 s | 6.8 µs | 0.68 GB |
 
-The duct is laminar on a uniform mesh, so it is cheaper than the turbulent ring. The estimate uses 8 µs per cell, iteration and process, and 1.7 GB per million cells plus 0.10 GB per process. The ring times are 71 to 97 % of the estimate and the ring memory 93 to 103 %. A time step with two passes counts as two iterations. The archived ring run m1 took 15.6 µs on another machine and mesh, so expect a different time on your own computer. Once a case runs, `seconds_left` uses the rate of the run itself.
+The duct is laminar on a uniform mesh, so it is cheaper than the turbulent ring. The estimate uses 8 µs per cell, iteration and process, and 1.7 GB per million cells plus 0.10 GB per process. The ring times are 71 to 97 % of the estimate and the ring memory 93 to 103 %. A time step with two passes counts as two iterations. The jets and the demo plume took 69 to 108 % of the estimated time and 102 to 134 % of the estimated memory. The archived ring run m1 took 15.6 µs on another machine and mesh, so expect a different time on your own computer. Once a case runs, `seconds_left` uses the rate of the run itself.
 
 ## Stop and crash, tried with the real solver
 

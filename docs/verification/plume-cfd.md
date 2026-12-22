@@ -2,7 +2,7 @@
 
 **Question:** does the OpenFOAM plume case put the first shock of a jet where it was measured, and how close is the fast plume solver of the app?
 
-**Status:** plan written, runs requested. Every 3-D check is NOT CHECKED until its run is on this page.
+**Answer:** for a sonic jet, yes, 1.3 % from the measured position on the medium mesh. For a Mach 1.5 jet, no: 9.9 % too far downstream, and still moving as the mesh gets finer. Two limits written before the runs are failed there. For the demo nozzle the OpenFOAM case and the fast solver agree on mass flow and vacuum thrust within 0.8 % and on the first shock within 7 %, with no measurement to compare. The plume stays an indicative result.
 
 **Case:** `bsep_sim/cfd/plume_case.py`, solver `rhoCentralFoam` (OpenFOAM v2606), axisymmetric wedge, time-resolved, one perfect gas, k-omega SST in the free shear layer. Solid walls are frictionless, so the nozzle has no boundary layer. **Data:** [NASA TR R-6](../sources/nozzle/19980228067.md) (1959), distance l on the axis from the exit to the first normal shock.
 
@@ -37,6 +37,51 @@ Coarse and medium have 30 and 46 cells across the jet exit, and 60 and 88 across
 | First shock of the demo plume, fast solver against this case | within 10 % |
 
 The length of the first shock cell from the fit of the report (3.62 d and 4.24 d) is not compared, because the report defines it on a photograph of the jet edge.
+
+## Results (2026-12-22)
+
+GitHub Actions run 51024379836, OpenFOAM v2606. Records in `data/verification/plume/`, every check worked out again by `python tools/compare_plume.py`.
+
+| Jet | Measured l/d | Hand calculation | Coarse, 30 cells | Medium, 46 cells | Medium against measured (limit 5 %) | Coarse to medium (limit 3 %) |
+|---|---|---|---|---|---|---|
+| Sonic | 2.90 | 2.89 | 3.02 | 2.94 | +1.3 % **pass** | −2.8 % **pass** |
+| Mach 1.5 | 3.07 | 2.90 (rough) | 3.61 | 3.38 | +9.9 % **FAIL** | −6.5 % **FAIL** |
+
+| Demo nozzle | Coarse, 60 cells | Medium, 88 cells | Fast solver | Hand calculation | Medium against fast (limit) | Coarse to medium (limit 1 %) |
+|---|---|---|---|---|---|---|
+| Mass flow, kg/s | 1.3322 | 1.3285 | 1.3192 | 1.3272 | +0.7 % (1 %) **pass** | −0.3 % **pass** |
+| Thrust in vacuum, N | 3271.6 | 3266.4 | 3245.7 | 3291 | +0.6 % (1 %) **pass** | −0.2 % **pass** |
+| First shock, l/d | 0.535 | 0.507 | 0.474 | none | fast solver −6.4 % (10 %) **pass** | −5.4 % (no limit set) |
+
+All six runs were averaged long enough (halves within 1.4 %, limit 2 %) and had a shock in every sample.
+
+**Hand calculations.** Mach disc of a sonic jet at 0.67 (p0/p_amb)^0.5 exit diameters (Ashkenas and Sherman 1966): p0/p_amb = 9.80 × 1.893 = 18.55, so 0.67 × 4.307 = 2.89 d. For Mach 1.5 the exit is replaced by its sonic throat at the same place, p0/p_amb = 22.0 and area ratio 1.176, which gives 2.90 d. That is a rough estimate, 6 % below the measured value. Demo nozzle: 1-D choked mass flow, and 1-D thrust with the loss for an exit angle of 9.03 deg, 1.3272 × 2287.6 × 0.9938 + 274.1 = 3291 N. The medium run is 0.1 % above the first and 0.8 % below the second, and the 1-D values leave out the curved sonic line and the uneven exit flow.
+
+![Demo nozzle and plume, medium mesh](img/plume/demo_plume_medium.png)
+
+*Demo nozzle, medium mesh, time average.*
+
+![Mach 1.5 jet, medium mesh](img/plume/jet_mach15_medium.png)
+
+*Mach 1.5 jet, medium mesh, time average. The slow region behind the normal shock is narrow, so few cells lie across it.*
+
+### Why the Mach 1.5 jet fails
+
+The meshes of the plan are too coarse for it. The shock moves upstream with every finer mesh and has not settled. One more mesh was run on another machine **after** the results above were known. It was not part of the plan and does not change the failed verdict.
+
+| Cells across the exit | l/d | Against measured |
+|---|---|---|
+| 30 | 3.61 | +17.5 % |
+| 46 | 3.38 | +9.9 % |
+| 68 (extra) | 3.21 | +4.6 % |
+
+The last step is still −4.8 %, so the 68-cell value is no evidence of agreement. A straight line through the last two points against cell size reaches 2.87 d for a very fine mesh, 7 % below the measured value, and the differences shrink more slowly than a straight line would have them. The case may therefore pass the measured value and end up short of it. The sonic jet, drawn out in the same way from its two meshes, reaches 2.78 d, 4 % below measured, so its pass holds for the medium mesh and is not a mesh-independent result. Which part comes from the shear layer model and which from the numerical scheme is not known.
+
+**Use:** take shock positions from this case as good to about 10 %. Mass flow and thrust hardly depend on the mesh.
+
+### Reading function changed once more
+
+The result files were read again after the correction described below, and the corrected rule failed on the demo plume. In some samples the second shock, near 1.3 d, was more than twice as strong as the first one, so the rule jumped to it and the average became 1.16 d on the medium mesh. `read` now finds the first main shock on the time average and follows that one through the samples. This gives the same numbers for the four medium and coarse runs read again (both demo runs and both Mach 1.5 runs) as the rule in use when they were made. The sonic runs were not read again sample by sample. Their time averages have the shock at 3.03 and 2.93 d, in line with the table.
 
 ## Fast solver against the measured shock position
 
