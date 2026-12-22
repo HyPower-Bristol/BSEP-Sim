@@ -165,7 +165,7 @@
   };
 
   /* ---------------- render ---------------- */
-  const cursorFn = x => { C.updateViewCursor(); const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + fmt(x, 1) + ' mm'; };
+  const cursorFn = x => { C.updateViewCursor(); const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + C.mmT(x, 1); };
   const rc0 = C.renderContent;
   C.renderContent = () => {
     if (A.mode !== 'test') { rc0(); TM.afterDesign(); return; }
@@ -228,7 +228,7 @@
         + row('Fuel tank, L', 'tank_fuel_L', fmt(dv.tank_fuel_L, 1), gv('tank_fuel_L', v => fmt(v, 1))) + row('LOx tank, L', 'tank_ox_L', fmt(dv.tank_ox_L, 0), gv('tank_ox_L', v => fmt(v, 0))) + '</table>'
         + '<div class="hint">Design CdA appears after Predict fire has run. ' + (A.frozen.hw ? 'Predictions use the saved hardware file ' + H(A.frozen.hw) + '.' : 'No hardware file saved yet: predictions use the frozen design values.') + (A.frozen.as_built_updated ? ' Recorded ' + H(fmtWhen(A.frozen.as_built_updated)) + '.' : '') + '</div>';
       const cm = TM.ct; const ch = q('#abCh'), ct = q('#abCT');
-      if (cm && ch) { ch.innerHTML = '<div id="abCchart"></div>'; ct.innerHTML = TM.ro('Read from the file', [['Throat radius', fmt(cm.r_t * 1e3, 3), 'mm', 'contour-import', 'solve'], ['Area ratio', fmt(cm.eps, 3), '', 'contour-import', 'solve'], ['Contraction', fmt(cm.contraction, 3), '', 'contour-import', 'solve'], ['L*', fmt(cm.l_star, 3), 'm', 'contour-import', 'solve']]) + '<div class="hint">' + H(cm.note || '') + '</div><div class="act"><button class="bt sm" id="abUseC">' + (TM.useContour ? 'Using this contour in the record' : 'Use this contour in the record') + '</button></div>'; C.chart(q('#abCchart'), { h: 130, series: [{ n: 'Contour', c: '--s1', x: cm.x_mm, y: cm.r_mm }], unit: 'mm', xlab: 'x, mm', dec: 1, right: 20, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' }); }
+      if (cm && ch) { ch.innerHTML = '<div id="abCchart"></div>'; ct.innerHTML = TM.ro('Read from the file', [['Throat radius', fmt(cm.r_t * 1e3, 3), 'mm', 'contour-import', 'solve'], ['Area ratio', fmt(cm.eps, 3), '', 'contour-import', 'solve'], ['Contraction', fmt(cm.contraction, 3), '', 'contour-import', 'solve'], ['L*', fmt(cm.l_star, 3), 'm', 'contour-import', 'solve']]) + '<div class="hint">' + H(cm.note || '') + '</div><div class="act"><button class="bt sm" id="abUseC">' + (TM.useContour ? 'Using this contour in the record' : 'Use this contour in the record') + '</button></div>'; C.chart(q('#abCchart'), { h: 130, series: [{ n: 'Contour', c: '--s1', x: cm.x_mm, y: cm.r_mm }], unit: 'mm', xlab: 'x, mm', dec: 1, right: 20, tipTitle: x => 'x ' + C.mmT(x, 1) }); }
     }
   };
   document.addEventListener('click', async e => {

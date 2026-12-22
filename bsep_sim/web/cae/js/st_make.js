@@ -35,9 +35,9 @@
     const out = chanOutline(w, h, gable, fillet, s.apex_mm && isNum(s.apex_mm[i]) ? [s.apex_mm[i], s.apex_y_mm[i]] : null);
     let g = '<rect x="' + X(0).toFixed(1) + '" y="' + Y(H0).toFixed(1) + '" width="' + (2 * pitch * sc).toFixed(1) + '" height="' + (H0 * sc).toFixed(1) + '" fill="' + metal + '" stroke="' + axis + '"/>';
     if (out) for (let r = 0; r < 2; r++) g += '<path d="' + out.map((p, j) => (j ? 'L' : 'M') + X(p[0] + r * pitch).toFixed(1) + ' ' + Y(tw + p[1]).toFixed(1)).join('') + 'Z" fill="' + fluid + '" stroke="' + ink + '" stroke-width="1"/>';
-    g += '<text x="' + (W / 2) + '" y="14" text-anchor="middle" class="lab strong" fill="' + ink + '">' + title + '</text><text x="' + (W / 2) + '" y="30" text-anchor="middle" class="tick" fill="' + ink2 + '">x ' + fmt(s.x_mm[i], 0) + ' mm, ' + fmt(s.n_channels[i], 0) + ' channels</text>';
+    g += '<text x="' + (W / 2) + '" y="14" text-anchor="middle" class="lab strong" fill="' + ink + '">' + title + '</text><text x="' + (W / 2) + '" y="30" text-anchor="middle" class="tick" fill="' + ink2 + '">x ' + C.mmT(s.x_mm[i], 0) + ', ' + fmt(s.n_channels[i], 0) + ' channels</text>';
     const yy = oy + H0 * sc + 14;
-    g += '<text x="' + (W / 2) + '" y="' + yy + '" text-anchor="middle" class="tick" fill="' + ink2 + '">' + fmt(w, 2) + ' x ' + fmt(h, 2) + ' mm, roof ' + fmt(s.roof_deg[i], 0) + '°</text><text x="' + (W / 2) + '" y="' + (yy + 14) + '" text-anchor="middle" class="tick" fill="' + ink2 + '">liner ' + fmt(tw, 2) + ', rib ' + fmt(s.rib_mm[i], 2) + ' mm</text>';
+    g += '<text x="' + (W / 2) + '" y="' + yy + '" text-anchor="middle" class="tick" fill="' + ink2 + '">' + fmt(w, 2) + ' x ' + C.mmT(h, 2) + ', roof ' + fmt(s.roof_deg[i], 0) + '°</text><text x="' + (W / 2) + '" y="' + (yy + 14) + '" text-anchor="middle" class="tick" fill="' + ink2 + '">liner ' + fmt(tw, 2) + ', rib ' + C.mmT(s.rib_mm[i], 2) + '</text>';
     return '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" style="display:block">' + g + '</svg>';
   }
 
@@ -71,7 +71,7 @@
       if (!t || !m || !m.S || !c0) { q('#ch-roof').innerHTML = emptyMsg(t ? 'No channels' : 'Calculating'); return; }
       const pr = c0.printability, S = m.S, xr = [m.xmin, m.xmax];
       const lim = (n, k) => { const l = chk(pr, n); return l && l.min != null ? l.min * (k || 1) : null; }, rl = lim('roof_min'), rb = lim('rib_min', 1e3), rc = lim('channel_min', 1e3), rn = lim('liner_min', 1e3);
-      const base = { xlo: xr[0], xhi: xr[1], sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', right: 24 };
+      const base = { xlo: xr[0], xhi: xr[1], sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), right: 24 };
       C.chart(q('#ch-roof'), Object.assign({ h: 104, series: [{ n: 'Roof', c: '--s1', x: S.x, y: S.roof }], ylo: 0, yhi: 90, limit: rl != null ? { y: rl, label: 'Limit ' + fmt(rl, 0) + '°' } : null, shade: rl != null ? { y0: 0, y1: rl, c: '--crit' } : null, dec: 0 }, base));
       C.chart(q('#ch-rib'), Object.assign({ h: 104, series: [{ n: 'Rib', c: '--s3', x: S.x, y: S.rib }], ylo: 0, limit: rb != null ? { y: rb, label: 'Limit ' + fmt(rb, 2) } : null, shade: rb != null ? { y0: 0, y1: rb, c: '--crit' } : null, dec: 1 }, base));
       C.chart(q('#ch-chw'), Object.assign({ h: 112, series: [{ n: 'Width', c: '--s2', x: S.x, y: S.wid }, { n: 'Height', c: '--s7', x: S.x, y: S.h, dash: '5 4' }], ylo: 0, limit: rc != null ? { y: rc, label: 'Limit ' + fmt(rc, 1) } : null, shade: rc != null ? { y0: 0, y1: rc, c: '--crit' } : null, dec: 1 }, base, { right: 64 }));
@@ -79,7 +79,7 @@
       const ok = pr.within_limits !== false; q('#prnWord').innerHTML = '<span class="st-pill">' + (!(pr.checks || []).length ? GL.idle + 'No print limits held' : ok ? GL.pass + 'Every limit met' : GL.fail + 'A limit is not met') + '</span>';
       const h = q('#roofHist'); if (h) { const r = histSVG(sortSec(c0.sections), pr, Math.max(300, h.clientWidth || 600)); h.innerHTML = r.svg; q('#roofHistH').textContent = fmt(r.under, 1) + ' % of the roof area lies under the ' + fmt(r.lim, 0) + '° limit. Area is channel width x length x number of channels.'; }
       this.sections(); this.geo(t, c0, pr, S); if (C.massR8) C.massR8.render();
-      q('#results').innerHTML = '<table class="q"><tr class="gh"><th colspan="3">Print checks</th></tr>' + (pr.checks || []).map(k => { const u = k.unit === 'm' ? 'mm' : k.unit, f = v => (v == null ? '-' : k.unit === 'm' ? mx.mm(v * 1e3, 2) : fmt(v, 1)); return '<tr><td class="sy">' + wk('fig-printability', H(k.label)) + (k.x_mm != null ? ' <span class="hint">x ' + fmt(k.x_mm, 1) + ' mm</span>' : '') + '</td><td class="v"><b>' + f(k.value) + '</b><u>' + (k.unit === 'm' ? mx.umm() : u) + '</u></td><td class="s s-' + (k.ok === false ? 'need' : 'limit') + '">' + (k.ok === false ? CHIPG.need + '<span>Not met</span>' : CHIPG.limit + '<span>' + (k.min == null && k.max != null ? '&le; ' + f(k.max) : '&ge; ' + f(k.min)) + '</span>') + '</td></tr>'; }).join('') + '</table>';
+      q('#results').innerHTML = '<table class="q"><tr class="gh"><th colspan="3">Print checks</th></tr>' + (pr.checks || []).map(k => { const u = k.unit === 'm' ? 'mm' : k.unit, f = v => (v == null ? '-' : k.unit === 'm' ? mx.mm(v * 1e3, 2) : fmt(v, 1)); return '<tr><td class="sy">' + wk('fig-printability', H(k.label)) + (k.x_mm != null ? ' <span class="hint">x ' + C.mmT(k.x_mm, 1) + '</span>' : '') + '</td><td class="v"><b>' + f(k.value) + '</b><u>' + (k.unit === 'm' ? mx.umm() : u) + '</u></td><td class="s s-' + (k.ok === false ? 'need' : 'limit') + '">' + (k.ok === false ? CHIPG.need + '<span>Not met</span>' : CHIPG.limit + '<span>' + (k.min == null && k.max != null ? '&le; ' + f(k.max) : '&ge; ' + f(k.min)) + '</span>') + '</td></tr>'; }).join('') + '</table>';
     },
     sections() {
       const host = q('#secStrip'), c0 = sec(); if (!host || !c0) return; const s = sortSec(c0.sections);
@@ -88,7 +88,7 @@
       const ix = [0, idxNear(s.x_mm, 0), n - 1], names = ['Injector end', 'Throat', 'Exit end'];
       host.innerHTML = ix.map((i, k) => '<div class="secp" data-six="' + i + '">' + sectionSVG(s, i, names[k], W, Hh, co, gab, fil) + '</div>').join('') + '<div class="secp cur" id="secCur">' + sectionSVG(s, cur, 'Cursor', W, Hh, co, gab, fil) + '</div>';
       const sp = ci.split_outside, nmin = Math.min(...s.n_channels), nmax = Math.max(...s.n_channels);
-      q('#secNote').textContent = (sp ? 'Channels split in two between x ' + fmt(sp[0], 1) + ' and ' + fmt(sp[1], 1) + ' mm: ' + fmt(nmin, 0) + ' channels become ' + fmt(nmax, 0) + '. ' : 'No split. ') + 'The cursor panel follows the station cursor; hover a chart or the viewport.';
+      q('#secNote').textContent = (sp ? 'Channels split in two between x ' + fmt(sp[0], 1) + ' and ' + C.mmT(sp[1], 1) + ': ' + fmt(nmin, 0) + ' channels become ' + fmt(nmax, 0) + '. ' : 'No split. ') + 'The cursor panel follows the station cursor; hover a chart or the viewport.';
       this._s = s;
     },
     cursor() {

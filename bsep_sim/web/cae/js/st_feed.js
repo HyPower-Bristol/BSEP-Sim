@@ -231,7 +231,7 @@
       if (ipa) {
         const xs = [], ys = []; for (let m = 0; m <= J1.m0 * 0.999; m += 0.02) { xs.push(m); ys.push(KIND.P.to(J1.p0 * (1 - Math.pow(m / J1.m0, 2)) * 1e5)); }
         const need = fe ? fe.p_fuel_required : f.fuel.delivery - bf.spare;
-        C.chart(host, { h: 160, series: [{ n: 'J1 limit', c: '--s1', x: xs, y: ys }], xlo: 0, xhi: J1.m0, unit: ku('P') + '(g)', xlab: 'IPA flow, kg/s', dec: 0, marks: [{ x: mf, y: KIND.P.to(need - 101325), label: 'Needed', dy: 18 }, { x: mf, y: KIND.P.to(f.fuel.delivery - 101325), label: 'Set', dy: -9 }], tipTitle: x => fmt(x, 2) + ' kg/s', right: 24 });
+        C.chart(host, { h: 160, series: [{ n: 'J1 limit', c: '--s1', x: xs, y: ys }], xlo: 0, xhi: J1.m0, unit: ku('P') + '(g)', xlab: 'IPA flow, kg/s', dec: 0, marks: [{ x: mf, y: KIND.P.to(need - 101325), label: 'Needed', dy: 18 }, { x: mf, y: KIND.P.to(f.fuel.delivery - 101325), label: 'Set', dy: -9 }], tipTitle: x => C.flowT(x, 2), right: 24 });
       } else host.innerHTML = '<div class="hint">The J1 delivery line is held for IPA. This fuel has no stand curve.</div>';
       if (!d) { tbl.innerHTML = mx.note(r, 'about 15 s'); return; }
       const fd = d.feed, st = d.propellant || {};

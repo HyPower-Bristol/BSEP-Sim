@@ -38,7 +38,7 @@
   };
   const cursorGlobal = (x, src) => {
     C.updateViewCursor(); const s = ST_[A.stage]; if (s && s.cursor && !A.emb) s.cursor();
-    const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + fmt(x, 1) + ' mm';
+    const r = q('#cursorRd'); if (r) r.textContent = x == null ? '' : 'x ' + C.mmT(x, 1);
   };
   C.renderContent = () => {
     const c = q('#content'), bd = q('#body'); if (!c || !bd) return; C.clearCharts(); C.onCursor(cursorGlobal); C.renderHead(); window.scrollTo(0, 0);

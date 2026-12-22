@@ -163,9 +163,9 @@
       const L = (engine.s.losses || {});
       q('#lossTbl').innerHTML = C.ispHTML();
       const xr = [m.xmin, m.xmax];
-      C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
-      const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
-      const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + fmt(x, 1) + ' mm', xlab: 'x, mm from throat' });
+      C.chart(q('#ch-contour'), { h: 150, series: [{ n: 'Radius', c: '--s1', x: m.cx, y: m.cr }], xlo: xr[0], xhi: xr[1], unit: 'mm', xlab: 'x, mm from throat', ylo: 0, dec: 0, sync: true, marks: [{ x: 0, y: m.rt, label: 'Throat Ø' + fmt(2 * m.rt, 2) }], tipTitle: x => 'x ' + C.mmT(x, 1) });
+      const gx = m.gxs; C.chart(q('#ch-mach'), { h: 130, series: [{ n: 'Mach', c: '--s2', x: gx, y: gx.map(m.mach) }], xlo: xr[0], xhi: xr[1], dec: 2, ylo: 0, sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
+      const pa = (engine.cfg.operating.p_amb || 101325) / 1e5; C.chart(q('#ch-wallp'), { h: 130, series: [{ n: 'Wall p', c: '--s1', x: gx, y: gx.map(m.pwall) }, { n: 'Ambient', c: '--ink2', x: xr, y: [pa, pa], dash: '5 4', w: 1.2 }], xlo: xr[0], xhi: xr[1], unit: 'bar(abs)', dec: 1, ylo: 0, sync: true, tipTitle: x => 'x ' + C.mmT(x, 1), xlab: 'x, mm from throat' });
       const ta = C.task('sw-alt', 'sweep', { name: 'altitude' }, { run: true, label: 'Altitude sweep', stage: 'nozzle' }), te = C.task('sw-eps', 'sweep', { name: 'eps' }, { run: true, label: 'Area-ratio sweep', stage: 'nozzle' });
       this.swc('#ch-alt', ta, 1e-3, ['alt'], 'isp_amb_eff', 'altitude, km');
       this.swc('#ch-eps', te, 1, ['eps'], 'isp_amb_eff', 'area ratio ε');

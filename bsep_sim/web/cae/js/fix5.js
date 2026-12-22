@@ -95,7 +95,7 @@
       const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
       if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmax, 0) + ' K limit');
       if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmelt, 0) + ' K melting');
-      if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + nf(s.fuel_p_margin / 1e5, 1) + ' bar < 0 bar'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
+      if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + C.barT(s.fuel_p_margin / 1e5, 1) + ' < 0 bar'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
     }
     const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
     if (sd) {
@@ -117,7 +117,7 @@
   };
   FIX.problem = s => {
     s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
-    if (g) return 'Channel width ' + nf(+g[1] * 1000, 2) + ' mm > ' + nf(+g[2] * 1000, 2) + ' mm pitch at x = ' + nf(+g[3], 1) + ' mm';
+    if (g) return 'Channel width ' + C.mmT(+g[1] * 1000, 2) + ' > ' + C.mmT(+g[2] * 1000, 2) + ' pitch at x = ' + C.mmT(+g[3], 1);
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
 
@@ -387,7 +387,7 @@
         fetch('/api/cae/new_engine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: nm, oxidizer: ox, fuel, thrust_N: F.v, pc_bar: pc.v, of: of.v, cooled: q('#neCool', root).value === '1' }) })
           .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
             if (!ok) { const e = ((j.error || {}).errors || [])[0] || {}; q('#neErr', root).textContent = (e.path ? e.path + ': ' : '') + FIX.plain(e.message || (j.error || {}).message); return; }
-            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v, 0) + ' N, ' + fmt(pc.v, 0) + ' bar.', 'k'); C.gotoStage('combustion');
+            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + C.forceT(F.v, 0) + ', ' + C.barT(pc.v, 0) + '.', 'k'); C.gotoStage('combustion');
           }).catch(e => { q('#neErr', root).textContent = FIX.plain(e.message); });
         return false;
       }

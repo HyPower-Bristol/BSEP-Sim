@@ -159,7 +159,7 @@
     const vd = (x, r, lab, side) => '<path d="M' + x + ',' + Y(r) + 'V' + Y(-r) + 'M' + (x - 4) + ',' + Y(r) + 'h8M' + (x - 4) + ',' + Y(-r) + 'h8" stroke="#fff" fill="none"/>' + t(x + (side < 0 ? -8 : 8), cy + 4, lab, side < 0 ? 'end' : 'start');
     let o = vd(X(m.x0inj) - 16, rc, 'Ø' + fmt(2 * rc, 1), -1) + vd(X(m.xmax) + 14, re, 'Ø' + fmt(2 * re, 1), 1);
     o += '<path d="M' + X(0) + ',' + Y(m.rt) + 'V' + Y(m.rmax + 4) + '" stroke="#fff"/>' + t(X(0), Math.max(14, Y(m.rmax + 4) - 6), 'Ø' + fmt(2 * m.rt, 2) + ' throat') + '<circle cx="' + X(0) + '" cy="' + Y(m.rt) + '" r="2.5" fill="#fff"/>';
-    const by = Y(-m.rmax) + 18; return o + '<path d="M' + X(m.xmin) + ',' + by + 'H' + X(m.xmax) + 'M' + X(m.xmin) + ',' + (by - 4) + 'v8M' + X(m.xmax) + ',' + (by - 4) + 'v8" stroke="#fff" fill="none"/>' + t((X(m.xmin) + X(m.xmax)) / 2, by + 14, 'L ' + fmt(m.xmax - m.xmin, 0) + ' mm');
+    const by = Y(-m.rmax) + 18; return o + '<path d="M' + X(m.xmin) + ',' + by + 'H' + X(m.xmax) + 'M' + X(m.xmin) + ',' + (by - 4) + 'v8M' + X(m.xmax) + ',' + (by - 4) + 'v8" stroke="#fff" fill="none"/>' + t((X(m.xmin) + X(m.xmax)) / 2, by + 14, 'L ' + C.mmT(m.xmax - m.xmin, 0));
   };
 
   /* ---- 3-D: js/view3d.js (WebGL engine viewport) ---- */
@@ -222,7 +222,7 @@
       const rr = (e.cy - (p.y - z.y) / z.k) / (e.s * e.vs); const ar = Math.abs(rr);
       const r0 = m.rAt(x), w = m.wallAt(x), h = m.hAt(x); let reg = 'core'; if (ar > r0 + w + h + m.shellT) reg = null; else if (ar > r0 + w + h) reg = 'shell'; else if (ar > r0 + w) reg = 'coolant'; else if (ar > r0) reg = 'liner';
       if (x < m.xmin) reg = 'inj'; const f = o.f;
-      let txt = 'x ' + fmt(x, 1) + ' mm, r ' + fmt(ar, 1) + ' mm';
+      let txt = 'x ' + C.mmT(x, 1) + ', r ' + C.mmT(ar, 1);
       if (reg) { txt += '  ' + (reg === 'core' ? 'Gas' : REGNAME[reg]); const v = value(f, reg, x, 0.5, m); if (v != null) txt += '  ' + FNAME[f] + ' ' + fmtv(f, v) + ' ' + dispU(f, (FIELDS[A.stage].find(a => a[0] === f) || [])[2] || ''); else if (f === 'assign') txt += '  ' + (reg === 'inj' ? 'unassigned' : reg === 'coolant' ? ((engine.cfg.cooling || [])[0] || {}).coolant : engine.cfg.liner); }
       pr.hidden = false; pr.textContent = txt; const rect = vp.getBoundingClientRect(); pr.style.left = Math.min(vp.clientWidth - pr.offsetWidth - 6, ev.clientX - rect.left + 14) + 'px'; pr.style.top = Math.max(2, ev.clientY - rect.top - 28) + 'px';
       C.setCursor(Math.max(m.xmin, Math.min(m.xmax, x)), 'vp');

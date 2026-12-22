@@ -33,7 +33,7 @@
   };
   V.draw = () => {
     const d = def(), b = q('#cvb'); if (!d || !b) return; const m = C.model;
-    if (d.station) { const s = q('#cvx'); if (s && m) { s.min = Math.ceil(m.xmin); s.max = Math.floor(m.xmax); s.value = xNow(); const l = q('#cvxl'); if (l) l.textContent = fmt(+s.value, 1) + ' mm'; } }
+    if (d.station) { const s = q('#cvx'); if (s && m) { s.min = Math.ceil(m.xmin); s.max = Math.floor(m.xmax); s.value = xNow(); const l = q('#cvxl'); if (l) l.textContent = C.mmT(+s.value, 1); } }
     try { d.draw(b, A.cv); } catch (e) { console.error(e); b.innerHTML = '<div class="hint">Not available for this design.</div>'; }
   };
   V.bind = () => { C.onCursor(() => { const d = def(); if (d && d.station && A.cv && A.cv.stage === A.stage && !q('#cvis').hidden) V.draw(); }); };
@@ -58,7 +58,7 @@
       const mk = C.mkViz, c = mk && mk.sec(); if (!c) return wait(host);
       const s = mk.sortSec(c.sections), i = mk.idxNear(s.x_mm, xNow()), ci = (engine.cfg.cooling || [])[0] || {}, co = ((engine.cfg.structures || {}).closeout_thickness || 0.001) * 1e3;
       host.innerHTML = mk.sectionSVG(s, i, 'Channel section', svgW(host), 200, co, ci.roof_gable_deg || 0, (ci.corner_fillet || 0) * 1e3);
-      const sp = ci.split_outside; if (sp) host.insertAdjacentHTML('beforeend', '<div class="hint" style="padding:2px 0 0">Split between x ' + fmt(sp[0], 1) + ' and ' + fmt(sp[1], 1) + ' mm.</div>');
+      const sp = ci.split_outside; if (sp) host.insertAdjacentHTML('beforeend', '<div class="hint" style="padding:2px 0 0">Split between x ' + fmt(sp[0], 1) + ' and ' + C.mmT(sp[1], 1) + '.</div>');
     }
   });
 
@@ -68,13 +68,13 @@
     draw(host) {
       const m = C.model; if (!m) return wait(host); const x = xNow(), tw = m.wallAt(x), h = m.hAt(x), co = m.shellT, sil = ((engine.cfg.deposit || {}).thickness || 0) * 1e3;
       const cg = engine.cfg.coating, ctm = cg ? cg.thickness * 1e3 : 0, btm = cg ? (cg.bond_thickness || 0) * 1e3 : 0;
-      const L = [['Silica', sil, '--s5', fmt(sil * 1e3, 0) + ' µm']].concat(cg ? [['Coating', ctm, '--s4', fmt(ctm * 1e3, 0) + ' µm']].concat(btm > 0 ? [['Bond', btm, '--s2', fmt(btm * 1e3, 0) + ' µm']] : []) : []).concat([['Liner', tw, '--axis', fmt(tw, 2) + ' mm'], ['Channel', h, '--fluid', fmt(h, 2) + ' mm'], ['Closeout', co, '--metal', fmt(co, 2) + ' mm']]);
+      const L = [['Silica', sil, '--s5', C.umT(sil * 1e3, 0)]].concat(cg ? [['Coating', ctm, '--s4', C.umT(ctm * 1e3, 0)]].concat(btm > 0 ? [['Bond', btm, '--s2', C.umT(btm * 1e3, 0)]] : []) : []).concat([['Liner', tw, '--axis', C.mmT(tw, 2)], ['Channel', h, '--fluid', C.mmT(h, 2)], ['Closeout', co, '--metal', C.mmT(co, 2)]]);
       const W = svgW(host), Hh = 120, tot = L.reduce((a, l) => a + l[1], 0) || 1, sc = (W - 24) / tot; let xp = 12, g = '';
       const pos = []; L.forEach((l, i) => { const w = Math.max(4, l[1] * sc); g += '<rect x="' + xp.toFixed(1) + '" y="34" width="' + w.toFixed(1) + '" height="42" fill="' + (l[2].startsWith('--') ? cv(l[2]) : l[2]) + '" stroke="' + cv('--ink') + '" stroke-width=".8"/>'; pos.push({ c: xp + w / 2, t: l[0] + ' ' + l[3], up: i % 2 === 0 }); xp += w; });
       /* labels in two rows, pushed apart so thin layers keep a readable text, each joined to its layer by a leader line */
       [true, false].forEach(up => { const row = pos.filter(p => p.up === up), wd = r => r.t.length * 6.1 + 8; let edge = 4; row.forEach(r => { r.lx = Math.max(edge + wd(r) / 2, r.c); edge = r.lx + wd(r) / 2; }); let over = edge - (W - 4); for (let k = row.length - 1; k >= 0 && over > 0; k--) { const room = row[k].lx - wd(row[k]) / 2 - (k ? row[k - 1].lx + wd(row[k - 1]) / 2 : 4); const d = Math.min(over, Math.max(0, room)); row[k].lx -= d; over -= d; }
         row.forEach(r => { g += tx(r.lx, up ? 20 : 100, r.t, 'middle', 'lab') + '<path d="M' + r.c.toFixed(1) + ',' + (up ? 34 : 76) + 'L' + r.lx.toFixed(1) + ',' + (up ? 26 : 88) + '" stroke="' + cv('--axis') + '" fill="none"/>'; }); });
-      host.innerHTML = wrap(W, Hh, g) + '<div class="hint" style="padding:0">Gas side on the left. Station x ' + fmt(x, 1) + ' mm. Widths over the 4 px minimum are to scale.</div>';
+      host.innerHTML = wrap(W, Hh, g) + '<div class="hint" style="padding:0">Gas side on the left. Station x ' + C.mmT(x, 1) + '. Widths over the 4 px minimum are to scale.</div>';
     }
   });
 
@@ -90,7 +90,7 @@
     g += '<path d="M' + X(m.xmin) + ' ' + cy + 'H' + X(m.xmax) + '" stroke="' + cv('--axis') + '" stroke-dasharray="10 3 2 3"/><path d="M' + X(m.xt) + ' ' + Y(m.rmax || Math.max(...m.cr)) + 'V' + Y(-(m.rmax || Math.max(...m.cr))) + '" stroke="' + cv('--axis') + '" stroke-dasharray="3 3"/>';
     const rc = m.rAt(m.xmin), re = m.rAt(m.xmax), dim = (x, r, t, a) => '<path d="M' + x + ' ' + Y(r) + 'V' + Y(-r) + '" stroke="' + ink2 + '"/>' + tx(x + (a === 'end' ? -4 : 4), cy + 4, t, a, 'tick');
     g += dim(X(m.xmin) - 6, rc, 'Ø' + fmt(2 * rc, 1), 'end') + dim(X(m.xmax) + 6, re, 'Ø' + fmt(2 * re, 1), 'start') + tx(X(m.xt), Y(-m.rt) + 16, 'Ø' + fmt(2 * m.rt, 2) + ' throat', 'middle', 'lab');
-    g += '<path d="M' + X(m.xmin) + ' ' + (Hh - 14) + 'H' + X(m.xmax) + '" stroke="' + ink2 + '"/>' + tx((X(m.xmin) + X(m.xmax)) / 2, Hh - 3, 'L ' + fmt(m.xmax - m.xmin, 0) + ' mm', 'middle', 'tick');
+    g += '<path d="M' + X(m.xmin) + ' ' + (Hh - 14) + 'H' + X(m.xmax) + '" stroke="' + ink2 + '"/>' + tx((X(m.xmin) + X(m.xmax)) / 2, Hh - 3, 'L ' + C.mmT(m.xmax - m.xmin, 0), 'middle', 'tick');
     const t1 = T1(), perf = t1 && t1.perf, a = [];
     if (ch) { if (cfg.l_star != null) a.push('L* ' + fmt(cfg.l_star, 2) + ' m'); if (cfg.contraction != null) a.push('contraction ' + fmt(cfg.contraction, 2)); if (cfg.theta_conv_deg != null) a.push('convergent ' + fmt(cfg.theta_conv_deg, 0) + '°'); }
     else { a.push('ε ' + fmt(t1 && t1.geometry && t1.geometry.eps != null ? t1.geometry.eps : (perf && perf.eps), 2)); if (cfg.theta_n_deg != null) a.push('start ' + fmt(cfg.theta_n_deg, 1) + '°'); if (cfg.theta_e_deg != null) a.push('exit ' + fmt(cfg.theta_e_deg, 1) + '°'); if (cfg.l_frac != null) a.push('length ' + fmt(cfg.l_frac, 2)); }
@@ -145,7 +145,7 @@
     id: 'injector', title: 'Injector element', keys: /^injector:/,
     draw(host) {
       const iv = C.injViz, d = iv && iv.data(); if (!d) return wait(host); const svg = iv.elementSVG(d, svgW(host));
-      host.innerHTML = svg || '<div class="hint" style="padding:8px 0">Orifice injector: ' + (d.elements || []).map(e => H(e.circuit) + ' ' + e.n_holes + ' holes, ' + fmt(e.d_hole_mm, 2) + ' mm').join('; ') + '.</div>';
+      host.innerHTML = svg || '<div class="hint" style="padding:8px 0">Orifice injector: ' + (d.elements || []).map(e => H(e.circuit) + ' ' + e.n_holes + ' holes, ' + C.mmT(e.d_hole_mm, 2)).join('; ') + '.</div>';
     }
   });
 
@@ -156,7 +156,7 @@
       const t = C.task('sw-of', 'sweep', { name: 'of' }, { run: true, label: 'O/F sweep', stage: 'combustion' }); if (!t || !t.d) return wait(host);
       const ps = engine.cfg.operating.pc / 1e5, ser = C.sweepSeries(t.d, 'of', 'isp_amb_eff', C.SCOL).find(s => Math.abs(s.k - ps) < 0.5) || C.sweepSeries(t.d, 'of', 'isp_amb_eff', C.SCOL)[0]; if (!ser) return wait(host);
       const p = T1().perf; host.innerHTML = '<div id="cvch"></div>';
-      C.chart(q('#cvch', host), { h: 160, series: [{ n: fmt(ser.k, 0) + ' bar(abs)', c: '--s1', x: ser.x, y: ser.y, w: 2 }], unit: 's', dec: 0, xlab: 'O/F', right: 60, mark: { x: p.of, y: p.isp_sl, label: fmt(p.isp_sl, 1) + ' s' }, tipTitle: x => 'O/F ' + fmt(x, 2) });
+      C.chart(q('#cvch', host), { h: 160, series: [{ n: C.barT(ser.k, 0, '(abs)'), c: '--s1', x: ser.x, y: ser.y, w: 2 }], unit: 's', dec: 0, xlab: 'O/F', right: 60, mark: { x: p.of, y: p.isp_sl, label: fmt(p.isp_sl, 1) + ' s' }, tipTitle: x => 'O/F ' + fmt(x, 2) });
     }
   });
 })(CAE);

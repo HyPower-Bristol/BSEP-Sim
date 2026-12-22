@@ -108,7 +108,7 @@
       else {
         const c = d.coating, row = (lab, v, lim, id) => ['<span class="sy">' + wk('tbc', lab) + '</span>', fmt(v, 0) + ' ' + KU(), lim == null ? 'no limit given' : fmt(lim, 0) + ' ' + KU(), lim == null ? chip('idle', 'No limit') : v <= lim ? chip('pass', 'Within') : chip('fail', 'Over by ' + fmt(v - lim, 0) + ' ' + KU())];
         h = ot(['Quantity', 'Peak', 'Limit', ''], [row('Coating surface', S.tbc_T_surface_max, c.surface_T_limit), row('Bond line', S.tbc_T_bond_max, c.bond_T_limit)])
-          + '<div class="hint">Bond line peak at x ' + fmt(S.tbc_T_bond_x * 1e3, 1) + ' mm. The limits are the ones given in the inputs; none is assumed. Not in the wall stress model.</div><div id="coat-ch"></div>' + flags(d, /tbc/i);
+          + '<div class="hint">Bond line peak at x ' + C.mmT(S.tbc_T_bond_x * 1e3, 1) + '. The limits are the ones given in the inputs; none is assumed. Not in the wall stress model.</div><div id="coat-ch"></div>' + flags(d, /tbc/i);
         cb.innerHTML = h; OP.drawCoat(q('#coat-ch'), c); return OP.rest(d, wait);
       }
       cb.innerHTML = h;
@@ -133,18 +133,18 @@
   /* ---- charts ---- */
   OP.drawRough = (host, r) => {
     if (!host || !r) return; const sh = OP.finishedShade(r), m = C.model;
-    C.chart(host, { h: 150, series: [{ n: 'F', c: '--s2', x: r.x_mm, y: r.F }], xlo: m ? m.xmin : undefined, xhi: m ? m.xmax : undefined, ylo: 1, unit: '', dec: 2, xlab: 'x, mm from throat', sync: true, shade: sh ? { x0: sh.x0, x1: sh.x1, c: '--s1', op: 0.14 } : null, marks: [{ x: 0, y: C.interp(r.x_mm, r.F, 0), label: 'throat', dy: -10 }], tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
-    host.insertAdjacentHTML('beforeend', '<div class="hint">' + (sh ? 'Shaded: finished region, ' + fmt(sh.x0, 0) + ' to ' + fmt(sh.x1, 0) + ' mm, treated as smooth. ' : '') + 'F is 1 where the wall is hydraulically smooth.</div>');
+    C.chart(host, { h: 150, series: [{ n: 'F', c: '--s2', x: r.x_mm, y: r.F }], xlo: m ? m.xmin : undefined, xhi: m ? m.xmax : undefined, ylo: 1, unit: '', dec: 2, xlab: 'x, mm from throat', sync: true, shade: sh ? { x0: sh.x0, x1: sh.x1, c: '--s1', op: 0.14 } : null, marks: [{ x: 0, y: C.interp(r.x_mm, r.F, 0), label: 'throat', dy: -10 }], tipTitle: x => 'x ' + C.mmT(x, 1) });
+    host.insertAdjacentHTML('beforeend', '<div class="hint">' + (sh ? 'Shaded: finished region, ' + fmt(sh.x0, 0) + ' to ' + C.mmT(sh.x1, 0) + ', treated as smooth. ' : '') + 'F is 1 where the wall is hydraulically smooth.</div>');
   };
   OP.drawCoat = (host, c) => {
     const m = C.model, lim = c.surface_T_limit; if (!host) return;
     const ser = [{ n: 'Coating surface', c: '--s2', x: c.x_mm, y: c.T_surface }, { n: 'Bond line', c: '--s4', x: c.x_mm, y: c.T_bond }];
     if (c.bond_T_limit != null) ser.push({ n: 'Bond limit', c: '--s4', x: c.x_mm, y: c.x_mm.map(() => c.bond_T_limit), dash: '5 4', w: 1.2 });
-    C.chart(host, { h: 150, series: ser, xlo: m ? m.xmin : undefined, xhi: m ? m.xmax : undefined, unit: KU(), dec: 0, xlab: 'x, mm from throat', sync: true, limit: lim != null ? { y: lim, label: 'Surface limit ' + fmt(lim, 0) + ' ' + KU() } : null, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
+    C.chart(host, { h: 150, series: ser, xlo: m ? m.xmin : undefined, xhi: m ? m.xmax : undefined, unit: KU(), dec: 0, xlab: 'x, mm from throat', sync: true, limit: lim != null ? { y: lim, label: 'Surface limit ' + fmt(lim, 0) + ' ' + KU() } : null, tipTitle: x => 'x ' + C.mmT(x, 1) });
   };
   OP.drawAxial = (host, a) => {
     if (!host) return; const o = a.x_mm.map((x, i) => i).filter(i => Math.abs(a.x_mm[i]) <= 40);
-    C.chart(host, { h: 130, series: [{ n: '1-D march', c: '--s2', x: o.map(i => a.x_mm[i]), y: o.map(i => a.T1[i]) }, { n: 'With conduction', c: '--s1', x: o.map(i => a.x_mm[i]), y: o.map(i => a.T2[i]), dash: '5 4' }], unit: KU(), dec: 0, xlab: 'x, mm from throat', tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
+    C.chart(host, { h: 130, series: [{ n: '1-D march', c: '--s2', x: o.map(i => a.x_mm[i]), y: o.map(i => a.T1[i]) }, { n: 'With conduction', c: '--s1', x: o.map(i => a.x_mm[i]), y: o.map(i => a.T2[i]), dash: '5 4' }], unit: KU(), dec: 0, xlab: 'x, mm from throat', tipTitle: x => 'x ' + C.mmT(x, 1) });
   };
 
 
@@ -181,7 +181,7 @@
     const ser = [{ n: 'Healthy', c: '--ink2', x: ok[0].line_faulty.x_mm, y: ok[0].line_faulty.T_wg, dash: '5 4', w: 1.3 }], cols = ['--s2', '--s4', '--s3', '--s5', '--s7', '--s6'];
     ok.slice(1).forEach((c, i) => ser.push({ n: 'Faulty ' + c.case.replace(/ \(.*/, ''), c: cols[i % cols.length], x: c.line_faulty.x_mm, y: c.line_faulty.T_wg, w: 1.9 }));
     const lastOk = ok.length > 1 ? ok[ok.length - 1] : null; if (lastOk && lastOk.line_others) ser.push({ n: 'Others', c: '--s1', x: lastOk.line_others.x_mm, y: lastOk.line_others.T_wg, w: 1.3 });
-    C.chart(host, { h: 170, series: ser, xlo: m ? m.xmin : undefined, xhi: m ? m.xmax : undefined, unit: KU(), dec: 0, xlab: 'x, mm from throat', sync: true, limit: d.limit_K ? { y: d.limit_K, label: 'Limit ' + fmt(d.limit_K, 0) + ' ' + KU() } : null, right: 150, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' });
+    C.chart(host, { h: 170, series: ser, xlo: m ? m.xmin : undefined, xhi: m ? m.xmax : undefined, unit: KU(), dec: 0, xlab: 'x, mm from throat', sync: true, limit: d.limit_K ? { y: d.limit_K, label: 'Limit ' + fmt(d.limit_K, 0) + ' ' + KU() } : null, right: 150, tipTitle: x => 'x ' + C.mmT(x, 1) });
     host.insertAdjacentHTML('beforeend', '<div class="hint">Hot-wall temperature of the faulty channel against the others, along the engine.</div>');
   };
   document.addEventListener('click', e => { if (e.target.closest('#fault-run')) OP.runFault(); if (e.target.closest('#fault-cancel')) { engine.cancel('cae_fault'); } });

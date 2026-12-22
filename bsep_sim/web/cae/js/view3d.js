@@ -496,7 +496,7 @@
   VP.updateCaption = function () {
     const o = this.opts, F = this.F, s = this.st, t = [];
     t.push((o.title || (engine.cfg && engine.cfg.name) || 'engine') + ' (BSEP-Sim)'); t.push(o.test ? 'Frozen copy, geometry locked' : (F ? 'Primary var: ' + F.name : 'Model: ' + (nameOf(this.fieldId) || 'Plain')));
-    t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + fmt(s.xc, 1) + ' mm' : ''].filter(Boolean).join(', '));
+    t.push([this.cam.ortho ? 'Orthographic' : 'Perspective', s.axial ? 'axial cut ' + Math.round(s.ang) + '°' : '', s.cross ? 'section x ' + C.mmT(s.xc, 1) : ''].filter(Boolean).join(', '));
     if (this.faultCh >= 0) t.push('Faulty channel (' + (this.faultCh + 1) + ' of ' + this.g.nb + ') in red');
     const tcm = (C.tcMarksAll ? C.tcMarksAll() : [C.tcMarks3 && C.tcMarks3()]).filter(v => v && this.g && v.x >= this.g.x0 && v.x <= this.g.x1); if (tcm.length) t.push('Thermocouples (' + tcm[0].depths.length + ' each) at x ' + tcm.map(v => fmt(v.x, 1)).join(', ') + ' mm, depths ' + tcm[0].depths.join(', ') + ' mm');
     const txt = t.join('\n'); if (txt !== this._cap) { this._cap = txt; this.capEl.textContent = txt; }
@@ -543,7 +543,7 @@
     if (!o[3]) return null; const x = g.x0 + (o[0] * 256 + o[1]) / 65535 * (g.x1 - g.x0), ang = ((o[2] / 255 - 0.5) * 360 + 360) % 360; return { x, ang, id: o[3], list };
   };
   VP.probeText = function (h) {
-    const g = this.g, F = this.F, ri = { core: 0, liner: 1, coolant: 2, shell: 3 }, ent = IDS[h.id] || ['', null, 0]; let txt = 'x ' + fmt(h.x, 1) + ' mm, angle ' + Math.round(h.ang) + '°  ' + ent[0];
+    const g = this.g, F = this.F, ri = { core: 0, liner: 1, coolant: 2, shell: 3 }, ent = IDS[h.id] || ['', null, 0]; let txt = 'x ' + C.mmT(h.x, 1) + ', angle ' + Math.round(h.ang) + '°  ' + ent[0];
     if (F && ent[1]) { const v = profAt(F, ri[ent[1]], g.sOf(h.x), ent[2]); if (Number.isFinite(v)) txt += '  ' + F.name + ' ' + fmtv(F.id, v) + ' ' + (F.unit || ''); }
     else if (this.fieldId === 'assign' && ent[1]) txt += '  ' + (ent[1] === 'coolant' ? ((engine.cfg.cooling || [])[0] || {}).coolant : engine.cfg.liner);
     return txt;
@@ -625,13 +625,13 @@
       + '<div class="v3r"><span>Closeout opacity</span><input type="range" min="0" max="100" step="1" data-v3r="alpha" value="' + Math.round(s.alpha * 100) + '"><b data-v3o="alpha">' + Math.round(s.alpha * 100) + ' %</b></div>'
       + '<div class="v3h">Cut</div>' + ck('axial', 'Axial plane')
       + '<div class="v3r"><span>Plane angle</span><input type="range" min="-180" max="180" step="1" data-v3r="ang" value="' + s.ang + '"><b data-v3o="ang">' + Math.round(s.ang) + '°</b></div>'
-      + ck('cross', 'Section at x') + '<div class="v3r"><span>x</span><input type="range" min="' + x0 + '" max="' + x1 + '" step="0.25" data-v3r="xc" value="' + s.xc + '"><b data-v3o="xc">' + fmt(s.xc, 1) + ' mm</b></div>'
+      + ck('cross', 'Section at x') + '<div class="v3r"><span>x</span><input type="range" min="' + x0 + '" max="' + x1 + '" step="0.25" data-v3r="xc" value="' + s.xc + '"><b data-v3o="xc">' + C.mmT(s.xc, 1) + '</b></div>'
       + '<div class="v3g"><button class="v3b" data-v3="throat">Throat</button><button class="v3b" data-v3="split"' + (g && g.split != null ? '' : ' disabled') + '>Split</button>' + ck('follow', 'Follow cursor') + '</div>'
       + '<div class="v3h">Display</div><div class="v3g">' + ck('flow', 'Coolant flow') + ck('turn', 'Turntable') + '</div>';
   };
   VP.syncPanel = function (light) {
     if (!this.st.panel) return; const s = this.st, set = (k, t) => { const e = q('[data-v3o="' + k + '"]', this.panel); if (e) e.textContent = t; };
-    set('alpha', Math.round(s.alpha * 100) + ' %'); set('ang', Math.round(s.ang) + '°'); set('xc', fmt(s.xc, 1) + ' mm'); if (light) return; this.buildPanel();
+    set('alpha', Math.round(s.alpha * 100) + ' %'); set('ang', Math.round(s.ang) + '°'); set('xc', C.mmT(s.xc, 1)); if (light) return; this.buildPanel();
   };
 
   /* ---- export ---- */
