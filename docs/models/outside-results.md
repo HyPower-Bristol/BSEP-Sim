@@ -43,10 +43,27 @@ Quantities along the wall take `x_column` and `x_unit` as well. x is measured fr
 | `nozzle` | mdot, thrust_vac, thrust_sl | [fast 2-D flow solver](fast-cfd.md), no boundary layer |
 | `plume` | shock_over_d and those of the nozzle | the same with its plume, indicative only |
 | `manifold` | lowest_over_mean, highest_over_mean, port_total | 1-D ring network with straight stubs, both momentum bounds, inlet ring of circuit 0 |
-| `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, and along x: T_hot, T_cold, q, T_bulk, h_coolant | [cooling march](regen-cooling.md), circuit 0 |
+| `coolant` | T_hot_max, T_cold_max, dp, T_out, heat, and along x: T_hot, T_cold, q, T_bulk, h_wetted, h_floor | [cooling march](regen-cooling.md), circuit 0 |
 | `gas_side` | q_max, q_throat, and q along x | the gas side of the march |
 | `injector` | cd, dp, film and cone, each `_inner` and `_outer` | injector sizing with friction, first and second circuit |
 | `wall_fe` | along x: T_hot, T_cold, mises_hot, mises_cold | wall stress model, elastic, between two ribs |
+
+### What each value has to be
+
+The prediction is one exact quantity. A value of another kind under the same name gives a wrong verdict, so check this before a value goes into the file. `bsep outside --template KIND` prints the same text beside every entry.
+
+| Quantity | It has to be | Easily confused with |
+|---|---|---|
+| h_wetted | heat flux averaged over the whole wetted wall over mean wetted-wall less bulk temperature. Dittus-Boelter stands for this | h_floor |
+| h_floor | hot-face heat flux over floor less bulk temperature, with the effect of the ribs in it | h_wetted. For the TC-A channels the two differ by 24 to 29 % in the CFD |
+| T_hot, T_hot_max | mean across one channel and rib | the hottest single face or node |
+| dp | static pressure between the ends of the channels | total pressure, or a drop with the rings in it |
+| thrust_vac | momentum plus pressure over the exit plane, no friction | thrust with wall shear or with a c* efficiency not in the design |
+| port_total | total pressure at the port less **static** pressure at the end of the stubs | the drop between two static taps |
+| cd | on the full circle of the nozzle, for the outer circuit too | on the annulus beside the post, or on the film |
+| cone | the free surface at the nozzle exit, one circuit alone | the angle of the merged spray farther down |
+| shock_over_d | from the exit plane along the axis, time average | the length of the first cell at the jet edge |
+| roughness | is not compared. The printed-channel page shows how three mean roughnesses of one wall give three verdicts | |
 
 A prediction can be a range, as for the ring. The difference is then taken from the nearer end, and is zero inside.
 

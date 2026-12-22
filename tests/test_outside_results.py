@@ -161,6 +161,10 @@ def test_every_quantity_has_a_prediction_on_the_demo_engine(cfg, res):
             assert all("why" not in v for v in p.values()), (kind, p)
     p = o.predict("coolant", ["T_hot_max", "dp", "T_out", "heat"], cfg, res)
     assert [p[k]["low"] for k in p] == pytest.approx([res.summary[k] for k in ("T_wg_max", "c0_IPA_dp", "c0_IPA_T_out", "c0_IPA_Q")])
+    h = o.predict("coolant", ["h_wetted", "h_floor"], cfg, res)
+    a = res.circuits[0]["legs"][0].arrays()
+    assert h["h_wetted"]["y"] == pytest.approx(np.asarray(a["h_c"])) and h["h_floor"]["y"] == pytest.approx(np.asarray(a["q"]) / (np.asarray(a["T_wc"]) - np.asarray(a["T_b"])))
+    assert abs(h["h_floor"]["y"] / h["h_wetted"]["y"] - 1).max() > 0.05                 # two quantities, not two names
     assert o.predict("gas_side", ["q_max"], cfg, res)["q_max"]["low"] == pytest.approx(res.summary["q_max"])
 
 

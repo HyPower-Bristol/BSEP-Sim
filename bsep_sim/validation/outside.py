@@ -31,27 +31,32 @@ UNITS = {"-": (1.0, "-"), "%": (0.01, "-"),
          "N": (1.0, "N"), "kN": (1e3, "N"), "s": (1.0, "s"), "deg": (1.0, "deg"), "W": (1.0, "W"), "kW": (1e3, "W"),
          "W/m2": (1.0, "W/m2"), "kW/m2": (1e3, "W/m2"), "MW/m2": (1e6, "W/m2"), "W/m2K": (1.0, "W/m2K")}
 
-# kind -> quantity -> (SI unit, meaning)
+# kind -> quantity -> (SI unit, what the value has to be). The prediction is exactly this quantity, so a value of another kind gives a wrong verdict
+_THRUST = {"mdot": ("kg/s", "mass flow through the throat"),
+           "thrust_vac": ("N", "axial momentum flux plus static pressure over the exit plane, with nothing outside. No wall friction in the prediction"),
+           "thrust_sl": ("N", "thrust_vac less 101325 Pa times the exit area")}
+_WALL = {"T_hot": ("K", "metal temperature of the hot face, mean across one channel and rib, along x"),
+         "T_cold": ("K", "metal temperature of the channel floor, mean over its width, along x")}
 KINDS = {
-    "nozzle": {"mdot": ("kg/s", "mass flow"), "thrust_vac": ("N", "thrust in vacuum"), "thrust_sl": ("N", "thrust in air at sea level")},
-    "plume": {"shock_over_d": ("-", "first main shock on the axis, from the exit, over the exit diameter"), "mdot": ("kg/s", "mass flow"),
-              "thrust_vac": ("N", "thrust in vacuum"), "thrust_sl": ("N", "thrust in air at sea level")},
-    "manifold": {"lowest_over_mean": ("-", "lowest channel flow over the mean"), "highest_over_mean": ("-", "highest channel flow over the mean"),
-                 "port_total": ("Pa", "total pressure at the port above the static pressure at the end of the stubs")},
-    "coolant": {"T_hot_max": ("K", "highest hot-wall temperature"), "T_cold_max": ("K", "highest coolant-side wall temperature"),
-                "dp": ("Pa", "pressure drop of the circuit"), "T_out": ("K", "coolant outlet temperature"), "heat": ("W", "heat taken up by the coolant"),
-                "T_hot": ("K", "hot-wall temperature along x"), "T_cold": ("K", "coolant-side wall temperature along x"), "q": ("W/m2", "hot-wall heat flux along x"),
-                "T_bulk": ("K", "coolant temperature along x"), "h_coolant": ("W/m2K", "coolant heat transfer coefficient along x")},
-    "gas_side": {"q_max": ("W/m2", "highest wall heat flux"), "q_throat": ("W/m2", "wall heat flux at the throat"), "q": ("W/m2", "wall heat flux along x")},
-    "injector": {"cd_inner": ("-", "discharge coefficient, first circuit"), "cd_outer": ("-", "discharge coefficient, second circuit"),
-                 "dp_inner": ("Pa", "pressure drop, first circuit"), "dp_outer": ("Pa", "pressure drop, second circuit"),
-                 "film_inner": ("m", "liquid film thickness at the exit, first circuit"), "film_outer": ("m", "liquid film thickness at the exit, second circuit"),
-                 "cone_inner": ("deg", "full spray cone angle, first circuit"), "cone_outer": ("deg", "full spray cone angle, second circuit")},
-    "wall_fe": {"T_hot": ("K", "hot-wall temperature along x"), "T_cold": ("K", "coolant-side wall temperature along x"),
-                "mises_hot": ("Pa", "elastic von Mises stress in the hot face between two ribs, along x"),
-                "mises_cold": ("Pa", "elastic von Mises stress in the coolant face between two ribs, along x")},
+    "nozzle": dict(_THRUST),
+    "plume": {"shock_over_d": ("-", "distance on the axis from the exit plane to the first main shock over the exit diameter, time average"), **_THRUST},
+    "manifold": {"lowest_over_mean": ("-", "flow of the channel with the least flow over the mean of all channels"), "highest_over_mean": ("-", "flow of the channel with the most flow over the mean of all channels"),
+                 "port_total": ("Pa", "flow-weighted total pressure at the inlet port less the static pressure at the end of the stubs")},
+    "coolant": {"T_hot_max": ("K", "highest value along x of T_hot, so the mean across one channel and rib, and no single hot spot"), "T_cold_max": ("K", "highest value along x of T_cold"),
+                "dp": ("Pa", "static pressure at the channel inlet less that at the channel outlet, without the rings"), "T_out": ("K", "coolant outlet temperature, mean by mass flow"),
+                "heat": ("W", "heat taken up by the whole circuit"), **_WALL, "q": ("W/m2", "heat flux on the hot face, mean across one channel and rib, along x"),
+                "T_bulk": ("K", "coolant temperature, mean by mass flow, along x"),
+                "h_wetted": ("W/m2K", "heat flux into the coolant averaged over the whole wetted wall, over mean wetted-wall less bulk temperature, along x. This is what Dittus-Boelter stands for"),
+                "h_floor": ("W/m2K", "hot-face heat flux (q) over T_cold less T_bulk, along x. It holds the effect of the ribs, so it is not the Dittus-Boelter value")},
+    "gas_side": {"q_max": ("W/m2", "highest value along x of q"), "q_throat": ("W/m2", "q at the throat"), "q": ("W/m2", "heat flux on the hot face, along x, at the wall temperature of the design")},
+    "injector": {"cd_inner": ("-", "mass flow over (full circle of the nozzle, pi R^2) x (2 rho dp)^0.5, first circuit"), "cd_outer": ("-", "the same for the second circuit, with its own full circle and no part taken off for the post"),
+                 "dp_inner": ("Pa", "pressure in the feed volume less the pressure at the nozzle exit at the design flow, first circuit"), "dp_outer": ("Pa", "the same, second circuit"),
+                 "film_inner": ("m", "liquid film thickness in the nozzle at its exit, first circuit"), "film_outer": ("m", "the same, second circuit"),
+                 "cone_inner": ("deg", "full angle of the free surface of the film as it leaves the nozzle, first circuit alone"), "cone_outer": ("deg", "the same, second circuit alone")},
+    "wall_fe": {**_WALL, "mises_hot": ("Pa", "elastic von Mises stress of pressure and temperature in the hot face midway between two ribs, along x"),
+                "mises_cold": ("Pa", "the same in the channel floor midway between two ribs, along x")},
 }
-ALONG_X = {("coolant", q) for q in ("T_hot", "T_cold", "q", "T_bulk", "h_coolant")} | {("gas_side", "q")} | {("wall_fe", q) for q in KINDS["wall_fe"]}
+ALONG_X = {("coolant", q) for q in ("T_hot", "T_cold", "q", "T_bulk", "h_wetted", "h_floor")} | {("gas_side", "q")} | {("wall_fe", q) for q in KINDS["wall_fe"]}
 
 
 class ResultError(ValueError):
@@ -283,7 +288,7 @@ def _coolant(kind, want, res):
         return dict(q_max=_one(a["q"].max(), m), q_throat=_one(np.interp(0.0, a["x"][o], a["q"][o]), m), q=dict(along("q"), model=m))
     p = np.asarray(legs[0]["p"], float), np.asarray(legs[-1]["p"], float)
     return dict(T_hot_max=_one(a["T_wg"].max(), m), T_cold_max=_one(a["T_wc"].max(), m), dp=_one(p[0][0] - p[1][-1], m), T_out=_one(legs[-1]["T_b"][-1], m),
-                heat=_one(sum(leg.Q_total for leg in res.circuits[0]["legs"]), m), T_hot=along("T_wg"), T_cold=along("T_wc"), q=along("q"), T_bulk=along("T_b"), h_coolant=along("h_c"))
+                heat=_one(sum(leg.Q_total for leg in res.circuits[0]["legs"]), m), T_hot=along("T_wg"), T_cold=along("T_wc"), q=along("q"), T_bulk=along("T_b"), h_wetted=along("h_c"), h_floor=dict(along("q"), y=a["q"] / np.maximum(a["T_wc"] - a["T_b"], 1e-9)))
 
 
 def _injector(kind, want, res):
