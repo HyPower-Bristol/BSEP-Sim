@@ -29,6 +29,8 @@ Headlines are statistics of residual columns already in the files (max, median, 
 | `abaqus_3d` | `data/verification/abaqus3d_sector_*.csv` | 3-D vs 2-D throat dT and Mises; m vs f PEEQ; stabilised plastic strain range and rib hoop drift |
 | `aerojet_bartz` | `data/validation/bartz_aerojet_ethanol_residuals.csv` | median, range and per-region median of q_pred/q_meas - 1 |
 
+Every single value measured in a fire, next to its prediction, is on [held fires](fires.md).
+
 ## Snapshot, 2026-12-17
 
 Output of `python -m bsep_sim.validation.registry` on this day (the live list is on the app's Verification page). Entries marked PENDING are withdrawn or waiting for results; none has passed.

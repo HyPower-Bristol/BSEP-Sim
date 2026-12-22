@@ -36,6 +36,7 @@ functions as the UI and the Python API.
   plan       test plan CSV + printable HTML
   handcalc   hand calculation next to to every simulation quantity (--out CSV, --transient, --cfd)
   verify     verification registry
+  fires      prediction against every fire that is held (docs/verification/fires.md)
   cfd        OpenFOAM cases: list, predict, write, run, follow, read (docs/models/openfoam-runner.md)
   schema     config JSON schema
   ui         browser UI
@@ -364,6 +365,8 @@ def parser():
     _add_manifold(sub)
     from bsep_sim.stand.cli import add_cli as _add_stand
     _add_stand(sub)
+    from bsep_sim.validation.fires import add_cli as _add_fires
+    _add_fires(sub)
     from bsep_sim.data.daq_cli import add_cli as _add_testdata
     _add_testdata(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
@@ -629,6 +632,9 @@ def main(argv=None):
                 raise
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
+    if a.cmd == "fires":
+        from bsep_sim.validation.fires import cli_main as _fires
+        return _fires(a)
     if a.cmd == "cad":
         from bsep_sim.cad.cli import cli_main as _cad
         return _cad(a)

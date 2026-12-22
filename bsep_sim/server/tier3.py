@@ -835,6 +835,12 @@ def verify(cfg, p, ctx):
     return dict(task="verify", rows=rows)
 
 
+def fires(cfg, p, ctx):
+    """Prediction against every fire that is held (validation/fires.py). Does not depend on the design."""
+    from bsep_sim.validation import fires as fr
+    return dict(task="fires", **fr.result())
+
+
 def table_check(cfg, p, ctx):
     return dict(task="table_check", **compute.verify_ipa_table(int(min(p.get("n", 60), 300))))
 
@@ -1047,7 +1053,7 @@ def fixes(cfg, p, ctx):
 
 TASKS = dict(wall2d=wall2d, engine_section=engine_section, flow=flow, surface=surface, transient=transient, throttle=throttle,
              stress=stress, three_fires=three_fires, fire=fire, envelope=envelope, plan=plan, restrictor=restrictor, delivered=delivered, fixes=fixes, after_fire=after_fire, ael_channels=ael_channels, datafiles=datafiles, hardware_files=hardware_files, problem=problem, cold_flow=cold_flow, heat_spread=heat_spread, nozzle=nozzle, optimise=optimise, studies=studies, sweep=sweep, report=report,
-             handcalc=handcalc, verify=verify, table_check=table_check, injector=injector, stability=stability,
+             handcalc=handcalc, verify=verify, fires=fires, table_check=table_check, injector=injector, stability=stability,
              flight=flight, gallery=gallery)
 DESCRIPTIONS = {
     "wall2d": "2-D wall sections (temperature, stress) at chosen stations", "engine_section": "whole-engine temperature section grid",
@@ -1056,7 +1062,7 @@ DESCRIPTIONS = {
     "stress": "wall margin screen (yield, shakedown, life)", "three_fires": "three-fire survival check of the IN718 wall (limit load, creep, fatigue, ratchet, melting)",
     "envelope": "allowed (Pc, O/F) region of the fixed hardware", "plan": "test plan: predicted fires with sensor ranges and abort limits", "restrictor": "jacket outlet restrictor that keeps the fuel liquid in one fire", "fixes": "what would fix a failing quantity: one-input-at-a-time solves", "after_fire": "compare a measured fire with the prediction and infer", "ael_channels": "channels recorded in one AEL file, for mapping to this engine's instruments", "datafiles": "measured-fire files under data/", "hardware_files": "saved as-built hardware files", "nozzle": "nozzle extension, cut-back or swap on frozen hardware", "heat_spread": "peak wall under each published heat load and without the silica layer", "cold_flow": "predicted cold-flow table of the injectors and jacket", "problem": "solve for any input against any target (fixed, solve, range, target, limit)", "fire": "one fire on fixed hardware: performance, feed, wall and limit checks", "optimise": "optimiser study on the current design", "studies": "saved optimiser studies in runs/studies",
     "sweep": "standard sweeps (O/F, Pc, eps, altitude, L*, throat, burn)", "report": "design report files into runs/",
-    "handcalc": "hand calculation next to every simulation quantity", "verify": "verification registry",
+    "handcalc": "hand calculation next to every simulation quantity", "verify": "verification registry", "fires": "prediction against every fire that is held",
     "table_check": "IPA property table against the direct model", "injector": "injector sizing and drawings at the design point, every element type",
     "stability": "chug gains, gain map and acoustic modes", "flight": "vehicle flight to apogee", "gallery": "CFD gallery with withdrawn tags"}
 

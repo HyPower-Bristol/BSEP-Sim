@@ -114,6 +114,7 @@ const WIKIMAP = {
   'hand-injector': ['verification/hand-calcs/#injector', 'Hand calculations: injector.'],
   'hand-transient': ['verification/hand-calcs/#transient', 'Hand calculations: transient.'],
   'registry': ['verification/registry/', 'Verification registry: every model and its record.'],
+  'fires': ['verification/fires/', 'Held fires: every measured value against its prediction.'],
   'cfd-gas': ['verification/gas-side-cfd/', 'Gas-side CFD against the correlation.'],
   'cht': ['verification/coolant-cht/', 'Coolant conjugate heat transfer cross-check.'],
   'fig-coolant-margin': ['models/figures/#fig-coolant-margin', 'Coolant temperatures against saturation or the pseudo-critical temperature, and the burnout margin.'],
