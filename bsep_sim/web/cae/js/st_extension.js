@@ -111,7 +111,7 @@
 
   /* ---- page ---- */
   const val = (v, u) => (v == null ? '-' : u === 'Pa' ? fmt(v / 1e6, Math.abs(v) < 1e8 ? 1 : 0) : u === 'K' ? kd('T', v, 0) : sig(v, 3)), unit = u => (u === 'Pa' ? 'MPa' : u === 'K' ? ku('T') : ''), W_ = { pass: 'Pass', fail: 'Fail', unknown: 'No data' }, G_ = { pass: 'pass', fail: 'fail', unknown: 'idle' };
-  const checkTable = c => mx.table(['Check', 'Case', 'Value', 'Limit', 'Margin', ''], c.map(r => [wk('nozzle-ext-structure', H(r.label)) + (r.note && r.status !== 'pass' ? '<div class="hint" style="padding:0">' + H(C.unitText(r.note)) + '</div>' : ''), H(r.case), val(r.value, r.unit) + (r.value == null ? '' : ' ' + unit(r.unit)), val(r.limit, r.unit) + (r.limit == null ? '' : ' ' + unit(r.unit)), r.margin == null ? '-' : fmt(r.margin, Math.abs(r.margin) < 10 ? 2 : 0), '<span class="st-pill">' + GL[G_[r.status]] + W_[r.status] + '</span>']));
+  const checkTable = c => mx.table(['Check', 'Result', 'Case', 'Value', 'Limit', 'Margin'], c.map(r => [wk('nozzle-ext-structure', H(r.label)) + (r.note && r.status !== 'pass' ? '<div class="hint" style="padding:0">' + H(C.unitText(r.note)) + '</div>' : ''), '<span class="st-pill">' + GL[G_[r.status]] + W_[r.status] + '</span>', H(r.case), val(r.value, r.unit) + (r.value == null ? '' : ' ' + unit(r.unit)), val(r.limit, r.unit) + (r.limit == null ? '' : ' ' + unit(r.unit)), r.margin == null ? '-' : fmt(r.margin, Math.abs(r.margin) < 10 ? 2 : 0)]));
 
   ST.extension = {
     run,
@@ -119,7 +119,7 @@
       if (!load().on) return skeleton(card('sec-extdef', 'nozzle-ext-structure', 'Nozzle extension', 'optional, off', '<div class="coming" style="padding:14px 12px;color:var(--ink2)">No extension on this chamber.</div><div class="act"><button class="bt sm def" id="exOn">Add an extension</button></div>'), '');
       return skeleton(
         card('sec-extdef', 'nozzle-ext', 'Extension', 'on the frozen chamber and throat', '<div class="act"><button class="bt sm def" id="exRun">Evaluate</button><button class="bt sm" id="exOff">Remove the extension</button><span class="hint" id="exMsg">About 15 s</span></div><div id="exOut"></div><div id="exSec"></div>')
-        + card('sec-extchecks', 'nozzle-ext-structure', 'Strength, buckling and joint', 'margin 0 is the limit, unvalidated', '<div id="exChk"></div><div id="exJoint"></div>')
+        + card('sec-extchecks', 'nozzle-ext-structure', 'Strength, buckling and joint', 'margin 0 is the limit, unvalidated', '<div id="exChk" style="overflow-x:auto"></div><div id="exJoint" style="overflow-x:auto"></div>')
         + card('sec-exttemp', 'nozzle-ext', 'Wall temperature', 'along the extension', '<div id="exTw"></div>')
         + card('sec-extperf', 'nozzle-ext', 'Thrust and separation', 'against altitude', '<div class="sub2">Thrust</div><div id="exF"></div><div class="sub2">' + SY.isp + '</div><div id="exI"></div><div id="exSep"></div>')
         + card('sec-extnotes', 'nozzle-ext', 'Assumptions', '', '<div id="exFlags"></div>'),
