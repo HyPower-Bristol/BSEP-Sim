@@ -116,6 +116,12 @@
         nodes.push(name + ': ' + label);
       }
     }
+    /* the charts while the cooling march is out: a slow computer shows this page before the march is back */
+    if (names.includes('Results')) {
+      step = 'Results tree: Charts, no cooling result yet'; tab('Results'); await sleep(600);
+      for (let i = 0; i < 600 && !document.querySelector('#imp svg'); i++) await sleep(100);
+      const t2 = engine.s.t2; engine.s.t2 = null; CAE.renderResults(); engine.s.t2 = t2; CAE.renderResults(); look();
+    }
     return nodes;
   };
 
