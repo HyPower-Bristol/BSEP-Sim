@@ -1,39 +1,78 @@
-# Injection velocity, momentum ratio and spray angle
+---
+stage: injector
+facts:
+  Predicts: Speed and momentum of the propellant jets, their ratios, and the angle of the spray
+  Known error: "Exit cone angle within 1 to 7° of measurements on water. Speeds follow the discharge coefficient, which is 6 to 27 % too high"
+  Not covered: UNVALIDATED for the combined angle of two sheets, and for every jet speed
+  Used in: "[Injector stage](../guide/injector.md), `bsep injector`"
+  Code: "`bsep_sim/injector/spray.py`, tests in `tests/test_injector_spray.py`"
+---
+# Jets and spray angle
 
-**Code:** `bsep_sim/injector/spray.py`. **Tests:** `tests/test_injector_spray.py`.
-
-Every sized injector (`bsep injector CONFIG`, the server task `injector`, the Injector page) carries a jet table: velocity of each circuit, momentum of each circuit, the ratios between them and, for swirl elements, the cone angle.
+Once an injector has a size, its jets have a speed and a direction. These decide how the propellants meet. The ratios on this page are the numbers that designs are usually compared by.
 
 ## Equations
 
-| Quantity | Form | Source |
+A plain hole gives a jet with the mean speed
+
+\[
+V = \frac{\dot m}{\rho A} \tag{1}
+\]
+
+The two propellants are compared by three ratios [@huzel1971design].
+
+\[
+R = \frac{(\dot m V)_{ox}}{(\dot m V)_{fuel}}, \qquad R_x = \frac{(\dot m V_x)_{ox}}{(\dot m V_x)_{fuel}}, \qquad J = \frac{(\rho V^2)_{fuel}}{(\rho V^2)_{ox}} \tag{2}
+\]
+
+A swirl element leaves a hollow sheet. Its speed along the axis and its half angle are [@yoon2018swirl]
+
+\[
+V_x = \frac{\dot m}{\rho \, \varphi_e \, \pi R_n^2}, \qquad \tan \alpha = \frac{\sqrt 2 \, A \, \varphi_e}{\sqrt{2 - \varphi_e}}, \qquad \varphi_e = \frac{\varphi}{\sqrt{3 - 2 \varphi}} \tag{3}
+\]
+
+Where two streams join, the angle of the result follows from their momentum.
+
+\[
+\tan \beta = \frac{\sum \dot m V_r}{\sum \dot m V_x} \tag{4}
+\]
+
+| Symbol | Meaning | Unit |
 |---|---|---|
-| Plain jet velocity | V = mdot / (rho A), mean over the hole area | Huzel and Huang SP-125 (`huzel1971design`) Eq 4-39 |
-| Momentum ratio | R = (mdot V)_ox / (mdot V)_fuel | SP-125 Eq 4-42 |
-| Axial momentum ratio | the same with the axial velocity of each swirled sheet | definition |
-| Momentum flux ratio | J = (rho V^2)_fuel / (rho V^2)_ox | definition |
-| Swirl exit filling | phi_e = phi / sqrt(3 - 2 phi) | Yoon and Ahn 2018 Eqs 4-8 |
-| Swirl axial velocity | Vx = mdot / (rho phi_e pi R_n^2) | same |
-| Swirl cone half-angle | tan a = sqrt(2) A phi_e / sqrt(2 - phi_e), Vt = Vx tan a | same |
-| Resultant angle of two streams | tan b = sum(mdot Vr) / sum(mdot Vx) | SP-125 p. 129, Yoon and Ahn 2018 Eqs 13-14 |
+| \(V, V_x, V_r\) | speed of the jet, along the axis and outwards | m/s |
+| \(\dot m, \rho, A\) | flow, density, hole area | kg/s, kg/m³, m² |
+| \(R, R_x\) | momentum ratio, and the same with the speed along the axis | none |
+| \(J\) | momentum flux ratio | none |
+| \(\varphi, \varphi_e\) | share of the nozzle filled with liquid, inside and at the exit | none |
+| \(A\) in Eq. (3) | geometric characteristic of the [swirler](injector-swirl.md) | none |
+| \(R_n\) | nozzle radius | m |
 
-A is the geometric characteristic of the swirler with the friction term, and phi its filling coefficient ([swirl hydraulics](injector-swirl.md)). Each swirler is evaluated with the friction model at the pressure drop that passes the design flow.
+## Assumptions and valid range
 
-Two cone angles are listed for a swirl element. The exit angle is the visible cone: on the held cold-flow data it is within 1 to 7 degrees, while the free-surface angle used to size the element is 18 to 36 degrees wide of the measurements ([swirl hydraulics](injector-swirl.md)).
+| Assumption or limit | Consequence |
+|---|---|
+| The two sheets merge completely | the combined angle is a guess where they only touch |
+| Eq. (3) does not conserve energy | the speed can come out up to 3.5 % above the most that the pressure drop allows. Anything above that is marked |
+| Liquid | a fuel below 200 kg/m³ is marked, because Eq. (1) then fails |
+| Nitrous oxide enters as a liquid | it boils in the hole, so the real jet is faster |
+| No break-up of plain jets | no angle is given for them |
 
-## Ranges and flags
+## Use in the software
 
-- The sheet model takes the axial velocity from the exit filling and the tangential velocity from angular momentum, and it does not conserve energy at the exit. For inviscid flow the resultant is up to 3.5 % above sqrt(2 dP / rho). A result above that value is flagged.
-- Velocities of swirl elements inherit the swirl model's discharge coefficient, which over-predicts held data by 6 to 63 % ([injector CFD and SPH](../verification/injector-cfd.md)). Read them as design values until the elements are cold-flowed.
-- The combined angle of the two swirled sheets is the momentum balance of Yoon and Ahn Eqs 13-14, which they attribute to earlier work and describe as assuming that the sheets combine completely outside the injector. No merged-spray angle is held to score it, so it is UNVALIDATED.
-- N2O jets use the inlet liquid density. Flashing in the hole raises the true velocity, so the value and the momentum ratio are low.
-- A gas-like fuel density (below 200 kg/m3) makes the incompressible jet velocity wrong, and is flagged.
-- No cone angle is given for plain round jets. Their spread by break-up is not modelled.
+`bsep injector` and the Injector stage print a table with the speed and momentum of each side, the three ratios and the cone angles. Two angles are given for a swirl element. The exit angle is the cone you see. The free-surface angle is the one used to size the element, and it is 18 to 36° wider than measured.
 
-## Checks
+## Verification
 
-- SP-125 Sample Calculation 4-8 prints momentum ratios of 1.97 (A-1) from velocities of 121 and 144 ft/s. The same inputs give 1.97 here.
-- A-2: (285.2 x 89.6) / (54.5 x 790) = 0.594.
-- Swirl tangential velocity against angular momentum from the inlets, inviscid: Vt r_ma = V_in R_in, with V_in = mdot / (rho n pi r_in^2) and r_ma = R_n sqrt((2 - phi_e) / 2). For every geometry tested the two routes agree to rounding.
+| Check | Printed or by hand | Software |
+|---|---:|---:|
+| Momentum ratio of engine A-1 in [@huzel1971design], from 121 and 144 ft/s | 1.97 | 1.97 |
+| Engine A-2 | 0.594 | 0.594 |
+| Speed around the axis of a swirl sheet, from the momentum of the inlets | equal | equal to rounding |
 
-The last check confirms the algebra of the source's model, not a measurement. No jet velocity or momentum ratio from a test is held.
+## Validation
+
+Only the cone angle has been compared, on the [swirl element page](injector-swirl.md#spray-angle). No jet speed or momentum ratio from a test is held.
+
+## References
+
+<!-- references -->

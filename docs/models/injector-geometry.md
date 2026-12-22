@@ -1,28 +1,16 @@
-# Structured injector output and external injectors
+---
+stage: injector
+facts:
+  Gives: The finished injector as one block of data for CAD, and a way to use an injector that was designed or measured elsewhere
+  Command line: "`bsep injector`. Config `injector.external`"
+  Code: "`bsep_sim/injector/geometry.py`, `bsep_sim/injector/external.py`, tests in `tests/test_injector_geometry.py`"
+---
+# Finished injectors and output
 
-**Code:** `bsep_sim/injector/geometry.py`, `bsep_sim/injector/external.py`. **Tests:** `tests/test_injector_geometry.py`.
+This page is for two jobs. The first is to draw the injector the software has sized. The second is to run the engine with an injector you already have, using its measured flow.
 
-## The geometry block
-
-Every sized injector carries a `geometry` block with one layout for all types, for a CAD generator to draw from. It is in the output of the server task `injector`. Its field names are fixed by a test, and a change to them changes the schema name `bsep-injector-1`. Lengths are in millimetres, flows in kg/s, pressures in bar.
-
-| Field | Contents |
-|---|---|
-| `schema`, `type`, `source`, `units` | `type` is `coax_swirl` or `orifice` |
-| `operating` | chamber pressure, mixture ratio, flow of each propellant, element count |
-| `circuits.ox`, `circuits.fuel` | fluid, temperature, density, flow, pressure drop, pressure drop range with the held Cd error, manifold pressure, Cd, full cone angle |
-| `element` | swirl: each stage's nozzle bore and length, swirl chamber, inlet count, hole, arm radius and length, post diameter and wall, post clearance, recess. Orifice: hole count, diameter and length of each circuit |
-| `elements` | id and x, y of each element |
-| `face` | chamber bore, plate outer diameter and thickness |
-| `seals`, `ports` | groove and port positions and sizes |
-| `checks`, `buildable` | the [layout checks](injector-layout.md). `buildable` is null when nothing was checked |
-| `incomplete` | what a drawing still needs. Those fields are null |
-
-An orifice injector has no element positions yet, so `elements` is empty.
-
-## A finished injector from outside
-
-`injector.external` replaces the sized element with one designed or measured elsewhere. `source` is required and is carried into the result. Lengths are in metres.
+<a id="a-finished-injector-from-outside"></a>
+## Use a finished injector
 
 ```yaml
 injector:
@@ -36,19 +24,44 @@ injector:
     fuel: {cd: 0.07}
 ```
 
-Per circuit: `cd` (on the nozzle area pi R_n^2), `cone_deg` (full angle), `nozzle_diameter`, `nozzle_length`, `chamber_diameter`, `inlet_count`, `inlet_diameter`, `arm_radius`, `inlet_length`. Anything left out keeps the sized value.
+`source` is required and appears with every result. Lengths are in metres. Give what you know and leave the rest out. It keeps the sized value.
 
-The design flow stays the engine's. With a measured Cd the pressure drop is the one needed at that flow, dp = (mdot / (Cd A))^2 / (2 rho), and the model's Cd error range is dropped for that circuit. Without it the models run on the supplied dimensions and the error range stays.
-
-A Cd measured with water is applied to the propellant unchanged, and the result says so. The sized rows are kept in the result under `sized`.
-
-`external.apply` is the one place that chooses between a measured and a modelled value. Every other result reads its rows:
-
-| Given | Replaces | Read by |
+| Field of `ox` or `fuel` | Meaning | What it changes |
 |---|---|---|
-| `cd` | the model's Cd and pressure drop. The flow stays the design flow | geometry block, tolerance, residual table, chug screens, fuel margin, report, app |
-| `cone_deg` | the exit cone angle and the free-surface angle | jets, sheets, combined and mixed angles, geometry block, report, app |
-| `chamber_diameter` | arm radius plus inlet radius as the swirl chamber radius | element body in the layout checks, geometry block, CAD |
-| other dimensions | the sized dimension | all of them |
+| `cd` | discharge coefficient on the nozzle area | pressure drop, chug, spare fuel pressure, report |
+| `cone_deg` | full angle of the cone | every spray angle |
+| `nozzle_diameter`, `nozzle_length`, `chamber_diameter`, `inlet_count`, `inlet_diameter`, `arm_radius`, `inlet_length` | dimensions | every result that uses them |
 
-Sheet film and axial velocity come from the model on the given dimensions at the design flow, so a measured Cd does not move the momentum ratio. A sheet cannot leave faster than the Bernoulli velocity of its pressure drop. The model itself exceeds it by up to 3.5 %, so with a measured Cd and an excess above 5 % the Cd and the dimensions do not belong together. The velocities, film, momentum ratios and combined angles are then left out and the reason is given. The feed budget and the stability stage keep the pressure drops of the feed block, and a flag gives the value to enter there when the finished injector needs a different one.
+**Flow and pressure drop.** The flow stays that of the engine. With a measured `cd` the pressure drop is the one needed for that flow,
+
+\[
+\Delta p = \frac{1}{2 \rho} \left( \frac{\dot m}{C_d A} \right)^2 \tag{1}
+\]
+
+and the error range of the model is dropped for that side. A value measured with water is used for the propellant as it is, and the result says so.
+
+**If the numbers do not fit together.** A sheet cannot leave faster than its pressure drop allows. If the measured `cd` and the dimensions break that rule by more than 5 %, the speeds, film and combined angles are left out and the reason is given.
+
+The [feed budget](../guide/feed.md) keeps the pressure drop you set there. When the finished injector needs another one, a warning gives the value to enter. The limit on speed and the angle of the joint cone come from [@yoon2018swirl].
+
+<a id="the-geometry-block"></a>
+## Output for CAD
+
+Every sized injector has a `geometry` block with the same layout for every type. Lengths are in mm, flows in kg/s and pressures in bar.
+
+| Field | What it holds |
+|---|---|
+| `schema`, `type`, `source`, `units` | `type` is `coax_swirl` or `orifice` |
+| `operating` | chamber pressure, mixture ratio, flows, number of elements |
+| `circuits.ox`, `circuits.fuel` | fluid, temperature, density, flow, pressure drop and its range, manifold pressure, \(C_d\), cone angle |
+| `element` | bore, length, inlets, post and recess of a swirl element, or the holes of an orifice injector |
+| `elements` | number and position of each element |
+| `face`, `seals`, `ports` | plate, grooves and ports |
+| `checks`, `buildable` | the [layout checks](injector-layout.md#checks). `buildable` is null when nothing was checked |
+| `incomplete` | what a drawing still needs |
+
+An orifice injector has no positions yet, so its `elements` list is empty. The field names are fixed by a test, and any change to them changes the schema name `bsep-injector-1`.
+
+## References
+
+<!-- references -->

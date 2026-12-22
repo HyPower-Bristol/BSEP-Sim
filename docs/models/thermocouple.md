@@ -1,61 +1,100 @@
 ---
 stage: cooling
-about:
-  Code: "`bsep_sim/heat/thermocouple.py` (`forward`, `infer_pair`, `infer_single`, `response`, `lag`, `lumped_tau`), CLI `bsep tc`, server task `tc`"
+facts:
+  Predicts: What a thermocouple in the wall reads, and the hot-wall temperature that belongs to a reading
+  Known error: Not known. No wall thermocouple of a fired engine has been compared
+  Not covered: UNVALIDATED. The hole, the contact of the junction and heat along the sheath are left out
+  Used in: "`bsep tc`, Thermocouples on the [Cooling stage](../guide/cooling.md)"
+  Code: "`bsep_sim/heat/thermocouple.py`, tests in `tests/test_sim_extra.py`"
 ---
-# Thermocouple placement, inversion and lag
+# Wall thermocouples
 
-This tool relates a thermocouple reading in the wall to the hot-wall temperature and heat flux. It works in both directions and includes the lag of the junction.
+A sensor on the hot face would change the wall it is meant to measure, so the hot-wall temperature has to be worked out from a reading deeper in the wall. This tool gives the reading to expect at a depth, and turns a reading back into a hot-wall temperature.
+
+<a id="forward-what-a-tc-reads"></a>
+## Reading at a depth
 
 ```bash
-bsep tc configs/demo_3kN_40bar.yaml --x 0 --depth 0.2 0.5 0.8 1.5 2.5               # rib centreline, 2-D cell
-bsep tc CFG --x 0 --depth 0.8 --angle 0 --reading 900                                      # under a channel; invert one reading
-bsep tc CFG --x 0 --depth 0.8 --pair 0.16 1100 0.64 900 --tau 0.05 --model 1d             # pair inversion; junction lag in the config's transient
+bsep tc configs/demo_3kN_40bar.yaml --x 0 --depth 0 0.2 0.5 0.8 1.5 2.5
 ```
 
-## Forward: what a TC reads
+`--x` is the distance from the throat in mm and `--depth` the distance from the hot face. `--angle 0` puts the sensor under a channel. Without it the sensor is under a rib. A point inside a channel is refused.
 
-At the nearest circuit-0 march station to `--x` (mm from the throat), depth `d` from the hot wall, angle from a channel centreline (0 = under a channel; half the channel pitch angle, 20 deg for 9 channels, = rib centre, the default):
+<a id="tc-model"></a>
+Two models are available. The 2-D one solves the conduction in a section of the wall with its channel, rib and closeout. The 1-D one follows the cooling march, with the rib as a fin.
 
-- <a id="tc-model"></a>**2-D** (default where `tools/verify_wall2d.py` and scikit-fem import): the planar half-cell conduction of the app's wall-section view, in the plane normal to the channel: liner, rib and closeout, closeout cooled on its channel face with the outer face adiabatic, Bartz h_g(T) on the hot face, the march's \(h_{c}\) and \(T_{b}\) on the wetted faces. The reading is the nodal field interpolated at (s, d), \(s = \text{angle} \times (r + t) \cos(\text{helix})\). Reports the hot-wall T and flux under the TC, the cell mean flux, and the 1-D reading alongside.
-- **1-D**: radial conduction in the liner with the march's wall model (`regen._wall_cold_side`, k(T)); below the liner, the rib as a straight fin from \(T_{wc}\) with an adiabatic tip (rib centreline), the closeout at the fin-tip temperature. No spreading, so the angle makes no difference. At gas scale 1 it returns the march's \(T_{wg}\) and q exactly (tested).
+| Depth at the throat of the demo engine | Part | 2-D | 1-D |
+|---:|---|---:|---:|
+| 0 | hot face | 1,210 K | 1,163 K |
+| 0.2 mm | liner | 1,135 K | 1,081 K |
+| 0.5 mm | liner | 1,020 K | 952 K |
+| 0.8 mm | back of the liner | 906 K | 812 K |
+| 1.5 mm | rib | 679 K | 592 K |
+| 2.5 mm | closeout | 522 K | 531 K |
 
-Placement errors are raised: depth outside the wall (liner + channel layer + closeout), or a point in the coolant (a depth inside the channel layer at an angle inside the channel width). Closeout thickness comes from the config; if none, 1 mm is assumed and flagged. A TC hole, its disturbance of the heat flow, contact resistance and radiation are not modelled.
+In the liner the temperature falls by 38 K for each 0.1 mm. An error of 0.1 mm in the depth of the hole therefore matters more than the error of the sensor.
 
-### TC-A design, throat station (x = 0.01 mm; march T_wg 1198.8 K, q 11.65 MW/m2, T_b 328.9 K, h_c 22.7 kW/m2 K; liner 0.8 mm, channel layer 1.5 mm, closeout 1.0 mm), 2-D cell
+<a id="inverse"></a>
+## Hot wall from readings
 
-| Depth from hot wall | Where | Reading, rib centre | Reading, under channel | 1-D |
-|---|---|---|---|---|
-| 0.0 mm | hot wall | 1224.9 K | 1222.8 K | 1198.8 K |
-| 0.2 mm | liner | 1135.7 K | 1132.9 K | 1107.0 K |
-| 0.5 mm | liner | 993.6 K | 987.6 K | 962.5 K |
-| 0.8 mm | liner back face | 845.5 K | 826.5 K | 806.7 K |
-| 1.5 mm | rib | 563.0 K | in coolant | 521.7 K |
-| 2.5 mm | closeout | 407.6 K | 364.3 K | 441.4 K |
-
-The 2-D hot wall is 26 K above the march's 1-D value (planar cell, no liner curvature; local flux 11.44 MW/m2 under the rib); the 1-D column is the march. Heat spreads into the rib, so the back-face reading under a rib is 19 K above the one under a channel. The closeout is 33 to 77 K cooler than the 1-D fin-tip value because it is cooled over its whole channel face. Gas-side scale and `h_c` are not varied here.
-
-## Several stations and heat-load bands
-
-The station field takes a list (`throat`, `hottest`, `cursor` or a position in mm from the throat; up to 6; TC-A default: throat and the hottest station of the march, about x = -252 mm). The server `tc` task takes `x_mm` as a list and returns one readings list per station. With the heat-load bands on, the task also takes `bases`: each entry is a heat-load basis (the four options of the Cooling heat-load menu: as in this design, no silica layer, 2.3x less heat, integral boundary layer) as a patch of `gas_side` and `deposit`. The cooling march is run again on the patched config and the reading at every station and depth is returned under `bands`; the roughness block is kept in every basis.
-
-Two readings tell two heat loads apart when their gap exceeds the sum of their tolerances. The tolerance is the value entered, or else IEC 60584-1 class 2 for type K, the larger of 2.5 K and 0.75 % of the reading in degC. That is the stated class of the sensor, not a calibration of the sensor used, and it leaves out installation error (conduction along the sheath, junction position), so the verdict "separates all" is for the sensor class only.
-
-The card also shows the local gradient in K per 0.1 mm at every reading (the model's difference between two adjacent depths of the list; it needs two depths). With a depth tolerance typed in (mm, no default), each reading under each heat-load basis is widened by that basis's gradient times the tolerance, and the verdict is redone on the widened bands. With the field empty the verdict excludes depth error and says so. The tolerance is the user's number and the gradient is the model's; nothing is assumed.
-
-## Inverse
-
-- **Pair** (`infer_pair`, `--pair d1 T1 d2 T2`, both in the liner): 1-D steady cylindrical Kirchhoff, \(\int_{T_2}^{T_1} k \, dT = q r_0 \ln \dfrac{r_0 + d_2}{r_0 + d_1}\), then \(T_{wg}\) from the same integral to the hot face. Exact for 1-D radial conduction with k(T) (tested to 1e-6 on 1-D readings). Read through the 2-D cell at 0.16 and 0.64 mm it gives q +1.8 % and \(T_{wg}\) +0.7 K at a rib centre, q +4.5 % and \(T_{wg}\) +2.4 K under a channel (the bound stated in the test: within 6 % and 5 K); a depth error in either junction enters the gradient directly.
-- **Single** (`infer_single`, `--reading K`): the forward model at gas scales 0.25-1.5 interpolated for the reading, giving \(T_{wg}\), q and the implied gas scale. Raises if the reading is outside the range. The implied gas scale is a model-dependent number, not a measurement of the gas side.
-
-## Junction lag
+**Two sensors in the liner** at different depths give the heat flux without any model of the gas.
 
 \[
-\frac{dT_j}{dt} = \frac{T_{local} - T_j}{\tau}
+\int_{T_2}^{T_1} k \, dT = q \, r_0 \ln \frac{r_0 + d_2}{r_0 + d_1} \tag{1}
 \]
 
-It is solved exactly for \(T_{\mathrm{local}}\) piecewise linear between the transient's output times (`lag`). \(T_{\mathrm{local}}\) is the liner interpolated between the transient's nodes (n_liner + 1 of them, hot face first) or its lumped closeout node (`--closeout-node`); the rib is not resolved by the transient. **tau is an input** (a stated response time); `lumped_tau(rho, cp, d_bead, h_contact)` = \(\rho c d / (6 h)\) gives it for a spherical bead if you supply the contact coefficient. Nothing is assumed. Output: local and junction peak, the largest difference, and the 90 % rise times of both. Checks: step response 63.2 % at one tau and ramp steady lag rate x tau (`tests/test_sim_extra.py::test_junction_lag_analytic`).
+The same integral from the first sensor to the hot face gives \(T_{wg}\).
 
-## Hand calc
+```bash
+bsep tc configs/demo_3kN_40bar.yaml --x 0 --depth 0.8 --pair 0.16 1080 0.64 940
+```
 
-Planar slab through the liner, \(T(d) = T_{wg} - q d / k(T_{mean})\), against the 1-D reading at 0.5 mm on TC-A's throat. Band for hand/sim, fixed before the comparison: 0.98-1.005 (the planar slab keeps the hot-face flux all the way down; the cylinder lowers it by \(r_0/(r_0+d)\), about 3 % of the drop at this radius). The tested value is inside it.
+These two readings give a hot wall of 1,125 K and a heat flux of 6.9 MW/m².
+
+**One sensor** needs the gas-side model. The software changes the heat from the gas until the prediction matches the reading. With 850 K at 0.8 mm the hot wall is 1,133 K and the heat from the gas is 0.83 of the prediction.
+
+```bash
+bsep tc configs/demo_3kN_40bar.yaml --x 0 --depth 0.8 --reading 850
+```
+
+<a id="several-stations-and-heat-load-bands"></a>
+## Tell two heat loads apart
+
+The Thermocouples card can show the reading for several assumptions about the heat load, such as with and without silica. Two assumptions can be told apart when their readings differ by more than the tolerance of both. The tolerance is the class 2 limit for a type K sensor, the larger of 2.5 K and 0.75 % of the reading in °C, unless you enter your own. Enter a tolerance for the depth as well, or it is left out.
+
+<a id="junction-lag"></a>
+## Delay of the sensor
+
+A sensor follows the metal with a time constant \(\tau\).
+
+\[
+\frac{dT_j}{dt} = \frac{T_{metal} - T_j}{\tau} \tag{2}
+\]
+
+Give \(\tau\) with `--tau` to see the reading during a [start](transient-regen.md). There is no default.
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| \(T_1, T_2, d_1, d_2\) | the two readings and their depths | K, m |
+| \(r_0, q, k\) | radius of the hot face, heat flux, conductivity of the liner | m, W/m², W/(m K) |
+| \(T_j, T_{metal}\) | temperature of the junction and of the metal round it | K |
+
+<a id="hand-calc"></a>
+## Verification
+
+| Check | Result |
+|---|---|
+| Eq. (1) on readings from the 1-D model | exact |
+| Eq. (1) on readings from the 2-D model | hot wall within 5 K, heat flux within 6 % |
+| Flat slab by hand at 0.5 mm | within 2 % |
+| Step and ramp of Eq. (2) | exact |
+
+The conductivity comes from the [liner material table](../sources/index.md). The gas side follows [@bartz1957simple].
+
+## Validation
+
+None. A pair of sensors at the throat would be the first measurement of a hot wall that this software can be compared with.
+
+## References
+
+<!-- references -->

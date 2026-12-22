@@ -2,9 +2,9 @@
 stage: feed
 facts:
   Decides: Delivery pressure, allowance for line losses and any orifice after the jacket
-  Gives: Pressure budget on each side, spare pressure and propellant used per fire
-  Command line: "`bsep run`"
-  Theory: "[Pressure balance](../models/test-day.md#balance)"
+  Gives: Pressure budget on each side, spare pressure, line losses, bottle size, and pressures during a burn, a start and a stop
+  Command line: "`bsep run`, `bsep feed`"
+  Theory: "[Pressure balance](../models/test-day.md#balance), [Lines, tanks and burn](../models/feed-system.md), [Start, stop and shut-in liquid](../models/feed-transient.md)"
 ---
 # Feed
 
@@ -28,7 +28,7 @@ This stage adds up the pressure lost between the propellant supply and the chamb
 | Fuel flow limit | `feed.mdot_fuel_max` | not set | Largest flow the supply can give |
 | LOx flow limit | `feed.mdot_ox_max` | not set | |
 
-Line losses are typed in. The software does not work them out from pipe sizes, and a blank field counts as no loss. Leave some spare pressure for the losses you have not measured yet.
+The line losses can be typed in, or worked out from your pipes and valves as [described below](#lines-tanks-and-valves). A blank field counts as no loss.
 
 The injector pressure drops are set on the [Injector stage](injector.md#choosing-the-pressure-drop), and the jacket drop comes from the [Cooling stage](cooling.md).
 
@@ -62,6 +62,46 @@ The [test walkthrough](walkthrough-test.md) shows an engine that needs one.
 
 **Stand limits** and **Tanks** compare the design with one test stand whose limits are built into the app. If you use another stand, set its limits in the delivery and flow fields and ignore these two cards.
 
+## Lines, tanks and valves
+
+The first design needs only the pressures above. Once you have chosen pipes, valves and tanks, describe them and let the software work out the losses. **Start from the demo system** fills in a made-up system to edit.
+
+<figure markdown>
+![The Lines and valves card with the pressure lost in each part](../img/app/feed-lines.webp)
+<figcaption>Pressure lost in each part of the example system, from the tank to the engine.</figcaption>
+</figure>
+
+| Card | What it answers |
+|---|---|
+| Lines and valves | How much pressure does each part take, and how small could it be? |
+| Tanks and pressurant gas | Is there enough propellant and gas for the burn? |
+| Burn | How do chamber pressure, O/F and wall temperature drift as the tanks empty? |
+| Start and stop | How high do the pressure waves go when the valves move? |
+| Shut-in liquid | How much can a line that is closed at both ends warm up before it is over its limit? |
+
+**Use in the pressure budget** copies the line losses into the inputs at the top of this stage. The parts you leave blank are listed as **NOT CHECKED**.
+
+### Regulated tanks or blowdown
+
+A regulator keeps the tank pressure constant from a separate bottle. A blowdown tank has only the gas it was filled with, so its pressure falls through the burn.
+
+| Example system, burn of 5 s | Regulated | Blowdown |
+|---|---:|---:|
+| Chamber pressure at the end | 40.0 bar | 30.5 bar |
+| O/F at the end | 1.19 | 1.39 |
+| Peak hot wall at the end | 1,158 K | 1,276 K, over the limit |
+
+Blowdown needs fewer parts. The mixture moves towards LOx as the pressure falls, and the wall gets hotter although the chamber pressure is lower. Check a blowdown engine at the end of its burn.
+
+### Opening and closing the valves
+
+<figure markdown>
+![Line pressures and chamber pressure through a start](../img/app/feed-start.webp)
+<figcaption>A start of the example system. The peaks come when the liquid reaches the injector.</figcaption>
+</figure>
+
+Liquid that runs into an empty line stops hard at the injector. In the example the peak is 192 bar with a tank at 57.5 bar. A slower valve or a restriction next to it lowers the peak. The [theory page](../models/feed-transient.md) covers hard starts and shut-in LOx as well.
+
 ## When a check fails
 
 ### Not enough fuel pressure
@@ -81,15 +121,16 @@ The LOx side has no jacket, so only the lines, the orifice and the injector take
 
 ## Not covered
 
-- Pipe friction, valves, filters and regulators
-- Tank pressure falling during a fire
-- Water hammer when a valve closes
-- Nitrous oxide, which pushes itself out of its tank, beyond the checks on its [own page](../models/injector-n2o.md)
+- Heat into the lines and tanks, and LOx that boils in a warm line
+- Tanks of nitrous oxide in the burn, beyond the checks on its [own page](../models/injector-n2o.md)
+- Parts that have been measured. No line drop, burn or start from a test has been compared with the software
 
 ## Command line
 
 ```bash
-bsep run configs/demo_3kN_40bar.yaml
+bsep run configs/demo_3kN_40bar.yaml                                       # pressure budget
+bsep feed configs/demo_3kN_40bar.yaml --example --burn 5                   # lines, tanks and burn
+bsep feed configs/demo_3kN_40bar.yaml --example --no-march --transient both  # start and stop
 ```
 
 The run folder has `fuel_p_required`, `fuel_p_margin`, `ox_p_required` and `ox_p_margin` in `summary.json`, in Pa.

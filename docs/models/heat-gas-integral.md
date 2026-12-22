@@ -84,7 +84,18 @@ The wall temperature and the layer depend on each other. The cooling march is re
 
 Radiation, a silica layer and hot-wall roughness are added on top as they are with Bartz. A measured heat-flux ratio table must not be used with this model, because it would correct the same error twice. The run warns if both are set.
 
-<!-- to do: demo engine results -->
+The two models give different walls on the demo engine.
+
+| Model and setting | Peak hot wall | Peak heat flux | Heat into the jacket |
+|---|---:|---:|---:|
+| Bartz | 1,163 K | 10.2 MW/m² | 216 kW |
+| Integral, as set by default | 1,041 K | 8.0 MW/m² | 167 kW |
+| \(Re_\theta\) of 100 at the face | 1,045 K | 8.1 MW/m² | 173 kW |
+| \(Re_\theta\) of 1,500 | 1,026 K | 7.8 MW/m² | 154 kW |
+| \(n\) of 0 | 1,005 K | 7.5 MW/m² | 163 kW |
+| Properties at the film temperature | 1,067 K | 8.5 MW/m² | 189 kW |
+
+The integral model gives the cooler wall here. Design with Bartz, which has over-predicted the heat on the engines compared so far, and use this one to see how much depends on the choice.
 
 ## Verification
 

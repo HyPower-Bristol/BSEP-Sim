@@ -62,6 +62,7 @@ CARDS = {                                                                     # 
     "feed-budget": ("feed", "#sec-budget", None),
     "make-print": ("make", "#sec-print,#sec-hist", None), "make-sections": ("make", "#sec-sections", None), "make-mass": ("make", "#sec-mass", 262),
     "injector-elements": ("injector", "#sec-els,#sec-spray", None),
+    "injector-sheets": ("injector", "#sec-sheets", 552), "injector-face": ("injector", "#sec-face", None),
     "injector-chug": ("injector", "#sec-stab", None), "injector-cold": ("injector", "#sec-cold", None),
 }
 
@@ -76,7 +77,7 @@ def cards(b, only=None):
     for st in dict.fromkeys(v[0] for v in CARDS.values()):
         todo = {k: v for k, v in CARDS.items() if v[0] == st and (only is None or k in only)}
         if todo:
-            b.size(1440, 4600 if st == "structure" else 3000, 2)
+            b.size(1440, {"structure": 4600, "injector": 7000}.get(st, 3000), 2)
             stage(b, st)
             checked(b)
             for name, (_, sel, height) in todo.items():
@@ -135,6 +136,24 @@ def entry(b, tab, name):
     time.sleep(2)
     b.wait(SETTLED, 300)
     time.sleep(1.5)
+
+
+def feed(b, url):
+    """The feed system cards with the made-up system of the demo engine."""
+    open_demo(b, url)
+    b.size(1440, 5200, 2)
+    stage(b, "feed")
+    checked(b)
+    b.js("document.querySelector('#fsAdd').click()")
+    b.wait("document.querySelectorAll('#fsLines table tr').length>6")
+    b.wait(SETTLED)
+    checked(b)
+    b.shot(OUT / "feed-lines.webp", "#sec-lines")
+    b.js("document.querySelector('[data-fs=start]').click()")
+    b.wait("!document.querySelector('#fsTrCh').hidden&&!!document.querySelector('#ch-fstp svg')", 180)
+    time.sleep(1)
+    b.shot(OUT / "feed-start.webp", "#sec-start", height=452)
+    b.size(1440, 900)
 
 
 def titled(b, *titles):
@@ -260,12 +279,12 @@ def plan(b, url):
     b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
 
 
-GROUPS = dict(home=home, window=window, design=design, vehicle=vehicle, studies=studies, changed=changed, results=results, test=test, plan=plan)
+GROUPS = dict(home=home, window=window, design=design, vehicle=vehicle, feed=feed, studies=studies, changed=changed, results=results, test=test, plan=plan)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("groups", nargs="*", help="home, window, design, vehicle, studies, changed, results, test, plan (default all)")
+    p.add_argument("groups", nargs="*", help="home, window, design, vehicle, feed, studies, changed, results, test, plan (default all)")
     p.add_argument("--url", help="a running server")
     a = p.parse_args()
     unknown = set(a.groups) - set(GROUPS)

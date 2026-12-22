@@ -1,12 +1,18 @@
-# Injector face layout and buildability checks
+---
+stage: injector
+facts:
+  Gives: Positions of the elements on the face, and whether they can be built there
+  features: [I01]
+  Known error: None. The checks compare dimensions
+  Not covered: Whether the face survives, and any seal between the two propellants
+  Used in: "[Injector stage](../guide/injector.md). Config `injector.layout`"
+  Code: "`bsep_sim/injector/layout.py`, tests in `tests/test_injector_coax_swirl.py`"
+---
+# Injector face layout
 
-**Code:** `bsep_sim/injector/layout.py`. **Tests:** `tests/test_injector_coax_swirl.py`.
+The elements have to fit on the face with metal between them. The layout places them and checks every gap. A layout that fails is marked as one that cannot be built, with the input that would fix it.
 
-The sized elements are placed on the face and checked against the chamber bore, each other, the ports and the seal grooves. A layout that fails a check is reported as one that cannot be built, with the input that moves the failing value.
-
-## Config
-
-All lengths are in metres, under `injector.layout`. Every field is optional. What is left out is listed as not given and is not filled in.
+## Use in the software
 
 ```yaml
 injector:
@@ -26,32 +32,45 @@ injector:
       - {name: chamber, mean_diameter: 80.0e-3, width: 3.0e-3, depth: 2.0e-3}
 ```
 
-`rings` fixes the positions, for example `[{n: 1, radius: 0}, {n: 6, radius: 18.0e-3}]`. Without it one ring, a centre element with a ring, and two rings are tried, and the arrangement with the largest smallest gap is used.
+All lengths are in metres and every field is optional. A field you leave out is listed as not given, and its check does not run.
 
-## Equations
-
-The body of a swirl stage is taken as the circle that holds its tangential inlets: r = sqrt((R_in + r_in)^2 + l_in^2). The larger of the two stages is used.
+Without `rings` the software tries one ring, a ring with an element in the middle, and two rings. It keeps the one with the largest gap. To set the positions yourself, give for example `rings: [{n: 1, radius: 0}, {n: 6, radius: 18.0e-3}]`.
 
 ## Checks
 
 | Check | Passes when |
 |---|---|
-| Element body inside the chamber bore | gap to the bore at least the smallest web |
-| Fuel nozzle exit to chamber wall | same |
-| Web between element bodies | same |
-| Igniter and pressure port | clear of the element bodies, the wall and each other by the web |
-| Fuel air core clear of the LOx post | core radius at least the post radius |
-| Fuel inlets clear of the LOx post | R_in - r_in at least the post radius |
-| LOx post wall | at least `min_post_wall`, when given |
-| Inlets fit round the swirl chamber | n d below 2 pi R_in |
-| Inlet hole diameter | at least `min_hole`, when given |
+| Element inside the chamber bore | the gap to the bore is at least `min_web` |
+| Fuel nozzle to chamber wall | the same |
+| Between two elements | the same |
+| Igniter and pressure port | clear of the elements, the wall and each other by `min_web` |
+| Fuel air core clear of the LOx post | the core is wider than the post |
+| Fuel inlets clear of the LOx post | the holes do not cut into it |
+| LOx post wall | at least `min_post_wall`, if given |
+| Inlets fit round the swirl chamber | the holes together are shorter than the circumference |
+| Inlet hole diameter | at least `min_hole`, if given |
 | Recess | no longer than the fuel nozzle |
-| Seal grooves | outside the chamber bore, inside the plate, clear of each other, with web under the groove |
+| Seal grooves | outside the bore, inside the plate, clear of each other and with metal under them |
 
-The post radius is the LOx nozzle radius plus `post_wall`, or plus `t_post` (wall and clearance) when the wall is not given.
+An element takes up the circle that holds its tangential inlets,
 
-The smallest web is 1 mm unless given. It is an assumption, so check it against the process.
+\[
+r = \sqrt{(R_{in} + r_{in})^2 + l_{in}^2} \tag{1}
+\]
 
+where \(R_{in}\) is the radius at which the inlets enter, \(r_{in}\) their radius and \(l_{in}\) their length. The larger of the two swirlers counts. The dimensions are those of the [swirl element model](injector-swirl.md), after [@yoon2018swirl].
+
+`min_web` is 1 mm unless you give it. That is an assumption, so ask whoever makes the plate.
+
+The demo engine fails the check of the fuel inlets by 0.10 mm. With `rbar_in_fuel: 1.1` it passes them all, as the [injector guide](../guide/injector.md#the-fuel-inlets-cut-into-the-lox-post) shows.
+
+<a id="not-covered"></a>
 ## Not covered
 
-No seal between the two propellants is modelled, seal materials are not checked against LOx, and manifolds, plate drilling paths and welds are not drawn. Plate stress is in the structures screen. The checks say whether the features fit, not whether the face survives.
+- A seal between LOx and fuel, and whether a seal material is safe with LOx
+- Manifolds, drill paths and welds
+- Stress in the plate, which is a check on the [Structure stage](structures-survival.md#flange-and-injector-plate)
+
+## References
+
+<!-- references -->

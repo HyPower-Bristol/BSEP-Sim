@@ -70,6 +70,5 @@ A throat of 10 mm radius with a 0.8 mm liner and channels 2 mm high has its chan
 
 ## Not covered
 
-- STEP and STL files
-- The solid shape of a spiral channel
+- STEP files
 - Arcs and splines. The contour is a line through closely spaced points

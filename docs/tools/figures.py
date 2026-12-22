@@ -122,6 +122,46 @@ def separation():
     c.save("separation")
 
 
+def mach():
+    """Mach number of the demo engine from the 2-D solver, drawn as bands of one colour."""
+    import warnings
+    import numpy as np
+    import yaml
+    from matplotlib.figure import Figure
+    from bsep_sim.cfd import from_engine, to_grid
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.config import EngineConfig
+    warnings.filterwarnings("ignore")
+    f = from_engine(analyze(EngineConfig(**yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8")))))
+    x, r, m = to_grid(f, "mach", 900, 240)
+    x, r = np.asarray(x) * 1e3, np.asarray(r) * 1e3
+    bl = [b for b in f.blocks if b["name"] in ("chamber_fill", "nozzle")]
+    wall = sorted({(float(a) * 1e3, float(b) * 1e3) for q in bl for a, b in zip(np.asarray(q["x"])[:, -1], np.asarray(q["r"])[:, -1])})
+    lo, hi, k, x0, y0 = -60.0, wall[-1][0], 6.2, 44, 232
+    s = Svg(830, 474, "Mach number in the demo engine")
+    X, Y = lambda v: x0 + (v - lo) * k, lambda v: y0 - v * k
+    levels = [0, 0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0]
+    mm = np.ma.masked_invalid(m)
+    xx, rr = (x, r) if np.ndim(x) == 2 else np.meshgrid(x, r, indexing="ij" if mm.shape[0] == len(x) else "xy")
+    cs = Figure().subplots().contourf(xx, rr, mm, levels=levels)
+    for i, path in enumerate(cs.get_paths()):
+        d = ""
+        for poly in path.to_polygons(closed_only=True):
+            pts = np.clip(poly, (lo, -1e9), (hi, 1e9))
+            d += "M" + "L".join(f"{X(a):.1f},{Y(b):.1f}" for a, b in pts[::2]) + "Z"
+        if d:
+            s.path(d, "s1", op=0.08 + 0.92 * i / (len(levels) - 2))
+    for v in range(-60, 61, 20):
+        s.text(X(v), 446, str(v), "ink2", 11, "middle")
+    for sg in (1, -1):
+        s.path("M" + "L".join(f"{X(a):.1f},{Y(sg * b):.1f}" for a, b in wall if a >= lo), None, "ink", 2)
+    s.text(X(0), 466, "distance from the throat, mm", "ink2", 11.5, "middle")
+    for i in range(len(levels) - 1):
+        s.path(f"M{x0 + 90 * i},14h22v12h-22Z", "s1", op=0.08 + 0.92 * i / (len(levels) - 2))
+        s.text(x0 + 90 * i + 27, 24, f"{levels[i]:g} to {levels[i + 1]:g}", "ink2", 11)
+    save(s, "mach")
+
+
 def discharge():
     from bsep_sim.nozzle import discharge as dc
     d = pd.read_csv(ROOT / "data/validation/nozzle_discharge_residuals.csv")
@@ -230,7 +270,7 @@ def envelope():
     from concurrent.futures import ProcessPoolExecutor
     keep = ROOT / "runs" / "demo_3kN_40bar_envelope.json"
     X, Y = list(range(25, 46, 2)), [1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
-    s = Svg(830, 318, "Where the demo engine can run, without and with an orifice after the jacket")
+    s = Svg(830, 340, "Where the demo engine can run, without and with an orifice after the jacket")
     look = {"ok": ("st-ok", 0.3, "allowed"), "caution": ("st-warn", 0.3, "close to a limit"), "boil": ("s1", 0.55, "fuel can boil"), "wall": ("crit", 0.5, "hot wall over 1,255 K"),
             "feed": ("s4", 0.65, "not enough fuel pressure"), "rated": ("s5", 0.45, "over the rated pressure"), "none": ("ink3", 0.45, "cannot run")}
     seen = set()
@@ -255,12 +295,14 @@ def envelope():
         cx, cy = x0 + (40 - X[0] + 1) / 2 * w, y0 + (len(Y) - 0.5 - Y.index(1.2)) * h
         s.circle(cx, cy, 5, "surf", "ink", 2)
     s.text(2, 18, "O/F", "ink2", 11.5)
-    x = 44
+    x, y = 44, 302
     for k, (c, op, n) in look.items():
         if k in seen:
-            s.path(f"M{x},302h12v12h-12Z", c, op=op), s.text(x + 17, 312, n, "ink2", 11.5)
-            x += 34 + len(n) * 5.9
-    s.circle(x + 5, 308, 5, "surf", "ink", 2), s.text(x + 15, 312, "design", "ink2", 11.5)
+            if k == "feed":
+                x, y = 44, 322
+            s.path(f"M{x},{y}h12v12h-12Z", c, op=op), s.text(x + 17, y + 10, n, "ink2", 11.5)
+            x += 36 + len(n) * 5.8
+    s.circle(x + 5, y + 6, 5, "surf", "ink", 2), s.text(x + 15, y + 10, "design", "ink2", 11.5)
     save(s, "envelope")
 
 
@@ -373,7 +415,7 @@ def validation():
         print(f"| {':mark-fail: ' if bad else ''}{st[stage][1]} | [{what}]({rel}) | {data} | {cnt or ''} | {fmt(a)} | {fmt(m) if m is not None else ''} | {fmt(b)} |".replace("c* ", r"c\* "))
 
 
-FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "separation": separation, "discharge": discharge, "liner-strength": liner_strength, "extension": extension, "tornado": tornado, "envelope": envelope}
+FIGS = {"bartz-jpl": bartz_jpl, "regen-demo": regen_demo, "cea-of": cea_of, "validation": validation, "separation": separation, "discharge": discharge, "liner-strength": liner_strength, "extension": extension, "tornado": tornado, "envelope": envelope, "mach": mach}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or FIGS:

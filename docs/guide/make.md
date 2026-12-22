@@ -3,12 +3,12 @@ stage: make
 facts:
   Decides: Print direction, channel roof shape and corner radius
   Gives: Print checks, channel sections, mass, jacket volume, purge time and CAD files
-  Command line: "`bsep export`, `bsep mass`, `bsep datasheet`"
-  Theory: "[Mass and volumes](../models/mass-volumes.md), [Export files](../models/geometry-export.md), [Roughness by print angle](../models/heat-roughness-orientation.md)"
+  Command line: "`bsep export`, `bsep mass`, `bsep datasheet`, `bsep cad`"
+  Theory: "[Mass and volumes](../models/mass-volumes.md), [Export files](../models/geometry-export.md), [Printable CAD parts](../models/cad-parts.md), [Roughness by print angle](../models/heat-roughness-orientation.md)"
 ---
 # Make
 
-This stage checks whether the cooled chamber can be printed, and gives its mass and the files for CAD. It covers the liner, ribs and closeout. Flanges, ports and the injector body are not part of the geometry.
+This stage checks whether the cooled chamber can be printed, and gives its mass and the files for CAD. It covers the liner, ribs and closeout. The flange, the ring manifolds and the injector plates are drawn on the CAD parts page.
 
 <figure markdown>
 ![The Make stage with the engine coloured by roof angle and the print checks](../img/app/make.webp)
@@ -90,10 +90,15 @@ The same card gives the volume of the jacket and the fuel held in it, 18 g on th
 | Channels CSV | width, height, liner, rib, pitch and helix angle at each station |
 | Stations CSV | temperature, pressure and stress at each station |
 | Contour DXF | contour and jacket lines for CAD, in mm |
-| Data zip | all of these together |
+| STL files | the gas volume, the liner and the coolant channels as closed surfaces, in mm |
+| Data zip | the contour and tables together |
 | Design YAML | the config, to open again or share |
 
-The files hold lines and tables. There is no STEP or STL file, so draw the solid in CAD from the contour and the channel table. The columns are on the [export page](../models/geometry-export.md).
+There is no STEP file. The columns of each table are on the [export page](../models/geometry-export.md).
+
+### Printable parts
+
+**CAD parts**, the last entry under Make, draws the jacket, manifolds, flange and injector plates as solid parts. It checks each mesh for thin walls, blocked channels, leaks and overhangs before you download it. This needs extra software on a Mac or a Windows computer, which the page helps you install. See [Printable CAD parts](../models/cad-parts.md).
 
 **Freeze as built** copies the design into [test mode](walkthrough-test.md), where you can enter the measured dimensions of the finished part.
 
@@ -112,10 +117,12 @@ Fewer, wider channels keep the flow area with a larger smallest dimension. [Cool
 ## Command line
 
 ```bash
-# contour.csv, contour.dxf and channels_c0.csv
+# contour and channel tables, DXF and STL
 bsep export configs/demo_3kN_40bar.yaml -o my_folder
 # mass, volumes and purge time with 2 g/s of nitrogen at 5 bar
 bsep mass configs/demo_3kN_40bar.yaml --purge-mdot 0.002 --purge-p 5
+# list the printable parts and what is installed
+bsep cad configs/demo_3kN_40bar.yaml
 # one page as HTML and PDF
 bsep datasheet configs/demo_3kN_40bar.yaml
 ```

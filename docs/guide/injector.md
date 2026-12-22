@@ -2,13 +2,13 @@
 stage: injector
 facts:
   Decides: Number of elements, injector pressure drop, LOx post wall and spray angle
-  Gives: Element sizes, film thickness, spray angle, pressure needed upstream, chug screen and acoustic frequencies
-  Command line: "`bsep injector`"
-  Theory: "[Swirl elements](../models/injector-swirl.md), [Combustion stability](../models/stability.md)"
+  Gives: Element sizes, spray angles, positions on the face, pressure needed upstream, chug screen and acoustic frequencies
+  Command line: "`bsep injector`, `bsep orifice`"
+  Theory: "[Swirl elements](../models/injector-swirl.md), [Coaxial sheets](../models/injector-coax-swirl.md), [Face layout](../models/injector-layout.md), [Combustion stability](../models/stability.md)"
 ---
 # Injector
 
-This stage sizes the elements that spray the propellants into the chamber. It covers one type, a coaxial swirl element with LOx in the centre and fuel around it. Use the result as the starting size for a water flow test.
+This stage sizes the elements that spray the propellants into the chamber. The main type is a coaxial swirl element with LOx in the centre and fuel around it. Plain holes are sized as well. Use the result as the starting size for a water flow test.
 
 <figure markdown>
 ![The Injector stage with the element table and its inputs](../img/app/injector.webp)
@@ -90,6 +90,34 @@ The discharge coefficient was too high for every element tested with water. The 
 
 The cone angle in the table comes from the free-surface formula. It over-predicted the visible cone by 18 to 36°. The exit-angle formula came within 7.2° and was chosen after those data had been seen. [Swirl elements](../models/injector-swirl.md) gives both.
 
+### Where the two sheets meet
+
+If the LOx post ends before the face, the sheets can meet inside the element. **Sheets and recess** compares the recess with the distance at which they meet. A recess number below 1 means outside, above 1 inside.
+
+<figure markdown>
+![The sheets card with the recess number, cone angles and the effect of machining errors](../img/app/injector-sheets.webp)
+<figcaption>Sheets and recess for the demo engine.</figcaption>
+</figure>
+
+The same card shows how much the flow changes when a dimension is off by 0.01 mm. The inlet holes matter most.
+
+### Fit the elements on the face
+
+<figure markdown>
+![Positions of six elements on the injector face with the clearances](../img/app/injector-face.webp)
+<figcaption>Face layout for the demo engine. One check fails, because the fuel inlets cut 0.10 mm into the LOx post.</figcaption>
+</figure>
+
+**Face layout** places the elements and measures the metal between them, to the chamber wall, and to the igniter and seals if you give them. A layout that cannot be built says which input to change. The [layout page](../models/injector-layout.md) lists every check.
+
+### Use an injector you already have
+
+Under **Finished injector** you can enter a measured discharge coefficient, cone angle or dimensions. The engine then uses those in place of the sized ones. See [Finished injectors](../models/injector-geometry.md).
+
+### Size plain holes
+
+The **Orifice calculator** works for any liquid or gas and does not depend on the open design. Use it for a trim orifice, a purge hole or a film-cooling ring. The [orifice page](../models/injector-orifice.md) gives the formulas and their limits.
+
 ### Test it with water first
 
 <figure markdown>
@@ -135,6 +163,19 @@ The stage reports that the outer air core lies inside the scaled LOx post. The f
 
 Raise the LOx inlet radius ratio or lower the fuel one to gain clearance.
 
+### The fuel inlets cut into the LOx post
+
+The holes that feed the fuel swirler have to pass outside the LOx post. On the demo engine they do not, and the layout is marked as one that cannot be built. A larger fuel inlet radius ratio moves them out, at the cost of clearance for the fuel core.
+
+| Fuel inlet radius ratio | Inlets to post | Fuel core to post |
+|---:|---:|---:|
+| **1** | **−0.10 mm, fails** | **0.13 mm** |
+| 1.05 | 0.03 mm | 0.10 mm |
+| 1.1 | 0.15 mm | 0.07 mm |
+| 1.2 | 0.41 mm | 0.03 mm |
+
+A value near 1.1 leaves a little of both. A thinner post wall helps as well.
+
 ### Not enough feed pressure
 
 Lower Δp/p<sub>c</sub>, or lower the losses upstream. On the fuel side the [cooling jacket](cooling.md#no-spare-fuel-pressure) is usually the largest one.
@@ -144,6 +185,7 @@ Lower Δp/p<sub>c</sub>, or lower the losses upstream. On the fuel side the [coo
 ```bash
 bsep injector configs/demo_3kN_40bar.yaml                        # sizes, residuals and chug screen
 bsep injector configs/demo_3kN_40bar.yaml --elements 4 6 8       # compare element counts
+bsep orifice --fluid water --T 293.15 --p-up 40 --p-down 30 --mdot 0.5 --n 24 --l-over-d 5
 ```
 
 ```yaml

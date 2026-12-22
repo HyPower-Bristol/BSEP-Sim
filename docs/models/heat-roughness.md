@@ -77,7 +77,14 @@ gas_side:
     finished_to: exit
 ```
 
-<!-- to do: demo engine results -->
+The demo engine has a smooth wall unless you add this block. A rough wall gives
+
+| Sand-grain height | Factor at the throat | Peak hot wall | Jacket outlet |
+|---|---:|---:|---:|
+| Smooth | 1.00 | 1,163 K | 404 K |
+| 10 µm | 1.21 | 1,205 K | 406 K |
+| 25 µm | 1.36 | 1,227 K | 412 K |
+| 50 µm | 1.50 | 1,245 K | 416 K |
 
 The summary gives the factor at the throat and its largest value as `gas_rough_F_throat` and `gas_rough_F_max`.
 

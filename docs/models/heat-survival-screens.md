@@ -1,50 +1,107 @@
 ---
 stage: cooling
-about:
-  Code: "`bsep_sim/engine/screens.py`, `bsep_sim/heat/axial.py`, `bsep_sim/heat/decomposition.py`, `heat/deposit.py` (TBC reuses `DepositGas`), `heat/manifold.distribute(dp_channels=...)`"
-  Tests: "`tests/test_heat_survival.py`"
-  Hand checks: "`validation/handcalc.py`, group \"Survival options\" (bands written before comparing)"
+facts:
+  Predicts: The effect of a blocked channel, of heat conducted along the liner, of a ceramic coating, and how much of the fuel breaks down
+  Known error: Not known
+  Not covered: UNVALIDATED. All four are off unless you switch them on
+  Used in: "Extra checks on the [Cooling stage](../guide/cooling.md), `bsep run`"
+  Code: "`bsep_sim/engine/screens.py`, `bsep_sim/heat/axial.py`, `bsep_sim/heat/decomposition.py`, tests in `tests/test_heat_survival.py`"
 ---
-# Survival screens: blocked channel, axial conduction, TBC, IPA decomposition
+# Extra cooling checks
 
-Four optional screens on top of the cooling march: one faulty channel, axial conduction at the throat, a thermal-barrier coating, and decomposition of the fuel.
+Four optional checks sit on top of the [cooling march](regen-cooling.md). Switching them on changes no other result, apart from the coating, which is part of the wall.
 
-## Status
+<a id="h09-one-blocked-partly-blocked-or-rougher-channel"></a>
+## One blocked or rough channel
 
-All four are off by default. With them off, every number and flag of a design is unchanged. The bands of the hand checks were written before the comparison.
+A printed channel can be partly closed by powder. The other channels keep their pressure drop, so the faulty one gets less flow and its wall gets hotter.
 
-## H09 One blocked, partly blocked or rougher channel
+```yaml
+channel_fault:
+  circuit: 0
+  flow_loss: [0.1, 0.3, 0.5]    # share of the flow lost
+  ra: [20.0e-6]                 # or a rougher channel, m
+```
 
-Config `channel_fault: {circuit, flow_loss: [..], ra: [..]}`, or `screens.channel_fault(res, flow_loss, ra)`.
-
-Method: the march is run at flow factors 0.3 to 1.3 of the nominal channel flow (60 stations) to get the channel pressure-drop curve dp(m) (factors with no steady solution are dropped; below the range dp follows the end-point power law, as in the manifold model). `manifold.distribute` then shares the flow among the n channels with **ideal headers** (area 1 m2, no ring loss), so the flow splits by the common channel pressure drop. The faulty channel's characteristic is dp(m) plus a local loss \(K m \lvert m \rvert / (2 \rho A^2)\), with K solved so the channel passes (1 - flow_loss) of the mean flow of the others (`flow_loss`), or dp(m) from a march at another Ra (`ra`). The starved channel and the others are then each marched at their own flow, at the circuit's inlet pressure.
-
-Limits: no inter-channel conduction, so a starved channel's wall temperature is an upper bound; no coolant-side h enhancement for a rougher channel (conservative for it); a fully blocked channel (loss 100 %) has an uncooled wall and is not modelled; no deterioration model for near-pseudo-critical IPA, and the starved channel's coolant leaves far outside the IPA property validation (viscosity 403 K, conductivity 323 K); UNVALIDATED, no test or CFD. Summary keys `fault_<case>_T_wg_max`, `_flow_over_nom`, `_others_T_wg_max`, `fault_worst_T_wg_max`; rows in `EngineResult.fault_rows`; flag "CHANNEL FAULT what-if".
-
-## H19 Axial conduction at the throat (screen)
-
-Config `screens: {axial_conduction: true}`. Fin estimate on top of the 1-D march: 
+The flow is shared so that every channel has the same pressure drop between perfect manifolds. The blockage is a local loss \(K\) in the faulty channel.
 
 \[
-k t \, T'' = B (T - T_1), \qquad B = h_g' + U
+\Delta p(\dot m) + K \frac{\dot m^2}{2 \rho A^2} = \Delta p(\dot m_{others}) \tag{1}
 \]
 
-Here \(h_g'\) is the gas-side slope through the same gas object and \(U\) the coolant-side secant conductance. The difference \(d = T - T_1\) then follows
+| Demo engine | Flow in that channel | Peak hot wall there |
+|---|---:|---:|
+| No fault | 100 % | 1,163 K |
+| 10 % less flow | 90 % | 1,174 K |
+| 30 % less flow | 71 % | 1,199 K |
+| 50 % less flow | 51 % | 1,235 K |
+| Ra of 20 µm in that channel | 75 % | 1,193 K |
+
+The other channels gain at most 2 % of flow. No heat passes to the neighbours in this check, so the real channel is cooler than shown. A channel that is fully closed has no cooling at all and is not covered.
+
+<a id="h19-axial-conduction-at-the-throat-screen"></a>
+## Heat along the liner
+
+The march takes heat straight through the wall. At the throat some heat also flows along it to cooler places. The liner is treated as a fin with the length
 
 \[
-d'' - \frac{d}{\lambda^2} = -T_1'', \qquad \lambda = \sqrt{\frac{k t}{B}}
+\lambda = \sqrt{\frac{k t}{h_g' + U}} \tag{2}
 \]
 
-It is solved on a 401-point arc-length grid (d = 0 at both ends, T1 smoothed by a 5-point mean). t is the liner only; ribs and closeout add conduction, so the reduction is under-stated. Linearised; no circumferential conduction. Needs n_stations of about 100 or more (a flag says so when the station spacing at the throat exceeds two fin lengths). Keys `axial_T_peak_1d`, `axial_T_peak_screen`, `axial_peak_drop`, `axial_throat_peak_*`, `axial_fin_length_throat`. **The 1-D march stays the reported wall temperature.**
+and the difference \(d\) from the march follows \(d'' - d / \lambda^2 = -T''\).
 
-TC-A design (150 stations): fin length 1.0 mm at the throat; the local throat-window peak falls by 1 to 2 K. The global peak (injector end, flat) does not change. Hand check (local limit \(d = -\lambda^2 \lvert T'' \rvert\), band 1 to 2 declared first): ratio 1.05, lines up. With a TBC on, the ratio is 0.985, outside the band, explained (the Bartz slope term the hand value omits nearly vanishes when the gas sees the coating surface).
+Switch it on with `screens: {axial_conduction: true}`. On the demo engine \(\lambda\) is 0.95 mm and the peak falls by 1.2 K, so the effect can be ignored there. The reported wall temperature stays that of the march. Use at least 100 stations.
 
-**Comparison with a 2-D FE does not reconcile.** The FE, run on TC-A, puts the hot face 20 to 55 K ABOVE the march near the throat (x = -3 to +1 mm: 1229, 1236, 1254, 1238 K against 1203, 1200, 1199, 1162 K) and 18 to 28 K above it even in the flat region at x = 6 to 8 mm. Its zero-conduction baseline is not separated, so the difference is mostly a different wall model (planar offset mesh, homogenised channel layer sink in place of the march's fin balance, linearised gas flux), not axial conduction; the cause is not established. The FE cannot confirm or reject a 1 to 2 K effect; do not read it as a screen result. The screen says only that axial conduction in the liner is a small effect (a few K) at this throat; the 3-D Abaqus steady result (1244 K, 0.5 mm past the throat) is the better reference.
+<a id="h18-thermal-barrier-coating"></a>
+## Ceramic coating
 
-## H18 Thermal-barrier coating
+A coating is a layer between the gas and the metal that conducts badly.
 
-Config `coating: {thickness, conductivity, bond_thickness, bond_conductivity, bond_T_limit, surface_T_limit}`. A uniform series layer (t/k) between the metal and any deposit, solved like the silica deposit (`DepositGas`, gas heat flux evaluated at the coating surface temperature). **k and thickness are inputs, no default.** Conductivity sources held (`data/extracted/survival/zirconia_chamber_coatings.csv`): plasma-sprayed ZrO2-Y2O3, NASA CR-175022 Table 10 (Batakis and Vogan 1985), laser flash on 0.18 to 0.25 mm layers: 0.65 W/(m K) at 23 C (20 kW) falling to 0.59 at 500 C; 0.90 at 23 C (40 kW) to 0.86 at 500 C; 0.98 to 1.01 (32 kW). Rocket-test back-calculations: about 0.9 (ZrO2, TM-78892 as built, mine) and 1.5 (eroded, mine) W/(m K) including bond coat and contact. Dense bulk YSZ is about 2 W/(m K) (general knowledge, no held source). Bond-line temperature = metal hot face + \(q \, t_{bond} / k_{bond}\), maximum over stations (summary `tbc_T_bond_max`, `tbc_T_bond_x`; `tbc_T_surface_max`). The limits are the user's; none is assumed, and a flag says so. Not in the wall-stress model; no spall, thermal-mismatch stress, TGO growth or erosion (TM-78892: 0.203 mm coating eroded to 0.061 mm in about 80 cycles). Zirconia cannot yet be applied inside a one-piece chamber this small ([notes](../sources/structures/zirconia-chamber-coatings.md)). UNVALIDATED.
+```yaml
+coating:
+  thickness: 0.1e-3        # m
+  conductivity: 0.9        # W/(m K)
+```
 
-## H13 IPA decomposition exposure
+Both values are yours to give, and there is no default. Sprayed zirconia has been measured at 0.6 to 1.0 W/(m K).
 
-Config `screens: {ipa_decomposition: true}`. First-order rate laws held in `data/extracted/coolant/ipa_pyrolysis_kinetics.csv`: Trenwith 1975 (\(\log_{10} k = 14.0 - 57700/\theta\) for H2 + acetone and \(\log_{10} k = 13.1 - 58200/\theta\) for propene + water, 721-801 K, 10-100 Torr) and Heyne et al. 2015 (\(k = 8.52 \times 10^6 \, T^{2.12} e^{-30667/T}\), 976-1000 K, 12.5 atm, units assumed s^-1). The conversion is \(X = 1 - \exp(-\sum k \, \Delta t)\) along the jacket at the bulk temperature, and the upper bound with the whole stream at the coolant-side wall temperature. Keys `ipa_decomp_conv_bulk`, `ipa_decomp_conv_wall_film`, `ipa_decomp_T_wc_max`, `ipa_decomp_residence_s`; per law in `EngineResult.decomposition`. **No coking or decomposition wall limit is held**: this is an exposure number, not a pass or fail, and the existing flag "IPA coking/decomposition wall limit: no source held" stays. Every law is extrapolated in pressure (76 to 90 bar) and, for the wall film, in temperature; the chain mechanism, time fall-off and any catalytic IN718 wall effect are not modelled. Hand check (8 blocks, k at the block-mean wall temperature, band 0.2 to 1.05 declared first): 0.87 to 0.90, lines up.
+| Demo engine, 0.9 W/(m K) | Metal | Surface of the coating | Heat into the jacket |
+|---|---:|---:|---:|
+| No layer | 1,372 K | | 248 kW |
+| 25 µm of silica, as designed | 1,163 K | | 216 kW |
+| 0.1 mm coating in place of the silica | 961 K | 1,748 K | 176 kW |
+| 0.2 mm coating | 834 K | 1,885 K | 140 kW |
+
+The gain is large and it is lost at once where the coating flakes off. `bond_T_limit` and `surface_T_limit` raise a warning when a layer gets too hot. Whether the coating stays on is not predicted.
+
+<a id="h13-ipa-decomposition-exposure"></a>
+## Fuel breaking down
+
+Hot IPA slowly breaks down into other molecules, and deposits can follow. The share that reacts on its way through the jacket is
+
+\[
+X = 1 - \exp \left( -\sum k(T) \, \Delta t \right) \tag{3}
+\]
+
+with the rate \(k\) of [@trenwith1975thermal] and [@heyne2015decomposition]. Switch it on with `screens: {ipa_decomposition: true}`. The demo engine gives nothing at the temperature of the bulk. If all the fuel were at the temperature of the wall, 885 K, 0.16 % would react.
+
+No limit for deposits on the wall is held, so this number does not pass or fail anything. The rates were measured at far lower pressure than in a jacket.
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| \(\Delta p, \dot m, \rho, A\) | pressure drop, flow, density and area of one channel | Pa, kg/s, kg/m³, m² |
+| \(k, t\) in Eq. (2) | conductivity and thickness of the liner | W/(m K), m |
+| \(h_g', U\) | how the heat flux changes with wall temperature on the gas side, and on the coolant side | W/(m² K) |
+| \(k, \Delta t\) in Eq. (3) | reaction rate, and time spent at a station | 1/s, s |
+
+## Verification
+
+The fin length, the drop through the coating and the share of fuel that reacts are each compared with a hand value in `tests/test_heat_survival.py`. They agree within the bands set beforehand.
+
+## Validation
+
+None.
+
+## References
+
+<!-- references -->

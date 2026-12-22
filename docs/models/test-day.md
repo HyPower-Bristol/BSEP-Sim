@@ -90,11 +90,22 @@ The result gives thrust, flows, the pressures to set, wall and coolant temperatu
 | fail | a limit is passed |
 | infeasible | the engine cannot run there, for example because the fuel boils in the jacket |
 
+## When several mixture ratios fit
+
+If you set the chamber pressure and one flow or one delivery pressure, the mixture ratio follows. Near O/F 0.85 the ideal c\* of LOx and IPA has a kink, so up to three mixture ratios can fit the same settings.
+
+The software returns the one nearest the design O/F and lists the others in a note. To choose another one, set the O/F itself or both flows.
+
 ## Envelope
 
 The envelope shows every setting at once, so you can see how far a planned fire is from trouble.
 
 At O/F 1.2 the fuel can boil in the jacket of the demo engine at 38 bar and below. With an orifice of 14 mm² after the jacket, 35 bar becomes possible and 30 bar still fails. At 40 bar the orifice leaves 1.5 bar of spare fuel pressure.
+
+<figure markdown>
+![Two maps of chamber pressure and O/F with the limit reached first in each cell](../img/figures/envelope.svg){.diagram}
+<figcaption>Where the demo engine can run, without and with an orifice after the jacket. Each cell is a fire of its own. The circle is the design point.</figcaption>
+</figure>
 
 ```bash
 bsep envelope configs/demo_3kN_40bar.yaml --pc 25:45:5 --of 1.0:1.6:4

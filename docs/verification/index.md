@@ -100,7 +100,7 @@ These results have no measured data behind them. The software marks them UNVALID
 | Gas-side heat flux | OpenFOAM | withdrawn. The first runs had a set-up error | [Gas-side 2-D CFD](gas-side-cfd.md) |
 | 3-D channel plasticity | Abaqus | part of the first run is withdrawn | [Abaqus 3-D sector](abaqus-3d-sector.md) |
 
-[Hand calculations](hand-calcs.md) compares 138 results with a textbook formula. 105 line up, 28 differ for a stated reason and 5 do not line up.
+[Hand calculations](hand-calcs.md) compares 71 results with a textbook formula. 66 line up, 4 differ for a stated reason and 1 does not line up.
 
 ## Run the checks
 

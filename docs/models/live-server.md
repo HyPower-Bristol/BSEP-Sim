@@ -1,143 +1,108 @@
-# Live calculation server
+---
+facts:
+  Gives: The connection that the app uses, for programs of your own
+  Command line: "`bsep serve`"
+  Code: "`bsep_sim/server/`, tests in `tests/test_server.py`"
+moved:
+  websocket: [websocket-ws127001portws]
+  rest: [rest-json-in-json-out-body-the-same-keys-as-a-socket-patch-always-with-config-or-preset]
+  start-the-server: [run]
+---
+# Calculation server
 
-!!! note "Status, 2026-12-17"
-    Server wording passes through `bsep_sim/plain.py` (also used by the design report): the text fields of every reply (`flags`, `notes`, `message`, `source`, `reason` and similar) have code names, underscores and capitals for emphasis replaced by plain words, while a design's own `config` text is never changed.
+`bsep serve` runs the app and a server behind it. Your own program can use the same server to run designs and get results as they are ready.
 
-`bsep_sim/server/` computes everything from the inputs sent with each request. Nothing is looked up from earlier runs. It
-serves the new front end over a WebSocket and plain REST, on 127.0.0.1 only.
+## Start the server
 
-## Run
-
+```bash
+bsep serve --port 8765 --workers 2
 ```
-bsep serve [--port 8765] [--workers 2]
-```
 
-Test page: `http://127.0.0.1:8765/dev` (inputs, live numbers, wall-temperature line, latency benchmark). REST docs:
-`/api/docs`. Two worker processes do the cooling march and tier 3; tier 1 runs in the server process. Requests whose Host or
-Origin is not 127.0.0.1 / localhost / [::1] get 403. Request size limit 1 MB, at most 20 000 values, depth 12, strings 2000
-characters, lists 2000 items. Files are read and written only under `designs/`, `runs/` and `data/` (heat-load tables,
-AEL files). Input is parsed as JSON or `yaml.safe_load`; nothing in it is executed.
+It answers only on this computer, at `127.0.0.1`. The page `/dev` sends test requests, and `/api/docs` lists every address with its fields. Files are read and written only in the folders `designs`, `runs` and `data`.
 
-## What is computed, in tiers
+<a id="what-is-computed-in-tiers"></a>
+## Results in steps
 
-| Tier | Content | Time (150 stations, TC-A 65-split config, busy machine) |
+| Step | What comes back | Typical time |
 |---|---|---|
-| 1 | CEA performance, throat sizing, areas, contour points, channel count, section widths, ribs, printability limits, feed budget without the jacket, quantity states | 11-30 ms |
-| 2 | Cooling march at the chosen stations, wall temperatures, heat flux, pressure drop, limits, flags | 0.5 s (50 stations) to 2.8 s (400) |
-| 2h | Hand checks (`validation.handcalc`), sent after tier 2 | +0.4 s |
-| 2b | Delivered-Isp losses (boundary layer, kinetics), only if `losses` is in the config | about 3 s |
-| 3 | On request: `wall2d`, `engine_section`, `flow`, `surface`, `transient`, `throttle`, `stress`, `optimise`, `sweep`, `report`, `handcalc`, `verify`, `table_check`, `convergence` | task dependent |
+| `tier1` | performance, throat, contour, channel sizes and the feed budget without the jacket | tens of ms |
+| `tier2` | cooling march, limits and flags. A quick version with 40 stations comes first | 0.5 to 3 s |
+| `hand` | hand calculations beside the results | 0.4 s more |
+| `losses` | losses of specific impulse, if the design asks for them | about 3 s more |
+| `task` | a study, field or report, only when asked for | depends on the task |
 
-Tier 2 uses an IPA property table (5 K x 5 bar, bilinear) built from our own direct IPA model (`heat.regen.IPATableCoolant`).
-It is checked against the direct model in `tests/test_server.py` and by `GET /api/verify/table`. If a state leaves the table
-the direct model is used and the reply says so (`properties.note`). Send `options.table: false` to force the direct model.
-Unchanged marches are reused: the march is cached on every input that can change it, so changing only a feed limit, a
-limit threshold or a state of a derived quantity returns at once and recomputes only the budget.
+A step is calculated again only if an input it depends on has changed.
 
-With 100 or more stations the socket first sends a coarse 40-station tier 2 (`stage: "preview"`), then the full one
-(`stage: "full"`). Turn off with `options.preview: false`.
+## WebSocket
 
-## WebSocket: `ws://127.0.0.1:PORT/ws`
+Connect to `ws://127.0.0.1:8765/ws`. Messages are JSON text.
 
-Server first sends `{"type":"hello","protocol":1,"stations":[20,1000],"tasks":[...]}`.
-
-Client messages (JSON text):
-
-```
-{"type":"patch","v":12,
- "config": {...full EngineConfig...},          // or "preset":"demo_3kN_40bar", or "design":"mydesign"; only needed first, or to replace
- "patch":  {"cooling.0.n_stations":200, "operating.pc":6.0e6, "cooling.0.height.points":[[-40,0.003],[0,0.0015]]},
- "merge":  {"deposit":{"thickness":3e-5}},     // optional nested merge
- "states": {"thrust":{"state":"fixed","value":2000}, "d_t":{"state":"solve"}, "pc":{"state":"fixed","value":6e6}},
- "options":{"stations":200, "preview":true, "hand_checks":true, "table":true, "tier2":true,
-            "limits":{"T_wg_max":{"max":1200}}}}
-{"type":"run","v":12,"task":"wall2d","params":{"x_mm":[0,-100]}}     // tier 3, uses the session's current inputs
-{"type":"cancel"}   {"type":"ping","t":1}
+```json
+{"type": "patch", "v": 1, "preset": "demo_3kN_40bar", "patch": {"operating.of": 1.3}}
+{"type": "run", "v": 1, "task": "wall2d", "params": {"x_mm": [0, -100]}}
+{"type": "cancel"}
 ```
 
-`v` is the client's input version; it must not go down (older versions are answered `stale`). The server keeps the last
-full input of the socket (not results); each `patch` builds on it. A new `patch` cancels the older tier 2 run (the worker
-stops within one station solve). Tier-3 tasks are cancelled only by `cancel`, by the same task being requested again, or by
-disconnect.
-
-Server messages, all with the `v` they were computed for (show a message only if its `v` equals your latest `v`):
-
-| `type` | Content |
+| Field of `patch` | Meaning |
 |---|---|
-| `validation` | `ok:false`, `errors:[{path,message}]` tied to config paths; `code:"states"` for under/over-determined states (`fields` lists the quantities) |
-| `tier1` | `data`: `perf`, `geometry` (contour arrays in mm), `circuits[].sections`, `circuits[].printability`, `feed`, `within_limits`, `flags`, `limits`, `quantities` (values, solved, limit results, notes on states not wired), `timing_ms`, `input_ms` |
-| `progress` | `tier`, `stage` (`preview`/`full`), `frac` 0-1, `msg` |
-| `tier2` | `stage`, `data`: `summary`, `circuits[].legs[]` arrays (`x_mm, q_MW_m2, T_wg, T_wc, T_b, p_bar, velocity, h_c, eta_fin, width_mm, height_mm, rib_mm`), `limits`, `flags`, `properties`, `contour`, `timing_ms` |
-| `hand` | hand-check `rows` and `summary` counts |
-| `losses` | delivered-Isp decrements |
-| `task` | tier-3 result, `task` name |
-| `error` | `where`, `error:{code,message,errors,fields}`; codes `invalid_input`, `states`, `model` (infeasible design), `not_available`, `server` |
+| `v` | your own counter, which must not go down. Every answer carries the value it belongs to |
+| `config`, `preset` or `design` | the design to start from. Needed once |
+| `patch` | inputs to change, by their path in the design file |
+| `merge` | blocks to add |
+| `states` | which quantities are fixed and which are worked out, see below |
+| `options` | `stations`, `preview`, `hand_checks`, `limits`, and `table: false` for exact fuel properties |
 
-Example exchange (times from the TC-A config, 50 stations):
+The server keeps the last design of each connection. A new `patch` stops the calculation that is running.
 
-```
--> {"type":"patch","v":1,"config":{...},"patch":{"cooling.0.n_stations":50}}
-<- {"type":"tier1","v":1,"data":{"perf":{"isp_sl":259.99,"thrust":2000.0,...},...}}        +25 ms
-<- {"type":"progress","v":1,"tier":2,"stage":"full","frac":0.48,"msg":"cooling march"}
-<- {"type":"tier2","v":1,"stage":"full","data":{"summary":{"T_wg_max":1206.7,...},...}}    +0.75 s
-<- {"type":"hand","v":1,"data":{"summary":{"lines up":18,"explained difference":3,...}}}
--> {"type":"patch","v":2,"patch":{"cooling.0.n_stations":200}}                         // build on the stored inputs
-```
-
-## Quantity states
-
-Every input may carry a state through `states` (socket) or `states` / `quantities` (REST). Spec per key:
-`{"state": "fixed|solve|range|target|limit", "value":..., "min":..., "max":..., "n":...}`. Core set (key names): `thrust`,
-`d_t` (throat diameter, m), `pc`, `of`, `mdot` (total flow), `eps`, `pe` (exit pressure). The set rests on four degrees of
-freedom (Pc, O/F, area ratio, size); pinned values (fixed, target, range point) must number four, derived ones (thrust, flow, `pe`)
-add equations. Rules: states `solve` are worked out, `target` needs
-something to solve, `limit` is reported with pass or fail, `range` is swept through `POST /api/ranges`. Any other config path may
-carry `fixed` (the config value) or a metric `limit`; `range`, `solve`, `target` on other paths come back in
-`quantities.other` as "not wired yet" and the value is held. The solver is `quantities.py` behind `compute.resolve_states`; it is
-meant to be switched to `optimise/problem.py` without changing the messages. Messages name the quantities, e.g.
-"sea-level thrust 1500 N, throat diameter 0.03 m, ... cannot all hold: 5 values are fixed for 4 degrees of freedom ... Free one of: ..."
-(over-determined) and "1 free (engine size) but only 0 target/fixed equation(s) ...: under-determined. engine size: fix thrust or d_t or mdot."
-
-## REST (JSON in, JSON out; body = the same keys as a socket `patch`, always with `config` or `preset`)
-
-| Endpoint | Purpose |
+| Answer | Meaning |
 |---|---|
-| `GET /api/health`, `/api/schema[?json_schema=1]`, `/api/quantities`, `/api/tasks`, `/api/metrics`, `/api/heatloads`, `/api/sweeps` | catalogues; schema lists every field with label, unit, display unit and factor, help, default, limits, choices |
-| `GET /api/presets[/{name}]` | `configs/*.yaml` |
-| `GET /api/designs[/{name}]`, `PUT /api/designs/{name}`, `POST .../duplicate {"to"}`, `POST .../rename {"to"}` | saved designs, YAML in `designs/` |
-| `POST /api/validate`, `/api/resolve` | errors tied to fields; solved quantity states |
-| `POST /api/tier1`, `/api/tier2`, `/api/arrays`, `/api/convergence`, `/api/handcalc`, `/api/ranges` | tiers; `convergence` runs N and 2N stations |
-| `POST /api/task/{name}`, `/api/heatmap/{engine\|wall\|flow}`, `/api/surface`, `/api/sweeps/{name}` | tier 3 |
-| `GET /api/verify`, `/api/verify/table` | verification registry; property table check |
-| `GET /wiki/...`, `GET /api/wiki/status` | the built documentation site (read only) and whether it is built or older than `docs/`; see the [browser app guide](../ui.md#wiki) |
-| `POST /api/export/{csv\|yaml\|dxf\|report}` | files (`what`: contour, channels, stations for csv); report goes to `runs/` and is served from `/files/runs/...` |
+| `validation` | an input is wrong. `errors` gives the path and the reason |
+| `progress` | how far the running step is |
+| `tier1`, `tier2`, `hand`, `losses`, `task` | results |
+| `error` | the calculation could not finish. `code` is `invalid_input`, `states`, `model`, `not_available` or `server` |
 
-Errors: HTTP 422 `{"error":{"code","message","errors":[{path,message}],"fields"}}`; 501 `not_available`; 403 non-local; 413 too large.
-NaN and infinity are sent as `null`.
+Show an answer only if its `v` is the last one you sent.
 
-## Station convergence
+<a id="quantity-states"></a>
+### Fixed and solved quantities
 
-`POST /api/convergence` (or socket `run` with `task:"convergence"`): runs N and 2N (N/2 and N above 500), reports the change
-in peak wall temperature and jacket pressure drop, and `enough` against tolerances (default 1 K and 0.5 %, editable in
-`tolerance`).
+An engine is set by four quantities. You can fix any four of thrust, throat diameter, chamber pressure, mixture ratio, total flow, area ratio and exit pressure that do not depend on each other, and the rest are worked out.
 
-## Limits and defaults that are not model results
+```json
+{"states": {"thrust": {"state": "fixed", "value": 2000}, "d_t": {"state": "solve"}}}
+```
 
-Printability and wall limits (liner 0.8 mm, smallest channel 1.5 mm, rib 1.1 mm, L* 1.2 m, T_wg 1255 K / 1533 K) are project
-limits listed in `compute.DEFAULT_LIMITS` with their sources; override per request in `options.limits`.
+The states are `fixed`, `solve`, `target`, `limit` and `range`. Too many or too few fixed values give an error that names the quantities to free or to fix.
 
-## Not wired yet
+## REST
 
-States other than `fixed` on non-core inputs; `flow` needs `cfd.euler2d.from_engine` (reports `not_available` if missing). The three-fire check (`three_fires`) and the fixed-hardware off-design model (`engine/offdesign.py`, `engine/hardware.py`) are wired; this page used to list them as missing.
+Send the same fields as in a `patch`, always with `config` or `preset`.
 
-`wall2d`, `engine_section`, `surface`, `flow` and the gallery use `bsep_sim/server/prep.py` (copied from `bsep_sim/ui`; the server no longer imports that package).
+| Address | Purpose |
+|---|---|
+| `POST /api/tier1`, `/api/tier2`, `/api/arrays` | results of one step |
+| `POST /api/task/{name}` | run a task. `GET /api/tasks` lists them |
+| `POST /api/validate`, `/api/resolve` | check inputs, solve the states |
+| `POST /api/sweeps/{name}`, `/api/ranges` | vary inputs |
+| `POST /api/export/{csv,yaml,dxf,report}` | files |
+| `GET /api/schema` | every input with its unit, default and limits |
+| `GET /api/presets`, `/api/designs` | saved designs. `PUT /api/designs/{name}` saves one |
+| `GET /api/verify` | the [verification registry](../verification/registry.md) |
+| `GET /wiki/` | this manual, if it has been built |
 
-## The wiki
+A wrong input gives status 422 with the field and the reason. Values that are not a number are sent as `null`.
 
-The app also serves the built documentation site at `/wiki/` (read only) and reports its state at `GET /api/wiki/status`. Code: `bsep_sim/server/wiki.py`. Details, the not-built message and the offline notes are in the [browser app guide](../ui.md#wiki).
+<a id="station-convergence"></a>
+### Are there enough stations?
 
-## Added for the browser app
+`POST /api/convergence` runs the march with your number of stations and with twice as many. It reports the change of the peak wall temperature and of the pressure drop, and whether they stay within 1 K and 0.5 %.
 
-The app is served at `/` (files under `/web/`); `GET /api/gallery`, `/cfdimg/<path>`, `/api/flight/example`. New tier-3 tasks: `injector`, `stability`, `flight`, `gallery`, `studies` (saved optimiser studies, list or one by `name`), `three_fires` (the repeated-fire check, minutes), `fire` (one fixed-hardware prediction), `envelope` (allowed Pc/O-F map; grid cached on disk). `stress` now also returns station arrays; `optimise` returns every design, the thinned front and the configs of the best and front designs; `flow` returns all quantities at once and takes `plume` and `quality`. Presets and designs are returned with numbers typed (YAML 1.1 reads `5.0e6` as text).
+<a id="limits-and-defaults-that-are-not-model-results"></a>
+## Default limits
 
-Added with the second review: tier-3 tasks `restrictor` (**the task is a calculation and no recommendation, because at 20 to 35 % less heat than assumed a restrictor lets the fuel boil**; largest fitted jacket-outlet orifice that keeps the fuel liquid for one fire, with no margin; `p_jacket_out_bar` sizes the orifice for a given pressure), `fixes` (what would fix a failing metric: a 10 % step and the range end of each candidate input, then the value that just reaches the limit, through the optimiser's evaluator at 40 stations), `datafiles` with `fires: true` (measured-fire files and reduced tables only), `plan` now returns `html` (the printable sheet) and reports its own progress by fire and heat load. `GET /api/liners` gives each liner's strength-data end and melting start with their sources.
+The limits on wall temperature and on printed sizes are settings, and no model predicts them. They are in `DEFAULT_LIMITS` in `bsep_sim/server/compute.py`, each with its source. Send your own in `options.limits`.
+
+<a id="not-wired-yet"></a>
+<a id="the-wiki"></a>
+<a id="added-for-the-browser-app"></a>
+A request may hold up to 1 MB. States other than `fixed` and `limit` work only for the quantities named above.

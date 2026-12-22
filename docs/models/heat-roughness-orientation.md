@@ -83,7 +83,16 @@ cooling:
 
 `mix` chooses how the faces are combined. `ra` averages the roughness as in Eq. (2), which matches how the formula was fitted. `ks` averages the sand-grain height and `f` the friction factor, and both are there to show the spread.
 
-<!-- to do: demo engine results -->
+On the demo engine the faces lie at 55 to 125° to the build direction. The wall temperature does not change, because no credit is taken for better heat transfer.
+
+| Roughness | Mean \(R_a\) of the faces | Jacket pressure drop | Spare fuel pressure |
+|---|---:|---:|---:|
+| One value, 10 µm | 10 µm | 7.37 bar | 15.1 bar |
+| By face, `composite`, mix `ra` or `ks` | 8.2 to 10.5 µm | 6.76 bar | 15.7 bar |
+| By face, `composite`, mix `f` | the same | 6.36 bar | 16.1 bar |
+| By face, `kasperovich2021_lsm_opt` | 14.3 to 20.1 µm | 11.12 bar | 11.4 bar |
+
+The two curves come from different printers, and they differ by more than 4 bar.
 
 The start-up and test-mode calculations still use the single value of `ra`. If you can print a coupon with your roof angle, measure its roughness or its pressure drop and enter that.
 

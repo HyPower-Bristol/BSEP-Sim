@@ -2,8 +2,6 @@
 
 Each page here describes one model. It says what the model predicts, gives the equations with every symbol defined, states where the model is valid, and shows how it compares with other codes and with measurements.
 
-Three pages are in the final layout so far. They are [Ideal performance](thermochem-cea.md), [Gas-side convection](heat-gas-side.md) and [Regenerative cooling march](regen-cooling.md). The others hold the same information in an older, less regular form.
-
 ## How the models fit together
 
 <figure markdown>
@@ -71,11 +69,23 @@ Three pages are in the final layout so far. They are [Ideal performance](thermoc
 | [Proof, burst, buckling and creep](structures-survival.md) | margins at pressure test and in service |
 | [Mass, volumes and purge](mass-volumes.md) | dry mass, trapped coolant, fill and purge time |
 
+## Feed system
+
+| Model | Predicts |
+|---|---|
+| [Lines, tanks and burn](feed-system.md) | line losses, pressurant bottle, and how the engine drifts as the tanks empty |
+| [Start, stop and shut-in liquid](feed-transient.md) | pressure waves in the lines, hard starts, and liquid shut between valves |
+
 ## Injector and stability
 
 | Model | Predicts |
 |---|---|
 | [Swirl element hydraulics](injector-swirl.md) | element size, discharge coefficient and spray angle |
+| [Coaxial swirl sheets](injector-coax-swirl.md) | where the two cones meet, the joint angle, and the effect of machining errors |
+| [Jets and spray angle](injector-spray.md) | speed and momentum of the propellants and their ratios |
+| [Injector face layout](injector-layout.md) | positions of the elements and whether they fit |
+| [Finished injectors and output](injector-geometry.md) | the injector as data for CAD, and the use of one designed elsewhere |
+| [Plain orifices, any fluid](injector-orifice.md) | size or flow of round holes |
 | [Predicted c\* efficiency](injector-cstar-model.md) | combustion efficiency from the element. Failed its one test against an engine |
 | [Orifices and N2O two-phase flow](injector-n2o.md) | flow of a liquid that flashes in the orifice |
 | [Combustion stability](stability.md) | chug screen and acoustic frequencies |
