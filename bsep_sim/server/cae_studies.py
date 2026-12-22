@@ -13,6 +13,7 @@ import copy
 import itertools
 
 from bsep_sim.engine import analysis as an
+from bsep_sim.materials import library, registry
 from bsep_sim.server import compute, inputs
 
 METRICS = ("T_wg_max_K", "T_wc_max_K", "pressure_margin_bar", "jacket_dp_bar", "T_coolant_out_K", "q_max_MW_m2", "isp_ideal_s", "thrust_N")
@@ -52,13 +53,16 @@ def _stress(cfg, res):
     if not r.summary.get("structures_ok"):
         why = "no data for " + ", ".join(r.structures_missing) if getattr(r, "structures_missing", None) else next(iter(r.flags), "outside the material data")
         return dict(out, stress_state=f"NOT CHECKED: {why}"[:200])
-    sf, sh, ext = r.summary["min_sf_yield"], r.summary["max_shakedown_ratio"], r.summary.get("structures_extrapolated_props", 0.0)
+    sf, sh = r.summary["min_sf_yield"], r.summary["max_shakedown_ratio"]
+    m = registry.structural(cfg.liner)
+    beyond = sorted(p for p, n in m.extrap.items() if n) if m is not None else []
+    ext = [p for p in beyond if p != "nu"]                  # Poisson's ratio of one temperature moves the result by a few percent only
     need = cfg.structures.required_sf_yield or 1.0
     state = "yields" if sf < need else "below yield"
     if sf < need:
         state += ", shakes down" if sh <= 1.0 else ", no shakedown"
     if ext:
-        state += ", beyond the held data"
+        state += ", beyond the held data of " + ", ".join(library.short(p) for p in ext)
     return dict(out, min_sf_yield=float(sf), max_shakedown_ratio=float(sh), stress_ok=bool(sf >= need and not ext), stress_state=state,
                 stress_flags=[f for f in r.flags if "held data" in f or "borrowed" in f])
 

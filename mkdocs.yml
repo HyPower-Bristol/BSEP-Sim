@@ -67,6 +67,7 @@ nav:
       - Gas-side heat transfer (Bartz): models/heat-gas-side.md
       - Coolant heat transfer, supercritical O2: models/heat-coolant-oxygen.md
       - Regenerative cooling (contour, wall, march): models/regen-cooling.md
+      - Materials (library, comparison, other liners): models/materials.md
       - Figures and animations in the app: models/figures.md
       - Transient regen (start-up, shutdown): models/transient-regen.md
       - Engine sequence API (transient, manifold): models/engine-sequence-api.md

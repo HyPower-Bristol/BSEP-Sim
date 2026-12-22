@@ -642,7 +642,7 @@ def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
 # --- wiring round: materials, propellants, sensitivity, presets, datasheet, as-built files ------------------------------------
 def test_materials_endpoint_lists_every_liner_with_badges(server):
     code, j = call(server, "GET", "/api/materials")
-    assert code == 200 and len(j["materials"]) == 15
+    assert code == 200 and len(j["materials"]) == 20
     by = {m["name"]: m for m in j["materials"]}
     assert by["IN718"]["legacy"] and by["IN718"]["structural_complete"]
     g = by["GRCop42_LPBF_HIP"]

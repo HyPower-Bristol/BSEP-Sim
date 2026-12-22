@@ -34,6 +34,12 @@ KEY_PROPS = ("k", "yield", "uts", "E", "thermal_strain", "cp", "rho")
 MAX_COMPARE = 6
 
 
+def short(prop):
+    """Name of a property inside a sentence."""
+    s = LABELS[prop].split(",")[0]
+    return s if s.startswith(("Young", "Poisson")) else s.lower()
+
+
 def family(name):
     low = name.lower()
     return next((f for start, f in FAMILIES if low.startswith(start.lower())), "Other")

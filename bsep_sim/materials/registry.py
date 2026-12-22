@@ -500,7 +500,7 @@ def _grcop42_extruded():
     fn, desc = "grcop42_wrought_extruded_Gradl2019.csv", lm.TABLES[name][2]
     fig = dict(condition="wrought extruded GRCop-42, regression curve of Gradl 2019", how="eye", where=lambda r: "Fig." in r["page_or_table"])
     props = {**_lend(name, "GRCop42_LPBF_HIP", "k", "cp", "rho", "thermal_strain"), **_lend(name, "GRCop84_wrought", "E", "nu"),
-             "yield": _prop("yield", "MPa", fn, "yield_0.2", note="LPBF + HIP GRCop-42 yields at 172 to 173 MPa at room temperature "
+             "yield": _prop("yield", "MPa", fn, "yield_0.2", extra=[(294.26, 199.9)], note="294 K: printed in Table 3. LPBF + HIP GRCop-42 yields at 172 to 173 MPa at room temperature "
                             "against 195 to 200 here (Gradl 2019 Table 3): this curve is not conservative for a printed liner", **fig),
              "uts": _prop("uts", "MPa", fn, "UTS", **fig),
              "elongation": _prop("elongation", "percent", fn, "elongation", condition="wrought extruded GRCop-42")}

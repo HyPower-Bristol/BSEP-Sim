@@ -6,7 +6,7 @@
    Compare: up to six liners or source tables on one property. What-if: this design with other liners (task st_materials).
    Data: GET /api/material-library, /liners?T=, /compare?ids=&prop= (materials/library.py). */
 (function (C) {
-  const { q, qa, H, SY, GL, A, wk, rTable, card, skeleton, inspector, emptyMsg, T1_, T2_ } = C, ST = C.STAGE;
+  const { q, qa, H, SY, GL, A, wk, rTable, card, skeleton, inspector, emptyMsg, T1_ } = C, ST = C.STAGE;
   const old = ST.material, M = A.mat = Object.assign({ pick: null, T: null, fam: '', find: '', full: false, prop: 'k', cmp: [], add: '' }, A.mat || {}), cache = {};
   const nice = s => String(s || '').replace(/_/g, ' '), COL = ['--s1', '--s2', '--s3', '--s7', '--s5', '--s4', '--ink2'];
   const DP = { k: 0, yield: 0, uts: 0, E: 0, thermal_strain: 4, cp: 0, rho: 0, nu: 3, elongation: 0, alpha: 1 };
@@ -16,7 +16,8 @@
     return e;
   };
   const wait = (e, what) => (e.err ? '<div class="banner bad">' + GL.fail + '<span>' + H(e.err) + '</span></div>' : emptyMsg('Loading ' + what));
-  const temp = () => { if (isNum(M.T)) return M.T; const t2 = T2_(), p = t2 && t2.summary && t2.summary.T_wg_max; return isNum(p) ? Math.round(p) : 600; };
+  const temp = () => (isNum(M.T) ? M.T : 600);
+  const unit = r => (r.value == null || r.unit === '-' ? '' : ' ' + (r.unit === 'percent' ? '%' : H(r.unit)));
   const val = r => (r && r.value != null ? fmt(r.value, DP[r.prop]) : '<span class="hint" style="padding:0" title="' + H(r && r.why || 'not held') + '">-</span>');
   const span = r => (r.T_lo == null ? '' : r.T_hi - r.T_lo < 1 ? kd('T', r.T_lo, 0) + ' only' : kd('T', r.T_lo, 0) + ' to ' + kd('T', r.T_hi, 0));
 
@@ -33,9 +34,9 @@
     if (!c) return '<div class="hint">Select a liner to see its properties and their sources before you use it.</div>';
     const cur = engine.cfg.liner === c.liner, T = temp();
     return '<div class="sub2">' + H(nice(c.liner)) + '</div><div class="hint">' + H(c.description) + '</div>'
-      + '<table class="q"><tr class="gh"><th>Property</th><th style="text-align:right">At ' + kd('T', T, 0) + ' ' + ku('T') + '</th><th></th><th>Held, ' + ku('T') + '</th><th>Source</th></tr>'
-      + c.props.map(r => '<tr><td class="sy">' + H(r.label) + '</td><td class="v">' + (r.value != null ? fmt(r.value, DP[r.prop]) : 'not held') + '</td><td>' + (r.value != null ? H(r.unit) : '') + '</td><td>' + span(r) + '</td><td class="hint" style="white-space:normal">' + (r.borrowed ? '<b>Borrowed:</b> ' + H(r.borrowed) + '. ' : '') + H(r.source || '') + (r.note ? '. ' + H(r.note) : '') + '</td></tr>').join('') + '</table>'
-      + '<table class="q">' + [['Hot-wall limit', c.T_wg_limit == null ? 'none held' : kd('T', c.T_wg_limit, 0) + ' ' + ku('T'), c.T_wg_limit_basis], ['Melting', c.T_melt == null ? 'not held' : kd('T', c.T_melt, 0) + ' ' + ku('T'), c.T_melt_kind], ['Heat flux × thickness at first yield', c.yield_flux == null ? 'not held' : fmt(c.yield_flux / 1e3, 1) + ' kW/m', 'restrained flat wall, wall gradient alone: 2 (1 − ν) k σy / (E α)'], ['Oxygen', '', c.oxygen_note]].map(r => '<tr><td class="sy">' + H(r[0]) + '</td><td class="v">' + r[1] + '</td><td class="hint" style="white-space:normal">' + H(r[2] || '') + '</td></tr>').join('') + '</table>'
+      + '<table class="q"><tr class="gh"><th>Property</th><th style="text-align:right">At ' + kd('T', T, 0) + ' ' + ku('T') + '</th><th>Held, ' + ku('T') + '</th><th>Source</th></tr>'
+      + c.props.map(r => '<tr><td class="sy">' + H(r.label) + '</td><td class="v">' + (r.value != null ? fmt(r.value, DP[r.prop]) + unit(r) : r.T_lo == null ? 'not held' : 'beyond the data') + '</td><td>' + span(r) + '</td><td class="hint" style="white-space:normal">' + (r.borrowed ? '<b>Borrowed:</b> ' + H(r.borrowed) + '. ' : '') + H(r.source || '') + (r.note ? '. ' + H(r.note) : '') + '</td></tr>').join('') + '</table>'
+      + '<table class="q">' + [['Hot-wall limit', c.T_wg_limit == null ? 'none held' : kd('T', c.T_wg_limit, 0) + ' ' + ku('T'), c.T_wg_limit_basis], ['Melting', c.T_melt == null ? 'not held' : kd('T', c.T_melt, 0) + ' ' + ku('T'), c.T_melt_kind], ['Heat flux × thickness at first yield', c.yield_flux == null ? 'needs more data' : fmt(c.yield_flux / 1e3, 1) + ' kW/m', 'restrained flat wall, wall gradient alone: 2 (1 − ν) k σy / (E α)'], ['Oxygen', '', c.oxygen_note]].map(r => '<tr><td class="sy">' + H(r[0]) + '</td><td class="v">' + r[1] + '</td><td class="hint" style="white-space:normal">' + H(r[2] || '') + '</td></tr>').join('') + '</table>'
       + '<div class="act"><button class="bt sm def" id="matUse"' + (cur ? ' disabled' : '') + '>' + (cur ? 'In use' : 'Use this liner') + '</button><button class="bt sm" data-mcmpadd="liner:' + H(c.liner) + '">Add to the comparison</button></div>';
   }
   function compareBox(lib) {
