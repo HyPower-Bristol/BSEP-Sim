@@ -144,3 +144,27 @@ def test_cli_and_task_on_the_demo(tmp_path, capsys):
     cfg = type(cfg)(**{**cfg.model_dump(), "manifold_shape": dict(side_port=s["side_port"], side_end=s["side_end"], roughness=1e-5)})
     d = tier3.TASKS["manifold_shape"](cfg, {}, Ctx())
     assert any("spread target" in f and "ring roughness" not in f for f in d["flags"]) and any("above the 2 % target" in f for f in d["flags"])
+
+
+def test_gap_to_the_cfd_of_two_rings():
+    from bsep_sim.feed import manifold as F
+    d, gap = ROOT / "data/verification/manifold_ring", []
+    for ring, cfd, model in (("square", 0.027, 0.014), ("demo", 0.020, 0.006)):
+        flow = json.loads((d / f"cfd/{ring}_ring_medium_time.json").read_text(encoding="utf-8"))["flow_over_mean"]
+        case = next(c for c in json.loads((d / f"{ring}_ring_prediction.json").read_text(encoding="utf-8"))["cases"] if c["gamma"] == 0)["flow"]
+        a, b = max(flow) - min(flow), max(case) - min(case)
+        assert a == pytest.approx(cfd, abs=5e-4) and b == pytest.approx(model, abs=5e-4)
+        gap.append(a - b)
+    assert max(gap) == pytest.approx(F.CFD_GAP, abs=5e-4) and min(gap) > 0.01
+
+
+def test_a_target_the_cfd_gap_would_break_is_not_checked():
+    from bsep_sim.feed import manifold as F
+    from bsep_sim.feed.spec import ManifoldShape
+    from bsep_sim.server.compute import analyse_cooled
+    res = analyse_cooled(io.load(DEMO))[0]
+    tight = F.design(res, ManifoldShape(target=0.02, ports_max=1))
+    assert any(f.startswith("NOT CHECKED: the 2 % spread is met in this model only") for f in tight["flags"])
+    s = tight["shape"]
+    loose = F.design(res, ManifoldShape(target=0.04, side_port=s["side_port"], side_end=s["side_end"], ports=1))
+    assert not any("met in this model only" in f or f.startswith("MANIFOLD") for f in loose["flags"])
