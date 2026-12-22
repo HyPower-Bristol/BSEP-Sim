@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """BSEP-Sim/CAE round 5 (independent review 5): one test per fix where it can run without a browser."""
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -130,7 +131,8 @@ def test_altitude_chart_is_drawn_in_the_unit_of_its_axis():
     assert "np.linspace(0.0, 40e3" in inspect.getsource(sweeps.sweep_altitude)
     src = (ROOT / "bsep_sim/web/cae/js/stages.js").read_text(encoding="utf-8")
     call = next(line for line in src.splitlines() if "'#ch-alt', ta" in line)
-    series, swc = (src[src.index(a):src.index(b)] for a, b in (("function sweepSeries", "C.sweepSeries ="), ("swc(sel, t,", "\n  };\n\n  document.addEventListener")))
+    series = src[src.index("function sweepSeries"):src.index("C.sweepSeries =")]
+    swc = re.search(r"\n    swc\(.*?\n    \}", src, re.S)[0]
     code = """const isNum=v=>typeof v==='number',fmt=String,kd=(q,v)=>v,ku=()=>'',SCOL=['a'],engine={cfg:{name:'d'}},q=()=>({}),emptyMsg=()=>'',busyNote=()=>'',H=String;
 let got;const C={chart:(h,o)=>{got=o}};const ta={d:{axes:[{key:'alt'}],rows:[{alt:0,pc_bar:40,isp_amb_eff:1},{alt:40000,pc_bar:40,isp_amb_eff:2}],current:{alt:20000,isp_amb_eff:1.5}}};
 """ + series + "const o={" + swc + "};o.go=function(){" + call + "\n};o.go();console.log(JSON.stringify([got.series[0].x,got.marks[0].x,got.xlab]));"
