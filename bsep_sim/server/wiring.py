@@ -17,7 +17,8 @@ from fastapi import Request
 from bsep_sim.engine import analysis as an
 from bsep_sim.server import inputs
 
-UPLOAD_KINDS = {"contour": (".csv", ".dxf"), "hardware": (".yaml",)}
+UPLOAD_KINDS = {"contour": (".csv", ".dxf"), "hardware": (".yaml",), "stl": (".stl",)}
+KIND_MAX = {"stl": 400}                 # MB, 20 for the others
 HW_SUFFIX = ".hardware.yaml"
 ROOM_ONLY_NOTE = ("Conductivity for this condition is held at room temperature only (Wiedemann-Franz, or a single measured value): "
                   "it is used at every wall temperature, so hot-wall results for this alloy are screening values.")
@@ -199,8 +200,8 @@ def save_upload_kind(kind, name, data):
         raise inputs.InputError([dict(path="name", message="a " + " or ".join(UPLOAD_KINDS[kind]) + " file")])
     if not data:
         raise inputs.InputError([dict(path="body", message="the file is empty")])
-    if len(data) > 20 * 2 ** 20:
-        raise inputs.InputError([dict(path="body", message="larger than 20 MB")])
+    if len(data) > KIND_MAX.get(kind, 20) * 2 ** 20:
+        raise inputs.InputError([dict(path="body", message=f"larger than {KIND_MAX.get(kind, 20)} MB")])
     d = _upload_dir(kind)
     d.mkdir(parents=True, exist_ok=True)
     p = (d / base).resolve()

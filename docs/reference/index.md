@@ -61,6 +61,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep vehicle` | reads an OpenRocket or RASAero file |
 | `bsep apogee` | searches mixture ratio, chamber pressure and area ratio for the highest apogee |
 | `bsep cad` | printable parts with their mesh checks |
+| `bsep printcheck` | checks any STL file for printing: overhang, walls, gaps and trapped powder |
 | `bsep fire` | predicts a fire on fixed hardware |
 | `bsep envelope` | map of what the hardware allows |
 | `bsep plan` | test plan with expected readings and abort limits |

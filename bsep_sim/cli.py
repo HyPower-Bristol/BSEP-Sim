@@ -407,6 +407,8 @@ def parser():
     _add_inverse(sub)
     from bsep_sim.data.camera_cli import add_cli as _add_clip
     _add_clip(sub)
+    from bsep_sim.cad.stl_cli import add_cli as _add_printcheck
+    _add_printcheck(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
@@ -748,13 +750,15 @@ def main(argv=None):
             return EXIT_MODEL
     from bsep_sim.stand.cli import CMDS as _STAND
     from bsep_sim.data.inverse_cli import CMDS as _INVERSE
-    if a.cmd in _STAND or a.cmd in ("testdata", "asbuilt", "live", "clip") or a.cmd in _INVERSE:
+    if a.cmd in _STAND or a.cmd in ("testdata", "asbuilt", "live", "clip", "printcheck") or a.cmd in _INVERSE:
         if a.cmd == "testdata":
             from bsep_sim.data.daq_cli import cli_main as _stand
         elif a.cmd == "asbuilt":
             from bsep_sim.data.asbuilt_cli import cli_main as _stand
         elif a.cmd == "live":
             from bsep_sim.data.live_cli import cli_main as _stand
+        elif a.cmd == "printcheck":
+            from bsep_sim.cad.stl_cli import cli_main as _stand
         elif a.cmd == "clip":
             from bsep_sim.data.camera_cli import cli_main as _stand
         elif a.cmd in _INVERSE:

@@ -270,6 +270,25 @@ bsep cad CONFIG [options]
 | `--params FILE` | Write the parameter JSON the generator reads and stop (needs no toolchain) |  |
 | `--json FILE` | Write every result as JSON |  |
 
+### bsep printcheck
+
+Print check of any STL file: closed mesh, height, overhang, thinnest wall, narrowest gap and trapped powder.
+
+```bash
+bsep printcheck STL [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `STL` | STL file, binary or text | |
+| `--build +x\|-x\|+y\|-y\|+z\|-z` | Build direction in the file, plate at the low end. Write a negative one as --build=-z | `+z` |
+| `--unit mm\|cm\|m\|inch` | Unit of the file, which an STL does not hold (default mm) |  |
+| `--wall MM` | Thinnest wall the printer makes (default 0.8) |  |
+| `--gap MM` | Narrowest gap that powder leaves (default 1) |  |
+| `--overhang DEG` | Lowest angle from horizontal without support (default 45) |  |
+| `--height MM` | Build height of the printer (default 300) |  |
+| `--json FILE` | Write the whole result |  |
+
 ### bsep extension
 
 Nozzle extension, cut-back or swap on fixed hardware: thrust and Isp against altitude, separation, side loads, joint conditions, mass. Or a family of nozzles over altitude and Pc.

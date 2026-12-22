@@ -68,6 +68,7 @@
     '9.3': V('', 'sec-export', false, [['geo-export', 'CAD export']]),
     '9.4': V('', 'sec-mass', false, [['mass-volumes', 'Mass and volume']]),
     '9.5': V('', 'sec-freeze', false, [['frozen-copy', 'Frozen copy']]),
+    '9.7': V('', 'sec-stl', false, [['stl-check', 'Print check of a file']]),
     '10.1': V('', 'sec-veh', true, [['flight', 'Vehicle']]),
     '10.2': V('', 'sec-veh sec-flight', true, [['flight', 'Flight']]),
     '10.3': V('', 'sec-vehengine', true, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']]),

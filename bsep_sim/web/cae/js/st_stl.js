@@ -1,0 +1,40 @@
+// Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+// SPDX-License-Identifier: GPL-3.0-or-later
+"use strict";
+/* BSEP-Sim/CAE: the Check an STL card of the Make page: print check of a file of the user, from the 'stl_check' task (bsep_sim/cad/stl_check.py, docs/models/stl-check.md). */
+(function (C) {
+  const { q, H, GL, A, card } = C, mx = C.mx, UN = ['mm', 'cm', 'm', 'inch'], BU = ['+x', '-x', '+y', '-y', '+z', '-z'], LIM = [['min_wall', 'Thinnest wall', 'mm'], ['min_channel', 'Narrowest gap', 'mm'], ['overhang_deg', 'Overhang from', '°'], ['height', 'Build height', 'mm']];
+  const S = () => (A.stl = A.stl || { name: '', files: null, build: '+z', unit: 'mm', lim: {}, def: {}, msg: '' });
+  const MARK = { pass: ['pass', 'Pass'], fail: ['fail', 'Fail'], 'not checked': ['need', 'Not checked'], 'for information': ['idle', 'For information'] };
+  const params = () => { const s = S(), p = { name: s.name, build: s.build, unit: s.unit }; if (Object.keys(s.lim).length) p.limits = Object.assign({}, s.lim); return p; };
+  const opt = (l, c) => l.map(v => '<option' + (v === c ? ' selected' : '') + '>' + H(v) + '</option>').join('');
+  /* the result is of the file and the settings, whatever the design: it is kept here and not with the design's tasks */
+  const M = C.stlCard = {
+    html: () => card('sec-stl', 'stl-check', 'Check an STL', 'any part, before it goes to the printer', '<div id="slIn"></div><div id="slOut"></div>'),
+    async files() { const s = S(); s.files = []; try { const d = await engine.run('stl_files', {}); s.files = d.files; s.def = d.limits; } catch (e) { if (e.superseded) s.files = null; else s.msg = e.message; } this.draw(); },
+    draw() {
+      const i = q('#slIn'), o = q('#slOut'), s = S(); if (!i) return; if (!s.files) { this.files(); return; } const a = document.activeElement;
+      if (!(a && a.closest('#slIn') && a.tagName === 'INPUT')) i.innerHTML = '<div class="act"><button class="bt sm" id="slUp">Choose a file from this computer</button><input type="file" id="slFile" accept=".stl" hidden><label>Stored <select data-sl="name"><option value="">' + (s.files.length ? 'Choose' : 'none') + '</option>' + opt(s.files, s.name) + '</select></label></div>'
+        + '<div class="act"><label>Unit of the file <select data-sl="unit">' + opt(UN, s.unit) + '</select></label><label>Build direction <select data-sl="build">' + opt(BU, s.build) + '</select></label>' + LIM.map(l => '<label>' + l[1] + ' <input class="txt" style="width:48px;text-align:right" data-sl="' + l[0] + '" value="' + (s.lim[l[0]] == null ? '' : s.lim[l[0]]) + '" placeholder="' + (s.def[l[0]] == null ? '' : s.def[l[0]]) + '" aria-label="' + l[1] + '"> ' + l[2] + '</label>').join('')
+        + '<button class="bt sm def" id="slRun"' + (s.name && !s.busy ? '' : ' disabled') + '>Check</button></div>';
+      const d = s.d; if (s.busy) { o.innerHTML = C.progBox('stl_check', 'Print check'); return; } if (s.msg) { o.innerHTML = '<div class="banner bad">' + GL.fail + '<span>' + H(s.msg) + '</span></div>'; return; } if (!d) { o.innerHTML = ''; return; }
+      const n = k => d.checks.filter(c => c.state === k).length, f = n('fail'), u = n('not checked'), g = f ? 'fail' : u ? 'need' : 'pass';
+      o.innerHTML = (JSON.stringify(params()) === s.key ? '' : '<div class="hint">Inputs changed since this check</div>') + '<div class="banner' + (f ? ' bad' : g === 'pass' ? ' tm-frame' : '') + '">' + GL[g] + '<span><b>' + H(d.file) + '</b>: ' + (f ? f + (f > 1 ? ' checks fail' : ' check fails') + (u ? ', ' + u + ' not checked' : '') : u ? u + ' not checked' : 'every check passes') + '. ' + d.size.map(v => fmt(v, 1)).join(' x ') + ' mm in this direction' + (d.volume_mm3 == null ? '' : ', ' + fmt(d.volume_mm3 / 1e3, 2) + ' cm³') + '</span></div>'
+        + '<div class="tm-scroll" style="overflow-x:auto">' + mx.table(['Check', 'Value', 'Limit', 'Result'], d.checks.map(c => [H(c.name.charAt(0).toUpperCase() + c.name.slice(1)) + '<div class="hint">' + H(c.note) + '</div>', c.value === true ? 'yes' : c.value === false ? 'no' : c.value == null ? '-' : String(c.value), c.limit === true ? 'yes' : c.limit == null ? '' : String(c.limit), '<span class="tm-st">' + GL[MARK[c.state][0]] + ' ' + MARK[c.state][1] + '</span>'])) + '</div>'
+        + mx.table(['Build direction', 'Height, mm', 'Overhang, mm²'], d.builds.map(b => ({ cls: b.build === d.build ? 'sel' : '', cells: [b.build, fmt(b.height, 1), fmt(b.overhang_mm2, 1)] }))) + mx.flags(d.flags.concat(['The printer can still go wrong. Inspect the finished part']));
+    },
+    async run() {
+      const s = S(); if (!s.name || s.busy) return; const p = params(); s.busy = true; s.msg = ''; this.draw(); const job = C.jobStart('Print check, ' + s.name, 'make', () => engine.cancel('stl_check'), 'stl_check');
+      try { s.d = await engine.run('stl_check', p); s.key = JSON.stringify(p); C.jobEnd(job, 'Completed'); } catch (e) { s.d = null; s.msg = e.superseded ? '' : e.message; C.jobEnd(job, 'Aborted', s.msg); } s.busy = false; this.draw();
+    }
+  };
+  document.addEventListener('change', async e => {
+    if (e.target.id === 'slFile' && e.target.files[0]) {
+      const f = e.target.files[0], s = S(); s.msg = ''; s.d = null; q('#slOut').innerHTML = '<div class="hint">Reading ' + H(f.name) + '</div>';
+      try { const r = await fetch('/api/upload/stl?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'The file was not taken'); const n = String(j.name || j.path || '').split('/').pop(); s.files = null; s.name = n; s.d = null; await M.files(); M.run(); } catch (er) { s.msg = er.message; M.draw(); } return;
+    }
+    const k = e.target.dataset && e.target.dataset.sl; if (!k) return; const s = S(), v = e.target.value.trim(); if (k === 'name' || k === 'unit' || k === 'build') { s[k] = v; if (k === 'name') { s.d = null; s.msg = ''; } M.draw(); return; }
+    const x = num(v), ok = v === '' || (isNum(x) && x > 0); e.target.classList.toggle('bad', !ok); if (!ok) return; if (v === '') delete s.lim[k]; else s.lim[k] = x;
+  });
+  document.addEventListener('click', e => { if (e.target.closest('#slUp')) q('#slFile').click(); if (e.target.closest('#slRun') && !document.querySelector('#slIn .bad')) M.run(); });
+})(CAE);
