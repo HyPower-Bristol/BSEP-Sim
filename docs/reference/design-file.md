@@ -330,10 +330,19 @@ Material tables and what the stress checks need. See [Structure](../guide/struct
 | `structures.flange.bolt_uts` | Bolt ultimate tensile strength, Pa |  | **Needed** |
 | `structures.flange.gasket_load` | Seal compression load, N (0 for a self-energising O-ring). Blank: the bolts read NOT CHECKED |  |  |
 | `structures.flange.preload_stress` | Bolt preload stress, Pa (for the separation margin) |  |  |
-| `structures.injector_plate.radius` | Clamped radius, m |  | **Needed** |
+| `structures.injector_plate.radius` | Radius to the edge that holds it, m |  | **Needed** |
 | `structures.injector_plate.thickness` | Thickness | m | **Needed** |
 | `structures.injector_plate.T` | Plate temperature for the allowables, K. Blank: shown at T_start, reads NOT CHECKED |  |  |
 | `structures.injector_plate.material` | Plate material condition. Blank: shown for the liner's, reads NOT CHECKED: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
+| `structures.injector_plate.edge` | How the edge is held. Blank: the worse of the two: `clamped`, `simple` |  |  |
+| `structures.injector_plate.ligament_efficiency` | Share of metal between the holes, (pitch - hole) / pitch. Blank: from the element layout |  |  |
+| `structures.injector_plate.behind` | Propellant behind the plate. Blank: the one at the higher delivery pressure: `ox`, `fuel` |  |  |
+| `structures.injector_dome.radius` | Inner radius at the rim, m |  | **Needed** |
+| `structures.injector_dome.thickness` | Layer thickness. Wall thickness | m | **Needed** |
+| `structures.injector_dome.height` | Channel height. Inner height, m: the radius for a hemisphere, half of it for a 2:1 head. Blank: a flat plate | m |  |
+| `structures.injector_dome.T` | Wall temperature for the allowables, K. Blank: shown at T_start, reads NOT CHECKED |  |  |
+| `structures.injector_dome.material` | Material condition. Blank: shown for the liner's, reads NOT CHECKED: `IN718`, `IN718_wrought_Haynes`, `AlSi10Mg_LPBF_asbuilt_0deg`, `AlSi10Mg_LPBF_asbuilt_90deg`, `AlSi10Mg_LPBF_annealed500C`, `AlSi10Mg_LPBF_stressrelief270C_RT`, `CuCrZr_LPBF_asbuilt_RT`, `CuCrZr_LPBF_solution_aged_RT`, `CuCrZr_LPBF_direct_aged_RT`, `CuCrZr_wrought_SAA`, `GRCop42_LPBF_HIP`, `GRCop84_wrought`, `Haynes282_wrought_twostepaged`, `Haynes230_wrought_solutionannealed`, `OFHC_wrought`, `OFHC_annealed`, `NARloyZ_wrought_STA`, `GRCop42_wrought_extruded`, `GRCop84_HIP_powder`, `AlSi10Mg_LPBF_stressrelief350C` |  |  |
+| `structures.injector_dome.behind` | Propellant in the dome. Blank: the one at the higher delivery pressure: `ox`, `fuel` |  |  |
 
 ## `film`
 

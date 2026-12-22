@@ -49,7 +49,7 @@
     '6.4': V('n', 'sec-sweeps', false, [['injector', 'Injector']]),
     '6.5': V('', 'sec-orifice', false, [['orifice-tool', 'Plain orifice']]),
     '6.6': V('tp cone rec tol', 'sec-sheets', false, [['injector-coax', 'Coaxial sheets']]),
-    '6.7': V('n rec pw plt pld', 'sec-face', false, [['injector-layout', 'Face layout']]),
+    '6.7': V('n rec pw plt pld', 'sec-face sec-plate', false, [['injector-layout', 'Face layout'], ['injector-plate', 'Face plate and dome']]),
     '6.8': V('n dpf dpo', 'sec-cstar', false, [['injector-cstar', 'c* efficiency']]),
     '6.9': V('n', 'sec-wallgas', false, [['injector-wall', 'Gas at the wall']]),
     '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', true, [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']]),

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 
+from bsep_sim.injector import plate
 from bsep_sim.structures import chamber_wall as cw
 
 PASS, FAIL, NOT = "PASS", "FAIL", "NOT CHECKED"
@@ -261,13 +262,7 @@ def checklist(o, res):
         rows.append(_margin("Flange stays closed at proof pressure", f["separation"], "joints", blank=gone))
     else:
         rows += [_row(n, NOT, group="joints", why="needs structures.flange") for n in ("Flange bolts at proof and burst", "Flange stays closed at proof pressure")]
-    ip = o["joints"].get("injector_plate")
-    if ip is None:
-        rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why="needs structures.injector_plate"))
-    elif ip["MS"] is None:
-        rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why=ip["why"]))
-    else:
-        rows.append(_margin("Injector plate at proof pressure", ip["MS"], "joints", ip["beyond"], ip["blank"]))
+    rows += plate.rows(o["joints"])
     bare = uncooled(res)
     if bare:
         rows.append(_row("Wall outside the cooling jacket", NOT, group="wall", why="no check covers x " + ", ".join(f"{a * 1e3:.0f} to {b * 1e3:.0f} mm" for a, b in bare)))
@@ -370,6 +365,7 @@ def print_cli(o):
     for r in o["load_split"]["rows"]:
         print(f"  {r['member']:9s} {r['governs']:11s} {r['x'] * 1e3:6.1f} {r['T']:5.0f} {r['pm'] / 1e6:9.1f} {r['pb'] / 1e6:8.1f} {r['gradient'] / 1e6:9.1f} "
               f"{r['restraint'] / 1e6:10.1f} {r['sy'] / 1e6:6.0f} {r['primary_use']:14.3f} {r['range_use']:12.3f}  {REGIONS[r['region']]}")
+    plate.print_cli({k: o["joints"][k] for k in plate.NAMES if k in o["joints"]})
     print("\nwall thickness, mm")
     for r in o["sizing"]:
         given = "not given" if r["given"] is None else f"{r['given'] * 1e3:.2f}"

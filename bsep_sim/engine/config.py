@@ -343,11 +343,30 @@ class Flange(_M):
 
 
 class InjectorPlate(_M):
-    """Clamped circular injector face plate under the propellant dome pressure (survival.clamped_plate)."""
-    radius: float = Field(gt=0, description="clamped radius, m")
+    """Flat circular injector face plate under feed pressure (injector.plate)."""
+    radius: float = Field(gt=0, description="radius to the edge that holds it, m")
     thickness: float = Field(gt=0, description="m")
     T: float | None = Field(None, gt=0, description="plate temperature for the allowables, K. Blank: shown at T_start, reads NOT CHECKED")
     material: Literal[LINERS] | None = Field(None, description="plate material condition. Blank: shown for the liner's, reads NOT CHECKED")
+    edge: Literal["clamped", "simple"] | None = Field(None, description="how the edge is held. Blank: the worse of the two")
+    ligament_efficiency: float | None = Field(None, gt=0, le=1, description="share of metal between the holes, (pitch - hole) / pitch. Blank: from the element layout")
+    behind: Literal["ox", "fuel"] | None = Field(None, description="propellant behind the plate. Blank: the one at the higher delivery pressure")
+
+
+class InjectorDome(_M):
+    """Propellant dome over the back of the injector, flat or half an ellipsoid (injector.plate)."""
+    radius: float = Field(gt=0, description="inner radius at the rim, m")
+    thickness: float = Field(gt=0, description="wall thickness, m")
+    height: float | None = Field(None, gt=0, description="inner height, m: the radius for a hemisphere, half of it for a 2:1 head. Blank: a flat plate")
+    T: float | None = Field(None, gt=0, description="wall temperature for the allowables, K. Blank: shown at T_start, reads NOT CHECKED")
+    material: Literal[LINERS] | None = Field(None, description="material condition. Blank: shown for the liner's, reads NOT CHECKED")
+    behind: Literal["ox", "fuel"] | None = Field(None, description="propellant in the dome. Blank: the one at the higher delivery pressure")
+
+    @model_validator(mode="after")
+    def _shape(self):
+        if self.height is not None and self.height > self.radius * (1 + 1e-9):
+            raise ValueError("injector_dome.height: at most the radius, which is a hemisphere")
+        return self
 
 
 class Structures(_M):
@@ -376,6 +395,7 @@ class Structures(_M):
     header_wall: float | None = Field(None, gt=0, description="inlet/outlet header wall thickness, m (needs cooling.manifold)")
     flange: "Flange | None" = None
     injector_plate: "InjectorPlate | None" = None
+    injector_dome: "InjectorDome | None" = None
 
 
 class Feed(_M):

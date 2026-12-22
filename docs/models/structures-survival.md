@@ -136,13 +136,9 @@ If the wall and the fuel come to the same temperature after cut-off, the fuel wa
 Two optional blocks add simple checks.
 
 - `structures.flange` shares the pressure load and the gasket load over the bolts and compares them with their proof and tensile strength.
-- `structures.injector_plate` treats the plate as a flat disc clamped at its edge, with
+- `structures.injector_plate` and `structures.injector_dome` are on [their own page](injector-plate.md).
 
-\[
-\sigma_{edge} = \frac{3 p a^2}{4 t^2}, \qquad \sigma_{centre} = \frac{3 (1 + \nu) p a^2}{8 t^2} \tag{4}
-\]
-
-Heat, seal compression and domes are not part of either.
+Seal compression is not part of the flange check.
 
 ## Symbols
 

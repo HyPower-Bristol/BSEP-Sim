@@ -114,6 +114,7 @@ injector/layout.py,test_injector_coax_swirl.py,injector-layout.md,test:tests/tes
 injector/n2o.py,test_injector_n2o.py,injector-n2o.md,test:tests/test_injector_n2o.py::test_hem_matches_hand_calc_independent_route,alpha
 injector/orifice.py,test_propellants.py,injector-n2o.md,,alpha
 injector/plain_orifice.py,test_injector_plain_orifice.py,injector-orifice.md,test:tests/test_injector_plain_orifice.py::test_huzel_and_huang_sample_calculation_4_8,
+injector/plate.py,test_injector_plate.py,injector-plate.md,test:tests/test_injector_plate.py::test_demo_plate_by_hand,
 injector/spray.py,test_injector_spray.py,injector-spray.md,test:tests/test_injector_spray.py::test_momentum_ratio_of_the_printed_examples,
 injector/swirl.py,test_injector_swirl.py,injector-swirl.md,test:tests/test_injector_swirl.py::test_kenny_bazarov_prediction_reproduced,alpha
 injector/types.py,test_injector_types.py,injector-types.md,no-numbers,

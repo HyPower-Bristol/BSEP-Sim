@@ -221,6 +221,7 @@
         : card('sec-spray', 'injector-friction', 'Spray cone and film', 'inner sheet and outer sheet at the exit plane', '<div id="injDraw"></div><div id="injSpray"></div><div id="injJets"></div>');
       const coax = k === 'orifice' ? '' : (typed() ? '' : card('sec-sheets', 'injector-coax', 'Sheets and recess', 'where the two sheets meet, cone angles, tolerance and pressure drop', '<div id="injSheets"></div>'))
         + card('sec-face', 'injector-layout', 'Face layout', 'element positions, clearances and what cannot be built', '<div id="injFaceDraw"></div><div id="injFace"></div>')
+        + card('sec-plate', 'injector-plate', 'Face plate and dome', 'stress under feed pressure, unvalidated', C.injPlateCard())
         + card('sec-wallgas', 'injector-wall', 'Gas at the wall', 'mixture ratio of the outer ring and what it does to the wall', '<div id="injWallGas"></div>');
       return skeleton(els + spray + coax
         + (k === 'swirl' || k === 'orifice' ? card('sec-cstar', 'injector-cstar', '<span class="i">c</span>* efficiency', 'the input against reported values and the prediction', '<div id="injCstar"></div>') : '')
@@ -243,6 +244,7 @@
       this.chug(t1, k); this.cstar(); this.trade(t1); this.cold(); this.coldTest(); this.scan();
     },
     fill(d, k, p, busy) {
+      C.injPlateFill();
       const fl = d.fluids, f1 = T1_().feed;
       if (k === 'orifice') {
         q('#injTbl').innerHTML = mx.table(['Circuit', 'Holes', 'Hole ' + mx.umm(), 'Area mm²', 'C<sub>d</sub>', 'G kg/(m² s)', SY.dp + ' ' + ku('P'), SY.md + ' g/s'], d.elements.map(e => [H(e.circuit), e.n_holes, mx.mm(e.d_hole_mm, 3), fmt(e.A_total_mm2, 2), fmt(e.Cd, 2), fmt(e.G_kg_m2s, 0), kd('P', e.dp_design_bar * 1e5, 2), fmt(e.mdot * 1e3, 1)]));

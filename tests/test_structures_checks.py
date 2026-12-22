@@ -153,7 +153,8 @@ JACKET = ["Maximum expected pressure covers the running jacket", "Jacket and clo
 BUCKLING = ["Liner buckling between the ribs", "Liner buckling as a ring held by the ribs"]
 WALL = ["Collapse of the wall while firing, pressure stress", "Shakedown, thermal and pressure stress", "Ratcheting, Bree diagram"]
 MANIFOLD = ["Inlet manifold at proof and burst", "Outlet manifold at proof and burst"]
-JOINTS = ["Flange bolts at proof and burst", "Flange stays closed at proof pressure", "Injector plate at proof pressure"]
+JOINTS = ["Flange bolts at proof and burst", "Flange stays closed at proof pressure", "Injector plate at proof pressure", "Injector plate at burst pressure", "Propellant dome at proof pressure",
+          "Propellant dome at burst pressure"]
 FACTORS = "Proof and burst factors"
 LCF, SURGE = "Low-cycle fatigue", "Pressure surge when a valve closes"
 FLANGE = dict(seal_diameter=0.08, n_bolts=12, bolt_stress_area=20.1e-6, bolt_proof_strength=640e6, bolt_uts=800e6)
@@ -202,7 +203,7 @@ def test_flange_needs_its_seal_load_and_preload():
 
 
 def test_injector_plate_needs_its_temperature_and_material():
-    plate = dict(radius=0.035, thickness=4e-3)
+    plate = dict(radius=0.035, thickness=4e-3, edge="clamped", ligament_efficiency=1.0)
     for given in ({}, dict(T=600.0), dict(material="IN718")):
         o = _run(injector_plate=dict(plate, **given)).survival
         assert _status(o)[JOINTS[2]] == ck.NOT and "not given" in _why(o, JOINTS[2])

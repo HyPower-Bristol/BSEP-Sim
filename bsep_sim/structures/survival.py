@@ -70,6 +70,7 @@ from . import checks
 from . import rupture
 from . import creep as cr
 from . import printed as pr
+from bsep_sim.injector import plate
 
 STANDARD = "NASA JSC 65828 Rev. A (2011), Table 3.3.1.6-1"
 FACTORS = {"component": (1.5, 2.5), "line_small": (1.5, 4.0), "vessel": (1.5, 2.0)}   # (proof, burst) x MDP
@@ -556,18 +557,7 @@ def assess(res):
         over = math.inf if f.preload_stress is None else f.bolt_proof_strength / f.preload_stress - 1.0        # tightened past the proof strength
         out["joints"]["flange"] = dict(MS=over if over < 0 else min(at["proof"]["MS_proof"], at["burst"]["MS_uts"]), overtightened=over < 0, separation=at["proof"]["separation_margin"],
                                        blank=[] if f.gasket_load is not None else ["structures.flange.gasket_load"])
-    if s.injector_plate is not None:
-        ip = s.injector_plate
-        Tpl = ip.T if ip.T is not None else T0
-        P.take()
-        blank = [f"structures.injector_plate.{k}" for k in ("T", "material") if getattr(ip, k) is None]
-        try:
-            Pl = P if ip.material in (None, cfg.liner) else Props(cfg.model_copy(update=dict(liner=ip.material)))
-            plate = {k: clamped_plate(q * meop, ip.radius, ip.thickness, Pl.E(Tpl), Pl.nu(Tpl), Pl.Sy(Tpl)) for k, q in dict(meop=1.0, proof=f_pr).items()}
-            out["optional"]["injector_plate"] = plate["meop"]
-            out["joints"]["injector_plate"] = dict(MS=plate["proof"]["MS_yield"], beyond=Pl.take(), blank=blank)
-        except ValueError as e:                                 # a plate material without strength data must not stop the other checks
-            out["joints"]["injector_plate"] = dict(MS=None, beyond=[], blank=blank, why=str(e))
+    out["joints"].update(plate.assess(res, (f_pr, f_bu), T0))
     out["props_held_above_table"] = P.held_above
     P.take()
     out["load_split"] = checks.load_split(secs, P, p_amb, T0)

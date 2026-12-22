@@ -164,6 +164,7 @@ const WIKIMAP = {
   'injector-jets': ['models/injector-spray/#equations', 'Injection velocity, momentum ratio and spray angle of the sized injector.'],
   'injector-coax': ['models/injector-coax-swirl/#equations', 'Where the two sheets meet, their cone angles, the effect of tolerance and the chugging margin.'],
   'injector-layout': ['models/injector-layout/#checks', 'Element positions on the face and the checks that decide whether the layout can be built.'],
+  'injector-plate': ['models/injector-plate/#face-plate', 'Stress in the injector face plate and the propellant dome under feed pressure, against yield at proof and tensile strength at burst.'],
   'injector-cstar': ['models/injector-cstar-link/#what-is-compared', 'The c* efficiency input beside reported values for the element type, the mixing it needs and the prediction with its failed engine test.'],
   'injector-wall': ['models/injector-wall-mixture/#the-model', 'Mixture ratio and temperature of the gas at the chamber wall, from the outer ring of elements. Held test against zoned injectors.'],
   'injector-types': ['models/injector-types/#sizing', 'Impinging, showerhead, shear coaxial, single swirl, simplex swirl and pintle elements: sizing, mixing and spray relations with their limits.'],

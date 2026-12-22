@@ -203,6 +203,7 @@ nav:
           - Coaxial swirl sheets: models/injector-coax-swirl.md
           - Jets and spray angle: models/injector-spray.md
           - Face layout: models/injector-layout.md
+          - Face plate and dome: models/injector-plate.md
           - Finished injectors and output: models/injector-geometry.md
           - Plain orifices, any fluid: models/injector-orifice.md
           - Orifices and N2O two-phase flow: models/injector-n2o.md
