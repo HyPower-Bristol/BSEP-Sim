@@ -140,3 +140,34 @@ def test_the_live_server_accepts_a_face_plate():
     assert compute.tier1(on)["perf"] == compute.tier1(off)["perf"]
     assert tier3.TASKS["stability"](on, {}, Ctx()).keys() == tier3.TASKS["stability"](off, {}, Ctx()).keys()
     assert app._export_geometry(on, "json", "contour")
+
+
+def _demo_with_plate():
+    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d["injector_face"] = dict(thickness=4e-3, gallery_height=4e-3)
+    return d
+
+
+def test_the_fixes_task_evaluates_a_design_with_a_face_plate():
+    from bsep_sim.server import tier3
+
+    class Ctx:
+        def progress(self, *a):
+            pass
+        own_progress = check = progress
+    r = tier3.TASKS["fixes"](EngineConfig.model_validate(_demo_with_plate()), dict(target=dict(metric="T_wg_max_K", op="<=", limit=900.0)), Ctx())
+    assert r["now"] > 900.0 and any("per10" in x for x in r["rows"]), r
+
+
+@pytest.mark.parametrize("cooled", [True, False])
+def test_off_design_runs_a_design_with_a_face_plate(cooled):
+    from bsep_sim.engine import hardware
+    from bsep_sim.engine.offdesign import FireSetting, predict_fire
+    d = _demo_with_plate()
+    if cooled:
+        d["cooling"][0]["n_stations"] = 40
+    else:
+        d["cooling"] = None
+    p, q = (predict_fire(hardware.freeze(EngineConfig.model_validate(c)), FireSetting(pc=35e5, of=1.3), fast=True, suggest_backpressure=False) for c in (d, dict(d, injector_face=None)))
+    assert p.status != "infeasible", p.infeasible
+    assert p.status == q.status and p.performance == q.performance
