@@ -4,7 +4,7 @@ name: cad
 
 on:
   push:
-    paths: ["bsep_sim/cad/**", "tests/test_cad.py", ".github/workflows/cad.yml"]
+    paths: ["bsep_sim/cad/**", "tests/test_cad*.py", "bsep_sim/injector/geometry.py", ".github/workflows/cad.yml"]
   workflow_dispatch:
 
 permissions:
@@ -37,12 +37,19 @@ jobs:
       - name: Download PicoGK and compile the generator (the tests skip the builds without it)
         run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part plate --voxel 0.4
       - name: CAD tests with real builds, three times
-        run: for i in 1 2 3; do python -m pytest -q tests/test_cad.py -rs | tee out.txt; [ ${PIPESTATUS[0]} -eq 0 ] || exit 1; if grep -q SKIPPED out.txt; then echo 'a CAD test was skipped'; exit 1; fi; done
+        run: for i in 1 2 3; do python -m pytest -q tests/test_cad.py tests/test_cad_injector.py -rs | tee out.txt; [ ${PIPESTATUS[0]} -eq 0 ] || exit 1; if grep -q SKIPPED out.txt; then echo 'a CAD test was skipped'; exit 1; fi; done
       - name: Every part of the demo engine at its default voxel size
         run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part all --json parts.json
+      - name: Injector plates of the example at their default voxel size
+        run: python -m bsep_sim.cli cad configs/example_3kN_40bar_injector_cad.yaml --part injector_face injector_posts --json injector.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: demo-parts-checks
-          path: parts.json
+          name: demo-parts
+          path: |
+            parts.json
+            injector.json
+            ${{ github.workspace }}/../picogk-build/out/**/result.json
+            ${{ github.workspace }}/../picogk-build/out/**/preview.mesh
           if-no-files-found: ignore
+          retention-days: 14

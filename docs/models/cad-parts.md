@@ -27,7 +27,7 @@ The page says which of these is missing and what to install. The rest of the app
 | Head manifold | 0.2 | ring that collects the coolant at the injector end, with its bore through the flange |
 | Inlet manifold | 0.2 | ring that feeds the channels at the nozzle end, with the inlet boss |
 | Flange | 0.15 | disc, piston bore, bolt circle, coolant outlet and the lower ends of the channels |
-| Injector base, mid and top plates | 0.1 | machined plates for swirl elements |
+| Injector face plate, LOx post plate | 0.1 | initial design of a coaxial swirl injector, from the [structured injector output](injector-geometry.md) |
 | Engine assembly | 0.25 | the printed bodies carved together |
 
 Each part builds on its own from the design. A result is kept for that exact design, voxel size and generator version, so opening the page again shows it without a new build. Any change to a parameter that the drawing uses gives a new build.
@@ -57,7 +57,7 @@ On the 3 kN example the `liner` style leaves 39.5 mm of the hot wall without rib
 
 Sizes the design does not carry, such as the flange thickness and the bolt size, are in `DEFAULTS` in `bsep_sim/cad/params.py`, each with its source.
 
-A design is refused, with the reason on the page, when it has no `cooling` block, no closeout thickness, more than one cooling circuit, a layout other than `single`, or a jacket that does not run from the injector to the exit. A design without a swirl `injector` block, or whose elements do not fit the bore, builds every part except the injector plates.
+A design is refused, with the reason on the page, when it has no `cooling` block, no closeout thickness, more than one cooling circuit, a layout other than `single`, or a jacket that does not run from the injector to the exit. A design whose injector plates cannot be drawn builds every other part, and the page gives the reason.
 
 ## Checks
 
@@ -94,6 +94,43 @@ A mesh can be watertight and still leak, because its surface simply carries on t
 
 Lengths are in mm with z = 0 at the injector face, rising toward the exit. Where a channel divides in two, each stretch stops 1.5 mm short of the change.
 
+## Injector plates
+
+The two plates are an initial design. They are drawn from the `geometry` block of the injector output and from no other source, so a finished injector given under `injector.external` is drawn the same way. `configs/example_3kN_40bar_injector_cad.yaml` has every size that is needed.
+
+| Plate | Content |
+|---|---|
+| Face plate | fuel nozzles, swirl chambers and inlets, the fuel manifold (open at the back), seal grooves in the hot face, port bores |
+| LOx post plate | posts that pass through the face plate, LOx nozzles, swirl chambers and inlets, the LOx manifold (open at the back), port bores |
+
+Sizes the block does not carry follow these rules.
+
+| Size | Rule |
+|---|---|
+| Swirl chamber length | 2 inlet hole diameters, with the inlets at the closed end |
+| Step from swirl chamber to nozzle | 45 degree cone, above the nozzle length of the block |
+| Body round an element | the body circle of the [layout checks](injector-layout.md), so each inlet has the length in the block |
+| Gap round a post in the face plate | 0.05 mm on the radius |
+| Manifold radius | outermost element body plus 2 fuel inlet diameters |
+| Wall round a port, roof over the LOx swirl chamber | the smallest web of the layout |
+| Direction of the inlets | the first inlet of each element lies on the radius through the element, and both stages swirl the same way |
+
+The plates are refused when a size is missing, when a layout check fails, or when one of these gaps is too small.
+
+| Gap | Least value |
+|---|---|
+| Roof over the fuel swirl chamber, land outside the manifolds, metal between the two manifolds, metal between the fuel manifold and the hot face | smallest web |
+| LOx nozzle against the face plate: the swirl chamber is wider than the post, so the nozzle must reach the back of the face plate | 0 mm |
+| Seal groove to the chamber bore, the plate edge and the fuel manifold | smallest web |
+| Igniter and pressure passages to each seal groove and to each other | smallest web |
+| Flow width between elements, and between an element and the wall round a port | 1 fuel inlet diameter |
+
+The sized injector of the 3 kN example fails the second row with a 12 mm face plate. Its LOx nozzle is 9.36 mm long and needs 11.0 mm.
+
+On the mesh, the narrowest nozzle bore, inlet hole and port bore are measured and compared with the block, and each port is checked for metal all round it at every 0.5 mm of height.
+
+Not drawn, because the block does not describe them: the feeds into the manifolds, the cover over the LOx manifold, bolts, a seal between the two plates, the fit to the chamber flange, and port threads. Without the seal and the cover the plates are not ready to make.
+
 ## Command line
 
 | Command | What it does |
@@ -126,6 +163,8 @@ For the 3 kN example, with 24 channels 2.0 mm by 2.0 mm at 30 degrees, a horizon
 `test_surface_stl_volumes_match_the_hand_integrals` compares the three surface files with integrals along the contour: `pi r^2` for the gas, `2 pi (r t + t^2 / 2q)` along the wall for the liner, and channel count x normal width x height / cos(helix at mid depth) for the coolant. They agree within 0.01 %, 0.2 % and 0.5 %.
 
 `test_bare_hot_wall_is_flagged_where_ribs_or_coolant_are_missing` and `test_raster_volume_and_a_leak_that_a_watertight_check_misses` use hand-made shapes with a known fault. The real builds run on a Mac runner in the `cad` workflow.
+
+`test_built_plate_matches_the_block_and_the_hand_volume` compares each injector plate with a volume worked out from discs, cones and cylinders, within 0.3 %.
 
 ## Not done
 

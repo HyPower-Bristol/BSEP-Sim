@@ -206,8 +206,8 @@ def test_missing_injector_refuses_the_plates_only():
     cfg = EngineConfig.model_validate(d)
     P = params.build_params(cfg)
     assert P["injector"] is None and P["parts"]["head_ring"]["area"] > 0
-    with pytest.raises(params.CadInputError, match="no swirl injector block"):
-        tree.build_node(cfg, "injector_base")
+    with pytest.raises(params.CadInputError, match="no injector block"):
+        tree.build_node(cfg, "injector_face")
 
 
 # ---- the PicoGK build itself (needs .NET 9 and the PicoGK package) --------------------------------------------------------------------------------------------

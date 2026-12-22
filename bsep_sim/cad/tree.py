@@ -11,6 +11,7 @@ a node's `needs` lists what its own build assumes about the others (shared param
                     exit_ring     inlet manifold at the nozzle end (feeds every channel), inclined tapped inlet boss
                     flange        chamber flange: disc, piston bore, bolt circle, outlet bore
                     assembly      the five bodies above carved together
+  injector          face, posts   two machined plates of a coaxial swirl injector, an initial design from the injector output (injector.py)
 The compiled kernel goes to BSEP_CAD_BUILD (default ~/picogk-builds/bsep). Full-resolution meshes and their result JSON go to
 BSEP_CAD_OUT (default: the "out" folder inside the build directory), under the size limit of cache.py.
 """
@@ -29,6 +30,7 @@ from bsep_sim.cad import build as _build
 from bsep_sim.cad import cache as _cache
 from bsep_sim.cad import checks as _checks
 from bsep_sim.cad import flow as _flow
+from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import params as _params
 
 OUT = Path(os.environ.get("BSEP_CAD_OUT") or _build.BUILD / "out")
@@ -56,9 +58,8 @@ NODES = [
     Node("head_ring", "engine", "Head manifold", "head_ring", 0.2, "outlet ring at the injector end and its bore through the flange", support=("flange", "jacket_chamber")),
     Node("exit_ring", "engine", "Inlet manifold", "exit_ring", 0.2, "inlet ring at the nozzle end and the inclined tapped boss", support=("jacket_nozzle",)),
     Node("flange", "engine", "Flange", "flange", 0.15, "chamber flange: disc, piston bore, bolt circle, outlet bore"),
-    Node("injector_base", "injector", "Injector base plate", "injector_base", 0.1, "machined 316L plate, E4 heritage design (Injector.cs)", machined=True),
-    Node("injector_mid", "injector", "Injector mid plate", "injector_mid", 0.1, "machined 316L plate, E4 heritage design", machined=True),
-    Node("injector_top", "injector", "Injector top plate", "injector_top", 0.1, "machined 316L plate, E4 heritage design", machined=True),
+    Node("injector_face", "injector", "Injector face plate", "injector_face", 0.1, "initial design: fuel swirl stages, fuel manifold, seal grooves and ports, drawn from the injector output", machined=True),
+    Node("injector_posts", "injector", "LOx post plate", "injector_posts", 0.1, "initial design: LOx posts, swirl stages and manifold, drawn from the injector output", machined=True),
     Node("assembly", "engine", "Engine assembly", "assembly", 0.25, "all printed bodies carved together; height and fit checks"),
 ]
 BY_NAME = {n.name: n for n in NODES}
@@ -67,7 +68,7 @@ BY_NAME = {n.name: n for n in NODES}
 def tree():
     """The tree as plain data for the UI."""
     return dict(version=_params.VERSION, nodes=[dict(name=n.name, group=n.group, label=n.label, voxel_mm=n.voxel, what=n.what) for n in NODES],
-                groups=[dict(name="simple", label="Simple parts"), dict(name="engine", label="Engine"), dict(name="injector", label="Injector plates")])
+                groups=[dict(name="simple", label="Simple parts"), dict(name="engine", label="Engine"), dict(name="injector", label="Injector, initial design")])
 
 
 def _stamp(cfg_name, phash, node, voxel, window):
@@ -278,6 +279,12 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
         ctx and ctx.progress(0.97, "following the coolant space")
         more, out["coolant"] = coolant_rows(P, rep["stl"])
         rows += more
+        out["checks"] += rows
+        out["ok"] = out["ok"] and all(c["ok"] for c in rows)
+    if node.group == "injector":
+        ctx and ctx.progress(0.9, "bores and ports on the mesh")
+        rows = _injector.rows(P["injector"], node.kind, rep["stl"], voxel)
+        out["status"] = P["injector"]["status"]
         out["checks"] += rows
         out["ok"] = out["ok"] and all(c["ok"] for c in rows)
     wr = wall_row(P, node)

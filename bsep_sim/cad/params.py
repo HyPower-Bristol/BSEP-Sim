@@ -25,6 +25,8 @@ import numpy as np
 import yaml
 from shapely.geometry import Polygon, box
 
+from bsep_sim.cad import injector as _injector
+
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 1
 DZ = 0.05                        # mm, table step along the axis
@@ -362,48 +364,6 @@ def exit_ports(ring_, tab, zc0, p):
                                                                 dir=[round(float(v), 4) for v in d], plug=[round(float(v), 4) for v in A(0.6 * sTap)], axis=[round(float(v), 4) for v in d], angle_deg=p["inlet_deg"], beta_deg=p["port_beta"], boss_R=Rb))
 
 
-def injector_legacy(cfgo, tab, flange, p, res, pas_r):
-    """Injector stack (base, mid, top plate; machined 316L as E4) in the structure the injector classes read (Injector.cs).
-    Element sizes: bsep_sim.injector.design.size on the analysed result (friction-resized elements when the config asks for them, n_el from the config);
-    layout and plate heights: E4 INJ s5-s14 ratios, ASSUMPTION where noted in docs."""
-    from bsep_sim.injector import design as inj_design
-    n_el = int(cfgo.injector.n_elements)
-    t_post = float(cfgo.injector.t_post) * 1e3
-    d = inj_design.size(res, inj=cfgo.injector)
-    rows = {r["circuit"]: r for r in (d["resized"] or d["elements"])}
-
-    def row(c):
-        r = rows[c]
-        return dict(R_n=float(r["R_n_mm"]), R_in=float(r["R_in_mm"]), r_in=float(r["r_in_mm"]), n_in=int(r["n_inlets"]), A=float(r["A"]),
-                    CdA_mm2=float(r["CdA_friction_mm2"]), film_mm=float(r["film_mm"]))
-    lox, ipa = row("LOx (inner)"), row("fuel (outer)")
-    lox.update(R_vc=lox["R_in"] + lox["r_in"], l_in=float(rows["LOx (inner)"]["l_in_mm"]), l_n=float(rows["LOx (inner)"]["l_n_mm"]))
-    ipa.update(R_vc=ipa["R_in"] + ipa["r_in"], l_in=float(rows["fuel (outer)"]["l_in_mm"]), l_n=float(rows["fuel (outer)"]["l_n_mm"]))
-    r_c = float(tab["r"][0])
-    island = ipa["R_vc"] + 0.8                     # radius of the wall round one element (Stack.IslandR)
-    pcd_r = 0.0 if n_el == 1 else max(22.0 / 59.8 * r_c, (island + 0.25) / math.sin(math.pi / n_el))      # E4 INJ s14: 44 mm PCD in a 119.6 mm bore, opened until the elements clear each other
-    if pcd_r + ipa["R_n"] > r_c - 1.0:
-        raise CadInputError(f"{n_el} elements of {2 * island:.1f} mm do not fit on one circle inside the {2 * r_c:.1f} mm bore")
-    plenum_R = round(min(pcd_r + ipa["R_vc"] + 2.5, flange["R"] - 6.0), 3)
-    pa = dict(r=pas_r, ig_ang=p["pas_ig_deg"], pt_ang=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"], seal_w=2.0, seal_d=1.4, r_in=r_c - 0.3, z_in=-p["pas_z_in"])
-    return dict(
-        length=0.0,
-        injector=dict(n_el=n_el, pcd_r=pcd_r, phase_deg=0.0, t_post=t_post, lox=lox, ipa=ipa, plug_t=flange["t"], plate_flange_t=6.0, neck_R=flange["R"] - 2.0, plenum_R=plenum_R,
-                      lox_inlet_d=12.0, bolt_n=flange["n"], bolt_r=round(plenum_R + 5.0, 3), ign=dict(angle_deg=p["pas_ig_deg"]), top_t=8.0, lox_tap_d=24.1, lox_tap_depth=14.0, lox_hex_af=32.0),
-        igniter=dict(tap_d=11.4, spot_d=19.5, passage_d=4.5, angle_deg=45.0, thread_depth=11.0),
-        ports18=dict(tap_d=8.8, thread_depth=10.0, angles_deg=[60.0, 120.0, 240.0, 300.0]),
-        flange=dict(t=flange["t"], lobe_R=7.5, bolt_d=flange["bolt_d"], n=flange["n"], phase=flange["phase"], waist_R=flange["R"], pcd_r=flange["pcd"], land=0.0, R_f=flange["R"]),
-        inlet=dict(tap_d=p["inlet_tap_d"], tap_depth=p["inlet_tap_depth"], bore_d=p["inlet_bore_d"], boss_R=p["inlet_boss_R"], length=24.0, z=11.0),
-        ring=dict(outlet_angle=p["outlet_deg"], outlet_r=float(head_centre_r(flange)), inlet_angle=p["inlet_deg"], port_d=flange["voids"][0]["r"] * 2),
-        swept=dict(r_exit=float(head_centre_r(flange)), exit_ang=p["outlet_deg"], passages=pa),
-    )
-
-
-def head_centre_r(flange):
-    v = flange["voids"][0]
-    return math.hypot(v["a"][0], v["a"][1])
-
-
 def build_params(cfg, **over):
     """The whole parameter set for one config (config path or EngineConfig)."""
     from bsep_sim.engine.analysis import analyze
@@ -453,12 +413,13 @@ def build_params(cfg, **over):
                   voids=[head["voids"][0]] + pas, solids=[], passages=dict(r=pas_r, ig_deg=p["pas_ig_deg"], pt_deg=list(p["pas_pt_deg"]), ig_d=p["pas_ig_d"], pt_d=p["pas_pt_d"]))
     plate = dict(R=R_f, t=flT, bore_r=rb, pcd=pcd, hole_d=p["bolt_d"], n=p["bolt_n"], phase=p["bolt_phase"])
     parts = dict(head_ring=head, exit_ring=exitr, plate=plate)
-    legacy, inj_note = None, None
-    if cfgo.injector is None:
-        inj_note = "the config has no swirl injector block"
+    inj, inj_note = None, None
+    if cfgo.injector is None and cfgo.orifice_injector is None:
+        inj_note = "the config has no injector block"
     else:
+        from bsep_sim.injector import design as _design
         try:
-            legacy = injector_legacy(cfgo, tab, flange, p, res, pas_r)
+            inj = _injector.drawing(_design.size(res)["geometry"])
         except ValueError as e:      # the jacket, rings and flange do not depend on the elements: only the plates are refused, with this reason
             inj_note = str(e)
     fin = cfgo.gas_side.roughness if cfgo.gas_side else None
@@ -471,7 +432,7 @@ def build_params(cfg, **over):
                   ro=np.round(tab["ro"], 5).tolist(), split=tab["split"], split_exit=tab["split_exit"], ends=sl, lean=tab["lean"], branches=[int(tab["branches"][0]), int(tab["branches"][-1])]),
         finish=dict(z_c=z_fin, stock=p["stock"], skin=p["finish_skin"]),
         flange=flange,
-        parts=parts, injector=legacy, injector_note=inj_note, defaults=p,
+        parts=parts, injector=inj, injector_note=inj_note, defaults=p,
     )
     return out
 
