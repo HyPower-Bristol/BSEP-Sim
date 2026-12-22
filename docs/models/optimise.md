@@ -197,6 +197,8 @@ The second row by Lagrange: with ranges $R_x$, $R_y$ the changes are in the rati
 
 `bsep optimise study.yaml --over 1.3 3.1` asks for a design that also works when the model over-predicts the coolant temperature rise 1.3 and 3.1 times. For each factor $k$ the gas-side scale $s$ is solved on the starting design so that $\Delta T(s) = \Delta T(1) / k$, which matches the residual in the quantity it was measured in. Every design is then analysed once for each case, and each goal and limit takes its worst case. The factors are the user's. The scale is fixed for the whole study, so away from the starting design the factor is only near $k$.
 
+`--stated-ranges` asks for a design that works at every corner of the [ranges that have a source](global-sensitivity.md#robust).
+
 
 <a id="sweeps"></a>
 <a id="standard-sweeps-bsep_simoptimisesweepspy-bsep-sweep-kind"></a>
@@ -264,16 +266,18 @@ It counts the unknowns and the equations. If there is one fixed value too many, 
 
 ### Checks of the optimiser and the studies
 
-`tools/validate_optimiser.py` compares each part with an answer that does not come from the optimiser, on the demo engine. The tolerances are in the tool and were set before the comparison. The table is `data/validation/optimiser_checks.csv`: 64 rows, 5 failed, 5 not checked. A failed row stays in the table as FAIL.
+`tools/validate_optimiser.py` compares each part with an answer that does not come from the optimiser, on the demo engine. The tolerances are in the tool and were set before the comparison. The table is `data/validation/optimiser_checks.csv`: 92 rows, 5 failed, 5 not checked. A failed row stays in the table as FAIL.
 
 | Part | Compared with | Result |
 |---|---|---|
-| Metric library | hand arithmetic from CEA values, the raw station values, the pressure budget, the tank volumes | 27 of 32 metrics compared, 25 inside their tolerance |
+| Metric library | hand arithmetic from CEA values, the raw station values, the pressure budget, the tank volumes | 36 of 41 metrics compared, 34 inside their tolerance |
 | Optimum of one variable | exit pressure equal to ambient (area ratio), a scan of 1201 CEA points (O/F) | 5.5226 against 5.5223, 1.8961 against 1.896 |
 | Optimum of two variables, `configs/studies/demo_channels.yaml` | a 21 x 21 grid run by a plain loop, then the helix angle solved for the pressure limit at 21 heights | coolest wall 1122.59 K, best grid point 1124.0 K, on the limit 1122.18 K |
 | Robust optimisation | the same loop in three heat-load cases, 441 designs. 11 work in all three, 146 in the published case alone | 225.71 s against 225.08 s at the best grid point, both limits met in every case |
-| Parallel evaluation | the same 36 designs in one process | bit for bit the same, 2.7 times faster with 4 processes |
-| Fast tiers | the clock, and 480 stations with direct properties | sizing 23 ms (limit 50), march 234 ms with 40 stations and 604 ms with 120 (limit 1000). Peak wall 0.1 K off, jacket drop 0.8 % low |
+| Parallel evaluation | the same 36 designs in one process | bit for bit the same, 2.5 times faster with 4 processes |
+| Fast tiers | the clock, and 480 stations with direct properties | sizing 23 ms (limit 50), march 0.24 s with 40 stations and 0.6 to 0.95 s with 120 (limit 1 s, two runs). Peak wall 0.1 K off, jacket drop 0.8 % low |
+| Sensitivity over stated ranges | 8 x 8 Gauss points and a 15 x 15 grid, see [its page](global-sensitivity.md#checks) | 12 of 12 inside |
+| Fast what-if | the march at 64 new points, see [its page](surrogate.md#demo-engine) | 12 of 12 inside |
 | Study runner | 12 rows of the CSV analysed again | the same to the last digit, plot and best design match the CSV |
 
 Failed rows: two pressure margins are 0.003 bar below the hand value: the inlet pressure solve stops once the jacket outlet is within 5 kPa of the injector pressure. From the inlet pressure itself the margin agrees. The other three are one finding: on the study of two variables the optimiser ends 0.4 K and 0.65 deg away from the best design on the pressure limit. The `coordinate` refinement moves one variable at a time and stalls where a limit runs across both. The design it gives is allowed and cooler than every grid point. Where such a difference matters, narrow the ranges around the result and run again.
@@ -281,13 +285,13 @@ Failed rows: two pressure margins are 0.003 bar below the hand value: the inlet 
 These are not checked here: the separation margin, the Melan and shakedown ratios, wall life and the rail exit speed. The models behind them have their own pages.
 
 <a id="api-for-the-ui"></a>
-<a id="limits"></a>
 ## Print limits
 
 Every print limit that the design holds is a constraint of the study, also when the study file names none. The rib and the roof are measured on the printed channel, which adds about half a second to each design. The summary names the limits that the design does not hold. They are NOT CHECKED. [Print limits](print-limits.md) lists them.
 
 To use the typical values of a laser powder bed for one study, put `limits_profile: lpbf_in718` under `set`.
 
+<a id="limits"></a>
 ## Limits
 
 - Structure is not part of the search in the app. The chosen design is checked afterwards.

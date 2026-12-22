@@ -585,6 +585,42 @@ bsep sensitivity CONFIG [options]
 | `--ranges` | Also move each input over its stated range: stated_errors of the design, held residuals, published ranges |  |
 | `--handcheck` | Closed-form derivatives next to the table (analyses the base design once more) |  |
 
+### bsep global-sensitivity
+
+Morris or Sobol sensitivity and the worst case over the inputs whose range has a source.
+
+```bash
+bsep global-sensitivity CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--method morris\|sobol` | Morris ranks the inputs with few runs, sobol gives shares of the variance | `morris` |
+| `-n N` | Paths for morris (default 10), samples for sobol (default 64, a power of two) |  |
+| `--inputs INPUTS` | Only these inputs (default every input with a stated range) |  |
+| `--outputs OUTPUTS` | Metric names (default as `bsep sensitivity`) |  |
+| `--stations STATIONS` | Cooling stations of every run (default the design's own) |  |
+| `--workers WORKERS` | Worker processes (1 = in this process) | `4` |
+| `--json JSON` | Write the result as JSON |  |
+
+### bsep surrogate
+
+Fast what-if: a surface fitted to the cooling march over ranges you choose, with its error at held-out points.
+
+```bash
+bsep surrogate CONFIG [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--range NAME=LOW:HIGH` | Inputs and their ranges, e.g. of=1.0:1.6 pc=30:50 (names as `bsep sensitivity`) |  |
+| `-n N` | Fitted points besides the corners (default 15 for each input) |  |
+| `--holdout HOLDOUT` | Points that only measure the error | `40` |
+| `--stations STATIONS` | Cooling stations of every run (default the design's own) |  |
+| `--workers WORKERS` | Worker processes (1 = in this process) | `4` |
+| `-o, --out OUT` | File of the surface (default runs/&lt;name>_surrogate.json) |  |
+| `--at NAME=VALUE` | Read the surface here. Without --range the file of -o is read. Repeat for more points |  |
+
 ### bsep uncertainty
 
 The known part of the uncertainty: stated measurement errors and held residuals carried to each result.
@@ -615,6 +651,7 @@ bsep optimise STUDY [options]
 | `--workers WORKERS` | Worker processes (at most 4) | `4` |
 | `--fresh` | Start again. The files already in the study folder are kept in a before_ folder. Without it a stopped study goes on from there |  |
 | `--over K` | Robust: every design must also work when the model over-predicts the coolant rise K times, e.g. 1.3 3.1 |  |
+| `--stated-ranges` | Robust: every design is also run at each corner of the ranges that have a source, and the worst counts |  |
 | `--closest N` | Spend up to N designs on the feasible design closest to the starting one |  |
 | `--seed SEED` | Start value of the random search |  |
 
@@ -633,6 +670,7 @@ bsep trade STUDY [options]
 | `--workers WORKERS` | Worker processes (at most 4) | `4` |
 | `--fresh` | Start again. The files already in the study folder are kept in a before_ folder. Without it a stopped study goes on from there |  |
 | `--over K` | Robust: every design must also work when the model over-predicts the coolant rise K times, e.g. 1.3 3.1 |  |
+| `--stated-ranges` | Robust: every design is also run at each corner of the ranges that have a source, and the worst counts |  |
 | `--closest N` | Spend up to N designs on the feasible design closest to the starting one |  |
 | `--seed SEED` | Start value of the random search |  |
 | `--levels LEVELS` | Grid levels per variable (default: the spec's method.levels) |  |

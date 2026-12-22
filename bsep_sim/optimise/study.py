@@ -81,6 +81,9 @@ class StudyResult:
             lines.append("no feasible design found")
         if len(self.pareto):
             lines.append(f"Pareto set: {len(self.pareto)} designs")
+        if i.get("stated"):
+            lines.append(f"every design was run in {len(i['stated']['cases'])} cases, the corners of the stated ranges, and its worst case counts. Held at their value: "
+                         + ", ".join(h[0] for h in i["stated"]["held"]))
         if i.get("print_not_checked"):
             lines.append(f"print limits NOT CHECKED: the design holds none for {', '.join(i['print_not_checked'])}")
         lines += explain(i.get("closest"))
@@ -505,7 +508,8 @@ class Study:
         res = StudyResult(sp, df, None if b is None else b["id"], par, getattr(self, "sens", pd.DataFrame()), None, base=self.problem.base, _problem=self.problem)
         n = lambda s: int((df["status"] == s).sum()) if len(df) else 0  # noqa: E731
         res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_not_checked=n("not checked"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
-                        elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, code=self.code, method=sp.method.name, seed=sp.method.seed, closest=self.closest_info(), print_not_checked=self.print_open)
+                        elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, code=self.code, method=sp.method.name, seed=sp.method.seed, closest=self.closest_info(), print_not_checked=self.print_open,
+                        stated=None if self.problem.corners is None else dict(cases=list(self.problem.corners), held=[list(h) for h in self.problem.held]))
         if b is not None and sp.verify and status == "done":
             res.verified = self._verify(b)
         return res

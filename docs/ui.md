@@ -102,6 +102,8 @@ Work down the tree. The [user guide](guide/index.md) has a page for each stage.
 |---|---|---|
 | Studies | Study board, Optimise, Sweeps | search or map a design over several inputs. See [Studies](models/optimise.md) |
 | Studies | What-if sensitivity | find which inputs matter most. See [Sensitivity](models/sensitivity-presets.md) |
+| Studies | Stated ranges | move every input that has a range with a source, and see the worst case. See [Sensitivity over stated ranges](models/global-sensitivity.md) |
+| Studies | Fast what-if | move sliders over a surface fitted to the cooling march. See [Fast what-if](models/surrogate.md) |
 | Studies | Solve to a target | find the value of one input that gives the result you want |
 | Studies | Cooling limits O/F and p<sub>c</sub> | see which operating points the wall allows |
 | Studies | Resize | scale the design to another thrust |

@@ -132,6 +132,8 @@ def _study(a):
             spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(name="grid", refine=None, levels=a.levels or spec.method.levels))))
         if a.closest is not None:
             spec = spec.model_copy(update=dict(method=spec.method.model_copy(update=dict(closest_evals=a.closest))))
+        if a.stated_ranges:
+            spec = type(spec).model_validate({**spec.model_dump(), "stated_ranges": True})
         if a.over:
             from bsep_sim.engine.band import over_prediction_cases
             from bsep_sim.engine.config import EngineConfig
@@ -266,6 +268,51 @@ def _uncertainty(a, cfg):
     if a.json:
         Path(a.json).write_text(json.dumps(c, indent=1), encoding="utf-8")
         print(f"\nwritten to {a.json}")
+    return 0
+
+
+def _global_sensitivity(a, cfg):
+    from bsep_sim.optimise import global_sens as gs
+    r = gs.analyse(cfg, a.method, n=a.n, inputs=a.inputs, outputs=a.outputs, workers=a.workers, stations=a.stations, progress=lambda i, n: print(f"  analysis {i}/{n}", file=sys.stderr, flush=True) if i % 10 == 0 or i == n else None)
+    print(f"{r.label}\n\ndesign {r.config_name}, {r.method}, {r.n_runs} analyses in {r.seconds:.0f} s\n\nranges:")
+    for i in r.inputs:
+        print(f"  {i['name']} {i['lo']:.4g} to {i['hi']:.4g} {i['unit']}, now {i['x0']:.4g}: {i['source']} ({i['note']})")
+    for n, why in r.held:
+        print(f"  {n} held: {why}")
+    for o, m in r.outputs.items():
+        w = r.worst[o]
+        at = lambda d: ", ".join(f"{k} {v:.4g}" for k, v in d.items())
+        print(f"\n{m['label']} [{m['unit']}]: {r.base[o]:.6g} as designed, " + (f"{w['low']:.6g} ({at(w['at_low'])}) to {w['high']:.6g} ({at(w['at_high'])})" if w["checked"] else "NOT CHECKED over the ranges, an analysis failed"))
+        _table(r.of(o), ["input", *(("mu", "mu_star", "sigma") if r.method == "morris" else ("first", "first_lo", "first_hi", "total", "total_lo", "total_hi"))], fmt=".4g")
+    for n in r.notes:
+        print("note: " + n)
+    for x, why in r.failed:
+        print("failed at " + ", ".join(f"{k} {v:.4g}" for k, v in x.items()) + f": {why}")
+    if a.json:
+        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
+    return EXIT_FAILED if r.n_failed else 0
+
+
+def _surrogate(a, cfg):
+    from bsep_sim.optimise import surrogate as su
+    path = Path(a.out or f"runs/{cfg.name}_surrogate.json")
+    if a.range:
+        s = su.build(cfg, su.parse_ranges(a.range), n=a.n, holdout=a.holdout, stations=a.stations, workers=a.workers, progress=lambda i, n: print(f"  analysis {i}/{n}", file=sys.stderr, flush=True) if i % 10 == 0 or i == n else None)
+        su.save(s, path)
+        print(f"{s['n_fitted']} fitted and {s['n_held_out']} held-out points, {s['n_failed']} failed, {s['seconds']:.0f} s. Error at the held-out points:")
+        _table([dict(output=o, unit=s["outputs"][o]["unit"], largest=e["largest"], rms=e["rms"], mean=e["mean"], spread=e["spread"]) for o, e in s["error"].items()], fmt=".3g")
+        print(f"written to {path}")
+    elif not path.is_file():
+        raise ValueError(f"{path}: no such file. Give --range to make the surface")
+    else:
+        s = su.load(path, cfg)
+    for pt in a.at or []:
+        r = su.ask(s, {k: float(v) for k, _, v in (t.partition("=") for t in pt)})
+        print("\nat " + ", ".join(f"{k} {v:.5g}" for k, v in r["at"].items()) + ("" if r["checked"] else f"   NOT CHECKED: {r['why']}"))
+        for v in r["values"].values():
+            print(f"  {v['label']}: {v['value']:.5g} {v['unit']}, largest held-out error {v['error']:.2g}")
+    if a.at:
+        print("\n" + su.LABEL)
     return 0
 
 
@@ -421,6 +468,24 @@ def parser():
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
     se.add_argument("--ranges", action="store_true", help="also move each input over its stated range: stated_errors of the design, held residuals, published ranges")
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
+    gs = sub.add_parser("global-sensitivity", help="Morris or Sobol sensitivity and the worst case over the inputs whose range has a source")
+    gs.add_argument("config")
+    gs.add_argument("--method", choices=["morris", "sobol"], default="morris", help="morris ranks the inputs with few runs, sobol gives shares of the variance")
+    gs.add_argument("-n", type=int, default=None, help="paths for morris (default 10), samples for sobol (default 64, a power of two)")
+    gs.add_argument("--inputs", nargs="+", default=None, help="only these inputs (default every input with a stated range)")
+    gs.add_argument("--outputs", nargs="+", default=None, help="metric names (default as `bsep sensitivity`)")
+    gs.add_argument("--stations", type=int, default=None, help="cooling stations of every run (default the design's own)")
+    gs.add_argument("--workers", type=int, default=4, help="worker processes (1 = in this process)")
+    gs.add_argument("--json", default=None, help="write the result as JSON")
+    su = sub.add_parser("surrogate", help="fast what-if: a surface fitted to the cooling march over ranges you choose, with its error at held-out points")
+    su.add_argument("config")
+    su.add_argument("--range", nargs="+", default=None, metavar="NAME=LOW:HIGH", help="inputs and their ranges, e.g. of=1.0:1.6 pc=30:50 (names as `bsep sensitivity`)")
+    su.add_argument("-n", type=int, default=None, help="fitted points besides the corners (default 15 for each input)")
+    su.add_argument("--holdout", type=int, default=40, help="points that only measure the error")
+    su.add_argument("--stations", type=int, default=None, help="cooling stations of every run (default the design's own)")
+    su.add_argument("--workers", type=int, default=4, help="worker processes (1 = in this process)")
+    su.add_argument("-o", "--out", default=None, help="file of the surface (default runs/<name>_surrogate.json)")
+    su.add_argument("--at", nargs="+", action="append", default=None, metavar="NAME=VALUE", help="read the surface here. Without --range the file of -o is read. Repeat for more points")
     un = sub.add_parser("uncertainty", help="the known part of the uncertainty: stated measurement errors and held residuals carried to each result")
     un.add_argument("config")
     un.add_argument("--outputs", nargs="+", default=None, help="metric names (default as `bsep sensitivity`)")
@@ -513,6 +578,7 @@ def parser():
         o.add_argument("--workers", type=int, default=4, help="worker processes (at most 4)")
         o.add_argument("--fresh", action="store_true", help="start again. The files already in the study folder are kept in a before_ folder. Without it a stopped study goes on from there")
         o.add_argument("--over", type=float, nargs="+", default=None, metavar="K", help="robust: every design must also work when the model over-predicts the coolant rise K times, e.g. 1.3 3.1")
+        o.add_argument("--stated-ranges", action="store_true", help="robust: every design is also run at each corner of the ranges that have a source, and the worst counts")
         o.add_argument("--closest", type=int, default=None, metavar="N", help="spend up to N designs on the feasible design closest to the starting one")
         o.add_argument("--seed", type=int, default=None)
         if n == "trade":
@@ -896,6 +962,10 @@ def _dispatch(a, cfg):
         return _uncertainty(a, cfg)
     elif a.cmd == "sensitivity":
         return _sensitivity(a, cfg)
+    elif a.cmd == "global-sensitivity":
+        return _global_sensitivity(a, cfg)
+    elif a.cmd == "surrogate":
+        return _surrogate(a, cfg)
     elif a.cmd == "transient":
         from bsep_sim.engine.analysis import startup_stress, transient
         from bsep_sim.engine.config import Transient

@@ -164,6 +164,8 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
+| `bsep global-sensitivity` | effect of every input with a stated range, moved together, and the worst case |
+| `bsep surrogate` | fast what-if from a surface fitted to the cooling march |
 | `bsep uncertainty` | the part of the uncertainty that has a source |
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |

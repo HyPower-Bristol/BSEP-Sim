@@ -46,6 +46,8 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
+| `bsep global-sensitivity` | effect of every input with a stated range, moved together, and the worst case |
+| `bsep surrogate` | fast what-if from a surface fitted to the cooling march |
 | `bsep uncertainty` | the part of the uncertainty that has a source |
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |

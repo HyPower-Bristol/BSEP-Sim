@@ -327,6 +327,67 @@ def runner():
     ROWS.append(dict(feature="O11", check="marks in the plot", unit="", reference=str(len(rows)), result=str(marks), tolerance="at least", status="PASS" if marks >= len(rows) else "FAIL", reference_from="rows of the CSV"))
 
 
+# --- O12: the sensitivity over stated ranges ------------------------------------------------------------------------------------------------------------------
+def stated():
+    """Indices from a product rule of 8 x 8 Gauss points, which needs no random sample, and the extremes on a 15 x 15 grid."""
+    import numpy as np
+    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.optimise import global_sens as gs, sensitivity as se
+    cfg = EngineConfig.model_validate(demo())
+    outs = ["T_wg_max_K", "jacket_dp_bar"]
+    r = gs.analyse(cfg, "sobol", n=128, outputs=outs, stations=40)
+    base, *_ = se.prepare(cfg, outs, 40)
+    box = {i["name"]: (i["lo"] / se.INPUTS[i["name"]].unit_scale, i["hi"] / se.INPUTS[i["name"]].unit_scale) for i in r.inputs}
+    a, b = list(box)
+
+    def grid(u, v):
+        jobs = [(se.perturb(se.perturb(base, se.INPUTS[a], box[a][0] + p * (box[a][1] - box[a][0])), se.INPUTS[b], box[b][0] + q * (box[b][1] - box[b][0])), True, True, outs) for p in u for q in v]
+        with ProcessPoolExecutor(4) as ex:
+            y = [x[0] for x in ex.map(se._job, jobs, chunksize=4)]
+        return {o: np.array([z[o] for z in y]).reshape(len(u), len(v)) for o in outs}
+    x, w = np.polynomial.legendre.leggauss(8)
+    x, w = 0.5 * (x + 1), 0.5 * w
+    G, D = grid(x, x), grid(np.linspace(0, 1, 15), np.linspace(0, 1, 15))
+    for o in outs:
+        Y = G[o]
+        mean, var = w @ Y @ w, w @ (Y ** 2) @ w - (w @ Y @ w) ** 2
+        va, vb = w @ (Y @ w - mean) ** 2, w @ (w @ Y - mean) ** 2
+        for n, first, total in ((a, va / var, 1 - vb / var), (b, vb / var, 1 - va / var)):
+            q = next(z for z in r.rows if z["output"] == o and z["input"] == n)
+            add("O12", f"{o}: first-order index of {n}", "-", first, q["first"], 0.1, "8 x 8 Gauss points", relative=False)
+            add("O12", f"{o}: total index of {n}", "-", total, q["total"], 0.1, "8 x 8 Gauss points", relative=False)
+        span = float(np.ptp(D[o]))
+        for end, f in (("lowest", np.min), ("highest", np.max)):
+            add("O12", f"{o}: {end} over the ranges", "K" if o.endswith("K") else "bar", float(f(D[o])), r.worst[o]["low" if end == "lowest" else "high"], 0.01 * span, "15 x 15 grid, 1 % of the spread", relative=False)
+
+
+# --- O14: the fast what-if surface against the march -----------------------------------------------------------------------------------------------------------
+def fast():
+    import numpy as np
+    from scipy.stats import qmc
+    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.optimise import sensitivity as se, surrogate as su
+    cfg = EngineConfig.model_validate(demo())
+    box = {"of": (0.96, 1.44), "pc": (32.0, 48.0), "channel_height": (1.12, 1.68)}
+    s = su.build(cfg, box, stations=40)
+    base, outs, *_ = se.prepare(cfg, list(su.OUTPUTS), 40)
+    lo, hi = np.array(list(box.values())).T
+    X = lo + qmc.Sobol(3, seed=77).random(64) * (hi - lo)
+
+    def conf(x):
+        d = base
+        for n, v in zip(box, x):
+            d = se.perturb(d, se.INPUTS[n], v / se.INPUTS[n].unit_scale)
+        return d
+    with ProcessPoolExecutor(4) as ex:
+        Y = [y[0] for y in ex.map(se._job, [(conf(x), True, True, outs) for x in X], chunksize=4)]
+    A = [su.ask(s, dict(zip(box, map(float, x))))["values"] for x in X]
+    for o in outs:
+        e = np.array([a[o]["value"] - y[o] for a, y in zip(A, Y)])
+        below("O14", f"{o}: largest error at 64 new points", s["outputs"][o]["unit"], 2 * s["error"][o]["largest"], float(np.abs(e).max()), "twice the largest held-out error that the surface states")
+        below("O14", f"{o}: share of 64 new points outside the stated error", "-", 0.1, float((np.abs(e) > s["error"][o]["largest"]).mean()), "the stated error is the largest of 40 points, so about 1 in 41 new ones is expected outside")
+
+
 def main():
     quiet.known()
     import logging
@@ -339,6 +400,8 @@ def main():
         brute(ex)
         robust(ex)
     runner()
+    stated()
+    fast()
     for r in ROWS:
         r["note"] = NOTES.get(r["check"], "")
     ROWS.sort(key=lambda r: r["feature"])

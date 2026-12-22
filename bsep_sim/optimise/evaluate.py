@@ -22,7 +22,12 @@ class Problem:
     def __init__(self, spec: StudySpec, evaluator=None):
         self.spec, self.evaluator = spec, evaluator
         self.base = None if evaluator else spec.base_dict()
-        self.cases = {"base": {}} if evaluator or not spec.cases else spec.cases
+        self.cases, self.corners, self.held = {"base": {}} if evaluator or not spec.cases else spec.cases, None, []
+        if spec.stated_ranges and not evaluator:
+            from bsep_sim.engine.config import EngineConfig
+            from bsep_sim.optimise.global_sens import corner_cases
+            self.corners, self.held = corner_cases(EngineConfig.model_validate(self.base), None if spec.stated_ranges is True else spec.stated_ranges)
+            self.cases = {k: {} for k in self.corners}
         self.needed = list(dict.fromkeys([o.metric for o in spec.objectives] + [c.metric for c in spec.constraints] + list(spec.record)))
         self.check()
 
@@ -80,9 +85,13 @@ class Problem:
             else:
                 set_path(d, v.path, x)
         mc.apply_macros(d, self.spec.macros, macro_vals)
-        if case:
-            d.update(copy.deepcopy(self.cases[case]))
-        return d
+        return self.in_case(d, case) if case else d
+
+    def in_case(self, d, case):
+        if self.corners is not None:
+            from bsep_sim.optimise.global_sens import apply_case
+            return apply_case(d, self.corners[case])
+        return {**d, **copy.deepcopy(self.cases[case])}
 
     def key(self, values, extra=""):
         raw = json.dumps([self.spec.model_dump(mode="json", exclude={"method", "objectives", "constraints", "verify", "sens_step", "reference", "description"}),
@@ -103,8 +112,8 @@ class Problem:
                 d = self.design(values)
                 for k, v in (base_over or {}).items():
                     set_path(d, k, v)
-                for cname, blocks in self.cases.items():
-                    dc = {**d, **copy.deepcopy(blocks)}
+                for cname in self.cases:
+                    dc = self.in_case(d, cname)
                     res = analyze(EngineConfig.model_validate(dc), ipa_table=self.spec.ipa_table if ipa_table is None else ipa_table)
                     for n, v in mt.compute(self.needed, res, self.spec.metric_params).items():
                         rec["metrics"][f"{n}@{cname}"] = v

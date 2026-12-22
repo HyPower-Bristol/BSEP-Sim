@@ -112,6 +112,60 @@ def sensitivity(cfg, p, ctx):
     return d
 
 
+def _names(p, k, most):
+    v = p.get(k) or None
+    if v is not None and (not isinstance(v, list) or not 1 <= len(v) <= most or not all(isinstance(x, str) for x in v)):
+        raise inputs.InputError([dict(path=k, message=f"1 to {most} names")])
+    return v
+
+
+def _whole(p, k, lo, hi, default=None):
+    v = p.get(k, default)
+    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi):
+        raise inputs.InputError([dict(path=k, message=f"a whole number from {lo} to {hi}")])
+    return v
+
+
+def _steps(ctx):
+    ctx.own_progress()
+
+    def prog(done, total):
+        ctx.check()
+        ctx.progress(0.02 + 0.96 * done / total, f"analysis {done} of {total}")
+    return prog
+
+
+def global_sensitivity(cfg, p, ctx):
+    from bsep_sim.optimise import global_sens as gs
+    try:
+        r = gs.analyse(cfg, p.get("method", "morris"), n=_whole(p, "n", 2, 256), inputs=_names(p, "inputs", gs.MAX_CORNERS), outputs=_names(p, "outputs", 8), workers=1,
+                       stations=_whole(p, "stations", *inputs.STATIONS, default=40), progress=_steps(ctx))
+    except ValueError as e:
+        raise inputs.InputError([dict(path="inputs", message=str(e))]) from e
+    d = r.to_dict()
+    for x in d["rows"]:
+        x.update({k: None for k, v in x.items() if isinstance(v, float) and v != v})
+    return dict(task="global_sensitivity", order={o: [x["input"] for x in r.of(o)] for o in r.outputs}, **d)
+
+
+def surrogate(cfg, p, ctx):
+    """Without `model`: make a surface over `ranges` {input: [low, high]}. With `model` (what this task gave before) and `at`: read it."""
+    from bsep_sim.optimise import surrogate as su
+    try:
+        if p.get("model"):
+            s = p["model"]
+            su.check(s, cfg)
+            return dict(task="surrogate", answer=su.ask(s, {k: float(v) for k, v in (p.get("at") or {}).items()}))
+        rg = p.get("ranges")
+        if not isinstance(rg, dict) or not all(isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v) for v in rg.values()):
+            raise ValueError("give a low and a high value for each input")
+        s = su.build(cfg, {k: (float(a), float(b)) for k, (a, b) in rg.items()}, n=_whole(p, "n", 5, 200), holdout=_whole(p, "holdout", 5, 100, 40), stations=_whole(p, "stations", *inputs.STATIONS, default=40),
+                     workers=1, progress=_steps(ctx))
+    except (ValueError, KeyError, TypeError) as e:
+        raise inputs.InputError([dict(path="ranges", message=str(e) if isinstance(e, ValueError) else "the surface cannot be read. Make it again")]) from e
+    return dict(task="surrogate", model=s, answer=su.ask(s, {i["name"]: min(max(i["x0"], i["lo"]), i["hi"]) for i in s["inputs"]}))
+
+
 # --- presets ------------------------------------------------------------------------------------------------------------
 def resize(cfg, p, ctx):
     from bsep_sim.engine import presets as ps
@@ -397,12 +451,14 @@ def exhaust(cfg, p, ctx):
     return dict(task="exhaust", **r)
 
 
-TASKS = dict(print_fit=print_fit, exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
+TASKS = dict(global_sensitivity=global_sensitivity, surrogate=surrogate, print_fit=print_fit, exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, contour_import=contour_import,
              hardware_get=hardware_get, hardware_save=hardware_save)
 DESCRIPTIONS = dict(sensitivity="what-if sensitivity: each input moved by a stated step, outputs read back", resize="resize only: new thrust or Pc, shape ratios kept",
                     reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML",
                     exhaust="exhaust on a deflector and plume radiation",
                     side_load="nozzle side load over a start, screen and ceiling",
+                    global_sensitivity="Morris or Sobol sensitivity and the worst case over the ranges that have a source",
+                    surrogate="fast what-if: a surface fitted to the cooling march, with its held-out error",
                     print_fit="cooling channels against the print limits of the design, and the change that meets them",
                     size_fit="thrust, area ratio and chamber pressure that meet the throat, exit and length limits",
                     contour_import="read an uploaded contour file (CSV or DXF)", hardware_get="as-built block of a saved hardware file",

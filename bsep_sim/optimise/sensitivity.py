@@ -190,15 +190,9 @@ def _job(args):
     return vals, ""
 
 
-def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, workers=4, progress=None, ranges=False, stations=None) -> SensitivityResult:
-    """cfg: EngineConfig (or dict). inputs: names or 'name=step' strings (default DEFAULT_INPUTS); step: relative default (0.05) or '5%'.
-    outputs: metric names (default DEFAULT_OUTPUTS, those the config can supply). workers: processes (1 = in this process).
-    ranges: also run the ends of every stated range. stations: cooling stations of every run (default the design's own)."""
-    import time
-    from bsep_sim.engine.config import EngineConfig
+def prepare(c, outputs=None, stations=None):
+    """-> (config dict without the parts that no output reads, outputs, their labels, whether a march is needed, tier in words, what is skipped, notes)"""
     from bsep_sim.optimise import metrics as mt
-    t0 = time.time()
-    c = cfg if isinstance(cfg, EngineConfig) else EngineConfig.model_validate(cfg)
     base = c.model_dump(mode="json")
     skipped, notes = [], []
     outs, meta = [], {}
@@ -226,6 +220,18 @@ def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, work
         notes.append(f"Run with {int(stations)} cooling stations.")
     regen = not all(n in FAST_OK for n in outs)
     tier = "full analysis (cooling march)" if regen else "fast (no cooling march)"
+    return base, outs, meta, regen, tier, skipped, notes
+
+
+def sensitivity(cfg, inputs=None, step=0.05, outputs=None, ipa_table=False, workers=4, progress=None, ranges=False, stations=None) -> SensitivityResult:
+    """cfg: EngineConfig (or dict). inputs: names or 'name=step' strings (default DEFAULT_INPUTS); step: relative default (0.05) or '5%'.
+    outputs: metric names (default DEFAULT_OUTPUTS, those the config can supply). workers: processes (1 = in this process).
+    ranges: also run the ends of every stated range. stations: cooling stations of every run (default the design's own)."""
+    import time
+    from bsep_sim.engine.config import EngineConfig
+    t0 = time.time()
+    c = cfg if isinstance(cfg, EngineConfig) else EngineConfig.model_validate(cfg)
+    base, outs, meta, regen, tier, skipped, notes = prepare(c, outputs, stations)
     sel = []
     for inp, st in parse_inputs(inputs, parse_step(step)):
         x0, why = base_value(inp, base)

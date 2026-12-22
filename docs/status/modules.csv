@@ -134,6 +134,7 @@ nozzle/performance.py,test_nozzle_performance.py,engine-api.md,test:tests/test_n
 nozzle/separation.py,test_nozzle_separation.py,nozzle-separation.md,test:tests/test_nozzle_separation.py::test_criteria_hand_values,alpha
 nozzle/sideload.py,test_nozzle_performance.py,,test:tests/test_nozzle_performance.py::test_side_load_matches_eq22_as_printed,alpha
 optimise/evaluate.py,test_optimise.py,,,alpha
+optimise/global_sens.py,test_global_sensitivity.py,global-sensitivity.md,test:tests/test_global_sensitivity.py::test_sobol_on_a_function_with_known_indices,
 optimise/macros.py,test_extension.py,optimise.md,,alpha
 optimise/methods.py,,,,alpha
 optimise/metrics.py,,sensitivity-presets.md,,alpha
@@ -144,6 +145,7 @@ optimise/sensitivity.py,test_sensitivity.py,sensitivity-presets.md,test:tests/te
 optimise/spec.py,test_optimise.py,,no-numbers,alpha
 optimise/stated.py,test_sensitivity.py,sensitivity-presets.md,test:tests/test_sensitivity.py::test_the_heat_flux_range_is_the_one_in_the_file,
 optimise/study.py,test_optimise.py,optimise.md,test:tests/test_optimise.py::test_the_closest_feasible_design_is_the_projection_by_hand,
+optimise/surrogate.py,test_surrogate.py,surrogate.md,test:tests/test_surrogate.py::test_the_error_comes_from_points_that_the_surface_never_saw,
 optimise/sweeps.py,test_optimise.py,optimise.md,test:tests/test_optimise.py::test_sweep_of_cstar_hand_check_and_speed,alpha
 optimise/uncertainty.py,test_uncertainty.py,uncertainty.md,test:tests/test_uncertainty.py::test_standard_errors_agree_with_a_monte_carlo_run_on_cea,
 props/chung.py,,props-ipa-transport.md,test:tests/test_props_ipa_transport.py::test_chung_reproduces_paper_aad_on_reference_fluids,alpha

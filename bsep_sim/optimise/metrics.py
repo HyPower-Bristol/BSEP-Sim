@@ -24,6 +24,9 @@ class Metric:
     note: str = ""
 
 
+_PRINTED = {}
+
+
 class Ctx:
     def __init__(self, res, params):
         self.res, self.params, self._sec, self.closeout = res, params, {}, None
@@ -45,7 +48,14 @@ class Ctx:
         solid = k in ("rib", "roof", "closeout")
         if solid not in self._sec:
             from bsep_sim.engine.print_limits import measure
-            self._sec[solid] = measure(self.res, solid=solid, tc=self.closeout)
+            c, con = self.res.config, self.res.contour
+            key = (solid, self.closeout, con.x.tobytes(), con.r.tobytes(), str([k.model_dump(exclude={"ra", "roughness", "T_in", "p_in", "n_stations"}) for k in c.cooling or []]),
+                   str(c.structures and c.structures.closeout_thickness))
+            if key not in _PRINTED:                       # the cases of one design have the same channels
+                if len(_PRINTED) > 8:
+                    _PRINTED.clear()
+                _PRINTED[key] = measure(self.res, solid=solid, tc=self.closeout)
+            self._sec[solid] = _PRINTED[key]
         return self._sec[solid][k][0]
 
 

@@ -139,6 +139,8 @@ nav:
           - Print limits: models/print-limits.md
           - Optimiser, trades and sweeps: models/optimise.md
           - Sensitivity, presets and datasheet: models/sensitivity-presets.md
+          - Sensitivity over stated ranges: models/global-sensitivity.md
+          - Fast what-if: models/surrogate.md
           - Known uncertainty: models/uncertainty.md
           - Throttle map: models/engine-throttle.md
           - Rules of thumb: models/rules-of-thumb.md

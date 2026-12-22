@@ -435,7 +435,7 @@ def _checks():
 
 def test_the_table_of_checks_keeps_its_failures():
     rows = _checks()
-    assert {r["feature"] for r in rows} == {"O06", "O07", "O09", "O10", "O11"}
+    assert {r["feature"] for r in rows} == {"O06", "O07", "O09", "O10", "O11", "O12", "O14"}
     failed = {r["check"] for r in rows if r["status"] == "FAIL"}
     assert failed == KNOWN_FAILS and all(r["note"] for r in rows if r["status"] == "FAIL")
     doc = (ROOT / "docs/models/optimise.md").read_text(encoding="utf-8")
