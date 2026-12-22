@@ -40,6 +40,6 @@ VALIDATED-WITH-RESIDUAL does not mean that the model is accurate. Read the numbe
 | `swirl_cd`, `swirl_angle` | swirl elements with water tests | [Swirl elements](injector-cfd.md) |
 | `injector_cstar` | predicted c\* efficiency with a fired engine | [c\* efficiency](../models/injector-cstar-model.md) |
 
-The command lists more names. Those on CFD of nozzles, coolant channels and injectors are PENDING. Those on fires of other teams are PENDING in the public version, because the data are not in it. The rest compare designs that are not published.
+The command lists more names. Those on CFD of nozzles, coolant channels and injectors are PENDING. Those on fires of other teams are PENDING in the public version, because the data are not in it. The rest compare a test case that this manual does not describe.
 
 A test entry only looks for the test in the test file. Run `pytest` to know that it passes.

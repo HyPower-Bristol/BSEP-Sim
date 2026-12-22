@@ -5,7 +5,7 @@ search:
 # Channel sector in Abaqus
 
 !!! warning "Write-up removed, and part of the first runs withdrawn"
-    This page described the plastic strain of one cooling channel over several fires, solved in Abaqus on a design that is not published. In the first three runs heat could not pass between the side faces of the sector, so their results over the rib are withdrawn. Corrected runs followed. The write-up was removed because the design is not published.
+    This page described the plastic strain of one cooling channel over several fires, solved in Abaqus on a test case that this manual does not describe. In the first three runs heat could not pass between the side faces of the sector, so their results over the rib are withdrawn. Corrected runs followed. The manual now uses the demo engine throughout, so results on another geometry were taken out. The files stay for anyone who wants to repeat the runs.
 
 | What is left | Where |
 |---|---|
