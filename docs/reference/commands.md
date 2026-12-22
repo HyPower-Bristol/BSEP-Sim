@@ -772,6 +772,31 @@ bsep coldflow CONFIG POINTS [options]
 | `--write-config WRITE_CONFIG` | Also write the config with the measured discharge coefficients to this YAML file |  |
 | `--accept REASON` | Use the coefficients although a check refuses them. The reason is recorded |  |
 
+### bsep live
+
+Follow the file of a running test and say which channel leaves its band around the prediction.
+
+```bash
+bsep live FILE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `FILE` | Text file that the logger is writing | |
+| `--map MAP.yaml` | Channel map (bsep testdata FILE --propose MAP.yaml) |  |
+| `--engine HARDWARE` | Hardware file or design of the engine on the stand |  |
+| `--pc PC` | Planned chamber pressure, bar abs |  |
+| `--of OF` | Planned mixture ratio |  |
+| `--burn BURN` | Planned burn time, s | `5` |
+| `--eta ETA` | C\* efficiency expected (default: that of the design) |  |
+| `--p-amb P_AMB` | Ambient pressure of the day, bar abs |  |
+| `--band BAND` | Alarm level, per cent of the predicted value, for a temperature of its predicted rise | `10` |
+| `--every EVERY` | Time between two looks at the file, s | `0.5` |
+| `--wait WAIT` | Longest time to wait for the file and for ignition, s | `600` |
+| `--once` | Look once at what is in the file, and stop |  |
+| `--play-to NEW.csv` | Write FILE again into this new file at the pace of its clock, to rehearse. Watch the new file from a second window |  |
+| `--speed SPEED` | With --play-to: times faster than real | `1` |
+
 ### bsep compare-fire
 
 Compare a fire (AEL .h5, reduced CSV, or a tests-CSV row) with the prediction. Infer eta_c\*, CdA, heat factor.

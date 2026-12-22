@@ -25,6 +25,9 @@ The [test walkthrough](../guide/walkthrough-test.md) goes through one campaign f
 | T5 Cold flow | predict a water flow test |
 | T6 After the fire | compare the data with the prediction |
 | T7 Calibration | choose which measured values the next prediction uses |
+| T8 Stand | [limits, expected readings and distances](stand.md) |
+| T9 Test data | read the [file of any logger](test-data.md) |
+| T10 Live | [watch a running test](live-test.md) beside its prediction |
 
 <a id="frozen-copy-in-test-mode"></a>
 <a id="as-built-hardware-in-the-app"></a>

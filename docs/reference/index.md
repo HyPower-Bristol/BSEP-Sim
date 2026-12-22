@@ -64,6 +64,7 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep envelope` | map of what the hardware allows |
 | `bsep plan` | test plan with expected readings and abort limits |
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
+| `bsep live` | follows the file of a running test and names each channel that leaves its band |
 | `bsep compare-fire` | compares a fire with its prediction |
 | `bsep testdata` | reads the file of any data logger, finds the steady window and exports the results |
 | `bsep asbuilt` | puts an inspection table of the finished part into the hardware file |

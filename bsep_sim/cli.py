@@ -25,6 +25,7 @@ functions as the UI and the Python API.
   water      plan of a run with water in the jacket to measure the heat load (docs/models/stand.md)
   readings   expected instrument readings of a fire and the errors of its results (docs/models/stand.md)
   asbuilt    inspection table of the finished part to the as-built record of a hardware file (docs/models/as-built.md)
+  live       the file of a running test beside the prediction, and which channel leaves its band (docs/models/live-test.md)
   testdata   test data of any logger through a channel map: steady window, events, results with their source (docs/models/test-data.md)
   throttle   fixed hardware at other chamber pressures
   propellants  propellant pairs side by side at their best O/F (docs/models/propellants.md)
@@ -392,6 +393,8 @@ def parser():
     _add_testdata(sub)
     from bsep_sim.data.asbuilt_cli import add_cli as _add_asbuilt
     _add_asbuilt(sub)
+    from bsep_sim.data.live_cli import add_cli as _add_live
+    _add_live(sub)
     from bsep_sim.igniter.cli import add_cli as _add_igniter
     _add_igniter(sub)
     h = sub.add_parser("handcalc", help="hand calcs next to the simulation: quantity, hand, sim, ratio, status")
@@ -732,11 +735,13 @@ def main(argv=None):
             print(f"bsep {a.cmd}: {type(e).__name__}: {e}\n(run with --debug for the traceback)", file=sys.stderr)
             return EXIT_MODEL
     from bsep_sim.stand.cli import CMDS as _STAND
-    if a.cmd in _STAND or a.cmd in ("testdata", "asbuilt"):
+    if a.cmd in _STAND or a.cmd in ("testdata", "asbuilt", "live"):
         if a.cmd == "testdata":
             from bsep_sim.data.daq_cli import cli_main as _stand
         elif a.cmd == "asbuilt":
             from bsep_sim.data.asbuilt_cli import cli_main as _stand
+        elif a.cmd == "live":
+            from bsep_sim.data.live_cli import cli_main as _stand
         else:
             from bsep_sim.stand.cli import cli_main as _stand
         try:

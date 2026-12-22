@@ -20,7 +20,7 @@ GROUPS = (
     ("Design an engine", "check run report datasheet injector orifice feed igniter manifold mass export cad extension throttle transient shutdown tc gas uncooled rules contour size exhaust sideload"),
     ("Fly it", "flight vehicle apogee"),
     ("Studies", "sweep sensitivity optimise trade preset propellants"),
-    ("Test a finished engine", "fire envelope plan coldflow compare-fire testdata asbuilt stand readings water hazard"),
+    ("Test a finished engine", "fire envelope plan coldflow live compare-fire testdata asbuilt stand readings water hazard"),
     ("Check the software", "verify handcalc band cfd"),
     ("Files", "schema migrate"),
 )

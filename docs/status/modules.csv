@@ -28,6 +28,7 @@ data/asbuilt.py,test_data_asbuilt.py,as-built.md,test:tests/test_data_asbuilt.py
 data/daq.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_the_known_values_come_back,
 data/example_log.py,test_data_daq.py,test-data.md,no-numbers,
 data/export.py,test_data_daq.py,test-data.md,test:tests/test_data_daq.py::test_export_names_its_source,
+data/live.py,test_data_live.py,live-test.md,test:tests/test_data_live.py::test_the_time_of_a_deviation_by_hand,
 data/overlay.py,test_data_overlay.py,test-data.md,test:tests/test_data_overlay.py::test_a_record_made_from_a_prediction,
 data/recorded.py,test_data_recorded.py,engine-sequence-api.md,test:tests/test_data_recorded.py::test_the_shape_is_the_one_put_in,
 data/reduce.py,test_reduce.py,test-day.md,,alpha

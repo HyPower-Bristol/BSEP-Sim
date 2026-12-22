@@ -1,0 +1,55 @@
+---
+facts:
+  Gives: The channels of a running test beside the prediction, and which of them leaves its band
+  features: [T18]
+  Known error: The time of a deviation is right within one sample on made-up fires, after a moving mean of 0.1 s
+  Not covered: UNVALIDATED on a real stand. No logger of a stand has been followed
+  Used in: "Live in Test mode, `bsep live`"
+  Code: "`bsep_sim/data/live.py`, tests in `tests/test_data_live.py`"
+no_source: "the page describes how a file is followed. The prediction has its own page"
+---
+# Watch a running test
+
+The logger writes its file while the engine runs. This page follows that file, compares it with the prediction of the planned fire and names each channel that leaves its band.
+
+!!! danger "For watching only"
+    It is late by the delay of the logger and by up to a second. It is no part of the safety of a test. Aborts belong to the control system of the stand.
+
+```bash
+bsep live now.csv --map map.yaml --engine my_engine.hardware.yaml --pc 40 --of 1.2 --burn 5 --p-amb 1.013 --band 10
+bsep live earlier.csv --map map.yaml --play-to now.csv
+```
+
+The second line writes an earlier file again at its own pace, to rehearse with two windows. In the app the page is Live in Test mode. It has a made-up fire to rehearse with. The logger has to write into `data/uploads`, and the [channel map](test-data.md) is made beforehand from an earlier file of the same logger.
+
+## What is compared
+
+| Item | How |
+|---|---|
+| Expected values | [fixed hardware](test-day.md) at the planned chamber pressure and O/F |
+| Now | the mean of the last 0.1 s |
+| Band | per cent of the expected value, 10 unless you set another. For a temperature, per cent of its predicted rise |
+| Ignition | the chamber pressure has made 10 % of the predicted rise |
+| Start of the comparison | 0.5 s after the end of the predicted rise. For the jacket outlet temperature, when its predicted warm-up has made 95 % |
+| Outside | the mean has left the band for 0.2 s |
+| End | the chamber pressure has fallen below half |
+
+The band is an alarm level that you set. It says nothing of the error of the prediction. The times are conventions of this code.
+
+## What is reported
+
+| Case | Reported |
+|---|---|
+| A channel outside its band | with its start, its end and how far it went. It stays on the list when the channel comes back |
+| Chamber pressure above its band | from ignition on, also during the start |
+| Both propellants flow for 0.5 s and the chamber pressure does not rise | as such |
+| The chamber pressure falls before 90 % of the planned burn | with the time it lasted |
+| The file has not grown for 2 s | No data for every channel |
+| A channel without numbers | No data, and later Not checked |
+| A quantity that the map does not name | left out of the table |
+
+A channel is never called inside without fresh numbers. A line that the logger has not finished is left for the next look. A tared channel stays blank until its tare window is over. A sensor that is stuck at one value inside its band is not noticed.
+
+## Verification
+
+An oxidiser flow that falls by 20 % at 4.00 s leaves a band of 10 % when half of the 0.1 s mean is low, at 4.05 s, and is reported at 4.25 s. The test gets 4.055 s, one sample later. A made-up file that arrives in pieces cut at any byte gives the same series as the [reader of finished files](test-data.md). A rehearsal at ten times the pace passes through waiting, starting, steady and ended.
