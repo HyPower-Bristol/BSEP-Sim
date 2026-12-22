@@ -159,6 +159,21 @@ The screen must not be used as the load at a given pressure: seven of eight read
 
 The largest load of the screen over a whole start was 1.07 and 0.48 times the largest one measured by [@stark2010beitrag], at the wrong pressure ratio.
 
+### Side loads on more nozzles, planned
+
+This section was written on 2026-12-22, before any load was read from the reports below. The three nozzles above were known when the ceiling was built, so they do not test it.
+
+| Choice | Value |
+|---|---|
+| Reports | Ruf, McDaniels and Brown 2010 (NASA Marshall, NTRS 20100017649), Brown, Ruf and McDaniels 2009 (NTRS 20090023551), Baars and others 2012 (NTRS 20120014182), and any other that prints a side load in newtons with the nozzle size and the pressure ratio |
+| Quantity | sideways force on the nozzle wall at its own pressure ratio, or the largest one over a start. A bending moment counts only when the report gives its lever arm |
+| Left out | loads printed without a scale |
+
+| Check | Limit |
+|---|---|
+| Ceiling of one-sided separation against each measured load, at the same pressure ratio | the ceiling is above every load |
+| Largest value of the published screen over a start against the largest measured load | between 0.5 and 2 times, for every nozzle |
+
 ## What is missing
 
 - Any separation data for LOx and IPA, or for a small cooled bell
