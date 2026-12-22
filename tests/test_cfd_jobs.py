@@ -294,6 +294,7 @@ def test_time_resolved_ring(tmp_path):
     ring_history(d, c, times, lambda j, t: 1.0 + 0.005 * math.sin(2 * math.pi * t / (20 * case.dt)) + (0.1 if t < 0.03 else 0.0))
     of._save(d, dict(of.status(d), state="finished", time=case.end, solver_seconds=100.0, nprocs=2))
     r = mc.read(d)
+    assert r["ring"] == of.status(d)["meta"]["ring"]                 # says which ring it is of
     assert r["flow_settled"] and max(r["halves_flow"]) < 1e-4 and r["min_over_mean"] == pytest.approx(1.0, abs=1e-3)
     ring_history(d, c, times, lambda j, t: 1.0 + 0.1 * t)               # still drifting
     assert not mc.read(d)["flow_settled"]
