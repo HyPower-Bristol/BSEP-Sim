@@ -119,7 +119,7 @@
           if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) bad.push('No spare fuel pressure');
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
           if (pr && pr.within_limits === false) bad.push('Print limit');
-          r = bad.length ? st('fail', bad.join('; ')) : st('pass', 'Run');
+          r = bad.length ? st('fail', bad.join('; ')) : num(tmax) || !t1 ? st('pass', 'Run') : st('warn', 'Hot wall not checked: no strength limit for this material');
         }
         break;
       }

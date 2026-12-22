@@ -565,7 +565,8 @@ class EngineConfig(_M):
     limits_profile: str | None = Field(None, description="named set of design limits that travel with this design (server: lpbf_in718); "
                                        "None = no limits beyond the feed margin")
     limits: dict | None = Field(None, description="design limits by name: {T_wg_max: {max, unit, label, source}, rib_min: {min, ...}}; "
-                                "overrides the profile; a null entry removes one")
+                                "overrides the profile; a null entry removes one. T_wg_max: `material` names the liner it was "
+                                "measured on; for another liner the limit held for that liner is used")
     liner: Literal[LINERS] = Field("IN718", description="liner material CONDITION (bsep_sim.materials.liner names; "
                                    "properties and sources in bsep_sim.materials.registry). IN718 conditions use the "
                                    "structures.*_condition tables; every other condition takes its structural properties "

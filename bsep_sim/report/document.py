@@ -146,7 +146,8 @@ def checks(d):
         add("Hot-wall conductivity data", f"T_wg max {num(sm['T_wg_max'])} K", f"inside {res.liner.name} conductivity data "
             f"({hi:.0f} K); says nothing about strength", "INFO" if sm["T_wg_max"] <= hi else "NO DATA", "Cooling")
         from bsep_sim.materials import registry
-        end = registry.strength_end(cfg)
+        end, held = registry.strength_end(cfg), registry.get(cfg.liner).T_wg_limit
+        end = held if end is None and not cfg.liner.startswith("IN718") else end if held is None or end is None else min(end, held)
         if end is not None:
             add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K", f"below the end of the strength data ({end:.0f} K); life is a separate check",
                 "FAIL" if sm["T_wg_max"] > end else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")

@@ -21,7 +21,7 @@
       q('#results').innerHTML = rTable('Selected liner', [['Hot-wall limit', mm && mm.T_wg_limit != null ? kd('T', mm.T_wg_limit, 0) : (lim && isNum(lim.max) ? kd('T', lim.max, 0) : 'none'), ku('T'), 'wall-limit'], ['Caution', mm && mm.T_wg_caution ? kd('T', mm.T_wg_caution, 0) : '-', ku('T'), 'liner-limit'], ['Melting', mm && mm.T_melt ? kd('T', mm.T_melt, 0) : '-', ku('T'), 'liner-limit'], ['Thermal data', mm ? (mm.thermal_complete ? 'held' : 'no ' + (mm.thermal_missing || []).join(', ')) : '-', '', 'liner-registry'], ['Structural data', mm ? (mm.structural_complete ? 'held' : 'no data for ' + (mm.structural_missing || []).join(', ')) : '-', '', 'liner-registry'], ['Oxygen', mm && mm.aluminium ? 'ignition hazard' : 'rated', '', 'liner-oxygen']]);
     }
   };
-  document.addEventListener('click', e => { const r = e.target.closest('tr[data-mat]'); if (r) { engine.edit('liner', r.dataset.mat); C.log('Liner assigned: ' + r.dataset.mat); C.noteChange(); } });
+  document.addEventListener('click', e => { const r = e.target.closest('tr[data-mat]'); if (r) { if (A.vars && A.vars['limit:T_wg_max'] && r.dataset.mat !== engine.cfg.liner) { delete A.vars['limit:T_wg_max']; C.log('The hot-wall limit chip was set for ' + engine.cfg.liner + ' and was dropped.', 'w'); } engine.edit('liner', r.dataset.mat); C.log('Liner assigned: ' + r.dataset.mat); C.noteChange(); } });
 
   /* ===================================================== 4 Cooling ===================================================== */
   function sectionSVG(x) {

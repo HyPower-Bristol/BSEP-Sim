@@ -1,0 +1,230 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Limits that passed when they should not: a hot-wall limit typed for another liner, chugging on a borrowed combustion lag, and boiling between the grid fires
+of an envelope."""
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from bsep_sim.engine import offdesign as od
+from bsep_sim.engine.config import EngineConfig
+from bsep_sim.server import compute
+from bsep_sim.stability import chug
+
+ROOT = Path(__file__).resolve().parents[1]
+BAR = 1e5
+
+
+def demo(**top):
+    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d.update(top)
+    return d
+
+
+def cfg(**top):
+    return EngineConfig.model_validate(demo(**top))
+
+
+# --- hot-wall limit and the liner -------------------------------------------------------------------------------
+
+def wall(c):
+    return (compute.merged_limits(None, c).get("T_wg_max") or {}).get("max")
+
+
+def test_the_limit_follows_the_liner():
+    assert wall(cfg()) == 1255.0                                                       # the demo's own limit, typed for IN718
+    c = cfg(liner="CuCrZr_wrought_SAA")
+    lim = compute.merged_limits(None, c)
+    assert lim["T_wg_max"]["max"] == pytest.approx(673.15) and "belongs to IN718" in lim["T_wg_max"]["source"]
+    assert not next(r for r in compute.evaluate_limits(dict(T_wg_max=900.0), lim) if r["name"] == "T_wg_max")["ok"]
+    study = compute.study_limit_defaults(c, lim)["limits"][0]
+    assert study["limit"] == pytest.approx(673.15) and "own limit" not in study["source"]
+
+
+def test_a_liner_without_a_limit_reads_not_checked():
+    c = cfg(liner="GRCop42_LPBF_HIP")
+    lim = compute.merged_limits(None, c)
+    assert "T_wg_max" not in lim
+    assert "NOT CHECKED" in compute.wall_limit_flag(c, lim) and "GRCop42" in compute.wall_limit_flag(c, lim)
+    t1 = compute.tier1(c)
+    assert sum("NOT CHECKED" in f for f in t1["flags"]) == 1
+    assert compute.wall_limit_flag(cfg(), compute.merged_limits(None, cfg())) is None
+
+
+@pytest.mark.parametrize("liner,entry,want", [
+    ("IN718_wrought_Haynes", dict(max=1300.0, source="set for this design"), 1300.0),                 # no material named: IN718, the default liner
+    ("CuCrZr_wrought_SAA", dict(max=1300.0, source="set for this design"), 673.15),
+    ("CuCrZr_wrought_SAA", dict(max=600.0, source="set for this design"), 600.0),                     # the stricter one stays
+    ("CuCrZr_wrought_SAA", dict(max=800.0, source="own tests", material="CuCrZr_wrought_SAA"), 800.0),
+    ("IN718_wrought_Haynes", dict(max=673.0, source="own tests", material="CuCrZr_wrought_SAA"), None),
+    ("GRCop42_LPBF_HIP", dict(max=900.0, source="set for this design"), None),
+    ("GRCop42_LPBF_HIP", dict(max=900.0, source="own tests", material="GRCop42_LPBF_HIP"), 900.0)])
+def test_whose_limit_it_is(liner, entry, want):
+    got = wall(cfg(liner=liner, limits=dict(T_wg_max=entry)))
+    assert got == (pytest.approx(want) if want else want)
+
+
+def test_studies_and_fixes_say_when_the_limit_is_above_the_materials():
+    note = compute.study_wall_note(dict(liner="CuCrZr_wrought_SAA"), 1255.0)
+    assert "673" in note and "1255" in note
+    assert compute.study_wall_note(dict(liner="CuCrZr_wrought_SAA"), 673.0) is None and compute.study_wall_note(dict(liner="IN718"), 1255.0) is None
+
+
+def test_the_report_and_the_datasheet_use_the_liners_limit():
+    from bsep_sim.engine import analysis
+    from bsep_sim.report import datasheet, document
+    c = cfg(liner="CuCrZr_wrought_SAA", losses=None, transient=None)
+    c.cooling[0].n_stations = 40
+    _, prof, _ = datasheet._limits(c)
+    assert "T_wg_max" not in prof and "T_wg_max" in datasheet._limits(cfg())[1]
+    res = analysis.analyze(c.model_copy(update=dict(structures=None)))
+    from types import SimpleNamespace
+    row = next(r for r in document.checks(SimpleNamespace(res=res, cfg=c, injector=None, registry=None, transient=None, stress=None, band=None, run=None, injector_design=None, losses=None, struct=None)) if r[0] == "Hot-wall temperature")
+    assert row[3] == "FAIL" and "673 K" in row[2]
+
+
+# --- chugging -----------------------------------------------------------------------------------------------------
+
+def test_which_engine_the_held_lag_belongs_to():
+    assert chug.lag_match("LOX", "ETHANOL", 0.0, "unlike_doublet")[0]
+    for a in (("LOX", "IPA", 0.0, "unlike_doublet"), ("LOX", "ETHANOL", 0.0, "coax_swirl"), ("LOX", "ETHANOL", 0.1, "unlike_doublet"), ("N2O", "ETHANOL", 0.0, "unlike_doublet"),
+              ("LOX", "ETHANOL", 0.0, None)):
+        ok, text = chug.lag_match(*a)
+        assert not ok and "LOX/ethanol, unlike doublet" in text and "this engine: " in text
+
+
+@pytest.mark.parametrize("state,status,overall", [(0, "ok", "ok"), (1, "unvalidated", "unvalidated"), (2, "fail", "fail"), (3, "unvalidated", "unvalidated"),
+                                                  (4, "n/a", "unvalidated"), (5, "ok", "ok")])
+def test_row_and_verdict_of_each_chug_state(hw, state, status, overall):
+    checks = od.limit_checks(hw, dict(chug_state=state, chug_sum=0.8 if state == 0 else 2.5, chug_note="total lag 0.12 ms, lag measured on X"))
+    row = next(c for c in checks if c.name == od.CHUG)
+    assert row.status == status and od.verdict(checks) == overall
+    assert "lag measured on X" in row.note
+
+
+@pytest.fixture(scope="module")
+def hw():
+    d = demo(losses=None, structures=None, transient=None)
+    d["cooling"][0]["n_stations"] = 40
+    from bsep_sim.engine import hardware
+    return hardware.freeze(EngineConfig.model_validate(d))
+
+
+def fire(h, pc, of, **kw):
+    return od.predict_fire(h, od.FireSetting(pc=pc * BAR, of=of, **kw), fast=True, suggest_backpressure=False)
+
+
+def test_a_fire_on_a_borrowed_lag_is_not_a_pass(hw, capsys):
+    p = fire(hw, 40, 1.2)
+    row = next(c for c in p.checks if c.name == od.CHUG)
+    assert row.value > 1 and row.status == "unvalidated" and p.status == "unvalidated"
+    for word in ("LOX/ethanol", "unlike doublet", "LOX/IPA", "coax swirl"):
+        assert word in row.note
+    od._print_prediction(p)
+    out = capsys.readouterr().out
+    assert "UNVALIDATED chug" in out and "OK          chug" not in out and "unlike doublet" in out
+
+
+def test_a_lag_of_the_same_propellant_and_injector_can_pass(hw):
+    """The held lag is LOX/ethanol through unlike doublets: the same hardware with those two passes on it."""
+    ctx = od._Ctx(hw, od.FireSetting(pc=30 * BAR, of=1.4))
+    c = hw.config
+    inj = c.injector.model_copy(update=dict(type="unlike_doublet"))
+    ctx.hw = hw.model_copy(update=dict(config=c.model_copy(update=dict(injector=inj, operating=c.operating.model_copy(update=dict(fuel="ETHANOL"))))))
+    res = fire(hw, 30, 1.4).result
+    st, s = od._chug(ctx, 30 * BAR, 1.4, 6 * BAR, 6 * BAR, res)
+    assert s > 1 and st["state"] == 5 and od.CHUG_STATUS[5] == "ok" and "this engine" not in st["note"]
+    st, s = od._chug(ctx, 30 * BAR, 1.4, 30 * BAR, 30 * BAR, res)
+    assert s <= 1 and st["state"] == 0
+    st, s = od._chug(ctx, 60 * BAR, 1.4, 6 * BAR, 6 * BAR, res)
+    assert st["state"] == 3 and "outside" in st["note"]
+
+
+def test_server_screen_says_whether_the_lag_applies():
+    from bsep_sim.server import tier3
+
+    class Ctx:
+        def progress(self, *a):
+            pass
+    lag = tier3.TASKS["stability"](cfg(), {}, Ctx())["lag"]
+    assert lag["stable"] and lag["applies"] is False and "LOX/IPA" in lag["source"]
+
+
+# --- envelope -------------------------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def grid(hw):
+    return od.envelope_grid(hw, [30 * BAR, 38 * BAR, 42 * BAR], [1.2, 1.4], {}, workers=2, cache=False)
+
+
+def test_the_map_agrees_with_the_fire_at_every_grid_node(hw, grid):
+    m = od.envelope_map(grid, hw, n_pc=7, n_of=3)                                       # 30, 32, ... 42 bar: the nodes are map points
+    rank = {"ok": 0, "caution": 1, "unvalidated": 2, "fail": 3, "infeasible": 4}
+    for pc, i in ((30, 0), (38, 4), (42, 6)):
+        for of, j in ((1.2, 0), (1.4, 2)):
+            p = fire(hw, pc, of)
+            want = {c.name for c in p.checks if c.status == "fail"}
+            assert rank[m.status[i, j]] >= rank[p.status], (pc, of, m.status[i, j], p.status)
+            if want:
+                assert m.status[i, j] == "fail" and not m.allowed[i, j], want
+
+
+def test_boiling_between_two_grid_fires_is_not_missed(hw, grid):
+    """O/F 1.2: the fire at 38 bar burns out (margin 0.60) and the one at 42 bar is above the critical pressure (margin infinite)."""
+    assert np.isfinite(grid.fields["chf_margin_min"][1, 0]) and math.isinf(grid.fields["chf_margin_min"][2, 0])
+    m = od.envelope_map(grid, hw, n_pc=25, n_of=3)
+    low = m.fields["chf_margin_min"][:, 0]
+    assert (low[m.x < 42 - 1e-6] < 1).all() and not m.allowed[m.x < 42 - 1e-6, 0].any()
+    coarse = od.EnvelopeGrid(grid.hw_name, grid.fingerprint, grid.pc[[0, 2]], grid.of, grid.base, {k: v[[0, 2]] for k, v in grid.fields.items()}, grid.ok[[0, 2]], grid.reason[[0, 2]])
+    c = od.envelope_map(coarse, hw, n_pc=13, n_of=2)
+    i = int(np.argmin(abs(c.x - 38)))
+    assert c.status[i, 0] == "fail" and not c.allowed[i, 0]
+
+
+def test_a_passing_margin_beside_an_infinite_one_is_not_resolved(hw, grid):
+    f = {k: v.copy() for k, v in grid.fields.items()}
+    f["chf_margin_min"][:2] = 1.5
+    f["chug_state"][:] = 0
+    g = od.EnvelopeGrid(grid.hw_name, grid.fingerprint, grid.pc, grid.of, grid.base, f, grid.ok, grid.reason)
+    m = od.envelope_map(g, hw, n_pc=13, n_of=2)
+    i = int(np.argmin(abs(m.x - 40)))
+    assert m.status[i, 0] == "unvalidated" and m.limiting[i, 0] == od.BOIL_OPEN and not m.allowed[i, 0]
+
+
+def test_chug_open_cells_are_not_allowed(hw, grid):
+    f = {k: v.copy() for k, v in grid.fields.items()}
+    f["chf_margin_min"][:], f["T_wg_max"][:] = np.inf, 900.0                             # nothing else limits below the rated pressure
+    g = od.EnvelopeGrid(grid.hw_name, grid.fingerprint, grid.pc, grid.of, grid.base, f, grid.ok, grid.reason)
+    m = od.envelope_map(g, hw, n_pc=7, n_of=3)
+    f["chug_state"][:] = 0
+    assert od.envelope_map(g, hw, n_pc=7, n_of=3).allowed[m.x < 40.1].all()
+    assert not m.allowed.any() and (m.status[m.limiting == od.CHUG_OPEN] == "unvalidated").all() and (m.limiting == od.CHUG_OPEN).any()
+
+
+def test_the_jacket_orifice_reaches_the_grid(monkeypatch, capsys):
+    from bsep_sim import cli
+    seen = {}
+
+    def stop(hw_, pc, of, base, **kw):
+        seen.update(base)
+        raise ValueError("stop here")
+    monkeypatch.setattr(od, "envelope_grid", stop)
+    cli.main(["envelope", str(ROOT / "configs/demo_3kN_40bar.yaml"), "--pc", "30,40", "--of", "1.2,1.4", "--jacket-orifice-mm2", "6.3"])
+    assert seen["jacket_orifice_cda"] == pytest.approx(6.3e-6)
+
+
+def test_the_jacket_orifice_changes_the_fire(hw):
+    a, b = fire(hw, 30, 1.2), fire(hw, 30, 1.2, jacket_orifice_cda=2.0e-5)
+    assert b.coolant["p_out"] > a.coolant["p_out"] * 1.02
+
+
+# --- references ------------------------------------------------------------------------------------------------------
+
+def test_no_reference_key_appears_twice():
+    import collections
+    import re
+    keys = re.findall(r"^@\w+\s*\{\s*([^,\s]+)\s*,", (ROOT / "docs/references.bib").read_text(encoding="utf-8"), re.M)
+    assert len(keys) > 500 and [k for k, n in collections.Counter(k.lower() for k in keys).items() if n > 1] == []

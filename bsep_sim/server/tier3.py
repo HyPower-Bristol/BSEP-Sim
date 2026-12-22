@@ -739,7 +739,8 @@ def optimise(cfg, p, ctx):
 
     st = Study(sp, workers=1, progress=prog, cancel=lambda: ctx.cancelled())
     r = st.run()
-    return dict(task="optimise", melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
+    wall = [float(c["limit"]) for c in spec.get("constraints") or [] if c.get("metric") == "T_wg_max_K" and c.get("op") == "<=" and c.get("limit") is not None]
+    return dict(task="optimise", wall_note=compute.study_wall_note(spec["base"], min(wall)) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 
 def _saved_study_engine(folder):
@@ -865,8 +866,8 @@ def stability(cfg, p, ctx):
     if not out["unconditionally_stable"] and lo <= o.pc <= hi:
         tau = chug.total_lag_matthews(o.pc)
         stable, tc = chug.stable_for_total_lag(g, theta, tau)
-        out["lag"] = dict(tau_ms=tau * 1e3, tau_crit_ms=None if math.isinf(tc) else tc * 1e3, stable=bool(stable),
-                          source="Matthews LOX/ethanol unlike doublet total lag, NASA SP-194 Fig 6.2.2a; measured on a LOx/ethanol doublet")
+        same, about = chug.lag_match(o.oxidizer, o.fuel, o.fuel_water, None if cfg.injector is None else cfg.injector.type)
+        out["lag"] = dict(tau_ms=tau * 1e3, tau_crit_ms=None if math.isinf(tc) else tc * 1e3, stable=bool(stable), applies=same, source=about)
     elif not out["unconditionally_stable"]:
         out["lag"] = None
     xs = [0.05 + 0.01 * i for i in range(0, 61)]
@@ -879,7 +880,7 @@ def stability(cfg, p, ctx):
     D, L = 2 * float(res.contour.r[0]), float(-res.contour.x_injector)
     out["acoustics"] = dict(c=c, D_mm=D * 1e3, L_mm=L * 1e3, modes=acoustics.all_modes(c, D, L),
                             note="gas at the ideal chamber temperature; the length is injector face to throat")
-    out["flags"] = ["screening check: LOx/IPA dead times are not held (stability/chug.py)"]
+    out["flags"] = ["screening check: no dead time is held for LOX/IPA or for a swirl element (stability/chug.py)"]
     return out
 
 
@@ -1024,7 +1025,7 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
 
 

@@ -118,7 +118,7 @@
     S.tpl = t.id; STG.forEach(id => { S.board[id] = 'hold'; }); Object.assign(S.board, t.board); S.method = t.method; if (t.goals) S.goals = t.goals.map(g => Object.assign({}, g));
     STG.forEach(id => { if (S.board[id] === 'vary') suggest(id); if (S.board[id] === 'compare') suggest(id); });
     if (t.id === 'pareto') { ['combustion', 'cooling'].forEach(id => suggest(id)); }
-    if (t.id === 'solve') { suggest('combustion'); const k = A.vars['q:of'] ? 'q:of' : null; if (k) A.vars['q:pc'] && delete A.vars['q:pc']; if (!A.vars['limit:T_wg_max'] || A.vars['limit:T_wg_max'].state !== 'target') { const l = engine.s.t1 && engine.s.t1.limit_defs && engine.s.t1.limit_defs.T_wg_max; A.vars['limit:T_wg_max'] = { state: 'target', stage: 'cooling', k: 'lim', value: Math.round((l && l.max ? l.max : 1255) - 55) }; } }
+    if (t.id === 'solve') { suggest('combustion'); const k = A.vars['q:of'] ? 'q:of' : null; if (k) A.vars['q:pc'] && delete A.vars['q:pc']; if (!A.vars['limit:T_wg_max'] || A.vars['limit:T_wg_max'].state !== 'target') { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, l = ld.T_wg_max && ld.T_wg_max.max || ld.T_wg_melt && ld.T_wg_melt.max; if (l) A.vars['limit:T_wg_max'] = { state: 'target', stage: 'cooling', k: 'lim', value: Math.round(l - 55) }; else C.log('No hot-wall limit is held for ' + engine.cfg.liner + ', so no wall target is set.', 'w'); } }
     C.log('Study template "' + t.t + '": board set, ' + C.studyVars().length + ' Range chip(s) in use.'); render();
   };
   const activeVars = () => { const any = STG.some(s => S.board[s] !== 'hold'); return C.studyVars().filter(v => !any || S.board[v.stage] === 'vary' || (S.board[v.stage] === 'compare' && v.choice) || (v.stage === 'combustion' && S.method === 'opmap')); };

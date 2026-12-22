@@ -78,7 +78,12 @@ Test points are reduced to a measured CdA on [their own page](injector-cold-flow
 
 ## Envelope
 
-`envelope_grid(hw, pc, of, base)` solves a coarse (Pc, O/F) node grid (3 workers, fast mode; 25 nodes took 59 s). `envelope_map(grid, hw, n_pc, n_of, axis)` interpolates to a fine grid and applies the limits in **milliseconds** (0.07 s for 3000 cells), so changing a stand limit or a hardware limit needs no new run. Each cell has a status (ok, caution, fail, infeasible), the limiting reason, and a utilisation per limit (above 1 = beyond). A cell that touches an unsolved node is infeasible with that node's reason. `axis="mdot"` plots against total flow. The map is only as fine as the nodes: the boundary is known to within a node spacing.
+`envelope_grid(hw, pc, of, base)` solves a coarse (Pc, O/F) node grid (3 workers, fast mode; 25 nodes took 59 s). `envelope_map(grid, hw, n_pc, n_of, axis)` interpolates to a fine grid and applies the limits in **milliseconds** (0.07 s for 3000 cells), so changing a stand limit or a hardware limit needs no new run. Each cell has a status (ok, caution, unvalidated, fail, infeasible), the limiting reason, and a utilisation per limit (above 1 = beyond). A cell that touches an unsolved node is infeasible with that node's reason. `axis="mdot"` plots against total flow. The map is only as fine as the nodes: the boundary is known to within a node spacing.
+
+- **Boiling.** Above the coolant's critical pressure the burnout margin is infinite, so it cannot be blended with a finite one. A cell with grid fires on both sides takes the lowest margin of its corners. If that one still passes, the cell reads unvalidated until a chamber pressure is added between them.
+- **Chugging.** A cell with a gain sum above 1 and no combustion lag of its own propellant and injector type reads unvalidated. Only ok and caution count as allowed.
+- **Rated pressure.** Cells above the rated chamber pressure fail, as the single fire does.
+- `--jacket-orifice-mm2` puts the same jacket outlet orifice on every grid fire.
 
 ```
 bsep envelope HW --pc 20:60:5 --of 1.2:1.8:5 --eta 0.94 --jacket-orifice-mm2 6.3 --points 40:1.5 50:1.5 -o runs/env.csv
@@ -100,11 +105,11 @@ Fires at 40, 35 and 30 bar at O/F 1.2, c* efficiency 0.93 (the design assumption
 
 | Fire | Pc bar | LOx / IPA kg/s | LOx / IPA set bar(g) | thrust N | coolant out K | jacket dP bar | T_wc max K | T_wg max K | status |
 |---|---|---|---|---|---|---|---|---|---|
-| 40 bar | 40 | 0.722 / 0.602 | 47.0 / 55.9 | 2933 | 404 | 7.4 | 886 | 1164 | caution |
+| 40 bar | 40 | 0.722 / 0.602 | 47.0 / 55.9 | 2933 | 404 | 7.4 | 886 | 1164 | unvalidated |
 | 35 bar | 35 | 0.632 / 0.526 | 40.1 / 47.0 | 2528 | 410 | 5.7 | 891 | 1154 | fail |
 | 30 bar | 30 | 0.541 / 0.451 | 33.5 / 38.7 | 2123 | 416 | 4.2 | 896 | 1142 | fail |
 
-The 40 bar fire is in caution because the hot wall is at 1164 K against the 1255 K end of the held IN718 tensile data. At 35 and 30 bar the jacket pressure falls below the IPA critical pressure of 47.6 bar and the critical heat flux margin drops below 1 (0.63 at 35 bar, 0.67 at 30 bar), so both fail. Raising the jacket back pressure with a plate or a valve would keep the IPA above its critical pressure, at the cost of delivery pressure.
+The 40 bar fire exceeds no limit, and its hot wall at 1164 K is in the caution band below the 1255 K end of the held IN718 tensile data. It reads unvalidated because its chugging gain sum is 2.50, above 1, and the only combustion lag held is for LOX/ethanol through unlike doublets. At 35 and 30 bar the jacket pressure falls below the IPA critical pressure of 47.6 bar and the critical heat flux margin drops below 1 (0.63 at 35 bar, 0.67 at 30 bar), so both fail. Raising the jacket back pressure with a plate or a valve would keep the IPA above its critical pressure, at the cost of delivery pressure.
 
 ## After the fire
 
