@@ -523,6 +523,23 @@ class OrificeInjector(_M):
     n2o_model: Literal["nhne", "spi", "hem"] = "nhne"
 
 
+class InjectorFace(_M):
+    """Injector face heat flux and steady face-plate temperature (bsep_sim.heat.injector_face; docs/models/heat-injector-face.md). Needs an
+    injector or orifice_injector block and a feed block. The fuel stands behind the plate."""
+    thickness: float = Field(gt=0, le=0.1, description="face plate thickness between the fuel gallery and the chamber, m")
+    material: Literal[LINERS] | None = Field(None, description="plate material condition (None = the liner)")
+    gallery_height: float | None = Field(None, gt=0, description="height of the fuel gallery behind the plate, m (sets the back-face coefficient)")
+    h_back: float | None = Field(None, gt=0, description="back-face coefficient, W/(m2 K), in place of gallery_height")
+    heat_flux: float | None = Field(None, gt=0, description="gas-side heat flux on the face, W/m2 (None = range from the OMS platelet injector data)")
+    T_limit: float | None = Field(None, gt=0, description="plate temperature limit, K (the user's, none assumed)")
+
+    @model_validator(mode="after")
+    def _one_back(self):
+        if (self.gallery_height is None) == (self.h_back is None):
+            raise ValueError("injector_face needs exactly one of gallery_height and h_back")
+        return self
+
+
 class NozzleLosses(_M):
     """Delivered-Isp losses beyond divergence (bsep_sim.nozzle.losses, bsep_sim.nozzle.kinetics; docs/models/nozzle-losses.md).
     Off unless this block is present. Both losses are UNVALIDATED for LOx/IPA."""
@@ -552,6 +569,7 @@ class EngineConfig(_M):
     transient: Transient | None = None
     injector: Injector | None = None
     orifice_injector: OrificeInjector | None = None
+    injector_face: InjectorFace | None = Field(None, description="injector face heat flux and plate temperature (off by default)")
     losses: NozzleLosses | None = None
     limits_profile: str | None = Field(None, description="named set of design limits that travel with this design (server: lpbf_in718); "
                                        "None = no limits beyond the feed margin")

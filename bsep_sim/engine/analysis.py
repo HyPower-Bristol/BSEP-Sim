@@ -223,6 +223,9 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     _nozzle(res)
     if cfg.cooling is not None and run_regen:
         _regen(res)
+    if cfg.injector_face is not None and (run_regen or cfg.cooling is None):
+        from bsep_sim.heat import injector_face as _face
+        _face.run(res)
     if cfg.losses is not None:
         if run_regen or cfg.losses.t_wall_over_t0 is not None:
             _losses(res)
