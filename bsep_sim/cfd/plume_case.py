@@ -296,7 +296,8 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
     M = {v: euler2d._mach_from_area(max(q, 1.0), gamma, v < 0) for v, q in area.items()}
     mach[:n] = [M[v] for v in x[:n]]
     core = (np.arange(len(x)) >= n) & (r < re) & (x < xe + d)
-    mach[core] = M[max(M)]
+    mach_e = float(euler2d._mach_from_area((re / rt) ** 2, gamma, False))
+    mach[core] = mach_e
     gas = (np.arange(len(x)) < n) | core
     f = 1 + (gamma - 1) / 2 * mach ** 2
     T = np.where(gas, T0 / f, T_AMB)
@@ -308,7 +309,7 @@ def build_nozzle(contour, p0, T0, gamma, R, p_amb, cells, passes=12.0, name="noz
     slope[core] = s[max(s)] * r[core]
     c = 1 / np.sqrt(1 + slope ** 2)
     init = (np.where(gas, p0 * f ** (-gamma / (gamma - 1)), p_amb), T, q * c, q * slope * c)
-    ue = float(M[max(M)] * math.sqrt(gamma * R * T0 / (1 + (gamma - 1) / 2 * M[max(M)] ** 2)))
+    ue = mach_e * math.sqrt(gamma * R * T0 / (1 + (gamma - 1) / 2 * mach_e ** 2))
     k, om = _turbulence(float(init[2][0]), 2 * wall(x0))
     # static values of the chamber Mach number, about 0.1, with the speed free. Total-pressure inlets run away beside the axis, and the
     # total pressure here follows the chamber Mach number, 0.02 % for 1 % of mass flow
