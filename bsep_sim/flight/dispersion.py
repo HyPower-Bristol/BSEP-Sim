@@ -71,10 +71,6 @@ def LogNormal(mu_log: float, sigma_log: float) -> Distribution:
     return Distribution(stats.lognorm(sigma_log, scale=math.exp(mu_log)), f"LogNormal({mu_log}, {sigma_log})")
 
 
-def FromScipy(frozen, label: str = "scipy") -> Distribution:
-    return Distribution(frozen, label)
-
-
 @dataclass
 class DispersionResult:
     inputs: dict

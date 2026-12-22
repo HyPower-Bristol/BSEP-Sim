@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 import numpy as np
-import pandas as pd
 
 from bsep_sim.engine.config import EngineConfig
 
@@ -59,9 +58,6 @@ class SweepResult:
     current: dict | None = None
     notes: list = field(default_factory=list)
     hand: dict | None = None
-
-    def dataframe(self):
-        return pd.DataFrame(self.rows)
 
     def to_dict(self):
         return dict(kind=self.kind, title=self.title, axes=self.axes, columns=self.columns, rows=self.rows, optimum=self.optimum,
