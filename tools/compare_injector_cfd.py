@@ -126,7 +126,7 @@ def tca_cfd():
     import json
     pred = pd.read_csv(OUT / "bsep_predictions.csv")
     ex = pd.read_csv(OUT / "bsep_predictions_exit_angle_20261212.csv")
-    dp = json.loads((ROOT / "data/verification/injector_cfd/design_point_frozen_20261212.json").read_text())
+    dp = json.loads((ROOT / "data/verification/injector_cfd/design_point_frozen_20261212.json").read_text(encoding="utf-8"))
     fl = P.fluids(dp)
     gs, _ = P.geometries(dp, P.N_EL_CFD, fl["lox"]["rho"], fl["ipa"]["rho"])
     rows = []

@@ -33,7 +33,7 @@ CASES = {  # name: (r*, eps, alpha, beta, L, gamma, measured peak N, measured p_
 
 
 def shi():
-    rd = list(csv.DictReader(l for l in open(NOZ / "20050204019_Table1_SSME_side_load_correlation.csv") if not l.startswith("#")))
+    rd = list(csv.DictReader(l for l in open(NOZ / "20050204019_Table1_SSME_side_load_correlation.csv", encoding="utf-8") if not l.startswith("#")))
     r = np.array([float(x["pred_over_meas"]) for x in rd])
     return r
 
@@ -57,7 +57,7 @@ def run(write=True):
                         k_g=1.0, k_fl=0.05, meas_peak_N=meas, meas_peak_pc_over_pa=q_meas, ratio_pred_over_meas=pk.force / meas,
                         force_at_meas_pcpa=min(sw, key=lambda s: abs(s.pc_over_pa - q_meas)).force))
     if write:
-        with open(ROOT / "data" / "validation" / "nozzle_sideload_stark_check.csv", "w", newline="") as f:
+        with open(ROOT / "data" / "validation" / "nozzle_sideload_stark_check.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(out[0]))
             w.writeheader()
             w.writerows(out)

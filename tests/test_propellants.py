@@ -16,7 +16,7 @@ DFH = "chao_rossini_1965"
 
 
 def _cfg(name):
-    return yaml.safe_load((ROOT / "configs" / name).read_text())
+    return yaml.safe_load((ROOT / "configs" / name).read_text(encoding="utf-8"))
 
 
 def test_demo_prop_dict_unchanged():

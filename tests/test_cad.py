@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def CFG(tmp_path_factory, tca_split):
     """The CAD builder needs a channel layout that splits in two upstream of the throat (the tca_split fixture, written to a file)."""
     f = tmp_path_factory.mktemp("cad") / "tca_split.yaml"
-    f.write_text(yaml.safe_dump(tca_split()))
+    f.write_text(yaml.safe_dump(tca_split()), encoding="utf-8")
     return str(f)
 
 
