@@ -373,19 +373,32 @@ def size_tanks(cfg: FlightConfig, ullage: float = 0.05, residual: float = 0.0) -
 
 
 def layout_flags(cfg: FlightConfig) -> list[str]:
-    """Tanks that overlap each other, stick out of the body or are wider than it."""
-    out = []
-    if cfg.grain is not None:
-        return out
-    a, b = cfg.ox_tank, cfg.fuel_tank
-    lo, hi = max(a.x_outlet - a.length, b.x_outlet - b.length), min(a.x_outlet, b.x_outlet)
-    if hi - lo > 1e-6:
-        out.append(f"the two tanks overlap by {1e3 * (hi - lo):.0f} mm")
-    for n, k in (("oxidiser", a), ("fuel", b)):
-        if k.x_outlet - k.length < 0 or k.x_outlet > cfg.tail + 1e-9:
-            out.append(f"the {n} tank reaches outside the body")
-        if k.radius > cfg.body.radius:
-            out.append(f"the {n} tank is wider than the body")
+    """Tanks or grain of any stage that overlap each other, stick out of their stage or are wider than the body around them."""
+    b, out = cfg.body, []
+    # (front, aft, radius at each) of the body parts of each stage. The taper of the nose is not looked at
+    parts, x, r = [[(0.0, b.nose_length + b.body_length, b.radius, b.radius)]], b.nose_length + b.body_length, b.radius
+    for k, s in enumerate([b, *cfg.boosters]):
+        if k:
+            parts.append([])
+        for q in s.sections:
+            parts[k].append((x, x + q.length, r, q.radius))
+            x, r = x + q.length, q.radius
+    for k, s in enumerate([cfg, *cfg.boosters]):
+        pre, front, aft = f"{s.name}: " if k else "", parts[k][0][0], parts[k][-1][1]
+        if s.grain is not None:
+            g = s.grain
+            held = [("grain", g.x_cg - g.length / 2, g.x_cg + g.length / 2, g.radius)]
+        else:
+            held = [(f"{n} tank", t.x_outlet - t.length, t.x_outlet, t.radius) for n, t in (("oxidiser", s.ox_tank), ("fuel", s.fuel_tank))]
+            over = min(held[0][2], held[1][2]) - max(held[0][1], held[1][1])
+            if over > 1e-6:
+                out.append(f"{pre}the two tanks overlap by {1e3 * over:.0f} mm")
+        for n, a, z, rad in held:
+            if a < front - 1e-9 or z > aft + 1e-9:
+                out.append(f"{pre}the {n} reaches outside the {'stage' if k else 'body'}")
+            room = [min(np.interp(np.clip([a, z], p, q), [p, q], [r0, r1])) for p, q, r0, r1 in parts[k] if min(z, q) - max(a, p) > 1e-9]
+            if rad > min(room, default=b.radius if not k else parts[k][-1][3]) + 1e-9:
+                out.append(f"{pre}the {n} is wider than the body")
     return out
 
 
@@ -488,17 +501,17 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
         flags.append(f"angle of attack passes 30 degrees near apogee, below {COAST_GUARD_Q:g} Pa of dynamic pressure, where the aerodynamic model no longer holds and the air force is small")
     if len(ph) > 1:
         flags.append("stages part without an impulse, and the air load during separation is not modelled")
-    for f in (*_top_fins(cfg), *(x for s in cfg.boosters for x in s.fins)):
+    for nm, f in [(f" {i + 1}" if i else "", f) for i, f in enumerate(_top_fins(cfg))] + [(f", {s.name}" + (f" {i + 1}" if i else ""), f) for s in cfg.boosters for i, f in enumerate(s.fins)]:
         if f.shear_modulus_psi:
             ar = f.semispan ** 2 / (0.5 * (f.root_chord + f.tip_chord) * f.semispan)
             try:
                 st = fl.fin_flutter_screen(ar, f.thickness / f.root_chord, f.tip_chord / f.root_chord, f.shear_modulus_psi).status
             except fl.FlutterScopeError as e:
                 st = f"outside the chart: {e}"
-            flags.append(f"fin flutter screen (Martin 1958, sea level): {st}")
-            flutter.append(st)
+            flags.append(f"fin flutter screen{nm} (Martin 1958, sea level): {st}")
         else:
-            flags.append("fin flutter NOT CHECKED: no shear modulus given for a fin set")
+            st = "no fin shear modulus given"
+        flutter.append((nm, st))
     down, why = None, {"": "the descent was not flown"}
     if descent:
         rk = ph[-1].rocket
@@ -544,7 +557,8 @@ def simulate_flight(cfg: FlightConfig, *, descent: bool = True, aero_forces: boo
         _check(rows, "Landing distance" + nm, land and land["distance"], None, c.max_landing_distance, "m", reason)
     # faults of the vehicle itself, whether or not a limit is set
     rows += [dict(name="Tank layout", value=None, min=None, max=None, unit="", note=x, status="fail") for x in layout_flags(cfg)]
-    rows += [dict(name="Fin flutter screen", value=None, min=None, max=None, unit="", note=x, status="pass" if x.startswith("below") else "not_checked" if x.startswith("outside") else "fail") for x in flutter]
+    rows += [dict(name="Fin flutter screen" + nm, value=None, min=None, max=None, unit="", note=x,
+                  status="pass" if x.startswith("below") else "not_checked" if x.startswith(("outside", "no ")) else "fail") for nm, x in flutter]
     return Flown(full, dg, out, flags, events, rows, down, dropped)
 
 

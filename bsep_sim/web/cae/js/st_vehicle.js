@@ -32,7 +32,7 @@
   C.vehicleVerdict = checks => {
     const c = checks || [], nm = a => [...new Set(a.map(x => x.name))].join(', '), bad = c.filter(x => x.status === 'fail'), un = c.filter(x => x.status !== 'pass' && x.status !== 'fail');
     if (bad.length) return { status: 'fail', why: 'Over the limit: ' + nm(bad) }; if (un.length) return { status: 'warn', why: 'Not checked: ' + nm(un) };
-    return c.length ? { status: 'pass', why: 'Run' } : { status: 'warn', why: 'Flown, no limit set' };
+    return c.some(x => x.min != null || x.max != null) ? { status: 'pass', why: 'Run' } : { status: 'warn', why: 'Flown, no limit set' };
   };
   C.vehicleState = () => {
     if (!A.vehicleOn || !A.fl || !A.fl.cfg) return null; const t = A.tk.flight; if (!t) return null;
@@ -46,18 +46,19 @@
   const ENG = ['thrust_sl', 'mdot', 'of', 'burn_time', 'exit_area', 'test_ambient_pa'];
   const rowsFor = (o, path, out, grp) => {
     for (const [k, v] of Object.entries(o)) {
-      const p = path ? path + '.' + k : k; if (k === 'checks' || k === 'history' || k === 'drag') continue;
+      const p = path ? path + '.' + k : k; if (k === 'checks' || k === 'history' || k === 'drag' || k === 'shear_modulus_psi') continue;
       if (Array.isArray(v)) { if (v.length && typeof v[0] !== 'object') continue; v.forEach((it, i) => { out.push({ hd: (GRP[k] || k) + (v.length > 1 ? ' ' + (i + 1) : '') + (it.name ? ', ' + String(it.name).replace(/_/g, ' ') : ''), rm: ['recovery', 'boosters', 'more_fins'].includes(k) || (k === 'dry' && v.length > 1) ? p + '.' + i : null }); rowsFor(it, p + '.' + i, out, k); }); }
       else if (v && typeof v === 'object') { out.push({ hd: GRP[k] || k }); rowsFor(v, p, out, k); }
       else if (typeof v === 'number') { if (p.startsWith('engine.') && E.mode !== 'table' && ENG.includes(k)) continue; if (k === 'altitude' && o.event !== 'altitude') continue; out.push({ p, lab: LAB[k === 'radius' && grp !== 'body' ? 'radius_' : k] || k, v, u: UN[k] || '', wk: WKG[grp] || 'flight' }); }
       else if (SEL[k]) out.push({ p, lab: SEL[k][0], v, sel: SEL[k][1] });
     }
+    if ('root_chord' in o) out.push({ p: path + '.shear_modulus_psi', lab: LAB.shear_modulus_psi, v: o.shear_modulus_psi, u: UN.shear_modulus_psi, wk: 'flight', opt: 1 });      // the stiffness the flutter screen needs, blank or not
     return out;
   };
   const cellRow = (lab, inner, w) => '<tr><td class="sy">' + wk(w || 'flight', H(lab)) + '</td><td class="v">' + inner + '</td><td class="s s-fixed">' + CHIPG.fixed + '<span>Fixed</span></td></tr>';
   const formHTML = cfg => '<div class="act"><button class="bt sm" id="vehAddP">Add a parachute</button><button class="bt sm" id="vehAddS">Add a lower stage</button></div><table class="q"><tr class="gh"><th colspan="3">Vehicle and launch</th></tr>'
     + rowsFor(cfg, '', [], '').map(r => r.hd ? '<tr class="gh"><th colspan="3" style="padding-top:8px;color:var(--ink2)">' + H(r.hd) + (r.rm ? ' <button class="bt sm" data-flrm="' + r.rm + '">Remove</button>' : '') + '</th></tr>'
-      : cellRow(r.lab, r.sel ? '<select data-fl="' + r.p + '">' + r.sel.map(c => '<option value="' + c + '"' + (c === r.v ? ' selected' : '') + '>' + c.replace(/_/g, ' ') + '</option>').join('') + '</select>' : '<input data-fl="' + r.p + '" value="' + sig(r.v, 6) + '" inputmode="decimal"><u>' + H(r.u) + '</u>', r.wk)).join('') + '</table>';
+      : cellRow(r.lab, r.sel ? '<select data-fl="' + r.p + '">' + r.sel.map(c => '<option value="' + c + '"' + (c === r.v ? ' selected' : '') + '>' + c.replace(/_/g, ' ') + '</option>').join('') + '</select>' : '<input data-fl="' + r.p + '"' + (r.opt ? ' data-null="1" placeholder="not set"' : '') + ' value="' + (isNum(r.v) ? sig(r.v, 6) : '') + '" inputmode="decimal"><u>' + H(r.u) + '</u>', r.wk)).join('') + '</table>';
   const redraw = () => { const f = q('#vehForm'); if (f) f.dataset.v = ''; ST.vehicle.update(); };
 
   const engHTML = () => {

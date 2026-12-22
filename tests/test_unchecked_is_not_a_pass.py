@@ -28,9 +28,12 @@ RAW = dict(yaml.safe_load((ROOT / "configs/flight_example.yaml").read_text(encod
 ALL = dict(min_rail_exit_speed=20.0, min_static_margin=1.0, max_static_margin=8.0, max_acceleration=200.0, min_first_descent_rate=5.0, max_first_descent_rate=40.0,
            max_landing_speed=20.0, max_landing_distance=5000.0)
 CHUTE = dict(name="main", diameter=3.0, cd=0.8)
-BOOSTER = dict(name="lower", sections=[dict(length=0.8, radius=0.0762)], dry=[dict(mass=12.0, x_cg=4.4)], ox_tank=dict(x_outlet=4.3, length=0.5, radius=0.06, density=1141),
-               fuel_tank=dict(x_outlet=4.7, length=0.4, radius=0.06, density=786), fins=[dict(RAW["fins"])],
+BOOSTER = dict(name="lower", sections=[dict(length=0.8, radius=0.0762)], dry=[dict(mass=12.0, x_cg=4.4)], ox_tank=dict(x_outlet=4.35, length=0.3, radius=0.06, density=1141),
+               fuel_tank=dict(x_outlet=4.7, length=0.3, radius=0.06, density=786), fins=[dict(RAW["fins"])],
                engine=dict(thrust_sl=4000.0, mdot=1.7, of=1.4, burn_time=2.0, exit_area=0.003, nozzle_station=4.8))
+
+
+G = 4e6              # psi, about aluminium
 
 
 def cfg(**kw):
@@ -39,7 +42,11 @@ def cfg(**kw):
 
 def rows(c, **kw):
     f = fc.simulate_flight(c, rtol=1e-6, **kw)
-    return {r["name"]: r for r in f.checks}, f
+    return {r["name"]: r for r in f.checks if not r["name"].startswith("Fin flutter")}, f
+
+
+def flutter(c):
+    return {r["name"]: r["status"] for r in fc.simulate_flight(c, rtol=1e-6).checks if r["name"].startswith("Fin flutter")}
 
 
 # --- 1 and 2: every limit set has a row, for every part that comes down ---------------------------------------------------------------------------
@@ -47,7 +54,7 @@ def rows(c, **kw):
 @pytest.mark.parametrize("recovery", [[], [dict(CHUTE, delay=7000.0)]], ids=["no parachute", "delay of 7000 s"])
 def test_every_limit_that_is_set_has_a_row(recovery):
     r, f = rows(cfg(checks=ALL, recovery=recovery))
-    assert len(f.checks) == 7                                             # eight limits, two of them on one rate
+    assert len(r) == 7                                                    # eight limits, two of them on one rate
     d = r["Descent rate under the first device"]
     assert d["status"] == "not_checked" and d["value"] is None and "no recovery device" in d["note"]
     assert r["Landing speed"]["status"] == "fail" and r["Landing speed"]["value"] > 50       # falls with the drag of its body
@@ -85,19 +92,19 @@ def test_faults_of_the_vehicle_fail_without_a_limit():
     c = cfg(ox_tank=dict(RAW["ox_tank"], radius=0.2, length=0.3))
     r, _ = rows(c)
     assert r["Tank layout"]["status"] == "fail"
-    f = lambda g, t=0.005: rows(cfg(fins=dict(RAW["fins"], shear_modulus_psi=g, thickness=t)))[0]["Fin flutter screen"]["status"]
+    f = lambda g, t=0.005: flutter(cfg(fins=dict(RAW["fins"], shear_modulus_psi=g, thickness=t)))["Fin flutter screen"]
     assert f(5e6) == "pass" and f(6e4, 0.003) == "fail" and f(5e2) == "not_checked"
-    assert any("fin flutter NOT CHECKED" in x for x in rows(cfg())[1].flags)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_the_page_never_passes_an_unchecked_row():
     js = (ROOT / "bsep_sim/web/cae/js/st_vehicle.js").read_text(encoding="utf-8")
     fn = re.search(r"C\.vehicleVerdict = .*?\n  \};\n", js, re.S).group()
-    q = lambda *s: [dict(name=f"n{i}", status=x) for i, x in enumerate(s)]
-    cases = [q("pass", "pass"), q("pass", "not_checked"), q("not_checked", "fail"), q("pass", "something new"), [], None]
+    q = lambda *s: [dict(name=f"n{i}", status=x, min=0, max=None) for i, x in enumerate(s)]
+    free = [dict(name="Fin flutter screen", status="pass", min=None, max=None)]
+    cases = [free, q("pass", "pass"), q("pass", "not_checked"), q("not_checked", "fail"), q("pass", "something new"), [], None]
     out = subprocess.run(["node", "-e", f"const C={{}};{fn}console.log(JSON.stringify({json.dumps(cases)}.map(c=>C.vehicleVerdict(c).status)))"], capture_output=True, text=True, encoding="utf-8")
-    assert json.loads(out.stdout) == ["pass", "warn", "fail", "warn", "warn", "warn"]
+    assert json.loads(out.stdout) == ["warn", "pass", "warn", "fail", "warn", "warn", "warn"]
 
 
 def test_the_command_line_says_not_checked(tmp_path, capsys):
@@ -272,3 +279,84 @@ def test_each_limit_row_shows_its_result_under_the_result_heading():
     head, body = json.loads(out.stdout)
     assert head == ["Limit", "Result", "Value", "Allowed"] and all(len(r) == 4 for r in body)
     assert "Pass" in body[0][1] and "NOT CHECKED" in body[1][1] and "why" in body[1][2] and body[1][3] == "to 3"
+
+
+# --- second review ---------------------------------------------------------------------------------------------------------------------------------------
+
+def test_flutter_without_a_stiffness_is_a_row_for_each_fin_set():
+    c = cfg(boosters=[BOOSTER], more_fins=[RAW["fins"]], checks=dict(min_rail_exit_speed=1.0))
+    assert flutter(c) == {"Fin flutter screen": "not_checked", "Fin flutter screen 2": "not_checked", "Fin flutter screen, lower": "not_checked"}
+    assert flutter(cfg(fins=dict(RAW["fins"], shear_modulus_psi=G))) == {"Fin flutter screen": "pass"}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_page_offers_the_stiffness_of_every_fin_set():
+    js = (ROOT / "bsep_sim/web/cae/js/st_vehicle.js").read_text(encoding="utf-8")
+    fn = re.search(r"  const rowsFor = .*?\n  \};\n", js, re.S).group()
+    pre = "const E={mode:'table'},ENG=[],GRP={},LAB={shear_modulus_psi:'Fin shear modulus'},UN={},WKG={},SEL={};"
+    d = cfg(boosters=[BOOSTER], more_fins=[dict(RAW["fins"], shear_modulus_psi=G)]).model_dump(mode="json")
+    for o in (d, cfg(boosters=[BOOSTER]).model_dump(mode="json", exclude_none=True)):
+        out = subprocess.run(["node", "-e", f"{pre}{fn}console.log(JSON.stringify(rowsFor({json.dumps(o)},'',[],'').filter(r=>/shear/.test(r.p||''))))"], capture_output=True, text=True, encoding="utf-8")
+        r = json.loads(out.stdout)
+        assert [q["p"] for q in r] == ["fins.shear_modulus_psi"] + (["more_fins.0.shear_modulus_psi"] if o is d else []) + ["boosters.0.fins.0.shear_modulus_psi"]
+        assert all(q["opt"] for q in r)
+
+
+@pytest.mark.parametrize("tank,text", [
+    (dict(x_outlet=4.55), "lower: the two tanks overlap by 100 mm"), (dict(radius=0.5), "lower: the fuel tank is wider than the body"),
+    (dict(x_outlet=6.0), "lower: the fuel tank reaches outside the stage")])
+def test_the_tanks_of_a_booster_are_checked(tank, text):
+    ok = cfg(boosters=[BOOSTER])
+    assert fc.layout_flags(ok) == []
+    c = cfg(boosters=[dict(BOOSTER, fuel_tank=dict(BOOSTER["fuel_tank"], **tank))])
+    assert text in fc.layout_flags(c)
+    f = fc.simulate_flight(c, rtol=1e-6)
+    assert text in [q["note"] for q in f.checks if q["name"] == "Tank layout" and q["status"] == "fail"] and text in f.flags
+
+
+def test_a_booster_grain_and_a_narrow_section_are_checked():
+    g = {k: v for k, v in BOOSTER.items() if k not in ("ox_tank", "fuel_tank")}
+    e = dict(BOOSTER["engine"], of=None)
+    at = lambda **kw: fc.layout_flags(cfg(boosters=[dict(g, engine=e, grain=dict(dict(mass=4.0, x_cg=4.4, length=0.5, radius=0.05), **kw))]))
+    assert at() == [] and "wider" in at(radius=0.09)[0] and "outside the stage" in at(x_cg=3.9)[0]
+    c = cfg(boosters=[dict(BOOSTER, sections=[dict(length=0.4, radius=0.0762), dict(length=0.1, radius=0.05), dict(length=0.3, radius=0.05)])])
+    assert fc.layout_flags(c) == ["lower: the fuel tank is wider than the body"]
+
+
+HUGE = 10 ** 400
+
+
+@pytest.mark.parametrize("task,p", [
+    ("flight", dict(thrust=dict(mode="schedule", rows=[[0, 40], [1, HUGE]]))), ("flight", dict(thrust=dict(mode="schedule", rows=[[0, 40], [HUGE, 40]]))),
+    ("flight", dict(thrust=dict(mode="steady", burn=HUGE))), ("flight", dict(thrust=dict(mode="transient", burn=HUGE))),
+    ("flight", dict(thrust=dict(mode="steady", burn=5.0, ullage=HUGE))), ("flight_apogee", dict(of=[1, HUGE])), ("flight_apogee", dict(of=[1, 2], tank_p_over_pc=HUGE))])
+def test_an_integer_too_long_for_a_float_gets_a_message(task, p):
+    from types import SimpleNamespace as NS
+    from bsep_sim.server import inputs, st_vehicle
+    with pytest.raises(inputs.InputError):
+        st_vehicle.TASKS[task](io.load(ROOT / "configs/demo_3kN_40bar.yaml"), dict(flight=RAW, **p), NS(progress=lambda *a: None))
+
+
+def test_long_integers_are_refused_outside_the_server_too():
+    from types import SimpleNamespace as NS
+    with pytest.raises(ValueError, match="burn time"):
+        eh._burn(HUGE)
+    with pytest.raises(ValueError, match="finite"):
+        eh.schedule(NS(config=NS(operating=NS(of=1.2))), [0, 1], [40e5, HUGE])
+    with pytest.raises(ValueError):
+        cfg(engine=dict(RAW["engine"], burn_time=HUGE))
+
+
+@pytest.mark.parametrize("k", ["t_after", "ox_lead", "shutdown_ramp", "fuel_lag", "pc_ramp", "burn"])
+def test_the_parts_of_a_transient_have_a_bound(k):
+    from bsep_sim.engine.config import Transient
+    for v in (1e9, HUGE, 3601.0):
+        with pytest.raises(ValueError):
+            Transient.model_validate({k: v})
+    assert getattr(Transient.model_validate({k: 20.0}), k) == 20.0
+
+
+def test_a_transient_table_has_a_bound():
+    from bsep_sim.engine import profile
+    with pytest.raises(ValueError, match="longer than"):
+        profile.check_columns(dict(t=[0.0, 1e9], pc=[1.0, 1.0]))

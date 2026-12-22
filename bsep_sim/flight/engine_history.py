@@ -30,7 +30,10 @@ P_STD = 101325.0
 
 def _burn(v) -> float:
     from bsep_sim.flight.config import MAX_BURN
-    v = float(v)
+    try:
+        v = float(v)
+    except OverflowError:
+        v = math.inf
     if not 0 < v <= MAX_BURN:
         raise ValueError(f"the burn time must be above 0 and up to {MAX_BURN:g} s")
     return v
@@ -185,8 +188,11 @@ def transient(res, tcfg=None, burn: float | None = None) -> History:
 
 def schedule(res, t, pc, of=None, dt: float = 0.1) -> History:
     """Throttle plan: Pc (Pa) and O/F against time, linear between rows."""
-    t, pc = np.asarray(t, float), np.asarray(pc, float)
-    of = np.full(len(t), res.config.operating.of) if of is None else np.asarray(of, float)
+    try:
+        t, pc = np.asarray(t, float), np.asarray(pc, float)
+        of = np.full(len(t), res.config.operating.of) if of is None else np.asarray(of, float)
+    except OverflowError:
+        raise ValueError("every value of a schedule must be a finite number") from None
     if len(t) < 2 or not (len(t) == len(pc) == len(of)) or np.any(np.diff(t) <= 0):
         raise ValueError("a schedule needs at least two rows with increasing time and equal column lengths")
     if not (np.all(np.isfinite(t)) and np.all(np.isfinite(pc)) and np.all(np.isfinite(of))):

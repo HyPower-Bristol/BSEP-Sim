@@ -26,7 +26,10 @@ def _bad(path, message):
 
 
 def _finite(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    try:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
+    except OverflowError:                       # an integer too long for a float
+        return False
 
 
 def _number(p, k, lo=0.0, path=None):
