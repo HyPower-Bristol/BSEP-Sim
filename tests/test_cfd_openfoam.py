@@ -1,0 +1,215 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""OpenFOAM runner and case writers, tested without OpenFOAM: a small stand-in program plays the solver."""
+import json
+import math
+import sys
+import threading
+
+import pytest
+
+from bsep_sim.cfd import cases, duct_case
+from bsep_sim.cfd import manifold_case as mc
+from bsep_sim.cfd import openfoam as of
+
+FAKE = r'''
+import re, sys, time
+from pathlib import Path
+app = [a for a in sys.argv[1:] if not a.startswith("-") and a not in ("mpirun", "2")][0]
+if app == "boom":
+    print("--> FOAM FATAL ERROR: bad"); sys.exit(1)
+if app == "simpleFoam":
+    t = max([int(p.name) for p in Path(".").iterdir() if p.name.isdigit()] + [0])
+    ctl = lambda: Path("system/controlDict").read_text()
+    end = int(re.search(r"endTime (\d+)", ctl()).group(1))
+    while t < end:
+        t += 1
+        print(f"Time = {t}\n\nsmoothSolver:  Solving for Ux, Initial residual = {1/t}, Final residual = 0, No Iterations 1\nExecutionTime = {t} s\n", flush=True)
+        time.sleep(0.02)
+        if "stopAt writeNow" in ctl():
+            break
+    Path(str(t)).mkdir()
+'''
+
+
+@pytest.fixture
+def fake(tmp_path):
+    f = tmp_path / "fake.py"
+    f.write_text(FAKE)
+    return of.Install([sys.executable, str(f)], "fake")
+
+
+def small(end=40, stages=None):
+    return of.Case("t", {"system/controlDict": f"stopAt endTime;\nendTime {end};\n"},
+                   stages or [of.Stage(["blockMesh"]), of.Stage(["simpleFoam"], solver=True)], cells=1000, end=end)
+
+
+def test_run_to_the_end(tmp_path, fake):
+    d = of.write_case(small(5), tmp_path / "c")
+    seen = []
+    j = of.run(d, fake, progress=seen.append, poll=0.05)
+    assert j["state"] == "finished" and j["time"] == 5 and j["residuals"]["Ux"] == pytest.approx(0.2)
+    assert seen and of.status(d)["state"] == "finished"
+    assert of.measured_rate(j) > 0
+
+
+def test_stop_request_then_resume(tmp_path, fake):
+    d = of.write_case(small(200), tmp_path / "c")
+    threading.Timer(0.6, of.stop, [d]).start()
+    j = of.run(d, fake, poll=0.05)
+    assert j["state"] == "stopped" and 0 < j["time"] < 200 and j["stop_reason"] == "stop request"
+    first = j["time"]
+    (d / "system/controlDict").write_text((d / "system/controlDict").read_text().replace("200", str(int(first) + 5)))
+    job = of.status(d)
+    job["end"] = first + 5
+    of._save(d, job)
+    j = of.run(d, fake, poll=0.05)
+    assert j["state"] == "finished" and j["time"] == first + 5
+    assert (d / "log.simpleFoam").read_text().count("Time = 1\n") == 1          # carried on, did not start again
+
+
+def test_time_limit(tmp_path, fake):
+    j = of.run(of.write_case(small(2000), tmp_path / "c"), fake, poll=0.05, time_limit=0.4)
+    assert j["state"] == "stopped" and j["stop_reason"] == "time limit"
+
+
+def test_failure_keeps_the_message(tmp_path, fake):
+    d = of.write_case(small(5, [of.Stage(["boom"])]), tmp_path / "c")
+    with pytest.raises(of.OpenFOAMError, match="FOAM FATAL ERROR: bad"):
+        of.run(d, fake, poll=0.05)
+    assert of.status(d)["state"] == "failed"
+
+
+def test_refuses_without_memory(tmp_path, fake, monkeypatch):
+    monkeypatch.setattr(of, "machine", lambda: dict(cores=4, total_gb=8.0, available_gb=1.0))
+    d = of.write_case(small(5), tmp_path / "c")
+    with pytest.raises(of.OpenFOAMError, match="Not started"):
+        of.run(d, fake)
+    assert not (d / "log.blockMesh").exists()
+
+
+def test_estimate_scales():
+    a, b = of.estimate(1e6, 1000, 1), of.estimate(2e6, 1000, 4)
+    assert b["seconds"] == pytest.approx(a["seconds"] / 2) and b["memory_gb"] > a["memory_gb"]
+    with pytest.raises(ValueError):
+        of.estimate(0, 1, 1)
+
+
+def test_machine_reads_memory():
+    m = of.machine()
+    assert 0 < m["available_gb"] <= m["total_gb"] and m["cores"] >= 1
+
+
+def test_missing_openfoam_message(monkeypatch):
+    monkeypatch.setattr(of.glob, "glob", lambda p: [])
+    assert of.find_install({"PATH": ""}) is None
+    monkeypatch.setattr(of, "find_install", lambda env=None: None)
+    with pytest.raises(of.OpenFOAMError, match="openfoam.com"):
+        of.require_install()
+
+
+def test_install_from_the_environment():
+    i = of.find_install({of.ENV: "docker exec -w {cwd} foam openfoam2606"})
+    assert i.command(["blockMesh"], "/x/case") == ["docker", "exec", "-w", "/x/case", "foam", "openfoam2606", "blockMesh"]
+
+
+def test_case_folder_is_protected(tmp_path):
+    d = of.write_case(small(), tmp_path / "c")
+    with pytest.raises(of.OpenFOAMError, match="not empty"):
+        of.write_case(small(), d)
+    with pytest.raises(of.OpenFOAMError, match="outside"):
+        of.write_case(of.Case("x", {"../../y": ""}, [], 1, 1), tmp_path / "d")
+
+
+def test_history_drops_overlapped_rows(tmp_path):
+    for start, rows in (("0", "# t v\n10 (1 2 3)\n20 (4 5 6)\n30 (7 8 9)\n"), ("20", "# t v\n30 (0 0 1)\n")):
+        p = tmp_path / "postProcessing/f" / start
+        p.mkdir(parents=True)
+        (p / "surfaceFieldValue.dat").write_text(rows)
+    assert of.history(tmp_path, "f") == [[10, 1, 2, 3], [20, 4, 5, 6], [30, 0, 0, 1]]
+
+
+def test_square_duct_series():
+    assert duct_case.exact_f_re() == pytest.approx(56.908, abs=1e-3)
+
+
+# ------------------------------------------------------------ ring
+
+def _vertices(text):
+    body = text.split("vertices\n(\n")[1].split("\n);")[0]
+    return [tuple(float(v) for v in line.strip(" ()").split()) for line in body.splitlines()]
+
+
+def _blocks(text):
+    out = []
+    for line in text.split("blocks\n(\n")[1].split("\n);")[0].splitlines():
+        ids, _, rest = line.split("hex (")[1].partition(")")
+        n = rest.split("(")[1].split(")")[0].split()
+        out.append(([int(i) for i in ids.split()], [int(i) for i in n], "porous" in rest))
+    return out
+
+
+def _hex_volume(p):
+    """Signed volume with flat faces, from six tetrahedra."""
+    v = 0.0
+    for tet in ((0, 1, 2, 6), (0, 2, 3, 6), (0, 3, 7, 6), (0, 7, 4, 6), (0, 4, 5, 6), (0, 5, 1, 6)):
+        a, b, c, d = (p[i] for i in tet)
+        u, w, x = ([q[i] - a[i] for i in range(3)] for q in (b, c, d))
+        v += (u[0] * (w[1] * x[2] - w[2] * x[1]) - u[1] * (w[0] * x[2] - w[2] * x[0]) + u[2] * (w[0] * x[1] - w[1] * x[0])) / 6
+    return v
+
+
+@pytest.mark.parametrize("ring", [mc.SQUARE_RING, mc.RingCase(24, 10e-3, 40e-3, 7.5, 50e-3, 2.08e-3, 2e-3, 40e-3, 10e-3, 900.0,
+                                                              790.0, 2.5e-3, 0.6)])
+def test_ring_mesh(ring):
+    text, cells = mc.block_mesh(ring, 0.4e-3)
+    v, blocks = _vertices(text), _blocks(text)
+    assert len(set(v)) == len(v)
+    assert cells == sum(math.prod(n) for _, n, _ in blocks)
+    assert all(_hex_volume([v[i] for i in ids]) > 0 for ids, _, _ in blocks)
+    # stub volume is exact: straight walls on the drawn corners
+    porous = sum(_hex_volume([v[i] for i in ids]) for ids, _, p in blocks if p)
+    assert porous == pytest.approx(ring.n * ring.a_stub * (ring.L - ring.L_open), rel=1e-6)
+    # blocks that share an edge must carry the same count along it
+    count = {}
+    for ids, n, _ in blocks:
+        for axis, pairs in enumerate((((0, 1), (3, 2), (4, 5), (7, 6)), ((0, 3), (1, 2), (4, 7), (5, 6)),
+                                      ((0, 4), (1, 5), (2, 6), (3, 7)))):
+            for a, b in pairs:
+                assert count.setdefault(frozenset((ids[a], ids[b])), n[axis]) == n[axis]
+
+
+def test_branch_law_carries_the_exit_head():
+    """Node to exit static drop = porous + friction + (K_in + 1) q for equal flows, and the exit head is absent at K_out 0."""
+    c = mc.SQUARE_RING
+    m0 = c.mdot / c.n
+    base = c.porous_dp(m0) + c.friction_dp(m0) + 0.5 * c.q_stub
+    with_head, without = mc.predict(c, K_out=1.0)[0], mc.predict(c, K_out=0.0)[0]
+    assert with_head["node_minus_exit_static"] == pytest.approx(base + c.q_stub, rel=1e-3)
+    assert without["node_minus_exit_static"] == pytest.approx(base, rel=1e-3)
+    assert c.q_stub == pytest.approx(37948, rel=1e-4)
+    assert with_head["port_total"] - without["port_total"] == pytest.approx(c.q_stub, rel=1e-3)
+
+
+def test_ring_input_checks():
+    with pytest.raises(ValueError, match="overlap"):
+        mc.RingCase(200, 6.4e-3, 30e-3, 1.0, 30e-3, 1.5e-3, 3e-3, 40e-3, 10e-3, 300.0, 790.0, 2e-3, 0.3)
+    with pytest.raises(ValueError, match="positive"):
+        mc.RingCase(9, 6.4e-3, 30e-3, 1.0, 30e-3, 1.5e-3, 3e-3, 40e-3, 10e-3, 300.0, 790.0, 2e-3, 0.0)
+
+
+def test_named_cases_build_and_unknown_is_refused(tmp_path):
+    for name in ("duct_coarse", "square_ring_coarse"):
+        of.write_case(cases.build(name), tmp_path / name)
+        assert json.loads((tmp_path / name / "job.json").read_text())["name"] == name
+    with pytest.raises(of.OpenFOAMError, match="unknown case"):
+        cases.build("nope")
+    assert cases.predict("square_ring_coarse")["cases"][0]["port_total"] == pytest.approx(526793, rel=1e-4)
+
+
+def test_demo_ring_matches_the_recorded_prediction():
+    from pathlib import Path
+    rec = json.loads((Path(__file__).parents[1] / "data/verification/manifold_ring/demo_ring_prediction.json").read_text())
+    ring = mc.from_config(cases.DEMO)
+    assert ring.n == 24 and ring.side ** 2 == pytest.approx(24 * ring.a_stub, rel=1e-6)
+    assert mc.predict(ring)[0]["port_total"] == pytest.approx(rec["cases"][0]["port_total"], rel=1e-3)
