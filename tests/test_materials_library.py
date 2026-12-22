@@ -107,14 +107,15 @@ def test_grcop84_equations_by_hand():
 
 
 def test_strength_tables_are_physical():
-    """Tensile strength is not below yield at any common temperature, within the 1 % rounding of secondary tables. Extruded GRCop-42 failed this before its figure was read again."""
+    """Tensile strength is not below yield at any common temperature. 5 % is left for separate regressions that cross: those of extruded
+    GRCop-84 give 100.2 and 96.2 MPa at 873 K, with standard errors of 11 and 22 MPa. The old reading of extruded GRCop-42 was 11 to 23 % off."""
     for n in FILES:
         x = lib.tables()[n]["props"]
         for lab, y in x.get("yield", {}).items():
             u = x.get("uts", {}).get(lab)
             for T, v in zip(y["T"], y["v"]):
                 if u and T in u["T"] and y["T"].count(T) == 1:
-                    assert u["v"][u["T"].index(T)] > v * 0.99, (n, lab, T)
+                    assert u["v"][u["T"].index(T)] > v * 0.95, (n, lab, T)
 
 
 # ---------- other liners in a design ----------

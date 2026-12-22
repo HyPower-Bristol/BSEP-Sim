@@ -37,6 +37,7 @@ Room temperature is taken as 293.15 K (or 294.26 K where the source prints 70 F)
 - The CR-134806 curves were read from the page pixels with the printed grid lines as the scale. At room temperature they agree with the report's own table: OFHC yield 52.6 against 53 MPa, NARloy-Z yield 193.3 against 192 MPa, modulus 127.3 against 127 GPa.
 - **Misprints in CR-134806:** the OFHC modulus axis prints 113.0 GN/m2 beside 16e6 psi, which is 110.3. The table prints an OFHC tensile strength of 202 MN/m2 beside 32 ksi, which is 220.6. The psi and ksi values agree with the rest and are used. The OFHC specific heat figure reads 421 J/(kg K) at room temperature against 385 in the table, so it is not used.
 - **Correction of 2026-12-22:** the UTS of extruded GRCop-42 had been read from Gradl 2019 Fig. 7 as if its axis started at -300 C. It starts at -400 C. The old values fell below the yield strength at 673 and 873 K. Both curves were read again. The GRCop-84 curves of the same figures, read the same way, agree with the handbook equations within 1 MPa. No model used the old values.
+- The GRCop-84 yield and tensile regressions for extruded bar cross near 860 K (100.2 against 96.2 MPa at 873 K), within their standard errors of 11 and 22 MPa. No liner uses the extruded set.
 - NARloy-Z has no melting temperature in this source. No 316L set is held: NTRS has its conductivity and creep-fatigue behaviour, and no strength table was found on a site that could be reached.
 
 ## 1. AlSi10Mg, LPBF
