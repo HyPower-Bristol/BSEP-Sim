@@ -6,7 +6,7 @@
 |---|---|
 | VERIFIED | the code solves its equations right: analytic or test-locked |
 | VALIDATED-WITH-RESIDUAL | compared with measurement; the residual is reported as the data give it |
-| CROSS-CHECKED | agrees with an independent code, or with another model path in this code |
+| CROSS-CHECKED | compared with an independent code, or with another model path in this code. The headline states the difference, and it is below its limit. It can be large: the Bartz heat flux of RPA differs by 36.5 % |
 | PENDING | input files absent, incomplete or without numbers |
 | FAILED | a number is above its limit (below), a residual does not follow from the two values in its own row, the check stopped on its data, or a prediction does no better than a fixed assumed value |
 | BLOCKED | cannot be run. Nothing is blocked at present: Abaqus was, until the runs on the university remote desktop |
@@ -15,21 +15,24 @@ Headlines are statistics of residual columns already in the files (max, median, 
 
 ## Limits
 
-The limits were set on 2026-12-22 from the results held on that day, rounded up. They catch a result that has changed. They are no accuracy requirement for a design: Bartz against measured heat flux may be a factor of 5 off and keep its status, because the status only says that the residual is stated.
+A limit catches a result that has changed. It is no accuracy requirement for a design. Most were set on 2026-12-22 from the result held on that day, rounded up to the next step in the table. The others have a reason of their own.
 
-| Check | Held result | Limit |
-|---|---|---|
-| Wall cell against MATLAB and Abaqus | 0.22 K, 0.51 % | 1 K, 1 % |
-| Wall solver: exact slab, mesh change, plate | 0, 0.04 K, 0 % | 0.5 K, 1 K, 0.5 % |
-| RPA: thermochemistry, Bartz | 0.066 %, 36.5 % | 0.5 %, 50 % |
-| Transient at its steady limit | 11.8 K | 20 K |
-| Transient, run at each call: slab series, energy balance | see the headline | 0.5 %, 0.01 % |
-| Manifold model, run at each call: uneven flow, symmetry | see the headline | 1e-4, 1e-6 |
-| Manifold CFD: lowest over mean channel flow | 1.3 % | 3 % |
-| 3-D sector: temperature, stress, mesh | 4.5 K, 15 %, 1.1 % | 20 K, 25 %, 5 % |
-| Bartz against JPL and Aerojet, median | factor 1.8 and 1.3 | factor 5 |
-| Swirl discharge coefficient | 63 % | 100 % |
-| Spray angle | 36 deg | 60 deg |
+| Check | Held result | Limit | How it was set |
+|---|---|---|---|
+| Wall cell against MATLAB and Abaqus | 0.22 K, 0.51 % | 1 K, 1 % | next whole number |
+| Wall solver: exact slab, mesh change, plate | 0, 0.04 K, 0 % | 0.5 K, 1 K, 0.5 % | chosen, the held differences are far below them |
+| RPA: thermochemistry | 0.066 % | 0.1 % | next 0.1 % |
+| RPA: Bartz heat transfer coefficient and flux | 36.5 % | 40 % | next 10 %. The two programs do not agree here ([comparison](tca-rpa-crosscheck.md)). The limit only holds the difference where it is |
+| Transient at its steady limit | 11.8 K | 15 K | next 5 K |
+| Transient, run at each call: slab series, energy balance | see the headline | 0.5 %, 0.01 % | the tolerances of its tests in `tests/test_transient.py` |
+| Manifold model, run at each call: uneven flow, symmetry | see the headline | 1e-4, 1e-6 | the first from `tests/test_manifold.py`, the second far above rounding error |
+| Manifold CFD: lowest over mean channel flow | 1.2 % | 2 % | next whole number |
+| 3-D sector: temperature, stress, mesh | 4.5 K, 15.0 %, 1.1 % | 5 K, 20 %, 2 % | next 5 K, 5 % and whole number |
+| Bartz against JPL and Aerojet, median | factor 1.8 and 1.3 | factor 5 | not from the held result. The medians by region and pressure reach 2.9, and the status says only that the residual is stated. A median beyond 5 means wrong units or wrong columns |
+| Swirl discharge coefficient | 63 % | 70 % | next 10 %. The model is too high by this much and is not corrected |
+| Spray angle | 36.3 deg | 40 deg | next 10 deg. The free-surface formula is too wide by this much and is not corrected |
+
+A row without its numbers makes the check PENDING. Some rows are blank for a stated reason: the plate case of the Abaqus file has no temperature, the friction model is outside its Reynolds number range for one swirler, and five Aerojet gauges read a heat flux below zero.
 
 | id | source | headline metric |
 |---|---|---|

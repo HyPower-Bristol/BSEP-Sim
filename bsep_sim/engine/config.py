@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from bsep_sim.engine.migrate import CONFIG_VERSION
 from bsep_sim.feed.spec import FeedSystem
@@ -573,6 +573,36 @@ class EngineConfig(_M):
     gas_side_constant: Literal["bartz_1957", "bartz_1965"] = Field(
         "bartz_1957", description="Bartz Eq 7 constant: 0.026 (1957, default) or 0.0225 (Bartz 1965, CR-62615); "
                                   "published alternatives, neither tuned (docs/models/heat-gas-side.md)")
+
+    @field_validator("limits")
+    @classmethod
+    def _limit_numbers(cls, v):
+        """min and max of every entry as numbers. The entries are free-form, so nothing else reads `1e-3` (text in YAML 1.1) as the number it is."""
+        out = {}
+        for name, e in (v or {}).items():
+            e = dict(e) if isinstance(e, dict) else e
+            for k in ("min", "max") if isinstance(e, dict) else ():
+                x = e.get(k)
+                if x is None:
+                    continue
+                try:
+                    n = math.nan if isinstance(x, bool) else float(x)
+                except (TypeError, ValueError):
+                    n = math.nan
+                if not math.isfinite(n):
+                    raise ValueError(f"{name}.{k} = {x!r} is not a number")
+                e[k] = n if isinstance(x, str) else x
+            out[name] = e
+        return None if v is None else out
+
+    @field_validator("limits_profile")
+    @classmethod
+    def _known_profile(cls, v):
+        if v:
+            from bsep_sim.server.compute import PROFILES
+            if v not in PROFILES:
+                raise ValueError(f"unknown limits profile {v!r}, one of {', '.join(sorted(PROFILES))}")
+        return v
 
     @model_validator(mode="before")
     @classmethod

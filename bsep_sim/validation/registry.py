@@ -3,7 +3,8 @@
 """Verification / validation registry: one entry per cross-check, status read from the data files and test files.
 
 Statuses: VERIFIED (solves its equations right: analytic / test-locked), VALIDATED-WITH-RESIDUAL (compared with measurement,
-residual reported as the data give it), CROSS-CHECKED (agrees with an independent code), PENDING (files absent, or no
+residual reported as the data give it), CROSS-CHECKED (compared with an
+independent code, the difference is stated and below its limit), PENDING (files absent, or no
 numbers in them), BLOCKED, FAILED (a number is above its limit in LIMITS, a stated residual does not follow from its own row, the check
 stopped on its data, or a prediction does no better than a fixed assumed value).
 No uncertainty is set here. Headlines are statistics of residual columns already in the files. The two test-locked entries run a short case.
@@ -59,18 +60,29 @@ def _col(df, name, path):
     return df[name]
 
 
-# Largest value each check may reach and keep its status (docs/verification/registry.md). The limits were set on 2026-12-22 from the results
-# held on that day, rounded up. They catch a result that has changed. They are no accuracy requirement for a design.
-LIMITS = dict(cell_dT_K=1.0, cell_dMises_pct=1.0, slab_K=0.5, mesh_K=1.0, plate_pct=0.5, thermochem_pct=0.5, rpa_bartz_pct=50.0, steady_dT_K=20.0,
-              flow_split_pct=3.0, sector_dT_K=20.0, sector_dMises_pct=25.0, sector_mesh_pct=5.0, factor=5.0, cd_pct=100.0, angle_deg=60.0,
+# Largest value each check may reach and keep its status. docs/verification/registry.md says for each one how it was set: from the result held on
+# 2026-12-22 rounded up, or by a reason given there. They catch a result that has changed. They are no accuracy requirement for a design.
+LIMITS = dict(cell_dT_K=1.0, cell_dMises_pct=1.0, slab_K=0.5, mesh_K=1.0, plate_pct=0.5, thermochem_pct=0.1, rpa_bartz_pct=40.0, steady_dT_K=15.0,
+              flow_split_pct=2.0, sector_dT_K=5.0, sector_dMises_pct=20.0, sector_mesh_pct=2.0, factor=5.0, cd_pct=70.0, angle_deg=40.0,
               series_pct=0.5, closure_pct=0.01, uniform=1e-4, symmetry=1e-6)
 UNITS = dict(K="K", pct="%", deg="deg")
 
 
-def judge(status, head, details, values, wrong=()):
+def _blanks(d, file, cols, may=None):
+    """'' when every row of `d` holds a number in every one of `cols`, else how many do not. may(row): rows that are blank for a stated reason."""
+    cols = [c for c in cols if c in d.columns]
+    bad = d[~np.isfinite(d[cols].apply(_numbers).astype(float)).all(axis=1)]
+    n = len(bad) if may is None else sum(not may(r) for _, r in bad.iterrows())
+    return f"{n} of {len(d)} rows of {Path(file).name} lack a number" if n else ""
+
+
+def judge(status, head, details, values, wrong=(), blanks=()):
     """(status, headline, details) of a check whose numbers may not support `status`. values: {name in LIMITS: number}. A number that is
-    missing makes the check PENDING. One above its limit, or a stated residual that does not follow from its own row (`wrong`), makes it FAILED."""
+    missing makes the check PENDING, and so does a row without its numbers (`blanks`), which max() and median() would leave out. One above its limit, or a stated residual that does not follow from its own row (`wrong`), makes it FAILED."""
     lost = [k for k, v in values.items() if v is None or not math.isfinite(v)]
+    gaps = [b for b in blanks if b]
+    if gaps:
+        return "PENDING", "; ".join(gaps), dict(details, blank_rows=gaps)
     if lost:
         return "PENDING", "no number for " + ", ".join(k.replace("_", " ") for k in lost) + " in the files", dict(details, no_number=lost)
     over = [f"{k.rsplit('_', 1)[0].replace('_', ' ')} {v:.4g} is above {LIMITS[k]:g} {UNITS.get(k.rsplit('_', 1)[-1], '')}".rstrip()
@@ -138,7 +150,8 @@ def wall_fe_vs_matlab(root):
         wrong.append(f"T_K_ml is not the value of {raw.name} in {n} of {len(d)} rows" if n else "")
     return judge("CROSS-CHECKED", f"max |dT| {dT.max():.2f} K, max |dMises| {dM.max():.2f} % (n={len(d)})",
                  dict(max_abs_dT_K=float(dT.max()), max_abs_dMises_pct=float(dM.max()), n=len(d), per_station=per),
-                 dict(cell_dT_K=dT.max(skipna=False), cell_dMises_pct=dM.max(skipna=False)), wrong)
+                 dict(cell_dT_K=dT.max(skipna=False), cell_dMises_pct=dM.max(skipna=False)), wrong,
+                 [_blanks(d, f, ("T_K_ml", "T_K_bsep", "dT_K", "Mises_MPa", "dMises_pct"))])
 
 
 def wall_fe_solver(root):
@@ -176,11 +189,12 @@ def rpa_crosscheck(root):
     b = d[d.quantity.str.startswith(("h_g_", "q_"))].dropna(subset=["diff"])
     # the file holds the percentage to three digits and the two values to four or more
     wrong = _follows(d, "rpa_over_bsep_minus_1_pct", ("rpa", "bsep"), lambda c: 100 * (c["rpa"] / c["bsep"] - 1), 0.1)
-    return judge("CROSS-CHECKED", f"thermochem max |diff| {t['diff'].abs().max():.3f} %; Bartz h/q max |diff| "
-                 f"{b['diff'].abs().max():.1f} % (RPA vs BSEP)",
+    return judge("CROSS-CHECKED", f"thermochem max |diff| {t['diff'].abs().max():.3f} %; Bartz h and q differ by "
+                 f"up to {b['diff'].abs().max():.1f} % (RPA vs BSEP), so only the thermochemistry agrees",
                  dict(thermochem_max_abs_pct=float(t["diff"].abs().max()), thermochem=dict(zip(t.quantity, t["diff"])),
                       bartz_max_abs_pct=float(b["diff"].abs().max()), bartz=dict(zip(b.quantity, b["diff"]))),
-                 dict(thermochem_pct=t["diff"].abs().max(skipna=False), rpa_bartz_pct=b["diff"].abs().max()), [wrong])
+                 dict(thermochem_pct=t["diff"].abs().max(skipna=False), rpa_bartz_pct=b["diff"].abs().max()), [wrong],
+                 [_blanks(d[d.quantity.isin(thermo) | d.quantity.str.startswith(("h_g_", "q_"))], f, ("rpa", "bsep", "rpa_over_bsep_minus_1_pct"))])
 
 
 def bartz_jpl(root):
@@ -191,6 +205,7 @@ def bartz_jpl(root):
     d = read_csv(Path(root) / f)
     for c in ("ratio", "region", "p_t_psia"):
         _col(d, c, f)
+    raw = d
     d = d.dropna(subset=["ratio"])
     reg = d.groupby("region").ratio.agg(["median", "size"])
     band = pd.Series({n: d[(d.p_t_psia >= lo) & (d.p_t_psia < hi)].ratio.median() for n, lo, hi in P_BANDS})
@@ -202,7 +217,8 @@ def bartz_jpl(root):
     return judge("VALIDATED-WITH-RESIDUAL", head,
                  dict(median_by_region=reg["median"].to_dict(), n_by_region=reg["size"].to_dict(),
                       median_by_band=band.to_dict(), n_by_band=nb, median_region_x_band=grid, n=len(d)),
-                 dict(factor=_factor(d.ratio.median())), [_follows(d, "ratio", ("q_pred", "q_meas"), lambda c: c["q_pred"] / c["q_meas"], 1e-3)])
+                 dict(factor=_factor(d.ratio.median())), [_follows(d, "ratio", ("q_pred", "q_meas"), lambda c: c["q_pred"] / c["q_meas"], 1e-3)],
+                 [_blanks(raw, f, ("q_meas", "q_pred", "ratio"))] if {"q_meas", "q_pred"} <= set(d.columns) else [])
 
 
 def _factor(r):
@@ -301,7 +317,8 @@ def tca_steady_limit(root):
     n = int(((_numbers(d.T_wg_max) - _numbers(d.march_T_wg_max)).abs() > d.max_abs_dT_wg + 1e-3).sum()) if peaks else 0
     return judge("CROSS-CHECKED", "max |dT_wg| at last time: " + ", ".join(
         f"scale {s:g} {v['max_abs_dT_wg_K']:.2f} K (t={v['t']:g} s)" for s, v in per.items()), dict(per_scale=per),
-        dict(steady_dT_K=last.max_abs_dT_wg.max(skipna=False)), [f"max_abs_dT_wg is below the difference of the peaks in {n} rows" if n else ""])
+        dict(steady_dT_K=last.max_abs_dT_wg.max(skipna=False)), [f"max_abs_dT_wg is below the difference of the peaks in {n} rows" if n else ""],
+        [_blanks(d, f, ("t", "scale", "max_abs_dT_wg", "T_wg_max", "march_T_wg_max"))])
 
 
 @functools.lru_cache(maxsize=1)
@@ -364,7 +381,9 @@ def manifold_cfd(root):
                 f"{', '.join(f'{c.ratio:.3f}' for c in full)}. The CFD did not meet its convergence criterion")
     r = q.loc["min_over_mean"]
     return judge("CROSS-CHECKED", head + f" (flow split){tail}; meshes {', '.join(meshes)}", det,
-                 dict(flow_split_pct=max(abs(100 * (r[f"bsep_gamma{g}"] / r["cfd"] - 1)) for g in (0, 1))))
+                 dict(flow_split_pct=max(abs(100 * (r[f"bsep_gamma{g}"] / r["cfd"] - 1)) for g in (0, 1))),
+                 blanks=[_blanks(q.loc[["min_over_mean", "max_over_mean", "dp_total_port_to_outlet_Pa"]] if "dp_total_port_to_outlet_Pa" in q.index else q.loc[["min_over_mean"]],
+                                 f, ("cfd", "bsep_gamma0", "bsep_gamma1"))])
 
 
 def coolant_cht(root):
@@ -431,7 +450,9 @@ def abaqus(root):
              _follows(d, "dMises_pct", ("Mises_MPa_abq", "Mises_MPa_bsep"), lambda c: 100 * (c["Mises_MPa_abq"] / c["Mises_MPa_bsep"] - 1), 1e-3)]
     return judge("CROSS-CHECKED", f"Abaqus 2026 HF5 (university engineering desktop) vs BSEP wall FE: max |dT| {dT:.2f} K, "
                  f"max |dMises| {dm:.2f} % (n={len(d)}, 3 TC-A stations + plate)",
-                 {"max_abs_dT_K": float(dT), "max_abs_dMises_pct": float(dm), "n": int(len(d))}, dict(cell_dT_K=dT, cell_dMises_pct=dm), wrong)
+                 {"max_abs_dT_K": float(dT), "max_abs_dMises_pct": float(dm), "n": int(len(d))}, dict(cell_dT_K=dT, cell_dMises_pct=dm), wrong,
+                 [_blanks(d, f, ("T_K_abq", "T_K_bsep", "dT_K", "Mises_MPa_abq", "Mises_MPa_bsep", "dMises_pct"), lambda r: r.get("station") == "plate"),
+                  _blanks(d, f, ("S11_MPa_abq", "S11_MPa_bsep", "dS11_pct", "Mises_MPa_abq"))])
 
 
 def abaqus_3d(root):
@@ -441,6 +462,11 @@ def abaqus_3d(root):
     if r:
         return r
     s, c, w = (read_csv(Path(root) / f) for f in fs)
+    gaps = [_blanks(s, fs[0], ("T_K", "elastic_Mises_MPa", "ep_PEEQ")), _blanks(c, fs[1], ("fire", "Tpeak_K", "plastic_range_pct")),
+            _blanks(c[(c["design"] == "R2_1.5rt") & (c["point"] == "worst_hot_face")], fs[1], ("PE22_net_pct",)),
+            _blanks(w[w["station"] != "plate"], fs[2], ("T_K_abq", "Mises_MPa_abq"))]
+    if any(gaps):                       # the rows below are looked up by their fire number
+        return judge("PENDING", "", {}, {}, blanks=gaps)
     ref = w[(w["station"] == "max_q") & (w["point"] == "hot_mid")].iloc[0]
     m = s[(s["mesh"] == "m") & (s["probe"] == "hc_x0")].iloc[0]
     dT = float(m["T_K"] - ref["T_K_abq"])
@@ -467,6 +493,8 @@ def aerojet_bartz(root):
     if r:
         return r
     d = read_csv(Path(root) / f)
+    # a gauge that read a heat flux below zero has no ratio
+    gap = _blanks(d, f, ("q_meas_MW_m2", "q_pred_MW_m2", "dev_base"), lambda r: r["q_meas_MW_m2"] <= 0)
     dev = _col(d, "dev_base", f).dropna()
     d = d.loc[dev.index]
     reg = d.groupby("region").dev_base.median()
@@ -476,7 +504,7 @@ def aerojet_bartz(root):
             f"{d.q_meas_MW_m2[dev > 2].max():.2f} MW/m2) (n={len(dev)}); median " + ", ".join(f"{k} {v:+.3f}" for k, v in reg.items()),
             dict(median=float(dev.median()), min=float(dev.min()), max=float(dev.max()), n=int(len(dev)),
                  median_by_region=reg.to_dict(), dataset=sorted(d.dataset.unique())), dict(factor=_factor(1 + dev.median())),
-            [_follows(d, "dev_base", ("q_pred_MW_m2", "q_meas_MW_m2"), lambda c: c["q_pred_MW_m2"] / c["q_meas_MW_m2"] - 1, 1e-2)])
+            [_follows(d, "dev_base", ("q_pred_MW_m2", "q_meas_MW_m2"), lambda c: c["q_pred_MW_m2"] / c["q_meas_MW_m2"] - 1, 1e-2)], [gap])
 
 
 def swirl_cd(root):
@@ -487,9 +515,13 @@ def swirl_cd(root):
         return r
     k = read_csv(Path(root) / fk)
     k = k[(k.n == 3) & (k.Pc_MPa == k.Pc_MPa.min())]
-    a = read_csv(Path(root) / fa).dropna(subset=["residual_pct"])
+    a = read_csv(Path(root) / fa)
+    gaps = [_blanks(a, fa, ("Cd_measured_mean",)), _blanks(a, fa, ("Cd_predicted", "residual_pct"), lambda r: str(r.get("re_range", "")).startswith("OUT OF RANGE")),
+            _blanks(k, fk, ("Cd_meas", "Cd_model", "Cd_resid_pct"))]
+    a = a.dropna(subset=["residual_pct"])
     e = read_csv(Path(root) / fe)
     e = e[e.scored.astype(str) == "True"]
+    gaps.append(_blanks(e, fe, ("CdA_meas_mm2", "CdA_friction", "resid_friction_pct")))
     ai, af = a[a.model == "inviscid"].residual_pct, a[a.model == "friction"].residual_pct
     kf = float(_col(k, "Cd_resid_pct", fk)[k.model == "friction"].iloc[0])
     pct = lambda p, m: lambda c: 100 * (c[p] / c[m] - 1)                                                                    # noqa: E731
@@ -502,7 +534,7 @@ def swirl_cd(root):
             f"(n={len(e)}); no fix (closed-swirler loss term not sourced)",
             dict(ahn_inviscid=ai.tolist(), ahn_friction=af.tolist(), kenny_friction=kf,
                  e4_friction=e.resid_friction_pct.tolist()),
-            dict(cd_pct=max(ai.abs().max(), af.abs().max(), abs(kf), e.resid_friction_pct.abs().max(), key=lambda v: math.inf if v != v else v)), wrong)
+            dict(cd_pct=max(ai.abs().max(), af.abs().max(), abs(kf), e.resid_friction_pct.abs().max(), key=lambda v: math.inf if v != v else v)), wrong, gaps)
 
 
 def swirl_angle(root):
@@ -526,7 +558,9 @@ def swirl_angle(root):
             f"{a[ex[0]].max():+.1f}, Kenny {k.angle_exit_resid_deg:+.1f} (chosen after Ahn & Lee seen; not blind)",
             dict(ahn_free=a.residual_deg.tolist(), ahn_exit=a[ex[0]].tolist(), kenny_free=float(k.angle_resid_deg),
                  kenny_exit=float(k.angle_exit_resid_deg)),
-            dict(angle_deg=max(a.residual_deg.abs().max(), abs(float(k.angle_resid_deg)), key=lambda v: math.inf if v != v else v)), wrong)
+            dict(angle_deg=max(a.residual_deg.abs().max(), abs(float(k.angle_resid_deg)), key=lambda v: math.inf if v != v else v)), wrong,
+            [_blanks(a, fa, ("angle_measured_full_deg", "angle_predicted_full_deg", "residual_deg", ex[0])),
+             _blanks(k.to_frame().T, fk, ("angle_meas", "angle_model", "angle_resid_deg", "angle_exit_resid_deg"))])
 
 
 ETA_ASSUMED = 0.94      # the fixed c* efficiency a design would assume without the model

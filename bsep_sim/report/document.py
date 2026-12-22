@@ -16,7 +16,7 @@ import numpy as np
 import yaml
 
 from bsep_sim.engine.analysis import delivered_losses
-from bsep_sim.engine.wall_limit import wall_limit
+from bsep_sim.engine.wall_limit import design_limits, wall_limit
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
@@ -204,9 +204,9 @@ SHOWN = {"m": (1e3, "mm")}
 
 
 def design_limit_rows(cfg):
-    """One row for every other limit that the design file states (minimum rib, liner, channel, roof angle, L*), evaluated by the same code as in the app."""
+    """One row for every other limit of the design, from its file or its named profile (minimum rib, liner, channel, roof angle, L*), evaluated by the same code as in the app."""
     from bsep_sim.server import compute
-    own = {k: v for k, v in (cfg.limits or {}).items() if v is not None and k not in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
+    own = {k: v for k, v in design_limits(cfg).items() if k not in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
     if not own:
         return []
     t, got = compute.tier1(cfg), {}
@@ -251,8 +251,13 @@ def checks(d):
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")
         rows.append(chf_row(res))
-    if cfg.structures is None and res.regen is not None:
-        add("Wall strength", "-", "the design has no structures block: yield, life, proof, burst and buckling have no result", "NOT CHECKED", "Structures")
+    else:
+        w = wall_limit(cfg)
+        why, st = ("the cooling march was left out", "NOT RUN") if cfg.cooling is not None else ("no wall temperature is worked out for a design without cooling", "NOT CHECKED")
+        add("Hot-wall temperature", "-", why + (f"; the limit is {w.limit:.0f} K ({w.source})" if w.limit is not None else ""), st, "Cooling")
+    if cfg.structures is None or res.regen is None:
+        why, st = ("the design has no structures block", "NOT CHECKED") if cfg.structures is None else ("it needs the cooling march", "NOT RUN" if cfg.cooling is not None else "NOT CHECKED")
+        add("Wall strength", "-", f"{why}: yield, life, proof, burst and buckling have no result", st, "Structures")
     if cfg.structures is not None and res.regen is not None:
         s = cfg.structures
         if sm.get("structures_ok") == 1.0:
@@ -790,7 +795,7 @@ def write(d, out_dir, formats=("html", "md")) -> dict:
     io.clear(data, DATA_FILES + io.TRANSIENT_FILES)
     io.write_run(d.res, data)
     if d.run is not None:
-        io.write_transient(d.run, data)
+        io.write_transient(d.run, data, d.res.manifest)
     if d.band is not None:
         _csv(data / "band_grid.csv", d.band.points)
         _csv(data / "band.csv", d.band.rows)

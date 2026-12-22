@@ -54,6 +54,18 @@ def _number(v):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0 else None
 
 
+def design_limits(cfg) -> dict:
+    """The limits that travel with a design: its named profile, then its own entries over it. A null entry removes one. The hot-wall limit of
+    the profile is the end of the IN718 data, so another liner does not take it."""
+    out = {}
+    if getattr(cfg, "limits_profile", None):
+        from bsep_sim.server.compute import PROFILES
+        out = {k: dict(v) for k, v in PROFILES[cfg.limits_profile].items() if k != "T_wg_max" or cfg.liner.startswith("IN718")}
+    for k, v in (getattr(cfg, "limits", None) or {}).items():
+        out[k] = {**out.get(k, {}), **v} if isinstance(v, dict) else v
+    return {k: v for k, v in out.items() if v is not None}
+
+
 def wall_limit(cfg, tensile_table=False) -> WallLimit:
     """Hot-wall limit of an EngineConfig. tensile_table: also stay inside the tensile table that the structures block names (the report)."""
     from bsep_sim.materials import registry
@@ -65,7 +77,7 @@ def wall_limit(cfg, tensile_table=False) -> WallLimit:
         end = registry.strength_end(cfg)
         if end is not None and (held is None or end < held):
             held, src = end, "end of the strength data"
-    entry = (getattr(cfg, "limits", None) or {}).get("T_wg_max")
+    entry = design_limits(cfg).get("T_wg_max")
     own, note, unused = None, "", False
     limit, ceiling, c_src = held, m.T_melt, "melting" if m.T_melt is not None else ""
     if entry is not None:
