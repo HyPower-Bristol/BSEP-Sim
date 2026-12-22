@@ -97,6 +97,26 @@ class Props:
         self.lo, self.hi = al.range_K(self.tc)
         self.T_start = s.T_start
         self.held_above = False
+        self._out = set()
+
+    def take(self):
+        """Names of the properties used outside the temperatures they are held for since the last call. Poisson's ratio is left out: one
+        room-temperature value moves these results by a few percent only."""
+        out, self._out = sorted(self._out), set()
+        return out
+
+    def _see(self, prop, name, T, strict):
+        """Note a property that is used outside its data. strict(T) raises ValueError there."""
+        if self.mat is not None:
+            ok = self.mat.prop(prop).inside(T)
+        else:
+            try:
+                strict(T)
+                ok = True
+            except ValueError:
+                ok = False
+        if not ok:
+            self._out.add(name)
 
     def tensile(self, T):
         Tc = min(max(T, self.lo), self.hi) if self.mat is None else T
@@ -105,21 +125,27 @@ class Props:
         ten = al.tensile(Tc, self.tc, True)
         if self.printed != pr.DEFAULT:
             ten = pr.apply(ten, T, self.printed, self.tc)
+            if ten["extrapolated"]:
+                self._out.add("printed strength ratio")
         return ten
 
     def Sy(self, T):
+        self._see("yield", "yield strength", T, lambda t: al.tensile(t, self.tc))
         return self.tensile(T)["Sy"]
 
     def Su(self, T):
+        self._see("uts", "tensile strength", T, lambda t: al.tensile(t, self.tc))
         return self.tensile(T)["Su"]
 
     def E(self, T):
+        self._see("E", "Young's modulus", T, lambda t: al.youngs_modulus(t, self.mc))
         return al.youngs_modulus(T, self.mc, True)
 
     def nu(self, T):
         return al.poisson(T, True, self.mc if self.mat is not None else None)
 
     def strain(self, T):
+        self._see("thermal_strain", "thermal expansion", T, lambda t: al.thermal_strain(t, False, self.ec))
         return al.thermal_strain(T, True, self.ec) - al.thermal_strain(self.T_start, True, self.ec)
 
 
@@ -470,16 +496,19 @@ def assess(res):
     else:
         raise ValueError("MEOP: set structures.meop_g or a feed block")
     T0 = s.T_start
+    beyond = {}                                              # group of checks: properties used outside their data
+    P.Sy(T0)
+    beyond["proof"] = P.take()
     out = dict(standard=STANDARD, printed=s.printed, meop=meop, meop_basis=basis, proof_factor=f_pr, burst_factor=f_bu,
                proof_pressure=f_pr * meop, burst_pressure=f_bu * meop, flags=[])
     pbm = proof_burst(secs, P, meop=meop, proof_f=f_pr, burst_f=f_bu, p_amb=p_amb, T_start=T0)
+    beyond["burst"] = P.take()
     pbm.update(header_checks(res, P, meop, f_pr, f_line, f_bu, T0))
+    beyond["header"] = P.take()
     out["proof_burst"] = pbm
     out["max_proof_pressure"] = min(v["proof"]["p_yield"] for v in pbm.values())
     out["min_MS_proof"] = min(v["proof"]["MS"] for v in pbm.values())
     out["min_MS_burst"] = min(v["burst"]["MS"] for v in pbm.values())
-    # strengths taken beyond their data so far: a margin built on them is no pass (checks.py)
-    beyond = [p for p in ("yield", "uts") if P.mat.extrap.get(p)] if P.mat is not None else ["yield", "uts"] if P.held_above else []
 
     def smm(s_, dp):
         ws = cw.wall_stress(p_coolant=s_.pc, p_gas=s_.pg, T_wg=s_.Twg, T_wc=s_.Twc, t=s_.t, ell=s_.l, w=s_.land, r=s_.r,
@@ -488,24 +517,40 @@ def assess(res):
                             tensile_condition=P.tc, allow_extrapolation=True)
         return ws.sigma_mismatch
     out["buckling"] = buckling(secs, P, smm, meop=meop, p_amb=p_amb, T_start=T0)
+    beyond["buckling"] = P.take()
     out["throat_growth"] = throat_growth(res, secs, P)
     out["trapped"] = trapped_liquid(res, secs, P, p_amb, dict(proof=p_amb + f_pr * meop, MEOP=p_amb + meop))
     out["creep"] = creep_screen(secs, P, s)
     st = min(secs, key=lambda q: abs(q.x))
     out["throat_station"] = st
-    out["optional"] = {}
+    out["running_pressure"] = max(q.pc for q in secs) - p_amb
+    out["optional"], out["joints"] = {}, {}
     if s.flange is not None:
         f = s.flange
-        out["optional"]["flange"] = flange_check(meop, f.seal_diameter, f.n_bolts, f.bolt_stress_area, f.bolt_proof_strength,
-                                                 f.bolt_uts, f.gasket_load, f.preload_stress)
+        at = {k: flange_check(q * meop, f.seal_diameter, f.n_bolts, f.bolt_stress_area, f.bolt_proof_strength, f.bolt_uts, f.gasket_load or 0.0,
+                              f.preload_stress) for k, q in dict(meop=1.0, proof=f_pr, burst=f_bu).items()}
+        out["optional"]["flange"] = at["meop"]
+        out["joints"]["flange"] = dict(MS=min(at["proof"]["MS_proof"], at["burst"]["MS_uts"]), separation=at["proof"]["separation_margin"],
+                                       blank=[] if f.gasket_load is not None else ["structures.flange.gasket_load"])
     if s.injector_plate is not None:
         ip = s.injector_plate
         Tpl = ip.T if ip.T is not None else T0
-        out["optional"]["injector_plate"] = clamped_plate(meop, ip.radius, ip.thickness, P.E(Tpl), P.nu(Tpl), P.Sy(Tpl))
+        P.take()
+        blank = [f"structures.injector_plate.{k}" for k in ("T", "material") if getattr(ip, k) is None]
+        try:
+            Pl = P if ip.material in (None, cfg.liner) else Props(cfg.model_copy(update=dict(liner=ip.material)))
+            plate = {k: clamped_plate(q * meop, ip.radius, ip.thickness, Pl.E(Tpl), Pl.nu(Tpl), Pl.Sy(Tpl)) for k, q in dict(meop=1.0, proof=f_pr).items()}
+            out["optional"]["injector_plate"] = plate["meop"]
+            out["joints"]["injector_plate"] = dict(MS=plate["proof"]["MS_yield"], beyond=Pl.take(), blank=blank)
+        except ValueError as e:                                 # a plate material without strength data must not stop the other checks
+            out["joints"]["injector_plate"] = dict(MS=None, beyond=[], blank=blank, why=str(e))
     out["props_held_above_table"] = P.held_above
+    P.take()
     out["load_split"] = checks.load_split(secs, P, p_amb, T0)
+    beyond["wall"] = P.take()
     out["sizing"] = checks.sizing(secs, P, res, proof=f_pr * meop, burst=f_bu * meop, burst_line=f_line * meop, T_start=T0)
-    out["checklist"] = checks.checklist(out, res, beyond)
+    out["beyond"] = beyond
+    out["checklist"] = checks.checklist(out, res)
     if P.mat is not None:
         out["extrapolated_props"] = {p: n for p, n in P.mat.extrap.items() if n}
     return out
@@ -519,7 +564,8 @@ def _alpha(P, T):
 def creep_screen(secs, P, s):
     """Per station: steady hot-face T held for n_fires x burn_time; stress = primary (ligament bending or ring) and the hot face
     at yield (thermal-stress bound). Returns the worst-station rows."""
-    n, burn = s.n_fires, s.burn_time
+    n, burn = s.n_fires or 3, s.burn_time or 5.0
+    blank = [f"structures.{k}" for k in ("n_fires", "burn_time") if getattr(s, k) is None]
     liner, in718, rows = P.liner, P.mat is None, []
     for q in secs:
         dp = q.pc - q.pg
@@ -532,7 +578,9 @@ def creep_screen(secs, P, s):
         b = cr.steady(q.Twg, max(sy, sp_), n * burn) if in718 else none
         held = rupture.screen(liner, q.Twg, max(sy, sp_), n * burn)
         if in718 and held["fraction"] is not None and b["fraction"] > held["fraction"]:
-            held["fraction"] = b["fraction"]                              # the shorter of the two lives held for IN718
+            held["fraction"], held["hours"] = b["fraction"], b["t_r"] / 3600        # the shorter of the two lives held for IN718
+        if P.printed != pr.DEFAULT:
+            held["inside"], held["why"] = False, "no rupture test is held for printed IN718, the wrought tests are shown"
         rows.append(dict(x=q.x, T=q.Twg, sigma_primary=sp_, sigma_yield=sy, fraction_primary=a["fraction"],
                          fraction_hotface=b["fraction"], strain_primary=a["strain"],
                          t_r_hotface=b["t_r"], basis=b["basis"], liner=held))
@@ -542,7 +590,7 @@ def creep_screen(secs, P, s):
     top = max(known, key=lambda r: r["liner"]["fraction"]) if known else None
     open_ = [r for r in rows if r["liner"]["fraction"] is None or not r["liner"]["inside"]]
     pick = top if top is not None and (top["liner"]["fraction"] >= 1 or not open_) else max(open_, key=lambda r: r["T"])
-    return dict(n_fires=n, burn_time=burn, worst=w, T_max=max(r["T"] for r in rows), liner_screen=dict(pick["liner"], x=pick["x"], T=pick["T"], stress=max(pick["sigma_yield"], pick["sigma_primary"])),
+    return dict(n_fires=n, burn_time=burn, blank=blank, worst=w, T_max=max(r["T"] for r in rows), liner_screen=dict(pick["liner"], x=pick["x"], T=pick["T"], stress=max(pick["sigma_yield"], pick["sigma_primary"])),
                 above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0) if in718 else 0.0, rows=rows)
 
 

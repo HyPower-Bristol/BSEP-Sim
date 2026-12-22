@@ -62,15 +62,24 @@ def load_split(secs, P, p_amb, T_start):
             m.update(member=k, x=s.x, sy=sy, reference=ref, primary_use=ref / sy, secondary=abs(m["gradient"]) + abs(m["restraint"]))
             m["range_use"] = (m["secondary"] + ref) / (sy + sy0)
             m["X"], m["Y"] = ref / sy, abs(m["gradient"]) / sy
-            m["region"] = "R" if m["X"] >= 1 else bree_class_analytic(m["X"], m["Y"])
+            region = lambda y, x=m["X"]: "R" if x >= 1 else bree_class_analytic(x, y)                        # noqa: E731
+            m["region"], m["region_total"] = region(m["Y"]), region(m["secondary"] / sy)
             for kind in ("primary_use", "range_use"):
                 if (k, kind) not in found or m[kind] > found[k, kind][kind]:
                     found[k, kind] = dict(m, governs="pressure" if kind == "primary_use" else "temperature")
-            if m["region"] == "R":
-                found[k, "ratchet"] = max(found.get((k, "ratchet"), m), m, key=lambda q: q["X"] * q["Y"])
+            for name in ("region", "region_total"):
+                if m[name] == "R":
+                    found[k, name] = max(found.get((k, name), m), m, key=lambda q: q["X"] * q["secondary"])
     order = ("liner", "rib", "closeout")
-    return dict(rows=[found[k, kind] for k in order for kind in ("primary_use", "range_use")], ratchets=[found[k, "ratchet"] for k in order if (k, "ratchet") in found],
-                worst_primary=max(found[k, "primary_use"]["primary_use"] for k in order), worst_range=max(found[k, "range_use"]["range_use"] for k in order))
+    return dict(rows=[found[k, kind] for k in order for kind in ("primary_use", "range_use")], ratchets=[found[k, "region"] for k in order if (k, "region") in found],
+                ratchets_total=[found[k, "region_total"] for k in order if (k, "region_total") in found],
+                worst_primary=_worst(found[k, "primary_use"]["primary_use"] for k in order), worst_range=_worst(found[k, "range_use"]["range_use"] for k in order))
+
+
+def _worst(values, pick=max):
+    """Largest (or smallest) value. One that is no number makes the result no number: min and max alone would drop it."""
+    values = list(values)
+    return float("nan") if any(v is None or math.isnan(v) for v in values) else pick(values)
 
 
 # ---------- wall thickness that passes ----------
@@ -82,9 +91,11 @@ def hoop_thickness(p, r_in, allow):
 
 
 def sizing(secs, P, res, *, proof, burst, burst_line, T_start):
-    """Thinnest closeout by each criterion, against the given one, and the thinnest wall of each header that has a size."""
+    """Thinnest closeout by each criterion, against the given one, and the thinnest wall of each header that has a size. ok is None, with the
+    reason, when there is nothing to compare or a strength is used outside its data."""
+    P.take()
     sy0, rows = P.Sy(T_start), []
-    need = {}
+    cold, need = P.take(), {}
     for s in secs:
         r_in, su = s.r + s.t + s.h, P.Su(s.Tb)
         for name, t in (("hoop at proof, first yield", hoop_thickness(proof, r_in, sy0)), ("hoop at burst", hoop_thickness(burst, r_in, su)),
@@ -92,9 +103,11 @@ def sizing(secs, P, res, *, proof, burst, burst_line, T_start):
                         ("panel between ribs at burst", s.l * math.sqrt(burst / (4 * su)))):
             if name not in need or t > need[name][0]:
                 need[name] = (t, s.x)
-    given = secs[0].t_co
+    given, hot = secs[0].t_co, P.take()
     for name, (t, x) in need.items():
-        rows.append(dict(part="closeout", criterion=name, needed=t, given=given, x=x, ok=bool(given >= t)))
+        out = cold if "proof" in name else hot
+        ok = False if given < t else None if out else True
+        rows.append(dict(part="closeout", criterion=name, needed=t, given=given, x=x, ok=ok, why=_outside(out)))
     for ic, c in enumerate(res.circuits):
         m = c["cfg"].manifold
         for side in ("inlet", "outlet"):
@@ -105,9 +118,10 @@ def sizing(secs, P, res, *, proof, burst, burst_line, T_start):
             leg = c["legs"][0].arrays()
             su = P.Su(float(leg["T_b"][0 if side == "inlet" else -1]))
             wall = res.config.structures.header_wall
+            out = sorted({*cold, *P.take()})
             t = max(proof * d / (2 * sy0), burst_line * d / (2 * su))
             rows.append(dict(part=f"{side} header, circuit {ic + 1}", criterion="round tube at proof and burst", needed=t, given=wall, x=None,
-                             ok=None if wall is None else bool(wall >= t)))
+                             ok=None if wall is None or (out and wall >= t) else bool(wall >= t), why="needs structures.header_wall" if wall is None else _outside(out)))
     return rows
 
 
@@ -116,63 +130,128 @@ def _row(name, status, value=None, limit="", why="", group=""):
     return dict(name=name, status=status, value=value, limit=limit, why=why, group=group)
 
 
-def _margin(name, ms, group, beyond=(), why=""):
-    """A margin of safety. Negative fails whatever the data. A pass on properties beyond their data is not a pass."""
-    if ms < 0:
-        return _row(name, FAIL, ms, "margin at least 0", why, group)
-    if beyond:
-        return _row(name, NOT, ms, "margin at least 0", "strength is used beyond its data (" + ", ".join(beyond) + ")", group)
-    return _row(name, PASS, ms, "margin at least 0", why, group)
+def _outside(props):
+    return ", ".join(props) + " used outside the data" if props else ""
+
+
+def status(ok, beyond=(), blank=(), value=0.0):
+    """(PASS, FAIL or NOT CHECKED, reason). ok compares value with its limit. No number, a blank input and a pass on properties outside
+    their data are NOT CHECKED. A failure on properties outside their data stays a failure: above the data strength only falls."""
+    if blank:
+        return NOT, "not given: " + ", ".join(blank)
+    if value is None or math.isnan(value):
+        return NOT, "no result"
+    if not ok:
+        return FAIL, ""
+    return (NOT, _outside(beyond)) if beyond else (PASS, "")
+
+
+def _judge(name, value, ok, limit, group, beyond=(), blank=(), why=""):
+    st, reason = status(ok, beyond, blank, value)
+    return _row(name, st, None if value is None or math.isnan(value) else value, limit, ". ".join(q for q in (reason, why if st != NOT else "") if q), group)
+
+
+def _margin(name, ms, group, beyond=(), blank=(), why=""):
+    return _judge(name, ms, ms is not None and ms >= 0, "margin at least 0", group, beyond, blank, why)
 
 
 def creep_row(creep):
     v = creep["liner_screen"]
     name, limit = "Creep rupture of the hot face", "life used below 1, with the spread of the tests"
-    if v["fraction"] is None:
-        return _row(name, NOT, None, limit, v["why"], "life")
-    note = f"{v['why']}. " if v["why"] else ""
-    if v["fraction"] >= 1:
-        return _row(name, FAIL, v["fraction"], limit, note + "upper bound, with the thermal stress held at yield", "life")
+    f = v["fraction"]
+    if f is None or math.isnan(f):
+        return _row(name, NOT, None, limit, v["why"] or "no result", "life")
+    if creep.get("blank"):
+        return _row(name, NOT, f, limit, "not given: " + ", ".join(creep["blank"]) + f". Shown for {creep['n_fires']} fires of {creep['burn_time']:g} s", "life")
+    if f >= 1:
+        return _row(name, FAIL, f, limit, (f"{v['why']}. " if v["why"] else "") + "upper bound, with the thermal stress held at yield", "life")
     if not v["inside"]:
-        return _row(name, NOT, v["fraction"], limit, v["why"], "life")
-    if v["fraction"] * v["spread"] >= 1:
-        return _row(name, FAIL, v["fraction"], limit, f"inside the spread of the tests, a factor of {v['spread']:.0f} on life", "life")
-    return _row(name, PASS, v["fraction"], limit, "", "life")
+        return _row(name, NOT, f, limit, v["why"], "life")
+    if f * v["spread"] >= 1:
+        return _row(name, FAIL, f, limit, f"inside the spread of the tests, a factor of {v['spread']:.0f} on life", "life")
+    return _row(name, PASS, f, limit, "", "life")
 
 
-def checklist(o, res, beyond=()):
+LCF_TOP = 1033.0        # K, the hottest fatigue test held for IN718 (docs/sources/structures/in718-failure-data-2026-12-16.md)
+
+
+def fatigue_row(res, o):
+    s, name = res.config.structures, "Low-cycle fatigue"
+    life, need, T = res.summary.get("min_life"), s.required_cycles or s.n_fires, o["creep"]["T_max"]
+    limit = "" if need is None else f"at least {need:g} fires"
+    if life is None or not math.isfinite(life):
+        return _row(name, NOT, None, limit, "no reduction of area or fatigue data for this material condition", "life")
+    if o["printed"] != "wrought":
+        return _row(name, NOT, life, limit, "no fatigue data are held for printed IN718, the wrought life is shown", "life")
+    if need is None:
+        return _row(name, NOT, life, limit, "not given: structures.required_cycles or structures.n_fires", "life")
+    if life < need:
+        return _row(name, FAIL, life, limit, group="life")
+    if T > LCF_TOP:
+        return _row(name, NOT, life, limit, f"the hot wall is {T:.0f} K, above the hottest fatigue test, {LCF_TOP:.0f} K", "life")
+    return _row(name, PASS, life, limit, group="life")
+
+
+def checklist(o, res):
     """Every pressure-part check of a survival result `o` as PASS, FAIL or NOT CHECKED."""
-    s, pb, b = res.config.structures, o["proof_burst"], o["buckling"]
-    jacket = {k: v for k, v in pb.items() if not k.endswith("_header")}
-    rows = [_margin("Jacket and closeout at proof pressure", min(v["proof"]["MS"] for v in jacket.values()), "pressure"),
-            _margin("Jacket and closeout at burst pressure", min(v["burst"]["MS"] for v in jacket.values()), "pressure", beyond)]
+    pb, b, by = o["proof_burst"], o["buckling"], o["beyond"]
+    worst = lambda rows, k: _worst((v[k]["MS"] for v in rows), min)                                          # noqa: E731
+    jacket = [v for k, v in pb.items() if not k.endswith("_header")]
+    run = o["running_pressure"]
+    rows = [_judge("Maximum expected pressure covers the running jacket", o["meop"] / 1e5, o["meop"] >= run, f"at least {run / 1e5:.1f} bar(g)", "pressure"),
+            _margin("Jacket and closeout at proof pressure", worst(jacket, "proof"), "pressure", by["proof"]),
+            _margin("Jacket and closeout at burst pressure", worst(jacket, "burst"), "pressure", by["burst"])]
     for side in ("inlet", "outlet"):
         mine = [v for k, v in pb.items() if k.endswith(side + "_header")]
-        if mine:
-            rows.append(_margin(f"{side.capitalize()} manifold at proof and burst", min(min(v["proof"]["MS"], v["burst"]["MS"]) for v in mine), "pressure", beyond))
+        name = f"{side.capitalize()} manifold at proof and burst"
+        ms = _worst([worst(mine, "proof"), worst(mine, "burst")], min) if mine else None
+        if len(mine) < len(res.circuits) and not (ms is not None and ms < 0):
+            rows.append(_row(name, NOT, ms, "margin at least 0" if mine else "", "needs cooling.manifold on every circuit and structures.header_wall", "pressure"))
         else:
-            rows.append(_row(f"{side.capitalize()} manifold at proof and burst", NOT, group="pressure", why="needs cooling.manifold and structures.header_wall"))
+            rows.append(_margin(name, ms, "pressure", sorted({*by["proof"], *by["header"]})))
     for key, name in (("ligament_primary", "Liner buckling between the ribs"), ("ring_on_ties", "Liner buckling as a ring held by the ribs")):
-        rows.append(_margin(name, min(d[key][0] for d in b.values()), "buckling"))
+        rows.append(_margin(name, _worst((d[key][0] for d in b.values()), min), "buckling", by["buckling"]))
     ls = o["load_split"]
-    rows.append(_row("Collapse of the wall while firing, pressure stress", PASS if ls["worst_primary"] < 1 and not beyond else NOT if ls["worst_primary"] < 1 else FAIL,
-                     ls["worst_primary"], "below 1", "" if not beyond else "strength is used beyond its data (" + ", ".join(beyond) + ")", "wall"))
-    rows.append(_row("Shakedown, thermal and pressure stress", (PASS if not beyond else NOT) if ls["worst_range"] <= 1 else FAIL, ls["worst_range"], "at most 1",
-                     "" if ls["worst_range"] <= 1 else "the wall yields at every fire, so its life is set by fatigue", "wall"))
-    rows.append(_row("Ratcheting, Bree diagram", FAIL if ls["ratchets"] else NOT if beyond else PASS, group="wall", limit="outside the ratchet region",
-                     why="the restraint of the closeout is not in the Bree diagram" if not ls["ratchets"] else ", ".join(q["member"] for q in ls["ratchets"]) + " in the ratchet region"))
-    rows.append(creep_row(o["creep"]))
-    life, need = res.summary.get("min_life"), s.required_cycles or o["creep"]["n_fires"]
-    rows.append(_row("Low-cycle fatigue", NOT, group="life", limit=f"at least {need:g} fires", why="no reduction of area or fatigue data for this material condition")
-                if life is None or not math.isfinite(life) else _row("Low-cycle fatigue", PASS if life >= need else FAIL, life, f"at least {need:g} fires", group="life"))
-    f = o["optional"].get("flange")
-    rows.append(_margin("Flange bolts", f["MS_proof"], "joints") if f else _row("Flange bolts", NOT, group="joints", why="needs structures.flange"))
-    ip = o["optional"].get("injector_plate")
-    rows.append(_margin("Injector plate", ip["MS_yield"], "joints") if ip else _row("Injector plate", NOT, group="joints", why="needs structures.injector_plate"))
+    rows.append(_judge("Collapse of the wall while firing, pressure stress", ls["worst_primary"], ls["worst_primary"] < 1, "below 1", "wall", by["wall"]))
+    rows.append(_judge("Shakedown, thermal and pressure stress", ls["worst_range"], ls["worst_range"] <= 1, "at most 1", "wall", by["wall"],
+                       why="" if ls["worst_range"] <= 1 else "the wall yields at every fire, so its life is set by fatigue"))
+    name, limit = "Ratcheting, Bree diagram", "outside the ratchet region"
+    members = lambda q: ", ".join(r["member"] for r in q)                                                    # noqa: E731
+    if ls["ratchets"]:
+        rows.append(_row(name, FAIL, None, limit, members(ls["ratchets"]) + " in the ratchet region", "wall"))
+    elif ls["ratchets_total"]:
+        rows.append(_row(name, NOT, None, limit, members(ls["ratchets_total"]) + " in the ratchet region once the restraint of the closeout is added, which the diagram does not cover", "wall"))
+    else:
+        st, why = status(True, by["wall"], value=_worst([ls["worst_primary"], ls["worst_range"]]))
+        rows.append(_row(name, st, None, limit, why or "also with the restraint of the closeout added to the wall gradient", "wall"))
+    rows += [creep_row(o["creep"]), fatigue_row(res, o)]
+    f = o["joints"].get("flange")
+    if f:
+        rows.append(_margin("Flange bolts at proof and burst", f["MS"], "joints", blank=f["blank"] if f["MS"] >= 0 else ()))
+        gone = f["blank"] + (["structures.flange.preload_stress"] if f["separation"] is None else [])
+        rows.append(_margin("Flange stays closed at proof pressure", f["separation"], "joints", blank=gone))
+    else:
+        rows += [_row(n, NOT, group="joints", why="needs structures.flange") for n in ("Flange bolts at proof and burst", "Flange stays closed at proof pressure")]
+    ip = o["joints"].get("injector_plate")
+    if ip is None:
+        rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why="needs structures.injector_plate"))
+    elif ip["MS"] is None:
+        rows.append(_row("Injector plate at proof pressure", NOT, group="joints", why=ip["why"]))
+    else:
+        rows.append(_margin("Injector plate at proof pressure", ip["MS"], "joints", ip["beyond"], ip["blank"]))
     rows.append(_row("Pressure surge when a valve closes", NOT, group="pressure", why="not in these checks: add the surge to structures.meop_g"))
+    return summarise(rows)
+
+
+def summarise(rows):
     bad = [r["name"] for r in rows if r["status"] == FAIL]
     left = [r["name"] for r in rows if r["status"] == NOT]
     return dict(rows=rows, verdict=FAIL if bad else "INCOMPLETE" if left else PASS, failed=bad, not_checked=left)
+
+
+def not_run(why):
+    """The check list of a design whose checks could not run at all."""
+    return dict(summarise([_row("Pressure-part checks", NOT, why=why)]), verdict=NOT)
 
 
 # ---------- command line ----------
@@ -192,9 +271,10 @@ def run_cli(a):
     o = getattr(res, "survival", None)
     if o is None:
         why = next((f for f in res.flags if f.startswith(("SURVIVAL", "STRUCTURES"))), "set structures.closeout_thickness, and meop_g or a feed block")
-        print(f"NOT CHECKED: {why}")
-        return 1
-    print_cli(o)
+        print(f"pressure parts: NOT CHECKED: {why}")
+        o = dict(checklist=not_run(why), load_split=None, sizing=None)
+    else:
+        print_cli(o)
     if a.out:
         import json
         from pathlib import Path
@@ -203,7 +283,7 @@ def run_cli(a):
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps({k: o[k] for k in ("checklist", "load_split", "sizing")}, indent=1, default=_json_default), encoding="utf-8")
         print(f"written to {a.out}")
-    return 0
+    return 1 if o["checklist"]["verdict"] == NOT else 0
 
 
 def print_cli(o):
@@ -221,4 +301,4 @@ def print_cli(o):
     for r in o["sizing"]:
         given = "not given" if r["given"] is None else f"{r['given'] * 1e3:.2f}"
         print(f"  {r['part']:26s} {r['criterion']:42s} needs {r['needed'] * 1e3:.3f}, given {given}  "
-              f"{NOT if r['ok'] is None else PASS if r['ok'] else FAIL}")
+              f"{NOT if r['ok'] is None else PASS if r['ok'] else FAIL}{'  (' + r['why'] + ')' if r['why'] else ''}")

@@ -216,12 +216,12 @@ def _cli_design(a):
     from bsep_sim.server import cae_studies, tier3
     names = a.names or [n for n in rg.NAMES if not rg.get(n).missing(("k", *rg.STRUCTURAL_REQUIRED))]
     d = cae_studies.st_materials(io.load(a.design), dict(liners=names), tier3.Ctx())
-    print(f"{'liner':38s} {'hot wall K':>10s} {'limit K':>8s} {'margin K':>9s} {'yield SF':>9s} {'shakedown':>10s}  result")
+    print(f"{'liner':38s} {'hot wall K':>10s} {'limit K':>8s} {'margin K':>9s} {'yield SF':>9s} {'shakedown':>10s}  {'wall temperature':27s} stress")
     f = lambda v, n: "-" if v is None else f"{v:.{n}f}"                                                   # noqa: E731
     for r in d["rows"]:
         if r.get("error"):
             print(f"{r['liner']:38s} NOT CHECKED: {r['error']}")
             continue
         print(f"{r['liner']:38s} {f(r['T_wg_max_K'], 0):>10s} {f(r['limit_K'], 0):>8s} {f(r['wall_margin_K'], 0):>9s} "
-              f"{f(r['min_sf_yield'], 2):>9s} {f(r['max_shakedown_ratio'], 2):>10s}  {r['stress_state']}")
+              f"{f(r['min_sf_yield'], 2):>9s} {f(r['max_shakedown_ratio'], 2):>10s}  {r['wall_state']:27s} {r['stress_state']}")
     return d

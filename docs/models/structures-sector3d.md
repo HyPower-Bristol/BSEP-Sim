@@ -58,6 +58,8 @@ A finer mesh (`--fine`) moves the stress on the hot face by about 1 % and at the
 
 In the chamber the two agree within 2 % on the hot face. At the throat the 3-D stress is 10 % lower. An earlier Abaqus sector of another design was 15 % below its 2-D cell at the throat. The 2-D cell takes one modulus for the whole wall and no curvature round the engine.
 
+Where the wall is outside the strength data, the comparison with yield reads NOT CHECKED. A flag says so too when the modulus or the expansion is outside its data.
+
 ## Limits
 
 - Elastic, one steady state. The three-fire life still comes from the 2-D cyclic slice.

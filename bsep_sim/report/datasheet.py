@@ -202,10 +202,13 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
         s = cfg.structures
         if sm.get("structures_ok") == 1.0:
             lt, ck = _lim(sm["min_sf_yield"], lo=s.required_sf_yield, unit="") if s.required_sf_yield else ("none set (structures.required_sf_yield)", "n/a")
+            if sm.get("structures_beyond_data") and not ck.startswith("OUTSIDE"):
+                ck = "NOT CHECKED"                               # a strength, modulus or expansion is used outside its data
             add("Structures", "Min yield safety factor, steady (hot face)", _g(sm["min_sf_yield"], 3), "-", "UNVALIDATED", lt, ck,
                 "station screen, held IN718 data" + ("; wall above the held creep data" if tw > 1033 else ""))
             if "max_melan_hot" in sm:
-                add("Structures", "Hot-face Melan ratio (>1 = cyclic plasticity)", _g(sm["max_melan_hot"], 3), "-", "UNVALIDATED", "<= 1", "inside" if sm["max_melan_hot"] <= 1 else f"OUTSIDE by {sm['max_melan_hot'] - 1:.3g}",
+                add("Structures", "Hot-face Melan ratio (>1 = cyclic plasticity)", _g(sm["max_melan_hot"], 3), "-", "UNVALIDATED", "<= 1",
+                    ("NOT CHECKED" if sm.get("structures_beyond_data") else "inside") if sm["max_melan_hot"] <= 1 else f"OUTSIDE by {sm['max_melan_hot'] - 1:.3g}",
                     "shakedown screen")
             life = sm.get("min_life", float("nan"))
             if life == life:

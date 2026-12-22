@@ -102,10 +102,12 @@
       if (typeof sd.max_melan_hot === 'number' && sd.max_melan_hot > 1) add('structure', 'warn', 'Melan ratio ' + nf(sd.max_melan_hot, 2) + ' > 1.00 at the hot face');
       if (typeof sd.max_shakedown_ratio === 'number' && sd.max_shakedown_ratio > 1) add('structure', 'warn', 'Shakedown ratio ' + nf(sd.max_shakedown_ratio, 2) + ' > 1.00');
       const reqC = cond.required_cycles; if (typeof sd.min_life === 'number' && reqC && sd.min_life < reqC) add('structure', 'fail', 'Life ' + nf(sd.min_life, 0) + ' fires < ' + nf(reqC, 0) + ' required');
+      if (sd.structures_beyond_data) add('structure', 'warn', 'Wall screen NOT CHECKED: a property is used beyond its data');
       if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result for this design');
     }
     if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, not unconditionally stable');
-    const sv = m.surv; if (sv && sv.assessed) {
+    const sv = m.surv; if (sv && sv.assessed === false) add('structure', 'warn', 'Pressure parts NOT CHECKED: ' + sv.why);
+    if (sv && sv.assessed) {
       if (typeof sv.min_MS_proof === 'number' && sv.min_MS_proof < 0) add('structure', 'fail', 'Proof margin ' + nf(sv.min_MS_proof, 2) + ' < 0');
       if (typeof sv.min_MS_burst === 'number' && sv.min_MS_burst < 0) add('structure', 'fail', 'Burst margin ' + nf(sv.min_MS_burst, 2) + ' < 0');
       try { const b = sv.buckling, ms = ['startup', 'steady', 'shutdown'].map(k => Math.min(b[k].ligament.MS, b[k].ring_on_ties.MS)), mn = Math.min(...ms); if (mn < 0) add('structure', 'fail', 'Buckling margin ' + nf(mn, 2) + ' < 0'); } catch (e) { /* no buckling block */ }

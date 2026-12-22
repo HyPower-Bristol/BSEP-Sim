@@ -871,6 +871,7 @@ def _structures(res):
     if mat is not None:
         ext = {p: n for p, n in mat.extrap.items() if n}
         res.summary["structures_extrapolated_props"] = float(len(ext))
+        res.summary["structures_beyond_data"] = float(sum(p in ("yield", "uts", "E", "thermal_strain") for p in ext))
         for p, n in ext.items():
             lo, hi = mat.props[p].span
             res.flags.append(f"STRUCTURES: {cfg.liner} {p} used to {mat.T_used[p]:.0f} K, held data {lo:.0f}-{hi:.0f} K: end "

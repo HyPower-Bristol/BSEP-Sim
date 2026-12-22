@@ -317,16 +317,21 @@ def solve(res, x_mid=None, n=(2, 4, 2), nr=(3, 3, 2), nx=6, length=None):
     Tv, rows = T[ib.nodal_dofs[0]], []
     for key, (label, where, depth) in POINTS.items():
         q = _at(s, where, depth, nr, n)
+        P.take()
         sy = P.Sy(float(Tv[q]))
+        sy = float("nan") if P.take() else sy                            # outside the strength data: no comparison
         rows.append(dict(point=key, label=label, T=float(Tv[q]), vm=float(st["vm"][q]), hoop=float(st["tt"][q]), axial=float(st["xx"][q]), yield_=float(sy),
                          use=float(st["vm"][q] / sy)))
     face = [q for q in np.nonzero((s.index[1] == 0) & (s.index[2] == nx // 2))[0]]
     face.sort(key=lambda q: s.index[0, q])
     th = np.unwrap([math.atan2(s.mesh.p[2, q], s.mesh.p[1, q]) for q in face])
     profile = dict(pitch=[float(v) for v in (th - 0.5 * (th[0] + th[-1])) / s.angle], T=[float(Tv[q]) for q in face], vm=[float(st["vm"][q]) for q in face])
+    for t in (float(T.min()), float(T.max())):
+        P.E(t), P.strain(t)
+    outside = P.take()
     hot = np.unique(s.mesh.facets[:, s.facets["hot"]])
     march = {k: float(bc["march"](k)(xm)) for k in ("T_wg", "T_wc", "T_b")}
-    return dict(sector=s, n=n, nr=nr, basis=ib, T=T, T_vertex=Tv, stress=st, table=tab, bc=bc, profile=profile, x=xm, x0=float(s.x[0]), x1=float(s.x[-1]), rows=rows, march=march,
+    return dict(sector=s, n=n, nr=nr, basis=ib, T=T, T_vertex=Tv, stress=st, table=tab, bc=bc, outside=outside, profile=profile, x=xm, x0=float(s.x[0]), x1=float(s.x[-1]), rows=rows, march=march,
                 T_max=float(Tv[hot].max()), T_mean_hot=float(np.mean(Tv[hot])), nodes=int(ib.N), bricks=int(s.mesh.t.shape[1]), T_start=P.T_start,
                 helix_deg=math.degrees(res.circuits[0]["channels"].helix(xm)) if res.circuits[0]["channels"].helix else 0.0, liner=res.config.liner)
 
@@ -501,16 +506,17 @@ def against_2d(d, res):
 
 def shape(d, res):
     """The result as plain numbers for the server, the command line and the page."""
-    from bsep_sim.structures import allowables as al
-    top = float(al.range_K(res.config.liner if not str(res.config.liner).startswith("IN718") else res.config.structures.tensile_condition)[1])
     flags = ["3-D sector: elastic, UNVALIDATED for a chamber. Where the stress is above yield the real wall yields, and the number is only a measure of the strain"]
-    if d["T_max"] > top:
-        flags.append(f"the wall reaches {d['T_max']:.0f} K, above the strength data ({top:.0f} K): the yield strength there is NOT CHECKED")
+    if any(math.isnan(r["yield_"]) for r in d["rows"]):
+        flags.append(f"stress against yield: NOT CHECKED where no figure is given, the wall is outside the strength data there (highest {d['T_max']:.0f} K)")
+    if d["outside"]:
+        flags.append("the stress uses " + ", ".join(d["outside"]) + " outside the data: NOT CHECKED")
     from bsep_sim.ui.wallcell import printed_differs
     if printed_differs(res.config.cooling[0]):
         flags.append("the channel is drawn as a rectangle: roof shape and corner fillets are left out")
     keys = ("x", "x0", "x1", "T_max", "T_mean_hot", "nodes", "bricks", "helix_deg", "march", "profile", "liner")
-    return dict({k: d[k] for k in keys}, rows=[dict({k: v for k, v in r.items() if k != "yield_"}, sy=r["yield_"]) for r in d["rows"]],
+    num = lambda v: None if math.isnan(v) else v                                                            # noqa: E731
+    return dict({k: d[k] for k in keys}, rows=[dict({k: v for k, v in r.items() if k != "yield_"}, use=num(r["use"]), sy=num(r["yield_"])) for r in d["rows"]],
                 two_d=against_2d(d, res), calculix=calculix() is not None, flags=flags)
 
 
@@ -539,7 +545,8 @@ def run_cli(a):
     print(f"sector x {q['x0'] * 1e3:.1f} to {q['x1'] * 1e3:.1f} mm, helix {q['helix_deg']:.1f} deg, {q['bricks']} bricks, {q['nodes']} nodes, liner {q['liner']}")
     print("  point                                        T K   von Mises MPa   hoop MPa  axial MPa   yield MPa   stress/yield")
     for r in q["rows"]:
-        print(f"  {r['label']:40s} {r['T']:7.0f} {r['vm'] / 1e6:15.0f} {r['hoop'] / 1e6:10.0f} {r['axial'] / 1e6:10.0f} {r['sy'] / 1e6:11.0f} {r['use']:14.2f}")
+        print(f"  {r['label']:40s} {r['T']:7.0f} {r['vm'] / 1e6:15.0f} {r['hoop'] / 1e6:10.0f} {r['axial'] / 1e6:10.0f} "
+              + (f"{r['sy'] / 1e6:11.0f} {r['use']:14.2f}" if r["sy"] is not None else "NOT CHECKED: outside the strength data"))
     print("  against the 2-D cell of this station" + (f": {q['two_d']['why']}" if q["two_d"]["why"] else ""))
     for r in q["two_d"]["rows"]:
         print(f"    {r['label']:46s} 3-D {r['sector']:8.0f}  2-D {r['cell']:8.0f} {r['unit']}")

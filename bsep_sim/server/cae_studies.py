@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import itertools
+import math
 
 from bsep_sim.engine import analysis as an
 from bsep_sim.materials import library, registry
@@ -57,13 +58,18 @@ def _stress(cfg, res):
     m = registry.structural(cfg.liner)
     beyond = sorted(p for p, n in m.extrap.items() if n) if m is not None else []
     ext = [p for p in beyond if p != "nu"]                  # Poisson's ratio of one temperature moves the result by a few percent only
+    if not (math.isfinite(sf) and math.isfinite(sh)):
+        return dict(out, stress_state="NOT CHECKED: the screen gave no number")
     need = cfg.structures.required_sf_yield or 1.0
+    if sf >= need and ext:
+        return dict(out, min_sf_yield=float(sf), max_shakedown_ratio=float(sh), stress_state="NOT CHECKED: beyond the held data of " + ", ".join(library.short(p) for p in ext),
+                    stress_flags=[f for f in r.flags if "held data" in f or "borrowed" in f])
     state = "yields" if sf < need else "below yield"
     if sf < need:
         state += ", shakes down" if sh <= 1.0 else ", no shakedown"
     if ext:
         state += ", beyond the held data of " + ", ".join(library.short(p) for p in ext)
-    return dict(out, min_sf_yield=float(sf), max_shakedown_ratio=float(sh), stress_ok=bool(sf >= need and not ext), stress_state=state,
+    return dict(out, min_sf_yield=float(sf), max_shakedown_ratio=float(sh), stress_ok=bool(sf >= need), stress_state=state,
                 stress_flags=[f for f in r.flags if "held data" in f or "borrowed" in f])
 
 
@@ -93,11 +99,14 @@ def st_materials(cfg, p, ctx):
         m = _metrics(res)
         tw = m["T_wg_max_K"]
         row.update(m, strength_limit_K=se[0] if se else None, strength_basis=se[1] if se else None, melt_K=md[0] if md else None, melt_basis=md[1] if md else None,
-                   fuel_margin_ok=(m["pressure_margin_bar"] is None or m["pressure_margin_bar"] >= 0), note=note,
+                   fuel_margin_ok=None if m["pressure_margin_bar"] is None else m["pressure_margin_bar"] >= 0, note=note,
                    limit_K=(lim.get("T_wg_max") or {}).get("max"))
         row["wall_margin_K"] = None if tw is None or row["limit_K"] is None else row["limit_K"] - tw
         row["melt_margin_K"] = None if tw is None or md is None else md[0] - tw
-        row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
+        wall = None if row["wall_margin_K"] is None else row["wall_margin_K"] >= 0
+        row["wall_state"] = "NOT CHECKED: no limit held" if wall is None else "within the limit" if wall else "above the limit"
+        both = (wall, row["fuel_margin_ok"])
+        row["feasible"] = False if False in both else None if None in both else True
         row.update(_stress(c2, res))
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,

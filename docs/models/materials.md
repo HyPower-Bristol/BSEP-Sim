@@ -34,6 +34,7 @@ Runs one cooling march of the design for each liner, with the same channels and 
 
 - **Wall temperature** is set against the limit of that liner. The limit of an IN718 design is the end of the IN718 data, so it is not used for another alloy. Before 2026-12-22 it was, and a copper wall could read as safe up to 1255 K.
 - **Stress screen** gives the lowest yield factor and the highest shakedown ratio. It says NOT CHECKED with the reason when a property is missing.
+- A liner that would stay below yield only on properties outside their data reads NOT CHECKED. One that yields says so and names them.
 - "Beyond the held data of" a property means that the end value of a property was used above its last temperature. Strength and modulus fall with temperature, so such a result is too favourable.
 
 ```

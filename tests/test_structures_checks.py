@@ -149,24 +149,132 @@ def test_sized_closeout_just_passes(res):
 
 
 # ---------- the check list ----------
+JACKET = ["Maximum expected pressure covers the running jacket", "Jacket and closeout at proof pressure", "Jacket and closeout at burst pressure"]
+BUCKLING = ["Liner buckling between the ribs", "Liner buckling as a ring held by the ribs"]
+WALL = ["Collapse of the wall while firing, pressure stress", "Shakedown, thermal and pressure stress", "Ratcheting, Bree diagram"]
+MANIFOLD = ["Inlet manifold at proof and burst", "Outlet manifold at proof and burst"]
+JOINTS = ["Flange bolts at proof and burst", "Flange stays closed at proof pressure", "Injector plate at proof pressure"]
+LCF, SURGE = "Low-cycle fatigue", "Pressure surge when a valve closes"
+FLANGE = dict(seal_diameter=0.08, n_bolts=12, bolt_stress_area=20.1e-6, bolt_proof_strength=640e6, bolt_uts=800e6)
+FIRES = dict(n_fires=3, burn_time=5.0)
+
+
+def _run(**structures):
+    return analysis.analyze(_config(structures=structures))
+
+
+def _why(o, name):
+    return next(r for r in o["checklist"]["rows"] if r["name"] == name)["why"]
+
+
 def test_what_did_not_run_is_named(res):
     o = res.survival
     st = _status(o)
-    for n in ("Inlet manifold at proof and burst", "Outlet manifold at proof and burst", "Low-cycle fatigue", "Flange bolts", "Injector plate",
-              "Pressure surge when a valve closes"):
-        assert st[n] == ck.NOT and n in o["checklist"]["not_checked"]
-    assert st["Jacket and closeout at proof pressure"] == st["Jacket and closeout at burst pressure"] == st[CREEP] == ck.PASS
-    assert st["Shakedown, thermal and pressure stress"] == ck.FAIL and o["checklist"]["verdict"] == ck.FAIL
-    assert all(r["why"] for r in o["checklist"]["rows"] if r["status"] == ck.NOT)
+    assert set(st) == {*JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF, SURGE}
+    for n in (*MANIFOLD, *JOINTS, CREEP, LCF, SURGE):
+        assert st[n] == ck.NOT and n in o["checklist"]["not_checked"] and _why(o, n)
+    assert all(st[n] == ck.PASS for n in (*JACKET, *BUCKLING, WALL[0], WALL[2]))
+    assert st[WALL[1]] == ck.FAIL and o["checklist"]["verdict"] == ck.FAIL
     assert any(f.startswith("SURVIVAL: NOT CHECKED: inlet manifold") for f in res.flags)
 
 
-def test_optional_parts_are_checked_when_given():
-    # 12 bolts of 20.1 mm2 stress area at 640 MPa proof: 60 bar on an 80 mm seal gives 30.2 kN and a margin of 4.1
-    cfg = _config(structures=dict(flange=dict(seal_diameter=0.08, n_bolts=12, bolt_stress_area=20.1e-6, bolt_proof_strength=640e6, bolt_uts=800e6),
-                                  injector_plate=dict(radius=0.035, thickness=2e-3)))
-    st = _status(analysis.analyze(cfg).survival)
-    assert st["Flange bolts"] == ck.PASS and st["Injector plate"] == ck.FAIL                  # 3 p a^2 / (4 t^2) = 1378 MPa against 1157 yield
+def test_blank_fires_or_burn_time_leave_creep_unchecked(res):
+    """The value is still shown, for the 3 fires of 5 s that it assumes."""
+    row = next(r for r in res.survival["checklist"]["rows"] if r["name"] == CREEP)
+    assert row["value"] > 0 and "structures.n_fires, structures.burn_time" in row["why"] and "3 fires of 5 s" in row["why"]
+    for one in (dict(n_fires=3), dict(burn_time=5.0)):
+        assert _status(_run(**one).survival)[CREEP] == ck.NOT
+    assert _status(_run(**FIRES).survival)[CREEP] == ck.PASS
+
+
+def test_flange_needs_its_seal_load_and_preload():
+    """60 bar on an 80 mm seal: 30.16 kN. Per bolt at proof 187.6 MPa and at burst 312.6 MPa, so the least margin is 800 / 312.6 - 1 = 1.56."""
+    o = _run(flange=FLANGE).survival
+    st = _status(o)
+    assert st[JOINTS[0]] == st[JOINTS[1]] == ck.NOT and "gasket_load" in _why(o, JOINTS[0]) and "preload_stress" in _why(o, JOINTS[1])
+    o = _run(flange=dict(FLANGE, gasket_load=0.0, preload_stress=400e6)).survival
+    rows = {r["name"]: r for r in o["checklist"]["rows"]}
+    assert rows[JOINTS[0]]["status"] == ck.PASS and rows[JOINTS[0]]["value"] == pytest.approx(800e6 / (2.5 * 60e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
+    assert rows[JOINTS[1]]["status"] == ck.PASS and rows[JOINTS[1]]["value"] == pytest.approx(400e6 / (1.5 * 60e5 * math.pi / 4 * 0.08 ** 2 / 12 / 20.1e-6) - 1)
+    weak = _status(_run(flange=dict(FLANGE, n_bolts=3)).survival)
+    assert weak[JOINTS[0]] == ck.FAIL                                                                   # a seal load could only make it worse
+
+
+def test_injector_plate_needs_its_temperature_and_material():
+    plate = dict(radius=0.035, thickness=4e-3)
+    for given in ({}, dict(T=600.0), dict(material="IN718")):
+        o = _run(injector_plate=dict(plate, **given)).survival
+        assert _status(o)[JOINTS[2]] == ck.NOT and "not given" in _why(o, JOINTS[2])
+    full = lambda **k: _status(_run(injector_plate=dict(plate, **k)).survival)[JOINTS[2]]                     # noqa: E731
+    # 3 p a^2 / (4 t^2) at 90 bar: 517 MPa. IN718 yields at 1157 cold, annealed copper at 53
+    assert full(T=293.15, material="IN718_wrought_Haynes") == ck.PASS and full(T=293.15, material="OFHC_annealed") == ck.FAIL
+    assert full(T=1400.0, material="IN718_wrought_Haynes") in (ck.NOT, ck.FAIL)
+    o = _run(injector_plate=dict(plate, T=600.0, material="GRCop42_LPBF_HIP")).survival
+    assert _status(o)[JOINTS[2]] == ck.NOT and "no data" in _why(o, JOINTS[2]) and _status(o)[JACKET[1]] == ck.PASS
+
+
+def test_expected_pressure_below_the_running_pressure_fails(res):
+    assert res.survival["running_pressure"] == pytest.approx(54.4e5, rel=0.01)
+    assert _status(_run(meop_g=50e5).survival)[JACKET[0]] == ck.FAIL
+
+
+def test_manifold_of_one_circuit_does_not_pass_for_two(res):
+    ok = dict(proof=dict(MS=2.0), burst=dict(MS=2.0))
+    o = dict(res.survival, proof_burst={**res.survival["proof_burst"], "c0_inlet_header": ok, "c0_outlet_header": ok})
+    assert all(_status(dict(checklist=ck.checklist(o, res)))[n] == ck.PASS for n in MANIFOLD)
+
+    class Two:
+        config, summary, circuits = res.config, res.summary, res.circuits * 2
+    assert all(_status(dict(checklist=ck.checklist(o, Two)))[n] == ck.NOT for n in MANIFOLD)
+
+
+@pytest.mark.parametrize("group, names", [("proof", [JACKET[1]]), ("burst", [JACKET[2]]), ("buckling", BUCKLING), ("wall", [WALL[0], WALL[2]])])
+def test_a_property_outside_its_data_never_gives_a_pass(res, group, names):
+    o = dict(res.survival, beyond=dict(res.survival["beyond"], **{group: ["yield strength"]}))
+    c = ck.checklist(o, res)
+    st = _status(dict(checklist=c))
+    for n in names:
+        assert _status(res.survival)[n] == ck.PASS and st[n] == ck.NOT and "yield strength used outside the data" in _why(dict(checklist=c), n)
+    assert st[WALL[1]] == ck.FAIL                                                                        # a failure stays one
+
+
+def test_no_number_is_not_a_pass(res):
+    nan = float("nan")
+    s = res.survival
+    pb = {k: dict(proof=dict(v["proof"], MS=nan), burst=dict(v["burst"], MS=nan)) for k, v in list(s["proof_burst"].items())[:1]}
+    b = {k: dict(v, ring_on_ties=(nan, 0.0, {})) for k, v in list(s["buckling"].items())[:1]}
+    o = dict(s, proof_burst={**s["proof_burst"], **pb}, buckling={**s["buckling"], **b}, load_split=dict(s["load_split"], worst_primary=nan, worst_range=nan),
+             creep=dict(s["creep"], blank=[], liner_screen=dict(s["creep"]["liner_screen"], fraction=nan)))
+    st = _status(dict(checklist=ck.checklist(o, res)))
+    assert all(st[n] == ck.NOT for n in (JACKET[1], JACKET[2], BUCKLING[1], *WALL, CREEP)) and st[BUCKLING[0]] == ck.PASS
+
+
+def test_every_strength_beyond_its_data_is_tracked():
+    """Expansion and modulus of the named IN718 tables count too, not only yield and tensile strength."""
+    P = sv.Props(_config())
+    P.Sy(293.15), P.Su(1200.0), P.E(1100.0), P.strain(1100.0)
+    assert P.take() == []
+    P.Sy(1300.0), P.Su(1300.0), P.E(1400.0), P.strain(1200.0)
+    assert P.take() == ["Young's modulus", "tensile strength", "thermal expansion", "yield strength"] and P.take() == []
+
+
+def test_printed_metal_is_not_passed_on_wrought_data():
+    o = _run(printed="lpbf_AB_Li2024", **FIRES).survival
+    st = _status(o)
+    assert st[CREEP] == ck.NOT and "printed" in _why(o, CREEP) and "printed strength ratio" in o["beyond"]["wall"] and st[WALL[0]] == ck.NOT
+
+
+def test_fatigue_life_above_the_tests_is_not_a_pass(res):
+    class R:
+        config, summary, circuits = _config(structures=dict(required_cycles=10)), dict(res.summary, min_life=500.0), res.circuits
+    o = res.survival
+    assert ck.fatigue_row(R, o)["status"] == ck.NOT and "1033 K" in ck.fatigue_row(R, o)["why"]
+    cool = dict(o, creep=dict(o["creep"], T_max=900.0))
+    assert ck.fatigue_row(R, cool)["status"] == ck.PASS and ck.fatigue_row(R, dict(cool, printed="lpbf_AB_Li2024"))["status"] == ck.NOT
+    R.summary = dict(res.summary, min_life=5.0)
+    assert ck.fatigue_row(R, o)["status"] == ck.FAIL
+    R.config, R.summary = _config(), dict(res.summary, min_life=500.0)
+    assert ck.fatigue_row(R, cool)["status"] == ck.NOT                                                   # the needed number of fires is blank
 
 
 def test_copper_does_not_pass_on_in718_data(copper):
@@ -174,8 +282,7 @@ def test_copper_does_not_pass_on_in718_data(copper):
     o = copper.survival
     st, row = _status(o), next(r for r in o["checklist"]["rows"] if r["name"] == CREEP)
     assert st[CREEP] == ck.NOT and row["value"] is None and "OFHC_annealed" in row["why"]
-    assert st["Jacket and closeout at burst pressure"] in (ck.NOT, ck.FAIL)
-    assert o["checklist"]["verdict"] != ck.PASS
+    assert not {JACKET[2], *BUCKLING, *WALL} & {n for n, v in st.items() if v == ck.PASS} and o["checklist"]["verdict"] != ck.PASS
     assert all(r["liner"]["fraction"] is None for r in o["creep"]["rows"])
 
 
@@ -184,27 +291,61 @@ def test_creep_verdicts():
     row = lambda **k: ck.creep_row(dict(liner_screen=dict(base, **k)))["status"]                                  # noqa: E731
     assert row() == ck.PASS and row(fraction=0.1) == ck.FAIL and row(fraction=1.2) == ck.FAIL
     assert row(inside=False, why="hot") == ck.NOT and row(fraction=None, inside=False, why="none") == ck.NOT
-    assert ck._margin("x", 2.0, "g", ["uts"])["status"] == ck.NOT and ck._margin("x", -0.1, "g", ["uts"])["status"] == ck.FAIL
 
 
-def test_a_complete_list_can_pass(res):
-    """Verdict PASS needs every row to pass. One row that did not run gives INCOMPLETE."""
-    o = dict(res.survival, load_split=dict(rows=[], ratchets=[], worst_primary=0.1, worst_range=0.5))
-    assert ck.checklist(o, res)["verdict"] == "INCOMPLETE"
+def test_sizing_is_not_passed_on_missing_strength(res, copper):
+    assert all(r["ok"] is True and r["why"] == "" for r in res.survival["sizing"])
+    P, secs = sv.Props(copper.config), sv.sections(copper)
+    for s in secs:
+        s.Tb, s.t_co = 900.0, 20e-3                                       # thick enough, and hotter than the strength data of annealed copper
+    rows = {r["criterion"]: r for r in ck.sizing(secs, P, copper, proof=90e5, burst=150e5, burst_line=240e5, T_start=293.15)}
+    assert rows["hoop at burst"]["ok"] is None and "tensile strength" in rows["hoop at burst"]["why"] and rows["hoop at proof, first yield"]["ok"] is True
+    for s in secs:
+        s.t_co = 1e-4
+    assert all(r["ok"] is False for r in ck.sizing(secs, P, copper, proof=90e5, burst=150e5, burst_line=240e5, T_start=293.15) if "hoop" in r["criterion"])
 
 
-def test_server_and_command_line(tmp_path, capsys):
+def test_verdicts():
+    row = lambda s: ck._row("x", s)                                                                              # noqa: E731
+    assert ck.summarise([row(ck.PASS)])["verdict"] == ck.PASS and ck.summarise([row(ck.PASS), row(ck.NOT)])["verdict"] == "INCOMPLETE"
+    assert ck.summarise([row(ck.NOT), row(ck.FAIL)])["verdict"] == ck.FAIL and ck.not_run("why")["verdict"] == ck.NOT
+
+
+# ---------- server, command line, page ----------
+def test_server_gives_a_status_with_every_margin():
     d = st_tasks.TASKS["survival"](_config(liner="OFHC_annealed"), {}, tier3.Ctx())
     row = next(r for r in d["checklist"]["rows"] if r["name"] == CREEP)
     assert d["assessed"] and row["status"] == ck.NOT and len(d["load_split"]["rows"]) == 6 and d["sizing"]
     assert set(d["creep"]["fraction_liner"]) == {None}
+    hot = [m["burst"] for m in d["members"]] + [c for b in d["buckling"].values() for c in b.values()]
+    assert d["beyond"]["burst"] and d["beyond"]["buckling"] and all(c["status"] in (ck.NOT, ck.FAIL) for c in hot)
+    assert all((c["status"] == ck.FAIL) == (c["MS"] < 0) for c in hot)
+
+
+def test_checks_that_cannot_run_read_not_checked_everywhere(tmp_path, capsys):
+    cfg = _config(liner="GRCop42_LPBF_HIP")                                                                     # no strength is held
+    d = st_tasks.TASKS["survival"](cfg, {}, tier3.Ctx())
+    assert not d["assessed"] and d["checklist"]["verdict"] == ck.NOT and d["checklist"]["not_checked"]
+    f, out = tmp_path / "c.yaml", tmp_path / "o.json"
+    f.write_text(json.dumps(cfg.model_dump(mode="json")), encoding="utf-8")
+    assert cli.main(["checks", str(f), "-o", str(out)]) == 1 and "NOT CHECKED" in capsys.readouterr().out
+    assert json.loads(out.read_text(encoding="utf-8"))["checklist"]["verdict"] == ck.NOT
+
+
+def test_command_line(tmp_path, capsys):
     out = tmp_path / "checks.json"
     assert cli.main(["checks", str(DEMO), "-o", str(out)]) == 0
     text = capsys.readouterr().out
-    assert "pressure parts: FAIL" in text and "NOT CHECKED Injector plate" in text
+    assert "pressure parts: FAIL" in text and "NOT CHECKED Injector plate" in text and "NOT CHECKED Creep" in text
     assert json.loads(out.read_text(encoding="utf-8"))["checklist"]["verdict"] == ck.FAIL
 
 
-def test_page_shows_the_three_results():
+def test_yield_screen_on_properties_outside_their_data_is_marked(res, copper):
+    assert res.summary.get("structures_beyond_data", 0.0) == 0.0 and copper.summary["structures_beyond_data"] > 0
+
+
+def test_page_takes_every_result_from_the_check_list():
     s = (ROOT / "bsep_sim/web/cae/js/st_structure.js").read_text(encoding="utf-8")
     assert "sv.checklist.rows" in s and "'NOT CHECKED': 'idle'" in s and "sv.load_split.rows" in s and "sv.sizing.map" in s
+    for raw in ("min_MS_proof >= 0", "min_MS_burst >= 0", ".MS < 0 ?", "MS) >= 0"):
+        assert raw not in s, raw

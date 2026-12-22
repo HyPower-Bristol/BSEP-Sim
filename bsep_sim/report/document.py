@@ -164,8 +164,12 @@ def checks(d):
                 st, crit = ("PASS" if sf >= s.required_sf_yield else "FAIL"), f">= {s.required_sf_yield:g} (config)"
             else:
                 st, crit = ("REVIEW" if sf < 1 else "INFO"), "no required SF set (structures.required_sf_yield)"
+            if st == "PASS" and sm.get("structures_beyond_data"):
+                st, crit = "NO DATA", crit + ", with properties used outside their data"
             add("Wall yield, steady", f"min SF {num(sf, 3)}", crit, st, "Structures")
             life = sm.get("min_life", float("nan"))
+            if cfg.liner.startswith("IN718") and life >= (s.required_cycles or 0) and sm.get("T_wg_max", 0.0) > 1033.0:
+                life = float("nan")                              # hotter than every fatigue test held for IN718
             if s.required_cycles is not None:
                 add("Wall LCF life", f"{num(life, 3)} cycles", f">= {s.required_cycles:g} (config)",
                     "NO DATA" if life != life else ("PASS" if life >= s.required_cycles else "FAIL"), "Structures")

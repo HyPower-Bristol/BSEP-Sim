@@ -206,7 +206,7 @@ def stress(cfg, p, ctx):
                     shakedown_ratio=[s.shakedown_ratio for s in rows], melan_hot=[s.stress.melan_hot for s in rows],
                     life_cycles=[s.life_cycles for s in rows], eps_mismatch=[s.eps_mismatch for s in rows])
     st = cfg.structures
-    keep.update({k: r.summary[k] for k in ("structures_ok", "structures_extrapolated_props") if k in r.summary})
+    keep.update({k: r.summary[k] for k in ("structures_ok", "structures_extrapolated_props", "structures_beyond_data") if k in r.summary})
     if getattr(r, "structures_missing", None):
         keep["structures_missing"] = list(r.structures_missing)
     return dict(task="stress", summary=keep, flags=r.flags, stations=cols,

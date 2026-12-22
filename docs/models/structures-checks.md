@@ -13,16 +13,26 @@ Each check reads PASS, FAIL or NOT CHECKED. The verdict is FAIL when one fails a
 
 | Check | Runs when |
 |---|---|
+| Maximum expected pressure covers the running jacket | always |
 | Jacket and closeout at proof and burst pressure | always |
-| Inlet and outlet manifold at proof and burst | `cooling.manifold` and `structures.header_wall` are set |
+| Inlet and outlet manifold at proof and burst | `cooling.manifold` on every circuit and `structures.header_wall` are set |
 | Liner buckling between the ribs, and as a ring held by the ribs | always |
 | Collapse while firing, shakedown, ratcheting | always |
-| Creep rupture of the hot face | rupture tests are held for the liner ([creep](creep.md)) |
-| Low-cycle fatigue | the material condition has a reduction of area |
-| Flange bolts, injector plate | `structures.flange`, `structures.injector_plate` |
+| Creep rupture of the hot face | `structures.n_fires` and `burn_time` are set, and rupture tests are held for the liner ([creep](creep.md)) |
+| Low-cycle fatigue | the material condition has a reduction of area, the wall is below 1033 K, the hottest fatigue test, and `required_cycles` or `n_fires` is set |
+| Flange bolts at proof and burst | `structures.flange` with `gasket_load` (0 for a self-energising O-ring) |
+| Flange stays closed at proof pressure | the same with `preload_stress` |
+| Injector plate at proof pressure | `structures.injector_plate` with its temperature `T` and `material` |
 | Pressure surge when a valve closes | never here: add the surge to `structures.meop_g` |
 
-A strength used beyond the temperatures it is held for cannot give a PASS. A negative margin fails in any case.
+A check reads NOT CHECKED when
+
+- an input it needs is blank. The value is still shown where a stand-in allows it, and the reason names the input
+- strength, modulus, thermal expansion or the printed strength ratio is used outside the temperatures it is held for, and the check would otherwise pass. A negative margin stays FAIL
+- the data belong to another condition, such as wrought rupture and fatigue tests for printed metal
+- the calculation gives no number.
+
+The same rule holds in the module, `bsep checks`, the server and the page. When nothing can run, for example for a liner without strength data, the verdict itself is NOT CHECKED and `bsep checks` ends with exit code 1.
 
 ## Primary and secondary stress
 
@@ -31,7 +41,7 @@ A strength used beyond the temperatures it is held for cannot give a PASS. A neg
 
 **Limit for primary stress.** A rectangular section with yield strength σ_y carries a membrane stress P_m and an elastic bending stress P_b until (P_m/σ_y)² + P_b/(1.5 σ_y) = 1. The reference stress is σ_y divided by the factor on the load that reaches this limit. Its ratio to σ_y must stay below 1.
 
-**Limits for secondary stress.** The elastic range, primary reference plus secondary, must stay within the sum of the yield strengths hot and cold. Then the wall shakes down to elastic cycles. The Bree diagram (Bree 1967) gives the ratchet region from the primary reference stress and the through-wall thermal stress.
+**Limits for secondary stress.** The elastic range, primary reference plus secondary, must stay within the sum of the yield strengths hot and cold. Then the wall shakes down to elastic cycles. The Bree diagram (Bree 1967) gives the ratchet region from the primary reference stress and the through-wall thermal stress. The restraint by the closeout is not part of that diagram. If adding it to the wall gradient would move a member into the ratchet region, the check reads NOT CHECKED.
 
 Demo engine, worst stations while firing, MPa:
 
@@ -64,5 +74,6 @@ Demo engine: 0.38 mm of closeout is needed for the burst pressure of 150 bar(g),
 ## Limits
 
 - Elastic stresses and simple collapse formulas. Welds, ports, corners and defects are not covered.
-- The restraint of the closeout is not in the Bree diagram.
+- The closeout and ribs are taken to be the material of the liner.
+- Bolts are checked at the strength given, with no loss at temperature.
 - Proof and burst factors are those of the [survival page](structures-survival.md).
