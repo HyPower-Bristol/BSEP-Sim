@@ -39,9 +39,11 @@ jobs:
           "$FC" --version | head -1
           pip install -e ".[ui,dev]"
       - name: Download PicoGK and compile the generator (the tests skip the builds without it)
-        run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part plate --voxel 0.4
+        run: python -m bsep_sim.cli cad configs/demo_3kN_40bar.yaml --part plate --voxel 0.3
       - name: CAD tests with real builds
-        run: for i in $(seq ${{ inputs.repeats || 1 }}); do python -m pytest -q tests/test_cad.py tests/test_cad_injector.py -rs | tee out.txt; [ ${PIPESTATUS[0]} -eq 0 ] || exit 1; if grep -q SKIPPED out.txt; then echo 'a CAD test was skipped'; exit 1; fi; done
+        env:
+          REPEATS: ${{ inputs.repeats || 1 }}
+        run: for i in $(seq "$REPEATS"); do python -m pytest -q tests/test_cad.py tests/test_cad_injector.py -rs | tee out.txt; [ ${PIPESTATUS[0]} -eq 0 ] || exit 1; if grep -q SKIPPED out.txt; then echo 'a CAD test was skipped'; exit 1; fi; done
       - name: Injector plates of the example at their default voxel size
         if: ${{ !cancelled() }}
         run: python -m bsep_sim.cli cad configs/example_3kN_40bar_injector_cad.yaml --part injector_face injector_posts --json injector.json

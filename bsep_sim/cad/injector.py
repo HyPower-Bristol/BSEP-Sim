@@ -15,6 +15,8 @@ import numpy as np
 
 SCHEMA = "bsep-injector-1"
 STATUS = "initial design"
+BORE_TOL = 0.07               # mm on the diameter, for every bore measured on the mesh
+BORE_VOXEL = 0.2              # mm, coarsest mesh on which a bore is judged
 RULES = dict(
     chamber_len=2.0,      # swirl chamber length / inlet hole diameter. The inlets sit at the closed end
     cone_deg=45.0,        # wall angle between the swirl chamber and the nozzle
@@ -148,19 +150,20 @@ def rows(d, kind, stl, voxel):
     face = kind == "injector_face"
     q = d["fuel" if face else "ox"]
     name = "fuel" if face else "LOx"
-    tol = round(0.02 + 0.5 * voxel, 3)
     out = []
 
     def size(label, want, got, note):
-        out.append(dict(name=label + " mm (mesh)", value=round(2 * got, 3), limit=round(2 * want, 3), ok=bool(abs(2 * (got - want)) <= tol), note=f"{note}; passes within {tol:g} mm of the injector output"))
+        fits = abs(2 * (got - want)) <= BORE_TOL
+        coarse = f"{voxel:g} mm voxels are too coarse to show this: build at {BORE_VOXEL:g} mm or finer; " if voxel > BORE_VOXEL + 1e-9 else ""
+        out.append(checks.row(label + " mm (mesh)", round(2 * got, 3), round(2 * want, 3), None if fits and coarse else fits, f"{coarse}{note}; passes within {BORE_TOL:g} mm of the injector output"))
     size(f"{name} nozzle bore", q["R_n"], min(bore(V, (x, y, q["tip"] + 0.3), (x, y, q["n1"] - 0.3)) for x, y in d["elements"]), f"narrowest of {len(d['elements'])} elements")
     size(f"{name} inlet hole", q["r_in"], min(bore(V, *inlet_axis(q, p, k)) for p in d["elements"] for k in range(q["n_in"])), f"narrowest of {len(d['elements']) * q['n_in']} holes")
     lo, hi = (0.0, d["T"]) if face else (d["T"], d["top"])
     for p in d["ports"]:
         size(f"{p['name']} passage bore", p["r"], bore(V, (p["x"], p["y"], lo + 0.3), (p["x"], p["y"], hi - 0.3)), "nothing crosses it")
         s = enclosed(V, p["x"], p["y"], p["r"] + 0.5 * d["web"], np.arange(lo + 0.35, hi - 0.3, 0.5))
-        out.append(dict(name=f"{p['name']} passage: metal all round %", value=round(100 * s, 1), limit=100.0, ok=s == 1.0, note=f"sampled {0.5 * d['web']:g} mm outside the bore every 0.5 mm of height"))
-    out += [dict(name=c["name"] + " mm", value=c["value"], limit=c["limit"], ok=c["ok"], note="from the drawing, not the mesh") for c in d["room"]]
-    out.append(dict(name="swirl chamber wall mm", value=round(q["R_b"] - q["R_vc"], 3), limit=None, ok=True, note="thinnest, where an inlet of the given length leaves the element"))
-    out.append(dict(name="not drawn", value=len(d["not_drawn"]), limit=None, ok=True, note="; ".join(d["not_drawn"])))
+        out.append(checks.row(f"{p['name']} passage: metal all round %", round(100 * s, 1), 100.0, s == 1.0, f"sampled {0.5 * d['web']:g} mm outside the bore every 0.5 mm of height"))
+    out += [checks.row(c["name"] + " mm", c["value"], c["limit"], c["ok"], "from the drawing, not the mesh") for c in d["room"]]
+    out.append(checks.row("swirl chamber wall mm", round(q["R_b"] - q["R_vc"], 3), None, True, "thinnest, where an inlet of the given length leaves the element"))
+    out.append(checks.row("not drawn", len(d["not_drawn"]), None, True, "; ".join(d["not_drawn"])))
     return out

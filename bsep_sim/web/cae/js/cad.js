@@ -32,7 +32,7 @@
       try {
         const r = await engine.run(TASK, Object.assign({ part: n }, prm()));
         if (engine.key() === key) S.res[n] = r; S.cache = r.cache; C.jobEnd(job, 'Completed');
-        C.log('CAD: ' + lab + (r.cached ? ' was already built' : ' built in ' + fmt(r.seconds, 0) + ' s') + (r.ok ? ', every check passes.' : ', a check fails.'), r.ok ? 'k' : 'w');
+        C.log('CAD: ' + lab + (r.cached ? ' was already built' : ' built in ' + fmt(r.seconds, 0) + ' s') + (r.ok ? ', every check passes.' : r.checks.some(c => c.state === 'fail') ? ', a check fails.' : ', some checks could not be made.'), r.ok ? 'k' : 'w');
         if (engine.key() !== key && S.queue.length) { S.queue = []; S.msg = 'The design changed, so the remaining parts were not built.'; }
       } catch (e) {
         const stop = e && e.superseded; S.queue = []; S.msg = stop ? lab + ' was cancelled.' : lab + ' was not built. ' + e.message; S.bad = !stop; C.jobEnd(job, 'Aborted', stop ? '' : e.message); C.log('CAD: ' + S.msg, stop ? 'w' : 'e');
@@ -53,7 +53,7 @@
   };
   const state = n => {
     const r = S.res[n.name], o = off(n); if (S.now === n.name) return GL.running + ' Building'; if (S.queue.includes(n.name)) return GL.idle + ' Waiting'; if (o) return '<span title="' + H(o) + '">' + GL.off + ' Not available</span>';
-    if (!r) return GL.idle + ' Not built'; const f = r.checks.filter(c => !c.ok).length; return f ? GL.fail + ' ' + f + ' of ' + r.checks.length + ' fail' : GL.pass + ' Checks pass';
+    if (!r) return GL.idle + ' Not built'; const f = r.checks.filter(c => c.state === 'fail').length, u = r.checks.filter(c => c.state === 'not checked').length; return f ? GL.fail + ' ' + f + ' of ' + r.checks.length + ' fail' : u ? GL.warn + ' ' + u + ' of ' + r.checks.length + ' not checked' : GL.pass + ' Checks pass';
   };
   const list = () => {
     const d = info(); if (!d) return ''; const no = S.now || !ready() ? ' disabled' : '';
@@ -70,7 +70,7 @@
   const val = v => (v === true ? 'Yes' : v === false ? 'No' : v == null ? '' : typeof v === 'number' ? String(+v.toFixed(3)) : H(v));
   const checks = () => {
     const n = nodeOf(S.sel), r = S.res[S.sel]; if (!n) return ''; if (off(n)) return '<div class="empty">' + H(off(n)) + '</div>'; if (!r) return '<div class="empty">Build the part to check it</div>';
-    return '<table class="q cad-c"><tr class="gh"><th>Check</th><th>Value</th><th>Limit</th><th></th></tr>' + r.checks.map(c => '<tr class="' + (c.ok ? '' : 'bad') + '"><td class="sy">' + H(c.name[0].toUpperCase() + c.name.slice(1)) + '<div class="hint">' + H(c.note || '') + '</div></td><td class="v"><b>' + val(c.value) + '</b></td><td class="v">' + val(c.limit) + '</td><td class="cad-st">' + (!c.ok ? GL.fail + ' Fail' : c.limit == null ? GL.idle + ' For information' : GL.pass + ' Pass') + '</td></tr>').join('') + '</table>';
+    return '<table class="q cad-c"><tr class="gh"><th>Check</th><th>Value</th><th>Limit</th><th></th></tr>' + r.checks.map(c => '<tr class="' + (c.ok ? '' : 'bad') + '"><td class="sy">' + H(c.name[0].toUpperCase() + c.name.slice(1)) + '<div class="hint">' + H(c.note || '') + '</div></td><td class="v"><b>' + val(c.value) + '</b></td><td class="v">' + val(c.limit) + '</td><td class="cad-st">' + (c.state === 'not checked' ? GL.warn + ' Not checked' : !c.ok ? GL.fail + ' Fail' : c.limit == null ? GL.idle + ' For information' : GL.pass + ' Pass') + '</td></tr>').join('') + '</table>';
   };
   const facts = () => {
     const r = S.res[S.sel]; if (!r) return ''; const b = r.bbox, d = [0, 1, 2].map(i => fmt(b[1][i] - b[0][i], 1));

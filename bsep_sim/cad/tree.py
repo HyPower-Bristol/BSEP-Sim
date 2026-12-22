@@ -19,12 +19,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import numpy as np
 import math
+import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+import numpy as np
 
 from bsep_sim.cad import build as _build
 from bsep_sim.cad import cache as _cache
@@ -32,6 +34,7 @@ from bsep_sim.cad import checks as _checks
 from bsep_sim.cad import flow as _flow
 from bsep_sim.cad import injector as _injector
 from bsep_sim.cad import params as _params
+from bsep_sim.cad import walls as _walls
 
 OUT = Path(os.environ.get("BSEP_CAD_OUT") or _build.BUILD / "out")
 
@@ -72,23 +75,36 @@ def tree():
 
 
 def _stamp(cfg_name, phash, node, voxel, window):
-    return f"{cfg_name}_{phash}_{node.name}_{voxel:g}" + (f"_{window[0]:g}-{window[1]:g}" if window else "")
+    name = re.sub(r"[^A-Za-z0-9_-]+", "_", str(cfg_name)).strip("_")[:60] or "engine"          # the config's name is free text: no separators or dots reach the path
+    return f"{name}_{phash}_{node.name}_{voxel:g}" + (f"_{window[0]:g}-{window[1]:g}" if window else "")
 
 
 def _key(P, node, voxel, window):
     """(parameter blob, hash, build folder) of one build: a change of any parameter or of the generator source gives a new folder."""
     blob = json.dumps(P, separators=(",", ":")).encode()
     phash = hashlib.sha256(blob + str(_params.VERSION).encode() + _build.source_hash().encode()).hexdigest()[:10]
-    return blob, phash, OUT / _stamp(P["name"], phash, node, voxel, window)
+    d = OUT / _stamp(P["name"], phash, node, voxel, window)
+    if d.resolve().parent != OUT.resolve():
+        raise _params.CadInputError(f"the build folder {d} is not directly inside the mesh folder {OUT}")
+    return blob, phash, d
+
+
+def checker_hash():
+    """Changes with the check code, so a result made by an older version of the checks is never shown."""
+    h = hashlib.sha256()
+    for m in (_checks, _flow, _injector, _walls):
+        h.update(Path(m.__file__).read_bytes())
+    h.update(Path(__file__).read_bytes())
+    return h.hexdigest()[:10]
 
 
 def _held(d):
-    """The finished result in build folder d, or None (never built, cancelled, or its mesh is gone)."""
+    """The finished result in build folder d, or None (never built, cancelled, its mesh is gone, or it was checked by an older version of the checks)."""
     try:
         r = json.loads((d / "result.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return dict(r, cached=True) if Path(r["stl"]).is_file() else None
+    return dict(r, cached=True) if Path(r["stl"]).is_file() and r.get("checker") == checker_hash() else None
 
 
 def held(cfg, voxel=None, P=None):
@@ -112,54 +128,78 @@ def wall_row(P, node):
     else:
         return None
     lim = P["limits"]["min_wall"]
-    return dict(name="min wall mm (by construction)", value=round(float(v), 3), limit=lim, ok=bool(v >= lim - 1e-9), note=what + "; from the parameters, not measured on the mesh")
+    return _checks.row("min wall mm (by construction)", round(float(v), 3), lim, bool(v >= lim - 1e-9), what + "; from the parameters, not measured on the mesh")
 
 
-def liner_row(P, node, stl, ctx=None, voxel=0.2):
-    """Mesh-measured liner (shortest distance from the hot wall to any channel surface), the floor-curvature acceptance check. Throat window for the assembly,
-    the whole part (1.5 mm clear of the cut faces) for the jackets. Fails below the 0.8 mm minimum wall."""
-    w, zc0 = P["wall"], P["frame"]["zc0"]
-    xt = w["x_throat_c"]
-    if node.kind == "assembly":
-        z0, z1, what = zc0 + xt - 15.0, zc0 + xt + 15.0, "throat window, x_c throat -15 to +15 mm"
-    elif node.kind == "jacket_chamber":
-        z0, z1, what = zc0 + 1.5, zc0 + xt - 1.5, "whole part"
-    elif node.kind == "jacket_nozzle":
-        z0, z1, what = zc0 + xt + 1.5, zc0 + w["L"] - 1.5, "whole part"
-    else:
+def _reach(P, node, voxel, window):
+    """Where the walls of a part are measured, in build-frame z: dict(zc0, liner, closeout, channels), each (z0, z1). None for a part without channels."""
+    w, zc0, e = P["wall"], P["frame"]["zc0"], P["wall"]["ends"]
+    ends = {"assembly": (0.0, w["L"]), "jacket_chamber": (0.0, w["x_throat_c"]), "jacket_nozzle": (w["x_throat_c"], w["L"]), "coupon_ring": window}.get(node.kind)
+    if ends is None:
         return None
-    e = w["ends"]
-    if e and node.kind != "assembly":      # over the slots the closeout is open, and the ring that covers them is not part of this body
-        lo, hi = z0, z1
-        z0, z1 = max(z0, zc0 + e["head_z"] + 1.0), min(z1, zc0 + e["exit_floor"] - 1.0)
-        what = "whole part" if (lo, hi) == (z0, z1) else "whole part except the slots into the ring"
-    ctx and ctx.progress(0.85, "liner thickness on the mesh")
-    r = _checks.liner_check(stl, P, z0, z1)
-    lim = P["limits"]["min_wall"]
-    worst = min(r["by_band"], key=lambda b: b[1])
-    rows = [dict(name="min liner mm (mesh)", value=round(r["min"], 4), limit=lim, ok=bool(r["min"] >= lim), note=f"{what}; checks.liner_check on {r['n']} bore points, 1 % quantile {r['p1']:.4f}, median {r['median']:.4f}; thinnest 10 mm band from z = {worst[0]} mm: {worst[1]:.4f}")]
-    ctx and ctx.progress(0.9, "rib and closeout on the mesh")
-    noses = []
+    if node.kind == "coupon_ring":
+        zc0 = -window[0]
+    a, b = ends[0] + 3 * voxel, ends[1] - 3 * voxel                  # clear of the cut faces, whose edges the mesher bevels over about 2.5 voxels
+    if e:
+        liner = (-e["past"] + voxel if node.kind == "assembly" else a, b)          # the channels start below the injector face, inside the flange
+        # over a slot's sloping roof the closeout thins to an edge by design, so it is measured from where it has its full thickness
+        clo, ch = (max(a, e["head_z"] + w["clo"] * math.sqrt(1.0 + e["tan"] ** 2)), min(b, e["exit_floor"] - w["clo"])), (a, min(b, e["exit_apex"] + 0.5 * w["clo"]))
+    elif node.kind == "assembly":                                                # rings cut down to the liner: no ribs or closeout under them, which cover_rows reports
+        liner = (a, b)
+        clo = ch = (max(a, P["parts"]["head_ring"]["zb"] + 1.0), min(b, P["parts"]["exit_ring"]["za"] - 1.0))
+    else:
+        liner = clo = ch = (a, b)
+    return dict(zc0=zc0, **{k: (zc0 + v[0], zc0 + v[1]) for k, v in (("liner", liner), ("closeout", clo), ("channels", ch))})
+
+
+def _noses(w, zc0):
+    """(z0, z1, tip width) of the stretch where the divider of each split channel grows from its rounded tip, toward the injector or toward the exit."""
+    out = []
     for sp, side in ((w["split"], -1), (w["split_exit"], 1)):
-        if sp:      # the divider between the two branches grows from its rounded tip (rn) over L along the channel, toward the injector (-1) or the exit (+1)
+        if sp:
             cb = 1.0 / math.sqrt(1.0 + float(np.interp(sp["x_c"], w["z"], w["tb"])) ** 2)
             a, b = sorted((sp["x_c"] - side * 1.0, sp["x_c"] + side * (sp["L"] * cb + 1.0)))
-            noses.append((zc0 + a, zc0 + b, 2 * sp["rn"]))
-    q = _checks.wall_check(stl, P, z0, z1, n_band=300, noses=[n[:2] for n in noses])
-    tol = 0.5 * voxel                                  # each of the two faces of a rib is placed to within half a voxel
-    for key, label, lm in (("rib", "min rib mm (mesh)", 0.8), ("closeout", "min closeout mm (mesh)", 0.8)):
-        a = q[key]
-        if a is None:
-            continue
-        extra = f"; lowest {q['rib_lowest']} (mm, z), {q['rib_under_0.8']} samples under 0.8" if key == "rib" else ""
-        rows.append(dict(name=label, value=round(a["min"], 4), limit=lm, ok=bool(a["min"] >= lm - tol),
-                         note=f"{what}; ray from {a['n']} sampled channel faces along the inward normal to the first surface, 1 % quantile {a['p1']:.3f}, median {a['median']:.3f}; passes at half a voxel ({tol:g} mm) under the limit, which is the placement accuracy of two voxel faces{extra}"))
-    if q.get("nose"):
-        nz = q["nose"]
-        zt = ", ".join(f"{a:.1f} to {b:.1f}" for a, b in nz["z"])
-        rows.append(dict(name="split nose rib mm (mesh)", value=round(nz["min"], 4), limit=None, ok=True,
-                         note=f"informational: divider tip of the split, z {zt} mm; it grows from the {noses[0][2]:g} mm rounded tip, so it is under 0.8 mm for its first stretch by the split shape; excluded from the rib row above"))
-    return dict(rows=rows, detail=dict(liner=r, wall=q))
+            out.append((zc0 + a, zc0 + b, 2 * sp["rn"]))
+    return out
+
+
+def size_rows(P, node, stl, voxel, window=None, ctx=None):
+    """Check rows for the liner, ribs, closeout and channels of a part, measured on the mesh over the whole cooled length (walls.py), and the numbers behind them."""
+    at = _reach(P, node, voxel, window)
+    if at is None:
+        return [], None
+    w, zc0, lim = P["wall"], at["zc0"], P["limits"]
+    wall, V = _walls.Wall(P, zc0), _checks.read_stl(stl)
+    span = lambda k: f"x_c {at[k][0] - zc0:.1f} to {at[k][1] - zc0:.1f} mm of {w['L']:.1f}"
+    ctx and ctx.progress(0.85, "liner and closeout on the mesh")
+    g = _walls.gaps(V, wall, *at["liner"], *at["closeout"], voxel)
+    ctx and ctx.progress(0.9, "ribs and channels on the mesh")
+    noses = _noses(w, zc0)
+    s = _walls.sweep(V, wall, *at["channels"], voxel, [n[:2] for n in noses], lim["min_channel"])
+    rows = []
+    for key, name in (("liner", "min liner mm (mesh)"), ("closeout", "min closeout mm (mesh)")):
+        a = g[key] or {}
+        note = f"{span(key)}; shortest distance between the two surfaces, from all {a.get('n', 0)} mesh vertices on them" + (f"; thinnest at x_c {a['z'] - zc0:.1f} mm" if a else "")
+        if key == "closeout" and w["ends"]:
+            note += "; the slots into the rings and the wedge over each are left out"
+        rows.append(_checks.size_row(name, a.get("min"), lim["min_wall"], voxel, note))
+    cuts = f"{span('channels')}; {s['heights']} cuts {s['step']:.3f} mm apart"
+    rows.append(_checks.size_row("min rib mm (mesh)", s["rib"], lim["min_wall"], voxel, f"{cuts}, each followed round {len(_walls.DEPTHS)} circles between the floor and the roof of the channels"
+                                 + (f"; thinnest at x_c {s['rib_z'] - zc0:.1f} mm" if s["rib_z"] is not None else "")))
+    if s["nose"] is not None:
+        rows.append(_checks.row("split nose rib mm (mesh)", round(s["nose"], 4), None, True, "informational: divider of the split, x_c " + ", ".join(f"{a - zc0:.1f} to {b - zc0:.1f}" for a, b, _ in noses)
+                                + f" mm; it grows from a {noses[0][2]:g} mm rounded tip, so it is under the limit for its first stretch; left out of the rib row"))
+    bad = []
+    for z, lo, hi in s["count"]:
+        want = {w["n9"] * _branches(w, z - zc0)} if not any(a <= z <= b for a, b, _ in noses) else {w["n9"], 2 * w["n9"]}
+        if not {lo, hi} <= want:
+            bad.append((z - zc0, lo if lo not in want else hi, max(want)))
+    rows.append(_checks.row("channels open at every height", not bad if s["count"] else None, True, (not bad) if s["count"] else None,
+                            (f"{bad[0][1]} channels at x_c {bad[0][0]:.1f} mm where {bad[0][2]} are drawn, wrong at {len(bad)} heights; " if bad else "as many as drawn at every height; ") + cuts))
+    rows.append(_checks.size_row("narrowest channel mm (mesh)", s["width"], lim["min_channel"], voxel, "largest ball that fits in each channel at each height, which is what loose powder has to pass"
+                                 + (f"; narrowest at x_c {s['width_z'] - zc0:.1f} mm" if s["width"] is not None else "") + f"; {cuts}"))
+    s.pop("count")
+    return rows, dict(g, sweep=s)
 
 
 def cover_rows(P, stl):
@@ -167,10 +207,10 @@ def cover_rows(P, stl):
     q = _checks.cover_check(stl, P)
     at = lambda v: "x_c " + ", ".join(f"{a:g} to {b:g}" for a, b in v) + " mm" if v else "none"
     note = "sections of the mesh every 0.5 mm from the injector face, followed round a circle a quarter of the channel depth outside the liner"
-    return [dict(name="hot wall with no ribs mm", value=round(q["no_rib_mm"], 1), limit=0.0, ok=q["no_rib_mm"] == 0.0,
-                 note=f"{at(q['no_rib_at'])}; length where coolant runs on for a whole channel pitch ({q['pitch_deg']:.1f} deg) or more, widest {q['widest_void_deg']:.1f} deg; {note}"),
-            dict(name="hot wall with no coolant mm", value=round(q["no_coolant_mm"], 1), limit=0.0, ok=q["no_coolant_mm"] == 0.0,
-                 note=f"{at(q['no_coolant_at'])}; length where metal runs on for a whole channel pitch or more, widest {q['widest_metal_deg']:.1f} deg; the closed channel ends at the exit plane ({q['solid_end_mm']:.1f} mm) are allowed up to 2.5 mm; {note}")], q
+    return [_checks.row("hot wall with no ribs mm", round(q["no_rib_mm"], 1), 0.0, q["no_rib_mm"] == 0.0,
+                        f"{at(q['no_rib_at'])}; length where coolant runs on for a whole channel pitch ({q['pitch_deg']:.1f} deg) or more, widest {q['widest_void_deg']:.1f} deg; {note}"),
+            _checks.row("hot wall with no coolant mm", round(q["no_coolant_mm"], 1), 0.0, q["no_coolant_mm"] == 0.0,
+                        f"{at(q['no_coolant_at'])}; length where metal runs on for a whole channel pitch or more, widest {q['widest_metal_deg']:.1f} deg; the closed channel ends at the exit plane ({q['solid_end_mm']:.1f} mm) are allowed up to 2.5 mm; {note}")], q
 
 
 def coolant_rows(P, stl):
@@ -179,35 +219,10 @@ def coolant_rows(P, stl):
     note = f"void of the mesh followed on a {q['step']:g} mm grid with both port bores plugged, so a gap narrower than that can be missed"
     where = f"; way out near x, y, z = {q['leak_at']} mm" if q["leak_at"] else ""
     d = [P["parts"][k]["port"]["d"] for k in ("exit_ring", "head_ring")]
-    return [dict(name="coolant sealed from gas and outside", value=q["sealed"], limit=True, ok=q["sealed"], note=note + where),
-            dict(name="powder can leave (mm3 left behind)", value=q["stranded_mm3"], limit=0.0, ok=bool(q["joined"] and q["stranded_mm3"] == 0.0),
-                 note=f"the way out of every channel is through the rings and their bores, {d[0]:.1f} mm and {d[1]:.1f} mm across; the two rings are " + ("" if q["joined"] else "not ")
-                 + "connected through the channels; volume of any space neither ring reaches; " + note)], q
-
-
-def passage_rows(P, node, stl, window=None):
-    """Check rows for the number and the narrowest width of the channels, from flow.passages at 13 heights."""
-    w, zc0 = P["wall"], P["frame"]["zc0"]
-    lo, hi = {"assembly": (3.0, w["L"] - 6.0), "jacket_chamber": (3.0, w["x_throat_c"] - 3.0), "jacket_nozzle": (w["x_throat_c"] + 3.0, w["L"] - 6.0)}.get(node.kind, (None, None))
-    if node.kind == "coupon_ring":
-        lo, hi = window[0] + 3.0, window[1] - 3.0
-        zc0 = -window[0]
-    if lo is None:
-        return [], None
-    xt = w["x_throat_c"]
-    at = np.unique(np.concatenate([np.linspace(lo, hi, 12), [xt] if lo < xt < hi else []]))
-    for sp in (w["split"], w["split_exit"]):                  # where a channel divides, the count is between the two values
-        if sp:
-            at = at[np.abs(at - sp["x_c"]) > sp["L"] + 3.0]
-    q = _flow.passages(stl, dict(P, frame=dict(P["frame"], zc0=zc0)), at + zc0)
-    want = [w["n9"] * _branches(w, x) for x in at]
-    bad = [f"{a['n']} at z = {a['z']:g} mm, {n} expected" for a, n in zip(q, want) if a["n"] != n]
-    thin = min(q, key=lambda a: a["narrowest"])
-    lim = P["limits"]["min_channel"]
-    note = f"cut through the wall at {len(q)} heights on a 0.15 mm grid"
-    return [dict(name="channels open at every height", value=not bad, limit=True, ok=not bad, note=("; ".join(bad) if bad else f"{want[0]} to {want[-1]} separate passages, as designed") + "; " + note),
-            dict(name="narrowest channel mm (mesh)", value=thin["narrowest"], limit=lim, ok=bool(thin["narrowest"] >= lim - 0.15),
-                 note=f"largest ball that fits in the channel, least value at z = {thin['z']:g} mm; the limit is the usual one for getting powder out; passes at one grid cell (0.15 mm) under it; " + note)], q
+    return [_checks.row("coolant sealed from gas and outside", q["sealed"], True, q["sealed"], note + where),
+            _checks.row("powder can leave (mm3 left behind)", q["stranded_mm3"], 0.0, bool(q["joined"] and q["stranded_mm3"] == 0.0),
+                        f"the way out of every channel is through the rings and their bores, {d[0]:.1f} mm and {d[1]:.1f} mm across; the two rings are " + ("" if q["joined"] else "not ")
+                        + "connected through the channels; volume of any space neither ring reaches, followed for all channels together and not one by one; " + note)], q
 
 
 def _branches(w, x):
@@ -231,6 +246,7 @@ def build_node(cfg, name, *, voxel=None, window=None, force=False, deep=False, c
     if r and (not deep or r.get("deep")):
         _cache.used(d)
         return r
+    recheck = recheck or (not force and (d / "result.json").is_file())          # a mesh checked by an older version of the checks is checked again, not built again
     _cache.start(d, config=P["name"], node=name, voxel_mm=voxel)
     try:
         return _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck)
@@ -245,6 +261,8 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     res_f.unlink(missing_ok=True)        # a cancelled rebuild must not leave the old result beside a new mesh
     ctx and ctx.progress(0.05, f"building {node.label} at {voxel:g} mm voxels")
     rep = _build.run_part(pj, node.kind, d, voxel=voxel, window=window, ctx=ctx, reuse=recheck)
+    if not any(True for _ in _checks.blocks(rep["stl"])):
+        raise _build.ToolchainError(f"{node.label}: the builder wrote an empty mesh at {voxel:g} mm voxels")
     ctx and ctx.progress(0.80, "print checks")
     limits = dict(height=P["limits"]["height"], overhang_deg=P["limits"]["overhang_deg"], min_wall=P["limits"]["min_wall"])
     oh_stl, oh_note = None, ""
@@ -254,47 +272,33 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
         oh_stl, oh_note = sr["stl"], "overhang measured with " + ", ".join(node.support) + " in place"
     chk = _checks.check(rep, limits, oh_stl=oh_stl, oh_note=oh_note, machined=node.machined)
     out = dict(node=node.name, label=node.label, config=P["name"], params_hash=phash, params_json=str(pj), voxel_mm=voxel, window=window, stl=rep["stl"], volume_mm3=rep["volume_mm3"],
-               bbox=chk["bbox"], topology=rep.get("topology"), checks=chk["rows"], overhang=chk["overhang"], ok=chk["ok"], build_seconds=rep["seconds"], cached=False)
+               bbox=chk["bbox"], topology=rep.get("topology"), checks=chk["rows"], overhang=chk["overhang"], ok=chk["ok"], build_seconds=rep["seconds"], checker=checker_hash(), cached=False)
     if node.kind == "assembly":
         add = P["defaults"]["base_h"] + P["defaults"]["stock_h"]
-        for c in out["checks"]:
+        for i, c in enumerate(out["checks"]):
             if c["name"].startswith("build height"):
-                c["value"] = round(c["value"] + add, 2)
-                c["ok"] = bool(c["value"] <= c["limit"])
-                c["note"] += f"; plus {P['defaults']['base_h']:g} mm sacrificial base and {P['defaults']['stock_h']:g} mm stock"
-        out["ok"] = all(c["ok"] for c in out["checks"])
-    rows, q = passage_rows(P, node, rep["stl"], window)
-    if rows:
-        out["checks"] += rows
-        out["passages"] = q
-        out["ok"] = out["ok"] and all(c["ok"] for c in rows)
-    lr = liner_row(P, node, rep["stl"], ctx, voxel)
-    if lr:
-        out["checks"] += lr["rows"]
-        out["liner"] = lr["detail"]
-        out["ok"] = out["ok"] and all(c["ok"] for c in lr["rows"])
+                v = round(c["value"] + add, 2)
+                out["checks"][i] = _checks.row(c["name"], v, c["limit"], v <= c["limit"], c["note"] + f"; plus {P['defaults']['base_h']:g} mm sacrificial base and {P['defaults']['stock_h']:g} mm stock")
+    rows, sizes = size_rows(P, node, rep["stl"], voxel, window, ctx)
+    out["checks"] += rows
+    if sizes:
+        out["sizes"] = sizes
     if node.kind == "assembly":
         ctx and ctx.progress(0.95, "ribs and coolant behind the hot wall")
         rows, out["cover"] = cover_rows(P, rep["stl"])
         ctx and ctx.progress(0.97, "following the coolant space")
         more, out["coolant"] = coolant_rows(P, rep["stl"])
-        rows += more
-        out["checks"] += rows
-        out["ok"] = out["ok"] and all(c["ok"] for c in rows)
+        out["checks"] += rows + more
     if node.group == "injector":
         ctx and ctx.progress(0.9, "bores and ports on the mesh")
         rows = _injector.rows(P["injector"], node.kind, rep["stl"], voxel)
         out["status"] = P["injector"]["status"]
         out["checks"] += rows
-        out["ok"] = out["ok"] and all(c["ok"] for c in rows)
     wr = wall_row(P, node)
     if wr:
         out["checks"].append(wr)
-    if voxel > node.voxel + 1e-9:
-        out["coarse"] = True
-        for c in out["checks"]:
-            if c["name"].startswith("overhang"):
-                c["note"] += f"; built at {voxel:g} mm, coarser than this node's {node.voxel:g} mm: the 45 deg faces carry voxel noise, so the overhang row is not reliable"
+    out["ok"] = all(c["ok"] for c in out["checks"])
+    out["coarse"] = voxel > node.voxel + 1e-9
     if node.tag and P["finish"]["z_c"]:      # only when the config finishes the hot wall
         ctx and ctx.progress(0.9, f"building the {node.tag} tag body")
         tr = _build.run_part(pj, node.kind, d, voxel=voxel, tag=node.tag, ctx=ctx)
@@ -303,7 +307,7 @@ def _make(P, node, d, blob, phash, voxel, window, ctx, t0, recheck):
     ctx and ctx.progress(0.97, "viewport mesh")
     from bsep_sim.cad import preview
     out["preview"] = preview.write(rep["stl"], d / "preview.mesh")
-    res_f.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    res_f.write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
     out["cache_removed"] = _cache.prune(OUT, keep=d)
     ctx and ctx.progress(1.0, "done")
     return out

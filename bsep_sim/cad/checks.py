@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+OVERHANG_VOXEL = 0.3          # mm, half the width of the narrowest overhang patch that counts
 
 
 def read_stl(path):
@@ -170,13 +171,29 @@ def run_deep(stl, out_prefix, *, limit=45.0, axis="-z", samples=6000, reach=6.0,
     return json.loads(Path(str(out_prefix) + "_summary.json").read_text(encoding="utf-8"))
 
 
+def row(name, value, limit, ok, note=""):
+    """One check row. `ok` is True, False, or None where the check could not be made: that shows as NOT CHECKED and never counts as a pass."""
+    return dict(name=name, value=value, limit=limit, ok=ok is True or bool(ok), state="not checked" if ok is None else "pass" if ok else "fail", note=note)
+
+
+def size_row(name, value, limit, voxel, note="", digits=4):
+    """Row for a smallest size measured on the mesh. A size under the limit fails at any voxel size. A size at or over it passes only where the limit is at least three voxels
+    across: a coarser mesh cannot show that the size is there."""
+    if value is None or not math.isfinite(value):
+        return row(name, None, limit, None, "could not be measured on this mesh; " + note)
+    if value < limit:
+        return row(name, round(value, digits), limit, False, note)
+    if voxel > limit / 3.0 + 1e-9:
+        return row(name, round(value, digits), limit, None, f"{voxel:g} mm voxels are too coarse to show a {limit:g} mm limit: build at {math.floor(limit / 3.0 * 100) / 100:g} mm or finer; " + note)
+    return row(name, round(value, digits), limit, True, note)
+
+
 def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False):
     """Checks for one built part (report = the build's JSON). Returns dict(ok, checks=[dict(name, value, limit, ok, note)])."""
     topo = report.get("topology", {})
     rows = []
-    add = lambda name, value, lim, ok, note="": rows.append(dict(name=name, value=value, limit=lim, ok=bool(ok), note=note))
+    add = lambda *a: rows.append(row(*a))
     add("watertight", topo.get("watertight"), True, topo.get("watertight") is True, f"open edges {topo.get('open_edges')}, non-manifold {topo.get('nonmanifold_edges')}")
-    vols = topo.get("component_volumes_mm3") or []
     specks = topo.get("specks", 0)
     bodies = topo.get("components") - specks if topo.get("components") is not None else None
     inner = topo.get("inner_shells")
@@ -184,14 +201,20 @@ def check(report, limits, *, oh_stl=None, oh_note="", deep=None, machined=False)
     add("one body", bodies, 1, bodies == 1, "separate bodies are listed in component_volumes_mm3" + sn)
     add("closed internal voids (trapped powder)", inner, 0, inner == 0, "shells with negative volume" + sn)
     zlo, zhi = z_range(report["stl"])
+    if not zhi > zlo:
+        add("build height mm", None, limits["height"], False, "the mesh is empty")
+        return dict(part=report["part"], rows=rows, overhang=None, volume_mm3=0.0, bbox=None, ok=False)
     add("build height mm", round(zhi - zlo, 2), limits["height"], zhi - zlo <= limits["height"], f"z {zlo:.2f} to {zhi:.2f}")
-    bed = max(0.12, 0.75 * float(report.get("voxel_mm") or 0.0))      # the mesher bevels the edge on the plate within its first voxel layer
+    voxel = float(report.get("voxel_mm") or 0.0)
+    bed = max(0.12, 0.75 * voxel)      # the mesher bevels the edge on the plate within its first voxel layer
     oh = overhang(oh_stl or report["stl"], limits["overhang_deg"], bed_tol=bed, z_from=(zlo - 0.1) if oh_stl else None)
     n_ = f"{oh['significant_mm2']:.1f} mm2 more than {oh['noise_deg']:g} deg under the {limits['overhang_deg']:g} deg limit in patches wider than 0.6 mm; {oh.get('within_noise_band_mm2', 0):.0f} mm2 within the {oh['noise_deg']:g} deg band (gable roofs are 42.8 deg on a constant-pitch helix); shallowest face {oh['min_angle_deg'] if oh['min_angle_deg'] is None else round(oh['min_angle_deg'], 1)} deg"
     if machined:
         add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), None, True, "machined part, not printed: informational. " + n_)
     else:
-        add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), 0.0, oh["significant_mm2"] < 1.0, n_ + (f"; {oh_note}" if oh_note else ""))
+        coarse = voxel > OVERHANG_VOXEL + 1e-9
+        add("overhang area below limit, mm2", round(oh["significant_mm2"], 2), 0.0, False if oh["significant_mm2"] > 0 else None if coarse else True,
+            (f"{voxel:g} mm voxels are too coarse to show a 0.6 mm patch: build at {OVERHANG_VOXEL:g} mm or finer; " if coarse else "") + n_ + (f"; {oh_note}" if oh_note else ""))
     if not machined:
         oh["support"] = sp = support(oh_stl or report["stl"], oh)
         on = sum(q["on"] == "part" for q in sp["patches"])
@@ -224,86 +247,6 @@ def _tri_dist(p, T):
     return np.where(inside, np.minimum(d, np.abs(dot(q, n)) / np.sqrt(nn)), d)
 
 
-def _sample(T, n, rng):
-    """n points spread by area over triangles T, and the triangle of each."""
-    ar = 0.5 * np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
-    f = rng.choice(len(T), size=n, p=ar / ar.sum())
-    u = np.sqrt(rng.random(n))
-    v = rng.random(n)
-    w = np.column_stack([1 - u, u * (1 - v), u * v])
-    return np.einsum("ij,ijk->ik", w, T[f]), f
-
-
-class _Profile:
-    """Distance of mesh vertices from a (z, r) profile line."""
-
-    def __init__(self, z, r):
-        from scipy.interpolate import CubicSpline
-        from scipy.spatial import cKDTree
-        self.f = CubicSpline(z, r)
-        zz = np.linspace(z.min(), z.max(), 40001)
-        self.tree = cKDTree(np.column_stack([zz, self.f(zz)]))
-
-    def __call__(self, Q, cap=np.inf):
-        """Distances of points Q, inf beyond `cap` (a cap makes the search many times faster)."""
-        return self.tree.query(np.column_stack([Q[:, 2], np.hypot(Q[:, 0], Q[:, 1])]), distance_upper_bound=cap)[0]
-
-
-def _profiles(P):
-    z = np.array(P["wall"]["z"]) + P["frame"]["zc0"]
-    return _Profile(z, np.array(P["wall"]["r"])), _Profile(z, np.array(P["wall"]["ro"]))
-
-
-def liner_check(stl, P, z0, z1, n=5000, band=10.0, seed=0):
-    """Shortest distance from the hot wall to any channel surface (floors, fillets, split nose): the true minimum liner, independent of how the channel is cut or
-    tessellated. n points spread over the bore surface in z0..z1, each against the triangles round its nearest vertices on the faces whose three vertices lie more
-    than 0.3 mm from the hot profile. z0..z1 are build-frame z (mm) and must keep 1.5 mm clear of cut faces. Returns dict(min, p1, median, n, by_band)."""
-    from scipy.spatial import cKDTree
-    hot = _profiles(P)[0]
-    V = crop(stl, z0 - 4.0, z1 + 4.0)
-    zc = V[:, :, 2].mean(axis=1)
-    rng = np.random.default_rng(seed)
-    dist, bands = [], []
-    for lo in np.arange(z0, z1, band):
-        hi = min(lo + band, z1)
-        W = V[(zc >= lo - 4.0) & (zc <= hi + 4.0)].astype(np.float64)
-        if not len(W):
-            continue
-        d = hot(W.reshape(-1, 3), 0.31).reshape(-1, 3)
-        far, bore = W[np.all(d > 0.3, axis=1)], W[np.all(d < 0.02, axis=1)]
-        c = bore[:, :, 2].mean(axis=1)
-        bore = bore[(c >= lo) & (c <= hi)]
-        if not len(far) or not len(bore):
-            continue
-        p, _ = _sample(bore, max(200, int(round(n * (hi - lo) / (z1 - z0)))), rng)
-        _, i = cKDTree(far.reshape(-1, 3), balanced_tree=False, compact_nodes=False).query(p, k=24)      # vertices are repeated per triangle, so 24 cover the few nearest ones with their faces
-        dd = np.min([_tri_dist(p, far[i[:, k] // 3]) for k in range(i.shape[1])], axis=0)
-        dist.append(dd)
-        bands.append((round(float(lo), 1), round(float(dd.min()), 4)))
-    dist = np.concatenate(dist)
-    return dict(min=float(dist.min()), p1=float(np.quantile(dist, 0.01)), median=float(np.median(dist)), n=int(len(dist)), by_band=bands)
-
-
-def _first_hit(o, d, T, reach=12.0, step=0.5):
-    """Distance along each ray (origin o, unit direction d) to the first triangle of T within reach, nan where there is none."""
-    from scipy.spatial import cKDTree
-    c = T.mean(axis=1)
-    size = float(np.linalg.norm(T - c[:, None], axis=2).max())
-    tree = cKDTree(c, balanced_tree=False, compact_nodes=False)
-    out = np.full(len(o), np.nan)
-    along = np.arange(0.0, reach + step, step)
-    rad = step / 2 + size + 1e-6                            # a triangle the ray meets has its centre within `size` of the hit, so inside one of these balls
-    for i in range(len(o)):
-        for part in np.array_split(along, 4):               # near stretch first: most rays end there
-            k = np.unique(np.concatenate(tree.query_ball_point(o[i] + part[:, None] * d[i], rad)).astype(int))
-            t = _ray_tri(o[i], d[i], T[k]) if len(k) else np.inf
-            if t <= part[-1]:
-                break
-        if t <= reach:
-            out[i] = t
-    return out
-
-
 def _ray_tri(o, d, T):
     """Distance along one ray to the nearest of the triangles T, inf where it meets none."""
     v0 = T[:, 0]
@@ -318,65 +261,6 @@ def _ray_tri(o, d, T):
     t = np.einsum("ij,ij->i", e2, qv) * inv
     ok = (inv != 0) & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > 1e-7)
     return float(t[ok].min()) if ok.any() else np.inf
-
-
-def wall_check(stl, P, z0, z1, n_band=500, band=10.0, seed=0, noses=()):
-    """Wall thickness behind each channel surface, measured on the mesh: a point sampled on a channel face, a ray along the face's inward normal
-    (into the metal), distance to the first surface it meets. Floor faces (normal within 37 deg of the wall normal, nearer the bore) give the
-    liner, closeout faces (same, nearer the outer skin) the closeout, the others (side walls, gable roofs, split nose) the rib.
-    z0..z1 build-frame z, in bands of `band` mm with `n_band` samples each. Returns dict(liner, closeout, rib: dict(min, p1, n), ...)."""
-    hot, skin = _profiles(P)
-    V = crop(stl, z0 - 3.0, z1 + 3.0)
-    zc = V[:, :, 2].mean(axis=1)
-    rng = np.random.default_rng(seed)
-    res = dict(liner=[], closeout=[], rib=[])
-    rib_z = []
-    nose_v = []
-    for lo in np.arange(z0, z1, band):
-        hi = min(lo + band, z1)
-        W = V[(zc >= lo - 3.0) & (zc <= hi + 3.0)].astype(np.float64)
-        if len(W) < 100:
-            continue
-        Q = W.reshape(-1, 3)
-        fc = np.all(hot(Q, 0.31).reshape(-1, 3) > 0.3, axis=1) & np.all(skin(Q, 0.31).reshape(-1, 3) > 0.3, axis=1)
-        c = W[:, :, 2].mean(axis=1)
-        ch = W[fc & (c >= lo) & (c < hi)]
-        if len(ch) < 50:
-            continue
-        pts, fid = _sample(ch, n_band, rng)
-        nrm = np.cross(ch[fid, 1] - ch[fid, 0], ch[fid, 2] - ch[fid, 0])
-        nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-30)[:, None]
-        r = np.hypot(pts[:, 0], pts[:, 1])
-        h = 1e-3
-        sl = hot.f(pts[:, 2], 1)
-        er = np.column_stack([pts[:, 0] / r, pts[:, 1] / r, -sl]) / np.sqrt(1 + sl ** 2)[:, None]
-        cosn = np.einsum("ij,ij->i", nrm, er)
-        inner = hot(pts) < skin(pts)
-        thick = _first_hit(pts - nrm * h, -nrm, W) + h
-        flat = np.abs(cosn) > 0.8
-        res["liner"] += list(thick[flat & inner])
-        res["closeout"] += list(thick[flat & ~inner])
-        side = ~flat
-        for a, b in noses:
-            inn = side & (pts[:, 2] >= a) & (pts[:, 2] <= b)
-            nose_v += list(thick[inn])
-            side = side & ~inn
-        res["rib"] += list(thick[side])
-        rib_z += list(pts[side][:, 2])
-    out = {}
-    for key, a in res.items():
-        a = np.array(a, dtype=float)
-        a = a[np.isfinite(a)]
-        out[key] = dict(min=float(a.min()), p1=float(np.quantile(a, 0.01)), median=float(np.median(a)), n=int(len(a))) if len(a) else None
-    a, zr = np.array(res["rib"], dtype=float), np.array(rib_z)
-    ok = np.isfinite(a)
-    o = np.argsort(np.where(ok, a, 1e9))[:5]
-    out["rib_lowest"] = [(round(float(a[i]), 3), round(float(zr[i]), 1)) for i in o]
-    out["rib_under_0.8"] = int((a[ok] < 0.8).sum())
-    nv = np.array(nose_v, dtype=float)
-    nv = nv[np.isfinite(nv)]
-    out["nose"] = dict(min=float(nv.min()), n=int(len(nv)), z=[list(q) for q in noses]) if len(nv) else None
-    return out
 
 
 def _slice(V, z):
@@ -397,11 +281,11 @@ def _slice(V, z):
     return np.stack(ends, axis=1)
 
 
-def arcs(V, z, R):
-    """Widest arc of metal and widest arc of void (deg) along the circle of radius R at height z of the triangles V, from the points where the section crosses it."""
-    s = _slice(V, z)
+def crossings(s, R):
+    """(angles, metal): the sorted angles (rad) where the section segments s cross the circle of radius R, and whether metal follows the first of them.
+    With no crossing, `metal` says whether the whole circle lies in metal."""
     if not len(s):
-        return 0.0, 360.0
+        return np.zeros(0), False
     r = np.linalg.norm(s, axis=2) - R
     k = (r[:, 0] >= 0) != (r[:, 1] >= 0)
     f = (r[k, 0] / (r[k, 0] - r[k, 1]))[:, None]
@@ -414,13 +298,20 @@ def arcs(V, z, R):
         x = (v[:, 0] >= 0) != (v[:, 1] >= 0)
         return int((u[x, 0] + v[x, 0] / (v[x, 0] - v[x, 1]) * (u[x, 1] - u[x, 0]) > R).sum()) % 2 == 1
     if len(th) < 2:
-        return (360.0, 0.0) if metal(0.1) else (0.0, 360.0)
+        return th[:0], metal(0.1)
     gap = np.diff(np.append(th, th[0] + 2 * np.pi))
     i = int(gap.argmax())
-    first = metal(th[i] + 0.5 * gap[i])
-    mine = np.arange(len(gap)) % 2 == i % 2              # gaps alternate between metal and void round the circle
-    a, b = np.degrees(gap[mine].max()), np.degrees(gap[~mine].max())
-    return (float(a), float(b)) if first else (float(b), float(a))
+    return th, metal(th[i] + 0.5 * gap[i]) == (i % 2 == 0)              # the arcs alternate between metal and void round the circle
+
+
+def arcs(V, z, R):
+    """Widest arc of metal and widest arc of void (deg) along the circle of radius R at height z of the triangles V, from the points where the section crosses it."""
+    th, first = crossings(_slice(V, z), R)
+    if not len(th):
+        return (360.0, 0.0) if first else (0.0, 360.0)
+    gap = np.degrees(np.diff(np.append(th, th[0] + 2 * np.pi)))
+    a, b = float(gap[::2].max()), float(gap[1::2].max())
+    return (a, b) if first else (b, a)
 
 
 def cover_check(stl, P, step=0.5, bare_end=2.5):

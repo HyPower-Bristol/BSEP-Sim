@@ -143,7 +143,7 @@ def cad_engine(cfg, p, ctx):
         ctx.check()
         r = tree.build_node(cfg, n, voxel=_num(p, "voxel", 0.04, 1.0), force=bool(p.get("force")), ctx=Sub(i))
         rows.append(_publish(r))
-    fails = [dict(part=r["node"], check=c["name"], value=c["value"], limit=c["limit"], note=c["note"]) for r in rows for c in r["checks"] if not c["ok"]]
+    fails = [dict(part=r["node"], check=c["name"], state=c["state"], value=c["value"], limit=c["limit"], note=c["note"]) for r in rows for c in r["checks"] if not c["ok"]]
     return dict(task="cad_engine", ok=not fails, parts=rows, failures=fails)
 
 

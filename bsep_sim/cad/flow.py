@@ -89,30 +89,6 @@ def coolant_check(stl, P, step=0.5):
     return r
 
 
-def passages(stl, P, heights, step=0.15, half=1.2):
-    """The separate passages inside the wall at each height z (build frame, mm): [dict(z, n, narrowest, widest)]. The width of a passage is the diameter of the largest ball
-    that fits in it there, which is what loose powder has to pass. Each height uses a slab `half` mm either side, cut into cells of `step` mm, so a width is good to
-    about one cell. A mesh cut off at an open end needs its heights at least 3 mm inside."""
-    from scipy import ndimage
-    V = read_stl(stl)
-    w, zc0 = P["wall"], P["frame"]["zc0"]
-    out = []
-    for z in heights:
-        metal, org = raster(V, step, (z - half, z + half))
-        ny, nx = metal.shape[1:]
-        r = np.hypot(org[0] + (np.arange(nx) + 0.5) * step, (org[1] + (np.arange(ny) + 0.5) * step)[:, None])
-        # the wall at this height: from the hot face to the closeout's outside
-        free = ~metal & (r > np.interp(z - zc0, w["z"], w["r"]) + 0.3) & (r < np.interp(z - zc0, w["z"], w["ro"]) - 0.3)
-        k = metal.shape[0] // 2
-        lab, n = ndimage.label(free)
-        ids = [int(i) for i in np.unique(lab[k]) if i]
-        d = ndimage.distance_transform_edt(~metal)[k - 1:k + 2]
-        wd = [2.0 * step * float(d[lab[k - 1:k + 2] == i].max()) - step for i in ids]          # centre to centre of the nearest metal cell, less the two half cells
-        wd = [v for v in wd if v > step]                      # slivers of the bore where the wall leans
-        out.append(dict(z=round(float(z), 2), n=len(wd), narrowest=round(min(wd), 3) if wd else 0.0, widest=round(max(wd), 3) if wd else 0.0))
-    return out
-
-
 def _ring_point(g, zc0):
     """A point in the middle of a ring cavity, a quarter turn from its port."""
     from shapely.geometry import Polygon
