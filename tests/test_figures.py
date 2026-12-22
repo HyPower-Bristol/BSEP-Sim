@@ -16,7 +16,7 @@ WEB = ROOT / "bsep_sim" / "web"
 
 @pytest.fixture(scope="module")
 def cfg():
-    c, errs = inputs.validate(yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text()))
+    c, errs = inputs.validate(yaml.safe_load((ROOT / "configs" / "demo_3kN_40bar.yaml").read_text(encoding="utf-8")))
     assert c is not None, errs
     return c
 
@@ -49,11 +49,11 @@ def test_fig_sweep_two_points_and_input_check(cfg):
 
 
 def test_figure_files_are_loaded_and_every_figure_wiki_id_resolves():
-    html = (WEB / "index.html").read_text()
+    html = (WEB / "index.html").read_text(encoding="utf-8")
     assert "p_figs.js" in html and "p_anim.js" in html
-    map_ids = set(re.findall(r"'([\w-]+)':\s*\['models/figures/", (WEB / "js" / "wikimap.js").read_text()))
-    used = set(re.findall(r"wiki: '(fig-[\w-]+)'", (WEB / "js" / "p_figs.js").read_text() + (WEB / "js" / "p_anim.js").read_text()))
+    map_ids = set(re.findall(r"'([\w-]+)':\s*\['models/figures/", (WEB / "js" / "wikimap.js").read_text(encoding="utf-8")))
+    used = set(re.findall(r"wiki: '(fig-[\w-]+)'", (WEB / "js" / "p_figs.js").read_text(encoding="utf-8") + (WEB / "js" / "p_anim.js").read_text(encoding="utf-8")))
     assert used and used <= map_ids, used - map_ids
-    doc = (ROOT / "docs" / "models" / "figures.md").read_text()
+    doc = (ROOT / "docs" / "models" / "figures.md").read_text(encoding="utf-8")
     for i in map_ids:
         assert f'<a id="{i}"></a>' in doc, i

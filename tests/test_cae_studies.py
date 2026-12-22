@@ -13,15 +13,15 @@ JS = [ROOT / "bsep_sim" / "web" / "cae" / "js" / n for n in ("studies.js", "resu
 
 def test_studies_results_js_parse():
     for p in JS:
-        r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True)
+        r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, f"{p.name}: {r.stderr[:300]}"
 
 
 def test_wiki_ids_resolve():
-    ids = set(re.findall(r"^\s*'([a-z0-9-]+)': \[", (ROOT / "bsep_sim" / "web" / "js" / "wikimap.js").read_text(), re.M))
+    ids = set(re.findall(r"^\s*'([a-z0-9-]+)': \[", (ROOT / "bsep_sim" / "web" / "js" / "wikimap.js").read_text(encoding="utf-8"), re.M))
     used = set()
     for p in JS:
-        t = p.read_text()
+        t = p.read_text(encoding="utf-8")
         for pat in (r"\bcap\('([a-z0-9-]+)'", r"\bcard\('[\w-]+', '([a-z0-9-]+)'", r'data-wkgo="([a-z0-9-]+)"', r"HANDWK = \{[^}]*\}"):
             for m in re.findall(pat, t):
                 used |= set(re.findall(r"'([a-z0-9-]+)'", m)) if pat.startswith("HANDWK") else {m}
@@ -31,13 +31,13 @@ def test_wiki_ids_resolve():
 
 
 def test_index_links_my_files():
-    t = (ROOT / "bsep_sim" / "web" / "cae" / "index.html").read_text()
+    t = (ROOT / "bsep_sim" / "web" / "cae" / "index.html").read_text(encoding="utf-8")
     for f in ("css/studies.css", "js/studies.js", "js/results.js"):
         assert f in t
 
 
 def test_input_hooks_present():
-    t = (ROOT / "bsep_sim" / "web" / "cae" / "js" / "inputs.js").read_text()
+    t = (ROOT / "bsep_sim" / "web" / "cae" / "js" / "inputs.js").read_text(encoding="utf-8")
     for h in ("C.commitVar", "C.rowAllowed", "C.varCell", "C.chipExtra", "C.rowKind = kindOf"):
         assert h in t
 
