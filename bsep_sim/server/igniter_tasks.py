@@ -9,6 +9,7 @@ All but igniter_example work on the config's igniter block.
 """
 from __future__ import annotations
 
+from bsep_sim.feed.verdict import verdict
 from bsep_sim.server import compute
 
 
@@ -27,7 +28,8 @@ def igniter_example(cfg, p, ctx):
 def igniter(cfg, p, ctx):
     from bsep_sim.igniter import model
     from bsep_sim.igniter.cli import design_point
-    return dict(task="igniter", **model.assess(design_point(cfg), _stage(cfg)))
+    o = model.assess(design_point(cfg), _stage(cfg))
+    return dict(task="igniter", **o, **verdict(o["flags"]))
 
 
 def igniter_start(cfg, p, ctx):
@@ -44,7 +46,7 @@ def igniter_start(cfg, p, ctx):
         ctx.check()
         ctx.progress(f, m)
     r, times = model.start(hw, cfg.feed_system, st, progress=say)
-    return dict(task="igniter_start", t=r.t, series=r.series, summary=r.summary, times=times, flags=r.flags)
+    return dict(task="igniter_start", t=r.t, series=r.series, summary=r.summary, times=times, flags=r.flags, **verdict(r.flags))
 
 
 TASKS = dict(igniter_example=igniter_example, igniter=igniter, igniter_start=igniter_start)

@@ -160,7 +160,7 @@
     const e = engine.s, p1 = engine.stale1(), p2 = engine.stale2();
     const pending = { combustion: p1, nozzle: p1, injector: p1, make: p1, cooling: p2 && e.t2 !== null && !!(engine.cfg.cooling || []).length, feed: p2 && e.t2 !== null };
     const running = { cooling: false, structure: !!(A.tk.stress && A.tk.stress.busy) };
-    C.state = ST.computeState({ cfg: engine.cfg || {}, valid: e.valid, validWhy: C.validWhy(), states: engine.states, t1: e.t1, t2: e.t2, stress: C.stress_(), pending, running, ran: A.ran, sig: C.sigs(), edits: A.edits, frozen: A.frozen, materials: A.materials, needs: C.needs(), reasons: C.reasons() });
+    C.state = ST.computeState({ cfg: engine.cfg || {}, valid: e.valid, validWhy: C.validWhy(), states: engine.states, t1: e.t1, t2: e.t2, stress: C.stress_(), pending, running, ran: A.ran, sig: C.sigs(), edits: A.edits, frozen: A.frozen, materials: A.materials, needs: C.needs(), reasons: C.reasons(), own: C.ownRuns() });
     const cf = C.coolFail();
     if (cf) {
       for (const id of ['cooling', 'structure', 'feed', 'make']) { const x = C.state.stages[id]; if (x && !['need', 'coming', 'off'].includes(x.status)) Object.assign(x, { status: 'fail', word: 'Fail', why: 'No cooling result: ' + cf.split(':')[0], cause: null, base: 'fail' }); }

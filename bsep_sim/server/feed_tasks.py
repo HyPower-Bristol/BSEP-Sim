@@ -13,6 +13,7 @@ The feed tasks except feed_example work on the config's feed_system block.
 """
 from __future__ import annotations
 
+from bsep_sim.feed.verdict import verdict
 from bsep_sim.server import compute, inputs
 
 
@@ -29,6 +30,11 @@ def _system(cfg):
     return cfg.feed_system
 
 
+def _judged(**d):
+    """The result with the verdict of its own flags, which the stage badge of the app shows."""
+    return dict(d, **verdict(d["flags"]))
+
+
 def feed_example(cfg, p, ctx):
     from bsep_sim.feed.example import EXAMPLE
     from bsep_sim.feed.spec import FeedSystem
@@ -41,7 +47,7 @@ def feed_system(cfg, p, ctx):
     ctx.progress(0.05, "cooling march")
     res = compute.analyse_cooled(cfg)[0]
     ctx.progress(0.8, "feed budget")
-    return dict(task="feed_system", **S.size(res, fs, float(_num(p, "burn_s", 0.1, 600, 5.0))))
+    return _judged(task="feed_system", **S.size(res, fs, float(_num(p, "burn_s", 0.1, 600, 5.0))))
 
 
 def feed_burn(cfg, p, ctx):
@@ -57,7 +63,7 @@ def feed_burn(cfg, p, ctx):
         ctx.check()
         ctx.progress(f, m)
     b = S.burn(hw, fs, dur, steps, progress=say)
-    return dict(task="feed_burn", t=b.t, series=b.series, summary=b.summary, checks=b.checks, flags=b.flags)
+    return _judged(task="feed_burn", t=b.t, series=b.series, summary=b.summary, checks=b.checks, flags=b.flags)
 
 
 def feed_transient(cfg, p, ctx):
@@ -74,12 +80,13 @@ def feed_transient(cfg, p, ctx):
         ctx.check()
         ctx.progress(f, m)
     r = transient.run(hw, fs, what, progress=say)
-    return dict(task="feed_transient", t=r.t, series=r.series, summary=r.summary, checks=r.checks, flags=r.flags)
+    return _judged(task="feed_transient", t=r.t, series=r.series, summary=r.summary, checks=r.checks, flags=r.flags)
 
 
 def feed_trapped(cfg, p, ctx):
     from bsep_sim.feed import trapped
-    return dict(task="feed_trapped", segments=trapped.assess_all(cfg, _system(cfg)))
+    seg = trapped.assess_all(cfg, _system(cfg))
+    return dict(task="feed_trapped", segments=seg, **verdict([f for s in seg for f in s["flags"]]))
 
 
 def feed_sequence(cfg, p, ctx):
@@ -92,7 +99,7 @@ def feed_sequence(cfg, p, ctx):
     def say(f, m):
         ctx.check()
         ctx.progress(f, m)
-    return dict(task="feed_sequence", **sequence.plan(res, fs, cfg.igniter, progress=say))
+    return _judged(task="feed_sequence", **sequence.plan(res, fs, cfg.igniter, progress=say))
 
 
 def manifold_shape(cfg, p, ctx):

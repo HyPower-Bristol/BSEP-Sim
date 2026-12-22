@@ -327,6 +327,8 @@ def design(res, spec):
                             ("no ring roughness (taken as smooth, a rough ring is less even)", spec.roughness == 0)) if b]
     if blank:
         flags.append("NOT CHECKED: no value is entered for " + " and ".join(x[3:] for x in blank))
+    if min(spec.gammas) > 0.0 or max(spec.gammas) < 1.0:
+        flags.append(f"NOT CHECKED: the share of ring speed the channel flow keeps is run from {min(spec.gammas):g} to {max(spec.gammas):g} only. The bounds are 0 and 1")
     flags.append("NOT CHECKED: wall strength, print angle and access for joining")
     flags += ["The two gamma values are bounds on how much speed the channel flow keeps along the ring. They are no uncertainty",
               "Port jets, swirl in the ring and channel to channel heat flow are not modelled: the flow spread is UNVALIDATED",

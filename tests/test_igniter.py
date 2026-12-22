@@ -191,8 +191,29 @@ def test_a_blank_input_never_reads_as_a_pass(engine):
     assert o["engine"]["heat_share"] is None and any(f.startswith("NOT CHECKED: no autoignition temperature") for f in o["flags"])
 
 
+def test_late_is_counted_from_the_first_propellant():
+    f = M.late(0.128, dict(fuel=0.1, ox=0.0), dict(fuel=0.158, ox=0.067))
+    assert f == ["TIMING: the igniter is ready at 128 ms, 61 ms after the oxidiser reaches the chamber at 67 ms"]
+    f = M.late(0.2, dict(fuel=0.0, ox=0.1), dict(fuel=0.05, ox=0.15))
+    assert "after the fuel reaches the chamber at 50 ms" in f[0] and "50 ms after both propellants" in f[1]
+    assert "28 ms after the oxidiser main valve starts to open" in M.late(0.028, dict(fuel=0.1, ox=0.0), dict(fuel=0.158, ox=0.067))[0]
+    assert M.late(0.028, dict(fuel=0.1, ox=0.05), dict(fuel=0.158, ox=0.11)) == []
+    assert M.late(0.0, dict(fuel=0.1, ox=0.0), dict(fuel=None, ox=0.067))[0].startswith("NOT CHECKED: fuel does not reach")
+
+
+def test_a_supply_just_above_the_torch_pressure_is_refused_in_words(engine):
+    with pytest.raises(ValueError, match="Raise the supply pressures"):
+        M.assess(engine, stage(p_ox=10.01e5))
+
+
+def test_device_flags_of_a_charge():
+    d = IgniterStage(device=dict(kind="spark", energy=1.0, duration=0.5)).device
+    assert [f[:11] for f in M.device_flags(d, 101325.0)] == ["NOT CHECKED"] * 2
+    assert M.device_flags(d.model_copy(update=dict(source="test", delay=0.01)), 101325.0) == []
+
+
 def test_bad_inputs():
-    for k in (dict(of_core=1.0), dict(p_ox=5e5), dict(off=0.0001, fuel_open=0.1), dict(fuel="RP1"), dict(mdot=0)):
+    for k in (dict(of_core=1.0), dict(p_ox=5e5), dict(off=0.0001, fuel_open=0.1), dict(fuel="RP1"), dict(mdot=0), dict(off=float("inf")), dict(spark_energy=float("inf")), dict(fill_ox=float("inf"))):
         with pytest.raises(ValueError):
             stage(**k)
 
@@ -243,5 +264,9 @@ def test_a_late_or_short_igniter_is_flagged():
     hw, fs = freeze(analyse_cooled(io.load(DEMO))[0]), FeedSystem(**FEED)
     r, w = M.start(hw, fs, stage(ox_open=0.2, fuel_open=0.2, spark_on=0.2, off=0.5))
     assert w["lead"] < 0 and any("after both propellants" in f for f in r.flags) and w["t_ignition"] >= w["ready"]
+    r, _ = M.start(hw, fs, stage(off=0.1))
+    assert any(f.startswith("NOT CHECKED: the torch wall") for f in r.flags)
+    for dev, word in ((dict(spark_energy=1e-3), "NOT CHECKED spark"), (dict(fill_ox=None), "NOT CHECKED: no volume is entered for the torch oxygen"), (dict(fuel_open=0.1), "TIMING: the igniter is ready at 128 ms")):
+        assert any(f.startswith(word) for f in M.start(hw, fs, stage(**dev))[0].flags), word
     r, _ = M.start(hw, fs, stage(off=0.1))
     assert any("off before the engine lights" in f for f in r.flags)

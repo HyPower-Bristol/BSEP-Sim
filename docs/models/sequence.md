@@ -19,7 +19,15 @@ bsep feed configs/demo_3kN_40bar.yaml --example --no-march --sequence
 | Stop | valve strokes from the `start` block |
 | Purge | pushes out the liquid left between the main valve and the chamber, then passes gas |
 
-Flagged: an igniter that is ready after the first propellant arrives or off before the engine lights, a tank that the chill leaves too empty for the burn, a purge supply below the chamber pressure, and one propellant still coming out after the other has stopped.
+Flagged as a failed check:
+
+- the igniter ready after the first propellant reaches the chamber, or off before the engine lights
+- the oxidiser valve shut after the fuel valve, or the fuel valve closing ahead of it
+- oxidiser still reaching the chamber after the last of the fuel, and fuel still coming out more than 0.05 s after the oxidiser side is empty
+- a tank too empty for the burn, for the oxidiser after the chill
+- a purge before the start of fewer than 3 line volumes, which leaves more than 5 % of the air
+
+Listed as NOT CHECKED: any of these that a blank input leaves open, every such line of the igniter's own checks, a planned chill time that is above the lower bound but below the slowest measured line, and the liquid that runs out of the vent once the line is cold. Metal that starts at or below the boiling point needs no chill-down, and none is drawn.
 
 ## <a id="chill"></a>Chill-down
 

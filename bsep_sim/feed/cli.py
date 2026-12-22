@@ -132,7 +132,8 @@ def cli_main(a, cfg):
         o = data["sequence"] = sequence.plan(res, fs, cfg.igniter)
         print("\nsequence, s from the start command:")
         _table([dict(start=e["start"], end=e["end"], side=e["side"], event=e["name"] + (" (lower bound)" if e.get("bound") else "")) for e in o["events"]])
-        if o["chill"]:
+        print(f"{'fuel' if o['lead'] < 0 else 'oxidiser'} reaches the chamber first, by {abs(o['lead']) * 1e3:.0f} ms")
+        if o["chill"] and o["chill"]["needed"]:
             c = o["chill"]
             print(f"chill-down: at least {c['time_min']:.1f} s and {c['use_min']:.2f} to {c['use_max']:.2f} kg of LOx for {c['heat'] / 1e3:.0f} kJ in the metal")
         _table(o["checks"], ["quantity", "sim", "hand", "ratio", "method"])

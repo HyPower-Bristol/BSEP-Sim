@@ -29,6 +29,13 @@
   C.taskData = id => { const t = A.tk[id]; return t && t.key === tkey() + JSON.stringify(t.params || {}) ? t.d : (t && t.d && t.key.startsWith(tkey()) ? t.d : null); };
   const fresh = (id, params) => { const t = A.tk[id]; return t && t.key === tkey() + JSON.stringify(params || {}) ? t : null; };
   C.fresh = fresh;
+  /* results of the checks the feed and igniter blocks run on themselves, for the stage badges. Only a result for the inputs as they are now counts */
+  C.ownRuns = () => {
+    const now = (id, name, must) => { const t = A.tk[id], ok = t && t.key.startsWith(tkey()), d = ok && t.d; return { name, must, run: !ok || t.superseded || (!t.busy && !d && !t.err) ? null : { busy: t.busy, err: t.err, verdict: d && d.verdict, why: d && d.why } }; };
+    const fs = (engine.cfg || {}).feed_system, st = fs && fs.start;
+    return { igniter: [now('igniter', 'igniter', true)].concat(st ? [now('igniter-start', 'start with this igniter')] : []),
+      feed: [now('feed-sys', 'line budget', true)].concat(fs && (fs.trapped || []).length ? [now('feed-trap', 'shut-in liquid', true)] : [], st ? [now('feed-tr', 'start and stop')] : [], fs && fs.sequence ? [now('feed-sequence', 'test sequence')] : []) };
+  };
 
   /* ---- layout helpers ---- */
   const card = (id, wkid, title, subt, body, right) => '<div class="xyt" id="' + id + '">' + cap(wkid, title, subt, right) + '<div class="cbd">' + body + '</div></div>';

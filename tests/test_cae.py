@@ -105,6 +105,15 @@ def test_state_function_rules():
     assert o["down"] == ["nozzle", "cooling", "structure", "injector", "feed", "igniter", "make", "vehicle"] or set(o["down"]) >= {"nozzle", "cooling", "structure", "injector", "feed", "make"}
     assert o["path"] == ["cooling", "material", "nozzle", "combustion", "nozzle", "feed", "combustion"]
 
+    # the igniter and the feed system pass on their own checks, never on being present
+    ok, bad, nc = dict(verdict="ok"), dict(verdict="fail", why="SPARK: below the limit"), dict(verdict="not checked", why="NOT CHECKED spark: no limit is held")
+    for block, stage in (("igniter", "igniter"), ("feed_system", "feed")):
+        cfg = dict(DEMO, **{block: dict(device=dict(kind="torch", spark_energy=1e-3))})
+        run = lambda *x: _state(dict(base, cfg=cfg, own={stage: [dict(name=n, must=m, run=r) for n, m, r in x]}))["stages"][stage][0]  # noqa: E731,B023
+        assert _state(dict(base, cfg=cfg))["stages"][stage][0] == "idle" and run(("a", True, None)) == "idle" and run(("a", True, dict(busy=True))) == "idle"
+        assert run(("a", True, ok)) == "pass" and run(("a", True, nc)) == "warn" and run(("a", True, bad)) == "fail" and run(("a", True, dict(err="no solution"))) == "fail"
+        assert run(("a", True, ok), ("start", False, None)) == "warn" and run(("a", True, ok), ("start", False, bad)) == "fail" and run(("a", True, dict(busy=False))) == "warn"
+
     # an upstream edit marks the stages downstream of it stale, with the cause; material and vehicle are not downstream of combustion's cooling edit
     sig2 = dict(SIG, cooling="y")
     o = _state(dict(base, sig=sig2, edits=dict(cooling=dict(label="Helix"))))

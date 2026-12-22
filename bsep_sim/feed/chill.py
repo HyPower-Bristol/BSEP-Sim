@@ -214,15 +214,33 @@ def pieces(side, spec, main_valve, liq: Liquid):
 DENSITY = {"SS304": 7900.0, "AL6061": 2700.0}          # kg/m3 at room temperature, handbook values
 
 
+MEASURED = ((480, 3.13), (1574, 1.43), (2880, 1.26), (3840, 1.33))   # line length in bores, longest measured time over the bound: CR-91256 Figure 8
+
+
+def slowest_measured(bores):
+    """Longest measured time over the bound for the tested line that is no longer than this one. A shorter line than any tested takes the shortest one."""
+    fit = [i for i, (n, _) in enumerate(MEASURED) if n <= bores]
+    return max(r for _, r in MEASURED[fit[-1] if fit else 0:])
+
+
 def chill(side, spec, name, T_in, main_valve, p_amb):
     """Lower bound on the chill time and the bounds on the liquid it uses.
 
     Gas that leaves warm takes up the most heat, so it needs the least liquid. Gas that leaves at the boiling point needs the most."""
+    sat = CP.PropsSI("T", "P", min(spec.p, 0.95 * CP.PropsSI("Pcrit", NAME[name])), "Q", 0, NAME[name])
+    if spec.T_start <= sat:                                     # the metal is at or below the boiling point: nothing boils
+        Liquid(name, spec.p, T_in, sat + 1.0)                   # still refuses a pressure or an inlet temperature that cannot be
+        rho = CP.PropsSI("Dmass", "P", spec.p, "T", min(T_in, sat - 0.01), NAME[name])
+        end = side.line if spec.past_valve else side.line[:main_valve + 1]
+        pipe = [q for q in end if q.kind == "pipe"]
+        fill = sum(math.pi / 4 * q.d ** 2 * q.length for q in pipe) * rho
+        return dict(needed=False, time_min=0.0, heat=0.0, fill=fill, use_min=fill, use_max=fill, L_over_D=sum(q.length for q in pipe) / max(q.d for q in pipe) if pipe else 0.0, rows=[],
+                    T_sat=sat, p=spec.p)
     liq = Liquid(name, spec.p, T_in, spec.T_start)
     line = pieces(side, spec, main_valve, liq)
     r = front(line, liq, spec.vent_cda, p_amb)
     heat = sum(x["heat"] for x in r["rows"])
     fill = sum(math.pi / 4 * q.d ** 2 * q.length for q in line) * liq.rho
     length, d = sum(q.length for q in line), max(q.d for q in line if q.length)
-    return dict(time_min=r["time"], heat=heat, fill=fill, use_min=heat / (liq.warm + liq.sub) + fill, use_max=heat / (liq.latent + liq.sub) + fill, L_over_D=length / d,
+    return dict(needed=True, time_min=r["time"], heat=heat, fill=fill, use_min=heat / (liq.warm + liq.sub) + fill, use_max=heat / (liq.latent + liq.sub) + fill, L_over_D=length / d,
                 rows=r["rows"], T_sat=liq.T_sat, p=spec.p)
