@@ -123,3 +123,20 @@ def test_orifice_injector():
 def test_needs_an_injector_block():
     with pytest.raises(ValueError, match="injector or orifice_injector"):
         _run(dict(thickness=3e-3, h_back=5e3), injector=None)
+
+
+def test_the_live_server_accepts_a_face_plate():
+    """The first pass, the stability task and the geometry export leave the injector out. The face plate needs it and has to go with it, or a design
+    with the block never recalculates in the app."""
+    from bsep_sim.server import app, compute, tier3
+
+    class Ctx:
+        def progress(self, *a):
+            pass
+    d = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d["injector_face"] = dict(thickness=3e-3, gallery_height=3e-3)
+    on = EngineConfig.model_validate(d)
+    off = on.model_copy(update=dict(injector_face=None))
+    assert compute.tier1(on)["perf"] == compute.tier1(off)["perf"]
+    assert tier3.TASKS["stability"](on, {}, Ctx()).keys() == tier3.TASKS["stability"](off, {}, Ctx()).keys()
+    assert app._export_geometry(on, "json", "contour")
