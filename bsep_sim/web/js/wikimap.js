@@ -179,6 +179,7 @@ const WIKIMAP = {
   'datasheet': ['models/sensitivity-presets/#datasheet', 'One-page datasheet: status, limit, check and source of each row.'],
   'report-pdf': ['models/sensitivity-presets/#report-pdf', 'Report as a PDF.'],
   'contour-import': ['models/test-day/#contour-import', 'Importing a contour from CSV or DXF.'],
+  'as-built-import': ['models/as-built/', 'Measurements of the finished part from an inspection table, set against the design.'],
   'as-built-file': ['models/test-day/#as-built-file', 'As-built record saved as a hardware file.'],
   'frozen-copy': ['models/test-day/#frozen-copy-in-test-mode', 'Frozen copy: the design with its as-built record and SHA-256 hash.'],
   'calibration': ['models/test-day/#calibration-and-the-inbox', 'Inferred values from a measured fire: accept or reject each.'],

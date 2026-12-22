@@ -44,7 +44,7 @@ You can still change the settings of the stand, the fluid temperatures, the outs
 | Liner wall, channel width and height, Ra | the wall temperature and the jacket pressure drop |
 | Jacket pressure drop against flow | scales the predicted jacket pressure drop |
 
-A blank field keeps the design value.
+A blank field keeps the design value. An inspection table fills in all of them at once, with places along the engine: see [measurements of the finished part](as-built.md).
 
 <a id="contour-import"></a>
 A measured contour can be loaded as a CSV with x and radius, or as an ASCII DXF. The throat is taken as the smallest radius, and the area ratio, contraction and L\* are worked out from the points.

@@ -311,7 +311,7 @@ def hardware_save(cfg, p, ctx):
     try:
         for k in ("throat_diameter", "wall_thickness", "channel_width", "channel_height", "roughness_ra"):
             if ab.get(k) not in (None, ""):
-                kw[k] = _opt(ab[k])
+                kw[k] = [(_opt(x), _opt(v)) for x, v in ab[k]] if isinstance(ab[k], list) and k != "throat_diameter" else _opt(ab[k])
         for k in ("throat_source", "channel_source", "notes"):
             if ab.get(k):
                 kw[k] = str(ab[k])[:300]

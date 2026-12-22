@@ -14,7 +14,7 @@
 
   /* ---------------- tree (a tree, no map) ---------------- */
   TM.TREE = [
-    { id: 'T0', label: 'As-built', kids: [['T0.1', 'Frozen copies', 'sec-frozen'], ['T0.2', 'Measurements', 'sec-asb'], ['T0.3', 'Contour import', 'sec-contour']] },
+    { id: 'T0', label: 'As-built', kids: [['T0.1', 'Frozen copies', 'sec-frozen'], ['T0.2', 'Measurements', 'sec-asb'], ['T0.4', 'Measurements from a file', 'sec-abfile'], ['T0.3', 'Contour import', 'sec-contour']] },
     { id: 'T1', label: 'Predict fire', kids: [['T1.1', 'Settings', 'sec-set'], ['T1.2', 'The fire', 'sec-fire'], ['T1.3', 'Limit checks', 'sec-checks'], ['T1.4', 'Hand check', 'sec-hand'], ['T1.5', 'Nozzle swap', 'sec-swap'], ['T1.6', 'Profile', 'sec-prof']] },
     { id: 'T2', label: 'Envelope', kids: [['T2.1', 'Allowed map', 'sec-map'], ['T2.2', 'Throttle', 'sec-thr']] },
     { id: 'T3', label: 'Test plan and red lines', kids: [['T3.1', 'Sequence', 'sec-seq'], ['T3.2', 'Red lines', 'sec-red'], ['T3.3', 'Sensors', 'sec-sens'], ['T3.4', 'Stand and safety', 'sec-stand']] },
@@ -197,13 +197,13 @@
   const designVals = () => {
     const t1 = engine.s.t1, m = C.model, f = taskOf('t1fire'); if (!t1) return {};
     const xt = m ? m.xt : 0, S = m && m.S;
-    return { throat_diameter: t1.geometry.d_t, wall_thickness: S ? C.interp(S.x, S.w, xt) / 1e3 : null, channel_width: S ? C.interp(S.x, S.wid, xt) / 1e3 : null, channel_height: S ? C.interp(S.x, S.h, xt) / 1e3 : null,
+    return { throat_diameter: t1.geometry.d_t, wall_thickness: S ? C.interp(S.x, S.w, xt) / 1e3 : null, channel_width: (((engine.cfg.cooling || [])[0] || {}).width || {}).throat || null, channel_height: S ? C.interp(S.x, S.h, xt) / 1e3 : null,
       roughness_ra: ((engine.cfg.cooling || [])[0] || {}).ra, cda_fuel: f && f.injector ? f.injector.cda_fuel : null, cda_ox: f && f.injector ? f.injector.cda_ox : null, tank_fuel_L: 11.5, tank_ox_L: 157 };
   };
-  const abRow = (k, lab, wkid, o) => Object.assign({ id: 'ab.' + k, lab, wk: wkid, get: () => AB()[k], set: v => { if (v == null) delete AB()[k]; else AB()[k] = v; TM.abDirty = true; TM.abMark(); }, opt: true, ph: 'design', dp: 5 }, o || {});
+  const abRow = (k, lab, wkid, o) => Object.assign({ id: 'ab.' + k, lab, wk: wkid, get: () => (Array.isArray(AB()[k]) ? null : AB()[k]), set: v => { if (v == null) delete AB()[k]; else AB()[k] = v; delete AB()[/^cda_/.test(k) ? k + '_source' : k === 'throat_diameter' ? 'throat_source' : 'channel_source']; TM.abDirty = true; TM.abMark(); }, opt: true, ph: Array.isArray(AB()[k]) ? AB()[k].length + ' places' : 'design', dp: 5 }, o || {});
   TM.abRows = () => [
     abRow('throat_diameter', 'Throat diameter', 'discharge', { kind: 'Lmm', dp: 5 }), abRow('wall_thickness', 'Liner wall at the throat', 'liner', { kind: 'Lmm', dp: 4 }),
-    abRow('channel_width', 'Channel width at the throat', 'channels', { kind: 'Lmm', dp: 4 }), abRow('channel_height', 'Channel height at the throat', 'channels', { kind: 'Lmm', dp: 4 }),
+    abRow('channel_width', 'Channel width round the engine, throat', 'channels', { kind: 'Lmm', dp: 4 }), abRow('channel_height', 'Channel height at the throat', 'channels', { kind: 'Lmm', dp: 4 }),
     abRow('roughness_ra', 'Roughness Ra', 'liner', { kind: 'Lum', dp: 3 }),
     abRow('cda_fuel', 'Fuel injector CdA', 'injector', { scale: 1e6, unit: 'mm²', dp: 4 }), abRow('cda_ox', 'LOx injector CdA', 'injector', { scale: 1e6, unit: 'mm²', dp: 4 }),
     abRow('cda_fluid', 'CdA measured with', 'cold-flow', { sel: [['WATER', 'Water'], ['IPA', 'IPA'], ['LOX', 'LOx']], get: () => AB().cda_fluid || 'WATER', set: v => { AB().cda_fluid = v; TM.abDirty = true; TM.abMark(); }, opt: false }),
@@ -215,21 +215,28 @@
     html: () => {
       const side = '<div class="panelbox" id="abIn"></div>';
       if (!A.frozen) return '<div id="tmBanner"></div><div class="xy"><div class="lcol">' + TM.card('sec-frozen', 'frozen-copy', 'Frozen copies', 'none opened', '<div id="frzList"></div><div class="hint">Test mode works on a frozen copy of the design. Freeze one in 9 Make, As-built and Freeze, or here.</div><div class="act"><button class="bt sm def" id="tmFreeze">Freeze now</button></div>') + '</div><div class="side"></div></div>';
-      return TM.page(TM.card('sec-frozen', 'frozen-copy', 'Frozen copies', 'saved on the server, geometry locked', '<div id="frzList"></div>') + TM.card('sec-rec', 'as-built-file', 'Hardware record', 'design against as-built', '<div id="abTbl"></div><div class="act"><button class="bt sm" id="abSave" title="Writes the record and the hardware file the predictions use">Record as built</button><span class="hint" id="abMsg"></span></div>') + TM.card('sec-contour', 'contour-import', 'Contour import', 'CSV or DXF of the as-built nozzle', '<div class="act"><button class="bt sm" id="abUp">Choose a contour file</button><input type="file" id="abUpIn" accept=".csv,.dxf" hidden><span class="hint" id="abCMsg"></span></div><div id="abCh"></div><div id="abCT"></div>'), side);
+      return TM.page(TM.card('sec-frozen', 'frozen-copy', 'Frozen copies', 'saved on the server, geometry locked', '<div id="frzList"></div>') + TM.card('sec-rec', 'as-built-file', 'Hardware record', 'design against as-built', '<div id="abTbl"></div><div class="act"><button class="bt sm" id="abSave" title="Writes the record and the hardware file the predictions use">Record as built</button><span class="hint" id="abMsg"></span></div>') + TM.card('sec-abfile', 'as-built-import', 'Measurements from a file', 'an inspection table, CSV or workbook', '<div class="act"><button class="bt sm" id="abfUp">Choose an inspection table</button><input type="file" id="abfIn" accept=".csv,.txt,.tsv,.xlsx" hidden><button class="bt sm" id="abfT">Get a table to fill in</button><span class="hint" id="abfMsg"></span></div><div id="abfOut"></div>') + TM.card('sec-contour', 'contour-import', 'Contour import', 'CSV or DXF of the as-built nozzle', '<div class="act"><button class="bt sm" id="abUp">Choose a contour file</button><input type="file" id="abUpIn" accept=".csv,.dxf" hidden><span class="hint" id="abCMsg"></span></div><div id="abCh"></div><div id="abCT"></div>'), side);
+    },
+    /* an inspection table against the design, before it is put into the record */
+    fromFile() {
+      const o = q('#abfOut'), d = TM.abf; if (!o) return; if (!d) { o.innerHTML = ''; return; } const cda = k => /^cda_/.test(k), f = (k, v) => (v == null ? '-' : cda(k) ? fmt(v * 1e6, 3) : k === 'roughness_ra' ? fmt(v * 1e6, 2) : fmt(v * 1e3, 3)), u = k => (cda(k) ? 'mm²' : k === 'roughness_ra' ? 'µm' : 'mm');
+      o.innerHTML = '<div class="tm-scroll"><table class="q tm-chk"><tr class="gh"><th>' + H(d.file) + '</th><th style="text-align:right">x, mm</th><th style="text-align:right">Readings</th><th style="text-align:right">Mean</th><th style="text-align:right">Range</th><th style="text-align:right">Design</th><th style="text-align:right">Deviation</th></tr>' + d.rows.map(r => '<tr><td class="sy">' + H(r.label) + '</td><td class="v">' + (r.x == null ? '' : fmt(r.x * 1e3, 1)) + '</td><td class="v">' + r.n + '</td><td class="v"><b>' + f(r.key, r.mean) + '</b><u>' + u(r.key) + '</u></td><td class="v">' + (r.n > 1 ? f(r.key, r.most - r.least) : '-') + '</td><td class="v">' + f(r.key, r.design) + '</td><td class="v">' + (r.deviation == null ? '-' : (r.deviation >= 0 ? '+' : '') + fmt(100 * r.deviation, 1) + ' %') + '</td></tr>').join('') + '</table></div>'
+        + (d.flags.length ? '<ul class="flagl">' + d.flags.map(x => '<li>' + H(C.unitText(x)) + '</li>').join('') + '</ul>' : '') + '<div class="act"><button class="bt sm def" id="abfUse">Put these into the record</button></div>';
     },
     after() { this.fillIn(); },
     fillIn() { const b = q('#abIn'); if (!b) return; b.innerHTML = TM.tbl('As-built measurements', TM.abRows()) + '<div class="hint">Blank keeps the design value. These feed the saved hardware file the predictions use.</div>'; },
     update() {
-      const L = q('#frzList'); if (L) L.innerHTML = '<table class="q tm-list"><tr class="gh"><th>Design</th><th>Frozen</th><th>SHA-256</th><th></th></tr>' + (TM.list.length ? TM.list.map(s => '<tr' + (A.frozen && A.frozen.file === s.file ? ' class="tm-cur"' : '') + '><td class="sy">' + H(s.name || s.file) + (s.damaged ? ' (damaged file)' : '') + '</td><td>' + H(fmtWhen(s.created)) + '</td><td class="tm-mono">' + H(String(s.sha256 || '').slice(0, 16)) + '</td><td class="v">' + (A.frozen && A.frozen.file === s.file ? '<b>Open</b>' : s.damaged ? '' : '<button class="bt sm" data-tmopen="' + H(s.file) + '">Open</button>') + '</td></tr>').join('') : '<tr><td colspan="4" class="hint">No frozen copy yet.</td></tr>') + '</table>';
+      const L = q('#frzList'); if (L) L.innerHTML = '<div class="tm-scroll"><table class="q tm-list"><tr class="gh"><th>Design</th><th>Frozen</th><th>SHA-256</th><th></th></tr>' + (TM.list.length ? TM.list.map(s => '<tr' + (A.frozen && A.frozen.file === s.file ? ' class="tm-cur"' : '') + '><td class="sy">' + H(s.name || s.file) + (s.damaged ? ' (damaged file)' : '') + '</td><td>' + H(fmtWhen(s.created)) + '</td><td class="tm-mono">' + H(String(s.sha256 || '').slice(0, 16)) + '</td><td class="v">' + (A.frozen && A.frozen.file === s.file ? '<b>Open</b>' : s.damaged ? '' : '<button class="bt sm" data-tmopen="' + H(s.file) + '">Open</button>') + '</td></tr>').join('') : '<tr><td colspan="4" class="hint">No frozen copy yet.</td></tr>') + '</table></div>';
       if (!A.frozen) return;
-      const dv = designVals(), ab = AB(), g = (k, f) => (isNum(dv[k]) ? f(dv[k]) : '-'), gv = (k, d) => (isNum(ab[k]) ? d(ab[k]) : '');
+      const dv = designVals(), ab = AB(), g = (k, f) => (isNum(dv[k]) ? f(dv[k]) : '-'), gv = (k, d) => (Array.isArray(ab[k]) ? d(Math.min(...ab[k].map(p => p[1]))) + ' to ' + d(Math.max(...ab[k].map(p => p[1]))) : isNum(ab[k]) ? d(ab[k]) : '');
       const mm = v => fmt(v * 1e3, 3), row = (lab, k, des, asb) => '<tr><td class="sy">' + wk('after-fire', lab) + '</td><td class="v"><b>' + des + '</b></td><td class="v"><b>' + asb + '</b></td><td class="v tm-dev">' + devCell(dv[k], ab[k]) + '</td></tr>';
       const T = q('#abTbl'); if (T) T.innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th style="text-align:right">Design</th><th style="text-align:right">As built</th><th style="text-align:right">Deviation</th></tr>'
-        + row('Throat diameter, mm', 'throat_diameter', g('throat_diameter', mm), gv('throat_diameter', mm)) + row('Liner wall, mm', 'wall_thickness', g('wall_thickness', mm), gv('wall_thickness', mm)) + row('Channel width, mm', 'channel_width', g('channel_width', mm), gv('channel_width', mm))
+        + row('Throat diameter, mm', 'throat_diameter', g('throat_diameter', mm), gv('throat_diameter', mm)) + row('Liner wall, mm', 'wall_thickness', g('wall_thickness', mm), gv('wall_thickness', mm)) + row('Channel width round the engine, mm', 'channel_width', g('channel_width', mm), gv('channel_width', mm))
         + row('Channel height, mm', 'channel_height', g('channel_height', mm), gv('channel_height', mm)) + row('Roughness Ra, µm', 'roughness_ra', g('roughness_ra', v => fmt(v * 1e6, 2)), gv('roughness_ra', v => fmt(v * 1e6, 2)))
         + row('Fuel CdA, mm²', 'cda_fuel', g('cda_fuel', v => fmt(v * 1e6, 3)), gv('cda_fuel', v => fmt(v * 1e6, 3))) + row('LOx CdA, mm²', 'cda_ox', g('cda_ox', v => fmt(v * 1e6, 3)), gv('cda_ox', v => fmt(v * 1e6, 3)))
         + row('Fuel tank, L', 'tank_fuel_L', fmt(dv.tank_fuel_L, 1), gv('tank_fuel_L', v => fmt(v, 1))) + row('LOx tank, L', 'tank_ox_L', fmt(dv.tank_ox_L, 0), gv('tank_ox_L', v => fmt(v, 0))) + '</table>'
         + '<div class="hint">Design CdA appears after Predict fire has run. ' + (A.frozen.hw ? 'Predictions use the saved hardware file ' + H(A.frozen.hw) + '.' : 'No hardware file saved yet: predictions use the frozen design values.') + (A.frozen.as_built_updated ? ' Recorded ' + H(fmtWhen(A.frozen.as_built_updated)) + '.' : '') + '</div>';
+      this.fromFile();
       const cm = TM.ct; const ch = q('#abCh'), ct = q('#abCT');
       if (cm && ch) { ch.innerHTML = '<div id="abCchart"></div>'; ct.innerHTML = TM.ro('Read from the file', [['Throat radius', fmt(cm.r_t * 1e3, 3), 'mm', 'contour-import', 'solve'], ['Area ratio', fmt(cm.eps, 3), '', 'contour-import', 'solve'], ['Contraction', fmt(cm.contraction, 3), '', 'contour-import', 'solve'], ['L*', fmt(cm.l_star, 3), 'm', 'contour-import', 'solve']]) + '<div class="hint">' + H(cm.note || '') + '</div><div class="act"><button class="bt sm" id="abUseC">' + (TM.useContour ? 'Using this contour in the record' : 'Use this contour in the record') + '</button></div>'; C.chart(q('#abCchart'), { h: 130, series: [{ n: 'Contour', c: '--s1', x: cm.x_mm, y: cm.r_mm }], unit: 'mm', xlab: 'x, mm', dec: 1, right: 20, tipTitle: x => 'x ' + fmt(x, 1) + ' mm' }); }
     }
@@ -238,6 +245,9 @@
     if (A.mode !== 'test') return;
     if (e.target.closest('#abUp')) { q('#abUpIn').click(); return; }
     if (e.target.closest('#abUseC')) { TM.useContour = !TM.useContour; TM.abDirty = true; TM.nodes.T0.update(); return; }
+    if (e.target.closest('#abfUp')) { q('#abfIn').click(); return; }
+    if (e.target.closest('#abfT')) { try { const r = await engine.run('asbuilt_template', {}); saveText(r.text, r.name); q('#abfMsg').textContent = r.name + ' written.'; } catch (er) { q('#abfMsg').textContent = er.message; } return; }
+    if (e.target.closest('#abfUse')) { const d = TM.abf, ab = AB(); Object.entries(d.as_built).forEach(([k, v]) => { if (/_source$/.test(k)) ab[k] = v; else if (/^cda_/.test(k)) { ab[k] = v.value; ab.cda_fluid = v.fluid; ab[k + '_source'] = d.file + ', SHA-256 ' + d.sha256.slice(0, 12); } else ab[k] = v; }); TM.abDirty = true; TM.abf = null; TM.nodes.T0.fillIn(); TM.nodes.T0.update(); TM.abMark(); q('#abfMsg').textContent = 'In the record. Press Record as built to use it.'; return; }
     if (e.target.closest('#abSave')) { TM.saveAsBuilt(); return; }
   });
   document.addEventListener('change', async e => {
@@ -247,11 +257,16 @@
       m.textContent = 'Reading ' + j.name + '.'; const d = await engine.run('contour_import', { file: j.name, unit: /\.dxf$/i.test(j.name) ? 'auto' : 'mm' }); TM.ct = d; TM.ctFile = { file: j.name, unit: d.unit }; m.textContent = d.n + ' points read from ' + d.file + '.'; TM.nodes.T0.update();
     } catch (er) { m.textContent = ''; C.log('Contour: ' + er.message, 'e'); TM.ct = null; }
   });
+  document.addEventListener('change', async e => {
+    if (e.target.id !== 'abfIn' || A.mode !== 'test') return; const f = e.target.files[0], m = q('#abfMsg'); if (!f) return; e.target.value = ''; TM.abf = null; m.textContent = 'Reading ' + f.name + '.';
+    try { const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error((j.error || {}).message || 'the file could not be stored'); TM.abf = await engine.run('asbuilt_import', { path: j.path }); m.textContent = TM.abf.readings + ' readings.'; } catch (er) { m.textContent = er.message; }
+    TM.nodes.T0.fromFile();
+  });
   TM.saveAsBuilt = async () => {
     const f = A.frozen; if (!f) return; const ab = clone(AB()), m = q('#abMsg'); if (m) m.textContent = 'Recording.';
     const hwName = (f.name + '-' + String(f.hash).slice(0, 8)).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 70);
-    const sub = {}; ['throat_diameter', 'wall_thickness', 'channel_width', 'channel_height', 'roughness_ra'].forEach(k => { if (isNum(ab[k])) sub[k] = ab[k]; });
-    ['fuel', 'ox'].forEach(s => { if (isNum(ab['cda_' + s])) { sub['cda_' + s] = ab['cda_' + s]; sub['cda_' + s + '_fluid'] = ab.cda_fluid || 'WATER'; sub['cda_' + s + '_source'] = 'entered in Test mode, T0'; } });
+    const sub = {}; ['throat_diameter', 'wall_thickness', 'channel_width', 'channel_height', 'roughness_ra'].forEach(k => { if (isNum(ab[k]) || Array.isArray(ab[k])) sub[k] = ab[k]; }); ['throat_source', 'channel_source'].forEach(k => { if (ab[k]) sub[k] = ab[k]; });
+    ['fuel', 'ox'].forEach(s => { if (isNum(ab['cda_' + s])) { sub['cda_' + s] = ab['cda_' + s]; sub['cda_' + s + '_fluid'] = ab.cda_fluid || 'WATER'; sub['cda_' + s + '_source'] = ab['cda_' + s + '_source'] || 'entered in Test mode, T0'; } });
     sub.notes = 'Frozen copy ' + f.name + ' ' + String(f.hash).slice(0, 12);
     const p = { name: hwName, as_built: sub, overwrite: true, notes: sub.notes }; if (TM.useContour && TM.ctFile) p.contour = TM.ctFile;
     const job = C.jobStart('Record as built', A.stage, () => engine.cancel('hardware_save'), 'hardware_save');

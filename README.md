@@ -185,6 +185,7 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 | `bsep coldflow` | reduces a water test of the injector and compares it with the design |
 | `bsep compare-fire` | compares a fire with its prediction |
 | `bsep testdata` | reads the file of any data logger, finds the steady window and exports the results |
+| `bsep asbuilt` | puts an inspection table of the finished part into the hardware file |
 | `bsep stand` | test stands on record, and a planned fire against their limits |
 | `bsep readings` | instrument readings to expect, and the errors of the results |
 | `bsep water` | plan of a run with water in the jacket |

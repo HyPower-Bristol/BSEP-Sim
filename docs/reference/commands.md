@@ -810,6 +810,22 @@ bsep testdata FILE [options]
 | `--compare HARDWARE` | Compare the window with the prediction for this engine file or config |  |
 | `-o, --out OUT` | Folder for results.csv, results.xlsx and map.yaml (default runs/&lt;file>_testdata) |  |
 
+### bsep asbuilt
+
+Measurements of the finished part, from an inspection table to the as-built record of a hardware file.
+
+```bash
+bsep asbuilt HARDWARE [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `HARDWARE` | As-built engine file, or a design that is frozen for it | |
+| `--measured TABLE` | Inspection table, .csv or .xlsx: quantity, value, unit, and x for a place along the engine |  |
+| `--sheet SHEET` | Sheet of a workbook (default: the first) |  |
+| `--template TABLE.csv` | Write a table to fill in, with the design values beside it |  |
+| `-o, --out OUT` | Hardware file to write. An existing file is never overwritten |  |
+
 ### bsep stand
 
 Test stands on record: list, show, or check a planned fire against limits, flows, tanks and channels.

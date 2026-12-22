@@ -6,6 +6,7 @@
   testdata_peek     describe a file and propose a map: params {path, sheet?}
   testdata_read     series, steady window, events and results: params {path, map, p_amb?, window?, throat_d?, lo?, hi?}
   testdata_export   the results with their source: params as testdata_read, and format: csv | xlsx | series
+  asbuilt_import    an inspection table to the as-built record, against the design: params {path, sheet?, hardware?}
   testdata_maps     maps kept under data/uploads/maps: params {} | {save: map} | {delete: name}
 """
 from __future__ import annotations
@@ -122,6 +123,29 @@ def testdata_maps(cfg, p, ctx):
     return dict(task="testdata_maps", maps=out, flags=bad)
 
 
-TASKS = dict(testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps)
-DESCRIPTIONS = dict(testdata_example="a made-up logger file and its channel map", testdata_peek="columns of a logger file and a proposed channel map", testdata_read="test data through a channel map: series, steady window, events, results",
+def asbuilt_import(cfg, p, ctx):
+    from bsep_sim.data import asbuilt, sheet
+    from bsep_sim.server.tier3 import _hardware
+    f = file_in_data(p)
+    ctx.progress(0.1, "freezing the design to compare with")
+    hw = _hardware(cfg, p)
+    try:
+        r = asbuilt.read(f, p.get("sheet"))
+        d = asbuilt.build(r, hw)
+    except ValueError as e:
+        raise _bad("path", e) from e
+    rec = {k: v if isinstance(v, (float, str, list)) else dict(value=v.value, fluid=v.fluid) for k, v in d["as_built"].items()}
+    return dict(task="asbuilt_import", file=r.file, sha256=r.sha256, readings=len(r.rows), sheets=sheet.sheets(f) if sheet.is_workbook(f) else [], as_built=rec, rows=d["rows"], flags=d["flags"],
+                throat_area_ratio=hw.with_as_built(**d["as_built"]).throat_area / hw.throat_area_design)
+
+
+def asbuilt_template(cfg, p, ctx):
+    from bsep_sim.data import asbuilt
+    from bsep_sim.server.tier3 import _hardware
+    return dict(task="asbuilt_template", name=f"{re.sub(r'[^A-Za-z0-9._-]', '_', cfg.name)}_to_measure.csv", text=asbuilt.template(_hardware(cfg, p)))
+
+
+TASKS = dict(asbuilt_import=asbuilt_import, asbuilt_template=asbuilt_template, testdata_example=testdata_example, testdata_peek=testdata_peek, testdata_read=testdata_read, testdata_export=testdata_export, testdata_maps=testdata_maps)
+DESCRIPTIONS = dict(asbuilt_import="measurements of the finished part from an inspection table, against the design", asbuilt_template="an inspection table to fill in",
+                    testdata_example="a made-up logger file and its channel map", testdata_peek="columns of a logger file and a proposed channel map", testdata_read="test data through a channel map: series, steady window, events, results",
                     testdata_export="reduced results with their source as CSV or a workbook", testdata_maps="channel maps kept for later files")
