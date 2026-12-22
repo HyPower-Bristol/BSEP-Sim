@@ -124,8 +124,8 @@ def test_pc_and_lox_flow_on_the_flat_part_of_the_balance(hw):
 
 @pytest.mark.parametrize("pc_bar", [20, 40, 60])
 def test_pc_and_lox_flow_scan_against_a_table_of_the_balance(hw, pc_bar):
-    """LOx flow per Pc from separate CEA calls on an O/F grid gives every O/F that meets a flow. The solver must return one of
-    them, close on CEA, say when there are several, and refuse only when there is none between 0.7 and 3.6."""
+    """LOx flow per Pc from separate CEA calls on an O/F grid gives every O/F that meets a flow. The solver must return the one
+    nearest the design O/F, close on CEA, say when there are several, and refuse only when there is none between 0.7 and 3.6."""
     ofs = np.concatenate([np.arange(0.70, 1.30, 0.01), np.arange(1.30, 3.61, 0.05)])
     At = math.pi * hw.r_t ** 2
     flow = np.array([pc_bar * BAR * At / (ETA * _cstar(hw, pc_bar * BAR, q)) * q / (1 + q) for q in ofs])
@@ -140,10 +140,32 @@ def test_pc_and_lox_flow_scan_against_a_table_of_the_balance(hw, pc_bar):
                 ctx.algebra()
             continue
         pc, mf, mo = ctx.algebra()
-        assert min(abs(q - mo / mf) for q in roots) < 0.005, (r, mo / mf, roots)
+        assert mo / mf == pytest.approx(min(roots, key=lambda q: abs(q - hw.design.of)), abs=0.005), (r, mo / mf, roots)
         assert pc * At == pytest.approx((mf + mo) * ETA * _cstar(hw, pc, mo / mf), rel=1e-6)
         assert bool(ctx.of_note) == (len(roots) > 1), (r, roots)
     assert seen == {0, 1, 3}
+
+
+@pytest.mark.parametrize("pc_bar", [40, 60])
+def test_small_steps_in_lox_flow_change_the_of_solution_once(hw, pc_bar):
+    """Across the c* kink the O/F rises with LOx flow on each solution branch and moves from the low to the high one once."""
+    cache, ofs, notes = {}, [], []
+    for r in np.linspace(0.01785, 0.01810, 26):
+        ctx = od._Ctx(hw, FireSetting(pc=pc_bar * BAR, mdot_ox=r * pc_bar, eta_cstar=ETA))
+        ctx.cs._cache = cache
+        pc, mf, mo = ctx.algebra()
+        ofs.append(mo / mf)
+        notes.append(ctx.of_note)
+    assert np.all(np.diff(ofs) > 0) and ofs[0] < 0.85 and ofs[-1] > 1.1, ofs
+    assert sum(a < 0.9 <= b for a, b in zip(ofs, ofs[1:])) == 1 and not any(0.85 < q < 1.0 for q in ofs), ofs
+    assert any(notes) and not notes[0] and all("and also at 0." in n for n in notes if n)          # the low solution is listed
+
+
+def test_lox_pressure_and_lox_flow_give_the_same_of(hw):
+    a = od._Ctx(hw, FireSetting(pc=40 * BAR, mdot_ox=0.72, eta_cstar=ETA))
+    pc, mf, mo = a.algebra()
+    b = od._Ctx(hw, FireSetting(pc=40 * BAR, p_ox_delivery=a.ox_req(pc, mo), eta_cstar=ETA))
+    assert b.algebra() == pytest.approx((pc, mf, mo), rel=2e-5) and a.of_note and b.of_note
 
 
 def test_prediction_says_when_of_is_not_unique(hw):
