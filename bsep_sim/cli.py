@@ -735,7 +735,7 @@ def _dispatch(a, cfg):
             keep = {k: v for k, v in tcfg.model_dump().items() if k not in ("profile", "table", "table_file", "ael_file", "burn")}
             tcfg = Transient(**keep, profile="table", table_file=str(Path(a.profile).resolve()))
         run = transient(res, tcfg)
-        out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient")
+        out = io.write_transient(run, a.out or f"runs/{cfg.name}_transient", res.manifest)
         _print_kv(run.summary)
         _flags(run.flags)
         if a.stress:

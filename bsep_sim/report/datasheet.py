@@ -59,18 +59,10 @@ def _limits(cfg):
     """(T_wg caution, T_wg limit, their sources, profile limits dict, notes)."""
     from bsep_sim.engine import wall_limit
     from bsep_sim.engine.hardware import default_limits
-    lim, notes, prof = default_limits(cfg), [], {}
+    lim, notes = default_limits(cfg), []
     if cfg.cooling is not None:
         notes += wall_limit.flags(cfg)
-    if cfg.limits_profile:
-        try:
-            from bsep_sim.server.compute import PROFILES
-            prof = dict(PROFILES[cfg.limits_profile])
-        except Exception as e:  # noqa: BLE001  stated on the sheet, not hidden
-            notes.append(f"profile limits '{cfg.limits_profile}' not read ({type(e).__name__}: {e}); printability limits show as none held")
-    for k, v in (cfg.limits or {}).items():
-        if isinstance(v, dict):
-            prof[k] = {**prof.get(k, {}), **v}
+    prof = {k: v for k, v in wall_limit.design_limits(cfg).items() if isinstance(v, dict)}
     return lim, prof, notes
 
 
