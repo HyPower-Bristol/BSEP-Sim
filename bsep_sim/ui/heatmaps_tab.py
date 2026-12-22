@@ -42,8 +42,8 @@ class Progress:
 
 
 def _solve_flow(res, plume, quality, store):
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     return hm.solve_flow(res, plume, quality, Progress(store))
 
 

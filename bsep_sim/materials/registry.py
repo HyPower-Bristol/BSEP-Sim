@@ -8,7 +8,7 @@ strain relative to the table's own reference temperature; only differences are u
 elongation [percent]. Scalars: T_melt (with its kind) and the sourced maximum hot-wall temperature T_wg_limit.
 
 Rules (docs/sources/materials-liners.md): every Prop is one table of one condition read from one CSV in
-data/extracted/materials/ (condition, how read, source in its '#' header and per row). Between points a property is
+bsep_sim/tables/materials/ (condition, how read, source in its '#' header and per row). Between points a property is
 linear in T; outside its span the END VALUE IS HELD and the call is counted as extrapolated (Material.extrap /
 T_used), so the caller can flag it. A property with no held data raises NoData("no data for <prop> for liner <name>"):
 nothing is ever substituted from IN718.
@@ -24,14 +24,14 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
 from bsep_sim.fastinterp import interp as _interp
 from bsep_sim.materials import liner as lm
+from bsep_sim.textio import TABLES
 
-_DIR = Path(__file__).resolve().parents[2] / "data" / "extracted" / "materials"
+_DIR = TABLES / "materials"
 ROOM_BAND_K = (283.15, 311.15)       # ASTM E8 room temperature band, as in structures/allowables.py
 STRUCTURAL_REQUIRED = ("E", "nu", "thermal_strain", "yield", "uts")
 TRANSIENT_REQUIRED = ("rho", "cp")

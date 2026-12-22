@@ -345,9 +345,10 @@ def test_envelope_limits_and_reasons(hw):
     assert "two-phase" in g.reason[0, 0] or "saturation" in g.reason[0, 0]
     m = od.envelope_map(g, hw, n_pc=21, n_of=5)
     assert m.status[0, 0] == "infeasible" and "unsolved" in m.limiting[0, 0]        # cell on the unsolved node
-    assert m.status[-1, 0] in ("ok", "caution", "fail") and (m.status[10] == "infeasible").all()   # cells touching the unsolved node
+    assert (m.status[10] == "infeasible").all()   # cells touching the unsolved node
     # fine grid at a node equals the prediction there (bilinear interpolation is exact at nodes)
     p = predict_fire(hw, FireSetting(pc=40 * BAR, of=1.1, eta_cstar=ETA), fast=True)
+    assert m.status[-1, 0] == p.status == "unvalidated"          # the held combustion lag is not one of this engine
     assert m.fields["T_wg_max"][-1, 0] == pytest.approx(p.quantities["T_wg_max"], abs=1e-6)
     assert m.fields["p_fuel_req"][-1, 0] == pytest.approx(p.quantities["p_fuel_req"], rel=1e-9)
     # the map applies the same limits as the single prediction

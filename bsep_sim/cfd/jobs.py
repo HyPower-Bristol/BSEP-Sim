@@ -17,11 +17,13 @@ import time
 import zipfile
 from pathlib import Path
 
+from bsep_sim.textio import WORK
+
 from . import cases, github
 from . import openfoam as of
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNS = ROOT / "runs" / "cfd"
+RUNS = WORK / "runs" / "cfd"
 ID = re.compile(r"[a-z0-9_]+-\d{8}-\d{6}(-\d+)?")
 CAN_START = ("written", "stopped", "interrupted", "failed")
 

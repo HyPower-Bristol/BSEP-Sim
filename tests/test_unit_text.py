@@ -50,6 +50,7 @@ def test_a_difference_of_temperatures_keeps_its_number():
         "a 300 K margin": "a 300 °C margin",
         "10 bar per K: 0.9 K of heating": "145 psi per °C: 0.9 °C of heating",
         "hot face +4.5 K": "hot face +4.5 °C",
+        "is 28 K hotter on the demo engine and 80 K on another": "is 28 °C hotter on the demo engine and 80 °C on another",
         "the oxygen is 95 K": "the oxygen is 95 K",      # nothing shows which of the two it is, so it stays
     }
     assert dict(zip(cases, run(list(cases)))) == cases

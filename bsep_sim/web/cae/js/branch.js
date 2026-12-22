@@ -14,11 +14,11 @@
     '1.3': V('fuel ox pc of', 'sec-gas', true, [['perf', 'Gas properties']]),
     '1.4': V('pc of eta', 'sec-sweeps', false, [['sweep', 'Sweeps']]),
     '1.5': V('pc of', 'sec-window', false, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']]),
-    '2.1': V('eps pe pam', 'sec-mach sec-wallp', true, [['perf', 'Expansion'], ['separation', 'Separation']]),
-    '2.2': V('eps ls contr div tn te mta mld mmd lf tc', 'sec-contour', true, [['contour', 'Contour']]),
+    '2.1': V('eps pe pam', 'sec-mach sec-wallp sec-side', true, [['perf', 'Expansion'], ['separation', 'Separation'], ['side-load', 'Side load']]),
+    '2.2': V('eps ls contr div tn te tnc tec mta mld mmd mte lf tc', 'sec-contour sec-size', true, [['contour', 'Contour'], ['contour-file', 'Contour from a file'], ['size-limits', 'Size limits']]),
     '2.3': V('eps div', 'sec-losses', true, [['delivered', 'Delivered values'], ['bl-loss', 'Boundary-layer loss']]),
     '2.4': V('eps pam', 'sec-alt', false, [['perf', 'Performance'], ['separation', 'Separation']]),
-    '2.5': V('eps div', 'sec-flow', false, [['cfd-gas', 'Flow field']]),
+    '2.5': V('eps div', 'sec-flow sec-exhaust', false, [['cfd-gas', 'Flow field'], ['exhaust-loads', 'Exhaust on the stand']]),
     '2.6': V('eps', 'sec-sweeps', false, [['sweep', 'Sweeps']]),
     '2.7': V('eps', 'sec-ext', false, [['nozzle-ext', 'Extension and swap']]),
     '3.1': V('liner shell', 'sec-library sec-assign', true, [['liner-registry', 'Liner library']]),
@@ -32,7 +32,7 @@
     '4.7': V('', 'sec-trans', false, [['sens', 'Sensitivity']]),
     '4.8': V('o_rough o_rbasis o_rval o_rsk o_rfrom o_rto o_rsm', 'sec-rough', false, [['rough', 'Roughness']]),
     '4.9': V('o_coat o_ct o_ck o_cbt o_cbk o_cbl o_csl', 'sec-coat', false, [['tbc', 'Coating']]),
-    '4.10': V('o_sax o_sip', 'sec-screens', false, [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition']]),
+    '4.10': V('o_sax o_sip o_sw2', 'sec-screens', ['#results'], [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['wall-section', '2-D wall section']]),
     '4.11': V('n', 'sec-fault', false, [['fault', 'Channel fault']]),
     '4.12': V('', 'sec-tc', false, [['tc-placement', 'Thermocouples']]),
     '5.1': V('fires sf meop pf bf pr nf bt co ts cond', 'sec-glance', true, [['limit-defs', 'Limits']]),
@@ -57,6 +57,12 @@
     '7.5': V('', 'sec-burn', false, [['feed-burn', 'Burn']]),
     '7.6': V('', 'sec-start', false, [['feed-start', 'Start and stop'], ['feed-hardstart', 'Hard start']]),
     '7.7': V('', 'sec-trap', false, [['feed-trapped', 'Shut-in liquid']]),
+    '7.8': V('', 'sec-manifold', false, [['manifold-shape', 'Manifold shape'], ['manifold-spread', 'Flow spread']]),
+    '7.9': V('', 'sec-sequence', false, [['sequence', 'Test sequence'], ['sequence-chill', 'Chill-down'], ['sequence-purge', 'Purge']]),
+    '7.10': V('', 'sec-feedcal', false, [['feed-calibration', 'Calibration from a fire']]),
+    '8.1': V('', 'sec-ign', false, [['igniter', 'Torch'], ['igniter-spark', 'Spark']]),
+    '8.2': V('', 'sec-igeng', false, [['igniter-engine', 'Against the engine'], ['igniter-delay', 'Late ignition']]),
+    '8.3': V('', 'sec-igstart', false, [['igniter-start', 'Start sequence']]),
     '9.1': V('dir ov roofps fil gab lrib lroof lch lli', 'sec-print sec-hist sec-sections', true, [['fig-printability', 'Printability']]),
     '9.2': V('', 'sec-geo', false, [['contour', 'Contour'], ['channels', 'Channels']]),
     '9.3': V('', 'sec-export', false, [['geo-export', 'CAD export']]),
@@ -64,7 +70,13 @@
     '9.5': V('', 'sec-freeze', false, [['frozen-copy', 'Frozen copy']]),
     '10.1': V('', 'sec-veh', true, [['flight', 'Vehicle']]),
     '10.2': V('', 'sec-veh sec-flight', true, [['flight', 'Flight']]),
-    '10.3': V('', 'sec-veh sec-flight', true, [['flight', 'Flight']])
+    '10.3': V('', 'sec-vehengine', true, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']]),
+    '10.4': V('', 'sec-vehlimits', true, [['flight-stages', 'Recovery and limits']]),
+    '10.5': V('', 'sec-apogee', false, [['flight-apogee', 'Highest apogee']]),
+    '11.1': V('', 'sec-extdef sec-extnotes', true, [['nozzle-ext', 'Extension and swap']]),
+    '11.2': V('', 'sec-extperf', false, [['nozzle-ext', 'Extension and swap']]),
+    '11.3': V('', 'sec-exttemp', false, [['nozzle-ext-structure', 'Wall and joint']]),
+    '11.4': V('', 'sec-extchecks', false, [['nozzle-ext-structure', 'Wall and joint']])
   };
   const css = document.createElement('style'); css.id = 'branchcss'; document.head.appendChild(css);
   const kid = () => { if (A.mode !== 'design' || A.emb || A.node === A.stage) return null; const g = ST.TREE.find(x => x.stage === A.stage), k = g && g.kids.find(x => x.id === A.node); return k && VIEW[k.id] ? k : null; };
@@ -85,7 +97,11 @@
     el.innerHTML = '<button class="bt sm" id="brall">All of ' + s.n + ' ' + H(s.name) + '</button><b>' + k.id + ' ' + H(k.label) + '</b><span class="sp"></span><span>Wiki:</span>' + VIEW[k.id].wiki.map(w => C.wk(w[0], H(w[1]))).join('');
     q('#content').insertBefore(el, q('#content').firstChild); q('#brall').onclick = () => C.gotoStage(A.stage);
   };
-  C.applyBranch = () => { const k = kid(), t = k ? rules(A.stage, VIEW[k.id]) : ''; if (css.textContent !== t) css.textContent = t; bar(k); };
+  /* a stage that is off, or without its block, shows one card with the way in: the branch then shows the whole stage */
+  const there = v => !v.secs.length || v.secs.some(x => { const e = q('#' + x); return e && !e.hidden; });
+  /* a branch page holds only its own cards, so it opens at the top, with the menus in view */
+  C.branchShown = () => !!css.textContent;
+  C.applyBranch = () => { const k = kid(), t = k && there(VIEW[k.id]) ? rules(A.stage, VIEW[k.id]) : ''; if (css.textContent !== t) css.textContent = t; bar(k); };
 
   /* ---- the address ---- */
   let from = false;      // a change that came from the address does not write it

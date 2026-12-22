@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from bsep_sim.engine import analysis as an
-from bsep_sim.server.inputs import DATA, ROOT
+from bsep_sim.textio import GAS_SIDE, TABLES
 
 PLAIN_SCALES = (("Bartz as published", 1.0), ("2.3x case (injector / near-wall assumption)", 0.247))
 
@@ -13,10 +13,10 @@ def heat_loads():
     """Plain Bartz scales and every CSV in data/gas_side/ with its ratio curve (x / r_t, h / Bartz)."""
     out = [dict(label=n, scale=s, ratio_table=None, x_over_rt=None, h_ratio=None) for n, s in PLAIN_SCALES]
     withdrawn = []
-    for p in sorted((DATA / "gas_side").glob("*.csv")):
+    for p in sorted((TABLES / "gas_side").glob("*.csv")):
         if p.name.startswith("._"):
             continue
-        rel = p.relative_to(ROOT).as_posix()
+        rel = GAS_SIDE + p.name
         try:
             label, x, h = an.gas_side_ratio(rel)
         except ValueError as e:

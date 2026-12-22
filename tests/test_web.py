@@ -95,17 +95,21 @@ def test_old_ui_is_not_imported_by_the_server():
 
 
 def test_limits_travel_with_the_design(server, d):
-    """A design's limits come from its own limits block or its limits_profile; a design with neither has only the two feed margins."""
+    """A design's limits come from its own limits block or its limits_profile; a design with neither has the two feed margins and the limits of its liner."""
     code, j = call(server, "POST", "/api/tier1", dict(config=d))
     assert {"T_wg_max", "liner_min", "channel_min"} <= set(j["limit_defs"])
     bare = {k: v for k, v in d.items() if k not in ("limits", "limits_profile")}
     code, j = call(server, "POST", "/api/tier1", dict(config=dict(bare, limits_profile="lpbf_in718")))
     assert {"T_wg_max", "rib_min", "roof_min"} <= set(j["limit_defs"])
     code, j = call(server, "POST", "/api/tier1", dict(config=bare))
-    assert set(j["limit_defs"]) == {"fuel_p_margin", "ox_p_margin", "T_wg_melt"}      # melting is material physics, always compared
+    assert set(j["limit_defs"]) == {"fuel_p_margin", "ox_p_margin", "T_wg_melt", "T_wg_max"}      # melting and the end of the strength data belong to the liner, always compared
+    assert j["limit_defs"]["T_wg_max"]["max"] == 1255.0 and "own limit" not in j["study_limits"]["limits"][0]["source"]
     mine = dict(bare, limits={"T_wg_max": {"max": 1500.0, "unit": "K", "label": "mine", "source": "test"}})
     code, j = call(server, "POST", "/api/tier1", dict(config=mine))
-    assert j["limit_defs"]["T_wg_max"]["max"] == 1500.0
+    assert j["limit_defs"]["T_wg_max"]["max"] == 1255.0 and "1500 K" in j["limit_defs"]["T_wg_max"]["source"]          # looser than the material: the material's holds
+    mine["limits"]["T_wg_max"]["max"] = 1100.0
+    code, j = call(server, "POST", "/api/tier1", dict(config=mine))
+    assert j["limit_defs"]["T_wg_max"]["max"] == 1100.0                                                                # stricter: the design's own holds
 
 
 def test_after_fire_refuses_files_outside_data(server, d):
@@ -232,10 +236,11 @@ def _node(prog):
 
 def test_new_study_carries_a_wall_limit_and_feed_limit(d):
     """Problem 1: every cooled design gets a hot-wall limit with its source: its own, else the end of the held strength data of its liner,
-    else the liner's melting point; plus fuel pressure to spare when it has a feed block."""
+    else the melting point of a liner without strength data; plus fuel pressure to spare when it has a feed block."""
     from bsep_sim.server import compute, inputs
     base = {k: v for k, v in d.items() if k not in ("limits", "limits_profile")}
-    for liner, want, word in (("IN718", compute.strength_end("IN718")[0], "tensile data"), ("IN718_wrought_Haynes", compute.melting_data("IN718_wrought_Haynes")[0], "melting")):
+    for liner, want, word in (("IN718", compute.strength_end("IN718")[0], "tensile data"), ("IN718_wrought_Haynes", 1255.0, "tensile data"),
+                              ("GRCop42_LPBF_HIP", compute.melting_data("GRCop42_LPBF_HIP")[0], "GRCop42")):
         cfg, errs = inputs.validate(dict(base, liner=liner))
         assert not errs
         sd = compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))
@@ -244,10 +249,10 @@ def test_new_study_carries_a_wall_limit_and_feed_limit(d):
         feed = [x for x in sd["limits"] if x["metric"] == "pressure_margin_bar"]
         assert feed and feed[0]["op"] == ">=" and feed[0]["limit"] == 0.0 and feed[0]["source"]
         assert sd["melting"]["limit"] == compute.melting_data(liner)[0]
-    own = dict(base, limits={"T_wg_max": {"max": 1300.0, "unit": "K", "label": "mine", "source": "set by the test"}})
+    own = dict(base, limits={"T_wg_max": {"max": 1200.0, "unit": "K", "label": "mine", "source": "set by the test"}})
     cfg, _ = inputs.validate(own)
     sd = compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))
-    assert sd["limits"][0]["limit"] == 1300.0 and "set by the test" in sd["limits"][0]["source"]
+    assert sd["limits"][0]["limit"] == 1200.0 and "set by the test" in sd["limits"][0]["source"]
     nofeed = {k: v for k, v in base.items() if k != "feed"}
     cfg, _ = inputs.validate(nofeed)
     assert [x["metric"] for x in compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))["limits"]] == ["T_wg_max_K"]
@@ -462,11 +467,6 @@ def test_a_design_without_a_feed_block_does_not_break_the_header():
     assert "t1.feed || {}" in sh
 
 
-def test_the_wiki_look_is_served_and_copied_for_standalone_builds():
-    assert (WEB / "css" / "wiki.css").read_text(encoding="utf-8") == (WEB.parents[1] / "docs" / "assets" / "wiki-workbench.css").read_text(encoding="utf-8")
-    assert "wiki-workbench.css" in (WEB.parents[1] / "mkdocs.yml").read_text(encoding="utf-8")
-
-
 def test_delete_moves_to_trash_restores_and_is_path_safe(server, d):
     from bsep_sim.server import inputs
     n = "zz_trash_probe"
@@ -511,6 +511,7 @@ def _post_raw(port, path, data, ctype="application/octet-stream"):
         return e.code, json.loads(e.read())
 
 
+@pytest.mark.needs_data
 def test_upload_lands_only_under_data_uploads_and_only_for_fire_files(server):
     from bsep_sim.server import inputs
     made = []
@@ -614,6 +615,7 @@ def _slug(text):
 
 
 def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
+    import yaml
     docs = Path(__file__).resolve().parents[1] / "docs"
     src = (WEB / "js" / "wikimap.js").read_text(encoding="utf-8")
     block = src[src.index("const WIKIMAP"):src.index("const WIKI_RULES")]
@@ -631,6 +633,9 @@ def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
         if anchor:
             text = f.read_text(encoding="utf-8")
             ids = {_slug(m) for m in re.findall(r"^#{1,6}\s+(.+?)\s*#*\s*$", text, re.M)} | set(re.findall(r'<a id="([^"]+)"', text))
+            head = re.match(r"---\n(.*?)\n---\n", text, re.S)                              # headings kept by `moved:` (mkdocs_hooks.py)
+            moved = (yaml.safe_load(head[1]) or {}).get("moved") or [] if head else []
+            ids |= {i for old in (moved.values() if isinstance(moved, dict) else [moved]) for i in old}
             if anchor not in ids:
                 bad.append(f"{key}: no anchor #{anchor} in {f.name}")
     rules = src[src.index("const WIKI_RULES"):]

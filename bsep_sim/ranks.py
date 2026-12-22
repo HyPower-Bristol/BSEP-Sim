@@ -26,9 +26,12 @@ _BY_FEATURE = {
     "I09": "injector-types", "I10": "orifice-tool orifice n2o-eq n2o-feed", "I13": "injector-jets injector-coax", "K03": "injector-layout",
     "S01": "stress fig-stress-allow fig-bree fig-thick-window", "S03": "life fig-fatigue", "S04": "three-fires", "S10": "st-proof-burst", "S11": "st-buckling", "S12": "st-creep",
     "S15": "st-trapped", "S16": "st-printed", "E23": "st-throat-growth", "C01": "geo-export", "C03": "picogk", "C04": "cad-parts", "C05": "fig-printability",
-    "C06": "contour-import", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext fig-anim-separation",
+    "C06": "contour-import contour-file", "C07": "as-built-file frozen-copy", "T01": "balance", "T04": "envelope", "T05": "test-plan", "T06": "after-fire fig-anim-playback", "T12": "nozzle-swap nozzle-ext nozzle-ext-structure fig-anim-separation",
     "T16": "prefire-sheet", "T19": "sensors", "T07": "feed-burn", "T08": "feed-gas", "F08": "feed-line feed-venturi", "T15": "feed-start feed-hardstart",
-    "R08": "calibration calibration-inbox", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V09": "test-safety", "F01": "flight",
+    "E05": "bell-angles", "E09": "side-load", "E12": "size-limits", "D07": "exhaust-loads", "H17": "wall-section", "H08": "manifold-shape manifold-spread",
+    "F02": "flight-history", "F05": "flight-tanks", "F06": "flight-stages vehicle-import", "F07": "flight-apogee", "T14": "stand-library", "T03": "stand-readings", "T17": "stand-water",
+    "T20": "sequence sequence-chill sequence-purge", "V10": "stand-hazard",
+    "R08": "calibration calibration-inbox feed-calibration feed-calibration-test", "V01": "report", "V02": "report-pdf", "V03": "datasheet", "V04": "registry", "V08": "status", "V09": "test-safety", "F01": "flight",
     "O01": "optimise study-board", "O04": "study-pareto", "O02": "study-couple", "O03": "study-solve", "O11": "study-materials", "X06": "study-versions", "M01": "chip-states",
     "M03": "preset-resize", "M06": "preset-reuse", "D03": "cfd-runs", "D04": "cfd-gas cht fig-import-overlay", "V06": "fig-anim-export",
 }
@@ -37,7 +40,8 @@ _INPUTS = ("rough-inputs wall-limit allowables liner liner-registry liner-borrow
 # models with no row of their own in features.csv: the rank their wiki page states (UNVALIDATED models that run are rank 3)
 _BY_RANK = {2: "cstar-model cstar-model-valid cstar-model-result injector-cstar",      # registry status FAILED: it does no better than a fixed value
             3: "high-frequency injector-wall rough rough-smooth gas-integral gas-integral-valid gas-integral-result gas-wall gas-wall-model gas-wall-valid gas-wall-validation gas-wall-hand gas-wall-limits "
-               "cht-sector cht-sector-valid cht-sector-hand cht-sector-limits cht-jacket cht-curvature coupled-cht coupled-cht-result rough-orient rough-orient-angles rough-orient-result feed-trapped discharge"}
+               "cht-sector cht-sector-valid cht-sector-hand cht-sector-limits cht-jacket cht-curvature coupled-cht coupled-cht-result rough-orient rough-orient-angles rough-orient-result feed-trapped discharge "
+               "coolant-range bl-displacement flow-lines igniter igniter-spark igniter-engine igniter-delay igniter-start"}
 
 TOPIC = {t: f for f, ts in _BY_FEATURE.items() for t in ts.split()} | {t: r for r, ts in _BY_RANK.items() for t in ts.split()} | {t: INPUT for t in _INPUTS.split()}
 
@@ -48,8 +52,13 @@ KEY = [(k, t) for t, ks in {
     "separation": "pe_over_psep psep_over_pa nozzle_separated separated",
     "discharge": "cd_inviscid cd_throat",
     "n2o-feed": "n2o_*",
+    "bell-angles": "bell_theta_*",
+    "bl-displacement": "eps_effective",
+    "coolant-range": "coolant_Re_* coolant_not_checked_* coolant_stations",
+    "feed-trapped": "soak_*",
+    "gas-wall": "wall_flow_*",
     "contour": "r_t_mm r_c_mm r_e_mm d_t_mm length_mm l_star_m eps",
-    "perf": "isp_sl isp_vac* cstar cstar_ideal cf_amb cf_vac tc tc_ideal mw gamma mdot mdot_fuel mdot_ox pc of pe pe_over_pamb thrust thrust_sl",
+    "perf": "chamber_mach p_inj_over_p_nozzle p_nozzle_stagnation isp_sl isp_vac* cstar cstar_ideal cf_amb cf_vac tc tc_ideal mw gamma mdot mdot_fuel mdot_ox pc of pe pe_over_pamb thrust thrust_sl",
     "limit-defs": "eta_cstar",
     "boiling": "chf_* superheat_* bulk_boiling_*",
     "film": "film_* of_core",

@@ -37,7 +37,8 @@ def _over(items):
 def verdict(r):
     n = [sum(c["state"] == s for c in r["checks"]) for s in ("fail", "not checked")]
     said = [f"{n[0]} CHECK{'S FAIL' if n[0] > 1 else ' FAILS'}"] * (n[0] > 0) + [f"{n[1]} NOT CHECKED"] * (n[1] > 0)
-    return ", ".join(said) or "every check passes"
+    judged = sum(c["state"] == "pass" for c in r["checks"])
+    return ", ".join(said) or (f"every check passes ({judged})" if judged else "nothing to check")
 
 
 def cli_main(a):
