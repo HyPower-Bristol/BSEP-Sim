@@ -579,11 +579,14 @@ def tier2(cfg: EngineConfig, options=None, quant_info=None):
               "n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin"):
         if k in s:
             summ[k] = s[k]
+    summ.update({k: v for k, v in s.items() if k.startswith("wall2d_")})
     if getattr(res, "structures_missing", None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)
     keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
-    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], fuel_p_margin=summ.get("fuel_p_margin")), keep)
+    if "wall2d_T_wg_max" in summ and (keep.get("T_wg_max") or {}).get("max") is not None:
+        keep["wall2d_T_wg_max"] = dict(keep["T_wg_max"], label="Peak hot-wall temperature, 2-D section")
+    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin")), keep)
     out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
                flags=[f for f in [wall_limit_flag(cfg, lim)] if f] + list(res.flags),
                properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",

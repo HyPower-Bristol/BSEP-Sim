@@ -17,6 +17,9 @@ def run(res, sc):
         ipa_decomposition(res)
     if sc.axial_conduction:
         axial_conduction(res)
+    if sc.wall_section:
+        from bsep_sim.heat import wall_section
+        wall_section.run(res)
 
 
 # --- H13 ------------------------------------------------------------------------------------------------------

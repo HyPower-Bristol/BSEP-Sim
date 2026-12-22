@@ -399,6 +399,8 @@ class Screens(_M):
     """Optional survival screens in analyze(); each off by default."""
     axial_conduction: bool = Field(False, description="axial conduction fin screen at the throat (bsep_sim.heat.axial)")
     ipa_decomposition: bool = Field(False, description="IPA decomposition exposure along the jacket (bsep_sim.heat.decomposition)")
+    wall_section: bool = Field(False, description="hot-wall temperature from 2-D conduction in the wall section, beside the 1-D wall of the "
+                               "march (bsep_sim.heat.wall_section)")
 
 
 class Film(_M):

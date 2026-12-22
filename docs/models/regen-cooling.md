@@ -102,7 +102,7 @@ Each station solves the wall heat balance, in W per metre per channel. Gas side 
 
 **Model-form limits.** These are not uncertainties.
 - Conduction is radial only; no circumferential or axial conduction.
-- 1-D fin.
+- 1-D wall and fin: the hot face reads low where ribs are wide or the coolant coefficient is high. [Wall section](heat-wall-section.md) gives the 2-D value beside it.
 - Friction is fully developed.
 - No curvature or rib-shadow effect on h_c.
 - No radiation; no film cooling.

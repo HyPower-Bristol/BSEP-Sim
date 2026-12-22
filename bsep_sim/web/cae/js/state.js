@@ -116,6 +116,7 @@
           const s = t2.summary || {}, lw = lim(t1, 'T_wg_max'), tmax = lw && lw.max;
           const bad = [];
           if (num(tmax) && num(s.T_wg_max) && s.T_wg_max > tmax) bad.push('Hot wall above ' + (typeof kd === 'function' ? kd('T', tmax, 0) + ' ' + ku('T') : Math.round(tmax) + ' K'));
+          if (num(tmax) && num(s.wall2d_T_wg_max) && s.wall2d_T_wg_max > tmax && !(s.T_wg_max > tmax)) bad.push('Hot wall above the limit in the 2-D section');
           if (num(s.fuel_p_margin) && s.fuel_p_margin < 0) bad.push('No spare fuel pressure');
           const pr = t1 && t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
           if (pr && pr.within_limits === false) bad.push('Print limit');
