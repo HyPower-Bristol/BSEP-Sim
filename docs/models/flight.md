@@ -78,7 +78,7 @@ A device opens at once. Its opening load is X q Cd A with q just before opening,
 
 - Every limit that is set has a row. A row whose value could not be worked out reads **NOT CHECKED** with the reason, for example a descent rate when no parachute opens.
 - The descent limits apply to the top stage and to every stage that is dropped.
-- Tanks or a grain that overlap, reach outside their stage or are wider than the body fail, in every stage. The taper of the nose is not looked at.
+- Tanks or a grain that overlap, reach outside their stage or are wider than the body fail, in every stage. A tank that reaches into the nose is compared with the outside of the nose there. Wall thickness is not taken off.
 - Every fin set has a flutter row. It fails outside the safe side of the chart and reads NOT CHECKED without a shear modulus. Enter it as Fin shear modulus under the fins.
 - The stage reads Pass only when at least one limit is set and every row passes. `bsep flight` returns 1 when a row fails or a limit that is set was not checked.
 
