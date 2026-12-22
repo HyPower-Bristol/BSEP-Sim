@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 250" font-family="Helvetica Neue,Arial,sans-serif"><title>The start and stop ramps used by the start-up calculation</title>
+<text x="8.0" y="62.0" text-anchor="start" style="fill:var(--a-nozzle,#2b66c9);font-size:12px;font-weight:600">LOx flow</text>
+<path d="M170.0,74.0L770.0,74.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<path d="M170.0,74.0L215.0,74.0L252.5,38.0L440.0,38.0" style="fill:none;stroke:var(--a-nozzle,#2b66c9);stroke-width:2"/>
+<path d="M500.0,38.0L560.0,38.0L575.0,74.0L770.0,74.0" style="fill:none;stroke:var(--a-nozzle,#2b66c9);stroke-width:2"/>
+<path d="M440.0,38.0L500.0,38.0" style="fill:none;stroke:var(--a-nozzle,#2b66c9);stroke-width:2;stroke-dasharray:2 5"/>
+<text x="8.0" y="122.0" text-anchor="start" style="fill:var(--a-feed,#31783d);font-size:12px;font-weight:600">Fuel flow, in the jacket</text>
+<path d="M170.0,134.0L770.0,134.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<path d="M170.0,134.0L290.0,134.0L327.5,98.0L440.0,98.0" style="fill:none;stroke:var(--a-feed,#31783d);stroke-width:2"/>
+<path d="M500.0,98.0L560.0,98.0L575.0,134.0L770.0,134.0" style="fill:none;stroke:var(--a-feed,#31783d);stroke-width:2"/>
+<path d="M440.0,98.0L500.0,98.0" style="fill:none;stroke:var(--a-feed,#31783d);stroke-width:2;stroke-dasharray:2 5"/>
+<text x="8.0" y="182.0" text-anchor="start" style="fill:var(--a-combustion,#a15424);font-size:12px;font-weight:600">Chamber pressure</text>
+<path d="M170.0,194.0L770.0,194.0" style="fill:none;stroke:var(--axis,#8a8f98);stroke-width:1"/>
+<path d="M170.0,194.0L290.0,194.0L327.5,158.0L440.0,158.0" style="fill:none;stroke:var(--a-combustion,#a15424);stroke-width:2"/>
+<path d="M500.0,158.0L560.0,158.0L575.0,194.0L770.0,194.0" style="fill:none;stroke:var(--a-combustion,#a15424);stroke-width:2"/>
+<path d="M440.0,158.0L500.0,158.0" style="fill:none;stroke:var(--a-combustion,#a15424);stroke-width:2;stroke-dasharray:2 5"/>
+<path d="M290.0,26.0L290.0,206.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1;stroke-dasharray:4 3"/>
+<text x="290.0" y="222.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">0</text>
+<path d="M560.0,26.0L560.0,206.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1;stroke-dasharray:4 3"/>
+<text x="560.0" y="222.0" text-anchor="middle" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">5 s</text>
+<path d="M215.0,26.0L290.0,26.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M215.0,26.0L220.7,27.9L220.7,24.1Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M290.0,26.0L284.3,24.1L284.3,27.9Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<text x="252.5" y="18.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">LOx lead 0.5 s</text>
+<text x="560.0" y="18.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">cut-off</text>
+<text x="170.0" y="242.0" text-anchor="start" style="fill:var(--ink2,#444);font-size:11.5px;font-weight:400">time from the start of the pressure rise. The steady part is shortened.</text>
+</svg>

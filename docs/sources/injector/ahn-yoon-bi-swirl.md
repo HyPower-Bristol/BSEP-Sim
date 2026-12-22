@@ -1,3 +1,6 @@
+---
+stage: injector
+---
 # Ahn & Lee 2019 and Yoon & Ahn 2018: bi-swirl coaxial cold-flow data
 
 Open-access primaries, copies and text in `data/verification/injector_cfd/papers/` (PDFs as downloaded from the publisher).

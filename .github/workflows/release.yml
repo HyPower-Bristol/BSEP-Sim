@@ -1,0 +1,80 @@
+name: release
+
+# A version tag pushed by a maintainer runs the full test suite, builds the wheel, the demo engine report and the
+# verification registry snapshot, and attaches them to the GitHub release of that tag. A manual run does everything
+# up to the release and keeps the files as a workflow artifact.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      kind: ${{ steps.version.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[ui,dev]" build packaging
+      - name: tag matches pyproject.toml
+        id: version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          kind=$(python tools/release_version.py "$TAG")
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+      - run: python tools/status_table.py --check
+      - name: full test suite, slow tests included
+        run: python -m pytest -q -n auto
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+      - run: python -m build --wheel --outdir release
+      - run: bsep report configs/demo_3kN_40bar.yaml --pdf -o demo_report
+      - run: bsep verify --md release/verification-registry.md
+      - run: |
+          cp demo_report/report.pdf release/demo-engine-report.pdf
+          (cd demo_report && zip -qr ../release/demo-engine-report.zip .)
+          ls -l release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'          # a manual run can also be started on a tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      KIND: ${{ needs.build.outputs.kind }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            flag=""
+            if [ "$KIND" = prerelease ]; then flag="--prerelease"; fi
+            gh release create "$TAG" --verify-tag --generate-notes $flag
+          fi
+          gh release upload "$TAG" release/* --clobber

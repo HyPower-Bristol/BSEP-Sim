@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import functools
 from dataclasses import replace
-from pathlib import Path
+
+from bsep_sim.textio import EXAMPLES
 
 from . import duct_case, fields, manifold_case, plume_case
 from . import openfoam as of
 
 SMALL_SIDE = 7.10e-3           # header side of the smallest demo ring with two ports, 7.052 mm, rounded up to 0.05 mm
-DEMO = Path(__file__).resolve().parents[2] / "configs/demo_3kN_40bar.yaml"
+DEMO = EXAMPLES / "demo_3kN_40bar.yaml"
 
 
 @functools.lru_cache(1)

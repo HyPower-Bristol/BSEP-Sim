@@ -1,0 +1,29 @@
+# Published test, not a design: water-cooled OFHC copper calorimeter of NASA Lewis, LOx/RP-1, short chamber with the uniform injector 1.
+# Masters, Armstrong and Price, NASA TP-2862 (1988), NTRS 19890006608. Comparison: docs/verification/copper-chamber-tests.md
+# From the report: throat 65.9 mm, chamber 122 mm, exit 159 mm, 15 deg cone, 25.4 + 2 cm from injector to throat, Pc 4.29 to 4.35 MPa,
+# O/F 2.39 to 3.01, c* efficiency 99.5 %. O/F here is that of run 28.
+# Not in the report, assumed: both throat radii (1.0 throat radius), convergent angle and chamber arc.
+# No cooling block: the water flow and the passage sizes are not given, so the coolant side cannot be run.
+schema_version: 1
+name: nasa_tp2862_calorimeter
+operating:
+  fuel: RP1
+  pc: 4.29e6
+  of: 2.626
+  eta_cstar: 0.995
+chamber:
+  r_t: 0.03295
+  eps: 5.82
+  contraction: 3.427
+  l_star: 0.852
+  theta_conv_deg: 30.0
+  r_cu_over_rt: 1.0
+  r1_over_rt: 1.0
+  r2_over_rt: 1.0
+  divergent: cone
+  alpha_deg: 15.0
+feed:
+  dp_inj_over_pc_fuel: 0.1      # 0.414 MPa at O/F 2.8 (NASA TM-88805 Table I, same injector)
+  dp_inj_over_pc_ox: 0.3
+  p_fuel_delivery: 9.0e6        # placeholder, the feed is not compared
+  p_ox_delivery: 9.0e6          # placeholder

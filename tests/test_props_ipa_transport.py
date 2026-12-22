@@ -41,6 +41,7 @@ def test_validity_guard():
         tr.conductivity(650.0, 10e6)
 
 
+@pytest.mark.needs_data
 def test_validation_statistics_locked():
     import validate_ipa_transport as v
     s = {(r["property"], r["source"], r["region"]): r for r in v.summary(v.run(write=False))}
@@ -82,6 +83,7 @@ def test_es_guard_and_value():
     assert t.viscosity_es(303.28, 1e5) / 1.7929e-3 - 1 == pytest.approx(-0.012, abs=0.001)
 
 
+@pytest.mark.needs_data
 def test_es_heldout_statistics_locked():
     import numpy as np
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
@@ -115,6 +117,7 @@ def test_gc_conductivity_record_and_equations():
     assert t.conductivity_gc(T, 8e6) == pytest.approx(lam, rel=1e-9)
 
 
+@pytest.mark.needs_data
 def test_gc_conductivity_guard_and_locked_scores():
     t = tr
     with pytest.raises(ValueError):
@@ -130,6 +133,7 @@ def test_gc_conductivity_guard_and_locked_scores():
     assert len(d) == 7 and min(d) == pytest.approx(-0.29, abs=0.01) and max(d) == pytest.approx(4.81, abs=0.01)
 
 
+@pytest.mark.needs_data
 def test_ethanol_cs_conductivity():
     t = tr
     assert t.conductivity_ethanol_cs(293.18, 101325.0) == pytest.approx(0.1336, rel=1e-12)

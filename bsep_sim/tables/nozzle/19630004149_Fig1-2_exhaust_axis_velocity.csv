@@ -1,0 +1,15 @@
+# source: Evans and Sparks, NASA TN D-1275, 1963 (NTRS 19630004149), Figures 1 and 2, printed pp. 16-17: velocity contours in the free exhaust of two LOX/RP-1 engines at sea level
+# quantity: distance from the nozzle exit at which each velocity contour crosses the jet axis. The highest contour of each engine is the exit velocity, its tip is the end of the undiminished core
+# transcription method: contour tips read on the scanned figure against the 50 ft grid, about 2 ft
+# checked against image: yes
+engine,thrust_lbf,exit_diameter_in,exit_velocity_ft_s,velocity_ft_s,distance_ft
+80k,80000,46.1,10500,10500,48
+80k,80000,46.1,10500,2500,73
+80k,80000,46.1,10500,1200,102
+80k,80000,46.1,10500,400,147
+80k,80000,46.1,10500,200,193
+150k,150000,43.14,9700,9700,52.5
+150k,150000,43.14,9700,2000,72
+150k,150000,43.14,9700,1000,105
+150k,150000,43.14,9700,400,147
+150k,150000,43.14,9700,200,194

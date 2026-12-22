@@ -8,7 +8,6 @@ the middle plane, is applied to every plane. Reported per plane: metal area of e
 from __future__ import annotations
 
 import sys
-import warnings
 
 import numpy as np
 import trimesh
@@ -47,7 +46,6 @@ def _rot(m, deg):
 
 
 def compare(mine, ref, zs=(1.03, 7.53, 13.03, 18.53)):
-    warnings.filterwarnings("ignore")
     a, b = trimesh.load(mine), trimesh.load(ref)
     out = dict(volume_mine=float(a.volume), volume_ref=float(b.volume), volume_ratio=float(a.volume / b.volume), planes=[])
     zm = zs[len(zs) // 2]
