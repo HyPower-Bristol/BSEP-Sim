@@ -47,6 +47,7 @@ def density(fluid: str, T: float, p: float) -> float:
     f = fluid.upper()
     if f == "IPA":
         from bsep_sim.props import ipa
+        ipa.check_cold(T)
         return float(ipa.state_Tp(T, p, allow_extrapolation=True).rho)
     if f in ("LOX", "O2", "OXYGEN"):
         from bsep_sim.props import oxygen

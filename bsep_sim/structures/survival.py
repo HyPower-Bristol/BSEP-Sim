@@ -409,7 +409,7 @@ def trapped_liquid(res, secs, P, p_amb, targets):
     cp_w, rho_w = lm.thermal_mass(res.config.liner)
     rows = []
     for s in secs:
-        if not 280.0 <= s.Tb < 600.0:
+        if not ipa.T_COLD <= s.Tb < 600.0:
             continue
         st = ipa.state_Tp(s.Tb, s.pc)
         T2 = equalised_temperature(s, cp_w, rho_w, s.Tb, st.cp, st.rho)

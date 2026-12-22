@@ -457,6 +457,7 @@ class IPACoolant(ModuleRefPickle):
 
     def state_Tp(self, T, p):
         ipa = self._ipa
+        ipa.check_cold(T)
         if not (ipa.T_MIN <= T <= ipa.T_MAX) or p > ipa.P_MAX:
             self.extrapolated_calls += 1
         r = self._rho(T, p)

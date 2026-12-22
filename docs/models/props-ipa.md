@@ -40,7 +40,22 @@ $$a^R(T,\rho) = a^R_{PR}\!\left(\frac{T}{\theta(T,\rho)},\ \rho\,\phi(T,\rho)\ri
 - `density(T, p)` brackets every root on a 600-point density grid. It keeps the mechanically stable roots and returns the one with the lowest Gibbs energy, unless `phase=` is given.
 - `saturation(T)` solves equal pressure and Gibbs energy by Newton iteration in $(\ln\rho_l, \ln\rho_v)$. It starts from the paper's ancillary Eqs. 48-49 (Table 11), and above 470 K it uses temperature continuation.
 
-**Validity** (paper s6.2): 280-600 K, $p \le$ 50 MPa. The authors do not recommend the EOS close to the critical point. The EOS critical point is 508.52 K, 4.746 MPa, 230.65 kg/m³. Outside this range every public function raises unless `allow_extrapolation=True`, and `saturation()` refuses to run within 1.5 K of $T_c$.
+**Validity** (paper s6.2): 280-600 K, $p \le$ 50 MPa. The authors do not recommend the EOS close to the critical point. The EOS critical point is 508.52 K, 4.746 MPa, 230.65 kg/m³. Outside 278.15-600 K and above 50 MPa every public function raises unless `allow_extrapolation=True`, and `saturation()` refuses to run within 1.5 K of $T_c$.
+
+<a id="cold-ipa"></a>
+
+**Below 280 K.** The module runs down to 278.15 K (5 °C) and refuses anything colder with a message that says so. That is the lowest temperature with a measured liquid density held here, so the gain is 2 K and no more. The same equation is used, so there is no step at 280 K.
+
+| Property | Lowest measurement held | Model against it |
+|---|---|---|
+| Density | 278.15 K, 797.37 kg/m³ at 0.1 MPa (Kerscher et al. 2024) | 798.37 kg/m³, +0.13 % |
+| Viscosity | 273.15 K, 4.625 mPa s (Kerscher et al. 2024) | +7.9 % |
+| Heat capacity | 313.15 K (Gomez-Alvarez et al. 2013) | none held below, UNVALIDATED |
+| Thermal conductivity | 293.18 K (Ogiwara et al. 1982) | none held below, UNVALIDATED |
+
+- A result with IPA between 278.15 and 280 K carries the flag "IPA below 280 K" with these figures. This covers `bsep run`, fire, plan, envelope and the app.
+- Colder fuel needs measured density, heat capacity, viscosity and conductivity from about 255 K. None is held here yet (#268).
+- Before this limit the app ran a cooling jacket at any inlet temperature on the extrapolated equation, without saying so. `bsep fire` refused everything below 280 K.
 
 ## Verification: implementation against the paper's own computed tables
 

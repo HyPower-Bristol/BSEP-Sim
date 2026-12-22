@@ -76,7 +76,7 @@ def _table_row(args):
 
 
 class IPATableWide:
-    """regen.IPACoolant tabulated on a 5 K x 5 bar grid, 280-600 K and 10-150 bar (the optimiser's IPATableCoolant
+    """regen.IPACoolant tabulated on a 5 K x 5 bar grid, 280-600 K and 10-150 bar, with one more row at 278.15 K, the end of the held data (the optimiser's IPATableCoolant
     starts at 50 bar, above a test-day jacket at low Pc). Below the critical pressure only the liquid is tabulated:
     a bulk state at or above saturation raises 'two-phase' (the march reports it as infeasible: boiling is not
     modelled); wall states above saturation are clamped to the last liquid state (Dittus-Boelter does not use them).
@@ -87,6 +87,7 @@ class IPATableWide:
     _K = ("rho", "h", "cp", "mu", "k")
     _A = None
     _TSAT = None
+    _COLD = None                    # the row at ipa.T_COLD, kept apart so that nothing from 280 K up changes
 
     def __init__(self):
         if IPATableWide._A is None:
@@ -109,6 +110,19 @@ class IPATableWide:
         np.savez(f, A=A, T=cls.T, P=cls.P, tsat=tsat)
         cls._A, cls._TSAT = A, tsat
 
+    def _cold(self, p):
+        """Row of the table at the lowest temperature held (props/ipa.py T_COLD), at pressure p."""
+        from bsep_sim.props import ipa
+        if IPATableWide._COLD is None:
+            f = CACHE_DIR / "ipa_table_wide_cold_v1.npy"
+            if f.exists():
+                IPATableWide._COLD = np.load(f)
+            else:
+                IPATableWide._COLD = np.array([_table_row((float(q), np.array([ipa.T_COLD]), math.inf))[0] for q in self.P])
+                CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                np.save(f, IPATableWide._COLD)
+        return np.array([np.interp(p, self.P, self._COLD[:, i]) for i in range(len(self._K))])
+
     def _iso(self, p):
         if not self.P[0] <= p <= self.P[-1]:
             raise ValueError(f"IPA table covers {self.P[0] / 1e5:g}-{self.P[-1] / 1e5:g} bar, got {p / 1e5:.1f} bar")
@@ -120,7 +134,10 @@ class IPATableWide:
     def _state(self, T, p, B):
         from bsep_sim.heat.regen import SimpleState
         if T < self.T[0]:
-            raise ValueError(f"IPA table starts at {self.T[0]:g} K, got {T:.1f} K")
+            from bsep_sim.props import ipa
+            ipa.check_cold(T)
+            b = (T - ipa.T_COLD) / (self.T[0] - ipa.T_COLD)
+            return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * self._cold(p) + b * B[0]))))
         j = min(int((T - self.T[0]) // 5.0), len(self.T) - 2)
         b = min((T - self.T[j]) / 5.0, 1.0)
         return SimpleState(T=T, p=p, **dict(zip(self._K, map(float, (1 - b) * B[j] + b * B[j + 1]))))
@@ -134,6 +151,10 @@ class IPATableWide:
         if h > B[-1, 1]:
             raise ValueError("two-phase: coolant enthalpy beyond the liquid range of the IPA table")
         T = float(np.interp(h, B[:, 1], self.T))
+        if h < B[0, 1]:
+            from bsep_sim.props import ipa
+            c = self._cold(p)[1]
+            T = ipa.T_COLD + (h - c) / (B[0, 1] - c) * (self.T[0] - ipa.T_COLD)
         if T >= ts - 0.3:
             raise ValueError(f"two-phase: bulk IPA reached saturation ({ts:.1f} K at {p / 1e5:.1f} bar)")
         return self._state(T, p, B)
@@ -1243,7 +1264,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     measured = bool(hw.as_built.jacket_dp) and ctx.cooled and not ctx.water          # dp_factor() already carries the jacket drop to the measured one
     low = [] if measured else an.jacket_dp_notes(res)
     q["soot"] = float(an.soot_layer(res.config))
-    pred.flags += [f for f in res.flags if f.startswith(an.SOOT)] + low + [f for f in ctx.flags if f not in pred.flags]          # the measured jacket drop is noted on first use, after the flags were copied
+    pred.flags += [f for f in res.flags if f.startswith((an.SOOT, an.COLD_IPA))] + low + [f for f in ctx.flags if f not in pred.flags]          # the measured jacket drop is noted on first use, after the flags were copied
     for side, v in (("fuel", fuel_sup), ("ox", ox_sup)):
         q[f"p_{side}_req_worst"] = None if v is None else v + (sm.get(f"{side}_jacket_dp_add_max", 0.0) if low else 0.0)
     if low:

@@ -74,7 +74,7 @@ The pass criterion (±0.5 s) was set in the internal survey before this code exi
 
 ## Limits
 
-The module raises outside the property layers' validity: IPA 280-600 K up to 50 MPa, and LOx up to 300 K and 80 MPa.
+The module raises outside the property layers' validity: IPA 278.15-600 K up to 50 MPa (flagged below 280 K), and LOx up to 300 K and 80 MPa.
 
 Not modelled:
 - non-ideal-gas effects on the products;

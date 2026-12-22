@@ -38,7 +38,7 @@ The demo engine without its cooling jacket, fixed hardware, 60 bar fuel and 50 b
 
 With the cooling jacket the injector sees the heated fuel. BSEP-Sim then gives +0.64 % fuel flow and -0.60 % O/F for the same change. The hand calculation does not cover that case.
 
-**IPA at 5 C does not run.** The IPA property model is valid from 280 K, which is 7 C, and stops with an error below it. At 278 K it would be 0.12 % above the measured density of 797.37 kg/m³, the same error as at 283 K and 293 K.
+**IPA at 5 C is the coldest that runs.** The equation of state is stated from 280 K, which is 7 C. The property model runs to 278.15 K, where the coldest measured density is held, flags a result below 280 K and [refuses anything colder](props-ipa.md#cold-ipa). At 278.15 K it is 0.13 % above the measured density of 797.37 kg/m³, the same error as at 283 K and 293 K.
 
 ## Reported c* efficiency
 

@@ -158,7 +158,7 @@ Every Test result carries a hand check built from numbers printed in the result:
 
 - The wall model is 1-D. TC-A's 2-D section runs 27 K hotter at the hot spot at 60 bar. `Limits.wall_2d_offset` takes it, default 0.
 - The fuel is run through CEA at its supply temperature (the design analyses' convention), not at the jacket-outlet enthalpy.
-- The IPA table covers 280-600 K and 10-150 bar, liquid only below the critical pressure; the coolant leaving above 600 K, or reaching saturation, is infeasible, and within 5 K of saturation the table is coarse.
+- The IPA table covers 278.15-600 K and 10-150 bar. A fire with fuel [below 280 K](props-ipa.md#cold-ipa) is flagged, and one below 278.15 K (5 °C) is refused. It holds liquid only below the critical pressure; the coolant leaving above 600 K, or reaching saturation, is infeasible, and within 5 K of saturation the table is coarse.
 - Jacket headers and manifolds are in the hot prediction only if the config has a manifold block; the cold-flow dP has none.
 - Chug: the unconditional criterion needs no dead time; otherwise only the Matthews LOX/ethanol lag (21-41 bar) is held, so most points read "unvalidated". Side load is UNVALIDATED for small engines.
 - A fixed number of start-up cases is not mapped: `startup=True` runs the transient for the fire itself (slow, IPA single-pass hardware with a closeout thickness only).

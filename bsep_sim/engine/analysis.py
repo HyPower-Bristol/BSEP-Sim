@@ -171,6 +171,7 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     if not gas_scale > 0:
         raise ValueError(f"gas_scale must be > 0, got {gas_scale}")
     o, c = cfg.operating, cfg.chamber
+    cold = _cold_ipa(cfg)
     perf = cea.performance(o.pc, o.of, c.eps, o.ipa_dfh_source, frozen=o.frozen, p_amb_pa=o.p_amb, fuel_T=o.fuel_T,
                            **o.prop)
     if not (math.isfinite(perf.tc) and perf.tc >= MIN_FLAME_T):
@@ -202,6 +203,8 @@ def analyze(cfg: EngineConfig, run_regen: bool = True, gas_scale: float = 1.0, i
     mf, mo = mdot / (1 + o.of), mdot * o.of / (1 + o.of)
     res = EngineResult(cfg, perf, cstar, isp_sl, isp_sl * G0 / cstar, mdot, mf, mo, thrust, con)
     res.gas_scale, res.ipa_table = gas_scale, ipa_table
+    if cold:
+        res.flags.append(cold)
     if gas_scale != 1.0:
         res.flags.append(f"GAS SIDE SCALED x{gas_scale:.4g} on the Bartz constant: residual-band evaluation only; "
                          "excluded from design values")
@@ -467,6 +470,19 @@ def _coolant_reynolds(res):
                          f"the Reynolds number falls to {re:.0f}, below the {lim:.0f} that {name} is for" + (", and the flow is laminar there" if re < RE_LAMINAR else "")
                          + ". The coefficient and the wall and coolant temperatures there are not supported"
                          + ("; the hottest point of the wall is one of these stations" if hot_low and hot[0] == k else ""))
+
+
+COLD_IPA = "IPA below 280 K"
+
+
+def _cold_ipa(cfg):
+    """COLD_NOTE when the design uses IPA below the stated range of its equation of state, else None. Refuses IPA colder than the held data."""
+    from bsep_sim.props import ipa
+    T = [cfg.operating.fuel_T] if cfg.operating.fuel == "IPA" else []
+    T += [k.T_in for k in cfg.cooling or [] if k.coolant == "IPA"]
+    for t in T:
+        ipa.check_cold(t)
+    return ipa.COLD_NOTE if any(t < ipa.T_MIN for t in T) else None
 
 
 # Gas side with a soot layer against six runs of the water-cooled LOX/RP-1 calorimeter of NASA TP-2862 (branch feat/copper-chamber-tests): docs/models/heat-gas-side.md
@@ -1564,7 +1580,7 @@ def throttle_map(cfg: EngineConfig, pcs, workers=None) -> list[dict]:
             fl.append("SEPARATED (Schmucker)")
         elif "pe_over_psep" in s and s["pe_over_psep"] < 1.2:
             fl.append("exit wall pressure within 20 % of the separation pressure (SP-8120 sec 3.1.2.1.3 margin rule)")
-        fl += [f for f in out.flags if f.startswith((SOOT, "FEED", JACKET_DP_LOW, "STRUCTURES: min", "STRUCTURES: hot-face", "NOZZLE"))]
+        fl += [f for f in out.flags if f.startswith((COLD_IPA, SOOT, "FEED", JACKET_DP_LOW, "STRUCTURES: min", "STRUCTURES: hot-face", "NOZZLE"))]
         row["flags"] = "; ".join(fl)
         rows.append(row)
     return rows
