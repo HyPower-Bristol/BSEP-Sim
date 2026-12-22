@@ -43,7 +43,7 @@ p = p_amb + m gamma (Γ c*)² / V
 because R T = (Γ c*)² at constant pressure and a perfect gas is gamma times hotter at constant volume. It is an upper bound: liquid that has not evaporated burns
 slowly and gas leaves through the throat. It covers the moment of ignition only: a surplus of one propellant burns later with what follows, and is flagged with its mass.
 
-The screen runs only when the igniter time, a delay above 0 and the volume after the pipes of both sides are entered. Without them the result says that it was not run.
+The screen runs only when the igniter time, a delay above 0 and the volume after the pipes of both sides are entered, and the engine lights within the run. Otherwise the result says that it was not run.
 A delay of 0 would find nothing to burn. The mass that gives the steady p_c by this equation is shown beside it. A bound above the steady p_c is flagged. No published
 limit on the collected mass is applied.
 

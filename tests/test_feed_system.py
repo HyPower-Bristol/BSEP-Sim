@@ -364,3 +364,27 @@ def test_blank_and_ideal_inputs_are_listed():
     t = " ".join(S.not_checked(FeedSystem(**e)))
     for w in ("no pressurant bottle", "every drop", "dp_min 0", "no droop", "no bore change part"):
         assert w in t
+
+
+@pytest.mark.slow
+def test_a_venturi_that_does_not_hold_the_flow_is_flagged(demo):
+    def run(d, p):
+        e = copy.deepcopy(EXAMPLE)
+        e["ox"]["tank"]["p"] = p
+        e["ox"]["line"][-1] = dict(kind="venturi", d_throat=d, cd=0.95)
+        o = S.size(demo[0], FeedSystem(**e))
+        return o["sides"]["ox"]["venturis"][0], [f for f in o["flags"] if "venturi does not" in f]
+    for d in (4.2e-3, 8.5e-3):
+        v, f = run(d, 57.5 * BAR)
+        assert not v["cavitating"] and len(f) == 1 and "does not cavitate" in f[0]
+    v, f = run(4.2e-3, 80 * BAR)                                                   # low outlet pressure, throat far too wide
+    assert v["ratio"] < v["recovery"] and not v["cavitating"] and "does not hold the design flow" in f[0]
+    v, f = run(v["throat_for_design"], 80 * BAR)
+    assert v["cavitating"] and not f
+
+
+@pytest.mark.slow
+def test_a_burn_without_a_bottle_says_so(demo):
+    e = copy.deepcopy(EXAMPLE)
+    e["bottle"] = None
+    assert any("no pressurant bottle" in f for f in S.burn(demo[1], FeedSystem(**e), 1.0, 10).flags)
