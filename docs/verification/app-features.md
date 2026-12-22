@@ -19,6 +19,7 @@ The other side of each comparison is worked out in the test from a published con
 | W18 Feed pressure steps | Sum by hand from the feed block. The page code runs in node | exact |
 | W19 Isp losses | Sum by hand. The page code runs in node | exact |
 | W25 Stability map | Gains of NASA TN D-3080 with raw CEA, acoustic modes from the zeros of the Bessel derivative | 1 to 2 % gains, 0.1 % modes, 0.5 % sound speed |
+| W16 Throttle chart | Thrust, flow and Isp of a fixed nozzle at five chamber pressures from raw CEA. Separated or not, from Schmucker's formula at the CEA exit Mach number. The separation margin in the chart is defined in another way and was not compared | 0.3 % flow, 0.5 % thrust and Isp, same verdict |
 | X01 Units | Definitions of the pound, inch, pound-force and psi (NIST SP 811). The page code runs in node | 1e-6 |
 | X03 Save and load | Every entry of the release 0.1.0-alpha.1 files is read back as written (`tests/test_schema.py`) | exact |
 | X07 Undo and redo | 600 random steps against a plain list of states. The page code runs in node | exact |
@@ -30,11 +31,19 @@ The other side of each comparison is worked out in the test from a published con
 |---|---|---|
 | M08 Match a measured fire | The same made-up record | The fuel injector CdA comes back as 1.114 for a true 1.080. `compare_fire` takes the fuel density at the coolant outlet temperature it predicted before the heat load was inferred, and not at the measured one. The c* efficiency, oxidiser CdA and heat load come back right |
 | T10 Other propellant temperatures, gaseous fuel | Raw CEA and CoolProp in two orifice equations and the throat equation, methane gas at 298 K | The injector density of an uncooled engine's fuel is taken at 40 bar, whatever the supply pressure. The fuel flow of methane gas is 5 % low at 45 bar supply, 17 % low at 60 bar and 4 % high at 36 bar. Liquid propellants agree within 1 % between 90 and 110 K of oxidiser and 100 and 112 K of fuel |
+| T05 Test plan, a cold fuel with no temperature given | Raw CEA, the throat equation and one orifice equation for each propellant, liquid methane at 111.6 K | A fire without a fuel temperature takes 293.15 K, whatever the design file says. The plan asks for a fuel supply of 106 bar(g), and the hand calculation gives 32. With the temperature given, flows agree within 0.3 % and supply pressures within 1 % |
+| W32 Data table as CSV, column names | The saved text, read by another CSV reader | A column name with a comma, such as `x, mm`, is not in quotes. The header then has one name more than the rows have cells, and the names shift. The numbers, texts and empty cells of the rows come back right |
 
 ## In part
 
 X10 Export: the contour in CSV and DXF, the channel table and the design file agree. The report files, STEP and RPA inputs were not compared.
 
+T05 Test plan: what to set was compared for two fires. The expected sensor ranges, the abort rules and the time traces were not.
+
 ## Not compared yet
 
-T05, T16, M04, M05, W02 to W12, W14 to W16, W21, W27, W29 to W32, W37, X13, X15, X22, K05 and K06.
+T16, M04, M05, W02 to W12, W14, W15, W21, W27, W29 to W31, W37, X22, K05 and K06.
+
+## Found on the way
+
+An engine file with `operating.ox_T` for LOX and no `operating.ox_p` passes `bsep check`, and `bsep run` then stops with a Python error.

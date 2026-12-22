@@ -448,3 +448,79 @@ def test_X17_live_result_against_the_full_property_model():
         assert live["T_wg_max"] == pytest.approx(full["T_wg_max"], abs=0.5) and live["fuel_p_margin"] == pytest.approx(full["fuel_p_margin"], abs=2e3)
         seen.append(round(live["T_wg_max"], 3))
     assert len(set(seen)) == len(seen)                                                # every one of the inputs moves the live result
+
+
+# ---------- charts and tables ----------
+def test_W16_throttle_chart_against_raw_cea():
+    """The same throat and nozzle at other chamber pressures: thrust, flow and Isp from raw CEA, and separation from Schmucker's printed
+    formula, p_sep / p_amb = (1.88 M - 1)^-0.64, at the exit Mach number of CEA."""
+    from bsep_sim.engine import analysis as an
+    cfg = methane(operating__fuel_T=298.15)                      # the state of the GCH4 card
+    r_t = an.analyze(cfg, run_regen=False).contour.r_t
+    of, eps, eta = cfg.operating.of, cfg.chamber.eps, cfg.operating.eta_cstar
+    pcs = [9e5, 18e5, 24e5, 30e5, 36e5]
+    rows = an.throttle_map(cfg, pcs, workers=1)
+    c = _cea()
+    for pc, r in zip(pcs, rows):
+        want = _raw(pc, of, eps, r_t, eta)
+        assert r["pc_bar"] == pytest.approx(pc / BAR) and r["mdot"] == pytest.approx(want["mdot"], rel=3e-3)
+        assert r["thrust_sl_ideal_N"] == pytest.approx(want["thrust"], rel=5e-3)
+        assert r["isp_sl_ideal"] == pytest.approx(want["thrust"] / want["mdot"] / G0, rel=5e-3)
+        mach = c.get_MachNumber(Pc=pc / PSI, MR=of, eps=eps)
+        margin = want["pe"] / (ATM * (1.88 * mach - 1) ** -0.64)
+        # the margin in the chart takes p_sep where the flow would separate, not at the exit, so only the verdict is compared
+        assert abs(margin - 1) > 0.15 and bool(r["nozzle_separated"]) == (margin < 1)
+    assert rows[0]["nozzle_separated"] and not rows[-1]["nozzle_separated"]
+
+
+def _t05(**temperatures):
+    """What to set for two fires, from the throat equation with raw CEA and one orifice equation for each propellant."""
+    import CoolProp.CoolProp as CP
+    hw = freeze(methane(operating__fuel_T=111.6))          # both liquid at the boiling point, as on their CEA cards
+    At, eta = math.pi * hw.r_t ** 2, 0.93
+    want = [(28e5, 2.8, 4.0), (22e5, 3.2, 6.0)]
+    plan = od.plan_fires(hw, [od.FireSetting(pc=p, of=m, eta_cstar=eta, burn=b, **temperatures) for p, m, b in want], spread={"published": 1.0}, workers=1)
+    for (pc, of, burn), r in zip(want, plan.rows()):
+        mdot = pc * At / (_cea("CH4").get_Cstar(Pc=pc / PSI, MR=of) * 0.3048 * eta)
+        assert (r["pc_bar"], r["of"], r["burn_s"]) == pytest.approx((pc / BAR, of, burn))
+        assert (r["mdot_ox"], r["mdot_fuel"]) == pytest.approx((mdot * of / (1 + of), mdot / (1 + of)), rel=3e-3)
+        for key, m, cda, k, fluid, T in (("p_ox_set_barg", r["mdot_ox"], hw.cda_ox.value, hw.k_lines_ox, "Oxygen", 90.17),
+                                         ("p_fuel_set_barg", r["mdot_fuel"], hw.cda_fuel.value, hw.k_lines_fuel, "Methane", 111.6)):
+            rho = CP.PropsSI("D", "T", T, "P", 40e5, fluid)
+            assert r[key] == pytest.approx((pc + (m / cda) ** 2 / (2 * rho) + k * m ** 2 / rho - ATM) / BAR, rel=0.01)
+
+
+def test_T05_plan_gives_the_flows_and_supply_pressures_of_two_orifices():
+    """The time traces of the plan are not covered."""
+    _t05(fuel_T=111.6)
+
+
+@pytest.mark.xfail(strict=True, reason="FAILED comparison: without a fuel temperature a fire takes 293.15 K (FireSetting.fuel_T) and not the "
+                                       "111.6 K of the design, so liquid methane is taken as a gas")
+def test_T05_plan_of_a_cold_fuel_with_no_temperature_given():
+    _t05()
+
+
+def _page_csv(head, rows):
+    core = (WEB / "js/core.js").read_text(encoding="utf-8")
+    line = next(x for x in core.splitlines() if x.startswith("const csvOf"))
+    text = node(f"const isNum = v => typeof v === 'number' && isFinite(v); {line}; console.log(JSON.stringify(csvOf({json.dumps(head)}, {json.dumps(rows)})))")
+    import csv
+    return list(csv.reader(text.splitlines()))
+
+
+@needs_node
+def test_W32_csv_download_is_read_back_as_the_table():
+    """The text that the page saves, read by another CSV reader: numbers in full, text with commas and quotes, empty cells."""
+    rows = [["liner, hot", 0.1234567890123, None], ['the "short" one', -1.5e-7, 3]]
+    got = _page_csv(["name", "x_mm", "n"], rows)
+    assert got[0] == ["name", "x_mm", "n"]
+    assert [[r[0], float(r[1]), r[2]] for r in got[1:]] == [["liner, hot", 0.1234567890123, ""], ['the "short" one', -1.5e-7, "3"]]
+
+
+@needs_node
+@pytest.mark.xfail(strict=True, reason="FAILED comparison: a column name with a comma, such as 'x, mm' of the figures, is not quoted by csvOf "
+                                       "(web/js/core.js), so the header has one name more than the rows have cells")
+def test_W32_column_names_with_a_comma():
+    got = _page_csv(["series", "x, mm", "value"], [["hot wall", 1.0, 900.0]])
+    assert got[0] == ["series", "x, mm", "value"] and len(got[1]) == 3
