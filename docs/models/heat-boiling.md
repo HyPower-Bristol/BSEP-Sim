@@ -1,32 +1,79 @@
-# Subcooled boiling and critical heat flux (alcohol coolants)
+---
+stage: cooling
+facts:
+  Predicts: The heat flux at which boiling coolant stops wetting the wall, and the margin to it at every station
+  features: [H12]
+  Known error: Within ±20 % on 92 % of the data it was fitted to. No other alcohol data are held to test it
+  Not covered: UNVALIDATED for IPA. It uses ethanol data
+  Used in: "[Cooling stage](../guide/cooling.md), [test mode](test-day.md). It runs only where the jacket is below the critical pressure"
+  Code: "`bsep_sim/heat/boiling.py`, tests in `tests/test_heat_boiling.py`"
+---
+# Boiling and critical heat flux
 
-Status: **in-sample only.** The correlation is scored against its own data. No held-out alcohol CHF data are held.
+A coolant below its critical pressure can boil at the wall. A little boiling cools well. Above a certain heat flux the bubbles join into a film of vapour, the liquid no longer touches the wall, and the wall temperature jumps. That heat flux is the critical heat flux. A cooled chamber that reaches it burns through.
 
-Code: `bsep_sim/heat/boiling.py`. Engine screen: `_screen_ipa` in `bsep_sim/engine/analysis.py`.
+IPA cannot boil above 47.6 bar, so a jacket kept above that pressure is safe from this failure.
 
-## Source
+<a id="source"></a>
+## Equations
 
-Meyer, Linne and Rousar 1998 (NASA TM-1998-206612 / AIAA-98-1055) measured CHF in electrically heated 304 SS tubes (ID 0.093 in). The fluid was SDA-3C ethanol: 95 wt% ethanol, 5 wt% IPA, about 0.5 % water. The equations below were checked against the page images (printed p. 5 and p. 8):
+[@meyer1998forced] measured the critical heat flux of ethanol in heated steel tubes and fitted
 
-- Eq 1: CHF(200 psia) = 0.1003 + 0.05264 √(V ΔT_sub), with CHF in Btu/in² s and V ΔT_sub in °F ft/s.
-- Eq 2: F_p = CHF(P)/CHF(200) = 1.17 − 8.56×10⁻⁴ P, with P in psia.
-- Eq 3: CHF = CHF(200) · F_p.
+\[
+q_{200} = 0.1003 + 0.05264 \sqrt{V \, \Delta T_{sub}} \tag{1}
+\]
 
-The authors say Eq 1 fits the near-200 psia data within ±20 %, and that Eq 3 brings "nearly all" the data within ±20 %. They also say the pressure factor may not hold over the whole range tested.
+\[
+q_{crit} = q_{200} \left( 1.17 - 8.56 \times 10^{-4} \, p \right) \tag{2}
+\]
 
-Data span (Table III): 144-703 psia, 9.7-76.7 ft/s, V ΔT_sub 667-24230 °F ft/s. The function raises outside this span unless `allow_extrapolation=True`.
+| Symbol | Meaning | Unit in Eqs. (1) and (2) | Source of the value |
+|---|---|---|---|
+| \(q_{crit}\) | critical heat flux | Btu/(in² s) | result, converted to W/m² by the code |
+| \(q_{200}\) | the same at 200 psia | Btu/(in² s) | Eq. (1) |
+| \(V\) | coolant speed | ft/s | cooling march |
+| \(\Delta T_{sub}\) | boiling temperature less coolant temperature | °F | [IPA properties](props-ipa.md) |
+| \(p\) | coolant pressure | psia | cooling march |
 
-## Scoring (in-sample)
+The margin is \(q_{crit}/q\), where \(q\) is the heat flux into the coolant through the channel floor and ribs. It is worked out wherever the wall is hotter than the boiling temperature and the coolant is not yet boiling.
 
-All 38 Table III rows were scored using the printed V ΔT_sub column:
+## Assumptions and valid range
 
-- AAD 9.5 %, bias +1.4 %, range −30.2 to +30.9 %.
-- 92 % of rows fall within ±20 % (`tests/test_heat_boiling.py`).
+| Limit | Value |
+|---|---|
+| Fluid | 95 % ethanol with 5 % IPA. Used here for IPA on the assumption that the two behave alike |
+| Pressure | 10 to 48 bar |
+| Speed | 3.0 to 23.4 m/s |
+| \(V \Delta T_{sub}\) | 667 to 24,230 °F ft/s |
+| Tube | 2.4 mm bore, heated evenly all round. A cooling channel is heated from one side |
 
-Some printed V ΔT_sub values do not equal V (T_sat − T_bulk) from the table's own columns (test 4: 796 printed, 369 recomputed). The source footnote says that p, T_bulk, V and T_sat are taken at the transition location. Design use computes V ΔT_sub from the local state.
+Outside these limits the function stops with an error unless `allow_extrapolation=True`. The authors say that the pressure correction may not hold over their whole range.
 
-## Use for IPA
+## Use in the software
 
-Using this for IPA rests on using ethanol as a proxy for IPA. The test fluid itself contained 5 % IPA. The correlation applies only below the IPA critical pressure (47.64 bar). Above it, the engine screen reports "no boiling" and the near-critical screen applies instead.
+`bsep run` adds the smallest margin along the jacket, and a warning if it is below 1. The demo engine at 40 bar runs above the critical pressure, so no margin is given. At 35 bar the margin is 0.63, and [test mode](test-day.md#envelope) fails that setting.
 
-The engine screen compares the coolant-side heat flux (channel floor plus fins) with CHF wherever T_wc > T_sat(p) and the bulk is subcooled, and reports the minimum CHF/q.
+Above the critical pressure a different change can make the coolant worse at taking heat. The [near-critical screen](heat-coolant-oxygen.md#near-critical-screening) covers it.
+
+<a id="scoring-in-sample"></a>
+<a id="use-for-ipa"></a>
+## Verification
+
+All 38 rows of the authors' table were worked out again from their printed values of \(V \Delta T_{sub}\).
+
+| | Result | Stated by the authors |
+|---|---|---|
+| Mean absolute error | 9.5 % | |
+| Mean error | +1.4 % | |
+| Range | −30 to +31 % | |
+| Within ±20 % | 92 % of rows | "nearly all" |
+
+These are the data that the equations were fitted to, so this shows that they were entered correctly. Some printed values of \(V \Delta T_{sub}\) do not match the other columns of the same row. In one test the table gives 796 and the columns give 369.
+
+## Validation
+
+None. No separate data for the critical heat flux of an alcohol are held.
+
+## References
+
+<!-- references -->

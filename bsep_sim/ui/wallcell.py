@@ -107,8 +107,8 @@ def stress_fields(m, T1, E, nu, eth, w, b, t, h, dp):
 def solve_station(res, x_mm, channels_shown=3, closeout=None):
     """Worker: 2-D temperature (and stress where the liner's data allow) at the circuit-0 station nearest x_mm [mm from the throat].
     Returns picklable data including the rendered PNG."""
-    import warnings
-    warnings.filterwarnings("ignore")
+    from bsep_sim import quiet
+    quiet.known()
     if res.regen is None or getattr(res, "gas", None) is None:
         raise ValueError("no cooling result: add a cooling circuit and analyse first")
     w2, _ = _tools()
@@ -121,7 +121,7 @@ def solve_station(res, x_mm, channels_shown=3, closeout=None):
     s = res.config.structures
     if closeout is None:
         closeout = s.closeout_thickness if s is not None and s.closeout_thickness else w2.CLOSEOUT
-    out, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout)
+    out, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, float(res.contour.radius(x)), psi=float(st["psi_floor"][i]))
     d = dict(x_mm=x * 1e3, w=w, b=b, t=t, h=h, closeout=closeout, pitch=w + b, march_T_wg=float(st["T_wg"][i]),
              march_T_wc=float(st["T_wc"][i]), march_q=float(st["q"][i]), T_b=Tb, p_cool=pc, fe=out,
              closeout_assumed=not (s is not None and s.closeout_thickness))

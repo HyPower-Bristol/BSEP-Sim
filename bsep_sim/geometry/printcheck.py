@@ -66,7 +66,7 @@ def outline(pts, corners, rad, nseg=10, narc=7):
     return np.concatenate(out, axis=1)
 
 
-def section_polygon(w, h, g1, g2, f, apex, shape, lean_type=1):
+def section_polygon(w, h, g1, g2, f, apex, shape):
     """Polygon vertices (N, K, 2) of the section normal to the channel: n across (roof side at low n), d up from the liner floor.
     Gable: (a/2, 0), (w, 0), (w, h), (a/2, h), apex (-a/2, f h). Parallelogram: both walls lean by s = h tan g toward -n (lean 1) or +n (lean 2)."""
     z = np.zeros_like(w)

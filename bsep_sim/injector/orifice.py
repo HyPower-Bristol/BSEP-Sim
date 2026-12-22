@@ -17,12 +17,20 @@ def _fuel_density(res, T, p):
     o = res.config.operating
     if o.fuel_water:
         raise ValueError("orifice sizing needs the fuel density: no honest density for water blends (docs/models/propellants.md)")
+    if o.fuel == "USER":
+        return _user_density(o.user_fuel, "user_fuel")
     if o.fuel == "IPA":
         from bsep_sim.heat.regen import IPACoolant
         return float(IPACoolant().state_Tp(T, p).rho)
     import CoolProp.CoolProp as CP
     from bsep_sim.props.fluids import COOLPROP
     return float(CP.PropsSI("D", "T", T, "P", p, COOLPROP[o.fuel]))
+
+
+def _user_density(u, name):
+    if u.density is None:
+        raise ValueError(f"orifice sizing needs the density of {u.name}: set operating.{name}.density")
+    return float(u.density)
 
 
 def size(res):
@@ -76,11 +84,11 @@ def size(res):
     else:
         from bsep_sim.props import oxygen
         T1 = o.ox_T or T_LOX_CEA
-        rho_o = float(oxygen.state_Tp(T1, p1o, allow_extrapolation=True).rho)
+        rho_o = _user_density(o.user_oxidizer, "user_oxidizer") if o.oxidizer == "USER" else float(oxygen.state_Tp(T1, p1o, allow_extrapolation=True).rho)
         G_o = math.sqrt(2 * rho_o * dpo)
         A_o = res.mdot_ox / (oi.cd_ox * G_o)
         d_o = math.sqrt(4 * A_o / (oi.n_holes_ox * math.pi))
-        label = f"LOx (incompressible, T {T1:.1f} K)"
+        label = f"{o.user_oxidizer.name if o.oxidizer == 'USER' else 'LOx'} (incompressible, T {T1:.1f} K)"
     elements.append(dict(circuit=label, n_holes=oi.n_holes_ox, d_hole_mm=d_o * 1e3, A_total_mm2=A_o * 1e6, Cd=oi.cd_ox,
                          G_kg_m2s=G_o, dp_design_bar=dpo / 1e5, p_inlet_bar=p1o / 1e5, mdot=res.mdot_ox, rho=rho_o,
                          L_over_D_note="not modelled"))

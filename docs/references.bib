@@ -634,7 +634,7 @@
   year = {2021},
   doi = {10.1061/(ASCE)AS.1943-5525.0001331},
   note = {verified: doi},
-  annote = {[abstract only] reference text via SciPy 2022 paper; ASCE paywalled},
+  annote = {[abstract only] reference text via SciPy 2022 paper; ASCE paywalled. Equations of Motion v0 documentation, docs.rocketpy.org: variable-mass 6-DOF terms (jet damping, Coriolis) used as the cross-check for the derivation in docs/models/flight.md; the documentation page has a thrust-sign inconsistency.},
   oldkeys = {ceotto2021rocketpy}
 }
 
@@ -945,7 +945,7 @@
   doi = {10.1016/0735-1933(85)90003-x},
   url = {https://doi.org/10.1016/0735-1933(85)90003-x},
   note = {verified: doi [Crossref 10.1016/0735-1933(85)90003-X: title and authors agree; this DOI is the 1985 Int. Commun. Heat Mass Transfer 12(1):3-22 reprint of the 1930 paper, original year 1930 retained]},
-  annote = {[not retrieved]. Cited from memory; verify.},
+  annote = {[not retrieved]. Cited from memory; verify. The lowest Reynolds number used for the correlation comes from humble1951measurements.},
   oldkeys = {dittus1930}
 }
 
@@ -1746,6 +1746,18 @@
   oldkeys = {hatch1959}
 }
 
+@techreport{humble1951measurements,
+  author = {Humble, Leroy V. and Lowdermilk, Warren H. and Desmon, Leland G.},
+  title = {Measurements of Average Heat-Transfer and Friction Coefficients for Subsonic Flow of Air in Smooth Tubes at High Surface and Fluid Temperatures},
+  institution = {NACA},
+  type = {Report},
+  number = {NACA-TR-1020},
+  year = {1951},
+  url = {https://ntrs.nasa.gov/citations/19930092075},
+  note = {verified: ntrs [NTRS 19930092075: title and authors agree]},
+  annote = {[pages 349 and 350 read from the page image] Lowest Reynolds number of 0.023 Re^0.8 Pr^0.4 (about 10,000), Eqs 14 and 15, Figs 7 to 9. Open.},
+}
+
 @techreport{heidmann1958propellant,
   author = {Heidmann, Marcus F. and Priem, Richard J.},
   title = {Propellant Vaporization as a Criterion for Rocket Engine Design: Relation Between Percentage of Propellant Vaporized and Engine Performance},
@@ -2044,6 +2056,28 @@
   note = {verified: landing-page [held thesis title page (Bogazici University, 2022) and OpenAlex title search agree: title, author, year]},
   local = {data/external/european-teams/bogazici__bustlab-lox-ethanol/thesis.pdf},
   oldkeys = {iskender2022bustlab}
+}
+
+@incollection{jackson1979influences,
+  author = {Jackson, J. D. and Hall, W. B.},
+  title = {Influences of buoyancy on heat transfer to fluids flowing in vertical tubes under turbulent conditions},
+  booktitle = {Turbulent Forced Convection in Channels and Bundles},
+  editor = {Kakac, S. and Spalding, D. B.},
+  publisher = {Hemisphere},
+  volume = {2},
+  pages = {613--640},
+  year = {1979},
+  annote = {[secondary: criterion Gr/Re^2.7 < 1e-5 taken from later papers that quote it, original not read]}
+}
+
+@article{ito1959friction,
+  author = {Ito, H.},
+  title = {Friction factors for turbulent flow in curved pipes},
+  journal = {Journal of Basic Engineering},
+  volume = {81},
+  pages = {123--132},
+  year = {1959},
+  annote = {[secondary: the factor is used as printed in Taylor 1968 and 1970 (NTRS 19680014393, 19700016315), original not read]}
 }
 
 @article{jackson2013fluid,
@@ -3037,7 +3071,7 @@
   year = {2013},
   url = {https://dept.aem.umn.edu/~./faculty/flaten/Rocketry_Remote_Lessons_Fall_2021/OpenRocketTechnicalDocumentationVersion13_05.pdf},
   note = {verified: landing-page},
-  annote = {[full text read]},
+  annote = {[full text read]. Section 3 aerodynamics (CP, interference, drag build-up), Appendix A and B, Table 6.1 apogee comparison (held out for validation).},
   oldkeys = {niskanen2013openrocket}
 }
 
@@ -7788,7 +7822,7 @@
   title = {BAM reference data: temperature-dependent Young's and shear modulus of additively and conventionally manufactured IN718},
   year = {2025},
   doi = {10.5281/zenodo.14617176},
-  annote = {CC BY 4.0; E_mean per specimen read from data/extracted/structures/BAM_IN718_zenodo14617176_E_G_vs_T.csv.}
+  annote = {CC BY 4.0; E_mean per specimen read from bsep_sim/tables/structures/BAM_IN718_zenodo14617176_E_G_vs_T.csv.}
 }
 
 @techreport{coesa1976standard,
@@ -7808,14 +7842,6 @@
   institution = {NARAM-8 (reissued as NASA/TM-2001-209983)},
   year = {1967},
   annote = {Normal-force slope and CP of nose, transition and fins (Eqs 3-1 to 3-12), skin friction (Eqs 4-6 to 4-13). Eq 3-96 as printed is non-physical; see docs/sources/flight/VERIFICATION.md.}
-}
-
-@techreport{niskanen2013openrocket,
-  author = {Niskanen, S.},
-  title = {Development of an Open Source Model Rocket Simulation Software (OpenRocket Technical Documentation)},
-  institution = {Helsinki University of Technology},
-  year = {2013},
-  annote = {Section 3 aerodynamics (CP, interference, drag build-up), Appendix A and B, Table 6.1 apogee comparison (held out for validation).}
 }
 
 @techreport{martin1958flutter,
@@ -7849,14 +7875,6 @@
   annote = {Held-out centre-of-pressure data (Fig 7), figure-digitised.}
 }
 
-@misc{ceotto2021rocketpy,
-  author = {Ceotto, G. H. and Schmitt, R. M. and Alves, G. F. and Pezente, L. A. and Carmo, B. S.},
-  title = {RocketPy: Six Degree-of-Freedom Rocket Trajectory Simulator},
-  howpublished = {Journal of Aerospace Engineering 34(6); Equations of Motion v0 documentation, docs.rocketpy.org},
-  year = {2021},
-  annote = {Variable-mass 6-DOF terms (jet damping, Coriolis) used as the cross-check for the derivation in docs/models/flight.md; the documentation page has a thrust-sign inconsistency.}
-}
-
 @inproceedings{Waxman2013N2OInjectors,
   title = {Mass Flow Rate and Isolation Characteristics of Injectors for Use with Self-Pressurizing Oxidizers in Hybrid Rockets},
   author = {Waxman, Benjamin S. and Zimmerman, Jonah E. and Cantwell, Brian J. and Zilliac, Gregory G.},
@@ -7880,6 +7898,180 @@
   booktitle = {44th AIAA/ASME/SAE/ASEE Joint Propulsion Conference},
   year = {2008},
   note = {verified: cited in Waxman 2013 ref 17; paper NOT held}
+}
+
+@article{colebrook1939turbulent,
+  author = {Colebrook, C. F.},
+  title = {Turbulent Flow in Pipes, with Particular Reference to the Transition Region between the Smooth and Rough Pipe Laws},
+  journal = {Journal of the Institution of Civil Engineers},
+  volume = {11},
+  number = {4},
+  pages = {133--156},
+  year = {1939},
+  doi = {10.1680/ijoti.1939.13150},
+  note = {verified: doi [Crossref: title, author, volume, pages and year agree]}
+}
+
+@article{schmidt1985oxygen,
+  author = {Schmidt, R. and Wagner, W.},
+  title = {A New Form of the Equation of State for Pure Substances and Its Application to Oxygen},
+  journal = {Fluid Phase Equilibria},
+  volume = {19},
+  number = {3},
+  pages = {175--200},
+  year = {1985},
+  doi = {10.1016/0378-3812(85)87016-3},
+  note = {verified: doi [Crossref: title, authors, volume, pages and year agree]}
+}
+
+@article{schroeder2014ethanol,
+  author = {Schroeder, J. A. and Penoncello, S. G. and Schroeder, J. S.},
+  title = {A Fundamental Equation of State for Ethanol},
+  journal = {Journal of Physical and Chemical Reference Data},
+  volume = {43},
+  number = {4},
+  year = {2014},
+  doi = {10.1063/1.4895394},
+  note = {verified: doi [Crossref: title, authors, volume and year agree]}
+}
+
+@article{lemmon2006short,
+  author = {Lemmon, Eric W. and Span, Roland},
+  title = {Short Fundamental Equations of State for 20 Industrial Fluids},
+  journal = {Journal of Chemical and Engineering Data},
+  volume = {51},
+  number = {3},
+  pages = {785--850},
+  year = {2006},
+  doi = {10.1021/je050186n},
+  note = {verified: doi [Crossref: title, authors, volume, pages and year agree]}
+}
+
+@techreport{powell1973simplified,
+  author = {Powell, W. B.},
+  title = {Simplified Procedures for Correlation of Experimentally Measured and Predicted Thrust Chamber Performance},
+  institution = {Jet Propulsion Laboratory},
+  number = {JPL TM 33-548},
+  year = {1973},
+  url = {https://ntrs.nasa.gov/citations/19730012958},
+  note = {NTRS 19730012958. Appendix A read, see docs/sources/nozzle/powell-tm33-548-and-gri-mech30.md}
+}
+
+@misc{smith1999gri,
+  author = {Smith, Gregory P. and Golden, David M. and Frenklach, Michael and Moriarty, Nigel W. and Eiteneer, Boris and Goldenberg, Mikhail and Bowman, C. Thomas and Hanson, Ronald K. and Song, Soonho and Gardiner, William C. and Lissianski, Vitali V. and Qin, Zhiwei},
+  title = {{GRI-Mech} 3.0},
+  year = {1999},
+  url = {http://combustion.berkeley.edu/gri-mech/version30/text30.html},
+  note = {Files grimech30.dat and thermo30.dat dated 30 July 1999, retrieved 16 December 2026}
+}
+
+@book{anderson2003modern,
+  author = {Anderson, John D.},
+  title = {Modern Compressible Flow: With Historical Perspective},
+  edition = {3},
+  publisher = {McGraw-Hill},
+  year = {2003},
+  isbn = {9780072424430},
+  note = {Textbook. Title, edition, publisher, year and ISBN agree with the publisher's page and WorldCat as shown by a web search on 22 December 2026. The number of the section cited, 11.13, was not checked}
+}
+
+@techreport{reshotko1970effects,
+  author = {Reshotko, M. and Boldman, D. R. and Ehlers, R. C.},
+  title = {Effects of Roughness on Heat Transfer in Conical Nozzles},
+  institution = {NASA Lewis Research Center},
+  number = {NASA TM X-52864},
+  year = {1970},
+  url = {https://ntrs.nasa.gov/citations/19700024929},
+  note = {NTRS 19700024929, read in full, see docs/sources/hotgas/hot-wall-roughness.md.}
+}
+
+@article{flack2010review,
+  author = {Flack, Karen A. and Schultz, Michael P.},
+  title = {Review of Hydraulic Roughness Scales in the Fully Rough Regime},
+  journal = {Journal of Fluids Engineering},
+  volume = {132},
+  number = {4},
+  pages = {041203},
+  year = {2010},
+  doi = {10.1115/1.4001492},
+  note = {Authors, title, volume, issue, article number and DOI agree with the publisher's page as shown by a web search on 22 December 2026. The DOI link itself was not opened}
+}
+
+@techreport{nasa2011jsc65828,
+  author = {{NASA Johnson Space Center}},
+  title = {Structural Design Requirements and Factors of Safety for Spaceflight Hardware},
+  number = {JSC 65828 Rev. A},
+  year = {2011},
+  url = {https://ntrs.nasa.gov/citations/20110023499},
+  note = {NTRS 20110023499. Table 3.3.1.6-1 read. Marked as a draft without final NASA approval}
+}
+
+@techreport{nasa1968buckling,
+  author = {{NASA}},
+  title = {Buckling of Thin-Walled Circular Cylinders},
+  type = {NASA Space Vehicle Design Criteria (Structures)},
+  number = {SP-8007},
+  year = {1968},
+  note = {Section 4.2.3 used}
+}
+
+@article{bree1967elastic,
+  author = {Bree, J.},
+  title = {Elastic-Plastic Behaviour of Thin Tubes Subjected to Internal Pressure and Intermittent High-Heat Fluxes with Application to Fast-Nuclear-Reactor Fuel Elements},
+  journal = {Journal of Strain Analysis},
+  volume = {2},
+  number = {3},
+  pages = {226--238},
+  year = {1967},
+  doi = {10.1243/03093247V023226},
+  note = {Author, title, volume, issue, pages, year and DOI agree with the publisher's page as shown by a web search on 22 December 2026. The DOI link itself was not opened}
+}
+
+@article{chen2021creep718,
+  author = {Chen, Kai and Dong, Jianxin and Yao, Zhihao},
+  title = {Creep Failure and Damage Mechanism of {Inconel} 718 Alloy at 800--900 °C},
+  journal = {Metals and Materials International},
+  volume = {27},
+  number = {5},
+  pages = {970--984},
+  year = {2021},
+  doi = {10.1007/s12540-019-00447-4},
+  note = {Read in full, see docs/sources/structures/in718-failure-data-2026-12-16.md. Authors, title, volume, issue, pages, year and DOI agree with the publisher's page as shown by a web search on 22 December 2026. The DOI link itself was not opened}
+}
+
+@article{sufiiarov2022tic,
+  author = {Sufiiarov, V. and Erutin, D. and Borisov, E. and Popovich, A.},
+  title = {Selective Laser Melting of Inconel 718/TiC Composite: Effect of TiC Particle Size},
+  journal = {Metals},
+  volume = {12},
+  number = {10},
+  pages = {1729},
+  year = {2022},
+  doi = {10.3390/met12101729}
+}
+
+@article{stewart1991oxygen,
+  author = {Stewart, Richard B. and Jacobsen, Richard T. and Wagner, Wolfgang},
+  title = {Thermodynamic Properties of Oxygen from the Triple Point to 300 {K} with Pressures to 80 {MPa}},
+  journal = {Journal of Physical and Chemical Reference Data},
+  volume = {20},
+  number = {5},
+  pages = {917--1021},
+  year = {1991},
+  doi = {10.1063/1.555897},
+  note = {NIST reprint read. Authors, title, volume, issue, pages, year and DOI agree with the publisher's page and the NIST reprint as shown by a web search on 22 December 2026. The DOI link itself was not opened}
+}
+
+@article{lemmon2004viscosity,
+  author = {Lemmon, Eric W. and Jacobsen, Richard T.},
+  title = {Viscosity and Thermal Conductivity Equations for Nitrogen, Oxygen, Argon, and Air},
+  journal = {International Journal of Thermophysics},
+  volume = {25},
+  number = {1},
+  pages = {21--69},
+  year = {2004},
+  doi = {10.1023/B:IJOT.0000022327.04529.f3},
+  note = {Read. Authors, title, volume, issue, pages, year and DOI agree with the publisher's page and the NIST record as shown by a web search on 22 December 2026. The DOI link itself was not opened}
 }
 
 @article{lichtarowicz1965discharge,
@@ -7921,6 +8113,126 @@
   annote = {[introduction read: quotes of Pearce and Lichtarowicz and of Nurick]. Accepted manuscript, CC BY-NC-ND.}
 }
 
+@techreport{lienhard1973extended,
+  author = {Lienhard, J. H. and Dhir, V. K.},
+  title = {Extended Hydrodynamic Theory of the Peak and Minimum Pool Boiling Heat Fluxes},
+  institution = {NASA},
+  number = {CR-2270},
+  year = {1973},
+  note = {NTRS 19730019076 and 19730022520}
+}
+
+@article{cooper1984saturation,
+  author = {Cooper, M. G.},
+  title = {Saturation Nucleate Pool Boiling: A Simple Correlation},
+  journal = {Institution of Chemical Engineers Symposium Series},
+  volume = {86},
+  pages = {785--793},
+  year = {1984},
+  note = {secondary: equation and check value from the open-source package ht; paper NOT held}
+}
+
+@techreport{aerojet_ome_platelet,
+  title = {Space Shuttle Orbital Maneuvering Engine Platelet Injector Program, Final Report 13133-F-1},
+  institution = {Aerojet Liquid Rocket Company},
+  number = {NTRS 19770020235},
+  note = {Table IV, Figures 105 and 106 read from the page images}
+@techreport{seide1968cones,
+  author = {Seide, P. and Weingarten, V. I.},
+  title = {Buckling of Thin-Walled Truncated Cones},
+  institution = {NASA},
+  number = {SP-8019},
+  year = {1968},
+  url = {https://ntrs.nasa.gov/citations/19690014753},
+  note = {verified: ntrs},
+  annote = {Eqs 1 to 8, 17 and 19.}
+}
+
+@techreport{muraca1972titanium,
+  author = {Muraca, R. F. and Whittick, J. S.},
+  title = {Materials Data Handbook. Titanium 6Al-4V},
+  institution = {NASA},
+  number = {CR-123775},
+  year = {1972},
+  url = {https://ntrs.nasa.gov/citations/19720022814},
+  note = {verified: ntrs},
+  annote = {Table 7.4111, Figs 7.232, 7.4133, 7.4134 and 9.21 to 9.23.}
+}
+
+@techreport{roetling1972thermophysical,
+  author = {Roetling, J. and Hanson, J.},
+  title = {Thermophysical Characterization of Composite Materials under Transient Heating Conditions},
+  institution = {NASA},
+  number = {CR-112082},
+  year = {1972},
+  url = {https://ntrs.nasa.gov/citations/19720018811},
+  note = {verified: ntrs},
+  annote = {ATJ graphite, Figs 20 and 26.}
+}
+
+@techreport{ohlhorst1997thermal,
+  author = {Ohlhorst, Craig W. and Vaughn, Wallace L. and Ransone, Philip O. and Tsou, Hwa-Tsu},
+  title = {Thermal Conductivity Database of Various Structural Carbon-Carbon Composite Materials},
+  institution = {NASA},
+  number = {TM-4787},
+  year = {1997},
+  url = {https://ntrs.nasa.gov/citations/19970041399},
+  note = {verified: ntrs},
+  annote = {Table 4 and the specific heat fit.}
+}
+
+@techreport{caram1992emittance,
+  author = {Caram, Jose M. and Bouslog, Stanley A. and Cunnington, George R.},
+  title = {Emittance Measurements of Space Shuttle Orbiter Reinforced Carbon-Carbon},
+  institution = {NASA},
+  number = {TP-3293},
+  year = {1992},
+  url = {https://ntrs.nasa.gov/citations/19930006341},
+  note = {verified: ntrs},
+  annote = {Page 6.}
+}
+
+@techreport{ellis1975solid,
+  author = {Ellis, R. A. and Keller, R. B.},
+  title = {Solid Rocket Motor Nozzles},
+  institution = {NASA},
+  number = {SP-8115},
+  year = {1975},
+  url = {https://ntrs.nasa.gov/citations/19760013126},
+  note = {verified: ntrs},
+  annote = {Page 50, strength of carbon materials when hot.}
+}
+
+@misc{openrocket2412,
+  author = {{OpenRocket developers}},
+  title = {OpenRocket core library, version 24.12, published sources},
+  year = {2024},
+  url = {https://repo1.maven.org/maven2/info/openrocket/core/24.12/},
+  annote = {File formats of .ork and .CDX1, part masses, and the stored simulations of its example rockets.}
+}
+
+@techreport{evans1963deflector,
+  author = {Evans, R. L. and Sparks, O. L.},
+  title = {Launch Deflector Design Criteria and Their Application to the Saturn C-1 Deflector},
+  institution = {NASA},
+  number = {TN D-1275},
+  year = {1963},
+  url = {https://ntrs.nasa.gov/citations/19630004149},
+  note = {verified: ntrs},
+  annote = {Eqs 1 to 6 and 10 to 14, Figs 1, 2, 8 to 10, 17 and 19.}
+}
+
+@techreport{ludwig1973handbook,
+  author = {Ludwig, C. B. and Malkmus, W. and Reardon, J. E. and Thomson, J. A. L.},
+  title = {Handbook of Infrared Radiation from Combustion Gases},
+  institution = {NASA},
+  number = {SP-3080},
+  year = {1973},
+  url = {https://ntrs.nasa.gov/citations/19730019075},
+  note = {verified: ntrs},
+  annote = {Fig 6-33, total emissivity of water vapour.}
+}
+
 @techreport{elverum1959criteria,
   author = {Elverum, G. W., Jr. and Morey, T. F.},
   title = {Criteria for Optimum Mixture-Ratio Distribution Using Several Types of Impinging-Stream Injector Elements},
@@ -7941,4 +8253,105 @@
   url = {https://ntrs.nasa.gov/citations/19720010642},
   note = {verified: ntrs [title page. The year is that of the NTRS accession]},
   annote = {[drop-size correlation table read]. Contract NAS7-726.}
+}
+
+@techreport{lawver1985ignition,
+  author = {Lawver, B. R. and Rousar, D. C. and Wong, K. Y.},
+  title = {Ignition Characterization of {LOX}/Hydrocarbon Propellants},
+  institution = {Aerojet TechSystems Co.},
+  number = {NASA CR-171884},
+  year = {1985},
+  url = {https://ntrs.nasa.gov/citations/19850020758},
+  note = {verified: ntrs [title, authors, year]}
+}
+
+@techreport{burge1965investigation,
+  author = {Burge, H. L. and Ladacki, M. and Roberts, R. W.},
+  title = {Investigation of Catalytic Ignition of Oxygen/Hydrogen Systems},
+  institution = {Rocketdyne for NASA Lewis},
+  number = {NASA CR-54657},
+  year = {1965},
+  url = {https://ntrs.nasa.gov/citations/19690065866},
+  note = {verified: ntrs [title, authors, year]}
+}
+
+@techreport{juarez2020determination,
+  author = {Juarez, Alfredo and Harper, Susana A. and Reyes, Ilse A. and McClure, Mark B. and Wentzel, Daniel J. and Dorney, Daniel J.},
+  title = {Determination of Autogenous Ignition Temperature for Isopropyl Alcohol and Ethanol},
+  institution = {NASA},
+  number = {NASA/TM-2020-5004683},
+  year = {2020},
+  url = {https://ntrs.nasa.gov/citations/20205004683},
+  note = {verified: ntrs [title, authors, year]}
+}
+
+@techreport{repas1994hydrogen,
+  author = {Repas, George A.},
+  title = {Hydrogen-Oxygen Torch Ignitor},
+  institution = {NASA Lewis Research Center},
+  number = {NASA TM-106493},
+  year = {1994},
+  url = {https://ntrs.nasa.gov/citations/19940022921},
+  note = {verified: ntrs [title, authors, year]}
+}
+
+@techreport{steward1967cooldown,
+  author = {Steward, W. G. and Smith, R. V. and Brennan, J. A.},
+  title = {Cooldown Time for Simple Cryogenic Pipelines},
+  institution = {National Bureau of Standards for NASA},
+  number = {NASA CR-91256},
+  year = {1967},
+  url = {https://ntrs.nasa.gov/citations/19680009845},
+  note = {verified: ntrs [title, authors, year]}
+}
+
+@techreport{varghese1989investigation,
+  author = {Varghese, Philip L.},
+  title = {Investigation of Heat Transfer in Zirconium Potassium Perchlorate at Low Temperature: A Study of the Failure Mechanism of the {NASA} Standard Initiator},
+  institution = {NASA},
+  number = {NASA CR-184774},
+  year = {1989},
+  url = {https://ntrs.nasa.gov/citations/19890020199},
+  note = {verified: ntrs [title, authors, year]}
+}
+
+@techreport{balakrishna1979synthesis,
+  author = {Balakrishna, S. and Goglia, G. L.},
+  title = {Synthesis of a Control Model for a Liquid Nitrogen Cooled, Closed Circuit, Cryogenic Nitrogen Wind Tunnel and Its Validation},
+  institution = {NASA},
+  number = {NASA CR-162508},
+  year = {1979},
+  url = {https://ntrs.nasa.gov/citations/19800004803},
+  note = {verified: ntrs [title, authors, year]}
+}
+
+@article{deb2002fast,
+  author = {Deb, Kalyanmoy and Pratap, Amrit and Agarwal, Sameer and Meyarivan, T.},
+  title = {A Fast and Elitist Multiobjective Genetic Algorithm: {NSGA-II}},
+  journal = {IEEE Transactions on Evolutionary Computation},
+  volume = {6},
+  number = {2},
+  pages = {182--197},
+  year = {2002},
+  doi = {10.1109/4235.996017},
+  note = {Authors, title, volume, issue, pages, year and DOI agree with library and repository records as shown by a web search on 22 December 2026. The DOI link itself was not opened}
+}
+
+@techreport{nasa1996oxygen,
+  author = {{NASA}},
+  title = {Safety Standard for Oxygen and Oxygen Systems: Guidelines for Oxygen System Design, Materials Selection, Operations, Storage, and Transportation},
+  institution = {NASA},
+  number = {NSS 1740.15},
+  year = {1996},
+  url = {https://ntrs.nasa.gov/citations/19960021046},
+  note = {verified: ntrs [title, year, report number]}
+}
+
+@phdthesis{gradl2025directed,
+  author = {Gradl, Paul R.},
+  title = {Directed Energy Deposition: an Additive Manufacturing Technology for Large High-Temperature Compact Heat Exchangers, Process Characterization and Fluid Dynamic Performance},
+  school = {Delft University of Technology},
+  year = {2025},
+  url = {https://ntrs.nasa.gov/citations/20250001477},
+  note = {verified: ntrs [title, author, publisher, year]}
 }

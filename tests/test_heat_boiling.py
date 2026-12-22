@@ -6,6 +6,7 @@ import pytest
 from bsep_sim.heat import boiling
 
 
+@pytest.mark.needs_data
 def test_meyer_reproduces_own_table_in_sample():
     d = pd.read_csv("data/extracted/coolant/19980017166_tableIII_ethanol_CHF.csv", comment="#")
     pred = []

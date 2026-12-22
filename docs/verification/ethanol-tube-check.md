@@ -1,3 +1,11 @@
+---
+stage: cooling
+facts:
+  Compares: Heat transfer coefficient of the coolant side with a heated ethanol tube
+  Result: 0.42 of the measured value in the median, which fails the limit set beforehand
+  Not covered: Bores near the size of a cooling channel, and isopropanol
+  Code: "`tools/check_ethanol_tube.py`, results in `data/validation/ethanol_tube_residuals.csv`, tests in `tests/test_ethanol_tube.py`"
+---
 # Coolant heat transfer against heated ethanol tubes
 
 **Question:** does the coolant coefficient of the cooling march (Dittus-Boelter with bulk properties) give the measured wall temperature of a tube cooled by supercritical ethanol?

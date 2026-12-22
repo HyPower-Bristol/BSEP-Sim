@@ -19,6 +19,8 @@ python -m pytest -q -m "not slow"
 
 Add `-n auto` to run one test process per core, as CI does.
 
+Team members with the private test data set `BSEP_DATA_PRIVATE` to its folder, which is laid out like `data/` (`r2s_drive/`, `validation/r2s26_*.csv`). Tests marked `needs_private_data` run when it is there and are skipped otherwise.
+
 ## Results-changing PRs
 
 If your change moves a result (Isp, c*, wall temperature, coolant rise, margins), say in the PR what moved, by how much and why, and add the `results-changing` label.
@@ -43,6 +45,20 @@ Every feature has a rank in `docs/status/features.csv`, shown in the README and 
 
 New features land at 3 or below. Raising a feature to 4 or 5 needs the evidence in the same PR: a `bsep verify` registry check, a test against an independent or exact value, or a hand calculation. `tests/test_feature_status.py` fails if a rank-4 or rank-5 row names evidence that does not exist. After editing the CSV run `python tools/status_table.py`.
 
+## New modules
+
+A new module in any package of `bsep_sim/` needs a row in `docs/status/modules.csv` in the same PR:
+
+| Column | Content |
+|---|---|
+| `module` | Path below `bsep_sim/`, for example `heat/bartz.py`. Rows are sorted by it. |
+| `test` | A file in `tests/` that imports the module. |
+| `page` | A page in `docs/models/` that names the module, or another docs page written with its folder. |
+| `check` | A hand calculation or independent check, written as in `features.csv` (`registry:`, `test:` or `handcalc:`). Write `no-numbers` for a module that works out no engineering number, such as a page or a file reader. |
+| `since` | Empty. `alpha` marks a module older than this rule. |
+
+`tests/test_module_evidence.py` checks the rows. The older modules still have gaps. When you fill one, lower `MAX_GAPS` in that file.
+
 ## Issues
 
 Anyone can open an issue. Issues from people without maintainer rights get `needs-triage`. A maintainer adds `approved` once it is accepted. Only `approved` issues are scheduled work. The `approved` label is removed automatically if anyone else adds it.
@@ -50,3 +66,10 @@ Anyone can open an issue. Issues from people without maintainer rights get `need
 ## Releases
 
 Maintainers tag `vX.Y.Z` on `main` (pre-releases `vX.Y.Z-alpha.N`). Below 1.0, a minor version may change results. The release notes list which.
+
+Before a tag, run the click-through of the app and commit its result, `tests/ui/last_run.json`, with 0 faults. It opens every page, input, state, tab and menu in Chromium:
+
+```
+bsep serve --port 8765
+node tests/ui/run.js
+```
