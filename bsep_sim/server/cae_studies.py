@@ -115,7 +115,9 @@ RANGE_COLUMNS = dict(
                ("ms_burst", "Burst margin", "", 2), ("creep", "Creep fraction, worst", "", 4)],
     injector=[("bore_ox", "Oxidiser bore", "Lmm", 3), ("film_ox", "Oxidiser film", "Lmm", 3), ("dp_ox", "Oxidiser pressure drop, with friction", "P", None),
               ("bore_fuel", "Fuel bore", "Lmm", 3), ("film_fuel", "Fuel film", "Lmm", 3), ("dp_fuel", "Fuel pressure drop, with friction", "P", None),
-              ("hole_ox", "Oxidiser hole", "Lmm", 3), ("hole_fuel", "Fuel hole", "Lmm", 3)],
+              ("hole_ox", "Oxidiser hole", "Lmm", 3), ("hole_fuel", "Fuel hole", "Lmm", 3),
+              ("recess_no", "Recess number", "", 2), ("post_gap", "Fuel air core to the post", "Lmm", 3), ("of_low", "Lowest O/F at the tolerance", "", 3), ("of_high", "Highest O/F at the tolerance", "", 3),
+              ("plate_cover", "Plate beyond the chamber bore", "Lmm", 2)],
     feed=[("fuel_spare", "Spare fuel pressure", "P", None), ("ox_spare", "Spare oxidiser pressure", "P", None),
           ("fuel_flow_spare", "Fuel flow below its limit", "M", 3), ("ox_flow_spare", "Oxidiser flow below its limit", "M", 3)],
     make=[("roof", "Shallowest roof", "deg", 1), ("rib", "Thinnest rib", "Lmm", 3), ("rib_tip", "Rib at the roof tip", "Lmm", 3)] + _COOL,
@@ -149,7 +151,14 @@ def _range_row(cfg, stage, ctx):
                 row.update(ms_proof=sv["min_MS_proof"], ms_burst=sv["min_MS_burst"], creep=max(sv["creep"]["fraction_hotface"], default=None))
     if stage == "injector" and (cfg.injector or cfg.orifice_injector) is not None:
         from bsep_sim.server import tier3
-        for e, k in zip(tier3.injector(cfg, {}, ctx)["elements"], ("ox", "fuel")):
+        r = tier3.injector(cfg, {}, ctx)
+        if r.get("coax"):
+            row.update(recess_no=r["coax"]["sheets"]["recess_number"], of_low=r["coax"]["tolerance"]["of_low"], of_high=r["coax"]["tolerance"]["of_high"])
+        if r.get("face"):
+            f = r["face"]
+            row.update(post_gap=None if f["post_clearance_mm"] is None else 1e-3 * f["post_clearance_mm"],
+                       plate_cover=None if f["plate_outer_d_mm"] is None else 5e-4 * (f["plate_outer_d_mm"] - f["chamber_bore_d_mm"]))
+        for e, k in zip(r["elements"], ("ox", "fuel")):
             if "d_hole_mm" in e:
                 row[f"hole_{k}"] = 1e-3 * e["d_hole_mm"]
             else:

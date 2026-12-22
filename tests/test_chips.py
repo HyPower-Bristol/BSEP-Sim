@@ -157,6 +157,8 @@ RANGE = {
     "structures.closeout_thickness": ("structure", [1.5e-3, 2.0e-3], "ms_proof"), "structures.T_start": ("structure", [293.15, 303.0], "sf_yield"),
     "injector.n_elements": ("injector", [6, 7, 8], "bore_ox"), "feed.dp_inj_over_pc_fuel": ("injector", [0.2, 0.25], "bore_fuel"), "feed.dp_inj_over_pc_ox": ("injector", [0.2, 0.25], "bore_ox"),
     "injector.t_post": ("injector", [0.5e-3, 0.6e-3], "bore_fuel"), "injector.cone_ox_deg": ("injector", [110.0, 120.7], "bore_ox"), "injector.n_inlets_ox": ("injector", [2, 3], "dp_ox"),
+    "injector.layout.recess": ("injector", [1e-3, 2e-3], "recess_no"), "injector.layout.post_wall": ("injector", [0.3e-3, 0.4e-3], "post_gap"), "injector.layout.tolerance": ("injector", [2e-5, 5e-5], "of_low"),
+    "injector.layout.plate_outer_diameter": ("injector", [0.10, 0.12], "plate_cover"),
     "injector.n_inlets_fuel": ("injector", [3, 4], "dp_fuel"), "injector.rbar_in_ox": ("injector", [1.0, 1.2], "dp_ox"), "injector.rbar_in_fuel": ("injector", [1.0, 1.2], "dp_fuel"),
     "feed.p_fuel_delivery": ("feed", [7.2e6, 7.5e6], "fuel_spare"), "feed.p_ox_delivery": ("feed", [7.2e6, 7.5e6], "ox_spare"), "feed.dp_lines_fuel": ("feed", [1e5, 2e5], "fuel_spare"),
     "feed.dp_lines_ox": ("feed", [1e5, 2e5], "ox_spare"), "feed.dp_orifice_fuel": ("feed", [1e5, 2e5], "fuel_spare"), "feed.dp_orifice_ox": ("feed", [1e5, 2e5], "ox_spare"),
@@ -177,7 +179,7 @@ def rows_offering_range():
     out = {"operating.pc", "operating.of", "chamber.eps"}
     for f in CHIPS_JS.parent.glob("*.js"):
         text = f.read_text(encoding="utf-8")
-        out |= set(re.findall(r"\bR\('\w+',.*?'((?:\w+\.)+\w+)'", text))
+        out |= {p for p, o in re.findall(r"\bR\('\w+',.*?'((?:\w+\.)+\w+)'(?:, \{([^{}]*)\})?", text) if "noVar" not in o}
         for row in re.findall(r"\{ k: '\w+',[^{}]*?(?:path: '|multi: \[)[^{}]*\}", text):
             if "asLimit" in row or "get:" in row:
                 continue
