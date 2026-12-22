@@ -54,8 +54,8 @@ def _need_cooling(cfg):
 # --- wall sections, whole-engine and gas-flow heatmaps, 3-D surface -----------------------------------------------------
 def wall2d(cfg, p, ctx):
     """2-D conduction (and elastic stress for IN718) in the wall at one or more stations: the half-cell mesh, nodal
-    temperature and von Mises stress, the four screen points. Planar cell, rectangular channel (docs/verification/
-    wall-2d-conduction.md)."""
+    temperature and von Mises stress, the four screen points. Ring section, rectangular channel (docs/models/heat-wall-section.md). The
+    stress is solved on the unrolled section with the temperatures of the ring."""
     _need_cooling(cfg)
     res = _res(cfg, ctx)
     st = res.regen.arrays()
@@ -73,7 +73,7 @@ def wall2d(cfg, p, ctx):
         hc, Tb, pc = float(st["h_c"][i]), float(st["T_b"][i]), float(st["p"][i])
         s = cfg.structures
         closeout = s.closeout_thickness if s is not None and s.closeout_thickness else w2.CLOSEOUT
-        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout)
+        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, r)
         try:
             stress = prep._stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st)
         except NoData as e:
@@ -85,7 +85,7 @@ def wall2d(cfg, p, ctx):
                         fe=fe, points=prep.points_table(m, T, stress, w, t),
                         mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=tri, T=T,
                                   vm_MPa=None if stress is None else stress["vm"],
-                                  note="half cell about the channel centre line (x = 0), mirror for the full cell; hot gas at depth 0"),
+                                  note="half cell about the channel centre line (x = 0), mirror for the full cell; hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
                         outline_mm=prep.channel_outline(w, h, cfg.cooling[0].roof_gable_deg, cfg.cooling[0].corner_fillet,
                                                          roof=(res.channels.apex(x, h), res.channels.roof_facets(x)[2] * h))
                         if prep.printed_differs(cfg.cooling[0]) else None))
@@ -1028,7 +1028,7 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_1d_note=f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
 
 

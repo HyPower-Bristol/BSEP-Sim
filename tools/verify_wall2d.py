@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 import yaml
 from skfem import Basis, BilinearForm, ElementQuad1, FacetBasis, LinearForm, MeshQuad1, asm, solve
-from skfem.helpers import dot, grad
+from skfem.helpers import grad
 
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
@@ -71,8 +71,13 @@ def mesh_halfcell(w, b, t, h, closeout, nx=48, ny_l=16, ny_r=40):
     return m.remove_elements(np.nonzero(~keep)[0]), half_p
 
 
-def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
+def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout, r=None):
+    """r: radius of the hot face. With it the cell is a sector of the ring, solved in ring coordinates: x is the arc at the channel floor (radius r + t), lengths
+    across scale with J = (r + y)/(r + t), and the channel walls are parallel in space (docs/models/heat-wall-section.md). The mesh returned is the unrolled one,
+    with the temperatures on its nodes. Without r the cell is flat, as in docs/verification/wall-2d-conduction.md: its hot face is (r + t)/r too wide."""
     m, half_p = mesh_halfcell(w, b, t, h, closeout)
+    flat, J0 = m, 1.0 if r is None else r / (r + t)
+    J = (lambda y: 1.0 + 0.0 * y) if r is None else (lambda y: (r + y) / (r + t))
     eps = 1e-12
     f = m.facets_satisfying
     hot = f(lambda X: np.abs(X[1]) < eps, boundaries_only=True)
@@ -82,8 +87,14 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
     if closeout:
         cool.append(f(lambda X: (np.abs(X[1] - (t + h)) < eps) & (X[0] < 0.5 * w + eps), boundaries_only=True))
     cool = np.concatenate(cool)
+    if r is not None and b > 0:                       # facets are found on the unrolled mesh; the solve is on the mapped one with the same numbering
+        X, Y = m.p
+        c = (r + t) * np.arcsin(np.sin(0.5 * w / (r + t)) * (r + t) / (r + np.maximum(Y, t)))
+        X = np.where(X <= 0.5 * w + eps, X * c / (0.5 * w), c + (X - 0.5 * w) * (half_p - c) / (half_p - 0.5 * w))
+        m = MeshQuad1(np.vstack([X, Y]), m.t)
     ib = Basis(m, ElementQuad1())
     fb_hot, fb_cool = FacetBasis(m, ElementQuad1(), facets=hot), FacetBasis(m, ElementQuad1(), facets=cool)
+    edge = lambda z: np.sqrt((J(z.x[1]) * z.n[1]) ** 2 + z.n[0] ** 2)          # noqa: E731  true length of an edge over its length in x and y
     T = np.full(ib.N, 0.5 * (gas.t0 + Tb)) * 0 + Tb + 300.0
     for it in range(60):
         Tq = ib.interpolate(T)
@@ -93,15 +104,16 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
 
         @BilinearForm
         def a(u, v, w_):
-            return w_["k"] * dot(grad(u), grad(v))
+            s, a, c = J(w_.x[1]), grad(u), grad(v)
+            return w_["k"] * (a[0] * c[0] / s + a[1] * c[1] * s)
 
         @BilinearForm
         def rob(u, v, w_):
-            return w_["hh"] * u * v
+            return w_["hh"] * u * v * edge(w_)
 
         @LinearForm
         def l_rob(v, w_):
-            return w_["hh"] * w_["Tinf"] * v
+            return w_["hh"] * w_["Tinf"] * v * edge(w_)
 
         K = (asm(a, ib, k=kq) + asm(rob, fb_hot, hh=hg) + asm(rob, fb_cool, hh=hc))
         F = asm(l_rob, fb_hot, hh=hg, Tinf=gas.t0) + asm(l_rob, fb_cool, hh=hc, Tinf=Tb)
@@ -118,12 +130,12 @@ def solve_cell(gas, x, k_of_T, w, b, t, h, hc, Tb, closeout):
 
     @LinearForm
     def flux(v, w_):
-        return w_["hh"] * (w_["Tinf"] - w_["T"]) * v
+        return w_["hh"] * (w_["Tinf"] - w_["T"]) * v * edge(w_)
 
     Q_half = float(asm(flux, fb_hot, hh=hg, Tinf=gas.t0, T=fb_hot.interpolate(T)).sum())
     return dict(T_wg_max=float(Thot.max()), T_wg_mean=float(np.average(Thot)), T_wg_at_channel=float(Thot[np.argmin(xh)]),
                 T_wg_at_rib=float(Thot[np.argmax(xh)]), T_floor_mean=float(T[nf].mean()), T_max=float(T.max()),
-                q_mean=Q_half / half_p, iterations=it + 1, n_nodes=int(ib.N)), T, m
+                q_mean=Q_half / (half_p * J0), iterations=it + 1, n_nodes=int(ib.N)), T, flat
 
 
 def main(cfg="configs/demo_3kN_40bar.yaml", scale=1.0):

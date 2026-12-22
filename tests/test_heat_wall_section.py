@@ -104,7 +104,8 @@ def test_off_by_default_and_changes_nothing_else(runs):
     off, on = runs
     assert not any(k.startswith("wall2d_") for k in off.summary)
     assert {k: repr(v) for k, v in on.summary.items() if not k.startswith("wall2d_")} == {k: repr(v) for k, v in off.summary.items()}
-    assert [f for f in on.flags if not f.startswith("WALL SECTION")] == list(off.flags)
+    assert [f for f in on.flags if not f.startswith("WALL SECTION")] == [f for f in off.flags if f != ws.ONE_D_FLAG]
+    assert ws.ONE_D_FLAG in off.flags and ws.ONE_D_FLAG not in on.flags
 
 
 def test_where_the_gap_of_the_flat_section_comes_from(runs):
@@ -154,6 +155,61 @@ def test_the_server_puts_it_beside_the_limit():
     d.update(transient=None, losses=None)
     r = analysis.analyze(EngineConfig.model_validate(d))                               # the same number as the command line, closeout included
     assert t2["summary"]["wall2d_T_wg_max"] == pytest.approx(r.summary["wall2d_T_wg_max"], abs=0.5)
+
+
+def _cell(r, *a, **k):
+    from bsep_sim.server import prep
+    return prep._tools()[0].solve_cell(*a, r, **k)
+
+
+@pytest.mark.parametrize("r,t", [(0.0127, 0.8e-3), (0.004, 1.0e-3)])
+def test_the_apps_cell_is_the_exact_cylinder_without_channels(r, t):
+    """Tube wall cooled all round: q = (T0 - Tb) / (1/h_g + r/(r + t) ((r + t) ln((r + t)/r)/k + 1/h_c)) at the hot face."""
+    class G:
+        t0 = 2700.0
+
+        def q(self, x, T):
+            return gas(T), None
+    fe, _, _ = _cell(r, G(), 0.0, lambda T: 20.0, 2e-3, 0.0, t, 1e-3, 2e4, 320.0, 0.0)
+    ro = r + t
+    q = (2700.0 - 320.0) / (1 / 6000.0 + r / ro * (ro * math.log(ro / r) / 20.0 + 1 / 2e4))
+    assert fe["T_wg_max"] == pytest.approx(2700.0 - q / 6000.0, abs=0.02) and fe["q_mean"] == pytest.approx(q, rel=1e-4)
+
+
+@pytest.mark.parametrize("w,p,h_c,closeout", [(1.2e-3, 3.0e-3, 20000.0, 1.5e-3), (1.0e-3, 6.0e-3, 15000.0, 1.0e-3), (1.0e-3, 2.5e-3, 49000.0, 0.0)])
+def test_the_apps_cell_against_the_curved_solution(w, p, h_c, closeout):
+    class G:
+        t0 = 2700.0
+
+        def q(self, x, T):
+            return gas(T), None
+    k = lambda T: 11.0 + 0.016 * (T - 300.0)          # noqa: E731
+    fe, T, m = _cell(0.0127, G(), 0.0, k, w, p - w, 0.8e-3, 1.4e-3, h_c, 320.0, closeout)
+    assert fe["T_wg_max"] == pytest.approx(_p2(gas, k, h_c, 320.0, w, p, 0.8e-3, 1.4e-3, closeout, 0.0127, False), abs=0.5)
+    assert m.p[0].max() == pytest.approx(p / 2) and len(T) == m.p.shape[1]               # drawn unrolled: x is the arc at the channel floor
+
+
+# flat cell before, ring cell now, at the march's hottest point
+CELLS = {"demo_3kN_40bar": (1210.8, 1191.4), "example_1kN_50bar": (1829.5, 1784.6), "example_2kN_30bar_lox_methane": (1418.5, 1394.2), "example_2kN_30bar_lox_rp1": (1662.4, 1633.1),
+         "example_2kN_30bar_n2o_ethanol": (1215.6, 1197.0), "example_2kN_30bar_n2o_ipa": (1175.7, 1158.2)}
+
+
+@pytest.mark.slow
+def test_public_designs_and_the_stated_shortfall_of_the_1d_wall():
+    from bsep_sim.engine import io
+    from bsep_sim.server import tier3
+    gap = {}
+
+    class Ctx:
+        def progress(self, *a):
+            pass
+    for name, (_, ring) in CELLS.items():
+        c = io.load(ROOT / f"configs/{name}.yaml")
+        s = tier3.TASKS["wall2d"](c, {}, Ctx())["stations"][0]
+        assert s["fe"]["T_wg_max"] == pytest.approx(ring, abs=1.5), name
+        gap[name] = s["fe"]["T_wg_max"] - s["march"]["T_wg"]
+    assert max(gap.values()) == gap["example_2kN_30bar_lox_methane"] == pytest.approx(ws.ONE_D_LOW, abs=1.5)
+    assert gap["demo_3kN_40bar"] == pytest.approx(ws.ONE_D_LOW_DEMO, abs=1.5)
 
 
 def test_channels_the_section_does_not_represent_read_not_checked():

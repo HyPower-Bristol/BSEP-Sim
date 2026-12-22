@@ -149,8 +149,12 @@ def checks(d):
         end, held = registry.strength_end(cfg), registry.get(cfg.liner).T_wg_limit
         end = held if end is None and not cfg.liner.startswith("IN718") else end if held is None or end is None else min(end, held)
         if end is not None:
-            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K", f"below the end of the strength data ({end:.0f} K); life is a separate check",
-                "FAIL" if sm["T_wg_max"] > end else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
+            from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_LOW_DEMO
+            two = sm.get("wall2d_T_wg_max")
+            top, close = (sm["T_wg_max"], end - sm["T_wg_max"] < ONE_D_LOW) if two is None else (max(two, sm["T_wg_max"]), False)
+            add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low" if two is None else f", 2-D section {num(two)} K"),
+                f"below the end of the strength data ({end:.0f} K); life is a separate check",
+                "FAIL" if top > end else "REVIEW" if close else "RELIES ON LAYER" if cfg.deposit is not None else "PASS", "Cooling")
         if cfg.deposit is not None:
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")

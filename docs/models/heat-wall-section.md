@@ -8,11 +8,11 @@ In the app: Cooling, Inputs, 2-D wall section. The result is in the Jacket table
 
 The cooling march uses one temperature across the cold side of the liner and a straight fin for the rib. In the wall, heat that enters over a rib travels sideways to reach the channel. The hot face is then hotter than the march says.
 
-The app's finite-element cell showed 47 K at the hottest point of the demo engine. Taken apart:
+The app's finite-element cell showed 47 K at the hottest point of the demo engine, when it was still drawn and solved flat. Taken apart:
 
 | Section at x = -2 mm | Hot-face peak | Above the march (1163.5 K) |
 |---|---|---|
-| Flat cell, with closeout (the app's finite elements) | 1210.7 K | +47 K |
+| Flat cell, with closeout (the app's cell before) | 1210.7 K | +47 K |
 | Ring, with closeout (this model) | 1191.3 K | **+28 K** |
 | Ring, insulated rib tip | 1203.8 K | +40 K |
 
@@ -44,6 +44,34 @@ Difference to the march, K:
 
 The gap at the hottest point is large where the coolant coefficient is high (methane, 49 kW/m²K). Under wide ribs in the chamber it is 100 to 235 K, at places that stay cooler than the throat in these designs.
 
+### While the option is off
+
+The hot wall is then a one-dimensional value, and the result says so. It can read low by up to 80 K at the hottest point (LOX/methane), 28 K on the demo engine. A margin under 80 K to the limit is not a clear pass:
+
+| Where | A smaller margin reads |
+|---|---|
+| Cooling page | Check, with the margin |
+| `bsep fire`, plan, envelope | caution |
+| Study, optimiser | within the limits but NOT CHECKED |
+| Report | REVIEW |
+
+With the option on, the 2-D value is compared with the limit instead.
+
+### The wall cell of the app
+
+The cell at the hottest station (temperature and stress, thermocouple readings) is this ring section, solved with scikit-fem and drawn unrolled. It was flat before.
+
+| Design | March | Flat cell, before | Ring cell, now | Change | Peak hot-face von Mises, before and now |
+|---|---|---|---|---|---|
+| Demo 3 kN, 40 bar | 1163 K | 1210.8 K | 1191.4 K | -19 K | 2270, 2188 MPa |
+| 1 kN, 50 bar | 1791 K | 1829.5 K | 1784.6 K | -45 K | 2890, 2738 MPa |
+| 2 kN LOX/methane | 1314 K | 1418.5 K | 1394.2 K | -24 K | 3482, 3379 MPa |
+| 2 kN LOX/RP-1 | 1646 K | 1662.4 K | 1633.1 K | -29 K | 2482, 2400 MPa |
+| 2 kN N2O/ethanol | 1181 K | 1215.6 K | 1197.0 K | -19 K | 1975, 1916 MPa |
+| 2 kN N2O/IPA | 1155 K | 1175.7 K | 1158.2 K | -17 K | 1731, 1680 MPa |
+
+The stress is elastic and solved on the unrolled section with the temperatures of the ring.
+
 ## Checks
 
 | Check | Result |
@@ -51,6 +79,8 @@ The gap at the hottest point is large where the coolant coefficient is high (met
 | Channel over the whole pitch, exact ring and slab | within 0.2 % |
 | Curved mesh with quadratic triangles (scikit-fem), 18 cases of radius, width, pitch, coefficient and closeout | within 1 K |
 | The flat cell of `tools/verify_wall2d.py` at the demo's hottest point, 1210.8 K | 0.1 K |
+| The app's ring cell without channels, exact cylinder (two radii) | 0.02 K |
+| The app's ring cell against the curved mesh, seven designs and three made-up cases | within 0.5 K |
 | [Sector solver](fast-cht-sector.md) (3-D), demo chamber, same coefficient, six stations | peak and mean within 3 K |
 | Sector solver, demo hottest point | peak 1.2 K, mean 1.6 K |
 | Heat in against heat out | 1e-9 |

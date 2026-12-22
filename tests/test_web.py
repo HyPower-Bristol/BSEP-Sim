@@ -105,7 +105,10 @@ def test_limits_travel_with_the_design(server, d):
     assert set(j["limit_defs"]) == {"fuel_p_margin", "T_wg_melt"}      # melting is material physics, always compared
     mine = dict(bare, limits={"T_wg_max": {"max": 1500.0, "unit": "K", "label": "mine", "source": "test"}})
     code, j = call(server, "POST", "/api/tier1", dict(config=mine))
-    assert j["limit_defs"]["T_wg_max"]["max"] == 1500.0
+    assert j["limit_defs"]["T_wg_max"]["max"] == 1255.0 and "1500 K" in j["limit_defs"]["T_wg_max"]["source"]          # looser than the material: the material's holds
+    mine["limits"]["T_wg_max"]["max"] = 1100.0
+    code, j = call(server, "POST", "/api/tier1", dict(config=mine))
+    assert j["limit_defs"]["T_wg_max"]["max"] == 1100.0                                                                # stricter: the design's own holds
 
 
 def test_after_fire_refuses_files_outside_data(server, d):
@@ -244,10 +247,10 @@ def test_new_study_carries_a_wall_limit_and_feed_limit(d):
         feed = [x for x in sd["limits"] if x["metric"] == "pressure_margin_bar"]
         assert feed and feed[0]["op"] == ">=" and feed[0]["limit"] == 0.0 and feed[0]["source"]
         assert sd["melting"]["limit"] == compute.melting_data(liner)[0]
-    own = dict(base, limits={"T_wg_max": {"max": 1300.0, "unit": "K", "label": "mine", "source": "set by the test"}})
+    own = dict(base, limits={"T_wg_max": {"max": 1200.0, "unit": "K", "label": "mine", "source": "set by the test"}})
     cfg, _ = inputs.validate(own)
     sd = compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))
-    assert sd["limits"][0]["limit"] == 1300.0 and "set by the test" in sd["limits"][0]["source"]
+    assert sd["limits"][0]["limit"] == 1200.0 and "set by the test" in sd["limits"][0]["source"]
     nofeed = {k: v for k, v in base.items() if k != "feed"}
     cfg, _ = inputs.validate(nofeed)
     assert [x["metric"] for x in compute.study_limit_defaults(cfg, compute.merged_limits(None, cfg))["limits"]] == ["T_wg_max_K"]

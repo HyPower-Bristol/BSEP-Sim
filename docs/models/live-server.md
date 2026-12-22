@@ -126,14 +126,16 @@ in peak wall temperature and jacket pressure drop, and `enough` against toleranc
 Printability and wall limits (liner 0.8 mm, smallest channel 1.5 mm, rib 1.1 mm, L* 1.2 m, T_wg 1255 K / 1533 K) are project
 limits listed in `compute.DEFAULT_LIMITS` with their sources; override per request in `options.limits`.
 
-**Hot-wall limit and liner.** The limit belongs to a material. `limits.T_wg_max.material` in the design file names it, and the app writes it when you type a limit. Without it the material named in `source` counts, else IN718, the default liner.
+**Hot-wall limit and liner.** The limit belongs to a material. The design's own limit applies when it is stricter than the one held for the liner. Otherwise the held one applies (`T_wg_limit` in the material registry) and the result says so.
 
-| Design file | Limit used |
-|---|---|
-| Given for this liner | the typed one |
-| Names no material, another liner than IN718 | the typed one if it is below the limit held for the liner, else the held one |
-| Given for another material | the one held for the liner (`T_wg_limit` in the material registry) |
-| Nothing held for the liner | none: the flags read NOT CHECKED |
+| Held for the liner | Design's own `limits.T_wg_max` | Limit used |
+|---|---|---|
+| Yes | at or below the held one | the design's own |
+| Yes | above it | the held one, with a note |
+| No | given for this material | the design's own |
+| No | given for another material | none: the flags read NOT CHECKED |
+
+`limits.T_wg_max.material` names the material, and the app writes it when you type a limit. Without it the material named in `source` counts, else IN718, the default liner.
 
 The cooling page, the studies, the fixes task, the operating map and the report use this value. A study or fixes run that works to a higher limit than the one held returns `wall_note`.
 

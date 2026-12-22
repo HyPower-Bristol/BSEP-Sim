@@ -22,6 +22,7 @@ import numpy as np
 
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
@@ -171,22 +172,28 @@ def limit_material(entry):
     return next((f for f in dict.fromkeys(_family(n) for n in LINERS) if f in src), None)
 
 
+def held_wall_limit(liner):
+    """(K, basis) of the hot-wall limit in the material registry, or None when none is held."""
+    m = _registry(liner)
+    return None if m is None or m.T_wg_limit is None else (float(m.T_wg_limit), m.T_wg_limit_basis)
+
+
 def typed_wall_limit(cfg):
-    """The design's own `limits.T_wg_max` against its liner: (use it, reason when it is not used). It is used when it was given for this
-    material. An entry that names no material counts as one for IN718, the default liner, and on another liner it is used only below that liner's own limit."""
+    """The design's own `limits.T_wg_max` against its liner: (use it, reason when it is not used). One rule: the design's own limit applies when it is
+    stricter than the limit held for the liner, else the held one applies. With nothing held for the liner, the own limit applies only if it was given for
+    that material. An entry that names no material counts as one for IN718, the default liner."""
     e = (getattr(cfg, "limits", None) or {}).get("T_wg_max")
     if not isinstance(e, dict) or e.get("max") is None:
         return True, None
     liner = getattr(cfg, "liner", None)
-    owner, held = limit_material(e), strength_end(liner)
-    if owner is not None and owner != _family(liner):
-        return False, f"the design file's {e['max']:g} K belongs to {owner}, not to {liner}"
-    if owner is None and _family(liner) != "IN718":
-        if held is None:
-            return False, f"the design file's {e['max']:g} K names no material, add `material` to it if it was measured on {liner}"
-        if e["max"] > held[0]:
-            return False, f"the design file's {e['max']:g} K names no material and is above the {held[0]:g} K held for {liner}"
-    return True, None
+    owner, held = limit_material(e), held_wall_limit(liner)
+    if held:
+        if e["max"] <= held[0]:
+            return True, None
+        return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner}, not to {liner}" if owner and owner != _family(liner) else f"is above the {held[0]:g} K held for {liner}")
+    if (owner or "IN718") == _family(liner):
+        return True, None
+    return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner}, not to {liner}" if owner else f"names no material, add `material` to it if it was measured on {liner}")
 
 
 def wall_limit_flag(cfg, lim):
@@ -202,7 +209,7 @@ def wall_limit_flag(cfg, lim):
 
 def study_wall_note(base, target_limit):
     """Note when a study or the fixes task works to a hot-wall limit above the one held for the liner of its design, else None."""
-    held = strength_end((base or {}).get("liner", "IN718"))
+    held = held_wall_limit((base or {}).get("liner", "IN718"))
     if target_limit is None or not held or target_limit <= held[0] * (1 + 1e-3):          # a study form rounds the limit to 1 K
         return None
     return f"hot-wall limit {target_limit:g} K is above the {held[0]:g} K held for {(base or {}).get('liner', 'IN718')}: meeting it does not show that the wall holds"
@@ -272,7 +279,7 @@ def merged_limits(opt, cfg=None):
     use, why = typed_wall_limit(cfg) if cfg is not None else (True, None)
     for k, v in (getattr(cfg, "limits", None) or {}).items():
         if k == "T_wg_max" and not use:
-            held = strength_end(liner)
+            held = held_wall_limit(liner)
             lim.pop(k, None)
             if held:
                 lim[k] = dict(max=held[0], unit="K", label="Peak hot-wall temperature", source=f"{held[1]}; {why}")
@@ -593,6 +600,9 @@ def tier2(cfg: EngineConfig, options=None, quant_info=None):
     if "wall2d_T_wg_max" in summ and (keep.get("T_wg_max") or {}).get("max") is not None:
         keep["wall2d_T_wg_max"] = dict(keep["T_wg_max"], label="Peak hot-wall temperature, 2-D section")
     limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin")), keep)
+    w = next((r for r in limits if r["name"] == "T_wg_max"), None)
+    if w is not None and w["max"] is not None and "wall2d_T_wg_max" not in summ:
+        w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low
     out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
                flags=[f for f in [wall_limit_flag(cfg, lim)] if f] + list(res.flags),
                properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",

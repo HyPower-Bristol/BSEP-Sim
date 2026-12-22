@@ -55,11 +55,12 @@ def test_a_liner_without_a_limit_reads_not_checked():
 
 
 @pytest.mark.parametrize("liner,entry,want", [
-    ("IN718_wrought_Haynes", dict(max=1300.0, source="set for this design"), 1300.0),                 # no material named: IN718, the default liner
+    ("IN718_wrought_Haynes", dict(max=1300.0, source="set for this design"), 1255.0),                 # the material's value holds
+    ("IN718_wrought_Haynes", dict(max=1100.0, source="set for this design"), 1100.0),                 # the stricter one of the design holds
     ("CuCrZr_wrought_SAA", dict(max=1300.0, source="set for this design"), 673.15),
     ("CuCrZr_wrought_SAA", dict(max=600.0, source="set for this design"), 600.0),                     # the stricter one stays
-    ("CuCrZr_wrought_SAA", dict(max=800.0, source="own tests", material="CuCrZr_wrought_SAA"), 800.0),
-    ("IN718_wrought_Haynes", dict(max=673.0, source="own tests", material="CuCrZr_wrought_SAA"), None),
+    ("CuCrZr_wrought_SAA", dict(max=800.0, source="own tests", material="CuCrZr_wrought_SAA"), 673.15),
+    ("IN718_wrought_Haynes", dict(max=673.0, source="own tests", material="CuCrZr_wrought_SAA"), 673.0),                 # stricter, wherever it came from
     ("GRCop42_LPBF_HIP", dict(max=900.0, source="set for this design"), None),
     ("GRCop42_LPBF_HIP", dict(max=900.0, source="own tests", material="GRCop42_LPBF_HIP"), 900.0)])
 def test_whose_limit_it_is(liner, entry, want):
@@ -233,3 +234,73 @@ def test_no_reference_key_appears_twice():
     import re
     keys = re.findall(r"^@\w+\s*\{\s*([^,\s]+)\s*,", (ROOT / "docs/references.bib").read_text(encoding="utf-8"), re.M)
     assert len(keys) > 500 and [k for k, n in collections.Counter(k.lower() for k in keys).items() if n > 1] == []
+
+
+# --- the 1-D wall value and its margin ----------------------------------------------------------------------------------
+
+def _t2(limit, **screens):
+    d = demo(screens=screens or None)
+    d["cooling"][0]["n_stations"] = 40
+    d["limits"]["T_wg_max"]["max"] = limit
+    t = compute.tier2(EngineConfig.model_validate(d), dict(hand_checks=False))
+    return t, {r["name"]: r for r in t["limits"]}
+
+
+def test_a_small_margin_of_the_1d_wall_is_not_a_clear_pass():
+    t, r = _t2(1200.0)
+    w = r["T_wg_max"]
+    assert w["ok"] and w["close"] and "one-dimensional" in w["note"] and "28 K" in w["note"] and "80 K" in w["note"]
+    assert any("can read low" in f for f in t["flags"])
+    _, r = _t2(1250.0)
+    assert not r["T_wg_max"]["close"] and "one-dimensional" in r["T_wg_max"]["note"]
+    t, r = _t2(1200.0, wall_section=True)                                               # with the 2-D value there is a number to compare instead
+    assert "close" not in r["T_wg_max"] and r["wall2d_T_wg_max"]["ok"] and not any("can read low" in f for f in t["flags"])
+
+
+def test_a_fire_with_a_small_margin_is_in_caution(hw, capsys):
+    lim = hw.limits.model_copy(update=dict(T_wg_caution=None, T_wg_limit=1255.0))
+    h = hw.model_copy(update=dict(limits=lim))
+    row = lambda T, x=h: next(c for c in od.limit_checks(x, dict(T_wg_max=T, T_wc_max=800.0, T_out=400.0)) if c.name == "hot wall temperature")          # noqa: E731
+    assert row(1160.0).status == "ok" and row(1180.0).status == "caution" and row(1260.0).status == "fail"
+    assert "one-dimensional" in row(1160.0).note
+    off = h.model_copy(update=dict(limits=lim.model_copy(update=dict(wall_2d_offset=28.0))))
+    assert row(1180.0, off).status == "ok" and "one-dimensional" not in row(1180.0, off).note          # the hardware carries its own 2-D correction
+    od._print_prediction(fire(hw, 40, 1.2))
+    assert "one-dimensional value, can read low" in capsys.readouterr().out
+
+
+def test_a_study_does_not_count_a_small_margin_as_ok():
+    from bsep_sim.optimise import Study, StudySpec
+    d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_lox_methane.yaml").read_text(encoding="utf-8"))          # turbulent coolant, so only the wall is open
+    d.update(structures=None, transient=None, losses=None)
+    d["cooling"][0]["n_stations"] = 30
+
+    def run(limit, **top):
+        spec = dict(name="t", base=dict(d, **top), variables=[dict(path="operating.of", low=2.6, high=2.61)], objectives=[dict(metric="isp_ideal_s", sense="max")],
+                    constraints=[dict(metric="T_wg_max_K", op="<=", limit=limit)], method=dict(name="grid", levels=2), verify=None)
+        return Study(StudySpec.model_validate(spec), workers=1).run()
+    top = run(5000.0)
+    assert top.info["n_ok"] == top.info["n_designs"]
+    T = float(top.designs["T_wg_max_K@base"].max())
+    near = run(T + 50.0)
+    assert near.info["n_ok"] == 0 and near.info["n_not_checked"] == near.info["n_designs"] and "can read 80 K low" in near.best["reason"]
+    two = run(T + 50.0, screens=dict(wall_section=True))                                # the 2-D wall of this design is about 80 K hotter: above the limit
+    assert two.info["n_ok"] == 0 and "2-D hot wall" in two.best["reason"]
+
+
+def test_the_report_does_not_pass_a_small_margin():
+    from types import SimpleNamespace
+    from bsep_sim.report import document
+    from bsep_sim.engine import analysis
+    c = cfg(losses=None, transient=None, deposit=None, injector=None)
+    c.cooling[0].n_stations = 40
+    res = analysis.analyze(c.model_copy(update=dict(structures=None)))
+    res.summary["T_wg_max"] = 1200.0
+
+    def row(**s):
+        res.summary.update(s)
+        d = SimpleNamespace(res=res, cfg=c, injector=None, registry=None, stress=None, band=None, run=None)
+        return next(r for r in document.checks(d) if r[0] == "Hot-wall temperature")
+    assert row()[3] == "REVIEW" and "one-dimensional" in row()[1]
+    assert row(T_wg_max=1100.0)[3] == "PASS"
+    assert row(T_wg_max=1200.0, wall2d_T_wg_max=1230.0)[3] == "PASS" and row(wall2d_T_wg_max=1260.0)[3] == "FAIL"

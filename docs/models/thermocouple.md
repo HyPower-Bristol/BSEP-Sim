@@ -13,10 +13,13 @@ bsep tc CFG --x 0 --depth 0.8 --pair 0.16 1100 0.64 900 --tau 0.05 --model 1d   
 
 At the nearest circuit-0 march station to `--x` (mm from the throat), depth `d` from the hot wall, angle from a channel centreline (0 = under a channel; half the channel pitch angle, 20 deg for 9 channels, = rib centre, the default):
 
-- <a id="tc-model"></a>**2-D** (default where `tools/verify_wall2d.py` and scikit-fem import): the planar half-cell conduction of the app's wall-section view, in the plane normal to the channel: liner, rib and closeout, closeout cooled on its channel face with the outer face adiabatic, Bartz h_g(T) on the hot face, the march's h_c and T_b on the wetted faces. The reading is the nodal field interpolated at (s, d), s = angle x (r + t) x cos(helix). Reports the hot-wall T and flux under the TC, the cell mean flux, and the 1-D reading alongside.
+- <a id="tc-model"></a>**2-D** (default where `tools/verify_wall2d.py` and scikit-fem import): the [ring half-cell](heat-wall-section.md) conduction of the app's wall-section view, in the plane normal to the channel: liner, rib and closeout, closeout cooled on its channel face with the outer face adiabatic, Bartz h_g(T) on the hot face, the march's h_c and T_b on the wetted faces. The reading is the nodal field interpolated at (s, d), s = angle x (r + t) x cos(helix). Reports the hot-wall T and flux under the TC, the cell mean flux, and the 1-D reading alongside.
 - **1-D**: radial conduction in the liner with the march's wall model (`regen._wall_cold_side`, k(T)); below the liner, the rib as a straight fin from T_wc with an adiabatic tip (rib centreline), the closeout at the fin-tip temperature. No spreading, so the angle makes no difference. At gas scale 1 it returns the march's T_wg and q exactly (tested).
 
 Placement errors are raised: depth outside the wall (liner + channel layer + closeout), or a point in the coolant (a depth inside the channel layer at an angle inside the channel width). Closeout thickness comes from the config; if none, 1 mm is assumed and flagged. A TC hole, its disturbance of the heat flow, contact resistance and radiation are not modelled.
+
+!!! note
+    The table below was made with the flat cell used before. The [ring cell](heat-wall-section.md) gives a hot face about 20 K cooler at such a throat.
 
 ### TC-A design, throat station (x = 0.01 mm; march T_wg 1198.8 K, q 11.65 MW/m2, T_b 328.9 K, h_c 22.7 kW/m2 K; liner 0.8 mm, channel layer 1.5 mm, closeout 1.0 mm), 2-D cell
 
@@ -41,7 +44,7 @@ The card also shows the local gradient in K per 0.1 mm at every reading (the mod
 
 ## Inverse
 
-- **Pair** (`infer_pair`, `--pair d1 T1 d2 T2`, both in the liner): 1-D steady cylindrical Kirchhoff, int k dT from T2 to T1 = q r0 ln((r0+d2)/(r0+d1)), then T_wg from int k dT to the hot face. Exact for 1-D radial conduction with k(T) (tested to 1e-6 on 1-D readings). Read through the 2-D cell at 0.16 and 0.64 mm it gives q +1.8 % and T_wg +0.7 K at a rib centre, q +4.5 % and T_wg +2.4 K under a channel (the bound stated in the test: within 6 % and 5 K); a depth error in either junction enters the gradient directly.
+- **Pair** (`infer_pair`, `--pair d1 T1 d2 T2`, both in the liner): 1-D steady cylindrical Kirchhoff, int k dT from T2 to T1 = q r0 ln((r0+d2)/(r0+d1)), then T_wg from int k dT to the hot face. Exact for 1-D radial conduction with k(T) (tested to 1e-6 on 1-D readings). Read through the 2-D cell of the demo engine at 0.16 and 0.64 mm it gives q -7 % and T_wg -4 K at a rib centre, where heat leaves sideways, and q +3 % and T_wg +2 K under a channel. With the flat cell used before, the rib value looked smaller and a bound of 6 % was stated here; a depth error in either junction enters the gradient directly.
 - **Single** (`infer_single`, `--reading K`): the forward model at gas scales 0.25-1.5 interpolated for the reading, giving T_wg, q and the implied gas scale. Raises if the reading is outside the range. The implied gas scale is a model-dependent number, not a measurement of the gas side.
 
 ## Junction lag

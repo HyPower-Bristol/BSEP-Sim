@@ -19,6 +19,12 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
+# K, how much hotter than the 1-D march the 2-D section is at the hottest point of the wall in the public designs (tests/test_heat_wall_section.py)
+ONE_D_LOW_DEMO, ONE_D_LOW = 28.0, 80.0
+ONE_D_NOTE = (f"one-dimensional value, can read low: 2-D conduction is {ONE_D_LOW_DEMO:.0f} K hotter at the hottest point of the demo engine and {ONE_D_LOW:.0f} K on the LOX/methane example, "
+              f"so a margin under {ONE_D_LOW:.0f} K is not a clear pass")
+ONE_D_FLAG = f"HOT WALL: {ONE_D_NOTE}. screens.wall_section gives the 2-D value of this design"
+
 NX, NL, NR, NC = 12, 12, 20, 6          # elements: across half a channel and half a rib each, through the liner, along the rib, through the closeout
 _G = 1.0 / np.sqrt(3.0)
 _GP = [(a, b) for a in (-_G, _G) for b in (-_G, _G)]
@@ -170,6 +176,8 @@ def run(res, n=N_STATIONS):
     d = A["T_max"] - A["T_march"]
     h, p, m = int(np.argmax(A["T_march"])), int(np.argmax(A["T_max"])), int(np.argmax(d))
     heat = [sum(np.trapezoid(A[k][A["circuit"] == i] * A["r"][A["circuit"] == i], A["x"][A["circuit"] == i]) for i in set(A["circuit"])) for k in ("q_mean", "q_march")]
+    if not skipped:
+        res.flags[:] = [f for f in res.flags if f != ONE_D_FLAG]
     res.wall_section = dict(A, over_march=d, closeout=closeout)
     res.summary.update(wall2d_T_wg_max=float(A["T_max"][p]), wall2d_x_mm=float(A["x"][p] * 1e3), wall2d_over_march_at_hottest=float(d[h]), wall2d_over_march_max=float(d[m]),
                        wall2d_over_march_max_x_mm=float(A["x"][m] * 1e3), wall2d_heat_change=float(heat[0] / heat[1] - 1.0))

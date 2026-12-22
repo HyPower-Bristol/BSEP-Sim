@@ -108,6 +108,8 @@ class Problem:
                     res = analyze(EngineConfig.model_validate(dc), ipa_table=self.spec.ipa_table if ipa_table is None else ipa_table)
                     for n, v in mt.compute(self.needed, res, self.spec.metric_params).items():
                         rec["metrics"][f"{n}@{cname}"] = v
+                    if "T_wg_max" in res.summary:
+                        rec.setdefault("wall_2d", {})[cname] = res.summary.get("wall2d_T_wg_max")          # None: the wall value is one-dimensional
                     low = res.summary.get("coolant_not_checked_stations")
                     if low and any("cooling" in mt.get(n).needs for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
@@ -129,7 +131,8 @@ class Problem:
 
     def score(self, rec):
         """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
-        not checked: every limit is met by the numbers, but the coolant is below the Reynolds number range of its correlation. It keeps feasible True, which
+        not checked: every limit is met by the numbers, but the coolant is below the Reynolds number range of its correlation, or the margin of the hot wall is
+        smaller than what the 1-D wall can read low. It keeps feasible True, which
         steers the search, and is not counted as ok."""
         if rec["status"] == "failed":
             return dict(status="failed", reason=rec["reason"], objs=[math.nan] * len(self.spec.objectives), cons=[math.nan] * len(self.spec.constraints),
@@ -147,8 +150,22 @@ class Problem:
             if short > 1e-9 * max(1.0, abs(c.limit)):
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
-        open_ = rec.get("not_checked")
-        return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_ or "", objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
+        open_ = "; ".join(v for v in (rec.get("not_checked"), None if bad else self._wall_open(rec, cons)) if v)
+        return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
+
+    def _wall_open(self, rec, cons):
+        """Why a met hot-wall limit is not a clear pass: the 1-D value is closer to it than such a value can read low, or the 2-D value is above it."""
+        from bsep_sim.heat.wall_section import ONE_D_LOW
+        two = rec.get("wall_2d") or {}
+        for c, v in zip(self.spec.constraints, cons):
+            if c.metric != "T_wg_max_K" or c.op != "<=" or not two:
+                continue
+            t = [x for x in two.values() if x is not None]
+            if t and max(t) > c.limit:
+                return f"the 2-D hot wall {max(t):.0f} K is above the limit {c.limit:g} K"
+            if len(t) < len(two) and c.limit - v < ONE_D_LOW:
+                return f"hot wall {c.limit - v:.0f} K under its limit, and the one-dimensional value can read {ONE_D_LOW:.0f} K low"
+        return None
 
     def scalar(self, sc):
         """Single-objective figure to minimise: weighted sum (max objectives negated); infeasible designs rank behind every feasible one by violation."""

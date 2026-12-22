@@ -40,6 +40,7 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
+from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 
 G0 = 9.80665
 P_STD = 101325.0
@@ -355,6 +356,12 @@ CHUG = "chug (Wenzel-Szuch)"
 COOLANT_RE = "coolant side, lowest Reynolds number"
 
 
+def _wall_caution(L):
+    """Caution level of the hot wall, K: the held one, and at least the known shortfall of the 1-D wall below the limit unless the hardware carries a 2-D offset."""
+    v = [t for t in (L.T_wg_caution, None if L.T_wg_limit is None or L.wall_2d_offset else L.T_wg_limit - ONE_D_LOW) if t is not None]
+    return min(v) if v else None
+
+
 def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[LimitCheck]:
     """Every limit against the quantities `q` of one prediction (keys as FirePrediction.quantities). Sources are those
     stored in the hardware file."""
@@ -372,8 +379,9 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
 
     off = L.wall_2d_offset
     if q.get("T_wg_max") is not None:
-        add("hot wall temperature", "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), L.T_wg_caution,
-            value=q["T_wg_max"] + off, note=(f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else ""))
+        caut = _wall_caution(L)
+        add("hot wall temperature", "T_wg_max", L.T_wg_limit, "max", "K", ls.get("T_wg_limit", ""), caut,
+            value=q["T_wg_max"] + off, note="; ".join(v for v in (f"caution = {ls.get('T_wg_caution', '')}" if L.T_wg_caution else "", "" if off else ONE_D_NOTE) if v))
         add("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, "max", "K", ls.get("T_wc_limit", ""))
         add("coolant outlet temperature", "T_out", L.T_coolant_out_limit, "max", "K", ls.get("T_coolant_out_limit", ""))
         if q.get("tsat_margin_min") is not None and math.isfinite(q["tsat_margin_min"]):
@@ -1574,7 +1582,7 @@ class EnvelopeMap:
 def _limit_defs(hw: Hardware, burn):
     L, S = hw.limits, hw.stand
     ls, ss = L.source, S.source
-    d = [("hot wall temperature", "T_wg_max", L.T_wg_limit, L.T_wg_caution, "max", 1.0, ls.get("T_wg_limit", ""), L.wall_2d_offset),
+    d = [("hot wall temperature", "T_wg_max", L.T_wg_limit, _wall_caution(L), "max", 1.0, ls.get("T_wg_limit", ""), L.wall_2d_offset),
          ("coolant-side wall temperature", "T_wc_max", L.T_wc_limit, None, "max", 1.0, ls.get("T_wc_limit", ""), 0.0),
          ("coolant outlet temperature", "T_out", L.T_coolant_out_limit, None, "max", 1.0, ls.get("T_coolant_out_limit", ""), 0.0),
          ("coolant margin to saturation", "tsat_margin_min", 0.0, None, "min", 1.0, "bulk saturation = two-phase, not modelled", 0.0),
@@ -2444,6 +2452,8 @@ def _print_prediction(p: FirePrediction):
         l = "none held" if ck.limit is None else f"{ck.limit:.4g}"
         word = "NOT CHECKED" if ck.status == "n/a" else ck.status.upper()
         print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
+        if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:
+            print(f"{'':16s}{ONE_D_NOTE}")
         if ck.name in (CHUG, COOLANT_RE) and ck.status != "ok" and ck.note:
             print(f"{'':16s}{ck.note}")
     print("  flags:")

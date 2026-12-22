@@ -985,6 +985,8 @@ def screen(res: EngineResult) -> list[str]:
     st = stations(res)
     L = res.liner
     lo, hi = L.T_range
+    from bsep_sim.heat.wall_section import ONE_D_FLAG
+    out.append(ONE_D_FLAG)                                   # heat.wall_section takes it away when it has solved the section
     n_out = int(((st["T_wg"] > hi) | (st["T_wc"] < lo)).sum())
     if n_out:
         out.append(f"liner {L.name}: wall temperatures outside its conductivity data ({lo:.0f}-{hi:.0f} K) at "
