@@ -151,6 +151,9 @@ def test_the_server_puts_it_beside_the_limit():
     rows = {r["name"]: r for r in t2["limits"]}
     assert rows["wall2d_T_wg_max"]["max"] == rows["T_wg_max"]["max"] == 1170.0 and rows["wall2d_T_wg_max"]["value"] > rows["T_wg_max"]["value"]
     assert not rows["wall2d_T_wg_max"]["ok"]
+    d.update(transient=None, losses=None)
+    r = analysis.analyze(EngineConfig.model_validate(d))                               # the same number as the command line, closeout included
+    assert t2["summary"]["wall2d_T_wg_max"] == pytest.approx(r.summary["wall2d_T_wg_max"], abs=0.5)
 
 
 def test_channels_the_section_does_not_represent_read_not_checked():

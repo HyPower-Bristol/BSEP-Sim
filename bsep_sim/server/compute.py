@@ -196,8 +196,8 @@ def wall_limit_flag(cfg, lim):
     _, why = typed_wall_limit(cfg)
     w = lim.get("T_wg_max") or {}
     if w.get("max") is None:
-        return f"HOT WALL: NOT CHECKED against a strength limit: none is held for {cfg.liner}" + (f" ({why})" if why else "")
-    return f"HOT WALL: limit {w['max']:g} K from {cfg.liner}: {why}" if why else None
+        return f"Hot wall: NOT CHECKED against a strength limit: none is held for {cfg.liner}" + (f" ({why})" if why else "")
+    return f"Hot wall: limit {w['max']:g} K from {cfg.liner}: {why}" if why else None
 
 
 def study_wall_note(base, target_limit):
@@ -505,7 +505,8 @@ def _march_key(cfg2):
 def analyse_cooled(cfg, table=True):
     """analyze() with the cooling march, no losses or structures. The IPA property table is used when allowed; if a
     state leaves the table, the direct model is used and the result says so. Returns (res, table_used, note)."""
-    cfg2 = cfg.model_copy(update=dict(losses=None, structures=None, transient=None))
+    sc = cfg.screens.model_copy(update=dict(wall_section=False)) if cfg.screens is not None else None          # tier2 runs it: it needs the closeout of `structures`
+    cfg2 = cfg.model_copy(update=dict(losses=None, structures=None, transient=None, screens=sc))
     key = _march_key(cfg2) + ("t" if table else "d")
     hit = _CACHE.get(key)
     if hit is not None:
@@ -565,6 +566,11 @@ def tier2(cfg: EngineConfig, options=None, quant_info=None):
     if cfg.cooling is None:
         raise ValueError("no cooling circuit in the config: tier 2 needs cooling[0]")
     res, used_table, note = analyse_cooled(cfg, table=opt.get("table", True))
+    if cfg.screens is not None and cfg.screens.wall_section:
+        from bsep_sim.heat import wall_section
+        res = copy.copy(res)
+        res.config, res.summary, res.flags = cfg, dict(res.summary), list(res.flags)
+        wall_section.run(res)
     t_march = _ms(t0)
     st = an.stations(res)
     s = res.summary
