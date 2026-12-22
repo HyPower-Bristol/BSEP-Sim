@@ -64,7 +64,9 @@ def plan(g):
             _gap("LOx nozzle reaches through the face plate", ox["n1"] - T, 0.0, f"a LOx nozzle at least {T - ox['tip']:.2f} mm long (it is {e['ox']['nozzle_length_mm']:.2f} mm)"),
             _gap("metal between the LOx and fuel manifolds", ox["floor"] - T, web, "a longer LOx nozzle or a thinner face plate"),
             _gap("metal between the fuel manifold and the hot face", fu["floor"], web, "a longer fuel nozzle"),
-            _gap("land outside the manifolds", R - Rp, web, "a larger plate")]
+            _gap("land outside the manifolds", R - Rp, web, "a larger plate"),
+            _gap("fuel swirl chamber inside its element body", fu["R_b"] - fu["R_vc"], 0.0, "a smaller fuel swirl chamber or longer inlets"),
+            _gap("LOx swirl chamber inside its element body", ox["R_b"] - ox["R_vc"], 0.0, "a smaller LOx swirl chamber or longer inlets")]
     if len(pts) > 1:
         near = min(math.dist(a, b) for i, a in enumerate(pts) for b in pts[i + 1:])
         rows.append(_gap("flow width between elements", near - 2 * Rb, 2 * fu["r_in"], "fewer elements or other rings"))

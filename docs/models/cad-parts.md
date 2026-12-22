@@ -124,6 +124,7 @@ The plates are refused when a size is missing, when a layout check fails, or whe
 | Seal groove to the chamber bore, the plate edge and the fuel manifold | smallest web |
 | Igniter and pressure passages to each seal groove and to each other | smallest web |
 | Flow width between elements, and between an element and the wall round a port | 1 fuel inlet diameter |
+| Swirl chamber to the element body, for a chamber size given from outside | 0 mm |
 
 The sized injector of the 3 kN example fails the second row with a 12 mm face plate. Its LOx nozzle is 9.36 mm long and needs 11.0 mm.
 

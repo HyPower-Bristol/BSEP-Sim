@@ -28,8 +28,13 @@ def _cfg(change=lambda i: None):
 
 
 @pytest.fixture(scope="module")
-def block():
-    return design.size(analyze(_cfg(), run_regen=False))["geometry"]
+def engine():
+    return analyze(_cfg(), run_regen=False)
+
+
+@pytest.fixture(scope="module")
+def block(engine):
+    return design.size(engine)["geometry"]
 
 
 def _row(rows, name):
@@ -71,6 +76,19 @@ def test_a_sized_lox_nozzle_that_ends_inside_the_face_plate_is_refused():
     """The sized LOx nozzle is 9.36 mm. With 1 mm of recess it must be 11 mm to pass a 12 mm plate."""
     P = params.build_params(_cfg(lambda i: i.pop("external")))
     assert P["injector"] is None and "at least 11.00 mm long (it is 9.36 mm)" in P["injector_note"]
+
+
+def test_measured_post_wall_and_swirl_chamber_reach_the_drawing(engine):
+    """Values of a finished injector are drawn as given, and a swirl chamber wider than the element body is refused."""
+    def ext(d, wall):
+        def f(i):
+            i["external"].update(post_wall=wall)
+            i["external"]["ox"]["chamber_diameter"] = d
+        return injector.drawing(design.size(engine, inj=_cfg(f).injector)["geometry"])
+    q = ext(6.8e-3, 0.35e-3)["ox"]
+    assert q["R_vc"] == pytest.approx(3.4) and q["R_post"] - q["R_n"] == pytest.approx(0.35)
+    with pytest.raises(ValueError, match="LOx swirl chamber inside its element body"):
+        ext(9.0e-3, 0.35e-3)
 
 
 def test_orifice_injector_is_refused_with_what_it_lacks():
