@@ -91,3 +91,33 @@ def test_main_writes_csv_and_md(tmp_path, capsys):
     assert "abaqus" in capsys.readouterr().out
     assert list(pd.read_csv(tmp_path / "r.csv").id) == [c.id for c in rg.REGISTRY]
     assert (tmp_path / "r.md").read_text(encoding="utf-8").startswith("| id |")
+
+
+def test_injector_cstar_is_failed_and_scored_rows_only(tmp_path):
+    c = next(c for c in rg.REGISTRY if c.id == "injector_cstar")
+    s, h, d = c.compute()
+    assert s == "FAILED" and d["n"] == 2 and min(d["residual_points"]) > 20
+    head = "fire,eta_meas,eta_pred,resid_points,scored\n"
+    write(tmp_path, "data/validation/injector_cstar_e4.csv", head + "a,0.90,0.91,1.0,True\nb,0.60,0.99,39.0,False\n")
+    s, h, d = c.compute(tmp_path)                                  # 1 point against 4 for the fixed 0.94
+    assert s == "VALIDATED-WITH-RESIDUAL" and d["residual_points"] == [1.0]
+
+
+def test_manifold_cfd_row_says_what_was_explained():
+    s, h, d = next(c for c in rg.REGISTRY if c.id == "manifold_cfd").compute()
+    assert s == "CROSS-CHECKED" and "EXPLAINED" in h and "NOT EXPLAINED" not in h and d["stub_explained"]
+    assert d["stub_ratio_full"] == pytest.approx([1.0, 1.0], abs=0.01) and max(d["dp_vs_exit_head_added_pct"]) < 7.0
+
+
+def test_manifold_cfd_row_is_not_explained_when_the_full_hand_check_misses(monkeypatch):
+    from bsep_sim.validation import handcalc
+    monkeypatch.setattr(handcalc, "K_ENTRY", 2.0)                        # about 0.6 bar too much: outside the 3 % band
+    s, h, d = next(c for c in rg.REGISTRY if c.id == "manifold_cfd").compute()
+    assert not d["stub_explained"] and "NOT EXPLAINED" in h
+
+
+@pytest.mark.parametrize("status, want", [("VERIFIED", "PASS"), ("FAILED", "REVIEW"), ("BLOCKED", "REVIEW"), ("PENDING", "REVIEW")])
+def test_report_line_does_not_pass_with_an_open_entry(status, want):
+    from bsep_sim.report import document
+    assert document.registry_summary([{"status": "VERIFIED"}, {"status": status}])[2] == want
+    assert set(document.REG_CLASS) == set(rg.STATUSES) and document.REG_CLASS["FAILED"] == "bad"
