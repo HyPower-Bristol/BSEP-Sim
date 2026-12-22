@@ -1,7 +1,7 @@
 # Demo engine with a complete injector layout (made up, not a team design), so that the injector plates can be drawn on the CAD parts page.
 # The engine is demo_3kN_40bar. The plate, seal, port and post sizes under injector are example values. The LOx nozzle is given as 12 mm, because
-# the sized 9.4 mm ends inside the 12 mm face plate and the two plates would not fit together. The inlets are longer than the sized ones, which leave
-# less than the smallest web (1 mm) of wall round the swirl chambers.
+# the sized 9.3 mm ends inside the 12 mm face plate and the two plates would not fit together. The inlets are a little longer than the sized
+# ones, which leave the smallest web (1 mm) of wall round the swirl chambers.
 # Units are SI throughout (Pa, K, m, N, kg/s).
 schema_version: 1
 name: example_3kN_40bar_injector_cad

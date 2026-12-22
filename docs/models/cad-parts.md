@@ -143,7 +143,7 @@ The plates are refused when a size is missing, when a layout check fails, or whe
 | Flow width between elements, and between an element and the wall round a port | 1 fuel inlet diameter |
 | Wall round each swirl chamber, out to the element body | smallest web |
 
-The sized injector of the 3 kN example fails two rows with a 12 mm face plate. Its LOx nozzle is 9.36 mm long and needs 11.0 mm. Its inlets leave 0.46 mm (LOx) and 0.48 mm (fuel) of wall round the swirl chambers, where the smallest web is 1.0 mm. The example gives a longer nozzle and longer inlets.
+The sized injector of the 3 kN example cannot be drawn with a 12 mm face plate. Its LOx nozzle is 9.30 mm long and needs 11.0 mm, so the example gives a nozzle of 12 mm. The sizing already makes the inlets long enough to leave 1.0 mm, the smallest web, round the swirl chambers. A finished injector with shorter inlets is refused.
 
 Plates wider than 300 mm, or taller than 100 mm together, are refused before anything is built.
 

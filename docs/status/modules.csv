@@ -4,7 +4,9 @@ cad/cache.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_cache_removes
 cad/checks.py,test_cad.py,,,alpha
 cad/compare.py,,,,alpha
 cad/flow.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_raster_volume_and_a_leak_that_a_watertight_check_misses,
+cad/injector.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_heights_follow_the_injector_output,
 cad/params.py,test_cad.py,,,alpha
+cad/plates.py,test_cad_injector.py,cad-parts.md,test:tests/test_cad_injector.py::test_built_plate_matches_the_block_and_the_hand_volume,
 cad/preview.py,,,,alpha
 cad/surfaces.py,test_cad.py,cad-parts.md,test:tests/test_cad.py::test_surface_stl_volumes_match_the_hand_integrals,
 cad/tree.py,test_cad.py,,,alpha

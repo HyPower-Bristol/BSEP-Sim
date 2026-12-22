@@ -73,9 +73,9 @@ def test_missing_sizes_are_named_and_only_the_plates_are_refused():
 
 
 def test_a_sized_lox_nozzle_that_ends_inside_the_face_plate_is_refused():
-    """The sized LOx nozzle is 9.36 mm. With 1 mm of recess it must be 11 mm to pass a 12 mm plate."""
+    """The sized LOx nozzle is 9.30 mm. With 1 mm of recess it must be 11 mm to pass a 12 mm plate."""
     P = params.build_params(_cfg(lambda i: i.pop("external")))
-    assert P["injector"] is None and "at least 11.00 mm long (it is 9.36 mm)" in P["injector_note"]
+    assert P["injector"] is None and "at least 11.00 mm long (it is 9.30 mm)" in P["injector_note"]
 
 
 def test_measured_post_wall_and_swirl_chamber_reach_the_drawing(engine):
@@ -87,17 +87,19 @@ def test_measured_post_wall_and_swirl_chamber_reach_the_drawing(engine):
         return injector.drawing(design.size(engine, inj=_cfg(f).injector)["geometry"])
     q = ext(6.8e-3, 0.35e-3)["ox"]
     assert q["R_vc"] == pytest.approx(3.4) and q["R_post"] - q["R_n"] == pytest.approx(0.35)
-    with pytest.raises(ValueError, match="wall of the LOx swirl chamber is -0.01 mm and needs 1.00 mm: longer LOx inlets"):
+    with pytest.raises(ValueError, match="wall of the LOx swirl chamber is -0.02 mm and needs 1.00 mm: longer LOx inlets"):
         ext(9.1e-3, 0.35e-3)
-    # the sized inlets, 1.773 mm long, end 3.681 mm from the element axis: 0.001 mm outside a chamber of 7.36 mm
+    # inlets 1.773 mm long end 3.665 mm from the element axis, level with a chamber of 7.33 mm
     with pytest.raises(ValueError, match="wall of the LOx swirl chamber is 0.00 mm and needs 1.00 mm"):
-        ext(7.36e-3, 0.4e-3, 1.7732e-3)
+        ext(7.33e-3, 0.4e-3, 1.7732e-3)
 
 
-def test_sized_inlets_that_leave_a_thin_chamber_wall_are_refused():
-    """By hand from the sized circuits: hypot(2.339 + 0.887, 1.773) - 3.226 = 0.455 mm for LOx and hypot(3.716 + 0.709, 2.128) - 4.425 = 0.485 mm for the fuel."""
-    note = params.build_params(_cfg(lambda i: i["external"].update(ox=dict(nozzle_length=12.0e-3), fuel={})))["injector_note"]
-    assert "wall of the LOx swirl chamber is 0.46 mm" in note and "wall of the fuel swirl chamber is 0.48 mm" in note
+def test_given_inlets_that_leave_a_thin_chamber_wall_are_refused():
+    """The sizing makes the inlets long enough for 1 mm of wall. A finished injector keeps the length it is given. By hand for inlets of two radii:
+    hypot(2.326 + 0.882, 1.773) - 3.207 = 0.46 mm for LOx and hypot(3.701 + 0.706, 2.128) - 4.407 = 0.49 mm for the fuel."""
+    assert params.build_params(_cfg(lambda i: i["external"].update(ox=dict(nozzle_length=12.0e-3), fuel={})))["injector_note"] is None
+    note = params.build_params(_cfg(lambda i: i["external"].update(ox=dict(nozzle_length=12.0e-3, inlet_length=1.773e-3), fuel=dict(inlet_length=2.128e-3))))["injector_note"]
+    assert "wall of the LOx swirl chamber is 0.46 mm" in note and "wall of the fuel swirl chamber is 0.49 mm" in note
 
 
 def test_plates_of_a_size_that_cannot_be_right_are_refused(block):
