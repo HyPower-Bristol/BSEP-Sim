@@ -114,6 +114,24 @@ def test_state_function_rules():
         assert run(("a", True, ok)) == "pass" and run(("a", True, nc)) == "warn" and run(("a", True, bad)) == "fail" and run(("a", True, dict(err="no solution"))) == "fail"
         assert run(("a", True, ok), ("start", False, None)) == "warn" and run(("a", True, ok), ("start", False, bad)) == "fail" and run(("a", True, dict(busy=False))) == "warn"
 
+    # one verdict for each run: a stop that passes does not clear a start that failed, and the burn and the ring count
+    js = "const S=require(process.argv[1]),[c,k,b]=JSON.parse(process.argv[2]);const r=S.ownRuns(c,k,'now',b);console.log(JSON.stringify(Object.fromEntries(Object.entries(r).map(([n,x])=>[n,S.ownChecks(x).status]))))"
+    def badge(kept, burn=5, **cfg):
+        r = subprocess.run([NODE, "-e", js, str(CAE / "js" / "state.js"), json.dumps([cfg, kept, burn])], capture_output=True, text=True, encoding="utf-8")
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout)["feed"]
+    now = lambda v, **k: dict(base="now", verdict=v, **k)  # noqa: E731
+    fs, every = dict(start=dict()), {k: now("ok") for k in ("feed-sys", "feed-burn", "feed-start", "feed-stop")}
+    assert badge(every, feed_system=fs) == "pass"
+    assert badge({**every, "feed-start": now("fail")}, feed_system=fs) == "fail" and badge({**every, "feed-stop": now("fail")}, feed_system=fs) == "fail"
+    assert badge({**every, "feed-start": dict(base="before", verdict="fail")}, feed_system=fs) == "warn"               # an input changed: not run for these inputs
+    assert badge({**every, "feed-burn": now("fail", burn=5)}, feed_system=fs) == "fail" and badge({**every, "feed-burn": now("fail", burn=30)}, feed_system=fs) == "warn"
+    ring = dict(manifold_shape=dict(), cooling=[dict()])
+    assert badge(every, feed_system=fs, **ring) == "idle" and badge({**every, "manifold-shape": now("fail")}, feed_system=fs, **ring) == "fail"
+    assert badge({"manifold-shape": now("not checked")}, **ring) == "warn"
+    stages, feed = ((CAE / "js" / n).read_text(encoding="utf-8") for n in ("stages.js", "st_feed.js"))
+    assert "if (!mine.superseded) C.keepVerdict(id, base, mine, params)" in stages and "C.task('feed-' + k, 'feed_transient'" in feed and "'feed-tr'" not in feed
+
     # an upstream edit marks the stages downstream of it stale, with the cause; material and vehicle are not downstream of combustion's cooling edit
     sig2 = dict(SIG, cooling="y")
     o = _state(dict(base, sig=sig2, edits=dict(cooling=dict(label="Helix"))))

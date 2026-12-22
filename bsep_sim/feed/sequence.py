@@ -129,6 +129,8 @@ def plan(res, fs, igniter=None, progress=None):
     if igniter is not None:
         from bsep_sim.igniter import model as M
         from bsep_sim.igniter.spec import Torch
+        if not igniter.delay:
+            flags.append("NOT CHECKED: no ignition delay above 0 is entered for the igniter" + (f". The {delay * 1e3:g} ms of the start valve times is used" if delay else ", nor with the start valve times"))
         delay = igniter.delay or delay
         flags += M.device_flags(igniter.device, pa)
         if isinstance(igniter.device, Torch):
@@ -185,7 +187,11 @@ def plan(res, fs, igniter=None, progress=None):
         if b > a + 1e-3:
             flags.append(f"SEQUENCE: the oxidiser still reaches the chamber {1e3 * (b - a):.0f} ms after the last of the fuel. Shut the oxidiser valve earlier or purge that side faster")
         elif a - b > 0.05:
-            flags.append(f"SEQUENCE: the fuel is still coming out {a - b:.2f} s after the oxidiser side is empty, and can burn with air at the nozzle")
+            # flow of the open valve up to its last moment, then the push-out: an upper estimate of the fuel after the oxidiser has ended
+            shut, f = sq.burn + st.fuel.close_at + st.fuel.close_time, sides["fuel"]
+            tail = mdot["fuel"] * max(shut - b, 0.0) + f["liquid_left"] * (a - max(b, shut)) / f["push_out"]
+            sides["fuel"].update(tail=a - b, tail_mass=tail)
+            flags.append(f"The fuel ends {a - b:.2f} s after the oxidiser, the safe order. Up to {tail * 1e3:.0f} g of fuel leaves in that time and can burn with air at the nozzle")
     flags.append("purge times take the liquid out as one plug: films and dead ends take longer, UNVALIDATED")
     ev.sort(key=lambda x: (x["start"], x["end"]))
     return dict(events=ev, sides=sides, chill=ch, lead=lead, t_ignition=lit, t_90=u["t_90"], p_bound=u["p_bound"], screened=u["screened"], begins=ev[0]["start"], ends=max(x["end"] for x in ev), hold=sq.hold, burn=sq.burn, checks=_checks(res, fs, sides, liq, req, mdot, ch, pa, pc), flags=list(dict.fromkeys(flags)))

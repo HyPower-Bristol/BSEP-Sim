@@ -16,26 +16,23 @@
     o = o || {}; const key = tkey() + JSON.stringify(params || {}); let t = A.tk[id];
     if (t && t.key === key && (t.busy || t.d || t.err)) return t;
     if (!o.run) return t && t.key === key ? t : (t ? Object.assign({}, t, { old: true }) : null);
-    const mine = A.tk[id] = { key, busy: true, d: null, err: null, name, id, label: o.label || name, stage: o.stage || A.stage, t0: Date.now(), prev: t && t.d };
+    const base = tkey(), mine = A.tk[id] = { key, busy: true, d: null, err: null, name, id, label: o.label || name, stage: o.stage || A.stage, t0: Date.now(), prev: t && t.d };
     const job = C.jobStart(mine.label, mine.stage, () => engine.cancel(name), name);
     const prior = chain[name] || Promise.resolve();
     const go = prior.catch(() => { }).then(() => {
       if (A.tk[id] !== mine) { mine.busy = false; C.jobEnd(job, 'Aborted'); return; }
       return engine.run(name, params || {}).then(d => { mine.d = d; mine.busy = false; C.jobEnd(job, 'Completed'); }, e => { mine.busy = false; if (e && e.superseded) { mine.superseded = true; C.jobEnd(job, 'Aborted'); } else { mine.err = CAE_FIX.plain(e.message); C.jobEnd(job, 'Aborted', mine.err); C.log('Job "' + mine.label + '" did not finish: ' + mine.err, 'e'); } });
-    }).then(() => { if (A.tk[id] === mine) { if (mine.d && o.done) o.done(mine.d); C.afterTask(id); } });
+    }).then(() => { if (!mine.superseded) C.keepVerdict(id, base, mine, params); if (A.tk[id] === mine) { if (mine.d && o.done) o.done(mine.d); C.afterTask(id); } });
     chain[name] = go;
     return mine;
   };
   C.taskData = id => { const t = A.tk[id]; return t && t.key === tkey() + JSON.stringify(t.params || {}) ? t.d : (t && t.d && t.key.startsWith(tkey()) ? t.d : null); };
   const fresh = (id, params) => { const t = A.tk[id]; return t && t.key === tkey() + JSON.stringify(params || {}) ? t : null; };
   C.fresh = fresh;
-  /* results of the checks the feed and igniter blocks run on themselves, for the stage badges. Only a result for the inputs as they are now counts */
-  C.ownRuns = () => {
-    const now = (id, name, must) => { const t = A.tk[id], ok = t && t.key.startsWith(tkey()), d = ok && t.d; return { name, must, run: !ok || t.superseded || (!t.busy && !d && !t.err) ? null : { busy: t.busy, err: t.err, verdict: d && d.verdict, why: d && d.why } }; };
-    const fs = (engine.cfg || {}).feed_system, st = fs && fs.start;
-    return { igniter: [now('igniter', 'igniter', true)].concat(st ? [now('igniter-start', 'start with this igniter')] : []),
-      feed: [now('feed-sys', 'line budget', true)].concat(fs && (fs.trapped || []).length ? [now('feed-trap', 'shut-in liquid', true)] : [], st ? [now('feed-tr', 'start and stop')] : [], fs && fs.sequence ? [now('feed-sequence', 'test sequence')] : []) };
-  };
+  /* The last finished verdict of every task, for the inputs it ran on. A repeat that is running, stopped or lost leaves it in place. Only the same run can replace it */
+  C.keepVerdict = (id, base, t, params) => { if (t.d || t.err) (A.verdicts = A.verdicts || {})[id] = { base, burn: (params || {}).burn_s, err: t.err, verdict: t.d && t.d.verdict, why: t.d && t.d.why }; };
+  /* results of the checks the feed and igniter blocks run on themselves, for the stage badges: ST.ownRuns lists them */
+  C.ownRuns = () => C.STATE.ownRuns(engine.cfg || {}, A.verdicts || {}, tkey(), +A.feedBurn || 5);
 
   /* ---- layout helpers ---- */
   const card = (id, wkid, title, subt, body, right) => '<div class="xyt" id="' + id + '">' + cap(wkid, title, subt, right) + '<div class="cbd">' + body + '</div></div>';

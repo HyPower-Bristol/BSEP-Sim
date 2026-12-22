@@ -228,7 +228,7 @@ def chill(side, spec, name, T_in, main_valve, p_amb):
 
     Gas that leaves warm takes up the most heat, so it needs the least liquid. Gas that leaves at the boiling point needs the most."""
     sat = CP.PropsSI("T", "P", min(spec.p, 0.95 * CP.PropsSI("Pcrit", NAME[name])), "Q", 0, NAME[name])
-    if spec.T_start <= sat:                                     # the metal is at or below the boiling point: nothing boils
+    if spec.T_start <= sat + 0.01:                                     # the metal is at or below the boiling point, within 0.01 K: nothing boils
         Liquid(name, spec.p, T_in, sat + 1.0)                   # still refuses a pressure or an inlet temperature that cannot be
         rho = CP.PropsSI("Dmass", "P", spec.p, "T", min(T_in, sat - 0.01), NAME[name])
         end = side.line if spec.past_valve else side.line[:main_valve + 1]

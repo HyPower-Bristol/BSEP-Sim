@@ -72,6 +72,13 @@
 
   /* status from a block's own checks. x: [{ name, must, run: null | { busy, err, verdict, why } }], one for each task that checks the block. A task that must run and has
      not leaves the block Not run. Nothing here passes on the block being present */
+  /* which tasks check a block, with the verdict kept for the inputs as they are now. kept: { task id: { base, burn, err, verdict, why } }. A run at another fire time is another run */
+  function ownRuns(c, kept, base, burn) {
+    const now = (id, name, must) => { const k = kept[id]; return { name, must: !!must, run: k && k.base === base && (k.burn == null || k.burn === burn) ? k : null }; }, fs = c.feed_system, st = fs && fs.start;
+    return { igniter: [now('igniter', 'igniter', true)].concat(st ? [now('igniter-start', 'start with this igniter')] : []),
+      feed: (fs ? [now('feed-sys', 'line budget', true), now('feed-burn', 'burn')] : []).concat(fs && (fs.trapped || []).length ? [now('feed-trap', 'shut-in liquid', true)] : [], st ? [now('feed-start', 'start'), now('feed-stop', 'stop')] : [],
+        fs && fs.sequence ? [now('feed-sequence', 'test sequence')] : [], c.manifold_shape && (c.cooling || []).length ? [now('manifold-shape', 'jacket manifold', true)] : []) };
+  }
   function ownChecks(x) {
     const st = (status, why, word) => ({ status, why, word }), done = (x || []).filter(k => k.run && !k.run.busy), bad = done.find(k => k.run.err || k.run.verdict === 'fail');
     if (bad) return st('fail', bad.run.err || bad.run.why);
@@ -158,7 +165,7 @@
           if (f && f.mdot_ok === false) r = st('fail', 'Flow above the stand limit');
           else if (num(margin) && margin < 0) r = st('fail', 'No spare fuel pressure');
           else if (!t2) r = st('idle', 'Waiting for Cooling');
-          else r = c.feed_system ? ownChecks((m.own || {}).feed) : st('pass', 'Run');
+          else r = c.feed_system || c.manifold_shape && cool ? ownChecks((m.own || {}).feed) : st('pass', 'Run');
         }
         break;
       }
@@ -242,6 +249,6 @@
     T('R.5', 'Report', { emb: 'report' }), T('R.5b', 'Datasheet', { emb: 'datasheet' }), T('R.6', 'Hand checks', { emb: 'hand' }), T('R.6b', 'Warnings', { emb: 'warnings' }), T('R.6c', 'Station data', { emb: 'stationdata' }), T('R.6d', 'Verification', { emb: 'verify' })
   ];
 
-  const API = { ownChecks, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
+  const API = { ownChecks, ownRuns, STAGES, SID, DEPS, downstream, upstream, stageOfPath, computeState, staleCause, nextStage, doNext, TREE, TEST, STUDIES, RESULTS, RANK, WORD, worst };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CAE_STATE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
