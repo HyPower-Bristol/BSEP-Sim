@@ -1,59 +1,101 @@
+---
+stage: nozzle
+facts:
+  Predicts: The shape of a truncated ideal bell for a given area ratio and length, and its divergence efficiency
+  features: [E06]
+  Known error: The divergence efficiency agrees with the 2-D flow solver within 0.0008
+  Not covered: The curved sonic line at the throat, which is taken as flat
+  Used in: "[Nozzle stage](../guide/nozzle.md), Truncated ideal contour. Config `chamber.divergent: tic`"
+  Code: "`bsep_sim/geometry/moc.py`, tests in `tests/test_geometry_moc.py`"
+---
 # Bell contour by the method of characteristics
 
-`chamber.divergent: tic` draws the divergent as a truncated ideal contour (TIC). The method of characteristics (MOC) designs an ideal nozzle, which turns the flow back to uniform and axial at the exit. The TIC is that contour cut at the bell length. Code: `bsep_sim/geometry/moc.py`. Tests: `tests/test_geometry_moc.py`.
+An ideal nozzle turns the gas until it leaves straight and even. It is very long, and its last part adds almost no thrust. A truncated ideal contour is that nozzle cut to a useful length. The method of characteristics finds its shape by following pressure waves through the supersonic gas.
 
+## Equations
+
+The gas is perfect, with one ratio of specific heats \(\gamma\), and there are no shocks. Along the two families of waves the flow angle \(\theta\) and the Prandtl-Meyer angle \(\nu\) change as follows [@anderson2003modern].
+
+\[
+C^+: \quad \frac{dr}{dx} = \tan(\theta + \mu), \qquad d(\theta - \nu) = -\frac{\sin \mu \, \sin \theta}{r \cos(\theta + \mu)} \, dx \tag{1}
+\]
+
+\[
+C^-: \quad \frac{dr}{dx} = \tan(\theta - \mu), \qquad d(\theta + \nu) = +\frac{\sin \mu \, \sin \theta}{r \cos(\theta - \mu)} \, dx \tag{2}
+\]
+
+The divergence efficiency compares the thrust with that of a 1-D nozzle of the same flow and exit area.
+
+\[
+\lambda = \frac{F_{vac} - p_e A_e}{\dot m \, u_e} \tag{3}
+\]
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| \(x\), \(r\) | position along and away from the axis | m |
+| \(\theta\) | angle of the flow to the axis | rad |
+| \(\mu\) | Mach angle, \(\arcsin(1/M)\) | rad |
+| \(\nu\) | Prandtl-Meyer angle at the local Mach number | rad |
+| \(F_{vac}\) | vacuum thrust, from the start line and the wall pressure | N |
+| \(p_e\), \(u_e\), \(A_e\) | 1-D exit pressure and speed, and exit area | Pa, m/s, m² |
+
+<a id="method"></a>
 ## Method
 
-The gas is calorically perfect with one γ, and the flow is irrotational and isentropic. The compatibility relations are those of Zucrow & Hoffman (*Gas Dynamics* Vol. 2, ch. 16) and Anderson (*Modern Compressible Flow*, sec. 11.13), written per unit dx so they stay finite where θ = μ:
+1. **Start.** The flow at the throat is taken as even and straight at Mach 1.01.
+2. **Expansion.** The wall follows the throat arc. Waves are followed until the one from the end of the arc reaches the axis at the design Mach number.
+3. **Turning.** From there on the wall is the path that the gas itself takes until it is straight.
+4. **Cut.** The contour is cut at the bell length, a fraction of a 15° cone. The design Mach number is adjusted until the radius at the cut gives the area ratio you asked for.
 
-- along C+ (dr/dx = tan(θ + μ)): d(θ − ν) = −sin μ sin θ / (r cos(θ + μ)) dx
-- along C− (dr/dx = tan(θ − μ)): d(θ + ν) = +sin μ sin θ / (r cos(θ − μ)) dx
+Each point is found by a prediction and three corrections.
 
-Each point is solved by an Euler predictor followed by three averaged corrector passes.
+## Assumptions and valid range
 
-1. **Start line.** At the throat plane, the flow is uniform and parallel at M = 1.01. This is an assumption: the curved sonic line is not modelled. Its effect is the throat discharge coefficient, already a separate model ([nozzle discharge](nozzle-discharge.md)).
-2. **Kernel.** The wall follows the downstream throat arc R2. The characteristic net is marched until the C− line from the latest wall point reaches the axis at the design Mach number M_D. That wall point ends the arc, and its angle is θ_max. The start line is refined until the arc carries at least 20 wall points.
-3. **Turning region.** Between the kernel's last C− line and the C+ line of uniform flow at M_D, the wall is the streamline from the arc end, traced to the point where it is axial.
-4. **Truncation.** The cut is at L = l_frac × the 15° cone length (Huzel & Huang Eq. 4-7), the same definition as the parabola, so the two can be compared at equal length. M_D is solved so the cut radius equals √ε r_t.
-5. **Divergence efficiency.** λ is the vacuum thrust (start-line momentum and pressure, plus the wall-pressure integral) against the 1-D nozzle with the same mass flow and exit area: λ = (F_vac − p_e A_e)/(ṁ u_e), the SP-125 definition.
-
-γ is the CEA frozen chamber value cp/(cp − R), the same γ the 2-D Euler check uses. `chamber.moc_gamma` overrides it.
-
-## Hand checks
-
-Two hand checks come from the method itself:
-
-- **Mass.** Downstream of the last characteristic the flow is uniform at M_D. The ideal exit radius must therefore satisfy (r_E/r_t)² = (A/A*)(M_D) / (A/A*)(1.01). The net matches within 0.4 % for γ 1.15–1.4 and M_D 2–4.
-- **Ideal-nozzle λ.** An untruncated ideal nozzle has λ = 1. The net gives the following, so its numerical error on λ is about 0.1 % at the default grid:
-
-| Grid (start line / turning region) | λ, ideal nozzle |
+| Assumption or limit | Consequence |
 |---|---|
-| 24 / 80 | 0.9982 |
-| 48 / 160 (default) | 0.9990 |
-| 96 / 320 | 0.9993 |
+| Flat sonic line at the throat | its effect is the [discharge coefficient](nozzle-discharge.md), which is separate |
+| One value of \(\gamma\), from the frozen chamber gas | the real gas has a lower one further down the nozzle. `chamber.moc_gamma` changes it |
+| Design Mach number above 1.6 | an area ratio of 1.5 already needs 1.8, so this never binds |
+| Mass flow must agree within 0.5 % | very short bells fail this and are refused, with the design Mach number they would need |
+| Throat arc up to 60° | a contour that needs more is refused |
 
-The MOC does not work for M_D below about 1.6, where the turning region is too short to trace. A rocket nozzle never needs that range: an area ratio of 1.5 or more already means M_D > 1.8.
+## Use in the software
 
-A contour whose mass check misses by more than 0.5 % is refused, and the message names the design Mach number. This catches very short bells: in the QA sweep, l_frac 0.3–0.4 at ε 8–40 needed M_D 7–11 and missed by 0.6–2.8 %. A throat arc that would have to pass 60° is refused too.
+```yaml
+chamber:
+  divergent: tic
+  eps: 6.0
+  l_frac: 0.85
+```
 
-## Against the 2-D Euler solver (TC-A)
+The start angle and exit angle of the bell are results here. For the demo engine the arc ends at 18.1°.
 
-Both contours are scored the same way: CEA 1-D, less the shape loss from the [2-D Euler solver](fast-cfd.md) on the fine grid, less the boundary-layer and kinetics losses. It also runs the cooling march on each contour. All cases use ε 7.5 and the same throat arc, 0.382 r_t.
+| Demo engine, same length | \(\lambda\) in the engine calculation | \(\lambda\) from the 2-D flow solver, fast and fine grid | Delivered Isp |
+|---|---:|---:|---:|
+| Parabola, 24° and 9° | 0.9900, from the chart | 0.9847, 0.9856 | 226.0 s |
+| Truncated ideal contour | 0.9847, calculated | 0.9847, 0.9853 | 224.8 s |
 
-| l_frac | Contour | Arc-end angle | Exit angle | Shape loss, s | λ Euler | λ MOC | Delivered Isp SL, s | Peak wall, K |
-|---|---|---|---|---|---|---|---|---|
-| 0.90 | parabola 23/5.5 | 23.0 | 5.5 | 2.290 | 0.9910 | | 253.94 | 1245.5 |
-| 0.90 | TIC | 18.2 | 9.5 | 2.195 | 0.9914 | 0.9907 | 254.08 | 1245.5 |
-| 1.00 | parabola 23/5.5 | 23.0 | 5.5 | 1.240 | 0.9952 | | 254.71 | 1244.6 |
-| 1.00 | TIC | 17.5 | 7.3 | 1.216 | 0.9952 | 0.9945 | 254.76 | 1244.6 |
-| 1.05 (TC-A) | parabola 23/5.5 | 23.0 | 5.5 | 0.932 | 0.9964 | | 254.87 | 1244.2 |
-| 1.05 | TIC | 17.2 | 6.4 | 0.895 | 0.9965 | 0.9957 | 254.94 | 1244.1 |
-| 1.15 | parabola 23/5.5 | 23.0 | 5.5 | 0.641 | 0.9975 | | 254.89 | 1243.1 |
-| 1.15 | TIC | 16.9 | 4.8 | 0.477 | 0.9981 | 0.9974 | 255.07 | 1243.2 |
+The two bells are equally good. The parabola looks better in the engine calculation only because its value comes from a [chart](nozzle-losses.md#divergence) that reads 0.5 % higher than the flow solver here. Compare two shapes with the same method.
 
-The MOC's own λ agrees with the Euler solver within 0.0008, inside the MOC grid error above. The two methods are independent: characteristics on one side, a finite-volume Euler solve with the real transonic throat on the other.
+<a id="hand-checks"></a>
+## Verification
 
-At TC-A's length the TIC delivers 0.07 s more than the parabola, with the same wall temperature and fuel margin. Its throat arc ends at 17.2° instead of 23°, so the turn after the throat is gentler.
+**Mass.** Past the last wave the flow is even, so the exit radius of the full ideal nozzle has to satisfy \((r_e/r_t)^2 = (A/A^*)_{M_D} / (A/A^*)_{1.01}\). The calculated radius agrees within 0.4 % for \(\gamma\) of 1.15 to 1.4 and design Mach numbers of 2 to 4.
 
-The parabola rows at lengths other than 1.05 keep TC-A's 23°/5.5° angles. Those angles suit 1.05, so those rows are not the best parabola at their length.
+**Ideal nozzle.** Without the cut \(\lambda\) has to be 1.
 
+| Points on the start line and in the turning region | \(\lambda\) of the ideal nozzle |
+|---|---:|
+| 24 and 80 | 0.9982 |
+| 48 and 160, the default | 0.9990 |
+| 96 and 320 | 0.9993 |
+
+**Against the 2-D flow solver.** On four bells of area ratio 7.5 with lengths of 0.90 to 1.15, the two values of \(\lambda\) agreed within 0.0008. The methods share nothing but the contour and the gas.
+
+## Validation
+
+None. No measured thrust or wall pressure of a truncated ideal contour has been compared.
+
+## References
+
+<!-- references -->

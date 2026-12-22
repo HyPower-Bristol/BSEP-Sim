@@ -1,0 +1,235 @@
+/ starting-example where-to-find-things using-it how-to-read-the-pages
+/install/ once-per-laptop every-day wiki-inside-the-app checked-on
+/models/design-report/ output-folder sections pdf-and-datasheet residual-band injector start-up-stress-and-shutdown parallel-cea
+/models/engine-api/ use ui chain-and-bookkeeping tests
+/models/engine-sequence-api/ config-blocks user-drawn-profile-profile-table outputs stated-limits
+/models/engine-throttle/ what-it-does hand-calculation demo-engine-result-configsdemo_3kn_40baryaml-with-losses-on-delivered-thrust not-modelled
+/models/fast-cfd/ what-it-solves verification limits files
+/models/fast-cht-sector/ what-it-solves verification against-the-openfoam-channel-cht path-curvature-option hand-calculation independent-2-d-finite-element-check grid-convergence-and-closure whole-jacket limits server-task-cht_sector task-cht_jacket task-coupled_cht files
+/models/fast-coupled/ what-it-does limits task-coupled_cht
+/models/fast-gas-wall/ what-it-solves model use verification hand-calculation limits server-task-gas_wall files
+/models/figures/ coolant-margin temperature-drop-gas-to-coolant printability-along-the-engine three-stations-side-by-side cooling-sweep-which-input-buys-margin hot-wall-under-every-heat-load-basis cause-and-effect-along-the-engine gas-side-along-the-engine heat-flux-convective-and-radiative flow-in-the-jacket where-the-coolant-sits-on-its-property-curve compare-with-a-curve-from-another-tool stress-against-what-the-metal-can-take bree-diagram-does-each-station-shake-down life-against-the-requirement liner-thickness-window-at-the-throat start-up-and-shutdown-animation channel-section-along-the-engine coolant-flow-in-the-3-d-wall does-the-nozzle-flow-separate after-the-fire-playback saving-an-animation-as-video
+/models/flight/ 1-atmosphere-atmospherepy 2-aerodynamics-aeropy held-out-wind-tunnel-validation-toolsvalidate_flight_aeropy 3-mass-and-engine-coupling-vehiclepy 4-equations-of-motion-trajectorypy verification-teststest_flight_trajectorypy 5-apogee-validation-toolsvalidate_flight_apogeepy-blocked 6-fin-flutter-screen-flutterpy 7-monte-carlo-dispersionpy 8-open-issues
+/models/geometry-export/
+/models/heat-boiling/ source scoring-in-sample use-for-ipa
+/models/heat-coolant-oxygen/ correlations data results near-critical-screening
+/models/heat-film/ model-all-equations-from-nasa-sp-8124-ewen-and-evensen-1977-ntrs-19780013268-ewen1977liquid-checked-against-page-renders integration validation-cr-171714-held-out-no-tuning performance-cost open-issues
+/models/heat-gas-integral/ what-it-does model inputs validation does-it-reproduce-the-lower-flux-in-the-convergent hand-checks limits
+/models/heat-gas-side/ model heat-load-basis-in-the-app verification validation-aerojet-loxethanol-and-goxethanol-calorimeter-held-out validation-jpl-30-15-nozzle-heated-air-back-massier-gier-tr-32-415-held-out-blind leads-for-turbulent-regime-validation
+/models/heat-radiation/ what-it-does source-and-validity hand-calculation-demo-engine-injector-end-m-about-0 demo-engine-result-configsdemo_3kn_40baryaml-radiation-off-then-on not-validated-not-modelled
+/models/heat-roughness/ model smooth-criterion-smooth_below inputs validation-against-boldman-1970-tn-d-5887-held-out outputs hand-calculation-and-what-the-numbers-do-and-do-not-show
+/models/heat-roughness-orientation/ what-it-does face-angles sources conversion-to-ks hand-checks use not-done
+/models/heat-survival-screens/ h09-one-blocked-partly-blocked-or-rougher-channel h19-axial-conduction-at-the-throat-screen h18-thermal-barrier-coating h13-ipa-decomposition-exposure
+/models/injector-cstar-model/ what-it-does validation hand-check limits open
+/models/injector-n2o/ why-n2o-is-different equations-per-unit-flow-area-cd-1-mdot-cd-a-g held-out-check-one-point-residuals-recorded-nothing-tuned sizing feed-side-self-pressurised-n2o hazards-and-warnings-every-n2o-run cea-enthalpy-of-the-n2o-card
+/models/injector-swirl/ inviscid-theory viscous-friction-model back-pressure validation-1-kenny-cold-flow-held-out validation-2-e4-cda-held-out validation-3-ahn-lee-2019-single-swirler-cd-held-out c-efficiency-of-swirl-coax-and-loxalcohol-injectors-literature-no-model open-issues
+/models/live-server/ run what-is-computed-in-tiers websocket-ws127001portws quantity-states rest-json-in-json-out-body-the-same-keys-as-a-socket-patch-always-with-config-or-preset station-convergence limits-and-defaults-that-are-not-model-results not-wired-yet the-wiki added-for-the-browser-app
+/models/mass-volumes/ model demo-engine-configsdemo_3kn_40baryaml-120-stations hand-calcs-bsep-mass-prints-them-mshand_checks
+/models/nozzle-discharge/ model validation open
+/models/nozzle-extension/ in-one-paragraph what-you-give-it what-comes-out which-contours-are-poor-and-what-is-flagged how-the-extension-is-cooled worked-example-b-swaps-on-the-same-chamber-60-bar-of-15 does-it-agree-with-the-2-d-euler-solver hand-checks-all-in-teststest_extensionpy family-view-and-a-trajectory optimiser leftover-hardware-inputs limits-and-what-is-missing sources
+/models/nozzle-losses/ what-the-delivered-number-is boundary-layer kinetics demo-engine-delivered-isp-configsdemo_3kn_40baryaml-eta_c-093-input
+/models/nozzle-moc/ method hand-checks
+/models/nozzle-separation/ criteria separation-state-and-location sea-level-performance side-load-screening data-and-pre-registered-protocol results open
+/models/optimise/ read-this-first the-three-studies study-2-wall-temperature-against-delivered-isp-over-pc-and-of study-3-thrust-and-contraction-ratio-bsep-trade hand-calculations-and-known-answers standard-sweeps-bsep_simoptimisesweepspy-bsep-sweep-kind fixed-solved-range-target-limit-bsep_simoptimiseproblempy api-for-the-ui limits studies-in-the-cae-front-end-cae-studies-tab
+/models/propellants/ cards water-blends-fuel_water coolants
+/models/props-ipa/ source model verification-implementation-against-the-papers-own-computed-tables validation-comparison-with-experimental-data what-this-means-for-the-cooling-model performance
+/models/props-ipa-transport/ why-this-method model verification-implementation-against-the-papers-own-statistics validation-held-out-2-propanol-data what-this-means-for-the-cooling-model entropy-scaling-adopted-for-viscosity thermal-conductivity-ethanol-corresponding-states thermal-conductivity-hopp-gross-2019-group-contribution
+/models/props-oxygen/ sources guard verification validation
+/models/regen-cooling/ contour wall-material-in718 other-liner-conditions-validation-only march e4-ael-hot-fires-against-the-march-toolse4_regen_casepy-datavalidatione4_regen_casecsv
+/models/schema/ versions what-loading-does migration-rules bsep-migrate files-checked
+/models/sensitivity-presets/ sensitivity-bsep-sensitivity-config-bsep_simoptimisesensitivitypy hand-checks-validationhandcalcsensitivity_checks presets-bsep-preset-bsep_simenginepresetspy datasheet-bsep-datasheet-config-o-filepdf-bsep_simreportdatasheetpy report-pdf-bsep-report-config-pdf limits
+/models/stability/ chug-wenzel-szuch-double-dead-time-model e4-measured-dppc-104-228 acoustics open-issues
+/models/structures-chamber/ 1-elastic-stress-screen-chamber_wallpy 2-in718-properties-allowablespy 3-life-screening-lifepy 31-universal-slopes-fatigue-only 32-cr-165585-ligament-procedure-ratcheting-thinning-fatigue 4-station-convenience-function-stationpy 5-open-issues references
+/models/structures-survival/ 1-s10-proof-and-burst 2-s11-buckling-under-coolant-over-pressure 3-s16-printed-lpbf-in718 4-s12-creep-and-stress-rupture-for-short-fires 5-e23-throat-growth 6-s15-trapped-liquid-and-h21-soak-back 7-s13-flange-bolts-and-s14-injector-plate hand-calcs-group-survival not-covered-or-unvalidated what-the-web-app-needs
+/models/test-day/ in-one-paragraph what-to-enter what-comes-out the-balance-hand-checks-all-in-the-tests the-file-hardware as-built-hardware-in-the-app cold-flow envelope test-plan demo-engine-worked-example-configsdemo_3kn_40baryaml after-the-fire worked-example frozen-copy-in-test-mode sensors safety-on-the-stand pre-fire-sheet calibration-and-the-inbox hand-checks-in-test-mode limits-and-what-is-missing
+/models/thermochem-cea/ method verification limits
+/models/thermocouple/ forward-what-a-tc-reads several-stations-and-heat-load-bands inverse junction-lag hand-calc
+/models/transient-regen/ why-it-exists model verification-teststest_transientpy blind-check-against-r2s-2026-fires
+/sources/conflicts/
+/sources/coolant/19660011645/
+/sources/coolant/19680014393/
+/sources/coolant/19700016315/
+/sources/coolant/19710003560/
+/sources/coolant/19710019929/
+/sources/coolant/19780009399/
+/sources/coolant/19800014876/
+/sources/coolant/19810021741/
+/sources/coolant/19840003251/
+/sources/coolant/19840004157/
+/sources/coolant/19890015076/
+/sources/coolant/19910014989/
+/sources/coolant/19920016715/
+/sources/coolant/19960035853/
+/sources/coolant/19970012643/
+/sources/coolant/19970024873/
+/sources/coolant/19980017166/
+/sources/coolant/20040076962/
+/sources/coolant/20050210090/
+/sources/coolant/20070036728/
+/sources/coolant/20160005401/
+/sources/coolant/MISSING/
+/sources/coolant/VERIFICATION/
+/sources/coolant/hess-kunz1965/
+/sources/coolant/
+/sources/coolant/ipa-pyrolysis/
+/sources/coolant/lopata-mit/
+/sources/coolant/spiral-channel-papers/
+/sources/flight/19670006555/
+/sources/flight/Barrowman1967/
+/sources/flight/MISSING/
+/sources/flight/NACA-TN-4197/
+/sources/flight/NASA-TN-D-4013_and_D-4014/
+/sources/flight/Niskanen2013_OpenRocket/
+/sources/flight/RocketPy-EoM-v0/
+/sources/flight/Soares2022_and_Eerland2017/
+/sources/flight/VERIFICATION/
+/sources/flight/
+/sources/hotgas/19650010083/
+/sources/hotgas/19650013685/
+/sources/hotgas/19690030691/
+/sources/hotgas/19710019929/
+/sources/hotgas/19780013268/
+/sources/hotgas/19800004908/
+/sources/hotgas/19810002721/
+/sources/hotgas/19810007661/
+/sources/hotgas/19820022536/
+/sources/hotgas/19840003250/
+/sources/hotgas/19840003251/
+/sources/hotgas/19840003267/
+/sources/hotgas/19890006608/
+/sources/hotgas/19920008277/
+/sources/hotgas/19930003780/
+/sources/hotgas/19930018343/
+/sources/hotgas/19930018346/
+/sources/hotgas/20050209932/
+/sources/hotgas/20060047645/
+/sources/hotgas/MISSING/
+/sources/hotgas/PMC8187832/
+/sources/hotgas/VERIFICATION/
+/sources/hotgas/back-massier-gier1965-TR32-415/
+/sources/hotgas/bartz1955/
+/sources/hotgas/bartz1957/
+/sources/hotgas/gas-radiation-kirchberger/
+/sources/hotgas/hot-wall-roughness/
+/sources/hotgas/
+/sources/
+/sources/injector/19650026240/
+/sources/injector/19690020027/
+/sources/injector/19710019929/
+/sources/injector/19720026079/
+/sources/injector/19760023196/
+/sources/injector/19800004908/
+/sources/injector/19840003251/
+/sources/injector/19990100639/
+/sources/injector/20020050537/
+/sources/injector/20030066110/
+/sources/injector/20030067582/
+/sources/injector/20040075886/
+/sources/injector/20050217144/
+/sources/injector/20060047749/
+/sources/injector/20090001890/
+/sources/injector/20100034924/
+/sources/injector/20130014167/
+/sources/injector/20170000447/
+/sources/injector/20180005143/
+/sources/injector/MISSING/
+/sources/injector/VERIFICATION/
+/sources/injector/ahn-yoon-bi-swirl/
+/sources/injector/bazarov-yang1998/
+/sources/injector/
+/sources/materials-liners/
+/sources/nozzle/19650001801/
+/sources/nozzle/19670009614/
+/sources/nozzle/19680006505/
+/sources/nozzle/19710000970/
+/sources/nozzle/19710019929/
+/sources/nozzle/19750003989/
+/sources/nozzle/19750006921/
+/sources/nozzle/19770009165/
+/sources/nozzle/19780022611/
+/sources/nozzle/19840011402/
+/sources/nozzle/19840011403/
+/sources/nozzle/19980227347/
+/sources/nozzle/19980232191/
+/sources/nozzle/19990051032/
+/sources/nozzle/20050204019/
+/sources/nozzle/MISSING/
+/sources/nozzle/VERIFICATION/
+/sources/nozzle/back-gier-massier1965/
+/sources/nozzle/cuffel-back-massier1969/
+/sources/nozzle/hall1962/
+/sources/nozzle/
+/sources/nozzle/kalt-badal1965/
+/sources/nozzle/kliegel-levine1969/
+/sources/nozzle/not-extracted/
+/sources/nozzle/powell-tm33-548-and-gri-mech30/
+/sources/nozzle/rao1958/
+/sources/nozzle/stark2010/
+/sources/nozzle/tang-fenn1978/
+/sources/nozzle/thornock-brown1972/
+/sources/nozzle/transonic-series-derivation/
+/sources/structures/19710019929/
+/sources/structures/19730023075/
+/sources/structures/19770024295/
+/sources/structures/19780018230/
+/sources/structures/19790012166/
+/sources/structures/19810011648/
+/sources/structures/19820013379/
+/sources/structures/19840011404/
+/sources/structures/19920013202/
+/sources/structures/20100021068/
+/sources/structures/20120015993/
+/sources/structures/20160006998/
+/sources/structures/20170008950/
+/sources/structures/20180006088/
+/sources/structures/20180006945/
+/sources/structures/20190030435/
+/sources/structures/MISSING/
+/sources/structures/VERIFICATION/
+/sources/structures/in718-above-1255K/
+/sources/structures/in718-failure-data-2026-12-16/
+/sources/structures/in718-high-temperature/
+/sources/structures/
+/sources/structures/zirconia-chamber-coatings/
+/sources/thermochem/19660011697/
+/sources/thermochem/19710019929/
+/sources/thermochem/19740025271/
+/sources/thermochem/19760066866/
+/sources/thermochem/19780009781/
+/sources/thermochem/19820014435/
+/sources/thermochem/19850011050/
+/sources/thermochem/19860007470/
+/sources/thermochem/19870010946/
+/sources/thermochem/19910014917/
+/sources/thermochem/19930085136/
+/sources/thermochem/19940013151/
+/sources/thermochem/19950013764/
+/sources/thermochem/19960044559/
+/sources/thermochem/20020085330/
+/sources/thermochem/MISSING/
+/sources/thermochem/MISSING_ipa_lox/
+/sources/thermochem/VERIFICATION/
+/sources/thermochem/chao-rossini1965/
+/sources/thermochem/
+/sources/thermochem/ipa-lox-thermochem/
+/sources/thermochem/parks-mosley-peterson1950/
+/sources/thermochem/snelson-skinner1961/
+/status/
+/ui/ start-it how-a-calculation-reaches-the-screen stages limits wiki the-older-interface where-the-code-is
+/verification/abaqus-3d-sector/
+/verification/abaqus-wall-cell/
+/verification/coolant-cht/
+/verification/coolant-cht-shapes/
+/verification/cyclic-fea/ what-it-is 1-elastic-limit-against-the-abaqus-matlab-bsep-wall-cell 2-closed-forms-uniaxial-loop-and-the-bree-plate 3-the-abaqus-3-d-sector-5-cycles-23x-case-gas-scale-0271 hand-calculation-that-goes-with-it mesh-and-time-step-convergence-this-case-fire-5 gaps reproduce
+/verification/external-benchmark-checks/
+/verification/external-benchmarks/ already-used-not-repeated-here cheap-checks-first-hours-no-combustion-no-new-geometry hot-gas-side-and-nozzle coolant-side-conjugate-heat-transfer plume-separation-manifold-injector structure-fea suggested-run-order what-this-page-does-not-say
+/verification/gas-side-cfd/ coefficient-against-bartz-at-the-same-wall-temperature bseps-march-with-the-cfd-gas-side is-this-kind-of-cfd-any-good-jpls-measured-nozzle what-it-means
+/verification/gas-wall-validation/ 2-jpl-tr-32-415-measured-heat-flux 3-hand-calculation 4-what-cannot-be-judged
+/verification/hand-calcs/ does-not-line-up performance geometry nozzle stability hot-gas-side cooling structures feed injector transient flow-field-2-d-euler flight manifold-cfd not-covered
+/verification/injector-cfd/ cases case-a-ahn-lee-2019-and-yoon-ahn-2018-open-access-chungbuk-national-university case-a-result-bsep-vs-measurement-predictions-above-were-frozen-first why-bsep-differs-from-the-papers-model-read-only-trace-dataverificationinjector_cfddigitisetrace_bazarov_vs_bseppy-output-trace_bazarov_vs_bsepcsv
+/verification/manifold-cfd-results/ what-was-run bsep-prediction-written-before-any-cfd-number result fields-mesh-m1 what-this-shows what-this-does-not-show transcription-note
+/verification/manifold-distribution/ findings
+/verification/nozzle-cfd/ return-format-copy-this-section-to-the-cfd-host what-is-compared
+/verification/registry/ snapshot-2026-12-17
+/verification/tca-rpa-crosscheck/ second-contour-2026-12-17
+/verification/wall-2d-conduction/ solver-verification 1-d-model-vs-2-d-identical-constant-inputs findings stress-screen-vs-2-d-thermo-elastic-fe abaqus-pack-for-the-cfd-host independent-cross-check-matlab-pde-toolbox-the-cfd-host status

@@ -1,121 +1,142 @@
-# Feed start, stop and shut-in liquid
+---
+stage: feed
+facts:
+  Predicts: Pressure waves in the lines when valves open and close, the rise of chamber pressure, the danger of a hard start, and the pressure of liquid shut between valves
+  Known error: Not known. No measured start, stop or shut-in line has been compared
+  Not covered: UNVALIDATED for a built system. Chilling the LOx line and collapsing vapour pockets are left out
+  Used in: "[Feed stage](../guide/feed.md), `bsep feed --transient`"
+  Code: "`bsep_sim/feed/transient.py`, `bsep_sim/feed/trapped.py`, `bsep_sim/feed/relief.py`, tests in `tests/test_feed_transient.py`"
+moved:
+  verification: [checks]
+  assumptions-and-valid-range: [limits]
+---
+# Start, stop and shut-in liquid
 
-Code: `bsep_sim/feed/transient.py` and `bsep_sim/feed/trapped.py`, CLI `bsep feed`, server tasks `feed_transient` and `feed_trapped`, Feed stage in the app.
-Inputs: `start` and `trapped` in the [feed system](feed-system.md) block.
+A valve that moves quickly sends a pressure wave through the line. The peak can be several times the tank pressure. This model follows those waves through a start and a stop. It also screens for two dangers, propellant that collects before it lights and liquid shut between two valves.
+
+<a id="start"></a>
+## Start and stop
+
+### Equations
+
+A change of flow and a change of pressure travel together at the wave speed \(a\).
+
+\[
+dp = \mp \frac{a}{A} \, d\dot m \; \text{along} \; \frac{dx}{dt} = \pm a, \qquad a = \frac{c}{\sqrt{1 + \dfrac{\rho c^2}{E} \, \dfrac{d}{t} \, (1 - \nu^2)}} \tag{1}
+\]
+
+Friction is taken off along the way. Stopping a flow of speed \(v\) at once gives the rise \(\rho a v\). A valve counts as sudden if it closes in less than \(2L/a\), the time for a wave to travel to the end and back.
+
+**Start.** The lines are empty after the valves. The liquid runs in as one body until it has filled the pipes and the jacket or manifold behind them. Then it meets the injector, slows down and sends a wave back.
+
+**Chamber.** Once lit, the chamber pressure follows the flow with the time the gas stays in it.
+
+\[
+\tau \frac{dp_c}{dt} = \frac{\eta_{c^*} c^* \dot m}{A_t} - p_c, \qquad \tau = \frac{L^*}{\Gamma^2 c^*} \tag{2}
+\]
+
+**Stop.** Both valves close from steady flow. The flow holds until a valve is nearly shut, so even a stroke several times longer than \(2L/a\) can give a large part of the full rise.
+
+<a id="hard-start"></a>
+## Hard start
+
+Propellants that arrive before the igniter works collect in the chamber. If they all burn at once, before any gas can leave, the pressure is
+
+\[
+p = p_{amb} + \frac{m \, \gamma \, (\Gamma c^*)^2}{V} \tag{3}
+\]
+
+This is an upper limit. Liquid that has not evaporated burns slowly. It is worked out only if you give the time of the igniter, a delay above 0 and the volume behind the pipes. Without them the result says that the screen did not run.
+
+<a id="trapped"></a>
+## Shut-in liquid
+
+Liquid shut between two valves cannot expand when it warms. Its pressure rises at about
+
+\[
+\frac{dp}{dT} = \frac{\beta - 3 \alpha}{\kappa + \kappa_{wall}} \tag{4}
+\]
+
+and the model follows the real equation of state. It gives the warming that reaches your limit, the time that takes at a given heat flow, and the relief valve needed to hold an opening pressure. The relief is sized for whatever may reach it, liquid, vapour or a boiling mixture. The mixture is usually the worst.
+
+A [hot cooling jacket](structures-survival.md#trapped-fuel) that is shut in is a separate and more serious case.
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| \(c, \rho\) | speed of sound and density of the liquid | m/s, kg/m³ |
+| \(E, \nu, d, t\) | modulus and Poisson's ratio of the pipe, its bore and wall | Pa, none, m, m |
+| \(\tau\) | time the gas stays in the chamber | s |
+| \(m, V\) | propellant that can burn, volume of the chamber | kg, m³ |
+| \(\Gamma\) | function of \(\gamma\) for choked flow | none |
+| \(\beta, \kappa\) | expansion and compressibility of the liquid | 1/K, 1/Pa |
+| \(\alpha, \kappa_{wall}\) | expansion of the pipe, and its give under pressure | 1/K, 1/Pa |
+
+## Assumptions and valid range
+
+| Assumption or limit | Consequence |
+|---|---|
+| Tank pressures stay as they are | true for the short time of a start or stop |
+| The gas ahead of the liquid leaves freely | trapped gas softens the peak, or raises it in a dead end |
+| LOx does not boil in a warm line | a real first start is different until the line is cold |
+| A gap that opens where the pressure falls to the vapour pressure is marked, and its collapse is left out | the real peak may be higher |
+| Friction as in steady flow | ringing after a stop lasts longer than it would |
+| A pipe without a wall thickness is stiff | the wave speed is then at its highest |
+
+## Use in the software
 
 ```bash
-bsep feed configs/demo_3kN_40bar.yaml --example --no-march --transient both      # start, stop and the shut-in segments
+bsep feed configs/demo_3kN_40bar.yaml --example --no-march --transient both
 ```
 
-## <a id="start"></a>Start and stop
+```yaml
+feed_system:
+  start:
+    ox: {open_at: 0.0, open_time: 0.05, close_at: 0.0, close_time: 0.02, volume: 0.5e-4}
+    fuel: {open_at: 0.10, open_time: 0.05, close_at: 0.02, close_time: 0.02, volume: 1.0e-4}
+    ignition_at: 0.0
+    ignition_delay: 0.01
+    duration: 0.6
+  trapped:
+  - {name: LOx run, side: ox, volume: 1.2e-4, p: 48.0e5, T_env: 300.0, limit: 100.0e5, heat: 200.0, relief: 70.0e5}
+```
 
-**Waves.** In each pipe the liquid follows the one-dimensional momentum and mass balances of a slightly compressible liquid. Along lines dx/dt = ±a they become
-dp = ∓(a / A) dṁ less friction, and are stepped on a grid where each reach takes one time step (method of characteristics). Friction uses the friction factor of the
-steady flow. The wave speed is
+### The demo engine
 
-a = c / sqrt(1 + (rho c² / E)(d / t)(1 - nu²))
-
-with c the speed of sound of the liquid from its equation of state. The second term is the growth of a thin wall held against axial movement. A pipe with no wall
-thickness given is rigid, which gives the highest wave speed. The time step puts a whole number of reaches in every pipe. The change of wave speed this needs is
-reported and is at most 3 % where a step can be found.
-
-**Parts.** Fittings, filters and orifices are quadratic losses between pipes. The main valve is the first ball, butterfly, gate or poppet valve of the line, or
-the one chosen. Its effective area is linear in time over the stroke. The engine is a quadratic loss from its inlet to the chamber, set at the steady flow.
-
-**Start.** The valves are shut and the lines are empty past them. The liquid past the valve moves as one body with its friction until it has filled the pipes and the
-`volume` after them (jacket, manifold, dome). It then meets the injector, slows, and sends a pressure wave back. The losses of the jacket and manifold are left out
-while they fill, so the filling is fast and the spike is high.
-
-**Chamber.** After ignition p_c follows tau dp_c/dt = eta c* ṁ / A_t - p_c with tau = L* / (Γ² c*), the same gas residence time as in [stability](stability.md).
-
-**Stop.** Steady flow, then both valves close. A valve shut within 2 L / a gives the sudden-stop pressure rho a v. A slower valve gives less. The flow holds until
-the valve is nearly shut, so a stroke several times 2 L / a can still give a large part of it.
-
-Pressures stored for the plots are the highest in each interval. The peak is taken from every time step.
-
-## <a id="hard-start"></a>Hard-start screen
-
-Both propellants collect in the chamber from the time they arrive until they burn. The run adds up each one. The part that can burn is limited by the scarcer
-propellant at O/F 0.7 to 3.6, the range of the c* map. If it all burns at constant volume before any gas leaves:
-
-p = p_amb + m gamma (Γ c*)² / V
-
-because R T = (Γ c*)² at constant pressure and a perfect gas is gamma times hotter at constant volume. It is an upper bound: liquid that has not evaporated burns
-slowly and gas leaves through the throat. It covers the moment of ignition only: a surplus of one propellant burns later with what follows, and is flagged with its mass.
-
-The screen runs only when the igniter time, a delay above 0 and the volume after the pipes of both sides are entered, and the engine lights within the run. Otherwise the result says that it was not run.
-A delay of 0 would find nothing to burn. The mass that gives the steady p_c by this equation is shown beside it. A bound above the steady p_c is flagged. No published
-limit on the collected mass is applied.
-
-## <a id="trapped"></a>Shut-in liquid
-
-A line segment closed at both ends and warmed holds its mass. Its pressure follows the equation of state at the density left by the growth of the wall,
-Δp (d / (E t))(5/4 - nu) + 3 alpha ΔT for a thin pipe with closed ends. Gas in the segment is squeezed as an ideal gas at the liquid temperature. The first-order rise
-is (beta - 3 alpha) / (kappa + wall growth). Reported: the warming and heat that reach the limit, and the time at a given heat flow.
-
-The relief has to hold its opening pressure in every state between the shut-in temperature and `T_env`:
-
-- One phase: beta Q / c_p leaves, the mass that leaves a fixed volume held at constant pressure. This covers the liquid, the vapour once all the liquid is gone, and
-  the fluid above its critical pressure.
-- Boiling (opening pressure below critical): the vapour made, Q / h_fg, pushes out its own volume. What reaches the valve may be liquid, vapour or any mixture, and all are tried.
-
-The area is the largest of these, and the result names the state that sets it. Liquid reaching the valve while the segment boils is usually the worst, because it flashes on
-the way through. The mass flux is the largest along the isentrope with both phases in equilibrium and at one speed (homogeneous equilibrium). The isentrope is built from
-the saturation line, in the same way for IPA and the CoolProp fluids.
-
-The relief is not sized, and the result says why, when no heat flow is entered, when `T_env` is above the range of the property model, or when the opening pressure is
-within about 2 % of the critical pressure. A relief with no area entered is reported as not checked. A hot jacket is a separate case: see [structural survival checks](structures-survival.md).
-
-## Demo engine
-
-The example system is made up: LOx valve at 0 ms, fuel valve at 100 ms, 50 ms strokes, igniter lit throughout and 10 ms before the propellants burn.
+The feed system is made up. The LOx valve opens first and the fuel valve 100 ms later, both in 50 ms.
 
 | | Fuel | LOx |
-|---|---|---|
-| Wave speed, rigid wall | 1193 m/s | 930 m/s |
+|---|---:|---:|
+| Wave speed | 1,193 m/s | 930 m/s |
 | Reaches the chamber | 158 ms | 66 ms |
-| Highest pressure, start | 192 bar at 159 ms | 175 bar at 37 ms |
-| Sudden-stop pressure rise at the steady flow | 37 bar | 34 bar |
-| Highest pressure, stop in 20 ms | 73 bar | 72 bar |
-| Collected before ignition at 168 ms | 12.1 g | 134.8 g |
-| Shut-in segment, warming to 100 bar | 4.6 K | 2.3 K |
-| Relief area at 70 bar and 200 W | | 0.069 mm² at 172 K, 0.004 mm² cold |
+| Highest pressure in the start | 192 bar | 178 bar |
+| Rise for a sudden stop | 37 bar | 34 bar |
+| Highest pressure in a stop of 20 ms | 73 bar | 72 bar |
+| Collected before it lights at 168 ms | 12 g | 135 g |
+| Warming of the shut-in line to 100 bar | 4.6 K | 2.3 K |
 
-90 % of p_c is reached at 170 ms. 55 g can burn, with a bound of 1295 bar. 1.7 g gives the steady p_c.
+**The peaks in the start** are more than three times the tank pressure of 57.5 bar. They come from liquid running through an empty line and hitting the injector. A slower valve, a restriction near the valve or a filled line brings them down.
 
-The spikes come from filling the empty line through a wide-open valve. The fuel spike is the liquid meeting the injector and the LOx spike is the liquid meeting the
-trim orifice. Both are more than three times the tank pressure. A slower valve, a restriction near the valve or a prefilled line lowers them. 10 ms of both propellants is about thirty times the mass whose bound is the steady p_c.
+**The hard-start limit** is 1,295 bar for the 55 g that can burn. Only 1.7 g gives the normal chamber pressure. A delay of 10 ms with both propellants flowing collects about thirty times that.
 
-## Checks
+## Verification
 
-| Check | Method | Result |
-|---|---|---|
-| Sudden closure | rho a v, and return after 4 L / a | exact without friction |
-| Wave speed | compressibilities of liquid and wall added | exact |
-| Opening of a long line | rigid column, ṁ = ṁ1 tanh(t / T) | within 3 % |
-| Filling time | volume over the flow set by the valve | within 2 % |
-| Spike at the end of filling | a / A times the flow lost | within 0.5 % |
-| Chamber pressure after the start | steady balance solved without time steps | within 0.1 % |
-| Peak and rise time on a grid twice as fine | grid change | within 5 % and 2 % |
-| Shut-in IPA | separate routine of the structural checks, and beta / kappa | within 0.01 % and 2 % |
-| Wall growth, gas cushion | first-order balance, volume left by the liquid | within 3 % and 0.1 % |
-| Relief flow | mass and energy balance of a small warming from the property tables | within 0.2 % |
-| Boiling relief flow | mass and energy balance of a boiling volume that loses liquid | within 1 % |
-| Choked flux | ideal gas | within 0.5 % |
-| Flashing flux | CoolProp's own isentropic flash, LOX, ethanol and methane | within 1 % |
-| Flashing flux of boiling IPA | equilibrium rate, (h_fg / v_fg) / sqrt(T c_p) | within 25 % |
+| Check | Result |
+|---|---|
+| Sudden stop, \(\rho a v\), and its return after \(4L/a\) | exact without friction |
+| Opening of a long line, against the closed form | within 3 % |
+| Time to fill a line | within 2 % |
+| Peak at the end of filling | within 0.5 % |
+| Peak and rise time on a grid twice as fine | within 5 % and 2 % |
+| Shut-in isopropanol against the [structural check](structures-survival.md) | within 0.01 % |
+| Flow of a boiling liquid through a relief valve | within 1 % |
+| Choked flux of boiling isopropanol, against a simple formula | within 25 % |
 
-No measured start, stop or shut-in line has been compared. All results on this page are UNVALIDATED for a built system.
+The wave speed and friction follow the usual method of characteristics. Pipe data are those of the [line model](feed-system.md) [@huzel1967design].
 
-## Limits
+## Validation
 
-- Tank pressures are held.
-- Gas ahead of the liquid leaves freely. Trapped gas would soften the spike or, in a dead end, raise it.
-- LOx does not boil in a warm line. Chill-down is not modelled.
-- Where the pressure falls to the vapour pressure it is held there and flagged. The pressure rise when the gap closes is not modelled, so the peak reported may be low.
-- Friction of the steady flow damps waves too little, so ringing after a stop lasts longer than in a real line.
-- A venturi is a plain loss, without its cavitating limit.
+None. Put a fast pressure sensor near the valve and the injector on the first water test.
 
-## Code
+## References
 
-In `bsep_sim/`: `feed/transient.py` (start and stop), `feed/trapped.py` (shut-in liquid) and `feed/relief.py` (relief valve area).
+<!-- references -->

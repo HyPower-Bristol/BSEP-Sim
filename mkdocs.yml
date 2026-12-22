@@ -1,13 +1,30 @@
-site_name: BSEP-Sim
+site_name: BSEP-Sim/CAE
 site_url: https://hypower-bristol.github.io/BSEP-Sim/
 repo_url: https://github.com/HyPower-Bristol/BSEP-Sim
+repo_name: HyPower-Bristol/BSEP-Sim
 edit_uri: edit/main/docs/
-site_description: Liquid rocket engine design and analysis suite (BristolSEDS Experimental Propulsion)
+site_description: User manual, theory and validation for BSEP-Sim, a liquid rocket engine design and analysis suite
+copyright: GPL-3.0-or-later. Copyright the BSEP-Sim authors.
 docs_dir: docs
+not_in_nav: |
+  verification/coolant-cht.md
+  verification/coolant-cht-shapes.md
+  verification/abaqus-wall-cell.md
+  verification/abaqus-3d-sector.md
+  verification/external-benchmark-checks.md
 exclude_docs: |
+  verification/img/abaqus/
+  verification/img/abaqus3d/
+  verification/img/coolant_cht/
+  verification/img/coolant_cht_shapes/
+  verification/img/gas_side/
+  verification/img/cyclic/sector3d_comparison.png
+  models/img/fast_cht/
+  models/img/fast_cfd/tca_*
   plan/
   research/
   ui-concepts/
+  tools/
   sources/r2s*
   sources/*-pdms-film.md
   sources/library-primaries-*.md
@@ -16,130 +33,224 @@ exclude_docs: |
   ._*
 hooks:
   - mkdocs_hooks.py
+watch:
+  - bsep_sim/web/cae/css/cae.css
+  - mkdocs_hooks.py
+validation:
+  links:
+    anchors: warn
 theme:
   name: material
   font: false
+  logo: assets/bsep-mark.svg
+  favicon: assets/bsep-mark.svg
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light
   features:
-    - navigation.sections
+    - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.indexes
+    - navigation.path
+    - navigation.prune
+    - navigation.footer
+    - navigation.top
+    - toc.follow
     - search.highlight
+    - search.suggest
+    - search.share
     - content.code.copy
 markdown_extensions:
+  - abbr
   - admonition
-  - tables
+  - attr_list
+  - def_list
   - footnotes
+  - md_in_html
+  - tables
   - toc:
       permalink: true
+      toc_depth: 3
   - pymdownx.arithmatex:
       generic: true
   - pymdownx.superfences
   - pymdownx.details
+# assets/app-style.css and assets/bsep-mark.svg are written at each build from the app's own files, see docs/tools/app_style.py.
 extra_css:
-  - assets/wiki-workbench.css
+  - assets/app-style.css
+  - assets/wiki.css
 extra_javascript:
+  - assets/wiki.js
   - assets/mathjax/es5/tex-mml-chtml.js
+# Where the bar above a stage's pages leads. The names, numbers, icons and accents come from the app.
+extra:
+  stages:
+    combustion: {guide: guide/combustion.md, theory: models/index.md#performance-and-nozzle, validation: verification/index.md}
+    nozzle: {guide: guide/nozzle.md, theory: models/index.md#performance-and-nozzle, validation: verification/index.md}
+    material: {guide: guide/material.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    cooling: {guide: guide/cooling.md, theory: models/index.md#cooling-jacket, validation: verification/index.md}
+    structure: {guide: guide/structure.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    injector: {guide: guide/injector.md, theory: models/index.md#injector-and-stability, validation: verification/index.md}
+    feed: {guide: guide/feed.md, theory: models/index.md#feed-system, validation: verification/index.md}
+    igniter: {guide: guide/igniter.md, theory: models/index.md}
+    make: {guide: guide/make.md, theory: models/index.md#structures-and-mass, validation: verification/index.md}
+    test: {guide: models/test-day.md, validation: verification/index.md}
+    vehicle: {guide: guide/vehicle.md, theory: models/index.md#vehicle, validation: verification/index.md}
 nav:
   - Home: index.md
-  - Install: install.md
-  - Feature status: status/index.md
-  - Verification:
-      - Fast gas-side wall heat flux, validation tables: verification/gas-wall-validation.md
-      - Wall 2-D thermal and stress FE checks: verification/wall-2d-conduction.md
-      - Abaqus cross-check of the wall cell: verification/abaqus-wall-cell.md
-      - Abaqus 3-D channel sector, elastic-plastic cycling: verification/abaqus-3d-sector.md
-      - Repeated-fire plastic FEA: verification/cyclic-fea.md
-      - Manifold flow distribution: verification/manifold-distribution.md
-      - Manifold CFD results: verification/manifold-cfd-results.md
-      - Coolant CHT cross-check: verification/coolant-cht.md
-      - Coolant CHT channel shapes: verification/coolant-cht-shapes.md
-      - Gas-side 2-D CFD vs Bartz: verification/gas-side-cfd.md
-      - TC-A RPA cross-check (performance, gas side): verification/tca-rpa-crosscheck.md
-      - External benchmark datasets: verification/external-benchmarks.md
-      - External benchmark checks: verification/external-benchmark-checks.md
+  - Getting started:
+      - Install: install.md
+      - Design an engine: guide/walkthrough.md
+      - Predict a test: guide/walkthrough-test.md
+  - User guide:
+      - guide/index.md
+      - The app: ui.md
+      - Design stages:
+          - 1 Combustion: guide/combustion.md
+          - 2 Nozzle and chamber: guide/nozzle.md
+          - 3 Material: guide/material.md
+          - 4 Cooling: guide/cooling.md
+          - 5 Structure: guide/structure.md
+          - 6 Injector: guide/injector.md
+          - 7 Feed: guide/feed.md
+          - 8 Igniter: guide/igniter.md
+          - 9 Make: guide/make.md
+          - 10 Vehicle: guide/vehicle.md
+      - Studies:
+          - Nozzle extension and swap: models/nozzle-extension.md
+          - Optimiser, trades and sweeps: models/optimise.md
+          - Sensitivity, presets and datasheet: models/sensitivity-presets.md
+          - Throttle map: models/engine-throttle.md
+          - Rules of thumb: models/rules-of-thumb.md
+      - Results:
+          - Figures and animations: models/figures.md
+          - Design report: models/design-report.md
+          - Contour and channel export: models/geometry-export.md
+          - Printable CAD parts: models/cad-parts.md
+          - Run CFD with OpenFOAM: models/openfoam-runner.md
+      - Test mode:
+          - Test day on fixed hardware: models/test-day.md
+          - Reduce a cold-flow test: models/injector-cold-flow.md
+  - Theory:
+      - models/index.md
+      - Performance and nozzle:
+          - Ideal performance (CEA): models/thermochem-cea.md
+          - Delivered Isp losses: models/nozzle-losses.md
+          - Throat discharge coefficient: models/nozzle-discharge.md
+          - Gas composition and freezing: models/thermochem-expansion.md
+          - Bell contour by characteristics: models/nozzle-moc.md
+          - Flow separation and side loads: models/nozzle-separation.md
+          - 2-D nozzle flow (Euler): models/fast-cfd.md
+      - Propellants and properties:
+          - Propellant cards: models/propellants.md
+          - IPA thermodynamics: models/props-ipa.md
+          - IPA transport: models/props-ipa-transport.md
+          - Oxygen: models/props-oxygen.md
+      - Hot-gas heat transfer:
+          - Gas-side convection (Bartz): models/heat-gas-side.md
+          - Integral boundary layer: models/heat-gas-integral.md
+          - Euler-edge wall heat flux: models/fast-gas-wall.md
+          - Gas radiation: models/heat-radiation.md
+          - Hot-wall roughness: models/heat-roughness.md
+          - Fuel film cooling: models/heat-film.md
+          - Laminar flow in the convergent: models/heat-laminarisation.md
+          - Injector face: models/heat-injector-face.md
+      - Cooling jacket:
+          - Regenerative cooling march: models/regen-cooling.md
+          - Supercritical oxygen coolant: models/heat-coolant-oxygen.md
+          - Boiling and critical heat flux: models/heat-boiling.md
+          - Channel roughness by orientation: models/heat-roughness-orientation.md
+          - Coolant in curved channels: models/heat-coolant-curvature.md
+          - Start-up and shutdown: models/transient-regen.md
+          - Heat after shutdown: models/heat-soak-back.md
+          - Chambers without a jacket: models/heat-uncooled.md
+          - Survival screens: models/heat-survival-screens.md
+          - 3-D channel sector: models/fast-cht-sector.md
+          - Coupled gas side and sector: models/fast-coupled.md
+          - Thermocouple placement: models/thermocouple.md
+      - Structures and mass:
+          - Chamber wall stress and life: models/structures-chamber.md
+          - Proof, burst, buckling, creep: models/structures-survival.md
+          - Mass, volumes and purge: models/mass-volumes.md
+      - Injector and stability:
+          - Swirl element hydraulics: models/injector-swirl.md
+          - Element types: models/injector-types.md
+          - Coaxial swirl sheets: models/injector-coax-swirl.md
+          - Jets and spray angle: models/injector-spray.md
+          - Face layout: models/injector-layout.md
+          - Finished injectors and output: models/injector-geometry.md
+          - Plain orifices, any fluid: models/injector-orifice.md
+          - Orifices and N2O two-phase flow: models/injector-n2o.md
+          - Is the c* efficiency realistic?: models/injector-cstar-link.md
+          - Predicted c* efficiency: models/injector-cstar-model.md
+          - Gas at the wall: models/injector-wall-mixture.md
+          - Combustion stability: models/stability.md
+          - High-frequency stability: models/stability-high-frequency.md
+      - Feed system:
+          - Lines, tanks and burn: models/feed-system.md
+          - Start, stop and shut-in liquid: models/feed-transient.md
+          - Test sequence: models/sequence.md
+          - Jacket manifold shape: models/manifold-shape.md
+          - Igniter: models/igniter.md
+      - Vehicle:
+          - Flight and vehicle: models/flight.md
+  - Validation:
+      - verification/index.md
       - Verification registry: verification/registry.md
-      - Independent checks of the performance features: verification/performance-checks.md
       - Hand calculations: verification/hand-calcs.md
-      - Nozzle CFD return format: verification/nozzle-cfd.md
-      - Injector CFD and SPH: verification/injector-cfd.md
-      - Ahn and Yoon bi-swirl cold-flow data: sources/injector/ahn-yoon-bi-swirl.md
-  - Models:
-      - IPA thermodynamic properties: models/props-ipa.md
-      - IPA transport properties: models/props-ipa-transport.md
-      - Gas-side heat transfer (Bartz): models/heat-gas-side.md
-      - Coolant heat transfer, supercritical O2: models/heat-coolant-oxygen.md
-      - Regenerative cooling (contour, wall, march): models/regen-cooling.md
-      - Figures and animations in the app: models/figures.md
-      - Transient regen (start-up, shutdown): models/transient-regen.md
-      - Heat soak-back after cut-off: models/heat-soak-back.md
-      - Engine sequence API (transient, manifold): models/engine-sequence-api.md
-      - Engine mass, volumes, trapped coolant, purge: models/mass-volumes.md
-      - Thermocouple placement and inversion: models/thermocouple.md
-      - Oxygen properties: models/props-oxygen.md
-      - Ideal performance (CEA): models/thermochem-cea.md
-      - Combustion products, finite-area combustor, freeze point: models/thermochem-expansion.md
-      - Subcooled boiling / CHF (alcohol): models/heat-boiling.md
-      - Fuel film cooling: models/heat-film.md
-      - Nozzle separation and side loads: models/nozzle-separation.md
-      - Throat discharge coefficient: models/nozzle-discharge.md
-      - Bell contour by the method of characteristics: models/nozzle-moc.md
-      - Structures (chamber wall, life): models/structures-chamber.md
-      - Structures survival (proof, burst, buckling, creep, throat growth): models/structures-survival.md
-      - Injector element types: models/injector-types.md
-      - Injector features, independent checks: models/injector-checks.md
-      - Injector swirl hydraulics: models/injector-swirl.md
-      - Injector c* efficiency, input against sources: models/injector-cstar-link.md
-      - Injector c* efficiency, predicted: models/injector-cstar-model.md
-      - Injector orifices, N2O two-phase flow: models/injector-n2o.md
-      - Plain orifice sizing, any fluid: models/injector-orifice.md
-      - Injection velocity, momentum ratio and spray angle: models/injector-spray.md
-      - Coaxial swirl sheets, recess, tolerance and chugging: models/injector-coax-swirl.md
-      - Injector face layout and buildability: models/injector-layout.md
-      - Cold-flow test against design CdA: models/injector-cold-flow.md
-      - Near-wall mixture ratio from the element layout: models/injector-wall-mixture.md
-      - Structured injector output and external injectors: models/injector-geometry.md
-      - Propellants (N2O, ethanol, blends, methane, RP-1): models/propellants.md
-      - Combustion stability screening: models/stability.md
-      - High-frequency stability, cavities and baffles: models/stability-high-frequency.md
-      - Engine API, CLI and UI: models/engine-api.md
-      - Schema versions and migration of old files: models/schema.md
-      - Browser app guide: ui.md
-      - Live calculation server: models/live-server.md
-      - Fast 2-D gas flow (Euler): models/fast-cfd.md
-      - Fast conjugate channel solver (sector CHT): models/fast-cht-sector.md
-      - Fast gas-side wall heat flux (Euler edge): models/fast-gas-wall.md
-      - Coupled gas side and channel sector: models/fast-coupled.md
-      - Gas radiation: models/heat-radiation.md
-      - Hot-gas wall roughness: models/heat-roughness.md
-      - Gas-side integral boundary layer: models/heat-gas-integral.md
-      - Laminarisation in the convergent: models/heat-laminarisation.md
-      - Coolant-channel roughness by print orientation: models/heat-roughness-orientation.md
-      - Coolant curvature factor and supercritical regime check: models/heat-coolant-curvature.md
-      - Survival screens (blocked channel, axial, TBC, decomposition): models/heat-survival-screens.md
-      - Injector face heat flux and plate temperature: models/heat-injector-face.md
-      - Chambers without a jacket: models/heat-uncooled.md
-      - Delivered Isp losses (BL, kinetics): models/nozzle-losses.md
-      - Sizing checks against rules of thumb: models/rules-of-thumb.md
-      - Throttle map and sweep: models/engine-throttle.md
-      - Test day on fixed hardware: models/test-day.md
-      - Feed system (lines, tanks, pressurant, burn): models/feed-system.md
-      - Feed start, stop and shut-in liquid: models/feed-transient.md
-      - Jacket manifold shape: models/manifold-shape.md
-      - Test sequence (purge, chill-down, start, stop): models/sequence.md
-      - Igniter (torch, spark margin, timing): models/igniter.md
-      - Nozzle extensions, cut-backs, swaps: models/nozzle-extension.md
-      - Optimiser, trade studies, sweeps: models/optimise.md
-      - Sensitivity, presets, datasheet: models/sensitivity-presets.md
-      - Contour and channel export: models/geometry-export.md
-      - Printable CAD parts: models/cad-parts.md
-      - Design report (bsep report): models/design-report.md
-      - Flight and vehicle: models/flight.md
-  - Source notes:
-      - Overview: sources/index.md
-      - Conflicts between sources: sources/conflicts.md
-      - Coolant side: sources/coolant/index.md
-      - Flight and vehicle: sources/flight/index.md
-      - Hot-gas heat transfer: sources/hotgas/index.md
-      - Injectors: sources/injector/index.md
-      - Nozzles: sources/nozzle/index.md
-      - Structures and materials: sources/structures/index.md
-      - Thermochemistry: sources/thermochem/index.md
+      - Performance features: verification/performance-checks.md
+      - Performance and gas side:
+          - Ideal performance against RPA: verification/tca-rpa-crosscheck.md
+          - Bartz against calorimeter data: verification/bartz-calorimeter.md
+          - Wall heat flux on heated air: verification/gas-wall-validation.md
+          - CFD of a cooled nozzle: verification/gas-side-cfd.md
+      - Cooling:
+          - Engine 4 hot fires: verification/e4-regen.md
+          - Flow between channels: verification/manifold-distribution.md
+          - Manifold CFD: verification/manifold-cfd-results.md
+      - Structures:
+          - Wall in two dimensions: verification/wall-2d-conduction.md
+          - Repeated fires with plastic strain: verification/cyclic-fea.md
+      - Injector:
+          - Swirl elements on water: verification/injector-cfd.md
+          - Injector results by hand: models/injector-checks.md
+          - Data from the water tests: sources/injector/ahn-yoon-bi-swirl.md
+      - Your own comparisons:
+          - Published test cases: verification/external-benchmarks.md
+          - Compare nozzle CFD: verification/nozzle-cfd.md
+  - Reference:
+      - reference/index.md
+      - Commands: reference/commands.md
+      - Design file: reference/design-file.md
+      - Python interface: models/engine-api.md
+      - Transient and manifold settings: models/engine-sequence-api.md
+      - Calculation server: models/live-server.md
+      - File versions: models/schema.md
+      - Symbols: reference/symbols.md
+      - Bibliography: reference/bibliography.md
+      - Feature status: status/index.md
+      - Writing wiki pages: reference/writing-pages.md
+      - Source notes:
+          - sources/index.md
+          - Conflicts between sources: sources/conflicts.md
+          - Coolant side: sources/coolant/index.md
+          - Flight and vehicle: sources/flight/index.md
+          - Hot-gas heat transfer: sources/hotgas/index.md
+          - Injectors: sources/injector/index.md
+          - Nozzles: sources/nozzle/index.md
+          - Structures and materials: sources/structures/index.md
+          - Thermochemistry: sources/thermochem/index.md

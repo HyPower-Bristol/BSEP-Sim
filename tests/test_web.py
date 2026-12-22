@@ -462,11 +462,6 @@ def test_a_design_without_a_feed_block_does_not_break_the_header():
     assert "t1.feed || {}" in sh
 
 
-def test_the_wiki_look_is_served_and_copied_for_standalone_builds():
-    assert (WEB / "css" / "wiki.css").read_text(encoding="utf-8") == (WEB.parents[1] / "docs" / "assets" / "wiki-workbench.css").read_text(encoding="utf-8")
-    assert "wiki-workbench.css" in (WEB.parents[1] / "mkdocs.yml").read_text(encoding="utf-8")
-
-
 def test_delete_moves_to_trash_restores_and_is_path_safe(server, d):
     from bsep_sim.server import inputs
     n = "zz_trash_probe"
@@ -615,6 +610,7 @@ def _slug(text):
 
 
 def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
+    import yaml
     docs = Path(__file__).resolve().parents[1] / "docs"
     src = (WEB / "js" / "wikimap.js").read_text(encoding="utf-8")
     block = src[src.index("const WIKIMAP"):src.index("const WIKI_RULES")]
@@ -632,6 +628,9 @@ def test_every_wiki_link_in_the_map_resolves_to_a_page_and_anchor():
         if anchor:
             text = f.read_text(encoding="utf-8")
             ids = {_slug(m) for m in re.findall(r"^#{1,6}\s+(.+?)\s*#*\s*$", text, re.M)} | set(re.findall(r'<a id="([^"]+)"', text))
+            head = re.match(r"---\n(.*?)\n---\n", text, re.S)                              # headings kept by `moved:` (mkdocs_hooks.py)
+            moved = (yaml.safe_load(head[1]) or {}).get("moved") or [] if head else []
+            ids |= {i for old in (moved.values() if isinstance(moved, dict) else [moved]) for i in old}
             if anchor not in ids:
                 bad.append(f"{key}: no anchor #{anchor} in {f.name}")
     rules = src[src.index("const WIKI_RULES"):]

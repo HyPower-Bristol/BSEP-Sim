@@ -1,37 +1,56 @@
-# c* efficiency: the input against sources and the prediction
+---
+stage: injector
+facts:
+  Gives: Your c* efficiency beside published values for the same type of element, and the mixing it asks for
+  Known error: Not known for a new engine
+  Not covered: UNVALIDATED. Nothing on this page changes the efficiency you entered
+  Used in: "c* efficiency on the [Injector stage](../guide/injector.md), `bsep injector --cstar`"
+  Code: "`bsep_sim/injector/cstar_link.py`, tests in `tests/test_injector_cstar_link.py`"
+moved:
+  verification: [hand-check]
+---
+# Is the c* efficiency realistic?
 
-**Code:** `bsep_sim/injector/cstar_link.py`, `bsep_sim/injector/efficiency.py`. **Tests:** `tests/test_injector_cstar_link.py`.
+The c\* efficiency of a design is an input, and the specific impulse follows it directly. The injector decides most of it. No model here predicts it well enough, so this check puts your value beside what others have reached.
 
-The c* efficiency of a design, `operating.eta_cstar`, is an input. The injector decides most of it, and no model here predicts it well enough to replace the input. The Injector page and `bsep injector CONFIG --cstar` put the input beside what is known for the chosen element.
-
+<a id="what-is-compared"></a>
 ## What is compared
 
 | Row | Meaning |
 |---|---|
-| Input | `operating.eta_cstar`, used by every other result |
-| Reported | values held sources give for the same [element type](injector-types.md), with source, propellants and pressure |
-| Mixing efficiency that alone gives the input | the element mixing efficiency E_m at which the two-stream mixing loss equals the input, with complete vaporisation |
-| Predicted | LOx/IPA bi-swirl elements only: the [c* model](injector-cstar-model.md) with its error on the held engine tests |
+| Input | your `operating.eta_cstar`, which every result uses |
+| Reported | published values for the same [type of element](injector-types.md) |
+| Mixing needed | the mixing efficiency \(E_m\) that would give your value if all the propellant evaporated |
+| Predicted | the [c\* model](injector-cstar-model.md), for LOx and IPA in coaxial swirl elements. It failed its test, and the error is shown beside it |
 
-E_m splits the gas into a stream at O/F times E_m and a stream at O/F divided by E_m. The loss is the mass-weighted c* of the two streams over c* at the mean O/F. E_m is what a cold-flow mixing test measures, so the row is a target for that test. If vaporisation is also incomplete, the element needs a higher E_m than shown.
+\(E_m\) splits the gas into two streams, at \(O/F \times E_m\) and at \(O/F / E_m\). The efficiency is
 
+\[
+\eta = \frac{x \, c^*(O/F \times E_m) + (1 - x) \, c^*(O/F / E_m)}{c^*(O/F)} \tag{1}
+\]
+
+with the share \(x\) that keeps the mean mixture ratio. A mixing test on water measures \(E_m\), so this row is a target for that test. If some propellant does not evaporate, the element has to mix better than shown.
+
+<a id="reported-values"></a>
 ## Reported values
 
-| Type | Range | Basis |
+| Element | c\* efficiency | Source |
 |---|---|---|
-| `coax_swirl` | 0.70 to 0.73 | E4, 5 elements, LOx/IPA, 14 to 20 bar, 2 fires. A LOx surge and a fuel-flow shortfall are on record |
-| `single_swirl` | 0.90 to 0.96, one gas-fuelled element 0.984 | Hulka and Jones 2010, LOx/methane. Also listed for `coax_swirl` as the nearest type |
-| `shear_coax` | 0.941 to 0.971 | same, Table I, gaseous methane, one element |
-| `like_doublet` | 0.934 to 0.957 | Pavli 1979 Table III, LOx/RP-1, 41 bar. LOx/LNG 0.894 to 0.910. Hulka and Jones give 0.956 for LOx/liquid methane |
-| `unlike_triplet` | 0.991 to 1.004 | Pavli 1979 Table III, LOx/RP-1, 41 bar. LOx/ethanol, 14 to 27 bar: energy release efficiency 0.918 to 1.008 |
-| `pintle` | 0.83 to 0.95 | Calvignac et al., LOx/hydrogen, 13 bar |
+| `coax_swirl` | 0.70 to 0.73 | BSEP Engine 4, LOx and IPA, 14 to 20 bar, two fires with known feed faults |
+| `single_swirl` | 0.90 to 0.96, one at 0.984 | [@hulka2010performance], LOx and methane |
+| `shear_coax` | 0.941 to 0.971 | the same, one element with gaseous methane |
+| `like_doublet` | 0.934 to 0.957 | [@pavli1979design], LOx and RP-1, 41 bar |
+| `unlike_triplet` | 0.991 to 1.004 | the same |
+| `pintle` | 0.83 to 0.95 | [@calvignac2003design], LOx and hydrogen, 13 bar |
 
-No held source reports the other types. None of these values is for LOx/IPA at a high chamber pressure except E4, so they are UNVALIDATED for a new engine.
+Other types have no published value here. Apart from Engine 4 none of these is for LOx and IPA.
 
-## The prediction
+The demo engine is set to 0.93. That needs an \(E_m\) of at least 0.59 and lies within the values for swirl elements on methane. It is far above what Engine 4 reached.
 
-The model fails the engine tests it can be scored on. It predicts close to 1 where E4 measured 0.70 to 0.73. The page shows the error beside the value. Do not design to it. There is no prediction for other element types or propellants, for an external injector, or for IPA above its critical temperature of 508 K, where it has no surface tension.
+## Verification
 
-## Hand check
+**By hand.** Take a made-up curve \(c^* = 1800 - 160 \, (O/F - 1.6)^2\), an O/F of 1.6 and \(E_m = 0.8\). The streams are at 1.28 and 2.0. The share is \(x = 2.28 / (1.8 \times 2.6) = 0.487\). The values of c\* are 1,783.6 and 1,774.4 m/s, so \(\eta = 1778.9 / 1800 = 0.9883\). The software gives back \(E_m = 0.800\).
 
-Take c* = 1800 - 160 (O/F - 1.6)² as a made-up curve, O/F 1.6 and E_m 0.8. The two streams are at O/F 1.28 and 2.0. The share of the first that keeps the mean O/F is (1 + 1.28) / (1.8 × 2.6) = 0.4872. The c* values are 1783.6 and 1774.4 m/s, the mean is 1778.9 m/s and the efficiency is 0.98827. The code returns E_m = 0.800 for that efficiency.
+## References
+
+<!-- references -->

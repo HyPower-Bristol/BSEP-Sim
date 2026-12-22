@@ -20,7 +20,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
 | CFD and FEA | 0 | 2 | 0 | 3 | 2 |
-| Cooling and thermal | 2 | 6 | 7 | 5 | 1 |
+| Cooling and thermal | 1 | 7 | 7 | 5 | 1 |
 | Cross-cutting | 0 | 1 | 10 | 12 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
@@ -33,8 +33,8 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | Test day (fixed hardware) | 0 | 6 | 7 | 5 | 2 |
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
-| tools/ scripts that should become features | 2 | 1 | 2 | 5 | 0 |
-| **All** | **5** | **48** | **98** | **72** | **38** |
+| tools/ scripts that should become features | 1 | 2 | 2 | 5 | 0 |
+| **All** | **3** | **50** | **98** | **72** | **38** |
 
 ## Learning and basic performance
 
@@ -93,7 +93,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
-| H01 | Steady regenerative march: wall temperatures, heat flux, coolant T and p along x | 5 Validated | registry:r2s26_steady<br>registry:bartz_jpl<br>registry:aerojet_bartz | coolant dT pred/meas 1.31-3.10 (R2S26). Gas-side q pred/meas median 1.38-1.93 (JPL), +0.32 (Aerojet) |
+| H01 | Steady regenerative march: wall temperatures, heat flux, coolant T and p along x | 5 Validated | registry:bartz_jpl<br>registry:aerojet_bartz | coolant dT pred/meas 1.31-3.10 on four 2026 engines, whose data are not in the public repository. Gas-side q pred/meas median 1.38-1.93 (JPL), +0.32 (Aerojet) |
 | H02 | Coolants: IPA, LOx, water, ethanol | 3 Works, unchecked |  | IPA and LOx property tables reproduce published tables in tests. Water and ethanol unchecked |
 | H03 | Multi-circuit, up-and-back, multi-pass, split channels, helical | 4 Verified | handcalc:docs/verification/hand-calcs.md#Cooling<br>test:tests/test_heat_regen.py::test_helix_pressure_drop_and_bulk_temperature<br>test:tests/test_heat_regen.py::test_split_channels_match_doubled_count_and_conserve_energy<br>test:tests/test_heat_regen.py::test_interleaved_leg_strip_analytic |  |
 | H04 | Fuel film cooling | 3 Works, unchecked |  | tests reproduce source figures only. Off by default |
@@ -102,14 +102,14 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | H07 | Printable channel shapes (teardrop roof, fillet, Ra roughness) | 3 Works, unchecked |  |  |
 | H08 | Ring-manifold flow distribution among channels | 4 Verified | registry:manifold_tests<br>registry:manifold_cfd | flow split agrees (CFD 0.984 vs 0.991). CFD port-to-outlet dp +13.5 to +14.9 % disagrees |
 | H09 | One channel blocked or partly blocked; uneven flow; one channel rougher | 2 Partial |  | Config and summary keys exist, no app field yet |
-| H10 | Start-up, firing and shutdown transient (ramp and measured AEL profiles) | 5 Validated | registry:ipsa_transient<br>registry:transient_model | T-rise pred/meas 1.15-1.91 (n=5). Start-up stress not covered |
+| H10 | Start-up, firing and shutdown transient (ramp and measured AEL profiles) | 4 Verified | registry:transient_model | T-rise pred/meas 1.15-1.91 (n=5), but the measured data are not in the public repository, so rank 5 cannot be followed. Start-up stress not covered |
 | H11 | User-drawn Pc / flow time profile (table in, wall response out) | 3 Works, unchecked |  |  |
 | H12 | Boiling, CHF and pseudo-critical (region IV) screens | 3 Works, unchecked |  |  |
 | H13 | IPA decomposition exposure along the jacket | 2 Partial |  | Exposure number only |
 | H14 | Wall-temperature inverse: 'what gas-side ratio keeps T_wg at or below X' | 3 Works, unchecked |  |  |
 | H15 | Thermocouple placement: reading at a back-face depth vs wall T and q | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_1d_slab_hand_calc_band<br>test:tests/test_sim_extra.py::test_junction_lag_analytic |  |
 | H16 | Jacket volume, trapped coolant mass, purge time | 4 Verified | checked-column<br>test:tests/test_sim_extra.py::test_purge_ideal_gas_and_validation |  |
-| H17 | Conjugate 2-D wall section (temperature and von Mises) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>registry:wall_fe_solver | dT within 0.22 K, Mises within 0.5 % |
+| H17 | Conjugate 2-D wall section (temperature and von Mises) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>registry:wall_fe_solver | dT within 0.22 K, Mises within 0.5 %. The Abaqus and MATLAB files are listed in docs/verification/abaqus-wall-cell.md |
 | H18 | Thermal-barrier coating on the hot face (any k, thickness, bond layer, spall limit) | 2 Partial |  | Bond-line and surface temperature check against the user's limits |
 | H19 | Axial (meridional) conduction in the wall at the throat | 2 Partial |  | Screen is 1-2 K at the throat of a 2 kN 60 bar test case |
 | H20 | Injector face and head-end heat flux and face-plate temperature | 1 Not built |  | Face-plate and dome temperature unchecked |
@@ -140,7 +140,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 | S01 | Wall stress and yield screen at every station (steady) | 4 Verified | registry:wall_fe_matlab<br>registry:abaqus<br>handcalc:docs/verification/hand-calcs.md#Structures<br>test:tests/test_structures_wall.py::test_thin_cylinder_hoop_analytic |  |
 | S02 | Start-up stress at each transient snapshot | 3 Works, unchecked |  |  |
 | S03 | Low-cycle fatigue life of the ligament | 3 Works, unchecked |  | No independent cyclic reference. No IN718 LCF data above 760 C |
-| S04 | Three-fire cyclic elastic-plastic wall cell (limit load, creep screen, LCF, ratchet, melt) | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat<br>test:tests/test_cyclic_fea.py::test_uniaxial_kinematic_loop_matches_closed_form | No cyclic reference. 3-D vs 2-D throat Mises -15 % |
+| S04 | Three-fire cyclic elastic-plastic wall cell (limit load, creep screen, LCF, ratchet, melt) | 4 Verified | registry:abaqus_3d<br>test:tests/test_cyclic_fea.py::test_wall_cell_matches_abaqus_at_throat<br>test:tests/test_cyclic_fea.py::test_uniaxial_kinematic_loop_matches_closed_form | No cyclic reference. 3-D vs 2-D throat Mises -15 %. The 3-D files are listed in docs/verification/abaqus-3d-sector.md |
 | S05 | Other materials (CuCrZr, AlSi10Mg, Inconel 625, GRCop, stainless): conductivity AND allowables | 2 Partial |  | Allowables, fatigue and creep for CuCrZr, GRCop, 625, AlSi10Mg and stainless are missing |
 | S06 | Outer shell, closeout, flange and bolt sizing; burst and proof pressure | 2 Partial |  | Outer shell sizing |
 | S07 | Material browser (property curves with source and valid range) | 1 Not built |  | No material browser |
@@ -366,7 +366,7 @@ Ranks are kept in `docs/status/features.csv`. A rank of 4 or 5 must name its evi
 
 | Id | Feature | Rank | Evidence | Notes |
 |---|---|---|---|---|
-| K01 | Transient, start-up stress, shutdown back-pressure | 5 Validated | registry:ipsa_transient<br>registry:transient_model | same as H10 |
+| K01 | Transient, start-up stress, shutdown back-pressure | 4 Verified | registry:transient_model | same as H10 |
 | K02 | Injector sizing and re-size | 5 Validated | registry:swirl_cd<br>registry:swirl_angle | same as I01 |
 | K03 | Layout studies | 2 Partial |  | Reports and figures stay tools |
 | K04 | Survival searches and optimisers | 2 Partial |  | partly built |

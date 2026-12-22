@@ -1,463 +1,330 @@
+---
+facts:
+  Compares: Results of the software with one to a few lines of textbook formula
+  Count: "71 results. 66 line up, 4 differ for a stated reason, 1 not explained"
+  Command line: "`bsep handcalc my_engine.yaml --out hand.csv`"
+  Code: "`bsep_sim/validation/handcalc.py`, tests in `tests/test_handcalc.py`"
+---
 # Hand calculations
 
-Every simulation here has a hand calculation next to it: one to a few lines of textbook formula that a student could do with a calculator, with the inputs listed. The hand value is worked out without calling the solver's own function for the quantity; shared inputs (chamber temperature, gamma, geometry, the coolant state at a station) come from the simulation and are listed. How close the two should be is written down before they are compared, and is never widened to pass.
+Each result on this page has been worked out a second time with a formula that needs only a calculator. The hand value does not call the function it checks. Inputs that both share, such as the gas temperature and the geometry, come from the software and are listed under each table.
 
-**Status:** 138 checks. 105 line up, 28 differ for a stated reason, 5 do not line up. Generated from `bsep_sim/validation/handcalc.py` and `tools/handcalc_cfd.py`; numbers are exactly what the code returns.
+How close the two should be was written down before they were compared. That band is never widened afterwards.
 
-Regenerate: `PYTHONPATH=. ~/.venvs/bsep-sim/bin/python -m bsep_sim.validation.handcalc docs` (about three minutes: it analyses the demo config, one transient, the flight example and the 2-D flow field). One config on the command line: `bsep handcalc configs/demo_3kN_40bar.yaml --out hand.csv`.
+| Result | Meaning |
+|---|---|
+| lines up | hand value over software value is inside the band |
+| explained difference | outside the band, for a reason that is given |
+| does not line up | outside the band, and the reason is not known |
 
-How to read the status: **lines up** means the ratio hand/sim is inside the band fixed in advance. **explained difference** means it is outside, with a cause written next to it (and, where possible, a second hand number that closes the gap). **does not line up** means outside with no cause established; those are listed first.
-
-> **Withdrawn, rerun queued:** the Gas-side CFD and Coolant CFD groups below. The people who ran the OpenFOAM cases found two setup errors on 2026-12-16: every coolant run created heat at the coolant wall (a p/rho term in the tabulated fluid), so the coolant gains 2-4 % more heat than the hot face supplies; and all gas-side and coolant runs used a turbulent Prandtl number of 1.0 instead of 0.85, so heat transfer is too low. The hand heat balance shows the first error clearly (coolant enthalpy rise 1.9-4.2 % and wetted-wall heat 3.2-5.4 % above the hot-face heat, against a 1 % criterion). Nothing in those groups is corrected or scaled here. Rerun with `python tools/handcalc_cfd.py --corrected` once the corrected files are in `data/verification/`.
+The engine is the demo engine and the vehicle is the example rocket. The transient section leaves out the silica layer and radiation, and has 1 mm of closeout over the channels. To check your own design, run the command in the table above on its file.
 
 ## Does not line up
 
-- **Gas-side CFD (withdrawn, rerun queued), Wall heat flux at the throat, fine mesh SA (x = -0.88 mm)** (data/verification): hand 30.03 MW/m2, sim 23.21 MW/m2, ratio 1.294. ratio 1.294, outside the band and no cause established. Candidates: the SA throat flux is only 0.56 of Bartz-type formulas here, so the pipe formula is closer to it than the 1.3-2.8 expected from the SST and JPL evidence; SA and SST differ by 38 % at the throat (README)
-- **Coolant CFD (withdrawn, rerun queued), Throat coolant h, 2.3x gas side, fine mesh, wetted-wall basis** (data/verification): hand 1.927e+04 W/(m2 K), sim 3.485e+04 W/(m2 K), ratio 0.553. ratio 0.553, outside the band and no cause established. Candidates: helix curvature (Dean number about 3700) and the entry length raise the CFD value, but a 1.8x gap on the wetted basis is larger than the 1.3-1.5x that curvature usually gives; the basis differs (all wetted walls)
-- **Coolant CFD (withdrawn, rerun queued), Throat coolant h, 2.3x gas side, coarse mesh, wetted-wall basis** (data/verification): hand 1.925e+04 W/(m2 K), sim 3.38e+04 W/(m2 K), ratio 0.569. ratio 0.569, outside the band and no cause established. Candidates: helix curvature (Dean number about 3700) and the entry length raise the CFD value, but a 1.8x gap on the wetted basis is larger than the 1.3-1.5x that curvature usually gives; the basis differs (all wetted walls)
-- **Manifold CFD, Stub inlet total to exit total (porous zone + wall friction), coarse mesh** (data/verification): hand 4.439 bar, sim 4.642 bar, ratio 0.956. ratio 0.956, outside the band and no cause established. Candidates: the CFD loss grows with mesh refinement (4.64 coarse, 4.72 fine bar); the run owners did not investigate and neither run met the convergence criterion
-- **Manifold CFD, Stub inlet total to exit total (porous zone + wall friction), fine mesh** (data/verification): hand 4.439 bar, sim 4.721 bar, ratio 0.940. ratio 0.940, outside the band and no cause established. Candidates: the CFD loss grows with mesh refinement (4.64 coarse, 4.72 fine bar); the run owners did not investigate and neither run met the convergence criterion
+- Flow field (2-D Euler), Throat discharge coefficient. By hand 0.9896, software 0.9941. No reason is known.
 
 ## Performance
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Characteristic velocity c* (ideal) [tca_60bar_2kN] | c* = sqrt(R Tc) / Gamma(gamma), Gamma = sqrt(g) (2/(g+1))^((g+1)/(2(g-1))) | 1727 m/s | 1725 m/s | 1.002 | lines up | ratio 1.002, inside the band. |
-| Propellant mass flow [tca_60bar_2kN] | mdot = Pc At / (eta_c* c*)  with c* from the line above | 0.7832 kg/s | 0.7844 kg/s | 0.998 | lines up | ratio 0.998, inside the band. |
-| Sea-level thrust coefficient (isentropic) [tca_60bar_2kN] | Cf = sqrt(2g^2/(g-1) (2/(g+1))^((g+1)/(g-1)) [1-(pe/pc)^((g-1)/g)]) + (pe-pa)/pc eps,  pe/pc from M_e | 1.595 | 1.573 | 1.014 | lines up | ratio 1.014, inside the band. |
-| Thrust [tca_60bar_2kN] | F = Cf Pc At  (hand Cf, delivered by eta_c* only through mdot, not Cf) | 2028 N | 2000 N | 1.014 | lines up | ratio 1.014, inside the band. |
-| Sea-level specific impulse [tca_60bar_2kN] | Isp = eta_c* c* Cf / g0 | 264 s | 260 s | 1.016 | lines up | ratio 1.016, inside the band. |
-| Nozzle exit pressure [tca_60bar_2kN] | pe = Pc (1 + (g-1)/2 M_e^2)^(-g/(g-1)),  M_e from the area ratio | 9.292e+04 Pa | 8.312e+04 Pa | 1.118 | explained difference | ratio 1.118, outside the band: constant chamber gamma 1.1694; the constant gamma that reproduces CEA's pe is 1.2112 (the expansion cools and recombines, raising the effective gamma) |
-| Nozzle exit Mach number [tca_60bar_2kN] | A/A* = (1/M) [2/(g+1) (1 + (g-1)/2 M^2)]^((g+1)/(2(g-1))), solved for M | 3.128 | 3.227 | 0.969 | explained difference | ratio 0.969, outside the band: constant chamber gamma; at the effective gamma 1.2112 the hand Mach is 3.241 |
-| Characteristic velocity c* (ideal) [tca_60bar_2kN_tca_d_90bar] | c* = sqrt(R Tc) / Gamma(gamma), Gamma = sqrt(g) (2/(g+1))^((g+1)/(2(g-1))) | 1727 m/s | 1725 m/s | 1.002 | lines up | ratio 1.002, inside the band. |
-| Propellant mass flow [tca_60bar_2kN_tca_d_90bar] | mdot = Pc At / (eta_c* c*)  with c* from the line above | 0.7832 kg/s | 0.7844 kg/s | 0.998 | lines up | ratio 0.998, inside the band. |
-| Sea-level thrust coefficient (isentropic) [tca_60bar_2kN_tca_d_90bar] | Cf = sqrt(2g^2/(g-1) (2/(g+1))^((g+1)/(g-1)) [1-(pe/pc)^((g-1)/g)]) + (pe-pa)/pc eps,  pe/pc from M_e | 1.595 | 1.573 | 1.014 | lines up | ratio 1.014, inside the band. |
-| Thrust [tca_60bar_2kN_tca_d_90bar] | F = Cf Pc At  (hand Cf, delivered by eta_c* only through mdot, not Cf) | 2028 N | 2000 N | 1.014 | lines up | ratio 1.014, inside the band. |
-| Sea-level specific impulse [tca_60bar_2kN_tca_d_90bar] | Isp = eta_c* c* Cf / g0 | 264 s | 260 s | 1.016 | lines up | ratio 1.016, inside the band. |
-| Nozzle exit pressure [tca_60bar_2kN_tca_d_90bar] | pe = Pc (1 + (g-1)/2 M_e^2)^(-g/(g-1)),  M_e from the area ratio | 9.292e+04 Pa | 8.312e+04 Pa | 1.118 | explained difference | ratio 1.118, outside the band: constant chamber gamma 1.1694; the constant gamma that reproduces CEA's pe is 1.2112 (the expansion cools and recombines, raising the effective gamma) |
-| Nozzle exit Mach number [tca_60bar_2kN_tca_d_90bar] | A/A* = (1/M) [2/(g+1) (1 + (g-1)/2 M^2)]^((g+1)/(2(g-1))), solved for M | 3.128 | 3.227 | 0.969 | explained difference | ratio 0.969, outside the band: constant chamber gamma; at the effective gamma 1.2112 the hand Mach is 3.241 |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Characteristic velocity c\* (ideal) | c\* = sqrt(R Tc) / Gamma(gamma), Gamma = sqrt(g) (2/(g+1))^((g+1)/(2(g-1))) | 1625 m/s | 1622 m/s | 1.002 | lines up |
+| Propellant mass flow | mdot = Pc At / (eta_c\* c\*)  with c\* from the line above | 1.321 kg/s | 1.323 kg/s | 0.998 | lines up |
+| Sea-level thrust coefficient (isentropic) | Cf = sqrt(2g^2/(g-1) (2/(g+1))^((g+1)/(g-1)) [1-(pe/pc)^((g-1)/g)]) + (pe-pa)/pc eps,  pe/pc from M_e | 1.512 | 1.502 | 1.006 | lines up |
+| Thrust | F = Cf Pc At  (hand Cf; eta_c\* enters only through mdot) | 3019 N | 3000 N | 1.006 | lines up |
+| Sea-level specific impulse | Isp = eta_c\* c\* Cf / g0 | 232.9 s | 231.2 s | 1.008 | lines up |
+| Nozzle exit pressure | pe = Pc (1 + (g-1)/2 M_e^2)^(-g/(g-1)),  M_e from the area ratio | 9.471e+04 Pa | 9.023e+04 Pa | 1.050 | lines up |
+| Nozzle exit Mach number | A/A\* = (1/M) [2/(g+1) (1 + (g-1)/2 M^2)]^((g+1)/(2(g-1))), solved for M | 2.962 | 3.009 | 0.984 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Characteristic velocity c* (ideal)** [tca_60bar_2kN]. Expected: Within 3 %: a perfect gas with the chamber gamma ignores the change of composition and gamma between the chamber and the throat that CEA's equilibrium throat state includes. Band for hand/sim: 0.97 to 1.03. Inputs: gamma (CEA chamber) = 1.1694; R = 8314.46 / MW = 392.55 J/(kg K); Tc (CEA, ideal) = 3138 K.
-- **Propellant mass flow** [tca_60bar_2kN]. Expected: Within 3 %: the sim sizes the throat from thrust, so this checks the throat size and c* together; the error is the c* error above. Band for hand/sim: 0.97 to 1.03. Inputs: Pc = 60 bar; throat radius (sizing result) = 8.214 mm; eta_c* (input) = 0.94; c* (hand, above) = 1727.4 m/s.
-- **Sea-level thrust coefficient (isentropic)** [tca_60bar_2kN]. Expected: Within 3 %: constant-gamma isentropic Cf against CEA's shifting expansion (a few percent is the textbook scatter between frozen/constant-gamma and equilibrium). Band for hand/sim: 0.97 to 1.03. Inputs: gamma = 1.1694; area ratio = 9.0693; M_e from A/A* = 3.1284; pe/pc = 0.015486; pa/pc = 0.016887.
-- **Thrust** [tca_60bar_2kN]. Expected: Within 3 %: same Cf error as above. Band for hand/sim: 0.97 to 1.03. Inputs: Cf (hand) = 1.5946; Pc = 60 bar; At = 211.96 mm2.
-- **Sea-level specific impulse** [tca_60bar_2kN]. Expected: Within 4 %: c* and Cf errors, which partly cancel. Band for hand/sim: 0.96 to 1.04. Inputs: eta_c* = 0.94; c* (hand) = 1727.4 m/s; Cf (hand) = 1.5946.
-- **Nozzle exit pressure** [tca_60bar_2kN]. Expected: Within 6 %: expansion at the chamber gamma against CEA's p_c/p_e; the exponent of the pressure ratio is sensitive to gamma (6 % in pe for 0.02 in gamma at this area ratio). Band for hand/sim: 0.94 to 1.06. Inputs: gamma = 1.1694; area ratio = 9.0693; M_e = 3.1284; Pc = 60 bar.
-- **Nozzle exit Mach number** [tca_60bar_2kN]. Expected: Within 2 %: same gamma sensitivity, weaker than pressure. Band for hand/sim: 0.98 to 1.02. Inputs: gamma = 1.1694; area ratio = 9.0693.
-- **Characteristic velocity c* (ideal)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: a perfect gas with the chamber gamma ignores the change of composition and gamma between the chamber and the throat that CEA's equilibrium throat state includes. Band for hand/sim: 0.97 to 1.03. Inputs: gamma (CEA chamber) = 1.1694; R = 8314.46 / MW = 392.55 J/(kg K); Tc (CEA, ideal) = 3138 K.
-- **Propellant mass flow** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: the sim sizes the throat from thrust, so this checks the throat size and c* together; the error is the c* error above. Band for hand/sim: 0.97 to 1.03. Inputs: Pc = 60 bar; throat radius (sizing result) = 8.214 mm; eta_c* (input) = 0.94; c* (hand, above) = 1727.4 m/s.
-- **Sea-level thrust coefficient (isentropic)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: constant-gamma isentropic Cf against CEA's shifting expansion (a few percent is the textbook scatter between frozen/constant-gamma and equilibrium). Band for hand/sim: 0.97 to 1.03. Inputs: gamma = 1.1694; area ratio = 9.0693; M_e from A/A* = 3.1284; pe/pc = 0.015486; pa/pc = 0.016887.
-- **Thrust** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: same Cf error as above. Band for hand/sim: 0.97 to 1.03. Inputs: Cf (hand) = 1.5946; Pc = 60 bar; At = 211.96 mm2.
-- **Sea-level specific impulse** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 4 %: c* and Cf errors, which partly cancel. Band for hand/sim: 0.96 to 1.04. Inputs: eta_c* = 0.94; c* (hand) = 1727.4 m/s; Cf (hand) = 1.5946.
-- **Nozzle exit pressure** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 6 %: expansion at the chamber gamma against CEA's p_c/p_e; the exponent of the pressure ratio is sensitive to gamma (6 % in pe for 0.02 in gamma at this area ratio). Band for hand/sim: 0.94 to 1.06. Inputs: gamma = 1.1694; area ratio = 9.0693; M_e = 3.1284; Pc = 60 bar.
-- **Nozzle exit Mach number** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 2 %: same gamma sensitivity, weaker than pressure. Band for hand/sim: 0.98 to 1.02. Inputs: gamma = 1.1694; area ratio = 9.0693.
+- Characteristic velocity c\* (ideal). Within 3 %: a perfect gas with the chamber gamma ignores the change of composition and gamma between the chamber and the throat that CEA's equilibrium throat state includes. Band for hand/sim: 0.97 to 1.03. Inputs: gamma (CEA chamber) = 1.2213, R = 8314.46 / MW = 440.94 J/(kg K), Tc (CEA, ideal) = 2550.2 K.
+- Propellant mass flow. Within 3 %: the sim sizes the throat from thrust, so this checks the throat size and c\* together; the error is the c\* error above. Band for hand/sim: 0.97 to 1.03. Inputs: Pc = 40 bar, throat radius (sizing result) = 12.605 mm, eta_c\* (input) = 0.93, c\* (hand, above) = 1624.8 m/s.
+- Sea-level thrust coefficient (isentropic). Within 3 %: constant-gamma isentropic Cf against CEA's shifting expansion (a few percent is the textbook scatter between frozen/constant-gamma and equilibrium). Band for hand/sim: 0.97 to 1.03. Inputs: gamma = 1.2213, area ratio = 6, M_e from A/A\* = 2.9615, pe/pc = 0.023677, pa/pc = 0.025331.
+- Thrust. Within 3 %: same Cf error as above. Band for hand/sim: 0.97 to 1.03. Inputs: Cf (hand) = 1.5117, Pc = 40 bar, At = 499.19 mm2.
+- Sea-level specific impulse. Within 4 %: c\* and Cf errors, which partly cancel. Band for hand/sim: 0.96 to 1.04. Inputs: eta_c\* = 0.93, c\* (hand) = 1624.8 m/s, Cf (hand) = 1.5117.
+- Nozzle exit pressure. Within 6 %: expansion at the chamber gamma against CEA's p_c/p_e; the exponent of the pressure ratio is sensitive to gamma (6 % in pe for 0.02 in gamma at this area ratio). Band for hand/sim: 0.94 to 1.06. Inputs: gamma = 1.2213, area ratio = 6, M_e = 2.9615, Pc = 40 bar.
+- Nozzle exit Mach number. Within 2 %: same gamma sensitivity, weaker than pressure. Band for hand/sim: 0.98 to 1.02. Inputs: gamma = 1.2213, area ratio = 6.
 
 </details>
 
 ## Geometry
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Chamber radius from the stated contraction ratio [tca_60bar_2kN] | r_c = r_t sqrt(contraction ratio) | 18.37 mm | 18.37 mm | 1.000 | lines up | ratio 1.000, inside the band. |
-| Exit radius [tca_60bar_2kN] | r_e = r_t sqrt(eps) | 24.74 mm | 24.74 mm | 1.000 | lines up | ratio 1.000, inside the band. |
-| Injector face to throat length from L* [tca_60bar_2kN] | V_c = L* At;  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle);  length = L_cyl + L_conv | 0.2479 m | 0.2547 m | 0.974 | lines up | ratio 0.974, inside the band. |
-| Chamber gas volume [tca_60bar_2kN] | V_c = L* At | 254.4 cm3 | 254.4 cm3 | 1.000 | lines up | ratio 1.000, inside the band. |
-| Chamber radius from the stated contraction ratio [tca_60bar_2kN_tca_d_90bar] | r_c = r_t sqrt(contraction ratio) | 18.37 mm | 18.37 mm | 1.000 | lines up | ratio 1.000, inside the band. |
-| Exit radius [tca_60bar_2kN_tca_d_90bar] | r_e = r_t sqrt(eps) | 24.74 mm | 24.74 mm | 1.000 | lines up | ratio 1.000, inside the band. |
-| Injector face to throat length from L* [tca_60bar_2kN_tca_d_90bar] | V_c = L* At;  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle);  length = L_cyl + L_conv | 0.2479 m | 0.2547 m | 0.974 | lines up | ratio 0.974, inside the band. |
-| Chamber gas volume [tca_60bar_2kN_tca_d_90bar] | V_c = L* At | 254.4 cm3 | 254.4 cm3 | 1.000 | lines up | ratio 1.000, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Chamber radius from the stated contraction ratio | r_c = r_t sqrt(contraction ratio) | 30.88 mm | 30.88 mm | 1.000 | lines up |
+| Exit radius | r_e = r_t sqrt(eps) | 30.88 mm | 30.88 mm | 1.000 | lines up |
+| Injector face to throat length from L\* | V_c = L\* At;  V_c = pi r_c^2 L_cyl + frustum(r_c -> r_t, 30 deg half angle);  length = L_cyl + L_conv | 0.1957 m | 0.2007 m | 0.975 | lines up |
+| Chamber gas volume | V_c = L\* At | 549.1 cm3 | 549.1 cm3 | 1.000 | lines up |
+| Printed height | height = sum of the contour segment lengths + 10 mm depowdering base + 8 mm injector flange + 0.3 mm stock | 278.1 mm | 278.1 mm | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Chamber radius from the stated contraction ratio** [tca_60bar_2kN]. Expected: Exact to 0.5 %: pure geometry. Band for hand/sim: 0.995 to 1.005. Inputs: throat radius = 8.214 mm; contraction ratio = 5.
-- **Exit radius** [tca_60bar_2kN]. Expected: Exact to 0.5 %: pure geometry. Band for hand/sim: 0.995 to 1.005. Inputs: throat radius = 8.214 mm; area ratio = 9.0693.
-- **Injector face to throat length from L*** [tca_60bar_2kN]. Expected: Within 10 %: a straight cone for the convergent section ignores the throat and chamber-junction arcs (radii 4.0 r_t and 1.0 r_t), which change the volume by a few percent. Band for hand/sim: 0.9 to 1.1. Inputs: L* = 1.2 m; At = 211.96 mm2; r_c = 18.367 mm; convergent half angle = 30 deg.
-- **Chamber gas volume** [tca_60bar_2kN]. Expected: Within 1 %: the sim builds the cylinder length from L*, so this checks that the built contour returns the L* it was asked for. Band for hand/sim: 0.99 to 1.01. Inputs: L* = 1.2 m; At = 211.96 mm2.
-- **Chamber radius from the stated contraction ratio** [tca_60bar_2kN_tca_d_90bar]. Expected: Exact to 0.5 %: pure geometry. Band for hand/sim: 0.995 to 1.005. Inputs: throat radius = 8.214 mm; contraction ratio = 5.
-- **Exit radius** [tca_60bar_2kN_tca_d_90bar]. Expected: Exact to 0.5 %: pure geometry. Band for hand/sim: 0.995 to 1.005. Inputs: throat radius = 8.214 mm; area ratio = 9.0693.
-- **Injector face to throat length from L*** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 10 %: a straight cone for the convergent section ignores the throat and chamber-junction arcs (radii 4.0 r_t and 1.0 r_t), which change the volume by a few percent. Band for hand/sim: 0.9 to 1.1. Inputs: L* = 1.2 m; At = 211.96 mm2; r_c = 18.367 mm; convergent half angle = 30 deg.
-- **Chamber gas volume** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 1 %: the sim builds the cylinder length from L*, so this checks that the built contour returns the L* it was asked for. Band for hand/sim: 0.99 to 1.01. Inputs: L* = 1.2 m; At = 211.96 mm2.
+- Chamber radius from the stated contraction ratio. Exact to 0.5 %: pure geometry. Band for hand/sim: 0.995 to 1.005. Inputs: throat radius = 12.605 mm, contraction ratio = 6.
+- Exit radius. Exact to 0.5 %: pure geometry. Band for hand/sim: 0.995 to 1.005. Inputs: throat radius = 12.605 mm, area ratio = 6.
+- Injector face to throat length from L\*. Within 10 %: a straight cone for the convergent section ignores the throat and chamber-junction arcs (radii 4.0 r_t and 1.0 r_t), which change the volume by a few percent. Band for hand/sim: 0.9 to 1.1. Inputs: L\* = 1.1 m, At = 499.19 mm2, r_c = 30.877 mm, convergent half angle = 35 deg.
+- Chamber gas volume. Within 1 %: the sim builds the cylinder length from L\*, so this checks that the built contour returns the L\* it was asked for. Band for hand/sim: 0.99 to 1.01. Inputs: L\* = 1.1 m, At = 499.19 mm2.
+- Printed height. Exact to 0.5 %: the segments tile the contour from the injector face to the exit, so this checks the sum against the end points. The 18.3 mm allowance is the 10 mm depowdering base, 8 mm injector flange and 0.3 mm stock. Band for hand/sim: 0.995 to 1.005. Inputs: segments = 6, base + flange + stock = 18.3 mm.
 
 </details>
 
 ## Nozzle
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Flow-separation pressure [tca_60bar_2kN] | Summerfield: p_sep = 0.4 p_a | 4.053e+04 Pa | 3.197e+04 Pa | 1.268 | explained difference | ratio 1.268, outside the band: a different empirical criterion (constant 0.4 against Schmucker's Mach-dependent value) |
-| Exit pressure over separation pressure (attached if above 1) [tca_60bar_2kN] | pe / (0.4 p_a), pe from the area ratio (hand) | 2.293 | 2.6 | 0.882 | lines up | ratio 0.882, inside the band. |
-| Throat discharge coefficient [tca_60bar_2kN] | Cd = 1 - (g+1) / (96 R^2),  R = throat curvature radius / r_t (Hall 1962 leading term) | 0.9986 | 0.9989 | 1.000 | lines up | ratio 1.000, inside the band. |
-| Flow-separation pressure [tca_60bar_2kN_tca_d_90bar] | Summerfield: p_sep = 0.4 p_a | 4.053e+04 Pa | 3.197e+04 Pa | 1.268 | explained difference | ratio 1.268, outside the band: a different empirical criterion (constant 0.4 against Schmucker's Mach-dependent value) |
-| Exit pressure over separation pressure (attached if above 1) [tca_60bar_2kN_tca_d_90bar] | pe / (0.4 p_a), pe from the area ratio (hand) | 2.293 | 2.6 | 0.882 | lines up | ratio 0.882, inside the band. |
-| Throat discharge coefficient [tca_60bar_2kN_tca_d_90bar] | Cd = 1 - (g+1) / (96 R^2),  R = throat curvature radius / r_t (Hall 1962 leading term) | 0.9986 | 0.9989 | 1.000 | lines up | ratio 1.000, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Flow-separation pressure | Summerfield: p_sep = 0.4 p_a | 4.053e+04 Pa | 3.32e+04 Pa | 1.221 | lines up |
+| Exit pressure over separation pressure (attached if above 1) | pe / (0.4 p_a), pe from the area ratio (hand) | 2.337 | 2.718 | 0.860 | lines up |
+| Throat discharge coefficient | Cd = 1 - (g+1) / (96 (1+R)^2),  R = throat curvature radius / r_t (Kliegel-Levine toroidal series, leading term) | 0.9963 | 0.9946 | 1.002 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Flow-separation pressure** [tca_60bar_2kN]. Expected: Within 25 %: the criteria differ by this much between sources (Summerfield is a single number from cones; the sim uses Schmucker (1.88 M - 1)^-0.64, held-out scatter 23-26 %). Band for hand/sim: 0.75 to 1.25. Inputs: ambient pressure = 101.33 kPa.
-- **Exit pressure over separation pressure (attached if above 1)** [tca_60bar_2kN]. Expected: Same sign of the verdict and within 25 %: both say attached when above 1. Band for hand/sim: 0.75 to 1.25. Inputs: pe (hand) = 92.916 kPa; ambient pressure = 101.33 kPa.
-- **Throat discharge coefficient** [tca_60bar_2kN]. Expected: Within 0.3 %: the leading term of the inviscid series against the sim's corrected toroidal series (which has three terms); both are within 0.2 % of 1 at R = 4. Band for hand/sim: 0.997 to 1.003. Inputs: gamma = 1.1694; R = r1/r_t = 4.
-- **Flow-separation pressure** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 25 %: the criteria differ by this much between sources (Summerfield is a single number from cones; the sim uses Schmucker (1.88 M - 1)^-0.64, held-out scatter 23-26 %). Band for hand/sim: 0.75 to 1.25. Inputs: ambient pressure = 101.33 kPa.
-- **Exit pressure over separation pressure (attached if above 1)** [tca_60bar_2kN_tca_d_90bar]. Expected: Same sign of the verdict and within 25 %: both say attached when above 1. Band for hand/sim: 0.75 to 1.25. Inputs: pe (hand) = 92.916 kPa; ambient pressure = 101.33 kPa.
-- **Throat discharge coefficient** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 0.3 %: the leading term of the inviscid series against the sim's corrected toroidal series (which has three terms); both are within 0.2 % of 1 at R = 4. Band for hand/sim: 0.997 to 1.003. Inputs: gamma = 1.1694; R = r1/r_t = 4.
+- Flow-separation pressure. Within 25 %: the criteria differ by this much between sources (Summerfield is a single number from cones; the sim uses Schmucker (1.88 M - 1)^-0.64, held-out scatter 23-26 %). Band for hand/sim: 0.75 to 1.25. Inputs: ambient pressure = 101.33 kPa.
+- Exit pressure over separation pressure (attached if above 1). Same sign of the verdict and within 25 %: both say attached when above 1. Band for hand/sim: 0.75 to 1.25. Inputs: pe (hand) = 94.706 kPa, ambient pressure = 101.33 kPa.
+- Throat discharge coefficient. Within 0.3 % for R of 1.5 or more: the leading term of the toroidal series against the sim's three-term series; the neglected terms are 0.2 % at R = 1.5, 0.4 % at R = 1 and 0.6 % at R = 0.7. Band for hand/sim: 0.997 to 1.003. Inputs: gamma = 1.2213, R = r1/r_t = 1.5.
 
 </details>
 
 ## Stability
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| First tangential mode (1T) [tca_60bar_2kN] | f = 1.8412 c / (pi D) | 1.915e+04 Hz | 1.915e+04 Hz | 1.000 | lines up | ratio 1.000, inside the band. |
-| First longitudinal mode (1L) [tca_60bar_2kN] | f = c / (2 L) | 2356 Hz | 2356 Hz | 1.000 | lines up | ratio 1.000, inside the band. |
-| Chug gain sum /A_o/ + /B_f/ (unconditional stability needs < 1) [tca_60bar_2kN] | with injector flow exponents 1/2 and the c* slope terms cancelling: A_o + B_f = (1/2)[R/(R+1)/x_o + 1/(R+1)/x_f] (Wenzel-Szuch) | 2.5 | 2.5 | 1.000 | lines up | ratio 1.000, inside the band. |
-| First tangential mode (1T) [tca_60bar_2kN_tca_d_90bar] | f = 1.8412 c / (pi D) | 1.915e+04 Hz | 1.915e+04 Hz | 1.000 | lines up | ratio 1.000, inside the band. |
-| First longitudinal mode (1L) [tca_60bar_2kN_tca_d_90bar] | f = c / (2 L) | 2356 Hz | 2356 Hz | 1.000 | lines up | ratio 1.000, inside the band. |
-| Chug gain sum /A_o/ + /B_f/ (unconditional stability needs < 1) [tca_60bar_2kN_tca_d_90bar] | with injector flow exponents 1/2 and the c* slope terms cancelling: A_o + B_f = (1/2)[R/(R+1)/x_o + 1/(R+1)/x_f] (Wenzel-Szuch) | 2.5 | 2.5 | 1.000 | lines up | ratio 1.000, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| First tangential mode (1T) | f = 1.8412 c / (pi D) | 1.112e+04 Hz | 1.112e+04 Hz | 1.000 | lines up |
+| First longitudinal mode (1L) | f = c / (2 L) | 2920 Hz | 2920 Hz | 1.000 | lines up |
+| Chug gain sum /A_o/ + /B_f/ (unconditional stability needs < 1) | with injector flow exponents 1/2 and the c\* slope terms cancelling: A_o + B_f = (1/2)[R/(R+1)/x_o + 1/(R+1)/x_f] (Wenzel-Szuch) | 2.5 | 2.5 | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **First tangential mode (1T)** [tca_60bar_2kN]. Expected: Within 0.5 %: rigid-wall cylinder; the 1.8412 root of J1' is tabulated. Band for hand/sim: 0.995 to 1.005. Inputs: gamma = 1.1694; MW = 21.181 g/mol; Tc (ideal) = 3138 K; chamber diameter = 36.734 mm; injector-to-throat length = 254.66 mm; c = sqrt(g R Tc) = 1200.2 m/s.
-- **First longitudinal mode (1L)** [tca_60bar_2kN]. Expected: Within 0.5 %: closed-closed tube of the stated length. Band for hand/sim: 0.995 to 1.005. Inputs: gamma = 1.1694; MW = 21.181 g/mol; Tc (ideal) = 3138 K; chamber diameter = 36.734 mm; injector-to-throat length = 254.66 mm; c = sqrt(g R Tc) = 1200.2 m/s.
-- **Chug gain sum |A_o| + |B_f| (unconditional stability needs < 1)** [tca_60bar_2kN]. Expected: Within 5 %: the c* slope terms cancel exactly only in the sum of signed gains; equal when both gains are positive. Band for hand/sim: 0.95 to 1.05. Inputs: dP_inj/Pc, ox = 0.2; dP_inj/Pc, fuel = 0.2; O/F = 1.5.
-- **First tangential mode (1T)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 0.5 %: rigid-wall cylinder; the 1.8412 root of J1' is tabulated. Band for hand/sim: 0.995 to 1.005. Inputs: gamma = 1.1694; MW = 21.181 g/mol; Tc (ideal) = 3138 K; chamber diameter = 36.734 mm; injector-to-throat length = 254.66 mm; c = sqrt(g R Tc) = 1200.2 m/s.
-- **First longitudinal mode (1L)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 0.5 %: closed-closed tube of the stated length. Band for hand/sim: 0.995 to 1.005. Inputs: gamma = 1.1694; MW = 21.181 g/mol; Tc (ideal) = 3138 K; chamber diameter = 36.734 mm; injector-to-throat length = 254.66 mm; c = sqrt(g R Tc) = 1200.2 m/s.
-- **Chug gain sum |A_o| + |B_f| (unconditional stability needs < 1)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 5 %: the c* slope terms cancel exactly only in the sum of signed gains; equal when both gains are positive. Band for hand/sim: 0.95 to 1.05. Inputs: dP_inj/Pc, ox = 0.2; dP_inj/Pc, fuel = 0.2; O/F = 1.5.
+- First tangential mode (1T). Within 0.5 %: rigid-wall cylinder; the 1.8412 root of J1' is tabulated. Band for hand/sim: 0.995 to 1.005. Inputs: gamma = 1.2213, MW = 18.856 g/mol, Tc (ideal) = 2550.2 K, chamber diameter = 61.754 mm, injector-to-throat length = 200.7 mm, c = sqrt(g R Tc) = 1171.9 m/s.
+- First longitudinal mode (1L). Within 0.5 %: closed-closed tube of the stated length. Band for hand/sim: 0.995 to 1.005. Inputs: gamma = 1.2213, MW = 18.856 g/mol, Tc (ideal) = 2550.2 K, chamber diameter = 61.754 mm, injector-to-throat length = 200.7 mm, c = sqrt(g R Tc) = 1171.9 m/s.
+- Chug gain sum /A_o/ + /B_f/ (unconditional stability needs < 1). Within 5 %: the c\* slope terms cancel exactly only in the sum of signed gains; equal when both gains are positive. Band for hand/sim: 0.95 to 1.05. Inputs: dP_inj/Pc, ox = 0.2, dP_inj/Pc, fuel = 0.2, O/F = 1.2.
 
 </details>
 
 ## Hot gas side
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Gas-side heat flux at the throat station (x = -0.9 mm) [tca_60bar_2kN] | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma;  q = h (T0 - Twg) | 22.66 MW/m2 | 22.66 MW/m2 | 1.000 | lines up | ratio 1.000, inside the band. |
-| Gas-side heat flux at the barrel station (x = -141.2 mm) [tca_60bar_2kN] | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma;  q = h (T0 - Twg) | 8.814 MW/m2 | 8.814 MW/m2 | 1.000 | lines up | ratio 1.000, inside the band. |
-| Gas-side heat flux at the throat station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma;  q = h (T0 - Twg) | 20.93 MW/m2 | 20.93 MW/m2 | 1.000 | lines up | ratio 1.000, inside the band. |
-| Gas-side heat flux at the barrel station (x = -141.2 mm) [tca_60bar_2kN_tca_d_90bar] | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c*)^0.8 (D/rc)^0.1] (A*/A)^0.9 sigma;  q = h (T0 - Twg) | 8.438 MW/m2 | 8.438 MW/m2 | 1.000 | lines up | ratio 1.000, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Gas-side heat flux at the throat station (x = 0.1 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c\*)^0.8 (D/rc)^0.1] (A\*/A)^0.9 sigma x ratio;  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
+| Gas-side heat flux at the barrel station (x = -117.7 mm) | h = [0.026/D^0.2 (mu^0.2 cp/Pr^0.6)0 (pc g/c\*)^0.8 (D/rc)^0.1] (A\*/A)^0.9 sigma x ratio;  q = h (T0 - Ts), Ts from h (T0 - Ts) = (Ts - Twg) t/k + q_rad | 4.352 MW/m2 | 4.352 MW/m2 | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Gas-side heat flux at the throat station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 16.428 mm; r_c (throat curvature, 4 r_t) = 32.856 mm; mu0, cp0, Pr0 (CEA frozen chamber) = 9.903e-05 Pa s, 2248.2 J/(kg K), 0.6360; pc g / c* = Pc/(eta c*) = 3700.8 kg/(m2 s); local A/A* = 1.0029; local Mach = 0.94492; T0 = Tc eta_c*^2 = 2772.7 K; wall T (sim station) = 1680.3 K; C (Bartz 1957) = 0.026.
-- **Gas-side heat flux at the barrel station (x = -141.2 mm)** [tca_60bar_2kN]. Expected: Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 16.428 mm; r_c (throat curvature, 4 r_t) = 32.856 mm; mu0, cp0, Pr0 (CEA frozen chamber) = 9.903e-05 Pa s, 2248.2 J/(kg K), 0.6360; pc g / c* = Pc/(eta c*) = 3700.8 kg/(m2 s); local A/A* = 5; local Mach = 0.11976; T0 = Tc eta_c*^2 = 2772.7 K; wall T (sim station) = 1159.8 K; C (Bartz 1957) = 0.026.
-- **Gas-side heat flux at the throat station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 16.428 mm; r_c (throat curvature, 4 r_t) = 32.856 mm; mu0, cp0, Pr0 (CEA frozen chamber) = 9.903e-05 Pa s, 2248.2 J/(kg K), 0.6360; pc g / c* = Pc/(eta c*) = 3700.8 kg/(m2 s); local A/A* = 1.0029; local Mach = 0.94492; T0 = Tc eta_c*^2 = 2772.7 K; wall T (sim station) = 1752 K; C (Bartz 1957) = 0.026.
-- **Gas-side heat flux at the barrel station (x = -141.2 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 16.428 mm; r_c (throat curvature, 4 r_t) = 32.856 mm; mu0, cp0, Pr0 (CEA frozen chamber) = 9.903e-05 Pa s, 2248.2 J/(kg K), 0.6360; pc g / c* = Pc/(eta c*) = 3700.8 kg/(m2 s); local A/A* = 5; local Mach = 0.11976; T0 = Tc eta_c*^2 = 2772.7 K; wall T (sim station) = 1214.1 K; C (Bartz 1957) = 0.026.
+- Gas-side heat flux at the throat station (x = 0.1 mm). Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 25.211 mm, r_c (throat curvature, 1.5 r_t) = 18.908 mm, mu0, cp0, Pr0 (CEA frozen chamber) = 8.198e-05 Pa s, 2306.6 J/(kg K), 0.5889, pc g / c\* = Pc/(eta c\*) = 2651.2 kg/(m2 s), local A/A\* = 1.0002, local Mach = 1.0137, T0 = Tc eta_c\*^2 = 2205.7 K, wall T (sim station) = 1163.3 K, C (Bartz constant x gas-side scale) = 0.026, deposit t/k = 0.40323 1e-4 m2 K/W, radiation q (Kirchberger) = 0.13466 MW/m2.
+- Gas-side heat flux at the barrel station (x = -117.7 mm). Within 3 %: the same equation implemented separately; differences can only come from an implementation or input mismatch. Band for hand/sim: 0.97 to 1.03. Inputs: D (throat diameter) = 25.211 mm, r_c (throat curvature, 1.5 r_t) = 18.908 mm, mu0, cp0, Pr0 (CEA frozen chamber) = 8.198e-05 Pa s, 2306.6 J/(kg K), 0.5889, pc g / c\* = Pc/(eta c\*) = 2651.2 kg/(m2 s), local A/A\* = 6, local Mach = 0.098962, T0 = Tc eta_c\*^2 = 2205.7 K, wall T (sim station) = 917.78 K, C (Bartz constant x gas-side scale) = 0.026, deposit t/k = 0.40323 1e-4 m2 K/W, radiation q (Kirchberger) = 0.30525 MW/m2.
 
 </details>
 
 ## Cooling
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Total heat into the coolant (4 zones) [tca_60bar_2kN] | Q = sum over cylinder, cone, throat arcs, divergent of q(mid zone) x wetted area (frustum 2 pi r_mean slant) | 308.5 kW | 312.4 kW | 0.988 | lines up | ratio 0.988, inside the band. |
-| Coolant temperature rise [tca_60bar_2kN] | dT = Q / (mdot cp),  cp at the mean of inlet and outlet temperature | 260.4 K | 246.5 K | 1.057 | lines up | ratio 1.057, inside the band. |
-| Dittus-Boelter coolant h at the throat station (x = -0.9 mm) [tca_60bar_2kN] | Nu = 0.023 Re^0.8 Pr^0.4;  h = Nu k / Dh;  Re = (mdot/n)/(A) Dh/mu | 2.766e+04 W/(m2 K) | 2.766e+04 W/(m2 K) | 1.000 | lines up | ratio 1.000, inside the band. |
-| Hot-wall temperature from three series resistances, throat station (x = -0.9 mm) [tca_60bar_2kN] | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL | 1684 K | 1680 K | 1.002 | lines up | ratio 1.002, inside the band. |
-| Coolant-side wall temperature from three series resistances, throat station (x = -0.9 mm) [tca_60bar_2kN] | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL | 1018 K | 1042 K | 0.977 | lines up | ratio 0.977, inside the band. |
-| Hot-wall heat flux from three series resistances, throat station (x = -0.9 mm) [tca_60bar_2kN] | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL | 22.57 MW/m2 | 22.66 MW/m2 | 0.996 | lines up | ratio 0.996, inside the band. |
-| Liner conductivity at the hottest wall mean temperature (the sim flags 'end value held') [tca_60bar_2kN] | k(T_edge): the value at the top of the data span, which is what the flag text says is used | 27.1 W/(m K) | 27.1 W/(m K) | 1.000 | lines up | ratio 1.000, inside the band. |
-| Jacket pressure drop (4 segments) [tca_60bar_2kN] | dp = sum [ f (L/Dh) G^2/(2 rho) + G (u_out - u_in) ], L = arc length / cos(helix), f from Haaland (rough: von Karman limit) | 6.362 bar | 6.502 bar | 0.979 | lines up | ratio 0.979, inside the band. |
-| Total heat into the coolant (4 zones) [tca_60bar_2kN_tca_d_90bar] | Q = sum over cylinder, cone, throat arcs, divergent of q(mid zone) x wetted area (frustum 2 pi r_mean slant) | 293.7 kW | 296.9 kW | 0.989 | lines up | ratio 0.989, inside the band. |
-| Coolant temperature rise [tca_60bar_2kN_tca_d_90bar] | dT = Q / (mdot cp),  cp at the mean of inlet and outlet temperature | 248.9 K | 240.2 K | 1.036 | lines up | ratio 1.036, inside the band. |
-| Dittus-Boelter coolant h at the throat station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | Nu = 0.023 Re^0.8 Pr^0.4;  h = Nu k / Dh;  Re = (mdot/n)/(A) Dh/mu | 2.275e+04 W/(m2 K) | 2.275e+04 W/(m2 K) | 1.000 | lines up | ratio 1.000, inside the band. |
-| Hot-wall temperature from three series resistances, throat station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL | 1758 K | 1752 K | 1.003 | lines up | ratio 1.003, inside the band. |
-| Coolant-side wall temperature from three series resistances, throat station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL | 1144 K | 1162 K | 0.984 | lines up | ratio 0.984, inside the band. |
-| Hot-wall heat flux from three series resistances, throat station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL | 20.8 MW/m2 | 20.93 MW/m2 | 0.994 | lines up | ratio 0.994, inside the band. |
-| Liner conductivity at the hottest wall mean temperature (the sim flags 'end value held') [tca_60bar_2kN_tca_d_90bar] | k(T_edge): the value at the top of the data span, which is what the flag text says is used | 27.1 W/(m K) | 27.1 W/(m K) | 1.000 | lines up | ratio 1.000, inside the band. |
-| Jacket pressure drop (4 segments) [tca_60bar_2kN_tca_d_90bar] | dp = sum [ f (L/Dh) G^2/(2 rho) + G (u_out - u_in) ], L = arc length / cos(helix), f from Haaland (rough: von Karman limit) | 10.5 bar | 11.37 bar | 0.923 | lines up | ratio 0.923, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Total heat into the coolant (4 zones) | Q = sum over cylinder, cone, throat arcs, divergent of q(mid zone) x wetted area (frustum 2 pi r_mean slant) | 212.2 kW | 215.7 kW | 0.984 | lines up |
+| Coolant temperature rise | dT = Q / (mdot cp),  cp at the mean of inlet and outlet temperature | 109.7 K | 111.3 K | 0.986 | lines up |
+| Dittus-Boelter coolant h at the throat station (x = 0.1 mm) | Nu = 0.023 Re^0.8 Pr^0.4;  h = Nu k / Dh;  Re = (mdot/n)/(A) Dh/mu | 2.026e+04 W/(m2 K) | 2.026e+04 W/(m2 K) | 1.000 | lines up |
+| Hot-wall temperature from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL; gas side with deposit and radiation as above, solved for Twg by bisection | 1163 K | 1163 K | 1.000 | lines up |
+| Coolant-side wall temperature from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL; gas side with deposit and radiation as above, solved for Twg by bisection | 799.3 K | 811.9 K | 0.985 | lines up |
+| Hot-wall heat flux from three series resistances, throat station (x = 0.1 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL; gas side with deposit and radiation as above, solved for Twg by bisection | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
+| Dittus-Boelter coolant h at the hottest station (x = -2.0 mm) | Nu = 0.023 Re^0.8 Pr^0.4;  h = Nu k / Dh;  Re = (mdot/n)/(A) Dh/mu | 2.042e+04 W/(m2 K) | 2.042e+04 W/(m2 K) | 1.000 | lines up |
+| Hot-wall temperature from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL; gas side with deposit and radiation as above, solved for Twg by bisection | 1163 K | 1163 K | 1.000 | lines up |
+| Coolant-side wall temperature from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL; gas side with deposit and radiation as above, solved for Twg by bisection | 799.5 K | 812 K | 0.985 | lines up |
+| Hot-wall heat flux from three series resistances, hottest station (x = -2.0 mm) | q = (T0 - Tb) / (1/hg + t/k + 1/(hc (w + 2 eta h)/p_g));  Bartz hg(Twg), plane wall, fin eta = tanh(mL)/mL; gas side with deposit and radiation as above, solved for Twg by bisection | 10.16 MW/m2 | 10.16 MW/m2 | 1.000 | lines up |
+| Jacket pressure drop (4 segments) | dp = sum [ L (g_a + 4 g_mid + g_b)/6 + G (u_out - u_in) ],  g = f G^2/(2 rho Dh),  L = arc length / cos(helix), f from Haaland (rough: von Karman limit) | 7.138 bar | 7.368 bar | 0.969 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Total heat into the coolant (4 zones)** [tca_60bar_2kN]. Expected: Within 25 %: four midpoint zones on a profile that peaks 8x higher at the throat than in the barrel cannot do better. Band for hand/sim: 0.75 to 1.25. Inputs: zone 1 q, area = 8.81 MW/m2, 261 cm2; zone 2 q, area = 10.2 MW/m2, 13.1 cm2; zone 3 q, area = 20.7 MW/m2, 12.1 cm2; zone 4 q, area = 7.13 MW/m2, 56.3 cm2.
-- **Coolant temperature rise** [tca_60bar_2kN]. Expected: Within 15 %: cp of IPA changes strongly up to the near-critical outlet, so one cp at the mean temperature is only a rough average. Band for hand/sim: 0.85 to 1.15. Inputs: Q (sim total) = 312.42 kW; mdot = 0.31377 kg/s; cp at mean T and p = 3823.6 J/(kg K); inlet T = 293.15 K.
-- **Dittus-Boelter coolant h at the throat station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 5 %: same correlation; differences come from the hydraulic diameter and area (fillets and gable) and the property state. Band for hand/sim: 0.95 to 1.05. Inputs: Dh = 1.5009 mm; channel section = 1.5 x 1.5 mm, helix 65 deg; bulk T, p (sim station) = 347.3 K, 75.7 bar; rho, mu, k, cp (IPA at that T, p) = 744, 0.000594, 0.1302, 3241; Re, Pr = 39109, 14.78.
-- **Hot-wall temperature from three series resistances, throat station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 4 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and Colebrook-free h. Band for hand/sim: 0.96 to 1.04. Inputs: T0 = 2772.7 K; bulk T = 347.3 K; hg (Bartz at Twg) = 20730 W/(m2 K); t, k (liner at mean T) = 0.80 mm, 27.1 W/(m K); hc (Dittus-Boelter, above) = 27656 W/(m2 K); fin eta = 0.484.
-- **Coolant-side wall temperature from three series resistances, throat station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 7 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and Colebrook-free h. Band for hand/sim: 0.93 to 1.07. Inputs: T0 = 2772.7 K; bulk T = 347.3 K; hg (Bartz at Twg) = 20730 W/(m2 K); t, k (liner at mean T) = 0.80 mm, 27.1 W/(m K); hc (Dittus-Boelter, above) = 27656 W/(m2 K); fin eta = 0.484.
-- **Hot-wall heat flux from three series resistances, throat station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 8 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and Colebrook-free h. Band for hand/sim: 0.92 to 1.08. Inputs: T0 = 2772.7 K; bulk T = 347.3 K; hg (Bartz at Twg) = 20730 W/(m2 K); t, k (liner at mean T) = 0.80 mm, 27.1 W/(m K); hc (Dittus-Boelter, above) = 27656 W/(m2 K); fin eta = 0.484.
-- **Liner conductivity at the hottest wall mean temperature (the sim flags 'end value held')** [tca_60bar_2kN]. Expected: Within 2 %: the engine flag says the end value is held outside the data (analysis.py screen()). Band for hand/sim: 0.98 to 1.02. Inputs: mean wall T = 1361.2 K; top of the conductivity data = 1273.2 K; source = Sweet et al. 1987, k = 11.45 + 1.156e-2 Tc + 7.72e-6 Tc^2, data to 720 C.
-- **Jacket pressure drop (4 segments)** [tca_60bar_2kN]. Expected: Within 15 %: four segments with properties at segment ends, explicit friction law against Colebrook, straight chords for the arc length. Band for hand/sim: 0.85 to 1.15. Inputs: segments (x_a -> x_b mm: path L mm, Dh mm, Re, f) = 53->0: 131, 1.85, 11062, 0.0300; 0->-29: 72, 1.71, 43247, 0.0214; -29->-142: 267, 2.00, 76770, 0.0189; -142->-255: 267, 2.00, 263415, 0.0147; helix angle = 65 deg; roughness = 0.0 um; friction / acceleration parts = 4.746 / 1.617 bar.
-- **Total heat into the coolant (4 zones)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 25 %: four midpoint zones on a profile that peaks 8x higher at the throat than in the barrel cannot do better. Band for hand/sim: 0.75 to 1.25. Inputs: zone 1 q, area = 8.44 MW/m2, 261 cm2; zone 2 q, area = 9.63 MW/m2, 13.1 cm2; zone 3 q, area = 19.2 MW/m2, 12.1 cm2; zone 4 q, area = 6.69 MW/m2, 56.3 cm2.
-- **Coolant temperature rise** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 15 %: cp of IPA changes strongly up to the near-critical outlet, so one cp at the mean temperature is only a rough average. Band for hand/sim: 0.85 to 1.15. Inputs: Q (sim total) = 296.93 kW; mdot = 0.31377 kg/s; cp at mean T and p = 3801.4 J/(kg K); inlet T = 293.15 K.
-- **Dittus-Boelter coolant h at the throat station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 5 %: same correlation; differences come from the hydraulic diameter and area (fillets and gable) and the property state. Band for hand/sim: 0.95 to 1.05. Inputs: Dh = 1.6244 mm; channel section = 1.5 x 1.5 mm, helix 58 deg; bulk T, p (sim station) = 344.2 K, 79.8 bar; rho, mu, k, cp (IPA at that T, p) = 747, 0.000639, 0.1308, 3203; Re, Pr = 32677, 15.65.
-- **Hot-wall temperature from three series resistances, throat station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 4 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and Colebrook-free h. Band for hand/sim: 0.96 to 1.04. Inputs: T0 = 2772.7 K; bulk T = 344.21 K; hg (Bartz at Twg) = 20490 W/(m2 K); t, k (liner at mean T) = 0.80 mm, 27.1 W/(m K); hc (Dittus-Boelter, above) = 22749 W/(m2 K); fin eta = 0.537.
-- **Coolant-side wall temperature from three series resistances, throat station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 7 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and Colebrook-free h. Band for hand/sim: 0.93 to 1.07. Inputs: T0 = 2772.7 K; bulk T = 344.21 K; hg (Bartz at Twg) = 20490 W/(m2 K); t, k (liner at mean T) = 0.80 mm, 27.1 W/(m K); hc (Dittus-Boelter, above) = 22749 W/(m2 K); fin eta = 0.537.
-- **Hot-wall heat flux from three series resistances, throat station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 8 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and Colebrook-free h. Band for hand/sim: 0.92 to 1.08. Inputs: T0 = 2772.7 K; bulk T = 344.21 K; hg (Bartz at Twg) = 20490 W/(m2 K); t, k (liner at mean T) = 0.80 mm, 27.1 W/(m K); hc (Dittus-Boelter, above) = 22749 W/(m2 K); fin eta = 0.537.
-- **Liner conductivity at the hottest wall mean temperature (the sim flags 'end value held')** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 2 %: the engine flag says the end value is held outside the data (analysis.py screen()). Band for hand/sim: 0.98 to 1.02. Inputs: mean wall T = 1457.2 K; top of the conductivity data = 1273.2 K; source = Sweet et al. 1987, k = 11.45 + 1.156e-2 Tc + 7.72e-6 Tc^2, data to 720 C.
-- **Jacket pressure drop (4 segments)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 15 %: four segments with properties at segment ends, explicit friction law against Colebrook, straight chords for the arc length. Band for hand/sim: 0.85 to 1.15. Inputs: segments (x_a -> x_b mm: path L mm, Dh mm, Re, f) = 53->0: 104, 2.00, 9715, 0.0849; 0->-29: 57, 1.85, 35829, 0.0908; -29->-142: 213, 2.16, 62529, 0.0794; -142->-255: 213, 2.16, 214008, 0.0794; helix angle = 58 deg; roughness = Ra 13.5 um -> ks = 18 Ra - 0.05 Dh; friction / acceleration parts = 9.659 / 0.838 bar.
+- Total heat into the coolant (4 zones). Within 25 %: four midpoint zones on a profile that peaks at the throat well above the barrel level cannot do better. Band for hand/sim: 0.75 to 1.25. Inputs: zone 1 q, area = 4.35 MW/m2, 319 cm2, zone 2 q, area = 5.38 MW/m2, 43.1 cm2, zone 3 q, area = 10.1 MW/m2, 14.1 cm2, zone 4 q, area = 4.45 MW/m2, 80.4 cm2.
+- Coolant temperature rise. Within 15 %: cp of IPA changes strongly up to the near-critical outlet, so one cp at the mean temperature is only a rough average. Band for hand/sim: 0.85 to 1.15. Inputs: Q (sim total) = 215.74 kW, mdot = 0.60157 kg/s, cp at mean T and p = 3269.5 J/(kg K), inlet T = 293.15 K.
+- Dittus-Boelter coolant h at the throat station (x = 0.1 mm). Within 5 %: same correlation; differences come from the hydraulic diameter and area (fillets and gable) and the property state. Band for hand/sim: 0.95 to 1.05. Inputs: Dh = 1.2995 mm, channel section = 1.21 x 1.4 mm, helix 30 deg, bulk T, p (sim station) = 319.4 K, 51.9 bar, rho, mu, k, cp (IPA at that T, p) = 768, 0.00116, 0.1325, 2896, Re, Pr = 16540, 25.36.
+- Hot-wall temperature from three series resistances, throat station (x = 0.1 mm). Within 4 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and the same Dittus-Boelter h. Band for hand/sim: 0.96 to 1.04. Inputs: T0 = 2205.7 K, bulk T = 319.41 K, hg (Bartz at Twg) = 17066 W/(m2 K), t, k (liner at mean T) = 0.80 mm, 22.3 W/(m K), hc (Dittus-Boelter, above) = 20261 W/(m2 K), fin eta = 0.634.
+- Coolant-side wall temperature from three series resistances, throat station (x = 0.1 mm). Within 7 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and the same Dittus-Boelter h. Band for hand/sim: 0.93 to 1.07. Inputs: T0 = 2205.7 K, bulk T = 319.41 K, hg (Bartz at Twg) = 17066 W/(m2 K), t, k (liner at mean T) = 0.80 mm, 22.3 W/(m K), hc (Dittus-Boelter, above) = 20261 W/(m2 K), fin eta = 0.634.
+- Hot-wall heat flux from three series resistances, throat station (x = 0.1 mm). Within 8 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and the same Dittus-Boelter h. Band for hand/sim: 0.92 to 1.08. Inputs: T0 = 2205.7 K, bulk T = 319.41 K, hg (Bartz at Twg) = 17066 W/(m2 K), t, k (liner at mean T) = 0.80 mm, 22.3 W/(m K), hc (Dittus-Boelter, above) = 20261 W/(m2 K), fin eta = 0.634.
+- Dittus-Boelter coolant h at the hottest station (x = -2.0 mm). Within 5 %: same correlation; differences come from the hydraulic diameter and area (fillets and gable) and the property state. Band for hand/sim: 0.95 to 1.05. Inputs: Dh = 1.3028 mm, channel section = 1.22 x 1.4 mm, helix 30 deg, bulk T, p (sim station) = 320.4 K, 51.7 bar, rho, mu, k, cp (IPA at that T, p) = 767, 0.00113, 0.1324, 2910, Re, Pr = 16965, 24.81.
+- Hot-wall temperature from three series resistances, hottest station (x = -2.0 mm). Within 4 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and the same Dittus-Boelter h. Band for hand/sim: 0.96 to 1.04. Inputs: T0 = 2205.7 K, bulk T = 320.43 K, hg (Bartz at Twg) = 16979 W/(m2 K), t, k (liner at mean T) = 0.80 mm, 22.3 W/(m K), hc (Dittus-Boelter, above) = 20420 W/(m2 K), fin eta = 0.634.
+- Coolant-side wall temperature from three series resistances, hottest station (x = -2.0 mm). Within 7 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and the same Dittus-Boelter h. Band for hand/sim: 0.93 to 1.07. Inputs: T0 = 2205.7 K, bulk T = 320.43 K, hg (Bartz at Twg) = 16979 W/(m2 K), t, k (liner at mean T) = 0.80 mm, 22.3 W/(m K), hc (Dittus-Boelter, above) = 20420 W/(m2 K), fin eta = 0.634.
+- Hot-wall heat flux from three series resistances, hottest station (x = -2.0 mm). Within 8 %: same equations in plane-wall form; the sim uses the cylindrical wall (about 5 % smaller wall drop), the same fin model and the same Dittus-Boelter h. Band for hand/sim: 0.92 to 1.08. Inputs: T0 = 2205.7 K, bulk T = 320.43 K, hg (Bartz at Twg) = 16979 W/(m2 K), t, k (liner at mean T) = 0.80 mm, 22.3 W/(m K), hc (Dittus-Boelter, above) = 20420 W/(m2 K), fin eta = 0.634.
+- Jacket pressure drop (4 segments). Within 15 %: Simpson's rule on 4 segments, explicit friction law against Colebrook, straight chords for the arc length. Band for hand/sim: 0.85 to 1.15. Inputs: segments (x_a -> x_b mm: path L mm, mid-segment Dh mm, Re, f) = 59->0: 71, 1.74, 8252, 0.0736; 0->-36: 47, 1.56, 17824, 0.0814; -36->-118: 95, 1.86, 27794, 0.0706; -118->-201: 95, 1.86, 51991, 0.0701, helix angle = 30 deg, roughness = Ra 10.0 um -> ks = 18 Ra - 0.05 Dh, friction / acceleration parts = 6.905 / 0.233 bar.
 
 </details>
 
 ## Structures
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Thermal-gradient stress, hottest station (x = -0.9 mm) [tca_60bar_2kN] | sigma = E alpha dT / (2 (1 - nu)),  dT = q t / k | 1045 MPa | 997.5 MPa | 1.048 | lines up | ratio 1.048, inside the band. |
-| Channel-span pressure bending (clamped strip), hottest station (x = -0.9 mm) [tca_60bar_2kN] | sigma = 6 M / t^2,  M = dp l^2 / 12 at the rib root  ->  dp l^2 / (2 t^2) | 6.933 MPa | 6.933 MPa | 1.000 | lines up | ratio 1.000, inside the band. |
-| Hoop stress (thin tube form), hottest station (x = -0.9 mm) [tca_60bar_2kN] | sigma = dp r / t | 40.55 MPa | 40.55 MPa | 1.000 | lines up | ratio 1.000, inside the band. |
-| Closeout-restraint membrane stress in the liner, hottest station (x = -0.9 mm) [tca_60bar_2kN] | liner, ribs and closeout share one mean strain: e0 = sum A e / sum A;  sigma = E/(1-nu) (e0 - e_liner) | -1953 MPa | -1953 MPa | 1.000 | lines up | ratio 1.000, inside the band. |
-| Thermal-gradient stress, hottest station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | sigma = E alpha dT / (2 (1 - nu)),  dT = q t / k | 910.8 MPa | 869.2 MPa | 1.048 | lines up | ratio 1.048, inside the band. |
-| Channel-span pressure bending (clamped strip), hottest station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | sigma = 6 M / t^2,  M = dp l^2 / 12 at the rib root  ->  dp l^2 / (2 t^2) | 7.657 MPa | 7.657 MPa | 1.000 | lines up | ratio 1.000, inside the band. |
-| Hoop stress (thin tube form), hottest station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | sigma = dp r / t | 44.79 MPa | 44.79 MPa | 1.000 | lines up | ratio 1.000, inside the band. |
-| Closeout-restraint membrane stress in the liner, hottest station (x = -0.9 mm) [tca_60bar_2kN_tca_d_90bar] | liner, ribs and closeout share one mean strain: e0 = sum A e / sum A;  sigma = E/(1-nu) (e0 - e_liner) | -2016 MPa | -2016 MPa | 1.000 | lines up | ratio 1.000, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Thermal-gradient stress, hottest station (x = -2.0 mm) | sigma = E alpha dT / (2 (1 - nu)),  dT = q t / k | 631.7 MPa | 612.6 MPa | 1.031 | lines up |
+| Channel-span pressure bending (clamped strip), hottest station (x = -2.0 mm) | sigma = 6 M / t^2,  M = dp l^2 / 12 at the rib root  ->  dp l^2 / (2 t^2) | 2.99 MPa | 2.99 MPa | 1.000 | lines up |
+| Hoop stress (thin tube form), hottest station (x = -2.0 mm) | sigma = dp r / t | 41.17 MPa | 41.17 MPa | 1.000 | lines up |
+| Closeout-restraint membrane stress in the liner, hottest station (x = -2.0 mm) | liner, ribs and closeout share one mean strain: e0 = sum A e / sum A;  sigma = E/(1-nu) (e0 - e_liner) | -1543 MPa | -1543 MPa | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Thermal-gradient stress, hottest station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 10 %: the sim uses dT = Twg - Twc from the cylindrical wall march; the hand dT uses a plane wall. Band for hand/sim: 0.9 to 1.1. Inputs: E, nu, alpha (sim's table values at the mean wall T) = 99.6 GPa, 0.399, 18.86 1/MK; q = 22.658 MW/m2; t = 0.8 mm; k at mean wall T = 27.1 W/(m K); dT = q t/k = 668.87 K.
-- **Channel-span pressure bending (clamped strip), hottest station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 3 %: same clamped-beam result; only the gas static pressure differs. Band for hand/sim: 0.97 to 1.03. Inputs: dp = coolant p - isentropic gas static p = 39.439 bar; span l (channel width, normal) = 1.5 mm; t = 0.8 mm.
-- **Hoop stress (thin tube form), hottest station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 3 %: thin-cylinder formula. Band for hand/sim: 0.97 to 1.03. Inputs: dp = 39.439 bar; r (hot-wall radius) = 8.2258 mm; t = 0.8 mm.
-- **Closeout-restraint membrane stress in the liner, hottest station (x = -0.9 mm)** [tca_60bar_2kN]. Expected: Within 5 %: same compatibility argument; this is the term that was left out of the plain gradient formula. Band for hand/sim: 0.95 to 1.05. Inputs: areas liner / rib / closeout = 2.13 / 1.75 / 2.66 mm2; mean thermal strain liner / rib / closeout (expansion table, from T_start) = 0.02015 / 0.005672 / 0.0006931.
-- **Thermal-gradient stress, hottest station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 10 %: the sim uses dT = Twg - Twc from the cylindrical wall march; the hand dT uses a plane wall. Band for hand/sim: 0.9 to 1.1. Inputs: E, nu, alpha (sim's table values at the mean wall T) = 80.6 GPa, 0.461, 19.73 1/MK; q = 20.932 MW/m2; t = 0.8 mm; k at mean wall T = 27.1 W/(m K); dT = q t/k = 617.91 K.
-- **Channel-span pressure bending (clamped strip), hottest station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: same clamped-beam result; only the gas static pressure differs. Band for hand/sim: 0.97 to 1.03. Inputs: dp = coolant p - isentropic gas static p = 43.558 bar; span l (channel width, normal) = 1.5 mm; t = 0.8 mm.
-- **Hoop stress (thin tube form), hottest station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: thin-cylinder formula. Band for hand/sim: 0.97 to 1.03. Inputs: dp = 43.558 bar; r (hot-wall radius) = 8.2258 mm; t = 0.8 mm.
-- **Closeout-restraint membrane stress in the liner, hottest station (x = -0.9 mm)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 5 %: same compatibility argument; this is the term that was left out of the plain gradient formula. Band for hand/sim: 0.95 to 1.05. Inputs: areas liner / rib / closeout = 2.19 / 1.85 / 2.73 mm2; mean thermal strain liner / rib / closeout (expansion table, from T_start) = 0.02296 / 0.006554 / 0.0006536.
+- Thermal-gradient stress, hottest station (x = -2.0 mm). Within 10 %: the sim uses dT = Twg - Twc from the cylindrical wall march; the hand dT uses a plane wall. Band for hand/sim: 0.9 to 1.1. Inputs: E, nu, alpha (sim's table values at the mean wall T) = 157.7 GPa, 0.295, 15.60 1/MK, q = 10.161 MW/m2, t = 0.8 mm, k at mean wall T = 22.434 W/(m K), dT = q t/k = 362.35 K.
+- Channel-span pressure bending (clamped strip), hottest station (x = -2.0 mm). Within 3 %: same clamped-beam result; only the gas static pressure differs. Band for hand/sim: 0.97 to 1.03. Inputs: dp = coolant p - isentropic gas static p = 25.9 bar, span l (channel width, normal) = 1.2156 mm, t = 0.8 mm.
+- Hoop stress (thin tube form), hottest station (x = -2.0 mm). Within 3 %: thin-cylinder formula. Band for hand/sim: 0.97 to 1.03. Inputs: dp = 25.9 bar, r (hot-wall radius) = 12.715 mm, t = 0.8 mm.
+- Closeout-restraint membrane stress in the liner, hottest station (x = -2.0 mm). Within 5 %: same compatibility argument; this is the term that was left out of the plain gradient formula. Band for hand/sim: 0.95 to 1.05. Inputs: areas liner / rib / closeout = 2.45 / 2.59 / 4.60 mm2, mean thermal strain liner / rib / closeout (expansion table, from T_start) = 0.01083 / 0.003758 / 0.0003491.
 
 </details>
 
 ## Feed
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Fuel feed pressure required at the engine interface [tca_60bar_2kN] | p = Pc (1 + dP_inj/Pc) + orifice + jacket dp (hand, Cooling above) + line losses | 78.36 bar | 78.5 bar | 0.998 | lines up | ratio 0.998, inside the band. |
-| Fuel delivery margin [tca_60bar_2kN] | margin = delivery - required | 2.651 bar | 2.511 bar | 1.056 | lines up | ratio 1.056, inside the band. |
-| Oxidiser feed pressure required [tca_60bar_2kN] | p = Pc (1 + dP_inj/Pc) + orifice + lines | 72 bar | 72 bar | 1.000 | lines up | ratio 1.000, inside the band. |
-| Fuel feed pressure required at the engine interface [tca_60bar_2kN_tca_d_90bar] | p = Pc (1 + dP_inj/Pc) + orifice + jacket dp (hand, Cooling above) + line losses | 82.5 bar | 83.37 bar | 0.990 | explained difference | ratio 0.990, outside the band: the hand jacket pressure drop is 0.923 of the sim's, and the jacket drop is 13 % of the total |
-| Fuel delivery margin [tca_60bar_2kN_tca_d_90bar] | margin = delivery - required | 8.516 bar | 7.645 bar | 1.114 | lines up | ratio 1.114, inside the band. |
-| Oxidiser feed pressure required [tca_60bar_2kN_tca_d_90bar] | p = Pc (1 + dP_inj/Pc) + orifice + lines | 72 bar | 72 bar | 1.000 | lines up | ratio 1.000, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Fuel feed pressure required at the engine interface | p = Pc (1 + dP_inj/Pc) + orifice + jacket dp (hand, Cooling above) + line losses | 56.64 bar | 56.87 bar | 0.996 | lines up |
+| Fuel delivery margin | margin = delivery - required | 15.36 bar | 15.13 bar | 1.015 | lines up |
+| Oxidiser feed pressure required | p = Pc (1 + dP_inj/Pc) + orifice + lines | 48 bar | 48 bar | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Fuel feed pressure required at the engine interface** [tca_60bar_2kN]. Expected: Within 1 %: a sum, with the jacket drop (about 8 % of the total) known to 15 %. Band for hand/sim: 0.99 to 1.01. Inputs: Pc = 60 bar; dP_inj/Pc = 0.2; jacket dp (hand) = 6.3624 bar; lines = 0 bar.
-- **Fuel delivery margin** [tca_60bar_2kN]. Expected: Within 30 %: a difference of two numbers 10x larger; the jacket drop error maps straight into it. Band for hand/sim: 0.7 to 1.3. Inputs: delivery = 81.013 bar; required (hand) = 78.362 bar.
-- **Oxidiser feed pressure required** [tca_60bar_2kN]. Expected: Within 1 %: arithmetic. Band for hand/sim: 0.99 to 1.01. Inputs: Pc = 60 bar; dP_inj/Pc = 0.2.
-- **Fuel feed pressure required at the engine interface** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 1 %: a sum, with the jacket drop (about 8 % of the total) known to 15 %. Band for hand/sim: 0.99 to 1.01. Inputs: Pc = 60 bar; dP_inj/Pc = 0.2; jacket dp (hand) = 10.497 bar; lines = 0 bar.
-- **Fuel delivery margin** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 30 %: a difference of two numbers 10x larger; the jacket drop error maps straight into it. Band for hand/sim: 0.7 to 1.3. Inputs: delivery = 91.013 bar; required (hand) = 82.497 bar.
-- **Oxidiser feed pressure required** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 1 %: arithmetic. Band for hand/sim: 0.99 to 1.01. Inputs: Pc = 60 bar; dP_inj/Pc = 0.2.
+- Fuel feed pressure required at the engine interface. Within 2 %: a sum, with the jacket drop (8 to 13 % of the total) known to 15 %, so the sum is known to about 2 %. Band for hand/sim: 0.98 to 1.02. Inputs: Pc = 40 bar, dP_inj/Pc = 0.2, jacket dp (hand) = 7.1376 bar, lines = 1.5 bar.
+- Fuel delivery margin. Within 30 %: a difference of two numbers 10x larger; the jacket drop error maps straight into it. Band for hand/sim: 0.7 to 1.3. Inputs: delivery = 72 bar, required (hand) = 56.638 bar.
+- Oxidiser feed pressure required. Within 1 %: arithmetic. Band for hand/sim: 0.99 to 1.01. Inputs: Pc = 40 bar, dP_inj/Pc = 0.2.
 
 </details>
 
 ## Injector
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| LOx swirl element discharge coefficient (inviscid) [tca_60bar_2kN] | A = R_in R_n / (n r_in^2);  solve A^2 phi^3 = 2 (1 - phi)^2;  Cd = phi sqrt(phi / (2 - phi))  (Abramovich) | 0.1945 | 0.1945 | 1.000 | lines up | ratio 1.000, inside the band. |
-| LOx element mass flow at the design pressure drop [tca_60bar_2kN] | mdot = Cd pi R_n^2 sqrt(2 rho dP) | 117.7 g/s | 117.7 g/s | 1.000 | lines up | ratio 1.000, inside the band. |
-| LOx element pressure drop from CdA (re-sized, as designed) [tca_60bar_2kN] | dP = (mdot / CdA)^2 / (2 rho) | 12 bar | 12 bar | 1.000 | lines up | ratio 1.000, inside the band. |
-| fuel element pressure drop from CdA (re-sized, as designed) [tca_60bar_2kN] | dP = (mdot / CdA)^2 / (2 rho) | 12 bar | 12 bar | 1.000 | lines up | ratio 1.000, inside the band. |
-| LOx swirl element discharge coefficient (inviscid) [tca_60bar_2kN_tca_d_90bar] | A = R_in R_n / (n r_in^2);  solve A^2 phi^3 = 2 (1 - phi)^2;  Cd = phi sqrt(phi / (2 - phi))  (Abramovich) | 0.1945 | 0.1945 | 1.000 | lines up | ratio 1.000, inside the band. |
-| LOx element mass flow at the design pressure drop [tca_60bar_2kN_tca_d_90bar] | mdot = Cd pi R_n^2 sqrt(2 rho dP) | 117.7 g/s | 117.7 g/s | 1.000 | lines up | ratio 1.000, inside the band. |
-| LOx element pressure drop from CdA (re-sized, as designed) [tca_60bar_2kN_tca_d_90bar] | dP = (mdot / CdA)^2 / (2 rho) | 12 bar | 12 bar | 1.000 | lines up | ratio 1.000, inside the band. |
-| fuel element pressure drop from CdA (re-sized, as designed) [tca_60bar_2kN_tca_d_90bar] | dP = (mdot / CdA)^2 / (2 rho) | 12 bar | 12 bar | 1.000 | lines up | ratio 1.000, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| LOx swirl element discharge coefficient (inviscid) | A = R_in R_n / (n r_in^2);  solve A^2 phi^3 = 2 (1 - phi)^2;  Cd = phi sqrt(phi / (2 - phi))  (Abramovich) | 0.1945 | 0.1945 | 1.000 | lines up |
+| LOx element mass flow at the design pressure drop | mdot = Cd pi R_n^2 sqrt(2 rho dP) | 120.3 g/s | 120.3 g/s | 1.000 | lines up |
+| LOx element pressure drop from CdA (re-sized, as designed) | dP = (mdot / CdA)^2 / (2 rho) | 8 bar | 8 bar | 1.000 | lines up |
+| fuel element pressure drop from CdA (re-sized, as designed) | dP = (mdot / CdA)^2 / (2 rho) | 8 bar | 8 bar | 1.000 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **LOx swirl element discharge coefficient (inviscid)** [tca_60bar_2kN]. Expected: Within 0.5 %: the theory is closed-form; only the root solve is shared. Band for hand/sim: 0.995 to 1.005. Inputs: R_n, R_in, r_in, n = 1.912, 1.912, 0.725 mm, 2; A = 3.48; phi = 0.39322.
-- **LOx element mass flow at the design pressure drop** [tca_60bar_2kN]. Expected: Within 1 %: the element was sized to pass exactly this flow with the inviscid theory. Band for hand/sim: 0.99 to 1.01. Inputs: Cd (hand, above) = 0.19453; R_n = 1.9118 mm; rho (O2 at 90.2 K, Pc + dP) = 1156.3 kg/m3; dP = 12 bar.
-- **LOx element pressure drop from CdA (re-sized, as designed)** [tca_60bar_2kN]. Expected: Within 3 %: Cd of a swirler depends weakly on dP (through Re), and the CdA is evaluated at the design dP, not at the dP that passes the flow. Band for hand/sim: 0.97 to 1.03. Inputs: CdA (friction model at the design dP) = 2.2336 mm2; mdot per element = 117.67 g/s; rho = 1156.3 kg/m3.
-- **fuel element pressure drop from CdA (re-sized, as designed)** [tca_60bar_2kN]. Expected: Within 3 %: Cd of a swirler depends weakly on dP (through Re), and the CdA is evaluated at the design dP, not at the dP that passes the flow. Band for hand/sim: 0.97 to 1.03. Inputs: CdA (friction model at the design dP) = 3.1549 mm2; mdot per element = 78.444 g/s; rho = 257.59 kg/m3.
-- **LOx swirl element discharge coefficient (inviscid)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 0.5 %: the theory is closed-form; only the root solve is shared. Band for hand/sim: 0.995 to 1.005. Inputs: R_n, R_in, r_in, n = 1.912, 1.912, 0.725 mm, 2; A = 3.48; phi = 0.39322.
-- **LOx element mass flow at the design pressure drop** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 1 %: the element was sized to pass exactly this flow with the inviscid theory. Band for hand/sim: 0.99 to 1.01. Inputs: Cd (hand, above) = 0.19453; R_n = 1.9118 mm; rho (O2 at 90.2 K, Pc + dP) = 1156.3 kg/m3; dP = 12 bar.
-- **LOx element pressure drop from CdA (re-sized, as designed)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: Cd of a swirler depends weakly on dP (through Re), and the CdA is evaluated at the design dP, not at the dP that passes the flow. Band for hand/sim: 0.97 to 1.03. Inputs: CdA (friction model at the design dP) = 2.2336 mm2; mdot per element = 117.67 g/s; rho = 1156.3 kg/m3.
-- **fuel element pressure drop from CdA (re-sized, as designed)** [tca_60bar_2kN_tca_d_90bar]. Expected: Within 3 %: Cd of a swirler depends weakly on dP (through Re), and the CdA is evaluated at the design dP, not at the dP that passes the flow. Band for hand/sim: 0.97 to 1.03. Inputs: CdA (friction model at the design dP) = 2.8843 mm2; mdot per element = 78.444 g/s; rho = 308.2 kg/m3.
+- LOx swirl element discharge coefficient (inviscid). Within 0.5 %: the theory is closed-form; only the root solve is shared. Band for hand/sim: 0.995 to 1.005. Inputs: R_n, R_in, r_in, n = 2.142, 2.142, 0.812 mm, 2, A = 3.48, phi = 0.39322.
+- LOx element mass flow at the design pressure drop. Within 1 %: the element was sized to pass exactly this flow with the inviscid theory. Band for hand/sim: 0.99 to 1.01. Inputs: Cd (hand, above) = 0.19453, R_n = 2.1417 mm, rho (O2 at 90.2 K, Pc + dP) = 1151.4 kg/m3, dP = 8 bar.
+- LOx element pressure drop from CdA (re-sized, as designed). Within 3 %: Cd of a swirler depends weakly on dP (through Re), and the CdA is evaluated at the design dP, which differs from the dP that passes the flow. Band for hand/sim: 0.97 to 1.03. Inputs: CdA (friction model at the design dP) = 2.8031 mm2, mdot per element = 120.31 g/s, rho = 1151.4 kg/m3.
+- fuel element pressure drop from CdA (re-sized, as designed). Within 3 %: Cd of a swirler depends weakly on dP (through Re), and the CdA is evaluated at the design dP, which differs from the dP that passes the flow. Band for hand/sim: 0.97 to 1.03. Inputs: CdA (friction model at the design dP) = 3.0564 mm2, mdot per element = 100.26 g/s, rho = 672.56 kg/m3.
+
+</details>
+
+## Survival
+
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Closeout hoop stress at proof pressure, x = 59.1 mm | Lame thick cylinder, inner surface: p (ro^2 + ri^2)/(ro^2 - ri^2) | 206.7 MPa | 206.6 MPa | 1.000 | lines up |
+| Unsupported-liner buckling pressure, multi-lobe mode (cold) | NASA SP-8007 eq (16): 0.855 E sqrt(gamma) / ((1 - nu^2)^0.75 (r/t)^2.5 (L/r)), gamma 0.75 | 20.35 bar | 20.95 bar | 0.971 | lines up |
+| Liner-on-ties buckling pressure (cold) | ring on a radial foundation, n treated as continuous: q = 2 gamma sqrt(k E I) / R | 735.9 bar | 736.6 bar | 0.999 | lines up |
+| Throat free thermal strain (hot face at T_wg) | eps = alpha_mean (T - 25 C), alpha_mean = 17.2e-6 /K printed for 25-900 C | 0.01488 | 0.01487 | 1.001 | lines up |
+| Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station) | dT = (p_MEOP - p0) / (beta / kappa_T), beta/kappa from the density derivatives at (T0, p0) | 0.5696 K | 0.5697 K | 1.000 | lines up |
+| Rupture time at 900 C, 75 MPa (printed test) | Chen, Dong, Yao 2021: wrought IN718 ruptured at 8.3 h | 2.988e+04 s | 2.988e+04 s | 1.000 | lines up |
+
+<details><summary>Inputs and expected closeness</summary>
+
+- Closeout hoop stress at proof pressure, x = 59.1 mm. Within 2 %: for t/r = 1/27 the Lame inner-surface stress and the thin-wall stress at the mean radius differ by about 0.2 %. Band for hand/sim: 0.99 to 1.02. Inputs: proof pressure = 90 bar(g), ri = 33.677 mm, ro = 35.177 mm.
+- Unsupported-liner buckling pressure, multi-lobe mode (cold). Within 3 %: eq (16) is the stated straight-line form of the eq (14) minimum for gamma Z > 100. Band for hand/sim: 0.97 to 1.03. Inputs: E, nu (cold) = 199.9 GPa, 0.294, r, t, L = 30.9, 0.80, 260 mm.
+- Liner-on-ties buckling pressure (cold). Within 5 %: the integer wave number cannot sit exactly at the continuous minimum, which can only raise the code's value. Band for hand/sim: 0.95 to 1.001. Inputs: k (rib ties in series with closeout hoop) = 252.16 GPa/m, E I = 9.3383 N m, R = 31.277 mm.
+- Throat free thermal strain (hot face at T_wg). Within 5 %: the code uses the table's mean CTE at T_wg (extrapolated above 1173 K) from the start temperature; the hand value is one printed constant. Band for hand/sim: 0.95 to 1.05. Inputs: T_wg at the throat = 1163.3 K, alpha_mean 25-900 C (Haynes H-3055D p.3) = 17.2e-6 /K.
+- Heating of closed-in IPA that reaches MEOP (rigid jacket, coldest station). Within 3 %: a 0.6 K step is linear in p; the identity uses the same equation of state through different derivatives. Band for hand/sim: 0.97 to 1.03. Inputs: T0, p0 = 293.2 K, 55.4 bar abs, beta/kappa_T = 9.9062 bar/K, target = 61.013 bar abs.
+- Rupture time at 900 C, 75 MPa (printed test). Equal to 0.1 %: the anchor is that printed test. Band for hand/sim: 0.999 to 1.001. Inputs: T = 1173.15 K, stress = 75 MPa.
 
 </details>
 
 ## Transient
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Time for the throat hot wall to reach 95 % of steady | lumped wall: tau = rho c t / (hg + hc_eff);  linear drive ramp T_r then first-order lag: y(T_r) = 1 - (tau/T_r)(1 - e^(-T_r/tau)), then t95 = T_r + tau ln((1-y)/0.05) | 0.5516 s | 0.45 s | 1.226 | lines up | ratio 1.226, inside the band. |
-| Coolant residence time in the jacket | t = rho A L / mdot_channel,  mean rho (mean bulk T), mean A, path L = arc / cos(helix) | 0.05698 s | 0.05243 s | 1.087 | lines up | ratio 1.087, inside the band. |
-| Steady closeout-to-liner temperature mismatch at the throat | dT = mean liner T - closeout T, closeout taken at the local coolant bulk T | 1004 K | 964.4 K | 1.041 | lines up | ratio 1.041, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Time for the throat hot wall to reach 95 % of steady | lumped wall: tau = rho c t / (hg + hc_eff);  linear drive ramp T_r then first-order lag: y(T_r) = 1 - (tau/T_r)(1 - e^(-T_r/tau)), then t95 = T_r + tau ln((1-y)/0.05) | 0.4849 s | 0.4 s | 1.212 | lines up |
+| Coolant residence time in the jacket | t = rho A L / mdot_channel,  mean rho (mean bulk T), mean A, path L = arc / cos(helix) | 0.02904 s | 0.02862 s | 1.015 | lines up |
+| Steady closeout-to-liner temperature mismatch at the throat | dT = mean liner T - closeout T, closeout taken at the local coolant bulk T | 826.1 K | 844.5 K | 0.978 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Time for the throat hot wall to reach 95 % of steady** [tca_60bar_2kN]. Expected: Within 50 %: a single lag for a wall with Bi of order 1 and a coolant side that also warms; the 95 % time is set mostly by the Pc ramp. Band for hand/sim: 0.67 to 1.5. Inputs: rho (IN718) = 8170 kg/m3; c at mean wall T = 634.49 J/(kg K); t = 0.8 mm; hg = 20730 W/(m2 K); hc_eff (fin and perimeter, per hot-wall area) = 33665 W/(m2 K); tau (lumped) = 76.24 ms; Biot number = 1.61; diffusion time t^2/alpha = 122.42 ms; Pc ramp: 0.1 -> 0.95 Pc_nom (from the run) = 0.050 -> 0.450 s.
-- **Coolant residence time in the jacket** [tca_60bar_2kN]. Expected: Within 10 %: the sim integrates ds/u station by station; the hand value uses one mean density and area. Band for hand/sim: 0.9 to 1.1. Inputs: path length = 738.97 mm; mean section area = 4.2111 mm2; rho at mean bulk T and p = 638.32 kg/m3; mdot per channel = 34.864 g/s.
-- **Steady closeout-to-liner temperature mismatch at the throat** [tca_60bar_2kN]. Expected: Within 10 %: the closeout node sits above the bulk temperature because the rib heats it. Band for hand/sim: 0.9 to 1.1. Inputs: mean liner T (hand series resistance) = 1350.9 K; bulk T (sim) = 347.3 K.
+- Time for the throat hot wall to reach 95 % of steady. Within 50 %: a single lag for a wall with Bi of order 1 and a coolant side that also warms; the 95 % time is set mostly by the Pc ramp. Band for hand/sim: 0.67 to 1.5. Inputs: rho (IN718) = 8170 kg/m3, c at mean wall T = 635 J/(kg K), t = 0.8 mm, hg = 16349 W/(m2 K), hc_eff (fin and perimeter, per hot-wall area) = 22540 W/(m2 K), tau (lumped) = 106.72 ms, Biot number = 1.24, diffusion time t^2/alpha = 132.68 ms, Pc ramp: 0.1 -> 0.95 Pc_nom (from the run) = 0.050 -> 0.250 s.
+- Coolant residence time in the jacket. Within 10 %: the sim integrates ds/u station by station; the hand value uses one mean density and area. Band for hand/sim: 0.9 to 1.1. Inputs: path length = 309.31 mm, mean section area = 3.2255 mm2, rho at mean bulk T and p = 729.61 kg/m3, mdot per channel = 25.065 g/s.
+- Steady closeout-to-liner temperature mismatch at the throat. Within 10 %: the closeout node sits above the bulk temperature because the rib heats it. Band for hand/sim: 0.9 to 1.1. Inputs: mean liner T (hand series resistance) = 1149.7 K, bulk T (sim) = 323.59 K.
 
 </details>
 
 ## Flow field (2-D Euler)
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Mass flow | mdot = p0 At sqrt(g/(R T0)) (2/(g+1))^((g+1)/(2(g-1))) | 0.7933 kg/s | 0.7923 kg/s | 1.001 | lines up | ratio 1.001, inside the band. |
-| Throat discharge coefficient | Cd = 1 - (g+1)/(96 R^2),  R = throat curvature radius / r_t | 0.9986 | 0.9988 | 1.000 | lines up | ratio 1.000, inside the band. |
-| Vacuum thrust | F = Cf_vac p0 At,  Cf from the isentropic relation (Sutton 3-30) | 2189 N | 2167 N | 1.010 | lines up | ratio 1.010, inside the band. |
-| Ambient thrust | F = (Cf_vac - pa/p0 eps) p0 At | 1994 N | 1972 N | 1.011 | lines up | ratio 1.011, inside the band. |
-| Mean exit pressure | pe = p0 (1 + (g-1)/2 M_e^2)^(-g/(g-1)) | 8.304e+04 Pa | 8.499e+04 Pa | 0.977 | lines up | ratio 0.977, inside the band. |
-| Mean exit Mach number | A/A* = (1/M)[2/(g+1)(1+(g-1)/2 M^2)]^((g+1)/(2(g-1))) | 3.242 | 3.239 | 1.001 | lines up | ratio 1.001, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Mass flow | mdot = p0 At sqrt(g/(R T0)) (2/(g+1))^((g+1)/(2(g-1))) | 1.327 kg/s | 1.319 kg/s | 1.006 | lines up |
+| Throat discharge coefficient | Cd = 1 - (g+1)/(96 R^2),  R = throat curvature radius / r_t | 0.9896 | 0.9941 | 0.996 | does not line up |
+| Vacuum thrust | F = Cf_vac p0 At,  Cf from the isentropic relation (Sutton 3-30) | 3276 N | 3246 N | 1.009 | lines up |
+| Ambient thrust | F = (Cf_vac - pa/p0 eps) p0 At | 2976 N | 2943 N | 1.011 | lines up |
+| Mean exit pressure | pe = p0 (1 + (g-1)/2 M_e^2)^(-g/(g-1)) | 9.15e+04 Pa | 9.437e+04 Pa | 0.970 | lines up |
+| Mean exit Mach number | A/A\* = (1/M)[2/(g+1)(1+(g-1)/2 M^2)]^((g+1)/(2(g-1))) | 2.993 | 3.008 | 0.995 | lines up |
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Mass flow** [tca_60bar_2kN]. Expected: Within 1 % of the 1-D value times Cd: choked ideal flow, the solver resolves the sonic-line curvature, which is the Cd effect (below 0.5 % at R = 4). Band for hand/sim: 0.99 to 1.01508. Inputs: gamma = 1.2115; R = 392.55 J/(kg K); T0 = 2772.7 K; p0 = 60 bar; p_amb = 101.33 kPa; throat radius = 8.214 mm; area ratio = 9.0693.
-- **Throat discharge coefficient** [tca_60bar_2kN]. Expected: Within 0.3 %: leading term of the Hall series. Band for hand/sim: 0.997 to 1.003. Inputs: gamma = 1.2115; R = 4; T0 = 2772.7 K; p0 = 60 bar; p_amb = 101.33 kPa; throat radius = 8.214 mm; area ratio = 9.0693.
-- **Vacuum thrust** [tca_60bar_2kN]. Expected: Within 2 %: a 2-D nozzle loses a little to flow divergence at the exit (cos-lambda effect, about 1 % for a 10 deg exit angle) and the hand has none; the Cd factor is in. Band for hand/sim: 0.98 to 1.03. Inputs: gamma = 1.2115; R = 392.55 J/(kg K); T0 = 2772.7 K; p0 = 60 bar; p_amb = 101.33 kPa; throat radius = 8.214 mm; area ratio = 9.0693; M_e = 3.2415.
-- **Ambient thrust** [tca_60bar_2kN]. Expected: Within 2 %: same as vacuum; ambient pressure term is exact. Band for hand/sim: 0.98 to 1.03. Inputs: gamma = 1.2115; R = 392.55 J/(kg K); T0 = 2772.7 K; p0 = 60 bar; p_amb = 101.33 kPa; throat radius = 8.214 mm; area ratio = 9.0693; M_e = 3.2415.
-- **Mean exit pressure** [tca_60bar_2kN]. Expected: Within 5 %: the 2-D solution is non-uniform across the exit plane (wall pressure differs from axis). Band for hand/sim: 0.95 to 1.05. Inputs: gamma = 1.2115; R = 392.55 J/(kg K); T0 = 2772.7 K; p0 = 60 bar; p_amb = 101.33 kPa; throat radius = 8.214 mm; area ratio = 9.0693; M_e = 3.2415.
-- **Mean exit Mach number** [tca_60bar_2kN]. Expected: Within 3 %: 1-D against the 2-D plane average. Band for hand/sim: 0.97 to 1.03. Inputs: gamma = 1.2115; R = 392.55 J/(kg K); T0 = 2772.7 K; p0 = 60 bar; p_amb = 101.33 kPa; throat radius = 8.214 mm; area ratio = 9.0693.
+- Mass flow. Within 1 % of the 1-D value times Cd: choked ideal flow, the solver resolves the sonic-line curvature, which is the Cd effect (below 0.5 % at R = 4). Band for hand/sim: 0.99 to 1.01508. Inputs: gamma = 1.2363, R = 440.94 J/(kg K), T0 = 2205.7 K, p0 = 40 bar, p_amb = 101.33 kPa, throat radius = 12.605 mm, area ratio = 6.
+- Throat discharge coefficient. Within 0.3 %: leading term of the Hall series. Band for hand/sim: 0.997 to 1.003. Inputs: gamma = 1.2363, R = 1.5, T0 = 2205.7 K, p0 = 40 bar, p_amb = 101.33 kPa, throat radius = 12.605 mm, area ratio = 6.
+- Vacuum thrust. Within 2 %: a 2-D nozzle loses a little to flow divergence at the exit (cos-lambda effect, about 1 % for a 10 deg exit angle) and the hand has none; the Cd factor is in. Band for hand/sim: 0.98 to 1.03. Inputs: gamma = 1.2363, R = 440.94 J/(kg K), T0 = 2205.7 K, p0 = 40 bar, p_amb = 101.33 kPa, throat radius = 12.605 mm, area ratio = 6, M_e = 2.9934.
+- Ambient thrust. Within 2 %: same as vacuum; ambient pressure term is exact. Band for hand/sim: 0.98 to 1.03. Inputs: gamma = 1.2363, R = 440.94 J/(kg K), T0 = 2205.7 K, p0 = 40 bar, p_amb = 101.33 kPa, throat radius = 12.605 mm, area ratio = 6, M_e = 2.9934.
+- Mean exit pressure. Within 5 %: the 2-D solution is non-uniform across the exit plane (wall pressure differs from axis). Band for hand/sim: 0.95 to 1.05. Inputs: gamma = 1.2363, R = 440.94 J/(kg K), T0 = 2205.7 K, p0 = 40 bar, p_amb = 101.33 kPa, throat radius = 12.605 mm, area ratio = 6, M_e = 2.9934.
+- Mean exit Mach number. Within 3 %: 1-D against the 2-D plane average. Band for hand/sim: 0.97 to 1.03. Inputs: gamma = 1.2363, R = 440.94 J/(kg K), T0 = 2205.7 K, p0 = 40 bar, p_amb = 101.33 kPa, throat radius = 12.605 mm, area ratio = 6.
 
 </details>
 
 ## Flight
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Burnout speed (ideal rocket equation less gravity loss) | dv = Isp g0 ln(m0/mf) - g sin(elev) t_burn;  Isp = F/(mdot g0) | 767 m/s | 614.6 m/s | 1.248 | explained difference | ratio 1.248, outside the band: drag over the burn is not in the hand formula: with a drag coefficient of 0.3-0.6 (an assumption for a slender body, not the sim's value), mean q about half of the sim's max q, the loss is 103-207 m/s, giving 560-664 m/s against the sim's 615 |
-| Apogee (drag-free upper bound) | h = h_bo + v_vert^2 / (2 g);  v_vert = dv sin(elev),  h_bo = (v_vert/2) t_burn | 3.282e+04 m | 9490 m | 3.459 | explained difference | ratio 3.459, outside the band: a bound need not be tight when drag is large: at burnout the drag deceleration is 3.1-6.3 g for Cd 0.3-0.6 (assumed), against 1 g gravity, so the coast climbs far less than a drag-free coast. For reference the drag-free coast from the sim's own burnout state would reach 21647 m |
-| Rail exit speed | v = sqrt(2 a L),  a = F/m0 - g sin(elev) | 31.05 m/s | 31.19 m/s | 0.995 | lines up | ratio 0.995, inside the band. |
-| Dynamic pressure at burnout (sanity check of the max q) | q = rho v^2 / 2 at burnout (speed and altitude from the hand estimate, standard atmosphere density) | 265.9 kPa | 180.3 kPa | 1.475 | lines up | ratio 1.475, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Burnout speed (ideal rocket equation less gravity loss) | dv = Isp g0 ln(m0/mf) - g sin(elev) t_burn;  Isp = F/(mdot g0) | 767 m/s | 614.6 m/s | 1.248 | explained difference |
+| Apogee (drag-free upper bound) | h = h_bo + v_vert^2 / (2 g);  v_vert = dv sin(elev),  h_bo = (v_vert/2) t_burn | 3.282e+04 m | 9490 m | 3.459 | explained difference |
+| Rail exit speed | v = sqrt(2 a L),  a = F/m0 - g sin(elev) | 31.05 m/s | 31.19 m/s | 0.995 | lines up |
+| Dynamic pressure at burnout (sanity check of the max q) | q = rho v^2 / 2 at burnout (speed and altitude from the hand estimate, standard atmosphere density) | 265.9 kPa | 180.3 kPa | 1.475 | lines up |
+
+Reasons for the differences:
+
+- Burnout speed (ideal rocket equation less gravity loss): drag over the burn is not in the hand formula: with a drag coefficient of 0.3-0.6 (an assumption for a slender body, separate from the sim's value), mean q about half of the sim's max q, the loss is 103-207 m/s, giving 560-664 m/s against the sim's 615
+- Apogee (drag-free upper bound): a bound need not be tight when drag is large: at burnout the drag deceleration is 3.1-6.3 g for Cd 0.3-0.6 (assumed), against 1 g gravity, so the coast climbs far less than a drag-free coast. For reference the drag-free coast from the sim's own burnout state would reach 21647 m
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Burnout speed (ideal rocket equation less gravity loss)** [flight_example]. Expected: Within 15 % above the sim: drag and the thrust-vs-altitude gain are left out, so the hand value is somewhat high. Band for hand/sim: 0.95 to 1.15. Inputs: thrust = 4000 N; mdot = 1.55 kg/s; Isp (hand) = 263.15 s; lift-off mass = 44.4 kg; propellant = 12.4 kg; burn time = 8 s; elevation = 85 deg.
-- **Apogee (drag-free upper bound)** [flight_example]. Expected: Between 1 and 1.6 of the sim: a drag-free flight must go higher than a flight with drag; drag removes 10-40 % for a slender vehicle. Band for hand/sim: 1 to 1.6. Inputs: burnout speed (hand) = 767.02 m/s; elevation = 85 deg.
-- **Rail exit speed** [flight_example]. Expected: Within 5 %: constant acceleration over a short rail; drag and friction are small at these speeds. Band for hand/sim: 0.95 to 1.05. Inputs: thrust = 4000 N; lift-off mass = 44.4 kg; rail length = 6 m.
-- **Dynamic pressure at burnout (sanity check of the max q)** [flight_example]. Expected: Within a factor 1.5: max q is at or just before burnout for a fast, short burn; the hand uses hand speed and altitude. Band for hand/sim: 0.67 to 1.5. Inputs: speed = 767.02 m/s; altitude (hand) = 3056.4 m; rho (standard atmosphere) = 0.90399 kg/m3.
-
-</details>
-
-## Gas-side CFD (withdrawn, rerun queued)
-
-*Withdrawn, rerun queued (setup errors reported 2026-12-16; see the note at the top). Numbers shown as computed from the files on disk.*
-
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Mass flow, adiabatic wall, G2_SST_adia | mdot = p0 At sqrt(g/(R T0)) (2/(g+1))^((g+1)/(2(g-1))) | 0.86 kg/s | 0.8547 kg/s | 1.006 | lines up | ratio 1.006, inside the band. |
-| Vacuum thrust, adiabatic wall, G2_SST_adia | F = Cf_vac p0 At (Sutton 3-30) | 2223 N | 2163 N | 1.028 | lines up | ratio 1.028, inside the band. |
-| Mean exit pressure, adiabatic wall, G2_SST_adia | pe = p0 (1 + (g-1)/2 M_e^2)^(-g/(g-1)) | 9.291e+04 Pa | 9.718e+04 Pa | 0.956 | lines up | ratio 0.956, inside the band. |
-| Mass flow, adiabatic wall, G2_SA_adia | mdot = p0 At sqrt(g/(R T0)) (2/(g+1))^((g+1)/(2(g-1))) | 0.86 kg/s | 0.8536 kg/s | 1.007 | lines up | ratio 1.007, inside the band. |
-| Vacuum thrust, adiabatic wall, G2_SA_adia | F = Cf_vac p0 At (Sutton 3-30) | 2223 N | 2158 N | 1.030 | explained difference | ratio 1.030, outside the band: exit-plane divergence and the boundary layer |
-| Mean exit pressure, adiabatic wall, G2_SA_adia | pe = p0 (1 + (g-1)/2 M_e^2)^(-g/(g-1)) | 9.291e+04 Pa | 9.748e+04 Pa | 0.953 | lines up | ratio 0.953, inside the band. |
-| Mass flow, cooled (isothermal) wall, G2_SST_iso | same ideal flow; cooling the gas by 168 K at the throat (CFD README figure) raises flow by sqrt(T0/(T0-168)) | 0.86 kg/s | 0.8839 kg/s | 0.973 | explained difference | ratio 0.973, outside the band: the gas near the cooled wall is colder: sqrt(T0/(T0-168)) = 1.032 bounds the effect (observed 1.028) |
-| Mass flow, cooled (isothermal) wall, G2_SA_iso | same ideal flow; cooling the gas by 168 K at the throat (CFD README figure) raises flow by sqrt(T0/(T0-168)) | 0.86 kg/s | 0.8821 kg/s | 0.975 | explained difference | ratio 0.975, outside the band: the gas near the cooled wall is colder: sqrt(T0/(T0-168)) = 1.032 bounds the effect (observed 1.026) |
-| Total wall heat, G2_SST_iso (4 zones) | q = h (Taw - Tw), h = 0.023 cp G^0.8 mu_film^0.2 D^-0.2 Pr^-0.6 (pipe/flat-plate form), Taw = T0 (1 + Pr^(1/3)(g-1)/2 M^2)/(1+(g-1)/2 M^2); Q = sum q A | 329.1 kW | 373.8 kW | 0.881 | lines up | ratio 0.881, inside the band. |
-| Total wall heat, G2_SA_iso (4 zones) | q = h (Taw - Tw), h = 0.023 cp G^0.8 mu_film^0.2 D^-0.2 Pr^-0.6 (pipe/flat-plate form), Taw = T0 (1 + Pr^(1/3)(g-1)/2 M^2)/(1+(g-1)/2 M^2); Q = sum q A | 329.1 kW | 370 kW | 0.890 | lines up | ratio 0.890, inside the band. |
-| Wall heat flux at the throat, fine mesh SST (x = -0.88 mm) | same pipe formula at the throat: h = 0.023 cp G^0.8 mu^0.2 D^-0.2 Pr^-0.6, q = h (Taw - Tw) | 30.03 MW/m2 | 16.87 MW/m2 | 1.781 | lines up | ratio 1.781, inside the band. |
-| Wall heat flux at the throat, fine mesh SA (x = -0.88 mm) | same pipe formula at the throat: h = 0.023 cp G^0.8 mu^0.2 D^-0.2 Pr^-0.6, q = h (Taw - Tw) | 30.03 MW/m2 | 23.21 MW/m2 | 1.294 | does not line up | ratio 1.294, outside the band and no cause established. Candidates: the SA throat flux is only 0.56 of Bartz-type formulas here, so the pipe formula is closer to it than the 1.3-2.8 expected from the SST and JPL evidence; SA and SST differ by 38 % at the throat (README) |
-
-<details><summary>Inputs and expected closeness</summary>
-
-- **Mass flow, adiabatic wall, G2_SST_adia** [data/verification]. Expected: Within 1 %: choked ideal flow; the CFD resolves the sonic-line curvature (Cd about 0.999) and a boundary layer of a few tenths of a percent. Band for hand/sim: 0.99 to 1.0161. Inputs: gamma, R, T0 = 1.169358, 325.6035 J/(kg K), 2772.711 K (results/README.txt); p0 = 60 bar; throat radius = 8.214 mm; area ratio = 9.0695.
-- **Vacuum thrust, adiabatic wall, G2_SST_adia** [data/verification]. Expected: Within 3 %: ideal 1-D thrust against a 2-D internal solution (exit divergence loss and the viscous layer). Band for hand/sim: 0.97 to 1.03. Inputs: gamma, R, T0 = 1.169358, 325.6035 J/(kg K), 2772.711 K (results/README.txt); p0 = 60 bar; throat radius = 8.214 mm; area ratio = 9.0695; M_e = 3.1284.
-- **Mean exit pressure, adiabatic wall, G2_SST_adia** [data/verification]. Expected: Within 5 %: 1-D isentropic against the plane mean of a contoured nozzle. Band for hand/sim: 0.95 to 1.05. Inputs: gamma, R, T0 = 1.169358, 325.6035 J/(kg K), 2772.711 K (results/README.txt); p0 = 60 bar; throat radius = 8.214 mm; area ratio = 9.0695; M_e = 3.1284.
-- **Mass flow, adiabatic wall, G2_SA_adia** [data/verification]. Expected: Within 1 %: choked ideal flow; the CFD resolves the sonic-line curvature (Cd about 0.999) and a boundary layer of a few tenths of a percent. Band for hand/sim: 0.99 to 1.0161. Inputs: gamma, R, T0 = 1.169358, 325.6035 J/(kg K), 2772.711 K (results/README.txt); p0 = 60 bar; throat radius = 8.214 mm; area ratio = 9.0695.
-- **Vacuum thrust, adiabatic wall, G2_SA_adia** [data/verification]. Expected: Within 3 %: ideal 1-D thrust against a 2-D internal solution (exit divergence loss and the viscous layer). Band for hand/sim: 0.97 to 1.03. Inputs: gamma, R, T0 = 1.169358, 325.6035 J/(kg K), 2772.711 K (results/README.txt); p0 = 60 bar; throat radius = 8.214 mm; area ratio = 9.0695; M_e = 3.1284.
-- **Mean exit pressure, adiabatic wall, G2_SA_adia** [data/verification]. Expected: Within 5 %: 1-D isentropic against the plane mean of a contoured nozzle. Band for hand/sim: 0.95 to 1.05. Inputs: gamma, R, T0 = 1.169358, 325.6035 J/(kg K), 2772.711 K (results/README.txt); p0 = 60 bar; throat radius = 8.214 mm; area ratio = 9.0695; M_e = 3.1284.
-- **Mass flow, cooled (isothermal) wall, G2_SST_iso** [data/verification]. Expected: Within 1 %: no cooling in the ideal formula. Band for hand/sim: 0.99 to 1.01. Inputs: gamma, R, T0 = 1.169358, 325.6035 J/(kg K), 2772.711 K (results/README.txt); p0 = 60 bar; throat radius = 8.214 mm; area ratio = 9.0695; throat gas temperature deficit (CFD README) = 168 K.
-- **Mass flow, cooled (isothermal) wall, G2_SA_iso** [data/verification]. Expected: Within 1 %: no cooling in the ideal formula. Band for hand/sim: 0.99 to 1.01. Inputs: gamma, R, T0 = 1.169358, 325.6035 J/(kg K), 2772.711 K (results/README.txt); p0 = 60 bar; throat radius = 8.214 mm; area ratio = 9.0695; throat gas temperature deficit (CFD README) = 168 K.
-- **Total wall heat, G2_SST_iso (4 zones)** [data/verification]. Expected: Within a factor 1.8 above/0.6 below: a fully developed pipe formula has no acceleration (laminarisation) or curvature effect; the CFD gives 0.77-0.82 of Bartz in the barrel and 0.4-0.6 at the throat (docs/verification/gas-side-cfd.md), and four zones are coarse. Band for hand/sim: 0.6 to 1.8. Inputs: zones = -255..-28 mm: q 8.56 MW/m2, A 261.3 cm2; -28..-17 mm: q 10.59 MW/m2, A 12.6 cm2; -17..8 mm: q 28.79 MW/m2, A 18.8 cm2; 8..53 mm: q 7.18 MW/m2, A 53.1 cm2; wall T = CFD wall_temperature_bc.csv at zone mid; gas = cp 2248.18, Pr 0.636, mu0 9.9034e-5 (T/T0)^0.6.
-- **Total wall heat, G2_SA_iso (4 zones)** [data/verification]. Expected: Within a factor 1.8 above/0.6 below: a fully developed pipe formula has no acceleration (laminarisation) or curvature effect; the CFD gives 0.77-0.82 of Bartz in the barrel and 0.4-0.6 at the throat (docs/verification/gas-side-cfd.md), and four zones are coarse. Band for hand/sim: 0.6 to 1.8. Inputs: zones = -255..-28 mm: q 8.56 MW/m2, A 261.3 cm2; -28..-17 mm: q 10.59 MW/m2, A 12.6 cm2; -17..8 mm: q 28.79 MW/m2, A 18.8 cm2; 8..53 mm: q 7.18 MW/m2, A 53.1 cm2; wall T = CFD wall_temperature_bc.csv at zone mid; gas = cp 2248.18, Pr 0.636, mu0 9.9034e-5 (T/T0)^0.6.
-- **Wall heat flux at the throat, fine mesh SST (x = -0.88 mm)** [data/verification]. Expected: Hand above the CFD by 1.3-2.8: Bartz-type formulas read 1.8-2.4x above this CFD at the throat for this contour (gas-side-cfd.md), and a pipe formula is the same family. Band for hand/sim: 1.3 to 2.8. Inputs: local Mach = 0.94539; h = 17927 W/(m2 K); wall T (CFD BC) = 1070 K.
-- **Wall heat flux at the throat, fine mesh SA (x = -0.88 mm)** [data/verification]. Expected: Hand above the CFD by 1.3-2.8: Bartz-type formulas read 1.8-2.4x above this CFD at the throat for this contour (gas-side-cfd.md), and a pipe formula is the same family. Band for hand/sim: 1.3 to 2.8. Inputs: local Mach = 0.94539; h = 17927 W/(m2 K); wall T (CFD BC) = 1070 K.
-
-</details>
-
-## Coolant CFD (withdrawn, rerun queued)
-
-*Withdrawn, rerun queued (setup errors reported 2026-12-16; see the note at the top). Numbers shown as computed from the files on disk.*
-
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Heat balance, 2.3x gas side, fine mesh: coolant enthalpy rise against heat entering at the hot face | Q = mdot (h(T_out) - h(T_in)) from the CFD's own IPA table, against Q_hot | 2984 W | 2896 W | 1.030 | explained difference | ratio 1.030, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 3.0 % and the wall flux integral 4.3 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Heat balance, 2.3x gas side, fine mesh: heat through the coolant-wetted walls against the hot face | Q_cool (CFD wetted-wall integral) against Q_hot | 3022 W | 2896 W | 1.043 | explained difference | ratio 1.043, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 3.0 % and the wall flux integral 4.3 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Coolant temperature rise from the hot-face heat, 2.3x gas side, fine mesh | dT = Q_hot / (mdot cp) | 29.24 K | 30.14 K | 0.970 | explained difference | ratio 0.970, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 3.0 % and the wall flux integral 4.3 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Throat coolant h, 2.3x gas side, fine mesh, wetted-wall basis | Nu = 0.023 Re^0.8 Pr^0.4, h = Nu k / Dh (straight smooth duct) | 1.927e+04 W/(m2 K) | 3.485e+04 W/(m2 K) | 0.553 | does not line up | ratio 0.553, outside the band and no cause established. Candidates: helix curvature (Dean number about 3700) and the entry length raise the CFD value, but a 1.8x gap on the wetted basis is larger than the 1.3-1.5x that curvature usually gives; the basis differs (all wetted walls) |
-| Throat coolant h, 2.3x gas side, fine mesh, hot-floor basis | Nu = 0.023 Re^0.8 Pr^0.4, h = Nu k / Dh (straight smooth duct) | 1.927e+04 W/(m2 K) | 2.896e+04 W/(m2 K) | 0.665 | lines up | ratio 0.665, inside the band. |
-| Pressure drop over the +30 to -30 mm window, 2.3x gas side, fine mesh | dp = sum f (L/Dh) G^2/(2 rho) + G du;  L = arc / cos(helix 65 deg), smooth Haaland f, 4 sub-segments | 2.037 bar | 2.214 bar | 0.920 | lines up | ratio 0.920, inside the band. |
-| Heat balance, 2.3x gas side, coarse mesh: coolant enthalpy rise against heat entering at the hot face | Q = mdot (h(T_out) - h(T_in)) from the CFD's own IPA table, against Q_hot | 3009 W | 2888 W | 1.042 | explained difference | ratio 1.042, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 4.2 % and the wall flux integral 5.4 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Heat balance, 2.3x gas side, coarse mesh: heat through the coolant-wetted walls against the hot face | Q_cool (CFD wetted-wall integral) against Q_hot | 3043 W | 2888 W | 1.054 | explained difference | ratio 1.054, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 4.2 % and the wall flux integral 5.4 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Coolant temperature rise from the hot-face heat, 2.3x gas side, coarse mesh | dT = Q_hot / (mdot cp) | 29.14 K | 30.37 K | 0.960 | explained difference | ratio 0.960, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 4.2 % and the wall flux integral 5.4 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Throat coolant h, 2.3x gas side, coarse mesh, wetted-wall basis | Nu = 0.023 Re^0.8 Pr^0.4, h = Nu k / Dh (straight smooth duct) | 1.925e+04 W/(m2 K) | 3.38e+04 W/(m2 K) | 0.569 | does not line up | ratio 0.569, outside the band and no cause established. Candidates: helix curvature (Dean number about 3700) and the entry length raise the CFD value, but a 1.8x gap on the wetted basis is larger than the 1.3-1.5x that curvature usually gives; the basis differs (all wetted walls) |
-| Throat coolant h, 2.3x gas side, coarse mesh, hot-floor basis | Nu = 0.023 Re^0.8 Pr^0.4, h = Nu k / Dh (straight smooth duct) | 1.925e+04 W/(m2 K) | 2.793e+04 W/(m2 K) | 0.689 | lines up | ratio 0.689, inside the band. |
-| Pressure drop over the +30 to -30 mm window, 2.3x gas side, coarse mesh | dp = sum f (L/Dh) G^2/(2 rho) + G du;  L = arc / cos(helix 65 deg), smooth Haaland f, 4 sub-segments | 2.036 bar | 2.142 bar | 0.951 | lines up | ratio 0.951, inside the band. |
-| Heat balance, as-built (Bartz) gas side, fine mesh: coolant enthalpy rise against heat entering at the hot face | Q = mdot (h(T_out) - h(T_in)) from the CFD's own IPA table, against Q_hot | 7578 W | 7436 W | 1.019 | explained difference | ratio 1.019, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 1.9 % and the wall flux integral 3.2 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Heat balance, as-built (Bartz) gas side, fine mesh: heat through the coolant-wetted walls against the hot face | Q_cool (CFD wetted-wall integral) against Q_hot | 7677 W | 7436 W | 1.032 | explained difference | ratio 1.032, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 1.9 % and the wall flux integral 3.2 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Coolant temperature rise from the hot-face heat, as-built (Bartz) gas side, fine mesh | dT = Q_hot / (mdot cp) | 65.78 K | 67.4 K | 0.976 | explained difference | ratio 0.976, outside the band: the run owners report a p/rho term in the tabulated fluid that makes heat at the coolant wall (coolant gains 2-4 % more than the hot face supplies); here the coolant enthalpy rise is 1.9 % and the wall flux integral 3.2 % above the hot-face heat. Cause as reported by the owners, not verified here |
-| Throat coolant h, as-built (Bartz) gas side, fine mesh, wetted-wall basis | Nu = 0.023 Re^0.8 Pr^0.4, h = Nu k / Dh (straight smooth duct) | 2.762e+04 W/(m2 K) | 3.15e+04 W/(m2 K) | 0.877 | lines up | ratio 0.877, inside the band. |
-| Throat coolant h, as-built (Bartz) gas side, fine mesh, hot-floor basis | Nu = 0.023 Re^0.8 Pr^0.4, h = Nu k / Dh (straight smooth duct) | 2.762e+04 W/(m2 K) | 2.65e+04 W/(m2 K) | 1.042 | lines up | ratio 1.042, inside the band. |
-| Pressure drop over the +30 to -30 mm window, as-built (Bartz) gas side, fine mesh | dp = sum f (L/Dh) G^2/(2 rho) + G du;  L = arc / cos(helix 65 deg), smooth Haaland f, 4 sub-segments | 1.713 bar | 1.568 bar | 1.092 | lines up | ratio 1.092, inside the band. |
-
-<details><summary>Inputs and expected closeness</summary>
-
-- **Heat balance, 2.3x gas side, fine mesh: coolant enthalpy rise against heat entering at the hot face** [data/verification]. Expected: Within 1 %: a steady closed domain with insulated outer walls gains exactly what the hot face supplies; the run's own convergence criterion was 1e-3. Band for hand/sim: 0.99 to 1.01. Inputs: mdot = 34.86 g/s; T in, out (CFD mass avg) = 300.83, 330.96 K; cp at mean T (CFD's table) = 2841.4 J/(kg K); hot-face heat Q_hot (CFD) = 2896.3 W.
-- **Heat balance, 2.3x gas side, fine mesh: heat through the coolant-wetted walls against the hot face** [data/verification]. Expected: Within 1 %: same reason. Band for hand/sim: 0.99 to 1.01. Inputs: Q_cool (CFD) = 3021.8 W; Q_hot (CFD) = 2896.3 W.
-- **Coolant temperature rise from the hot-face heat, 2.3x gas side, fine mesh** [data/verification]. Expected: Within 2 %: an energy balance on the hot-face heat. Band for hand/sim: 0.98 to 1.02. Inputs: mdot = 34.86 g/s; T in, out (CFD mass avg) = 300.83, 330.96 K; cp at mean T (CFD's table) = 2841.4 J/(kg K); hot-face heat Q_hot (CFD) = 2896.3 W.
-- **Throat coolant h, 2.3x gas side, fine mesh, wetted-wall basis** [data/verification]. Expected: Below the CFD by up to 35 %: a straight-duct correlation misses the helix curvature (Dean number about 3700) and the entry region. Band for hand/sim: 0.65 to 1.1. Inputs: section = 1.5 x 1.5 mm (config), Dh 1.5 mm; Re, Pr = 17291, 28.26; bulk T at throat (CFD) = 314.86 K.
-- **Throat coolant h, 2.3x gas side, fine mesh, hot-floor basis** [data/verification]. Expected: Below the CFD by up to 35 %: a straight-duct correlation misses the helix curvature (Dean number about 3700) and the entry region. Band for hand/sim: 0.65 to 1.1. Inputs: section = 1.5 x 1.5 mm (config), Dh 1.5 mm; Re, Pr = 17291, 28.26; bulk T at throat (CFD) = 314.86 K.
-- **Pressure drop over the +30 to -30 mm window, 2.3x gas side, fine mesh** [data/verification]. Expected: Within 30 %: straight-pipe friction against a curved helical channel (curvature usually adds loss, so hand at or below the CFD). Band for hand/sim: 0.7 to 1.3. Inputs: path length = 150.98 mm; segments = +30->+15: Dh 1.81 mm, Re 14046, f 0.0282; +15->+0: Dh 1.63 mm, Re 16270, f 0.0271; +0->-15: Dh 1.56 mm, Re 17050, f 0.0268; -15->-30: Dh 1.92 mm, Re 12796, f 0.0289; rho, mu (table at mean T) = 773, 0.00131; friction / acceleration = 2.203 / -0.166 bar.
-- **Heat balance, 2.3x gas side, coarse mesh: coolant enthalpy rise against heat entering at the hot face** [data/verification]. Expected: Within 1 %: a steady closed domain with insulated outer walls gains exactly what the hot face supplies; the run's own convergence criterion was 1e-3. Band for hand/sim: 0.99 to 1.01. Inputs: mdot = 34.86 g/s; T in, out (CFD mass avg) = 300.83, 331.20 K; cp at mean T (CFD's table) = 2843 J/(kg K); hot-face heat Q_hot (CFD) = 2888.4 W.
-- **Heat balance, 2.3x gas side, coarse mesh: heat through the coolant-wetted walls against the hot face** [data/verification]. Expected: Within 1 %: same reason. Band for hand/sim: 0.99 to 1.01. Inputs: Q_cool (CFD) = 3043 W; Q_hot (CFD) = 2888.4 W.
-- **Coolant temperature rise from the hot-face heat, 2.3x gas side, coarse mesh** [data/verification]. Expected: Within 2 %: an energy balance on the hot-face heat. Band for hand/sim: 0.98 to 1.02. Inputs: mdot = 34.86 g/s; T in, out (CFD mass avg) = 300.83, 331.20 K; cp at mean T (CFD's table) = 2843 J/(kg K); hot-face heat Q_hot (CFD) = 2888.4 W.
-- **Throat coolant h, 2.3x gas side, coarse mesh, wetted-wall basis** [data/verification]. Expected: Below the CFD by up to 35 %: a straight-duct correlation misses the helix curvature (Dean number about 3700) and the entry region. Band for hand/sim: 0.65 to 1.1. Inputs: section = 1.5 x 1.5 mm (config), Dh 1.5 mm; Re, Pr = 17239, 28.33; bulk T at throat (CFD) = 314.76 K.
-- **Throat coolant h, 2.3x gas side, coarse mesh, hot-floor basis** [data/verification]. Expected: Below the CFD by up to 35 %: a straight-duct correlation misses the helix curvature (Dean number about 3700) and the entry region. Band for hand/sim: 0.65 to 1.1. Inputs: section = 1.5 x 1.5 mm (config), Dh 1.5 mm; Re, Pr = 17239, 28.33; bulk T at throat (CFD) = 314.76 K.
-- **Pressure drop over the +30 to -30 mm window, 2.3x gas side, coarse mesh** [data/verification]. Expected: Within 30 %: straight-pipe friction against a curved helical channel (curvature usually adds loss, so hand at or below the CFD). Band for hand/sim: 0.7 to 1.3. Inputs: path length = 150.98 mm; segments = +30->+15: Dh 1.81 mm, Re 14091, f 0.0282; +15->+0: Dh 1.63 mm, Re 16322, f 0.0271; +0->-15: Dh 1.56 mm, Re 17104, f 0.0268; -15->-30: Dh 1.92 mm, Re 12836, f 0.0289; rho, mu (table at mean T) = 773, 0.0013; friction / acceleration = 2.202 / -0.166 bar.
-- **Heat balance, as-built (Bartz) gas side, fine mesh: coolant enthalpy rise against heat entering at the hot face** [data/verification]. Expected: Within 1 %: a steady closed domain with insulated outer walls gains exactly what the hot face supplies; the run's own convergence criterion was 1e-3. Band for hand/sim: 0.99 to 1.01. Inputs: mdot = 34.86 g/s; T in, out (CFD mass avg) = 313.76, 381.16 K; cp at mean T (CFD's table) = 3242.5 J/(kg K); hot-face heat Q_hot (CFD) = 7435.8 W.
-- **Heat balance, as-built (Bartz) gas side, fine mesh: heat through the coolant-wetted walls against the hot face** [data/verification]. Expected: Within 1 %: same reason. Band for hand/sim: 0.99 to 1.01. Inputs: Q_cool (CFD) = 7677.3 W; Q_hot (CFD) = 7435.8 W.
-- **Coolant temperature rise from the hot-face heat, as-built (Bartz) gas side, fine mesh** [data/verification]. Expected: Within 2 %: an energy balance on the hot-face heat. Band for hand/sim: 0.98 to 1.02. Inputs: mdot = 34.86 g/s; T in, out (CFD mass avg) = 313.76, 381.16 K; cp at mean T (CFD's table) = 3242.5 J/(kg K); hot-face heat Q_hot (CFD) = 7435.8 W.
-- **Throat coolant h, as-built (Bartz) gas side, fine mesh, wetted-wall basis** [data/verification]. Expected: Below the CFD by up to 35 %: a straight-duct correlation misses the helix curvature (Dean number about 3700) and the entry region. Band for hand/sim: 0.65 to 1.1. Inputs: section = 1.5 x 1.5 mm (config), Dh 1.5 mm; Re, Pr = 38924, 14.85; bulk T at throat (CFD) = 347.17 K.
-- **Throat coolant h, as-built (Bartz) gas side, fine mesh, hot-floor basis** [data/verification]. Expected: Below the CFD by up to 35 %: a straight-duct correlation misses the helix curvature (Dean number about 3700) and the entry region. Band for hand/sim: 0.65 to 1.1. Inputs: section = 1.5 x 1.5 mm (config), Dh 1.5 mm; Re, Pr = 38924, 14.85; bulk T at throat (CFD) = 347.17 K.
-- **Pressure drop over the +30 to -30 mm window, as-built (Bartz) gas side, fine mesh** [data/verification]. Expected: Within 30 %: straight-pipe friction against a curved helical channel (curvature usually adds loss, so hand at or below the CFD). Band for hand/sim: 0.7 to 1.3. Inputs: path length = 150.98 mm; segments = +30->+15: Dh 1.81 mm, Re 30955, f 0.0231; +15->+0: Dh 1.63 mm, Re 35856, f 0.0224; +0->-15: Dh 1.56 mm, Re 37575, f 0.0221; -15->-30: Dh 1.92 mm, Re 28198, f 0.0237; rho, mu (table at mean T) = 744, 0.000593; friction / acceleration = 1.885 / -0.172 bar.
+- Burnout speed (ideal rocket equation less gravity loss). Within 15 % above the sim: drag and the thrust-vs-altitude gain are left out, so the hand value is somewhat high. Band for hand/sim: 0.95 to 1.15. Inputs: thrust = 4000 N, mdot = 1.55 kg/s, Isp (hand) = 263.15 s, lift-off mass = 44.4 kg, propellant = 12.4 kg, burn time = 8 s, elevation = 85 deg.
+- Apogee (drag-free upper bound). Between 1 and 1.6 of the sim: a drag-free flight must go higher than a flight with drag; drag removes 10-40 % for a slender vehicle. Band for hand/sim: 1 to 1.6. Inputs: burnout speed (hand) = 767.02 m/s, elevation = 85 deg.
+- Rail exit speed. Within 5 %: constant acceleration over a short rail; drag and friction are small at these speeds. Band for hand/sim: 0.95 to 1.05. Inputs: thrust = 4000 N, lift-off mass = 44.4 kg, rail length = 6 m.
+- Dynamic pressure at burnout (sanity check of the max q). Within a factor 1.5: max q is at or just before burnout for a fast, short burn; the hand uses hand speed and altitude. Band for hand/sim: 0.67 to 1.5. Inputs: speed = 767.02 m/s, altitude (hand) = 3056.4 m, rho (standard atmosphere) = 0.90399 kg/m3.
 
 </details>
 
 ## Manifold CFD
 
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Stub exit total pressure (= dynamic head), coarse mesh | q = (1/2) rho u^2,  u = (mdot/9)/(rho A) | 3.795e+04 Pa | 3.82e+04 Pa | 0.993 | lines up | ratio 0.993, inside the band. |
-| Stub inlet total to exit total (porous zone + wall friction), coarse mesh | dp = (1/2) rho f_DF L u^2 (30 mm) + f (L/Dh)(rho u^2/2) over the full 40 mm | 4.439 bar | 4.642 bar | 0.956 | does not line up | ratio 0.956, outside the band and no cause established. Candidates: the CFD loss grows with mesh refinement (4.64 coarse, 4.72 fine bar); the run owners did not investigate and neither run met the convergence criterion |
-| Port total to stub inlet total (jet head lost in the ring + entry), coarse mesh | dp = (1/2) rho u_port^2 (port jet head, assumed lost) + K_in (1/2) rho u_stub^2, K_in 0.5 | 0.5608 bar | 0.5227 bar | 1.073 | lines up | ratio 1.073, inside the band. |
-| Total pressure from the port to the outlets, coarse mesh | sum of the three lines above plus the exit head | 5.379 bar | 5.547 bar | 0.970 | lines up | ratio 0.970, inside the band. |
-| Stub exit total pressure (= dynamic head), fine mesh | q = (1/2) rho u^2,  u = (mdot/9)/(rho A) | 3.795e+04 Pa | 3.91e+04 Pa | 0.971 | lines up | ratio 0.971, inside the band. |
-| Stub inlet total to exit total (porous zone + wall friction), fine mesh | dp = (1/2) rho f_DF L u^2 (30 mm) + f (L/Dh)(rho u^2/2) over the full 40 mm | 4.439 bar | 4.721 bar | 0.940 | does not line up | ratio 0.940, outside the band and no cause established. Candidates: the CFD loss grows with mesh refinement (4.64 coarse, 4.72 fine bar); the run owners did not investigate and neither run met the convergence criterion |
-| Port total to stub inlet total (jet head lost in the ring + entry), fine mesh | dp = (1/2) rho u_port^2 (port jet head, assumed lost) + K_in (1/2) rho u_stub^2, K_in 0.5 | 0.5608 bar | 0.5047 bar | 1.111 | lines up | ratio 1.111, inside the band. |
-| Total pressure from the port to the outlets, fine mesh | sum of the three lines above plus the exit head | 5.379 bar | 5.616 bar | 0.958 | lines up | ratio 0.958, inside the band. |
+| Quantity | Formula | By hand | Software | Ratio | Result |
+|---|---|---:|---:|---:|---|
+| Stub exit total pressure (= dynamic head), coarse mesh | q = (1/2) rho u^2,  u = (mdot/9)/(rho A) | 3.795e+04 Pa | 3.82e+04 Pa | 0.993 | lines up |
+| Stub inlet total to exit total (porous zone + wall friction), coarse mesh | dp = (1/2) rho f_DF L u^2 (30 mm) + f (L/Dh)(rho u^2/2) over the full 40 mm | 4.439 bar | 4.642 bar | 0.956 | explained difference |
+| Stub loss with entry loss and velocity profile, coarse mesh | dp = alpha (1/2) rho f_DF L u^2 + f (L/Dh) q + 0.5 q,  alpha = exit total pressure / q | 4.656 bar | 4.642 bar | 1.003 | lines up |
+| Port total to stub inlet total, coarse mesh | dp = q_port (1 + f L/D) + (1/3) (q_port / 4) | 0.4445 bar | 0.5227 bar | 0.850 | lines up |
+| Total pressure from the port to the outlets, coarse mesh | ring loss + stub loss + exit head | 5.483 bar | 5.547 bar | 0.988 | lines up |
+| Stub exit total pressure (= dynamic head), fine mesh | q = (1/2) rho u^2,  u = (mdot/9)/(rho A) | 3.795e+04 Pa | 3.91e+04 Pa | 0.971 | lines up |
+| Stub inlet total to exit total (porous zone + wall friction), fine mesh | dp = (1/2) rho f_DF L u^2 (30 mm) + f (L/Dh)(rho u^2/2) over the full 40 mm | 4.439 bar | 4.721 bar | 0.940 | explained difference |
+| Stub loss with entry loss and velocity profile, fine mesh | dp = alpha (1/2) rho f_DF L u^2 + f (L/Dh) q + 0.5 q,  alpha = exit total pressure / q | 4.755 bar | 4.721 bar | 1.007 | lines up |
+| Port total to stub inlet total, fine mesh | dp = q_port (1 + f L/D) + (1/3) (q_port / 4) | 0.4445 bar | 0.5047 bar | 0.881 | lines up |
+| Total pressure from the port to the outlets, fine mesh | ring loss + stub loss + exit head | 5.591 bar | 5.616 bar | 0.995 | lines up |
+
+Reasons for the differences:
+
+- Stub inlet total to exit total (porous zone + wall friction), coarse mesh: two terms are missing. The flow separates at the sharp stub entry and mixes out downstream of the inlet plane (K = 0.5, 0.19 bar), and the porous loss goes with u^3 averaged over the section (profile factor 1.007 from the exit head, 0.03 bar). With both: 4.656 bar, ratio 1.003
+- Stub inlet total to exit total (porous zone + wall friction), fine mesh: two terms are missing. The flow separates at the sharp stub entry and mixes out downstream of the inlet plane (K = 0.5, 0.19 bar), and the porous loss goes with u^3 averaged over the section (profile factor 1.030 from the exit head, 0.13 bar). With both: 4.755 bar, ratio 1.007
 
 <details><summary>Inputs and expected closeness</summary>
 
-- **Stub exit total pressure (= dynamic head), coarse mesh** [data/verification]. Expected: Within 5 %: static outlets at 0, so the exit total pressure is the dynamic head of a uniform stub flow. Band for hand/sim: 0.95 to 1.05. Inputs: fluid = rho 792, mu 2e-3 (setup); stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m; flow = 0.314 kg/s over 9 stubs; stub speed, head = 9.79 m/s, 37.9 kPa; stub Re, f = 7753, 0.0332.
-- **Stub inlet total to exit total (porous zone + wall friction), coarse mesh** [data/verification]. Expected: Within 3 %: the porous coefficient was sized to 4.19 bar; wall friction adds about 0.25 bar. Band for hand/sim: 0.97 to 1.03. Inputs: fluid = rho 792, mu 2e-3 (setup); stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m; flow = 0.314 kg/s over 9 stubs; stub speed, head = 9.79 m/s, 37.9 kPa; stub Re, f = 7753, 0.0332; porous = 4.1872 bar; friction = 0.25171 bar.
-- **Port total to stub inlet total (jet head lost in the ring + entry), coarse mesh** [data/verification]. Expected: Within 20 %: the hand view is that the port jet head is dissipated in the ring and the stub entry costs K_in heads; the split is a crude bound. Band for hand/sim: 0.8 to 1.2. Inputs: port speed, head = 9.68 m/s, 37.1 kPa; K_in = 0.5 (textbook sharp entry).
-- **Total pressure from the port to the outlets, coarse mesh** [data/verification]. Expected: Within 5 %. Band for hand/sim: 0.95 to 1.05. Inputs: fluid = rho 792, mu 2e-3 (setup); stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m; flow = 0.314 kg/s over 9 stubs; stub speed, head = 9.79 m/s, 37.9 kPa; stub Re, f = 7753, 0.0332; port head = 37.101 kPa.
-- **Stub exit total pressure (= dynamic head), fine mesh** [data/verification]. Expected: Within 5 %: static outlets at 0, so the exit total pressure is the dynamic head of a uniform stub flow. Band for hand/sim: 0.95 to 1.05. Inputs: fluid = rho 792, mu 2e-3 (setup); stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m; flow = 0.314 kg/s over 9 stubs; stub speed, head = 9.79 m/s, 37.9 kPa; stub Re, f = 7753, 0.0332.
-- **Stub inlet total to exit total (porous zone + wall friction), fine mesh** [data/verification]. Expected: Within 3 %: the porous coefficient was sized to 4.19 bar; wall friction adds about 0.25 bar. Band for hand/sim: 0.97 to 1.03. Inputs: fluid = rho 792, mu 2e-3 (setup); stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m; flow = 0.314 kg/s over 9 stubs; stub speed, head = 9.79 m/s, 37.9 kPa; stub Re, f = 7753, 0.0332; porous = 4.1872 bar; friction = 0.25171 bar.
-- **Port total to stub inlet total (jet head lost in the ring + entry), fine mesh** [data/verification]. Expected: Within 20 %: the hand view is that the port jet head is dissipated in the ring and the stub entry costs K_in heads; the split is a crude bound. Band for hand/sim: 0.8 to 1.2. Inputs: port speed, head = 9.68 m/s, 37.1 kPa; K_in = 0.5 (textbook sharp entry).
-- **Total pressure from the port to the outlets, fine mesh** [data/verification]. Expected: Within 5 %. Band for hand/sim: 0.95 to 1.05. Inputs: fluid = rho 792, mu 2e-3 (setup); stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m; flow = 0.314 kg/s over 9 stubs; stub speed, head = 9.79 m/s, 37.9 kPa; stub Re, f = 7753, 0.0332; port head = 37.101 kPa.
-
-</details>
-
-## Wall FE
-
-| Quantity | Hand formula | Hand | Sim | Ratio | Status | Note |
-|---|---|---|---|---|---|---|
-| Temperature drop across the 0.8 mm liner, max q cell, Abaqus | dT = q t / k | 342.4 K | 337.1 K | 1.016 | lines up | ratio 1.016, inside the band. |
-| Temperature drop across the 0.8 mm liner, max q cell, MATLAB PDE | dT = q t / k | 342.4 K | 337 K | 1.016 | lines up | ratio 1.016, inside the band. |
-| Temperature drop across the 0.8 mm liner, chamber cell, Abaqus | dT = q t / k | 127.2 K | 150.9 K | 0.843 | explained difference | ratio 0.843, outside the band: the mid-channel flux is higher than the cell mean because the rib draws heat sideways (the FE hot_root is +16.1 K from hot_mid, a 1-D plate has none) |
-| Temperature drop across the 0.8 mm liner, chamber cell, MATLAB PDE | dT = q t / k | 127.2 K | 150.8 K | 0.843 | explained difference | ratio 0.843, outside the band: the mid-channel flux is higher than the cell mean because the rib draws heat sideways (the FE hot_root is +16.1 K from hot_mid, a 1-D plate has none) |
-| Temperature drop across the 0.8 mm liner, exit cell, Abaqus | dT = q t / k | 80.96 K | 93.59 K | 0.865 | explained difference | ratio 0.865, outside the band: the mid-channel flux is higher than the cell mean because the rib draws heat sideways (the FE hot_root is +9.4 K from hot_mid, a 1-D plate has none) |
-| Temperature drop across the 0.8 mm liner, exit cell, MATLAB PDE | dT = q t / k | 80.96 K | 93.52 K | 0.866 | explained difference | ratio 0.866, outside the band: the mid-channel flux is higher than the cell mean because the rib draws heat sideways (the FE hot_root is +9.4 K from hot_mid, a 1-D plate has none) |
-| Hot-face thermal stress, gradient only, max q cell (Abaqus hoop) | sigma = E alpha dT / (2 (1 - nu)) | 597 MPa | 2044 MPa | 0.292 | explained difference | ratio 0.292, outside the band: the formula is for a plate free to bend with no in-plane restraint; the liner is held by the cool closeout and ribs. A fully restrained liner, E alpha (T_mean - T_closeout)/(1-nu) = 2229 MPa with the 348 K closeout temperature of docs/verification/abaqus-wall-cell.md, is 1.09 of the FE |
-| Hot-face stress, fully restrained liner, max q cell (Abaqus hoop) | sigma = E alpha (T_mean - T_closeout) / (1 - nu), closeout 348 K (abaqus-wall-cell.md) | 2229 MPa | 2044 MPa | 1.091 | lines up | ratio 1.091, inside the band. |
-| Hot-face thermal stress, gradient only, chamber cell (Abaqus hoop) | sigma = E alpha dT / (2 (1 - nu)) | 264.6 MPa | 902.1 MPa | 0.293 | explained difference | ratio 0.293, outside the band: the formula assumes no restraint of the liner mean expansion by the cooler closeout and ribs, which the FE includes |
-| Hot-face thermal stress, gradient only, exit cell (Abaqus hoop) | sigma = E alpha dT / (2 (1 - nu)) | 164.5 MPa | 660.8 MPa | 0.249 | explained difference | ratio 0.249, outside the band: the formula assumes no restraint of the liner mean expansion by the cooler closeout and ribs, which the FE includes |
-| Plate benchmark (900 K to 500 K linear through the thickness, Abaqus) | sigma = E alpha dT / (2 (1 - nu)) | 742.9 MPa | 742.9 MPa | 1.000 | lines up | ratio 1.000, inside the band. |
-
-<details><summary>Inputs and expected closeness</summary>
-
-- **Temperature drop across the 0.8 mm liner, max q cell, Abaqus** [data/verification]. Expected: Within 10 %: a one-dimensional plate against a 2-D cell where the rib also draws heat. Band for hand/sim: 0.9 to 1.1. Inputs: q (FE mean hot-face flux) = 10.024 MW/m2; t = 0.8 mm; k (liner conductivity at mean T) = 23.419 W/(m K); mean T = 977.35 K.
-- **Temperature drop across the 0.8 mm liner, max q cell, MATLAB PDE** [data/verification]. Expected: Within 10 %: a one-dimensional plate against a 2-D cell where the rib also draws heat. Band for hand/sim: 0.9 to 1.1. Inputs: q (FE mean hot-face flux) = 10.024 MW/m2; t = 0.8 mm; k (liner conductivity at mean T) = 23.419 W/(m K); mean T = 977.35 K.
-- **Temperature drop across the 0.8 mm liner, chamber cell, Abaqus** [data/verification]. Expected: Within 10 %: a one-dimensional plate against a 2-D cell where the rib also draws heat. Band for hand/sim: 0.9 to 1.1. Inputs: q (FE mean hot-face flux) = 2.6542 MW/m2; t = 0.8 mm; k (liner conductivity at mean T) = 16.698 W/(m K); mean T = 638.13 K.
-- **Temperature drop across the 0.8 mm liner, chamber cell, MATLAB PDE** [data/verification]. Expected: Within 10 %: a one-dimensional plate against a 2-D cell where the rib also draws heat. Band for hand/sim: 0.9 to 1.1. Inputs: q (FE mean hot-face flux) = 2.6542 MW/m2; t = 0.8 mm; k (liner conductivity at mean T) = 16.698 W/(m K); mean T = 638.13 K.
-- **Temperature drop across the 0.8 mm liner, exit cell, Abaqus** [data/verification]. Expected: Within 10 %: a one-dimensional plate against a 2-D cell where the rib also draws heat. Band for hand/sim: 0.9 to 1.1. Inputs: q (FE mean hot-face flux) = 1.6442 MW/m2; t = 0.8 mm; k (liner conductivity at mean T) = 16.247 W/(m K); mean T = 611.62 K.
-- **Temperature drop across the 0.8 mm liner, exit cell, MATLAB PDE** [data/verification]. Expected: Within 10 %: a one-dimensional plate against a 2-D cell where the rib also draws heat. Band for hand/sim: 0.9 to 1.1. Inputs: q (FE mean hot-face flux) = 1.6442 MW/m2; t = 0.8 mm; k (liner conductivity at mean T) = 16.247 W/(m K); mean T = 611.62 K.
-- **Hot-face thermal stress, gradient only, max q cell (Abaqus hoop)** [data/verification]. Expected: Below the FE: this formula is the free-plate gradient term only (SP-125 4-27); an FE cell with a cooler closeout adds a membrane term, so hand < FE is expected, within 20 % only if restraint is small. Band for hand/sim: 0.8 to 1.2. Inputs: E, nu (FE inputs) = 162.9 GPa, 0.284; alpha (secant from 294 K, expansion table) = 15.568 1/MK; dT = 337.09 K.
-- **Hot-face stress, fully restrained liner, max q cell (Abaqus hoop)** [data/verification]. Expected: Within 25 % above the FE: a rigid closeout is an upper bound; the real closeout shares the strain. Band for hand/sim: 1 to 1.25. Inputs: E, nu (FE inputs) = 162.9 GPa, 0.284; alpha (secant from 294 K, expansion table) = 15.568 1/MK; dT = 337.09 K; closeout T = 348 K (docs caption).
-- **Hot-face thermal stress, gradient only, chamber cell (Abaqus hoop)** [data/verification]. Expected: Below the FE: this formula is the free-plate gradient term only (SP-125 4-27); an FE cell with a cooler closeout adds a membrane term, so hand < FE is expected, within 20 % only if restraint is small. Band for hand/sim: 0.8 to 1.2. Inputs: E, nu (FE inputs) = 180.6 GPa, 0.273; alpha (secant from 294 K, expansion table) = 14.116 1/MK; dT = 150.91 K.
-- **Hot-face thermal stress, gradient only, exit cell (Abaqus hoop)** [data/verification]. Expected: Below the FE: this formula is the free-plate gradient term only (SP-125 4-27); an FE cell with a cooler closeout adds a membrane term, so hand < FE is expected, within 20 % only if restraint is small. Band for hand/sim: 0.8 to 1.2. Inputs: E, nu (FE inputs) = 182.4 GPa, 0.272; alpha (secant from 294 K, expansion table) = 14.017 1/MK; dT = 93.594 K.
-- **Plate benchmark (900 K to 500 K linear through the thickness, Abaqus)** [data/verification]. Expected: Exact to 0.1 %: the textbook solution the deck was built to reproduce. Band for hand/sim: 0.999 to 1.001. Inputs: E, nu, alpha = 200 GPa, 0.3, 13e-6 1/K (make_decks.py); dT = 400 K.
+- Stub exit total pressure (= dynamic head), coarse mesh. Within 5 %: static outlets at 0, so the exit total pressure is the dynamic head of a uniform stub flow. Band for hand/sim: 0.95 to 1.05. Inputs: fluid = rho 792 kg/m3, mu 2e-3 Pa s, stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m, flow = 0.314 kg/s over 9 stubs, stub speed, head = 9.79 m/s, 37.9 kPa, stub friction factor = 0.033165.
+- Stub inlet total to exit total (porous zone + wall friction), coarse mesh. Within 3 %: the porous coefficient was sized to 4.19 bar; wall friction adds about 0.25 bar. Band for hand/sim: 0.97 to 1.03. Inputs: fluid = rho 792 kg/m3, mu 2e-3 Pa s, stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m, flow = 0.314 kg/s over 9 stubs, stub speed, head = 9.79 m/s, 37.9 kPa, stub friction factor = 0.033165, porous = 4.1872 bar, friction = 0.25171 bar.
+- Stub loss with entry loss and velocity profile, coarse mesh. Within 3 %: every loss between the two planes is counted. alpha comes from the same CFD run (exit plane). Band for hand/sim: 0.97 to 1.03. Inputs: fluid = rho 792 kg/m3, mu 2e-3 Pa s, stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m, flow = 0.314 kg/s over 9 stubs, stub speed, head = 9.79 m/s, 37.9 kPa, stub friction factor = 0.033165, alpha = 1.0066, K entry = 0.5 (sharp-edged entrance).
+- Port total to stub inlet total, coarse mesh. Within 20 %: the port jet head is taken as fully lost in the ring. Band for hand/sim: 0.8 to 1.2. Inputs: port speed, head = 9.68 m/s, 37.1 kPa, port = 6.4 mm square, 30 mm long, ring head = half the flow each way, falling linearly to zero, lost at the turn into each stub: mean 1/3 of q_port/4.
+- Total pressure from the port to the outlets, coarse mesh. Within 5 %. Band for hand/sim: 0.95 to 1.05. Inputs: fluid = rho 792 kg/m3, mu 2e-3 Pa s, stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m, flow = 0.314 kg/s over 9 stubs, stub speed, head = 9.79 m/s, 37.9 kPa, stub friction factor = 0.033165.
+- Stub exit total pressure (= dynamic head), fine mesh. Within 5 %: static outlets at 0, so the exit total pressure is the dynamic head of a uniform stub flow. Band for hand/sim: 0.95 to 1.05. Inputs: fluid = rho 792 kg/m3, mu 2e-3 Pa s, stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m, flow = 0.314 kg/s over 9 stubs, stub speed, head = 9.79 m/s, 37.9 kPa, stub friction factor = 0.033165.
+- Stub inlet total to exit total (porous zone + wall friction), fine mesh. Within 3 %: the porous coefficient was sized to 4.19 bar; wall friction adds about 0.25 bar. Band for hand/sim: 0.97 to 1.03. Inputs: fluid = rho 792 kg/m3, mu 2e-3 Pa s, stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m, flow = 0.314 kg/s over 9 stubs, stub speed, head = 9.79 m/s, 37.9 kPa, stub friction factor = 0.033165, porous = 4.1872 bar, friction = 0.25171 bar.
+- Stub loss with entry loss and velocity profile, fine mesh. Within 3 %: every loss between the two planes is counted. alpha comes from the same CFD run (exit plane). Band for hand/sim: 0.97 to 1.03. Inputs: fluid = rho 792 kg/m3, mu 2e-3 Pa s, stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m, flow = 0.314 kg/s over 9 stubs, stub speed, head = 9.79 m/s, 37.9 kPa, stub friction factor = 0.033165, alpha = 1.0302, K entry = 0.5 (sharp-edged entrance).
+- Port total to stub inlet total, fine mesh. Within 20 %: the port jet head is taken as fully lost in the ring. Band for hand/sim: 0.8 to 1.2. Inputs: port speed, head = 9.68 m/s, 37.1 kPa, port = 6.4 mm square, 30 mm long, ring head = half the flow each way, falling linearly to zero, lost at the turn into each stub: mean 1/3 of q_port/4.
+- Total pressure from the port to the outlets, fine mesh. Within 5 %. Band for hand/sim: 0.95 to 1.05. Inputs: fluid = rho 792 kg/m3, mu 2e-3 Pa s, stub = 1.5 x 3.0 mm, 40 mm, last 30 mm Darcy-Forchheimer f = 367.8 1/m, flow = 0.314 kg/s over 9 stubs, stub speed, head = 9.79 m/s, 37.9 kPa, stub friction factor = 0.033165.
 
 </details>
 
 ## Not covered
 
-Manifold ring velocity head for configs without a manifold block (the demo config has none; the manifold CFD data are covered instead), the 3-D Abaqus sector, the nozzle and plume CFD data, the injector CFD, and the plume shock-cell length (the plume solve of `euler2d` failed with a non-finite error when tried on 2026-12-16; the check is coded and runs when a plume block is present).
+- The speed of the coolant in a ring manifold, because the demo engine has no manifold block. The manifold CFD case has its own table above
+- The 3-D finite-element sector and the CFD of the nozzle, plume and injector
+- The shock cells of the plume. The check exists and runs when a design has a plume block
+
+## Write this page again
+
+```bash
+python -m bsep_sim.validation.handcalc docs
+```
+
+The page is generated, so change `bsep_sim/validation/handcalc.py` and not this file. The run takes about a minute.

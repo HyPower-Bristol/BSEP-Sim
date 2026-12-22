@@ -10,9 +10,10 @@ the held residual next to the prediction. Error bands come only from those resid
 
 This is an alpha release. Interfaces and results can change between releases, and the release notes list every result that moved.
 
-The wiki is at <https://hypower-bristol.github.io/BSEP-Sim/>. It has one page per model with its equations, sources
-and validation, plus the feature status and the install guide. Its source is [docs/index.md](docs/index.md), and the
-same pages open inside the app from the Wiki button and from any number on screen.
+The wiki is at <https://hypower-bristol.github.io/BSEP-Sim/>. New users should start with the
+[design walkthrough](https://hypower-bristol.github.io/BSEP-Sim/guide/walkthrough/), which goes from a fresh install to a
+finished design report. The wiki also has a user guide, one page per model with its equations, sources and validation, and
+the feature status. Its source is [docs/index.md](docs/index.md), and the same pages open inside the app from the Wiki button and from any number on screen.
 
 ![The app at the cooling stage: the demo engine's jacket in 3-D, coloured by hot-wall temperature](docs/img/readme/app_cooling_3d.png)
 
@@ -35,7 +36,7 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 |---|---|---|---|---|---|
 | CAD and manufacturing | 0 | 1 | 3 | 6 | 2 |
 | CFD and FEA | 0 | 2 | 0 | 3 | 2 |
-| Cooling and thermal | 2 | 6 | 7 | 5 | 1 |
+| Cooling and thermal | 1 | 7 | 7 | 5 | 1 |
 | Cross-cutting | 0 | 1 | 10 | 12 | 1 |
 | Data reduction and comparison with a fire | 0 | 2 | 5 | 6 | 0 |
 | Design modes (fixed / solved / range / target / limit) | 0 | 1 | 7 | 3 | 0 |
@@ -48,8 +49,8 @@ The rank measures how well a result has been checked. Accuracy is a separate que
 | Test day (fixed hardware) | 0 | 6 | 7 | 5 | 2 |
 | Vehicle and flight | 0 | 3 | 1 | 0 | 4 |
 | Views of results | 0 | 0 | 26 | 5 | 7 |
-| tools/ scripts that should become features | 2 | 1 | 2 | 5 | 0 |
-| **All** | **5** | **48** | **98** | **72** | **38** |
+| tools/ scripts that should become features | 1 | 2 | 2 | 5 | 0 |
+| **All** | **3** | **50** | **98** | **72** | **38** |
 <!-- status:end -->
 
 ## Install
@@ -142,48 +143,48 @@ All three screenshots show the demo engine, `configs/demo_3kN_40bar.yaml`.
 
 | Command | What it does |
 |---|---|
-| `bsep check CONFIG` | Validates the config and lists which analyses it switches on. |
-| `bsep run CONFIG` | Steady analysis. Writes a run folder: summary, flags, contour, stations, manifest. |
-| `bsep report CONFIG` | The full design report (above). |
-| `bsep transient CONFIG [--stress]` | Start-up, firing and shutdown of cooling circuit 0. `--stress` adds the structures screen at each start-up snapshot. |
-| `bsep shutdown CONFIG --lag 0 2 --hold 1 20 40` | Shutdown cases: fuel lag (s) × jacket-outlet back-pressure hold (bar abs). |
-| `bsep band CONFIG` | Held-out residual band on the cooling result. |
-| `bsep injector CONFIG [--elements 3 4 6]` | Swirl injector sizing at the design point, the re-size to the friction model, and the held Cd residuals. |
-| `bsep coldflow CONFIG POINTS` | Reduces cold-flow test points to a measured CdA and compares it with the design. |
-| `bsep orifice [options]` | Plain orifice sizing for any fluid. Needs no config. |
-| `bsep feed CONFIG` | Pressure-fed supply: line, valve and bottle sizes, pressure budget and burn. |
-| `bsep cfd list` | OpenFOAM cases: `list`, `predict`, `write`, `run`, `status` and `results`. OpenFOAM is installed separately. |
-| `bsep cad CONFIG` | Lists, builds and checks the printable parts. Building needs .NET and PicoGK. |
-| `bsep datasheet CONFIG` | One-page datasheet as HTML and PDF. |
-| `bsep handcalc CONFIG` | Hand calculations beside the simulation: hand value, simulated value, ratio and status. |
-| `bsep mass CONFIG` | Dry mass, metal and jacket volumes, trapped coolant, fill and purge time. |
-| `bsep tc CONFIG --x MM --depth MM` | What a thermocouple in the wall reads against the hot-wall temperature. |
-| `bsep manifold CONFIG` | Smallest jacket ring manifold that keeps the channel flows even. |
-| `bsep igniter CONFIG` | Torch size, spark margin, heat given to the engine flow and start timing. |
-| `bsep rules CONFIG` | Sizing checks against published rules of thumb. |
-| `bsep uncooled CONFIG` | The chamber without a jacket for a short fire: heat sink, radiation-cooled or ablative wall. |
-| `bsep gas CONFIG` | Combustion products and freeze point along the nozzle. |
-| `bsep propellants` | Propellant pairs side by side at their best mixture ratio. |
-| `bsep throttle CONFIG --pc 40 30 20` | The same hardware at other chamber pressures (bar). |
-| `bsep sensitivity CONFIG` | Change in each output for a small change in each input, one at a time. |
-| `bsep preset PRESET ...` | Resizes a design, or fits an existing injector into a new chamber. |
-| `bsep export CONFIG` | Contour and cooling channels as CSV and DXF. |
-| `bsep sweep CONFIG [--kind of]` | Ideal performance over O/F, chamber pressure or area ratio. |
-| `bsep optimise STUDY` | Runs the optimiser on a study file. |
-| `bsep trade STUDY` | Table of the study's variables on a grid. |
-| `bsep fire HARDWARE` | Predicts a fire on built hardware from any two of chamber pressure, O/F, flows and delivery pressures. |
-| `bsep envelope HARDWARE` | Map of what built hardware allows over chamber pressure and O/F. |
-| `bsep plan HARDWARE` | Test plan: set-points, expected readings, abort limits. CSV and printable HTML. |
-| `bsep compare-fire HARDWARE MEASURED` | Compares a measured fire with the prediction. |
-| `bsep extension HARDWARE` | Nozzle extension, cut-back or swap on built hardware: thrust and Isp against altitude. |
-| `bsep verify [--csv P] [--md P]` | Verification registry: every cross-check and its status. |
-| `bsep schema` | The config JSON schema: every key, unit, default and description. |
-| `bsep migrate FILE [--write]` | Upgrades an older design file to the current schema. |
-| `bsep app` | The app in a desktop window. |
-| `bsep serve [--port N]` | The app's local server only. Open `http://127.0.0.1:8765/cae/`. |
-| `bsep ui [--port N]` | The older browser interface. |
+| `bsep app` | opens the app in its own window |
+| `bsep serve` | starts the server for use in a browser |
+| `bsep check` | validates a config and lists what it will compute |
+| `bsep run` | steady analysis, writes a run folder |
+| `bsep report` | full design report in HTML and Markdown |
+| `bsep datasheet` | one-page summary in HTML and PDF |
+| `bsep transient` | start-up, firing and shutdown |
+| `bsep shutdown` | compares fuel lag and jacket pressure at shutdown |
+| `bsep band` | applies the known errors on other engines to the cooling result |
+| `bsep injector` | sizes every type of injector element |
+| `bsep orifice` | sizes plain holes for any liquid or gas |
+| `bsep feed` | line losses, tanks, burn, start and stop of the feed system |
+| `bsep manifold` | smallest jacket ring that keeps the channel flows even |
+| `bsep igniter` | torch size, spark margin, heat and start timing |
+| `bsep mass` | dry mass, volumes, fill and purge time |
+| `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
+| `bsep rules` | sizing checks against published rules of thumb |
+| `bsep uncooled` | a chamber without a jacket for a short fire |
+| `bsep gas` | combustion products and freeze point along the nozzle |
+| `bsep propellants` | propellant pairs side by side |
+| `bsep sensitivity` | effect of each input, one at a time |
+| `bsep preset` | resizes an engine from a preset |
+| `bsep sweep` | ideal performance over a range of inputs |
+| `bsep throttle` | the same hardware at other chamber pressures |
+| `bsep optimise` | searches for the best design of a study file |
+| `bsep trade` | tabulates the designs of a study file |
+| `bsep extension` | nozzle extension, cut-back or swap |
+| `bsep export` | contour and channels as CSV and DXF, and solids as STL |
+| `bsep cad` | printable parts with their mesh checks |
+| `bsep fire` | predicts a fire on fixed hardware |
+| `bsep envelope` | map of what the hardware allows |
+| `bsep plan` | test plan with expected readings and abort limits |
+| `bsep coldflow` | reduces a water test of the injector and compares it with the design |
+| `bsep compare-fire` | compares a fire with its prediction |
+| `bsep handcalc` | hand calculations beside the simulation |
+| `bsep verify` | verification registry |
+| `bsep cfd` | writes, runs and reads OpenFOAM cases |
+| `bsep schema` | prints the config schema as JSON |
+| `bsep migrate` | upgrades an old design file |
+| `bsep ui` | starts the older interface |
 
-`bsep COMMAND -h` lists every option of a command.
+Most commands take a design file, as in `bsep run configs/demo_3kN_40bar.yaml`. [docs/reference/commands.md](docs/reference/commands.md) lists the options of each one.
 
 A config error (a misspelt key, a missing required key or a bad value) prints one line per problem and exits with
 code 2. A model that cannot solve (a jacket that cannot pass the flow, for example) prints its own message and exits
@@ -204,7 +205,7 @@ block. Units are SI throughout: Pa, K, m, N, kg/s.
 | `injector` | Swirl element sizing (LOx/IPA). |
 | `film` | Fuel film cooling. Unvalidated. |
 
-`bsep schema` prints every field. The UI forms are generated from the same schema. `configs/flight_example.yaml` holds a
+[docs/reference/design-file.md](docs/reference/design-file.md) lists every field. The UI forms are generated from the same schema. `configs/flight_example.yaml` holds a
 vehicle for the flight stage, so `bsep check` (which reads engine configs) rejects it.
 
 ## Reading the report
@@ -234,8 +235,8 @@ The first is the fast subset. The second is the full suite and takes 10 to 20 mi
 mkdocs build
 ```
 
-The wiki (`docs/`, nav in `mkdocs.yml`) has one page per model with its sources and validation. Start at
-[docs/index.md](docs/index.md). `mkdocs build` makes the browsable copy the app opens. Open work is tracked in the GitHub issues.
+The wiki (`docs/`, nav in `mkdocs.yml`) holds the user guide, one page per model and the validation results. Start at
+[docs/index.md](docs/index.md), and read [Writing wiki pages](docs/reference/writing-pages.md) before changing it. `mkdocs build` makes the browsable copy the app opens. Open work is tracked in the GitHub issues.
 
 ## Contributing and licence
 

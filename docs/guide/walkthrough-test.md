@@ -1,0 +1,120 @@
+---
+stage: test
+---
+# Predict a test
+
+In this walkthrough the demo engine is treated as built. You choose what the stand will deliver, and the software works out the thrust, the pressures to set, the wall temperature and which limit is closest. It follows on from [Design an engine](walkthrough.md).
+
+| At a glance | |
+|---|---|
+| Time | about 20 minutes |
+| You need | the demo engine open in the app |
+| You will have | a predicted fire, a map of safe operating points and a one-page sheet for the stand |
+| Next | [Test day](../models/test-day.md) for every input, file format and command |
+
+## 1. Freeze the hardware
+
+A design can change. An engine on a stand cannot, so test mode works on a locked copy.
+
+Open **9 Make**, find **As-built and Freeze** and press **Freeze as built**. The app switches to test mode, and the header changes colour and reads **Frozen**.
+
+<figure markdown>
+![Test mode with the frozen copy of the demo engine and the as-built measurements](../img/app/test-as-built.webp)
+<figcaption>T0 As-built. The geometry is locked. Measurements of the real part go in at the top right.</figcaption>
+</figure>
+
+Measured values go in **As-built measurements**. The two that matter most are the throat diameter and the CdA of each injector side from a water flow test. A blank field keeps the design value, so you can leave them all blank here.
+
+## 2. Predict a fire
+
+Open **T1 Predict fire**. Under **Give two of**, choose the pair of values you will control. This can be the chamber pressure and mixture ratio, the two flows, or the two delivery pressures. The software solves the rest.
+
+Leave the chamber pressure at 40 bar and O/F at 1.2, and press **Predict fire**.
+
+<figure markdown>
+![The predicted fire at 40 bar with thrust, pressures and wall temperature](../img/app/test-predict.webp)
+<figcaption>The predicted fire at the design point.</figcaption>
+</figure>
+
+| Result | At 40 bar |
+|---|---|
+| Thrust | 2,933 N |
+| Isp | 226.0 s |
+| Fuel pressure to set at the stand | 55.9 bar(g) |
+| LOx pressure to set at the stand | 47.0 bar(g) |
+| Peak hot wall | 1,164 K |
+
+The verdict is **Close to a limit**, because the hot wall is 91 K below 1,255 K. The table of limit checks under the results gives the value, the limit and its source for each one. A row marked UNVALIDATED has no limit from any source, so the software cannot judge it. That applies to the coolant-side wall and coolant outlet temperatures, where decomposition of IPA is the concern.
+
+## 3. Try a gentler first fire
+
+It is natural to plan the first fire at a lower pressure. Change the chamber pressure to 35 bar and predict again. The command line gives the same answer.
+
+```bash
+bsep fire configs/demo_3kN_40bar.yaml --pc 35 --of 1.2 --eta 0.93
+```
+
+| Result | 40 bar | 35 bar |
+|---|---|---|
+| Thrust | 2,933 N | 2,528 N |
+| Fuel pressure to set | 55.9 bar(g) | 47.0 bar(g) |
+| Peak hot wall | 1,164 K | 1,154 K |
+| Critical heat flux margin | not needed | 0.63, below 1 |
+| Verdict | close to a limit | **fail** |
+
+The lower pressure is worse. At 40 bar the IPA stays above its critical pressure of 47.6 bar all through the jacket and cannot boil. At 35 bar it falls below, and the heat flux is higher than the wall can pass into a boiling liquid without burning out.
+
+Raising the pressure in the jacket fixes this without raising the chamber pressure. **Jacket restrictor** adds an orifice at the jacket outlet, at the cost of more delivery pressure. The low-pressure fires of a real campaign should be checked this way before anyone plans to start gently.
+
+## 4. Map the envelope
+
+Open **T2 Envelope** to see every combination of chamber pressure and mixture ratio at once. Each point is marked as within limits, close to a limit or failing, with the limit that decides it. The first map takes a minute or so. Changing a limit afterwards redraws it straight away.
+
+The map fills in between the fires it has solved and can miss boiling there. At 38 bar it shows the demo engine as close to a limit, and a prediction of that fire fails. Predict every fire you plan on its own, as in step 2.
+
+```bash
+bsep envelope configs/demo_3kN_40bar.yaml --pc 30:45:5 --of 1.0:1.4:5 --eta 0.93
+```
+
+## 5. Write the test plan
+
+**T3 Test plan and red lines** takes a list of fires and gives, for each one, the settings, the range of readings to expect, the values at which to abort and the condition for going on to the next.
+
+Press **Build the plan** with the fires it suggests, which are at 24, 32 and 40 bar. This takes a few minutes, because every fire is solved at four heat loads.
+
+<figure markdown>
+![The test plan with three fires, two of which fail](../img/app/test-plan.webp)
+<figcaption>The suggested plan for the demo engine. The first two fires fail for the reason found in step 3.</figcaption>
+</figure>
+
+The plan marks the 24 and 32 bar fires as failed. The jacket needs a restrictor, or the campaign needs a different first step.
+
+The range of readings comes from how far the model missed on other engines. It is not an uncertainty for this engine. The model has not under-predicted the coolant heating on any engine so far, so a reading above the top of the range is a reason to stop.
+
+**T4 Pre-fire sheet** puts the settings, expected readings, red lines and sign-off lines on one page to print.
+
+<figure markdown>
+![The pre-fire sheet for the demo engine](../img/app/test-sheet.webp)
+<figcaption>The top of the pre-fire sheet, built from the prediction and the plan. The red lines and sign-off follow below it.</figcaption>
+</figure>
+
+!!! warning "After cut-off, never close the fuel jacket"
+    Liquid trapped in a hot jacket can pass the maximum design pressure after less than 1 K of warming. The sequence needs a vent, a relief valve or a flowing purge.
+
+## 6. Compare with the measurement
+
+After the fire, load the data in **T6 After the fire**, or use the command line.
+
+```bash
+bsep compare-fire HARDWARE fire.csv --p-amb 1.013
+```
+
+You get two comparisons. The first is blind. It uses the measured flows and the assumptions made before the fire, and it shows how good the prediction was. The second works out the c\* efficiency and a heat-load factor from the fire and uses them to predict the rest.
+
+Take the values from the second comparison to the next fire through **T7 Calibration**. They are labelled with the fire they came from and are never written into a model.
+
+## Where to go next
+
+- [Test day](../models/test-day.md) lists every input, the hardware file format and the hand checks.
+- [Thermocouple placement](../models/thermocouple.md) helps to choose sensor positions that can tell a hot wall from a cool one.
+- [Cooling](cooling.md) explains what to do about a wall temperature that is too high.

@@ -1,167 +1,140 @@
-# OpenFOAM runner
+---
+stage: cooling
+facts:
+  Gives: 3-D flow in a coolant ring, solved by OpenFOAM and set beside the one-dimensional model
+  Known error: Duct friction within 0.4 % and porous pressure drop within 0.02 % of exact values
+  Not covered: Rings and ducts only. No nozzle, channel or injector case yet
+  Command line: "`bsep cfd`"
+  Code: "`bsep_sim/cfd/openfoam.py`, `bsep_sim/cfd/cases.py`, tests in `tests/test_cfd_openfoam.py` and `tests/test_cfd_jobs.py`"
+---
+# Run CFD with OpenFOAM
 
-**Code:** `bsep_sim/cfd/openfoam.py` (runner), `cases.py` (the cases), `manifold_case.py`, `duct_case.py`, `fields.py` (pictures), `jobs.py` (the app's jobs), `github.py` (runs on GitHub), `bsep_sim/server/cfd_jobs.py` (REST).
-**Tests:** `tests/test_cfd_openfoam.py`, `tests/test_cfd_jobs.py`. They need no OpenFOAM and no network.
+The models in this software are fast because they are simple. This page is for checking one of them with a full 3-D flow solution. The software writes the case, runs it, follows it and puts the result beside its own answer.
 
-BSEP-Sim writes an OpenFOAM case, finds an installed OpenFOAM, checks that the machine has the memory, runs the case, records progress and residuals, stops and resumes, and reads the results and fields back beside the fast model. The same case can run on the user's own computer or, for the named cases, on a free GitHub machine. OpenFOAM is an optional outside program. Without it the rest of the suite works as before and the runner says what to install.
+OpenFOAM is a separate program and is optional. Everything else works without it. The app has no page for these runs yet, so use the command line.
 
-## Cases
+## Before you start
 
-| Source | What | Where it can run |
-|---|---|---|
-| Named case (`bsep cfd list`) | published, made-up or demo geometry | own computer or GitHub |
-| Engine config, kind `manifold_ring` | the inlet ring of cooling circuit 0, with straight stubs in place of the channels and a porous zone sized to the calculated jacket drop | own computer |
+Install OpenFOAM v2406 or later from openfoam.com. The software uses the first of these that it finds.
 
-Names ending in `_time` are time-resolved versions of the rings, for flows that do not settle in the steady solver.
+1. The command in the environment variable `BSEP_OPENFOAM`. `{cwd}` in it stands for the case folder, so a container works, as in `docker exec -w {cwd} NAME openfoam2606`.
+2. An OpenFOAM environment that is already loaded in the terminal.
+3. An `openfoam` program on the path.
+4. The usual install folders on macOS and Linux.
 
-## Command line
+## Run a case
 
-`bsep cfd` and `python -m bsep_sim.cfd` are the same command.
-
-```
-bsep cfd list                                      # named cases, cell counts, estimated memory and time
-bsep cfd predict --case square_ring_coarse         # size and the 1-D or exact answer, without a run
-bsep cfd predict --engine engine.yaml --cells-across 16
-bsep cfd write DIR --engine engine.yaml            # write the case files only
-bsep cfd run DIR --case duct_coarse --nprocs 4 --time-limit 18000
-bsep cfd run DIR --engine engine.yaml --nprocs 4
-bsep cfd status DIR
-bsep cfd stop DIR
-bsep cfd run DIR                                   # resume a stopped run
-bsep cfd history DIR                               # residuals and watched quantities against the iteration
-bsep cfd results DIR                               # beside the prediction
-bsep cfd fields DIR OUT                            # pressure and speed pictures as PNG
-bsep cfd run DIR --case duct_coarse --github       # on GitHub, then status, results and fields as above
-bsep cfd fetch DIR RUN CASE                        # results of a GitHub run started some other way
-bsep cfd jobs                                      # jobs started from the app
+```bash
+bsep cfd list                                             # cases that come with the software
+bsep cfd predict --engine my_engine.yaml                  # size of the case and the answer of the simple model
+bsep cfd run my_case --engine my_engine.yaml --nprocs 4   # write it and run it
+bsep cfd status my_case                                   # how far it is
+bsep cfd results my_case                                  # beside the prediction
+bsep cfd fields my_case my_pictures                       # pressure and speed as PNG
 ```
 
-## Finding OpenFOAM
+An engine file gives the inlet ring of its first cooling circuit, with straight branches in place of the channels. The named cases are ducts with an exact answer and the two rings of [Manifold CFD](../verification/manifold-cfd-results.md). Names that end in `_time` are solved step by step in time. Use those when the steady solver does not settle.
 
-The first of these that exists is used:
+### Stop and carry on
 
-1. the command in the environment variable `BSEP_OPENFOAM`. The text `{cwd}` in it is replaced by the case folder, so a container works: `docker exec -w {cwd} NAME openfoam2606`
-2. a sourced OpenFOAM environment (`WM_PROJECT_DIR` set and `simpleFoam` on the path)
-3. an `openfoam` launcher on the path
-4. the usual install folders on macOS and Linux
+```bash
+bsep cfd stop my_case           # writes the fields and ends
+bsep cfd run my_case            # carries on from there
+```
 
-The cases use the openfoam.com releases (v2406 and later).
+Everything is in the case folder, so you can move it to another computer and carry on. The number of processes stays as it was.
 
-## Python interface
+### Memory and time
+
+The need is estimated before the run. The run is refused if the estimate and 1 GB more do not fit in the free memory. These were measured on a machine with two cores, with 4 processes.
+
+| Case | Cells | Time | Peak memory |
+|---|---:|---:|---:|
+| `duct_fine` | 278,528 | 28 s | 0.75 GB |
+| `square_ring_coarse` | 198,440 | 15 min | 0.70 GB |
+| `square_ring_fine` | 1,437,912 | 2 h 19 min | 2.79 GB |
+| `demo_ring_medium` | 494,088 | 43 min | 1.16 GB |
+| `demo_ring_medium_time` | 494,088 | 1 h 38 min | 1.25 GB |
+
+## Read the result
+
+Each check compares the CFD with the simple model and a limit.
+
+| Status | Meaning |
+|---|---|
+| pass, fail | inside or outside the limit |
+| no limit | the number is given for information |
+| NOT CHECKED | the run did not finish, is too short to judge, or holds values that are not numbers. The reason is given |
+
+Look at `flow_settled` first. If the flow has not settled, the other numbers are averages of something that is still moving.
+
+## Run on GitHub
+
+`--github` runs a named case on a free GitHub machine. It needs the `gh` program, logged in, with write access to the repository.
+
+```bash
+bsep cfd run my_case --case square_ring_medium_time --github
+bsep cfd status my_case
+```
+
+The run and its results are public. A case built from an engine file is refused for that reason. One case can take about 10 hours, and results stay for 7 days. A run that is stopped on GitHub cannot be carried on.
+
+## Use it from Python
 
 ```python
-from bsep_sim.cfd import openfoam as of, cases
-of.write_case(cases.build("square_ring_coarse"), folder)
-job = of.run(folder, nprocs=4, time_limit=3600, progress=callback)   # blocks, call it from a worker thread or process
-of.status(folder)       # safe from any process while the job runs
-of.stop(folder)         # the solver writes its fields and ends at the next iteration
-of.run(folder)          # carries on from the last written fields
-cases.read(folder)      # results beside the prediction
+from bsep_sim.cfd import cases, openfoam
+
+openfoam.write_case(cases.build("square_ring_coarse"), "my_case")
+job = openfoam.run("my_case", nprocs=4)         # waits until the case ends
+result = cases.read("my_case")
 ```
 
-Everything the runner needs is in the folder. A stopped folder can be moved to another machine and resumed there. The number of processes is fixed when the mesh is split and is kept on resume.
+`openfoam.status` and `openfoam.stop` work from another program while the case runs. The state is kept in `job.json` in the folder.
 
-`job.json` in the folder holds the state. The callback gets the same dictionary.
-
-| Key | Meaning |
+| State | Meaning |
 |---|---|
-| `state` | `written`, `running`, `stopped`, `finished`, `failed`, `interrupted` (recorded as running, but its process is gone). A case stopped while its mesh is made is `stopped`. A stopped, interrupted or failed job can be resumed. Runs on GitHub also have `queued` |
-| `stage` | program that is running: `blockMesh`, `checkMesh`, `decomposePar`, `simpleFoam` |
-| `time`, `end`, `dt` | iterations done, iterations planned, step. Seconds of flow time in a time-resolved case |
-| `residuals` | initial residual of each field in the last iteration |
-| `converged` | the solver met its own residual limits |
-| `solver_seconds`, `seconds_left` | wall time in the solver so far, and the time left at the same rate |
-| `peak_rss_gb` | highest memory of all solver processes together |
-| `estimate`, `machine` | memory and time estimate, and the machine's cores and memory at the start |
-| `stop_reason`, `error` | why it stopped, or the last lines of the log |
-| `created`, `updated` | times in seconds since 1970. A running job is updated every few seconds |
-| `where`, `run_id`, `url` | `github`, the run number and its page, for a run on GitHub |
-| `meta` | what the case is: `kind`, and the geometry `cases.read` needs |
+| `written` | ready to run |
+| `queued` | waiting on GitHub |
+| `running` | the entry `stage` names the program that is running |
+| `stopped`, `interrupted`, `failed` | can be run again and carries on from the last fields. `error` holds the end of the log |
+| `finished` | done. `converged` says whether the solver met its own limits |
 
-`OpenFOAMError` carries a message that can be shown to the user. Calling `run` on an interrupted job carries on from the last written fields. A job that is running is not started a second time. Where the runner was closed and its solver is still going, `run` says so and `stop` tells the solver to write and end. The app shows such a job as `interrupted` with `solver_alone`, counts it as using the computer, and lets it be stopped. A solver that does not end within 2 minutes of the request (or 20 of its own steps when they are longer) is ended, and the case resumes from the fields it wrote last. Where its runner is gone, a second stop after that time ends it. Only the process group of that solver is reached. A solver inside a container is outside that group, so end it in the container.
+## Use it from the server
 
-`cases.monitor(folder)`, `of.residuals(folder)` and `cases.field(folder, plane)` return the histories and pictures that the server sends.
+The [calculation server](live-server.md) runs one case at a time. The case goes on when the app is closed.
 
-## Server interface
+| Request | Purpose |
+|---|---|
+| `GET /api/cfd` | whether OpenFOAM and GitHub can be used, and the free memory |
+| `GET /api/cfd/cases` | named cases with their size and estimate |
+| `POST /api/cfd/predict` | size, estimate and the answer of the simple model |
+| `GET /api/cfd/jobs`, `GET /api/cfd/jobs/{id}` | all cases, or one |
+| `POST /api/cfd/jobs` | write a case and start it |
+| `POST /api/cfd/jobs/{id}/start`, `/stop` | carry on or stop |
+| `GET /api/cfd/jobs/{id}/history`, `/results`, `/log` | residuals, checks, end of the log |
+| `GET /api/cfd/jobs/{id}/fields/{plane}` | pressure and speed on a plane. `?format=png` gives a picture |
+| `GET /api/cfd/jobs/{id}/case.zip` | input files |
 
-The routes are under `/api/cfd` on the [live server](live-server.md), which answers this computer only. A job is a folder in `runs/cfd/`, run by its own process, so it goes on when the app is closed and is listed again when the app opens. One job at a time runs on the computer.
-
-| Request | Body | Reply |
-|---|---|---|
-| `GET /api/cfd` | | `openfoam` `{found, source, message}`, `github` `{found, message, note}`, `machine` `{cores, total_gb, available_gb}`, `reserve_gb`, `engine_kinds`, `defaults` |
-| `GET /api/cfd/cases` | | `cases`: `name`, `title`, `kind`, `cells`, `iterations`, `estimate` `{memory_gb, seconds}` on 4 processes. The first call takes about 15 s |
-| `POST /api/cfd/predict` | a source | size, `estimate` and `prediction` (the 1-D or exact answer). An engine takes about 10 s |
-| `GET /api/cfd/jobs` | | `jobs`, newest first, short form |
-| `POST /api/cfd/jobs` | a source, `nprocs`, `time_limit_h`, `where` (`local` or `github`), `start` (default true) | the job, `started`, and `not_started` with the reason when it was written but could not start |
-| `GET /api/cfd/jobs/{id}` | | the job (`job.json` as above) with `id`, `folder`, `can_start`, `can_stop`, `planes` |
-| `POST /api/cfd/jobs/{id}/start` | `nprocs`, `time_limit_h`, `where` | the job. Starts a written job or resumes a stopped one |
-| `POST /api/cfd/jobs/{id}/stop` | | the job. The solver writes its fields and ends at the next iteration |
-| `GET /api/cfd/jobs/{id}/history?points=400` | | `residuals` `{iteration, fields: {p: [...]}}` and `monitor` `{iteration, series: [{name, quantity, unit, values}]}` |
-| `GET /api/cfd/jobs/{id}/results` | | the CFD beside the 1-D or exact values, with `checks` `{name: {value, limit, ok, status}}`, status `pass`, `fail`, `no limit` or `NOT CHECKED`. A run that did not finish, is shorter than the window that is judged, or holds values that are not numbers gives its reason in `not_checked`, `flow_settled` null and every check NOT CHECKED |
-| `GET /api/cfd/jobs/{id}/fields/{plane}` | | `iteration`, `x`, `y` (mm), `triangles` (three indices each), `p` (bar), `speed` (m/s), `labels`, `quantities`. `?format=png` gives a picture |
-| `GET /api/cfd/jobs/{id}/log?stage=simpleFoam` | | `text` (the end of the log), `stage`, `stages` |
-| `GET /api/cfd/jobs/{id}/case.zip` | | the OpenFOAM input files |
-
-A source is `{"case": "duct_coarse"}` for a named case, or `{"config": {...engine...}, "kind": "manifold_ring", "cells_across": 16, "iterations": 3000}` for a design. Everything after `config` is optional.
-
-To follow a job, ask for `/jobs/{id}` every 2 seconds. A new job is `starting` for a moment and then `running`. `time / end` is the progress and `seconds_left` the time left. The field pictures are written every 100 to 500 iterations and at the end, so they can be shown while the case runs. `can_start` and `can_stop` say which buttons apply. Before a run, compare `estimate.memory_gb` plus `reserve_gb` with `machine.available_gb`.
-
-Errors have the server's usual form `{"error": {"code", "message", "errors": [{path, message}]}}`:
-
-| HTTP | `code` | Meaning |
-|---|---|---|
-| 404 | `not_found` | no such job, or no log yet |
-| 409 | `busy` | another job is running on this computer |
-| 422 | `invalid_input` | a field is wrong, `errors` names it |
-| 422 | `cfd` | the message says why: OpenFOAM missing, not enough memory, no results yet |
-
-`tests/test_cfd_jobs.py::test_job_through_the_server` is a worked example of the whole sequence.
-
-## Memory and time estimate
-
-Before a run the memory and time are estimated from the cell count, and the run is refused when the estimate plus 1 GB is more than the memory available. The constants are planning figures measured on the runs below. They have no effect on the results.
-
-Measured so far (hosted Linux machine, 4 processes on 2 physical cores, OpenFOAM v2606):
-
-| Case | Cells | Iterations | Solver time | Per cell, iteration and process | Peak memory |
-|---|---|---|---|---|---|
-| `duct_coarse` | 34,816 | 113 | 3.2 s | 3.3 µs | 0.39 GB |
-| `duct_fine` | 278,528 | 108 | 28 s | 3.8 µs | 0.75 GB |
-| `square_ring_coarse` | 198,440 | 3000 | 877 s | 5.9 µs | 0.70 GB |
-| `square_ring_medium` | 552,764 | 3000 | 2369 s | 5.7 µs | 1.28 GB |
-| `square_ring_fine` | 1,437,912 | 3000 | 8322 s | 7.7 µs | 2.79 GB |
-| `demo_ring_coarse` | 207,866 | 3000 | 1160 s | 7.4 µs | 0.72 GB |
-| `demo_ring_medium` | 494,088 | 3000 | 2603 s | 7.0 µs | 1.16 GB |
-| `square_ring_coarse_time` | 198,440 | 3160 steps, 2 passes each | 1942 s | 6.2 µs | 0.73 GB |
-| `square_ring_medium_time` | 552,764 | 4350 steps, 2 passes each | 8709 s | 7.2 µs | 1.36 GB |
-| `demo_ring_coarse_time` | 207,866 | 2760 steps, 2 passes each | 1930 s | 6.7 µs | 0.75 GB |
-| `demo_ring_medium_time` | 494,088 | 3810 steps, 2 passes each | 5877 s | 6.2 µs | 1.25 GB |
-
-The duct is laminar on a uniform mesh, so it is cheaper than the turbulent ring. The estimate uses 8 µs per cell, iteration and process, and 1.7 GB per million cells plus 0.10 GB per process. The ring times are 71 to 97 % of the estimate and the ring memory 93 to 102 %. A time step with two passes counts as two iterations. The archived ring run m1 took 15.6 µs on another machine and mesh, so expect a different time on your own computer. Once a case runs, `seconds_left` uses the rate of the run itself.
-
-## Check against exact answers
-
-Limits were written before the run, in [Manifold CFD results](../verification/manifold-cfd-results.md). Results in `data/verification/openfoam_runner/`.
-
-| Quantity | 16 cells across | 32 cells across | Limit at 32 |
-|---|---|---|---|
-| Square duct f Re against 56.908 | −1.43 % | −0.38 % | 1 % |
-| Porous drop against ½ρfu²L | −0.09 % | −0.02 % | 0.5 % |
-
-Both runs met the solver's residual limits. The friction error falls by a factor of 3.8 when the cell size is halved.
-
-## Runs on GitHub's machines
-
-`.github/workflows/cfd.yml` runs named cases with the same runner, in an OpenFOAM container pinned by digest. It has no pull request trigger, holds no secrets and has read-only permissions. The solver stops itself after 5 hours, and a second job picks up the fields and carries on, so one case can use about 10 hours. Results are kept for 7 days and restart data for 1 day.
-
-There are three ways to start it:
-
-- `where: github` in the app or `--github` on the command line. This needs the GitHub program `gh`, logged in, write access to the repository, and the workflow on `main`. The job folder is then followed like a local one. GitHub shows no solver output until a job ends, so the state is only queued or running, and the histories, results and fields arrive together at the end. A run that is stopped on GitHub cannot be resumed
-- by hand on the Actions page, with case names
-- a push to a `cfd-run/...` branch that changes `.github/cfd-run.txt`, one case name per line
-
-Logs and results are public. For that reason only the named cases can run there, and a case built from an engine config is refused. The main numbers are also shown as notices on the run's page.
+Send `{"case": "duct_coarse"}` for a named case, or `{"config": {...}, "kind": "manifold_ring"}` for a design. The fields `nprocs`, `time_limit_h` and `where` are optional.
 
 ## Code
 
-In `bsep_sim/`: `cfd/openfoam.py` (find and run OpenFOAM), `cfd/cases.py` (the named cases), `cfd/duct_case.py` and `cfd/manifold_case.py` (how each case is written), `cfd/jobs.py` (jobs of the app), `cfd/github.py` (runs on GitHub) and `cfd/fields.py` (pictures of the result).
+| Module | What it does |
+|---|---|
+| `bsep_sim/cfd/openfoam.py` | finds and runs OpenFOAM |
+| `bsep_sim/cfd/cases.py` | the named cases |
+| `bsep_sim/cfd/duct_case.py`, `bsep_sim/cfd/manifold_case.py` | how each case is written |
+| `bsep_sim/cfd/jobs.py` | jobs of the app |
+| `bsep_sim/cfd/github.py` | runs on GitHub |
+| `bsep_sim/cfd/fields.py` | pictures of the result |
+
+## Checks
+
+The laminar flow in a square duct has an exact friction, and a porous block has an exact pressure drop.
+
+| Quantity | 16 cells across | 32 cells across | Limit at 32 |
+|---|---:|---:|---:|
+| Duct friction, \(f \, Re\) = 56.908 | −1.43 % | −0.38 % | 1 % |
+| Porous pressure drop | −0.09 % | −0.02 % | 0.5 % |
+
+These show that the runner and the solver work together. They do not show that a turbulence model is right for your case.

@@ -1,55 +1,104 @@
-# Injector: plain orifices, N2O two-phase flow (SPI, HEM, Dyer NHNE)
+---
+stage: injector
+facts:
+  Predicts: Flow of nitrous oxide through an injector hole, where it boils on the way through
+  features: [I10]
+  Known error: On the one point held, the default model is 14 % high. Its authors state ±15 %
+  Not covered: UNVALIDATED for your injector. The discharge coefficient is an input
+  Used in: "[Injector stage](../guide/injector.md) with nitrous oxide, `bsep injector`"
+  Code: "`bsep_sim/injector/n2o.py`, `orifice.py`, tests in `tests/test_injector_n2o.py`"
+---
+# Orifices and nitrous oxide
 
-**Code:** `bsep_sim/injector/n2o.py` (flux models), `bsep_sim/injector/orifice.py` (sizing), `bsep_sim/props/n2o.py` (CoolProp NitrousOxide, Lemmon & Span 2006), `bsep_sim/engine/propellants.py` (feed checks and warnings).
-**Tests:** `tests/test_injector_n2o.py`, `tests/test_propellants.py`. **Hand calc:** `bsep_sim/validation/handcalc.py` (`_orifice`, `_n2o_feed`; `bsep handcalc configs/example_2kN_30bar_n2o_ipa.yaml`).
-**Source held:** Waxman et al. 2013, NASA NTRS 20190001326 (`data/external/n2o-injector-primaries/`). Dyer et al. 2007 and Solomon are NOT held; their equations are taken as printed in Waxman Eqs 6-9.
+Nitrous oxide is stored as a liquid at its boiling point. When its pressure falls inside an injector hole, part of it turns to vapour. The mixture takes more room, so less mass passes than for an ordinary liquid, and the flow can choke. This page also covers plain round holes for fuel and LOx.
 
-**Status:** the flux models are implemented as published. Cd is an input. Held-out validation is ONE quoted point (below): UNVALIDATED as a predictor beyond the source-stated scatter.
+<a id="why-n2o-is-different"></a>
+<a id="equations-per-unit-flow-area-cd-1-mdot-cd-a-g"></a>
+## Equations
 
-## Why N2O is different
+The flow is \(\dot m = C_d A G\). Three models give the flux \(G\), as printed in [@Waxman2013N2OInjectors].
 
-N2O is stored saturated: at 15 C the vapour pressure is 45 bar, and the injector inlet sits at or just below it. The static pressure inside an orifice falls below the vapour pressure, so the liquid flashes or cavitates and the mass flux stops following the single-phase formula (Waxman Sec. I). Waxman's findings used here: (1) critical (choked) flow appears when the downstream pressure falls sufficiently below the vapour pressure, about p2/p_sat < 0.8 (Fig 21), and mass flow is then insensitive to chamber pressure; (2) this was seen for orifices of large L/D and is not expected for thin plates; (3) SPI Cd measured 0.6-0.8, falling with hole diameter and depending on inlet geometry (square, rounded, chamfered), and the effective Cd falls in the two-phase regime; (4) the Dyer model with a single Cd of 0.66 was within +-10 % only for part of the tests, and with a Cd chosen per injector (0.6-0.8) almost all critical flows were within +-10 % and most within +-5 %.
+**Liquid only.** Correct for fuel and LOx, and the upper limit for nitrous oxide.
 
-## Equations (per unit flow area, Cd = 1; mdot = Cd A G)
+\[
+G_{SPI} = \sqrt{2 \rho_1 (p_1 - p_2)} \tag{1}
+\]
 
-| Model | Form | Source |
-|---|---|---|
-| SPI | G = sqrt(2 rho1 (p1 - p2)) | Waxman Eq 2 |
-| HEM | G = rho2 sqrt(2 (h1 - h2)), s2 = s1, equilibrium two-phase state at p2; critical flux = maximum over p2' in [p2, p1) | Waxman Eqs 3-4 |
-| NHNE (Dyer, as corrected by Solomon) | kappa = sqrt((p1 - p2)/(p_v - p2)); G = kappa/(1+kappa) G_SPI + 1/(1+kappa) G_HEM; p_v = p_sat(T1) | Waxman Eqs 8-9 |
+**Equilibrium.** The liquid and vapour stay in balance all the way. The flow chokes at the outlet pressure that gives the largest flux.
 
-Single phase (p2 >= p_v): all three are SPI. Upstream state: liquid at (T1, p1); when p1 <= p_sat(T1) (self-pressurised feed, the usual case) the saturated liquid at T1 (the tank liquid; flashing in the lines is isenthalpic so the enthalpy is unchanged). HEM uses CoolProp's isentropic two-phase flash and a bounded optimiser for the critical maximum. `hem_at_p2` (flux at the chamber pressure without the choking maximum) is also reported, since Dyer's original form evaluates HEM at p2.
+\[
+G_{HEM} = \rho_2 \sqrt{2 (h_1 - h_2)}, \qquad s_2 = s_1 \tag{2}
+\]
 
-**Documented default: NHNE.** It is the published model that blends the two limits, and it is the one with source-stated accuracy. The CLI and JSON always show SPI, HEM and NHNE side by side; when their spread is large the sizing is flagged. Choice is `orifice_injector.n2o_model`.
+**Between the two.** The default, from [@Dyer2007Feed] with a later correction.
 
-## Held-out check (one point, residuals recorded, nothing tuned)
+\[
+G_{NHNE} = \frac{\kappa \, G_{SPI} + G_{HEM}}{1 + \kappa}, \qquad \kappa = \sqrt{\frac{p_1 - p_2}{p_v - p_2}} \tag{3}
+\]
 
-Waxman Figs 11-12, injector 3, N2O, T1 280 K, P1 4.85 MPa, supercharge 1.17 MPa (equal to p1 - p_sat(280 K) within 1 %): SPI Cd about 0.77 at low dP, effective Cd "approximately 0.6" at dP 2.28 MPa (read from a figure, so the 0.6 is itself rounded). Effective Cd = 0.77 G_model/G_SPI:
+| Symbol | Meaning | Unit | Source of the value |
+|---|---|---|---|
+| \(G\) | mass flux | kg/(m² s) | result |
+| \(C_d\), \(A\) | discharge coefficient, hole area | none, m² | input |
+| \(p_1\), \(p_2\) | pressure before the injector and in the chamber | Pa | feed block |
+| \(p_v\) | vapour pressure at the inlet temperature | Pa | equation of state [@lemmon2006short] |
+| \(\rho, h, s\) | density, enthalpy, entropy | SI | the same |
 
-| Model | Effective Cd | vs 0.6 |
-|---|---|---|
-| SPI | 0.770 | +28 % |
-| NHNE | 0.686 | +14 % |
-| HEM (critical) | 0.568 | -5 % |
+Where the chamber pressure is above the vapour pressure nothing boils, and all three agree.
 
-On this single point HEM is closest and NHNE over-predicts. One point read from a figure cannot choose a model and is not used to; it is a reason to cold-flow the real injector. The source-stated scatter is the only error band quoted: Dyer +-15 % (Cd 0.66), Waxman +-10 % with Cd per injector.
+## Assumptions and valid range
 
-Other N2O data in the repository (BSEP E1/E2 and CUSF/Cambridge N2O/IPA hot fires) are not usable for this: the as-built hole diameters and the N2O temperature are not held in extractable form. No injector validation was run on them.
+| Assumption or limit | Consequence |
+|---|---|
+| \(C_d\) is given | published values are 0.6 to 0.8, lower for larger holes and dependent on the shape of the inlet |
+| Hole length does not enter | long holes choke when the chamber falls below about 0.8 times the vapour pressure. Thin plates may not |
+| The liquid enters saturated or colder | |
+| Below the critical point, 309.5 K and 72.5 bar | a warning appears above 0.97 of that temperature |
+| The papers by Dyer and by Solomon could not be read | their equations are used as Waxman prints them |
 
-## Sizing
+<a id="sizing"></a>
+<a id="feed-side-self-pressurised-n2o"></a>
+<a id="cea-enthalpy-of-the-n2o-card"></a>
+## Use in the software
 
-`orifice_injector` (config): `n_holes_ox`, `n_holes_fuel`, `cd_ox`, `cd_fuel` (inputs, no defaults; Dyer 0.66 and Waxman 0.6-0.8 are the published values), `n2o_model`. The inlet pressure is Pc (1 + dp_inj_over_pc) from the `feed` block, the N2O temperature is `operating.ox_T`, the fuel temperature is the jacket outlet when fuel-cooled. Holes are equal round holes; L/D and the inlet shape enter only through the Cd input. Fuel and LOx use incompressible mdot = Cd A sqrt(2 rho dP). Run `bsep injector CONFIG`.
+```yaml
+orifice_injector:
+  n_holes_ox: 40
+  n_holes_fuel: 20
+  cd_ox: 0.66
+  cd_fuel: 0.7
+  n2o_model: NHNE        # or SPI, HEM
+```
 
-## Feed side (self-pressurised N2O)
+`bsep injector` prints all three models beside each other and warns when they are far apart. Fuel and LOx always use Eq. (1).
 
-The tank temperature fixes the vapour pressure (CoolProp). `n2o_p_sat_margin` = p_sat - [Pc (1 + dp/Pc) + orifice + lines]; negative means self-pressurisation cannot deliver the pressure and a pressurant or warmer tank is needed. `feed.p_ox_delivery` above p_sat flags a supercharged tank. Ullage, pressurant mass and blowdown are not modelled: state T_tank and p_sat only. Tank temperature changes during a burn (evaporative cooling lowers p_sat); this is not modelled.
+A tank of nitrous oxide pushes itself out at its vapour pressure, 45 bar at 15 °C. `n2o_p_sat_margin` is that pressure less what the engine needs. A negative value means that you need another gas to push, or a warmer tank. The tank cools as it empties, which lowers the pressure and is not modelled.
 
-## Hazards and warnings (every N2O run)
+The [propellant card](propellants.md) gives CEA the enthalpy of the liquid at the temperature you set.
 
-- Decomposition: N2O has a positive heat of formation (+81.6 kJ/mol), decomposes exothermically, and runaway decomposition has burst vessels (Waxman 2013 Sec. III-B, citing Karabeyoglu et al. 2008, not held). Mitigations stated there: oxygen-system cleaning, keep vapour out of lines upstream of the injector (this is also why a cavitating venturi is discouraged), avoid adiabatic compression of ullage. A hazard flag only, no propagation or ignition limit is computed.
-- Near-critical: T_c = 309.52 K, p_c = 72.45 bar. `operating.ox_T` must be below T_c (config rule) and a warning appears above 0.97 T_c (a convention of this code).
-- N2O is NOT offered as a regen coolant: CoolProp has no N2O thermal-conductivity model and no sourced heat-transfer property set is held.
+<a id="hazards-and-warnings-every-n2o-run"></a>
+!!! danger "Nitrous oxide can decompose violently"
+    It releases heat as it breaks down, and the reaction has burst tanks. Clean every part as for oxygen, keep vapour out of the lines before the injector, and do not compress the gas quickly. The software prints this warning and does not calculate whether it can happen.
 
-## CEA enthalpy of the N2O card
+Nitrous oxide is not offered as a coolant, because no conductivity data are held for it.
 
-N2O(g) dfH 81.6 kJ/mol (Gurvich, thermo.inp) + [h(T, p) - h_ideal-gas(298.15 K)] from the EOS; below p_sat the saturated-liquid enthalpy at T (a liquid at 36 bar and at 45 bar differs by under 0.1 % in the card).
+## Verification
+
+`bsep handcalc configs/example_2kN_30bar_n2o_ipa.yaml` works out Eq. (1) and the feed margin by hand and compares them.
+
+<a id="held-out-check-one-point-residuals-recorded-nothing-tuned"></a>
+## Validation
+
+One point can be read from a figure of [@Waxman2013N2OInjectors], at 280 K, 48.5 bar and a pressure drop of 22.8 bar. The effective discharge coefficient there is about 0.6.
+
+| Model | Predicted | Error |
+|---|---:|---:|
+| Liquid only | 0.77 | +28 % |
+| Between the two, the default | 0.69 | +14 % |
+| Equilibrium | 0.57 | −5 % |
+
+One rounded value cannot choose a model. The default was kept because its authors state its scatter, ±15 %. Measure the flow of your own injector with nitrous oxide before relying on any of them.
+
+## References
+
+<!-- references -->

@@ -1,0 +1,315 @@
+# Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Retake every app screenshot in the wiki, from the demo engine only.
+
+    python docs/tools/screenshots.py                 # start a server, take all shots into docs/img/app/
+    python docs/tools/screenshots.py design test     # only these groups (home, window, design, vehicle, studies, changed, results, test, plan)
+    python docs/tools/screenshots.py --url http://127.0.0.1:8765   # use a server that is already running
+
+A picture of the whole window gives an overview. Everything else is cropped to the cards that the text is about and taken at twice the size,
+so it can be read in the width of a page. Run it from the repository root after the app changes, then look at every image before committing it. The test group freezes the demo
+engine, which leaves a copy in data/uploads/frozen/. Also prints the numbers that the walkthrough quotes, to compare with its text."""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from browser import Browser, free_port
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "docs" / "img" / "app"
+SETTLED = "typeof engine!=='undefined' && engine.s.t2 && !engine.stale1() && !engine.stale2() && !Object.values(CAE.A.tk).some(t=>t.busy)"
+DELIVERED = "CAE.deliveredIsp().v!==null"
+HEAD = """(()=>{const p=engine.s.t1.perf,s=engine.s.t2.summary,d=CAE.deliveredIsp();return {of:engine.cfg.operating.of,isp_delivered:d.v,isp_1d:p.isp_sl,
+mdot_fuel:p.mdot_fuel,T_wg_max:s.T_wg_max,q_max:s.q_max,T_cool_out:s.c0_IPA_T_out,dp_jacket:s.c0_IPA_dp,p_margin:s.fuel_p_margin}})()"""
+
+
+def open_demo(b, url):
+    b.size(1440, 900)
+    b.goto(url + "/cae/")
+    b.wait("!document.querySelector('#splash') || document.querySelector('#splash').offsetParent===null")
+    b.wait(SETTLED)
+    name = b.js("engine.cfg.name")
+    if name != "demo_3kN_40bar":
+        raise SystemExit(f"the app opened {name}; screenshots are taken from the demo engine only")
+
+
+def stage(b, name, section=None):
+    """Open a stage, with one of its cards at the top of the window when a section is given."""
+    b.js(f"CAE.gotoStage({json.dumps(name)})")
+    time.sleep(0.5)
+    b.wait(SETTLED)
+    for _ in range(2 if section else 0):      # banners that arrive late move the page, so scroll again
+        b.js(f"CAE.scrollToEl(document.querySelector({json.dumps('#' + section)}))")
+        time.sleep(1)
+    time.sleep(1)
+
+
+WINDOWS = ("combustion", "nozzle", "material", "cooling", "structure", "injector", "make")
+CARDS = {                                                                     # picture: (stage, cards, height to cut at)
+    "combustion-sweep": ("combustion", "#sec-sweeps", None),
+    "nozzle-inputs": ("nozzle", "#sec-inputs", None), "nozzle-charts": ("nozzle", "#sec-contour,#sec-mach,#sec-wallp", None),
+    "nozzle-losses": ("nozzle", "#sec-losses", None), "nozzle-sweep": ("nozzle", "#sec-sweeps", None),
+    "cooling-charts": ("cooling", "#sec-wall,#sec-flux,#sec-press", None),
+    "material-library": ("material", "#sec-library", None),
+    "structure-checks": ("structure", "#sec-glance", None), "structure-stress": ("structure", "#sec-stress,#sec-util", None),
+    "structure-fe": ("structure", "#sec-fe", None),
+    "feed-budget": ("feed", "#sec-budget", None),
+    "make-print": ("make", "#sec-print,#sec-hist", None), "make-sections": ("make", "#sec-sections", None), "make-mass": ("make", "#sec-mass", 262),
+    "injector-elements": ("injector", "#sec-els,#sec-spray", 510),
+    "injector-sheets": ("injector", "#sec-sheets", 552), "injector-face": ("injector", "#sec-face", None), "injector-hf": ("injector", "#sec-hf", 545),
+    "injector-chug": ("injector", "#sec-stab", None), "injector-cold": ("injector", "#sec-cold", None),
+}
+
+
+def checked(b):
+    """The survival checks finish after the rest of the Structure stage."""
+    b.wait("!/running/.test((document.querySelector('#sec-glance')||{}).innerText)")
+
+
+def cards(b, only=None):
+    """The cropped pictures. The window is made tall enough to hold every card at once."""
+    for st in dict.fromkeys(v[0] for v in CARDS.values()):
+        todo = {k: v for k, v in CARDS.items() if v[0] == st and (only is None or k in only)}
+        if todo:
+            b.size(1440, {"structure": 4600, "injector": 9000}.get(st, 3000), 2)
+            stage(b, st)
+            checked(b)
+            for name, (_, sel, height) in todo.items():
+                b.shot(OUT / f"{name}.webp", sel, height=height)
+    b.size(1440, 900)
+
+
+def card(b, inner):
+    """Marks the card that holds an element and returns a selector for it."""
+    b.js(f"document.querySelector({json.dumps(inner)}).closest('.xyt,.panelbox').dataset.shot='1'")
+    return "[data-shot]"
+
+
+def home(b, url):
+    """The window on the home page: the wall temperature on the engine in 3-D."""
+    open_demo(b, url)
+    b.size(1240, 775, 2)
+    stage(b, "cooling")
+    b.js("[...document.querySelectorAll('button')].find(e=>e.offsetParent&&e.textContent.trim()==='3-D').click()")
+    time.sleep(4)
+    b.shot(OUT / "home.webp")
+
+
+def design(b, url):
+    open_demo(b, url)
+    b.wait(DELIVERED)
+    print("demo engine", json.dumps(b.js(HEAD)))
+    for name in WINDOWS:
+        b.size(1440, 900, 1.5)
+        stage(b, name)
+        checked(b)
+        b.shot(OUT / f"{name}.webp")
+    cards(b)
+
+
+BADGES = {1: "#menubar", 2: "#tb1", 3: "#ctx", 4: "#tree", 5: "#toolbox", 6: "#page svg", 7: "#inspector", 8: "#page [id^=sec-]:not(#sec-inputs)", 9: "#prompt"}
+
+
+def window(b, url):
+    """The window with its parts numbered, for the page about the app."""
+    open_demo(b, url)
+    b.size(1440, 900, 1.5)
+    stage(b, "nozzle")
+    print(b.js("""(m=>Object.entries(m).map(([n,s])=>{const e=[...document.querySelectorAll(s)].find(x=>x.getBoundingClientRect().height>12&&x.getBoundingClientRect().width>12);
+        if(!e)return n+' missing';const r=e.getBoundingClientRect(),d=document.createElement('div');d.textContent=n;const thin=r.height<60;
+        d.style.cssText='position:fixed;z-index:99999;width:24px;height:24px;border-radius:12px;background:#c8102e;color:#fff;font:600 14px/24px Arial;text-align:center;box-shadow:0 0 0 2px #fff;'
+        +'left:'+(n==5?r.left+r.width/2-12:thin?r.left+r.width*0.74:r.right-34)+'px;top:'+(thin?r.top+r.height/2-12:n==5||n==4?r.top+r.height*0.75:r.top+8)+'px';document.body.appendChild(d);return n+' ok'}))(%s)""" % json.dumps(BADGES)))
+    b.shot(OUT / "window.webp")
+
+
+def entry(b, tab, name):
+    """Open an entry of the Studies or Results tab, in a window tall enough for all its cards."""
+    b.js(f"CAE.setTab({json.dumps(tab)})")
+    time.sleep(0.5)
+    b.js(f"[...document.querySelectorAll('#tree *')].find(e=>!e.children.length&&e.textContent.trim().startsWith({json.dumps(name)})).click()")
+    time.sleep(2)
+    b.wait(SETTLED, 300)
+    time.sleep(1.5)
+
+
+def feed(b, url):
+    """The feed system cards with the made-up system of the demo engine."""
+    open_demo(b, url)
+    b.size(1440, 5200, 2)
+    stage(b, "feed")
+    checked(b)
+    b.js("document.querySelector('#fsAdd').click()")
+    b.wait("document.querySelectorAll('#fsLines table tr').length>6")
+    b.wait(SETTLED)
+    checked(b)
+    b.shot(OUT / "feed-lines.webp", "#sec-lines")
+    b.js("document.querySelector('[data-fs=start]').click()")
+    b.wait("!document.querySelector('#fsTrCh').hidden&&!!document.querySelector('#ch-fstp svg')", 180)
+    time.sleep(1)
+    b.shot(OUT / "feed-start.webp", "#sec-start", height=452)
+    b.size(1440, 900)
+
+
+def titled(b, *titles):
+    """Marks the cards with these titles and returns a selector for them."""
+    b.js("""(ts=>{document.querySelectorAll('[data-shot]').forEach(e=>delete e.dataset.shot);
+        for(const e of document.querySelectorAll('#page .xyt,#page .panelbox'))if(e.offsetParent&&ts.some(t=>e.innerText.trim().startsWith(t)))e.dataset.shot=1})(%s)""" % json.dumps(titles))
+    return "[data-shot]"
+
+
+def studies(b, url):
+    """The Studies and Results tabs: the charts and the study board."""
+    open_demo(b, url)
+    b.size(1440, 4600, 2)
+    entry(b, "results", "Charts")
+    b.shot(OUT / "charts.webp", titled(b, "Cause and effect"))
+    entry(b, "studies", "Study board")
+    b.shot(OUT / "study-board.webp", titled(b, "Templates", "Board", "Method", "Goals", "Limits"))
+
+
+def vehicle(b, url):
+    """The example vehicle, flown with the engine of the design."""
+    open_demo(b, url)
+    stage(b, "vehicle")
+    press = "[...document.querySelectorAll('#page button')].find(e=>e.offsetParent&&e.textContent.includes(%s)).click()"
+    b.js(press % "'Switch the vehicle on'")
+    time.sleep(1.5)
+    b.js(press % "'Take the engine'")
+    time.sleep(1)
+    b.js(press % "'Fly'")
+    b.wait("/Apogee/.test(document.querySelector('#vehOut').innerText)")
+    time.sleep(1)
+    print(b.js("document.querySelector('#vehOut').innerText"))
+    b.size(1440, 900, 1.5)
+    time.sleep(1.5)
+    b.shot(OUT / "vehicle.webp")
+    b.size(1440, 3000, 2)
+    time.sleep(1.5)
+    b.shot(OUT / "vehicle-flight.webp", "#sec-veh,#sec-flight")
+    b.js(press % "'Switch the vehicle off'")
+
+
+def changed(b, url):
+    """The walkthrough's one change, O/F 1.2 to 1.4."""
+    open_demo(b, url)
+    stage(b, "combustion")
+    b.js("""(()=>{const e=document.querySelector('#inspector tr[data-r=of] input');e.focus();e.value='1.4';
+            e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));e.blur()})()""")
+    b.wait("engine.cfg.operating.of===1.4")
+    b.wait(SETTLED)
+    b.wait(DELIVERED)
+    print("O/F 1.4", json.dumps(b.js(HEAD)))
+    b.size(1440, 3000, 2)
+    stage(b, "cooling")
+    b.shot(OUT / "cooling-of14.webp", "#sec-wall")
+
+
+def results(b, url):
+    open_demo(b, url)
+    b.js("CAE.setTab('results')")
+    b.js("[...document.querySelectorAll('#tree *')].find(e=>!e.children.length&&e.textContent.trim()==='Report').click()")
+    time.sleep(1)
+    b.wait(SETTLED)
+    time.sleep(1.5)
+    b.size(1440, 900, 1.5)
+    time.sleep(1)
+    b.shot(OUT / "report-page.webp")
+    report = ROOT / "runs" / "demo_3kN_40bar_report" / "report.html"
+    if report.is_file():
+        b.size(1100, 619, 1.5)        # ends above the silica and heat load rows, whose criteria read as if a test had been done
+        b.goto(report.as_uri())
+        b.shot(OUT / "report.webp")
+    else:
+        print("no report found, run: bsep report configs/demo_3kN_40bar.yaml")
+    sheet = ROOT / "runs" / "demo_3kN_40bar_datasheet.html"
+    if sheet.is_file():
+        b.size(1200, 1400, 1.5)
+        b.goto(sheet.as_uri())
+        time.sleep(1)
+        b.shot(OUT / "datasheet.webp", "body")
+    else:
+        print("no datasheet found, run: bsep datasheet configs/demo_3kN_40bar.yaml")
+
+
+def test(b, url):
+    open_demo(b, url)
+    b.js("CAE.freeze().then(()=>1)")
+    b.js("CAE.setMode('test')")
+    b.size(1440, 900, 1.5)
+    time.sleep(1.5)
+    b.shot(OUT / "test-as-built.webp")
+    b.js("CAE.TM.select('T1')")
+    time.sleep(0.5)
+    b.js("document.querySelector('#t1Run').click()")
+    b.wait(SETTLED + " && /\\d/.test(document.querySelector('#t1Checks').innerText)")
+    b.size(1440, 3000, 2)
+    time.sleep(2)
+    b.shot(OUT / "test-predict.webp", card(b, "#t1Fire"), height=448)
+    print(b.js("document.querySelector('#t1Fire').innerText"))
+    print(b.js("document.querySelector('#t1Checks').innerText"))
+
+
+def plan(b, url):
+    """The default three-fire plan and the pre-fire sheet. It takes a few minutes."""
+    open_demo(b, url)
+    b.js("CAE.freeze().then(()=>1)")
+    b.js("CAE.setMode('test')")
+    b.js("CAE.TM.select('T1')")
+    time.sleep(0.5)
+    b.js("document.querySelector('#t1Run').click()")
+    b.wait(SETTLED + " && /\\d/.test(document.querySelector('#t1Checks').innerText)")
+    b.js("CAE.TM.select('T3')")
+    time.sleep(0.5)
+    b.js("document.querySelector('#plRun').click()")
+    time.sleep(1)
+    b.wait(SETTLED, 400)
+    b.size(1440, 3000, 2)
+    time.sleep(2)
+    b.shot(OUT / "test-plan.webp", card(b, "#t3Plan"))
+    print(b.js("document.querySelector('#t3Plan').innerText"))
+    b.js("CAE.TM.select('T4')")
+    time.sleep(1.5)
+    b.js("[...document.querySelectorAll('.xyt,.panelbox')].filter(e=>e.offsetParent&&/Pre-fire sheet/.test(e.innerText)).pop().id='shot'")
+    b.shot(OUT / "test-sheet.webp", "#shot", height=506)  # settings and planned fires
+
+
+GROUPS = dict(home=home, window=window, design=design, vehicle=vehicle, feed=feed, studies=studies, changed=changed, results=results, test=test, plan=plan)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("groups", nargs="*", help="home, window, design, vehicle, feed, studies, changed, results, test, plan (default all)")
+    p.add_argument("--url", help="a running server")
+    a = p.parse_args()
+    unknown = set(a.groups) - set(GROUPS)
+    if unknown:
+        p.error(f"unknown group {', '.join(sorted(unknown))}")
+    url, server = a.url, None
+    if not url:
+        port = free_port()
+        url = f"http://127.0.0.1:{port}"
+        server = subprocess.Popen([sys.executable, "-m", "bsep_sim.cli", "serve", "--port", str(port)], cwd=ROOT, stdout=subprocess.DEVNULL)
+        for _ in range(300):
+            try:
+                urllib.request.urlopen(url + "/cae/")
+                break
+            except OSError:
+                time.sleep(0.2)
+    try:
+        for g in a.groups or GROUPS:
+            with Browser() as b:
+                GROUPS[g](b, url)
+    finally:
+        if server:
+            server.terminate()
+            server.wait()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,19 +1,32 @@
-# Cold-flow test against design CdA
+---
+stage: test
+facts:
+  Gives: Measured CdA of each circuit from a water test, beside the design
+  Known error: Within 0.6 % of the discharge coefficients of a published water test
+  Not covered: UNVALIDATED for carrying a water value over to the hot propellant
+  Command line: "`bsep coldflow`"
+  Code: "`bsep_sim/injector/cold_flow.py`, tests in `tests/test_injector_cold_flow.py`"
+moved:
+  how-it-is-worked-out: [the-reduction]
+  compare-with-the-design: [against-the-design]
+---
+# Reduce a cold-flow test
 
-**Code:** `bsep_sim/injector/cold_flow.py`. **Tests:** `tests/test_injector_cold_flow.py`.
+Before the first fire you flow water through the injector and measure flow and pressure. This tool takes off the zero reading and the loss in the line, and gives the CdA of each circuit beside the design. Use it on the Cold-flow test card of the [Injector stage](../guide/injector.md) or from the command line.
 
-**Status:** the reduction is checked by hand and against published water-flow data. Using a water CdA for the hot propellant is UNVALIDATED.
+## Run it
 
-It turns the points of a cold-flow test into the measured CdA of each circuit and sets it beside the design. It runs as `bsep coldflow`, as the server task `cold_flow_reduction` and in the Cold-flow test card of the Injector page.
+1. Read the sensors with no flow. These are the `zero` rows.
+2. Flow water with the injector taken off. These are the `line` rows.
+3. Flow each circuit at several pressures. These are the `test` rows.
+4. Put the readings in a table and run
 
-```
-bsep coldflow configs/demo_3kN_40bar.yaml points.csv --fluid WATER --source "water flow 1" --write-config measured.yaml
-```
+    ```bash
+    bsep coldflow configs/demo_3kN_40bar.yaml points.csv --fluid WATER --source "water flow 1"
+    ```
 
 <a id="the-table"></a>
 ## The table
-
-A CSV with a header. Lines that start with `#` are comments. Empty rows and trailing commas from a spreadsheet are skipped. A reading outside the possible range, such as a gauge pressure below −1.02 bar or a negative tare, is refused with its line number.
 
 ```
 circuit,kind,p_up_bar,mdot_kg_s,T_C
@@ -27,43 +40,66 @@ fuel,test,12.55,0.87,20
 | Column | Meaning |
 |---|---|
 | `circuit` | `ox` or `fuel` |
-| `kind` | `zero`: no flow. `line`: flow with the injector taken off. `test`: flow through the injector |
-| `p_up_bar`, `p_down_bar` | pressure readings before and after the injector, gauge. Without the second one the outlet is the room |
-| `mdot_kg_s` | flow meter reading, or instead: |
-| `mass_kg`, `tare_kg`, `time_s` | weighed catch, the empty vessel and the time |
-| `T_C` | fluid temperature, 20 °C when left out |
-| `thrust_N` | thrust channel, optional |
-| `u_mdot_kg_s`, `u_mass_kg`, `u_time_s`, `u_p_bar` | instrument uncertainties, optional |
+| `kind` | `zero`, `line` or `test` |
+| `p_up_bar`, `p_down_bar` | gauge pressure before and after the injector. Without the second the water runs into the open |
+| `mdot_kg_s` | flow, or the next three in its place |
+| `mass_kg`, `tare_kg`, `time_s` | weight of the full and the empty vessel, and the time |
+| `T_C` | temperature, 20 °C if left out |
+| `thrust_N` | reading of the thrust sensor, if you want to see the load from the pipes |
+| `u_mdot_kg_s`, `u_mass_kg`, `u_time_s`, `u_p_bar` | uncertainty of each instrument, if you know it |
 
-## The reduction
+A line that starts with `#` is a note. A reading that is impossible is refused with its line number.
 
-- **Zero reading.** The mean of the `zero` rows of a circuit is taken off its pressure and thrust readings.
-- **Line loss.** The `line` rows give K in Δp = K ṁ²/ρ by least squares. That loss is taken off each test point at its own flow. Without line rows the loss stays in the result, and a flag says so.
-- **CdA** of one point is ṁ / √(2ρΔp). The value used is the least-squares line through the origin of ṁ against √(2ρΔp), which gives points at higher flow more weight.
-- **Scatter** is the standard deviation of the points' CdA. It is no uncertainty of the result.
-- **Instrument part.** With instrument uncertainties in the table each point shows √((u_ṁ/ṁ)² + (u_Δp/2Δp)²). A catch with a tare counts as two weighings, and two pressure sensors as two readings. Nothing is assumed when they are left out.
-- **Leftover offset.** With three or more points over a range of pressures, a line of ṁ²/2ρ against Δp shows a pressure offset that the zero rows did not remove. Above 2 % of the lowest pressure drop a flag asks for a check.
-- **Thrust reading.** The change of the thrust channel during cold flow shows loads from the feed lines. It is reported only and corrects nothing.
+## How it is worked out
 
-## Against the design
+The line loss is \(K \dot m^2 / \rho\), with \(K\) fitted to the `line` rows. The CdA is the slope of the best line through zero.
 
-- Design CdA = design flow / √(2ρΔp) at the propellant's density and the feed block's pressure drop.
-- The measured CdA gives the pressure drop at the design flow, and the change of O/F at the design pressure drops when both circuits were tested.
-- The discharge coefficient is the measured CdA over the flow area of the sized or external injector: πR_n² of swirl nozzles, the hole, slot or annulus area otherwise.
-- **Use in the design:** the button on the page and `--write-config` put the measured coefficients in `injector.external`, or in `orifice_injector.cd_ox` and `cd_fuel`. All later results then use them. The JSON file also has an `as_built` block for the hardware file.
-- **When it is refused:** a measured CdA below 0.5 or above 2 times the design, a possible swap of the two circuits, a coefficient above 1, and any cold-flow coefficient for N2O. The largest held error of the swirl model is 27 % in the discharge coefficient, so a real test lies well inside a factor of 2. The usual slips lie outside it: pounds for kilograms give 2.2, psi for bar gives 3.8. To use the values all the same, give a reason in the card or with `--accept "reason"`. The reason is kept in the source text of the design.
-- **Swapped circuits:** an error that both circuits share, such as a meter that reads 5 % low, cancels when the two ratios are divided. The result is 1 for the right labels and the square of the design ratio for swapped ones. Past the design ratio itself a swap is the closer explanation, and it is named. When the two design CdA values are the same within 2 % a swap cannot be seen, and the result reads NOT CHECKED.
-- A coefficient measured earlier on the other circuit keeps its own source and fluid.
-- N2O flashes in the hole. A cold-flow CdA in another fluid is shown, without a pressure drop for N2O.
+\[
+\dot m = C_d A \sqrt{2 \rho \, \Delta p} \tag{1}
+\]
 
-## Checks
+| Result | Meaning |
+|---|---|
+| CdA | slope of Eq. (1) in m², where \(\dot m\) is the flow in kg/s, \(\rho\) the density in kg/m³ and \(\Delta p\) the pressure drop in Pa |
+| Scatter | standard deviation of the points. It is no uncertainty of the result |
+| Instrument part | \(\sqrt{(u_{\dot m} / \dot m)^2 + (u_{\Delta p} / 2 \Delta p)^2}\), if you gave the uncertainties |
+| Leftover offset | a note appears if the points do not pass through zero pressure at zero flow |
 
-**Hand check.** Water at 998.2 kg/m³, 0.50 kg/s, sensor 4.23 bar, zero 0.12 bar, line loss 0.25 bar at the same flow: Δp = 3.86 bar and CdA = 0.50 / √(2 × 998.2 × 386 000) = 18.01 mm².
+The table above gives
 
-**Published data.** Kenny et al. 2008 (NTRS 20090001890, Fig. 17) measured the pressure drop of a swirl element at 0.09 kg/s of water for 15 back pressures and give the discharge coefficient. Reducing their pressure drops here gives their coefficients within 0.6 %. The water temperature is not stated, and 20 °C is assumed.
+| Flow | Pressure at the sensor | Line loss | Pressure drop | CdA |
+|---:|---:|---:|---:|---:|
+| 0.50 kg/s | 4.11 bar | 0.25 bar | 3.86 bar | 18.01 mm² |
+| 0.70 kg/s | 8.08 bar | 0.49 bar | 7.59 bar | 17.98 mm² |
+| 0.87 kg/s | 12.43 bar | 0.76 bar | 11.67 bar | 18.02 mm² |
+
+The result is 18.01 mm² against 18.34 mm² in the design, so this injector needs 8.3 bar in place of 8.0 bar.
+
+## Compare with the design
+
+You get the pressure drop at the design flow, and the change of O/F if both circuits were tested. **Use in the design**, or `--write-config`, puts the measured coefficients into the design, and every later result uses them.
+
+A result is refused in these cases, because each one usually means a slip.
+
+- The CdA is below half or above twice the design. Pounds for kilograms gives 2.2, and psi for bar gives 3.8.
+- The two circuits may be swapped. An error that both share, such as a meter that reads 5 % low, cancels when one ratio is divided by the other. The quotient is 1 for the right labels and the square of the design ratio for swapped ones, and past the design ratio itself a swap is the closer explanation. When the two design CdA values are within 2 % of each other a swap cannot be seen, and the result reads **NOT CHECKED**.
+- The discharge coefficient is above 1.
+- The propellant is nitrous oxide, which boils in the hole.
+
+If you are sure, give the reason with `--accept "reason"`. It is kept in the design.
+
+## Verification
+
+**By hand.** Water at 998.2 kg/m³ and 0.50 kg/s. The pressure drop is \(4.23 - 0.12 - 0.25 = 3.86\) bar and the CdA is \(0.50 / \sqrt{2 \times 998.2 \times 386{,}000} = 18.01\) mm².
+
+**Published data.** [@kenny2008effect] measured a swirl element on water at 15 back pressures. Reducing their pressure drops gives their discharge coefficients within 0.6 %. The temperature of the water is not stated, and 20 °C was assumed.
 
 ## Limits
 
-- The effects of Reynolds number, back pressure and cavitation between cold flow and hot fire are not corrected. In Kenny's data the discharge coefficient rises by 4 % from 1 bar to 48 bar of back pressure.
-- For round holes in water a flag shows when the cavitation number is below 2.6, where a square-edged hole can cavitate (Nurick 1976). Such a hole passes less in the test than at chamber pressure.
-- AEL files are not read. Reduce them to points first.
+- Nothing is corrected for viscosity, back pressure or cavitation between the water test and the fire. In the published test the discharge coefficient rose by 4 % from 1 to 48 bar of back pressure.
+- A square-edged hole in water can cavitate and then passes less than in the chamber. A note appears when that is possible.
+- Files of the AEL test stand are not read. Take the points from them first.
+
+## References
+
+<!-- references -->

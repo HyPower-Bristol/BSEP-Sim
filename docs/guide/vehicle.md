@@ -1,0 +1,100 @@
+---
+stage: vehicle
+facts:
+  Decides: Airframe, fins, masses, tanks and launch setting
+  Gives: Apogee, speed, dynamic pressure, speed off the rail and static margin
+  Command line: none. Use the app or `bsep_sim.flight` in Python
+  Theory: "[Flight and vehicle](../models/flight.md)"
+---
+# Vehicle
+
+This stage flies a rocket with the engine you designed. It is optional and starts switched off, and the other stages do not depend on it. The flight of a liquid-propellant vehicle is UNVALIDATED, because no flight record with all its inputs is held.
+
+<figure markdown>
+![The Vehicle stage after a flight, with the results, the trajectory and the vehicle inputs](../img/app/vehicle.webp)
+<figcaption>The Vehicle stage after flying the example vehicle with the demo engine.</figcaption>
+</figure>
+
+## Fly a design
+
+1. Press **Switch the vehicle on**. The stage loads an example vehicle with made-up masses.
+2. Press **Take the engine from this design**. Thrust, flow, mixture ratio and exit area are copied from the other stages. Burn time and the position of the nozzle stay as they were.
+3. Change the airframe to yours.
+4. Press **Fly**. The answer takes about five seconds.
+
+The Inputs card at the top right of this stage repeats the inputs of the Combustion stage. The vehicle's own inputs are in the card below it.
+
+## The vehicle
+
+<figure markdown>
+![The example vehicle with its nose, tanks, fins and centre of gravity](../img/diagrams/vehicle.svg){.diagram}
+<figcaption>The example vehicle. Every position is measured from the tip of the nose.</figcaption>
+</figure>
+
+| Group | Inputs | Notes |
+|---|---|---|
+| Body | nose shape and length, radius, body length | One diameter from nose to tail |
+| Fins | number, root and tip chord, span, sweep, thickness | One set |
+| Dry masses | mass, centre of gravity and inertias of each | The example has one for structure, avionics and recovery, and one for the engine |
+| Tanks | outlet position, length, radius, density | The propellant mass follows from flow and burn time. Check that it fits |
+| Engine | thrust at sea level, flow, O/F, burn time, exit area | |
+| Launch | elevation, rail length, wind | A steady wind from one direction |
+
+## Results
+
+<figure markdown>
+![Flight results and the altitude, Mach number and dynamic pressure against time](../img/app/vehicle-flight.webp)
+<figcaption>The flight up to apogee. The kink is engine cut-off.</figcaption>
+</figure>
+
+| Result | What to look for |
+|---|---|
+| Apogee | highest point of the flight |
+| Maximum dynamic pressure | sets the load on the airframe and fins |
+| Speed leaving the rail | the fins need air speed to steer. Compare it with the wind |
+| Static margin at lift-off | distance from the centre of gravity to the centre of pressure, in body diameters. It must be positive |
+
+These flights show how much each input matters. The first row is the example vehicle with the demo engine, burning for 8 s.
+
+| Change | Apogee | Maximum Mach | Rail speed | Static margin |
+|---|---:|---:|---:|---:|
+| **None** | **6,665 m** | **1.40** | **27.1 m/s** | **5.8** |
+| Burn time 6 s | 4,965 m | 1.15 | 28.1 m/s | 6.0 |
+| Burn time 10 s | 8,637 m | 1.62 | 26.2 m/s | 5.7 |
+| 5 kg lighter | 7,256 m | 1.58 | 29.1 m/s | 5.5 |
+| 5 kg heavier | 6,113 m | 1.25 | 25.4 m/s | 6.1 |
+| Body radius 100 mm in place of 76 mm | 5,280 m | 1.24 | 27.1 m/s | 2.9 |
+| Fin span 100 mm in place of 150 mm | 7,080 m | 1.43 | 27.1 m/s | 2.9 |
+| Rail 3 m in place of 6 m | 6,656 m | 1.40 | 19.1 m/s | 5.8 |
+| Elevation 80° in place of 85° | 6,394 m | 1.40 | 27.1 m/s | 5.8 |
+| Wind 6 m/s in place of 3 m/s | 6,597 m | 1.40 | 27.1 m/s | 5.8 |
+
+## How far to trust the flight
+
+- **Centre of pressure.** On a sounding rocket in a wind tunnel the model put it too far aft by up to 7.3 % of the body length below Mach 0.8. The real static margin is then smaller than the one shown.
+- **Near Mach 1.** The fin and body equations do not hold between about Mach 0.8 and 1.2. The model joins the two sides with a straight line there and marks the result.
+- **Not modelled.** Propellant moving in the tanks, drag at the base while the engine burns, roll, and any parachute.
+- **Thrust.** It is taken as steady for the whole burn, with a correction for falling air pressure.
+
+## When a flight fails
+
+### The static margin is small or negative
+
+Make the fins larger or move mass forward. The margin changes during the burn as the tanks empty, so look at the whole flight.
+
+### The rocket leaves the rail too slowly
+
+Lengthen the rail, lighten the vehicle, or raise the thrust. A slow rocket turns into the wind.
+
+## From Python
+
+```python
+from bsep_sim.engine import io
+from bsep_sim.flight.config import FlightConfig, fly
+
+cfg = io.load("configs/flight_example.yaml", FlightConfig)
+trajectory, diagnostics, summary, flags = fly(cfg)
+print(summary["apogee_m"])
+```
+
+The spread of results for uncertain inputs is in [`bsep_sim.flight.dispersion`](../models/flight.md#7-monte-carlo-dispersionpy). A check on fin flutter runs when `fins.shear_modulus_psi` is given.
