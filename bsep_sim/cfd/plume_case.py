@@ -358,23 +358,28 @@ def axis_profiles(folder):
     return np.array(t), x, np.array(rows)
 
 
-def shock_position(x, p, x_exit, p_amb):
-    """x of the first strong compression on the axis behind the exit: the steepest rise of ln p ahead of the first pressure maximum
-    above half the ambient pressure that follows the first minimum. None without one."""
+def shock_position(x, p, x_exit, p_amb, share=0.5):
+    """x of the first main shock on the axis behind the exit, or None. Every rise of the pressure from a minimum to the next maximum is
+    taken. The first one with at least `share` of the largest rise of ln p counts, if that is more than a factor of two, and its place is
+    the steepest point. The weaker rise that a conical nozzle sends to the axis from the end of its throat arc is passed over."""
     use = x > x_exit
     x, q = x[use], np.log(np.maximum(p[use], 1e-6))
-    low = None
-    for i in range(1, len(q) - 1):
-        if low is None:
-            if q[i] <= q[i - 1] and q[i] < q[i + 1]:
-                low = i
-        elif q[i] < q[low]:
+    rises, low = [], 0
+    for i in range(1, len(q)):
+        if q[i] < q[i - 1]:                 # falling: a rise that ended at i - 1 is complete
+            if q[i - 1] > q[low]:
+                rises.append((low, i - 1))
             low = i
-        elif q[i] >= q[i - 1] and q[i] > q[i + 1] and q[i] - q[low] > 0.7:
-            s = np.diff(q[low:i + 1]) / np.diff(x[low:i + 1])
-            k = int(np.argmax(s))
-            return float(0.5 * (x[low + k] + x[low + k + 1]))
-    return None
+    if q[-1] > q[low]:
+        rises.append((low, len(q) - 1))
+    if not rises:
+        return None
+    size = [q[b] - q[a] for a, b in rises]
+    if max(size) < math.log(2):
+        return None
+    a, b = rises[next(i for i, s in enumerate(size) if s >= share * max(size))]
+    k = a + int(np.argmax(np.diff(q[a:b + 1]) / np.diff(x[a:b + 1])))
+    return float(0.5 * (x[k] + x[k + 1]))
 
 
 def exit_integrals(folder, gas, r_exit, cells):

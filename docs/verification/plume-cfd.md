@@ -15,6 +15,8 @@
 
 ## Plan, written before the runs
 
+After the plan and before any result of the demo plume was read, the reading function was corrected as described at the end of this page. The limits are unchanged.
+
 | Case | Condition | Compared with |
 |---|---|---|
 | `jet_sonic_coarse`, `jet_sonic_medium` | air at 300 K, exit Mach number 1.0, exit pressure 9.80 times ambient | l/d = 2.90, Fig 8(a) |
@@ -38,11 +40,23 @@ The length of the first shock cell from the fit of the report (3.62 d and 4.24 d
 
 ## Fast solver against the measured shock position
 
-`bsep_sim.cfd.euler2d` with its plume, conical nozzle of 10 deg, exit Mach number 1.5, air. This was a first look without limits set before.
+`bsep_sim.cfd.euler2d` with its plume, conical nozzle of 10 deg, exit Mach number 1.5, air. No limits were set before this comparison.
 
-| Exit pressure over ambient | Measured l/d | `fast` quality | `fine` quality |
-|---|---|---|---|
-| 2.68 | 1.86 | 1.89 (+1.4 %) | 0.84 (−55 %) |
-| 3.46 | 2.15 | 2.02 (−6.0 %) | 0.84 (−61 %) |
+| Exit pressure over ambient | Measured l/d | `fast` | `fine` | OpenFOAM, 48 cells across the exit |
+|---|---|---|---|---|
+| 2.68 | 1.86 | 1.86 to 1.89 (+0.2 to +1.3 %) | 1.87 (+0.3 %) | 1.90 (+2.3 %) |
+| 3.46 | 2.15 | 1.98 to 2.05 (−8.1 to −4.9 %) | 2.16 (+0.7 %) | not run |
 
-At `fast` quality the first shock is within about 6 %. At `fine` quality the plume is wrong: the first compression on the axis sits at 0.84 d for both pressures. All four carry the flag `PLUME_NOT_STEADY`. The plume of the fast solver stays indicative and should be used at `fast` quality only.
+The `fast` values are three states of the iteration, taken after different numbers of steps, because the plume does not settle. `fine` is one state. The reading error of the two measured points is about ±0.05, or 2.5 %. `fine` is the better setting for the shock position.
+
+**Correction.** The first version of this page, and the report made with it, said that `fine` puts the first shock at 0.84 d and is wrong by more than half. That was a fault of the reading function `shock_position` and the solver was right. There are two pressure rises on the axis. A weak one at 0.84 d belongs to the internal shock of a conical nozzle: it starts where the throat arc meets the cone (x/d = −0.21), runs in a straight line to the axis, and is present in all three solutions, as a factor of 1.17 at `fast`, 2.05 at `fine` and 1.15 in the OpenFOAM time average, at 0.82, 0.84 and 0.87 d. The normal shock is the rise by a factor of about 15 behind it. The function took the first rise above a factor of two, which only `fine` reached. It now takes the first rise with at least half of the largest rise of ln p. The rule for the free jets gives the same values as before, because a uniform exit flow has no internal shock.
+
+**Flow inside the nozzle at `fine` is not affected by the plume.** JPL 30-15 nozzle:
+
+| | Nozzle only | With plume |
+|---|---|---|
+| Discharge coefficient, air (series value of the reference case 0.99632 at gamma 1.345) | 0.996158 | 0.996165 |
+| Vacuum thrust, N | 2516.01 | 2516.03 |
+| Wall pressure over chamber pressure against 283 measured taps, rms difference | 0.00771 | 0.00779 |
+
+The recorded value of the reference case in `data/verification/euler2d/jpl_summary.csv` is 0.00771.

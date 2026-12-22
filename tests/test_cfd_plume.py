@@ -90,6 +90,16 @@ def test_shock_position():
     assert pc.shock_position(x, wave, 0.0, 1e5) is None
 
 
+def test_the_weak_internal_shock_is_passed_over():
+    """A conical nozzle sends a compression from the end of its throat arc to the axis ahead of the normal shock: here a factor of 2.1
+    at 0.84 d, then the main shock, a factor of 15, at 1.9 d."""
+    x = np.linspace(0.02, 5.98, 150)
+    p = 1e5 * np.interp(x, [0, 0.8, 0.88, 1.88, 1.94, 3, 6], [3.8, 0.5, 1.05, 0.1, 1.5, 1.8, 1.0])
+    assert pc.shock_position(x, p, 0.0, 1e5) == pytest.approx(1.91, abs=0.04)
+    p = 1e5 * np.interp(x, [0, 0.8, 0.88, 6], [3.8, 0.35, 1.05, 0.9])        # with nothing stronger behind it, it is the first shock
+    assert pc.shock_position(x, p, 0.0, 1e5) == pytest.approx(0.84, abs=0.04)
+
+
 def run_folder(tmp_path, case, state="finished", at=lambda t: 2.9, bad=None, times=60):
     d = of.write_case(case, tmp_path)
     m = case.meta
