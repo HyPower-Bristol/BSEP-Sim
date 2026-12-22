@@ -1,9 +1,11 @@
 # Copyright (C) 2026 the BSEP-Sim authors (see AUTHORS)
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Read text files that users save themselves."""
+"""Find and read the files that users and configs name."""
 from __future__ import annotations
 
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def read_user_text(path) -> str:
@@ -12,3 +14,10 @@ def read_user_text(path) -> str:
         return Path(path).read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as e:
         raise ValueError(f"{path}: not UTF-8 text (byte {e.start}); save it as UTF-8, in Excel as 'CSV UTF-8'") from e
+
+
+def input_file(path, working_dir=True) -> Path:
+    """Where a file named in a config is read from: an absolute path as it is, then the working directory when the file is
+    there, then the repository root. working_dir False leaves the middle step out. The file itself may be missing."""
+    p = Path(path)
+    return p if p.is_absolute() or (working_dir and p.exists()) else ROOT / p

@@ -77,7 +77,7 @@ The report adds no physics. Each section calls the product function that owns it
 | `code` | Package version, git revision, and `changed`, which is true when tracked code or data differ from that revision. Without a checkout of its own the revision is `no git`. |
 | `data` | SHA-256 over the name and content of every table in `data/extracted`, `data/gas_side` and `data/external`, with the file count. Line endings do not affect it. |
 | `config_sha256`, `config` | SHA-256 of the validated config with every default filled in, and the config itself. |
-| `input_files` | Name and SHA-256 of a ratio table or measured start profile the config points to. |
+| `input_files` | Name and SHA-256 of a ratio table or measured start profile the config points to, found in the same place the model reads it from. |
 | `packages` | Versions of the numerical packages. |
 | `registry` | Status of every verification registry check when the run was written. |
 
