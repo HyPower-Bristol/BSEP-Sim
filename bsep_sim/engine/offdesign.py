@@ -760,7 +760,7 @@ class _Ctx:
         if S.ox_T is not None:
             o.update(ox_T=S.ox_T, ox_p=self.ox_p_cea)
         d["chamber"].update(thrust=None, r_t=hw.r_t)
-        d["structures"], d["transient"], d["injector"] = None, None, None
+        d["structures"], d["transient"], d["injector"], d["injector_face"] = None, None, None, None
         d["losses"] = None
         if S.p_jacket_out is not None:
             dp_inj_f, dp_orif_f = S.p_jacket_out - pc, 0.0
