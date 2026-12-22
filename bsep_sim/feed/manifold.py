@@ -297,6 +297,9 @@ def circuit(res, inlet=True, index=0, K_in=0.5, K_out=1.0, roughness=0.0):
                    mu=float(st.mu), r_wall=float(con.radius(x)) + float(sec[2]) + float(sec[1]) + t_co, K=K_in + K_out, inlet=inlet, roughness=roughness)
 
 
+CFD_GAP = 0.014      # spread of the settled 3-D runs less that of this model at gamma 0, the larger of two constant rings: data/verification/manifold_ring
+
+
 def design(res, spec):
     """Everything the page shows, for a ManifoldShape block."""
     c = circuit(res, spec.ring == "inlet", 0, spec.K_in, spec.K_out, spec.roughness)
@@ -314,6 +317,9 @@ def design(res, spec):
             flags.append(f"MANIFOLD: no ring up to {spec.side_max * 1e3:g} mm meets a {100 * spec.target:g} % spread. The widest gives {100 * w:.1f} %")
     if chosen and chosen["spread"] > spec.target * 1.001:
         flags.append(f"MANIFOLD: the flow spread is {100 * chosen['spread']:.1f} %, above the {100 * spec.target:g} % target")
+    elif chosen and chosen["spread"] + CFD_GAP > spec.target:
+        flags.append(f"NOT CHECKED: the {100 * spec.target:g} % spread is met in this model only. 3-D CFD of two rings gave up to {100 * CFD_GAP:.1f} points more, which would be "
+                     f"{100 * (chosen['spread'] + CFD_GAP):.1f} % here")
     checks = []
     if shape:
         flat = replace(shape, side_end=shape.side_port)
@@ -332,7 +338,7 @@ def design(res, spec):
     flags.append("NOT CHECKED: wall strength, print angle and access for joining")
     flags += ["The two gamma values are bounds on how much speed the channel flow keeps along the ring. They are no uncertainty",
               "Port jets, swirl in the ring and channel to channel heat flow are not modelled: the flow spread is UNVALIDATED",
-              "The one 3-D CFD case of a constant ring gave a 2.3 % spread where this model gives 1.5 %: leave room in the target",
+              "3-D CFD of two constant rings gave spreads of 2.7 and 2.0 % where this model gives 1.4 and 0.6 %",
               "The far end of every channel is taken at one pressure"]
     table = [dict(ports=r["ports"], volume=r["shape"].volume() if r["shape"] else None, side_port=r["shape"].side_port if r["shape"] else None,
                   side_end=r["shape"].side_end if r["shape"] else None, constant_volume=r["constant"].volume() if r["constant"] else None,

@@ -42,7 +42,14 @@ Slowing flow raises the pressure towards the far side of a constant ring. A tape
 | Tapered rings, γ = 1, no friction: p + rho u²/2 is the same at every channel | 0.4 % of rho v² |
 | Smallest ring against a brute-force search of sides | no smaller ring found |
 
-`heat/manifold.py` was compared with 3-D CFD of one constant ring: lowest channel flow 0.984 of the mean in CFD against 0.991 ([results](../verification/manifold-cfd-results.md)). The CFD spread there was 2.3 % and the model gave 1.5 % at γ = 0. No tapered ring has been compared with CFD or a test, so the spread is UNVALIDATED. A target with room to spare is advised.
+Two constant rings were run in 3-D CFD ([results](../verification/manifold-cfd-results.md)). Spread of the channel flows, settled runs on the finer mesh:
+
+| Ring | CFD | This model, γ = 0 | γ = 1 |
+|---|---|---|---|
+| Square ring, 9 channels | 2.7 % | 1.4 % | 0.6 % |
+| Demo engine ring, 24 channels | 2.0 % | 0.6 % | 0.3 % |
+
+The model is too even by up to 1.4 points on both, so the two γ rows do not bound the real spread. The model is not changed to fit. A ring that meets its target by less than 1.4 points is listed as NOT CHECKED, which includes every ring sized for a target of 2 %. No tapered ring has been compared with CFD or a test, so the spread is UNVALIDATED.
 
 ## Limits
 
