@@ -68,3 +68,16 @@ def test_no_label_of_the_app_has_a_unit_written_into_it():
             s = re.sub(r"\b(unit|xlab|ylab): '[^']*'", "", re.sub(r"^\s*(/\*|\*|//).*", "", line))
             bad += [f"{f.name}:{i} {m[0]}" for m in re.finditer(r"<u>(?:mm|µm|bar(?:\((?:abs|g)\))?|kg/s|N|K)</u>|[>'][A-Z][\w ]{2,40}, (?:mm|bar|K|N|kg/s)(?=['<])", s)]
     assert bad == []
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_every_pressure_unit_converts_in_both_directions():
+    """atm as a unit (issue 110). The conversions of core.js, the one place both apps read them from."""
+    core = (JS.parents[1] / "js" / "core.js").read_text(encoding="utf-8")
+    block = core[core.index("const UNITS = {"):core.index("const kdig")].replace("const U = {", "const U = {p: 'bar', t: 'K', l: 'mm', f: 'N', m: 'kg/s'}; const _was = {", 1)
+    js = "const ls = {get: (k, d) => d};" + block + "const o = {}; for (const u of Object.keys(UNITS.p)) { U.p = u; o[u] = [KIND.P.to(101325), KIND.P.from(KIND.P.to(4.1e6)), KIND.P.u()]; } U.p = 'atm'; o.one = KIND.P.from(1); console.log(JSON.stringify(o));"
+    o = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert o["one"] == pytest.approx(101325) and o["atm"][0] == pytest.approx(1.0) and o["bar"][0] == pytest.approx(1.01325) and o["psi"][0] == pytest.approx(14.6959, abs=1e-3)
+    assert all(o[u][1] == pytest.approx(4.1e6) and o[u][2] == u for u in ("bar", "psi", "atm"))
+    chrome = (JS / "chrome.js").read_text(encoding="utf-8")
+    assert "Units: pressure atm" in chrome

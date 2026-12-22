@@ -94,7 +94,7 @@ SEG.sidetab = v => { S.sideTab = v; renderSide(); syncSegs() };
 for (const k of ['p', 't', 'l', 'f', 'm']) SEG['u-' + k] = v => { setUnit(k, v) };
 SEG.den = v => setDensity(v);
 function unitsBox() {
-  return '<div class="card unitsbox"><h2>Units</h2>' + [['p', 'Pressure', [['bar', 'bar'], ['psi', 'psi']]], ['t', 'Temperature', [['K', 'K'], ['C', '°C']]], ['l', 'Length', [['mm', 'mm'], ['in', 'in']]], ['f', 'Force', [['N', 'N'], ['lbf', 'lbf']]], ['m', 'Flow', [['kg/s', 'kg/s'], ['lb/s', 'lb/s']]]]
+  return '<div class="card unitsbox"><h2>Units</h2>' + [['p', 'Pressure', [['bar', 'bar'], ['psi', 'psi'], ['atm', 'atm']]], ['t', 'Temperature', [['K', 'K'], ['C', '°C']]], ['l', 'Length', [['mm', 'mm'], ['in', 'in']]], ['f', 'Force', [['N', 'N'], ['lbf', 'lbf']]], ['m', 'Flow', [['kg/s', 'kg/s'], ['lb/s', 'lb/s']]]]
     .map(([k, l, o]) => '<div class="pr"><span>' + l + '</span>' + segHTML('u-' + k, o, U[k]) + '</div>').join('') + '</div>'
 }
 function saveNavOpen() { ls.set('navOpen', JSON.stringify(S.navOpen)) }
@@ -354,7 +354,7 @@ $('modal').onclick = e => { if (e.target === $('modal') || e.target.closest('[da
 let popFrom = null;
 function popOpen(kind, btn) {
   popFrom = btn; const p = $('pop'); if (!p.hidden && p.dataset.kind === kind) { popClose(); return } p.dataset.kind = kind;
-  p.innerHTML = kind === 'units' ? '<h2>Units</h2>' + [['p', 'Pressure', [['bar', 'bar'], ['psi', 'psi']]], ['t', 'Temperature', [['K', 'K'], ['C', '\u00b0C']]], ['l', 'Length', [['mm', 'mm'], ['in', 'in']]], ['f', 'Force', [['N', 'N'], ['lbf', 'lbf']]], ['m', 'Flow', [['kg/s', 'kg/s'], ['lb/s', 'lb/s']]]].map(([k, l, o]) => '<div class="pr"><span>' + l + '</span>' + segHTML('u-' + k, o, U[k]) + '</div>').join('')
+  p.innerHTML = kind === 'units' ? '<h2>Units</h2>' + [['p', 'Pressure', [['bar', 'bar'], ['psi', 'psi'], ['atm', 'atm']]], ['t', 'Temperature', [['K', 'K'], ['C', '\u00b0C']]], ['l', 'Length', [['mm', 'mm'], ['in', 'in']]], ['f', 'Force', [['N', 'N'], ['lbf', 'lbf']]], ['m', 'Flow', [['kg/s', 'kg/s'], ['lb/s', 'lb/s']]]].map(([k, l, o]) => '<div class="pr"><span>' + l + '</span>' + segHTML('u-' + k, o, U[k]) + '</div>').join('')
     : '<h2>View</h2><div class="pr"><label for="scheme">Colours</label><select class="cmenu" id="scheme" aria-label="Colour scheme">' + THEME.schemes.map(x => '<option value="' + x[0] + '"' + (x[0] === document.documentElement.dataset.scheme ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div><div class="pr"><span>Density</span>' + segHTML('den', [['comfortable', 'Comfortable'], ['compact', 'Compact']], document.documentElement.dataset.density) + '</div>';
   const r = btn.getBoundingClientRect(); p.style.setProperty('--px', Math.max(8, Math.min(innerWidth - 330, r.right - 320)) + 'px'); p.style.setProperty('--py', r.bottom + 6 + 'px'); p.hidden = false; syncSegs(); const f = p.querySelector('select,button'); f && f.focus()
 }

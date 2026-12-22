@@ -69,7 +69,7 @@ const CAE = window.CAE = {};
   const CONV = { mm: ['Lmm', 1e-3, 1], 'µm': ['Lum', 1e-6, 1], bar: ['P', 1e5, -1], 'kg/s': ['M', 1, 0], N: ['F', 1, 0] };
   C.conv = unit => {
     const m = /^(mm|µm|bar|kg\/s|N)(\((?:abs|g)\))?$/.exec(unit || ''); if (!m) return null; const [k, si, d] = CONV[m[1]], u = ku(k); if (u === m[1]) return null;
-    return { u: u + (m[2] || ''), f: v => KIND[k].to(v * si), dp: n => Math.max(0, n + d) };
+    return { u: u + (m[2] || ''), f: v => KIND[k].to(v * si), dp: n => Math.max(0, n + (u === 'atm' ? 0 : d)) };
   };
   const valueText = (v, dp, unit) => { const c = C.conv(unit); return c && isNum(v) ? fmt(c.f(v), c.dp(dp)) + ' ' + c.u : fmt(v, dp) + ' ' + unit; };
   C.valueText = valueText; C.unitForms = [];      /* functions that draw a form with typed values again after a change of units (main.js) */
