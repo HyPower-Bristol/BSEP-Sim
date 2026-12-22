@@ -16,6 +16,7 @@ def add_cli(sub):
     p.add_argument("--no-march", action="store_true", help="budget and sizes only")
     p.add_argument("--transient", choices=("start", "stop", "both"), default=None, help="also run the start or stop with pressure waves in the lines "
                    "(docs/models/feed-transient.md)")
+    p.add_argument("--sequence", action="store_true", help="also plan the test order: purge, chill-down, start, stop and purge (docs/models/sequence.md)")
     p.add_argument("--gas-model", choices=("adiabatic", "isothermal"), default=None, help="override the heat-exchange limit of the gas")
     p.add_argument("-o", "--out", default=None, help="folder for feed.json and feed_burn.csv (default runs/<name>_feed)")
 
@@ -126,6 +127,16 @@ def cli_main(a, cfg):
             flags += r.flags
             _write_csv(out / f"feed_{w}.csv", [dict(t_s=float(t), **{k: float(v[i]) for k, v in r.series.items()}) for i, t in enumerate(r.t)])
             data[w] = dict(t=r.t, series=r.series, summary=r.summary, checks=r.checks)
+    if a.sequence:
+        from bsep_sim.feed import sequence
+        o = data["sequence"] = sequence.plan(res, fs, cfg.igniter)
+        print("\nsequence, s from the start command:")
+        _table([dict(start=e["start"], end=e["end"], side=e["side"], event=e["name"] + (" (lower bound)" if e.get("bound") else "")) for e in o["events"]])
+        if o["chill"]:
+            c = o["chill"]
+            print(f"chill-down: at least {c['time_min']:.1f} s and {c['use_min']:.2f} to {c['use_max']:.2f} kg of LOx for {c['heat'] / 1e3:.0f} kJ in the metal")
+        _table(o["checks"], ["quantity", "sim", "hand", "ratio", "method"])
+        flags += o["flags"]
     _flags(list(dict.fromkeys(flags)))
     (out / "feed.json").write_text(json.dumps(data, indent=1, default=_json_default), encoding="utf-8")
     print(f"\nwritten to {out}")

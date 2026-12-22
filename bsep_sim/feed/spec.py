@@ -217,6 +217,42 @@ class ManifoldShape(_M):
         return self
 
 
+class Metal(_M):
+    """A lump of metal that the chill-down has to cool: a valve body, a filter housing or a manifold."""
+    name: str = ""
+    at: int = Field(ge=0, description="index of the line part it sits at")
+    mass: float = Field(gt=0, description="kg")
+    material: Literal["SS304", "AL6061"] = "SS304"
+
+
+class Chill(_M):
+    """Chill-down of the oxidiser line with its own liquid, boiled off through a vent."""
+    p: float = Field(gt=0, description="line pressure while it chills, Pa abs")
+    vent_cda: float = Field(gt=0, description="effective area the gas leaves through, m2")
+    past_valve: bool = Field(False, description="false: up to the main valve, with a bleed there. true: the whole line, gas leaves through the engine")
+    wall: float | None = Field(None, gt=0, description="wall of the pipes that hold no wall thickness of their own, m")
+    material: Literal["SS304", "AL6061"] = Field("SS304", description="material of the pipes")
+    metal: list[Metal] = Field(default_factory=list)
+    T_start: float = Field(293.15, gt=100, lt=350, description="temperature of the metal before the chill, K")
+    time: float | None = Field(None, gt=0, description="planned chill time, s (None: only the lower bound is known, and the chill is reported as not checked)")
+
+
+class Purge(_M):
+    p: float = Field(gt=0, description="purge supply pressure, Pa abs")
+    cda: float = Field(gt=0, description="effective area of the purge line, m2")
+    T: float = Field(293.15, gt=0, description="K")
+    volumes: float = Field(gt=0, description="volumes of gas passed before the start and after the liquid is out")
+
+
+class Sequence(_M):
+    """Order of a test around the start block. Times count from the start command. docs/models/sequence.md"""
+    chill: Chill | None = None
+    purge_fuel: Purge | None = None
+    purge_ox: Purge | None = None
+    hold: float = Field(ge=0, description="wait between the end of the chill and purge and the start command, s")
+    burn: float = Field(gt=0, description="start command to stop command, s")
+
+
 class FeedSystem(_M):
     fuel: Side
     ox: Side
@@ -225,5 +261,6 @@ class FeedSystem(_M):
     gas_model: Literal["adiabatic", "isothermal"] = Field("adiabatic", description="heat exchange of the stored and tank gas: none, or "
                                                           "enough to hold the start temperature. The real case lies between")
     start: Start | None = Field(None, description="valve times for the start and stop transients")
+    sequence: Sequence | None = Field(None, description="purge, chill-down, start and shutdown order")
     trapped: list[Trapped] = Field(default_factory=list, description="segments that can be shut in full of liquid")
     accel: float = Field(9.80665, ge=0, description="acceleration along the thrust axis, m/s2")

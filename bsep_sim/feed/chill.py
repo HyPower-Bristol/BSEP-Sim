@@ -71,20 +71,31 @@ class Liquid:
 
 # --- gas flow ahead of the front ------------------------------------------------------------------------------------------------
 
-def _mach(mdot, A, p0, R, T):
-    """Subsonic Mach number of the flow, or None when the section is choked."""
-    k = K_GAS
-    w = mdot * math.sqrt(R * T / k) / (A * p0)
+def _bisect(f, lo, hi, n=46):
+    """Root of an increasing f."""
+    for _ in range(n):
+        mid = 0.5 * (lo + hi)
+        if f(mid) < 0:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
 
-    def f(M):
-        return M * (1.0 + 0.5 * (k - 1.0) * M * M) ** (-(k + 1.0) / (2.0 * (k - 1.0))) - w
-    if f(1.0) < 0:
-        return None
-    return brentq(f, 0.0, 1.0, xtol=1e-12) if w > 0 else 0.0
+
+def _w(M):
+    """mdot sqrt(R T / k) / (A p0) at the Mach number M."""
+    return M * (1.0 + 0.5 * (K_GAS - 1.0) * M * M) ** (-(K_GAS + 1.0) / (2.0 * (K_GAS - 1.0)))
+
+
+def _fanno(M):
+    """f L* / D left to the choked end."""
+    k, M2 = K_GAS, M * M
+    return (1.0 - M2) / (k * M2) + (k + 1.0) / (2.0 * k) * math.log((k + 1.0) * M2 / (2.0 + (k - 1.0) * M2))
 
 
 def _p0_out(mdot, p, path, R, T):
-    """Total pressure after the path [(area, loss coefficient f L / D or K)], entered at the static pressure p. None when it chokes inside."""
+    """Total pressure after the path [(area, loss coefficient f L / D or K)], entered at the static pressure p. None when it chokes inside.
+    Every loss is adiabatic pipe flow (Fanno) in its own area. Between areas the total pressure is kept."""
     k, p0 = K_GAS, None
     for A, loss in path:
         if p0 is None:
@@ -92,17 +103,18 @@ def _p0_out(mdot, p, path, R, T):
             M2 = (-1.0 + math.sqrt(1.0 + 2.0 * (k - 1.0) * m * m)) / (k - 1.0)      # M sqrt(1 + (k-1)/2 M^2) = m
             if M2 >= 1.0:
                 return None
-            p0 = p * (1.0 + 0.5 * (k - 1.0) * M2) ** (k / (k - 1.0))
-        n = max(4, min(400, int(4 * loss) + 1))
-        for _ in range(n):                              # dp0 / p0 = -k M^2 / 2 per unit of f x / D
-            M = _mach(mdot, A, p0, R, T)
-            if M is None:
+            M, p0 = math.sqrt(M2), p * (1.0 + 0.5 * (k - 1.0) * M2) ** (k / (k - 1.0))
+        else:
+            w = mdot * math.sqrt(R * T / k) / (A * p0)
+            if w >= _w(1.0):
                 return None
-            mid = p0 * math.exp(-0.25 * k * M * M * loss / n)
-            M = _mach(mdot, A, mid, R, T)
-            if M is None:
+            M = _bisect(lambda x: _w(x) - w, 0.0, 1.0)
+        if loss > 0:
+            left = _fanno(M) - loss
+            if left <= 0:
                 return None
-            p0 *= math.exp(-0.5 * k * M * M * loss / n)
+            M2 = _bisect(lambda x: left - _fanno(x), M, 1.0)
+            p0 *= _w(M) / _w(M2)
     return p0
 
 
@@ -168,3 +180,49 @@ def front(pieces, liq: Liquid, cda, p_out, steps=25):
             gas += boil
         rows.append(dict(name=q.name, time=t - t0, gas=gas - g0, heat=q.heat_m * q.length + q.lump))
     return dict(time=t, gas=gas, rows=rows)
+
+
+def pieces(side, spec, main_valve, liq: Liquid):
+    """The line up to the main valve, or all of it, as chill pieces with the heat of its metal."""
+    from bsep_sim.feed import losses as L
+    end = len(side.line) if spec.past_valve else main_valve + 1
+    lumps, out, d = {}, [], None
+    for m in spec.metal:
+        if m.at >= end:
+            raise ValueError(f"the metal '{m.name}' sits at part {m.at}, outside the {end} parts that are chilled")
+        lumps[m.at] = lumps.get(m.at, 0.0) + m.mass * metal_heat(m.material, liq.T0, liq.T_sat)
+    d = next((p.d for p in side.line if p.kind == "pipe"), None)
+    if d is None:
+        raise ValueError("the chill-down needs a pipe in the line")
+    for i, p in enumerate(side.line[:end]):
+        name, lump = L.describe(p), lumps.get(i, 0.0)
+        if p.kind == "pipe":
+            wall = p.wall or spec.wall
+            if wall is None:
+                raise ValueError(f"no wall thickness is entered for {name}: the chill-down needs its metal")
+            d, rho_w = p.d, DENSITY[spec.material]
+            aw = math.pi * wall * (p.d + wall)
+            heat = rho_w * aw * metal_heat(spec.material, liq.T0, liq.T_sat)
+            f = L.colebrook(1e5, p.roughness / p.d)                # gas ahead of the front. The time hardly depends on it
+            out.append(Piece(name, d, p.length, wall, f, 0.0, lump, heat))
+        elif lump or p.kind in ("fitting", "valve"):
+            K = L.K_FITTING[p.type] * p.count if p.kind == "fitting" else L.valve_K(p.type, p.opening) if p.kind == "valve" else 0.0
+            out.append(Piece(name, d, 0.0, 0.0, 0.02, K, lump, 0.0))
+    return out
+
+
+DENSITY = {"SS304": 7900.0, "AL6061": 2700.0}          # kg/m3 at room temperature, handbook values
+
+
+def chill(side, spec, name, T_in, main_valve, p_amb):
+    """Lower bound on the chill time and the bounds on the liquid it uses.
+
+    Gas that leaves warm takes up the most heat, so it needs the least liquid. Gas that leaves at the boiling point needs the most."""
+    liq = Liquid(name, spec.p, T_in, spec.T_start)
+    line = pieces(side, spec, main_valve, liq)
+    r = front(line, liq, spec.vent_cda, p_amb)
+    heat = sum(x["heat"] for x in r["rows"])
+    fill = sum(math.pi / 4 * q.d ** 2 * q.length for q in line) * liq.rho
+    length, d = sum(q.length for q in line), max(q.d for q in line if q.length)
+    return dict(time_min=r["time"], heat=heat, fill=fill, use_min=heat / (liq.warm + liq.sub) + fill, use_max=heat / (liq.latent + liq.sub) + fill, L_over_D=length / d,
+                rows=r["rows"], T_sat=liq.T_sat, p=spec.p)

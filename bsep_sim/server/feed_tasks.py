@@ -7,6 +7,7 @@
   feed_burn     tank and bottle pressures, flows, Pc and O/F over the burn: params {burn_s?, steps?}
   feed_transient  start or stop with pressure waves in the lines: params {what: start | stop}
   feed_trapped    liquid shut in between closed valves: pressure against temperature, time to the limit, relief area
+  feed_sequence   purge, chill-down, start, stop and purge against time (sequence block)
   manifold_shape  smallest jacket ring manifold that keeps the channel flows even (manifold_shape block, or its defaults)
 The feed tasks except feed_example work on the config's feed_system block.
 """
@@ -81,6 +82,19 @@ def feed_trapped(cfg, p, ctx):
     return dict(task="feed_trapped", segments=trapped.assess_all(cfg, _system(cfg)))
 
 
+def feed_sequence(cfg, p, ctx):
+    from bsep_sim.feed import sequence
+    fs = _system(cfg)
+    ctx.progress(0.02, "cooling march")
+    ctx.own_progress()
+    res = compute.analyse_cooled(cfg)[0]
+
+    def say(f, m):
+        ctx.check()
+        ctx.progress(f, m)
+    return dict(task="feed_sequence", **sequence.plan(res, fs, cfg.igniter, progress=say))
+
+
 def manifold_shape(cfg, p, ctx):
     from bsep_sim.feed import manifold
     from bsep_sim.feed.spec import ManifoldShape
@@ -90,8 +104,9 @@ def manifold_shape(cfg, p, ctx):
     return dict(task="manifold_shape", **manifold.design(res, cfg.manifold_shape or ManifoldShape()))
 
 
-TASKS = dict(manifold_shape=manifold_shape, feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)
-DESCRIPTIONS = dict(manifold_shape="smallest jacket ring manifold that keeps the channel flows even",
+TASKS = dict(feed_sequence=feed_sequence, manifold_shape=manifold_shape, feed_transient=feed_transient, feed_trapped=feed_trapped, feed_example=feed_example, feed_system=feed_system, feed_burn=feed_burn)
+DESCRIPTIONS = dict(feed_sequence="order and times of a test: purge, chill-down, start, burn, stop and purge",
+                    manifold_shape="smallest jacket ring manifold that keeps the channel flows even",
                     feed_transient="start or stop of the engine with pressure waves in the feed lines",
                     feed_trapped="liquid shut in a line: pressure rise and relief",
                     feed_example="made-up feed system of the demo engine, a starting point",
