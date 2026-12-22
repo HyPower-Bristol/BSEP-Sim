@@ -12,6 +12,8 @@ const WIKIMAP = {
   'axial': ['models/heat-survival-screens/#h19-axial-conduction-at-the-throat-screen', 'Axial conduction in the liner at the throat, as a screen.'],
   'ipa-decomp': ['models/heat-survival-screens/#h13-ipa-decomposition-exposure', 'IPA decomposition exposure along the jacket.'],
   'screens': ['models/heat-survival-screens/', 'The optional survival screens: blocked channel, axial conduction, coating, IPA decomposition.'],
+  'coolant-range': ['models/regen-cooling/#coolant-reynolds-number', 'The coolant correlation is for turbulent flow. Below its range the coolant side is not checked.'],
+  'wall-section': ['models/heat-wall-section/#model', 'Hot-wall temperature from 2-D conduction in the wall section, beside the 1-D march.'],
   'wall-temp': ['models/regen-cooling/#march', 'Hot-wall temperature along the engine, from the cooling march.'],
   'wall-limit': ['models/structures-chamber/', 'The hot-wall limit: where the held strength data end.'],
   'silica': ['models/heat-survival-screens/', 'The silica layer and its effect on the hot-wall temperature. UNVALIDATED.'],

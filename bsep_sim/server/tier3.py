@@ -56,8 +56,8 @@ def _need_cooling(cfg):
 # --- wall sections, whole-engine and gas-flow heatmaps, 3-D surface -----------------------------------------------------
 def wall2d(cfg, p, ctx):
     """2-D conduction (and elastic stress for IN718) in the wall at one or more stations: the half-cell mesh, nodal
-    temperature and von Mises stress, the four screen points. Planar cell, rectangular channel (docs/verification/
-    wall-2d-conduction.md)."""
+    temperature and von Mises stress, the four screen points. Ring section, rectangular channel (docs/models/heat-wall-section.md). The
+    stress is solved on the unrolled section with the temperatures of the ring."""
     _need_cooling(cfg)
     res = _res(cfg, ctx)
     st = res.regen.arrays()
@@ -75,7 +75,7 @@ def wall2d(cfg, p, ctx):
         hc, Tb, pc = float(st["h_c"][i]), float(st["T_b"][i]), float(st["p"][i])
         s = cfg.structures
         closeout = s.closeout_thickness if s is not None and s.closeout_thickness else w2.CLOSEOUT
-        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout)
+        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, r)
         try:
             stress = prep._stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st)
         except NoData as e:
@@ -87,7 +87,7 @@ def wall2d(cfg, p, ctx):
                         fe=fe, points=prep.points_table(m, T, stress, w, t),
                         mesh=dict(x_mm=m.p[0] * 1e3, depth_mm=m.p[1] * 1e3, triangles=tri, T=T,
                                   vm_MPa=None if stress is None else stress["vm"],
-                                  note="half cell about the channel centre line (x = 0), mirror for the full cell; hot gas at depth 0"),
+                                  note="half cell about the channel centre line (x = 0), mirror for the full cell; hot gas at depth 0. Conduction is solved on the ring and drawn unrolled, x = arc at the channel floor"),
                         outline_mm=prep.channel_outline(w, h, cfg.cooling[0].roof_gable_deg, cfg.cooling[0].corner_fillet,
                                                          roof=(res.channels.apex(x, h), res.channels.roof_facets(x)[2] * h))
                         if prep.printed_differs(cfg.cooling[0]) else None))
@@ -686,10 +686,11 @@ def study_payload(r, name=None, mtime=None):
         for rec in recs:     # a design above melting is never feasible, whatever limits the study carried (older saved studies had none)
             top = max((rec[c] for c in wall_cols if isinstance(rec.get(c), (int, float))), default=None)
             if rec.get("feasible") and top is not None and top > md[0]:
+                was = "n_not_checked" if rec.get("status") == "not checked" else "n_ok"
+                info[was] = max(0, int(info.get(was, 0)) - 1)
                 rec.update(feasible=False, status="infeasible", reason=f"peak hot wall {top:,.0f} K is above melting ({md[0]:,.0f} K)")
                 melted.add(rec["id"])
         if melted:
-            info["n_ok"] = max(0, int(info.get("n_ok", 0)) - len(melted))
             info["n_infeasible"] = int(info.get("n_infeasible", 0)) + len(melted)
             if best_id is not None and int(best_id) in melted:
                 best_id = None
@@ -743,7 +744,8 @@ def optimise(cfg, p, ctx):
 
     st = Study(sp, workers=1, progress=prog, cancel=lambda: ctx.cancelled())
     r = st.run()
-    return dict(task="optimise", melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
+    wall = [float(c["limit"]) for c in spec.get("constraints") or [] if c.get("metric") == "T_wg_max_K" and c.get("op") == "<=" and c.get("limit") is not None]
+    return dict(task="optimise", wall_note=compute.study_wall_note(spec["base"], min(wall)) if wall else None, melt_guard=guard and dict(guard, source=compute.melting_data(spec["base"].get("liner", "IN718"))[1]), **study_payload(r))
 
 
 def _saved_study_engine(folder):
@@ -869,8 +871,8 @@ def stability(cfg, p, ctx):
     if not out["unconditionally_stable"] and lo <= o.pc <= hi:
         tau = chug.total_lag_matthews(o.pc)
         stable, tc = chug.stable_for_total_lag(g, theta, tau)
-        out["lag"] = dict(tau_ms=tau * 1e3, tau_crit_ms=None if math.isinf(tc) else tc * 1e3, stable=bool(stable),
-                          source="Matthews LOX/ethanol unlike doublet total lag, NASA SP-194 Fig 6.2.2a; measured on a LOx/ethanol doublet")
+        same, about = chug.lag_match(o.oxidizer, o.fuel, o.fuel_water, None if cfg.injector is None else cfg.injector.type)
+        out["lag"] = dict(tau_ms=tau * 1e3, tau_crit_ms=None if math.isinf(tc) else tc * 1e3, stable=bool(stable), applies=same, source=about)
     elif not out["unconditionally_stable"]:
         out["lag"] = None
     xs = [0.05 + 0.01 * i for i in range(0, 61)]
@@ -883,7 +885,7 @@ def stability(cfg, p, ctx):
     D, L = 2 * float(res.contour.r[0]), float(-res.contour.x_injector)
     out["acoustics"] = dict(c=c, D_mm=D * 1e3, L_mm=L * 1e3, modes=acoustics.all_modes(c, D, L),
                             note="gas at the ideal chamber temperature; the length is injector face to throat")
-    out["flags"] = ["screening check: LOx/IPA dead times are not held (stability/chug.py)"]
+    out["flags"] = ["screening check: no dead time is held for LOX/IPA or for a swirl element (stability/chug.py)"]
     return out
 
 
@@ -954,7 +956,7 @@ def fixes(cfg, p, ctx):
         pr = Problem(spec)
     except Exception as e:      # noqa: BLE001 - reported as an input problem
         raise inputs.InputError([dict(path="target", message=str(e)[:400])]) from e
-    start = pr.start()
+    start, notes = pr.start(), []
 
     def ev(over):
         ctx.check()
@@ -963,6 +965,8 @@ def fixes(cfg, p, ctx):
         rec = pr.evaluate(v)
         if rec["status"] != "ok":
             return None
+        if rec.get("not_checked"):
+            notes.append(rec["not_checked"])
         m = rec["metrics"]
         return {k.split("@")[0]: x for k, x in m.items()}
 
@@ -1028,7 +1032,7 @@ def fixes(cfg, p, ctx):
             gm = ev({r["path"]: good})
         r["needed"], r["needed_metric"] = good, (gm or {}).get(metric)
         r["needed_side"] = {k: dict(was=b0.get(k), at=(gm or {}).get(k)) for k in side}
-    return dict(task="fixes", metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
+    return dict(task="fixes", wall_1d_note=f"Hot wall: {compute.ONE_D_NOTE}. The values below just reach the limit." if metric == "T_wg_max_K" and op == "<=" else None, coolant_note=notes[0] if notes else None, wall_note=compute.study_wall_note(dict(liner=cfg.liner), limit) if metric == "T_wg_max_K" and op == "<=" else None, metric=metric, op=op, limit=limit, now=b0[metric], rows=rows, side=side,
                 basis="Each row is a set of full cooling marches (40 stations, tabulated IPA) of this design with that one input changed; nothing is extrapolated.")
 
 

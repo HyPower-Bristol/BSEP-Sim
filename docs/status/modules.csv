@@ -74,6 +74,7 @@ heat/roughness_orientation.py,test_roughness_orientation.py,heat-roughness-orien
 heat/screening.py,test_heat_coolant.py,heat-coolant-oxygen.md,,alpha
 heat/thermocouple.py,test_sim_extra.py,thermocouple.md,,alpha
 heat/transient.py,test_transient.py,transient-regen.md,test:tests/test_transient.py::test_flux_step_matches_slab_series,alpha
+heat/wall_section.py,test_heat_wall_section.py,heat-wall-section.md,test:tests/test_heat_wall_section.py::test_a_channel_as_wide_as_the_pitch_is_the_exact_ring,
 injector/coax_swirl.py,test_injector_coax_swirl.py,injector-coax-swirl.md,test:tests/test_injector_coax_swirl.py::test_sheets_reproduce_the_published_model_lines,
 injector/cold_flow.py,test_injector_cold_flow.py,injector-cold-flow.md,test:tests/test_injector_cold_flow.py::test_published_water_flow_of_a_swirl_element,
 injector/cstar_link.py,test_injector_cstar_link.py,injector-cstar-link.md,test:tests/test_injector_cstar_link.py::test_mixing_efficiency_by_hand,

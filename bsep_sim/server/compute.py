@@ -22,6 +22,7 @@ import numpy as np
 from bsep_sim import quiet
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine.config import EngineConfig
+from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE, section_value
 from bsep_sim.server import inputs, quantities
 from bsep_sim.server.jsonio import clean
 
@@ -130,7 +131,7 @@ SOLIDUS = {"IN718": (1533.0, "IN718 start of melting (solidus 1533 to 1570 K, do
 
 
 # end of the held strength (tensile) data of a liner: a hot-wall limit a new design can start from (kept with its source)
-STRENGTH_END = {"IN718": (T_STRENGTH_END, "end of the held IN718 tensile data")}
+STRENGTH_END = {k: (T_STRENGTH_END, "end of the held IN718 tensile data") for k in ("IN718", "IN718_wrought_Haynes")}
 
 
 def _registry(liner):
@@ -144,8 +145,8 @@ def _registry(liner):
 def strength_end(liner):
     """(K, source) hot-wall limit of a liner material with its basis, or None when none is held (IN718: end of the held tensile data;
     any other condition: the sourced T_wg_limit of its registry entry)."""
-    if str(liner).startswith("IN718"):
-        return STRENGTH_END.get(liner)          # the IN718 entries keep their held tensile-data limit (the Haynes plate has none of its own)
+    if liner in STRENGTH_END:
+        return STRENGTH_END[liner]
     m = _registry(liner)
     return (float(m.T_wg_limit), m.T_wg_limit_basis) if m is not None and m.T_wg_limit is not None else None
 
@@ -156,6 +157,62 @@ def melting_data(liner):
         return SOLIDUS[liner]
     m = _registry(liner)
     return (float(m.T_melt), f"{m.T_melt_kind} ({liner}, bsep_sim.materials.registry)") if m is not None and m.T_melt is not None else None
+
+
+def _family(name):
+    return str(name).split("_")[0]
+
+
+def limit_material(entry):
+    """Material family a typed hot-wall limit was given for: its `material`, else the first liner family named in its source text, else None."""
+    from bsep_sim.engine.config import LINERS
+    if entry.get("material"):
+        return _family(entry["material"])
+    src = str(entry.get("source") or "")
+    return next((f for f in dict.fromkeys(_family(n) for n in LINERS) if f in src), None)
+
+
+def held_wall_limit(liner):
+    """(K, basis) of the hot-wall limit in the material registry, or None when none is held."""
+    m = _registry(liner)
+    return None if m is None or m.T_wg_limit is None else (float(m.T_wg_limit), m.T_wg_limit_basis)
+
+
+def typed_wall_limit(cfg):
+    """The design's own `limits.T_wg_max` against its liner: (use it, reason when it is not used). One rule: the design's own limit applies when it is
+    stricter than the limit held for the liner, else the held one applies. With nothing held for the liner, the own limit applies only if it was given for
+    that material. An entry that names no material counts as one for IN718, the default liner."""
+    e = (getattr(cfg, "limits", None) or {}).get("T_wg_max")
+    if not isinstance(e, dict) or e.get("max") is None:
+        return True, None
+    liner = getattr(cfg, "liner", None)
+    owner, held = limit_material(e), held_wall_limit(liner)
+    if held:
+        if e["max"] <= held[0]:
+            return True, None
+        return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner}, not to {liner}" if owner and owner != _family(liner) else f"is above the {held[0]:g} K held for {liner}")
+    if (owner or "IN718") == _family(liner):
+        return True, None
+    return False, f"the design file's {e['max']:g} K " + (f"belongs to {owner}, not to {liner}" if owner else f"names no material, add `material` to it if it was measured on {liner}")
+
+
+def wall_limit_flag(cfg, lim):
+    """One line for the flags when the hot-wall limit is not the typed one or when nothing is held to check against, else None."""
+    if getattr(cfg, "cooling", None) is None:
+        return None
+    _, why = typed_wall_limit(cfg)
+    w = lim.get("T_wg_max") or {}
+    if w.get("max") is None:
+        return f"Hot wall: NOT CHECKED against a strength limit: none is held for {cfg.liner}" + (f" ({why})" if why else "")
+    return f"Hot wall: limit {w['max']:g} K from {cfg.liner}: {why}" if why else None
+
+
+def study_wall_note(base, target_limit):
+    """Note when a study or the fixes task works to a hot-wall limit above the one held for the liner of its design, else None."""
+    held = held_wall_limit((base or {}).get("liner", "IN718"))
+    if target_limit is None or not held or target_limit <= held[0] * (1 + 1e-3):          # a study form rounds the limit to 1 K
+        return None
+    return f"hot-wall limit {target_limit:g} K is above the {held[0]:g} K held for {(base or {}).get('liner', 'IN718')}: meeting it does not show that the wall holds"
 
 
 MELT_GUARD_LABEL = "Hot wall below melting (always checked)"
@@ -172,8 +229,9 @@ def study_limit_defaults(cfg, lim):
     liner = getattr(cfg, "liner", None)
     se, md = strength_end(liner), melting_data(liner)
     if own.get("max") is not None:
+        mine = ((getattr(cfg, "limits", None) or {}).get("T_wg_max") or {}).get("max") is not None and typed_wall_limit(cfg)[0]
         out.append(dict(metric="T_wg_max_K", op="<=", limit=float(own["max"]), kind="wall", label="Peak hot-wall temperature (K)",
-                        source="this design's own limit: " + str(own.get("source") or "set for this design")))
+                        source=("this design's own limit: " if mine else "") + str(own.get("source") or "set for this design")))
     elif se:
         out.append(dict(metric="T_wg_max_K", op="<=", limit=float(se[0]), kind="wall", label="Peak hot-wall temperature (K)", source=se[1]))
     elif md:
@@ -202,7 +260,8 @@ def study_melt_guard(base, constraints):
 
 
 def merged_limits(opt, cfg=None):
-    """Limits of this design: the feed margin always, then its named profile, then its own `limits`, then the request's."""
+    """Limits of this design: the feed margin always, then its named profile, then its own `limits`, then the request's. The hot wall of a cooled design is
+    always held to the limit of its liner, where one is held: a stricter number replaces it, a looser or missing one does not."""
     lim = copy.deepcopy(BASE_LIMITS)
     prof = getattr(cfg, "limits_profile", None)
     if prof:
@@ -218,8 +277,14 @@ def merged_limits(opt, cfg=None):
     md = melting_data(liner) if cfg is not None else None
     if md:
         lim["T_wg_melt"] = dict(max=md[0], unit="K", label="Peak hot-wall temperature (melting)", source=md[1], metric="T_wg_max")
+    use, why = typed_wall_limit(cfg) if cfg is not None else (True, None)
     for k, v in (getattr(cfg, "limits", None) or {}).items():
-        if isinstance(v, dict):
+        if k == "T_wg_max" and not use:
+            held = held_wall_limit(liner)
+            lim.pop(k, None)
+            if held:
+                lim[k] = dict(max=held[0], unit="K", label="Peak hot-wall temperature", source=f"{held[1]}; {why}")
+        elif isinstance(v, dict):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:
             lim.pop(k, None)
@@ -228,6 +293,10 @@ def merged_limits(opt, cfg=None):
             lim[k] = {**lim.get(k, {}), **{a: b for a, b in v.items() if a in ("min", "max", "unit", "label", "source", "metric")}}
         elif v is None:
             lim.pop(k, None)
+    held = held_wall_limit(liner) if getattr(cfg, "cooling", None) is not None else None
+    mine = (lim.get("T_wg_max") or {}).get("max")
+    if held and (mine is None or mine > held[0]):
+        lim["T_wg_max"] = dict(max=held[0], unit="K", label="Peak hot-wall temperature", source=(strength_end(liner) or held)[1])
     return lim
 
 
@@ -321,7 +390,7 @@ def tier1(cfg: EngineConfig, quant=None, limits=None, geometry_points=200, info=
                 d_c=2 * float(con.r[0]), A_c=math.pi * float(con.r[0]) ** 2, length=con.x_exit - con.x_injector,
                 x_injector=con.x_injector, x_exit=con.x_exit, l_star=con.l_star(), v_chamber=con.chamber_volume(),
                 contour_x_mm=con.x * 1e3, contour_r_mm=con.r * 1e3, segments=seg)
-    circuits, printable, flags = [], True, []
+    circuits, printable, flags = [], True, [f for f in [wall_limit_flag(cfg, lim)] if f]
     for i, k in enumerate(cfg.cooling or []):
         n = min(int(k.n_stations), geometry_points)
         xs, cols, problems = _section_arrays(res, k, n)
@@ -448,7 +517,8 @@ def _march_key(cfg2):
 def analyse_cooled(cfg, table=True):
     """analyze() with the cooling march, no losses or structures. The IPA property table is used when allowed; if a
     state leaves the table, the direct model is used and the result says so. Returns (res, table_used, note)."""
-    cfg2 = cfg.model_copy(update=dict(losses=None, structures=None, transient=None))
+    sc = cfg.screens.model_copy(update=dict(wall_section=False)) if cfg.screens is not None else None          # tier2 runs it: it needs the closeout of `structures`
+    cfg2 = cfg.model_copy(update=dict(losses=None, structures=None, transient=None, screens=sc))
     key = _march_key(cfg2) + ("t" if table else "d")
     hit = _CACHE.get(key)
     if hit is not None:
@@ -508,6 +578,11 @@ def tier2(cfg: EngineConfig, options=None):
     if cfg.cooling is None:
         raise ValueError("no cooling circuit in the config: tier 2 needs cooling[0]")
     res, used_table, note = analyse_cooled(cfg, table=opt.get("table", True))
+    if cfg.screens is not None and cfg.screens.wall_section:
+        from bsep_sim.heat import wall_section
+        res = copy.copy(res)
+        res.config, res.summary, res.flags = cfg, dict(res.summary), list(res.flags)
+        wall_section.run(res)
     t_march = _ms(t0)
     st = an.stations(res)
     s = res.summary
@@ -522,12 +597,20 @@ def tier2(cfg: EngineConfig, options=None):
               "n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin"):
         if k in s:
             summ[k] = s[k]
+    summ.update({k: v for k, v in s.items() if k.startswith(("wall2d_", "coolant_Re_", "coolant_not_checked", "coolant_stations"))})
     if getattr(res, "structures_missing", None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)
     keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
-    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], fuel_p_margin=summ.get("fuel_p_margin")), keep)
-    out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None), flags=list(res.flags),
+    two, one_d = section_value(res)
+    if two is not None and (keep.get("T_wg_max") or {}).get("max") is not None:
+        keep["wall2d_T_wg_max"] = dict(keep["T_wg_max"], label="Peak hot-wall temperature, 2-D section")
+    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin")), keep)
+    w = next((r for r in limits if r["name"] == "T_wg_max"), None)
+    if w is not None and w["max"] is not None and one_d:
+        w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low
+    out = dict(tier=2, summary=summ, circuits=circuits, limits=limits, melting=dict(liner=cfg.liner, held=melting_data(cfg.liner) is not None),
+               flags=[f for f in [wall_limit_flag(cfg, lim)] if f] + list(res.flags),
                properties=dict(model="IPA table of the direct model (5 K x 5 bar, bilinear)" if used_table else "direct model",
                                table=bool(used_table), note=note),
                contour=dict(x_mm=res.contour.x * 1e3, r_mm=res.contour.r * 1e3))

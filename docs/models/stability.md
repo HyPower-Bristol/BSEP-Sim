@@ -7,6 +7,17 @@
 **Status:**
 - Chug model algebra: VERIFIED (closed form vs Nyquist, derived gain vs finite difference, unconditional bound).
 - Chug stability boundary for LOx/IPA: UNVALIDATED and not predicted. A total combustion lag is now held for LOX/ethanol (Matthews, 21-41 bar, unlike doublet, 0.11-0.25 ms) and the conditional criterion for a shared lag is implemented; nothing is held for LOx/IPA swirl coax or for 60 bar, so TC-A's verdict at ΔP/Pc 0.2 depends on which published lag applies (below).
+- Limit row of a fire prediction (`bsep fire`, envelope, plan, app):
+
+  | Gain sum and lag | Row | Overall |
+  |---|---|---|
+  | At or below 1 | OK, for any lag | may pass |
+  | Above 1, stable for a lag of the same propellant and injector type (LOX with neat ethanol, unlike doublets) | OK | may pass |
+  | Above 1, stable for a lag of another propellant or injector | UNVALIDATED, with the lag, its propellant and its injector | unvalidated, not a pass |
+  | Above 1, unstable for the held lag | FAIL | fail |
+  | Above 1, chamber pressure outside 21 to 41 bar | UNVALIDATED | unvalidated, not a pass |
+  | No injector flow area | NOT CHECKED | unvalidated, not a pass |
+
 - Acoustic modes: VERIFIED (Bessel roots); predicted frequencies are equilibrium upper estimates and are compared with data below. The E4 3.3 kHz line is not identified.
 
 <a id="chug"></a>

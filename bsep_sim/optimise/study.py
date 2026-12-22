@@ -64,11 +64,13 @@ class StudyResult:
 
     def summary(self):
         i, b = self.info, self.best
-        lines = [f"study {self.spec.name}: {i.get('status')}, {i.get('n_designs')} designs ({i.get('n_ok')} ok, {i.get('n_infeasible')} infeasible, {i.get('n_failed')} failed), "
+        lines = [f"study {self.spec.name}: {i.get('status')}, {i.get('n_designs')} designs ({i.get('n_ok')} ok, {i.get('n_not_checked', 0)} within the limits but NOT CHECKED, {i.get('n_infeasible')} infeasible, {i.get('n_failed')} failed), "
                  f"{i.get('elapsed_s', 0):.0f} s, method {self.spec.method.name}"]
         if b:
             lines.append("best (id %d): " % b["id"] + ", ".join(f"{p} = {b[p]:.5g}" if isinstance(b[p], float) else f"{p} = {b[p]}" for p in self.variable_names))
             lines.append("  " + ", ".join(f"{c} = {b[c]:.5g}" for c in self.designs.columns if c.startswith("obj:")))
+            if b.get("status") == "not checked":
+                lines.append(f"  {b['reason']}")
         else:
             lines.append("no feasible design found")
         if len(self.pareto):
@@ -296,7 +298,7 @@ class Study:
         par = pd.DataFrame(self._pareto_rows())
         res = StudyResult(sp, df, None if b is None else b["id"], par, getattr(self, "sens", pd.DataFrame()), None, base=self.problem.base, _problem=self.problem)
         n = lambda s: int((df["status"] == s).sum()) if len(df) else 0  # noqa: E731
-        res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
+        res.info = dict(status=status, n_designs=len(df), n_ok=n("ok"), n_not_checked=n("not checked"), n_infeasible=n("infeasible"), n_failed=n("failed"), n_cache_hits=self.n_hit,
                         elapsed_s=time.time() - self.t0, eval_seconds=float(df["elapsed_s"].sum()) if len(df) else 0.0, workers=self.workers, method=sp.method.name, seed=sp.method.seed)
         if b is not None and sp.verify and status == "done":
             res.verified = self._verify(b)

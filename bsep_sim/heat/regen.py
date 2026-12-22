@@ -186,6 +186,7 @@ class StationResult:
     h_c: list = field(default_factory=list)
     eta: list = field(default_factory=list)
     velocity: list = field(default_factory=list)
+    Re: list = field(default_factory=list)          # coolant, bulk properties, hydraulic diameter
     flags: list = field(default_factory=list)
 
     def arrays(self):
@@ -323,7 +324,7 @@ def march(contour, channels, mdot_total, coolant, p_in, T_in, gas, coolant_h, k_
     for x, s_, p_, c in rows:
         res.x.append(x); res.s.append(s_); res.q.append(c["q"]); res.T_wg.append(c["Twg"]); res.T_wc.append(c["Twc"])
         res.T_b.append(c["Tb"]); res.p.append(p_); res.h_c.append(c["hc"]); res.eta.append(c["eta"])
-        res.velocity.append(c["G"] / c["rho"]); res.flags.append([c["flag"]] if c["flag"] else [])
+        res.velocity.append(c["G"] / c["rho"]); res.Re.append(c["Re"]); res.flags.append([c["flag"]] if c["flag"] else [])
     res.H_out = H
     res.H_in = st.h
     res.Qp = [r[3]["Qp"] for r in rows]

@@ -13,6 +13,9 @@
 
 **Variant A** uses the march's adiabatic fin-tip assumption. **Variant B** adds a 1.0 mm closeout (assumed thickness) cooled on its channel face.
 
+!!! note "The flat cell reads high"
+    The cell on this page is flat, so its hot face has the pitch at the channel floor. In the chamber the hot face is narrower by r/(r + t). At the demo engine's hottest point that is 19 K of the 47 K between this cell and the march. The [ring section](../models/heat-wall-section.md) has the right area and gives 28 K. The app's cell uses the ring since then. The numbers below are those of the flat cell.
+
 ## Solver verification
 - **Exact slab** (liner only, coolant on the whole floor, constant k and h): FE T_wg 1818.182 K against an exact 1818.182 K; flux exact to 0.1 W/m².
 - **Mesh convergence** (throat cell, constant properties): T_wg max 1952.31 / 1952.49 / 1952.53 K at 24 / 48 / 96 elements across. The 48-element default is converged to within 0.05 K.

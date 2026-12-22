@@ -162,7 +162,7 @@ def forward(res, x_mm, depth_mm, angle_deg=None, gas_scale=1.0, model="auto", cl
     if use2d:
         clo = sd["closeout"] or CLOSEOUT_DEFAULT
         out, T, m = w2.solve_cell(_Scaled(res.gas, gas_scale), sd["x"], res.liner.conductivity, sd["w"], sd["b"], sd["t"], sd["h"],
-                                  sd["hc"], sd["Tb"], clo)
+                                  sd["hc"], sd["Tb"], clo, sd["r"])
         from skfem import Basis, ElementQuad1
         ip = Basis(m, ElementQuad1()).interpolator(T)
         hp = 0.5 * sd["pitch_n"]
@@ -215,7 +215,7 @@ def infer_pair(res, x_mm, d1_mm, T1, d2_mm, T2):
     target = q * r0 * math.log((r0 + d1) / r0)
     Twg = T1 if d1 == 0.0 else brentq(lambda T: phi(T1, T) - target, T1, T1 + 3000.0)
     return dict(T_wg_K=Twg, q_W_m2=q, x_mm=sd["x"] * 1e3, flags=["1-D radial steady conduction under the TC pair, k(T) of the "
-                "liner; heat spreading into ribs and any depth error are not in it"])
+                "liner; heat spreading into ribs and any depth error are not in it: on the demo engine spreading makes q 7 % low under a rib and 3 % high under a channel"])
 
 
 def infer_single(res, x_mm, depth_mm, reading_K, angle_deg=None, model="auto", scales=(0.25, 0.5, 0.75, 1.0, 1.25, 1.5)):
