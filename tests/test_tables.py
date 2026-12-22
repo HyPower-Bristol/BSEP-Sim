@@ -97,7 +97,17 @@ def test_a_linked_private_folder_is_read_and_nothing_else_is(tmp_path, monkeypat
     assert tier3.datafiles(None, {"fires": True}, None)["files"].count(name) == 1
     f = textio.input_file(name, working_dir=False)
     assert f.is_file() and textio.in_data(f) and textio.data_name(f) == name
-    out = textio.input_file("data/r2s_drive/../secret.h5", working_dir=False)
-    assert out.resolve() == (tmp_path / "disk/secret.h5").resolve() and not textio.in_data(out)
-    with pytest.raises(InputError, match="inside the data"):
-        tier3.ael_channels(None, {"path": "data/r2s_drive/../secret.h5"}, None)
+    # Out of the folder: up from the link with either slash, and through links further down. Linux and macOS follow a link before `..`, so the
+    # first form ends beside the linked folder. Windows shortens the path first and ends in data/, where no such file is.
+    secret = tmp_path / "disk/secret.h5"
+    (disk / "day/out").symlink_to(tmp_path / "disk", target_is_directory=True)
+    (disk / "day/out.h5").symlink_to(secret)
+    assert (disk / "day/out/secret.h5").samefile(secret) and (disk / "day/out.h5").samefile(secret)
+    for path in ("data/r2s_drive/../secret.h5", "data\\r2s_drive\\..\\secret.h5", "data/r2s_drive/day/out/secret.h5", "data/r2s_drive/day/out.h5",
+                 "data\\r2s_drive\\day\\out\\secret.h5", "data/r2s_drive/day/out/../secret.h5", str(private / "r2s_drive/day/out/secret.h5")):
+        out = textio.input_file(path, working_dir=False)
+        assert not (textio.in_data(out) and out.exists() and out.samefile(secret)), path
+        with pytest.raises(InputError, match="inside the data"):
+            tier3.ael_channels(None, {"path": path}, None)
+    assert tier3.datafiles(None, {"fires": True}, None)["files"].count(name) == 1          # the list still works, without the way out
+    assert not [x for x in tier3.datafiles(None, {"fires": True}, None)["files"] if "out" in x]

@@ -24,7 +24,7 @@ def _tables(md):
         if not line.startswith("|"):
             head = None
             continue
-        cells = [c.strip().strip("*").replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line)[1:-1]]
+        cells = [re.sub(r"^\*\*(.*)\*\*$", r"\1", c.strip()).replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line)[1:-1]]
         if head is None:
             head = cells
         elif not set("".join(cells)) <= set("-:"):

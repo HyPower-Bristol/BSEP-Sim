@@ -44,12 +44,12 @@ const KIND = {
   M: { to: v => v * UNITS.m[U.m][0], from: v => v / UNITS.m[U.m][0], u: () => UNITS.m[U.m][1] }
 };
 const kdig = (k, v) => { const a = Math.abs(v); if (k === 'P') return a >= 100 ? 0 : a >= 1 ? 1 : 2; if (k === 'T' || k === 'dT') return a >= 100 ? 0 : 1; return dig(v) };
-const kd = (k, si, dp) => { if (!isNum(si)) return '-'; const v = KIND[k].to(si); return fmt(v, dp === undefined || ((k === 'P' || k === 'T' || k === 'dT') && dp > 0) ? kdig(k, v) : dp) };   // one precision per kind: pressure 100+ whole, else 1 (2 below 1); temperature whole above 100
+const kd = (k, si, dp) => { if (!isNum(si)) return '-'; const v = KIND[k] ? KIND[k].to(si) : si; return fmt(v, dp === undefined || ((k === 'P' || k === 'T' || k === 'dT') && dp > 0) ? kdig(k, v) : dp) };   // one precision per kind: pressure 100+ whole, else 1 (2 below 1); temperature whole above 100
 const infoBtn = t => '<button type="button" class="infob" data-info="' + String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" aria-label="More information" aria-expanded="false">i</button>';
 /* engineering symbol with a real subscript: sym('p', 'c') -> p with subscript c */
 const sym = (b, sub) => '<i class="sy">' + b + (sub ? '<sub>' + sub + '</sub>' : '') + '</i>';
 const pretty = n => String(n == null ? '' : n).replace(/_/g, ' ');
-const ku = k => KIND[k].u();
+const ku = k => KIND[k] ? KIND[k].u() : '';
 const kv = (k, si, dp) => kd(k, si, dp) + ' ' + ku(k);                  // value with unit
 const P = (pa, dp) => kd('P', pa, dp), T = (k, dp) => kd('T', k, dp), Lm = (m, dp) => kd('Lmm', m, dp);
 const upr = () => ku('P'), ut = () => ku('T'), ul = () => ku('Lmm');
@@ -132,7 +132,8 @@ async function download(url, body, name) {
 }
 function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500) }
 const saveText = (text, name, type) => saveBlob(new Blob([text], { type: type || 'text/csv' }), name);
-const csvOf = (head, rows) => head.join(',') + '\n' + rows.map(r => r.map(v => isNum(v) ? v : '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\n') + '\n';
+const csvSafe = v => (/^[=+\-@\t\r]/.test(v) && !isFinite(v) ? "'" + v : v);                     // text a spreadsheet would run as a formula
+const csvOf = (head, rows) => head.join(',') + '\n' + rows.map(r => r.map(v => isNum(v) ? v : '"' + csvSafe(String(v == null ? '' : v)).replace(/"/g, '""') + '"').join(',')).join('\n') + '\n';
 
 /* ============ generic chart (SVG) ============ */
 const CHARTS = {}, ZOOM = {}; let DRAG = null;

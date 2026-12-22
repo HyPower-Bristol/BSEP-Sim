@@ -1,0 +1,32 @@
+# source: Materion, Niobium C-103 Alloy for Space Exploration (application note), Plate and Sheet data sheet DS-AM-621, Bar and Rod data sheet DS-AM-622
+# condition: wrought sheet and plate, fully recrystallised, uncoated unless stated
+# how read: typed from the PDF text layer, metric values as printed; vendor typical values, no scatter stated
+# gaps: Poisson ratio not printed; strength at two temperatures only, so the values between 298 and 1366 K are a straight line
+property,T_K,value,unit,source,page_or_table,notes
+density,298.15,8850,kg/m3,Materion C-103 application note,Physical Properties,0.320 lb/in3 (8.850 g/cm3)
+specific_heat,373.15,343,J/(kg K),Materion DS-AM-621 (15 June 2024),Typical Physical Properties,0.082 Btu/(lb F) at 100 C; one temperature
+thermal_conductivity,1084.15,38.1,W/(m K),Materion C-103 application note,Thermal Conductivity table,printed W/(m C)
+thermal_conductivity,1386.15,40.7,W/(m K),Materion C-103 application note,Thermal Conductivity table,printed W/(m C)
+thermal_conductivity,1577.15,44.7,W/(m K),Materion C-103 application note,Thermal Conductivity table,printed W/(m C)
+E,293.15,90,GPa,Materion C-103 application note,Elastic Modulus table,same values in DS-AM-621
+E,1473.15,64,GPa,Materion C-103 application note,Elastic Modulus table,same values in DS-AM-621
+CTE_mean,366.15,6.8,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,477.15,7,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,589.15,7,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,700.15,7.2,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,811.15,7.2,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,922.15,7.4,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,1033.15,7.4,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,1144.15,7.6,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,1255.15,7.7,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,1366.15,7.9,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+CTE_mean,1477.15,8.1,1e-6/K,Materion C-103 application note,Thermal Expansion table,mean from room temperature
+yield_0.2,298.15,262,MPa,Materion DS-AM-621 (15 June 2024),"Typical Mechanical Properties, over 0.05 in","typical, recrystallised; the application note prints 276 and 124 MPa as minimum"
+UTS,298.15,372,MPa,Materion DS-AM-621 (15 June 2024),"Typical Mechanical Properties, over 0.05 in","typical, recrystallised; the application note prints 386 and 172 MPa as minimum"
+yield_0.2,1366.15,110,MPa,Materion DS-AM-621 (15 June 2024),"Typical Mechanical Properties, over 0.05 in","typical, recrystallised; the application note prints 276 and 124 MPa as minimum"
+UTS,1366.15,145,MPa,Materion DS-AM-621 (15 June 2024),"Typical Mechanical Properties, over 0.05 in","typical, recrystallised; the application note prints 386 and 172 MPa as minimum"
+emissivity,1073.15,0.28,-,Materion C-103 application note,Total Hemispherical Emissivity table,"smooth, not oxidised; DS-AM-621 prints 0.28 at 816 C and 0.23 at 1093 C (conflict)"
+emissivity,1473.15,0.4,-,Materion C-103 application note,Total Hemispherical Emissivity table,"smooth, not oxidised; DS-AM-621 prints 0.28 at 816 C and 0.23 at 1093 C (conflict)"
+emissivity_silicide_coated,1073.15,0.7,-,Materion C-103 application note,Total Hemispherical Emissivity table,C-103 (silicide coated)
+emissivity_silicide_coated,1473.15,0.82,-,Materion C-103 application note,Total Hemispherical Emissivity table,C-103 (silicide coated)
+melting_point,2623.15,2350,C,Materion C-103 application note,Physical Properties,2350 +/- 50 C

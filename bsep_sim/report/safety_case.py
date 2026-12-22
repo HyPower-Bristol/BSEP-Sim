@@ -23,7 +23,7 @@ STATEMENT = ("This page gives no approval to build, pressurise or fire anything.
 
 # subject -> the start of the names of its checks in the design-checks table, and what it means when the design has none of them
 SUBJECTS = (
-    ("The hot wall melts or burns through", ("Hot-wall", "Silica layer", "Heat load", "Coolant CHF", "Cooling relies", "Transient"), "the design has no cooling circuit to check"),
+    ("The hot wall melts or burns through", ("Hot-wall", "Silica layer", "Heat load", "Coolant CHF", "Coolant side", "Cooling relies", "Transient"), "the design has no cooling circuit to check"),
     ("The chamber bursts, collapses or cracks", ("Wall ", "Proof", "Burst", "Liner buckling", "Start-up wall yield"), "the design has no structures block"),
     ("The combustion oscillates", ("Chug",), "the injector was not sized, so there is no chugging check"),
     ("The nozzle flow separates", ("Nozzle flow",), "there is no nozzle result"),
@@ -33,15 +33,15 @@ SUBJECTS = (
 )
 # what the design-checks table has no row for, always listed
 OUTSIDE = (
-    ("Ignition, hard start and flame-out", "there is no ignition model"),
+    ("Ignition, hard start and flame-out", "the igniter page sizes a torch, and a hard start or a flame-out is not modelled"),
     ("High-frequency combustion oscillation", "the screen of the Injector page is not part of the design checks"),
-    ("Nozzle side loads and vibration", "the side loads of a start are not part of the design checks"),
+    ("Nozzle side loads and vibration", "bsep sideload gives the side load of a start, which is not part of the design checks"),
     ("Joints, seals, bolts, welds and leaks", "the design checks cover the cooled wall alone"),
-    ("Tanks, lines, valves, regulators and relief devices", "only the pressure left at the engine inlet is checked"),
+    ("Tanks, lines, valves, regulators and relief devices", "the design checks hold only the pressure left at the engine inlet"),
     ("Oxidiser compatibility and cleanliness", "there is no model of ignition of materials or contamination"),
     ("The part as made: porosity, cracks, trapped powder, real dimensions", "the checks use the drawing and published material data"),
-    ("Valve sequence, purge, abort and loss of control", "the start-up and shutdown profiles are inputs"),
-    ("Blast, fragments, noise, fire and gases that harm people", "there is no hazard range or exposure model"),
+    ("Valve sequence, purge, abort and loss of control", "the start-up and shutdown profiles are inputs, and a fault in them is not modelled"),
+    ("Blast, fragments, noise, fire and gases that harm people", "bsep hazard gives distances, which are not part of the design checks and need the site's own authority"),
     ("Procedures, training and the people on site", "a program cannot check this"),
 )
 

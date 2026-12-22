@@ -45,7 +45,7 @@ def md_tables(text):
         if not line.startswith("|"):
             head = None
             continue
-        c = [x.strip().strip("*").replace("\\|", "|") for x in re.split(r"(?<!\\)\|", line)[1:-1]]
+        c = [re.sub(r"^\*\*(.*)\*\*$", r"\1", x.strip()).replace("\\|", "|") for x in re.split(r"(?<!\\)\|", line)[1:-1]]
         if head is None:
             head = tuple(c)
             out.setdefault(head, [])
@@ -202,7 +202,7 @@ def figures(out):
     im = Image.open(out / "figures/wall_temperatures.png").convert("RGB")
     size = [float(v) for v in re.search(r'<svg[^>]*width="([\d.]+)pt" height="([\d.]+)pt"', svg).groups()] if 'pt"' in svg else [0, 0]
     add("V06", "width of the PNG at 300 dpi", size[0] / 72 * 300, im.width, 5e-3, "width of the SVG", "pixels")
-    red = sum(1 for p in im.getdata() if abs(p[0] - 0xb3) < 12 and abs(p[1] - 0x26) < 12 and abs(p[2] - 0x1e) < 12)
+    red = sum(1 for p in zip(*[iter(im.tobytes())] * 3) if abs(p[0] - 0xb3) < 12 and abs(p[1] - 0x26) < 12 and abs(p[2] - 0x1e) < 12)
     ROWS.append(dict(feature="V06", check="pixels of the hot-wall colour in the PNG", unit="", reference="2000", result=str(red), tolerance="at least", status="PASS" if red >= 2000 else "FAIL", reference_from="a line across the picture"))
 
 

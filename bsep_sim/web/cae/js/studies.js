@@ -25,7 +25,7 @@
   C.afterTask = id => { at0(id); if (isNat()) { const n = C.natPages[A.emb.page]; n.after && n.after(id); } };
 
   /* ================================================================== chips: Range / Target / Limit on every numeric input ================================================================== */
-  const rowKey = r => (r.core ? 'q:' + r.core : r.path || (r.multi && r.multi[1]) || (r.limit && 'limit:' + r.limit) || (r.solved && 'solved:' + r.solved) || r.k);
+  const rowKey = r => (r.core ? 'q:' + r.core : r.path || (r.multi && r.multi[1]) || (r.limit && 'limit:' + r.limit) || (r.perf && 'perf:' + r.perf) || (r.solved && 'solved:' + r.solved) || r.k);
   const stageOfRow = r => Object.keys(C.ROWS).find(s => C.ROWS[s].includes(r));
   const rowByKey = key => { for (const s in C.ROWS) { const r = C.ROWS[s].find(x => rowKey(x) === key); if (r) return r; } return null; };
   const METRIC_OF = { 'limit:T_wg_max': 'T_wg_max_K', 'solved:fuel_p_margin': 'pressure_margin_bar', 'solved:jacket_dp': 'jacket_dp_bar' };
@@ -34,10 +34,11 @@
   C.rowAllowed = r => {
     if (r.core) return null;
     if (r.get || r.text || r.prof || r.html || r.head) return ['fixed'];
-    if (r.type === 'choice') return ['fixed', 'range'];
+    if (r.asLimit) return ['limit'];                                        /* a requirement sets a pass line, no result follows it */
+    if (r.type === 'choice') return C.choicesFor(r).length > 1 ? ['fixed', 'range'] : ['fixed'];
     if (r.limit) return ['limit', 'target'];
     if (r.solved) return ['solve', 'limit', 'target'];
-    return ['fixed', 'range', 'limit'];
+    return r.noVar ? ['fixed', 'limit'] : ['fixed', 'range', 'limit'];      /* noVar: no result follows it */
   };
   /* project print limits held as floors on a Range: the liner and the roof angle are variables, so their limits bound the span */
   const FLOOR = { 'cooling.0.wall.throat': 'liner_min', 'cooling.0.roof_overhang_deg': 'roof_min' };
@@ -46,33 +47,39 @@
   const defRange = r => {
     const cur = +C.rowVal(r); if (!isFinite(cur) || cur === 0) return null;
     if (r.core === 'of') return [cur * 0.85, cur * 1.15];
+    if (kindFor(r) === 'T') return [cur - 15, cur + 15];                      /* kelvin: a share of an absolute temperature leaves the property tables */
     if (r.int) return [Math.max(1, Math.round(cur * 0.6)), Math.round(cur * 1.4)];
     return withFloor(r, [cur * 0.8, cur * 1.2]);
   };
   const kindFor = r => (r.core ? ({ thrust: 'F', d_t: 'Lmm', pc: 'P', mdot: 'M', pe: 'P' }[r.core] || '') : C.rowKind(r));
   const unitOf = r => (r.core ? (kindFor(r) ? ku(kindFor(r)) : '') : C.rowUnit(r));
   const fmtv = (r, x) => { const k = kindFor(r); return sig(k ? KIND[k].to(x) : x, 4); };
+  /* shown under the value: the input stays editable, the chip's span or aim is added */
   C.varCell = r => {
-    const v = C.varOf(r); if (!v) return null; const u = H(unitOf(r)), f = x => fmtv(r, x);
-    if (v.state === 'range') { const cur = r.type === 'choice' ? NaN : +C.rowVal(r); return r.type === 'choice' ? '<b>compare ' + (v.choices ? v.choices.length : 'all') + '</b>' : '<b>' + f(v.min) + ' to ' + f(v.max) + '</b><u>' + u + '</u>' + (isFinite(cur) ? '<i class="now">now ' + f(cur) + '</i>' : ''); }
-    if (v.state === 'target') return '<b>aim ' + f(v.value) + '</b><u>' + u + '</u>';
-    if (v.state === 'limit') return '<b>' + (v.min != null ? f(v.min) : '') + (v.min != null && v.max != null ? ' to ' : '') + (v.max != null ? (v.min != null ? '' : 'up to ') + f(v.max) : '') + '</b><u>' + u + '</u>';
-    return null;
+    const v = C.varOf(r); if (!v) return ''; const u = H(unitOf(r)), f = x => fmtv(r, x), note = t => '<i class="now">' + t + '</i>';
+    if (v.state === 'range') return note(r.type === 'choice' ? 'range: ' + (v.choices ? v.choices.length + ' choices' : 'all choices') : 'range ' + f(v.min) + ' to ' + f(v.max) + ' ' + u);
+    if (v.state === 'target') return note('aim ' + f(v.value) + ' ' + u);
+    if (v.state === 'limit') return note('limit ' + (v.min != null ? (v.max != null ? f(v.min) + ' to ' + f(v.max) : 'at least ' + f(v.min)) : 'up to ' + f(v.max)) + ' ' + u);
+    return '';
   };
+  C.rowKeyOf = rowKey; C.rowKindOf = kindFor; C.rowUnitOf = unitOf; C.chipText = fmtv;
   C.chipExtra = (r, s, sp, kk, u) => {
-    if (r.core) return null;
+    if (r.core && s !== 'range') return null;      /* a core quantity offers its Range span here, like every other input */
+    if (r.asLimit) return '<span></span>';
     const inp = (nm, val) => '<input type="text" data-mm="' + nm + '" style="width:70px" value="' + H(val == null ? '' : sig(kk ? KIND[kk].to(val) : val, 4)) + '">';
     if (s === 'range') { if (r.type === 'choice') return '<span style="margin-left:auto;color:#666">all choices</span>'; const d = defRange(r) || []; return '<span style="margin-left:auto">' + inp('min', sp.min != null ? sp.min : d[0]) + ' to ' + inp('max', sp.max != null ? sp.max : d[1]) + ' ' + H(u) + '</span>'; }
     if (s === 'limit') return '<span style="margin-left:auto">' + inp('min', sp.min) + ' to ' + inp('max', sp.max) + ' ' + H(u) + '</span>';
     if (s === 'target') return '<span style="margin-left:auto">' + inp('value', sp.value) + ' ' + H(u) + '</span>';
     return '';
   };
-  C.chipNote = r => (r.limit || r.solved ? 'Limit: checked in every study. Target: the value a study aims at.' : r.type === 'choice' ? 'Range on a choice compares every option in a study. Fixed holds the option set in the table.' : 'Range is the span a study may vary this input over. Limit keeps every design of a study inside the span. Target is offered on results (hot wall, spare pressure), where a study can aim at a value.');
+  C.chipNote = r => (r.limit || r.solved ? 'Limit: checked against the value now and in studies. Target: the value a study aims at.' : r.type === 'choice' ? 'Range works the design with every option and lists the results on this page.' : 'Range works the design over the span and lists the results on this page. Studies vary it over the same span. Limit checks the value against the span.');
   /* returns true when the chip dialog's OK was handled here (the caller then does nothing else) */
   C.commitVar = (r, st, root, kk) => {
-    const key = rowKey(r); if (!st) return !!(r.limit || r.solved);
+    const key = rowKey(r); if (r.asLimit) return false; if (!st) return !!(r.limit || r.solved);
     if (r.core && st !== 'range') { delete A.vars[key]; return false; }
-    const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), vl = q('[data-mm=value]', root), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
+    if (r.core && engine.states[r.core] && engine.states[r.core].state !== 'fixed') engine.setQ(r.core, null);      /* a Range starts from the value held now */
+    const on = q('input[name=st]:checked', root), rad = (on && on.closest('.rad')) || root;      /* the boxes beside the state picked: Range and Limit each have their own pair */
+    const mn = q('[data-mm=min]', rad), mx = q('[data-mm=max]', rad), vl = q('[data-mm=value]', rad), cvt = x => { const n = num(x); return isNum(n) ? (kk ? KIND[kk].from(n) : n) : null; };
     if (st === 'fixed' || (r.solved && st === 'solve')) { delete A.vars[key]; C.log(strip(r.lab) + ': ' + CHIPW_(st)); return !!(r.limit || r.solved); }
     if (st === 'solve') { delete A.vars[key]; return false; }
     const spec = { state: st, stage: stageOfRow(r), k: r.k, core: r.core || null };
@@ -118,7 +125,7 @@
     S.tpl = t.id; STG.forEach(id => { S.board[id] = 'hold'; }); Object.assign(S.board, t.board); S.method = t.method; if (t.goals) S.goals = t.goals.map(g => Object.assign({}, g));
     STG.forEach(id => { if (S.board[id] === 'vary') suggest(id); if (S.board[id] === 'compare') suggest(id); });
     if (t.id === 'pareto') { ['combustion', 'cooling'].forEach(id => suggest(id)); }
-    if (t.id === 'solve') { suggest('combustion'); const k = A.vars['q:of'] ? 'q:of' : null; if (k) A.vars['q:pc'] && delete A.vars['q:pc']; if (!A.vars['limit:T_wg_max'] || A.vars['limit:T_wg_max'].state !== 'target') { const l = engine.s.t1 && engine.s.t1.limit_defs && engine.s.t1.limit_defs.T_wg_max; A.vars['limit:T_wg_max'] = { state: 'target', stage: 'cooling', k: 'lim', value: Math.round((l && l.max ? l.max : 1255) - 55) }; } }
+    if (t.id === 'solve') { suggest('combustion'); const k = A.vars['q:of'] ? 'q:of' : null; if (k) A.vars['q:pc'] && delete A.vars['q:pc']; if (!A.vars['limit:T_wg_max'] || A.vars['limit:T_wg_max'].state !== 'target') { const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {}, l = ld.T_wg_max && ld.T_wg_max.max || ld.T_wg_melt && ld.T_wg_melt.max; if (l) A.vars['limit:T_wg_max'] = { state: 'target', stage: 'cooling', k: 'lim', value: Math.round(l - 55) }; else C.log('No hot-wall limit is held for ' + engine.cfg.liner + ', so no wall target is set.', 'w'); } }
     C.log('Study template "' + t.t + '": board set, ' + C.studyVars().length + ' Range chip(s) in use.'); render();
   };
   const activeVars = () => { const any = STG.some(s => S.board[s] !== 'hold'); return C.studyVars().filter(v => !any || S.board[v.stage] === 'vary' || (S.board[v.stage] === 'compare' && v.choice) || (v.stage === 'combustion' && S.method === 'opmap')); };
@@ -132,6 +139,8 @@
 
   /* ================================================================== runs ================================================================== */
   const SIZE = { quick: { de: [4, 3], nsga2: [6, 3], grid: 3, lhs: 12 }, standard: { de: [5, 6], nsga2: [8, 6], grid: 4, lhs: 30 }, thorough: { de: [8, 10], nsga2: [12, 10], grid: 5, lhs: 60 } };
+  /* Solve for a Target chip, from the card on a stage page */
+  C.solveFor = () => { S.method = 'solve'; S.tpl = 'solve'; STG.forEach(id => { S.board[id] = 'hold'; }); C.openEmbed('st:board', 'ST.solve'); };
   const limitsNow = () => { const sl = engine.s.t1 && engine.s.t1.study_limits; const L = sl ? sl.limits.map(l => ({ metric: l.metric, op: l.op, limit: l.metric === 'T_wg_max_K' ? Math.round(l.limit) : l.limit, source: l.source })) : []; const v = A.vars['limit:T_wg_max']; if (v && v.state === 'limit' && v.max != null) { const i = L.findIndex(x => x.metric === 'T_wg_max_K'); const e = { metric: 'T_wg_max_K', op: '<=', limit: v.max, source: 'Limit chip on the hot wall' }; if (i >= 0) L[i] = e; else L.push(e); }
     const ld = (engine.s.t1 && engine.s.t1.limit_defs) || {};
     [['rib_min', 'rib_min_mm', 1e3], ['channel_min', 'channel_min_mm', 1e3]].forEach(([k, metric, f]) => { const l = ld[k]; if (l && l.min != null && !L.some(x => x.metric === metric)) L.push({ metric, op: '>=', limit: +(l.min * f).toFixed(3), source: l.source }); });
@@ -215,7 +224,7 @@
   const runSolve = async (run, vars) => {
     run.task = 'problem'; startJob(run); const tg = Object.keys(A.vars).map(k => [k, A.vars[k]]).find(([k, v]) => v.state === 'target' && METRIC_OF[k]);
     if (!tg) throw new Error('Set a Target chip on the hot wall (Cooling table) or on the spare fuel pressure.'); const v = vars[0]; if (!v) throw new Error('Set one Range chip: its span bounds the unknown.');
-    const nm = v.core ? v.core : v.path, quantities = {}; quantities[nm] = { state: 'solve', min: v.lo, max: v.hi }; quantities[METRIC_OF[tg[0]]] = { state: 'target', value: METRIC_OF[tg[0]] === 'pressure_margin_bar' ? tg[1].value / 1e5 : tg[1].value };
+    const nm = v.core ? v.core : v.path, quantities = {}; quantities[nm] = { state: 'solve', min: v.lo, max: v.hi }; quantities[METRIC_OF[tg[0]]] = { state: 'target', value: /_bar$/.test(METRIC_OF[tg[0]]) ? tg[1].value / 1e5 : tg[1].value };
     const d = await engine.run('problem', { quantities }); run.result = { kind: 'solve', d, v, target: tg }; finish(run, 'Completed');
   };
 
@@ -234,7 +243,8 @@
     usePatch(ch, label, source); return true;
   };
   C.useStudyDesign = use; C.usePatchChecked = usePatchChecked;
-  engine.on('load', () => { A.vars = {}; A.versions = []; A.ghost = null; S.runs = []; S.sel = null; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); setTimeout(() => { addVersion('Opened', 'design'); }, 0); });
+  engine.on('load', d => { if (d && d.saved) return;      /* the same design under its saved name: its chips, versions and studies stay */
+    A.vars = {}; A.versions = []; A.ghost = null; S.runs = []; S.sel = null; S.tpl = null; STG.forEach(id => { S.board[id] = 'hold'; }); setTimeout(() => { addVersion('Opened', 'design'); }, 0); });
 
   /* ================================================================== ghost on the engine body ================================================================== */
   const ghost = async (cfg, label) => { try { const t1 = await api('POST', '/api/tier1', { config: cfg }); A.ghost = { x: t1.geometry.contour_x_mm, r: t1.geometry.contour_r_mm, label }; } catch (e) { A.ghost = null; C.log('Ghost: ' + e.message, 'w'); } C.drawView(); };
@@ -270,14 +280,14 @@
   const useBtn = (id, txt, dis) => '<button class="bt def" data-use="' + id + '"' + (dis ? ' disabled' : '') + '>' + txt + '</button>';
   const resOpt = (run, r, vars) => {
     const foreign = !!(r.engine && r.engine !== engine.cfg.name), o = r.objectives, info = r.info, dsg = r.designs, sel = dsg.find(d => d.id === S.dsel) || null, front = new Set(r.pareto_ids), two = o.length > 1;
-    const kpi = [['Designs tried', fmt(info.n_designs)], ['Feasible', fmt(info.n_ok)], ['Infeasible', fmt(info.n_infeasible)], ['Failed', fmt(info.n_failed)], ['Time', fmt(info.elapsed_s || 0, 0) + ' s']].map(c => '<div class="kc"><span>' + c[0] + '</span><b>' + c[1] + '</b></div>').join('');
+    const kpi = [['Designs tried', fmt(info.n_designs)], ['Feasible', fmt(info.n_ok)]].concat(info.n_not_checked ? [['Limits met, not checked', fmt(info.n_not_checked)]] : [], [['Infeasible', fmt(info.n_infeasible)], ['Failed', fmt(info.n_failed)], ['Time', fmt(info.elapsed_s || 0, 0) + ' s']]).map(c => '<div class="kc"><span>' + c[0] + '</span><b>' + c[1] + '</b></div>').join('');
     let h = '<div class="kstrip">' + kpi + '</div>';
     h += '<div class="xyt">' + cap('study-pareto', two ? 'Trade-off: ' + H(mlabel(o[0].metric)) + ' against ' + H(mlabel(o[1].metric)) : 'Goal against design number', two ? (r.n_pareto + ' on the front. Click a point to put it on the engine.') : 'Click a point to put it on the engine.') + '<div class="cbd"><div id="st-scat"></div><div class="key2"><span><i class="kf"></i>Front</span><span><i class="kh"></i>Feasible</span><span><i class="kx"></i>Infeasible</span></div></div></div>';
     if (sel) {
       const cfgd = r.configs[String(sel.id)], vrows = r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return [H(v.label), fv ? dispV(fv, sel[v.path]) : fnum(sel[v.path]), H(fv ? fv.unit : v.unit || '')]; }),
         orow = o.map(g => [H(mlabel(g.metric)), fnum(mval(g.metric, sel[g.col])), g.sense === 'min' ? 'lowest' : 'highest']), crow = r.constraints.map(c => { const val = sel[c.col], ok = c.op === '>=' ? val >= c.limit : val <= c.limit; return [H(mlabel(c.metric)), (c.op === '>=' ? 'at least ' : 'at most ') + fnum(mval(c.metric, c.limit), 2), fnum(mval(c.metric, val), 2), ok ? 'Within' : 'Violated']; });
-      h += '<div class="xyt">' + cap('study-pareto', 'Design ' + sel.id + (sel.id === r.best_id ? ', best' : '') + (sel.feasible ? '' : ', infeasible')) + '<div class="cbd">' + (sel.feasible ? '' : '<div class="banner bad">' + GL.fail + '<span>' + H(CAE_FIX.plain(sel.reason || 'A limit is violated')) + '</span></div>') + '<div class="two">' + dtable([['Variable'], ['Value', 1], ['']], vrows.map(c => ({ cells: c }))) + dtable([['Goal'], ['Value', 1], ['Wanted']], orow.map(c => ({ cells: c }))) + '</div>' + (crow.length ? dtable([['Limit'], ['Required', 1], ['Value', 1], ['State']], crow.map(c => ({ cells: c, cls: c[3] === 'Violated' ? 'bad' : '' }))) : '') + '<div class="act">' + useBtn(sel.id, 'Use this design', !cfgd || cfgd.error || foreign) + '<button class="bt sm" data-ghost="' + sel.id + '">Show on the engine</button><button class="bt sm" data-ghostx="1">Clear the ghost</button>' + (S.useErr ? '<div class="banner bad" style="flex:1 0 100%">' + GL.fail + '<span>' + H(S.useErr) + '</span></div>' : '') + (foreign ? '<span class="hint">This study ran on engine ' + H(r.engine) + '. Its designs are not offered for the open engine.</span>' : '') + (!cfgd ? '<span class="hint">Only the best design and the front points carry a full design.</span>' : '') + '</div></div></div>';
-    } else h += '<div class="xyt"><div class="cbd"><div class="empty">' + (info.n_ok ? 'Click a design in the chart.' : 'No design met every limit. The closest designs are listed below.') + '</div></div></div>';
+      h += '<div class="xyt">' + cap('study-pareto', 'Design ' + sel.id + (sel.id === r.best_id ? ', best' : '') + (sel.feasible ? (sel.status === 'not checked' ? ', limits met but not a clear pass' : '') : ', infeasible')) + '<div class="cbd">' + (sel.feasible ? (sel.status === 'not checked' ? '<div class="banner stl">' + GL.warn + '<span>' + H(sel.reason) + '</span></div>' : '') : '<div class="banner bad">' + GL.fail + '<span>' + H(CAE_FIX.plain(sel.reason || 'A limit is violated')) + '</span></div>') + '<div class="two">' + dtable([['Variable'], ['Value', 1], ['']], vrows.map(c => ({ cells: c }))) + dtable([['Goal'], ['Value', 1], ['Wanted']], orow.map(c => ({ cells: c }))) + '</div>' + (crow.length ? dtable([['Limit'], ['Required', 1], ['Value', 1], ['State']], crow.map(c => ({ cells: c, cls: c[3] === 'Violated' ? 'bad' : '' }))) : '') + '<div class="act">' + useBtn(sel.id, 'Use this design', !cfgd || cfgd.error || foreign) + '<button class="bt sm" data-ghost="' + sel.id + '">Show on the engine</button><button class="bt sm" data-ghostx="1">Clear the ghost</button>' + (S.useErr ? '<div class="banner bad" style="flex:1 0 100%">' + GL.fail + '<span>' + H(S.useErr) + '</span></div>' : '') + (foreign ? '<span class="hint">This study ran on engine ' + H(r.engine) + '. Its designs are not offered for the open engine.</span>' : '') + (!cfgd ? '<span class="hint">Only the best design and the front points carry a full design.</span>' : '') + '</div></div></div>';
+    } else h += '<div class="xyt"><div class="cbd"><div class="empty">' + (info.n_ok || info.n_not_checked ? 'Click a design in the chart.' : 'No design met every limit. The closest designs are listed below.') + '</div></div></div>';
     const bad = dsg.filter(d => !d.feasible).slice(0, 40); if (bad.length) h += '<div class="xyt">' + cap('study-pareto', 'Infeasible designs', 'kept with the reason') + '<div class="cbd">' + dtable([['Design', 1], ['Reason']], bad.map(d => ({ cells: [d.id, H(CAE_FIX.plain(d.reason || d.status || ''))] }))) + '</div></div>';
     if ((r.sensitivity || []).length) h += '<div class="xyt">' + cap('sens-table', 'Sensitivity', 'one step of each variable') + '<div class="cbd">' + dtable([['Variable'], ['Goal'], ['Swing', 1]], r.sensitivity.map(s => ({ cells: [H(s.label || s.variable), H(String(s.objective).split('@')[0]), fnum(s.swing, 2)] }))) + '</div></div>';
     return { html: h, after: () => {
@@ -309,13 +319,13 @@
   const resMat = (run, d) => {
     const rows = d.rows.slice().sort((a, b) => (a.T_wg_max_K == null ? 1e9 : a.T_wg_max_K) - (b.T_wg_max_K == null ? 1e9 : b.T_wg_max_K)), ok = rows.filter(r => !r.error), hi = Math.max(...ok.map(r => Math.max(r.T_wg_max_K || 0, r.limit_K || 0))) * 1.05, W = 560, L = 225, Rr = 12, sxv = v => L + v / hi * (W - L - Rr);
     let g = ''; ok.forEach((r, i) => { const y = 4 + i * 28, c = r.feasible === false ? cv('--crit') : r.feasible ? cv('--k3') : cv('--axis'); g += '<text x="' + (L - 8) + '" y="' + (y + 15) + '" text-anchor="end" class="lab" fill="' + cv('--ink') + '">' + H(r.liner.replace(/_/g, ' ')) + '</text><rect x="' + L + '" y="' + y + '" width="' + Math.max(1, sxv(r.T_wg_max_K) - L) + '" height="20" fill="' + c + '" opacity=".85"/><text x="' + (sxv(r.T_wg_max_K) + 5) + '" y="' + (y + 15) + '" class="lab" fill="' + cv('--ink2') + '">' + fmt(KIND.T.to(r.T_wg_max_K), 0) + ' ' + ku('T') + '</text>' + (r.limit_K ? '<line x1="' + sxv(r.limit_K) + '" x2="' + sxv(r.limit_K) + '" y1="' + (y - 2) + '" y2="' + (y + 22) + '" stroke="' + cv('--ink') + '" stroke-width="2"/>' : ''); });
-    const word = r => r.error ? 'Not solved' : r.feasible === true ? 'Within the limit' : r.feasible === false ? 'Above the limit' : 'No limit held';
+    const word = r => r.error ? 'Not solved' : r.feasible === true ? (r.wall_close ? 'Within, not a clear pass' : 'Within the limit') : r.feasible === false ? 'Above the limit' : 'No limit held';
     const h = '<div class="xyt">' + cap('study-materials', 'Hot wall by liner material', 'same design, one cooling march each; tick is the limit') + '<div class="cbd">' + SVG(W, ok.length * 28 + 8, g) + '<div class="key2"><span><i class="kg3"></i>within limit</span><span><i class="kx"></i>above limit</span><span><i class="kn"></i>no limit held</span></div></div></div>'
-      + '<div class="xyt">' + cap('liner-registry', 'Liners', d.basis ? '' : '') + '<div class="cbd scrolly">' + dtable([['Material'], ['Hot wall', 1], ['Limit', 1], ['Margin', 1], ['To melting', 1], ['Spare fuel p', 1], ['Jacket Δp', 1], ['State'], ['']], rows.map(r => ({ cls: r.liner === d.current ? 'sel' : '', cells: r.error ? [H(r.liner), '', '', '', '', '', '', H(CAE_FIX.plain(r.error)), ''] : [H(r.liner.replace(/_/g, ' ')) + (r.liner === d.current ? ' <em>(current)</em>' : ''), fmt(KIND.T.to(r.T_wg_max_K), 0) + ' ' + ku('T'), r.limit_K ? fmt(KIND.T.to(r.limit_K), 0) : '<span title="' + H(r.strength_basis || 'no source held') + '">none held</span>', r.wall_margin_K == null ? '-' : fmt(r.wall_margin_K, 0) + ' K', fmt(r.melt_margin_K, 0) + ' K', fnum(r.pressure_margin_bar, 1) + ' bar', fnum(r.jacket_dp_bar, 1) + ' bar', word(r), r.liner === d.current ? '' : '<button class="bt sm" data-liner="' + H(r.liner) + '">Use</button>'] }))) + '<div class="hint">' + H(d.basis || '') + ' No held strength limit: not feasible.</div></div></div>';
+      + '<div class="xyt">' + cap('liner-registry', 'Liners', d.basis ? '' : '') + '<div class="cbd scrolly">' + dtable([['Material'], ['Hot wall', 1], ['Limit', 1], ['Margin', 1], ['To melting', 1], ['Spare fuel p', 1], ['Jacket Δp', 1], ['State'], ['']], rows.map(r => ({ cls: r.liner === d.current ? 'sel' : '', cells: r.error ? [H(r.liner), '', '', '', '', '', '', H(CAE_FIX.plain(r.error)), ''] : [H(r.liner.replace(/_/g, ' ')) + (r.liner === d.current ? ' <em>(current)</em>' : ''), fmt(KIND.T.to(r.T_wg_max_K), 0) + ' ' + ku('T'), r.limit_K ? fmt(KIND.T.to(r.limit_K), 0) : '<span title="' + H(r.strength_basis || 'no source held') + '">none held</span>', r.wall_margin_K == null ? '-' : fmt(r.wall_margin_K, 0) + ' K', fmt(r.melt_margin_K, 0) + ' K', fnum(r.pressure_margin_bar, 1) + ' bar', fnum(r.jacket_dp_bar, 1) + ' bar', word(r), r.liner === d.current ? '' : '<button class="bt sm" data-liner="' + H(r.liner) + '">Use</button>'] }))) + '<div class="hint">' + H(d.basis || '') + ' No held strength limit: not feasible.' + (d.coolant_note ? ' ' + H(d.coolant_note) : '') + (d.wall_1d_note ? ' ' + H(d.wall_1d_note) : '') + '</div></div></div>';
     return { html: h };
   };
   const resBest = (run, items, vars) => {
-    const cells = items.map((it, i) => { if (it.err) return { cells: [H(it.liner.replace(/_/g, ' ')), '', '', '', H(it.err.slice(0, 80)), ''] }; const r = it.r, b = r.designs.find(d => d.id === r.best_id), o = r.objectives[0]; return { cells: [H(it.liner.replace(/_/g, ' ')), b ? fnum(b[o.col], 1) : '-', b ? (b.feasible ? 'Feasible' : 'Infeasible') : 'None', r.info.n_designs, b ? r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return H(v.label.split(' ')[0]) + ' ' + (fv ? dispV(fv, b[v.path]) : fnum(b[v.path])); }).join(', ') : '', r.best_id != null && r.configs[String(r.best_id)] ? '<button class="bt sm" data-usebest="' + i + '">Use</button>' : ''] }; });
+    const cells = items.map((it, i) => { if (it.err) return { cells: [H(it.liner.replace(/_/g, ' ')), '', '', '', H(it.err.slice(0, 80)), ''] }; const r = it.r, b = r.designs.find(d => d.id === r.best_id), o = r.objectives[0]; return { cells: [H(it.liner.replace(/_/g, ' ')), b ? fnum(b[o.col], 1) : '-', b ? (b.status === 'not checked' ? 'Limits met, not checked' : b.feasible ? 'Feasible' : 'Infeasible') : 'None', r.info.n_designs, b ? r.variables.map(v => { const fv = vars.find(x => x.path === v.path); return H(v.label.split(' ')[0]) + ' ' + (fv ? dispV(fv, b[v.path]) : fnum(b[v.path])); }).join(', ') : '', r.best_id != null && r.configs[String(r.best_id)] ? '<button class="bt sm" data-usebest="' + i + '">Use</button>' : ''] }; });
     return { html: '<div class="xyt">' + cap('study-materials', 'Best cooling per material', 'goal: ' + H(run.goals[0] ? mlabel(run.goals[0].metric) : '')) + '<div class="cbd">' + dtable([['Material'], ['Goal', 1], ['Best design'], ['Designs', 1], ['Variables'], ['']], cells) + '<div class="hint">One optimiser run per liner, each against its own limit.</div></div></div>' };
   };
   const resMap = (run, d, pcs, ofs) => {
@@ -324,8 +334,8 @@
     const colr = t => { const f = (t - tmin) / ((tmax - tmin) || 1); return 'hsl(212,' + (30 + f * 40).toFixed(0) + '%,' + (92 - f * 52).toFixed(0) + '%)'; };
     const grid = pcs.map(pc => '<tr><th>' + fmt(KIND.P.to(pc * 1e5), 0) + ' ' + ku('P') + '(abs)</th>' + ofs.map(of => { const p = P.find(x => x.pc_bar === pc && x.of === of); if (!p || p.T_wg_max_K == null) return '<td class="mc na" title="' + H(p ? p.error : '') + '">-</td>'; const f = feas(p); return '<td class="mc' + (f ? '' : ' over') + (p === best ? ' best' : '') + '" style="background:' + colr(p.T_wg_max_K) + '" title="Hot wall ' + fnum(p.T_wg_max_K, 0) + ' K, ' + 'Isp ' + fnum(p.isp_ideal_s, 1) + ' s, spare fuel pressure ' + fnum(p.pressure_margin_bar, 1) + ' bar"><b>' + fmt(KIND.T.to(p.T_wg_max_K), 0) + '</b><span>' + fnum(p.isp_ideal_s, 1) + ' s</span></td>'; }).join('') + '</tr>').join('');
     const h = '<div class="xyt">' + cap('study-couple', 'Cooling limits O/F and p_c', 'fixed hardware, hot wall ' + ku('T') + ' with ' + strip(SY.isp) + ' under it') + '<div class="cbd"><table class="mapt"><thead><tr><th>' + 'p_c' + ' \\ O/F</th>' + ofs.map(o => '<th>' + fmt(o, 2) + '</th>').join('') + '</tr></thead><tbody>' + grid + '</tbody></table><div class="key2"><span><i class="kover"></i>above the wall limit' + (lim ? ' (' + fmt(KIND.T.to(lim), 0) + ' ' + ku('T') + ')' : '') + ' or short of fuel pressure</span><span><i class="kbest"></i>best point</span></div>'
-      + (best ? '<div class="act"><span><b>Best point</b> ' + 'p_c' + ' ' + fmt(KIND.P.to(best.pc_bar * 1e5), 1) + ' ' + ku('P') + '(abs), O/F ' + fmt(best.of, 2) + ', ' + strip(SY.isp) + ' ' + fnum(best.isp_ideal_s, 1) + ' s, hot wall ' + fmt(KIND.T.to(best.T_wg_max_K), 0) + ' ' + ku('T') + ', thrust ' + fnum(best.thrust_N, 0) + ' N</span>' + '<button class="bt def" data-applymap="1">Apply best point</button></div>' : '<div class="banner bad">' + GL.fail + '<span>No point in this map meets the wall limit and the fuel pressure. Best case: the coolest point.</span></div>')
-      + '<div class="hint">' + H(d.basis) + ' Thrust is held by re-sizing the throat, so other pressures are not the built engine. Throttle covers the built engine.</div></div></div>';
+      + (best ? '<div class="act"><span><b>Best point' + (best.coolant_not_checked ? ', coolant side not checked' : '') + (best.wall_close ? ', hot wall close to its limit' : '') + '</b> ' + 'p_c' + ' ' + fmt(KIND.P.to(best.pc_bar * 1e5), 1) + ' ' + ku('P') + '(abs), O/F ' + fmt(best.of, 2) + ', ' + strip(SY.isp) + ' ' + fnum(best.isp_ideal_s, 1) + ' s, hot wall ' + fmt(KIND.T.to(best.T_wg_max_K), 0) + ' ' + ku('T') + ', thrust ' + fnum(best.thrust_N, 0) + ' N</span>' + '<button class="bt def" data-applymap="1">Apply best point</button></div>' : '<div class="banner bad">' + GL.fail + '<span>No point in this map meets the wall limit and the fuel pressure. Best case: the coolest point.</span></div>')
+      + (d.wall_1d_note ? '<div class="hint">' + H(d.wall_1d_note) + '</div>' : '') + (d.coolant_note ? '<div class="banner stl">' + GL.warn + '<span>' + H(d.coolant_note) + '</span></div>' : '') + '<div class="hint">' + H(d.basis) + ' Thrust is held by re-sizing the throat, so other pressures are not the built engine. Throttle covers the built engine.</div></div></div>';
     run.best = best; return { html: h };
   };
   const resSolve = (run, d, v, tg) => {

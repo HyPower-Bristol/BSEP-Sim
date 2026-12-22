@@ -244,7 +244,7 @@ def trash_upload(kind, name):
 
 
 def contour_import(cfg, p, ctx):
-    from bsep_sim.engine.hardware import _imported_chamber, read_contour_file
+    from bsep_sim.engine.hardware import import_contour, read_contour_file
     f = upload_path("contour", p.get("file"))
     unit = p.get("unit", "mm" if f.suffix.lower() == ".csv" else "auto")
     if unit not in ("m", "mm", "in", "auto"):
@@ -257,12 +257,13 @@ def contour_import(cfg, p, ctx):
             kw["axis"] = p["axis"]
     try:
         xr = read_contour_file(f, unit, **kw)
-        ch = _imported_chamber(xr, cfg.chamber)
+        ch = import_contour(cfg, f, unit, **kw).chamber
     except ValueError as e:
         raise inputs.InputError([dict(path="file", message=str(e))]) from e
     step = max(1, len(xr) // 400)
     return dict(task="contour_import", file=f.name, unit=unit, n=len(xr), x_mm=[float(a) * 1e3 for a in xr[::step, 0]], r_mm=[float(a) * 1e3 for a in xr[::step, 1]],
                 r_t=ch.r_t, eps=ch.eps, contraction=ch.contraction, l_star=ch.l_star, length=float(xr[-1, 0] - xr[0, 0]),
+                chamber=ch.model_dump(mode="json", exclude_none=True),
                 note="The imported contour replaces the designed one for this hardware. The throat, area ratio, contraction and L* shown are read from the table.")
 
 
@@ -356,10 +357,47 @@ def hardware_save(cfg, p, ctx):
                 notes=[h.effective_cda("fuel")[1], h.effective_cda("ox")[1]], has_contour=h.config.chamber.contour_xr is not None)
 
 
-TASKS = dict(sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, safety_case=safety_case, contour_import=contour_import,
+def size_fit(cfg, p, ctx):
+    from bsep_sim.engine import size_limits as sl
+    r = sl.fit(cfg)
+    if not r["rows"]:
+        raise inputs.InputError([dict(path="limits", message="enter a throat, exit or length limit first")])
+    return dict(task="size_fit", advice=sl.advice(r), **r)
+
+
+def side_load(cfg, p, ctx):
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.nozzle import sideload
+    res = analyze(cfg.model_copy(update=dict(cooling=None, losses=None, structures=None, transient=None, injector=None)), run_regen=False)
+    try:
+        return dict(task="side_load", **sideload.start_ramp(res.contour, cfg.operating.pc, cfg.operating.p_amb, res.perf.gamma_chamber))
+    except ValueError as e:
+        raise inputs.InputError([dict(path="operating.pc", message=str(e))]) from e
+
+
+def exhaust(cfg, p, ctx):
+    from bsep_sim.nozzle import exhaust as ex
+    num = lambda k: None if p.get(k) in (None, "") else float(p[k])
+    try:
+        plate = {k: num(k) for k in ("thickness", "k", "rho", "cp", "T_limit")}
+        given = [v is not None for v in plate.values()]
+        if any(given) and not all(given):
+            raise ValueError("give all five plate values, or none")
+        if num("distance") is None or num("angle_deg") is None:
+            raise ValueError("give the distance and the angle of the plate")
+        r = ex.analyse(cfg, distance=num("distance"), angle_deg=num("angle_deg"), shape=p.get("shape", "plate"), plate=plate if all(given) else None, target=num("target"))
+    except (ValueError, TypeError) as e:
+        raise inputs.InputError([dict(path="exhaust", message=str(e))]) from e
+    return dict(task="exhaust", **r)
+
+
+TASKS = dict(exhaust=exhaust, side_load=side_load, size_fit=size_fit, sensitivity=sensitivity, resize=resize, reuse_injector=reuse_injector, datasheet=datasheet, safety_case=safety_case, contour_import=contour_import,
              hardware_get=hardware_get, hardware_save=hardware_save)
 DESCRIPTIONS = dict(sensitivity="what-if sensitivity: each input moved by a stated step, outputs read back", resize="resize only: new thrust or Pc, shape ratios kept",
                     reuse_injector="hold the injector flow area and predict a fire", datasheet="one-page datasheet with PDF and HTML", safety_case="the design checks sorted by what failed and what is open",
+                    exhaust="exhaust on a deflector and plume radiation",
+                    side_load="nozzle side load over a start, screen and ceiling",
+                    size_fit="thrust, area ratio and chamber pressure that meet the throat, exit and length limits",
                     contour_import="read an uploaded contour file (CSV or DXF)", hardware_get="as-built block of a saved hardware file",
                     hardware_save="freeze the design as hardware with as-built measurements and save it")
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Held-out validation of Bartz 1957 Eq 7 on the Aerojet LOX/ethanol and GOX/ethanol calorimeter data.
 
-Data: NASA CR-171714 Vol II (Michel et al. 1983, NTRS 19840003250), water-cooled copper calorimeter, 9 circuits,
+Data: NASA CR-171714 Vol II (Schoenman 1983, NTRS 19840003250), water-cooled copper calorimeter, 9 circuits,
 8.7 in L', tables extracted to data/extracted/hotgas/19840003250_*.csv. Never used to set any model input.
 
 Pre-registered choices (fixed before any comparison was run, see docs/models/heat-gas-side.md):

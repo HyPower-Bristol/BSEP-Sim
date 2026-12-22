@@ -1,48 +1,124 @@
-# Delivered sea-level Isp: boundary-layer and kinetic losses
+---
+stage: nozzle
+facts:
+  Predicts: Specific impulse lost to the boundary layer on the nozzle wall and to slow chemistry
+  features: [E07]
+  Known error: Thrust coefficient within 1 % on LOx and ethanol tests at area ratio 2. No measured loss is held for LOx and IPA
+  Not covered: UNVALIDATED for LOx and IPA. The c* efficiency is an input
+  Used in: "[Nozzle stage](../guide/nozzle.md), `bsep run` with a `losses: {}` block"
+  Code: "`bsep_sim/nozzle/losses.py`, `bsep_sim/nozzle/kinetics.py`, tests in `tests/test_nozzle_losses.py`"
+moved:
+  the-demo-engine: [demo-engine-delivered-isp-configsdemo_3kn_40baryaml-eta_c-093-input]
+---
+# Delivered specific impulse
 
-!!! note "Given divergence efficiency"
-    For a parabola bell, a `chamber.lambda_div` given in the config takes priority over the SP-125 Figure 4-12 node (`engine/analysis.py`). A value worked out by the 2-D flow solver on the fine grid is the usual source, because the chart does not reach short bells. The optimiser and the live server clear a stored `lambda_div` when the bell's area ratio or shape changes, because the value belongs to the bell it was worked out for. The demo engine uses the chart value 0.99.
+CEA gives the specific impulse of an ideal nozzle. A real one delivers less. This page covers the losses between the two, which are the angle of the flow at the exit, friction at the wall, and chemistry that cannot keep up as the gas cools.
 
-**Code:** `bsep_sim/nozzle/losses.py` (boundary layer), `bsep_sim/nozzle/kinetics.py` (finite-rate chemistry), wired in `engine/analysis.py` (`_losses`), switched on by a `losses: {}` block in the config. **Tests:** `tests/test_nozzle_losses.py`. **Sources:** [Powell TM 33-548](../sources/nozzle/powell-tm33-548-and-gri-mech30.md), Bartz 1955 ([source note](../sources/hotgas/bartz1955.md)), GRI-Mech 3.0.
+<figure markdown>
+![The losses card of the Nozzle stage from ideal to delivered specific impulse](../img/app/nozzle-losses.webp)
+<figcaption>The losses of the demo engine. Friction costs 2.1 s and slow chemistry 0.7 s.</figcaption>
+</figure>
 
-**Status: off by default (results unchanged without the block). Code VERIFIED against hand values and limits. UNVALIDATED for LOx/IPA: there is no measured boundary-layer or kinetic loss for this propellant in the repository. Both numbers are model estimates with stated limits, not uncertainties.**
+<a id="what-the-delivered-number-is"></a>
+## Equations
 
-## What the delivered number is
+\[
+I_{sp} = \frac{c^* C_F}{g_0}, \qquad C_F = \lambda \, C_{F,vac} - \frac{p_a}{p_c} \varepsilon - \Delta C_{F,kin} - \Delta C_{F,bl} \tag{1}
+\]
 
-Isp_sl,delivered = c* CF / g0, with CF = CF_divergence (SP-125 lambda, already in `isp_sl_div`) - dCF_kinetics - dCF_boundary-layer. c* is the delivered c* (eta_c* is still an input, not predicted; injector mixing and vaporisation losses live inside it). Summary keys: `isp_sl_delivered`, `d_isp_bl`, `d_isp_kin`, `eta_kin`, `eta_kin_frozen_bound`, `bl_theta_exit_mm`, `bl_delta_star_exit_mm`, `bl_cd_displacement`.
+\(c^*\) is the ideal value times the c\* efficiency. Poor mixing and unburnt propellant are inside that efficiency, which is an input.
 
-## Boundary layer
+### Divergence
 
-Real nozzle thrust is the thrust of the inviscid flow in the contour pushed in by the displacement thickness, less the momentum the layer lacks, plus the exit pressure on the thin annulus the layer occupies (Powell, JPL TM 33-548, App. A Eq A-1, printed p54, checked on the page image):
+\(\lambda\) is the share of the momentum that points along the axis. It is \((1 + \cos \alpha)/2\) for a cone of half angle \(\alpha\). For a parabolic bell it is read from Fig. 4-12 of [@huzel1971design], and for a [truncated ideal contour](nozzle-moc.md) it follows from the calculated wall pressure. A `chamber.lambda_div` in the design replaces all of these. The chart does not reach short bells, and a value from the [2-D flow solver](fast-cfd.md) is the usual replacement there.
 
-F_vac = F_inv(eps') - 2 pi r_e (rho_e u_e^2 theta_e - p_e delta*_e) cos(a_e).
+The chart can be half a percent off. For the demo bell, at 85 % of the length of a cone, it gives 0.990 and the 2-D flow solver 0.985. The lower value would take off another 1.3 s. At full length the chart gives 0.9915 and the solver 0.993.
 
-Powell takes theta and delta* from a boundary-layer program (TBL, MABL, BLIMP), none of which is held. Here they come from Bartz's 1955 integral momentum equation (Eq 17, 1/7-power profiles, shape parameters Eqs 45-51, skin friction Eq 16 with 0.0228), integrated from the injector face along the real contour with the regen march's hot-wall temperature. Powell's own chart method (his Ref 1 App. B) is not held.
+<a id="boundary-layer"></a>
+### Boundary layer
 
-**Hand calculation.** For T_w/T0 = 1 and M = 0 the shape parameters are exact fractions: theta/delta = 7/72 and delta*/theta = 9/7 = 1.286 (the textbook 1/7-power value). In a constant-area duct the equation is d(theta^1.25)/dx = q = const, so theta = (q x)^0.8 in closed form; the code reproduces that to 0.2 %. For the exit the momentum term is 2 (r_e/r_t)(theta_e/r_t)(p_e/p_c) gamma M_e^2 in CF. The code matches it once the cos a_e and throat-area factors are included. Tests: `test_shape_parameters_*`, `test_constant_area_duct_closed_form`, `test_demo_boundary_layer_decrement_hand_assembly`.
+The slow layer at the wall narrows the flow and lacks momentum. The thrust that remains is, from [@powell1973simplified],
 
-**Demo engine (40 bar, 3 kN, regen wall temperature).** theta_e = 0.143 mm, delta*_e = 0.329 mm, delta*_t/r_t = 0.16 % (throat Cd from displacement 0.9968). The loss is 0.0136 in CF, which is 2.09 s of Isp.
+\[
+F_{vac} = F_{inv}(\varepsilon') - 2 \pi r_e \left( \rho_e u_e^2 \, \theta_e - p_e \, \delta^*_e \right) \cos \alpha_e \tag{2}
+\]
 
-**Limits.** The layer is assumed turbulent from the injector face (Bartz case 1); Delta/delta = 1 in the shape parameters (Bartz's own simplification); the core is 1-D isentropic at the gamma that reproduces CEA's exit pressure; no mass addition from film or wall; no laminarisation check at the throat (the existing SP-8124 K criterion flags it elsewhere). This is a first-principles estimate, not a fit; its accuracy is unknown.
+The two thicknesses come from the integral momentum equation of [@bartz1955approximate], followed from the injector to the exit along the real contour, with the hot-wall temperature from the [cooling march](regen-cooling.md).
 
-## Kinetics
+<a id="kinetics"></a>
+### Kinetics
 
-Quasi-1D reacting flow of H, H2, O, O2, OH, H2O, CO, CO2 along the real contour area, from an equilibrium start at A/A* = 1.05, with GRI-Mech 3.0 rates and NASA-7 thermodynamics read from the files in `bsep_sim/tables/gri-mech30/` (14 reactions by their exact printed lines, third-body efficiencies as printed, reverse rates from equilibrium constants). Efficiency = vacuum thrust per mass flow, finite-rate over equilibrium; the equilibrium reference is the same march with rates x1e5, so the two use identical thermodynamics.
+The reactions slow down as the gas expands, so some of the energy stays locked in broken molecules. A 1-D flow with eight species is followed from just after the throat along the real contour, with 14 reactions of the GRI-Mech 3.0 set [@smith1999gri], read from the files in `bsep_sim/tables/gri-mech30/`. The loss is the difference between this and the same flow with rates 100,000 times faster.
 
-**Hand checks.** (1) The equilibrium reference reproduces CEA's own vacuum Isp (303.4 against 303.5 s, test limit 0.2 %): this checks the thermo data, the energy equation and the area march independently of the rates. (2) At the CEA equilibrium state every forward rate is within 20 % of its reverse rate (the two codes' thermo differ slightly): this checks the reverse rates. (3) Rate scaling 0, 0.1, 1, 10, 1000 gives eta rising monotonically from the frozen bound to 1. (4) The frozen bound (0.7 % loss) is below CEA's frozen-from-chamber gap, as it must be.
+\[
+\eta_{kin} = \frac{I_{sp,vac}(\text{real rates})}{I_{sp,vac}(\text{very fast rates})} \tag{3}
+\]
 
-**Demo engine.** eta_kin = 0.9969 (loss 0.31 %, 0.71 s) and the frozen-from-throat bound is 0.9968. The loss is small at 40 bar.
+| Symbol | Meaning | Unit | Source of the value |
+|---|---|---|---|
+| \(I_{sp}\) | delivered specific impulse | s | result |
+| \(C_F\), \(C_{F,vac}\) | thrust coefficient, and its ideal vacuum value | none | CEA |
+| \(\lambda\) | divergence efficiency | none | chart, contour or input |
+| \(\varepsilon'\) | area ratio of the contour moved inwards by the displacement thickness | none | boundary layer |
+| \(\theta_e\), \(\delta^*_e\) | momentum and displacement thickness at the exit | m | boundary layer |
+| \(\rho_e, u_e, p_e\) | gas state at the exit | kg/m³, m/s, Pa | 1-D flow |
+| \(\alpha_e\), \(r_e\) | wall angle and radius at the exit | rad, m | contour |
 
-**Limits.** GRI-Mech 3.0 is validated for 1000-2500 K, 0.01-10 atm flames; 60 bar and 3000 K are outside that. No HO2, HCO or carbon-chain channels (under 0.1 % of the products); O+CO(+M) uses the printed LOW constants without a Troe fit (it is Lindemann in the source too). Equilibrium is assumed up to just past the throat. Pressure and area are not perturbed by the finite rates. Nitrous oxide (N species) is refused.
+<a id="where-the-isp-goes-for-the-demo-engine"></a>
+## Assumptions and valid range
 
-## Demo engine delivered Isp (`configs/demo_3kN_40bar.yaml`, eta_c* 0.93 input)
-
-| | s |
+| Assumption | Consequence |
 |---|---|
-| ideal CEA 1-D, sea level | 231.15 |
-| + divergence (SP-125, lambda 0.99) | 228.81 |
-| - boundary layer | -2.09 |
-| - kinetics | -0.71 |
-| **delivered, sea level** | **226.01** |
+| The boundary layer is turbulent from the injector on | a laminar stretch near the throat would lose less |
+| The core is 1-D | the shape of the bell enters only through \(\lambda\) and the wall length |
+| No film or fuel at the wall | a cool fuel-rich layer changes the friction |
+| The gas is in equilibrium up to just past the throat | a small engine may already lag before it |
+| GRI-Mech 3.0 | it was made for flames at up to 10 atm and 2,500 K. A chamber is above both |
+| Eight species | HO₂, HCO and carbon chains are left out. They are under 0.1 % of the gas |
 
-At fixed r_t the delivered thrust is 2933 N. The 3000 N target is the ideal-nozzle sizing value, so a delivered 3.0 kN needs about 2.3 % more throat area. The delivered Isp depends on eta_c* = 0.93, which is an input and is not predicted here.
+The kinetic model refuses nitrous oxide, because it has no nitrogen chemistry.
+
+## Use in the software
+
+A `losses: {}` block in the design switches both models on. Without it nothing changes. With it, `bsep run` adds these to its summary.
+
+| Name | Meaning |
+|---|---|
+| `isp_sl_delivered` | delivered Isp at sea level, s |
+| `d_isp_bl`, `d_isp_kin` | the two losses, s |
+| `lambda_div` | divergence efficiency |
+| `eta_kin`, `eta_kin_frozen_bound` | kinetic efficiency, and its value if the gas froze at the throat |
+| `bl_theta_exit_mm`, `bl_delta_star_exit_mm` | thicknesses at the exit |
+
+### The demo engine
+
+| Step | Isp, s |
+|---|---:|
+| Ideal at sea level, c\* efficiency 0.93 | 231.15 |
+| Divergence | −2.34 |
+| Boundary layer | −2.09 |
+| Kinetics | −0.71 |
+| **Delivered** | **226.01** |
+
+The thrust falls with it, from 3,000 to 2,933 N. An engine that has to deliver 3,000 N needs a throat 2.3 % larger in area.
+
+## Verification
+
+| Check | Result |
+|---|---|
+| Shape of the layer at \(T_w = T_0\) and Mach 0 | \(\theta/\delta = 7/72\) and \(\delta^*/\theta = 9/7\), as the exact integrals give |
+| Constant-area duct, where \(\theta = (q x)^{0.8}\) | within 0.2 % |
+| Momentum loss at the exit worked out by hand | agrees |
+| Very fast rates against CEA | 303.4 s against 303.5 s |
+| Forward and reverse rates at equilibrium | equal within 20 %. The two sources of heat data differ slightly |
+| Rates multiplied by 0, 0.1, 1, 10 and 1,000 | the efficiency rises steadily from the frozen value to 1 |
+
+## Validation
+
+No test separates these losses from the others for LOx and IPA, so both are estimates for that pair.
+
+The vacuum thrust coefficient with the divergence, boundary layer and kinetic losses is within 1 % of measured LOx and ethanol tests at 13 to 27 bar and an area ratio of 2. The [performance checks](../verification/performance-checks.md) give the comparison.
+
+## References
+
+<!-- references -->

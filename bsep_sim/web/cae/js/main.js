@@ -21,7 +21,7 @@
     const e = engine.s, p1 = engine.stale1(), p2 = engine.stale2();
     const pending = { combustion: p1, nozzle: p1, injector: p1, make: p1, cooling: p2 && e.t2 !== null && !!(engine.cfg.cooling || []).length, feed: p2 && e.t2 !== null };
     const running = { cooling: !!(A.tk.fe && A.tk.fe.busy && false), structure: !!(A.tk.stress && A.tk.stress.busy) };
-    C.state = ST.computeState({ cfg: engine.cfg || {}, valid: e.valid, states: engine.states, t1: e.t1, t2: e.t2, stress: C.stress_(), pending, running, ran: A.ran, sig: C.sigs(), edits: A.edits, frozen: A.frozen, materials: A.materials, needs: C.needs() });
+    C.state = ST.computeState({ cfg: engine.cfg || {}, valid: e.valid, states: engine.states, t1: e.t1, t2: e.t2, stress: C.stress_(), pending, running, ran: A.ran, sig: C.sigs(), edits: A.edits, frozen: A.frozen, materials: A.materials, needs: C.needs(), own: C.ownRuns() });
     return C.state;
   };
 
@@ -42,6 +42,7 @@
   };
   C.renderContent = () => {
     const c = q('#content'), bd = q('#body'); if (!c || !bd) return; C.clearCharts(); C.onCursor(cursorGlobal); C.renderHead(); window.scrollTo(0, 0);
+    { const ic = q('#inpcol'); if (ic) ic.innerHTML = ''; }      // the table of the stage before, which a stage without inputs left standing
     if (A.emb) { bd.innerHTML = C.natFull(); C.mountTop(); C.natMount(); return; }
     bd.innerHTML = ST_[A.stage].html(); ST_[A.stage].update(); C.mountTop();
   };
@@ -58,13 +59,13 @@
     if (C.cvisis && A.cv) C.cvisis.refresh();
   };
   C.noteChange = () => { C.pageRefresh(true); };
-  C.afterTask = id => { C.pageRefresh(); };
+  C.afterTask = id => { C.pageRefresh(); const n = A.emb && C.natPages && C.natPages[A.emb.page]; if (n && n.after) n.after(id); };      // this file loads after studies.js and results.js
 
   C.gotoStage = (id, sec, emb, node) => {
     if (A.mode === 'test') { A.mode = 'design'; }
     A.stage = id; A.emb = emb ? { page: emb } : null; A.node = node || id; A.tab = 'model'; A.collapsed = false; A.tool = null;
     C.renderMenus(); C.renderToolbar(); C.renderToolbox(); C.pageRefresh(true); C.renderContent(); C.computeState(); C.renderCtx(); C.renderTree(); C.drawView(); C.setPrompt('');
-    if (sec) setTimeout(() => { const el = q('#' + sec); if (el) C.scrollToEl(el); }, 60);
+    if (sec && !(C.branchShown && C.branchShown())) setTimeout(() => { const el = q('#' + sec); if (el) C.scrollToEl(el); }, 60);
     if (id === 'structure' && !A.emb) setTimeout(() => ST_.structure.update(), 30);
   };
 
@@ -74,12 +75,14 @@
     if (live.includes(id)) { engine.recalc(); C.log('The job "' + ST.SID[id].name + '" has been submitted for analysis.'); }
     if (id === 'structure') { delete A.tk.stress; delete A.tk['fig-stress']; delete A.tk.fe; C.log('The job "Structural wall screen" has been submitted for analysis.'); }
     if (id === 'combustion') { delete A.tk['sw-of']; C.runWindow(); }
+    if (ST_[id].run) ST_[id].run();
     C.pageRefresh(true);
   };
   C.runStale = all => {
     const s = (all ? ST.STAGES.map(x => x.id) : C.state.stale).filter(id => !ST.SID[id].coming); if (!s.length) { C.log('No stale stages.'); return; }
     if (s.some(id => id !== 'structure')) { engine.recalc(); C.log('Recalculating the live stages.'); }
     if (s.includes('structure') || all) { delete A.tk.stress; delete A.tk['fig-stress']; delete A.tk.fe; C.log('The job "Structural wall screen" has been submitted for analysis.'); }
+    s.forEach(id => { if (ST_[id].run) ST_[id].run(); });
     C.pageRefresh(true);
   };
 
@@ -87,6 +90,8 @@
   engine.on('tier1', () => { record(['combustion', 'nozzle', 'material', 'injector', 'make']); C.pageRefresh(); });
   engine.on('tier2', () => { if (engine.s.t2stage === 'full' || engine.ready2()) { record(['cooling', 'feed']); } C.pageRefresh(); });
   engine.on('validation', () => C.pageRefresh());
+  C.serverMessage = () => { const e = engine.s.serverError; return e && e.message ? String(e.message).replace(/^[A-Za-z]*(Error|Unavailable): /, '') : ''; };
+  engine.on('servererror', () => { C.log('ERROR: ' + C.serverMessage() + '.', 'e'); C.pageRefresh(true); });
   engine.on('conn', () => { const c = q('#conn'); if (c) c.textContent = engine.s.conn === 'open' ? 'Connected' : 'Offline, reconnecting'; });
   engine.on('taskprog', () => { if (A.jm) C.drawJobs(); const s = engine.s.tprog; });
   engine.on('load', () => { A.edits = {}; A.cursor = null; C.pageRefresh(true); });
@@ -120,7 +125,7 @@
     if (g('mode') === 'test') { await C.freeze(); }
     C.renderMenus(); C.renderToolbar(); C.renderToolbox(); C.gotoStage(sid, null, g('emb') || null);
     if (g('view')) C.setView(g('view')); if (g('cmap')) C.setCmap(g('cmap')); if (g('nb') && [12, 24, 48, 96].includes(+g('nb'))) C.setNB(+g('nb')); if (g('field')) { A.field[A.stage] = g('field'); C.renderHead(); }
-    if (g('mode') === 'test') C.setMode('test');
-    window.__caeBooted = true; C.pageRefresh(true);
+    if (g('mode') === 'test') await C.setMode('test');
+    window.__caeBooted = true; if (g('node')) await C.openNode(g('node')); C.pageRefresh(true);
   })();
 })(CAE);

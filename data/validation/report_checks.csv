@@ -10,10 +10,10 @@ V01,"report, throat radius",,12.6054,12.61,0.0005 relative,PASS,"hand arithmetic
 V01,L* from contour.csv,m,1.1,1.1,0.002 relative,PASS,"cones between the points of the file, over the throat area"
 V01,peak hot wall of the checks table,K,1163.4592,1163,0.0005 relative,PASS,largest value in stations.csv
 V01,fuel margin of the checks table,bar,15.12931,15.1,0.005 relative,PASS,delivery less line loss less the highest pressure in stations.csv
-V01,table cells that differ between HTML and Markdown,,0,1,equal,FAIL,424 cells read from both files
+V01,table cells that differ between HTML and Markdown,,0,0,equal,PASS,441 cells read from both files
 V01,figures named in the report without a file,,0,0,equal,PASS,4 links
-V01,summary values that change when config.yaml of the report is run again,,0,0,equal,PASS,"79 values, a new process"
-V04,checks of the registry,,22,22,equal,PASS,entries counted in the source file
+V01,summary values that change when config.yaml of the report is run again,,0,0,equal,PASS,"87 values, a new process"
+V04,checks of the registry,,24,24,equal,PASS,entries counted in the source file
 V04,rows whose status differs from bsep verify,,0,0,equal,PASS,output of the command in a new process
 V04,rows without a wiki page,,0,0,equal,PASS,the page is a file under docs/
 V04,"aerojet_bartz, median",,0.323,0.323,equal,PASS,median of the raw column

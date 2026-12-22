@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 226" font-family="Helvetica Neue,Arial,sans-serif"><title>The example vehicle and the inputs that describe it</title>
+<path d="M34.0,72.0L37.6,71.1L41.1,70.2L44.7,69.4L48.2,68.6L51.8,67.8L55.4,67.1L58.9,66.4L62.5,65.7L66.0,65.0L69.6,64.4L73.2,63.8L76.7,63.3L80.3,62.7L83.8,62.3L87.4,61.8L91.0,61.4L94.5,61.0L98.1,60.6L101.6,60.2L105.2,59.9L108.8,59.6L112.3,59.4L115.9,59.2L119.4,59.0L123.0,58.8L126.6,58.7L130.1,58.6L133.7,58.5L137.2,58.5L140.8,58.4L746.0,58.4V85.6L140.8,85.6L137.2,85.5L133.7,85.5L130.1,85.4L126.6,85.3L123.0,85.2L119.4,85.0L115.9,84.8L112.3,84.6L108.8,84.4L105.2,84.1L101.6,83.8L98.1,83.4L94.5,83.0L91.0,82.6L87.4,82.2L83.8,81.7L80.3,81.3L76.7,80.7L73.2,80.2L69.6,79.6L66.0,79.0L62.5,78.3L58.9,77.6L55.4,76.9L51.8,76.2L48.2,75.4L44.7,74.6L41.1,73.8L37.6,72.9L34.0,72.0Z" style="fill:var(--head,#eef0f4);stroke:var(--ink,#111);stroke-width:1.4"/>
+<path d="M354.4,60.5h142.4v22.9h-142.4Z" style="fill:var(--a-nozzle,#2b66c9);stroke:var(--ink2,#444);stroke-width:0.8;opacity:0.32"/>
+<text x="425.6" y="76.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">LOx tank</text>
+<path d="M514.6,60.5h106.8v22.9h-106.8Z" style="fill:var(--a-feed,#31783d);stroke:var(--ink2,#444);stroke-width:0.8;opacity:0.32"/>
+<text x="568.0" y="76.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:600">fuel tank</text>
+<path d="M692.6,58.4L728.2,31.7L746.0,31.7L746.0,58.4Z" style="fill:var(--a-vehicle,#3d4bb5);stroke:var(--ink2,#444);stroke-width:0.9;opacity:0.5"/>
+<path d="M692.6,85.6L728.2,112.3L746.0,112.3L746.0,85.6Z" style="fill:var(--a-vehicle,#3d4bb5);stroke:var(--ink2,#444);stroke-width:0.9;opacity:0.5"/>
+<path d="M746.0,66l16,-4v20l-16,-4Z" style="fill:var(--metal,#d9dce2);stroke:var(--ink2,#444);stroke-width:0.9"/>
+<circle cx="441.2" cy="44.4" r="6" style="fill:var(--surf,#fff);stroke:var(--ink,#111);stroke-width:1.4"/>
+<path d="M441.2462,38.4364a6,6 0 0 1 6,6h-6ZM441.2462,50.4364a6,6 0 0 1 -6,-6h6Z" style="fill:var(--ink,#111);stroke:none;stroke-width:1"/>
+<text x="429.2" y="48.4" text-anchor="end" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">centre of gravity at lift-off</text>
+<path d="M34.0,134.0L140.8,134.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M34.0,134.0L39.7,135.9L39.7,132.1Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M140.8,134.0L135.1,132.1L135.1,135.9Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M140.8,129.0L140.8,139.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<text x="87.4" y="128.0" text-anchor="middle" style="fill:var(--a-vehicle,#3d4bb5);font-size:11.5px;font-weight:600">Nose length 0.6 m</text>
+<path d="M140.8,134.0L746.0,134.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M140.8,134.0L146.5,135.9L146.5,132.1Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M746.0,134.0L740.3,132.1L740.3,135.9Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M746.0,129.0L746.0,139.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<text x="443.4" y="128.0" text-anchor="middle" style="fill:var(--a-vehicle,#3d4bb5);font-size:11.5px;font-weight:600">Body length 3.4 m</text>
+<path d="M34.0,170.0L496.8,170.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M34.0,170.0L39.7,171.9L39.7,168.1Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M496.8,170.0L491.1,168.1L491.1,171.9Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M496.8,165.0L496.8,175.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<text x="265.4" y="164.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">LOx outlet, 2.6 m from the nose</text>
+<path d="M34.0,202.0L621.4,202.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<path d="M34.0,202.0L39.7,203.9L39.7,200.1Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M621.4,202.0L615.7,200.1L615.7,203.9Z" style="fill:var(--ink2,#444);stroke:none;stroke-width:1"/>
+<path d="M621.4,197.0L621.4,207.0" style="fill:none;stroke:var(--ink2,#444);stroke-width:1"/>
+<text x="327.7" y="196.0" text-anchor="middle" style="fill:var(--ink,#111);font-size:11.5px;font-weight:400">Fuel outlet, 3.3 m from the nose</text>
+<path d="M34.0,76.0L34.0,206.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<path d="M496.8,85.6L496.8,174.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<path d="M621.4,85.6L621.4,206.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<path d="M746.0,115.6L746.0,138.0" style="fill:none;stroke:var(--grid,#e1e3e6);stroke-width:1"/>
+<text x="684.6" y="41.7" text-anchor="end" style="fill:var(--a-vehicle,#3d4bb5);font-size:11.5px;font-weight:600">4 fins, span 0.15 m</text>
+</svg>
