@@ -53,3 +53,13 @@ def test_every_branch_heads_a_section_of_the_results(data):
     assert {k for k, _ in got} == ids and all(s for _, s in got)
     shared = [s for s in {s for _, s in got} if s != "results" and sum(x == s for _, x in got) > 3]
     assert shared == []
+
+
+def test_results_pages_show_the_field_of_their_stage():
+    """Every Results page showed the Mach contour (issue #40). The viewport follows the stage of the page: wall temperature for the wall pages,
+    Mach for the gas pages, von Mises for Structure."""
+    shows = dict(re.findall(r"'(r:\w+)': '(\w+)'", re.search(r"const SHOWS = \{(.*?)\}", SRC["results.js"])[1]))
+    assert shows["r:charts"] == shows["r:heat"] == shows["r:wall3d"] == shows["r:station"] == "cooling" and shows["r:cfd"] == "nozzle"
+    first = dict(re.findall(r"^    (\w+): \[\['(\w+)'", SRC["view.js"], re.M))
+    assert (first["cooling"], first["structure"], first["nozzle"], first["feed"]) == ("wall_t", "mises", "mach", "press")
+    assert "if (n.stage &&" in SRC["studies.js"] and "A.stage = n.stage" in SRC["studies.js"]
