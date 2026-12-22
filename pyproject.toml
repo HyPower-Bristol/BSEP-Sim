@@ -48,5 +48,6 @@ bsep_sim = ["tables/**/*", "web/**/*", "server/static/*", "cad/picogk/*"]
 testpaths = ["tests"]
 markers = [
     "slow: needs a full engine analysis or transient (deselect with -m \"not slow\")",
-    "needs_private_data: needs team-private test data; skipped when data/r2s_drive is absent",
+    "needs_private_data: needs team-private test data; skipped unless BSEP_DATA_PRIVATE (or data/) holds r2s_drive",
+    "needs_data: compares with the published tables in data/; skipped only when that folder is absent",
 ]

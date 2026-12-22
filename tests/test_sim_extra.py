@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from bsep_sim.textio import input_file
 from bsep_sim import cli
 from bsep_sim.engine import analysis as an
 from bsep_sim.engine import io, mass as ms, profile as pf
@@ -17,7 +18,7 @@ from bsep_sim.heat import regen
 from bsep_sim.heat import thermocouple as tcm
 
 DESIGN = "configs/demo_3kN_40bar.yaml"
-H5 = Path("data/r2s_drive/R2S-26/test_data/20260707_AEL_J1_IPSA/20260707-102.h5")
+H5 = input_file("data/r2s_drive/R2S-26/test_data/20260707_AEL_J1_IPSA/20260707-102.h5")
 FAST = dict(n_stations=12, t_after=1.0, closeout_thickness=1.0e-3)
 
 
@@ -194,7 +195,7 @@ def test_ramp_through_the_table_is_identical(res, tmp_path):
     assert any("user-drawn profile" in f for f in b.flags)
 
 
-@pytest.mark.skipif(not H5.is_file(), reason="AEL file not on this machine")
+@pytest.mark.needs_private_data
 def test_ael_through_the_table_is_identical(res, tmp_path):
     ael = Transient(profile="ael", ael_file=str(H5), **FAST)
     a = an.transient(res, ael)

@@ -51,3 +51,27 @@ def test_every_table_is_package_data():
     got = {p for pat in pats for p in pkg.glob(pat) if p.is_file()}
     want = {p for p in pkg.rglob("*") if p.is_file() and p.suffix not in (".py", ".pyc") and not any(q.startswith(".") for q in p.relative_to(pkg).parts)}
     assert want <= got, sorted(str(p) for p in want - got)[:5]
+
+
+def test_private_data_folder_can_be_anywhere(tmp_path, monkeypatch):
+    """BSEP_DATA_PRIVATE is laid out like data/. The model, the registry and the app's file list all find it there."""
+    import pytest
+
+    from bsep_sim.engine import band
+    from bsep_sim.server import inputs, tier3
+    from bsep_sim.validation import registry
+    h5, name = tmp_path / "r2s_drive/day/fire.h5", "data/r2s_drive/day/fire.h5"
+    h5.parent.mkdir(parents=True)
+    h5.write_bytes(b"x")
+    (tmp_path / "validation").mkdir()
+    (tmp_path / "validation/r2s26_madeup_blind.csv").write_text("test,status,dT_meas,dT_pred\na,ok,50,100\n", encoding="utf-8")
+    monkeypatch.delenv("BSEP_DATA_PRIVATE", raising=False)
+    assert textio.private_data() == textio.ROOT / "data" and textio.input_file(name) == textio.ROOT / name
+    monkeypatch.setenv("BSEP_DATA_PRIVATE", str(tmp_path))
+    assert textio.input_file(name) == h5 and textio.data_name(h5) == name
+    assert band.held_residuals()[0] == {"madeup": (2.0, 2.0)}
+    assert registry.r2s26_steady(tmp_path / "elsewhere")[0] == "PENDING"       # another copy of the repository keeps to its own data/
+    assert name in tier3.datafiles(None, {"fires": True}, None)["files"]
+    assert inputs.in_data(textio.input_file(name).resolve()) and not inputs.in_data((tmp_path.parent / "other.csv").resolve())
+    with pytest.raises(ValueError, match="neither"):
+        textio.data_name(tmp_path.parent / "other.csv")

@@ -11,7 +11,7 @@ import yaml
 from pydantic import ValidationError
 
 from bsep_sim.engine.config import EngineConfig
-from bsep_sim.textio import TABLES, input_file
+from bsep_sim.textio import TABLES, input_file, private_data
 
 ROOT = Path(__file__).resolve().parents[2]
 DESIGNS = ROOT / "designs"
@@ -27,6 +27,11 @@ MAX_LIST = 2_000
 MAX_CIRCUITS = 4
 STATIONS = (20, 1000)
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+
+
+def in_data(p) -> bool:
+    """A resolved path inside data/ or the private data folder."""
+    return DATA.resolve() in p.parents or private_data().resolve() in p.parents
 
 
 class InputError(ValueError):
@@ -146,7 +151,7 @@ def server_checks(d):
         if isinstance(v, str):
             try:
                 p = input_file(v, working_dir=False).resolve()
-                if DATA.resolve() not in p.parents and (TABLES / "gas_side").resolve() not in p.parents:
+                if not in_data(p) and (TABLES / "gas_side").resolve() not in p.parents:
                     errs.append(dict(path=path, message="must be an existing file inside the repository data/ folder"))
                 elif not p.is_file() and (DATA / "r2s_drive").resolve() in p.parents:
                     pass    # team-private test data, absent from the public repository; the run that reads it says so

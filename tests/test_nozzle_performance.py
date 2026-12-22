@@ -110,6 +110,7 @@ def test_side_load_guards_and_scaling():
     assert sep.max_full_flow_exit_ratio("schmucker", qff, 1.23) == pytest.approx(float(c.area_ratio(c.x_exit)), rel=1e-6)
 
 
+@pytest.mark.needs_data
 def test_shi_table_and_stark_check_locked():
     import validate_nozzle_sideload as v
     r = v.shi()

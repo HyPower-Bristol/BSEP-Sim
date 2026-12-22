@@ -7,8 +7,9 @@ import numpy as np
 import pytest
 
 from bsep_sim.data.ael import AELFile, AELFormatError, to_si
+from bsep_sim.textio import private_data
 
-DRIVE = Path(__file__).resolve().parents[1] / "data" / "r2s_drive"
+DRIVE = private_data() / "r2s_drive"
 
 
 def make_file(path, version=2, config_text="", channels=None, atm=None):
@@ -90,7 +91,7 @@ def _real_files():
     return out
 
 
-@pytest.mark.skipif(not _real_files(), reason="R2S drive data not present")
+@pytest.mark.needs_private_data
 def test_all_real_files_open_and_qa():
     bad = []
     for p in _real_files():
@@ -111,7 +112,7 @@ def test_stand_map_check(tmp_path):
         assert check(f, stand) == {"mdot_ipa": "absent"}
 
 
-@pytest.mark.skipif(not _real_files(), reason="R2S drive data not present")
+@pytest.mark.needs_private_data
 def test_real_files_match_stand_maps():
     from bsep_sim.data.stand_maps import STANDS, check
     bad = []

@@ -21,6 +21,7 @@ def _rows(name):
     return list(csv.DictReader(l for l in open(NOZ / name, encoding="utf-8") if not l.startswith("#")))
 
 
+@pytest.mark.needs_data
 def test_series_match_symbolic_derivation_table():
     # cd_series_derivation_check.csv: sympy-derived coefficients and the printed forms, 6 printed digits
     for r in _rows("cd_series_derivation_check.csv"):
@@ -53,6 +54,7 @@ def test_declared_anchors_reproduced():
     assert d.cd_hall1962_eq92(2.0, 1.35) == pytest.approx(0.9943, abs=5e-4)
 
 
+@pytest.mark.needs_data
 def test_tang_fenn_deficit_against_extractor_values_and_leading_coefficient():
     # The extractor column adds the Re^-1 term where the printed Eq 1 (page image, PDF p1) subtracts it from the deficit
     # (Cd = 1 - A Re^-1/2 + B Re^-1): the two differ by 2B/Re. This module follows the printed sign.
@@ -119,6 +121,7 @@ def test_sonic_reynolds_identity():
     assert d.sonic_reynolds(p0, t0, g, rg, dd, mu) == pytest.approx(rho_star * u_star * dd / mu, rel=1e-12)
 
 
+@pytest.mark.needs_data
 def test_scores_locked():
     import validate_nozzle_discharge as v
     rows = v.run(write=False)
