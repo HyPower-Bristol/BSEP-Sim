@@ -153,6 +153,18 @@ The injector CdA, the chamber cylinder and the jacket channels are frozen. These
 
 The cone's lower thrust is its divergence loss, (1 + cos 15)/2 = 0.983 against 0.99 (SP-125 Eq 4-8, p90). Cutting to area ratio 6 costs 1.2 per cent at sea level (the exit is then above ambient) and raises the separation margin from 2.6 to 4.6, so the stand can be throttled to about 16 bar before it separates (existing: 26 bar). A larger throat on the same injector raises flow by the area ratio (13.5 %), Pc stays as set, and the injector needs 3.4 to 7.1 bar more delivery pressure for the same Pc: check the stand limit.
 
+## The demo engine in two figures
+
+The public demo engine (`configs/demo_3kN_40bar.yaml`, 40 bar, area ratio 6) with a tangent-cone extension to area ratio 10, 15 and 25. Both figures hold the divergence loss and leave out the boundary-layer and kinetic losses. `python tools/plot_nozzle_extension.py` draws them and prints the numbers.
+
+![Isp gain of an extension against altitude](img/nozzle_extension/isp_gain.png)
+
+At sea level every extension costs Isp: 6, 14 and 19 s. It pays above 4.0, 6.2 and 8.8 km. At 40 km the gain is 9.5, 15.9 and 22.9 s. Below the bend in the curves for 15 and 25 the flow in the extension has separated, and the thrust there is the Kalt-Badal estimate (**UNVALIDATED**).
+
+![Separation margin on the stand against chamber pressure](img/nozzle_extension/separation_margin.png)
+
+Exit wall pressure over the Schmucker separation pressure, at sea level. Below 1 the nozzle separates. The existing nozzle flows full above 16.8 bar. The extensions need 30.8, 49.4 and about 89 bar, so at 40 bar only the one to area ratio 10 can be fired on the stand without separation. The line of the existing nozzle ends where its exit pressure reaches ambient, above which it cannot separate.
+
 ## Does it agree with the 2-D Euler solver?
 
 Euler solutions of the existing and the extended contour with the engine's own gas (perfect gas, frozen chamber gamma 1.21, T0 = Tc eta^2), at area ratio 25.
