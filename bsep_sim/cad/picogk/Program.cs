@@ -91,6 +91,12 @@ void Task()
     {
         var t0 = DateTime.Now;
         var M = new Model(paramsPath);
+        if (Known.Unknown(M.Root) is { Length: > 0 } unknown)
+        {
+            Console.WriteLine("unknown parameter: " + string.Join(", ", unknown) + ". This generator would leave it out without a word, so it stops.");
+            exitCode = 3;
+            return;
+        }
         var W = new Wall(M);
         Directory.CreateDirectory(outDir);
         var ps = Parts(M, W, part, part == "assembly");
