@@ -152,6 +152,7 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 |---|---|
 | REVIEW | a value is too close to its limit for the model, or no rule is set for it |
 | REVIEW, wall LCF life | `structures.required_cycles` is not set. The life is still held against `structures.n_fires` |
+| REVIEW, relief valve on the jacket | MEOP is below the supply pressure and a relief valve makes up for it. The valve is not sized |
 | REVIEW, heat load | `gas_side.scale` below 1 or a ratio table lowers the heat load by hand |
 | RELIES ON LAYER | the wall holds only with the assumed silica layer or a coating |
 | RELIES ON RESIDUAL | the design works only if the model reads as high as it did on engines that fired |
@@ -160,8 +161,9 @@ The CEA program reads and writes files in one folder. `thermochem/cea.py` gives 
 |---|---|
 | Wall outside the cooling jacket | a stretch of the engine is covered by no cooling circuit |
 | Proof, burst or buckling | the stated `meop_g`, or the test pressure from it, is below the pressure in the jacket in steady firing |
-| MEOP against the supply pressure, with proof, burst and buckling | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`, or enter a relief valve that opens below it (`structures.relief_g`) |
+| MEOP against the supply pressure, with proof, burst and buckling | the MEOP is below the supply pressure, which a closed valve puts on the jacket. Raise `structures.meop_g`, or enter a relief valve that opens below it (`structures.relief_g`). Also when the feed block does not supply the coolant, as with a water jacket, or when the relief valve would open in firing |
 | Wall LCF life | the wall is above 1033 K, the metal is printed, or no fatigue data are held for the liner |
+| Circuits over the same wall | two circuits cover the same stretch. Nothing checks that both fit |
 | Coolant flow | the circuits together carry more than the propellant flow of the engine. Circuits in series are not modelled |
 | Header wall | `structures.header_wall` is given for a circuit without a manifold |
 | Creep rupture of the hot face | the wall is above the hottest rupture test held (1173 K), or the metal is printed. A wall below 1033 K is not covered by the data either. It is held against a wall of 1033 K under the same stress, and the row is open when that one would not last |

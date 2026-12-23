@@ -993,17 +993,19 @@ PRESSURE = ("Proof pressure", "Burst pressure", "Liner buckling")
     (140e5, 140e5, "NOT CHECKED", ("opens at 140.00 bar(g), not below the MEOP",)),
     (140e5, 120e5, "NOT CHECKED", ("would open in firing, where the jacket holds 124",)),
     (170e5, 60e5, "NOT CHECKED", ("relief valve at 60.00 bar(g) would open in firing",)),
-    (140e5, 130e5, "ASSUMED", ("opens at 130.00 bar(g)", "area is not worked out here")),
+    (140e5, 139.99e5, "REVIEW", ("0.01 bar below the MEOP",)),
+    (140e5, 130e5, "REVIEW", ("opens at 130.00 bar(g)", "area is not worked out here")),
     (168.96e5, None, "NOT CHECKED", ("168.96 bar(g)", "168.99 bar(g)")),
     (169e5, None, "PASS", (">= 169.0 bar(g), the fuel supply",)), (None, None, "PASS", (">= 169.0 bar(g)",))])
 def test_a_meop_below_the_supply_is_not_checked(capsys, meop, relief, status, words):
     c = sound(structures__meop_g=meop, structures__relief_g=relief)
     res, rows = rows_of(c)
-    row = rows["MEOP against the supply pressure"]
+    row = rows["Relief valve on the jacket" if status == "REVIEW" else "MEOP against the supply pressure"]
     assert row[3] == status and all(w in row[2] for w in words), row
     assert [rows[n][3] for n in PRESSURE] == ["NOT CHECKED" if status == "NOT CHECKED" else "PASS"] * 3
     assert any(f.startswith("SURVIVAL") and words[-1] in f for f in res.flags) == (status != "PASS")
-    assert verdict(capsys, c)[:2] == (0, 3 if status == "NOT CHECKED" else 0)
+    code, st, text = verdict(capsys, c)
+    assert (code, st) == (0, 0 if status == "PASS" else 3) and ("NEEDS A DECISION: Relief valve on the jacket (review)" in text) == (status == "REVIEW")
 
 
 def test_a_failed_margin_stays_failed_below_the_supply():
@@ -1021,6 +1023,34 @@ def test_the_supply_of_the_side_that_cools():
         got = supply_check(c, [jacket(n) for n in names], 180e5)
         assert (got["side"], got["supply"]) == (side, bar * 1e5 - 101325) and got["status"] == ("NOT CHECKED" if bar == 200 else "PASS")
     assert supply_check(sound(feed=None), [jacket("IPA")], 1e5) is None
+    low = supply_check(sound(feed=None, structures__relief_g=60e5), [jacket("IPA")], 1e5)          # 90 bar in the jacket
+    assert low["status"] == "NOT CHECKED" and "would open in firing" in low["why"]
+    for names in (["WATER"], ["IPA", "WATER"]):                                                    # no pressure of the feed block belongs to the water
+        got = supply_check(sound(), [jacket(n) for n in names], 180e5)
+        assert got["status"] == "NOT CHECKED" and got["supply"] is None and "does not supply the water" in got["why"]
+        assert supply_check(sound(structures__relief_g=170e5), [jacket(n) for n in names], 180e5)["status"] == "REVIEW"
+
+
+def test_a_water_jacket_is_not_held_against_the_fuel_supply(capsys):
+    """Water at 150 bar with a fuel supply of 60 bar: the MEOP was above the fuel supply, and passed."""
+    c = sound(cooling__0__coolant="WATER", cooling__0__mdot=0.8, cooling__0__p_in=150e5, feed__p_fuel_delivery=60e5)
+    res, rows = rows_of(c)
+    assert rows["MEOP against the supply pressure"][3] == "NOT CHECKED" and "does not supply the water" in rows["MEOP against the supply pressure"][2]
+    assert verdict(capsys, c)[1] == 3
+    from bsep_sim.server.st_tasks import _supply
+    assert _supply(res.survival)["supply_bar"] is None and "water" in _supply(res.survival)["open"]
+
+
+def test_two_circuits_over_the_same_wall_are_not_checked(capsys):
+    from bsep_sim.engine.wall_limit import double_wall
+    k = json.loads(sound().model_dump_json())["cooling"][0]
+    two = lambda a, b: sound(cooling=[dict(k, x_from=a[0], x_to=a[1], flow_fraction=0.5), dict(k, x_from=b[0], x_to=b[1], flow_fraction=0.5)])          # noqa: E731
+    c = two(("injector", -0.03), (-0.05, "exit"))
+    row = rows_of(c)[1]["Circuits over the same wall"]
+    assert row[1] == "20 mm of the wall, x = -50 to -30 mm" and row[3] == "NOT CHECKED" and verdict(capsys, c)[1] == 3
+    con = _solved(c.model_dump_json())[1].contour
+    assert double_wall(two(("injector", -0.05), (-0.05, "exit")), con) == double_wall(sound(), con) == double_wall(sound(cooling=None), con) == []
+    assert double_wall(two(("injector", "exit"), (-0.05, -0.02)), con) == [(-0.05, -0.02)]
 
 
 @pytest.mark.parametrize("path", [DEMO, "configs/example_3kN_40bar_injector_cad.yaml"])

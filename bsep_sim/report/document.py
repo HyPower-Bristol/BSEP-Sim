@@ -16,7 +16,7 @@ import numpy as np
 import yaml
 
 from bsep_sim.engine.analysis import delivered_losses
-from bsep_sim.engine.wall_limit import bare_text, bare_wall, design_limits, wall_limit
+from bsep_sim.engine.wall_limit import bare_text, bare_wall, design_limits, double_wall, wall_limit
 from bsep_sim.plain import plain
 from bsep_sim.report import figures as fg
 
@@ -215,7 +215,7 @@ def survival_rows(res, cfg):
     ms, name = min((d[k][0], f"{case}, {k}") for case, d in sv["buckling"].items() for k in ("ligament_primary", "ring_on_ties"))
     add("Liner buckling", ms, name, ">= 0 at start-up, steady firing and shutdown", True, sv["meop"])
     if sup is not None:
-        out.append(["MEOP against the supply pressure", f"{sv['meop'] / 1e5:.1f} bar(g)", sup["why"] or f">= {sup['supply'] / 1e5:.1f} bar(g), the {sup['side']} supply with a valve closed behind the jacket", sup["status"], where])
+        out.append(["Relief valve on the jacket" if sup["status"] == "REVIEW" else "MEOP against the supply pressure", f"{sv['meop'] / 1e5:.1f} bar(g)" + (f" MEOP, valve opens at {sup['relief'] / 1e5:.2f} bar(g)" if sup["status"] == "REVIEW" else ""), sup["why"] or f">= {sup['supply'] / 1e5:.1f} bar(g), the {sup['side']} supply with a valve closed behind the jacket", sup["status"], where])
     s, extra = cfg.structures, sv.get("optional") or {}
     at = f">= 0 at {sv['meop'] / 1e5:.0f} bar(g)"
     if "injector_plate" in extra:
@@ -345,6 +345,9 @@ def checks(d):
     bare = bare_wall(cfg, res.contour)
     if bare:
         add("Wall outside the cooling jacket", bare_text(bare), "a cooling circuit over the whole wall: temperature, strength and life have no result where there is none", "NOT CHECKED", "Cooling")
+    twice = double_wall(cfg, res.contour)
+    if twice:
+        add("Circuits over the same wall", bare_text(twice), "one circuit at each place: each is worked out as if it had the wall to itself, and nothing checks that the channels of both fit", "NOT CHECKED", "Cooling")
     if cfg.structures is None or res.regen is None:
         why, st = ("the design has no structures block", "NOT CHECKED") if cfg.structures is None else ("it needs the cooling march", "NOT RUN" if cfg.cooling is not None else "NOT CHECKED")
         add("Wall strength", "-", f"{why}: yield, life, proof, burst and buckling have no result", st, "Structures")

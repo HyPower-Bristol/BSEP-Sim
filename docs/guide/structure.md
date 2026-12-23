@@ -64,7 +64,7 @@ The demo engine uses 72 bar(g), the full supply pressure of 72 bar. The supply i
 When MEOP is below the supply pressure, the proof, burst and buckling checks read **NOT CHECKED**. There are two ways out.
 
 - Raise MEOP to the supply pressure. The proof test pressure rises with it.
-- Fit a relief valve that opens below MEOP and above the pressure in firing, and enter its opening pressure. The checks then count, and a row of the design checks states that they rely on the valve. The valve has to pass the full flow of the supply, which is not worked out here.
+- Fit a relief valve that opens below MEOP and above the pressure in firing, and enter its opening pressure. The margins then stand, and a row of the design checks says that they need the valve. It reads REVIEW, since the valve has to pass the full flow of the supply and its size is not worked out here.
 
 A margin of 0 means the part just meets its limit. Pressure surges when a valve closes are not modelled, so add them to MEOP yourself.
 
