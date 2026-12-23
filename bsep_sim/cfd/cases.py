@@ -117,8 +117,13 @@ TITLES = {
     "demo_bell_medium": "Demo engine with the bell for a length of 290 mm, medium mesh",
 }
 ENGINE_KINDS = {"manifold_ring": "Inlet ring manifold of this engine",
-                "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved"}
+                "manifold_ring_time": "Inlet ring manifold of this engine, time-resolved",
+                "nozzle_plume": "Nozzle and plume of this engine"}
 CELLS_ACROSS, ITERATIONS = 16, 3000         # header cells across, as in the coarse named rings
+# what a form asks for with each kind: the mesh number, its usual value, and whether the length of the run is a number of iterations
+ENGINE_INPUTS = {"manifold_ring": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS),
+                 "manifold_ring_time": dict(cells="cells across the ring", cells_across=CELLS_ACROSS, iterations=None),
+                 "nozzle_plume": dict(cells="cells across the exit radius", cells_across=plume_case.JUDGED // 2, iterations=None)}
 
 
 def build(name):
@@ -129,13 +134,16 @@ def build(name):
     return case
 
 
-def build_engine(config, kind="manifold_ring", cells_across=CELLS_ACROSS, iterations=ITERATIONS):
-    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side. A time-resolved
-    case sets its own length, so `iterations` does not apply to it."""
+def build_engine(config, kind="manifold_ring", cells_across=None, iterations=None):
+    """A case from an engine config (file path or EngineConfig). cells_across: mesh cells across the header side, or across the exit radius of
+    the nozzle. A time-resolved case sets its own length, so `iterations` does not apply to it. Left out, both are those of ENGINE_INPUTS."""
     if kind not in ENGINE_KINDS:
         raise of.OpenFOAMError(f"unknown kind {kind!r}; known: {', '.join(ENGINE_KINDS)}")
+    cells_across, iterations = cells_across or ENGINE_INPUTS[kind]["cells_across"], iterations or ITERATIONS
     if not 8 <= cells_across <= 64 or not 10 <= iterations <= 50_000:
         raise of.OpenFOAMError("cells across must be 8 to 64 and iterations 10 to 50000")
+    if kind == "nozzle_plume":
+        return plume_case.from_config(config, cells_across)
     ring = manifold_case.from_config(config)
     if kind == "manifold_ring_time":
         return manifold_case.build_time(ring, ring.side / cells_across)

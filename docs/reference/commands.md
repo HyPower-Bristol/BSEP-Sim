@@ -972,8 +972,8 @@ bsep cfd COMMAND [FOLDER] [options]
 | `--case` | A named case (bsep cfd list) |
 | `--engine` | Build the case from this engine config |
 | `--kind` | With --engine: which part of the engine |
-| `--cells-across` | With --engine: mesh cells across the header (default 16) |
-| `--iterations` | With --engine (default 3000) |
+| `--cells-across` | With --engine: mesh cells across the ring (default 16), or across the exit radius of the nozzle (default 44) |
+| `--iterations` | With --engine: length of the steady ring case (default 3000) |
 | `--nprocs` | Processes (default 1), fixed once the mesh is split |
 | `--time-limit` | Seconds, the solver writes its fields and stops after this |
 | `--no-memory-check` | Start even if the memory may not be enough |
