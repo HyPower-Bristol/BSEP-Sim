@@ -22,6 +22,8 @@ TOL_EPS = 0.02
 OVER = 1.2                  # area ratios up to this many times the adapted one are searched
 FLOW = "gain in the 2-D flow solver"
 PRINT = "print check of the cooling channels"
+UNSEPARATED = "separation cannot be checked"
+EDGE = "best bell inside the range that was searched"
 SEP2 = "separation with the wall pressure of the 2-D flow solver"
 
 
@@ -29,6 +31,12 @@ def _bare(cfg, **chamber):
     """The nozzle alone at the throat of the design, without the parts that do not change its thrust coefficient."""
     ch = cfg.chamber.model_copy(update=dict(thrust=None, lambda_div=None, **chamber))
     return cfg.model_copy(update=dict(chamber=ch, cooling=None, structures=None, transient=None, injector=None, losses=None, feed=None, film=None, limits=None))
+
+
+def wall_slope(con):
+    """Angle of the finished wall to the axis between its points from the throat on, deg. An optimum bell still gets steeper behind the arc of the throat."""
+    i = int(np.argmin(con.r))
+    return np.degrees(np.arctan(np.diff(con.r[i:]) / np.diff(con.x[i:])))
 
 
 class _Rater:
@@ -77,7 +85,7 @@ class _Rater:
                 try:
                     res = self.analyse(divergent="toc", eps=eps, l_frac=frac, theta_n_deg=None, theta_e_deg=None, alpha_deg=None)
                     s = res.summary
-                    self.seen[key] = self._rate(res, s["lambda_div"], dict(length=length, l_frac=frac, theta_n=s["moc_theta_arc_deg"], theta_e=s["moc_theta_exit_deg"]))
+                    self.seen[key] = self._rate(res, s["lambda_div"], dict(length=length, l_frac=frac, theta_n=float(wall_slope(res.contour).max()), theta_arc=s["moc_theta_arc_deg"], theta_e=s["moc_theta_exit_deg"]))
                 except (ValueError, RuntimeError) as ex:
                     self.seen[key] = dict(eps=eps, length=length, l_frac=frac, why=str(ex))
         return self.seen[key]
@@ -89,8 +97,7 @@ class _Rater:
         con, c = res.contour, self.cfg.chamber
         i = int(np.argmin(con.r))
         w = rao.wall_flow_cached(round(self.gamma, 5), round(c.r1_over_rt, 6), tuple((con.x[i:] / con.r_t).tolist()), tuple((con.r[i:] / con.r_t).tolist()))
-        x, r = con.x[i:], con.r[i:]
-        slope = np.degrees(np.arctan(np.diff(r) / np.diff(x)))
+        slope = wall_slope(con)
         return self._rate(res, min(w["lambda_div"], 1.0), dict(length=float(con.x_exit), l_frac=c.l_frac, theta_n=float(slope.max()), theta_e=float(slope[-1])))
 
     def _rate(self, res, lam, more):
@@ -121,7 +128,7 @@ def _refuse(d, lim):
     if d["theta_n"] > lim["angle"] + 1e-9:
         return "wall steeper than the limit"
     if d["margin"] is None:
-        return "separation cannot be checked"
+        return UNSEPARATED
     return "too close to separation" if d["margin"] < lim["margin"] else None
 
 
@@ -216,9 +223,12 @@ def optimise(cfg, max_length=None, max_exit=None, max_angle=None, margin=MARGIN,
     at_cap = best is not None and best["l_frac"] >= 0.985 * L_FRAC_MAX
     near = [] if best is None else [name for name, hit in (("exit diameter", lim["exit_diameter"] and best["exit_diameter"] >= 0.998 * lim["exit_diameter"]),
                                                            ("wall angle", best["theta_n"] >= 0.99 * lim["angle"]), ("separation", best["margin"] <= 1.01 * lim["margin"])) if hit]
+    edges = [] if best is None else [name for name, hit in ((f"the smallest area ratio, {EPS_LOW:g}", best["eps"] <= EPS_LOW + TOL_EPS), (f"the largest area ratio, {EPS_HIGH:g}", best["eps"] >= EPS_HIGH - TOL_EPS * EPS_HIGH),
+                                                            (f"the shortest shape, {L_FRAC_MIN:g} times the 15 deg cone", best["l_frac"] <= 1.02 * L_FRAC_MIN)) if hit]
     better = best is not None and best["cf"] > start["cf"]
+    unknown = sum(_refuse(d, lim) == UNSEPARATED for d in rate.seen.values())
     start_ok = _refuse(start, lim) or ("longer than the limit" if start["total_length"] > lim["length"] * (1 + 1e-9) else None)
-    out = dict(limits=lim, ahead=ahead, start=start, start_refused=start_ok, best=best, better=better or (best is not None and start_ok is not None), at_length_limit=at_limit, at_shape_cap=at_cap, area_ratio_limits=near, adapted_eps=adapted, curve=curve,
+    out = dict(limits=lim, ahead=ahead, start=start, start_refused=start_ok, best=best, better=better or (best is not None and start_ok is not None), at_length_limit=at_limit, at_shape_cap=at_cap, area_ratio_limits=near, range_edges=edges, not_checkable=unknown, adapted_eps=adapted, curve=curve,
                wall=rate.wall_note, gamma=rate.gamma, checks=[], tried=len(rate.seen))
     out["answer"] = _answer(out)
     out["changes"] = changes(out, rate.r_t) if best and out["better"] else {}
@@ -229,7 +239,8 @@ def optimise(cfg, max_length=None, max_exit=None, max_angle=None, margin=MARGIN,
 def _answer(out):
     b, s = out["best"], out["start"]
     if b is None:
-        return "no bell meets the limits"
+        return ("no bell can be given: separation cannot be checked for " + _count(out) + ", because the flow at the exit lies outside the range of the criterion. Good bells may be among them"
+                if out["not_checkable"] else "no bell meets the limits")
     if not out["better"]:
         return "the starting nozzle stays: no bell inside the limits is better"
     gain = 100 * (b["cf"] / s["cf"] - 1)
@@ -237,7 +248,13 @@ def _answer(out):
             + (f"The starting nozzle was not allowed ({out['start_refused']}). " if out["start_refused"] else "")
             + ("The length limit decides the length: thrust still rises with length there" if out["at_length_limit"] else "The best length is shorter than the limit")
             + (". The bell is as long as a design file allows for its area ratio, 1.2 times the 15 deg cone" if out["at_shape_cap"] else "")
-            + "".join(f". The {name} limit decides the area ratio" for name in out["area_ratio_limits"]))
+            + "".join(f". The {name} limit decides the area ratio" for name in out["area_ratio_limits"])
+            + "".join(f". The answer lies at the edge of the range that was searched: {name}. A better bell may lie outside it" for name in out["range_edges"])
+            + (f". Separation cannot be checked for {_count(out)}, so they were left out" if out["not_checkable"] else ""))
+
+
+def _count(out):
+    return f"{out['not_checkable']} of the {out['tried']} bells tried"
 
 
 def changes(out, r_t):
@@ -260,18 +277,20 @@ def _c(name, ok, detail):
 def _checks(out):
     b, lim, s = out["best"], out["limits"], out["start"]
     if b is None:
-        return [_c("a bell inside the limits", False, "none was found")]
+        return [_c("a bell inside the limits", None if out["not_checkable"] else False, f"{UNSEPARATED} for {_count(out)}" if out["not_checkable"] else "none was found")]
     d = b if out["better"] else s
     rows = [_c("length", d["total_length"] <= lim["length"] * (1 + 1e-6), f"{d['total_length'] * 1e3:.1f} mm, limit {lim['length'] * 1e3:.1f} mm"),
             _c("exit diameter", None if not lim["exit_diameter"] else d["exit_diameter"] <= lim["exit_diameter"] * (1 + 1e-6),
                f"{d['exit_diameter'] * 1e3:.1f} mm, " + (f"limit {lim['exit_diameter'] * 1e3:.1f} mm" if lim["exit_diameter"] else "no limit was given")),
-            _c("steepest wall", d["theta_n"] <= lim["angle"] + 1e-6, f"{d['theta_n']:.1f} deg to the axis, limit {lim['angle']:g} deg. Printed along the axis that is {90 - d['theta_n']:.1f} deg from horizontal"),
+            _c("steepest wall", d["theta_n"] <= lim["angle"] + 1e-6, f"{d['theta_n']:.1f} deg to the axis at the steepest point of the wall, limit {lim['angle']:g} deg. Printed along the axis that is {90 - d['theta_n']:.1f} deg from horizontal"),
             _c(PRINT, None, "not run"),
             _c("separation at sea level", None if d["margin"] is None else d["margin"] >= lim["margin"],
                "outside the range of the criterion" if d["margin"] is None else f"exit pressure {d['margin']:.2f} times the separation pressure (Schmucker), limit {lim['margin']:g}"),
             _c(FLOW, None, "not run")]
     if d["d_cf_friction"] is None:
         rows.append(_c("friction", None, out["wall"]))
+    if out["better"] and out["range_edges"]:
+        rows.append(_c(EDGE, None, "at the edge: " + ", ".join(out["range_edges"])))
     if out["start_refused"]:
         rows.append(_c("the starting nozzle was allowed", None, out["start_refused"]))
     return rows

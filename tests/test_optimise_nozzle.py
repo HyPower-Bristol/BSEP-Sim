@@ -106,7 +106,53 @@ def test_what_was_not_checked_does_not_pass(cfg, res, monkeypatch):
     assert s == {"length": "pass", "exit diameter": "NOT CHECKED", "steepest wall": "pass", N.PRINT: "NOT CHECKED", "separation at sea level": "pass", N.FLOW: "NOT CHECKED"}
     monkeypatch.setattr(Plain, "one", lambda self, e, x, f=Plain.one: dict(f(self, e, x), **({} if f(self, e, x)["why"] else dict(margin=None))))
     out = N.optimise(cfg, max_length=0.2598, res=res)
-    assert out["best"] is None and out["answer"] == "no bell meets the limits" and out["changes"] == {} and out["checks"][0]["status"] == "FAIL"
+    assert out["best"] is None and out["changes"] == {} and out["checks"][0]["status"] == "NOT CHECKED"
+    assert "separation cannot be checked for" in out["answer"] and "Good bells may be among them" in out["answer"] and "meets the limits" not in out["answer"]
+
+
+def test_no_bell_is_said_only_when_all_were_judged(cfg, res, monkeypatch):
+    monkeypatch.setattr(N, "_Rater", Plain)
+    out = N.optimise(cfg, max_length=0.2598, max_angle=2.0, res=res)
+    assert out["best"] is None and out["answer"] == "no bell meets the limits" and out["checks"][0]["status"] == "FAIL" and out["not_checkable"] == 0
+
+
+def test_the_wall_angle_is_the_steepest_of_the_finished_wall(cfg, res):
+    """The bell gets steeper behind the arc of the throat. A limit between the two angles refuses it. By hand from the points of the wall."""
+    rate = N._Rater(cfg, res)
+    d = rate.bell(3.6, 0.052)
+    con = rate.analyse(divergent="toc", eps=d["eps"], l_frac=d["l_frac"], theta_n_deg=None, theta_e_deg=None, alpha_deg=None).contour
+    i = int(np.argmin(con.r))
+    hand = max(math.degrees(math.atan2(con.r[k + 1] - con.r[k], con.x[k + 1] - con.x[k])) for k in range(i, len(con.x) - 1))
+    assert d["theta_n"] == pytest.approx(hand, abs=1e-9) and d["theta_n"] > d["theta_arc"] + 0.2
+    lim = dict(length=0.3, exit_diameter=None, margin=0.1, angle=0.5 * (d["theta_n"] + d["theta_arc"]))
+    assert N._refuse(d, lim) == "wall steeper than the limit" and N._refuse(d, dict(lim, angle=d["theta_n"] + 0.01)) is None
+
+
+def test_an_answer_at_the_edge_of_the_range_says_so(cfg, res, monkeypatch):
+    """At 4.5 bar the smallest area ratio of the search is the best one it can find, and a short length leaves only the shortest shape."""
+    monkeypatch.setattr(N, "_Rater", Plain)
+    low = cfg.model_copy(update=dict(operating=cfg.operating.model_copy(update=dict(pc=4.5e5))))
+    o = N.optimise(low, max_length=0.4, margin=0.1, res=res)
+    row = next(c for c in o["checks"] if c["name"] == N.EDGE)
+    assert o["best"]["eps"] == pytest.approx(1.6, abs=0.02) and "smallest area ratio, 1.6" in o["answer"] and row["status"] == "NOT CHECKED"
+    assert N.optimise(cfg, max_length=0.4, res=res)["range_edges"] == []
+    monkeypatch.setattr(N, "L_FRAC_MIN", 1.19)
+    assert any("shortest shape" in e for e in N.optimise(cfg, max_length=0.4, res=res)["range_edges"])
+    monkeypatch.setattr(N, "L_FRAC_MIN", 0.6)
+    monkeypatch.setattr(N, "EPS_HIGH", 4.0)
+    assert any("largest area ratio, 4" in e for e in N.optimise(cfg, max_length=0.4, res=res)["range_edges"])
+
+
+def test_a_bell_that_fails_a_check_is_used_only_after_a_question():
+    import shutil
+    import subprocess
+    js = ROOT / "bsep_sim/web/cae/js/st_bell.js"
+    text = js.read_text(encoding="utf-8")
+    use = text[text.index("closest('#blUse')"):]
+    assert use.index("if (!bad.length) { use(); return; }") < use.index("C.dialog('Use this bell'") and "[['Cancel', 'cancel', 1], ['Use it', 'ok']]" in use and use.count("engine.edit(") == 1
+    if shutil.which("node"):
+        code = f"const P = require({json.dumps(str(js))}); const c = s => ({{ checks: [{{ name: 'print check', status: s }}] }}); console.log(['pass', 'FAIL', 'NOT CHECKED'].map(s => P.failed(c(s)).length).join() + P.failed(null).length)"
+        assert subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip() == "0,1,00"
 
 
 @pytest.mark.parametrize("k, why", [(dict(), "largest length"), (dict(max_length=0), "finite number"), (dict(max_length=math.nan), "finite number"), (dict(max_length=True), "finite number"), (dict(max_length=0.3, max_exit=0.0), "finite number"),

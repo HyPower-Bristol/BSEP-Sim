@@ -2,7 +2,7 @@
  "limits": {
   "length": 0.29,
   "exit_diameter": null,
-  "angle": null,
+  "angle": 45.0,
   "margin": 1.26
  },
  "ahead": 0.20069852842968167,
@@ -27,7 +27,8 @@
  "best": {
   "length": 0.07590625083477057,
   "l_frac": 1.1998800000000005,
-  "theta_n": 17.59528835482074,
+  "theta_n": 19.17947999280268,
+  "theta_arc": 17.59528835482074,
   "theta_e": 4.716453112620895,
   "eps": 5.366220754029243,
   "exit_diameter": 0.058401081805754575,
@@ -45,6 +46,8 @@
  "at_length_limit": false,
  "at_shape_cap": true,
  "area_ratio_limits": [],
+ "range_edges": [],
+ "not_checkable": 0,
  "adapted_eps": 5.5221253404085004,
  "curve": [
   {
@@ -53,7 +56,8 @@
    "best": {
     "length": 0.04465073578515916,
     "l_frac": 0.9428248178691536,
-    "theta_n": 19.264784259040265,
+    "theta_n": 19.868763487308676,
+    "theta_arc": 19.264784259040265,
     "theta_e": 10.07844932070256,
     "eps": 3.9143185518458155,
     "exit_diameter": 0.04987865197994507,
@@ -74,7 +78,8 @@
    "best": {
     "length": 0.05358088294219099,
     "l_frac": 1.0162920994200664,
-    "theta_n": 18.647428765012556,
+    "theta_n": 19.539365313675052,
+    "theta_arc": 18.647428765012556,
     "theta_e": 8.16528650998865,
     "eps": 4.378444495113196,
     "exit_diameter": 0.052752925474956525,
@@ -95,7 +100,8 @@
    "best": {
     "length": 0.06251103009922282,
     "l_frac": 1.0912370248182262,
-    "theta_n": 18.13665830289914,
+    "theta_n": 19.31553316590291,
+    "theta_arc": 18.13665830289914,
     "theta_e": 6.5732222559216416,
     "eps": 4.79373357480483,
     "exit_diameter": 0.05519802912175203,
@@ -116,7 +122,8 @@
    "best": {
     "length": 0.07144117725625465,
     "l_frac": 1.1821724234329407,
-    "theta_n": 17.50757428746771,
+    "theta_n": 19.004024771139783,
+    "theta_arc": 17.50757428746771,
     "theta_e": 5.083525389329948,
     "eps": 5.091188832250872,
     "exit_diameter": 0.056884798927368176,
@@ -137,7 +144,8 @@
    "best": {
     "length": 0.07367371404551261,
     "l_frac": 1.19988,
-    "theta_n": 17.436022197536584,
+    "theta_n": 18.998136583794974,
+    "theta_arc": 17.436022197536584,
     "theta_e": 4.805769724872078,
     "eps": 5.1845447709191825,
     "exit_diameter": 0.05740397137845445,
@@ -158,7 +166,8 @@
    "best": {
     "length": 0.07590625083477057,
     "l_frac": 1.1998800000000005,
-    "theta_n": 17.59528835482074,
+    "theta_n": 19.17947999280268,
+    "theta_arc": 17.59528835482074,
     "theta_e": 4.716453112620895,
     "eps": 5.366220754029243,
     "exit_diameter": 0.058401081805754575,
@@ -179,7 +188,8 @@
    "best": {
     "length": 0.07813878762402852,
     "l_frac": 1.19988,
-    "theta_n": 17.75158526493737,
+    "theta_n": 19.355974783367095,
+    "theta_arc": 17.75158526493737,
     "theta_e": 4.6321579370218355,
     "eps": 5.551025288306427,
     "exit_diameter": 0.05939819223305472,
@@ -200,7 +210,8 @@
    "best": {
     "length": 0.08037132441328648,
     "l_frac": 1.1998799999999998,
-    "theta_n": 17.90557296342198,
+    "theta_n": 19.529824045111297,
+    "theta_arc": 17.90557296342198,
     "theta_e": 4.552685500431609,
     "eps": 5.738958373750734,
     "exit_diameter": 0.06039530266035485,
@@ -221,7 +232,8 @@
    "best": {
     "length": 0.0848363979918024,
     "l_frac": 1.1998799999999998,
-    "theta_n": 18.205873405934234,
+    "theta_n": 19.867133311490623,
+    "theta_arc": 18.205873405934234,
     "theta_e": 4.406527970671475,
     "eps": 6.124210198140711,
     "exit_diameter": 0.062389523514955116,
@@ -242,7 +254,8 @@
    "best": {
     "length": 0.08930147157031831,
     "l_frac": 1.19988,
-    "theta_n": 18.496400199431204,
+    "theta_n": 20.190125974257572,
+    "theta_arc": 18.496400199431204,
     "theta_e": 4.275835944505457,
     "eps": 6.521976227199176,
     "exit_diameter": 0.06438374436955538,
@@ -273,8 +286,13 @@
   },
   {
    "name": "steepest wall",
-   "status": "NOT CHECKED",
-   "detail": "17.6 deg to the axis, no limit was given"
+   "status": "pass",
+   "detail": "19.2 deg to the axis at the steepest point of the wall, limit 45 deg. Printed along the axis that is 70.8 deg from horizontal"
+  },
+  {
+   "name": "print check of the cooling channels",
+   "status": "pass",
+   "detail": "smallest overhang 50.8 deg from horizontal, rib 1.79 mm, liner 0.80 mm"
   },
   {
    "name": "separation at sea level",
@@ -304,6 +322,20 @@
   "chamber.theta_e_deg": null,
   "chamber.alpha_deg": null,
   "chamber.lambda_div": null
+ },
+ "print": {
+  "start": {
+   "min_overhang_deg": 50.792399433106795,
+   "liner_min_mm": 0.7999979806566275,
+   "rib_min_mm": 1.7907046893669467,
+   "closeout_min_mm": 1.4989944473365497
+  },
+  "best": {
+   "min_overhang_deg": 50.80604713979324,
+   "liner_min_mm": 0.79999722796039,
+   "rib_min_mm": 1.7906489697242367,
+   "closeout_min_mm": 1.4989944473365497
+  }
  },
  "flow": {
   "gain_fast": 0.013381765952548808,
