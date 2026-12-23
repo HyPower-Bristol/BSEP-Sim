@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """CFD jobs: the `bsep cfd` command, the /api/cfd routes, GitHub runs, histories and field pictures. No OpenFOAM and no
 network: a stand-in program plays the solver and a stand-in function plays GitHub."""
+import gzip
 import io
 import json
 import math
@@ -681,3 +682,84 @@ def test_a_run_that_github_never_lists_ends_as_failed(tmp_path, monkeypatch):
     monkeypatch.setattr(github.time, "time", lambda: now + 11 * github.LISTED_S)
     j = github.sync(d, force=True)
     assert j["state"] == "failed" and "never listed" in j["error"]
+
+
+def damaged(blob, how):
+    """The results with the inner archive cut short, with one byte changed, or with a last member that points out of the folder."""
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        tar = z.read("history.tar.gz")
+    if how == "cut":
+        tar = tar[:-40]
+    elif how == "changed":
+        i = len(tar) // 2
+        tar = tar[:i] + bytes([tar[i] ^ 0xFF]) + tar[i + 1:]
+    else:
+        raw, out = gzip.decompress(tar), io.BytesIO()
+        with tarfile.open(fileobj=io.BytesIO(raw), encoding="utf-8") as a, tarfile.open(fileobj=out, mode="w:gz", encoding="utf-8") as b:
+            for m in a.getmembers():
+                b.addfile(m, a.extractfile(m) if m.isfile() else None)
+            m = tarfile.TarInfo("../../out.txt")
+            m.size = 1
+            b.addfile(m, io.BytesIO(b"x"))
+        tar = out.getvalue()
+    new = io.BytesIO()
+    with zipfile.ZipFile(new, "w") as f:
+        f.writestr("history.tar.gz", tar)
+    return new.getvalue()
+
+
+@pytest.mark.parametrize("how", ["cut", "changed", "outside"])
+def test_a_damaged_archive_leaves_nothing_and_can_be_fetched_again(tmp_path, monkeypatch, capsys, how):
+    from bsep_sim.cfd.__main__ import main
+    blob = result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)
+    d = tmp_path / "c"
+    monkeypatch.setattr(github, "_api", GitHub(damaged(blob, how)))
+    assert main(["fetch", str(d), "77", "duct_coarse"]) == 1 and "could not be unpacked" in "".join(capsys.readouterr())
+    assert [p.name for p in d.iterdir()] == [github.LOCK] and not (tmp_path / "out.txt").exists() and not (tmp_path.parent / "out.txt").exists()
+    monkeypatch.setattr(github, "_api", GitHub(blob))
+    assert main(["fetch", str(d), "77", "duct_coarse"]) == 0 and of.history(d, "p1") and sorted(p.name for p in d.iterdir()) == [github.LOCK, "job.json", "postProcessing"]
+
+
+def test_a_fetch_cut_off_by_a_kill_can_be_tried_again(tmp_path, monkeypatch):
+    """The program ends while it unpacks. What it left is cleared by the next fetch."""
+    from bsep_sim.cfd.__main__ import main
+    blob = result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4)
+    monkeypatch.setattr(github, "_api", GitHub(blob))
+    d = tmp_path / "c"
+    (d / github.PART / "postProcessing").mkdir(parents=True)
+    (d / github.PART / "postProcessing" / "half").write_text("1", encoding="utf-8")
+    assert main(["fetch", str(d), "77", "duct_coarse"]) == 0
+    assert sorted(p.name for p in d.iterdir()) == [github.LOCK, "job.json", "postProcessing"] and not (d / "postProcessing/half").exists()
+
+
+def test_a_damaged_archive_ends_a_job_of_the_app_as_failed(tmp_path, monkeypatch):
+    gh = GitHub(damaged(result_zip(tmp_path / "r", state="finished", time=113.0, nprocs=4), "cut"))
+    monkeypatch.setattr(github, "_api", gh)
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    before = sorted(p.name for p in d.iterdir())
+    github.start(d)
+    gh.run.update(status="completed", conclusion="success")
+    j = github.sync(d, force=True)
+    assert j["state"] == "failed" and "could not be unpacked" in j["error"] and sorted(p.name for p in d.iterdir() if p.name != github.LOCK) == before
+
+
+def test_a_job_queued_by_the_older_code_does_not_stay_queued(tmp_path, monkeypatch):
+    """It holds no time of the request. The wait counts from the first look, and a run that shows up is still taken."""
+    monkeypatch.setattr(github, "_api", lambda *a: json.dumps(dict(workflow_runs=[])).encode())
+    now = time.time()
+    clock = [now]
+    monkeypatch.setattr(github.time, "time", lambda: clock[0])
+    d = of.write_case(cases.build("duct_coarse"), tmp_path / "c")
+    old = dict(of.status(d), where="github", state="queued", tag="job-old", checked=0.0)
+    of._save(d, old)
+    assert github.sync(d, force=True)["state"] == "queued"
+    clock[0] = now + 5 * github.LISTED_S
+    assert github.sync(d, force=True)["state"] == "queued"
+    clock[0] = now + 11 * github.LISTED_S
+    j = github.sync(d, force=True)
+    assert j["state"] == "failed" and "never listed" in j["error"]
+    of._save(d, old)
+    gh = GitHub(b"")
+    gh.run = dict(id=77, html_url="u", display_title="cfd duct_coarse job-old", status="queued", conclusion=None)
+    monkeypatch.setattr(github, "_api", gh)
+    assert github.sync(d, force=True)["run_id"] == 77

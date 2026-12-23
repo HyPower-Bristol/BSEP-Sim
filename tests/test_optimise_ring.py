@@ -143,27 +143,27 @@ def test_command_and_server_task(tmp_path, capsys, monkeypatch):
 
 # ------------------------------------------------------------ 3-D runs
 
-def run(spread, port=8e5, settled=True, **k):
-    return dict(max_over_mean=1 + spread / 2, min_over_mean=1 - spread / 2, port_total=port, flow_settled=settled, **k)
+def run(spread, port=8e5, settled=True, cells=1, **k):
+    return dict(cells=cells, max_over_mean=1 + spread / 2, min_over_mean=1 - spread / 2, port_total=port, flow_settled=settled, **k)
 
 
 def test_gain_is_reported_only_above_the_mesh_difference():
-    start = dict(coarse=run(0.0246), medium=run(0.0203))
-    r = R.compare_cfd(start, dict(coarse=run(0.006), medium=run(0.005)))
+    start = dict(coarse=run(0.0246), medium=run(0.0203, cells=2))
+    r = R.compare_cfd(start, dict(coarse=run(0.006), medium=run(0.005, cells=2)))
     assert r["status"] == "pass" and r["gain"] == pytest.approx(dict(coarse=0.0186, medium=0.0153)) and r["spread"]["mesh_difference"] == pytest.approx(0.0043)
-    r = R.compare_cfd(start, dict(coarse=run(0.0195), medium=run(0.0165)))          # 0.38 % on the medium mesh, below 0.43 %
+    r = R.compare_cfd(start, dict(coarse=run(0.0195), medium=run(0.0165, cells=2)))          # 0.38 % on the medium mesh, below 0.43 %
     assert r["status"] == "fail" and r["gain"] is None
-    small = R.compare_cfd(start, dict(coarse=run(0.0250), medium=run(0.0210)), "small")
+    small = R.compare_cfd(start, dict(coarse=run(0.0250), medium=run(0.0210, cells=2)), "small")
     assert small["status"] == "pass" and small["gain"] is None
-    assert R.compare_cfd(start, dict(coarse=run(0.0300), medium=run(0.0275)), "small")["status"] == "fail"
-    assert R.compare_cfd(start, dict(coarse=run(0.0250, 8.2e5), medium=run(0.0210, 8.2e5)), "small")["status"] == "fail"
+    assert R.compare_cfd(start, dict(coarse=run(0.0300), medium=run(0.0275, cells=2)), "small")["status"] == "fail"
+    assert R.compare_cfd(start, dict(coarse=run(0.0250, 8.2e5), medium=run(0.0210, 8.2e5, cells=2)), "small")["status"] == "fail"
 
 
 @pytest.mark.parametrize("chosen,why", [(None, "no run"), (dict(coarse=run(0.006)), "chosen ring, medium"),
-                                        (dict(coarse=run(0.006), medium=run(0.005, settled=False)), "not settled"),
-                                        (dict(coarse=run(0.006), medium=run(math.nan, settled=None, not_checked="values that are not numbers")), "not numbers")])
+                                        (dict(coarse=run(0.006), medium=run(0.005, settled=False, cells=2)), "not settled"),
+                                        (dict(coarse=run(0.006), medium=run(math.nan, settled=None, not_checked="values that are not numbers", cells=2)), "not numbers")])
 def test_a_missing_or_unsettled_run_is_not_checked(chosen, why):
-    r = R.compare_cfd(dict(coarse=run(0.0246), medium=run(0.0203)), chosen)
+    r = R.compare_cfd(dict(coarse=run(0.0246), medium=run(0.0203, cells=2)), chosen)
     assert r["status"] == "NOT CHECKED" and why in r["detail"] and r["gain"] is None
 
 
@@ -216,11 +216,25 @@ def test_a_record_without_its_ring_does_not_match():
 
 
 def test_even_flow_bought_with_port_pressure_fails():
-    start = dict(coarse=run(0.0246), medium=run(0.0203))
-    r = R.compare_cfd(start, dict(coarse=run(0.006, 9e5), medium=run(0.005, 9e5)))
+    start = dict(coarse=run(0.0246), medium=run(0.0203, cells=2))
+    r = R.compare_cfd(start, dict(coarse=run(0.006, 9e5), medium=run(0.005, 9e5, cells=2)))
     assert r["status"] == "fail" and r["spread"]["gain_shown"] and not r["port_total"]["no_worse"] and "port pressure" in r["detail"]
 
 
 def test_the_records_hold_the_rings_of_their_cases():
     for name in ("demo_ring_coarse_time", "demo_ring_medium_time", "demo_even_coarse_time", "demo_even_medium_time", "demo_small_coarse_time", "demo_small_medium_time"):
         assert vars(mc.RingCase(**record(name)["ring"])) == pytest.approx(cases.build(name).meta["ring"], rel=1e-6)
+
+
+def test_one_run_given_as_both_meshes_is_not_checked():
+    """The mesh difference of a run with itself is zero, so any gain would count as shown."""
+    runs = lambda k: {m: record(f"demo_{k}_{m}_time") for m in ("coarse", "medium")}  # noqa: E731
+    start, even = runs("ring"), runs("even")
+    assert R.compare_cfd(start, even)["status"] == "pass"
+    twice = lambda d, m: dict(coarse=d[m], medium=d[m])  # noqa: E731
+    swapped = dict(coarse=even["medium"], medium=even["coarse"])
+    unknown = dict(even, medium={k: v for k, v in even["medium"].items() if k != "cells"})
+    for s, c, who in ((twice(start, "medium"), twice(even, "medium"), "starting"), (start, twice(even, "medium"), "chosen"), (twice(start, "coarse"), even, "starting"),
+                      (start, swapped, "chosen"), (start, unknown, "chosen")):
+        r = R.compare_cfd(s, c)
+        assert r["status"] == "NOT CHECKED" and r["gain"] is None and f"{who} ring" in r["detail"] and "more cells" in r["detail"]
