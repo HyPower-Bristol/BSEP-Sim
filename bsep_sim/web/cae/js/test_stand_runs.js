@@ -28,6 +28,7 @@
     cards.push(c); return c;
   };
   TM.standCard = card;
+  TM.sr = {};
   const init0 = TM.fireInit; TM.fireInit = () => { init0(); TM.sr = {}; };
   document.addEventListener('click', e => { if (A.node !== 'T8' || A.mode !== 'test') return; const b = e.target.closest('button'); if (!b) return; cards.forEach(c => { if (b.id === 'sr' + c.key + 'Run') c.go(); if (b.id === 'sr' + c.key + 'Ex') c.fill(); }); });
   const F = (v, pre) => (k, lab, x) => Object.assign({ id: pre + k, lab, opt: true, ph: 'not known', zero: true, get: () => v[k], set: y => { v[k] = y; } }, x || {});
