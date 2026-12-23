@@ -211,7 +211,12 @@ def least_margin(cfg, prop):
     """(least spare supply pressure in Pa, where it comes from): limits.fuel_p_margin or ox_p_margin of the design, else 0."""
     own = design_limits(cfg).get(f"{prop}_p_margin")
     need = own.get("min") if isinstance(own, dict) else None
-    return (0.0, "") if need is None else (float(need), own.get("source") or "the design file")
+    return (0.0, "") if need is None else (max(0.0, float(need)), own.get("source") or "the design file")          # a pass below 0 is no spare pressure
+
+
+def is_short(margin, need, supply) -> bool:
+    """Whether a spare pressure is below what is asked for. A difference of 1e-9 of the supply pressure is round-off, as in evaluate_limits."""
+    return margin < need - 1e-9 * max(1.0, supply)
 
 
 def design_limit_rows(cfg):
@@ -324,7 +329,7 @@ def checks(d):
             else:
                 need, whose = least_margin(cfg, prop)
                 add(name, f"margin {num(m / 1e5, 3)} bar", f">= {num(need / 1e5, 3) if whose else '0'}{' bar' if whose else ''} at the delivery limit (feed block{', ' + whose if whose else ''})" + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
-                    "FAIL" if m < need else "NOT CHECKED" if sm.get(f"{prop}_p_not_included") else "REVIEW" if low[prop] and m - need < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
+                    "FAIL" if is_short(m, need, cfg.feed.p_fuel_delivery if prop == "fuel" else cfg.feed.p_ox_delivery) else "NOT CHECKED" if sm.get(f"{prop}_p_not_included") else "REVIEW" if low[prop] and m - need < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:

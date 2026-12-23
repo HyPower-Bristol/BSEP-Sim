@@ -337,3 +337,42 @@ def test_a_value_outside_its_limit_is_bold_and_red_in_the_pdf_and_the_table_ends
     assert any("OUTSIDE by 59.8 mm" in s.replace("\n", " ") for s in red) and any("FAILED:" in s for s in red) and not any("inside by" in s for s in red)
     legend = next(y for y, s, *_ in reversed(seen) if s.startswith("Design checks: the table"))
     assert ends[-1] <= legend
+
+
+LOSS = dict(K=0.5, bore=0.02, source="made-up")
+STATED = dict(path_fuel=dict(inlet_fitting=LOSS, inlet_manifold=LOSS, turn_in=dict(K=0.5, source="made-up"), turn_out=dict(fitting="exit"), injector_manifold=LOSS),
+              path_ox=dict(inlet_fitting=LOSS, injector_manifold=LOSS))
+
+
+@pytest.mark.parametrize("name, side", [("fuel_p_margin", "fuel"), ("ox_p_margin", "ox")])
+def test_a_least_spare_pressure_below_zero_is_refused_and_never_passes_a_short_supply(name, side):
+    """With -20 bar in the design and every loss stated, a supply that was 2.2 bar short read PASS, `inside by 17.8 bar`."""
+    from bsep_sim.report import document
+    from bsep_sim.report.collect import ReportData
+    with pytest.raises(ValueError, match=f"{name}.min = -2000000.0 Pa is below 0"):
+        _design(limits={name: dict(min=-20e5, unit="Pa")})
+    feed = io.load(DEMO).model_dump(mode="json")["feed"]
+    cfg = _design(feed={**feed, **STATED, "p_fuel_delivery": 50e5, "p_ox_delivery": 40e5})
+    cfg = cfg.model_copy(update=dict(limits={name: dict(min=-20e5, unit="Pa")}))                    # past the refusal, as a caller of the Python functions could
+    res = analyze(cfg, ipa_table=True)
+    title = "Fuel" if side == "fuel" else "Oxidiser"
+    rows = {r[0]: r for r in document.checks(ReportData(cfg, res))}
+    assert res.summary[name] < 0 and not res.summary[f"{side}_p_not_included"] and rows[f"{title} feed pressure"][3] == "FAIL"
+    assert by(D.build(cfg, res=res, bare=res), f"{title} pressure margin").check.startswith("OUTSIDE by ")
+
+
+@pytest.mark.parametrize("pc, supply, need, below", [(15.3, 18.054, 0.0, True), (15.8, 18.644, 0.0, True), (21.5, 30.37, 5.0, False)])
+def test_a_supply_exactly_at_its_limit_passes_in_spite_of_round_off(pc, supply, need, below):
+    """A supply of 1.18 times the chamber pressure, in bar as in the app: the margin of the first two is -2e-10 Pa in the computer, and read FAIL."""
+    from bsep_sim.report import document
+    from bsep_sim.report.collect import ReportData
+    demo = io.load(DEMO).model_dump(mode="json")
+    cfg = _design(cooling=None, structures=None, deposit=None, gas_side=None, transient=None, losses=None, injector=None, limits=dict(ox_p_margin=dict(min=need * 1e5, unit="Pa")),
+                  operating={**demo["operating"], "pc": pc * 1e5}, feed={**demo["feed"], **STATED, "p_ox_delivery": supply * 1e5, "dp_inj_over_pc_ox": 0.18})
+    res = analyze(cfg)
+    bare = {r["key"]: r["dp"] for r in res.feed_budget["ox"]["rows"] if r["included"]}
+    res.summary.update(ox_p_margin=supply * 1e5 - (pc * 1e5 + 0.18 * pc * 1e5), ox_p_not_included=0)        # without the made-up losses, which the stated case needs only to be judged
+    assert bare and (res.summary["ox_p_margin"] < need * 1e5) is below and res.summary["ox_p_margin"] == pytest.approx(need * 1e5, abs=1e-6)
+    assert {r[0]: r for r in document.checks(ReportData(cfg, res))}["Oxidiser feed pressure"][3] == "PASS"
+    assert by(D.build(cfg, res=res), "Oxidiser pressure margin").check.startswith("inside by 0 bar")
+    assert document.is_short(5e5 - 1.0, 5e5, 30e5) and not document.is_short(5e5 - 1e-7, 5e5, 30e5)

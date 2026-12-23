@@ -186,7 +186,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
     from bsep_sim.engine.analysis import analyze
     from bsep_sim.optimise import metrics as mt
     from bsep_sim.report.collect import ReportData
-    from bsep_sim.report.document import least_margin
+    from bsep_sim.report.document import is_short, least_margin
     from bsep_sim.engine.analysis import delivered_losses
     from bsep_sim.validation import handcalc as hc, registry
     say = progress or (lambda s: None)
@@ -328,14 +328,14 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
         add("Thermal", "Peak hot-wall heat flux", _g(sm["q_max"] / 1e6), "MW/m2", "UNVALIDATED", "none held", f"NOT CHECKED: {SOOT_SHORT}" if soot_layer(cfg) else "n/a", "Bartz-based gas side, UNVALIDATED")
     if f is not None and "fuel_p_margin" in sm:
         need, whose = least_margin(cfg, "fuel")
-        lt, ck = _lim(sm["fuel_p_margin"], lo=need, unit="bar", scale=1e-5)
+        lt, ck = _lim(sm["fuel_p_margin"] if is_short(sm["fuel_p_margin"], need, f.p_fuel_delivery) else max(need, sm["fuel_p_margin"]), lo=need, unit="bar", scale=1e-5)
         ck = _low_drop(sm, "fuel", ck, need)
         ck, left = _supply(res, "fuel", ck)
         add("Feed", "Fuel pressure margin at delivery limit", _g(sm["fuel_p_margin"] / 1e5), "bar", "UNVALIDATED", lt, ck,
             f"delivery {f.p_fuel_delivery / 1e5:.2f} bar abs (input) less the {'march' if cooled else 'engine'}'s needs" + (f", limit: {whose[:50]}" if whose else "") + left)
     if "ox_p_margin" in sm and f is not None:
         need, whose = least_margin(cfg, "ox")
-        lt, ck = _lim(sm["ox_p_margin"], lo=need, unit="bar", scale=1e-5)
+        lt, ck = _lim(sm["ox_p_margin"] if is_short(sm["ox_p_margin"], need, f.p_ox_delivery) else max(need, sm["ox_p_margin"]), lo=need, unit="bar", scale=1e-5)
         ck = _low_drop(sm, "ox", ck, need)
         ck, left = _supply(res, "ox", ck)
         add("Feed", "Oxidiser pressure margin at delivery limit", _g(sm["ox_p_margin"] / 1e5), "bar", "input", lt, ck, f"delivery {f.p_ox_delivery / 1e5:.2f} bar abs less Pc and injector dP" + (f", limit: {whose[:50]}" if whose else "") + left)

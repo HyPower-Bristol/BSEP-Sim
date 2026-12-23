@@ -136,7 +136,7 @@ It holds performance, dimensions, wall temperatures, spare pressure, structural 
 
 The first row, **Design checks**, is the verdict of `bsep run` on the same design. It names every failed check, the checks that are open and those that need a decision, also where the sheet has no row for them. Examples are the coolant burnout margin, the limits of a coating and a stretch of wall outside the cooling jacket. Pressure-part checks that are open are counted. With `bsep report --datasheet` it holds the checks of start and stop as well.
 
-Limits of the design on the throat, the exit, the length and the spare pressures (`limits.fuel_p_margin`, `limits.ox_p_margin`) stand in their rows. A least spare pressure counts in the check of `bsep run` too. A value outside its limit is printed bold and red. In the app a sheet says that it is old when the inputs have changed since.
+Limits of the design on the throat, the exit, the length and the spare pressures (`limits.fuel_p_margin`, `limits.ox_p_margin`) stand in their rows. A least spare pressure counts in the check of `bsep run` too. It is 0 or more, and a file with a negative one is refused. A value outside its limit is printed bold and red. In the app a sheet says that it is old when the inputs have changed since.
 
 A wall less than 80 K under its limit reads **NOT A CLEAR PASS** while the [2-D wall section](heat-wall-section.md) is off. With it on, the 2-D value counts too. A jacket with stations below the range of its correlation reads [NOT CHECKED](regen-cooling.md#coolant-reynolds-number).
 
