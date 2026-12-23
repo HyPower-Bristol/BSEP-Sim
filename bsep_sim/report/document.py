@@ -171,6 +171,21 @@ def survival_rows(res, cfg):
         add(name, sv[f"min_MS_{key}"], gov, f">= 0 at {p / 1e5:.0f} bar(g), {at}, material {sv['printed']}", key == "burst", min(p, sv["meop"]))
     ms, name = min((d[k][0], f"{case}, {k}") for case, d in sv["buckling"].items() for k in ("ligament_primary", "ring_on_ties"))
     add("Liner buckling", ms, name, ">= 0 at start-up, steady firing and shutdown", True, sv["meop"])
+    s, extra = cfg.structures, sv.get("optional") or {}
+    at = f">= 0 at {sv['meop'] / 1e5:.0f} bar(g)"
+    if "injector_plate" in extra:
+        add("Injector plate at MEOP", extra["injector_plate"]["MS_yield"], "yield at the clamped edge", at + ", flat plate without holes", False, sv["meop"])
+    if "flange" in extra:
+        ms = {k: v for k, v in extra["flange"].items() if k in ("MS_proof", "MS_uts", "separation_margin") and v is not None}
+        low = min(ms, key=ms.get)
+        add("Flange at MEOP", ms[low], {"MS_proof": "bolt proof strength", "MS_uts": "bolt tensile strength", "separation_margin": "joint opens"}[low], at, False, sv["meop"])
+    if s.header_wall is not None and any(c.manifold is None for c in cfg.cooling):
+        out.append(["Header wall", f"{s.header_wall * 1e3:g} mm", "structures.header_wall needs cooling.manifold on every circuit", "NOT CHECKED", where])
+    c = sv["creep"]
+    w, spent = c["worst"], max(r["fraction_primary"] for r in c["rows"])
+    st = "FAIL" if spent > 1 else "NOT CHECKED" if c["above_data_K"] > 0 or s.printed != "wrought" else "REVIEW" if w["fraction_hotface"] > 1 else "PASS"
+    out.append(["Creep rupture of the hot face", f"{num(spent, 3)} of the life under pressure load, {num(w['fraction_hotface'], 3)} with the hot face at yield",
+                f"below 1 after {c['n_fires']} fires of {c['burn_time']:g} s" + ("; above the hottest rupture test held" if c["above_data_K"] > 0 else "") + ("; no creep data are held for printed metal" if s.printed != "wrought" else ""), st, where])
     return out
 
 
@@ -249,7 +264,7 @@ def checks(d):
         top = max(sm["T_wg_max"], two or 0.0)
         st = w.judge(top)
         if st == "PASS":
-            st = "REVIEW" if one_d and w.limit - sm["T_wg_max"] < ONE_D_LOW else "RELIES ON LAYER" if cfg.deposit is not None else "PASS"
+            st = "REVIEW" if one_d and w.limit - sm["T_wg_max"] < ONE_D_LOW else "RELIES ON LAYER" if cfg.deposit is not None or cfg.coating is not None else "PASS"
         add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low in the example designs and more in another" if two is None else f", 2-D section {num(two)} K"),
             wall_criterion(w, top), st, "Cooling")
         if "coolant_Re_min" in sm:
@@ -258,7 +273,13 @@ def checks(d):
             add("Coolant side", f"lowest Reynolds number {v}" + (f", {why[12:]}" if why else ""), f"{crit}, the range of the correlation", "NOT CHECKED" if why else "INFO", "Cooling")
         if cfg.deposit is not None:
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
-        add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")
+        if cfg.coating is not None:
+            add("Coating", f"{cfg.coating.thickness * 1e6:.0f} um", "given in the design; no model of the coating cracking or coming off", "ASSUMED", "Cooling")
+            for nm, key, lim in (("bond line", "tbc_T_bond_max", cfg.coating.bond_T_limit), ("surface", "tbc_T_surface_max", cfg.coating.surface_T_limit)):
+                if lim is not None:
+                    add(f"Coating {nm} temperature", f"{num(sm[key])} K", f"<= {lim:g} K (coating block of the design)", "PASS" if sm[key] <= lim else "FAIL", "Cooling")
+        g = cfg.gas_side                                 # a heat load set by hand below the correlation makes every wall result better: a decision, not a detail
+        add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "REVIEW" if g is not None and (g.scale < 1 or g.ratio_table) else "ASSUMED", "Cooling")
         rows.append(chf_row(res))
     else:
         w = wall_limit(cfg)
@@ -266,7 +287,7 @@ def checks(d):
         add("Hot-wall temperature", "-", why + (f"; the limit is {w.limit:.0f} K ({w.source})" if w.limit is not None else ""), st, "Cooling")
     bare = bare_wall(cfg, res.contour)
     if bare:
-        add("Hot-wall area without a jacket", bare_text(bare), "a cooling circuit over the whole wall: temperature, strength and life have no result where there is none", "NOT CHECKED", "Cooling")
+        add("Wall outside the cooling jacket", bare_text(bare), "a cooling circuit over the whole wall: temperature, strength and life have no result where there is none", "NOT CHECKED", "Cooling")
     if cfg.structures is None or res.regen is None:
         why, st = ("the design has no structures block", "NOT CHECKED") if cfg.structures is None else ("it needs the cooling march", "NOT RUN" if cfg.cooling is not None else "NOT CHECKED")
         add("Wall strength", "-", f"{why}: yield, life, proof, burst and buckling have no result", st, "Structures")
@@ -403,7 +424,7 @@ def layout(d) -> Doc:
     doc.p("Each row compares a result with a limit stated by the config or by the model that produced it; the "
           "rightmost column names the section with the detail. PASS means inside that limit under the model as "
           "built (no validation implied). RELIES ON RESIDUAL means the design only works if the model over-predicts as much as "
-          "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms. "
+          "it did on engines that fired (section 5). RELIES ON LAYER means the wall is inside its limit only if the assumed silica layer forms or the coating stays on. "
           "NOT CHECKED means that nothing shows whether the limit is met, and the criterion says why. NOT RUN marks a part left out of this report. "
           "ASSUMED marks an input taken from the config or a model with no measurement on this engine behind it.")
     doc.table(["check", "result", "criterion", "status", "section"], checks(d), status_col=3)

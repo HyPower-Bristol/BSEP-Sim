@@ -847,11 +847,11 @@ def test_a_wall_without_a_jacket_is_not_checked(tmp_path, capsys, spans, mm):
     jackets = [c.cooling[0].model_copy(update=dict(x_from=a, x_to=b)) for a, b in spans]
     c = EngineConfig.model_validate({**json.loads(c.model_dump_json()), "cooling": [json.loads(k.model_dump_json()) for k in jackets]})
     code, st, text = strict(tmp_path, capsys, c)
-    assert (code, st) == (0, 3) and "NOT CHECKED: Hot-wall area without a jacket" in text
+    assert (code, st) == (0, 3) and "NOT CHECKED: Wall outside the cooling jacket" in text
     res, rows = table(c)
-    assert rows["Hot-wall area without a jacket"][1] == mm and any(f.startswith("HOT WALL: NOT CHECKED on " + mm) for f in res.flags)
+    assert rows["Wall outside the cooling jacket"][1] == mm and any(f.startswith("HOT WALL: NOT CHECKED on " + mm) for f in res.flags)
     left = analysis.analyze(c, run_regen=False)
-    assert {r[0]: r for r in D.checks(ReportData(c, left))}["Hot-wall area without a jacket"][3] == "NOT CHECKED"
+    assert {r[0]: r for r in D.checks(ReportData(c, left))}["Wall outside the cooling jacket"][3] == "NOT CHECKED"
 
 
 def test_jackets_that_meet_leave_no_bare_wall():
@@ -929,3 +929,29 @@ def test_a_design_without_a_feed_block_says_that_the_supply_is_not_checked(tmp_p
     _, rows = table(c)
     assert rows["Fuel and oxidiser feed pressure"][3] == "NOT CHECKED" and "no feed block" in rows["Fuel and oxidiser feed pressure"][2]
     assert "Fuel and oxidiser feed pressure" in strict(tmp_path, capsys, c)[2].split("NOT CHECKED: ")[1].splitlines()[0]
+
+
+# ---------- found in the second round, with inputs that no earlier test used ----------
+COAT = dict(thickness=3e-4, conductivity=1.0)
+BOLTS = dict(seal_diameter=0.09, n_bolts=2, bolt_stress_area=1e-6, bolt_proof_strength=6e8, bolt_uts=8e8)
+
+
+@pytest.mark.parametrize("change, row, status", [
+    (dict(coating=COAT, operating__of=1.1), "Hot-wall temperature", "RELIES ON LAYER"),
+    (dict(coating=dict(COAT, bond_T_limit=600.0)), "Coating bond line temperature", "FAIL"),
+    (dict(coating=dict(COAT, surface_T_limit=900.0)), "Coating surface temperature", "FAIL"),
+    (dict(gas_side__scale=0.2), "Heat load", "REVIEW"),
+    (dict(structures__injector_plate=dict(radius=0.06, thickness=0.0005, T=300.0)), "Injector plate at MEOP", "FAIL"),
+    (dict(structures__injector_plate=dict(radius=0.06, thickness=0.02, T=300.0)), "Injector plate at MEOP", "PASS"),
+    (dict(structures__flange=BOLTS), "Flange at MEOP", "FAIL"),
+    (dict(structures__header_wall=1e-4), "Header wall", "NOT CHECKED"),
+    (dict(structures__burn_time=500.0, structures__n_fires=1000), "Creep rupture of the hot face", "REVIEW"),
+    (dict(structures__burn_time=5000.0, structures__n_fires=1000), "Creep rupture of the hot face", "FAIL"),
+    (dict(structures__printed="lpbf_AB_Li2024"), "Creep rupture of the hot face", "NOT CHECKED")])
+def test_a_part_that_was_given_is_judged(tmp_path, capsys, change, row, status):
+    """Each of these ended with 0 and --strict, although the program had worked the value out, or had left it out without a word."""
+    c = cool(**change)
+    _, rows = table(c)
+    assert rows[row][3] == status, rows[row]
+    code, st, text = strict(tmp_path, capsys, c)
+    assert (code, st) == ((3, 3) if status == "FAIL" else (0, 0) if status == "PASS" else (0, 3)) and (row in text.split("Not run here")[0]) == (status != "PASS")
