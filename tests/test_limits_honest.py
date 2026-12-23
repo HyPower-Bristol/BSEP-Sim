@@ -290,7 +290,7 @@ def test_a_small_margin_of_the_1d_wall_is_judged_in_2d():
     assert w["ok"] and not w["close"] and w["run"] < 1170 < 1185 < w["value"] < 1200 and "2-D wall section" in w["note"] and w["judged"]["solved"] > 0
     assert any(f.startswith("HOT WALL:") and "2-D wall section" in f for f in t["flags"])
     _, r = _t2(1250.0)
-    assert r["T_wg_max"]["judged"]["solved"] == 0 and "spreads sideways" in r["T_wg_max"]["note"]
+    assert r["T_wg_max"]["judged"]["solved"] == r["T_wg_max"]["judged"]["due"] > 0 and r["T_wg_max"]["ok"]
     _, r = _t2(1180.0)
     assert not r["T_wg_max"]["ok"] and r["T_wg_max"]["run"] < 1180 < r["T_wg_max"]["value"]
     t, r = _t2(1200.0, wall_section=True)
@@ -307,7 +307,7 @@ def test_a_fire_with_a_small_margin_is_in_caution(hw, capsys):
     assert row(1180.0, off).status == "ok" and "one-dimensional" not in row(1180.0, off).note          # the hardware carries its own 2-D correction
     od._print_prediction(fire(hw, 40, 1.2))
     out = capsys.readouterr().out
-    assert "for the run alone. The 2-D wall section, solved at" in out or "leaves out the heat that spreads sideways in the wall" in out, out
+    assert "for the run alone. " in out and "The 2-D wall section, solved at" in out, out
 
 
 def test_a_study_does_not_count_a_small_margin_as_ok():
@@ -349,7 +349,7 @@ def test_the_report_does_not_pass_a_small_margin():
         d = SimpleNamespace(res=res, cfg=cf, injector=None, registry=None, stress=None, band=None, run=None)
         return res, next(r for r in document.checks(d) if r[0] == "Hot-wall temperature")
     r, v = row(0.8)
-    assert v[3] == "PASS" and "sideways" in v[1] and r.summary["T_wg_max"] < 1175
+    assert v[3] == "PASS" and "2-D section" in v[1] and r.summary["T_wg_max"] < 1175
     r, v = row(1.07)
     assert r.summary["T_wg_max"] < 1255 < r.summary["wall_judged_T_max"] and v[3] == "FAIL" and "2-D section" in v[1]          # the run alone is inside
     r, v = row(1.07, corner_fillet=1e-4)
