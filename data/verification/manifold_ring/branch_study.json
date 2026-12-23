@@ -89,7 +89,7 @@
  },
  "wall_fine_porous": {
   "cells": 777600,
-  "iterations": 117.0,
+  "iterations": 250.0,
   "state": "interrupted",
   "converged": false,
   "inlet": 479631.2,

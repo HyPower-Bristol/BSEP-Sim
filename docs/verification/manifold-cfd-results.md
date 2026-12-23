@@ -109,7 +109,7 @@ The porous block is the only part that keeps growing with a finer mesh, so it is
 | OpenFOAM, meshes of the coarse, medium and fine ring | 439.2, 443.2 and 446.1 kPa |
 | OpenFOAM, mesh that resolves the wall | 466.1 kPa |
 
-The runs are in `data/verification/manifold_ring/branch_study.json`. A still finer mesh gave 467.0 kPa. It was stopped before its planned end, when the value moved by less than 0.1 kPa in 20 steps. No loss coefficient follows from this study, because the layer belongs to the porous block and not to a channel.
+The runs are in `data/verification/manifold_ring/branch_study.json`. A still finer mesh gave 466.9 kPa. It was stopped before its planned end. The value had moved by 2 Pa in its last 70 steps. No loss coefficient follows from this study, because the layer belongs to the porous block and not to a channel.
 
 This is a fault of the test case and not of the 1-D model. It works against the model, because a finer ring mesh would raise the CFD pressure by about 5 % for a reason that a real channel does not have. The ring of the demo engine has the same block. By hand its layer adds 7 %.
 
