@@ -29,7 +29,7 @@ public static class Known
         Keys(root, "", "version config name units frame limits wall finish flange parts injector injector_note defaults notes");
         Keys(At(root, "frame"), "frame.", "zc0 lefthand beta_mode phase_deg");
         var wall = At(root, "wall");
-        Keys(wall, "wall.", "dz z0 z L x_throat_c r_t n9 helix_deg clo fillet split split_exit ends lean angle_rule branches passage bore_stock r m t h w t1 t2 fap rl Phi tb ro");
+        Keys(wall, "wall.", "dz z0 z L x_throat_c r_t n9 helix_deg clo fillet fillet_liner split split_exit ends lean angle_rule branches passage bore_stock r m t h w t1 t2 fap rl Phi tb ro");
         Keys(At(wall, "passage"), "wall.passage.", "head_end head_top cham_head cham_exit exit_slot tan into cap cap_out top back_cut tip_cut exit_flat tip_slot");
         Keys(At(wall, "ends"), "wall.ends.", "past tan clear exit_r exit_z exit_top exit_floor head_floor head_r head_z exit_apex h_head h_exit");
         Keys(At(wall, "split"), "wall.split.", SplitKeys);

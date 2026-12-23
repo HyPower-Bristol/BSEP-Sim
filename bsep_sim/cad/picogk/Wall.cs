@@ -11,7 +11,7 @@ namespace Bsep;
 /// </summary>
 public sealed class Wall
 {
-    readonly float dz, L, clo, rf, tanH, cell;
+    readonly float dz, L, clo, rf, rfl, tanH, cell;
     readonly int n9;
     readonly float[] r, rp, rpp, kap, m, t, h, w, t1, t2, fap, rl, phi, ro, tbl;
     readonly bool left, screw, lean; readonly float phase;
@@ -41,6 +41,7 @@ public sealed class Wall
     {
         var w0 = M.Get("wall");
         dz = M.F("wall", "dz"); L = M.F("wall", "L"); clo = M.F("wall", "clo"); rf = M.F("wall", "fillet"); n9 = M.I("wall", "n9");
+        rfl = M.Has("wall", "fillet_liner") ? M.F("wall", "fillet_liner") : rf;      // the two corners on the liner side, where it differs from the other two
         tanH = MathF.Tan(M.F("wall", "helix_deg") * Deg); cell = 2f * MathF.PI / n9;
         r = M.Arr("wall", "r"); m = M.Arr("wall", "m"); t = M.Arr("wall", "t"); h = M.Arr("wall", "h"); w = M.Arr("wall", "w");
         t1 = M.Arr("wall", "t1"); t2 = M.Arr("wall", "t2"); fap = M.Arr("wall", "fap"); rl = M.Arr("wall", "rl"); phi = M.Arr("wall", "Phi"); tbl = M.Arr("wall", "tb"); ro = M.Arr("wall", "ro");
@@ -212,7 +213,7 @@ public sealed class Wall
             float n = -dc * cb;                                   // SIGN = -1 of print_split: roof on the down-facing side
             float sA = q is null ? 0f : -q.Side * ((mm - q.M0) / cb + dc * sb);
             float pitch = 0.5f * cell * rq * cb;                  // branch pitch: 2 pi / (2 n9) round the engine at this radius
-            v = MathF.Max(v, Void1(q, sA, n, ch, ww, lift, pitch, rf));
+            v = MathF.Max(v, Void1(q, sA, n, ch, ww, lift, pitch, yy < 0.5f * hh ? rfl : rf));
             if (sl > -0.5f) v = MathF.Max(v, Void1(q, sA, n, sl, ww, liftS, pitch, 0f));
         }
         return -MathF.Min(v, end);
@@ -272,7 +273,7 @@ public sealed class Wall
                 }
                 if (p.TipCut > 0f) tip = (mm - mEnd) / cb + dc * sb + nc * tb + 0.5f * ww * tb - p.TipCut;      // the sharp end over the level floor, cut off square to the channel
             }
-            v = MathF.Max(v, MathF.Min(Void1(q, sA, n, ch, ww, lift, pitch, rf), MathF.Min(endC, tip)));
+            v = MathF.Max(v, MathF.Min(Void1(q, sA, n, ch, ww, lift, pitch, yy < 0.5f * hh ? rfl : rf), MathF.Min(endC, tip)));
             if (sl > -0.6f)
             {
                 float endS = 1e3f;
