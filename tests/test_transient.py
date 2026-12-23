@@ -163,7 +163,7 @@ def demo():
 
 @pytest.mark.slow
 def test_time_to_the_limit_after_a_coolant_fault_with_the_default_stations(demo):
-    """10 % less coolant from 2.0 s on. With 40 even stations the wall stayed below 1255 K for ever. It gets there after about half a second (0.50 s with 40 stations, 0.52 with 80)."""
+    """10 % less coolant from 2.0 s on. With 40 even stations the wall stayed below 1255 K for ever. It gets there after about half a second (0.52 s with 40, 80 and 160 stations, read between the time steps)."""
     from bsep_sim.engine import analysis
     from bsep_sim.engine.config import Transient
     prof = dict(t=[-0.25, 0.0, 0.25, 2.0, 2.1, 4.0, 4.2], pc=[0, 0, 1, 1, 1, 1, 0], fuel=[0, 0, 1, 1, 0.9, 0.9, 0], ox=[0, 0, 1, 1, 1, 1, 0])
@@ -183,5 +183,19 @@ def test_start_and_cut_off_with_the_default_stations(demo):
     run = analysis.transient(demo, demo.config.transient)
     assert demo.config.transient.n_stations == 40
     assert run.summary["Twg_peak_K"] == pytest.approx(1173.9, abs=1.5) and run.summary["post_cutoff_Twc_max_K"] == pytest.approx(1065.3, abs=1.5)
-    coarse = analysis.transient(demo, demo.config.transient.model_copy(update=dict(n_stations=16, burn=0.6, t_after=0.1)))
+    coarse = analysis.transient(demo, demo.config.transient.model_copy(update=dict(n_stations=12, burn=0.6, t_after=0.1)))
     assert any(f.startswith("TRANSIENT GRID") for f in coarse.flags)
+
+
+def test_the_default_grid_of_the_example_engines_is_not_flagged():
+    """The 1 kN example was flagged at 0.64 throat radii, where its hottest wall is within 0.5 K of 160 stations."""
+    from pathlib import Path
+
+    from bsep_sim.engine import analysis, io
+    from bsep_sim.engine.config import Transient
+    root = Path(__file__).resolve().parents[1] / "configs"
+    c = io.load(root / "example_1kN_50bar.yaml").model_copy(update=dict(losses=None, structures=None, injector=None, transient=None))
+    res = analysis.analyze(c)
+    for n, coarse in ((40, False), (20, True)):
+        run = analysis.transient(res, Transient(burn=0.3, t_after=0.1, n_stations=n, closeout_thickness=1.5e-3))
+        assert any(f.startswith("TRANSIENT GRID") for f in run.flags) is coarse

@@ -69,9 +69,20 @@ Earlier versions used even stations, took the coolant leaving the cell as the on
 | Highest hot wall while starting, K | 1170.8 | 1173.1 | 1173.5 | 1173.6 | 1173.6 |
 | Hottest coolant-side wall after the fire, K | 1047.1 | 1061.0 | 1063.2 | 1065.4 | 1065.4 |
 | Largest error of the coolant film coefficient | +5.4 % | +1.4 % | | -0.2 % | |
-| Time to 1255 K after 10 % of the coolant is lost, s | never | 0.55 | | 0.52 | |
+| Time to 1255 K after 10 % of the coolant is lost, s | never | 0.55 | | 0.52 | 0.52 |
 
-The errors are at the stations, 4 s into the fire, against 160 stations of the present version. With half the coolant lost the wall reaches 1255 K in 0.07 s with any of these grids. The flag `TRANSIENT GRID` appears when the stations next to the throat are more than 0.6 throat radii apart.
+The errors are at the stations, 4 s into the fire, against 160 stations of the present version. The time counts from the start of the loss, which takes 0.1 s, and is read between the time steps. The first step above 1255 K comes a little later. With half the coolant lost the wall reaches 1255 K in 0.07 s with any of these grids.
+
+The flag `TRANSIENT GRID` appears when the stations next to the throat are more than one throat radius apart. Four example engines were run with 8 to 40 stations against 160, with 2 s of fire:
+
+| Widest spacing next to the throat, throat radii | Hottest wall in the fire | Hottest coolant-side wall after it |
+|---|---|---|
+| up to 0.65 | 0 to 1.5 K low | 0 to 6.2 K low |
+| 0.65 to 1 | 0 to 2.5 K low | 0 to 5.0 K low |
+| 1 to 1.6 | 0 to 12 K low | 0 to 14 K low |
+| 1.9 to 2.4 | 0 to 13 K low | 0 to 18 K low |
+
+With the default 40 stations the four engines are at 0.29 to 0.64 radii and within 0.5 K in the fire and 4 K after it. With 8 stations the smallest engine is at 5.3 radii and 56 K low.
 
 ## Assumptions and valid range
 
@@ -129,7 +140,7 @@ Let the fuel run on after the LOx closes, or push it out with nitrogen.
 | Sudden heating of a slab against the exact series | within 0.5 % |
 | Steady state against the cooling march with 401 stations, 25 stations here | wall within 0.5 K |
 | Demo engine at the end of a 5 s fire against the cooling march, both fully turbulent (`re_turb: 2301`) | coolant outlet within 0.3 K, hottest wall within 0.5 K |
-| The same with the default `re_turb` of 10,000, which weakens the film coefficient below it | coolant outlet 1.2 K lower |
+| The same with the default `re_turb` of 10,000 | coolant outlet 1.2 K lower. The weaker film coefficient below 10,000 takes 1.0 K of it, 0.1 K is a fire that has not settled after 5 s, and 0.2 K stays with any length of fire. With a closeout of 1.5 mm in place of 1 mm it is 1.4 K, because the wall settles more slowly |
 | Coolant temperature at the stations for an even heat flux, with 5, 9 and 17 stations | within 0.2 % of the rise |
 | Heat into the coolant against heat from the gas | 1 part in 10,000 |
 

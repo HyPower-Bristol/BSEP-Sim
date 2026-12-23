@@ -106,8 +106,9 @@ def test_transient_on_demo(demo_run):
     r, i = run.result, run.inputs
     assert set(i) == {"t", "pc_n", "mdot", "p_out", "of"} and all(len(v) == len(r.t) for v in i.values())
     i_f = np.nonzero(i["pc_n"] >= 0.9)[0][-1]
-    # the start-up run takes a weaker film coefficient below a Reynolds number of 10^4 and the steady march does not: 1.1 K less at the outlet with any grid. The old bound of 1.0 K
-    # held because the coolant of each station was half a cell too warm. The same rule for both is compared in the next test, with a tighter bound.
+    # Outlet against the steady march, -1.24 K here: the start-up run takes a weaker film coefficient below a Reynolds number of 10^4 (-1.0 K), the fire has not settled after 5 s
+    # (-0.1 K) and -0.2 K stays with any length of fire. With a closeout of 1.5 mm it is -1.36 K, because the wall settles more slowly. The old bound of 1.0 K held because the
+    # coolant of each station was half a cell too warm. The same flow rule for both is compared in the next test, with a tighter bound.
     assert r.T_b[i_f, -1] - res.circuits[0]["T_out"] == pytest.approx(-1.2, abs=0.2)
     assert run.summary["Tout_steady_K"] == pytest.approx(res.circuits[0]["T_out"], abs=0.5)
     assert abs(run.summary["Twg_steady_K"] - res.summary["T_wg_max"]) < 40.0      # coarse transient grid can miss the peak (40 st: 5 K)

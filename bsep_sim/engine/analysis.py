@@ -1262,7 +1262,7 @@ _IPA_TABLE = None
 P_ATM = 101325.0
 DT_PROFILE = 0.005
 DT_OUT = 0.05
-GRID_THROAT = 0.6            # widest spacing of the transient's stations next to the throat, over the throat radius, without a flag
+GRID_THROAT = 1.0            # widest spacing of the transient's stations next to the throat, over the throat radius, without a flag (errors by spacing: docs/models/transient-regen.md)
 GAS_ON = (0.1, 0.2)          # gas heat flux ramped smoothstep between these Pc/Pc_nominal (numerical: no RHS step)
 
 
@@ -1497,8 +1497,8 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
         i0 = int(np.argmin(np.abs(xs)))
         gap = float(np.diff(xs)[max(i0 - 1, 0):i0 + 1].max())
         if gap > GRID_THROAT * res.contour.r_t:
-            flags.append(f"TRANSIENT GRID: the stations next to the throat are {1e3 * gap:.1f} mm apart, more than {GRID_THROAT:g} of the throat radius. Wall temperatures between them can be off by "
-                         f"10 K or more: raise transient.n_stations (40 is enough for the demo engine)")
+            flags.append(f"TRANSIENT GRID: the stations next to the throat are {1e3 * gap:.1f} mm apart, more than {GRID_THROAT:g} throat radius. The hottest wall can read several kelvin low, "
+                         f"and more the wider they are: raise transient.n_stations until this note goes")
     if tc.p_hold > P_ATM:
         flags.append(f"transient: jacket outlet held at >= {tc.p_hold/1e5:.3g} bar abs (back-pressure element); its "
                      "relief behaviour and the trapped-liquid pressure rise are not modelled")
