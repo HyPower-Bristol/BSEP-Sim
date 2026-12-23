@@ -10,6 +10,7 @@ output until a job ends, so the state while it runs is only queued or running an
 from __future__ import annotations
 
 import contextlib
+import gzip
 import io
 import json
 import os
@@ -188,7 +189,12 @@ def _fetch(folder, run_id, case):
         raise of.OpenFOAMError(f"run {run_id} has no results for {case}. They are kept for 7 days")
     blob, part = _api(f"repos/{REPO}/actions/artifacts/{hit[-1]['id']}/zip"), Path(folder) / PART
     try:
-        with zipfile.ZipFile(io.BytesIO(blob)) as z, tarfile.open(fileobj=io.BytesIO(z.read("history.tar.gz")), encoding="utf-8") as t:
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            packed = z.read("history.tar.gz")
+        with gzip.open(io.BytesIO(packed)) as g:            # to its end, where the checksum is: tarfile stops before it
+            while g.read(1 << 20):
+                pass
+        with tarfile.open(fileobj=io.BytesIO(packed), encoding="utf-8") as t:
             job = json.load(t.extractfile("job.json"))
             if job["name"] != case:
                 raise of.OpenFOAMError(f"the results of run {run_id} are for {job['name']}")
