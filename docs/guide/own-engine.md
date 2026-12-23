@@ -38,7 +38,7 @@ This is what the window does for each propellant pair at 2 kN and 30 bar, with t
 
 The window looks at the wall temperature and the fuel pressure. It does not look at boiling, so do that first. IPA can boil at any pressure below 47.6 bar, its critical pressure. The jacket ends at the injector, which needs 6 bar more than the chamber, so the fuel leaves the jacket at 36 bar.
 
-Open :app-charts:. The **Burnout margin** is the heat flux that boiling coolant can carry, over the heat flux it gets. Its lowest value is 0.79. Below 1 the coolant dries out on the wall, and the wall can burn through. No mark in the tree says this.
+Open :app-charts:. The **Burnout margin** is the heat flux that boiling coolant can carry, over the heat flux it gets. Its lowest value is 0.79. Below 1 the coolant dries out on the wall, and the wall can burn through. No mark in the tree says this, but the design report calls it a FAIL.
 
 A higher pressure in the jacket prevents it. The engine has 31.8 bar of fuel pressure to spare, so there is room for an orifice between the jacket and the injector. On :app-feed: set **Fuel orifice Δp** to 14 bar. The fuel now leaves the jacket at 50 bar, above the critical pressure, and the burnout margin no longer applies. The wall stays at 1,174 K.
 
