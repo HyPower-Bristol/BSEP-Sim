@@ -83,7 +83,7 @@ class Operating(_M):
     ipa_dfh_source: Literal["chao_rossini_1965", "snelson_skinner_1961", "parks_1950"] = "chao_rossini_1965"
     fuel_T: float = Field(293.15, gt=0, description="fuel injection temperature, K (after the jacket if fuel-cooled)")
     fuel_p: float | Literal["injector"] | None = Field(None, description="pressure at which the enthalpy of the fuel is taken, Pa, or injector for the pressure ahead "
-                                                       "of the injector. None = 1 atm, except methane between 111.7 and 190.6 K, where it is the pressure ahead of the injector")
+                                                       "of the injector. None = 1 atm, except methane above 111.7 K, where it is the pressure ahead of the injector as long as that changes its state")
     fuel: Literal["IPA", "ETHANOL", "METHANE", "RP1", "USER"] = Field("IPA", description="USER: the block user_fuel. RP1: CEA RP-1 card, coolant properties "
                                                               "from an n-dodecane surrogate (UNVALIDATED)")
     fuel_water: float = Field(0.0, ge=0, lt=0.5, description="water mass fraction of the fuel stream (IPA or ETHANOL "
@@ -105,6 +105,8 @@ class Operating(_M):
     def _ox_state(self):
         if self.fuel_p is not None and self.fuel_p != "injector" and not (math.isfinite(self.fuel_p) and self.fuel_p > 0):
             raise ValueError("fuel_p must be a pressure above 0, or injector for the pressure ahead of the injector")
+        if isinstance(self.fuel_p, float) and self.fuel_p < self.pc:
+            raise ValueError(f"fuel_p {self.fuel_p:g} Pa ({self.fuel_p / 1e5:.3g} bar) is below the chamber pressure of {self.pc / 1e5:g} bar, so the fuel could not flow in. A design file gives it in Pa")
         if self.fuel_p is not None and self.fuel in ("RP1", "USER"):
             raise ValueError(f"fuel_p has no effect on {self.fuel}: its enthalpy depends on the temperature only")
         if self.oxidizer == "N2O":
@@ -129,7 +131,7 @@ class Operating(_M):
         if self.user_fuel:
             return self.user_fuel.spec
         p, T = self.fuel_p, self.fuel_T if T is None else T
-        if p == "injector" or p is None and self.fuel == "METHANE" and cea.CH4_T_BOIL < T < cea.CH4_T_CRIT:
+        if p == "injector" or p is None and self.fuel == "METHANE" and cea.methane_needs_pressure(T, self.pc * self._inj_over_pc):
             p = f"x{self._inj_over_pc:g}"
         return cea.fuel_spec(self.fuel, self.fuel_water, p)
 
@@ -735,6 +737,7 @@ class EngineConfig(_M):
 
     @model_validator(mode="after")
     def _injector_inlet(self):
+        self.operating = self.operating.model_copy()          # another engine may be built from the same object
         self.operating._inj_over_pc = 1.0 + self.feed.dp_inj_over_pc_fuel if self.feed is not None else 1.0
         return self
 

@@ -72,7 +72,19 @@ def test_methane_engine_runs_between_boiling_and_critical():
     assert says[111.6] == "" and "36.0 bar, where methane is liquid" in says[150.0] and "36.0 bar, where methane is gas" in says[187.0]
     assert 0 < isp[111.7] - isp[111.6] < 0.05                   # no step where the pressure starts to count
     assert isp[111.7] < isp[150.0] < isp[187.0] and isp[187.0] - isp[150.0] > 0.7
-    assert _methane(150.0).operating.prop["fuel"] == "METHANE:p=x1.2" and _methane(300.0).operating.prop["fuel"] == "METHANE"
+    assert _methane(150.0).operating.prop["fuel"] == "METHANE:p=x1.2" and _methane(460.0).operating.prop["fuel"] == "METHANE"
+
+
+@pytest.mark.parametrize("pc", [30e5, 60e5])
+def test_methane_has_no_step_at_the_critical_temperature(pc):
+    """At 60 bar the specific impulse jumped by 1.1 s between 190.5 and 190.6 K. The pressure counts until the two enthalpies are within 20 kJ/kg."""
+    ts = [185.0, 190.5, 190.6, 200.0, *np.arange(220.0, 560.0, 20.0)]
+    isp = [analysis.analyze(_methane(T, pc)).summary["isp_sl"] for T in ts]
+    assert abs(isp[2] - isp[1]) < 0.02 and all(0 <= b - a < 0.6 for a, b in zip(isp, isp[1:]))
+    fuel = [_methane(T, pc).operating.prop["fuel"] for T in ts]
+    last = max(i for i, f in enumerate(fuel) if f != "METHANE")
+    assert fuel[1:last + 1] == ["METHANE:p=x1.2"] * last and set(fuel[last + 1:]) == {"METHANE"}
+    assert abs(h(ts[last], cea.P_ATM) - h(ts[last], 1.2 * pc)) > cea.H_SHIFT > abs(h(ts[last + 1], cea.P_ATM) - h(ts[last + 1], 1.2 * pc))
 
 
 def test_the_default_is_unchanged_and_the_option_reaches_every_cea_call(monkeypatch):
@@ -100,6 +112,61 @@ def test_pressure_option_values():
     assert hot.isp_vac > cea.performance(30e5, 1.5, 5.0, DFH, fuel="ETHANOL", fuel_T=300.0).isp_vac
 
 
+@pytest.mark.parametrize("p", [48.0, 39.9e5])
+def test_a_fuel_pressure_below_the_chamber_is_refused(p):
+    """48, meant as bar, took cold IPA as vapour and added 6.7 s."""
+    with pytest.raises(ValueError, match="below the chamber pressure of 40 bar.*A design file gives it in Pa"):
+        Operating(pc=40e5, of=1.2, eta_cstar=0.93, fuel_p=p)
+
+
+@pytest.mark.parametrize("name, T, call", [("Methane", 150.0, cea.methane_card_enthalpy), ("Ethanol", 420.0, lambda T, p: cea.ethanol_card_enthalpy(T, p, True)),
+                                           ("Water", 420.0, cea.water_card_enthalpy), ("IPA", 420.0, lambda T, p: cea.ipa_card_enthalpy(DFH, T, p, True))])
+def test_on_the_vapour_line_the_fuel_is_a_liquid(name, T, call):
+    import CoolProp.CoolProp as CP
+
+    from bsep_sim.props import ipa
+    ps = ipa.saturation(T)[0] if name == "IPA" else CP.PropsSI("P", "T", T, "Q", 0, name)
+    for f in (1 - 1e-7, 1.0, 1 + 1e-7):
+        assert call(T, ps * f) == pytest.approx(call(T, ps * 1.001), rel=1e-4)
+    assert call(T, ps * 0.999) - call(T, ps) > 5e3                        # J/mol: vapour below the line
+
+
+def test_two_engines_from_the_same_operating_block_keep_their_own_injector():
+    a = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    o = a.operating
+    b = EngineConfig.model_validate({**a.model_dump(), "operating": o, "feed": {**a.feed.model_dump(), "dp_inj_over_pc_fuel": 0.35}})
+    assert (a.operating._inj_over_pc, b.operating._inj_over_pc) == pytest.approx((1.2, 1.35))
+
+
+def test_an_engine_without_a_feed_block_says_which_pressure_it_uses():
+    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d.update(feed=None, cooling=None, structures=None, transient=None, losses=None, injector=None, deposit=None)
+    d["operating"]["fuel_p"] = "injector"
+    f = " ".join(analysis.analyze(EngineConfig.model_validate(d)).flags)
+    assert "IPA at 293.1 K and 40.0 bar" in f and "no feed block, so the chamber pressure stands for" in f
+
+
+def test_the_film_loss_uses_the_pressure_of_the_fuel():
+    """The film took its enthalpy at 1 atm, so ideal c* fell by 1.5 % while thrust, flow and throat stayed."""
+    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
+    d.update(film=dict(fraction=0.1, state="liquid"), structures=None, transient=None, losses=None, injector=None, deposit=None)
+    r = []
+    for p in (None, "injector"):
+        d["operating"].update(fuel_T=480.0, fuel_p=p)
+        r.append(analysis.analyze(EngineConfig.model_validate(copy.deepcopy(d)), run_regen=False))
+    a, b = r
+    assert b.perf.cstar / a.perf.cstar == pytest.approx(0.985, abs=0.002)
+    assert b.cstar / a.cstar == pytest.approx(b.perf.cstar / a.perf.cstar, abs=0.004) and b.mdot > 1.01 * a.mdot
+
+
+def test_the_app_can_set_the_fuel_pressure():
+    from bsep_sim.server import schema
+    f = next(x for x in schema.field_list() if x["path"] == "operating.fuel_p")
+    assert (f["kind"], f["words"], f["nullable"], f["display_unit"]) == ("number", ["injector"], True, "bar")
+    js = (ROOT / "bsep_sim/web/cae/js/inputs.js").read_text(encoding="utf-8")
+    assert js.count("path: 'operating.fuel_p'") == 2
+
+
 def test_hot_ipa_warns_that_1_atm_is_another_state():
     d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump()
     d.update(cooling=None, structures=None, transient=None, losses=None, injector=None, deposit=None)
@@ -123,5 +190,5 @@ def test_a_throat_under_0p6_runs_with_the_uniform_start_as_the_message_says():
     r = analysis.analyze(_tic(0.5, gas_side=dict(model="integral")))
     assert "cd_inviscid" not in r.summary and any(f.startswith("throat Cd NOT CHECKED: r1_over_rt 0.5") for f in r.flags)
     assert r.summary["isp_sl_delivered"] > 0 and r.contour.r.min() == pytest.approx(r.contour.r_t, rel=1e-4)
-    with pytest.raises(ValueError, match="sharper than the throats that the Bartz equation covers"):
+    with pytest.raises(ValueError, match="sharper than the throats that the Bartz equation covers.*140 K colder on the demo engine. The engine itself is no cooler"):
         analysis.analyze(_tic(0.5))

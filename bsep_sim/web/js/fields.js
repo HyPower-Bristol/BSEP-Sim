@@ -51,16 +51,17 @@ function field(path, o = {}) {
   } else if (m.kind === 'boolean') {
     return '<div class="pr" data-fp="' + path + '"><label id="l-' + id + '">' + lab + edTag(path) + (help && !KEEPHELP.test(help) && help.length >= 60 ? ' ' + infoBtn(help) : '') + '</label><button class="sw" data-p="' + path + '" data-sw="1" role="switch" aria-checked="' + !!v + '" aria-labelledby="l-' + id + '"></button></div>' + (help && (KEEPHELP.test(help) || help.length < 60) ? '<div class="hint">' + esc(help) + '</div>' : '')
   } else {
-    const k = o.kind !== undefined ? o.kind : unitOfSchema(m), un = k ? ku(k) : (m.display_unit || ''), val = v == null ? '' : sig(k ? KIND[k].to(v) : v, o.dp || 5);
+    const k = o.kind !== undefined ? o.kind : unitOfSchema(m), un = k ? ku(k) : (m.display_unit || ''), val = v == null ? '' : typeof v === 'string' ? v : sig(k ? KIND[k].to(v) : v, o.dp || 5);
     ctl = '<div class="fld"><input id="' + id + '" data-p="' + path + '" data-k="' + k + '" data-int="' + (m.kind === 'integer' ? 1 : '') + '" data-opt="' + (m.nullable || o.opt ? 1 : '') + '" inputmode="decimal" autocomplete="off" spellcheck="false" value="' + esc(val) + '"' + (o.disabled ? ' disabled' : '') + (m.nullable || o.opt ? ' placeholder="blank"' : '') + '><span class="u">' + esc(un) + '</span></div>'
   }
   return '<div class="pr" data-fp="' + path + '"><label for="' + id + '">' + lab + asm + edTag(path) + '</label>' + ctl + '</div>' + (help && o.showHelp ? '<div class="hint">' + esc(help) + '</div>' : '') + '<div class="hint bad" data-err="' + path + '"' + (FERR[path] ? '' : ' hidden') + '>' + (FERR[path] ? IC.err + ' ' + esc(FERR[path]) : '') + '</div>'
 }
 function commitField(el) {
   const path = el.dataset.p, m = meta(path); if (!m) return;
-  if (el.tagName === 'SELECT') return engine.edit(path, el.value === '' ? null : el.value);
+  if (el.tagName === 'SELECT') return engine.edit(path, el.value === '' ? null : m.words && !m.words.includes(el.value) ? +el.value : el.value);
   const k = el.dataset.k || '', txt = el.value.trim();
   if (txt === '') { if (el.dataset.opt) { setErr(path, null); return engine.edit(path, null) } setErr(path, 'Enter a number'); return }
+  if (m.words && m.words.includes(txt.toLowerCase())) { setErr(path, null); return engine.edit(path, txt.toLowerCase()) }
   let v = num(txt); if (!isNum(v)) return setErr(path, 'Enter a number, for example 1.5');
   if (el.dataset.int && !Number.isInteger(v)) return setErr(path, 'Enter a whole number');
   const si = k ? KIND[k].from(v) : v, e = limitError({ limits: m.limits, k, unitTxt: k ? ku(k) : '' }, si);
@@ -86,7 +87,7 @@ function refreshFields(root) {
     if (el === document.activeElement) return; const p = el.dataset.p, v = cfgVal(p);
     if (el.dataset.sw) el.setAttribute('aria-checked', !!v);
     else if (el.tagName === 'SELECT') el.value = v == null ? '' : v;
-    else { const k = el.dataset.k; el.value = v == null ? '' : sig(k ? KIND[k].to(v) : v, 5); const u = el.parentElement.querySelector('.u'); if (u && k) u.textContent = ku(k) }
+    else { const k = el.dataset.k; el.value = v == null ? '' : typeof v === 'string' ? v : sig(k ? KIND[k].to(v) : v, 5); const u = el.parentElement.querySelector('.u'); if (u && k) u.textContent = ku(k) }
     const row = el.closest('.pr'); if (row) { const lab = row.querySelector('label'); if (lab) { const e = lab.querySelector('.ed'), ed = isEdited(p); if (ed && !e) lab.insertAdjacentHTML('beforeend', '<span class="ed">edited</span>'); else if (!ed && e) e.remove() } }
   })
 }

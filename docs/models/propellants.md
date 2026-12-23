@@ -43,7 +43,7 @@ H(T) = \Delta_f H^\circ + \int_{298.15}^{T} c_p \, dT + \left( H_{real} - H_{ide
 |---|---|
 | Ethanol | [@schroeder2014ethanol] |
 | N₂O | [@lemmon2006short] |
-| Methane | CoolProp. Between 111.7 and 190.6 K it is liquid or gas as the pressure ahead of the injector decides. Outside that range the enthalpy is taken at 1 atm, unless you [choose another pressure](thermochem-cea.md#fuel-pressure) |
+| Methane | CoolProp. Above 111.7 K the enthalpy is taken at the pressure ahead of the injector, which decides whether the methane is liquid or gas. Colder methane, and gas so hot that the pressure hardly counts, is taken at 1 atm, unless you [choose another pressure](thermochem-cea.md#fuel-pressure) |
 | RP-1 | n-dodecane, and the result is marked |
 
 Here \(H\) is the molar enthalpy in J/mol, \(\Delta_f H^\circ\) the enthalpy of formation and \(c_p\) the heat capacity.

@@ -26,7 +26,7 @@ Propellants and the design point. See [Combustion](../guide/combustion.md).
 | `operating.p_amb` | Ambient pressure, Pa | Pa | `101325` |
 | `operating.ipa_dfh_source` | Source of the enthalpy of formation of IPA: `chao_rossini_1965`, `snelson_skinner_1961`, `parks_1950` |  | `chao_rossini_1965` |
 | `operating.fuel_T` | Fuel injection temperature, K (after the jacket if fuel-cooled) | K | `293.15` |
-| `operating.fuel_p` | Pressure at which the enthalpy of the fuel is taken, Pa, or injector for the pressure ahead of the injector. None = 1 atm, except methane between 111.7 and 190.6 K, where it is the pressure ahead of the injector | Pa |  |
+| `operating.fuel_p` | Pressure at which the enthalpy of the fuel is taken, Pa, or injector for the pressure ahead of the injector. None = 1 atm, except methane above 111.7 K, where it is the pressure ahead of the injector as long as that changes its state | Pa |  |
 | `operating.fuel` | USER: the block user_fuel. RP1: CEA RP-1 card, coolant properties from an n-dodecane surrogate (UNVALIDATED): `IPA`, `ETHANOL`, `METHANE`, `RP1`, `USER` |  | `IPA` |
 | `operating.fuel_water` | Water mass fraction of the fuel stream (IPA or ETHANOL blends): performance, sizing and feed only. Cooling unavailable |  | `0` |
 | `operating.user_fuel.name` | Name of the design, used for the result folders |  | **Needed** |

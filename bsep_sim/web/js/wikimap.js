@@ -57,6 +57,7 @@ const WIKIMAP = {
   'channels': ['models/regen-cooling/', 'Channel shape, rib and roof limits for printing.'],
   'cooling-layout': ['models/regen-cooling/', 'Cooling layouts compared.'],
   'perf': ['models/thermochem-cea/#method', 'Ideal performance from chemical equilibrium (CEA).'],
+  'fuel-pressure': ['models/thermochem-cea/#fuel-pressure', 'The pressure at which the enthalpy of the fuel is taken, and when it matters.'],
   'perf-valid': ['models/thermochem-cea/#verification', 'How the ideal performance was checked.'],
   'delivered': ['models/nozzle-losses/#what-the-delivered-number-is', 'Delivered Isp: ideal value less boundary layer, kinetics and divergence.'],
   'bl-loss': ['models/nozzle-losses/#boundary-layer', 'Boundary-layer loss.'],

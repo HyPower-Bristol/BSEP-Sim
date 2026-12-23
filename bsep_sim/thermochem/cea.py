@@ -72,6 +72,15 @@ OXIDIZERS = ("LOX", "N2O")
 P_ATM = 0.101325e6
 CH4_T_BOIL = 111.667             # K at 1 atm
 CH4_T_CRIT = 190.564             # K (Setzmann & Wagner 1991)
+H_SHIFT = 20e3                   # J/kg of fuel, change of enthalpy with pressure that is worth a warning (about 0.15 s of specific impulse at O/F 1.2)
+
+
+def methane_needs_pressure(T, p):
+    """True where methane at T [K] and the injector pressure p [Pa] is in another state than at 1 atm: above its boiling point at 1 atm, up to the critical
+    temperature, and from there on for as long as the two enthalpies lie more than H_SHIFT apart."""
+    if T is None or T <= CH4_T_BOIL:
+        return False
+    return T < CH4_T_CRIT or abs(methane_card_enthalpy(T, p) - methane_card_enthalpy(T, P_ATM)) / CH4_M > H_SHIFT
 
 
 def split_pressure(spec):
@@ -85,13 +94,13 @@ def split_pressure(spec):
 
 
 def fuel_pressure(spec, T, pc):
-    """Pressure [Pa] of the fuel enthalpy for a calculation at chamber pressure pc. Without one in the spec it is 1 atm. Methane between its boiling
-    point at 1 atm and its critical temperature is liquid or gas depending on the pressure, so there it is the pressure ahead of the injector if
-    the spec gives it (Operating.prop does), or else the chamber pressure."""
+    """Pressure [Pa] of the fuel enthalpy for a calculation at chamber pressure pc. Without one in the spec it is 1 atm. Where the state of methane
+    depends on the pressure (methane_needs_pressure) it is the pressure ahead of the injector if the spec gives it (Operating.prop does), or else the
+    chamber pressure."""
     base, p = split_pressure(spec)
     if p is not None:
         return pc * float(p[1:]) if isinstance(p, str) else p
-    return pc if base == "METHANE" and T is not None and CH4_T_BOIL < T < CH4_T_CRIT else P_ATM
+    return pc if base == "METHANE" and methane_needs_pressure(T, pc) else P_ATM
 
 
 def parse_fuel(spec):
@@ -112,13 +121,26 @@ def fuel_spec(fuel, water=0.0, p=None):
     return fuel + (f":w={water:.6g}" if water else "") + ("" if p is None else f":p={p}" if isinstance(p, str) else f":p={float(p)!r}")
 
 
+def _set_Tp(st, T, p):
+    """Set a CoolProp state at T [K], p [Pa]. CoolProp refuses a pressure on the vapour line, where the liquid is taken."""
+    import CoolProp.CoolProp as CP
+    try:
+        st.update(CP.PT_INPUTS, p, T)
+    except ValueError:
+        if T >= st.T_critical():
+            raise
+        st.update(CP.QT_INPUTS, 0.0, T)
+        if abs(st.p() / p - 1) > 1e-5:
+            raise
+
+
 def water_card_enthalpy(T=298.15, p=0.101325e6):
     """Assigned molar enthalpy [J/mol] of liquid water at T [K], p [Pa]."""
     import CoolProp.CoolProp as CP
     st = CP.AbstractState("HEOS", "Water")
     st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
     h0 = st.hmass()
-    st.update(CP.PT_INPUTS, p, T)
+    _set_Tp(st, T, p)
     return H2O_DFH_LIQ + (st.hmass() - h0) * H2O_M
 
 
@@ -126,7 +148,7 @@ def methane_state(T, p):
     """'liquid', 'gas' or 'supercritical' (above both critical values) of methane at T [K], p [Pa]."""
     import CoolProp.CoolProp as CP
     st = CP.AbstractState("HEOS", "Methane")
-    st.update(CP.PT_INPUTS, p, T)
+    _set_Tp(st, T, p)
     if T >= st.T_critical():
         return "supercritical" if p >= st.p_critical() else "gas"
     return "gas" if st.phase() == CP.iphase_gas else "liquid"
@@ -138,7 +160,7 @@ def methane_card_enthalpy(T, p):
     st = CP.AbstractState("HEOS", "Methane")
     st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
     h_ig = st.keyed_output(CP.iHmass_idealgas)
-    st.update(CP.PT_INPUTS, p, T)
+    _set_Tp(st, T, p)
     return CH4_DFH_GAS + (st.hmass() - h_ig) * CH4_M
 
 
@@ -160,8 +182,8 @@ def ethanol_card_enthalpy(T=298.15, p=0.101325e6, stable=False):
     st = CP.AbstractState("HEOS", "Ethanol")
     st.update(CP.PT_INPUTS, 0.101325e6, 298.15)
     h0 = st.hmass()
-    st.update(CP.PT_INPUTS, p, T)
-    if not stable and st.phase() not in (CP.iphase_liquid, CP.iphase_supercritical_liquid, CP.iphase_supercritical):
+    _set_Tp(st, T, p)
+    if not stable and st.phase() not in (CP.iphase_twophase, CP.iphase_liquid, CP.iphase_supercritical_liquid, CP.iphase_supercritical):
         raise ValueError(f"ethanol at {T} K, {p} Pa is not liquid. operating.fuel_p: injector takes the enthalpy at the pressure ahead of the injector")
     return ETOH_DFH_LIQ + (st.hmass() - h0) * ETOH_M
 
@@ -185,7 +207,8 @@ def ipa_card_enthalpy(dfh_source, T=298.15, p=0.101325e6, stable=False):
     dfh = IPA_DFH_LIQ[dfh_source]
     if T == 298.15 and p == 0.101325e6:
         return dfh
-    h = ipa.state_Tp(T, p, phase=None if stable else "liquid").h
+    liquid = not stable or T < 507.0 and p >= ipa.saturation(T)[0] * (1 - 1e-5)          # on the vapour line the liquid is taken
+    h = ipa.state_Tp(T, p, phase="liquid" if liquid else None).h
     h0 = ipa.state_Tp(298.15, 0.101325e6, phase="liquid").h
     return dfh + (h - h0) * ipa.M
 

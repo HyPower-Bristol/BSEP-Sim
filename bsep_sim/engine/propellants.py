@@ -14,19 +14,18 @@ N2O_HAZARD = ("N2O DECOMPOSITION HAZARD: positive heat of formation (+81.6 kJ/mo
               "screen only; no ignition or decomposition-propagation limit is computed")
 
 
-H_SHIFT = 20e3               # J/kg of fuel, change of enthalpy with pressure that is worth a warning (about 0.15 s of specific impulse at O/F 1.2)
-
-
-def _fuel_pressure(o, flags):
+def _fuel_pressure(o, feed, flags):
     """Which pressure the fuel enthalpy belongs to, where that differs from 1 atm or matters."""
     from bsep_sim.thermochem import cea
     spec = o.prop["fuel"]
     p = cea.fuel_pressure(spec, o.fuel_T, o.pc)
+    ahead = "pressure ahead of the injector" if feed is not None else "chamber pressure"
+    none = "" if feed is not None else ". The design has no feed block, so the chamber pressure stands for the pressure ahead of the injector"
     name = {"METHANE": "methane"}.get(o.fuel, o.fuel)
     if p != cea.P_ATM:
         state = f", where methane is {cea.methane_state(o.fuel_T, p)}" if o.fuel == "METHANE" else ""
-        flags.append(f"fuel enthalpy: {name} at {o.fuel_T:.1f} K and {p / 1e5:.1f} bar{state}" + ("" if o.fuel_p is not None else
-                     ". Between 111.7 and 190.6 K the state depends on the pressure, so the pressure ahead of the injector is used. operating.fuel_p sets another one"))
+        flags.append(f"fuel enthalpy: {name} at {o.fuel_T:.1f} K and {p / 1e5:.1f} bar{state}" + (none if o.fuel_p == "injector" else "" if o.fuel_p is not None else
+                     f". Its state depends on the pressure here, so the {ahead} is used. operating.fuel_p sets another one"))
         return
     card = dict(IPA=lambda q, s: cea.ipa_card_enthalpy(o.ipa_dfh_source, o.fuel_T, q, s) / cea.IPA_M, ETHANOL=lambda q, s: cea.ethanol_card_enthalpy(o.fuel_T, q, s) / cea.ETOH_M,
                 METHANE=lambda q, s: cea.methane_card_enthalpy(o.fuel_T, q) / cea.CH4_M)[o.fuel]
@@ -34,8 +33,8 @@ def _fuel_pressure(o, flags):
         d = card(o.pc * o._inj_over_pc, True) - card(p, False)
     except ValueError:
         return
-    if abs(d) > H_SHIFT:
-        flags.append(f"FUEL ENTHALPY AT 1 ATM: at the pressure ahead of the injector {name} at {o.fuel_T:.0f} K holds {abs(d) / 1e3:.0f} kJ/kg {'less' if d < 0 else 'more'}. "
+    if abs(d) > cea.H_SHIFT:
+        flags.append(f"FUEL ENTHALPY AT 1 ATM: at the {ahead} {name} at {o.fuel_T:.0f} K holds {abs(d) / 1e3:.0f} kJ/kg {'less' if d < 0 else 'more'}. "
                      "Set operating.fuel_p to injector to use that state")
 
 
@@ -80,7 +79,7 @@ def assess(res):
         flags.append("RP1: CEA RP-1 card (C1H1.9423); fuel enthalpy off 298 K and any coolant properties use n-dodecane as "
                      "a surrogate: UNVALIDATED")
     if o.fuel not in ("RP1", "USER"):
-        _fuel_pressure(o, flags)
+        _fuel_pressure(o, f, flags)
     if o.fuel == "METHANE":
         flags.append("METHANE: liquid card from the Setzmann-Wagner EOS anchored to the CEA gas dfH; agrees with CEA's own "
                      "CH4(L) card to 18 J/mol at 111.64 K (tests/test_propellants.py)")

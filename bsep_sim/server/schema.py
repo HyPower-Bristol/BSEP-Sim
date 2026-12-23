@@ -122,6 +122,9 @@ def _walk(model, path, group, out):
                  limits=_limits(f))
         if kind == "literal":
             e["choices"] = list(get_args(t))
+        words = [w for a in get_args(t) if get_origin(a) is Literal for w in get_args(a)] if kind == "scalar" and float in get_args(t) else []
+        if words:                                          # a number, or one of these words
+            e.update(kind="number", words=words)
         out.append(e)
 
 

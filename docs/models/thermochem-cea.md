@@ -83,9 +83,13 @@ The enthalpy of a liquid hardly depends on pressure. Near its boiling point that
 
 | `operating.fuel_p` | Enthalpy taken at |
 |---|---|
-| left out | 1 atm. Methane between 111.7 and 190.6 K is the exception and uses the pressure ahead of the injector |
+| left out | 1 atm. Methane is the exception and uses the pressure ahead of the injector from 111.7 K up, until the two enthalpies are within 20 kJ/kg |
 | `injector` | the pressure ahead of the injector, \(p_c (1 + \Delta p_{inj}/p_c)\) |
-| a number | that pressure in Pa |
+| a number | that pressure in Pa. A value below the chamber pressure is refused, because the fuel could not flow in |
+
+The temperature at which hot methane returns to 1 atm depends on the pressure. It is about 395 K at 36 bar and 535 K at 72 bar. The step in specific impulse there is about 0.05 s. Exactly on the vapour line the fuel is taken as a liquid. A design without a feed block has no injector pressure drop, so the chamber pressure is used and a note says so.
+
+The film on the wall uses the same enthalpy as the rest of the fuel when its loss of performance is worked out.
 
 The software warns when the two states differ by more than 20 kJ/kg of fuel. RP-1 and your own propellants have no pressure term.
 
