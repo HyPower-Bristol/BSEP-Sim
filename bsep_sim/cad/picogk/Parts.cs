@@ -38,13 +38,13 @@ public sealed class Prims
 }
 
 /// <summary>A part made of primitives only (params.parts.extra[i]): solids and voids. `wall_gap` keeps the solids that far outside the jacket's outer wall;
-/// `wall_gap_top` is the height above which that side of the solids stands upright instead of following the jacket; `void_outside_wall` keeps the voids out of the jacket; `tear` are horizontal bores (a, b, r) with a pointed roof at tear_deg from horizontal.</summary>
+/// `wall_gap_top` is the height above which that side of the solids stands upright instead of following the jacket; a prism's `side` is a list of (z, least radius) points; `void_outside_wall` keeps the voids out of the jacket; `tear` are horizontal bores (a, b, r) with a pointed roof at tear_deg from horizontal.</summary>
 public sealed class ExtraPart : IPart
 {
     readonly Prims solids, voids; readonly Wall W; readonly float shift, gap; readonly bool clipV;
     readonly List<(Vector3 a, Vector3 dir, float len, float r, float deg)> tear = new();
     // extruded polygon in its own frame, with two optional trims: keep only what stands above a cone round the engine axis, and keep outside a radius above a height
-    readonly List<(Vector3 o, Vector3 ex, Vector3 ey, Vector3 ez, Vector2[] poly, float w0, float w1, Vector3 cone, Vector2 above)> prisms = new();
+    readonly List<(Vector3 o, Vector3 ex, Vector3 ey, Vector3 ez, Vector2[] poly, float w0, float w1, Vector3 cone, Vector2 above, Vector2[]? side)> prisms = new();
     // passage between two section planes: lower and upper edge linear along u, width linear between two stations, cross section a stadium (a circle where width = height)
     readonly List<(Vector3 o, Vector3 eu, Vector3 en, Vector3 et, Vector2 lo, Vector2 hi, float u0, float w0, float u1, float w1, float a, float b)> lofts = new();
     readonly float vgap, gapTop;
@@ -65,7 +65,8 @@ public sealed class ExtraPart : IPart
             foreach (var q in pl.EnumerateArray())
                 prisms.Add((V3(q.GetProperty("o")), V3(q.GetProperty("ex")), V3(q.GetProperty("ey")), V3(q.GetProperty("ez")),
                     q.GetProperty("poly").EnumerateArray().Select(v => { var a = F(v); return new Vector2(a[0], a[1]); }).ToArray(), q.GetProperty("w0").GetSingle(), q.GetProperty("w1").GetSingle(),
-                    q.TryGetProperty("cone", out var cn) ? V3(cn) : new Vector3(0, -1e4f, 0), q.TryGetProperty("above", out var ab) ? new Vector2(F(ab)[0], F(ab)[1]) : new Vector2(1e4f, 0)));
+                    q.TryGetProperty("cone", out var cn) ? V3(cn) : new Vector3(0, -1e4f, 0), q.TryGetProperty("above", out var ab) ? new Vector2(F(ab)[0], F(ab)[1]) : new Vector2(1e4f, 0),
+                    q.TryGetProperty("side", out var sd) ? sd.EnumerateArray().Select(v => { var a = F(v); return new Vector2(a[0], a[1]); }).ToArray() : null));
         if (e.TryGetProperty("lofts", out var ll))
             foreach (var q in ll.EnumerateArray())
             {
@@ -93,10 +94,17 @@ public sealed class ExtraPart : IPart
             if (c < 2f) c = MathF.Max(c, Sdf.Polygon(q.poly, new Vector2(Vector3.Dot(w, q.ex), Vector3.Dot(w, q.ey))));
             c = MathF.Max(c, (q.cone.Y + q.cone.Z * (rr - q.cone.X) - p.Z) / MathF.Sqrt(1f + q.cone.Z * q.cone.Z));      // cone = (r0, z0, slope)
             c = MathF.Max(c, MathF.Min(q.above.Y - rr, p.Z - q.above.X));                                                  // above = (z, least radius)
+            if (q.side is { } h && p.Z >= h[0].X) c = MathF.Max(c, Piecewise(h, p.Z) - rr);                     // side = points (z, least radius): a least radius that varies with height
             d = MathF.Min(d, c);
         }
         if (gap > -100f && d < 1f) d = MathF.Max(d, W.Ro(MathF.Min(p.Z - shift, gapTop)) + gap - MathF.Sqrt(p.X * p.X + p.Y * p.Y));
         return d;
+    }
+    static float Piecewise(Vector2[] h, float z)
+    {
+        for (int i = 1; i < h.Length; i++)
+            if (z <= h[i].X) return h[i].X > h[i - 1].X ? h[i - 1].Y + (h[i].Y - h[i - 1].Y) * (z - h[i - 1].X) / (h[i].X - h[i - 1].X) : h[i].Y;
+        return h[^1].Y;
     }
     public float Void(in Vector3 p)
     {

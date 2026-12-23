@@ -24,7 +24,7 @@ public sealed class Wall
     /// <summary>Rings outside the closeout reached by a passage with two parallel faces (params.wall.passage). Channel head ends level at HeadEnd; the head slot's upper end
     /// is cut square to the channel where its centreline passes HeadTop. At the exit the channels end under a pointed roof rising at atan(T) from the liner face and the
     /// outer wall, the slot's ends fall outward at the same angle, and a cap (Cap on the liner side, CapOut on the outer side, at most Top above the exit plane) closes them.</summary>
-    public sealed record Passage(float HeadEnd, float HeadTop, float ChamHead, float ChamExit, float ExitSlot, float T, float Into, float Cap, float CapOut, float Top, float BackCut, float TipCut);
+    public sealed record Passage(float HeadEnd, float HeadTop, float ChamHead, float ChamExit, float ExitSlot, float T, float Into, float Cap, float CapOut, float Top, float BackCut, float TipCut, float ExitFlat, bool TipSlot);
     public readonly Passage? Pass;
     readonly float z0, z1, mTop, mEnd;
     public readonly float BoreStock;
@@ -76,7 +76,8 @@ public sealed class Wall
         if (M.Has("wall", "passage"))
         {
             float E(string k) => M.F("wall", "passage", k);
-            Pass = new Passage(E("head_end"), E("head_top"), E("cham_head"), E("cham_exit"), E("exit_slot"), E("tan"), E("into"), E("cap"), E("cap_out"), E("top"), M.Has("wall", "passage", "back_cut") ? E("back_cut") : 0f, M.Has("wall", "passage", "tip_cut") ? E("tip_cut") : 0f);
+            Pass = new Passage(E("head_end"), E("head_top"), E("cham_head"), E("cham_exit"), E("exit_slot"), E("tan"), E("into"), E("cap"), E("cap_out"), E("top"), M.Has("wall", "passage", "back_cut") ? E("back_cut") : 0f, M.Has("wall", "passage", "tip_cut") ? E("tip_cut") : 0f,
+                M.Has("wall", "passage", "exit_flat") ? E("exit_flat") : 0f, M.Has("wall", "passage", "tip_slot") && E("tip_slot") > 0f);
             mTop = At(m, Pass.HeadTop); mEnd = At(m, Pass.HeadEnd);
         }
         if (M.Has("wall", "ends"))
@@ -275,8 +276,8 @@ public sealed class Wall
             if (sl > -0.6f)
             {
                 float endS = 1e3f;
-                if (atHead) endS = MathF.Min(MathF.Min(zc - p.HeadEnd, -((mm - mTop) / cb + dc * sb + nc * tb)), tip);
-                else if (atExit) endS = MathF.Min((zc - (L - p.ExitSlot - MathF.Max(yy - hh, 0f) * (At(rl, L) - At(r, L)) / At(t, L) * p.T)) * cosT, ceil);
+                if (atHead) endS = MathF.Min(MathF.Min(zc - p.HeadEnd, -((mm - mTop) / cb + dc * sb + nc * tb)), tip + (p.TipSlot ? liftS * tb : 0f));      // TipSlot: cut off from the slot's own tip, under its own roof
+                else if (atExit) endS = MathF.Min((zc - (L - p.ExitSlot - MathF.Max(yy - hh, p.ExitFlat) * (At(rl, L) - At(r, L)) / At(t, L) * p.T)) * cosT, ceil);      // floor level over the first ExitFlat of the outer wall
                 v = MathF.Max(v, MathF.Min(Void1(q, sA, n, sl, ww, liftS, pitch, 0f, drop), endS));
             }
         }
