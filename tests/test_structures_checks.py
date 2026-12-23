@@ -175,7 +175,8 @@ def test_what_did_not_run_is_named(res):
     assert set(st) == {FACTORS, *JACKET, *BUCKLING, *WALL, *MANIFOLD, *JOINTS, CREEP, LCF, SURGE}
     for n in (*MANIFOLD, *JOINTS, CREEP, LCF, SURGE):
         assert st[n] == ck.NOT and n in o["checklist"]["not_checked"] and _why(o, n)
-    assert all(st[n] == ck.PASS for n in (FACTORS, *JACKET, *BUCKLING, WALL[0], WALL[2]))
+    assert all(st[n] == ck.PASS for n in (FACTORS, *JACKET, *BUCKLING, WALL[0]))
+    assert st[WALL[2]] == ck.NOT and "restraint of the closeout" in _why(o, WALL[2])                         # with the wall of the run alone it passed
     assert st[WALL[1]] == ck.FAIL and o["checklist"]["verdict"] == ck.FAIL
     assert any(f.startswith("SURVIVAL: NOT CHECKED: inlet manifold") for f in res.flags)
 
@@ -186,7 +187,10 @@ def test_blank_fires_or_burn_time_leave_creep_unchecked(res):
     assert row["value"] > 0 and "structures.n_fires, structures.burn_time" in row["why"] and "3 fires of 5 s" in row["why"]
     for one in (dict(n_fires=3), dict(burn_time=5.0)):
         assert _status(_run(**one).survival)[CREEP] == ck.NOT
-    assert _status(_run(**FIRES).survival)[CREEP] == ck.PASS
+    o = _run(**FIRES).survival                                                                              # the run gives 1163 K, inside the tests, and the wall section 1191 K
+    assert _status(o)[CREEP] == ck.NOT and "above the hottest rupture tests, 1173 K" in _why(o, CREEP)
+    o = analysis.analyze(_config(structures=FIRES, operating=dict(of=1.16))).survival
+    assert _status(o)[CREEP] == ck.PASS
 
 
 def test_flange_needs_its_seal_load_and_preload():
@@ -230,7 +234,7 @@ def test_manifold_of_one_circuit_does_not_pass_for_two(res):
     assert all(_status(dict(checklist=ck.checklist(o, Two)))[n] == ck.NOT for n in MANIFOLD)
 
 
-@pytest.mark.parametrize("group, names", [("proof", [JACKET[1]]), ("burst", [JACKET[2]]), ("buckling", BUCKLING), ("wall", [WALL[0], WALL[2]])])
+@pytest.mark.parametrize("group, names", [("proof", [JACKET[1]]), ("burst", [JACKET[2]]), ("buckling", BUCKLING), ("wall", [WALL[0]])])
 def test_a_property_outside_its_data_never_gives_a_pass(res, group, names):
     o = dict(res.survival, beyond=dict(res.survival["beyond"], **{group: ["yield strength"]}))
     c = ck.checklist(o, res)

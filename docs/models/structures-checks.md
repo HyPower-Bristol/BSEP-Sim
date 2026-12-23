@@ -60,11 +60,13 @@ Demo engine, worst stations while firing, MPa:
 
 | Member | Membrane | Bending | Gradient | Restraint | Yield | Pressure / limit | Range / limit |
 |---|---|---|---|---|---|---|---|
-| Liner, x −2 mm | 14 | 3 | 613 | −1543 | 207 | 0.07 | 1.59 |
+| Liner, x −2 mm | 14 | 3 | 664 | −1588 | 164 | 0.09 | 1.72 |
 | Rib | 8 | 0 | 0 | 0 | 979 | 0.01 | 0.00 |
-| Closeout, x 59 mm | 125 | 5 | 0 | 1043 | 1157 | 0.11 | 0.51 |
+| Closeout, x 59 mm | 125 | 5 | 0 | 1061 | 1157 | 0.11 | 0.51 |
 
-Pressure uses 7 % of what the liner can carry. The temperature takes it past shakedown, so it yields at every fire and fatigue sets its life. A thicker liner would make that worse.
+The liner is taken at the hottest metal of the [wall section](heat-wall-section.md#which-checks-use-the-hotter-wall), 1,191 K, where the cooling run gives 1,163 K. With the restraint of the closeout added it reaches the ratchet region, so ratcheting reads NOT CHECKED.
+
+Pressure uses 9 % of what the liner can carry there. The temperature takes it past shakedown, so it yields at every fire and fatigue sets its life. A thicker liner would make that worse.
 
 The closeout row leaves the whole gas and coolant pressure to the closeout, which is an upper bound.
 

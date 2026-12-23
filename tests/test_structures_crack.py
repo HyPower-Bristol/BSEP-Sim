@@ -123,9 +123,11 @@ def test_cycle():
 
 
 def design(**s):
+    """The demo engine at O/F 1.0. At its own 1.2 the hottest metal of every station is above the growth data, 922 K."""
     d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["cooling"][0]["n_stations"] = 40
     d.update(losses=None, transient=None)
+    d["operating"]["of"] = 1.0
     d["structures"].update(dict(n_fires=3), **s)
     return d
 
@@ -144,6 +146,14 @@ def test_demo_engine(res):
     assert bad["status"] == "FAIL" and bad["fires"] < 500 and bad["fires"] < bad["fires_tension"]
     with pytest.raises(ValueError, match="aspect"):
         C.assess(res, 1e-4, aspect=1.5)
+
+
+def test_the_demo_wall_is_hotter_than_the_growth_data():
+    d = design(flaw=dict(depth=5e-5))
+    d["operating"]["of"] = 1.2
+    r = analysis.analyze(EngineConfig.model_validate(d))
+    o = C.assess(r)
+    assert o["status"] == "NOT CHECKED" and o["not_covered"] == o["stations"] and "above 922 K" in o["why"]
 
 
 def test_a_cool_wall_can_pass_and_other_liners_are_not_checked(res):
