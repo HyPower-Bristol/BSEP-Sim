@@ -160,7 +160,7 @@
         const ut = g.vm_hot.map((v, i) => (v != null && g.sy_hot[i] ? v / g.sy_hot[i] : null));
         C.chart(q('#ch-util'), { h: 190, series: [{ n: 'Utilisation', c: '--mod', x: g.x_mm, y: ut, w: 2 }], xlo: xr[0], xhi: xr[1], ylo: 0, limit: { y: 1, label: 'Yield' }, shade: { y0: 1, c: '--crit' }, sync: true, dec: 2, xlab: 'x, mm from throat', tipTitle: x => 'x ' + C.mmT(x, 1) });
         this.bree(f.d); this.life(f.d, t);
-      } else { const w = f && f.err ? H(f.err) : 'Calculating'; ['#ch-sig', '#ch-util', '#ch-bree', '#ch-life'].forEach(i => { const e = q(i); if (e) e.innerHTML = emptyMsg(w); }); }
+      } else { const s0 = t && t.d && t.d.summary, w = s0 && !s0.structures_ok ? 'No result: ' + H(CAE_FIX.noScreen(t.d.flags)) + '.' : f && f.err ? H(f.err) : 'Calculating'; ['#ch-sig', '#ch-util', '#ch-bree', '#ch-life'].forEach(i => { const e = q(i); if (e) e.innerHTML = emptyMsg(w); }); }
     },
     bree(d) {
       const host = q('#ch-bree'); if (!host) return; const st = d.stations, W = host.clientWidth || 600, Hh = Math.round(Math.max(280, Math.min(380, W * 0.42))), ml = 56, mr = 18, mt = 12, mb = 40;
