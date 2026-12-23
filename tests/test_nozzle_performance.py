@@ -154,18 +154,21 @@ def test_side_load_against_every_held_reading():
     assert sum(float(r["measured_over_screen"]) > 1 for r in rows) == 7
 
 
-def test_the_ceiling_is_no_bound():
-    """Thrust-optimised bell of NTRS 20120014182, moments about its strain gauges. At p_c/p_a = 50 the measured one is above the ceiling, and above a half of the wall with
-    ambient pressure and the other with none, so the note has to stay. By hand for the last: p_a = 932190 / 50 = 18644 Pa, and 479 N m."""
+def test_the_ceiling_against_a_fourth_nozzle():
+    """Thrust-optimised bell of NTRS 20120014182, moments about its strain gauges. Its Eq. (1) scales the printed moments to an ambient pressure of 1 atm. By hand for p_c/p_a = 50:
+    602 / (50 / 9.2) = 110.8 N m against a ceiling of 362 to 435 N m at p_a = 932190 / 50 = 18644 Pa. The largest that pressures up to ambient can give, 479 N m, is not reached."""
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
     from validate_nozzle_sideload import moments
     r = {x["pc_over_pa"]: x for x in moments(write=False)}
-    assert float(r[50.0]["measured_over_ceiling_low"]) == pytest.approx(1.38, abs=0.02) and float(r[50.0]["measured_over_ceiling_high"]) == pytest.approx(1.66, abs=0.02)
-    assert r[50.0]["measured_Nm"] > float(r[50.0]["half_empty_Nm"]) and all(float(r[q]["measured_over_ceiling_high"]) < 1 for q in (25.0, 30.0, 40.0))
-    assert "no bound" in sl.CEILING_NOTE and "1.4 to 1.7" in sl.CEILING_NOTE
-    assert "The ceiling is no bound" in (ROOT / "bsep_sim/web/cae/js/stages.js").read_text(encoding="utf-8")
+    assert float(r[50.0]["scale"]) == pytest.approx(5.435, abs=1e-3) and float(r[50.0]["measured_Nm"]) == pytest.approx(110.8, abs=0.1)
+    want = {25.0: (0.27, 0.31), 30.0: (0.13, 0.15), 40.0: (0.13, 0.16), 50.0: (0.25, 0.31)}
+    assert {q: (float(x["measured_over_ceiling_low"]), float(x["measured_over_ceiling_high"])) for q, x in r.items()} == want
+    assert all(float(x["measured_Nm"]) < float(x["half_empty_Nm"]) for x in r.values())
+    low = [float(x["measured_Nm"]) / float(x["screen_Nm"]) for x in r.values()]
+    assert min(low) == pytest.approx(16, abs=0.6) and max(low) == pytest.approx(57, abs=0.6)
+    assert "does not prove" in sl.CEILING_NOTE and "four small nozzles, which does not prove that it is a bound" in (ROOT / "bsep_sim/web/cae/js/stages.js").read_text(encoding="utf-8")
 
 
 def test_side_load_over_a_start():

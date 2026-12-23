@@ -75,8 +75,7 @@ These are the differences on the engines and rigs that were tested. They are not
 | [Predicted c\* efficiency](../models/injector-cstar-model.md) | gave 0.98 and 0.99 for fires that measured 0.70 and 0.73 | keep the efficiency as an input |
 | [Bartz with a published soot layer](copper-chamber-tests.md) | gave 57 % less heat flux than a copper chamber with LOx and RP-1 measured | do not add a soot layer on top of Bartz for RP-1 |
 | [Friction of printed channels](printed-channel-friction.md) | 1.43 or 1.14 times the measured pressure drop as built, by the roughness value that is used. Open, read as a fail | keep a margin on the jacket pressure drop and say how the roughness was filtered |
-| [Nozzle side load, published screen](../models/nozzle-separation.md#side-loads) | up to 20 times below the loads measured on three small nozzles | size the mount with a measured load |
-| [Nozzle side load, ceiling](../models/nozzle-separation.md#more-nozzles) | the largest side moment of a thrust-optimised bell was 1.4 to 1.7 times the ceiling at one of four pressure ratios | do not use the ceiling as a bound |
+| [Nozzle side load, published screen](../models/nozzle-separation.md#side-loads) | up to 20 times below the loads measured on three small nozzles, and 16 to 57 times on a fourth | read the ceiling beside it, which is compared with four nozzles only |
 | [LOx coolant correlations](../models/heat-coolant-oxygen.md) | three of them failed on oxygen data near the pressure of interest | treat LOx cooling as UNVALIDATED |
 
 ## Not validated

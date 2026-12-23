@@ -108,7 +108,8 @@ TOP_ANGLES = ((30.0, 12.0), (34.0, 9.0), (37.0, 6.0))       # wall angles at the
 
 
 def moments(write=True):
-    """Largest measured moment against that of the ceiling about the strain gauges, for a range of wall angles. The force acts where the pressures put it. `half_empty`: one
+    """Largest measured moment against that of the ceiling about the strain gauges, for a range of wall angles. The report prints its moments times NPR p_atm / p_0 (Eq. 1),
+    which is taken out again. The force acts where the pressures put it. `half_empty`: one
     half of the wall at ambient pressure and none on the other, the most that pressures up to ambient can give."""
     from bsep_sim.nozzle import separation as sep
     out = []
@@ -126,8 +127,9 @@ def moments(write=True):
             got["ceiling"].append(np.trapezoid(2 * r * np.maximum(pa - pw, 0.0) * (x + TOP["gauge"]), x))
             got["half_empty"].append(np.trapezoid(2 * r * pa * (x + TOP["gauge"]), x))
             got["screen"].append(sl.side_load_at(c, TOP["p0"], pa, TOP["gamma"]).force * (c.x_exit + TOP["gauge"]))
-        big = float(m["largest_moment_Nm"])
-        out.append(dict(pc_over_pa=q, flow_state=m["flow_state"], measured_Nm=big, ceiling_low_Nm=f"{min(got['ceiling']):.0f}", ceiling_high_Nm=f"{max(got['ceiling']):.0f}", half_empty_Nm=f"{max(got['half_empty']):.0f}",
+        scale = q * 101325.0 / TOP["p0"]
+        big = float(m["largest_moment_Nm"]) / scale
+        out.append(dict(pc_over_pa=q, flow_state=m["flow_state"], printed_Nm=float(m["largest_moment_Nm"]), scale=f"{scale:.3f}", measured_Nm=f"{big:.1f}", ceiling_low_Nm=f"{min(got['ceiling']):.0f}", ceiling_high_Nm=f"{max(got['ceiling']):.0f}", half_empty_Nm=f"{max(got['half_empty']):.0f}",
                         screen_Nm=f"{max(got['screen']):.1f}", measured_over_ceiling_low=f"{big / max(got['ceiling']):.2f}", measured_over_ceiling_high=f"{big / min(got['ceiling']):.2f}"))
     if write:
         with open(ROOT / "data" / "validation" / "nozzle_sideload_moments.csv", "w", encoding="utf-8", newline="") as f:
