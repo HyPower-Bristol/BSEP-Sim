@@ -93,12 +93,12 @@
     '9.3': V('', 'sec-export', false, [['geo-export', 'CAD export']], 'plain'),
     '9.4': V('', 'sec-mass', false, [['mass-volumes', 'Mass and volume']], 'plain'),
     '9.5': V('', 'sec-freeze', false, [['frozen-copy', 'Frozen copy']], 'plain'),
-    '10.1': V('', 'sec-veh', true, [['flight', 'Vehicle']]),
-    '10.2': V('', 'sec-veh sec-flight', true, [['flight', 'Flight']]),
-    '10.3': V('', 'sec-vehengine', true, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']]),
-    '10.4': V('', 'sec-vehlimits', true, [['flight-stages', 'Recovery and limits']]),
-    '10.5': V('', 'sec-apogee', false, [['flight-apogee', 'Highest apogee']]),
-    '11.1': V('', 'sec-extdef sec-extnotes', true, [['nozzle-ext', 'Extension and swap']]),
+    '10.1': V('', 'sec-veh', true, [['flight', 'Vehicle']], 'plain'),
+    '10.2': V('', 'sec-flight', false, [['flight', 'Flight']], 'plain'),
+    '10.3': V('', 'sec-vehengine', false, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']], 'plain'),
+    '10.4': V('', 'sec-vehlimits', false, [['flight-stages', 'Recovery and limits']], 'plain'),
+    '10.5': V('', 'sec-apogee', false, [['flight-apogee', 'Highest apogee']], 'plain'),
+    '11.1': Object.assign(V('', 'sec-extdef sec-extnotes', true, [['nozzle-ext', 'Extension and swap']], 'plain'), { form: 1 }),      /* form: a table of its own stands in the input column */
     '11.2': V('', 'sec-extperf', false, [['nozzle-ext', 'Extension and swap']]),
     '11.3': V('', 'sec-exttemp', false, [['nozzle-ext-structure', 'Wall and joint']]),
     '11.4': V('', 'sec-extchecks', false, [['nozzle-ext-structure', 'Wall and joint']])
@@ -111,7 +111,7 @@
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
     const rows = v.rows.filter(k => (C.ROWS[stage] || []).some(r => r.k === k && !(r.hide && r.hide())));      /* an input this design does not have leaves no empty table */
-    if (rows.length) out.push(t + 'tr[data-r]' + not(rows, k => '[data-r="' + k + '"]') + ',' + t + 'tr[data-r]' + not(rows, k => '[data-r="' + k + '"]') + '+tr:not([data-r]){display:none}', t + 'tr.gh.sub{display:none}'); else out.push('#inpcol{display:none}#top{grid-template-columns:minmax(0,1fr)}');
+    if (rows.length) out.push(t + 'tr[data-r]' + not(rows, k => '[data-r="' + k + '"]') + ',' + t + 'tr[data-r]' + not(rows, k => '[data-r="' + k + '"]') + '+tr:not([data-r]){display:none}', t + 'tr.gh.sub{display:none}'); else if (!v.form) out.push('#inpcol{display:none}#top{grid-template-columns:minmax(0,1fr)}');
     const L = '#body>.xy>.lcol', R = '#body>.xy>.side';
     if (v.secs.length) out.push(L + '>*' + not(v.secs.concat('sec-range'), k => '#' + k) + '{display:none}'); else out.push(L + '{display:none}');
     if (v.side === false) out.push(R + '{display:none}'); else if (Array.isArray(v.side)) out.push(R + '>*' + not(v.side, x => x) + '{display:none}');

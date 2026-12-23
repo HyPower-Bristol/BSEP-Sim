@@ -38,3 +38,4 @@ table.q td.v input.bad,.xyt .act .txt.bad{border-color:var(--crit);background:#f
 #content:has(>#brbar) .mainact{display:none}
 #content:has(>#brbar) .act:not(:has(>:not(.mainact))){display:none}
 .side>.panelbox:has(>#results:empty),.side>.panelbox:has(>#flags:empty){display:none}
+table.q td.s-fail{color:var(--crit);font-weight:600}

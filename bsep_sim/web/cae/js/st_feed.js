@@ -87,6 +87,7 @@
     'sec-gas': ['Liquid and gas volume of each tank for the burn', 'Regulator area and gas flow', 'Size of the pressurant bottle'], 'sec-burn': ['Tank and bottle pressure over the burn', 'Chamber pressure, O/F and thrust', 'Hottest wall and gas used'],
     'sec-start': ['Opening and shutting times of the main valves', 'Time of the igniter', 'Runs of the start and the stop'], 'sec-runstart': ['Line and chamber pressure while the valves open', 'Propellant collected before it burns', 'Upper bound of a hard start'], 'sec-runstop': ['Highest pressure at each valve as it shuts', 'Propellant left behind the valve'],
     'sec-trap': ['Pressure of shut-in liquid as it warms', 'Warming and time to the limit of the part', 'Relief area each segment needs'], 'sec-sequence': ['Purge, chill-down, start, stop and purge against time', 'Shortest chill-down and the propellant it takes', 'Which propellant arrives first'],
+    'sec-igstart': ['Chamber pressure from the first valve to steady burning', 'When the igniter is ready against when each propellant arrives', 'Igniter times for the start on the Feed page'],
     'sec-feedcal': ['Readings of the fires', 'Line loss factor and orifice area that fit them', 'How well a fire left out is predicted']
   };
   C.needFeed = id => mx.startBox('With a feed system in the design this page shows', HOLDS[id], '<button class="bt sm def mainact"' + (id === 'sec-lines' ? ' id="fsAdd"' : ' data-fsadd="1"') + '>Start from the demo system</button>');
@@ -132,8 +133,8 @@
         + '<td class="n">' + (n && n[i].v != null ? fmt(n[i].v, 1) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].dp, 2) : '-') + '</td><td class="n">' + (n ? kd('P', n[i].p_out, 1) : '-') + '</td><td class="n"><button class="bt sm" data-fdel="' + s + ':' + i + '" aria-label="Remove">✕</button></td></tr>').join('');
       return '<table class="q mt"><tr class="gh"><th>Part</th><th class="n">m/s</th><th class="n">' + SY.dp + ' ' + ku('P') + '</th><th class="n">p after<br>' + ku('P') + '(abs)</th><th></th></tr>' + rows + '</table><div class="act"><select data-fnew="' + s + '"><option value="">Add a part</option>'
         + Object.keys(NEWP).map(k => '<option value="' + k + '">' + KNAME[k].replace(/<[^>]+>/g, '') + '</option>').join('') + '</select></div>'
-        + (d ? rTable('At the design flow', [['Line loss', kd('P', d.dp_line, 2), ku('P'), 'feed-line'], ['Reaches the engine', kd('P', d.p_delivered, 1), ku('P') + '(abs)', 'feed-line'], ['Engine needs', kd('P', d.p_required, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', d.margin, 2), ku('P'), 'feed-line', d.margin < 0 ? 'need' : 'solve'], ['Tank pressure needed', kd('P', d.p_tank_needed, 1), ku('P') + '(abs)', 'feed-line']]
-          .concat(d.venturis.length ? [['Venturi flow', fmt(d.venturis[0].flow, 4), 'kg/s', 'feed-venturi'], ['Throat for the design flow', kd('Lmm', d.venturis[0].throat_for_design, 3), ku('Lmm'), 'feed-venturi'], ['Venturi outlet / inlet p', fmt(d.venturis[0].ratio, 2), 'limit ' + fmt(d.venturis[0].recovery, 2), 'feed-venturi', d.venturis[0].ratio > d.venturis[0].recovery ? 'need' : 'solve']] : []))
+        + (d ? rTable('At the design flow', [['Line loss', kd('P', d.dp_line, 2), ku('P'), 'feed-line'], ['Reaches the engine', kd('P', d.p_delivered, 1), ku('P') + '(abs)', 'feed-line'], ['Engine needs', kd('P', d.p_required, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', d.margin, 2), ku('P'), 'feed-line', d.margin < 0 ? 'fail' : 'solve'], ['Tank pressure needed', kd('P', d.p_tank_needed, 1), ku('P') + '(abs)', 'feed-line']]
+          .concat(d.venturis.length ? [['Venturi flow', fmt(d.venturis[0].flow, 4), 'kg/s', 'feed-venturi'], ['Throat for the design flow', kd('Lmm', d.venturis[0].throat_for_design, 3), ku('Lmm'), 'feed-venturi'], ['Venturi outlet / inlet p', fmt(d.venturis[0].ratio, 2), 'limit ' + fmt(d.venturis[0].recovery, 2), 'feed-venturi', d.venturis[0].ratio > d.venturis[0].recovery ? 'fail' : 'solve']] : []))
           + '<div class="act"><button class="bt sm mainact" data-fuse="' + s + '">Use in the pressure budget</button></div>' : '');
     },
     gas(fs) {
@@ -149,7 +150,7 @@
       const f = (lab, g) => [lab].concat(S.map(s => g(d.sides[s[0]])));
       return mx.table(['For ' + fmt(d.burn, 1) + ' s', S[0][1], S[1][1]], [f('Liquid needed, L', x => fmt(x.liquid_needed * 1e3, 2)), f('Longest burn, s', x => fmt(x.burn_available, 1)), f('Gas volume at the start', x => fmt(x.gas_fraction * 100, 0) + ' %'),
         f('Regulator area, mm²', x => (x.regulator ? fmt(x.regulator.area_needed * 1e6, 2) : '-')), f('Gas flow, g/s', x => (x.regulator ? fmt(x.regulator.gas_flow * 1e3, 0) : '-'))])
-        + (b ? rTable('Pressurant bottle', [['Volume needed', fmt(b.volume_needed * 1e3, 2), 'L', 'feed-gas', b.volume_needed > b.volume ? 'need' : 'solve'], ['Volume held', fmt(b.volume * 1e3, 2), 'L', 'feed-gas', 'fixed'], ['Ideal-gas volume', fmt(b.volume_ideal[d.gas_model] * 1e3, 2), 'L', 'feed-gas'], ['Gas mass', fmt(b.mass, 2), 'kg', 'feed-gas'], ['Lowest usable pressure', kd('P', b.p_end, 0), ku('P') + '(abs)', 'feed-gas']]) : '') + mx.flags(d.flags);
+        + (b ? rTable('Pressurant bottle', [['Volume needed', fmt(b.volume_needed * 1e3, 2), 'L', 'feed-gas', b.volume_needed > b.volume ? 'fail' : 'solve'], ['Volume held', fmt(b.volume * 1e3, 2), 'L', 'feed-gas', 'fixed'], ['Ideal-gas volume', fmt(b.volume_ideal[d.gas_model] * 1e3, 2), 'L', 'feed-gas'], ['Gas mass', fmt(b.mass, 2), 'kg', 'feed-gas'], ['Lowest usable pressure', kd('P', b.p_end, 0), ku('P') + '(abs)', 'feed-gas']]) : '') + mx.flags(d.flags);
     },
     burn() {
       const o = q('#fsBurn'), t = A.tk['feed-burn'], now = C.fresh('feed-burn', { burn_s: burnS() }), m = q('#fsMsg'); if (!o) return;
@@ -166,7 +167,7 @@
       C.chart(q('#ch-fspc'), Object.assign({ series: [{ n: 'Chamber', c: '--s2', x, y: P(s.pc) }], unit: ku('P') + '(abs)', dec: 1 }, com, flat(P(s.pc))));
       C.chart(q('#ch-fsof'), Object.assign({ series: [{ n: 'O/F', c: '--s5', x, y: s.of }], unit: 'O/F', dec: 2 }, com, flat(s.of)));
       const pr = (a, b, k, dp) => kd(k, a, dp) + ' to ' + kd(k, b, dp);
-      o.innerHTML = rTable('Over the burn', [['Burn', fmt(u.burn, 2), 's', 'feed-burn', u.burn < u.burn_asked - 1e-6 ? 'need' : 'solve'], ['p<sub>c</sub>', pr(u.pc_start, u.pc_end, 'P', 1), ku('P') + '(abs)', 'feed-burn'], ['O/F', fmt(u.of_start, 3) + ' to ' + fmt(u.of_end, 3), '', 'feed-burn'], ['Thrust', pr(u.thrust_start, u.thrust_end, 'F'), ku('F'), 'feed-burn'],
+      o.innerHTML = rTable('Over the burn', [['Burn', fmt(u.burn, 2), 's', 'feed-burn', u.burn < u.burn_asked - 1e-6 ? 'fail' : 'solve'], ['p<sub>c</sub>', pr(u.pc_start, u.pc_end, 'P', 1), ku('P') + '(abs)', 'feed-burn'], ['O/F', fmt(u.of_start, 3) + ' to ' + fmt(u.of_end, 3), '', 'feed-burn'], ['Thrust', pr(u.thrust_start, u.thrust_end, 'F'), ku('F'), 'feed-burn'],
         ['Hottest wall', u.T_wg_end == null ? kd('T', u.T_wg_start, 0) : pr(u.T_wg_start, u.T_wg_end, 'T'), ku('T'), 'feed-burn'], ['Lowest ' + SY.dp + '/p<sub>c</sub>, fuel', fmt(u.dpi_pc_min_fuel, 3), '', 'feed-burn'], ['Lowest ' + SY.dp + '/p<sub>c</sub>, ' + n[1][1], fmt(u.dpi_pc_min_ox, 3), '', 'feed-burn'], ['Gas used', fmt(u.gas_used, 2), 'kg', 'feed-gas']])
         + mx.table(['Check', 'Model', 'Check value', 'Ratio'], d.checks.map(c => ['<span title="' + H(c.method) + '">' + H(c.quantity) + '</span>', kd('P', c.sim, 2), kd('P', c.hand, 2), fmt(c.ratio, 3)])) + mx.flags(d.flags);
     }
@@ -274,7 +275,7 @@
         if (shown('sec-budget')) this.levels(b);
         if (shown('sec-budfuel')) waterfall(q('#wfFuel'), bf.items, { unit: ku('P') + '(abs)' }); if (shown('sec-budox')) waterfall(q('#wfOx'), bo.items, { unit: ku('P') + '(abs)' });
         q('#wfFuelH').textContent = (calc ? 'Jacket drop is still being calculated. ' : '') + handCalc(bf); q('#wfOxH').textContent = handCalc(bo);
-        const flowRow = x => ['Flow', fmt(x.mdot, 4), 'kg/s', 'feed'], tbl = (h, x, y) => rTable(h, [['Delivery', kd('P', x.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Pressure needed', kd('P', x.delivery - y.spare, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', y.spare, 2), ku('P'), 'feed', y.spare < 0 ? 'need' : 'solve'], ['Injector ' + SY.dp + ' / ' + SY.pc, fmt(x.injector_dp / b.pc, 3), '', 'injector'], flowRow(x), ['Stand flow limit', x.mdot_max != null ? fmt(x.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']]);
+        const flowRow = x => ['Flow', fmt(x.mdot, 4), 'kg/s', 'feed'], tbl = (h, x, y) => rTable(h, [['Delivery', kd('P', x.delivery, 1), ku('P') + '(abs)', 'feed', 'fixed'], ['Pressure needed', kd('P', x.delivery - y.spare, 1), ku('P') + '(abs)', 'feed'], ['Spare', kd('P', y.spare, 2), ku('P'), 'feed', y.spare < 0 ? 'fail' : 'solve'], ['Injector ' + SY.dp + ' / ' + SY.pc, fmt(x.injector_dp / b.pc, 3), '', 'injector'], flowRow(x), ['Stand flow limit', x.mdot_max != null ? fmt(x.mdot_max, 2) : 'none', 'kg/s', 'feed', 'limit']]);
         q('#bdFuel').innerHTML = tbl('', f.fuel, bf); q('#bdOx').innerHTML = tbl('', f.ox, bo); q('#results').innerHTML = tbl('Fuel side', f.fuel, bf) + tbl(ox.oxName + ' side', f.ox, bo);
         q('#feedBanner').innerHTML = (bf.spare < 0 ? '<div class="banner bad">' + GL.fail + '<span>No spare fuel pressure: short by ' + kd('P', -bf.spare, 2) + ' ' + ku('P') + '.</span></div>' : '') + (bo.spare < 0 ? '<div class="banner bad">' + GL.fail + '<span>' + ox.oxName + ' side is short by ' + kd('P', -bo.spare, 2) + ' ' + ku('P') + '.</span></div>' : '');
         if (ox.ox === 'N2O') this.n2o(t, f); if (shown('sec-stand')) this.stand(t, f, bf); this.tanks(t);
@@ -288,7 +289,7 @@
     },
     n2o(t, f) {
       const p = t.propellant, h = q('#n2oTbl'); if (!h || !p || p.n2o_p_sat == null) return; const mg = p.n2o_p_sat_margin;
-      h.innerHTML = rTable('State', [['Tank T', kd('T', p.n2o_T_tank, 1), ku('T'), 'n2o-feed', 'fixed'], [C.sub('p', 'sat'), kd('P', p.n2o_p_sat, 1), ku('P'), 'n2o-feed'], [C.sub('ρ', 'liquid'), fmt(p.n2o_rho_liquid, 0), 'kg/m³', 'n2o-feed'], [C.sub('T', 'r'), fmt(p.n2o_T_reduced, 3), '', 'n2o-hazard'], [C.sub('p', 'sat') + ' - ' + C.sub('p', 'inj'), mg == null ? '-' : kd('P', mg, 1), ku('P'), 'n2o-feed', mg != null && mg < 0 ? 'need' : 'solve']]);
+      h.innerHTML = rTable('State', [['Tank T', kd('T', p.n2o_T_tank, 1), ku('T'), 'n2o-feed', 'fixed'], [C.sub('p', 'sat'), kd('P', p.n2o_p_sat, 1), ku('P'), 'n2o-feed'], [C.sub('ρ', 'liquid'), fmt(p.n2o_rho_liquid, 0), 'kg/m³', 'n2o-feed'], [C.sub('T', 'r'), fmt(p.n2o_T_reduced, 3), '', 'n2o-hazard'], [C.sub('p', 'sat') + ' - ' + C.sub('p', 'inj'), mg == null ? '-' : kd('P', mg, 1), ku('P'), 'n2o-feed', mg != null && mg < 0 ? 'fail' : 'solve']]);
       n2oCurve(); const cur = A.n2oCurve; if (!cur || cur.err) { q('#ch-n2o').innerHTML = emptyMsg(cur && cur.err ? H(cur.err) : 'Calculating'); return; }
       C.chart(q('#ch-n2o'), { h: 150, series: [{ n: 'Vapour p', c: '--s1', x: cur.T.map(T => KIND.T.to(T)), y: cur.p.map(v => KIND.P.to(v)) }], unit: ku('P') + '(abs)', xlab: 'tank T, ' + ku('T'), dec: 0, limit: { y: KIND.P.to(f.ox.delivery), label: 'Delivery ' + kd('P', f.ox.delivery, 1) }, mark: { x: KIND.T.to(p.n2o_T_tank), y: KIND.P.to(p.n2o_p_sat), label: 'Tank' }, tipTitle: x => fmt(x, 1) + ' ' + ku('T'), right: 24 });
     },
@@ -303,8 +304,8 @@
       } else host.innerHTML = '<div class="hint">The J1 delivery line is held for IPA. This fuel has no stand curve.</div>';
       if (!d) { tbl.innerHTML = mx.note(r, 'about 15 s'); return; }
       const fd = d.feed, st = d.propellant || {};
-      tbl.innerHTML = rTable('Limits in force', [['Fuel delivery, stand limit', kd('P', fd.p_fuel_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], ['Fuel pressure needed', kd('P', fd.p_fuel_required - 101325, 1), ku('P') + '(g)', 'feed'], ['Fuel margin to the stand', kd('P', fd.p_fuel_margin, 2), ku('P'), 'feed', fd.p_fuel_margin < 0 ? 'need' : 'solve'],
-        [mx.prop().oxName + ' delivery, stand limit', kd('P', fd.p_ox_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], [mx.prop().oxName + ' margin to the stand', kd('P', fd.p_ox_margin, 2), ku('P'), 'feed', fd.p_ox_margin < 0 ? 'need' : 'solve']])
+      tbl.innerHTML = rTable('Limits in force', [['Fuel delivery, stand limit', kd('P', fd.p_fuel_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], ['Fuel pressure needed', kd('P', fd.p_fuel_required - 101325, 1), ku('P') + '(g)', 'feed'], ['Fuel margin to the stand', kd('P', fd.p_fuel_margin, 2), ku('P'), 'feed', fd.p_fuel_margin < 0 ? 'fail' : 'solve'],
+        [mx.prop().oxName + ' delivery, stand limit', kd('P', fd.p_ox_limit - 101325, 1), ku('P') + '(g)', 'feed', 'limit'], [mx.prop().oxName + ' margin to the stand', kd('P', fd.p_ox_margin, 2), ku('P'), 'feed', fd.p_ox_margin < 0 ? 'fail' : 'solve']])
         + mx.flags([].concat((d.checks || []).filter(c => /pressure|flow|stand|burn/i.test(c.name) && c.status !== 'ok').map(c => c.name + ': ' + c.status)));
     },
     /* what the fire takes from the stand tanks: { fuel, ox } in kg, with the longest fire on each */
@@ -321,7 +322,7 @@
       S.forEach(s => {
         if (!shown('sec-tank' + s[0])) return; const x = u[s[0]], end = Math.max(u.b, Math.min(x.long, 4 * u.b)) * 1.15;
         C.chart(q('#ch-tank' + s[0]), { h: 180, series: [{ n: 'Used', c: s[0] === 'fuel' ? '--s1' : '--s3', x: [0, end], y: [x.start, x.start + x.rate * end], w: 2 }], xlo: 0, xhi: end, unit: 'kg', dec: 1, zero: true, xlab: 'fire time, s', right: 48, limit: x.long <= end ? { y: x.held, label: ' ' } : null, marks: [{ x: u.b, y: x.used, label: 'This fire' }].concat(x.long <= end ? [{ x: x.long, y: x.held, label: 'Stand tank empty', dy: 20, fill: '--ink' }] : []), tipTitle: v => fmt(v, 1) + ' s' });
-        q('#tkTbl' + s[0]).innerHTML = rTable('', [['Stand tank holds', fmt(x.held, 2), 'kg', 'feed', 'fixed'], ['This fire takes', fmt(x.used, 2), 'kg', 'feed', over(x) ? 'need' : 'solve'], ['Share of the tank', fmt(100 * x.used / x.held, 0), '%', 'feed'], ['Start, stop and purge', fmt(x.start, 1), 'kg', 'feed', 'fixed'], ['Longest fire on this tank', fmt(x.long, 1), 's', 'feed']]);
+        q('#tkTbl' + s[0]).innerHTML = rTable('', [['Stand tank holds', fmt(x.held, 2), 'kg', 'feed', 'fixed'], ['This fire takes', fmt(x.used, 2), 'kg', 'feed', over(x) ? 'fail' : 'solve'], ['Share of the tank', fmt(100 * x.used / x.held, 0), '%', 'feed'], ['Start, stop and purge', fmt(x.start, 1), 'kg', 'feed', 'fixed'], ['Longest fire on this tank', fmt(x.long, 1), 's', 'feed']]);
       });
     }
   };

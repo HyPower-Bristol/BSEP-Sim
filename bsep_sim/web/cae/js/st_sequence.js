@@ -52,6 +52,7 @@
   };
   document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.fp; if (f && f.startsWith('feed_system.')) M.draw(); });
   const sys = () => engine.cfg.feed_system, add = async k => { try { const d = (await engine.run('feed_example', {})).system; if (k) engine.edit('feed_system.' + k, d[k]); else engine.edit('feed_system', d); C.noteChange(); C.pageRefresh(); } catch (er) { C.log(er.message, 'e'); } };
+  C.addFeedPart = add;      /* a part of the demo feed system: '' for all of it, start for the valve times */
   const run = () => { C.task('feed-sequence', 'feed_sequence', {}, { run: true, label: 'Sequence', stage: 'feed' }); M.draw(); };
   document.addEventListener('click', e => { if (e.target.closest('#sqAdd')) add('sequence'); if (e.target.closest('#sqRun')) run(); });
   C.branch('7.9', { act: C.actOr(() => sys() && sys().start && sys().sequence, { get label() { return !sys() ? 'Start from the demo system' : !sys().start ? 'Add valve times' : 'Add a sequence'; }, run: () => add(!sys() ? '' : !sys().start ? 'start' : 'sequence') },

@@ -80,7 +80,7 @@ def test_feed_branches_say_what_they_need():
     draw = feed[feed.index("H0 = {"):feed.index("if (!fs) {")]
     cards = re.findall(r"'(sec-\w+)':", draw)
     assert {"sec-lines", "sec-linefuel", "sec-lineox", "sec-gas", "sec-burn", "sec-start", "sec-runstart", "sec-runstop", "sec-trap"} == set(cards)
-    assert set(cards) | {"sec-sequence", "sec-feedcal"} == set(holds) and len({v for k, v in holds.items() if not k.startswith("sec-line")}) == 8
+    assert set(cards) | {"sec-sequence", "sec-feedcal", "sec-igstart"} == set(holds) and len({v for k, v in holds.items() if not k.startswith("sec-line")}) == 9
     assert "for (const id in H0) q('#' + H0[id]).innerHTML = C.needFeed(id)" in feed
     assert "#fsAdd, [data-fsadd]" in feed
     for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
