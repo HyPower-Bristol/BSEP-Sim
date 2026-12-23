@@ -96,3 +96,42 @@ def test_start_and_stop_of_the_cooling_page():
     res = analysis.analyze(cfg)
     s = analysis.transient(res, cfg.transient).summary
     assert s["bulk_boiling_t_s"] == pytest.approx(5.10, abs=0.005) and "boils from 5.10 s" in COOLING
+
+
+def rows_of(page, pattern):
+    out = [[number(x) for x in r] for r in re.findall(pattern, page.replace("*", ""), re.M)]
+    assert out, pattern
+    return out
+
+
+NOZZLE, MAKE = ((ROOT / f"docs/guide/{n}.md").read_text(encoding="utf-8") for n in ("nozzle", "make"))
+
+
+def test_the_chamber_and_throat_tables_of_the_nozzle_page():
+    chamber = rows_of(NOZZLE, r"^\| ([\d.]+) m \| [\d.]+ ms \| (\d+) mm \| \d+ cm² \|$")
+    throat = rows_of(NOZZLE, r"^\| ([\d.]+) \| (0\.\d+) \| ([\d,]+) K \| (\d+) mm \|$")
+    assert len(chamber) == 3 and len(throat) == 3
+    from bsep_sim.engine import analysis
+    for l_star, length in chamber:
+        c = analysis.analyze(demo(chamber__l_star=l_star)).contour
+        assert (c.x[-1] - c.x[0]) * 1e3 == pytest.approx(length, abs=0.6)
+    for r1, cd, T, length in throat:
+        res = analysis.analyze(demo(chamber__r1_over_rt=r1))
+        assert res.summary["T_wg_max"] == pytest.approx(T, abs=0.8) and res.summary["cd_inviscid"] == pytest.approx(cd, abs=1e-4)
+        assert (res.contour.x[-1] - res.contour.x[0]) * 1e3 == pytest.approx(length, abs=0.6)
+
+
+def test_the_helix_and_count_tables_of_the_make_page():
+    helix = rows_of(MAKE, r"^\| (\d+)° \| \d+°[^|]* \| [\d.]+ mm \| ([\d,]+) K \| ([\d.]+) bar \| (−?[\d.]+) bar \|$")
+    count = rows_of(MAKE, r"^\| (\d+) \| [\d.]+ mm \| ([\d,]+) K \| ([\d.]+) bar \|$")
+    assert len(helix) == 5 and len(count) == 3
+    for hx, T, dp, spare in helix:
+        s = summary(cooling__0__helix_deg=hx)
+        assert s["T_wg_max"] == pytest.approx(T, abs=0.8) and s["c0_IPA_dp"] / 1e5 == pytest.approx(dp, abs=0.06) and s["fuel_p_margin"] / 1e5 == pytest.approx(spare, abs=0.06), hx
+    for n, T, dp in count:
+        s = summary(cooling__0__n_channels=int(n))
+        assert s["T_wg_max"] == pytest.approx(T, abs=0.8) and s["c0_IPA_dp"] / 1e5 == pytest.approx(dp, abs=0.06), n
+
+
+def test_the_pressure_of_a_steep_helix_gives_out_before_the_printer():
+    assert "the pressure gives out before the printer does" in MAKE and summary(cooling__0__helix_deg=54.0)["fuel_p_margin"] < 0

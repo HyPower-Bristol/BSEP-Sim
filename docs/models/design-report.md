@@ -112,7 +112,7 @@ bsep transient configs/demo_3kN_40bar.yaml --stress
 bsep shutdown configs/demo_3kN_40bar.yaml --lag 0 2 4 --hold 1.01325 20 40
 ```
 
-The second runs the shutdown for each delay in closing the fuel, in seconds, and each pressure held at the jacket outlet, in bar. It reports the hottest wall after cut-off and whether the fuel boils. The pressure of liquid trapped in a closed jacket is not part of it. The [Structure stage](../guide/structure.md#trapped-liquid) covers that.
+The second runs the shutdown for each delay in closing the fuel, in seconds, and each pressure held at the jacket outlet, in bar. It reports the hottest wall after cut-off and whether the fuel boils. The pressure of liquid trapped in a closed jacket is not part of it. The [Structure stage](../guide/structure.md#keep-fuel-from-being-trapped) covers that.
 
 <a id="parallel-cea"></a>
 ## For developers

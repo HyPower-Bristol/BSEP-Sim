@@ -120,7 +120,7 @@ The [nozzle extension](extension.md) has its own list of wall materials.
 
 ## How far to trust the data
 
-- Most tables are for wrought material. A printed part can be weaker. For IN718 the [Structure stage](structure.md#printed-material) applies measured ratios for four printed conditions.
+- Most tables are for wrought material. A printed part can be weaker. For IN718 the [Structure stage](structure.md#allow-for-printed-metal) applies measured ratios for four printed conditions.
 - For the nickel alloys the hot-wall limit is the temperature where the strength data end. For GRCop-84 it is the temperature where the source puts the yield strength at 100 MPa. For CuCrZr it is where the stiffness data end. Each one is a limit on what is known, and the real part may fail below it.
 - IN718 has no creep or fatigue data above 1,033 K. The app marks this as **Caution** in the results list.
 - LOx next to a hot metal is a separate hazard. IN718 rods burned in oxygen gas from 2.8 MPa in published tests. The software makes no check for ignition.

@@ -5,7 +5,7 @@ facts:
   features: [E17, C08, H16]
   Known error: Volumes agree with hand calculations within 0.1 %. No built part has been weighed against it
   Not covered: Rings, ports, fittings, injector body, bolts and seals, unless you add them
-  Used in: "[Make stage](../guide/make.md#mass-and-volume), `bsep mass`"
+  Used in: "[Make stage](../guide/make.md#weigh-it), `bsep mass`"
   Code: "`bsep_sim/engine/mass.py`, tests in `tests/test_sim_extra.py`"
 ---
 # Mass, volumes and purge

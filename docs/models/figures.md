@@ -96,7 +96,7 @@ Loads a CSV with the position in the first column and one value in the second, a
 <figcaption>Stress at the hot face of the demo engine against its yield strength at the local temperature.</figcaption>
 </figure>
 
-The parts of the stress at the hot face, and the yield strength at the temperature of that place. The stress is elastic, so it can be far above yield. See the [Structure stage](../guide/structure.md#results).
+The parts of the stress at the hot face, and the yield strength at the temperature of that place. The stress is elastic, so it can be far above yield. See the [Structure stage](../guide/structure.md#read-the-summary).
 
 <a id="fig-bree"></a>
 ### Bree diagram: does each station shake down?
