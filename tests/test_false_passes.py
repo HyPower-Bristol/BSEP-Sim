@@ -993,11 +993,11 @@ PRESSURE = ("Proof pressure", "Burst pressure", "Liner buckling")
 
 
 @pytest.mark.parametrize("meop, relief, status, words", [
-    (120e5, None, "NOT CHECKED", ("120.0 bar(g)", "169.0 bar(g)", "Raise structures.meop_g to 169.0 bar(g) or more", "structures.relief_g")),
-    (120e5, 120e5, "NOT CHECKED", ("opens at 120.0 bar(g), not below the MEOP",)),
+    (120e5, None, "NOT CHECKED", ("120.00 bar(g)", "168.99 bar(g)", "Raise structures.meop_g to 169.0 bar(g) or more", "structures.relief_g")),
+    (120e5, 120e5, "NOT CHECKED", ("opens at 120.00 bar(g), not below the MEOP",)),
     (120e5, 100e5, "NOT CHECKED", ("would open in firing, where the jacket holds 111",)),
-    (120e5, 115e5, "ASSUMED", ("opens at 115.0 bar(g)", "area is not worked out here")),
-    (168.9e5, None, "NOT CHECKED", ("168.9 bar(g)", "169.0 bar(g)")),
+    (120e5, 115e5, "ASSUMED", ("opens at 115.00 bar(g)", "area is not worked out here")),
+    (168.96e5, None, "NOT CHECKED", ("168.96 bar(g)", "168.99 bar(g)")),
     (169e5, None, "PASS", (">= 169.0 bar(g), the fuel supply",)), (None, None, "PASS", (">= 169.0 bar(g)",))])
 def test_a_meop_below_the_supply_is_not_checked(capsys, meop, relief, status, words):
     c = cool(structures__meop_g=meop, structures__relief_g=relief)
@@ -1042,4 +1042,4 @@ def test_the_app_does_not_show_a_pass_for_these_margins():
     from bsep_sim.server import st_tasks
     ctx = type("Ctx", (), {"progress": lambda *a, **k: None, "check": lambda *a: None})()
     low, held = (st_tasks.survival(cool(**{f"structures__{k}": v for k, v in q.items()}), {}, ctx)["supply"] for q in (dict(meop_g=120e5), dict(meop_g=120e5, relief_g=115e5)))
-    assert "169.0 bar(g)" in low["open"] and held["open"] is None and "115.0 bar(g)" in held["note"]
+    assert "168.99 bar(g)" in low["open"] and held["open"] is None and "115.00 bar(g)" in held["relies"]

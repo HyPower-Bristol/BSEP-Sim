@@ -541,13 +541,13 @@ def supply_check(cfg, circuits, meop):
     p_amb, relief = cfg.operating.p_amb, cfg.structures.relief_g
     supply, side = max(((cfg.feed.p_ox_delivery, "oxidiser") if c["cfg"].coolant == "LOX" else (cfg.feed.p_fuel_delivery, "fuel")) for c in circuits)
     supply, inside = supply - p_amb, max(float(c["p_in"]) for c in circuits) - p_amb
-    bar = lambda p: f"{p / 1e5:.1f} bar(g)"                                                                     # noqa: E731
+    bar = lambda p: f"{p / 1e5:.2f} bar(g)"                                                                     # noqa: E731
     out = dict(supply=supply, side=side, inside=inside, relief=relief, status="PASS", why="")
     if meop >= supply * (1 - 1e-9):
         return out
     low = f"the MEOP of {bar(meop)} is below the {bar(supply)} of the {side} supply, which a closed valve puts on the jacket"
     if relief is None:
-        why = f"{low}. Raise structures.meop_g to {bar(supply)} or more, or fit a relief valve that opens below the MEOP (structures.relief_g)"
+        why = f"{low}. Raise structures.meop_g to {math.ceil(supply / 1e4 - 1e-9) / 10:.1f} bar(g) or more, or fit a relief valve that opens below the MEOP (structures.relief_g)"
     elif relief >= meop:
         why = f"{low}, and the relief valve opens at {bar(relief)}, not below the MEOP"
     elif relief <= inside:

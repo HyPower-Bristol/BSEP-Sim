@@ -64,7 +64,7 @@ def _supply(o):
     why = s["why"] if s and s["status"] == "NOT CHECKED" else None
     if why is None and o["meop"] < steady:
         why = f"the MEOP of {o['meop'] / 1e5:.1f} bar(g) is below the {steady / 1e5:.1f} bar(g) that the jacket holds in firing"
-    return dict(supply_bar=s and s["supply"] * 1e-5, side=s and s["side"], relief_bar=s and s["relief"] and s["relief"] * 1e-5, note=s and s["why"] or None, open=why)
+    return dict(supply_bar=s and s["supply"] * 1e-5, side=s and s["side"], relief_bar=s and s["relief"] and s["relief"] * 1e-5, relies=s["why"] if s and s["status"] == "ASSUMED" else None, open=why)
 
 
 def shape(o, summary):

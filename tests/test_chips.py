@@ -181,7 +181,7 @@ def rows_offering_range():
         text = f.read_text(encoding="utf-8")
         out |= {p for p, o in re.findall(r"\bR\('\w+',.*?'((?:\w+\.)+\w+)'(?:, \{([^{}]*)\})?", text) if "noVar" not in o}
         for row in re.findall(r"\{ k: '\w+',[^{}]*?(?:path: '|multi: \[)[^{}]*\}", text):
-            if "asLimit" in row or "get:" in row:
+            if "asLimit" in row or "get:" in row or "noVar" in row:
                 continue
             multi = re.search(r"multi: \['[\w.]+', '([\w.]+)'", row)
             out.add(multi.group(1) if multi else re.search(r"path: '([\w.]+)'", row).group(1))
