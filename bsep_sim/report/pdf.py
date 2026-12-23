@@ -135,16 +135,18 @@ class Pages:
         self.y += hi + 0.04
         self.paragraph(caption, size, MUTED, gap=0.12)
 
-    def table(self, cols, rows, status_col=None, status_map=None, num_cols=(), size=6.6, frac=1.0, pad=0.045):
+    def table(self, cols, rows, status_col=None, status_map=None, num_cols=(), size=6.6, frac=1.0, pad=0.045, mark=None):
+        """mark(column, text): the class of a cell that has to stand out (COLOR), printed bold, or None."""
         m = self.meas
         avail = self.W * frac
         lh = size * 1.3 / 72
         n = len(cols)
         cell = lambda v: str(v)  # noqa: E731
         sc = {status_col} if isinstance(status_col, int) else set(status_col or ())
-        wt = lambda i: "bold" if i in sc else "normal"  # noqa: E731
-        nat = [max([m.width(cols[i], size, "bold")] + [m.width(cell(r[i]), size, wt(i)) for r in rows]) + 2 * pad + 0.04 for i in range(n)]
-        mn = [max([m.width(w, size, wt(i)) for r in rows for w in cell(r[i]).split(" ")] + [min(m.width(cols[i], size, "bold"), 0.9)]) + 2 * pad + 0.04 for i in range(n)]
+        cls = lambda i, v: mark(i, cell(v)) if mark else None  # noqa: E731
+        wt = lambda i, v="": "bold" if i in sc or cls(i, v) else "normal"  # noqa: E731
+        nat = [max([m.width(cols[i], size, "bold")] + [m.width(cell(r[i]), size, wt(i, r[i])) for r in rows]) + 2 * pad + 0.04 for i in range(n)]
+        mn = [max([m.width(w, size, wt(i, r[i])) for r in rows for w in cell(r[i]).split(" ")] + [min(m.width(cols[i], size, "bold"), 0.9)]) + 2 * pad + 0.04 for i in range(n)]
         if sum(nat) <= avail:
             w = [x * avail / sum(nat) for x in nat]
         else:
@@ -165,14 +167,14 @@ class Pages:
             self.rule(self.y, INK, 0.7)
         header()
         for r in rows:
-            cl = [m.wrap(cell(v), w[i] - 2 * pad, size, wt(i)) for i, v in enumerate(r)]
+            cl = [m.wrap(cell(v), w[i] - 2 * pad, size, wt(i, v)) for i, v in enumerate(r)]
             h = max(len(x) for x in cl) * lh + 2 * pad
             if self.y + h > self.bottom:
                 self.new()
                 header()
             for i, c in enumerate(cl):
-                col = status_color(r[i], status_map or {}) if i in sc else INK
-                self.text(xs[i] + pad if i not in num_cols else xs[i] + w[i] - pad, self.y + pad, "\n".join(c), size, "bold" if i in sc else "normal", col,
+                col = COLOR[cls(i, r[i])] if cls(i, r[i]) else status_color(r[i], status_map or {}) if i in sc else INK
+                self.text(xs[i] + pad if i not in num_cols else xs[i] + w[i] - pad, self.y + pad, "\n".join(c), size, wt(i, r[i]), col,
                           ha="left" if i not in num_cols else "right", linespacing=1.3)
             self.y += h
             self.rule(self.y, RULE, 0.4)

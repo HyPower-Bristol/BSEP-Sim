@@ -196,10 +196,28 @@ def chf_row(res):
 SHOWN = {"m": (1e3, "mm")}
 
 
+DECIDE = ("REVIEW", "RELIES ON LAYER", "RELIES ON RESIDUAL")          # a value close to its limit, without a rule, or held up by an assumption
+
+
+def sort_checks(rows) -> dict:
+    """The rows of `checks` by what they ask for: failed, open, decide (needs a person), left_out (by --no-regen) and not_run (parts a command never runs).
+    The registry is about the program and has its own command, so its decisions do not count here."""
+    left = [r for r in rows if r[3] == "NOT RUN" and r[4] in ("Cooling", "Structures")]
+    return dict(failed=[r for r in rows if r[3] == "FAIL"], open=[r for r in rows if r[3] in ("NOT CHECKED", "NO DATA")],
+                decide=[r for r in rows if r[3] in DECIDE and r[4] != "Verification"], left_out=left, not_run=[r for r in rows if r[3] == "NOT RUN" and r not in left])
+
+
+def least_margin(cfg, prop):
+    """(least spare supply pressure in Pa, where it comes from): limits.fuel_p_margin or ox_p_margin of the design, else 0."""
+    own = design_limits(cfg).get(f"{prop}_p_margin")
+    need = own.get("min") if isinstance(own, dict) else None
+    return (0.0, "") if need is None else (float(need), own.get("source") or "the design file")
+
+
 def design_limit_rows(cfg):
     """One row for every other limit of the design, from its file or its named profile (minimum rib, liner, channel, roof angle, L*), evaluated by the same code as in the app."""
     from bsep_sim.server import compute
-    own = {k: v for k, v in design_limits(cfg).items() if k not in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
+    own = {k: v for k, v in design_limits(cfg).items() if k not in ("T_wg_max", "T_wg_melt", "fuel_p_margin", "ox_p_margin")}
     if not own:
         return []
     t, got = compute.tier1(cfg), {}
@@ -304,8 +322,9 @@ def checks(d):
             if m is None:
                 add(name, "-", "it needs the pressure drop of the jacket, and the cooling march was left out", "NOT CHECKED", "Feed")
             else:
-                add(name, f"margin {num(m / 1e5, 3)} bar", ">= 0 at the delivery limit (feed block)" + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
-                    "FAIL" if m < 0 else "NOT CHECKED" if sm.get(f"{prop}_p_not_included") else "REVIEW" if low[prop] and m < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
+                need, whose = least_margin(cfg, prop)
+                add(name, f"margin {num(m / 1e5, 3)} bar", f">= {num(need / 1e5, 3) if whose else '0'}{' bar' if whose else ''} at the delivery limit (feed block{', ' + whose if whose else ''})" + (f". The jacket drop can read low, {low[prop]}" if low[prop] else ""),
+                    "FAIL" if m < need else "NOT CHECKED" if sm.get(f"{prop}_p_not_included") else "REVIEW" if low[prop] and m - need < sm[f"{prop}_jacket_dp_add_max"] else "PASS", "Feed")
         for prop, mdot, mmax in (("fuel", res.mdot_fuel, cfg.feed.mdot_fuel_max), ("ox", res.mdot_ox,
                                                                                    cfg.feed.mdot_ox_max)):
             if mmax is not None:

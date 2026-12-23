@@ -84,21 +84,14 @@ def verdict_code(failed, open_, strict=False, decide=(), left_out=()) -> int:
     return EXIT_FAILED if failed or (strict and rows) else 0
 
 
-DECIDE = ("REVIEW", "RELIES ON LAYER", "RELIES ON RESIDUAL")          # a value close to its limit, without a rule, or held up by an assumption
-
-
 def table_code(d, strict=False, where=None) -> int:
     """verdict_code of the design-checks table of a ReportData. where: only the rows of this part of the table."""
-    from bsep_sim.report.document import checks
-    rows = [r for r in checks(d) if where in (None, r[4])]
-    named = lambda *st: [r[0] for r in rows if r[3] in st]          # noqa: E731
-    # the registry is about the program and has its own command. The parts of `bsep report` that a command never runs are named, and do not count
-    decide = [f"{r[0]} ({r[3].lower()})" for r in rows if r[3] in DECIDE and r[4] != "Verification"]
-    left = [r[0] for r in rows if r[3] == "NOT RUN" and r[4] in ("Cooling", "Structures")]
-    code = verdict_code(named("FAIL"), named("NOT CHECKED", "NO DATA"), strict, decide, left)
-    rest = [n for n in named("NOT RUN") if n not in left]
-    if rest:
-        print("Not run here: " + "; ".join(rest))
+    from bsep_sim.report.document import checks, sort_checks
+    k = sort_checks([r for r in checks(d) if where in (None, r[4])])
+    names = lambda what: [r[0] for r in k[what]]          # noqa: E731
+    code = verdict_code(names("failed"), names("open"), strict, [f"{r[0]} ({r[3].lower()})" for r in k["decide"]], names("left_out"))
+    if k["not_run"]:
+        print("Not run here: " + "; ".join(names("not_run")))
     return code
 
 
@@ -934,7 +927,7 @@ def _dispatch(a, cfg):
         paths = write(d, a.out or f"runs/{cfg.name}_report", formats=fmts)
         if a.datasheet:
             from bsep_sim.report import datasheet as _ds
-            sheet = _ds.write(_ds.build(cfg, res=d.res, config_path=a.config, progress=lambda s: print(f"  {s}", flush=True)), Path(paths["dir"]) / "datasheet.pdf")
+            sheet = _ds.write(_ds.build(cfg, res=d.res, data=d, config_path=a.config, progress=lambda s: print(f"  {s}", flush=True)), Path(paths["dir"]) / "datasheet.pdf")
             print(f"\ndatasheet: {sheet['html']}\n           {sheet['pdf']}")
         print(f"\nreport: {paths.get('html') or paths.get('md') or paths.get('pdf')}" + (f"\npdf:    {paths['pdf']}" if "pdf" in paths else "") + f"\ndata:   {paths['data']}  "
               f"({d.timings['total_s']:.0f} s)")
