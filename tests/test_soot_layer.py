@@ -98,3 +98,24 @@ def test_fire_plan_and_envelope(capsys):
     assert m.notes[0].startswith("SOOT LAYER") and not (m.status == "ok").any()
     clean = od.predict_fire(hardware.freeze(config(deposit=None)), S, fast=True)
     assert not any(f.startswith("SOOT LAYER") for f in clean.flags)
+
+
+@pytest.mark.parametrize("change, says", [(dict(coating=SOOT), "a coating of 53 um"), (dict(gas_side=dict(scale=0.4)), "a gas side scaled by 0.4"),
+                                          (dict(deposit=SOOT, operating=dict(oxidizer="N2O", of=7.0, ox_T=280.0)), "no comparison is held for N2O")])
+def test_the_same_layer_under_another_name_gets_the_caution(change, says):
+    """A layer of soot entered as a coating or as a lower gas-side scale cools the wall as much, and N2O with RP-1 makes soot as well."""
+    from bsep_sim.report import document
+    d = config(deposit=change.pop("deposit", None)).model_dump(mode="json")
+    d["operating"].update(change.pop("operating", {}))
+    c = EngineConfig.model_validate(dict(d, **change))
+    r = an.analyze(c)
+    f = [x for x in r.flags if x.startswith("SOOT LAYER")]
+    assert len(f) == 1 and says in f[0]
+    row = next(x for x in document.checks(SimpleNamespace(res=r, cfg=c, band=None, run=None, stress=None, injector=None, registry=None)) if x[0].startswith("Soot layer on"))
+    assert row[3] == "REVIEW" and says in row[2] and row[0] == f"Soot layer on {c.operating.oxidizer}/RP-1"
+
+
+def test_no_caution_without_a_layer():
+    assert not an.soot_layer(config(deposit=None)) and not an.soot_layer(config(deposit=dict(thickness=0.0, conductivity=0.5)))
+    c = config(deposit=None)
+    assert not an.soot_layer(EngineConfig.model_validate(dict(c.model_dump(mode="json"), gas_side=dict(scale=1.0)))) and an.soot_layer(config())

@@ -693,9 +693,22 @@ SOOT_TEXT = (f"{SOOT}: a layer on the wall of a LOX/RP-1 chamber can put the wal
 SOOT_SHORT = "a soot layer inferred on another chamber read the throat heat flux 57 % low against NASA TP-2862, so this value can be on the unsafe side"
 
 
+def _less_heat(cfg):
+    """What takes heat off the wall in this design, a list: a deposit, a coating, a gas side scaled below 1. All three do what a soot layer does."""
+    g = cfg.gas_side
+    return ([] if cfg.deposit is None or not cfg.deposit.thickness else [f"a deposit of {cfg.deposit.thickness * 1e6:.0f} um"]) + (
+        [] if cfg.coating is None else [f"a coating of {cfg.coating.thickness * 1e6:.0f} um"]) + ([] if g is None or not g.scale < 1.0 else [f"a gas side scaled by {g.scale:g}"])
+
+
 def soot_layer(cfg):
-    """Whether the wall results of this design rest on a layer on a LOX/RP-1 chamber wall."""
-    return cfg.deposit is not None and cfg.cooling is not None and cfg.operating.fuel == "RP1" and cfg.operating.oxidizer == "LOX"
+    """Whether the wall results of this design rest on a layer on the wall of a chamber that burns RP-1, or on a heat flux lowered in its place."""
+    return cfg.cooling is not None and cfg.operating.fuel == "RP1" and bool(_less_heat(cfg))
+
+
+def soot_text(cfg):
+    """SOOT_TEXT with what stands for the layer in this design."""
+    ox = cfg.operating.oxidizer
+    return SOOT_TEXT + f". This design has {' and '.join(_less_heat(cfg))}" + ("" if ox == "LOX" else f", and no comparison is held for {ox} with RP-1")
 
 
 # Pressure drop of the roughness model (ks/Dh = 18 Ra/Dh - 0.05, Stimpson 2016 Eq 9) against water flow in 45 printed channels of P. R. Gradl's dissertation (NTRS 20250001477,
@@ -705,34 +718,58 @@ RA_OVER_DH_HELD = 0.0044
 DP_RATIO = {"none": (0.45, 0.22),                       # no roughness set, a smooth wall: all 45 channels (highest 0.99, the 11 as-built ones 0.26 in the median)
             "line": (0.75, 0.57),                       # Ra along a line, Ra/Dh below the limit: 26 channels, highest 0.99
             "areal_filtered": (0.91, 0.70)}             # Sa after a 0.8 mm filter, Sa/Dh below the limit: 25 channels, highest 1.47. Sa without a filter: 0.96 to 2.62, no entry
+# the same above the limit, where the model does better: 19 channels along a line, 20 with the filter. Not flagged, and the lowest one still counts against a spare supply pressure
+DP_RATIO_ABOVE = {"line": (1.0, 0.77), "areal_filtered": (1.0, 0.85)}
+SA_OVER_DH_HELD = 0.0039                 # the smoothest of the 45 channels by the roughness without a filter. Below it that roughness is outside the comparison
+KS_OVER_DH_HELD = 0.0008                 # sand grain that gives the measured friction (Colebrook): 44 of the 45 channels lie above, the smoothest at 0.0001, the next at 0.0009
 JACKET_DP_LOW = "JACKET PRESSURE DROP CAN READ LOW"
 
 
+def _sand_grain(ch):
+    return ch.ra_faces is None and ch.ra is None and ch.roughness > 0
+
+
+def _areal(ch):
+    return ch.ra_faces is None and bool(ch.ra) and ch.ra_kind == "areal"
+
+
+def _held(ch):
+    """Roughness over Dh below which these channels are flagged."""
+    return KS_OVER_DH_HELD if _sand_grain(ch) else SA_OVER_DH_HELD if _areal(ch) else RA_OVER_DH_HELD
+
+
 def _dp_ratio(ch):
-    """Ratios for the roughness of these channels. A kind that is not known takes those of the line roughness, the lowest of the three kinds."""
+    """Ratios (median, lowest) below and above _held for the roughness of these channels. A kind that is not known takes those of the line roughness, the lowest of the
+    three kinds, and so does an areal one below the smoothest channel. A sand grain below that of the printed channels is a smooth wall."""
     if ch.ra_faces is None and not ch.ra:
-        return DP_RATIO["none"]
-    return DP_RATIO[ch.ra_kind if ch.ra_faces is None and ch.ra_kind in DP_RATIO else "line"]
+        return DP_RATIO["none"], (1.0, 1.0)
+    kind = ch.ra_kind if ch.ra_faces is None and ch.ra_kind in DP_RATIO else "line"
+    return DP_RATIO[kind], (1.0, 1.0) if _areal(ch) else DP_RATIO_ABOVE[kind]
 
 
 def smooth_channels(ch, con, xs):
-    """Ra/Dh at the stations xs, or None when the design gives a sand-grain roughness, which does not go through the Ra model, or an areal roughness without a
-    filter, with which no channel was below 0.96. No roughness at all counts as Ra = 0."""
-    if ch.ra_faces is None and (ch.ra is None and ch.roughness > 0 or ch.ra and ch.ra_kind == "areal"):
-        return None
-    ra = [sum(r * w for r, w, *_ in ch.ra_faces(float(x))) if ch.ra_faces is not None else ch.ra or 0.0 for x in xs]
+    """Roughness over Dh at the stations xs: Ra, or the sand grain where the design gives that. No roughness at all counts as Ra = 0."""
+    ra = [ch.roughness for x in xs] if _sand_grain(ch) else [sum(r * w for r, w, *_ in ch.ra_faces(float(x))) if ch.ra_faces is not None else ch.ra or 0.0 for x in xs]
     return np.array([r / ch.section(float(x), float(con.radius(float(x))))[6] for r, x in zip(ra, xs)])
 
 
 def smooth_channel_text(q, ch):
     """Why the jacket pressure drop can read low, for Ra/Dh values q (smooth_channels), or an empty text when it does not."""
-    if q is None or not (q < RA_OVER_DH_HELD).any():
+    held = _held(ch)
+    if not (q < held).any():
         return ""
     end = ". The supply pressure to set can be short by the same amount (UNVALIDATED, docs/models/regen-cooling.md)"
-    if ch.ra_faces is None and not ch.ra:
+    if ch.ra_faces is None and not ch.ra and not _sand_grain(ch):
         return (f"{JACKET_DP_LOW}: no channel roughness is set, so the friction is that of a smooth wall. Against water flow in 45 printed channels a smooth wall gave 0.22 to 0.99 of the "
                 f"measured pressure drop, 0.45 in the median and 0.26 for the 11 as-built ones{end}")
-    where = f"the channel is smooth for the roughness model at {int((q < RA_OVER_DH_HELD).sum())} of {len(q)} stations, Ra/Dh down to {q.min():.4f}"
+    n = f"at {int((q < held).sum())} of {len(q)} stations"
+    if _sand_grain(ch):
+        return (f"{JACKET_DP_LOW}: the sand-grain roughness over the channel size is down to {q.min():.2g} {n}. The friction of 44 of 45 printed channels stands for {held:g} or more, so this is a "
+                f"smooth wall. Against water flow in them a smooth wall gave 0.22 to 0.99 of the measured pressure drop, 0.45 in the median. A drawn or machined wall can be that smooth{end}")
+    if _areal(ch):
+        return (f"{JACKET_DP_LOW} OR HIGH: the surface roughness without a filter over the channel size is down to {q.min():.4f} {n}, below the {held:g} of the smoothest of the 45 printed channels "
+                f"it was compared with. How the pressure drop reads there is not known, so the lowest ratios of all kinds of roughness are taken, 0.57 and 0.75 in the median{end}")
+    where = f"the channel is smooth for the roughness model {n}, Ra/Dh down to {q.min():.4f}"
     kind = ch.ra_kind if ch.ra_faces is None else None
     if kind == "line":
         return (f"{JACKET_DP_LOW}: {where}. Its roughness was measured along a line, and the model takes one of the surface. Below Ra/Dh = {RA_OVER_DH_HELD:g} it gave 0.57 to 0.99 of the pressure "
@@ -750,30 +787,33 @@ def jacket_dp_notes(res):
 def jacket_dp_short(sm, prop):
     """Short form for a table row: what the jacket drop of the fuel or the oxidiser would add at the median and at the lowest ratio, or an empty text."""
     a = sm.get(f"{prop}_jacket_dp_add_median")
-    return "" if a is None else f"channel too smooth for the roughness model: {a / 1e5:.2g} bar more at the median of the measured channels, {sm[f'{prop}_jacket_dp_add_max'] / 1e5:.2g} bar at the worst"
+    if a is None:
+        return ""
+    top = sm[f"{prop}_jacket_dp_add_max"] / 1e5
+    return (f"channel too smooth for the roughness model: {a / 1e5:.2g} bar more at the median of the measured channels, {top:.2g} bar at the worst" if a > 0 else
+            f"{top:.2g} bar more at the worst of the printed channels with this roughness, none at their median")
 
 
 def _smooth_channel_flag(res):
-    """Flag for channels below the roughness where the pressure drop of the march holds. No number of the march changes."""
+    """Flag for channels below the roughness where the pressure drop of the march holds, and what the drop can read low by, also above it. No number of the march changes."""
     add = {}
     for i, c in enumerate(res.circuits):
         ch, low, dp, qs = c["channels"], 0.0, 0.0, []
         for leg in c["legs"]:
             a = leg.arrays()
             q = smooth_channels(ch, res.contour, a["x"])
-            if q is None:
-                break
-            w, d = (q < RA_OVER_DH_HELD).astype(float), -np.diff(a["p"])
+            w, d = (q < _held(ch)).astype(float), -np.diff(a["p"])
             low, dp = low + float(np.sum(d * 0.5 * (w[:-1] + w[1:]))), dp + float(d.sum())
             qs.append(q)
-        text = smooth_channel_text(np.concatenate(qs), ch) if qs else ""
-        if not text:
+        text, (below, above) = smooth_channel_text(np.concatenate(qs), ch), _dp_ratio(ch)
+        med, top = (low * (1.0 / v - 1.0) + (dp - low) * (1.0 / w - 1.0) for v, w in zip(below, above))
+        if not top > 0.0:
             continue
-        med, top = (low * (1.0 / v - 1.0) for v in _dp_ratio(ch))
         prop = "fuel" if c["cfg"].coolant in FUEL_COOLANTS else "ox" if c["cfg"].coolant == "LOX" else "water"
         old = add.get(prop, (0.0, 0.0))
         add[prop] = (max(old[0], med), max(old[1], top))
-        res.flags.append(text + f". Circuit {i + 1}: {dp / 1e5:.2f} bar here, {(dp + med) / 1e5:.2f} bar at the median ratio and {(dp + top) / 1e5:.2f} bar at the lowest")
+        if text:
+            res.flags.append(text + f". Circuit {i + 1}: {dp / 1e5:.2f} bar here, {(dp + med) / 1e5:.2f} bar at the median ratio and {(dp + top) / 1e5:.2f} bar at the lowest")
     for prop, (med, top) in add.items():
         res.summary.update({f"{prop}_jacket_dp_add_median": med, f"{prop}_jacket_dp_add_max": top})
 
@@ -868,8 +908,8 @@ def _regen(res: EngineResult):
         gas = DepositGas(gas, cfg.deposit.thickness, cfg.deposit.conductivity)
         res.flags.append(f"PDMS SiO2 deposit: uniform {cfg.deposit.thickness * 1e6:.0f} um at k {cfg.deposit.conductivity:.2f} "
                          "W/(m K) as a gas-side series resistance. UNVALIDATED (real deposits uneven, grow with burn time)")
-        if soot_layer(cfg):
-            res.flags.append(SOOT_TEXT)
+    if soot_layer(cfg):
+        res.flags.append(soot_text(cfg))
     if cfg.gas_side is not None and cfg.gas_side.radiation:
         from bsep_sim.heat import radiation as rad
         xw, xc = rad.chamber_mole_fractions(o.pc, of_core, o.ipa_dfh_source, o.fuel_T, o.prop)

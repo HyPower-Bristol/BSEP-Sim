@@ -156,7 +156,7 @@ A `deposit` layer adds a series resistance under the Bartz coefficient, so the w
 | Soot of 53 µm at 0.523 W/(m K), inferred on another chamber | −57 % in the mean, outside the limit of −13 to +35 % set before the comparison |
 
 - **By hand.** 53 µm / 0.523 W/(m K) = 1.01 × 10⁻⁴ m² K/W. With 3590 K on one side and 555 K on the other it lets 30 MW/m² through at most. The runs measured 32 to 46 MW/m².
-- **The caution.** A design with RP-1, LOx and a `deposit` gets the flag "SOOT LAYER" with these numbers. No number changes and the clean wall stays the default.
+- **The caution.** A design that burns RP-1 gets it for a `deposit`, for a `coating` and for a gas-side `scale` below 1, because all three cool the wall as a soot layer does. With N2O the caution says that no comparison is held. It is the flag "SOOT LAYER" with these numbers. No number changes and the clean wall stays the default.
 
 | Where | A soot layer on LOx and RP-1 reads |
 |---|---|

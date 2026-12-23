@@ -114,8 +114,9 @@ class Problem:
                     if "T_wg_max" in res.summary:
                         rec.setdefault("wall_2d", {})[cname] = res.summary.get("wall2d_T_wg_max")          # None: the wall value is one-dimensional
                     from bsep_sim.engine.analysis import jacket_dp_notes
-                    if jacket_dp_notes(res) and any(n in PRESSURE_METRICS for n in self.needed):
-                        rec["jacket_dp_low"] = jacket_dp_notes(res)
+                    if any(n in PRESSURE_METRICS for n in self.needed):
+                        if jacket_dp_notes(res):
+                            rec["jacket_dp_low"] = jacket_dp_notes(res)
                         for p in ("fuel", "ox"):
                             rec.setdefault("dp_add", {})[p] = max(rec.get("dp_add", {}).get(p, 0.0), res.summary.get(f"{p}_jacket_dp_add_max", 0.0) / 1e5)
                     from bsep_sim.engine.analysis import SOOT_SHORT, soot_layer

@@ -1359,7 +1359,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
     q["soot"] = float(an.soot_layer(res.config))
     pred.flags += [f for f in res.flags if f.startswith((an.SOOT, an.COLD_IPA))] + low + [f for f in ctx.flags if f not in pred.flags]          # the measured jacket drop is noted on first use, after the flags were copied
     for side, v in (("fuel", fuel_sup), ("ox", ox_sup)):
-        q[f"p_{side}_req_worst"] = None if v is None else v + (sm.get(f"{side}_jacket_dp_add_max", 0.0) if low else 0.0)
+        q[f"p_{side}_req_worst"] = None if v is None else v + (sm.get(f"{side}_jacket_dp_add_max", 0.0) if not measured else 0.0)
     if low:
         pred.feed["jacket_dp_note"] = low[0]
     if cr is not None:
