@@ -163,15 +163,16 @@ def survival_rows(res, cfg):
     shut = sup is not None and sup["status"] == "NOT CHECKED"          # a closed valve can put more on the jacket than these margins are for
     out, inside = [], sv["inside"]
 
-    def add(name, ms, member, criterion, hot, p):
+    def add(name, ms, member, criterion, hot, p, test=None):
         low = f"; {p / 1e5:.0f} bar(g) is below the {inside / 1e5:.0f} bar(g) that the jacket holds in steady firing ({sv['meop_basis']})" if p < inside else ""
         low += "; the MEOP is below the supply pressure" if shut else ""
+        low += f"; the test pressure is below the MEOP of {sv['meop'] / 1e5:.0f} bar(g), so the test shows nothing" if test is not None and test < sv["meop"] else ""
         st = "NOT CHECKED" if ms is None or not math.isfinite(ms) else "FAIL" if ms < 0 else "NOT CHECKED" if (hot and held) or low else "PASS"
         out.append([name, f"margin {num(ms, 3)} ({member.replace('_', ' ')})", criterion + (held if hot else "") + low, st, where])
 
     for name, key, p, at in (("Proof pressure", "proof", sv["proof_pressure"], "room temperature"), ("Burst pressure", "burst", sv["burst_pressure"], "operating temperature")):
         gov = min(sv["proof_burst"], key=lambda k: sv["proof_burst"][k][key]["MS"])
-        add(name, sv[f"min_MS_{key}"], gov, f">= 0 at {p / 1e5:.0f} bar(g), {at}, material {sv['printed']}", key == "burst", min(p, sv["meop"]))
+        add(name, sv[f"min_MS_{key}"], gov, f">= 0 at {p / 1e5:.0f} bar(g), {at}, material {sv['printed']}", key == "burst", min(p, sv["meop"]), test=p)
     ms, name = min((d[k][0], f"{case}, {k}") for case, d in sv["buckling"].items() for k in ("ligament_primary", "ring_on_ties"))
     add("Liner buckling", ms, name, ">= 0 at start-up, steady firing and shutdown", True, sv["meop"])
     if sup is not None:
@@ -270,7 +271,7 @@ def checks(d):
         st = w.judge(top)
         if st == "PASS":
             st = "REVIEW" if one_d and w.limit - sm["T_wg_max"] < ONE_D_LOW else "RELIES ON LAYER" if cfg.deposit is not None or cfg.coating is not None else "PASS"
-        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low in the example designs and more in another" if two is None else f", 2-D section {num(two)} K"),
+        add("Hot-wall temperature", f"T_wg max {num(sm['T_wg_max'])} K" + (" under the jacket, the wall outside it has no result" if bare_wall(cfg, res.contour) else "") + (f", one-dimensional, can read {ONE_D_LOW_DEMO:.0f} to {ONE_D_LOW:.0f} K low in the example designs and more in another" if two is None else f", 2-D section {num(two)} K"),
             wall_criterion(w, top), st, "Cooling")
         if "coolant_Re_min" in sm:
             from bsep_sim.report.datasheet import coolant_range
@@ -356,7 +357,9 @@ def checks(d):
     if d.run is not None:
         s = d.run.summary
         boil = s["bulk_boiling_t_s"]
-        add("Transient: coolant bulk boiling", "none" if boil != boil else f"from t = {boil:.2f} s",
+        firing = np.asarray(d.run.inputs["pc_n"]) > 0.5
+        after = float(d.run.result.t[-1] - d.run.result.t[np.nonzero(firing)[0][-1]]) if firing.any() else 0.0          # s of shutdown that were followed
+        add("Transient: coolant bulk boiling", f"none up to {num(after, 2)} s after the shutdown" if boil != boil else f"from t = {boil:.2f} s",
             "no bulk boiling (boiling is not modelled)", "PASS" if boil != boil else "FAIL", "Transient")
         add("Transient: wall superheat", f"{s['superheat_time_s']:.2f} s", "reported (onset of nucleate boiling)",
             "INFO" if s["superheat_time_s"] == 0 else "REVIEW", "Transient")

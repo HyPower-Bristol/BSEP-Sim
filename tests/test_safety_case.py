@@ -82,6 +82,8 @@ def test_a_requirement_does_not_read_as_a_result(demo, tmp_path):
 def test_the_subjects_without_a_check_are_always_there(demo, tmp_path):
     md = sc.write(sc.from_report(demo), tmp_path, formats=("md",))["md"].read_text(encoding="utf-8")
     assert any(a == "A wall without a cooling jacket" for a, _ in sc.OUTSIDE)
+    words = {11: "Eleven", 12: "Twelve"}[len(sc.OUTSIDE)]
+    assert f"- {words} subjects without" in (ROOT / "docs/models/safety-case.md").read_text(encoding="utf-8")
     assert len(sc.OUTSIDE) >= 11 and all(f"| {a} | {why} | **NOT CHECKED** |" in md for a, why in sc.OUTSIDE)
     assert "is not complete" in md
 
@@ -146,3 +148,28 @@ def test_the_app_task_and_page(tmp_path, monkeypatch):
     js = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
     page = js[js.index("const pgSafety"):js.index("const wireSafety")]
     assert "d.statement" in page and "d.outside" in page and "GL.pass" not in page and "'ok'" not in page and "'r:safety': pgSafety" in js
+
+
+def test_every_note_of_the_analysis_is_on_the_page(tmp_path):
+    """Notes that the report counts as information were left out, among them the closed jacket that needs relief and the liner that buckles without its ribs."""
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.report.collect import ReportData
+    from bsep_sim.report.document import severity
+    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    r = analyze(cfg, ipa_table=True)
+    s = sc.from_report(ReportData(cfg, r))
+    md = sc.write(s, tmp_path, formats=("md",))["md"].read_text(encoding="utf-8")
+    assert "needs relief or an open outlet" in md and "liner with no rib/closeout support would buckle" in md
+    got = sc.to_dict(s)["notes"]
+    assert sorted(got) == sorted(r.flags) and [severity(f) for f in got] == sorted((severity(f) for f in got), key=("bad", "warn", "info").index)
+
+
+def test_a_required_factor_below_one_needs_a_decision():
+    from bsep_sim.engine.analysis import analyze
+    from bsep_sim.engine.config import EngineConfig
+    from bsep_sim.report.collect import ReportData
+    d = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump(mode="json")
+    d["structures"]["required_sf_yield"] = 0.05
+    cfg = EngineConfig.model_validate(d)
+    row = next(x for x in sc.from_report(ReportData(cfg, analyze(cfg, ipa_table=True))).rows if x["check"] == "Wall yield, steady")
+    assert row["status"] == "PASS" and row["state"] == sc.REVIEW and "accepts that the wall yields" in row["criterion"]

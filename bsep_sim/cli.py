@@ -896,7 +896,7 @@ def _dispatch(a, cfg):
         for side, r in (("A", ra), ("B", rb)):
             rows = df.open_checks(r)
             print("\n" + df.headline(f"{side}, {r.config.name}", rows))
-            _table([dict(status=s, check=c, result=v, limit=k) for c, v, k, s in rows]) if rows else None
+            _table([dict(state=x["state"], check=x["check"], result=x["result"], limit=x["criterion"]) for x in rows]) if rows else None
         if a.out:
             print("".join(f"\n{k + ':':6s}{v}" for k, v in df.write(cfg, b, ra, rb, a.out, (a.config, a.other)).items()))
     elif a.cmd == "safety-case":

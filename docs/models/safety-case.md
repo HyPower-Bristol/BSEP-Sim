@@ -27,7 +27,7 @@ The page works nothing out. Each row is a row of the [design-checks table](desig
 |---|---|---|
 | Failed | FAIL | outside a limit |
 | Not checked | NOT CHECKED, NOT RUN, NO DATA, and any status the page does not know | no result, good or bad, with the reason |
-| Need a decision by a person | REVIEW | the program has a value and no rule for it |
+| Need a decision by a person | REVIEW, and a yield row that passes a required factor below 1 | the program has a value and no rule for it, or a rule that accepts yielding in every fire |
 | Rest on an assumption | ASSUMED, RELIES ON LAYER, RELIES ON RESIDUAL | true only if the assumption is |
 | Have no limit to compare with | INFO | a value alone |
 | Inside their limit in the model | PASS | a statement about the model |
@@ -37,8 +37,9 @@ Nothing is drawn in a pass colour, on the page, in the PDF or in the app.
 ## What is added
 
 - The report leaves some checks out when an input is missing. Here they are rows that read NOT CHECKED. They are the residual band without held residuals, wall life without the data or without `structures.required_cycles`, the flow limits without `feed.mdot_fuel_max` and `feed.mdot_ox_max`, and each subject for which the design has no check at all.
-- Ten subjects without a check in the software are listed every time, for example ignition, joints and leaks, the part as made, and the people on site. The list is the program's own and is not complete. A hazard review has to add to it.
+- Eleven subjects without a check in the software are listed every time, for example ignition, joints and leaks, the part as made, and the people on site. The list is the program's own and is not complete. A hazard review has to add to it.
 - Entries of the [verification registry](../verification/registry.md) that are failed, pending or blocked, and hand calculations that do not line up or were left out, are listed. Their number is in the first line.
+- Every warning and note of the analysis is listed, the most serious first. Notes are included because some ask for hardware: a jacket closed at both ends needs relief after a few kelvin of heating, and the liner depends on its ribs and closeout.
 - The page ends with the hash of the config, the version and revision of the code and the hash of the data tables.
 
 ## Hot-wall limit
@@ -65,4 +66,5 @@ The rows are compared with the written report by a separate path: for each examp
 
 - The subject of each row is set by the name of the check.
 - Results of other pages, such as the high-frequency screen, the side loads and the feed system, are not carried here.
+- The boiling check of the shutdown covers the time that was followed, `transient.t_after`, and its row says how long that is. Heat left in the wall can boil the coolant later than that.
 - The page does not know what was tested. Measured results belong in the review beside it.

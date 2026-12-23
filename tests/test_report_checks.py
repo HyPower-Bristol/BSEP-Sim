@@ -91,17 +91,72 @@ def test_the_comparison_marks_what_failed_and_what_is_open(tmp_path, capsys):
     ex = ROOT / "configs/example_1kN_50bar.yaml"
     assert cli.main(["diff", str(DEMO), str(ex), "-o", str(tmp_path)]) == 0
     out, md = capsys.readouterr().out, (tmp_path / "design_diff.md").read_text(encoding="utf-8")
-    assert "A, demo_3kN_40bar: 0 checks failed" in out and "B, example_1kN_50bar: 1 check failed" in out and re.search(r"FAIL\s+Hot-wall temperature\s+T_wg max 1791 K", out)
-    part = md[md.index("Checks that failed or are open"):md.index("Inputs that differ")]
+    assert re.search(r"A, demo_3kN_40bar: 0 failed, \d+ not checked, [1-9]\d* need a decision, [1-9]\d* rest on an assumption", out)
+    assert "B, example_1kN_50bar: 1 failed" in out and re.search(r"FAILED\s+Hot-wall temperature\s+T_wg max 1791 K", out)
+    part = md[md.index("Checks that failed, are open or need a decision"):md.index("Inputs that differ")]
     a, b = part.split("B, example_1kN_50bar")
-    assert "| Coolant side |" in a and "NOT CHECKED" in a and "FAIL" not in a and re.search(r"\| Hot-wall temperature \| T_wg max 1791 K.*FAIL", b)
-    from bsep_sim.engine import io
-    from bsep_sim.engine.analysis import analyze
-    r = analyze(io.load(ex), ipa_table=True)
-    want = [x for x in document.checks(collect.ReportData(r.config, r)) if x[3] in ("FAIL", "NOT CHECKED", "NOT RUN", "NO DATA")]
-    assert sorted(x[0] for x in diff.open_checks(r)) == sorted(x[0] for x in want) and diff.open_checks(r)[0][3] == "FAIL"
+    assert "| Coolant side |" in a and "NOT CHECKED" in a and "FAILED" not in a and re.search(r"\| Hot-wall temperature \| T_wg max 1791 K.*FAILED", b)
     js = (ROOT / "bsep_sim/web/cae/js/results.js").read_text(encoding="utf-8")
     assert "openHTML(ok) : '') + diffHTML()" in js and "'Failed', l.label" in js
+
+
+def _solved(cfg):
+    from bsep_sim.engine.analysis import analyze
+    return analyze(cfg, ipa_table=True)
+
+
+def test_the_comparison_shows_the_rows_of_the_safety_case(demo):
+    """Rows that need a decision or rest on an assumption were left out: the demo engine read 0 failed and 5 not checked."""
+    from bsep_sim.report import safety_case as sc
+    r = _solved(demo)
+    rows, case = diff.open_checks(r), sc.from_report(collect.ReportData(demo, r))
+    n = case.counts()
+    assert len(rows) == n[sc.FAILED] + n[sc.OPEN] + n[sc.REVIEW] + n[sc.ASSUMED] and n[sc.REVIEW] and n[sc.ASSUMED]
+    assert f"{n[sc.OPEN]} not checked, {n[sc.REVIEW]} need a decision, {n[sc.ASSUMED]} rest on an assumption" in diff.headline("A", rows)
+    assert {"Hot-wall temperature", "Silica layer", "Heat load", "Wall yield, steady"} <= {x["check"] for x in rows}
+
+
+def test_a_bare_throat_is_not_a_cooler_design(demo):
+    """With the jacket from 20 mm on, the chamber and the throat are bare. The comparison read 1049 K against 1163 K and nothing failed."""
+    from bsep_sim.report import safety_case as sc
+    k = json.loads(demo.model_dump_json())["cooling"][0]
+    bare = _with(demo, cooling=[dict(k, x_from=0.02)])
+    r = _solved(bare)
+    assert r.summary["T_wg_max"] < 1100
+    rows = {x["check"]: x for x in diff.open_checks(r)}
+    w = rows["Wall outside the cooling jacket"]
+    assert w["state"] == sc.OPEN and w["result"].startswith("221 mm of the wall") and w["subject"] == sc.SUBJECTS[0][0]
+    hot = next(x for x in sc.from_report(collect.ReportData(bare, r)).rows if x["check"] == "Hot-wall temperature")
+    assert "under the jacket, the wall outside it has no result" in hot["result"]
+    assert "Wall outside the cooling jacket" not in {x["check"] for x in diff.open_checks(_solved(demo))}
+
+
+def test_a_ceramic_coating_is_an_assumption_like_the_silica_layer(demo):
+    """0.3 mm of ceramic took the wall from 1373 K to 752 K, inside its limit."""
+    from bsep_sim.report import safety_case as sc
+    c = _with(demo, deposit=None, coating=dict(thickness=3e-4, conductivity=1.0))
+    rows = {x["check"]: x for x in sc.from_report(collect.ReportData(c, _solved(c))).rows}
+    assert rows["Hot-wall temperature"]["status"] == "RELIES ON LAYER" and rows["Hot-wall temperature"]["state"] == sc.ASSUMED
+    assert rows["Coating"]["state"] == sc.ASSUMED and rows["Coating"]["subject"] == sc.SUBJECTS[0][0]
+
+
+@pytest.mark.parametrize("change", [dict(meop_g=30e5), dict(proof_factor=0.01), dict(proof_factor=0.9), dict(meop_g=20e5, proof_factor=3.0)])
+def test_a_test_pressure_that_shows_nothing_is_not_a_pass(demo, change):
+    """The jacket runs at 54 bar(g). A proof test under the MEOP shows nothing either."""
+    c = _with(demo, structures={**json.loads(demo.model_dump_json())["structures"], **change})
+    rows = {x[0]: x for x in document.checks(collect.ReportData(c, _solved(c)))}
+    assert rows["Proof pressure"][3] == "NOT CHECKED", rows["Proof pressure"]
+    assert "below" in rows["Proof pressure"][2]
+    assert {x[0]: x for x in document.checks(collect.ReportData(demo, _solved(demo)))}["Proof pressure"][3] == "PASS"
+
+
+def test_the_boiling_row_says_how_long_the_shutdown_was_followed(demo):
+    """With t_after 0.02 s and 20 bar held the row read "none", although the coolant boils later."""
+    from bsep_sim.engine import analysis
+    c = _with(demo, transient=dict(profile="ramp", burn=2.0, t_after=0.02, p_hold=20e5, n_stations=12))
+    r = _solved(c)
+    row = {x[0]: x for x in document.checks(collect.ReportData(c, r, run=analysis.transient(r, c.transient)))}["Transient: coolant bulk boiling"]
+    assert row[1].startswith("none up to 0.0") and row[1].endswith("s after the shutdown")
 
 
 def test_each_plot_has_a_picture_and_its_numbers(written, demo):

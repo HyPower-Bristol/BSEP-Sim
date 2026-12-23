@@ -52,17 +52,20 @@ def results(ra, rb):
 
 
 def open_checks(r):
-    """[(check, result, limit, status)] of the design checks of one EngineResult that failed or are not checked, the failed ones first. The rows are those of `bsep run`."""
+    """The rows of the safety case of one EngineResult that failed, are not checked, need a decision or rest on an assumption, in this order (safety_case.py).
+    The transient, the residual band, the injector and the registry are not run for a comparison, and their rows say so."""
+    from bsep_sim.report import safety_case as sc
     from bsep_sim.report.collect import ReportData
-    from bsep_sim.report.document import checks
-    from bsep_sim.report.safety_case import FAILED, OPEN, STATE
-    rows = [(*x[:4], STATE.get(x[3], OPEN)) for x in checks(ReportData(r.config, r))]
-    return [x[:4] for s in (FAILED, OPEN) for x in rows if x[4] == s]
+    rows = sc.from_report(ReportData(r.config, r)).rows
+    return [x for x in rows if x["state"] in (sc.FAILED, sc.OPEN, sc.REVIEW, sc.ASSUMED)]
 
 
 def headline(name, rows):
-    n = sum(x[3] == "FAIL" for x in rows)
-    return f"{name}: {n} {'check' if n == 1 else 'checks'} failed, {len(rows) - n} not checked"
+    from collections import Counter
+
+    from bsep_sim.report import safety_case as sc
+    c = Counter(x["state"] for x in rows)
+    return f"{name}: {c[sc.FAILED]} failed, {c[sc.OPEN]} not checked, {c[sc.REVIEW]} need a decision, {c[sc.ASSUMED]} rest on an assumption"
 
 
 def layout(a, b, ra, rb):
@@ -70,12 +73,12 @@ def layout(a, b, ra, rb):
     doc, rows = Doc(), inputs(a, b)
     n = sum(r["changed"] for r in rows)
     doc.p(f"A is {a.name}. B is {b.name}. {n} of {len(rows)} inputs differ." if n else f"A is {a.name}. B is {b.name}. Every one of the {len(rows)} inputs is the same.")
-    doc.h("Checks that failed or are open", "checks")
+    doc.h("Checks that failed, are open or need a decision", "checks")
     for side, cfg, r in (("A", a, ra), ("B", b, rb)):
         rows_ = open_checks(r)
         doc.h3(headline(f"{side}, {cfg.name}", rows_))
         if rows_:
-            doc.table(["check", "result", "limit, or why it is open", "status"], [list(x) for x in rows_], status_col=3)
+            doc.table(["check", "result", "limit, or why it is open", "state"], [[x["check"], x["result"], x["criterion"], x["state"]] for x in rows_], status_col=3)
     doc.h("Inputs that differ", "changed")
     if n:
         doc.table(["input", "A", "B", "state"], [[r["path"], num(r["a"], 7), num(r["b"], 7), "CHANGED"] for r in rows if r["changed"]], status_col=3)

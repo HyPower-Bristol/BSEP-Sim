@@ -23,8 +23,8 @@ STATEMENT = ("This page gives no approval to build, pressurise or fire anything.
 
 # subject -> the start of the names of its checks in the design-checks table, and what it means when the design has none of them
 SUBJECTS = (
-    ("The hot wall melts or burns through", ("Hot-wall", "Silica layer", "Heat load", "Coolant CHF", "Coolant side", "Cooling relies", "Transient"), "the design has no cooling circuit to check"),
-    ("The chamber bursts, collapses or cracks", ("Wall ", "Proof", "Burst", "Liner buckling", "Start-up wall yield"), "the design has no structures block"),
+    ("The hot wall melts or burns through", ("Hot-wall", "Wall outside the cooling jacket", "Coating", "Coolant flow", "Silica layer", "Heat load", "Coolant CHF", "Coolant side", "Cooling relies", "Transient"), "the design has no cooling circuit to check"),
+    ("The chamber bursts, collapses or cracks", ("Wall ", "Proof", "Burst", "Liner buckling", "MEOP", "Injector plate", "Flange", "Header wall", "Creep", "Start-up wall yield"), "the design has no structures block"),
     ("The combustion oscillates", ("Chug",), "the injector was not sized, so there is no chugging check"),
     ("The nozzle flow separates", ("Nozzle flow",), "there is no nozzle result"),
     ("The feed system does not hold the design point", ("Fuel ", "Oxidiser ", "Injector"), "the design has no feed block"),
@@ -129,6 +129,10 @@ def from_report(d) -> SafetyCase:
     """d: collect.ReportData. Every row of the design-checks table once, a row for each subject the design has no check for, and the hand calculations."""
     from bsep_sim.report.document import checks
     rows = [_row(*r) for r in checks(d)]
+    sf = d.cfg.structures and d.cfg.structures.required_sf_yield
+    for r in rows:
+        if r["check"] == "Wall yield, steady" and r["state"] == INSIDE and sf is not None and sf < 1:          # met, and the wall still yields in every fire
+            r.update(state=REVIEW, criterion=r["criterion"] + "; a required factor below 1 accepts that the wall yields in every fire")
     rows += [_row(name, "-", why, "NOT RUN" if why == "not run for this report" else "NOT CHECKED", section) for name, why, section in gaps(d, rows)]
     hand, look = _hand(d.res)
     rows.append(hand)
@@ -146,8 +150,14 @@ def build(cfg, config_path=None, quick=False, workers=None, progress=None) -> Sa
     return from_report(collect(cfg, config_path=config_path, band=not quick, transient=not quick, workers=workers, progress=progress))
 
 
+def notes(res):
+    """Every flag of the analysis, the most serious first. A flag that the report counts as information can still ask for hardware, such as a relief valve."""
+    from bsep_sim.report.document import severity
+    return sorted(res.flags, key=lambda f: ("bad", "warn", "info").index(severity(f)))
+
+
 def layout(s):
-    from bsep_sim.report.document import Doc, severity
+    from bsep_sim.report.document import Doc
     doc = Doc()
     doc.p(STATEMENT)
     doc.p(s.headline())
@@ -177,9 +187,8 @@ def layout(s):
               "The registry was not read, so nothing is known about its entries.")
     if s.hand:
         doc.table(["hand calculation", "what to look at"], s.hand, cls="small")
-    doc.h("Warnings of the analysis", "warnings")
-    bad = [f for f in s.res.flags if severity(f) != "info"]
-    doc.flags(sorted(bad, key=lambda f: severity(f) != "bad")) if bad else doc.p("None.")
+    doc.h("Warnings and notes of the analysis", "warnings")
+    doc.flags(notes(s.res)) if s.res.flags else doc.p("None.")
     m = s.res.manifest
     doc.h("What this page was made from", "record")
     doc.table(["item", "value"], [["config", s.config_path or "(in memory)"], ["config hash (SHA-256)", m["config_sha256"]], ["BSEP-Sim version", m["code"]["version"]],
@@ -213,4 +222,4 @@ def write(s, out_dir, formats=("html", "md", "pdf")) -> dict:
 
 def to_dict(s) -> dict:
     return dict(name=s.cfg.name, created=s.created, statement=STATEMENT, headline=s.headline(), counts=s.counts(), titles=STATES, rows=s.rows, outside=[dict(subject=a, why=w) for a, w in OUTSIDE],
-                registry=s.registry, hand=s.hand)
+                registry=s.registry, hand=s.hand, notes=notes(s.res))
