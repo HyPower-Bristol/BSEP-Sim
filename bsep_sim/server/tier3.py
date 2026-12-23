@@ -18,7 +18,7 @@ import numpy as np
 
 from bsep_sim.engine import analysis as an
 from bsep_sim.materials.registry import NoData
-from bsep_sim.report.document import survival_rows
+from bsep_sim.report.document import life_row, survival_rows
 from bsep_sim.server import compute, inputs, prep
 from bsep_sim.textio import data_name, in_data, input_file, private_data
 
@@ -226,7 +226,8 @@ def stress(cfg, p, ctx):
     pressure = [dict(check=q[0], value=q[1], limit=q[2], status=q[3]) for q in survival_rows(r, cfg)]
     return dict(task="stress", summary=keep, flags=[f for f in r.flags if not f.startswith("SURVIVAL")], pressure=pressure, stations=cols,
                 conditions=dict(tensile=st.tensile_condition, modulus=st.modulus_condition, expansion=st.expansion_condition,
-                                required_sf_yield=st.required_sf_yield, required_cycles=st.required_cycles))
+                                required_sf_yield=st.required_sf_yield, required_cycles=st.required_cycles, fires_needed=st.fires_needed,
+                                life=dict(zip(("value", "limit", "status"), life_row(r, cfg)[1:4])) if r.summary.get("structures_ok") == 1.0 else None))
 
 
 def three_fires(cfg, p, ctx):

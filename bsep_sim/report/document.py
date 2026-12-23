@@ -149,6 +149,46 @@ def wall_criterion(w, T):
     return text + (f". {w.note[0].upper()}{w.note[1:]}" if w.unused else "")
 
 
+def life_row(res, cfg):
+    """The fatigue life of the wall against the fires it has to live through, the larger of structures.required_cycles and structures.n_fires."""
+    s, life, why = cfg.structures, res.summary.get("min_life", float("nan")), getattr(res, "life_not_assessed", "")
+    asked = s.required_cycles is not None
+    crit = f">= {s.fires_needed:g} ({'structures.required_cycles' if asked and s.required_cycles >= s.n_fires else 'structures.n_fires'})"
+    if not asked:
+        crit += ", no required number of fires is set (structures.required_cycles)"
+    st = "FAIL" if life < s.fires_needed else "REVIEW" if not asked else "NO DATA" if life != life else "NOT CHECKED" if why else "PASS"
+    return ["Wall LCF life", "not assessed" if life != life else f"{num(life, 3)} cycles", crit + (f"; {why}" if why else ""), st, "Structures"]
+
+
+def fault_row(res, cfg):
+    """The wall of the channel-fault what-if (engine/screens.py) against the hot-wall limit. A case without a steady solution, or with a flow below the
+    range of the coolant correlation, shows nothing about the wall."""
+    from bsep_sim.engine.analysis import RE_RANGE
+    from bsep_sim.heat.wall_section import ONE_D_LOW
+    rows = res.fault_rows[1:]
+    w, lim = wall_limit(cfg, tensile_table=True), RE_RANGE[cfg.cooling[cfg.channel_fault.circuit].correlation]
+    top = lambda r: max(r["faulty"]["T_wg_max"], r["others"]["T_wg_max"])                                     # noqa: E731
+    lost = [r for r in rows if any(q["T_wg_max"] != q["T_wg_max"] for q in (r["faulty"], r["others"]))]
+    ok = [r for r in rows if not any(r is q for q in lost)]
+    slow = [r for r in ok if min(r["faulty"]["Re_min"], r["others"]["Re_min"]) < lim]
+    name = lambda r: r["case"].split(" (")[0]                                                               # noqa: E731
+    value, st, why = "no steady solution", "NOT CHECKED", []
+    if ok:
+        worst = max(ok, key=top)
+        value, st = f"T_wg max {num(top(worst))} K, {name(worst)}", w.judge(top(worst))
+        if st == "PASS" and w.limit - top(worst) < ONE_D_LOW:
+            st = "REVIEW"
+        elif st == "PASS" and (cfg.deposit is not None or cfg.coating is not None):
+            st = "RELIES ON LAYER"
+    if lost:
+        why.append("no steady solution with " + ", ".join(name(r) for r in lost))
+    if slow:
+        why.append(f"the Reynolds number falls to {min(min(r['faulty']['Re_min'], r['others']['Re_min']) for r in slow):.0f} with {', '.join(name(r) for r in slow)}, below the {lim:g} that the coolant correlation is for")
+    if why and st != "FAIL":
+        st = "NOT CHECKED"
+    return ["Faulty channel", value, "; ".join([wall_criterion(w, top(max(ok, key=top)) if ok else float("nan")), *why]), st, "Cooling"]
+
+
 def survival_rows(res, cfg):
     """Rows for the proof, burst and buckling margins of structures/survival.py, or one NOT CHECKED row with the reason."""
     where, sv = "Structures", getattr(res, "survival", None)
@@ -188,9 +228,12 @@ def survival_rows(res, cfg):
         out.append(["Header wall", f"{s.header_wall * 1e3:g} mm", "structures.header_wall needs cooling.manifold on every circuit", "NOT CHECKED", where])
     c = sv["creep"]
     w, spent = c["worst"], max(r["fraction_primary"] for r in c["rows"])
-    st = "FAIL" if spent > 1 else "NOT CHECKED" if c["above_data_K"] > 0 or s.printed != "wrought" else "REVIEW" if w["fraction_hotface"] > 1 else "PASS"
-    out.append(["Creep rupture of the hot face", f"{num(spent, 3)} of the life under pressure load, {num(w['fraction_hotface'], 3)} with the hot face at yield",
-                f"below 1 after {c['n_fires']} fires of {c['burn_time']:g} s" + ("; above the hottest rupture test held" if c["above_data_K"] > 0 else "") + ("; no creep data are held for printed metal" if s.printed != "wrought" else ""), st, where])
+    st = "FAIL" if spent > 1 else "NOT CHECKED" if c["above_data_K"] > 0 or s.printed != "wrought" else "REVIEW" if w["fraction_hotface"] > 1 else "NOT CHECKED" if c["bound"] >= 1 else "PASS"
+    cold = c["T_max"] < 1033.0                           # nothing is worked out below the held data, so the row states the bound at their lower end
+    out.append(["Creep rupture of the hot face", f"at most {num(c['bound'], 3)} of the life, from a wall of 1033 K with the hot face at yield" if cold else
+                f"{num(spent, 3)} of the life under pressure load, {num(w['fraction_hotface'], 3)} with the hot face at yield",
+                f"below 1 after {c['n_fires']} fires of {c['burn_time']:g} s" + ("; above the hottest rupture test held" if c["above_data_K"] > 0 else "") + (
+                    f"; for the wall below 1033 K no creep data are held, and the bound from 1033 K is {num(c['bound'], 3)}" if c["bound"] >= 1 else "") + ("; no creep data are held for printed metal" if s.printed != "wrought" else ""), st, where])
     return out
 
 
@@ -286,6 +329,8 @@ def checks(d):
         g = cfg.gas_side                                 # a heat load set by hand below the correlation makes every wall result better: a decision, not a detail
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "REVIEW" if g is not None and (g.scale < 1 or g.ratio_table) else "ASSUMED", "Cooling")
         rows.append(chf_row(res))
+        if getattr(res, "fault_rows", None):
+            rows.append(fault_row(res, cfg))
         from bsep_sim.props.fluids import FUEL_COOLANTS
         for prop, flow, names in (("fuel", res.mdot_fuel, FUEL_COOLANTS), ("oxidiser", res.mdot_ox, ("LOX",))):
             ms = [float(c["mdot"]) for c in res.circuits if c["cfg"].coolant in names]
@@ -312,11 +357,7 @@ def checks(d):
             else:
                 st, crit = ("REVIEW" if sf < 1 else "INFO"), "no required SF set (structures.required_sf_yield)"
             add("Wall yield, steady", f"min SF {num(sf, 3)}", crit, st, "Structures")
-            life = sm.get("min_life", float("nan"))
-            if s.required_cycles is not None:
-                why = getattr(res, "life_not_assessed", "")
-                add("Wall LCF life", f"{num(life, 3)} cycles", f">= {s.required_cycles:g} (config)" + (f"; {why}" if why else ""),
-                    "NO DATA" if life != life else "FAIL" if life < s.required_cycles else "NOT CHECKED" if why else "PASS", "Structures")
+            rows.append(life_row(res, cfg))
         else:
             add("Wall yield, steady", "outside the material tables", "tables cover the wall temperature", "NO DATA",
                 "Structures")

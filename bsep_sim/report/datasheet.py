@@ -228,7 +228,9 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
                     "shakedown screen")
             life = sm.get("min_life", float("nan"))
             if life == life:
-                lt, ck = _lim(life, lo=s.required_cycles, unit="cycles") if s.required_cycles else ("none set (structures.required_cycles)", "n/a")
+                lt, ck = _lim(life, lo=s.fires_needed, unit="cycles") if s.required_cycles else ("none set (structures.required_cycles)", "n/a")
+                if s.required_cycles and life >= s.fires_needed and getattr(res, "life_not_assessed", ""):
+                    ck = "NOT CHECKED: " + res.life_not_assessed
                 add("Structures", "Wall LCF life, minimum", _g(life), "cycles", "UNVALIDATED", lt, ck, "LCF method; UNVALIDATED")
             else:
                 add("Structures", "Wall LCF life, minimum", None, "", "UNVALIDATED", "none set", "n/a", next((x for x in res.flags if "LCF life not assessed" in x), "not assessed").replace("STRUCTURES: ", ""))

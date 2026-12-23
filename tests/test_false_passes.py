@@ -804,10 +804,11 @@ def test_no_single_input_gives_a_false_pass(path, group):
 
 # ---------- a pass out of a design that should not have one, with --strict ----------
 def sound(**change):
-    """The demo engine as a design with nothing to object to: fuel-rich, ten channels, no silica layer, and enough fuel pressure."""
+    """The demo engine as a design with nothing to object to: fuel-rich, ten channels, no silica layer, and enough fuel pressure. Its wall is at 950 K,
+    below the end of the held fatigue data, and it states every requirement that a check needs."""
     from bsep_sim.engine import io as eio
     d = json.loads(eio.load(DEMO).model_dump_json())
-    d["operating"]["of"], d["deposit"] = 0.95, None
+    d["operating"]["of"], d["deposit"] = 0.85, None
     d["cooling"][0]["n_channels"] = 10
     d["structures"].update(required_cycles=5, RA_pct=30.0, required_sf_yield=0.01, meop_g=170e5)
     d["feed"]["p_fuel_delivery"] = 170e5
@@ -849,13 +850,8 @@ def strict(tmp_path, capsys, cfg, *args):
     return plain, cli.main(["run", f, *out, *args, "--strict"]), capsys.readouterr().out.split("written to")[-1]
 
 
-# The wall of `sound` is at 1095 K. That is above the held fatigue data, so its life row is left out where another row is tested
-def cool(**change):
-    return sound(structures__required_cycles=None, **change)
-
-
 def test_the_sound_design_passes_with_strict(tmp_path, capsys):
-    code, st, text = strict(tmp_path, capsys, cool())
+    code, st, text = strict(tmp_path, capsys, sound())
     assert (code, st) == (0, 0) and not any(w in text for w in ("FAILED", "NOT CHECKED", "NEEDS A DECISION", "LEFT OUT"))
     assert "Not run here: Transient: coolant bulk boiling; Start-up wall yield; Injector; Verification registry" in text
 
@@ -864,7 +860,7 @@ def test_the_sound_design_passes_with_strict(tmp_path, capsys):
                                        ([("injector", 0.0)], "59 mm of the wall, x = 0 to 59 mm")])
 def test_a_wall_without_a_jacket_is_not_checked(tmp_path, capsys, spans, mm):
     """150 mm of bare chamber, and a gap of 40 mm between two circuits, passed with --strict and without a word."""
-    c = cool()
+    c = sound()
     jackets = [c.cooling[0].model_copy(update=dict(x_from=a, x_to=b)) for a, b in spans]
     c = EngineConfig.model_validate({**json.loads(c.model_dump_json()), "cooling": [json.loads(k.model_dump_json()) for k in jackets]})
     code, st, text = strict(tmp_path, capsys, c)
@@ -898,11 +894,11 @@ def test_a_fire_of_a_partly_cooled_engine_is_not_a_pass():
 @pytest.mark.parametrize("change, names", [(dict(meop_g=20e5), {"Proof pressure", "Burst pressure", "Liner buckling"}), (dict(meop_g=60e5), {"Proof pressure", "Burst pressure", "Liner buckling"}),
                                            (dict(meop_g=170e5, proof_factor=0.5), {"Proof pressure"}), (dict(meop_g=170e5), set())])
 def test_a_meop_below_the_pressure_in_the_jacket_shows_nothing(capsys, change, names):
-    """The jacket holds 112 bar. With a stated MEOP of 20 bar the proof pressure was 30 bar, and proof and burst passed."""
-    c = cool(**{f"structures__{k}": v for k, v in change.items()})
+    """The jacket holds 125 bar. With a stated MEOP of 20 bar the proof pressure was 30 bar, and proof and burst passed."""
+    c = sound(**{f"structures__{k}": v for k, v in change.items()})
     _, rows = rows_of(c)
     got = {n for n in ("Proof pressure", "Burst pressure", "Liner buckling") if rows[n][3] == "NOT CHECKED"}
-    assert got == names and all("below the 111 bar(g) that the jacket holds" in rows[n][2] for n in names)
+    assert got == names and all("below the 124 bar(g) that the jacket holds" in rows[n][2] for n in names)
     assert verdict(capsys, c)[:2] == (0, 3 if names else 0)
 
 
@@ -924,13 +920,13 @@ def test_a_life_inside_the_data_passes():
 @pytest.mark.parametrize("change, word", [(dict(operating__of=1.03), "Hot-wall temperature (review)"), (dict(operating__of=1.1, deposit=dict(thickness=2.5e-5, conductivity=0.62)), "Hot-wall temperature (relies on layer)"),
                                           (dict(structures__required_sf_yield=None), "Wall yield, steady (review)")])
 def test_rows_that_need_a_decision_are_printed_and_count(capsys, change, word):
-    code, st, text = verdict(capsys, cool(**change))
+    code, st, text = verdict(capsys, sound(**change))
     assert (code, st) == (0, 3) and word in text.split("NEEDS A DECISION: ")[1].splitlines()[0]
 
 
 def test_no_regen_says_what_it_left_out(tmp_path, capsys):
     """Without a feed block and without the march this design gave 0 with --strict. The full run of it fails."""
-    c = cool(feed=None, injector=None, cooling__0__p_in=95e5, structures__meop_g=95e5)
+    c = sound(feed=None, injector=None, cooling__0__p_in=95e5, structures__meop_g=95e5)
     assert strict(tmp_path, capsys, c)[0] == 3
     code, st, text = strict(tmp_path, capsys, c, "--no-regen")
     assert (code, st) == (0, 3) and "LEFT OUT WITH --no-regen: Hot-wall temperature; Wall strength" in text
@@ -946,7 +942,7 @@ def test_a_limit_without_its_max_is_refused_when_the_file_loads(tmp_path, capsys
 
 
 def test_a_design_without_a_feed_block_says_that_the_supply_is_not_checked(capsys):
-    c = cool(feed=None, injector=None, cooling__0__p_in=110e5)
+    c = sound(feed=None, injector=None, cooling__0__p_in=110e5)
     _, rows = rows_of(c)
     assert rows["Fuel and oxidiser feed pressure"][3] == "NOT CHECKED" and "no feed block" in rows["Fuel and oxidiser feed pressure"][2]
     assert "Fuel and oxidiser feed pressure" in verdict(capsys, c)[2].split("NOT CHECKED: ")[1].splitlines()[0]
@@ -959,19 +955,19 @@ BOLTS = dict(seal_diameter=0.09, n_bolts=2, bolt_stress_area=1e-6, bolt_proof_st
 
 @pytest.mark.parametrize("change, row, status", [
     (dict(coating=COAT, operating__of=1.1), "Hot-wall temperature", "RELIES ON LAYER"),
-    (dict(coating=dict(COAT, bond_T_limit=600.0)), "Coating bond line temperature", "FAIL"),
+    (dict(coating=dict(COAT, bond_T_limit=500.0)), "Coating bond line temperature", "FAIL"),
     (dict(coating=dict(COAT, surface_T_limit=900.0)), "Coating surface temperature", "FAIL"),
     (dict(gas_side__scale=0.2), "Heat load", "REVIEW"),
     (dict(structures__injector_plate=dict(radius=0.06, thickness=0.0005, T=300.0)), "Injector plate at MEOP", "FAIL"),
     (dict(structures__injector_plate=dict(radius=0.06, thickness=0.02, T=300.0)), "Injector plate at MEOP", "PASS"),
     (dict(structures__flange=BOLTS), "Flange at MEOP", "FAIL"),
     (dict(structures__header_wall=1e-4), "Header wall", "NOT CHECKED"),
-    (dict(structures__burn_time=500.0, structures__n_fires=1000), "Creep rupture of the hot face", "REVIEW"),
-    (dict(structures__burn_time=5000.0, structures__n_fires=1000), "Creep rupture of the hot face", "FAIL"),
+    (dict(operating__of=0.95, structures__burn_time=500.0, structures__n_fires=1000), "Creep rupture of the hot face", "REVIEW"),
+    (dict(operating__of=0.95, structures__burn_time=5000.0, structures__n_fires=1000), "Creep rupture of the hot face", "FAIL"),
     (dict(structures__printed="lpbf_STDA_Li2024"), "Creep rupture of the hot face", "NOT CHECKED")])
 def test_a_part_that_was_given_is_judged(capsys, change, row, status):
     """Each of these ended with 0 and --strict, although the program had worked the value out, or had left it out without a word."""
-    c = cool(**change)
+    c = sound(**change)
     _, rows = rows_of(c)
     assert rows[row][3] == status, rows[row]
     code, st, text = verdict(capsys, c)
@@ -980,11 +976,11 @@ def test_a_part_that_was_given_is_judged(capsys, change, row, status):
 
 def test_circuits_cannot_carry_more_than_the_engine_burns(capsys):
     """Two circuits with flow_fraction 1 cooled the engine with twice its fuel, and passed with --strict."""
-    k = json.loads(cool().model_dump_json())["cooling"][0]
-    two = lambda f: cool(cooling=[dict(k, x_to=-0.05, flow_fraction=f), dict(k, x_from=-0.05, flow_fraction=f)])          # noqa: E731
+    k = json.loads(sound().model_dump_json())["cooling"][0]
+    two = lambda f: sound(cooling=[dict(k, x_to=-0.05, flow_fraction=f), dict(k, x_from=-0.05, flow_fraction=f)])          # noqa: E731
     assert rows_of(two(1.0))[1]["Coolant flow"][3] == "NOT CHECKED" and verdict(capsys, two(1.0))[1] == 3
-    assert "Coolant flow" not in rows_of(two(0.5))[1] and "Coolant flow" not in rows_of(cool())[1]
-    c = cool(cooling__0__mdot=0.8)                               # the engine burns 0.755 kg/s of fuel
+    assert "Coolant flow" not in rows_of(two(0.5))[1] and "Coolant flow" not in rows_of(sound())[1]
+    c = sound(cooling__0__mdot=0.84)                              # the engine burns 0.835 kg/s of fuel
     assert rows_of(c)[1]["Coolant flow"][3] == "FAIL" and verdict(capsys, c)[0] == 3
 
 
@@ -993,14 +989,14 @@ PRESSURE = ("Proof pressure", "Burst pressure", "Liner buckling")
 
 
 @pytest.mark.parametrize("meop, relief, status, words", [
-    (120e5, None, "NOT CHECKED", ("120.00 bar(g)", "168.99 bar(g)", "Raise structures.meop_g to 169.0 bar(g) or more", "structures.relief_g")),
-    (120e5, 120e5, "NOT CHECKED", ("opens at 120.00 bar(g), not below the MEOP",)),
-    (120e5, 100e5, "NOT CHECKED", ("would open in firing, where the jacket holds 111",)),
-    (120e5, 115e5, "ASSUMED", ("opens at 115.00 bar(g)", "area is not worked out here")),
+    (140e5, None, "NOT CHECKED", ("140.00 bar(g)", "168.99 bar(g)", "Raise structures.meop_g to 169.0 bar(g) or more", "structures.relief_g")),
+    (140e5, 140e5, "NOT CHECKED", ("opens at 140.00 bar(g), not below the MEOP",)),
+    (140e5, 120e5, "NOT CHECKED", ("would open in firing, where the jacket holds 124",)),
+    (140e5, 130e5, "ASSUMED", ("opens at 130.00 bar(g)", "area is not worked out here")),
     (168.96e5, None, "NOT CHECKED", ("168.96 bar(g)", "168.99 bar(g)")),
     (169e5, None, "PASS", (">= 169.0 bar(g), the fuel supply",)), (None, None, "PASS", (">= 169.0 bar(g)",))])
 def test_a_meop_below_the_supply_is_not_checked(capsys, meop, relief, status, words):
-    c = cool(structures__meop_g=meop, structures__relief_g=relief)
+    c = sound(structures__meop_g=meop, structures__relief_g=relief)
     res, rows = rows_of(c)
     row = rows["MEOP against the supply pressure"]
     assert row[3] == status and all(w in row[2] for w in words), row
@@ -1010,7 +1006,7 @@ def test_a_meop_below_the_supply_is_not_checked(capsys, meop, relief, status, wo
 
 
 def test_a_failed_margin_stays_failed_below_the_supply():
-    assert rows_of(cool(structures__meop_g=120e5, structures__closeout_thickness=5e-5))[1]["Proof pressure"][3] == "FAIL"
+    assert rows_of(sound(structures__meop_g=120e5, structures__closeout_thickness=5e-5))[1]["Proof pressure"][3] == "FAIL"
 
 
 def test_the_supply_of_the_side_that_cools():
@@ -1018,12 +1014,12 @@ def test_the_supply_of_the_side_that_cools():
     from types import SimpleNamespace as N
 
     from bsep_sim.structures.survival import supply_check
-    c = cool(feed__p_ox_delivery=200e5)
+    c = sound(feed__p_ox_delivery=200e5)
     jacket = lambda name: dict(cfg=N(coolant=name), p_in=90e5)          # noqa: E731
     for names, side, bar in ((["LOX"], "oxidiser", 200), (["IPA"], "fuel", 170), (["IPA", "LOX"], "oxidiser", 200)):
         got = supply_check(c, [jacket(n) for n in names], 180e5)
         assert (got["side"], got["supply"]) == (side, bar * 1e5 - 101325) and got["status"] == ("NOT CHECKED" if bar == 200 else "PASS")
-    assert supply_check(cool(feed=None), [jacket("IPA")], 1e5) is None
+    assert supply_check(sound(feed=None), [jacket("IPA")], 1e5) is None
 
 
 @pytest.mark.parametrize("path", [DEMO, "configs/example_3kN_40bar_injector_cad.yaml"])
@@ -1041,5 +1037,72 @@ def test_the_demo_holds_its_supply_with_margin(path):
 def test_the_app_does_not_show_a_pass_for_these_margins():
     from bsep_sim.server import st_tasks
     ctx = type("Ctx", (), {"progress": lambda *a, **k: None, "check": lambda *a: None})()
-    low, held = (st_tasks.survival(cool(**{f"structures__{k}": v for k, v in q.items()}), {}, ctx)["supply"] for q in (dict(meop_g=120e5), dict(meop_g=120e5, relief_g=115e5)))
-    assert "168.99 bar(g)" in low["open"] and held["open"] is None and "115.00 bar(g)" in held["relies"]
+    low, held = (st_tasks.survival(sound(**{f"structures__{k}": v for k, v in q.items()}), {}, ctx)["supply"] for q in (dict(meop_g=140e5), dict(meop_g=140e5, relief_g=130e5)))
+    assert "168.99 bar(g)" in low["open"] and held["open"] is None and "130.00 bar(g)" in held["relies"]
+
+
+# ---------- a faulty channel, and the number of fires ----------
+FIRES = ("Wall LCF life", "Creep rupture of the hot face")
+
+
+@pytest.mark.parametrize("loss, words", [([0.99], ("no steady solution with flow loss 99%",)), ([0.9], ("Reynolds number falls to", "with flow loss 90%")),
+                                         ([0.2, 0.99], ("no steady solution with flow loss 99%",))])
+def test_a_faulty_channel_that_shows_nothing_is_not_checked(capsys, loss, words):
+    """With 99 % loss the channel has no steady solution, and the design passed on its healthy wall of 950 K. With 90 % its wall of 1113 K had no row."""
+    c = sound(channel_fault=dict(flow_loss=loss))
+    row = rows_of(c)[1]["Faulty channel"]
+    assert row[3] == "NOT CHECKED" and all(w in row[2] for w in words), row
+    assert ("no steady" in row[1]) == (loss == [0.99]) and verdict(capsys, c)[:2] == (0, 3)
+
+
+def test_the_wall_of_a_faulty_channel_is_judged(capsys):
+    held = sound(channel_fault=dict(flow_loss=[0.2]))
+    assert rows_of(held)[1]["Faulty channel"][3] == "PASS" and verdict(capsys, held)[:2] == (0, 0)
+    hot = sound(operating__of=1.03, channel_fault=dict(flow_loss=[0.5, 0.99]))                 # 0.5: the wall of that channel is above the limit
+    res, rows = rows_of(hot)
+    assert rows["Hot-wall temperature"][3] != "FAIL" and rows["Faulty channel"][3] == "FAIL" and "flow loss 50%" in rows["Faulty channel"][1], rows["Faulty channel"]
+    assert verdict(capsys, hot)[0] == 3 and "Faulty channel" not in rows_of(sound())[1]
+
+
+@pytest.mark.parametrize("of", [0.85, 0.95])
+def test_leaving_the_required_fires_out_does_not_remove_the_life(capsys, of):
+    """At 1095 K the life is NOT CHECKED. Without required_cycles the row went away, and the code with --strict went from 3 to 0."""
+    asked, blank = sound(operating__of=of), sound(operating__of=of, structures__required_cycles=None)
+    assert rows_of(asked)[1]["Wall LCF life"][3] == ("PASS" if of == 0.85 else "NOT CHECKED")
+    row = rows_of(blank)[1]["Wall LCF life"]
+    assert row[3] == "REVIEW" and "no required number of fires" in row[2]
+    code, st, text = verdict(capsys, blank)
+    assert (code, st) == (0, 3) and "Wall LCF life (review)" in text
+
+
+@pytest.mark.parametrize("change, life", [(dict(n_fires=60000), "FAIL"), (dict(n_fires=60000, required_cycles=None), "FAIL"), (dict(n_fires=3, required_cycles=60000), "FAIL"),
+                                          (dict(n_fires=50000, burn_time=0.01), "PASS")])
+def test_the_life_is_held_against_the_larger_number_of_fires(capsys, change, life):
+    """60,000 fires against a life of 55,000 passed, because only required_cycles was read."""
+    c = sound(**{f"structures__{k}": v for k, v in change.items()})
+    res, rows = rows_of(c)
+    assert 50000 < res.summary["min_life"] < 60000 and rows["Wall LCF life"][3] == life
+    assert f"{max(change['n_fires'], change.get('required_cycles') or 0):g}" in rows["Wall LCF life"][2] and verdict(capsys, c)[0] == (3 if life == "FAIL" else 0)
+    assert any("min life" in f for f in res.flags) == (life == "FAIL")
+
+
+def test_a_wall_below_the_creep_data_is_bounded_from_their_lower_end(capsys):
+    """100,000 fires of 500 s at 1024 K read `0 of the life` and passed, since no creep is worked out below 1033 K."""
+    long = sound(operating__of=0.9, structures__n_fires=100000, structures__burn_time=500.0)
+    res, rows = rows_of(long)
+    row = rows["Creep rupture of the hot face"]
+    assert 1000 < res.summary["T_wg_max"] < 1033 and row[3] == "NOT CHECKED" and "no creep data are held" in row[2] and "at most" in row[1]
+    res, rows = rows_of(sound())
+    c = res.survival["creep"]
+    assert rows["Creep rupture of the hot face"][3] == "PASS" and 0 < c["bound"] < 1
+    from bsep_sim.structures import creep
+    by_hand = max(15.0 / creep.rupture_time(1033.0, max(r["sigma_yield"], r["sigma_primary"]))[0] for r in c["rows"])
+    assert c["bound"] == pytest.approx(by_hand)
+
+
+def test_the_app_gets_the_verdict_on_the_life():
+    from bsep_sim.server import tier3
+    ctx = type("Ctx", (), {"progress": lambda *a, **k: None, "check": lambda *a: None})()
+    got = lambda **k: tier3.stress(sound(**k), {}, ctx)["conditions"]          # noqa: E731
+    a, b = got(operating__of=0.95), got(structures__n_fires=60000)
+    assert a["life"]["status"] == "NOT CHECKED" and b["life"]["status"] == "FAIL" and b["fires_needed"] == 60000

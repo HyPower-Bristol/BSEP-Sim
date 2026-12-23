@@ -378,6 +378,11 @@ class Structures(_M):
     flange: "Flange | None" = None
     injector_plate: "InjectorPlate | None" = None
 
+    @property
+    def fires_needed(self) -> float:
+        """Fires that the wall has to live through: the larger of the requirement on the life and the fires of the creep screen."""
+        return max(self.required_cycles or 0, self.n_fires)
+
 
 class Feed(_M):
     """Feed-pressure budget at the stand interface (absolute pressures). Engine-side line/valve losses are inputs:

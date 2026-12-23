@@ -49,7 +49,7 @@
   };
 
   /* ---- layout ---- */
-  const REQ = () => { const s = engine.cfg.structures || {}; return s.required_cycles != null ? s.required_cycles : s.n_fires || 3; };
+  const REQ = () => { const s = engine.cfg.structures || {}; return Math.max(s.required_cycles || 0, s.n_fires || 3); };
   const glance = (st, label, wkid, v, u, note, sec, word) => '<tr' + (sec ? ' data-goto="' + sec + '" style="cursor:pointer"' : '') + '><td style="width:20px"><span style="display:block;width:14px;height:14px">' + GL[st] + '</span></td><td class="sy">' + wk(wkid, label) + (note ? '<div class="hint" style="padding:0">' + H(note) + '</div>' : '') + '</td><td class="v"><b>' + v + '</b><u>' + (u || '') + '</u></td><td class="s" style="width:76px">' + (word || C.STATE.WORD[st]) + '</td></tr>';
   const caseBar = () => A.cs === 'Design point' ? '' : '<div class="cs-note">Case: ' + H(A.cs) + '. <a data-act-case="Design point">Back to Design point</a></div>';
 
@@ -134,13 +134,13 @@
         glance(sf >= (req || 1) ? 'pass' : (req ? 'fail' : 'warn'), 'Yield factor, hot face', 'stress', nf(sf), '', sf < 1 ? 'Below 1: the hot face yields each fire (elastic screen)' : '', 'sec-stress'),
         glance(hot <= 1 ? 'pass' : 'warn', 'Melan ratio, hot face', 'stress', nf(hot), '', hot > 1 ? 'Cyclic plasticity at the hot face' : '', 'sec-bree'),
         glance(shk <= 1 ? 'pass' : 'warn', 'Shakedown ratio', 'stress', nf(shk), '', '', 'sec-bree'),
-        glance(isNum(s.min_life) ? (s.min_life >= REQ() ? 'pass' : 'fail') : 'idle', 'Life, fires', 'life', isNum(s.min_life) ? nf(s.min_life, 0) : 'n/a', '', isNum(s.min_life) ? 'Requirement ' + nf(REQ(), 0) + ' fires' : 'Not assessed: no reduction-of-area data', 'sec-life', isNum(s.min_life) ? null : 'Not assessed')];
+        glance(isNum(s.min_life) ? (c.life && c.life.status !== 'PASS' ? (c.life.status === 'FAIL' ? 'fail' : 'warn') : s.min_life >= REQ() ? 'pass' : 'fail') : 'idle', 'Life, fires', 'life', isNum(s.min_life) ? nf(s.min_life, 0) : 'n/a', '', isNum(s.min_life) ? (c.life && c.life.status !== 'PASS' ? c.life.limit : 'Requirement ' + nf(REQ(), 0) + ' fires') : 'Not assessed: no reduction-of-area data', 'sec-life', isNum(s.min_life) ? null : 'Not assessed')];
       if (sv && sv.assessed) {
         const b = sv.buckling, lig = Math.min(...['startup', 'steady', 'shutdown'].map(k => b[k].ligament.MS)), ring = Math.min(...['startup', 'steady', 'shutdown'].map(k => b[k].ring_on_ties.MS)), uns = Math.min(...['startup', 'steady', 'shutdown'].map(k => b[k].unsupported_liner.MS)), cr = sv.creep.worst.fraction_hotface, tr = trapOf(sv);
         rows.push(glance(okMS(sv, sv.min_MS_proof), 'Proof margin', 'st-proof-burst', nf(sv.min_MS_proof), '', 'Recommended proof ' + pk(sv.proof_bar * 1e5) + ' ' + uP() + '(g)', 'sec-checks'),
           glance(okMS(sv, sv.min_MS_burst), 'Burst margin', 'st-proof-burst', nf(sv.min_MS_burst), '', sv.supply.open ? 'Not checked: ' + sv.supply.open : '', 'sec-checks'),
           glance(okMS(sv, Math.min(lig, ring)), 'Buckling margin, ligament and ring on ties', 'st-buckling', nf(Math.min(lig, ring)), '', uns < 0 ? 'The liner alone would buckle (margin ' + nf(uns) + '): it relies on the rib ties' : '', 'sec-checks'),
-          glance(cr >= 1 ? 'fail' : cr > 0.1 ? 'warn' : sv.creep.above_data_K > 0 ? 'warn' : 'pass', 'Creep life used', 'st-creep', nf(cr * 100, cr < 0.1 ? 1 : 0), '%', sv.creep.above_data_K > 0 ? 'Wall ' + nf(sv.creep.above_data_K, 0) + ' K above the held rupture tests, extrapolated and unvalidated' : '', 'sec-checks'),
+          glance(cr >= 1 ? 'fail' : cr > 0.1 || sv.creep.bound >= 1 ? 'warn' : sv.creep.above_data_K > 0 ? 'warn' : 'pass', 'Creep life used', 'st-creep', nf(cr * 100, cr < 0.1 ? 1 : 0), '%', sv.creep.above_data_K > 0 ? 'Wall ' + nf(sv.creep.above_data_K, 0) + ' K above the held rupture tests, extrapolated and unvalidated' : sv.creep.bound >= 1 ? 'Not checked below 1033 K: no creep data are held there' : '', 'sec-checks'),
           glance('idle', 'Throat growth, ring-restrained', 'st-throat-growth', nf(sv.throat_growth.eps_ring * 100, 2), '%', 'p_c ' + nf(sv.throat_growth.ring.dpc_frac * 100, 1) + ' %, thrust ' + nf(sv.throat_growth.ring.dthrust_frac * 100, 2) + ' %', 'sec-checks', 'Information'),
           tr ? glance(tr.over ? 'warn' : 'pass', 'Trapped liquid reaches MEOP after', 'st-trapped', nf(KIND.dT.to(tr.reach), 1), ku('dT'), tr.over ? 'Closed in after cut-off the jacket can pass MEOP: the soak-back bound is ' + nf(KIND.dT.to(tr.bound), 0) + ' ' + ku('dT') : '', 'sec-checks') : '');
       } else rows.push(glance(sv && sv.assessed === false ? 'idle' : 'idle', 'Survival checks', 'st-proof-burst', sv && sv.assessed === false ? 'not assessed' : 'running', '', sv && sv.assessed === false ? sv.why : '', 'sec-checks'));

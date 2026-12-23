@@ -85,7 +85,7 @@ def shape(o, summary):
         throat_growth=dict(x_mm=g["x"] * 1e3, r_cold_mm=g["r_cold"] * 1e3, T_wg=g["T_wg"], eps_free=g["eps_free"], eps_ring=g["eps_ring"],
                            eps_exit_ring=g["eps_exit_ring"], ring=g["ring"], free=g["free"]),
         trapped={k: tr[k] for k in ("heating_to_reach", "beyond_eos", "T_cold", "p_cold", "capped", "worst") if k in tr},
-        creep=dict(n_fires=cr["n_fires"], burn_time=cr["burn_time"], worst=cr["worst"], T_max=cr["T_max"], above_data_K=cr["above_data_K"],
+        creep=dict(n_fires=cr["n_fires"], burn_time=cr["burn_time"], worst=cr["worst"], T_max=cr["T_max"], bound=cr["bound"], above_data_K=cr["above_data_K"],
                    x_mm=[r["x"] * 1e3 for r in srt], T=[r["T"] for r in srt], fraction_hotface=[r["fraction_hotface"] for r in srt],
                    fraction_primary=[r["fraction_primary"] for r in srt]),
         throat_station=dict(x_mm=st.x * 1e3, Twg=st.Twg, Twc=st.Twc, Tb=st.Tb, pc_bar=st.pc * 1e-5, pg_bar=st.pg * 1e-5, liner_mm=st.t * 1e3,

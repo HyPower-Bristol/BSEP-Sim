@@ -524,11 +524,15 @@ def creep_screen(secs, P, s):
         sy = P.Sy(q.Twg)
         a = cr.steady(q.Twg, max(sp_, 1e6), n * burn)
         b = cr.steady(q.Twg, max(sy, sp_), n * burn)
-        rows.append(dict(x=q.x, T=q.Twg, sigma_primary=sp_, sigma_yield=sy, fraction_primary=a["fraction"],
+        # a wall below the held data has no damage rate of its own. It lives at least as long as one at the lower end of the data under the same stress
+        low = q.Twg < cr.T_CAUTION
+        at_end = [n * burn / cr.rupture_time(cr.T_CAUTION, v)[0] if low else 0.0 for v in (max(sp_, 1e6), max(sy, sp_))]
+        rows.append(dict(bound_primary=at_end[0], bound_hotface=at_end[1], x=q.x, T=q.Twg, sigma_primary=sp_, sigma_yield=sy, fraction_primary=a["fraction"],
                          fraction_hotface=b["fraction"], strain_primary=a["strain"],
                          t_r_hotface=b["t_r"], basis=b["basis"]))
     w = max(rows, key=lambda r: r["fraction_hotface"])
     return dict(n_fires=n, burn_time=burn, worst=w, T_max=max(r["T"] for r in rows),
+                bound=max(r["bound_hotface"] for r in rows),
                 above_data_K=max(max(r["T"] for r in rows) - cr.T_DATA[1], 0.0), rows=rows)
 
 

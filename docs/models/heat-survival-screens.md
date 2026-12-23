@@ -26,6 +26,8 @@ channel_fault:
 
 The flow is shared so that every channel has the same pressure drop between perfect manifolds. The blockage is a local loss \(K\) in the faulty channel.
 
+The design checks hold the hottest wall of all cases against the hot-wall limit. The row reads NOT CHECKED when a case has no steady solution, or when the flow in the faulty channel is below the range of the coolant correlation.
+
 \[
 \Delta p(\dot m) + K \frac{\dot m^2}{2 \rho A^2} = \Delta p(\dot m_{others}) \tag{1}
 \]

@@ -33,7 +33,7 @@ Two kinds of load act together. They fail the wall in different ways, so they ha
 
 | Input | Config field | Demo engine | Notes |
 |---|---|---|---|
-| Fires required | `structures.required_cycles` | not set | Turns the life result into a pass or fail |
+| Fires required | `structures.required_cycles` | not set | Turns the life result into a pass or fail. The larger of this and the fires of the creep screen counts |
 | Yield factor required | `structures.required_sf_yield` | not set | |
 | MEOP, gauge | `structures.meop_g` | 72 bar | Highest pressure the jacket can see. Blank uses the fuel delivery pressure |
 | Relief valve opens at, gauge | `structures.relief_g` | not set | Only needed when MEOP is below the supply pressure |
