@@ -136,6 +136,8 @@ def channel_fault(res, flow_loss=(), ra=(), circuit=0, n_stations_curve=60, fact
     conservative for its wall). Heat input of every channel is the 1-D march with the same gas side (no inter-channel
     conduction: upper bound on the starved channel). Returns rows (dicts), the first being the healthy reference."""
     from bsep_sim.engine.analysis import _march_circuit
+    if circuit >= len(res.circuits):
+        raise ValueError(f"channel_fault.circuit = {circuit}, and the design has {len(res.circuits)} cooling circuit(s), counted from 0")
     c = res.circuits[circuit]
     k = c["cfg"]
     if k.layout != "single":

@@ -992,6 +992,7 @@ PRESSURE = ("Proof pressure", "Burst pressure", "Liner buckling")
     (140e5, None, "NOT CHECKED", ("140.00 bar(g)", "168.99 bar(g)", "Raise structures.meop_g to 169.0 bar(g) or more", "structures.relief_g")),
     (140e5, 140e5, "NOT CHECKED", ("opens at 140.00 bar(g), not below the MEOP",)),
     (140e5, 120e5, "NOT CHECKED", ("would open in firing, where the jacket holds 124",)),
+    (170e5, 60e5, "NOT CHECKED", ("relief valve at 60.00 bar(g) would open in firing",)),
     (140e5, 130e5, "ASSUMED", ("opens at 130.00 bar(g)", "area is not worked out here")),
     (168.96e5, None, "NOT CHECKED", ("168.96 bar(g)", "168.99 bar(g)")),
     (169e5, None, "PASS", (">= 169.0 bar(g), the fuel supply",)), (None, None, "PASS", (">= 169.0 bar(g)",))])
@@ -1106,3 +1107,9 @@ def test_the_app_gets_the_verdict_on_the_life():
     got = lambda **k: tier3.stress(sound(**k), {}, ctx)["conditions"]          # noqa: E731
     a, b = got(operating__of=0.95), got(structures__n_fires=60000)
     assert a["life"]["status"] == "NOT CHECKED" and b["life"]["status"] == "FAIL" and b["fires_needed"] == 60000
+
+
+def test_a_fault_in_a_circuit_that_is_not_there_is_refused(tmp_path, capsys):
+    from bsep_sim import cli
+    f = write(tmp_path, sound(channel_fault=dict(flow_loss=[0.3], circuit=3)))
+    assert cli.main(["run", f, "-o", str(tmp_path / "r")]) == 1 and "channel_fault.circuit = 3" in capsys.readouterr().err

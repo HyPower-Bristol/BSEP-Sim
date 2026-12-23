@@ -205,7 +205,7 @@ def survival_rows(res, cfg):
 
     def add(name, ms, member, criterion, hot, p):
         low = f"; {p / 1e5:.0f} bar(g) is below the {inside / 1e5:.0f} bar(g) that the jacket holds in steady firing ({sv['meop_basis']})" if p < inside else ""
-        low += "; the MEOP is below the supply pressure" if shut else ""
+        low += "; see the row on MEOP and the supply pressure" if shut else ""
         st = "NOT CHECKED" if ms is None or not math.isfinite(ms) else "FAIL" if ms < 0 else "NOT CHECKED" if (hot and held) or low else "PASS"
         out.append([name, f"margin {num(ms, 3)} ({member.replace('_', ' ')})", criterion + (held if hot else "") + low, st, where])
 

@@ -547,6 +547,8 @@ def supply_check(cfg, circuits, meop):
     supply, inside = supply - p_amb, max(float(c["p_in"]) for c in circuits) - p_amb
     bar = lambda p: f"{p / 1e5:.2f} bar(g)"                                                                     # noqa: E731
     out = dict(supply=supply, side=side, inside=inside, relief=relief, status="PASS", why="")
+    if relief is not None and relief <= inside:
+        return dict(out, status="NOT CHECKED", why=f"the relief valve at {bar(relief)} would open in firing, where the jacket holds {bar(inside)}")
     if meop >= supply * (1 - 1e-9):
         return out
     low = f"the MEOP of {bar(meop)} is below the {bar(supply)} of the {side} supply, which a closed valve puts on the jacket"
@@ -554,8 +556,6 @@ def supply_check(cfg, circuits, meop):
         why = f"{low}. Raise structures.meop_g to {math.ceil(supply / 1e4 - 1e-9) / 10:.1f} bar(g) or more, or fit a relief valve that opens below the MEOP (structures.relief_g)"
     elif relief >= meop:
         why = f"{low}, and the relief valve opens at {bar(relief)}, not below the MEOP"
-    elif relief <= inside:
-        why = f"{low}, and the relief valve at {bar(relief)} would open in firing, where the jacket holds {bar(inside)}"
     else:
         return dict(out, status="ASSUMED", why=f"{low}. The relief valve opens at {bar(relief)}. Its area is not worked out here, and it has to pass the full flow of the supply below the MEOP")
     return dict(out, status="NOT CHECKED", why=why)

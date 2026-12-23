@@ -94,8 +94,6 @@ D = \sum \frac{\Delta t}{t_r(\sigma, T)} \tag{3}
 
 \(t_r\) comes from rupture tests on wrought IN718 [@chen2021creep718].
 
-No creep damage is worked out below 1033 K, where the held data end. Such a wall lasts at least as long as a wall of 1033 K under the same stress. The design checks use that wall as a bound. If it would not last for all the fires, the check reads NOT CHECKED.
-
 | Temperature | Stress | Time to rupture |
 |---:|---:|---:|
 | 1,073 K | 150 MPa | 69.6 h |
@@ -104,6 +102,8 @@ No creep damage is worked out below 1033 K, where the held data end. Such a wall
 | 1,173 K | 75 MPa | 8.3 h |
 
 Two cases are given. One assumes the hot face stays at its yield stress for the whole fire, which is the worst it can be. The other uses the pressure load only. The demo engine uses 0.3 % of its life in three fires of 5 s in the first case and almost nothing in the second. Above 1,173 K the life is extrapolated.
+
+No creep damage is worked out below 1033 K, where the held data end. Such a wall lasts at least as long as a wall of 1033 K under the same stress. The design checks use that wall as a bound. If it would not last for all the fires, the check reads NOT CHECKED.
 
 <a id="5-e23-throat-growth"></a>
 ## Throat growth
