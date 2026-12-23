@@ -209,8 +209,38 @@ def chf_row(res):
 SHOWN = {"m": (1e3, "mm")}
 
 
+RESULT_LIMITS = dict(T_wg_melt=("T_wg_max", "Peak hot-wall temperature (melting)", "K"), fuel_p_margin=("fuel_p_margin", "Fuel pressure to spare", "Pa"))
+
+
+def result_limit_rows(res):
+    """The design file's own limits on a result of the run, by the comparison of the app. The checks above hold the melting temperature and a margin of zero,
+    and a design can ask for more."""
+    from bsep_sim.server.compute import evaluate_limits
+    rows = []
+    for k, (key, label, unit) in RESULT_LIMITS.items():
+        v = (res.config.limits or {}).get(k)
+        if v is None:
+            continue
+        v = v if isinstance(v, dict) else {}
+        T = res.summary.get(v.get("metric") or key)
+        lim = {"label": label, "source": "the design file", **{a: b for a, b in v.items() if a in ("min", "max", "label", "source") and b is not None}, "unit": unit}
+        if lim.get("min") is None and lim.get("max") is None:
+            rows.append([f"Design limit {k}", "-", "the entry holds no min or max", "NOT CHECKED", "Design limits"])
+        elif T is None or not math.isfinite(T):
+            rows.append([lim["label"], "-", "the design asks for it and this run has no result", "NOT CHECKED", "Design limits"])
+        else:
+            rows.append(_limit_row(evaluate_limits({k: T}, {k: lim})[0]))
+    return rows
+
+
+def _limit_row(c):
+    f, u = SHOWN.get(c["unit"], (1.0, c["unit"]))
+    crit = " and ".join(f"{s} {num(c[b] * f, 4)} {u}" for s, b in ((">=", "min"), ("<=", "max")) if c[b] is not None)
+    return [c["label"], f"{num(c['value'] * f, 4)} {u}", f"{crit} ({c['source']})", "PASS" if c["ok"] else "FAIL", "Design limits"]
+
+
 def design_limit_rows(cfg):
-    """One row for every other limit of the design, from its file or its named profile (minimum rib, liner, channel, roof angle, L*), evaluated by the same code as in the app."""
+    """One row for every limit of the design on its drawing, from its file or its named profile (minimum rib, liner, channel, roof angle, L*), evaluated by the same code as in the app."""
     from bsep_sim.server import compute
     own = {k: v for k, v in design_limits(cfg).items() if k not in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
     if not own:
@@ -226,9 +256,7 @@ def design_limit_rows(cfg):
             rows.append([f"Design limit {k}", "-", "the entry holds no min or max" if c is not None or not isinstance(v, dict) else
                          "nothing in this design is checked against this name", "NOT CHECKED", "Design limits"])
             continue
-        f, u = SHOWN.get(c["unit"], (1.0, c["unit"]))
-        crit = " and ".join(f"{s} {num(c[b] * f, 4)} {u}" for s, b in ((">=", "min"), ("<=", "max")) if c[b] is not None)
-        rows.append([c["label"], f"{num(c['value'] * f, 4)} {u}", f"{crit} ({c['source']})", "PASS" if c["ok"] else "FAIL", "Design limits"])
+        rows.append(_limit_row(c))
     return rows
 
 
@@ -290,7 +318,7 @@ def checks(d):
                 "Structures")
     if cfg.structures is not None and res.regen is not None:
         rows.extend(survival_rows(res, cfg))
-    rows.extend(design_limit_rows(cfg))
+    rows.extend(result_limit_rows(res) + design_limit_rows(cfg))
     if cfg.feed is not None:
         for prop in ("fuel", "ox"):
             m, name = sm.get(f"{prop}_p_margin"), f"{'Fuel' if prop == 'fuel' else 'Oxidiser'} feed pressure"

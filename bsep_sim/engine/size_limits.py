@@ -11,7 +11,7 @@ _REL = 1e-9        # float round-off only
 
 
 UNITS = {"m": 1.0, "mm": 1e-3, "cm": 1e-2, "in": 0.0254}
-_KEYS = {"min", "max", "unit", "label", "source", "metric"}
+_KEYS = {"min", "max", "unit", "label", "source", "metric", "material", "note"}
 
 
 def normalise(limits: dict | None) -> dict | None:

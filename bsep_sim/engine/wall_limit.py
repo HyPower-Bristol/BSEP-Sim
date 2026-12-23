@@ -5,7 +5,7 @@
 Three numbers can bound the hot wall.
   material   the highest temperature the strength of the liner is held for (materials/registry.py, or the tensile table of `structures`)
   design     `limits.T_wg_max.max` of the design file
-  melting    the melting temperature of the liner, where one is held
+  melting    the melting temperature of the liner, where one is held, or a lower `limits.T_wg_melt.max` of the design file
 
 The design's number applies when it is at or below the material's. When it is above, the material's number stays and `note` says that the
 design's was not used. A liner without a strength limit has nothing that shows the wall holds. Its melting temperature and the design's
@@ -80,10 +80,14 @@ def wall_limit(cfg, tensile_table=False) -> WallLimit:
     entry = design_limits(cfg).get("T_wg_max")
     own, note, unused = None, "", False
     limit, ceiling, c_src = held, m.T_melt, "melting" if m.T_melt is not None else ""
+    melt = design_limits(cfg).get("T_wg_melt")
+    own_melt = _number(melt.get("max")) if isinstance(melt, dict) else None
+    if own_melt is not None and (ceiling is None or own_melt < ceiling):
+        ceiling, c_src = own_melt, "limits.T_wg_melt of the design" + (f" ({melt['source']})" if melt.get("source") else "")
     if entry is not None:
         own = _number(entry.get("max")) if isinstance(entry, dict) else None
         if own is None:             # the design asks for a limit that cannot be read: the material's bounds the wall and cannot pass it
-            if held is not None:
+            if held is not None and (own_melt is None or held < own_melt):
                 ceiling, c_src = held, src
             return WallLimit(cfg.liner, None, src, ceiling, c_src, "limits.T_wg_max in the design file holds no temperature in `max`", True)
     own_src = "the design's own limit" + (f" ({entry['source']})" if own is not None and entry.get("source") else "")

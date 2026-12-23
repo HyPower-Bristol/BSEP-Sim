@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _real = lambda d: sorted(p for p in d.glob("*.yaml") if not p.name.startswith("._"))  # noqa: E731  (exFAT AppleDouble files)
 RELEASE = ROOT / "tests/data/release-0.1.0-alpha.1"             # the example files and the fields of that release, never edited
 RELEASED = sorted(p for p in RELEASE.glob("*.yaml") if p.name != "flight_example.yaml")
+OLD_DEMO, DEMO = RELEASE / "demo_3kN_40bar.yaml", ROOT / "configs/demo_3kN_40bar.yaml"
 CONFIGS = [p for p in _real(ROOT / "configs") if p.name != "flight_example.yaml"]
 HARDWARE = _real(ROOT / "configs" / "hardware") + _real(ROOT / "data" / "uploads" / "hardware")
 
@@ -294,3 +295,97 @@ def test_the_app_shows_the_refusal_in_its_own_words(tmp_path, monkeypatch):
     with pytest.raises(InputError) as e:
         store.opened("design", "later")
     assert clean(dict(message=str(e.value)))["message"].startswith("later.yaml: this file was saved by a newer version of BSEP-Sim (schema version 99, ")
+
+
+# ---------- limits of old files, and the text that migrate writes ----------
+def test_free_text_in_a_limit_of_an_old_file_is_kept_and_named(tmp_path):
+    d = yaml.safe_load(OLD_DEMO.read_text(encoding="utf-8"))
+    d["limits"]["liner_min"].update(note="from the printer", maxx=2, checked_by="workshop")
+    d["limits"]["print_height"] = dict(max=0.25, allowance="18e-3")
+    p = tmp_path / "old.yaml"
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
+    new, changes = migrate.upgrade(d)
+    assert new["limits"]["liner_min"]["note"] == "from the printer; maxx: 2; checked_by: workshop" and new["limits"]["liner_min"]["min"] == d["limits"]["liner_min"]["min"]
+    assert any("limits.liner_min" in c and "maxx, checked_by" in c and "misspelt" in c for c in changes)
+    cfg = io.load(p)
+    assert cfg.limits["print_height"]["allowance"] == 0.018
+    migrate.migrate_file(p, write=True)
+    assert io.load(p).model_dump() == cfg.model_dump()
+    d["schema_version"] = 2                                                    # a file of today is told about the misspelt key
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
+    with pytest.raises(io.ConfigError, match="maxx"):
+        io.load(p)
+
+
+def test_the_print_allowance_counts_in_the_printed_height():
+    from bsep_sim.server import compute
+    cfg = io.load(DEMO)
+    got = []
+    for a in (None, 0.018):
+        c = type(cfg).model_validate({**cfg.model_dump(), "limits": dict(print_height={"max": 0.26, **({} if a is None else dict(allowance=a))})})
+        got.append(compute.tier1(c)["circuits"][0]["printability"]["print_height_mm"])
+    assert got[1] - got[0] == pytest.approx(18.0)
+
+
+@pytest.mark.parametrize("layout", ["document", "directive", "flow", "indented", "quoted", "json"])
+def test_what_migrate_writes_opens_again(tmp_path, layout):
+    text = OLD_DEMO.read_text(encoding="utf-8")
+    d = yaml.safe_load(text)
+    if layout in ("document", "directive"):                                    # a version 0 file: the stamp is a new line
+        text = "".join(x for x in text.splitlines(True) if not x.startswith("schema_version"))
+    p = tmp_path / ("e.json" if layout == "json" else "e.yaml")
+    p.write_text({"document": "---\n" + text, "directive": "%YAML 1.1\n---\n" + text, "flow": yaml.safe_dump(d, default_flow_style=True, width=1e9), "json": json.dumps(d),
+                  "indented": "".join("  " + x for x in text.splitlines(True)), "quoted": '"schema_version": 1\n' + yaml.safe_dump({k: v for k, v in d.items() if k != "schema_version"})}[layout], encoding="utf-8")
+    raw, want = p.read_bytes(), io.load(p).model_dump()
+    migrate.migrate_file(p, write=True)
+    assert io.load(p).model_dump() == want and migrate.migrate_file(p)[1] == []
+    assert p.with_name(p.name + ".bak").read_bytes() == raw
+
+
+def test_nothing_is_written_when_the_new_text_reads_differently(tmp_path, monkeypatch):
+    p = tmp_path / "e.yaml"
+    p.write_text(OLD_DEMO.read_text(encoding="utf-8"), encoding="utf-8")
+    raw = p.read_bytes()
+    monkeypatch.setattr(migrate, "_same", lambda *a: False)
+    with pytest.raises(ValueError, match="nothing was written"):
+        migrate.migrate_file(p, write=True)
+    assert p.read_bytes() == raw and [f.name for f in tmp_path.iterdir()] == ["e.yaml"]
+
+
+@pytest.mark.parametrize("liner", [["x"], {"a": 1}, 3])
+def test_a_liner_that_is_no_name_is_refused_in_words(tmp_path, liner):
+    d = {**yaml.safe_load(OLD_DEMO.read_text(encoding="utf-8")), "liner": liner}
+    p = tmp_path / "e.yaml"
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
+    with pytest.raises(io.ConfigError, match="liner"):
+        io.load(p)
+
+
+# ---------- the design's own limit on a result ----------
+@pytest.mark.parametrize("limits, name", [(dict(fuel_p_margin=dict(min=20e5)), "Fuel pressure to spare"), (dict(T_wg_melt=dict(max=1100.0)), "Peak hot-wall temperature (melting)")])
+def test_a_designs_own_margin_or_melting_limit_fails_the_run_as_in_the_app(tmp_path, limits, name, capsys):
+    from bsep_sim.engine.wall_limit import wall_limit
+    from bsep_sim.report import document
+    from bsep_sim.report.collect import ReportData
+    from bsep_sim.server import compute
+    d = yaml.safe_load(DEMO.read_text(encoding="utf-8"))
+    d["limits"] = {**d["limits"], **limits}
+    p = tmp_path / "e.yaml"
+    p.write_text(yaml.safe_dump(d), encoding="utf-8")
+    cfg = io.load(p)
+    res = analyze(cfg)
+    k = next(iter(limits))
+    app = {x["name"]: x["ok"] for x in compute.evaluate_limits(res.summary, compute.merged_limits(None, cfg))}
+    assert app[k] is False
+    assert {r[0]: r[3] for r in document.checks(ReportData(cfg, res))}[name] == "FAIL"
+    if k == "T_wg_melt":
+        assert wall_limit(cfg).judge(res.summary["T_wg_max"]) == "FAIL"
+    assert cli.main(["run", str(p), "-o", str(tmp_path / "out")]) == 3 and name in capsys.readouterr().out
+
+
+def test_an_own_limit_without_a_result_or_a_number_is_not_checked():
+    from types import SimpleNamespace
+
+    from bsep_sim.report import document
+    cfg = SimpleNamespace(limits=dict(fuel_p_margin=dict(min=1e5), T_wg_melt=dict(note="ask the supplier")))
+    assert [r[3] for r in document.result_limit_rows(SimpleNamespace(config=cfg, summary={}))] == ["NOT CHECKED"] * 2

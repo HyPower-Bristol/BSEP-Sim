@@ -22,7 +22,7 @@ These files are refused, with the reason:
 - a file of a newer version: "this file was saved by a newer version of BSEP-Sim (schema version 3, this program reads up to 2). Update BSEP-Sim to open it"
 - a file with a key that the schema does not know
 - a file with a key given twice in one block. Plain YAML would keep the last one and drop the first without a word
-- a `limits` entry with a key that nothing reads, such as `maxx`, or an unknown `limits_profile`
+- a `limits` entry of a version 2 file with a key that nothing reads, such as `maxx`, or an unknown `limits_profile`. Free text goes into `note`
 
 ## Update a file
 
@@ -31,7 +31,7 @@ bsep migrate my_engine.yaml            # show what would change
 bsep migrate my_engine.yaml --write    # change it, and keep the old one as my_engine.yaml.bak
 ```
 
-If only the version number is added, comments and layout stay. If the structure changes, comments are lost from the new file and remain in the `.bak` copy.
+Before it writes, the command reads the new text back and compares it with the design. If they differ, it writes nothing and says so. If only the version number is added, comments and layout stay. A file with a `---` or `%YAML` line, in one line of braces, or with an indented or quoted first key is written anew from its data. If the structure changes, comments are lost from the new file and remain in the `.bak` copy.
 
 <a id="versions"></a>
 <a id="migration-rules"></a>
@@ -42,6 +42,8 @@ If only the version number is added, comments and layout stay. If the structure 
 | 0 | 1 | `cooling` given as one block becomes a list with one circuit |
 | 0 | 1 | `schema_version` is added |
 | 1 | 2 | A `limits.T_wg_max` above the value held for the liner, or given for another material, stays in the file and is no longer used ([hot-wall limit](test-day.md#hot-wall-limit)). The list of changes says so |
+| 1 | 2 | A key in a `limits` entry that nothing reads moves into the `note` of the entry, with its value. The list of changes names it, since it can be a misspelt `max` |
+| 1 | 2 | A key given twice in one block is refused. Version 1 kept the last one without a word |
 | 1 | 2 | New optional fields. No field was removed or renamed and no default changed |
 
 Version 1 is release 0.1.0-alpha.1. Some ranges became tighter after it, and a value outside is refused with its range: `injector.cone_ox_deg` 1 to 179, `injector.n_elements` up to 1000, `injector.n_inlets_ox` and `n_inlets_fuel` up to 60, `orifice_injector.cd_ox` and `cd_fuel` from 0.001, `orifice_injector.n_holes_ox` and `n_holes_fuel` up to 100,000. The times of the `transient` block have an upper end too (`ox_lead`, `pc_ramp`, `burn`, `shutdown_ramp`, `fuel_lag`, `t_after`): 3600 s.
