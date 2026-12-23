@@ -36,7 +36,7 @@ transient:
 | `p_hold` | 1 atm | lowest pressure at the jacket outlet. The calculation does not say what holds it |
 | `t_after` | 6.0 s | time calculated after the end of the fire. Use 30 s or more to look for [boiling after a shutdown](transient-regen.md#shutdown-of-the-demo-engine) |
 | `closeout_thickness` | from `structures` | needed, because the closeout stores heat |
-| `n_stations`, `n_liner` | 40, 5 | stations along the engine and rings through the liner |
+| `n_stations`, `n_liner` | 40, 5 | stations along the engine, [closer together near the throat](transient-regen.md#stations), and rings through the liner |
 | `re_turb` | 10,000 | Reynolds number above which the flow is fully turbulent |
 
 Time zero is when the chamber pressure starts to rise.

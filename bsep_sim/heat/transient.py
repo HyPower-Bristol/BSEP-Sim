@@ -49,6 +49,7 @@ from bsep_sim.fastinterp import interp as _interp
 from . import curvature
 from .regen import colebrook, fin_efficiency
 
+STILL = 0.02                      # part of the largest flow below which the coolant counts as standing still
 RE_TURB = 1.0e4
 # Shah & London 1978 / Incropera Table 8.1: Nu_T (constant wall temperature) vs b/a (long side over short side)
 _NU_T_AR = (1.0, 1.43, 2.0, 3.0, 4.0, 8.0, 1e6)
@@ -146,13 +147,32 @@ class TransientResult:
     T_nodes: np.ndarray | None = None          # (n_t, n_x, n_liner + 1) liner node temperatures, hot face first (run(keep_nodes=True))
 
 
+def stations(contour, channels, x0, x1, n):
+    """n stations from x0 to x1, closer together where the gas or the channel area changes, with one at the throat when it lies inside. Every interval holds the same share of
+    1 + r_min (|d ln A_gas/dx| + |d ln A_channel/dx|), r_min the smallest radius."""
+    x = np.linspace(x0, x1, 2001)
+    r = np.array([float(contour.radius(v)) for v in x])
+    a = np.array([channels.section(v, q)[5] * channels.n * channels.branches(v) for v, q in zip(x, r)])
+    m = 1.0 + r.min() * (np.abs(np.gradient(2.0 * np.log(r), x)) + np.minimum(np.abs(np.gradient(np.log(a), x)), 2.0 / r.min()))          # a step in the channels counts for a slope
+    s = np.concatenate([[0.0], np.cumsum(0.5 * (m[1:] + m[:-1]) * np.diff(x))])
+    if x0 < 0.0 < x1:                                            # both sides of the throat get whole intervals
+        c = float(np.interp(0.0, x, s))
+        k = min(max(int(round((n - 1) * c / s[-1])), 1), n - 2)
+        levels = np.concatenate([np.linspace(0.0, c, k + 1), np.linspace(c, s[-1], n - k)[1:]])
+    else:
+        levels = np.linspace(0.0, s[-1], n)
+    out = np.interp(levels, s, x)
+    out[0], out[-1] = x0, x1
+    return out
+
+
 class TransientCircuit:
     def __init__(self, contour, channels, props, coolant_h, k_wall, cp_wall, rho_wall, *, t_closeout,
                  direction="counter", n_stations=60, n_liner=6, x_range=None, re_turb=RE_TURB):
         self.con, self.ch, self.props, self.coolant_h = contour, channels, props, coolant_h
         self.k, self.cp, self.rho_w, self.re_turb = k_wall, cp_wall, rho_wall, re_turb
         x0, x1 = x_range if x_range else (contour.x_injector, contour.x_exit)
-        xs = np.linspace(x0, x1, n_stations)
+        xs = stations(contour, channels, x0, x1, n_stations)
         if direction not in ("counter", "co"):
             raise ValueError("direction must be 'counter' or 'co'")
         self.x = xs[::-1] if direction == "counter" else xs
@@ -214,19 +234,34 @@ class TransientCircuit:
     def _boil(self, T, p):
         return T >= self.props.tsat_at(p) - 0.5 if hasattr(self.props, "tsat_at") else False
 
+    def _station_T(self, Tb, Tin, m):
+        """Coolant temperature at the stations. An unknown of `Tb` is what leaves its cell, half a cell past the station, so with flow the station lies midway between that and what
+        enters: at the inlet station it is the inlet itself, at the outlet station the last cell. Without flow a cell has one temperature: the weight falls to zero below STILL of the largest flow."""
+        w = min(m / (STILL * self.m_ref), 1.0)
+        w = w * w * (3.0 - 2.0 * w)
+        up = np.concatenate([[Tin], Tb[:-1]])
+        part = np.full(self.N, 0.5)
+        part[0], part[-1] = 1.0, 0.0
+        return Tb + w * part * (up - Tb)
+
     def _pressures(self, Tb, t, m):
-        p = np.empty(self.N)
-        p[-1] = self.inp.p_out(t)
-        for j in range(self.N - 2, -1, -1):
-            gj = self.g[j + 1]
-            s = self.props(Tb[j + 1], p[j + 1])
+        """Pressure at the stations from the outlet back, with the mean gradient of the two ends of each segment."""
+        def gradient(j, pj):
+            gj = self.g[j]
+            s = self.props(Tb[j], pj)
             G = m / (gj["n"] * gj["area"])
             re = max(abs(G) * gj["dh"] / s["mu"], 1.0)
             f = _friction(re, self.ch.rel_roughness(gj["dh"]))
             if gj["k_n"] is not None and re >= self.re_turb:
                 f *= curvature.friction_factor_ratio(re, gj["dh"], gj["k_n"])
-            dsp = self.seg[j] * 0.5 * (gj["pf"] + self.g[j]["pf"])
-            p[j] = p[j + 1] + f * dsp / gj["dh"] * G * abs(G) / (2.0 * s["rho"])
+            return f * gj["pf"] / gj["dh"] * G * abs(G) / (2.0 * s["rho"])
+        p = np.empty(self.N)
+        p[-1] = self.inp.p_out(t)
+        g = gradient(self.N - 1, p[-1])
+        for j in range(self.N - 2, -1, -1):
+            up = gradient(j, p[j + 1] + g * self.seg[j])              # the density hardly depends on pressure: one step is enough
+            p[j] = p[j + 1] + 0.5 * (g + up) * self.seg[j]
+            g = up
         return p
 
     def _rhs(self, t, y, record=None):
@@ -234,15 +269,16 @@ class TransientCircuit:
         m = max(self.inp.mdot(t), 0.0)
         Tw = y[:N * nw].reshape(N, nw)
         Tb = y[N * nw:]
-        p = self._pressures(Tb, t, m)
-        dy = np.zeros_like(y)
         Tin = self.inp.T_in(t)
+        Ts = self._station_T(Tb, Tin, m)
+        p = self._pressures(Ts, t, m)
+        dy = np.zeros_like(y)
         for j in range(N):
             gj = self.g[j]
             T = Tw[j]
             nl = self.nl
             Twg, Twc, Tc = T[0], T[nl], T[nl + 1]
-            hc, reg, s = self._hc(j, Tb[j], Twc, p[j], m)
+            hc, reg, s = self._hc(j, Ts[j], Twc, p[j], m)
             q = self.inp.gas_q(self.x[j], Twg, t)
             k = np.array([self.k(0.5 * (T[i] + T[i + 1])) for i in range(nl)])
             Qcond = k * gj["G"] * (T[:nl] - T[1:nl + 1])           # W/m between liner nodes
@@ -250,8 +286,8 @@ class TransientCircuit:
             psi = 1.0
             if gj["k_n"] is not None and reg == 2:
                 psi = curvature.face_factor(m / (gj["n"] * gj["area"]) * gj["dh"] / s["mu"], gj["dh"], gj["k_n"])
-            Qc = hc * (Twc - Tb[j]) * (psi * gj["w"] + 2 * eta * gj["h"]) * gj["pf"]
-            Qo = hc * (Tc - Tb[j]) * gj["A_out"]
+            Qc = hc * (Twc - Ts[j]) * (psi * gj["w"] + 2 * eta * gj["h"]) * gj["pf"]
+            Qo = hc * (Tc - Ts[j]) * gj["A_out"]
             net = np.zeros(nl + 1)
             net[0] += q * gj["pg"]
             net[:-1] -= Qcond
@@ -262,12 +298,13 @@ class TransientCircuit:
             dy[j * nw + nl + 1] = -Qo / (self.rho_w * self.cp(Tc) * gj["V_out"])
             # coolant cell j: hold-up, upwind inflow from j-1 (or the inlet), heat from liner fin path + closeout
             T_up = Tb[j - 1] if j > 0 else Tin
+            out = self.props(Tb[j], p[j])                               # the state that leaves the cell
             h_up = self.props(T_up, p[j])["h"]
             hold = s["rho"] * gj["n"] * gj["area"] * gj["L"] * gj["pf"]
             Qin = gj["n"] * gj["L"] * (Qc + Qo)                        # per cell: n channels x contour length
-            dy[self._idx_cool(j)] = (m * (h_up - s["h"]) + Qin) / (hold * s["cp"])
+            dy[self._idx_cool(j)] = (m * (h_up - out["h"]) + Qin) / (hold * s["cp"])
             if record is not None:
-                record.append((j, Twg, Twc, Tc, Tb[j], p[j], q, hc, reg,
+                record.append((j, Twg, Twc, Tc, Ts[j], p[j], q, hc, reg,
                                s["boil"], self._boil(Twc, p[j]), Qin, q * gj["pg"] * gj["L"] * gj["n"]))
         return dy
 
@@ -291,6 +328,7 @@ class TransientCircuit:
 
     def run(self, inputs: Inputs, t_span, y0, t_eval, max_step=0.05, rtol=1e-5, atol=1e-3, keep_nodes=False):
         self.inp = inputs
+        self.m_ref = max(float(inputs.mdot(v)) for v in np.linspace(*t_span, 400)) or 1.0
         sol = solve_ivp(self._rhs, t_span, y0, method="BDF", t_eval=t_eval, jac_sparsity=self._sparsity(),
                         max_step=max_step, rtol=rtol, atol=atol)
         flags = [] if sol.success else [f"transient: integrator stopped ({sol.message})"]

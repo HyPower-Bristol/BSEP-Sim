@@ -1262,6 +1262,7 @@ _IPA_TABLE = None
 P_ATM = 101325.0
 DT_PROFILE = 0.005
 DT_OUT = 0.05
+GRID_THROAT = 0.6            # widest spacing of the transient's stations next to the throat, over the throat radius, without a flag
 GAS_ON = (0.1, 0.2)          # gas heat flux ramped smoothstep between these Pc/Pc_nominal (numerical: no RHS step)
 
 
@@ -1445,8 +1446,8 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
     t_eval = np.arange(tt[0], t_end, DT_OUT)
     r = circ.run(tr.Inputs(mdot=mdot, p_out=p_out, T_in=lambda t: T_in, gas_q=q), (float(tt[0]), t_end),
                  circ.initial(T_in), t_eval, max_step=0.01, keep_nodes=keep_nodes or tc.soak_time is not None)
-    # steady references: the march on the transient's own stations
-    ref = _march_circuit(res, k.model_copy(update=dict(n_stations=tc.n_stations)), res.gas, c["p_in"])
+    # steady references: the march on the stations of the design, or on as many as here when that is more
+    ref = _march_circuit(res, k.model_copy(update=dict(n_stations=max(k.n_stations, tc.n_stations))), res.gas, c["p_in"])
     a = ref["legs"][0].arrays()
     Twg_ss, Tout_ss = float(a["T_wg"].max()), float(a["T_b"][-1])
 
@@ -1491,6 +1492,13 @@ def transient(res: EngineResult, tcfg=None, keep_nodes=False) -> TransientRun:
                 flags.append(f"transient: liner {res.config.liner} {p} is a flagged proxy ({why}): UNVALIDATED")
     flags.append("transient: UNVALIDATED against measured start-up/shutdown temperatures; gas-side Pc and c* "
                  "scaling of Bartz h and the start-up sequence are assumptions; no boiling model")
+    xs = np.sort(r.x)
+    if xs[0] < 0.0 < xs[-1]:
+        i0 = int(np.argmin(np.abs(xs)))
+        gap = float(np.diff(xs)[max(i0 - 1, 0):i0 + 1].max())
+        if gap > GRID_THROAT * res.contour.r_t:
+            flags.append(f"TRANSIENT GRID: the stations next to the throat are {1e3 * gap:.1f} mm apart, more than {GRID_THROAT:g} of the throat radius. Wall temperatures between them can be off by "
+                         f"10 K or more: raise transient.n_stations (40 is enough for the demo engine)")
     if tc.p_hold > P_ATM:
         flags.append(f"transient: jacket outlet held at >= {tc.p_hold/1e5:.3g} bar abs (back-pressure element); its "
                      "relief behaviour and the trapped-liquid pressure rise are not modelled")
