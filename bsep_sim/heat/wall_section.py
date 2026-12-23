@@ -74,10 +74,11 @@ def mesh(w, p, t, h, closeout, r, planar=False, nx=NX, nl=NL, nr=NR, nc=NC):
     return np.column_stack([X.ravel(), Y.ravel()])[used], new[quads], new[hot], new[np.concatenate(cool)]
 
 
-def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=False, tol=1e-3, psi=1.0, **n):
+def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=False, tol=1e-3, psi=1.0, lid=None, **n):
     """dict(T_max, T_channel, T_rib, T_mean on the hot face, q_mean on the hot face, Q per length of channel (whole cell), T_floor mean, nodes, T, balance).
 
-    gas_q(T) -> heat flux at the hot face, k_of_T(T) -> conductivity. psi: factor on h_c at the channel floor of a curved channel, 1/psi on the closeout face
+    gas_q(T) -> heat flux at the hot face, k_of_T(T) -> conductivity. psi: factor on h_c at the channel floor of a curved channel, lid on the closeout face, 1/psi unless given. Boiling raises
+    psi and leaves lid alone, because the closeout is cold
     (bsep_sim.heat.curvature)."""
     P, el, hot, cool = mesh(w, p, t, h, closeout, r, planar, **n)
     N = len(P)
@@ -101,7 +102,7 @@ def solve(gas_q, k_of_T, h_c, T_b, w, p, t, h, closeout, r, T_guess, planar=Fals
         L = np.hypot(d[:, 0] * ring(P[e, 1].mean(1)), d[:, 1]) * f
         return coo_matrix(((L[:, None, None] * M2).ravel(), (np.repeat(e, 2, 1).ravel(), np.tile(e, (1, 2)).ravel())), (N, N)).tocsr()
     y = P[cool, 1].mean(1)
-    Kc, Mh = h_c * edge_mass(cool, np.where(np.abs(y - t) < 1e-12, psi, np.where(np.abs(y - t - h) < 1e-12, 1.0 / psi, 1.0))), edge_mass(hot)
+    Kc, Mh = h_c * edge_mass(cool, np.where(np.abs(y - t) < 1e-12, psi, np.where(np.abs(y - t - h) < 1e-12, 1.0 / psi if lid is None else lid, 1.0))), edge_mass(hot)
     nh = np.unique(hot)
     T = np.full(N, 0.5 * (T_guess + T_b))
     T[nh] = T_guess
@@ -146,7 +147,8 @@ def station(res, circuit, x, st, closeout, planar=False):
     ch, r = circuit["channels"], float(res.contour.radius(x))
     w, h, t, _, b, _, _ = ch.section(x, r)
     at = lambda k: float(np.interp(x, st["x"], st[k]))          # noqa: E731
-    return solve(lambda T: res.gas.q(x, T)[0], res.liner.conductivity, at("h_c"), at("T_b"), w, w + b, t, h, closeout, r, at("T_wg"), planar, psi=at("psi_floor") if "psi_floor" in st else 1.0)
+    psi = at("psi_floor") if "psi_floor" in st else 1.0
+    return solve(lambda T: res.gas.q(x, T)[0], res.liner.conductivity, at("h_c"), at("T_b"), w, w + b, t, h, closeout, r, at("T_wg"), planar, psi=psi, lid=(at("boil") if "boil" in st else 1.0) / psi)
 
 
 def why_not(circuit):
@@ -172,7 +174,7 @@ def run(res, n=N_STATIONS):
             continue
         a = c["legs"][0].arrays()
         o = np.argsort(a["x"])
-        st = {k: a[k][o] for k in ("x", "T_wg", "h_c", "T_b", "q", "psi_floor")}
+        st = {k: a[k][o] for k in ("x", "T_wg", "h_c", "T_b", "q", "psi_floor", "boil")}
         hot = float(st["x"][int(np.argmax(st["T_wg"]))])
         for x in sorted(set(np.linspace(st["x"][0], st["x"][-1], n)) | {hot}):
             v = station(res, c, float(x), st, closeout)

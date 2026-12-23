@@ -41,6 +41,7 @@ from scipy.optimize import brentq, root
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
 from bsep_sim.textio import WORK
+from bsep_sim.heat import boiling
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 
 G0 = 9.80665
@@ -355,6 +356,7 @@ CHUG_STATES = {0: "unconditionally stable", 1: "conditional: stable for the held
 CHUG_STATUS = {0: "ok", 1: "unvalidated", 2: "fail", 3: "unvalidated", 4: "n/a", 5: "ok"}
 CHUG = "chug (Wenzel-Szuch)"
 COOLANT_RE = "coolant side, lowest Reynolds number"
+BOIL_CHECK = "boiling at the wall, stations outside its tests"
 
 
 def _wall_caution(L):
@@ -391,6 +393,11 @@ def limit_checks(hw: Hardware, q: dict, burn: float | None = None) -> list[Limit
         if q.get("chf_margin_min") is not None and math.isfinite(q["chf_margin_min"]):
             add("critical heat flux margin", "chf_margin_min", L.chf_margin_min, "min", "-",
                 ls.get("chf_margin_min", ""), L.chf_margin_caution)
+            if boiling.reached(q["chf_margin_min"], L.chf_margin_min):          # a floor held at the critical heat flux has a ratio of 1 within rounding
+                out[-1].status = "fail"
+        if q.get("boil_open"):
+            out.append(LimitCheck(BOIL_CHECK, q["boil_open"], 0.0, None, "stations", "max", "n/a", None, None, "range of the boiling formula and its critical heat flux (docs/models/heat-flow-boiling.md)",
+                                  f"boiling not checked at {q['boil_open']:.0f} of {q['boil_total']:.0f} stations"))
         re = q.get("coolant_re_min")
         if re is not None:
             lim = q["coolant_re_limit"]
@@ -425,9 +432,9 @@ RANK = {"ok": 0, "caution": 1, "unvalidated": 2, "fail": 3}
 
 def verdict(checks: list[LimitCheck]) -> str:
     """fail | unvalidated | caution | ok. unvalidated: nothing fails, but stability against chugging is not shown (no gain sum at or below 1 and no lag of
-    this propellant and injector type), or the coolant is below the Reynolds number range of its correlation, so the fire is not called a pass. Limits with no value held keep their own row and do not enter."""
+    this propellant and injector type), or the coolant is below the Reynolds number range of its correlation, or the boiling option is outside its tests, so the fire is not called a pass. Limits with no value held keep their own row and do not enter."""
     st = {c.status for c in checks}
-    open_ = any(c.name in (CHUG, COOLANT_RE) and c.status in ("unvalidated", "n/a") for c in checks)
+    open_ = any(c.name in (CHUG, COOLANT_RE, BOIL_CHECK) and c.status in ("unvalidated", "n/a") for c in checks)
     return "fail" if "fail" in st else "unvalidated" if open_ else "caution" if "caution" in st else "ok"
 
 
@@ -887,8 +894,10 @@ def _coolant_report(res, ctx):
                         if out["T_b_max"] > out["T_crit"] else "compressed liquid at supercritical pressure")
     else:
         out["state"] = f"subcritical pressure, liquid; bulk {tsat_margin:.1f} K below saturation at its closest"
-    chf = res.summary.get("chf_margin_min")
-    out["chf_margin_min"] = float(chf) if chf is not None else math.inf
+    b = boiling.burnout(res.summary)
+    out["chf_margin_min"] = float(b["margin"]) if b is not None and b["margin"] is not None else math.inf
+    out["boil_open"] = float(res.summary.get("boil_not_checked_stations", 0.0))
+    out["boil_total"] = float(res.summary.get("boil_total_stations", 0.0))
     out["wall_boiling_flag"] = any(f.startswith("subcooled boiling") for f in res.flags)
     return out
 
@@ -1249,7 +1258,7 @@ def _finish(ctx, pred, res, cr, pc, mf, mo, of, dp_inj_f, dp_orif, startup):
                  coolant_re_note="" if not n_low else f"{n_low} of {int(sm['coolant_stations'])} stations are below the range of the correlation, lowest at x = {sm['coolant_Re_min_x_mm']:.0f} mm; "
                  f"the hottest point is {'one of them' if sm['coolant_not_checked_at_hottest'] else 'not one of them'}")
         q.update(T_wg_max=pred.thermal["T_wg_max"], T_wc_max=pred.thermal["T_wc_max"], T_out=cr["T_out"],
-                 tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"])
+                 tsat_margin_min=cr["tsat_margin_min"], chf_margin_min=cr["chf_margin_min"], boil_open=cr["boil_open"], boil_total=cr["boil_total"])
     # nozzle
     pred.nozzle = dict(separated=bool(sm.get("nozzle_separated", 0.0)), pe_over_psep=sm.get("pe_over_psep"),
                        psep_over_pa=sm.get("psep_over_pa"), eps=float(res.contour.area_ratio(res.contour.x_exit)),
@@ -1461,7 +1470,7 @@ def tank_regulated(hw: Hardware, setting: FireSetting, *, side="fuel", p_set, v_
 
 # --- envelope --------------------------------------------------------------------------------------------------------
 
-NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min",
+NODE_KEYS = ("mdot_fuel", "mdot_ox", "thrust", "T_wg_max", "T_wc_max", "T_out", "tsat_margin_min", "chf_margin_min", "boil_open",
              "p_fuel_req", "p_ox_req", "pe_over_psep", "chug_sum", "chug_state", "burn_available", "coolant_re_min", "coolant_re_limit")
 
 
@@ -1615,6 +1624,7 @@ CHUG_FAIL = "chug (conditional, held lag)"
 CHUG_OPEN = "chug not shown stable"
 COOLANT_OPEN = "coolant side not checked, low Reynolds number"
 BOIL_OPEN = "boiling not resolved between grid fires"
+BOIL_UNCHECKED = "boiling at the wall not checked"
 
 
 def _corners(g, F, PC, OF):
@@ -1684,7 +1694,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     else:
         raise ValueError("axis must be 'pc' or 'mdot'")
     pts = np.column_stack([PC.ravel(), OF.ravel()])
-    F = {k: interp(g.fields[k], pts).reshape(PC.shape) for k in NODE_KEYS if k != "chug_state"}
+    F = {k: interp(g.fields[k], pts).reshape(PC.shape) for k in NODE_KEYS if k != "chug_state" and k in g.fields}
     cs = RGI((g.pc, g.of), np.nan_to_num(g.fields["chug_state"], nan=4.0), method="nearest")(pts).reshape(PC.shape)
     F["chug_state"] = cs
     open_boil = np.zeros(PC.shape, bool)
@@ -1717,7 +1727,7 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
         with np.errstate(invalid="ignore", divide="ignore"):
             u = v / lim if kind == "max" else lim / np.where(v > 0, v, np.nan)
         util[name], sources[name] = u, src
-        tol = 1e-9 * abs(lim)                                          # a map point on the limit is at the limit
+        tol = 1e-9 * abs(lim) if key != "chf_margin_min" else -boiling.ROUND * lim          # as boiling.reached. Else a map point on the limit is at the limit
         beyond = (v > lim + tol) if kind == "max" else (v < lim - tol)          # false where v is not known; a margin below a limit of 0 has no utilisation
         near = np.zeros_like(beyond)
         if caut is not None:
@@ -1732,12 +1742,14 @@ def envelope_map(g: EnvelopeGrid, hw: Hardware, n_pc=60, n_of=50, axis="pc", bur
     worst_name = np.where(chug_fail, CHUG_FAIL, worst_name)
     with np.errstate(invalid="ignore"):
         slow = F["coolant_re_min"] < F["coolant_re_limit"]
-    for open_, name in ((slow, COOLANT_OPEN), (open_boil, BOIL_OPEN), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
+        dry_open = F["boil_open"] > 0 if "boil_open" in F else np.zeros(PC.shape, bool)
+    for open_, name in ((slow, COOLANT_OPEN), (open_boil, BOIL_OPEN), (dry_open, BOIL_UNCHECKED), (np.isin(F["chug_state"], (1, 3, 4)), CHUG_OPEN)):
         here = open_ & (status != "fail")
         status = np.where(here, "unvalidated", status)
         worst_name = np.where(here, name, worst_name)
     sources[CHUG_OPEN] = "gain sum above 1, and the held lag belongs to another propellant, injector or pressure (docs/models/stability.md)"
     sources[COOLANT_OPEN] = "the lowest coolant Reynolds number is below the range of the correlation (docs/models/regen-cooling.md)"
+    sources[BOIL_UNCHECKED] = "outside the tests of the boiling formula or of its critical heat flux (docs/models/heat-flow-boiling.md)"
     sources[BOIL_OPEN] = "grid fires on both sides of the coolant's critical pressure: add chamber pressures between them"
     status = np.where(bad, "infeasible", status)
     worst_name = np.where(bad, why, worst_name)
@@ -2466,7 +2478,7 @@ def _print_prediction(p: FirePrediction):
         print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
         if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:
             print(f"{'':16s}{ONE_D_NOTE}")
-        if ck.name in (CHUG, COOLANT_RE) and ck.status != "ok" and ck.note:
+        if ck.name in (CHUG, COOLANT_RE, BOIL_CHECK) and ck.status != "ok" and ck.note:
             print(f"{'':16s}{ck.note}")
     print("  flags:")
     for fl in p.flags:

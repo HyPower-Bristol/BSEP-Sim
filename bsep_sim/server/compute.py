@@ -606,7 +606,7 @@ def tier2(cfg: EngineConfig, options=None):
                 T0_gas=s["T0_gas"], gas_side=getattr(res, "gas_side_label", None),
                 coolant_T_out=circuits[0]["T_out"], jacket_dp=circuits[0]["dp"], p_in=circuits[0]["p_in"])
     for k in ("fuel_p_required", "fuel_p_margin", "ox_p_required", "ox_p_margin", "q_rad_barrel", "q_rad_throat", "structures_ok", "structures_extrapolated_props",
-              "n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin"):
+              "chf_margin_min", "n2o_T_tank", "n2o_p_sat", "n2o_rho_liquid", "n2o_T_reduced", "n2o_p_sat_margin"):
         if k in s:
             summ[k] = s[k]
     summ.update({k: v for k, v in s.items() if k.startswith(("wall2d_", "coolant_Re_", "coolant_not_checked", "coolant_stations", "boil_"))})

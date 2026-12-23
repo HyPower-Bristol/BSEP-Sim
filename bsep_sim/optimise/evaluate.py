@@ -86,7 +86,7 @@ class Problem:
 
     def key(self, values, extra=""):
         raw = json.dumps([self.spec.model_dump(mode="json", exclude={"method", "objectives", "constraints", "verify", "sens_step", "reference", "description"}),
-                          self.base, sorted(self.needed), self.spec.ipa_table, extra, {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
+                          self.base, sorted(self.needed), self.spec.ipa_table, extra, "critical heat flux judged", {k: (round(v, 12) if isinstance(v, float) else v) for k, v in values.items()}],
                          sort_keys=True, default=str)
         return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
@@ -114,11 +114,27 @@ class Problem:
                     if low and any("cooling" in mt.get(n).needs for n in self.needed):
                         rec["not_checked"] = (f"coolant side NOT CHECKED at {low:.0f} of {res.summary['coolant_stations']:.0f} stations, Reynolds number down to "
                                               f"{res.summary['coolant_Re_min']:.0f}")
+                    self._boiling(rec, res)
         except CRASH as e:
             txt = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'config'}: {x['msg']}" for x in e.errors()) if hasattr(e, "errors") else (str(e).splitlines() or [""])[0]
             rec.update(status="failed", reason=f"{type(e).__name__}: {txt[:300]}", metrics={})
         rec["elapsed_s"] = time.time() - t0
         return rec
+
+    @staticmethod
+    def _boiling(rec, res):
+        """The critical heat flux of one case: `burnout` holds how far a coolant is past it, `not_checked` what the boiling option could not check."""
+        from bsep_sim.heat import boiling
+        sm = res.summary
+        b = boiling.burnout(sm)
+        if b is None or b["status"] == "PASS":
+            return
+        if b["status"] == "FAIL":
+            share = sm.get("boil_dry_stations", 0.0) / max(sm.get("boil_total_stations", 0.0), 1.0)          # the option holds the ratio at 1, so the dry share tells how far off a design is
+            if max(1.0 - b["margin"], share, 1e-3) >= rec.get("burnout", (0.0, ""))[0]:
+                rec["burnout"] = [max(1.0 - b["margin"], share, 1e-3), b["text"]]
+        else:
+            rec["not_checked"] = "; ".join(v for v in (rec.get("not_checked"), b["text"]) if v)
 
     # -- scoring ----------------------------------------------------------------------------------------------------------
     def agg(self, metric, rule, higher_is_worse, m):
@@ -133,7 +149,8 @@ class Problem:
         """-> dict(status, reason, objs, cons, spread, violation, feasible); status failed/infeasible/not checked/ok.
         not checked: every limit is met by the numbers, but the coolant is below the Reynolds number range of its correlation, or the margin of the hot wall is
         smaller than what the 1-D wall can read low. It keeps feasible True, which
-        steers the search, and is not counted as ok."""
+        steers the search, and is not counted as ok. The same for a critical heat flux with less than its caution margin or outside its data. A coolant that reaches its
+        critical heat flux makes the design infeasible."""
         if rec["status"] == "failed":
             return dict(status="failed", reason=rec["reason"], objs=[math.nan] * len(self.spec.objectives), cons=[math.nan] * len(self.spec.constraints),
                         spread=[math.nan] * len(self.spec.objectives), violation=BIG, feasible=False)
@@ -150,6 +167,9 @@ class Problem:
             if short > 1e-9 * max(1.0, abs(c.limit)):
                 viol += short / max(abs(c.limit), 1.0)
                 bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
+        if rec.get("burnout"):
+            viol += rec["burnout"][0]
+            bad.append(rec["burnout"][1])
         open_ = "; ".join(v for v in (rec.get("not_checked"), None if bad else self._wall_open(rec, cons)) if v)
         return dict(status="infeasible" if bad else "not checked" if open_ else "ok", reason="; ".join(bad) or open_, objs=objs, cons=cons, spread=spread, violation=viol, feasible=not bad)
 

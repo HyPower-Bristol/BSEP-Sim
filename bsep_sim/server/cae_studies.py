@@ -27,14 +27,18 @@ def _metrics(res):
         except Exception:  # noqa: BLE001 - a metric the design cannot give is left out of the row
             out[n] = None
     s = res.summary
-    out.update(coolant_Re_min=s.get("coolant_Re_min"), coolant_not_checked=bool(s.get("coolant_not_checked_stations")))
+    from bsep_sim.heat import boiling
+    b = boiling.burnout(s)
+    out.update(coolant_Re_min=s.get("coolant_Re_min"), coolant_not_checked=bool(s.get("coolant_not_checked_stations")), burnout=None if b is None else b["status"], burnout_text=None if b is None else b["text"])
     return out
 
 
 def _coolant_note(rows):
     low = [r for r in rows if r.get("coolant_not_checked")]
-    return None if not low else (f"Coolant side NOT CHECKED in {len(low)} of {len(rows)} rows: the Reynolds number falls to {min(r['coolant_Re_min'] for r in low):.0f}, below the range of the "
-                                 "coolant correlation, so meeting the wall limit there is not a pass.")
+    dry, open_ = ([r for r in rows if r.get("burnout") in s] for s in (("FAIL",), ("NOT CHECKED", "REVIEW")))
+    more = (f" The coolant dries out at the wall in {len(dry)} of {len(rows)} rows." if dry else "") + (f" Critical heat flux not a clear pass in {len(open_)} of {len(rows)} rows: {open_[0]['burnout_text']}." if open_ else "")
+    return more.strip() or None if not low else (f"Coolant side NOT CHECKED in {len(low)} of {len(rows)} rows: the Reynolds number falls to {min(r['coolant_Re_min'] for r in low):.0f}, below the range of the "
+                                 "coolant correlation, so meeting the wall limit there is not a pass." + more)
 
 
 def _wall_note(rows, limit):
@@ -86,7 +90,7 @@ def st_materials(cfg, p, ctx):
                    limit_K=(lim.get("T_wg_max") or {}).get("max"))
         row["wall_margin_K"] = None if tw is None or row["limit_K"] is None else row["limit_K"] - tw
         row["melt_margin_K"] = None if tw is None or md is None else md[0] - tw
-        row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"]) if row["limit_K"] is not None else None
+        row["feasible"] = bool(row["wall_margin_K"] is not None and row["wall_margin_K"] >= 0 and row["fuel_margin_ok"] and row["burnout"] != "FAIL") if row["limit_K"] is not None else None
         rows.append(row)
     return dict(task="st_materials", rows=rows, current=cfg.liner,
                 coolant_note=_coolant_note(rows), wall_1d_note=_wall_note(rows, lambda r: r.get("limit_K")),

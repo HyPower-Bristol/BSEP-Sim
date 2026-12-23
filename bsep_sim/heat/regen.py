@@ -242,7 +242,7 @@ def solve_station(x, r, p, H, s_from_inlet, channels, mdot, coolant, gas, coolan
         ctx = dict(bulk=b, wall=wst, Re=re, Pr=pr, Dh=dh, l_from_inlet=max(s_from_inlet, 1e-9), x=x, p=p)
         hc = coolant_h(ctx)
         eta = fin_efficiency(hc, k_wall(Twc), land, h)
-        g = 1.0 if gain is None else gain(ctx)
+        g = 1.0 if gain is None else gain(ctx, psi)
         f = psi if gain is None else psi * g
         Qc = hc * (Twc - b.T) * (f * floor + eta * sides) * channels.path_factor(x)
         return dict(res=Qp - Qc, q=qg, Qp=Qp, Twc=Twc, hc=hc, eta=eta, flag=fl, psi=f, boil=g)

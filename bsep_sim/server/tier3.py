@@ -77,7 +77,7 @@ def wall2d(cfg, p, ctx):
         hc, Tb, pc = float(st["h_c"][i]), float(st["T_b"][i]), float(st["p"][i])
         s = cfg.structures
         closeout = s.closeout_thickness if s is not None and s.closeout_thickness else w2.CLOSEOUT
-        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, r, psi=float(st["psi_floor"][i]))
+        fe, T, m = w2.solve_cell(res.gas, x, res.liner.conductivity, w, b, t, h, hc, Tb, closeout, r, psi=float(st["psi_floor"][i]), lid=float(st["boil"][i] / st["psi_floor"][i]))
         try:
             stress = prep._stress(res, m, T, x, r, w, b, t, h, Tb, pc, i, st)
         except NoData as e:
@@ -959,6 +959,8 @@ def fixes(cfg, p, ctx):
             return None
         if rec.get("not_checked"):
             notes.append(rec["not_checked"])
+        if rec.get("burnout"):
+            notes.append(rec["burnout"][1])
         m = rec["metrics"]
         return {k.split("@")[0]: x for k, x in m.items()}
 

@@ -636,7 +636,8 @@ def _coolant_reynolds(res):
 
 def _flow_boiling(res):
     """Boiling at the channel floor (heat.flow_boiling) for circuits that ask for it: where it acts, the margin to the critical heat flux and what is not checked."""
-    from bsep_sim.heat import flow_boiling as fb
+    from bsep_sim.heat import boiling, flow_boiling as fb
+    sm = res.summary
     for ic, c in enumerate(res.circuits):
         k = c["cfg"]
         if k.correlation != "liu_winterton":
@@ -658,14 +659,16 @@ def _flow_boiling(res):
                     b = c["cool"].state_Tp(float(Tb), float(p))
                     q = float(h * psi * (Tw - Tb))                    # at the floor of the channel
                     chf, w = fb.critical_flux(k.coolant, float(p), float(V), float(Tb), Ts, float(V * b.rho), float(re), b)
-                    w = w + fb.outside_the_tests(k.coolant, float(p), float(V), q, Ts - Tb)
-                    dry += chf < q * (1.0 + 1e-6)
+                    w = w + fb.outside_the_tests(k.coolant, float(p), float(V), q, Ts - Tb, float(re), float(Tw - Ts))
+                    dry += boiling.reached(chf / q)
                     if worst is None or chf / q < worst[0]:
                         worst = (chf / q, float(x))
                 open_ += bool(w)
                 for t in w:
                     why[t] = why.get(t, 0) + 1
-        res.summary.update(boil_stations=float(on), boil_not_checked_stations=float(open_), boil_gain_max=float(gain))
+        for key, v in (("boil_stations", on), ("boil_not_checked_stations", open_), ("boil_dry_stations", dry), ("boil_total_stations", n)):          # over all circuits
+            sm[key] = sm.get(key, 0.0) + float(v)
+        sm["boil_gain_max"] = max(sm.get("boil_gain_max", 1.0), float(gain))
         if not on and not open_:
             res.flags.append(where + "the wall stays below the boiling point or the coolant is above its critical pressure at every station, so the result is the single-phase one")
             continue
@@ -676,9 +679,10 @@ def _flow_boiling(res):
             res.summary["boil_chf_margin_min"] = min(worst[0], res.summary.get("boil_chf_margin_min", math.inf))
             if k.coolant == "ETHANOL":                              # for IPA the screen below does it, for water the relation is not checked
                 res.summary["chf_margin_min"] = min(worst[0], res.summary.get("chf_margin_min", math.inf))
+            near = f", less than the {boiling.CAUTION:g} that the scatter of the formula asks for: no clear pass" if worst[0] < boiling.CAUTION else ""
             res.flags.append(where + (f"FAIL: the channel floor reaches the critical heat flux at {dry} of {n} stations, and the ratio to it is {worst[0]:.2f} at x = {worst[1] * 1e3:.0f} mm. The wall "
                                       "dries out there and gets hotter than this result" if dry else
-                                      f"critical heat flux over heat flux is {worst[0]:.2f} at its lowest, at x = {worst[1] * 1e3:.0f} mm"))
+                                      f"critical heat flux over heat flux is {worst[0]:.2f} at its lowest, at x = {worst[1] * 1e3:.0f} mm{near}"))
         if why:
             res.flags.append(where + f"NOT CHECKED at {open_} of {n} stations: " + ", ".join(f"{t} ({m})" for t, m in why.items()))
 

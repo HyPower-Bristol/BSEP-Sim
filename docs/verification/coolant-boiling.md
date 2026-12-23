@@ -1,9 +1,9 @@
 ---
 stage: cooling
 facts:
-  Compares: Wall-to-coolant heat transfer with boiling at the wall against water in an electrically heated tube
-  Result: Passed. The 94 runs with boiling are predicted within 5 % root mean square and 1 % on average. The single-phase formula is 39 % low on them
-  Not covered: IPA, ethanol, channels heated from one side, and pressures above 12.5 bar
+  Compares: Wall-to-coolant heat transfer with boiling at the wall against water and ethanol in electrically heated tubes
+  Result: Passed. Water, 94 runs with boiling, within 5 % root mean square and 1 % on average. Ethanol, 18 points of two runs, 7 % and 6 % low
+  Not covered: IPA, channels heated from one side, water above 12.5 bar and ethanol outside two runs
   Code: "`tools/check_coolant_boiling.py`, results in `data/validation/coolant_boiling_water.csv`, tests in `tests/test_heat_flow_boiling.py`"
 ---
 # Boiling coolant against a heated tube
@@ -67,6 +67,24 @@ All three have to hold. High is the unsafe side, because the wall is then hotter
 
 **Known beforehand.** Reading a plot of this size gives the wall temperature to about 10 K. Two runs are few, so a pass does not make the formula validated for ethanol, and IPA stays without a test.
 
+## Ethanol: result (2026-12-23)
+
+33 points, 15 of test 1 and 18 of test 23. The points are in `data/extracted/coolant/19980017166_fig4_fig6_ethanol_wall.csv`, and the reading came out finer than expected, to about 2 K. While checking the readings, one point below the boiling point (test 23, 2.4 Btu/(in² s)) was read again, because its marker had been cut off. It does not count for the limits.
+
+| Coefficient, predicted over measured less 1 | Points | Mean | Root mean square | Range | Limit |
+|---|---:|---:|---:|---|---|
+| Boiling, both runs | 18 | −6.4 % | 7.2 % | −15 to −1 % | mean ±15 %, root mean square 25 %: **inside** |
+| Test 1, 14 bar, 2.8 to 3 m/s | 12 | −7.0 % | 8.1 % | −15 to −1 % | |
+| Test 23, 35 bar, 12 m/s | 6 | −5.2 % | 5.2 % | −6 to −4 % | |
+| Boiling points with the single-phase formula | 18 | −56 % | 59 % | −82 to −9 % | has to be worse: it is |
+| Wall below the boiling point, single-phase formula | 15 | −25 % | 33 % | −45 to +20 % | none |
+
+- **PASSED**, all three limits.
+- The inlet temperature that follows from the heat put in is 293 K for both runs, room temperature. That supports the way the bulk temperature was found.
+- The measured wall is only 0 to 10 K above the boiling point, and the prediction is 1 to 11 K hotter at every point. The formula makes too little of the bubbles here, which is the safe side for the wall. The coefficient hides that, because the coolant is far below its boiling point.
+- Below the boiling point the single-phase formula is 4 to 20 % high on test 1, where the Reynolds number starts at 7,000, below its range.
+- Two runs of one rig. Ethanol stations still read NOT CHECKED.
+
 ## What is still missing
 
 | Missing | Would allow |
@@ -74,7 +92,7 @@ All three have to hold. High is the unsafe side, because the wall is then hotter
 | Liu and Winterton 1991, doi 10.1016/0017-9310(91)90234-6 | the range of data behind the formula, and whether these runs are among them |
 | Cooper 1984 | the same for the pool boiling part |
 | Celata and others 1994 | the range of the critical heat flux relation for water |
-| Wall temperatures of boiling ethanol or IPA in a tube | a comparison for the coolants of the engines here |
+| Wall temperatures of boiling IPA in a tube, and more runs of ethanol | a comparison for the coolants of the engines here |
 
 ## References
 

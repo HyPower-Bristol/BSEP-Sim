@@ -4,7 +4,9 @@
 
     python tools/check_coolant_boiling.py            # prints the comparison and writes data/validation/coolant_boiling_water.csv
 
-Data: Papell 1963, NASA TN D-1583, Table I (data/extracted/coolant/19630004089_table1_water_boiling.csv)."""
+Data: Papell 1963, NASA TN D-1583, Table I (data/extracted/coolant/19630004089_table1_water_boiling.csv).
+Ethanol: Meyer 1998, NASA TM-1998-206612, Figures 4 and 6, two runs read from the plots (data/extracted/coolant/19980017166_fig4_fig6_ethanol_wall.csv), with the same limits,
+written before the points were read."""
 import math
 import sys
 from pathlib import Path
@@ -15,7 +17,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 SRC, OUT = ROOT / "data/extracted/coolant/19630004089_table1_water_boiling.csv", ROOT / "data/validation/coolant_boiling_water.csv"
+FIG, TAB = ROOT / "data/extracted/coolant/19980017166_fig4_fig6_ethanol_wall.csv", ROOT / "data/extracted/coolant/19980017166_tableIII_ethanol_CHF.csv"
+OUT_E = ROOT / "data/validation/coolant_boiling_ethanol.csv"
 D = 0.311 * 0.0254
+D_E = 0.093 * 0.0254                       # bore of the ethanol tube
 Q, P, LB, FT = 1055.05585 / 0.0254 ** 2, 6894.757293168, 0.45359237, 0.3048
 LIMIT_RMS, LIMIT_MEAN = 0.25, 0.15
 DROP, SAT = 0.15, 3.0                      # rows left out: wall drop over heat flux this far from the median, printed boiling point this many F from that of the pressure
@@ -72,13 +77,31 @@ def compare():
     return o
 
 
+def ethanol():
+    """The points of the two ethanol runs in SI units with both predictions. The bulk temperature belongs to the end of the heated length at the heat flux of the point."""
+    from bsep_sim.heat import coolant, flow_boiling as fb, regen
+    f, t = pd.read_csv(FIG, comment="#"), pd.read_csv(TAB, comment="#").set_index("test")
+    w, (pc, mw), rows = regen.CoolPropCoolant("Ethanol"), fb.fluid("ETHANOL"), []
+    for r in f.itertuples():
+        c = t.loc[r.test]
+        p, m, q, q_c, T_c = c.pressure_psia * P, c.flow_lbms * LB, r.q_Btu_s_in2 * Q, c.CHF_BTU_in2_s * Q, kelvin(c.Tbulk_F)
+        T_in = w.state_ph(p, w.state_Tp(T_c, p).h - q_c * math.pi * D_E * c.heated_length_in * 0.0254 / m).T
+        b = w.state_ph(p, w.state_Tp(T_in, p).h + q * math.pi * D_E * c.heated_length_in * 0.0254 / m)
+        re = 4.0 * m / (math.pi * D_E * b.mu)
+        single, T_s, T_w = coolant.dittus_boelter(re, b.cp * b.mu / b.k) * b.k / D_E, fb.t_sat("ETHANOL", p), kelvin(r.T_wall_F)
+        T = fb.wall_temperature(single, re, p / pc, mw, q, b.T, T_s)
+        rows.append(dict(test=r.test, p=p, q=q, V=m / (math.pi * D_E ** 2 / 4.0) / b.rho, Re=re, T_in=T_in, T_b=b.T, T_s=T_s, T_w=T_w, group="boiling" if T_w > T_s else "single", h_measured=q / (T_w - b.T),
+                         single_over_measured=single * (T_w - b.T) / q, boiling_over_measured=(T_w - b.T) / (T - b.T), wall_K_less_measured=T - T_w))
+    return pd.DataFrame(rows)
+
+
 def score(x):
     e = np.asarray(x) - 1.0
     return dict(n=len(e), mean=float(e.mean()), rms=float(np.sqrt((e ** 2).mean())), low=float(e.min()), high=float(e.max()), within25=float((np.abs(e) <= 0.25).mean()))
 
 
 def verdict(o):
-    k = o[(o.left_out == "") & (o.group == "boiling")]
+    k = o[(o.left_out == "") & (o.group == "boiling")] if "left_out" in o else o[o.group == "boiling"]
     a, b = score(k.boiling_over_measured), score(k.single_over_measured)
     return dict(boiling=a, single=b, passed=bool(a["rms"] <= LIMIT_RMS and abs(a["mean"]) <= LIMIT_MEAN and a["rms"] < b["rms"]))
 
@@ -98,6 +121,19 @@ def main():
     print(f"  without a limit: wall temperature less measured {w.mean():+.1f} K in the mean, {w.min():+.0f} to {w.max():+.0f} K, heat flux at the measured wall over measured, median {f.median():.2f}, {f.quantile(0.1):.2f} to {f.quantile(0.9):.2f} for 80 % of the runs")
     print("PASSED" if verdict(o)["passed"] else "FAILED")
     o.to_csv(OUT, index=False, float_format="%.6g", lineterminator="\n")
+    e = ethanol()
+    print(f"ethanol, two runs of Meyer 1998, {len(e)} points read from the plots, inlet {e.groupby('test').T_in.first().round(1).to_dict()} K")
+    for name, u in [*((f"test {n}", v) for n, v in e.groupby("test")), ("both", e)]:
+        for g, c in (("single", "single_over_measured"), ("boiling", "boiling_over_measured"), ("boiling", "single_over_measured")):
+            k = u[u.group == g]
+            if len(k):
+                s = score(k[c])
+                print(f"  {name:<7} wall {'below' if g == 'single' else 'above'} the boiling point, {c:<22} n {s['n']:3d}  mean {s['mean']:+.1%}  rms {s['rms']:.1%}  {s['low']:+.0%} to {s['high']:+.0%}"
+                      + (f"  wall {k.wall_K_less_measured.min():+.0f} to {k.wall_K_less_measured.max():+.0f} K" if c.startswith("boil") else ""))
+    k = e[e.group == "boiling"]
+    print(f"  T_w - T_s {(k.T_w - k.T_s).min():.1f} to {(k.T_w - k.T_s).max():.1f} K, Re {k.Re.min():.0f} to {k.Re.max():.0f}, V {k.V.min():.1f} to {k.V.max():.1f} m/s")
+    print("PASSED" if verdict(e)["passed"] else "FAILED")
+    e.to_csv(OUT_E, index=False, float_format="%.6g", lineterminator="\n")
     return 0
 
 

@@ -25,6 +25,32 @@ V_RANGE_FTS = (9.7, 76.7)
 VDT_RANGE = (667.0, 24230.0)
 
 
+LIMIT, CAUTION = 1.0, 1.2          # critical over actual heat flux: dries out at 1, and Eq 1 and 2 scatter by 20 %, so less than 1.2 is no clear pass
+ROUND = 1e-6                       # a floor held at the critical heat flux solves to a ratio of 1 within rounding
+
+
+def reached(margin, limit=LIMIT):
+    """Whether critical over actual heat flux is at or below its limit. The one test for flags, report, app, studies and fires."""
+    return margin <= limit * (1.0 + ROUND)
+
+
+def burnout(summary):
+    """The critical heat flux check of a result summary, or None when nothing boils: dict(margin or None, status, text). status: FAIL, NOT CHECKED, REVIEW (less than
+    CAUTION) or PASS. margin is the lowest of the alcohol screen (chf_margin_min) and of the boiling option (boil_chf_margin_min, heat.flow_boiling)."""
+    m = min((summary[k] for k in ("chf_margin_min", "boil_chf_margin_min") if summary.get(k) is not None), default=None)
+    n = int(summary.get("boil_not_checked_stations") or 0)
+    if m is None and not n:
+        return None
+    head = "" if m is None else f"critical over actual heat flux {m:.2f}"
+    if m is not None and reached(m):
+        return dict(margin=m, status="FAIL", text=f"{head}: the wall dries out")
+    if n:
+        return dict(margin=m, status="NOT CHECKED", text=(head + ", " if head else "") + f"boiling NOT CHECKED at {n} of {int(summary['boil_total_stations'])} stations")
+    if m < CAUTION:
+        return dict(margin=m, status="REVIEW", text=f"{head}, less than the {CAUTION:g} that the scatter of the formula asks for")
+    return dict(margin=m, status="PASS", text=head)
+
+
 def chf_meyer1998(p_pa, velocity_ms, t_sat_K, t_bulk_K, allow_extrapolation=False):
     """Critical heat flux [W/m2] for a subcooled alcohol flow. Raises outside the Table III span unless allowed."""
     if t_bulk_K >= t_sat_K:

@@ -162,9 +162,10 @@ def checks(d):
         if cfg.deposit is not None:
             add("Silica layer", f"{cfg.deposit.thickness * 1e6:.0f} um assumed", layer_basis(cfg), "ASSUMED", "Cooling")
         add("Heat load", getattr(res, "gas_side_label", "Bartz as published"), heat_load_basis(cfg), "ASSUMED", "Cooling")
-        if "chf_margin_min" in sm:
-            add("Coolant CHF margin", num(sm["chf_margin_min"], 3), "> 1 (Meyer 1998, +/-20 % in-sample scatter)",
-                "PASS" if sm["chf_margin_min"] > 1 else "FAIL", "Cooling")
+        from bsep_sim.heat import boiling
+        b = boiling.burnout(sm)
+        if b is not None:
+            add("Coolant CHF margin", b["text"] if b["margin"] is None or b["status"] != "PASS" else num(b["margin"], 3), f"> {boiling.LIMIT:g}, and {boiling.CAUTION:g} for the +/-20 % in-sample scatter of Meyer 1998", b["status"], "Cooling")
     if cfg.structures is not None and res.regen is not None:
         s = cfg.structures
         if sm.get("structures_ok") == 1.0:
@@ -330,7 +331,8 @@ def layout(d) -> Doc:
               ["coolant velocity max", num(sm["u_max"]), "m/s"], ["Bartz driving T0", num(sm["T0_gas"]), "K"]]
         for k, lab, u, f in (("manifold_min_over_mean", "manifold channel flow min/mean", "-", 1),
                              ("manifold_dp_entry_exit_bar", "manifold entry/exit dp", "bar", 1),
-                             ("chf_margin_min", "CHF margin min", "-", 1)):
+                             ("chf_margin_min", "CHF margin min", "-", 1), ("boil_chf_margin_min", "CHF margin min, boiling floor", "-", 1),
+                             ("boil_not_checked_stations", "stations with boiling not checked", "-", 1)):
             if k in sm:
                 kk.append([lab, num(sm[k] * f), u])
         doc.table(["quantity", "value", "unit"], kk, num_cols=[1], cls="kv")

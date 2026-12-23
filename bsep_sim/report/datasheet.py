@@ -207,6 +207,12 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None) -> Datashee
             v, crit, n = coolant_range(res)
             add("Thermal", "Coolant Reynolds number, lowest", v, "-", "UNVALIDATED", crit, n or "inside at every station", f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm; range: NACA Report 1020 for Dittus-Boelter"
                 if "Dittus" in crit else f"1-D march, at x = {sm['coolant_Re_min_x_mm']:.0f} mm; range: the held oxygen tests")
+        from bsep_sim.heat import boiling
+        b = boiling.burnout(sm)
+        if b is not None:
+            ck = {"PASS": "inside", "FAIL": f"OUTSIDE, {b['text']}", "REVIEW": f"NOT A CLEAR PASS, {b['text']}", "NOT CHECKED": f"NOT CHECKED, {b['text']}"}[b["status"]]
+            add("Thermal", "Critical over actual heat flux, lowest", "-" if b["margin"] is None else _g(b["margin"], 3), "-", "UNVALIDATED", f">= {boiling.LIMIT:g} (caution {boiling.CAUTION:g})", ck,
+                "Meyer 1998 for alcohols" + (", the relation of Celata for water" if any(c["cfg"].coolant == "WATER" for c in res.circuits) else ""))
         tout = metric("T_coolant_out_K")
         lt = lim.source.get("T_coolant_out_limit", "none held")
         add("Thermal", "Coolant outlet temperature", _g(tout), "K", "UNVALIDATED", "none held" if lim.T_coolant_out_limit is None else f"<= {lim.T_coolant_out_limit:.0f} K", "n/a",

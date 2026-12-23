@@ -82,9 +82,22 @@ def test_water_in_a_heated_tube_is_inside_the_limits():
     assert held.boiling_over_measured.to_numpy() == pytest.approx(o.boiling_over_measured.to_numpy(), rel=1e-4)
     assert (o.left_out == "boiling point").sum() == 15 and (o.left_out == "wall drop").sum() == 7
     k = o[(o.left_out == "") & (o.group == "boiling")]
-    for key, x in dict(p=k.p, V=k.V, q=k.q, sub=k.T_s - k.T_b).items():                  # the range that the software calls compared is the range of these runs
+    for key, x in dict(p=k.p, V=k.V, q=k.q, sub=k.T_s - k.T_b, re=k.Re).items():                  # the range that the software calls compared is the range of these runs
         lo, hi = fb.TESTED[key]
         assert lo == pytest.approx(x.min(), rel=0.02) and hi == pytest.approx(x.max(), rel=0.02), key
+    assert fb.TESTED["over"][1] == pytest.approx((k.T_w - k.T_s).max(), rel=0.02)
+
+
+def test_two_ethanol_runs_are_inside_the_limits():
+    """Meyer 1998, Figures 4 and 6. The limits were committed before the points were read, and the inlet comes out at room temperature without being put in."""
+    e = CHECK.ethanol()
+    v = CHECK.verdict(e)
+    assert v["passed"] and v["boiling"]["n"] == 18 and v["boiling"]["mean"] == pytest.approx(-0.064, abs=0.003) and v["boiling"]["rms"] == pytest.approx(0.072, abs=0.003)
+    assert v["single"]["mean"] == pytest.approx(-0.56, abs=0.01) and e.groupby("test").T_in.first().to_numpy() == pytest.approx(293.0, abs=1.0)
+    k = e[e.group == "boiling"]
+    assert 0 < k.wall_K_less_measured.min() and k.wall_K_less_measured.max() < 12                                          # hotter than measured at every point
+    held = pd.read_csv(CHECK.OUT_E)
+    assert held.boiling_over_measured.to_numpy() == pytest.approx(e.boiling_over_measured.to_numpy(), rel=1e-4)
 
 
 def test_the_table_agrees_with_itself():
@@ -165,9 +178,129 @@ def test_coolants_without_a_critical_heat_flux_are_refused():
             fb.FlowBoiling(name)
 
 
+# --- one verdict everywhere -----------------------------------------------------------------------------------------
+
+def verdicts(cfg, res):
+    """What the flag, the report and the datasheet say about the critical heat flux of one result."""
+    from types import SimpleNamespace
+    from bsep_sim.report import datasheet, document
+    d = SimpleNamespace(res=res, cfg=cfg, injector=None, registry=None, stress=None, band=None, run=None)
+    rep = next(v for v in document.checks(d) if v[0] == "Coolant CHF margin")[3]
+    sheet = next(v for v in datasheet.build(cfg, res=res).rows if v.quantity == "Critical over actual heat flux, lowest").check
+    return any("FAIL" in f for f in boiling_flags(res)), rep, sheet
+
+
+@pytest.mark.parametrize("pc", [17e5, 19e5, 20e5, 21e5, 23e5, 25e5])
+def test_rounding_does_not_decide_at_the_critical_heat_flux(pc):
+    """The floor is held at the critical heat flux, so the ratio is 1 within rounding: 1.0000000000000049 at 19 bar once read PASS in the report beside FAIL in the flags."""
+    from bsep_sim.engine import offdesign as od
+    from bsep_sim.heat import boiling
+    c = engine(pc=pc, of=0.9)
+    r = analysis.analyze(c)
+    flag, rep, sheet = verdicts(c, r)
+    dry = boiling.reached(r.summary["boil_chf_margin_min"])
+    assert dry == (pc > 18e5) and flag == dry and (rep == "FAIL") == dry and sheet.startswith("OUTSIDE") == dry and rep in ("FAIL", "NOT CHECKED")
+    assert (od._coolant_report(r, None)["chf_margin_min"] <= 1.0 + boiling.ROUND) == dry
+
+
+def test_a_fire_says_the_same_as_the_report():
+    from bsep_sim.engine import hardware, offdesign as od
+    c = engine(pc=25e5, of=0.9)
+    p = od.predict_fire(hardware.freeze(c), od.FireSetting(pc=25e5, of=0.9), fast=True, suggest_backpressure=False)
+    row = {v.name: v for v in p.checks}
+    assert p.ok and row["critical heat flux margin"].status == "fail" and p.status == "fail"
+    assert row[od.BOIL_CHECK].status == "n/a" and row[od.BOIL_CHECK].value > 0 and "not checked at" in row[od.BOIL_CHECK].note
+    open_ = [v for v in p.checks if v.name != "critical heat flux margin" and v.status != "fail"]
+    assert od.verdict(open_) == "unvalidated"                                                  # not checked is no pass
+    for m, st in ((1.0 + 5e-15, "fail"), (1.04, "caution"), (1.3, "ok")):
+        assert next(v for v in od.limit_checks(hardware.freeze(c), dict(T_wg_max=900.0, T_wc_max=500.0, T_out=400.0, chf_margin_min=m)) if v.name == "critical heat flux margin").status == st
+
+
+def test_a_water_jacket_at_its_limit_reaches_report_datasheet_and_study():
+    from bsep_sim.optimise import Study, StudySpec
+    c = engine(cooling=dict(WATER, mdot=0.5, p_in=10e5), pc=10e5)
+    r = analysis.analyze(c)
+    assert r.summary["boil_dry_stations"] > 0 and "chf_margin_min" not in r.summary
+    flag, rep, sheet = verdicts(c, r)
+    assert flag and rep == "FAIL" and sheet.startswith("OUTSIDE")
+
+    def study(cfg):
+        spec = dict(name="t", base=cfg.model_dump(mode="json"), variables=[dict(path="operating.of", low=1.2, high=1.21)], objectives=[dict(metric="isp_ideal_s", sense="max")],
+                    constraints=[dict(metric="T_wg_max_K", op="<=", limit=5000.0)], method=dict(name="grid", levels=2), verify=None)
+        return Study(StudySpec.model_validate(spec), workers=1).run()
+    s = study(c)
+    assert s.info["n_ok"] == 0 and s.info["n_infeasible"] == s.info["n_designs"] and "dries out" in s.designs["reason"].iloc[0]
+    wet = engine(cooling=WATER, pc=10e5)                                                       # below its limit, and outside the tests of the formula
+    assert verdicts(wet, analysis.analyze(wet))[1] == "NOT CHECKED"
+    s = study(wet)
+    assert s.info["n_ok"] == 0 and s.info["n_not_checked"] == s.info["n_designs"] and "boiling NOT CHECKED at" in s.designs["reason"].iloc[0]
+
+
+def test_the_limit_holds_after_the_factor_of_a_curved_channel():
+    """The factor multiplied the heat flux after the limit was applied, so floors on the outside of a bend took more than the critical heat flux and were not counted."""
+    r = analysis.analyze(engine(pc=25e5, of=1.0, cooling=dict(curvature="taylor")))
+    a = r.circuits[0]["legs"][0].arrays()
+    bend = a["psi_floor"] / a["boil"]
+    n = at_limit = 0
+    for p, Tb, Tw, V, h, psi, k in zip(*(a[q] for q in ("p", "T_b", "T_wc", "velocity", "h_c", "psi_floor")), bend):
+        Ts = fb.t_sat("IPA", float(p))
+        if Ts is None or Tw <= Ts:
+            continue
+        chf = fb.critical_flux("IPA", float(p), float(V), float(Tb), Ts, 0, 0, None)[0]
+        q = h * psi * (Tw - Tb)
+        assert q <= max(chf, k * h * (Tw - Tb)) * (1 + 1e-9)
+        n, at_limit = n + 1, at_limit + (q >= chf * (1 - 1e-6))
+    assert bend.max() > 1.1 and n > 30 and r.summary["boil_dry_stations"] == at_limit > 0
+
+
+def test_two_circuits_add_up():
+    """The second circuit wrote over the counts of the first."""
+    d = engine(pc=25e5, of=1.0).model_dump()
+    first = d["cooling"][0]
+    first["x_to"] = 0.02
+    d["cooling"].append(dict(first, **{**WATER, "p_in": 60e5, "mdot": 6.0}, x_from=0.02, x_to="exit"))
+    r = analysis.analyze(EngineConfig.model_validate(d))
+    one = analysis.analyze(EngineConfig.model_validate(dict(d, cooling=[first])))
+    assert len(r.circuits) == 2 and one.summary["boil_dry_stations"] > 0
+    for k in ("boil_stations", "boil_not_checked_stations", "boil_dry_stations", "boil_total_stations", "boil_gain_max"):
+        assert r.summary[k] >= one.summary[k] > 0, k
+    assert r.summary["boil_total_stations"] == 80 and r.summary["boil_chf_margin_min"] <= one.summary["boil_chf_margin_min"] + 1e-9
+
+
+def test_a_margin_inside_the_scatter_is_no_clear_pass():
+    from bsep_sim.heat import boiling
+    say = lambda **s: (boiling.burnout(s) or dict(status=None))["status"]          # noqa: E731
+    assert [say(chf_margin_min=m) for m in (0.9, 1.0 + 5e-15, 1.04, 1.19, 1.2, 1.5)] == ["FAIL", "FAIL", "REVIEW", "REVIEW", "PASS", "PASS"]
+    assert say() is None and say(chf_margin_min=1.5, boil_chf_margin_min=1.1, boil_not_checked_stations=0.0, boil_total_stations=40.0) == "REVIEW"
+    assert say(boil_not_checked_stations=3.0, boil_total_stations=40.0) == say(chf_margin_min=1.1, boil_not_checked_stations=3.0, boil_total_stations=40.0) == "NOT CHECKED"
+    assert say(boil_chf_margin_min=0.99, boil_not_checked_stations=3.0, boil_total_stations=40.0) == "FAIL"
+    from bsep_sim.engine.hardware import Limits
+    assert (Limits.model_fields["chf_margin_min"].default, Limits.model_fields["chf_margin_caution"].default) == (boiling.LIMIT, boiling.CAUTION)          # the fire test uses the same two
+
+
+def test_boiling_does_not_reach_the_closeout_of_the_wall_section(ipa):
+    """The closeout is cold. Its coefficient is divided by the factor of the bend and by nothing else."""
+    from bsep_sim.heat import wall_section as ws
+    r = ipa[1]
+    a = r.circuits[0]["legs"][0].arrays()
+    o = np.argsort(a["x"])
+    st = {k: a[k][o] for k in ("x", "T_wg", "h_c", "T_b", "q", "psi_floor", "boil")}
+    x = float(st["x"][int(np.argmax(st["boil"]))])
+    seen = {}
+    real = ws.solve
+    try:
+        ws.solve = lambda *a, **k: seen.update(k) or real(*a, **k)
+        ws.station(r, r.circuits[0], x, st, 1.5e-3)
+    finally:
+        ws.solve = real
+    assert seen["psi"] > 1.2 and seen["lid"] == pytest.approx(1.0)
+
+
 def test_what_is_outside_the_tests():
-    assert fb.outside_the_tests("WATER", 5e5, 2.0, 1.5e6, 100.0) == []
-    assert len(fb.outside_the_tests("ETHANOL", 30e5, 20.0, 9e6, 50.0)) == 5
+    assert fb.outside_the_tests("WATER", 5e5, 2.0, 1.5e6, 100.0, 2e4, 20.0) == []
+    assert len(fb.outside_the_tests("ETHANOL", 30e5, 20.0, 9e6, 50.0, 2e4, 20.0)) == 5 and "two runs of ethanol" in fb.outside_the_tests("ETHANOL", 5e5, 2.0, 1.5e6, 100.0, 2e4, 20.0)[0]
+    assert "Reynolds number is outside 12600 to 38500" in fb.outside_the_tests("WATER", 5e5, 2.0, 1.5e6, 100.0, 9e4, 20.0)[0]
+    assert "above the boiling point is outside 0 to 41 K" in fb.outside_the_tests("WATER", 5e5, 2.0, 1.5e6, 100.0, 2e4, 60.0)[0]
 
 
 def test_the_app_has_the_switch():
@@ -176,10 +309,11 @@ def test_the_app_has_the_switch():
     if shutil.which("node"):
         code = """const S = require(process.argv[1]); const c = {liner: 'x', cooling: [{coolant: 'IPA', n_channels: 24}]};
           const t = s => { const r = S.computeState({cfg: c, t1: {limits: [], circuits: []}, t2: {summary: Object.assign({T_wg_max: 900}, s), limits: []}, valid: {ok: true}, stale1: false, stale2: false}); const k = r.stages.cooling; return [k.status, k.why || k.reason || k.text || JSON.stringify(k)]; };
-          console.log(JSON.stringify([t({}), t({boil_chf_margin_min: 1, boil_not_checked_stations: 5}), t({boil_chf_margin_min: 1.5, boil_not_checked_stations: 5})]));"""
+          console.log(JSON.stringify([t({}), t({boil_chf_margin_min: 1, boil_not_checked_stations: 5}), t({boil_chf_margin_min: 1.5, boil_not_checked_stations: 5}), t({chf_margin_min: 1.04}), t({chf_margin_min: 0.9})]));"""
         r = subprocess.run([shutil.which("node"), "-e", code, str(ROOT / "bsep_sim/web/cae/js/state.js")], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, r.stderr[:500]
-        plain, dry, open_ = json.loads(r.stdout)
+        plain, dry, open_, close, screen = json.loads(r.stdout)
+        assert close[0] == "warn" and "only 1.04" in close[1] and screen[0] == "fail" and "dries out" in screen[1]
         assert dry[0] == "fail" and "dries out" in dry[1] and open_[0] == "warn" and "Boiling not checked at 5" in open_[1] and "oiling" not in plain[1]
         r = subprocess.run([shutil.which("node"), "--check", str(ROOT / "bsep_sim/web/cae/js/opts.js")], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, r.stderr[:300]

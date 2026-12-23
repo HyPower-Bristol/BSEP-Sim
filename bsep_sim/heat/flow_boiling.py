@@ -12,7 +12,7 @@ Critical flux  ethanol and IPA: Meyer 1998 (heat/boiling.py). Water: the modifie
 Limit          the boiling floor takes up no more than the critical heat flux, or the single-phase flux where that is higher already. A real wall past it is hotter still.
 Channel        only the floor of the channel boils. The ribs are colder than the floor and keep the single-phase coefficient, which is the safe side.
 
-Compared with water in a heated tube (docs/verification/coolant-boiling.md). UNVALIDATED for every other coolant."""
+Compared with water in a heated tube and two runs of ethanol (docs/verification/coolant-boiling.md). UNVALIDATED for every other coolant and for channels."""
 from __future__ import annotations
 
 import functools
@@ -20,7 +20,7 @@ import math
 
 PR_RANGE = (0.001, 0.9)          # reduced pressure of the pool boiling part, as in heat/soakback.py
 # what the comparison with water covers: Papell 1963, Table I, the runs with a wall above the boiling point (docs/verification/coolant-boiling.md)
-TESTED = dict(p=(2.55e5, 12.53e5), V=(1.12, 3.30), q=(0.98e6, 2.62e6), sub=(86.0, 146.0))
+TESTED = dict(p=(2.55e5, 12.53e5), V=(1.12, 3.30), q=(0.98e6, 2.62e6), sub=(86.0, 146.0), re=(12.6e3, 38.5e3), over=(0.0, 41.0))
 BOILING_COOLANTS = ("IPA", "ETHANOL", "WATER")          # those with a critical heat flux
 
 
@@ -87,7 +87,7 @@ def t_sat(coolant, p):
 
 
 class FlowBoiling:
-    """Coolant side for heat.regen.march: the call gives the single-phase coefficient, floor_gain the factor on it at the floor of the channel."""
+    """Coolant side for heat.regen.march: the call gives the single-phase coefficient, floor_gain the factor on it at the floor of the channel that comes from boiling."""
 
     def __init__(self, coolant):
         if coolant not in BOILING_COOLANTS:
@@ -98,15 +98,18 @@ class FlowBoiling:
         from bsep_sim.heat.regen import h_dittus_boelter
         return h_dittus_boelter(ctx)
 
-    def floor_gain(self, ctx):
+    def floor_gain(self, ctx, psi=1.0):
+        """psi: factor of a curved channel on the single-phase coefficient of the floor. It acts on the convection part of the heat flux, and the critical heat flux limits
+        the sum, so the floor never takes more than that because of the bend."""
         T_s, T_w, T_b = t_sat(self.coolant, ctx["p"]), ctx["wall"].T, ctx["bulk"].T
         if T_s is None or T_w <= T_s or T_b >= T_s:
             return 1.0
         pc, mw = fluid(self.coolant)
-        single = self(ctx) * (T_w - T_b)
+        h_l = psi * self(ctx)
+        single = h_l * (T_w - T_b)
         b, G = ctx["bulk"], ctx["Re"] * ctx["bulk"].mu / ctx["Dh"]
         chf, _ = critical_flux(self.coolant, ctx["p"], G / b.rho, T_b, T_s, G, ctx["Re"], b)
-        return max(min(heat_flux(self(ctx), ctx["Re"], ctx["p"] / pc, mw, T_w, T_b, T_s), chf), single) / single
+        return max(min(heat_flux(h_l, ctx["Re"], ctx["p"] / pc, mw, T_w, T_b, T_s), chf), single) / single
 
 
 @functools.lru_cache(maxsize=4096)
@@ -116,7 +119,7 @@ def _h_fg_water(p):
 
 
 def chf_tong(p, G, re, h_fg, cp, dT_sub):
-    """Critical heat flux of subcooled water, W/m2: G h_fg C / Re^0.5 with C = (0.216 + 0.0474 p[MPa]) psi, the modified Tong relation as printed in Meyer 1998 page 7."""
+    """Critical heat flux of subcooled water, W/m2: G h_fg C / Re^0.5 with C = (0.216 + 0.0474 p[MPa]) psi, the modified Tong relation as printed in Meyer 1998 page 10."""
     X = -cp * dT_sub / h_fg
     psi = 1.0 if X < -0.1 else 0.825 + 0.986 * X
     return G * h_fg * (0.216 + 0.0474 * p / 1e6) * psi / math.sqrt(re)
@@ -134,11 +137,12 @@ def critical_flux(coolant, p, V, T_b, T_s, G, re, bulk):
     return chf_tong(p, G, re, _h_fg_water(p), bulk.cp, T_s - T_b), ["the data range of the critical heat flux of water is not held"]
 
 
-def outside_the_tests(coolant, p, V, q, sub):
-    """What lies outside the compared water tests at one station, a list."""
-    out = [] if coolant == "WATER" else [f"the heat transfer was compared with water only, this coolant is {coolant}"]
+def outside_the_tests(coolant, p, V, q, sub, re, over):
+    """What lies outside the compared water tests at one station, a list. sub: boiling point less coolant temperature, over: wall temperature less boiling point, K."""
+    out = [] if coolant == "WATER" else ["the heat transfer was compared with water, and with two runs of ethanol only" if coolant == "ETHANOL" else f"the heat transfer was compared with water and ethanol, this coolant is {coolant}"]
     for v, (lo, hi), name, k, u in ((p, TESTED["p"], "pressure", 1e-5, "bar"), (V, TESTED["V"], "speed", 1.0, "m/s"), (q, TESTED["q"], "heat flux", 1e-6, "MW/m2"),
-                                (sub, TESTED["sub"], "boiling point less coolant temperature", 1.0, "K")):
+                                (sub, TESTED["sub"], "boiling point less coolant temperature", 1.0, "K"), (re, TESTED["re"], "Reynolds number", 1.0, ""),
+                                (over, TESTED["over"], "wall temperature above the boiling point", 1.0, "K")):
         if not lo <= v <= hi:
-            out.append(f"the {name} is outside {lo * k:.3g} to {hi * k:.3g} {u}")
+            out.append(f"the {name} is outside {lo * k:.3g} to {hi * k:.3g} {u}".rstrip() if u else f"the {name} is outside {lo:.0f} to {hi:.0f}")
     return out
