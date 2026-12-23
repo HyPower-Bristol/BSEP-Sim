@@ -15,14 +15,22 @@ This stage flies a rocket with the engine you designed. It is optional and start
 <figcaption>The Vehicle stage after flying the example vehicle with the demo engine.</figcaption>
 </figure>
 
+| Branch | Use it to |
+|---|---|
+| :app-vehicle_body: | enter the airframe, masses, tanks and launch, or read them from a file |
+| :app-flight: | fly it, and read apogee, speeds and static margin |
+| :app-vehicle_engine: | choose how the engine burns, and size the tanks for it |
+| :app-vehicle_limits: | compare the flight with your own limits |
+| :app-apogee: | search for the engine that flies highest |
+
 ## Fly a design
 
 1. Press **Switch the vehicle on**. The stage loads an example vehicle with made-up masses.
-2. Under **Engine and tanks**, set **Thrust** to **Design point held**. Thrust, flow, mixture ratio and exit area then come from the other stages. Tick **Size the tanks for this burn** as well, or the tanks keep the size in the vehicle table. **Start and shutdown** and **Throttled** follow the engine through a changing burn.
+2. Under :app-vehicle_engine:, set **Thrust** to **Design point held**. Thrust, flow, mixture ratio and exit area then come from the other stages. Tick **Size the tanks for this burn** as well, or the tanks keep the size in the vehicle table. **Start and shutdown** and **Throttled** follow the engine through a changing burn.
 3. Change the airframe to yours.
 4. Press **Fly**. The answer takes about 15 seconds.
 
-The inputs of the vehicle are in the column on the right. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
+The inputs of the vehicle are in the column on the right. After a flight the picture shows the centre of gravity at lift-off and the centre of pressure behind it. The flutter check reads **not checked** until you enter the **Fin shear modulus**.
 
 ## The vehicle
 
@@ -50,7 +58,7 @@ Lower stages, parachutes and your own limits can be added to the vehicle. Each l
 
 ## The engine that flies highest
 
-**Highest apogee** searches the mixture ratio, chamber pressure and area ratio with the tanks and airframe held. Fill in **Tank wall stress over density** as well, the stress that you allow in the tank wall divided by the density of its metal. Without it a tank costs no mass at higher pressure, and the chamber pressure runs to the end of its range. See [how it is worked out](../models/flight.md#engine-for-the-highest-apogee).
+:app-apogee: searches the mixture ratio, chamber pressure and area ratio with the tanks and airframe held. Fill in **Tank wall stress over density** as well, the stress that you allow in the tank wall divided by the density of its metal. Without it a tank costs no mass at higher pressure, and the chamber pressure runs to the end of its range. See [how it is worked out](../models/flight.md#engine-for-the-highest-apogee).
 
 ## Results
 

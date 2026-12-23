@@ -93,7 +93,7 @@ The gas leaves at 0.54 bar, well below the air outside, so the nozzle is too lar
 
 ## 6. Save it and repair the shutdown
 
-Use :app-save:. The window offers the name `my_engine_copy`. Change it to `my_engine`, so that the commands below find the file `designs/my_engine.yaml`.
+Use :app-save: and keep the name `my_engine`. The file is `designs/my_engine.yaml`.
 
 Two things can only be changed in the file. Open it in a text editor. Both lines are already there with other values.
 

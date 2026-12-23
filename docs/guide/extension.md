@@ -13,7 +13,7 @@ This stage bolts a longer nozzle onto the finished engine. The chamber, throat, 
 
 ## Add an extension
 
-1. Switch the stage on. It takes the chamber pressure and mixture ratio of the design.
+1. Press **Add an extension**. The stage takes the chamber pressure and mixture ratio of the design. The design needs a cooling jacket.
 2. Say how far to extend: to an area ratio, an exit pressure or a length.
 3. Choose the contour, the wall material and its thickness, and how the wall is cooled.
 4. Press **Evaluate** and read the checks.
@@ -22,11 +22,12 @@ Cut-backs and swaps are on the [Nozzle stage](nozzle.md), because they change th
 
 ## Read the result
 
-| Card | What to look for |
+| Branch | What to look for |
 |---|---|
-| Thrust and separation | the altitude above which the extension pays, and whether it flows full on the ground |
-| Wall temperature | the hottest wall against the limit of the material |
-| Strength, buckling and joint | strength, buckling, bolts and seal, each with a margin |
+| :app-ext_shape: | area ratio, added length and mass, and the change of thrust |
+| :app-ext_thrust: | the altitude above which the extension pays, and whether it flows full on the ground |
+| :app-ext_wall: | the hottest wall against the limit of the material |
+| :app-ext_joint: | strength, buckling, bolts and seal, each with a margin |
 
 <figure markdown>
 ![The cards of the Nozzle extension stage after a run, with a failed temperature check](../img/app/extension.webp)
