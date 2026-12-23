@@ -1190,8 +1190,11 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
     hw, S = ctx.hw, ctx.S
     prev = None
     res = None
-    retries = 0
-    for it in range(3 * max_iter):
+    retries = backs = 0
+    # A denser fuel at the injector needs less pressure in the jacket, and then leaves it lighter. Where that is steep (hot IPA near its critical point) the passes swing. The answer
+    # then lies between a density that came back higher and one that came back lower or let the jacket boil, and the range between them is halved
+    low = high = last = boils = None
+    for it in range(4 * max_iter):
         pc, mf, mo = ctx.algebra()
         of = mo / mf
         ctx.rho_ox = ctx.rho_o(pc + (orifice_dp(ctx.cda_ox, ctx.rho_o(1.2 * pc), mo) if ctx.cda_ox else 0.2 * pc))
@@ -1212,7 +1215,14 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
         dp_orif = orifice_dp(ctx.orif_f, ctx.jm["rho"], mf) if ctx.orif_f and S.p_jacket_out is None else 0.0
         try:
             res = ctx.march(pc, of, mf, mo, dp_inj_f, dp_orif, True)
-        except (ValueError, RuntimeError):
+        except (ValueError, RuntimeError) as e:
+            if last is not None and not ctx.direct and S.p_jacket_out is None and backs < 12:
+                high, backs, boils = ctx.jm["rho"], backs + 1, e
+                low = low if low is not None and low < high else min(last, 0.98 * high)
+                if high - low < 1e-3 * high:
+                    raise
+                ctx.jm["rho"] = 0.5 * (low + high)
+                continue
             # first pass only: the fuel-density guess (design outlet state) can be far from a hot low-Pc outlet and give
             # a jacket outlet pressure that is too low; retry with lighter fuel before calling the point infeasible
             guesses = (0.3, 0.22, 0.4, 0.15)
@@ -1238,13 +1248,20 @@ def _solve(ctx: _Ctx, pred: FirePrediction, startup, fast, max_iter):
         state = np.array([pc, mf, mo, new["rho"], new["dp0"]])
         done = prev is not None and np.all(np.abs(state - prev) <= 2e-4 * np.abs(prev) + [1.0, 1e-7, 1e-7, 0.3, 3e3])
         change = math.inf if prev is None else max(abs(a - b) / abs(b) for a, b in zip(state, prev) if b)
-        if not done and it >= max_iter - 1:                 # it swings: go on from the middle of the last two
-            new.update({k: 0.5 * (new[k] + ctx.jm[k]) for k in ("rho", "dp0")})
+        last, got = ctx.jm["rho"], new["rho"]
+        done = done and abs(got - last) <= 1e-3 * got + 0.3
+        if not done and (backs or it >= max_iter - 1) and not ctx.direct:
+            low, high = (last, high) if got > last else (low, last)
+            if low is not None and high is not None and low >= high:          # the other values have moved since: start again
+                low = high = None
+            new["rho"] = 0.5 * (last + got) if low is None or high is None else 0.5 * (low + high)
         ctx.jm = new
         prev = state
         if done:
             break
     else:
+        if boils is not None:                               # no density between the last that solves and the first that boils fits
+            raise boils
         raise Infeasible(f"the balance did not settle in {it + 1} passes (last change {change:.2g} of the value), so no result is given")
     if ctx.direct:
         thin = 1.0 - density(ctx.fuel_name, S.fuel_T, pc) / ctx.jm["rho"]
