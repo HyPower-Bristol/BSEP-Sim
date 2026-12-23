@@ -202,7 +202,8 @@
   C.studyMsg = node => (S.pageMsg && S.pageMsg.node === node ? S.pageMsg.t : '');
   C.studyCancel = node => { const r = C.studyOf(node); if (r) cancelRun(r); };
   C.studyLimits = () => limitsNow(); C.studyLabel = n => mlabel(n); C.studyValue = (n, v) => mval(n, v); C.studyMetrics = () => { if (!A.metrics) loadMetrics(); return metricsList(); };
-  C.studySize = () => ({ now: S.size, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, z.de[0] * z.de[1]])) }); C.studySetSize = v => { S.size = v; };
+  /* the designs a search works out: population x inputs for the start and each round, and the check of each round. The time is that of the last runs here */
+  C.studySize = n => { const r = +(localStorage.getItem('bsepCaeDesignS') || 1.5), k_ = z => (z.de[0] * n + 1) * (z.de[1] + 1); return { now: S.size, rate: r, designs: Object.fromEntries(Object.entries(SIZE).map(([k, z]) => [k, k_(z)])) }; }; C.studySetSize = v => { S.size = v; };
   C.studyView = (host, run, head) => { const v = resultView(run); host.innerHTML = (head || '') + v.html; wireRes(host, run); if (v.after) setTimeout(v.after, 0); };
   C.setChip = (stage, k, state, o) => {      /* one click from a page: 'fixed', 'range' or 'limit' for one input, with the span given or the usual one */
     const r = (C.ROWS[stage] || []).find(x => x.k === k || x.core === k); if (!r) return false; const key = rowKey(r), old = A.vars[key]; if (state === 'fixed') { delete A.vars[key]; return true; } if (state === 'range' && !C.canRange(r)) return false;
@@ -222,7 +223,7 @@
   };
   const runOpt = async (run, vars, method) => {
     run.task = 'optimise'; startJob(run);
-    const r = await engine.run('optimise', { spec: specFor(vars, method === 'pareto' ? 'nsga2' : 'de', method === 'pareto' ? S.goals : S.goals.slice(0, 1)) }); run.result = { kind: 'opt', r, vars }; S.dsel = r.best_id != null ? r.best_id : (r.pareto_ids[0] != null ? r.pareto_ids[0] : null); finish(run, 'Completed');
+    const r = await engine.run('optimise', { spec: specFor(vars, method === 'pareto' ? 'nsga2' : 'de', method === 'pareto' ? S.goals : S.goals.slice(0, 1)) }); run.result = { kind: 'opt', r, vars }; if (r.info && r.info.n_designs > 5 && r.info.elapsed_s > 0) try { localStorage.setItem('bsepCaeDesignS', (r.info.elapsed_s / r.info.n_designs).toFixed(3)); } catch (e) { /* private window */ } S.dsel = r.best_id != null ? r.best_id : (r.pareto_ids[0] != null ? r.pareto_ids[0] : null); finish(run, 'Completed');
   };
   const matChoices = vars => { const v = vars.find(x => x.path === 'liner' && x.choice); const all = (A.materials || []).filter(m => m.thermal_complete).map(m => m.name); return v && v.choice.length ? v.choice.filter(n => all.includes(n)) : all; };
   const runBest = async (run, vars) => {

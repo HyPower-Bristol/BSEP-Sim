@@ -11,9 +11,9 @@
   const { q, H, A, GL } = C, ST = C.STATE;
   const V = (rows, secs, side, wiki, field, ck) => ({ rows: rows ? rows.split(' ') : [], secs: secs ? secs.split(' ') : [], side, wiki, field: field || '', ck: !!ck });
   const VIEW = C.BRANCH_VIEW = {
-    '1.1': V('fuel ox', '', false, [['perf', 'Performance'], ['prop-cards', 'Propellant data']], 'gas_t'),
+    '1.1': V('fuel ox oT', '', false, [['perf', 'Performance'], ['prop-cards', 'Propellant data']], 'gas_t'),
     '1.1/fuel': V('fuel fT', 'sec-fuel', false, [['prop-cards', 'Propellant data'], ['coolant-props', 'Fluid properties']], 'gas_t'),
-    '1.1/ox': V('ox', 'sec-ox', false, [['prop-cards', 'Propellant data']], 'gas_t'),
+    '1.1/ox': V('ox oT', 'sec-ox', false, [['prop-cards', 'Propellant data']], 'gas_t'),
     '1.1/pairs': V('fuel ox', 'sec-pairs', false, [['prop-compare', 'Comparing pairs']], 'gas_t'),
     '1.2': V('thrust pc of eta dt md', 'sec-point', true, [['perf', 'Performance'], ['delivered', 'Delivered values']], 'mach'),
     '1.3': V('fuel ox pc of', 'sec-gas', false, [['perf', 'Gas properties']], 'gas_t'),
@@ -176,7 +176,7 @@
   /* a table with a way into each branch or part, its value and its state */
   const table = (l, head, rp, add) => {
     const h2 = '<div class="cap"><span class="wk" style="cursor:default">' + H(head) + '</span></div><div class="cbd"><table class="dt"><tbody>' + l.map(x => { const [st, w] = C.branchState(x.id), m = C.brOf(x.id), pt = ST.partsOf(x), key = m.key && !C.noResult(x.id) ? m.key() : ''; return '<tr class="pick" data-brgo="' + rp + H(x.id) + '" tabindex="0"><td><b>' + H(title(x)) + '</b></td><td>' + H(m.about ? m.about() : pt.length && m.list !== false ? pt.map(y => y.label).join(', ') : m.act ? m.act.label : '') + '</td><td class="n">' + H(key) + '</td><td class="brst">' + (st && st !== 'idle' ? GL[st] + '<span>' + H((w || ST.WORD[st] || '').split('\n')[0]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + (add ? '<div class="act"><button class="bt sm" data-bradd="' + add[0] + '">' + H(add[1]) + '</button></div>' : '') + '</div>';
-    let ov = q('#brparts'); if (!ov) { ov = document.createElement('div'); ov.id = 'brparts'; ov.className = 'xyt'; } if (ov.nextElementSibling !== q('#body')) q('#content').insertBefore(ov, q('#body')); if (ov._h !== h2) { ov._h = h2; C.keepFocus(ov, () => { ov.innerHTML = h2; }); }
+    let ov = q('#brparts'); if (!ov) { ov = document.createElement('div'); ov.id = 'brparts'; ov.className = 'xyt'; } const under = !rp && C.here() === A.stage && !q('#top').classList.contains('one') && innerWidth > 760 ? q('#top .topl') : null; if (under) { if (ov.parentElement !== under) under.appendChild(ov); } else if (ov.nextElementSibling !== q('#body')) q('#content').insertBefore(ov, q('#body')); if (ov._h !== h2) { ov._h = h2; C.keepFocus(ov, () => { ov.innerHTML = h2; }); }
   };
   /* the line over the page: where this is, the way back, the main action, the wiki pages of the topic. Below the page: the branch before and the next one */
   const bar = k => {
@@ -189,7 +189,7 @@
     const all = order(k.id), i = all.findIndex(x => x.id === k.id), pv = all[i - 1], nx = all[i + 1], f = (pv ? '<button class="bt" data-brgo="' + rp + pv.id + '">\u2039 ' + H(title(pv)) + '</button>' : '<span></span>') + (nx ? '<button class="bt def" data-brgo="' + rp + nx.id + '">Next: ' + H(title(nx)) + ' \u203a</button>' : '');
     let e2 = foot; if (!e2) { e2 = document.createElement('div'); e2.id = 'brfoot'; e2.className = 'brfoot'; } if (q('#content').lastElementChild !== e2) q('#content').appendChild(e2); if (e2._h !== f) { e2._h = f; e2.innerHTML = f; }
   };
-  document.addEventListener('click', e => { const bt = e.target.closest('button'), b0 = e.target.closest('[data-brgo]'), b = bt && b0 && bt !== b0 && b0.contains(bt) ? null : b0, a = e.target.closest('[data-bradd]'); if (b) { if (!/^r:/.test(b.dataset.brgo) && A.tab !== 'model') A.tab = 'model'; C.selectNode(b.dataset.brgo); } else if (a) { C.BR[a.dataset.bradd].add.run(); C.renderTree(); } });
+  document.addEventListener('click', e => { const bt = e.target.closest('button'), b0 = e.target.closest('[data-brgo]'), b = bt && b0 && bt !== b0 && b0.contains(bt) ? null : b0, a = e.target.closest('[data-bradd]'); if (b) { if (!/^r:/.test(b.dataset.brgo) && A.tab !== 'model') A.tab = 'model'; C.selectNode(b.dataset.brgo); const t = q('#brbar b') || q('#chead'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); } } else if (a) { C.BR[a.dataset.bradd].add.run(); C.renderTree(); } });
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr[data-brgo]')) { e.preventDefault(); C.selectNode(e.target.dataset.brgo); } });
 
   /* ---- the state of a branch in the tree: [state, why]. A reason of the stage belongs to the branches that hold its input or its topic ---- */
@@ -217,6 +217,8 @@
     if (all.length) return [bad.length ? 'fail' : 'warn', all.map(r => r.text).join('\n')];
     return v && v.ck && ['pass', 'warn', 'fail'].includes(sg.status) ? ['pass', 'Within the limits that are set'] : [null, ''];
   };
+  /* a stage in the tree is as bad as the worst of its branches: a failed shutdown shows on 4 Cooling too */
+  C.stageShown = (g, sg) => { if (!['pass', 'warn'].includes(sg.status)) return [sg.status, sg.why || '']; for (const k of g.kids) for (const x of [k].concat(ST.partsOf(k))) { const [st, w] = one(x.id, ST.find(x.id)); if (st === 'fail') return ['fail', ST.num(x.id) + ' ' + x.label + ': ' + w]; } return [sg.status, sg.why || '']; };
   /* a stage that is off, or without its block, shows one card with the way in: the branch then shows the whole stage */
   const there = v => !v.secs.length || v.secs.some(x => { const e = q('#' + x); return e && !e.hidden; });
   /* a branch page holds only its own cards, so it opens at the top, with the menus in view */
@@ -257,6 +259,8 @@
     from = true; try { await C.openNode(id); } finally { from = false; }
   });
 
+  /* an edit can bring an input or take it away, such as the tank temperature of N2O */
+  const fi = C.fillInspector; C.fillInspector = (...a) => { const r = fi(...a), k = kid(); if (k && there(viewOf(k.id))) { const t = rules(A.stage, viewOf(k.id)); if (css.textContent !== t) css.textContent = t; } return r; };
   const rc = C.renderContent; C.renderContent = () => { C.branchField(); C.applyBranch(true); rc(); C.applyBranch(); sync(); };
   const rt = C.renderTree; C.renderTree = () => { rt(); if (kid() || wide()) C.branchBar(); };
 })(CAE);

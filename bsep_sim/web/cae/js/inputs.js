@@ -13,7 +13,7 @@
     combustion: [
       { k: 'thrust', lab: 'Thrust', core: 'thrust', wk: 'perf' }, { k: 'pc', lab: 'Chamber pressure, ' + SY.pc, core: 'pc', wk: 'perf', basis: 'abs' }, { k: 'of', lab: 'Mixture ratio, ' + SY.of, core: 'of', wk: 'perf' },
       { k: 'eta', lab: 'c* efficiency', path: 'operating.eta_cstar', kind: '', dp: 4, wk: 'perf', hint: 'assumed' }, { k: 'fuel', lab: 'Fuel', path: 'operating.fuel', type: 'choice', req: 1, wk: 'prop-cards' }, { k: 'ox', lab: 'Oxidiser', path: 'operating.oxidizer', type: 'choice', req: 1, wk: 'prop-cards' },
-      { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf' },
+      { k: 'fT', lab: 'Fuel inlet T', path: 'operating.fuel_T', kind: 'T', wk: 'perf' }, { k: 'oT', lab: 'Oxidiser tank T', path: 'operating.ox_T', kind: 'T', wk: 'n2o-feed', hide: () => (engine.cfg.operating || {}).oxidizer !== 'N2O' },
       { k: 'dt', lab: 'Throat diameter, ' + SY.Dt, core: 'd_t', wk: 'discharge' }, { k: 'md', lab: 'Mass flow, ' + SY.md, core: 'mdot', wk: 'perf' }],
     nozzle: [
       { k: 'eps', lab: 'Area ratio, exit / throat, ' + SY.eps, core: 'eps', wk: 'delivered' }, { k: 'pe', lab: 'Exit pressure, ' + sub_('p', 'e'), core: 'pe', wk: 'separation', basis: 'abs' }, { k: 'ls', lab: 'Characteristic length, ' + SY.Ls, path: 'chamber.l_star', kind: 'Lm', wk: 'contour', hide: () => isFile() },
@@ -57,6 +57,8 @@
   function shaped() { const c = ((engine.cfg || {}).cooling || [])[0] || {}; return !!(c.roof_overhang_deg || c.roof_overhang_points || c.roof_gable_deg || c.roughness_orientation); }
   C.roofShaped = shaped;
   function sub_(a, b) { return a + '<sub>' + b + '</sub>'; }
+  /* the oxidiser of the design by its name: N2O delivery on an N2O engine */
+  ['injector', 'feed'].forEach(st => OPTS[st].forEach(r => { if (/^LOx (?!post)/.test(r.lab)) { const t = r.lab.slice(3); Object.defineProperty(r, 'lab', { get: () => C.oxName() + t, enumerable: true, configurable: true }); } }));
   C.ROWS = OPTS;
 
   const val = r => { if (r.get) return r.get(); if (r.core) return coreVal(r.core); if (r.path) return cfgVal(r.path); if (r.multi) return cfgVal(r.multi[1]); return undefined; };

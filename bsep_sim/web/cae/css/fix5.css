@@ -110,3 +110,4 @@ table.dt tr.pick{cursor:pointer}
 .fecells{display:flex;gap:18px;padding:6px 8px;flex-wrap:wrap}.fecells canvas{max-width:100%;height:auto}
 #frzSt .brst{white-space:nowrap}#msHand td.tm-st,table.q.cad-c td.cad-st{padding-left:14px}
 #sec-pairs tr.prc td{padding-top:0;font-size:11px;color:#666;border-top:0}
+input.chv.bad{border:1px solid var(--crit);background:#fff4f4}.ferr{font-size:11px;white-space:normal}

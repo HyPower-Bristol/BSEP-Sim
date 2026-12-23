@@ -101,6 +101,7 @@ const CAE = window.CAE = {};
   /* the name of a held material in words: CuCrZr_LPBF_solution_aged_RT -> CuCrZr LPBF, solution aged, room temperature data */
   C.matName = n => { if (!n) return ''; const w = [[/solutionannealed/, 'solution annealed'], [/twostepaged/, 'two-step aged'], [/stressrelief(\d+)C/, 'stress relieved at $1 °C'], [/annealed(\d+)C/, 'annealed at $1 °C'], [/asbuilt/, 'as built'], [/direct_aged/, 'direct aged'], [/solution_aged/, 'solution aged'], [/_(\d+)deg/, ' at $1°'], [/_RT$/, ', room temperature data'], [/_SAA/, ', solution annealed and aged'], [/_HIP/, ', hot isostatic pressed'], [/wrought_Haynes$/, 'wrought, Haynes data']]; let t = String(n); w.forEach(([a, b]) => { t = t.replace(a, b); }); t = t.replace(/_/g, ' ').replace(/ ,/g, ','); return t.replace(/^(\w+) (LPBF|wrought) (?=\w)/, '$1 $2, '); };
   C.here = () => String(A.node || '').replace(/^r:/, '');      /* the branch on the screen, under Model or under Results */
+  C.oxName = () => { const x = ((typeof engine !== 'undefined' && engine.cfg && engine.cfg.operating) || {}).oxidizer || 'LOX'; return { LOX: 'LOx' }[x] || x; };
   C.branchLine = {}; C.brOf = id => C.BR[id] || (C.branchLine[String(id).split('/')[0]] && /\//.test(id) ? C.branchLine[String(id).split('/')[0]](id) : null) || {};
   C.BR = {}; C.branch = (id, o) => Object.assign(C.BR[id] = C.BR[id] || {}, o);
 

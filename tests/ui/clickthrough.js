@@ -363,7 +363,9 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
 
   /* every item of every menu, on each stage. Printing and opening another window are left out. */
   /* every branch and part of the model tree: it opens with its own content and address, an input of it moves a result, its main action does something, and no two pages are the same */
-  window.__branches = async stages => {
+  window.__branches = async (stages, engine_) => {
+    /* other engines than the demo: what a page takes for granted shows on them */
+    if (engine_) { const [preset, change] = { n2o: ['example_2kN_30bar_n2o_ipa'], methane: ['example_2kN_30bar_lox_methane'], lox_cooled: ['demo_3kN_40bar', { 'cooling.0.coolant': 'LOX', 'cooling.0.T_in': 90.17 }], uncooled: ['demo_3kN_40bar', 'uncooled'] }[engine_]; await CAE.openDesign('preset', preset); if (change === 'uncooled') { const c = JSON.parse(JSON.stringify(engine.cfg)); ['cooling', 'liner', 'structures', 'transient'].forEach(k => delete c[k]); engine.load(c, engine.src); } else if (change) engine.edit(change); await settle(); for (let i = 0; i < 200 && !(engine.ready2() || engine.s.serverError || change === 'uncooled'); i++) await sleep(100); }
     const ST = CAE.STATE, el = s => document.querySelector(s), seen = [], pages = {}, base = JSON.stringify(engine.cfg), src = engine.src, busy = () => Object.values(CAE.A.tk).some(t => t && t.busy) || CAE.study.runs.some(r => r.status === 'Running') || !!(CAE.A.win && CAE.A.win.busy);
     const wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await sleep(100); return f(); }, quiet = async s => { await settle(); await sleep(250); const ok = await wait(() => !busy(), s || 150); await sleep(350); return ok; };
     const body = () => { const c = el('#body').cloneNode(true), vis = [...el('#body').querySelectorAll('*')], cp = [...c.querySelectorAll('*')]; vis.forEach((v, i) => { if (v.matches('.xyt,.panelbox') && !v.offsetParent) cp[i].dataset.gone = '1'; }); c.querySelectorAll('[data-gone]').forEach(x => x.remove()); const p = el('#brparts'); return (c.innerHTML + (p ? p.innerHTML : '')).replace(/\s+/g, ' '); };

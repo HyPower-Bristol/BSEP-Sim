@@ -26,10 +26,10 @@
     const f = TM.f, o = { burn: f.burn, fuel_T: f.fuelT, p_amb: f.pamb };
     const need = (v, n) => { if (!(isNum(v) && v > 0)) throw new Error(n + ' must be a number above zero.'); return v; };
     if (f.mode === 'c') { o.pc = need(f.pc, 'Chamber pressure'); o.of = need(f.of, 'O/F'); }
-    else if (f.mode === 'b') { o.p_fuel_delivery = need(f.pf, 'Fuel delivery pressure'); o.p_ox_delivery = need(f.po, 'LOx delivery pressure'); }
-    else { const t = engine.s.t1; o.mdot_fuel = need(f.mf != null ? f.mf : t && t.perf.mdot_fuel, 'Fuel flow'); o.mdot_ox = need(f.mo != null ? f.mo : t && t.perf.mdot_ox, 'LOx flow'); }
+    else if (f.mode === 'b') { o.p_fuel_delivery = need(f.pf, 'Fuel delivery pressure'); o.p_ox_delivery = need(f.po, C.oxName() + ' delivery pressure'); }
+    else { const t = engine.s.t1; o.mdot_fuel = need(f.mf != null ? f.mf : t && t.perf.mdot_fuel, 'Fuel flow'); o.mdot_ox = need(f.mo != null ? f.mo : t && t.perf.mdot_ox, C.oxName() + ' flow'); }
     need(f.burn, 'Burn time'); need(f.fuelT, 'Fuel temperature'); need(f.pamb, 'Ambient pressure');
-    if (f.oxT) o.ox_T = need(f.oxT, 'LOx temperature');
+    if (f.oxT) o.ox_T = need(f.oxT, C.oxName() + ' temperature');
     const ap = calApplied(); const eta = parseEta(f.eta); if (eta != null) o.eta_cstar = eta; else if (ap.eta_cstar) o.eta_cstar = ap.eta_cstar.value;
     if (isNum(f.hf)) o.heat_factor = need(f.hf, 'Heat-load factor'); else if (ap.heat_factor) o.heat_factor = ap.heat_factor.value;
     if (f.cf != null) { if (!(f.cf > 0 && f.cf <= 1)) throw new Error('Coolant fraction is above 0 and at most 1.'); o.coolant_fraction = f.cf; }
@@ -44,9 +44,9 @@
     const m1 = engine.s.t1;
     const r = [{ id: 'f.mode', lab: 'Give two of', wk: 'balance', sel: [['c', 'p_c and O/F'], ['b', 'Delivery pressures'], ['f', 'Flows']], get: () => f.mode, set: v => { f.mode = v; }, after: () => TM.nodes.T1.fillIn() }];
     if (f.mode === 'c') r.push(S('pc', SY.pc, 'P', { wk: 'balance', dp: 5, basis: 'abs' }), S('of', SY.of, '', { wk: 'balance' }));
-    else if (f.mode === 'b') r.push(S('pf', 'Fuel delivery', 'P', { wk: 'balance', basis: 'abs' }), S('po', 'LOx delivery', 'P', { wk: 'balance', basis: 'abs' }));
+    else if (f.mode === 'b') r.push(S('pf', 'Fuel delivery', 'P', { wk: 'balance', basis: 'abs' }), S('po', C.oxName() + ' delivery', 'P', { wk: 'balance', basis: 'abs' }));
     else r.push(S('mf', SY.md + ' fuel', 'M', { wk: 'balance', get: () => (f.mf != null ? f.mf : m1 && m1.perf.mdot_fuel), dp: 5 }), S('mo', SY.md + ' LOx', 'M', { wk: 'balance', get: () => (f.mo != null ? f.mo : m1 && m1.perf.mdot_ox), dp: 5 }));
-    r.push(S('burn', 'Burn time', '', { unit: 's', dp: 4, wk: 'test-plan' }), S('fuelT', 'Fuel inlet T', 'T', { wk: 'balance' }), S('oxT', 'LOx inlet T', 'T', { opt: true, ph: kd('T', 90.17, 2), wk: 'balance' }),
+    r.push(S('burn', 'Burn time', '', { unit: 's', dp: 4, wk: 'test-plan' }), S('fuelT', 'Fuel inlet T', 'T', { wk: 'balance' }), S('oxT', C.oxName() + ' inlet T', 'T', { opt: true, ph: kd('T', 90.17, 2), wk: 'balance' }),
       S('pamb', 'Ambient p', 'P', { wk: 'balance', basis: 'abs' }),
       { id: 'f.eta', lab: 'c* efficiency', wk: 'perf', text_in: true, get: () => f.eta, set: v => { f.eta = v; }, opt: true, ph: tagFor('eta_cstar') ? 'inferred ' + sig(calApplied().eta_cstar.value, 4) : 'design', tag: tagFor('eta_cstar'), unit: '', rowcls: '' },
       S('cf', 'Coolant fraction', '', { opt: true, ph: '1', wk: 'balance' }), S('hf', 'Heat-load factor', '', { opt: true, ph: tagFor('heat_factor') ? 'inferred ' + sig(calApplied().heat_factor.value, 3) : '1', tag: tagFor('heat_factor'), wk: 'heat-load' }),
@@ -77,7 +77,7 @@
       q('#t1Fire').innerHTML = '<div class="tm-verd">' + GL[gs] + '<b>' + word + '</b><span>' + H(d.infeasible || '') + '</span></div>' + (d.status === 'infeasible' ? '' :
         TM.ro('Performance', [[SY.pc, kd('P', pf.pc_bar * 1e5, 2), ku('P') + '(abs)', 'perf', 'solve'], [SY.of, fmt(pf.of, 3), '', 'perf', 'solve'], ['Thrust, sea level', fmt(pf.thrust, 0), 'N', 'perf', 'solve'], [SY.isp + ', sea level', fmt(pf.isp_sl, 1), 's', 'delivered', 'solve'], [SY.md + ' fuel', fmt(pf.mdot_fuel, 4), 'kg/s', 'perf', 'solve'], [SY.md + ' LOx', fmt(pf.mdot_ox, 4), 'kg/s', 'perf', 'solve'], [SY.cs + ' delivered', fmt(pf.cstar, 0), 'm/s', 'perf', 'solve']])
         + '<div class="hint">' + SY.isp + ' is the delivered value (' + H(pf.isp_basis || '') + ') at c* efficiency ' + eta + '. ' + H(pv.eta_cstar || '') + '. Ideal thrust at this point ' + C.forceT(pf.thrust_ideal_1d, 0) + '.</div>'
-        + TM.ro('Stand pressures and wall', [['Fuel needed at the stand', kd('P', fd.p_fuel_gauge_bar * 1e5, 1), ku('P') + '(g)', 'feed', 'solve'], ['LOx needed at the stand', kd('P', fd.p_ox_gauge_bar * 1e5, 1), ku('P') + '(g)', 'feed', 'solve'], ['Spare fuel pressure', kd('P', fd.p_fuel_margin || 0, 2), ku('P'), 'feed', 'solve'], ['Spare LOx pressure', kd('P', fd.p_ox_margin || 0, 2), ku('P'), 'feed', 'solve'], ['Jacket ' + SY.dp, kd('P', fd.dp_jacket || 0, 2), ku('P'), 'feed', 'solve'], ['Peak hot wall', kd('T', th.T_wg_max, 0), ku('T'), 'wall-limit', 'solve'], ['Coolant outlet', kd('T', co.T_out, 0), ku('T'), 'coolant-props', 'solve']])
+        + TM.ro('Stand pressures and wall', [['Fuel needed at the stand', kd('P', fd.p_fuel_gauge_bar * 1e5, 1), ku('P') + '(g)', 'feed', 'solve'], [C.oxName() + ' needed at the stand', kd('P', fd.p_ox_gauge_bar * 1e5, 1), ku('P') + '(g)', 'feed', 'solve'], ['Spare fuel pressure', kd('P', fd.p_fuel_margin || 0, 2), ku('P'), 'feed', 'solve'], ['Spare LOx pressure', kd('P', fd.p_ox_margin || 0, 2), ku('P'), 'feed', 'solve'], ['Jacket ' + SY.dp, kd('P', fd.dp_jacket || 0, 2), ku('P'), 'feed', 'solve'], ['Peak hot wall', kd('T', th.T_wg_max, 0), ku('T'), 'wall-limit', 'solve'], ['Coolant outlet', kd('T', co.T_out, 0), ku('T'), 'coolant-props', 'solve']])
         + '<div class="hint">' + H(co.state || '') + '. Burn available from the tanks ' + dg((d.propellant || {}).burn_available_s, 1) + ' s; fuel used ' + dg((d.propellant || {}).fuel_used_kg, 2) + ' kg, LOx ' + dg((d.propellant || {}).ox_used_kg, 2) + ' kg. Tank pressure drift during the burn is not modelled.</div>'
         + '<ul class="tm-flags">' + (d.flags || []).map(x => '<li>' + H(C.noteText(x)) + '</li>').join('') + '</ul>');
       const kk = c => (c.unit === 'K' ? 'T' : c.unit === 'Pa' ? 'P' : ''), fv = (c, v) => (v == null ? '-' : kk(c) ? kd(kk(c), v, 1) + ' ' + ku(kk(c)) : C.conv(c.unit) ? C.valueText(v, 3, c.unit) : fmt(v, dig(v)) + (c.unit && c.unit !== '-' ? ' ' + H(c.unit) : ''));
@@ -92,7 +92,7 @@
       add(SY.isp + ' = F / (' + SY.md + ' g<sub>0</sub>)', pf.isp_sl, pf.thrust / (pf.mdot_total * G0), 's', 2);
       add('Fuel flow = ' + SY.md + ' / (1 + O/F)', pf.mdot_fuel, mdot / (1 + pf.of), 'kg/s', 4);
       if (isNum(fd.p_fuel_required)) add('Fuel pressure = ' + SY.pc + ' + Δp<sub>inj</sub> + Δp<sub>jacket</sub> + Δp<sub>lines</sub>', fd.p_fuel_required / 1e5, (pf.pc + (d.injector || {}).dp_fuel + fd.dp_jacket + fd.dp_lines_fuel) / 1e5, 'bar(abs)', 3);
-      if (isNum(fd.p_ox_required)) add('LOx pressure = ' + SY.pc + ' + Δp<sub>inj</sub> + lines', fd.p_ox_required / 1e5, (pf.pc + (d.injector || {}).dp_ox + (fd.dp_lines_ox || 0)) / 1e5, 'bar(abs)', 3);
+      if (isNum(fd.p_ox_required)) add(C.oxName() + ' pressure = ' + SY.pc + ' + Δp<sub>inj</sub> + lines', fd.p_ox_required / 1e5, (pf.pc + (d.injector || {}).dp_ox + (fd.dp_lines_ox || 0)) / 1e5, 'bar(abs)', 3);
       q('#t1Hand').innerHTML = '<table class="q tm-chk"><tr class="gh"><th>Relation</th><th style="text-align:right">Simulation</th><th style="text-align:right">By hand</th><th>Difference</th></tr>' + hc.map(r => { const dv = Math.abs(r[2]) > 0 ? (r[1] / r[2] - 1) * 100 : 0, ok = Math.abs(dv) < 0.5; return '<tr><td class="sy">' + wk('balance', r[0]) + '</td><td class="v"><b>' + fmt(r[1], r[4]) + '</b><u>' + r[3] + '</u></td><td class="v"><b>' + fmt(r[2], r[4]) + '</b><u>' + r[3] + '</u></td><td class="tm-st">' + (ok ? GL.pass : GL.warn) + '<span>' + (dv >= 0 ? '+' : '') + fmt(dv, 2) + ' %</span></td></tr>'; }).join('') + '</table><div class="hint">Every relation uses numbers printed in the result above. A difference under 0.5 % means the simulation and the hand formula agree.</div>';
       this.swapUpdate();
     },
