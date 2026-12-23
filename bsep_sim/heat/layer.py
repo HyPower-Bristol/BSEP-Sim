@@ -6,7 +6,8 @@ Thickness      the turbulent integral model of gas_integral.py on the wall tempe
 Acceleration   K of NASA SP-8124 equation 4 (heat/laminar.py), and the largest K at or upstream of each place, because the layer keeps its history.
 Bands          measured over predicted heat flux of the same turbulent model on heated air (docs/models/heat-laminarisation.md), median of the stations in each band of K:
                1.13 below 3.3e-6, 0.96 up to 5e-6, 0.79 above. The first is the unsafe side. Nothing switches at one value, so the wall is never called laminar here.
-Wall           the layer starts at the injector face. Where no jacket gives a wall temperature the nearest cooled station's is assumed, and the layer is not drawn there.
+Wall           the layer starts at the injector face. Outside every jacket the wall temperature is assumed (nearest cooled station, or a straight line
+               between two jackets), and the layer is not drawn there.
 
 UNVALIDATED for combustion gas. The model has no laminar branch: in the upper bands the real layer is thinner than drawn."""
 from __future__ import annotations
@@ -41,9 +42,11 @@ def along(res, n=400):
     K = acceleration_parameter(b["x"], b["r"], u, b["rho_u"] / u, b["mu"])
     up = np.maximum.accumulate(np.maximum(K, 0.0))
     band = np.where((b["x"] > 0.0) | (up < K_DATA[0]) | (up > K_DATA[1]), 3, np.digitize(up, (K_LOW, K_HIGH)))
-    gap = 1.5 * np.max(np.diff(x))                                 # a wall further than this from any station has no temperature of its own
-    near = np.array([np.min(np.abs(x - v)) for v in b["x"]])
-    return dict(x=b["x"], r=b["r"], delta=b["delta"], delta_star=b["H"] * b["theta"], theta=b["theta"], re_theta=b["re_theta"], K=K, K_upstream=up, band=band, cooled=near <= gap)
+    cooled = np.zeros(len(b["x"]), bool)                           # a wall outside the span of every circuit has no temperature of its own
+    for c in res.circuits:
+        ends = [float(v) for leg in c["legs"] for v in (np.min(leg.x), np.max(leg.x))]
+        cooled |= (b["x"] >= min(ends) - 1e-6) & (b["x"] <= max(ends) + 1e-6)
+    return dict(x=b["x"], r=b["r"], delta=b["delta"], delta_star=b["H"] * b["theta"], theta=b["theta"], re_theta=b["re_theta"], K=K, K_upstream=up, band=band, cooled=cooled)
 
 
 def summary(d):
@@ -100,7 +103,7 @@ def run_cli(a, cfg):
     if s["re_theta_throat"] is not None:
         print(f"  displacement at the throat {mm(s['delta_star_throat'])}, Re_theta {s['re_theta_throat']:.0f} there")
     for x0, x1 in s["not_cooled"]:
-        print(f"  no jacket from x = {1e3 * x0:.0f} to {1e3 * x1:.0f} mm: the layer is not shown there, and the wall temperature of the nearest cooled station is assumed for what lies downstream")
+        print(f"  no jacket from x = {1e3 * x0:.0f} to {1e3 * x1:.0f} mm: the layer is not shown there, and its wall temperature is assumed for what lies downstream (nearest cooled station, or a straight line between two jackets)")
     print(f"  largest acceleration K = {s['K_max']:.1e} at x = {1e3 * s['x_K_max']:.1f} mm (SP-8124 equation 4)")
     print("  measured heat flux over this turbulent model on heated air, by the largest K upstream:")
     a0, a1 = s["x_above"]

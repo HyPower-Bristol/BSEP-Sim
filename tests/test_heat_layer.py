@@ -89,6 +89,21 @@ def test_a_wall_without_a_jacket_is_not_drawn():
     assert s["delta_max"] == d["delta"][d["cooled"] & (d["x"] <= 0)].max()
 
 
+def test_a_gap_between_two_circuits_is_not_drawn():
+    """The review case: circuit 1 ends at -80 mm and circuit 2 starts at -40 mm. The gap was taken as the station spacing, and the layer was drawn across it."""
+    c = config()
+    one, two = c.cooling[0], c.cooling[0].model_copy(deep=True)
+    one.x_to, two.x_from = -0.08, -0.04
+    c = c.model_copy(update=dict(cooling=[one, two]))
+    d = L.along(analysis.analyze(c))
+    s, x = L.summary(d), d["x"]
+    inside = (x > -0.08 + 1e-5) & (x < -0.04 - 1e-5)
+    assert inside.sum() > 50 and not d["cooled"][inside].any() and d["cooled"][(x < -0.0801) | (x > -0.0399)].all()
+    assert len(s["not_cooled"]) == 1 and s["not_cooled"][0] == pytest.approx((-0.08, -0.04), abs=1e-3)
+    two.x_from = -0.08                                                                # circuits that meet leave no gap
+    assert L.along(analysis.analyze(c))["cooled"].all()
+
+
 def test_low_pressure_reaches_the_upper_band():
     d = L.along(analysis.analyze(config(10e5)))
     s = L.summary(d)

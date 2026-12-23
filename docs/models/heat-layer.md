@@ -45,7 +45,7 @@ In the blue part the model was 11 % low, which is the unsafe side. The step at 3
 | Turbulent model everywhere | in the orange and red parts the real layer is thinner than drawn |
 | The layer starts at the injector face with a set size | the first centimetres depend on it. A real injector stirs the gas there |
 | Flow outside the layer from the area alone | no effect of the wall curvature at the throat |
-| A jacket over part of the wall | the layer is not drawn where there is no jacket, because no wall temperature is known there. For the layer further downstream the temperature of the nearest cooled station is assumed, and the result says so |
+| A jacket over part of the wall | the layer is not drawn where there is no jacket, because no wall temperature is known there. For the layer further downstream it is assumed: the temperature of the nearest cooled station, or a straight line across a gap between two jackets. The result says so |
 | No film cooling | refused, because the film lies between the layer and the wall |
 
 The displacement thickness is negative over a strongly cooled wall: the cold gas in the layer is dense and takes less room than the flow it replaces.
