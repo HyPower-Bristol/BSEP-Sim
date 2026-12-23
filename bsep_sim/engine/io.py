@@ -11,7 +11,7 @@ import yaml
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.migrate import notice, upgrade
-from bsep_sim.textio import read_user_text
+from bsep_sim.textio import csv_cell, no_nan, read_user_text
 
 
 class ConfigError(ValueError):
@@ -67,7 +67,7 @@ def write_run(res, out_dir) -> Path:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     from bsep_sim.engine.provenance import registry_status
-    (out / "summary.json").write_text(json.dumps(res.summary, indent=2), encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps(no_nan(res.summary), indent=2), encoding="utf-8")
     (out / "flags.txt").write_text("\n".join(res.flags) + "\n", encoding="utf-8")
     (out / "manifest.json").write_text(json.dumps(dict(res.manifest, registry=registry_status()), indent=2), encoding="utf-8")
     con = res.contour
@@ -82,7 +82,7 @@ def write_run(res, out_dir) -> Path:
         with open(out / "stations.csv", "w", encoding="utf-8", newline="") as f:
             w = csv.writer(f)
             w.writerow(keys)
-            w.writerows(zip(*[a[k].tolist() for k in keys]))
+            w.writerows(map(csv_cell, r) for r in zip(*[a[k].tolist() for k in keys]))
     return out
 
 
@@ -98,7 +98,7 @@ def write_transient(run, out_dir) -> Path:
     with open(out / "transient.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(list(cols))
-        w.writerows(zip(*[v.tolist() for v in cols.values()]))
+        w.writerows(map(csv_cell, r) for r in zip(*[v.tolist() for v in cols.values()]))
     if getattr(run, "soak", None) is not None:          # soak-back after the flow has stopped: both boiling bounds
         f, s = run.soak["fast"], run.soak["slow"]
         soak = {"t_after_flow_stop": s.t}
@@ -109,6 +109,6 @@ def write_transient(run, out_dir) -> Path:
             w = csv.writer(fh)
             w.writerow(list(soak))
             w.writerows(zip(*[v.tolist() for v in soak.values()]))
-    (out / "transient_summary.json").write_text(json.dumps(run.summary, indent=2), encoding="utf-8")
+    (out / "transient_summary.json").write_text(json.dumps(no_nan(run.summary), indent=2), encoding="utf-8")
     (out / "transient_flags.txt").write_text("\n".join(run.flags) + "\n", encoding="utf-8")
     return out

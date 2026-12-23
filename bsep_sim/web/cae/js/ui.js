@@ -47,7 +47,7 @@ const CAE = window.CAE = {};
     coming: G('coming', '<circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1 2.4"/>'),
     off: G('off', '<path d="M3 7h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>')
   };
-  GL.ok = GL.pass;
+  GL.ok = GL.pass; GL.failed = GL.fail.replace(/\bfail\b/, 'failed');
   const CHIPG = {
     fixed: '<svg viewBox="0 0 12 12" class="sg"><rect x="2.5" y="5.2" width="7" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
     solve: '<svg viewBox="0 0 12 12" class="sg"><path d="M2 4h8M2 8h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
@@ -65,13 +65,22 @@ const CAE = window.CAE = {};
 
   /* ---- wiki affordance: a label that opens the matching section through wikimap.js ---- */
   /* free text from the server and the docs-derived notes quotes bar and K; pressures convert directly, temperatures only after a word that makes them absolute (a temperature difference would shift in degC) */
-  C.unitText = t => {
-    t = String(t == null ? '' : t); if (U.p === 'bar' && U.t === 'K') return t;
-    if (U.p !== 'bar') t = t.replace(/(^|[^\d.,-])(\d[\d,]*(?:\.\d+)?)(\s?)bar(\((?:abs|g)\))?(?![\w(])/g, (m, a, v, sp, b) => { const x = parseFloat(v.replace(/,/g, '')); return isFinite(x) ? a + kd('P', x * 1e5, x >= 100 ? 0 : 1) + sp + ku('P') + (b || '') : m; });
-    if (U.t !== 'K') t = t.replace(/\b(above|below|at|near|reaches|over|under|exceeds|temperature|hot \(|T =|Tc \(CEA, ideal\) =|=|~|<|>)(\s?)(\d[\d,]*(?:\.\d+)?)(\s?)K\b(?!\s*(?:per|\/))/g, (m, w, s1, v, sp) => { const x = parseFloat(v.replace(/,/g, '')); return isFinite(x) ? w + s1 + kd('T', x, 0) + sp + ku('T') : m; });
-    if (U.t !== 'K') t = t.replace(/ per K\b/g, ' per ' + ku('dT'));
-    return t;
+  /* ---- the unit switch for numbers the pages hold in mm, µm, bar, kg/s and N: C.conv(unit) gives the unit on the screen, null when it is the same ---- */
+  const CONV = { mm: ['Lmm', 1e-3, 1], 'µm': ['Lum', 1e-6, 1], bar: ['P', 1e5, -1], 'kg/s': ['M', 1, 0], N: ['F', 1, 0] };
+  C.conv = unit => {
+    const m = /^(mm|µm|bar|kg\/s|N)(\((?:abs|g)\))?$/.exec(unit || ''); if (!m) return null; const [k, si, d] = CONV[m[1]], u = ku(k); if (u === m[1]) return null;
+    return { u: u + (m[2] || ''), f: v => KIND[k].to(v * si), dp: n => Math.max(0, n + (u === 'atm' ? 0 : d)) };
   };
+  const valueText = (v, dp, unit) => { const c = C.conv(unit); return c && isNum(v) ? fmt(c.f(v), c.dp(dp)) + ' ' + c.u : fmt(v, dp) + ' ' + unit; };
+  C.valueText = valueText; C.unitForms = [];      /* functions that draw a form with typed values again after a change of units (main.js) */
+  C.T = (v, dp) => kd('T', v, dp) + ' ' + ku('T'); C.dT = (v, dp) => kd('dT', v, dp) + ' ' + ku('dT');      /* a temperature, and a difference of temperatures */
+  C.mmT = (v, dp) => valueText(v, dp, 'mm'); C.umT = (v, dp) => valueText(v, dp, 'µm'); C.flowT = (v, dp) => valueText(v, dp, 'kg/s'); C.forceT = (v, dp) => valueText(v, dp, 'N'); C.barT = (v, dp, kind) => valueText(v, dp, 'bar' + (kind || ''));
+  /* a printed number and its unit, for a table row: [number, unit] in the units on the screen. Text that is not one number stays as it is. */
+  C.unitPair = (text, unit) => {
+    const c = C.conv(unit), m = c && /^([-+\u2212]?)([\d,]*\.?\d+)$/.exec(String(text)); if (!m) return [text, unit];
+    const v = parseFloat(m[2].replace(/,/g, '')) * (m[1] === '-' || m[1] === '\u2212' ? -1 : 1), dp = (m[2].split('.')[1] || '').length; return [fmt(c.f(v), c.dp(dp)), c.u];
+  };
+  { const t = UNIT_TEXT.make({ conv: C.conv, tc: () => U.t === 'C', uT: () => ku('T'), fmt }); C.unitText = t.text; C.unitLabel = t.label; }      /* free text and labels, unit_text.js */
   /* rows of tables built by several helpers get their wiki link here: first cell of each row under the container */
   const LINKS = [['#libTbl', 'liner-registry'], ['#survBody', 'stress'], ['#printedBody', 'st-printed'], ['#feBody', 'wall-temp'],
     ['#injTbl', 'injector'], ['#injSpray', 'injector-friction'], ['#chugTbl', 'acoustics'], ['#tankTbl', 'feed'], ['#msParts', 'mass-volumes']];
@@ -81,9 +90,26 @@ const CAE = window.CAE = {};
   C.PRESET_LABEL = {};
   C.presetLabel = (n, kind) => (kind !== 'design' && C.PRESET_LABEL[n]) || n;
   C.localStamp = full => { const d = new Date(), z = n => String(n).padStart(2, '0'), t = z(d.getHours()) + ':' + z(d.getMinutes()); return full ? d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + t : t; };
-  const wk = (id, html) => (WIKIMAP[id] ? '<span class="wk" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + '">' + html + WIKIG + '</span>' : html);
-  const wki = id => (WIKIMAP[id] ? '<span class="wki-b" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + ' Opens the wiki." style="display:inline-flex">' + WIKIG + '</span>' : '');
-  const cap = (id, title, subt, right) => '<div class="cap"><span data-wkgo="' + id + '" class="wk" style="cursor:pointer">' + title + '</span>' + wki(id) + (subt ? '<span class="sub">' + subt + '</span>' : '') + (right ? '<span class="right">' + right + '</span>' : '') + '</div>';
+  /* a symbol in a label opens its own definition (docs/reference/symbols.md), the rest of the label opens the section of the quantity */
+  const SYMS = [[sub('p', 'c'), 'pc'], [sub('p', 'e'), 'pe'], [sub('p', 'inj'), 'pinj'], [sub('p', 'sat'), 'psat'], [sub('I', 'sp'), 'isp'], [sub('T', 'c'), 'tc'], [sub('T', 'r'), 'tr'], [sub('A', 't'), 'throat'], [sub('D', 't'), 'throat'], [sub('A', 'o'), 'gain'],
+    [sub('B', 'f'), 'gain'], [sub('p', '2'), 'pdown'], [sub('ρ', '1'), 'rho'], [sub('ρ', 'liquid'), 'rho'], ['O/F', 'of'], ['c*', 'cstar'], ['L*', 'lstar'], ['Δp', 'dp'], ['ṁ', 'mdot'], ['ε', 'eps'], ['γ', 'gamma']];
+  /* what a branch does besides showing its cards. The stage files fill it: C.branch('1.1', { act: { label, run, busy, off }, key: () => text beside the name, st: () => [state, why] })
+     act.busy() is true while the main action runs, act.off() gives the reason it cannot run now, or ''. */
+  /* C.branchLine[parent] = id => the same object, for lines that come and go. C.brOf(id) reads both */
+  C.branchLine = {}; C.brOf = id => C.BR[id] || (C.branchLine[String(id).split('/')[0]] && /\//.test(id) ? C.branchLine[String(id).split('/')[0]](id) : null) || {};
+  C.BR = {}; C.branch = (id, o) => Object.assign(C.BR[id] = C.BR[id] || {}, o);
+
+  /* draws a part of the page again and gives the focus back to the same control: the one with the same id, else the same data, else the same place */
+  C.keepFocus = (host, draw_) => {
+    const a = document.activeElement, F = 'a[href],button,input,select,textarea,[tabindex]'; if (!a || a === host || !host.contains(a)) return draw_();
+    const mark = e => e.tagName + '|' + e.id + '|' + Object.entries(e.dataset).filter(([k]) => k !== 't').map(x => x.join('=')).join('&') + '|' + (e.parentElement ? e.parentElement.id : ''), m = mark(a), n = [...host.querySelectorAll(F)].indexOf(a), same = [...host.querySelectorAll(F)].filter(e => mark(e) === m).indexOf(a);
+    draw_(); const all = [...host.querySelectorAll(F)], to = all.filter(e => mark(e) === m)[same] || (all[n] && all[n].tagName === a.tagName ? all[n] : all.slice(0, n).reverse().find(e => e.tagName === a.tagName && !e.disabled) || null); if (to && !to.disabled) to.focus({ preventScroll: true }); else if (to || all[n]) { const e = all.slice(n).find(x => !x.disabled); if (e) e.focus({ preventScroll: true }); }
+  };
+  C.symLink = html => { let s = String(html); if (/<\w+ /.test(s)) return s; SYMS.forEach(([t, id], n) => { s = s.replace(new RegExp('(^|[\\s(>])' + t.replace(/[*/]/g, '\\$&') + '(?=$|[\\s,.)<])'), (m, a) => a + '\u0001' + n + '\u0002'); });
+    return s.replace(/\u0001(\d+)\u0002/g, (m, n) => '<span class="syl" data-wkgo="sym-' + SYMS[n][1] + '" title="' + H(WIKIMAP['sym-' + SYMS[n][1]][1]) + '">' + SYMS[n][0] + '</span>'); };
+  const wk = (id, html) => (WIKIMAP[id] ? '<span class="wk" tabindex="0" role="link" data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + '">' + C.symLink(html) + WIKIG + '</span>' : html);
+  const wki = (id, twin) => (WIKIMAP[id] ? '<span class="wki-b"' + (twin ? ' aria-hidden="true"' : ' tabindex="0" role="link"') + ' data-wkgo="' + id + '" title="' + H(WIKIMAP[id][1]) + ' Opens the wiki." style="display:inline-flex">' + WIKIG + '</span>' : '');
+  const cap = (id, title, subt, right) => '<div class="cap"><span data-wkgo="' + id + '" class="wk" tabindex="0" role="link" style="cursor:pointer">' + title + '</span>' + wki(id, true) + (subt ? '<span class="sub">' + subt + '</span>' : '') + (right ? '<span class="right">' + right + '</span>' : '') + '</div>';
 
   /* ---- application state ---- */
   const A = C.A = {

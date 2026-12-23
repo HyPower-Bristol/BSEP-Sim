@@ -38,6 +38,7 @@ engine/presets.py,test_presets.py,sensitivity-presets.md,,alpha
 engine/profile.py,test_textio.py,engine-sequence-api.md,,alpha
 engine/propellants.py,,propellants.md,,alpha
 engine/provenance.py,test_provenance.py,design-report.md,no-numbers,alpha
+engine/result_views.py,test_result_views.py,result-views.md,test:tests/test_result_views.py::test_wall_map_agrees_with_the_finite_element_cell_of_the_app,
 engine/rules.py,test_rules_of_thumb.py,rules-of-thumb.md,test:tests/test_rules_of_thumb.py::test_demo_rows_by_hand,
 engine/screens.py,,heat-survival-screens.md,,alpha
 engine/size_limits.py,test_contour_import.py,size-limits.md,test:tests/test_contour_import.py::test_fit_by_hand,
@@ -175,7 +176,9 @@ server/jsonio.py,test_cae_structure.py,,no-numbers,alpha
 server/materials_curves.py,test_materials_curves.py,,,alpha
 server/perf.py,test_server.py,,,alpha
 server/prep.py,,live-server.md,,alpha
+server/propellant_tasks.py,test_propellant_data.py,propellants.md,test:tests/test_propellant_data.py::test_values_against_published_ones,
 server/quantities.py,test_server.py,live-server.md,,alpha
+server/result_view_tasks.py,test_result_views.py,result-views.md,test:tests/test_result_views.py::test_tasks_answer_in_the_units_of_the_app,
 server/schema.py,test_server.py,,no-numbers,alpha
 server/sim_extra.py,test_cae_r8.py,,,alpha
 server/st_tasks.py,test_cae_structure.py,,,alpha

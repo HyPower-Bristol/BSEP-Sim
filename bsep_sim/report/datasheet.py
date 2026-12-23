@@ -90,6 +90,8 @@ def _lim(v, lo=None, hi=None, unit="", scale=1.0, ok_label="inside"):
         t.append(f">= {_g(lo * scale)} {unit}")
     if hi is not None:
         t.append(f"<= {_g(hi * scale)} {unit}")
+    if not t:
+        return ("none held", "NOT CHECKED")
     if lo is not None and v < lo:
         return (" and ".join(t), f"OUTSIDE by {_g((lo - v) * scale, 3)} {unit}")
     if hi is not None and v > hi:
@@ -395,7 +397,7 @@ def to_html(ds) -> str:
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(ds.cfg.name)}: BSEP-Sim datasheet</title><style>{CSS}</style></head>
 <body><main><header><div class="k">BSEP-Sim datasheet</div><h1>{e(ds.cfg.name)}</h1>
-<div class="m">{e(o.oxidizer)}/{e(o.fuel)} &middot; Pc {o.pc / 1e5:g} bar &middot; O/F {o.of:g} &middot; {ds.res.summary['thrust_sl']:.0f} N sea level &middot; liner {e(ds.cfg.liner)} &middot; {e(ds.created)} &middot; {e(str(ds.config_path or '(in memory)'))}</div></header>
+<div class="m">{e(o.oxidizer)}/{e(o.fuel)} &middot; Pc {o.pc / 1e5:g} bar &middot; O/F {o.of:g} &middot; {ds.res.summary['thrust_sl']:.0f} N sea level &middot; liner {e(ds.cfg.liner)} &middot; {e(ds.created)} &middot; {e(str(ds.config_path or 'the design open in the app'))}</div></header>
 <div class="grid"><div><table><thead><tr><th>Quantity</th><th>Value</th><th>Status</th><th>Limit and check</th><th>Source</th></tr></thead><tbody>{''.join(body)}</tbody></table></div>
 <div>{figs}{notes}</div></div>
 <footer>{e(LEGEND)} No uncertainty is shown: none is held.</footer></main></body></html>
@@ -424,7 +426,7 @@ def to_pdf(ds, path):
         pg.text(pg.m, pg.y, "BSEP-SIM DATASHEET", 6.5, "normal", "#59636e")
         pg.text(pg.m, pg.y + 0.14, ds.cfg.name, 15, "bold")
         pg.text(pg.m, pg.y + 0.41, f"{o.oxidizer}/{o.fuel}  |  Pc {o.pc / 1e5:g} bar  |  O/F {o.of:g}  |  {ds.res.summary['thrust_sl']:.0f} N sea level  |  liner {ds.cfg.liner}  |  "
-                f"{ds.created}  |  {ds.config_path or '(in memory)'}", 6.8, "normal", "#59636e")
+                f"{ds.created}  |  {ds.config_path or 'the design open in the app'}", 6.8, "normal", "#59636e")
         pg.rule(pg.y + 0.62, "#1f2328", 1.0)
         pg.y += 0.7
         top = pg.y

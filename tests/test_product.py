@@ -225,6 +225,7 @@ def test_report_quick_writes_html_md_and_data(tmp_path):
     md = paths["md"].read_text(encoding="utf-8")
     assert md.startswith("# e4_like") and "figures/contour.svg" in md
     assert (tmp_path / "rep" / "figures" / "contour.svg").exists()
+    assert "<th>rank</th>" in html and "4 Verified" in html and "| quantity | value | unit | rank |" in md
     assert (tmp_path / "rep" / "data" / "summary.json").exists()
     assert (tmp_path / "rep" / "data" / "verification.csv").exists()
 

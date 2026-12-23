@@ -301,6 +301,23 @@ def fig_sweep(cfg, p, ctx):
                 basis="Each point is a full cooling march (150 stations) of this design with that one input changed. Nothing is extrapolated or fitted.")
 
 
+def transient_cases(run):
+    """Start-up (first instant to 1 s after Pc reaches 95 %, or to cut-off on a shorter burn) and Shutdown (from the last instant at 95 % on), the windows of the app's cases: when and
+    where the coolant first boils, the total time the wall is above boiling, and the peak hot wall. Full time resolution, same data as the report."""
+    r, t = run.result, np.asarray(run.result.t)
+    on = np.nonzero(np.asarray(run.inputs["pc_n"]) >= 0.95)[0]
+    if not len(on):
+        return {}
+    x, dt, out = np.asarray(r.x) * 1e3, float(np.mean(np.diff(t))), {}
+    for name, w in (("startup", np.nonzero(t <= min(t[on[0]] + 1.0, t[on[-1]]))[0]), ("shutdown", np.arange(on[-1], len(t)))):
+        boil, hot = r.boiling[w], r.T_wg[w]
+        at = np.argwhere(boil)
+        i, j = np.unravel_index(int(np.argmax(hot)), hot.shape)
+        out[name] = dict(boil_t=float(t[w[at[0][0]]]) if len(at) else None, boil_x_mm=float(x[at[0][1]]) if len(at) else None, superheat_s=dt * int(r.wall_superheat[w].any(axis=1).sum()),
+                         T_wg_max=float(hot[i, j]), T_wg_max_t=float(t[w[i]]), T_wg_max_x_mm=float(x[j]))
+    return out
+
+
 def transient_frames(run, max_frames=120):
     """Wall and coolant temperatures along x at ~120 instants of a transient run (the whole (t, x) arrays the solver already holds)."""
     r = run.result

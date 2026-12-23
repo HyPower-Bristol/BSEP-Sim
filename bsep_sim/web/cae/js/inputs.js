@@ -30,7 +30,7 @@
     cooling: [
       { k: 'cool', lab: 'Coolant', path: 'cooling.0.coolant', type: 'choice', req: 1, wk: 'coolant-props' }, { k: 'tin', lab: 'Coolant inlet T', path: 'cooling.0.T_in', kind: 'T', wk: 'coolant-props' },
       { k: 'n', lab: 'Channels', path: 'cooling.0.n_channels', kind: '', int: 1, req: 1, wk: 'channels' }, { k: 'hx', lab: 'Helix', path: 'cooling.0.helix_deg', kind: '', unit: '°', wk: 'channels' },
-      { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, wk: 'silica' },
+      { k: 'wl', lab: 'Liner thickness', multi: ['cooling.0.wall.chamber', 'cooling.0.wall.throat', 'cooling.0.wall.exit'], kind: 'Lmm', dp: 3, wk: 'liner' }, { k: 'sil', lab: 'Silica layer', path: 'deposit.thickness', kind: 'Lum', opt: 1, ph: '0', wk: 'silica' },
       { k: 'ra', lab: 'Roughness Ra', path: 'cooling.0.ra', kind: 'Lum', wk: 'liner' }, { k: 'sc', lab: 'Gas-side scale', path: 'gas_side.scale', kind: '', wk: 'heat-load' },
       { k: 'lim', lab: 'Hot-wall limit', limit: 'T_wg_max', kind: 'T', wk: 'wall-limit' }, { k: 'dpj', lab: 'Jacket pressure drop', solved: 'jacket_dp', kind: 'P', wk: 'cooling-layout' }],
     structure: [
@@ -96,7 +96,7 @@
     const stt = C.rowState(r), ds = 'style="max-width:150px"';
     if (r.html) return r.html(r);
     if (r.text) return '<b>' + H(r.text()) + '</b>';
-    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit held</b>'; }
+    if (r.limit) { const l = limitOf(r), lv = l ? (l.max != null ? l.max : l.min) : null; return l && lv != null ? '<b>' + (l.min != null && l.max == null ? 'at least ' : l.max != null && l.min == null ? 'up to ' : '') + sig(KIND[kindOf(r)] ? KIND[kindOf(r)].to(lv) : lv, 4) + '</b><u>' + unitTxt(r) + '</u>' : '<b>no limit set</b>'; }
     if (r.perf) { const t1 = engine.s.t1, v = t1 && t1.perf ? t1.perf[r.perf] : null; return v == null ? '<b>-</b>' : '<b>' + fmt(v, r.dp || 2) + '</b><u>' + (r.unit || '') + '</u>'; }
     if (r.solved) { const v = solvedOf(r); return v == null ? '<b>-</b>' : '<b>' + kd(kindOf(r), v) + '</b><u>' + ku(kindOf(r)) + '</u>'; }
     if (r.core) {
@@ -125,7 +125,7 @@
     const rows = OPTS[stage] || []; if (!rows.length) return '';
     return '<table class="q" data-inp="' + stage + '">' + (title === '' ? '' : '<tr class="gh"><th colspan="3">' + (title || 'Inputs') + '</th></tr>') + rows.map((r, i) => C.rowHTML(r, i)).join('') + '</table>';
   };
-  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v' + (/^(calculating|not stated|none|n\/a|no data|held|missing|[-\u2212+]?[\d.,]+)$/.test(r[1]) ? ' num1' : '') + '"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
+  C.rTable = (title, rows) => '<table class="q">' + (title ? '<tr class="gh"><th colspan="3">' + title + '</th></tr>' : '') + rows.map(r => { const p = C.unitPair(r[1], r[2]); return [r[0], p[0], p[1], r[3], r[4]]; }).map(r => '<tr><td class="sy">' + (r[3] ? C.wk(r[3], r[0]) : r[0]) + '</td><td class="v' + (/^(calculating|not stated|none|n\/a|no data|held|missing|[-\u2212+]?[\d.,]+)$/.test(r[1]) ? ' num1' : '') + '"><b>' + r[1] + '</b><u>' + (/^(none|-|n\/a|no data|held|missing)$/.test(String(r[1]).replace(/<[^>]+>/g, '')) ? '' : (r[2] || '')) + '</u></td><td class="s s-' + (r[4] || 'solve') + '">' + (r[4] === 'idle' ? '' : CHIPG[r[4] || 'solve'] + '<span>' + CHIPW[r[4] || 'solve'] + '</span>') + '</td></tr>').join('') + '</table>';
 
   /* ---- committing edits ---- */
   const debCore = debounce(el => {
@@ -173,7 +173,8 @@
     const m = C.dialog('Edit ' + nm, draw(), [['OK', 'ok', 1], ['Cancel', 'cancel']], {
       on: (k, root) => {
         if (k !== 'ok') return;
-        const dv = q('#dv', root), picked = q('input[name=st]:checked', root);
+        const dv = q('#dv', root), picked = q('input[name=st]:checked', root), no = C.dialogError ? C.dialogError(r, root, kk) : '';
+        { const old = q('.dlgerr', root); if (old) old.remove(); if (no) { q('.dbody', root).insertAdjacentHTML('beforeend', '<div class="dlgerr" role="alert">' + H(no) + '</div>'); return false; } }
         if (r.core) {
           const vtxt = dv ? dv.value : ''; let spec = null; const st = picked ? picked.value : e.state, cv_ = num(vtxt), si = isNum(cv_) ? (kk ? KIND[kk].from(cv_) : cv_) : (sp.value != null ? sp.value : coreVal(r.core));
           const mn = q('[data-mm=min]', root), mx = q('[data-mm=max]', root), lo = mn && num(mn.value), hi = mx && num(mx.value), cur_ = coreVal(r.core);

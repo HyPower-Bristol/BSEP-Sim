@@ -69,7 +69,7 @@ def wall2d(cfg, p, ctx):
     w2, _ = prep._tools()
     out, note = [], None
     for n, xmm in enumerate(xs):
-        ctx.progress(0.1 + 0.8 * n / len(xs), f"wall section at x = {xmm:g} mm")
+        ctx.progress(0.1 + 0.8 * n / len(xs), f"wall section at x = {float(xmm):.1f} mm")
         i = int(np.argmin(np.abs(st["x"] - float(xmm) * 1e-3)))
         x = float(st["x"][i])
         r = float(res.contour.radius(x))
@@ -178,6 +178,7 @@ def transient(cfg, p, ctx):
                mdot=run.inputs["mdot"][::step])
     from bsep_sim.server import figures
     out["frames"] = figures.transient_frames(run)
+    out["cases"] = figures.transient_cases(run)
     if run.soak is not None:                       # soak-back after the flow has stopped (transient.soak_time), both boiling bounds
         out["soak"] = {b: dict(t=v.t, T_wc_max=v.T_wc.max(axis=1), T_closeout_max=v.T_closeout.max(axis=1), T_b_max=v.T_b.max(axis=1),
                                liquid_fraction=v.liquid @ v.m0 / v.m0.sum(), summary=v.summary()) for b, v in run.soak.items()}
@@ -811,13 +812,17 @@ def sweep(cfg, p, ctx):
 def report(cfg, p, ctx):
     """Design report (HTML + Markdown + data) into runs/<name>_report; returns the file names (served at /files/runs/...)."""
     from bsep_sim.report import build
-    from bsep_sim.report.document import write
+    from bsep_sim.report.document import fuller, write
     name = re.sub(r"[^A-Za-z0-9._-]", "_", cfg.name)[:60]
     out = inputs.RUNS / f"{name}_report"
     d = build(cfg, band=bool(p.get("band", False)), transient=bool(p.get("transient", False)), workers=1,
               progress=lambda s: (ctx.check(), ctx.progress(None, s)))
+    kept = fuller(out, d)
+    if kept:            # a shorter report does not write over a fuller one, made here or on the command line
+        note = f"The report in {out.relative_to(inputs.ROOT)} also has {' and '.join(kept)}, so it was kept and this one is beside it."
+        out = out.with_name(out.name + "_short")
     paths = write(d, out, formats=("html", "md", "pdf") if p.get("pdf") else ("html", "md"))
-    return dict(task="report", files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}, folder=str(out.relative_to(inputs.ROOT)),
+    return dict(task="report", note=note if kept else None, files={k: str(Path(v).relative_to(inputs.RUNS)) for k, v in paths.items()}, folder=str(out.relative_to(inputs.ROOT)),
                 seconds=d.timings.get("total_s"))
 
 
@@ -1092,6 +1097,11 @@ from bsep_sim.server import igniter_tasks as _igniter_tasks  # noqa: E402  (Igni
 TASKS.update(_igniter_tasks.TASKS); DESCRIPTIONS.update(_igniter_tasks.DESCRIPTIONS)
 from bsep_sim.server import stand_tasks as _stand_tasks  # noqa: E402  (test stand: records, limits, expected readings)
 TASKS.update(_stand_tasks.TASKS); DESCRIPTIONS.update(_stand_tasks.DESCRIPTIONS)
+
+from bsep_sim.server import propellant_tasks as _propellant_tasks  # noqa: E402  (data of the held propellants)
+TASKS.update(_propellant_tasks.TASKS); DESCRIPTIONS.update(_propellant_tasks.DESCRIPTIONS)
+from bsep_sim.server import result_view_tasks as _result_view_tasks  # noqa: E402  (wall map, heat balance, cooling circuit, map over two inputs)
+TASKS.update(_result_view_tasks.TASKS); DESCRIPTIONS.update(_result_view_tasks.DESCRIPTIONS)
 
 
 def run_task(name, cfg, params, ctx=None):

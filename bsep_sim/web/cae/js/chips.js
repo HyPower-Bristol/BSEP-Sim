@@ -24,18 +24,36 @@
   };
   /* what the Range table says when results are missing: the reason of each row, once, with the values it holds for */
   P.rangeNotes = rows => { const by = new Map(); rows.forEach(x => (x.notes || []).forEach(n => by.set(n, (by.get(n) || []).concat([x.x])))); return [...by].map(([text, at]) => ({ text, all: at.length === rows.length, at })); };
+  /* the pressure parts (proof, burst, buckling, creep) count only once their check has run for the inputs on the screen: before that, and after an edit,
+     the Structure stage says so and does not go back to the wall screen alone */
+  P.pressureParts = (stress, surv, held) => {
+    if (!stress || !stress.summary || (held || []).some(r => /^Pressure parts NOT CHECKED/.test(r.text))) return null;
+    if (!surv) return { st: 'warn', text: 'Pressure parts NOT CHECKED: no result of the survival checks yet' };
+    return surv.assessed === false ? { st: 'warn', text: 'Pressure parts NOT CHECKED: ' + (surv.why || 'the survival checks gave no result') } : null;
+  };
+  /* free inputs (Range) against targets, for the chips in use: { free, targets, limits, text }. The study methods take them as in studies.js: a sweep and
+     the optimiser need a free input, Solve to a target needs one of each */
+  P.count = states => {
+    const n = s => states.filter(x => x === s).length, free = n('range'), targets = n('target'), limits = n('limit'), many = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
+    const text = !free && !targets ? 'Every input is fixed: one design.' : targets > free ? 'Give ' + many(targets - free, 'more input') + ' a Range, or make a target a limit.'
+      : !targets ? 'Sweep the free ' + (free === 1 ? 'input' : 'inputs') + ', or optimise for a goal.' : free === 1 ? 'Solve to a target can run.' : free > targets ? 'More free inputs than targets: fix ' + (free - targets) + ', or optimise for a goal.' : 'Solve to a target takes one free input and one target at a time.';
+    return { free, targets, limits, head: many(free, 'free input') + ', ' + many(targets, 'target') + ', ' + many(limits, 'limit'), text };
+  };
   if (typeof module !== 'undefined' && module.exports) { module.exports = P; return; }
 
   const C = root.CAE, { q, H, A, wk, cap, SY } = C;
   const strip = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '');
-  const measured = (key, r) => P.measured(key, r, engine.s, !engine.stale1(), !engine.stale2(), C.rowVal);
+  const measured = (key, r) => key === 'limit:T_wg_max' && C.cases && C.cases.transient() ? C.cases.peak() : P.measured(key, r, engine.s, !engine.stale1(), !engine.stale2(), C.rowVal);
 
   /* every chip of one stage, with the value now (SI) */
   C.chipsOf = stage => Object.keys(A.vars || {}).map(key => {
     const v = A.vars[key]; if (v.stage !== stage) return null;
-    const r = (C.ROWS[stage] || []).find(x => C.rowKeyOf(x) === key); if (!r || (r.hide && r.hide())) return null;
+    const r = (C.ROWS[stage] || []).find(x => C.rowKeyOf(x) === key); if (!r || (r.hide && r.hide()) || (v.state === 'range' && !C.canRange(r))) return null;
     return { key, v, r, now: measured(key, r) };
   }).filter(Boolean);
+
+  /* the count over every stage, live */
+  C.chipCount = () => { const c = P.count(Object.keys(A.vars || {}).map(k => A.vars[k]).filter(v => { const r = (C.ROWS[v.stage] || []).find(x => x.k === v.k); return r && !(r.hide && r.hide()) && (v.state !== 'range' || C.canRange(r)); }).map(v => v.state)); return '<div class="hint chipcount"><b>' + c.head + '</b> in this design. ' + c.text + '</div>'; };
 
   /* limit chips that are exceeded, for the stage status and the banner */
   C.chipFails = () => {
@@ -49,7 +67,7 @@
   };
 
   const rangeTask = c => {
-    const r = c.r, paths = r.core ? [CORE[r.core].path] : r.multi ? r.multi : [r.path];
+    const r = c.r, paths = r.core ? [CORE[r.core].path] : r.multi ? r.multi : [r.path || r.rp];
     const values = r.type === 'choice' ? (c.v.choices || C.choicesFor(r).map(x => x[0])) : P.rangeValues(c.v.min, c.v.max, c.v.n || 5, r.int);
     return C.task('range:' + c.key, 'st_range', { paths, values, stage: c.v.stage }, { run: true, label: 'Range of ' + strip(r.lab), stage: c.v.stage });
   };
@@ -88,7 +106,8 @@
 
   C.chipCard = () => {
     const bd = q('#body'); if (!bd) return; let card = q('#sec-range', bd);
-    const list = A.mode === 'design' && !A.emb ? C.chipsOf(A.stage) : [];
+    const br = C.nodeNow && C.nodeNow(), v = br && C.branchView(br.id);      /* a branch page lists the chips of its own inputs. The optimiser pages have a table of their own */
+    const list = A.mode === 'design' && !A.emb ? C.chipsOf(A.stage).filter(c => !v || (v.rows.includes(c.r.k) && !['4.13', '3.3/best'].includes(br.id))) : [];
     if (!list.length) { if (card) card.remove(); return; }
     if (!card) {
       card = document.createElement('div'); card.id = 'sec-range'; card.className = 'xyt';
@@ -96,8 +115,8 @@
       card.innerHTML = cap('chip-states', 'Range, limits and targets', '') + '<div class="cbd"><div id="rgBody"></div></div>';
     }
     const ranges = list.filter(c => c.v.state === 'range'), checks = list.filter(c => c.v.state !== 'range');
-    const html = ranges.map(rangeHTML).join('') + (checks.length ? '<div class="scrolly"><table class="dt rgt"><thead><tr><th>Quantity</th><th>Chip</th><th class="n">Set</th><th class="n">Now</th><th></th><th></th></tr></thead><tbody>' + checks.map(checkRow).join('') + '</tbody></table></div>' : '');
-    const body = q('#rgBody', card); if (body._html === html) return; body._html = html; body.innerHTML = html;
+    const html = C.chipCount() + ranges.map(rangeHTML).join('') + (checks.length ? '<div class="scrolly"><table class="dt rgt"><thead><tr><th>Quantity</th><th>Chip</th><th class="n">Set</th><th class="n">Now</th><th></th><th></th></tr></thead><tbody>' + checks.map(checkRow).join('') + '</tbody></table></div>' : '');
+    const body = q('#rgBody', card); if (body._html === html && !(card.offsetParent && ranges.length && !q('[data-rgc] svg', body))) return; body._html = html; body.innerHTML = html;
     ranges.forEach((c, i) => drawRange(c, q('[data-rgc="' + i + '"]', body)));
     reveal(card);
   };
@@ -114,6 +133,8 @@
   const rs = C.reasons; C.reasons = () => {
     const out = rs ? rs() : {}, mine = C.chipFails();
     for (const s in mine) out[s] = (out[s] || []).concat(mine[s]);
+    if (C.cases && C.cases.reasons().length) out.cooling = C.cases.reasons().concat(out.cooling || []);      // the case on the screen first
+    const pp = C.coolFail() ? null : P.pressureParts(C.stress_(), C.surv_(), out.structure); if (pp) out.structure = [pp].concat(out.structure || []);      // first, so that it is never cut from the list
     return out;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

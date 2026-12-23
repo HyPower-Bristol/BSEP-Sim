@@ -21,6 +21,7 @@ import yaml
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
+from bsep_sim import ranks
 from bsep_sim.server import catalog, compute, inputs, perf, prep, quantities, schema, store, tier3, wiki
 from bsep_sim.server.jsonio import clean, dumps
 from bsep_sim.server.workers import JobError, Pool, code_stamp
@@ -93,10 +94,11 @@ def create_app(workers=2, warm=True) -> FastAPI:
     async def lifespan(app):
         perf.install()
         st.pool.start(asyncio.get_running_loop())
-        if warm:
-            await asyncio.get_running_loop().run_in_executor(st.fast, _warm)
+        if warm:        # in the background: the first tier 1 request waits for it in the same thread, and a close during start-up does not
+            asyncio.get_running_loop().run_in_executor(st.fast, _warm).add_done_callback(lambda f: f.cancelled() or not f.exception() or print(f"warm-up failed: {f.exception()}", flush=True))
         yield
         st.pool.shutdown()
+        st.fast.shutdown(wait=False, cancel_futures=True)
 
     app = FastAPI(title="BSEP-Sim live server", version="1", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.s = st
@@ -355,6 +357,10 @@ def create_app(workers=2, warm=True) -> FastAPI:
         cd, info, cfg = await in_fast(config_from, d)
         return JSON(await job("task", dict(config=cd, task="surface", params=d.get("params") or {})))
 
+    @app.get("/api/ranks")
+    async def ranks_table():
+        return JSON(ranks.table())
+
     @app.get("/api/verify")
     async def verify():
         return JSON(await job("task", dict(config=_MINIMAL, task="verify", params={})))
@@ -415,6 +421,10 @@ def create_app(workers=2, warm=True) -> FastAPI:
         return HTMLResponse((STATIC / "dev.html").read_text(encoding="utf-8"))
 
     @app.get("/")
+    async def root():
+        return RedirectResponse("/cae/", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/old")
     async def index():
         p = WEB / "index.html"
         return FileResponse(p, headers={"Cache-Control": "no-cache"}) if p.is_file() else HTMLResponse('<meta http-equiv="refresh" content="0;url=/dev">')

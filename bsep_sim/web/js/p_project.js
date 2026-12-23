@@ -4,8 +4,8 @@
 /* ============ Project > Designs ============ */
 const LIST = { presets: [], designs: [], loaded: false, err: null };
 async function loadLists() { try { LIST.presets = (await api('GET', '/api/presets')).presets; LIST.designs = (await api('GET', '/api/designs')).designs; LIST.err = null } catch (e) { LIST.err = e.message } try { LIST.liners = (await api('GET', '/api/liners')).liners } catch (e) { LIST.err = e.message } LIST.loaded = true }
-const nameOk = n => /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(n) && !n.endsWith('.');
-const NAME_HELP = 'Use letters, digits, dot, dash and underscore. Start with a letter or digit.';
+const nameOk = n => /^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(n) && !/[. ]$/.test(n);
+const NAME_HELP = 'Use letters, digits, spaces, dot, dash and underscore. Start with a letter or digit.';
 const agoTxt = t => { const d = (Date.now() / 1000 - t); return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' min ago' : d < 172800 ? Math.round(d / 3600) + ' h ago' : Math.round(d / 86400) + ' days ago' };
 PAGES.designs = {
   n: 'Designs', kw: 'open save duplicate rename presets saved engine undo history',

@@ -69,12 +69,15 @@
 
   /* ---------------- reasons: every Fail and Check says which limit, value against limit ---------------- */
   const SHORT = { rib_tip_min: 'Rib at the roof tip', rib_min: 'Rib', liner_min: 'Liner', channel_min: 'Channel', roof_min: 'Roof angle', l_star: 'L*' };
+  /* a number with its unit. The app replaces these with the units on the screen. */
+  Object.assign(FIX, { T: v => nf(v, 0) + ' K', mm: (v, dp) => nf(v, dp) + ' mm', bar: (v, dp) => nf(v, dp) + ' bar' });
   const limStage = n => (n === 'l_star' ? 'nozzle' : /^T_wg|^fuel_p/.test(n) ? 'cooling' : 'make');
   const limText = (l, printLimit) => {
     const mm = l.unit === 'm' && l.name !== 'l_star', k = mm ? 1000 : 1, u = mm ? 'mm' : l.unit === 'deg' ? '°' : l.unit || '', dp = mm ? 2 : l.unit === 'deg' ? 0 : l.name === 'l_star' ? 3 : 2;
     const below = typeof l.min === 'number' && l.value < l.min; const lim = below ? l.min : l.max;
     const lim0 = below ? l.min : l.max; while (dp < 6 && nf(l.value * k, dp) === nf(lim0 * k, dp)) dp++;   // a failing value must not print equal to its limit
-    return (SHORT[l.name] || l.label || l.name) + ' ' + nf(l.value * k, dp) + ' ' + u + ' ' + (below ? '<' : '>') + ' ' + nf(lim * k, dp) + ' ' + u + (printLimit ? ' print limit' : ' limit');
+    const val = v => (mm ? FIX.mm(v * k, dp) : nf(v * k, dp) + ' ' + u);
+    return (SHORT[l.name] || l.label || l.name) + ' ' + val(l.value) + ' ' + (below ? '<' : '>') + ' ' + val(lim) + (printLimit ? ' print limit' : ' limit');
   };
   FIX.reasons = m => {
     const out = {}, add = (stage, st, text) => { const a = out[stage] = out[stage] || []; if (!a.some(x => x.text === text)) a.push({ st, text }); };
@@ -84,19 +87,30 @@
       const pr = t1.circuits && t1.circuits[0] && t1.circuits[0].printability;
       if (pr) {
         (pr.checks || []).forEach(c => { if (c.ok === false) { const tx = limText(c, true); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
+        if (!(pr.checks || []).length) add('make', 'warn', 'Print NOT CHECKED: the design has no print limits');
         (pr.problems || []).forEach(s => { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); });
       }
       (t1.flags || []).forEach(s => { if (/exceeds the pitch/.test(s)) { const tx = FIX.problem(s); add('make', 'fail', tx); add('cooling', 'fail', tx); } });
       (t1.flags || []).forEach(s => { const g = /^throat Cd ([\d.]+).*unvalidated/i.exec(s); if (g) add('combustion', 'warn', 'Throat Cd ' + g[1] + ' is not validated'); });
       if (t1.perf && t1.perf.separated) add('nozzle', 'fail', 'Flow separates: exit p / separation p ' + nf(t1.perf.pe_over_psep, 2) + ' < 1');
-      if (t1.feed && t1.feed.fuel && t1.feed.fuel.mdot_ok === false) add('feed', 'fail', 'Fuel flow above the stand limit');
+      ['fuel', 'ox'].forEach(k => {
+        const f = t1.feed && t1.feed[k], nm = k === 'fuel' ? 'Fuel' : 'Oxidiser'; if (!f) return;
+        if (f.mdot_ok === false) add('feed', 'fail', nm + ' flow ' + nf(f.mdot, 3) + ' kg/s > ' + nf(f.mdot_max, 3) + ' kg/s stand limit');
+        if (k === 'ox' && typeof f.available_for_jacket === 'number' && f.available_for_jacket < 0 && !(t2 && t2.summary && typeof t2.summary.ox_p_margin === 'number')) add('feed', 'fail', 'Spare oxidiser pressure ' + FIX.bar(f.available_for_jacket / 1e5, 1) + ' < 0');
+      });
       if (t1.within_limits === false) { const first = [].concat(...['nozzle', 'cooling', 'make', 'feed'].map(s => (out[s] || []).filter(x => x.st === 'fail'))); add('combustion', 'fail', first.length ? first[0].text : 'A limit is exceeded'); }
     }
     if (t2 && t2.summary) {
       const s = t2.summary, ld = (t1 && t1.limit_defs) || {}, tmax = ld.T_wg_max && ld.T_wg_max.max, tmelt = ld.T_wg_melt && ld.T_wg_melt.max;
-      if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmax, 0) + ' K limit');
-      if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + nf(s.T_wg_max, 0) + ' K > ' + nf(tmelt, 0) + ' K melting');
-      if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + nf(s.fuel_p_margin / 1e5, 1) + ' bar < 0 bar'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
+      if (typeof tmax === 'number' && s.T_wg_max > tmax) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmax) + ' limit');
+      if (typeof tmelt === 'number' && s.T_wg_max > tmelt) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(tmelt) + ' melting');
+      if (typeof s.fuel_p_margin === 'number' && s.fuel_p_margin < 0) { const tx = 'Spare fuel pressure ' + FIX.bar(s.fuel_p_margin / 1e5, 1) + ' < 0'; add('cooling', 'fail', tx); add('feed', 'fail', tx); }
+      if (typeof s.ox_p_margin === 'number' && s.ox_p_margin < 0) add('feed', 'fail', 'Spare oxidiser pressure ' + FIX.bar(s.ox_p_margin / 1e5, 1) + ' < 0');
+      /* a design with no hot-wall limit of its own is held to the strength data of its liner, as in the studies and the report */
+      if (typeof tmax !== 'number') {
+        const sl = (t1 && t1.study_limits) || {}, w = (sl.limits || []).find(x => x.kind === 'wall'), only = w && sl.melting && w.limit === sl.melting.limit;
+        if (!w || only) add('cooling', 'warn', 'Hot wall NOT CHECKED: no strength limit is set or held for this liner' + (only ? ', only its melting point' : '')); else if (s.T_wg_max > w.limit && !(s.T_wg_max > tmelt)) add('cooling', 'fail', 'Hot wall ' + FIX.T(s.T_wg_max) + ' > ' + FIX.T(w.limit) + ', ' + w.source);
+      }
     }
     const sd = m.stress && m.stress.summary, cond = (m.stress && m.stress.conditions) || {};
     if (sd) {
@@ -106,7 +120,7 @@
       const reqC = cond.required_cycles; if (typeof sd.min_life === 'number' && reqC && sd.min_life < reqC) add('structure', 'fail', 'Life ' + nf(sd.min_life, 0) + ' fires < ' + nf(reqC, 0) + ' required');
       if (sd.structures_ok === 0 || sd.structures_ok === false) add('structure', 'fail', 'The wall screen has no result for this design');
     }
-    if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, not unconditionally stable');
+    if (m.stab && m.stab.unconditionally_stable === false && typeof m.stab.gain_sum === 'number') add('injector', 'warn', 'Chug gain sum ' + nf(m.stab.gain_sum, 2) + ' > 1.00, stable only for some delays');
     const sv = m.surv; if (sv && sv.assessed) {
       if (typeof sv.min_MS_proof === 'number' && sv.min_MS_proof < 0) add('structure', 'fail', 'Proof margin ' + nf(sv.min_MS_proof, 2) + ' < 0');
       if (typeof sv.min_MS_burst === 'number' && sv.min_MS_burst < 0) add('structure', 'fail', 'Burst margin ' + nf(sv.min_MS_burst, 2) + ' < 0');
@@ -118,7 +132,7 @@
   };
   FIX.problem = s => {
     s = String(s && s.message ? s.message : s).replace(/^Circuit \d+:\s*/, ''); let g = /channel width ([\d.e+-]+) m exceeds the pitch ([\d.e+-]+) m at x = [\d.e+-]+ m \(x = ([-\d.]+) mm\)/.exec(s);
-    if (g) return 'Channel width ' + nf(+g[1] * 1000, 2) + ' mm > ' + nf(+g[2] * 1000, 2) + ' mm pitch at x = ' + nf(+g[3], 1) + ' mm';
+    if (g) return 'Channel width ' + FIX.mm(+g[1] * 1000, 2) + ' > ' + FIX.mm(+g[2] * 1000, 2) + ' pitch at x = ' + FIX.mm(+g[3], 1);
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
 
@@ -143,6 +157,7 @@
 
   /* ===================================================================================================================== browser part */
   const C = window.CAE, { q, qa, H, A, GL, CHIPG, CHIPW } = C, ST = C.STATE, SS = C.STAGE;
+  Object.assign(FIX, { T: v => C.T(v, 0), mm: C.mmT, bar: C.barT });
 
   /* ---------------- reasons into the state function ---------------- */
   C.surv_ = () => (C.taskData ? C.taskData('st-surv') : null);
@@ -191,7 +206,7 @@
   /* rows for the Data panel: the liner's own condition and source for yield, modulus and expansion */
   C.linerDataRows = () => {
     const L = engine.cfg && engine.cfg.liner, m = (A.materials || []).find(x => x.name === L); if (!m || isIN718(L)) return null;
-    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || m.name.replace(/_/g, ' ')) + '</span>' : 'no data', '', 'allowables']; };
+    const pick = k => (m.props || []).find(p => p.prop === k), nm = (k, lab) => { const p = pick(k); return [lab, p ? '<span title="' + H(p.source || '') + '">' + H(p.condition || m.name.replace(/_/g, ' ')) + '</span>' : 'no data', '', 'allowables', 'fixed']; };
     return [nm('yield', 'Yield and tensile'), nm('E', 'Modulus'), nm('thermal_strain', 'Expansion')];
   };
 
@@ -218,7 +233,7 @@
   };
   /* margin to the hot-wall limit, as a number */
   C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; return { margin: L - t2.summary.T_wg_max, limit: L, T: t2.summary.T_wg_max }; };
-  C.wallMarginRow = wm => ['Hot wall ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit, ' + kd('T', wm.limit, 0) + ' ' + ku('T'), kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-limit'];
+  C.wallMarginRow = wm => ['Hot wall ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit, ' + kd('T', wm.limit, 0) + ' ' + ku('T'), kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
 
   engine.on('losses', () => C.pageRefresh(true));
   /* ---------------- scroll: the whole page scrolls; the old #content pane no longer does ---------------- */
@@ -253,7 +268,7 @@
     const t = e.target; if (!t || !t.closest) return;
     const mi = t.closest('#menubar .mi'); if (mi) { const all = qa('#menubar .mi'), i = all.indexOf(mi); if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); mi.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); const first = q('#popmenu div:not(.hd)'); if (first) first.focus(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; all.forEach(x => { x.tabIndex = -1; }); n.tabIndex = 0; n.focus(); } return; }
     const pm = t.closest('#popmenu'); if (pm) { const items = qa('div:not(.hd):not(.dis)', pm), i = items.indexOf(t); if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || items[0]).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } else if (e.key === 'Escape') { C.closeMenus(); const o = q('#menubar .mi.open, #menubar .mi[aria-expanded=true]'); if (o) o.focus(); } return; }
-    const tn = t.closest('#tree .n'); if (tn) { const all = qa('#tree .n'), i = all.indexOf(tn); if (e.key === 'ArrowDown') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.min(all.length - 1, i + 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.max(0, i - 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tn.click(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const ex = tn.querySelector('[data-ex]'); if (ex && !ex.classList.contains('no') && (e.key === 'ArrowRight') === ex.classList.contains('p')) ex.click(); } return; }
+    const tn = t.closest('#tree .n'); if (tn) { const all = qa('#tree .n'), i = all.indexOf(tn); if (e.key === 'ArrowDown') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.min(all.length - 1, i + 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); all.forEach(x => { x.tabIndex = -1; }); const n = all[Math.max(0, i - 1)]; n.tabIndex = 0; n.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tn.click(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const ex = tn.querySelector('[data-ex]'); const has = ex && !ex.classList.contains('no'), shut = has && ex.classList.contains('p'), right = e.key === 'ArrowRight', to = x => { if (!x) return; all.forEach(y => { y.tabIndex = -1; }); x.tabIndex = 0; x.focus(); }; e.preventDefault(); if (has && right === shut) ex.click(); else if (right && has) to(all[i + 1]); else if (!right) { const pad = parseFloat(tn.style.paddingLeft); to(all.slice(0, i).reverse().find(x => parseFloat(x.style.paddingLeft) < pad)); } } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); const x = all[e.key === 'Home' ? 0 : all.length - 1]; all.forEach(y => { y.tabIndex = -1; }); x.tabIndex = 0; x.focus(); } return; }
     if (t.id === 'helpq' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); }
   });
   /* focus stays in an open dialog */
@@ -263,9 +278,22 @@
 
   /* ---------------- bad input: refused at the field with a red outline and one line, never sent ---------------- */
   const msgRow = (el, text) => {
-    const tr = el.closest('tr'); if (!tr) return; const nx = tr.nextElementSibling; if (nx && nx.classList.contains('ferr')) nx.remove();
+    const tr = el.closest('tr') || el.closest('.act') || el.parentElement; if (!tr) return; const inTable = tr.tagName === 'TR', nx = tr.nextElementSibling; if (nx && nx.classList.contains('ferr')) nx.remove();
     if (!text) { el.classList.remove('bad'); el.removeAttribute('aria-invalid'); return; }
-    el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); tr.insertAdjacentHTML('afterend', '<tr class="ferr"><td colspan="3" role="alert">' + H(text) + '</td></tr>');
+    el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); tr.insertAdjacentHTML('afterend', inTable ? '<tr class="ferr"><td colspan="' + Math.max(3, tr.cells.length) + '" role="alert">' + H(text) + '</td></tr>' : '<div class="ferr hint" role="alert">' + H(text) + '</div>');
+  };
+  /* the range an input takes at entry, SI: the core quantities here, every other one from the server's schema */
+  C.rowRange = r => { if (r.core) return FIX.RANGE[r.core] || null; const p = r.rp || r.path || (r.multi && r.multi[1]), m = p && typeof meta === 'function' && meta(p); return (m && m.range) || null; };
+  const outside = (r, si, kk, unit) => { const R = r && C.rowRange(r); return R ? rangeError({ range: R, k: kk && KIND[kk] ? kk : '', unitTxt: kk && KIND[kk] ? ku(kk) : unit || '' }, si) : ''; };
+  const rowOf = el => { const tr = el.closest('tr[data-r]'), t = el.closest('table.q[data-inp]'); return tr && t ? (C.ROWS[t.dataset.inp] || []).find(x => x.k === tr.dataset.r) : null; };
+  /* the boxes of the chip dialog that a design is worked with: the value, and both ends of a Range. '' when they are right */
+  C.dialogError = (r, root, kk) => {
+    const on = q('input[name=st]:checked', root), rad = on && on.value === 'range' && on.closest('.rad'), dv = q('#dv', root), unit = C.rowUnitOf ? C.rowUnitOf(r) : '';
+    for (const el of (rad ? qa('[data-mm]', rad) : dv && !dv.disabled ? [dv] : [])) {
+      if (el.value.trim() === '') continue; const v = FIX.checkNumber(el.value, { int: !!r.int }); el.classList.toggle('bad', false);
+      const e = !v.ok ? v.msg : outside(r, kk && KIND[kk] ? KIND[kk].from(v.v) : v.v, kk, unit); if (e) { el.classList.add('bad'); el.focus(); return e; }
+    }
+    return '';
   };
   const check = el => {
     const d = el.dataset, nm = (el.closest('tr') && el.closest('tr').querySelector('.sy') ? el.closest('tr').querySelector('.sy').textContent : '').trim();
@@ -275,23 +303,29 @@
       if (si < R[0] || si > R[1]) { const u = kk && KIND[kk] ? ku(kk) : R[2], f = x => (kk && KIND[kk] ? KIND[kk].to(x) : x); return nm + ': between ' + nf(f(R[0]), R[0] < 10 ? 2 : 0) + ' and ' + nf(f(R[1]), 0) + (u ? ' ' + u : '') + '.'; }
       return '';
     }
-    if (d.multi) { const r0 = FIX.checkNumber(el.value, { positive: true }); return r0.ok ? '' : nm + ': ' + r0.msg; }
+    const rw = rowOf(el), far = v => { const e = outside(rw, d.k && KIND[d.k] ? KIND[d.k].from(v) : v, d.k, rw && C.rowUnitOf ? C.rowUnitOf(rw) : ''); return e ? nm + ': ' + e + '.' : ''; };
+    if (d.multi) { const r0 = FIX.checkNumber(el.value, { positive: true }); return r0.ok ? far(r0.v) : nm + ': ' + r0.msg; }
+    if (d.rk) { const r0 = FIX.checkNumber(el.value, { blankOk: !!(rw && rw.blank) }); return !r0.ok ? nm + ': ' + r0.msg : r0.blank ? '' : far(r0.v); }
     if (d.p && el.tagName === 'INPUT') {
       const mt = (typeof meta === 'function' && meta(d.p)) || {}, blankOk = !!(d.opt);
       const r0 = FIX.checkNumber(el.value, { int: !!d.int, blankOk }); if (!r0.ok) return nm + ': ' + r0.msg; if (r0.blank) return '';
       const kk = d.k, si = kk && KIND[kk] ? KIND[kk].from(r0.v) : r0.v;
       if (typeof limitError === 'function' && mt.limits) { const e = limitError({ limits: mt.limits, k: kk || '', unitTxt: kk ? ku(kk) : '' }, si); if (e) return nm + ': ' + e; }
       if (mt.limits && mt.limits.ge0 === undefined && !mt.limits.min && !mt.limits.gt && si < 0 && /^(operating\.(pc|of|eta)|chamber\.(thrust|eps|l_star)|cooling\.0\.(n_channels|wall|T_in))/.test(d.p)) return nm + ': above zero.';
-      return '';
+      return far(r0.v);
     }
     return '';
   };
+  /* an input outside the design file (Test pages, thermocouples, nozzle change, purge): its range is in form_range.js, and a refused value goes back to the last one */
+  const form = el => ['tm', 'tcf', 'nz', 'ex', 'fe', 'fo', 'fl', 'fc', 'fp', 'sz', 'xh', 'ori', 'xf', 'pfc'].some(k => el.dataset[k] != null);
+  document.addEventListener('focusin', e => { const el = e.target; if (el.tagName === 'INPUT' && el.dataset && form(el)) el.dataset.was = el.value; });
+  document.addEventListener('focusout', e => { const el = e.target; if (!(el.tagName === 'INPUT' && el.dataset && form(el) && el.dataset.why)) return; const lab = el.closest('tr') && el.closest('tr').querySelector('.sy'); msgRow(el, ''); C.log('Not applied: ' + (lab ? lab.textContent.trim() : 'value') + ' "' + el.value + '" was refused, the value is unchanged. ' + el.dataset.why.replace(/^[^:]*: /, ''), 'w'); el.dataset.why = ''; el.value = el.dataset.was || ''; });
   const guard = e => {
-    const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p)) return;
-    const m = check(el); msgRow(el, m); if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
+    const el = e.target; if (!el || el.tagName !== 'INPUT' || !el.closest('#content') || !(el.dataset.core || el.dataset.multi || el.dataset.p || el.dataset.rk || form(el))) return;
+    const m = form(el) ? C.formError(el) : check(el); msgRow(el, m); el.dataset.why = m || ''; if (!m && form(el)) el.dataset.was = el.value; if (m) { e.stopPropagation(); e.stopImmediatePropagation(); el.dataset.badv = el.value; }
   };
   document.addEventListener('input', guard, true); document.addEventListener('change', guard, true);
-  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused. The value is unchanged.', 'w'); setTimeout(() => C.refreshInputs(), 0); } });
+  document.addEventListener('focusout', e => { const el = e.target; if (el && el.classList && el.classList.contains('bad') && el.closest && el.closest('#content table.q[data-inp]')) { msgRow(el, ''); C.log('Not applied: ' + (el.closest('tr').querySelector('.sy') || { textContent: 'value' }).textContent.trim() + ' "' + el.value + '" was refused, the value is unchanged. ' + (el.dataset.why || '').replace(/^[^:]*: /, ''), 'w'); setTimeout(() => C.refreshInputs(), 0); } });
 
   /* ---------------- start-up and shutdown case: the bar is always there, with progress, completion and a time-out ---------------- */
   (function () {
@@ -302,7 +336,7 @@
       if (!d && t && t.busy) { const p = cs.prog(), s = Math.round((Date.now() - t.t0) / 1000); b.innerHTML = '<span class="cbl">' + H(A.cs) + '</span><span class="cbm" style="min-width:0">Running the transient solver' + (p ? ', ' + Math.round((p.frac || 0) * 100) + ' %' : '') + ', ' + s + ' s of about 60 s</span><div class="pbar" style="flex:1;max-width:260px"><i style="width:' + Math.round(((p && p.frac) || Math.min(0.9, s / 70)) * 100) + '%"></i></div>' + (s > TMO / 1000 ? '<span class="cbm" style="color:var(--st-need)">Taking longer than expected. Cancel and run again.</span>' : '') + '<button class="bt sm" id="cbCancel">Cancel</button>'; return; }
       if (!d && t && t.err) { b.innerHTML = '<span class="cbl">' + H(A.cs) + '</span><span class="cbm" style="color:var(--st-need)">' + H(FIX.plain(t.err)) + '</span><button class="bt sm" id="cbRetry">Run again</button>'; return; }
       if (d && !q('#cbNum', b)) { const i = cs.idx(); b.insertAdjacentHTML('beforeend', '<span class="cbm" id="cbNum" style="min-width:0"></span>'); }
-      const n = q('#cbNum', b); if (d && n) { const i = cs.idx(), f = d.frames; n.innerHTML = 'Hot wall <b>' + nf(f.T_wg[i] ? Math.max(...f.T_wg[i].filter(v => typeof v === 'number')) : NaN, 0) + ' K</b>, coolant <b>' + nf(f.T_b[i] ? Math.max(...f.T_b[i].filter(v => typeof v === 'number')) : NaN, 0) + ' K</b>'; }
+      const n = q('#cbNum', b); if (d && n) { const i = cs.idx(), f = d.frames; n.innerHTML = 'Hot wall <b>' + (f.T_wg[i] ? C.T(Math.max(...f.T_wg[i].filter(v => typeof v === 'number')), 0) : '-') + '</b>, coolant <b>' + (f.T_b[i] ? C.T(Math.max(...f.T_b[i].filter(v => typeof v === 'number')), 0) : '-') + '</b>'; }
     };
     document.addEventListener('click', e => {
       if (e.target.closest('#cbCancel')) { const t = cs.task(); try { engine.cancel(cs.tname()); } catch (x) { /* already gone */ } if (t) { t.busy = false; t.err = 'Cancelled.'; } C.log('The start-up job was cancelled.', 'w'); cs.bar(); }
@@ -319,13 +353,13 @@
   /* ---------------- channel inputs: width, height, rib, roof angle as chip rows ---------------- */
   const CH = 'cooling.0.';
   const dimRow = (k, lab, field, where) => ({
-    k, lab, kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + field, stRow: true,
+    k, lab, kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + field, stRow: true, rp: CH + field + '.' + where,
     get: () => { const st = ((engine.cfg.cooling || [])[0] || {})[field]; return FIX.station.get(st, where); },
     set: v => { const st = ((engine.cfg.cooling || [])[0] || {})[field]; if (st && st.points && st.points.length) return { [CH + field + '.points']: FIX.station.set(st, where, v) }; return { [CH + field + '.' + where]: v }; },
     hint: 'The channel visualiser shows the section at the cursor station.'
   });
   const ribRow = {
-    k: 'rib', lab: 'Rib at the throat', kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + 'width',
+    k: 'rib', lab: 'Rib at the throat', kind: 'Lmm', dp: 3, wk: 'channels', vkey: CH + 'width', rp: CH + 'width.throat',
     get: () => { const t = engine.s.t1, p = t && t.circuits && t.circuits[0] && t.circuits[0].printability; return p ? p.min_rib : undefined; },
     set: v => { const t = engine.s.t1, p = t && t.circuits && t.circuits[0] && t.circuits[0].printability, st = ((engine.cfg.cooling || [])[0] || {}).width; if (!p || !st) return null; const w = FIX.station.get(st, 'throat'), nw = w - (v - p.min_rib); if (!(nw > 0)) return null; return st.points && st.points.length ? { [CH + 'width.points']: FIX.station.set(st, 'throat', nw) } : { [CH + 'width.throat']: nw }; },
     hint: 'The rib is the pitch less the channel width, so this edits the throat width. The print limit is held in Make.'
@@ -360,20 +394,20 @@
   C.newEngineDialog = () => {
     const dirty = engine.dirty && engine.dirty();
     const body = '<div class="ne" style="padding:12px 14px"><div class="f"><label>Name</label><input type="text" id="neName" value="new_engine" style="text-align:left"></div><div class="f"><label>Propellants</label><select id="nePair">' + PAIRS.map(p => '<option value="' + p[0] + '">' + p[1] + '</option>').join('') + '</select></div>'
-      + '<div class="f"><label>Thrust</label><input type="text" id="neF" value="2000" inputmode="decimal"><u>N</u></div><div class="f"><label>Chamber pressure</label><input type="text" id="nePc" value="30" inputmode="decimal"><u>bar</u></div><div class="f"><label>O/F</label><input type="text" id="neOF" value="1.5" inputmode="decimal"><u></u></div>'
+      + '<div class="f"><label>Thrust</label><input type="text" id="neF" value="' + sig(KIND.F.to(2000), 4) + '" inputmode="decimal"><u>' + ku('F') + '</u></div><div class="f"><label>Chamber pressure</label><input type="text" id="nePc" value="' + sig(KIND.P.to(30e5), 4) + '" inputmode="decimal"><u>' + ku('P') + '(abs)</u></div><div class="f"><label>O/F</label><input type="text" id="neOF" value="1.5" inputmode="decimal"><u></u></div>'
       + '<div class="f"><label>Cooling jacket</label><select id="neCool"><option value="1">Yes, fuel-cooled channels</option><option value="0">No, not cooled</option></select></div><div class="em" id="neErr" role="alert"></div>'
       + '<div class="note">Starts from the shipped example with this propellant pair and re-sizes it to the thrust and pressure, shape ratios kept. ' + (dirty ? 'The open model has unsaved edits. They are lost.' : '') + '</div></div>';
     const m = C.dialog('New engine', body, [['Create', 'ok', 1], ['Cancel', 'cancel']], {
       w: 500, on: (k, root) => {
         if (k !== 'ok') return; const err = t => { q('#neErr', root).textContent = t; return false; };
-        const nm = q('#neName', root).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(nm)) return err('Name: letters, digits, . _ and -.');
-        const F = FIX.checkNumber(q('#neF', root).value, { lo: 10, hi: 1e6, unit: 'N' }), pc = FIX.checkNumber(q('#nePc', root).value, { lo: 2, hi: 400, unit: 'bar' }), of = FIX.checkNumber(q('#neOF', root).value, { lo: 0.3, hi: 20 });
+        const nm = q('#neName', root).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(nm)) return err('Name: letters, digits, spaces, . _ and -.');
+        const F = FIX.checkNumber(q('#neF', root).value, { lo: KIND.F.to(10), hi: KIND.F.to(1e6), unit: ku('F') }), pc = FIX.checkNumber(q('#nePc', root).value, { lo: KIND.P.to(2e5), hi: KIND.P.to(400e5), unit: ku('P') }), of = FIX.checkNumber(q('#neOF', root).value, { lo: 0.3, hi: 20 });
         if (!F.ok) return err('Thrust: ' + F.msg); if (!pc.ok) return err('Chamber pressure: ' + pc.msg); if (!of.ok) return err('O/F: ' + of.msg);
         const [ox, fuel] = q('#nePair', root).value.split('|'); q('#neErr', root).textContent = 'Sizing the engine, a few seconds.';
-        fetch('/api/cae/new_engine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: nm, oxidizer: ox, fuel, thrust_N: F.v, pc_bar: pc.v, of: of.v, cooled: q('#neCool', root).value === '1' }) })
+        fetch('/api/cae/new_engine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: nm, oxidizer: ox, fuel, thrust_N: KIND.F.from(F.v), pc_bar: KIND.P.from(pc.v) / 1e5, of: of.v, cooled: q('#neCool', root).value === '1' }) })
           .then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
             if (!ok) { const e = ((j.error || {}).errors || [])[0] || {}; q('#neErr', root).textContent = (e.path ? e.path + ': ' : '') + FIX.plain(e.message || (j.error || {}).message); return; }
-            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v, 0) + ' N, ' + fmt(pc.v, 0) + ' bar.', 'k'); C.gotoStage('combustion');
+            C.closeDialog(); A.ran = {}; A.stress = null; A.tk = {}; A.win = null; A.figStress = null; engine.load(j.config, { kind: 'new', name: nm }); C.log('New engine "' + nm + '": ' + q('#nePair', root).selectedOptions[0].textContent + ', ' + fmt(F.v) + ' ' + ku('F') + ', ' + fmt(pc.v) + ' ' + ku('P') + '.', 'k'); C.gotoStage('combustion');
           }).catch(e => { q('#neErr', root).textContent = FIX.plain(e.message); });
         return false;
       }

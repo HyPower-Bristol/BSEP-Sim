@@ -40,7 +40,7 @@ from scipy.optimize import brentq, root
 
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.engine.hardware import Hardware, density, orifice_dp, orifice_flow
-from bsep_sim.textio import WORK
+from bsep_sim.textio import WORK, csv_row
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE
 
 G0 = 9.80665
@@ -1851,7 +1851,7 @@ class TestPlan:
         with open(path, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, keys)
             w.writeheader()
-            w.writerows(rows)
+            w.writerows(map(csv_row, rows))
         return Path(path)
 
     def rows(self):
@@ -1859,7 +1859,6 @@ class TestPlan:
         return [dict(f) for f in self.fires]
 
     def to_csv(self, path):
-        from bsep_sim.textio import csv_row
         rows = [{k: (" | ".join(v) if isinstance(v, list) else v) for k, v in r.items() if not isinstance(v, dict) and not (isinstance(v, list) and v and isinstance(v[0], dict))} for r in self.rows()]
         keys = list(dict.fromkeys(k for r in rows for k in r))
         with open(path, "w", encoding="utf-8", newline="") as f:
@@ -2461,7 +2460,7 @@ def _print_prediction(p: FirePrediction):
     print("  limits:")
     for ck in p.checks:
         v = "-" if ck.value is None else f"{ck.value:.4g}"
-        l = "none held" if ck.limit is None else f"{ck.limit:.4g}"
+        l = "no limit known" if ck.limit is None else f"{ck.limit:.4g}"
         word = "NOT CHECKED" if ck.status == "n/a" else ck.status.upper()
         print(f"    {word:11s} {ck.name}: {v} {ck.unit} (limit {l})  [{ck.source[:90]}]")
         if ck.name == "hot wall temperature" and ONE_D_NOTE in ck.note:

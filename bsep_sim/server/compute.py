@@ -21,7 +21,7 @@ import numpy as np
 
 from bsep_sim import quiet
 from bsep_sim.engine import analysis as an
-from bsep_sim.engine.config import EngineConfig
+from bsep_sim.engine.config import EngineConfig, check_limits
 from bsep_sim.engine import size_limits
 from bsep_sim.heat.wall_section import ONE_D_LOW, ONE_D_NOTE, section_value
 from bsep_sim.server import inputs, quantities
@@ -31,7 +31,8 @@ quiet.known()
 
 T_STRENGTH_END = 1255.0     # K, end of the held IN718 tensile data (docs/sources/structures/in718-above-1255K.md)
 T_MELT = 1533.0             # K, IN718 start of melting
-BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement")}
+BASE_LIMITS = {"fuel_p_margin": dict(min=0.0, unit="Pa", label="Fuel pressure to spare", source="feed budget: delivery minus requirement"),
+               "ox_p_margin": dict(min=0.0, unit="Pa", label="Oxidiser pressure to spare", source="feed budget: delivery minus requirement")}
 LPBF_IN718_LIMITS = {
     # Generic limits for a laser powder bed fused IN718 regen chamber: the profile `lpbf_in718`, carried only by designs that name it (limits_profile).
     # name: dict(max|min, unit, source). Editable per request through options.limits; not model outputs.
@@ -122,6 +123,8 @@ def evaluate_limits(values, limits):
         if v is None:
             continue
         lo, hi = lim.get("min"), lim.get("max")
+        if lo is None and hi is None:
+            continue        # no number, no check: a row here would read as passed
         tol = 1e-9      # float round-off only: a value that equals its limit to 9 digits is at the limit (L* 1.1999999999999997 against 1.2)
         ok = (lo is None or v >= lo - tol * max(1.0, abs(lo))) and (hi is None or v <= hi + tol * max(1.0, abs(hi)))
         out.append(dict(name=name, label=lim.get("label", name), value=float(v), min=lo, max=hi, unit=lim.get("unit", ""),
@@ -273,6 +276,10 @@ def merged_limits(opt, cfg=None):
         for side in ("min", "max") if isinstance(v, dict) else ():
             if v.get(side) is not None and (isinstance(v[side], bool) or not isinstance(v[side], (int, float))):
                 raise inputs.InputError([dict(path=f"options.limits.{k}.{side}", message="expected a number")])
+    try:
+        check_limits(opt)
+    except ValueError as e:
+        raise inputs.InputError([dict(path="options.limits", message=str(e))]) from e
     lim = copy.deepcopy(BASE_LIMITS)
     prof = getattr(cfg, "limits_profile", None)
     if prof:
@@ -613,11 +620,11 @@ def tier2(cfg: EngineConfig, options=None):
     if getattr(res, "structures_missing", None):
         summ["structures_missing"] = list(res.structures_missing)
     lim = merged_limits(opt.get("limits"), cfg)
-    keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin")}
+    keep = {k: v for k, v in lim.items() if k in ("T_wg_max", "T_wg_melt", "fuel_p_margin", "ox_p_margin")}
     two, one_d = section_value(res)
     if two is not None and (keep.get("T_wg_max") or {}).get("max") is not None:
         keep["wall2d_T_wg_max"] = dict(keep["T_wg_max"], label="Peak hot-wall temperature, 2-D section")
-    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin")), keep)
+    limits = evaluate_limits(dict(T_wg_max=summ["T_wg_max"], wall2d_T_wg_max=summ.get("wall2d_T_wg_max"), fuel_p_margin=summ.get("fuel_p_margin"), ox_p_margin=summ.get("ox_p_margin")), keep)
     w = next((r for r in limits if r["name"] == "T_wg_max"), None)
     if w is not None and w["max"] is not None and one_d:
         w.update(note=ONE_D_NOTE, close=bool(w["ok"] and w["max"] - w["value"] < ONE_D_LOW))          # inside the limit, by less than the 1-D wall can read low

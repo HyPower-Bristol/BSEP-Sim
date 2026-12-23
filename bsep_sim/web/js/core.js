@@ -25,7 +25,7 @@ const num = s => { s = String(s).trim().replace(/,/g, '.').replace('−', '-'); 
 
 /* ============ units ============ */
 const UNITS = {
-  p: { bar: [1e-5, 'bar'], psi: [1 / 6894.757293, 'psi'] },
+  p: { bar: [1e-5, 'bar'], psi: [1 / 6894.757293, 'psi'], atm: [1 / 101325, 'atm'] },
   t: { K: [1, 'K'], C: [1, '°C'] },
   l: { mm: [1e3, 'mm'], in: [1 / 0.0254, 'in'] },
   f: { N: [1, 'N'], lbf: [1 / 4.4482216, 'lbf'] },

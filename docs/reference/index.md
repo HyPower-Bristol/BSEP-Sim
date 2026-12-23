@@ -43,12 +43,14 @@ Most commands take a design file. [Commands](commands.md) lists the options of e
 | `bsep tc` | thermocouple reading at a station, and the wall temperature it implies |
 | `bsep rules` | sizing checks against published rules of thumb |
 | `bsep uncooled` | a chamber without a jacket for a short fire |
+| `bsep view` | wall map, heat balance, cooling circuit by station, or a map over two inputs |
 | `bsep gas` | combustion products and freeze point along the nozzle |
 | `bsep propellants` | propellant pairs side by side |
 | `bsep sensitivity` | effect of each input, one at a time |
 | `bsep preset` | resizes an engine from a preset |
 | `bsep sweep` | ideal performance over a range of inputs |
 | `bsep throttle` | the same hardware at other chamber pressures |
+| `bsep solve` | give some quantities of a design and solve for others, with a count of what is free |
 | `bsep optimise`, `bsep trade` | searches or tabulates designs from a study file |
 | `bsep extension` | nozzle extension, cut-back or swap |
 | `bsep export` | contour and channels as CSV and DXF, and solids as STL |

@@ -5,7 +5,8 @@
    The cards of test_stand_runs.js follow below. Tasks: stand_library, stand_fire, stand_save, stand_delete (bsep_sim/stand, docs/models/stand.md). */
 (function (C) {
   const { q, H, GL, A } = C, TM = C.TM, init0 = TM.fireInit;
-  TM.fireInit = () => { init0(); TM.st = TM.st || { list: null, rec: null, pick: 'AEL J1', i: 0, last: null }; TM.st.last = null; };
+  TM.st = { list: null, rec: null, pick: 'AEL J1', i: 0, last: null };      /* there from the start: the page can be opened while a frozen copy is still loading */
+  TM.fireInit = () => { init0(); TM.st.last = null; };
   const S = () => TM.st, clone = TM.clone, flags = l => (l && l.length ? '<ul class="flagl">' + l.map(f => '<li>' + H(C.unitText(f)) + '</li>').join('') + '</ul>' : '');
   const KINDS = [['load_cell', 'Load cell'], ['coriolis', 'Mass flow meter'], ['turbine', 'Turbine meter'], ['orifice', 'Orifice meter'], ['pressure', 'Pressure transducer']];
   const MEAS = { load_cell: [['thrust', 'Thrust']], pressure: [['pc', 'Chamber pressure'], ['p_fuel', 'Fuel delivery'], ['p_ox', 'Oxidiser delivery']] }, FLOW = [['mdot_fuel', 'Fuel flow'], ['mdot_ox', 'Oxidiser flow']];
@@ -47,7 +48,7 @@
     run() { this.go(); },
     fillIn() {
       const b = q('#t8In'), s = S(); if (!b || !s.rec) return;
-      b.innerHTML = TM.tbl('Stand', [{ id: 'st.pick', lab: 'On record', wk: 'stand-library', sel: s.list.map(x => [x.name, x.name]), get: () => s.pick, set: v => { s.pick = v; s.rec = clone(s.list.find(x => x.name === v)); s.i = 0; s.cfuel = s.cox = null; s.src = ''; }, after: () => { this.fillIn(); this.update(); } }, { id: 'st.name', lab: 'Name to save as', text_in: true, get: () => s.rec.name, set: v => { s.rec.name = v; } }])
+      b.innerHTML = TM.tbl('Stand', [{ id: 'st.pick', lab: 'On record', wk: 'stand-library', sel: s.list.map(x => [x.name, x.name]), get: () => s.pick, set: v => { s.pick = v; s.rec = clone(s.list.find(x => x.name === v)); s.i = 0; s.cfuel = s.cox = null; s.src = ''; }, after: () => { this.fillIn(); this.update(); } }, { id: 'st.name', wk: 'stand-library', lab: 'Name to save as', text_in: true, get: () => s.rec.name, set: v => { s.rec.name = v; } }])
         + TM.tbl('Limits', limRows().concat([{ id: 'st.src', lab: 'Source of limits you change', text_in: true, ph: 'none', wk: 'stand-library', get: () => s.src || '', set: v => { s.src = v.trim(); (s.rec.changed || []).forEach(k => { if (s.src) s.rec.source[k] = s.src; else delete s.rec.source[k]; }); } }])) + TM.tbl('Instruments', insRows().concat(R().instruments.length ? genRows() : []));
       q('#t8Del').disabled = !!(s.list.find(x => x.name === s.pick) || {}).built_in; q('#t8Rm').disabled = !R().instruments.length;
     },

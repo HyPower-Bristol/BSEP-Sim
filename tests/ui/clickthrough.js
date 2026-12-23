@@ -23,9 +23,20 @@
     if (!c || c.innerText.trim().length < 60) note('EMPTY page (' + (c ? c.innerText.length : 0) + ' characters)');
     const m = t.match(/.{0,30}(\bNaN\b|\bundefined\b|\[object|Infinity).{0,30}/);
     if (m) note('TEXT ' + m[0].replace(/\n/g, ' '));
+    CAE.markRanks(); ranked();
     /* a value the model cannot solve is answered by the banner on the page. Anything else from the server is a fault. */
     const er = engine.s.serverError;
     if (er && (er.code === 'server' || unshown())) note('SERVER ' + JSON.stringify(er).slice(0, 200));
+  };
+  /* every card and result row has its validation rank, on its own line or on the card it stands in */
+  const ranked = () => {
+    const seen = e => e.offsetParent, name = e => e.innerText.replace(/\s+/g, ' ').trim().slice(0, 40); if (!CAE.rankOf('perf')) return;
+    document.querySelectorAll('#page .cap').forEach(c => { if (seen(c) && !c.querySelector('.rk')) note('RANK missing on the card ' + name(c)); });
+    document.querySelectorAll('#page table.q tr').forEach(t => {
+      if (!seen(t) || t.dataset.r || !t.querySelector('td.v') || t.querySelector('.rk, td.v input, td.v select, td.v button')) return;
+      const chip = t.querySelector('td.s'); if (chip && !chip.classList.contains('s-solve') && /Fixed|Limit|Input|Assumed/.test(chip.innerText)) return;      // labelled as an input
+      const card = t.closest('.xyt, .card, .panelbox'); if (!card || !card.querySelector('.cap .rk')) note('RANK missing on the row ' + name(t));
+    });
   };
   const closeDialogs = () => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Cancel' && b.offsetParent).forEach(b => b.click());
   const button = text => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text && b.offsetParent);
@@ -47,7 +58,7 @@
       if (i % parts !== part || r.head || (r.hide && r.hide())) continue;
       done.rows++; window.__ct.cur = stage + ' ' + r.k;
       const tr = document.querySelector(sel(r));
-      const field = tr && tr.querySelector('td.v input, td.v select');
+      const field = tr && tr.querySelector('td.v input:not([type=radio]), td.v select');
       if (field && field.tagName === 'SELECT') {
         for (const v of [...field.options].map(o => o.value)) {
           step = stage + ' ' + r.k + ' = ' + v;
@@ -59,7 +70,10 @@
         for (const v of ['0', '-1', '1e-9', '100000', 'abc', '']) {
           step = stage + ' ' + r.k + ' = "' + v + '"';
           const el = document.querySelector(sel(r) + ' td.v input'); if (!el) break;
-          el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await settle(); look(); done.inputs++;
+          const kind = CAE.rowKindOf(r), R = CAE.rowRange(r), x = parseFloat(v), si = kind && KIND[kind] ? KIND[kind].from(x) : x, before = JSON.stringify(engine.cfg);
+          if (!R) note('RANGE at entry: none');
+          el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); await settle(); look(); done.inputs++;
+          if (R && isFinite(x) && (si < R[0] || si > R[1])) { if (!document.querySelector('tr.ferr')) note('RANGE at entry: no message'); if (JSON.stringify(engine.cfg) !== before) note('RANGE at entry: the value was taken'); }
         }
         await reset();
       } else done.readOnly.push(r.k);
@@ -75,7 +89,7 @@
         radio.click();
         /* a Limit takes 1 to 2 and a Target 1; a Range keeps the span offered, and an input that is blank or zero has none to offer */
         const boxes = [...radio.closest('.rad').querySelectorAll('[data-mm]')], key = CAE.rowKeyOf(r), kind = CAE.rowKindOf(r);
-        boxes.forEach(b => { if (st === 'range' && b.value) return; if (st === 'range' && isNum(CAE.rowVal(r)) && CAE.rowVal(r) !== 0) note('RANGE offers no span'); else b.value = b.dataset.mm === 'max' ? '2' : '1'; });
+        boxes.forEach(b => { if (st === 'range' && b.value) return; if (st === 'range' && isNum(CAE.rowVal(r)) && CAE.rowVal(r) !== 0) note('RANGE offers no span'); else { const hi = b.dataset.mm === 'max', to = v => (kind && KIND[kind] ? KIND[kind].to(v) : v), R = st === 'range' && CAE.rowRange(r), lo = R && to(R[0]), up = R && to(R[1]); b.value = !R || (lo <= 1 && up >= 2) ? (hi ? '2' : '1') : String(sig(lo + (up - lo) * (hi ? 0.5 : 0.25), 4)); } });
         const typed = boxes.map(b => [b.dataset.mm, num(b.value)]);
         const ok = button('OK'); if (!ok) continue;
         ok.click(); await settle(); done.states++;
@@ -112,9 +126,9 @@
     for (const name of names) {
       if (/^Test/.test(name)) { if (name !== 'Test') { await CAE.setMode('design'); await CAE.freeze(); } CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100); } else tab(name);
       await sleep(400);
-      const open = () => { if (name === 'Model') CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id)); CAE.renderTree(); };
+      const open = () => { if (name === 'Model' || name === 'Results') CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id)); CAE.renderTree(); };
       open();
-      for (const id of rows().map(n => n.dataset.id).filter(id => !/root$/.test(id))) {
+      for (const id of rows().map(n => n.dataset.id).filter(id => !/root$/.test(id))) {      // in Results: r:4.5 is a branch, R.1 a page
         if (!/^Test/.test(name)) tab(name);
         open(); const it = rows().find(n => n.dataset.id === id); if (!it) { note('ROW ' + id + ' is gone'); continue; }
         const label = it.querySelector('.nt').textContent;
@@ -128,12 +142,21 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
           if (empty.length && !document.querySelector('.skelw')) note('BRANCH shows a card with only its title: ' + empty);
           const v = CAE.BRANCH_VIEW[id], gone = v ? v.rows.filter(k => !CAE.ROWS[CAE.A.stage].some(r => r.k === k)) : []; if (gone.length) note('BRANCH names inputs that do not exist: ' + gone);
         }
+        if (/^r:\d+\.\d+$/.test(id) && CAE.BRANCH_VIEW[id.slice(2)]) {
+          const h = [...document.querySelectorAll('.rsec')].find(x => x.dataset.kids.split(' ').includes(id.slice(2))), y = h && h.getBoundingClientRect().top;
+          if (!h && CAE.state.stages[CAE.A.stage].status === 'off') { /* an optional stage that is off has its switch only */ } else if (!h || !h.offsetParent) note('RESULTS branch has no section'); else if (y < 0 || (y > innerHeight * 0.7 && window.scrollY + innerHeight < document.documentElement.scrollHeight - 4)) note('RESULTS section is not on screen: ' + Math.round(y));
+          if (document.querySelector('#inpcol') && document.querySelector('#inpcol').offsetParent) note('RESULTS shows the inputs');
+          if (!location.hash.endsWith('node=' + encodeURIComponent(id))) note('ADDRESS is ' + location.hash);
+        }
+        /* rows of the material, make and test pages open the wiki; a list of files or parts to pick from and the second line of a form are none */
+        if (/^Test/.test(name) || /^[39](\.|$)/.test(id)) { const bare = [...document.querySelectorAll('#page table.q td.sy')].filter(t => t.offsetParent && t.textContent.trim() && !t.closest('.tm-list,tr[data-cadsel]') && !t.querySelector('[data-wkgo],input')).map(t => t.textContent.trim().slice(0, 40)); if (bare.length) note('NO WIKI LINK on ' + bare.length + ' rows: ' + bare.slice(0, 4).join(', ')); }
+        if (name === 'Results') { const vp = () => ((document.querySelector('#vp') || { textContent: '' }).textContent.match(/(Primary var|Model): .*?(?= Y scale)/) || [''])[0], was = vp(); CAE.drawView(); if (vp() !== was) note('VIEWPORT shows "' + was + '", the page is on "' + vp() + '"'); }
         nodes.push(name + ': ' + label);
       }
     }
     /* the charts while the cooling march is out: a slow computer shows this page before the march is back */
     if (names.includes('Results')) {
-      step = 'Results tree: Charts, no cooling result yet'; tab('Results'); await sleep(600);
+      step = 'Results tree: Charts, no cooling result yet'; tab('Results'); CAE.selectNode('R.1'); await sleep(600);
       for (let i = 0; i < 600 && !document.querySelector('#imp svg'); i++) await sleep(100);
       const t2 = engine.s.t2; engine.s.t2 = null; CAE.renderResults(); engine.s.t2 = t2; CAE.renderResults(); look();
     }
@@ -171,6 +194,131 @@ if (document.querySelector('#body').innerText.trim().length < 40 && !document.qu
     else await visit('structure fails', x => { const p = document.querySelector('#ctx .pill').innerText; if (!/fail|structure/i.test(p) && !/^(Coming|Off|Optional|Not )/.test(p)) note('PILL reads ' + p); const b = document.querySelector('#banner'); if (b && /within|all limits/i.test(b.innerText)) note('BANNER reads ' + b.innerText); });
     engine.load(JSON.parse(base), src); await settle();
     return seen;
+  };
+
+  /* the unit switch: with psi, °C, in, lbf and lb/s on, no page of the tree keeps a value or a label in bar, K, mm, N or kg/s */
+  window.__units = async () => {
+    const seen = [], was = Object.assign({}, U), found = {};
+    /* names of inputs, sensors and file columns, which are not values */
+    const names = /x_a -> x_b mm|x and r \(mm unless|\bx in mm\b|type K\b|K-type|_bar|_kg_s|_mm|_K\b|IEC 60584|Cavitation number K|kg\/s and N|JPL|TR 32/;
+    const scan = () => {
+      const page = document.querySelector('#page'), w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode());) {
+        const p = n.parentElement, raw = n.textContent.replace(/\s+/g, ' ').trim(), t = raw.replace(/\S*_\S*/g, '').replace(/\d+kN \d+bar/g, '').replace(/[WJ]\/\([^)]*K\)/g, '').replace(/Case bar/g, '').replace(/h K-type|type K/g, ''); if (!t || !p.getClientRects().length || p.closest('script,style,textarea,details:not([open]) > :not(summary),.rec,.tm-src')) continue;
+        const m = /(^|[\s\d(,])(mm|µm|bar(\((abs|g)\))?|kg\/s|K|N)(?![\w²³/(-])/.exec(t); if (!m || names.test(raw)) continue;
+        const key = step + m[2] + ' | ' + raw.slice(Math.max(0, m.index - 60), m.index + 60); if (!found[key]) { found[key] = 1; note('UNIT ' + key.slice(step.length)); }
+      }
+    };
+    ['p:psi', 't:C', 'l:in', 'f:lbf', 'm:lb/s'].forEach(x => setUnit(...x.split(':'))); CAE.renderToolbar(); CAE.pageRefresh(true);
+    CAE.setTab('model'); CAE.STATE.STAGES.forEach(x => CAE.A.open.add(x.id));
+    for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { step = 'units: ' + st.id; seen.push('Units: ' + st.id); CAE.gotoStage(st.id); await settle(); for (let i = 0; i < 300 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await sleep(300); scan();
+      /* a chart beside its table: the print limits read the same in both, so a heading and its curve cannot be in two units */
+      if (st.id === 'make') { const lab = [...document.querySelectorAll('#ch-chw text, #ch-lin text')].map(e => (/^Limit ([\d.]+)/.exec(e.textContent) || [])[1]).filter(Boolean).map(Number), tab = [...document.querySelectorAll('#results tr[data-res] td.s')].map(e => parseFloat(e.textContent.replace(/[^\d.]*/, ''))); if (lab.length !== 2 || !lab.every(v => tab.some(w => Math.abs(v - w) < 0.02 * w))) note('UNIT the print limits read ' + lab + ' on the charts and ' + tab + ' in the table'); }
+    }
+    for (const n of CAE.STATE.RESULTS.concat(CAE.STATE.STUDIES)) { step = 'units: ' + n.label; seen.push('Units: ' + n.label); CAE.A.tab = /^R/.test(n.id) ? 'results' : 'studies'; CAE.selectNode(n.id); await sleep(500); for (let i = 0; i < 300 && Object.values(CAE.A.tk).some(t => t && t.busy); i++) await sleep(100); await sleep(300); scan(); }
+    CAE.setTab('model'); await CAE.setMode('design'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
+    for (const n of CAE.STATE.TEST) { step = 'units: ' + n.label; seen.push('Units: ' + n.label); CAE.selectNode(n.id); await sleep(1200); scan(); }
+    Object.keys(was).forEach(k => setUnit(k, was[k]));
+    /* the switch while a result page is open: the page is drawn again, and the control in use keeps the focus */
+    CAE.setTab('model'); await CAE.setMode('design'); setUnit('p', 'bar'); setUnit('t', 'K'); setUnit('l', 'mm'); CAE.pageRefresh(true);
+    for (const e of ['r:station', 'r:circuit', 'r:map2']) { step = 'units: open page ' + e; seen.push('Units: open page ' + e); CAE.openEmbed(e); await settle(); await sleep(900); setUnit('p', 'psi'); CAE.pageRefresh(true); await sleep(500); const t = document.querySelector('#nat').innerText; if (!/psi/.test(t) || /\bbar\b/.test(t)) note('UNIT the open page keeps bar'); setUnit('p', 'bar'); CAE.pageRefresh(true); await sleep(300); }
+    { const x = document.querySelector('#rv-x'); if (x) { x.focus(); x.selectedIndex = (x.selectedIndex + 1) % x.options.length; x.onchange(); await sleep(200); if (document.activeElement.id !== 'rv-x') note('FOCUS is lost when the map is drawn again'); } }
+    return seen;
+  };
+
+  /* the 3-D view: the gas field is one closed body that shows from every side, a tic contour is drawn, and the coolant pressure falls along the jacket */
+  window.__view3d = async () => {
+    const seen = [], wait = async f => { for (let i = 0; i < 1200 && !f(); i++) await sleep(100); return f(); }, V = CAE.view3d, open_ = async (name, st) => {
+      step = '3-D: ' + name; seen.push('3-D: ' + name); await wait(() => engine.s.serverError || engine.ready2()); if (engine.s.serverError) note('SERVER ' + engine.s.serverError.message);
+      CAE.gotoStage(st); await settle(); CAE.A.view = '3d'; CAE.renderToolbar(); CAE.drawView(); await wait(() => V.stageView() && V.stageView().g && !/Building/.test(document.querySelector('#vp').innerText)); await sleep(700); return V.stageView();
+    };
+    /* share of the picture that is drawn, and the share of it in a strong colour, right after a draw */
+    const shares = S => { const gl = S.gl, w = S.canvas.width, h = S.canvas.height, a = new Uint8Array(w * h * 4); S.draw(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); let n = 0, c = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 200) { n++; if (Math.max(a[i], a[i + 1], a[i + 2]) - Math.min(a[i], a[i + 1], a[i + 2]) > 60) c++; } return [n / (w * h), c / Math.max(1, n)]; };
+    const round = S => { const gas = S.drawList().filter(d => d.group === 'gas'); if (gas.some(d => d.cap) || !gas.some(d => d.name === 'gas' && !d.tr)) note('3-D shows the gas as a flat plane'); for (const yaw of [38, 128, 218, 308]) { S.cam.yaw = yaw * Math.PI / 180; const [n, c] = shares(S); if (n < 0.03) note('3-D draws nothing at ' + yaw + ' degrees'); else if (c < 0.3) note('3-D shows the field on ' + Math.round(c * 100) + ' % of the body at ' + yaw + ' degrees'); } };
+    await CAE.openDesign('preset', 'demo_3kN_40bar'); round(await open_('Mach', 'combustion'));
+    engine.edit({ 'chamber.divergent': 'tic', 'chamber.l_frac': 0.8, 'chamber.r2_over_rt': 0.45 }); round(await open_('tic contour', 'nozzle')); engine.undo();
+    const S = await open_('coolant pressure', 'feed'), P = S.F && S.F.P[2] && S.F.P[2][0], L = CAE.model.L; if (!P || !(P[P.length - 1] - P[0] > 5)) note('3-D coolant pressure does not fall along the jacket'); else if (Math.abs(P[0] - Math.min(...L.p_bar)) > 0.1 || S.F.hi - S.F.lo > 2 * (Math.max(...L.p_bar) - Math.min(...L.p_bar))) note('3-D coolant pressure scale ' + S.F.lo + ' to ' + S.F.hi);
+    CAE.A.view = '2d'; CAE.renderToolbar(); CAE.drawView(); return seen;
+  };
+
+  /* every number field of every page refuses a value far outside its range, says so, and goes back to the value it had */
+  window.__ranges = async () => {
+    const seen = [],  sel = '#page input[data-core],#page input[data-multi],#page input[data-p],#page input[data-rk],#page input[data-tm],#page input[data-tcf],#page input[data-nz],#page input[data-ex],#page input[data-fe],#page input[data-fo],#page input[data-fl],#page input[data-fc],#page input[data-fp],#page input[data-sz],#page input[data-xh],#page input[data-ori],#page input[data-pfc]';
+    const page = async name => {
+      step = 'ranges: ' + name; seen.push('Ranges: ' + name); let n = 0;
+      for (let i = 0; i < document.querySelectorAll(sel).length; i++) for (const bad of ['1e12', '-1e12']) {
+        const el = document.querySelectorAll(sel)[i], id = el && (el.dataset.tm || ''); if (!el || !el.offsetParent || el.disabled || /checkbox|radio/.test(el.type) || ((CAE.TM.specs[id] || {}).text_in && !/^(f\.eta|cf\.d)$/.test(id)) || el.dataset.fc === 'name' || el.dataset.fk === 's' || /(Source|name)$/i.test(el.getAttribute('aria-label') || '')) continue;
+        const lab = ((el.closest('tr') && el.closest('tr').querySelector('.sy')) || { textContent: el.getAttribute('aria-label') || Object.values(el.dataset).join(' ') }).textContent.trim(), was = el.value, cfg = JSON.stringify(engine.cfg); n++;
+        el.focus(); el.value = bad; ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true })));
+        if (!el.classList.contains('bad') || !document.querySelector('#page .ferr')) note('RANGE takes ' + bad + ' in ' + lab); if (JSON.stringify(engine.cfg) !== cfg) { note('RANGE changed the design: ' + lab); engine.undo(); }
+        el.blur(); await sleep(15); const now = document.querySelectorAll(sel)[i]; if (now && now.value !== was) note('RANGE ' + lab + ' reads ' + now.value + ' after ' + bad + ' was refused, it was ' + was);
+      }
+      seen[seen.length - 1] += ', ' + n / 2 + ' fields'; if (!n && !/CAD|Vehicle|Igniter|sheet|Calibration/.test(name)) note('RANGE found no field');
+    };
+    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400);
+      /* the optional parts, so that their fields are there too */
+      for (const b of ['#exOn', '#vehOn', '#fsAdd', '[data-fsadd]', '#igAdd']) { const e = document.querySelector('#page ' + b); if (e && e.offsetParent && !e.disabled) { e.click(); await settle(); await sleep(700); } }
+      await page(st.name); }
+    await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
+    for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await sleep(900); await page(n.label); }
+    return seen;
+  };
+
+  /* every row of every table has a way into the wiki: on the row, on its table or on its card (issue #47) */
+  window.__links = async () => {
+    const seen = [], shown = e => e.offsetParent !== null;
+    const page = async name => {
+      step = 'links: ' + name; await settle(); await sleep(900); let n = 0; const none = new Set();
+      document.querySelectorAll('#content tr').forEach(t => {
+        const f = t.cells[0]; if (!shown(t) || t.querySelector('th') || !f || !f.textContent.trim()) return; n++;
+        const card = t.closest('.xyt'); if (!t.querySelector('[data-wkgo]') && !(card && card.querySelector('.cap [data-wkgo]')) && !t.closest('table').querySelector('tr.gh [data-wkgo],th [data-wkgo]')) none.add(f.textContent.trim().slice(0, 60));
+      });
+      seen.push('Links: ' + name + ', ' + n + ' rows'); none.forEach(x => note('LINK none in row ' + x));
+    };
+    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await settle(); await sleep(400);
+      for (const b of ['#exOn', '#vehOn', '#fsAdd', '[data-fsadd]', '#igAdd']) { const e = document.querySelector('#page ' + b); if (e && e.offsetParent && !e.disabled) { e.click(); await settle(); await sleep(700); } }
+      await page(st.name); }
+    for (const r of CAE.STATE.RESULTS) { CAE.openEmbed(r.emb, r); await page(r.label); }
+    CAE.setTab('model'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100);
+    for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await page(n.label); }
+    return seen;
+  };
+
+  /* accessibility of every page (issue #91): a name on every control, contrast of the text, text size, and every control that takes a click within reach of the keyboard */
+  window.__access = async () => {
+    const seen = [], lum = c => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; }, rgba = s => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const a = m[1].split(/[ ,/]+/).map(Number); return [a[0], a[1], a[2], a[3] == null ? 1 : a[3]]; };
+    const ground = e => { const st = []; for (let n = e; n; n = n.parentElement) { const s = getComputedStyle(n); if (s.backgroundImage !== 'none') return null; const c = rgba(s.backgroundColor); if (c && c[3] > 0) { st.push(c); if (c[3] === 1) break; } } let b = [255, 255, 255]; st.reverse().forEach(c => { b = b.map((v, i) => v * (1 - c[3]) + c[i] * c[3]); }); return b; };
+    const shown = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > .05; };
+    const what = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/)[0] : ''), said = new Set(), once = (k, m) => { if (!said.has(k)) { said.add(k); note(m); } };
+    const page = async name => {
+      step = 'access: ' + name; await settle(); await sleep(700); let n = 0;
+      document.querySelectorAll('body input,body select,body textarea,body button,body a[href],body [role=button]').forEach(e => {
+        if (!shown(e) || e.type === 'hidden') return; n++; const row = e.closest('tr'), by = e.getAttribute('aria-labelledby');
+        const t = (e.getAttribute('aria-label') || (by && document.getElementById(by.split(' ')[0]) || {}).textContent || (e.labels && [...e.labels].map(l => l.textContent).join(' ')) || e.title || (/^(BUTTON|A)$/.test(e.tagName) || e.getAttribute('role') === 'button' ? e.textContent : '') || '').trim();
+        if (!t) once('name ' + what(e) + Object.keys(e.dataset).join(), 'ACCESS no name on ' + what(e) + ' ' + JSON.stringify(e.dataset) + (row ? ' in row ' + row.textContent.trim().slice(0, 30) : ''));
+        if (e.tabIndex < 0 && !e.disabled) once('tab ' + what(e), 'ACCESS out of reach of the keyboard: ' + what(e));
+      });
+      document.querySelectorAll('[data-wkgo],[data-act],[data-node],[data-chip],[data-v],[onclick]').forEach(e => { if (shown(e) && !/^(BUTTON|A|INPUT|SELECT|OPTION)$/.test(e.tagName) && e.tabIndex < 0 && !(e.dataset.chip && !e.getAttribute('role')) && !e.closest('button,a,[tabindex="0"],[aria-hidden=true]') && !e.querySelector('button,a,[tabindex="0"]')) once('click ' + what(e) + Object.keys(e.dataset)[0], 'ACCESS takes a click and not a key: ' + what(e) + ' ' + e.textContent.trim().slice(0, 30)); });
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let x; (x = w.nextNode());) {
+        const e = x.parentElement; if (!x.textContent.trim() || !e || /^(SCRIPT|STYLE|OPTION|NOSCRIPT)$/.test(e.tagName) || !shown(e) || e.closest('[disabled],[aria-hidden=true],.dis,svg,canvas,#viewport')) continue;
+        const s = getComputedStyle(e), c = rgba(s.color), b = ground(e); if (!c || !b) continue; const f = b.map((v, i) => v * (1 - c[3]) + c[i] * c[3]), a = lum(f), g = lum(b), k = (Math.max(a, g) + .05) / (Math.min(a, g) + .05), px = parseFloat(s.fontSize), big = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700);
+        if (k < (big ? 3 : 4.5) - .05) once('con ' + s.color + b.map(Math.round), 'ACCESS contrast ' + k.toFixed(2) + ' of ' + what(e) + ' "' + x.textContent.trim().slice(0, 30) + '", ' + s.color + ' on ' + b.map(Math.round)); if (px < 11 && !e.closest('sub,sup')) once('px ' + px + what(e), 'ACCESS text of ' + px + ' px: ' + what(e) + ' "' + x.textContent.trim().slice(0, 30) + '"');
+      }
+      seen.push('Access: ' + name + ', ' + n + ' controls');
+    };
+    CAE.setTab('model'); for (const st of CAE.STATE.STAGES.filter(x => !x.coming)) { CAE.gotoStage(st.id); await page(st.name); }
+    for (const r of CAE.STATE.STUDIES) { CAE.openEmbed(r.emb, r); await page(r.label); } for (const r of CAE.STATE.RESULTS) { CAE.openEmbed(r.emb, r); await page(r.label); }
+    CAE.setTab('model'); await CAE.freeze(); CAE.setMode('test'); for (let i = 0; i < 100 && CAE.A.mode !== 'test'; i++) await sleep(100); for (const n of CAE.STATE.TEST) { CAE.selectNode(n.id); await page(n.label); }
+    return seen;
+  };
+
+  /* while the march or a job is on its way, no card of a branch page is a title over nothing */
+  window.__waiting = async () => {
+    const seen = [], held = [], run = engine.run, look_ = async what => { CAE.setTab('model'); for (const id of Object.keys(CAE.BRANCH_VIEW)) { step = 'waiting: ' + what + ', ' + id; CAE.selectNode(id); await sleep(450); const b = blankCards(); if (b.length) note('WAITING card with only its title: ' + b); } seen.push('Waiting: ' + what); };
+    engine.run = (...a) => new Promise((yes, no) => held.push([a, yes, no])); CAE.A.tk = {}; await look_('for a job');
+    const t2 = engine.s.t2; Object.defineProperty(engine.s, 't2', { get: () => null, set: () => { }, configurable: true }); CAE.pageRefresh(true); await look_('for the march');
+    Object.defineProperty(engine.s, 't2', { value: t2, writable: true, configurable: true, enumerable: true }); engine.run = run; held.forEach(([a, yes, no]) => run.apply(engine, a).then(yes, no)); CAE.pageRefresh(true); await settle();
+    for (let i = 0; i < 600 && Object.values(CAE.A.tk).some(t => t.busy); i++) await sleep(100); await sleep(400); step = 'waiting: after'; if (document.querySelector('#body .cardwait .skelw')) note('WAITING stays after the result'); return seen;
   };
 
   /* Limit and Range chips on designs other than the demo engine: no value while the march runs or after it refused an edit, the reason when the wall

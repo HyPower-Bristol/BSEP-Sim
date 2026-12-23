@@ -109,6 +109,7 @@
 
   /* ---------- plain orifice calculator (task 'orifice'): any fluid, needs no injector block ---------- */
   const OF = [['mdot', 'Total flow', 'M', '0.5'], ['d', 'Hole diameter', 'Lmm', '1'], ['n', 'Holes', '', '24'], ['p_up', 'Inlet pressure, abs', 'P', '40e5'], ['p_down', 'Outlet pressure, abs', 'P', '30e5'], ['T', 'Inlet temperature', 'T', '293.15'], ['cd', '<span>C<sub>d</sub></span>', '', '0.7'], ['l_over_d', 'Length / diameter', '', '5']];
+  C.orificeKind = k => { const f = OF.find(x => x[0] === k); return f ? f[2] : null; };
   const oriVal = () => A.ori || (A.ori = { fluid: 'water', solve: 'd', cdm: 'l_over_d', v: Object.fromEntries(OF.map(f => [f[0], +f[3]])) });
   const oriShow = f => { const v = oriVal().v[f[0]]; return !isNum(v) ? '' : String(+(f[2] ? KIND[f[2]].to(v) : v).toPrecision(6)); };
   function oriForm() {
@@ -140,7 +141,7 @@
     const sheets = rTable('Where the sheets meet', [['Recess', isNum(s.recess_mm) ? mx.mm(s.recess_mm, 2) : 'not given', isNum(s.recess_mm) ? mx.umm() : '', w], ['Recess to reach the outer wall', mx.mm(s.collision_length_mm, 2), mx.umm(), w], ['Recess number', n(s.recess_number, 2), '', w], ['Sheets meet', s.mixing || '-', '', w], ['Inner film', mx.mm(s.inner_film_mm, 3), mx.umm(), w], ['Outer film', mx.mm(s.outer_film_mm, 3), mx.umm(), w]]);
     const angles = mx.table(['Full cone angle', '°'], [['Inner sheet at exit', a.inner_exit], ['Outer sheet at exit', a.outer_exit], ['Inner sheet after the outer nozzle', a.inner_through_outer_nozzle], ['Merged outside the injector, unvalidated', a.combined_outside], ['Mixed inside the outer nozzle, unvalidated', a.mixed_inside]].map(r => [r[0], n(r[1], 1)]));
     const worst = t.worst_case ? rTable('With ' + mx.mm(t.tolerance_mm, 3) + ' ' + mx.umm() + ' on every dimension', [[oxN() + ' flow, worst case', '±' + fmt(t.worst_case.ox.flow_pct, 1), '%', w], ['Fuel flow, worst case', '±' + fmt(t.worst_case.fuel.flow_pct, 1), '%', w], ['Mixture ratio', fmt(t.of_low, 3) + ' to ' + fmt(t.of_high, 3), '', w]]) : '';
-    const sens = mx.table(['Flow change per +0.01 mm', '%'], t.sensitivity.map(r => [H(r.circuit + ', ' + r.dimension), fmt(r.flow_pct_per_0p01mm, 2)]));
+    const sens = mx.table(['Flow change per +' + C.mmT(0.01, 2), '%'], t.sensitivity.map(r => [H(r.circuit + ', ' + r.dimension), fmt(r.flow_pct_per_0p01mm, 2)]));
     const dp = mx.table(['Circuit', SY.dp + ' as designed ' + ku('P'), 'with the held C<sub>d</sub> error ' + ku('P')], c.dp.map(r => [H(r.circuit), kd('P', r.design_bar * 1e5, 2), isNum(r.with_error_low_bar) ? kd('P', r.with_error_low_bar * 1e5, 2) + ' to ' + kd('P', r.with_error_high_bar * 1e5, 2) : 'measured']));
     return sheets + angles + dp + worst + sens + mx.flags(c.flags);
   }
@@ -188,8 +189,8 @@
   const dropTable = d => { const r = d.pressure_drops || [], c = v => (isNum(v) ? fmt(v, 3) : '-'); return r.length ? mx.table(['Pressure drop at the design flow', oxN() + ' C<sub>d</sub>', oxN() + ' ' + ku('P'), 'Fuel C<sub>d</sub>', 'Fuel ' + ku('P')], r.map(x => ({ cls: x.key === 'friction' ? 'sel' : '', cells: [H(x.name), c(x.cd_ox), kd('P', x.dp_ox_bar * 1e5, 2), c(x.cd_fuel), kd('P', x.dp_fuel_bar * 1e5, 2)] }))) + '<ul class="flagl">' + r.map(x => '<li>' + H(x.name + ': ' + x.note) + '</li>').join('') + '</ul>' : ''; };
   function jetTables(j) {
     if (!j) return ''; const sw = j.kind === 'swirl', cones = !sw && j.circuits.some(e => isNum(e.full_cone_deg)), drops = j.circuits.some(e => isNum(e.drop_mass_median_um)), n = (v, dp) => (isNum(v) ? fmt(v, dp) : '-');
-    const head = sw ? ['Circuit', 'Velocity m/s', 'Axial m/s', 'Tangential m/s', 'Cone at exit °', 'Momentum N'] : ['Circuit', 'Velocity m/s', 'Ideal velocity m/s', 'Momentum N'].concat(cones ? ['Cone at exit °'] : [], drops ? ['Mass median drop µm, unvalidated'] : []);
-    const rows = j.circuits.map(e => [H(e.circuit), n(e.velocity, 1)].concat(sw ? [n(e.velocity_axial, 1), n(e.velocity_tangential, 1), n(e.full_cone_deg, 1)] : [fmt(e.velocity_ideal, 1)], [n(e.momentum_rate_N, 3)], cones ? [n(e.full_cone_deg, 1)] : [], drops ? [n(e.drop_mass_median_um, 0)] : []));
+    const head = sw ? ['Circuit', 'Velocity m/s', 'Axial m/s', 'Tangential m/s', 'Cone at exit °', 'Momentum ' + ku('F')] : ['Circuit', 'Velocity m/s', 'Ideal velocity m/s', 'Momentum ' + ku('F')].concat(cones ? ['Cone at exit °'] : [], drops ? ['Mass median drop µm, unvalidated'] : []);
+    const rows = j.circuits.map(e => [H(e.circuit), n(e.velocity, 1)].concat(sw ? [n(e.velocity_axial, 1), n(e.velocity_tangential, 1), n(e.full_cone_deg, 1)] : [fmt(e.velocity_ideal, 1)], [isNum(e.momentum_rate_N) ? kd('F', e.momentum_rate_N, 3) : '-'], cones ? [n(e.full_cone_deg, 1)] : [], drops ? [n(e.drop_mass_median_um, 0)] : []));
     return mx.table(head, rows) + rTable('Between the circuits', [['Momentum ratio, ox over fuel', n(j.momentum_ratio_ox_fuel, 3), '', 'injector-jets']].concat(sw ? [['Axial momentum ratio, ox over fuel', n(j.momentum_ratio_axial_ox_fuel, 3), '', 'injector-jets']] : [], [['Momentum flux ratio, fuel over ox', n(j.momentum_flux_ratio_fuel_ox, 3), '', 'injector-jets'], ['Velocity ratio, fuel over ox', n(j.velocity_ratio_fuel_ox, 3), '', 'injector-jets']])
       .concat(isNum(j.combined_half_angle_deg) ? [['Combined sheet half-angle, unvalidated', fmt(j.combined_half_angle_deg, 1), '°', 'injector-jets']] : [], isNum(j.resultant_angle_deg) ? [['Resultant of the jets from the axis', fmt(j.resultant_angle_deg, 1), '°', 'injector-types']] : [])) + mixTables(j.mixing) + mx.flags(j.flags);
   }
@@ -225,7 +226,7 @@
       return skeleton(els + spray + coax
         + (k === 'swirl' || k === 'orifice' ? card('sec-cstar', 'injector-cstar', '<span class="i">c</span>* efficiency', 'the input against reported values and the prediction', '<div id="injCstar"></div>') : '')
         + card('sec-stab', 'stability', 'Chug screen', 'gain sum against Δp/p<sub>c</sub>. Below 1 is unconditionally stable', '<div id="ch-chug"></div><div id="chugTbl"></div><div id="coaxChug"></div>')
-        + (k === 'orifice' ? '' : card('sec-hf', 'high-frequency', 'High-frequency screen, unvalidated', 'a mode grows when this injector lies above its curve', '<div id="ch-hf"></div><div class="act"><button class="bt sm" id="hfCav"></button><button class="bt sm" id="hfBaf"></button></div><div id="injHf"></div>'))
+        + (k === 'orifice' ? '' : card('sec-hf', 'high-frequency', 'High-frequency screen, unvalidated', 'a mode grows when this injector lies above its curve', '<div id="ch-hf"></div><div class="act"><button class="bt sm" id="hfCav">Acoustic cavities</button><button class="bt sm" id="hfBaf">Baffle</button></div><div id="injHf"></div>'))
         + chartCard('sec-trade', 'feed', 'Δp/p<sub>c</sub> trade', 'fuel pressure the stand must give, with the highest Δp/p<sub>c</sub> it can', 'ch-trade')
         + card('sec-sweeps', 'injector', 'Element count', 'sizes the injector again for each count', '<div class="act"><label>Counts <input class="txt" id="injCounts" value="' + H((A.injCounts || [2, 3, 4, 6, 8]).join(', ')) + '" style="width:130px"></label><button class="bt sm def" id="injScan">Compare counts</button><span class="hint" id="injScanMsg"></span></div><div id="injScanOut"></div>')
         + card('sec-orifice', 'orifice-tool', 'Orifice calculator', 'any fluid, any pressure drop. Independent of the design', '<div id="oriIn"></div><div id="oriOut"></div>')
@@ -323,7 +324,7 @@
       if (rows.some(x => isNum(x.ox_injector_kg_s))) s.push({ n: oxN() + ' circuit', c: '--s1', x: xs, y: rows.map(x => x.ox_injector_kg_s) });
       if (rows.some(x => isNum(x.fuel_jacket_plus_injector_kg_s))) s.push({ n: 'Jacket + fuel', c: '--s2', x: xs, y: rows.map(x => x.fuel_jacket_plus_injector_kg_s), dash: '5 4' });
       C.chart(host, { h: 160, series: s, unit: 'kg/s', xlab: 'water, Δp ' + ku('P'), dec: 2, tipTitle: x => 'Δp ' + fmt(x, 1) + ' ' + ku('P'), right: 96 });
-      q('#coldNote').textContent = 'Water, ' + kd('T', r.d.T, 0) + ' ' + ku('T') + '. ' + (A.frozen ? 'The Test mode Cold flow node compares it with the stand.' : 'Freeze as built (Make) to compare it with the stand in Test mode.');
+      q('#coldNote').textContent = 'Water, ' + kd('T', r.d.T, 0) + ' ' + ku('T') + '. ' + (A.frozen ? 'The Test mode Cold flow node compares it with the stand.' : 'Freeze as built (Make) to compare it with the stand in Test mode.') + rows.filter(x => x.jacket_ok === false).map(x => ' At ' + fmt(KIND.P.to(x.dp_bar * 1e5), 1) + ' ' + ku('P') + ': ' + x.reason + '.').join('');
     },
     coldTest() {
       const host = q('#cfOut'), t = A.tk.cfred; if (!host) return; if (!t) { host.innerHTML = ''; return; }

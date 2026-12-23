@@ -70,6 +70,7 @@ Each page here describes one model. It says what the model predicts, gives the e
 | [3-D channel sector](fast-cht-sector.md) | temperature in the metal around one channel |
 | [Coupled gas side and sector](fast-coupled.md) | the sector with a gas side that responds to it |
 | [Thermocouple placement](thermocouple.md) | what a sensor in the wall reads, and what that says about the hot face |
+| [Views of a result](result-views.md) | wall map, heat balance, cooling circuit by station and a map over two inputs |
 
 ## Structures and mass
 

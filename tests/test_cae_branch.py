@@ -28,11 +28,11 @@ def data():
 
 
 def test_every_branch_has_a_page(data):
-    ids = {k["id"] for g in data["tree"] for k in g["kids"]}
+    ids = {k["id"] for g in data["tree"] for b in g["kids"] for k in [b, *b.get("kids", [])]}
     more = set(re.findall(r"\{ id: '(\d+\.\d+)', label:", "\n".join(SRC.values())))      # added by the page files
     assert {"2.7", "6.5", "6.6", "6.7"} <= more
     ids |= more
-    assert ids - {"9.6"} == set(data["view"])      # 9.6 CAD parts opens a page of its own (cad.js)
+    assert ids - {"9.6"} == {v for v in data["view"] if not v.endswith("/*")}      # 9.6 CAD parts opens a page of its own (cad.js), 1.4/* is the page of every line under 1.4
 
 
 def test_pages_name_cards_and_wiki_pages_that_exist(data):
@@ -42,6 +42,28 @@ def test_pages_name_cards_and_wiki_pages_that_exist(data):
         assert v["wiki"] and all(w in wiki for w, _ in v["wiki"]), node
         for sec in v["secs"]:
             assert f"'{sec}'" in everything.replace(SRC["branch.js"], "") or f'"{sec}"' in everything, (node, sec)
+
+
+def test_every_branch_heads_a_section_of_the_results(data):
+    """Results tab (issue #18): each branch of the model tree has its own heading, or shares one where two branches read the same card."""
+    js = (f"const {{heads}} = require({json.dumps(str(JS / 'results_tree.js'))}), d = {json.dumps(data)};"
+          "console.log(JSON.stringify(d.tree.map(g => heads(g.kids, d.view).map(([k, s]) => [k.id, s]))))")
+    got = [x for g in json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout) for x in g]
+    ids = {k["id"] for g in data["tree"] for k in g["kids"]} - {"9.6"}      # 9.6 opens its own page
+    assert {k for k, _ in got} == ids and all(s for _, s in got)
+    shared = [s for s in {s for _, s in got} if s != "results" and sum(x == s for _, x in got) > 3]
+    assert shared == []
+
+
+def test_results_pages_show_the_field_of_their_stage():
+    """Every Results page showed the Mach contour (issue #40). The viewport follows the stage of the page: wall temperature for the wall pages,
+    Mach for the gas pages, von Mises for Structure."""
+    shows = dict(re.findall(r"'(r:\w+)': '(\w+)'", re.search(r"const SHOWS = \{(.*?)\}", SRC["results.js"])[1]))
+    assert shows["r:charts"] == shows["r:heat"] == shows["r:wall3d"] == shows["r:station"] == "cooling" and shows["r:cfd"] == "nozzle"
+    first = dict(re.findall(r"^    (\w+): \[\['(\w+)'", SRC["view.js"], re.M))
+    assert (first["cooling"], first["structure"], first["nozzle"], first["feed"]) == ("wall_t", "mises", "mach", "press")
+    assert "if (n.stage &&" in SRC["studies.js"] and "A.stage = n.stage" in SRC["studies.js"]
+
 
 
 def test_a_branch_page_opens_at_the_top():
@@ -61,3 +83,14 @@ def test_feed_branches_say_what_they_need():
     assert "#fsAdd, [data-fsadd]" in feed
     for name in ("st_feedcal.js", "st_sequence.js", "st_igniter.js"):      # the button only where there is no system to overwrite
         assert re.search(r"if \(!fs\) (return off\(|\{ \w\.innerHTML = )C\.needFeed\(", SRC[name]), name
+
+
+def test_numbers_come_from_the_place_and_addresses_keep_working():
+    """The number of a branch is its place in the list. The address holds its name, and an address with an old number opens the branch it was made for."""
+    js = (f"const S = require({json.dumps(str(JS / 'state.js'))}); S.DYN['1.4'] = () => [{{id: '1.4/of', label: 'O/F'}}];"
+          "const ids = S.TREE.flatMap(g => g.kids.flatMap(k => [k].concat(S.partsOf(k))).map(k => k.id));"
+          "console.log(JSON.stringify({num: S.num('4.3'), sub: [S.num('1.1/pairs'), S.slug('1.1/pairs'), S.num('1.4/of')], back: ids.every(i => S.bySlug(S.slug(i)) === i && S.bySlug(i) === i),"
+          "one: new Set(ids.map(S.slug)).size === ids.length, gone: S.bySlug('combustion-sweeps/deleted'), stage: S.bySlug('cooling'), none: S.find('99.9')}))")
+    d = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert d["num"] == "4.2" and d["sub"] == ["1.1.3", "combustion-propellants/compare-pairs", "1.4.1"] and d["back"] and d["one"]
+    assert d["gone"] == "1.4" and d["stage"] == "cooling" and d["none"] is None

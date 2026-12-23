@@ -95,6 +95,10 @@ Available: performance, sizing, sweeps, feed budget, orifice injector (with a de
 | 90 % peroxide from two components against RocketCEA's own 90_H2O2/RP1 | Within 0.3 % |
 | Ethanol with 25 % water imported as a card against `fuel_water` 0.25 | Within 0.02 % |
 
+## Data in the app
+
+The Fuel and Oxidiser pages list the liquid properties of every held propellant at its inlet temperature and 1.2 times the chamber pressure: density, boiling point at 1 atm, critical point, specific heat and viscosity. They come from the property models of the engine (`bsep_sim/server/propellant_tasks.py`). RP-1 is taken as n-dodecane. No viscosity is held for N2O.
+
 ## Comparing pairs
 
 The command is `bsep propellants [CONFIG] --pairs LOX/IPA LOX/ETHANOL N2O/IPA`.

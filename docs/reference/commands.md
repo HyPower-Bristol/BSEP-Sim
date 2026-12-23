@@ -16,7 +16,7 @@ bsep app [options]
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--page PAGE` | Page to open, / for the older app (default /cae/) |  |
+| `--page PAGE` | Page to open, /old for the older app (default /cae/) |  |
 | `--workers WORKERS` | Number of processes to use | `2` |
 
 ### bsep serve
@@ -393,6 +393,23 @@ bsep uncooled CONFIG [options]
 | `--T-limit K` | Highest wall temperature allowed. Left out, it is the end of the conductivity data |  |
 | `-o, --out OUT` | CSV path of the wall along the axis |  |
 
+### bsep view
+
+A finished result as a wall map, a heat balance, the cooling circuit by station or a map over two inputs.
+
+```bash
+bsep view CONFIG SHOW [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--circuit N` | Cooling circuit, from 1 | `1` |
+| `--fire` | Heat-balance: also the heat of the whole transient, with what the wall keeps |  |
+| `--x NAME FROM TO N` | Map: first input, one of pc, of, eps, l_star, contraction, helix, height, width, wall |  |
+| `--y NAME FROM TO N` | Map: second input |  |
+| `--result isp\|thrust\|T_wg\|dp\|T_out` | Map: the result shown | `isp` |
+| `-o, --out OUT` | CSV path |  |
+
 ### bsep rules
 
 Sizing checks against published rules of thumb: injector drop, L\*, stay time, contraction, angles, coolant Re.
@@ -522,6 +539,19 @@ bsep apogee CONFIG FLIGHT [options]
 | `-o, --out OUT` | Study folder (default runs/studies/apogee_&lt;name>) |  |
 
 ## Studies
+
+### bsep solve
+
+Give some quantities and solve for others, with a count of what is free and what is asked.
+
+```bash
+bsep solve CONFIG QUANTITY [options]
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `QUANTITY` | SI units. NAME=VALUE fixes it, NAME=solve frees it, NAME=solve:LOW:HIGH frees it between two values, NAME=LOW:HIGH is a range, "NAME&lt;=VALUE" and "NAME>=VALUE" are limits. NAME is pc, of, eps, d_t, eta_cstar, p_amb, thrust, mdot, isp, pe, an input path such as cooling.0.helix_deg or a study result such as T_wg_max_K | |
+| `--count` | Only count: free inputs, equations, ranges and limits, and what is missing or too much |  |
 
 ### bsep sweep
 

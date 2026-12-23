@@ -24,10 +24,12 @@ functions as the UI and the Python API.
   hazard     separation distances of a stand and the size of an oxygen spill (docs/models/stand.md)
   water      plan of a run with water in the jacket to measure the heat load (docs/models/stand.md)
   readings   expected instrument readings of a fire and the errors of its results (docs/models/stand.md)
+  view       wall temperature map, heat balance, cooling circuit by station, map over two inputs (docs/models/result-views.md)
   throttle   fixed hardware at other chamber pressures
   propellants  propellant pairs side by side at their best O/F (docs/models/propellants.md)
   export     contour and channel CSV and DXF
   sweep      ideal CEA sweeps: O/F, Pc, area-ratio grid; --kind of|pc|eps|altitude|lstar|throat|burn|nested
+  solve      give some quantities and solve for others, with a count of what is free (docs/models/optimise.md)
   optimise   design optimiser from a study YAML (bsep_sim.optimise)
   trade      trade table (grid) from a study YAML
   fire       fixed hardware: predict a fire from flows, pressures or Pc and O/F (docs/models/test-day.md)
@@ -55,6 +57,8 @@ import json
 import sys
 from pathlib import Path
 
+from bsep_sim.textio import is_nan, no_nan
+
 EXIT_CONFIG, EXIT_MODEL = 2, 1
 
 
@@ -71,7 +75,7 @@ def _verify(rest):
 
 def _print_kv(d, w=28):
     for k, v in d.items():
-        print(f"{k:{w}s} {v:.6g}" if isinstance(v, float) else f"{k:{w}s} {v}")
+        print(f"{k:{w}s} n/a" if is_nan(v) else f"{k:{w}s} {v:.6g}" if isinstance(v, float) else f"{k:{w}s} {v}")
 
 
 def _table(rows, keys=None, fmt=".4g"):
@@ -79,7 +83,7 @@ def _table(rows, keys=None, fmt=".4g"):
     if not rows:
         return
     keys = keys or [k for k in rows[0] if not isinstance(rows[0][k], (list, dict))]
-    cells = [[(format(r.get(k), fmt) if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in keys] for r in rows]
+    cells = [[("n/a" if is_nan(r.get(k)) else format(r.get(k), fmt) if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in keys] for r in rows]
     w = [max(len(k), *(len(c[i]) for c in cells)) for i, k in enumerate(keys)]
     print("  ".join(k.ljust(w[i]) for i, k in enumerate(keys)))
     for c in cells:
@@ -230,7 +234,7 @@ def _sweep_kind(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, [dict(x, optimum=",".join(x.get("optimum", []))) for x in r.rows])
     if a.json:
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(json.dumps(no_nan(r.to_dict()), indent=1, default=float), encoding="utf-8")
     print(f"\nwritten to {out}")
     return 0
 
@@ -263,7 +267,7 @@ def _sensitivity(a, cfg):
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_csv(out, r.rows)
     if a.json:
-        Path(a.json).write_text(json.dumps(r.to_dict(), indent=1, default=float), encoding="utf-8")
+        Path(a.json).write_text(json.dumps(no_nan(r.to_dict()), indent=1, default=float), encoding="utf-8")
     if a.svg:
         from bsep_sim.report import figures as fg
         Path(a.svg).mkdir(parents=True, exist_ok=True)
@@ -374,6 +378,10 @@ def parser():
     se.add_argument("--json", default=None, help="also write the full result as JSON")
     se.add_argument("--svg", default=None, help="folder for one tornado SVG per output")
     se.add_argument("--handcheck", action="store_true", help="closed-form derivatives next to the table (analyses the base design once more)")
+    from bsep_sim.optimise.solve_cli import add_cli as _add_solve
+    _add_solve(sub)
+    from bsep_sim.engine.result_views import add_cli as _add_view
+    _add_view(sub)
     from bsep_sim.engine.presets import add_cli as _add_presets
     _add_presets(sub)
     from bsep_sim.feed.cli import add_cli as _add_feed
@@ -477,7 +485,7 @@ def parser():
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--workers", type=int, default=2, help="worker processes for the cooling march and tier 3 (default 2)")
     dk = sub.add_parser("app", help="desktop window: the live server plus BSEP-Sim/CAE in a native window")
-    dk.add_argument("--page", default="/cae/", help="page to open, / for the older app (default /cae/)")
+    dk.add_argument("--page", default="/cae/", help="page to open, /old for the older app (default /cae/)")
     dk.add_argument("--workers", type=int, default=2)
     return ap
 
@@ -896,6 +904,12 @@ def _dispatch(a, cfg):
         if a.out:
             _write_csv(Path(a.out), rows)
             print(f"written to {a.out}")
+    elif a.cmd == "solve":
+        from bsep_sim.optimise.solve_cli import cli_main as _solve
+        return _solve(a, cfg)
+    elif a.cmd == "view":
+        from bsep_sim.engine.result_views import cli_main as _view
+        return _view(a, cfg)
     elif a.cmd == "uncooled":
         from bsep_sim.engine.analysis import analyze
         from bsep_sim.heat import uncooled as unc

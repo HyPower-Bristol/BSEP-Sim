@@ -22,7 +22,7 @@
   };
   C.saveDialog = () => {
     const src = engine.s.src || {}, nm = src.kind === 'design' ? src.name : (engine.cfg.name || 'design') + '_copy';
-    C.dialog('Save model as', '<div class="name" style="padding-top:14px"><label>Name:</label><input id="svn" value="' + H(nm) + '"></div><div class="note" style="margin:6px 14px 4px">Saved under designs/. Examples are read only.</div>', [['OK', 'ok', 1], ['Cancel', 'cancel']], { on: (k, m) => { if (k !== 'ok') return; const n = q('#svn', m).value.trim(); if (!/^[A-Za-z0-9._-]{1,60}$/.test(n)) { q('#svn', m).style.borderColor = 'var(--crit)'; return false; } engine.save(n).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); } });
+    C.dialog('Save model as', '<div class="name" style="padding-top:14px"><label>Name:</label><input id="svn" value="' + H(nm) + '"></div><div class="note" style="margin:6px 14px 4px">Saved under designs/. Examples are read only.</div>', [['OK', 'ok', 1], ['Cancel', 'cancel']], { on: (k, m) => { if (k !== 'ok') return; const n = q('#svn', m).value.trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,59}$/.test(n)) { q('#svn', m).style.borderColor = 'var(--crit)'; return false; } engine.save(n).then(() => { C.log('Model saved as ' + n, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); } });
   };
   C.save = () => { const s = engine.s.src || {}; if (s.kind === 'design') engine.save(s.name).then(() => { C.log('Model saved: ' + s.name, 'k'); C.pageRefresh(); }, e => C.log(e.message, 'e')); else C.saveDialog(); };
   C.undo = () => { engine.undo(); C.log('Undo'); C.noteChange(); }; C.redo = () => { engine.redo(); C.log('Redo'); C.noteChange(); };
@@ -66,7 +66,7 @@
       Model: () => [sa('Undo', C.undo, 'Ctrl+Z'), sa('Redo', C.redo, 'Ctrl+Shift+Z'), 0, sa('Recalculate all', () => { engine.recalc(); C.log('Recalculating all stages.'); }), sa('Clear quantity states', () => { engine.clearStates(); C.noteChange(); }), 0, sa('Model list...', C.openDialog)],
       Viewport: () => [sa('Section', () => C.setView('2d'), ''), sa('3-D', () => C.setView('3d')), 0, sa(A.wire ? 'Shaded' : 'Wireframe', () => { A.wire = !A.wire; C.renderToolbar(); C.drawView(); }), ...(engine.s.t1 && engine.s.t1.moc_net ? [sa(A.net === false ? 'Show characteristic net' : 'Hide characteristic net', () => { A.net = A.net === false; C.drawView(); })] : []), sa('Fit', C.fitView), 0, sa('Smaller viewport', () => C.setVpH(A.vpH - 60)), sa('Larger viewport', () => C.setVpH(A.vpH + 60))],
       View: () => [sa('Colour code: Abaqus rainbow', () => C.setCmap('rainbow')), sa('Colour code: Perceptual', () => C.setCmap('perceptual')), 0, ...[12, 24, 48, 96].map(n => sa('Contour intervals: ' + n, () => C.setNB(n))), 0, sa('Toggle probe cursor', () => { C.setCursor(null); })],
-      Tools: () => [sa('Units: pressure bar', () => { setUnit('p', 'bar'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: pressure psi', () => { setUnit('p', 'psi'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: temperature K', () => { setUnit('t', 'K'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: temperature C', () => { setUnit('t', 'C'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: length mm', () => { setUnit('l', 'mm'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: length in', () => { setUnit('l', 'in'); C.renderToolbar(); C.pageRefresh(true); }), 0, sa('Solve to a target', () => C.openEmbed('st:board', 'ST.solve')), sa('Resize', () => C.openEmbed('st:resize', 'ST.pre'))],
+      Tools: () => [sa('Units: pressure bar', () => { setUnit('p', 'bar'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: pressure psi', () => { setUnit('p', 'psi'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: pressure atm', () => { setUnit('p', 'atm'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: temperature K', () => { setUnit('t', 'K'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: temperature C', () => { setUnit('t', 'C'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: length mm', () => { setUnit('l', 'mm'); C.renderToolbar(); C.pageRefresh(true); }), sa('Units: length in', () => { setUnit('l', 'in'); C.renderToolbar(); C.pageRefresh(true); }), 0, sa('Solve to a target', () => C.openEmbed('st:board', 'ST.solve')), sa('Resize', () => C.openEmbed('st:resize', 'ST.pre'))],
       'Plug-ins': () => [sa('Report', () => C.openEmbed('r:report', 'R.5')), sa('Datasheet', () => C.openEmbed('r:datasheet', 'R.5b'))],
       Help: () => [sa('Wiki contents', () => C.helpOpen(null)), sa('Wiki: this stage', () => C.helpOpen({ combustion: 'perf', nozzle: 'contour', material: 'liner', cooling: 'wall-temp', structure: 'stress', injector: 'injector', feed: 'feed', make: 'channels', igniter: 'igniter', vehicle: 'flight', extension: 'nozzle-ext' }[A.stage] || 'perf')), 0, sa('About BSEP-Sim/CAE', () => C.log('BSEP-Sim/CAE. Model, Studies, Results and Test mode on one design.'))]
     };
@@ -120,15 +120,19 @@
 
   /* ---------------- dock ---------------- */
   const META = {
-    '1.1': () => ((engine.cfg.operating || {}).oxidizer || 'LOx') + ' / ' + ((engine.cfg.operating || {}).fuel || 'IPA'), '1.2': () => T1() ? kd('P', T1().perf.pc, 0) + ' ' + ku('P') + ', ' + fmt(T1().perf.of, 2) : '', '1.3': () => T1() ? 'T_c ' + kd('T', T1().perf.tc, 0) + ' ' + ku('T') : '', '2.1': () => T1() ? 'ε ' + fmt(T1().perf.eps, 1) : '', '2.2': () => T1() ? fmt(T1().geometry.length * 1e3, 0) + ' mm' : '', '3.2': () => (engine.cfg.liner || '').replace(/_.*/, ''),
+    '1.1': () => ((engine.cfg.operating || {}).oxidizer || 'LOx') + ' / ' + ((engine.cfg.operating || {}).fuel || 'IPA'), '1.2': () => T1() ? kd('P', T1().perf.pc, 0) + ' ' + ku('P') : '', '1.3': () => T1() ? kd('T', T1().perf.tc, 0) + ' ' + ku('T') : '', '2.1': () => T1() ? 'ε ' + fmt(T1().perf.eps, 1) : '', '2.2': () => T1() ? fmt(T1().geometry.length * 1e3, 0) + ' mm' : '', '3.2': () => (engine.cfg.liner || '').replace(/_.*/, ''),
     '4.1': () => ((engine.cfg.cooling || [])[0] || {}).coolant || '', '4.3': () => { const s = T1() && T1().circuits[0] && T1().circuits[0].sections; if (!s) return ''; const lo = Math.min(...s.n_channels), hi = Math.max(...s.n_channels); return lo === hi ? String(lo) : lo + ' to ' + hi; }, '4.5': () => T2() ? kd('T', T2().summary.T_wg_max, 0) + ' ' + ku('T') : '', '5.2': () => C.stress_() ? 'SF ' + fmt(C.stress_().summary.min_sf_yield, 2) : '', '6.1': () => String((engine.cfg.injector || {}).n_elements || ''), '7.1': () => T1() ? kd('P', T1().feed.fuel.delivery, 0) + ' ' + ku('P') : '', '9.1': () => T1() && T1().circuits[0] ? fmt(T1().circuits[0].printability.min_roof_deg, 0) + '°' : ''
   };
   C.stress_ = () => { const t = A.tk.stress; return t && t.d ? t.d : null; };
-  const nodeSt = (node, stage, S) => {
-    if (node.coming) return 'coming'; if (node.input && node.input.some(p => { const v = cfgVal(p); return v === undefined || v === null || v === ''; })) return 'need';
-    const sg = S.stages[stage].status; if (['stale', 'running'].includes(sg)) return sg; if (node.input) return null; if (['fail', 'warn'].includes(sg) && node.sec && /wall|stress|checks|print|fires|ratio/.test(node.sec)) return sg; return null;
+  const row = (o) => '<div class="n' + (o.sel ? ' sel' : '') + (o.here ? ' here' : '') + (o.dim ? ' dimm' : '') + (o.u ? ' u' : '') + (o.acc ? ' acc' : '') + '" data-id="' + o.id + '" tabindex="' + (o.sel ? 0 : -1) + '" title="' + H(o.why || '') + '" style="padding-left:' + (4 + o.d * 14) + 'px' + (o.acc ? ';--rc:var(' + o.acc + ')' : '') + '"><span class="ex ' + (o.has ? (o.open ? '' : 'p') : 'no') + '" data-ex></span><span class="ni">' + ico(o.ico) + '</span><span class="nt" title="' + H(String(o.t).replace(/<[^>]*>/g, '')) + '">' + o.t + '</span>' + '' + (o.meta ? '<span class="nm">' + H(o.meta) + '</span>' : '') + (o.st ? '<span class="ns" title="' + H(C.STATE.WORD[o.st] + (o.why ? ': ' + o.why : '')) + '">' + GL[o.st] + '</span>' : '') + '</div>';
+  /* a branch and, when it is open, its parts. pre is 'r:' under Results */
+  C.branchRows = (k, s, pre, icon) => {
+    const parts = ST.partsOf(k), has = parts.length > 0, inside = String(A.node || '').startsWith(pre + k.id + '/'), open = has && (A.open.has(pre + k.id) || (inside && !A.shut)), line = (x, d) => {
+      const [st, why] = x.coming ? ['coming', ''] : C.branchState ? C.branchState(x.id) : [null, ''], o = C.brOf(x.id), meta = pre || st === 'idle' ? '' : o.key ? o.key() : META[x.id] ? META[x.id]() : '';
+      return row({ id: pre + x.id, t: ST.num(x.id) + '  ' + x.label, ico: icon(x), d, has: d === 2 && has, open, sel: A.node === pre + x.id, acc: A.node === pre + x.id ? s.accent : '', dim: x.coming || st === 'idle', meta, st: st === 'idle' ? null : st, u: st === 'stale', why });
+    };
+    return line(k, 2) + (open ? parts.map(x => line(x, 3)).join('') : '');
   };
-  const row = (o) => '<div class="n' + (o.sel ? ' sel' : '') + (o.here ? ' here' : '') + (o.dim ? ' dimm' : '') + (o.u ? ' u' : '') + (o.acc ? ' acc' : '') + '" data-id="' + o.id + '" title="' + H(o.why || '') + '" style="padding-left:' + (4 + o.d * 14) + 'px' + (o.acc ? ';--rc:var(' + o.acc + ')' : '') + '"><span class="ex ' + (o.has ? (o.open ? '' : 'p') : 'no') + '" data-ex></span><span class="ni">' + ico(o.ico) + '</span><span class="nt" title="' + H(String(o.t).replace(/<[^>]*>/g, '')) + '">' + o.t + '</span>' + '' + (o.meta ? '<span class="nm">' + H(o.meta) + '</span>' : '') + (o.st ? '<span class="ns" title="' + C.STATE.WORD[o.st] + '">' + GL[o.st] + '</span>' : '') + '</div>';
   C.renderTree = () => {
     const S = C.state, tree = q('#tree'); let h = '';
     qa('.tabs button').forEach(b => b.classList.toggle('on', b.id === 'tab' + A.tab[0].toUpperCase() + A.tab.slice(1)));
@@ -139,8 +143,8 @@
       h += row({ id: 'root', t: H(((engine.cfg || {}).name || 'model')), ico: 'box', d: 0, has: 1, open: 1 });
       ST.TREE.forEach(g => {
         const s = ST.SID[g.stage], sg = S.stages[g.stage], open = A.open.has(g.stage) || (g.stage === A.stage && !A.collapsed), cur = g.stage === A.stage;
-        h += row({ id: g.stage, t: s.n + '  ' + s.name, ico: { combustion: 'flame', nozzle: 'sketch', material: 'mat', cooling: 'drop', structure: 'sec', injector: 'elem', feed: 'load', igniter: 'bc', make: 'part', vehicle: 'rot', extension: 'cont' }[g.stage], d: 1, has: 1, open, sel: cur && A.node === g.stage, here: cur, dim: s.optional, acc: cur ? s.accent : '', u: sg.status === 'stale', st: sg.status, why: sg.status === 'stale' ? (sg.cause ? 'edit: ' + sg.cause.label : '') : (sg.status === 'fail' || sg.status === 'warn' || sg.status === 'need') ? (sg.why || '') : '' });
-        if (open) g.kids.forEach(k => { const st = nodeSt(k, g.stage, S); h += row({ id: k.id, t: k.id + '  ' + k.label, ico: k.input ? 'edit' : k.emb ? 'out' : k.coming ? 'info' : 'xy', d: 2, sel: A.node === k.id, acc: A.node === k.id ? ST.SID[g.stage].accent : '', dim: k.coming, meta: META[k.id] ? META[k.id]() : '', st, u: st === 'stale', why: st === 'fail' || st === 'warn' || st === 'need' ? (S.stages[g.stage].why || '') : '' }); });
+        h += row({ id: g.stage, t: s.n + '  ' + s.name, ico: { combustion: 'flame', nozzle: 'sketch', material: 'mat', cooling: 'drop', structure: 'sec', injector: 'elem', feed: 'load', igniter: 'bc', make: 'part', vehicle: 'rot', extension: 'cont' }[g.stage], d: 1, has: 1, open, sel: cur && A.node === g.stage, here: cur, dim: s.optional, acc: cur && A.node === g.stage ? s.accent : '', meta: s.wip ? 'in progress' : '', u: sg.status === 'stale', st: sg.status, why: sg.status === 'stale' ? (sg.cause ? 'edit: ' + sg.cause.label : '') : (sg.status === 'fail' || sg.status === 'warn' || sg.status === 'need') ? (sg.why || '') : '' });
+        if (open) g.kids.forEach(k => { if (k.grp) h += '<div class="ngrp" role="presentation">' + H(k.grp) + '</div>'; h += C.branchRows(k, s, '', x => (k.input ? 'edit' : k.emb ? 'out' : 'xy')); });
       });
     } else if (A.tab === 'model') {
       h += row({ id: 'troot', t: H(((engine.cfg || {}).name || 'model') + ' (frozen)'), ico: 'bc', d: 0, has: 1, open: 1 });
@@ -148,14 +152,18 @@
     } else {
       const list = A.tab === 'studies' ? ST.STUDIES : ST.RESULTS;
       h += row({ id: 'sroot', t: A.tab === 'studies' ? 'Studies' : 'Results', ico: A.tab === 'studies' ? 'resp' : 'chart', d: 0, has: 1, open: 1 });
+      if (A.tab === 'results') h += C.resultRows(row, S);
       list.forEach(k => { h += row({ id: k.id, t: k.label, ico: A.tab === 'studies' ? 'resp' : 'xy', d: 1, sel: A.node === k.id }); });
     }
-    tree.innerHTML = h;
+    if (tree._h === h) return; tree._h = h; C.keepFocus(tree, () => { tree.innerHTML = h; }); const on = q('.n.sel', tree); if (on && A._seen !== A.node) { A._seen = A.node; on.scrollIntoView({ block: 'nearest' }); }
+    try { localStorage.setItem('bsepCaeOpen', JSON.stringify([...A.open])); } catch (e) { /* private window */ }
   };
-  const nodeOf = id => { for (const g of ST.TREE) { if (g.stage === id) return { stage: g.stage }; const k = g.kids.find(x => x.id === id); if (k) return Object.assign({ stage: g.stage }, k); } return ST.TEST.concat(ST.STUDIES, ST.RESULTS).find(x => x.id === id) || null; };
+  try { JSON.parse(localStorage.getItem('bsepCaeOpen') || '[]').forEach(x => A.open.add(x)); } catch (e) { /* nothing stored */ }
+  const nodeOf = id => { for (const g of ST.TREE) { if (g.stage === id) return { stage: g.stage }; const k = g.kids.find(x => x.id === id); if (k) return Object.assign({ stage: g.stage }, k); } { const f = ST.find(id); if (f) return Object.assign({ stage: f.stage }, f.p); } return ST.TEST.concat(ST.STUDIES, ST.RESULTS).find(x => x.id === id) || null; };
   C.nodeOf = nodeOf;
   C.selectNode = id => {
-    const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false;
+    if (/^r:/.test(id)) { C.openResult(id.slice(2)); return; }
+    const n = nodeOf(id); if (!n) return; A.node = id; A.collapsed = false; A.shut = false; { const f = ST.find(id); if (f && ST.partsOf(f.k).length) A.open.add(f.k.id); }
     if (A.mode === 'test' || n.stage && !ST.TREE.some(g => g.stage === id) && A.tab !== 'model' && !n.sec && n.emb) { C.openEmbed(n.emb, id); return; }
     if (n.coming) { C.gotoStage(n.stage || A.stage, null, null, id); C.log(n.label + ': model not built (Coming).', 'w'); return; }
     if (A.tab !== 'model') { if (n.emb) C.openEmbed(n.emb, id); else if (n.stage) { A.tab = 'model'; C.gotoStage(n.stage, n.sec); } return; }
@@ -164,18 +172,18 @@
   };
   q('#tree').addEventListener('click', e => {
     const n = e.target.closest('.n'); if (!n) return; const id = n.dataset.id;
-    if (e.target.closest('[data-ex]')) { if (ST.SID[id]) { const op = A.open.has(id) || (id === A.stage && !A.collapsed); if (op) { A.open.delete(id); if (id === A.stage) A.collapsed = true; } else { A.open.add(id); A.collapsed = false; } C.renderTree(); } return; }
-    if (id === 'root' || id === 'troot' || id === 'sroot') return;
+    if (e.target.closest('[data-ex]')) { const id = n.dataset.id.replace(/^r:/, ''); if (ST.SID[id]) { const op = A.open.has(id) || (id === A.stage && !A.collapsed); if (op) { A.open.delete(id); if (id === A.stage) A.collapsed = true; } else { A.open.add(id); A.collapsed = false; } C.renderTree(); } else { const k = n.dataset.id; if (n.querySelector('.ex.p')) { A.open.add(k); A.shut = false; } else { A.open.delete(k); A.shut = true; } C.renderTree(); } return; }
+    A.shut = false; if (id === 'root' || id === 'troot' || id === 'sroot' || id === 'rroot') return;
     if (ST.SID[id] && A.mode === 'design') { C.gotoStage(id); return; } C.selectNode(id);
   });
   q('#tree').addEventListener('dblclick', e => { const n = e.target.closest('.n'); if (!n) return; const nd = nodeOf(n.dataset.id); if (nd && nd.input && A.mode === 'design') { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0] || (r.core && false)); if (i >= 0) C.editRow(nd.stage, i, 0); } });
   q('#tree').addEventListener('contextmenu', e => {
-    const n = e.target.closest('.n'); if (!n) return; e.preventDefault(); const id = n.dataset.id, nd = nodeOf(id), isSt = !!ST.SID[id];
+    const n = e.target.closest('.n'); if (!n) return; e.preventDefault(); const id = n.dataset.id, nd = nodeOf(id.replace(/^r:/, '')), isSt = !!ST.SID[id];
     const items = isSt ? [{ hd: stageName(id) }, { t: 'Open', f: () => C.gotoStage(id) }, { t: 'Run stage', f: () => C.runStage(id) }, 0, { t: 'Wiki', f: () => C.helpOpen({ combustion: 'perf', nozzle: 'contour', material: 'liner', cooling: 'wall-temp', structure: 'stress', injector: 'injector', feed: 'feed', make: 'channels', igniter: 'igniter', vehicle: 'flight', extension: 'nozzle-ext' }[id] || 'perf') }]
-      : [{ hd: nd ? nd.label || id : id }, { t: 'Open', f: () => C.selectNode(id) }, nd && nd.input ? { t: 'Edit...', f: () => { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0]); if (i >= 0) C.editRow(nd.stage, i, 0); } } : 0, { t: 'Wiki', f: () => C.helpOpen('perf') }].filter(x => x !== 0 || true);
+      : [{ hd: nd ? nd.label || id : id }, { t: 'Open', f: () => C.selectNode(id) }].concat(C.nodeMenu ? C.nodeMenu(id.replace(/^r:/, '')) : [], nd && nd.input ? [{ t: 'Edit...', f: () => { const rows = C.ROWS[nd.stage] || [], i = rows.findIndex(r => r.path === nd.input[0]); if (i >= 0) C.editRow(nd.stage, i, 0); } }] : []);
     C.menuAt(e.clientX, e.clientY, items, 'ctxm');
   });
-  C.setTab = t => { if (A.mode === 'test' && t !== 'model') return; A.tab = t; A.node = null; C.renderTree(); if (t === 'studies') C.selectNode(ST.STUDIES[0].id); else if (t === 'results') C.selectNode(ST.RESULTS[0].id); };
+  C.setTab = t => { if (A.mode === 'test' && t !== 'model') return; A.tab = t; A.node = null; C.renderTree(); if (t === 'studies') C.selectNode(ST.STUDIES[0].id); else if (t === 'results') C.openResult(A.stage); };
   q('#tabModel').onclick = () => { A.tab = 'model'; C.renderTree(); }; q('#tabStudies').onclick = () => C.setTab('studies'); q('#tabResults').onclick = () => C.setTab('results');
 
   /* ---------------- toolbox ---------------- */

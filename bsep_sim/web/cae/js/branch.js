@@ -4,43 +4,72 @@
 /* BSEP-Sim/CAE: a page for each branch of the model tree. A click on 4.3 Channels leaves the inputs, results and wiki links of the channels on the page,
    and a click on 4 Cooling shows the whole stage again. The address holds the branch: #preset=NAME&stage=cooling&node=4.3 opens it, and Back returns to the one before.
    The page itself is not rebuilt: a style sheet hides what is not part of the branch, so a refresh of the results cannot bring it back.
-   VIEW: branch -> rows (inputs, keys of C.ROWS), secs (cards of the left column), side (true, or selectors in the right column), wiki ([WIKIMAP id, label]). */
+   VIEW: branch -> rows (inputs, keys of C.ROWS), secs (cards of the left column), side (true, or selectors in the right column), wiki ([WIKIMAP id, label]),
+   field (what the engine picture shows on this branch), ck (the branch holds checks, so it can pass). The main action, the value beside the name and a state
+   of its own come from C.branch(id, {...}) in the stage files (ui.js). */
 (function (C) {
-  const { q, H, A } = C, ST = C.STATE;
-  const V = (rows, secs, side, wiki) => ({ rows: rows ? rows.split(' ') : [], secs: secs ? secs.split(' ') : [], side, wiki });
+  const { q, H, A, GL } = C, ST = C.STATE;
+  const V = (rows, secs, side, wiki, field, ck) => ({ rows: rows ? rows.split(' ') : [], secs: secs ? secs.split(' ') : [], side, wiki, field: field || '', ck: !!ck });
   const VIEW = C.BRANCH_VIEW = {
-    '1.1': V('fuel ox fT', 'sec-gas', true, [['perf', 'Performance'], ['coolant-props', 'Fluid properties']]),
-    '1.2': V('thrust pc of eta dt md', '', true, [['perf', 'Performance'], ['delivered', 'Delivered values']]),
-    '1.3': V('fuel ox pc of', 'sec-gas', true, [['perf', 'Gas properties']]),
-    '1.4': V('pc of eta', 'sec-sweeps', false, [['sweep', 'Sweeps']]),
-    '1.5': V('pc of', 'sec-window', false, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']]),
-    '2.1': V('eps pe pam', 'sec-mach sec-wallp sec-side', true, [['perf', 'Expansion'], ['separation', 'Separation'], ['side-load', 'Side load']]),
-    '2.2': V('eps ls contr div alp tn te tnc tec mta mld mmd mte lf tc', 'sec-contour sec-size', true, [['contour', 'Contour'], ['contour-file', 'Contour from a file'], ['size-limits', 'Size limits']]),
-    '2.3': V('eps div', 'sec-losses', true, [['delivered', 'Delivered values'], ['bl-loss', 'Boundary-layer loss']]),
-    '2.4': V('eps pam', 'sec-alt', false, [['perf', 'Performance'], ['separation', 'Separation']]),
-    '2.5': V('eps div', 'sec-flow sec-exhaust', false, [['cfd-gas', 'Flow field'], ['exhaust-loads', 'Exhaust on the stand']]),
-    '2.6': V('eps', 'sec-sweeps', false, [['sweep', 'Sweeps']]),
-    '2.7': V('eps', 'sec-ext', false, [['nozzle-ext', 'Extension and swap']]),
-    '3.1': V('liner shell', 'sec-library sec-assign', true, [['liner-registry', 'Liner library']]),
-    '3.2': V('liner tc mc ec ra lim shell', 'sec-assign', true, [['liner', 'Liner'], ['allowables', 'Strength data']]),
-    '4.1': V('cool tin', 'sec-press sec-margin', ['#sec-jacket'], [['coolant-props', 'Coolant']]),
-    '4.2': V('ra sil sc hl lim', 'sec-flux sec-gas', ['#sec-jacket + *'], [['heat-load', 'Heat load'], ['gas-integral', 'Gas side']]),
-    '4.3': V('n hx wth wch wex hth hch hex hprof wprof rib roof roofps wl', 'sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels']]),
-    '4.4': V('n hx dpj', 'sec-press', ['#sec-jacket'], [['cooling-layout', 'Jacket layout'], ['channels', 'Channels']]),
-    '4.5': V('cool tin n wl sc hl lim', 'sec-wall sec-flux sec-press sec-margin sec-fe', true, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']]),
-    '4.6': V('', 'sec-trans', false, [['transient', 'Transient']]),
-    '4.7': V('', 'sec-trans', false, [['sens', 'Sensitivity']]),
-    '4.8': V('o_rough o_rbasis o_rval o_rsk o_rfrom o_rto o_rsm', 'sec-rough', false, [['rough', 'Roughness']]),
-    '4.9': V('o_coat o_ct o_ck o_cbt o_cbk o_cbl o_csl', 'sec-coat', false, [['tbc', 'Coating']]),
-    '4.10': V('o_sax o_sip o_sw2', 'sec-screens', ['#results'], [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['wall-section', '2-D wall section']]),
-    '4.11': V('n', 'sec-fault', false, [['fault', 'Channel fault']]),
-    '4.12': V('', 'sec-tc', false, [['tc-placement', 'Thermocouples']]),
-    '5.1': V('fires sf meop pf bf pr nf bt co ts cond', 'sec-glance', true, [['limit-defs', 'Limits']]),
-    '5.2': V('sf co ts pr cond', 'sec-stress sec-util sec-bree sec-printed', true, [['stress', 'Wall stress']]),
-    '5.3': V('co ts cond', 'sec-fe sec-window', false, [['stress', 'Wall stress']]),
-    '5.4': V('fires nf bt pr cond', 'sec-fires sec-life', true, [['three-fires', 'Three fires'], ['life', 'Life']]),
-    '5.5': V('meop pf bf co', 'sec-checks', true, [['allowables', 'Strength data']]),
-    '5.6': V('', 'sec-3d', false, [['stress', 'Wall stress']]),
+    '1.1': V('fuel ox fT', '', false, [['perf', 'Performance'], ['prop-cards', 'Propellant data']], 'gas_t'),
+    '1.1/fuel': V('fuel fT', 'sec-fuel', false, [['prop-cards', 'Propellant data'], ['coolant-props', 'Fluid properties']], 'gas_t'),
+    '1.1/ox': V('ox', 'sec-ox', false, [['prop-cards', 'Propellant data']], 'gas_t'),
+    '1.1/pairs': V('fuel ox', 'sec-pairs', false, [['prop-compare', 'Comparing pairs']], 'gas_t'),
+    '1.2': V('thrust pc of eta dt md', 'sec-point', true, [['perf', 'Performance'], ['delivered', 'Delivered values']], 'mach'),
+    '1.3': V('fuel ox pc of', 'sec-gas', false, [['perf', 'Gas properties']], 'gas_t'),
+    '1.3/x': V('pc of', 'sec-gasx', false, [['perf', 'Gas properties']], 'gas_t'),
+    '1.3/of': V('fuel ox pc', 'sec-gasof', false, [['perf', 'Gas properties']], 'gas_t'),
+    '1.3/mix': V('fuel ox pc of', 'sec-gasmix', false, [['perf', 'Gas properties']], 'gas_t'),
+    '1.4': V('pc of eta', 'sec-sweeps', false, [['sweep', 'Sweeps']], 'gas_t'),
+    '1.4/*': V('pc of eta', 'sec-swp', false, [['sweep', 'Sweeps']], 'gas_t'),
+    '1.5': V('pc of', 'sec-window', false, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']], 'gas_t'),
+    '2.1': V('eps pe pam', 'sec-mach sec-wallp sec-side', true, [['perf', 'Expansion'], ['separation', 'Separation'], ['side-load', 'Side load']], 'wall_p', 1),
+    '2.2': V('eps ls contr div alp tn te tnc tec mta mld mmd mte lf tc', 'sec-contour sec-size', true, [['contour', 'Contour'], ['contour-file', 'Contour from a file'], ['size-limits', 'Size limits']], 'plain'),
+    '2.3': V('eps div', 'sec-losses', true, [['delivered', 'Delivered values'], ['bl-loss', 'Boundary-layer loss']], 'mach'),
+    '2.4': V('eps pam', 'sec-alt', false, [['perf', 'Performance'], ['separation', 'Separation']], 'wall_p'),
+    '2.5': V('eps div', 'sec-flow sec-exhaust', false, [['cfd-gas', 'Flow field'], ['exhaust-loads', 'Exhaust on the stand']], 'mach'),
+    '2.6': V('eps', 'sec-sweeps', false, [['sweep', 'Sweeps']], 'mach'),
+    '2.7': V('eps', 'sec-ext', false, [['nozzle-ext', 'Extension and swap']], 'plain'),
+    '3.1': V('liner', 'sec-library', false, [['liner-registry', 'Liner library']], 'assign'),
+    '3.1/*': V('liner', 'sec-matone', false, [['liner-registry', 'Liner library'], ['allowables', 'Strength data']], 'assign'),
+    '3.2': V('liner tc mc ec ra lim shell', 'sec-assign sec-matsel', true, [['liner', 'Liner'], ['allowables', 'Strength data']], 'assign', 1),
+    '3.3': V('liner lim', '', false, [['study-materials', 'Materials in this design']], 'assign'),
+    '3.3/props': V('liner', 'sec-matprops', false, [['liner-registry', 'Liner library']], 'assign'),
+    '3.3/design': V('liner lim', 'sec-matcmp', false, [['study-materials', 'Materials in this design']], 'wall_t'),
+    '3.3/best': V('liner', 'sec-matbest', false, [['study-materials', 'Materials in this design'], ['optimise', 'Optimiser']], 'wall_t'),
+    '4.1': V('cool tin pin ff', 'sec-ccmp', false, [['coolant-props', 'Coolant']], 'coolant_t', 1),
+    '4.3': V('n hx wth wch wex hth hch hex wl', 'sec-fe', ['#sec-channels', '#sec-channels + *'], [['channels', 'Channels']], 'coolant_t', 1),
+    '4.3/w': V('n wth wch wex wprof', 'sec-chw', false, [['channels', 'Channels']], 'wall_t', 1),
+    '4.3/h': V('n hth hch hex hprof', 'sec-chh', false, [['channels', 'Channels']], 'coolant_t', 1),
+    '4.3/hx': V('n hx', 'sec-chx', false, [['channels', 'Channels']], 'coolant_t', 1),
+    '4.3/split': V('n lay rib', 'sec-csp', false, [['channels', 'Channels']], 'coolant_t'),
+    '4.3/roof': V('dir roof roofps gab fil', 'sec-crf', false, [['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
+    '4.3/limits': V('lch lrib lli lroof', 'sec-plim', false, [['channels', 'Channels'], ['fig-printability', 'Printability']], 'coolant_t', 1),
+    '4.13': V('n lim', 'sec-chopt', false, [['optimise', 'Optimiser'], ['channels', 'Channels']], 'wall_t'),
+    '4.4': V('lay pas dirn pin ff dpj', 'sec-lay', false, [['cooling-layout', 'Jacket layout'], ['manifold-shape', 'Ring manifold']], 'press', 1),
+    '4.2': V('ra sil sc hl lim', 'sec-gsb sec-gas', false, [['heat-load', 'Heat load'], ['gas-integral', 'Gas side']], 'q', 1),
+    '4.5': V('cool tin n wl sc lim', 'sec-fe', true, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']], 'wall_t', 1),
+    '4.5/tw': V('wl lim sil', 'sec-wall', false, [['wall-temp', 'Wall temperature'], ['wall-limit', 'Hot-wall limit']], 'wall_t', 1),
+    '4.5/cool': V('cool tin', 'sec-margin', false, [['coolant-props', 'Coolant'], ['coolant-range', 'Range of the correlation']], 'coolant_t', 1),
+    '4.5/q': V('sc sil', 'sec-flux', false, [['heat-load', 'Heat load']], 'q'),
+    '4.5/p': V('n dpj pin', 'sec-press', false, [['cooling-layout', 'Jacket layout']], 'press', 1),
+    '4.6': V('tld trp tbn tsd tfl lim', 'sec-tr', false, [['transient', 'Transient']], 'wall_t'),
+    '4.6/up': V('tld trp lim', 'sec-tr', false, [['transient', 'Transient']], 'wall_t'),
+    '4.6/down': V('tbn tsd tfl lim', 'sec-tr', false, [['transient', 'Transient']], 'wall_t'),
+    '4.7': V('lim', '', false, [['sens', 'Sensitivity'], ['sweep', 'Sweeps']], 'wall_t'),
+    '4.7/sweep': V('lim', 'sec-csw', false, [['sweep', 'Sweeps']], 'wall_t'),
+    '4.7/sens': V('lim', 'sec-sens', false, [['sens', 'Sensitivity']], 'wall_t'),
+    '4.8': V('o_rough o_rbasis o_rval o_rsk o_rfrom o_rto o_rsm', 'sec-rough', false, [['rough', 'Roughness']], 'q'),
+    '4.9': V('o_coat o_ct o_ck o_cbt o_cbk o_cbl o_csl', 'sec-coat', false, [['tbc', 'Coating']], 'wall_t'),
+    '4.10': V('o_sax o_sip o_sw2', 'sec-screens', false, [['axial', 'Axial conduction'], ['ipa-decomp', 'IPA decomposition'], ['wall-section', '2-D wall section']], 'wall_t'),
+    '4.11': V('n ra', 'sec-fault', false, [['fault', 'Channel fault']], 'wall_t'),
+    '4.12': V('wl', 'sec-tc', false, [['tc-placement', 'Thermocouples']], 'wall_t'),
+    '5.1': V('fires sf meop pf bf pr nf bt co ts cond', 'sec-glance', true, [['limit-defs', 'Limits']], 'util', 1),
+    '5.2': V('sf co ts pr cond', 'sec-stress sec-util sec-bree sec-printed', true, [['stress', 'Wall stress']], 'mises', 1),
+    '5.3': V('co ts cond', 'sec-fe sec-window', false, [['stress', 'Wall stress']], 'mises'),
+    '5.4': V('fires nf bt pr cond', 'sec-fires sec-life', true, [['three-fires', 'Three fires'], ['life', 'Life']], 'util', 1),
+    '5.5': V('meop pf bf co', 'sec-checks', true, [['allowables', 'Strength data']], 'mises', 1),
+    '5.6': V('', 'sec-3d', false, [['stress', 'Wall stress']], 'mises'),
     '6.1': V('n dpf dpo tp cone nio nif rbo rbf', 'sec-els sec-cold sec-coldred', true, [['injector', 'Injector']]),
     '6.2': V('n tp cone', 'sec-spray', true, [['injector', 'Injector']]),
     '6.3': V('dpf dpo', 'sec-stab sec-hf sec-trade', true, [['stability', 'Stability']]),
@@ -50,7 +79,7 @@
     '6.7': V('n rec pw plt pld', 'sec-face', false, [['injector-layout', 'Face layout']]),
     '6.8': V('n dpf dpo', 'sec-cstar', false, [['injector-cstar', 'c* efficiency']]),
     '6.9': V('n', 'sec-wallgas', false, [['injector-wall', 'Gas at the wall']]),
-    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', true, [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']]),
+    '7.1': V('pf po lf lo of oo mf mo sp', 'sec-budget sec-stand', true, [['feed', 'Pressure budget'], ['stand-limits', 'Stand limits']], 'press', 1),
     '7.2': V('pf po mf mo', 'sec-tanks', true, [['feed', 'Tanks']]),
     '7.3': V('lf lo of oo', 'sec-lines', true, [['feed', 'Feed']]),
     '7.4': V('', 'sec-gas', false, [['feed-gas', 'Tanks and gas']]),
@@ -63,11 +92,11 @@
     '8.1': V('', 'sec-ign', false, [['igniter', 'Torch'], ['igniter-spark', 'Spark']]),
     '8.2': V('', 'sec-igeng', false, [['igniter-engine', 'Against the engine'], ['igniter-delay', 'Late ignition']]),
     '8.3': V('', 'sec-igstart', false, [['igniter-start', 'Start sequence']]),
-    '9.1': V('dir ov roofps fil gab lrib lroof lch lli', 'sec-print sec-hist sec-sections', true, [['fig-printability', 'Printability']]),
-    '9.2': V('', 'sec-geo', false, [['contour', 'Contour'], ['channels', 'Channels']]),
-    '9.3': V('', 'sec-export', false, [['geo-export', 'CAD export']]),
-    '9.4': V('', 'sec-mass', false, [['mass-volumes', 'Mass and volume']]),
-    '9.5': V('', 'sec-freeze', false, [['frozen-copy', 'Frozen copy']]),
+    '9.1': V('dir ov roofps fil gab lrib lroof lch lli', 'sec-print sec-hist sec-sections', true, [['fig-printability', 'Printability']], 'roof', 1),
+    '9.2': V('', 'sec-geo', false, [['contour', 'Contour'], ['channels', 'Channels']], 'plain'),
+    '9.3': V('', 'sec-export', false, [['geo-export', 'CAD export']], 'plain'),
+    '9.4': V('', 'sec-mass', false, [['mass-volumes', 'Mass and volume']], 'plain'),
+    '9.5': V('', 'sec-freeze', false, [['frozen-copy', 'Frozen copy']], 'plain'),
     '10.1': V('', 'sec-veh', true, [['flight', 'Vehicle']]),
     '10.2': V('', 'sec-veh sec-flight', true, [['flight', 'Flight']]),
     '10.3': V('', 'sec-vehengine', true, [['flight-history', 'Engine history'], ['flight-tanks', 'Tank sizing']]),
@@ -79,29 +108,70 @@
     '11.4': V('', 'sec-extchecks', false, [['nozzle-ext-structure', 'Wall and joint']])
   };
   const css = document.createElement('style'); css.id = 'branchcss'; document.head.appendChild(css);
-  const kid = () => { if (A.mode !== 'design' || A.emb || A.node === A.stage) return null; const g = ST.TREE.find(x => x.stage === A.stage), k = g && g.kids.find(x => x.id === A.node); return k && VIEW[k.id] ? k : null; };
+  const viewOf = C.branchView = id => VIEW[id] || VIEW[String(id).split('/')[0] + '/*'] || null;      /* 3.1/*: the page of every line that comes and goes under 3.1 */
+  const kid = () => { if (A.mode !== 'design' || A.emb || A.node === A.stage) return null; const f = ST.find(A.node); return f && f.stage === A.stage && viewOf(A.node) ? Object.assign({ f }, f.p || f.k) : null; };
+  C.nodeNow = kid;
 
   const rules = (stage, v) => {
     const not = (list, f) => list.map(x => ':not(' + f(x) + ')').join(''), t = '#content table.q[data-inp="' + stage + '"] ', out = [];
-    if (v.rows.length) out.push(t + 'tr[data-r]' + not(v.rows, k => '[data-r="' + k + '"]') + '{display:none}', t + 'tr.gh.sub{display:none}'); else out.push('#inpcol{display:none}#top{grid-template-columns:minmax(0,1fr)}');
+    if (v.rows.length) out.push(t + 'tr[data-r]' + not(v.rows, k => '[data-r="' + k + '"]') + ',' + t + 'tr[data-r]' + not(v.rows, k => '[data-r="' + k + '"]') + '+tr:not([data-r]){display:none}', t + 'tr.gh.sub{display:none}'); else out.push('#inpcol{display:none}#top{grid-template-columns:minmax(0,1fr)}');
     const L = '#body>.xy>.lcol', R = '#body>.xy>.side';
-    if (v.secs.length) out.push(L + '>*' + not(v.secs.concat('sec-range'), k => '#' + k) + '{display:none}'); else out.push(L + '{display:none}');
+    if (v.secs.length) out.push(L + '>*' + not(v.secs.concat('sec-range'), k => '#' + k) + '{display:none}'); else out.push(L + '>*:not(#sec-range){display:none}');
     if (v.side === false) out.push(R + '{display:none}'); else if (Array.isArray(v.side)) out.push(R + '>*' + not(v.side, x => x) + '{display:none}');
     if (v.side === false || !v.secs.length) out.push('#body>.xy{grid-template-columns:minmax(0,1fr)}');
     return out.join('\n');
   };
-  /* the line over the page: where this is, the way back, the wiki pages of the topic */
+  const order = () => ST.TREE.flatMap(g => g.kids.flatMap(k => [k].concat(ST.partsOf(k))).map(k => ({ id: k.id, label: k.label })));
+  const title = k => ST.num(k.id) + '  ' + k.label;
+  /* the line over the page: where this is, the way back, the main action, the wiki pages of the topic. Below the page: the branch before and the next one */
   const bar = k => {
-    const s = ST.SID[A.stage], old = q('#brbar'); if (old) old.remove(); if (!k) return;
-    const el = document.createElement('div'); el.id = 'brbar'; el.className = 'brbar';
-    el.innerHTML = '<button class="bt sm" id="brall">All of ' + s.n + ' ' + H(s.name) + '</button><b>' + k.id + ' ' + H(k.label) + '</b><span class="sp"></span><span>Wiki:</span>' + VIEW[k.id].wiki.map(w => C.wk(w[0], H(w[1]))).join('');
-    q('#content').insertBefore(el, q('#content').firstChild); q('#brall').onclick = () => C.gotoStage(A.stage);
+    const s = ST.SID[A.stage], foot = q('#brfoot'), old = q('#brbar'); if (!k) { if (old) old.remove(); if (foot) foot.remove(); const x = q('#brparts'); if (x) x.remove(); return; }
+    const o = C.brOf(k.id), act = o.act, why = act && act.off ? act.off() : '', busy = act && act.busy && act.busy();
+    const html = '<button class="bt sm" id="brall">All of ' + s.n + ' ' + H(s.name) + '</button>' + (k.f.p ? '<button class="bt sm" data-brgo="' + k.f.k.id + '">' + H(title(k.f.k)) + '</button>' : '') + '<b>' + H(title(k)) + '</b>' + (act ? '<button class="bt def" id="bract"' + (why || busy ? ' disabled' : '') + (why ? ' title="' + H(why) + '"' : '') + '>' + H(busy ? act.doing || 'Running' : act.label) + '</button>' + (busy && act.cancel ? '<button class="bt sm" id="brcancel">Cancel</button>' : '') + (why ? '<span class="hint">' + H(why) + '</span>' : '') : '') + '<span class="sp"></span><span>Wiki:</span>' + viewOf(k.id).wiki.map(w => C.wk(w[0], H(w[1]))).join('');
+    let el = old; if (!el) { el = document.createElement('div'); el.id = 'brbar'; el.className = 'brbar'; q('#content').insertBefore(el, q('#content').firstChild); }
+    if (el._h !== html) { el._h = html; C.keepFocus(el, () => { el.innerHTML = html; }); q('#brall').onclick = () => C.gotoStage(A.stage); const b = q('#bract'), cn = q('#brcancel'); if (b) b.onclick = () => { act.run(); bar(k); }; if (cn) cn.onclick = () => { act.cancel(); bar(k); }; }
+    const parts = k.f.p || o.list === false ? [] : ST.partsOf(k.f.k); let ov = q('#brparts'); if (!parts.length) { if (ov) ov.remove(); } else {
+      const h2 = '<div class="cap"><span class="wk" style="cursor:default">Parts of ' + H(title(k)) + '</span></div><div class="cbd"><table class="dt"><tbody>' + parts.map(x => { const [st, w] = C.branchState(x.id), m = (C.brOf(x.id)), key = m.key ? m.key() : ''; return '<tr class="pick" data-brgo="' + H(x.id) + '" tabindex="0"><td><b>' + H(title(x)) + '</b></td><td>' + H(m.about ? m.about() : '') + '</td><td class="n">' + H(key) + '</td><td class="brst">' + (st && st !== 'idle' ? GL[st] + '<span>' + H((w || ST.WORD[st] || '').split('\n')[0]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + (o.add ? '<div class="act"><button class="bt sm" data-bradd="' + k.id + '">' + H(o.add.label) + '</button></div>' : '') + '</div>';
+      if (!ov) { ov = document.createElement('div'); ov.id = 'brparts'; ov.className = 'xyt'; } if (ov.nextElementSibling !== q('#body')) q('#content').insertBefore(ov, q('#body')); if (ov._h !== h2) { ov._h = h2; C.keepFocus(ov, () => { ov.innerHTML = h2; }); }
+    }
+    const all = order(), i = all.findIndex(x => x.id === k.id), pv = all[i - 1], nx = all[i + 1], f = (pv ? '<button class="bt" data-brgo="' + pv.id + '">\u2039 ' + H(title(pv)) + '</button>' : '<span></span>') + (nx ? '<button class="bt def" data-brgo="' + nx.id + '">Next: ' + H(title(nx)) + ' \u203a</button>' : '');
+    let e2 = foot; if (!e2) { e2 = document.createElement('div'); e2.id = 'brfoot'; e2.className = 'brfoot'; } if (q('#content').lastElementChild !== e2) q('#content').appendChild(e2); if (e2._h !== f) { e2._h = f; e2.innerHTML = f; }
+  };
+  document.addEventListener('click', e => { const bt = e.target.closest('button'), b0 = e.target.closest('[data-brgo]'), b = bt && b0 && bt !== b0 && b0.contains(bt) ? null : b0, a = e.target.closest('[data-bradd]'); if (b) C.selectNode(b.dataset.brgo); else if (a) { C.BR[a.dataset.bradd].add.run(); C.renderTree(); } });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr[data-brgo]')) { e.preventDefault(); C.selectNode(e.target.dataset.brgo); } });
+
+  /* ---- the state of a branch in the tree: [state, why]. A reason of the stage belongs to the branches that hold its input or its topic ---- */
+  const mine = (id, r) => { const v = viewOf(id), p = C.FLAG_.place(r.text), stage = (ST.find(id) || {}).stage; if (!v) return false; if (r.key) return v.rows.some(k => { const x = (C.ROWS[stage] || []).find(y => y.k === k); return x && C.rowKeyOf(x) === r.key; }); if (!p) return false; if (p.rows.some(k => v.rows.includes(k))) return true; return !(/\//.test(id) && p.rows.length) && v.wiki.some(w => w[0] === p.wk); };
+  C.FLAG_ = window.CAE_FLAG || { place: () => null };
+  const WORST = ['fail', 'need', 'running', 'stale', 'warn'];
+  C.branchState = id => {
+    const f = ST.find(id), own = f ? one(id, f) : [null, '']; if (!f || f.p || own[0] === 'idle') return own;
+    const all = [own].concat(ST.partsOf(f.k).map(x => { const [st, w] = one(x.id, ST.find(x.id)); return [st, w && st !== 'pass' ? x.label + ': ' + w : w]; })), bad = WORST.map(w => all.find(x => x[0] === w)).find(Boolean); return bad || all.find(x => x[0] === 'pass') || own;
+  };
+  const one = (id, f) => {
+    const g = f.g, v = viewOf(id), o = C.brOf(id), sg = g && C.state && C.state.stages[g.stage]; if (!sg) return [null, ''];
+    if (sg.status === 'off' || sg.status === 'idle' && ST.SID[g.stage].optional) return ['idle', 'Off'];
+    if (o.act && o.act.busy && o.act.busy()) return ['running', o.act.doing || 'Running'];
+    const k = f.p || f.k, gap = (k.input || []).filter(p => { const x = p.split('.').reduce((a, y) => (a == null ? a : a[y]), engine.cfg), r = (C.ROWS[g.stage] || []).find(y => y.path === p); return (x == null || x === '') && (!r || C.rowState(r) === 'need'); }); if (gap.length) return ['need', 'Needs ' + (typeof meta === 'function' && meta(gap[0]) && meta(gap[0]).label || gap[0].split('.').pop().replace(/_/g, ' '))];
+    if (o.st) { const own = o.st(); if (own) return own; }
+    if (sg.status === 'running') return ['running', 'Calculating']; if (sg.status === 'stale') return ['stale', sg.cause ? 'Changed: ' + sg.cause.label : 'An input has changed'];
+    C.FLAG_ = window.CAE_FLAG || C.FLAG_; const rs = (sg.reasons || []).filter(r => mine(id, r)), bad = rs.filter(r => r.st === 'fail'), all = bad.length ? bad : rs.filter(r => r.st === 'warn');
+    if (all.length) return [bad.length ? 'fail' : 'warn', all.map(r => r.text).join('\n')];
+    return v && v.ck && ['pass', 'warn', 'fail'].includes(sg.status) ? ['pass', 'Within the limits that are set'] : [null, ''];
   };
   /* a stage that is off, or without its block, shows one card with the way in: the branch then shows the whole stage */
   const there = v => !v.secs.length || v.secs.some(x => { const e = q('#' + x); return e && !e.hidden; });
   /* a branch page holds only its own cards, so it opens at the top, with the menus in view */
   C.branchShown = () => !!css.textContent;
-  C.applyBranch = () => { const k = kid(), t = k && there(VIEW[k.id]) ? rules(A.stage, VIEW[k.id]) : ''; if (css.textContent !== t) css.textContent = t; bar(k); };
+  C.applyBranch = () => { const k = kid(), t = k && there(viewOf(k.id)) ? rules(A.stage, viewOf(k.id)) : ''; if (css.textContent !== t) css.textContent = t; if (C.chipCard) C.chipCard(); bar(k); };
+  C.branchBar = () => bar(kid());
+  C.nodeMenu = id => {
+    const o = C.brOf(id), f = ST.find(id), up = f && f.p ? C.brOf(f.k.id) : {}, v = viewOf(id), out = [], here = fn => () => { if (A.node !== id) C.selectNode(id); setTimeout(() => { fn(); C.renderTree(); }, 60); };
+    if (o.act) out.push({ t: o.act.label, f: here(o.act.run) }); if (o.add) out.push({ t: o.add.label, f: here(o.add.run) }); if (o.csv) out.push({ t: 'Save as CSV', f: here(o.csv) });
+    if (o.menu) out.push(...o.menu()); if (f && f.p && up.lines) out.push(...up.lines(id)); if (v && v.wiki[0]) out.push(0, { t: 'Wiki', f: () => C.helpOpen(v.wiki[0][0]) }); return out;
+  };
+  /* the picture shows the field of the topic when the branch is opened. Another field can be picked after that */
+  let at = ''; C.branchField = () => { const k = kid(), id = k ? k.id : A.stage; if (id === at) return; at = id; const f = k && viewOf(k.id).field; if (f && (C.FIELDS[A.stage] || []).some(x => x[0] === f)) A.field[A.stage] = f; };
 
   /* ---- the address ---- */
   let from = false;      // a change that came from the address does not write it
@@ -109,11 +179,13 @@
   const address = () => {
     const p = params(), src = engine.s.src || {}; ['preset', 'design', 'stage', 'node', 'mode', 'emb'].forEach(k => p.delete(k));
     const out = []; if (src.kind && src.name) out.push([src.kind, src.name]);
-    if (A.mode === 'test') out.push(['mode', 'test'], ['node', A.node]); else { out.push(['stage', A.stage]); if (A.node && A.node !== A.stage) out.push(['node', A.node]); }
+    if (A.mode === 'test') out.push(['mode', 'test'], ['node', A.node]); else { out.push(['stage', A.stage]); if (A.node && A.node !== A.stage) out.push(['node', (/^r:/.test(A.node) ? 'r:' : '') + ST.slug(A.node.replace(/^r:/, ''))]); }
     return '#' + out.concat([...p]).map(([k, v]) => k + (v === '' ? '' : '=' + encodeURIComponent(v))).join('&');
   };
   const sync = () => { if (from || !window.__caeBooted) return; const a = address(); if (a === location.hash) return; history[location.hash ? 'pushState' : 'replaceState'](null, '', a); };
   C.openNode = async id => {
+    id = (/^r:/.test(id) ? 'r:' : '') + ST.bySlug(id.replace(/^r:/, ''));
+    if (/^r:/.test(id)) { if (A.mode === 'test') await C.setMode('design'); return C.openResult(id.slice(2)); }
     const test = /^T\d/.test(id), n = test || C.nodeOf(id); if (!n) return false;
     if (test) { if (A.mode !== 'test') await C.setMode('test'); if (A.frozen) C.selectNode(id); return true; }
     if (A.mode === 'test') await C.setMode('design');
@@ -126,5 +198,6 @@
     from = true; try { await C.openNode(id); } finally { from = false; }
   });
 
-  const rc = C.renderContent; C.renderContent = () => { C.applyBranch(); rc(); C.applyBranch(); sync(); };
+  const rc = C.renderContent; C.renderContent = () => { C.branchField(); C.applyBranch(); rc(); C.applyBranch(); sync(); };
+  const rt = C.renderTree; C.renderTree = () => { rt(); if (kid()) C.branchBar(); };
 })(CAE);

@@ -11,7 +11,7 @@ bsep app
 
 This opens the app in its own window. Closing the window stops everything.
 
-To use a browser, start the server and open `http://127.0.0.1:8765/cae/`.
+To use a browser, start the server and open `http://127.0.0.1:8765/`.
 
 ```bash
 bsep serve
@@ -156,7 +156,7 @@ If it has not been built, or a page has changed since, the panel says so and sho
 <a id="the-older-interface"></a>
 ## The older app
 
-An earlier version of the app is still at `http://127.0.0.1:8765/`, and `bsep app --page /` opens it in the window. It has one page per model. `bsep ui` starts an even older one, which will be removed.
+An earlier version of the app is still at `http://127.0.0.1:8765/old`, and `bsep app --page /old` opens it in the window. It has one page per model. `bsep ui` starts an even older one, which will be removed.
 
 <a id="where-the-code-is"></a>
 ## For developers

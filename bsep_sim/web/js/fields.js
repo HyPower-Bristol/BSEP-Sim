@@ -32,6 +32,8 @@ const LABELS = {
 const CHOICE_WORDS = { dittus_boelter: 'Dittus-Boelter', spencer_rousar: 'Spencer-Rousar', counter: 'Counter-flow (coolant enters at the exit)', co: 'Co-flow (enters at the injector)', single: 'Single pass', up_and_back: 'Up and back', multi_pass: 'Several passes', parabola: 'Bell (parabola)', tic: 'Bell (ideal contour, MOC)', toc: 'Bell (thrust-optimised, Rao)', transonic: 'Transonic flow of the throat', uniform: 'Uniform at Mach 1.01', cone: 'Cone', ramp: 'Ramp', ael: 'Measured (AEL test file)', IPA: 'IPA (isopropanol)', ETHANOL: 'Ethanol', METHANE: 'Methane (liquid)', RP1: 'RP-1 (n-dodecane surrogate, cooling unvalidated)', ox: 'Oxidiser', fuel: 'Fuel', slot: 'Slots', hole: 'Round holes', nhne: 'NHNE (Dyer)', spi: 'SPI', hem: 'HEM', LOX: 'LOx (liquid oxygen)', N2O: 'Nitrous oxide', WATER: 'Water', gas: 'Gas', liquid: 'Liquid' };
 async function loadSchema() { const d = await api('GET', '/api/schema'); SCHEMA.fields = d.fields; SCHEMA.groups = d.groups; SCHEMA.map = {}; for (const f of d.fields) SCHEMA.map[f.path] = f }
 const FERR = {};       // path -> message (client or server)
+/* the entry range of server/schema.py, in the unit on the screen */
+function rangeError(m, si) { const R = m.range; if (!R || (si >= R[0] && si <= R[1])) return ''; const f = v => sig(m.k ? KIND[m.k].to(v) : v, 4); return 'Between ' + f(R[0]) + ' and ' + f(R[1]) + (m.unitTxt ? ' ' + m.unitTxt : ''); }
 function limitError(m, si) { const L = m.limits || {}; if (L.gt !== undefined && !(si > L.gt)) return 'Must be above ' + sig(KIND[m.k || 'x'] ? KIND[m.k].to(L.gt) : L.gt) + (m.unitTxt ? ' ' + m.unitTxt : ''); if (L.ge !== undefined && !(si >= L.ge)) return 'Must be at least ' + sig(m.k ? KIND[m.k].to(L.ge) : L.ge) + (m.unitTxt ? ' ' + m.unitTxt : ''); if (L.lt !== undefined && !(si < L.lt)) return 'Must be below ' + sig(m.k ? KIND[m.k].to(L.lt) : L.lt) + (m.unitTxt ? ' ' + m.unitTxt : ''); if (L.le !== undefined && !(si <= L.le)) return 'Must be at most ' + sig(m.k ? KIND[m.k].to(L.le) : L.le) + (m.unitTxt ? ' ' + m.unitTxt : ''); return null }
 const HELPS = { 'structures.skip_life_without_ra': 'When the material data hold no reduction of area, skip the fatigue-life estimate and report yield and shakedown only.', 'operating.frozen': 'Off: the exhaust gas stays in chemical equilibrium through the nozzle. On: composition is frozen at the chamber value.' };
 const labelOf = (path, m) => LABELS[path] || LABELS[norm(path)] || (m && m.label) || path;
@@ -63,7 +65,7 @@ function commitField(el) {
   if (txt === '') { if (el.dataset.opt) { setErr(path, null); return engine.edit(path, null) } setErr(path, 'Enter a number'); return }
   let v = num(txt); if (!isNum(v)) return setErr(path, 'Enter a number, for example 1.5');
   if (el.dataset.int && !Number.isInteger(v)) return setErr(path, 'Enter a whole number');
-  const si = k ? KIND[k].from(v) : v, e = limitError({ limits: m.limits, k, unitTxt: k ? ku(k) : '' }, si);
+  const si = k ? KIND[k].from(v) : v, w = { limits: m.limits, range: m.range, k, unitTxt: k ? ku(k) : '' }, e = limitError(w, si) || rangeError(w, si);
   if (e) { setErr(path, e); return }
   setErr(path, null);
   if (path === 'cooling.0.helix_deg' && typeof helixEdit === 'function') return helixEdit(si);
