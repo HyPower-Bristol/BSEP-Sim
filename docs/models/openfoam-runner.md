@@ -108,7 +108,7 @@ bsep cfd status my_case
 
 The run and its results are public. A case built from an engine file is refused for that reason. One case can take about 10 hours, and results stay for 7 days. A run that is stopped on GitHub cannot be carried on.
 
-One request at a time starts or fetches a GitHub job. The folder holds a lock file, `.github.lock`, that the system lifts when the program ends. A second start is refused, and a second look at the job gives the last known state. The start is written down before GitHub is asked, and taken back when GitHub refuses. If the program ends in between, the run is looked for by its tag, and after 2 minutes without one the case can be started again. A job that GitHub never lists ends as failed after 20 minutes.
+One request at a time starts or fetches a GitHub job. The folder holds a lock file, `.github.lock`, that the system lifts when the program ends. A second start is refused, and a second look at the job gives the last known state. The start is written down before GitHub is asked, and taken back when GitHub refuses. If the program ends in between, the run is looked for by its tag, and after 2 minutes without one the case can be started again. A job that GitHub never lists ends as failed after 20 minutes. When the answer to a start is lost on the way, the job stays `queued` and its run is looked for by its tag. If GitHub lists none after two minutes, the case can be started again.
 
 Results go into the job folder only after the whole archive has been read, and before the job is marked as ended. A damaged archive leaves nothing behind, and the fetch can be tried again.
 
@@ -136,7 +136,7 @@ result = cases.read("my_case")
 
 ## Use it from the server
 
-The [calculation server](live-server.md) runs one case at a time. The case goes on when the app is closed.
+The [calculation server](live-server.md) runs one case at a time, also when the app is open in more than one window: a lock file in the folder of the runs lets one window start at a time. The case goes on when the app is closed.
 
 | Request | Purpose |
 |---|---|
