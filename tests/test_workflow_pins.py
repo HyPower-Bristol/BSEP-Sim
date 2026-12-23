@@ -9,7 +9,7 @@ import pytest
 FOLDER = Path(__file__).resolve().parents[1] / ".github/workflows"
 
 
-@pytest.mark.parametrize("name", ["cad", "ci", "docs", "triage"])
+@pytest.mark.parametrize("name", ["cad", "cfd", "ci", "docs", "release", "triage"])
 def test_actions_are_pinned(name):
     lines = [line for line in (FOLDER / f"{name}.yml").read_text(encoding="utf-8").splitlines() if "uses:" in line]
     assert lines and all(re.search(r"uses: [\w-]+/[\w-]+@[0-9a-f]{40}   # v\d+$", line) for line in lines)
